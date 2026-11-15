@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestEmptyResponseClaimAcceptsZeroRegardlessOfProvenance(t *testing.T) {
+func TestEmptyResponseClaimAllowsLowOutputWithoutProvenance(t *testing.T) {
 	now := time.Now()
 	group := Group{EmptyResponseCompensationEnabled: true}
 	base := UsageLog{ActualCost: 1, CreatedAt: now.Add(-time.Minute)}
