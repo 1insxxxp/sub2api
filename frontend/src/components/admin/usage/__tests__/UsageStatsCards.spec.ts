@@ -52,6 +52,7 @@ describe('UsageStatsCards', () => {
       global: {
         stubs: {
           Icon: true,
+          Teleport: true,
         },
       },
     })
@@ -73,6 +74,7 @@ describe('UsageStatsCards', () => {
       global: {
         stubs: {
           Icon: true,
+          Teleport: true,
         },
       },
     })
@@ -83,10 +85,8 @@ describe('UsageStatsCards', () => {
     expect(wrapper.get('[data-test="usage-stats-grid"]').classes()).toContain('min-[360px]:grid-cols-2')
     expect(wrapper.get('[data-test="usage-stat-value"]').classes()).toContain('!text-xl')
     expect(wrapper.get('[data-test="usage-total-cost-value"]').classes()).toContain('!text-lg')
-    const tooltip = wrapper.get('[data-test="usage-token-tooltip"]')
-    expect(tooltip.classes()).toContain('right-0')
-    expect(tooltip.classes()).toContain('sm:left-1/2')
-    expect(tooltip.classes()).toContain('hidden')
-    expect(tooltip.classes()).toContain('group-hover:block')
+    // 浮层挂到 body 且默认 display: none，固定宽度不会撑宽窄屏页面
+    const tooltip = wrapper.get('[role="tooltip"]')
+    expect(tooltip.isVisible()).toBe(false)
   })
 })
