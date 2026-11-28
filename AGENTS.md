@@ -31,6 +31,24 @@
 - 轻量菜单不添加大标题区、独立关闭按钮、整屏遮罩或大面积彩色渐变；支持再次点击触发按钮、点击外部、Esc、Tab 收起，并正确处理键盘焦点与滚动定位。
 - 表单、复杂设置、确认操作按实际需要保留对话框；在逐页重构时采用本约定，不进行全站批量替换。移动端按网页 H5 设计，保持现有业务功能与接口，尽量减少与上游代码的冲突。
 
+### 本地开发启动链路（2026-11-29 核对）
+
+- 日常本地运行使用主工作副本 `/Users/alien/Documents/sub2` 的 `dev`。其他对话的 worktree 完成并验证后先合入此分支，再从此目录构建和启动。启动前核对分支与提交。
+- 启动链路为浏览器 `http://127.0.0.1:3000/` → 主目录 `frontend` 的 Vite → `http://127.0.0.1:8081` 后端 → 本机 PostgreSQL 与 Redis。前端设置 `VITE_DEV_PROXY_TARGET=http://127.0.0.1:8081`，端口 3000 使用 `--strictPort`，避免自动换端口。
+- 环境变量加载自 `/Users/alien/Documents/sub2/.local-dev/env-restored`，只在本机读取，不输出或提交凭据。`DATA_DIR=/Volumes/Sub2LocalData/runtime/data`，配置文件位于其下 `config.yaml`。先确认外接卷 `Sub2LocalData` 已挂载，不在挂载缺失时创建替代空目录或新数据库。
+- PostgreSQL 使用本机 PostgreSQL 18，地址 `127.0.0.1:55429`，数据目录 `/Volumes/Sub2LocalData/postgres/data`。工具为 `/opt/homebrew/opt/postgresql@18/bin/pg_isready`、`pg_ctl`，已有启动脚本中的日志为 `/Volumes/Sub2LocalData/runtime/postgres.log`，socket 目录为 `/Volumes/Sub2LocalData/runtime/pgsocket`。数据库名与凭据从本机环境文件读取。
+- Redis 地址 `127.0.0.1:56331`。已有启动脚本使用工作目录 `/Volumes/Sub2LocalData/runtime/redis`、PID 文件 `redis.pid`，日志位于 `/Volumes/Sub2LocalData/runtime/logs/redis.log`。启动前先执行本地 ping 检查，复用现有实例。
+- 本机另有 5432/6379 实例，Sub2 本地运行必须按上述专用端口连接。连接生产数据库、运行同步恢复、切换数据目录须另有明确任务授权。
+- 默认快速启动入口：`cd /Users/alien/Documents/sub2 && python3 deploy/local_dev.py start`。先复用本机既有 PostgreSQL/Redis，再按需构建并启动前后端；前端保持 Vite 热更新，不要求先打生产包。`python3 deploy/local_dev.py status` 查看四个端口的监听 PID；此命令只报告监听情况，不替代 HTTP 健康检查。
+- 后端使用 `.local-dev/server-dev-fast`，构建指纹在 `.local-dev/fast-build.json`，运行配置指纹在 `.local-dev/fast-runtime.json`。源码树、已跟踪改动、新增非测试后端文件或 Go 编译环境变化时按 `go build -p 2` 增量构建；复用 Go 缓存。仅修改前端不触发后端编译。构建失败不停止原服务，环境/配置指纹仅保存哈希，不保存明文凭据。
+- `python3 deploy/local_dev.py start --restart` 可强制重启本项目的前后端，保留数据库、Redis和构建缓存。启动器会核对监听进程的工作目录及命令/二进制路径；相对二进制路径按进程 cwd 解析。遇到其他项目占用 3000/8081 时退出，不自动杀进程。启动锁防止同一主目录重复启动。
+- 快速启动器仅为前端子进程设置 `VITE_DEV_SKIP_TYPECHECKER=true`，开发模式跳过 Vite 的后台全量 `vue-tsc`，降低启动负担；普通开发不设置此开关则保持原行为，生产构建即使设置此开关也不跳过。提交前仍需按检查规则在 `frontend` 执行 `pnpm typecheck`；本地启动健康不代表全量类型检查通过。
+- 快速启动日志为 `.local-dev/logs/backend-fast.log`、`frontend-fast.log`，PID 记录为 `.local-dev/backend-current.pid` 与 `frontend-current.pid`；前端 PID 文件可能记录 pnpm 父进程，以实际监听和进程身份核验为准。启动器对健康接口最多等待 90 秒，超时需排查日志。
+- 2026-11-29 主目录 dev 实测（数据库/Redis 已运行，已有 Go 构建缓存）：首次按需 Go 编译与启动 16.77 秒；启用快速前端模式后，缓存下强制重启两次为 1.45 / 1.24 秒，复用健康进程为 0.23 秒。后端 `/health`、首页及前端代理 `/api/v1/settings/public` 均为 HTTP 200；这是本机本次结果，不是无缓存安装或浏览器所有页面加载耗时保证。
+- `.local-dev/start-latest.sh`、`start-current.sh` 及 `server-integrated-new` 属于历史入口/二进制，不再作为默认启动方式；需要使用时先核对源码版本和端口归属。
+- 本机 LaunchAgent 仍有指向 `/Users/alien/Workspace/sub2-local-dev` 的旧配置，使用前先核对并修正目标目录，不直接以其为当前启动入口。本条记录不修改 LaunchAgent。
+- 启动后同时验证后端 `http://127.0.0.1:8081/health`、前端首页，以及经前端代理的 `/api/v1/settings/public`，确认实际运行主目录最新代码。
+
 ## 版本管理策略
 
 ### 版本号规则
