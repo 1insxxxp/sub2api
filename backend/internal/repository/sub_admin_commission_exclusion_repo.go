@@ -25,7 +25,7 @@ func (r *subAdminCommissionRepository) ListExcludedUserIDs(ctx context.Context, 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	result := make([]int64, 0, len(userIDs))
 	for rows.Next() {
 		var userID int64
