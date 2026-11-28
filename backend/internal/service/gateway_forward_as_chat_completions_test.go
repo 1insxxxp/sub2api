@@ -481,7 +481,7 @@ func TestHandleCCFromAnthropic_ThinkingTokensBecomeReasoningTokens(t *testing.T)
 	t.Run("buffered", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
-		result, err := (&GatewayService{}).handleCCBufferedFromAnthropic(upstream(), c, "claude-sonnet-4.5", "claude-sonnet-4.5", nil, time.Now())
+		result, err := (&GatewayService{}).handleCCBufferedFromAnthropic(upstream(), c, "claude-sonnet-4.5", "claude-sonnet-4.5", "", nil, time.Now())
 		require.NoError(t, err)
 		require.Equal(t, 120, result.Usage.OutputTokens)
 
@@ -501,7 +501,7 @@ func TestHandleCCFromAnthropic_ThinkingTokensBecomeReasoningTokens(t *testing.T)
 	t.Run("streaming", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(rec)
-		result, err := (&GatewayService{}).handleCCStreamingFromAnthropic(upstream(), c, "claude-sonnet-4.5", "claude-sonnet-4.5", nil, time.Now())
+		result, err := (&GatewayService{}).handleCCStreamingFromAnthropic(upstream(), c, "claude-sonnet-4.5", "claude-sonnet-4.5", "", nil, time.Now())
 		require.NoError(t, err)
 		require.Equal(t, 120, result.Usage.OutputTokens)
 

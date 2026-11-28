@@ -731,7 +731,7 @@ func TestHandleResponsesBufferedStreamingResponse_ThinkingTokensBecomeReasoningT
 		}, "\n"))),
 	}
 
-	result, err := (&GatewayService{}).handleResponsesBufferedStreamingResponse(resp, c, "claude-sonnet-4.5", "claude-sonnet-4.5", nil, time.Now(), apicompat.ResponsesClientToolMapping{})
+	result, err := (&GatewayService{}).handleResponsesBufferedStreamingResponse(resp, c, "claude-sonnet-4.5", "claude-sonnet-4.5", "", nil, time.Now(), apicompat.ResponsesClientToolMapping{})
 	require.NoError(t, err)
 	require.Equal(t, 120, result.Usage.OutputTokens)
 	require.Equal(t, int64(120), gjson.Get(rec.Body.String(), "usage.output_tokens").Int())
