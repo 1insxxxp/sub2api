@@ -187,6 +187,8 @@ export default {
         emailSuffixWhitelistPlaceholder: "{'@'}example.com, *.edu.cn",
         emailSuffixWhitelistInputHint: 'Leave empty for no restriction. Use *.edu.cn to match edu.cn and its subdomains.',
         emailDomainQuota: 'Non-allowlist Domain Quota',
+        qqNumericOnly: "Require numeric QQ email accounts",
+        qqNumericOnlyHint: "QQ email addresses must use digits before the @ sign. Combine with the QQ domain whitelist to allow only numeric QQ addresses.",
         emailDomainQuotaHint:
           'When enabled and the allowlist is not empty, every other registrable domain can register one account. When disabled, non-allowlist domains are rejected. Has no effect while the allowlist is empty',
         emailBlacklist: {

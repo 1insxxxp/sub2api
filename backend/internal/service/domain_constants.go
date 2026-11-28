@@ -286,6 +286,7 @@ const (
 	SettingKeyRegistrationEmailSuffixWhitelist = "registration_email_suffix_whitelist" // 注册邮箱后缀白名单（JSON 数组）
 	// 白名单非空时，是否放行非白名单域名按主域名限量注册（每域名 1 个账户）。
 	// 默认 false：非白名单域名直接拒绝（白名单严格模式）。
+	SettingKeyRegistrationQQNumericOnly            = "registration_qq_numeric_only"
 	SettingKeyRegistrationEmailDomainQuotaEnabled  = "registration_email_domain_quota_enabled"
 	SettingKeyPromoCodeEnabled                     = "promo_code_enabled"                         // 是否启用优惠码功能
 	SettingKeyPasswordResetEnabled                 = "password_reset_enabled"                     // 是否启用忘记密码功能（需要先开启邮件验证）

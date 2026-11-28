@@ -183,3 +183,17 @@ func splitEmailForPolicy(raw string) (local string, domain string, ok bool) {
 	}
 	return local, domain, true
 }
+
+// IsNumericQQRegistrationEmail leaves other domains to the suffix policy.
+func IsNumericQQRegistrationEmail(email string) bool {
+	local, domain, ok := splitEmailForPolicy(email)
+	if !ok || domain != "qq.com" {
+		return true
+	}
+	for _, digit := range local {
+		if digit < '0' || digit > '9' {
+			return false
+		}
+	}
+	return true
+}

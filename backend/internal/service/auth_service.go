@@ -1359,6 +1359,9 @@ func (s *AuthService) validateRegistrationEmailSuffixPolicy(ctx context.Context,
 	if s.settingService == nil {
 		return nil
 	}
+	if s.settingService.IsRegistrationQQNumericOnly(ctx) && !IsNumericQQRegistrationEmail(email) {
+		return infraerrors.BadRequest("QQ_EMAIL_NUMERIC_REQUIRED", "QQ 邮箱必须使用纯数字账号，例如 123456789@qq.com")
+	}
 	whitelist := s.settingService.GetRegistrationEmailSuffixWhitelist(ctx)
 	if !IsRegistrationEmailSuffixAllowed(email, whitelist) {
 		return buildEmailSuffixNotAllowedError(whitelist)
@@ -1375,6 +1378,9 @@ func (s *AuthService) validateRegistrationEmailQuota(ctx context.Context, email 
 	}
 	if s.settingService.IsRegistrationEmailBlacklisted(ctx, email) {
 		return ErrEmailBlocked
+	}
+	if s.settingService.IsRegistrationQQNumericOnly(ctx) && !IsNumericQQRegistrationEmail(email) {
+		return infraerrors.BadRequest("QQ_EMAIL_NUMERIC_REQUIRED", "QQ 邮箱必须使用纯数字账号，例如 123456789@qq.com")
 	}
 	whitelist := s.settingService.GetRegistrationEmailSuffixWhitelist(ctx)
 	if !IsRegistrationEmailSuffixLimited(email, whitelist) {
