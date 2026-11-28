@@ -1275,3 +1275,8 @@ func mergePlatformQuotaDefaults(dst, src *DefaultPlatformQuotaSetting) {
 		dst.MonthlyLimitUSD = src.MonthlyLimitUSD
 	}
 }
+
+func (s *SettingService) IsRegistrationQQNumericOnly(ctx context.Context) bool {
+	value, err := s.settingRepo.GetValue(ctx, SettingKeyRegistrationQQNumericOnly)
+	return err == nil && value == "true"
+}

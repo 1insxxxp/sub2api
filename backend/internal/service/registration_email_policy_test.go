@@ -72,3 +72,38 @@ func TestRegistrationEmailDomainUsesRegistrableDomain(t *testing.T) {
 	require.Equal(t, "example.com", RegistrationEmailDomain("user@example.com."))
 	require.Equal(t, "example.com", RegistrationEmailDomain("user@team.example.com."))
 }
+
+func TestRegistrationQQNumericPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		email  string
+		reject bool
+	}{
+		{"123456789@qq.com", false}, {"123456789@QQ.COM", false}, {"name@qq.com", true},
+		{"12abc@qq.com", true}, {"123+alias@qq.com", true}, {"１２３@qq.com", true}, {"user@example.com", false},
+	} {
+		t.Run(tc.email, func(t *testing.T) {
+			svc := newAuthService(&userRepoStub{}, map[string]string{"registration_qq_numeric_only": "true"}, nil, nil)
+			err := svc.validateRegistrationEmailQuota(context.Background(), tc.email)
+			if tc.reject {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
+	svc := newAuthService(&userRepoStub{}, map[string]string{}, nil, nil)
+	require.NoError(t, svc.validateRegistrationEmailQuota(context.Background(), "alias@qq.com"))
+}
+
+func TestRegistrationQQNumericRejectsBeforeCreatingUserOrSendingCode(t *testing.T) {
+	repo := &userRepoStub{}
+	svc := newAuthService(repo, map[string]string{SettingKeyRegistrationEnabled: "true", SettingKeyRegistrationQQNumericOnly: "true"}, nil, nil)
+	svc.emailQueueService = &EmailQueueService{taskChan: make(chan EmailTask, 1)}
+	_, _, err := svc.Register(context.Background(), "alias@qq.com", "password")
+	require.ErrorContains(t, err, "QQ 邮箱必须使用纯数字账号")
+	require.Empty(t, repo.created)
+	_, err = svc.SendVerifyCodeAsync(context.Background(), "alias@qq.com")
+	require.ErrorContains(t, err, "QQ 邮箱必须使用纯数字账号")
+	require.Empty(t, svc.emailQueueService.taskChan)
+	require.Error(t, svc.validateRegistrationEmailPolicy(context.Background(), "alias@qq.com"))
+}

@@ -187,6 +187,8 @@ export default {
         emailSuffixWhitelistPlaceholder: "{'@'}example.com, *.edu.cn",
         emailSuffixWhitelistInputHint: '留空则不限制。使用 *.edu.cn 可匹配 edu.cn 及其子域名。',
         emailDomainQuota: '非白名单域名限量注册',
+        qqNumericOnly: "QQ 邮箱账号必须为纯数字",
+        qqNumericOnlyHint: "启用后 QQ 邮箱仅接受数字账号。搭配 @qq.com 后缀白名单可限制为纯数字 QQ 邮箱注册。",
         emailDomainQuotaHint:
           '开启后，白名单非空时，其他可注册主域名各限注册一个账户；关闭时非白名单域名直接拒绝注册。白名单为空时本开关无效果',
         emailBlacklist: {

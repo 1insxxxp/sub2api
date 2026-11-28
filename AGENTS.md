@@ -42,6 +42,13 @@
 - 仅拉取新上游版本不代表已合入；必须实际合并并验证后才更新官方版本号。
 - 不创建或覆盖上游官方标签，不再创建第四段版本标签。构建时明确传入 `VERSION` 与 `COMMIT`。
 
+### 多对话并行开发约定
+
+- 多个对话同时开发时，各自在独立分支和 Git worktree 中完成需求，避免互相覆盖。
+- 需求完成并验证通过后，统一合入 `dev`，在 `dev` 核对整合结果后提交发布。
+- 新对话或同一对话中的新需求不强制新建分支；可以继续使用适合当前任务的既有分支和 worktree。
+- 合并时保留其他对话的功能与未提交修改，遇到冲突逐项核对。
+
 ### 分支策略
 
 | 分支 | 说明 |
@@ -1573,11 +1580,15 @@ curl -fsS "${BASE}/api/v1/custom-groups/${CUSTOM_GROUP_ID}" \
 | 方法 | 端点 | 参数与响应 |
 |------|------|------------|
 | GET | `/api/v1/admin/sub-admin-commissions/exclusions` | `page`、`page_size`；分页返回当前有效名单，字段 `id`、`user_id`、`user_email`、`username`、`notes`（管理员备注）、`started_at`；仅超级管理员可访问 |
+| GET | `/api/v1/admin/sub-admin-commissions/exclusions/status` | `user_ids` 为逗号分隔的正整数列表，最多 100 个，返回当前有效名单中的 `{ "user_ids": [123] }`；搜索结果通过此接口判断跨分页状态 |
 | POST | `/api/v1/admin/sub-admin-commissions/exclusions` | JSON `{ "user_id": 123 }`；返回当前排除记录，重复添加不会重置开始时间 |
 | DELETE | `/api/v1/admin/sub-admin-commissions/exclusions/:user_id` | 移除该客户当前排除状态，返回成功信息；重复移除安全 |
 
 ```bash
 curl -s "${BASE}/api/v1/admin/sub-admin-commissions/exclusions?page=1&page_size=20" \
+  -H "x-api-key: ${KEY}"
+
+curl -s "${BASE}/api/v1/admin/sub-admin-commissions/exclusions/status?user_ids=123,456" \
   -H "x-api-key: ${KEY}"
 
 curl -s -X POST "${BASE}/api/v1/admin/sub-admin-commissions/exclusions" \
@@ -2092,3 +2103,9 @@ ASCII 示意图或实际截图
 - **改动分类**：按 Backend / Frontend / Config 等模块分组，先列中文要点再列英文要点
 - **截图/示意图**：有 UI 变动时必须附上，可用 ASCII 示意布局
 - **目标分支**：提交到 `touwaeriol/sub2api` 的 `main` 分支
+
+### QQ 邮箱数字账号限制（2026-11-28）
+
+- 管理员注册设置增加 `registration_qq_numeric_only`，默认关闭。`PUT /api/v1/admin/settings` 可传布尔值，省略时保留现值，`GET /api/v1/admin/settings` 与公共设置返回当前值。
+- 开启后，`qq.com` 邮箱的账号部分仅接受 ASCII 数字，字母别名、加号别名和全角数字被拒绝。其他域名继续遵守既有后缀白名单。仅允许数字 QQ 邮箱时同时将白名单设为 `@qq.com`。
+- 注册、注册验证码、OAuth 新账号补全与邮箱绑定统一执行后端校验，返回 `QQ_EMAIL_NUMERIC_REQUIRED` 及中文提示。现有账号登录不受该注册校验影响。

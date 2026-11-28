@@ -208,3 +208,19 @@ func TestUpdateSettingsRejectsInvalidForwardedClientIPHeader(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 	require.JSONEq(t, `["X-Existing-IP"]`, repo.values[service.SettingKeyForwardedClientIPHeaders])
 }
+
+func TestUpdateSettingsQQNumericOnlyRoundtrip(t *testing.T) {
+	h, repo := newStepUpSwitchTestHandler(t, map[string]string{})
+	for _, tc := range []struct {
+		body     map[string]any
+		expected string
+	}{
+		{map[string]any{"registration_qq_numeric_only": true}, "true"},
+		{map[string]any{"registration_enabled": true}, "true"},
+		{map[string]any{"registration_qq_numeric_only": false}, "false"},
+	} {
+		rec := doUpdateSettings(t, h, tc.body, nil)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		require.Equal(t, tc.expected, repo.values[service.SettingKeyRegistrationQQNumericOnly])
+	}
+}

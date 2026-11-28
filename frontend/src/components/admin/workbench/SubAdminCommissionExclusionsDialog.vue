@@ -129,6 +129,7 @@ const emit = defineEmits<{ (event: 'close' | 'changed'): void }>()
 const { t } = useI18n()
 const appStore = useAppStore()
 const items = ref<SubAdminCommissionExclusion[]>([])
+const excludedUserIDs = ref<Set<number>>(new Set())
 const page = ref(1)
 const pageSize = 10
 const total = ref(0)
@@ -147,7 +148,7 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined
 let searchController: AbortController | undefined
 
 function isExcluded(userID: number) {
-  return items.value.some((item) => item.user_id === userID)
+  return excludedUserIDs.value.has(userID) || items.value.some((item) => item.user_id === userID)
 }
 
 function close() {
@@ -169,6 +170,9 @@ async function loadList() {
       return
     }
     items.value = response.items
+    const known = new Set(excludedUserIDs.value)
+    response.items.forEach((item) => known.add(item.user_id))
+    excludedUserIDs.value = known
   } catch (error: unknown) {
     if (!disposed && requestID === listRequestID) listError.value = extractApiErrorMessage(error, t('adminWorkbench.commission.loadFailed'))
   } finally {
@@ -213,7 +217,17 @@ async function searchUsers(keyword: string, requestID: number) {
       const response = await adminAPI.users.list(1, 10, { search: keyword }, { signal: controller.signal })
       found = response.items
     }
-    if (!disposed && requestID === searchRequestID) results.value = found
+    if (!disposed && requestID === searchRequestID) {
+      const foundIDs = new Set(found.map((user) => user.id))
+      const known = new Set([...excludedUserIDs.value].filter((id) => !foundIDs.has(id)))
+      const excluded = foundIDs.size
+        ? await adminAPI.subAdminCommission.getExcludedUserIDs([...foundIDs], { signal: controller.signal })
+        : []
+      excluded.forEach((id) => known.add(id))
+      if (disposed || requestID !== searchRequestID || controller.signal.aborted) return
+      excludedUserIDs.value = known
+      results.value = found
+    }
   } catch (error: unknown) {
     if (!disposed && requestID === searchRequestID) searchError.value = extractApiErrorMessage(error, t('adminWorkbench.commission.exclusionSearchFailed'))
   } finally {
@@ -251,11 +265,19 @@ async function mutate(action: () => Promise<unknown>) {
 }
 
 function add(userID: number) {
-  return mutate(() => adminAPI.subAdminCommission.addExclusion({ user_id: userID }))
+  return mutate(async () => {
+    await adminAPI.subAdminCommission.addExclusion({ user_id: userID })
+    excludedUserIDs.value = new Set(excludedUserIDs.value).add(userID)
+  })
 }
 
 function remove(userID: number) {
-  return mutate(() => adminAPI.subAdminCommission.removeExclusion(userID))
+  return mutate(async () => {
+    await adminAPI.subAdminCommission.removeExclusion(userID)
+    const known = new Set(excludedUserIDs.value)
+    known.delete(userID)
+    excludedUserIDs.value = known
+  })
 }
 
 onMounted(() => { void loadList() })
