@@ -233,7 +233,8 @@ describe('admin AccountsView lite account list', () => {
     const wrapper = mountView()
     await flushPromises()
     const createModal = () => wrapper.findComponent({ name: 'CreateAccountModal' })
-    expect(createModal().props('proxies')).toEqual(initial)
+    expect(getAllProxies).toHaveBeenCalledTimes(1)
+    expect(createModal().exists()).toBe(false)
 
     await wrapper.get('[data-test="open-create"]').trigger('click')
     await flushPromises()
