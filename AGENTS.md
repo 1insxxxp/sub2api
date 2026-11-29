@@ -1990,10 +1990,10 @@ antigravityRateLimitThreshold
 
 ### 无损部署提速（2026-11-29）
 
-- 发布镜像后在生产服务器执行 `python3 /tmp/rolling_deploy.py <commit> --version <version> --image <image> --old-version <old-version> --old-rev <old-rev>`。脚本使用 Docker API 并行创建两个候选容器，保留旧容器和挂载，逐个切换 `api.passionapi.com`、`direct.passionapi.com`，最后同步 `status.passionapi.com`。
-- 候选容器通过独立端口启动，健康检查、版本号、环境变量、挂载、Nginx 配置和静态资源验证全部通过后才切换。任一步骤失败会恢复已修改的 Nginx 配置。脚本使用 `/var/lock/sub2api-deployment.lock` 防止并发发布。
-- 镜像上传前必须在本地生成 SHA-256，上传后在服务器重新校验，确认一致后再 `docker load`。旧容器和发布备份保留，回退时只切换 Nginx 路由。
-- 该脚本默认沿用现网的双网关端口结构和静态资源回退链。发布前必须读取线上实际端口、容器名称和 Nginx 配置，确认 `--old-version` 与 `--old-rev` 对应当前线上版本。
+- 镜像上传前生成 SHA-256，上传后在服务器复核再执行 `docker load`。将本次发布使用的 `deploy/rolling_deploy.py` 上传至生产服务器，执行 `python3 /tmp/rolling_deploy.py <commit> --version <version> --image <image> --old-version <old-version> --old-rev <old-rev>`。目标使用完整提交，当前版本使用容器名中的 9 位提交前缀。追加 `--check` 可预检现网容器和路由，预检不启动容器或重载 Nginx。
+- 脚本从 Nginx 读取当前路由，由 Docker 分配候选实例的回环端口。两个候选并行启动，启动前核对环境和挂载，切换前核对健康和完整提交。直连、主站和状态页逐个切换，每次等待新 Nginx worker 就绪。主站和直连同时验证新旧入口资源，旧实例用于静态资源回退。
+- 发布通过 `/var/lock/sub2api-deployment.lock` 串行化。切换前写入路由备份与恢复记录，切换验证失败时恢复已修改的路由。发布进程异常终止后，下次执行会先核对恢复记录，再处理未完成的切换。候选实例沿用共享数据库，滚动发布期间 SQL 迁移需兼容新旧应用版本。Nginx 回退只恢复流量路由。
+- 发布记录位于 `/opt/sub2api-releases/<version>-<rev>/deployment-result.json`，包含预检、候选并行启动、路由切换和整体耗时。镜像构建及上传发生在脚本运行前。
 
 ## CI 检查与发布门禁
 

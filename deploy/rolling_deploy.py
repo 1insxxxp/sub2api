@@ -1,148 +1,509 @@
-import argparse,copy,fcntl,http.client,json,os,pathlib,re,socket,subprocess,time
+"""Roll out an already loaded Sub2API image on the Passion gateways."""
+
+import argparse
+import copy
+import fcntl
+import hashlib
+import http.client
+import json
+import os
+import re
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
-parser=argparse.ArgumentParser(description="无损滚动部署 Sub2API 双网关")
-parser.add_argument("commit")
-parser.add_argument("--version", required=True)
-parser.add_argument("--image", required=True)
-parser.add_argument("--old-rev", required=True)
-parser.add_argument("--old-version", default="0.2.25")
-args=parser.parse_args()
-sha=args.commit
-assert re.fullmatch('[0-9a-f]{40}',sha)
-rev=sha[:9]
-version=args.version
-image=args.image
-old_rev=args.old_rev
-old_version=args.old_version
-root=pathlib.Path(f'/opt/sub2api-releases/{version}-{rev}')
-backup=pathlib.Path(f'/opt/backups/sub2api-release-{rev}')
-os.umask(0o077)
-lock=open('/var/lock/sub2api-deployment.lock','w')
-fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+from dataclasses import dataclass
+from pathlib import Path
+
+SITES = Path('/etc/nginx/sites-enabled')
+ROLES = (
+    ('direct', 'direct-passionapi.conf', 'direct.passionapi.com'),
+    ('api', 'sub2api.conf', 'api.passionapi.com'),
+)
+STATUS_HOST = 'status.passionapi.com'
+PUBLIC_SETTINGS = '/api/v1/settings/public'
+PROXY = r'(?m)^([ \t]*proxy_pass http://127\.0\.0\.1:)([0-9]+)(;[ \t]*\r?$)'
+ASSET_LOCATION = r'(?ms)^(?P<indent>[ \t]+)location ~\* \^/\(assets/[^\n]+\{\r?\n(?P<body>.*?)^(?P=indent)\}'
+FALLBACK = r'(?m)^([ \t]*error_page 404 = )(@[\w-]+)(;[ \t]*\r?$)'
+SCRIPT = rb'<script\b[^>]*\bsrc=["\x27](/assets/[^"\x27]+\.js)["\x27]'
+PORT = '8080/tcp'
+RELEASES = Path('/opt/sub2api-releases')
+PENDING = RELEASES / '.rolling-pending.json'
+
+
+class DeployError(RuntimeError):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise DeployError(message)
+
+
+def only(matches, description):
+    matches = list(matches)
+    require(len(matches) == 1, f'expected one {description}, found {len(matches)}')
+    return matches[0]
+
+
+@dataclass(frozen=True)
+class GatewayRoute:
+    config: str
+    port: int
+    asset_body: str
+    fallback: str
+    marker: str
+
+    @classmethod
+    def parse(cls, config):
+        asset = only(re.finditer(ASSET_LOCATION, config), 'gateway asset location')
+        body = asset['body']
+        proxy = only(re.finditer(PROXY, body), 'asset proxy')
+        port = int(proxy[2])
+        require(sum(match[2] == proxy[2] for match in re.finditer(PROXY, config)) == 2,
+                'expected the gateway and its asset location to share one active port')
+        root = rf'(?ms)^([ \t]+)location / \{{\r?\n(.*?)^\1\}}'
+        roots = [match for match in re.finditer(root, config)
+                 if any(item[2] == proxy[2] for item in re.finditer(PROXY, match[2]))]
+        only(roots, 'active gateway root location')
+        fallback = only(re.finditer(FALLBACK, body), 'asset fallback')[2]
+        marker = only(re.finditer(rf'(?m)^[ \t]*location {re.escape(fallback)} \{{[ \t]*$', config),
+                      'existing asset fallback location')[0]
+        return cls(config, port, body, fallback, marker)
+
+    def switch(self, new_port, old_rev):
+        fallback = f'@sub2api_previous_{old_rev}_assets'
+        require(fallback not in self.config, f'asset fallback already exists: {fallback}')
+        asset = re.sub(FALLBACK, lambda match: f'{match[1]}{fallback}{match[3]}', self.asset_body)
+        config = self.config.replace(self.asset_body, asset, 1)
+        config = replace_port(config, self.port, new_port)
+        indent = self.marker[:len(self.marker) - len(self.marker.lstrip())]
+        block = (
+            f'location {fallback} {{\n'
+            f'    proxy_pass http://127.0.0.1:{self.port};\n'
+            '    proxy_http_version 1.1;\n'
+            '    proxy_set_header Host $host;\n'
+            '    proxy_intercept_errors on;\n'
+            '    recursive_error_pages on;\n'
+            f'    error_page 404 = {self.fallback};\n'
+            '    add_header Cache-Control "public, max-age=2592000, immutable";\n'
+            '}\n\n'
+        )
+        return config.replace(self.marker, ''.join(indent + line if line.strip() else line
+                                                   for line in block.splitlines(keepends=True)) + self.marker, 1)
+
+
+def replace_port(config, before, after):
+    return re.sub(PROXY, lambda match: (f'{match[1]}{after}{match[3]}'
+                                       if int(match[2]) == before else match[0]), config)
+
+
 def run(*args):
- return subprocess.check_output(args,stderr=subprocess.STDOUT,timeout=60)
+    return subprocess.check_output(args, stderr=subprocess.STDOUT, timeout=60)
+
+
 def inspect(name):
- return json.loads(run('docker','inspect',name))[0]
-def get(url,host=None):
- args=['curl','--noproxy','*','-fsS','--max-time','15']
- if host: args+=['--resolve',f'{host}:443:127.0.0.1']
- return run(*args,url)
-def public_version(host):
- for attempt in range(16):
-  try:
-   response=json.loads(get(f'https://{host}/api/v1/settings/public',host))
-   if response['data']['version']==version:
-    return
-  except (subprocess.SubprocessError, KeyError, ValueError):
-   pass
-  time.sleep(1)
- raise RuntimeError(f'{host}: expected release version {version}')
+    return json.loads(run('docker', 'container', 'inspect', name))[0]
 
-def healthy(port):
- return json.loads(get(f'http://127.0.0.1:{port}/health'))['status']=='ok'
-def api(method,path,data=None):
- class Engine(http.client.HTTPConnection):
-  def connect(self):
-   self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
-   self.sock.settimeout(60)
-   self.sock.connect('/var/run/docker.sock')
- conn=Engine('localhost')
- conn.request(method,path,json.dumps(data) if data else None,{'Content-Type':'application/json'})
- resp=conn.getresponse(); raw=resp.read(); conn.close()
- assert resp.status in (200,201,204), ('Docker API status', resp.status)
- return json.loads(raw) if raw else None
-backup.mkdir(parents=True,exist_ok=False)
-assert sha.encode() in run('docker','run','--rm','--entrypoint','/app/sub2api',image,'-version')
-roles=[('direct','direct-passionapi.conf',18481,18483,'direct.passionapi.com'),('api','sub2api.conf',18480,18482,'api.passionapi.com')]
-configs={}
-prepared=[]
-for role,filename,oldport,newport,host in roles:
- name=f'sub2api-{role}-{old_version}-{old_rev}'
- old=inspect(name)
- assert old['State']['Health']['Status']=='healthy'
- assert old['HostConfig']['PortBindings']['8080/tcp'][0]['HostPort']==str(oldport)
- assert old_rev.encode() in run('docker','exec',name,'/app/sub2api','-version')
- assert not run('ss','-H','-lnt',f'sport = :{newport}').strip()
- (backup/f'{role}-container.json').write_text(json.dumps(old))
- path=pathlib.Path('/etc/nginx/sites-enabled')/filename
- before=path.read_bytes()
- assert before.count(f'proxy_pass http://127.0.0.1:{oldport};'.encode())==2
- assert b'proxy_read_timeout 1800s;' in before
- (backup/filename).write_bytes(before)
- configs[role]=(path,before)
- prepared.append((role, oldport, newport, old))
 
-def start_candidate(item):
- role,oldport,newport,old=item
- body=copy.deepcopy(old['Config']); body.update(Hostname='',Image=image)
- body['Labels']={**(body.get('Labels') or {}),'passion.release.commit':sha}
- body['HostConfig']=copy.deepcopy(old['HostConfig'])
- body['HostConfig']['PortBindings']={'8080/tcp':[{'HostIp':'127.0.0.1','HostPort':str(newport)}]}
- networks=old['NetworkSettings']['Networks']
- assert networks and not any(n.get('IPAMConfig') or n.get('Links') or n.get('DriverOpts') for n in networks.values())
- body['NetworkingConfig']={'EndpointsConfig':{key:{} for key in networks}}
- newname=f'sub2api-{role}-{version}-{rev}'
- api('POST',f'/containers/create?name={newname}',body)
- api('POST',f'/containers/{newname}/start')
- for _ in range(60):
-  try:
-   if healthy(newport) and inspect(newname)['State'].get('Health',{}).get('Status')=='healthy':
-    assert sha.encode() in run('docker','exec',newname,'/app/sub2api','-version')
-    assert inspect(newname)['Config']['Env']==old['Config']['Env']
-    assert inspect(newname)['Mounts']==old['Mounts']
-    oldhtml=get(f'http://127.0.0.1:{oldport}/')
-    oldasset=re.search(rb'<script[^>]+src=["\'](/assets/[^"\']+\.js)',oldhtml)[1].decode()
-    print(f'{role} candidate healthy port={newport}',flush=True)
-    return role, oldasset
-  except Exception:
-   time.sleep(2)
- raise RuntimeError(f'{role} candidate unhealthy')
+def docker_api(method, path, data=None):
+    class DockerConnection(http.client.HTTPConnection):
+        def connect(self):
+            self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.sock.settimeout(60)
+            self.sock.connect('/var/run/docker.sock')
 
-with ThreadPoolExecutor(max_workers=2) as pool:
- for role,oldasset in pool.map(start_candidate, prepared):
-  path,before=configs[role]
-  configs[role]=(path,before,oldasset)
-status=pathlib.Path('/etc/nginx/sites-enabled/status.passionapi.com.conf')
-statusbefore=status.read_bytes()
-(backup/status.name).write_bytes(statusbefore)
-changed=[]
-try:
- for role,filename,oldport,newport,host in roles:
-  path,before,oldasset=configs[role]
-  assert path.read_bytes()==before
-  after=before.replace(f'proxy_pass http://127.0.0.1:{oldport};'.encode(),f'proxy_pass http://127.0.0.1:{newport};'.encode())
-  oldfallback=f'@sub2api_previous_92049a167_{role}_assets'.encode()
-  assert after.count(b'error_page 404 = '+oldfallback+b';') == 1
-  newfallback=b'@sub2api_previous_fb3598c58_assets'
-  assert newfallback not in after
-  after=after.replace(b'error_page 404 = '+oldfallback+b';',b'error_page 404 = '+newfallback+b';',1)
-  marker=b'    location '+oldfallback+b' {'
-  assert after.count(marker)==1
-  block=(f'    location {newfallback.decode()} {{\n        proxy_pass http://127.0.0.1:{oldport};\n        proxy_http_version 1.1;\n        proxy_set_header Host $host;\n        proxy_intercept_errors on;\n        recursive_error_pages on;\n        error_page 404 = {oldfallback.decode()};\n        add_header Cache-Control "public, max-age=2592000, immutable";\n    }}\n\n').encode()
-  after=after.replace(marker,block+marker,1)
-  path.write_bytes(after); changed.append((path,before))
-  run('nginx','-t'); run('systemctl','reload','nginx')
-  assert json.loads(get(f'https://{host}/health',host))['status']=='ok'
-  public_version(host)
-  html=get(f'https://{host}/',host)
-  asset=re.search(rb'<script[^>]+src=["\'](/assets/[^"\']+\.js)',html)[1].decode()
-  assert get(f'https://{host}{asset}',host)
-  assert get(f'https://{host}{oldasset}',host)
-  print(f'{role} switched and verified',flush=True)
- assert status.read_bytes()==statusbefore
- assert statusbefore.count(b'proxy_pass http://127.0.0.1:18480;')==1
- status.write_bytes(statusbefore.replace(b'proxy_pass http://127.0.0.1:18480;',b'proxy_pass http://127.0.0.1:18482;'))
- changed.append((status,statusbefore)); run('nginx','-t'); run('systemctl','reload','nginx')
- public_version('status.passionapi.com')
- for role,_,_,newport,host in roles:
-  assert json.loads(get(f'https://{host}/health'))['status']=='ok'
-  state=inspect(f'sub2api-{role}-{version}-{rev}')['State']
-  assert state['Health']['Status']=='healthy' and not state['OOMKilled']
- print('DEPLOYMENT_VERIFIED '+sha,flush=True)
-except Exception:
- for path,before in reversed(changed): path.write_bytes(before)
- run('nginx','-t'); run('systemctl','reload','nginx')
- print('ROUTES_ROLLED_BACK',flush=True)
- raise
-root.mkdir(parents=True, exist_ok=True)
-(root/'deployment-result.json').write_text(json.dumps({'commit':sha,'image':image,'backup':str(backup),'roles':roles}))
+    connection = DockerConnection('localhost')
+    try:
+        connection.request(method, path, json.dumps(data) if data is not None else None,
+                           {'Content-Type': 'application/json'})
+        response = connection.getresponse()
+        body = response.read()
+        require(response.status in (200, 201, 204),
+                f'Docker {method} {path}: HTTP {response.status}')
+        return json.loads(body) if body else None
+    finally:
+        connection.close()
+
+
+def get(host, path, *, origin=False):
+    args = ['curl', '--noproxy', '*', '-fsS', '--max-time', '8']
+    if origin:
+        args += ['--resolve', f'{host}:443:127.0.0.1']
+    scheme = 'http' if host.startswith('127.0.0.1:') else 'https'
+    return run(*args, f'{scheme}://{host}{path}')
+
+
+def check_health(host, *, origin=False):
+    require(json.loads(get(host, '/health', origin=origin)).get('status') == 'ok',
+            f'{host}: unhealthy HTTP response')
+
+
+def check_version(host, version, *, origin=False):
+    result = json.loads(get(host, PUBLIC_SETTINGS, origin=origin))
+    require(result['data']['version'] == version, f'{host}: expected version {version}')
+
+
+def asset_path(host, *, origin=False):
+    match = re.search(SCRIPT, get(host, '/', origin=origin))
+    require(match is not None, f'{host}: missing frontend entry asset')
+    return match[1].decode()
+
+
+def asset_digest(host, path, *, origin=False):
+    body = get(host, path, origin=origin)
+    require(body and not body.lstrip().lower().startswith((b'<!doctype html', b'<html')),
+            f'{host}: invalid asset {path}')
+    return hashlib.sha256(body).hexdigest()
+
+
+def wait_for(description, check, seconds):
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return check()
+        except (DeployError, subprocess.SubprocessError, ValueError, KeyError) as error:
+            if time.monotonic() >= deadline:
+                raise DeployError(f'{description}: {error}') from error
+            time.sleep(1)
+
+
+def published_port(container):
+    binding = only(container['NetworkSettings']['Ports'].get(PORT) or [], 'Docker port binding')
+    require(binding['HostIp'] == '127.0.0.1', 'expected a loopback-only Docker port')
+    return int(binding['HostPort'])
+
+
+def docker_healthy(container):
+    state = container['State']
+    return state['Running'] and not state['OOMKilled'] and state.get('Health', {}).get('Status') == 'healthy'
+
+
+def clone_config(old, image_id, commit):
+    body = copy.deepcopy(old['Config'])
+    body.update(Hostname='', Image=image_id)
+    body['Labels'] = {**(body.get('Labels') or {}), 'passion.release.commit': commit}
+    body['HostConfig'] = copy.deepcopy(old['HostConfig'])
+    require(set(body['HostConfig']['PortBindings']) == {PORT}, 'unexpected additional port bindings')
+    body['HostConfig']['PortBindings'] = {PORT: [{'HostIp': '127.0.0.1', 'HostPort': ''}]}
+    networks = old['NetworkSettings']['Networks']
+    require(networks and not any(net.get(key) for net in networks.values()
+                                 for key in ('IPAMConfig', 'Links', 'DriverOpts')),
+            'unsupported custom Docker network configuration')
+    # The old and new containers coexist. Do not advertise the old instance aliases.
+    body['NetworkingConfig'] = {'EndpointsConfig': {key: {} for key in networks}}
+    return body
+
+
+@dataclass
+class Gateway:
+    role: str
+    path: Path
+    host: str
+    route: GatewayRoute
+    old: dict
+    old_asset: str
+    old_digest: str
+    candidate: str
+    port: int = 0
+    new_asset: str = ''
+    new_digest: str = ''
+    elapsed: float = 0
+
+    def start(self, body, commit, version, created):
+        start = time.monotonic()
+        container = docker_api('POST', f'/containers/create?name={self.candidate}', body)
+        created.append(container['Id'])
+        details = inspect(container['Id'])
+        for key in ('Env', 'Entrypoint', 'Cmd', 'User'):
+            require(details['Config'][key] == self.old['Config'][key],
+                    f'{self.role}: candidate {key} differs from active container')
+        require(details['Mounts'] == self.old['Mounts'], f'{self.role}: candidate mounts differ')
+        docker_api('POST', f"/containers/{container['Id']}/start")
+        details = wait_for(f'{self.role} candidate health', self.ready, 120)
+        self.port = published_port(details)
+        require(commit.encode() in run('docker', 'exec', self.candidate, '/app/sub2api', '-version'),
+                f'{self.role}: unexpected candidate commit')
+        require(details['NetworkSettings']['Networks'].keys() ==
+                self.old['NetworkSettings']['Networks'].keys(), f'{self.role}: candidate networks differ')
+        local = f'127.0.0.1:{self.port}'
+        check_version(local, version)
+        self.new_asset = asset_path(local)
+        self.new_digest = asset_digest(local, self.new_asset)
+        self.elapsed = time.monotonic() - start
+        print(f'{self.role} candidate ready on {self.port} in {self.elapsed:.2f}s', flush=True)
+
+    def ready(self):
+        details = inspect(self.candidate)
+        require(docker_healthy(details), f'{self.role}: Docker health check pending')
+        check_health(f'127.0.0.1:{published_port(details)}')
+        return details
+
+    def verify_origin(self, version):
+        check_health(self.host, origin=True)
+        check_version(self.host, version, origin=True)
+        require(asset_path(self.host, origin=True) == self.new_asset,
+                f'{self.host}: new frontend entry asset has not propagated')
+        for path, digest in ((self.new_asset, self.new_digest), (self.old_asset, self.old_digest)):
+            require(asset_digest(self.host, path, origin=True) == digest,
+                    f'{self.host}: asset content differs for {path}')
+
+
+def atomic_write(path, content):
+    target = path.resolve()
+    stat = target.stat() if target.exists() else None
+    with tempfile.NamedTemporaryFile(dir=target.parent, prefix='.sub2api-', delete=False) as temp:
+        temporary = Path(temp.name)
+        try:
+            if stat and (stat.st_uid, stat.st_gid) != (os.geteuid(), os.getegid()):
+                os.fchown(temp.fileno(), stat.st_uid, stat.st_gid)
+            if stat:
+                os.fchmod(temp.fileno(), stat.st_mode & 0o7777)
+            temp.write(content.encode())
+            temp.flush()
+            os.fsync(temp.fileno())
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def nginx_workers():
+    master = int(run('systemctl', 'show', '-p', 'MainPID', '--value', 'nginx'))
+    require(master > 0, 'Nginx master process is missing')
+    children = Path(f'/proc/{master}/task/{master}/children').read_text().split()
+    workers = set()
+    for child in children:
+        try:
+            title = Path(f'/proc/{child}/cmdline').read_bytes().split(b'\x00')[0].strip()
+        except FileNotFoundError:
+            continue
+        if title == b'nginx: worker process':
+            workers.add(child)
+    return workers
+
+
+def reload_nginx():
+    try:
+        run('nginx', '-t')
+        before = nginx_workers()
+        run('systemctl', 'reload', 'nginx')
+
+        def reloaded():
+            require(nginx_workers() - before, 'no new Nginx workers')
+
+        wait_for('Nginx reload', reloaded, 15)
+    except subprocess.CalledProcessError as error:
+        raise DeployError(f'Nginx test/reload failed: {error.output.decode(errors="replace").strip()}') from error
+
+
+class RouteChanges:
+    def __init__(self):
+        self.changed = []
+        self.rolled_back = False
+
+    def __enter__(self):
+        return self
+
+    def apply(self, path, expected, updated):
+        require(path.read_text() == expected, f'{path}: changed during deployment')
+        self.changed.append((path, expected, updated))
+        atomic_write(path, updated)
+        reload_nginx()
+
+    def __exit__(self, error_type, error, traceback):
+        if error_type is None or not self.changed:
+            return
+        restore_routes(self.changed)
+        self.rolled_back = True
+
+
+def restore_routes(changes):
+    failures = []
+    for path, before, after in reversed(changes):
+        try:
+            current = path.read_text()
+            if current != before:
+                require(current == after, f'{path}: modified externally during deployment')
+                atomic_write(path, before)
+        except (OSError, DeployError) as failure:
+            failures.append(str(failure))
+    try:
+        reload_nginx()
+    except (DeployError, OSError, subprocess.SubprocessError) as failure:
+        failures.append(str(failure))
+    if failures:
+        raise DeployError(f'route rollback incomplete: {" | ".join(failures)}')
+    print('ROUTES_ROLLED_BACK', flush=True)
+
+
+def recover_pending():
+    if not PENDING.exists():
+        return
+    pending = json.loads(PENDING.read_text())
+    result = RELEASES / pending['release'] / 'deployment-result.json'
+    if not result.exists() or json.loads(result.read_text()).get('attempt') != pending['attempt']:
+        restore_routes([(SITES / filename, before, after)
+                        for filename, before, after in pending['routes']])
+    PENDING.unlink()
+
+
+def active_container(names, prefix, port):
+    pattern = re.compile(rf'{re.escape(prefix)}(?:-[0-9a-f]{{6}})?')
+    candidates = (inspect(name) for name in names if pattern.fullmatch(name))
+    return only((candidate for candidate in candidates if published_port(candidate) == port),
+                f'active container matching {prefix} on port {port}')
+
+
+def preflight(args, attempt):
+    names = run('docker', 'ps', '--format', '{{.Names}}').decode().splitlines()
+    gateways = []
+    for role, filename, host in ROLES:
+        path = SITES / filename
+        route = GatewayRoute.parse(path.read_text())
+        name = f'sub2api-{role}-{args.old_version}-{args.old_rev}'
+        old = active_container(names, name, route.port)
+        require(docker_healthy(old), f'{role}: active container is unhealthy')
+        require(args.old_rev.encode() in run('docker', 'exec', old['Id'], '/app/sub2api', '-version'),
+                f'{role}: active commit does not match --old-rev')
+        local = f'127.0.0.1:{route.port}'
+        check_health(local)
+        old_asset = asset_path(local)
+        candidate = f'sub2api-{role}-{args.version}-{args.commit[:9]}'
+        gateways.append(Gateway(role, path, host, route, old, old_asset,
+                                asset_digest(local, old_asset), candidate + '-' + attempt))
+        clone_config(old, args.image, args.commit)
+        route.switch(1, args.old_rev)
+    status_path = SITES / f'{STATUS_HOST}.conf'
+    status_before = status_path.read_text()
+    api_port = gateways[-1].route.port
+    require(int(only(re.finditer(PROXY, status_before), 'status site application proxy')[2]) == api_port,
+            'status site does not point to active API gateway')
+    run('nginx', '-t')
+    return gateways, status_path, status_before
+
+
+def start_candidates(gateways, image_id, args, created):
+    with ThreadPoolExecutor(max_workers=len(gateways)) as pool:
+        pending = [pool.submit(gateway.start, clone_config(gateway.old, image_id, args.commit),
+                               args.commit, args.version, created) for gateway in gateways]
+        for future in pending:
+            future.result()
+
+
+def release(args):
+    started = time.monotonic()
+    attempt = secrets.token_hex(3)
+    gateways, status_path, status_before = preflight(args, attempt)
+    print('Active ports: ' + ', '.join(f'{g.role}={g.route.port}' for g in gateways), flush=True)
+    if args.check:
+        return
+    image_id = run('docker', 'image', 'inspect', '--format', '{{.Id}}', args.image).decode().strip()
+    require(args.commit.encode() in run('docker', 'run', '--rm', '--network', 'none',
+                                       '--entrypoint', '/app/sub2api', image_id, '-version'),
+            'loaded image does not match requested commit')
+    backup = Path('/opt/backups') / f'sub2api-release-{args.commit[:9]}-{attempt}'
+    backup.mkdir(mode=0o700, parents=True)
+    root = RELEASES / f'{args.version}-{args.commit[:9]}'
+    root.mkdir(parents=True, exist_ok=True)
+    for gateway in gateways:
+        (backup / gateway.path.name).write_text(gateway.route.config)
+        (backup / f'{gateway.role}-container.json').write_text(json.dumps(gateway.old))
+    (backup / status_path.name).write_text(status_before)
+    print(f'Rollback files: {backup}', flush=True)
+
+    candidate_start = time.monotonic()
+    created = []
+    changes = RouteChanges()
+    try:
+        start_candidates(gateways, image_id, args, created)
+        switch_start = time.monotonic()
+        api = gateways[-1]
+        routes = [(g.path, g.route.config, g.route.switch(g.port, args.old_rev)) for g in gateways]
+        routes.append((status_path, status_before, replace_port(status_before, api.route.port, api.port)))
+        journal = {'release': root.name, 'attempt': attempt,
+                   'routes': [(path.name, before, after) for path, before, after in routes]}
+        atomic_write(PENDING, json.dumps(journal))
+        with changes:
+            for gateway, route in zip(gateways, routes):
+                changes.apply(*route)
+                wait_for(gateway.host, lambda: gateway.verify_origin(args.version), 20)
+                print(f'{gateway.role} switched and verified', flush=True)
+            changes.apply(*routes[-1])
+            wait_for(STATUS_HOST, lambda: check_version(STATUS_HOST, args.version, origin=True), 20)
+            for gateway in gateways:
+                gateway.ready()
+                check_health(gateway.host)
+            check_version(STATUS_HOST, args.version)
+            timing = {
+                'preflight_seconds': round(candidate_start - started, 3),
+                'candidates_seconds': round(switch_start - candidate_start, 3),
+                'cutover_seconds': round(time.monotonic() - switch_start, 3),
+                'total_seconds': round(time.monotonic() - started, 3),
+                'candidate_seconds_by_role': {g.role: round(g.elapsed, 3) for g in gateways},
+            }
+            result = {'attempt': attempt, 'commit': args.commit, 'image': args.image, 'image_id': image_id,
+                      'backup': str(backup), 'timing': timing,
+                      'gateways': {g.role: {'container': g.candidate, 'port': g.port}
+                                   for g in gateways}}
+            atomic_write(root / 'deployment-result.json', json.dumps(result, indent=2) + '\n')
+        PENDING.unlink()
+    except BaseException:
+        if changes.rolled_back or not changes.changed:
+            PENDING.unlink(missing_ok=True)
+        if not changes.changed:
+            for container_id in created:
+                try:
+                    run('docker', 'rm', '--force', container_id)
+                except (OSError, subprocess.SubprocessError):
+                    print(f'Could not remove candidate {container_id}', file=sys.stderr)
+        else:
+            print('Candidates retained for any requests still draining', file=sys.stderr)
+        raise
+    print(f'DEPLOYMENT_VERIFIED {args.commit} {json.dumps(timing)}', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Roll out Sub2API gateways one route at a time')
+    parser.add_argument('commit')
+    parser.add_argument('--version', required=True)
+    parser.add_argument('--image', required=True)
+    parser.add_argument('--old-rev', required=True)
+    parser.add_argument('--old-version', default='0.2.25')
+    parser.add_argument('--check', action='store_true', help='validate active routes and containers only')
+    args = parser.parse_args()
+    for value, pattern in ((args.commit, r'[0-9a-f]{40}'), (args.old_rev, r'[0-9a-f]{9}'),
+                           (args.version, r'[0-9]+\.[0-9]+\.[0-9]+'),
+                           (args.old_version, r'[0-9]+\.[0-9]+\.[0-9]+')):
+        if not re.fullmatch(pattern, value):
+            parser.error(f'invalid version or commit: {value}')
+    if args.commit.startswith(args.old_rev):
+        parser.error('target commit is already active')
+
+    def stop(signum, _frame):
+        raise DeployError(f'interrupted by signal {signum}')
+
+    os.umask(0o077)
+    signal.signal(signal.SIGTERM, stop)
+    try:
+        with open('/var/lock/sub2api-deployment.lock', 'a') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as error:
+                raise DeployError('another deployment is running') from error
+            if args.check:
+                require(not PENDING.exists(), f'pending release recovery: {PENDING}')
+            else:
+                recover_pending()
+            release(args)
+    except (DeployError, OSError, subprocess.SubprocessError, ValueError, KeyError, KeyboardInterrupt) as error:
+        print(f'Deployment failed: {error}', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
