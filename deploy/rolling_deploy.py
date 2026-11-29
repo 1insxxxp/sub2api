@@ -1,4 +1,5 @@
 import argparse,copy,fcntl,http.client,json,os,pathlib,re,socket,subprocess,time
+from concurrent.futures import ThreadPoolExecutor
 parser=argparse.ArgumentParser(description="无损滚动部署 Sub2API 双网关")
 parser.add_argument("commit")
 parser.add_argument("--version", required=True)
@@ -54,6 +55,7 @@ backup.mkdir(parents=True,exist_ok=False)
 assert sha.encode() in run('docker','run','--rm','--entrypoint','/app/sub2api',image,'-version')
 roles=[('direct','direct-passionapi.conf',18481,18483,'direct.passionapi.com'),('api','sub2api.conf',18480,18482,'api.passionapi.com')]
 configs={}
+prepared=[]
 for role,filename,oldport,newport,host in roles:
  name=f'sub2api-{role}-{old_version}-{old_rev}'
  old=inspect(name)
@@ -68,6 +70,10 @@ for role,filename,oldport,newport,host in roles:
  assert b'proxy_read_timeout 1800s;' in before
  (backup/filename).write_bytes(before)
  configs[role]=(path,before)
+ prepared.append((role, oldport, newport, old))
+
+def start_candidate(item):
+ role,oldport,newport,old=item
  body=copy.deepcopy(old['Config']); body.update(Hostname='',Image=image)
  body['Labels']={**(body.get('Labels') or {}),'passion.release.commit':sha}
  body['HostConfig']=copy.deepcopy(old['HostConfig'])
@@ -78,19 +84,24 @@ for role,filename,oldport,newport,host in roles:
  newname=f'sub2api-{role}-{version}-{rev}'
  api('POST',f'/containers/create?name={newname}',body)
  api('POST',f'/containers/{newname}/start')
- for attempt in range(60):
+ for _ in range(60):
   try:
-   if healthy(newport) and inspect(newname)['State'].get('Health',{}).get('Status')=='healthy': break
-  except Exception: pass
-  time.sleep(2)
- else: raise RuntimeError(f'{role} candidate unhealthy')
- assert sha.encode() in run('docker','exec',newname,'/app/sub2api','-version')
- assert inspect(newname)['Config']['Env']==old['Config']['Env']
- assert inspect(newname)['Mounts']==old['Mounts']
- oldhtml=get(f'http://127.0.0.1:{oldport}/')
- oldasset=re.search(rb'<script[^>]+src=["\'](/assets/[^"\']+\.js)',oldhtml)[1].decode()
- configs[role]=(path,before,oldasset)
- print(f'{role} candidate healthy port={newport}',flush=True)
+   if healthy(newport) and inspect(newname)['State'].get('Health',{}).get('Status')=='healthy':
+    assert sha.encode() in run('docker','exec',newname,'/app/sub2api','-version')
+    assert inspect(newname)['Config']['Env']==old['Config']['Env']
+    assert inspect(newname)['Mounts']==old['Mounts']
+    oldhtml=get(f'http://127.0.0.1:{oldport}/')
+    oldasset=re.search(rb'<script[^>]+src=["\'](/assets/[^"\']+\.js)',oldhtml)[1].decode()
+    print(f'{role} candidate healthy port={newport}',flush=True)
+    return role, oldasset
+  except Exception:
+   time.sleep(2)
+ raise RuntimeError(f'{role} candidate unhealthy')
+
+with ThreadPoolExecutor(max_workers=2) as pool:
+ for role,oldasset in pool.map(start_candidate, prepared):
+  path,before=configs[role]
+  configs[role]=(path,before,oldasset)
 status=pathlib.Path('/etc/nginx/sites-enabled/status.passionapi.com.conf')
 statusbefore=status.read_bytes()
 (backup/status.name).write_bytes(statusbefore)
