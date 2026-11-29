@@ -69,21 +69,37 @@ def load_environment():
 
 def backend_fingerprint(env):
     digest = hashlib.sha256(BUILD_LINK_FLAGS.encode() + b"\0")
-    # Hash working-tree contents so staging or committing identical files
-    # does not invalidate the binary. Include non-Go inputs such as embedded SQL.
-    result = run(["git", "ls-files", "--cached", "--others", "--exclude-standard",
-                  "-z", "--", "backend"])
-    if result.returncode:
+    # Reuse Git blob IDs for unchanged files and hash worktree edits as blobs.
+    # This keeps the fingerprint stable when identical contents enter the index.
+    index = run(["git", "ls-files", "--stage", "-z", "--", "backend"])
+    changed = run(["git", "diff-files", "--name-only", "-z", "--", "backend"])
+    added = run(["git", "ls-files", "--others", "--exclude-standard", "-z", "--", "backend"])
+    object_format = run(["git", "rev-parse", "--show-object-format"])
+    if any(result.returncode for result in (index, changed, added, object_format)):
         raise RuntimeError("无法检查后端源码")
-    for name in sorted(set(filter(None, result.stdout.split("\0")))):
+    blobs = {}
+    for entry in filter(None, index.stdout.split("\0")):
+        metadata, name = entry.split("\t", 1)
+        _, blob, stage = metadata.split()
+        if stage != "0":
+            raise RuntimeError("后端源码存在未解决的合并冲突")
+        blobs[name] = blob
+    for name in set(filter(None, (changed.stdout + added.stdout).split("\0"))):
         if name.endswith("_test.go"):
             continue
         path = PROJECT / name
         try:
             payload = path.read_bytes()
         except (FileNotFoundError, IsADirectoryError):
+            blobs.pop(name, None)
             continue
-        digest.update(name.encode() + b"\0" + len(payload).to_bytes(8, "big") + payload)
+        blob = hashlib.new(object_format.stdout.strip())
+        blob.update(f"blob {len(payload)}\0".encode())
+        blob.update(payload)
+        blobs[name] = blob.hexdigest()
+    for name, blob in sorted(blobs.items()):
+        if not name.endswith("_test.go"):
+            digest.update(f"{name}\0{blob}\0".encode())
     if env.get("GOVERSION"):
         identity = env["GOVERSION"]
     else:
