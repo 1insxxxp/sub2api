@@ -40,7 +40,7 @@
 - Redis 地址 `127.0.0.1:56331`。已有启动脚本使用工作目录 `/Volumes/Sub2LocalData/runtime/redis`、PID 文件 `redis.pid`，日志位于 `/Volumes/Sub2LocalData/runtime/logs/redis.log`。启动前先执行本地 ping 检查，复用现有实例。
 - 本机另有 5432/6379 实例，Sub2 本地运行必须按上述专用端口连接。连接生产数据库、运行同步恢复、切换数据目录须另有明确任务授权。
 - 默认快速启动入口：`cd /Users/alien/Documents/sub2 && python3 deploy/local_dev.py start`。先复用本机既有 PostgreSQL/Redis，再按需构建并启动前后端；前端保持 Vite 热更新，不要求先打生产包。`python3 deploy/local_dev.py status` 查看四个端口的监听 PID；此命令只报告监听情况，不替代 HTTP 健康检查。
-- 后端使用 `.local-dev/server-dev-fast`，构建指纹在 `.local-dev/fast-build.json`，运行配置指纹在 `.local-dev/fast-runtime.json`。源码树、已跟踪改动、新增非测试后端文件或 Go 编译环境变化时按 `go build -p 2` 增量构建；复用 Go 缓存。仅修改前端不触发后端编译。构建失败不停止原服务，环境/配置指纹仅保存哈希，不保存明文凭据。
+- 后端使用 `.local-dev/server-dev-fast`，构建指纹在 `.local-dev/fast-build.json`，运行配置指纹在 `.local-dev/fast-runtime.json`。启动器按后端工作区的实际文件内容和 Go 编译环境判断是否重建。只修改前端、只修改 Go 测试文件，或仅提交已构建过的相同源码时，复用现有二进制。重建使用 `go build -p 2` 和 Go 缓存，快速启动的二进制通过 `-ldflags "-s -w"` 省去调试符号，并单独记录 Go 构建耗时。构建失败不停止原服务，环境/配置指纹仅保存哈希，不保存明文凭据。
 - `python3 deploy/local_dev.py start --restart` 可强制重启本项目的前后端，保留数据库、Redis和构建缓存。启动器会核对监听进程的工作目录及命令/二进制路径；相对二进制路径按进程 cwd 解析。遇到其他项目占用 3000/8081 时退出，不自动杀进程。启动锁防止同一主目录重复启动。
 - 快速启动器仅为前端子进程设置 `VITE_DEV_SKIP_TYPECHECKER=true`，开发模式跳过 Vite 的后台全量 `vue-tsc`，降低启动负担；普通开发不设置此开关则保持原行为，生产构建即使设置此开关也不跳过。提交前仍需按检查规则在 `frontend` 执行 `pnpm typecheck`；本地启动健康不代表全量类型检查通过。
 - 快速启动日志为 `.local-dev/logs/backend-fast.log`、`frontend-fast.log`，PID 记录为 `.local-dev/backend-current.pid` 与 `frontend-current.pid`；前端 PID 文件可能记录 pnpm 父进程，以实际监听和进程身份核验为准。启动器对健康接口最多等待 90 秒，超时需排查日志。

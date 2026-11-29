@@ -44,6 +44,26 @@ class LocalDevTest(unittest.TestCase):
         (self.project / "backend/main_test.go").write_text("package main")
         self.assertEqual(original, self.fingerprint())
 
+    def test_tracked_test_edits_and_commits_do_not_rebuild_backend(self):
+        original = self.fingerprint()
+        test = self.project / "backend/main_test.go"
+        test.write_text("package main\n")
+        subprocess.run(["git", "add", "."], cwd=self.project, check=True)
+        subprocess.run(["git", "commit", "-qm", "add tests"], cwd=self.project, check=True)
+        self.assertEqual(original, self.fingerprint())
+        test.write_text("package main\n// edit a tracked test\n")
+        self.assertEqual(original, self.fingerprint())
+
+    def test_committing_unchanged_source_reuses_build(self):
+        source = self.project / "backend/main.go"
+        source.write_text("package changed\n")
+        modified = self.fingerprint()
+        subprocess.run(["git", "add", "."], cwd=self.project, check=True)
+        subprocess.run(["git", "commit", "-qm", "commit same source"], cwd=self.project, check=True)
+        self.assertEqual(modified, self.fingerprint())
+        source.unlink()
+        self.assertNotEqual(modified, self.fingerprint())
+
     def test_embedded_sql_and_untracked_source_change_fingerprint(self):
         original = self.fingerprint()
         (self.project / "backend/extra.go").write_text("package main")

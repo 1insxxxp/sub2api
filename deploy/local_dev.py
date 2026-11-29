@@ -27,6 +27,7 @@ BUILD_STATE = DEV_DIR / "fast-build.json"
 RUN_STATE = DEV_DIR / "fast-runtime.json"
 BACKEND_URL = "http://127.0.0.1:8081"
 FRONTEND_URL = "http://127.0.0.1:3000"
+BUILD_LINK_FLAGS = "-s -w"
 HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -67,20 +68,22 @@ def load_environment():
 
 
 def backend_fingerprint(env):
-    digest = hashlib.sha256()
-    for args in [["git", "rev-parse", "HEAD:backend"], ["git", "diff", "--binary", "HEAD", "--", "backend"]]:
-        result = run(args)
-        if result.returncode:
-            raise RuntimeError("无法检查后端源码变化")
-        digest.update(result.stdout.encode())
-    result = run(["git", "ls-files", "--others", "--exclude-standard", "-z", "--", "backend"])
+    digest = hashlib.sha256(BUILD_LINK_FLAGS.encode() + b"\0")
+    # Hash working-tree contents so staging or committing identical files
+    # does not invalidate the binary. Include non-Go inputs such as embedded SQL.
+    result = run(["git", "ls-files", "--cached", "--others", "--exclude-standard",
+                  "-z", "--", "backend"])
     if result.returncode:
-        raise RuntimeError("无法检查新增后端源码")
-    for name in sorted(filter(None, result.stdout.split("\0"))):
+        raise RuntimeError("无法检查后端源码")
+    for name in sorted(set(filter(None, result.stdout.split("\0")))):
+        if name.endswith("_test.go"):
+            continue
         path = PROJECT / name
-        if path.is_file() and not name.endswith("_test.go"):
+        try:
             payload = path.read_bytes()
-            digest.update(name.encode() + b"\0" + len(payload).to_bytes(8, "big") + payload)
+        except (FileNotFoundError, IsADirectoryError):
+            continue
+        digest.update(name.encode() + b"\0" + len(payload).to_bytes(8, "big") + payload)
     if env.get("GOVERSION"):
         identity = env["GOVERSION"]
     else:
@@ -193,13 +196,20 @@ def ensure_binary(env, source):
     commit = run(["git", "rev-parse", "--short=10", "HEAD"]).stdout.strip()
     temporary = BINARY.with_name(BINARY.name + f".{os.getpid()}.tmp")
     print("后端源码有变化或尚无缓存，进行 Go 增量编译...", flush=True)
-    result = subprocess.run(["go", "build", "-p", "2", "-ldflags", f"-X main.Commit={commit}", "-o", str(temporary), "./cmd/server"],
-                            cwd=PROJECT / "backend", env=env)
-    if result.returncode:
+    started = time.monotonic()
+    try:
+        subprocess.run(
+            ["go", "build", "-p", "2", "-ldflags", f"{BUILD_LINK_FLAGS} -X main.Commit={commit}",
+             "-o", str(temporary), "./cmd/server"],
+            cwd=PROJECT / "backend", env=env, check=True,
+        )
+        temporary.chmod(0o700)
+        os.replace(temporary, BINARY)
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError("编译失败，现有本地服务保持运行") from error
+    finally:
         temporary.unlink(missing_ok=True)
-        raise RuntimeError("编译失败，现有本地服务保持运行")
-    temporary.chmod(0o700)
-    os.replace(temporary, BINARY)
+    print(f"Go 构建完成，耗时 {time.monotonic() - started:.2f}s", flush=True)
     write_state(BUILD_STATE, {"source": source, "commit": commit, "binary": [BINARY.stat().st_size, BINARY.stat().st_mtime_ns]})
     return True
 
