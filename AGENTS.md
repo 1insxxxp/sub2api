@@ -1988,6 +1988,13 @@ antigravityRateLimitThreshold
 
 ---
 
+### 无损部署提速（2026-11-29）
+
+- 发布镜像后在生产服务器执行 `python3 /tmp/rolling_deploy.py <commit> --version <version> --image <image> --old-version <old-version> --old-rev <old-rev>`。脚本使用 Docker API 创建候选容器，保留旧容器和挂载，逐个切换 `api.passionapi.com`、`direct.passionapi.com`，最后同步 `status.passionapi.com`。
+- 候选容器通过独立端口启动，健康检查、版本号、环境变量、挂载、Nginx 配置和静态资源验证全部通过后才切换。任一步骤失败会恢复已修改的 Nginx 配置。脚本使用 `/var/lock/sub2api-deployment.lock` 防止并发发布。
+- 镜像上传前必须在本地生成 SHA-256，上传后在服务器重新校验，确认一致后再 `docker load`。旧容器和发布备份保留，回退时只切换 Nginx 路由。
+- 该脚本默认沿用现网的双网关端口结构和静态资源回退链。发布前必须读取线上实际端口、容器名称和 Nginx 配置，确认 `--old-version` 与 `--old-rev` 对应当前线上版本。
+
 ## CI 检查与发布门禁
 
 ### GitHub Actions 检查项
