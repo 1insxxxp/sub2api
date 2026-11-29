@@ -310,13 +310,16 @@
             </template>
           </template>
         </template>
-        <div v-if="(checkout.help_text || checkout.help_image_url) && paymentPhase === 'select' && !selectedPlan" class="card p-4">
-          <div class="flex flex-col items-center gap-3">
+        <div v-if="paymentPhase === 'select' && (showPaymentHelp || showWechatUnavailableHint)" class="card space-y-3 p-4">
+          <div v-if="showPaymentHelp" class="flex flex-col items-center gap-3">
             <img v-if="checkout.help_image_url" :src="checkout.help_image_url" alt=""
               class="h-40 max-w-full cursor-pointer rounded-lg object-contain transition-opacity hover:opacity-80"
               @click="previewImage = checkout.help_image_url" />
             <div v-if="checkout.help_text" class="markdown-body w-full overflow-x-auto break-words" v-html="renderedHelpText"></div>
           </div>
+          <p v-if="showWechatUnavailableHint" aria-live="polite" class="text-sm text-gray-600 dark:text-gray-300">
+            {{ t('payment.wechatUnavailableHint') }}
+          </p>
         </div>
       </template>
     </div>
@@ -816,6 +819,12 @@ const globalMaxAmount = computed(() => {
 
 // Selected method's limits (for validation and error messages)
 const selectedLimit = computed(() => visibleMethods.value[selectedMethod.value])
+const showPaymentHelp = computed(() => !selectedPlan.value && Boolean(checkout.value.help_text || checkout.value.help_image_url))
+const showWechatUnavailableHint = computed(() =>
+  Boolean(selectedLimit.value)
+  && (activeTab.value === 'recharge' || Boolean(selectedPlan.value))
+  && isBuiltInWxpayMethod(selectedMethod.value),
+)
 const selectedCurrency = computed(() => normalizePaymentCurrency(selectedLimit.value?.currency))
 const localeCode = computed(() => {
   const raw = i18n.locale as unknown

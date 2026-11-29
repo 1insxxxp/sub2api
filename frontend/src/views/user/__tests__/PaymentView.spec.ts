@@ -308,8 +308,10 @@ describe('PaymentView help text', () => {
     window.localStorage.clear()
   })
 
-  async function mountHelp(help_text: string, help_image_url = '') {
-    getCheckoutInfo.mockReset().mockResolvedValue(checkoutInfoFixture({ help_text, help_image_url }))
+  async function mountHelp(help_text: string, help_image_url = '', acceptAlipay = false) {
+    const checkout = checkoutInfoFixture({ help_text, help_image_url })
+    if (acceptAlipay) checkout.data.methods.alipay = { ...checkout.data.methods.wxpay }
+    getCheckoutInfo.mockReset().mockResolvedValue(checkout)
     const wrapper = shallowMount(PaymentView, {
       global: {
         stubs: {
@@ -322,6 +324,18 @@ describe('PaymentView help text', () => {
     await flushPromises()
     return wrapper
   }
+
+  it('shows the WeChat fallback reminder only when WeChat is selected', async () => {
+    const wrapper = await mountHelp('', '', true)
+    const selector = wrapper.getComponent({ name: 'PaymentMethodSelector' })
+    expect(wrapper.text()).not.toContain('payment.wechatUnavailableHint')
+    selector.vm.$emit('select', 'wxpay')
+    await flushPromises()
+    expect(wrapper.text()).toContain('payment.wechatUnavailableHint')
+    selector.vm.$emit('select', 'alipay')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('payment.wechatUnavailableHint')
+  })
 
   it('renders headings, emphasis, links, and lists in payment help without starting checkout', async () => {
     const wrapper = await mountHelp('## Recharge help\n\n**Read first**\n\n- [Contact support](https://example.com/help)')

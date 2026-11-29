@@ -326,6 +326,7 @@ export default {
     customAmount: '自定义金额',
     enterAmount: '输入金额',
     paymentMethod: '支付方式',
+    wechatUnavailableHint: '如果微信支付提示“无可用账户”，请联系站长，或改用支付宝支付。',
     fee: '手续费',
     actualPay: '实付金额',
     createOrder: '确认支付',
