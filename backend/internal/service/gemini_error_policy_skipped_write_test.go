@@ -26,7 +26,7 @@ import (
 
 const (
 	geminiSkippedTestUpstreamMsg = "antigravity executor: invalid Gemini function call history"
-	geminiSkippedTestPublicMsg   = "[upstream] executor: invalid Gemini function call history"
+	geminiSkippedTestPublicMsg   = "error executor: invalid Gemini function call history"
 )
 
 func geminiSkippedTestUpstreamBody() string {

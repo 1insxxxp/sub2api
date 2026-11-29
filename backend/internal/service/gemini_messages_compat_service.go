@@ -2240,6 +2240,7 @@ var (
 	sensitiveQueryParamRegex  = regexp.MustCompile(`(?i)([?&](?:key|client_secret|access_token|refresh_token)=)[^&"\s]+`)
 	upstreamRequestIDRegex    = regexp.MustCompile(`(?i)(\b(?:request|delivery|trace)[_-]?id\s*[:=]\s*)[A-Za-z0-9._:-]+`)
 	upstreamProviderNameRegex = regexp.MustCompile(`(?i)\b(?:kiro|devin|cursor|antigravity|vertex|aistudio|ai[- ]?studio|vet|debin)\b`)
+	upstreamErrorWordRegex    = regexp.MustCompile(`(?i)\b(?:antigravity|auth(?: missing project_id)?)\b`)
 	retryInRegex              = regexp.MustCompile(`Please retry in ([0-9.]+)s`)
 )
 
@@ -2258,7 +2259,8 @@ func sanitizeUpstreamErrorMessage(msg string) string {
 	msg = upstreamAPIKeyRegex.ReplaceAllString(msg, "[REDACTED]")
 	msg = upstreamJWTRegex.ReplaceAllString(msg, "[REDACTED]")
 	msg = upstreamRequestIDRegex.ReplaceAllString(msg, `$1[REDACTED]`)
-	msg = upstreamProviderNameRegex.ReplaceAllString(msg, "[upstream]")
+	msg = upstreamErrorWordRegex.ReplaceAllString(msg, "error")
+	msg = upstreamProviderNameRegex.ReplaceAllString(msg, "error")
 	return upstreamEmailRegex.ReplaceAllString(msg, "[email]")
 }
 
