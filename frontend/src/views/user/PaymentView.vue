@@ -145,6 +145,9 @@
                 :selected="selectedMethod"
                 @select="selectedMethod = $event"
               />
+              <p v-if="showWechatUnavailableHint" data-testid="wechat-payment-hint" aria-live="polite" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-medium leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                {{ t('payment.wechatUnavailableHint') }}
+              </p>
             </div>
             <div v-if="validAmount > 0" class="card p-6">
               <div class="space-y-2 text-sm">
@@ -248,6 +251,9 @@
                   :selected="selectedMethod"
                   @select="selectedMethod = $event"
                 />
+                <p v-if="showWechatUnavailableHint" data-testid="wechat-payment-hint" aria-live="polite" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-medium leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                  {{ t('payment.wechatUnavailableHint') }}
+                </p>
               </div>
               <div v-if="feeRate > 0 && selectedPlan.price > 0" class="card p-6">
                 <div class="space-y-2 text-sm">
@@ -310,16 +316,13 @@
             </template>
           </template>
         </template>
-        <div v-if="paymentPhase === 'select' && (showPaymentHelp || showWechatUnavailableHint)" class="card space-y-3 p-4">
+        <div v-if="paymentPhase === 'select' && showPaymentHelp" class="card space-y-3 p-4">
           <div v-if="showPaymentHelp" class="flex flex-col items-center gap-3">
             <img v-if="checkout.help_image_url" :src="checkout.help_image_url" alt=""
               class="h-40 max-w-full cursor-pointer rounded-lg object-contain transition-opacity hover:opacity-80"
               @click="previewImage = checkout.help_image_url" />
             <div v-if="checkout.help_text" class="markdown-body w-full overflow-x-auto break-words" v-html="renderedHelpText"></div>
           </div>
-          <p v-if="showWechatUnavailableHint" aria-live="polite" class="text-sm text-gray-600 dark:text-gray-300">
-            {{ t('payment.wechatUnavailableHint') }}
-          </p>
         </div>
       </template>
     </div>
