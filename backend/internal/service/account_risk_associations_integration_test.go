@@ -83,6 +83,16 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
 	require.Equal(t, 3.5, pair.RelatedRewardAmount)
 	require.Equal(t, "test-browser", pair.UserAgent)
 	require.Equal(t, "another agent", pair.RelatedUserAgent)
+	for _, reason := range pair.Reasons {
+		filtered, count, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Search: "FIRST@", Reason: reason})
+		require.NoError(t, err)
+		expected := int64(1)
+		if reason == "registration_ip" {
+			expected = 2
+		}
+		require.Equal(t, expected, count, reason)
+		require.Contains(t, filtered, pair, reason)
+	}
 	rows, total, err = svc.ListRiskAssociations(ctx, 1, 1, RiskAssociationFilters{Search: "shared-network"})
 	require.NoError(t, err)
 	require.EqualValues(t, 2, total)
@@ -110,4 +120,28 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
 	_, total, err = svc.ListRiskAssociations(ctx, 1, 20, RiskAssociationFilters{StartDate: "2000-01-01", EndDate: "2000-01-02"})
 	require.NoError(t, err)
 	require.Zero(t, total)
+
+	t.Run("shared proxy remains pageable", func(t *testing.T) {
+		_, err := db.Exec(`INSERT INTO users(id,email,registration_ip,last_login_ip,last_login_at,created_at)
+            SELECT n, 'proxy-' || n || '@example.org', '198.51.100.10', '198.51.100.10', now(), now()-interval '1 day' FROM generate_series(100,1599) n`)
+		require.NoError(t, err)
+		queryCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
+		defer cancel()
+		rows, total, err := svc.ListRiskAssociations(queryCtx, 1, 10, RiskAssociationFilters{Reason: "registration_ip"})
+		require.NoError(t, err)
+		require.EqualValues(t, 1124253, total)
+		require.Len(t, rows, 10)
+		for _, row := range rows {
+			require.Equal(t, []string{"login_ip", "registration_ip"}, row.Reasons)
+			require.Len(t, row.Evidence, 2)
+			require.Equal(t, "login_ip", row.Evidence[0].Reason)
+			require.Equal(t, row.LastSeenAt, row.Evidence[0].FirstSeenAt)
+			require.Equal(t, row.LastSeenAt, row.Evidence[0].LastSeenAt)
+			require.Equal(t, row.FirstSeenAt, row.Evidence[1].FirstSeenAt)
+			require.True(t, row.FirstSeenAt.Before(row.LastSeenAt))
+		}
+		_, count, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Reason: "browser"})
+		require.NoError(t, err)
+		require.EqualValues(t, 1, count)
+	})
 }
