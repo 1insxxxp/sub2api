@@ -283,7 +283,7 @@ export default {
       allGroups: 'All groups',
       backToAllGroups: 'Back to all groups',
       groupStats: 'Group statistics',
-      groupStatsHint: 'Sorted by monthly earnings. Select a group to view its trend and calendar.',
+      groupStatsHint: 'New spend includes only online top-up principal. Historical figures are unchanged.',
       groupName: 'Group',
       searchGroups: 'Search group name or ID',
       earningsShare: 'Earnings share',

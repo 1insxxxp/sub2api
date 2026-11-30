@@ -259,6 +259,9 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 	}
 
 	if cmd.BalanceCost > 0 {
+		if err := allocateLockedPrincipal(ctx, tx, cmd.UserID, cmd.APIKeyID, cmd.RequestID, cmd.BalanceCost); err != nil {
+			return err
+		}
 		newBalance, sufficient, giftUsed, err := deductUsageBillingBalance(ctx, tx, cmd.UserID, cmd.BalanceCost)
 		if err != nil {
 			return err
@@ -382,6 +385,9 @@ func reserveUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *
 		return &service.BatchImageBalanceHoldResult{}, nil
 	}
 	var balance, frozen, giftHeld float64
+	if err := allocateLockedPrincipal(ctx, tx, cmd.UserID, cmd.APIKeyID, cmd.RequestID, cmd.HoldAmount); err != nil {
+		return nil, err
+	}
 	err := tx.QueryRowContext(ctx, `
 		WITH wallet_raw AS (
 			SELECT
@@ -486,6 +492,9 @@ func captureUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *
 	`, cmd.HoldAmount, cmd.ActualAmount, cmd.UserID, giftHeld).Scan(&balance, &frozen, &giftUsed)
 	if err == nil {
 		giftUsed = service.QuantizeUsageBillingAmount(giftUsed)
+		if err := settlePrincipalHold(ctx, tx, cmd.UserID, cmd.APIKeyID, service.BatchImageHoldRequestID(cmd.BatchID), cmd.RequestID, cmd.HoldAmount, cmd.ActualAmount); err != nil {
+			return nil, err
+		}
 		if giftUsed < 0 {
 			giftUsed = 0
 		}
@@ -557,6 +566,9 @@ func releaseUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *
 		SELECT balance, frozen_balance FROM updated
 	`, cmd.HoldAmount, cmd.UserID, giftHeld).Scan(&balance, &frozen)
 	if err == nil {
+		if err := settlePrincipalHold(ctx, tx, cmd.UserID, cmd.APIKeyID, service.BatchImageHoldRequestID(cmd.BatchID), cmd.RequestID, cmd.HoldAmount, 0); err != nil {
+			return nil, err
+		}
 		return &service.BatchImageBalanceHoldResult{NewBalance: &balance, FrozenBalance: &frozen}, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {

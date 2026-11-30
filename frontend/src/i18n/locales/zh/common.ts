@@ -284,7 +284,7 @@ export default {
       allGroups: '全部分组',
       backToAllGroups: '返回全部分组',
       groupStats: '分组统计',
-      groupStatsHint: '按本月收益排序，点击分组查看趋势和日历。',
+      groupStatsHint: '新消费只统计在线充值本金支付的部分；历史数据保留原口径。',
       groupName: '分组',
       searchGroups: '搜索分组名称或 ID',
       earningsShare: '收益占比',

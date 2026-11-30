@@ -802,8 +802,13 @@ func (s *RedeemService) Redeem(ctx context.Context, userID int64, code string) (
 // Payment retries must not be blocked by, or contribute to, a user's public
 // redeem failure counter. All code validation and transactional updates remain
 // identical to the public redemption path.
-func (s *RedeemService) redeemForPaymentFulfillment(ctx context.Context, userID int64, code string) (*RedeemCode, error) {
-	return s.redeem(ContextSkipRedeemAffiliate(ctx), userID, code, bypassRedeemRateLimit)
+type onlineRechargePrincipal struct {
+	orderID int64
+	amount  float64
+}
+
+func (s *RedeemService) redeemForPaymentFulfillment(ctx context.Context, userID int64, code string, principal ...onlineRechargePrincipal) (*RedeemCode, error) {
+	return s.redeem(ContextSkipRedeemAffiliate(ctx), userID, code, bypassRedeemRateLimit, principal...)
 }
 
 // RedeemForAdminFulfillment is restricted to trusted admin fulfillment.
@@ -814,7 +819,7 @@ func (s *RedeemService) RedeemForAdminFulfillment(ctx context.Context, userID in
 	return s.redeem(ctx, userID, code, bypassRedeemRateLimit)
 }
 
-func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, rateLimitPolicy redeemRateLimitPolicy) (*RedeemCode, error) {
+func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, rateLimitPolicy redeemRateLimitPolicy, principal ...onlineRechargePrincipal) (*RedeemCode, error) {
 	if rateLimitPolicy == enforceRedeemRateLimit {
 		if err := s.checkRedeemRateLimit(ctx, userID); err != nil {
 			return nil, err
@@ -929,6 +934,15 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 			}
 		} else if err := s.userRepo.UpdateBalance(txCtx, userID, amount); err != nil {
 			return nil, fmt.Errorf("update user balance: %w", err)
+		}
+		if len(principal) == 1 && principal[0].amount > 0 {
+			if recorder, ok := s.userRepo.(interface {
+				RecordOnlinePrincipal(context.Context, int64, int64, float64) error
+			}); ok {
+				if err := recorder.RecordOnlinePrincipal(txCtx, userID, principal[0].orderID, min(amount, principal[0].amount)); err != nil {
+					return nil, fmt.Errorf("record recharge principal: %w", err)
+				}
+			}
 		}
 
 	case RedeemTypeConcurrency:

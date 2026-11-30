@@ -918,6 +918,49 @@ func (r *userRepository) filterUsersByAttributes(ctx context.Context, attrs map[
 	return result, nil
 }
 
+func (r *userRepository) DeductOnlineRefund(ctx context.Context, id, orderID int64, amount float64) (float64, error) {
+	if amount < 0 {
+		return 0, fmt.Errorf("deduction amount must be nonnegative")
+	}
+	rows, err := clientFromContext(ctx, r.client).QueryContext(ctx, `
+	WITH wallet AS (SELECT id,balance,online_principal,LEAST($1,GREATEST(balance,0)) AS debit
+	FROM users WHERE id=$2 AND deleted_at IS NULL FOR UPDATE), updated AS (
+	UPDATE users u SET balance=w.balance-w.debit,gift_balance=LEAST(u.gift_balance,GREATEST(w.balance-w.debit,0)),
+	online_principal=GREATEST(w.online_principal-LEAST(w.debit,COALESCE((SELECT principal FROM online_principal_recharges
+	WHERE order_id=$3 AND user_id=$2),0)),0),updated_at=NOW()
+	FROM wallet w WHERE u.id=w.id RETURNING w.debit,w.online_principal-u.online_principal AS paid),
+	hold AS (INSERT INTO online_principal_refund_holds(order_id,user_id,principal) SELECT $3,$2,paid FROM updated)
+	SELECT debit FROM updated`, amount, id, orderID)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return 0, err
+		}
+		return 0, service.ErrUserNotFound
+	}
+	var debit float64
+	err = rows.Scan(&debit)
+	return debit, err
+}
+
+func (r *userRepository) RestoreOnlineRefund(ctx context.Context, id, orderID int64, amount float64) error {
+	_, err := clientFromContext(ctx, r.client).ExecContext(ctx, `
+	WITH held AS (DELETE FROM online_principal_refund_holds WHERE order_id=$3 AND user_id=$2 RETURNING principal)
+	UPDATE users SET balance=balance+$1,online_principal=online_principal+COALESCE((SELECT principal FROM held),0),
+	total_recharged=total_recharged+$1,updated_at=NOW() WHERE id=$2 AND deleted_at IS NULL`, amount, id, orderID)
+	return err
+}
+
+func (r *userRepository) RecordOnlinePrincipal(ctx context.Context, id, orderID int64, amount float64) error {
+	_, err := clientFromContext(ctx, r.client).ExecContext(ctx,
+		`WITH recharge AS (INSERT INTO online_principal_recharges(order_id,user_id,principal) VALUES($3,$2,$1))
+		UPDATE users SET online_principal = online_principal + $1 WHERE id = $2`, amount, id, orderID)
+	return err
+}
+
 func (r *userRepository) UpdateBalance(ctx context.Context, id int64, amount float64) error {
 	const updateSQL = `
 		UPDATE users
