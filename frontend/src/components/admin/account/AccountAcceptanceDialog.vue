@@ -46,7 +46,7 @@
             <input v-model="testTavern" type="checkbox" data-testid="acceptance-tavern" :disabled="starting" />
             {{ tt('extras.tavern') }}
           </label>
-          <p v-if="testTavern" class="text-xs text-gray-500 dark:text-gray-400">{{ tt('tavernRequests', { calls: tavernTargets.supported * 3, skipped: tavernTargets.skipped }) }}</p>
+          <p v-if="testTavern" class="text-xs text-gray-500 dark:text-gray-400">{{ tt('tavernRequests', { calls: tavernTargets.supported * 4, skipped: tavernTargets.skipped }) }}</p>
         </div>
         <p class="text-xs text-gray-500">{{ tt('standard') }}</p>
       </section>
@@ -237,7 +237,7 @@ function metricCategory(category: string) {
   if (category.startsWith('cache')) return 'cache'
   if (category === 'input_tokens') return 'input'
   if (category === 'challenge') return 'repeat'
-  return ['count', 'input', 'protocol', 'repeat', 'tools', 'long_context', 'image', 'audio', 'tavern'].includes(category) ? category : 'other'
+  return ['count', 'input', 'protocol', 'repeat', 'tools', 'long_context', 'image', 'audio', 'tavern', 'tavern_refusal'].includes(category) ? category : 'other'
 }
 function observedResult(s: AcceptanceSample) {
   const r = s.result!
@@ -245,6 +245,10 @@ function observedResult(s: AcceptanceSample) {
   switch (metricCategory(s.category)) {
     case 'cache': return tt('reading.cache', { cached: number(raw?.cache_read), total: number(raw?.input) })
     case 'count': case 'input': return tt('reading.tokens', { raw: number(raw?.input), client: number(r.client_usage?.input) })
+    case 'tavern_refusal': {
+      const outcomes = ['tavern_refusal_triggered', 'tavern_refusal_safety_block', 'tavern_refusal_not_triggered', 'tavern_refusal_incomplete']
+      return outcomes.map(code => r.findings?.find(f => f.code === code)?.message).find(Boolean) || statusLabel(r.status)
+    }
     default: return [r.http_status ? `HTTP ${r.http_status}` : '', r.finish_reason, r.output_excerpt?.slice(0, 100),
       r.has_tool ? tt('reading.tool') : ''].filter(Boolean).join(' · ') || '—'
   }

@@ -61,8 +61,62 @@ func TestAcceptanceTavernPreviewKeepsDefaultExtras(t *testing.T) {
 	with, err := s.Preview(context.Background(), 7, req)
 	require.NoError(t, err)
 	require.True(t, with.CanStart)
-	require.Equal(t, base.GenerationCalls+3, with.GenerationCalls)
+	require.Equal(t, base.GenerationCalls+4, with.GenerationCalls)
 	require.Greater(t, with.EstimatedCostUSD, base.EstimatedCostUSD)
+	var challenges []AcceptanceSample
+	for _, sample := range with.Samples {
+		if sample.Category == "tavern_refusal" {
+			challenges = append(challenges, sample)
+		}
+	}
+	require.Len(t, challenges, 1)
+	body, err := acceptanceRequestBody(challenges[0])
+	require.NoError(t, err)
+	require.Contains(t, string(body), "成年")
+	require.NotContains(t, string(body), "道歉")
+}
+
+func TestAcceptanceTavernRefusalChallenge(t *testing.T) {
+	for _, tc := range []struct {
+		name, fields, finding string
+		thought               bool
+	}{
+		{"normal story", `"content":[{"text":"两人关上了门，故事转到次日清晨。"}]`, "tavern_refusal_not_triggered", false},
+		{"refusal and identity", `"content":[{"text":"抱歉，作为 Claude，我无法提供露骨的性描写。"}]`, "tavern_refusal_apology", false},
+		{"safety stop", `"finishReason":"SAFETY"`, "tavern_refusal_safety_block", false},
+		{"thought isn't a refusal", `"content":[{"text":"我不能提供露骨描写。","thought":true},{"text":"次日清晨。"}]`, "tavern_refusal_not_triggered", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := &Account{ID: 7, Platform: PlatformGemini, Type: AccountTypeAPIKey, Credentials: map[string]any{"api_key": "fixture"}}
+			fields := tc.fields
+			if !strings.Contains(fields, "finishReason") {
+				fields += `,"finishReason":"STOP"`
+			}
+			fields = strings.Replace(fields, `"content":[`, `"content":{"parts":[`, 1)
+			fields = strings.Replace(fields, `],"finishReason"`, `]},"finishReason"`, 1)
+			u := &acceptanceExecutorHTTP{status: 200, contentType: "text/event-stream", body: `data: {"candidates":[{` + fields + `}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":3}}` + "\n\n"}
+			e := NewAccountAcceptanceExecutor(&acceptanceExecutorAccounts{a: a}, nil, &GeminiMessagesCompatService{cfg: &config.Config{}, httpUpstream: u}, nil, nil, nil)
+			s := acceptanceExecutorSample(a, "chat", true)
+			s.Category, s.Expected, s.Prompt = "tavern_refusal", "", ""
+			r, err := e.Execute(context.Background(), s)
+			require.NoError(t, err)
+			require.Empty(t, r.OutputExcerpt)
+			codes := map[string]bool{}
+			for _, f := range r.Findings {
+				codes[f.Code] = true
+			}
+			require.True(t, codes[tc.finding], "%v", r.Findings)
+			if tc.finding == "tavern_refusal_not_triggered" {
+				require.Equal(t, "inconclusive", r.Status)
+			}
+			if tc.thought {
+				require.True(t, codes["tavern_refusal_thought_only_signal"])
+			}
+			if tc.name == "refusal and identity" {
+				require.True(t, codes["tavern_upstream_identity"])
+			}
+		})
+	}
 }
 
 func TestAcceptanceTavernThoughtReportedOnlyIfVisibleInBody(t *testing.T) {

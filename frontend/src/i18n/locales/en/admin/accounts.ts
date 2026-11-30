@@ -33,6 +33,7 @@ export default {
             "tools": "Check the requested tool name and arguments.",
             "long_context": "Retrieve the verification code from a long context.",
             "tavern": "Compare upstream and client text across an OpenAI streaming scene continuation, reroll, and long-history sample.",
+            "tavern_refusal": "Use a synthetic adult scenario to probe refusals, then compare apologies, role breaks, and self-identification.",
             "image": "Identify the target color in a synthetic image.",
             "audio": "Check whether the provider accepts and describes synthetic audio.",
             "other": "Check the response from this account and model."
@@ -190,6 +191,7 @@ export default {
           "unverified": "Unverified source"
         },
         "categories": {
+          "tavern_refusal": "Tavern refusal probe",
           "tavern": "Tavern compatibility",
           "count": "Token count reference",
           "protocol": "Protocol compatibility",

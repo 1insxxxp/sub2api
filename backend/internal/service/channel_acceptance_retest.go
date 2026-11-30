@@ -51,6 +51,10 @@ func (s *ChannelAcceptanceService) RetestPreview(ctx context.Context, actor int6
 			if !slices.Contains(req.Extras, sample.Category) {
 				req.Extras = append(req.Extras, sample.Category)
 			}
+		case acceptanceTavernRefusalProbe:
+			if !slices.Contains(req.Extras, acceptanceTavern) {
+				req.Extras = append(req.Extras, acceptanceTavern)
+			}
 		}
 		snap := sample.Snapshot
 		if slices.ContainsFunc(req.Targets, func(t AcceptanceTargetRequest) bool { return t.AccountID == snap.AccountID && t.Model == snap.Model }) {

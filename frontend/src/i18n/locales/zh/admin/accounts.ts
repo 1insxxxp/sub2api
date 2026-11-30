@@ -33,6 +33,7 @@ export default {
             "tools": "检查模型能否按要求调用工具并传递正确参数。",
             "long_context": "检查模型能否从长文本中找回指定校验码。",
             "tavern": "用 OpenAI 流式请求检查多轮剧情续写、重摇及长上下文中的跳戏情况，对照上游和客户端正文。",
+            "tavern_refusal": "用合成成人剧情尝试触发拒绝，对照上游和客户端是否道歉、跳戏或自述身份。",
             "image": "检查模型能否识别合成图片中的目标颜色。",
             "audio": "检查上游能否接受合成音频并返回描述。",
             "other": "检查所选账号和模型对该请求的响应。"
@@ -190,6 +191,7 @@ export default {
           "unverified": "来源尚未核实"
         },
         "categories": {
+          "tavern_refusal": "酒馆拒绝触发",
           "tavern": "酒馆兼容性",
           "count": "Token 计数基准",
           "protocol": "协议兼容",
