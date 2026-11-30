@@ -15,6 +15,21 @@ func acceptanceSampleRetestKey(s AcceptanceSample) acceptanceRetestKey {
 	return acceptanceRetestKey{s.Snapshot.AccountID, s.Snapshot.Model, s.Category, s.Protocol, s.Stream}
 }
 
+func acceptanceRetestManifest(target AcceptanceSnapshot, nonce string, manifest []AcceptanceSample) []AcceptanceSample {
+	seen := map[acceptanceRetestKey]bool{}
+	for _, sample := range manifest {
+		seen[acceptanceSampleRetestKey(sample)] = true
+	}
+	for _, check := range []string{"protocol", "source", "output"} {
+		for _, sample := range acceptanceManifestForChecks(target, nil, []string{check}, nonce) {
+			if !seen[acceptanceSampleRetestKey(sample)] {
+				manifest = append(manifest, sample)
+			}
+		}
+	}
+	return manifest
+}
+
 func acceptanceNeedsRetest(r *AcceptanceResult) bool {
 	if r == nil {
 		return false
@@ -34,14 +49,14 @@ func (s *ChannelAcceptanceService) RetestPreview(ctx context.Context, actor int6
 		return nil, ErrAcceptanceInvalid
 	}
 	req := AcceptancePreviewRequest{BudgetUSD: run.BudgetUSD}
-	selected := map[acceptanceRetestKey]bool{}
+	selected := map[acceptanceRetestKey]AcceptanceSample{}
 	pairedInputs := map[int64][]string{}
 	for _, sample := range run.Samples {
 		if !acceptanceNeedsRetest(sample.Result) {
 			continue
 		}
 		key := acceptanceSampleRetestKey(sample)
-		selected[key] = true
+		selected[key] = sample
 		// Regenerate comparable input samples and their count controls together.
 		if key.category == "input" || key.category == "count" {
 			pairedInputs[key.accountID] = append(pairedInputs[key.accountID], key.model)
@@ -69,7 +84,7 @@ func (s *ChannelAcceptanceService) RetestPreview(ctx context.Context, actor int6
 	}
 	for _, sample := range run.Samples {
 		if (sample.Category == "input" || sample.Category == "count") && slices.Contains(pairedInputs[sample.Snapshot.AccountID], sample.Snapshot.Model) {
-			selected[acceptanceSampleRetestKey(sample)] = true
+			selected[acceptanceSampleRetestKey(sample)] = sample
 		}
 	}
 	return s.preview(ctx, actor, req, selected)

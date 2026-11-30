@@ -63,7 +63,7 @@ func acceptanceMessagesBody(s AcceptanceSample, maxTokens int) ([]byte, error) {
 	}
 	if s.Category == "tools" {
 		body["tools"] = []map[string]any{{"name": "acceptance_echo", "description": "Echo the supplied test value", "input_schema": acceptanceToolSchema()}}
-		body["tool_choice"] = map[string]string{"type": "tool", "name": "acceptance_echo"}
+		body["tool_choice"] = map[string]string{"type": "auto"}
 	}
 	return json.Marshal(body)
 }
@@ -85,7 +85,7 @@ func acceptanceResponsesBody(s AcceptanceSample, maxTokens int) ([]byte, error) 
 	}
 	if s.Category == "tools" {
 		body["tools"] = []map[string]any{{"type": "function", "name": "acceptance_echo", "description": "Echo the supplied test value", "parameters": acceptanceToolSchema()}}
-		body["tool_choice"] = map[string]string{"type": "function", "name": "acceptance_echo"}
+		body["tool_choice"] = "auto"
 	}
 	return json.Marshal(body)
 }

@@ -1,6 +1,7 @@
 import { apiClient } from '../client'
 
 export type AcceptanceExtra = 'long_context' | 'image' | 'audio' | 'tools' | 'tavern'
+export type AcceptanceCheck = AcceptanceExtra | 'source' | 'protocol' | 'input' | 'output' | 'repeat' | 'cache'
 export type AcceptanceDeclaredSource = 'unknown' | 'vertex' | 'google_developer_api' | 'google_code_assist' | 'antigravity' | 'anthropic' | 'claude_max' | 'kiro' | 'bedrock'
 
 export interface AcceptancePrice {
@@ -33,7 +34,8 @@ export interface AcceptanceTargetRequest {
 }
 export interface AcceptancePreviewRequest {
   targets: AcceptanceTargetRequest[]
-  extras: AcceptanceExtra[]
+  extras?: AcceptanceExtra[]
+  checks?: AcceptanceCheck[]
   budget_usd?: number
 }
 export interface AcceptanceSnapshot {
@@ -97,6 +99,9 @@ export interface AcceptanceSample {
   category: string
   protocol: string
   stream: boolean
+  tool_round_trip?: boolean
+  skip_source_check?: boolean
+  skip_output_check?: boolean
   prompt: string
   expected?: string
   input_size: number
@@ -118,6 +123,7 @@ export interface AcceptancePreview {
   estimated_cost_usd: number
   can_start: boolean
   issues: string[]
+  skipped_checks?: string[]
 }
 export interface AcceptanceRun {
   id: string

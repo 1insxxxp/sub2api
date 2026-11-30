@@ -22,7 +22,7 @@
                 :aria-label="tt('declaredSource')"
                 :options="sourceOptions"
                 :placeholder="tt('sourceOff')"
-                :disabled="starting"
+                :disabled="starting || !selectedChecks.includes('source')"
                 :searchable="false"
                 class="acceptance-source-select"
               />
@@ -41,14 +41,19 @@
           </div>
           </div>
         </fieldset>
-        <div v-if="allModelKeys.length" class="space-y-1">
-          <label class="flex items-center gap-2 text-sm">
-            <input v-model="testTavern" type="checkbox" data-testid="acceptance-tavern" :disabled="starting" />
-            {{ tt('extras.tavern') }}
-          </label>
-          <p v-if="testTavern" class="text-xs text-gray-500 dark:text-gray-400">{{ tt('tavernRequests', { calls: tavernTargets.supported * 4, skipped: tavernTargets.skipped }) }}</p>
-        </div>
-        <p class="text-xs text-gray-500">{{ tt('standard') }}</p>
+        <fieldset v-if="allModelKeys.length" class="min-w-0 space-y-2" :disabled="starting" :aria-label="tt('checkSelection')">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-sm font-semibold">{{ tt('checkSelection') }}</span>
+            <button type="button" data-testid="select-all-checks" class="btn btn-secondary btn-sm" @click="selectedChecks = allChecksSelected ? [] : [...checkOptions]">{{ tt(allChecksSelected ? 'clearSelection' : 'selectAllChecks') }}</button>
+          </div>
+          <div class="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-4">
+            <label v-for="check in checkOptions" :key="check" class="flex min-w-0 items-start gap-2 text-sm">
+              <input v-model="selectedChecks" class="mt-0.5 shrink-0" type="checkbox" :value="check" :data-testid="`acceptance-${check}`" />
+              <span class="min-w-0 break-words">{{ categoryLabel(check) }}</span>
+            </label>
+          </div>
+          <p v-if="selectedChecks.includes('tavern')" class="text-xs text-gray-500 dark:text-gray-400">{{ tt('tavernRequests', { calls: tavernTargets.supported * 4, skipped: tavernTargets.skipped }) }}</p>
+        </fieldset>
       </section>
 
       <section v-else class="space-y-3">
@@ -78,19 +83,19 @@
                     <span v-if="sample.result?.duration_ms != null" class="acceptance-console-meta whitespace-nowrap">{{ sample.result.duration_ms }} ms</span>
                   </summary>
                   <dl class="console-reading">
-                    <dt>{{ tt('reading.purpose') }}</dt><dd>{{ tt(`reading.checks.${metricCategory(sample.category)}`) }}</dd>
+                    <dt>{{ tt('reading.purpose') }}</dt><dd>{{ tt(sample.tool_round_trip ? 'reading.toolRoundTripPurpose' : `reading.checks.${metricCategory(sample.category)}`) }}</dd>
                     <template v-if="sample.result">
                       <dt>{{ tt('reading.result') }}</dt><dd>{{ observedResult(sample) }}</dd>
                       <dt>{{ tt('reading.analysis') }}</dt>
                       <dd><template v-if="sample.result.findings?.length"><p v-for="finding in sample.result.findings" :key="finding.code">{{ finding.message }}</p></template>
                         <template v-else>{{ sampleAnalysis(sample) }}</template></dd>
-                      <dt>{{ tt('reading.conclusion') }}</dt><dd>{{ statusLabel(sample.result.status) }}</dd>
+                      <dt>{{ tt('reading.conclusion') }}</dt><dd>{{ sample.category === 'tools' ? sampleAnalysis(sample) : statusLabel(sample.result.status) }}</dd>
                     </template>
                     <template v-else><dt>{{ tt('reading.result') }}</dt><dd>{{ statusLabel(sample.status) }}</dd></template>
                   </dl>
                   <template v-if="sample.result">
                     <details class="mt-2 text-xs"><summary class="cursor-pointer">{{ tt('sampleDetails') }}</summary>
-                    <p class="mt-2 break-all text-xs">{{ tt('source') }}: {{ sourceLabel(sample.result.source?.kind) }} · {{ sample.result.source?.channel || '—' }} · {{ sample.result.source?.host }}{{ sample.result.source?.path }}</p>
+                    <p v-if="!sample.skip_source_check" class="mt-2 break-all text-xs">{{ tt('source') }}: {{ sourceLabel(sample.result.source?.kind) }} · {{ sample.result.source?.channel || '—' }} · {{ sample.result.source?.host }}{{ sample.result.source?.path }}</p>
                     <p class="mt-1 break-all text-xs text-gray-500">{{ tt('groupContext') }}: {{ sample.target.group_id ? `#${sample.target.group_id}` : tt('noGroup') }} · {{ tt('adapter') }}: {{ sample.result.source?.adapter || '—' }} / {{ sample.result.source?.auth_kind || '—' }} · {{ sample.result.source?.requested_model }} → {{ sample.result.source?.upstream_model }} → {{ sample.result.source?.response_model || '—' }}</p>
                     <div class="mt-2 overflow-x-auto"><table class="w-full min-w-[480px] text-right text-xs"><thead><tr><th class="p-2 text-left">{{ tt('usage') }}</th><th v-for="field in usageFields" :key="field" class="p-2">{{ tt(field) }}</th></tr></thead><tbody><tr v-for="layer in usageLayers" :key="layer.key" class="border-t border-gray-100 dark:border-dark-700"><th class="p-2 text-left font-normal">{{ tt(layer.label) }}<span class="block text-gray-500">{{ sample.result[layer.key]?.source }}</span><span v-if="sample.result[layer.key]?.output_includes_thoughts" class="mt-1 block text-amber-700 dark:text-amber-400">{{ tt('aggregateOutputHint') }}</span></th><td v-for="field in usageFields" :key="field" class="p-2" :data-testid="`${layer.label}-${field}-${sample.id}`">{{ number(sample.result[layer.key]?.[field]) }}</td></tr></tbody></table></div>
                     <p class="mt-1 text-xs text-gray-500">{{ tt('missingHint') }}</p>
@@ -106,6 +111,7 @@
             <footer class="console-cost"><span>{{ tt('estimated') }} {{ money(report.estimated_cost_usd) }}</span><span>{{ tt('calculated') }} {{ money(report.spent_cost_usd) }}</span></footer>
           </section>
           <p v-if="report.stale_config" class="text-sm text-amber-700 dark:text-amber-400">{{ tt('stale') }}</p>
+          <p v-if="skippedChecks.length" role="status" class="break-words text-xs text-amber-700 dark:text-amber-400">{{ skippedChecks.join(' · ') }}</p>
           <section v-if="!isActive(report) && modelOverview.length" :aria-label="tt('modelOverview')" class="space-y-1">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
               <h5 class="text-sm font-semibold">{{ tt('modelOverview') }}</h5>
@@ -119,7 +125,7 @@
                 <span class="text-gray-500">#{{ row.target.account_id }} {{ row.target.account_name }}<template v-if="row.target.group_id"> · {{ tt('groupContext') }} #{{ row.target.group_id }}</template></span>
                 <span v-if="row.anomalies" class="block text-amber-700">{{ tt('flaggedSamples', { count: row.anomalies }) }}</span>
               </div>
-              <div class="min-w-0">
+              <div v-if="row.sourceChecked" class="min-w-0">
                 <strong>{{ tt('source') }}</strong>
                 <p v-if="row.target.declared_source">{{ tt('declaredSource') }} · {{ tt(`declaredSources.${row.target.declared_source}`) }}</p>
                 <p v-for="[key, source] in row.sources" :key="key" class="break-words">{{ sourceLabel(source.kind) }}<template v-if="source.channel && source.channel !== 'unknown'"> · {{ source.channel }}</template></p>
@@ -157,7 +163,7 @@ import { useI18n } from 'vue-i18n'
 import Select from '@/components/common/Select.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { useAuthStore } from '@/stores/auth'
-import { channelAcceptanceApi as api, type AcceptanceDeclaredSource, type AcceptanceExtra, type AcceptanceModel, type AcceptancePreview, type AcceptancePreviewRequest, type AcceptanceRun, type AcceptanceSample, type AcceptanceTarget } from '@/api/admin/channelAcceptance'
+import { channelAcceptanceApi as api, type AcceptanceCheck, type AcceptanceDeclaredSource, type AcceptanceModel, type AcceptancePreview, type AcceptancePreviewRequest, type AcceptanceRun, type AcceptanceSample, type AcceptanceTarget } from '@/api/admin/channelAcceptance'
 
 import AcceptanceFindingList from './AcceptanceFindingList.vue'
 import { reportTargetKey, summarizeAcceptanceModels } from './acceptanceReportModels'
@@ -187,13 +193,16 @@ const sourceOptions = computed(() => [
   ...declaredSourceOptions.map(value => ({ value, label: tt(`declaredSources.${value}`) }))
 ])
 const declarations = ref<Record<number, AcceptanceDeclaredSource | ''>>({})
-const extraOptions: AcceptanceExtra[] = ['long_context', 'image', 'audio', 'tools']
+const defaultChecks: AcceptanceCheck[] = ['source', 'protocol', 'input', 'output', 'repeat', 'cache', 'long_context', 'image', 'audio', 'tools']
+const checkOptions: AcceptanceCheck[] = [...defaultChecks, 'tavern']
 const usageFields = ['input', 'output', 'thoughts', 'cache_read', 'cache_create', 'total'] as const
 const usageLayers = [{ key: 'raw_usage', label: 'raw' }, { key: 'client_usage', label: 'client' }, { key: 'billing_usage', label: 'billing' }] as const
 const targets = ref<AcceptanceTarget[]>([])
 const showMappings = ref(false)
 const selected = ref<string[]>([])
-const testTavern = ref(false)
+const selectedChecks = ref<AcceptanceCheck[]>([...defaultChecks])
+const allChecksSelected = computed(() => selectedChecks.value.length === checkOptions.length)
+const skippedChecks = ref<string[]>([])
 const report = ref<AcceptanceRun | null>(null)
 const modelOverview = computed(() => summarizeAcceptanceModels(report.value?.samples ?? []))
 const tavernScenarios = computed(() => {
@@ -237,7 +246,7 @@ function metricCategory(category: string) {
   if (category.startsWith('cache')) return 'cache'
   if (category === 'input_tokens') return 'input'
   if (category === 'challenge') return 'repeat'
-  return ['count', 'input', 'protocol', 'repeat', 'tools', 'long_context', 'image', 'audio', 'tavern', 'tavern_refusal'].includes(category) ? category : 'other'
+  return ['source', 'output', 'count', 'input', 'protocol', 'repeat', 'tools', 'long_context', 'image', 'audio', 'tavern', 'tavern_refusal'].includes(category) ? category : 'other'
 }
 function observedResult(s: AcceptanceSample) {
   const r = s.result!
@@ -245,6 +254,7 @@ function observedResult(s: AcceptanceSample) {
   switch (metricCategory(s.category)) {
     case 'cache': return tt('reading.cache', { cached: number(raw?.cache_read), total: number(raw?.input) })
     case 'count': case 'input': return tt('reading.tokens', { raw: number(raw?.input), client: number(r.client_usage?.input) })
+    case 'tools': return r.findings?.find(f => f.code === 'tool_call_received' || f.code === 'client_tool_call_lost')?.message || statusLabel(r.status)
     case 'tavern_refusal': {
       const outcomes = ['tavern_refusal_triggered', 'tavern_refusal_safety_block', 'tavern_refusal_not_triggered', 'tavern_refusal_incomplete']
       return outcomes.map(code => r.findings?.find(f => f.code === code)?.message).find(Boolean) || statusLabel(r.status)
@@ -255,6 +265,10 @@ function observedResult(s: AcceptanceSample) {
 }
 function sampleAnalysis(s: AcceptanceSample) {
   const r = s.result!
+  if (s.category === 'tools') {
+    const outcome = r.findings?.find(f => f.code.startsWith('tool_round_trip_') || ['client_tool_call_lost', 'client_tool_result_text_lost', 'challenge_mismatch', 'tool_call_not_observed', 'tool_call_inconclusive'].includes(f.code))
+    return outcome?.message || tt('reading.insufficient')
+  }
   if (r.status !== 'passed' || !r.completed) return tt('reading.insufficient')
   switch (metricCategory(s.category)) {
     case 'cache':
@@ -299,7 +313,7 @@ const request = computed<AcceptancePreviewRequest>(() => ({
       .filter(model => selected.value.includes(modelKey(target.account_id, model.model)))
       .map(model => ({ account_id: target.account_id, model: model.model, ...(source ? { declared_source: source } : {}) }))
   }),
-  extras: testTavern.value ? [...extraOptions, 'tavern'] : [...extraOptions],
+  checks: checkOptions.filter(check => selectedChecks.value.includes(check)),
 }))
 const tavernTargets = computed(() => {
   const models = targets.value.flatMap(target => (target.models || []).filter(model => selected.value.includes(modelKey(target.account_id, model.model))))
@@ -308,6 +322,7 @@ const tavernTargets = computed(() => {
 })
 const validationMessage = computed(() => {
   if (!request.value.targets.length) return tt('chooseModels')
+  if (!selectedChecks.value.length) return tt('chooseChecks')
   if (request.value.targets.length > 25) return tt('tooManyModels')
   for (const target of targets.value) {
     for (const model of target.models || []) {
@@ -320,7 +335,7 @@ const validationMessage = computed(() => {
 const validRequest = computed(() => usable() && !validationMessage.value)
 const retestReason = computed(() => {
   const run = report.value
-  if (run && run.rule_version !== 'channel-acceptance-v3') return tt('retestRuleChanged')
+  if (run && run.rule_version !== 'channel-acceptance-v5') return tt('retestRuleChanged')
   if (!run || !['completed', 'budget_exhausted', 'cancelled'].includes(run.status) || !(run.completed >= run.total)) {
     return tt('retestInProgress')
   }
@@ -370,6 +385,7 @@ async function launch(retest: boolean) {
     if (creatingScope !== scope || disposed || !authStore.isAdmin) return
     pendingPlan = null
     reportRevision++
+    skippedChecks.value = plan.skipped_checks ?? []
     report.value = run
     poll()
   } catch (e) {
@@ -413,6 +429,7 @@ function resetDetection() {
   clearTimeout(timer)
   reportRevision++
   report.value = null
+  skippedChecks.value = []
   error.value = ''
   staleRetestId.value = ''
 }
@@ -469,7 +486,7 @@ watch([() => props.show, () => props.accountIds.join(','), () => authStore.isAdm
     currentAccounts = props.accountIds.join(',')
     resetDetection()
     selected.value = []
-    testTavern.value = false
+    selectedChecks.value = [...defaultChecks]
     declarations.value = {}
   }
   starting.value = creatingScope !== null

@@ -56,6 +56,13 @@ func NewAccountAcceptanceExecutor(accounts AccountRepository, groups GroupReposi
 var _ ChannelAcceptanceExecutor = (*AccountAcceptanceExecutor)(nil)
 
 func (e *AccountAcceptanceExecutor) Execute(ctx context.Context, sample AcceptanceSample) (*AcceptanceResult, error) {
+	if sample.Category == "tools" && sample.ToolRoundTrip {
+		return e.executeToolRoundTrip(ctx, sample)
+	}
+	return e.executeAcceptanceTurn(ctx, sample, nil, nil)
+}
+
+func (e *AccountAcceptanceExecutor) executeAcceptanceTurn(ctx context.Context, sample AcceptanceSample, bodyOverride []byte, evidence *acceptanceToolTurn) (*AcceptanceResult, error) {
 	started := time.Now()
 	a, err := e.accounts.GetByID(ctx, sample.Snapshot.AccountID)
 	if err != nil {
@@ -92,7 +99,7 @@ func (e *AccountAcceptanceExecutor) Execute(ctx context.Context, sample Acceptan
 	result := &AcceptanceResult{Status: "inconclusive", Source: AcceptanceSource{Kind: "unverified", Channel: "unknown", RequestedModel: sample.Snapshot.Model, UpstreamModel: sample.Snapshot.UpstreamModel}, EffectiveParameters: map[string]any{"requested_max_output_tokens": sample.MaxOutputTokens, "fixed_account": true, "automatic_continuation": false}}
 	rawParser := newAcceptanceEvidenceParser()
 	rawParser.captureTavernThought = isAcceptanceTavern(sample.Category)
-	if sample.Snapshot.DeclaredSource != "" {
+	if !sample.SkipSourceCheck && sample.Snapshot.DeclaredSource != "" {
 		rawParser.fingerprint = newAcceptanceFingerprint()
 		defer rawParser.reportFingerprint(sample.Snapshot.DeclaredSource, result)
 	}
@@ -158,11 +165,17 @@ func (e *AccountAcceptanceExecutor) Execute(ctx context.Context, sample Acceptan
 			defer slot.ReleaseFunc()
 		}
 	}
-	body, err := acceptanceRequestBody(sample)
-	if err != nil {
-		return nil, err
+	body := bodyOverride
+	if body == nil {
+		body, err = acceptanceRequestBody(sample)
+		if err != nil {
+			return nil, err
+		}
 	}
 	client := newAcceptanceEvidenceParser()
+	if evidence != nil && bodyOverride == nil {
+		client.toolHistory = &acceptanceToolHistory{}
+	}
 	client.captureTavernThought = sample.Category == acceptanceTavernRefusalProbe
 	writer := &acceptanceResponseWriter{header: make(http.Header), parser: client, started: started}
 	c, _ := gin.CreateTestContext(writer)
@@ -308,6 +321,9 @@ func (e *AccountAcceptanceExecutor) Execute(ctx context.Context, sample Acceptan
 	upstream.parser.Finish()
 	client = client.snapshot()
 	raw := upstream.parser.snapshot()
+	if evidence != nil {
+		evidence.raw, evidence.client = raw, client
+	}
 	if isAcceptanceTavern(sample.Category) {
 		defer acceptanceCheckTavern(result, raw, client)
 	}
@@ -391,7 +407,7 @@ func (e *AccountAcceptanceExecutor) Execute(ctx context.Context, sample Acceptan
 		}
 		result.Findings = append(result.Findings, AcceptanceFinding{Code: code, Level: "warning", Message: message})
 	}
-	if !raw.usageFinal {
+	if !sample.SkipOutputCheck && !raw.usageFinal {
 		result.Findings = append(result.Findings, AcceptanceFinding{Code: "upstream_usage_not_final", Level: "warning", Message: "未收到上游结束时或结束后的用量；保留已收到统计，不作为最终费用依据"})
 	}
 	reasoningOnly := !result.HasText && !result.HasTool && (result.HasReasoning || (raw.usage.Thoughts != nil && *raw.usage.Thoughts > 0))
@@ -406,18 +422,20 @@ func (e *AccountAcceptanceExecutor) Execute(ctx context.Context, sample Acceptan
 		result.Findings = append(result.Findings, AcceptanceFinding{Code: "forward_failed", Level: "error", Message: "固定账号请求未正常完成；没有切号或额外推理重试"})
 		return result, nil
 	}
-	if client.completed && !reasoningOnly && raw.usageFinal {
+	if client.completed && !reasoningOnly && (sample.SkipOutputCheck || raw.usageFinal) {
 		result.Status = "passed"
 	}
-	if result.RawUsage.Output == nil || result.RawUsage.Input == nil {
+	if !sample.SkipOutputCheck && (result.RawUsage.Output == nil || result.RawUsage.Input == nil) {
 		result.Status = "inconclusive"
 		result.Findings = append(result.Findings, AcceptanceFinding{Code: "usage_missing", Level: "warning", Message: "上游缺少输入或输出用量，无法认定计量正常"})
 	}
-	acceptanceCheckOutputUsage(result, raw, client)
-	if result.RawUsage.Source == "upstream_chat_reported" && result.RawUsage.Thoughts == nil {
+	if !sample.SkipOutputCheck {
+		acceptanceCheckOutputUsage(result, raw, client)
+	}
+	if !sample.SkipOutputCheck && result.RawUsage.Source == "upstream_chat_reported" && result.RawUsage.Thoughts == nil {
 		result.Findings = append(result.Findings, AcceptanceFinding{Code: "reasoning_breakdown_missing", Level: "info", Message: "Chat 输出总量包含未拆分的思考消耗；不能据此认定思考为零"})
 	}
-	if acceptanceObservedUsageContradictory(raw) {
+	if !sample.SkipOutputCheck && acceptanceObservedUsageContradictory(raw) {
 		result.Status = "anomaly"
 		result.Findings = append(result.Findings, AcceptanceFinding{Code: "usage_inconsistent", Level: "warning", Message: "上游用量字段之间存在矛盾，需要复核字段口径，不能据此断言造假"})
 	}
@@ -427,9 +445,8 @@ func (e *AccountAcceptanceExecutor) Execute(ctx context.Context, sample Acceptan
 		matched = strings.Contains(strings.ToLower(result.OutputExcerpt), strings.ToLower(sample.Expected))
 	}
 	if sample.Category == "tools" {
-		matched = client.toolMatches(sample.Expected)
-	}
-	if client.completed && !reasoningOnly && sample.Expected != "" && !matched {
+		acceptanceCheckToolCall(sample, result, raw, client)
+	} else if client.completed && !reasoningOnly && sample.Expected != "" && !matched {
 		result.Status = "anomaly"
 		result.Findings = append(result.Findings, AcceptanceFinding{Code: "challenge_mismatch", Level: "warning", Message: "回答未包含当前样本的校验值，需要复核是否忽略新输入"})
 	}
@@ -492,6 +509,9 @@ func (u *acceptanceHTTPUpstream) DoWithTLS(r *http.Request, proxy string, id int
 	return u.do(r, proxy, id, n, p)
 }
 func (u *acceptanceHTTPUpstream) do(r *http.Request, proxy string, id int64, n int, p *tlsfingerprint.Profile) (*http.Response, error) {
+	if err := r.Context().Err(); err != nil {
+		return nil, err
+	}
 	u.mu.Lock()
 	if u.sent || id != u.accountID || u.base == nil {
 		u.mu.Unlock()
@@ -770,7 +790,7 @@ func acceptanceRequestBody(s AcceptanceSample) ([]byte, error) {
 		}
 		if s.Category == "tools" {
 			body["tools"] = []any{map[string]any{"type": "function", "function": map[string]any{"name": "acceptance_echo", "description": "Echo the supplied test value", "parameters": map[string]any{"type": "object", "properties": map[string]any{"value": map[string]any{"type": "string"}}, "required": []string{"value"}}}}}
-			body["tool_choice"] = map[string]any{"type": "function", "function": map[string]any{"name": "acceptance_echo"}}
+			body["tool_choice"] = "auto"
 		}
 		return json.Marshal(body)
 	}
@@ -791,7 +811,7 @@ func acceptanceRequestBody(s AcceptanceSample) ([]byte, error) {
 	}
 	if s.Category == "tools" {
 		body["tools"] = []any{map[string]any{"functionDeclarations": []any{map[string]any{"name": "acceptance_echo", "description": "Echo the supplied test value", "parameters": map[string]any{"type": "OBJECT", "properties": map[string]any{"value": map[string]any{"type": "STRING"}}, "required": []string{"value"}}}}}}
-		body["toolConfig"] = map[string]any{"functionCallingConfig": map[string]any{"mode": "ANY", "allowedFunctionNames": []string{"acceptance_echo"}}}
+		body["toolConfig"] = map[string]any{"functionCallingConfig": map[string]any{"mode": "AUTO"}}
 	}
 	return json.Marshal(body)
 }

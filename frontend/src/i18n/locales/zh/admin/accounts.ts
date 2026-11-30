@@ -16,6 +16,7 @@ export default {
           "cache": "缓存读取 {cached} / 输入 {total} Token",
           "tokens": "上游输入 {raw} · 客户端输入 {client} Token",
           "tool": "返回工具调用",
+          "toolRoundTripPurpose": "检查函数名和参数，并回传工具结果，验证模型能否继续回答。",
           "insufficient": "可用证据不足，无法解释本轮差异。",
           "hit": "上游在本轮报告了缓存读取。",
           "miss": "本轮缓存读取为零，需结合后续相同前缀的请求判断。",
@@ -25,6 +26,8 @@ export default {
           "challengePassed": "响应已结束，本轮校验通过。",
           "tavernPassed": "此样本未发现明确的跳戏、拒绝续写或身份自述信号，不代表所有剧情或预设都正常。",
           "checks": {
+            "source": "核对实际请求地址、认证方式、适配器和模型映射。",
+            "output": "对照上游与客户端返回的输出 Token。",
             "protocol": "检查该协议能否完整返回带校验码的响应。",
             "input": "用不同长度的固定文本检查输入计量是否稳定。",
             "count": "取得同一来源的输入计数，供生成请求对照。",
@@ -98,6 +101,9 @@ export default {
         "history": "历史报告",
         "loading": "加载中…",
         "chooseModels": "请选择需要验收的模型，不会自动测试全部模型。",
+        "checkSelection": "检测项目",
+        "selectAllChecks": "全选项目",
+        "chooseChecks": "请至少选择一个检测项目。",
         "noTargets": "所选账号暂无可验收的模型。",
         "noModels": "没有可选择的模型。",
         "unsupported": "不支持",
@@ -191,6 +197,8 @@ export default {
           "unverified": "来源尚未核实"
         },
         "categories": {
+          "source": "来源证据",
+          "output": "输出 Token",
           "tavern_refusal": "酒馆拒绝触发",
           "tavern": "酒馆兼容性",
           "count": "Token 计数基准",

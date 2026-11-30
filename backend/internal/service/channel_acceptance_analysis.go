@@ -13,7 +13,7 @@ func analyzeAcceptanceRun(run *AcceptanceRun) {
 	}
 	// Get recomputes findings from stored sample evidence. Only runs created
 	// under v3 use its matching requirements and fixed-offset rule.
-	if run.RuleVersion == "channel-acceptance-v3" {
+	if run.RuleVersion == "channel-acceptance-v3" || run.RuleVersion == "channel-acceptance-v4" || run.RuleVersion == ChannelAcceptanceRuleVersion {
 		analyzeAcceptanceRunV3(run)
 		return
 	}

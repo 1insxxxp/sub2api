@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const ChannelAcceptanceRuleVersion = "channel-acceptance-v3"
+const ChannelAcceptanceRuleVersion = "channel-acceptance-v5"
 
 var (
 	ErrAcceptanceInvalid       = errors.New("验收参数无效")
@@ -59,6 +59,7 @@ type AcceptanceTargetRequest struct {
 type AcceptancePreviewRequest struct {
 	Targets   []AcceptanceTargetRequest `json:"targets"`
 	Extras    []string                  `json:"extras"`
+	Checks    []string                  `json:"checks"` // nil retains the legacy baseline and extras
 	BudgetUSD *float64                  `json:"budget_usd,omitempty"`
 }
 type AcceptanceModel struct {
@@ -105,6 +106,9 @@ type AcceptanceSample struct {
 	Category         string             `json:"category"`
 	Protocol         string             `json:"protocol"` // gemini / messages / responses / chat / count_tokens
 	Stream           bool               `json:"stream"`
+	ToolRoundTrip    bool               `json:"tool_round_trip,omitempty"`
+	SkipOutputCheck  bool               `json:"skip_output_check,omitempty"`
+	SkipSourceCheck  bool               `json:"skip_source_check,omitempty"`
 	Prompt           string             `json:"prompt"` // synthetic only; never user conversations
 	Expected         string             `json:"expected,omitempty"`
 	InputSize        int                `json:"input_size"`
@@ -129,6 +133,7 @@ type AcceptancePreview struct {
 	EstimatedCostUSD float64                  `json:"estimated_cost_usd"`
 	CanStart         bool                     `json:"can_start"`
 	Issues           []string                 `json:"issues"`
+	SkippedChecks    []string                 `json:"skipped_checks,omitempty"`
 }
 type AcceptanceUsage struct {
 	CacheCreate            *int64 `json:"cache_create,omitempty"`

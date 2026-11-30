@@ -10,9 +10,9 @@ const auth = reactive({ isAdmin: true })
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 const price = { input_per_million: 2, output_per_million: 10, cache_per_million: 0.2, source: 'model_price' }
 const target = { account_id: 7, name: 'Gemini supplier', platform: 'gemini', models: [{ model: 'gemini-test', upstream_model: 'gemini-test-native', protocols: ['gemini', 'chat'], price }] }
-const defaultExtras = ['long_context', 'image', 'audio', 'tools']
-const preview = { id: 'preview-1', can_start: true, issues: [], expires_at: '2099-01-01T00:00:00Z', generation_calls: 17, count_calls: 3, estimated_cost_usd: 0.3, samples: [], rule_version: 'channel-acceptance-v3' }
-const run = { id: 'run-1', status: 'running', total: 20, completed: 1, samples: [], created_at: '2026-11-18T00:00:00Z', rule_version: 'channel-acceptance-v3', spent_cost_usd: 0.01, reserved_cost_usd: 0.2, estimated_cost_usd: 0.3 }
+const defaultChecks = ['source', 'protocol', 'input', 'output', 'repeat', 'cache', 'long_context', 'image', 'audio', 'tools']
+const preview = { id: 'preview-1', can_start: true, issues: [], expires_at: '2099-01-01T00:00:00Z', generation_calls: 17, count_calls: 3, estimated_cost_usd: 0.3, samples: [], rule_version: 'channel-acceptance-v5' }
+const run = { id: 'run-1', status: 'running', total: 20, completed: 1, samples: [], created_at: '2026-11-18T00:00:00Z', rule_version: 'channel-acceptance-v5', spent_cost_usd: 0.01, reserved_cost_usd: 0.2, estimated_cost_usd: 0.3 }
 function render() {
   return mount(AccountAcceptanceDialog, { props: { show: true, accountIds: [7] }, global: { stubs: { teleport: true, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot/><footer data-testid="dialog-footer"><slot name="footer"/></footer></div>' } } } })
 }
@@ -36,7 +36,7 @@ it('includes the tavern probes only when the administrator opts in', async () =>
   expect(wrapper.text()).toContain('"calls":4')
   await wrapper.get('[data-testid="start"]').trigger('click')
   await flushPromises()
-  expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }], extras: [...defaultExtras, 'tavern'] })
+  expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }], checks: [...defaultChecks, 'tavern'] })
 })
 beforeEach(() => {
   vi.resetAllMocks()
@@ -56,6 +56,35 @@ afterEach(() => {
 })
 
 describe('AccountAcceptanceDialog', () => {
+  it('selects all checks, clears them, and submits only the individually selected check', async () => {
+    const wrapper = render()
+    await selectModel(wrapper)
+    const toggle = wrapper.get('[data-testid="select-all-checks"]')
+    await toggle.trigger('click')
+    expect(wrapper.findAll<HTMLInputElement>('input[data-testid^="acceptance-"]').every(input => input.element.checked)).toBe(true)
+    await toggle.trigger('click')
+    expect(wrapper.get('[data-testid="start"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-testid="acceptance-tools"]').setValue(true)
+    await wrapper.get('[data-testid="start"]').trigger('click')
+    await flushPromises()
+    expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }], checks: ['tools'] })
+  })
+  it('shows the tool round-trip verdict separately from inconclusive usage', async () => {
+    api.start.mockResolvedValueOnce({ ...run, status: 'completed', completed: run.total, samples: [{
+      id: 'tools', category: 'tools', protocol: 'chat', stream: true, tool_round_trip: true,
+      target: { account_id: 7, model: 'gemini-test' }, result: { status: 'inconclusive', findings: [
+        { code: 'usage_missing', level: 'warning', message: 'Usage not verified' },
+        { code: 'tool_call_received', level: 'info', message: 'Tool call received' },
+        { code: 'tool_round_trip_passed', level: 'info', message: 'Tool result verified' }
+      ] }
+    }] })
+    const wrapper = render()
+    await startDetection(wrapper)
+    const row = wrapper.get('.acceptance-console-item')
+    expect(row.get('summary').text()).toContain('Tool call received')
+    expect(row.findAll('.console-reading dd').at(-1)?.text()).toBe('Tool result verified')
+    expect(row.text()).toContain('Usage not verified')
+  })
   it('selects all supported Claude aliases while showing the reason for unavailable models', async () => {
     const models = [
       { model: 'kiro/opus', upstream_model: 'claude-opus', protocols: ['messages', 'chat'], price },
@@ -68,7 +97,7 @@ describe('AccountAcceptanceDialog', () => {
     expect(wrapper.text()).toContain('图片专用接口')
     await wrapper.get('[data-testid="select-all-models"]').trigger('click')
     await wrapper.get('[data-testid="start"]').trigger('click')
-    expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'kiro/opus' }], extras: defaultExtras })
+    expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'kiro/opus' }], checks: defaultChecks })
   })
 
   it.each(['vertex', 'unknown'] as const)('sends the optional %s declaration only on its account', async declaration => {
@@ -89,7 +118,7 @@ describe('AccountAcceptanceDialog', () => {
     expect(api.preview).toHaveBeenLastCalledWith({ targets: [
       { account_id: 7, model: 'gemini-test', declared_source: declaration }, { account_id: 7, model: 'alias', declared_source: declaration },
       { account_id: 9, model: 'gemini-test' }
-    ], extras: defaultExtras })
+    ], checks: defaultChecks })
     expect(api.start).toHaveBeenCalledWith(preview.id)
   })
 
@@ -146,14 +175,14 @@ describe('AccountAcceptanceDialog', () => {
   })
 
   it.each([
-    ['channel-acceptance-v2', 'completed', 20, false],
-    ['channel-acceptance-v3', 'completed', 19, false],
-    ['channel-acceptance-v3', 'running', 20, false],
-    ['channel-acceptance-v3', 'failed', 20, false],
-    ['channel-acceptance-v3', 'budget_exhausted', 19, false],
-    ['channel-acceptance-v3', 'cancelled', 19, false],
-    ['channel-acceptance-v3', 'budget_exhausted', 20, true],
-    ['channel-acceptance-v3', 'cancelled', 20, true]
+    ['channel-acceptance-v4', 'completed', 20, false],
+    ['channel-acceptance-v5', 'completed', 19, false],
+    ['channel-acceptance-v5', 'running', 20, false],
+    ['channel-acceptance-v5', 'failed', 20, false],
+    ['channel-acceptance-v5', 'budget_exhausted', 19, false],
+    ['channel-acceptance-v5', 'cancelled', 19, false],
+    ['channel-acceptance-v5', 'budget_exhausted', 20, true],
+    ['channel-acceptance-v5', 'cancelled', 20, true]
   ] as const)('checks retest eligibility for %s / %s / %i completed', async (version, status, completed, eligible) => {
     api.start.mockResolvedValueOnce({ ...run, rule_version: version, status, completed, samples: [
       { id: 'flagged', category: 'input', target: { account_id: 7, model: 'gemini-test' }, result: { status: 'error', findings: [] } }
@@ -240,7 +269,7 @@ describe('AccountAcceptanceDialog', () => {
     expect(wrapper.text()).toContain('gemini-test-native')
     await wrapper.get('[data-testid="start"]').trigger('click')
     await flushPromises()
-    expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }], extras: defaultExtras })
+    expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }], checks: defaultChecks })
     expect(api.start).toHaveBeenCalledWith(preview.id)
   })
 
@@ -293,7 +322,7 @@ describe('AccountAcceptanceDialog', () => {
     await selectModel(wrapper)
     await start.trigger('click')
     await flushPromises()
-    expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }], extras: defaultExtras })
+    expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }], checks: defaultChecks })
     expect(api.start).toHaveBeenCalledOnce()
     expect(api.start).toHaveBeenCalledWith(preview.id)
     expect(wrapper.get('[data-testid="acceptance-console"] progress').attributes('value')).toBe(String(run.completed))
@@ -358,7 +387,7 @@ describe('AccountAcceptanceDialog', () => {
     api.start.mockResolvedValueOnce(nextRun)
     await wrapper.setProps({ accountIds: [9] })
     await startDetection(wrapper)
-    expect(api.preview).toHaveBeenLastCalledWith({ targets: [{ account_id: 9, model: 'gemini-test' }], extras: defaultExtras })
+    expect(api.preview).toHaveBeenLastCalledWith({ targets: [{ account_id: 9, model: 'gemini-test' }], checks: defaultChecks })
     finish({ ...run, status: 'completed', completed: run.total })
     await flushPromises()
     expect(wrapper.get('[data-testid="acceptance-console"] progress').attributes('value')).toBe('3')
@@ -431,7 +460,7 @@ describe('AccountAcceptanceDialog', () => {
     const wrapper = render()
     await selectModel(wrapper)
     await wrapper.get('[data-testid="start"]').trigger('click')
-    expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }], extras: defaultExtras })
+    expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }], checks: defaultChecks })
     await wrapper.get('[data-testid="model-7-other"]').setValue(true)
     await wrapper.get('[data-testid="model-7-gemini-test"]').setValue(false)
     resolvePreview({ ...preview, id: 'obsolete-preview' })
@@ -439,7 +468,7 @@ describe('AccountAcceptanceDialog', () => {
     expect(api.start).not.toHaveBeenCalled()
     await wrapper.get('[data-testid="start"]').trigger('click')
     await flushPromises()
-    expect(api.preview).toHaveBeenLastCalledWith({ targets: [{ account_id: 7, model: 'other' }], extras: defaultExtras })
+    expect(api.preview).toHaveBeenLastCalledWith({ targets: [{ account_id: 7, model: 'other' }], checks: defaultChecks })
     expect(api.start).toHaveBeenCalledOnce()
     expect(api.start).toHaveBeenCalledWith(preview.id)
   })
@@ -503,7 +532,7 @@ describe('AccountAcceptanceDialog', () => {
     await wrapper.get('[data-testid="select-all-models"]').trigger('click')
     await wrapper.get('[data-testid="start"]').trigger('click')
     await flushPromises()
-    expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }, { account_id: 9, model: 'gemini-test' }], extras: defaultExtras })
+    expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }, { account_id: 9, model: 'gemini-test' }], checks: defaultChecks })
     expect(api.start).toHaveBeenCalledWith(preview.id)
   })
 

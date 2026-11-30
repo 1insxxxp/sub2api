@@ -16,6 +16,7 @@ export default {
           "cache": "Cached {cached} / input {total} tokens",
           "tokens": "Upstream input {raw} · client input {client} tokens",
           "tool": "Tool call returned",
+          "toolRoundTripPurpose": "Check the tool name and arguments, then send back its result to verify the model can continue.",
           "insufficient": "Insufficient evidence to interpret this sample.",
           "hit": "The upstream reported a cache read for this request.",
           "miss": "No cache read reported. Compare subsequent requests sharing the prefix.",
@@ -25,6 +26,8 @@ export default {
           "challengePassed": "The response completed and passed this sample’s check.",
           "tavernPassed": "No clear role break, refusal, or self-identification was detected in this sample. Other scenes or presets may behave differently.",
           "checks": {
+            "source": "Check the request endpoint, authentication, adapter and model mapping.",
+            "output": "Compare output tokens reported by the upstream and returned to the client.",
             "protocol": "Check whether this protocol returns a complete response to the challenge.",
             "input": "Check input-count stability across repeated texts of different lengths.",
             "count": "Obtain a same-provider input count for comparison with generation.",
@@ -98,6 +101,9 @@ export default {
         "history": "History",
         "loading": "Loading…",
         "chooseModels": "Select models to test. Models are not selected automatically.",
+        "checkSelection": "Checks",
+        "selectAllChecks": "Select all checks",
+        "chooseChecks": "Select at least one check.",
         "noTargets": "No models are available for the selected accounts.",
         "noModels": "No models available.",
         "unsupported": "Unsupported",
@@ -191,6 +197,8 @@ export default {
           "unverified": "Unverified source"
         },
         "categories": {
+          "source": "Source evidence",
+          "output": "Output tokens",
           "tavern_refusal": "Tavern refusal probe",
           "tavern": "Tavern compatibility",
           "count": "Token count reference",
