@@ -27,6 +27,7 @@ ROLES = (
 STATUS_HOST = 'status.passionapi.com'
 PUBLIC_SETTINGS = '/api/v1/settings/public'
 PROXY = r'(?m)^([ \t]*proxy_pass http://127\.0\.0\.1:)([0-9]+)(;[ \t]*\r?$)'
+ROOT = r'(?ms)^([ \t]+)location / \{\r?\n(.*?)^\1\}'
 ASSET_LOCATION = r'(?ms)^(?P<indent>[ \t]+)location ~\* \^/\(assets/[^\n]+\{\r?\n(?P<body>.*?)^(?P=indent)\}'
 FALLBACK = r'(?m)^([ \t]*error_page 404 = )(@[\w-]+)(;[ \t]*\r?$)'
 SCRIPT = rb'<script\b[^>]*\bsrc=["\x27](/assets/[^"\x27]+\.js)["\x27]'
@@ -64,10 +65,7 @@ class GatewayRoute:
         body = asset['body']
         proxy = only(re.finditer(PROXY, body), 'asset proxy')
         port = int(proxy[2])
-        require(sum(match[2] == proxy[2] for match in re.finditer(PROXY, config)) == 2,
-                'expected the gateway and its asset location to share one active port')
-        root = rf'(?ms)^([ \t]+)location / \{{\r?\n(.*?)^\1\}}'
-        roots = [match for match in re.finditer(root, config)
+        roots = [match for match in re.finditer(ROOT, config)
                  if any(item[2] == proxy[2] for item in re.finditer(PROXY, match[2]))]
         only(roots, 'active gateway root location')
         fallback = only(re.finditer(FALLBACK, body), 'asset fallback')[2]
@@ -79,8 +77,8 @@ class GatewayRoute:
         fallback = f'@sub2api_previous_{old_rev}_assets'
         require(fallback not in self.config, f'asset fallback already exists: {fallback}')
         asset = re.sub(FALLBACK, lambda match: f'{match[1]}{fallback}{match[3]}', self.asset_body)
-        config = self.config.replace(self.asset_body, asset, 1)
-        config = replace_port(config, self.port, new_port)
+        config = self.config.replace(self.asset_body, replace_port(asset, self.port, new_port), 1)
+        config = re.sub(ROOT, lambda match: replace_port(match[0], self.port, new_port), config)
         indent = self.marker[:len(self.marker) - len(self.marker.lstrip())]
         block = (
             f'location {fallback} {{\n'

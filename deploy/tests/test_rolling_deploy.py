@@ -37,6 +37,16 @@ class RollingDeployTest(unittest.TestCase):
         self.assertEqual(second_config.count('proxy_pass http://127.0.0.1:18482;'), 1)
         self.assertIn('proxy_read_timeout 1800s;', second_config)
 
+    def test_keeps_shared_port_static_fallback_on_previous_gateway(self):
+        config = GATEWAY.replace(':18482', ':18484')
+        route = deploy.GatewayRoute.parse(config)
+        switched = route.switch(32772, '307ae1ea5')
+        self.assertEqual(deploy.GatewayRoute.parse(switched).port, 32772)
+        self.assertEqual(switched.count('proxy_pass http://127.0.0.1:32772;'), 2)
+        self.assertEqual(switched.count('proxy_pass http://127.0.0.1:18484;'), 2)
+        self.assertIn('location @previous_assets {\n'
+                      '        proxy_pass http://127.0.0.1:18484;', switched)
+
     def test_rejects_mismatched_asset_port(self):
         with self.assertRaises(deploy.DeployError):
             deploy.GatewayRoute.parse(GATEWAY.replace(':18484', ':18483', 1))
