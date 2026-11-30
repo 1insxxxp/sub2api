@@ -302,7 +302,7 @@ export default {
     customAmount: 'Custom Amount',
     enterAmount: 'Enter amount',
     paymentMethod: 'Payment Method',
-    wechatUnavailableHint: 'If WeChat Pay says no account is available, contact the site administrator or pay with Alipay.',
+    wechatUnavailableHint: 'Alipay is recommended. If WeChat Pay says no account is available, contact the site administrator or pay with Alipay.',
     fee: 'Fee',
     actualPay: 'Actual Payment',
     createOrder: 'Confirm Payment',
