@@ -64,9 +64,14 @@ WITH active_users AS MATERIALIZED (
     WHERE inviter.id<>invitee.id AND aff.created_at >= $1
       AND ($3='' OR strpos(lower(inviter.email),lower($3))>0 OR strpos(lower(invitee.email),lower($3))>0)
       AND ($11='' OR lower(inviter.email)=lower($11) OR lower(invitee.email)=lower($11))
-), pairs AS (
+), aggregated_pairs AS (
     SELECT a,b,bit_or(reason_mask) reason_mask,MAX(last_seen) last_seen
     FROM matches GROUP BY a,b
+), pairs AS (
+    SELECT p.*,(reason_mask & 32<>0 AND (reason_mask & 31<>0 OR EXISTS (
+        SELECT 1 FROM user_affiliates aff
+        WHERE (aff.user_id=p.a AND aff.inviter_id=p.b) OR (aff.user_id=p.b AND aff.inviter_id=p.a)
+    ))) high_risk FROM aggregated_pairs p
 ), reviews AS (
     SELECT DISTINCT ON (LEAST(c.user_id,r.user_id),GREATEST(c.user_id,r.user_id))
         LEAST(c.user_id,r.user_id) a,GREATEST(c.user_id,r.user_id) b,r.status
@@ -75,9 +80,10 @@ WITH active_users AS MATERIALIZED (
 ), filtered AS MATERIALIZED (
     -- Keep the full candidate set compact. Evidence and display fields belong
     -- to the selected page, especially when many users share a proxy IP.
-    SELECT p.a,p.b,p.last_seen FROM pairs p LEFT JOIN reviews ON $5<>'' AND reviews.a=p.a AND reviews.b=p.b
+    SELECT p.a,p.b,p.last_seen,p.high_risk FROM pairs p LEFT JOIN reviews ON $5<>'' AND reviews.a=p.a AND reviews.b=p.b
     WHERE ($4='' OR reason_mask & (SELECT flag FROM reason_flags WHERE reason=$4)<>0) AND ($5='' OR $5=COALESCE(reviews.status,'none'))
       AND ($6::timestamptz IS NULL OR last_seen >= $6) AND ($7::timestamptz IS NULL OR last_seen < $7)
+      AND ($12::boolean IS NULL OR p.high_risk=$12)
 ), page AS (
     SELECT * FROM filtered ORDER BY last_seen DESC,a,b LIMIT $8 OFFSET $9
 ), page_matches AS (
@@ -97,7 +103,7 @@ WITH active_users AS MATERIALIZED (
 ), details AS (
     SELECT u.email user_email,v.email related_email,evidence.reasons,evidence.first_seen first_seen_at,p.last_seen last_seen_at,evidence.evidence,COALESCE(reviews.status,'none') status,
         COALESCE(inviter.email,'') inviter_email,
-        ('browser'=ANY(evidence.reasons) AND (inviter.email IS NOT NULL OR evidence.reasons && ARRAY['registration_ip','usage_ip','login_ip','payment_ip','checkin_ip'])) high_risk,
+        p.high_risk,
         mine.count checkin_count,mine.reward reward_amount,theirs.count related_checkin_count,theirs.reward related_reward_amount,
         COALESCE(latest_ua.user_agent,NULLIF(u.last_login_user_agent,''),u.registration_user_agent,'') user_agent,
         COALESCE(related_ua.user_agent,NULLIF(v.last_login_user_agent,''),v.registration_user_agent,'') related_user_agent

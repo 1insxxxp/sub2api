@@ -103,6 +103,24 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 2, total)
 	var expired int
+	t.Run("high risk is filtered before pagination", func(t *testing.T) {
+		rows, count, err := svc.ListRiskAssociations(ctx, 1, 1, RiskAssociationFilters{Scope: "all", HighRisk: "true"})
+		require.NoError(t, err)
+		require.EqualValues(t, 1, count)
+		require.Equal(t, []RiskAssociation{pair}, rows)
+		rows, count, err = svc.ListRiskAssociations(ctx, 2, 1, RiskAssociationFilters{Scope: "all", HighRisk: "true"})
+		require.NoError(t, err)
+		require.EqualValues(t, 1, count)
+		require.Empty(t, rows)
+		rows, count, err = svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Scope: "all", HighRisk: "false"})
+		require.NoError(t, err)
+		require.EqualValues(t, 2, count)
+		for _, row := range rows {
+			require.False(t, row.HighRisk)
+		}
+		_, _, err = svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{HighRisk: "invalid"})
+		require.Error(t, err)
+	})
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM account_risk_events WHERE created_at<now()-interval '90 days'").Scan(&expired))
 	require.Zero(t, expired)
 	for _, table := range []string{"account_registration_cooldowns", "account_registration_captcha", "account_registration_risk_counts", "checkin_browser_audit"} {

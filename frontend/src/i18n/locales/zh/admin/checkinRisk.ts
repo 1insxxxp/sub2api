@@ -32,6 +32,7 @@ export default {
   end: '截止日期',
   checkin_date: '签到日期',
   highRisk: '高风险',
+  highRiskOnly: '仅看高风险',
   userAgent: '浏览器信息',
   evidence: '查看关联时间',
   addWhitelist: '加入白名单',

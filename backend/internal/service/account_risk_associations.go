@@ -13,7 +13,7 @@ import (
 //go:embed queries/account_risk_associations.sql
 var listRiskAssociationSQL string
 
-type RiskAssociationFilters struct{ Search, Reason, Status, StartDate, EndDate, Scope, FocusEmail string }
+type RiskAssociationFilters struct{ Search, Reason, Status, StartDate, EndDate, Scope, FocusEmail, HighRisk string }
 type RiskAssociationEvidence struct {
 	Reason      string    `json:"reason"`
 	FirstSeenAt time.Time `json:"first_seen_at"`
@@ -39,6 +39,15 @@ type RiskAssociation struct {
 
 func (s *CheckinService) ListRiskAssociations(ctx context.Context, page, pageSize int, f RiskAssociationFilters) ([]RiskAssociation, int64, error) {
 	invalid := infraerrors.BadRequest("INVALID_RISK_ASSOCIATION_FILTER", "invalid association filter")
+	var highRisk *bool
+	switch f.HighRisk {
+	case "":
+	case "true", "false":
+		value := f.HighRisk == "true"
+		highRisk = &value
+	default:
+		return nil, 0, invalid
+	}
 	if page < 1 || pageSize < 1 || pageSize > 100 || page > 1000000 || len(f.Search) > 255 || len(f.FocusEmail) > 255 {
 		return nil, 0, invalid
 	}
@@ -79,7 +88,7 @@ func (s *CheckinService) ListRiskAssociations(ctx context.Context, page, pageSiz
 	now := s.now()
 	queryCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	rows, err := s.entClient.QueryContext(queryCtx, listRiskAssociationSQL, now.AddDate(0, 0, -90), now.AddDate(0, 0, -30), strings.TrimSpace(f.Search), f.Reason, f.Status, start, end, pageSize, (page-1)*pageSize, f.Scope == "all", strings.TrimSpace(f.FocusEmail))
+	rows, err := s.entClient.QueryContext(queryCtx, listRiskAssociationSQL, now.AddDate(0, 0, -90), now.AddDate(0, 0, -30), strings.TrimSpace(f.Search), f.Reason, f.Status, start, end, pageSize, (page-1)*pageSize, f.Scope == "all", strings.TrimSpace(f.FocusEmail), highRisk)
 	if err != nil {
 		return nil, 0, err
 	}

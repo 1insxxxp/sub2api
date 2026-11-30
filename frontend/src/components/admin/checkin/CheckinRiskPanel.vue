@@ -28,6 +28,10 @@
             <input v-model="draft.date" class="input" type="date" />
           </label>
           <template v-if="tab === 'associations'">
+            <label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <input v-model="draft.high_risk" data-test="risk-high-only" type="checkbox" class="h-4 w-4 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-500 dark:bg-dark-800" />
+              <span>{{ tr('highRiskOnly') }}</span>
+            </label>
             <label class="min-w-40">
               <span class="input-label">{{ tr('scope') }}</span>
               <Select v-model="draft.scope" data-test="risk-scope" :options="scopeOptions" :aria-label="tr('scope')" :searchable="false" />
@@ -163,7 +167,7 @@ const items = ref<Row[]>([])
 const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
-const emptyFilters = () => ({ search: '', status: '' as ReviewStatus | 'none' | '', date: '', reason: '' as RiskReason | '', start_date: '', end_date: '', scope: 'relevant' as 'relevant' | 'all', focus_email: '' })
+const emptyFilters = () => ({ search: '', status: '' as ReviewStatus | 'none' | '', date: '', reason: '' as RiskReason | '', start_date: '', end_date: '', scope: 'relevant' as 'relevant' | 'all', focus_email: '', high_risk: false })
 const draft = ref(emptyFilters())
 const filters = ref(emptyFilters())
 const loading = ref(false)
@@ -197,7 +201,7 @@ async function load() {
     if (tab.value === 'reviews') {
       result = await checkinRisk.reviews({ ...query, date: f.date || undefined, status: f.status && f.status !== 'none' ? f.status : undefined })
     } else if (tab.value === 'associations') {
-      result = await checkinRisk.associations({ ...query, scope: f.scope, focus_email: f.focus_email || undefined, status: f.status || undefined, reason: f.reason || undefined, start_date: f.start_date || undefined, end_date: f.end_date || undefined })
+      result = await checkinRisk.associations({ ...query, scope: f.scope, high_risk: f.high_risk || undefined, focus_email: f.focus_email || undefined, status: f.status || undefined, reason: f.reason || undefined, start_date: f.start_date || undefined, end_date: f.end_date || undefined })
     } else {
       result = await checkinRisk.whitelist(query)
     }

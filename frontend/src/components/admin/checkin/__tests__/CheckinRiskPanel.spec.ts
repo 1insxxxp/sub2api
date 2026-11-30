@@ -93,6 +93,8 @@ describe('check-in risk management', () => {
     expect(wrapper.text()).toContain('admin.checkinRisk.highRisk')
     expect(wrapper.text()).toContain('admin.checkinRisk.signals.invitation')
     expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'relevant' }))
+    expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({ high_risk: undefined }))
+    await wrapper.get('[data-test="risk-high-only"]').setValue(true)
     expect(wrapper.find('select').exists()).toBe(false)
     const scope = wrapper.getComponent('[data-test="risk-scope"]')
     await scope.get('button').trigger('click')
@@ -108,13 +110,16 @@ describe('check-in risk management', () => {
     await filters.findAll('input[type=date]')[1].setValue('2026-11-26')
     await filters.trigger('submit')
     expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({
-      search: 'a@example.com', start_date: '2026-11-22', end_date: '2026-11-26', page: 1, scope: 'all', status: 'pending', reason: 'browser',
+      search: 'a@example.com', start_date: '2026-11-22', end_date: '2026-11-26', page: 1, scope: 'all', status: 'pending', reason: 'browser', high_risk: true,
     }))
     await wrapper.findAll('[data-test="risk-focus-email"]')[1].trigger('click')
     await flushPromises()
-    expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({ focus_email: 'b@example.com', search: undefined, page: 1 }))
+    expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({ focus_email: 'b@example.com', search: undefined, page: 1, high_risk: true }))
     await wrapper.get('[data-test="risk-clear-focus"]').trigger('click')
     expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({ focus_email: undefined }))
+    await wrapper.get('[data-test="risk-high-only"]').setValue(false)
+    await filters.trigger('submit')
+    expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({ high_risk: undefined, page: 1 }))
   })
   it('records a reason and the chosen email when removing an allowlist entry', async () => {
     whitelist.mockResolvedValue(page([{ email: 'family@example.com', reason: 'verified', created_at: '2026-11-26T08:00:00Z' }]))

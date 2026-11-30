@@ -32,6 +32,7 @@ export default {
   end: 'Through date',
   checkin_date: 'Check-in date',
   highRisk: 'High risk',
+  highRiskOnly: 'High risk only',
   userAgent: 'Browser information',
   evidence: 'Show evidence dates',
   addWhitelist: 'Add to allowlist',
