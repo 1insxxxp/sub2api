@@ -296,27 +296,42 @@ func (s *ChannelAcceptanceService) Preview(ctx context.Context, actor int64, req
 	return s.preview(ctx, actor, req, nil)
 }
 
-func (s *ChannelAcceptanceService) preview(ctx context.Context, actor int64, req AcceptancePreviewRequest, retest map[acceptanceRetestKey]bool) (*AcceptancePreview, error) {
+func (s *ChannelAcceptanceService) preview(ctx context.Context, actor int64, req AcceptancePreviewRequest, retest map[acceptanceRetestKey]AcceptanceSample) (*AcceptancePreview, error) {
 	if actor <= 0 || len(req.Targets) == 0 || len(req.Targets) > 25 || len(req.Extras) > 5 {
 		return nil, ErrAcceptanceInvalid
 	}
 	if req.BudgetUSD != nil && (*req.BudgetUSD <= 0 || math.IsNaN(*req.BudgetUSD) || math.IsInf(*req.BudgetUSD, 0) || *req.BudgetUSD > 1e6) {
 		return nil, ErrAcceptanceInvalid
 	}
+	checks := req.Extras
+	if req.Checks != nil {
+		if len(req.Checks) == 0 || len(req.Extras) != 0 {
+			return nil, ErrAcceptanceInvalid
+		}
+		checks = req.Checks
+	}
 	extraSet := map[string]bool{}
-	for _, e := range req.Extras {
+	for _, e := range checks {
 		if extraSet[e] {
 			return nil, ErrAcceptanceInvalid
 		}
 		extraSet[e] = true
 		switch e {
 		case "long_context", "image", "audio", "tools", acceptanceTavern:
+		case "source", "protocol", "input", "output", "repeat", "cache":
+			if req.Checks == nil {
+				return nil, ErrAcceptanceInvalid
+			}
 		default:
 			return nil, ErrAcceptanceInvalid
 		}
 	}
 	now := time.Now().UTC()
 	p := &AcceptancePreview{ID: uuid.NewString(), ActorID: actor, RuleVersion: ChannelAcceptanceRuleVersion, CreatedAt: now, ExpiresAt: now.Add(10 * time.Minute), Request: req, CanStart: true, Issues: []string{}, Samples: []AcceptanceSample{}}
+	skip := func(message string) {
+		p.SkippedChecks = append(p.SkippedChecks, message)
+		p.Issues = append(p.Issues, message)
+	}
 	seen := map[string]bool{}
 	for _, target := range req.Targets {
 		switch target.DeclaredSource {
@@ -333,24 +348,30 @@ func (s *ChannelAcceptanceService) preview(ctx context.Context, actor int64, req
 		if err != nil {
 			return nil, err
 		}
-		if !acceptanceValidPrice(&snapshot.Price) {
-			p.CanStart = false
-			p.Issues = append(p.Issues, fmt.Sprintf("账号 %d 模型 %s 缺少上游成本价格", target.AccountID, target.Model))
-		}
 		if extraSet[acceptanceTavern] && !slices.Contains(snapshot.Protocols, "chat") {
-			p.Issues = append(p.Issues, fmt.Sprintf("账号 %d 模型 %s 不支持 Chat Completions 流式酒馆检测，已跳过", snapshot.AccountID, snapshot.Model))
+			skip(fmt.Sprintf("账号 %d 模型 %s 不支持 Chat Completions 流式酒馆检测，已跳过", snapshot.AccountID, snapshot.Model))
 		}
 		if snapshot.Platform == PlatformTypeSafe {
-			for _, extra := range req.Extras {
-				if extra != "long_context" && extra != acceptanceTavern {
-					p.Issues = append(p.Issues, fmt.Sprintf("账号 %d 的 System One 接口不支持 %s 项目，已跳过", snapshot.AccountID, extra))
+			for _, extra := range checks {
+				if extra == "image" || extra == "audio" || extra == "tools" {
+					skip(fmt.Sprintf("账号 %d 的 System One 接口不支持 %s 项目，已跳过", snapshot.AccountID, extra))
 				}
 			}
+		} else if req.Checks != nil && extraSet["audio"] && !slices.Contains(snapshot.Protocols, "gemini") && !slices.Contains(snapshot.Protocols, "chat") {
+			skip(fmt.Sprintf("账号 %d 模型 %s 没有可用于音频验收的协议，已跳过", snapshot.AccountID, snapshot.Model))
 		}
 		previousGenerationCalls := p.GenerationCalls
-		for _, sample := range acceptanceManifest(snapshot, req.Extras, p.ID) {
-			if retest != nil && !retest[acceptanceSampleRetestKey(sample)] {
-				continue
+		manifest := acceptanceManifestForChecks(snapshot, req.Extras, req.Checks, p.ID)
+		if retest != nil {
+			manifest = acceptanceRetestManifest(snapshot, p.ID, manifest)
+		}
+		for _, sample := range manifest {
+			if retest != nil {
+				original, ok := retest[acceptanceSampleRetestKey(sample)]
+				if !ok {
+					continue
+				}
+				sample.SkipOutputCheck, sample.SkipSourceCheck = original.SkipOutputCheck, original.SkipSourceCheck
 			}
 			sample.Ordinal = len(p.Samples)
 			p.Samples = append(p.Samples, sample)
@@ -359,18 +380,27 @@ func (s *ChannelAcceptanceService) preview(ctx context.Context, actor int64, req
 				p.CountCalls++
 			} else {
 				p.GenerationCalls++
+				if sample.ToolRoundTrip {
+					p.GenerationCalls++
+				}
 			}
 		}
 		if p.GenerationCalls == previousGenerationCalls {
-			return nil, ErrAcceptanceInvalid
+			skip(fmt.Sprintf("账号 %d 模型 %s 没有可执行的所选项目，已跳过", target.AccountID, target.Model))
+		} else if !acceptanceValidPrice(&snapshot.Price) {
+			p.CanStart = false
+			p.Issues = append(p.Issues, fmt.Sprintf("账号 %d 模型 %s 缺少上游成本价格", target.AccountID, target.Model))
 		}
+	}
+	if p.GenerationCalls == 0 {
+		p.CanStart = false
 	}
 	if req.BudgetUSD != nil && *req.BudgetUSD < p.EstimatedCostUSD {
 		p.Issues = append(p.Issues, "预算不足以覆盖全部项目，达到预算后将停止派发剩余测试")
 	}
 	if p.CountCalls > 0 {
 		p.Issues = append(p.Issues, "计数请求也预留误转生成的费用；计数接口返回生成内容或不可用时，停止该来源后续计数测试")
-	} else {
+	} else if req.Checks == nil || extraSet["input"] {
 		p.Issues = append(p.Issues, "所选来源没有可用的原生计数验收接口，本次仅发送生成请求")
 	}
 	if err := s.repo.SavePreview(ctx, p); err != nil {
@@ -400,11 +430,14 @@ func (s *ChannelAcceptanceService) Start(ctx context.Context, actor int64, previ
 		seen[fmt.Sprintf("%d:%s", sample.Snapshot.AccountID, sample.Snapshot.Model)] = sample.Snapshot
 	}
 	for _, target := range p.Request.Targets {
+		old, ok := seen[fmt.Sprintf("%d:%s", target.AccountID, target.Model)]
+		if !ok {
+			continue // No sample was scheduled for an unsupported target.
+		}
 		current, e := s.targetSnapshot(ctx, target)
 		if e != nil {
 			return nil, ErrAcceptanceStale
 		}
-		old := seen[fmt.Sprintf("%d:%s", target.AccountID, target.Model)]
 		if current.DeclaredSource != old.DeclaredSource || current.Fingerprint != old.Fingerprint || current.Price != old.Price || current.UpstreamModel != old.UpstreamModel || !slices.Equal(current.Protocols, old.Protocols) {
 			return nil, ErrAcceptanceStale
 		}
@@ -499,6 +532,12 @@ func (s *ChannelAcceptanceService) worker(ctx context.Context, worker string) {
 func (s *ChannelAcceptanceService) execute(ctx context.Context, sample AcceptanceSample) {
 	requestCtx, cancel := context.WithTimeout(ctx, time.Duration(sample.TimeoutSeconds)*time.Second)
 	defer cancel()
+	if sample.ToolRoundTrip {
+		requestCtx = context.WithValue(requestCtx, acceptanceToolFollowupGateKey{}, func(ctx context.Context) bool {
+			run, err := s.repo.GetRun(ctx, sample.RunID)
+			return err == nil && run != nil && run.Status == "running"
+		})
+	}
 	finished := make(chan struct{})
 	defer close(finished)
 	go func() {
@@ -545,7 +584,7 @@ func (s *ChannelAcceptanceService) execute(ctx context.Context, sample Acceptanc
 	}
 	// Interim cumulative usage can be internally consistent but still precede a
 	// disconnect. Only terminal upstream usage may release the reserved budget.
-	if result.CostUSD == nil && result.UpstreamUsageFinal {
+	if !sample.ToolRoundTrip && result.CostUSD == nil && result.UpstreamUsageFinal {
 		result.CostUSD = AcceptanceCalculatedCost(sample.Snapshot.Price, result.RawUsage)
 	}
 	completeCtx, completeCancel := context.WithTimeout(context.Background(), 10*time.Second)

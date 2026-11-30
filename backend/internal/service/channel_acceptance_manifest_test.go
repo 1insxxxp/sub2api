@@ -1,10 +1,38 @@
 package service
 
 import (
+	"maps"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestAcceptanceManifestSelectedChecks(t *testing.T) {
+	target := AcceptanceSnapshot{Platform: PlatformGemini, AccountType: AccountTypeAPIKey, Model: "gemini-3.8-flash", UpstreamModel: "gemini-3.8-flash"}
+	for _, tc := range []struct {
+		checks []string
+		want   map[string]int
+	}{
+		{[]string{"tools"}, map[string]int{"tools": 2}},
+		{[]string{"input"}, map[string]int{"input": 6, "count": 3}},
+		{[]string{"protocol"}, map[string]int{"protocol": 6}},
+		{[]string{"output"}, map[string]int{"output": 1}},
+		{[]string{"source"}, map[string]int{"source": 1}},
+		{[]string{"tools", "output", "source"}, map[string]int{"tools": 2}},
+	} {
+		got := map[string]int{}
+		for _, sample := range acceptanceManifestForChecks(target, nil, tc.checks, "nonce") {
+			got[sample.Category]++
+			if sample.SkipOutputCheck == slices.Contains(tc.checks, "output") {
+				t.Fatalf("output check selection ignored: %v", tc.checks)
+			}
+		}
+		if !maps.Equal(got, tc.want) {
+			t.Fatalf("checks %v: got %v, want %v", tc.checks, got, tc.want)
+		}
+	}
+}
 
 func TestAcceptanceManifestFixedSizeAndCachePrefix(t *testing.T) {
 	snapshot := AcceptanceSnapshot{Platform: PlatformGemini, AccountType: AccountTypeAPIKey, AccountID: 7, Model: "gemini-flash", UpstreamModel: "gemini-flash", Price: AcceptancePrice{InputPerMillion: 1, OutputPerMillion: 5}}
@@ -48,7 +76,7 @@ func TestAcceptanceManifestFixedSizeAndCachePrefix(t *testing.T) {
 
 func TestAcceptanceManifestExtrasAndNonceChallenges(t *testing.T) {
 	samples := acceptanceManifest(AcceptanceSnapshot{Platform: PlatformGemini, AccountType: AccountTypeAPIKey, AccountID: 1, Model: "gemini", UpstreamModel: "gemini"}, []string{"long_context", "image", "audio", "tools"}, "seed")
-	if len(samples) != 24 {
+	if len(samples) != 25 {
 		t.Fatal(len(samples))
 	}
 	seen := map[string]bool{}

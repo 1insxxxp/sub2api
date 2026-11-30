@@ -40,6 +40,7 @@ type acceptanceEvidenceParser struct {
 	responses                                       acceptanceResponsesState
 	protocolEnded, finished                         bool
 	tools                                           map[string]*acceptanceToolEvidence
+	toolHistory                                     *acceptanceToolHistory
 }
 
 func newAcceptanceEvidenceParser() *acceptanceEvidenceParser { return &acceptanceEvidenceParser{} }
@@ -297,6 +298,9 @@ func (p *acceptanceEvidenceParser) consume(v any) {
 			if delta == nil {
 				delta = acceptanceObject(c["message"])
 			}
+			if p.toolHistory != nil {
+				p.toolHistory.observeChat(c, delta)
+			}
 			p.text(acceptanceString(delta["content"]), false)
 			p.text(acceptanceString(delta["reasoning_content"]), true)
 			p.text(acceptanceString(delta["reasoning"]), true)
@@ -324,6 +328,9 @@ func (p *acceptanceEvidenceParser) consume(v any) {
 			}
 			content := acceptanceObject(c["content"])
 			parts, _ := content["parts"].([]any)
+			if p.toolHistory != nil {
+				p.toolHistory.observeGemini(c, parts)
+			}
 			for _, part := range parts {
 				o := acceptanceObject(part)
 				thought, _ := o["thought"].(bool)
@@ -611,6 +618,7 @@ func (p *acceptanceEvidenceParser) snapshot() *acceptanceEvidenceParser {
 	out := &acceptanceEvidenceParser{fingerprint: p.fingerprint.snapshot(), usage: p.usage, usageFinal: p.usageFinal, frames: append([]json.RawMessage(nil), p.frames...), excerpt: p.excerpt, finishReason: p.finishReason, responseModel: p.responseModel, hasText: p.hasText, hasReasoning: p.hasReasoning, hasTool: p.hasTool, completed: p.completed, truncated: p.truncated, tools: map[string]*acceptanceToolEvidence{}}
 	out.tavernThought = p.tavernThought
 	out.tavernSafetyBlock = p.tavernSafetyBlock
+	out.toolHistory = p.toolHistory // Frozen by Finish before the executor takes this snapshot.
 	for k, v := range p.tools {
 		copy := *v
 		out.tools[k] = &copy

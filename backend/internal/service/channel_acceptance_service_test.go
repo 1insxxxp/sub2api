@@ -15,6 +15,22 @@ type acceptanceAccountsStub struct {
 	account *Account
 }
 
+func TestAcceptancePreviewExplicitChecks(t *testing.T) {
+	repo := &acceptanceRepoStub{}
+	s := NewChannelAcceptanceService(repo, &acceptanceAccountsStub{account: &Account{ID: 1, Platform: PlatformGemini, Type: AccountTypeAPIKey}}, nil, nil, nil)
+	req := AcceptancePreviewRequest{Targets: []AcceptanceTargetRequest{{AccountID: 1, Model: "gemini-3.8-flash", Price: &AcceptancePrice{Source: "manual", InputPerMillion: 1, OutputPerMillion: 2}}}, Checks: []string{"tools"}}
+	p, err := s.Preview(context.Background(), 1, req)
+	if err != nil || !p.CanStart || p.GenerationCalls != 4 || p.CountCalls != 0 || len(p.Samples) != 2 || p.EstimatedCostUSD <= 0 {
+		t.Fatalf("tool-only preview: %+v, %v", p, err)
+	}
+	for _, checks := range [][]string{{}, {"unknown"}, {"tools", "tools"}} {
+		req.Checks = checks
+		if _, err := s.Preview(context.Background(), 1, req); !errors.Is(err, ErrAcceptanceInvalid) {
+			t.Fatalf("invalid checks accepted: %v, %v", checks, err)
+		}
+	}
+}
+
 func TestAcceptanceShadowCannotBorrowParentCredentials(t *testing.T) {
 	parent := int64(12)
 	a := &Account{ID: 13, Platform: PlatformOpenAI, Type: AccountTypeOAuth, ParentAccountID: &parent}
