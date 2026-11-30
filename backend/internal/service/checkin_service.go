@@ -540,6 +540,34 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 		if enforce && (!browser.CookiePresent || browser.Hash == "") {
 			return ErrCheckinBrowserCookieRequired
 		}
+		streakDay, lifetimeDays, configErr = s.nextCheckinCounters(ctx, client, userID, checkinDate, cfg)
+		if configErr != nil {
+			return fmt.Errorf("compute check-in streak: %w", configErr)
+		}
+		baseReward := selectCheckinReward(*cfg, s.rewardRoll())
+		previousDayUsage := 0.0
+		if cfg.UsageRebateEnabled {
+			previousDayUsage, configErr = s.previousBeijingDayUsageUSDWithClient(ctx, client, userID, checkinDate)
+			if configErr != nil {
+				return configErr
+			}
+		}
+		calculation = calculateUsageLinkedCheckinReward(*cfg, previousDayUsage, baseReward, streakDay)
+		lotteryAttempts = selectCheckinStreakLotteryAttempts(*cfg, streakDay)
+		reward = calculation.TotalReward
+		snapshot := checkinRiskRewardSnapshot{Calculation: calculation, StreakDay: streakDay, LotteryAttempts: lotteryAttempts, Campaign: authoritative.Campaign}
+		if browser.Hash != "" {
+			stored, err := loadCheckinRiskReward(ctx, client, userID, checkinDate)
+			if err != nil {
+				return err
+			}
+			if stored != nil {
+				snapshot = *stored
+				calculation, streakDay, lotteryAttempts = snapshot.Calculation, snapshot.StreakDay, snapshot.LotteryAttempts
+				reward = calculation.TotalReward
+				authoritative.Campaign = snapshot.Campaign
+			}
+		}
 		if browser.Hash != "" {
 			reviewRequired, configErr = claimCheckinBrowser(ctx, client, browser.Hash, checkinDate, userID, enforce)
 			if configErr != nil {
@@ -563,93 +591,23 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 				}
 			}
 			if reviewRequired {
+				if err := saveCheckinRiskReward(ctx, client, userID, checkinDate, snapshot); err != nil {
+					return err
+				}
 				reviewErr = checkinReviewError(ctx, client, userID, checkinDate, false)
 				return nil
 			}
 		}
 
-		streakDay, lifetimeDays, configErr = s.nextCheckinCounters(ctx, client, userID, checkinDate, cfg)
+		createdRecord, configErr = s.creditCheckinReward(ctx, client, userID, checkinDate, snapshot)
 		if configErr != nil {
-			return fmt.Errorf("compute check-in streak: %w", configErr)
+			return configErr
 		}
-		baseReward := selectCheckinReward(*cfg, s.rewardRoll())
-		previousDayUsage := 0.0
-		if cfg.UsageRebateEnabled {
-			previousDayUsage, configErr = s.previousBeijingDayUsageUSDWithClient(ctx, client, userID, checkinDate)
-			if configErr != nil {
-				return configErr
+		balanceBefore, balanceAfter = createdRecord.BalanceBefore, createdRecord.BalanceAfter
+		if browser.Hash != "" {
+			if _, err := client.ExecContext(ctx, `UPDATE checkin_risk_rewards SET settled_at=CURRENT_TIMESTAMP WHERE user_id=$1 AND checkin_date=$2`, userID, checkinDate); err != nil {
+				return err
 			}
-		}
-		calculation = calculateUsageLinkedCheckinReward(*cfg, previousDayUsage, baseReward, streakDay)
-		lotteryAttempts = selectCheckinStreakLotteryAttempts(*cfg, streakDay)
-		reward = calculation.TotalReward
-		updatedUser, updateErr := client.User.UpdateOneID(userID).
-			AddBalance(reward).
-			Save(ctx)
-		if updateErr != nil {
-			if dbent.IsNotFound(updateErr) {
-				return ErrUserNotFound.WithCause(updateErr)
-			}
-			return fmt.Errorf("update balance for check-in: %w", updateErr)
-		}
-
-		balanceAfter = updatedUser.Balance
-		balanceBefore = balanceAfter - reward
-		createRecord := client.UserCheckin.Create().
-			SetUserID(userID).
-			SetCheckinDate(checkinDate).
-			SetStreakDay(streakDay).
-			SetBaseRewardAmount(calculation.BaseReward).
-			SetPreviousDayUsageAmount(calculation.PreviousDayUsage).
-			SetUsageRebateAmount(calculation.UsageRebate).
-			SetRewardCapAdjustment(calculation.CapAdjustment).
-			SetBonusRewardAmount(0).
-			SetLotteryAttemptsReward(lotteryAttempts).
-			SetTotalRewardAmount(reward).
-			SetRewardAmount(reward).
-			SetBalanceBefore(balanceBefore).
-			SetBalanceAfter(balanceAfter)
-		if authoritative.Campaign != nil {
-			createRecord.
-				SetRewardCampaignID(authoritative.Campaign.ID).
-				SetRewardCampaignName(authoritative.Campaign.Name).
-				SetRewardCampaignTiersSnapshot(append([]CheckinRewardTier(nil), authoritative.Campaign.RewardTiers...))
-		}
-		createdRecord, configErr = createRecord.Save(ctx)
-		if configErr != nil {
-			if isUserCheckinDateUniqueConstraintError(configErr) {
-				return errCheckinAlreadyRecorded
-			}
-			return fmt.Errorf("create check-in record: %w", configErr)
-		}
-		if lotteryAttempts > 0 {
-			if _, _, configErr = creditLotteryAttemptsWithClient(
-				ctx,
-				client,
-				userID,
-				lotteryAttempts,
-				LotteryAttemptLedgerSourceCheckinStreak,
-				createdRecord.ID,
-				fmt.Sprintf("check-in streak day %d", streakDay),
-			); configErr != nil {
-				return fmt.Errorf("credit check-in lottery attempts: %w", configErr)
-			}
-		}
-
-		code, generateErr := GenerateRedeemCode()
-		if generateErr != nil {
-			return fmt.Errorf("generate check-in history code: %w", generateErr)
-		}
-		if _, historyErr := client.RedeemCode.Create().
-			SetCode(code).
-			SetType(AdjustmentTypeCheckinReward).
-			SetValue(reward).
-			SetStatus(StatusUsed).
-			SetUsedBy(userID).
-			SetUsedAt(s.now()).
-			SetNotes(fmt.Sprintf("daily check-in reward %s", checkinDate)).
-			Save(ctx); historyErr != nil {
-			return fmt.Errorf("create check-in balance history: %w", historyErr)
 		}
 		return nil
 	})

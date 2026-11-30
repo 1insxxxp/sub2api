@@ -69,11 +69,13 @@ func TestCheckinBrowserReviewDecisionIsAuditedAndCannotBeOverwritten(t *testing.
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	_, err = db.Exec(`CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, reviewed_at TIMESTAMP, reviewed_by BIGINT, reason TEXT, PRIMARY KEY(user_id, browser_hash, checkin_date));
+		CREATE TABLE checkin_risk_rewards(user_id BIGINT,checkin_date TEXT,snapshot TEXT,settled_at TIMESTAMP);
 		CREATE TABLE checkin_browser_audit (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, action TEXT, actor_id BIGINT, reason TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
 		INSERT INTO checkin_browser_reviews (user_id, browser_hash, checkin_date, status) VALUES (2, 'browser', '2026-11-26', 'pending');`)
 	require.NoError(t, err)
 	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.SQLite, db)))
 	svc := NewCheckinService(client, nil, nil)
+	svc.now = func() time.Time { return time.Date(2026, 11, 26, 1, 0, 0, 0, time.UTC) }
 	ctx := context.Background()
 	err = svc.DecideCheckinBrowserReview(ctx, 2, "browser", "2026-11-26", "approved", 9, "verified")
 	require.NoError(t, err)
@@ -97,6 +99,7 @@ func TestRejectedBrowserReviewCanBeReconsidered(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	_, err = db.Exec(`CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, reviewed_at TIMESTAMP, reviewed_by BIGINT, reason TEXT, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT);
+ CREATE TABLE checkin_risk_rewards(user_id BIGINT,checkin_date TEXT,snapshot TEXT,settled_at TIMESTAMP);
  CREATE TABLE checkin_browser_audit (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, action TEXT, actor_id BIGINT, reason TEXT);
  CREATE TABLE checkin_browser_whitelist (user_id BIGINT);
  INSERT INTO checkin_browser_reviews (user_id,browser_hash,checkin_date,status) VALUES (2,'b','2026-11-26','pending')`)
@@ -119,6 +122,7 @@ func TestListCheckinBrowserReviewsShowsEmails(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	_, err = db.Exec(`CREATE TABLE users (id BIGINT PRIMARY KEY, email TEXT);
+		CREATE TABLE checkin_risk_rewards(user_id BIGINT,checkin_date TEXT,snapshot TEXT,settled_at TIMESTAMP);
 		CREATE TABLE checkin_browser_claims (browser_hash TEXT, checkin_date TEXT, user_id BIGINT);
 		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, created_at TIMESTAMP, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT);
 		INSERT INTO users VALUES (1, 'first@example.com'), (2, 'second@example.com');

@@ -19,7 +19,7 @@
             <span class="input-label">{{ tr('email') }}</span>
             <input v-model.trim="draft.search" type="search" class="input" />
           </label>
-          <label v-if="tab !== 'whitelist'" class="min-w-32">
+          <label v-if="tab === 'reviews' || tab === 'associations'" class="min-w-32">
             <span class="input-label">{{ tr('status') }}</span>
             <Select v-model="draft.status" :options="statusOptions" :aria-label="tr('status')" :searchable="false" />
           </label>
@@ -51,6 +51,7 @@
           </template>
           <button type="submit" class="btn btn-secondary">{{ t('common.search') }}</button>
           <button v-if="tab === 'whitelist'" type="button" class="btn btn-primary" @click="editWhitelist(true)">{{ tr('addWhitelist') }}</button>
+          <button v-if="tab === 'identityGroups'" type="button" data-test="add-identity" class="btn btn-primary" @click="editIdentity()">{{ tr('addIdentity') }}</button>
         </form>
         <div v-if="tab === 'associations'" class="space-y-1 text-xs text-gray-500 dark:text-gray-400">
           <p>{{ tr(filters.scope === 'all' ? 'allHint' : 'relevantHint') }}</p>
@@ -60,9 +61,11 @@
             <button type="button" data-test="risk-clear-focus" class="text-primary-600 hover:underline dark:text-primary-400" @click="focusEmail('')">{{ tr('clearFocus') }}</button>
           </div>
         </div>
+        <p v-if="tab === 'identityGroups'" class="text-xs text-gray-500 dark:text-gray-400">{{ tr('identityGroupsHint') }}</p>
+        <p v-if="tab === 'whitelist'" class="text-xs text-gray-500 dark:text-gray-400">{{ tr('independentHint') }}</p>
         <div v-if="loadError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ loadError }}</div>
         <DataTable v-else :columns="columns" :data="items" :loading="loading" :row-key="rowKey"
-                   :mobile-layout="{ title: tab === 'associations' ? 'account_pair' : tab === 'whitelist' ? 'email' : 'user_email', subtitle: tab === 'reviews' ? 'owner_email' : undefined, status: 'status', summary: ['signals', 'trigger_reason', 'checkin_date', 'reason'] }">
+                   :mobile-layout="{ title: tab === 'associations' ? 'account_pair' : tab === 'reviews' ? 'user_email' : 'email', subtitle: tab === 'reviews' ? 'owner_email' : undefined, status: 'status', summary: ['signals', 'trigger_reason', 'checkin_date', 'group_id', 'reason'] }">
           <template #cell-account_pair="{ row }">
             <div class="flex flex-col items-start gap-1">
               <button v-for="email in [row.user_email, row.related_email]" :key="email" type="button" data-test="risk-focus-email"
@@ -98,11 +101,20 @@
           <template #cell-first_seen_at="{ value }">{{ formatDateTime(value) || value }}</template>
           <template #cell-last_seen_at="{ value }">{{ formatDateTime(value) || value }}</template>
           <template #cell-actions="{ row }">
-            <div v-if="tab === 'reviews' && row.status === 'pending'" class="flex gap-2">
-              <button type="button" class="btn btn-sm btn-secondary" data-test="approve-review" @click="editReview(row, 'approve')">{{ tr('approve') }}</button>
-              <button type="button" class="btn btn-sm btn-secondary" @click="editReview(row, 'reject')">{{ tr('reject') }}</button>
+            <div v-if="tab === 'reviews'" class="flex flex-wrap items-center gap-2">
+              <template v-if="row.status === 'pending'">
+                <button v-if="canApprove(row)" type="button" class="btn btn-sm btn-secondary" data-test="approve-review" @click="editReview(row, 'approve')">{{ tr('approve') }}</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-test="reject-review" @click="editReview(row, 'reject')">{{ tr('reject') }}</button>
+              </template>
+              <button v-if="(row.status === 'rejected' || (row.status === 'observed' && row.has_reward_snapshot)) && canApprove(row)" type="button" class="btn btn-sm btn-secondary" data-test="appeal-review" @click="editReview(row, 'appeal')">{{ tr('appeal') }}</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-test="confirm-independent" @click="editIndependent(row.user_email)">{{ tr('confirmIndependent') }}</button>
+              <span v-if="['pending', 'rejected'].includes(row.status) && !canApprove(row)" class="w-full text-xs text-gray-500 dark:text-gray-400">{{ tr('legacyExpiredHint') }}</span>
             </div>
-            <button v-else-if="tab === 'reviews' && row.status === 'rejected' && row.checkin_date === beijingToday()" type="button" class="btn btn-sm btn-secondary" data-test="appeal-review" @click="editReview(row, 'appeal')">{{ tr('appeal') }}</button>
+            <div v-else-if="tab === 'associations'" class="flex flex-wrap gap-2">
+              <button type="button" class="btn btn-sm btn-secondary" data-test="confirm-identity" @click="editIdentity(row.user_email, row.related_email)">{{ tr('addIdentity') }}</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-test="confirm-independent" @click="editIndependent(row.user_email, row.related_email)">{{ tr('confirmIndependent') }}</button>
+            </div>
+            <button v-else-if="tab === 'identityGroups'" type="button" class="btn btn-sm btn-secondary" data-test="remove-identity" @click="removeIdentity(row.email)">{{ tr('removeIdentity') }}</button>
             <button v-else-if="tab === 'whitelist'" type="button" class="btn btn-sm btn-secondary" @click="editWhitelist(false, row.email)">{{ tr('removeWhitelist') }}</button>
           </template>
         </DataTable>
@@ -111,17 +123,30 @@
     </div>
     <BaseDialog :show="!!action" :title="action ? tr(action.label) : ''" width="narrow" @close="closeAction">
       <form v-if="action" data-test="risk-action-form" class="space-y-4" @submit.prevent="submitAction">
-        <label class="block">
+        <p v-if="'review' in action && action.label !== 'reject'" class="text-sm text-gray-600 dark:text-gray-300" data-test="approval-hint">
+          {{ tr(action.review.has_reward_snapshot ? 'approvalRewardHint' : 'approvalRetryHint', { date: action.review.checkin_date }) }}
+        </p>
+        <p v-if="action.label === 'addIdentity'" class="text-sm text-gray-600 dark:text-gray-300">{{ tr('identityGroupsHint') }}</p>
+        <p v-if="action.label === 'confirmIndependent' || action.label === 'addWhitelist'" class="text-sm text-gray-600 dark:text-gray-300">{{ tr('independentHint') }}</p>
+        <label v-if="action.label === 'confirmIndependent' && action.emails.length > 1" class="block">
+          <span class="input-label">{{ tr('independentAccount') }}</span>
+          <Select v-model="action.email" :options="action.emails.map(email => ({ value: email, label: email }))" :aria-label="tr('independentAccount')" :searchable="false" :disabled="saving" />
+        </label>
+        <label v-else class="block">
           <span class="input-label">{{ tr('email') }}</span>
-          <input v-model.trim="action.email" required type="email" :readonly="action.label !== 'addWhitelist'" class="input" />
+          <input v-model.trim="action.email" required type="email" :readonly="action.label !== 'addWhitelist' && action.label !== 'addIdentity'" :disabled="saving" class="input" />
+        </label>
+        <label v-if="action.label === 'addIdentity'" class="block">
+          <span class="input-label">{{ tr('relatedEmail') }}</span>
+          <input v-model.trim="action.related_email" required type="email" :disabled="saving" class="input" />
         </label>
         <label class="block">
           <span class="input-label">{{ tr('reason') }}</span>
-          <textarea v-model.trim="reason" data-test="risk-action-reason" required maxlength="250" rows="3" class="input" />
+          <textarea v-model.trim="reason" data-test="risk-action-reason" required maxlength="250" rows="3" :disabled="saving" class="input" />
         </label>
         <div class="flex justify-end gap-2">
           <button type="button" class="btn btn-secondary" :disabled="saving" @click="closeAction">{{ t('common.cancel') }}</button>
-          <button data-test="confirm-risk-action" type="submit" class="btn btn-primary" :disabled="saving || !reason || !action.email">{{ tr(action.label) }}</button>
+          <button data-test="confirm-risk-action" type="submit" class="btn btn-primary" :disabled="saving || !actionValid">{{ tr(action.label) }}</button>
         </div>
       </form>
     </BaseDialog>
@@ -131,7 +156,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { checkinRisk, riskReasons, type RiskAssociation, type RiskReview, type RiskWhitelistEntry, type ReviewStatus, type RiskReason } from '@/api/admin/checkinRisk'
+import { checkinRisk, riskReasons, type RiskAssociation, type RiskReview, type RiskWhitelistEntry, type RiskIdentityGroupEntry, type ReviewStatus, type RiskReason } from '@/api/admin/checkinRisk'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { beijingToday, formatDateTime } from '@/utils/format'
@@ -145,9 +170,9 @@ import CheckinRiskSettings from './CheckinRiskSettings.vue'
 const { t } = useI18n()
 const tr = (key: string, params = {}) => t('admin.checkinRisk.' + key, params)
 const app = useAppStore()
-const tabs = ['reviews', 'associations', 'whitelist', 'settings'] as const
+const tabs = ['reviews', 'associations', 'identityGroups', 'whitelist', 'settings'] as const
 type Tab = typeof tabs[number]
-type Row = RiskAssociation | RiskReview | RiskWhitelistEntry
+type Row = RiskAssociation | RiskReview | RiskWhitelistEntry | RiskIdentityGroupEntry
 const reviewStatuses: ReviewStatus[] = ['pending', 'observed', 'approved', 'rejected']
 const availableStatuses = computed(() => tab.value === 'associations' ? ['none', ...reviewStatuses] : reviewStatuses)
 const statusOptions = computed(() => [
@@ -176,7 +201,8 @@ const loadError = ref('')
 let generation = 0
 const columnKeys = {
   reviews: ['user_email', 'owner_email', 'trigger_reason', 'checkin_date', 'created_at', 'status', 'actions'],
-  associations: ['account_pair', 'signals', 'inviter_email', 'first_seen_at', 'last_seen_at', 'activity', 'status'],
+  associations: ['account_pair', 'signals', 'inviter_email', 'first_seen_at', 'last_seen_at', 'activity', 'status', 'actions'],
+  identityGroups: ['group_id', 'email', 'reason', 'created_at', 'actions'],
   whitelist: ['email', 'reason', 'created_at', 'actions'],
 }
 const columns = computed(() => (tab.value === 'settings' ? [] : columnKeys[tab.value]).map(key => ({ key, label: tr('columns.' + key) })))
@@ -185,6 +211,7 @@ const formatUsd = (value: number) => usd.format(value)
 const signalNames = (reasons: RiskReason[]) => reasons.map(signal => tr('signals.' + signal)).join(' · ')
 function rowKey(row: Row) {
   if ('related_email' in row) return JSON.stringify([row.user_email, row.related_email])
+  if ('group_id' in row) return row.user_id.toString()
   if ('user_id' in row) return JSON.stringify([row.user_id, row.browser_hash, row.checkin_date])
   return row.email
 }
@@ -203,6 +230,8 @@ async function load() {
       result = await checkinRisk.reviews({ ...query, date: f.date || undefined, status: f.status && f.status !== 'none' ? f.status : undefined })
     } else if (tab.value === 'associations') {
       result = await checkinRisk.associations({ ...query, scope: f.scope, high_risk: f.high_risk || undefined, focus_email: f.focus_email || undefined, status: f.status || undefined, reason: f.reason || undefined, start_date: f.start_date || undefined, end_date: f.end_date || undefined })
+    } else if (tab.value === 'identityGroups') {
+      result = await checkinRisk.identityGroups(query)
     } else {
       result = await checkinRisk.whitelist(query)
     }
@@ -248,10 +277,21 @@ function changePageSize(size: number) {
   changePage(1)
 }
 
-type Action = { label: 'approve' | 'reject' | 'appeal'; review: RiskReview; email: string } | { label: 'addWhitelist' | 'removeWhitelist'; email: string }
+type Action = { label: 'approve' | 'reject' | 'appeal'; review: RiskReview; email: string }
+  | { label: 'addWhitelist' | 'removeWhitelist' | 'removeIdentity'; email: string }
+  | { label: 'addIdentity'; email: string; related_email: string }
+  | { label: 'confirmIndependent'; email: string; emails: string[] }
 const action = ref<Action | null>(null)
 const saving = ref(false)
 const reason = ref('')
+const actionValid = computed(() => {
+  const input = action.value
+  if (!input || !reason.value || !input.email) return false
+  return input.label !== 'addIdentity' || (!!input.related_email && input.email.toLowerCase() !== input.related_email.toLowerCase())
+})
+function canApprove(review: RiskReview) {
+  return review.has_reward_snapshot || review.checkin_date === beijingToday()
+}
 function editReview(review: RiskReview, label: 'approve' | 'reject' | 'appeal') {
   reason.value = ''
   action.value = { label, review, email: review.user_email }
@@ -260,13 +300,25 @@ function editWhitelist(enabled: boolean, email = '') {
   reason.value = ''
   action.value = { label: enabled ? 'addWhitelist' : 'removeWhitelist', email }
 }
+function editIdentity(email = '', related_email = '') {
+  reason.value = ''
+  action.value = { label: 'addIdentity', email, related_email }
+}
+function removeIdentity(email: string) {
+  reason.value = ''
+  action.value = { label: 'removeIdentity', email }
+}
+function editIndependent(email: string, relatedEmail?: string) {
+  reason.value = ''
+  action.value = { label: 'confirmIndependent', email, emails: relatedEmail ? [email, relatedEmail] : [email] }
+}
 function closeAction() {
   if (!saving.value) action.value = null
 }
 async function submitAction() {
   const input = action.value
-  if (!input || !reason.value || !input.email || saving.value) return
-  if (input.label === 'appeal' && input.review.checkin_date !== beijingToday()) {
+  if (!input || !actionValid.value || saving.value) return
+  if ('review' in input && input.label !== 'reject' && !canApprove(input.review)) {
     app.showError(tr('appealExpired'))
     action.value = null
     await load()
@@ -277,8 +329,10 @@ async function submitAction() {
     if ('review' in input) {
       const { user_id, browser_hash, checkin_date } = input.review
       await checkinRisk.decide({ user_id, browser_hash, checkin_date, decision: input.label === 'reject' ? 'rejected' : 'approved', reason: reason.value })
+    } else if (input.label === 'addIdentity' || input.label === 'removeIdentity') {
+      await checkinRisk.changeIdentityGroup({ email: input.email, ...(input.label === 'addIdentity' ? { related_email: input.related_email } : {}), enabled: input.label === 'addIdentity', reason: reason.value })
     } else {
-      await checkinRisk.changeWhitelist({ email: input.email, enabled: input.label === 'addWhitelist', reason: reason.value })
+      await checkinRisk.changeWhitelist({ email: input.email, enabled: input.label !== 'removeWhitelist', reason: reason.value })
     }
     action.value = null
     app.showSuccess(tr('saved'))

@@ -5,6 +5,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"os"
 	"sync"
@@ -35,8 +36,8 @@ func (r *strictAwardTestRepository) WithCheckinCampaignConfigReadTx(ctx context.
 }
 
 func TestStrictCheckinConcurrentAward(t *testing.T) {
-	t.Run("same IP", func(t *testing.T) { testStrictCheckinConcurrentAward(t, false) })
-	t.Run("different IPs", func(t *testing.T) { testStrictCheckinConcurrentAward(t, true) })
+	t.Run("shared network permits independent users", func(t *testing.T) { testStrictCheckinConcurrentAward(t, false) })
+	t.Run("confirmed group permits one reward", func(t *testing.T) { testStrictCheckinConcurrentAward(t, true) })
 }
 
 func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
@@ -60,13 +61,23 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 	require.NoError(t, client.Schema.Create(ctx))
 	_, err = db.ExecContext(ctx, "CREATE TABLE user_affiliates(user_id BIGINT PRIMARY KEY,inviter_id BIGINT)")
 	require.NoError(t, err)
-	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql"} {
+	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql"} {
 		data, err := os.ReadFile("../../migrations/" + file)
 		require.NoError(t, err)
 		_, err = db.ExecContext(ctx, string(data))
 		require.NoError(t, err)
 	}
 	repo := &strictAwardTestRepository{checkinSettingRepoStub: newCheckinSettingRepoStub(), client: client}
+	rewardConfig := CheckinConfig{
+		Enabled:       true,
+		Tiers:         []CheckinRewardTier{{Amount: 1, Probability: 100}},
+		StreakEnabled: true,
+		StreakRules:   []CheckinStreakRule{{Day: 1, LotteryAttempts: 2}},
+	}
+	setCheckinConfig(t, repo.checkinSettingRepoStub, rewardConfig)
+	rewardData, err := json.Marshal(rewardConfig)
+	require.NoError(t, err)
+	repo.values[SettingKeyCheckinRewardConfig] = string(rewardData)
 	repo.values[SettingKeyCheckinEnabled] = "true"
 	repo.values[SettingKeyCheckinMinTotalUsageUSD] = "0"
 	repo.values[SettingKeyCheckinMinTotalRechargeUSD] = "0"
@@ -85,6 +96,7 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 		_, err = db.ExecContext(ctx, `INSERT INTO account_risk_events(user_id,event_type,ip_address,created_at)
 		SELECT user_id,event_type,'8.8.4.4',created_at FROM account_risk_events`)
 		require.NoError(t, err)
+		require.NoError(t, svc.SetCheckinIdentityGroup(ctx, first.Email, second.Email, true, first.ID, "confirmed by admin"))
 	}
 	start := make(chan struct{})
 	errs := make([]error, 2)
@@ -107,24 +119,98 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 	held := 0
 	for i, err := range errs {
 		if err != nil {
-			require.ErrorContains(t, err, "近7天")
+			require.ErrorContains(t, err, "关联账号组")
 			held++
 			account, loadErr := client.User.Get(ctx, ids[i])
 			require.NoError(t, loadErr)
 			require.Zero(t, account.Balance)
 			_, retryErr := svc.CheckinWithBrowser(ctx, ids[i], CheckinBrowser{Hash: "changed-browser", CookiePresent: true, IP: "8.8.4.4"})
-			require.ErrorContains(t, retryErr, "近7天")
+			require.ErrorContains(t, retryErr, "关联账号组")
 		}
 	}
-	require.Equal(t, 1, held)
+	expectedAwards := 2
+	if differentIPs {
+		expectedAwards = 1
+	}
+	require.Equal(t, 2-expectedAwards, held)
 	count, err := client.UserCheckin.Query().Count(ctx)
 	require.NoError(t, err)
-	require.Equal(t, 1, count)
+	require.Equal(t, expectedAwards, count)
 	count, err = client.RedeemCode.Query().Count(ctx)
 	require.NoError(t, err)
-	require.Equal(t, 1, count)
+	require.Equal(t, expectedAwards, count)
+	if differentIPs {
+		var heldID int64
+		for i, requestErr := range errs {
+			if requestErr != nil {
+				heldID = ids[i]
+			}
+		}
+		day, _ := svc.currentBeijingDay()
+		originalReward := 0.0
+		require.NoError(t, db.QueryRowContext(ctx, `SELECT (snapshot->'Calculation'->>'TotalReward')::float8 FROM checkin_risk_rewards WHERE user_id=$1 AND checkin_date=$2`, heldID, day).Scan(&originalReward))
+		require.Positive(t, originalReward)
+		browserHash := fmt.Sprintf("strict-browser-%d", heldID)
+		require.NoError(t, svc.DecideCheckinBrowserReview(ctx, heldID, browserHash, day, "rejected", first.ID, "initial review"))
+		now = now.Add(48 * time.Hour)
+		heldUser, err := client.User.Get(ctx, heldID)
+		require.NoError(t, err)
+		require.NoError(t, svc.SetCheckinIdentityGroup(ctx, heldUser.Email, "", false, first.ID, "incorrect association removed"))
+		items, _, err := svc.ListCheckinBrowserReviews(ctx, 1, 20, "", "observed", day)
+		require.NoError(t, err)
+		require.Len(t, items, 1)
+		require.True(t, items[0].HasRewardSnapshot)
+		_, err = db.ExecContext(ctx, `ALTER TABLE checkin_browser_audit ADD CONSTRAINT fail_approval CHECK(action<>'approved') NOT VALID`)
+		require.NoError(t, err)
+		require.Error(t, svc.DecideCheckinBrowserReview(ctx, heldID, browserHash, day, "approved", first.ID, "audit failure must roll back"))
+		account, err := client.User.Get(ctx, heldID)
+		require.NoError(t, err)
+		require.Zero(t, account.Balance)
+		var reviewStatus string
+		require.NoError(t, db.QueryRowContext(ctx, `SELECT status FROM checkin_browser_reviews WHERE user_id=$1 AND browser_hash=$2 AND checkin_date=$3`, heldID, browserHash, day).Scan(&reviewStatus))
+		require.Equal(t, "observed", reviewStatus)
+		count, err = client.LotteryAttemptLedger.Query().Count(ctx)
+		require.NoError(t, err)
+		require.Equal(t, 1, count)
+		_, err = db.ExecContext(ctx, `ALTER TABLE checkin_browser_audit DROP CONSTRAINT fail_approval`)
+		require.NoError(t, err)
+		_, err = db.ExecContext(ctx, `INSERT INTO checkin_browser_reviews(user_id,browser_hash,checkin_date,status,trigger_reason) VALUES($1,'another-review',$2,'pending','browser')`, heldID, day)
+		require.NoError(t, err)
+		approvalErrors := make([]error, 2)
+		for i, hash := range []string{browserHash, "another-review"} {
+			wg.Add(1)
+			go func(i int, hash string) {
+				defer wg.Done()
+				approvalErrors[i] = svc.DecideCheckinBrowserReview(ctx, heldID, hash, day, "approved", first.ID, "independent user verified")
+			}(i, hash)
+		}
+		wg.Wait()
+		for i, approvalErr := range approvalErrors {
+			if i == 0 && approvalErr != nil {
+				require.ErrorIs(t, approvalErr, errCheckinBrowserReviewConflict)
+			} else {
+				require.NoError(t, approvalErr)
+			}
+		}
+		account, err = client.User.Get(ctx, heldID)
+		require.NoError(t, err)
+		require.Equal(t, originalReward, account.Balance)
+		require.Error(t, svc.DecideCheckinBrowserReview(ctx, heldID, fmt.Sprintf("strict-browser-%d", heldID), day, "approved", first.ID, "retry"))
+		count, err := client.UserCheckin.Query().Count(ctx)
+		require.NoError(t, err)
+		require.Equal(t, 2, count)
+		count, err = client.RedeemCode.Query().Count(ctx)
+		require.NoError(t, err)
+		require.Equal(t, 2, count)
+		count, err = client.LotteryAttemptLedger.Query().Count(ctx)
+		require.NoError(t, err)
+		require.Equal(t, 2, count)
+		var attempts int
+		require.NoError(t, db.QueryRowContext(ctx, `SELECT balance FROM lottery_attempt_wallets WHERE user_id=$1`, heldID).Scan(&attempts))
+		require.Equal(t, 2, attempts)
+	}
 
-	t.Run("held invitee cannot reserve inviter browser", func(t *testing.T) {
+	t.Run("invitation and matching registration IP alone permit rewards", func(t *testing.T) {
 		inviter := createCheckinTestUser(t, ctx, client, "inviter@example.org", 0)
 		invitee := createCheckinTestUser(t, ctx, client, "invitee@example.org", 0)
 		_, err := db.ExecContext(ctx, `UPDATE users SET registration_ip='8.8.8.8' WHERE id IN ($1,$2)`, inviter.ID, invitee.ID)
@@ -133,10 +219,11 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 		require.NoError(t, err)
 		browser := CheckinBrowser{Hash: "invitation-browser", CookiePresent: true, IP: "8.8.8.8"}
 		_, err = svc.CheckinWithBrowser(ctx, invitee.ID, browser)
-		require.ErrorContains(t, err, "邀请人")
+		require.NoError(t, err)
 		account, err := client.User.Get(ctx, invitee.ID)
 		require.NoError(t, err)
-		require.Zero(t, account.Balance)
+		require.Positive(t, account.Balance)
+		browser.Hash = "independent-inviter-browser"
 		_, err = svc.CheckinWithBrowser(ctx, inviter.ID, browser)
 		require.NoError(t, err)
 	})

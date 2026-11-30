@@ -93,3 +93,31 @@ func (h *CheckinHandler) UpdateBrowserWhitelist(c *gin.Context) {
 	}
 	response.Success(c, gin.H{"enabled": *req.Enabled})
 }
+
+func (h *CheckinHandler) ListIdentityGroups(c *gin.Context) {
+	page, size := response.ParsePagination(c)
+	size = min(size, 100)
+	items, total, err := h.checkinService.ListCheckinIdentityGroups(c.Request.Context(), page, size, c.Query("search"))
+	if response.ErrorFrom(c, err) {
+		return
+	}
+	response.Paginated(c, items, total, page, size)
+}
+
+func (h *CheckinHandler) UpdateIdentityGroups(c *gin.Context) {
+	var req struct {
+		Email        string `json:"email" binding:"required,email,max=320"`
+		RelatedEmail string `json:"related_email" binding:"omitempty,email,max=320"`
+		Enabled      *bool  `json:"enabled" binding:"required"`
+		Reason       string `json:"reason" binding:"required,max=1000"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid identity group request")
+		return
+	}
+	err := h.checkinService.SetCheckinIdentityGroup(c.Request.Context(), req.Email, req.RelatedEmail, *req.Enabled, checkinCampaignAdminID(c), req.Reason)
+	if response.ErrorFrom(c, err) {
+		return
+	}
+	response.Success(c, gin.H{"enabled": *req.Enabled})
+}

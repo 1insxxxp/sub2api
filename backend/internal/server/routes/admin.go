@@ -335,6 +335,8 @@ func registerCheckinRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		checkins.POST("/risk/reviews/decision", h.Admin.Checkin.DecideBrowserReview)
 		checkins.GET("/risk/whitelist", h.Admin.Checkin.ListBrowserWhitelist)
 		checkins.PUT("/risk/whitelist", h.Admin.Checkin.UpdateBrowserWhitelist)
+		checkins.GET("/risk/identity-groups", h.Admin.Checkin.ListIdentityGroups)
+		checkins.PUT("/risk/identity-groups", h.Admin.Checkin.UpdateIdentityGroups)
 		checkins.GET("/config", h.Admin.Checkin.GetConfig)
 		checkins.PUT("/config", h.Admin.Checkin.UpdateConfig)
 		checkins.GET("/stats", h.Admin.Checkin.GetStats)

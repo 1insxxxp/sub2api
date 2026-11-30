@@ -7,6 +7,8 @@ import { createPinia } from 'pinia'
 import { reactive } from 'vue'
 import { parse } from 'vue/compiler-sfc'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import enRestored from '@/i18n/locales/en/restored'
+import zhRestored from '@/i18n/locales/zh/restored'
 
 const componentPath = resolve(dirname(fileURLToPath(import.meta.url)), '../AppHeader.vue')
 const componentSource = readFileSync(componentPath, 'utf8')
@@ -492,6 +494,26 @@ describe('AppHeader daily check-in entry', () => {
     expect(showError).toHaveBeenCalledWith('本次签到审核未通过，如需复核请联系客服。')
     expect(refreshUser).not.toHaveBeenCalled()
   })
+
+  it.each(['CHECKIN_CONFIRMED_IDENTITY_REVIEW_REQUIRED', 'CHECKIN_CONFIRMED_IDENTITY_REVIEW_REJECTED'])(
+    'localizes the confirmed identity check-in error %s', async reason => {
+      getCheckinStatus.mockResolvedValue({ enabled: true, checked_in: false, eligible: true, blacklisted: false })
+      submitCheckin.mockRejectedValue({ reason, message: 'original message' })
+      const wrapper = await mountHeader()
+      await wrapper.get('[data-test="daily-checkin-button"]').trigger('click')
+      await flushPromises()
+      expect(showError).toHaveBeenCalledWith(`checkin.errors.${reason}`)
+      expect(refreshUser).not.toHaveBeenCalled()
+      wrapper.unmount()
+    }
+  )
+
+  it.each(['CHECKIN_CONFIRMED_IDENTITY_REVIEW_REQUIRED', 'CHECKIN_CONFIRMED_IDENTITY_REVIEW_REJECTED'])(
+    'provides English and Chinese messages for %s', reason => {
+      expect(enRestored.checkin.errors).toHaveProperty(reason, expect.any(String))
+      expect(zhRestored.checkin.errors).toHaveProperty(reason, expect.any(String))
+    }
+  )
 
   it('marks the button checked and refreshes balance after a successful check-in', async () => {
     getCheckinStatus.mockResolvedValue({

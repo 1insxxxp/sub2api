@@ -12,14 +12,15 @@ import (
 var errCheckinBrowserReviewConflict = infraerrors.Conflict("CHECKIN_BROWSER_REVIEW_CONFLICT", "review status has changed")
 
 type CheckinBrowserReview struct {
-	UserID        int64     `json:"user_id"`
-	UserEmail     string    `json:"user_email"`
-	OwnerEmail    string    `json:"owner_email"`
-	TriggerReason string    `json:"trigger_reason"`
-	BrowserHash   string    `json:"browser_hash"`
-	CheckinDate   string    `json:"checkin_date"`
-	Status        string    `json:"status"`
-	CreatedAt     time.Time `json:"created_at"`
+	UserID            int64     `json:"user_id"`
+	UserEmail         string    `json:"user_email"`
+	OwnerEmail        string    `json:"owner_email"`
+	TriggerReason     string    `json:"trigger_reason"`
+	BrowserHash       string    `json:"browser_hash"`
+	CheckinDate       string    `json:"checkin_date"`
+	Status            string    `json:"status"`
+	CreatedAt         time.Time `json:"created_at"`
+	HasRewardSnapshot bool      `json:"has_reward_snapshot"`
 }
 
 func (s *CheckinService) ListCheckinBrowserReviews(ctx context.Context, page, pageSize int, search, status, date string) ([]CheckinBrowserReview, int64, error) {
@@ -43,7 +44,7 @@ func (s *CheckinService) ListCheckinBrowserReviews(ctx context.Context, page, pa
 	if err != nil {
 		return nil, 0, err
 	}
-	rows, err = s.entClient.QueryContext(ctx, `SELECT r.user_id, u.email, COALESCE(owner.email,''), r.trigger_reason, r.browser_hash, r.checkin_date, r.status, r.created_at`+filter+` ORDER BY r.created_at DESC, r.user_id DESC, r.browser_hash LIMIT $4 OFFSET $5`, status, search, date, pageSize, (page-1)*pageSize)
+	rows, err = s.entClient.QueryContext(ctx, `SELECT r.user_id, u.email, COALESCE(owner.email,''), r.trigger_reason, r.browser_hash, r.checkin_date, r.status, r.created_at, EXISTS(SELECT 1 FROM checkin_risk_rewards reward WHERE reward.user_id=r.user_id AND reward.checkin_date=r.checkin_date AND reward.settled_at IS NULL)`+filter+` ORDER BY r.created_at DESC, r.user_id DESC, r.browser_hash LIMIT $4 OFFSET $5`, status, search, date, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -51,7 +52,7 @@ func (s *CheckinService) ListCheckinBrowserReviews(ctx context.Context, page, pa
 	items := make([]CheckinBrowserReview, 0)
 	for rows.Next() {
 		var item CheckinBrowserReview
-		if err := rows.Scan(&item.UserID, &item.UserEmail, &item.OwnerEmail, &item.TriggerReason, &item.BrowserHash, &item.CheckinDate, &item.Status, &item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.UserID, &item.UserEmail, &item.OwnerEmail, &item.TriggerReason, &item.BrowserHash, &item.CheckinDate, &item.Status, &item.CreatedAt, &item.HasRewardSnapshot); err != nil {
 			return nil, 0, err
 		}
 		items = append(items, item)
@@ -71,7 +72,30 @@ func (s *CheckinService) DecideCheckinBrowserReview(ctx context.Context, userID 
 	defer func() { _ = tx.Rollback() }()
 	client := tx.Client()
 	today, _ := s.currentBeijingDay()
-	result, err := client.ExecContext(ctx, `UPDATE checkin_browser_reviews SET status=$1, reviewed_at=CURRENT_TIMESTAMP, reviewed_by=$2, reason=$3 WHERE user_id=$4 AND browser_hash=$5 AND checkin_date=$6 AND (status='pending' OR (status='rejected' AND $1='approved' AND checkin_date=$7))`, decision, actorID, strings.TrimSpace(reason), userID, browserHash, date, today)
+	if _, err = time.Parse(time.DateOnly, date); err != nil || date > today {
+		return infraerrors.BadRequest("CHECKIN_REVIEW_DATE_INVALID", "审核日期无效")
+	}
+	if client.Driver().Dialect() == "postgres" {
+		if err = lockStrictCheckinRisk(ctx, client, userID, "", s.now()); err != nil {
+			return err
+		}
+		rows, lockErr := client.QueryContext(ctx, `SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE`, userID)
+		if lockErr != nil {
+			return lockErr
+		}
+		var locked int64
+		if err = scanRiskRow(rows, &locked); err != nil {
+			return err
+		}
+	}
+	snapshot, err := loadCheckinRiskReward(ctx, client, userID, date)
+	if err != nil {
+		return err
+	}
+	if decision == "approved" && snapshot == nil && date != today {
+		return infraerrors.BadRequest("CHECKIN_REVIEW_LEGACY_EXPIRED", "这条历史审核没有奖励快照，无法补发原日期奖励")
+	}
+	result, err := client.ExecContext(ctx, `UPDATE checkin_browser_reviews SET status=$1, reviewed_at=CURRENT_TIMESTAMP, reviewed_by=$2, reason=$3 WHERE user_id=$4 AND browser_hash=$5 AND checkin_date=$6 AND (status='pending' OR (status='rejected' AND $1='approved') OR (status='observed' AND $1='approved' AND EXISTS(SELECT 1 FROM checkin_risk_rewards reward WHERE reward.user_id=$4 AND reward.checkin_date=$6 AND reward.settled_at IS NULL)))`, decision, actorID, strings.TrimSpace(reason), userID, browserHash, date)
 	if err != nil {
 		return err
 	}
@@ -82,19 +106,39 @@ func (s *CheckinService) DecideCheckinBrowserReview(ctx context.Context, userID 
 	if count != 1 {
 		return errCheckinBrowserReviewConflict
 	}
+	if decision == "approved" && snapshot != nil {
+		existing, loadErr := s.getCheckinByUserAndDateWithClient(ctx, client, userID, date)
+		if loadErr != nil {
+			return loadErr
+		}
+		if existing == nil {
+			if _, err = s.creditCheckinReward(ctx, client, userID, date, *snapshot); err != nil {
+				return err
+			}
+		}
+		if _, err = client.ExecContext(ctx, `UPDATE checkin_risk_rewards SET settled_at=CURRENT_TIMESTAMP WHERE user_id=$1 AND checkin_date=$2`, userID, date); err != nil {
+			return err
+		}
+	}
 	err = riskAudit(ctx, client, userID, browserHash, date, decision, actorID, strings.TrimSpace(reason))
 	if err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	if decision == "approved" && snapshot != nil {
+		s.invalidateBalanceCaches(ctx, userID)
+	}
+	return nil
 }
 
 // claimCheckinBrowser runs inside the award transaction. The unique browser
 // and date key serializes concurrent claims before any reward is credited.
 func claimCheckinBrowser(ctx context.Context, client *dbent.Client, browserHash, date string, userID int64, enforce bool) (bool, error) {
 	rows, err := client.QueryContext(ctx, `SELECT EXISTS(SELECT 1 FROM checkin_browser_whitelist WHERE user_id=$1),
-   EXISTS(SELECT 1 FROM checkin_browser_reviews WHERE user_id=$1 AND checkin_date=$2 AND status='pending'),
-   EXISTS(SELECT 1 FROM checkin_browser_reviews WHERE user_id=$1 AND checkin_date=$2 AND status='rejected'),
+   EXISTS(SELECT 1 FROM checkin_browser_reviews WHERE user_id=$1 AND checkin_date=$2 AND status='pending' AND trigger_reason IN ('browser','confirmed_identity')),
+   EXISTS(SELECT 1 FROM checkin_browser_reviews WHERE user_id=$1 AND checkin_date=$2 AND status='rejected' AND trigger_reason IN ('browser','confirmed_identity')),
    EXISTS(SELECT 1 FROM checkin_browser_reviews WHERE user_id=$1 AND checkin_date=$2 AND status='approved')`, userID, date)
 	if err != nil {
 		return false, err

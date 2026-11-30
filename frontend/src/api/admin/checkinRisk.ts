@@ -24,10 +24,11 @@ export interface RiskReview {
   user_id: number
   user_email: string
   owner_email: string
-  trigger_reason: 'browser' | 'invitation_registration_ip' | 'repeated_ip'
+  trigger_reason: 'browser' | 'invitation_registration_ip' | 'repeated_ip' | 'confirmed_identity'
   browser_hash: string
   checkin_date: string
   status: ReviewStatus
+  has_reward_snapshot: boolean
   created_at: string
 }
 export interface RiskAssociation {
@@ -49,6 +50,13 @@ export interface RiskAssociation {
 }
 export interface RiskWhitelistEntry {
   email: string
+  reason: string
+  created_at: string
+}
+export interface RiskIdentityGroupEntry {
+  user_id: number
+  email: string
+  group_id: number
   reason: string
   created_at: string
 }
@@ -85,6 +93,12 @@ export const checkinRisk = {
   },
   async whitelist(params: PageQuery) {
     return (await apiClient.get<PaginatedResponse<RiskWhitelistEntry>>(root + '/whitelist', { params })).data
+  },
+  async identityGroups(params: PageQuery) {
+    return (await apiClient.get<PaginatedResponse<RiskIdentityGroupEntry>>(root + '/identity-groups', { params })).data
+  },
+  async changeIdentityGroup(input: { email: string; related_email?: string; enabled: boolean; reason: string }) {
+    await apiClient.put(root + '/identity-groups', input)
   },
   async decide(input: Decision) {
     await apiClient.post(root + '/reviews/decision', input)
