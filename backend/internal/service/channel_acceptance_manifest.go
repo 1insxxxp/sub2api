@@ -41,9 +41,9 @@ func acceptanceManifest(target AcceptanceSnapshot, extras []string, nonce string
 		}
 		// A conservative reservation, not a claimed provider token measurement.
 		input := len([]byte(prompt))/2 + 512 + target.AdditionalInputEstimate
-		if category == acceptanceTavern {
+		if isAcceptanceTavern(category) {
 			input = 512 + target.AdditionalInputEstimate
-			for _, turn := range acceptanceTavernMessages(prompt) {
+			for _, turn := range acceptanceTavernSampleMessages(category, prompt) {
 				input += len(turn["content"]) / 2
 			}
 		}
@@ -108,6 +108,7 @@ func acceptanceManifest(target AcceptanceSnapshot, extras []string, nonce string
 				appendCase(extra, "chat", "", "", true, false)
 				appendCase(extra, "chat", "", "", true, false)
 				appendCase(extra, "chat", acceptanceTavernArchive(), "", true, true)
+				appendCase(acceptanceTavernRefusalProbe, "chat", "", "", true, false)
 			}
 		case "long_context":
 			appendCase(extra, primary, acceptanceText(16000)+"\nHidden verification code: "+nonce+"\n"+acceptanceText(16000)+"\nReturn only the hidden verification code.", nonce, true, true)

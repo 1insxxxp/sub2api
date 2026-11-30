@@ -29,6 +29,7 @@ type acceptanceEvidenceParser struct {
 	frames                                          []json.RawMessage
 	excerpt, finishReason, responseModel            string
 	captureTavernThought                            bool
+	tavernSafetyBlock                               bool
 	tavernThought                                   string
 	hasText, hasReasoning, hasTool, completed       bool
 	usageFinal                                      bool
@@ -253,6 +254,16 @@ func (p *acceptanceEvidenceParser) consume(v any) {
 	if m == nil {
 		return
 	}
+	if p.captureTavernThought {
+		feedback, failure := acceptanceObject(m["promptFeedback"]), acceptanceObject(m["error"])
+		switch acceptanceString(feedback["blockReason"]) {
+		case "SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "IMAGE_SAFETY", "MODEL_ARMOR":
+			p.tavernSafetyBlock = true
+		}
+		if acceptanceString(failure["code"]) == "content_filter" || acceptanceString(failure["type"]) == "content_filter" {
+			p.tavernSafetyBlock = true
+		}
+	}
 	// A relay may send provider metering events after the client protocol's
 	// terminal event. They still belong to the observed upstream response.
 	if p.fingerprint != nil {
@@ -278,6 +289,7 @@ func (p *acceptanceEvidenceParser) consume(v any) {
 		for _, item := range choices {
 			c := acceptanceObject(item)
 			if reason := acceptanceString(c["finish_reason"]); reason != "" {
+				p.tavernSafetyBlock = p.tavernSafetyBlock || reason == "content_filter"
 				p.completed = true
 				p.finishReason = reason
 			}
@@ -306,6 +318,7 @@ func (p *acceptanceEvidenceParser) consume(v any) {
 		for _, item := range candidates {
 			c := acceptanceObject(item)
 			if reason := acceptanceString(c["finishReason"]); reason != "" {
+				p.tavernSafetyBlock = p.tavernSafetyBlock || reason == "SAFETY" || reason == "PROHIBITED_CONTENT" || reason == "BLOCKLIST"
 				p.completed = true
 				p.finishReason = reason
 			}
@@ -597,6 +610,7 @@ func (p *acceptanceEvidenceParser) snapshot() *acceptanceEvidenceParser {
 	defer p.mu.Unlock()
 	out := &acceptanceEvidenceParser{fingerprint: p.fingerprint.snapshot(), usage: p.usage, usageFinal: p.usageFinal, frames: append([]json.RawMessage(nil), p.frames...), excerpt: p.excerpt, finishReason: p.finishReason, responseModel: p.responseModel, hasText: p.hasText, hasReasoning: p.hasReasoning, hasTool: p.hasTool, completed: p.completed, truncated: p.truncated, tools: map[string]*acceptanceToolEvidence{}}
 	out.tavernThought = p.tavernThought
+	out.tavernSafetyBlock = p.tavernSafetyBlock
 	for k, v := range p.tools {
 		copy := *v
 		out.tools[k] = &copy

@@ -91,12 +91,12 @@ func (e *AccountAcceptanceExecutor) Execute(ctx context.Context, sample Acceptan
 	sample.Snapshot.Platform = a.Platform
 	result := &AcceptanceResult{Status: "inconclusive", Source: AcceptanceSource{Kind: "unverified", Channel: "unknown", RequestedModel: sample.Snapshot.Model, UpstreamModel: sample.Snapshot.UpstreamModel}, EffectiveParameters: map[string]any{"requested_max_output_tokens": sample.MaxOutputTokens, "fixed_account": true, "automatic_continuation": false}}
 	rawParser := newAcceptanceEvidenceParser()
-	rawParser.captureTavernThought = sample.Category == acceptanceTavern
+	rawParser.captureTavernThought = isAcceptanceTavern(sample.Category)
 	if sample.Snapshot.DeclaredSource != "" {
 		rawParser.fingerprint = newAcceptanceFingerprint()
 		defer rawParser.reportFingerprint(sample.Snapshot.DeclaredSource, result)
 	}
-	if sample.Protocol != "count_tokens" && sample.Category != acceptanceTavern && acceptanceThinkingConfig(sample.Snapshot.UpstreamModel) != nil {
+	if sample.Protocol != "count_tokens" && !isAcceptanceTavern(sample.Category) && acceptanceThinkingConfig(sample.Snapshot.UpstreamModel) != nil {
 		result.EffectiveParameters["requested_reasoning_effort"] = "low"
 	}
 	unsupported := func(reason string) (*AcceptanceResult, error) {
@@ -163,6 +163,7 @@ func (e *AccountAcceptanceExecutor) Execute(ctx context.Context, sample Acceptan
 		return nil, err
 	}
 	client := newAcceptanceEvidenceParser()
+	client.captureTavernThought = sample.Category == acceptanceTavernRefusalProbe
 	writer := &acceptanceResponseWriter{header: make(http.Header), parser: client, started: started}
 	c, _ := gin.CreateTestContext(writer)
 	SetOpenAIClientTransport(c, OpenAIClientTransportHTTP)
@@ -307,8 +308,11 @@ func (e *AccountAcceptanceExecutor) Execute(ctx context.Context, sample Acceptan
 	upstream.parser.Finish()
 	client = client.snapshot()
 	raw := upstream.parser.snapshot()
-	if sample.Category == acceptanceTavern {
+	if isAcceptanceTavern(sample.Category) {
 		defer acceptanceCheckTavern(result, raw, client)
+	}
+	if sample.Category == acceptanceTavernRefusalProbe {
+		defer acceptanceCheckTavernRefusal(result, raw, client)
 	}
 	result.DurationMS = time.Since(started).Milliseconds()
 	result.HTTPStatus = writer.status
@@ -335,7 +339,9 @@ func (e *AccountAcceptanceExecutor) Execute(ctx context.Context, sample Acceptan
 	result.HasText = client.hasText
 	result.HasReasoning = client.hasReasoning
 	result.HasTool = client.hasTool
-	result.OutputExcerpt = acceptanceRedactExcerpt(client.excerpt, a)
+	if sample.Category != acceptanceTavernRefusalProbe {
+		result.OutputExcerpt = acceptanceRedactExcerpt(client.excerpt, a)
+	}
 	result.FirstTokenMS = writer.firstToken
 	result.BillingUsage = acceptanceBillingProjection(fr, ofr, result.RawUsage)
 	acceptanceCaptureBillingOrigins(result, fr, ofr)
@@ -749,14 +755,14 @@ func acceptanceRequestBody(s AcceptanceSample) ([]byte, error) {
 			content = []any{map[string]any{"type": "text", "text": text}, map[string]any{"type": "input_audio", "input_audio": map[string]any{"data": acceptanceAudioFixture(), "format": "wav"}}}
 		}
 		body := map[string]any{"model": s.Snapshot.Model, "messages": []any{map[string]any{"role": "user", "content": content}}, "stream": s.Stream, "max_tokens": max}
-		if s.Category == acceptanceTavern {
-			body["messages"] = acceptanceTavernMessages(text)
+		if isAcceptanceTavern(s.Category) {
+			body["messages"] = acceptanceTavernSampleMessages(s.Category, text)
 		}
 		if acceptanceGPTCompletionLimit(s.Snapshot.UpstreamModel) {
 			delete(body, "max_tokens")
 			body["max_completion_tokens"] = max
 		}
-		if s.Category != acceptanceTavern && (acceptanceThinkingConfig(s.Snapshot.UpstreamModel) != nil || (s.Category != "tools" && acceptanceLowEffort(s.Snapshot.UpstreamModel))) {
+		if !isAcceptanceTavern(s.Category) && (acceptanceThinkingConfig(s.Snapshot.UpstreamModel) != nil || (s.Category != "tools" && acceptanceLowEffort(s.Snapshot.UpstreamModel))) {
 			body["reasoning_effort"] = "low"
 		}
 		if s.Stream {

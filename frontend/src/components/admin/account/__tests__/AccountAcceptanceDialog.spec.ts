@@ -33,6 +33,7 @@ it('includes the tavern probes only when the administrator opts in', async () =>
   const tavern = wrapper.get<HTMLInputElement>('[data-testid="acceptance-tavern"]')
   expect(tavern.element.checked).toBe(false)
   await tavern.setValue(true)
+  expect(wrapper.text()).toContain('"calls":4')
   await wrapper.get('[data-testid="start"]').trigger('click')
   await flushPromises()
   expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }], extras: [...defaultExtras, 'tavern'] })
