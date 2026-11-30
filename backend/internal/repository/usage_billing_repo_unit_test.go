@@ -214,6 +214,7 @@ func TestApplyUsageBillingEffects_FlagsBalanceOverdraft(t *testing.T) {
 	mock.ExpectBegin()
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
+	expectNoOnlinePrincipal(mock, 42, 5)
 	mock.ExpectQuery(lockedGiftBalanceDeductSQL).
 		WithArgs(10.0, int64(42)).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "sufficient", "gift_used"}).AddRow(-5.0, false, 3.0))
@@ -242,6 +243,7 @@ func TestApplyUsageBillingEffects_DeletedAPIKeyStillBillsBalance(t *testing.T) {
 	mock.ExpectBegin()
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
+	expectNoOnlinePrincipal(mock, 42, 100)
 	mock.ExpectQuery(lockedGiftBalanceDeductSQL).
 		WithArgs(10.0, int64(42)).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "sufficient", "gift_used"}).AddRow(90.0, true, 0.0))
@@ -278,6 +280,7 @@ func TestApplyUsageBillingEffects_DeletedAccountStillBillsBalance(t *testing.T) 
 	mock.ExpectBegin()
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
+	expectNoOnlinePrincipal(mock, 42, 100)
 	mock.ExpectQuery(lockedGiftBalanceDeductSQL).
 		WithArgs(10.0, int64(42)).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "sufficient", "gift_used"}).AddRow(90.0, true, 0.0))
@@ -452,6 +455,7 @@ func TestReserveUsageBillingBatchImageBalance_MovesAvailableToFrozen(t *testing.
 	mock.ExpectBegin()
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
+	expectNoOnlinePrincipal(mock, 42, 10)
 	mock.ExpectQuery(reserveBatchImageHoldSQL).
 		WithArgs(2.5, int64(42)).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "frozen_balance", "gift_held"}).AddRow(7.5, 2.5, 1.5))
@@ -481,6 +485,7 @@ func TestReserveUsageBillingBatchImageBalance_InsufficientBalance(t *testing.T) 
 	mock.ExpectBegin()
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
+	expectNoOnlinePrincipal(mock, 42, 0)
 	mock.ExpectQuery(reserveBatchImageHoldSQL).
 		WithArgs(10.0, int64(42)).
 		WillReturnError(sql.ErrNoRows)
@@ -516,6 +521,7 @@ func TestCaptureUsageBillingBatchImageBalance_ReleasesRemainder(t *testing.T) {
 	mock.ExpectQuery(captureBatchImageHoldSQL).
 		WithArgs(1.0, 0.25, int64(42), 0.25).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "frozen_balance", "gift_used"}).AddRow(9.75, 0.0, 0.25))
+	mock.ExpectQuery("SELECT amount FROM online_principal_allocations").WithArgs(int64(42), int64(7), service.BatchImageHoldRequestID("imgbatch_capture")).WillReturnError(sql.ErrNoRows)
 	mock.ExpectCommit()
 
 	result, err := captureUsageBillingBatchImageBalance(ctx, tx, &service.BatchImageBalanceHoldCommand{
@@ -567,6 +573,7 @@ func TestReleaseUsageBillingBatchImageBalance_ReturnsFrozenToAvailable(t *testin
 	mock.ExpectQuery(releaseBatchImageHoldSQL).
 		WithArgs(1.0, int64(42), 1.0).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "frozen_balance"}).AddRow(10.0, 0.0))
+	mock.ExpectQuery("SELECT amount FROM online_principal_allocations").WithArgs(int64(42), int64(7), service.BatchImageHoldRequestID("imgbatch_release")).WillReturnError(sql.ErrNoRows)
 	mock.ExpectCommit()
 
 	result, err := releaseUsageBillingBatchImageBalance(ctx, tx, &service.BatchImageBalanceHoldCommand{UserID: 42, APIKeyID: 7, BatchID: "imgbatch_release", HoldAmount: 1})

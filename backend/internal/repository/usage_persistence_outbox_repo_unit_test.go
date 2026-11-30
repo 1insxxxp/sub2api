@@ -48,6 +48,11 @@ func TestUsageBillingDurablePersistenceCapability(t *testing.T) {
 	require.True(t, capability.UsagePersistenceEnabled())
 }
 
+func expectNoOnlinePrincipal(mock sqlmock.Sqlmock, id int64, balance float64) {
+	mock.ExpectQuery("SELECT balance,online_principal FROM users.*FOR UPDATE").WithArgs(id).
+		WillReturnRows(sqlmock.NewRows([]string{"balance", "online_principal"}).AddRow(balance, 0))
+}
+
 func TestUsageBillingDurablePersistence_EnqueueSharesChargeTransactionAndSafePayload(t *testing.T) {
 	for _, enqueueFails := range []bool{false, true} {
 		t.Run(map[bool]string{false: "commit", true: "enqueue rollback"}[enqueueFails], func(t *testing.T) {
@@ -61,6 +66,7 @@ func TestUsageBillingDurablePersistence_EnqueueSharesChargeTransactionAndSafePay
 					User: &service.User{Email: "sensitive-user-email"}, APIKey: &service.APIKey{Key: "sensitive-api-key"}, Account: &service.Account{Credentials: map[string]any{"api_key": "sensitive-account-credential"}},
 					Outcome: &service.ResponseOutcome{HTTPStatus: 200, HasText: true, OutputBytes: 14, CollectorVersion: 1}}}
 			expectUsagePersistenceBillingClaim(mock, cmd)
+			expectNoOnlinePrincipal(mock, cmd.UserID, 10)
 			mock.ExpectQuery(lockedGiftBalanceDeductSQL).WithArgs(2.0, int64(1)).
 				WillReturnRows(sqlmock.NewRows([]string{"balance", "sufficient", "gift_used"}).AddRow(8.0, true, 0.25))
 			mock.ExpectExec(`(?s)UPDATE usage_billing_dedup.*SET threshold_exempt_cost`).WithArgs(0.25, cmd.RequestID, cmd.APIKeyID).
