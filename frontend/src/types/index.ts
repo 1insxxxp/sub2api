@@ -1080,6 +1080,7 @@ export interface UserCustomGroup {
 export interface CustomGroupCandidate {
   id: number
   name: string
+  description?: string | null
   platform: GroupPlatform
   models: string[]
 }

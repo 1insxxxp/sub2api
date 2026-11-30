@@ -156,11 +156,18 @@
                   :aria-controls="`custom-group-source-models-${source.id}`"
                   @click="toggleSource(source.id)"
                 >
-                  <span class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                    <strong class="min-w-0 break-words text-sm text-gray-900 dark:text-white">{{ source.name }}</strong>
-                    <span class="badge">{{ source.platform }}</span>
-                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ source.models.length }} 个模型</span>
-                    <span v-if="selectedCountForSource(source.id) > 0" class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">已选 {{ selectedCountForSource(source.id) }}</span>
+                  <span class="flex min-w-0 flex-1 flex-col gap-1">
+                    <span class="flex min-w-0 flex-wrap items-center gap-2">
+                      <strong class="min-w-0 break-words text-sm text-gray-900 dark:text-white">{{ source.name }}</strong>
+                      <span class="badge">{{ source.platform }}</span>
+                      <span class="text-xs text-gray-500 dark:text-gray-400">{{ source.models.length }} 个模型</span>
+                      <span v-if="selectedCountForSource(source.id) > 0" class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">已选 {{ selectedCountForSource(source.id) }}</span>
+                    </span>
+                    <span
+                      v-if="source.description?.trim()"
+                      :data-test="`custom-group-source-description-${source.id}`"
+                      class="whitespace-pre-line break-words text-xs leading-relaxed text-gray-500 [overflow-wrap:anywhere] dark:text-gray-400"
+                    >{{ source.description }}</span>
                   </span>
                   <Icon name="chevronDown" size="sm" :class="['shrink-0 text-gray-400 transition-transform duration-200', isSourceExpanded(source.id) ? 'rotate-180' : '']" />
                 </button>

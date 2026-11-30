@@ -32,6 +32,7 @@ type customGroupCandidateGroupRepoStub struct{ service.GroupRepository }
 func (customGroupCandidateGroupRepoStub) ListActive(context.Context) ([]service.Group, error) {
 	return []service.Group{{
 		ID: 11, Name: "Empty source", Platform: service.PlatformAnthropic, Status: service.StatusActive,
+		Description:              "Public source description",
 		ModelRouting:              map[string][]int64{"model": {90001}},
 		CodexModelsManifestConfig: service.GroupCodexModelsManifestConfig{Enabled: true, AccountIDs: []int64{90002}},
 		ProfitMinMargin:           .37, DuplicateOperationID: "synthetic-private-operation",
@@ -157,6 +158,6 @@ func TestUserCustomGroupHandlerCandidatesSerializesEmptyModelsAsArray(t *testing
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &fields))
 	require.Equal(t, map[string]any{
-		"id": float64(11), "name": "Empty source", "platform": service.PlatformAnthropic, "models": []any{},
+		"id": float64(11), "name": "Empty source", "description": "Public source description", "platform": service.PlatformAnthropic, "models": []any{},
 	}, fields.Data[0])
 }

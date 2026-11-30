@@ -101,6 +101,31 @@ describe('CustomGroupsManager', () => {
     expect(wrapper.find('[data-test="custom-group-source-models-12"]').exists()).toBe(false)
   })
 
+  it('shows source descriptions while collapsed and expanded, omitting empty descriptions', async () => {
+    const description = 'Source details\n' + 'LongDescription'.repeat(20)
+    apiMocks.candidates.mockResolvedValue([
+      { ...candidates[0], description },
+      candidates[1],
+      { id: 13, name: 'Blank source', platform: 'gemini', models: [], description: '  \n  ' },
+      { id: 14, name: 'Null source', platform: 'gemini', models: [], description: null },
+    ])
+    const wrapper = await mountManager()
+    await wrapper.get('[data-test="custom-groups-create"]').trigger('click')
+
+    const toggle = wrapper.get('[data-test="custom-group-source-toggle-11"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    const details = wrapper.get('[data-test="custom-group-source-description-11"]')
+    expect(details.text()).toBe(description)
+    expect(details.classes()).toContain('whitespace-pre-line')
+    expect(details.classes()).toContain('[overflow-wrap:anywhere]')
+    for (const id of [12, 13, 14]) {
+      expect(wrapper.find(`[data-test="custom-group-source-description-${id}"]`).exists()).toBe(false)
+    }
+
+    await toggle.trigger('click')
+    expect(wrapper.get('[data-test="custom-group-source-description-11"]').text()).toBe(description)
+  })
+
   it('keeps create and edit forms renderable when an older backend returns null models', async () => {
     apiMocks.candidates.mockResolvedValue([
       { id: 13, name: '暂无可用模型', platform: 'anthropic', models: null },

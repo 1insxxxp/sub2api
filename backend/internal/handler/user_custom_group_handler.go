@@ -139,10 +139,11 @@ func (h *UserCustomGroupHandler) Delete(c *gin.Context) {
 }
 
 type customGroupCandidate struct {
-	ID       int64    `json:"id"`
-	Name     string   `json:"name"`
-	Platform string   `json:"platform"`
-	Models   []string `json:"models"`
+	ID          int64    `json:"id"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Platform    string   `json:"platform"`
+	Models      []string `json:"models"`
 }
 
 func (h *UserCustomGroupHandler) Candidates(c *gin.Context) {
@@ -164,7 +165,7 @@ func (h *UserCustomGroupHandler) Candidates(c *gin.Context) {
 		if models == nil {
 			models = make([]string, 0)
 		}
-		out = append(out, customGroupCandidate{ID: g.ID, Name: g.Name, Platform: g.Platform, Models: models})
+		out = append(out, customGroupCandidate{ID: g.ID, Name: g.Name, Description: g.Description, Platform: g.Platform, Models: models})
 	}
 	response.Success(c, out)
 }
