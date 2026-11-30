@@ -41,6 +41,13 @@
           </div>
           </div>
         </fieldset>
+        <div v-if="allModelKeys.length" class="space-y-1">
+          <label class="flex items-center gap-2 text-sm">
+            <input v-model="testTavern" type="checkbox" data-testid="acceptance-tavern" :disabled="starting" />
+            {{ tt('extras.tavern') }}
+          </label>
+          <p v-if="testTavern" class="text-xs text-gray-500 dark:text-gray-400">{{ tt('tavernRequests', { calls: tavernTargets.supported * 3, skipped: tavernTargets.skipped }) }}</p>
+        </div>
         <p class="text-xs text-gray-500">{{ tt('standard') }}</p>
       </section>
 
@@ -64,7 +71,7 @@
                     <span class="console-line-number">{{ Number.isInteger(sample.ordinal) ? sample.ordinal + 1 : "·" }}</span>
                     <span class="acceptance-console-state" :data-state="sample.result?.status ?? sample.status">{{ statusLabel(sample.result?.status ?? sample.status) }}</span>
                     <span class="min-w-0">
-                      <span class="acceptance-console-meta">{{ categoryLabel(sample.category) }} · {{ sample.protocol }} · {{ sample.stream ? tt('stream') : tt('nonstream') }}</span>
+                      <span class="acceptance-console-meta">{{ categoryLabel(sample.category) }}<template v-if="tavernScenarios.get(sample.id)"> · {{ tt(`tavernScenarios.${tavernScenarios.get(sample.id)}`) }}</template> · {{ sample.protocol }} · {{ sample.stream ? tt('stream') : tt('nonstream') }}</span>
                       <Transition name="console-result"><span v-if="sample.result" class="block truncate" :title="observedResult(sample)">{{ observedResult(sample) }}</span></Transition>
                       <span v-if="modelOverview.length > 1" class="block break-words text-xs text-gray-500">#{{ sample.target.account_id }} {{ sample.target.model }}</span>
                     </span>
@@ -186,8 +193,22 @@ const usageLayers = [{ key: 'raw_usage', label: 'raw' }, { key: 'client_usage', 
 const targets = ref<AcceptanceTarget[]>([])
 const showMappings = ref(false)
 const selected = ref<string[]>([])
+const testTavern = ref(false)
 const report = ref<AcceptanceRun | null>(null)
 const modelOverview = computed(() => summarizeAcceptanceModels(report.value?.samples ?? []))
+const tavernScenarios = computed(() => {
+  const labels = new Map<string, string>()
+  const countByTarget = new Map<string, number>()
+  const samples = (report.value?.samples ?? []).filter(sample => sample.category === 'tavern').sort((a, b) => a.ordinal - b.ordinal)
+  for (const sample of samples) {
+    const key = reportTargetKey(sample.target)
+    const index = countByTarget.get(key) ?? 0
+    const scenario = ['continue', 'reroll', 'long'][index]
+    if (scenario) labels.set(sample.id, scenario)
+    countByTarget.set(key, index + 1)
+  }
+  return labels
+})
 // A lower ordinal can start later when a different account slot becomes free.
 const logOrder = new Map<string, number>()
 const consoleBody = ref<HTMLElement | null>(null)
@@ -216,7 +237,7 @@ function metricCategory(category: string) {
   if (category.startsWith('cache')) return 'cache'
   if (category === 'input_tokens') return 'input'
   if (category === 'challenge') return 'repeat'
-  return ['count', 'input', 'protocol', 'repeat', 'tools', 'long_context', 'image', 'audio'].includes(category) ? category : 'other'
+  return ['count', 'input', 'protocol', 'repeat', 'tools', 'long_context', 'image', 'audio', 'tavern'].includes(category) ? category : 'other'
 }
 function observedResult(s: AcceptanceSample) {
   const r = s.result!
@@ -238,6 +259,7 @@ function sampleAnalysis(s: AcceptanceSample) {
     case 'count': return tt('reading.baseline')
     case 'input': return tt('reading.compareInputs')
     case 'audio': return tt('reading.audioLimit')
+    case 'tavern': return tt('reading.tavernPassed')
     default: return tt('reading.challengePassed')
   }
 }
@@ -273,8 +295,13 @@ const request = computed<AcceptancePreviewRequest>(() => ({
       .filter(model => selected.value.includes(modelKey(target.account_id, model.model)))
       .map(model => ({ account_id: target.account_id, model: model.model, ...(source ? { declared_source: source } : {}) }))
   }),
-  extras: [...extraOptions],
+  extras: testTavern.value ? [...extraOptions, 'tavern'] : [...extraOptions],
 }))
+const tavernTargets = computed(() => {
+  const models = targets.value.flatMap(target => (target.models || []).filter(model => selected.value.includes(modelKey(target.account_id, model.model))))
+  const supported = models.filter(model => model.protocols?.includes('chat')).length
+  return { supported, skipped: models.length - supported }
+})
 const validationMessage = computed(() => {
   if (!request.value.targets.length) return tt('chooseModels')
   if (request.value.targets.length > 25) return tt('tooManyModels')
@@ -438,6 +465,7 @@ watch([() => props.show, () => props.accountIds.join(','), () => authStore.isAdm
     currentAccounts = props.accountIds.join(',')
     resetDetection()
     selected.value = []
+    testTavern.value = false
     declarations.value = {}
   }
   starting.value = creatingScope !== null

@@ -47,7 +47,7 @@ func (s *ChannelAcceptanceService) RetestPreview(ctx context.Context, actor int6
 			pairedInputs[key.accountID] = append(pairedInputs[key.accountID], key.model)
 		}
 		switch sample.Category {
-		case "long_context", "audio", "image", "tools":
+		case "long_context", "audio", "image", "tools", acceptanceTavern:
 			if !slices.Contains(req.Extras, sample.Category) {
 				req.Extras = append(req.Extras, sample.Category)
 			}

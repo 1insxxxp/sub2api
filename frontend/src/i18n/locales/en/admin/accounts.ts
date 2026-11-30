@@ -23,6 +23,7 @@ export default {
           "compareInputs": "Compare repeated inputs and available count controls to identify an offset.",
           "audioLimit": "The synthetic tone only tests audio input compatibility.",
           "challengePassed": "The response completed and passed this sample’s check.",
+          "tavernPassed": "No clear role break, refusal, or self-identification was detected in this sample. Other scenes or presets may behave differently.",
           "checks": {
             "protocol": "Check whether this protocol returns a complete response to the challenge.",
             "input": "Check input-count stability across repeated texts of different lengths.",
@@ -31,6 +32,7 @@ export default {
             "cache": "Reuse a long prefix and check reported cache reads.",
             "tools": "Check the requested tool name and arguments.",
             "long_context": "Retrieve the verification code from a long context.",
+            "tavern": "Compare upstream and client text across an OpenAI streaming scene continuation, reroll, and long-history sample.",
             "image": "Identify the target color in a synthetic image.",
             "audio": "Check whether the provider accepts and describes synthetic audio.",
             "other": "Check the response from this account and model."
@@ -173,7 +175,10 @@ export default {
           "skipped": "Skipped",
           "budget_exhausted": "Budget exhausted"
         },
+        "tavernRequests": "Adds {calls} OpenAI streaming requests; {skipped} models without this protocol will skip this check.",
+        "tavernScenarios": { "continue": "Scene continuation", "reroll": "Reroll", "long": "Long-history continuation" },
         "extras": {
+          "tavern": "Tavern compatibility",
           "long_context": "Long context",
           "image": "Image understanding",
           "audio": "Audio understanding",
@@ -185,6 +190,7 @@ export default {
           "unverified": "Unverified source"
         },
         "categories": {
+          "tavern": "Tavern compatibility",
           "count": "Token count reference",
           "protocol": "Protocol compatibility",
           "input": "Input tokens",

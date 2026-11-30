@@ -23,6 +23,7 @@ export default {
           "compareInputs": "需对照同一输入的重复样本及可用的计数接口，单次计数无法判断是否偏高。",
           "audioLimit": "合成音频只用于检查音频输入兼容性。",
           "challengePassed": "响应已结束，本轮校验通过。",
+          "tavernPassed": "此样本未发现明确的跳戏、拒绝续写或身份自述信号，不代表所有剧情或预设都正常。",
           "checks": {
             "protocol": "检查该协议能否完整返回带校验码的响应。",
             "input": "用不同长度的固定文本检查输入计量是否稳定。",
@@ -31,6 +32,7 @@ export default {
             "cache": "保持长前缀不变，检查多次请求是否报告缓存读取。",
             "tools": "检查模型能否按要求调用工具并传递正确参数。",
             "long_context": "检查模型能否从长文本中找回指定校验码。",
+            "tavern": "用 OpenAI 流式请求检查多轮剧情续写、重摇及长上下文中的跳戏情况，对照上游和客户端正文。",
             "image": "检查模型能否识别合成图片中的目标颜色。",
             "audio": "检查上游能否接受合成音频并返回描述。",
             "other": "检查所选账号和模型对该请求的响应。"
@@ -173,7 +175,10 @@ export default {
           "skipped": "已跳过",
           "budget_exhausted": "预算不足"
         },
+        "tavernRequests": "追加 {calls} 次 OpenAI 流式请求；{skipped} 个不支持该协议的模型将跳过此项。",
+        "tavernScenarios": { "continue": "剧情续写", "reroll": "重摇", "long": "长上下文续写" },
         "extras": {
+          "tavern": "酒馆兼容性",
           "long_context": "长上下文",
           "image": "图片理解",
           "audio": "音频理解",
@@ -185,6 +190,7 @@ export default {
           "unverified": "来源尚未核实"
         },
         "categories": {
+          "tavern": "酒馆兼容性",
           "count": "Token 计数基准",
           "protocol": "协议兼容",
           "input": "输入 Token",

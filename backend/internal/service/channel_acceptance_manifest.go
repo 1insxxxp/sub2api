@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -40,6 +41,12 @@ func acceptanceManifest(target AcceptanceSnapshot, extras []string, nonce string
 		}
 		// A conservative reservation, not a claimed provider token measurement.
 		input := len([]byte(prompt))/2 + 512 + target.AdditionalInputEstimate
+		if category == acceptanceTavern {
+			input = 512 + target.AdditionalInputEstimate
+			for _, turn := range acceptanceTavernMessages(prompt) {
+				input += len(turn["content"]) / 2
+			}
+		}
 		if category == "image" || category == "audio" {
 			input += 8192
 		}
@@ -96,6 +103,12 @@ func acceptanceManifest(target AcceptanceSnapshot, extras []string, nonce string
 			continue
 		}
 		switch extra {
+		case acceptanceTavern:
+			if slices.Contains(protocols, "chat") {
+				appendCase(extra, "chat", "", "", true, false)
+				appendCase(extra, "chat", "", "", true, false)
+				appendCase(extra, "chat", acceptanceTavernArchive(), "", true, true)
+			}
 		case "long_context":
 			appendCase(extra, primary, acceptanceText(16000)+"\nHidden verification code: "+nonce+"\n"+acceptanceText(16000)+"\nReturn only the hidden verification code.", nonce, true, true)
 		case "image":

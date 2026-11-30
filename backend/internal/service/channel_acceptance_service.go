@@ -297,7 +297,7 @@ func (s *ChannelAcceptanceService) Preview(ctx context.Context, actor int64, req
 }
 
 func (s *ChannelAcceptanceService) preview(ctx context.Context, actor int64, req AcceptancePreviewRequest, retest map[acceptanceRetestKey]bool) (*AcceptancePreview, error) {
-	if actor <= 0 || len(req.Targets) == 0 || len(req.Targets) > 25 || len(req.Extras) > 4 {
+	if actor <= 0 || len(req.Targets) == 0 || len(req.Targets) > 25 || len(req.Extras) > 5 {
 		return nil, ErrAcceptanceInvalid
 	}
 	if req.BudgetUSD != nil && (*req.BudgetUSD <= 0 || math.IsNaN(*req.BudgetUSD) || math.IsInf(*req.BudgetUSD, 0) || *req.BudgetUSD > 1e6) {
@@ -310,7 +310,7 @@ func (s *ChannelAcceptanceService) preview(ctx context.Context, actor int64, req
 		}
 		extraSet[e] = true
 		switch e {
-		case "long_context", "image", "audio", "tools":
+		case "long_context", "image", "audio", "tools", acceptanceTavern:
 		default:
 			return nil, ErrAcceptanceInvalid
 		}
@@ -337,9 +337,12 @@ func (s *ChannelAcceptanceService) preview(ctx context.Context, actor int64, req
 			p.CanStart = false
 			p.Issues = append(p.Issues, fmt.Sprintf("账号 %d 模型 %s 缺少上游成本价格", target.AccountID, target.Model))
 		}
+		if extraSet[acceptanceTavern] && !slices.Contains(snapshot.Protocols, "chat") {
+			p.Issues = append(p.Issues, fmt.Sprintf("账号 %d 模型 %s 不支持 Chat Completions 流式酒馆检测，已跳过", snapshot.AccountID, snapshot.Model))
+		}
 		if snapshot.Platform == PlatformTypeSafe {
 			for _, extra := range req.Extras {
-				if extra != "long_context" {
+				if extra != "long_context" && extra != acceptanceTavern {
 					p.Issues = append(p.Issues, fmt.Sprintf("账号 %d 的 System One 接口不支持 %s 项目，已跳过", snapshot.AccountID, extra))
 				}
 			}

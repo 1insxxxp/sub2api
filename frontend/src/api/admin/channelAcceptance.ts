@@ -1,6 +1,6 @@
 import { apiClient } from '../client'
 
-export type AcceptanceExtra = 'long_context' | 'image' | 'audio' | 'tools'
+export type AcceptanceExtra = 'long_context' | 'image' | 'audio' | 'tools' | 'tavern'
 export type AcceptanceDeclaredSource = 'unknown' | 'vertex' | 'google_developer_api' | 'google_code_assist' | 'antigravity' | 'anthropic' | 'claude_max' | 'kiro' | 'bedrock'
 
 export interface AcceptancePrice {
