@@ -68,7 +68,7 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
         INSERT INTO checkin_browser_whitelist(user_id,created_at) VALUES (3,NOW()-INTERVAL '91 days');`)
 	require.NoError(t, err)
 	require.NoError(t, svc.maintainAccountRiskEvidence(ctx))
-	rows, total, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Search: "SECOND@", Status: "pending", Reason: "browser"})
+	rows, total, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Search: "SECOND@", Status: "pending", Reason: "browser", Scope: "all"})
 	require.NoError(t, err)
 	require.EqualValues(t, 1, total)
 	require.Len(t, rows, 1)
@@ -84,7 +84,7 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
 	require.Equal(t, "test-browser", pair.UserAgent)
 	require.Equal(t, "another agent", pair.RelatedUserAgent)
 	for _, reason := range pair.Reasons {
-		filtered, count, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Search: "FIRST@", Reason: reason})
+		filtered, count, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Scope: "all", Search: "FIRST@", Reason: reason})
 		require.NoError(t, err)
 		expected := int64(1)
 		if reason == "registration_ip" {
@@ -93,13 +93,13 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
 		require.Equal(t, expected, count, reason)
 		require.Contains(t, filtered, pair, reason)
 	}
-	rows, total, err = svc.ListRiskAssociations(ctx, 1, 1, RiskAssociationFilters{Search: "shared-network"})
+	rows, total, err = svc.ListRiskAssociations(ctx, 1, 1, RiskAssociationFilters{Scope: "all", Search: "shared-network"})
 	require.NoError(t, err)
 	require.EqualValues(t, 2, total)
 	require.Len(t, rows, 1)
 	require.False(t, rows[0].HighRisk)
 	require.Equal(t, []string{"registration_ip"}, rows[0].Reasons)
-	_, total, err = svc.ListRiskAssociations(ctx, 3, 1, RiskAssociationFilters{Search: "shared-network"})
+	_, total, err = svc.ListRiskAssociations(ctx, 3, 1, RiskAssociationFilters{Scope: "all", Search: "shared-network"})
 	require.NoError(t, err)
 	require.EqualValues(t, 2, total)
 	var expired int
@@ -125,9 +125,17 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
 		_, err := db.Exec(`INSERT INTO users(id,email,registration_ip,last_login_ip,last_login_at,created_at)
             SELECT n, 'proxy-' || n || '@example.org', '198.51.100.10', '198.51.100.10', now(), now()-interval '1 day' FROM generate_series(100,1599) n`)
 		require.NoError(t, err)
+		t.Run("default suppresses public proxy fanout", func(t *testing.T) {
+			rows, total, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{})
+			require.NoError(t, err)
+			require.EqualValues(t, 1, total)
+			require.Len(t, rows, 1)
+			require.Equal(t, "first@example.org", rows[0].UserEmail)
+			require.Equal(t, "second@example.org", rows[0].RelatedEmail)
+		})
 		queryCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
 		defer cancel()
-		rows, total, err := svc.ListRiskAssociations(queryCtx, 1, 10, RiskAssociationFilters{Reason: "registration_ip"})
+		rows, total, err := svc.ListRiskAssociations(queryCtx, 1, 10, RiskAssociationFilters{Scope: "all", Reason: "registration_ip"})
 		require.NoError(t, err)
 		require.EqualValues(t, 1124253, total)
 		require.Len(t, rows, 10)
@@ -144,4 +152,118 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
 		require.NoError(t, err)
 		require.EqualValues(t, 1, count)
 	})
+
+	t.Run("invalid and internal addresses cannot link users", func(t *testing.T) {
+		for _, address := range []string{"172.30.250.1", "10.0.0.1", "192.168.1.1", "127.0.0.1", "169.254.1.1", "100.64.0.1", "0.0.0.0", "224.0.0.1", "::", "::1", "fd00::1", "fe80::1", "ff02::1", "::ffff:172.30.250.1", "unknown", "192.0.2.0/24"} {
+			t.Run(address, func(t *testing.T) {
+				_, err := db.Exec(`INSERT INTO users(id,email,registration_ip) VALUES (2000,'internal-a@example.org',$1),(2001,'internal-b@example.org',$1)`, address)
+				require.NoError(t, err)
+				t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM users WHERE id IN (2000,2001)`) })
+				for _, scope := range []string{"relevant", "all"} {
+					_, count, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Scope: scope, Search: "internal-"})
+					require.NoError(t, err)
+					require.Zero(t, count)
+				}
+			})
+		}
+	})
+
+	t.Run("repeated small networks and exact focus", func(t *testing.T) {
+		_, err := db.Exec(`INSERT INTO users(id,email,registration_ip,last_login_ip,last_login_at,created_at)
+            SELECT n, 'small-' || n || '@example.org', '203.0.113.10', '203.0.113.10', now(), now()-interval '25 hours' FROM generate_series(2100,2109) n;
+            INSERT INTO users(id,email,registration_ip,last_login_ip,last_login_at,created_at)
+            VALUES (2110,'short@example.org','203.0.113.10','203.0.113.10',now(),now()-interval '23 hours');`)
+		require.NoError(t, err)
+		t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM users WHERE id BETWEEN 2100 AND 2110`) })
+		_, count, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Search: "small-"})
+		require.NoError(t, err)
+		require.Zero(t, count, "all eleven users count toward the shared IP threshold")
+		_, err = db.Exec(`DELETE FROM users WHERE id=2109`)
+		require.NoError(t, err)
+		_, count, err = svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{FocusEmail: "SMALL-2100@example.org"})
+		require.NoError(t, err)
+		require.EqualValues(t, 8, count, "nine users have repeated evidence spanning at least 24h")
+		_, count, err = svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{FocusEmail: "small-2100@example.org", Search: "small-2101@"})
+		require.NoError(t, err)
+		require.EqualValues(t, 1, count, "focus and substring search apply to either side independently")
+		_, count, err = svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{FocusEmail: "small-210"})
+		require.NoError(t, err)
+		require.Zero(t, count, "focus must match a complete email")
+		_, count, err = svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Scope: "all", FocusEmail: "short@example.org"})
+		require.NoError(t, err)
+		require.EqualValues(t, 9, count)
+	})
+	t.Run("focus and search can match opposite sides", func(t *testing.T) {
+		for _, scope := range []string{"relevant", "all"} {
+			rows, count, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Scope: scope, FocusEmail: "second@example.org", Search: "FIRST@"})
+			require.NoError(t, err)
+			require.EqualValues(t, 1, count)
+			require.Len(t, rows, 1)
+		}
+	})
+	t.Run("browser and invitations survive internal IP exclusion", func(t *testing.T) {
+		_, err := db.Exec(`INSERT INTO users(id,email,registration_ip) VALUES
+            (2200,'retained-a@example.org','172.30.250.1'),(2201,'retained-b@example.org','172.30.250.1'),(2202,'retained-c@example.org','172.30.250.1');
+            INSERT INTO user_affiliates VALUES (2202,2200,now());
+            INSERT INTO account_risk_events(user_id,event_type,browser_hash,ip_address) VALUES
+            (2200,'login',repeat('c',64),'172.30.250.1'),(2201,'login',repeat('c',64),'172.30.250.1');`)
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			_, _ = db.Exec(`DELETE FROM account_risk_events WHERE user_id BETWEEN 2200 AND 2202;
+                DELETE FROM user_affiliates WHERE user_id=2202;
+                DELETE FROM users WHERE id BETWEEN 2200 AND 2202`)
+		})
+		for _, scope := range []string{"relevant", "all"} {
+			rows, count, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Scope: scope, Search: "retained-"})
+			require.NoError(t, err)
+			require.EqualValues(t, 2, count)
+			for _, row := range rows {
+				require.False(t, row.HighRisk)
+				require.Len(t, row.Reasons, 1)
+				require.Contains(t, []string{"browser", "invitation"}, row.Reasons[0])
+			}
+		}
+	})
+	t.Run("IPv4 mapped public addresses share canonical evidence", func(t *testing.T) {
+		_, err := db.Exec(`INSERT INTO users(id,email,registration_ip,last_login_ip,last_login_at,created_at) VALUES
+            (2300,'mapped-a@example.org','203.0.113.20','203.0.113.20',now(),now()-interval '24 hours'),
+            (2301,'mapped-b@example.org','::ffff:203.0.113.20','::ffff:203.0.113.20',now(),now()-interval '24 hours');`)
+		require.NoError(t, err)
+		t.Cleanup(func() { _, _ = db.Exec(`DELETE FROM users WHERE id IN (2300,2301)`) })
+		_, count, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Search: "mapped-"})
+		require.NoError(t, err)
+		require.EqualValues(t, 1, count)
+	})
+	t.Run("displayed evidence agrees with reason and date filters", func(t *testing.T) {
+		_, err := db.Exec(`INSERT INTO users(id,email,registration_ip,last_login_ip,last_login_at) VALUES
+            (2400,'consistent-a@example.org','','203.0.113.40',now()),
+            (2401,'consistent-b@example.org','','203.0.113.40',now());
+            INSERT INTO account_risk_events(user_id,event_type,browser_hash,created_at) VALUES
+            (2400,'login',repeat('d',64),now()-interval '2 days'),
+            (2401,'login',repeat('d',64),now()-interval '2 days');`)
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			_, _ = db.Exec(`DELETE FROM account_risk_events WHERE user_id IN (2400,2401);
+                DELETE FROM users WHERE id IN (2400,2401)`)
+		})
+		rows, count, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Search: "consistent-"})
+		require.NoError(t, err)
+		require.EqualValues(t, 1, count)
+		require.Len(t, rows, 1)
+		require.Equal(t, []string{"browser"}, rows[0].Reasons)
+		require.WithinDuration(t, time.Now().Add(-48*time.Hour), rows[0].LastSeenAt, time.Minute)
+		_, count, err = svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Search: "consistent-", Reason: "login_ip"})
+		require.NoError(t, err)
+		require.Zero(t, count)
+		_, count, err = svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Search: "consistent-", StartDate: time.Now().In(svc.beijingLocation).Format(time.DateOnly)})
+		require.NoError(t, err)
+		require.Zero(t, count)
+		rows, count, err = svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Search: "consistent-", Scope: "all", Reason: "login_ip"})
+		require.NoError(t, err)
+		require.EqualValues(t, 1, count)
+		require.ElementsMatch(t, []string{"browser", "login_ip"}, rows[0].Reasons)
+		require.WithinDuration(t, time.Now(), rows[0].LastSeenAt, time.Minute)
+	})
+	_, _, err = svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{Scope: "invalid"})
+	require.Error(t, err)
 }

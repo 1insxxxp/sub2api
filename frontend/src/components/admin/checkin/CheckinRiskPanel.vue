@@ -32,6 +32,13 @@
           </label>
           <template v-if="tab === 'associations'">
             <label>
+              <span class="input-label">{{ tr('scope') }}</span>
+              <select v-model="draft.scope" data-test="risk-scope" class="input">
+                <option value="relevant">{{ tr('scopeRelevant') }}</option>
+                <option value="all">{{ tr('scopeAll') }}</option>
+              </select>
+            </label>
+            <label>
               <span class="input-label">{{ tr('signal') }}</span>
               <select v-model="draft.reason" class="input">
                 <option value="">{{ tr('all') }}</option>
@@ -50,9 +57,23 @@
           <button type="submit" class="btn btn-secondary">{{ t('common.search') }}</button>
           <button v-if="tab === 'whitelist'" type="button" class="btn btn-primary" @click="editWhitelist(true)">{{ tr('addWhitelist') }}</button>
         </form>
+        <div v-if="tab === 'associations'" class="space-y-1 text-xs text-gray-500 dark:text-gray-400">
+          <p>{{ tr(filters.scope === 'all' ? 'allHint' : 'relevantHint') }}</p>
+          <p v-if="!loading && !loadError">{{ tr('pairCount', { count: total }) }}</p>
+          <div v-if="filters.focus_email" class="flex flex-wrap items-center gap-2">
+            <span class="min-w-0 max-w-full break-all">{{ tr('focusEmail', { email: filters.focus_email }) }}</span>
+            <button type="button" data-test="risk-clear-focus" class="text-primary-600 hover:underline dark:text-primary-400" @click="focusEmail('')">{{ tr('clearFocus') }}</button>
+          </div>
+        </div>
         <div v-if="loadError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ loadError }}</div>
         <DataTable v-else :columns="columns" :data="items" :loading="loading" :row-key="rowKey"
-                   :mobile-layout="{ title: tab === 'whitelist' ? 'email' : 'user_email', subtitle: tab === 'associations' ? 'related_email' : 'owner_email', status: 'status', summary: ['signals', 'checkin_date', 'reason'] }">
+                   :mobile-layout="{ title: tab === 'associations' ? 'account_pair' : tab === 'whitelist' ? 'email' : 'user_email', subtitle: tab === 'reviews' ? 'owner_email' : undefined, status: 'status', summary: ['signals', 'checkin_date', 'reason'] }">
+          <template #cell-account_pair="{ row }">
+            <div class="flex flex-col items-start gap-1">
+              <button v-for="email in [row.user_email, row.related_email]" :key="email" type="button" data-test="risk-focus-email"
+                      class="max-w-full break-all text-left text-primary-600 hover:underline dark:text-primary-400" :title="tr('focusEmail', { email })" @click="focusEmail(email)">{{ email }}</button>
+            </div>
+          </template>
           <template #cell-status="{ value }">{{ tr('statuses.' + value) }}</template>
           <template #cell-created_at="{ value }">{{ formatDateTime(value) || value }}</template>
           <template #cell-signals="{ row }">
@@ -138,7 +159,7 @@ const items = ref<Row[]>([])
 const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
-const emptyFilters = () => ({ search: '', status: '' as ReviewStatus | 'none' | '', date: '', reason: '' as RiskReason | '', start_date: '', end_date: '' })
+const emptyFilters = () => ({ search: '', status: '' as ReviewStatus | 'none' | '', date: '', reason: '' as RiskReason | '', start_date: '', end_date: '', scope: 'relevant' as 'relevant' | 'all', focus_email: '' })
 const draft = ref(emptyFilters())
 const filters = ref(emptyFilters())
 const loading = ref(false)
@@ -146,7 +167,7 @@ const loadError = ref('')
 let generation = 0
 const columnKeys = {
   reviews: ['user_email', 'owner_email', 'checkin_date', 'created_at', 'status', 'actions'],
-  associations: ['user_email', 'related_email', 'signals', 'inviter_email', 'first_seen_at', 'last_seen_at', 'activity', 'status'],
+  associations: ['account_pair', 'signals', 'inviter_email', 'first_seen_at', 'last_seen_at', 'activity', 'status'],
   whitelist: ['email', 'reason', 'created_at', 'actions'],
 }
 const columns = computed(() => (tab.value === 'settings' ? [] : columnKeys[tab.value]).map(key => ({ key, label: tr('columns.' + key) })))
@@ -172,7 +193,7 @@ async function load() {
     if (tab.value === 'reviews') {
       result = await checkinRisk.reviews({ ...query, date: f.date || undefined, status: f.status && f.status !== 'none' ? f.status : undefined })
     } else if (tab.value === 'associations') {
-      result = await checkinRisk.associations({ ...query, status: f.status || undefined, reason: f.reason || undefined, start_date: f.start_date || undefined, end_date: f.end_date || undefined })
+      result = await checkinRisk.associations({ ...query, scope: f.scope, focus_email: f.focus_email || undefined, status: f.status || undefined, reason: f.reason || undefined, start_date: f.start_date || undefined, end_date: f.end_date || undefined })
     } else {
       result = await checkinRisk.whitelist(query)
     }
@@ -204,6 +225,10 @@ function applyFilters() {
   filters.value = { ...draft.value }
   page.value = 1
   void load()
+}
+function focusEmail(email: string) {
+  draft.value = { ...filters.value, search: '', focus_email: email }
+  applyFilters()
 }
 function changePage(next: number) {
   page.value = next

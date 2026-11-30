@@ -58,6 +58,8 @@ interface PageQuery {
   search?: string
 }
 export interface AssociationQuery extends PageQuery {
+  scope?: 'relevant' | 'all'
+  focus_email?: string
   reason?: RiskReason
   status?: ReviewStatus | 'none'
   start_date?: string

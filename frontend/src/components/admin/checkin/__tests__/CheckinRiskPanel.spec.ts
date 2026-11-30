@@ -91,14 +91,21 @@ describe('check-in risk management', () => {
     expect(wrapper.text()).toContain('b@example.com')
     expect(wrapper.text()).toContain('admin.checkinRisk.highRisk')
     expect(wrapper.text()).toContain('admin.checkinRisk.signals.invitation')
+    expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'relevant' }))
+    await wrapper.get('[data-test="risk-scope"]').setValue('all')
     const filters = wrapper.get('form')
     await filters.get('input[type=search]').setValue('a@example.com')
     await filters.findAll('input[type=date]')[0].setValue('2026-11-22')
     await filters.findAll('input[type=date]')[1].setValue('2026-11-26')
     await filters.trigger('submit')
     expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({
-      search: 'a@example.com', start_date: '2026-11-22', end_date: '2026-11-26', page: 1,
+      search: 'a@example.com', start_date: '2026-11-22', end_date: '2026-11-26', page: 1, scope: 'all',
     }))
+    await wrapper.findAll('[data-test="risk-focus-email"]')[1].trigger('click')
+    await flushPromises()
+    expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({ focus_email: 'b@example.com', search: undefined, page: 1 }))
+    await wrapper.get('[data-test="risk-clear-focus"]').trigger('click')
+    expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({ focus_email: undefined }))
   })
   it('records a reason and the chosen email when removing an allowlist entry', async () => {
     whitelist.mockResolvedValue(page([{ email: 'family@example.com', reason: 'verified', created_at: '2026-11-26T08:00:00Z' }]))

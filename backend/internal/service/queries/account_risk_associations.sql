@@ -16,25 +16,54 @@ WITH active_users AS MATERIALIZED (
         ('ip',e.ip_address,CASE e.event_type WHEN 'register' THEN 'registration_ip' WHEN 'login' THEN 'login_ip' ELSE 'checkin_ip' END)
       ) s(kind,value,reason)
       WHERE s.value<>'' AND e.created_at >= $1 GROUP BY e.user_id,s.kind,s.value,s.reason
+), parsed_ips AS MATERIALIZED (
+    SELECT value,CASE WHEN pg_input_is_valid(value,'inet') AND strpos(value,'/')=0 THEN value::inet END AS address
+    FROM (SELECT DISTINCT value FROM signals WHERE kind='ip') ip_values
+), normalized_ips AS (
+    -- IPv4-mapped IPv6 must obey the same exclusions as ordinary IPv4.
+    SELECT value,CASE WHEN address <<= '::ffff:0:0/96'::inet THEN substring(host(address) FROM 8)::inet ELSE address END AS address
+    FROM parsed_ips
+), usable_ips AS MATERIALIZED (
+    SELECT value,host(address) normalized FROM normalized_ips
+    WHERE address IS NOT NULL AND NOT (address <<= ANY(ARRAY[
+        '0.0.0.0/8','10.0.0.0/8','100.64.0.0/10','127.0.0.0/8','169.254.0.0/16',
+        '172.16.0.0/12','192.168.0.0/16','224.0.0.0/4','240.0.0.0/4',
+        '::/128','::1/128','fc00::/7','fe80::/10','ff00::/8'
+    ]::inet[]))
 ), points AS MATERIALIZED (
-    SELECT s.user_id,kind,value,reason,MIN(first_seen) first_seen,MAX(last_seen) last_seen,
-           (strpos(lower(u.email),lower($3))>0 OR $3='') AS searched
-    FROM signals s JOIN active_users u ON u.id=s.user_id GROUP BY s.user_id,u.email,kind,value,reason
+    SELECT s.user_id,kind,COALESCE(ip.normalized,s.value) value,reason,MIN(first_seen) first_seen,MAX(last_seen) last_seen,
+           (strpos(lower(u.email),lower($3))>0 OR $3='') AS searched,
+           ($11='' OR lower(u.email)=lower($11)) AS focused
+    FROM signals s JOIN active_users u ON u.id=s.user_id LEFT JOIN usable_ips ip ON s.kind='ip' AND ip.value=s.value
+    WHERE s.kind<>'ip' OR ip.value IS NOT NULL
+    GROUP BY s.user_id,u.email,kind,COALESCE(ip.normalized,s.value),reason
 ), reason_flags(reason,flag) AS (
     VALUES ('registration_ip',1),('login_ip',2),('payment_ip',4),('usage_ip',8),('checkin_ip',16),('browser',32),('invitation',64)
 ), nodes AS MATERIALIZED (
-    SELECT user_id,kind,value,bit_or(flag) reason_mask,MAX(last_seen) last_seen,bool_or(searched) searched
+    SELECT user_id,kind,value,bit_or(flag) reason_mask,MIN(first_seen) first_seen,MAX(last_seen) last_seen,bool_or(searched) searched,bool_or(focused) focused
     FROM points JOIN reason_flags USING (reason) GROUP BY user_id,kind,value
+), signal_sizes AS (
+    SELECT kind,value,COUNT(*) users FROM nodes GROUP BY kind,value
+), candidates AS MATERIALIZED (
+    -- Prune shared exits before joining pairs to avoid quadratic proxy fanout.
+    SELECT n.* FROM nodes n JOIN signal_sizes s USING (kind,value)
+    WHERE $10::boolean OR n.kind='browser' OR (s.users<=10 AND n.last_seen-n.first_seen>=interval '24 hours')
+), anchors AS MATERIALIZED (
+    SELECT * FROM candidates WHERE CASE WHEN $11='' THEN searched ELSE focused END
+), eligible_points AS (
+    SELECT p.* FROM points p JOIN candidates c USING (user_id,kind,value)
 ), matches AS (
     SELECT LEAST(a.user_id,b.user_id) AS a,GREATEST(a.user_id,b.user_id) AS b,a.reason_mask | b.reason_mask AS reason_mask,
            GREATEST(a.last_seen,b.last_seen) AS last_seen
-    FROM nodes a JOIN nodes b ON a.kind=b.kind AND a.value=b.value AND a.user_id<>b.user_id
-    WHERE a.searched AND (NOT b.searched OR a.user_id<b.user_id)
+    FROM anchors a JOIN candidates b ON a.kind=b.kind AND a.value=b.value AND a.user_id<>b.user_id
+    WHERE (a.searched OR b.searched)
+      AND (CASE WHEN $11='' THEN NOT b.searched ELSE NOT b.focused END OR a.user_id<b.user_id)
     UNION ALL
     SELECT LEAST(inviter.id,invitee.id),GREATEST(inviter.id,invitee.id),64,aff.created_at
     FROM user_affiliates aff JOIN active_users inviter ON inviter.id=aff.inviter_id JOIN active_users invitee ON invitee.id=aff.user_id
     WHERE inviter.id<>invitee.id AND aff.created_at >= $1
       AND ($3='' OR strpos(lower(inviter.email),lower($3))>0 OR strpos(lower(invitee.email),lower($3))>0)
+      AND ($11='' OR lower(inviter.email)=lower($11) OR lower(invitee.email)=lower($11))
 ), pairs AS (
     SELECT a,b,bit_or(reason_mask) reason_mask,MAX(last_seen) last_seen
     FROM matches GROUP BY a,b
@@ -53,7 +82,7 @@ WITH active_users AS MATERIALIZED (
     SELECT * FROM filtered ORDER BY last_seen DESC,a,b LIMIT $8 OFFSET $9
 ), page_matches AS (
     SELECT p.a,p.b,matched.reason,GREATEST(a.first_seen,b.first_seen) first_seen,GREATEST(a.last_seen,b.last_seen) last_seen
-    FROM page p JOIN points a ON a.user_id=p.a JOIN points b ON b.user_id=p.b AND a.kind=b.kind AND a.value=b.value
+    FROM page p JOIN eligible_points a ON a.user_id=p.a JOIN eligible_points b ON b.user_id=p.b AND a.kind=b.kind AND a.value=b.value
     CROSS JOIN LATERAL (VALUES(a.reason),(b.reason)) matched(reason)
     UNION ALL
     SELECT p.a,p.b,'invitation',aff.created_at,aff.created_at FROM page p JOIN user_affiliates aff
