@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CheckinRiskPanel from '../CheckinRiskPanel.vue'
+import Select from '@/components/common/Select.vue'
 
 const { reviews, decide, associations, config, saveConfig, whitelist, changeWhitelist } = vi.hoisted(() => ({
   reviews: vi.fn(), decide: vi.fn(), associations: vi.fn(), config: vi.fn(),
@@ -18,7 +19,7 @@ const page = (items: unknown[]) => ({ items, total: items.length, page: 1, page_
 const settings = { checkin_mode: 'observe', registration_mode: 'observe', window_minutes: 5, challenge_count: 3, cooldown_count: 6, cooldown_minutes: 15 }
 const mountPanel = () => mount(CheckinRiskPanel, { global: { stubs: {
   DataTable: { props: ['columns', 'data'], template: '<table><tr v-for="row in data"><td v-for="col in columns"><slot :name="\'cell-\'+col.key" :row="row" :value="row[col.key]">{{row[col.key]}}</slot></td></tr></table>' },
-  Pagination: true, Icon: true, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot/><slot name="footer"/></div>' },
+  Pagination: true, Icon: true, Teleport: true, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot/><slot name="footer"/></div>' },
 } } })
 
 describe('check-in risk management', () => {
@@ -92,14 +93,22 @@ describe('check-in risk management', () => {
     expect(wrapper.text()).toContain('admin.checkinRisk.highRisk')
     expect(wrapper.text()).toContain('admin.checkinRisk.signals.invitation')
     expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'relevant' }))
-    await wrapper.get('[data-test="risk-scope"]').setValue('all')
+    expect(wrapper.find('select').exists()).toBe(false)
+    const scope = wrapper.getComponent('[data-test="risk-scope"]')
+    await scope.get('button').trigger('click')
+    await scope.findAll('[role="option"]')[1].trigger('click')
+    expect(scope.props('modelValue')).toBe('all')
+    const status = wrapper.findAllComponents(Select).find(component => component.props('ariaLabel') === 'admin.checkinRisk.status')!
+    status.vm.$emit('update:modelValue', 'pending')
+    const signal = wrapper.findAllComponents(Select).find(component => component.props('ariaLabel') === 'admin.checkinRisk.signal')!
+    signal.vm.$emit('update:modelValue', 'browser')
     const filters = wrapper.get('form')
     await filters.get('input[type=search]').setValue('a@example.com')
     await filters.findAll('input[type=date]')[0].setValue('2026-11-22')
     await filters.findAll('input[type=date]')[1].setValue('2026-11-26')
     await filters.trigger('submit')
     expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({
-      search: 'a@example.com', start_date: '2026-11-22', end_date: '2026-11-26', page: 1, scope: 'all',
+      search: 'a@example.com', start_date: '2026-11-22', end_date: '2026-11-26', page: 1, scope: 'all', status: 'pending', reason: 'browser',
     }))
     await wrapper.findAll('[data-test="risk-focus-email"]')[1].trigger('click')
     await flushPromises()
@@ -127,7 +136,9 @@ describe('check-in risk management', () => {
     await wrapper.get('[data-test="risk-open"]').trigger('click')
     await wrapper.get('[data-test="risk-settings"]').trigger('click')
     await flushPromises()
-    await wrapper.get('[name="checkin_mode"]').setValue('enforce')
+    expect(wrapper.find('select').exists()).toBe(false)
+    const mode = wrapper.findAllComponents(Select).find(component => component.props('ariaLabel') === 'admin.checkinRisk.checkin_mode')!
+    mode.vm.$emit('update:modelValue', 'enforce')
     await wrapper.get('[data-test="risk-settings-form"]').trigger('submit')
     await flushPromises()
     expect(saveConfig).toHaveBeenCalledWith({ ...settings, checkin_mode: 'enforce' })

@@ -8,10 +8,7 @@
     <fieldset :disabled="saving" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <label v-for="field in modeFields" :key="field">
         <span class="input-label">{{ tr(field) }}</span>
-        <select v-model="settings[field]" :name="field" class="input">
-          <option value="observe">{{ tr('observe') }}</option>
-          <option value="enforce">{{ tr('enforce') }}</option>
-        </select>
+        <Select v-model="settings[field]" :options="modeOptions" :aria-label="tr(field)" :searchable="false" :disabled="saving" />
         <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">{{ tr(field + 'Hint') }}</span>
       </label>
       <label v-for="field in numberFields" :key="field.key">
@@ -26,11 +23,12 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { checkinRisk, type RiskConfig, type RiskSettings } from '@/api/admin/checkinRisk'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
+import Select from '@/components/common/Select.vue'
 
 const { t } = useI18n()
 const tr = (key: string, params = {}) => t('admin.checkinRisk.' + key, params)
@@ -41,6 +39,10 @@ const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 const modeFields = ['registration_mode', 'checkin_mode'] as const
+const modeOptions = computed(() => [
+  { value: 'observe', label: tr('observe') },
+  { value: 'enforce', label: tr('enforce') },
+])
 const numberFields = [
   { key: 'window_minutes', max: 1440 },
   { key: 'challenge_count', max: 10000 },

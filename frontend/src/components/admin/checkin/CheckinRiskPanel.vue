@@ -19,31 +19,22 @@
             <span class="input-label">{{ tr('email') }}</span>
             <input v-model.trim="draft.search" type="search" class="input" />
           </label>
-          <label v-if="tab !== 'whitelist'">
+          <label v-if="tab !== 'whitelist'" class="min-w-32">
             <span class="input-label">{{ tr('status') }}</span>
-            <select v-model="draft.status" class="input">
-              <option value="">{{ tr('all') }}</option>
-              <option v-for="s in availableStatuses" :key="s" :value="s">{{ tr('statuses.' + s) }}</option>
-            </select>
+            <Select v-model="draft.status" :options="statusOptions" :aria-label="tr('status')" :searchable="false" />
           </label>
           <label v-if="tab === 'reviews'">
             <span class="input-label">{{ tr('checkin_date') }}</span>
             <input v-model="draft.date" class="input" type="date" />
           </label>
           <template v-if="tab === 'associations'">
-            <label>
+            <label class="min-w-40">
               <span class="input-label">{{ tr('scope') }}</span>
-              <select v-model="draft.scope" data-test="risk-scope" class="input">
-                <option value="relevant">{{ tr('scopeRelevant') }}</option>
-                <option value="all">{{ tr('scopeAll') }}</option>
-              </select>
+              <Select v-model="draft.scope" data-test="risk-scope" :options="scopeOptions" :aria-label="tr('scope')" :searchable="false" />
             </label>
-            <label>
+            <label class="min-w-40">
               <span class="input-label">{{ tr('signal') }}</span>
-              <select v-model="draft.reason" class="input">
-                <option value="">{{ tr('all') }}</option>
-                <option v-for="signal in riskReasons" :key="signal" :value="signal">{{ tr('signals.' + signal) }}</option>
-              </select>
+              <Select v-model="draft.reason" :options="reasonOptions" :aria-label="tr('signal')" :searchable="false" />
             </label>
             <label>
               <span class="input-label">{{ tr('start') }}</span>
@@ -142,6 +133,7 @@ import { beijingToday, formatDateTime } from '@/utils/format'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
+import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import CheckinRiskSettings from './CheckinRiskSettings.vue'
 
@@ -153,6 +145,18 @@ type Tab = typeof tabs[number]
 type Row = RiskAssociation | RiskReview | RiskWhitelistEntry
 const reviewStatuses: ReviewStatus[] = ['pending', 'observed', 'approved', 'rejected']
 const availableStatuses = computed(() => tab.value === 'associations' ? ['none', ...reviewStatuses] : reviewStatuses)
+const statusOptions = computed(() => [
+  { value: '', label: tr('all') },
+  ...availableStatuses.value.map(value => ({ value, label: tr('statuses.' + value) })),
+])
+const scopeOptions = computed(() => [
+  { value: 'relevant', label: tr('scopeRelevant') },
+  { value: 'all', label: tr('scopeAll') },
+])
+const reasonOptions = computed(() => [
+  { value: '', label: tr('all') },
+  ...riskReasons.map(value => ({ value, label: tr('signals.' + value) })),
+])
 const tab = ref<Tab>('reviews')
 const open = ref(false)
 const items = ref<Row[]>([])
