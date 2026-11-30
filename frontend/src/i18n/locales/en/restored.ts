@@ -19,6 +19,10 @@ export default {
     errors: {
       CHECKIN_REVIEW_REJECTED: 'Another account has already claimed a check-in reward in this browser today. Your check-in review was declined and no reward was issued. Contact support to request another review.',
       CHECKIN_REVIEW_REQUIRED: 'Another account has already claimed a check-in reward in this browser today. Your reward is on hold. Please contact support for review.',
+      CHECKIN_INVITATION_IP_REVIEW_REQUIRED: 'This account shares its registration IP with its inviter. Your check-in reward is on hold. Contact support for review.',
+      CHECKIN_INVITATION_IP_REVIEW_REJECTED: 'This account shares its registration IP with its inviter. Review was declined and no reward was issued. Contact support to request another review.',
+      CHECKIN_SHARED_IP_REVIEW_REQUIRED: 'This account repeatedly shared a login or check-in IP with another account in the last 7 days, and that account has claimed today. Your reward is on hold. Contact support for review.',
+      CHECKIN_SHARED_IP_REVIEW_REJECTED: 'This account repeatedly shared a login or check-in IP with another account in the last 7 days, and that account has claimed today. Review was declined and no reward was issued. Contact support to request another review.',
       CHECKIN_BROWSER_COOKIE_REQUIRED: 'Allow cookies for this site and try checking in again.',
     },
     action: 'Check in',

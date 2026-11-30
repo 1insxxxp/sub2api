@@ -324,6 +324,8 @@ func prepareNonTransactionalMigration(ctx context.Context, db migrationConnectio
 		return dropInvalidIndexIfPresent(ctx, db, usageLogsUpstreamRequestIDIndex)
 	case usageLogsAPIKeyCostIndexMigration:
 		return dropInvalidIndexIfPresent(ctx, db, usageLogsAPIKeyCostIndex)
+	case "277_checkin_strict_activity_index_notx.sql":
+		return dropInvalidIndexIfPresent(ctx, db, "account_risk_activity_ip_time_idx")
 	default:
 		return nil
 	}

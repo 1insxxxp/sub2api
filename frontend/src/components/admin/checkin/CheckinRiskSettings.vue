@@ -8,8 +8,9 @@
     <fieldset :disabled="saving" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <label v-for="field in modeFields" :key="field">
         <span class="input-label">{{ tr(field) }}</span>
-        <Select v-model="settings[field]" :options="modeOptions" :aria-label="tr(field)" :searchable="false" :disabled="saving" />
+        <Select v-model="settings[field]" :options="field === 'checkin_mode' ? checkinModeOptions : modeOptions" :aria-label="tr(field)" :searchable="false" :disabled="saving" />
         <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">{{ tr(field + 'Hint') }}</span>
+        <span v-if="field === 'checkin_mode' && settings.checkin_mode === 'strict'" class="mt-1 block text-xs text-gray-500 dark:text-dark-400">{{ tr('strictHint') }}</span>
       </label>
       <label v-for="field in numberFields" :key="field.key">
         <span class="input-label">{{ tr(field.key) }}</span>
@@ -43,6 +44,7 @@ const modeOptions = computed(() => [
   { value: 'observe', label: tr('observe') },
   { value: 'enforce', label: tr('enforce') },
 ])
+const checkinModeOptions = computed(() => [...modeOptions.value, { value: 'strict', label: tr('strict') }])
 const numberFields = [
   { key: 'window_minutes', max: 1440 },
   { key: 'challenge_count', max: 10000 },

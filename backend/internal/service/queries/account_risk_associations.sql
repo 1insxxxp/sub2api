@@ -72,11 +72,15 @@ WITH active_users AS MATERIALIZED (
         SELECT 1 FROM user_affiliates aff
         WHERE (aff.user_id=p.a AND aff.inviter_id=p.b) OR (aff.user_id=p.b AND aff.inviter_id=p.a)
     ))) high_risk FROM aggregated_pairs p
+), review_peers AS (
+    SELECT r.*,CASE WHEN r.trigger_reason='browser' THEN COALESCE(r.related_user_id,c.user_id) ELSE r.related_user_id END peer_id
+    FROM checkin_browser_reviews r LEFT JOIN checkin_browser_claims c USING (checkin_date,browser_hash)
+    WHERE r.created_at >= $1
 ), reviews AS (
-    SELECT DISTINCT ON (LEAST(c.user_id,r.user_id),GREATEST(c.user_id,r.user_id))
-        LEAST(c.user_id,r.user_id) a,GREATEST(c.user_id,r.user_id) b,r.status
-    FROM checkin_browser_reviews r JOIN checkin_browser_claims c USING (checkin_date,browser_hash)
-    WHERE r.created_at >= $1 ORDER BY 1,2,r.created_at DESC,r.checkin_date DESC,r.browser_hash
+    SELECT DISTINCT ON (LEAST(peer_id,user_id),GREATEST(peer_id,user_id))
+        LEAST(peer_id,user_id) a,GREATEST(peer_id,user_id) b,status
+    FROM review_peers WHERE peer_id IS NOT NULL AND peer_id<>user_id
+    ORDER BY 1,2,created_at DESC,checkin_date DESC,browser_hash
 ), filtered AS MATERIALIZED (
     -- Keep the full candidate set compact. Evidence and display fields belong
     -- to the selected page, especially when many users share a proxy IP.

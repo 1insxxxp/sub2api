@@ -46,7 +46,7 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
         INSERT INTO user_affiliates VALUES (2,1,now());
         INSERT INTO user_checkins VALUES (1,5,now()),(2,3.5,now()),(1,10,now()-interval '91 days');`)
 	require.NoError(t, err)
-	for _, filename := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "274_registration_ip_risk.sql"} {
+	for _, filename := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "274_registration_ip_risk.sql", "276_checkin_strict_risk.sql"} {
 		data, err := os.ReadFile("../../migrations/" + filename)
 		require.NoError(t, err)
 		_, err = db.Exec(string(data))

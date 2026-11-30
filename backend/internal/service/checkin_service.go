@@ -445,8 +445,26 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 		balanceAfter       float64
 		reward             float64
 		reviewRequired     bool
+		reviewErr          error
 	)
 	err = s.withCheckinCampaignConfigReadTx(ctx, func(client *dbent.Client, txRepo SettingRepository) error {
+		mode := "observe"
+		if txRepo != nil {
+			stored, err := txRepo.GetValue(ctx, checkinModeKey)
+			if err != nil && !errors.Is(err, ErrSettingNotFound) {
+				return err
+			}
+			if err == nil {
+				mode = stored
+			}
+		}
+		// Serialize related accounts even when they check in from different IPs.
+		// Acquire these ordered locks before the account and browser locks.
+		if mode == "strict" && client.Driver().Dialect() == "postgres" {
+			if err := lockStrictCheckinRisk(ctx, client, userID, browser.IP, s.now()); err != nil {
+				return err
+			}
+		}
 		// Acquire the account lock before rechecking today's award. A concurrent
 		// winner on another browser must be returned as an idempotent success.
 		if browser.Hash != "" && client.Driver().Dialect() == "postgres" {
@@ -518,21 +536,12 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 				return checkinEligibilityError(*cfg)
 			}
 		}
-		mode := "observe"
-		if txRepo != nil {
-			stored, err := txRepo.GetValue(ctx, checkinModeKey)
-			if err != nil && !errors.Is(err, ErrSettingNotFound) {
-				return err
-			}
-			if err == nil {
-				mode = stored
-			}
-		}
-		if mode == "enforce" && (!browser.CookiePresent || browser.Hash == "") {
+		enforce := mode == "enforce" || mode == "strict"
+		if enforce && (!browser.CookiePresent || browser.Hash == "") {
 			return ErrCheckinBrowserCookieRequired
 		}
 		if browser.Hash != "" {
-			reviewRequired, configErr = claimCheckinBrowser(ctx, client, browser.Hash, checkinDate, userID, mode == "enforce")
+			reviewRequired, configErr = claimCheckinBrowser(ctx, client, browser.Hash, checkinDate, userID, enforce)
 			if configErr != nil {
 				return configErr
 			}
@@ -540,7 +549,21 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 			if err != nil {
 				return err
 			}
+			if mode == "strict" && !reviewRequired {
+				reviewRequired, configErr = claimStrictCheckin(ctx, client, browser.Hash, checkinDate, userID, browser.IP, s.now())
+				if configErr != nil {
+					return configErr
+				}
+				if reviewRequired {
+					// A held account has received no reward and cannot reserve the
+					// browser ahead of its inviter or another eligible account.
+					if _, err := client.ExecContext(ctx, `DELETE FROM checkin_browser_claims WHERE browser_hash=$1 AND checkin_date=$2 AND user_id=$3`, browser.Hash, checkinDate, userID); err != nil {
+						return err
+					}
+				}
+			}
 			if reviewRequired {
+				reviewErr = checkinReviewError(ctx, client, userID, checkinDate, false)
 				return nil
 			}
 		}
@@ -644,7 +667,7 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 		return nil, err
 	}
 	if reviewRequired {
-		return nil, ErrCheckinReviewRequired
+		return nil, reviewErr
 	}
 	s.invalidateBalanceCaches(ctx, userID)
 

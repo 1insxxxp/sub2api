@@ -62,7 +62,7 @@
         </div>
         <div v-if="loadError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ loadError }}</div>
         <DataTable v-else :columns="columns" :data="items" :loading="loading" :row-key="rowKey"
-                   :mobile-layout="{ title: tab === 'associations' ? 'account_pair' : tab === 'whitelist' ? 'email' : 'user_email', subtitle: tab === 'reviews' ? 'owner_email' : undefined, status: 'status', summary: ['signals', 'checkin_date', 'reason'] }">
+                   :mobile-layout="{ title: tab === 'associations' ? 'account_pair' : tab === 'whitelist' ? 'email' : 'user_email', subtitle: tab === 'reviews' ? 'owner_email' : undefined, status: 'status', summary: ['signals', 'trigger_reason', 'checkin_date', 'reason'] }">
           <template #cell-account_pair="{ row }">
             <div class="flex flex-col items-start gap-1">
               <button v-for="email in [row.user_email, row.related_email]" :key="email" type="button" data-test="risk-focus-email"
@@ -70,6 +70,7 @@
             </div>
           </template>
           <template #cell-status="{ value }">{{ tr('statuses.' + value) }}</template>
+          <template #cell-trigger_reason="{ value }">{{ tr('reviewReasons.' + (value || 'browser')) }}</template>
           <template #cell-created_at="{ value }">{{ formatDateTime(value) || value }}</template>
           <template #cell-signals="{ row }">
             <strong v-if="row.high_risk" class="block text-amber-700 dark:text-amber-300">{{ tr('highRisk') }}</strong>
@@ -174,7 +175,7 @@ const loading = ref(false)
 const loadError = ref('')
 let generation = 0
 const columnKeys = {
-  reviews: ['user_email', 'owner_email', 'checkin_date', 'created_at', 'status', 'actions'],
+  reviews: ['user_email', 'owner_email', 'trigger_reason', 'checkin_date', 'created_at', 'status', 'actions'],
   associations: ['account_pair', 'signals', 'inviter_email', 'first_seen_at', 'last_seen_at', 'activity', 'status'],
   whitelist: ['email', 'reason', 'created_at', 'actions'],
 }

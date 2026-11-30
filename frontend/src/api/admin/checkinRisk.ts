@@ -10,7 +10,7 @@ export type ReviewStatus = 'observed' | 'pending' | 'approved' | 'rejected'
 export type RiskMode = 'observe' | 'enforce'
 
 export interface RiskSettings {
-  checkin_mode: RiskMode
+  checkin_mode: RiskMode | 'strict'
   registration_mode: RiskMode
   window_minutes: number
   challenge_count: number
@@ -24,6 +24,7 @@ export interface RiskReview {
   user_id: number
   user_email: string
   owner_email: string
+  trigger_reason: 'browser' | 'invitation_registration_ip' | 'repeated_ip'
   browser_hash: string
   checkin_date: string
   status: ReviewStatus

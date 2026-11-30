@@ -16,6 +16,10 @@ export default {
     errors: {
       CHECKIN_REVIEW_REJECTED: '当前浏览器今天已有其他账号领取签到奖励，本次签到审核未通过，奖励未发放，如有疑问请联系客服复核。',
       CHECKIN_REVIEW_REQUIRED: '当前浏览器今天已有其他账号领取签到奖励，本次奖励暂未发放，请联系客服审核。',
+      CHECKIN_INVITATION_IP_REVIEW_REQUIRED: '当前账号与邀请人使用相同注册IP，已触发签到防刷审核，本次奖励暂未发放，请联系客服审核。',
+      CHECKIN_INVITATION_IP_REVIEW_REJECTED: '当前账号与邀请人使用相同注册IP，本次签到审核未通过，奖励未发放，如有疑问请联系客服复核。',
+      CHECKIN_SHARED_IP_REVIEW_REQUIRED: '近7天内当前账号与其他账号持续共用登录或签到IP，且关联账号今天已领取奖励，本次奖励暂未发放，请联系客服审核。',
+      CHECKIN_SHARED_IP_REVIEW_REJECTED: '近7天内当前账号与其他账号持续共用登录或签到IP，且关联账号今天已领取奖励，本次签到审核未通过，奖励未发放，如有疑问请联系客服复核。',
       CHECKIN_BROWSER_COOKIE_REQUIRED: '请允许本站使用 Cookie 后重试签到。',
     },
     action: '签到',

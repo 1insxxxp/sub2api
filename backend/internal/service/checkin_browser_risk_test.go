@@ -18,7 +18,7 @@ func TestCheckinBrowserRiskClaimsAndReview(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	_, err = db.Exec(`CREATE TABLE checkin_browser_claims (browser_hash TEXT, checkin_date TEXT, user_id BIGINT, PRIMARY KEY(browser_hash, checkin_date));
-		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, PRIMARY KEY(user_id, browser_hash, checkin_date));
+		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT, PRIMARY KEY(user_id, browser_hash, checkin_date));
 		CREATE TABLE checkin_browser_whitelist (user_id BIGINT PRIMARY KEY);`)
 	require.NoError(t, err)
 	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.SQLite, db)))
@@ -40,6 +40,11 @@ func TestCheckinBrowserRiskClaimsAndReview(t *testing.T) {
 	require.False(t, blocked)
 	require.NoError(t, db.QueryRow("SELECT status FROM checkin_browser_reviews WHERE user_id=4").Scan(&status))
 	require.Equal(t, "observed", status)
+	blocked, err = claimCheckinBrowser(ctx, client, "browser", "2026-11-26", 4, true)
+	require.NoError(t, err)
+	require.True(t, blocked)
+	require.NoError(t, db.QueryRow("SELECT status FROM checkin_browser_reviews WHERE user_id=4").Scan(&status))
+	require.Equal(t, "pending", status)
 	_, err = db.Exec(`UPDATE checkin_browser_reviews SET status='approved' WHERE user_id=2`)
 	require.NoError(t, err)
 	blocked, err = claimCheckinBrowser(ctx, client, "browser", "2026-11-26", 2, true)
@@ -91,7 +96,7 @@ func TestRejectedBrowserReviewCanBeReconsidered(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	_, err = db.Exec(`CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, reviewed_at TIMESTAMP, reviewed_by BIGINT, reason TEXT);
+	_, err = db.Exec(`CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, reviewed_at TIMESTAMP, reviewed_by BIGINT, reason TEXT, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT);
  CREATE TABLE checkin_browser_audit (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, action TEXT, actor_id BIGINT, reason TEXT);
  CREATE TABLE checkin_browser_whitelist (user_id BIGINT);
  INSERT INTO checkin_browser_reviews (user_id,browser_hash,checkin_date,status) VALUES (2,'b','2026-11-26','pending')`)
@@ -115,10 +120,10 @@ func TestListCheckinBrowserReviewsShowsEmails(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	_, err = db.Exec(`CREATE TABLE users (id BIGINT PRIMARY KEY, email TEXT);
 		CREATE TABLE checkin_browser_claims (browser_hash TEXT, checkin_date TEXT, user_id BIGINT);
-		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, created_at TIMESTAMP);
+		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, created_at TIMESTAMP, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT);
 		INSERT INTO users VALUES (1, 'first@example.com'), (2, 'second@example.com');
 		INSERT INTO checkin_browser_claims VALUES ('browser', '2026-11-26', 1);
-		INSERT INTO checkin_browser_reviews VALUES (2, 'browser', '2026-11-26', 'pending', '2026-11-26 08:00:00');`)
+		INSERT INTO checkin_browser_reviews (user_id,browser_hash,checkin_date,status,created_at) VALUES (2, 'browser', '2026-11-26', 'pending', '2026-11-26 08:00:00');`)
 	require.NoError(t, err)
 	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.SQLite, db)))
 	svc := NewCheckinService(client, nil, nil)

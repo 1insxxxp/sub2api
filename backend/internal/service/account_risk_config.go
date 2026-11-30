@@ -28,7 +28,7 @@ type AccountRiskConfig struct {
 
 func (cfg AccountRiskConfig) validate() error {
 	validMode := func(mode string) bool { return mode == "observe" || mode == "enforce" }
-	if !validMode(cfg.CheckinMode) || !validMode(cfg.RegistrationMode) ||
+	if (!validMode(cfg.CheckinMode) && cfg.CheckinMode != "strict") || !validMode(cfg.RegistrationMode) ||
 		cfg.WindowMinutes < 1 || cfg.WindowMinutes > 1440 ||
 		cfg.ChallengeCount < 1 || cfg.CooldownCount <= cfg.ChallengeCount || cfg.CooldownCount > 10000 ||
 		cfg.CooldownMinutes < 1 || cfg.CooldownMinutes > 10080 {

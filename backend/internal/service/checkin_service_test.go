@@ -31,7 +31,7 @@ func TestCheckinWithBrowserReviewDoesNotCreditBalance(t *testing.T) {
 	ctx := context.Background()
 	client := newCheckinServiceTestClient(t)
 	_, err := client.ExecContext(ctx, `CREATE TABLE account_risk_events (user_id BIGINT,event_type TEXT,browser_hash TEXT,ip_address TEXT,user_agent TEXT); CREATE TABLE checkin_browser_claims (browser_hash TEXT, checkin_date TEXT, user_id BIGINT, PRIMARY KEY(browser_hash, checkin_date));
-		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, PRIMARY KEY(user_id, browser_hash, checkin_date));
+		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT, PRIMARY KEY(user_id, browser_hash, checkin_date));
 		CREATE TABLE checkin_browser_whitelist (user_id BIGINT PRIMARY KEY);`)
 	require.NoError(t, err)
 	repo := newCheckinSettingRepoStub()
@@ -74,6 +74,20 @@ func TestCheckinRequiresExistingBrowserCookieInEnforcementMode(t *testing.T) {
 	updated, err := client.User.Get(ctx, user.ID)
 	require.NoError(t, err)
 	require.Zero(t, updated.Balance)
+}
+
+func TestCheckinRequiresExistingBrowserCookieInStrictMode(t *testing.T) {
+	ctx := context.Background()
+	client := newCheckinServiceTestClient(t)
+	repo := newCheckinSettingRepoStub()
+	svc := NewCheckinService(client, nil, nil)
+	svc.SetSettingRepository(repo)
+	configureCheckinCampaignAwardBaseline(t, ctx, svc)
+	repo.values[checkinModeKey] = "strict"
+	u := createCheckinTestUser(t, ctx, client, "strict-cookie@example.com", 0)
+	createCheckinUsage(t, ctx, client, u.ID, 5, 5)
+	_, err := svc.CheckinWithBrowser(ctx, u.ID, CheckinBrowser{Hash: "new-browser"})
+	require.ErrorIs(t, err, ErrCheckinBrowserCookieRequired)
 }
 
 func newCheckinServiceTestClient(t *testing.T) *dbent.Client {

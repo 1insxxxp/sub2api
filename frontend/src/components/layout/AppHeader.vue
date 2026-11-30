@@ -958,7 +958,9 @@ async function handleCheckin() {
     await authStore.refreshUser()
   } catch (error) {
     const reason = extractApiErrorCode(error)
-    if (reason === 'CHECKIN_BROWSER_COOKIE_REQUIRED' || reason === 'CHECKIN_REVIEW_REQUIRED' || reason === 'CHECKIN_REVIEW_REJECTED') {
+    if (reason && ['CHECKIN_BROWSER_COOKIE_REQUIRED', 'CHECKIN_REVIEW_REQUIRED', 'CHECKIN_REVIEW_REJECTED',
+      'CHECKIN_INVITATION_IP_REVIEW_REQUIRED', 'CHECKIN_INVITATION_IP_REVIEW_REJECTED',
+      'CHECKIN_SHARED_IP_REVIEW_REQUIRED', 'CHECKIN_SHARED_IP_REVIEW_REJECTED'].includes(reason)) {
       appStore.showError(t(`checkin.errors.${reason}`))
     } else {
       appStore.showError(extractApiErrorMessage(error, t('checkin.failed')))

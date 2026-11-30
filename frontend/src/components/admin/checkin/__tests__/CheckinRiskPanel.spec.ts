@@ -148,4 +148,21 @@ describe('check-in risk management', () => {
     await flushPromises()
     expect(saveConfig).toHaveBeenCalledWith({ ...settings, checkin_mode: 'enforce' })
   })
+  it('offers strict review for check-in only and saves it without changing registration', async () => {
+    config.mockResolvedValue(settings)
+    saveConfig.mockResolvedValue({ ...settings, checkin_mode: 'strict' })
+    const wrapper = mountPanel()
+    await wrapper.get('[data-test="risk-open"]').trigger('click')
+    await wrapper.get('[data-test="risk-settings"]').trigger('click')
+    await flushPromises()
+    const modes = wrapper.findAllComponents(Select)
+    const checkin = modes.find(component => component.props('ariaLabel') === 'admin.checkinRisk.checkin_mode')!
+    const registration = modes.find(component => component.props('ariaLabel') === 'admin.checkinRisk.registration_mode')!
+    expect(checkin.props('options')).toContainEqual({ value: 'strict', label: 'admin.checkinRisk.strict' })
+    expect(registration.props('options')).not.toContainEqual(expect.objectContaining({ value: 'strict' }))
+    checkin.vm.$emit('update:modelValue', 'strict')
+    await wrapper.get('[data-test="risk-settings-form"]').trigger('submit')
+    await flushPromises()
+    expect(saveConfig).toHaveBeenCalledWith({ ...settings, checkin_mode: 'strict' })
+  })
 })

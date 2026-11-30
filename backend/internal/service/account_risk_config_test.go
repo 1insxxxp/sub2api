@@ -25,3 +25,19 @@ func TestAccountRiskConfigDefaultsAndUpdates(t *testing.T) {
 	got.CooldownCount = 1
 	require.Error(t, svc.UpdateAccountRiskConfig(ctx, got))
 }
+
+func TestAccountRiskStrictModeOnlyAppliesToCheckin(t *testing.T) {
+	ctx := context.Background()
+	repo := newCheckinSettingRepoStub()
+	cfg, err := ReadAccountRiskConfig(ctx, repo)
+	require.NoError(t, err)
+	svc := NewCheckinService(nil, nil, nil)
+	svc.SetSettingRepository(repo)
+	cfg.CheckinMode = "strict"
+	require.NoError(t, svc.UpdateAccountRiskConfig(ctx, cfg))
+	stored, err := ReadAccountRiskConfig(ctx, repo)
+	require.NoError(t, err)
+	require.Equal(t, cfg, stored)
+	cfg.RegistrationMode = "strict"
+	require.Error(t, svc.UpdateAccountRiskConfig(ctx, cfg))
+}

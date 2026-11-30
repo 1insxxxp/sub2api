@@ -12,13 +12,14 @@ import (
 var errCheckinBrowserReviewConflict = infraerrors.Conflict("CHECKIN_BROWSER_REVIEW_CONFLICT", "review status has changed")
 
 type CheckinBrowserReview struct {
-	UserID      int64     `json:"user_id"`
-	UserEmail   string    `json:"user_email"`
-	OwnerEmail  string    `json:"owner_email"`
-	BrowserHash string    `json:"browser_hash"`
-	CheckinDate string    `json:"checkin_date"`
-	Status      string    `json:"status"`
-	CreatedAt   time.Time `json:"created_at"`
+	UserID        int64     `json:"user_id"`
+	UserEmail     string    `json:"user_email"`
+	OwnerEmail    string    `json:"owner_email"`
+	TriggerReason string    `json:"trigger_reason"`
+	BrowserHash   string    `json:"browser_hash"`
+	CheckinDate   string    `json:"checkin_date"`
+	Status        string    `json:"status"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 func (s *CheckinService) ListCheckinBrowserReviews(ctx context.Context, page, pageSize int, search, status, date string) ([]CheckinBrowserReview, int64, error) {
@@ -32,7 +33,7 @@ func (s *CheckinService) ListCheckinBrowserReviews(ctx context.Context, page, pa
 		return nil, 0, infraerrors.BadRequest("CHECKIN_BROWSER_REVIEW_INVALID_STATUS", "invalid review status")
 	}
 	search = "%" + strings.ToLower(strings.TrimSpace(search)) + "%"
-	filter := ` FROM checkin_browser_reviews r JOIN users u ON u.id=r.user_id JOIN checkin_browser_claims c ON c.browser_hash=r.browser_hash AND c.checkin_date=r.checkin_date JOIN users owner ON owner.id=c.user_id WHERE ($1='' OR r.status=$1) AND ($3='' OR r.checkin_date=$3) AND (LOWER(u.email) LIKE $2 OR LOWER(owner.email) LIKE $2)`
+	filter := ` FROM checkin_browser_reviews r JOIN users u ON u.id=r.user_id LEFT JOIN checkin_browser_claims c ON c.browser_hash=r.browser_hash AND c.checkin_date=r.checkin_date LEFT JOIN users owner ON owner.id=CASE WHEN r.trigger_reason='browser' THEN COALESCE(r.related_user_id,c.user_id) ELSE r.related_user_id END WHERE ($1='' OR r.status=$1) AND ($3='' OR r.checkin_date=$3) AND (LOWER(u.email) LIKE $2 OR LOWER(owner.email) LIKE $2)`
 	rows, err := s.entClient.QueryContext(ctx, `SELECT COUNT(*)`+filter, status, search, date)
 	if err != nil {
 		return nil, 0, err
@@ -42,7 +43,7 @@ func (s *CheckinService) ListCheckinBrowserReviews(ctx context.Context, page, pa
 	if err != nil {
 		return nil, 0, err
 	}
-	rows, err = s.entClient.QueryContext(ctx, `SELECT r.user_id, u.email, owner.email, r.browser_hash, r.checkin_date, r.status, r.created_at`+filter+` ORDER BY r.created_at DESC, r.user_id DESC, r.browser_hash LIMIT $4 OFFSET $5`, status, search, date, pageSize, (page-1)*pageSize)
+	rows, err = s.entClient.QueryContext(ctx, `SELECT r.user_id, u.email, COALESCE(owner.email,''), r.trigger_reason, r.browser_hash, r.checkin_date, r.status, r.created_at`+filter+` ORDER BY r.created_at DESC, r.user_id DESC, r.browser_hash LIMIT $4 OFFSET $5`, status, search, date, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -50,7 +51,7 @@ func (s *CheckinService) ListCheckinBrowserReviews(ctx context.Context, page, pa
 	items := make([]CheckinBrowserReview, 0)
 	for rows.Next() {
 		var item CheckinBrowserReview
-		if err := rows.Scan(&item.UserID, &item.UserEmail, &item.OwnerEmail, &item.BrowserHash, &item.CheckinDate, &item.Status, &item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.UserID, &item.UserEmail, &item.OwnerEmail, &item.TriggerReason, &item.BrowserHash, &item.CheckinDate, &item.Status, &item.CreatedAt); err != nil {
 			return nil, 0, err
 		}
 		items = append(items, item)
@@ -103,7 +104,7 @@ func claimCheckinBrowser(ctx context.Context, client *dbent.Client, browserHash,
 		return false, err
 	}
 	if enforce && rejected && !whitelisted && !approved {
-		return false, ErrCheckinReviewRejected
+		return false, checkinReviewError(ctx, client, userID, date, true)
 	}
 	if enforce && held && !whitelisted && !approved {
 		return true, nil
@@ -132,6 +133,6 @@ func claimCheckinBrowser(ctx context.Context, client *dbent.Client, browserHash,
 	if enforce {
 		status = "pending"
 	}
-	_, err = client.ExecContext(ctx, `INSERT INTO checkin_browser_reviews (user_id,browser_hash,checkin_date,status) VALUES ($1,$2,$3,$4) ON CONFLICT(user_id,browser_hash,checkin_date) DO NOTHING`, userID, browserHash, date, status)
+	err = saveCheckinRiskReview(ctx, client, userID, browserHash, date, status, "browser", owner)
 	return enforce, err
 }
