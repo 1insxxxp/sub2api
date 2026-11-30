@@ -1250,7 +1250,7 @@ func (s *GeminiMessagesCompatService) writeGeminiChatCompletionsMappedError(
 			errType = mapped.Type
 		}
 		if mapped.Message != "" {
-			errMsg = mapped.Message
+			errMsg = PublicUpstreamMessage(mapped.Message)
 		}
 		if mapped.StatusCode > 0 {
 			statusCode = mapped.StatusCode
@@ -1268,7 +1268,7 @@ func (s *GeminiMessagesCompatService) writeGeminiChatCompletionsMappedError(
 		// 400 是确定性的请求错误：回传上游 message（已脱敏），客户端据此定位非法字段。
 		if errMsg == "Upstream request failed" {
 			if upstreamMsg != "" {
-				errMsg = upstreamMsg
+				errMsg = PublicUpstreamMessage(upstreamMsg)
 			} else {
 				errMsg = "Invalid request"
 			}
@@ -1300,7 +1300,7 @@ func (s *GeminiMessagesCompatService) writeGeminiChatCompletionsMappedError(
 	}
 
 	if upstreamMsg != "" && errMsg == "Upstream request failed" {
-		errMsg = upstreamMsg
+		errMsg = PublicUpstreamMessage(upstreamMsg)
 	}
 	return s.writeChatCompletionsError(c, statusCode, errType, errMsg)
 }

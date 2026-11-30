@@ -2159,15 +2159,16 @@ func (s *GeminiMessagesCompatService) writeGeminiNativeUpstreamError(c *gin.Cont
 	// Use the common recorder so all native Gemini errors share the same
 	// sanitized ops metadata and request-scoped error classification.
 	upstreamMsg := s.recordGeminiNativeUpstreamError(c, account, resp.StatusCode, sanitizedBody, requestID)
+	publicBody := publicUpstreamBody(sanitizedBody)
 
 	contentType := resp.Header.Get("Content-Type")
 	if contentType == "" {
 		contentType = "application/json"
 	}
 	MarkResponseCommitted(c)
-	var streamPayload any = json.RawMessage(sanitizedBody)
-	if !json.Valid(sanitizedBody) {
-		message := upstreamMsg
+	var streamPayload any = json.RawMessage(publicBody)
+	if !json.Valid(publicBody) {
+		message := strings.TrimSpace(string(publicBody))
 		if message == "" {
 			message = http.StatusText(resp.StatusCode)
 		}
@@ -2177,7 +2178,7 @@ func (s *GeminiMessagesCompatService) writeGeminiNativeUpstreamError(c *gin.Cont
 		}}
 	}
 	if !writeGeminiSSEErrorIfStarted(c, "", streamPayload) {
-		c.Data(resp.StatusCode, contentType, publicUpstreamBody(sanitizedBody))
+		c.Data(resp.StatusCode, contentType, publicBody)
 	}
 	if upstreamMsg == "" {
 		return fmt.Errorf("gemini upstream error: %d", resp.StatusCode)

@@ -32,7 +32,7 @@ type customGroupCandidateGroupRepoStub struct{ service.GroupRepository }
 func (customGroupCandidateGroupRepoStub) ListActive(context.Context) ([]service.Group, error) {
 	return []service.Group{{
 		ID: 11, Name: "Empty source", Platform: service.PlatformAnthropic, Status: service.StatusActive,
-		Description:              "Public source description",
+		Description:               "Public source description",
 		ModelRouting:              map[string][]int64{"model": {90001}},
 		CodexModelsManifestConfig: service.GroupCodexModelsManifestConfig{Enabled: true, AccountIDs: []int64{90002}},
 		ProfitMinMargin:           .37, DuplicateOperationID: "synthetic-private-operation",

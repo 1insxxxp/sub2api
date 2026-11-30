@@ -8,6 +8,7 @@ import (
 
 var publicErrorWord = regexp.MustCompile(`[A-Za-z0-9_]+|[^\x00-\x7f]+`)
 var publicErrorContent = regexp.MustCompile(`[A-Za-z0-9]`)
+var publicErrorReasonCode = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 var publicBrand = regexp.MustCompile(`(?i)\b(?:sixai|ai|api|openai|anthropic|claude|gemini|google|aws|amazon|bedrock|azure|microsoft|cloudflare|deepseek|grok|xai|openrouter)\b`)
 
 // Keep diagnostic vocabulary rather than guessing whether an unfamiliar name is a vendor.
@@ -30,7 +31,9 @@ var publicErrorVocabulary = func() map[string]bool {
 	encrypted decrypted verified verification could range reduce length characters bytes processing instructions
 	format empty parsing parse syntax header headers http https json read write eof limit_exceeded
 		maximum context_length_exceeded max_output_tokens payload size version policy violation usage
-		isn't couldn't don't won't isn't exist exists did does respond time delivery trace credentials`)
+		isn't couldn't don't won't isn't exist exists did does respond time delivery trace credentials
+		requested inspect gpt endpoint html executor history original reasoning mode our servers currently
+		role roles high risk activity flagged parsed filtering`)
 	m := make(map[string]bool, len(words))
 	for _, w := range words {
 		m[w] = true
@@ -56,6 +59,9 @@ func PublicUpstreamMessage(raw string) string {
 
 // Filter prose inside structured errors without rewriting machine-readable codes and paths.
 func publicUpstreamBody(safe []byte) []byte {
+	if len(strings.TrimSpace(string(safe))) == 0 {
+		return safe
+	}
 	var value any
 	if json.Unmarshal(safe, &value) != nil {
 		return []byte(PublicUpstreamMessage(string(safe)))
@@ -69,6 +75,9 @@ func publicUpstreamBody(safe []byte) []byte {
 				if s, ok := child.(string); ok {
 					switch strings.ToLower(k) {
 					case "error", "message", "detail", "details", "description", "error_description", "reason":
+						if strings.EqualFold(k, "reason") && publicErrorReasonCode.MatchString(s) {
+							continue
+						}
 						if cleaned := PublicUpstreamMessage(s); cleaned != s {
 							item[k] = cleaned
 							changed = true

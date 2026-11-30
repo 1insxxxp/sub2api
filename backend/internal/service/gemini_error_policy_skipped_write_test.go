@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/gin-gonic/gin"
@@ -26,7 +27,7 @@ import (
 
 const (
 	geminiSkippedTestUpstreamMsg = "antigravity executor: invalid Gemini function call history"
-	geminiSkippedTestPublicMsg   = "error executor: invalid Gemini function call history"
+	geminiSkippedTestPublicMsg   = "error executor: invalid error function call history"
 )
 
 func geminiSkippedTestUpstreamBody() string {
@@ -99,6 +100,34 @@ func TestGeminiForwardNative_PoolModeSkipped400PreservesStatusAndRedactsChannel(
 	require.Equal(t, http.StatusBadRequest, rec.Code, "状态码应保真为上游 400")
 	require.JSONEq(t, `{"error":{"code":null,"message":"`+geminiSkippedTestPublicMsg+`","param":"","type":"invalid_request_error"}}`, rec.Body.String())
 	require.NotContains(t, rec.Body.String(), "antigravity")
+}
+
+func TestGeminiNativeUpstreamErrorAfterHeartbeatFiltersPublicMessage(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, body := range []string{
+		`{"error":{"code":400,"message":"sixai API request failed"}}`,
+		"sixai API request failed",
+	} {
+		t.Run(body, func(t *testing.T) {
+			c, rec := newGeminiNativeTestContext(t)
+			stop := startModelFirstOutputKeepalive(c, time.Hour)
+			defer stop()
+			require.True(t, modelFirstOutputKeepaliveStateFromContext(c).active.beat())
+			svc := &GeminiMessagesCompatService{cfg: &config.Config{}}
+			err := svc.writeGeminiNativeUpstreamError(c, geminiPoolModeAPIKeyAccount(),
+				&http.Response{StatusCode: http.StatusBadRequest, Header: make(http.Header)}, []byte(body), "request-test", false)
+			require.Error(t, err)
+			require.Equal(t, http.StatusOK, rec.Code)
+			payload := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(rec.Body.String(), ": keepalive\n\n"), "data: "))
+			var got struct {
+				Error struct {
+					Message string `json:"message"`
+				} `json:"error"`
+			}
+			require.NoError(t, json.Unmarshal([]byte(payload), &got))
+			require.Equal(t, "error error request failed", got.Error.Message)
+		})
+	}
 }
 
 func TestGeminiForwardNative_PoolModeSkipped503Failover(t *testing.T) {
