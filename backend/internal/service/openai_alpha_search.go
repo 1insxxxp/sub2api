@@ -125,7 +125,7 @@ func (s *OpenAIGatewayService) ForwardAlphaSearch(ctx context.Context, c *gin.Co
 		contentType = "application/json"
 	}
 	if resp.StatusCode >= http.StatusBadRequest {
-		respBody = sanitizeUpstreamErrorBody(respBody)
+		respBody = publicUpstreamBody(sanitizeUpstreamErrorBody(respBody))
 	}
 	c.Data(resp.StatusCode, contentType, respBody)
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
@@ -204,7 +204,7 @@ func (s *OpenAIGatewayService) forwardAlphaSearchViaResponsesWebSearch(
 		if contentType == "" {
 			contentType = "application/json"
 		}
-		c.Data(resp.StatusCode, contentType, sanitizeUpstreamErrorBody(respBody))
+		c.Data(resp.StatusCode, contentType, publicUpstreamBody(sanitizeUpstreamErrorBody(respBody)))
 		return nil, nil
 	}
 

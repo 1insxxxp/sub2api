@@ -2177,7 +2177,7 @@ func (s *GeminiMessagesCompatService) writeGeminiNativeUpstreamError(c *gin.Cont
 		}}
 	}
 	if !writeGeminiSSEErrorIfStarted(c, "", streamPayload) {
-		c.Data(resp.StatusCode, contentType, sanitizedBody)
+		c.Data(resp.StatusCode, contentType, publicUpstreamBody(sanitizedBody))
 	}
 	if upstreamMsg == "" {
 		return fmt.Errorf("gemini upstream error: %d", resp.StatusCode)
@@ -2322,7 +2322,7 @@ func (s *GeminiMessagesCompatService) writeGeminiMappedError(c *gin.Context, acc
 	if mapped := mapGeminiErrorBodyToClaudeError(body); mapped != nil {
 		errType = mapped.Type
 		if mapped.Message != "" {
-			errMsg = mapped.Message
+			errMsg = PublicUpstreamMessage(mapped.Message)
 		}
 		if mapped.StatusCode > 0 {
 			statusCode = mapped.StatusCode
@@ -2339,7 +2339,7 @@ func (s *GeminiMessagesCompatService) writeGeminiMappedError(c *gin.Context, acc
 		}
 		// 400 是确定性的请求错误：回传上游 message（已脱敏），客户端据此定位非法字段。
 		if errMsg == "" {
-			errMsg = upstreamMsg
+			errMsg = PublicUpstreamMessage(upstreamMsg)
 		}
 		if errMsg == "" {
 			errMsg = "Invalid request"

@@ -503,7 +503,7 @@ func (s *GatewayService) handleErrorResponse(ctx context.Context, resp *http.Res
 			}
 			writeGatewayErrorResponse(c, http.StatusBadRequest, errType, message)
 		} else {
-			c.Data(http.StatusBadRequest, "application/json", sanitizedBody)
+			c.Data(http.StatusBadRequest, "application/json", publicUpstreamBody(sanitizedBody))
 		}
 		summary := upstreamMsg
 		if summary == "" {
@@ -534,7 +534,7 @@ func (s *GatewayService) handleErrorResponse(ctx context.Context, resp *http.Res
 		if account.IsBedrock() && isBedrockContentFilterError(resp.StatusCode, body) && upstreamMsg != "" {
 			statusCode = http.StatusBadRequest
 			errType = "invalid_request_error"
-			errMsg = upstreamMsg
+			errMsg = PublicUpstreamMessage(upstreamMsg)
 			break
 		}
 		statusCode = http.StatusBadGateway

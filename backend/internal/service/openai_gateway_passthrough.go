@@ -1004,6 +1004,9 @@ func writeOpenAIPassthroughStructuredErrorEnvelope(
 		errorPayload["param"] = param
 	}
 	message := sanitizeOpenAIPassthroughClientErrorText(account, upstreamMsg)
+	if message != "" {
+		message = PublicUpstreamMessage(message)
+	}
 	if message == "" {
 		message = fallbackMessage
 	}

@@ -1,0 +1,97 @@
+package service
+
+import (
+	"encoding/json"
+	"regexp"
+	"strings"
+)
+
+var publicErrorWord = regexp.MustCompile(`[A-Za-z0-9_]+|[^\x00-\x7f]+`)
+var publicErrorContent = regexp.MustCompile(`[A-Za-z0-9]`)
+var publicBrand = regexp.MustCompile(`(?i)\b(?:sixai|ai|api|openai|anthropic|claude|gemini|google|aws|amazon|bedrock|azure|microsoft|cloudflare|deepseek|grok|xai|openrouter)\b`)
+
+// Keep diagnostic vocabulary rather than guessing whether an unfamiliar name is a vendor.
+var publicErrorVocabulary = func() map[string]bool {
+	words := strings.Fields(`a an the is are was were be been has have had for to of on in from at by with without
+		and or but if not no any all only this that it your you must should may can cannot could does do did
+		error errors request requests response responses failed failure invalid valid unavailable available
+		rejected blocked denied forbidden unauthorized unauthenticated authentication authorization permission
+		access account accounts balance credits insufficient quota exhausted depleted exceeded limit limits
+		rate limited retry after later please try again too many large long short slow temporarily temporary
+		timeout timed out connection disconnected reset closed network server service internal upstream url
+		resource resources found unknown unsupported supported required missing malformed value field fields
+		parameter parameters argument arguments schema input output token tokens max_tokens budget_tokens
+		thinking context window length maximum minimum exceed exceeds capacity model stream streaming
+		interrupted incomplete overloaded busy exhausted seconds second minutes minute message messages
+		content body type code status key id request_id redacted email invalid_request_error input_tokens
+		output_tokens tool tools function call calls number expected provided allowed configured bad
+		must contain greater less than equal integer string array object null true false supported
+	previous adjust automation_update got none temperature prompt parameters incorrect reached disabled deactivated cyber security
+	encrypted decrypted verified verification could range reduce length characters bytes processing instructions
+	format empty parsing parse syntax header headers http https json read write eof limit_exceeded
+		maximum context_length_exceeded max_output_tokens payload size version policy violation usage
+		isn't couldn't don't won't isn't exist exists did does respond time delivery trace credentials`)
+	m := make(map[string]bool, len(words))
+	for _, w := range words {
+		m[w] = true
+	}
+	return m
+}()
+
+// PublicUpstreamMessage is for provider prose, not protocol codes, rule matching or local copy.
+func PublicUpstreamMessage(raw string) string {
+	msg := publicBrand.ReplaceAllString(sanitizeUpstreamErrorMessage(raw), "error")
+	msg = publicErrorWord.ReplaceAllStringFunc(msg, func(word string) string {
+		if publicErrorVocabulary[strings.ToLower(word)] || strings.Trim(word, "0123456789") == "" {
+			return word
+		}
+		return " "
+	})
+	msg = strings.Join(strings.Fields(msg), " ")
+	if !publicErrorContent.MatchString(msg) {
+		return "error"
+	}
+	return msg
+}
+
+// Filter prose inside structured errors without rewriting machine-readable codes and paths.
+func publicUpstreamBody(safe []byte) []byte {
+	var value any
+	if json.Unmarshal(safe, &value) != nil {
+		return []byte(PublicUpstreamMessage(string(safe)))
+	}
+	var visit func(any) bool
+	visit = func(v any) bool {
+		changed := false
+		switch item := v.(type) {
+		case map[string]any:
+			for k, child := range item {
+				if s, ok := child.(string); ok {
+					switch strings.ToLower(k) {
+					case "error", "message", "detail", "details", "description", "error_description", "reason":
+						if cleaned := PublicUpstreamMessage(s); cleaned != s {
+							item[k] = cleaned
+							changed = true
+						}
+					}
+				} else if visit(child) {
+					changed = true
+				}
+			}
+		case []any:
+			for _, child := range item {
+				if visit(child) {
+					changed = true
+				}
+			}
+		}
+		return changed
+	}
+	if s, ok := value.(string); ok {
+		value = PublicUpstreamMessage(s)
+	} else if !visit(value) {
+		return safe
+	}
+	out, _ := json.Marshal(value)
+	return out
+}
