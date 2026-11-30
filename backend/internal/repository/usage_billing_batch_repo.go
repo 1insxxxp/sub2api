@@ -376,10 +376,10 @@ func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64
 		return nil
 	}
 
-	var newBalance, giftUsed decimal.Decimal
+	var newBalance, giftUsed, principal decimal.Decimal
 	err := tx.QueryRowContext(ctx, `
 		WITH wallet AS (
-			SELECT id, balance,
+			SELECT id, balance, online_principal,
 				CASE WHEN gift_balance IS NULL OR gift_balance::text = 'NaN' OR gift_balance < 0
 					THEN 0 ELSE gift_balance END AS old_gift_balance
 			FROM users WHERE id = $2 AND deleted_at IS NULL
@@ -389,10 +389,10 @@ func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64
 			SET balance = wallet.balance - $1,
 				gift_balance = GREATEST(wallet.old_gift_balance - $1, 0), updated_at = NOW()
 			FROM wallet WHERE u.id = wallet.id
-			RETURNING u.balance, LEAST(wallet.old_gift_balance, $1::numeric) AS gift_used
+			RETURNING u.balance, LEAST(wallet.old_gift_balance, $1::numeric) AS gift_used, wallet.online_principal
 		)
-		SELECT balance, gift_used FROM updated
-	`, group.sum, userID).Scan(&newBalance, &giftUsed)
+		SELECT balance, gift_used, online_principal FROM updated
+	`, group.sum, userID).Scan(&newBalance, &giftUsed, &principal)
 	if errors.Is(err, sql.ErrNoRows) {
 		return service.ErrUserNotFound
 	}
@@ -403,6 +403,11 @@ func applyUsageBillingBatchBalance(ctx context.Context, tx *sql.Tx, userID int64
 	running := newBalance.Add(group.sum)
 	for _, i := range group.indexes {
 		cost := usageBillingAmount(cmds[i].BalanceCost)
+		paid := onlinePrincipalSpent(running, principal, cost)
+		if err := recordPrincipalAllocation(ctx, tx, userID, cmds[i].APIKeyID, cmds[i].RequestID, paid); err != nil {
+			return err
+		}
+		principal = principal.Sub(paid)
 		sufficient := running.GreaterThanOrEqual(cost)
 		running = running.Sub(cost)
 		balance := running.InexactFloat64()

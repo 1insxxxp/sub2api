@@ -473,13 +473,13 @@ func buildGroupUsageRollups(ctx context.Context, q sqlExecutor, plan *groupUsage
 			(ul.created_at AT TIME ZONE $3::text)::date AS bucket_date,
 			ul.group_id,
 			COALESCE(SUM(ul.actual_cost), 0) AS actual_cost,
-			COALESCE(SUM(ul.actual_cost) FILTER (WHERE EXISTS (
+			COALESCE(SUM(ul.actual_cost - ul.funded_cost),0) + COALESCE(SUM(ul.funded_cost) FILTER (WHERE EXISTS (
 				SELECT 1 FROM sub_admin_commission_exclusions ce
 				WHERE ce.user_id = ul.user_id AND ce.started_at <= ul.created_at
 					AND (ce.ended_at IS NULL OR ul.created_at < ce.ended_at)
 			)), 0) AS commission_excluded_cost,
 			NOW()
-		FROM usage_logs ul
+		FROM commission_funded_usage ul
 		WHERE ul.group_id IS NOT NULL
 			AND ul.created_at >= $1
 			AND ul.created_at < $2

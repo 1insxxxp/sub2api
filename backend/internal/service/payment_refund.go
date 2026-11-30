@@ -289,7 +289,12 @@ type availableBalanceDeductor interface {
 	DeductAvailableBalance(ctx context.Context, id int64, amount float64) (float64, error)
 }
 
-func (s *PaymentService) deductAvailableBalance(ctx context.Context, userID int64, amount float64) (float64, error) {
+func (s *PaymentService) deductAvailableBalance(ctx context.Context, userID int64, amount float64, orderIDs ...int64) (float64, error) {
+	if repo, ok := s.userRepo.(interface {
+		DeductOnlineRefund(context.Context, int64, int64, float64) (float64, error)
+	}); ok && len(orderIDs) == 1 {
+		return repo.DeductOnlineRefund(ctx, userID, orderIDs[0], amount)
+	}
 	repo, ok := s.userRepo.(availableBalanceDeductor)
 	if !ok {
 		return 0, errors.New("user repository does not support available balance deduction")
@@ -317,7 +322,7 @@ func (s *PaymentService) ExecuteRefund(ctx context.Context, p *RefundPlan) (*Ref
 		// Skip balance deduction on retry if previous attempt already deducted
 		// but failed to roll back (REFUND_ROLLBACK_FAILED in audit log).
 		if !s.hasAuditLog(ctx, p.OrderID, "REFUND_ROLLBACK_FAILED") {
-			deducted, err := s.deductAvailableBalance(ctx, p.Order.UserID, p.BalanceToDeduct)
+			deducted, err := s.deductAvailableBalance(ctx, p.Order.UserID, p.BalanceToDeduct, p.OrderID)
 			if err != nil {
 				s.restoreStatus(ctx, p)
 				return nil, fmt.Errorf("deduction: %w", err)
@@ -602,7 +607,7 @@ func (s *PaymentService) applyRefundFinalDeduction(ctx context.Context, p *Refun
 		return nil
 	}
 	if p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
-		deducted, err := s.deductAvailableBalance(ctx, p.Order.UserID, p.BalanceToDeduct)
+		deducted, err := s.deductAvailableBalance(ctx, p.Order.UserID, p.BalanceToDeduct, p.OrderID)
 		if err != nil {
 			return fmt.Errorf("deduction: %w", err)
 		}
@@ -702,9 +707,18 @@ func (s *PaymentService) finalizeRefundFailedTx(ctx context.Context, p *RefundPl
 }
 
 // returnHeldRefundDeduction 归还进入 REFUND_PENDING 时保留的扣减；ctx 携带事务时随事务提交或回滚。
+func (s *PaymentService) restoreRefundBalance(ctx context.Context, p *RefundPlan) error {
+	if repo, ok := s.userRepo.(interface {
+		RestoreOnlineRefund(context.Context, int64, int64, float64) error
+	}); ok {
+		return repo.RestoreOnlineRefund(ctx, p.Order.UserID, p.OrderID, p.BalanceToDeduct)
+	}
+	return s.userRepo.UpdateBalance(ctx, p.Order.UserID, p.BalanceToDeduct)
+}
+
 func (s *PaymentService) returnHeldRefundDeduction(ctx context.Context, p *RefundPlan) error {
 	if p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
-		if err := s.userRepo.UpdateBalance(ctx, p.Order.UserID, p.BalanceToDeduct); err != nil {
+		if err := s.restoreRefundBalance(ctx, p); err != nil {
 			return fmt.Errorf("return held balance deduction: %w", err)
 		}
 	}
@@ -993,7 +1007,7 @@ func refundResponseID(resp *payment.RefundResponse) string {
 
 func (s *PaymentService) RollbackRefund(ctx context.Context, p *RefundPlan, gErr error) bool {
 	if p.DeductionType == payment.DeductionTypeBalance && p.BalanceToDeduct > 0 {
-		if err := s.userRepo.UpdateBalance(ctx, p.Order.UserID, p.BalanceToDeduct); err != nil {
+		if err := s.restoreRefundBalance(ctx, p); err != nil {
 			slog.Error("[CRITICAL] rollback failed", "orderID", p.OrderID, "amount", p.BalanceToDeduct, "error", err)
 			s.writeAuditLog(ctx, p.OrderID, "REFUND_ROLLBACK_FAILED", "admin", map[string]any{"gatewayError": psErrMsg(gErr), "rollbackError": psErrMsg(err), "balanceDeducted": p.BalanceToDeduct})
 			return false

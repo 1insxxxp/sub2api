@@ -163,8 +163,8 @@ func (r *subAdminCommissionRepository) loadMonthlyCommissionRollupCosts(ctx cont
 func (r *subAdminCommissionRepository) loadMonthlyCommissionLiveCosts(ctx context.Context, start, end time.Time, costs map[int64]map[string]float64) error {
 	rows, err := r.sql.QueryContext(ctx, commissionMonthlyGlobalGrants+`
   SELECT ul.group_id, (ul.created_at AT TIME ZONE $3)::date::text AS date,
-   COALESCE(SUM(ul.actual_cost), 0) AS actual_cost
-  FROM usage_logs ul
+   COALESCE(SUM(ul.funded_cost), 0) AS actual_cost
+  FROM commission_funded_usage ul
   JOIN global_grants gg ON gg.group_id = ul.group_id
   WHERE (ul.created_at AT TIME ZONE $3)::date >= gg.granted_date
    AND ul.created_at >= $1 AND ul.created_at < $2

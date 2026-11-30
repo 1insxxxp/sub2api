@@ -59,6 +59,7 @@ func newSubAdminCommissionVisibilityFixture(t *testing.T) subAdminCommissionVisi
 			actual_cost NUMERIC NOT NULL DEFAULT 0,
 			created_at TIMESTAMPTZ NOT NULL
 		);
+		CREATE VIEW commission_funded_usage AS SELECT ul.*,ul.actual_cost AS funded_cost FROM usage_logs ul;
 		CREATE TABLE usage_group_daily_rollups (
 			group_id BIGINT NOT NULL,
 			bucket_date DATE NOT NULL,
