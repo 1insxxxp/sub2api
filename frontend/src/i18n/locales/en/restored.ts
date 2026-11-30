@@ -17,8 +17,8 @@ export default {
   },
   checkin: {
     errors: {
-      CHECKIN_REVIEW_REJECTED: 'Your check-in review was declined. Contact support to request another review.',
-      CHECKIN_REVIEW_REQUIRED: 'Your check-in needs review. Please contact support.',
+      CHECKIN_REVIEW_REJECTED: 'Another account has already claimed a check-in reward in this browser today. Your check-in review was declined and no reward was issued. Contact support to request another review.',
+      CHECKIN_REVIEW_REQUIRED: 'Another account has already claimed a check-in reward in this browser today. Your reward is on hold. Please contact support for review.',
       CHECKIN_BROWSER_COOKIE_REQUIRED: 'Allow cookies for this site and try checking in again.',
     },
     action: 'Check in',

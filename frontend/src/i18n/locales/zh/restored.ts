@@ -14,8 +14,8 @@ export default {
   },
   checkin: {
     errors: {
-      CHECKIN_REVIEW_REJECTED: '本次签到审核未通过，如需复核请联系客服。',
-      CHECKIN_REVIEW_REQUIRED: '当前签到需要审核，请联系客服',
+      CHECKIN_REVIEW_REJECTED: '当前浏览器今天已有其他账号领取签到奖励，本次签到审核未通过，奖励未发放，如有疑问请联系客服复核。',
+      CHECKIN_REVIEW_REQUIRED: '当前浏览器今天已有其他账号领取签到奖励，本次奖励暂未发放，请联系客服审核。',
       CHECKIN_BROWSER_COOKIE_REQUIRED: '请允许本站使用 Cookie 后重试签到。',
     },
     action: '签到',
