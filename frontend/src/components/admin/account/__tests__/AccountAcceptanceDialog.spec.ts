@@ -27,6 +27,16 @@ async function startDetection(wrapper: ReturnType<typeof render>) {
   await flushPromises()
 }
 enableAutoUnmount(afterEach)
+it('includes the tavern probes only when the administrator opts in', async () => {
+  const wrapper = render()
+  await selectModel(wrapper)
+  const tavern = wrapper.get<HTMLInputElement>('[data-testid="acceptance-tavern"]')
+  expect(tavern.element.checked).toBe(false)
+  await tavern.setValue(true)
+  await wrapper.get('[data-testid="start"]').trigger('click')
+  await flushPromises()
+  expect(api.preview).toHaveBeenCalledWith({ targets: [{ account_id: 7, model: 'gemini-test' }], extras: [...defaultExtras, 'tavern'] })
+})
 beforeEach(() => {
   vi.resetAllMocks()
   auth.isAdmin = true

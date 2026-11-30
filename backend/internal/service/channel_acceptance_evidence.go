@@ -28,6 +28,8 @@ type acceptanceEvidenceParser struct {
 	usage                                           AcceptanceUsage
 	frames                                          []json.RawMessage
 	excerpt, finishReason, responseModel            string
+	captureTavernThought                            bool
+	tavernThought                                   string
 	hasText, hasReasoning, hasTool, completed       bool
 	usageFinal                                      bool
 	terminalInput, terminalOutput, terminalThoughts bool
@@ -222,6 +224,9 @@ func (p *acceptanceEvidenceParser) text(s string, thought bool) {
 	}
 	if thought {
 		p.hasReasoning = true
+		if p.captureTavernThought {
+			p.tavernThought += acceptanceBoundedText(s, acceptanceExcerptLimit-len(p.tavernThought))
+		}
 		return
 	}
 	p.hasText = true
@@ -591,6 +596,7 @@ func (p *acceptanceEvidenceParser) snapshot() *acceptanceEvidenceParser {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	out := &acceptanceEvidenceParser{fingerprint: p.fingerprint.snapshot(), usage: p.usage, usageFinal: p.usageFinal, frames: append([]json.RawMessage(nil), p.frames...), excerpt: p.excerpt, finishReason: p.finishReason, responseModel: p.responseModel, hasText: p.hasText, hasReasoning: p.hasReasoning, hasTool: p.hasTool, completed: p.completed, truncated: p.truncated, tools: map[string]*acceptanceToolEvidence{}}
+	out.tavernThought = p.tavernThought
 	for k, v := range p.tools {
 		copy := *v
 		out.tools[k] = &copy
