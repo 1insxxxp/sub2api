@@ -3261,6 +3261,8 @@
 
       <AccountAntiTruncationEditor v-model="accountAntiTruncation" :models="antiTruncationModels" />
 
+      <AnthropicCacheTTLField v-model="anthropicDefaultCacheTTL" :platform="form.platform" />
+
       <UpstreamRequestIdHeaderField
         v-model="upstreamRequestIdHeader"
         :platform="form.platform"
@@ -4208,6 +4210,8 @@ import GroupSelector from '@/components/common/GroupSelector.vue'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import ModelMappingBulkActions from '@/components/account/ModelMappingBulkActions.vue'
 import AccountAntiTruncationEditor from '@/components/account/AccountAntiTruncationEditor.vue'
+import AnthropicCacheTTLField from '@/components/account/AnthropicCacheTTLField.vue'
+import { mergeAnthropicCacheTTL } from '@/utils/anthropicCacheTTL'
 import { mergeAccountAntiTruncationExtra, validateAccountAntiTruncation, type AccountAntiTruncationPolicy } from '@/utils/accountAntiTruncation'
 import QuotaLimitCard from '@/components/account/QuotaLimitCard.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -4297,10 +4301,14 @@ const oauthStepTitle = computed(() => {
 const accountAntiTruncation = ref<AccountAntiTruncationPolicy | null>(null)
 const antiTruncationModels = computed(() => [...allowedModels.value, ...modelMappings.value.map(row => row.from), ...antigravityModelMappings.value.map(row => row.from)])
 const upstreamRequestIdHeader = ref('')
+const anthropicDefaultCacheTTL = ref('')
 const withAccountExtra = <T extends Record<string, unknown> | undefined>(extra: T): T | Record<string, unknown> => {
   const error = validateAccountAntiTruncation(accountAntiTruncation.value)
   if (error) throw new Error(t(`admin.accounts.antiTruncation.${error}`))
-  const merged = mergeAccountAntiTruncationExtra(extra, accountAntiTruncation.value)
+  let merged = mergeAccountAntiTruncationExtra(extra, accountAntiTruncation.value)
+  if (form.platform === 'anthropic' && anthropicDefaultCacheTTL.value) {
+    merged = mergeAnthropicCacheTTL(merged, anthropicDefaultCacheTTL.value)
+  }
   const name = upstreamRequestIdHeader.value.trim()
   if (!name) return merged
   return { ...(merged || {}), upstream_request_id_header: name }
@@ -5721,6 +5729,7 @@ const resetForm = () => {
   apiKeyValue.value = ''
   imageProtocol.value = 'openai'
   upstreamRequestIdHeader.value = ''
+  anthropicDefaultCacheTTL.value = ''
   upstreamBillingAutoProbeEnabled.value = true
   upstreamGroupSyncEnabled.value = false
   editQuotaLimit.value = null

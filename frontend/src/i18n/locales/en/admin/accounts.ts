@@ -1,5 +1,12 @@
 export default {
     accounts: {
+      defaultCacheTTL: {
+        label: 'Default cache duration',
+        upstream: 'Use upstream default',
+        fiveMinutes: '5 minutes',
+        oneHour: '1 hour',
+        hint: 'An explicit client duration takes priority. Otherwise this default applies. The upstream must support the selected duration.'
+      },
       acceptance: {
         "reading": {
           "purpose": "Purpose",

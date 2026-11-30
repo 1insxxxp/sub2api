@@ -422,7 +422,9 @@ func (s *GatewayService) applyClaudeCodeOAuthMimicryToBody(
 	//   1) messages cache：仅在配置开启时清除客户端断点并注入代理断点
 	//   2) tool rewrite：最后改 tools[*].name / tool_choice.name 并在 tools[-1]
 	//      上打断点；mapping 存入 gin.Context 供响应侧 bytes.Replace 还原。
-	body = s.rewriteMessageCacheControlIfEnabled(ctx, body)
+	if account.GetAnthropicDefaultCacheTTL() == "" {
+		body = s.rewriteMessageCacheControlIfEnabled(ctx, body)
+	}
 
 	if rw := buildToolNameRewriteFromBody(body); rw != nil {
 		body = applyToolNameRewriteToBody(body, rw)
@@ -1424,7 +1426,7 @@ func forceEphemeralCacheControlTTL(body []byte, ttl string) []byte {
 }
 
 func (s *GatewayService) shouldInjectAnthropicCacheTTL1h(ctx context.Context, account *Account) bool {
-	if account == nil {
+	if account == nil || account.GetAnthropicDefaultCacheTTL() != "" {
 		return false
 	}
 	if !account.IsAnthropicOAuthOrSetupToken() || s == nil || s.settingService == nil {

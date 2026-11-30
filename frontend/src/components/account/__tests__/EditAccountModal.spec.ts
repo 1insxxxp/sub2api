@@ -332,6 +332,25 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
 }
 
 describe('EditAccountModal', () => {
+  it.each(['5m', ''])('saves a changed Anthropic cache default %s and preserves other extra', async (ttl) => {
+    const account = buildAccount()
+    account.platform = 'anthropic'
+    account.extra = { anthropic_default_cache_ttl: '1h', keep: true }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    const wrapper = mountModal(account)
+    const field = wrapper.getComponent({ name: 'AnthropicCacheTTLField' })
+    expect(field.props('modelValue')).toBe('1h')
+    field.vm.$emit('update:modelValue', ttl)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const extra = updateAccountMock.mock.calls[0]?.[1]?.extra
+    expect(extra?.keep).toBe(true)
+    if (ttl) expect(extra?.anthropic_default_cache_ttl).toBe(ttl)
+    else expect(extra).not.toHaveProperty('anthropic_default_cache_ttl')
+    expect(account.extra.anthropic_default_cache_ttl).toBe('1h')
+  })
+
   it('takes over anti-truncation on explicit editing without changing mappings', async () => {
     const account = buildAccount()
     updateAccountMock.mockReset().mockResolvedValue(account)

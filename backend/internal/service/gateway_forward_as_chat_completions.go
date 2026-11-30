@@ -120,6 +120,7 @@ func (s *GatewayService) ForwardAsChatCompletions(
 		writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return nil, err
 	}
+	anthropicBody = applyAnthropicDefaultCacheTTL(anthropicBody, account)
 	if rewritten, applied := applyGroupDefaultReasoningEffort(anthropicBody, group, account); applied {
 		anthropicBody = rewritten
 		logger.LegacyPrintf("service.gateway", "Applied group default reasoning effort for chat completions: group=%d effort=%s", group.ID, group.DefaultReasoningEffort)
@@ -142,7 +143,7 @@ func (s *GatewayService) ForwardAsChatCompletions(
 	shouldMimicClaudeCode := account.IsOAuth() && !isClaudeCode
 
 	if shouldMimicClaudeCode {
-		anthropicBody = s.applyClaudeCodeOAuthMimicryToBody(ctx, c, account, anthropicBody, anthropicReq.System, mappedModel)
+		anthropicBody = s.applyClaudeCodeOAuthMimicryToBody(ctx, c, account, anthropicBody, json.RawMessage(gjson.GetBytes(anthropicBody, "system").Raw), mappedModel)
 	}
 	if injected, _, injectErr := ApplyAccountModelSystemPrompt(anthropicBody, account, mappedModel, ModelSystemPromptClaude); injectErr != nil {
 		return nil, fmt.Errorf("inject account model system prompt: %w", injectErr)

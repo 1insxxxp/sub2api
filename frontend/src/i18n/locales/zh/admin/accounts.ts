@@ -1,5 +1,12 @@
 export default {
     accounts: {
+      defaultCacheTTL: {
+        label: '默认缓存时长',
+        upstream: '沿用上游',
+        fiveMinutes: '5 分钟',
+        oneHour: '1 小时',
+        hint: '客户明确传入的时长优先，未传时使用此默认值。上游需支持对应缓存时长。'
+      },
       acceptance: {
         "reading": {
           "purpose": "作用",

@@ -321,6 +321,7 @@ func (s *GatewayService) buildUpstreamRequestAnthropicAPIKeyPassthrough(
 	body []byte,
 	token string,
 ) (*http.Request, []byte, error) {
+	body = applyAnthropicDefaultCacheTTL(body, account)
 	body = stripDeferredToolCacheControl(body)
 	if adaptedBody, changed, err := adaptAnthropicPassthroughClientTools(body); err != nil {
 		return nil, nil, err

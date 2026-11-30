@@ -118,6 +118,7 @@ func (s *GatewayService) ForwardAsResponses(
 	if err != nil {
 		return nil, fmt.Errorf("marshal anthropic request: %w", err)
 	}
+	anthropicBody = applyAnthropicDefaultCacheTTL(anthropicBody, account)
 	if rewritten, applied := applyGroupDefaultReasoningEffort(anthropicBody, group, account); applied {
 		anthropicBody = rewritten
 		logger.LegacyPrintf("service.gateway", "Applied group default reasoning effort for responses: group=%d effort=%s", group.ID, group.DefaultReasoningEffort)
@@ -132,7 +133,7 @@ func (s *GatewayService) ForwardAsResponses(
 	shouldMimicClaudeCode := account.IsOAuth() && !isClaudeCode
 
 	if shouldMimicClaudeCode {
-		anthropicBody = s.applyClaudeCodeOAuthMimicryToBody(ctx, c, account, anthropicBody, anthropicReq.System, mappedModel)
+		anthropicBody = s.applyClaudeCodeOAuthMimicryToBody(ctx, c, account, anthropicBody, json.RawMessage(gjson.GetBytes(anthropicBody, "system").Raw), mappedModel)
 	}
 
 	// 7. Enforce cache_control block limit

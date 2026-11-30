@@ -226,6 +226,20 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     expect(createAccountMock.mock.calls[0]?.[0]?.extra?.anti_truncation?.rules[0]?.model).toBe('long-text')
   })
 
+  it('saves the Anthropic cache default and resets it on reopen', async () => {
+    const wrapper = mountModal()
+    await selectButtonByText(wrapper, 'admin.accounts.claudeConsole')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('anthropic')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue('test-key')
+    wrapper.getComponent({ name: 'AnthropicCacheTTLField' }).vm.$emit('update:modelValue', '5m')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]?.extra?.anthropic_default_cache_ttl).toBe('5m')
+    await wrapper.setProps({ show: false })
+    await wrapper.setProps({ show: true })
+    expect(wrapper.getComponent({ name: 'AnthropicCacheTTLField' }).props('modelValue')).toBe('')
+  })
+
   it('saves account-specific anti-truncation rules alongside existing extra', async () => {
     const wrapper = mountModal()
     await selectButtonByText(wrapper, 'OpenAI')

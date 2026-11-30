@@ -1990,6 +1990,8 @@
 
       <AccountAntiTruncationEditor :key="account.id" v-model="accountAntiTruncation" :models="antiTruncationModels" />
 
+      <AnthropicCacheTTLField v-model="anthropicDefaultCacheTTL" :platform="account.platform" />
+
       <UpstreamRequestIdHeaderField
         v-model="upstreamRequestIdHeader"
         :platform="account.platform"
@@ -3530,6 +3532,8 @@ import GroupSelector from '@/components/common/GroupSelector.vue'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import ModelMappingBulkActions from '@/components/account/ModelMappingBulkActions.vue'
 import AccountAntiTruncationEditor from '@/components/account/AccountAntiTruncationEditor.vue'
+import AnthropicCacheTTLField from '@/components/account/AnthropicCacheTTLField.vue'
+import { mergeAnthropicCacheTTL, readAnthropicCacheTTL } from '@/utils/anthropicCacheTTL'
 import { accountAntiTruncationFromExtra, mergeAccountAntiTruncationExtra, validateAccountAntiTruncation, type AccountAntiTruncationPolicy } from '@/utils/accountAntiTruncation'
 import GrokModelDiagnosticsPanel from '@/components/account/GrokModelDiagnosticsPanel.vue'
 import QuotaLimitCard from '@/components/account/QuotaLimitCard.vue'
@@ -4233,6 +4237,7 @@ const upstreamBillingRateSyncEnabled = ref(false)
 const mixedScheduling = ref(false) // For antigravity accounts: enable mixed scheduling
 // 上游ID：直接上游声明请求标识的响应头名，留空不记录。
 const upstreamRequestIdHeader = ref('')
+const anthropicDefaultCacheTTL = ref('')
 const readUpstreamRequestIdHeader = (extra: unknown): string => {
   const value = (extra as Record<string, unknown> | undefined)?.upstream_request_id_header
   return typeof value === 'string' ? value : ''
@@ -4811,6 +4816,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
 	allowOverages.value = extra?.allow_overages === true
 	upstreamRequestIdHeader.value = readUpstreamRequestIdHeader(extra)
   accountAntiTruncation.value = accountAntiTruncationFromExtra(extra)
+  anthropicDefaultCacheTTL.value = readAnthropicCacheTTL(extra)
 	openAIImagesUrlToB64JsonEnabled.value = extra?.images_url_to_b64_json === true
 	openAIImageSizeTiers.value = readOpenAIImageSizeTiers(extra)
 	autoPause5hThreshold.value = typeof extra?.auto_pause_5h_threshold === 'number' ? extra.auto_pause_5h_threshold * 100 : null
@@ -6709,6 +6715,11 @@ const handleSubmit = async () => {
         delete newExtra.upstream_request_id_header
       }
       updatePayload.extra = newExtra
+    }
+
+    if (props.account.platform === 'anthropic' && anthropicDefaultCacheTTL.value !== readAnthropicCacheTTL(props.account.extra)) {
+      const currentExtra = (updatePayload.extra as Record<string, unknown>) || (props.account.extra as Record<string, unknown>) || {}
+      updatePayload.extra = mergeAnthropicCacheTTL(currentExtra, anthropicDefaultCacheTTL.value)
     }
 
     if (accountAntiTruncation.value !== null) {
