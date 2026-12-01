@@ -359,6 +359,9 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.AffiliateQualificationAmount != after.AffiliateQualificationAmount {
 		changed = append(changed, "affiliate_qualification_amount")
 	}
+	if before.AffiliateRewardsExpiresAt != after.AffiliateRewardsExpiresAt {
+		changed = append(changed, "affiliate_rewards_expires_at")
+	}
 	if before.AffiliateBronzeInvitees != after.AffiliateBronzeInvitees {
 		changed = append(changed, "affiliate_bronze_invitees")
 	}

@@ -1025,6 +1025,9 @@ export default {
     },
     rewards: {
       title: '邀请阶梯奖励',
+      limitedUntil: '限时活动，截止于 {time}',
+      countdown: '剩余 {time}',
+      countdownDays: '{days} 天 {time}',
       description: '达到指定合格邀请人数后，手动领取专属兑换码。',
       requirement: '{count} 位合格邀请',
       balanceBenefit: '奖励 {amount} 余额',

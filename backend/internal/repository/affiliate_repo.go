@@ -1451,9 +1451,11 @@ RETURNING id`,
 
 		claimRows, err := txClient.QueryContext(txCtx, `
 INSERT INTO affiliate_reward_claims (user_id, rule_id, redeem_code_id, qualified_invitee_count_snapshot)
-VALUES ($1, $2, $3, $4)
+SELECT $1, $2, $3, $4
+WHERE COALESCE((SELECT NULLIF(BTRIM(value), '')::timestamptz > clock_timestamp()
+                FROM settings WHERE key = $5), TRUE)
 RETURNING id, user_id, rule_id, redeem_code_id, qualified_invitee_count_snapshot, claimed_at`,
-			userID, rule.ID, code.ID, qualifiedInviteeCount)
+			userID, rule.ID, code.ID, qualifiedInviteeCount, service.SettingKeyAffiliateRewardsExpiresAt)
 		if err != nil {
 			if isAffiliateRewardUniqueViolation(err) {
 				return service.ErrAffiliateRewardAlreadyClaimed
@@ -1462,7 +1464,10 @@ RETURNING id, user_id, rule_id, redeem_code_id, qualified_invitee_count_snapshot
 		}
 		defer func() { _ = claimRows.Close() }()
 		if !claimRows.Next() {
-			return errors.New("insert affiliate reward claim returned no row")
+			if err := claimRows.Err(); err != nil {
+				return err
+			}
+			return service.ErrAffiliateRewardExpired
 		}
 		var saved service.AffiliateRewardClaim
 		if err := claimRows.Scan(&saved.ID, &saved.UserID, &saved.RuleID, &saved.RedeemCodeID, &saved.QualifiedInviteeCountSnapshot, &saved.ClaimedAt); err != nil {

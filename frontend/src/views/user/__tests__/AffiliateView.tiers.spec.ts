@@ -41,6 +41,9 @@ vi.mock('vue-i18n', async (importOriginal) => {
     useI18n: () => ({
       t: (key: string, params?: Record<string, string | number>) => {
         const messages: Record<string, string> = {
+          'affiliate.rewards.countdown': '{time} remaining',
+          'affiliate.rewards.countdownDays': '{days}d {time}',
+          'affiliate.rewards.limitedUntil': 'Limited-time rewards, ends {time}',
           'affiliate.tiers.currentLevel': 'Current automatic level',
           'affiliate.tiers.effectiveRate': 'Effective rebate',
           'affiliate.tiers.qualifiedCount': 'Qualified invitees',
@@ -239,6 +242,46 @@ async function mountView(detail: UserAffiliateDetail) {
   await flushPromises()
   return wrapper
 }
+
+it('counts down each second and hides milestone rewards at the deadline', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime(new Date('2026-12-02T00:00:00Z'))
+  const wrapper = await mountView(makeDetail({
+    rewards_expires_at: '2026-12-02T00:00:02Z', server_time: '2026-12-02T00:00:00Z'
+  }))
+  try {
+    expect(wrapper.find('[data-testid="affiliate-rewards-countdown"]').text()).toContain('00:00:02')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(wrapper.find('[data-testid="affiliate-rewards-countdown"]').text()).toContain('00:00:01')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(wrapper.find('[data-testid="affiliate-milestone-rewards"]').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.useRealTimers()
+  }
+})
+
+it('uses server time to hide expired rewards even when the client clock is behind', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime(new Date('2026-12-01T00:00:00Z'))
+  const wrapper = await mountView(makeDetail({
+    rewards_expires_at: '2026-12-02T00:00:00Z', server_time: '2026-12-02T00:00:01Z'
+  }))
+  try {
+    expect(wrapper.find('[data-testid="affiliate-milestone-rewards"]').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+    vi.useRealTimers()
+  }
+})
+
+it('keeps unlimited rewards visible without a countdown', async () => {
+  const wrapper = await mountView(makeDetail())
+  expect(wrapper.find('[data-testid="affiliate-milestone-rewards"]').exists()).toBe(true)
+  expect(wrapper.find('[data-testid="affiliate-rewards-countdown"]').exists()).toBe(false)
+  wrapper.unmount()
+})
 
 describe('AffiliateView promotion tiers', () => {
   beforeEach(() => {

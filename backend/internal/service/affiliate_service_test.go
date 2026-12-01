@@ -212,6 +212,75 @@ func TestAffiliateService_ClaimRewardRejectsBeforeThreshold(t *testing.T) {
 	require.Empty(t, repo.createdRewardClaims)
 }
 
+func TestAffiliateService_RewardDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		name, deadline string
+		expectError    bool
+	}{
+		{"expired", time.Now().Add(-time.Hour).Format(time.RFC3339), true},
+		{"future", time.Now().Add(time.Hour).Format(time.RFC3339), false},
+		{"unlimited", "", false},
+		{"unset", "", false},
+		{"invalid", "invalid", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &affiliateTierServiceRepoStub{
+				qualifiedCount: 3,
+				rewardRules: []AffiliateRewardRule{{ID: 7, Name: "bonus", Enabled: true,
+					RequiredQualifiedInvitees: 3, RewardType: AffiliateRewardTypeBalance, BalanceValue: 10}},
+			}
+			settings := newAffiliateTierServiceSettingRepo()
+			if tc.name != "unset" {
+				settings.values[SettingKeyAffiliateRewardsExpiresAt] = tc.deadline
+			}
+			svc := NewAffiliateService(repo, NewSettingService(settings, nil), nil, nil)
+			_, err := svc.ClaimAffiliateReward(context.Background(), 42, 7)
+			if tc.expectError {
+				require.Error(t, err)
+				require.Empty(t, repo.createdRewardCodes)
+			} else {
+				require.NoError(t, err)
+				require.Len(t, repo.createdRewardCodes, 1)
+			}
+			if tc.name == "expired" {
+				require.ErrorIs(t, err, ErrAffiliateRewardExpired)
+				deadline, err := svc.affiliateRewardsDeadline(context.Background())
+				require.NoError(t, err)
+				progress, err := svc.buildAffiliateRewardProgress(context.Background(), 42, 3, deadline)
+				require.NoError(t, err)
+				require.Empty(t, progress)
+			}
+			detail, err := svc.GetAffiliateDetail(context.Background(), 42)
+			if tc.name == "invalid" {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.WithinDuration(t, time.Now(), detail.ServerTime, time.Second)
+			if tc.deadline == "" {
+				require.Nil(t, detail.RewardsExpiresAt)
+			} else {
+				require.Equal(t, tc.deadline, detail.RewardsExpiresAt.Format(time.RFC3339))
+			}
+			if tc.name == "expired" {
+				require.Empty(t, detail.Rewards)
+			} else {
+				require.Len(t, detail.Rewards, 1)
+			}
+		})
+	}
+}
+
+func TestAffiliateService_RewardDeadlineReadFailureBlocksClaim(t *testing.T) {
+	settings := newAffiliateTierServiceSettingRepo()
+	settings.getValueErr = errors.New("settings unavailable")
+	repo := &affiliateTierServiceRepoStub{}
+	svc := NewAffiliateService(repo, NewSettingService(settings, nil), nil, nil)
+	_, err := svc.ClaimAffiliateReward(context.Background(), 42, 7)
+	require.ErrorIs(t, err, settings.getValueErr)
+	require.Empty(t, repo.createdRewardCodes)
+}
+
 func TestAffiliateService_QualificationReconcileMarkerClearsOnlyAfterSuccess(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		settings := newAffiliateTierServiceSettingRepo()

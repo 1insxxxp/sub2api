@@ -7997,6 +7997,24 @@
                   </button>
                 </div>
 
+                <div class="mb-4 max-w-md">
+                  <label for="affiliate-rewards-expires-at" class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ localText('活动截止时间', 'Activity deadline') }}
+                    <span class="ml-1 text-xs font-normal text-gray-500">({{ affiliateRewardsTimeZone }})</span>
+                  </label>
+                  <input
+                    id="affiliate-rewards-expires-at"
+                    v-model="affiliateRewardsDeadlineInput"
+                    type="datetime-local"
+                    step="1"
+                    class="input"
+                    aria-describedby="affiliate-rewards-deadline-hint"
+                  />
+                  <p id="affiliate-rewards-deadline-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    {{ localText('留空为长期有效。到期后自动隐藏阶梯奖励并停止领取，已领取的奖励继续有效。修改后点击页面底部保存设置。', 'Leave empty for no deadline. Expired rewards are hidden and claims stop. Claimed rewards remain valid. Save using the settings button below.') }}
+                  </p>
+                </div>
+
                 <div class="rounded-lg border border-cyan-100 bg-cyan-50/40 p-4 dark:border-cyan-900/50 dark:bg-cyan-950/10">
                   <p class="mb-3 text-xs leading-5 text-cyan-800 dark:text-cyan-200">
                     {{ localText('新增一条阶梯奖励：先填用户看到的奖励名称，再设置达到几位合格邀请可领取，以及领取后生成哪种兑换码。', 'Add one milestone reward: name it, set how many qualified invitees are required, then choose what redeem code will be generated.') }}
@@ -9683,6 +9701,7 @@ import type {
 import type { ProviderInstance } from "@/types/payment";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import Icon from "@/components/icons/Icon.vue";
+import { formatDateTimeLocalInput, getBrowserTimeZone, parseDateTimeLocalInput } from "@/utils/format";
 import Select, { type SelectOption } from "@/components/common/Select.vue";
 import {
   SITE_BILLING_MODES,
@@ -10486,6 +10505,7 @@ const form = reactive<SettingsForm>({
   default_platform_quotas: normalizePlatformQuotasMap() as DefaultPlatformQuotasMap,
   affiliate_rebate_rate: 8,
   affiliate_qualification_amount: 50,
+  affiliate_rewards_expires_at: "",
   affiliate_bronze_invitees: 3,
   affiliate_bronze_rate: 10,
   affiliate_silver_invitees: 10,
@@ -12200,6 +12220,20 @@ const affiliateTierFields: Array<{
   { level: "gold", thresholdKey: "affiliate_gold_invitees", rateKey: "affiliate_gold_rate" },
 ];
 const affiliateTierError = ref("");
+const affiliateRewardsTimeZone = getBrowserTimeZone();
+const affiliateRewardsDeadlineInput = computed({
+  get() {
+    const raw = form.affiliate_rewards_expires_at;
+    if (!raw) return "";
+    const date = new Date(raw);
+    if (!Number.isFinite(date.getTime())) return "";
+    return `${formatDateTimeLocalInput(date.getTime() / 1000)}:${String(date.getSeconds()).padStart(2, "0")}`;
+  },
+  set(value: string) {
+    const timestamp = parseDateTimeLocalInput(value);
+    form.affiliate_rewards_expires_at = timestamp === null ? value : new Date(timestamp * 1000).toISOString();
+  },
+});
 
 function validateAffiliateTierSettings(): boolean {
   affiliateTierError.value = "";
@@ -12261,6 +12295,10 @@ const siteBillingModeHint = computed(() =>
 async function saveSettings() {
   saving.value = true;
   try {
+    if (form.affiliate_rewards_expires_at && !Number.isFinite(Date.parse(form.affiliate_rewards_expires_at))) {
+      appStore.showError(localText('请填写有效的活动截止时间', 'Please enter a valid activity deadline'));
+      return;
+    }
     if (!validRechargeTiers(form.payment_balance_recharge_tiers || [])) {
       appStore.showError(t('admin.settings.payment.invalidRechargeTiers'));
       return;
@@ -12491,6 +12529,7 @@ async function saveSettings() {
         Math.max(0, Number(form.affiliate_rebate_rate) || 0),
       ),
       affiliate_qualification_amount: Number(form.affiliate_qualification_amount),
+      affiliate_rewards_expires_at: form.affiliate_rewards_expires_at,
       affiliate_bronze_invitees: Number(form.affiliate_bronze_invitees),
       affiliate_bronze_rate: Number(form.affiliate_bronze_rate),
       affiliate_silver_invitees: Number(form.affiliate_silver_invitees),

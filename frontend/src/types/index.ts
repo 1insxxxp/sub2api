@@ -229,6 +229,8 @@ export interface UserAffiliateDetail extends AffiliateTierProgress {
   rebate_per_invitee_cap: number
   tiers: AffiliateTierDefinition[]
   rewards: AffiliateRewardProgress[]
+  rewards_expires_at?: string | null
+  server_time?: string
   invitees: AffiliateInvitee[]
 }
 

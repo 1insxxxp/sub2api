@@ -271,6 +271,7 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		CyberSessionBlockTTLSeconds:                            settings.CyberSessionBlockTTLSeconds,
 		AffiliateRebateRate:                                    settings.AffiliateRebateRate,
 		AffiliateQualificationAmount:                           settings.AffiliateQualificationAmount,
+		AffiliateRewardsExpiresAt:                              settings.AffiliateRewardsExpiresAt,
 		AffiliateBronzeInvitees:                                settings.AffiliateBronzeInvitees,
 		AffiliateBronzeRate:                                    settings.AffiliateBronzeRate,
 		AffiliateSilverInvitees:                                settings.AffiliateSilverInvitees,

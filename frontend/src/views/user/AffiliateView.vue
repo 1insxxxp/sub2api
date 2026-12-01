@@ -232,7 +232,7 @@
         </section>
 
         <section
-          v-if="rewardTasks.length > 0"
+          v-if="rewardTasks.length > 0 && !rewardsExpired"
           data-testid="affiliate-milestone-rewards"
           class="card affiliate-panel affiliate-rewards p-6"
         >
@@ -244,6 +244,13 @@
             <div class="rounded-md border border-cyan-200 bg-cyan-50 px-3 py-2 text-sm font-semibold text-cyan-700 dark:border-cyan-900/60 dark:bg-cyan-950/30 dark:text-cyan-300">
               {{ t('affiliate.tiers.qualifiedCount') }} {{ formatCount(detail.qualified_invitee_count) }}
             </div>
+          </div>
+
+          <div v-if="rewardsDeadline !== null" class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600 dark:text-dark-300">
+            <span>{{ t('affiliate.rewards.limitedUntil', { time: formatDateTime(detail.rewards_expires_at) }) }}</span>
+            <span data-testid="affiliate-rewards-countdown" class="font-mono font-medium tabular-nums text-primary-600 dark:text-primary-400">
+              {{ t('affiliate.rewards.countdown', { time: rewardsCountdown }) }}
+            </span>
           </div>
 
           <div class="mt-5 grid gap-3 lg:grid-cols-3">
@@ -391,7 +398,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AffiliateTierIdentity from '@/components/affiliate/AffiliateTierIdentity.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -414,6 +421,26 @@ const loading = ref(true)
 const transferring = ref(false)
 const claimingRewardId = ref<number | null>(null)
 const detail = ref<UserAffiliateDetail | null>(null)
+const now = ref(Date.now())
+const serverClockOffset = ref(0)
+let countdownTimer: ReturnType<typeof setInterval> | undefined
+const rewardsDeadline = computed(() => {
+  const raw = detail.value?.rewards_expires_at
+  if (!raw) return null
+  const deadline = Date.parse(raw)
+  return Number.isFinite(deadline) ? deadline : null
+})
+const rewardsRemainingSeconds = computed(() => rewardsDeadline.value === null
+  ? null
+  : Math.max(0, Math.ceil((rewardsDeadline.value - now.value - serverClockOffset.value) / 1000)))
+const rewardsExpired = computed(() => rewardsRemainingSeconds.value === 0)
+const rewardsCountdown = computed(() => {
+  const seconds = rewardsRemainingSeconds.value ?? 0
+  const days = Math.floor(seconds / 86400)
+  const clock = [Math.floor(seconds % 86400 / 3600), Math.floor(seconds % 3600 / 60), seconds % 60]
+    .map(value => String(value).padStart(2, '0')).join(':')
+  return days > 0 ? t('affiliate.rewards.countdownDays', { days, time: clock }) : clock
+})
 
 const inviteLink = computed(() => {
   if (!detail.value) return ''
@@ -559,6 +586,9 @@ async function loadAffiliateDetail(silent = false): Promise<void> {
   }
   try {
     detail.value = await userAPI.getAffiliateDetail()
+    now.value = Date.now()
+    const serverTime = Date.parse(detail.value.server_time ?? '')
+    serverClockOffset.value = Number.isFinite(serverTime) ? serverTime - now.value : 0
   } catch (error) {
     appStore.showError(extractApiErrorMessage(error, t('affiliate.loadFailed')))
   } finally {
@@ -620,7 +650,12 @@ async function transferQuota(): Promise<void> {
 }
 
 onMounted(() => {
+  countdownTimer = setInterval(() => { now.value = Date.now() }, 1000)
   void loadAffiliateDetail()
+})
+
+onUnmounted(() => {
+  clearInterval(countdownTimer)
 })
 </script>
 

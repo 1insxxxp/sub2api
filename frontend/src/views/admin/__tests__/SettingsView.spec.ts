@@ -1814,6 +1814,42 @@ describe("admin SettingsView payment visible method controls", () => {
     );
   });
 
+  it("loads, edits and clears the affiliate rewards deadline in local time", async () => {
+    const storedDeadline = "2026-12-31T15:59:45Z";
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      affiliate_rewards_expires_at: storedDeadline,
+      affiliate_enabled: true,
+    });
+
+    const wrapper = mountView();
+    await flushPromises();
+    const input = wrapper.get("#affiliate-rewards-expires-at");
+    const storedDate = new Date(storedDeadline);
+    expect(new Date((input.element as HTMLInputElement).value).getTime()).toBe(storedDate.getTime());
+
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      affiliate_rewards_expires_at: storedDeadline,
+    }));
+
+    await input.setValue("2027-01-02T12:34:56");
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      affiliate_rewards_expires_at: new Date(2027, 0, 2, 12, 34, 56).toISOString(),
+    }));
+
+    await input.setValue("");
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      affiliate_rewards_expires_at: "",
+    }));
+    wrapper.unmount();
+  });
+
   it("loads and saves affiliate promotion tier settings", async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
