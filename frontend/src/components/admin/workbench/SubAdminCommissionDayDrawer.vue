@@ -68,12 +68,6 @@
                   >
                     {{ group.group_name }}
                   </h3>
-                  <p
-                    :data-test="`commission-day-group-${group.group_id}-metrics`"
-                    class="mt-1 text-xs tabular-nums text-gray-500 dark:text-dark-400"
-                  >
-                    {{ group.requests }} req · {{ group.total_tokens }} tokens
-                  </p>
                 </div>
                 <div
                   :data-test="`commission-day-group-${group.group_id}-amounts`"
