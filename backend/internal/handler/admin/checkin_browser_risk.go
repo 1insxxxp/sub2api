@@ -25,9 +25,24 @@ func (h *CheckinHandler) GetAccountRiskConfig(c *gin.Context) {
 }
 func (h *CheckinHandler) UpdateAccountRiskConfig(c *gin.Context) {
 	var cfg service.AccountRiskConfig
-	if err := c.ShouldBindJSON(&cfg); err != nil {
+	var req struct {
+		service.AccountRiskConfig
+		IdentityLimit *bool `json:"registration_identity_limit_enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid account risk settings")
 		return
+	}
+	cfg = req.AccountRiskConfig
+	if req.IdentityLimit != nil {
+		cfg.RegistrationIdentityLimitEnabled = *req.IdentityLimit
+	} else {
+		// Older admin clients must not silently switch off the registration rule.
+		current, err := h.checkinService.AccountRiskConfig(c.Request.Context())
+		if response.ErrorFrom(c, err) {
+			return
+		}
+		cfg.RegistrationIdentityLimitEnabled = current.RegistrationIdentityLimitEnabled
 	}
 	if response.ErrorFrom(c, h.checkinService.UpdateAccountRiskConfig(c.Request.Context(), cfg)) {
 		return

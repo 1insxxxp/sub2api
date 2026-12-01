@@ -14,7 +14,7 @@ func TestAccountRiskConfigDefaultsAndUpdates(t *testing.T) {
 	repo := newCheckinSettingRepoStub()
 	got, err := ReadAccountRiskConfig(ctx, repo)
 	require.NoError(t, err)
-	require.Equal(t, AccountRiskConfig{CheckinMode: "observe", RegistrationMode: "observe", WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15, AssociationThreshold: 2, AssociationRequireBrowser: true}, got)
+	require.Equal(t, AccountRiskConfig{CheckinMode: "observe", RegistrationMode: "observe", RegistrationIdentityLimitEnabled: true, WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15, AssociationThreshold: 2, AssociationRequireBrowser: true}, got)
 	svc := NewCheckinService(nil, nil, nil)
 	svc.SetSettingRepository(repo)
 	got.CheckinMode = "enforce"
@@ -22,6 +22,11 @@ func TestAccountRiskConfigDefaultsAndUpdates(t *testing.T) {
 	stored, err := ReadAccountRiskConfig(ctx, repo)
 	require.NoError(t, err)
 	require.Equal(t, got, stored)
+	got.RegistrationIdentityLimitEnabled = false
+	require.NoError(t, svc.UpdateAccountRiskConfig(ctx, got))
+	stored, err = ReadAccountRiskConfig(ctx, repo)
+	require.NoError(t, err)
+	require.False(t, stored.RegistrationIdentityLimitEnabled)
 	got.CooldownCount = 1
 	require.Error(t, svc.UpdateAccountRiskConfig(ctx, got))
 }
