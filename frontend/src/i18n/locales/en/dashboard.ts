@@ -1041,6 +1041,7 @@ export default {
       button: 'Transfer to Balance',
       transferring: 'Transferring...',
       empty: 'No available rebate quota',
+      negative: 'A refund by an invited user has made your rebate quota negative. Future rebates will first offset this amount before you can transfer again.',
       success: '{amount} has been transferred to your balance'
     },
     invitees: {

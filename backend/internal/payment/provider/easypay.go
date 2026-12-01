@@ -647,7 +647,10 @@ func parseEasyPayRefundResponse(status int, body []byte, successCode int) error 
 		if msg == "" {
 			msg = summary
 		}
-		return fmt.Errorf("easypay refund failed (HTTP %d): %s", status, msg)
+		if code := easyPayJSONScalar(json.RawMessage(func() []byte { raw, _ := json.Marshal(resp.Code); return raw }())); code != "" {
+			return &payment.RefundRejectedError{Message: fmt.Sprintf("easypay refund failed (HTTP %d): %s", status, msg)}
+		}
+		return fmt.Errorf("easypay refund response missing code (HTTP %d): %s", status, msg)
 	}
 	return nil
 }

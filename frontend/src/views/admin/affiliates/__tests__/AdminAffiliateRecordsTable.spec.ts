@@ -81,6 +81,22 @@ describe('AdminAffiliateRecordsTable', () => {
     localStorage.clear()
   })
 
+  it('identifies rebate clawbacks in the order rebate records', async () => {
+    listRebateRecords.mockResolvedValue(page([{
+      order_id: 123, out_trade_no: 'test-order', inviter_id: 1,
+      inviter_email: 'inviter@example.com', inviter_username: 'inviter',
+      invitee_id: 2, invitee_email: 'invitee@example.com', invitee_username: 'invitee',
+      order_amount: 100, pay_amount: 100, rebate_amount: -7,
+      payment_type: '', order_status: 'REFUNDED', created_at: '2026-09-17T08:00:00Z',
+    }]))
+    const wrapper = mountTable('rebates')
+    await flushPromises()
+    const row = wrapper.get('[data-test="row-0"]')
+    expect(row.get('[data-test="cell-order"]').text()).toContain('#123')
+    expect(row.get('[data-test="cell-rebate_amount"]').text()).toContain('admin.affiliates.records.refundClawback')
+    expect(row.get('[data-test="cell-rebate_amount"]').text()).toContain('-')
+  })
+
   it('renders non-order rebate accruals with empty order fields', async () => {
     listRebateRecords.mockResolvedValue(page([
       {

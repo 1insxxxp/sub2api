@@ -78,6 +78,12 @@ const (
 	ProviderStatusRefunded = "refunded"
 )
 
+// RefundRejectedError marks an explicit provider rejection; transport and
+// malformed-response errors do not establish the result of a refund request.
+type RefundRejectedError struct{ Message string }
+
+func (e *RefundRejectedError) Error() string { return e.Message }
+
 // DefaultLoadBalanceStrategy is the default load-balancing strategy
 // used when no strategy is configured.
 const DefaultLoadBalanceStrategy = "round-robin"

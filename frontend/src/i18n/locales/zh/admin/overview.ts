@@ -475,6 +475,7 @@ export default {
         orderAmount: '充值金额',
         payAmount: '支付金额',
         rebateAmount: '返利金额',
+        refundClawback: '退款追回',
         paymentType: '支付方式',
         orderStatus: '订单状态',
         transferAmount: '提取金额',

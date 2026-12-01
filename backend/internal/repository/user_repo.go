@@ -923,13 +923,14 @@ func (r *userRepository) DeductOnlineRefund(ctx context.Context, id, orderID int
 		return 0, fmt.Errorf("deduction amount must be nonnegative")
 	}
 	rows, err := clientFromContext(ctx, r.client).QueryContext(ctx, `
-	WITH wallet AS (SELECT id,balance,online_principal,LEAST($1,GREATEST(balance,0)) AS debit
+	WITH wallet AS (SELECT id,balance,gift_balance,online_principal,LEAST($1,GREATEST(balance,0)) AS debit
 	FROM users WHERE id=$2 AND deleted_at IS NULL FOR UPDATE), updated AS (
 	UPDATE users u SET balance=w.balance-w.debit,gift_balance=LEAST(u.gift_balance,GREATEST(w.balance-w.debit,0)),
 	online_principal=GREATEST(w.online_principal-LEAST(w.debit,COALESCE((SELECT principal FROM online_principal_recharges
 	WHERE order_id=$3 AND user_id=$2),0)),0),updated_at=NOW()
-	FROM wallet w WHERE u.id=w.id RETURNING w.debit,w.online_principal-u.online_principal AS paid),
-	hold AS (INSERT INTO online_principal_refund_holds(order_id,user_id,principal) SELECT $3,$2,paid FROM updated)
+	FROM wallet w WHERE u.id=w.id RETURNING w.debit,w.online_principal-u.online_principal AS paid,
+	w.gift_balance-u.gift_balance AS gift_deducted),
+	hold AS (INSERT INTO online_principal_refund_holds(order_id,user_id,principal,gift_deducted) SELECT $3,$2,paid,gift_deducted FROM updated)
 	SELECT debit FROM updated`, amount, id, orderID)
 	if err != nil {
 		return 0, err
@@ -948,9 +949,10 @@ func (r *userRepository) DeductOnlineRefund(ctx context.Context, id, orderID int
 
 func (r *userRepository) RestoreOnlineRefund(ctx context.Context, id, orderID int64, amount float64) error {
 	_, err := clientFromContext(ctx, r.client).ExecContext(ctx, `
-	WITH held AS (DELETE FROM online_principal_refund_holds WHERE order_id=$3 AND user_id=$2 RETURNING principal)
+	WITH held AS (DELETE FROM online_principal_refund_holds WHERE order_id=$3 AND user_id=$2 RETURNING principal,gift_deducted)
 	UPDATE users SET balance=balance+$1,online_principal=online_principal+COALESCE((SELECT principal FROM held),0),
-	total_recharged=total_recharged+$1,updated_at=NOW() WHERE id=$2 AND deleted_at IS NULL`, amount, id, orderID)
+	gift_balance=LEAST(gift_balance+COALESCE((SELECT gift_deducted FROM held),0),GREATEST(balance+$1,0)),
+	updated_at=NOW() WHERE id=$2 AND deleted_at IS NULL`, amount, id, orderID)
 	return err
 }
 

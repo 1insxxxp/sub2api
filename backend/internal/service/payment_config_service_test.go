@@ -402,6 +402,9 @@ func newPaymentConfigServiceTestClient(t *testing.T) *dbent.Client {
 
 	drv := entsql.OpenDB(dialect.SQLite, db)
 	client := enttest.NewClient(t, enttest.WithOptions(dbent.Driver(drv)))
+	if _, err := client.ExecContext(context.Background(), `CREATE TABLE payment_refund_reconcile_schedule (audit_id BIGINT PRIMARY KEY REFERENCES payment_audit_logs(id) ON DELETE CASCADE, last_claimed_at TIMESTAMP NOT NULL, lease_until TIMESTAMP NOT NULL)`); err != nil {
+		t.Fatalf("create refund reconciliation schedule: %v", err)
+	}
 	t.Cleanup(func() { _ = client.Close() })
 	return client
 }
