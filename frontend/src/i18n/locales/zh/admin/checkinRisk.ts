@@ -6,6 +6,8 @@ export default {
   whitelist: '独立用户白名单',
   settings: '防刷设置',
   checkin_mode: '签到防刷',
+  checkinProtection: '开启签到防刷',
+  checkinProtectionHint: '同一对账号满足“同浏览器＋共用 IP”或“同浏览器＋直接邀请关系”，且其中一个当天已领取奖励，另一个的奖励进入审核。仅共用 IP 不限制；关闭后不做关联拦截。日期按北京时间计算。',
   registration_mode: '集中注册',
   enforce: '拦截',
   strict: '严格审核',

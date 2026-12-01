@@ -5,32 +5,29 @@
     <button type="button" class="btn btn-secondary" @click="load">{{ t('common.refresh') }}</button>
   </div>
   <form v-else-if="settings" data-test="risk-settings-form" class="space-y-4" @submit.prevent="save">
-    <fieldset :disabled="saving" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <label v-for="field in modeFields" :key="field">
-        <span class="input-label">{{ tr(field) }}</span>
-        <Select v-model="settings[field]" :options="field === 'checkin_mode' ? checkinModeOptions : modeOptions" :aria-label="tr(field)" :searchable="false" :disabled="saving" />
-        <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">{{ tr(field + 'Hint') }}</span>
-        <span v-if="field === 'checkin_mode' && settings.checkin_mode === 'strict'" class="mt-1 block text-xs text-gray-500 dark:text-dark-400">{{ tr('strictHint') }}</span>
-      </label>
-      <div class="space-y-2">
-        <label for="checkin-association-threshold" class="input-label">{{ tr('association_threshold') }}</label>
-        <input id="checkin-association-threshold" v-model.number="settings.association_threshold" name="association_threshold" required type="number" min="1" max="3" step="1" class="input max-w-24" :aria-invalid="invalidAssociationThreshold" :aria-describedby="invalidAssociationThreshold ? 'checkin-association-hint checkin-association-error' : 'checkin-association-hint'" />
-        <p id="checkin-association-hint" class="text-xs text-gray-500 dark:text-dark-400">{{ tr('association_thresholdHint') }}</p>
-        <label class="flex items-center gap-2 text-sm">
-          <input v-model="settings.association_require_browser" name="association_require_browser" type="checkbox" class="h-4 w-4 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-500 dark:bg-dark-800" aria-describedby="checkin-association-browser-hint" />
-          <span>{{ tr('association_require_browser') }}</span>
-        </label>
-        <p id="checkin-association-browser-hint" class="text-xs text-gray-500 dark:text-dark-400">{{ tr('association_require_browserHint') }}</p>
+    <fieldset :disabled="saving" class="space-y-5">
+      <div class="flex items-start justify-between gap-4">
+        <div class="min-w-0 space-y-1">
+          <p class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ tr('checkinProtection') }}</p>
+          <p id="checkin-protection-hint" class="max-w-2xl text-sm text-gray-500 dark:text-dark-400">{{ tr('checkinProtectionHint') }}</p>
+        </div>
+        <Toggle v-model="checkinEnabled" :disabled="saving" :aria-label="tr('checkinProtection')" aria-describedby="checkin-protection-hint" class="mt-0.5 motion-reduce:transition-none" />
       </div>
-      <label v-for="field in numberFields" :key="field.key">
-        <span class="input-label">{{ tr(field.key) }}</span>
-        <input v-model.number="settings[field.key]" :name="field.key" required type="number" min="1" :max="field.max" step="1" class="input" />
-      </label>
+      <div class="grid gap-4 border-t border-gray-200/60 pt-4 dark:border-dark-600/60 sm:grid-cols-2 lg:grid-cols-3">
+        <label>
+          <span class="input-label">{{ tr('registration_mode') }}</span>
+          <Select v-model="settings.registration_mode" :options="modeOptions" :aria-label="tr('registration_mode')" :searchable="false" :disabled="saving" />
+          <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">{{ tr('registration_modeHint') }}</span>
+        </label>
+        <label v-for="field in numberFields" :key="field.key">
+          <span class="input-label">{{ tr(field.key) }}</span>
+          <input v-model.number="settings[field.key]" :name="field.key" required type="number" min="1" :max="field.max" step="1" class="input" />
+        </label>
+      </div>
     </fieldset>
     <p v-if="hits" class="text-sm">{{ tr('hitsToday', hits) }}</p>
-    <p v-if="invalidAssociationThreshold" id="checkin-association-error" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ tr('associationThresholdError') }}</p>
     <p v-if="settings.cooldown_count <= settings.challenge_count" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ tr('thresholdError') }}</p>
-    <button type="submit" class="btn btn-primary" :disabled="saving || invalidAssociationThreshold || settings.cooldown_count <= settings.challenge_count">{{ t('common.save') }}</button>
+    <button type="submit" class="btn btn-primary" :disabled="saving || settings.cooldown_count <= settings.challenge_count">{{ t('common.save') }}</button>
   </form>
 </template>
 
@@ -41,6 +38,7 @@ import { checkinRisk, type RiskConfig, type RiskSettings } from '@/api/admin/che
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import Select from '@/components/common/Select.vue'
+import Toggle from '@/components/common/Toggle.vue'
 
 const { t } = useI18n()
 const tr = (key: string, params = {}) => t('admin.checkinRisk.' + key, params)
@@ -50,16 +48,16 @@ const hits = ref<RiskConfig['registration_hits_today']>()
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
-const invalidAssociationThreshold = computed(() => {
-  const threshold = settings.value?.association_threshold
-  return typeof threshold !== 'number' || !Number.isInteger(threshold) || threshold < 1 || threshold > 3
+const checkinEnabled = computed({
+  get: () => settings.value?.checkin_mode === 'enforce' || settings.value?.checkin_mode === 'strict',
+  set: (enabled: boolean) => {
+    if (settings.value && !saving.value) settings.value.checkin_mode = enabled ? 'enforce' : 'observe'
+  },
 })
-const modeFields = ['registration_mode', 'checkin_mode'] as const
 const modeOptions = computed(() => [
   { value: 'observe', label: tr('observe') },
   { value: 'enforce', label: tr('enforce') },
 ])
-const checkinModeOptions = computed(() => [...modeOptions.value, { value: 'strict', label: tr('strict') }])
 const numberFields = [
   { key: 'window_minutes', max: 1440 },
   { key: 'challenge_count', max: 10000 },
@@ -90,10 +88,15 @@ async function load() {
 }
 
 async function save() {
-  if (!settings.value || saving.value || invalidAssociationThreshold.value || settings.value.cooldown_count <= settings.value.challenge_count) return
+  if (!settings.value || saving.value || settings.value.cooldown_count <= settings.value.challenge_count) return
   saving.value = true
   try {
-    applyConfig(await checkinRisk.saveConfig({ ...settings.value }))
+    applyConfig(await checkinRisk.saveConfig({
+      ...settings.value,
+      checkin_mode: checkinEnabled.value ? 'enforce' : 'observe',
+      association_threshold: 2,
+      association_require_browser: true,
+    }))
     app.showSuccess(tr('saved'))
   } catch (e) {
     app.showError(extractApiErrorMessage(e, tr('saveError')))

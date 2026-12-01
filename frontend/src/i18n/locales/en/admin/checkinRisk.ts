@@ -6,6 +6,8 @@ export default {
   whitelist: 'Independent users',
   settings: 'Abuse controls',
   checkin_mode: 'Check-in abuse prevention',
+  checkinProtection: 'Enable check-in protection',
+  checkinProtectionHint: 'For two accounts sharing a browser and either an IP or a direct invitation, the second reward requires review if the other account has already received a reward that Beijing day. Shared IP alone does not restrict check-in. Turning this off disables association interception.',
   registration_mode: 'Registration bursts',
   enforce: 'Enforce',
   strict: 'Strict review',

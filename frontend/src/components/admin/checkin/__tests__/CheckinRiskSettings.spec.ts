@@ -13,13 +13,11 @@ vi.mock('vue-i18n', async () => ({
 }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showSuccess, showError }) }))
 
-const legacySettings = {
-  checkin_mode: 'strict', registration_mode: 'enforce', window_minutes: 5,
+const settings = {
+  checkin_mode: 'enforce', registration_mode: 'enforce', window_minutes: 5,
   challenge_count: 3, cooldown_count: 6, cooldown_minutes: 15,
+  association_threshold: 2, association_require_browser: true,
 }
-const settings = { ...legacySettings, association_threshold: 2, association_require_browser: true }
-const threshold = 'input[name="association_threshold"]'
-const browser = 'input[name="association_require_browser"]'
 const submit = '[data-test="risk-settings-form"]'
 const mountSettings = async () => {
   const wrapper = mount(CheckinRiskSettings)
@@ -27,113 +25,90 @@ const mountSettings = async () => {
   return wrapper
 }
 
-describe('check-in association settings', () => {
+describe('single check-in protection switch', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     config.mockResolvedValue({ ...settings, registration_hits_today: { challenge: 8, cooldown: 1 } })
     saveConfig.mockImplementation(async input => ({ ...input }))
   })
 
-  it('loads saved values, keeps registration controls and offers strict mode for check-in only', async () => {
-    config.mockResolvedValue({ ...settings, association_threshold: 3, association_require_browser: false })
-    const wrapper = await mountSettings()
-    expect((wrapper.get(threshold).element as HTMLInputElement).value).toBe('3')
-    expect(wrapper.get(threshold).attributes()).toMatchObject({ min: '1', max: '3', step: '1', required: '' })
-    expect((wrapper.get(browser).element as HTMLInputElement).checked).toBe(false)
-    for (const field of ['window_minutes', 'challenge_count', 'cooldown_count', 'cooldown_minutes'] as const) {
-      expect((wrapper.get(`input[name="${field}"]`).element as HTMLInputElement).value).toBe(String(settings[field]))
-    }
-    const modes = wrapper.findAllComponents(Select)
-    const checkin = modes.find(mode => mode.props('ariaLabel') === 'admin.checkinRisk.checkin_mode')!
-    const registration = modes.find(mode => mode.props('ariaLabel') === 'admin.checkinRisk.registration_mode')!
-    expect(checkin.props('modelValue')).toBe('strict')
-    expect(checkin.props('options')).toContainEqual({ value: 'strict', label: 'admin.checkinRisk.strict' })
-    expect(registration.props('modelValue')).toBe('enforce')
-    expect(registration.props('options')).not.toContainEqual(expect.objectContaining({ value: 'strict' }))
-    expect(wrapper.text()).toContain('admin.checkinRisk.strictHint')
-  })
-
-  it.each([
-    [{}, 2, true],
-    [{ association_threshold: 1 }, 1, true],
-    [{ association_require_browser: false }, 2, false],
-  ])('defaults only missing association fields: %j', async (fields, expectedThreshold, expectedBrowser) => {
-    config.mockResolvedValue({ ...legacySettings, ...fields })
-    const wrapper = await mountSettings()
-    expect((wrapper.get(threshold).element as HTMLInputElement).value).toBe(String(expectedThreshold))
-    expect((wrapper.get(browser).element as HTMLInputElement).checked).toBe(expectedBrowser)
-    await wrapper.get(submit).trigger('submit')
-    expect(saveConfig).toHaveBeenCalledWith({
-      ...legacySettings, association_threshold: expectedThreshold, association_require_browser: expectedBrowser,
-    })
-  })
-
-  it.each([1, 2, 3].flatMap(value => [true, false].map(required => [value, required] as const)))(
-    'edits and saves threshold %i with browser required %s', async (value, required) => {
+  it.each([['observe', 'false'], ['enforce', 'true'], ['strict', 'true']])(
+    'shows saved mode %s as switch %s without changing settings on load', async (mode, checked) => {
+      config.mockResolvedValue({ ...settings, checkin_mode: mode })
       const wrapper = await mountSettings()
-      await wrapper.get(threshold).setValue(value)
-      await wrapper.get(browser).setValue(required)
-      expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
-      await wrapper.get(submit).trigger('submit')
-      await flushPromises()
-      expect(saveConfig).toHaveBeenCalledTimes(1)
-      expect(saveConfig).toHaveBeenCalledWith({
-        ...settings, association_threshold: value, association_require_browser: required,
-      })
-      expect(showSuccess).toHaveBeenCalledWith('admin.checkinRisk.saved')
-      expect(wrapper.text()).toContain('admin.checkinRisk.hitsToday')
+      expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe(checked)
+      expect(wrapper.get('[role="switch"]').attributes('aria-label')).toBe('admin.checkinRisk.checkinProtection')
+      expect(wrapper.find('input[name="association_threshold"]').exists()).toBe(false)
+      expect(wrapper.find('input[name="association_require_browser"]').exists()).toBe(false)
+      expect(wrapper.findAllComponents(Select)).toHaveLength(1)
+      expect(saveConfig).not.toHaveBeenCalled()
     },
   )
 
-  it.each([0, -1, 4, 1.5, ''])('rejects invalid threshold %s even on direct form submission', async value => {
+  it('enables the fixed policy and preserves registration configuration', async () => {
+    config.mockResolvedValue({ ...settings, checkin_mode: 'observe', association_threshold: 1, association_require_browser: false })
     const wrapper = await mountSettings()
-    await wrapper.get(threshold).setValue(value)
-    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get(threshold).attributes('aria-invalid')).toBe('true')
-    expect(wrapper.get('[role="alert"]').text()).toBe('admin.checkinRisk.associationThresholdError')
+    await wrapper.get('[role="switch"]').trigger('click')
     await wrapper.get(submit).trigger('submit')
-    expect(saveConfig).not.toHaveBeenCalled()
-    await wrapper.get(threshold).setValue(2)
-    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
+    await flushPromises()
+    expect(saveConfig).toHaveBeenCalledWith(settings)
+    expect(showSuccess).toHaveBeenCalledWith('admin.checkinRisk.saved')
   })
 
-  it('retains registration threshold validation', async () => {
+  it('disables interception when switched off', async () => {
     const wrapper = await mountSettings()
+    await wrapper.get('[role="switch"]').trigger('click')
+    await wrapper.get(submit).trigger('submit')
+    expect(saveConfig).toHaveBeenCalledWith({ ...settings, checkin_mode: 'observe' })
+  })
+
+  it('normalizes legacy strict settings to the approved policy on save only', async () => {
+    config.mockResolvedValue({ ...settings, checkin_mode: 'strict', association_threshold: 3, association_require_browser: false })
+    const wrapper = await mountSettings()
+    await wrapper.get(submit).trigger('submit')
+    expect(saveConfig).toHaveBeenCalledWith(settings)
+  })
+
+  it('retains independent registration controls and validation', async () => {
+    const wrapper = await mountSettings()
+    const registration = wrapper.getComponent(Select)
+    expect(registration.props('modelValue')).toBe('enforce')
+    registration.vm.$emit('update:modelValue', 'observe')
+    await wrapper.get('input[name="window_minutes"]').setValue(10)
     await wrapper.get('input[name="cooldown_count"]').setValue(3)
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
     await wrapper.get(submit).trigger('submit')
     expect(saveConfig).not.toHaveBeenCalled()
-    expect(wrapper.get('[role="alert"]').text()).toBe('admin.checkinRisk.thresholdError')
+    await wrapper.get('input[name="cooldown_count"]').setValue(8)
+    await wrapper.get(submit).trigger('submit')
+    expect(saveConfig).toHaveBeenCalledWith({ ...settings, registration_mode: 'observe', window_minutes: 10, cooldown_count: 8 })
   })
 
-  it('disables editing during save and applies the returned settings', async () => {
+  it('blocks duplicate submissions and disables controls while saving', async () => {
     let finish!: (value: typeof settings) => void
     saveConfig.mockReturnValue(new Promise(resolve => { finish = resolve }))
     const wrapper = await mountSettings()
     await wrapper.get(submit).trigger('submit')
     expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[role="switch"]').attributes('disabled')).toBeDefined()
     await wrapper.get(submit).trigger('submit')
     expect(saveConfig).toHaveBeenCalledTimes(1)
-    finish({ ...settings, association_threshold: 1, association_require_browser: false })
+    finish({ ...settings, checkin_mode: 'observe' })
     await flushPromises()
-    expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined()
-    expect((wrapper.get(threshold).element as HTMLInputElement).value).toBe('1')
-    expect((wrapper.get(browser).element as HTMLInputElement).checked).toBe(false)
+    expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('false')
   })
 
-  it('keeps edited values on save failure and allows retry', async () => {
+  it('retains the edited switch after a failed save and allows retry', async () => {
     saveConfig.mockRejectedValueOnce(new Error('Save failed'))
     const wrapper = await mountSettings()
-    await wrapper.get(threshold).setValue(1)
-    await wrapper.get(browser).setValue(false)
+    await wrapper.get('[role="switch"]').trigger('click')
     await wrapper.get(submit).trigger('submit')
     await flushPromises()
     expect(showError).toHaveBeenCalled()
-    expect(showSuccess).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('false')
     await wrapper.get(submit).trigger('submit')
     await flushPromises()
-    expect(saveConfig).toHaveBeenLastCalledWith({ ...settings, association_threshold: 1, association_require_browser: false })
+    expect(saveConfig).toHaveBeenLastCalledWith({ ...settings, checkin_mode: 'observe' })
     expect(showSuccess).toHaveBeenCalled()
   })
 
@@ -141,10 +116,8 @@ describe('check-in association settings', () => {
     config.mockRejectedValueOnce(new Error('Load failed'))
     const wrapper = await mountSettings()
     expect(wrapper.find(submit).exists()).toBe(false)
-    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
     await wrapper.get('button').trigger('click')
     await flushPromises()
-    expect(wrapper.find(submit).exists()).toBe(true)
-    expect((wrapper.get(threshold).element as HTMLInputElement).value).toBe('2')
+    expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('true')
   })
 })
