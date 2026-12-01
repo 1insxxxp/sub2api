@@ -449,7 +449,9 @@ func TestAccountTestService_GrokImageEditRejectsTinySource(t *testing.T) {
 		ImageDataURL: tiny,
 	})
 	require.Error(t, err)
-	require.Contains(t, rec.Body.String(), "too small")
+	require.Contains(t, err.Error(), "too small")
+	_, message := parseTestSSEOutput(rec.Body.String())
+	require.Equal(t, PublicUpstreamMessage(err.Error()), message)
 }
 
 // minimalAccountTestPNGDataURL builds a solid RGBA PNG as a data URL for tests.
@@ -535,7 +537,7 @@ func TestAccountTestService_GrokVideoUpstreamErrorIsNotMaskedAsSuccess(t *testin
 	require.Error(t, err)
 	require.Equal(t, "https://api.x.ai/v1/videos/generations", upstream.lastReq.URL.String())
 	require.Contains(t, rec.Body.String(), `"type":"error"`)
-	require.Contains(t, rec.Body.String(), "Grok videos API returned 400")
+	require.Contains(t, rec.Body.String(), PublicUpstreamMessage("Grok videos API returned 400"))
 	require.NotContains(t, rec.Body.String(), `"success":true`)
 }
 
