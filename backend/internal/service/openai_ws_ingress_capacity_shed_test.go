@@ -156,7 +156,7 @@ func TestProxyResponsesWebSocketFromClient_ClassifiesPublicErrors(t *testing.T) 
 			require.Equal(t, "response.failed", gjson.Get(frames[1], "type").String())
 			for i, path := range []string{"error", "response.error"} {
 				require.Equal(t, "request_failed", gjson.Get(frames[i], path+".code").String())
-				require.Equal(t, "模型服务请求失败，请稍后重试。如持续出现，请提供请求 ID 联系支持。", gjson.Get(frames[i], path+".message").String())
+				require.Equal(t, "request failed", gjson.Get(frames[i], path+".message").String())
 			}
 			joined := strings.Join(frames, "\n")
 			for _, absent := range tt.wantAbsent {

@@ -12,32 +12,32 @@ func TestPublicGatewayErrorClassification(t *testing.T) {
 		want    int
 		message string
 	}{
-		{400, "antigravity auth missing project_id: http 403", 502, "上游凭证或项目异常"},
-		{400, "This service has been disabled in this account", 502, "上游凭证或项目异常"},
-		{400, "一次最多支持 3 张图片，请减少后重试。", 400, "图片数量错误"},
-		{400, "UNSUPPORTED_CONTENT_TYPE", 400, "内容类型不支持"},
-		{400, "invalid_schema", 400, "工具或请求结构错误"},
-		{401, "invalid authentication credentials", 502, "上游认证失败"},
-		{402, "prepayment credits are depleted", 502, "上游额度耗尽"},
-		{403, "Upstream access forbidden", 502, "上游访问被拒绝"},
-		{403, "Insufficient account balance", 502, "余额不足"},
-		{404, "Model alpha is not supported by any configured account", 404, "模型不可用"},
-		{413, "REQUEST_TOO_LARGE", 413, "请求体过大"},
-		{422, "Request failed. status_code=422", 422, "请求参数错误"},
-		{429, "Upstream rate limit exceeded", 429, "上游限流"},
-		{429, "Concurrency limit exceeded", 429, "并发超限"},
-		{429, "Service temporarily unavailable at vendor.invalid", 503, "服务繁忙"},
-		{500, "当前无可用凭证", 502, "没有可用凭证"},
-		{502, "NATIVE_TURN_TIMEOUT", 504, "上游响应超时"},
-		{502, "Upstream inference interrupted", 502, "上游请求失败"},
-		{503, "No available accounts", 503, "没有可用上游资源"},
-		{503, "The service is temporarily unavailable.", 503, "没有可用上游资源"},
-		{503, "Service temporarily unavailable", 503, "服务繁忙"},
-		{504, "The model did not respond in time", 504, "模型响应超时"},
-		{524, "Recovered upstream error 524", 504, "上游连接超时"},
-		{400, "max_tokens must be greater than thinking.budget_tokens", 400, "参数异常：max_tokens must be greater than thinking.budget_tokens"},
-		{400, "", 400, "参数异常"},
-		{500, "UNSUPPORTED_CONTENT_TYPE", 502, "模型服务请求失败，请稍后重试。如持续出现，请提供请求 ID 联系支持。"},
+		{400, "antigravity auth missing project_id: http 403", 502, "service unavailable"},
+		{400, "This service has been disabled in this account", 502, "service unavailable"},
+		{400, "一次最多支持 3 张图片，请减少后重试。", 400, "too many images"},
+		{400, "UNSUPPORTED_CONTENT_TYPE", 400, "unsupported content type"},
+		{400, "invalid_schema", 400, "invalid tool request"},
+		{401, "invalid authentication credentials", 502, "upstream authentication failed"},
+		{402, "prepayment credits are depleted", 502, "upstream quota exhausted"},
+		{403, "Upstream access forbidden", 502, "upstream access denied"},
+		{403, "Insufficient account balance", 502, "upstream insufficient balance"},
+		{404, "Model alpha is not supported by any configured account", 404, "model not found"},
+		{413, "REQUEST_TOO_LARGE", 413, "request too large"},
+		{422, "Request failed. status_code=422", 422, "invalid request"},
+		{429, "Upstream rate limit exceeded", 429, "rate limit exceeded"},
+		{429, "Concurrency limit exceeded", 429, "concurrency limit exceeded"},
+		{429, "Service temporarily unavailable at vendor.invalid", 503, "service overloaded"},
+		{500, "当前无可用凭证", 502, "no available credentials"},
+		{502, "NATIVE_TURN_TIMEOUT", 504, "response timeout"},
+		{502, "Upstream inference interrupted", 502, "upstream request failed"},
+		{503, "No available accounts", 503, "no available resources"},
+		{503, "The service is temporarily unavailable.", 503, "no available resources"},
+		{503, "Service temporarily unavailable", 503, "service overloaded"},
+		{504, "The model did not respond in time", 504, "model response timeout"},
+		{524, "Recovered upstream error 524", 504, "upstream connection timeout"},
+		{400, "max_tokens must be greater than thinking.budget_tokens", 400, "invalid request: max_tokens must be greater than thinking.budget_tokens"},
+		{400, "", 400, "invalid request"},
+		{500, "UNSUPPORTED_CONTENT_TYPE", 502, "request failed"},
 	}
 	for _, c := range cases {
 		got := ClassifyPublicGatewayError(c.status, c.input)
@@ -70,7 +70,7 @@ func TestPublicGatewayBadRequestFallbackConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := policy.Classify(400, "temperature must be between 0 and 2"); got.Message != "请检查请求：temperature must be between 0 and 2" {
+	if got := policy.Classify(400, "temperature must be between 0 and 2"); got.Message != "invalid request: temperature must be between 0 and 2" {
 		t.Fatalf("lost configured prefix or diagnostic: %+v", got)
 	}
 	settings.BadRequestFallback.Status = 409
@@ -78,7 +78,7 @@ func TestPublicGatewayBadRequestFallbackConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := policy.Classify(400, "temperature out of range"); got.Status != 409 || got.Message != "请检查请求" {
+	if got := policy.Classify(400, "temperature out of range"); got.Status != 409 || got.Message != "invalid request" {
 		t.Fatalf("changed explicit status override: %+v", got)
 	}
 }

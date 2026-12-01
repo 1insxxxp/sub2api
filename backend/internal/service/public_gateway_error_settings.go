@@ -140,7 +140,15 @@ func CompilePublicGatewayErrorSettings(settings *PublicGatewayErrorSettings) (*P
 }
 
 func safePublicGatewayOutput(output PublicGatewayError) PublicGatewayError {
-	output.Message = sanitizeUpstreamErrorMessage(strings.TrimSpace(output.Message))
+	output.Message = PublicUpstreamMessage(output.Message)
+	// Chinese-only configured copy (and the old request-ID fallback) must not
+	// leave a blank or meaningless message. Keep the stable protocol code intact.
+	if output.Message == "error" || strings.EqualFold(output.Message, "ID") {
+		output.Message = PublicUpstreamMessage(strings.ReplaceAll(output.Code, "_", " "))
+		if output.Message == "error" {
+			output.Message = "request failed"
+		}
+	}
 	return output
 }
 
@@ -162,11 +170,11 @@ func (p *PublicGatewayErrorPolicy) Classify(status int, diagnostic string) Publi
 	if status == 400 {
 		output := p.badRequestFallback
 		if output.Status == 400 {
-			detail := strings.TrimSpace(sanitizeUpstreamErrorMessage(diagnostic))
-			if detail != "" && detail != output.Message {
-				output.Message += "：" + detail
+			detail := PublicUpstreamMessage(diagnostic)
+			if detail != "error" && detail != output.Message {
+				output.Message += ": " + detail
 				if text := []rune(output.Message); len(text) > 2048 {
-					output.Message = string(text[:2047]) + "…"
+					output.Message = string(text[:2045]) + "..."
 				}
 			}
 		}

@@ -11,6 +11,9 @@ var publicErrorContent = regexp.MustCompile(`[A-Za-z0-9]`)
 var publicErrorReasonCode = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 var publicBrand = regexp.MustCompile(`(?i)\b(?:sixai|ai|api|openai|anthropic|claude|gemini|google|aws|amazon|bedrock|azure|microsoft|cloudflare|deepseek|grok|xai|openrouter)\b`)
 
+// Restrict suffixes to hostnames so diagnostic paths such as thinking.budget_tokens survive.
+var publicErrorHost = regexp.MustCompile(`(?i)\b(?:[a-z0-9-]+\.)+(?:com|net|org|cc|app|io|ai|cn|me|dev|xyz|invalid)\b(?::[0-9]+)?`)
+
 // Keep diagnostic vocabulary rather than guessing whether an unfamiliar name is a vendor.
 var publicErrorVocabulary = func() map[string]bool {
 	words := strings.Fields(`a an the is are was were be been has have had for to of on in from at by with without
@@ -33,7 +36,8 @@ var publicErrorVocabulary = func() map[string]bool {
 		maximum context_length_exceeded max_output_tokens payload size version policy violation usage
 		isn't couldn't don't won't isn't exist exists did does respond time delivery trace credentials
 		requested inspect gpt endpoint html executor history original reasoning mode our servers currently
-		role roles high risk activity flagged parsed filtering`)
+		role roles high risk activity flagged parsed filtering between positive concurrency images
+		canceled unreported platform subpath embeddings voice realtime web search videos groups manifest alpha check`)
 	m := make(map[string]bool, len(words))
 	for _, w := range words {
 		m[w] = true
@@ -41,9 +45,10 @@ var publicErrorVocabulary = func() map[string]bool {
 	return m
 }()
 
-// PublicUpstreamMessage is for provider prose, not protocol codes, rule matching or local copy.
+// PublicUpstreamMessage cleans public error prose, never protocol codes or rule matching input.
 func PublicUpstreamMessage(raw string) string {
-	msg := publicBrand.ReplaceAllString(sanitizeUpstreamErrorMessage(raw), "error")
+	msg := publicErrorHost.ReplaceAllString(sanitizeUpstreamErrorMessage(raw), "error")
+	msg = publicBrand.ReplaceAllString(msg, "error")
 	msg = publicErrorWord.ReplaceAllStringFunc(msg, func(word string) string {
 		if publicErrorVocabulary[strings.ToLower(word)] || strings.Trim(word, "0123456789") == "" {
 			return word

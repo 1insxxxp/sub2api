@@ -102,8 +102,9 @@ func TestPublicGatewayConfiguredWSFailover(t *testing.T) {
 		message string
 		want    string
 	}{
-		{"short reason", "请求繁忙，请稍后重试。", "请求繁忙，请稍后重试。"},
-		{"long UTF8 reason", "请求繁忙 " + strings.Repeat("中", 45), "请求繁忙 " + strings.Repeat("中", 35)},
+		{"short reason", "请求繁忙，请稍后重试。", "retry later"},
+		{"long UTF8 reason", "请求繁忙 " + strings.Repeat("中", 45), "retry later"},
+		{"long clean reason", strings.Repeat("request ", 30), strings.Repeat("request ", 15)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			testPublicGatewayConfiguredWSFailover(t, tc.message, tc.want)
@@ -164,7 +165,7 @@ func TestPublicGatewayWSClientCloseReason(t *testing.T) {
 	}{
 		{"idle close", coderws.StatusNormalClosure, context.DeadlineExceeded, "", 0},
 		{"client canceled", coderws.StatusGoingAway, context.Canceled, "", 0},
-		{"upstream error", coderws.StatusInternalError, nil, "响应中断，请重试。", 1},
+		{"upstream error", coderws.StatusInternalError, nil, "request failed", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &publicGatewaySettingsRepo{settings: string(raw)}
@@ -237,7 +238,7 @@ func TestPublicGatewayPreservesLocalImageTaskMetadata(t *testing.T) {
 	})
 	task := httptest.NewRecorder()
 	engine.ServeHTTP(task, httptest.NewRequest(http.MethodGet, "/v1/images/tasks/task-1", nil))
-	require.JSONEq(t, `{"id":"task-1","task_id":"task-1","object":"image.generation.task","status":"failed","http_status":400,"created_at":123,"error":{"code":"invalid_request","message":"参数异常：error [upstream-url]"}}`, task.Body.String())
+	require.JSONEq(t, `{"id":"task-1","task_id":"task-1","object":"image.generation.task","status":"failed","http_status":400,"created_at":123,"error":{"code":"invalid_request","message":"invalid request: error [upstream-url]"}}`, task.Body.String())
 	batch := httptest.NewRecorder()
 	engine.ServeHTTP(batch, httptest.NewRequest(http.MethodGet, "/v1/images/batches/batch-1", nil))
 	require.JSONEq(t, `{"id":"batch-1","object":"image.batch","status":"failed","item_count":3}`, batch.Body.String())
@@ -253,8 +254,8 @@ func TestPublicGatewayEmbeddedHTTPErrorUsesSavedSettings(t *testing.T) {
 		diagnostic, code, message string
 		status                    int
 	}{
-		{"unknown failure at private.invalid", "custom_bad_request", "请检查请求", 409},
-		{"invalid tool at private.invalid", "invalid_tool_request", "工具参数有误", 422},
+		{"unknown failure at private.invalid", "custom_bad_request", "bad request", 409},
+		{"invalid tool at private.invalid", "invalid_tool_request", "invalid tool request", 422},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			repo := &publicGatewaySettingsRepo{settings: string(raw)}
