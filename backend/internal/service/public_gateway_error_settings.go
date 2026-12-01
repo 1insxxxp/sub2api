@@ -160,7 +160,17 @@ func (p *PublicGatewayErrorPolicy) Classify(status int, diagnostic string) Publi
 		}
 	}
 	if status == 400 {
-		return PublicGatewayErrorMatch{PublicGatewayError: p.badRequestFallback}
+		output := p.badRequestFallback
+		if output.Status == 400 {
+			detail := strings.TrimSpace(sanitizeUpstreamErrorMessage(diagnostic))
+			if detail != "" && detail != output.Message {
+				output.Message += "：" + detail
+				if text := []rune(output.Message); len(text) > 2048 {
+					output.Message = string(text[:2047]) + "…"
+				}
+			}
+		}
+		return PublicGatewayErrorMatch{PublicGatewayError: output}
 	}
 	return PublicGatewayErrorMatch{PublicGatewayError: p.fallback}
 }
@@ -261,7 +271,7 @@ type PublicGatewayErrorPreview struct {
 }
 
 // PreviewPublicGatewayError uses the same classifier and event formatter as live
-// requests. Diagnostics are input only, never copied into the result.
+// requests, including privacy-filtered diagnostics for unmatched 400 errors.
 func PreviewPublicGatewayError(settings *PublicGatewayErrorSettings, status int, diagnostic, format string) (*PublicGatewayErrorPreview, error) {
 	if status != 0 && (status < 400 || status > 599) {
 		return nil, errors.New("来源状态码须为 400 至 599，未知时填 0")

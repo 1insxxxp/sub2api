@@ -35,13 +35,62 @@ func TestPublicGatewayErrorClassification(t *testing.T) {
 		{503, "Service temporarily unavailable", 503, "服务繁忙"},
 		{504, "The model did not respond in time", 504, "模型响应超时"},
 		{524, "Recovered upstream error 524", 504, "上游连接超时"},
-		{400, "unrecognized error from vendor.invalid", 400, "参数异常"},
+		{400, "max_tokens must be greater than thinking.budget_tokens", 400, "参数异常：max_tokens must be greater than thinking.budget_tokens"},
+		{400, "", 400, "参数异常"},
 		{500, "UNSUPPORTED_CONTENT_TYPE", 502, "模型服务请求失败，请稍后重试。如持续出现，请提供请求 ID 联系支持。"},
 	}
 	for _, c := range cases {
 		got := ClassifyPublicGatewayError(c.status, c.input)
 		if got.Status != c.want || got.Message != c.message {
 			t.Errorf("%d %q: got %+v, want %d %q", c.status, c.input, got, c.want, c.message)
+		}
+	}
+}
+
+func TestPublicGatewayBadRequestDiagnosticPrivacy(t *testing.T) {
+	raw := `Invalid input[8].tools[1].parameters; Vertex https://private.invalid/path?key=privateKey; api_key=privateSecret; request_body={"messages":[{"content":"PRIVATE_CHAT"}]}`
+	got := ClassifyPublicGatewayError(400, raw)
+	if !strings.Contains(got.Message, "input[8].tools[1].parameters") {
+		t.Fatalf("lost request diagnostic: %s", got.Message)
+	}
+	for _, secret := range []string{"Vertex", "private.invalid", "privateKey", "privateSecret", "PRIVATE_CHAT"} {
+		if strings.Contains(got.Message, secret) {
+			t.Fatalf("leaked %q: %s", secret, got.Message)
+		}
+	}
+	if got := ClassifyPublicGatewayError(400, strings.Repeat("长", 3000)); len([]rune(got.Message)) > 2048 {
+		t.Fatal("unbounded public diagnostic")
+	}
+}
+
+func TestPublicGatewayBadRequestFallbackConfiguration(t *testing.T) {
+	settings := DefaultPublicGatewayErrorSettings()
+	settings.BadRequestFallback.Message = "请检查请求"
+	policy, err := CompilePublicGatewayErrorSettings(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := policy.Classify(400, "temperature must be between 0 and 2"); got.Message != "请检查请求：temperature must be between 0 and 2" {
+		t.Fatalf("lost configured prefix or diagnostic: %+v", got)
+	}
+	settings.BadRequestFallback.Status = 409
+	policy, err = CompilePublicGatewayErrorSettings(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := policy.Classify(400, "temperature out of range"); got.Status != 409 || got.Message != "请检查请求" {
+		t.Fatalf("changed explicit status override: %+v", got)
+	}
+}
+
+func TestPublicGatewayBadRequestUserHistory(t *testing.T) {
+	entry := &OpsErrorLog{StatusCode: 400, Phase: "upstream", Type: "invalid_request_error", Message: "max_tokens must be positive; api_key=privateSecret"}
+	for _, message := range []string{
+		ToUserErrorRequest(entry).Message,
+		ToUserErrorRequestDetail(&OpsErrorLogDetail{OpsErrorLog: *entry, UpstreamErrorMessage: entry.Message}).Message,
+	} {
+		if !strings.Contains(message, "max_tokens must be positive") || strings.Contains(message, "privateSecret") {
+			t.Fatalf("invalid user-visible diagnostic: %s", message)
 		}
 	}
 }

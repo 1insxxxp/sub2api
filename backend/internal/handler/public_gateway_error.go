@@ -216,7 +216,7 @@ func (w *publicGatewayWriter) writeJSONError(body []byte) (bool, error) {
 	if w.localBillingError != nil {
 		return true, w.writeClassifiedError(*w.localBillingError)
 	}
-	diagnostic := errorValue.Get("code").String() + " " + errorValue.Get("message").String() + " " + service.ExtractUpstreamErrorMessage([]byte(errorValue.Raw))
+	diagnostic := errorValue.Get("code").String() + " " + service.ExtractUpstreamErrorMessage([]byte(errorValue.Raw))
 	for _, key := range []string{"error_message", "failure_reason", "message", "detail"} {
 		diagnostic += " " + root.Get(key).String()
 	}
@@ -277,7 +277,7 @@ func (w *publicGatewayWriter) writeError(body []byte) error {
 		diagnostic = string(body)
 	}
 	upstreamMessage, _ := w.context.Get(service.OpsUpstreamErrorMessageKey)
-	if message, ok := upstreamMessage.(string); ok {
+	if message, ok := upstreamMessage.(string); ok && !strings.Contains(diagnostic, message) {
 		diagnostic += " " + message
 	}
 	status := upstreamStatus

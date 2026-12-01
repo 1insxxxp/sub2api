@@ -72,6 +72,30 @@ func TestPublicGatewayConfiguredErrors(t *testing.T) {
 	}
 }
 
+func TestPublicGatewayBadRequestDiagnosticsAcrossProtocols(t *testing.T) {
+	for _, tc := range []struct {
+		name, path, contentType, body string
+		status                        int
+	}{
+		{"chat", "/v1/chat/completions", "application/json", `{"error":{"code":400,"message":"temperature must be between 0 and 2; api_key=privateSecret"}}`, 400},
+		{"messages", "/v1/messages", "application/json", `{"error":{"message":"temperature must be between 0 and 2; api_key=privateSecret"}}`, 400},
+		{"gemini", "/v1beta/models/test:generateContent", "application/json", `{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"temperature must be between 0 and 2; api_key=privateSecret"}}`, 400},
+		{"stream", "/v1/chat/completions", "text/event-stream", "data: {\"error\":{\"code\":400,\"message\":\"temperature must be between 0 and 2; api_key=privateSecret\"}}\n\n", 200},
+		{"responses", "/v1/responses", "text/event-stream", "event: response.failed\ndata: {\"type\":\"response.failed\",\"response\":{\"error\":{\"status_code\":400,\"message\":\"temperature must be between 0 and 2; api_key=privateSecret\"}}}\n\n", 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			engine := gin.New()
+			engine.Use(PublicGatewayErrorMiddleware(false))
+			engine.GET(tc.path, func(c *gin.Context) { c.Data(tc.status, tc.contentType, []byte(tc.body)) })
+			out := httptest.NewRecorder()
+			engine.ServeHTTP(out, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			require.Equal(t, tc.status, out.Code)
+			require.Contains(t, out.Body.String(), "temperature must be between 0 and 2")
+			require.NotContains(t, out.Body.String(), "privateSecret")
+		})
+	}
+}
+
 func TestPublicGatewayConfiguredWSFailover(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -173,12 +197,14 @@ func TestPublicGatewayErrorMiddleware(t *testing.T) {
 		engine := gin.New()
 		engine.Use(PublicGatewayErrorMiddleware(false))
 		engine.GET("/v1/chat/completions", func(c *gin.Context) {
-			c.JSON(400, gin.H{"error": gin.H{"message": "unknown failure at private.example"}})
+			c.JSON(400, gin.H{"error": gin.H{"message": "max_tokens must be greater than thinking.budget_tokens; Vertex https://private.example"}})
 		})
 		out := httptest.NewRecorder()
 		engine.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/v1/chat/completions", nil))
 		require.Equal(t, 400, out.Code)
-		require.JSONEq(t, `{"error":{"type":"invalid_request_error","code":"invalid_request","message":"参数异常"}}`, out.Body.String())
+		require.Contains(t, out.Body.String(), "max_tokens must be greater than thinking.budget_tokens")
+		require.NotContains(t, out.Body.String(), "Vertex")
+		require.NotContains(t, out.Body.String(), "private.example")
 	})
 	t.Run("split stream error", func(t *testing.T) {
 		engine := gin.New()
@@ -211,7 +237,7 @@ func TestPublicGatewayPreservesLocalImageTaskMetadata(t *testing.T) {
 	})
 	task := httptest.NewRecorder()
 	engine.ServeHTTP(task, httptest.NewRequest(http.MethodGet, "/v1/images/tasks/task-1", nil))
-	require.JSONEq(t, `{"id":"task-1","task_id":"task-1","object":"image.generation.task","status":"failed","http_status":400,"created_at":123,"error":{"code":"invalid_request","message":"参数异常"}}`, task.Body.String())
+	require.JSONEq(t, `{"id":"task-1","task_id":"task-1","object":"image.generation.task","status":"failed","http_status":400,"created_at":123,"error":{"code":"invalid_request","message":"参数异常：error [upstream-url]"}}`, task.Body.String())
 	batch := httptest.NewRecorder()
 	engine.ServeHTTP(batch, httptest.NewRequest(http.MethodGet, "/v1/images/batches/batch-1", nil))
 	require.JSONEq(t, `{"id":"batch-1","object":"image.batch","status":"failed","item_count":3}`, batch.Body.String())
