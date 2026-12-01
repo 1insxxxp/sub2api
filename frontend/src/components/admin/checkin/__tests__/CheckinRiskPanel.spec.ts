@@ -39,9 +39,24 @@ describe('check-in risk management', () => {
     whitelist.mockResolvedValue(page([]))
     identityGroups.mockResolvedValue(page([]))
   })
+  it('opens and loads reviews on mount and can collapse and reopen', async () => {
+    const wrapper = mountPanel()
+    expect(wrapper.get('[data-test="risk-open"]').attributes('aria-expanded')).toBe('true')
+    await flushPromises()
+    expect(reviews).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain(review.user_email)
+    await wrapper.get('[data-test="risk-open"]').trigger('click')
+    expect(wrapper.get('[data-test="risk-open"]').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.text()).not.toContain(review.user_email)
+    expect(reviews).toHaveBeenCalledTimes(1)
+    await wrapper.get('[data-test="risk-open"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-test="risk-open"]').attributes('aria-expanded')).toBe('true')
+    expect(wrapper.text()).toContain(review.user_email)
+    expect(reviews).toHaveBeenCalledTimes(2)
+  })
   it('shows both emails, requires a reason and submits the selected review identity', async () => {
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain(review.user_email)
     expect(wrapper.text()).toContain(review.owner_email)
@@ -58,7 +73,6 @@ describe('check-in risk management', () => {
   it('shows observed records without a decision action', async () => {
     reviews.mockResolvedValue(page([{ ...review, status: 'observed', has_reward_snapshot: false }]))
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-test="approve-review"]').exists()).toBe(false)
   })
@@ -68,7 +82,6 @@ describe('check-in risk management', () => {
       { ...review, user_id: 2, status: 'rejected' },
     ]))
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('admin.checkinRisk.reviewReasons.confirmed_identity')
     await wrapper.get('[data-test="approve-review"]').trigger('click')
@@ -85,7 +98,6 @@ describe('check-in risk management', () => {
   it('allows reward approval after an incorrect identity association is removed', async () => {
     reviews.mockResolvedValue(page([{ ...review, status: 'observed' }]))
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-test="appeal-review"]').trigger('click')
     await wrapper.get('[data-test="risk-action-reason"]').setValue('Incorrect association removed')
@@ -96,7 +108,6 @@ describe('check-in risk management', () => {
   it('keeps old pending records without a reward snapshot rejectable only', async () => {
     reviews.mockResolvedValue(page([{ ...review, has_reward_snapshot: false }]))
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-test="approve-review"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="reject-review"]').exists()).toBe(true)
@@ -108,7 +119,6 @@ describe('check-in risk management', () => {
       vi.setSystemTime(new Date('2026-11-26T15:59:00Z'))
       reviews.mockResolvedValue(page([{ ...review, has_reward_snapshot: false }]))
       const wrapper = mountPanel()
-      await wrapper.get('[data-test="risk-open"]').trigger('click')
       await flushPromises()
       await wrapper.get('[data-test="approve-review"]').trigger('click')
       expect(wrapper.text()).toContain('admin.checkinRisk.approvalRetryHint')
@@ -124,7 +134,6 @@ describe('check-in risk management', () => {
   })
   it('permanently exempts a reviewed independent user through the existing allowlist', async () => {
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-test="confirm-independent"]').trigger('click')
     expect((wrapper.get('input[type=email]').element as HTMLInputElement).value).toBe(review.user_email)
@@ -137,7 +146,6 @@ describe('check-in risk management', () => {
   it('lists, searches and removes confirmed identity group members with a reason', async () => {
     identityGroups.mockResolvedValue(page([{ user_id: 1, email: 'a@example.com', group_id: 12, reason: 'Verified', created_at: '2026-11-26T00:00:00Z' }]))
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await wrapper.get('[data-test="risk-identityGroups"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('12')
@@ -155,7 +163,6 @@ describe('check-in risk management', () => {
   })
   it('adds a confirmed pair from the group tab with both emails required', async () => {
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await wrapper.get('[data-test="risk-identityGroups"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-test="add-identity"]').trigger('click')
@@ -172,7 +179,6 @@ describe('check-in risk management', () => {
   it('keeps the identity-group draft available after a failed save and rejects a duplicate email pair', async () => {
     changeIdentityGroup.mockRejectedValueOnce(new Error('Save unavailable'))
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await wrapper.get('[data-test="risk-identityGroups"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-test="add-identity"]').trigger('click')
@@ -197,7 +203,6 @@ describe('check-in risk management', () => {
     const member = { user_id: 1, email: 'a@example.com', group_id: 12, reason: 'Verified', created_at: '2026-11-26T00:00:00Z' }
     identityGroups.mockResolvedValue({ ...page([member]), total: 21, pages: 2 })
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await wrapper.get('[data-test="risk-identityGroups"]').trigger('click')
     await flushPromises()
     wrapper.getComponent(Pagination).vm.$emit('update:page', 2)
@@ -216,7 +221,6 @@ describe('check-in risk management', () => {
   it('prefills a linked pair for same-person confirmation and allows either independent account', async () => {
     associations.mockResolvedValue(page([association]))
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await wrapper.get('[data-test="risk-associations"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-test="confirm-identity"]').trigger('click')
@@ -245,7 +249,6 @@ describe('check-in risk management', () => {
         { ...review, status: 'observed', has_reward_snapshot: false },
       ]))
       const wrapper = mountPanel()
-      await wrapper.get('[data-test="risk-open"]').trigger('click')
       await flushPromises()
       expect(wrapper.findAll('[data-test="appeal-review"]')).toHaveLength(1)
       await wrapper.get('[data-test="appeal-review"]').trigger('click')
@@ -266,7 +269,6 @@ describe('check-in risk management', () => {
       checkin_count: 1, related_checkin_count: 2, reward_amount: 1.25, related_reward_amount: 2.5,
     }]))
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await wrapper.get('[data-test="risk-associations"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('a@example.com')
@@ -305,7 +307,6 @@ describe('check-in risk management', () => {
   it('records a reason and the chosen email when removing an allowlist entry', async () => {
     whitelist.mockResolvedValue(page([{ email: 'family@example.com', reason: 'verified', created_at: '2026-11-26T08:00:00Z' }]))
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await wrapper.get('[data-test="risk-whitelist"]').trigger('click')
     await flushPromises()
     await wrapper.get('td button').trigger('click')
@@ -319,7 +320,6 @@ describe('check-in risk management', () => {
     config.mockResolvedValue({ ...settings, registration_hits_today: { challenge: 8, cooldown: 1 } })
     saveConfig.mockResolvedValue({ ...settings, checkin_mode: 'enforce' })
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await wrapper.get('[data-test="risk-settings"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('select').exists()).toBe(false)
@@ -332,7 +332,6 @@ describe('check-in risk management', () => {
     config.mockResolvedValue({ ...settings, checkin_mode: 'strict', association_threshold: 1, association_require_browser: false })
     saveConfig.mockResolvedValue({ ...settings, checkin_mode: 'enforce' })
     const wrapper = mountPanel()
-    await wrapper.get('[data-test="risk-open"]').trigger('click')
     await wrapper.get('[data-test="risk-settings"]').trigger('click')
     await flushPromises()
     const modes = wrapper.findAllComponents(Select)

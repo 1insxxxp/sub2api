@@ -154,7 +154,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { checkinRisk, riskReasons, type RiskAssociation, type RiskReview, type RiskWhitelistEntry, type RiskIdentityGroupEntry, type ReviewStatus, type RiskReason } from '@/api/admin/checkinRisk'
 import { useAppStore } from '@/stores/app'
@@ -188,7 +188,7 @@ const reasonOptions = computed(() => [
   ...riskReasons.map(value => ({ value, label: tr('signals.' + value) })),
 ])
 const tab = ref<Tab>('reviews')
-const open = ref(false)
+const open = ref(true)
 const items = ref<Row[]>([])
 const page = ref(1)
 const pageSize = ref(20)
@@ -343,5 +343,6 @@ async function submitAction() {
     saving.value = false
   }
 }
+onMounted(() => { void load() })
 onBeforeUnmount(() => { generation++ })
 </script>
