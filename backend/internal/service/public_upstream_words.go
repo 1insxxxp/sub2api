@@ -62,6 +62,11 @@ func PublicUpstreamMessage(raw string) string {
 	return msg
 }
 
+// CleanPublicGatewayErrorBody filters prose without changing trusted ingress codes or envelopes.
+func CleanPublicGatewayErrorBody(body []byte) []byte {
+	return publicUpstreamBody(body)
+}
+
 // Filter prose inside structured errors without rewriting machine-readable codes and paths.
 func publicUpstreamBody(safe []byte) []byte {
 	if len(strings.TrimSpace(string(safe))) == 0 {

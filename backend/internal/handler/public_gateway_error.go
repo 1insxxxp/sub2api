@@ -94,6 +94,11 @@ func (w *publicGatewayWriter) Write(body []byte) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if !w.enabled {
+		if w.Status() >= 400 {
+			w.Header().Del("Content-Length")
+			_, err := w.ResponseWriter.Write(service.CleanPublicGatewayErrorBody(body))
+			return len(body), err
+		}
 		return w.ResponseWriter.Write(body)
 	}
 	if w.Status() >= 400 || w.wroteError {

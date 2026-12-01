@@ -22,6 +22,32 @@ type publicGatewaySettingsRepo struct {
 	reads    int
 }
 
+func TestPublicGatewayIngressErrorsCleanProseWithoutRemapping(t *testing.T) {
+	for _, body := range []string{
+		`{"code":"API_KEY_REQUIRED","message":"密钥无效🚨 SixAI XyRelay invalid key"}`,
+		`{"error":{"code":403,"status":"PERMISSION_DENIED","message":"分组异常🙂 SixAI XyRelay permission denied"}}`,
+	} {
+		engine := gin.New()
+		engine.Use(PublicGatewayErrorMiddleware(true))
+		engine.GET("/v1/test", func(c *gin.Context) { c.Data(403, "application/json", []byte(body)) })
+		out := httptest.NewRecorder()
+		engine.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/v1/test", nil))
+		require.Equal(t, 403, out.Code)
+		for _, forbidden := range []string{"密钥", "分组", "🚨", "🙂", "SixAI", "XyRelay"} {
+			require.NotContains(t, out.Body.String(), forbidden)
+		}
+		var original, cleaned map[string]any
+		require.NoError(t, json.Unmarshal([]byte(body), &original))
+		require.NoError(t, json.Unmarshal(out.Body.Bytes(), &cleaned))
+		if nested, ok := original["error"].(map[string]any); ok {
+			nested["message"] = "error permission denied"
+		} else {
+			original["message"] = "error invalid key"
+		}
+		require.Equal(t, original, cleaned)
+	}
+}
+
 func (r *publicGatewaySettingsRepo) GetValue(context.Context, string) (string, error) {
 	r.reads++
 	return r.settings, nil
