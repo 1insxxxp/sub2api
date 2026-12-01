@@ -1214,7 +1214,7 @@ async function handleRegister(): Promise<void> {
 
 function buildRegistrationErrorMessage(error: unknown, fallback: string): string {
   const code = extractApiErrorCode(error)
-  if (code === 'REGISTRATION_COOLDOWN' || code === 'REGISTRATION_CAPTCHA_REQUIRED' || code === 'REGISTRATION_CAPTCHA_UNAVAILABLE') {
+  if (code === 'REGISTRATION_SOURCE_ALREADY_USED' || code === 'REGISTRATION_COOLDOWN' || code === 'REGISTRATION_CAPTCHA_REQUIRED' || code === 'REGISTRATION_CAPTCHA_UNAVAILABLE') {
     return t(`auth.errors.${code}`)
   }
   if (code === 'EMAIL_DOMAIN_REGISTRATION_LIMIT') {

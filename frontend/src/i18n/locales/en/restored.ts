@@ -9,6 +9,7 @@ export default {
   },
   auth: {
     errors: {
+      REGISTRATION_SOURCE_ALREADY_USED: 'An account has already been registered with this IP and browser. Sign in to your existing account or contact support.',
       REGISTRATION_COOLDOWN: 'Too many registrations. Please try again later.',
       REGISTRATION_CAPTCHA_REQUIRED: 'Complete human verification on the registration page and try again.',
       REGISTRATION_CAPTCHA_UNAVAILABLE: 'Registration verification is temporarily unavailable. Please try again later.',

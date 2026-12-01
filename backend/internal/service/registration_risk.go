@@ -14,13 +14,14 @@ import (
 )
 
 var (
+	ErrRegistrationSourceAlreadyUsed  = infraerrors.Forbidden("REGISTRATION_SOURCE_ALREADY_USED", "同一 IP 和浏览器已注册过账号，请直接登录已有账号；如有疑问请联系客服")
 	ErrRegistrationCoolingDown        = infraerrors.TooManyRequests("REGISTRATION_COOLDOWN", "当前注册过于频繁，请稍后重试")
 	ErrRegistrationCaptchaRequired    = infraerrors.Forbidden("REGISTRATION_CAPTCHA_REQUIRED", "请先完成人机验证后重试注册")
 	ErrRegistrationCaptchaUnavailable = infraerrors.ServiceUnavailable("REGISTRATION_CAPTCHA_UNAVAILABLE", "注册验证暂时不可用，请稍后重试")
 )
 
 func isRegistrationRiskError(err error) bool {
-	return errors.Is(err, ErrRegistrationCoolingDown) || errors.Is(err, ErrRegistrationCaptchaRequired) || errors.Is(err, ErrRegistrationCaptchaUnavailable)
+	return errors.Is(err, ErrRegistrationSourceAlreadyUsed) || errors.Is(err, ErrRegistrationCoolingDown) || errors.Is(err, ErrRegistrationCaptchaRequired) || errors.Is(err, ErrRegistrationCaptchaUnavailable)
 }
 
 type registrationRiskContextKey struct{}
@@ -104,6 +105,9 @@ func (source *RegistrationRiskSource) CompleteRegistration(ctx context.Context, 
 	if source.IP == "" || source.BrowserHash == "" {
 		return ErrServiceUnavailable
 	}
+	if err := source.checkRegistrationIdentity(ctx, client); err != nil {
+		return err
+	}
 	action, count, err := source.decision(ctx, client, cfg, now)
 	if err != nil {
 		return err
@@ -135,7 +139,35 @@ func (source *RegistrationRiskSource) CompleteRegistration(ctx context.Context, 
 			return err
 		}
 	}
+	result, err = client.ExecContext(ctx, `INSERT INTO account_registration_browser_claims(ip_address,browser_hash,user_id,created_at)
+ VALUES ($1,$2,$3,$4) ON CONFLICT (ip_address,browser_hash) DO NOTHING`, source.IP, source.BrowserHash, userID, now)
+	if err != nil {
+		return err
+	}
+	claimed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if claimed == 0 {
+		return ErrRegistrationSourceAlreadyUsed
+	}
 	return source.recordEvent(ctx, client, userID, "register", now)
+}
+
+func (source *RegistrationRiskSource) checkRegistrationIdentity(ctx context.Context, client *dbent.Client) error {
+	rows, err := client.QueryContext(ctx, `SELECT 1 FROM account_registration_browser_claims WHERE ip_address=$1 AND browser_hash=$2 LIMIT 1`, source.IP, source.BrowserHash)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	found := rows.Next()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if found {
+		return ErrRegistrationSourceAlreadyUsed
+	}
+	return nil
 }
 func (source *RegistrationRiskSource) recordEvent(ctx context.Context, client *dbent.Client, userID int64, event string, now time.Time) error {
 	_, err := client.ExecContext(ctx, `INSERT INTO account_risk_events(user_id,event_type,browser_hash,ip_address,user_agent,created_at) VALUES ($1,$2,$3,$4,$5,$6)`, userID, event, source.BrowserHash, source.IP, source.UserAgent, now)
@@ -249,6 +281,12 @@ func (s *AuthService) VerifySignupCaptcha(ctx context.Context, proof CaptchaProo
 			return nil
 		}
 		return s.VerifyCaptcha(ctx, proof, remoteIP)
+	}
+	if err := src.checkRegistrationIdentity(ctx, s.entClient); err != nil {
+		if errors.Is(err, ErrRegistrationSourceAlreadyUsed) {
+			return err
+		}
+		return ErrServiceUnavailable
 	}
 	cfg, err := ReadAccountRiskConfig(ctx, s.settingService.settingRepo)
 	if err != nil {

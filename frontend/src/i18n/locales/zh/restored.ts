@@ -6,6 +6,7 @@ export default {
   },
   auth: {
     errors: {
+      REGISTRATION_SOURCE_ALREADY_USED: '同一 IP 和浏览器已注册过账号，请直接登录已有账号；如有疑问请联系客服。',
       REGISTRATION_COOLDOWN: '当前注册过于频繁，请稍后重试。',
       REGISTRATION_CAPTCHA_REQUIRED: '请在注册页面完成人机验证后重试。',
       REGISTRATION_CAPTCHA_UNAVAILABLE: '注册验证暂时不可用，请稍后重试。',
