@@ -142,7 +142,7 @@ describe('RegisterView invitation layout', () => {
 
   it('shows the localized duplicate IP and browser reason', async () => {
     getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, turnstile_enabled: false })
-    registerMock.mockRejectedValueOnce({ reason: 'REGISTRATION_SOURCE_ALREADY_USED', message: 'source already used' })
+    registerMock.mockRejectedValueOnce({ reason: 'REGISTRATION_NOT_ALLOWED', message: 'source already used' })
     const wrapper = mountRegister()
     await flushPromises()
     await wrapper.get('#email').setValue('risk@example.com')
@@ -150,7 +150,7 @@ describe('RegisterView invitation layout', () => {
     await wrapper.get('#confirmPassword').setValue('secret-123')
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
-    expect(showErrorMock).toHaveBeenCalledWith('auth.errors.REGISTRATION_SOURCE_ALREADY_USED')
+    expect(showErrorMock).toHaveBeenCalledWith('auth.errors.REGISTRATION_NOT_ALLOWED')
     wrapper.unmount()
   })
 

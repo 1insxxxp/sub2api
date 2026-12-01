@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	ErrRegistrationSourceAlreadyUsed  = infraerrors.Forbidden("REGISTRATION_SOURCE_ALREADY_USED", "同一 IP 和浏览器已注册过账号，请直接登录已有账号；如有疑问请联系客服")
+	ErrRegistrationSourceAlreadyUsed  = infraerrors.Forbidden("REGISTRATION_NOT_ALLOWED", "暂时无法完成注册，请登录已有账号或联系客服")
 	ErrRegistrationCoolingDown        = infraerrors.TooManyRequests("REGISTRATION_COOLDOWN", "当前注册过于频繁，请稍后重试")
 	ErrRegistrationCaptchaRequired    = infraerrors.Forbidden("REGISTRATION_CAPTCHA_REQUIRED", "请先完成人机验证后重试注册")
 	ErrRegistrationCaptchaUnavailable = infraerrors.ServiceUnavailable("REGISTRATION_CAPTCHA_UNAVAILABLE", "注册验证暂时不可用，请稍后重试")
@@ -105,8 +105,10 @@ func (source *RegistrationRiskSource) CompleteRegistration(ctx context.Context, 
 	if source.IP == "" || source.BrowserHash == "" {
 		return ErrServiceUnavailable
 	}
-	if err := source.checkRegistrationIdentity(ctx, client); err != nil {
-		return err
+	if cfg.RegistrationIdentityLimitEnabled {
+		if err := source.checkRegistrationIdentity(ctx, client); err != nil {
+			return err
+		}
 	}
 	action, count, err := source.decision(ctx, client, cfg, now)
 	if err != nil {
@@ -148,7 +150,7 @@ func (source *RegistrationRiskSource) CompleteRegistration(ctx context.Context, 
 	if err != nil {
 		return err
 	}
-	if claimed == 0 {
+	if claimed == 0 && cfg.RegistrationIdentityLimitEnabled {
 		return ErrRegistrationSourceAlreadyUsed
 	}
 	return source.recordEvent(ctx, client, userID, "register", now)
@@ -282,15 +284,17 @@ func (s *AuthService) VerifySignupCaptcha(ctx context.Context, proof CaptchaProo
 		}
 		return s.VerifyCaptcha(ctx, proof, remoteIP)
 	}
-	if err := src.checkRegistrationIdentity(ctx, s.entClient); err != nil {
-		if errors.Is(err, ErrRegistrationSourceAlreadyUsed) {
-			return err
-		}
-		return ErrServiceUnavailable
-	}
 	cfg, err := ReadAccountRiskConfig(ctx, s.settingService.settingRepo)
 	if err != nil {
 		return ErrServiceUnavailable
+	}
+	if cfg.RegistrationIdentityLimitEnabled {
+		if err := src.checkRegistrationIdentity(ctx, s.entClient); err != nil {
+			if errors.Is(err, ErrRegistrationSourceAlreadyUsed) {
+				return err
+			}
+			return ErrServiceUnavailable
+		}
 	}
 	action, _, err := src.decision(ctx, s.entClient, cfg, time.Now().UTC())
 	if err != nil {

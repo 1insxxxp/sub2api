@@ -9,6 +9,8 @@ export default {
   checkinProtection: 'Enable check-in protection',
   checkinProtectionHint: 'For two accounts sharing a browser and either an IP or a direct invitation, the second reward requires review if the other account has already received a reward that Beijing day. Shared IP alone does not restrict check-in. Turning this off disables association interception.',
   registration_mode: 'Registration bursts',
+  registrationIdentityLimit: 'Limit repeated registration',
+  registrationIdentityLimitHint: 'Allow one account per IP and browser combination for email and third-party registration. Registration markers are retained while disabled and enforced again when enabled.',
   enforce: 'Enforce',
   strict: 'Strict review',
   strictHint: 'Strict mode applies the association settings and also limits administrator-confirmed same-person groups to one reward per group per Beijing day. Confirmed independent users on the allowlist remain exempt.',

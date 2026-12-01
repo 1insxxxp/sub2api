@@ -13,6 +13,13 @@
         </div>
         <Toggle v-model="checkinEnabled" :disabled="saving" :aria-label="tr('checkinProtection')" aria-describedby="checkin-protection-hint" class="mt-0.5 motion-reduce:transition-none" />
       </div>
+      <div class="flex items-start justify-between gap-4 border-t border-gray-200/60 pt-4 dark:border-dark-600/60">
+        <div class="min-w-0 space-y-1">
+          <p class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ tr('registrationIdentityLimit') }}</p>
+          <p id="registration-identity-limit-hint" class="max-w-2xl text-sm text-gray-500 dark:text-dark-400">{{ tr('registrationIdentityLimitHint') }}</p>
+        </div>
+        <Toggle v-model="settings.registration_identity_limit_enabled" :disabled="saving" :aria-label="tr('registrationIdentityLimit')" aria-describedby="registration-identity-limit-hint" class="mt-0.5 motion-reduce:transition-none" />
+      </div>
       <div class="grid gap-4 border-t border-gray-200/60 pt-4 dark:border-dark-600/60 sm:grid-cols-2 lg:grid-cols-3">
         <label>
           <span class="input-label">{{ tr('registration_mode') }}</span>
@@ -69,6 +76,7 @@ function applyConfig(config: RiskConfig) {
   const { registration_hits_today, ...editable } = config
   settings.value = {
     ...editable,
+    registration_identity_limit_enabled: editable.registration_identity_limit_enabled ?? true,
     association_threshold: editable.association_threshold ?? 2,
     association_require_browser: editable.association_require_browser ?? true,
   }

@@ -62,7 +62,7 @@ func verifySameIPBrowserRegistration(t *testing.T, repo service.UserRepository, 
 			if err == nil {
 				success++
 			} else {
-				require.ErrorContains(t, err, "同一 IP 和浏览器")
+				require.ErrorIs(t, err, service.ErrRegistrationSourceAlreadyUsed)
 			}
 		case <-time.After(20 * time.Second):
 			t.Fatal("registrations did not finish")

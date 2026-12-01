@@ -33,7 +33,7 @@ func newRegistrationRiskTestDB(t *testing.T) (*sql.DB, *dbent.Client) {
 func TestRegistrationSameIPBrowserOnlyOnce(t *testing.T) {
 	db, client := newRegistrationRiskTestDB(t)
 	ctx := context.Background()
-	cfg := AccountRiskConfig{RegistrationMode: "observe", WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15}
+	cfg := AccountRiskConfig{RegistrationMode: "observe", RegistrationIdentityLimitEnabled: true, WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15}
 	now := time.Now().UTC()
 	signup := func(ip, browser string, oauth bool, id int64) error {
 		tx, err := client.Tx(ctx)
@@ -49,8 +49,8 @@ func TestRegistrationSameIPBrowserOnlyOnce(t *testing.T) {
 	// Expiry of detailed events must not release the registration identity.
 	_, err := db.Exec("DELETE FROM account_risk_events")
 	require.NoError(t, err)
-	require.ErrorContains(t, signup("192.0.2.1", "browser-a", false, 2), "同一 IP 和浏览器")
-	require.ErrorContains(t, signup("192.0.2.1", "browser-a", true, 3), "同一 IP 和浏览器")
+	require.ErrorIs(t, signup("192.0.2.1", "browser-a", false, 2), ErrRegistrationSourceAlreadyUsed)
+	require.ErrorIs(t, signup("192.0.2.1", "browser-a", true, 3), ErrRegistrationSourceAlreadyUsed)
 	require.NoError(t, signup("192.0.2.1", "browser-b", false, 4))
 	require.NoError(t, signup("192.0.2.2", "browser-a", false, 5))
 	var count int
@@ -63,17 +63,31 @@ func TestRegistrationSameIPBrowserOnlyOnce(t *testing.T) {
 	require.NoError(t, tx.Rollback())
 	require.NoError(t, signup(src.IP, src.BrowserHash, false, 7))
 	require.True(t, isRegistrationRiskError(ErrRegistrationSourceAlreadyUsed))
+	cfg.RegistrationIdentityLimitEnabled = false
+	require.NoError(t, signup("192.0.2.1", "browser-a", true, 8))
+	require.NoError(t, signup("192.0.2.4", "browser-disabled", false, 9))
+	cfg.RegistrationIdentityLimitEnabled = true
+	require.ErrorIs(t, signup("192.0.2.1", "browser-a", false, 10), ErrRegistrationSourceAlreadyUsed)
+	require.ErrorIs(t, signup("192.0.2.4", "browser-disabled", true, 11), ErrRegistrationSourceAlreadyUsed)
 }
 
 func TestSignupDuplicateIdentityRejectedBeforeCaptcha(t *testing.T) {
 	db, client := newRegistrationRiskTestDB(t)
 	_, err := db.Exec(`INSERT INTO account_registration_browser_claims(ip_address,browser_hash,user_id,created_at) VALUES ('192.0.2.1','browser',1,CURRENT_TIMESTAMP)`)
 	require.NoError(t, err)
-	svc := &AuthService{entClient: client, settingService: NewSettingService(nil, nil)}
+	settings := newCheckinSettingRepoStub()
+	svc := &AuthService{entClient: client, settingService: NewSettingService(settings, nil)}
 	ctx := WithRegistrationRiskSource(context.Background(), &RegistrationRiskSource{IP: "::ffff:192.0.2.1", BrowserHash: "browser"})
 	for _, skip := range []bool{false, true} {
 		require.ErrorIs(t, svc.VerifySignupCaptcha(ctx, CaptchaProof{}, "192.0.2.1", "another@example.org", skip), ErrRegistrationSourceAlreadyUsed)
 	}
+	settings.values[registrationIdentityLimitKey] = "false"
+	require.NoError(t, svc.VerifySignupCaptcha(ctx, CaptchaProof{}, "192.0.2.1", "another@example.org", true))
+}
+
+func TestRegistrationRejectionDoesNotExposeSignals(t *testing.T) {
+	require.NotContains(t, ErrRegistrationSourceAlreadyUsed.Error(), "IP")
+	require.NotContains(t, ErrRegistrationSourceAlreadyUsed.Error(), "浏览器")
 }
 
 func TestRegistrationRiskChallengeCooldownAndExpiry(t *testing.T) {

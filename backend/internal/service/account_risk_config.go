@@ -11,6 +11,7 @@ import (
 const (
 	checkinModeKey               = "checkin_browser_risk_mode"
 	registrationModeKey          = "account_risk_registration_mode"
+	registrationIdentityLimitKey = "account_risk_registration_identity_limit_enabled"
 	windowMinutesKey             = "account_risk_window_minutes"
 	challengeCountKey            = "account_risk_challenge_count"
 	cooldownCountKey             = "account_risk_cooldown_count"
@@ -20,14 +21,15 @@ const (
 )
 
 type AccountRiskConfig struct {
-	CheckinMode               string `json:"checkin_mode"`
-	RegistrationMode          string `json:"registration_mode"`
-	WindowMinutes             int    `json:"window_minutes"`
-	ChallengeCount            int    `json:"challenge_count"`
-	CooldownCount             int    `json:"cooldown_count"`
-	CooldownMinutes           int    `json:"cooldown_minutes"`
-	AssociationThreshold      int    `json:"association_threshold"`
-	AssociationRequireBrowser bool   `json:"association_require_browser"`
+	CheckinMode                      string `json:"checkin_mode"`
+	RegistrationMode                 string `json:"registration_mode"`
+	RegistrationIdentityLimitEnabled bool   `json:"registration_identity_limit_enabled"`
+	WindowMinutes                    int    `json:"window_minutes"`
+	ChallengeCount                   int    `json:"challenge_count"`
+	CooldownCount                    int    `json:"cooldown_count"`
+	CooldownMinutes                  int    `json:"cooldown_minutes"`
+	AssociationThreshold             int    `json:"association_threshold"`
+	AssociationRequireBrowser        bool   `json:"association_require_browser"`
 }
 
 func (cfg AccountRiskConfig) validate() error {
@@ -43,11 +45,11 @@ func (cfg AccountRiskConfig) validate() error {
 }
 
 func ReadAccountRiskConfig(ctx context.Context, repo SettingRepository) (AccountRiskConfig, error) {
-	cfg := AccountRiskConfig{CheckinMode: "observe", RegistrationMode: "observe", WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15, AssociationThreshold: 2, AssociationRequireBrowser: true}
+	cfg := AccountRiskConfig{CheckinMode: "observe", RegistrationMode: "observe", RegistrationIdentityLimitEnabled: true, WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15, AssociationThreshold: 2, AssociationRequireBrowser: true}
 	if repo == nil {
 		return cfg, nil
 	}
-	values, err := repo.GetMultiple(ctx, []string{checkinModeKey, registrationModeKey, windowMinutesKey, challengeCountKey, cooldownCountKey, cooldownMinutesKey, associationThresholdKey, associationRequireBrowserKey})
+	values, err := repo.GetMultiple(ctx, []string{checkinModeKey, registrationModeKey, registrationIdentityLimitKey, windowMinutesKey, challengeCountKey, cooldownCountKey, cooldownMinutesKey, associationThresholdKey, associationRequireBrowserKey})
 	if err != nil {
 		return cfg, err
 	}
@@ -56,6 +58,12 @@ func ReadAccountRiskConfig(ctx context.Context, repo SettingRepository) (Account
 	}
 	if v, ok := values[registrationModeKey]; ok {
 		cfg.RegistrationMode = v
+	}
+	if v, ok := values[registrationIdentityLimitKey]; ok {
+		cfg.RegistrationIdentityLimitEnabled, err = strconv.ParseBool(v)
+		if err != nil {
+			return cfg, fmt.Errorf("read %s: %w", registrationIdentityLimitKey, err)
+		}
 	}
 	if v, ok := values[associationRequireBrowserKey]; ok {
 		cfg.AssociationRequireBrowser, err = strconv.ParseBool(v)
@@ -86,6 +94,7 @@ func (s *CheckinService) UpdateAccountRiskConfig(ctx context.Context, cfg Accoun
 	return s.settingRepo.SetMultiple(ctx, map[string]string{
 		checkinModeKey:               cfg.CheckinMode,
 		registrationModeKey:          cfg.RegistrationMode,
+		registrationIdentityLimitKey: strconv.FormatBool(cfg.RegistrationIdentityLimitEnabled),
 		windowMinutesKey:             strconv.Itoa(cfg.WindowMinutes),
 		challengeCountKey:            strconv.Itoa(cfg.ChallengeCount),
 		cooldownCountKey:             strconv.Itoa(cfg.CooldownCount),
