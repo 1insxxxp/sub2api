@@ -6,7 +6,6 @@
           {{ t('adminWorkbench.commission.groupStats') }}
           <span v-if="!loading && !error" class="ml-1 text-xs font-normal text-gray-500 dark:text-dark-400">{{ groups.length }}</span>
         </h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.groupStatsHint') }}</p>
       </div>
       <input
         v-model="search"
