@@ -448,20 +448,22 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 		reviewErr          error
 	)
 	err = s.withCheckinCampaignConfigReadTx(ctx, func(client *dbent.Client, txRepo SettingRepository) error {
-		mode := "observe"
-		if txRepo != nil {
-			stored, err := txRepo.GetValue(ctx, checkinModeKey)
-			if err != nil && !errors.Is(err, ErrSettingNotFound) {
-				return err
-			}
-			if err == nil {
-				mode = stored
-			}
+		riskConfig, err := ReadAccountRiskConfig(ctx, txRepo)
+		if err != nil {
+			return err
 		}
+		mode := riskConfig.CheckinMode
+		var associationSignals checkinAssociationSignals
 		// Serialize related accounts even when they check in from different IPs.
 		// Acquire these ordered locks before the account and browser locks.
 		if mode == "strict" && client.Driver().Dialect() == "postgres" {
 			if err := lockStrictCheckinRisk(ctx, client, userID, browser.IP, s.now()); err != nil {
+				return err
+			}
+		}
+		if browser.Hash != "" && (mode == "enforce" || mode == "strict") && client.Driver().Dialect() == "postgres" {
+			associationSignals, err = lockCheckinAssociation(ctx, client, userID, checkinDate, browser, riskConfig, s.now())
+			if err != nil {
 				return err
 			}
 		}
@@ -569,7 +571,7 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 			}
 		}
 		if browser.Hash != "" {
-			reviewRequired, configErr = claimCheckinBrowser(ctx, client, browser.Hash, checkinDate, userID, enforce)
+			reviewRequired, configErr = claimCheckinAssociation(ctx, client, browser, checkinDate, userID, riskConfig, s.now(), associationSignals)
 			if configErr != nil {
 				return configErr
 			}

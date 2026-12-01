@@ -12,6 +12,8 @@ export type RiskMode = 'observe' | 'enforce'
 export interface RiskSettings {
   checkin_mode: RiskMode | 'strict'
   registration_mode: RiskMode
+  association_threshold: number
+  association_require_browser: boolean
   window_minutes: number
   challenge_count: number
   cooldown_count: number
@@ -25,6 +27,9 @@ export interface RiskReview {
   user_email: string
   owner_email: string
   trigger_reason: 'browser' | 'invitation_registration_ip' | 'repeated_ip' | 'confirmed_identity'
+    | 'association_browser' | 'association_ip' | 'association_invitation'
+    | 'association_browser_ip' | 'association_browser_invitation' | 'association_ip_invitation'
+    | 'association_browser_ip_invitation'
   browser_hash: string
   checkin_date: string
   status: ReviewStatus

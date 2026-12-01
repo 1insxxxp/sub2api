@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -30,7 +31,10 @@ import (
 func TestCheckinWithBrowserReviewDoesNotCreditBalance(t *testing.T) {
 	ctx := context.Background()
 	client := newCheckinServiceTestClient(t)
-	_, err := client.ExecContext(ctx, `CREATE TABLE account_risk_events (user_id BIGINT,event_type TEXT,browser_hash TEXT,ip_address TEXT,user_agent TEXT); CREATE TABLE checkin_browser_claims (browser_hash TEXT, checkin_date TEXT, user_id BIGINT, PRIMARY KEY(browser_hash, checkin_date));
+	_, err := client.ExecContext(ctx, `CREATE TABLE account_risk_events (user_id BIGINT,event_type TEXT,browser_hash TEXT,ip_address TEXT,user_agent TEXT,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+		CREATE TABLE user_affiliates(user_id BIGINT, inviter_id BIGINT);
+		CREATE TABLE account_risk_usage_ips(bucket TIMESTAMP,user_id BIGINT,ip_address TEXT,first_seen_at TIMESTAMP,last_seen_at TIMESTAMP);
+		CREATE TABLE checkin_browser_claims (browser_hash TEXT, checkin_date TEXT, user_id BIGINT, PRIMARY KEY(browser_hash, checkin_date));
 		CREATE TABLE checkin_risk_rewards(user_id BIGINT,checkin_date TEXT,snapshot TEXT,settled_at TIMESTAMP,PRIMARY KEY(user_id,checkin_date));
 		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT, PRIMARY KEY(user_id, browser_hash, checkin_date));
 		CREATE TABLE checkin_browser_whitelist (user_id BIGINT PRIMARY KEY);`)
@@ -44,10 +48,10 @@ func TestCheckinWithBrowserReviewDoesNotCreditBalance(t *testing.T) {
 	second := createCheckinTestUser(t, ctx, client, "second@example.com", 0)
 	createCheckinUsage(t, ctx, client, first.ID, 5, 5)
 	createCheckinUsage(t, ctx, client, second.ID, 5, 5)
-	_, err = svc.CheckinWithBrowser(ctx, first.ID, CheckinBrowser{Hash: "shared-browser", CookiePresent: true})
+	_, err = svc.CheckinWithBrowser(ctx, first.ID, CheckinBrowser{Hash: "shared-browser", IP: "8.8.8.8", CookiePresent: true})
 	require.NoError(t, err)
-	_, err = svc.CheckinWithBrowser(ctx, second.ID, CheckinBrowser{Hash: "shared-browser", CookiePresent: true})
-	require.ErrorIs(t, err, ErrCheckinReviewRequired)
+	_, err = svc.CheckinWithBrowser(ctx, second.ID, CheckinBrowser{Hash: "shared-browser", IP: "8.8.8.8", CookiePresent: true})
+	require.ErrorContains(t, err, "浏览器关联")
 	updated, err := client.User.Get(ctx, second.ID)
 	require.NoError(t, err)
 	require.Zero(t, updated.Balance)
@@ -173,6 +177,16 @@ func (r *barrierCheckinSettingRepo) SetMultiple(_ context.Context, values map[st
 func (r *sequencedCheckinSettingRepo) GetMultiple(_ context.Context, keys []string) (map[string]string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// Only reward configuration reads advance the simulated shared snapshot.
+	if !slices.Contains(keys, SettingKeyCheckinRewardConfig) {
+		out := make(map[string]string, len(keys))
+		for _, key := range keys {
+			if value, ok := r.values[key]; ok {
+				out[key] = value
+			}
+		}
+		return out, nil
+	}
 	index := r.reads
 	if index >= len(r.snapshots) {
 		index = len(r.snapshots) - 1

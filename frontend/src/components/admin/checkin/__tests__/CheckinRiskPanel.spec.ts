@@ -24,7 +24,7 @@ const association = {
   checkin_count: 1, related_checkin_count: 2, reward_amount: 1, related_reward_amount: 2,
 }
 const page = (items: unknown[]) => ({ items, total: items.length, page: 1, page_size: 20, pages: 1 })
-const settings = { checkin_mode: 'observe', registration_mode: 'observe', window_minutes: 5, challenge_count: 3, cooldown_count: 6, cooldown_minutes: 15 }
+const settings = { checkin_mode: 'observe', registration_mode: 'observe', association_threshold: 2, association_require_browser: true, window_minutes: 5, challenge_count: 3, cooldown_count: 6, cooldown_minutes: 15 }
 const mountPanel = () => mount(CheckinRiskPanel, { global: { stubs: {
   DataTable: { props: ['columns', 'data'], template: '<table><tr v-for="row in data"><td v-for="col in columns"><slot :name="\'cell-\'+col.key" :row="row" :value="row[col.key]">{{row[col.key]}}</slot></td></tr></table>' },
   Pagination: true, Icon: true, Teleport: true, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot/><slot name="footer"/></div>' },
