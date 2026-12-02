@@ -1,27 +1,8 @@
 <template>
-  <section class="commission-groups min-w-0 pt-5" :aria-labelledby="headingId">
-    <div class="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-3">
-      <div class="min-w-0">
-        <h3 :id="headingId" class="text-sm font-semibold text-gray-950 dark:text-white">
-          {{ t('adminWorkbench.commission.groupStats') }}
-          <span v-if="!loading && !error" class="ml-1 text-xs font-normal text-gray-500 dark:text-dark-400">{{ groups.length }}</span>
-        </h3>
-      </div>
-      <input
-        v-model="search"
-        data-test="commission-groups-search"
-        type="search"
-        :aria-label="t('adminWorkbench.commission.searchGroups')"
-        :placeholder="t('adminWorkbench.commission.searchGroups')"
-        :disabled="loading || Boolean(error)"
-        class="input min-h-11 w-full sm:w-64"
-      />
-    </div>
-
+  <section class="commission-groups min-w-0 pt-5" :aria-label="t('adminWorkbench.commission.groupStats')">
     <p v-if="loading" class="py-10 text-center text-sm text-gray-500 dark:text-dark-400" role="status">{{ t('common.loading') }}</p>
     <p v-else-if="error" class="py-6 text-center text-sm text-gray-500 dark:text-dark-400" role="status">{{ t('adminWorkbench.commission.groupsUnavailable') }}</p>
     <p v-else-if="groups.length === 0" data-test="commission-groups-empty" class="py-10 text-center text-sm text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.groupsEmpty') }}</p>
-    <p v-else-if="filteredGroups.length === 0" data-test="commission-groups-no-match" class="py-10 text-center text-sm text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.groupsNoMatch') }}</p>
     <template v-else>
       <div data-test="commission-group-chart-grid" class="group-chart-grid">
         <article v-for="group in panels" :key="group.group_id" class="group-chart-panel" :class="{ selected: selectedGroupId === group.group_id }">
@@ -56,17 +37,12 @@
           </div>
         </article>
       </div>
-      <nav v-if="filteredGroups.length > pageSize" class="mt-3 flex items-center justify-end gap-2 text-xs text-gray-500 dark:text-dark-400" :aria-label="t('adminWorkbench.commission.groupsPagination')">
-        <button type="button" data-test="commission-groups-prev" class="btn btn-secondary min-h-11 min-w-11 px-3" :disabled="page === 1" @click="page--">{{ t('adminWorkbench.commission.previousPage') }}</button>
-        <span class="tabular-nums">{{ page }} / {{ totalPages }}</span>
-        <button type="button" data-test="commission-groups-next" class="btn btn-secondary min-h-11 min-w-11 px-3" :disabled="page === totalPages" @click="page++">{{ t('adminWorkbench.commission.nextPage') }}</button>
-      </nav>
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CategoryScale, Chart as ChartJS, Filler, LinearScale, LineElement, PointElement, Tooltip, type ChartOptions } from 'chart.js'
 import { Line } from 'vue-chartjs'
@@ -89,23 +65,12 @@ const props = withDefaults(defineProps<{
 }>(), { metric: 'commission', selectedGroupId: null, loading: false, error: '' })
 const emit = defineEmits<{ (event: 'select-group', groupId: number): void }>()
 const { t } = useI18n()
-const headingId = `commission-group-stats-${useId()}`
-const search = ref('')
-const page = ref(1)
-const pageSize = 10
 const metricLabel = computed(() => t(`adminWorkbench.commission.${props.metric === 'actual' ? 'actualCost' : 'commissionAmount'}`))
 const sortedGroups = computed(() => props.groups.map(group => ({
   ...group,
   actual: group.days.reduce((sum, day) => sum + day.actual_cost, 0),
   commission: group.days.reduce((sum, day) => sum + day.commission_amount, 0)
 })).sort((left, right) => right.commission - left.commission || left.group_id - right.group_id))
-const filteredGroups = computed(() => {
-  const keyword = search.value.trim().toLocaleLowerCase()
-  return sortedGroups.value.filter(group => !keyword || group.group_name.toLocaleLowerCase().includes(keyword) || String(group.group_id).includes(keyword))
-})
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredGroups.value.length / pageSize)))
-const pagedGroups = computed(() => filteredGroups.value.slice((page.value - 1) * pageSize, page.value * pageSize))
-watch([search, () => props.month, () => props.groups], () => { page.value = 1 })
 function formatCurrency(value: number) { return `$${value.toFixed(2)}` }
 function share(value: number) { return `${(props.totalCommission > 0 ? value / props.totalCommission * 100 : 0).toFixed(1)}%` }
 const themeRoot = typeof document !== 'undefined' ? document.documentElement : null
@@ -120,7 +85,7 @@ const dates = computed(() => {
 })
 const panels = computed(() => {
   const labels = dates.value.map(date => date.slice(5))
-  return pagedGroups.value.map(group => {
+  return sortedGroups.value.map(group => {
     const byDate = new Map(group.days.map(day => [day.date, props.metric === 'actual' ? day.actual_cost : day.commission_amount]))
     return {
       ...group,
