@@ -1,0 +1,205 @@
+package service
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/lib/pq"
+)
+
+type OnsiteTrialRiskPeer struct {
+	UserID      int64      `json:"user_id"`
+	Email       string     `json:"email"`
+	Reasons     []string   `json:"reasons"`
+	TrialStatus string     `json:"trial_status"`
+	GrantedAt   *time.Time `json:"granted_at"`
+}
+
+type onsiteTrialRiskEvidence struct {
+	userID               int64
+	browserHash          string
+	cookiePresent        bool
+	requestIP            string
+	identityGroup        int64
+	signals              checkinAssociationSignals
+	associationThreshold int
+	requireBrowser       bool
+}
+
+// lockOnsiteTrialRisk must run before the caller locks the user's wallet. Keep
+// the same transaction open through assessment and application/grant persistence.
+// READ COMMITTED makes peers committed while waiting for these locks visible.
+func lockOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time) (onsiteTrialRiskEvidence, error) {
+	var evidence onsiteTrialRiskEvidence
+	if tx == nil || userID <= 0 || cfg.AssociationThreshold < 1 || cfg.AssociationThreshold > 3 {
+		return evidence, errors.New("invalid onsite trial risk lock request")
+	}
+	// Share the exact keys and order used by confirmed check-in identity groups,
+	// including the shared guard against concurrent membership changes.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock_shared(hashtextextended('checkin-identity-config',0))`); err != nil {
+		return evidence, err
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT group_id FROM checkin_identity_members WHERE user_id=$1),0)`, userID).Scan(&evidence.identityGroup); err != nil {
+		return onsiteTrialRiskEvidence{}, err
+	}
+	if evidence.identityGroup != 0 {
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('checkin-identity-group:' || $1::text,0))`, evidence.identityGroup); err != nil {
+			return onsiteTrialRiskEvidence{}, err
+		}
+	}
+	// Browser keys are always locked, even when the association threshold needs
+	// all three classes, because the current browser also has an independent rule.
+	signals, err := lockCheckinAssociation(ctx, tx, userID, "onsite-trial-lifetime", browser, cfg, now)
+	if err != nil {
+		return onsiteTrialRiskEvidence{}, err
+	}
+	evidence.userID = userID
+	evidence.browserHash = browser.Hash
+	evidence.cookiePresent = browser.CookiePresent
+	evidence.requestIP = checkinPublicIP(browser.IP)
+	evidence.signals = signals
+	evidence.associationThreshold = cfg.AssociationThreshold
+	evidence.requireBrowser = cfg.AssociationRequireBrowser
+	return evidence, nil
+}
+
+// Trial eligibility is lifetime-scoped. Restrict the shared association SQL to
+// actual trial recipients and pending applicants, retaining the check-in policy's
+// 90-day account evidence and 30-day indexed usage evidence windows. Application
+// snapshots persist the request evidence that may precede any login/check-in event.
+var onsiteTrialRiskPeersSQL = `WITH trial_records AS (
+ SELECT user_id,status,granted_at FROM onsite_trial_applications WHERE status IN ('pending','granted')
+ UNION ALL SELECT user_id,'granted',granted_at FROM support_trial_grants
+ UNION ALL SELECT used_by,'granted',COALESCE(used_at,created_at) FROM redeem_codes
+ WHERE type='admin_balance' AND status='used' AND value=15 AND used_by IS NOT NULL
+), trial_peers AS (
+ SELECT user_id,CASE WHEN bool_or(status='granted') THEN 'granted' ELSE 'pending' END trial_status,
+ MIN(granted_at) FILTER (WHERE status='granted') granted_at
+ FROM trial_records WHERE user_id<>$1 GROUP BY user_id
+), eligible AS (
+ SELECT u.id FROM users u JOIN trial_peers p ON p.user_id=u.id WHERE u.deleted_at IS NULL
+), ` + checkinAssociationSignalsSQL + `, trial_signals AS (
+ SELECT user_id,kind,value FROM signals
+ UNION ALL SELECT a.user_id,'browser',a.browser_hash FROM onsite_trial_applications a
+ JOIN eligible e ON e.id=a.user_id WHERE a.browser_hash<>''
+ UNION ALL SELECT a.user_id,'ip',a.user_ip FROM onsite_trial_applications a
+ JOIN eligible e ON e.id=a.user_id WHERE a.user_ip<>''
+), matches AS (
+ SELECT user_id,kind FROM trial_signals WHERE
+ (kind='invitation' AND value=CAST($1 AS TEXT))
+ OR (kind='browser' AND value=ANY($7::text[]))
+ OR (kind='ip' AND host(account_risk_public_ip(value))=ANY($8::text[]))
+ UNION ALL SELECT user_id,'browser_reuse' FROM trial_signals WHERE kind='browser' AND value=$4 AND $4<>''
+ UNION ALL SELECT user_id,'browser_reuse' FROM checkin_browser_claims
+ WHERE browser_hash=$4 AND $4<>'' AND checkin_date=$5 AND user_id<>$1
+ UNION ALL SELECT m.user_id,'confirmed_identity' FROM checkin_identity_members m
+ JOIN eligible e ON e.id=m.user_id WHERE m.group_id=$6 AND $6<>0
+)
+SELECT u.id,COALESCE(u.email,''),COALESCE(p.trial_status,''),p.granted_at,
+ array_agg(DISTINCT m.kind ORDER BY m.kind)
+FROM matches m JOIN users u ON u.id=m.user_id AND u.deleted_at IS NULL
+LEFT JOIN trial_peers p ON p.user_id=u.id
+GROUP BY u.id,u.email,p.trial_status,p.granted_at ORDER BY u.id`
+
+func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time, evidence onsiteTrialRiskEvidence) ([]string, []OnsiteTrialRiskPeer, error) {
+	if tx == nil || evidence.signals == nil || evidence.userID != userID || evidence.browserHash != browser.Hash ||
+		evidence.cookiePresent != browser.CookiePresent ||
+		evidence.requestIP != checkinPublicIP(browser.IP) || evidence.associationThreshold != cfg.AssociationThreshold ||
+		evidence.requireBrowser != cfg.AssociationRequireBrowser {
+		return nil, nil, errors.New("onsite trial risk assessment requires matching locked request evidence")
+	}
+	reasons := make([]string, 0)
+	peers := make([]OnsiteTrialRiskPeer, 0)
+	if !evidence.cookiePresent || strings.TrimSpace(evidence.browserHash) == "" {
+		reasons = append(reasons, "browser_missing")
+	}
+	var whitelisted, unresolvedReview bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM checkin_browser_whitelist WHERE user_id=$1),
+ EXISTS(SELECT 1 FROM checkin_browser_reviews WHERE user_id=$1 AND status IN ('pending','rejected'))`, userID).Scan(&whitelisted, &unresolvedReview)
+	if err != nil {
+		return nil, nil, err
+	}
+	if unresolvedReview {
+		reasons = append(reasons, "checkin_review")
+	}
+	// Existing check-in whitelists also exempt confirmed identity groups. Missing
+	// browser evidence and unresolved check-in reviews independently require review.
+	if whitelisted {
+		return reasons, peers, nil
+	}
+	values := make(map[string][]string, 2)
+	for _, kind := range []string{"browser", "ip"} {
+		values[kind] = make([]string, 0, len(evidence.signals[kind]))
+		for value := range evidence.signals[kind] {
+			values[kind] = append(values[kind], value)
+		}
+		sort.Strings(values[kind])
+	}
+	day := now.In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format(time.DateOnly)
+	rows, err := tx.QueryContext(ctx, onsiteTrialRiskPeersSQL, userID, now.AddDate(0, 0, -90),
+		now.AddDate(0, 0, -30).Truncate(time.Hour), evidence.browserHash, day, evidence.identityGroup,
+		pq.Array(values["browser"]), pq.Array(values["ip"]))
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	seenReasons := make(map[string]bool)
+	for rows.Next() {
+		var peer OnsiteTrialRiskPeer
+		var kinds pq.StringArray
+		if err := rows.Scan(&peer.UserID, &peer.Email, &peer.TrialStatus, &peer.GrantedAt, &kinds); err != nil {
+			return nil, nil, err
+		}
+		peer.Reasons = onsiteTrialRiskPeerReasons(kinds, cfg)
+		if len(peer.Reasons) == 0 {
+			continue
+		}
+		for _, reason := range peer.Reasons {
+			if !seenReasons[reason] {
+				seenReasons[reason] = true
+				reasons = append(reasons, reason)
+			}
+		}
+		// Evaluate every peer before applying the display cap. Nonmatching peers
+		// cannot fill the display, and later matches can introduce new risk reasons.
+		if len(peers) < 20 {
+			peers = append(peers, peer)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	return reasons, peers, nil
+}
+
+func onsiteTrialRiskPeerReasons(kinds []string, cfg AccountRiskConfig) []string {
+	matched := make(map[string]bool, len(kinds))
+	for _, kind := range kinds {
+		switch kind {
+		case "registration_ip", "login_ip", "payment_ip", "usage_ip", "checkin_ip":
+			kind = "ip"
+		}
+		matched[kind] = true
+	}
+	reasons := make([]string, 0, 3)
+	if matched["confirmed_identity"] {
+		reasons = append(reasons, "confirmed_identity")
+	}
+	if matched["browser_reuse"] {
+		reasons = append(reasons, "browser")
+	}
+	if meetsCheckinAssociationThreshold(kinds, cfg.AssociationThreshold, cfg.AssociationRequireBrowser) {
+		classes := make([]string, 0, 3)
+		for _, kind := range []string{"browser", "ip", "invitation"} {
+			if matched[kind] {
+				classes = append(classes, kind)
+			}
+		}
+		reasons = append(reasons, "association_"+strings.Join(classes, "_"))
+	}
+	return reasons
+}

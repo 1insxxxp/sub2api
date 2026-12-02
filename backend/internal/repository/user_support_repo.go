@@ -97,8 +97,8 @@ func (r *userSupportRepository) Lookup(ctx context.Context, actorID int64, accou
 	if err != nil {
 		return nil, err
 	}
-	err = r.db.QueryRowContext(ctx, `SELECT granted_at,legacy FROM support_trial_grants WHERE user_id=$1`, result.User.ID).
-		Scan(&result.Trial.GrantedAt, &result.Trial.Legacy)
+	err = r.db.QueryRowContext(ctx, `SELECT amount::integer,granted_at,legacy FROM support_trial_grants WHERE user_id=$1`, result.User.ID).
+		Scan(&result.Trial.Amount, &result.Trial.GrantedAt, &result.Trial.Legacy)
 	if err == nil {
 		result.Trial.Status = "already_received"
 	} else if !errors.Is(err, sql.ErrNoRows) {
@@ -240,48 +240,12 @@ func (r *userSupportRepository) LookupAndGrant(ctx context.Context, actorID int6
 	if !allowed {
 		return nil, service.ErrUserSupportForbidden
 	}
-	err = tx.QueryRowContext(ctx, `SELECT granted_at,legacy FROM support_trial_grants WHERE user_id=$1`, result.User.ID).Scan(&result.Trial.GrantedAt, &result.Trial.Legacy)
-	if err == nil {
-		if err = tx.Commit(); err != nil {
-			return nil, err
-		}
-		return result, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return nil, err
-	}
-	var ledgerID int64
-	err = tx.QueryRowContext(ctx, `SELECT id,COALESCE(used_at,created_at) FROM redeem_codes
-	WHERE used_by=$1 AND type='admin_balance' AND status='used' AND value=15 ORDER BY id ASC LIMIT 1`, result.User.ID).Scan(&ledgerID, &result.Trial.GrantedAt)
-	if err == nil {
-		result.Trial.Legacy = true
-	} else if !errors.Is(err, sql.ErrNoRows) {
-		return nil, err
-	} else {
-		code, codeErr := service.GenerateRedeemCode()
-		if codeErr != nil {
-			return nil, codeErr
-		}
-		// Same gift-wallet invariant as CreditGiftBalance: repay any overdraft
-		// before allocating the remainder as non-transferable gifted balance.
-		err = tx.QueryRowContext(ctx, `UPDATE users SET balance=balance+15,
-		gift_balance=LEAST(gift_balance+15,GREATEST(balance+15,0)),updated_at=NOW()
-		WHERE id=$1 AND gift_balance<=GREATEST(balance,0) RETURNING balance`, result.User.ID).Scan(&result.User.Balance)
-		if err != nil {
-			return nil, err
-		}
-		err = tx.QueryRowContext(ctx, `INSERT INTO redeem_codes(code,type,value,status,used_by,used_at,created_by,source,threshold_exempt,notes)
-		VALUES($1,'balance',15,'used',$2,NOW(),$3,'support_trial',TRUE,'测试额度-15刀') RETURNING id,used_at`, code, result.User.ID, actorID).Scan(&ledgerID, &result.Trial.GrantedAt)
-		if err != nil {
-			return nil, err
-		}
-		result.Trial.Status = "granted"
-	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO support_trial_grants(user_id,amount,operator_id,redeem_code_id,legacy,granted_at)
-	VALUES($1,15,$2,$3,$4,$5)`, result.User.ID, actorID, ledgerID, result.Trial.Legacy, result.Trial.GrantedAt)
+	trial, balance, err := service.GrantSupportTrial(ctx, tx, result.User.ID, actorID, service.UserSupportTrialAmount)
 	if err != nil {
 		return nil, err
 	}
+	result.Trial = *trial
+	result.User.Balance = balance
 	if err = tx.Commit(); err != nil {
 		return nil, err
 	}

@@ -1699,6 +1699,24 @@ curl -fsS -X PUT "${BASE}/api/v1/admin/users/123/support-access" \
 
 使用记录新增只读 `usage.items[].output_tps`，为可空数值，按公开输出 Token × 1000 ÷ `duration_ms` 计算，包含首字等待时间，不再次叠加推理 Token。仅输出 Token 和总耗时均为正值、无图片数量或图片输出 Token、非图片计费，且请求类型为 sync/stream/ws_v2/cyber 时提供；未上报输出、Live、未知请求类型及无效数据返回 null。已有正值估算和无来源的历史公开输出沿用既有显示口径。前端保留一位小数和 `tok/s` 单位，null 显示横线；不额外返回图片、请求类型或 Token 来源等内部元数据，不改计费或用量记录。
 
+### 7.1 站内客服与试吃审核（2026-12-02，本地实现）
+
+用户入口 `/support`，后台入口 `/admin/workbench?tab=trials`。默认开放试吃、金额15，主管理员可配置1至1000的整数额度及客服AI。二级管理员沿用 `user_support` 授权查看与审核，配置仅主管理员可改。接口均使用 Bearer JWT。
+
+| 方法 | 端点 | 参数与响应 |
+|------|------|------------|
+| GET | `/api/v1/support` | 返回 `enabled/amount/ai_enabled/application`，同时初始化已有签到浏览器身份cookie |
+| POST | `/api/v1/support/claim` | 精确 `{}`；复用签到关联风险规则，低风险自动发放，有风险进入人工审核 |
+| POST | `/api/v1/support/chat` | `{message,history:[{role,content}]}`，返回 `reply/mode/suggest_claim`；未配置AI或请求失败时使用内置FAQ |
+| GET | `/api/v1/admin/trials` | 可选 `status/q/from/to/page/page_size`，返回列表与待审核数；日期按北京时间包含首尾日 |
+| GET/PUT | `/api/v1/admin/trials/config` | 读取或保存 `enabled/amount/ai_base_url/ai_model/ai_api_key/clear_ai_key`；读取仅返回 `ai_key_configured`，不回传密钥 |
+| GET | `/api/v1/admin/trials/:id` | 查看申请、风险原因与关联账号 |
+| POST | `/api/v1/admin/trials/:id/review` | `{decision:"approve"或"reject",reason:"审核说明"}`；同决定重试幂等，冲突决定返回409 |
+
+领取、人工审核、旧用户支持入口与QQ机器人共用永久领取标记和事务赠额，历史 `admin_balance` 正15记录视为已领取。待审核或已拒绝申请不能从旧入口绕过。申请保留提交时金额，后台调整金额不影响已有申请。赠额增加 `gift_balance`，不计累计充值或邀请资格。迁移 `289_onsite_trial_support.sql` 建表并回填历史领取。
+
+AI配置使用兼容OpenAI的公网HTTPS地址、模型和密钥，聊天不保存到数据库。模型仅答疑和引导领取，发放由服务端确定性规则完成。配置保存于 `onsite_support_config`，不得输出或提交密钥。
+
 ### 8. 分组模型探测（2026-11-02，本地实现）
 
 工作台入口 `/admin/workbench?tab=model-probes`，复用 `user_support` 权限：主管理员默认可用，二级管理员需用户支持授权。接口仅接受工作人员 Bearer JWT；普通用户和受限 Admin API Key 不获得该能力。每次请求实时校验有效账号与权限，不开放账号管理接口。

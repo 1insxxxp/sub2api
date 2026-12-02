@@ -536,6 +536,13 @@ func (s *adminServiceImpl) BatchUpdateLimits(ctx context.Context, userIDs []int6
 	return affected, nil
 }
 
+type adminBalanceOperatorKey struct{}
+
+// WithAdminBalanceOperator carries the authenticated operator into the trial ledger.
+func WithAdminBalanceOperator(ctx context.Context, operatorID int64) context.Context {
+	return context.WithValue(ctx, adminBalanceOperatorKey{}, operatorID)
+}
+
 func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, balance float64, operation string, notes string) (*User, error) {
 	if operation == "subtract" {
 		return nil, ErrManualRefundSourceRequired
@@ -560,6 +567,26 @@ func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, 
 		opCtx = dbent.NewTxContext(ctx, tx)
 	} else if operation == "add" {
 		return nil, infraerrors.ServiceUnavailable("BALANCE_RECHARGE_UNAVAILABLE", "transactional balance recharge unavailable")
+	}
+	// The QQ bot uses this exact trial note on its ordinary balance endpoint.
+	// Share lifetime eligibility with onsite/support grants before any recharge.
+	if operation == "add" && balance == UserSupportTrialAmount && strings.HasPrefix(strings.TrimSpace(notes), "测试额度-") {
+		operatorID, _ := ctx.Value(adminBalanceOperatorKey{}).(int64)
+		if operatorID <= 0 {
+			return nil, ErrUserSupportForbidden
+		}
+		var lockedID int64
+		if err := trialQueryRow(ctx, tx.Client(), `SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND status='active' FOR UPDATE`, []any{userID}, &lockedID); err != nil {
+			return nil, err
+		}
+		if _, _, err := GrantSupportTrial(ctx, tx.Client(), userID, operatorID, UserSupportTrialAmount); err != nil {
+			return nil, err
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
+		s.invalidateAdminBalanceCaches(context.WithoutCancel(ctx), userID)
+		return s.userRepo.GetByID(context.WithoutCancel(ctx), userID)
 	}
 
 	var change BalanceChange

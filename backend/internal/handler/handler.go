@@ -76,6 +76,7 @@ type Handlers struct {
 	PaymentWebhook     *PaymentWebhookHandler
 	AvailableChannel   *AvailableChannelHandler
 	Checkin            *CheckinHandler
+	OnsiteSupport      *OnsiteSupportHandler
 	ImageStudio        *ImageStudioHandler
 	ModelPlaza         *ModelPlazaHandler
 	ModelStatus        *ModelStatusHandler

@@ -1,0 +1,145 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { reactive } from 'vue'
+import { createI18n } from 'vue-i18n'
+import onsiteSupport from '@/i18n/locales/zh/onsiteSupport'
+import onsiteSupportEn from '@/i18n/locales/en/onsiteSupport'
+import TrialManagementPanel from '../TrialManagementPanel.vue'
+
+const { listTrials, getTrial, reviewTrial, actor } = vi.hoisted(() => ({
+  listTrials: vi.fn(), getTrial: vi.fn(), reviewTrial: vi.fn(),
+  actor: { user: { id: 1, role: 'sub_admin' }, token: 'session' },
+}))
+vi.mock('@/api/admin/trials', () => ({ listTrials, getTrial, reviewTrial }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => reactive(actor) }))
+const application = () => ({ id: 9, user_id: 5, email: '123456@qq.com', status: 'pending', amount: 15, created_at: '2026-12-02T01:00:00Z', updated_at: '2026-12-02T01:00:00Z', reviewed_at: null, reviewed_by: null, review_reason: '', granted_at: null, legacy: false, risk_reasons: ['browser', 'numeric_qq_required'], related_accounts: [{ user_id: 6, email: '654321@qq.com', reasons: ['ip'], trial_status: 'granted', granted_at: '2026-12-01T01:00:00Z' }] })
+const views: VueWrapper[] = []
+function render(locale: 'zh' | 'en' = 'zh') {
+  const view = mount(TrialManagementPanel, { attachTo: document.body, global: { plugins: [createI18n({ legacy: false, locale, messages: {
+    zh: { onsiteSupport, common: { cancel: '取消', confirm: '确认', filter: '筛选' } },
+    en: { onsiteSupport: onsiteSupportEn, common: { cancel: 'Cancel', confirm: 'Confirm', filter: 'Filter' } },
+  } })], stubs: { Icon: true, TrialConfigDialog: true, Pagination: true, transition: true } } })
+  views.push(view)
+  return view
+}
+async function detail(view: VueWrapper) { await flushPromises(); await view.get('[data-test="trial-detail-9"]').trigger('click'); await flushPromises() }
+beforeEach(() => {
+  vi.resetAllMocks(); reactive(actor).user = { id: 1, role: 'sub_admin' }
+  Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+  listTrials.mockResolvedValue({ items: [application()], total: 1, pending_count: 3, page: 1, page_size: 20 })
+  getTrial.mockResolvedValue(application())
+  reviewTrial.mockImplementation(async (_id, body) => ({ ...application(), status: body.decision === 'approve' ? 'granted' : 'rejected', review_reason: body.reason }))
+})
+afterEach(() => { views.splice(0).forEach(view => view.unmount()); document.body.innerHTML = ''; vi.useRealTimers() })
+
+describe('trial review panel', () => {
+  it('shows evidence with human labels and restricts configuration to full admins', async () => {
+    const view = render(); await detail(view)
+    expect(view.emitted('pending-count')?.[0]).toEqual([3])
+    expect(document.body.textContent).toContain('相同浏览器')
+    expect(document.body.textContent).toContain('需要验证数字 QQ 邮箱')
+    expect(document.body.textContent).toContain('654321@qq.com')
+    expect(view.find('[data-test="trial-settings"]').exists()).toBe(false)
+  })
+  it.each(['zh', 'en'] as const)('shows all known association threshold combinations in %s', async locale => {
+    const codes = [
+      'association_browser',
+      'association_ip',
+      'association_invitation',
+      'association_browser_ip',
+      'association_browser_invitation',
+      'association_ip_invitation',
+      'association_browser_ip_invitation',
+    ] as const
+    getTrial.mockResolvedValueOnce({
+      ...application(),
+      risk_reasons: [...codes, 'private-unknown-evidence'],
+      related_accounts: [{ ...application().related_accounts[0], reasons: [...codes] }],
+    })
+    const view = render(locale)
+    await detail(view)
+    const labels = locale === 'zh' ? onsiteSupport.risk : onsiteSupportEn.risk
+    for (const code of codes) {
+      expect(document.body.textContent).toContain(labels[code])
+      expect(document.body.textContent).not.toContain(code)
+    }
+    expect(document.body.textContent).toContain(labels.other)
+    expect(document.body.textContent).not.toContain('private-unknown-evidence')
+  })
+  it('requires an explicit approval confirmation', async () => {
+    const view = render(); await detail(view)
+    const approve = document.querySelector<HTMLButtonElement>('[data-test="trial-approve"]')!
+    approve.click(); await flushPromises()
+    expect(reviewTrial).not.toHaveBeenCalled()
+    document.querySelector<HTMLButtonElement>('[data-test="trial-review-confirm"]')!.click(); await flushPromises()
+    expect(reviewTrial).toHaveBeenCalledWith(9, { decision: 'approve', reason: '' }, expect.anything())
+    expect(document.body.textContent).toContain('已到账')
+  })
+  it('requires a user-visible rejection reason', async () => {
+    const view = render(); await detail(view)
+    document.querySelector<HTMLButtonElement>('[data-test="trial-reject"]')!.click(); await flushPromises()
+    const confirm = document.querySelector<HTMLButtonElement>('[data-test="trial-review-confirm"]')!
+    expect(confirm.disabled).toBe(true)
+    const reason = document.querySelector<HTMLTextAreaElement>('[data-test="trial-review-reason"]')!
+    reason.value = '已经领取过试吃'
+    reason.dispatchEvent(new Event('input', { bubbles: true })); await flushPromises()
+    confirm.click(); await flushPromises()
+    expect(reviewTrial).toHaveBeenCalledWith(9, { decision: 'reject', reason: '已经领取过试吃' }, expect.anything())
+  })
+  it('stops polling while hidden and after unmount', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const view = render(); await flushPromises()
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }); document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(60000); expect(listTrials).toHaveBeenCalledTimes(1)
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' }); document.dispatchEvent(new Event('visibilitychange')); await flushPromises()
+    expect(listTrials).toHaveBeenCalledTimes(2)
+    view.unmount(); views.pop(); await vi.advanceTimersByTimeAsync(60000)
+    expect(listTrials).toHaveBeenCalledTimes(2)
+  })
+  it('filters by identity, status and dates and discards an older response', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let resolveOld!: (value: unknown) => void
+    listTrials.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+    const view = render()
+    await view.get('[data-test="trial-search"]').setValue('123456@qq.com')
+    await vi.advanceTimersByTimeAsync(300)
+    await view.get('[data-test="trial-status-filter"]').setValue('all')
+    await view.get('[data-test="trial-from"]').setValue('2026-12-01')
+    await view.get('[data-test="trial-to"]').setValue('2026-12-02')
+    await flushPromises()
+    expect(listTrials).toHaveBeenLastCalledWith({ status: 'all', q: '123456@qq.com', from: '2026-12-01', to: '2026-12-02', page: 1, page_size: 20 }, expect.anything())
+    resolveOld({ items: [{ ...application(), email: 'stale@example.test' }], total: 1, pending_count: 20 })
+    await flushPromises()
+    expect(view.text()).not.toContain('stale@example.test')
+    const count = listTrials.mock.calls.length
+    await view.get('[data-test="trial-to"]').setValue('2026-11-30')
+    await flushPromises()
+    expect(view.text()).toContain('结束日期不能早于开始日期')
+    expect(listTrials).toHaveBeenCalledTimes(count)
+  })
+  it('serializes review and reconciles a lost response', async () => {
+    const view = render(); await detail(view)
+    let rejectReview!: (value: unknown) => void
+    reviewTrial.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectReview = reject }))
+    document.querySelector<HTMLButtonElement>('[data-test="trial-approve"]')!.click(); await flushPromises()
+    const confirm = document.querySelector<HTMLButtonElement>('[data-test="trial-review-confirm"]')!
+    confirm.click(); confirm.click(); await flushPromises()
+    expect(reviewTrial).toHaveBeenCalledTimes(1)
+    getTrial.mockResolvedValueOnce({ ...application(), status: 'granted' })
+    rejectReview(new Error('network'))
+    await flushPromises()
+    expect(document.body.textContent).toContain('已到账')
+    expect(document.querySelector('[data-test="trial-review-confirm"]')).toBeNull()
+  })
+  it('clears evidence and revokes access on a forbidden response', async () => {
+    const view = render(); await detail(view)
+    getTrial.mockRejectedValueOnce({ status: 403, message: 'private evidence' })
+    const retry = Array.from(document.querySelectorAll('button')).find(button => button.textContent === '重试')
+    expect(retry).toBeUndefined()
+    document.querySelector<HTMLButtonElement>('[aria-label="Close modal"]')!.click(); await flushPromises()
+    await view.get('[data-test="trial-detail-9"]').trigger('click'); await flushPromises()
+    expect(view.emitted('access-denied')).toHaveLength(1)
+    expect(document.body.textContent).not.toContain('654321@qq.com')
+    expect(document.body.textContent).not.toContain('private evidence')
+  })
+})

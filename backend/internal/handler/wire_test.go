@@ -6,13 +6,14 @@ func TestProvideHandlersIncludesModelStatusHandler(t *testing.T) {
 
 	userCustomGroupHandler := &UserCustomGroupHandler{}
 	checkinHandler := &CheckinHandler{}
+	onsiteSupportHandler := &OnsiteSupportHandler{}
 	imageStudioHandler := &ImageStudioHandler{}
 	modelStatusHandler := &ModelStatusHandler{}
 	lotteryHandler := &LotteryHandler{}
 	handlers := ProvideHandlers(
 		nil, nil, nil, nil, userCustomGroupHandler, nil, nil, nil, nil, nil, nil,
 		nil, nil, nil, nil, nil, nil, nil, nil, nil,
-		checkinHandler, imageStudioHandler, nil, modelStatusHandler, nil, nil,
+		checkinHandler, onsiteSupportHandler, imageStudioHandler, nil, modelStatusHandler, nil, nil,
 		lotteryHandler, nil, nil, nil, nil, nil, nil,
 	)
 
@@ -24,6 +25,9 @@ func TestProvideHandlersIncludesModelStatusHandler(t *testing.T) {
 	}
 	if handlers.Checkin != checkinHandler {
 		t.Fatalf("expected check-in handler to be wired into Handlers")
+	}
+	if handlers.OnsiteSupport != onsiteSupportHandler {
+		t.Fatalf("expected onsite support handler to be wired into Handlers")
 	}
 	if handlers.ImageStudio != imageStudioHandler {
 		t.Fatalf("expected image studio handler to be wired into Handlers")

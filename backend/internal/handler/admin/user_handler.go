@@ -445,7 +445,8 @@ func (h *UserHandler) UpdateBalance(c *gin.Context) {
 			}
 			user, execErr = refundService.RefundUserBalance(ctx, userID, req.SourceRechargeID, req.Balance, req.RefundRequestID, req.Notes)
 		} else {
-			user, execErr = h.adminService.UpdateUserBalance(ctx, userID, req.Balance, req.Operation, req.Notes)
+			balanceCtx := service.WithAdminBalanceOperator(ctx, getAdminIDFromContext(c))
+			user, execErr = h.adminService.UpdateUserBalance(balanceCtx, userID, req.Balance, req.Operation, req.Notes)
 		}
 		if execErr != nil {
 			return nil, execErr

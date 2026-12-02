@@ -13,12 +13,14 @@ import lottery from './lottery'
 import manager from './manager'
 import modelStatus from './modelStatus'
 import userSupport from './userSupport'
+import onsiteSupport from './onsiteSupport'
 import modelProbes from './modelProbes'
 import categoryDefaults from './categoryDefaults'
 
 export default mergeMessages({
   adminAccessKeys,
   userSupport,
+  onsiteSupport,
   modelProbes,
   categoryDefaults,
   mcp,
