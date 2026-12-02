@@ -4,12 +4,13 @@ import CheckinRiskPanel from '../CheckinRiskPanel.vue'
 import Select from '@/components/common/Select.vue'
 import Pagination from '@/components/common/Pagination.vue'
 
-const { reviews, decide, associations, config, saveConfig, whitelist, changeWhitelist, identityGroups, changeIdentityGroup, showError } = vi.hoisted(() => ({
+const { reviews, decide, associations, config, saveConfig, whitelist, changeWhitelist, identityGroups, changeIdentityGroup, searchUsers, showError } = vi.hoisted(() => ({
   reviews: vi.fn(), decide: vi.fn(), associations: vi.fn(), config: vi.fn(),
   saveConfig: vi.fn(), whitelist: vi.fn(), changeWhitelist: vi.fn(),
-  identityGroups: vi.fn(), changeIdentityGroup: vi.fn(), showError: vi.fn(),
+  identityGroups: vi.fn(), changeIdentityGroup: vi.fn(), searchUsers: vi.fn(), showError: vi.fn(),
 }))
 vi.mock('@/api/admin/checkinRisk', () => ({ riskReasons: ['browser', 'invitation'], checkinRisk: { reviews, decide, associations, config, saveConfig, whitelist, changeWhitelist, identityGroups, changeIdentityGroup } }))
+vi.mock('@/api/admin/usage', () => ({ searchUsers }))
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),
   useI18n: () => ({ t: (key: string) => key }),
@@ -303,6 +304,65 @@ describe('check-in risk management', () => {
     await wrapper.get('[data-test="risk-high-only"]').setValue(false)
     await filters.trigger('submit')
     expect(associations).toHaveBeenLastCalledWith(expect.objectContaining({ high_risk: undefined, page: 1 }))
+  })
+  it('searches all users and prefills the whitelist action with the selected email', async () => {
+    searchUsers.mockResolvedValue([{ id: 42, email: '3076599532@qq.com', deleted: false }])
+    const wrapper = mountPanel()
+    await wrapper.get('[data-test="risk-whitelist"]').trigger('click')
+    await flushPromises()
+    const picker = wrapper.getComponent(Select)
+    picker.vm.$emit('search', '3076599532')
+    await flushPromises()
+    expect(searchUsers).toHaveBeenCalledWith('3076599532')
+    expect(picker.props('options')).toContainEqual({ value: '3076599532@qq.com', label: '3076599532@qq.com' })
+    picker.vm.$emit('update:modelValue', '3076599532@qq.com')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(whitelist).toHaveBeenLastCalledWith(expect.objectContaining({ search: '3076599532@qq.com' }))
+    const add = wrapper.findAll('button').find(button => button.text() === 'admin.checkinRisk.addWhitelist')!
+    await add.trigger('click')
+    const form = wrapper.get('[data-test="risk-action-form"]')
+    expect(form.getComponent(Select).props('modelValue')).toBe('3076599532@qq.com')
+    await wrapper.get('[data-test="risk-action-reason"]').setValue('Verified independent user')
+    await form.trigger('submit')
+    await flushPromises()
+    expect(changeWhitelist).toHaveBeenCalledWith({ enabled: true, email: '3076599532@qq.com', reason: 'Verified independent user' })
+  })
+  it('discards outdated user suggestions and excludes deleted users', async () => {
+    let resolveOld!: (users: unknown[]) => void
+    searchUsers.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve }))
+    searchUsers.mockResolvedValueOnce([
+      { id: 2, email: 'current@example.com', deleted: false },
+      { id: 3, email: 'deleted@example.com', deleted: true },
+    ])
+    const wrapper = mountPanel()
+    await wrapper.get('[data-test="risk-whitelist"]').trigger('click')
+    await flushPromises()
+    const picker = wrapper.getComponent(Select)
+    picker.vm.$emit('search', 'old')
+    await flushPromises()
+    expect(picker.props('loading')).toBe(true)
+    picker.vm.$emit('search', 'current')
+    await flushPromises()
+    resolveOld([{ id: 1, email: 'old@example.com', deleted: false }])
+    await flushPromises()
+    expect(picker.props('options')).toEqual([{ value: 'current@example.com', label: 'current@example.com' }])
+    picker.vm.$emit('search', '')
+    await flushPromises()
+    expect(picker.props('options')).toEqual([])
+    expect(picker.props('loading')).toBe(false)
+  })
+  it('reports user search errors and clears the loading state', async () => {
+    searchUsers.mockRejectedValue(new Error('User lookup failed'))
+    const wrapper = mountPanel()
+    await wrapper.get('[data-test="risk-whitelist"]').trigger('click')
+    await flushPromises()
+    const picker = wrapper.getComponent(Select)
+    picker.vm.$emit('search', 'family')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('User lookup failed')
+    expect(picker.props('loading')).toBe(false)
+    expect(picker.props('options')).toEqual([])
   })
   it('records a reason and the chosen email when removing an allowlist entry', async () => {
     whitelist.mockResolvedValue(page([{ email: 'family@example.com', reason: 'verified', created_at: '2026-11-26T08:00:00Z' }]))

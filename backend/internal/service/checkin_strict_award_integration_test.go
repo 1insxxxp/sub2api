@@ -119,13 +119,13 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 	held := 0
 	for i, err := range errs {
 		if err != nil {
-			require.ErrorContains(t, err, "关联账号组")
+			require.ErrorContains(t, err, "本次签到需要审核")
 			held++
 			account, loadErr := client.User.Get(ctx, ids[i])
 			require.NoError(t, loadErr)
 			require.Zero(t, account.Balance)
 			_, retryErr := svc.CheckinWithBrowser(ctx, ids[i], CheckinBrowser{Hash: "changed-browser", CookiePresent: true, IP: "8.8.4.4"})
-			require.ErrorContains(t, retryErr, "关联账号组")
+			require.ErrorContains(t, retryErr, "本次签到需要审核")
 		}
 	}
 	expectedAwards := 2
