@@ -31,6 +31,7 @@ const TrendChartStub = defineComponent({
       required: true,
     },
     metric: { type: String, default: 'commission' },
+    previewDate: { type: String, default: '' },
     loading: {
       type: Boolean,
       default: false,
@@ -201,15 +202,48 @@ describe('SubAdminCommissionCalendar group scope', () => {
     expect(wrapper.get('[data-test="commission-calendar-month-summary"]').text()).toContain('$30.00')
     expect(wrapper.findComponent(TrendChartStub).props('days')).toEqual(firstDays)
     expect(wrapper.get('[data-test="commission-calendar-day-2026-09-03"]').attributes('aria-label')).toContain('$6.00')
+    const cell = wrapper.get('[data-test="commission-calendar-day-2026-09-03"]')
+    await cell.trigger('focus')
+    expect(wrapper.findComponent(TrendChartStub).props('previewDate')).toBe('2026-09-03')
+    expect(wrapper.emitted('select-day')).toBeUndefined()
+    await cell.trigger('blur')
+    expect(wrapper.findComponent(TrendChartStub).props('previewDate')).toBe('')
     await wrapper.get('[data-test="commission-calendar-day-2026-09-03"]').trigger('click')
     expect(wrapper.emitted('select-day')?.at(-1)).toEqual(['2026-09-03', day(30, 6), 1])
     await wrapper.get('[data-test="commission-metric-actual"]').trigger('click')
     expect(wrapper.findComponent(TrendChartStub).props('metric')).toBe('actual')
+    expect(wrapper.get('[data-test="commission-calendar-month-summary"] [aria-pressed="true"]').attributes('data-test')).toBe('commission-metric-actual')
     await wrapper.get('[data-test="commission-all-groups"]').trigger('click')
     expect(wrapper.findComponent(TrendChartStub).props('days')).toEqual(allDays)
     expect(wrapper.get('[data-test="commission-calendar-month-summary"]').text()).toContain('$40.00')
     expect(getWorkbenchMonthlyReport).toHaveBeenCalledTimes(1)
     expect(wrapper.emitted('scope-change')).toHaveLength(3)
+  })
+
+  it('keeps the calendar aligned with chart hover while another day retains keyboard focus', async () => {
+    const firstDay = day(30, 6)
+    const hoveredDay = { ...day(45, 9), date: '2026-09-04' }
+    getWorkbenchMonthlyReport.mockResolvedValue({ days: [firstDay, hoveredDay], groups: [] })
+    const wrapper = mount(SubAdminCommissionCalendar, {
+      global: { stubs: { SubAdminCommissionTrendChart: TrendChartStub } }
+    })
+    mountedWrappers.push(wrapper)
+    await flushPromises()
+
+    const chart = wrapper.findComponent(TrendChartStub)
+    const focusedCell = wrapper.get('[data-test="commission-calendar-day-2026-09-03"]')
+    await focusedCell.trigger('focus')
+    chart.vm.$emit('inspect', firstDay.date)
+    await flushPromises()
+    expect(wrapper.get('.day-snapshot time').text()).toBe(firstDay.date)
+
+    chart.vm.$emit('inspect', hoveredDay.date)
+    await flushPromises()
+    expect(chart.props('previewDate')).toBe(firstDay.date)
+    expect(wrapper.get('.day-snapshot time').text()).toBe(hoveredDay.date)
+    expect(wrapper.get('.day-snapshot').text()).toContain('$9.00')
+    expect(focusedCell.attributes('data-inspected')).toBe('false')
+    expect(wrapper.get('[data-test="commission-calendar-day-2026-09-04"]').attributes('data-inspected')).toBe('true')
   })
 
   it('clears group selection and group rows while refreshing, including after failure', async () => {

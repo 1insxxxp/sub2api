@@ -3,19 +3,10 @@
     class="commission-trend-section min-w-0 max-w-full overflow-hidden pt-4"
     :class="{ 'is-actual': metric === 'actual' }"
   >
-    <div class="mb-3 flex min-w-0 items-start justify-between gap-3 px-1">
-      <div class="min-w-0">
-        <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
-          {{ t(metric === 'actual' ? 'adminWorkbench.commission.dailyConsumptionTitle' : 'adminWorkbench.commission.dailyChartTitle') }}
-        </h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ dateRange }}</p>
-      </div>
-      <div v-if="inspectedDay && !loading" :id="readoutId" data-test="commission-trend-readout" class="commission-trend-readout" aria-live="polite" aria-atomic="true">
-        <span>{{ inspectedDay.date }}</span>
-        <strong>{{ formatCurrency(metric === 'actual' ? inspectedDay.actual_cost : inspectedDay.commission_amount) }}</strong>
-      </div>
-    </div>
-
+    <header class="trend-heading">
+      <h3>{{ t(metric === 'actual' ? 'adminWorkbench.commission.dailyConsumptionTitle' : 'adminWorkbench.commission.dailyChartTitle') }}</h3>
+      <span>{{ dateRange }}</span>
+    </header>
     <div
       data-test="commission-trend-inspector"
       class="commission-trend-inspector"
@@ -60,7 +51,10 @@
     </div>
     </div>
     <div v-if="orderedDays.length && !loading" class="commission-trend-footer">
-      <span class="commission-series-key">{{ t(metric === 'actual' ? 'adminWorkbench.commission.actualCost' : 'adminWorkbench.commission.commissionAmount') }}</span>
+      <div v-if="inspectedDay" :id="readoutId" data-test="commission-trend-readout" class="commission-trend-readout" aria-live="polite" aria-atomic="true">
+        <time :datetime="inspectedDay.date">{{ inspectedDay.date }}</time>
+        <strong>{{ formatCurrency(metric === 'actual' ? inspectedDay.actual_cost : inspectedDay.commission_amount) }}</strong>
+      </div>
       <div class="commission-date-controls">
         <button type="button" :aria-label="t('adminWorkbench.commission.previousDay')" :title="t('adminWorkbench.commission.previousDay')" :disabled="inspectedIndex <= 0" @click="moveDate(-1)"><Icon name="chevronLeft" size="sm" /></button>
         <button type="button" class="commission-day-details" :disabled="!canOpen(inspectedDay)" @click="inspectedDay && openDay(inspectedDay.date)">{{ t('adminWorkbench.commission.dayDetails') }}<Icon name="chevronRight" size="xs" /></button>
@@ -97,9 +91,13 @@ const props = withDefaults(defineProps<{
   loading?: boolean
   metric?: 'commission' | 'actual'
   selectedDate?: string
+  previewDate?: string
 }>(), { metric: 'commission', loading: false })
 
-const emit = defineEmits<{ (event: 'select-day', date: string): void }>()
+const emit = defineEmits<{
+  (event: 'select-day', date: string): void
+  (event: 'inspect', date: string): void
+}>()
 const { t } = useI18n()
 const readoutId = `commission-trend-readout-${useId()}`
 const useWebGL = ref(typeof WebGL2RenderingContext !== 'undefined')
@@ -173,11 +171,12 @@ const scenePoints = computed(() => orderedDays.value.map(day => ({
   value: props.metric === 'actual' ? day.actual_cost : day.commission_amount
 })))
 const inspectedIndex = computed(() => {
-  const date = hoverDate.value || focusedDate.value || props.selectedDate
+  const date = hoverDate.value || props.previewDate || focusedDate.value || props.selectedDate
   const index = orderedDays.value.findIndex(day => day.date === date)
   return index >= 0 ? index : orderedDays.value.length - 1
 })
 const inspectedDay = computed(() => orderedDays.value[inspectedIndex.value])
+watch(() => inspectedDay.value?.date, date => emit('inspect', date ?? ''), { immediate: true })
 const dateRange = computed(() => orderedDays.value.length ? `${orderedDays.value[0].date} — ${orderedDays.value[orderedDays.value.length - 1].date}` : '')
 watch(() => props.days, () => { hoverDate.value = null; focusedDate.value = '' })
 watch(() => props.selectedDate, () => { hoverDate.value = null; focusedDate.value = '' })
@@ -254,6 +253,7 @@ const chartOptions = computed(() => ({
   },
   plugins: {
     legend: {
+      display: false,
       position: 'top' as const,
       align: 'end' as const,
       labels: {
@@ -308,21 +308,16 @@ const chartOptions = computed(() => ({
 </script>
 
 <style scoped>
-.commission-trend-section {
-  --trend-accent: #168a71;
-  border-top: 1px solid var(--workspace-divider, rgb(148 163 184 / 14%));
-  background: radial-gradient(ellipse at 50% 70%, rgb(33 169 139 / 5%), transparent 70%);
-}
-.commission-trend-section.is-actual { --trend-accent: #428cd9; }
-.commission-trend-readout { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; font-variant-numeric: tabular-nums; }
-.commission-trend-readout span { font-size: 11px; color: var(--workspace-muted, #6b7280); }
-.commission-trend-readout strong { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 20px; font-weight: 500; color: var(--trend-accent); overflow-wrap: anywhere; }
+.commission-trend-section { --trend-accent: var(--metric, #168a71); }
+.trend-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; }
+.trend-heading h3 { font-size: .85rem; font-weight: 650; }
+.trend-heading span, .commission-trend-readout time { color: var(--workspace-muted); font: .66rem var(--mono, monospace); }
+.commission-trend-readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; min-width: 0; }
+.commission-trend-readout strong { font: 550 .95rem var(--mono, monospace); color: var(--trend-accent); overflow-wrap: anywhere; }
 .commission-trend-inspector { border-radius: 4px; }
 .commission-trend-inspector:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
-.commission-daily-chart { height: 310px; }
+.commission-daily-chart { height: 200px; }
 .commission-trend-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 8px; color: var(--workspace-muted, #6b7280); font-size: 11px; }
-.commission-series-key { display: inline-flex; align-items: center; gap: 6px; }
-.commission-series-key::before { content: ''; width: 7px; height: 7px; border-radius: 2px; background: var(--trend-accent); }
 .commission-date-controls { display: flex; align-items: center; gap: 4px; }
 .commission-date-controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 4px; }
 .commission-date-controls button:hover:enabled { background: var(--workspace-hover); color: var(--workspace-ink); }
@@ -334,7 +329,7 @@ const chartOptions = computed(() => ({
   max-width: 100%;
   height: 100% !important;
 }
-@media (min-width: 640px) { .commission-daily-chart { height: 370px; } }
+@media (min-width: 640px) { .commission-daily-chart { height: 226px; } }
 @media (max-width: 639px) {
   .commission-trend-readout strong { font-size: 17px; }
   .commission-date-controls button { min-width: 44px; min-height: 44px; }

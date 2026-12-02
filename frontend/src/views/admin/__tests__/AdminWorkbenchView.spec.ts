@@ -334,9 +334,10 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     expect(updateCommissionSettings).toHaveBeenCalledWith({ commission_rate: 0.2 })
 
     const summary = admin.get('[data-test="commission-calendar-month-summary"]')
-    expect(summary.element.tagName).toBe('DL')
-    expect(summary.findAll('dt')).toHaveLength(2)
-    expect(summary.findAll('dd').map((item) => item.text())).toEqual(['$12.00', '$1.44'])
+    expect(summary.attributes('role')).toBe('group')
+    expect(summary.get('[data-test="commission-metric-commission"]').attributes('aria-pressed')).toBe('true')
+    expect(summary.get('[data-test="commission-metric-commission"] strong').text()).toBe('$1.44')
+    expect(summary.get('[data-test="commission-metric-actual"] strong').text()).toBe('$12.00')
   })
 
   it('separates workbench functions into tabs and mounts only the active panel', async () => {
@@ -789,20 +790,14 @@ describe('AdminWorkbenchView balance transfer codes', () => {
 
     const dayCell = wrapper.get('[data-test="commission-calendar-day-2026-08-22"]')
     const monthSummary = wrapper.get('[data-test="commission-calendar-month-summary"]')
-    const amounts = wrapper.get('[data-test="commission-calendar-day-2026-08-22-amounts"]')
     const calendarGrid = wrapper.get('[data-test="commission-calendar-grid"]')
 
-    expect(dayCell.classes()).toEqual(expect.arrayContaining(['commission-calendar-day-cell', 'aspect-square', 'sm:aspect-auto']))
+    expect(dayCell.attributes('data-level')).toBe('4')
     expect(calendarGrid.classes()).toEqual(expect.arrayContaining(['grid-cols-7']))
     expect(dayCell.text()).toContain('22')
-    expect(amounts.classes()).toContain('hidden')
-    expect(amounts.text()).toContain('$3.83K')
-    expect(amounts.text()).toContain('$459.41')
-    expect(amounts.text()).toContain('↓')
-    expect(amounts.text()).toContain('↑')
-    expect(amounts.text()).not.toContain('actualCostShort')
-    expect(amounts.text()).not.toContain('commissionAmountShort')
-    expect(monthSummary.classes()).toEqual(expect.arrayContaining(['grid-cols-1', 'min-[360px]:grid-cols-2']))
+    await dayCell.trigger('focus')
+    expect(dayCell.attributes('data-inspected')).toBe('true')
+    expect(wrapper.get('.day-snapshot').text()).toContain('$459.41')
     expect(monthSummary.text()).toContain('$3840.75')
     expect(monthSummary.text()).toContain('$460.64')
     expect(dayCell.attributes('aria-label')).toContain('$3828.41')
@@ -940,7 +935,7 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     const groupCard = wrapper.get('[data-test="commission-day-group-3"]')
     expect(groupCard.classes()).toContain('commission-day-group-card')
     expect(groupCard.get('[data-test="commission-day-group-3-name"]').text()).toContain('Claude 特价')
-    expect(groupCard.get('[data-test="commission-day-group-3-metrics"]').text()).toContain('1500 tokens')
+    expect(groupCard.find('[data-test="commission-day-group-3-metrics"]').exists()).toBe(false)
     expect(groupCard.get('[data-test="commission-day-group-3-amounts"]').text()).toContain('$12.00')
     expect(groupCard.get('[data-test="commission-day-group-3-amounts"]').text()).toContain('$1.44')
     expect(groupCard.get('[data-test="commission-day-group-3-amounts"]').classes()).toEqual(

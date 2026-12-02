@@ -44,8 +44,8 @@ describe('AdminWorkbenchView mobile layout', () => {
   it('keeps the commission calendar and its detail drawer inside the page width', () => {
     expect(panelSource).toContain('class="commission-calendar-layout grid min-w-0 items-start gap-4"')
     expect(calendarSource).toContain('grid grid-cols-7')
-    expect(calendarSource).toContain('aspect-square')
-    expect(calendarSource).toContain('sm:hidden')
+    expect(calendarSource).toContain('calendar-cell')
+    expect(calendarSource).toContain('44px')
     expect(drawerSource).toContain('items-center justify-center')
     expect(drawerSource).toContain('max-h-[calc(100dvh-2rem)]')
     expect(drawerSource).toContain('min-[360px]:grid-cols-2')
