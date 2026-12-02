@@ -165,9 +165,24 @@ const filteredCandidates = computed(() => candidates.value.filter(item => item.g
 const missingSourceIds = computed(() => (config.value?.source_group_ids ?? []).filter(id => !candidates.value.some(item => item.group.id === id)))
 let loadGeneration = 0
 
+const errorKeys: Record<string, string> = {
+  CATEGORY_DEFAULT_NOT_FOUND: 'categoryDefaults.errors.notFound',
+  CATEGORY_DEFAULT_INVALID_CATEGORY: 'categoryDefaults.errors.invalidCategory',
+  CATEGORY_DEFAULT_INVALID_SOURCE: 'categoryDefaults.errors.invalidSource',
+  CATEGORY_DEFAULT_UNBOUNDED_SOURCE: 'categoryDefaults.errors.unboundedSource',
+  CATEGORY_DEFAULT_MODEL_CONFLICT: 'categoryDefaults.errors.modelConflict',
+  CATEGORY_DEFAULT_STALE_PREVIEW: 'categoryDefaults.errors.stalePreview',
+  CATEGORY_DEFAULT_PENDING_SYNC: 'categoryDefaults.errors.pendingSync',
+  CATEGORY_DEFAULT_MODEL_NOT_ALLOWED: 'categoryDefaults.errors.modelNotAllowed',
+  CATEGORY_DEFAULT_SOURCE_UNAVAILABLE: 'categoryDefaults.errors.sourceUnavailable',
+  CATEGORY_DEFAULT_ENDPOINT_UNSUPPORTED: 'categoryDefaults.errors.endpointUnsupported',
+}
+
 function errorText(error: unknown, fallback: string): string {
-  const e = error as { response?: { data?: { message?: string; detail?: string } }; message?: string }
-  return e?.response?.data?.detail || e?.response?.data?.message || e?.message || t(fallback)
+  const e = error as { reason?: string; response?: { data?: { reason?: string } } } | null
+  const reason = e?.reason ?? e?.response?.data?.reason
+  const key = errorKeys[reason ?? '']
+  return typeof key === 'string' ? t(key) : t(fallback)
 }
 function sourceName(id: number) { return candidates.value.find(item => item.group.id === id)?.group.name ?? `#${id}` }
 function conflictSources(conflict: CategoryDefaultConflict) { return conflict.source_group_names?.length ? conflict.source_group_names : conflict.source_group_ids.map(sourceName) }

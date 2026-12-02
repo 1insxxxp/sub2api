@@ -147,7 +147,39 @@ func TestCategoryDefaultUnlinkRollsBackAndKeepsTransientlyLimitedAccounts(t *tes
 	require.Equal(t, f.sources, f.config(t).SourceGroupIDs)
 	_, err = integrationDB.ExecContext(ctx, `UPDATE accounts SET schedulable=FALSE WHERE id=$1`, f.accounts[0])
 	require.NoError(t, err)
-	require.Equal(t, f.sources, f.config(t).SourceGroupIDs, "account scheduling state must not remove a group association")
+	config := f.config(t)
+	require.Equal(t, f.sources, config.SourceGroupIDs, "account scheduling state must not remove a group association")
+	require.Equal(t, 2, config.ModelsCount, "paused accounts must retain their configured model declarations")
+	require.Empty(t, config.UnavailableSources)
+
+	candidates, err := f.svc.Candidates(ctx, "gemini")
+	require.NoError(t, err)
+	for _, sourceID := range f.sources {
+		var candidate *service.CategoryDefaultSourceCandidate
+		for i := range candidates {
+			if candidates[i].Group.ID == sourceID {
+				candidate = &candidates[i]
+				break
+			}
+		}
+		require.NotNil(t, candidate)
+		require.Empty(t, candidate.InvalidReason)
+		require.Equal(t, 1, candidate.ModelsCount)
+	}
+
+	preview, err := f.svc.Preview(ctx, "gemini", f.sources)
+	require.NoError(t, err)
+	require.Equal(t, 2, preview.ModelsCount)
+	require.Empty(t, preview.Added)
+	require.Empty(t, preview.Modified)
+	require.Empty(t, preview.Removed)
+	require.Len(t, preview.Unchanged, 2)
+	updated, err := f.svc.Apply(ctx, "gemini", service.CategoryDefaultGroupApplyRequest{SourceGroupIDs: f.sources, ExpectedRevision: preview.Revision, PreviewHash: preview.PreviewHash})
+	require.NoError(t, err)
+	require.Equal(t, 2, updated.ModelsCount)
+	var schedulable bool
+	require.NoError(t, integrationDB.QueryRowContext(ctx, `SELECT schedulable FROM accounts WHERE id=$1`, f.accounts[0]).Scan(&schedulable))
+	require.False(t, schedulable, "publishing must preserve the account scheduling state")
 }
 
 func TestCategoryDefaultUnlinkMigrationRepairsLegacyClosedLinksOnce(t *testing.T) {

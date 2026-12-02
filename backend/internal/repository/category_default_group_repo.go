@@ -201,7 +201,11 @@ func categoryDefaultLoadSources(ctx context.Context, client *dbent.Client, ids [
 		case service.PlatformAnthropic, service.PlatformGemini:
 			platforms = append(platforms, service.PlatformAntigravity)
 		}
-		accounts, err := ar.ListModelAvailabilityCandidates(ctx, &g.ID, platforms, false)
+		// Model declarations remain valid while an account is paused or temporarily limited.
+		accounts, err := ar.queryAccountsByGroup(ctx, g.ID, accountGroupQueryOptions{
+			status:    service.StatusActive,
+			platforms: platforms,
+		})
 		if err != nil {
 			return nil, err
 		}

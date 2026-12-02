@@ -57,7 +57,7 @@ func (h *CategoryDefaultGroupHandler) SyncPreview(c *gin.Context) {
 		SourceGroupIDs []int64 `json:"source_group_ids"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "invalid synchronization preview request")
+		response.Error(c, http.StatusBadRequest, "预览请求格式有误，请重新选择来源分组后重试")
 		return
 	}
 	preview, err := h.service.Preview(c.Request.Context(), c.Param("category"), req.SourceGroupIDs)
@@ -70,7 +70,7 @@ func (h *CategoryDefaultGroupHandler) SyncPreview(c *gin.Context) {
 func (h *CategoryDefaultGroupHandler) SyncApply(c *gin.Context) {
 	var req service.CategoryDefaultGroupApplyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Error(c, http.StatusBadRequest, "invalid synchronization publish request")
+		response.Error(c, http.StatusBadRequest, "保存请求格式有误，请重新预览后再保存")
 		return
 	}
 	config, err := h.service.Apply(c.Request.Context(), c.Param("category"), req)
@@ -85,7 +85,7 @@ func (h *CategoryDefaultGroupHandler) SetStatus(c *gin.Context) {
 		Enabled *bool `json:"enabled"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil || req.Enabled == nil {
-		response.Error(c, http.StatusBadRequest, "enabled is required")
+		response.Error(c, http.StatusBadRequest, "请明确指定是否启用分类默认分组")
 		return
 	}
 	config, err := h.service.SetStatus(c.Request.Context(), c.Param("category"), *req.Enabled)

@@ -57,6 +57,7 @@ func TestCategoryDefaultAdminStatusRequiresExplicitBoolean(t *testing.T) {
 		h := &CategoryDefaultGroupHandler{service: stub}
 		w := categoryDefaultAdminRequest(t, body, h.SetStatus)
 		require.Equal(t, http.StatusBadRequest, w.Code, body)
+		require.Contains(t, w.Body.String(), "请明确指定是否启用分类默认分组")
 		require.Zero(t, stub.statusCalls)
 	}
 	stub := &categoryDefaultAdminStub{enabled: true}
@@ -78,4 +79,23 @@ func TestCategoryDefaultAdminPublishForwardsPreviewAndReturnsConflict(t *testing
 	require.Equal(t, int64(3), stub.apply.ExpectedRevision)
 	require.Equal(t, "preview", stub.apply.PreviewHash)
 	require.Contains(t, w.Body.String(), "CATEGORY_DEFAULT_STALE_PREVIEW")
+	require.Contains(t, w.Body.String(), "配置已变更，请重新预览后再保存")
+}
+
+func TestCategoryDefaultAdminValidationErrorsUseChinese(t *testing.T) {
+	h := &CategoryDefaultGroupHandler{service: &categoryDefaultAdminStub{}}
+	for _, test := range []struct {
+		name    string
+		handler gin.HandlerFunc
+		message string
+	}{
+		{"preview", h.SyncPreview, "预览请求格式有误，请重新选择来源分组后重试"},
+		{"publish", h.SyncApply, "保存请求格式有误，请重新预览后再保存"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			w := categoryDefaultAdminRequest(t, `broken`, test.handler)
+			require.Equal(t, http.StatusBadRequest, w.Code)
+			require.Contains(t, w.Body.String(), test.message)
+		})
+	}
 }

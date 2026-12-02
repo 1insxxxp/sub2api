@@ -11,16 +11,16 @@ import (
 var CategoryDefaultCategories = []string{"anthropic", "openai", "gemini", "grok", "domestic", "other"}
 
 var (
-	ErrCategoryDefaultNotFound            = infraerrors.NotFound("CATEGORY_DEFAULT_NOT_FOUND", "category default group not found")
-	ErrCategoryDefaultInvalidCategory     = infraerrors.BadRequest("CATEGORY_DEFAULT_INVALID_CATEGORY", "this category does not support a default group")
-	ErrCategoryDefaultInvalidSource       = infraerrors.BadRequest("CATEGORY_DEFAULT_INVALID_SOURCE", "select active standard source groups in the same category")
-	ErrCategoryDefaultUnboundedSource     = infraerrors.BadRequest("CATEGORY_DEFAULT_UNBOUNDED_SOURCE", "source requires a finite model declaration or an exact model allowlist")
-	ErrCategoryDefaultModelConflict       = infraerrors.Conflict("CATEGORY_DEFAULT_MODEL_CONFLICT", "associated source groups expose duplicate model names; contact an administrator")
-	ErrCategoryDefaultStalePreview        = infraerrors.Conflict("CATEGORY_DEFAULT_STALE_PREVIEW", "configuration changed; refresh the synchronization preview")
-	ErrCategoryDefaultPendingSync         = infraerrors.ServiceUnavailable("CATEGORY_DEFAULT_PENDING_SYNC", "this model is waiting for the current routing configuration to take effect")
-	ErrCategoryDefaultModelNotAllowed     = infraerrors.Forbidden("CATEGORY_DEFAULT_MODEL_NOT_ALLOWED", "this model is not published or accessible through the category default group")
-	ErrCategoryDefaultSourceUnavailable   = infraerrors.ServiceUnavailable("CATEGORY_DEFAULT_SOURCE_UNAVAILABLE", "the selected model source is unavailable")
-	ErrCategoryDefaultEndpointUnsupported = infraerrors.New(501, "CATEGORY_DEFAULT_ENDPOINT_UNSUPPORTED", "use a specific group for this endpoint")
+	ErrCategoryDefaultNotFound            = infraerrors.NotFound("CATEGORY_DEFAULT_NOT_FOUND", "分类默认分组不存在")
+	ErrCategoryDefaultInvalidCategory     = infraerrors.BadRequest("CATEGORY_DEFAULT_INVALID_CATEGORY", "当前分类暂不支持默认分组")
+	ErrCategoryDefaultInvalidSource       = infraerrors.BadRequest("CATEGORY_DEFAULT_INVALID_SOURCE", "请选择同分类中已启用的普通余额分组")
+	ErrCategoryDefaultUnboundedSource     = infraerrors.BadRequest("CATEGORY_DEFAULT_UNBOUNDED_SOURCE", "请先为来源分组配置明确的模型映射或精确模型白名单")
+	ErrCategoryDefaultModelConflict       = infraerrors.Conflict("CATEGORY_DEFAULT_MODEL_CONFLICT", "来源分组存在重名模型，请联系管理员调整模型调用名")
+	ErrCategoryDefaultStalePreview        = infraerrors.Conflict("CATEGORY_DEFAULT_STALE_PREVIEW", "配置已变更，请重新预览后再保存")
+	ErrCategoryDefaultPendingSync         = infraerrors.ServiceUnavailable("CATEGORY_DEFAULT_PENDING_SYNC", "当前模型的路由配置正在生效，请稍后重试")
+	ErrCategoryDefaultModelNotAllowed     = infraerrors.Forbidden("CATEGORY_DEFAULT_MODEL_NOT_ALLOWED", "该模型尚未发布或无权通过分类默认分组访问")
+	ErrCategoryDefaultSourceUnavailable   = infraerrors.ServiceUnavailable("CATEGORY_DEFAULT_SOURCE_UNAVAILABLE", "当前模型的来源暂不可用，请稍后重试")
+	ErrCategoryDefaultEndpointUnsupported = infraerrors.New(501, "CATEGORY_DEFAULT_ENDPOINT_UNSUPPORTED", "此接口请使用具体分组调用")
 )
 
 type CategoryDefaultPublishedModel struct {
