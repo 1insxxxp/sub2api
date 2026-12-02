@@ -87,6 +87,8 @@ export default defineConfig(({ mode }) => {
     : [checker({ vueTsc: true })]
 
   return {
+    // Worktrees can share node_modules, but each dev server needs its own optimizer cache.
+    cacheDir: resolve(__dirname, '.vite'),
     plugins: [
       vue(),
       ...typecheckPlugins,

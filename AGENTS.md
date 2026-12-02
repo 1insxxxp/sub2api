@@ -48,6 +48,7 @@
 - `.local-dev/start-latest.sh`、`start-current.sh` 及 `server-integrated-new` 属于历史入口/二进制，不再作为默认启动方式；需要使用时先核对源码版本和端口归属。
 - 本机 LaunchAgent 仍有指向 `/Users/alien/Workspace/sub2-local-dev` 的旧配置，使用前先核对并修正目标目录，不直接以其为当前启动入口。本条记录不修改 LaunchAgent。
 - 启动后同时验证后端 `http://127.0.0.1:8081/health`、前端首页，以及经前端代理的 `/api/v1/settings/public`，确认实际运行主目录最新代码。
+- Vite 依赖缓存固定在每个工作副本自己的 `frontend/.vite`，该目录已被 Git 忽略。主目录和 worktree 可以共享 `node_modules`，但不能共用其中的 `.vite` 预构建缓存。多个 Vite 实例共用缓存会产生不同依赖哈希，重复加载 Vue 运行时，出现 `RouterView` 的 `__vrv_devtools` 异常和整页白屏。遇到类似问题时核对各实例的缓存路径，并在修正配置后重启对应前端实例。
 
 ## 开发收尾与部署执行（2026-11-30 用户确认）
 
