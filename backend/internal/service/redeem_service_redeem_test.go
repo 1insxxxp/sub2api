@@ -7,10 +7,52 @@ import (
 	"testing"
 	"time"
 
+	dbent "github.com/Wei-Shaw/sub2api/ent"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/stretchr/testify/require"
 )
+
+func createRedeemRechargeSourceTestTable(t *testing.T, client *dbent.Client) {
+	t.Helper()
+	_, err := client.ExecContext(context.Background(), `CREATE TABLE IF NOT EXISTS balance_recharge_records (
+		redeem_code_id BIGINT PRIMARY KEY, user_id BIGINT NOT NULL, amount NUMERIC NOT NULL,
+		rebate_state TEXT NOT NULL, rebate_tier_aware BOOLEAN NULL, refunded_amount NUMERIC NOT NULL DEFAULT 0,
+		created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+	)`)
+	require.NoError(t, err)
+}
+
+func requireResolvedRedeemRechargeSource(t *testing.T, client *dbent.Client, redeemID, userID int64, amount float64) {
+	t.Helper()
+	rows, err := client.QueryContext(context.Background(), `SELECT user_id, amount, rebate_state, refunded_amount
+		FROM balance_recharge_records WHERE redeem_code_id = $1`, redeemID)
+	require.NoError(t, err)
+	defer rows.Close()
+	require.True(t, rows.Next())
+	var gotUserID int64
+	var gotAmount, refundedAmount float64
+	var state string
+	require.NoError(t, rows.Scan(&gotUserID, &gotAmount, &state, &refundedAmount))
+	require.Equal(t, userID, gotUserID)
+	require.Equal(t, amount, gotAmount)
+	require.Equal(t, BalanceRechargeRebateResolved, state)
+	require.Zero(t, refundedAmount)
+	require.False(t, rows.Next())
+	require.NoError(t, rows.Err())
+}
+
+func requireNoRedeemRechargeSource(t *testing.T, client *dbent.Client, redeemID int64) {
+	t.Helper()
+	rows, err := client.QueryContext(context.Background(), "SELECT COUNT(*) FROM balance_recharge_records WHERE redeem_code_id = $1", redeemID)
+	require.NoError(t, err)
+	defer rows.Close()
+	require.True(t, rows.Next())
+	var count int
+	require.NoError(t, rows.Scan(&count))
+	require.Zero(t, count)
+}
 
 type giftRedeemUserRepo struct {
 	*userRepoStub
@@ -94,6 +136,7 @@ func TestRedeemGiftBalanceUsesGiftCreditAndInvalidatesCache(t *testing.T) {
 	require.Equal(t, []float64{10}, userRepo.giftAmounts)
 	require.Empty(t, userRepo.updateAmounts)
 	require.Equal(t, []int64{userID}, invalidator.userIDs)
+	requireNoRedeemRechargeSource(t, svc.entClient, 301)
 }
 
 func TestRedeemOrdinaryBalanceKeepsCumulativeCreditPath(t *testing.T) {
@@ -112,6 +155,25 @@ func TestRedeemOrdinaryBalanceKeepsCumulativeCreditPath(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []float64{10}, userRepo.updateAmounts)
 	require.Empty(t, userRepo.giftAmounts)
+	requireResolvedRedeemRechargeSource(t, svc.entClient, 302, userID, 10)
+}
+
+func TestRedeemSkipsStandaloneRechargeSourceForPaymentFulfillment(t *testing.T) {
+	const userID int64 = 7
+	userRepo := &giftRedeemUserRepo{userRepoStub: &userRepoStub{user: &User{ID: userID}}}
+	svc, _ := redeemServiceForCode(t, RedeemCode{
+		ID:     307,
+		Code:   "PAYMENT-10",
+		Type:   RedeemTypeBalance,
+		Value:  10,
+		Status: StatusUnused,
+	}, userRepo, nil)
+
+	_, err := svc.Redeem(ContextSkipRedeemAffiliate(context.Background()), userID, "PAYMENT-10")
+
+	require.NoError(t, err)
+	require.Equal(t, []float64{10}, userRepo.updateAmounts)
+	requireNoRedeemRechargeSource(t, svc.entClient, 307)
 }
 
 func TestRedeemGiftBalanceFailsWithoutGiftRepository(t *testing.T) {
@@ -324,7 +386,9 @@ func TestRedeemBalanceCodeReconcilesAffiliateQualification(t *testing.T) {
 	require.Equal(t, code.Code, result.Code)
 	require.Equal(t, 500.0, userRepo.balance)
 	require.Equal(t, 60.0, affiliateRepo.accruedAmount)
+	require.Equal(t, code.ID, affiliateRepo.accruedRechargeID)
 	require.Equal(t, 1, affiliateRepo.reconcileInviteeCalls)
+	requireResolvedRedeemRechargeSource(t, client, code.ID, inviteeID, code.Value)
 }
 
 func TestRedeemSkipsAffiliateForBalanceTransferCode(t *testing.T) {
@@ -373,4 +437,5 @@ func TestRedeemSkipsAffiliateForBalanceTransferCode(t *testing.T) {
 	require.Equal(t, 500.0, userRepo.balance)
 	require.Zero(t, affiliateRepo.accruedAmount)
 	require.Zero(t, affiliateRepo.reconcileInviteeCalls)
+	requireNoRedeemRechargeSource(t, client, code.ID)
 }

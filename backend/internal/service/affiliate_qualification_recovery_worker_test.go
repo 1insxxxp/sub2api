@@ -81,7 +81,7 @@ func TestProvideAffiliateQualificationRecoveryWorkerStartsAndStops(t *testing.T)
 		releaseReconcile:  make(chan struct{}),
 	}
 	affiliateService := NewAffiliateService(repo, NewSettingService(newAffiliateTierServiceSettingRepo(), nil), nil, nil)
-	worker := ProvideAffiliateQualificationRecoveryWorker(affiliateService)
+	worker := ProvideAffiliateQualificationRecoveryWorker(affiliateService, nil)
 
 	select {
 	case <-repo.reconcileStarted:
@@ -91,6 +91,59 @@ func TestProvideAffiliateQualificationRecoveryWorkerStartsAndStops(t *testing.T)
 	close(repo.releaseReconcile)
 	worker.Stop()
 	require.True(t, worker.stopped())
+}
+
+func TestProvideAffiliateQualificationRecoveryWorkerResolvesPendingRechargeAfterQualificationFailure(t *testing.T) {
+	client := newRechargeSourceTestClient(t)
+	registerRecoverableRecharge(t, client, 99, BalanceRechargeRebatePending, RedeemTypeBalance, false, true)
+	affiliateService := NewAffiliateService(nil, nil, nil, nil)
+	require.Error(t, affiliateService.ReconcilePendingAffiliateQualifications(context.Background()))
+
+	worker := ProvideAffiliateQualificationRecoveryWorker(affiliateService, client)
+	t.Cleanup(worker.Stop)
+	require.Eventually(t, func() bool {
+		rows, err := client.QueryContext(context.Background(), `SELECT rebate_state FROM balance_recharge_records WHERE redeem_code_id=99`)
+		if err != nil {
+			return false
+		}
+		defer rows.Close()
+		if !rows.Next() {
+			return false
+		}
+		var state string
+		return rows.Scan(&state) == nil && state == BalanceRechargeRebateResolved
+	}, time.Second, 5*time.Millisecond, "production worker must recover pending recharge rebates even when qualification recovery fails")
+	worker.Stop()
+	state, count, _ := readRechargeSourceTestState(t, client, 99)
+	require.Equal(t, BalanceRechargeRebateResolved, state)
+	require.Zero(t, count, "disabled affiliate rebates resolve as zero without an accrual")
+}
+
+type affiliateQualificationReconcilerFunc func(context.Context) error
+
+func (fn affiliateQualificationReconcilerFunc) ReconcilePendingAffiliateQualifications(ctx context.Context) error {
+	return fn(ctx)
+}
+
+func TestAffiliateQualificationRecoveryWorkerRechargeHasIndependentTimeout(t *testing.T) {
+	reconciler := affiliateQualificationReconcilerFunc(func(ctx context.Context) error {
+		<-ctx.Done()
+		return ctx.Err()
+	})
+	worker := newAffiliateQualificationRecoveryWorker(reconciler, time.Hour, 10*time.Millisecond)
+	rechargeCalled := false
+	worker.rechargeRecovery = func(ctx context.Context) error {
+		rechargeCalled = true
+		require.NoError(t, ctx.Err(), "qualification timeout must not cancel recharge recovery")
+		deadline, ok := ctx.Deadline()
+		require.True(t, ok)
+		require.Greater(t, time.Until(deadline), time.Duration(0))
+		return nil
+	}
+
+	worker.runOnce(context.Background())
+
+	require.True(t, rechargeCalled)
 }
 
 func (w *AffiliateQualificationRecoveryWorker) stopped() bool {

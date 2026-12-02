@@ -845,6 +845,19 @@ func (s *PaymentService) applyAffiliateRebateForOrder(ctx context.Context, o *db
 	defer func() { _ = tx.Rollback() }()
 
 	txCtx := dbent.NewTxContext(ctx, tx)
+	// Serialize accrual with refund preparation/finalization, which also locks
+	// the order first. A stale fulfillment must not issue a rebate after refund.
+	orderQuery := tx.PaymentOrder.Query().Where(paymentorder.IDEQ(o.ID))
+	if tx.Client().Driver().Dialect() == dialect.Postgres {
+		orderQuery = orderQuery.ForUpdate()
+	}
+	current, err := orderQuery.Only(txCtx)
+	if err != nil {
+		return fmt.Errorf("lock affiliate rebate order: %w", err)
+	}
+	if current.Status != OrderStatusRecharging {
+		return nil
+	}
 	claimed, err := s.tryClaimAffiliateRebateAudit(txCtx, tx.Client(), o.ID, baseAmount)
 	if err != nil {
 		s.writeAuditLog(ctx, o.ID, "AFFILIATE_REBATE_FAILED", "system", map[string]any{

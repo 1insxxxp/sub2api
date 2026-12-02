@@ -62,6 +62,24 @@ describe('AffiliateView', () => {
     })
   })
 
+  it('explains a negative rebate balance and prevents transfers until it is repaid', async () => {
+    getAffiliateDetail.mockResolvedValue({
+      user_id: 1, aff_code: affiliateCode, inviter_id: null, aff_count: 0,
+      aff_quota: -7, aff_frozen_quota: 0, aff_history_quota: 10,
+      effective_rebate_rate_percent: 10, invitees: [],
+    })
+    const wrapper = mount(AffiliateView, {
+      global: { stubs: { AppLayout: { template: '<main><slot /></main>' }, Icon: true } },
+    })
+    await flushPromises()
+
+    expect(wrapper.get('[data-stat="available"]').text()).toContain('-')
+    expect(wrapper.text()).toContain('affiliate.transfer.negative')
+    expect(wrapper.text()).not.toContain('affiliate.transfer.empty')
+    const transfer = wrapper.findAll('button').find((button) => button.text() === 'affiliate.transfer.button')
+    expect(transfer?.attributes('disabled')).toBeDefined()
+  })
+
 
   it('hides legacy private invitee names and financial values while preserving masked email, qualification and own quota', async () => {
     const joinedAt = '2026-07-12T00:00:00Z'

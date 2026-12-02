@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	dbent "github.com/Wei-Shaw/sub2api/ent"
 )
 
 const (
@@ -19,9 +21,10 @@ type affiliateQualificationPendingReconciler interface {
 // AffiliateQualificationRecoveryWorker drains durable qualification work at
 // startup and periodically afterwards. Construction has no runtime side effects.
 type AffiliateQualificationRecoveryWorker struct {
-	reconciler affiliateQualificationPendingReconciler
-	interval   time.Duration
-	timeout    time.Duration
+	reconciler       affiliateQualificationPendingReconciler
+	interval         time.Duration
+	timeout          time.Duration
+	rechargeRecovery func(context.Context) error
 
 	mu      sync.Mutex
 	started bool
@@ -29,12 +32,18 @@ type AffiliateQualificationRecoveryWorker struct {
 	done    chan struct{}
 }
 
-func NewAffiliateQualificationRecoveryWorker(affiliateService *AffiliateService) *AffiliateQualificationRecoveryWorker {
-	return newAffiliateQualificationRecoveryWorker(
+func NewAffiliateQualificationRecoveryWorker(affiliateService *AffiliateService, clients ...*dbent.Client) *AffiliateQualificationRecoveryWorker {
+	worker := newAffiliateQualificationRecoveryWorker(
 		affiliateService,
 		affiliateQualificationRecoveryInterval,
 		affiliateQualificationRecoveryTimeout,
 	)
+	if len(clients) > 0 && clients[0] != nil {
+		worker.rechargeRecovery = func(ctx context.Context) error {
+			return affiliateService.RecoverPendingBalanceRechargeRebates(ctx, clients[0])
+		}
+	}
+	return worker
 }
 
 func newAffiliateQualificationRecoveryWorker(reconciler affiliateQualificationPendingReconciler, interval, timeout time.Duration) *AffiliateQualificationRecoveryWorker {
@@ -104,8 +113,15 @@ func (w *AffiliateQualificationRecoveryWorker) run(ctx context.Context, done cha
 
 func (w *AffiliateQualificationRecoveryWorker) runOnce(parent context.Context) {
 	ctx, cancel := context.WithTimeout(parent, w.timeout)
-	defer cancel()
 	if err := w.reconciler.ReconcilePendingAffiliateQualifications(ctx); err != nil {
 		slog.Warn("affiliate qualification recovery failed", "error", err)
+	}
+	cancel()
+	if w.rechargeRecovery != nil && parent.Err() == nil {
+		rechargeCtx, rechargeCancel := context.WithTimeout(parent, w.timeout)
+		defer rechargeCancel()
+		if err := w.rechargeRecovery(rechargeCtx); err != nil {
+			slog.Warn("balance recharge rebate recovery failed", "error", err)
+		}
 	}
 }

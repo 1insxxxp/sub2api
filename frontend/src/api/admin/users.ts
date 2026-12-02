@@ -56,6 +56,26 @@ export interface BatchUpdateUserLimitsResponse {
   affected: number
 }
 
+export interface BalanceRefundOptions {
+  source_recharge_id: number
+  refund_request_id: string
+}
+
+export interface RefundableRecharge {
+  id: number
+  type: string
+  amount: number
+  refunded_amount: number
+  refundable_amount: number
+  rebate_amount: number | null
+  rebate_status: 'known' | 'none' | 'unknown' | 'pending'
+  refundable: boolean
+  blocked_reason?: string
+  used_at: string | null
+  notes: string
+  payment_order_id?: number | null
+}
+
 /**
  * List all users with pagination
  * @param page - Page number (default: 1)
@@ -177,13 +197,31 @@ export async function updateBalance(
   id: number,
   balance: number,
   operation: 'set' | 'add' | 'subtract' = 'set',
-  notes?: string
+  notes?: string,
+  refund?: BalanceRefundOptions
 ): Promise<AdminUser> {
-  const { data } = await apiClient.post<AdminUser>(`/admin/users/${id}/balance`, {
+  const payload = {
     balance,
     operation,
-    notes: notes || ''
-  })
+    notes: notes || '',
+    ...(operation === 'subtract' ? refund : undefined)
+  }
+  const path = `/admin/users/${id}/balance`
+  const { data } = await (operation === 'subtract' && refund
+    ? apiClient.post<AdminUser>(path, payload, { headers: { 'Idempotency-Key': refund.refund_request_id } })
+    : apiClient.post<AdminUser>(path, payload))
+  return data
+}
+
+export async function getRefundableRecharges(
+  id: number,
+  page: number = 1,
+  pageSize: number = 15
+): Promise<PaginatedResponse<RefundableRecharge>> {
+  const { data } = await apiClient.get<PaginatedResponse<RefundableRecharge>>(
+    `/admin/users/${id}/refundable-recharges`,
+    { params: { page, page_size: pageSize } }
+  )
   return data
 }
 
@@ -450,6 +488,7 @@ export const usersAPI = {
   getUserApiKeys,
   getUserUsageStats,
   getUserBalanceHistory,
+  getRefundableRecharges,
   replaceGroup,
   bindUserAuthIdentity,
   getPlatformQuotas,

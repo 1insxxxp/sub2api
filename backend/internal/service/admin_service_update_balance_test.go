@@ -7,6 +7,8 @@ import (
 	"errors"
 	"testing"
 
+	dbent "github.com/Wei-Shaw/sub2api/ent"
+
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/stretchr/testify/require"
 )
@@ -64,6 +66,7 @@ func (s *balanceRedeemRepoStub) Create(ctx context.Context, code *RedeemCode) er
 	if code == nil {
 		return nil
 	}
+	code.ID = int64(len(s.created) + 1)
 	clone := *code
 	s.created = append(s.created, &clone)
 	return nil
@@ -92,6 +95,13 @@ func (s *adminRechargeAffiliateAccruerStub) AccrueTierAwareInviteRebateForOrder(
 	}
 	s.calls = append(s.calls, adminRechargeAffiliateAccrual{userID: userID, amount: amount})
 	return s.rebate, s.err
+}
+
+func (s *adminRechargeAffiliateAccruerStub) ProcessBalanceRechargeRebate(ctx context.Context, _ *dbent.Client, sourceID, userID int64, amount float64, _ bool) (float64, error) {
+	if sourceID <= 0 {
+		return 0, errors.New("admin recharge must have a source")
+	}
+	return s.AccrueTierAwareInviteRebateForOrder(ctx, userID, amount, nil)
 }
 
 func adminRechargeSettingService(enabled bool) *SettingService {
@@ -125,7 +135,6 @@ func TestAdminService_UpdateUserBalance_UsesAtomicPrimitives(t *testing.T) {
 		want      BalanceChange
 	}{
 		{name: "add", operation: "add", amount: 5, want: BalanceChange{Old: 10, New: 15}},
-		{name: "subtract", operation: "subtract", amount: 4, want: BalanceChange{Old: 10, New: 6}},
 		{name: "set", operation: "set", amount: 2, want: BalanceChange{Old: 10, New: 2}},
 	}
 
@@ -133,6 +142,7 @@ func TestAdminService_UpdateUserBalance_UsesAtomicPrimitives(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &balanceUserRepoStub{userRepoStub: &userRepoStub{user: &User{ID: 7, Balance: 10}}}
 			svc := &adminServiceImpl{
+				entClient:      newRechargeSourceTestClient(t),
 				userRepo:       repo,
 				redeemCodeRepo: &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}},
 			}
@@ -148,11 +158,12 @@ func TestAdminService_UpdateUserBalance_UsesAtomicPrimitives(t *testing.T) {
 func TestAdminService_UpdateUserBalance_RejectsNegativeResult(t *testing.T) {
 	repo := &balanceUserRepoStub{userRepoStub: &userRepoStub{user: &User{ID: 7, Balance: 3}}}
 	svc := &adminServiceImpl{
+		entClient:      newRechargeSourceTestClient(t),
 		userRepo:       repo,
 		redeemCodeRepo: &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}},
 	}
 
-	_, err := svc.UpdateUserBalance(context.Background(), 7, 4, "subtract", "")
+	_, err := svc.UpdateUserBalance(context.Background(), 7, -1, "set", "")
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "balance cannot be negative")
 	require.Empty(t, repo.changes, "refused adjustment must not be applied")
@@ -162,6 +173,7 @@ func TestAdminService_UpdateUserBalance_RejectsNegativeResult(t *testing.T) {
 func TestAdminService_UpdateUserBalance_RejectsUnknownOperation(t *testing.T) {
 	repo := &balanceUserRepoStub{userRepoStub: &userRepoStub{user: &User{ID: 7, Balance: 10}}}
 	svc := &adminServiceImpl{
+		entClient:      newRechargeSourceTestClient(t),
 		userRepo:       repo,
 		redeemCodeRepo: &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}},
 	}
@@ -177,6 +189,7 @@ func TestAdminService_UpdateUserBalance_InvalidatesAuthCache(t *testing.T) {
 	redeemRepo := &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}}
 	invalidator := &authCacheInvalidatorStub{}
 	svc := &adminServiceImpl{
+		entClient:            newRechargeSourceTestClient(t),
 		userRepo:             repo,
 		redeemCodeRepo:       redeemRepo,
 		authCacheInvalidator: invalidator,
@@ -194,6 +207,7 @@ func TestAdminService_UpdateUserBalance_NoChangeNoInvalidate(t *testing.T) {
 	redeemRepo := &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}}
 	invalidator := &authCacheInvalidatorStub{}
 	svc := &adminServiceImpl{
+		entClient:            newRechargeSourceTestClient(t),
 		userRepo:             repo,
 		redeemCodeRepo:       redeemRepo,
 		authCacheInvalidator: invalidator,
@@ -231,12 +245,6 @@ func TestAdminService_UpdateUserBalance_AdminRechargeAffiliateRebate(t *testing.
 			operation: "set",
 			amount:    15,
 		},
-		{
-			name:      "enabled subtract",
-			enabled:   true,
-			operation: "subtract",
-			amount:    5,
-		},
 	}
 
 	for _, tt := range tests {
@@ -246,6 +254,7 @@ func TestAdminService_UpdateUserBalance_AdminRechargeAffiliateRebate(t *testing.
 			redeemRepo := &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}}
 			affiliate := &adminRechargeAffiliateAccruerStub{}
 			svc := &adminServiceImpl{
+				entClient:        newRechargeSourceTestClient(t),
 				userRepo:         repo,
 				redeemCodeRepo:   redeemRepo,
 				settingService:   adminRechargeSettingService(tt.enabled),
@@ -259,12 +268,57 @@ func TestAdminService_UpdateUserBalance_AdminRechargeAffiliateRebate(t *testing.
 	}
 }
 
+func TestAdminService_UpdateUserBalance_PreservesSmallRechargeAtLargeBalance(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		amount float64
+	}{
+		{name: "cent", amount: 0.01},
+		{name: "smallest persisted unit", amount: 0.00000001},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			client := newRechargeSourceTestClient(t)
+			repo := &balanceUserRepoStub{userRepoStub: &userRepoStub{user: &User{ID: 7, Balance: 1_000_000_000}}}
+			redeemRepo := &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}}
+			affiliate := &adminRechargeAffiliateAccruerStub{}
+			invalidator := &authCacheInvalidatorStub{}
+			svc := &adminServiceImpl{
+				entClient:            client,
+				userRepo:             repo,
+				redeemCodeRepo:       redeemRepo,
+				settingService:       adminRechargeSettingService(true),
+				affiliateService:     affiliate,
+				authCacheInvalidator: invalidator,
+			}
+
+			_, err := svc.UpdateUserBalance(ctx, 7, tc.amount, "add", "original credit")
+			require.NoError(t, err)
+			require.Len(t, redeemRepo.created, 1, "a successful credit always needs an original recharge record")
+			require.Equal(t, tc.amount, redeemRepo.created[0].Value, "the record must retain the credited amount without subtracting rounded wallet snapshots")
+			rows, err := client.QueryContext(ctx, "SELECT user_id, amount FROM balance_recharge_records WHERE redeem_code_id=$1", redeemRepo.created[0].ID)
+			require.NoError(t, err)
+			defer rows.Close()
+			require.True(t, rows.Next())
+			var sourceUserID int64
+			var sourceAmount float64
+			require.NoError(t, rows.Scan(&sourceUserID, &sourceAmount))
+			require.NoError(t, rows.Err())
+			require.Equal(t, int64(7), sourceUserID)
+			require.Equal(t, tc.amount, sourceAmount, "refund limits must use the exact credited amount")
+			require.Equal(t, []adminRechargeAffiliateAccrual{{userID: 7, amount: tc.amount}}, affiliate.calls)
+			require.Equal(t, []int64{7}, invalidator.userIDs)
+		})
+	}
+}
+
 func TestAdminService_UpdateUserBalance_AffiliateFailureDoesNotRollbackRecharge(t *testing.T) {
 	baseRepo := &userRepoStub{user: &User{ID: 7, Balance: 10}}
 	repo := &balanceUserRepoStub{userRepoStub: baseRepo}
 	redeemRepo := &balanceRedeemRepoStub{redeemRepoStub: &redeemRepoStub{}}
 	affiliate := &adminRechargeAffiliateAccruerStub{err: errors.New("affiliate unavailable")}
 	svc := &adminServiceImpl{
+		entClient:        newRechargeSourceTestClient(t),
 		userRepo:         repo,
 		redeemCodeRepo:   redeemRepo,
 		settingService:   adminRechargeSettingService(true),

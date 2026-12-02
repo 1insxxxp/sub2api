@@ -320,7 +320,7 @@
             </button>
           </div>
           <p v-if="detail.aff_quota <= 0" class="mt-3 text-sm text-amber-600 dark:text-amber-400">
-            {{ t('affiliate.transfer.empty') }}
+            {{ t(detail.aff_quota < 0 ? 'affiliate.transfer.negative' : 'affiliate.transfer.empty') }}
           </p>
         </div>
 

@@ -201,7 +201,7 @@ LEFT JOIN (
     GROUP BY user_id
 ) rebated ON rebated.user_id = ua.user_id
 LEFT JOIN (
-    SELECT user_id, COALESCE(SUM(amount), 0)::double precision AS matured_frozen_quota
+    SELECT user_id, COALESCE(SUM(amount - refunded_frozen_quota), 0)::double precision AS matured_frozen_quota
     FROM user_affiliate_ledger
     WHERE action = 'accrue' AND frozen_until IS NOT NULL AND frozen_until <= NOW()
     GROUP BY user_id
@@ -332,7 +332,7 @@ WITH inviter_summaries AS MATERIALIZED (
     JOIN users inviter ON inviter.id = inviter_aff.user_id
     JOIN user_affiliates invitee_aff ON invitee_aff.inviter_id = inviter_aff.user_id
     LEFT JOIN (
-        SELECT user_id, COALESCE(SUM(amount), 0)::double precision AS matured_frozen_quota
+        SELECT user_id, COALESCE(SUM(amount - refunded_frozen_quota), 0)::double precision AS matured_frozen_quota
         FROM user_affiliate_ledger
         WHERE action = 'accrue' AND frozen_until IS NOT NULL AND frozen_until <= NOW()
         GROUP BY user_id
@@ -789,15 +789,17 @@ func (r *affiliateRepository) ThawFrozenQuota(ctx context.Context, userID int64)
 // thawFrozenQuotaTx moves matured frozen quota to available quota within an existing tx.
 func thawFrozenQuotaTx(txCtx context.Context, txClient *dbent.Client, userID int64) (float64, error) {
 	rows, err := txClient.QueryContext(txCtx, `
-WITH matured AS (
+WITH locked AS MATERIALIZED (
+    SELECT id FROM user_affiliate_ledger
+    WHERE user_id = $1 AND frozen_until IS NOT NULL AND frozen_until <= NOW()
+    ORDER BY id FOR UPDATE
+), matured AS (
     UPDATE user_affiliate_ledger
     SET frozen_until = NULL, updated_at = NOW()
-    WHERE user_id = $1
-      AND frozen_until IS NOT NULL
-      AND frozen_until <= NOW()
-    RETURNING amount
+    WHERE id IN (SELECT id FROM locked)
+    RETURNING amount - refunded_frozen_quota AS remaining
 )
-SELECT COALESCE(SUM(amount), 0) FROM matured`, userID)
+SELECT COALESCE(SUM(remaining), 0) FROM matured`, userID)
 	if err != nil {
 		return 0, fmt.Errorf("thaw frozen quota: %w", err)
 	}
@@ -1682,14 +1684,14 @@ func (r *affiliateRepository) ListAffiliateRebateRecords(ctx context.Context, fi
 		"inviter.email", "inviter.username", "invitee.email", "invitee.username",
 		"po.id::text", "po.out_trade_no", "po.payment_type", "po.status",
 	})
-	// 返利记录列出全部 accrue 流水：非订单来源的流水没有订单，被邀请人账号
+	// 返利记录列出累计和退款追回流水：非订单来源的流水没有订单，被邀请人账号
 	// 删除后 source_user_id 为 NULL，这两类行都保留。
 	baseJoin := `
 FROM user_affiliate_ledger ual
 JOIN users inviter ON inviter.id = ual.user_id
 LEFT JOIN users invitee ON invitee.id = ual.source_user_id
 LEFT JOIN payment_orders po ON po.id = ual.source_order_id
-WHERE ual.action = 'accrue'`
+WHERE ual.action IN ('accrue', 'refund_clawback', 'manual_refund_clawback')`
 	if where != "" {
 		where = strings.Replace(where, "WHERE ", " AND ", 1)
 	}

@@ -98,6 +98,16 @@ func TestRefundPendingKeepsBalanceDeductedUntilGatewaySettles(t *testing.T) {
 			require.Equal(t, "INVALID_STATUS", infraerrors.Reason(err))
 
 			result, err = svc.QueryAndFinalizeRefund(ctx, order.ID)
+			if tc.queryStatus == payment.ProviderStatusFailed {
+				require.ErrorContains(t, err, "verify manually")
+				reloaded, getErr := client.PaymentOrder.Get(ctx, order.ID)
+				require.NoError(t, getErr)
+				require.Equal(t, OrderStatusRefundPending, reloaded.Status)
+				require.Zero(t, wallet.restoreCalls)
+				require.Zero(t, wallet.balance)
+				require.Equal(t, 1, prov.refundCalls)
+				return
+			}
 			require.NoError(t, err)
 			require.Equal(t, tc.queryStatus == payment.ProviderStatusSuccess, result.Success)
 			if result.Success {
@@ -309,4 +319,31 @@ func createCompletedRefundableOrderForTest(t *testing.T, ctx context.Context, cl
 		Save(ctx)
 	require.NoError(t, err)
 	return order
+}
+
+func TestFinalizeRejectedRefundRecordsUnrestoredDeduction(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	order := createPendingRefundOrderWithDetailForTest(t, ctx, client, "reject-return-fails",
+		`{"refundID":"rf_test","deductionHeld":true,"deductionType":"balance","balanceDeducted":60}`)
+	wallet := &refundHoldWallet{balance: 40}
+	repo := wallet.repo(order.UserID)
+	repo.updateBalanceFn = func(context.Context, int64, float64) error {
+		wallet.restoreCalls++
+		return errors.New("cannot restore deduction")
+	}
+	svc := &PaymentService{entClient: client, userRepo: repo}
+	plan := svc.refundFinalizePlan(order)
+	detail, err := svc.latestRefundPendingDetail(ctx, order.ID)
+	require.NoError(t, err)
+	detail.applyTo(plan)
+	result, err := svc.finalizeRejectedRefund(ctx, plan, errors.New("gateway rejected"))
+	require.NoError(t, err)
+	require.False(t, result.Success)
+	require.Contains(t, result.Warning, "rollback failed")
+	reloaded, err := client.PaymentOrder.Get(ctx, order.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusRefundFailed, reloaded.Status)
+	require.Equal(t, 1, countRefundAuditsForTest(t, ctx, client, order.ID, "REFUND_ROLLBACK_FAILED"))
+	require.Equal(t, 1, wallet.restoreCalls)
 }

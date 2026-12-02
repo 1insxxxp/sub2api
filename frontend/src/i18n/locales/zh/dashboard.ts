@@ -1045,6 +1045,7 @@ export default {
       button: '转入余额',
       transferring: '转入中...',
       empty: '当前没有可转入额度',
+      negative: '因被邀请用户退款，返利额度为负。后续到账的返利将先抵消欠额，抵消后可继续转入余额。',
       success: '已转入余额：{amount}'
     },
     invitees: {

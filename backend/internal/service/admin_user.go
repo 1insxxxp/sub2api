@@ -537,20 +537,37 @@ func (s *adminServiceImpl) BatchUpdateLimits(ctx context.Context, userIDs []int6
 }
 
 func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, balance float64, operation string, notes string) (*User, error) {
-	// 余额调整必须走原子接口：先读后整行写回会把并发的计费扣款覆盖掉。
-	var (
-		change BalanceChange
-		err    error
-	)
-	switch operation {
-	case "set":
-		change, err = s.userRepo.SetBalance(ctx, userID, balance)
-	case "add":
-		change, err = s.userRepo.AdjustBalance(ctx, userID, balance)
-	case "subtract":
-		change, err = s.userRepo.AdjustBalance(ctx, userID, -balance)
-	default:
+	if operation == "subtract" {
+		return nil, ErrManualRefundSourceRequired
+	}
+	if operation != "add" && operation != "set" {
 		return nil, fmt.Errorf("unsupported balance operation: %q", operation)
+	}
+	if operation == "add" && (!isPersistablePositiveBalanceAmount(balance) || QuantizeUsageBillingAmount(balance) != balance) {
+		return nil, ErrManualRefundAmountInvalid
+	}
+	// A credit and its original recharge record must commit together. Otherwise
+	// a later refund could have no reliable record of the rebate it produced.
+	opCtx := ctx
+	var tx *dbent.Tx
+	if s.entClient != nil {
+		var err error
+		tx, err = s.entClient.Tx(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		opCtx = dbent.NewTxContext(ctx, tx)
+	} else if operation == "add" {
+		return nil, infraerrors.ServiceUnavailable("BALANCE_RECHARGE_UNAVAILABLE", "transactional balance recharge unavailable")
+	}
+
+	var change BalanceChange
+	var err error
+	if operation == "add" {
+		change, err = s.userRepo.AdjustBalance(opCtx, userID, balance)
+	} else {
+		change, err = s.userRepo.SetBalance(opCtx, userID, balance)
 	}
 	if errors.Is(err, ErrBalanceNegative) {
 		return nil, fmt.Errorf("balance cannot be negative, current balance: %.2f, requested operation would result in: %.2f", change.Old, change.New)
@@ -559,17 +576,54 @@ func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, 
 		return nil, err
 	}
 
-	user, err := s.userRepo.GetByID(ctx, userID)
-	if err != nil {
-		return nil, err
+	// Add uses the validated credit itself: subtracting large float64 wallet
+	// snapshots can erase small credits or change their final decimal places.
+	// Set retains its existing snapshot-derived adjustment amount.
+	balanceDiff := balance
+	if operation == "set" {
+		balanceDiff = QuantizeUsageBillingAmount(change.New - change.Old)
 	}
+	var sourceID int64
+	rebatePending := operation == "add" && s.settingService != nil && s.affiliateService != nil && s.settingService.IsAffiliateAdminRechargeEnabled(ctx)
+	if balanceDiff != 0 {
+		code, err := GenerateRedeemCode()
+		if err != nil {
+			return nil, fmt.Errorf("generate balance adjustment record: %w", err)
+		}
+		now := time.Now()
+		record := &RedeemCode{Code: code, Type: AdjustmentTypeAdminBalance, Value: balanceDiff, Status: StatusUsed, UsedBy: &userID, UsedAt: &now, Notes: notes}
+		if err := s.redeemCodeRepo.Create(opCtx, record); err != nil {
+			return nil, fmt.Errorf("create balance adjustment record: %w", err)
+		}
+		if balanceDiff > 0 && s.entClient != nil {
+			state := BalanceRechargeRebateResolved
+			if rebatePending {
+				state = BalanceRechargeRebatePending
+			}
+			if err := RegisterBalanceRecharge(opCtx, s.entClient, record.ID, userID, balanceDiff, state); err != nil {
+				return nil, fmt.Errorf("register original balance recharge: %w", err)
+			}
+			sourceID = record.ID
+		}
+	}
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
+	}
+	if balanceDiff != 0 {
+		s.invalidateAdminBalanceCaches(ctx, userID)
+	}
+	if rebatePending && sourceID > 0 {
+		s.tryAccrueAffiliateRebateForAdminRecharge(ctx, userID, balanceDiff, sourceID)
+	}
+	return s.userRepo.GetByID(ctx, userID)
+}
 
-	balanceDiff := change.New - change.Old
-	if s.authCacheInvalidator != nil && balanceDiff != 0 {
+func (s *adminServiceImpl) invalidateAdminBalanceCaches(ctx context.Context, userID int64) {
+	if s.authCacheInvalidator != nil {
 		s.authCacheInvalidator.InvalidateAuthCacheByUserID(ctx, userID)
 	}
-	s.tryAccrueAffiliateRebateForAdminRecharge(ctx, userID, operation, balance)
-
 	if s.billingCacheService != nil {
 		go func() {
 			cacheCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -579,48 +633,23 @@ func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, 
 			}
 		}()
 	}
-
-	if balanceDiff != 0 {
-		code, err := GenerateRedeemCode()
-		if err != nil {
-			logger.LegacyPrintf("service.admin", "failed to generate adjustment redeem code: %v", err)
-			return user, nil
-		}
-
-		adjustmentRecord := &RedeemCode{
-			Code:   code,
-			Type:   AdjustmentTypeAdminBalance,
-			Value:  balanceDiff,
-			Status: StatusUsed,
-			UsedBy: &user.ID,
-			Notes:  notes,
-		}
-		now := time.Now()
-		adjustmentRecord.UsedAt = &now
-
-		if err := s.redeemCodeRepo.Create(ctx, adjustmentRecord); err != nil {
-			logger.LegacyPrintf("service.admin", "failed to create balance adjustment redeem code: %v", err)
-		}
-	}
-
-	return user, nil
 }
 
-func (s *adminServiceImpl) tryAccrueAffiliateRebateForAdminRecharge(ctx context.Context, userID int64, operation string, amount float64) {
-	if operation != "add" || amount <= 0 || s.settingService == nil || s.affiliateService == nil {
+func (s *adminServiceImpl) tryAccrueAffiliateRebateForAdminRecharge(ctx context.Context, userID int64, amount float64, sourceID int64) {
+	processor, ok := s.affiliateService.(interface {
+		ProcessBalanceRechargeRebate(context.Context, *dbent.Client, int64, int64, float64, bool) (float64, error)
+	})
+	if !ok {
+		logger.LegacyPrintf("service.admin", "affiliate source settlement unavailable: user_id=%d source_id=%d", userID, sourceID)
 		return
 	}
-	if !s.settingService.IsAffiliateAdminRechargeEnabled(ctx) {
-		return
-	}
-
-	rebate, err := s.affiliateService.AccrueTierAwareInviteRebateForOrder(ctx, userID, amount, nil)
+	rebate, err := processor.ProcessBalanceRechargeRebate(ctx, s.entClient, sourceID, userID, amount, true)
 	if err != nil {
-		logger.LegacyPrintf("service.admin", "affiliate rebate failed for admin recharge: user_id=%d amount=%.8f err=%v", userID, amount, err)
+		logger.LegacyPrintf("service.admin", "affiliate rebate failed for admin recharge: user_id=%d source_id=%d amount=%.8f err=%v", userID, sourceID, amount, err)
 		return
 	}
 	if rebate > 0 {
-		logger.LegacyPrintf("service.admin", "affiliate rebate accrued for admin recharge: user_id=%d amount=%.8f rebate=%.8f", userID, amount, rebate)
+		logger.LegacyPrintf("service.admin", "affiliate rebate accrued for admin recharge: user_id=%d source_id=%d amount=%.8f rebate=%.8f", userID, sourceID, amount, rebate)
 	}
 }
 

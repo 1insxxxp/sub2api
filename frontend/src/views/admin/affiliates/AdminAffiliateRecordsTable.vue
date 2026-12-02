@@ -143,6 +143,7 @@
           </template>
           <template #cell-rebate_amount="{ row }">
             <AmountText :value="row.rebate_amount" strong />
+            <span v-if="row.rebate_amount < 0" class="ml-1 text-xs text-amber-600 dark:text-amber-400">{{ t('admin.affiliates.records.refundClawback') }}</span>
           </template>
           <template #cell-action="{ row }">
             <span :class="['badge whitespace-nowrap', row.action === 'withdraw' ? 'badge-warning' : 'badge-primary']">
