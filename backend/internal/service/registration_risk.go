@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	ErrRegistrationSourceAlreadyUsed  = infraerrors.Forbidden("REGISTRATION_NOT_ALLOWED", "暂时无法完成注册，请登录已有账号或联系客服")
+	ErrRegistrationSourceAlreadyUsed  = infraerrors.Forbidden("REGISTRATION_NOT_ALLOWED", "检测到当前网络环境已有注册账号，请登录已有账号或联系客服")
 	ErrRegistrationCoolingDown        = infraerrors.TooManyRequests("REGISTRATION_COOLDOWN", "当前注册过于频繁，请稍后重试")
 	ErrRegistrationCaptchaRequired    = infraerrors.Forbidden("REGISTRATION_CAPTCHA_REQUIRED", "请先完成人机验证后重试注册")
 	ErrRegistrationCaptchaUnavailable = infraerrors.ServiceUnavailable("REGISTRATION_CAPTCHA_UNAVAILABLE", "注册验证暂时不可用，请稍后重试")
