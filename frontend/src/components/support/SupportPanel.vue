@@ -123,6 +123,7 @@ import { getStatus, claimTrial, chat, type SupportMessage, type SupportStatus } 
 import { formatDateTime } from '@/utils/format'
 
 const props = withDefaults(defineProps<{ active?: boolean, compact?: boolean }>(), { active: true, compact: false })
+const emit = defineEmits<{ status: [value: SupportStatus] }>()
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -160,6 +161,7 @@ function schedulePoll() {
 function acceptStatus(value: SupportStatus) {
   const previous = status.value?.application?.status
   status.value = value
+  emit('status', value)
   initialized.value = true
   if (value.application?.status === 'granted' && previous !== 'granted' && (previous || claiming.value)) {
     void auth.refreshUser().catch(() => {})

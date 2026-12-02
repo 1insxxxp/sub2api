@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/icons/Icon.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useVisibleViewport } from '@/composables/useVisibleViewport'
+import { getStatus, type SupportStatus } from '@/api/support'
 import SupportPanel from './SupportPanel.vue'
 import SupportYolk from './SupportYolk.vue'
 import { useSupportDock } from './useSupportDock'
@@ -20,7 +21,25 @@ const launcher = ref<HTMLButtonElement>()
 const windowElement = ref<HTMLElement>()
 const panel = ref<InstanceType<typeof SupportPanel>>()
 const track = ref<HTMLElement>()
-const { dock, drag, style: dockStyle, start, move, finish, isActivation } = useSupportDock(track)
+const hovered = ref(false)
+const keyboardFocused = ref(false)
+const pressed = ref(false)
+const pressSequence = ref(0)
+const paused = computed(() => open.value || hovered.value || keyboardFocused.value)
+const { dock, drag, grabbing, visible, motion, style: dockStyle, start, move, finish, isActivation, wake } = useSupportDock(track, paused)
+const trialStatus = ref<SupportStatus | null>(null)
+const hintVisible = ref(false)
+const hintReady = computed(() => motion.value === 'resting' && !open.value && !grabbing.value && visible.value && !!auth.user?.id)
+const hintText = computed(() => {
+  if (trialStatus.value?.application?.status === 'pending') return t('onsiteSupport.idlePending')
+  if (trialStatus.value?.enabled && !trialStatus.value.application) return t('onsiteSupport.idleTrial')
+  return t('onsiteSupport.idleHelp')
+})
+let hintTimer: ReturnType<typeof setTimeout> | undefined
+let pressTimer: ReturnType<typeof setTimeout> | undefined
+let hintController: AbortController | undefined
+let statusUpdatedAt = 0
+let disposed = false
 const viewport = useVisibleViewport()
 const viewportStyle = computed(() => ({
   '--support-viewport-height': `${viewport.value.height}px`,
@@ -28,8 +47,69 @@ const viewportStyle = computed(() => ({
   '--support-viewport-left': `${viewport.value.left}px`,
   '--support-viewport-top': `${viewport.value.top}px`,
 }))
+function press() {
+  clearTimeout(pressTimer)
+  pressed.value = true
+  pressSequence.value++
+  pressTimer = setTimeout(() => { pressed.value = false }, 560)
+  wake()
+}
 function toggle(event: MouseEvent) {
-  if (isActivation(event)) open.value = !open.value
+  if (!isActivation(event)) return
+  press()
+  open.value = !open.value
+}
+function openFromHint() {
+  press()
+  open.value = true
+}
+function stopHints() {
+  clearTimeout(hintTimer)
+  hintController?.abort()
+  hintController = undefined
+  hintVisible.value = false
+}
+function hideHint() {
+  hintVisible.value = false
+  hintTimer = setTimeout(() => { void showHint() }, 25000)
+}
+function onHintFocus() {
+  clearTimeout(hintTimer)
+}
+function onHintBlur() {
+  if (hintVisible.value) hintTimer = setTimeout(hideHint, 7000)
+}
+async function showHint() {
+  if (!trialStatus.value || Date.now() - statusUpdatedAt >= 60000) {
+    const controller = new AbortController()
+    hintController = controller
+    try {
+      const status = await getStatus(controller.signal)
+      if (controller.signal.aborted || hintController !== controller) return
+      acceptStatus(status)
+    } catch {
+      if (controller.signal.aborted || hintController !== controller) return
+      trialStatus.value = null
+    }
+    hintController = undefined
+  }
+  if (disposed || !hintReady.value) return
+  hintVisible.value = true
+  hintTimer = setTimeout(hideHint, 7000)
+}
+function acceptStatus(status: SupportStatus) {
+  trialStatus.value = status
+  statusUpdatedAt = Date.now()
+}
+watch([hintReady, () => auth.user?.id], ([ready]) => {
+  stopHints()
+  if (ready) hintTimer = setTimeout(() => { void showHint() }, 600)
+})
+function onPointerEnter(event: PointerEvent) {
+  if (event.pointerType !== 'touch') hovered.value = true
+}
+function onLauncherFocus(event: FocusEvent) {
+  keyboardFocused.value = (event.currentTarget as HTMLElement).matches(':focus-visible')
 }
 function onEscape(event: KeyboardEvent) {
   if (event.isComposing) return
@@ -46,14 +126,20 @@ watch(open, async (value) => {
       panel.value?.focusComposer()
     }
   } else {
+    wake()
     await nextTick()
     launcher.value?.focus({ preventScroll: true })
   }
 })
 
 watch(() => auth.user?.id, () => {
+  stopHints()
+  trialStatus.value = null
+  keyboardFocused.value = false
+  hovered.value = false
   open.value = false
   activated.value = false
+  wake()
 })
 
 watch(() => route.query.support, (value) => {
@@ -64,6 +150,11 @@ watch(() => route.query.support, (value) => {
   void router.replace({ path: route.path, query, hash: route.hash })
 }, { immediate: true })
 
+onBeforeUnmount(() => {
+  disposed = true
+  stopHints()
+  clearTimeout(pressTimer)
+})
 </script>
 
 <template>
@@ -72,6 +163,8 @@ watch(() => route.query.support, (value) => {
     :aria-label="t('onsiteSupport.title')"
     :style="[viewportStyle, dockStyle]"
     :data-side="dock.side"
+    :data-motion="motion"
+    :data-panel-below="dock.height < 0.5"
     :class="{ 'support-open': open, 'support-dragging': drag, 'support-narrow': viewport.width < 640 }"
   >
     <Transition name="support-window">
@@ -104,30 +197,46 @@ watch(() => route.query.support, (value) => {
             <Icon name="chevronDown" size="md" />
           </button>
         </header>
-        <SupportPanel ref="panel" :active="open" :compact="viewport.height < 480" />
+        <SupportPanel ref="panel" :active="open" :compact="viewport.height < 480" @status="acceptStatus" />
       </section>
     </Transition>
     <div ref="track" class="support-dock-track">
+      <Transition name="support-hint">
+        <button
+          v-if="hintVisible"
+          data-test="support-hint"
+          type="button"
+          class="support-hint"
+          @focus="onHintFocus"
+          @blur="onHintBlur"
+          @click="openFromHint"
+        >{{ hintText }}</button>
+      </Transition>
       <button
         ref="launcher"
         data-test="support-launcher"
         type="button"
         class="support-launcher"
+        :class="{ 'support-pressed': pressed }"
         :title="t(open ? 'onsiteSupport.minimize' : 'onsiteSupport.title')"
         :aria-label="t(open ? 'onsiteSupport.minimize' : 'onsiteSupport.title')"
         :aria-expanded="open"
         :aria-controls="activated ? 'onsite-support-window' : undefined"
         :tabindex="open && viewport.height < 480 ? -1 : 0"
         aria-haspopup="dialog"
-        @pointerdown="!open && start($event)"
+        @pointerenter="onPointerEnter"
+        @pointerleave="hovered = false"
+        @keydown="keyboardFocused = true"
+        @focus="onLauncherFocus"
+        @blur="keyboardFocused = false"
+        @pointerdown="start"
         @pointermove="move"
         @pointerup="finish"
         @pointercancel="finish"
         @lostpointercapture="finish"
         @click="toggle"
       >
-        <Icon v-if="open" name="x" size="md" />
-        <SupportYolk v-else />
+        <SupportYolk :key="pressSequence" :motion="motion" :side="dock.side" :pressed="pressed" />
       </button>
     </div>
   </aside>
@@ -136,11 +245,13 @@ watch(() => route.query.support, (value) => {
 <style scoped>
 .floating-support {
   --dock-size: 52px;
-  --edge-left: env(safe-area-inset-left, 0px);
-  --edge-right: env(safe-area-inset-right, 0px);
+  --edge-left: max(4px, env(safe-area-inset-left));
+  --edge-right: max(4px, env(safe-area-inset-right));
   --edge-top: max(8px, env(safe-area-inset-top));
   --edge-bottom: max(8px, env(safe-area-inset-bottom));
   --panel-height: min(37rem, calc(100% - 1rem));
+  --launcher-left: calc((100% - var(--dock-size)) * var(--support-dock-ratio-x));
+  --launcher-top: calc((100% - var(--dock-size)) * var(--support-dock-ratio-y));
   position: fixed;
   left: calc(var(--support-viewport-left) + var(--edge-left));
   top: calc(var(--support-viewport-top) + var(--edge-top));
@@ -166,37 +277,50 @@ watch(() => route.query.support, (value) => {
   -webkit-touch-callout: none;
   pointer-events: auto;
   cursor: grab;
-  transition: left 240ms cubic-bezier(.2,.8,.2,1), top 200ms ease-out;
 }
 .support-launcher > :deep(*) { pointer-events: none; }
-.support-launcher :deep(.egg) { transition: transform 160ms ease-out; }
+.floating-support[data-motion="returning"] .support-launcher { transition: left 900ms cubic-bezier(.4,0,.2,1); }
 @media (hover: hover) {
-  .support-launcher:hover :deep(.egg) { transform: translateY(-2px) rotate(-5deg); }
+  .floating-support[data-motion="free"] .support-launcher:hover :deep(.egg) { transform: translateY(-2px) rotate(-5deg); }
 }
 .support-dragging .support-launcher { cursor: grabbing; transition: none; }
 .support-dragging .support-launcher :deep(.egg) { transform: rotate(6deg) scale(1.04); }
-.support-open .support-launcher { cursor: pointer; color: var(--workspace-ink); }
-.support-open .support-launcher::before {
-  content: '';
-  position: absolute;
-  inset: 7px;
-  z-index: -1;
-  border-radius: 50%;
-  border: 1px solid var(--workspace-rule);
-  background: var(--workspace-solid);
-  box-shadow: var(--workspace-shadow);
-}
+.support-open .support-launcher { cursor: pointer; }
 .support-launcher { isolation: isolate; }
-.support-launcher:focus-visible, .support-close:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }
+.support-launcher:focus-visible, .support-close:focus-visible, .support-hint:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }
 .support-launcher:focus-visible { outline-offset: -3px; }
+.support-hint {
+  position: absolute;
+  right: 10px;
+  top: clamp(0px, var(--support-dock-y), calc(100% - 4px));
+  max-width: min(15rem, calc(100% - 16px));
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--workspace-rule);
+  border-radius: 8px;
+  background: linear-gradient(140deg, var(--workspace-highlight), transparent 65%), var(--workspace-solid);
+  box-shadow: var(--workspace-shadow);
+  color: var(--workspace-ink);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.support-hint::after { content: ''; position: absolute; top: 16px; right: -4px; width: 6px; height: 6px; border-top: 1px solid var(--workspace-rule); border-right: 1px solid var(--workspace-rule); background: var(--workspace-solid); transform: rotate(45deg); }
+.floating-support[data-side="left"] .support-hint { left: calc(var(--dock-size) + 10px); right: auto; }
+.floating-support[data-side="left"] .support-hint::after { right: auto; left: -4px; transform: rotate(225deg); }
+.support-hint-enter-active, .support-hint-leave-active { transition: opacity 160ms ease, transform 160ms ease; }
+.support-hint-enter-from, .support-hint-leave-to { opacity: 0; transform: translateY(4px); }
 .support-window {
   position: absolute;
-  right: calc(var(--dock-size) + 6px);
-  top: clamp(0px, calc(var(--support-dock-y) - var(--panel-height) / 2), calc(100% - var(--panel-height)));
+  right: calc(100% - var(--launcher-left) + 6px);
+  top: clamp(0px, calc(var(--launcher-top) - var(--panel-height) / 2), calc(100% - var(--panel-height)));
   pointer-events: auto;
   display: flex;
   flex-direction: column;
-  width: min(24rem, calc(100% - var(--dock-size) - 14px));
+  width: min(24rem, calc(var(--launcher-left) - 6px));
   height: var(--panel-height);
   overflow: hidden;
   border: 1px solid var(--workspace-rule);
@@ -206,7 +330,7 @@ watch(() => route.query.support, (value) => {
   outline: none;
   transform-origin: bottom right;
 }
-.floating-support[data-side="left"] .support-window { left: calc(var(--dock-size) + 6px); right: auto; }
+.floating-support[data-side="left"] .support-window { left: calc(var(--launcher-left) + var(--dock-size) + 6px); right: auto; width: min(24rem, calc(100% - var(--launcher-left) - var(--dock-size) - 6px)); }
 .support-window-heading { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; min-height: 3.5rem; gap: 0.75rem; padding: 0.375rem 0.5rem 0.375rem 1rem; border-bottom: 1px solid var(--workspace-divider); }
 .support-window-title { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
 .support-window-title h2 { font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -215,15 +339,15 @@ watch(() => route.query.support, (value) => {
 .support-close:hover { color: var(--workspace-ink); background: var(--workspace-hover); }
 .support-window-enter-active, .support-window-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
 .support-window-enter-from, .support-window-leave-to { opacity: 0; transform: translateY(6px); }
-.support-narrow.support-open .support-launcher { top: 100%; }
 .floating-support.support-narrow .support-window {
-  inset: auto 8px calc(var(--dock-size) + 4px);
+  inset: auto 8px calc(100% - var(--launcher-top) + 6px);
   width: auto;
-  height: min(37rem, calc(100% - var(--dock-size) - 4px));
+  height: min(37rem, calc(var(--launcher-top) - 6px));
 }
-.floating-support .support-window.support-window-compact { top: 0; bottom: auto; height: 100%; z-index: 1; }
+.floating-support.support-narrow[data-panel-below="true"] .support-window { top: calc(var(--launcher-top) + var(--dock-size) + 6px); bottom: auto; height: min(37rem, calc(100% - var(--launcher-top) - var(--dock-size) - 6px)); }
+.floating-support.support-narrow .support-window.support-window-compact, .floating-support .support-window.support-window-compact { top: 0; bottom: auto; height: 100%; z-index: 1; }
 .floating-support:has(.support-window-compact:not([inert])) .support-launcher { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
-  .support-launcher, .support-launcher :deep(.egg), .support-window-enter-active, .support-window-leave-active { transition: none; }
+  .floating-support .support-launcher, .support-launcher :deep(.egg), .support-window-enter-active, .support-window-leave-active, .support-hint-enter-active, .support-hint-leave-active { transition: none; }
 }
 </style>
