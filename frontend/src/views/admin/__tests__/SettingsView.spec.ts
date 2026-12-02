@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, reactive } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 
 import enCommon from "@/i18n/locales/en/common";
@@ -23,6 +23,13 @@ vi.mock("@/components/admin/settings/AdminAccessKeysSettings.vue", () => ({
     template: '<section data-test="scoped-admin-keys" />',
   },
 }));
+
+const managementAuth = vi.hoisted(() => ({ user: { role: "admin" }, token: "session" }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => reactive(managementAuth) }));
+vi.mock("@/components/admin/settings/AdminWorkbenchSettings.vue", () => ({
+  default: { template: '<section data-test="workbench-settings" />' },
+}));
+beforeEach(() => { managementAuth.user.role = "admin"; });
 
 describe("admin SettingsView recharge promotion", () => {
   it("mounts the promotion editor beneath recharge tiers and submits its config", () => {
@@ -342,6 +349,30 @@ vi.mock("vue-i18n", async () => {
 });
 
 describe("admin SettingsView unified shell", () => {
+  it("lazily opens management outside the global settings form with its own saves", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.find('[data-test="workbench-settings"]').exists()).toBe(false);
+    await wrapper.get('#settings-tab-management').trigger('click');
+    expect(wrapper.get('[data-test="workbench-settings"]').element.closest('form')).toBeNull();
+    expect(wrapper.get('.settings-save-dock').isVisible()).toBe(false);
+    await wrapper.get('#settings-tab-general').trigger('click');
+    expect(wrapper.find('[data-test="workbench-settings"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("hides management and closes its content when the full-admin role is revoked", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get('#settings-tab-management').trigger('click');
+    reactive(managementAuth).user.role = "sub_admin";
+    await flushPromises();
+    expect(wrapper.find('#settings-tab-management').exists()).toBe(false);
+    expect(wrapper.find('[data-test="workbench-settings"]').exists()).toBe(false);
+    expect(wrapper.get('#settings-tab-general').attributes('aria-selected')).toBe('true');
+    wrapper.unmount();
+  });
+
   it("renders the elevated tabs shell without the redundant page hero", async () => {
     const wrapper = mountView();
     await flushPromises();

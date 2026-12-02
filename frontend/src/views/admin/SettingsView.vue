@@ -9587,7 +9587,7 @@
         </div>
 
         <!-- Save dock — sticky so long tabs never require scrolling to the end -->
-        <div v-show="activeTab !== 'backup' && activeTab !== 'imageStudio'" class="settings-save-dock">
+        <div v-show="activeTab !== 'backup' && activeTab !== 'imageStudio' && activeTab !== 'management'" class="settings-save-dock">
           <button
             type="submit"
             :disabled="saving || loadFailed"
@@ -9621,6 +9621,8 @@
           </button>
         </div>
       </form>
+
+      <AdminWorkbenchSettings v-if="!loading && activeTab === 'management' && auth.user?.role === 'admin'" />
 
       <!-- Provider dialogs placed outside the settings form to prevent form submission bubbling -->
       <PaymentProviderDialog
@@ -9664,6 +9666,7 @@ import { ref, reactive, computed, onMounted, watch } from "vue";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api";
+import { useAuthStore } from "@/stores/auth";
 import {
   appendAuthSourceDefaultsToUpdateRequest,
   buildAuthSourceDefaultsState,
@@ -9748,6 +9751,7 @@ import {
   stepUpBlockReason,
 } from "@/composables/useStepUp";
 import AdminAccessKeysSettings from "@/components/admin/settings/AdminAccessKeysSettings.vue";
+import AdminWorkbenchSettings from "@/components/admin/settings/AdminWorkbenchSettings.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import { affiliatesAPI, type AffiliateAdminEntry, type SaveAffiliateRewardRuleRequest, type SimpleUser as AffiliateSimpleUser } from "@/api/admin/affiliates";
 import { extractApiErrorMessage, extractI18nErrorMessage } from "@/utils/apiError";
@@ -9770,6 +9774,7 @@ import {
 
 const { t, locale } = useI18n();
 const appStore = useAppStore();
+const auth = useAuthStore();
 // 关闭 step-up 开关是敏感操作：后端返回 STEP_UP_REQUIRED 时弹 TOTP 码重试
 const settingsStepUp = useStepUp();
 const adminSettingsStore = useAdminSettingsStore();
@@ -9801,9 +9806,10 @@ type SettingsTab =
   | "payment"
   | "email"
   | "imageStudio"
+  | "management"
   | "backup";
 const activeTab = ref<SettingsTab>("general");
-const settingsTabs = [
+const settingsTabs = computed(() => [
   { key: "general" as SettingsTab, icon: "home" as const },
   { key: "agreement" as SettingsTab, icon: "document" as const },
   { key: "features" as SettingsTab, icon: "bolt" as const },
@@ -9813,8 +9819,13 @@ const settingsTabs = [
   { key: "payment" as SettingsTab, icon: "creditCard" as const },
   { key: "email" as SettingsTab, icon: "mail" as const },
   { key: "imageStudio" as SettingsTab, icon: "sparkles" as const },
+  { key: "management" as SettingsTab, icon: "cog" as const },
   { key: "backup" as SettingsTab, icon: "database" as const },
-];
+].filter((tab) => tab.key !== "management" || auth.user?.role === "admin"));
+
+watch(() => auth.user?.role, (role) => {
+  if (role !== "admin" && activeTab.value === "management") activeTab.value = "general";
+});
 
 const settingsTabKeyboardActions = {
   ArrowLeft: -1,
@@ -9845,19 +9856,19 @@ function handleSettingsTabKeydown(event: KeyboardEvent, tab: SettingsTab): void 
   }
 
   event.preventDefault();
-  const currentIndex = settingsTabs.findIndex((item) => item.key === tab);
+  const currentIndex = settingsTabs.value.findIndex((item) => item.key === tab);
   let nextIndex = currentIndex < 0 ? 0 : currentIndex;
 
   if (action === "first") {
     nextIndex = 0;
   } else if (action === "last") {
-    nextIndex = settingsTabs.length - 1;
+    nextIndex = settingsTabs.value.length - 1;
   } else {
     nextIndex =
-      (nextIndex + action + settingsTabs.length) % settingsTabs.length;
+      (nextIndex + action + settingsTabs.value.length) % settingsTabs.value.length;
   }
 
-  const nextTab = settingsTabs[nextIndex]?.key;
+  const nextTab = settingsTabs.value[nextIndex]?.key;
   if (!nextTab) {
     return;
   }

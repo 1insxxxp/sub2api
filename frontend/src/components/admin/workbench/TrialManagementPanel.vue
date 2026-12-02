@@ -32,18 +32,6 @@
         >
           <Icon name="refresh" size="sm" />
         </button>
-        <button
-          v-if="auth.user?.role === 'admin'"
-          data-test="trial-settings"
-          type="button"
-          class="btn btn-secondary trial-icon"
-          :title="t('onsiteSupport.admin.settings')"
-          :aria-label="t('onsiteSupport.admin.settings')"
-          :disabled="forbidden"
-          @click="settingsOpen = true"
-        >
-          <Icon name="cog" size="sm" />
-        </button>
       </template>
       <template #filters>
         <label class="trial-filter">
@@ -317,11 +305,6 @@
         </button>
       </template>
     </BaseDialog>
-    <TrialConfigDialog
-      v-if="settingsOpen && auth.user?.role === 'admin'"
-      @close="settingsOpen = false"
-      @saved="settingsOpen = false"
-    />
   </div>
 </template>
 
@@ -336,7 +319,6 @@ import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
-import TrialConfigDialog from './TrialConfigDialog.vue'
 import { formatDateTime } from '@/utils/format'
 
 const emit = defineEmits<{
@@ -367,7 +349,6 @@ const decision = ref<'approve' | 'reject' | null>(null)
 const reason = ref('')
 const reviewing = ref(false)
 const reviewError = ref(false)
-const settingsOpen = ref(false)
 const invalidDates = computed(() => !!from.value && !!to.value && to.value < from.value)
 const activeFilters = computed(() =>
   Number(filterStatus.value !== 'pending') + Number(!!from.value) + Number(!!to.value)
@@ -432,7 +413,6 @@ function accessDenied(error: unknown) {
   selected.value = null
   detailId.value = null
   decision.value = null
-  settingsOpen.value = false
   pendingCount.value = 0
   listError.value = 'onsiteSupport.errors.forbidden'
   emit('pending-count', 0)
@@ -657,7 +637,6 @@ watch(identity, () => {
   items.value = []
   detailId.value = null
   decision.value = null
-  settingsOpen.value = false
   emit('access-denied')
 })
 

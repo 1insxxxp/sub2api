@@ -18,7 +18,7 @@ function render(locale: 'zh' | 'en' = 'zh') {
   const view = mount(TrialManagementPanel, { attachTo: document.body, global: { plugins: [createI18n({ legacy: false, locale, messages: {
     zh: { onsiteSupport, common: { cancel: '取消', confirm: '确认', filter: '筛选' } },
     en: { onsiteSupport: onsiteSupportEn, common: { cancel: 'Cancel', confirm: 'Confirm', filter: 'Filter' } },
-  } })], stubs: { Icon: true, TrialConfigDialog: true, Pagination: true, transition: true } } })
+  } })], stubs: { Icon: true, Pagination: true, transition: true } } })
   views.push(view)
   return view
 }
@@ -33,13 +33,21 @@ beforeEach(() => {
 afterEach(() => { views.splice(0).forEach(view => view.unmount()); document.body.innerHTML = ''; vi.useRealTimers() })
 
 describe('trial review panel', () => {
-  it('shows evidence with human labels and restricts configuration to full admins', async () => {
+  it('shows evidence with human labels', async () => {
     const view = render(); await detail(view)
     expect(view.emitted('pending-count')?.[0]).toEqual([3])
     expect(document.body.textContent).toContain('相同浏览器')
     expect(document.body.textContent).toContain('需要验证数字 QQ 邮箱')
     expect(document.body.textContent).toContain('654321@qq.com')
     expect(view.find('[data-test="trial-settings"]').exists()).toBe(false)
+  })
+  it.each(['admin', 'sub_admin'])('keeps trial configuration in system settings for %s', async role => {
+    reactive(actor).user.role = role
+    const view = render()
+    await flushPromises()
+    expect(view.find('[data-test="trial-settings"]').exists()).toBe(false)
+    expect(view.findComponent({ name: 'TrialConfigDialog' }).exists()).toBe(false)
+    expect(listTrials).toHaveBeenCalledTimes(1)
   })
   it.each(['zh', 'en'] as const)('shows all known association threshold combinations in %s', async locale => {
     const codes = [
