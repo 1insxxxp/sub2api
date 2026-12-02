@@ -183,7 +183,9 @@ onBeforeUnmount(() => {
       >
         <header class="support-window-heading">
           <div class="support-window-title">
-            <Icon name="chat" size="md" class="support-window-icon" />
+            <span class="support-window-avatar" aria-hidden="true">
+              <SupportYolk motion="free" side="right" :pressed="false" />
+            </span>
             <h2 id="onsite-support-title">{{ t('onsiteSupport.title') }}</h2>
           </div>
           <button
@@ -323,20 +325,35 @@ onBeforeUnmount(() => {
   width: min(24rem, calc(var(--launcher-left) - 6px));
   height: var(--panel-height);
   overflow: hidden;
-  border: 1px solid var(--workspace-rule);
+  border: 1px solid #e9d6a4;
   border-radius: 8px;
-  background: linear-gradient(140deg, var(--workspace-highlight), transparent 65%), var(--workspace-solid);
+  background: var(--workspace-solid);
   box-shadow: var(--workspace-shadow), 0 12px 40px rgb(15 23 42 / 14%);
   outline: none;
   transform-origin: bottom right;
 }
 .floating-support[data-side="left"] .support-window { left: calc(var(--launcher-left) + var(--dock-size) + 6px); right: auto; width: min(24rem, calc(100% - var(--launcher-left) - var(--dock-size) - 6px)); }
-.support-window-heading { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; min-height: 3.5rem; gap: 0.75rem; padding: 0.375rem 0.5rem 0.375rem 1rem; border-bottom: 1px solid var(--workspace-divider); }
-.support-window-title { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
+.support-window-heading {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 4rem;
+  gap: 0.75rem;
+  padding: 0.5rem 0.625rem 0.5rem 0.875rem;
+  border-bottom: 1px solid var(--workspace-divider);
+  background: linear-gradient(105deg, #fff7df, #fff 75%);
+}
+.support-window-title { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
 .support-window-title h2 { font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
-.support-window-icon { color: rgb(var(--brand-rgb)); flex-shrink: 0; }
+.support-window-avatar { display: grid; place-items: center; width: 2.75rem; height: 2.5rem; flex-shrink: 0; }
+.support-window-avatar :deep(.mascot) { transform: scale(.86); }
 .support-close { display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: 6px; color: var(--workspace-muted); }
-.support-close:hover { color: var(--workspace-ink); background: var(--workspace-hover); }
+.support-close:hover { color: var(--workspace-ink); background: #f8eccc; }
+.support-close:focus-visible { outline: 2px solid #b98017; outline-offset: -2px; }
+.dark .support-window { border-color: #655435; }
+.dark .support-window-heading { background: linear-gradient(105deg, #332e22, #232526 75%); }
+.dark .support-close:hover { background: #443c29; }
 .support-window-enter-active, .support-window-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
 .support-window-enter-from, .support-window-leave-to { opacity: 0; transform: translateY(6px); }
 .floating-support.support-narrow .support-window {
