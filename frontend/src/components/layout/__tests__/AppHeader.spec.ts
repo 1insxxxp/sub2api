@@ -495,7 +495,7 @@ describe('AppHeader daily check-in entry', () => {
     expect(refreshUser).not.toHaveBeenCalled()
   })
 
-  it.each(['CHECKIN_CONFIRMED_IDENTITY_REVIEW_REQUIRED', 'CHECKIN_CONFIRMED_IDENTITY_REVIEW_REJECTED'])(
+  it.each(['CHECKIN_CONFIRMED_IDENTITY_REVIEW_REQUIRED', 'CHECKIN_CONFIRMED_IDENTITY_REVIEW_REJECTED', 'CHECKIN_ASSOCIATION_REVIEW_REQUIRED', 'CHECKIN_ASSOCIATION_REVIEW_REJECTED'])(
     'localizes the confirmed identity check-in error %s', async reason => {
       getCheckinStatus.mockResolvedValue({ enabled: true, checked_in: false, eligible: true, blacklisted: false })
       submitCheckin.mockRejectedValue({ reason, message: 'original message' })
@@ -508,10 +508,15 @@ describe('AppHeader daily check-in entry', () => {
     }
   )
 
-  it.each(['CHECKIN_CONFIRMED_IDENTITY_REVIEW_REQUIRED', 'CHECKIN_CONFIRMED_IDENTITY_REVIEW_REJECTED'])(
+  it.each(['CHECKIN_CONFIRMED_IDENTITY_REVIEW_REQUIRED', 'CHECKIN_CONFIRMED_IDENTITY_REVIEW_REJECTED', 'CHECKIN_ASSOCIATION_REVIEW_REQUIRED', 'CHECKIN_ASSOCIATION_REVIEW_REJECTED'])(
     'provides English and Chinese messages for %s', reason => {
       expect(enRestored.checkin.errors).toHaveProperty(reason, expect.any(String))
       expect(zhRestored.checkin.errors).toHaveProperty(reason, expect.any(String))
+      for (const locale of [enRestored, zhRestored]) {
+        const messages = locale.checkin.errors
+        const generic = reason.endsWith('REJECTED') ? messages.CHECKIN_REVIEW_REJECTED : messages.CHECKIN_REVIEW_REQUIRED
+        expect(messages[reason as keyof typeof messages]).toBe(generic)
+      }
     }
   )
 

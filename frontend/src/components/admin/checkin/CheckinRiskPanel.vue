@@ -17,7 +17,8 @@
         <form class="flex flex-wrap items-end gap-3" @submit.prevent="applyFilters">
           <label class="min-w-40 flex-1">
             <span class="input-label">{{ tr('email') }}</span>
-            <input v-model.trim="draft.search" type="search" class="input" />
+            <Select v-if="tab === 'whitelist'" :model-value="draft.search" :options="userOptions(draft.search)" @update:model-value="draft.search = String($event ?? '')" remote clearable :loading="usersLoading" :aria-label="tr('email')" @search="searchWhitelistUsers" />
+            <input v-else v-model.trim="draft.search" type="search" class="input" />
           </label>
           <label v-if="tab === 'reviews' || tab === 'associations'" class="min-w-32">
             <span class="input-label">{{ tr('status') }}</span>
@@ -134,7 +135,8 @@
         </label>
         <label v-else class="block">
           <span class="input-label">{{ tr('email') }}</span>
-          <input v-model.trim="action.email" required type="email" :readonly="action.label !== 'addWhitelist' && action.label !== 'addIdentity'" :disabled="saving" class="input" />
+          <Select v-if="action.label === 'addWhitelist'" :model-value="action.email" :options="userOptions(action.email)" @update:model-value="action.email = String($event ?? '')" remote clearable :loading="usersLoading" :disabled="saving" :aria-label="tr('email')" @search="searchWhitelistUsers" />
+          <input v-else v-model.trim="action.email" required type="email" :readonly="action.label !== 'addIdentity'" :disabled="saving" class="input" />
         </label>
         <label v-if="action.label === 'addIdentity'" class="block">
           <span class="input-label">{{ tr('relatedEmail') }}</span>
@@ -157,6 +159,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { checkinRisk, riskReasons, type RiskAssociation, type RiskReview, type RiskWhitelistEntry, type RiskIdentityGroupEntry, type ReviewStatus, type RiskReason } from '@/api/admin/checkinRisk'
+import { searchUsers, type SimpleUser } from '@/api/admin/usage'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { beijingToday, formatDateTime } from '@/utils/format'
@@ -198,6 +201,29 @@ const draft = ref(emptyFilters())
 const filters = ref(emptyFilters())
 const loading = ref(false)
 const loadError = ref('')
+const users = ref<SimpleUser[]>([])
+const usersLoading = ref(false)
+let userSearchGeneration = 0
+function userOptions(email: string) {
+  const options = users.value.map(user => ({ value: user.email, label: user.email }))
+  if (email && !options.some(option => option.value === email)) options.unshift({ value: email, label: email })
+  return options
+}
+async function searchWhitelistUsers(keyword: string) {
+  const serial = ++userSearchGeneration
+  users.value = []
+  usersLoading.value = false
+  if (!keyword.trim()) return
+  usersLoading.value = true
+  try {
+    const result = await searchUsers(keyword.trim())
+    if (serial === userSearchGeneration) users.value = result.filter(user => !user.deleted)
+  } catch (error) {
+    if (serial === userSearchGeneration) app.showError(extractApiErrorMessage(error, tr('loadError')))
+  } finally {
+    if (serial === userSearchGeneration) usersLoading.value = false
+  }
+}
 let generation = 0
 const columnKeys = {
   reviews: ['user_email', 'owner_email', 'trigger_reason', 'checkin_date', 'created_at', 'status', 'actions'],
@@ -254,6 +280,9 @@ function toggle() {
 }
 function selectTab(next: Tab) {
   if (tab.value === next) return
+  userSearchGeneration++
+  users.value = []
+  usersLoading.value = false
   tab.value = next
   draft.value = emptyFilters()
   total.value = 0
@@ -298,7 +327,7 @@ function editReview(review: RiskReview, label: 'approve' | 'reject' | 'appeal') 
 }
 function editWhitelist(enabled: boolean, email = '') {
   reason.value = ''
-  action.value = { label: enabled ? 'addWhitelist' : 'removeWhitelist', email }
+  action.value = { label: enabled ? 'addWhitelist' : 'removeWhitelist', email: email || (enabled ? draft.value.search : '') }
 }
 function editIdentity(email = '', related_email = '') {
   reason.value = ''
@@ -344,5 +373,5 @@ async function submitAction() {
   }
 }
 onMounted(() => { void load() })
-onBeforeUnmount(() => { generation++ })
+onBeforeUnmount(() => { generation++; userSearchGeneration++ })
 </script>

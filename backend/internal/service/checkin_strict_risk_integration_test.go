@@ -82,7 +82,7 @@ func TestStrictCheckinRisk(t *testing.T) {
 		require.Equal(t, "confirmed_identity", items[0].TriggerReason)
 		require.Equal(t, "inviter@example.org", items[0].OwnerEmail)
 		require.False(t, items[0].HasRewardSnapshot)
-		require.ErrorContains(t, checkinReviewError(ctx, client, 2, day, false), "关联账号组")
+		require.ErrorContains(t, checkinReviewError(ctx, client, 2, day, false), "本次签到需要审核")
 		require.NoError(t, svc.SetBrowserWhitelist(ctx, "invitee@example.org", true, 1, "independent family member"))
 		require.False(t, claim(2, "exempt", "9.9.9.9"))
 		require.NoError(t, svc.SetBrowserWhitelist(ctx, "invitee@example.org", false, 1, "revoke exemption"))

@@ -98,7 +98,7 @@ func TestCheckinAssociationConcurrentAward(t *testing.T) {
 			held := -1
 			for i, e := range errs {
 				if e != nil {
-					require.ErrorContains(t, e, "关联")
+					require.ErrorContains(t, e, "本次签到需要审核")
 					require.Equal(t, -1, held)
 					held = i
 				}

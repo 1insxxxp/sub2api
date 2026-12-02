@@ -51,7 +51,7 @@ func TestCheckinWithBrowserReviewDoesNotCreditBalance(t *testing.T) {
 	_, err = svc.CheckinWithBrowser(ctx, first.ID, CheckinBrowser{Hash: "shared-browser", IP: "8.8.8.8", CookiePresent: true})
 	require.NoError(t, err)
 	_, err = svc.CheckinWithBrowser(ctx, second.ID, CheckinBrowser{Hash: "shared-browser", IP: "8.8.8.8", CookiePresent: true})
-	require.ErrorContains(t, err, "浏览器关联")
+	require.ErrorContains(t, err, "本次签到需要审核")
 	updated, err := client.User.Get(ctx, second.ID)
 	require.NoError(t, err)
 	require.Zero(t, updated.Balance)

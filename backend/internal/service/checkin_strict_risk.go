@@ -3,11 +3,9 @@ package service
 import (
 	"context"
 	"net/netip"
-	"strings"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
-	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
 func lockStrictCheckinRisk(ctx context.Context, client *dbent.Client, userID int64, _ string, _ time.Time) error {
@@ -60,46 +58,8 @@ func saveCheckinRiskReview(ctx context.Context, client *dbent.Client, userID int
 	return err
 }
 
-func checkinReviewError(ctx context.Context, client *dbent.Client, userID int64, date string, rejected bool) error {
-	status := "pending"
-	if rejected {
-		status = "rejected"
-	}
-	rows, err := client.QueryContext(ctx, `SELECT COALESCE((SELECT trigger_reason FROM checkin_browser_reviews WHERE user_id=$1 AND checkin_date=$2
- AND (trigger_reason IN ('browser','confirmed_identity') OR trigger_reason LIKE 'association_%') ORDER BY CASE WHEN status=$3 THEN 0 ELSE 1 END,browser_hash LIMIT 1),'browser')`, userID, date, status)
-	if err != nil {
-		return err
-	}
-	var trigger string
-	if err = scanRiskRow(rows, &trigger); err != nil {
-		return err
-	}
-	if trigger == "confirmed_identity" {
-		if rejected {
-			return infraerrors.Forbidden("CHECKIN_CONFIRMED_IDENTITY_REVIEW_REJECTED", "管理员确认的关联账号组今天已有账号领取签到奖励，本次审核未通过，奖励未发放，如有疑问请联系客服复核")
-		}
-		return infraerrors.Forbidden("CHECKIN_CONFIRMED_IDENTITY_REVIEW_REQUIRED", "管理员确认的关联账号组今天已有账号领取签到奖励，本次奖励暂未发放，请联系客服审核")
-	}
-	if strings.HasPrefix(trigger, "association_") {
-		labels := []string{}
-		for _, kind := range strings.Split(strings.TrimPrefix(trigger, "association_"), "_") {
-			switch kind {
-			case "browser":
-				labels = append(labels, "浏览器关联")
-			case "ip":
-				labels = append(labels, "IP 关联")
-			case "invitation":
-				labels = append(labels, "直接邀请关系")
-			}
-		}
-		message := "关联账号今天已领取签到奖励，本次命中" + strings.Join(labels, "、") + "，奖励暂未发放，请联系客服审核"
-		code := "CHECKIN_ASSOCIATION_REVIEW_REQUIRED"
-		if rejected {
-			message = "关联账号今天已领取签到奖励，本次命中" + strings.Join(labels, "、") + "，审核未通过，奖励未发放，如有疑问请联系客服复核"
-			code = "CHECKIN_ASSOCIATION_REVIEW_REJECTED"
-		}
-		return infraerrors.Forbidden(code, message)
-	}
+// Keep detailed risk evidence in administrator review records only.
+func checkinReviewError(_ context.Context, _ *dbent.Client, _ int64, _ string, rejected bool) error {
 	if rejected {
 		return ErrCheckinReviewRejected
 	}
