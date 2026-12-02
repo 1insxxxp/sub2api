@@ -3,7 +3,9 @@
     <button
       type="button"
       data-test="commission-settings-open"
-      class="btn btn-secondary min-h-11 justify-center px-3"
+      class="workbench-action btn btn-secondary min-h-11 justify-center px-3"
+      :title="t('adminWorkbench.commission.settings')"
+      :aria-label="t('adminWorkbench.commission.settings')"
       aria-haspopup="dialog"
       :aria-expanded="showSettings"
       @click="openSettings"
@@ -14,12 +16,15 @@
     <button
       type="button"
       data-test="commission-exclusions-open"
-      class="btn btn-secondary min-h-11 justify-center px-3"
+      class="workbench-action btn btn-secondary min-h-11 justify-center px-3"
+      :title="t('adminWorkbench.commission.exclusions')"
+      :aria-label="t('adminWorkbench.commission.exclusions')"
       aria-haspopup="dialog"
       :aria-expanded="showExclusions"
       @click="showExclusions = true"
     >
-      {{ t('adminWorkbench.commission.exclusions') }}
+      <Icon name="ban" size="sm" />
+      <span>{{ t('adminWorkbench.commission.exclusions') }}</span>
     </button>
 
     <BaseDialog
@@ -263,6 +268,10 @@ async function saveGrants() {
 </script>
 
 <style scoped>
+@container (max-width: 520px) {
+  .workbench-action { width: 44px; padding-inline: 0; }
+  .workbench-action span { display: none; }
+}
 .workbench-commission-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

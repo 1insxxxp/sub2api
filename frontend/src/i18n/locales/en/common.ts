@@ -302,6 +302,8 @@ export default {
       nextDay: 'Next day',
       dailyConsumptionTitle: 'Daily balance consumption',
       calendar: 'Spend calendar',
+      earningsCalendar: 'Earnings calendar',
+      reportMonth: 'Report month',
       actualCost: 'Balance spend',
       commissionAmount: 'Earnings',
       dailyChartTitle: 'Daily earnings trend',

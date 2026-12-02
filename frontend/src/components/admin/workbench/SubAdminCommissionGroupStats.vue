@@ -30,7 +30,7 @@
         <span class="text-right">{{ t('adminWorkbench.commission.earningsShare') }}</span>
         <span>{{ t('adminWorkbench.commission.monthTrend') }}</span>
       </div>
-      <div class="grid min-w-0 gap-2">
+      <div class="group-ledger min-w-0">
         <button
           v-for="group in pagedGroups"
           :key="group.group_id"
@@ -38,7 +38,7 @@
           :data-test="`commission-group-${group.group_id}`"
           :aria-pressed="selectedGroupId === group.group_id"
           :aria-label="`${t('adminWorkbench.commission.viewGroup')} ${group.group_name}, ${t('adminWorkbench.commission.commissionAmount')} ${formatCurrency(group.commission)}, ${t('adminWorkbench.commission.earningsShare')} ${share(group.commission)}`"
-          class="commission-group-row commission-group-grid grid min-h-11 min-w-0 grid-cols-3 items-center gap-x-3 gap-y-3 rounded-lg border p-3 text-left"
+          class="commission-group-row commission-group-grid grid min-h-11 min-w-0 grid-cols-3 items-center gap-x-3 gap-y-2 px-3 py-2 text-left"
           :class="selectedGroupId === group.group_id ? 'commission-group-selected' : ''"
           @click="emit('select-group', group.group_id)"
         >
@@ -60,7 +60,7 @@
           </span>
           <span class="commission-group-trend flex min-w-0 items-center gap-3">
             <span class="commission-group-field-label shrink-0 text-[11px] text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.monthTrend') }}</span>
-            <svg viewBox="0 0 240 48" class="h-10 min-w-0 flex-1" role="img" :aria-label="`${group.group_name}, ${metricLabel}, ${t('adminWorkbench.commission.monthTrend')}`">
+            <svg viewBox="0 0 240 48" preserveAspectRatio="none" class="group-spark min-w-0" role="img" :aria-label="`${group.group_name}, ${metricLabel}, ${t('adminWorkbench.commission.monthTrend')}`">
               <path d="M 2 44 H 238" fill="none" stroke="currentColor" class="text-gray-200 dark:text-dark-700" vector-effect="non-scaling-stroke" />
               <polyline :points="sparkline(group.days)" fill="none" :stroke="metric === 'actual' ? '#3b82f6' : '#10b981'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
             </svg>
@@ -122,21 +122,26 @@ function sparkline(days: SubAdminCommissionCalendarDay[]) {
 </script>
 
 <style scoped>
-.commission-groups { container-type: inline-size; border-top: 1px solid var(--workspace-divider); }
+.commission-groups { container-type: inline-size; }
 .commission-group-head { display: none; }
-.commission-group-name, .commission-group-trend { grid-column: 1 / -1; }
+.group-ledger { border-top: 1px solid var(--workspace-divider); }
+.commission-group-name { grid-column: 1 / 3; grid-row: 1; }
+.commission-group-trend { grid-column: 3; grid-row: 1; justify-content: flex-end; }
+.commission-group-trend .commission-group-field-label { display: none; }
+.group-spark { width: 100%; max-width: 10rem; height: 1.65rem; }
 .commission-group-row {
-  border-color: var(--workspace-rule);
-  background: linear-gradient(125deg, var(--workspace-highlight) 15%, transparent 70%), var(--workspace-surface);
-  box-shadow: var(--workspace-shadow);
+  width: 100%;
+  border-bottom: 1px solid var(--workspace-divider);
+  font-variant-numeric: tabular-nums;
 }
-.commission-group-row:hover { border-color: rgb(59 130 246 / 40%); }
+.commission-group-row:hover { background: var(--workspace-hover); }
 .commission-group-row:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
-.commission-group-selected { border-color: rgb(59 130 246 / 70%); background: var(--workspace-tint, rgb(59 130 246 / 5%)); }
+.commission-group-selected { background: var(--workspace-tint, rgb(59 130 246 / 5%)); box-shadow: inset 2px 0 var(--workspace-focus); }
 @container (min-width: 600px) {
-  .commission-group-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, .65fr) minmax(0, 1fr); }
+  .commission-group-grid { column-gap: 1rem; grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, .65fr) minmax(0, 1fr); }
   .commission-group-head { display: grid; }
-  .commission-group-name, .commission-group-trend { grid-column: auto; }
+  .commission-group-head span:last-child { text-align: right; }
+  .commission-group-name, .commission-group-trend { grid-column: auto; grid-row: auto; }
   .commission-group-number { text-align: right; }
   .commission-group-field-label { display: none; }
 }

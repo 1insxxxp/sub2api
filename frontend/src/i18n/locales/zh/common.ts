@@ -303,6 +303,8 @@ export default {
       nextDay: '后一天',
       dailyConsumptionTitle: '每日余额消耗趋势',
       calendar: '消耗日历',
+      earningsCalendar: '收益日历',
+      reportMonth: '报表月份',
       actualCost: '余额消耗',
       commissionAmount: '收益金额',
       dailyChartTitle: '每日收益趋势',
