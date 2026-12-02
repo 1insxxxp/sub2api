@@ -89,18 +89,7 @@ func (s *PublicGroupSyncService) Snapshot(ctx context.Context) ([]PublicGroupSyn
 						}
 					}
 					key := p.Platform + "\x00" + name
-					m := PublicGroupSyncModel{
-						Platform:         p.Platform,
-						DisplayName:      name,
-						BillingMode:      string(p.BillingMode),
-						InputPrice:       p.InputPrice,
-						OutputPrice:      p.OutputPrice,
-						ImageInputPrice:  p.ImageInputPrice,
-						ImageOutputPrice: p.ImageOutputPrice,
-						PerRequestPrice:  p.PerRequestPrice,
-						CacheWritePrice:  p.CacheWritePrice,
-						CacheReadPrice:   p.CacheReadPrice,
-					}
+					m := publicGroupSyncModel(p.Platform, name, &p)
 					if mapped := ch.ModelMapping[p.Platform][name]; mapped != "" {
 						m.UpstreamModel = mapped
 					}
@@ -305,6 +294,8 @@ func publicGroupSyncModel(platform, name string, pricing *ChannelModelPricing) P
 	if pricing == nil {
 		return model
 	}
+	effective := pricing.EffectivePrices()
+	pricing = &effective
 	if pricing.BillingMode != "" {
 		model.BillingMode = string(pricing.BillingMode)
 	}

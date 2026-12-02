@@ -31,7 +31,7 @@ func reasoningPricingRow(multipliers any) *sqlmock.Rows {
 	return sqlmock.NewRows(channelModelPricingTimePricingColumns).AddRow(
 		int64(11), int64(7), "openai", `["custom-model"]`, service.BillingModeToken,
 		nil, nil, nil, nil, nil, nil, nil, nil, nil, multipliers, nil, nil, nil, nil,
-		time.Time{}, time.Time{},
+		time.Time{}, time.Time{}, nil,
 	)
 }
 
@@ -58,7 +58,7 @@ func TestChannelReasoningEffortMultipliersRoundTrip(t *testing.T) {
 				if operation == "update" {
 					mock.ExpectExec(`(?s)UPDATE channel_model_pricing.*reasoning_effort_multipliers = \$12.*WHERE id = \$18`).
 						WithArgs([]byte(`["custom-model"]`), service.BillingModeToken,
-							nil, nil, nil, nil, nil, nil, nil, nil, nil, stored, nil, nil, nil, nil, "openai", int64(11)).
+							nil, nil, nil, nil, nil, nil, nil, nil, nil, stored, nil, nil, nil, nil, "openai", int64(11), nil).
 						WillReturnResult(sqlmock.NewResult(0, 1))
 					require.NoError(t, repo.UpdateModelPricing(ctx, pricing))
 				} else {
@@ -69,7 +69,7 @@ func TestChannelReasoningEffortMultipliersRoundTrip(t *testing.T) {
 					}
 					mock.ExpectQuery(`INSERT INTO channel_model_pricing .*reasoning_effort_multipliers`).
 						WithArgs(int64(7), "openai", []byte(`["custom-model"]`), service.BillingModeToken,
-							nil, nil, nil, nil, nil, nil, nil, nil, nil, stored, nil, nil, nil, nil).
+							nil, nil, nil, nil, nil, nil, nil, nil, nil, stored, nil, nil, nil, nil, nil).
 						WillReturnRows(sqlmock.NewRows([]string{"id", "created_at", "updated_at"}).AddRow(int64(11), time.Time{}, time.Time{}))
 					if operation == "replace" {
 						mock.ExpectCommit()
@@ -138,9 +138,11 @@ func TestChannelReasoningEffortMultipliersInvalidJSON(t *testing.T) {
 func TestAccountStatsReasoningEffortMultipliersRoundTrip(t *testing.T) {
 	repo, mock := newChannelModelPricingTimePricingRepo(t)
 	ctx := context.Background()
+	priceMultiplier := 1.25
 	pricing := &service.ChannelModelPricing{
 		Platform: "anthropic", Models: []string{"custom-model"},
 		ReasoningEffortMultipliers: map[string]float64{"medium": 0.5, "high": 2},
+		PriceMultiplier:            &priceMultiplier,
 	}
 	stored := &capturedReasoningMultipliersJSON{}
 	mock.ExpectBegin()
@@ -148,7 +150,7 @@ func TestAccountStatsReasoningEffortMultipliersRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	mock.ExpectQuery(`INSERT INTO channel_account_stats_model_pricing .*reasoning_effort_multipliers`).
 		WithArgs(int64(9), "anthropic", []byte(`["custom-model"]`), service.BillingModeToken,
-			nil, nil, nil, nil, nil, nil, stored, nil, nil).
+			nil, nil, nil, nil, nil, nil, stored, nil, nil, 1.25).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at", "updated_at"}).AddRow(int64(11), time.Time{}, time.Time{}))
 	require.NoError(t, createAccountStatsModelPricingTx(ctx, tx, 9, pricing))
 	mock.ExpectCommit()
@@ -158,12 +160,12 @@ func TestAccountStatsReasoningEffortMultipliersRoundTrip(t *testing.T) {
 	columns := []string{
 		"id", "rule_id", "platform", "models", "billing_mode", "input_price", "output_price",
 		"cache_write_price", "cache_write_1h_price", "cache_write_12h_price", "cache_read_price", "reasoning_effort_multipliers",
-		"image_output_price", "per_request_price", "created_at", "updated_at",
+		"image_output_price", "per_request_price", "created_at", "updated_at", "price_multiplier",
 	}
 	mock.ExpectQuery(`(?s)SELECT .*reasoning_effort_multipliers.*FROM channel_account_stats_model_pricing`).
 		WithArgs(pq.Array([]int64{9})).WillReturnRows(sqlmock.NewRows(columns).AddRow(
 		int64(11), int64(9), "anthropic", `["custom-model"]`, service.BillingModeToken,
-		nil, nil, nil, nil, nil, nil, stored.value, nil, nil, time.Time{}, time.Time{},
+		nil, nil, nil, nil, nil, nil, stored.value, nil, nil, time.Time{}, time.Time{}, 1.25,
 	))
 	mock.ExpectQuery(`(?s)SELECT .*FROM channel_account_stats_pricing_intervals`).
 		WithArgs(pq.Array([]int64{11})).WillReturnRows(sqlmock.NewRows([]string{"id"}))
@@ -171,5 +173,6 @@ func TestAccountStatsReasoningEffortMultipliersRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, loaded[9], 1)
 	require.Equal(t, pricing.ReasoningEffortMultipliers, loaded[9][0].ReasoningEffortMultipliers)
+	require.Equal(t, pricing.PriceMultiplier, loaded[9][0].PriceMultiplier)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

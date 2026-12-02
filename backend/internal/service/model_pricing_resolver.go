@@ -40,7 +40,7 @@ type ResolvedPricing struct {
 	// 是否支持缓存细分
 	SupportsCacheBreakdown bool
 
-	// 渠道定价原始配置（用于区间模式下获取 ImageOutputPrice）
+	// 折算后的渠道配置（用于区间模式下获取 ImageOutputPrice）
 	channelPricing *ChannelModelPricing
 
 	longContextPricingEnabled bool
@@ -261,6 +261,10 @@ func (r *ModelPricingResolver) applyTokenOverrides(chPricing *ChannelModelPricin
 		cloned := *resolved.BasePricing
 		resolved.BasePricing = &cloned
 	}
+	scaleModelPrices(resolved.BasePricing, chPricing.priceMultiplier())
+	effective := chPricing.EffectivePrices()
+	chPricing = &effective
+	resolved.channelPricing = chPricing
 
 	applyChannelTokenPriceOverrides(resolved.BasePricing, chPricing)
 	if chPricing.CacheWrite1hPrice != nil {
@@ -307,6 +311,9 @@ func applyChannelImagePriceOverrides(chPricing *ChannelModelPricing, pricing *Mo
 
 // applyRequestTierOverrides 应用按次/图片模式的渠道覆盖
 func (r *ModelPricingResolver) applyRequestTierOverrides(chPricing *ChannelModelPricing, resolved *ResolvedPricing) {
+	effective := chPricing.EffectivePrices()
+	chPricing = &effective
+	resolved.channelPricing = chPricing
 	resolved.RequestTiers = filterValidIntervals(chPricing.Intervals)
 	if chPricing.PerRequestPrice != nil {
 		resolved.DefaultPerRequestPrice = *chPricing.PerRequestPrice

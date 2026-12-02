@@ -17,6 +17,7 @@ func TestPublicGroupSyncSnapshotFiltersExclusiveGroupsAndPreservesMappingAndPric
 	outputPrice := 0.015
 	imagePrice := 0.04
 	videoPrice := 0.08
+	priceMultiplier := 2.5
 	groups := &stubGroupRepoForAvailable{activeGroups: []Group{
 		{ID: 2, Name: "exclusive", Status: StatusActive, IsExclusive: true, RateMultiplier: 2},
 		{ID: 1, Name: "public", SortOrder: 17, Status: StatusActive, RateMultiplier: 1.5, UpdatedAt: time.Unix(10, 0)},
@@ -31,15 +32,17 @@ func TestPublicGroupSyncSnapshotFiltersExclusiveGroupsAndPreservesMappingAndPric
 					"openai": {"gpt-public": "gpt-upstream"},
 				},
 				ModelPricing: []ChannelModelPricing{{
-					Platform:    "openai",
-					Models:      []string{"gpt-public"},
-					BillingMode: BillingModeToken,
-					InputPrice:  &inputPrice,
-					OutputPrice: &outputPrice,
+					Platform:        "openai",
+					Models:          []string{"gpt-public"},
+					BillingMode:     BillingModeToken,
+					PriceMultiplier: &priceMultiplier,
+					InputPrice:      &inputPrice,
+					OutputPrice:     &outputPrice,
 				}, {
 					Platform:        "openai",
 					Models:          []string{"gpt-image-public"},
 					BillingMode:     BillingModeImage,
+					PriceMultiplier: &priceMultiplier,
 					PerRequestPrice: &imagePrice,
 				}, {
 					Platform:        "openai",
@@ -67,13 +70,35 @@ func TestPublicGroupSyncSnapshotFiltersExclusiveGroupsAndPreservesMappingAndPric
 	require.Equal(t, 1.5, snapshot[0].GroupRatio)
 	require.ElementsMatch(t, []string{"gpt-public", "gpt-image-public"}, snapshot[0].Models)
 	require.Equal(t, "gpt-upstream", snapshot[0].ModelMapping["gpt-public"])
-	require.Equal(t, 0.003, *snapshot[0].ModelPricing["gpt-public"].InputPrice)
-	require.Equal(t, 0.015, *snapshot[0].ModelPricing["gpt-public"].OutputPrice)
+	require.InDelta(t, 0.0075, *snapshot[0].ModelPricing["gpt-public"].InputPrice, 1e-12)
+	require.InDelta(t, 0.0375, *snapshot[0].ModelPricing["gpt-public"].OutputPrice, 1e-12)
 	require.Contains(t, snapshot[0].Models, "gpt-image-public")
 	require.NotContains(t, snapshot[0].Models, "gpt-video-public")
 	require.Equal(t, string(BillingModeImage), snapshot[0].ModelPricing["gpt-image-public"].BillingMode)
-	require.Equal(t, 0.04, *snapshot[0].ModelPricing["gpt-image-public"].PerRequestPrice)
+	require.InDelta(t, 0.1, *snapshot[0].ModelPricing["gpt-image-public"].PerRequestPrice, 1e-12)
 	require.NotContains(t, snapshot[0].ModelMapping, "disabled-model")
+	require.Equal(t, 0.003, inputPrice)
+	require.Equal(t, 0.015, outputPrice)
+	require.Equal(t, 0.04, imagePrice)
+}
+
+func TestPublicGroupSyncModelPriceMultiplier(t *testing.T) {
+	pricing := &ChannelModelPricing{
+		BillingMode:     BillingModeToken,
+		PriceMultiplier: float64Ptr(0.5),
+		InputPrice:      float64Ptr(0.002),
+		OutputPrice:     float64Ptr(0.01),
+		CacheWritePrice: float64Ptr(0.0025),
+		CacheReadPrice:  float64Ptr(0.0002),
+	}
+	for range 2 {
+		model := publicGroupSyncModel(PlatformAnthropic, "claude-test", pricing)
+		require.Equal(t, 0.001, *model.InputPrice)
+		require.Equal(t, 0.005, *model.OutputPrice)
+		require.Equal(t, 0.00125, *model.CacheWritePrice)
+		require.Equal(t, 0.0001, *model.CacheReadPrice)
+	}
+	require.Equal(t, 0.002, *pricing.InputPrice)
 }
 
 type stubAccountRepositoryForPublicGroupSync struct {

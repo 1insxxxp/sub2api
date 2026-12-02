@@ -201,11 +201,13 @@ func isPlatformMatch(queryPlatform, pricingPlatform string) bool {
 	return queryPlatform == pricingPlatform
 }
 
-// calculateStatsCost 使用给定的定价计算费用（不含任何倍率，原始费用）。
+// calculateStatsCost 使用折算后的模型单价计算费用，不含账号倍率。
 func calculateStatsCost(pricing *ChannelModelPricing, tokens UsageTokens, requestCount int) *float64 {
 	if pricing == nil {
 		return nil
 	}
+	effective := pricing.EffectivePrices()
+	pricing = &effective
 	switch pricing.BillingMode {
 	case BillingModePerRequest, BillingModeImage, BillingModeVideo:
 		return calculatePerRequestStatsCost(pricing, requestCount)

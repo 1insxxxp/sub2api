@@ -512,6 +512,25 @@ func TestPricingRequestAndResponse_UltrafastMultiplier(t *testing.T) {
 	require.Error(t, binding.Validator.ValidateStruct(&req))
 }
 
+func TestPricingRequestAndResponse_PriceMultiplier(t *testing.T) {
+	var req channelModelPricingRequest
+	require.NoError(t, json.Unmarshal([]byte(`{"models":["custom-model"],"input_price":0.000002,"price_multiplier":0.25}`), &req))
+	require.NoError(t, binding.Validator.ValidateStruct(&req))
+	for _, allowMultipliers := range []bool{true, false} {
+		pricing := pricingRequestToService([]channelModelPricingRequest{req}, allowMultipliers)
+		require.Equal(t, float64Ptr(0.25), pricing[0].PriceMultiplier)
+		got := pricingToResponse(&pricing[0])
+		require.Equal(t, float64Ptr(0.25), got.PriceMultiplier)
+		require.Equal(t, float64Ptr(0.000002), got.InputPrice)
+	}
+	for _, value := range []float64{0, -1} {
+		req.PriceMultiplier = &value
+		require.Error(t, binding.Validator.ValidateStruct(&req))
+	}
+	req.PriceMultiplier = nil
+	require.NoError(t, binding.Validator.ValidateStruct(&req))
+}
+
 func TestPricingToResponse_TimePricing(t *testing.T) {
 	got := pricingToResponse(&service.ChannelModelPricing{
 		BillingMode: service.BillingModeToken,
@@ -714,4 +733,36 @@ func TestGetModelDefaultPricing_OmitsUnsupportedCache1hPrice(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	require.True(t, body.Data.Found)
 	require.Nil(t, body.Data.CacheWrite1hPrice)
+}
+
+func TestGetModelDefaultPricing_ReturnsPreviewMetadata(t *testing.T) {
+	for _, model := range []string{"gpt-6-astra", "claude-fable-5-1", "claude-sonnet-4"} {
+		t.Run(model, func(t *testing.T) {
+			pricing, err := service.NewBillingService(nil, nil).GetModelPricing(model)
+			require.NoError(t, err)
+			w := httptest.NewRecorder()
+			setupModelDefaultPricingRouter().ServeHTTP(w,
+				httptest.NewRequest(http.MethodGet, "/channels/model-pricing?model="+model, nil))
+			require.Equal(t, http.StatusOK, w.Code)
+			var body struct {
+				Data struct {
+					InputPricePriority      *float64 `json:"input_price_priority"`
+					OutputPricePriority     *float64 `json:"output_price_priority"`
+					CacheWriteBasePrice     *float64 `json:"cache_write_base_price"`
+					CacheWritePricePriority *float64 `json:"cache_write_price_priority"`
+					CacheWrite5mPrice       *float64 `json:"cache_write_5m_price"`
+					CacheReadPricePriority  *float64 `json:"cache_read_price_priority"`
+					SupportsCacheBreakdown  *bool    `json:"supports_cache_breakdown"`
+				} `json:"data"`
+			}
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+			require.Equal(t, &pricing.InputPricePerTokenPriority, body.Data.InputPricePriority)
+			require.Equal(t, &pricing.OutputPricePerTokenPriority, body.Data.OutputPricePriority)
+			require.Equal(t, &pricing.CacheCreationPricePerToken, body.Data.CacheWriteBasePrice)
+			require.Equal(t, &pricing.CacheCreationPricePerTokenPriority, body.Data.CacheWritePricePriority)
+			require.Equal(t, &pricing.CacheCreation5mPrice, body.Data.CacheWrite5mPrice)
+			require.Equal(t, &pricing.CacheReadPricePerTokenPriority, body.Data.CacheReadPricePriority)
+			require.Equal(t, &pricing.SupportsCacheBreakdown, body.Data.SupportsCacheBreakdown)
+		})
+	}
 }

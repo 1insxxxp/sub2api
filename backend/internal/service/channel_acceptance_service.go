@@ -57,7 +57,30 @@ func (s *ChannelAcceptanceService) price(ctx context.Context, a *Account, reques
 				if configured == nil {
 					continue
 				}
-				if price := acceptanceChannelTokenPrice(configured, a.BillingRateMultiplier()); price != nil {
+				multiplierOnly := &ChannelModelPricing{PriceMultiplier: configured.PriceMultiplier}
+				if (configured.InputPrice == nil || configured.OutputPrice == nil) && s.billing != nil {
+					for _, catalogName := range names {
+						if !s.billing.HasIdentifiedTokenPricing(catalogName) {
+							continue
+						}
+						inherited, err := s.billing.GetModelPricingWithChannel(catalogName, configured)
+						if err != nil || inherited == nil {
+							continue
+						}
+						effective := configured.EffectivePrices()
+						effective.InputPrice = &inherited.InputPricePerToken
+						effective.OutputPrice = &inherited.OutputPricePerToken
+						effective.CacheReadPrice = &inherited.CacheReadPricePerToken
+						effective.CacheWritePrice = &inherited.CacheCreationPricePerToken
+						configured = &effective
+						break
+					}
+				}
+				price := acceptanceChannelTokenPrice(configured, a.BillingRateMultiplier())
+				if price == nil {
+					price = s.catalogTokenPrice([]string{upstream, canonical, requested}, multiplierOnly, a.BillingRateMultiplier())
+				}
+				if price != nil {
 					if estimate == nil {
 						estimate = price
 					} else {
@@ -74,18 +97,21 @@ func (s *ChannelAcceptanceService) price(ctx context.Context, a *Account, reques
 			return estimate
 		}
 	}
+	return s.catalogTokenPrice([]string{upstream, canonical, requested}, nil, a.BillingRateMultiplier())
+}
+
+func (s *ChannelAcceptanceService) catalogTokenPrice(names []string, configured *ChannelModelPricing, rate float64) *AcceptancePrice {
 	if s.billing == nil {
 		return nil
 	}
-	for _, name := range []string{upstream, canonical, requested} {
+	for _, name := range names {
 		if !s.billing.HasIdentifiedTokenPricing(name) {
 			continue
 		}
-		p, err := s.billing.GetModelPricing(name)
+		p, err := s.billing.GetModelPricingWithChannel(name, configured)
 		if err != nil || p == nil {
 			continue
 		}
-		rate := a.BillingRateMultiplier()
 		price := &AcceptancePrice{InputPerMillion: p.InputPricePerToken * 1e6 * rate, OutputPerMillion: p.OutputPricePerToken * 1e6 * rate, CachePerMillion: p.CacheReadPricePerToken * 1e6 * rate, Source: "catalog_x_account_rate_estimate"}
 		writePrice := p.CacheCreation5mPrice
 		if writePrice <= 0 {
@@ -112,6 +138,8 @@ func acceptanceAccountGroupIDs(a *Account, groupID *int64) []int64 {
 }
 
 func acceptanceChannelTokenPrice(configured *ChannelModelPricing, rate float64) *AcceptancePrice {
+	effective := configured.EffectivePrices()
+	configured = &effective
 	if (configured.BillingMode != "" && configured.BillingMode != BillingModeToken) ||
 		configured.InputPrice == nil || configured.OutputPrice == nil || len(configured.Intervals) != 0 || configured.TimePricing != nil {
 		return nil
