@@ -517,6 +517,7 @@ export default {
     original: '原始',
     billed: '计费',
     noRecords: '未找到使用记录，请尝试调整筛选条件。',
+    statsUnavailable: '用量统计暂不可用',
     failedToLoad: '加载使用记录失败',
     analytics: { title: '统计分析', expand: '展开统计', collapse: '收起统计' },
     noDataToExport: '没有可导出的数据',

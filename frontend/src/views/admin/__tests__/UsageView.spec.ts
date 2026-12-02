@@ -893,7 +893,7 @@ describe('admin UsageView ranking tab', () => {
   })
 })
 
-describe('admin UsageView model audit export', () => {
+describe('admin UsageView Excel export', () => {
 	beforeEach(() => {
 		vi.useFakeTimers()
 		list.mockReset().mockResolvedValue({ items: [], total: 0, pages: 0 })
@@ -984,8 +984,8 @@ describe('admin UsageView model audit export', () => {
     const row = sheetAddAoa.mock.calls[0][1][0]
     expect(row[headers.indexOf('admin.usage.inputTokens')]).toBe('')
     expect(row[headers.indexOf('admin.usage.outputTokens')]).toBe('')
-    expect(row[headers.indexOf('usage.emptyResponse.refunded')]).toBe('2.750000')
-    expect(row[headers.indexOf('usage.emptyResponse.netCharge')]).toBe('3.250000')
+    expect(row[headers.indexOf('usage.emptyResponse.refunded')]).toBe(2.75)
+    expect(row[headers.indexOf('usage.emptyResponse.netCharge')]).toBe(3.25)
     expect(row[headers.indexOf('usage.requestStatus')]).toBe('interrupted')
     wrapper.unmount()
   })
@@ -1016,5 +1016,28 @@ describe('admin UsageView model audit export', () => {
 		expect(row.slice(1, 3)).toEqual(['alice@test.com', 'Alice'])
 		expect(row.slice(5, 9)).toEqual(['gpt-5.6-sol', 'gpt-5.5', 'gpt-5.4', 'Yes'])
 		expect(saveAs).toHaveBeenCalledTimes(1)
+	})
+
+	it('exports numeric cost components for image and text-only requests', async () => {
+		exportList.mockResolvedValueOnce({
+			items: [
+				{ input_cost: 0.001, image_input_cost: 0.020, image_output_cost: 0.120, total_cost: 0.141 },
+				{ output_cost: 0.003, cache_read_cost: 0.002, cache_creation_cost: 0.004, total_cost: 0.009 },
+			],
+			total: 2,
+		})
+		const wrapper = mountRouteFilteredUsageView()
+		await (wrapper.vm as any).exportToExcel()
+
+		const headers = aoaToSheet.mock.calls[0][0][0]
+		const rows = sheetAddAoa.mock.calls[0][1]
+		const costColumns = [
+			'admin.usage.inputCost', 'admin.usage.outputCost', 'usage.imageInputCost',
+			'usage.imageOutputCost', 'admin.usage.cacheReadCost', 'admin.usage.cacheCreationCost',
+		].map(header => headers.indexOf(header))
+		expect(rows.map(row => costColumns.map(column => row[column]))).toEqual([
+			[0.001, 0, 0.020, 0.120, 0, 0],
+			[0, 0.003, 0, 0, 0.002, 0.004],
+		])
 	})
 })

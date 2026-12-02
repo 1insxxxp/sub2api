@@ -512,6 +512,7 @@ export default {
     original: 'Original',
     billed: 'Billed',
     noRecords: 'No usage records found. Try adjusting your filters.',
+    statsUnavailable: 'Usage statistics unavailable',
     failedToLoad: 'Failed to load usage logs',
     analytics: { title: 'Analytics', expand: 'Show analytics', collapse: 'Hide analytics' },
     noDataToExport: 'No data to export',

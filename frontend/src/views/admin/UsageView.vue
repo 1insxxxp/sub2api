@@ -219,7 +219,7 @@
 
 <script setup lang="ts">
 import { exportUsageTokenCount, usageTokenSourceLabel } from '@/utils/usageTokenSource'
-import { formatUsageBillingCost, usageBillingStatusLabel } from '@/utils/usageBillingState'
+import { isUsageBillingPending, usageBillingStatusLabel } from '@/utils/usageBillingState'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { saveAs } from 'file-saver'
@@ -599,6 +599,9 @@ const getRequestTypeLabel = (log: AdminUsageLog): string => {
   return t('usage.unknown')
 }
 
+const exportBillingCost = (value: number | null | undefined, log: AdminUsageLog): number | string =>
+  isUsageBillingPending(log) ? t('usage.billingPendingReview') : (value ?? 0)
+
 const exportToExcel = async () => {
   if (exporting.value) return; exporting.value = true; exportProgress.show = true
   const c = new AbortController(); exportAbortController = c
@@ -614,6 +617,7 @@ const exportToExcel = async () => {
       t('usage.inputTokensSource'), t('usage.outputTokensSource'),
       t('admin.usage.cacheReadTokens'), t('admin.usage.cacheCreationTokens'),
       t('admin.usage.inputCost'), t('admin.usage.outputCost'),
+      t('usage.imageInputCost'), t('usage.imageOutputCost'),
       t('admin.usage.cacheReadCost'), t('admin.usage.cacheCreationCost'),
       t('usage.rate'), t('usage.accountMultiplier'), t('usage.original'), t('usage.userBilled'), t('usage.accountBilled'),
       t('usage.firstToken'), t('usage.duration'),
@@ -634,14 +638,15 @@ const exportToExcel = async () => {
         exportUsageTokenCount(log.input_tokens, log.input_tokens_source, log.input_tokens_known), exportUsageTokenCount(log.output_tokens, log.output_tokens_source, log.output_tokens_known),
         usageTokenSourceLabel(log.input_tokens_source, t), usageTokenSourceLabel(log.output_tokens_source, t),
         log.cache_read_tokens, log.cache_creation_tokens,
-        formatUsageBillingCost(log.input_cost, log, t), formatUsageBillingCost(log.output_cost, log, t),
-        formatUsageBillingCost(log.cache_read_cost, log, t), formatUsageBillingCost(log.cache_creation_cost, log, t),
+        exportBillingCost(log.input_cost, log), exportBillingCost(log.output_cost, log),
+        exportBillingCost(log.image_input_cost, log), exportBillingCost(log.image_output_cost, log),
+        exportBillingCost(log.cache_read_cost, log), exportBillingCost(log.cache_creation_cost, log),
         log.rate_multiplier?.toPrecision(4) || '1.00', (log.account_rate_multiplier ?? 1).toPrecision(4),
-        formatUsageBillingCost(log.total_cost, log, t), formatUsageBillingCost(log.actual_cost, log, t),
-        formatUsageBillingCost((log.account_stats_cost ?? log.total_cost) * (log.account_rate_multiplier ?? 1), log, t), log.first_token_ms ?? '', log.duration_ms,
+        exportBillingCost(log.total_cost, log), exportBillingCost(log.actual_cost, log),
+        exportBillingCost((log.account_stats_cost ?? log.total_cost) * (log.account_rate_multiplier ?? 1), log), log.first_token_ms ?? '', log.duration_ms,
         log.request_id || '', log.upstream_request_id || '', log.user_agent || '', log.ip_address || '', usageBillingStatusLabel(log, t),
-        formatUsageBillingCost(log.compensated_cost ?? 0, log, t),
-        formatUsageBillingCost(log.net_actual_cost ?? Math.max(0, (log.actual_cost ?? 0) - (log.compensated_cost ?? 0)), log, t),
+        exportBillingCost(log.compensated_cost, log),
+        exportBillingCost(log.net_actual_cost ?? Math.max(0, (log.actual_cost ?? 0) - (log.compensated_cost ?? 0)), log),
         log.request_status ?? 'unknown'
       ])
       if (rows.length) {
