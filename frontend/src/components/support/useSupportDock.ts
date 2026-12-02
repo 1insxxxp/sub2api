@@ -60,11 +60,16 @@ export function useSupportDock(track: Ref<HTMLElement | undefined>, paused: Ref<
     const button = event.currentTarget as HTMLButtonElement
     const rect = button.getBoundingClientRect()
     const bounds = track.value.getBoundingClientRect()
-    // A moving mascot must be grabbed where it is drawn, not at its destination.
-    if (motion.value === 'returning') {
+    let anchor = { x: rect.left, y: rect.top }
+    // Keep the grab anchored when a moving or tucked mascot returns inside the viewport.
+    if (motion.value !== 'free') {
       position.value = {
         x: clamp((rect.left - bounds.left) / Math.max(1, bounds.width)),
         y: clamp((rect.top - bounds.top) / Math.max(1, bounds.height)),
+      }
+      anchor = {
+        x: bounds.left + position.value.x * bounds.width,
+        y: bounds.top + position.value.y * bounds.height,
       }
     }
     grabbing.value = true
@@ -72,7 +77,7 @@ export function useSupportDock(track: Ref<HTMLElement | undefined>, paused: Ref<
     grab = {
       id: event.pointerId, bounds,
       start: { x: event.clientX, y: event.clientY },
-      offset: { x: event.clientX - rect.left, y: event.clientY - rect.top },
+      offset: { x: event.clientX - anchor.x, y: event.clientY - anchor.y },
     }
     suppressClick = false
     button.setPointerCapture?.(event.pointerId)

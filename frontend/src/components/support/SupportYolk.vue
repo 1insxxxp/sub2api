@@ -71,12 +71,9 @@ defineProps<{ motion: 'free' | 'returning' | 'resting'; side: string; pressed: b
 .mascot-returning .egg { animation: yolk-run 180ms ease-in-out infinite alternate; }
 .mascot-returning .feet i { animation: yolk-step 180ms ease-in-out infinite alternate; }
 .mascot-returning .feet i:last-child { animation-direction: alternate-reverse; }
-.mascot-resting.mascot-right .egg { transform: translate(5px, 4px) rotate(16deg) scale(1.04, .85); }
-.mascot-resting.mascot-left .egg { transform: translate(-5px, 4px) rotate(-16deg) scale(1.04, .85); }
+.mascot-resting .egg { transform: translateY(2px); }
 .mascot-resting .yolk { animation-duration: 6.5s; }
-.mascot-resting .face i { height: 2px; margin-top: 2px; border-radius: 0 0 50% 50%; animation: none; }
-.mascot-resting.mascot-right .hand-right { transform: translate(3px, -5px) rotate(-60deg); }
-.mascot-resting.mascot-left .hand-left { transform: translate(-3px, -5px) rotate(60deg); }
+.mascot-resting .face { inset-inline: 5px; }
 .mascot-resting .feet { opacity: 0; }
 .mascot-pressed .mascot-pat { animation: yolk-pat 560ms ease-out; }
 .mascot-pressed .face::after { height: 4px; background: #b65d29; border-radius: 30% 30% 50% 50%; }
