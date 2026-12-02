@@ -69,24 +69,181 @@ describe('floating support', () => {
     return { view, button, pointer }
   }
 
-  it('docks on the nearest edge, clamps height and remembers the drop without opening chat', async () => {
+  it('stays at a free drop, then runs to an edge and rests after inactivity', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     const { view, button, pointer } = await dockFixture()
     expect(view.attributes('data-side')).toBe('right')
     await pointer('pointerdown', 320, 500)
-    await pointer('pointermove', 90, -100)
-    await pointer('pointerup', 90, -100)
+    await pointer('pointermove', 120, 260)
+    await pointer('pointerup', 120, 260)
     button.element.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
     await flushPromises()
     expect(view.attributes('data-side')).toBe('left')
     expect(button.attributes('aria-expanded')).toBe('false')
+    expect(view.attributes('style')).toContain('--support-dock-x: 33.33333333333333%')
     const restored = (await render()).view
     expect(restored.attributes('data-side')).toBe('left')
-    expect(restored.attributes('style')).toContain('--support-dock-y: 0%')
+    expect(restored.attributes('style')).toContain('--support-dock-x: 33.33333333333333%')
+    await vi.advanceTimersByTimeAsync(5999)
+    expect(view.attributes('data-motion')).toBe('free')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(view.attributes('data-motion')).toBe('returning')
+    expect(view.attributes('style')).toContain('--support-dock-x: 0%')
+    await vi.advanceTimersByTimeAsync(900)
+    expect(view.attributes('data-motion')).toBe('resting')
     await pointer('pointerdown', 320, 500)
     await pointer('pointermove', 450, 900)
     await pointer('pointerup', 450, 900)
     expect(view.attributes('data-side')).toBe('right')
     expect(view.attributes('style')).toContain('--support-dock-y: 100%')
+  })
+
+  it('only invites unclaimed users to claim and updates the bubble after a successful claim', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view } = await render()
+    await vi.advanceTimersByTimeAsync(8000)
+    await flushPromises()
+    expect(view.get('[data-test="support-hint"]').text()).toBe('点我领取试吃')
+    await view.get('[data-test="support-hint"]').trigger('click')
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(false)
+    expect(view.get('[data-test="support-launcher"]').classes()).toContain('support-pressed')
+    claimTrial.mockResolvedValue({ ...status(), application: {
+      id: 9, user_id: 5, status: 'granted', amount: 15, review_reason: '', legacy: false,
+      created_at: '2026-12-03T01:00:00Z', granted_at: '2026-12-03T01:00:00Z',
+    } })
+    await view.get('[data-test="trial-claim"]').trigger('click')
+    await flushPromises()
+    await view.get('[data-test="support-close"]').trigger('click')
+    const launcher = view.get('[data-test="support-launcher"]').element as HTMLButtonElement
+    launcher.blur()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.get('[data-test="support-hint"]').text()).toBe('有问题点我')
+  })
+
+  it('keeps unknown trial status generic and cleans up idle work when hidden or unmounted', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    getStatus.mockRejectedValue(new Error('offline'))
+    const { view } = await render()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.get('[data-test="support-hint"]').text()).toBe('有问题点我')
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(false)
+    const calls = getStatus.mock.calls.length
+    await vi.advanceTimersByTimeAsync(90000)
+    expect(getStatus).toHaveBeenCalledTimes(calls)
+    view.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it.each([
+    ['pending', '试吃审核中，有问题点我'],
+    ['granted', '有问题点我'],
+    ['rejected', '有问题点我'],
+  ])('shows the appropriate idle hint for a %s application', async (state, text) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    getStatus.mockResolvedValue({ ...status(), application: {
+      id: 1, user_id: 5, status: state, amount: 15, legacy: state === 'granted',
+    } })
+    const { view } = await render()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.get('[data-test="support-hint"]').text()).toBe(text)
+    expect(claimTrial).not.toHaveBeenCalled()
+  })
+
+  it('spaces idle hints apart and keeps disabled trials generic', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    getStatus.mockResolvedValue({ ...status(), enabled: false })
+    const { view } = await render()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.get('[data-test="support-hint"]').text()).toBe('有问题点我')
+    await vi.advanceTimersByTimeAsync(7000)
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(25000)
+    expect(view.get('[data-test="support-hint"]').text()).toBe('有问题点我')
+    expect(getStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('aborts and discards an idle status request when the user changes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    let resolveStatus!: (value: unknown) => void
+    getStatus.mockReturnValueOnce(new Promise(resolve => { resolveStatus = resolve }))
+    const { view } = await render()
+    await vi.advanceTimersByTimeAsync(8000)
+    const signal = getStatus.mock.calls[0][0] as AbortSignal
+    reactive(actor).user = { id: 6, role: 'user' }
+    await flushPromises()
+    expect(signal.aborted).toBe(true)
+    resolveStatus(status())
+    getStatus.mockResolvedValue({ ...status(), enabled: false })
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.get('[data-test="support-hint"]').text()).toBe('有问题点我')
+  })
+
+  it('refreshes idle status so approval elsewhere changes the next hint', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    getStatus.mockResolvedValue({ ...status(), application: { status: 'pending' } })
+    const { view } = await render()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.get('[data-test="support-hint"]').text()).toBe('试吃审核中，有问题点我')
+    getStatus.mockResolvedValue({ ...status(), application: { status: 'granted' } })
+    await vi.advanceTimersByTimeAsync(64000)
+    expect(view.get('[data-test="support-hint"]').text()).toBe('有问题点我')
+    expect(getStatus).toHaveBeenCalledTimes(2)
+  })
+
+  it('pauses idle return when the launcher receives keyboard focus', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view } = await render()
+    const button = view.get('[data-test="support-launcher"]')
+    const element = button.element as HTMLButtonElement
+    element.focus()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(view.attributes('data-motion')).toBe('free')
+    element.blur()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(6900)
+    expect(view.attributes('data-motion')).toBe('resting')
+  })
+
+  it('keeps the hint available while it has keyboard focus', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view } = await render()
+    await vi.advanceTimersByTimeAsync(8000)
+    const hint = view.get('[data-test="support-hint"]')
+    const element = hint.element as HTMLButtonElement
+    element.focus()
+    await vi.advanceTimersByTimeAsync(12000)
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(true)
+    element.blur()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(false)
+  })
+
+  it('waits while hovered and lets a user grab it during the return animation', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view, button, pointer } = await dockFixture()
+    await button.trigger('pointerenter', { pointerType: 'mouse' })
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(view.attributes('data-motion')).toBe('free')
+    await button.trigger('pointerleave')
+    await vi.advanceTimersByTimeAsync(6100)
+    expect(view.attributes('data-motion')).toBe('returning')
+    vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(160, 250, 52, 52))
+    await pointer('pointerdown', 170, 260)
+    expect(view.attributes('data-motion')).toBe('free')
+    expect(view.attributes('style')).toContain('--support-dock-x: 50%')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(view.attributes('data-motion')).toBe('free')
+    await pointer('pointerup', 170, 260)
+    await vi.advanceTimersByTimeAsync(6900)
+    expect(view.attributes('data-motion')).toBe('resting')
   })
 
   it('restores the previous dock after pointer cancellation and allows an ordinary tap', async () => {
@@ -171,6 +328,9 @@ describe('floating support', () => {
     await vi.advanceTimersByTimeAsync(15000)
     expect(getStatus).toHaveBeenCalledTimes(2)
     await view.get('[data-test="support-close"]').trigger('click')
+    const launcher = view.get('[data-test="support-launcher"]').element as HTMLButtonElement
+    launcher.blur()
+    await flushPromises()
     await vi.advanceTimersByTimeAsync(60000)
     expect(getStatus).toHaveBeenCalledTimes(2)
     await view.get('[data-test="support-launcher"]').trigger('click')
