@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, h, reactive } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import type { WorkbenchAccess } from '@/api/admin/userSupport'
 import AdminWorkbenchView from '../AdminWorkbenchView.vue'
 
 const { state, route, replace, refresh, getWorkbenchAccess, balanceMounted, listTrials } = vi.hoisted(() => ({
@@ -44,6 +45,88 @@ describe('User Support inside admin workbench', () => {
     await flushPromises()
     expect(getWorkbenchAccess).toHaveBeenCalledTimes(calls + 1)
     view.unmount()
+  })
+  it.each([
+    'commission', 'balance-transfer', 'affiliate-leaderboard', 'user-support', 'trials', 'model-probes',
+  ])('keeps the %s tab mounted while route permissions are refreshed', async tab => {
+    state.role = 'admin'
+    const view = createView()
+    onTestFinished(() => view.unmount())
+    await flushPromises()
+    const badgeRequests = listTrials.mock.calls.length
+    let resolveAccess!: (access: WorkbenchAccess) => void
+    getWorkbenchAccess.mockImplementationOnce(() => new Promise<WorkbenchAccess>(resolve => { resolveAccess = resolve }))
+
+    await view.get(`[data-test="workbench-tab-${tab}"]`).trigger('click')
+    const panel = view.get(`[aria-labelledby="workbench-tab-${tab}"]`).element
+    const currentRoute = reactive(route)
+    currentRoute.query = { tab }
+    currentRoute.fullPath = `/admin/workbench?tab=${tab}`
+    await flushPromises()
+
+    expect(view.findAll('[role="tab"]')).toHaveLength(6)
+    expect(view.get(`[data-test="workbench-tab-${tab}"]`).attributes('aria-selected')).toBe('true')
+    expect(view.get(`[aria-labelledby="workbench-tab-${tab}"]`).element).toBe(panel)
+    expect(listTrials).toHaveBeenCalledTimes(badgeRequests)
+
+    resolveAccess({ commission: true, affiliate_leaderboard: true, user_support: true, balance_transfer: true })
+    await flushPromises()
+    expect(view.get(`[aria-labelledby="workbench-tab-${tab}"]`).element).toBe(panel)
+  })
+
+  it('removes tabs when a route permission refresh fails', async () => {
+    state.enabled = true
+    route.query = { tab: 'user-support' }
+    const view = createView()
+    onTestFinished(() => view.unmount())
+    await flushPromises()
+    getWorkbenchAccess.mockRejectedValueOnce({ status: 403 })
+    reactive(route).fullPath = '/admin/workbench?tab=user-support'
+    await flushPromises()
+    expect(view.findAll('[role="tab"]')).toHaveLength(0)
+    expect(view.find('[data-test="support-panel"]').exists()).toBe(false)
+    expect(view.text()).toContain('userSupport.errors.accessUnavailable')
+  })
+
+  it('applies revoked permissions after a route refresh without restoring stale grants', async () => {
+    state.enabled = true
+    route.query = { tab: 'user-support' }
+    const view = createView()
+    onTestFinished(() => view.unmount())
+    await flushPromises()
+    let resolveStaleAccess!: (access: WorkbenchAccess) => void
+    getWorkbenchAccess.mockImplementationOnce(() => new Promise<WorkbenchAccess>(resolve => { resolveStaleAccess = resolve }))
+    reactive(route).fullPath = '/admin/workbench?tab=user-support'
+    await flushPromises()
+
+    getWorkbenchAccess.mockResolvedValueOnce({ commission: false, affiliate_leaderboard: false, user_support: false, balance_transfer: true })
+    reactive(route).fullPath = '/admin/workbench?tab=user-support&refresh=1'
+    await flushPromises()
+    expect(view.find('[data-test="support-panel"]').exists()).toBe(false)
+    expect(view.get('[data-test="workbench-tab-balance-transfer"]').attributes('aria-selected')).toBe('true')
+
+    resolveStaleAccess({ commission: false, affiliate_leaderboard: false, user_support: true, balance_transfer: true })
+    await flushPromises()
+    expect(view.find('[data-test="workbench-tab-user-support"]').exists()).toBe(false)
+  })
+
+  it('clears the previous actor permissions until the new session is checked', async () => {
+    state.enabled = true
+    route.query = { tab: 'user-support' }
+    const view = createView()
+    onTestFinished(() => view.unmount())
+    await flushPromises()
+    let resolveAccess!: (access: WorkbenchAccess) => void
+    getWorkbenchAccess.mockImplementationOnce(() => new Promise<WorkbenchAccess>(resolve => { resolveAccess = resolve }))
+    reactive(state).token = 'session-two'
+    await flushPromises()
+    expect(view.findAll('[role="tab"]')).toHaveLength(0)
+    expect(view.find('[data-test="support-panel"]').exists()).toBe(false)
+
+    resolveAccess({ commission: false, affiliate_leaderboard: false, user_support: false, balance_transfer: true })
+    await flushPromises()
+    expect(view.find('[data-test="workbench-tab-user-support"]').exists()).toBe(false)
+    expect(view.find('[data-test="cached-balance-owner"]').exists()).toBe(true)
   })
   it('requires explicit permission for sub-admins', async () => {
     const denied = createView(); await flushPromises()
@@ -137,6 +220,48 @@ describe('Trial management shares user support capability', () => {
 
 
 describe('Model probes share user support capability', () => {
+  it('ignores a pending permission response after a panel reports access denied', async () => {
+    state.enabled = true
+    route.query = { tab: 'model-probes' }
+    const view = createView()
+    onTestFinished(() => view.unmount())
+    await flushPromises()
+    let resolveAccess!: (access: WorkbenchAccess) => void
+    getWorkbenchAccess.mockImplementationOnce(() => new Promise<WorkbenchAccess>(resolve => { resolveAccess = resolve }))
+    reactive(route).fullPath = '/admin/workbench?tab=model-probes'
+    await flushPromises()
+
+    view.getComponent({ name: 'ModelProbePanel' }).vm.$emit('access-denied')
+    await flushPromises()
+    expect(view.find('[data-test="workbench-tab-model-probes"]').exists()).toBe(false)
+
+    resolveAccess({ commission: false, affiliate_leaderboard: false, user_support: true, balance_transfer: false })
+    await flushPromises()
+    expect(view.find('[data-test="workbench-tab-model-probes"]').exists()).toBe(false)
+    expect(view.find('[data-test="workbench-tab-user-support"]').exists()).toBe(false)
+    expect(view.find('[data-test="workbench-tab-trials"]').exists()).toBe(false)
+    expect(view.find('[data-test="workbench-tab-balance-transfer"]').exists()).toBe(false)
+  })
+
+  it('still fails closed when a pending refresh rejects after a panel reports access denied', async () => {
+    state.enabled = true
+    route.query = { tab: 'model-probes' }
+    const view = createView()
+    onTestFinished(() => view.unmount())
+    await flushPromises()
+    let rejectAccess!: (reason: { status: number }) => void
+    getWorkbenchAccess.mockImplementationOnce(() => new Promise<WorkbenchAccess>((_resolve, reject) => { rejectAccess = reject }))
+    reactive(route).fullPath = '/admin/workbench?tab=model-probes'
+    await flushPromises()
+
+    view.getComponent({ name: 'ModelProbePanel' }).vm.$emit('access-denied')
+    await flushPromises()
+    rejectAccess({ status: 403 })
+    await flushPromises()
+    expect(view.findAll('[role="tab"]')).toHaveLength(0)
+    expect(view.text()).toContain('userSupport.errors.accessUnavailable')
+  })
+
   it('removes both support-powered tabs when probe access is revoked', async () => {
     state.enabled = true; route.query = { tab: 'model-probes' }
     const view = createView(); await flushPromises()

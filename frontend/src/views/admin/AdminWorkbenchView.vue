@@ -128,6 +128,7 @@ const workbenchAccess = ref<WorkbenchAccess | null>(null)
 const accessFailed = ref(false)
 const canUseUserSupport = computed(() => ['admin', 'sub_admin'].includes(auth.user?.role ?? '') && workbenchAccess.value?.user_support === true)
 let accessVersion = 0
+let supportRevocationVersion = 0
 const trialPendingCount = ref(0)
 let badgeController: AbortController | undefined
 
@@ -163,20 +164,29 @@ const workbenchTabIds = computed(() => workbenchTabs.value.map(tab => tab.id))
 
 async function refreshWorkbenchAccess() {
   const requestVersion = ++accessVersion
-  workbenchAccess.value = null
+  const supportVersion = supportRevocationVersion
   accessFailed.value = false
   if (!['admin', 'sub_admin'].includes(auth.user?.role ?? '')) return
   try {
     const value = await getWorkbenchAccess()
     if (requestVersion !== accessVersion) return
-    workbenchAccess.value = { commission: value.commission === true, affiliate_leaderboard: value.affiliate_leaderboard === true, user_support: value.user_support === true, balance_transfer: value.balance_transfer === true }
+    workbenchAccess.value = {
+      commission: value.commission === true,
+      affiliate_leaderboard: value.affiliate_leaderboard === true,
+      user_support: value.user_support === true && supportVersion === supportRevocationVersion,
+      balance_transfer: value.balance_transfer === true
+    }
   } catch {
     if (requestVersion !== accessVersion) return
     workbenchAccess.value = { commission: false, affiliate_leaderboard: false, user_support: false, balance_transfer: false }
     accessFailed.value = true
   }
 }
-watch(() => `${actorIdentity.value}:${route.fullPath}`, refreshWorkbenchAccess, { immediate: true })
+watch(actorIdentity, () => {
+  workbenchAccess.value = null
+  void refreshWorkbenchAccess()
+}, { immediate: true, flush: 'sync' })
+watch(() => route.fullPath, refreshWorkbenchAccess)
 watch([() => route.query.tab, workbenchTabIds], ([requested, available]) => {
   activeTab.value = typeof requested === 'string' && available.includes(requested as WorkbenchTab)
     ? requested as WorkbenchTab
@@ -203,6 +213,7 @@ watch([canUseUserSupport, actorIdentity], async ([allowed], _previous, onCleanup
 onBeforeUnmount(() => { accessVersion++; badgeController?.abort() })
 
 function revokeUserSupport() {
+  supportRevocationVersion++
   if (workbenchAccess.value) workbenchAccess.value = { ...workbenchAccess.value, user_support: false }
 }
 
