@@ -27,9 +27,10 @@ const pressed = ref(false)
 const pressSequence = ref(0)
 const paused = computed(() => open.value || hovered.value || keyboardFocused.value)
 const { dock, drag, grabbing, visible, motion, style: dockStyle, start, move, finish, isActivation, wake } = useSupportDock(track, paused)
+const tucked = computed(() => motion.value === 'resting' && !paused.value && !grabbing.value)
 const trialStatus = ref<SupportStatus | null>(null)
 const hintVisible = ref(false)
-const hintReady = computed(() => motion.value === 'resting' && !open.value && !grabbing.value && visible.value && !!auth.user?.id)
+const hintReady = computed(() => tucked.value && visible.value && !!auth.user?.id)
 const hintText = computed(() => {
   if (trialStatus.value?.application?.status === 'pending') return t('onsiteSupport.idlePending')
   if (trialStatus.value?.enabled && !trialStatus.value.application) return t('onsiteSupport.idleTrial')
@@ -164,6 +165,7 @@ onBeforeUnmount(() => {
     :style="[viewportStyle, dockStyle]"
     :data-side="dock.side"
     :data-motion="motion"
+    :data-tucked="tucked"
     :data-panel-below="dock.height < 0.5"
     :class="{ 'support-open': open, 'support-dragging': drag, 'support-narrow': viewport.width < 640 }"
   >
@@ -202,44 +204,46 @@ onBeforeUnmount(() => {
         <SupportPanel ref="panel" :active="open" :compact="viewport.height < 480" @status="acceptStatus" />
       </section>
     </Transition>
-    <div ref="track" class="support-dock-track">
-      <Transition name="support-hint">
+    <div class="support-dock-viewport">
+      <div ref="track" class="support-dock-track">
+        <Transition name="support-hint">
+          <button
+            v-if="hintVisible"
+            data-test="support-hint"
+            type="button"
+            class="support-hint"
+            @focus="onHintFocus"
+            @blur="onHintBlur"
+            @click="openFromHint"
+          >{{ hintText }}</button>
+        </Transition>
         <button
-          v-if="hintVisible"
-          data-test="support-hint"
+          ref="launcher"
+          data-test="support-launcher"
           type="button"
-          class="support-hint"
-          @focus="onHintFocus"
-          @blur="onHintBlur"
-          @click="openFromHint"
-        >{{ hintText }}</button>
-      </Transition>
-      <button
-        ref="launcher"
-        data-test="support-launcher"
-        type="button"
-        class="support-launcher"
-        :class="{ 'support-pressed': pressed }"
-        :title="t(open ? 'onsiteSupport.minimize' : 'onsiteSupport.title')"
-        :aria-label="t(open ? 'onsiteSupport.minimize' : 'onsiteSupport.title')"
-        :aria-expanded="open"
-        :aria-controls="activated ? 'onsite-support-window' : undefined"
-        :tabindex="open && viewport.height < 480 ? -1 : 0"
-        aria-haspopup="dialog"
-        @pointerenter="onPointerEnter"
-        @pointerleave="hovered = false"
-        @keydown="keyboardFocused = true"
-        @focus="onLauncherFocus"
-        @blur="keyboardFocused = false"
-        @pointerdown="start"
-        @pointermove="move"
-        @pointerup="finish"
-        @pointercancel="finish"
-        @lostpointercapture="finish"
-        @click="toggle"
-      >
-        <SupportYolk :key="pressSequence" :motion="motion" :side="dock.side" :pressed="pressed" />
-      </button>
+          class="support-launcher"
+          :class="{ 'support-pressed': pressed }"
+          :title="t(open ? 'onsiteSupport.minimize' : 'onsiteSupport.title')"
+          :aria-label="t(open ? 'onsiteSupport.minimize' : 'onsiteSupport.title')"
+          :aria-expanded="open"
+          :aria-controls="activated ? 'onsite-support-window' : undefined"
+          :tabindex="open && viewport.height < 480 ? -1 : 0"
+          aria-haspopup="dialog"
+          @pointerenter="onPointerEnter"
+          @pointerleave="hovered = false"
+          @keydown="keyboardFocused = true"
+          @focus="onLauncherFocus"
+          @blur="keyboardFocused = false"
+          @pointerdown="start"
+          @pointermove="move"
+          @pointerup="finish"
+          @pointercancel="finish"
+          @lostpointercapture="finish"
+          @click="toggle"
+        >
+          <SupportYolk :key="pressSequence" :motion="motion" :side="dock.side" :pressed="pressed" />
+        </button>
+      </div>
     </div>
   </aside>
 </template>
@@ -247,6 +251,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .floating-support {
   --dock-size: 52px;
+  --peek-size: 18px;
   --edge-left: max(4px, env(safe-area-inset-left));
   --edge-right: max(4px, env(safe-area-inset-right));
   --edge-top: max(8px, env(safe-area-inset-top));
@@ -254,6 +259,7 @@ onBeforeUnmount(() => {
   --panel-height: min(37rem, calc(100% - 1rem));
   --launcher-left: calc((100% - var(--dock-size)) * var(--support-dock-ratio-x));
   --launcher-top: calc((100% - var(--dock-size)) * var(--support-dock-ratio-y));
+  --tuck-shift: calc(var(--dock-size) - var(--peek-size) + var(--edge-right));
   position: fixed;
   left: calc(var(--support-viewport-left) + var(--edge-left));
   top: calc(var(--support-viewport-top) + var(--edge-top));
@@ -263,7 +269,14 @@ onBeforeUnmount(() => {
   pointer-events: none;
   color: var(--workspace-ink);
 }
-.support-dock-track { position: absolute; inset: 0 var(--dock-size) var(--dock-size) 0; pointer-events: none; }
+.floating-support[data-side="left"] { --tuck-shift: calc(var(--peek-size) - var(--dock-size) - var(--edge-left)); }
+.support-dock-viewport {
+  position: absolute;
+  inset: calc(0px - var(--edge-top)) calc(0px - var(--edge-right)) calc(0px - var(--edge-bottom)) calc(0px - var(--edge-left));
+  overflow: clip;
+  pointer-events: none;
+}
+.support-dock-track { position: absolute; inset: var(--edge-top) calc(var(--dock-size) + var(--edge-right)) calc(var(--dock-size) + var(--edge-bottom)) var(--edge-left); pointer-events: none; }
 .support-launcher {
   position: absolute;
   left: var(--support-dock-x);
@@ -279,9 +292,12 @@ onBeforeUnmount(() => {
   -webkit-touch-callout: none;
   pointer-events: auto;
   cursor: grab;
+  transition: transform 320ms cubic-bezier(.2,.7,.2,1);
 }
+.support-launcher::before { content: ''; position: absolute; inset: 0 calc(0px - var(--edge-right)) 0 calc(0px - var(--edge-left)); }
 .support-launcher > :deep(*) { pointer-events: none; }
-.floating-support[data-motion="returning"] .support-launcher { transition: left 900ms cubic-bezier(.4,0,.2,1); }
+.floating-support[data-motion="returning"] .support-launcher { transition: left 900ms cubic-bezier(.4,0,.2,1), transform 320ms cubic-bezier(.2,.7,.2,1); }
+.floating-support[data-tucked="true"] .support-launcher { transform: translateX(var(--tuck-shift)); }
 @media (hover: hover) {
   .floating-support[data-motion="free"] .support-launcher:hover :deep(.egg) { transform: translateY(-2px) rotate(-5deg); }
 }
@@ -293,14 +309,14 @@ onBeforeUnmount(() => {
 .support-launcher:focus-visible { outline-offset: -3px; }
 .support-hint {
   position: absolute;
-  right: 10px;
+  right: calc(var(--peek-size) + 10px - var(--dock-size) - var(--edge-right));
   top: clamp(0px, var(--support-dock-y), calc(100% - 4px));
   max-width: min(15rem, calc(100% - 16px));
   min-height: 44px;
   padding: 10px 14px;
-  border: 1px solid var(--workspace-rule);
+  border: 1px solid #ead6a3;
   border-radius: 8px;
-  background: linear-gradient(140deg, var(--workspace-highlight), transparent 65%), var(--workspace-solid);
+  background: #fffaf0;
   box-shadow: var(--workspace-shadow);
   color: var(--workspace-ink);
   font-size: 0.8125rem;
@@ -310,9 +326,10 @@ onBeforeUnmount(() => {
   pointer-events: auto;
   cursor: pointer;
 }
-.support-hint::after { content: ''; position: absolute; top: 16px; right: -4px; width: 6px; height: 6px; border-top: 1px solid var(--workspace-rule); border-right: 1px solid var(--workspace-rule); background: var(--workspace-solid); transform: rotate(45deg); }
-.floating-support[data-side="left"] .support-hint { left: calc(var(--dock-size) + 10px); right: auto; }
+.support-hint::after { content: ''; position: absolute; top: 16px; right: -4px; width: 6px; height: 6px; border-top: 1px solid #ead6a3; border-right: 1px solid #ead6a3; background: #fffaf0; transform: rotate(45deg); }
+.floating-support[data-side="left"] .support-hint { left: calc(var(--peek-size) + 10px - var(--edge-left)); right: auto; }
 .floating-support[data-side="left"] .support-hint::after { right: auto; left: -4px; transform: rotate(225deg); }
+.dark .support-hint, .dark .support-hint::after { border-color: #655435; background: #302c23; }
 .support-hint-enter-active, .support-hint-leave-active { transition: opacity 160ms ease, transform 160ms ease; }
 .support-hint-enter-from, .support-hint-leave-to { opacity: 0; transform: translateY(4px); }
 .support-window {
@@ -365,6 +382,6 @@ onBeforeUnmount(() => {
 .floating-support.support-narrow .support-window.support-window-compact, .floating-support .support-window.support-window-compact { top: 0; bottom: auto; height: 100%; z-index: 1; }
 .floating-support:has(.support-window-compact:not([inert])) .support-launcher { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
-  .floating-support .support-launcher, .support-launcher :deep(.egg), .support-window-enter-active, .support-window-leave-active, .support-hint-enter-active, .support-hint-leave-active { transition: none; }
+  .floating-support .support-launcher, .floating-support[data-motion="returning"] .support-launcher, .support-launcher :deep(.egg), .support-window-enter-active, .support-window-leave-active, .support-hint-enter-active, .support-hint-leave-active { transition: none; }
 }
 </style>

@@ -98,6 +98,49 @@ describe('floating support', () => {
     expect(view.attributes('style')).toContain('--support-dock-y: 100%')
   })
 
+  it('tucks at rest and reveals itself while the launcher is hovered or keyboard focused', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view, button } = await dockFixture()
+    expect(view.attributes('data-tucked')).toBe('false')
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.attributes('data-tucked')).toBe('true')
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(true)
+    await button.trigger('pointerenter', { pointerType: 'mouse' })
+    expect(view.attributes('data-tucked')).toBe('false')
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(false)
+    await button.trigger('pointerleave')
+    expect(view.attributes('data-tucked')).toBe('true')
+    const element = button.element as HTMLButtonElement
+    element.focus()
+    await flushPromises()
+    expect(view.attributes('data-tucked')).toBe('false')
+    element.blur()
+    await flushPromises()
+    expect(view.attributes('data-tucked')).toBe('true')
+    await vi.advanceTimersByTimeAsync(600)
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(true)
+  })
+
+  it.each([
+    { side: 'right', x: 1, left: 348, down: 354, moved: 334, expected: '93.33333333333333%' },
+    { side: 'left', x: 0, left: -28, down: 16, moved: 36, expected: '6.666666666666667%' },
+  ])('anchors dragging to the visible edge when grabbing a tucked $side launcher', async ({ x, left, down, moved, expected }) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x, y: 0.8 }))
+    const { view, button, pointer } = await dockFixture()
+    await vi.advanceTimersByTimeAsync(6900)
+    vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(left, 490, 52, 52))
+    await pointer('pointerdown', down, 500)
+    expect(view.attributes('data-motion')).toBe('free')
+    await pointer('pointermove', moved, 500)
+    expect(view.attributes('style')).toContain(`--support-dock-x: ${expected}`)
+    await pointer('pointerup', moved, 500)
+    button.element.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
+    await flushPromises()
+    expect(button.attributes('aria-expanded')).toBe('false')
+  })
+
   it('only invites unclaimed users to claim and updates the bubble after a successful claim', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     const { view } = await render()
