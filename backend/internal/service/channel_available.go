@@ -188,6 +188,10 @@ func synthesizePricingFromLiteLLM(lp *LiteLLMModelPricing, existing *ChannelMode
 	}
 
 	mode := BillingModeToken
+	var priceMultiplier *float64
+	if existing != nil {
+		priceMultiplier = existing.PriceMultiplier
+	}
 	switch {
 	case existing != nil && existing.BillingMode != "":
 		mode = existing.BillingMode
@@ -198,6 +202,7 @@ func synthesizePricingFromLiteLLM(lp *LiteLLMModelPricing, existing *ChannelMode
 	if mode == BillingModeImage || mode == BillingModePerRequest {
 		return &ChannelModelPricing{
 			BillingMode:                mode,
+			PriceMultiplier:            priceMultiplier,
 			PerRequestPrice:            nonZeroPtr(lp.OutputCostPerImage),
 			ImageOutputPrice:           nonZeroPtr(lp.OutputCostPerImageToken),
 			InputPrice:                 nonZeroPtr(lp.InputCostPerToken),
@@ -207,6 +212,7 @@ func synthesizePricingFromLiteLLM(lp *LiteLLMModelPricing, existing *ChannelMode
 	}
 	return &ChannelModelPricing{
 		BillingMode:                mode,
+		PriceMultiplier:            priceMultiplier,
 		InputPrice:                 nonZeroPtr(lp.InputCostPerToken),
 		OutputPrice:                nonZeroPtr(lp.OutputCostPerToken),
 		CacheWritePrice:            nonZeroPtr(lp.CacheCreationInputTokenCost),

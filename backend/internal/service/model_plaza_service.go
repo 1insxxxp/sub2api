@@ -262,10 +262,12 @@ func (s *ModelPlazaService) fillDisplayPricing(ctx context.Context, m *PlazaMode
 }
 
 // plazaPricingFromSchedule 把阶梯表压成展示用的 ChannelModelPricing：
-// 平价取首档单价，多档时 Intervals 逐档给出绝对单价；图片/按次字段沿用原始定价。
+// 平价取首档单价，多档时 Intervals 逐档给出绝对单价，图片/按次字段使用折算后的单价。
 func plazaPricingFromSchedule(raw *ChannelModelPricing, sched *ContextPricingSchedule) *ChannelModelPricing {
 	out := &ChannelModelPricing{BillingMode: BillingModeToken}
 	if raw != nil {
+		effective := raw.EffectivePrices()
+		raw = &effective
 		out.ImageInputPrice = raw.ImageInputPrice
 		out.ImageOutputPrice = raw.ImageOutputPrice
 		out.PerRequestPrice = raw.PerRequestPrice
@@ -314,6 +316,8 @@ func plazaImageDisplayPricing(p *ChannelModelPricing, g *Group) *ChannelModelPri
 	if g.ImagePrice1K == nil && g.ImagePrice2K == nil && g.ImagePrice4K == nil {
 		return p
 	}
+	effective := p.EffectivePrices()
+	p = &effective
 	channelTierPrice := func(label string) *float64 {
 		for i := range p.Intervals {
 			if p.Intervals[i].TierLabel == label && p.Intervals[i].PerRequestPrice != nil {

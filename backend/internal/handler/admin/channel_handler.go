@@ -74,6 +74,7 @@ type channelModelPricingRequest struct {
 	Platform                   string                     `json:"platform" binding:"omitempty,max=50"`
 	Models                     []string                   `json:"models" binding:"required,min=1,max=100"`
 	BillingMode                string                     `json:"billing_mode" binding:"omitempty,oneof=token per_request image"`
+	PriceMultiplier            *float64                   `json:"price_multiplier" binding:"omitempty,gt=0"`
 	InputPrice                 *float64                   `json:"input_price" binding:"omitempty,min=0"`
 	OutputPrice                *float64                   `json:"output_price" binding:"omitempty,min=0"`
 	CacheWritePrice            *float64                   `json:"cache_write_price" binding:"omitempty,min=0"`
@@ -151,6 +152,7 @@ type channelModelPricingResponse struct {
 	Platform                   string                      `json:"platform"`
 	Models                     []string                    `json:"models"`
 	BillingMode                string                      `json:"billing_mode"`
+	PriceMultiplier            *float64                    `json:"price_multiplier"`
 	InputPrice                 *float64                    `json:"input_price"`
 	OutputPrice                *float64                    `json:"output_price"`
 	CacheWritePrice            *float64                    `json:"cache_write_price"`
@@ -284,6 +286,7 @@ func pricingToResponse(p *service.ChannelModelPricing) channelModelPricingRespon
 		Platform:                   platform,
 		Models:                     models,
 		BillingMode:                billingMode,
+		PriceMultiplier:            p.PriceMultiplier,
 		InputPrice:                 p.InputPrice,
 		OutputPrice:                p.OutputPrice,
 		CacheWritePrice:            p.CacheWritePrice,
@@ -387,6 +390,7 @@ func pricingRequestToService(reqs []channelModelPricingRequest, allowChannelMult
 			Platform:                   platform,
 			Models:                     r.Models,
 			BillingMode:                billingMode,
+			PriceMultiplier:            r.PriceMultiplier,
 			InputPrice:                 r.InputPrice,
 			OutputPrice:                r.OutputPrice,
 			CacheWritePrice:            r.CacheWritePrice,
@@ -648,11 +652,18 @@ func (h *ChannelHandler) GetModelDefaultPricing(c *gin.Context) {
 	response.Success(c, gin.H{
 		"found":                        true,
 		"input_price":                  pricing.InputPricePerToken,
+		"input_price_priority":         pricing.InputPricePerTokenPriority,
 		"output_price":                 pricing.OutputPricePerToken,
+		"output_price_priority":        pricing.OutputPricePerTokenPriority,
 		"cache_write_price":            cacheWritePrice,
+		"cache_write_base_price":       pricing.CacheCreationPricePerToken,
+		"cache_write_price_priority":   pricing.CacheCreationPricePerTokenPriority,
+		"cache_write_5m_price":         pricing.CacheCreation5mPrice,
 		"cache_write_1h_price":         cacheWrite1hPrice,
 		"cache_write_12h_price":        pricing.CacheCreation12hPricePerToken,
 		"cache_read_price":             pricing.CacheReadPricePerToken,
+		"cache_read_price_priority":    pricing.CacheReadPricePerTokenPriority,
+		"supports_cache_breakdown":     pricing.SupportsCacheBreakdown,
 		"reasoning_effort_multipliers": pricing.ReasoningEffortMultipliers,
 		"image_input_price":            pricing.ImageInputPricePerToken,
 		"image_output_price":           pricing.ImageOutputPricePerToken,

@@ -483,6 +483,59 @@ describe('GroupsView duplicate action', () => {
     wrapper.unmount()
   })
 
+  it.each([1.5, undefined])('loads and saves the model price multiplier %s for group pricing', async price_multiplier => {
+    const group = {
+      ...sourceGroup,
+      model_pricing: [{
+        platform: 'openai', models: ['example-model'], billing_mode: 'token', price_multiplier,
+        input_price: 2e-6, output_price: 8e-6, intervals: [], time_pricing: null,
+      }],
+    }
+    listGroups.mockResolvedValue({ items: [group], total: 1, page: 1, page_size: 20, pages: 1 })
+    updateGroup.mockResolvedValue(group)
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click')
+    await flushPromises()
+
+    const input = wrapper.get<HTMLInputElement>('[data-testid="price-multiplier"]')
+    expect(input.element.value).toBe(String(price_multiplier ?? 1))
+    await input.setValue('0.75')
+    await wrapper.get('#edit-group-form').trigger('submit')
+    await flushPromises()
+    expect(updateGroup).toHaveBeenCalledWith(42, expect.objectContaining({
+      model_pricing: [expect.objectContaining({ price_multiplier: 0.75, input_price: 2e-6 })],
+    }))
+    wrapper.unmount()
+  })
+
+  it('rejects an invalid group model multiplier and resets a cleared multiplier to 1', async () => {
+    const group = {
+      ...sourceGroup,
+      model_pricing: [{
+        platform: 'openai', models: ['example-model'], billing_mode: 'token', price_multiplier: 2,
+        input_price: 2e-6, output_price: 8e-6, intervals: [], time_pricing: null,
+      }],
+    }
+    listGroups.mockResolvedValue({ items: [group], total: 1, page: 1, page_size: 20, pages: 1 })
+    updateGroup.mockResolvedValue(group)
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="price-multiplier"]').setValue('0')
+    await wrapper.get('#edit-group-form').trigger('submit')
+    expect(updateGroup).not.toHaveBeenCalled()
+    expect(showError).toHaveBeenCalledWith(expect.stringContaining('priceMultiplierPositive'))
+    await wrapper.get('[data-testid="price-multiplier"]').setValue('')
+    await wrapper.get('#edit-group-form').trigger('submit')
+    await flushPromises()
+    expect(updateGroup).toHaveBeenCalledWith(42, expect.objectContaining({
+      model_pricing: [expect.objectContaining({ price_multiplier: 1 })],
+    }))
+    wrapper.unmount()
+  })
+
   it('updates manifest controls immediately and submits the displayed selection', async () => {
     vi.useFakeTimers()
     vi.mocked(adminAPI.accounts.list).mockResolvedValue({

@@ -82,8 +82,8 @@
           {{ t('admin.groups.modelPricing.requiredHint', { models: requiredModelNames.join(', ') }) }}
         </div>
         <!-- Header: Models + Billing Mode -->
-        <div class="mt-3 flex items-start gap-2">
-          <div class="flex-1">
+        <div class="mt-3 flex flex-wrap items-start gap-2">
+          <div class="min-w-0 basis-full sm:flex-1 sm:basis-0">
             <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
               {{ t('admin.channels.form.models') }} <span class="text-red-500">*</span>
             </label>
@@ -111,7 +111,25 @@
               class="mt-1"
             />
           </div>
+          <label class="w-40 text-xs font-medium text-gray-500 dark:text-gray-400">
+            {{ t('admin.channels.form.priceMultiplier') }}
+            <input
+              :value="entry.price_multiplier ?? 1"
+              :aria-label="t('admin.channels.form.priceMultiplier')"
+              :aria-invalid="!isValidPositiveMultiplier(entry.price_multiplier)"
+              data-testid="price-multiplier"
+              @input="emitField('price_multiplier', ($event.target as HTMLInputElement).value)"
+              type="number"
+              step="any"
+              min="0"
+              class="input mt-1 text-sm"
+              placeholder="1"
+            />
+          </label>
         </div>
+        <p v-if="!isValidPositiveMultiplier(entry.price_multiplier)" role="alert" class="mt-1 text-xs text-red-500">
+          {{ t('admin.channels.form.priceMultiplierPositive') }}
+        </p>
 
         <!-- Token mode -->
         <div v-if="entry.billing_mode === 'token'">
@@ -325,6 +343,64 @@
             {{ reasoningEffortMultiplierError }}
           </p>
         </div>
+
+        <section v-if="isValidPositiveMultiplier(entry.price_multiplier)" data-testid="effective-prices" class="mt-3 min-w-0 border-t border-gray-200 pt-3 dark:border-dark-600">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-medium text-gray-500 dark:text-gray-400">
+              {{ t('admin.channels.form.effectivePrices') }}
+              <span class="ml-1 font-normal text-gray-400">{{ previewUnit }}</span>
+            </h4>
+            <div class="flex flex-wrap gap-2">
+              <Select
+                v-if="previewTiers.length"
+                :model-value="previewTier"
+                @update:model-value="previewTier = String($event ?? '')"
+                :options="previewTierOptions"
+                :searchable="false"
+                :aria-label="t('admin.channels.form.previewTier')"
+                data-testid="preview-tier"
+                class="w-32 text-xs"
+              />
+              <Select
+                v-if="previewEfforts.length"
+                :model-value="previewEffort"
+                @update:model-value="previewEffort = String($event ?? '')"
+                :options="previewEffortOptions"
+                :searchable="false"
+                :aria-label="t('admin.channels.form.previewEffort')"
+                data-testid="preview-effort"
+                class="w-32 text-xs"
+              />
+              <Select
+                v-if="previewPeriods.length"
+                :model-value="previewTime"
+                @update:model-value="previewTime = String($event ?? '')"
+                :options="previewTimeOptions"
+                :searchable="false"
+                :aria-label="t('admin.channels.form.previewTime')"
+                data-testid="preview-time"
+                class="w-44 text-xs"
+              />
+            </div>
+          </div>
+          <div class="mt-2 overflow-x-auto">
+            <table class="w-full text-left text-xs tabular-nums">
+              <thead class="text-gray-400">
+                <tr>
+                  <th class="py-1 pr-3 font-normal">{{ t('admin.channels.form.models') }}</th>
+                  <th v-for="field in previewFields" :key="field.key" class="whitespace-nowrap px-2 py-1 font-normal">{{ field.label }}</th>
+                </tr>
+              </thead>
+              <tbody class="text-gray-600 dark:text-gray-300">
+                <tr v-for="row in previewRows" :key="row.key" :data-preview-model="row.model || undefined" :data-preview-interval="row.interval" class="border-t border-gray-100 dark:border-dark-700">
+                  <th class="max-w-48 break-words py-1.5 pr-3 font-normal">{{ row.label }}</th>
+                  <td v-for="field in previewFields" :key="field.key" :data-price="field.key" class="whitespace-nowrap px-2 py-1.5">{{ formatScaled(row.prices[field.key] ?? null, 1) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-1 text-xs text-gray-400">{{ t('admin.channels.form.previewGroupHint') }}</p>
+        </section>
       </div>
     </div>
   </div>
@@ -339,9 +415,10 @@ import IntervalRow from './IntervalRow.vue'
 import ModelTagInput from './ModelTagInput.vue'
 import TimePricingSection from './TimePricingSection.vue'
 import type { PricingFormEntry, IntervalFormEntry } from './types'
-import { perTokenToMTok, getPlatformTagClass, isValidPositiveMultiplier, validateReasoningEffortMultipliers } from './types'
+import { perTokenToMTok, getPlatformTagClass, isValidPositiveMultiplier, toNullableNumber, validateReasoningEffortMultipliers } from './types'
+import { formatScaled, resolveIntervalPrices } from '@/utils/pricing'
 import { REASONING_EFFORT_LEVELS, type ReasoningEffortLevel } from '@/constants/channel'
-import type { BillingMode } from '@/api/admin/channels'
+import type { BillingMode, ModelDefaultPricing } from '@/api/admin/channels'
 import channelsAPI from '@/api/admin/channels'
 
 const { t } = useI18n()
@@ -394,6 +471,190 @@ const billingModeLabel = computed(() => {
 const reasoningEffortMultiplierError = computed(() =>
   validateReasoningEffortMultipliers(props.entry.reasoning_effort_multipliers, t)
 )
+
+const previewTier = ref('')
+const previewEffort = ref('')
+const previewTime = ref('')
+const defaultPricing = ref<Record<string, ModelDefaultPricing>>({})
+const defaultPricingRequests = new Map<string, Promise<ModelDefaultPricing>>()
+
+function loadDefaultPricing(model: string): Promise<ModelDefaultPricing> {
+  const existing = defaultPricingRequests.get(model)
+  if (existing) return existing
+  const request = Promise.resolve(channelsAPI.getModelDefaultPricing(model)).then(result => {
+    const pricing = result || { found: false }
+    defaultPricing.value = { ...defaultPricing.value, [model]: pricing }
+    return pricing
+  }).catch(error => {
+    defaultPricingRequests.delete(model)
+    throw error
+  })
+  defaultPricingRequests.set(model, request)
+  return request
+}
+
+watch([collapsed, () => props.entry.models.join('\n'), () => props.entry.billing_mode], () => {
+  if (collapsed.value || props.entry.billing_mode !== 'token') return
+  for (const model of props.entry.models) {
+    void loadDefaultPricing(model).catch(() => {})
+  }
+}, { immediate: true })
+
+const tokenPriceFields = [
+  'input_price', 'output_price', 'cache_write_price', 'cache_write_1h_price',
+  'cache_write_12h_price', 'cache_read_price', 'image_input_price', 'image_output_price',
+] as const
+const priorityPriceFields = ['input_price', 'output_price', 'cache_write_price', 'cache_read_price'] as const
+type PreviewPriceField = typeof tokenPriceFields[number] | 'per_request_price'
+type PreviewPrices = Partial<Record<PreviewPriceField, number | null>>
+
+function priorityOverridePrice(standard: number | null, priority: number | null, override: number | null): number | null {
+  if (override == null) return priority
+  return standard != null && standard > 0 && priority != null && priority > 0 ? override * (priority / standard) : 0
+}
+
+const previewFields = computed<{ key: PreviewPriceField; label: string }[]>(() => {
+  if (props.entry.billing_mode !== 'token') {
+    return [{ key: 'per_request_price', label: t(`admin.channels.form.${props.entry.billing_mode === 'video' ? 'defaultVideoPrice' : 'perRequestPrice'}`) }]
+  }
+  const labels: Record<typeof tokenPriceFields[number], string> = {
+    input_price: 'inputPrice', output_price: 'outputPrice',
+    cache_write_price: props.platform === 'openai' ? 'cacheWrite30mPrice' : 'cacheWrite5mPrice',
+    cache_write_1h_price: 'cacheWrite1hPrice', cache_write_12h_price: 'cacheWrite12hPrice',
+    cache_read_price: 'cacheReadPrice', image_input_price: 'imageInputPrice', image_output_price: 'imageTokenPrice',
+  }
+  return tokenPriceFields
+    .filter(field => field !== (props.platform === 'openai' ? 'cache_write_1h_price' : 'cache_write_12h_price'))
+    .map(key => ({ key, label: t(`admin.channels.form.${labels[key]}`) }))
+})
+const previewUnit = computed(() => props.entry.billing_mode === 'token' ? '$/MTok' : props.entry.billing_mode === 'video' ? '$/s' : '$')
+const previewTiers = computed(() => {
+  if (!props.enableTierMultipliers || props.entry.billing_mode !== 'token') return []
+  const hasCatalogPriority = props.entry.models.some(model => priorityPriceFields.some(field =>
+    (defaultPricing.value[model]?.[`${field}_priority`] ?? 0) > 0
+  ))
+  return [
+    { key: 'fast', label: 'Fast', value: props.entry.fast_multiplier },
+    { key: 'flex', label: 'Flex', value: props.entry.flex_multiplier },
+    { key: 'ultrafast', label: 'Ultra Fast', value: props.platform === 'openai' ? props.entry.ultrafast_multiplier : null },
+  ].filter(tier => (tier.key === 'fast' && hasCatalogPriority && toNullableNumber(tier.value) == null) ||
+    (toNullableNumber(tier.value) != null && isValidPositiveMultiplier(tier.value)))
+})
+const previewEfforts = computed(() => REASONING_EFFORT_LEVELS.filter(effort =>
+  toNullableNumber(props.entry.reasoning_effort_multipliers?.[effort]) != null
+))
+const previewPeriods = computed(() => props.enableTimePricing && props.entry.billing_mode === 'token' ? props.entry.time_pricing?.periods || [] : [])
+const previewTierOptions = computed(() => [
+  { value: '', label: t('admin.channels.form.previewDefault') },
+  ...previewTiers.value.map(tier => ({ value: tier.key, label: tier.label })),
+])
+const previewEffortOptions = computed(() => [
+  { value: '', label: t('admin.channels.form.previewDefault') },
+  ...previewEfforts.value.map(effort => ({ value: effort, label: effort })),
+])
+const previewTimeOptions = computed(() => [
+  { value: '', label: t('admin.channels.form.previewDefault') },
+  ...previewPeriods.value.map((period, index) => ({ value: String(index), label: `${period.start_time}–${period.end_time}` })),
+])
+
+const previewRows = computed(() => {
+  const entry = props.entry
+  const modelMultiplier = toNullableNumber(entry.price_multiplier) ?? 1
+  const tier = previewTiers.value.find(tier => tier.key === previewTier.value)
+  const tierMultiplier = toNullableNumber(tier?.value) ?? (tier?.key === 'fast' ? 2 : 1)
+  const timeMultiplier = previewTime.value === '' ? 1 : Number(previewPeriods.value[Number(previewTime.value)]?.multiplier ?? 1)
+  const effortMultiplier = toNullableNumber(entry.reasoning_effort_multipliers?.[previewEffort.value]) ?? 1
+  return (entry.models.length ? entry.models : ['']).flatMap(model => {
+    const defaults = defaultPricing.value[model]
+    const base = Object.fromEntries(tokenPriceFields.map(field => [field,
+      toNullableNumber(entry[field]) ?? perTokenToMTok(defaults?.[field]),
+    ])) as Record<typeof tokenPriceFields[number], number | null>
+    const cacheWriteOverride = toNullableNumber(entry.cache_write_price)
+    const catalogCacheWrite = perTokenToMTok(defaults?.cache_write_base_price ?? defaults?.cache_write_price)
+    const genericCacheWrite = cacheWriteOverride ?? catalogCacheWrite
+    const supportsCacheBreakdown = (defaults?.supports_cache_breakdown ?? defaults?.cache_write_1h_price != null) ||
+      toNullableNumber(entry.cache_write_1h_price) != null || entry.intervals.some(iv => toNullableNumber(iv.cache_write_1h_price) != null)
+    base.cache_write_price = cacheWriteOverride ?? perTokenToMTok(defaults?.cache_write_5m_price ?? defaults?.cache_write_price)
+    // A flat override clears the catalog 12h price. A missing 12h price follows the resolved generic write price.
+    base.cache_write_1h_price = toNullableNumber(entry.cache_write_1h_price) ?? cacheWriteOverride ?? base.cache_write_1h_price ?? base.cache_write_price
+    base.cache_write_12h_price = toNullableNumber(entry.cache_write_12h_price) ?? (cacheWriteOverride == null ? base.cache_write_12h_price : null)
+    // Catalog image output zero falls back to text, while an explicit form zero stays free.
+    base.image_output_price = toNullableNumber(entry.image_output_price) ?? (base.image_output_price || null)
+    const priorityBase = Object.fromEntries(priorityPriceFields.map(field => [field, priorityOverridePrice(
+      field === 'cache_write_price' ? catalogCacheWrite : perTokenToMTok(defaults?.[field]),
+      perTokenToMTok(defaults?.[`${field}_priority`]), toNullableNumber(entry[field]),
+    )])) as PreviewPrices
+
+    const scalePrices = (prices: PreviewPrices, priority: PreviewPrices = {}, cacheWrite = genericCacheWrite) => {
+      const usePriority = tier?.key === 'fast' && toNullableNumber(entry.fast_multiplier) == null &&
+        priorityPriceFields.some(field => (priority[field] ?? 0) > 0)
+      const effective = { ...prices }
+      if (entry.billing_mode === 'token') {
+        if (usePriority) {
+          for (const field of priorityPriceFields) {
+            if ((priority[field] ?? 0) > 0) effective[field] = priority[field]
+          }
+        }
+        const resolvedCacheWrite = usePriority && (priority.cache_write_price ?? 0) > 0 ? priority.cache_write_price : cacheWrite
+        if (props.platform === 'openai' || !supportsCacheBreakdown ||
+          !((prices.cache_write_price ?? 0) > 0 || (prices.cache_write_1h_price ?? 0) > 0)) {
+          effective.cache_write_price = resolvedCacheWrite
+          effective.cache_write_1h_price = resolvedCacheWrite
+        } else {
+          // Anthropic TTL writes use their own prices even when the generic priority price differs.
+          effective.cache_write_price = prices.cache_write_price
+        }
+        let cacheRatio = 1
+        if (usePriority) {
+          cacheRatio = cacheWrite != null && cacheWrite > 0 ? (resolvedCacheWrite ?? 0) / cacheWrite
+            : prices.input_price != null && prices.input_price > 0 ? (effective.input_price ?? 0) / prices.input_price : 2
+        }
+        effective.cache_write_12h_price = prices.cache_write_12h_price == null ? resolvedCacheWrite : prices.cache_write_12h_price * cacheRatio
+        effective.image_input_price = prices.image_input_price || effective.input_price
+        effective.image_output_price = prices.image_output_price ?? effective.output_price
+      }
+      const multiplier = modelMultiplier * (usePriority ? 1 : tierMultiplier) * effortMultiplier * timeMultiplier
+      return Object.fromEntries(previewFields.value.map(({ key }) => {
+        const price = effective[key]
+        return [key, price != null && Number.isFinite(price * multiplier) ? price * multiplier : null]
+      }))
+    }
+    const prices = entry.billing_mode === 'token' ? base : { per_request_price: toNullableNumber(entry.per_request_price) }
+    const rows = [{ key: `${model}-default`, model, interval: undefined as number | undefined,
+      label: model || t('admin.channels.form.previewDefault'), prices: scalePrices(prices, priorityBase) }]
+    if (entry.billing_mode === 'token' && props.hideTokenIntervals) return rows
+    return rows.concat((entry.intervals || []).map((interval, index) => {
+      const numeric = {
+        ...interval,
+        input_price: toNullableNumber(interval.input_price),
+        output_price: toNullableNumber(interval.output_price),
+        cache_write_price: toNullableNumber(interval.cache_write_price),
+        cache_write_1h_price: toNullableNumber(interval.cache_write_1h_price),
+        cache_write_12h_price: toNullableNumber(interval.cache_write_12h_price),
+        cache_read_price: toNullableNumber(interval.cache_read_price),
+        input_multiplier: toNullableNumber(interval.input_multiplier),
+        output_multiplier: toNullableNumber(interval.output_multiplier),
+        cache_write_multiplier: toNullableNumber(interval.cache_write_multiplier),
+        cache_read_multiplier: toNullableNumber(interval.cache_read_multiplier),
+        per_request_price: toNullableNumber(interval.per_request_price),
+      }
+      const intervalPrices = entry.billing_mode === 'token'
+        ? { ...base, ...resolveIntervalPrices(numeric, base) }
+        : { per_request_price: numeric.per_request_price ?? toNullableNumber(entry.per_request_price) }
+      const intervalPriority = Object.fromEntries(priorityPriceFields.map(field => {
+        const standard = field === 'cache_write_price' ? genericCacheWrite : base[field]
+        const multiplierField = `${field.replace('_price', '')}_multiplier` as 'input_multiplier' | 'output_multiplier' | 'cache_write_multiplier' | 'cache_read_multiplier'
+        const priority = priorityOverridePrice(standard, priorityBase[field] ?? null, numeric[field])
+        return [field, priority == null ? null : priority * (numeric[field] == null ? numeric[multiplierField] ?? 1 : 1)]
+      })) as PreviewPrices
+      const intervalCacheWrite = numeric.cache_write_price ?? (genericCacheWrite == null ? null : genericCacheWrite * (numeric.cache_write_multiplier ?? 1))
+      return { key: `${model}-${index}`, model, interval: index,
+        label: `${model} ${interval.tier_label || `(${interval.min_tokens}, ${interval.max_tokens ?? '∞'}]`}`.trim(),
+        prices: scalePrices(intervalPrices, intervalPriority, intervalCacheWrite),
+      }
+    }))
+  })
+})
 
 function updateReasoningEffortMultiplier(effort: ReasoningEffortLevel, value: string) {
   const multipliers = { ...props.entry.reasoning_effort_multipliers }
@@ -472,7 +733,7 @@ async function onModelsUpdate(newModels: string[]) {
 
   // 查询第一个新增模型的默认价格
   try {
-    const result = await channelsAPI.getModelDefaultPricing(addedModels[0])
+    const result = await loadDefaultPricing(addedModels[0])
     if (result.found) {
       emit('update', {
         ...props.entry,

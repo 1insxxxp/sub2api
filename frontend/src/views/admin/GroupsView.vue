@@ -4640,6 +4640,7 @@ import {
   formReasoningEffortMultipliersToAPI,
   mTokToPerToken,
   perTokenToMTok,
+  isValidPositiveMultiplier,
   toNullableNumber,
   validateReasoningEffortMultipliers,
 } from "@/components/admin/channel/types";
@@ -4724,6 +4725,7 @@ const supportsLivePlatform = (platform: string): boolean =>
 const emptyGroupPricing = (): PricingFormEntry => ({
   models: [],
   billing_mode: "token",
+  price_multiplier: 1,
   input_price: null,
   output_price: null,
   cache_write_price: null,
@@ -4747,6 +4749,7 @@ const groupPricingFromAPI = (
   (pricing || []).map((entry) => ({
     models: entry.models || [],
     billing_mode: entry.billing_mode || "token",
+    price_multiplier: entry.price_multiplier ?? 1,
     input_price: perTokenToMTok(entry.input_price),
     output_price: perTokenToMTok(entry.output_price),
     cache_write_price: perTokenToMTok(entry.cache_write_price),
@@ -4773,6 +4776,7 @@ const groupPricingToAPI = (
       platform,
       models: entry.models,
       billing_mode: entry.billing_mode,
+      price_multiplier: toNullableNumber(entry.price_multiplier) ?? 1,
       input_price: mTokToPerToken(entry.input_price),
       output_price: mTokToPerToken(entry.output_price),
       cache_write_price: mTokToPerToken(entry.cache_write_price),
@@ -6566,9 +6570,11 @@ const validateProfitControlForm = (form: ProfitControlFormState): boolean => {
   return true;
 };
 
-const validateGroupReasoningMultipliers = (pricing: PricingFormEntry[]): boolean => {
+const validateGroupPricingMultipliers = (pricing: PricingFormEntry[]): boolean => {
   for (const entry of pricing) {
-    const error = validateReasoningEffortMultipliers(entry.reasoning_effort_multipliers, t);
+    const error = !isValidPositiveMultiplier(entry.price_multiplier)
+      ? t("admin.channels.form.priceMultiplierPositive")
+      : validateReasoningEffortMultipliers(entry.reasoning_effort_multipliers, t);
     if (error) {
       appStore.showError(`${entry.models.join(", ") || t("admin.channels.form.unnamed")}: ${error}`);
       return false;
@@ -6592,7 +6598,7 @@ const handleCreateGroup = async () => {
   if (!validateProfitControlForm(createForm)) {
     return;
   }
-  if (!validateGroupReasoningMultipliers(createForm.model_pricing)) return;
+  if (!validateGroupPricingMultipliers(createForm.model_pricing)) return;
   const aliasError = validateModelAliases(createForm.model_aliases);
   if (aliasError) {
     appStore.showError(t(`admin.groups.form.${aliasError}`));
@@ -6980,7 +6986,7 @@ const handleUpdateGroup = async () => {
   if (!validateProfitControlForm(editForm)) {
     return;
   }
-  if (!validateGroupReasoningMultipliers(editForm.model_pricing)) return;
+  if (!validateGroupPricingMultipliers(editForm.model_pricing)) return;
   const aliasError = validateModelAliases(editForm.model_aliases);
   if (aliasError) {
     appStore.showError(t(`admin.groups.form.${aliasError}`));

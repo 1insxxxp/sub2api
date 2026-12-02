@@ -94,6 +94,19 @@ func TestToUserSupportedModels_NilAllowedPlatformsKeepsAll(t *testing.T) {
 	require.Len(t, toUserSupportedModels(src, nil), 2)
 }
 
+func TestToUserPricing_PriceMultiplier(t *testing.T) {
+	price, multiplier := 0.000002, 2.5
+	card := service.ChannelModelPricing{InputPrice: &price, PriceMultiplier: &multiplier,
+		Intervals: []service.PricingInterval{{InputPrice: &price}}}
+	for i := 0; i < 2; i++ {
+		pricing := toUserPricing(&card)
+		require.InDelta(t, 0.000005, *pricing.InputPrice, 1e-15)
+		require.InDelta(t, 0.000005, *pricing.Intervals[0].InputPrice, 1e-15)
+	}
+	require.Equal(t, 0.000002, *card.InputPrice)
+	require.Equal(t, 0.000002, *card.Intervals[0].InputPrice)
+}
+
 func TestUserAvailableChannel_FieldWhitelist(t *testing.T) {
 	// 通过序列化 userAvailableChannel 结构体验证响应形状：
 	// 只有 name / description / platforms；不含管理端字段。

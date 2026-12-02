@@ -44,6 +44,7 @@ export interface ChannelModelPricing {
   platform: string
   models: string[]
   billing_mode: BillingMode
+  price_multiplier?: number
   input_price: number | null
   output_price: number | null
   cache_write_price: number | null
@@ -177,11 +178,18 @@ export async function remove(id: number): Promise<void> {
 export interface ModelDefaultPricing {
   found: boolean
   input_price?: number    // per-token price
+  input_price_priority?: number
   output_price?: number
+  output_price_priority?: number
   cache_write_price?: number
+  cache_write_base_price?: number
+  cache_write_price_priority?: number
+  cache_write_5m_price?: number
   cache_write_1h_price?: number | null
   cache_write_12h_price?: number | null
   cache_read_price?: number
+  cache_read_price_priority?: number
+  supports_cache_breakdown?: boolean
   image_input_price?: number
   image_output_price?: number
   reasoning_effort_multipliers?: Record<string, number> | null
