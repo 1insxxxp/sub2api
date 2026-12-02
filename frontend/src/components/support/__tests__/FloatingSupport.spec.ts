@@ -41,6 +41,7 @@ async function render(path = '/dashboard') {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  localStorage.clear()
   reactive(actor).user = { id: 5, role: 'user' }
   reactive(actor).token = 'session'
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
@@ -56,6 +57,54 @@ afterEach(() => {
 })
 
 describe('floating support', () => {
+  async function dockFixture() {
+    const { view } = await render()
+    const area = view.get('.support-dock-track')
+    const button = view.get('[data-test="support-launcher"]')
+    vi.spyOn(area.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 10, 300, 600))
+    vi.spyOn(button.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(310, 490, 52, 52))
+    const pointer = (type: string, x: number, y: number) => button.trigger(type, {
+      pointerId: 7, button: 0, isPrimary: true, clientX: x, clientY: y,
+    })
+    return { view, button, pointer }
+  }
+
+  it('docks on the nearest edge, clamps height and remembers the drop without opening chat', async () => {
+    const { view, button, pointer } = await dockFixture()
+    expect(view.attributes('data-side')).toBe('right')
+    await pointer('pointerdown', 320, 500)
+    await pointer('pointermove', 90, -100)
+    await pointer('pointerup', 90, -100)
+    button.element.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
+    await flushPromises()
+    expect(view.attributes('data-side')).toBe('left')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    const restored = (await render()).view
+    expect(restored.attributes('data-side')).toBe('left')
+    expect(restored.attributes('style')).toContain('--support-dock-y: 0%')
+    await pointer('pointerdown', 320, 500)
+    await pointer('pointermove', 450, 900)
+    await pointer('pointerup', 450, 900)
+    expect(view.attributes('data-side')).toBe('right')
+    expect(view.attributes('style')).toContain('--support-dock-y: 100%')
+  })
+
+  it('restores the previous dock after pointer cancellation and allows an ordinary tap', async () => {
+    const { view, button, pointer } = await dockFixture()
+    const original = view.attributes('style')
+    await pointer('pointerdown', 320, 500)
+    await pointer('pointermove', 80, 120)
+    expect(view.attributes('style')).not.toBe(original)
+    await pointer('pointercancel', 80, 120)
+    expect(view.attributes('style')).toBe(original)
+    await pointer('pointerdown', 320, 500)
+    await pointer('pointermove', 322, 501)
+    await pointer('pointerup', 322, 501)
+    button.element.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
+    await flushPromises()
+    expect(button.attributes('aria-expanded')).toBe('true')
+  })
+
   it('loads on first open and focuses the composer', async () => {
     const { view } = await render()
     expect(getStatus).not.toHaveBeenCalled()
