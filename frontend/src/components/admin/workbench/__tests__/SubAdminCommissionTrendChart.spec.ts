@@ -89,7 +89,7 @@ afterEach(() => {
 })
 
 describe('SubAdminCommissionTrendChart', () => {
-  it('preserves the data and day selection when WebGL fails', async () => {
+  it('inspects dates without opening details before and after WebGL fallback', async () => {
     vi.stubGlobal('WebGL2RenderingContext', class {})
     const wrapper = mountChart({ days: createDays() })
     const scene = wrapper.getComponent({ name: 'CommissionTrendScene' })
@@ -98,13 +98,25 @@ describe('SubAdminCommissionTrendChart', () => {
       { date: '2026-08-02', value: 0 },
       { date: '2026-08-03', value: 2.5 }
     ])
+    scene.vm.$emit('select', '2026-08-01')
+    await nextTick()
+    expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('2026-08-01')
+    expect(wrapper.emitted('select-day')).toBeUndefined()
     scene.vm.$emit('unavailable')
     await nextTick()
     const line = wrapper.getComponent({ name: 'LineChartStub' })
     expect((line.props('data') as ChartData).datasets[0].data).toEqual([0, 0, 2.5])
     const options = line.props('options') as { onClick: (event: unknown, elements: { index: number }[]) => void }
     options.onClick(null, [{ index: 2 }])
-    expect(wrapper.emitted('select-day')).toEqual([['2026-08-03']])
+    await nextTick()
+    expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('2026-08-03')
+    expect(wrapper.emitted('select-day')).toBeUndefined()
+    expect(wrapper.find('.commission-day-details').exists()).toBe(false)
+    await wrapper.setProps({ metric: 'actual' })
+    options.onClick(null, [{ index: 0 }])
+    await nextTick()
+    expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('$12.25')
+    expect(wrapper.emitted('select-day')).toBeUndefined()
   })
 
   it('sorts daily earnings points and preserves zero values', () => {
@@ -139,14 +151,16 @@ describe('SubAdminCommissionTrendChart', () => {
     expect(data.datasets[0].data).toEqual([12.25, 0, 0])
   })
 
-  it('supports keyboard date inspection and opens the existing day details', async () => {
+  it('supports keyboard date inspection without opening day details', async () => {
     const wrapper = mountChart({ days: createDays() })
     const inspector = wrapper.get('[data-test="commission-trend-inspector"]')
     await inspector.trigger('keydown', { key: 'Home' })
     expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('2026-08-01')
     await inspector.trigger('keydown', { key: 'ArrowRight' })
     await inspector.trigger('keydown', { key: 'Enter' })
-    expect(wrapper.emitted('select-day')).toEqual([['2026-08-02']])
+    await inspector.trigger('keydown', { key: ' ' })
+    expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('2026-08-02')
+    expect(wrapper.emitted('select-day')).toBeUndefined()
     await wrapper.setProps({ metric: 'actual' })
     expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('$0.00')
   })

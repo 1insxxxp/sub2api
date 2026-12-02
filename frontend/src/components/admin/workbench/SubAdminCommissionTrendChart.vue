@@ -32,7 +32,7 @@
         :reduced-motion="reducedMotion"
         :selected-date="inspectedDay?.date ?? ''"
         @inspect="hoverDate = $event"
-        @select="openDay"
+        @select="focusDay"
         @unavailable="useWebGL = false"
       />
       <Line
@@ -57,7 +57,6 @@
       </div>
       <div class="commission-date-controls">
         <button type="button" :aria-label="t('adminWorkbench.commission.previousDay')" :title="t('adminWorkbench.commission.previousDay')" :disabled="inspectedIndex <= 0" @click="moveDate(-1)"><Icon name="chevronLeft" size="sm" /></button>
-        <button type="button" class="commission-day-details" :disabled="!canOpen(inspectedDay)" @click="inspectedDay && openDay(inspectedDay.date)">{{ t('adminWorkbench.commission.dayDetails') }}<Icon name="chevronRight" size="xs" /></button>
         <button type="button" :aria-label="t('adminWorkbench.commission.nextDay')" :title="t('adminWorkbench.commission.nextDay')" :disabled="inspectedIndex >= orderedDays.length - 1" @click="moveDate(1)"><Icon name="chevronRight" size="sm" /></button>
       </div>
     </div>
@@ -96,7 +95,6 @@ const props = withDefaults(defineProps<{
 }>(), { metric: 'commission', loading: false })
 
 const emit = defineEmits<{
-  (event: 'select-day', date: string): void
   (event: 'inspect', date: string): void
 }>()
 const { t } = useI18n()
@@ -175,14 +173,9 @@ const dateRange = computed(() => orderedDays.value.length ? `${orderedDays.value
 watch(() => props.days, () => { hoverDate.value = null; focusedDate.value = '' })
 watch(() => props.selectedDate, () => { hoverDate.value = null; focusedDate.value = '' })
 
-function canOpen(day?: SubAdminCommissionCalendarDay) {
-  return Boolean(day && (day.enabled || day.actual_cost > 0 || day.commission_amount > 0))
-}
-function openDay(date: string) {
-  if (canOpen(orderedDays.value.find(day => day.date === date))) {
-    focusedDate.value = date
-    emit('select-day', date)
-  }
+function focusDay(date: string) {
+  hoverDate.value = null
+  focusedDate.value = date
 }
 function moveDate(direction: number) {
   const index = Math.max(0, Math.min(orderedDays.value.length - 1, inspectedIndex.value + direction))
@@ -195,9 +188,7 @@ function inspectKey(event: KeyboardEvent) {
     ArrowLeft: () => moveDate(-1),
     ArrowRight: () => moveDate(1),
     Home: () => moveDate(-orderedDays.value.length),
-    End: () => moveDate(orderedDays.value.length),
-    Enter: () => inspectedDay.value && openDay(inspectedDay.value.date),
-    ' ': () => inspectedDay.value && openDay(inspectedDay.value.date)
+    End: () => moveDate(orderedDays.value.length)
   }
   if (actions[event.key]) { event.preventDefault(); actions[event.key]() }
 }
@@ -243,7 +234,7 @@ const chartOptions = computed(() => ({
   },
   onClick: (_event: unknown, elements: Array<{ index: number }>) => {
     const day = orderedDays.value[elements[0]?.index]
-    if (day) openDay(day.date)
+    if (day) focusDay(day.date)
   },
   plugins: {
     legend: {
@@ -316,7 +307,6 @@ const chartOptions = computed(() => ({
 .commission-date-controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 4px; }
 .commission-date-controls button:hover:enabled { background: var(--workspace-hover); color: var(--workspace-ink); }
 .commission-date-controls button:disabled { opacity: .35; }
-.commission-date-controls .commission-day-details { gap: 5px; padding: 0 8px; }
 .commission-daily-chart :deep(canvas) {
   display: block;
   width: 100% !important;

@@ -72,7 +72,7 @@
         </div>
         <SubAdminCommissionTrendChart
           :days="days" :loading="loading" :metric="metric" :selected-date="selectedMobileDate"
-          :preview-date="previewDate" @inspect="chartDate = $event" @select-day="selectDay"
+          :preview-date="previewDate" @inspect="chartDate = $event"
         />
     </div>
     <p v-if="errorMessage" class="report-error" role="alert">{{ errorMessage }}</p>
