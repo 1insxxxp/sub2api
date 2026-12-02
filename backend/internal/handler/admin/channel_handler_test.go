@@ -531,6 +531,23 @@ func TestPricingRequestAndResponse_PriceMultiplier(t *testing.T) {
 	require.NoError(t, binding.Validator.ValidateStruct(&req))
 }
 
+func TestPricingRequestAndResponse_VideoPriceMultiplier(t *testing.T) {
+	req := channelModelPricingRequest{
+		Models:          []string{"custom-video-model"},
+		BillingMode:     "video",
+		PerRequestPrice: float64Ptr(0.1),
+		PriceMultiplier: float64Ptr(0.5),
+	}
+	require.NoError(t, binding.Validator.ValidateStruct(&req))
+	pricing := pricingRequestToService([]channelModelPricingRequest{req}, true)
+	require.Equal(t, service.BillingModeVideo, pricing[0].BillingMode)
+	require.Equal(t, float64Ptr(0.5), pricing[0].PriceMultiplier)
+	got := pricingToResponse(&pricing[0])
+	require.Equal(t, "video", got.BillingMode)
+	require.Equal(t, float64Ptr(0.1), got.PerRequestPrice)
+	require.Equal(t, float64Ptr(0.5), got.PriceMultiplier)
+}
+
 func TestPricingToResponse_TimePricing(t *testing.T) {
 	got := pricingToResponse(&service.ChannelModelPricing{
 		BillingMode: service.BillingModeToken,
