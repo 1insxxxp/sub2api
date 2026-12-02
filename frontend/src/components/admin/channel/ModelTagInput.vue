@@ -5,14 +5,14 @@
       <span
         v-for="(model, idx) in models"
         :key="idx"
-        class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm"
+        class="inline-flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-sm"
         :class="getPlatformTagClass(props.platform || '')"
       >
-        {{ model }}
+        <span class="min-w-0 break-words [overflow-wrap:anywhere]">{{ model }}</span>
         <button
           type="button"
           @click="removeModel(idx)"
-          class="ml-0.5 rounded-full p-0.5 transition-colors hover:bg-primary-200 dark:hover:bg-primary-800"
+          class="ml-0.5 shrink-0 rounded-full p-0.5 transition-colors hover:bg-primary-200 dark:hover:bg-primary-800"
         >
           <Icon name="x" size="xs" />
         </button>

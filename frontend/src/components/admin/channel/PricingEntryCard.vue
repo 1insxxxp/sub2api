@@ -1,5 +1,5 @@
 <template>
-  <div class="admin-form-section !space-y-0 p-3" tabindex="-1">
+  <div class="admin-form-section min-w-0 !space-y-0 p-3" tabindex="-1">
     <!-- Collapsed summary header (clickable) -->
     <div
       class="flex cursor-pointer select-none items-center gap-2"
@@ -82,9 +82,9 @@
           {{ t('admin.groups.modelPricing.requiredHint', { models: requiredModelNames.join(', ') }) }}
         </div>
         <!-- Header: Models + Billing Mode -->
-        <div class="mt-3 flex flex-wrap items-start gap-2">
-          <div class="min-w-0 basis-full sm:flex-1 sm:basis-0">
-            <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
+        <div class="pricing-entry-header mt-3 grid items-start gap-2">
+          <div class="pricing-entry-models min-w-0">
+            <label class="block text-xs font-medium leading-4 text-gray-500 dark:text-gray-400">
               {{ t('admin.channels.form.models') }} <span class="text-red-500">*</span>
             </label>
             <ModelTagInput
@@ -95,8 +95,8 @@
               class="mt-1"
             />
           </div>
-          <div class="w-40">
-            <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
+          <div class="min-w-0">
+            <label class="block text-xs font-medium leading-4 text-gray-500 dark:text-gray-400">
               {{ t('admin.channels.form.billingMode') }}
             </label>
             <Select
@@ -111,8 +111,10 @@
               class="mt-1"
             />
           </div>
-          <label class="w-40 text-xs font-medium text-gray-500 dark:text-gray-400">
-            {{ t('admin.channels.form.priceMultiplier') }}
+          <div class="min-w-0">
+            <label class="block text-xs font-medium leading-4 text-gray-500 dark:text-gray-400">
+              {{ t('admin.channels.form.priceMultiplier') }}
+            </label>
             <input
               :value="entry.price_multiplier ?? 1"
               :aria-label="t('admin.channels.form.priceMultiplier')"
@@ -125,7 +127,7 @@
               class="input mt-1 text-sm"
               placeholder="1"
             />
-          </label>
+          </div>
         </div>
         <p v-if="!isValidPositiveMultiplier(entry.price_multiplier)" role="alert" class="mt-1 text-xs text-red-500">
           {{ t('admin.channels.form.priceMultiplierPositive') }}
@@ -138,7 +140,7 @@
             {{ t('admin.channels.form.defaultPrices') }}
             <span class="ml-1 font-normal text-gray-400">$/MTok</span>
           </label>
-          <div class="pricing-default-grid mt-1 grid gap-2">
+          <div class="pricing-fields-grid mt-1 grid gap-2">
             <div>
               <label class="text-xs text-gray-400">{{ t('admin.channels.form.inputPrice') }}</label>
               <input :value="entry.input_price" @input="emitField('input_price', ($event.target as HTMLInputElement).value)"
@@ -181,7 +183,7 @@
             </div>
           </div>
 
-          <div v-if="enableTierMultipliers" class="mt-3 grid max-w-3xl grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div v-if="enableTierMultipliers" class="pricing-fields-grid mt-3 grid gap-2">
             <div>
               <label class="text-xs text-gray-400">{{ t('admin.channels.form.fastMultiplier') }}</label>
               <input :value="entry.fast_multiplier" @input="emitField('fast_multiplier', ($event.target as HTMLInputElement).value)"
@@ -322,7 +324,7 @@
             </button>
           </div>
           <p class="mt-1 text-xs text-gray-400">{{ t('admin.channels.form.reasoningEffortMultipliersHint') }}</p>
-          <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <div class="pricing-fields-grid mt-2 grid gap-2">
             <label v-for="effort in REASONING_EFFORT_LEVELS" :key="effort" class="text-xs text-gray-500 dark:text-gray-400">
               {{ effort }}
               <input
@@ -756,8 +758,42 @@ async function onModelsUpdate(newModels: string[]) {
 </script>
 
 <style scoped>
-.pricing-default-grid {
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+.pricing-entry-header {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pricing-entry-models {
+  grid-column: 1 / -1;
+}
+
+.pricing-fields-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+}
+
+.pricing-fields-grid > * {
+  min-width: 0;
+}
+
+.pricing-fields-grid label {
+  display: block;
+  line-height: 1rem;
+}
+
+.pricing-entry-header .input,
+.pricing-entry-header :deep(.select-trigger),
+.pricing-fields-grid .input {
+  height: 2.75rem;
+  min-height: 2.75rem;
+}
+
+@media (min-width: 640px) {
+  .pricing-entry-header {
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 10rem));
+  }
+
+  .pricing-entry-models {
+    grid-column: auto;
+  }
 }
 
 .collapsible-content {

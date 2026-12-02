@@ -150,7 +150,7 @@
     >
       <div class="channel-dialog-body">
         <!-- Tab Bar -->
-        <div class="channel-tab-strip flex items-center flex-shrink-0 -mx-4 sm:-mx-6 px-4 sm:px-6 -mt-3 sm:-mt-4">
+        <div class="channel-tab-strip -mt-3 flex min-w-0 flex-shrink-0 items-center overflow-x-auto sm:-mt-4">
           <!-- Basic Settings Tab -->
           <button
             type="button"
@@ -175,7 +175,7 @@
         </div>
 
         <!-- Tab Content -->
-        <form id="channel-form" @submit.prevent="handleSubmit" class="flex-1 overflow-y-auto pt-4">
+        <form id="channel-form" @submit.prevent="handleSubmit" class="min-h-0 flex-1 overflow-y-auto pt-4">
           <!-- Basic Settings Tab -->
           <div v-show="activeTab === 'basic'" class="admin-form-group space-y-5">
             <!-- Name -->
@@ -1846,6 +1846,7 @@ onUnmounted(() => {
 .channel-dialog-body {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   height: 70vh;
   min-height: 400px;
 }
@@ -1865,7 +1866,7 @@ onUnmounted(() => {
 }
 
 .channel-tab {
-  @apply flex items-center gap-1.5 px-3 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap;
+  @apply flex shrink-0 items-center gap-1.5 px-3 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap;
 }
 
 .channel-tab-active {
