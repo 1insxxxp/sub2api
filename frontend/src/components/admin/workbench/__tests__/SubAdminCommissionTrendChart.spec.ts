@@ -72,7 +72,10 @@ function createDays(): SubAdminCommissionCalendarDay[] {
 }
 
 function mountChart(props: { days: SubAdminCommissionCalendarDay[]; loading?: boolean; metric?: 'commission' | 'actual' }) {
-  const wrapper = mount(SubAdminCommissionTrendChart, { props })
+  const wrapper = mount(SubAdminCommissionTrendChart, {
+    props,
+    global: { stubs: { CommissionTrendScene: true } }
+  })
   mountedWrappers.push(wrapper)
   return wrapper
 }
@@ -86,6 +89,24 @@ afterEach(() => {
 })
 
 describe('SubAdminCommissionTrendChart', () => {
+  it('preserves the data and day selection when WebGL fails', async () => {
+    vi.stubGlobal('WebGL2RenderingContext', class {})
+    const wrapper = mountChart({ days: createDays() })
+    const scene = wrapper.getComponent({ name: 'CommissionTrendScene' })
+    expect(scene.props('points')).toEqual([
+      { date: '2026-08-01', value: 0 },
+      { date: '2026-08-02', value: 0 },
+      { date: '2026-08-03', value: 2.5 }
+    ])
+    scene.vm.$emit('unavailable')
+    await nextTick()
+    const line = wrapper.getComponent({ name: 'LineChartStub' })
+    expect((line.props('data') as ChartData).datasets[0].data).toEqual([0, 0, 2.5])
+    const options = line.props('options') as { onClick: (event: unknown, elements: { index: number }[]) => void }
+    options.onClick(null, [{ index: 2 }])
+    expect(wrapper.emitted('select-day')).toEqual([['2026-08-03']])
+  })
+
   it('sorts daily earnings points and preserves zero values', () => {
     const inputDays = createDays()
     const wrapper = mountChart({ days: inputDays })
@@ -116,6 +137,51 @@ describe('SubAdminCommissionTrendChart', () => {
     const data = wrapper.findComponent({ name: 'LineChartStub' }).props('data') as ChartData
     expect(data.datasets[0].label).toBe('adminWorkbench.commission.actualCost')
     expect(data.datasets[0].data).toEqual([12.25, 0, 0])
+  })
+
+  it('supports keyboard date inspection and opens the existing day details', async () => {
+    const wrapper = mountChart({ days: createDays() })
+    const inspector = wrapper.get('[data-test="commission-trend-inspector"]')
+    await inspector.trigger('keydown', { key: 'Home' })
+    expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('2026-08-01')
+    await inspector.trigger('keydown', { key: 'ArrowRight' })
+    await inspector.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('select-day')).toEqual([['2026-08-02']])
+    await wrapper.setProps({ metric: 'actual' })
+    expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('$0.00')
+  })
+
+  it('restores the selected date when the fallback chart is no longer hovered', async () => {
+    const wrapper = mountChart({ days: createDays() })
+    const line = wrapper.getComponent({ name: 'LineChartStub' })
+    const options = line.props('options') as {
+      onClick: (event: unknown, elements: { index: number }[]) => void
+      onHover: (event: unknown, elements: { index: number }[]) => void
+    }
+    options.onClick(null, [{ index: 1 }])
+    options.onHover(null, [{ index: 0 }])
+    await nextTick()
+    expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('2026-08-01')
+    await wrapper.get('[data-test="commission-daily-chart"]').trigger('pointerleave')
+    expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('2026-08-02')
+  })
+
+  it('announces the inspected date and amount after using the date controls', async () => {
+    const wrapper = mountChart({ days: createDays() })
+    await wrapper.get('button[aria-label="adminWorkbench.commission.previousDay"]').trigger('click')
+    const readout = wrapper.get('[data-test="commission-trend-readout"]')
+    expect(readout.attributes('aria-live')).toBe('polite')
+    expect(readout.attributes('aria-atomic')).toBe('true')
+    expect(readout.text()).toContain('2026-08-02')
+  })
+
+  it('does not open unavailable days and resets inspected dates after a month change', async () => {
+    const wrapper = mountChart({ days: [{ ...createDays()[0], enabled: false, actual_cost: 0, commission_amount: 0 }] })
+    const inspector = wrapper.get('[data-test="commission-trend-inspector"]')
+    await inspector.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('select-day')).toBeUndefined()
+    await wrapper.setProps({ days: [{ ...createDays()[0], date: '2026-09-01' }] })
+    expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('2026-09-01')
   })
 
   it('renders the empty state without mounting a chart when there are no daily points', () => {

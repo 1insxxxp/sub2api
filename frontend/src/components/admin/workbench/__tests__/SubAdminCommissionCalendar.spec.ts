@@ -234,7 +234,7 @@ describe('SubAdminCommissionCalendar group scope', () => {
     await flushPromises()
     const rows = wrapper.findAll('[data-test^="commission-group-"]').filter(row => /^commission-group-\d+$/.test(row.attributes('data-test') ?? ''))
     expect(rows).toHaveLength(10)
-    expect(wrapper.findAll('svg')).toHaveLength(10)
+    expect(wrapper.findAll('.commission-group-row svg')).toHaveLength(10)
     const points = rows[0].get('polyline').attributes('points').split(' ').map(point => point.split(',').map(Number))
     expect(points).toHaveLength(30)
     expect(points[0][1]).toBe(44)
