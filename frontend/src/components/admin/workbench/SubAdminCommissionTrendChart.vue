@@ -82,6 +82,7 @@ import {
 import { Line } from 'vue-chartjs'
 import type { SubAdminCommissionCalendarDay } from '@/api/admin/subAdminCommission'
 import CommissionTrendScene from './CommissionTrendScene.vue'
+import { trendPalette } from './commissionTrendPalette'
 import Icon from '@/components/icons/Icon.vue'
 
 ChartJS.register(CategoryScale, Filler, Legend, LineElement, LinearScale, PointElement, Title, Tooltip)
@@ -154,14 +155,7 @@ onBeforeUnmount(() => {
   removeMotionListener = null
 })
 
-const colors = computed(() => ({
-  text: isDarkMode.value ? '#d1d5db' : '#4b5563',
-  grid: isDarkMode.value ? '#374151' : '#e5e7eb',
-  commission: props.metric === 'actual' ? '#3b82f6' : '#10b981',
-  commissionFill: props.metric === 'actual'
-    ? (isDarkMode.value ? 'rgba(59, 130, 246, 0.18)' : 'rgba(59, 130, 246, 0.12)')
-    : (isDarkMode.value ? 'rgba(16, 185, 129, 0.18)' : 'rgba(16, 185, 129, 0.12)')
-}))
+const colors = computed(() => trendPalette(props.metric, isDarkMode.value))
 
 const orderedDays = computed(() =>
   [...(props.days ?? [])].sort((left, right) => left.date.localeCompare(right.date))
@@ -219,8 +213,8 @@ const chartData = computed(() => {
       {
         label: t(props.metric === 'actual' ? 'adminWorkbench.commission.actualCost' : 'adminWorkbench.commission.dailyChartCommission'),
         data: orderedDays.value.map((day) => (props.metric === 'actual' ? day.actual_cost : day.commission_amount) ?? 0),
-        borderColor: colors.value.commission,
-        backgroundColor: colors.value.commissionFill,
+        borderColor: colors.value.line,
+        backgroundColor: colors.value.fill,
         fill: true,
         tension: 0,
         pointRadius: 2,
@@ -316,7 +310,7 @@ const chartOptions = computed(() => ({
 .commission-trend-readout strong { font: 550 .95rem var(--mono, monospace); color: var(--trend-accent); overflow-wrap: anywhere; }
 .commission-trend-inspector { border-radius: 4px; }
 .commission-trend-inspector:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
-.commission-daily-chart { height: 200px; }
+.commission-daily-chart { height: 216px; }
 .commission-trend-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 8px; color: var(--workspace-muted, #6b7280); font-size: 11px; }
 .commission-date-controls { display: flex; align-items: center; gap: 4px; }
 .commission-date-controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 4px; }
@@ -329,7 +323,7 @@ const chartOptions = computed(() => ({
   max-width: 100%;
   height: 100% !important;
 }
-@media (min-width: 640px) { .commission-daily-chart { height: 226px; } }
+@media (min-width: 640px) { .commission-daily-chart { height: 276px; } }
 @media (max-width: 639px) {
   .commission-trend-readout strong { font-size: 17px; }
   .commission-date-controls button { min-width: 44px; min-height: 44px; }

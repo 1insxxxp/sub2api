@@ -23,49 +23,38 @@
     <p v-else-if="groups.length === 0" data-test="commission-groups-empty" class="py-10 text-center text-sm text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.groupsEmpty') }}</p>
     <p v-else-if="filteredGroups.length === 0" data-test="commission-groups-no-match" class="py-10 text-center text-sm text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.groupsNoMatch') }}</p>
     <template v-else>
-      <div class="commission-group-grid commission-group-head gap-4 px-3 pb-2 text-xs text-gray-500 dark:text-dark-400" aria-hidden="true">
-        <span>{{ t('adminWorkbench.commission.groupName') }}</span>
-        <span class="text-right">{{ t('adminWorkbench.commission.actualCost') }}</span>
-        <span class="text-right">{{ t('adminWorkbench.commission.commissionAmount') }}</span>
-        <span class="text-right">{{ t('adminWorkbench.commission.earningsShare') }}</span>
-        <span>{{ t('adminWorkbench.commission.monthTrend') }}</span>
-      </div>
-      <div class="group-ledger min-w-0">
-        <button
-          v-for="group in pagedGroups"
-          :key="group.group_id"
-          type="button"
-          :data-test="`commission-group-${group.group_id}`"
-          :aria-pressed="selectedGroupId === group.group_id"
-          :aria-label="`${t('adminWorkbench.commission.viewGroup')} ${group.group_name}, ${t('adminWorkbench.commission.commissionAmount')} ${formatCurrency(group.commission)}, ${t('adminWorkbench.commission.earningsShare')} ${share(group.commission)}`"
-          class="commission-group-row commission-group-grid grid min-h-11 min-w-0 grid-cols-3 items-center gap-x-3 gap-y-2 px-3 py-2 text-left"
-          :class="selectedGroupId === group.group_id ? 'commission-group-selected' : ''"
-          @click="emit('select-group', group.group_id)"
-        >
-          <span class="commission-group-name min-w-0">
-            <span class="block break-words text-sm font-medium text-gray-950 dark:text-white">{{ group.group_name }}</span>
-            <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">#{{ group.group_id }}<span v-if="selectedGroupId === group.group_id" class="ml-2 text-blue-600 dark:text-blue-300">{{ t('adminWorkbench.commission.selectedGroup') }}</span></span>
-          </span>
-          <span class="commission-group-number min-w-0">
-            <span class="commission-group-field-label mb-1 block text-[11px] text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.actualCost') }}</span>
-            <span class="block break-all text-xs font-medium tabular-nums text-gray-800 dark:text-dark-100 sm:text-sm">{{ formatCurrency(group.actual) }}</span>
-          </span>
-          <span class="commission-group-number min-w-0">
-            <span class="commission-group-field-label mb-1 block text-[11px] text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.commissionAmount') }}</span>
-            <span class="block break-all text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 sm:text-sm">{{ formatCurrency(group.commission) }}</span>
-          </span>
-          <span class="commission-group-number min-w-0">
-            <span class="commission-group-field-label mb-1 block text-[11px] text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.earningsShare') }}</span>
-            <span class="block text-xs tabular-nums text-gray-600 dark:text-dark-300 sm:text-sm">{{ share(group.commission) }}</span>
-          </span>
-          <span class="commission-group-trend flex min-w-0 items-center gap-3">
-            <span class="commission-group-field-label shrink-0 text-[11px] text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.monthTrend') }}</span>
-            <svg viewBox="0 0 240 48" preserveAspectRatio="none" class="group-spark min-w-0" role="img" :aria-label="`${group.group_name}, ${metricLabel}, ${t('adminWorkbench.commission.monthTrend')}`">
-              <path d="M 2 44 H 238" fill="none" stroke="currentColor" class="text-gray-200 dark:text-dark-700" vector-effect="non-scaling-stroke" />
-              <polyline :points="sparkline(group.days)" fill="none" :stroke="metric === 'actual' ? '#3b82f6' : '#10b981'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
-            </svg>
-          </span>
-        </button>
+      <div data-test="commission-group-chart-grid" class="group-chart-grid">
+        <article v-for="group in panels" :key="group.group_id" class="group-chart-panel" :class="{ selected: selectedGroupId === group.group_id }">
+          <button
+            type="button" class="group-heading"
+            :data-test="`commission-group-${group.group_id}`" :aria-pressed="selectedGroupId === group.group_id"
+            :title="`${t('adminWorkbench.commission.viewGroup')} ${group.group_name}`"
+            @click="emit('select-group', group.group_id)"
+          >
+            <span class="group-heading-line">
+              <strong>{{ group.group_name }}</strong>
+              <small>#{{ group.group_id }}</small>
+              <Icon name="chevronRight" size="sm" />
+            </span>
+            <span class="group-readings">
+              <span class="primary-reading">
+                <small>{{ metricLabel }}</small>
+                <b>{{ formatCurrency(metric === 'actual' ? group.actual : group.commission) }}</b>
+              </span>
+              <span>
+                <small>{{ t('adminWorkbench.commission.earningsShare') }}</small>
+                <b>{{ share(group.commission) }}</b>
+              </span>
+            </span>
+          </button>
+          <div class="group-chart">
+            <Line :data="group.chart" :options="chartOptions" :aria-label="`${group.group_name}, ${metricLabel}`" />
+          </div>
+          <div class="group-footer">
+            <span>{{ t(metric === 'actual' ? 'adminWorkbench.commission.commissionAmount' : 'adminWorkbench.commission.actualCost') }}</span>
+            <strong>{{ formatCurrency(metric === 'actual' ? group.commission : group.actual) }}</strong>
+          </div>
+        </article>
       </div>
       <nav v-if="filteredGroups.length > pageSize" class="mt-3 flex items-center justify-end gap-2 text-xs text-gray-500 dark:text-dark-400" :aria-label="t('adminWorkbench.commission.groupsPagination')">
         <button type="button" data-test="commission-groups-prev" class="btn btn-secondary min-h-11 min-w-11 px-3" :disabled="page === 1" @click="page--">{{ t('adminWorkbench.commission.previousPage') }}</button>
@@ -79,7 +68,14 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { SubAdminCommissionCalendarDay, SubAdminCommissionMonthlyGroup } from '@/api/admin'
+import { CategoryScale, Chart as ChartJS, Filler, LinearScale, LineElement, PointElement, Tooltip, type ChartOptions } from 'chart.js'
+import { Line } from 'vue-chartjs'
+import { useMutationObserver } from '@vueuse/core'
+import type { SubAdminCommissionMonthlyGroup } from '@/api/admin'
+import Icon from '@/components/icons/Icon.vue'
+import { trendPalette } from './commissionTrendPalette'
+
+ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, Filler, Tooltip)
 
 const props = withDefaults(defineProps<{
   groups: SubAdminCommissionMonthlyGroup[]
@@ -112,37 +108,84 @@ const pagedGroups = computed(() => filteredGroups.value.slice((page.value - 1) *
 watch([search, () => props.month, () => props.groups], () => { page.value = 1 })
 function formatCurrency(value: number) { return `$${value.toFixed(2)}` }
 function share(value: number) { return `${(props.totalCommission > 0 ? value / props.totalCommission * 100 : 0).toFixed(1)}%` }
-function sparkline(days: SubAdminCommissionCalendarDay[]) {
+const themeRoot = typeof document !== 'undefined' ? document.documentElement : null
+const dark = ref(themeRoot?.classList.contains('dark') ?? false)
+useMutationObserver(themeRoot, () => { dark.value = themeRoot?.classList.contains('dark') ?? false }, {
+  attributes: true, attributeFilter: ['class']
+})
+const palette = computed(() => trendPalette(props.metric, dark.value))
+const dates = computed(() => {
   const count = props.endDate.startsWith(`${props.month}-`) ? Number(props.endDate.slice(8, 10)) : 0
-  const valuesByDate = new Map(days.map(day => [day.date, props.metric === 'actual' ? day.actual_cost : day.commission_amount]))
-  const values = Array.from({ length: count }, (_, index) => valuesByDate.get(`${props.month}-${String(index + 1).padStart(2, '0')}`) ?? 0)
-  const max = Math.max(0, ...values)
-  return values.map((value, index) => `${2 + index / Math.max(1, count - 1) * 236},${max > 0 ? 44 - value / max * 40 : 44}`).join(' ')
-}
+  return Array.from({ length: count }, (_, index) => `${props.month}-${String(index + 1).padStart(2, '0')}`)
+})
+const panels = computed(() => {
+  const labels = dates.value.map(date => date.slice(5))
+  return pagedGroups.value.map(group => {
+    const byDate = new Map(group.days.map(day => [day.date, props.metric === 'actual' ? day.actual_cost : day.commission_amount]))
+    return {
+      ...group,
+      chart: {
+        labels,
+        datasets: [{
+          label: metricLabel.value,
+          data: dates.value.map(date => byDate.get(date) ?? 0),
+          borderColor: palette.value.line, backgroundColor: palette.value.fill,
+          borderWidth: 2, fill: true, pointRadius: labels.length === 1 ? 2 : 0, pointHoverRadius: 3
+        }]
+      }
+    }
+  })
+})
+const chartOptions = computed<ChartOptions<'line'>>(() => {
+  const ticks = { color: palette.value.text, font: { size: 10 }, maxRotation: 0 }
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: 'index', intersect: false },
+    scales: {
+      x: { grid: { display: false }, border: { display: false }, ticks: { ...ticks, maxTicksLimit: 4 } },
+      y: { beginAtZero: true, grid: { color: palette.value.grid, drawTicks: false }, border: { display: false },
+        ticks: { ...ticks, maxTicksLimit: 4, padding: 4 } }
+    },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        displayColors: false,
+        callbacks: {
+          title: items => dates.value[items[0]?.dataIndex] ?? '',
+          label: item => `${metricLabel.value} ${formatCurrency(item.parsed.y ?? 0)}`
+        }
+      }
+    }
+  }
+})
 </script>
 
 <style scoped>
 .commission-groups { container-type: inline-size; }
-.commission-group-head { display: none; }
-.group-ledger { border-top: 1px solid var(--workspace-divider); }
-.commission-group-name { grid-column: 1 / 3; grid-row: 1; }
-.commission-group-trend { grid-column: 3; grid-row: 1; justify-content: flex-end; }
-.commission-group-trend .commission-group-field-label { display: none; }
-.group-spark { width: 100%; max-width: 10rem; height: 1.65rem; }
-.commission-group-row {
-  width: 100%;
-  border-bottom: 1px solid var(--workspace-divider);
-  font-variant-numeric: tabular-nums;
+.group-chart-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+@container (min-width: 550px) { .group-chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 865px) { .group-chart-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.group-chart-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--monitor-rule);
+  border-radius: 6px;
+  background: var(--monitor-surface);
 }
-.commission-group-row:hover { background: var(--workspace-hover); }
-.commission-group-row:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
-.commission-group-selected { background: var(--workspace-tint, rgb(59 130 246 / 5%)); box-shadow: inset 2px 0 var(--workspace-focus); }
-@container (min-width: 600px) {
-  .commission-group-grid { column-gap: 1rem; grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, .65fr) minmax(0, 1fr); }
-  .commission-group-head { display: grid; }
-  .commission-group-head span:last-child { text-align: right; }
-  .commission-group-name, .commission-group-trend { grid-column: auto; grid-row: auto; }
-  .commission-group-number { text-align: right; }
-  .commission-group-field-label { display: none; }
-}
+.group-chart-panel.selected { border-color: var(--metric); }
+.group-heading { text-align: start; padding: .8rem 1rem .4rem; width: 100%; }
+.group-heading:hover, .group-heading:focus-visible { background: var(--workspace-hover); }
+.group-heading:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: -2px; }
+.group-heading-line { display: flex; align-items: baseline; gap: .5rem; }
+.group-heading-line strong { font-size: .9rem; overflow-wrap: anywhere; }
+.group-heading-line small { color: var(--workspace-muted); font: .68rem var(--mono); }
+.group-heading-line svg { align-self: center; margin-inline-start: auto; flex: none; color: var(--workspace-muted); }
+.group-readings { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .4rem 1rem; margin-top: .8rem; }
+.group-readings small, .group-footer { display: block; color: var(--workspace-muted); font-size: .7rem; }
+.group-readings b { display: block; margin-top: .2rem; font: 500 .9rem var(--mono); }
+.group-readings .primary-reading b { font-size: 1.4rem; color: var(--metric); overflow-wrap: anywhere; }
+.group-chart { position: relative; height: 112px; margin: auto .8rem .55rem; }
+.group-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem; border-top: 1px solid var(--workspace-divider); padding: .45rem 1rem; }
+.group-footer strong { color: var(--workspace-ink); font: 500 .75rem var(--mono); overflow-wrap: anywhere; }
 </style>
