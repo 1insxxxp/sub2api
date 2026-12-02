@@ -695,6 +695,37 @@ curl -fsS -X POST "${BASE}/api/v1/admin/settings/public-gateway-errors/preview" 
 - 经用户确认后，先在服务器备份相关记录，再用受控事务更新 `usage_logs.compensated_cost`，并在原有手动加款流水备注中关联使用记录。保留原始扣费和 Token；不再次增加余额、不重复创建加款流水或空回申请、不虚记 API Key 额度退款。并发防护沿用用户日级事务建议锁及记录锁，遇到身份、金额、既有补偿不一致则整体回滚。
 - 按实际到账金额登记，不能把舍入后的加款虚记成精确全额；同一笔加款覆盖多条使用记录时记录分摊方式。无既有申请且 `compensated_cost > 0` 的记录会被空回列表排除，提交判定为 `already_compensated`；管理员仍能查阅原始加款和登记备注。
 
+### 分组账号汇总与渠道定价（2026-12-02）
+
+- `GET /api/v1/admin/groups/all?include_inactive=true` 同时读取启用和停用分组，默认仅返回启用分组。操作前核对目标名称、ID、平台及状态。
+- `GET /api/v1/admin/accounts?group=${GROUP_ID}&page=1&page_size=100&lite=true` 按分组查询账号，筛选参数为 `group`，返回 `items` 和 `total`，按总数读取全部分页。账号响应包含敏感凭据，运维输出仅选取 ID、名称、平台、状态与关联分组等必要字段。
+- `PUT /api/v1/admin/groups/:id` 接受 `copy_accounts_from_group_ids: number[]`，取来源账号并集，清空目标原有关联后重新绑定。原来源关联继续保留，同一账号 ID 共用凭据、限额及调度状态。目标已有额外账号时，改用账号更新接口合并 `group_ids`，避免覆盖这些关联。
+- 普通目标分组只能复制同平台来源，`platform: "composite"` 支持汇总多平台。`key_display_category: "gemini"` 可保留 Gemini 展示分类。操作前核对现有模型限制、定价和路由，按用户要求处理启停状态。
+- `GET /api/v1/admin/channels?page=1&page_size=100`、`GET /api/v1/admin/channels/:id` 读取渠道及其 `group_ids`、`model_pricing`、`model_mapping`、`billing_model_source` 和功能设置。单个分组只能关联一个渠道，同名渠道创建会被拒绝。
+- `POST /api/v1/admin/channels` 创建渠道，必填 `name`，可传 `description`、`group_ids`、`model_pricing`、`model_mapping`、`billing_model_source`、`restrict_models`、`features_config`、`apply_pricing_to_account_stats`、`account_stats_pricing_rules`。`PUT /api/v1/admin/channels/:id` 更新渠道，传入 `group_ids` 或 `model_pricing` 时整体替换对应集合，须先合并完整配置。
+- `model_pricing` 每条包含具体 `platform`、`models`、`billing_mode` 及对应价格。按次使用 `billing_mode: "per_request"` 和美元单价 `per_request_price`，`price_multiplier` 默认 1。复制时保留原有单价、分段、时段和附加倍率，省略原记录及区间的数据库 ID。混合分组的定价按请求解析出的实际平台匹配。
+- `GET /api/v1/admin/groups/:id/composite-routes` 查看混合分组路由。`POST` 同路径创建路由，接受 `public_model`、`match_type: "exact"|"prefix"`、`target_platform`、`upstream_model`、`endpoint`、`priority`、`enabled`、`notes`。`upstream_model` 留空时由账号原有映射处理。`POST .../composite-routes/preview` 接受 `model` 和 `endpoint`，可验证目标协议而无需发起模型生成请求。
+- 写操作前在服务器受限目录备份目标、来源、账号关联及渠道配置。操作后回读账号并集、来源关联、调度状态、模型映射和逐条定价，核对重复提交情况。
+
+以下示例沿用本节认证变量，JSON 文件填入经核对的完整配置。
+
+```bash
+curl -fsS "${BASE}/api/v1/admin/accounts?group=${GROUP_ID}&page=1&page_size=100&lite=true" \
+  -H "x-api-key: ${KEY}"
+curl -fsS -X PUT "${BASE}/api/v1/admin/groups/${GROUP_ID}" \
+  -H "x-api-key: ${KEY}" -H 'Content-Type: application/json' \
+  --data-binary @group-account-copy.json
+curl -fsS -X POST "${BASE}/api/v1/admin/channels" \
+  -H "x-api-key: ${KEY}" -H 'Content-Type: application/json' \
+  --data-binary @channel-create.json
+curl -fsS -X POST "${BASE}/api/v1/admin/groups/${GROUP_ID}/composite-routes" \
+  -H "x-api-key: ${KEY}" -H 'Content-Type: application/json' \
+  --data-binary @composite-route-create.json
+curl -fsS -X POST "${BASE}/api/v1/admin/groups/${GROUP_ID}/composite-routes/preview" \
+  -H "x-api-key: ${KEY}" -H 'Content-Type: application/json' \
+  --data-binary @composite-route-preview.json
+```
+
 ### 模型来源优先路由（2026-11-11）
 
 - `GET /api/v1/admin/groups/:id` 读取分组现有配置，`PUT /api/v1/admin/groups/:id` 接受 `model_routing_enabled: boolean` 和 `model_routing: { [公开模型名]: number[] }`。当前在 Anthropic/OpenAI 调度中生效。按原路由表合并更新，列表中的账号优先参与选择，仍执行账号状态、模型支持、并发、配额和盈利校验，路由账号不可用时沿用调度器的后续选择。
