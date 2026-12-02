@@ -58,6 +58,8 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
       INSERT INTO checkin_browser_claims (user_id,browser_hash,checkin_date) VALUES (1,repeat('a',64),'2026-11-26');
       INSERT INTO checkin_browser_reviews (user_id,browser_hash,checkin_date,status) VALUES (2,repeat('a',64),'2026-11-26','pending');`)
 	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO account_risk_events(user_id,event_type,ip_address) SELECT u,'login',ip FROM (VALUES(1),(2)) users(u) CROSS JOIN (VALUES('8.8.8.8'),('1.1.1.1')) ips(ip)`)
+	require.NoError(t, err)
 	svc := NewCheckinService(dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db))), nil, nil)
 	_, err = db.Exec(`INSERT INTO account_registration_cooldowns VALUES ('192.0.2.2', NOW()-INTERVAL '1 hour');
         INSERT INTO account_registration_captcha VALUES ('192.0.2.2','test','x',NOW()-INTERVAL '1 hour');
@@ -77,6 +79,8 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
 	require.Equal(t, "second@example.org", pair.RelatedEmail)
 	require.Equal(t, pair.UserEmail, pair.InviterEmail)
 	require.True(t, pair.HighRisk)
+	require.Equal(t, 7, pair.IndicatorCount)
+	require.Len(t, pair.SharedIPs, 5)
 	require.ElementsMatch(t, []string{"browser", "invitation", "registration_ip", "login_ip", "checkin_ip", "payment_ip", "usage_ip"}, pair.Reasons)
 	require.EqualValues(t, 1, pair.CheckinCount)
 	require.Equal(t, 5.0, pair.RewardAmount)
@@ -138,6 +142,42 @@ func TestAccountRiskAssociationEvidence(t *testing.T) {
 	_, total, err = svc.ListRiskAssociations(ctx, 1, 20, RiskAssociationFilters{StartDate: "2000-01-01", EndDate: "2000-01-02"})
 	require.NoError(t, err)
 	require.Zero(t, total)
+
+	t.Run("six recent shared IPs appear in relevant high risk", func(t *testing.T) {
+		_, err := db.Exec(`INSERT INTO users(id,email,registration_ip) VALUES(4000,'recent-a@example.org',''),(4001,'recent-b@example.org','');
+   INSERT INTO account_risk_events(user_id,event_type,ip_address) SELECT u,'login',ip FROM (VALUES(4000),(4001)) users(u)
+   CROSS JOIN (VALUES('8.8.8.8'),('8.8.4.4'),('1.1.1.1'),('1.0.0.1'),('9.9.9.9'),('208.67.222.222')) ips(ip)`)
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			_, _ = db.Exec(`DELETE FROM account_risk_events WHERE user_id IN (4000,4001); DELETE FROM users WHERE id IN (4000,4001)`)
+		})
+		rows, total, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{FocusEmail: "recent-a@example.org", Search: "recent-b@", HighRisk: "true"})
+		require.NoError(t, err)
+		require.EqualValues(t, 1, total)
+		require.Len(t, rows, 1)
+		require.Equal(t, 6, rows[0].IndicatorCount)
+		require.True(t, rows[0].HighRisk)
+	})
+
+	t.Run("large inviter groups remain focused", func(t *testing.T) {
+		_, err := db.Exec(`INSERT INTO users(id,email,registration_ip) SELECT n,'invite-' || n || '@example.org','' FROM generate_series(2000,3499) n;
+   INSERT INTO user_affiliates(user_id,inviter_id) SELECT n,4 FROM generate_series(2000,3499) n`)
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			_, _ = db.Exec(`DELETE FROM user_affiliates WHERE user_id BETWEEN 2000 AND 3499; DELETE FROM users WHERE id BETWEEN 2000 AND 3499`)
+		})
+		rows, total, err := svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{})
+		require.NoError(t, err)
+		require.EqualValues(t, 1501, total)
+		require.Len(t, rows, 10)
+		rows, total, err = svc.ListRiskAssociations(ctx, 1, 10, RiskAssociationFilters{FocusEmail: "invite-2000@example.org", Reason: "common_inviter"})
+		require.NoError(t, err)
+		require.EqualValues(t, 1499, total)
+		for _, row := range rows {
+			require.Equal(t, 1, row.IndicatorCount)
+			require.Equal(t, []string{"common_inviter"}, row.Reasons)
+		}
+	})
 
 	t.Run("shared proxy remains pageable", func(t *testing.T) {
 		_, err := db.Exec(`INSERT INTO users(id,email,registration_ip,last_login_ip,last_login_at,created_at)

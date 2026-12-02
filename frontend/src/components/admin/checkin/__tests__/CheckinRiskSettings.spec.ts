@@ -17,7 +17,7 @@ const settings = {
   checkin_mode: 'enforce', registration_mode: 'enforce', window_minutes: 5,
   registration_identity_limit_enabled: true,
   challenge_count: 3, cooldown_count: 6, cooldown_minutes: 15,
-  association_threshold: 2, association_require_browser: true,
+  association_threshold: 6, association_require_browser: false,
 }
 const submit = '[data-test="risk-settings-form"]'
 const mountSettings = async () => {
@@ -50,7 +50,7 @@ describe('single check-in protection switch', () => {
       const wrapper = await mountSettings()
       expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe(checked)
       expect(wrapper.get('[role="switch"]').attributes('aria-label')).toBe('admin.checkinRisk.checkinProtection')
-      expect(wrapper.find('input[name="association_threshold"]').exists()).toBe(false)
+      expect(wrapper.find('input[name="association_threshold"]').exists()).toBe(true)
       expect(wrapper.find('input[name="association_require_browser"]').exists()).toBe(false)
       expect(wrapper.findAllComponents(Select)).toHaveLength(1)
       expect(saveConfig).not.toHaveBeenCalled()
@@ -63,7 +63,7 @@ describe('single check-in protection switch', () => {
     await wrapper.get('[role="switch"]').trigger('click')
     await wrapper.get(submit).trigger('submit')
     await flushPromises()
-    expect(saveConfig).toHaveBeenCalledWith(settings)
+    expect(saveConfig).toHaveBeenCalledWith({ ...settings, association_threshold: 1 })
     expect(showSuccess).toHaveBeenCalledWith('admin.checkinRisk.saved')
   })
 
@@ -78,7 +78,7 @@ describe('single check-in protection switch', () => {
     config.mockResolvedValue({ ...settings, checkin_mode: 'strict', association_threshold: 3, association_require_browser: false })
     const wrapper = await mountSettings()
     await wrapper.get(submit).trigger('submit')
-    expect(saveConfig).toHaveBeenCalledWith(settings)
+    expect(saveConfig).toHaveBeenCalledWith({ ...settings, association_threshold: 3 })
   })
 
   it('retains independent registration controls and validation', async () => {

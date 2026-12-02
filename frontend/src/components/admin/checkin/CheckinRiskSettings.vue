@@ -26,6 +26,11 @@
           <Select v-model="settings.registration_mode" :options="modeOptions" :aria-label="tr('registration_mode')" :searchable="false" :disabled="saving" />
           <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">{{ tr('registration_modeHint') }}</span>
         </label>
+        <label>
+          <span class="input-label">{{ tr('association_threshold') }}</span>
+          <input v-model.number="settings.association_threshold" name="association_threshold" required type="number" min="1" max="100" step="1" class="input" />
+          <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">{{ tr('association_thresholdHint') }}</span>
+        </label>
         <label v-for="field in numberFields" :key="field.key">
           <span class="input-label">{{ tr(field.key) }}</span>
           <input v-model.number="settings[field.key]" :name="field.key" required type="number" min="1" :max="field.max" step="1" class="input" />
@@ -77,8 +82,8 @@ function applyConfig(config: RiskConfig) {
   settings.value = {
     ...editable,
     registration_identity_limit_enabled: editable.registration_identity_limit_enabled ?? true,
-    association_threshold: editable.association_threshold ?? 2,
-    association_require_browser: editable.association_require_browser ?? true,
+    association_threshold: editable.association_threshold ?? 6,
+    association_require_browser: false,
   }
   if (registration_hits_today) hits.value = registration_hits_today
 }
@@ -97,13 +102,17 @@ async function load() {
 
 async function save() {
   if (!settings.value || saving.value || settings.value.cooldown_count <= settings.value.challenge_count) return
+  if (!Number.isInteger(settings.value.association_threshold) || settings.value.association_threshold < 1 || settings.value.association_threshold > 100) {
+    app.showError(tr('associationThresholdError'))
+    return
+  }
   saving.value = true
   try {
     applyConfig(await checkinRisk.saveConfig({
       ...settings.value,
       checkin_mode: checkinEnabled.value ? 'enforce' : 'observe',
-      association_threshold: 2,
-      association_require_browser: true,
+      association_threshold: settings.value.association_threshold,
+      association_require_browser: false,
     }))
     app.showSuccess(tr('saved'))
   } catch (e) {

@@ -386,7 +386,7 @@ describe('check-in risk management', () => {
     await wrapper.get('[role="switch"]').trigger('click')
     await wrapper.get('[data-test="risk-settings-form"]').trigger('submit')
     await flushPromises()
-    expect(saveConfig).toHaveBeenCalledWith({ ...settings, checkin_mode: 'enforce' })
+    expect(saveConfig).toHaveBeenCalledWith({ ...settings, checkin_mode: 'enforce', association_require_browser: false })
   })
   it('replaces legacy strict mode with the single policy without changing registration', async () => {
     config.mockResolvedValue({ ...settings, checkin_mode: 'strict', association_threshold: 1, association_require_browser: false })
@@ -401,6 +401,6 @@ describe('check-in risk management', () => {
     expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('true')
     await wrapper.get('[data-test="risk-settings-form"]').trigger('submit')
     await flushPromises()
-    expect(saveConfig).toHaveBeenCalledWith({ ...settings, checkin_mode: 'enforce' })
+    expect(saveConfig).toHaveBeenCalledWith({ ...settings, checkin_mode: 'enforce', association_threshold: 1, association_require_browser: false })
   })
 })

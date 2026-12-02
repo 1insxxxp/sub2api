@@ -78,7 +78,12 @@
           <template #cell-created_at="{ value }">{{ formatDateTime(value) || value }}</template>
           <template #cell-signals="{ row }">
             <strong v-if="row.high_risk" class="block text-amber-700 dark:text-amber-300">{{ tr('highRisk') }}</strong>
+            <span v-if="row.indicator_count !== undefined" class="block">{{ tr('indicatorCount', { count: row.indicator_count }) }}</span>
             <span>{{ signalNames(row.reasons) }}</span>
+            <details v-if="row.shared_ips?.length" class="mt-1 text-xs">
+              <summary class="cursor-pointer">{{ tr('sharedIPs') }} · {{ row.shared_ips.length }}</summary>
+              <div v-for="ip in row.shared_ips" :key="ip" class="break-all">{{ ip }}</div>
+            </details>
             <details v-if="row.evidence?.length" class="mt-1 text-xs">
               <summary class="cursor-pointer">{{ tr('evidence') }}</summary>
               <dl class="space-y-1 pt-1">

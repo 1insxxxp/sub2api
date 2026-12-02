@@ -39,14 +39,14 @@ func (cfg AccountRiskConfig) validate() error {
 		cfg.WindowMinutes < 1 || cfg.WindowMinutes > 1440 ||
 		cfg.ChallengeCount < 1 || cfg.CooldownCount <= cfg.ChallengeCount || cfg.CooldownCount > 10000 ||
 		cfg.CooldownMinutes < 1 || cfg.CooldownMinutes > 10080 ||
-		cfg.AssociationThreshold < 1 || cfg.AssociationThreshold > 3 {
+		cfg.AssociationThreshold < 1 || cfg.AssociationThreshold > 100 {
 		return infraerrors.BadRequest("ACCOUNT_RISK_CONFIG_INVALID", "invalid account risk settings")
 	}
 	return nil
 }
 
 func defaultAccountRiskConfig() AccountRiskConfig {
-	return AccountRiskConfig{CheckinMode: "observe", RegistrationMode: "observe", RegistrationIdentityLimitEnabled: true, WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15, AssociationThreshold: 2, AssociationRequireBrowser: true}
+	return AccountRiskConfig{CheckinMode: "observe", RegistrationMode: "observe", RegistrationIdentityLimitEnabled: true, WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15, AssociationThreshold: 6, AssociationRequireBrowser: false}
 }
 
 func accountRiskConfigKeys() []string {
