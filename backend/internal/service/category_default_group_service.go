@@ -53,7 +53,7 @@ func (s *CategoryDefaultGroupService) Candidates(ctx context.Context, category s
 		models, err := categoryDefaultSourceModels(source)
 		candidate := CategoryDefaultSourceCandidate{Group: source.Group, Models: []string{}, ModelsCount: len(models)}
 		if err != nil {
-			candidate.InvalidReason = "请先为来源分组配置有限、明确的模型清单"
+			candidate.InvalidReason = ErrCategoryDefaultUnboundedSource.Message
 		}
 		for _, model := range models {
 			candidate.Models = append(candidate.Models, model.PublicModel)

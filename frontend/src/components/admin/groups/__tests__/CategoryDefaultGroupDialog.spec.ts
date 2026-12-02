@@ -81,15 +81,44 @@ describe('CategoryDefaultGroupDialog', () => {
   })
 
   it('requires a fresh preview after a publication conflict', async () => {
-    vi.mocked(categoryDefaultGroupsAPI.apply).mockRejectedValue({ response: { status: 409, data: { message: 'Configuration changed' } } })
+    vi.mocked(categoryDefaultGroupsAPI.apply).mockRejectedValue({ response: { status: 409, data: { reason: 'CATEGORY_DEFAULT_STALE_PREVIEW', message: 'Configuration changed' } } })
     const wrapper = mountDialog()
     await flushPromises()
     await wrapper.get('[data-testid="category-default-preview"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-testid="category-default-publish"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toContain('Configuration changed')
+    expect(wrapper.get('[role="alert"]').text()).toBe('categoryDefaults.errors.stalePreview')
     expect(wrapper.get('[data-testid="category-default-publish"]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['CATEGORY_DEFAULT_NOT_FOUND', 'notFound'],
+    ['CATEGORY_DEFAULT_INVALID_CATEGORY', 'invalidCategory'],
+    ['CATEGORY_DEFAULT_INVALID_SOURCE', 'invalidSource'],
+    ['CATEGORY_DEFAULT_UNBOUNDED_SOURCE', 'unboundedSource'],
+    ['CATEGORY_DEFAULT_MODEL_CONFLICT', 'modelConflict'],
+    ['CATEGORY_DEFAULT_STALE_PREVIEW', 'stalePreview'],
+    ['CATEGORY_DEFAULT_PENDING_SYNC', 'pendingSync'],
+    ['CATEGORY_DEFAULT_MODEL_NOT_ALLOWED', 'modelNotAllowed'],
+    ['CATEGORY_DEFAULT_SOURCE_UNAVAILABLE', 'sourceUnavailable'],
+    ['CATEGORY_DEFAULT_ENDPOINT_UNSUPPORTED', 'endpointUnsupported'],
+  ])('localizes normalized API errors for %s', async (reason, key) => {
+    vi.mocked(categoryDefaultGroupsAPI.preview).mockRejectedValue({ status: 400, reason, message: 'English server error' })
+    const wrapper = mountDialog()
+    await flushPromises()
+    await wrapper.get('[data-testid="category-default-preview"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe(`categoryDefaults.errors.${key}`)
+    wrapper.unmount()
+  })
+
+  it('uses a localized fallback for unrecognized and network errors', async () => {
+    vi.mocked(categoryDefaultGroupsAPI.list).mockRejectedValue({ status: 0, code: 'ERR_NETWORK', message: 'Network error. Please check your connection.' })
+    const wrapper = mountDialog()
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe('categoryDefaults.loadFailed')
     wrapper.unmount()
   })
 
