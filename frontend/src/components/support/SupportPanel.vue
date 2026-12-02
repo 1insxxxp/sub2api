@@ -2,17 +2,20 @@
     <div class="support-panel" :class="{ 'support-panel-compact': compact }">
       <section class="trial-section" :aria-label="t('onsiteSupport.trial')" :aria-busy="loading || claiming">
         <div class="trial-heading">
-          <div class="min-w-0">
-            <h3 class="trial-label">{{ t('onsiteSupport.trial') }}</h3>
-            <span v-if="status" data-test="trial-amount" class="trial-amount">
-              ${{ (status.application?.amount ?? status.amount).toFixed(2) }}
-            </span>
+          <div class="trial-summary">
+            <span class="trial-gift" aria-hidden="true"><Icon name="gift" size="md" /></span>
+            <div class="trial-identity">
+              <h3 class="trial-label">{{ t('onsiteSupport.trial') }}</h3>
+              <span v-if="status" data-test="trial-amount" class="trial-amount">
+                ${{ (status.application?.amount ?? status.amount).toFixed(2) }}
+              </span>
+            </div>
           </div>
           <button
             v-if="!status?.application && (!status || status.enabled)"
             data-test="trial-claim"
             type="button"
-            class="btn btn-primary min-h-11 gap-2"
+            class="support-action trial-claim"
             :disabled="!initialized || loading || claiming"
             @click="claim"
           >
@@ -22,18 +25,20 @@
           <button
             v-else
             type="button"
-            class="btn btn-secondary workspace-icon-button min-h-11"
+            class="support-icon-button trial-refresh"
             :title="t('onsiteSupport.refresh')"
             :aria-label="t('onsiteSupport.refresh')"
             :disabled="loading || claiming"
             @click="loadStatus"
           >
-            <Icon name="refresh" size="sm" />
+            <Icon name="refresh" size="sm" :class="{ 'refresh-spinning': loading }" />
           </button>
         </div>
         <div v-if="status?.application" class="trial-result" aria-live="polite">
-          <span class="trial-state" :class="`trial-state-${status.application.status}`">{{ t(`onsiteSupport.status.${status.application.status}`) }}</span>
-          <p>{{ t(`onsiteSupport.${status.application.status}Hint`) }}</p>
+          <div class="trial-status-line">
+            <span class="trial-state" :class="`trial-state-${status.application.status}`">{{ t(`onsiteSupport.status.${status.application.status}`) }}</span>
+            <p>{{ t(`onsiteSupport.${status.application.status}Hint`) }}</p>
+          </div>
           <p v-if="status.application.review_reason" class="whitespace-pre-wrap break-words">{{ t('onsiteSupport.reason') }} · {{ status.application.review_reason }}</p>
           <details class="trial-details">
             <summary>{{ t('onsiteSupport.applicationDetails') }}</summary>
@@ -46,7 +51,7 @@
         <p v-else-if="loading" role="status" class="support-muted text-sm">{{ t('onsiteSupport.loading') }}</p>
         <p v-if="statusError" role="alert" class="support-error">
           {{ t(statusError) }}
-          <button type="button" class="min-h-11 px-2 underline underline-offset-4" :disabled="loading || claiming" @click="loadStatus">
+          <button type="button" class="support-retry" :disabled="loading || claiming" @click="loadStatus">
             {{ t('onsiteSupport.retry') }}
           </button>
         </p>
@@ -55,23 +60,40 @@
       <section class="support-chat" :aria-label="chatTitle">
         <div ref="transcript" role="log" aria-live="polite" :aria-label="chatTitle" class="chat-transcript">
           <div v-if="!messages.length && !sending" class="chat-welcome">
-            <p class="chat-speaker">{{ chatTitle }}</p>
-            <p class="chat-content">{{ t('onsiteSupport.emptyChat') }}</p>
+            <span class="chat-welcome-mascot" aria-hidden="true">
+              <SupportYolk motion="free" side="right" :pressed="false" />
+            </span>
+            <div>
+              <p class="chat-speaker">{{ chatTitle }}</p>
+              <p class="chat-content">{{ t('onsiteSupport.emptyChat') }}</p>
+            </div>
           </div>
           <article v-for="(message, index) in messages" :key="index" class="chat-message" :class="{ 'chat-message-user': message.role === 'user' }">
-            <p class="chat-speaker">{{ t(message.role === 'user' ? 'onsiteSupport.you' : message.mode === 'ai' ? 'onsiteSupport.ai' : 'onsiteSupport.faq') }}</p>
-            <p class="chat-content">{{ message.content }}</p>
+            <span v-if="message.role !== 'user'" class="chat-avatar" aria-hidden="true">
+              <SupportYolk motion="free" side="right" :pressed="false" />
+            </span>
+            <div class="chat-message-body">
+              <p class="chat-speaker">{{ t(message.role === 'user' ? 'onsiteSupport.you' : message.mode === 'ai' ? 'onsiteSupport.ai' : 'onsiteSupport.faq') }}</p>
+              <p class="chat-content">{{ message.content }}</p>
+            </div>
           </article>
           <template v-if="sending">
             <article class="chat-message chat-message-user">
-              <p class="chat-speaker">{{ t('onsiteSupport.you') }}</p>
-              <p class="chat-content">{{ outgoing }}</p>
+              <div class="chat-message-body">
+                <p class="chat-speaker">{{ t('onsiteSupport.you') }}</p>
+                <p class="chat-content">{{ outgoing }}</p>
+              </div>
             </article>
             <div role="status" class="chat-typing">
+              <span class="chat-avatar" aria-hidden="true">
+                <SupportYolk motion="free" side="right" :pressed="false" />
+              </span>
               <span class="sr-only">{{ t('onsiteSupport.replying') }}</span>
-              <span aria-hidden="true" class="typing-dot" />
-              <span aria-hidden="true" class="typing-dot" />
-              <span aria-hidden="true" class="typing-dot" />
+              <span class="typing-bubble" aria-hidden="true">
+                <span class="typing-dot" />
+                <span class="typing-dot" />
+                <span class="typing-dot" />
+              </span>
             </div>
           </template>
         </div>
@@ -92,7 +114,7 @@
             ref="composer"
             v-model="draft"
             data-test="support-message"
-            class="input min-w-0 text-sm"
+            class="chat-input"
             rows="2"
             maxlength="2000"
             :aria-label="t('onsiteSupport.message')"
@@ -102,7 +124,7 @@
           />
           <button
             type="submit"
-            class="btn btn-primary workspace-icon-button min-h-11"
+            class="support-action support-icon-button chat-send"
             :title="t('onsiteSupport.send')"
             :aria-label="t('onsiteSupport.send')"
             :disabled="sending || !draft.trim()"
@@ -118,6 +140,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import SupportYolk from './SupportYolk.vue'
 import { useAuthStore } from '@/stores/auth'
 import { getStatus, claimTrial, chat, type SupportMessage, type SupportStatus } from '@/api/support'
 import { formatDateTime } from '@/utils/format'
@@ -311,22 +334,83 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.support-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; color: var(--workspace-ink); }
+.support-panel {
+  --support-accent: #ffce58;
+  --support-accent-hover: #ffc23d;
+  --support-accent-ink: #62420d;
+  --support-tint: #fff6db;
+  --support-tint-border: #efdfb3;
+  --support-focus: #b98017;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--workspace-ink);
+  background: var(--workspace-solid);
+}
+.dark .support-panel {
+  --support-accent: #e9b94b;
+  --support-accent-hover: #f4c45b;
+  --support-accent-ink: #f2d99d;
+  --support-tint: #353126;
+  --support-tint-border: #5b5033;
+  --support-focus: #e9b94b;
+}
 .support-panel-compact { overflow-y: auto; overscroll-behavior: contain; }
 .support-panel-compact .trial-section { max-height: none; overflow: visible; }
 .support-panel-compact .support-chat { flex: 1 0 12rem; overflow: visible; }
-.trial-section { flex-shrink: 0; max-height: 38%; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 1rem; border-bottom: 1px solid var(--workspace-divider); background: var(--workspace-hover); }
-.trial-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.trial-heading > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5rem; }
-.trial-heading .btn { min-height: 2.75rem; padding: 0.5rem 0.75rem; font-size: 0.8125rem; }
-.trial-label { font-size: 0.8125rem; font-weight: 500; }
+.support-action, .support-icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.support-action {
+  padding: 0.5rem 0.75rem;
+  color: #4b340f;
+  background: var(--support-accent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 40%);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.support-action:hover:not(:disabled) { background: var(--support-accent-hover); }
+.support-icon-button { width: 2.75rem; height: 2.75rem; padding: 0; }
+.support-action:disabled { color: var(--workspace-muted); background: var(--workspace-hover); box-shadow: none; cursor: not-allowed; }
+.support-icon-button:disabled { cursor: not-allowed; }
+.support-action:focus-visible, .support-icon-button:focus-visible, .chat-claim-link:focus-visible, .support-retry:focus-visible, .trial-details summary:focus-visible {
+  outline: 2px solid var(--support-focus);
+  outline-offset: 2px;
+}
+.trial-section {
+  flex-shrink: 0;
+  max-height: 38%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--workspace-divider);
+  scrollbar-width: thin;
+}
+.trial-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.trial-summary { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
+.trial-gift { display: grid; flex-shrink: 0; place-items: center; width: 2rem; height: 2rem; border-radius: 8px; color: var(--support-accent-ink); background: var(--support-tint); }
+.trial-identity { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 0.5rem; min-width: 0; }
+.trial-label { font-size: 0.8125rem; font-weight: 500; overflow-wrap: anywhere; }
 .trial-amount { font-size: 1rem; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
-.trial-result { display: grid; gap: 0.375rem; margin-top: 0.375rem; font-size: 0.8125rem; }
-.trial-section > .support-muted { margin-top: 0.25rem; font-size: 0.75rem; }
-.trial-details summary { cursor: pointer; width: fit-content; padding-block: 0.5rem; color: var(--workspace-muted); font-size: 0.75rem; }
-.trial-details summary:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
+.trial-refresh { color: var(--workspace-muted); }
+.trial-refresh:hover:not(:disabled) { color: var(--support-accent-ink); background: var(--support-tint); }
+.refresh-spinning { animation: support-refresh 1s linear infinite; }
+.trial-result { display: grid; gap: 0.25rem; margin-top: 0.375rem; font-size: 0.8125rem; line-height: 1.6; }
+.trial-status-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+.trial-status-line > p { color: var(--workspace-muted); overflow-wrap: anywhere; }
+.trial-section > .support-muted { margin-top: 0.375rem; font-size: 0.75rem; line-height: 1.6; }
+.trial-details summary { cursor: pointer; width: fit-content; padding-block: 0.375rem; color: var(--workspace-muted); font-size: 0.75rem; }
 .trial-details p { margin-bottom: 0.25rem; }
-.trial-state { justify-self: start; font-size: 0.75rem; font-weight: 600; }
+.trial-state { flex-shrink: 0; font-size: 0.75rem; font-weight: 600; }
 .trial-state-pending { color: #a16207; }
 .trial-state-granted { color: #15803d; }
 .trial-state-rejected { color: #b91c1c; }
@@ -335,27 +419,60 @@ onBeforeUnmount(() => {
 .dark .trial-state-rejected { color: #fca5a5; }
 .trial-date, .support-muted, .chat-speaker { color: var(--workspace-muted); }
 .trial-date { font-size: 0.75rem; }
-.support-error { color: #b91c1c; font-size: 0.875rem; overflow-wrap: anywhere; }
+.support-error { margin-top: 0.375rem; color: #b91c1c; font-size: 0.8125rem; line-height: 1.6; overflow-wrap: anywhere; }
 .dark .support-error { color: #fca5a5; }
+.support-retry { min-height: 2.75rem; margin-inline-start: 0.25rem; text-decoration: underline; text-underline-offset: 3px; }
 .support-chat { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
-.chat-transcript { display: flex; flex: 1; flex-direction: column; gap: 1.25rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem; scrollbar-width: thin; }
-.chat-welcome { margin-block: 0.25rem; }
-.chat-message { max-width: 90%; min-width: 0; align-self: flex-start; }
-.chat-message-user { align-self: flex-end; padding: 0.625rem 0.875rem; border: 1px solid var(--workspace-divider); border-radius: 8px; background: var(--workspace-hover); }
+.chat-transcript { display: flex; flex: 1; flex-direction: column; gap: 1rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem; scrollbar-width: thin; }
+.chat-welcome { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; min-height: 10rem; padding-block: 1rem; text-align: center; }
+.chat-welcome-mascot { display: grid; place-items: center; width: 4.5rem; height: 3.75rem; }
+.chat-welcome-mascot :deep(.mascot) { transform: scale(1.4); }
+.chat-welcome .chat-speaker { margin-bottom: 0.375rem; color: var(--workspace-ink); font-size: 0.875rem; font-weight: 600; }
+.chat-welcome .chat-content { color: var(--workspace-muted); }
+.chat-message { display: flex; align-items: flex-start; align-self: flex-start; gap: 0.5rem; max-width: 95%; min-width: 0; animation: support-message-in 160ms ease-out; }
+.chat-message-body { min-width: 0; padding: 0.625rem 0.75rem; border: 1px solid var(--workspace-divider); border-radius: 8px; background: var(--workspace-hover); }
+.chat-avatar { display: grid; flex-shrink: 0; place-items: center; width: 1.875rem; height: 2rem; }
+.chat-avatar :deep(.mascot) { transform: scale(.62); }
+.chat-message-user { align-self: flex-end; max-width: 88%; }
+.chat-message-user .chat-message-body { border-color: var(--support-tint-border); background: var(--support-tint); }
+.chat-message-user .chat-speaker { color: var(--support-accent-ink); }
 .chat-speaker { font-size: 0.6875rem; margin-bottom: 0.25rem; }
 .chat-content { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.875rem; line-height: 1.65; }
-.chat-composer { display: flex; flex-shrink: 0; align-items: flex-end; gap: 0.5rem; padding: 0.75rem; border-top: 1px solid var(--workspace-divider); background: var(--workspace-control); }
-.chat-composer textarea { flex: 1; min-height: 2.75rem; max-height: 6rem; resize: none; background: transparent; box-shadow: none; }
-.chat-composer button { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; padding: 0; }
-.chat-claim-link { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding-inline: 1rem; color: rgb(var(--brand-rgb)); font-size: 0.8125rem; }
-.chat-typing { display: flex; align-items: center; gap: 0.3rem; padding-block: 0.5rem; }
-.typing-dot { width: 0.3rem; height: 0.3rem; border-radius: 50%; background: var(--workspace-muted); animation: support-typing 1.2s ease-in-out infinite; }
-.typing-dot:nth-of-type(3) { animation-delay: 0.15s; }
-.typing-dot:nth-of-type(4) { animation-delay: 0.3s; }
+.chat-composer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin: 0.75rem;
+  padding: 0.375rem;
+  border: 1px solid var(--workspace-rule);
+  border-radius: 8px;
+  background: var(--workspace-control);
+  box-shadow: var(--workspace-shadow);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.chat-composer:focus-within { border-color: var(--support-focus); box-shadow: 0 0 0 2px rgb(233 185 75 / 16%); }
+.chat-input { flex: 1; min-width: 0; min-height: 3.75rem; max-height: 6rem; padding: 0.375rem 0.5rem; border: 0; border-radius: 4px; outline: none; color: var(--workspace-ink); background: transparent; box-shadow: none; font-size: 0.875rem; line-height: 1.5; resize: none; }
+.chat-input::placeholder { color: var(--workspace-muted); }
+.chat-input:disabled { cursor: wait; }
+.chat-claim-link { display: inline-flex; align-items: center; align-self: flex-start; gap: 0.5rem; min-height: 2.75rem; margin-inline: 1rem; color: var(--support-accent-ink); font-size: 0.8125rem; }
+.chat-claim-link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.chat-claim-link:disabled { color: var(--workspace-muted); cursor: not-allowed; }
+.chat-typing { display: flex; align-items: flex-start; gap: 0.5rem; }
+.typing-bubble { display: flex; align-items: center; justify-content: center; gap: 0.3rem; min-width: 3.5rem; height: 2.5rem; border: 1px solid var(--workspace-divider); border-radius: 8px; background: var(--workspace-hover); }
+.typing-dot { width: 0.3rem; height: 0.3rem; border-radius: 50%; background: var(--support-accent-ink); animation: support-typing 1.2s ease-in-out infinite; }
+.typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-dot:nth-child(3) { animation-delay: 0.3s; }
+@keyframes support-message-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes support-refresh { to { transform: rotate(360deg); } }
 @keyframes support-typing { 0%, 70%, 100% { opacity: 0.35; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-2px); } }
-@media (prefers-reduced-motion: reduce) { .typing-dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .chat-message, .typing-dot, .refresh-spinning { animation: none; }
+  .support-action, .support-icon-button, .chat-composer { transition: none; }
+}
 @media (max-width: 639px) {
   .chat-message { max-width: 100%; }
-  .chat-composer textarea { font-size: 1rem; }
+  .chat-message-user { max-width: 92%; }
+  .chat-input { font-size: 1rem; }
 }
 </style>
