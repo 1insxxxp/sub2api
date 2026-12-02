@@ -72,21 +72,20 @@ describe('SubAdminCommissionCalendar stale month data', () => {
     vi.setSystemTime(new Date('2026-09-14T12:00:00'))
   })
 
-  it('refreshes the selected month when management settings change', async () => {
+  it('shows the current month without a month selector and refreshes when management settings change', async () => {
     getWorkbenchMonthlyReport.mockResolvedValue({ days: [], groups: [] })
     const wrapper = mount(SubAdminCommissionCalendar, { props: { refreshKey: 0 }, global: { stubs: { SubAdminCommissionTrendChart: TrendChartStub } } })
     mountedWrappers.push(wrapper)
     await flushPromises()
-    await wrapper.get('input[type="month"]').setValue('2026-08')
-    await flushPromises()
-    expect(getWorkbenchMonthlyReport).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('input[type="month"]').exists()).toBe(false)
+    expect(getWorkbenchMonthlyReport).toHaveBeenCalledTimes(1)
     await wrapper.setProps({ refreshKey: 1 })
     await flushPromises()
-    expect(getWorkbenchMonthlyReport).toHaveBeenCalledTimes(3)
-    expect(getWorkbenchMonthlyReport).toHaveBeenLastCalledWith({ month: '2026-08' })
+    expect(getWorkbenchMonthlyReport).toHaveBeenCalledTimes(2)
+    expect(getWorkbenchMonthlyReport).toHaveBeenLastCalledWith({ month: '2026-09' })
   })
 
-  it('clears the previous month data when the next month request fails', async () => {
+  it('clears previous data when a refresh fails', async () => {
     const previousMonthDays: SubAdminCommissionCalendarDay[] = [
       {
         date: '2026-09-03',
@@ -110,23 +109,22 @@ describe('SubAdminCommissionCalendar stale month data', () => {
 
     await flushPromises()
 
-    const monthInput = wrapper.get('input[type="month"]')
     const chart = wrapper.findComponent({ name: 'TrendChartStub' })
     expect(getWorkbenchMonthlyReport).toHaveBeenNthCalledWith(1, { month: '2026-09' })
     expect(wrapper.get('[data-test="commission-calendar-month-summary"]').text()).toContain('$12.00')
     expect(wrapper.get('[data-test="commission-calendar-month-summary"]').text()).toContain('$3.45')
     expect(chart.props('days')).toEqual(previousMonthDays)
 
-    await monthInput.setValue('2026-08')
+    await wrapper.setProps({ refreshKey: 1 })
     await flushPromises()
 
-    expect(getWorkbenchMonthlyReport).toHaveBeenNthCalledWith(2, { month: '2026-08' })
+    expect(getWorkbenchMonthlyReport).toHaveBeenNthCalledWith(2, { month: '2026-09' })
     expect(wrapper.get('[data-test="commission-calendar-month-summary"]').text()).not.toContain('$12.00')
     expect(wrapper.get('[data-test="commission-calendar-month-summary"]').text()).not.toContain('$3.45')
     expect(chart.props('days')).toEqual([])
   })
 
-  it('ignores a late response from an older month request', async () => {
+  it('ignores a late response from an older refresh', async () => {
     const initial = deferred<SubAdminCommissionMonthlyReport>()
     const stale = deferred<SubAdminCommissionMonthlyReport>()
     const latest = deferred<SubAdminCommissionMonthlyReport>()
@@ -164,11 +162,10 @@ describe('SubAdminCommissionCalendar stale month data', () => {
     initial.resolve({ days: [], groups: [] })
     await flushPromises()
 
-    const monthInput = wrapper.get('input[type="month"]')
-    await monthInput.setValue('2026-08')
-    await monthInput.setValue('2026-07')
-    expect(getWorkbenchMonthlyReport).toHaveBeenNthCalledWith(2, { month: '2026-08' })
-    expect(getWorkbenchMonthlyReport).toHaveBeenNthCalledWith(3, { month: '2026-07' })
+    await wrapper.setProps({ refreshKey: 1 })
+    await wrapper.setProps({ refreshKey: 2 })
+    expect(getWorkbenchMonthlyReport).toHaveBeenNthCalledWith(2, { month: '2026-09' })
+    expect(getWorkbenchMonthlyReport).toHaveBeenNthCalledWith(3, { month: '2026-09' })
 
     latest.resolve({ days: latestMonthDays, groups: [{ group_id: 1, group_name: 'Latest group', days: latestMonthDays }] })
     await flushPromises()
