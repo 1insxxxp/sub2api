@@ -14,10 +14,6 @@
         <span v-else class="scope-label">{{ t('adminWorkbench.commission.allGroups') }}</span>
       </div>
       <div class="revenue-tools">
-        <label>
-          <span class="sr-only">{{ t('adminWorkbench.commission.reportMonth') }}</span>
-          <input v-model="month" type="month" class="input month-picker" />
-        </label>
         <div ref="calendarControl" class="calendar-control" @keydown.esc.stop.prevent="closeCalendar" @focusout="handleCalendarFocusOut">
           <button ref="calendarToggle" type="button" data-test="commission-calendar-toggle" class="calendar-toggle" :aria-label="t('adminWorkbench.commission.earningsCalendar')" :title="t('adminWorkbench.commission.earningsCalendar')" :aria-expanded="calendarOpen" :aria-controls="calendarId" @click="calendarOpen = !calendarOpen">
             <Icon name="calendar" size="sm" />
@@ -337,7 +333,6 @@ watch(visibleDayRows, (rows) => {
 .revenue-title h2 { font-size: 1.3rem; font-weight: 650; }
 .scope-label, .scope-toggle { border-left: 1px solid var(--workspace-rule); padding-left: .75rem; font-size: .76rem; color: var(--workspace-muted); overflow-wrap: anywhere; }
 .scope-toggle { color: var(--consumption); min-height: 32px; }
-.month-picker { width: 9.25rem; min-height: 40px; font-variant-numeric: tabular-nums; }
 .revenue-tools :deep(.btn) { min-height: 40px; }
 .trend-band { min-width: 0; padding: 0 1.25rem .25rem; border-block: 1px solid var(--monitor-rule); background: var(--monitor-surface); }
 .month-instruments { display: flex; gap: 2.5rem; border-bottom: 1px solid var(--workspace-divider); }
@@ -386,6 +381,6 @@ watch(visibleDayRows, (rows) => {
   .calendar-control { position: static; }
   .calendar-toggle { width: 44px; height: 44px; }
   .date-popover { left: 0; right: auto; max-width: 100%; }
-  .revenue-tools :deep(.btn), .month-picker { min-height: 44px; }
+  .revenue-tools :deep(.btn) { min-height: 44px; }
 }
 </style>
