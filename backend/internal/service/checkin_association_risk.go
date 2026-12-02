@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	_ "embed"
 	"fmt"
 	"sort"
@@ -16,6 +17,16 @@ import (
 var checkinAssociationSignalsSQL string
 
 type checkinAssociationSignals map[string]map[string]bool
+
+// Both Ent transaction clients and database/sql transactions expose these methods.
+type checkinAssociationQuerier interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+type checkinAssociationTx interface {
+	checkinAssociationQuerier
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
 
 func (s checkinAssociationSignals) add(kind, value string) {
 	if kind == "ip" {
@@ -43,7 +54,7 @@ func meetsCheckinAssociationThreshold(reasons []string, threshold int, requireBr
 	return len(classes) >= threshold && (!requireBrowser || classes["browser"])
 }
 
-func loadCheckinAssociationSignals(ctx context.Context, client *dbent.Client, userID int64, browser CheckinBrowser, now time.Time) (checkinAssociationSignals, error) {
+func loadCheckinAssociationSignals(ctx context.Context, client checkinAssociationQuerier, userID int64, browser CheckinBrowser, now time.Time) (checkinAssociationSignals, error) {
 	rows, err := client.QueryContext(ctx, `WITH eligible AS (SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL),`+checkinAssociationSignalsSQL+` SELECT DISTINCT kind,value FROM signals WHERE value<>''`, userID, now.AddDate(0, 0, -90), now.AddDate(0, 0, -30).Truncate(time.Hour))
 	if err != nil {
 		return nil, err
@@ -77,7 +88,7 @@ func checkinAssociationLockKinds(cfg AccountRiskConfig) map[string]bool {
 	return kinds
 }
 
-func lockCheckinAssociation(ctx context.Context, client *dbent.Client, userID int64, date string, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time) (checkinAssociationSignals, error) {
+func lockCheckinAssociation(ctx context.Context, client checkinAssociationTx, userID int64, date string, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time) (checkinAssociationSignals, error) {
 	signals, err := loadCheckinAssociationSignals(ctx, client, userID, browser, now)
 	if err != nil {
 		return nil, err

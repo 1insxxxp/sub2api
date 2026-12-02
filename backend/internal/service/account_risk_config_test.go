@@ -4,8 +4,12 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 )
 
@@ -70,4 +74,88 @@ func TestAccountRiskStrictModeOnlyAppliesToCheckin(t *testing.T) {
 	require.Equal(t, cfg, stored)
 	cfg.RegistrationMode = "strict"
 	require.Error(t, svc.UpdateAccountRiskConfig(ctx, cfg))
+}
+
+func TestReadAccountRiskConfigWithExecutorUsesTransaction(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		values map[string]string
+	}{
+		{name: "defaults"},
+		{name: "all overrides", values: map[string]string{
+			checkinModeKey: "strict", registrationModeKey: "enforce", registrationIdentityLimitKey: "false",
+			windowMinutesKey: "30", challengeCountKey: "4", cooldownCountKey: "9", cooldownMinutesKey: "60",
+			associationThresholdKey: "3", associationRequireBrowserKey: "false",
+		}},
+		{name: "invalid identity flag", values: map[string]string{registrationIdentityLimitKey: "invalid"}},
+		{name: "invalid browser flag", values: map[string]string{associationRequireBrowserKey: "invalid"}},
+		{name: "invalid number", values: map[string]string{windowMinutesKey: "invalid"}},
+		{name: "invalid mode", values: map[string]string{checkinModeKey: "invalid"}},
+		{name: "invalid threshold", values: map[string]string{associationThresholdKey: "4"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			db, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+			db.SetMaxOpenConns(1)
+			mock.ExpectBegin()
+			tx, err := db.BeginTx(ctx, nil)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = tx.Rollback() })
+			rows := sqlmock.NewRows([]string{"key", "value"})
+			for key, value := range tc.values {
+				rows.AddRow(key, value)
+			}
+			mock.ExpectQuery(`SELECT key,value FROM settings WHERE key=ANY\(\$1::text\[\]\)`).
+				WithArgs(pq.Array(accountRiskConfigKeys())).WillReturnRows(rows).RowsWillBeClosed()
+			mock.ExpectRollback()
+			got, gotErr := ReadAccountRiskConfigWithExecutor(ctx, tx)
+			repo := newCheckinSettingRepoStub()
+			repo.values = tc.values
+			want, wantErr := ReadAccountRiskConfig(ctx, repo)
+			require.Equal(t, want, got)
+			if wantErr == nil {
+				require.NoError(t, gotErr)
+			} else {
+				require.EqualError(t, gotErr, wantErr.Error())
+			}
+			require.NoError(t, tx.Rollback())
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
+func TestReadAccountRiskConfigWithExecutorReadErrors(t *testing.T) {
+	readErr := errors.New("settings read failed")
+	for _, tc := range []struct {
+		name     string
+		rows     *sqlmock.Rows
+		queryErr error
+	}{
+		{name: "query", queryErr: readErr},
+		{name: "iteration", rows: sqlmock.NewRows([]string{"key", "value"}).AddRow(checkinModeKey, "strict").RowError(0, readErr)},
+		{name: "scan", rows: sqlmock.NewRows([]string{"key", "value"}).AddRow(checkinModeKey, nil)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+			query := mock.ExpectQuery(`SELECT key,value FROM settings WHERE key=ANY\(\$1::text\[\]\)`).
+				WithArgs(pq.Array(accountRiskConfigKeys()))
+			if tc.queryErr != nil {
+				query.WillReturnError(tc.queryErr)
+			} else {
+				query.WillReturnRows(tc.rows).RowsWillBeClosed()
+			}
+			cfg, err := ReadAccountRiskConfigWithExecutor(context.Background(), db)
+			require.Error(t, err)
+			if tc.name != "scan" {
+				require.ErrorIs(t, err, readErr)
+			}
+			require.Equal(t, defaultAccountRiskConfig(), cfg)
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
 }

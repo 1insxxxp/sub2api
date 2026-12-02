@@ -962,6 +962,7 @@ var ProviderSet = wire.NewSet(
 	NewAccountAcceptanceExecutor,
 	wire.Bind(new(ChannelAcceptanceExecutor), new(*AccountAcceptanceExecutor)),
 	ProvideUserSupportService,
+	NewOnsiteSupportService,
 	ProvideModelProbeService,
 	NewAdminWorkbenchAccessService,
 	// Core services

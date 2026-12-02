@@ -25,6 +25,7 @@
           >
             <Icon :name="tab.icon" size="sm" />
             <span class="min-w-0 break-words leading-4">{{ tab.label }}</span>
+            <span v-if="tab.id === 'trials' && trialPendingCount > 0" data-test="trial-pending-badge" class="workbench-pending" :aria-label="t('onsiteSupport.admin.pendingCount', { count: trialPendingCount })">{{ trialPendingCount }}</span>
           </button>
         </nav>
       </div>
@@ -78,6 +79,17 @@
       </section>
 
       <section
+        v-if="activeTab === 'trials' && canUseUserSupport"
+        id="workbench-panel-trials"
+        data-test="workbench-trials-panel"
+        role="tabpanel"
+        aria-labelledby="workbench-tab-trials"
+        class="min-w-0"
+      >
+        <TrialManagementPanel :key="actorIdentity" @pending-count="trialPendingCount = $event" @access-denied="revokeUserSupport" />
+      </section>
+
+      <section
         v-if="activeTab === 'model-probes' && canUseUserSupport"
         id="workbench-panel-model-probes"
         data-test="workbench-model-probes-panel"
@@ -104,6 +116,8 @@ import SubAdminCommissionPanel from '@/components/admin/workbench/SubAdminCommis
 import AdminAffiliateLeaderboardPanel from '@/components/admin/workbench/AdminAffiliateLeaderboardPanel.vue'
 import UserSupportPanel from '@/components/admin/workbench/UserSupportPanel.vue'
 import ModelProbePanel from '@/components/admin/workbench/ModelProbePanel.vue'
+import TrialManagementPanel from '@/components/admin/workbench/TrialManagementPanel.vue'
+import { listTrials } from '@/api/admin/trials'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -114,8 +128,10 @@ const workbenchAccess = ref<WorkbenchAccess | null>(null)
 const accessFailed = ref(false)
 const canUseUserSupport = computed(() => ['admin', 'sub_admin'].includes(auth.user?.role ?? '') && workbenchAccess.value?.user_support === true)
 let accessVersion = 0
+const trialPendingCount = ref(0)
+let badgeController: AbortController | undefined
 
-type WorkbenchTab = 'balance-transfer' | 'commission' | 'affiliate-leaderboard' | 'user-support' | 'model-probes'
+type WorkbenchTab = 'balance-transfer' | 'commission' | 'affiliate-leaderboard' | 'user-support' | 'trials' | 'model-probes'
 
 const activeTab = ref<WorkbenchTab>('commission')
 const workbenchTabs = computed<Array<{ id: WorkbenchTab; label: string; icon: 'gift' | 'chartBar' | 'users' | 'play' }>>(() => [
@@ -139,6 +155,7 @@ const workbenchTabs = computed<Array<{ id: WorkbenchTab; label: string; icon: 'g
   } as const] : []),
   ...(canUseUserSupport.value ? [
     { id: 'user-support' as const, label: t('userSupport.title'), icon: 'users' as const },
+    { id: 'trials' as const, label: t('onsiteSupport.admin.title'), icon: 'gift' as const },
     { id: 'model-probes' as const, label: t('modelProbes.title'), icon: 'play' as const },
   ] : []),
 ])
@@ -165,7 +182,25 @@ watch([() => route.query.tab, workbenchTabIds], ([requested, available]) => {
     ? requested as WorkbenchTab
     : available[0] ?? 'balance-transfer'
 }, { immediate: true })
-onBeforeUnmount(() => { accessVersion++ })
+watch([canUseUserSupport, actorIdentity], async ([allowed], _previous, onCleanup) => {
+  badgeController?.abort()
+  trialPendingCount.value = 0
+  if (!allowed) return
+  const controller = new AbortController()
+  badgeController = controller
+  onCleanup(() => controller.abort())
+  if (route.query.tab === 'trials') return
+  try {
+    const data = await listTrials({ status: 'pending', page: 1, page_size: 1 }, controller.signal)
+    if (!controller.signal.aborted && activeTab.value !== 'trials') trialPendingCount.value = data.pending_count
+  } catch (error) {
+    if (controller.signal.aborted) return
+    const failure = error as { status?: number; response?: { status?: number } }
+    const status = failure?.status ?? failure?.response?.status
+    if (status === 401 || status === 403) revokeUserSupport()
+  }
+}, { immediate: true })
+onBeforeUnmount(() => { accessVersion++; badgeController?.abort() })
 
 function revokeUserSupport() {
   if (workbenchAccess.value) workbenchAccess.value = { ...workbenchAccess.value, user_support: false }
@@ -214,6 +249,7 @@ function handleTabKeydown(event: KeyboardEvent, currentTab: WorkbenchTab) {
   transition: color 150ms ease, background-color 150ms ease;
 }
 .admin-workbench-console .workbench-tab:hover { background: var(--workspace-hover); }
+.workbench-pending { flex-shrink: 0; padding: 1px 5px; border-radius: 4px; background: rgb(var(--brand-rgb) / 0.1); color: rgb(var(--brand-rgb)); font-size: 10px; font-variant-numeric: tabular-nums; }
 .admin-workbench-console .workbench-tab[aria-selected='true'] {
   border-bottom-color: rgb(var(--brand-rgb));
   background: rgb(var(--brand-rgb) / 0.045);

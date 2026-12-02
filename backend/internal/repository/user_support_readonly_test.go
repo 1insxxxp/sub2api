@@ -29,11 +29,11 @@ func TestUserSupportLookupDoesNotWriteOrConsumeEligibility(t *testing.T) {
 				WillReturnRows(sqlmock.NewRows([]string{"allowed"}).AddRow(true))
 			mock.ExpectQuery(`^SELECT id,email,balance FROM users WHERE id=\$1 AND deleted_at IS NULL AND status='active'$`).
 				WithArgs(int64(2)).WillReturnRows(sqlmock.NewRows([]string{"id", "email", "balance"}).AddRow(2, "customer@example.com", 7))
-			claim := sqlmock.NewRows([]string{"granted_at", "legacy"})
+			claim := sqlmock.NewRows([]string{"amount", "granted_at", "legacy"})
 			if state == "already_received" {
-				claim.AddRow(stamp, false)
+				claim.AddRow(15, stamp, false)
 			}
-			mock.ExpectQuery(`^SELECT granted_at,legacy FROM support_trial_grants WHERE user_id=\$1$`).WithArgs(int64(2)).WillReturnRows(claim)
+			mock.ExpectQuery(`^SELECT amount::integer,granted_at,legacy FROM support_trial_grants WHERE user_id=\$1$`).WithArgs(int64(2)).WillReturnRows(claim)
 			if state != "already_received" {
 				legacy := sqlmock.NewRows([]string{"id", "granted_at"})
 				if state == "legacy" {
@@ -77,7 +77,7 @@ func TestUserSupportLookupRejectsFreshPermissionAndMissingTarget(t *testing.T) {
 				}
 				mock.ExpectQuery(`^SELECT id,email,balance FROM users WHERE id=\$1 AND deleted_at IS NULL AND status='active'$`).WithArgs(int64(2)).WillReturnRows(rows)
 				if stage == "after_read" {
-					mock.ExpectQuery(`SELECT granted_at,legacy FROM support_trial_grants`).WithArgs(int64(2)).WillReturnRows(sqlmock.NewRows([]string{"granted_at", "legacy"}))
+					mock.ExpectQuery(`SELECT amount::integer,granted_at,legacy FROM support_trial_grants`).WithArgs(int64(2)).WillReturnRows(sqlmock.NewRows([]string{"amount", "granted_at", "legacy"}))
 					mock.ExpectQuery(`SELECT id,COALESCE\(used_at,created_at\) FROM redeem_codes`).WithArgs(int64(2)).WillReturnError(sql.ErrNoRows)
 					mock.ExpectQuery(regexp.QuoteMeta(supportAccessSQL)).WithArgs(int64(1)).WillReturnRows(sqlmock.NewRows([]string{"allowed"}).AddRow(false))
 				}

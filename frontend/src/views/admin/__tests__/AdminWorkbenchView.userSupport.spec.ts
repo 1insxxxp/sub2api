@@ -4,12 +4,13 @@ import { computed, h, reactive } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import AdminWorkbenchView from '../AdminWorkbenchView.vue'
 
-const { state, route, replace, refresh, getWorkbenchAccess, balanceMounted } = vi.hoisted(() => ({
+const { state, route, replace, refresh, getWorkbenchAccess, balanceMounted, listTrials } = vi.hoisted(() => ({
   state: { id: 7, role: 'sub_admin', enabled: false, token: 'session-one' },
   route: { query: {} as Record<string, string>, fullPath: '/admin/workbench' },
-  replace: vi.fn(), refresh: vi.fn(), getWorkbenchAccess: vi.fn(), balanceMounted: vi.fn(),
+  replace: vi.fn(), refresh: vi.fn(), getWorkbenchAccess: vi.fn(), balanceMounted: vi.fn(), listTrials: vi.fn(),
 }))
 vi.mock('@/api/admin/userSupport', () => ({ getWorkbenchAccess }))
+vi.mock('@/api/admin/trials', () => ({ listTrials }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => { const current = reactive(state); return { get user() { return { id: current.id, role: current.role } }, get token() { return current.token }, get isAdmin() { return current.role === 'admin' } } } }))
 vi.mock('@/composables/useUserSupportAccess', () => ({ useUserSupportAccess: () => ({ canAccess: computed(() => state.role === 'admin' || (state.role === 'sub_admin' && state.enabled)), refresh }) }))
 vi.mock('vue-router', async original => ({ ...(await original<typeof import('vue-router')>()), useRoute: () => reactive(route), useRouter: () => ({ replace }) }))
@@ -20,8 +21,9 @@ const createView = () => mount(AdminWorkbenchView, { global: { stubs: {
   BalanceTransferPanel: { setup() { const user = useAuthStore().user; const owner = `REDEEM-CODE-${user?.id}-${user?.role}`; balanceMounted(); return () => h('div', [h('span', { 'data-test': 'cached-balance-owner' }, owner)]) } }, AdminAffiliateLeaderboardPanel: true,
   UserSupportPanel: { template: '<div data-test="support-panel" />' },
   ModelProbePanel: { name: 'ModelProbePanel', template: '<div data-test="probe-panel" />' },
+  TrialManagementPanel: { name: 'TrialManagementPanel', template: '<div data-test="trial-panel" />' },
 } } })
-beforeEach(() => { state.id = 7; state.token = 'session-one'; state.role = 'sub_admin'; state.enabled = false; route.query = {}; route.fullPath = '/admin/workbench'; vi.clearAllMocks(); refresh.mockResolvedValue(false); getWorkbenchAccess.mockImplementation(async () => ({ commission: state.role === 'admin', affiliate_leaderboard: state.role === 'admin', user_support: state.role === 'admin' || state.enabled, balance_transfer: true })) })
+beforeEach(() => { state.id = 7; state.token = 'session-one'; state.role = 'sub_admin'; state.enabled = false; route.query = {}; route.fullPath = '/admin/workbench'; vi.clearAllMocks(); refresh.mockResolvedValue(false); listTrials.mockResolvedValue({ items: [], total: 0, pending_count: 3, page: 1, page_size: 1 }); getWorkbenchAccess.mockImplementation(async () => ({ commission: state.role === 'admin', affiliate_leaderboard: state.role === 'admin', user_support: state.role === 'admin' || state.enabled, balance_transfer: true })) })
 
 describe('User Support inside admin workbench', () => {
   it('shows the support tab to the primary admin without another layout or page title', async () => {
@@ -59,7 +61,7 @@ describe('User Support inside admin workbench', () => {
   it('keeps support-only staff out of earnings and ranking panels', async () => {
     state.enabled = true
     const view = createView(); await flushPromises()
-    expect(view.findAll('[role="tab"]').map(tab => tab.attributes('data-test'))).toEqual(['workbench-tab-balance-transfer', 'workbench-tab-user-support', 'workbench-tab-model-probes'])
+    expect(view.findAll('[role="tab"]').map(tab => tab.attributes('data-test'))).toEqual(['workbench-tab-balance-transfer', 'workbench-tab-user-support', 'workbench-tab-trials', 'workbench-tab-model-probes'])
     expect(view.find('[data-test="commission"]').exists()).toBe(false)
     await view.get('[data-test="workbench-tab-balance-transfer"]').trigger('keydown', { key: 'End' })
     await flushPromises()
@@ -96,8 +98,40 @@ describe('User Support inside admin workbench', () => {
     state.role = 'user'; state.enabled = true; route.query = { tab: 'user-support' }; refresh.mockResolvedValue(true)
     const view = createView(); await flushPromises()
     expect(view.find('[data-test="workbench-tab-user-support"]').exists()).toBe(false)
+    expect(view.find('[data-test="workbench-tab-trials"]').exists()).toBe(false)
     expect(view.find('[data-test="support-panel"]').exists()).toBe(false)
     view.unmount()
+  })
+})
+
+describe('Trial management shares user support capability', () => {
+  it('shows the pending badge and updates it from the active panel', async () => {
+    state.enabled = true
+    const view = createView(); await flushPromises()
+    expect(view.get('[data-test="trial-pending-badge"]').text()).toBe('3')
+    expect(listTrials).toHaveBeenCalledWith({ status: 'pending', page: 1, page_size: 1 }, expect.anything())
+    await view.get('[data-test="workbench-tab-trials"]').trigger('click')
+    expect(view.find('[data-test="trial-panel"]').exists()).toBe(true)
+    view.getComponent({ name: 'TrialManagementPanel' }).vm.$emit('pending-count', 2)
+    await flushPromises()
+    expect(view.get('[data-test="trial-pending-badge"]').text()).toBe('2')
+    view.getComponent({ name: 'TrialManagementPanel' }).vm.$emit('access-denied')
+    await flushPromises()
+    expect(view.find('[data-test="workbench-tab-trials"]').exists()).toBe(false)
+    expect(view.find('[data-test="trial-panel"]').exists()).toBe(false)
+    view.unmount()
+  })
+  it('requires user-support permission for direct trial links', async () => {
+    route.query = { tab: 'trials' }
+    const denied = createView(); await flushPromises()
+    expect(denied.find('[data-test="trial-panel"]').exists()).toBe(false)
+    expect(listTrials).not.toHaveBeenCalled()
+    denied.unmount()
+    state.enabled = true
+    const allowed = createView(); await flushPromises()
+    expect(allowed.find('[data-test="trial-panel"]').exists()).toBe(true)
+    expect(listTrials).not.toHaveBeenCalled()
+    allowed.unmount()
   })
 })
 

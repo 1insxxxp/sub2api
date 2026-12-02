@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/lib/pq"
 )
 
 const (
@@ -44,15 +45,49 @@ func (cfg AccountRiskConfig) validate() error {
 	return nil
 }
 
+func defaultAccountRiskConfig() AccountRiskConfig {
+	return AccountRiskConfig{CheckinMode: "observe", RegistrationMode: "observe", RegistrationIdentityLimitEnabled: true, WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15, AssociationThreshold: 2, AssociationRequireBrowser: true}
+}
+
+func accountRiskConfigKeys() []string {
+	return []string{checkinModeKey, registrationModeKey, registrationIdentityLimitKey, windowMinutesKey, challengeCountKey, cooldownCountKey, cooldownMinutesKey, associationThresholdKey, associationRequireBrowserKey}
+}
+
 func ReadAccountRiskConfig(ctx context.Context, repo SettingRepository) (AccountRiskConfig, error) {
-	cfg := AccountRiskConfig{CheckinMode: "observe", RegistrationMode: "observe", RegistrationIdentityLimitEnabled: true, WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15, AssociationThreshold: 2, AssociationRequireBrowser: true}
 	if repo == nil {
-		return cfg, nil
+		return defaultAccountRiskConfig(), nil
 	}
-	values, err := repo.GetMultiple(ctx, []string{checkinModeKey, registrationModeKey, registrationIdentityLimitKey, windowMinutesKey, challengeCountKey, cooldownCountKey, cooldownMinutesKey, associationThresholdKey, associationRequireBrowserKey})
+	values, err := repo.GetMultiple(ctx, accountRiskConfigKeys())
 	if err != nil {
-		return cfg, err
+		return defaultAccountRiskConfig(), err
 	}
+	return parseAccountRiskConfig(values)
+}
+
+// ReadAccountRiskConfigWithExecutor reads settings through the caller's transaction.
+func ReadAccountRiskConfigWithExecutor(ctx context.Context, q TrialSQLExecutor) (AccountRiskConfig, error) {
+	rows, err := q.QueryContext(ctx, `SELECT key,value FROM settings WHERE key=ANY($1::text[])`, pq.Array(accountRiskConfigKeys()))
+	if err != nil {
+		return defaultAccountRiskConfig(), err
+	}
+	defer func() { _ = rows.Close() }()
+	values := make(map[string]string)
+	for rows.Next() {
+		var key, value string
+		if err := rows.Scan(&key, &value); err != nil {
+			return defaultAccountRiskConfig(), err
+		}
+		values[key] = value
+	}
+	if err := rows.Err(); err != nil {
+		return defaultAccountRiskConfig(), err
+	}
+	return parseAccountRiskConfig(values)
+}
+
+func parseAccountRiskConfig(values map[string]string) (AccountRiskConfig, error) {
+	cfg := defaultAccountRiskConfig()
+	var err error
 	if v, ok := values[checkinModeKey]; ok {
 		cfg.CheckinMode = v
 	}
