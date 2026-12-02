@@ -133,7 +133,7 @@ func registerRoutes(
 	routes.RegisterModelStatusRoutes(v1, h, panelRateLimiter)
 	routes.RegisterAdminRoutes(v1, h, adminAuth, adminWorkbenchAuth, auditLog, stepUpAuth, settingService, panelRateLimiter)
 	routes.RegisterUserSupportRoutes(v1, h, jwtAuth, auditLog, settingService, panelRateLimiter)
-	routes.RegisterOnsiteSupportRoutes(v1, h, jwtAuth, auditLog, settingService, panelRateLimiter)
+	routes.RegisterOnsiteSupportRoutes(browserRoutes, h, jwtAuth, auditLog, settingService, panelRateLimiter)
 	routes.RegisterModelProbeRoutes(v1, h, jwtAuth, auditLog, settingService, panelRateLimiter)
 	routes.RegisterMCPRoutes(v1, h, auditLog, stepUpAuth, settingService, panelRateLimiter, cfg.CORS.AllowedOrigins, redisClient)
 	routes.RegisterMCPOAuthRoutes(r, v1, h, redisClient)
