@@ -1,0 +1,190 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { reactive } from 'vue'
+import { createI18n } from 'vue-i18n'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import onsiteSupport from '@/i18n/locales/zh/onsiteSupport'
+import FloatingSupport from '../FloatingSupport.vue'
+
+const { getStatus, claimTrial, chat, refreshUser, actor } = vi.hoisted(() => ({
+  getStatus: vi.fn(), claimTrial: vi.fn(), chat: vi.fn(), refreshUser: vi.fn(),
+  actor: { user: { id: 5, role: 'user' }, token: 'session' },
+}))
+vi.mock('@/api/support', () => ({ getStatus, claimTrial, chat }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => {
+  const state = reactive(actor)
+  return {
+    get user() { return state.user },
+    get token() { return state.token },
+    refreshUser,
+  }
+} }))
+
+const status = () => ({ enabled: true, amount: 15, ai_enabled: true, application: null })
+const views: VueWrapper[] = []
+async function render(path = '/dashboard') {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['/dashboard', '/keys'].map(path => ({ path, component: { template: '<main />' } })),
+  })
+  await router.push(path)
+  const view = mount(FloatingSupport, {
+    attachTo: document.body,
+    global: {
+      plugins: [router, createI18n({ legacy: false, locale: 'zh', messages: { zh: { onsiteSupport } } })],
+      stubs: { Icon: true, Transition: false },
+    },
+  })
+  views.push(view)
+  return { view, router }
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  reactive(actor).user = { id: 5, role: 'user' }
+  reactive(actor).token = 'session'
+  Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+  getStatus.mockResolvedValue(status())
+  refreshUser.mockResolvedValue({})
+  chat.mockResolvedValue({ reply: '可以在密钥页面创建 API 密钥。', mode: 'ai', suggest_claim: false })
+})
+afterEach(() => {
+  views.splice(0).forEach(view => view.unmount())
+  document.body.innerHTML = ''
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('floating support', () => {
+  it('loads on first open and focuses the composer', async () => {
+    const { view } = await render()
+    expect(getStatus).not.toHaveBeenCalled()
+    expect(view.find('[role="dialog"]').exists()).toBe(false)
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    const dialog = view.get('[role="dialog"]')
+    expect(view.get('[data-test="support-launcher"]').attributes('aria-controls')).toBe(dialog.attributes('id'))
+    expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('true')
+    expect(getStatus).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(view.get('[data-test="support-message"]').element)
+    expect(view.text()).toContain('AI 客服')
+  })
+
+  it('retains chat and draft across minimizing and route navigation', async () => {
+    const { view, router } = await render()
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    await view.get('[data-test="support-message"]').setValue('如何创建密钥？')
+    await view.get('[data-test="support-chat-form"]').trigger('submit')
+    await flushPromises()
+    await view.get('[data-test="support-message"]').setValue('下一个问题')
+    await view.get('[data-test="support-close"]').trigger('click')
+    await router.push('/keys')
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    expect(view.text()).toContain('可以在密钥页面创建 API 密钥。')
+    expect((view.get('[data-test="support-message"]').element as HTMLTextAreaElement).value).toBe('下一个问题')
+    expect(chat).toHaveBeenCalledTimes(1)
+    expect(claimTrial).not.toHaveBeenCalled()
+  })
+
+  it('closes with Escape and returns focus to the launcher', async () => {
+    const { view } = await render()
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    await view.get('[data-test="support-message"]').trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(view.get('[data-test="support-launcher"]').element)
+  })
+
+  it('preserves an open conversation when the access token is refreshed', async () => {
+    const { view } = await render()
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    await view.get('[data-test="support-message"]').setValue('继续聊')
+    reactive(actor).token = 'refreshed-access-token'
+    await flushPromises()
+    expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('true')
+    expect((view.get('[data-test="support-message"]').element as HTMLTextAreaElement).value).toBe('继续聊')
+    expect(getStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('suspends pending-application polling while minimized and refreshes on reopening', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    getStatus.mockResolvedValue({ ...status(), application: {
+      id: 1, user_id: 5, status: 'pending', amount: 15, review_reason: '',
+      created_at: '2026-12-02T01:00:00Z', granted_at: null,
+    } })
+    const { view } = await render()
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(getStatus).toHaveBeenCalledTimes(2)
+    await view.get('[data-test="support-close"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(getStatus).toHaveBeenCalledTimes(2)
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    expect(getStatus).toHaveBeenCalledTimes(3)
+  })
+
+  it('discards the previous session and its in-flight reply', async () => {
+    let resolveReply!: (value: unknown) => void
+    chat.mockReturnValueOnce(new Promise(resolve => { resolveReply = resolve }))
+    const { view } = await render()
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    await view.get('[data-test="support-message"]').setValue('旧账号的问题')
+    await view.get('[data-test="support-chat-form"]').trigger('submit')
+    const oldSignal = chat.mock.calls[0][1] as AbortSignal
+    reactive(actor).user = { id: 6, role: 'user' }
+    reactive(actor).token = 'new-session'
+    await flushPromises()
+    resolveReply({ reply: '旧账号的回答', mode: 'ai', suggest_claim: false })
+    await flushPromises()
+    expect(oldSignal.aborted).toBe(true)
+    expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('false')
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    expect(view.text()).not.toContain('旧账号')
+    expect(view.findAll('.chat-message')).toHaveLength(0)
+  })
+
+  it('opens from a legacy support link and consumes only its query flag', async () => {
+    const { view, router } = await render('/dashboard?support=open&filter=active#summary')
+    await flushPromises()
+    expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('true')
+    expect(router.currentRoute.value.fullPath).toBe('/dashboard?filter=active#summary')
+  })
+
+  it('sends on Enter while preserving Shift+Enter and IME composition', async () => {
+    const { view } = await render()
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    const composer = view.get('[data-test="support-message"]')
+    await composer.setValue('测试问题')
+    await composer.trigger('keydown', { key: 'Enter', shiftKey: true })
+    await composer.trigger('keydown', { key: 'Enter', isComposing: true })
+    expect(chat).not.toHaveBeenCalled()
+    await composer.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(chat).toHaveBeenCalledTimes(1)
+  })
+
+  it('adapts the open window when the keyboard reduces the visible viewport', async () => {
+    const visual = Object.assign(new EventTarget(), {
+      width: 390, height: 844, offsetTop: 0, offsetLeft: 0,
+    })
+    vi.stubGlobal('visualViewport', visual)
+    const { view } = await render()
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    expect(view.get('[role="dialog"]').classes()).not.toContain('support-window-compact')
+    visual.height = 300
+    visual.dispatchEvent(new Event('resize'))
+    await flushPromises()
+    expect(view.get('[role="dialog"]').classes()).toContain('support-window-compact')
+    expect(view.attributes('style')).toContain('--support-viewport-height: 300px')
+  })
+})

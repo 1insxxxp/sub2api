@@ -97,7 +97,7 @@
     </footer>
 
     <!-- 微信客服悬浮按钮 -->
-    <WechatServiceButton />
+    <WechatServiceButton v-if="!isAuthenticated" />
   </div>
 
   <!-- Default Home Page -->

@@ -9,6 +9,7 @@ import AdminComplianceDialog from '@/components/admin/AdminComplianceDialog.vue'
 import { resolveRouteDocumentTitle } from '@/router/title'
 import { standaloneStatusHost } from '@/router'
 import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
+import FloatingSupport from '@/components/support/FloatingSupport.vue'
 import { useAppStore, useAuthStore, useSubscriptionStore, useAnnouncementStore, useAdminComplianceStore, useAdminSettingsStore } from '@/stores'
 import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
@@ -178,6 +179,7 @@ onMounted(async () => {
 <template>
   <NavigationProgress />
   <RouterView />
+  <FloatingSupport v-if="authStore.isAuthenticated && !standaloneStatusHost" />
   <Toast />
   <AnnouncementPopup />
   <AdminComplianceDialog />

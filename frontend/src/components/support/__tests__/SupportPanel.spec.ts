@@ -3,7 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { createI18n } from 'vue-i18n'
 import onsiteSupport from '@/i18n/locales/zh/onsiteSupport'
-import SupportView from '../SupportView.vue'
+import SupportPanel from '../SupportPanel.vue'
 
 const { getStatus, claimTrial, chat, refreshUser, actor } = vi.hoisted(() => ({
   getStatus: vi.fn(), claimTrial: vi.fn(), chat: vi.fn(), refreshUser: vi.fn(),
@@ -22,7 +22,7 @@ const application = (status = 'pending') => ({ id: 1, user_id: 5, email: '123456
 const status = () => ({ enabled: true, amount: 15, ai_enabled: false, application: null })
 const views: VueWrapper[] = []
 function render() {
-  const view = mount(SupportView, { global: { plugins: [createI18n({ legacy: false, locale: 'zh', messages: { zh: { onsiteSupport } } })], stubs: { AppLayout: { template: '<main><slot /></main>' }, Icon: true } } })
+  const view = mount(SupportPanel, { global: { plugins: [createI18n({ legacy: false, locale: 'zh', messages: { zh: { onsiteSupport } } })], stubs: { Icon: true } } })
   views.push(view)
   return view
 }

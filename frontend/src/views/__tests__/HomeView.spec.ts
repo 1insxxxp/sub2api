@@ -13,6 +13,7 @@ const appStoreState = reactive({
     site_subtitle?: string
     doc_url?: string
     home_content?: string
+    compact_home_enabled?: boolean
   },
   siteName: 'PassionAPI',
   siteLogo: '',
@@ -155,6 +156,16 @@ describe('HomeView default homepage', () => {
     expect(wrapper.text()).toContain('Wallet and ledgers')
     expect(wrapper.find('.home-minimal-hero').exists()).toBe(true)
     expect(wrapper.find('.home-minimal-connection').exists()).toBe(true)
+  })
+
+  it('uses the global support launcher for signed-in compact-home visitors', async () => {
+    appStoreState.cachedPublicSettings = { compact_home_enabled: true }
+    const wrapper = await mountHome()
+    expect(wrapper.find('[data-testid="wechat-service"]').exists()).toBe(true)
+    authStoreState.isAuthenticated = true
+    await flushPromises()
+    expect(wrapper.find('[data-testid="wechat-service"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('renders motion hooks for the default homepage experience', async () => {

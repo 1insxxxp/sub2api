@@ -26,6 +26,8 @@ export default {
   loading: '加载中…',
   retry: '重试',
   close: '关闭',
+  minimize: '收起客服',
+  applicationDetails: '申请详情',
   status: { pending: '等待人工审核', granted: '已到账', rejected: '已拒绝', all: '全部状态', none: '无领取记录' },
   errors: {
     load: '暂时无法获取试吃状态，请重试。',

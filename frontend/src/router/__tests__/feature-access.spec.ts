@@ -178,6 +178,15 @@ describe('feature route guard', () => {
     expect(route?.component).toBeUndefined()
   })
 
+  it('opens the floating support window from the legacy user support URL', () => {
+    const route = routerHarness.routes.find(item => item.path === '/support')
+    expect(route?.meta).toMatchObject({ requiresAuth: true, requiresAdmin: false })
+    expect(route?.redirect({ query: { filter: 'active' }, hash: '#summary' })).toEqual({
+      path: '/dashboard', query: { filter: 'active', support: 'open' }, hash: '#summary',
+    })
+    expect(route?.component).toBeUndefined()
+  })
+
   it('rejects ordinary users from the support alias even if previously authorized', async () => {
     supportRefresh.mockResolvedValue(true)
     const { navigation, next } = runGuard({ requiresAdminWorkbench: true }, '/admin/user-support')

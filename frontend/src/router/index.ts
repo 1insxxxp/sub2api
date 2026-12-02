@@ -277,7 +277,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/support',
     name: 'Support',
-    component: () => import('@/views/user/SupportView.vue'),
+    redirect: to => ({ path: '/dashboard', query: { ...to.query, support: 'open' }, hash: to.hash }),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,

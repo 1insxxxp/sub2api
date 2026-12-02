@@ -879,7 +879,6 @@ const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
 const flagLottery = makeSidebarFlag(FeatureFlags.lottery)
 const flagBalanceTransfer = () => authStore.user?.balance_redeem_code_enabled === true
-const SupportIcon = { render: () => h(Icon, { name: 'chat' }) }
 
 function customMenuIcon(item: Pick<CustomMenuItem, 'label' | 'icon_svg'>): unknown {
   if (item.icon_svg?.trim()) return null
@@ -917,7 +916,6 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagSubscription },
     { path: '/purchase', label: purchaseNavLabel.value, icon: RechargeSubscriptionIcon, hideInSimpleMode: true, featureFlag: flagPayment },
     { path: '/orders', label: t('nav.myOrders'), icon: OrderListIcon, hideInSimpleMode: true, featureFlag: flagPayment },
-    { path: '/support', label: t('onsiteSupport.title'), icon: SupportIcon },
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
     { path: '/balance-transfer', label: t('adminWorkbench.balanceTransfer.title'), icon: GiftIcon, hideInSimpleMode: true, featureFlag: flagBalanceTransfer },
     { path: '/lottery', label: t('nav.lottery'), icon: GiftIcon, hideInSimpleMode: true, featureFlag: flagLottery },

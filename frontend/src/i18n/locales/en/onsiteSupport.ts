@@ -26,6 +26,8 @@ export default {
   loading: 'Loading…',
   retry: 'Retry',
   close: 'Close',
+  minimize: 'Minimize support',
+  applicationDetails: 'Application details',
   status: { pending: 'Awaiting manual review', granted: 'Granted', rejected: 'Rejected', all: 'All statuses', none: 'No trial record' },
   errors: {
     load: 'Unable to load trial status. Please retry.',
