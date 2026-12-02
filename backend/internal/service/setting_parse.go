@@ -129,7 +129,7 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		SettingKeyDefaultBalance:                            strconv.FormatFloat(s.cfg.Default.UserBalance, 'f', 8, 64),
 		SettingKeyAffiliateRebateRate:                       strconv.FormatFloat(AffiliateRebateRateDefault, 'f', 8, 64),
 		SettingKeyAffiliateQualificationAmount:              strconv.FormatFloat(AffiliateQualificationAmountDefault, 'f', 8, 64),
-		SettingKeyAffiliateRewardsExpiresAt:                 "",
+		SettingKeyAffiliateRewardsExpiresAt:                 DefaultAffiliateRewardsExpiresAt,
 		SettingKeyAffiliateBronzeInvitees:                   strconv.Itoa(AffiliateBronzeInviteesDefault),
 		SettingKeyAffiliateBronzeRate:                       strconv.FormatFloat(AffiliateBronzeRateDefault, 'f', 8, 64),
 		SettingKeyAffiliateSilverInvitees:                   strconv.Itoa(AffiliateSilverInviteesDefault),
@@ -426,7 +426,10 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 	affiliateTier := parseAffiliateTierConfig(settings)
 	result.AffiliateRebateRate = affiliateTier.StandardRate
 	result.AffiliateQualificationAmount = affiliateTier.QualificationAmount
-	result.AffiliateRewardsExpiresAt = settings[SettingKeyAffiliateRewardsExpiresAt]
+	result.AffiliateRewardsExpiresAt = DefaultAffiliateRewardsExpiresAt
+	if expiresAt, ok := settings[SettingKeyAffiliateRewardsExpiresAt]; ok {
+		result.AffiliateRewardsExpiresAt = expiresAt
+	}
 	result.AffiliateBronzeInvitees = affiliateTier.BronzeInvitees
 	result.AffiliateBronzeRate = affiliateTier.BronzeRate
 	result.AffiliateSilverInvitees = affiliateTier.SilverInvitees

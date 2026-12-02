@@ -123,7 +123,7 @@ func TestBatchImageDownloadService_StreamZip(t *testing.T) {
 		require.Len(t, errorsJSON, 1)
 		require.Equal(t, "bad", errorsJSON[0]["custom_id"])
 		require.Equal(t, "request_failed", errorsJSON[0]["code"])
-		require.Contains(t, errorsJSON[0]["message"], "模型服务请求失败")
+		require.Equal(t, "request failed", errorsJSON[0]["message"])
 	})
 
 	t.Run("uses configured error without leaking upstream details", func(t *testing.T) {
@@ -140,7 +140,7 @@ func TestBatchImageDownloadService_StreamZip(t *testing.T) {
 		_, err := svc.StreamZip(configuredCtx, testBatchImageOwner(), "imgbatch_download", BatchImageZipOptions{}, &buf)
 		require.NoError(t, err)
 		errorsJSON := string(readZipFiles(t, buf.Bytes())["errors.json"])
-		require.Contains(t, errorsJSON, message)
+		require.Contains(t, errorsJSON, "invalid tool request")
 		require.Contains(t, errorsJSON, "invalid_tool_request")
 		require.NotContains(t, errorsJSON, "antigravity")
 		require.NotContains(t, errorsJSON, "private.invalid")

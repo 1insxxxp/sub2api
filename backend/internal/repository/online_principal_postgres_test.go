@@ -19,11 +19,11 @@ func TestOnlinePrincipalPostgresReport(t *testing.T) {
 	}
 	db, err := sql.Open("postgres", dsn)
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	ctx := context.Background()
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	_, err = tx.Exec(`CREATE SCHEMA principal_wallet_test; SET LOCAL search_path TO principal_wallet_test;
 	CREATE TABLE users(id bigint primary key, balance numeric, gift_balance numeric, deleted_at timestamptz, updated_at timestamptz);
 	CREATE TABLE usage_logs(api_key_id bigint,user_id bigint,request_id text,created_at timestamptz,actual_cost numeric);

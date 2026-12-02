@@ -249,8 +249,10 @@ func waitForUsageBillingWalletLockWaiters(t *testing.T, ctx context.Context, wan
 				AND pid <> pg_backend_pid()
 				AND state = 'active'
 				AND wait_event_type = 'Lock'
-				AND query LIKE '%WITH wallet AS (%'
-				AND query LIKE '%old_gift_balance%'
+				AND (
+					(query LIKE '%WITH wallet AS (%' AND query LIKE '%old_gift_balance%')
+					OR query LIKE '%SELECT balance,online_principal FROM users%FOR UPDATE%'
+				)
 		`).Scan(&waiting)
 		require.NoError(t, err)
 		if waiting >= want {

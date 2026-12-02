@@ -323,6 +323,7 @@ type affiliateTierServiceRepoStub struct {
 	inviteeSummary        *AffiliateSummary
 	inviterSummary        *AffiliateSummary
 	accruedAmount         float64
+	accruedRechargeID     int64
 	reconcileInviteeCalls int
 	reconcileInviteeErr   error
 }
@@ -340,6 +341,11 @@ func (r *affiliateTierServiceRepoStub) EnsureUserAffiliate(_ context.Context, us
 func (r *affiliateTierServiceRepoStub) AccrueQuota(_ context.Context, _, _ int64, amount float64, _ int, _ *int64) (bool, error) {
 	r.accruedAmount = amount
 	return true, nil
+}
+
+func (r *affiliateTierServiceRepoStub) AccrueQuotaForRecharge(ctx context.Context, inviterID, inviteeID int64, amount float64, freezeHours int, rechargeID int64) (bool, error) {
+	r.accruedRechargeID = rechargeID
+	return r.AccrueQuota(ctx, inviterID, inviteeID, amount, freezeHours, nil)
 }
 
 func (r *affiliateTierServiceRepoStub) CountQualifiedInvitees(context.Context, int64, float64) (int, error) {

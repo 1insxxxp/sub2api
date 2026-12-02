@@ -212,7 +212,11 @@ func acceptanceToolResultBody(sample AcceptanceSample, p *acceptanceEvidencePars
 		if id := acceptanceString(call["id"]); id != "" {
 			response["id"] = id
 		}
-		body["contents"] = append(body["contents"].([]any),
+		contents, ok := body["contents"].([]any)
+		if !ok {
+			return nil, false
+		}
+		body["contents"] = append(contents,
 			map[string]any{"role": "model", "parts": h.parts},
 			map[string]any{"role": "user", "parts": []any{map[string]any{"functionResponse": response}}})
 	case "chat":
@@ -231,7 +235,11 @@ func acceptanceToolResultBody(sample AcceptanceSample, p *acceptanceEvidencePars
 			call["function"] = map[string]string{"name": t.name, "arguments": t.args}
 		}
 		call["type"] = "function"
-		body["messages"] = append(body["messages"].([]any),
+		messages, ok := body["messages"].([]any)
+		if !ok {
+			return nil, false
+		}
+		body["messages"] = append(messages,
 			map[string]any{"role": "assistant", "content": p.excerpt, "tool_calls": []any{call}},
 			map[string]any{"role": "tool", "tool_call_id": id, "content": value})
 	default:

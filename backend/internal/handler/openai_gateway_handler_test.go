@@ -2761,7 +2761,7 @@ func runOpenAIResponsesWebSocketUsageLimitCase(t *testing.T, mode string, follow
 	cancelRead()
 	if len(followups) > 0 {
 		require.Equal(t, coderws.StatusTryAgainLater, coderws.CloseStatus(err), "a later-turn limit must not turn into a successful replay: %s", event)
-		require.ErrorContains(t, err, "上游限流")
+		require.ErrorContains(t, err, "rate limit exceeded")
 	} else {
 		require.NoError(t, err)
 		require.Equal(t, "response.completed", gjson.GetBytes(event, "type").String())
@@ -3308,9 +3308,9 @@ func runOpenAIResponsesWebSocketUsageLogCase(t *testing.T, tc openAIResponsesWSU
 			// The native ingress handler classifies proxy close reasons before sending them.
 			switch tc.ingressMode {
 			case service.OpenAIWSIngressModeDedicated, service.OpenAIWSIngressModeCtxPool:
-				want := "模型服务请求失败，请稍后重试。如持续出现，请提供请求 ID 联系支持。"
+				want := "request failed"
 				if tc.closeReason == "not available for this group" {
-					want = "模型不可用"
+					want = "model not found"
 				}
 				require.Equal(t, want, closeErr.Reason)
 			default:

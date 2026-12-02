@@ -34,7 +34,7 @@ func TestAffiliateRewardClaimRollsBackCodeWhenDeadlinePasses(t *testing.T) {
 	mock.ExpectQuery("INSERT INTO redeem_codes").
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(99)))
 	mock.ExpectQuery("(?s)INSERT INTO affiliate_reward_claims.*clock_timestamp\\(\\)").
-		WithArgs(int64(42), int64(7), int64(99), 3, service.SettingKeyAffiliateRewardsExpiresAt).
+		WithArgs(int64(42), int64(7), int64(99), 3, service.SettingKeyAffiliateRewardsExpiresAt, "2026-12-31T16:00:00Z").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "user_id", "rule_id", "redeem_code_id", "qualified_invitee_count_snapshot", "claimed_at"}))
 	mock.ExpectRollback()
 	claim, err := repo.CreateAffiliateRewardClaimWithCode(context.Background(), 42,

@@ -8011,7 +8011,7 @@
                     aria-describedby="affiliate-rewards-deadline-hint"
                   />
                   <p id="affiliate-rewards-deadline-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    {{ localText('留空为长期有效。到期后自动隐藏阶梯奖励并停止领取，已领取的奖励继续有效。修改后点击页面底部保存设置。', 'Leave empty for no deadline. Expired rewards are hidden and claims stop. Claimed rewards remain valid. Save using the settings button below.') }}
+                    {{ localText('默认截止时间：2027 年 1 月 1 日 00:00（北京时间）。留空并保存则长期有效。到期后隐藏阶梯奖励并停止领取，已领取的奖励仍有效。', 'Default deadline: January 1, 2027, 00:00 (Beijing time). Save an empty value for no deadline. Expired rewards are hidden and claims stop. Claimed rewards remain valid.') }}
                   </p>
                 </div>
 

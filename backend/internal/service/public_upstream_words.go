@@ -9,6 +9,7 @@ import (
 var publicErrorWord = regexp.MustCompile(`[A-Za-z0-9_]+|[^\x00-\x7f]+`)
 var publicErrorContent = regexp.MustCompile(`[A-Za-z0-9]`)
 var publicErrorReasonCode = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
+var publicErrorByteLimit = regexp.MustCompile(`(?i)^[0-9]+(?:[kmgt]i?)?b$`)
 var publicBrand = regexp.MustCompile(`(?i)\b(?:sixai|ai|api|openai|anthropic|claude|gemini|google|aws|amazon|bedrock|azure|microsoft|cloudflare|deepseek|grok|xai|openrouter)\b`)
 
 // Restrict suffixes to hostnames so diagnostic paths such as thinking.budget_tokens survive.
@@ -45,12 +46,35 @@ var publicErrorVocabulary = func() map[string]bool {
 	return m
 }()
 
+// These names describe public protocols and client-facing model families in
+// locally generated validation errors. Upstream diagnostics still hide them.
+var publicLocalErrorVocabulary = func() map[string]bool {
+	words := strings.Fields(`billing information simple group effort more once image system custom subscription
+		api openai anthropic claude gemini grok codex composite sonnet opus haiku n`)
+	m := make(map[string]bool, len(words))
+	for _, word := range words {
+		m[word] = true
+	}
+	return m
+}()
+
 // PublicUpstreamMessage cleans public error prose, never protocol codes or rule matching input.
 func PublicUpstreamMessage(raw string) string {
+	return cleanPublicErrorMessage(raw, false)
+}
+
+func cleanPublicErrorMessage(raw string, local bool) string {
 	msg := publicErrorHost.ReplaceAllString(sanitizeUpstreamErrorMessage(raw), "error")
-	msg = publicBrand.ReplaceAllString(msg, "error")
+	msg = publicBrand.ReplaceAllStringFunc(msg, func(word string) string {
+		if local && publicLocalErrorVocabulary[strings.ToLower(word)] {
+			return word
+		}
+		return "error"
+	})
 	msg = publicErrorWord.ReplaceAllStringFunc(msg, func(word string) string {
-		if publicErrorVocabulary[strings.ToLower(word)] || strings.Trim(word, "0123456789") == "" {
+		lower := strings.ToLower(word)
+		if publicErrorVocabulary[lower] || strings.Trim(word, "0123456789") == "" ||
+			(local && (publicLocalErrorVocabulary[lower] || publicErrorByteLimit.MatchString(word))) {
 			return word
 		}
 		return " "
@@ -64,17 +88,21 @@ func PublicUpstreamMessage(raw string) string {
 
 // CleanPublicGatewayErrorBody filters prose without changing trusted ingress codes or envelopes.
 func CleanPublicGatewayErrorBody(body []byte) []byte {
-	return publicUpstreamBody(body)
+	return cleanPublicErrorBody(body, true)
 }
 
 // Filter prose inside structured errors without rewriting machine-readable codes and paths.
 func publicUpstreamBody(safe []byte) []byte {
+	return cleanPublicErrorBody(safe, false)
+}
+
+func cleanPublicErrorBody(safe []byte, local bool) []byte {
 	if len(strings.TrimSpace(string(safe))) == 0 {
 		return safe
 	}
 	var value any
 	if json.Unmarshal(safe, &value) != nil {
-		return []byte(PublicUpstreamMessage(string(safe)))
+		return []byte(cleanPublicErrorMessage(string(safe), local))
 	}
 	var visit func(any) bool
 	visit = func(v any) bool {
@@ -88,7 +116,7 @@ func publicUpstreamBody(safe []byte) []byte {
 						if strings.EqualFold(k, "reason") && publicErrorReasonCode.MatchString(s) {
 							continue
 						}
-						if cleaned := PublicUpstreamMessage(s); cleaned != s {
+						if cleaned := cleanPublicErrorMessage(s, local); cleaned != s {
 							item[k] = cleaned
 							changed = true
 						}
@@ -107,7 +135,7 @@ func publicUpstreamBody(safe []byte) []byte {
 		return changed
 	}
 	if s, ok := value.(string); ok {
-		value = PublicUpstreamMessage(s)
+		value = cleanPublicErrorMessage(s, local)
 	} else if !visit(value) {
 		return safe
 	}

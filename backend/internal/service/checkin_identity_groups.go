@@ -50,7 +50,7 @@ func (s *CheckinService) ListCheckinIdentityGroups(ctx context.Context, page, si
 	if err != nil {
 		return nil, 0, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := []CheckinIdentityMember{}
 	for rows.Next() {
 		var item CheckinIdentityMember
@@ -71,7 +71,7 @@ func (s *CheckinService) SetCheckinIdentityGroup(ctx context.Context, email, rel
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	client := tx.Client()
 	if err = lockCheckinIdentityConfiguration(ctx, client, true); err != nil {
 		return err
@@ -149,7 +149,7 @@ func (s *CheckinService) SetCheckinIdentityGroup(ctx context.Context, email, rel
 		if err == nil {
 			err = rows.Err()
 		}
-		rows.Close()
+		_ = rows.Close()
 		if err != nil {
 			return err
 		}

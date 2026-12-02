@@ -107,6 +107,12 @@ func TestSettingHandler_UpdateSettings_AffiliateRewardsDeadlinePreservedOrCleare
 	}
 }
 
+func TestSettingHandler_UpdateSettings_AffiliateRewardsDeadlineDefault(t *testing.T) {
+	repo, rec := updateAffiliateTierSettings(t, map[string]any{"site_name": "Updated"})
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "2026-12-31T16:00:00Z", repo.values[service.SettingKeyAffiliateRewardsExpiresAt])
+}
+
 func TestDiffSettings_AffiliateTierIncludesAllFields(t *testing.T) {
 	before := &service.SystemSettings{}
 	after := &service.SystemSettings{

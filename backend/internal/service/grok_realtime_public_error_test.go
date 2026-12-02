@@ -20,7 +20,7 @@ func TestGrokRealtimePublicErrorPreservesTerminalEnvelope(t *testing.T) {
 			"id": "resp_1", "object": "realtime.response", "status": "failed", "conversation_id": "conv_1",
 			"output": []any{},
 			"status_details": map[string]any{"type": "failed", "error": map[string]any{
-				"type": "rate_limit_error", "code": "rate_limit_exceeded", "message": "上游限流",
+				"type": "rate_limit_error", "code": "rate_limit_exceeded", "message": "rate limit exceeded",
 			}},
 		},
 	}, got)
@@ -38,7 +38,7 @@ func TestGrokRealtimePublicErrorPreservesErrorCorrelation(t *testing.T) {
 		"output_index": float64(0), "content_index": float64(2), "sequence_number": float64(3),
 		"error": map[string]any{
 			"event_id": "evt_request", "type": "api_error", "code": "request_failed",
-			"message": DefaultPublicGatewayErrorSettings().Fallback.Message,
+			"message": "request failed",
 		},
 	}, got)
 	require.NotContains(t, string(safe), "private.invalid")

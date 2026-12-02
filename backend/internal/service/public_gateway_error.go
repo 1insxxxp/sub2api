@@ -135,7 +135,7 @@ func publicGatewayErrorEventWithClassifier(eventName string, payload []byte, cla
 func PublicLocalGatewayError(status int, code, message string) (output PublicGatewayError, ok bool) {
 	defer func() {
 		if ok {
-			output = safePublicGatewayOutput(output)
+			output.Message = cleanPublicErrorMessage(output.Message, true)
 		}
 	}()
 	switch status {

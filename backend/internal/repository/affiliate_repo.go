@@ -1454,10 +1454,10 @@ RETURNING id`,
 		claimRows, err := txClient.QueryContext(txCtx, `
 INSERT INTO affiliate_reward_claims (user_id, rule_id, redeem_code_id, qualified_invitee_count_snapshot)
 SELECT $1, $2, $3, $4
-WHERE COALESCE((SELECT NULLIF(BTRIM(value), '')::timestamptz > clock_timestamp()
-                FROM settings WHERE key = $5), TRUE)
+WHERE COALESCE(NULLIF(BTRIM(COALESCE((SELECT value FROM settings WHERE key = $5), $6)), '')::timestamptz
+               > clock_timestamp(), TRUE)
 RETURNING id, user_id, rule_id, redeem_code_id, qualified_invitee_count_snapshot, claimed_at`,
-			userID, rule.ID, code.ID, qualifiedInviteeCount, service.SettingKeyAffiliateRewardsExpiresAt)
+			userID, rule.ID, code.ID, qualifiedInviteeCount, service.SettingKeyAffiliateRewardsExpiresAt, service.DefaultAffiliateRewardsExpiresAt)
 		if err != nil {
 			if isAffiliateRewardUniqueViolation(err) {
 				return service.ErrAffiliateRewardAlreadyClaimed

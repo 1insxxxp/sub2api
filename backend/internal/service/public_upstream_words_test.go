@@ -46,3 +46,27 @@ func TestPublicUpstreamBodyPreservesReasonCodes(t *testing.T) {
 		t.Fatalf("unexpected payload: %s", got)
 	}
 }
+
+func TestPublicLocalErrorDiagnostics(t *testing.T) {
+	for _, message := range []string{
+		"Billing information is not supported in simple mode",
+		`Model "grok-4.3" is not available for this group`,
+		`Request body field "reasoning.effort" more than once`,
+		"Request body too large, limit is 256B",
+		"This endpoint is not supported for system custom subscription groups",
+		"Codex alpha search is only available for OpenAI and Composite groups",
+		"Videos API is not supported for this platform",
+	} {
+		if got := cleanPublicErrorMessage(message, true); got != message {
+			t.Errorf("local diagnostic changed: got %q, want %q", got, message)
+		}
+	}
+	input := []byte(`{"error":{"code":"invalid_request_error","message":"渠道🙂 SixAI XyRelay kiro cursor vertex request failed"}}`)
+	got := CleanPublicGatewayErrorBody(input)
+	if message := gjson.GetBytes(got, "error.message").String(); message != "error error error error request failed" {
+		t.Fatalf("sensitive local error: %s", got)
+	}
+	if code := gjson.GetBytes(got, "error.code").String(); code != "invalid_request_error" {
+		t.Fatalf("protocol code changed: %s", got)
+	}
+}

@@ -29,7 +29,7 @@ func requireResolvedRedeemRechargeSource(t *testing.T, client *dbent.Client, red
 	rows, err := client.QueryContext(context.Background(), `SELECT user_id, amount, rebate_state, refunded_amount
 		FROM balance_recharge_records WHERE redeem_code_id = $1`, redeemID)
 	require.NoError(t, err)
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	require.True(t, rows.Next())
 	var gotUserID int64
 	var gotAmount, refundedAmount float64
@@ -47,7 +47,7 @@ func requireNoRedeemRechargeSource(t *testing.T, client *dbent.Client, redeemID 
 	t.Helper()
 	rows, err := client.QueryContext(context.Background(), "SELECT COUNT(*) FROM balance_recharge_records WHERE redeem_code_id = $1", redeemID)
 	require.NoError(t, err)
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	require.True(t, rows.Next())
 	var count int
 	require.NoError(t, rows.Scan(&count))

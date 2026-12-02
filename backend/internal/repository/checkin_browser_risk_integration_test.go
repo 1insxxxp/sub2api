@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/stretchr/testify/require"
 )
@@ -62,7 +63,7 @@ func TestConcurrentCheckinBrowserClaimsAndApprovedRetry(t *testing.T) {
 	var winner, held int64
 	for range 2 {
 		o := <-results
-		if errors.Is(o.err, service.ErrCheckinReviewRequired) {
+		if errors.Is(o.err, service.ErrCheckinReviewRequired) || infraerrors.Reason(o.err) == "CHECKIN_ASSOCIATION_REVIEW_REQUIRED" {
 			held = o.id
 		} else {
 			require.NoError(t, o.err)

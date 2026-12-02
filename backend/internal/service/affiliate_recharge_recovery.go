@@ -46,15 +46,18 @@ func (s *AffiliateService) RecoverPendingBalanceRechargeRebates(ctx context.Cont
 	for rows.Next() {
 		var source pendingBalanceRecharge
 		if err := rows.Scan(&source.id, &source.userID, &source.amount, &source.tierAware, &source.kind); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return fmt.Errorf("read pending balance recharge rebate: %w", err)
 		}
 		sources = append(sources, source)
 	}
 	readErr := rows.Err()
-	rows.Close()
+	closeErr := rows.Close()
 	if readErr != nil {
 		return readErr
+	}
+	if closeErr != nil {
+		return closeErr
 	}
 
 	var failures []error

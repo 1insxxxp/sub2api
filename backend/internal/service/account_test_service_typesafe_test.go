@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -80,7 +81,8 @@ func TestTypeSafeAccountTestMarksRejectedKey(t *testing.T) {
 			require.Equal(t, 1, repo.errorCalls)
 			responseText, errMsg := parseTestSSEOutput(rec.Body.String())
 			require.Empty(t, responseText)
-			require.Contains(t, errMsg, "API returned")
+			require.Contains(t, errMsg, "invalid key")
+			require.Contains(t, errMsg, fmt.Sprint(status))
 		})
 	}
 }

@@ -75,7 +75,7 @@ func TestSignupDuplicateIdentityRejectedBeforeCaptcha(t *testing.T) {
 	db, client := newRegistrationRiskTestDB(t)
 	_, err := db.Exec(`INSERT INTO account_registration_browser_claims(ip_address,browser_hash,user_id,created_at) VALUES ('192.0.2.1','browser',1,CURRENT_TIMESTAMP)`)
 	require.NoError(t, err)
-	settings := newCheckinSettingRepoStub()
+	settings := newAffiliateTierServiceSettingRepo()
 	svc := &AuthService{entClient: client, settingService: NewSettingService(settings, nil)}
 	ctx := WithRegistrationRiskSource(context.Background(), &RegistrationRiskSource{IP: "::ffff:192.0.2.1", BrowserHash: "browser"})
 	for _, skip := range []bool{false, true} {

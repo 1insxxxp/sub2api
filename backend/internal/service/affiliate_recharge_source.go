@@ -111,7 +111,7 @@ func persistBalanceRechargeRebateMode(ctx context.Context, client *dbent.Client,
 	if err != nil {
 		return false, fmt.Errorf("persist balance recharge rebate mode: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	if rows.Next() {
 		if err := rows.Scan(&tierAware); err != nil {
 			return false, fmt.Errorf("read balance recharge rebate mode: %w", err)
@@ -135,14 +135,14 @@ func (s *AffiliateService) processBalanceRechargeRebate(ctx context.Context, cli
 	var state string
 	if !rows.Next() {
 		err := rows.Err()
-		rows.Close()
+		_ = rows.Close()
 		if err != nil {
 			return 0, fmt.Errorf("read balance recharge source: %w", err)
 		}
 		return 0, fmt.Errorf("balance recharge source: %w", sql.ErrNoRows)
 	}
 	err = rows.Scan(&sourceUserID, &sourceAmount, &state, &refundedAmount)
-	rows.Close()
+	err = errors.Join(err, rows.Close())
 	if err != nil {
 		return 0, fmt.Errorf("read balance recharge source: %w", err)
 	}

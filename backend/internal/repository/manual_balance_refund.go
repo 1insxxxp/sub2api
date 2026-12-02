@@ -58,7 +58,7 @@ ORDER BY rc.used_at DESC NULLS LAST, rc.id DESC LIMIT $2 OFFSET $3`, userID, pag
 	if err != nil {
 		return nil, 0, fmt.Errorf("list original balance recharges: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	items := make([]service.RefundableRecharge, 0)
 	for rows.Next() {
 		var item service.RefundableRecharge
@@ -92,7 +92,7 @@ ORDER BY rc.used_at DESC NULLS LAST, rc.id DESC LIMIT $2 OFFSET $3`, userID, pag
 			item.Refundable, item.BlockedReason = false, "payment_source_ambiguous"
 		case orderID.Valid && (!orderOwner.Valid || orderOwner.Int64 != userID || orderKind != "balance"):
 			item.Refundable, item.BlockedReason = false, "payment_source_conflict"
-		case orderID.Valid && orderStatus != "COMPLETED" && !(orderStatus == "PARTIALLY_REFUNDED" && manualOrderRefund):
+		case orderID.Valid && orderStatus != "COMPLETED" && (orderStatus != "PARTIALLY_REFUNDED" || !manualOrderRefund):
 			item.Refundable, item.BlockedReason = false, "payment_refund_conflict"
 		case !item.Refundable:
 			item.BlockedReason = "fully_refunded"
@@ -372,7 +372,7 @@ WHERE action='accrue' AND (source_redeem_code_id=$1 OR ($2::bigint IS NOT NULL A
 	if err != nil {
 		return nil, 0, false, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	ids := make([]int64, 0)
 	var inviterID int64
 	valid := true
