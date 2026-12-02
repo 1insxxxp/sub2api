@@ -9,6 +9,8 @@ export default {
   checkinProtection: '开启签到防刷',
   checkinProtectionHint: '同一对账号满足“同浏览器＋共用 IP”或“同浏览器＋直接邀请关系”，且其中一个当天已领取奖励，另一个的奖励进入审核。仅共用 IP 不限制；关闭后不做关联拦截。日期按北京时间计算。',
   registration_mode: '集中注册',
+  registrationIdentityLimit: '限制重复注册',
+  registrationIdentityLimitHint: '同一 IP 与同一浏览器的组合仅允许注册一个账号，适用于邮箱及第三方注册。关闭后仍保留注册标记，重新开启后继续生效。',
   enforce: '拦截',
   strict: '严格审核',
   strictHint: '严格模式沿用关联设置，并对管理员确认的同人分组实行每组每日一份奖励，日期按北京时间计算。已确认独立用户通过白名单持续豁免。',

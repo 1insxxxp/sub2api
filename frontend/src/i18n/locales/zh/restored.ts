@@ -6,6 +6,7 @@ export default {
   },
   auth: {
     errors: {
+      REGISTRATION_NOT_ALLOWED: '暂时无法完成注册，请登录已有账号或联系客服。',
       REGISTRATION_COOLDOWN: '当前注册过于频繁，请稍后重试。',
       REGISTRATION_CAPTCHA_REQUIRED: '请在注册页面完成人机验证后重试。',
       REGISTRATION_CAPTCHA_UNAVAILABLE: '注册验证暂时不可用，请稍后重试。',

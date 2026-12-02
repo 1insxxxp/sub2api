@@ -59,6 +59,10 @@ func TestSignupCaptchaReceiptIsBoundAndSingleUse(t *testing.T) {
 	cfg, err := ReadAccountRiskConfig(ctx, settings)
 	require.NoError(t, err)
 	require.NoError(t, src.CompleteRegistration(ctx, client, cfg, 12, "oauth-user@example.org", now))
+	require.ErrorIs(t, src.CompleteRegistration(ctx, client, cfg, 13, "oauth-user2@example.org", now), ErrRegistrationSourceAlreadyUsed)
+	// Isolate receipt single-use from the independent once-per-browser rule.
+	_, err = db.Exec("DELETE FROM account_registration_browser_claims")
+	require.NoError(t, err)
 	require.ErrorIs(t, src.CompleteRegistration(ctx, client, cfg, 13, "oauth-user2@example.org", now), ErrRegistrationCaptchaRequired)
 	src.OAuth = false
 	originalBrowser := src.BrowserHash
@@ -66,6 +70,8 @@ func TestSignupCaptchaReceiptIsBoundAndSingleUse(t *testing.T) {
 	require.ErrorIs(t, verify("", "two@example.org", true), ErrRegistrationCaptchaRequired)
 	src.BrowserHash = originalBrowser
 	require.NoError(t, src.CompleteRegistration(ctx, client, cfg, 2, "two@example.org", now))
+	_, err = db.Exec("DELETE FROM account_registration_browser_claims")
+	require.NoError(t, err)
 	require.ErrorIs(t, src.CompleteRegistration(ctx, client, cfg, 3, "two@example.org", now), ErrRegistrationCaptchaRequired)
 	settings.values[registrationModeKey] = "observe"
 	settings.values[SettingKeyTurnstileEnabled] = "false"

@@ -12,6 +12,7 @@ export type RiskMode = 'observe' | 'enforce'
 export interface RiskSettings {
   checkin_mode: RiskMode | 'strict'
   registration_mode: RiskMode
+  registration_identity_limit_enabled: boolean
   association_threshold: number
   association_require_browser: boolean
   window_minutes: number

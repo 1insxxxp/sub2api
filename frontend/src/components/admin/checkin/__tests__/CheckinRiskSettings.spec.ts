@@ -15,6 +15,7 @@ vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showSuccess, showError })
 
 const settings = {
   checkin_mode: 'enforce', registration_mode: 'enforce', window_minutes: 5,
+  registration_identity_limit_enabled: true,
   challenge_count: 3, cooldown_count: 6, cooldown_minutes: 15,
   association_threshold: 2, association_require_browser: true,
 }
@@ -30,6 +31,17 @@ describe('single check-in protection switch', () => {
     vi.resetAllMocks()
     config.mockResolvedValue({ ...settings, registration_hits_today: { challenge: 8, cooldown: 1 } })
     saveConfig.mockImplementation(async input => ({ ...input }))
+  })
+
+  it('saves the independent repeated registration switch and restores server state', async () => {
+    const wrapper = await mountSettings()
+    const toggle = wrapper.get('[aria-label="admin.checkinRisk.registrationIdentityLimit"]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+    await toggle.trigger('click')
+    await wrapper.get(submit).trigger('submit')
+    await flushPromises()
+    expect(saveConfig).toHaveBeenCalledWith({ ...settings, registration_identity_limit_enabled: false })
+    expect(toggle.attributes('aria-checked')).toBe('false')
   })
 
   it.each([['observe', 'false'], ['enforce', 'true'], ['strict', 'true']])(

@@ -9,6 +9,7 @@ export default {
   },
   auth: {
     errors: {
+      REGISTRATION_NOT_ALLOWED: 'Registration cannot be completed at this time. Sign in to an existing account or contact support.',
       REGISTRATION_COOLDOWN: 'Too many registrations. Please try again later.',
       REGISTRATION_CAPTCHA_REQUIRED: 'Complete human verification on the registration page and try again.',
       REGISTRATION_CAPTCHA_UNAVAILABLE: 'Registration verification is temporarily unavailable. Please try again later.',
