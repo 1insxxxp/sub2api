@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { trendPalette } from './commissionTrendPalette'
 
 export interface TrendPoint {
   date: string
@@ -83,7 +84,7 @@ export function createCommissionTrendScene(
     scene.remove(content)
   }
 
-  function line(points: THREE.Vector3[], color: number, opacity = 1) {
+  function line(points: THREE.Vector3[], color: THREE.ColorRepresentation, opacity = 1) {
     const geometry = new THREE.BufferGeometry().setFromPoints(points)
     const object = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity }))
     content.add(object)
@@ -153,9 +154,7 @@ export function createCommissionTrendScene(
     content.add(ribbon)
     const scale = buildTrendScale(options.points.map(point => point.value))
     baseline = scale.position(0)
-    const ink = options.metric === 'actual'
-      ? (options.dark ? 0x7dbafa : 0x2267ad)
-      : (options.dark ? 0x69d5ab : 0x087455)
+    const ink = trendPalette(options.metric, options.dark).line
     const tint = new THREE.Color(ink)
     const grid = options.dark ? 0x63757a : 0xaebfb9
     const back = inspectionDepth - 0.9

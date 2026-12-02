@@ -18,12 +18,52 @@
           <span class="sr-only">{{ t('adminWorkbench.commission.reportMonth') }}</span>
           <input v-model="month" type="month" class="input month-picker" />
         </label>
+        <div ref="calendarControl" class="calendar-control" @keydown.esc.stop.prevent="closeCalendar" @focusout="handleCalendarFocusOut">
+          <button ref="calendarToggle" type="button" data-test="commission-calendar-toggle" class="calendar-toggle" :aria-label="t('adminWorkbench.commission.earningsCalendar')" :title="t('adminWorkbench.commission.earningsCalendar')" :aria-expanded="calendarOpen" :aria-controls="calendarId" @click="calendarOpen = !calendarOpen">
+            <Icon name="calendar" size="sm" />
+          </button>
+          <section v-show="calendarOpen" :id="calendarId" data-test="commission-calendar-popover" class="date-popover" :aria-label="t('adminWorkbench.commission.earningsCalendar')">
+            <header class="rail-heading">
+              <h3>{{ t(metric === 'actual' ? 'adminWorkbench.commission.calendar' : 'adminWorkbench.commission.earningsCalendar') }}</h3>
+              <span>{{ month }}</span>
+            </header>
+            <div v-if="loading" class="rail-message" role="status">{{ t('common.loading') }}</div>
+            <div v-else-if="errorMessage" class="rail-message text-red-600 dark:text-red-300" role="alert">{{ errorMessage }}</div>
+            <template v-else>
+              <div class="calendar-week grid grid-cols-7" aria-hidden="true">
+                <span v-for="day in weekdays" :key="day">{{ day }}</span>
+              </div>
+              <div data-test="commission-calendar-grid" class="date-grid grid grid-cols-7" @pointerleave="hoveredDate = ''">
+                <template v-for="cell in calendarCells" :key="cell.key">
+                  <span v-if="!cell.date" aria-hidden="true" />
+                  <button
+                    v-else type="button" class="calendar-cell"
+                    :data-test="`commission-calendar-day-${cell.date}`"
+                    :data-level="intensity(cell.day)" :data-inspected="cell.date === inspectedDay?.date"
+                    :aria-label="calendarCellAriaLabel(cell)" :title="calendarCellAriaLabel(cell)"
+                    :aria-pressed="cell.selectable ? cell.date === selectedMobileDate : undefined"
+                    :disabled="!cell.selectable" @click="selectDay(cell.date)"
+                    @pointerenter="hoveredDate = $event.pointerType !== 'touch' && cell.selectable ? cell.date : ''"
+                    @focus="focusedDate = cell.date" @blur="focusedDate = ''"
+                  >{{ cell.label }}</button>
+                </template>
+              </div>
+              <div v-if="inspectedDay" class="day-snapshot">
+                <time :datetime="inspectedDay.date">{{ inspectedDay.date }}</time>
+                <dl>
+                  <div><dt>{{ t('adminWorkbench.commission.commissionAmount') }}</dt><dd>{{ formatCurrency(inspectedDay.commission_amount) }}</dd></div>
+                  <div><dt>{{ t('adminWorkbench.commission.actualCost') }}</dt><dd>{{ formatCurrency(inspectedDay.actual_cost) }}</dd></div>
+                </dl>
+              </div>
+              <p v-else class="rail-message">{{ t('adminWorkbench.commission.emptyGrants') }}</p>
+            </template>
+          </section>
+        </div>
         <slot name="actions" />
       </div>
     </header>
 
-    <div class="observation-deck">
-      <div class="trend-column">
+    <div data-test="commission-trend-band" class="trend-band">
         <div data-test="commission-calendar-month-summary" class="month-instruments" role="group" :aria-label="t('adminWorkbench.commission.chartMetric')">
           <button
             v-for="option in metricOptions" :key="option.value" type="button"
@@ -38,45 +78,8 @@
           :days="days" :loading="loading" :metric="metric" :selected-date="selectedMobileDate"
           :preview-date="previewDate" @inspect="chartDate = $event" @select-day="selectDay"
         />
-      </div>
-
-      <section class="date-column">
-        <header class="rail-heading">
-          <h3>{{ t(metric === 'actual' ? 'adminWorkbench.commission.calendar' : 'adminWorkbench.commission.earningsCalendar') }}</h3>
-          <Icon name="calendar" size="sm" aria-hidden="true" />
-        </header>
-        <div v-if="loading" class="rail-message" role="status">{{ t('common.loading') }}</div>
-        <div v-else-if="errorMessage" class="rail-message text-red-600 dark:text-red-300" role="alert">{{ errorMessage }}</div>
-        <template v-else>
-          <div class="calendar-week grid grid-cols-7" aria-hidden="true">
-            <span v-for="day in weekdays" :key="day">{{ day }}</span>
-          </div>
-          <div data-test="commission-calendar-grid" class="date-grid grid grid-cols-7" @pointerleave="hoveredDate = ''">
-            <template v-for="cell in calendarCells" :key="cell.key">
-              <span v-if="!cell.date" aria-hidden="true" />
-              <button
-                v-else type="button" class="calendar-cell"
-                :data-test="`commission-calendar-day-${cell.date}`"
-                :data-level="intensity(cell.day)" :data-inspected="cell.date === inspectedDay?.date"
-                :aria-label="calendarCellAriaLabel(cell)" :title="calendarCellAriaLabel(cell)"
-                :aria-pressed="cell.selectable ? cell.date === selectedMobileDate : undefined"
-                :disabled="!cell.selectable" @click="selectDay(cell.date)"
-                @pointerenter="hoveredDate = $event.pointerType !== 'touch' && cell.selectable ? cell.date : ''"
-                @focus="focusedDate = cell.date" @blur="focusedDate = ''"
-              >{{ cell.label }}</button>
-            </template>
-          </div>
-          <div v-if="inspectedDay" class="day-snapshot">
-            <time :datetime="inspectedDay.date">{{ inspectedDay.date }}</time>
-            <dl>
-              <div><dt>{{ t('adminWorkbench.commission.commissionAmount') }}</dt><dd>{{ formatCurrency(inspectedDay.commission_amount) }}</dd></div>
-              <div><dt>{{ t('adminWorkbench.commission.actualCost') }}</dt><dd>{{ formatCurrency(inspectedDay.actual_cost) }}</dd></div>
-            </dl>
-          </div>
-          <p v-else class="rail-message">{{ t('adminWorkbench.commission.emptyGrants') }}</p>
-        </template>
-      </section>
     </div>
+    <p v-if="errorMessage" class="report-error" role="alert">{{ errorMessage }}</p>
 
     <SubAdminCommissionGroupStats
       :groups="groups" :month="month" :end-date="trendEndDate" :total-commission="allMonthCommissionTotal"
@@ -85,7 +88,8 @@
   </section>
 </template>
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
+import { onClickOutside } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -104,6 +108,20 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const overview = ref<HTMLElement | null>(null)
+const calendarControl = ref<HTMLElement | null>(null)
+const calendarToggle = ref<HTMLButtonElement | null>(null)
+const calendarOpen = ref(false)
+const calendarId = `revenue-calendar-${useId()}`
+onClickOutside(calendarControl, () => { calendarOpen.value = false })
+function closeCalendar() {
+  calendarOpen.value = false
+  calendarToggle.value?.focus()
+}
+function handleCalendarFocusOut(event: FocusEvent) {
+  if (event.relatedTarget instanceof Node && !calendarControl.value?.contains(event.relatedTarget)) {
+    calendarOpen.value = false
+  }
+}
 const month = ref(formatLocalMonth(new Date()))
 const allDays = ref<SubAdminCommissionCalendarDay[]>([])
 const groups = ref<SubAdminCommissionMonthlyGroup[]>([])
@@ -159,6 +177,12 @@ const hoveredDate = ref('')
 const focusedDate = ref('')
 const chartDate = ref('')
 const previewDate = computed(() => hoveredDate.value || focusedDate.value)
+watch(calendarOpen, open => {
+  if (!open) {
+    hoveredDate.value = ''
+    focusedDate.value = ''
+  }
+})
 const inspectedDay = computed(() =>
   dayByDate.value.get(chartDate.value || previewDate.value || selectedMobileDate.value) ?? visibleDayRows.value.at(-1)
 )
@@ -227,6 +251,7 @@ function selectDay(date: string) {
     return
   }
   selectedMobileDate.value = date
+  if (calendarOpen.value) closeCalendar()
   emit('select-day', date, day, selectedGroupId.value)
 }
 
@@ -234,6 +259,7 @@ function selectGroup(groupId: number | null) {
   if (groupId === selectedGroupId.value) return
   selectedGroupId.value = groupId
   selectedMobileDate.value = ''
+  calendarOpen.value = false
   emit('scope-change')
   if (groupId !== null && typeof overview.value?.scrollIntoView === 'function') {
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -288,15 +314,17 @@ watch(visibleDayRows, (rows) => {
 
 <style scoped>
 .revenue-console {
-  --earnings: #116952;
-  --consumption: #245f9c;
+  --earnings: #087f7b;
+  --consumption: #a66520;
+  --monitor-surface: #fff;
+  --monitor-rule: #d5e5e4;
   --metric: var(--earnings);
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   container-type: inline-size;
   scroll-margin-top: 5rem;
   color: var(--workspace-ink);
 }
-.dark .revenue-console { --earnings: #66d3ab; --consumption: #88bdf8; }
+.dark .revenue-console { --earnings: #4ddbd1; --consumption: #deb675; --monitor-surface: #1e2426; --monitor-rule: #354345; }
 .revenue-console.is-actual { --metric: var(--consumption); }
 .revenue-toolbar, .revenue-tools, .revenue-title, .scope-toggle, .rail-heading {
   display: flex;
@@ -311,11 +339,9 @@ watch(visibleDayRows, (rows) => {
 .scope-toggle { color: var(--consumption); min-height: 32px; }
 .month-picker { width: 9.25rem; min-height: 40px; font-variant-numeric: tabular-nums; }
 .revenue-tools :deep(.btn) { min-height: 40px; }
-.observation-deck { display: grid; min-width: 0; border-block: 1px solid var(--workspace-rule); background: var(--workspace-solid); }
-.trend-column, .date-column { min-width: 0; }
-.trend-column { padding: 0 1.25rem .25rem; }
-.month-instruments { display: flex; gap: 2rem; border-bottom: 1px solid var(--workspace-rule); }
-.month-instrument { position: relative; min-width: 0; text-align: start; padding: 1.1rem 0 .85rem; color: var(--workspace-muted); }
+.trend-band { min-width: 0; padding: 0 1.25rem .25rem; border-block: 1px solid var(--monitor-rule); background: var(--monitor-surface); }
+.month-instruments { display: flex; gap: 2.5rem; border-bottom: 1px solid var(--workspace-divider); }
+.month-instrument { position: relative; min-width: 0; text-align: start; padding: 1.15rem 0 .95rem; color: var(--workspace-muted); }
 .month-instrument.commission { --series: var(--earnings); }
 .month-instrument.actual { --series: var(--consumption); }
 .month-instrument[aria-pressed=true] { color: var(--workspace-ink); }
@@ -323,11 +349,15 @@ watch(visibleDayRows, (rows) => {
 .instrument-label { display: flex; align-items: center; gap: .45rem; font-size: .75rem; }
 .instrument-label i { width: .5rem; height: .5rem; border: 1.5px solid var(--series); border-radius: 50%; }
 [aria-pressed=true] .instrument-label i { background: var(--series); }
-.month-instrument strong { display: block; margin-top: .28rem; font-size: 2rem; font-weight: 550; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.date-column { background: color-mix(in srgb, var(--workspace-solid) 95%, var(--workspace-muted)); padding: 1.2rem 1.1rem; border-top: 1px solid var(--workspace-rule); }
+.month-instrument strong { display: block; margin-top: .35rem; font: 500 2rem/1.2 var(--mono); overflow-wrap: anywhere; }
+.month-instrument[aria-pressed=true] strong { color: var(--series); }
+.calendar-control { position: relative; }
+.calendar-toggle { display: flex; width: 40px; height: 40px; align-items: center; justify-content: center; border: 1px solid var(--workspace-rule); border-radius: 6px; color: var(--workspace-muted); background: var(--workspace-control); }
+.calendar-toggle:hover, .calendar-toggle[aria-expanded=true] { color: var(--earnings); border-color: var(--earnings); }
+.date-popover { position: absolute; z-index: 20; top: calc(100% + .5rem); right: 0; width: min(348px, calc(100vw - 2rem)); padding: 1rem; background: var(--workspace-solid); border: 1px solid var(--workspace-rule); border-radius: 6px; box-shadow: 0 12px 32px rgb(0 0 0 / 14%); }
 .rail-heading { justify-content: space-between; margin-bottom: 1rem; }
 .rail-heading h3 { font-size: .9rem; font-weight: 650; }
-.rail-heading svg { color: var(--workspace-muted); }
+.rail-heading span { font: .75rem var(--mono); color: var(--workspace-muted); }
 .calendar-week, .date-grid { gap: 3px; text-align: center; }
 .calendar-week { margin-bottom: .45rem; color: var(--workspace-muted); font-size: .68rem; }
 .calendar-cell { border-radius: 4px; min-width: 0; height: 34px; font: 500 .76rem var(--mono); background: color-mix(in srgb, var(--metric) var(--heat, 0%), transparent); }
@@ -344,18 +374,18 @@ watch(visibleDayRows, (rows) => {
 .day-snapshot dt { font-size: .7rem; color: var(--workspace-muted); }
 .day-snapshot dd { font: 550 .9rem var(--mono); margin-top: .15rem; overflow-wrap: anywhere; }
 .rail-message { padding-block: 1.5rem; font-size: .8rem; }
-@container (min-width: 730px) {
-  .observation-deck { grid-template-columns: minmax(0,1fr) minmax(250px,27%); }
-  .date-column { border-top: 0; border-left: 1px solid var(--workspace-rule); }
-}
+.report-error { padding-block: 1rem; color: #b91c1c; font-size: .8rem; }
+.dark .report-error { color: #fca5a5; }
 @container (max-width: 520px) {
-  .trend-column { padding-inline: .65rem; }
-  .date-column { padding-inline: .75rem; }
+  .trend-band { padding-inline: .65rem; }
   .month-instruments { gap: 1.25rem; }
   .month-instrument { flex: 1; }
   .month-instrument strong { font-size: 1.45rem; }
   .calendar-cell { height: 44px; }
-  .revenue-tools { gap: .375rem; }
+  .revenue-tools { position: relative; gap: .375rem; width: 100%; }
+  .calendar-control { position: static; }
+  .calendar-toggle { width: 44px; height: 44px; }
+  .date-popover { left: 0; right: auto; max-width: 100%; }
   .revenue-tools :deep(.btn), .month-picker { min-height: 44px; }
 }
 </style>
