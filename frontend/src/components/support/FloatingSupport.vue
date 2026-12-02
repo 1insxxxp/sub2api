@@ -107,6 +107,7 @@ watch(() => route.query.support, (value) => {
       :aria-label="t(open ? 'onsiteSupport.minimize' : 'onsiteSupport.title')"
       :aria-expanded="open"
       :aria-controls="activated ? 'onsite-support-window' : undefined"
+      :tabindex="open && viewport.height < 480 ? -1 : 0"
       aria-haspopup="dialog"
       @click="open = !open"
     >
@@ -152,7 +153,7 @@ watch(() => route.query.support, (value) => {
   overflow: hidden;
   border: 1px solid var(--workspace-rule);
   border-radius: 8px;
-  background: linear-gradient(140deg, var(--workspace-highlight), transparent 65%), var(--workspace-surface);
+  background: linear-gradient(140deg, var(--workspace-highlight), transparent 65%), var(--workspace-solid);
   box-shadow: var(--workspace-shadow), 0 12px 40px rgb(15 23 42 / 14%);
   outline: none;
   transform-origin: bottom right;
