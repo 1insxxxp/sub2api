@@ -1317,21 +1317,40 @@ function apiToForm(channel: Channel): PlatformSection[] {
     groupPlatformMap.set(g.id, g.platform)
   }
 
-  // Determine which platforms are active (from groups + pricing + mapping)
+  // A composite binding does not enable every provider in the editor.
   const activePlatforms = new Set<GroupPlatform>()
   for (const gid of channel.group_ids || []) {
     const p = groupPlatformMap.get(gid)
-    if (p === 'composite') {
-      compositePlatforms.value.forEach(platform => activePlatforms.add(platform))
-    } else if (p) {
+    if (p && p !== 'composite') {
       activePlatforms.add(p)
     }
   }
   for (const p of channel.model_pricing || []) {
-    if (p.platform) activePlatforms.add(p.platform as GroupPlatform)
+    activePlatforms.add((p.platform || 'anthropic') as GroupPlatform)
   }
   for (const p of Object.keys(channel.model_mapping || {})) {
     if (platformOrder.value.includes(p as GroupPlatform)) activePlatforms.add(p as GroupPlatform)
+  }
+  for (const rule of channel.account_stats_pricing_rules || []) {
+    for (const p of rule.pricing || []) {
+      activePlatforms.add((p.platform || 'anthropic') as GroupPlatform)
+    }
+    for (const gid of rule.group_ids || []) {
+      const p = groupPlatformMap.get(gid)
+      if (p && p !== 'composite') activePlatforms.add(p)
+    }
+  }
+  const fc = channel.features_config
+  const wsEmulation = fc?.web_search_emulation as Record<string, boolean> | undefined
+  const imageBridge = fc?.codex_image_generation_bridge as Record<string, boolean> | undefined
+  for (const platform of platformOrder.value) {
+    if (wsEmulation?.[platform] === true || imageBridge?.[platform] === true) activePlatforms.add(platform)
+  }
+  if (fc?.bedrock_cc_compat === true) activePlatforms.add('anthropic')
+
+  // Retain the binding of legacy composite channels with no platform settings.
+  if (activePlatforms.size === 0 && channel.group_ids?.some(gid => groupPlatformMap.get(gid) === 'composite')) {
+    compositePlatforms.value.forEach(platform => activePlatforms.add(platform))
   }
 
   // Build sections in platform order
