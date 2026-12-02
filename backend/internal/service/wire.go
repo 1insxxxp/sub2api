@@ -1127,8 +1127,8 @@ var ProviderSet = wire.NewSet(
 
 // ProvideAffiliateQualificationRecoveryWorker starts durable affiliate
 // qualification recovery as part of the production service lifecycle.
-func ProvideAffiliateQualificationRecoveryWorker(affiliateService *AffiliateService) *AffiliateQualificationRecoveryWorker {
-	worker := NewAffiliateQualificationRecoveryWorker(affiliateService)
+func ProvideAffiliateQualificationRecoveryWorker(affiliateService *AffiliateService, client *dbent.Client) *AffiliateQualificationRecoveryWorker {
+	worker := NewAffiliateQualificationRecoveryWorker(affiliateService, client)
 	worker.Start(context.Background())
 	return worker
 }

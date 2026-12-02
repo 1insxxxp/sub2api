@@ -97,9 +97,11 @@ type UpdateUserRequest struct {
 
 // UpdateBalanceRequest represents balance update request
 type UpdateBalanceRequest struct {
-	Balance   float64 `json:"balance" binding:"required,gt=0"`
-	Operation string  `json:"operation" binding:"required,oneof=set add subtract"`
-	Notes     string  `json:"notes"`
+	Balance          float64 `json:"balance" binding:"required,gt=0"`
+	Operation        string  `json:"operation" binding:"required,oneof=set add subtract"`
+	Notes            string  `json:"notes"`
+	SourceRechargeID int64   `json:"source_recharge_id"`
+	RefundRequestID  string  `json:"refund_request_id" binding:"max=128"`
 }
 
 type BindUserAuthIdentityRequest struct {
@@ -421,6 +423,11 @@ func (h *UserHandler) UpdateBalance(c *gin.Context) {
 		return
 	}
 
+	if req.Operation == "subtract" && req.SourceRechargeID <= 0 {
+		response.ErrorFrom(c, service.ErrManualRefundSourceRequired)
+		return
+	}
+
 	idempotencyPayload := struct {
 		UserID int64                `json:"user_id"`
 		Body   UpdateBalanceRequest `json:"body"`
@@ -429,7 +436,17 @@ func (h *UserHandler) UpdateBalance(c *gin.Context) {
 		Body:   req,
 	}
 	executeAdminIdempotentJSONWithResponse(c, "admin.users.balance.update", idempotencyPayload, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
-		user, execErr := h.adminService.UpdateUserBalance(ctx, userID, req.Balance, req.Operation, req.Notes)
+		var user *service.User
+		var execErr error
+		if req.Operation == "subtract" {
+			refundService, ok := h.adminService.(service.AdminManualBalanceRefundService)
+			if !ok {
+				return nil, service.ErrManualRefundConflict
+			}
+			user, execErr = refundService.RefundUserBalance(ctx, userID, req.SourceRechargeID, req.Balance, req.RefundRequestID, req.Notes)
+		} else {
+			user, execErr = h.adminService.UpdateUserBalance(ctx, userID, req.Balance, req.Operation, req.Notes)
+		}
 		if execErr != nil {
 			return nil, execErr
 		}
@@ -441,6 +458,31 @@ func (h *UserHandler) UpdateBalance(c *gin.Context) {
 		}
 		return data
 	})
+}
+
+// GetRefundableRecharges lists explicit original credits for manual refunds.
+// GET /api/v1/admin/users/:id/refundable-recharges
+func (h *UserHandler) GetRefundableRecharges(c *gin.Context) {
+	userID, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || userID <= 0 {
+		response.BadRequest(c, "Invalid user ID")
+		return
+	}
+	refundService, ok := h.adminService.(service.AdminManualBalanceRefundService)
+	if !ok {
+		response.ErrorFrom(c, service.ErrManualRefundConflict)
+		return
+	}
+	page, pageSize := response.ParsePagination(c)
+	items, total, err := refundService.ListRefundableRecharges(c.Request.Context(), userID, page, pageSize)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if items == nil {
+		items = []service.RefundableRecharge{}
+	}
+	response.Paginated(c, items, total, page, pageSize)
 }
 
 // GetUserAPIKeys handles getting user's API keys

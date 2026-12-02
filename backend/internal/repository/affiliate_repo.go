@@ -1691,7 +1691,7 @@ FROM user_affiliate_ledger ual
 JOIN users inviter ON inviter.id = ual.user_id
 LEFT JOIN users invitee ON invitee.id = ual.source_user_id
 LEFT JOIN payment_orders po ON po.id = ual.source_order_id
-WHERE ual.action IN ('accrue', 'refund_clawback')`
+WHERE ual.action IN ('accrue', 'refund_clawback', 'manual_refund_clawback')`
 	if where != "" {
 		where = strings.Replace(where, "WHERE ", " AND ", 1)
 	}

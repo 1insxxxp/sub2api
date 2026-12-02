@@ -107,6 +107,7 @@ func newCheckinServiceTestClient(t *testing.T) *dbent.Client {
 
 	drv := entsql.OpenDB(dialect.SQLite, db)
 	client := enttest.NewClient(t, enttest.WithOptions(dbent.Driver(drv)))
+	createRedeemRechargeSourceTestTable(t, client)
 	t.Cleanup(func() { _ = client.Close() })
 	return client
 }

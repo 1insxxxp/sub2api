@@ -984,6 +984,16 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 	default:
 		return nil, unsupportedRedeemTypeError(redeemCode.Type)
 	}
+	// Ordinary positive credits need a durable source before becoming visible.
+	// Online payment fulfillment records its source on the payment-order ledger.
+	trackRechargeSource := redeemCode.Type == RedeemTypeBalance && redeemCode.Value > 0 &&
+		!redeemCode.ThresholdExempt && redeemCode.Source != RedeemCodeSourceUserBalanceTransfer &&
+		ctx.Value(ctxKeySkipRedeemAffiliate{}) == nil
+	if trackRechargeSource {
+		if err := RegisterBalanceRecharge(txCtx, s.entClient, redeemCode.ID, userID, redeemCode.Value, BalanceRechargeRebatePending); err != nil {
+			return nil, err
+		}
+	}
 
 	// 提交事务
 	if err := tx.Commit(); err != nil {
@@ -997,7 +1007,16 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 	// 用户余额转赠码来自其他用户已扣除的余额，不能再次产生邀请返佣。
 	if redeemCode.Type == RedeemTypeBalance && redeemCode.Value > 0 && redeemCode.Source != RedeemCodeSourceUserBalanceTransfer {
 		tierAware := s.tryPrepareTierAwareAffiliateRebateForRedeem(ctx, userID)
-		s.tryAccrueAffiliateRebateForRedeem(ctx, userID, redeemCode.Value, tierAware)
+		if trackRechargeSource {
+			rebate, rebateErr := s.affiliateService.ProcessBalanceRechargeRebate(ctx, s.entClient, redeemCode.ID, userID, redeemCode.Value, tierAware)
+			if rebateErr != nil {
+				logger.LegacyPrintf("service.redeem", "[Redeem] source rebate settlement pending for code %d user %d: %v", redeemCode.ID, userID, rebateErr)
+			} else if rebate > 0 {
+				logger.LegacyPrintf("service.redeem", "[Redeem] affiliate rebate accrued %.8f for inviter of user %d", rebate, userID)
+			}
+		} else {
+			s.tryAccrueAffiliateRebateForRedeem(ctx, userID, redeemCode.Value, tierAware)
+		}
 	}
 
 	// 重新获取更新后的兑换码

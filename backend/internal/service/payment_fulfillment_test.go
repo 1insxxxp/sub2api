@@ -89,11 +89,12 @@ func (p paymentFulfillmentTestProvider) Refund(ctx context.Context, req payment.
 }
 
 type paymentFulfillmentAffiliateAccrueCall struct {
-	inviterID     int64
-	inviteeUserID int64
-	amount        float64
-	freezeHours   int
-	sourceOrderID *int64
+	inviterID          int64
+	inviteeUserID      int64
+	amount             float64
+	freezeHours        int
+	sourceOrderID      *int64
+	sourceRedeemCodeID *int64
 }
 
 type paymentFulfillmentAffiliateRepoStub struct {
@@ -146,6 +147,14 @@ func (r *paymentFulfillmentAffiliateRepoStub) AccrueQuota(_ context.Context, inv
 		sourceOrderID: sourceCopy,
 	})
 	return true, nil
+}
+
+func (r *paymentFulfillmentAffiliateRepoStub) AccrueQuotaForRecharge(ctx context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, sourceID int64) (bool, error) {
+	applied, err := r.AccrueQuota(ctx, inviterID, inviteeUserID, amount, freezeHours, nil)
+	if len(r.accrueCalls) > 0 {
+		r.accrueCalls[len(r.accrueCalls)-1].sourceRedeemCodeID = &sourceID
+	}
+	return applied, err
 }
 
 func (r *paymentFulfillmentAffiliateRepoStub) GetAccruedRebateFromInvitee(context.Context, int64, int64) (float64, error) {

@@ -229,6 +229,12 @@ type AffiliateInviterSummaryRepository interface {
 	ListAffiliateInviterSummaries(ctx context.Context, filter AffiliateRecordFilter, qualificationAmount float64) ([]AffiliateInviterSummary, int64, error)
 }
 
+// AffiliateRechargeAccrualRepository preserves the original redeem-code credit
+// on the actual rebate ledger instead of inferring it from timestamps.
+type AffiliateRechargeAccrualRepository interface {
+	AccrueQuotaForRecharge(ctx context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, sourceRechargeID int64) (bool, error)
+}
+
 type AffiliateRewardRepository interface {
 	ListAffiliateRewardRules(ctx context.Context, includeDisabled bool) ([]AffiliateRewardRule, error)
 	GetAffiliateRewardRule(ctx context.Context, ruleID int64) (*AffiliateRewardRule, error)
@@ -703,16 +709,30 @@ func (s *AffiliateService) AccrueInviteRebate(ctx context.Context, inviteeUserID
 }
 
 func (s *AffiliateService) AccrueInviteRebateForOrder(ctx context.Context, inviteeUserID int64, baseRechargeAmount float64, sourceOrderID *int64) (float64, error) {
-	return s.accrueInviteRebateForOrder(ctx, inviteeUserID, baseRechargeAmount, sourceOrderID, false)
+	return s.accrueInviteRebateForOrder(ctx, inviteeUserID, baseRechargeAmount, sourceOrderID, nil, false)
 }
 
 // AccrueTierAwareInviteRebateForOrder applies the configured automatic tier
 // rate while preserving the legacy rebate lifecycle and order idempotency.
 func (s *AffiliateService) AccrueTierAwareInviteRebateForOrder(ctx context.Context, inviteeUserID int64, baseRechargeAmount float64, sourceOrderID *int64) (float64, error) {
-	return s.accrueInviteRebateForOrder(ctx, inviteeUserID, baseRechargeAmount, sourceOrderID, true)
+	return s.accrueInviteRebateForOrder(ctx, inviteeUserID, baseRechargeAmount, sourceOrderID, nil, true)
 }
 
-func (s *AffiliateService) accrueInviteRebateForOrder(ctx context.Context, inviteeUserID int64, baseRechargeAmount float64, sourceOrderID *int64, tierAware bool) (float64, error) {
+func (s *AffiliateService) AccrueInviteRebateForRecharge(ctx context.Context, inviteeUserID int64, baseRechargeAmount float64, sourceRechargeID int64) (float64, error) {
+	if sourceRechargeID <= 0 {
+		return 0, errors.New("invalid affiliate recharge source")
+	}
+	return s.accrueInviteRebateForOrder(ctx, inviteeUserID, baseRechargeAmount, nil, &sourceRechargeID, false)
+}
+
+func (s *AffiliateService) AccrueTierAwareInviteRebateForRecharge(ctx context.Context, inviteeUserID int64, baseRechargeAmount float64, sourceRechargeID int64) (float64, error) {
+	if sourceRechargeID <= 0 {
+		return 0, errors.New("invalid affiliate recharge source")
+	}
+	return s.accrueInviteRebateForOrder(ctx, inviteeUserID, baseRechargeAmount, nil, &sourceRechargeID, true)
+}
+
+func (s *AffiliateService) accrueInviteRebateForOrder(ctx context.Context, inviteeUserID int64, baseRechargeAmount float64, sourceOrderID, sourceRechargeID *int64, tierAware bool) (float64, error) {
 	if s == nil || s.repo == nil {
 		return 0, nil
 	}
@@ -779,7 +799,16 @@ func (s *AffiliateService) accrueInviteRebateForOrder(ctx context.Context, invit
 		freezeHours = s.settingService.GetAffiliateRebateFreezeHours(ctx)
 	}
 
-	applied, err := s.repo.AccrueQuota(ctx, *inviteeSummary.InviterID, inviteeUserID, rebate, freezeHours, sourceOrderID)
+	var applied bool
+	if sourceRechargeID != nil {
+		rechargeRepo, ok := s.repo.(AffiliateRechargeAccrualRepository)
+		if !ok {
+			return 0, errors.New("affiliate repository does not support recharge source accrual")
+		}
+		applied, err = rechargeRepo.AccrueQuotaForRecharge(ctx, *inviteeSummary.InviterID, inviteeUserID, rebate, freezeHours, *sourceRechargeID)
+	} else {
+		applied, err = s.repo.AccrueQuota(ctx, *inviteeSummary.InviterID, inviteeUserID, rebate, freezeHours, sourceOrderID)
+	}
 	if err != nil {
 		return 0, err
 	}

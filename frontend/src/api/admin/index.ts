@@ -138,7 +138,7 @@ export type {
   CommissionExclusionsQuery,
   WorkbenchCommissionCalendarQuery
 } from './subAdminCommission'
-export type { BalanceHistoryItem } from './users'
+export type { BalanceHistoryItem, BalanceRefundOptions, RefundableRecharge } from './users'
 export type { ErrorPassthroughRule, CreateRuleRequest, UpdateRuleRequest } from './errorPassthrough'
 export type { BackupAgentHealth, DataManagementConfig } from './dataManagement'
 export type { TLSFingerprintProfile, CreateProfileRequest, UpdateProfileRequest } from './tlsFingerprintProfile'
