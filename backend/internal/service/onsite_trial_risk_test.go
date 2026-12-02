@@ -51,12 +51,12 @@ func TestOnsiteTrialRiskPeerReasons(t *testing.T) {
 	}{
 		{"browser history alone", []string{"browser"}, 2, true, []string{}},
 		{"current browser alone", []string{"browser_reuse"}, 3, true, []string{"browser"}},
-		{"all classes", []string{"ip", "browser", "invitation"}, 3, true, []string{"association_browser_ip_invitation"}},
-		{"IP sources count once", []string{"registration_ip", "payment_ip", "usage_ip"}, 2, false, []string{}},
-		{"explicit IP policy uses canonical class", []string{"registration_ip", "payment_ip"}, 1, false, []string{"association_ip"}},
-		{"browser required", []string{"ip", "invitation"}, 2, true, []string{}},
-		{"browser optional", []string{"ip", "invitation"}, 2, false, []string{"association_ip_invitation"}},
-		{"several matching rules", []string{"browser", "browser_reuse", "ip", "confirmed_identity"}, 2, true, []string{"confirmed_identity", "browser", "association_browser_ip"}},
+		{"all classes", []string{"ip:8.8.8.8", "browser", "invitation"}, 3, true, []string{"association_browser_ip_invitation"}},
+		{"IP sources count once", []string{"ip:8.8.8.8", "ip:8.8.8.8", "ip:8.8.8.8"}, 2, false, []string{}},
+		{"explicit IP policy uses canonical class", []string{"ip:8.8.8.8", "ip:8.8.8.8"}, 1, false, []string{"association_ip"}},
+		{"legacy browser flag ignored", []string{"ip:8.8.8.8", "invitation"}, 2, true, []string{"association_ip_invitation"}},
+		{"browser optional", []string{"ip:8.8.8.8", "invitation"}, 2, false, []string{"association_ip_invitation"}},
+		{"several matching rules", []string{"browser", "browser_reuse", "ip:8.8.8.8", "confirmed_identity"}, 2, true, []string{"confirmed_identity", "browser", "association_browser_ip"}},
 		{"confirmed identity ignores threshold", []string{"confirmed_identity"}, 3, true, []string{"confirmed_identity"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -99,7 +99,8 @@ func TestOnsiteTrialRiskBrowserLockWithStrictThreshold(t *testing.T) {
 	mock.ExpectExec(`pg_advisory_xact_lock_shared`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`SELECT COALESCE`).WillReturnRows(sqlmock.NewRows([]string{"group_id"}).AddRow(0))
 	mock.ExpectQuery(`(?s)WITH eligible AS .*SELECT DISTINCT kind,value`).WillReturnRows(sqlmock.NewRows([]string{"kind", "value"}))
-	mock.ExpectExec(`SELECT pg_advisory_xact_lock`).WithArgs(pq.Array([]string{"checkin-association:onsite-trial-lifetime:browser:current"})).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectQuery(`SELECT inviter_id`).WillReturnRows(sqlmock.NewRows([]string{"inviter_id"}))
+	mock.ExpectExec(`SELECT pg_advisory_xact_lock`).WithArgs(pq.Array([]string{"checkin-association:onsite-trial-lifetime:browser:current", "checkin-association:onsite-trial-lifetime:invitation:7"})).WillReturnResult(sqlmock.NewResult(0, 1))
 	evidence, err := lockOnsiteTrialRisk(context.Background(), tx, 7, CheckinBrowser{Hash: "current", IP: "10.0.0.1"}, cfg, time.Now())
 	require.NoError(t, err)
 	require.Empty(t, evidence.requestIP)
@@ -122,7 +123,7 @@ func TestOnsiteTrialRiskAssess(t *testing.T) {
 		{"missing browser", "", true, false, false, nil, []string{"browser_missing"}, 0},
 		{"fresh hash without cookie", "current", false, false, false, nil, []string{"browser_missing"}, 0},
 		{"checkin review", "current", true, false, true, nil, []string{"checkin_review"}, 0},
-		{"observe still manual", "current", true, false, false, []string{"browser", "ip"}, []string{"association_browser_ip"}, 1},
+		{"observe still manual", "current", true, false, false, []string{"browser", "ip:8.8.8.8"}, []string{"association_browser_ip"}, 1},
 		{"browser only", "current", true, false, false, []string{"browser_reuse"}, []string{"browser"}, 1},
 		{"confirmed group", "current", true, false, false, []string{"confirmed_identity"}, []string{"confirmed_identity"}, 1},
 		{"whitelist exempts group and association", "current", true, true, false, nil, []string{}, 0},
@@ -217,6 +218,7 @@ func TestOnsiteTrialRiskErrors(t *testing.T) {
 							mock.ExpectQuery(`(?s)WITH eligible AS`).WillReturnError(want)
 						} else {
 							mock.ExpectQuery(`(?s)WITH eligible AS`).WillReturnRows(sqlmock.NewRows([]string{"kind", "value"}))
+							mock.ExpectQuery(`SELECT inviter_id`).WillReturnRows(sqlmock.NewRows([]string{"inviter_id"}))
 							mock.ExpectExec(`SELECT pg_advisory_xact_lock`).WillReturnError(want)
 						}
 					}

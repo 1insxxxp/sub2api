@@ -41,17 +41,14 @@ func (s checkinAssociationSignals) add(kind, value string) {
 	s[kind][value] = true
 }
 
-func meetsCheckinAssociationThreshold(reasons []string, threshold int, requireBrowser bool) bool {
-	classes := map[string]bool{}
-	for _, r := range reasons {
-		switch r {
-		case "registration_ip", "login_ip", "payment_ip", "usage_ip", "checkin_ip", "ip":
-			classes["ip"] = true
-		case "browser", "invitation":
-			classes[r] = true
+func (s checkinAssociationSignals) indicatorCount() int {
+	count := len(s["ip"])
+	for _, kind := range []string{"browser", "invitation"} {
+		if len(s[kind]) > 0 {
+			count++
 		}
 	}
-	return len(classes) >= threshold && (!requireBrowser || classes["browser"])
+	return count
 }
 
 func loadCheckinAssociationSignals(ctx context.Context, client checkinAssociationQuerier, userID int64, browser CheckinBrowser, now time.Time) (checkinAssociationSignals, error) {
@@ -75,17 +72,8 @@ func loadCheckinAssociationSignals(ctx context.Context, client checkinAssociatio
 
 // Shared evidence locks precede user locks. Sorting makes overlapping multi-signal
 // claims serialize without locking every check-in globally.
-func checkinAssociationLockKinds(cfg AccountRiskConfig) map[string]bool {
-	// Every matching pair shares one of these keys. IP locks are only needed
-	// when the administrator explicitly allows one IP class alone to hold.
-	kinds := map[string]bool{"browser": true}
-	if !cfg.AssociationRequireBrowser && cfg.AssociationThreshold < 3 {
-		kinds["invitation"] = true
-		if cfg.AssociationThreshold == 1 {
-			kinds["ip"] = true
-		}
-	}
-	return kinds
+func checkinAssociationLockKinds(_ AccountRiskConfig) map[string]bool {
+	return map[string]bool{"browser": true, "ip": true, "invitation": true}
 }
 
 func lockCheckinAssociation(ctx context.Context, client checkinAssociationTx, userID int64, date string, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time) (checkinAssociationSignals, error) {
@@ -166,7 +154,7 @@ func claimCheckinAssociation(ctx context.Context, client *dbent.Client, browser 
 		}
 	}
 	args := []any{userID, now.AddDate(0, 0, -90), now.AddDate(0, 0, -30).Truncate(time.Hour), date}
-	conditions := []string{`(kind='invitation' AND value=CAST($1 AS TEXT))`}
+	conditions := []string{`(kind='invitation' AND value=CAST($1 AS TEXT))`, `(kind='invitation' AND EXISTS(SELECT 1 FROM user_affiliates mine JOIN user_affiliates peer ON peer.inviter_id=mine.inviter_id WHERE mine.user_id=$1 AND peer.user_id=signals.user_id AND mine.inviter_id IS NOT NULL AND mine.inviter_id<>mine.user_id AND peer.inviter_id<>peer.user_id))`}
 	for _, kind := range []string{"browser", "ip"} {
 		values := make([]string, 0, len(signals[kind]))
 		for value := range signals[kind] {
@@ -188,24 +176,25 @@ func claimCheckinAssociation(ctx context.Context, client *dbent.Client, browser 
 		conditions = append(conditions, `(kind='`+kind+`' AND `+valueExpr+` IN (`+strings.Join(placeholders, ",")+`))`)
 	}
 	// Only today's awarded peers are queried, never the all-user association graph.
-	query := `WITH eligible AS (SELECT DISTINCT u.id FROM users u JOIN user_checkins c ON c.user_id=u.id WHERE u.id<>$1 AND u.deleted_at IS NULL AND c.checkin_date=$4),` + checkinAssociationSignalsSQL + ` SELECT DISTINCT user_id,kind FROM signals WHERE ` + strings.Join(conditions, " OR ") + ` ORDER BY user_id,kind`
+	query := `WITH eligible AS (SELECT DISTINCT u.id FROM users u JOIN user_checkins c ON c.user_id=u.id WHERE u.id<>$1 AND u.deleted_at IS NULL AND c.checkin_date=$4),` + checkinAssociationSignalsSQL + ` SELECT DISTINCT user_id,kind,CASE WHEN kind='ip' THEN host(account_risk_public_ip(value)) ELSE value END FROM signals WHERE ` + strings.Join(conditions, " OR ") + ` ORDER BY user_id,kind`
 	rows, err = client.QueryContext(ctx, query, args...)
 	if err != nil {
 		return false, err
 	}
-	peers := map[int64][]string{}
+	peers := map[int64]checkinAssociationSignals{}
 	ids := []int64{}
 	for rows.Next() {
 		var id int64
-		var kind string
-		if err := rows.Scan(&id, &kind); err != nil {
+		var kind, value string
+		if err := rows.Scan(&id, &kind, &value); err != nil {
 			_ = rows.Close()
 			return false, err
 		}
 		if _, ok := peers[id]; !ok {
 			ids = append(ids, id)
+			peers[id] = make(checkinAssociationSignals)
 		}
-		peers[id] = append(peers[id], kind)
+		peers[id].add(kind, value)
 	}
 	err = rows.Err()
 	_ = rows.Close()
@@ -213,20 +202,18 @@ func claimCheckinAssociation(ctx context.Context, client *dbent.Client, browser 
 		return false, err
 	}
 	for _, id := range ids {
-		reasons := peers[id]
-		if !meetsCheckinAssociationThreshold(reasons, cfg.AssociationThreshold, cfg.AssociationRequireBrowser) {
+		evidence := peers[id]
+		if evidence.indicatorCount() < cfg.AssociationThreshold {
 			continue
 		}
 		status := "observed"
 		if enforce {
 			status = "pending"
 		}
-		ordered := make([]string, 0, len(reasons))
+		ordered := make([]string, 0, len(evidence))
 		for _, kind := range []string{"browser", "ip", "invitation"} {
-			for _, reason := range reasons {
-				if reason == kind {
-					ordered = append(ordered, kind)
-				}
+			if len(evidence[kind]) > 0 {
+				ordered = append(ordered, kind)
 			}
 		}
 		return enforce, saveCheckinRiskReview(ctx, client, userID, browser.Hash, date, status, "association_"+strings.Join(ordered, "_"), id)

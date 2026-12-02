@@ -62,7 +62,7 @@ func TestCheckinAssociationEvidence(t *testing.T) {
 		_, e := db.Exec(`TRUNCATE user_checkins,user_affiliates,payment_orders,account_risk_events,account_risk_usage_ips,checkin_browser_claims,checkin_browser_reviews,checkin_browser_whitelist; UPDATE users SET registration_ip='',last_login_ip='',last_login_at=NULL,deleted_at=NULL,created_at=NOW()`)
 		require.NoError(t, e)
 		cfg.AssociationThreshold = 2
-		cfg.AssociationRequireBrowser = true
+		cfg.AssociationRequireBrowser = false
 	}
 	exec := func(q string, args ...any) { t.Helper(); _, e := db.Exec(q, args...); require.NoError(t, e) }
 	claim := func(hash, ip string) bool {
@@ -136,13 +136,11 @@ func TestCheckinAssociationEvidence(t *testing.T) {
 		cfg.AssociationRequireBrowser = false
 		require.False(t, claim("unique", "8.8.8.8"))
 	})
-	t.Run("invitation pairs and explicit browser requirement", func(t *testing.T) {
+	t.Run("invitation pairs without browser requirement", func(t *testing.T) {
 		reset()
 		award()
 		exec(`INSERT INTO user_affiliates VALUES(2,1)`)
 		exec(`UPDATE users SET registration_ip='8.8.8.8' WHERE id=1`)
-		require.False(t, claim("unique", "8.8.8.8"))
-		cfg.AssociationRequireBrowser = false
 		require.True(t, claim("unique", "8.8.8.8"))
 	})
 	t.Run("all three classes and whitelist", func(t *testing.T) {
@@ -165,6 +163,31 @@ func TestCheckinAssociationEvidence(t *testing.T) {
 		require.False(t, claim("shared", "10.0.0.1"))
 		exec(`UPDATE users SET registration_ip='8.8.8.8',created_at=$1 WHERE id=1`, now.AddDate(0, 0, -91))
 		require.False(t, claim("shared", "8.8.8.8"))
+	})
+	t.Run("five IPs plus common inviter trigger without shared browser", func(t *testing.T) {
+		reset()
+		cfg.AssociationThreshold = 6
+		award()
+		for _, ip := range []string{"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9"} {
+			exec(`INSERT INTO account_risk_events(user_id,event_type,ip_address,created_at) VALUES(1,'checkin',$1,$2),(2,'checkin',$1,$2)`, ip, now)
+		}
+		require.False(t, claim("unique", ""))
+		exec(`INSERT INTO user_affiliates VALUES(4,1),(2,4)`)
+		require.False(t, claim("unique", ""), "grandparent relationship must not count")
+		exec(`DELETE FROM user_affiliates; INSERT INTO user_affiliates VALUES(1,4),(2,4)`)
+		require.True(t, claim("unique", ""))
+	})
+	t.Run("six public IPs trigger with legacy browser flag", func(t *testing.T) {
+		reset()
+		cfg.AssociationThreshold = 6
+		cfg.AssociationRequireBrowser = true
+		award()
+		for _, ip := range []string{"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9"} {
+			exec(`INSERT INTO account_risk_events(user_id,event_type,ip_address,created_at) VALUES(1,'checkin',$1,$2),(2,'checkin',$1,$2)`, ip, now)
+		}
+		require.False(t, claim("unique", ""))
+		exec(`INSERT INTO account_risk_events(user_id,event_type,ip_address,created_at) VALUES(1,'login','208.67.222.222',$1),(2,'login','208.67.222.222',$1)`, now)
+		require.True(t, claim("unique", ""))
 	})
 	t.Run("observe only logs matched rules", func(t *testing.T) {
 		reset()

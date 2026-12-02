@@ -18,7 +18,7 @@ func TestAccountRiskConfigDefaultsAndUpdates(t *testing.T) {
 	repo := newCheckinSettingRepoStub()
 	got, err := ReadAccountRiskConfig(ctx, repo)
 	require.NoError(t, err)
-	require.Equal(t, AccountRiskConfig{CheckinMode: "observe", RegistrationMode: "observe", RegistrationIdentityLimitEnabled: true, WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15, AssociationThreshold: 2, AssociationRequireBrowser: true}, got)
+	require.Equal(t, AccountRiskConfig{CheckinMode: "observe", RegistrationMode: "observe", RegistrationIdentityLimitEnabled: true, WindowMinutes: 5, ChallengeCount: 3, CooldownCount: 6, CooldownMinutes: 15, AssociationThreshold: 6, AssociationRequireBrowser: false}, got)
 	svc := NewCheckinService(nil, nil, nil)
 	svc.SetSettingRepository(repo)
 	got.CheckinMode = "enforce"
@@ -42,7 +42,7 @@ func TestAccountRiskAssociationSettings(t *testing.T) {
 	require.NoError(t, err)
 	svc := NewCheckinService(nil, nil, nil)
 	svc.SetSettingRepository(repo)
-	for threshold := 1; threshold <= 3; threshold++ {
+	for threshold := 1; threshold <= 100; threshold++ {
 		for _, browser := range []bool{false, true} {
 			cfg.AssociationThreshold, cfg.AssociationRequireBrowser = threshold, browser
 			require.NoError(t, svc.UpdateAccountRiskConfig(ctx, cfg))
@@ -51,7 +51,7 @@ func TestAccountRiskAssociationSettings(t *testing.T) {
 			require.Equal(t, cfg, stored)
 		}
 	}
-	for _, invalid := range []int{0, 4} {
+	for _, invalid := range []int{0, 101} {
 		cfg.AssociationThreshold = invalid
 		require.Error(t, svc.UpdateAccountRiskConfig(ctx, cfg))
 	}
@@ -91,7 +91,7 @@ func TestReadAccountRiskConfigWithExecutorUsesTransaction(t *testing.T) {
 		{name: "invalid browser flag", values: map[string]string{associationRequireBrowserKey: "invalid"}},
 		{name: "invalid number", values: map[string]string{windowMinutesKey: "invalid"}},
 		{name: "invalid mode", values: map[string]string{checkinModeKey: "invalid"}},
-		{name: "invalid threshold", values: map[string]string{associationThresholdKey: "4"}},
+		{name: "invalid threshold", values: map[string]string{associationThresholdKey: "101"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

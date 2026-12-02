@@ -38,40 +38,65 @@ WITH active_users AS MATERIALIZED (
     WHERE s.kind<>'ip' OR ip.value IS NOT NULL
     GROUP BY s.user_id,u.email,kind,COALESCE(ip.normalized,s.value),reason
 ), reason_flags(reason,flag) AS (
-    VALUES ('registration_ip',1),('login_ip',2),('payment_ip',4),('usage_ip',8),('checkin_ip',16),('browser',32),('invitation',64)
+    VALUES ('registration_ip',1),('login_ip',2),('payment_ip',4),('usage_ip',8),('checkin_ip',16),('browser',32),('invitation',64),('common_inviter',128)
 ), nodes AS MATERIALIZED (
     SELECT user_id,kind,value,bit_or(flag) reason_mask,MIN(first_seen) first_seen,MAX(last_seen) last_seen,bool_or(searched) searched,bool_or(focused) focused
     FROM points JOIN reason_flags USING (reason) GROUP BY user_id,kind,value
 ), signal_sizes AS (
     SELECT kind,value,COUNT(*) users FROM nodes GROUP BY kind,value
+), user_signal_bounds AS (
+    SELECT user_id,COUNT(*) FILTER (WHERE kind='ip') +
+      CASE WHEN bool_or(kind='browser') THEN 1 ELSE 0 END + 1 potential_count
+    FROM nodes GROUP BY user_id
 ), candidates AS MATERIALIZED (
     -- Prune shared exits before joining pairs to avoid quadratic proxy fanout.
-    SELECT n.* FROM nodes n JOIN signal_sizes s USING (kind,value)
-    WHERE $10::boolean OR n.kind='browser' OR (s.users<=10 AND n.last_seen-n.first_seen>=interval '24 hours')
+    SELECT n.* FROM nodes n JOIN signal_sizes s USING (kind,value) JOIN user_signal_bounds bounds USING (user_id)
+    WHERE $10::boolean OR n.kind='browser' OR (s.users<=10 AND n.last_seen-n.first_seen>=interval '24 hours') OR bounds.potential_count >= $13
 ), anchors AS MATERIALIZED (
     SELECT * FROM candidates WHERE CASE WHEN $11='' THEN searched ELSE focused END
 ), eligible_points AS (
     SELECT p.* FROM points p JOIN candidates c USING (user_id,kind,value)
+), inviter_sizes AS MATERIALIZED (
+ SELECT inviter_id,COUNT(*) users FROM user_affiliates WHERE inviter_id IS NOT NULL GROUP BY inviter_id
 ), matches AS (
     SELECT LEAST(a.user_id,b.user_id) AS a,GREATEST(a.user_id,b.user_id) AS b,a.reason_mask | b.reason_mask AS reason_mask,
-           GREATEST(a.last_seen,b.last_seen) AS last_seen
+           GREATEST(a.last_seen,b.last_seen) AS last_seen,CASE WHEN a.kind='ip' THEN a.value END shared_ip
     FROM anchors a JOIN candidates b ON a.kind=b.kind AND a.value=b.value AND a.user_id<>b.user_id
     WHERE (a.searched OR b.searched)
       AND (CASE WHEN $11='' THEN NOT b.searched ELSE NOT b.focused END OR a.user_id<b.user_id)
     UNION ALL
-    SELECT LEAST(inviter.id,invitee.id),GREATEST(inviter.id,invitee.id),64,aff.created_at
+    SELECT LEAST(inviter.id,invitee.id),GREATEST(inviter.id,invitee.id),64,aff.created_at,NULL::text
     FROM user_affiliates aff JOIN active_users inviter ON inviter.id=aff.inviter_id JOIN active_users invitee ON invitee.id=aff.user_id
-    WHERE inviter.id<>invitee.id AND aff.created_at >= $1
+    WHERE inviter.id<>invitee.id
       AND ($3='' OR strpos(lower(inviter.email),lower($3))>0 OR strpos(lower(invitee.email),lower($3))>0)
       AND ($11='' OR lower(inviter.email)=lower($11) OR lower(invitee.email)=lower($11))
+    UNION ALL
+    SELECT LEAST(x.user_id,y.user_id),GREATEST(x.user_id,y.user_id),128,GREATEST(x.created_at,y.created_at),NULL::text
+    FROM user_affiliates x JOIN user_affiliates y ON x.inviter_id=y.inviter_id AND x.user_id<y.user_id
+    JOIN active_users u ON u.id=x.user_id JOIN active_users v ON v.id=y.user_id
+ JOIN inviter_sizes size ON size.inviter_id=x.inviter_id
+    WHERE x.inviter_id IS NOT NULL AND x.inviter_id<>x.user_id AND y.inviter_id<>y.user_id
+      AND ($10::boolean OR size.users<=10 OR $3<>'' OR $11<>'')
+      AND ($3='' OR strpos(lower(u.email),lower($3))>0 OR strpos(lower(v.email),lower($3))>0)
+      AND ($11='' OR lower(u.email)=lower($11) OR lower(v.email)=lower($11))
 ), aggregated_pairs AS (
-    SELECT a,b,bit_or(reason_mask) reason_mask,MAX(last_seen) last_seen
+    SELECT a,b,bit_or(reason_mask) reason_mask,MAX(last_seen) last_seen,COALESCE(array_agg(DISTINCT shared_ip ORDER BY shared_ip) FILTER (WHERE shared_ip IS NOT NULL),ARRAY[]::text[]) ips
     FROM matches GROUP BY a,b
+), enriched_pairs AS (
+ SELECT p.a,p.b,p.last_seen,p.ips,p.reason_mask | CASE WHEN NOT $10::boolean AND EXISTS (
+  SELECT 1 FROM user_affiliates x JOIN user_affiliates y ON y.inviter_id=x.inviter_id
+  WHERE x.user_id=p.a AND y.user_id=p.b AND x.inviter_id IS NOT NULL
+    AND x.inviter_id<>x.user_id AND y.inviter_id<>y.user_id
+ ) THEN 128 ELSE 0 END reason_mask FROM aggregated_pairs p
+), scored_pairs AS (
+ SELECT p.*,shared.ips shared_ips,
+  cardinality(shared.ips) + CASE WHEN reason_mask & 32<>0 THEN 1 ELSE 0 END +
+  CASE WHEN reason_mask & 192<>0 THEN 1 ELSE 0 END indicator_count
+ FROM enriched_pairs p
+ CROSS JOIN LATERAL (SELECT CASE WHEN $10::boolean THEN p.ips ELSE ARRAY(SELECT DISTINCT a.value FROM nodes a JOIN nodes b ON b.kind=a.kind AND b.value=a.value
+ WHERE a.user_id=p.a AND b.user_id=p.b AND a.kind='ip' ORDER BY a.value) END ips) shared
 ), pairs AS (
-    SELECT p.*,(reason_mask & 32<>0 AND (reason_mask & 31<>0 OR EXISTS (
-        SELECT 1 FROM user_affiliates aff
-        WHERE (aff.user_id=p.a AND aff.inviter_id=p.b) OR (aff.user_id=p.b AND aff.inviter_id=p.a)
-    ))) high_risk FROM aggregated_pairs p
+ SELECT p.*,indicator_count >= $13 high_risk FROM scored_pairs p
 ), review_peers AS (
     SELECT r.*,CASE WHEN r.trigger_reason='browser' THEN COALESCE(r.related_user_id,c.user_id) ELSE r.related_user_id END peer_id
     FROM checkin_browser_reviews r LEFT JOIN checkin_browser_claims c USING (checkin_date,browser_hash)
@@ -84,7 +109,7 @@ WITH active_users AS MATERIALIZED (
 ), filtered AS MATERIALIZED (
     -- Keep the full candidate set compact. Evidence and display fields belong
     -- to the selected page, especially when many users share a proxy IP.
-    SELECT p.a,p.b,p.last_seen,p.high_risk FROM pairs p LEFT JOIN reviews ON $5<>'' AND reviews.a=p.a AND reviews.b=p.b
+    SELECT p.a,p.b,p.last_seen,p.high_risk,p.indicator_count,p.shared_ips FROM pairs p LEFT JOIN reviews ON $5<>'' AND reviews.a=p.a AND reviews.b=p.b
     WHERE ($4='' OR reason_mask & (SELECT flag FROM reason_flags WHERE reason=$4)<>0) AND ($5='' OR $5=COALESCE(reviews.status,'none'))
       AND ($6::timestamptz IS NULL OR last_seen >= $6) AND ($7::timestamptz IS NULL OR last_seen < $7)
       AND ($12::boolean IS NULL OR p.high_risk=$12)
@@ -97,7 +122,10 @@ WITH active_users AS MATERIALIZED (
     UNION ALL
     SELECT p.a,p.b,'invitation',aff.created_at,aff.created_at FROM page p JOIN user_affiliates aff
       ON (aff.user_id=p.a AND aff.inviter_id=p.b) OR (aff.user_id=p.b AND aff.inviter_id=p.a)
-    WHERE aff.created_at >= $1
+    UNION ALL
+    SELECT p.a,p.b,'common_inviter',GREATEST(x.created_at,y.created_at),GREATEST(x.created_at,y.created_at)
+    FROM page p JOIN user_affiliates x ON x.user_id=p.a JOIN user_affiliates y ON y.user_id=p.b
+    WHERE x.inviter_id=y.inviter_id AND x.inviter_id IS NOT NULL AND x.inviter_id<>x.user_id AND y.inviter_id<>y.user_id
 ), page_reasons AS (
     SELECT a,b,reason,MIN(first_seen) first_seen,MAX(last_seen) last_seen FROM page_matches GROUP BY a,b,reason
 ), page_evidence AS (
@@ -107,7 +135,7 @@ WITH active_users AS MATERIALIZED (
 ), details AS (
     SELECT u.email user_email,v.email related_email,evidence.reasons,evidence.first_seen first_seen_at,p.last_seen last_seen_at,evidence.evidence,COALESCE(reviews.status,'none') status,
         COALESCE(inviter.email,'') inviter_email,
-        p.high_risk,
+        p.high_risk,p.indicator_count,p.shared_ips,
         mine.count checkin_count,mine.reward reward_amount,theirs.count related_checkin_count,theirs.reward related_reward_amount,
         COALESCE(latest_ua.user_agent,NULLIF(u.last_login_user_agent,''),u.registration_user_agent,'') user_agent,
         COALESCE(related_ua.user_agent,NULLIF(v.last_login_user_agent,''),v.registration_user_agent,'') related_user_agent

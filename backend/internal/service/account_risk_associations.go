@@ -26,6 +26,8 @@ type RiskAssociation struct {
 	Reasons             []string                  `json:"reasons"`
 	Evidence            []RiskAssociationEvidence `json:"evidence"`
 	Status              string                    `json:"status"`
+	IndicatorCount      int                       `json:"indicator_count"`
+	SharedIPs           []string                  `json:"shared_ips"`
 	HighRisk            bool                      `json:"high_risk"`
 	FirstSeenAt         time.Time                 `json:"first_seen_at"`
 	LastSeenAt          time.Time                 `json:"last_seen_at"`
@@ -62,7 +64,7 @@ func (s *CheckinService) ListRiskAssociations(ctx context.Context, page, pageSiz
 		return nil, 0, invalid
 	}
 	switch f.Reason {
-	case "", "registration_ip", "login_ip", "usage_ip", "checkin_ip", "payment_ip", "browser", "invitation":
+	case "", "registration_ip", "login_ip", "usage_ip", "checkin_ip", "payment_ip", "browser", "invitation", "common_inviter":
 	default:
 		return nil, 0, invalid
 	}
@@ -85,10 +87,14 @@ func (s *CheckinService) ListRiskAssociations(ctx context.Context, page, pageSiz
 	if start != nil && end != nil && !start.Before(*end) {
 		return nil, 0, invalid
 	}
+	cfg, err := ReadAccountRiskConfig(ctx, s.settingRepo)
+	if err != nil {
+		return nil, 0, err
+	}
 	now := s.now()
 	queryCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	rows, err := s.entClient.QueryContext(queryCtx, listRiskAssociationSQL, now.AddDate(0, 0, -90), now.AddDate(0, 0, -30), strings.TrimSpace(f.Search), f.Reason, f.Status, start, end, pageSize, (page-1)*pageSize, f.Scope == "all", strings.TrimSpace(f.FocusEmail), highRisk)
+	rows, err := s.entClient.QueryContext(queryCtx, listRiskAssociationSQL, now.AddDate(0, 0, -90), now.AddDate(0, 0, -30), strings.TrimSpace(f.Search), f.Reason, f.Status, start, end, pageSize, (page-1)*pageSize, f.Scope == "all", strings.TrimSpace(f.FocusEmail), highRisk, cfg.AssociationThreshold)
 	if err != nil {
 		return nil, 0, err
 	}

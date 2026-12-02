@@ -3,7 +3,7 @@ import type { PaginatedResponse } from '@/types'
 
 const root = '/admin/checkins/risk'
 export const riskReasons = [
-  'browser', 'registration_ip', 'login_ip', 'usage_ip', 'payment_ip', 'checkin_ip', 'invitation',
+  'browser', 'registration_ip', 'login_ip', 'usage_ip', 'payment_ip', 'checkin_ip', 'invitation', 'common_inviter',
 ] as const
 export type RiskReason = typeof riskReasons[number]
 export type ReviewStatus = 'observed' | 'pending' | 'approved' | 'rejected'
@@ -48,6 +48,8 @@ export interface RiskAssociation {
   first_seen_at: string
   last_seen_at: string
   high_risk: boolean
+  indicator_count?: number
+  shared_ips?: string[]
   checkin_count: number
   reward_amount: number
   related_checkin_count: number

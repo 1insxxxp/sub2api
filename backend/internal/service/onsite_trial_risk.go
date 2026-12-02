@@ -35,7 +35,7 @@ type onsiteTrialRiskEvidence struct {
 // READ COMMITTED makes peers committed while waiting for these locks visible.
 func lockOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time) (onsiteTrialRiskEvidence, error) {
 	var evidence onsiteTrialRiskEvidence
-	if tx == nil || userID <= 0 || cfg.AssociationThreshold < 1 || cfg.AssociationThreshold > 3 {
+	if tx == nil || userID <= 0 || cfg.AssociationThreshold < 1 || cfg.AssociationThreshold > 100 {
 		return evidence, errors.New("invalid onsite trial risk lock request")
 	}
 	// Share the exact keys and order used by confirmed check-in identity groups,
@@ -89,8 +89,8 @@ var onsiteTrialRiskPeersSQL = `WITH trial_records AS (
  UNION ALL SELECT a.user_id,'ip',a.user_ip FROM onsite_trial_applications a
  JOIN eligible e ON e.id=a.user_id WHERE a.user_ip<>''
 ), matches AS (
- SELECT user_id,kind FROM trial_signals WHERE
- (kind='invitation' AND value=CAST($1 AS TEXT))
+ SELECT user_id,CASE WHEN kind='ip' THEN 'ip:' || host(account_risk_public_ip(value)) ELSE kind END kind FROM trial_signals WHERE
+ (kind='invitation' AND (value=CAST($1 AS TEXT) OR EXISTS(SELECT 1 FROM user_affiliates mine JOIN user_affiliates peer ON peer.inviter_id=mine.inviter_id WHERE mine.user_id=$1 AND peer.user_id=trial_signals.user_id AND mine.inviter_id IS NOT NULL AND mine.inviter_id<>mine.user_id AND peer.inviter_id<>peer.user_id)))
  OR (kind='browser' AND value=ANY($7::text[]))
  OR (kind='ip' AND host(account_risk_public_ip(value))=ANY($8::text[]))
  UNION ALL SELECT user_id,'browser_reuse' FROM trial_signals WHERE kind='browser' AND value=$4 AND $4<>''
@@ -178,7 +178,14 @@ func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browse
 
 func onsiteTrialRiskPeerReasons(kinds []string, cfg AccountRiskConfig) []string {
 	matched := make(map[string]bool, len(kinds))
+	signals := make(checkinAssociationSignals)
 	for _, kind := range kinds {
+		if strings.HasPrefix(kind, "ip:") {
+			signals.add("ip", strings.TrimPrefix(kind, "ip:"))
+			kind = "ip"
+		} else if kind == "browser" || kind == "invitation" {
+			signals.add(kind, kind)
+		}
 		switch kind {
 		case "registration_ip", "login_ip", "payment_ip", "usage_ip", "checkin_ip":
 			kind = "ip"
@@ -192,7 +199,7 @@ func onsiteTrialRiskPeerReasons(kinds []string, cfg AccountRiskConfig) []string 
 	if matched["browser_reuse"] {
 		reasons = append(reasons, "browser")
 	}
-	if meetsCheckinAssociationThreshold(kinds, cfg.AssociationThreshold, cfg.AssociationRequireBrowser) {
+	if signals.indicatorCount() >= cfg.AssociationThreshold {
 		classes := make([]string, 0, 3)
 		for _, kind := range []string{"browser", "ip", "invitation"} {
 			if matched[kind] {
