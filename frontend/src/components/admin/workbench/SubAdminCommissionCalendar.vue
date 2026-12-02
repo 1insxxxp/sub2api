@@ -29,18 +29,20 @@
       class="workbench-commission-summary mt-4 grid min-w-0 grid-cols-1 gap-3 min-[360px]:grid-cols-2"
     >
       <div class="workbench-commission-metric min-w-0 px-4 py-4 sm:px-5">
-        <dt class="text-xs text-gray-500 dark:text-dark-400">
+        <dt class="flex items-center gap-2 text-xs text-gray-500 dark:text-dark-400">
+          <Icon name="chart" size="sm" class="text-blue-500" aria-hidden="true" />
           {{ t('adminWorkbench.commission.actualCost') }}
         </dt>
-        <dd class="mt-2 break-all text-2xl font-semibold tracking-tight tabular-nums text-gray-950 dark:text-white sm:text-3xl" :title="formatCurrency(monthActualTotal)" :aria-busy="loading">
+        <dd class="commission-instrument-value mt-2 break-all text-2xl font-semibold tabular-nums text-gray-950 dark:text-white sm:text-3xl" :title="formatCurrency(monthActualTotal)" :aria-busy="loading">
           {{ loading || errorMessage ? '—' : formatCurrency(monthActualTotal) }}
         </dd>
       </div>
-      <div class="workbench-commission-metric min-w-0 px-4 py-4 sm:px-5">
-        <dt class="text-xs text-gray-500 dark:text-dark-400">
+      <div class="workbench-commission-metric commission-earnings-instrument min-w-0 px-4 py-4 sm:px-5">
+        <dt class="flex items-center gap-2 text-xs text-gray-500 dark:text-dark-400">
+          <Icon name="trendingUp" size="sm" class="text-emerald-600 dark:text-emerald-300" aria-hidden="true" />
           {{ t('adminWorkbench.commission.commissionAmount') }}
         </dt>
-        <dd class="mt-2 break-all text-2xl font-semibold tracking-tight tabular-nums text-emerald-700 dark:text-emerald-300 sm:text-3xl" :title="formatCurrency(monthCommissionTotal)" :aria-busy="loading">
+        <dd class="commission-instrument-value mt-2 break-all text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 sm:text-3xl" :title="formatCurrency(monthCommissionTotal)" :aria-busy="loading">
           {{ loading || errorMessage ? '—' : formatCurrency(monthCommissionTotal) }}
         </dd>
       </div>
@@ -64,6 +66,8 @@
         :days="days"
         :loading="loading"
         :metric="metric"
+        :selected-date="selectedMobileDate"
+        @select-day="selectDay"
       />
 
       <section class="workbench-commission-calendar-stage min-w-0">
@@ -133,19 +137,19 @@
           </p>
         </div>
       </section>
+      <SubAdminCommissionGroupStats
+        class="workbench-commission-groups"
+        :groups="groups"
+        :month="month"
+        :end-date="trendEndDate"
+        :total-commission="allMonthCommissionTotal"
+        :metric="metric"
+        :selected-group-id="selectedGroupId"
+        :loading="loading"
+        :error="errorMessage"
+        @select-group="selectGroup"
+      />
     </div>
-    <SubAdminCommissionGroupStats
-      class="mt-5"
-      :groups="groups"
-      :month="month"
-      :end-date="trendEndDate"
-      :total-commission="allMonthCommissionTotal"
-      :metric="metric"
-      :selected-group-id="selectedGroupId"
-      :loading="loading"
-      :error="errorMessage"
-      @select-group="selectGroup"
-    />
   </section>
 </template>
 
@@ -157,6 +161,7 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import type { SubAdminCommissionCalendarDay, SubAdminCommissionMonthlyGroup } from '@/api/admin'
 import SubAdminCommissionTrendChart from './SubAdminCommissionTrendChart.vue'
 import SubAdminCommissionGroupStats from './SubAdminCommissionGroupStats.vue'
+import Icon from '@/components/icons/Icon.vue'
 
 const props = withDefaults(defineProps<{ refreshKey?: number }>(), { refreshKey: 0 })
 
@@ -367,17 +372,33 @@ watch(visibleDayRows, (rows) => {
 .workbench-commission-month { width: 9.5rem; }
 .commission-metric-switch { border-color: var(--workspace-rule); background: var(--workspace-surface); }
 .workbench-commission-metric {
+  position: relative;
   border: 1px solid var(--workspace-rule);
   border-radius: 8px;
   background: linear-gradient(125deg, var(--workspace-highlight) 15%, transparent 70%), var(--workspace-surface);
   box-shadow: var(--workspace-shadow);
+  overflow: hidden;
 }
+.workbench-commission-metric::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 20px;
+  right: 20px;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, var(--workspace-rule) 0 1px, transparent 1px 8px);
+  pointer-events: none;
+}
+.commission-instrument-value { font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 500; letter-spacing: 0; }
+.commission-earnings-instrument { background: linear-gradient(125deg, rgb(16 185 129 / 5%), transparent 65%), var(--workspace-surface); }
 .workbench-commission-data {
   display: grid;
   min-width: 0;
   gap: 1.25rem;
 }
+.workbench-commission-chart { grid-column: 1 / -1; }
 .workbench-commission-calendar-stage {
+  container-type: inline-size;
   border-top: 1px solid var(--workspace-divider);
   padding-top: 1rem;
 }
@@ -390,6 +411,10 @@ watch(visibleDayRows, (rows) => {
   outline: 2px solid var(--workspace-focus);
   outline-offset: 2px;
 }
+@container (max-width: 640px) {
+  .commission-calendar-day-cell { min-height: 48px; }
+  .commission-calendar-day-cell [data-test$='-amounts'] { display: none; }
+}
 
 @media (min-width: 768px) {
   .workbench-commission-toolbar {
@@ -397,12 +422,10 @@ watch(visibleDayRows, (rows) => {
     gap: 1.5rem;
   }
 }
-@media (min-width: 1440px) {
-  .workbench-commission-data { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
-  .workbench-commission-calendar-stage {
-    border-top: 0;
+@media (min-width: 1280px) {
+  .workbench-commission-data { grid-template-columns: minmax(320px, .85fr) minmax(0, 1.35fr); gap: 1.5rem; }
+  .workbench-commission-groups {
     border-left: 1px solid var(--workspace-divider);
-    padding-top: 0;
     padding-left: 1.5rem;
   }
 }

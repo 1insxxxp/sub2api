@@ -23,7 +23,7 @@
     <p v-else-if="groups.length === 0" data-test="commission-groups-empty" class="py-10 text-center text-sm text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.groupsEmpty') }}</p>
     <p v-else-if="filteredGroups.length === 0" data-test="commission-groups-no-match" class="py-10 text-center text-sm text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.groupsNoMatch') }}</p>
     <template v-else>
-      <div class="commission-group-grid commission-group-head hidden gap-4 px-3 pb-2 text-xs text-gray-500 dark:text-dark-400 xl:grid" aria-hidden="true">
+      <div class="commission-group-grid commission-group-head gap-4 px-3 pb-2 text-xs text-gray-500 dark:text-dark-400" aria-hidden="true">
         <span>{{ t('adminWorkbench.commission.groupName') }}</span>
         <span class="text-right">{{ t('adminWorkbench.commission.actualCost') }}</span>
         <span class="text-right">{{ t('adminWorkbench.commission.commissionAmount') }}</span>
@@ -42,24 +42,24 @@
           :class="selectedGroupId === group.group_id ? 'commission-group-selected' : ''"
           @click="emit('select-group', group.group_id)"
         >
-          <span class="col-span-3 min-w-0 xl:col-span-1">
+          <span class="commission-group-name min-w-0">
             <span class="block break-words text-sm font-medium text-gray-950 dark:text-white">{{ group.group_name }}</span>
             <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">#{{ group.group_id }}<span v-if="selectedGroupId === group.group_id" class="ml-2 text-blue-600 dark:text-blue-300">{{ t('adminWorkbench.commission.selectedGroup') }}</span></span>
           </span>
-          <span class="min-w-0 xl:text-right">
-            <span class="mb-1 block text-[11px] text-gray-500 dark:text-dark-400 xl:hidden">{{ t('adminWorkbench.commission.actualCost') }}</span>
+          <span class="commission-group-number min-w-0">
+            <span class="commission-group-field-label mb-1 block text-[11px] text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.actualCost') }}</span>
             <span class="block break-all text-xs font-medium tabular-nums text-gray-800 dark:text-dark-100 sm:text-sm">{{ formatCurrency(group.actual) }}</span>
           </span>
-          <span class="min-w-0 xl:text-right">
-            <span class="mb-1 block text-[11px] text-gray-500 dark:text-dark-400 xl:hidden">{{ t('adminWorkbench.commission.commissionAmount') }}</span>
+          <span class="commission-group-number min-w-0">
+            <span class="commission-group-field-label mb-1 block text-[11px] text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.commissionAmount') }}</span>
             <span class="block break-all text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-300 sm:text-sm">{{ formatCurrency(group.commission) }}</span>
           </span>
-          <span class="min-w-0 xl:text-right">
-            <span class="mb-1 block text-[11px] text-gray-500 dark:text-dark-400 xl:hidden">{{ t('adminWorkbench.commission.earningsShare') }}</span>
+          <span class="commission-group-number min-w-0">
+            <span class="commission-group-field-label mb-1 block text-[11px] text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.earningsShare') }}</span>
             <span class="block text-xs tabular-nums text-gray-600 dark:text-dark-300 sm:text-sm">{{ share(group.commission) }}</span>
           </span>
-          <span class="col-span-3 flex min-w-0 items-center gap-3 xl:col-span-1">
-            <span class="shrink-0 text-[11px] text-gray-500 dark:text-dark-400 xl:hidden">{{ t('adminWorkbench.commission.monthTrend') }}</span>
+          <span class="commission-group-trend flex min-w-0 items-center gap-3">
+            <span class="commission-group-field-label shrink-0 text-[11px] text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.monthTrend') }}</span>
             <svg viewBox="0 0 240 48" class="h-10 min-w-0 flex-1" role="img" :aria-label="`${group.group_name}, ${metricLabel}, ${t('adminWorkbench.commission.monthTrend')}`">
               <path d="M 2 44 H 238" fill="none" stroke="currentColor" class="text-gray-200 dark:text-dark-700" vector-effect="non-scaling-stroke" />
               <polyline :points="sparkline(group.days)" fill="none" :stroke="metric === 'actual' ? '#3b82f6' : '#10b981'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
@@ -122,7 +122,9 @@ function sparkline(days: SubAdminCommissionCalendarDay[]) {
 </script>
 
 <style scoped>
-.commission-groups { border-top: 1px solid var(--workspace-divider); }
+.commission-groups { container-type: inline-size; border-top: 1px solid var(--workspace-divider); }
+.commission-group-head { display: none; }
+.commission-group-name, .commission-group-trend { grid-column: 1 / -1; }
 .commission-group-row {
   border-color: var(--workspace-rule);
   background: linear-gradient(125deg, var(--workspace-highlight) 15%, transparent 70%), var(--workspace-surface);
@@ -131,7 +133,11 @@ function sparkline(days: SubAdminCommissionCalendarDay[]) {
 .commission-group-row:hover { border-color: rgb(59 130 246 / 40%); }
 .commission-group-row:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
 .commission-group-selected { border-color: rgb(59 130 246 / 70%); background: var(--workspace-tint, rgb(59 130 246 / 5%)); }
-@media (min-width: 1280px) {
+@container (min-width: 600px) {
   .commission-group-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, .65fr) minmax(0, 1fr); }
+  .commission-group-head { display: grid; }
+  .commission-group-name, .commission-group-trend { grid-column: auto; }
+  .commission-group-number { text-align: right; }
+  .commission-group-field-label { display: none; }
 }
 </style>
