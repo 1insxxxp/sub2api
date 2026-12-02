@@ -302,6 +302,7 @@ const (
 	SettingKeyAffiliateEnabled                     = "affiliate_enabled"                          // 邀请返利功能总开关
 	SettingKeyAffiliateRebateRate                  = "affiliate_rebate_rate"                      // 邀请返利比例（百分比，0-100）
 	SettingKeyAffiliateQualificationAmount         = "affiliate_qualification_amount"
+	SettingKeyAffiliateRewardsExpiresAt            = "affiliate_rewards_expires_at"
 	SettingKeyAffiliateBronzeInvitees              = "affiliate_bronze_invitees"
 	SettingKeyAffiliateBronzeRate                  = "affiliate_bronze_rate"
 	SettingKeyAffiliateSilverInvitees              = "affiliate_silver_invitees"

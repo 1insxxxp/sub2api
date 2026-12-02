@@ -174,6 +174,7 @@ type SystemSettings struct {
 	DefaultBalance               float64                      `json:"default_balance"`
 	AffiliateRebateRate          float64                      `json:"affiliate_rebate_rate"`
 	AffiliateQualificationAmount float64                      `json:"affiliate_qualification_amount"`
+	AffiliateRewardsExpiresAt    string                       `json:"affiliate_rewards_expires_at"`
 	AffiliateBronzeInvitees      int                          `json:"affiliate_bronze_invitees"`
 	AffiliateBronzeRate          float64                      `json:"affiliate_bronze_rate"`
 	AffiliateSilverInvitees      int                          `json:"affiliate_silver_invitees"`

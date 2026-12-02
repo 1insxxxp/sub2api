@@ -140,6 +140,8 @@ type AffiliateDetail struct {
 	RemainingQualifiedInvitees int                       `json:"remaining_qualified_invitees"`
 	Tiers                      []AffiliateTierDefinition `json:"tiers"`
 	Rewards                    []AffiliateRewardProgress `json:"rewards"`
+	RewardsExpiresAt           *time.Time                `json:"rewards_expires_at"`
+	ServerTime                 time.Time                 `json:"server_time"`
 	Invitees                   []AffiliateInvitee        `json:"invitees"`
 }
 
@@ -485,7 +487,11 @@ func (s *AffiliateService) GetAffiliateDetail(ctx context.Context, userID int64)
 	if err != nil {
 		return nil, err
 	}
-	rewards, err := s.buildAffiliateRewardProgress(ctx, userID, snapshot.QualifiedInviteeCount)
+	deadline, err := s.affiliateRewardsDeadline(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rewards, err := s.buildAffiliateRewardProgress(ctx, userID, snapshot.QualifiedInviteeCount, deadline)
 	if err != nil {
 		return nil, err
 	}
@@ -518,11 +524,16 @@ func (s *AffiliateService) GetAffiliateDetail(ctx context.Context, userID int64)
 		RemainingQualifiedInvitees: snapshot.RemainingToNextTier,
 		Tiers:                      affiliateTierDefinitions(config),
 		Rewards:                    rewards,
+		RewardsExpiresAt:           deadline,
+		ServerTime:                 time.Now().UTC(),
 		Invitees:                   invitees,
 	}, nil
 }
 
-func (s *AffiliateService) buildAffiliateRewardProgress(ctx context.Context, userID int64, qualifiedCount int) ([]AffiliateRewardProgress, error) {
+func (s *AffiliateService) buildAffiliateRewardProgress(ctx context.Context, userID int64, qualifiedCount int, deadline *time.Time) ([]AffiliateRewardProgress, error) {
+	if deadline != nil && !time.Now().Before(*deadline) {
+		return []AffiliateRewardProgress{}, nil
+	}
 	if s == nil || s.rewardRepo == nil {
 		return []AffiliateRewardProgress{}, nil
 	}
@@ -573,6 +584,13 @@ func (s *AffiliateService) ClaimAffiliateReward(ctx context.Context, userID, rul
 	}
 	if s == nil || s.repo == nil || s.qualificationRepo == nil || s.rewardRepo == nil {
 		return nil, infraerrors.ServiceUnavailable("SERVICE_UNAVAILABLE", "affiliate service unavailable")
+	}
+	deadline, err := s.affiliateRewardsDeadline(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if deadline != nil && !time.Now().Before(*deadline) {
+		return nil, ErrAffiliateRewardExpired
 	}
 	if _, err := s.EnsureUserAffiliate(ctx, userID); err != nil {
 		return nil, err

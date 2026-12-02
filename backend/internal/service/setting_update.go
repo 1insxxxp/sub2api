@@ -101,6 +101,14 @@ func (s *SettingService) refreshCachedSettingsAfterWrite(ctx context.Context, se
 }
 
 func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, settings *SystemSettings) (map[string]string, error) {
+	deadline, err := parseAffiliateRewardsExpiresAt(settings.AffiliateRewardsExpiresAt)
+	if err != nil {
+		return nil, err
+	}
+	settings.AffiliateRewardsExpiresAt = ""
+	if deadline != nil {
+		settings.AffiliateRewardsExpiresAt = deadline.UTC().Format(time.RFC3339Nano)
+	}
 	affiliateTier := AffiliateTierConfig{
 		QualificationAmount: settings.AffiliateQualificationAmount,
 		StandardRate:        settings.AffiliateRebateRate,
@@ -393,6 +401,7 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	updates[SettingKeyDefaultBalance] = strconv.FormatFloat(settings.DefaultBalance, 'f', 8, 64)
 	updates[SettingKeyAffiliateRebateRate] = strconv.FormatFloat(settings.AffiliateRebateRate, 'f', 8, 64)
 	updates[SettingKeyAffiliateQualificationAmount] = strconv.FormatFloat(settings.AffiliateQualificationAmount, 'f', 8, 64)
+	updates[SettingKeyAffiliateRewardsExpiresAt] = settings.AffiliateRewardsExpiresAt
 	updates[SettingKeyAffiliateBronzeInvitees] = strconv.Itoa(settings.AffiliateBronzeInvitees)
 	updates[SettingKeyAffiliateBronzeRate] = strconv.FormatFloat(settings.AffiliateBronzeRate, 'f', 8, 64)
 	updates[SettingKeyAffiliateSilverInvitees] = strconv.Itoa(settings.AffiliateSilverInvitees)

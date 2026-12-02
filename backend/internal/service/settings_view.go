@@ -178,6 +178,7 @@ type SystemSettings struct {
 	AffiliateEnabled             bool
 	AffiliateRebateRate          float64
 	AffiliateQualificationAmount float64
+	AffiliateRewardsExpiresAt    string
 	AffiliateBronzeInvitees      int
 	AffiliateBronzeRate          float64
 	AffiliateSilverInvitees      int

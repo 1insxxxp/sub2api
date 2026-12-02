@@ -23,6 +23,27 @@ func TestAffiliateUserOverviewSQLIncludesMaturedFrozenQuota(t *testing.T) {
 	require.Contains(t, query, "frozen_until <= NOW()")
 }
 
+func TestAffiliateRewardClaimRollsBackCodeWhenDeadlinePasses(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
+	t.Cleanup(func() { _ = client.Close() })
+	repo := &affiliateRepository{client: client, db: db}
+	mock.ExpectBegin()
+	mock.ExpectQuery("INSERT INTO redeem_codes").
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(int64(99)))
+	mock.ExpectQuery("(?s)INSERT INTO affiliate_reward_claims.*clock_timestamp\\(\\)").
+		WithArgs(int64(42), int64(7), int64(99), 3, service.SettingKeyAffiliateRewardsExpiresAt).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "user_id", "rule_id", "redeem_code_id", "qualified_invitee_count_snapshot", "claimed_at"}))
+	mock.ExpectRollback()
+	claim, err := repo.CreateAffiliateRewardClaimWithCode(context.Background(), 42,
+		service.AffiliateRewardRule{ID: 7}, service.RedeemCode{Code: "DEADLINE-TEST"}, 3)
+	require.Nil(t, claim)
+	require.ErrorIs(t, err, service.ErrAffiliateRewardExpired)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestAffiliateReadQueriesProjectDynamicQualificationFields(t *testing.T) {
 	inviteesQuery := strings.Join(strings.Fields(affiliateInviteesSQL), " ")
 	require.Contains(t, inviteesQuery, "ua.qualifying_payment_amount::double precision")

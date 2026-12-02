@@ -453,6 +453,7 @@ export interface SystemSettings {
   default_balance: number;
   affiliate_rebate_rate: number;
   affiliate_qualification_amount: number;
+  affiliate_rewards_expires_at: string;
   affiliate_bronze_invitees: number;
   affiliate_bronze_rate: number;
   affiliate_silver_invitees: number;
@@ -826,6 +827,7 @@ export interface UpdateSettingsRequest {
   default_balance?: number;
   affiliate_rebate_rate?: number;
   affiliate_qualification_amount?: number;
+  affiliate_rewards_expires_at?: string;
   affiliate_bronze_invitees?: number;
   affiliate_bronze_rate?: number;
   affiliate_silver_invitees?: number;

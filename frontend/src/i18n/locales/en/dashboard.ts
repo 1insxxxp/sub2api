@@ -1021,6 +1021,9 @@ export default {
     },
     rewards: {
       title: 'Milestone rewards',
+      limitedUntil: 'Limited-time rewards, ends {time}',
+      countdown: '{time} remaining',
+      countdownDays: '{days}d {time}',
       description: 'Manually claim a dedicated redeem code after reaching each qualified-invite milestone.',
       requirement: '{count} qualified invitees',
       balanceBenefit: '{amount} balance reward',
