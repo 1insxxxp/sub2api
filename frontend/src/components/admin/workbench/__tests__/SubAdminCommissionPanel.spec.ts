@@ -24,13 +24,11 @@ describe('commission panel refresh', () => {
     expect(wrapper.get('[data-test="selected-date"]').text()).toBe('')
     expect(wrapper.get('[data-test="selected-date"]').attributes('data-group-id')).toBeUndefined()
   })
-  it('closes the old day and refreshes aggregates after management changes', async () => {
+  it('keeps settings and blacklist management out of the earnings panel', async () => {
     const wrapper = create()
     await wrapper.get('[data-test="calendar"]').trigger('click')
     expect(wrapper.get('[data-test="selected-date"]').text()).toBe('2026-10-18')
-    await wrapper.get('[data-test="change-settings"]').trigger('click')
-    expect(wrapper.get('[data-test="selected-date"]').text()).toBe('')
-    expect(wrapper.get('[data-test="calendar"]').text()).toBe('1')
+    expect(wrapper.find('[data-test="change-settings"]').exists()).toBe(false)
   })
   it('does not mount blacklist management for secondary admins', () => {
     auth.user.role = 'sub_admin'

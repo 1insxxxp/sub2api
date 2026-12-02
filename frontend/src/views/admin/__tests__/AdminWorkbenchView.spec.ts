@@ -306,7 +306,7 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     expect(wrapper.find('[data-test="workbench-balance"]').exists()).toBe(false)
   })
 
-  it('keeps commission settings exclusive to full admins and groups related controls', async () => {
+  it('keeps configuration out of the workbench while retaining commission metrics', async () => {
     const subAdmin = mountWorkbench()
     await flushPromises()
 
@@ -323,15 +323,9 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     expect(getAllGroups).not.toHaveBeenCalled()
     expect(listCommissionGrants).not.toHaveBeenCalled()
     expect(admin.find('[data-test="commission-rate-controls"]').exists()).toBe(false)
-    await admin.get('[data-test="commission-settings-open"]').trigger('click')
-    await flushPromises()
-
-    const controls = admin.get('[data-test="commission-rate-controls"]')
-    expect(controls.get('[data-test="sub-admin-commission-rate"]').element).toBeTruthy()
-    await controls.get('[data-test="sub-admin-commission-rate"]').setValue('0.2')
-    await controls.get('[data-test="sub-admin-commission-save-settings"]').trigger('click')
-    await flushPromises()
-    expect(updateCommissionSettings).toHaveBeenCalledWith({ commission_rate: 0.2 })
+    expect(admin.find('[data-test="commission-settings-open"]').exists()).toBe(false)
+    expect(admin.find('[data-test="commission-exclusions-open"]').exists()).toBe(false)
+    expect(updateCommissionSettings).not.toHaveBeenCalled()
 
     const summary = admin.get('[data-test="commission-calendar-month-summary"]')
     expect(summary.attributes('role')).toBe('group')
@@ -690,7 +684,7 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     expect(wrapper.get('[data-test="delete-selected-generated-codes"]').attributes('disabled')).toBeUndefined()
   })
 
-  it('renders commission management for full admins and saves assigned groups', async () => {
+  it('loads commission reports without management queries for full admins', async () => {
     authState.user = {
       id: 1,
       email: 'admin@example.com',
@@ -705,19 +699,9 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     expect(getCommissionSettings).not.toHaveBeenCalled()
     expect(getAllGroups).not.toHaveBeenCalled()
     expect(listCommissionGrants).not.toHaveBeenCalled()
-    await wrapper.get('[data-test="commission-settings-open"]').trigger('click')
-    await flushPromises()
-
-    expect(getCommissionSettings).toHaveBeenCalled()
-    expect(getAllGroups).toHaveBeenCalled()
-    expect(listCommissionGrants).toHaveBeenCalled()
-    expect(wrapper.text()).toContain('adminWorkbench.commission.sharedGrantsHint')
-    expect(wrapper.text()).toContain('Claude 特价')
-
-    await wrapper.get('[data-test="sub-admin-commission-save-grants"]').trigger('click')
-    await flushPromises()
-
-    expect(replaceCommissionGrants).toHaveBeenCalledWith({ group_ids: [3] })
+    expect(getWorkbenchCommissionMonthlyReport).toHaveBeenCalled()
+    expect(wrapper.find('[data-test="sub-admin-commission-management"]').exists()).toBe(false)
+    expect(replaceCommissionGrants).not.toHaveBeenCalled()
   })
 
   it('uses the local calendar month when loading commission data by default', async () => {

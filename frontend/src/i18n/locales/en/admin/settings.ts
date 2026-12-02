@@ -9,9 +9,13 @@ export default {
         security: 'Security',
         users: 'Users',
         gateway: 'Gateway',
+        management: 'Management',
         email: 'Email',
         backup: 'Backup',
         payment: 'Payment',
+      },
+      management: {
+        modelProbes: 'Model probe settings',
       },
       features: {
         channelMonitor: {

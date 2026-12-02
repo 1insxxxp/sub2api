@@ -9,9 +9,13 @@ export default {
         security: '安全与认证',
         users: '用户默认值',
         gateway: '网关服务',
+        management: '管理',
         email: '邮件设置',
         backup: '数据备份',
         payment: '支付设置',
+      },
+      management: {
+        modelProbes: '模型探测配置',
       },
       features: {
         channelMonitor: {
