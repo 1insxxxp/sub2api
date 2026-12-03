@@ -449,7 +449,6 @@
                 <label class="input-label text-xs mb-0">{{ t('admin.channels.form.modelPricing', 'Model Pricing') }}</label>
                 <div class="flex items-center gap-2">
                   <button
-                    v-if="supportsPricingModelSync(section.platform)"
                     type="button"
                     @click="syncGroupAvailableModels(sIdx)"
                     :disabled="syncingGroupPlatform === section.platform || section.group_ids.length === 0"
@@ -458,6 +457,7 @@
                     {{ syncingGroupPlatform === section.platform ? t('admin.channels.form.syncingModels') : t('admin.channels.form.syncGroupAvailableModels') }}
                   </button>
                   <button
+                    v-if="supportsPricingModelSync(section.platform)"
                     type="button"
                     @click="syncLatestModels(sIdx)"
                     :disabled="!!syncingPlatform"

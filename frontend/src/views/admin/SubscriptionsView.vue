@@ -166,6 +166,32 @@
             </button>
           </div>
         </div>
+        <div v-if="selectedSubscriptionIds.length" class="mt-3 flex flex-wrap items-center gap-2">
+          <span class="text-sm text-gray-600 dark:text-gray-300" aria-live="polite">
+            {{ t('admin.subscriptions.bulk.selected', { count: selectedSubscriptionIds.length }) }}
+          </span>
+          <button
+            v-for="option in bulkActions"
+            :key="option.action"
+            type="button"
+            class="btn btn-secondary gap-1.5"
+            :data-test="`bulk-${option.action}`"
+            :disabled="loading || option.targets.length === 0"
+            @click="openBulkAction(option.action)"
+          >
+            <Icon :name="option.icon" size="sm" />
+            {{ t(`admin.subscriptions.bulk.${option.action}`) }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            :title="t('admin.subscriptions.bulk.clearSelection')"
+            :aria-label="t('admin.subscriptions.bulk.clearSelection')"
+            @click="selectedSubscriptionIds = []"
+          >
+            <Icon name="x" size="sm" />
+          </button>
+        </div>
       </template>
 
       <!-- Subscriptions Table -->
@@ -174,6 +200,11 @@
           :columns="columns"
           :data="subscriptions"
           :loading="loading"
+          selectable
+          row-key="id"
+          :selected-keys="selectedSubscriptionIds"
+          :selection-label="row => t('admin.subscriptions.bulk.selectSubscription', { id: row.id })"
+          @update:selectedKeys="updateSelectedSubscriptions"
           :mobile-layout="{
             title: 'user',
             leading: 'group',
@@ -455,24 +486,46 @@
       </TablePageLayout>
     </div>
 
+    <BulkSubscriptionActionDialog
+      v-if="bulkAction"
+      :show="true"
+      :action="bulkAction"
+      :subscriptions="bulkTargets"
+      @close="bulkAction = null"
+      @completed="handleBulkCompleted"
+    />
+
     <!-- Assign Subscription Modal -->
     <BaseDialog
       :show="showAssignModal"
       :title="t('admin.subscriptions.assignSubscription')"
       width="normal"
-      @close="closeAssignModal"
+      :close-on-escape="!submitting"
+      :show-close-button="!submitting"
+      @close="!submitting && closeAssignModal()"
     >
       <form
         id="assign-subscription-form"
         @submit.prevent="handleAssignSubscription"
         class="space-y-5"
       >
+        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+          <input
+            v-model="batchAssignMode"
+            type="checkbox"
+            :disabled="submitting"
+            class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+            @change="toggleBatchAssignMode"
+          />
+          {{ t('admin.subscriptions.batchAssign.enable') }}
+        </label>
         <div>
           <label class="input-label">{{ t('admin.subscriptions.form.user') }}</label>
           <div class="relative" data-assign-user-search>
             <input
               v-model="userSearchKeyword"
               type="text"
+              :disabled="submitting"
               class="input pr-8"
               :placeholder="t('admin.usage.searchUserPlaceholder')"
               @input="debounceSearchUsers"
@@ -482,6 +535,7 @@
               v-if="selectedUser"
               @click="clearUserSelection"
               type="button"
+              :disabled="submitting"
               class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
             >
               <Icon name="x" size="sm" :stroke-width="2" />
@@ -507,6 +561,7 @@
                 v-for="user in userSearchResults"
                 :key="user.id"
                 type="button"
+                :disabled="submitting"
                 @click="selectUser(user)"
                 class="admin-action-menu-item"
               >
@@ -516,10 +571,31 @@
             </div>
           </div>
         </div>
+        <div v-if="batchAssignMode && assignUsers.length" data-test="assign-users">
+          <p class="mb-2 text-sm text-gray-600 dark:text-gray-300">
+            {{ t('admin.subscriptions.batchAssign.selected', { count: assignUsers.length }) }}
+          </p>
+          <ul class="admin-list-surface max-h-48 overflow-y-auto">
+            <li v-for="user in assignUsers" :key="user.id" class="admin-list-row flex items-center gap-2 px-3 py-1">
+              <span class="min-w-0 flex-1 break-all text-sm text-gray-700 dark:text-gray-300">{{ user.email }}</span>
+              <button
+                type="button"
+                class="admin-inline-action !min-h-8 !min-w-8 !rounded-lg !p-1"
+                :disabled="submitting"
+                :aria-label="t('admin.subscriptions.batchAssign.removeUser', { email: user.email })"
+                :title="t('admin.subscriptions.batchAssign.removeUser', { email: user.email })"
+                @click="removeAssignUser(user.id)"
+              >
+                <Icon name="x" size="sm" />
+              </button>
+            </li>
+          </ul>
+        </div>
         <div>
           <label class="input-label">{{ t('admin.subscriptions.form.group') }}</label>
           <Select
             v-model="assignForm.group_id"
+            :disabled="submitting"
             :options="subscriptionGroupOptions"
             :placeholder="t('admin.subscriptions.selectGroup')"
           >
@@ -550,13 +626,24 @@
         </div>
         <div>
           <label class="input-label">{{ t('admin.subscriptions.form.validityDays') }}</label>
-          <input v-model.number="assignForm.validity_days" type="number" min="1" class="input" />
+          <input v-model.number="assignForm.validity_days" type="number" min="1" class="input" :disabled="submitting" />
           <p class="input-hint">{{ t('admin.subscriptions.validityHint') }}</p>
+        </div>
+        <div v-if="batchAssignResult" data-test="batch-assign-result" class="space-y-2 text-sm" aria-live="polite">
+          <p class="font-medium text-gray-900 dark:text-gray-100">
+            {{ t('admin.subscriptions.batchAssign.result', { success: batchAssignResult.success_count, failed: batchAssignResult.failed_count }) }}
+          </p>
+          <ul v-if="batchAssignResult.errors.length" class="space-y-1 text-red-600 dark:text-red-400">
+            <li v-for="(error, index) in batchAssignResult.errors" :key="index" class="break-words">{{ error }}</li>
+          </ul>
+          <p v-if="assignUsers.length" class="text-gray-500 dark:text-gray-400">
+            {{ t('admin.subscriptions.batchAssign.retryHint') }}
+          </p>
         </div>
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button @click="closeAssignModal" type="button" class="btn btn-secondary">
+          <button @click="closeAssignModal" type="button" class="btn btn-secondary" :disabled="submitting">
             {{ t('common.cancel') }}
           </button>
           <button
@@ -789,6 +876,7 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
+import type { BulkAssignSubscriptionResult, SubscriptionBulkAction, SubscriptionBulkActionResult } from '@/api/admin/subscriptions'
 import type { AdminUser, UserSubscription, Group, GroupPlatform, SubscriptionType } from '@/types'
 import type { SimpleUser } from '@/api/admin/usage'
 import type { Column } from '@/components/common/types'
@@ -804,6 +892,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
+import BulkSubscriptionActionDialog from '@/components/admin/subscription/BulkSubscriptionActionDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import {
   getRemainingDurationParts,
@@ -952,6 +1041,35 @@ const statusOptions = computed(() => [
 ])
 
 const subscriptions = ref<UserSubscription[]>([])
+const selectedSubscriptionIds = ref<number[]>([])
+const selectedSubscriptions = computed(() => {
+  const ids = new Set(selectedSubscriptionIds.value)
+  return subscriptions.value.filter(subscription => ids.has(subscription.id))
+})
+const bulkActions = computed(() => [
+  {
+    action: 'extend' as const,
+    icon: 'calendar' as const,
+    targets: selectedSubscriptions.value.filter(subscription => subscription.status === 'active' || subscription.status === 'expired')
+  },
+  {
+    action: 'reset_quota' as const,
+    icon: 'refresh' as const,
+    targets: selectedSubscriptions.value.filter(subscription => subscription.status === 'active')
+  },
+  {
+    action: 'revoke' as const,
+    icon: 'ban' as const,
+    targets: selectedSubscriptions.value.filter(subscription => subscription.status === 'active')
+  },
+  {
+    action: 'restore' as const,
+    icon: 'refresh' as const,
+    targets: selectedSubscriptions.value.filter(subscription => subscription.status === 'revoked')
+  }
+])
+const bulkAction = ref<SubscriptionBulkAction | null>(null)
+const bulkTargets = ref<UserSubscription[]>([])
 const groups = ref<Group[]>([])
 const loading = ref(false)
 let abortController: AbortController | null = null
@@ -971,6 +1089,10 @@ const userSearchLoading = ref(false)
 const showUserDropdown = ref(false)
 const selectedUser = ref<AdminUser | null>(null)
 let userSearchTimeout: ReturnType<typeof setTimeout> | null = null
+let userSearchVersion = 0
+const batchAssignMode = ref(false)
+const assignUsers = ref<AdminUser[]>([])
+const batchAssignResult = ref<BulkAssignSubscriptionResult | null>(null)
 
 const filters = reactive({
   status: 'active',
@@ -1042,8 +1164,32 @@ const subscriptionGroupOptions = computed(() =>
 )
 
 const applyFilters = () => {
+  selectedSubscriptionIds.value = []
   pagination.page = 1
   loadSubscriptions()
+}
+
+const updateSelectedSubscriptions = (keys: Array<string | number>) => {
+  const requestedIds = new Set(keys)
+  const visibleIds = subscriptions.value.filter(subscription => requestedIds.has(subscription.id)).map(subscription => subscription.id)
+  if (visibleIds.length > 100) {
+    appStore.showError(t('admin.subscriptions.bulk.selectionLimit'))
+    return
+  }
+  selectedSubscriptionIds.value = visibleIds
+}
+
+const openBulkAction = (action: SubscriptionBulkAction) => {
+  const option = bulkActions.value.find(option => option.action === action)
+  if (loading.value || !option?.targets.length) return
+  bulkTargets.value = [...option.targets]
+  bulkAction.value = action
+}
+
+const handleBulkCompleted = async (result: SubscriptionBulkActionResult) => {
+  const succeeded = new Set(result.results.filter(item => item.success).map(item => item.subscription_id))
+  selectedSubscriptionIds.value = selectedSubscriptionIds.value.filter(id => !succeeded.has(id))
+  await loadSubscriptions()
 }
 
 const loadSubscriptions = async () => {
@@ -1073,6 +1219,7 @@ const loadSubscriptions = async () => {
     )
     if (signal.aborted || abortController !== requestController) return
     subscriptions.value = response.items
+    updateSelectedSubscriptions(selectedSubscriptionIds.value)
     pagination.total = response.total
     pagination.pages = response.pages
   } catch (error: any) {
@@ -1150,6 +1297,9 @@ const clearFilterUser = () => {
 
 // User search with debounce
 const debounceSearchUsers = () => {
+  userSearchVersion++
+  userSearchResults.value = []
+  userSearchLoading.value = false
   // Invalidate the assignment target before the debounced search runs.
   if (selectedUser.value && userSearchKeyword.value.trim() !== selectedUser.value.email) {
     selectedUser.value = null
@@ -1163,6 +1313,7 @@ const debounceSearchUsers = () => {
 
 const searchUsers = async () => {
   const keyword = userSearchKeyword.value.trim()
+  const version = userSearchVersion
 
   if (!keyword) {
     userSearchResults.value = []
@@ -1174,16 +1325,32 @@ const searchUsers = async () => {
     const result = await adminAPI.users.list(1, 30, {
       search: keyword, sort_by: 'email', sort_order: 'asc'
     })
+    if (version !== userSearchVersion) return
     userSearchResults.value = result.items
   } catch (error) {
+    if (version !== userSearchVersion) return
     console.error('Failed to search users:', error)
     userSearchResults.value = []
   } finally {
-    userSearchLoading.value = false
+    if (version === userSearchVersion) userSearchLoading.value = false
   }
 }
 
 const selectUser = (user: AdminUser) => {
+  if (batchAssignMode.value) {
+    if (assignUsers.value.some(selected => selected.id === user.id)) {
+      clearUserSelection()
+      return
+    }
+    if (assignUsers.value.length >= 100) {
+      appStore.showError(t('admin.subscriptions.batchAssign.hint'))
+      return
+    }
+    assignUsers.value.push(user)
+    batchAssignResult.value = null
+    clearUserSelection()
+    return
+  }
   selectedUser.value = user
   userSearchKeyword.value = user.email
   showUserDropdown.value = false
@@ -1191,24 +1358,42 @@ const selectUser = (user: AdminUser) => {
 }
 
 const clearUserSelection = () => {
+  userSearchVersion++
+  if (userSearchTimeout) clearTimeout(userSearchTimeout)
+  userSearchLoading.value = false
   selectedUser.value = null
   userSearchKeyword.value = ''
   userSearchResults.value = []
+  showUserDropdown.value = false
   assignForm.user_id = null
 }
 
+const toggleBatchAssignMode = () => {
+  assignUsers.value = batchAssignMode.value && selectedUser.value ? [selectedUser.value] : []
+  batchAssignResult.value = null
+  clearUserSelection()
+}
+
+const removeAssignUser = (id: number) => {
+  assignUsers.value = assignUsers.value.filter(user => user.id !== id)
+  batchAssignResult.value = null
+}
+
 const handlePageChange = (page: number) => {
+  selectedSubscriptionIds.value = []
   pagination.page = page
   loadSubscriptions()
 }
 
 const handlePageSizeChange = (pageSize: number) => {
+  selectedSubscriptionIds.value = []
   pagination.page_size = pageSize
   pagination.page = 1
   loadSubscriptions()
 }
 
 const handleSort = (key: string, order: 'asc' | 'desc') => {
+  selectedSubscriptionIds.value = []
   sortState.sort_by = key
   sortState.sort_order = order
   pagination.page = 1
@@ -1220,15 +1405,15 @@ const closeAssignModal = () => {
   assignForm.user_id = null
   assignForm.group_id = null
   assignForm.validity_days = 30
-  // Clear user search state
-  selectedUser.value = null
-  userSearchKeyword.value = ''
-  userSearchResults.value = []
-  showUserDropdown.value = false
+  batchAssignMode.value = false
+  assignUsers.value = []
+  batchAssignResult.value = null
+  clearUserSelection()
 }
 
 const handleAssignSubscription = async () => {
-  if (!assignForm.user_id) {
+  if (submitting.value) return
+  if (batchAssignMode.value ? assignUsers.value.length === 0 : !assignForm.user_id) {
     appStore.showError(t('admin.subscriptions.pleaseSelectUser'))
     return
   }
@@ -1243,8 +1428,23 @@ const handleAssignSubscription = async () => {
 
   submitting.value = true
   try {
+    if (batchAssignMode.value) {
+      const result = await adminAPI.subscriptions.bulkAssign({
+        user_ids: assignUsers.value.map(user => user.id),
+        group_id: assignForm.group_id,
+        validity_days: assignForm.validity_days
+      })
+      batchAssignResult.value = result
+      const succeeded = new Set(result.subscriptions.map(subscription => subscription.user_id))
+      for (const [userId, status] of Object.entries(result.statuses ?? {})) {
+        if (status === 'created' || status === 'reused') succeeded.add(Number(userId))
+      }
+      assignUsers.value = assignUsers.value.filter(user => !succeeded.has(user.id))
+      await loadSubscriptions()
+      return
+    }
     await adminAPI.subscriptions.assign({
-      user_id: assignForm.user_id,
+      user_id: assignForm.user_id!,
       group_id: assignForm.group_id,
       validity_days: assignForm.validity_days
     })

@@ -51,8 +51,15 @@ describe('admin legacy page layout unification', () => {
 
     expect(source).not.toContain('data-test="admin-page-hero"')
     expect(source).not.toContain('admin-page-hero')
-    expect(source).toContain('admin-toolbar')
-    expect(source).toContain('admin-toolbar-group')
+    if (fileName === 'AccountsView.vue' || fileName === 'AnnouncementsView.vue') {
+      const toolbar = source.match(/<AdminListToolbar\b[^>]*>[\s\S]*?<\/AdminListToolbar>/)?.[0] ?? ''
+      for (const slot of ['search', 'actions', 'filters']) {
+        expect(toolbar).toContain(`<template #${slot}>`)
+      }
+    } else {
+      expect(source).toContain('admin-toolbar')
+      expect(source).toContain('admin-toolbar-group')
+    }
   })
 
   it.each(highTrafficListFiles)('%s keeps dropdowns and row actions on shared admin surfaces', (fileName) => {
