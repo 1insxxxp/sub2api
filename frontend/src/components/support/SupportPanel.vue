@@ -40,12 +40,6 @@
             <p>{{ t(`onsiteSupport.${status.application.status}Hint`) }}</p>
           </div>
           <p v-if="status.application.review_reason" class="whitespace-pre-wrap break-words">{{ t('onsiteSupport.reason') }} · {{ status.application.review_reason }}</p>
-          <details class="trial-details">
-            <summary>{{ t('onsiteSupport.applicationDetails') }}</summary>
-            <p class="trial-date">{{ t('onsiteSupport.createdAt') }} · {{ formatDateTime(status.application.created_at) }}</p>
-            <p v-if="status.application.granted_at" class="trial-date">{{ t('onsiteSupport.grantedAt') }} · {{ formatDateTime(status.application.granted_at) }}</p>
-            <p v-if="status.application.legacy" class="trial-date">{{ t('onsiteSupport.legacy') }}</p>
-          </details>
         </div>
         <p v-else-if="status" class="support-muted text-sm">{{ t(status.enabled ? 'onsiteSupport.eligible' : 'onsiteSupport.disabled') }}</p>
         <p v-else-if="loading" role="status" class="support-muted text-sm">{{ t('onsiteSupport.loading') }}</p>
@@ -143,7 +137,6 @@ import Icon from '@/components/icons/Icon.vue'
 import SupportYolk from './SupportYolk.vue'
 import { useAuthStore } from '@/stores/auth'
 import { getStatus, claimTrial, chat, type SupportMessage, type SupportStatus } from '@/api/support'
-import { formatDateTime } from '@/utils/format'
 import { isSupportSessionCurrent } from './supportSession'
 
 const props = withDefaults(defineProps<{ active?: boolean, compact?: boolean, trialOnly?: boolean }>(), { active: true, compact: false, trialOnly: false })
@@ -398,7 +391,7 @@ onBeforeUnmount(() => {
 .support-icon-button { width: 2.75rem; height: 2.75rem; padding: 0; }
 .support-action:disabled { color: var(--workspace-muted); background: var(--workspace-hover); box-shadow: none; cursor: not-allowed; }
 .support-icon-button:disabled { cursor: not-allowed; }
-.support-action:focus-visible, .support-icon-button:focus-visible, .chat-claim-link:focus-visible, .support-retry:focus-visible, .trial-details summary:focus-visible {
+.support-action:focus-visible, .support-icon-button:focus-visible, .chat-claim-link:focus-visible, .support-retry:focus-visible {
   outline: 2px solid var(--support-focus);
   outline-offset: 2px;
 }
@@ -424,8 +417,6 @@ onBeforeUnmount(() => {
 .trial-status-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 .trial-status-line > p { color: var(--workspace-muted); overflow-wrap: anywhere; }
 .trial-section > .support-muted { margin-top: 0.375rem; font-size: 0.75rem; line-height: 1.6; }
-.trial-details summary { cursor: pointer; width: fit-content; padding-block: 0.375rem; color: var(--workspace-muted); font-size: 0.75rem; }
-.trial-details p { margin-bottom: 0.25rem; }
 .trial-state { flex-shrink: 0; font-size: 0.75rem; font-weight: 600; }
 .trial-state-pending { color: #a16207; }
 .trial-state-granted { color: #15803d; }
@@ -433,8 +424,7 @@ onBeforeUnmount(() => {
 .dark .trial-state-pending { color: #fcd34d; }
 .dark .trial-state-granted { color: #86efac; }
 .dark .trial-state-rejected { color: #fca5a5; }
-.trial-date, .support-muted, .chat-speaker { color: var(--workspace-muted); }
-.trial-date { font-size: 0.75rem; }
+.support-muted, .chat-speaker { color: var(--workspace-muted); }
 .support-error { margin-top: 0.375rem; color: #b91c1c; font-size: 0.8125rem; line-height: 1.6; overflow-wrap: anywhere; }
 .dark .support-error { color: #fca5a5; }
 .support-retry { min-height: 2.75rem; margin-inline-start: 0.25rem; text-decoration: underline; text-underline-offset: 3px; }

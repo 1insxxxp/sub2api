@@ -87,6 +87,24 @@ describe('onsite trial support', () => {
     expect(view.text()).toContain('该账号已领取')
     expect(view.find('[data-test="trial-claim"]').exists()).toBe(false)
   })
+  it('shows the trial result without application details and keeps refresh available', async () => {
+    getStatus.mockResolvedValue({
+      ...status(),
+      application: { ...application('granted'), granted_at: '2026-12-02T01:00:00Z', legacy: true },
+    })
+    const view = render()
+    await flushPromises()
+    expect(view.get('[data-test="trial-amount"]').text()).toBe('$15.00')
+    expect(view.text()).toContain('已到账')
+    expect(view.find('details').exists()).toBe(false)
+    expect(view.text()).not.toContain(onsiteSupport.applicationDetails)
+    expect(view.text()).not.toContain(onsiteSupport.createdAt)
+    expect(view.text()).not.toContain(onsiteSupport.grantedAt)
+    expect(view.text()).not.toContain(onsiteSupport.legacy)
+    await view.get(`button[aria-label="${onsiteSupport.refresh}"]`).trigger('click')
+    await flushPromises()
+    expect(getStatus).toHaveBeenCalledTimes(2)
+  })
   it('refreshes the balance after an immediate grant', async () => {
     claimTrial.mockResolvedValue({ ...status(), application: application('granted') })
     const view = render()
