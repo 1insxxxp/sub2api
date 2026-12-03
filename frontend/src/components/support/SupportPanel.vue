@@ -90,26 +90,26 @@
               </span>
             </div>
           </template>
+          <button
+            v-if="suggestClaim && status?.enabled && !status.application"
+            data-test="chat-trial-claim"
+            type="button"
+            class="chat-claim-link"
+            :disabled="claiming || loading || !initialized"
+            @click="claim"
+          >
+            <Icon name="gift" size="sm" />
+            {{ t('onsiteSupport.claim') }}
+          </button>
+          <p v-if="chatError" role="alert" class="support-error">{{ t('onsiteSupport.errors.chat') }}</p>
         </div>
-        <button
-          v-if="suggestClaim && status?.enabled && !status.application"
-          data-test="chat-trial-claim"
-          type="button"
-          class="chat-claim-link"
-          :disabled="claiming || loading || !initialized"
-          @click="claim"
-        >
-          <Icon name="gift" size="sm" />
-          {{ t('onsiteSupport.claim') }}
-        </button>
-        <p v-if="chatError" role="alert" class="support-error px-4">{{ t('onsiteSupport.errors.chat') }}</p>
         <form data-test="support-chat-form" class="chat-composer" @submit.prevent="send">
           <textarea
             ref="composer"
             v-model="draft"
             data-test="support-message"
             class="chat-input"
-            rows="2"
+            rows="1"
             maxlength="2000"
             :aria-label="t('onsiteSupport.message')"
             :placeholder="t('onsiteSupport.message')"
@@ -427,8 +427,11 @@ onBeforeUnmount(() => {
 .dark .support-error { color: #fca5a5; }
 .support-retry { min-height: 2.75rem; margin-inline-start: 0.25rem; text-decoration: underline; text-underline-offset: 3px; }
 .support-chat { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
-.chat-transcript { display: flex; flex: 1; flex-direction: column; gap: 1rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem; scrollbar-width: thin; }
+.chat-transcript { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0.75rem; min-height: 0; max-height: 14rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.875rem; scrollbar-width: thin; }
 .chat-welcome { display: flex; align-items: flex-start; gap: 0.5rem; }
+.chat-welcome .chat-avatar, .chat-welcome .chat-speaker { display: none; }
+.chat-welcome .chat-message-body { padding: 0.125rem; border: 0; background: transparent; }
+.chat-welcome .chat-message-body::before { display: none; }
 .chat-message { display: flex; align-items: flex-start; align-self: flex-start; gap: 0.5rem; max-width: 95%; min-width: 0; animation: support-message-in 160ms ease-out; }
 .chat-message-body { position: relative; min-width: 0; padding: 0.625rem 0.75rem; border: 1px solid var(--workspace-rule); border-radius: 8px; background: var(--workspace-control); }
 .chat-message-body::before { content: ''; position: absolute; top: 12px; left: -4px; width: 7px; height: 7px; border-left: 1px solid var(--workspace-rule); border-bottom: 1px solid var(--workspace-rule); background: var(--workspace-control); transform: rotate(45deg); }
@@ -445,16 +448,15 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   align-items: flex-end;
   gap: 0.5rem;
-  margin: 0.5rem 0.75rem 0.75rem;
-  padding: 0.375rem;
+  margin: 0.25rem 0.625rem 0.625rem;
+  padding: 0.25rem;
   border: 1px solid var(--workspace-rule);
   border-radius: 8px;
   background: var(--workspace-control);
-  box-shadow: var(--workspace-shadow);
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 .chat-composer:focus-within { border-color: var(--support-focus); box-shadow: 0 0 0 2px rgb(233 185 75 / 16%); }
-.chat-input { flex: 1; min-width: 0; min-height: 3rem; max-height: 6rem; padding: 0.375rem 0.5rem; border: 0; border-radius: 4px; outline: none; color: var(--workspace-ink); background: transparent; box-shadow: none; font-size: 0.875rem; line-height: 1.5; resize: none; }
+.chat-input { flex: 1; min-width: 0; height: 2.75rem; max-height: 6rem; padding: 0.6875rem 0.5rem; border: 0; border-radius: 4px; outline: none; color: var(--workspace-ink); background: transparent; box-shadow: none; font-size: 0.875rem; line-height: 1.5; resize: none; }
 .chat-input::placeholder { color: var(--workspace-muted); }
 .chat-input:disabled { cursor: wait; }
 .chat-claim-link { display: inline-flex; align-items: center; align-self: flex-start; gap: 0.5rem; min-height: 2.75rem; margin-inline: 1rem; color: var(--support-accent-ink); font-size: 0.8125rem; }
