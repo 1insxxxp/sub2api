@@ -1,6 +1,6 @@
 <script setup lang="ts">
 defineProps<{
-  motion: 'free' | 'returning' | 'resting'
+  motion: 'free' | 'returning' | 'resting' | 'walking'
   side: string
   pressed: boolean
   held?: boolean
@@ -98,6 +98,12 @@ defineProps<{
 .mascot-returning .egg { animation: yolk-run 180ms ease-in-out infinite alternate; }
 .mascot-returning .feet i { animation: yolk-step 180ms ease-in-out infinite alternate; }
 .mascot-returning .feet i:last-child { animation-direction: alternate-reverse; }
+.mascot-walking .egg { animation: yolk-stroll 260ms ease-in-out infinite alternate; }
+.mascot-walking .feet i { animation: yolk-step 260ms ease-in-out infinite alternate; }
+.mascot-walking .feet i:last-child { animation-direction: alternate-reverse; }
+.mascot-walking .face { animation: yolk-look 9s ease-in-out; }
+.mascot-walking .hand { animation: yolk-step 520ms ease-in-out infinite alternate; }
+.mascot-walking .hand-right { animation-direction: alternate-reverse; }
 .mascot-resting .egg { transform: translateY(2px); }
 .mascot-resting .yolk { animation-duration: 6.5s; }
 .mascot-resting .face { inset-inline: 5px; }
@@ -125,6 +131,15 @@ defineProps<{
 @keyframes yolk-step {
   from { transform: rotate(-18deg); }
   to { transform: rotate(18deg); }
+}
+@keyframes yolk-stroll {
+  from { transform: translateY(.5px) rotate(-2deg); }
+  to { transform: translateY(-1px) rotate(2deg); }
+}
+@keyframes yolk-look {
+  0%, 100% { transform: none; }
+  12%, 45% { transform: translateX(calc(1.5px * var(--support-walk-direction))); }
+  55%, 88% { transform: translateX(calc(-1.5px * var(--support-walk-direction))); }
 }
 @keyframes yolk-pat {
   0% { transform: translateY(1px) scale(1.06, .94); }

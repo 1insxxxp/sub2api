@@ -41,6 +41,9 @@ async function render(path = '/dashboard') {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.stubGlobal('matchMedia', (query: string) => Object.assign(new EventTarget(), {
+    media: query, matches: query !== '(prefers-reduced-motion: reduce)',
+  }))
   localStorage.clear()
   localStorage.setItem('auth_token', 'session')
   reactive(actor).user = { id: 5, role: 'user' }
@@ -205,6 +208,180 @@ describe('floating support', () => {
     await pointer('pointerup', 450, 900)
     expect(view.attributes('data-side')).toBe('right')
     expect(view.attributes('style')).toContain('--support-dock-y: 100%')
+  })
+
+  it.each([0, 1])('takes an idle walk inward from edge %s and returns to its saved spot', async (x) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x, y: 0 }))
+    const { view, button } = await dockFixture()
+    await vi.advanceTimersByTimeAsync(26899)
+    expect(view.attributes('data-motion')).toBe('resting')
+    const saved = localStorage.getItem('onsite-support:position:v2')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(view.attributes('data-motion')).toBe('walking')
+    expect(button.get('.mascot').classes()).toContain('mascot-walking')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    const element = view.element as HTMLElement
+    const walkX = parseFloat(element.style.getPropertyValue('--support-walk-x'))
+    const walkY = parseFloat(element.style.getPropertyValue('--support-walk-y'))
+    expect(Math.sign(walkX)).toBe(x === 0 ? 1 : -1)
+    expect(Math.abs(walkX)).toBeLessThanOrEqual(135)
+    expect(walkY).toBeGreaterThanOrEqual(0)
+    expect(walkY).toBeLessThanOrEqual(64)
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(view.attributes('data-motion')).toBe('resting')
+    expect(view.attributes('data-tucked')).toBe('true')
+    expect(localStorage.getItem('onsite-support:position:v2')).toBe(saved)
+  })
+
+  it('stops a walk at the rendered position when approached or activated', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view, button, click } = await dockFixture()
+    await vi.advanceTimersByTimeAsync(28000)
+    expect(view.attributes('data-motion')).toBe('walking')
+    vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(220, 430, 52, 52))
+    await button.trigger('pointerenter', { pointerType: 'mouse' })
+    expect(view.attributes('data-motion')).toBe('free')
+    expect(view.attributes('style')).toContain('--support-dock-x: 70%')
+    expect(view.attributes('style')).toContain('--support-dock-y: 70%')
+    await vi.advanceTimersByTimeAsync(40000)
+    expect(view.attributes('data-motion')).toBe('free')
+    await button.trigger('pointerleave')
+    await vi.advanceTimersByTimeAsync(26900)
+    expect(view.attributes('data-motion')).toBe('walking')
+    await click()
+    expect(view.attributes('data-motion')).toBe('free')
+    expect(button.attributes('aria-expanded')).toBe('true')
+    await vi.advanceTimersByTimeAsync(40000)
+    expect(view.attributes('data-motion')).toBe('free')
+  })
+
+  it.each([0, 1])('preserves the independent edge reveal when a walk is interrupted at edge %s', async (x) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x, y: 0 }))
+    const { view, button } = await dockFixture()
+    await vi.advanceTimersByTimeAsync(27000)
+    const tuckX = x === 0 ? -20 : 20
+    vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(10 + 300 * x + tuckX, 10, 52, 52))
+    const computedStyle = window.getComputedStyle.bind(window)
+    const styleSpy = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+      const style = computedStyle(element)
+      if (element === button.element) Object.defineProperty(style, 'transform', { value: `matrix(1, 0, 0, 1, ${tuckX}, 0)` })
+      return style
+    })
+    vi.stubGlobal('DOMMatrixReadOnly', class { m41 = tuckX; m42 = 0 })
+    await button.trigger('pointerenter', { pointerType: 'mouse' })
+    styleSpy.mockRestore()
+    expect(view.attributes('data-motion')).toBe('free')
+    expect(view.attributes('style')).toContain(`--support-dock-x: ${100 * x}%`)
+  })
+
+  it.each([
+    { x: 0, hovered: false },
+    { x: 1, hovered: false },
+    { x: 0, hovered: true },
+    { x: 1, hovered: true },
+  ])('anchors a drag after the edge reveal at edge $x with hover $hovered', async ({ x, hovered }) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x, y: 0.5 }))
+    const { view, button, pointer } = await dockFixture()
+    await vi.advanceTimersByTimeAsync(27000)
+    const tuckX = x === 0 ? -20 : 20
+    const anchorX = 10 + 300 * x
+    vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(anchorX + tuckX, 310, 52, 52))
+    const computedStyle = window.getComputedStyle.bind(window)
+    const styleSpy = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+      const style = computedStyle(element)
+      if (element === button.element) Object.defineProperty(style, 'transform', { value: `matrix(1, 0, 0, 1, ${tuckX}, 0)` })
+      return style
+    })
+    vi.stubGlobal('DOMMatrixReadOnly', class { m41 = tuckX; m42 = 0 })
+    const pointerX = anchorX + tuckX + 26
+    if (hovered) {
+      await button.trigger('pointerenter', { pointerType: 'mouse' })
+      expect(view.attributes('data-motion')).toBe('free')
+    }
+    await pointer('pointerdown', pointerX, 336)
+    styleSpy.mockRestore()
+    await vi.advanceTimersByTimeAsync(400)
+    const distance = x === 0 ? 30 : -30
+    await pointer('pointermove', pointerX + distance, 336)
+    await pointer('pointerup', pointerX + distance, 336)
+    const point = JSON.parse(localStorage.getItem('onsite-support:position:v2')!)
+    expect(point.x).toBeCloseTo(x + distance / 300)
+    expect(point.y).toBe(0.5)
+    expect(view.attributes('data-motion')).toBe('free')
+  })
+
+  it('anchors dragging during a walk and clears all timers on unmount', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view, button, pointer, click } = await dockFixture()
+    await vi.advanceTimersByTimeAsync(28000)
+    vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(220, 430, 52, 52))
+    await pointer('pointerdown', 230, 440)
+    expect(view.attributes('data-motion')).toBe('free')
+    await pointer('pointermove', 200, 410)
+    await pointer('pointerup', 200, 410)
+    expect(view.attributes('style')).toContain('--support-dock-x: 60%')
+    expect(view.attributes('style')).toContain('--support-dock-y: 65%')
+    await click()
+    expect(button.attributes('aria-expanded')).toBe('false')
+    view.unmount()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('pauses autonomous walks for a focused hint and onboarding', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view } = await dockFixture()
+    await vi.advanceTimersByTimeAsync(8000)
+    const hint = view.get('[data-test="support-hint"]')
+    const hintButton = hint.element as HTMLButtonElement
+    hintButton.focus()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(40000)
+    expect(view.attributes('data-motion')).toBe('resting')
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(true)
+    hintButton.blur()
+    await view.setProps({ onboardingBlocked: true })
+    await vi.advanceTimersByTimeAsync(40000)
+    expect(view.attributes('data-motion')).toBe('resting')
+    await view.setProps({ onboardingBlocked: false })
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(view.attributes('data-motion')).toBe('walking')
+  })
+
+  it.each(['hidden', 'resize', 'reduced-motion'])('interrupts a walk on %s and respects reduced motion', async (reason) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const preference = Object.assign(new EventTarget(), { matches: false })
+    vi.stubGlobal('matchMedia', () => preference)
+    const { view, button } = await dockFixture()
+    await vi.advanceTimersByTimeAsync(28000)
+    expect(view.attributes('data-motion')).toBe('walking')
+    vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(220, 430, 52, 52))
+    if (reason === 'hidden') {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+      document.dispatchEvent(new Event('visibilitychange'))
+    } else if (reason === 'resize') {
+      window.dispatchEvent(new Event('resize'))
+    } else {
+      preference.matches = true
+      preference.dispatchEvent(new Event('change'))
+    }
+    await flushPromises()
+    expect(view.attributes('data-motion')).toBe('free')
+    expect(view.attributes('style')).toContain('--support-dock-x: 70%')
+    await view.setProps({ onboardingBlocked: true })
+    await vi.advanceTimersByTimeAsync(40000)
+    expect(view.attributes('data-motion')).not.toBe('walking')
+  })
+
+  it('keeps autonomous walking off when reduced motion is already enabled', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }))
+    const { view } = await dockFixture()
+    await vi.advanceTimersByTimeAsync(90000)
+    expect(view.attributes('data-motion')).toBe('resting')
   })
 
   it('tucks at rest and reveals itself while the launcher is hovered or keyboard focused', async () => {
@@ -521,6 +698,20 @@ describe('floating support', () => {
     expect(router.currentRoute.value.fullPath).toBe('/dashboard?filter=active#summary')
   })
 
+  it('keeps the conversation inside the speech bubble clipping surface', async () => {
+    const { view } = await render()
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    const body = view.get('[role="dialog"] > .support-window-body')
+    expect(body.find('#onsite-support-title').exists()).toBe(true)
+    expect(body.find('[data-test="support-chat-form"]').exists()).toBe(true)
+    await body.get('[data-test="support-message"]').setValue('怎样创建密钥？')
+    await body.get('[data-test="support-chat-form"]').trigger('submit')
+    await flushPromises()
+    expect(body.findAll('.chat-message')).toHaveLength(2)
+    expect(body.text()).toContain('可以在密钥页面创建 API 密钥。')
+  })
+
   it('sends on Enter while preserving Shift+Enter and IME composition', async () => {
     const { view } = await render()
     await view.get('[data-test="support-launcher"]').trigger('click')
@@ -533,6 +724,24 @@ describe('floating support', () => {
     await composer.trigger('keydown', { key: 'Enter' })
     await flushPromises()
     expect(chat).toHaveBeenCalledTimes(1)
+  })
+
+  it('expands a centered bubble when a small screen has too little conversation space', async () => {
+    const visual = Object.assign(new EventTarget(), {
+      width: 320, height: 568, offsetTop: 0, offsetLeft: 0,
+    })
+    vi.stubGlobal('visualViewport', visual)
+    localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x: 0.5, y: 0.5 }))
+    const { view } = await render()
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    expect(view.get('[role="dialog"]').classes()).toContain('support-window-compact')
+    expect(view.get('[data-test="support-launcher"]').attributes('tabindex')).toBe('-1')
+    visual.height = 844
+    visual.dispatchEvent(new Event('resize'))
+    await flushPromises()
+    expect(view.get('[role="dialog"]').classes()).not.toContain('support-window-compact')
+    expect(view.get('[data-test="support-launcher"]').attributes('tabindex')).toBe('0')
   })
 
   it('adapts the open window when the keyboard reduces the visible viewport', async () => {
