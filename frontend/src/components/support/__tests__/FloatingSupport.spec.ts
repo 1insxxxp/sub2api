@@ -42,6 +42,7 @@ async function render(path = '/dashboard') {
 beforeEach(() => {
   vi.resetAllMocks()
   localStorage.clear()
+  localStorage.setItem('auth_token', 'session')
   reactive(actor).user = { id: 5, role: 'user' }
   reactive(actor).token = 'session'
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
@@ -372,6 +373,7 @@ describe('floating support', () => {
     await view.get('[data-test="support-launcher"]').trigger('click')
     await flushPromises()
     await view.get('[data-test="support-message"]').setValue('继续聊')
+    localStorage.setItem('auth_token', 'refreshed-access-token')
     reactive(actor).token = 'refreshed-access-token'
     await flushPromises()
     expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('true')
@@ -412,6 +414,7 @@ describe('floating support', () => {
     const oldSignal = chat.mock.calls[0][1] as AbortSignal
     reactive(actor).user = { id: 6, role: 'user' }
     reactive(actor).token = 'new-session'
+    localStorage.setItem('auth_token', 'new-session')
     await flushPromises()
     resolveReply({ reply: '旧账号的回答', mode: 'ai', suggest_claim: false })
     await flushPromises()

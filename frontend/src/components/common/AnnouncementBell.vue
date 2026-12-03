@@ -406,11 +406,13 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleEscape)
   document.body.style.overflow = ''
+  announcementStore.manualPanelOpen = false
 })
 
 watch(
   [isModalOpen, detailModalOpen, () => announcementStore.currentPopup],
   ([modal, detail, popup]) => {
+    announcementStore.manualPanelOpen = modal || detail
     document.body.style.overflow = (modal || detail || popup) ? 'hidden' : ''
   }
 )

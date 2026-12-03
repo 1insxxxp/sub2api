@@ -19,6 +19,27 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); document.body.style.overflow = '' })
 
 describe('announcement read confirmation', () => {
+  it('blocks onboarding while the announcement list or detail is open and clears on unmount', async () => {
+    const wrapper = mount(AnnouncementBell, { global: { stubs: { Teleport: true, Transition: true, Icon: true } } })
+    const store = useAnnouncementStore()
+    expect(store.manualPanelOpen).toBe(false)
+    await wrapper.get('button').trigger('click')
+    expect(store.manualPanelOpen).toBe(true)
+    await wrapper.get('.group.relative').trigger('click')
+    await flushPromises()
+    expect(store.manualPanelOpen).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(store.manualPanelOpen).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(store.manualPanelOpen).toBe(false)
+    await wrapper.get('button').trigger('click')
+    expect(store.manualPanelOpen).toBe(true)
+    wrapper.unmount()
+    expect(store.manualPanelOpen).toBe(false)
+  })
+
   it('keeps a failed read confirmation open and only reports success after retry', async () => {
     markRead.mockRejectedValue(new Error('offline'))
     const wrapper = mount(AnnouncementBell, { global: { stubs: { Teleport: true, Transition: true, Icon: true } } })

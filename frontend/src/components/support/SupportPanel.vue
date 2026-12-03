@@ -1,5 +1,5 @@
 <template>
-    <div class="support-panel" :class="{ 'support-panel-compact': compact, 'support-panel-trial-only': !status?.ai_enabled }">
+    <div class="support-panel" :class="{ 'support-panel-compact': compact, 'support-panel-trial-only': trialOnly || !status?.ai_enabled }">
       <section class="trial-section" :aria-label="t('onsiteSupport.trial')" :aria-busy="loading || claiming">
         <div class="trial-heading">
           <div class="trial-summary">
@@ -57,7 +57,7 @@
         </p>
       </section>
 
-      <section v-if="status?.ai_enabled" class="support-chat" :aria-label="chatTitle">
+      <section v-if="status?.ai_enabled && !trialOnly" class="support-chat" :aria-label="chatTitle">
         <div ref="transcript" role="log" aria-live="polite" :aria-label="chatTitle" class="chat-transcript">
           <div v-if="!messages.length && !sending" class="chat-welcome">
             <span class="chat-welcome-mascot" aria-hidden="true">
@@ -144,8 +144,9 @@ import SupportYolk from './SupportYolk.vue'
 import { useAuthStore } from '@/stores/auth'
 import { getStatus, claimTrial, chat, type SupportMessage, type SupportStatus } from '@/api/support'
 import { formatDateTime } from '@/utils/format'
+import { isSupportSessionCurrent } from './supportSession'
 
-const props = withDefaults(defineProps<{ active?: boolean, compact?: boolean }>(), { active: true, compact: false })
+const props = withDefaults(defineProps<{ active?: boolean, compact?: boolean, trialOnly?: boolean }>(), { active: true, compact: false, trialOnly: false })
 const emit = defineEmits<{ status: [value: SupportStatus] }>()
 
 const { t } = useI18n()
@@ -186,12 +187,15 @@ function acceptStatus(value: SupportStatus) {
   status.value = value
   emit('status', value)
   initialized.value = true
-  if (value.application?.status === 'granted' && previous !== 'granted' && (previous || claiming.value)) {
+  if (value.application?.status === 'granted' && previous !== 'granted') {
     void auth.refreshUser().catch(() => {})
   }
 }
+function isCurrentRequest(version: number, controller: AbortController) {
+  return !disposed && version === generation && !controller.signal.aborted && isSupportSessionCurrent(auth.token)
+}
 async function loadStatus() {
-  if (disposed || !props.active || loading.value || claiming.value) return
+  if (disposed || !props.active || loading.value || claiming.value || !isSupportSessionCurrent(auth.token)) return
   const version = generation
   const controller = new AbortController()
   statusController = controller
@@ -200,9 +204,9 @@ async function loadStatus() {
   stopPolling()
   try {
     const value = await getStatus(controller.signal)
-    if (version === generation && !controller.signal.aborted) acceptStatus(value)
+    if (isCurrentRequest(version, controller)) acceptStatus(value)
   } catch {
-    if (version === generation && !controller.signal.aborted) statusError.value = 'onsiteSupport.errors.load'
+    if (isCurrentRequest(version, controller)) statusError.value = 'onsiteSupport.errors.load'
   } finally {
     if (version === generation) {
       loading.value = false
@@ -211,7 +215,7 @@ async function loadStatus() {
   }
 }
 async function claim() {
-  if (!props.active || !initialized.value || loading.value || claiming.value || !status.value?.enabled || status.value.application) return
+  if (!props.active || !initialized.value || loading.value || claiming.value || !status.value?.enabled || status.value.application || !isSupportSessionCurrent(auth.token)) return
   const version = generation
   const controller = new AbortController()
   claimController = controller
@@ -221,17 +225,17 @@ async function claim() {
   try {
     // Refresh the identity cookie and reconcile any previous claim before submitting.
     const current = await getStatus(controller.signal)
-    if (version !== generation || controller.signal.aborted) return
+    if (!isCurrentRequest(version, controller)) return
     acceptStatus(current)
     if (current.application || !current.enabled) return
     const result = await claimTrial(controller.signal)
-    if (version === generation && !controller.signal.aborted) acceptStatus(result)
+    if (isCurrentRequest(version, controller)) acceptStatus(result)
   } catch {
-    if (version !== generation || controller.signal.aborted) return
+    if (!isCurrentRequest(version, controller)) return
     statusError.value = 'onsiteSupport.errors.claim'
     try {
       const result = await getStatus(controller.signal)
-      if (version === generation && !controller.signal.aborted) {
+      if (isCurrentRequest(version, controller)) {
         acceptStatus(result)
         if (result.application) statusError.value = ''
       }
@@ -251,7 +255,7 @@ async function scrollToLatest() {
 }
 async function send() {
   const message = draft.value.trim()
-  if (!message || !props.active || !auth.user || !status.value?.ai_enabled || sending.value || disposed) return
+  if (!message || !props.active || !auth.user || !status.value?.ai_enabled || sending.value || disposed || !isSupportSessionCurrent(auth.token)) return
   const version = generation
   const controller = new AbortController()
   chatController = controller
@@ -262,12 +266,12 @@ async function send() {
   void scrollToLatest()
   try {
     const result = await chat({ message, history }, controller.signal)
-    if (version !== generation || controller.signal.aborted) return
+    if (!isCurrentRequest(version, controller)) return
     messages.value.push({ role: 'user', content: message }, { role: 'assistant', content: result.reply, mode: result.mode })
     suggestClaim.value = result.suggest_claim
     draft.value = ''
   } catch {
-    if (version === generation && !controller.signal.aborted) chatError.value = true
+    if (isCurrentRequest(version, controller)) chatError.value = true
   } finally {
     if (version === generation) {
       sending.value = false
@@ -297,7 +301,7 @@ function cancelRequests() {
   claimController?.abort()
   chatController?.abort()
 }
-watch(() => auth.user?.id, () => {
+function resetSession() {
   cancelRequests()
   status.value = null
   initialized.value = false
@@ -311,7 +315,13 @@ watch(() => auth.user?.id, () => {
   suggestClaim.value = false
   chatError.value = false
   if (auth.user && props.active) void loadStatus()
+}
+watch([() => auth.user?.id, () => auth.token], ([userId], [previousUserId]) => {
+  if (userId !== previousUserId || !isSupportSessionCurrent(auth.token) || !initialized.value) resetSession()
 }, { immediate: true })
+function storageChanged(event: StorageEvent) {
+  if ((event.key === 'auth_token' || event.key === null) && (!isSupportSessionCurrent(auth.token) || !initialized.value)) resetSession()
+}
 watch(() => props.active, (active) => {
   stopPolling()
   if (active) {
@@ -325,11 +335,15 @@ watch(() => props.compact, async (compact) => {
     composer.value?.scrollIntoView?.({ block: 'nearest' })
   }
 })
-onMounted(() => document.addEventListener('visibilitychange', visibilityChanged))
+onMounted(() => {
+  document.addEventListener('visibilitychange', visibilityChanged)
+  window.addEventListener('storage', storageChanged)
+})
 onBeforeUnmount(() => {
   disposed = true
   cancelRequests()
   document.removeEventListener('visibilitychange', visibilityChanged)
+  window.removeEventListener('storage', storageChanged)
 })
 </script>
 

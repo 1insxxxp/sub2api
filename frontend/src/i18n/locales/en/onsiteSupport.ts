@@ -31,6 +31,14 @@ export default {
   close: 'Close',
   minimize: 'Minimize support',
   applicationDetails: 'Application details',
+  welcome: {
+    title: 'Welcome',
+    greeting: "I'm Yolk. Here's a trial to get you started.",
+    hint: 'You can also tap Yolk at the edge of the page to claim later.',
+    later: 'Claim Later',
+    start: 'Get Started',
+    done: 'Got It',
+  },
   status: { pending: 'Awaiting manual review', granted: 'Granted', rejected: 'Rejected', all: 'All statuses', none: 'No trial record' },
   errors: {
     load: 'Unable to load trial status. Please retry.',

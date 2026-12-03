@@ -28,6 +28,8 @@ function render() {
 }
 beforeEach(() => {
   vi.resetAllMocks()
+  localStorage.clear()
+  localStorage.setItem('auth_token', 'session')
   reactive(actor).user = { id: 5, role: 'user' }
   reactive(actor).token = 'session'
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
@@ -94,6 +96,22 @@ describe('onsite trial support', () => {
     expect(view.text()).toContain('已到账')
     expect(refreshUser).toHaveBeenCalledTimes(1)
   })
+  it('cancels a preclaim check when another browser window signs into a different account', async () => {
+    const view = render()
+    await flushPromises()
+    let finish!: (value: ReturnType<typeof status>) => void
+    getStatus.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    await view.get('[data-test="trial-claim"]').trigger('click')
+    const signal = getStatus.mock.calls[1][0] as AbortSignal
+    localStorage.setItem('auth_token', 'other-account')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth_token', newValue: 'other-account' }))
+    await flushPromises()
+    finish(status())
+    await flushPromises()
+    expect(signal.aborted).toBe(true)
+    expect(claimTrial).not.toHaveBeenCalled()
+    expect(view.get('[data-test="trial-claim"]').attributes('disabled')).toBeDefined()
+  })
   it('reconciles a claim whose response was lost without submitting again', async () => {
     getStatus.mockResolvedValueOnce(status())
       .mockResolvedValueOnce(status())
@@ -116,6 +134,7 @@ describe('onsite trial support', () => {
     const oldSignal = getStatus.mock.calls[0][0] as AbortSignal
     reactive(actor).user = { id: 6, role: 'user' }
     reactive(actor).token = 'new-session'
+    localStorage.setItem('auth_token', 'new-session')
     await flushPromises()
     expect(oldSignal.aborted).toBe(true)
     expect(getStatus).toHaveBeenCalledTimes(2)
@@ -135,6 +154,7 @@ describe('onsite trial support', () => {
     const oldSignal = chat.mock.calls[0][1] as AbortSignal
     reactive(actor).user = { id: 6, role: 'user' }
     reactive(actor).token = 'new-session'
+    localStorage.setItem('auth_token', 'new-session')
     await flushPromises()
     resolveReply({ reply: '旧账号的回答', mode: 'faq', suggest_claim: true })
     await flushPromises()

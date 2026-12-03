@@ -8,9 +8,12 @@ import { useVisibleViewport } from '@/composables/useVisibleViewport'
 import { getStatus, type SupportStatus } from '@/api/support'
 import SupportPanel from './SupportPanel.vue'
 import SupportYolk from './SupportYolk.vue'
+import TrialWelcomeDialog from './TrialWelcomeDialog.vue'
 import { useSupportDock } from './useSupportDock'
+import { useTrialOnboarding } from './useTrialOnboarding'
 import '@/styles/workspace-tokens.css'
 
+const props = defineProps<{ onboardingBlocked?: boolean }>()
 const { t } = useI18n()
 const auth = useAuthStore()
 const route = useRoute()
@@ -27,10 +30,13 @@ const pressed = ref(false)
 const pressSequence = ref(0)
 const paused = computed(() => open.value || hovered.value || keyboardFocused.value)
 const { dock, drag, grabbing, visible, motion, style: dockStyle, start, move, finish, isActivation, wake } = useSupportDock(track, paused)
+const { show: welcomeVisible, status: welcomeStatus, acceptStatus: acceptWelcomeStatus, dismiss: dismissWelcome } = useTrialOnboarding(
+  computed(() => !!props.onboardingBlocked || open.value), visible,
+)
 const tucked = computed(() => motion.value === 'resting' && !paused.value && !grabbing.value)
 const trialStatus = ref<SupportStatus | null>(null)
 const hintVisible = ref(false)
-const hintReady = computed(() => tucked.value && visible.value && !!auth.user?.id)
+const hintReady = computed(() => tucked.value && visible.value && !!auth.user?.id && !welcomeVisible.value)
 const hintText = computed(() => {
   if (trialStatus.value?.application?.status === 'pending') return t(trialStatus.value.ai_enabled ? 'onsiteSupport.idlePending' : 'onsiteSupport.status.pending')
   if (trialStatus.value?.enabled && !trialStatus.value.application) return t('onsiteSupport.idleTrial')
@@ -103,6 +109,7 @@ async function showHint() {
   hintTimer = setTimeout(hideHint, 7000)
 }
 function acceptStatus(status: SupportStatus) {
+  acceptWelcomeStatus(status)
   const shouldFocus = status.ai_enabled && !trialStatus.value?.ai_enabled && open.value
   trialStatus.value = status
   statusUpdatedAt = Date.now()
@@ -173,6 +180,7 @@ onBeforeUnmount(() => {
     class="floating-support user-workspace"
     :aria-label="t('onsiteSupport.title')"
     :style="[viewportStyle, dockStyle]"
+    :inert="welcomeVisible"
     :data-side="dock.side"
     :data-motion="motion"
     :data-tucked="tucked"
@@ -255,6 +263,14 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
+    <TrialWelcomeDialog
+      v-if="welcomeStatus"
+      :key="auth.user?.id"
+      :show="welcomeVisible"
+      :status="welcomeStatus"
+      @status="acceptStatus"
+      @close="dismissWelcome"
+    />
   </aside>
 </template>
 

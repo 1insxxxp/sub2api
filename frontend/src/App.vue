@@ -179,7 +179,7 @@ onMounted(async () => {
 <template>
   <NavigationProgress />
   <RouterView />
-  <FloatingSupport v-if="authStore.isAuthenticated && !standaloneStatusHost" />
+  <FloatingSupport v-if="authStore.isAuthenticated && !standaloneStatusHost" :onboarding-blocked="!!announcementStore.currentPopup || announcementStore.manualPanelOpen" />
   <Toast />
   <AnnouncementPopup />
   <AdminComplianceDialog />
