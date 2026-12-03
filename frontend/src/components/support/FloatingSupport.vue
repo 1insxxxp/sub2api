@@ -56,22 +56,45 @@ let hintController: AbortController | undefined
 let statusUpdatedAt = 0
 let disposed = false
 const viewport = useVisibleViewport()
-const compact = computed(() => viewport.value.height < 480 || (
-  viewport.value.width < 800 && !!trialStatus.value?.ai_enabled &&
-  (viewport.value.height - 68) * Math.max(dock.value.height, 1 - dock.value.height) - 12 < 360
-))
 const trackSize = useElementSize(track)
 const windowSize = useElementSize(windowElement, undefined, { box: 'border-box' })
+const bubbleLayout = computed(() => {
+  const trackWidth = trackSize.width.value || Math.max(0, viewport.value.width - 60)
+  const trackHeight = trackSize.height.value || Math.max(0, viewport.value.height - 68)
+  const areaWidth = trackWidth + 52
+  const areaHeight = trackHeight + 52
+  const savedLauncherTop = trackHeight * dock.value.height
+  const launcherLeft = trackWidth * Number(dockStyle.value['--support-dock-ratio-x'])
+  const width = Math.min(304, Math.max(0, areaWidth - 40))
+  const leftRoom = launcherLeft - 12
+  const rightRoom = areaWidth - launcherLeft - 64
+  const beside = Math.max(leftRoom, rightRoom) >= width
+  const placement = beside ? (leftRoom >= rightRoom ? 'left' : 'right') : (dock.value.height >= 0.5 ? 'top' : 'bottom')
+  // Keep a usable conversation above the keyboard without changing the saved dock position.
+  const launcherTop = beside || !open.value || drag.value ? savedLauncherTop : placement === 'top'
+    ? Math.max(savedLauncherTop, Math.min(trackHeight, 240))
+    : Math.min(savedLauncherTop, Math.max(0, trackHeight - 240))
+  const maxHeight = Math.min(400, beside ? areaHeight - 16 : placement === 'top' ? launcherTop - 12 : areaHeight - launcherTop - 64)
+  const height = Math.min(windowSize.height.value, maxHeight)
+  const top = beside
+    ? Math.max(8, Math.min(launcherTop + 26 - height / 2, areaHeight - height - 8))
+    : placement === 'top' ? launcherTop - height - 12 : launcherTop + 64
+  const left = beside
+    ? placement === 'left' ? launcherLeft - width - 12 : launcherLeft + 64
+    : Math.max(20, Math.min(launcherLeft + 26 - width / 2, areaWidth - width - 20))
+  return { placement, width, maxHeight, top, left, launcherTop, tailTop: launcherTop + 26 - top, tailLeft: launcherLeft + 26 - left }
+})
+const compact = computed(() => bubbleLayout.value.maxHeight < 300)
 const bubbleStyle = computed(() => {
-  const launcherTop = trackSize.height.value * dock.value.height
-  const launcherLeft = trackSize.width.value * Number(dockStyle.value['--support-dock-ratio-x'])
-  const top = Math.max(0, Math.min(launcherTop + 26 - windowSize.height.value / 2, trackSize.height.value + 52 - windowSize.height.value))
-  const left = Math.max(8, Math.min(launcherLeft + 26 - windowSize.width.value / 2, trackSize.width.value + 44 - windowSize.width.value))
+  const bubble = bubbleLayout.value
   return {
-    '--bubble-top': `${top}px`,
-    '--bubble-tail-top': `${launcherTop + 26 - top}px`,
-    '--bubble-left': `${left}px`,
-    '--bubble-tail-left': `${launcherLeft + 26 - left}px`,
+    '--bubble-top': `${bubble.top}px`,
+    '--bubble-left': `${bubble.left}px`,
+    '--bubble-width': `${bubble.width}px`,
+    '--bubble-max-height': `${bubble.maxHeight}px`,
+    '--bubble-tail-top': `${bubble.tailTop}px`,
+    '--bubble-tail-left': `${bubble.tailLeft}px`,
+    '--bubble-launcher-top': `${bubble.launcherTop}px`,
   }
 })
 const viewportStyle = computed(() => ({
@@ -220,8 +243,8 @@ onBeforeUnmount(() => {
     :data-side="dock.side"
     :data-motion="motion"
     :data-tucked="tucked"
-    :data-panel-below="dock.height < 0.5"
-    :class="{ 'support-open': open, 'support-dragging': drag, 'support-narrow': viewport.width < 800 }"
+    :data-bubble-placement="bubbleLayout.placement"
+    :class="{ 'support-open': open, 'support-dragging': drag }"
   >
     <Transition name="support-window">
       <section
@@ -248,7 +271,7 @@ onBeforeUnmount(() => {
               :aria-label="t('onsiteSupport.minimize')"
               @click="open = false"
             >
-              <Icon name="chevronDown" size="md" />
+              <Icon name="x" size="sm" />
             </button>
           </header>
           <SupportPanel ref="panel" :active="open" :compact="compact" @status="acceptStatus" />
@@ -278,7 +301,7 @@ onBeforeUnmount(() => {
           :aria-label="t(open ? 'onsiteSupport.minimize' : 'onsiteSupport.title')"
           :aria-expanded="open"
           :aria-controls="activated ? 'onsite-support-window' : undefined"
-          :tabindex="open && compact ? -1 : 0"
+          :tabindex="0"
           aria-haspopup="dialog"
           @pointerenter="onPointerEnter"
           @pointerleave="hovered = false"
@@ -323,9 +346,6 @@ onBeforeUnmount(() => {
   --edge-right: max(4px, env(safe-area-inset-right));
   --edge-top: max(8px, env(safe-area-inset-top));
   --edge-bottom: max(8px, env(safe-area-inset-bottom));
-  --panel-height: min(32rem, calc(100% - 1rem));
-  --launcher-left: calc((100% - var(--dock-size)) * var(--support-dock-ratio-x));
-  --launcher-top: calc((100% - var(--dock-size)) * var(--support-dock-ratio-y));
   --tuck-shift: calc(var(--dock-size) - var(--peek-size) + var(--edge-right));
   position: fixed;
   left: calc(var(--support-viewport-left) + var(--edge-left));
@@ -372,7 +392,7 @@ onBeforeUnmount(() => {
 }
 .support-dragging .support-launcher { cursor: grabbing; transition: none; }
 .support-dragging .support-launcher :deep(.egg) { transform: rotate(3deg) scale(1.02); }
-.support-open .support-launcher { cursor: pointer; }
+.support-open .support-launcher { top: var(--bubble-launcher-top); cursor: pointer; }
 .support-launcher { isolation: isolate; }
 .support-launcher:focus-visible, .support-close:focus-visible, .support-hint:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }
 .support-launcher:focus-visible { outline-offset: -3px; }
@@ -403,15 +423,15 @@ onBeforeUnmount(() => {
 .support-hint-enter-from, .support-hint-leave-to { opacity: 0; transform: translateY(4px); }
 .support-window {
   position: absolute;
-  right: calc(100% - var(--launcher-left) + 12px);
+  left: var(--bubble-left);
   top: var(--bubble-top);
   pointer-events: auto;
   display: flex;
   flex-direction: column;
-  width: min(22rem, calc(var(--launcher-left) - 12px));
-  height: var(--panel-height);
+  width: var(--bubble-width);
+  max-height: var(--bubble-max-height);
   border: 1px solid var(--workspace-rule);
-  border-radius: 8px;
+  border-radius: 18px;
   background: var(--workspace-solid);
   box-shadow: var(--workspace-shadow), 0 8px 28px rgb(15 23 42 / 12%);
   outline: none;
@@ -430,45 +450,33 @@ onBeforeUnmount(() => {
   transform: rotate(45deg);
 }
 .support-window-body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; border-radius: inherit; }
-.support-window.support-window-trial-only {
-  --panel-height: min(15rem, calc(100% - 1rem));
-  height: auto;
-  max-height: var(--panel-height);
-}
-.floating-support[data-side="left"] .support-window { left: calc(var(--launcher-left) + var(--dock-size) + 12px); right: auto; width: min(22rem, calc(100% - var(--launcher-left) - var(--dock-size) - 12px)); }
-.floating-support[data-side="left"] .support-window::before { left: -6px; right: auto; transform: rotate(225deg); }
+.floating-support[data-bubble-placement="right"] .support-window::before { left: -6px; right: auto; transform: rotate(225deg); }
+.floating-support[data-bubble-placement="top"] .support-window::before,
+.floating-support[data-bubble-placement="bottom"] .support-window::before { top: auto; bottom: -6px; left: clamp(18px, calc(var(--bubble-tail-left) - 6px), calc(100% - 30px)); right: auto; transform: rotate(135deg); }
+.floating-support[data-bubble-placement="bottom"] .support-window::before { top: -6px; bottom: auto; transform: rotate(315deg); }
 .support-window-heading {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
-  min-height: 3.25rem;
+  min-height: 2.75rem;
   gap: 0.75rem;
-  padding: 0.25rem 0.375rem 0.25rem 1rem;
-  border-bottom: 1px solid var(--workspace-divider);
+  padding: 0.125rem 0.25rem 0 1rem;
   background: var(--workspace-solid);
 }
-.support-window-heading h2 { font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
+.support-window-heading h2 { font-size: 0.8125rem; font-weight: 600; overflow-wrap: anywhere; }
 .support-close { display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: 6px; color: var(--workspace-muted); }
 .support-close:hover { color: var(--workspace-ink); background: var(--workspace-hover); }
 .support-close:focus-visible { outline: 2px solid #b98017; outline-offset: -2px; }
 .support-window-enter-active, .support-window-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
 .support-window-enter-from, .support-window-leave-to { opacity: 0; transform: translateY(6px); }
-.floating-support.support-narrow .support-window {
-  inset: auto auto calc(100% - var(--launcher-top) + 12px) var(--bubble-left);
-  width: min(22rem, calc(100% - 16px));
-  height: min(32rem, calc(var(--launcher-top) - 12px));
-}
-.floating-support.support-narrow .support-window::before { top: auto; bottom: -6px; left: clamp(18px, calc(var(--bubble-tail-left) - 6px), calc(100% - 30px)); right: auto; transform: rotate(135deg); }
-.floating-support.support-narrow[data-panel-below="true"] .support-window { top: calc(var(--launcher-top) + var(--dock-size) + 12px); bottom: auto; height: min(32rem, calc(100% - var(--launcher-top) - var(--dock-size) - 12px)); }
-.floating-support.support-narrow[data-panel-below="true"] .support-window::before { top: -6px; bottom: auto; transform: rotate(315deg); }
-.floating-support.support-narrow .support-window.support-window-compact, .floating-support .support-window.support-window-compact { inset: 0 auto auto var(--bubble-left); width: min(22rem, calc(100% - 16px)); height: 100%; z-index: 1; }
-.floating-support .support-window.support-window-compact::before { display: none; }
-.floating-support.support-narrow .support-window.support-window-trial-only, .floating-support .support-window.support-window-trial-only { height: auto; }
-.floating-support.support-narrow .support-window.support-window-trial-only { max-height: min(15rem, calc(var(--launcher-top) - 12px)); }
-.floating-support.support-narrow[data-panel-below="true"] .support-window.support-window-trial-only { max-height: min(15rem, calc(100% - var(--launcher-top) - var(--dock-size) - 12px)); }
-.floating-support.support-narrow .support-window.support-window-compact.support-window-trial-only { max-height: 100%; }
-.floating-support:has(.support-window-compact:not([inert])) .support-launcher { visibility: hidden; }
+.support-window :deep(.trial-section) { max-height: max(3.5rem, calc(var(--bubble-max-height) / 4)); padding: 0.375rem 0.875rem 0.625rem; }
+.support-window-trial-only :deep(.trial-section) { max-height: none; }
+.support-window :deep(.trial-summary) { gap: 0.375rem; }
+.support-window :deep(.trial-gift) { display: none; }
+.support-window :deep(.trial-amount) { font-size: 0.875rem; }
+.support-window-compact :deep(.trial-section) { padding-block: 0.25rem; }
+.support-window-compact :deep(.trial-section > .support-muted) { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .floating-support .support-launcher, .floating-support[data-motion="returning"] .support-launcher, .support-launcher :deep(.egg), .support-window-enter-active, .support-window-leave-active, .support-hint-enter-active, .support-hint-leave-active { transition: none; }
 }

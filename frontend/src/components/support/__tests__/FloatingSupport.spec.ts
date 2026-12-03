@@ -737,7 +737,7 @@ describe('floating support', () => {
     expect(chat).toHaveBeenCalledTimes(1)
   })
 
-  it('expands a centered bubble when a small screen has too little conversation space', async () => {
+  it('keeps a centered small-screen conversation attached to its accessible mascot', async () => {
     const visual = Object.assign(new EventTarget(), {
       width: 320, height: 568, offsetTop: 0, offsetLeft: 0,
     })
@@ -747,7 +747,9 @@ describe('floating support', () => {
     await view.get('[data-test="support-launcher"]').trigger('click')
     await flushPromises()
     expect(view.get('[role="dialog"]').classes()).toContain('support-window-compact')
-    expect(view.get('[data-test="support-launcher"]').attributes('tabindex')).toBe('-1')
+    expect(view.attributes('data-bubble-placement')).toBe('top')
+    expect(view.attributes('style')).toContain('--bubble-width: 272px')
+    expect(view.get('[data-test="support-launcher"]').attributes('tabindex')).toBe('0')
     visual.height = 844
     visual.dispatchEvent(new Event('resize'))
     await flushPromises()
@@ -770,10 +772,47 @@ describe('floating support', () => {
     await flushPromises()
     expect(view.get('[role="dialog"]').classes()).toContain('support-window-compact')
     expect(view.attributes('style')).toContain('--support-viewport-height: 300px')
-    expect(view.get('[data-test="support-launcher"]').attributes('tabindex')).toBe('-1')
+    expect(view.get('[data-test="support-launcher"]').attributes('tabindex')).toBe('0')
     await view.get('[data-test="support-close"]').trigger('click')
     await flushPromises()
     expect(view.get('[data-test="support-launcher"]').attributes('tabindex')).toBe('0')
     expect(document.activeElement).toBe(view.get('[data-test="support-launcher"]').element)
+  })
+
+  it('makes room for a centered bubble above the keyboard and restores the saved dock on close', async () => {
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), {
+      width: 390, height: 300, offsetTop: 0, offsetLeft: 0,
+    }))
+    const savedPosition = JSON.stringify({ x: 0.5, y: 0.5 })
+    localStorage.setItem('onsite-support:position:v2', savedPosition)
+    const { view } = await render()
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    await flushPromises()
+    expect(view.attributes('data-bubble-placement')).toBe('top')
+    expect(view.attributes('style')).toContain('--bubble-launcher-top: 232px')
+    expect(view.attributes('style')).toContain('--bubble-max-height: 220px')
+    expect(localStorage.getItem('onsite-support:position:v2')).toBe(savedPosition)
+    await view.get('[data-test="support-close"]').trigger('click')
+    await flushPromises()
+    expect(view.attributes('style')).toContain('--bubble-launcher-top: 116px')
+    expect(localStorage.getItem('onsite-support:position:v2')).toBe(savedPosition)
+  })
+
+  it('follows a vertical drag while a centered keyboard bubble is open', async () => {
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), {
+      width: 390, height: 300, offsetTop: 0, offsetLeft: 0,
+    }))
+    localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x: 0.5, y: 0.5 }))
+    const { view } = await render()
+    const button = view.get('[data-test="support-launcher"]')
+    await button.trigger('click')
+    await flushPromises()
+    vi.spyOn(view.get('.support-dock-track').element, 'getBoundingClientRect').mockReturnValue(new DOMRect(4, 8, 330, 232))
+    vi.spyOn(button.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(169, 240, 52, 52))
+    await button.trigger('pointerdown', { pointerId: 7, button: 0, isPrimary: true, clientX: 195, clientY: 266 })
+    await button.trigger('pointermove', { pointerId: 7, clientX: 195, clientY: 236 })
+    expect(view.attributes('style')).toContain('--bubble-launcher-top: 202px')
+    await button.trigger('pointercancel', { pointerId: 7 })
+    expect(view.attributes('style')).toContain('--bubble-launcher-top: 232px')
   })
 })
