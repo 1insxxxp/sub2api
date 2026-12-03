@@ -274,6 +274,11 @@ func usageRecordContext(parent context.Context, base context.Context) context.Co
 	if resolution, ok := service.SystemCustomGroupResolutionFromContext(parent); ok {
 		base = service.WithSystemCustomGroupResolution(base, resolution)
 	}
+	for _, key := range []ctxkey.Key{ctxkey.RequestedPublicModel, ctxkey.CustomGroupSourceModel, ctxkey.ResolvedUpstreamModel, ctxkey.ResolvedTargetPlatform, ctxkey.CompositeRouteSource} {
+		if value := parent.Value(key); value != nil {
+			base = context.WithValue(base, key, value)
+		}
+	}
 	if clientRequestID, _ := parent.Value(ctxkey.ClientRequestID).(string); strings.TrimSpace(clientRequestID) != "" {
 		base = context.WithValue(base, ctxkey.ClientRequestID, strings.TrimSpace(clientRequestID))
 	}

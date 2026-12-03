@@ -647,7 +647,7 @@ func (s *APIKeyService) ResolveCustomGroupModel(ctx context.Context, key *APIKey
 	if err != nil {
 		return nil, err
 	}
-	if group.Status != StatusActive || group.Platform == PlatformComposite || key.User == nil || !s.canUserBindGroup(ctx, key.User, group) {
+	if !group.CanBeCustomGroupSource() || key.User == nil || !s.canUserBindGroup(ctx, key.User, group) {
 		return nil, ErrGroupNotAllowed
 	}
 	if !newCustomSourceCatalog(s.customGroupGateway).contains(ctx, group, route.SourceModel) {
@@ -688,10 +688,10 @@ func (s *APIKeyService) ListCustomGroupModelsForPlatform(ctx context.Context, ke
 		}
 		canUse, checked := allowed[source.ID]
 		if !checked {
-			canUse = source.Status == StatusActive && source.Platform != PlatformComposite && (platform == "" || source.Platform == platform) && s.canUserBindGroup(ctx, key.User, source)
+			canUse = source.CanBeCustomGroupSource() && s.canUserBindGroup(ctx, key.User, source)
 			allowed[source.ID] = canUse
 		}
-		if canUse && catalog.contains(ctx, source, route.SourceModel) {
+		if canUse && catalog.contains(ctx, source, route.SourceModel) && s.customGroupGateway.customGroupSourceSupportsPlatform(ctx, source, route.SourceModel, platform) {
 			out = append(out, route.PublicModel)
 		}
 	}

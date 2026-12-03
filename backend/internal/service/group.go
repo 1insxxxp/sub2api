@@ -232,6 +232,13 @@ func (g *Group) IsSystemCustomRouteGroup() bool {
 	return g != nil && g.SystemCustomRoutingEnabled && g.Platform == PlatformComposite && g.IsSubscriptionType()
 }
 
+// CanBeCustomGroupSource admits account pools, including ordinary composite
+// pools. Dynamic category/monthly containers have their own source resolution
+// and billing lifecycle and cannot be nested as account pools.
+func (g *Group) CanBeCustomGroupSource() bool {
+	return g != nil && g.Status == StatusActive && !g.IsCategoryDefault && !g.IsSystemCustomRouteGroup()
+}
+
 func (g *Group) HasDailyLimit() bool {
 	return g.DailyLimitUSD != nil && *g.DailyLimitUSD > 0
 }

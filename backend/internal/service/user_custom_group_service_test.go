@@ -188,8 +188,8 @@ func TestUserCustomGroupServiceListAnnotatesSourceAvailability(t *testing.T) {
 	models := groups[0].Models
 	require.True(t, models[0].SourceAvailable)
 	require.Empty(t, models[0].SourceIssue)
-	require.Len(t, models, 1)
-	require.ElementsMatch(t, []int64{3, 4, 5}, groups[0].SuspendedModelIDs)
+	require.Len(t, models, 2)
+	require.ElementsMatch(t, []int64{3, 5}, groups[0].SuspendedModelIDs)
 }
 
 func TestUserCustomGroupServiceListAnnotatesMissingSourceModelsAsUnavailable(t *testing.T) {

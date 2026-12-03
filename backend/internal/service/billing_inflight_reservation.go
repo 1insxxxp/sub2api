@@ -514,24 +514,38 @@ func logInflightUnpriced(model string, groupID *int64) {
 //   - channel_mapped（默认）→ 映射后模型（同时估算请求模型，取较高者）；
 //   - requested → 请求模型；
 //   - upstream / response_model 在准入时未知 → 取请求模型与映射模型两者较高估算。
-func inflightBillingModelCandidates(ctx context.Context, deps inflightEstimateDeps, apiKey *APIKey, model string) (primary, fallbacks []string, upstreamInput string) {
+//
+// fixedSourcePricing 表示优先使用自定义分组来源的明确单价，保留实际上游模型用于转发。
+func inflightBillingModelCandidates(ctx context.Context, deps inflightEstimateDeps, apiKey *APIKey, model string) (primary, fallbacks []string, upstreamInput string, fixedSourcePricing bool) {
 	upstreamInput = model
 	primary = []string{model}
 	if apiKey == nil || apiKey.GroupID == nil {
-		return primary, nil, upstreamInput
+		return primary, nil, upstreamInput, false
 	}
+	mapping := ChannelMappingResult{MappedModel: model}
 	if deps.resolveMapping != nil {
-		m := deps.resolveMapping(ctx, *apiKey.GroupID, model)
-		if mapped := m.MappedModel; mapped != "" && mapped != model {
+		mapping = deps.resolveMapping(ctx, *apiKey.GroupID, model)
+		if mapped := mapping.MappedModel; mapped != "" && mapped != model {
 			upstreamInput = mapped
-			if m.BillingModelSource == BillingModelSourceRequested {
+			if mapping.BillingModelSource == BillingModelSourceRequested {
 				fallbacks = append(fallbacks, mapped)
 			} else {
 				primary = []string{mapped, model}
 			}
 		}
 	}
-	return primary, fallbacks, upstreamInput
+	// A nested custom route retains the source group's explicit tariff even
+	// after the public source alias has been rewritten to a concrete model.
+	source := customGroupSourceModelFromContext(ctx)
+	if source != "" && apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite &&
+		deps.resolver.hasConfiguredModelPricing(ctx, PricingInput{Model: source, GroupID: apiKey.GroupID, Group: apiKey.Group}) &&
+		(mapping.BillingModelSource == "" || mapping.BillingModelSource == BillingModelSourceRequested ||
+			(mapping.BillingModelSource == BillingModelSourceChannelMapped && !mapping.Mapped)) {
+		fallbacks = append(primary, fallbacks...)
+		primary = []string{source}
+		fixedSourcePricing = true
+	}
+	return primary, fallbacks, upstreamInput, fixedSourcePricing
 }
 
 func (d inflightEstimateDeps) rates(ctx context.Context, apiKey *APIKey) (text, image float64) {
@@ -854,7 +868,7 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 		// 免费分组：不计费，也无需预留。
 		return 0, true
 	}
-	primary, fallbacks, upstreamInput := inflightBillingModelCandidates(ctx, d, apiKey, req.Model)
+	primary, fallbacks, upstreamInput, fixedSourcePricing := inflightBillingModelCandidates(ctx, d, apiKey, req.Model)
 	// Group aliases are resolved before channel/account mappings on the wire;
 	// keep the original primary price candidates, including explicit alias prices.
 	if req.Kind == InflightEstimateToken && d.usesOpenAIServiceTiers(ctx, apiKey) {
@@ -902,7 +916,7 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 	best, priced := bestOf(primary)
 	// composite 分组：计费侧除非别名有显式渠道价，否则按实际转发的具体模型计费；
 	// 别名本身可能命中家族模糊价（低估），因此与候选具体模型一起取最高。
-	composite := apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite
+	composite := apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite && !fixedSourcePricing
 	if !priced || composite {
 		// 与 billableModelWithFallback 同口径：首选模型无价时回退到实际转发模型。
 		c, known := bestOf(fallbacks)

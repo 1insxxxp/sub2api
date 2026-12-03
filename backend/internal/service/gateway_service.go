@@ -1571,6 +1571,51 @@ func (s *GatewayService) GetAvailableModelsFresh(ctx context.Context, groupID *i
 	return s.getAvailableModels(ctx, groupID, platform, false)
 }
 
+// CompositeAvailableModels combines account catalogs and explicit public routes
+// using the same defaults as the public gateway catalog.
+func (s *GatewayService) CompositeAvailableModels(ctx context.Context, groupID *int64, endpoint string, includeSystemOne bool) []string {
+	return s.compositeAvailableModels(ctx, groupID, endpoint, includeSystemOne, true)
+}
+
+func (s *GatewayService) compositeAvailableModels(ctx context.Context, groupID *int64, endpoint string, includeSystemOne, useCache bool) []string {
+	if s == nil || s.accountRepo == nil {
+		return nil
+	}
+	seen := make(map[string]struct{})
+	models := make([]string, 0)
+	appendModel := func(model string) {
+		model = strings.TrimSpace(model)
+		if model == "" {
+			return
+		}
+		if _, exists := seen[model]; !exists {
+			seen[model] = struct{}{}
+			models = append(models, model)
+		}
+	}
+	schedulablePlatforms := s.GetSchedulablePlatforms(ctx, groupID)
+	for _, platform := range domain.CompositePrecedencePlatformIDs() {
+		if platform == PlatformTypeSafe && !includeSystemOne {
+			continue
+		}
+		platformModels := s.getAvailableModels(ctx, groupID, platform, useCache)
+		if len(platformModels) == 0 && (platform != PlatformOpenAI || platformModels == nil) {
+			if _, ok := schedulablePlatforms[platform]; ok && !IsMultiProtocolAPIKeyProvider(platform) {
+				platformModels = DefaultModelIDsForPlatform(platform)
+			}
+		}
+		for _, model := range platformModels {
+			appendModel(model)
+		}
+	}
+	if routeModels, err := s.GetCompositeRouteModels(ctx, groupID, endpoint, includeSystemOne); err == nil {
+		for _, model := range routeModels {
+			appendModel(model)
+		}
+	}
+	return models
+}
+
 func (s *GatewayService) getAvailableModels(ctx context.Context, groupID *int64, platform string, useCache bool) []string {
 	cacheKey := modelsListCacheKey(groupID, platform)
 	if useCache && s.modelsListCache != nil {

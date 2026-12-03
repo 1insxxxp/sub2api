@@ -31,6 +31,11 @@ func ensureModelPricingAvailableWithServices(ctx context.Context, resolver *Mode
 	if strings.TrimSpace(strings.Join(models, "")) == "" {
 		return fmt.Errorf("%w: empty model", ErrModelPricingUnavailable)
 	}
+	if group != nil && group.Platform == PlatformComposite {
+		if source := customGroupSourceModelFromContext(ctx); source != "" {
+			models = append(append([]string(nil), models...), source)
+		}
+	}
 	seen := make(map[string]struct{}, len(models))
 	for _, model := range models {
 		model = strings.TrimSpace(model)

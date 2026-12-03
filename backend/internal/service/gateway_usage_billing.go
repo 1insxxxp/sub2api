@@ -1308,6 +1308,11 @@ func (s *GatewayService) recordUsageMultipliers(ctx context.Context, apiKey *API
 func (s *GatewayService) recordUsageBillingModel(ctx context.Context, apiKey *APIKey, result *ForwardResult, fields ChannelUsageFields) string {
 	concreteBillingModel := forwardResultBillingModel(result.Model, result.UpstreamModel)
 	billingModel := concreteBillingModel
+	if apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite && fields.BillingModelSource == "" {
+		if source := customGroupSourceModelFromContext(ctx); source != "" {
+			billingModel = source
+		}
+	}
 	if fields.BillingModelSource == BillingModelSourceChannelMapped && fields.ChannelMappedModel != "" {
 		billingModel = billingModelFromMappedUsageField(ctx, fields.ChannelMappedModel)
 	}

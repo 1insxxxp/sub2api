@@ -151,7 +151,7 @@ func WithCompositeRouteDecision(ctx context.Context, decision CompositeRouteDeci
 	if model := strings.TrimSpace(decision.UpstreamModel); model != "" {
 		ctx = context.WithValue(ctx, ctxkey.ResolvedUpstreamModel, model)
 	}
-	if model := strings.TrimSpace(decision.PublicModel); model != "" {
+	if model := strings.TrimSpace(decision.PublicModel); model != "" && ctx.Value(ctxkey.CustomGroupSourceModel) == nil {
 		ctx = context.WithValue(ctx, ctxkey.RequestedPublicModel, model)
 	}
 	if source := strings.TrimSpace(decision.Source); source != "" {
@@ -168,6 +168,7 @@ func WithCustomGroupModelResolution(ctx context.Context, publicModel, sourceMode
 		ctx = context.WithValue(ctx, ctxkey.RequestedPublicModel, model)
 	}
 	if model := strings.TrimSpace(sourceModel); model != "" {
+		ctx = context.WithValue(ctx, ctxkey.CustomGroupSourceModel, model)
 		ctx = context.WithValue(ctx, ctxkey.ResolvedUpstreamModel, model)
 	}
 	return ctx
@@ -176,7 +177,18 @@ func WithCustomGroupModelResolution(ctx context.Context, publicModel, sourceMode
 func CustomGroupModelResolutionFromContext(ctx context.Context) (string, string, bool) {
 	publicModel, publicOK := RequestedPublicModelFromContext(ctx)
 	sourceModel, sourceOK := ResolvedUpstreamModelFromContext(ctx)
+	if source := customGroupSourceModelFromContext(ctx); source != "" {
+		sourceModel, sourceOK = source, true
+	}
 	return publicModel, sourceModel, publicOK && sourceOK
+}
+
+func customGroupSourceModelFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	model, _ := ctx.Value(ctxkey.CustomGroupSourceModel).(string)
+	return strings.TrimSpace(model)
 }
 
 // RewriteCompositeRequestModel puts a composite route's upstream model into the
@@ -223,15 +235,18 @@ func requestedModelForUsage(ctx context.Context, fallback string) string {
 }
 
 // billingModelFromOriginalUsageField converts ChannelUsageFields.OriginalModel
-// from its display identity to the configured source identity for system custom
+// from its display identity to the configured source identity for custom
 // traffic. Actual result/upstream fields must not use this helper.
 func billingModelFromOriginalUsageField(ctx context.Context, model string) string {
 	model = strings.TrimSpace(model)
 	resolution, ok := SystemCustomGroupResolutionFromContext(ctx)
-	if !ok {
-		return model
+	if ok {
+		return resolution.SourceModel
 	}
-	return resolution.SourceModel
+	if source := customGroupSourceModelFromContext(ctx); source != "" {
+		return source
+	}
+	return model
 }
 
 // billingModelFromMappedUsageField removes the no-op public alias produced by
@@ -242,6 +257,11 @@ func billingModelFromMappedUsageField(ctx context.Context, model string) string 
 	resolution, ok := SystemCustomGroupResolutionFromContext(ctx)
 	if ok && strings.EqualFold(model, resolution.PublicModel) {
 		return resolution.SourceModel
+	}
+	if source := customGroupSourceModelFromContext(ctx); source != "" {
+		if public, ok := RequestedPublicModelFromContext(ctx); ok && strings.EqualFold(model, public) {
+			return source
+		}
 	}
 	return model
 }

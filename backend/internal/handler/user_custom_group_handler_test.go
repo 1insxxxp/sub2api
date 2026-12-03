@@ -27,9 +27,15 @@ func (customGroupCandidateUserRepoStub) GetByID(context.Context, int64) (*servic
 	return &service.User{ID: 9}, nil
 }
 
-type customGroupCandidateGroupRepoStub struct{ service.GroupRepository }
+type customGroupCandidateGroupRepoStub struct {
+	service.GroupRepository
+	groups []service.Group
+}
 
-func (customGroupCandidateGroupRepoStub) ListActive(context.Context) ([]service.Group, error) {
+func (s customGroupCandidateGroupRepoStub) ListActive(context.Context) ([]service.Group, error) {
+	if s.groups != nil {
+		return s.groups, nil
+	}
 	return []service.Group{{
 		ID: 11, Name: "Empty source", Platform: service.PlatformAnthropic, Status: service.StatusActive,
 		Description:               "Public source description",
@@ -47,10 +53,13 @@ func (customGroupCandidateSubscriptionRepoStub) ListActiveByUserID(context.Conte
 	return nil, nil
 }
 
-type customGroupCandidateAccountRepoStub struct{ service.AccountRepository }
+type customGroupCandidateAccountRepoStub struct {
+	service.AccountRepository
+	accounts []service.Account
+}
 
-func (customGroupCandidateAccountRepoStub) ListSchedulableByGroupID(context.Context, int64) ([]service.Account, error) {
-	return nil, nil
+func (s customGroupCandidateAccountRepoStub) ListSchedulableByGroupID(context.Context, int64) ([]service.Account, error) {
+	return s.accounts, nil
 }
 
 func (s *customGroupHandlerRepoStub) GetOwned(context.Context, int64, int64) (*service.UserCustomGroup, error) {
@@ -160,4 +169,37 @@ func TestUserCustomGroupHandlerCandidatesSerializesEmptyModelsAsArray(t *testing
 	require.Equal(t, map[string]any{
 		"id": float64(11), "name": "Empty source", "description": "Public source description", "platform": service.PlatformAnthropic, "models": []any{},
 	}, fields.Data[0])
+}
+
+func TestUserCustomGroupHandlerCandidatesIncludesOrdinaryComposite(t *testing.T) {
+	groups := customGroupCandidateGroupRepoStub{groups: []service.Group{
+		{ID: 42, Name: "Gemini per request", Platform: service.PlatformComposite, Status: service.StatusActive},
+		{ID: 43, Platform: service.PlatformComposite, Status: service.StatusActive, IsCategoryDefault: true},
+		{ID: 44, Platform: service.PlatformComposite, Status: service.StatusActive, SubscriptionType: service.SubscriptionTypeSubscription, SystemCustomRoutingEnabled: true},
+	}}
+	apiKeys := service.NewAPIKeyService(nil, customGroupCandidateUserRepoStub{}, groups, customGroupCandidateSubscriptionRepoStub{}, nil, nil, &config.Config{})
+	gateway := service.NewGatewayService(
+		customGroupCandidateAccountRepoStub{accounts: []service.Account{{Platform: service.PlatformGemini, Credentials: map[string]any{
+			"model_mapping": map[string]any{"gemini-2.5-flash": "gemini-2.5-flash"},
+		}}}}, nil, nil, nil, nil, nil, nil, nil,
+		&config.Config{}, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil,
+	)
+	h := NewUserCustomGroupHandler(nil, apiKeys, gateway)
+	gin.SetMode(gin.TestMode)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/custom-groups/candidates", nil)
+	c.Set(string(middleware2.ContextKeyUser), middleware2.AuthSubject{UserID: 9})
+	h.Candidates(c)
+	require.Equal(t, http.StatusOK, w.Code)
+	var body struct {
+		Data []map[string]any `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.Data, 1)
+	require.Equal(t, float64(42), body.Data[0]["id"])
+	require.Equal(t, service.PlatformComposite, body.Data[0]["platform"])
+	require.Equal(t, []any{"gemini-2.5-flash"}, body.Data[0]["models"])
+	require.Len(t, body.Data[0], 5)
 }
