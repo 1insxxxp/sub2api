@@ -28,6 +28,8 @@ const hovered = ref(false)
 const keyboardFocused = ref(false)
 const pressed = ref(false)
 const pressSequence = ref(0)
+const reactions = ['tilt', 'wave', 'wink', 'nod'] as const
+const reaction = computed(() => reactions[pressSequence.value % reactions.length])
 const paused = computed(() => open.value || hovered.value || keyboardFocused.value)
 const { dock, drag, grabbing, visible, motion, style: dockStyle, start, move, finish, isActivation, wake } = useSupportDock(track, paused)
 const { show: welcomeVisible, status: welcomeStatus, acceptStatus: acceptWelcomeStatus, dismiss: dismissWelcome } = useTrialOnboarding(
@@ -266,7 +268,15 @@ onBeforeUnmount(() => {
           @lostpointercapture="finish"
           @click="toggle"
         >
-          <SupportYolk :key="pressSequence" :motion="motion" :side="dock.side" :pressed="pressed" :held="grabbing && !drag" />
+          <SupportYolk
+            :key="pressSequence"
+            :motion="motion"
+            :side="dock.side"
+            :pressed="pressed"
+            :held="grabbing && !drag"
+            :reaction="reaction"
+            :attentive="(hovered || keyboardFocused) && !grabbing"
+          />
         </button>
       </div>
     </div>
@@ -331,11 +341,8 @@ onBeforeUnmount(() => {
 .support-launcher > :deep(*) { pointer-events: none; }
 .floating-support[data-motion="returning"] .support-launcher { transition: left 900ms cubic-bezier(.4,0,.2,1), transform 320ms cubic-bezier(.2,.7,.2,1); }
 .floating-support[data-tucked="true"] .support-launcher { transform: translateX(var(--tuck-shift)); }
-@media (hover: hover) {
-  .floating-support[data-motion="free"] .support-launcher:not(.support-pressed):not(:active):hover :deep(.egg) { transform: translateY(-2px) rotate(-5deg); }
-}
 .support-dragging .support-launcher { cursor: grabbing; transition: none; }
-.support-dragging .support-launcher :deep(.egg) { transform: rotate(6deg) scale(1.04); }
+.support-dragging .support-launcher :deep(.egg) { transform: rotate(3deg) scale(1.02); }
 .support-open .support-launcher { cursor: pointer; }
 .support-launcher { isolation: isolate; }
 .support-launcher:focus-visible, .support-close:focus-visible, .support-hint:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }

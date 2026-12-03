@@ -95,7 +95,7 @@ describe('floating support', () => {
     return { view, button, pointer, click }
   }
 
-  it('squishes while held and restarts the full bounce on every click', async () => {
+  it('squishes while held and restarts the gentle bounce on every click', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     const { view, button, pointer, click } = await dockFixture()
     await pointer('pointerdown', 320, 500)
@@ -120,6 +120,35 @@ describe('floating support', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(button.classes()).not.toContain('support-pressed')
     expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('false')
+  })
+
+  it('cycles through a wave, wink, nod and tilt on successive activations', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { button, click } = await dockFixture()
+    const reactions = ['wave', 'wink', 'nod', 'tilt', 'wave']
+    for (const reaction of reactions) {
+      await click()
+      expect(button.get('.mascot-pressed').classes()).toContain(`mascot-${reaction}`)
+      await vi.advanceTimersByTimeAsync(900)
+      expect(button.find('.mascot-pressed').exists()).toBe(false)
+    }
+  })
+
+  it('acknowledges pointer hover and keyboard focus without a sticky touch reaction', async () => {
+    const { button } = await dockFixture()
+    await button.trigger('pointerenter', { pointerType: 'touch' })
+    expect(button.get('.mascot').classes()).not.toContain('mascot-attentive')
+    await button.trigger('pointerenter', { pointerType: 'mouse' })
+    expect(button.get('.mascot').classes()).toContain('mascot-attentive')
+    await button.trigger('pointerleave')
+    expect(button.get('.mascot').classes()).not.toContain('mascot-attentive')
+    const element = button.element as HTMLButtonElement
+    element.focus()
+    await flushPromises()
+    expect(button.get('.mascot').classes()).toContain('mascot-attentive')
+    element.blur()
+    await flushPromises()
+    expect(button.get('.mascot').classes()).not.toContain('mascot-attentive')
   })
 
   it('releases the squish on drag or cancellation without opening the panel', async () => {
