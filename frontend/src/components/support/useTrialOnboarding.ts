@@ -13,6 +13,7 @@ export function useTrialOnboarding(blocked: Readonly<Ref<boolean>>, visible: Rea
   const presenting = ref(false)
   const status = ref<SupportStatus | null>(null)
   const sessionCurrent = ref(isSupportSessionCurrent(auth.token))
+  const preview = computed(() => import.meta.env.DEV && auth.user?.role === 'admin' && route.query.trial_welcome === 'preview')
   const seenInSession = new Set<number>()
   let timer: ReturnType<typeof setTimeout> | undefined
   let controller: AbortController | undefined
@@ -23,10 +24,12 @@ export function useTrialOnboarding(blocked: Readonly<Ref<boolean>>, visible: Rea
     return Number.isFinite(age) && age >= 0 && age < NEW_USER_WINDOW
   }
   function canPresent() {
-    return sessionCurrent.value && isSupportSessionCurrent(auth.token) && isNewUser() && route.meta.requiresAuth === true && visible.value && !blocked.value
+    return sessionCurrent.value && isSupportSessionCurrent(auth.token) &&
+      (preview.value || isNewUser()) && route.meta.requiresAuth === true && visible.value && !blocked.value
   }
   function hasSeen(userId: number) {
     if (seenInSession.has(userId)) return true
+    if (preview.value) return false
     try {
       return localStorage.getItem(`${STORAGE_PREFIX}${userId}`) === '1'
     } catch {
@@ -45,14 +48,16 @@ export function useTrialOnboarding(blocked: Readonly<Ref<boolean>>, visible: Rea
     controller = request
     try {
       const result = await getStatus(request.signal)
-      if (!result.enabled || result.application) return
+      if (!preview.value && (!result.enabled || result.application)) return
       const present = () => {
         if (request.signal.aborted || controller !== request || auth.user?.id !== userId || !canPresent() || hasSeen(userId)) return
         seenInSession.add(userId)
-        try {
-          localStorage.setItem(`${STORAGE_PREFIX}${userId}`, '1')
-        } catch {
-          // Keep the current session usable when browser storage is unavailable.
+        if (!preview.value) {
+          try {
+            localStorage.setItem(`${STORAGE_PREFIX}${userId}`, '1')
+          } catch {
+            // Keep the current session usable when browser storage is unavailable.
+          }
         }
         status.value = result
         presenting.value = true
@@ -105,7 +110,7 @@ export function useTrialOnboarding(blocked: Readonly<Ref<boolean>>, visible: Rea
         status.value = null
       }
     }
-    if (event.key === `${STORAGE_PREFIX}${auth.user?.id}` && event.newValue === '1') {
+    if (!preview.value && event.key === `${STORAGE_PREFIX}${auth.user?.id}` && event.newValue === '1') {
       cancelCheck()
       presenting.value = false
     }

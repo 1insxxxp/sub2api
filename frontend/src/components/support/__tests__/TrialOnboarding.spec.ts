@@ -71,7 +71,113 @@ afterEach(() => {
   document.body.innerHTML = ''
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   vi.useRealTimers()
+})
+
+describe('local administrator trial welcome preview', () => {
+  beforeEach(() => {
+    vi.stubEnv('DEV', true)
+    reactive(actor).user = { id: 5, role: 'admin', created_at: '2026-01-01T00:00:00Z' }
+  })
+
+  it('opens the welcome on explicit request without claiming or consuming the normal welcome marker', async () => {
+    localStorage.setItem('onsite-support:trial-welcome:v1:5', '1')
+    await render('/dashboard?trial_welcome=preview')
+    await settle()
+    expect(welcome()).not.toBeNull()
+    expect(welcomeView().get('[data-test="trial-claim"]').exists()).toBe(true)
+    expect(localStorage.getItem('onsite-support:trial-welcome:v1:5')).toBe('1')
+    expect(claimTrial).not.toHaveBeenCalled()
+    expect(chat).not.toHaveBeenCalled()
+  })
+
+  it('can be previewed again after reloading and leaves the seen marker untouched', async () => {
+    const { view, router } = await render('/dashboard?trial_welcome=preview')
+    await settle()
+    expect(welcome()).not.toBeNull()
+    await welcomeView().get('[data-test="trial-later"]').trigger('click')
+    await router.push('/keys?trial_welcome=preview')
+    await settle()
+    expect(welcome()).toBeNull()
+    view.unmount()
+    await render('/dashboard?trial_welcome=preview')
+    await settle()
+    expect(welcome()).not.toBeNull()
+    expect(localStorage.getItem('onsite-support:trial-welcome:v1:5')).toBeNull()
+  })
+
+  it.each(['pending', 'granted', 'rejected', 'disabled'])('previews the real %s state without resetting the application', async (state) => {
+    getStatus.mockResolvedValue({ ...status(), enabled: state !== 'disabled', application: state === 'disabled' ? null : application(state) })
+    await render('/dashboard?trial_welcome=preview')
+    await settle()
+    expect(welcome()).not.toBeNull()
+    expect(welcomeView().find('[data-test="trial-claim"]').exists()).toBe(false)
+    expect(welcomeView().get('[data-test="trial-later"]').text()).toBe(state === 'granted' ? '开始使用' : '知道了')
+    expect(claimTrial).not.toHaveBeenCalled()
+  })
+
+  it('keeps a preview open when another tab consumes the normal welcome marker', async () => {
+    await render('/dashboard?trial_welcome=preview')
+    await settle()
+    window.dispatchEvent(new StorageEvent('storage', { key: 'onsite-support:trial-welcome:v1:5', newValue: '1' }))
+    await settle()
+    expect(welcome()).not.toBeNull()
+  })
+
+  it('disables preview in a production build', async () => {
+    vi.stubEnv('DEV', false)
+    await render('/dashboard?trial_welcome=preview')
+    await settle()
+    expect(welcome()).toBeNull()
+    expect(getStatus).not.toHaveBeenCalled()
+  })
+
+  it.each(['user', 'sub_admin'])('does not give an ineligible %s preview access', async (role) => {
+    reactive(actor).user.role = role
+    await render('/dashboard?trial_welcome=preview')
+    await settle()
+    expect(welcome()).toBeNull()
+    expect(getStatus).not.toHaveBeenCalled()
+  })
+
+  it('keeps the normal welcome marker effective for ordinary new users', async () => {
+    reactive(actor).user = { id: 5, role: 'user', created_at: '2026-12-02T00:00:00Z' }
+    localStorage.setItem('onsite-support:trial-welcome:v1:5', '1')
+    await render('/dashboard?trial_welcome=preview')
+    await settle()
+    expect(welcome()).toBeNull()
+    expect(getStatus).not.toHaveBeenCalled()
+  })
+
+  it('waits for announcements and discards an outstanding preview after its parameter is removed', async () => {
+    let finish!: (value: ReturnType<typeof status>) => void
+    getStatus.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const { view, router } = await render('/dashboard?trial_welcome=preview', true)
+    await settle()
+    expect(getStatus).not.toHaveBeenCalled()
+    await view.setProps({ onboardingBlocked: false })
+    await settle()
+    const signal = getStatus.mock.calls[0][0] as AbortSignal
+    await router.push('/dashboard')
+    await flushPromises()
+    expect(signal.aborted).toBe(true)
+    finish(status())
+    await settle()
+    expect(welcome()).toBeNull()
+    expect(claimTrial).not.toHaveBeenCalled()
+  })
+
+  it('closes the preview when another account replaces the session', async () => {
+    await render('/dashboard?trial_welcome=preview')
+    await settle()
+    expect(welcome()).not.toBeNull()
+    localStorage.setItem('auth_token', 'another-account')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth_token', newValue: 'another-account' }))
+    await settle()
+    expect(welcome()).toBeNull()
+    expect(claimTrial).not.toHaveBeenCalled()
+  })
 })
 
 describe('new-user trial onboarding', () => {
