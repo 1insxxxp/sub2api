@@ -90,6 +90,25 @@ describe('subscription bulk operations', () => {
     expect(wrapper.get('[data-test="bulk-restore"]').attributes('disabled')).toBeUndefined()
   })
 
+  it.each([
+    { action: 'reset_quota', subscription_ids: [1], daily: true, weekly: true, monthly: true },
+    { action: 'revoke', subscription_ids: [1] },
+    { action: 'restore', subscription_ids: [3] }
+  ])('submits eligible targets for $action', async (request) => {
+    bulkAction.mockResolvedValue({ success_count: 1, failed_count: 0, results: [
+      { subscription_id: request.subscription_ids[0], success: true }
+    ] })
+    await select([1, 2, 3])
+    await wrapper.get(`[data-test="bulk-${request.action}"]`).trigger('click')
+    await wrapper.get('#bulk-subscription-action-form').trigger('submit')
+    await flushPromises()
+
+    expect(bulkAction).toHaveBeenCalledWith(request, expect.any(String))
+    expect(wrapper.getComponent({ name: 'DataTable' }).props('selectedKeys')).toEqual(
+      [1, 2, 3].filter(id => !request.subscription_ids.includes(id))
+    )
+  })
+
   it('clears selection on pagination, sorting, and filters and rejects IDs outside the visible page', async () => {
     await select([1, 999])
     expect(wrapper.getComponent({ name: 'DataTable' }).props('selectedKeys')).toEqual([1])
@@ -113,7 +132,7 @@ describe('subscription bulk operations', () => {
     await form.get('input[type="checkbox"]').setValue(true)
     form.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 7)
     const search = form.get('[data-assign-user-search] input')
-    for (const id of [11, 22]) {
+    for (const id of [11, 11, 22]) {
       listUsers.mockResolvedValue({ items: [{ id, email: `user${id}@example.com` }] })
       await search.trigger('focus')
       await search.setValue(`user${id}`)
@@ -123,13 +142,18 @@ describe('subscription bulk operations', () => {
     }
     expect(form.get('[data-test="assign-users"]').text()).toContain('user11@example.com')
     expect(form.get('[data-test="assign-users"]').text()).toContain('user22@example.com')
+    expect(form.findAll('[data-test="assign-users"] li')).toHaveLength(2)
     let resolveAssign!: (result: unknown) => void
     bulkAssign.mockReturnValueOnce(new Promise(resolve => { resolveAssign = resolve }))
     await form.trigger('submit')
     await form.trigger('submit')
     expect(bulkAssign).toHaveBeenCalledTimes(1)
     expect(bulkAssign).toHaveBeenCalledWith({ user_ids: [11, 22], group_id: 7, validity_days: 30 })
-    resolveAssign({ success_count: 1, failed_count: 1, subscriptions: [{ user_id: 11 }], errors: ['User 22: conflict'] })
+    for (const input of form.findAll('input, button')) {
+      expect(input.attributes('disabled')).toBeDefined()
+    }
+    expect(form.getComponent({ name: 'Select' }).attributes('disabled')).toBeDefined()
+    resolveAssign({ success_count: 1, failed_count: 1, subscriptions: [], statuses: { 11: 'reused', 22: 'failed' }, errors: ['User 22: conflict'] })
     await flushPromises()
     expect(form.get('[data-test="assign-users"]').text()).not.toContain('user11@example.com')
     expect(form.get('[data-test="assign-users"]').text()).toContain('user22@example.com')

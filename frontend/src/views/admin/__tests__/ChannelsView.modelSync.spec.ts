@@ -8,17 +8,18 @@ import {
 } from '@/constants/platformCatalog'
 import ChannelsView from '@/views/admin/ChannelsView.vue'
 
-const { listChannels, getGroups, syncPricingModels, showSuccess, showError } = vi.hoisted(() => ({
+const { listChannels, getGroups, syncPricingModels, syncGroupAvailablePricingModels, showSuccess, showError } = vi.hoisted(() => ({
   listChannels: vi.fn(),
   getGroups: vi.fn(),
   syncPricingModels: vi.fn(),
+  syncGroupAvailablePricingModels: vi.fn(),
   showSuccess: vi.fn(),
   showError: vi.fn()
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
-    channels: { list: listChannels, syncPricingModels },
+    channels: { list: listChannels, syncPricingModels, syncGroupAvailablePricingModels },
     groups: { getAll: getGroups },
     settings: { getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false }) }
   }
@@ -126,6 +127,27 @@ describe('ChannelsView pricing model sync', () => {
     })
     await flushPromises()
     expect(visibleSyncButtons(wrapper)).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it.each(['command_code', 'cline'])('keeps group model sync available for %s without a pricing catalog', async (platform) => {
+    getGroups.mockResolvedValue([{ id: 17, name: 'Selected group', platform, rate_multiplier: 1 }])
+    syncGroupAvailablePricingModels.mockResolvedValue({ pricing: [{ models: ['group-model'], billing_mode: 'token' }] })
+    const wrapper = mountView()
+    await openDialog(wrapper)
+    await enablePlatform(wrapper, platform)
+    const groupSync = wrapper.findAll('button').find(button => button.isVisible() && button.text() === 'admin.channels.form.syncGroupAvailableModels')!
+    expect(groupSync.attributes('disabled')).toBeDefined()
+    await wrapper.findAll('label').find(label => label.text().includes('Selected group'))!.get('input').setValue(true)
+    expect(groupSync.attributes('disabled')).toBeUndefined()
+    await groupSync.trigger('click')
+    await flushPromises()
+
+    expect(syncGroupAvailablePricingModels).toHaveBeenCalledWith(platform, [17])
+    expect(wrapper.get('.pricing-entry').text()).toBe('group-model')
+    expect(visibleSyncButtons(wrapper)).toHaveLength(0)
+    expect(syncPricingModels).not.toHaveBeenCalled()
+    expect(showError).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
