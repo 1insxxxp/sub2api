@@ -48,6 +48,31 @@ func TestUsageRecordContextCopiesCompleteSystemCustomResolution(t *testing.T) {
 	requireSystemCustomWorkerContext(t, workerCtx, resolution)
 }
 
+func TestUsageRecordContextPreservesNestedCustomCompositeResolution(t *testing.T) {
+	parent := service.WithCustomGroupModelResolution(context.Background(), "my-flash", "flash-per-call")
+	parent = service.WithCompositeRouteDecision(parent, service.CompositeRouteDecision{
+		Matched: true, PublicModel: "flash-per-call", UpstreamModel: "gemini-2.5-flash",
+		TargetPlatform: service.PlatformGemini, Source: service.CompositeRouteSourceExplicit,
+	})
+	var recorded context.Context
+	task, abandon := wrapUsageRecordTaskContext(parent, func(ctx context.Context) { recorded = ctx })
+	defer abandon()
+	task(context.Background())
+	public, source, ok := service.CustomGroupModelResolutionFromContext(recorded)
+	require.True(t, ok)
+	require.Equal(t, "my-flash", public)
+	require.Equal(t, "flash-per-call", source)
+	upstream, ok := service.ResolvedUpstreamModelFromContext(recorded)
+	require.True(t, ok)
+	require.Equal(t, "gemini-2.5-flash", upstream)
+	platform, ok := service.ResolvedTargetPlatformFromContext(recorded)
+	require.True(t, ok)
+	require.Equal(t, service.PlatformGemini, platform)
+	routeSource, ok := service.CompositeRouteSourceFromContext(recorded)
+	require.True(t, ok)
+	require.Equal(t, service.CompositeRouteSourceExplicit, routeSource)
+}
+
 func TestUsageRecordContextOrdinaryParentDoesNotCreateSystemCustomResolution(t *testing.T) {
 	parent := context.WithValue(context.Background(), ctxkey.ClientRequestID, "ordinary-client")
 	workerCtx := usageRecordContext(parent, context.Background())

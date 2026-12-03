@@ -158,7 +158,7 @@ func (h *UserCustomGroupHandler) Candidates(c *gin.Context) {
 	}
 	out := make([]customGroupCandidate, 0, len(groups))
 	for _, g := range groups {
-		if g.Platform == service.PlatformComposite || g.Status != service.StatusActive {
+		if !g.CanBeCustomGroupSource() {
 			continue
 		}
 		models := h.gateway.CustomGroupSourceModels(c.Request.Context(), &g)

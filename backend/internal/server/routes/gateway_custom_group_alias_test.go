@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -72,7 +73,7 @@ func TestCustomGroupGeminiTargetMiddlewareRewritesPathAndBindsSourceGroup(t *tes
 	gin.SetMode(gin.TestMode)
 	customGroupID, sourceGroupID := int64(7), int64(42)
 	originalKey := &service.APIKey{UserID: 9, CustomGroupID: &customGroupID}
-	resolvedKey := &service.APIKey{UserID: 9, CustomGroupID: &customGroupID, GroupID: &sourceGroupID, Group: &service.Group{ID: sourceGroupID, Platform: service.PlatformGemini}}
+	resolvedKey := &service.APIKey{UserID: 9, CustomGroupID: &customGroupID, GroupID: &sourceGroupID, Group: &service.Group{ID: sourceGroupID, Platform: service.PlatformGemini, Status: service.StatusActive, Hydrated: true}}
 	resolver := customGroupAliasResolverStub{resolution: &service.CustomGroupModelResolution{APIKey: resolvedKey, PublicModel: "gemini-fast", SourceModel: "gemini-2.5-flash"}}
 	router := gin.New()
 	router.Use(func(c *gin.Context) { c.Set(string(middleware.ContextKeyAPIKey), originalKey); c.Next() })
@@ -101,12 +102,74 @@ func TestCustomGroupModelContextPreservesBothNames(t *testing.T) {
 	require.Equal(t, "claude-opus-4-6", sourceModel)
 }
 
+func TestCustomGroupCompositeMiddlewareKeepsSourceAndClientIdentities(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	customID, sourceID := int64(7), int64(42)
+	original := &service.APIKey{UserID: 9, CustomGroupID: &customID}
+	resolved := &service.APIKey{UserID: 9, CustomGroupID: &customID, GroupID: &sourceID, Group: &service.Group{ID: sourceID, Platform: service.PlatformComposite, Status: service.StatusActive, Hydrated: true}}
+	customResolver := customGroupAliasResolverStub{resolution: &service.CustomGroupModelResolution{APIKey: resolved, PublicModel: "my-flash", SourceModel: "flash-per-call"}}
+	for _, native := range []bool{false, true} {
+		t.Run(map[bool]string{false: "chat", true: "gemini"}[native], func(t *testing.T) {
+			resolver := service.NewCompositeRouteResolver(compositeRouteRepoStub{routes: []service.CompositeModelRoute{{
+				ID: 1, GroupID: sourceID, Enabled: true, MatchType: service.CompositeRouteMatchExact,
+				PublicModel: "flash-per-call", UpstreamModel: "gemini-2.5-flash", TargetPlatform: service.PlatformGemini,
+			}}})
+			router := gin.New()
+			router.Use(func(c *gin.Context) {
+				c.Set(string(middleware.ContextKeyAPIKey), original)
+				ctx := context.WithValue(c.Request.Context(), ctxkey.APIKey, original)
+				ctx = context.WithValue(ctx, ctxkey.Group, &service.Group{ID: 99})
+				c.Request = c.Request.WithContext(ctx)
+				c.Next()
+			})
+			path, body := "/v1/chat/completions", `{"model":"my-flash","messages":[]}`
+			if native {
+				router.Use(customGroupGeminiTargetMiddleware(customResolver), compositeGeminiTargetPlatformMiddleware(resolver))
+				path, body = "/v1beta/models/my-flash:streamGenerateContent", `{"contents":[]}`
+			} else {
+				router.Use(customGroupTargetMiddleware(customResolver), compositeTargetPlatformMiddleware(resolver))
+			}
+			handle := func(c *gin.Context) {
+				key, _ := middleware.GetAPIKeyFromContext(c)
+				require.Equal(t, sourceID, *key.GroupID)
+				require.Equal(t, service.PlatformComposite, key.Group.Platform)
+				require.Same(t, key, c.Request.Context().Value(ctxkey.APIKey))
+				require.Same(t, key.Group, c.Request.Context().Value(ctxkey.Group))
+				public, source, ok := service.CustomGroupModelResolutionFromContext(c.Request.Context())
+				require.True(t, ok)
+				require.Equal(t, "my-flash", public)
+				require.Equal(t, "flash-per-call", source)
+				upstream, _ := service.ResolvedUpstreamModelFromContext(c.Request.Context())
+				require.Equal(t, "gemini-2.5-flash", upstream)
+				platform, _ := service.ResolvedTargetPlatformFromContext(c.Request.Context())
+				require.Equal(t, service.PlatformGemini, platform)
+				if !native {
+					requestBody, err := io.ReadAll(c.Request.Body)
+					require.NoError(t, err)
+					require.Equal(t, upstream, gjson.GetBytes(requestBody, "model").String())
+				}
+				c.Status(http.StatusNoContent)
+			}
+			if native {
+				router.POST("/v1beta/models/*modelAction", handle)
+			} else {
+				router.POST(path, handle)
+			}
+			request := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(body))
+			request.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, request)
+			require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+		})
+	}
+}
+
 func TestCustomGroupTargetMiddlewareRewritesAliasAndBindsSourceGroup(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	customGroupID := int64(7)
 	sourceGroupID := int64(42)
 	originalKey := &service.APIKey{UserID: 9, CustomGroupID: &customGroupID}
-	resolvedKey := &service.APIKey{UserID: 9, CustomGroupID: &customGroupID, GroupID: &sourceGroupID}
+	resolvedKey := &service.APIKey{UserID: 9, CustomGroupID: &customGroupID, GroupID: &sourceGroupID, Group: &service.Group{ID: sourceGroupID, Platform: service.PlatformAnthropic, Status: service.StatusActive, Hydrated: true}}
 	resolver := customGroupAliasResolverStub{resolution: &service.CustomGroupModelResolution{
 		APIKey:      resolvedKey,
 		PublicModel: "claude-opus-discount",
@@ -140,4 +203,37 @@ func TestCustomGroupTargetMiddlewareRewritesAliasAndBindsSourceGroup(t *testing.
 
 	require.Equal(t, http.StatusOK, recorder.Code)
 	require.JSONEq(t, `{"model":"claude-opus-4-6","group_id":42,"public_model":"claude-opus-discount","source_model":"claude-opus-4-6"}`, recorder.Body.String())
+}
+
+func TestCustomGroupCompositeNativeGeminiChecksConcretePlatform(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	customID, sourceID := int64(7), int64(42)
+	for _, tt := range []struct {
+		name     string
+		platform string
+		model    string
+		status   int
+	}{
+		{"gemini", service.PlatformGemini, "gemini-2.5-flash", http.StatusNoContent},
+		{"antigravity gemini", service.PlatformAntigravity, "gemini-2.5-flash", http.StatusNoContent},
+		{"antigravity claude", service.PlatformAntigravity, "claude-sonnet-4-5", http.StatusForbidden},
+		{"anthropic", service.PlatformAnthropic, "claude-sonnet-4-5", http.StatusForbidden},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			key := &service.APIKey{CustomGroupID: &customID, GroupID: &sourceID, Group: &service.Group{ID: sourceID, Platform: service.PlatformComposite, Status: service.StatusActive, Hydrated: true}}
+			customResolver := customGroupAliasResolverStub{resolution: &service.CustomGroupModelResolution{APIKey: key, PublicModel: "my-model", SourceModel: "source-alias"}}
+			resolver := service.NewCompositeRouteResolver(compositeRouteRepoStub{routes: []service.CompositeModelRoute{{
+				ID: 1, GroupID: sourceID, Enabled: true, MatchType: service.CompositeRouteMatchExact,
+				PublicModel: "source-alias", UpstreamModel: tt.model, TargetPlatform: tt.platform,
+			}}})
+			router := gin.New()
+			router.Use(func(c *gin.Context) { c.Set(string(middleware.ContextKeyAPIKey), key); c.Next() })
+			router.Use(customGroupGeminiTargetMiddleware(customResolver), compositeGeminiTargetPlatformMiddleware(resolver))
+			router.POST("/v1beta/models/*modelAction", func(c *gin.Context) { c.Status(http.StatusNoContent) })
+			request := httptest.NewRequest(http.MethodPost, "/v1beta/models/my-model:generateContent", bytes.NewBufferString(`{"contents":[]}`))
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, request)
+			require.Equal(t, tt.status, w.Code, w.Body.String())
+		})
+	}
 }

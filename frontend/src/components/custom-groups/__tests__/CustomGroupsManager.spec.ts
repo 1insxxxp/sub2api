@@ -177,6 +177,24 @@ describe('CustomGroupsManager', () => {
     expect(claudeSelectAll.text()).toContain('全选本组')
   })
 
+  it('selects and saves models from an ordinary composite source', async () => {
+    apiMocks.candidates.mockResolvedValue([
+      { id: 42, name: 'Gemini 按次', platform: 'composite', models: ['flash-per-call'] },
+    ])
+    const wrapper = await mountManager()
+
+    await wrapper.get('[data-test="custom-groups-create"]').trigger('click')
+    await wrapper.get('input[placeholder="例如：酒馆统一模型"]').setValue('我的按次模型')
+    expect(wrapper.get('[data-test="custom-group-source-toggle-42"]').text()).toContain('Gemini 按次')
+    await wrapper.get('[data-test="custom-group-source-select-all-42"] input[type="checkbox"]').setValue(true)
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(apiMocks.create).toHaveBeenCalledWith('我的按次模型', [
+      { public_model: 'flash-per-call', source_group_id: 42, source_model: 'flash-per-call' },
+    ])
+  })
+
   it('selects and clears all available source models from the form toolbar', async () => {
     const wrapper = await mountManager()
 

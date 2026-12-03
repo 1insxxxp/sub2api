@@ -176,7 +176,7 @@ func (s *UserCustomGroupService) selectAvailableSources(ctx context.Context, use
 			}
 			canUse, checked := allowed[source.ID]
 			if !checked {
-				canUse = source.Status == StatusActive && source.Platform != PlatformComposite && s.canUseSource(ctx, user, source)
+				canUse = source.CanBeCustomGroupSource() && s.canUseSource(ctx, user, source)
 				allowed[source.ID] = canUse
 			}
 			if !canUse || !catalog.contains(ctx, source, model.SourceModel) {
@@ -282,7 +282,7 @@ func (s *UserCustomGroupService) validateModels(ctx context.Context, userID int6
 		group := verified[m.SourceGroupID]
 		if group == nil {
 			group, err = s.groupRepo.GetByIDLite(ctx, m.SourceGroupID)
-			if err != nil || group == nil || group.Status != StatusActive || group.Platform == PlatformComposite || !s.canUseSource(ctx, user, group) {
+			if err != nil || !group.CanBeCustomGroupSource() || !s.canUseSource(ctx, user, group) {
 				return ErrGroupNotAllowed
 			}
 			verified[m.SourceGroupID] = group
@@ -298,6 +298,9 @@ func (s *UserCustomGroupService) validateModels(ctx context.Context, userID int6
 // checks. It deliberately bypasses the listing cache so a restored mapping is
 // visible immediately.
 func (s *GatewayService) CustomGroupSourceModels(ctx context.Context, group *Group) []string {
+	if group.Platform == PlatformComposite {
+		return s.customGroupSourceModelsFromAvailable(ctx, group, s.compositeAvailableModels(ctx, &group.ID, "", true, false))
+	}
 	available := s.GetAvailableModelsFresh(ctx, &group.ID, group.Platform)
 	return s.customGroupSourceModelsFromAvailable(ctx, group, available)
 }
@@ -305,6 +308,9 @@ func (s *GatewayService) CustomGroupSourceModels(ctx context.Context, group *Gro
 // CustomGroupSourceModelsCached is reserved for hot-path routing checks. The
 // short-lived cache avoids an account catalog query for every request.
 func (s *GatewayService) CustomGroupSourceModelsCached(ctx context.Context, group *Group) []string {
+	if group.Platform == PlatformComposite {
+		return s.customGroupSourceModelsFromAvailable(ctx, group, s.CompositeAvailableModels(ctx, &group.ID, "", true))
+	}
 	return s.customGroupSourceModelsFromAvailable(ctx, group, s.GetAvailableModels(ctx, &group.ID, group.Platform))
 }
 
@@ -312,10 +318,38 @@ func (s *GatewayService) customGroupSourceModelsFromAvailable(ctx context.Contex
 	if !group.CustomModelsListEnabled() {
 		return available
 	}
+	if group.Platform == PlatformComposite {
+		return FilterModelsByCustomList(available, nil, group.EffectiveModelAllowlist().Models)
+	}
 	if len(available) == 0 && (available != nil || !s.HasSchedulableAccountsForGroupPlatform(ctx, group.ID, group.Platform)) {
 		return nil
 	}
 	return ResolveCustomModelsList(group.Platform, available, group.EffectiveModelAllowlist().Models)
+}
+
+func (s *GatewayService) customGroupSourceSupportsPlatform(ctx context.Context, group *Group, model, platform string) bool {
+	if platform == "" {
+		return true
+	}
+	if group.Platform != PlatformComposite {
+		return group.Platform == platform
+	}
+	endpoint := CompositeRouteEndpointAny
+	if platform == PlatformGemini {
+		endpoint = CompositeRouteEndpointGemini
+	}
+	var resolver *CompositeRouteResolver
+	if s != nil {
+		resolver = s.compositeResolver
+	}
+	decision, err := resolver.Resolve(ctx, group.ID, model, endpoint)
+	if err != nil || !decision.Matched {
+		return false
+	}
+	if platform == PlatformGemini {
+		return decision.SupportsGeminiAPI()
+	}
+	return decision.TargetPlatform == platform
 }
 
 // One catalog lookup per distinct source group within this request.

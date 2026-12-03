@@ -17,6 +17,10 @@ const (
 	// RequestedPublicModel 是客户端原始请求中的公开模型名。
 	RequestedPublicModel Key = "ctx_requested_public_model"
 
+	// CustomGroupSourceModel preserves the source group's public pricing model
+	// when a composite route subsequently resolves an actual upstream model.
+	CustomGroupSourceModel Key = "ctx_custom_group_source_model"
+
 	// CompositeRouteSource 标识 composite 解析结果来自显式路由还是内置模型探测。
 	CompositeRouteSource Key = "ctx_composite_route_source"
 

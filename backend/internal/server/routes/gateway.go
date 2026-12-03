@@ -1005,7 +1005,7 @@ func customGroupTargetMiddleware(apiKeys customGroupModelResolver) gin.HandlerFu
 			return
 		}
 		resolution, err := apiKeys.ResolveCustomGroupModel(c.Request.Context(), apiKey, model)
-		if err != nil {
+		if err != nil || resolution == nil || !middleware.SetAPIKeyAndGroupContext(c, resolution.APIKey) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": gin.H{"type": "permission_error", "message": "The selected model source group is unavailable"}})
 			return
 		}
@@ -1016,7 +1016,6 @@ func customGroupTargetMiddleware(apiKeys customGroupModelResolver) gin.HandlerFu
 		}
 		c.Request = c.Request.WithContext(service.WithCustomGroupModelResolution(c.Request.Context(), resolution.PublicModel, resolution.SourceModel))
 		resetRequestBody(c, rewrittenBody)
-		c.Set(string(middleware.ContextKeyAPIKey), resolution.APIKey)
 		c.Next()
 	}
 }
@@ -1111,11 +1110,12 @@ func customGroupGeminiTargetMiddleware(apiKeys customGroupModelResolver) gin.Han
 			return
 		}
 		resolution, err := apiKeys.ResolveCustomGroupModel(c.Request.Context(), apiKey, model)
-		if err != nil {
+		if err != nil || resolution == nil || !middleware.SetAPIKeyAndGroupContext(c, resolution.APIKey) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": gin.H{"code": http.StatusForbidden, "message": "The selected model source group is unavailable", "status": "PERMISSION_DENIED"}})
 			return
 		}
-		if resolution.APIKey == nil || resolution.APIKey.Group == nil || resolution.APIKey.Group.Platform != service.PlatformGemini {
+		if resolution.APIKey == nil || resolution.APIKey.Group == nil ||
+			(resolution.APIKey.Group.Platform != service.PlatformGemini && resolution.APIKey.Group.Platform != service.PlatformComposite) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": gin.H{"code": http.StatusForbidden, "message": "The selected model is not available through the Gemini API", "status": "PERMISSION_DENIED"}})
 			return
 		}
@@ -1133,7 +1133,6 @@ func customGroupGeminiTargetMiddleware(apiKeys customGroupModelResolver) gin.Han
 			}
 		}
 		c.Request = c.Request.WithContext(service.WithCustomGroupModelResolution(c.Request.Context(), resolution.PublicModel, resolution.SourceModel))
-		c.Set(string(middleware.ContextKeyAPIKey), resolution.APIKey)
 		c.Next()
 	}
 }
@@ -1228,6 +1227,10 @@ func compositeGeminiTargetPlatformMiddleware(resolver *service.CompositeRouteRes
 					return
 				}
 				if rejectCategoryDefaultCompositeAmbiguity(c, apiKey, decision) {
+					return
+				}
+				if apiKey.CustomGroupID != nil && !decision.SupportsGeminiAPI() {
+					c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": gin.H{"code": http.StatusForbidden, "message": "The selected model is not available through the Gemini API", "status": "PERMISSION_DENIED"}})
 					return
 				}
 				if decision.Matched {

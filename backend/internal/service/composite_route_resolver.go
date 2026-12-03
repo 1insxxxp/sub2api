@@ -38,6 +38,13 @@ type CompositeRouteResolver struct {
 	modelOwnershipResolver CompositeModelOwnershipResolver
 }
 
+// SupportsGeminiAPI checks the concrete route, including Antigravity's Gemini
+// models, independently of the public alias chosen by the administrator.
+func (d CompositeRouteDecision) SupportsGeminiAPI() bool {
+	return d.Matched && (d.TargetPlatform == PlatformGemini ||
+		(d.TargetPlatform == PlatformAntigravity && isAntigravityGeminiModel(d.UpstreamModel)))
+}
+
 func NewCompositeRouteResolver(repo CompositeModelRouteRepository) *CompositeRouteResolver {
 	return &CompositeRouteResolver{repo: repo}
 }

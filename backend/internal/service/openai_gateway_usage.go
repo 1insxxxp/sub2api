@@ -669,6 +669,11 @@ func (s *OpenAIGatewayService) openAIRecordUsageBillingModels(ctx context.Contex
 	if result.BillingModel != "" {
 		billingModel = strings.TrimSpace(result.BillingModel)
 	}
+	if apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite && input.BillingModelSource == "" {
+		if source := customGroupSourceModelFromContext(ctx); source != "" {
+			billingModel = source
+		}
+	}
 	billingMappedModel := billingModelFromMappedUsageField(ctx, input.ChannelMappedModel)
 	if input.BillingModelSource == BillingModelSourceChannelMapped && input.ChannelMappedModel != "" &&
 		(input.ChannelMappedModel != input.OriginalModel || !strings.EqualFold(billingMappedModel, strings.TrimSpace(input.ChannelMappedModel))) {
