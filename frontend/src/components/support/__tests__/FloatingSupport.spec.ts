@@ -57,6 +57,26 @@ afterEach(() => {
 })
 
 describe('floating support', () => {
+  it('uses the trial-only window and hint when AI is not configured', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    getStatus.mockResolvedValue({ ...status(), ai_enabled: false })
+    const { view } = await render()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.get('[data-test="support-hint"]').text()).toBe('点我领取试吃')
+    await view.get('[data-test="support-hint"]').trigger('click')
+    await flushPromises()
+    expect(view.get('.support-window').classes()).toContain('support-window-trial-only')
+    expect(view.find('[data-test="support-chat-form"]').exists()).toBe(false)
+    expect(view.get('#onsite-support-title').text()).toBe('新人试吃')
+  })
+
+  it('does not offer chat after a trial has been granted when AI is not configured', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    getStatus.mockResolvedValue({ ...status(), ai_enabled: false, application: { status: 'granted' } })
+    const { view } = await render()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(false)
+  })
   async function dockFixture() {
     const { view } = await render()
     const area = view.get('.support-dock-track')

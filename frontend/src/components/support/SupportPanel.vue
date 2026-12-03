@@ -1,5 +1,5 @@
 <template>
-    <div class="support-panel" :class="{ 'support-panel-compact': compact }">
+    <div class="support-panel" :class="{ 'support-panel-compact': compact, 'support-panel-trial-only': !status?.ai_enabled }">
       <section class="trial-section" :aria-label="t('onsiteSupport.trial')" :aria-busy="loading || claiming">
         <div class="trial-heading">
           <div class="trial-summary">
@@ -57,7 +57,7 @@
         </p>
       </section>
 
-      <section class="support-chat" :aria-label="chatTitle">
+      <section v-if="status?.ai_enabled" class="support-chat" :aria-label="chatTitle">
         <div ref="transcript" role="log" aria-live="polite" :aria-label="chatTitle" class="chat-transcript">
           <div v-if="!messages.length && !sending" class="chat-welcome">
             <span class="chat-welcome-mascot" aria-hidden="true">
@@ -251,7 +251,7 @@ async function scrollToLatest() {
 }
 async function send() {
   const message = draft.value.trim()
-  if (!message || !props.active || !auth.user || sending.value || disposed) return
+  if (!message || !props.active || !auth.user || !status.value?.ai_enabled || sending.value || disposed) return
   const version = generation
   const controller = new AbortController()
   chatController = controller
@@ -359,6 +359,8 @@ onBeforeUnmount(() => {
 .support-panel-compact { overflow-y: auto; overscroll-behavior: contain; }
 .support-panel-compact .trial-section { max-height: none; overflow: visible; }
 .support-panel-compact .support-chat { flex: 1 0 12rem; overflow: visible; }
+.support-panel-trial-only { overflow-y: auto; }
+.support-panel-trial-only .trial-section { max-height: none; border-bottom: 0; }
 .support-action, .support-icon-button {
   display: inline-flex;
   flex-shrink: 0;

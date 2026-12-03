@@ -19,7 +19,7 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => {
   }
 } }))
 const application = (status = 'pending') => ({ id: 1, user_id: 5, email: '123456@qq.com', status, amount: 15, created_at: '2026-12-02T01:00:00Z', updated_at: '2026-12-02T01:00:00Z', review_reason: '', granted_at: null, legacy: false })
-const status = () => ({ enabled: true, amount: 15, ai_enabled: false, application: null })
+const status = () => ({ enabled: true, amount: 15, ai_enabled: true, application: null })
 const views: VueWrapper[] = []
 function render() {
   const view = mount(SupportPanel, { global: { plugins: [createI18n({ legacy: false, locale: 'zh', messages: { zh: { onsiteSupport } } })], stubs: { Icon: true } } })
@@ -37,6 +37,29 @@ beforeEach(() => {
 afterEach(() => { views.splice(0).forEach(view => view.unmount()); vi.useRealTimers() })
 
 describe('onsite trial support', () => {
+  it('shows only the trial flow when AI is not configured', async () => {
+    getStatus.mockResolvedValue({ ...status(), ai_enabled: false })
+    claimTrial.mockResolvedValue({ ...status(), ai_enabled: false, application: application() })
+    const view = render()
+    await flushPromises()
+    expect(view.find('[data-test="support-chat-form"]').exists()).toBe(false)
+    expect(view.text()).not.toContain('有什么可以帮你')
+    await view.get('[data-test="trial-claim"]').trigger('click')
+    await flushPromises()
+    expect(claimTrial).toHaveBeenCalledTimes(1)
+    expect(view.text()).toContain('等待人工审核')
+    expect(view.find('[data-test="support-chat-form"]').exists()).toBe(false)
+  })
+  it('keeps status retry available without a chat while loading fails', async () => {
+    getStatus.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ ...status(), ai_enabled: false })
+    const view = render()
+    await flushPromises()
+    expect(view.find('[data-test="support-chat-form"]').exists()).toBe(false)
+    expect(view.text()).toContain('暂时无法获取试吃状态')
+    await view.get('.support-retry').trigger('click')
+    await flushPromises()
+    expect(view.get('[data-test="trial-claim"]').attributes('disabled')).toBeUndefined()
+  })
   it('waits for identity initialization and serializes explicit claims', async () => {
     let resolve!: (value: ReturnType<typeof status>) => void
     getStatus.mockReturnValueOnce(new Promise(yes => { resolve = yes }))
@@ -136,11 +159,10 @@ describe('onsite trial support', () => {
     await vi.advanceTimersByTimeAsync(60000)
     expect(getStatus).toHaveBeenCalledTimes(2)
   })
-  it('uses FAQ labels and sends at most eight prior entries without granting through chat', async () => {
+  it('sends at most eight prior entries without granting through chat', async () => {
     chat.mockResolvedValue({ reply: '<b>请点击领取</b>', mode: 'faq', suggest_claim: true })
     const view = render(); await flushPromises()
-    expect(view.text()).toContain('常见问题')
-    expect(view.text()).not.toContain('AI 客服')
+    expect(view.text()).toContain('AI 客服')
     for (let i = 0; i < 6; i++) {
       await view.get('[data-test="support-message"]').setValue(`问题${i}`)
       await view.get('[data-test="support-chat-form"]').trigger('submit'); await flushPromises()

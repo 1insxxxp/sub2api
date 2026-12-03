@@ -32,7 +32,7 @@ const trialStatus = ref<SupportStatus | null>(null)
 const hintVisible = ref(false)
 const hintReady = computed(() => tucked.value && visible.value && !!auth.user?.id)
 const hintText = computed(() => {
-  if (trialStatus.value?.application?.status === 'pending') return t('onsiteSupport.idlePending')
+  if (trialStatus.value?.application?.status === 'pending') return t(trialStatus.value.ai_enabled ? 'onsiteSupport.idlePending' : 'onsiteSupport.status.pending')
   if (trialStatus.value?.enabled && !trialStatus.value.application) return t('onsiteSupport.idleTrial')
   return t('onsiteSupport.idleHelp')
 })
@@ -95,12 +95,22 @@ async function showHint() {
     hintController = undefined
   }
   if (disposed || !hintReady.value) return
+  if (trialStatus.value && !trialStatus.value.ai_enabled && (trialStatus.value.application?.status !== 'pending' && (!trialStatus.value.enabled || trialStatus.value.application))) {
+    hideHint()
+    return
+  }
   hintVisible.value = true
   hintTimer = setTimeout(hideHint, 7000)
 }
 function acceptStatus(status: SupportStatus) {
+  const shouldFocus = status.ai_enabled && !trialStatus.value?.ai_enabled && open.value
   trialStatus.value = status
   statusUpdatedAt = Date.now()
+  if (shouldFocus) {
+    void nextTick().then(() => nextTick()).then(() => {
+      if (open.value && document.activeElement === windowElement.value) panel.value?.focusComposer()
+    })
+  }
 }
 watch([hintReady, () => auth.user?.id], ([ready]) => {
   stopHints()
@@ -180,7 +190,7 @@ onBeforeUnmount(() => {
         :inert="!open"
         tabindex="-1"
         class="support-window"
-        :class="{ 'support-window-compact': viewport.height < 480 }"
+        :class="{ 'support-window-compact': viewport.height < 480, 'support-window-trial-only': !trialStatus?.ai_enabled }"
         @keydown.esc="onEscape"
       >
         <header class="support-window-heading">
@@ -188,7 +198,7 @@ onBeforeUnmount(() => {
             <span class="support-window-avatar" aria-hidden="true">
               <SupportYolk motion="free" side="right" :pressed="false" />
             </span>
-            <h2 id="onsite-support-title">{{ t('onsiteSupport.title') }}</h2>
+            <h2 id="onsite-support-title">{{ t(trialStatus?.ai_enabled ? 'onsiteSupport.title' : 'onsiteSupport.trial') }}</h2>
           </div>
           <button
             data-test="support-close"
@@ -349,6 +359,11 @@ onBeforeUnmount(() => {
   outline: none;
   transform-origin: bottom right;
 }
+.support-window.support-window-trial-only {
+  --panel-height: min(15rem, calc(100% - 1rem));
+  height: auto;
+  max-height: var(--panel-height);
+}
 .floating-support[data-side="left"] .support-window { left: calc(var(--launcher-left) + var(--dock-size) + 6px); right: auto; width: min(24rem, calc(100% - var(--launcher-left) - var(--dock-size) - 6px)); }
 .support-window-heading {
   display: flex;
@@ -380,6 +395,10 @@ onBeforeUnmount(() => {
 }
 .floating-support.support-narrow[data-panel-below="true"] .support-window { top: calc(var(--launcher-top) + var(--dock-size) + 6px); bottom: auto; height: min(37rem, calc(100% - var(--launcher-top) - var(--dock-size) - 6px)); }
 .floating-support.support-narrow .support-window.support-window-compact, .floating-support .support-window.support-window-compact { top: 0; bottom: auto; height: 100%; z-index: 1; }
+.floating-support.support-narrow .support-window.support-window-trial-only, .floating-support .support-window.support-window-trial-only { height: auto; }
+.floating-support.support-narrow .support-window.support-window-trial-only { max-height: min(15rem, calc(var(--launcher-top) - 6px)); }
+.floating-support.support-narrow[data-panel-below="true"] .support-window.support-window-trial-only { max-height: min(15rem, calc(100% - var(--launcher-top) - var(--dock-size) - 6px)); }
+.floating-support.support-narrow .support-window.support-window-compact.support-window-trial-only { max-height: 100%; }
 .floating-support:has(.support-window-compact:not([inert])) .support-launcher { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .floating-support .support-launcher, .floating-support[data-motion="returning"] .support-launcher, .support-launcher :deep(.egg), .support-window-enter-active, .support-window-leave-active, .support-hint-enter-active, .support-hint-leave-active { transition: none; }
