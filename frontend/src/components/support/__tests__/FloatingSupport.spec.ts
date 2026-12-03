@@ -61,6 +61,17 @@ afterEach(() => {
 })
 
 describe('floating support', () => {
+  it('renders the soft yolk face with two eyes and rosy cheeks inside the accessible launcher', async () => {
+    const { view } = await render()
+    const button = view.get('[data-test="support-launcher"]')
+    expect(button.attributes('aria-label')).toBeTruthy()
+    expect(button.get('.mascot').attributes('aria-hidden')).toBe('true')
+    expect(button.findAll('.face > i')).toHaveLength(2)
+    expect(button.findAll('.cheek')).toHaveLength(2)
+    expect(button.find('.cheek-left').exists()).toBe(true)
+    expect(button.find('.cheek-right').exists()).toBe(true)
+  })
+
   it('uses the trial-only window and hint when AI is not configured', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     getStatus.mockResolvedValue({ ...status(), ai_enabled: false })
