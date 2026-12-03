@@ -5,6 +5,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -49,6 +50,8 @@ func TestAccountRiskAssociationSettings(t *testing.T) {
 			stored, err := ReadAccountRiskConfig(ctx, repo)
 			require.NoError(t, err)
 			require.Equal(t, cfg, stored)
+			require.Equal(t, strconv.Itoa(threshold), repo.values["account_risk_checkin_association_threshold_v2"])
+			require.Equal(t, strconv.Itoa(min(threshold, 3)), repo.values[associationThresholdKey])
 		}
 	}
 	for _, invalid := range []int{0, 101} {
@@ -58,6 +61,59 @@ func TestAccountRiskAssociationSettings(t *testing.T) {
 	repo.values[associationRequireBrowserKey] = "invalid"
 	_, err = ReadAccountRiskConfig(ctx, repo)
 	require.Error(t, err)
+}
+
+func TestAccountRiskAssociationThresholdCompatibility(t *testing.T) {
+	const canonicalKey = "account_risk_checkin_association_threshold_v2"
+	for _, tc := range []struct {
+		name    string
+		values  map[string]string
+		want    int
+		wantErr bool
+	}{
+		{name: "defaults", want: 6},
+		{name: "legacy fallback", values: map[string]string{associationThresholdKey: "2"}, want: 2},
+		{name: "canonical only", values: map[string]string{canonicalKey: "6"}, want: 6},
+		{name: "canonical wins", values: map[string]string{canonicalKey: "6", associationThresholdKey: "3"}, want: 6},
+		{name: "legacy writer cannot change canonical", values: map[string]string{canonicalKey: "6", associationThresholdKey: "1"}, want: 6},
+		{name: "obsolete malformed legacy ignored", values: map[string]string{canonicalKey: "6", associationThresholdKey: "invalid"}, want: 6},
+		{name: "malformed canonical fails closed", values: map[string]string{canonicalKey: "invalid", associationThresholdKey: "2"}, wantErr: true},
+		{name: "empty canonical fails closed", values: map[string]string{canonicalKey: "", associationThresholdKey: "2"}, wantErr: true},
+		{name: "zero canonical fails closed", values: map[string]string{canonicalKey: "0", associationThresholdKey: "2"}, wantErr: true},
+		{name: "out of range canonical fails closed", values: map[string]string{canonicalKey: "101", associationThresholdKey: "2"}, wantErr: true},
+		{name: "invalid legacy fallback", values: map[string]string{associationThresholdKey: "invalid"}, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			repo := newCheckinSettingRepoStub()
+			repo.values = tc.values
+			cfg, err := ReadAccountRiskConfig(ctx, repo)
+			if tc.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, tc.want, cfg.AssociationThreshold)
+			}
+
+			db, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+			rows := sqlmock.NewRows([]string{"key", "value"})
+			for key, value := range tc.values {
+				rows.AddRow(key, value)
+			}
+			mock.ExpectQuery(`SELECT key,value FROM settings WHERE key=ANY\(\$1::text\[\]\)`).
+				WithArgs(pq.Array(accountRiskConfigKeys())).WillReturnRows(rows).RowsWillBeClosed()
+			cfg, err = ReadAccountRiskConfigWithExecutor(ctx, db)
+			if tc.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, tc.want, cfg.AssociationThreshold)
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
 }
 
 func TestAccountRiskStrictModeOnlyAppliesToCheckin(t *testing.T) {

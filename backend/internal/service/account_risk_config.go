@@ -10,15 +10,17 @@ import (
 )
 
 const (
-	checkinModeKey               = "checkin_browser_risk_mode"
-	registrationModeKey          = "account_risk_registration_mode"
-	registrationIdentityLimitKey = "account_risk_registration_identity_limit_enabled"
-	windowMinutesKey             = "account_risk_window_minutes"
-	challengeCountKey            = "account_risk_challenge_count"
-	cooldownCountKey             = "account_risk_cooldown_count"
-	cooldownMinutesKey           = "account_risk_cooldown_minutes"
-	associationThresholdKey      = "account_risk_checkin_association_threshold"
-	associationRequireBrowserKey = "account_risk_checkin_association_require_browser"
+	checkinModeKey                = "checkin_browser_risk_mode"
+	registrationModeKey           = "account_risk_registration_mode"
+	registrationIdentityLimitKey  = "account_risk_registration_identity_limit_enabled"
+	windowMinutesKey              = "account_risk_window_minutes"
+	challengeCountKey             = "account_risk_challenge_count"
+	cooldownCountKey              = "account_risk_cooldown_count"
+	cooldownMinutesKey            = "account_risk_cooldown_minutes"
+	associationThresholdKey       = "account_risk_checkin_association_threshold"
+	associationThresholdV2Key     = "account_risk_checkin_association_threshold_v2"
+	associationRequireBrowserKey  = "account_risk_checkin_association_require_browser"
+	legacyAssociationThresholdMax = 3
 )
 
 type AccountRiskConfig struct {
@@ -50,7 +52,7 @@ func defaultAccountRiskConfig() AccountRiskConfig {
 }
 
 func accountRiskConfigKeys() []string {
-	return []string{checkinModeKey, registrationModeKey, registrationIdentityLimitKey, windowMinutesKey, challengeCountKey, cooldownCountKey, cooldownMinutesKey, associationThresholdKey, associationRequireBrowserKey}
+	return []string{checkinModeKey, registrationModeKey, registrationIdentityLimitKey, windowMinutesKey, challengeCountKey, cooldownCountKey, cooldownMinutesKey, associationThresholdKey, associationThresholdV2Key, associationRequireBrowserKey}
 }
 
 func ReadAccountRiskConfig(ctx context.Context, repo SettingRepository) (AccountRiskConfig, error) {
@@ -106,7 +108,12 @@ func parseAccountRiskConfig(values map[string]string) (AccountRiskConfig, error)
 			return cfg, fmt.Errorf("read %s: %w", associationRequireBrowserKey, err)
 		}
 	}
-	for key, field := range map[string]*int{windowMinutesKey: &cfg.WindowMinutes, challengeCountKey: &cfg.ChallengeCount, cooldownCountKey: &cfg.CooldownCount, cooldownMinutesKey: &cfg.CooldownMinutes, associationThresholdKey: &cfg.AssociationThreshold} {
+	// The versioned indicator threshold takes precedence over the legacy category mirror.
+	thresholdKey := associationThresholdKey
+	if _, ok := values[associationThresholdV2Key]; ok {
+		thresholdKey = associationThresholdV2Key
+	}
+	for key, field := range map[string]*int{windowMinutesKey: &cfg.WindowMinutes, challengeCountKey: &cfg.ChallengeCount, cooldownCountKey: &cfg.CooldownCount, cooldownMinutesKey: &cfg.CooldownMinutes, thresholdKey: &cfg.AssociationThreshold} {
 		if v, ok := values[key]; ok {
 			n, err := strconv.Atoi(v)
 			if err != nil {
@@ -134,7 +141,9 @@ func (s *CheckinService) UpdateAccountRiskConfig(ctx context.Context, cfg Accoun
 		challengeCountKey:            strconv.Itoa(cfg.ChallengeCount),
 		cooldownCountKey:             strconv.Itoa(cfg.CooldownCount),
 		cooldownMinutesKey:           strconv.Itoa(cfg.CooldownMinutes),
-		associationThresholdKey:      strconv.Itoa(cfg.AssociationThreshold),
+		// Serving and rolled-back instances still validate the legacy key against 1..3.
+		associationThresholdKey:      strconv.Itoa(min(cfg.AssociationThreshold, legacyAssociationThresholdMax)),
+		associationThresholdV2Key:    strconv.Itoa(cfg.AssociationThreshold),
 		associationRequireBrowserKey: strconv.FormatBool(cfg.AssociationRequireBrowser),
 	})
 }
