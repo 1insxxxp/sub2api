@@ -348,6 +348,39 @@ INSERT INTO ops_error_logs (group_id, api_key_id, request_id, client_request_id,
 	require.WithinDuration(t, end.Add(-time.Millisecond), rows[0].Recent[2].At, 0)
 }
 
+func TestModelStatusPostgresCorrelatesStoredAliasesAcrossWindowStart(t *testing.T) {
+	db := modelStatusTestPostgres(t)
+	end := time.Date(2026, 9, 6, 12, 0, 0, 0, time.UTC)
+	_, err := db.Exec(`
+CREATE UNIQUE INDEX test_usage_identity ON usage_logs (request_id, api_key_id);
+INSERT INTO groups (id, platform, status, is_exclusive) VALUES (1,'openai','active',false);
+INSERT INTO usage_logs (group_id, api_key_id, request_id, requested_model, created_at, output_tokens) VALUES
+ (1,1,' client:shared ','shared','2026-09-06 11:00:00Z',5),
+ (1,1,'client:shared','shared','2026-09-05 12:29:59Z',5),
+ (1,2,'client:shared','shared','2026-09-06 11:00:00Z',5),
+ (1,1,'alias','shared','2026-09-06 11:00:00Z',5),
+ (1,1,'local:alias','shared','2026-09-05 12:29:59Z',5),
+ (1,1,'local:legacy','shared','2026-09-06 11:00:00Z',5),
+ (1,1,'legacy','shared','2026-09-05 12:29:59Z',5),
+ (1,1,'client:alias','shared','2026-09-06 11:00:00Z',5);
+INSERT INTO usage_response_outcomes (usage_log_id,http_status,disconnect_source)
+ SELECT id,200,'client' FROM usage_logs WHERE created_at < TIMESTAMPTZ '2026-09-05 12:30:00Z';
+INSERT INTO ops_error_logs (group_id, api_key_id, request_id, client_request_id, requested_model, created_at, status_code) VALUES
+ (1,1,'server-id','shared','shared','2026-09-06 11:01:00Z',502),
+ (1,1,'alias','','shared','2026-09-06 11:01:00Z',502),
+ (1,1,'legacy','','shared','2026-09-06 11:01:00Z',502);
+`)
+	require.NoError(t, err)
+	rows, err := NewModelStatusRepository(db).Aggregate(context.Background(), end,
+		[]service.ModelStatusScope{{GroupID: 1, Platform: "openai", Model: "shared"}})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Equal(t, int64(5), rows[0].Metrics.Total)
+	require.Equal(t, int64(2), rows[0].Metrics.Success)
+	require.Equal(t, int64(3), rows[0].Metrics.Unknown)
+	require.Zero(t, rows[0].Metrics.Failure)
+}
+
 func TestModelStatusPostgresUses24HourWindow(t *testing.T) {
 	db := modelStatusTestPostgres(t)
 	end := time.Date(2026, 9, 6, 12, 0, 0, 0, time.UTC)
@@ -519,6 +552,90 @@ CREATE INDEX test_error_client_identity ON ops_error_logs (client_request_id);
 	inspect(plan)
 	require.True(t, used["idx_usage_logs_model_status_recent"])
 	require.True(t, used["idx_ops_error_logs_model_status_recent"])
+}
+
+func TestModelStatusPostgresResolvesRequestCandidatesOnceForLargeCatalog(t *testing.T) {
+	db := modelStatusTestPostgres(t)
+	_, err := db.Exec(`
+INSERT INTO groups (id, platform, status, is_exclusive)
+ SELECT n,'openai',CASE WHEN n <= 32 THEN 'active' ELSE 'disabled' END,false
+ FROM generate_series(1,3200) n;
+INSERT INTO usage_logs (group_id, api_key_id, request_id, requested_model, created_at, output_tokens)
+ SELECT (n-1)%32+1,1,'local:request-' || n || '-' || attempt,'model-' || n,
+ TIMESTAMPTZ '2026-09-06 11:00:00Z' + attempt * INTERVAL '1 second',5
+ FROM generate_series(1,395) n CROSS JOIN generate_series(1,10) attempt;
+INSERT INTO ops_error_logs (group_id, api_key_id, request_id, requested_model, created_at, status_code)
+ SELECT (n-1)%32+1,1,'request-' || n || '-1','model-' || n,'2026-09-06 11:30:00Z',502
+ FROM generate_series(1,395) n;
+CREATE UNIQUE INDEX test_usage_identity ON usage_logs (request_id, api_key_id);
+CREATE INDEX test_error_identity ON ops_error_logs (request_id);
+CREATE INDEX test_error_client_identity ON ops_error_logs (client_request_id);
+ANALYZE groups;
+ANALYZE usage_logs;
+ANALYZE ops_error_logs;
+`)
+	require.NoError(t, err)
+	migration, err := os.ReadFile("../../migrations/241_add_model_status_recent_indexes_notx.sql")
+	require.NoError(t, err)
+	_, err = db.Exec(strings.ReplaceAll(string(migration), "CONCURRENTLY ", ""))
+	require.NoError(t, err)
+	scopes := make([]service.ModelStatusScope, 395)
+	for i := range scopes {
+		scopes[i] = service.ModelStatusScope{GroupID: int64(i%32 + 1), Platform: "openai", Model: fmt.Sprintf("model-%d", i+1)}
+	}
+	scopeJSON, err := json.Marshal(scopes)
+	require.NoError(t, err)
+	end := time.Date(2026, 9, 6, 12, 0, 0, 0, time.UTC)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	// Request correlation must be evaluated once even without optional planner materialization.
+	_, err = db.ExecContext(ctx, "SET enable_material = off")
+	require.NoError(t, err)
+	var raw []byte
+	err = db.QueryRowContext(ctx, "EXPLAIN (ANALYZE, FORMAT JSON) "+modelStatusAggregateSQL,
+		string(scopeJSON), end, modelStatusWindowStart(end), service.ModelStatusRecentLimit).Scan(&raw)
+	require.NoError(t, err)
+	var plans []struct {
+		Plan          map[string]any
+		ExecutionTime float64 `json:"Execution Time"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &plans))
+	require.Len(t, plans, 1)
+	t.Logf("395 model scopes aggregated in %.2f ms", plans[0].ExecutionTime)
+	resolved := map[string]bool{}
+	var inspect func(map[string]any)
+	inspect = func(node map[string]any) {
+		if name, ok := node["Subplan Name"].(string); ok {
+			resolved[name] = true
+			if name == "CTE usage_lookup_keys" {
+				require.Equal(t, float64(3950), node["Actual Rows"],
+					"only missing stored keys need a lookup, known usage rows are already unique by request and API key")
+			}
+			if name == "CTE usage_ids" || name == "CTE error_ids" || name == "CTE usage_evidence" || name == "CTE error_evidence" {
+				require.Equal(t, float64(1), node["Actual Loops"],
+					"request identity and evidence lookups must execute once for the entire catalog")
+			}
+		}
+		if children, ok := node["Plans"].([]any); ok {
+			for _, child := range children {
+				inspect(child.(map[string]any))
+			}
+		}
+	}
+	inspect(plans[0].Plan)
+	require.True(t, resolved["CTE usage_lookup_keys"], "skip indexed lookups for usage rows already read in the window")
+	require.True(t, resolved["CTE usage_ids"], "usage identity lookup needs a one-time materialization boundary")
+	require.True(t, resolved["CTE error_ids"], "error identity lookup needs a one-time materialization boundary")
+	require.True(t, resolved["CTE usage_evidence"], "usage evidence must be collected before applying model scopes")
+	require.True(t, resolved["CTE error_evidence"], "error evidence must be collected before applying model scopes")
+	rows, err := NewModelStatusRepository(db).Aggregate(ctx, end, scopes)
+	require.NoError(t, err)
+	require.Len(t, rows, len(scopes))
+	for _, row := range rows {
+		require.Equal(t, int64(10), row.Metrics.Total)
+		require.Equal(t, int64(9), row.Metrics.Success)
+		require.Equal(t, int64(1), row.Metrics.Failure)
+	}
 }
 
 func modelStatusTestPostgres(t *testing.T) *sql.DB {
