@@ -3,9 +3,11 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -412,6 +414,54 @@ func TestModelStatusFailedColdRefreshBacksOff(t *testing.T) {
 		require.Nil(t, report)
 	}
 	require.Equal(t, int64(1), repo.calls.Load(), "polling during a failure must not rerun aggregation")
+}
+
+type modelStatusLogBuffer struct {
+	mu     sync.Mutex
+	buffer bytes.Buffer
+}
+
+func (b *modelStatusLogBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buffer.Write(p)
+}
+
+func (b *modelStatusLogBuffer) snapshot() []byte {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return bytes.Clone(b.buffer.Bytes())
+}
+
+func TestModelStatusFailedRefreshLogsStaleSnapshotAge(t *testing.T) {
+	var logs modelStatusLogBuffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	groups, accounts := modelStatusFixtures()
+	repo := &modelStatusRepoStub{err: context.DeadlineExceeded}
+	svc := NewModelStatusService(repo, groups, accounts, nil)
+	staleAt := time.Now().Add(-2 * time.Hour).UTC()
+	stale := &ModelStatusReport{GeneratedAt: staleAt}
+	svc.rememberReport(stale)
+	_, err := svc.refreshReport(context.Background(), groups.groups)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.Same(t, stale, svc.loadStale())
+	var entry map[string]any
+	for _, line := range bytes.Split(bytes.TrimSpace(logs.snapshot()), []byte("\n")) {
+		var candidate map[string]any
+		require.NoError(t, json.Unmarshal(line, &candidate))
+		if candidate["msg"] == "refresh model status snapshot failed" && candidate["snapshot_generated_at"] == staleAt.Format(time.RFC3339Nano) {
+			entry = candidate
+			break
+		}
+	}
+	require.NotNil(t, entry, "refresh failure must log the retained snapshot age")
+	require.Equal(t, "WARN", entry["level"])
+	require.Equal(t, "refresh model status snapshot failed", entry["msg"])
+	require.Contains(t, entry["error"], "context deadline exceeded")
+	require.Equal(t, staleAt.Format(time.RFC3339Nano), entry["snapshot_generated_at"])
+	require.GreaterOrEqual(t, entry["snapshot_age_seconds"].(float64), float64(7200))
 }
 
 type modelStatusSharedReportStub struct {

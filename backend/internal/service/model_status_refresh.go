@@ -101,6 +101,12 @@ func (s *ModelStatusService) refreshReport(ctx context.Context, groups []Group) 
 		report = nil
 		cooldown = modelStatusFailureCooldown
 		s.delayModelStatusRefresh(err, cooldown)
+		attrs := []any{"error", err}
+		if stale := s.loadStale(); stale != nil {
+			attrs = append(attrs, "snapshot_generated_at", stale.GeneratedAt,
+				"snapshot_age_seconds", time.Since(stale.GeneratedAt).Seconds())
+		}
+		slog.Warn("refresh model status snapshot failed", attrs...)
 	} else {
 		s.rememberReport(report)
 	}

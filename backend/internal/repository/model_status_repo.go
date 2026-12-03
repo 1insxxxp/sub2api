@@ -93,6 +93,8 @@ func modelStatusWindowStart(end time.Time) time.Time {
 // The query reads the complete 24-hour evidence window for a bounded scope
 // batch. Recent request previews are limited during aggregation, while metrics
 // and buckets retain the complete window.
+// Materialize correlated IDs and evidence before joining public scopes so an
+// underestimated catalog cannot repeat indexed lookups for each model.
 const modelStatusAggregateSQL = `
 WITH scope AS MATERIALIZED (
   SELECT DISTINCT s.group_id, s.platform, s.model
@@ -100,7 +102,8 @@ WITH scope AS MATERIALIZED (
   JOIN groups g ON g.id = s.group_id AND g.platform = s.platform
   WHERE g.status = 'active' AND NOT g.is_exclusive AND g.deleted_at IS NULL
 ), usage_candidates AS MATERIALIZED (
-  SELECT scope.*, ul.id, ul.api_key_id, TRIM(ul.request_id) AS request_id, ul.created_at
+  SELECT scope.*, ul.id, ul.api_key_id, TRIM(ul.request_id) AS request_id,
+    ul.request_id AS stored_request_id, ul.created_at
   FROM scope CROSS JOIN LATERAL (
     SELECT ul.id, ul.api_key_id, ul.request_id, ul.created_at
     FROM usage_logs ul
@@ -131,23 +134,34 @@ WITH scope AS MATERIALIZED (
   SELECT api_key_id, CASE WHEN NULLIF(client_request_id, '') IS NOT NULL THEN 'client' ELSE 'local' END,
     COALESCE(NULLIF(client_request_id, ''), request_id)
   FROM error_candidates WHERE api_key_id > 0 AND COALESCE(NULLIF(client_request_id, ''), NULLIF(request_id, '')) IS NOT NULL
-), usage_ids AS (
+), usage_lookup_keys AS MATERIALIZED (
+  -- Migration 027 makes each stored request/API key unique. Reuse known IDs
+  -- and look up only missing raw keys, retaining legacy and padded aliases.
+  SELECT api_key_id, namespace || ':' || request_id AS request_id FROM request_candidates
+  UNION
+  SELECT api_key_id, request_id FROM request_candidates WHERE namespace = 'local'
+  EXCEPT
+  SELECT api_key_id, stored_request_id FROM usage_candidates
+), usage_ids AS MATERIALIZED (
   SELECT id FROM usage_candidates
   UNION
-  SELECT ul.id FROM request_candidates candidate JOIN usage_logs ul
-    ON ul.api_key_id = candidate.api_key_id
-    AND (ul.request_id = candidate.namespace || ':' || candidate.request_id
-      OR (candidate.namespace = 'local' AND ul.request_id = candidate.request_id))
-), error_ids AS (
+  SELECT ul.id FROM usage_lookup_keys candidate JOIN usage_logs ul
+    ON ul.api_key_id = candidate.api_key_id AND ul.request_id = candidate.request_id
+), error_ids AS MATERIALIZED (
   SELECT id FROM error_candidates
   UNION
   SELECT e.id FROM request_candidates candidate JOIN ops_error_logs e
-    ON e.api_key_id = candidate.api_key_id
-    AND ((candidate.namespace = 'client' AND e.client_request_id = candidate.request_id)
-      OR (candidate.namespace = 'local' AND NULLIF(e.client_request_id, '') IS NULL AND e.request_id = candidate.request_id))
-  WHERE NOT e.is_count_tokens AND (e.status_code >= 400 OR e.error_type = 'cyber_policy')
-), usage_evidence AS (
-  SELECT ul.id, ul.group_id, scope.platform, scope.model,
+    ON e.api_key_id = candidate.api_key_id AND e.client_request_id = candidate.request_id
+  WHERE candidate.namespace = 'client'
+    AND NOT e.is_count_tokens AND (e.status_code >= 400 OR e.error_type = 'cyber_policy')
+  UNION
+  SELECT e.id FROM request_candidates candidate JOIN ops_error_logs e
+    ON e.api_key_id = candidate.api_key_id AND e.request_id = candidate.request_id
+  WHERE candidate.namespace = 'local' AND NULLIF(e.client_request_id, '') IS NULL
+    AND NOT e.is_count_tokens AND (e.status_code >= 400 OR e.error_type = 'cyber_policy')
+), usage_evidence AS MATERIALIZED (
+  SELECT ul.id, ul.group_id,
+    COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), ''), 'unknown') AS model,
     CASE WHEN NULLIF(TRIM(ul.request_id), '') IS NOT NULL AND ul.api_key_id > 0
       THEN 'request:' || ul.api_key_id::text || ':' ||
         CASE WHEN TRIM(ul.request_id) LIKE 'local:%' OR TRIM(ul.request_id) LIKE 'client:%'
@@ -192,12 +206,11 @@ WITH scope AS MATERIALIZED (
     CASE WHEN ul.duration_ms >= 0 THEN ul.duration_ms END AS duration_ms
   FROM usage_logs ul
   JOIN usage_ids ON usage_ids.id = ul.id
-  JOIN scope ON scope.group_id = ul.group_id
-    AND scope.model = COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), ''), 'unknown')
   LEFT JOIN usage_response_outcomes outcome ON outcome.usage_log_id = ul.id AND outcome.collector_version > 0
   LEFT JOIN empty_response_claims claim ON claim.usage_log_id = ul.id
-), error_evidence AS (
-  SELECT e.id, e.group_id, scope.platform, scope.model,
+), error_evidence AS MATERIALIZED (
+  SELECT e.id, e.group_id,
+    COALESCE(NULLIF(TRIM(e.requested_model), ''), NULLIF(TRIM(e.model), ''), 'unknown') AS model,
     CASE WHEN e.api_key_id > 0 AND NULLIF(TRIM(e.client_request_id), '') IS NOT NULL
       THEN 'request:' || e.api_key_id::text || ':client:' || TRIM(e.client_request_id)
       WHEN e.api_key_id > 0 AND NULLIF(TRIM(e.request_id), '') IS NOT NULL
@@ -230,12 +243,14 @@ WITH scope AS MATERIALIZED (
     CASE WHEN e.duration_ms >= 0 THEN e.duration_ms END AS duration_ms
   FROM ops_error_logs e
   JOIN error_ids ON error_ids.id = e.id
-  JOIN scope ON scope.group_id = e.group_id
-    AND scope.model = COALESCE(NULLIF(TRIM(e.requested_model), ''), NULLIF(TRIM(e.model), ''), 'unknown')
 ), evidence AS (
-  SELECT * FROM usage_evidence
-  UNION ALL
-  SELECT * FROM error_evidence
+  SELECT e.*, scope.platform
+  FROM (
+    SELECT * FROM usage_evidence
+    UNION ALL
+    SELECT * FROM error_evidence
+  ) e
+  JOIN scope ON scope.group_id = e.group_id AND scope.model = e.model
 ), timed AS (
   SELECT *, MAX(created_at) FILTER (WHERE source_rank = 2) OVER (PARTITION BY group_id, platform, model, identity) AS terminal_at
   FROM evidence
