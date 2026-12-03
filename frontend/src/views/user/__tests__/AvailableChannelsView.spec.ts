@@ -1,5 +1,5 @@
-import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AvailableChannelsView from '@/views/user/AvailableChannelsView.vue'
 import Select from '@/components/common/Select.vue'
 
@@ -18,6 +18,8 @@ vi.mock('vue-i18n', async (importOriginal) => ({ ...(await importOriginal<typeof
 
 const channel = (name = 'Alpha', platform = 'openai', model = 'gpt-test', priced = true) => ({ name, description: 'test', platforms: [{ platform, groups: [{ id: name === 'Alpha' ? 1 : 2, name: 'public', platform, subscription_type: 'standard', rate_multiplier: 1, peak_rate_enabled: false, peak_start: '', peak_end: '', peak_rate_multiplier: 1, is_exclusive: false, supported_models: [{ name: model, platform, pricing: priced ? { billing_mode: 'token', input_price: 1, output_price: 2, cache_write_price: null, cache_read_price: null, image_input_price: null, image_output_price: null, per_request_price: null, intervals: [] } : null }] }], supported_models: [] }] })
 const stubs = { AppLayout: { template: '<div><slot /></div>' }, TablePageLayout: { template: '<div><slot name="filters"/><slot name="table"/></div>' }, Icon: { template: '<span />' }, AvailableChannelModelPrice: { template: '<div />' } }
+
+enableAutoUnmount(afterEach)
 
 describe('AvailableChannelsView integration', () => {
   beforeEach(() => {
@@ -74,5 +76,35 @@ describe('AvailableChannelsView integration', () => {
   it('keeps old content while refreshing and distinguishes empty states', async () => { let resolve!: (v: unknown) => void; api.channels.mockResolvedValueOnce([channel(), channel('Beta', 'gemini', 'gemini-test', false)]).mockReturnValueOnce(new Promise(r => { resolve = r })); const w = mount(AvailableChannelsView, { global: { stubs } }); await flushPromises(); const picker = w.get('[data-testid="channel-picker-trigger"]'); expect(picker.text()).toContain('Alpha'); expect(w.find('[data-testid="channel-nav-item"]').attributes('aria-selected')).toBe('true'); await w.get('[data-testid="channel-search"]').setValue('does-not-exist'); expect(w.find('[data-testid="catalog-empty"]').text()).toContain('noMatchingResults'); await w.get('[data-testid="channel-search"]').setValue(''); await w.get('[data-testid="channel-refresh"]').trigger('click'); expect(w.find('[data-testid="refreshing-indicator"]').exists()).toBe(true); expect(w.text()).toContain('gpt-test'); resolve([]); await flushPromises(); expect(w.find('[data-testid="catalog-empty"]').text()).toContain('noChannels') })
   it('shows rate fallback warning', async () => { api.channels.mockResolvedValue([channel()]); api.rates.mockRejectedValue(new Error('offline')); const w = mount(AvailableChannelsView, { global: { stubs } }); await flushPromises(); expect(w.find('[data-testid="rate-fallback-warning"]').exists()).toBe(true) })
   it('falls back to the first remaining channel after refresh removes the selection', async () => { api.channels.mockResolvedValueOnce([channel(), channel('Beta', 'gemini', 'gemini-test', true)]).mockResolvedValueOnce([channel()]); const w = mount(AvailableChannelsView, { global: { stubs } }); await flushPromises(); await w.findAll('[data-testid="channel-nav-item"]')[1].trigger('click'); expect(w.findAll('[data-testid="channel-nav-item"]')[1].attributes('aria-selected')).toBe('true'); expect(w.get('[data-testid="available-model-list"]').text()).toContain('gemini-test'); await w.get('[data-testid="channel-refresh"]').trigger('click'); await flushPromises(); expect(w.findAll('[data-testid="channel-nav-item"]')).toHaveLength(1); expect(w.get('[data-testid="channel-nav-item"]').attributes('aria-selected')).toBe('true'); expect(w.get('[data-testid="channel-detail-name"]').text()).toContain('Alpha'); expect(w.get('[data-testid="available-model-list"]').text()).toContain('gpt-test'); expect(w.get('[data-testid="available-model-list"]').text()).not.toContain('gemini-test') })
-  it('opens the mobile picker and switches the model list', async () => { api.channels.mockResolvedValue([channel(), channel('Beta', 'gemini', 'gemini-test', true)]); const w = mount(AvailableChannelsView, { global: { stubs } }); await flushPromises(); await w.get('[data-testid="channel-picker-trigger"]').trigger('click'); const dialog = document.body.querySelector<HTMLElement>('[data-testid="channel-picker-dialog"]')!; expect(dialog).not.toBeNull(); expect(dialog.getAttribute('aria-modal')).toBe('true'); const options = dialog.querySelectorAll<HTMLButtonElement>('[data-testid="channel-picker-option"]'); expect(options).toHaveLength(2); options[1].click(); await flushPromises(); expect(document.body.querySelector('[data-testid="channel-picker-dialog"]')).toBeNull(); expect(w.get('[data-testid="channel-picker-trigger"]').text()).toContain('Beta'); expect(w.get('[data-testid="available-model-list"]').text()).toContain('gemini-test'); expect(w.get('[data-testid="available-model-list"]').text()).not.toContain('gpt-test') })
+  it('opens the mobile picker and switches the model list', async () => {
+    api.channels.mockResolvedValue([channel(), channel('Beta', 'gemini', 'gemini-test', true)])
+    const previousOverflow = document.body.style.overflow
+    const w = mount(AvailableChannelsView, { attachTo: document.body, global: { stubs } })
+    await flushPromises()
+
+    const trigger = w.get('[data-testid="channel-picker-trigger"]')
+    await trigger.trigger('click')
+    const dialog = document.body.querySelector<HTMLElement>('[data-testid="channel-picker-dialog"]')!
+    expect(dialog).not.toBeNull()
+    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.activeElement).toBe(dialog.querySelector('[data-testid="channel-picker-search"]'))
+
+    const options = dialog.querySelectorAll<HTMLButtonElement>('[data-testid="channel-picker-option"]')
+    expect(options).toHaveLength(2)
+    options[1].click()
+    await flushPromises()
+
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(trigger.text()).toContain('Beta')
+    expect(w.findAll('[data-testid="channel-nav-item"]')[1].attributes('aria-selected')).toBe('true')
+    expect(w.get('[data-testid="available-model-list"]').text()).toContain('gemini-test')
+    expect(w.get('[data-testid="available-model-list"]').text()).not.toContain('gpt-test')
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('[data-testid="channel-picker-dialog"]')).toBeNull()
+    })
+    expect(document.activeElement).toBe(trigger.element)
+    expect(document.body.style.overflow).toBe(previousOverflow)
+  })
 })

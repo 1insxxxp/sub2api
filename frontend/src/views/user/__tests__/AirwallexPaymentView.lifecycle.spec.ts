@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
 import AirwallexPaymentView from '../AirwallexPaymentView.vue'
-import { PAYMENT_RECOVERY_STORAGE_KEY } from '@/components/payment/paymentFlow'
+import { getPaymentRecoveryStorageKey } from '@/components/payment/paymentFlow'
+
+const PAYMENT_RECOVERY_USER_KEY = getPaymentRecoveryStorageKey(9)
 
 const mocks = vi.hoisted(() => ({ init: vi.fn(), redirectToCheckout: vi.fn() }))
 vi.mock('@airwallex/components-sdk', () => ({ init: mocks.init }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 9 } }) }))
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),
   useI18n: () => ({ t: (key: string) => key, locale: { value: 'zh-CN' } })
@@ -15,7 +18,7 @@ afterEach(() => window.localStorage.clear())
 
 beforeEach(() => {
   vi.resetAllMocks()
-  window.localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify({
+  window.localStorage.setItem(PAYMENT_RECOVERY_USER_KEY, JSON.stringify({
     orderId: 101, amount: 88, qrCode: '', expiresAt: '2099-01-01T00:10:00.000Z',
     paymentType: 'airwallex', payUrl: '/payment/airwallex', outTradeNo: 'sub2_awx_101',
     clientSecret: 'awx_client_secret', intentId: 'int_awx_101', currency: 'CNY',
