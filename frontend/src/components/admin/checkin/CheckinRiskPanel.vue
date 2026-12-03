@@ -17,8 +17,20 @@
         <form class="flex flex-wrap items-end gap-3" @submit.prevent="applyFilters">
           <label class="min-w-40 flex-1">
             <span class="input-label">{{ tr('email') }}</span>
-            <Select v-if="tab === 'whitelist'" :model-value="draft.search" :options="userOptions(draft.search)" @update:model-value="draft.search = String($event ?? '')" remote clearable :loading="usersLoading" :aria-label="tr('email')" @search="searchWhitelistUsers" />
-            <input v-else v-model.trim="draft.search" type="search" class="input" />
+            <Select
+              :key="tab"
+              data-test="risk-user-search"
+              :model-value="draft.search"
+              :options="userOptions(draft.search)"
+              remote clearable creatable
+              :creatable-prefix="t('admin.users.fuzzySearch')"
+              :placeholder="t('admin.usage.searchUserPlaceholder')"
+              :search-placeholder="t('admin.usage.searchUserPlaceholder')"
+              :loading="usersLoading"
+              :aria-label="tr('email')"
+              @update:model-value="updateUserFilter"
+              @search="searchRiskUsers"
+            />
           </label>
           <label v-if="tab === 'reviews' || tab === 'associations'" class="min-w-32">
             <span class="input-label">{{ tr('status') }}</span>
@@ -140,7 +152,7 @@
         </label>
         <label v-else class="block">
           <span class="input-label">{{ tr('email') }}</span>
-          <Select v-if="action.label === 'addWhitelist'" :model-value="action.email" :options="userOptions(action.email)" @update:model-value="action.email = String($event ?? '')" remote clearable :loading="usersLoading" :disabled="saving" :aria-label="tr('email')" @search="searchWhitelistUsers" />
+          <Select v-if="action.label === 'addWhitelist'" :model-value="action.email" :options="userOptions(action.email)" @update:model-value="action.email = String($event ?? '')" remote clearable :loading="usersLoading" :disabled="saving" :aria-label="tr('email')" @search="searchRiskUsers" />
           <input v-else v-model.trim="action.email" required type="email" :readonly="action.label !== 'addIdentity'" :disabled="saving" class="input" />
         </label>
         <label v-if="action.label === 'addIdentity'" class="block">
@@ -214,7 +226,15 @@ function userOptions(email: string) {
   if (email && !options.some(option => option.value === email)) options.unshift({ value: email, label: email })
   return options
 }
-async function searchWhitelistUsers(keyword: string) {
+function updateUserFilter(value: string | number | boolean | null) {
+  draft.value.search = String(value ?? '').trim()
+  if (!draft.value.search) {
+    userSearchGeneration++
+    users.value = []
+    usersLoading.value = false
+  }
+}
+async function searchRiskUsers(keyword: string) {
   const serial = ++userSearchGeneration
   users.value = []
   usersLoading.value = false

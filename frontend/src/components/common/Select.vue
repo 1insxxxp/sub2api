@@ -349,12 +349,12 @@ const filteredOptions = computed(() => {
       if (opt.description && String(opt.description).toLowerCase().includes(query)) return true
       return false
     })
-    // In creatable mode, always prepend a fuzzy search option
-    if (props.creatable && searchQuery.value.trim()) {
-      const trimmed = searchQuery.value.trim()
-      const prefix = props.creatablePrefix || t('common.search')
-      opts = [{ [props.valueKey]: trimmed, [props.labelKey]: `${prefix} "${trimmed}"`, _creatable: true }, ...opts]
-    }
+  }
+  // Keep keyword filtering available alongside local or remote suggestions.
+  const trimmed = searchQuery.value.trim()
+  if (isSearchable.value && props.creatable && trimmed && !opts.some(opt => getOptionValue(opt) === trimmed)) {
+    const prefix = props.creatablePrefix || t('common.search')
+    opts = [{ [props.valueKey]: trimmed, [props.labelKey]: `${prefix} "${trimmed}"`, _creatable: true }, ...opts]
   }
   return opts
 })
