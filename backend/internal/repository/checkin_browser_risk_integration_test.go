@@ -20,7 +20,14 @@ func TestConcurrentCheckinBrowserClaimsAndApprovedRetry(t *testing.T) {
 	repo := NewSettingRepository(integrationEntClient)
 	svc := service.NewCheckinService(integrationEntClient, nil, nil)
 	svc.SetSettingRepository(repo)
-	values := map[string]string{"checkin_browser_risk_mode": "enforce", service.SettingKeyCheckinMinTotalUsageUSD: "0", service.SettingKeyCheckinMinTotalRechargeUSD: "0", service.SettingKeyCheckinEnabled: "true", service.SettingKeyCheckinMinDailyUsageCount: "0"}
+	values := map[string]string{
+		"checkin_browser_risk_mode":                  "enforce",
+		"account_risk_checkin_association_threshold": "1",
+		service.SettingKeyCheckinMinTotalUsageUSD:    "0",
+		service.SettingKeyCheckinMinTotalRechargeUSD: "0",
+		service.SettingKeyCheckinEnabled:             "true",
+		service.SettingKeyCheckinMinDailyUsageCount:  "0",
+	}
 	keys := make([]string, 0, len(values))
 	for k := range values {
 		keys = append(keys, k)
