@@ -39,6 +39,15 @@ beforeEach(() => {
 afterEach(() => { views.splice(0).forEach(view => view.unmount()); vi.useRealTimers() })
 
 describe('onsite trial support', () => {
+  it('scrolls trial information and messages together while keeping the composer outside', async () => {
+    const view = render()
+    await flushPromises()
+    const scrollArea = view.get('.support-scroll')
+    expect(scrollArea.find('.trial-section').exists()).toBe(true)
+    expect(scrollArea.find('[role="log"]').exists()).toBe(true)
+    expect(scrollArea.find('[data-test="support-chat-form"]').exists()).toBe(false)
+    expect(view.get('[data-test="support-chat-form"]').element.parentElement).toBe(view.element)
+  })
   it('shows only the trial flow when AI is not configured', async () => {
     getStatus.mockResolvedValue({ ...status(), ai_enabled: false })
     claimTrial.mockResolvedValue({ ...status(), ai_enabled: false, application: application() })
@@ -220,9 +229,27 @@ describe('onsite trial support', () => {
     await view.get('[data-test="support-chat-form"]').trigger('submit')
     await flushPromises()
     expect(claimTrial).not.toHaveBeenCalled()
+    const scrollArea = view.get('.support-scroll').element as HTMLElement
+    scrollArea.scrollTop = 500
     await view.get('[data-test="chat-trial-claim"]').trigger('click')
     await flushPromises()
     expect(claimTrial).toHaveBeenCalledTimes(1)
     expect(view.text()).toContain('等待人工审核')
+    expect(scrollArea.scrollTop).toBe(0)
+  })
+  it('reveals a failed claim and its retry action above a long conversation', async () => {
+    chat.mockResolvedValue({ reply: '可以领取试吃', mode: 'faq', suggest_claim: true })
+    claimTrial.mockRejectedValue(new Error('offline'))
+    const view = render()
+    await flushPromises()
+    await view.get('[data-test="support-message"]').setValue('如何领取？')
+    await view.get('[data-test="support-chat-form"]').trigger('submit')
+    await flushPromises()
+    const scrollArea = view.get('.support-scroll').element as HTMLElement
+    scrollArea.scrollTop = 500
+    await view.get('[data-test="chat-trial-claim"]').trigger('click')
+    await flushPromises()
+    expect(view.find('.support-retry').exists()).toBe(true)
+    expect(scrollArea.scrollTop).toBe(0)
   })
 })

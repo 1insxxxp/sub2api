@@ -1,5 +1,6 @@
 <template>
-    <div class="support-panel" :class="{ 'support-panel-compact': compact, 'support-panel-trial-only': trialOnly || !status?.ai_enabled }">
+  <div class="support-panel" :class="{ 'support-panel-trial-only': trialOnly || !status?.ai_enabled }">
+    <div ref="scrollArea" class="support-scroll">
       <section class="trial-section" :aria-label="t('onsiteSupport.trial')" :aria-busy="loading || claiming">
         <div class="trial-heading">
           <div class="trial-summary">
@@ -52,7 +53,7 @@
       </section>
 
       <section v-if="status?.ai_enabled && !trialOnly" class="support-chat" :aria-label="chatTitle">
-        <div ref="transcript" role="log" aria-live="polite" :aria-label="chatTitle" class="chat-transcript">
+        <div role="log" aria-live="polite" :aria-label="chatTitle" class="chat-transcript">
           <div v-if="!messages.length && !sending" class="chat-welcome">
             <span class="chat-avatar" aria-hidden="true">
               <SupportYolk motion="free" side="right" :pressed="false" />
@@ -103,31 +104,32 @@
           </button>
           <p v-if="chatError" role="alert" class="support-error">{{ t('onsiteSupport.errors.chat') }}</p>
         </div>
-        <form data-test="support-chat-form" class="chat-composer" @submit.prevent="send">
-          <textarea
-            ref="composer"
-            v-model="draft"
-            data-test="support-message"
-            class="chat-input"
-            rows="1"
-            maxlength="2000"
-            :aria-label="t('onsiteSupport.message')"
-            :placeholder="t('onsiteSupport.message')"
-            :disabled="sending"
-            @keydown="onComposerKeydown"
-          />
-          <button
-            type="submit"
-            class="support-action support-icon-button chat-send"
-            :title="t('onsiteSupport.send')"
-            :aria-label="t('onsiteSupport.send')"
-            :disabled="sending || !draft.trim()"
-          >
-            <Icon name="arrowUp" size="sm" />
-          </button>
-        </form>
       </section>
     </div>
+    <form v-if="status?.ai_enabled && !trialOnly" data-test="support-chat-form" class="chat-composer" :aria-label="chatTitle" @submit.prevent="send">
+      <textarea
+        ref="composer"
+        v-model="draft"
+        data-test="support-message"
+        class="chat-input"
+        rows="1"
+        maxlength="2000"
+        :aria-label="t('onsiteSupport.message')"
+        :placeholder="t('onsiteSupport.message')"
+        :disabled="sending"
+        @keydown="onComposerKeydown"
+      />
+      <button
+        type="submit"
+        class="support-action support-icon-button chat-send"
+        :title="t('onsiteSupport.send')"
+        :aria-label="t('onsiteSupport.send')"
+        :disabled="sending || !draft.trim()"
+      >
+        <Icon name="arrowUp" size="sm" />
+      </button>
+    </form>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -155,7 +157,7 @@ const outgoing = ref('')
 const sending = ref(false)
 const suggestClaim = ref(false)
 const chatError = ref(false)
-const transcript = ref<HTMLElement>()
+const scrollArea = ref<HTMLElement>()
 const composer = ref<HTMLTextAreaElement>()
 const chatTitle = computed(() => t(status.value?.ai_enabled ? 'onsiteSupport.ai' : 'onsiteSupport.faq'))
 let generation = 0
@@ -239,12 +241,17 @@ async function claim() {
     if (version === generation) {
       claiming.value = false
       schedulePoll()
+      await nextTick()
+      if (isCurrentRequest(version, controller) && scrollArea.value) {
+        scrollArea.value.scrollTop = 0
+        scrollArea.value.querySelector('.trial-section .support-error, .trial-result')?.scrollIntoView?.({ block: 'start' })
+      }
     }
   }
 }
 async function scrollToLatest() {
   await nextTick()
-  if (transcript.value) transcript.value.scrollTop = transcript.value.scrollHeight
+  if (scrollArea.value) scrollArea.value.scrollTop = scrollArea.value.scrollHeight
 }
 async function send() {
   const message = draft.value.trim()
@@ -363,9 +370,9 @@ onBeforeUnmount(() => {
   --support-tint-border: #5b5033;
   --support-focus: #e9b94b;
 }
-.support-panel-compact .trial-section { max-height: 30%; }
-.support-panel-trial-only { overflow-y: auto; }
-.support-panel-trial-only .trial-section { max-height: none; border-bottom: 0; }
+.support-scroll { flex: 1 1 auto; min-height: 0; max-height: 18rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.support-panel-trial-only .support-scroll { max-height: none; }
+.support-panel-trial-only .trial-section { border-bottom: 0; }
 .support-action, .support-icon-button {
   display: inline-flex;
   flex-shrink: 0;
@@ -394,13 +401,8 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 .trial-section {
-  flex-shrink: 0;
-  max-height: 38%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--workspace-divider);
-  scrollbar-width: thin;
 }
 .trial-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .trial-summary { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
@@ -426,8 +428,7 @@ onBeforeUnmount(() => {
 .support-error { margin-top: 0.375rem; color: #b91c1c; font-size: 0.8125rem; line-height: 1.6; overflow-wrap: anywhere; }
 .dark .support-error { color: #fca5a5; }
 .support-retry { min-height: 2.75rem; margin-inline-start: 0.25rem; text-decoration: underline; text-underline-offset: 3px; }
-.support-chat { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
-.chat-transcript { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0.75rem; min-height: 0; max-height: 14rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.875rem; scrollbar-width: thin; }
+.chat-transcript { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; padding: 0.875rem; }
 .chat-welcome { display: flex; align-items: flex-start; gap: 0.5rem; }
 .chat-welcome .chat-avatar, .chat-welcome .chat-speaker { display: none; }
 .chat-welcome .chat-message-body { padding: 0.125rem; border: 0; background: transparent; }
