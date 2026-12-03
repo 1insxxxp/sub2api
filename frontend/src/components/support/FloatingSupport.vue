@@ -206,7 +206,7 @@ onBeforeUnmount(() => {
             <span class="support-window-avatar" aria-hidden="true">
               <SupportYolk motion="free" side="right" :pressed="false" />
             </span>
-            <h2 id="onsite-support-title">{{ t(trialStatus?.ai_enabled ? 'onsiteSupport.title' : 'onsiteSupport.trial') }}</h2>
+            <h2 id="onsite-support-title">{{ t('onsiteSupport.greeting') }}</h2>
           </div>
           <button
             data-test="support-close"

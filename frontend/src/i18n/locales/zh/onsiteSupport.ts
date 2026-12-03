@@ -1,5 +1,6 @@
 export default {
   title: '在线客服',
+  greeting: '蛋黄欢迎你',
   ai: 'AI 客服',
   faq: '常见问题',
   you: '你',

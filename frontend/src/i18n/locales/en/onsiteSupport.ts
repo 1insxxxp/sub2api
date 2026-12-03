@@ -1,5 +1,6 @@
 export default {
   title: 'Online Support',
+  greeting: 'Yolk Welcomes You',
   ai: 'AI Support',
   faq: 'FAQ',
   you: 'You',

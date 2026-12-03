@@ -68,7 +68,8 @@ describe('floating support', () => {
     await flushPromises()
     expect(view.get('.support-window').classes()).toContain('support-window-trial-only')
     expect(view.find('[data-test="support-chat-form"]').exists()).toBe(false)
-    expect(view.get('#onsite-support-title').text()).toBe('新人试吃')
+    expect(view.get('#onsite-support-title').text()).toBe('蛋黄欢迎你')
+    expect(view.get('.trial-label').text()).toBe('新人试吃')
   })
 
   it('does not offer chat after a trial has been granted when AI is not configured', async () => {
