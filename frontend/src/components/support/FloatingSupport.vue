@@ -58,8 +58,15 @@ function press() {
   clearTimeout(pressTimer)
   pressed.value = true
   pressSequence.value++
-  pressTimer = setTimeout(() => { pressed.value = false }, 560)
+  pressTimer = setTimeout(() => { pressed.value = false }, 900)
   wake()
+}
+function onPointerDown(event: PointerEvent) {
+  start(event)
+  if (grabbing.value) {
+    clearTimeout(pressTimer)
+    pressed.value = false
+  }
 }
 function toggle(event: MouseEvent) {
   if (!isActivation(event)) return
@@ -252,14 +259,14 @@ onBeforeUnmount(() => {
           @keydown="keyboardFocused = true"
           @focus="onLauncherFocus"
           @blur="keyboardFocused = false"
-          @pointerdown="start"
+          @pointerdown="onPointerDown"
           @pointermove="move"
           @pointerup="finish"
           @pointercancel="finish"
           @lostpointercapture="finish"
           @click="toggle"
         >
-          <SupportYolk :key="pressSequence" :motion="motion" :side="dock.side" :pressed="pressed" />
+          <SupportYolk :key="pressSequence" :motion="motion" :side="dock.side" :pressed="pressed" :held="grabbing && !drag" />
         </button>
       </div>
     </div>
@@ -325,7 +332,7 @@ onBeforeUnmount(() => {
 .floating-support[data-motion="returning"] .support-launcher { transition: left 900ms cubic-bezier(.4,0,.2,1), transform 320ms cubic-bezier(.2,.7,.2,1); }
 .floating-support[data-tucked="true"] .support-launcher { transform: translateX(var(--tuck-shift)); }
 @media (hover: hover) {
-  .floating-support[data-motion="free"] .support-launcher:hover :deep(.egg) { transform: translateY(-2px) rotate(-5deg); }
+  .floating-support[data-motion="free"] .support-launcher:not(.support-pressed):not(:active):hover :deep(.egg) { transform: translateY(-2px) rotate(-5deg); }
 }
 .support-dragging .support-launcher { cursor: grabbing; transition: none; }
 .support-dragging .support-launcher :deep(.egg) { transform: rotate(6deg) scale(1.04); }

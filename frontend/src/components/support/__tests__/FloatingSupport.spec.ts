@@ -88,8 +88,66 @@ describe('floating support', () => {
     const pointer = (type: string, x: number, y: number) => button.trigger(type, {
       pointerId: 7, button: 0, isPrimary: true, clientX: x, clientY: y,
     })
-    return { view, button, pointer }
+    const click = async (detail = 1) => {
+      button.element.dispatchEvent(new MouseEvent('click', { detail, bubbles: true }))
+      await flushPromises()
+    }
+    return { view, button, pointer, click }
   }
+
+  it('squishes while held and restarts the full bounce on every click', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view, button, pointer, click } = await dockFixture()
+    await pointer('pointerdown', 320, 500)
+    expect(button.get('.mascot').classes()).toContain('mascot-held')
+    expect(button.attributes('aria-expanded')).toBe('false')
+    await pointer('pointerup', 320, 500)
+    await click()
+    expect(button.get('.mascot').classes()).not.toContain('mascot-held')
+    expect(button.get('.mascot').classes()).toContain('mascot-pressed')
+    expect(button.attributes('aria-expanded')).toBe('true')
+    const firstMascot = button.get('.mascot').element
+    await vi.advanceTimersByTimeAsync(600)
+    expect(button.classes()).toContain('support-pressed')
+    await pointer('pointerdown', 320, 500)
+    expect(button.get('.mascot').classes()).toContain('mascot-held')
+    expect(button.classes()).not.toContain('support-pressed')
+    await pointer('pointerup', 320, 500)
+    await click()
+    expect(button.get('.mascot').element).not.toBe(firstMascot)
+    await vi.advanceTimersByTimeAsync(899)
+    expect(button.classes()).toContain('support-pressed')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(button.classes()).not.toContain('support-pressed')
+    expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('false')
+  })
+
+  it('releases the squish on drag or cancellation without opening the panel', async () => {
+    const { button, pointer, click } = await dockFixture()
+    await pointer('pointerdown', 320, 500)
+    expect(button.get('.mascot').classes()).toContain('mascot-held')
+    await pointer('pointercancel', 320, 500)
+    expect(button.get('.mascot').classes()).not.toContain('mascot-held')
+    expect(button.classes()).not.toContain('support-pressed')
+    await pointer('pointerdown', 320, 500)
+    await pointer('pointermove', 120, 260)
+    expect(button.get('.mascot').classes()).not.toContain('mascot-held')
+    await pointer('pointerup', 120, 260)
+    await click()
+    expect(button.classes()).not.toContain('support-pressed')
+    expect(button.attributes('aria-expanded')).toBe('false')
+  })
+
+  it('bounces on keyboard activation and clears its reaction timer on unmount', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view, button, click } = await dockFixture()
+    await click(0)
+    expect(button.get('.mascot').classes()).toContain('mascot-pressed')
+    await vi.advanceTimersByTimeAsync(800)
+    expect(button.classes()).toContain('support-pressed')
+    view.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
 
   it('stays at a free drop, then runs to an edge and rests after inactivity', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })

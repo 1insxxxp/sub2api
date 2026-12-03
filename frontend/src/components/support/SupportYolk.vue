@@ -1,9 +1,9 @@
 <script setup lang="ts">
-defineProps<{ motion: 'free' | 'returning' | 'resting'; side: string; pressed: boolean }>()
+defineProps<{ motion: 'free' | 'returning' | 'resting'; side: string; pressed: boolean; held?: boolean }>()
 </script>
 
 <template>
-  <span class="mascot" :class="[`mascot-${motion}`, `mascot-${side}`, { 'mascot-pressed': pressed }]" aria-hidden="true">
+  <span class="mascot" :class="[`mascot-${motion}`, `mascot-${side}`, { 'mascot-pressed': pressed, 'mascot-held': held }]" aria-hidden="true">
     <span class="mascot-pat">
       <span class="egg">
         <span class="yolk">
@@ -17,8 +17,20 @@ defineProps<{ motion: 'free' | 'returning' | 'resting'; side: string; pressed: b
 </template>
 
 <style scoped>
-.mascot { display: block; width: 46px; height: 42px; }
-.mascot-pat { display: block; height: 100%; transform-origin: 50% 85%; }
+.mascot { position: relative; display: block; width: 46px; height: 42px; }
+.mascot::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 7px;
+  width: 32px;
+  height: 4px;
+  border-radius: 50%;
+  background: #663b2029;
+  opacity: 0;
+  transition: transform 100ms ease-out, opacity 100ms ease-out;
+}
+.mascot-pat { display: block; height: 100%; transform-origin: 50% 85%; transition: transform 140ms ease-out; }
 .egg {
   position: relative;
   display: block;
@@ -64,8 +76,8 @@ defineProps<{ motion: 'free' | 'returning' | 'resting'; side: string; pressed: b
   border-radius: 0 0 50% 50%;
 }
 .hand { position: absolute; top: 19px; width: 9px; height: 5px; border: 1px solid #d8953759; border-top: 0; border-radius: 50%; background: #ffd05a; transition: transform 260ms ease-out; }
-.hand-left { left: -4px; transform: rotate(25deg); }
-.hand-right { right: -4px; transform: rotate(-25deg); }
+.hand-left { --hand-rest: 25deg; --hand-lift: -65deg; left: -4px; transform: rotate(var(--hand-rest)); transform-origin: right center; }
+.hand-right { --hand-rest: -25deg; --hand-lift: 65deg; right: -4px; transform: rotate(var(--hand-rest)); transform-origin: left center; }
 .feet { position: absolute; bottom: -3px; left: 14px; display: flex; gap: 6px; }
 .feet i { width: 6px; height: 5px; border-radius: 40% 40% 50% 50%; background: #f4b446; transform-origin: center top; }
 .mascot-returning .egg { animation: yolk-run 180ms ease-in-out infinite alternate; }
@@ -75,8 +87,17 @@ defineProps<{ motion: 'free' | 'returning' | 'resting'; side: string; pressed: b
 .mascot-resting .yolk { animation-duration: 6.5s; }
 .mascot-resting .face { inset-inline: 5px; }
 .mascot-resting .feet { opacity: 0; }
-.mascot-pressed .mascot-pat { animation: yolk-pat 560ms ease-out; }
+.mascot-pressed .mascot-pat { animation: yolk-pat 900ms cubic-bezier(.3, 0, .3, 1); }
+.mascot-pressed::before { animation: yolk-shadow 900ms cubic-bezier(.3, 0, .3, 1); }
+.mascot-pressed .hand { animation: yolk-wave 900ms ease-in-out; }
+.mascot-pressed .feet i { animation: yolk-kick 900ms ease-out; }
+.mascot-pressed .feet i:last-child { --kick-direction: -1; }
+.mascot-pressed .yolk, .mascot-held .yolk { animation: none; }
 .mascot-pressed .face::after { height: 4px; background: #b65d29; border-radius: 30% 30% 50% 50%; }
+.mascot-held .mascot-pat { animation: none; transform: translateY(3px) scale(1.2, .72); transition-duration: 90ms; }
+.mascot-held::before { animation: none; opacity: .8; transform: scaleX(1.2); }
+.mascot-held .hand { transform: rotate(var(--hand-lift)); }
+.mascot-held .face i { animation: none; transform: scaleY(.55); }
 @keyframes yolk-run {
   from { transform: translateY(1px) rotate(-7deg); }
   to { transform: translateY(-4px) rotate(7deg); }
@@ -86,10 +107,33 @@ defineProps<{ motion: 'free' | 'returning' | 'resting'; side: string; pressed: b
   to { transform: rotate(32deg); }
 }
 @keyframes yolk-pat {
-  0%, 100% { transform: none; }
-  22% { transform: translateY(4px) scale(1.18, .76); }
-  52% { transform: translateY(-7px) rotate(-8deg) scale(.92, 1.1); }
-  76% { transform: translateY(1px) rotate(5deg) scale(1.04, .95); }
+  0% { transform: translateY(3px) scale(1.2, .72); }
+  18% { transform: translateY(-6px) rotate(-5deg) scale(.87, 1.16); }
+  34% { transform: translateY(2px) rotate(4deg) scale(1.14, .82); }
+  49% { transform: translateY(-4px) rotate(3deg) scale(.94, 1.09); }
+  63% { transform: translateY(1px) rotate(-2deg) scale(1.07, .92); }
+  76% { transform: translateY(-2px) rotate(-1deg) scale(.98, 1.04); }
+  88% { transform: scale(1.02, .98); }
+  100% { transform: none; }
+}
+@keyframes yolk-shadow {
+  0% { opacity: .8; transform: scaleX(1.2); }
+  18% { opacity: .3; transform: scaleX(.75); }
+  34% { opacity: .7; transform: scaleX(1.14); }
+  49% { opacity: .4; transform: scaleX(.85); }
+  63% { opacity: .6; transform: scaleX(1.07); }
+  76% { opacity: .4; transform: scaleX(.95); }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes yolk-wave {
+  0%, 34%, 63%, 88%, 100% { transform: rotate(var(--hand-rest)); }
+  18%, 49%, 76% { transform: rotate(var(--hand-lift)); }
+}
+@keyframes yolk-kick {
+  0%, 34%, 63%, 88%, 100% { transform: none; }
+  18% { transform: rotate(calc(28deg * var(--kick-direction, 1))) scaleY(.8); }
+  49% { transform: rotate(calc(-18deg * var(--kick-direction, 1))); }
+  76% { transform: rotate(calc(8deg * var(--kick-direction, 1))); }
 }
 @keyframes yolk-breathe {
   0%, 65%, 100% { transform: none; }
@@ -100,7 +144,8 @@ defineProps<{ motion: 'free' | 'returning' | 'resting'; side: string; pressed: b
   74% { transform: scaleY(0.15); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mascot .egg, .mascot .yolk, .mascot .face i, .mascot .feet i, .mascot .mascot-pat { animation: none; }
-  .egg, .hand { transition: none; }
+  .mascot::before, .mascot .egg, .mascot .yolk, .mascot .face i, .mascot .feet i, .mascot .mascot-pat, .mascot .hand { animation: none; }
+  .mascot::before, .egg, .hand, .mascot-pat { transition: none; }
+  .mascot-held .mascot-pat { transform: scale(1.04, .96); }
 }
 </style>
