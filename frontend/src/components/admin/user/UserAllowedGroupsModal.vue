@@ -48,7 +48,7 @@
                       @change="toggleExclusiveGroup(config.groupId)"
                       class="peer sr-only"
                     />
-                    <div class="h-5 w-5 rounded-md border-2 border-gray-300 transition-all peer-checked:border-primary-500 peer-checked:bg-primary-500 dark:border-dark-500 peer-checked:dark:border-primary-500">
+                    <div aria-hidden="true" class="h-5 w-5 rounded-md border-2 border-gray-300 transition-all peer-checked:border-primary-500 peer-checked:bg-primary-500 peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500 dark:border-dark-500 peer-checked:dark:border-primary-500">
                       <svg v-if="config.isSelected" class="h-full w-full text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
@@ -109,8 +109,13 @@
                 type="checkbox"
                 :checked="restrictPublicGroups"
                 @change="toggleRestrictPublicGroups"
-                class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-500"
+                class="peer sr-only"
               />
+              <span aria-hidden="true" class="h-5 w-5 shrink-0 rounded-md border-2 border-gray-300 transition-colors peer-checked:border-primary-500 peer-checked:bg-primary-500 peer-focus-visible:ring-2 peer-focus-visible:ring-primary-500 dark:border-dark-500 peer-checked:dark:border-primary-500">
+                <svg v-if="restrictPublicGroups" class="h-full w-full text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
               {{ t('admin.users.restrictPublicGroups') }}
             </label>
           </div>
@@ -124,14 +129,23 @@
               <div class="group-config-row flex items-center gap-4">
                 <!-- 未开启限制时公开分组恒可用，此处仅作展示；开启后才是真实开关 -->
                 <div class="flex-shrink-0">
-                  <input
+                  <label
                     v-if="restrictPublicGroups"
-                    type="checkbox"
-                    :aria-label="config.groupName"
-                    :checked="config.isSelected"
-                    @change="togglePublicGroup(config.groupId)"
-                    class="h-5 w-5 cursor-pointer rounded-md border-2 border-green-400 text-green-600 focus:ring-green-500 dark:border-green-600"
-                  />
+                    class="relative flex h-6 w-6 cursor-pointer items-center justify-center"
+                  >
+                    <input
+                      type="checkbox"
+                      :aria-label="config.groupName"
+                      :checked="config.isSelected"
+                      @change="togglePublicGroup(config.groupId)"
+                      class="peer sr-only"
+                    />
+                    <span aria-hidden="true" class="h-5 w-5 rounded-md border-2 border-green-400 transition-colors peer-checked:border-green-500 peer-checked:bg-green-500 peer-focus-visible:ring-2 peer-focus-visible:ring-green-500 dark:border-green-600 peer-checked:dark:border-green-600 peer-checked:dark:bg-green-600">
+                      <svg v-if="config.isSelected" class="h-full w-full text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </span>
+                  </label>
                   <div
                     v-else
                     class="flex h-5 w-5 items-center justify-center rounded-md border-2 border-green-400 bg-green-500 dark:border-green-600 dark:bg-green-600"

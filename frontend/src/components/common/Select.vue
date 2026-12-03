@@ -449,6 +449,7 @@ const updateBodyScrollLock = () => {
 }
 
 const handleGlobalKeydown = (event: KeyboardEvent) => {
+  if (event.isComposing) return
   if (event.key === 'Escape' && isOpen.value) {
     event.preventDefault()
     closeDropdown()

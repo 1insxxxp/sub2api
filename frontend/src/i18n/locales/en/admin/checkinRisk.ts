@@ -21,7 +21,7 @@ export default {
   association_threshold: 'Association indicator threshold',
   association_thresholdHint: 'Each distinct public IP counts once, a shared browser counts once, and direct invitation or a common inviter counts once. Default 6, range 1–100. IP sources are deduplicated.',
   association_require_browser: 'Require shared browser',
-  association_require_browserHint: 'When checked, shared browser must be among the categories meeting the threshold. When unchecked, any combination meeting the threshold qualifies. All thresholds from 1 to 3 are allowed with either option. Defaults: 2 categories with shared browser required.',
+  association_require_browserHint: 'Check-in counts matching indicators, with a shared browser counting once.',
   associationThresholdError: 'Enter an integer from 1 to 100.',
   observe: 'Observe only',
   window_minutes: 'Registration window (minutes)',

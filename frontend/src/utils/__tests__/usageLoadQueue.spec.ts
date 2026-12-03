@@ -1,83 +1,87 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { Account } from '@/types'
 import { enqueueUsageRequest } from '../usageLoadQueue'
 
+function makeAccount(overrides: Partial<Account> = {}): Account {
+  return {
+    id: 1,
+    name: 'account',
+    platform: 'anthropic',
+    type: 'oauth',
+    proxy_id: null,
+    concurrency: 1,
+    priority: 1,
+    status: 'active',
+    error_message: null,
+    last_used_at: null,
+    expires_at: null,
+    auto_pause_on_expired: true,
+    created_at: '2026-12-03T00:00:00Z',
+    updated_at: '2026-12-03T00:00:00Z',
+    schedulable: true,
+    rate_limited_at: null,
+    rate_limit_reset_at: null,
+    overload_until: null,
+    temp_unschedulable_until: null,
+    temp_unschedulable_reason: null,
+    session_window_start: null,
+    session_window_end: null,
+    session_window_status: null,
+    ...overrides,
+  }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => { resolve = done })
+  return { promise, resolve }
+}
+
 describe('usageLoadQueue', () => {
-  it('同组请求串行执行，间隔 >= 1s', async () => {
-    const timestamps: number[] = []
-    const makeFn = () => async () => {
-      timestamps.push(Date.now())
-      return 'ok'
-    }
+  it.each([1, null])('starts requests sharing proxy %s immediately while previous requests are pending', async (proxyId) => {
+    const pending = deferred<string>()
+    const fetchUsage = vi.fn(() => pending.promise)
 
-    const p1 = enqueueUsageRequest('anthropic', 'oauth', 1, makeFn())
-    const p2 = enqueueUsageRequest('anthropic', 'oauth', 1, makeFn())
-    const p3 = enqueueUsageRequest('anthropic', 'oauth', 1, makeFn())
+    const requests = [1, 2, 3].map(id =>
+      enqueueUsageRequest(makeAccount({ id, proxy_id: proxyId }), fetchUsage)
+    )
 
-    await Promise.all([p1, p2, p3])
-
-    expect(timestamps).toHaveLength(3)
-    // 随机 1-1.5s 间隔，至少 950ms（留一点误差）
-    expect(timestamps[1] - timestamps[0]).toBeGreaterThanOrEqual(950)
-    expect(timestamps[1] - timestamps[0]).toBeLessThan(1600)
-    expect(timestamps[2] - timestamps[1]).toBeGreaterThanOrEqual(950)
-    expect(timestamps[2] - timestamps[1]).toBeLessThan(1600)
+    expect(fetchUsage).toHaveBeenCalledTimes(3)
+    pending.resolve('ok')
+    await expect(Promise.all(requests)).resolves.toEqual(['ok', 'ok', 'ok'])
   })
 
-  it('不同组请求并行执行', async () => {
-    const timestamps: Record<string, number> = {}
-    const makeTracked = (key: string) => async () => {
-      timestamps[key] = Date.now()
-      return key
-    }
+  it('starts requests across platforms and proxies immediately', async () => {
+    const pending = deferred<string>()
+    const fetchUsage = vi.fn(() => pending.promise)
+    const accounts = [
+      makeAccount({ id: 1, proxy_id: 1 }),
+      makeAccount({ id: 2, proxy_id: 2 }),
+      makeAccount({ id: 3, platform: 'gemini', proxy_id: 1 }),
+    ]
 
-    const p1 = enqueueUsageRequest('anthropic', 'oauth', 1, makeTracked('group1'))
-    const p2 = enqueueUsageRequest('anthropic', 'oauth', 2, makeTracked('group2'))
-    const p3 = enqueueUsageRequest('gemini', 'oauth', 1, makeTracked('group3'))
+    const requests = accounts.map(account => enqueueUsageRequest(account, fetchUsage))
 
-    await Promise.all([p1, p2, p3])
-
-    // 不同组应几乎同时启动（差距 < 50ms）
-    const values = Object.values(timestamps)
-    const spread = Math.max(...values) - Math.min(...values)
-    expect(spread).toBeLessThan(50)
+    expect(fetchUsage).toHaveBeenCalledTimes(3)
+    pending.resolve('ok')
+    await expect(Promise.all(requests)).resolves.toEqual(['ok', 'ok', 'ok'])
   })
 
-  it('请求失败时 reject，后续任务继续执行', async () => {
-    const results: string[] = []
+  it('propagates rejection without blocking a subsequent request', async () => {
+    const account = makeAccount()
+    const fetchUsage = vi.fn(async () => 'ok')
 
-    const p1 = enqueueUsageRequest('anthropic', 'oauth', 99, async () => {
-      throw new Error('fail')
-    })
-    const p2 = enqueueUsageRequest('anthropic', 'oauth', 99, async () => {
-      results.push('second')
-      return 'ok'
-    })
+    const failed = enqueueUsageRequest(account, async () => { throw new Error('fail') })
+    const successful = enqueueUsageRequest(account, fetchUsage)
 
-    await expect(p1).rejects.toThrow('fail')
-    await p2
-    expect(results).toEqual(['second'])
+    expect(fetchUsage).toHaveBeenCalledOnce()
+    await expect(failed).rejects.toThrow('fail')
+    await expect(successful).resolves.toBe('ok')
   })
 
-  it('返回值正确透传', async () => {
-    const result = await enqueueUsageRequest('test', 'oauth', null, async () => {
-      return { usage: 42 }
-    })
-    expect(result).toEqual({ usage: 42 })
-  })
-
-  it('proxy_id 为 null 的账号归为同一组', async () => {
-    const order: number[] = []
-    const makeFn = (n: number) => async () => {
-      order.push(n)
-      return n
-    }
-
-    const p1 = enqueueUsageRequest('anthropic', 'oauth', null, makeFn(1))
-    const p2 = enqueueUsageRequest('anthropic', 'oauth', null, makeFn(2))
-
-    await Promise.all([p1, p2])
-
-    // 同组串行，按入队顺序执行
-    expect(order).toEqual([1, 2])
+  it('preserves the returned value', async () => {
+    const usage = { usage: 42 }
+    const result = await enqueueUsageRequest(makeAccount(), async () => usage)
+    expect(result).toBe(usage)
   })
 })

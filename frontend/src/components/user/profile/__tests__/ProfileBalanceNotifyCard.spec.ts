@@ -25,7 +25,7 @@ const deferred = () => {
   return { promise, resolve }
 }
 
-const pendingRows = (wrapper: VueWrapper) => wrapper.findAll('.bg-yellow-50')
+const pendingRows = (wrapper: VueWrapper) => wrapper.findAll('.profile-notify-pending-row')
 const pendingEmails = (wrapper: VueWrapper) => pendingRows(wrapper).map(row => row.get('span').text())
 
 const button = (wrapper: VueWrapper, text: string) =>
@@ -89,10 +89,14 @@ describe('ProfileBalanceNotifyCard', () => {
       await wrapper.get('input[type="email"]').setValue(email)
       await button(wrapper, 'common.add').trigger('click')
     }
+    expect(pendingRows(wrapper)).toHaveLength(3)
+    expect(pendingEmails(wrapper)).toEqual(emails)
     for (const row of pendingRows(wrapper)) {
       await row.findAll('button').find(item => item.text() === 'profile.balanceNotify.sendCode')!.trigger('click')
     }
     await flushPromises()
+    expect(sendNotifyEmailCode.mock.calls).toEqual(emails.map(email => [email]))
+    expect(vi.getTimerCount()).toBe(3)
     for (const row of pendingRows(wrapper)) {
       await row.get('input').setValue('123456')
     }
@@ -104,11 +108,15 @@ describe('ProfileBalanceNotifyCard', () => {
     requests[first]!.resolve()
     await flushPromises()
     expect(pendingEmails(wrapper)).toEqual(emails.filter((_, index) => index !== first))
+    expect(vi.getTimerCount()).toBe(2)
 
     requests[1 - first]!.resolve()
     await flushPromises()
     expect(pendingEmails(wrapper)).toEqual([emails[2]])
     expect((pendingRows(wrapper)[0]!.get('input').element as HTMLInputElement).value).toBe('123456')
+    expect(vi.getTimerCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(pendingRows(wrapper)[0]!.text()).toContain('59s')
     expect(getProfile).toHaveBeenCalledTimes(2)
   })
 })
