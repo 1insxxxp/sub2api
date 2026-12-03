@@ -29,4 +29,29 @@ describe('Select IME keyboard input', () => {
     await nextTick()
     expect(wrapper.emitted('update:modelValue')).toEqual([['first']])
   })
+
+  it('closes and restores trigger focus on Escape after composition ends', async () => {
+    const wrapper = mount(Select, {
+      attachTo: document.body,
+      props: { modelValue: null, searchable: true, options: [{ value: 'first', label: 'First' }] }
+    })
+    const trigger = wrapper.get('button')
+    await trigger.trigger('click')
+    await nextTick()
+    const input = document.querySelector<HTMLInputElement>('.select-search-input')!
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(document.activeElement).toBe(input)
+
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    input.dispatchEvent(escape)
+    await nextTick()
+
+    expect(escape.defaultPrevented).toBe(true)
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger.element)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
 })

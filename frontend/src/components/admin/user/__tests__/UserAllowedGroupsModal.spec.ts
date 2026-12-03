@@ -72,6 +72,7 @@ function mountModal() {
 describe('UserAllowedGroupsModal checkbox sizing', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    updateUser.mockResolvedValue(undefined)
     listGroups.mockResolvedValue({
       items: [
         {
@@ -108,6 +109,46 @@ describe('UserAllowedGroupsModal checkbox sizing', () => {
     const checkboxVisuals = wrapper.findAll('.h-5.w-5')
     expect(checkboxVisuals).toHaveLength(3)
     expect(wrapper.findAll('input.h-4.w-4').length).toBe(0)
+  })
+
+  it('saves public group selection through the custom checkbox', async () => {
+    const wrapper = mountModal()
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+
+    const publicCheckbox = wrapper.get('input[aria-label="Public Beta"]')
+    expect((publicCheckbox.element as HTMLInputElement).checked).toBe(true)
+    await publicCheckbox.setValue(false)
+    await wrapper.get('button.btn-primary').trigger('click')
+    await flushPromises()
+
+    expect(updateUser).toHaveBeenCalledWith(42, {
+      allowed_groups: [1], restrict_public_groups: true, group_rates: undefined,
+    })
+  })
+
+  it('restores public availability when restriction is disabled and re-enabled', async () => {
+    const wrapper = mountModal()
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    await wrapper.get('input[aria-label="Public Beta"]').setValue(false)
+
+    const restriction = wrapper.get('.group-config-restriction input')
+    await restriction.setValue(false)
+    expect(wrapper.find('input[aria-label="Public Beta"]').exists()).toBe(false)
+    await wrapper.get('button.btn-primary').trigger('click')
+    await flushPromises()
+    expect(updateUser).toHaveBeenLastCalledWith(42, {
+      allowed_groups: [1], restrict_public_groups: false, group_rates: undefined,
+    })
+
+    await restriction.setValue(true)
+    expect((wrapper.get('input[aria-label="Public Beta"]').element as HTMLInputElement).checked).toBe(true)
+    await wrapper.get('button.btn-primary').trigger('click')
+    await flushPromises()
+    expect(updateUser).toHaveBeenLastCalledWith(42, {
+      allowed_groups: [1, 2], restrict_public_groups: true, group_rates: undefined,
+    })
   })
 })
 
