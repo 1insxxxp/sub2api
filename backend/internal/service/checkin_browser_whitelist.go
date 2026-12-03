@@ -30,8 +30,8 @@ func riskAudit(ctx context.Context, client *dbent.Client, userID int64, browserH
 
 func (s *CheckinService) SetBrowserWhitelist(ctx context.Context, email string, enabled bool, actorID int64, reason string) error {
 	reason = strings.TrimSpace(reason)
-	if actorID <= 0 || reason == "" || len(reason) > 1000 {
-		return infraerrors.BadRequest("CHECKIN_BROWSER_WHITELIST_INVALID", "administrator and reason are required")
+	if actorID <= 0 || len(reason) > 1000 {
+		return infraerrors.BadRequest("CHECKIN_BROWSER_WHITELIST_INVALID", "管理员无效或操作原因超过长度限制")
 	}
 	tx, err := s.entClient.Tx(ctx)
 	if err != nil {
@@ -48,6 +48,20 @@ func (s *CheckinService) SetBrowserWhitelist(ctx context.Context, email string, 
 		return ErrUserNotFound
 	} else if err != nil {
 		return err
+	}
+	if client.Driver().Dialect() == "postgres" {
+		if err = lockStrictCheckinRisk(ctx, client, userID, "", s.now()); err != nil {
+			return err
+		}
+		rows, err = client.QueryContext(ctx, `SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL FOR NO KEY UPDATE`, userID)
+		if err != nil {
+			return err
+		}
+		if err = scanRiskRow(rows, &userID); errors.Is(err, sql.ErrNoRows) {
+			return ErrUserNotFound
+		} else if err != nil {
+			return err
+		}
 	}
 	action := "whitelist_remove"
 	var result sql.Result
@@ -69,7 +83,80 @@ func (s *CheckinService) SetBrowserWhitelist(ctx context.Context, email string, 
 			return err
 		}
 	}
-	return tx.Commit()
+	if enabled {
+		if err = s.approveWhitelistedCheckinReviews(ctx, client, userID, actorID, reason); err != nil {
+			return err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	if enabled {
+		s.invalidateBalanceCaches(ctx, userID)
+	}
+	return nil
+}
+
+func (s *CheckinService) approveWhitelistedCheckinReviews(ctx context.Context, client *dbent.Client, userID, actorID int64, reason string) error {
+	rows, err := client.QueryContext(ctx, `UPDATE checkin_browser_reviews
+ SET status='approved',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=$2,reason=$3
+ WHERE user_id=$1 AND (status IN ('pending','rejected') OR (status='observed' AND EXISTS(
+ SELECT 1 FROM checkin_risk_rewards reward WHERE reward.user_id=$1
+ AND reward.checkin_date=checkin_browser_reviews.checkin_date AND reward.settled_at IS NULL)))
+ RETURNING browser_hash,checkin_date`, userID, actorID, reason)
+	if err != nil {
+		return err
+	}
+	type reviewKey struct{ browserHash, date string }
+	var reviews []reviewKey
+	for rows.Next() {
+		var review reviewKey
+		if err = rows.Scan(&review.browserHash, &review.date); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		reviews = append(reviews, review)
+	}
+	err = rows.Err()
+	_ = rows.Close()
+	if err != nil {
+		return err
+	}
+	rows, err = client.QueryContext(ctx, `SELECT checkin_date FROM checkin_risk_rewards WHERE user_id=$1 AND settled_at IS NULL ORDER BY checkin_date`, userID)
+	if err != nil {
+		return err
+	}
+	var dates []string
+	for rows.Next() {
+		var date string
+		if err = rows.Scan(&date); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		dates = append(dates, date)
+	}
+	err = rows.Err()
+	_ = rows.Close()
+	if err != nil {
+		return err
+	}
+	for _, date := range dates {
+		snapshot, err := loadCheckinRiskReward(ctx, client, userID, date)
+		if err != nil {
+			return err
+		}
+		if snapshot != nil {
+			if err = s.settleCheckinRiskReward(ctx, client, userID, date, *snapshot); err != nil {
+				return err
+			}
+		}
+	}
+	for _, review := range reviews {
+		if err = riskAudit(ctx, client, userID, review.browserHash, review.date, "approved", actorID, reason); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type CheckinBrowserWhitelistEntry struct {

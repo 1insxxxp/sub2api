@@ -89,7 +89,7 @@ export interface ReviewQuery extends PageQuery {
 }
 type Decision = Pick<RiskReview, 'user_id' | 'browser_hash' | 'checkin_date'> & {
   decision: 'approved' | 'rejected'
-  reason: string
+  reason?: string
 }
 
 export const checkinRisk = {
@@ -111,7 +111,7 @@ export const checkinRisk = {
   async decide(input: Decision) {
     await apiClient.post(root + '/reviews/decision', input)
   },
-  async changeWhitelist(input: { email: string; enabled: boolean; reason: string }) {
+  async changeWhitelist(input: { email: string; enabled: boolean; reason?: string }) {
     await apiClient.put(root + '/whitelist', input)
   },
   async config() {

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"testing"
 	"time"
 
@@ -77,14 +78,14 @@ func TestCheckinBrowserReviewDecisionIsAuditedAndCannotBeOverwritten(t *testing.
 	svc := NewCheckinService(client, nil, nil)
 	svc.now = func() time.Time { return time.Date(2026, 11, 26, 1, 0, 0, 0, time.UTC) }
 	ctx := context.Background()
-	err = svc.DecideCheckinBrowserReview(ctx, 2, "browser", "2026-11-26", "approved", 9, "verified")
+	err = svc.DecideCheckinBrowserReview(ctx, 2, "browser", "2026-11-26", "approved", 9, "")
 	require.NoError(t, err)
 	var status, reason string
 	var actor int64
 	require.NoError(t, db.QueryRow(`SELECT status, reviewed_by, reason FROM checkin_browser_reviews`).Scan(&status, &actor, &reason))
 	require.Equal(t, "approved", status)
 	require.EqualValues(t, 9, actor)
-	require.Equal(t, "verified", reason)
+	require.Empty(t, reason)
 	var count int
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM checkin_browser_audit WHERE action='approved' AND actor_id=9`).Scan(&count))
 	require.Equal(t, 1, count)
@@ -108,10 +109,10 @@ func TestRejectedBrowserReviewCanBeReconsidered(t *testing.T) {
 	svc := NewCheckinService(client, nil, nil)
 	svc.now = func() time.Time { return time.Date(2026, 11, 26, 1, 0, 0, 0, time.UTC) }
 	ctx := context.Background()
-	require.NoError(t, svc.DecideCheckinBrowserReview(ctx, 2, "b", "2026-11-26", "rejected", 9, "reviewed"))
+	require.NoError(t, svc.DecideCheckinBrowserReview(ctx, 2, "b", "2026-11-26", "rejected", 9, ""))
 	_, err = claimCheckinBrowser(ctx, client, "changed", "2026-11-26", 2, true)
 	require.ErrorIs(t, err, ErrCheckinReviewRejected)
-	require.NoError(t, svc.DecideCheckinBrowserReview(ctx, 2, "b", "2026-11-26", "approved", 10, "appeal accepted"))
+	require.NoError(t, svc.DecideCheckinBrowserReview(ctx, 2, "b", "2026-11-26", "approved", 10, "   "))
 	var count int
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM checkin_browser_audit").Scan(&count))
 	require.Equal(t, 2, count)
@@ -145,17 +146,20 @@ func TestCheckinBrowserWhitelistChangesAreAudited(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	_, err = db.Exec(`CREATE TABLE users (id INTEGER PRIMARY KEY,email TEXT, deleted_at TIMESTAMP);
  CREATE TABLE checkin_browser_whitelist (user_id INTEGER PRIMARY KEY, created_by INTEGER, reason TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+ CREATE TABLE checkin_browser_reviews (user_id BIGINT,browser_hash TEXT,checkin_date TEXT,status TEXT,reviewed_at TIMESTAMP,reviewed_by BIGINT,reason TEXT);
+ CREATE TABLE checkin_risk_rewards(user_id BIGINT,checkin_date TEXT,snapshot TEXT,settled_at TIMESTAMP);
  CREATE TABLE checkin_browser_audit (user_id BIGINT,browser_hash TEXT,checkin_date TEXT,action TEXT,actor_id BIGINT,reason TEXT);
  INSERT INTO users VALUES (2,'second@example.com',NULL);`)
 	require.NoError(t, err)
 	svc := NewCheckinService(dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.SQLite, db))), nil, nil)
 	ctx := context.Background()
 	for _, enabled := range []bool{true, true, false, false} {
-		require.NoError(t, svc.SetBrowserWhitelist(ctx, "second@example.com", enabled, 9, "family"))
+		require.NoError(t, svc.SetBrowserWhitelist(ctx, "second@example.com", enabled, 9, ""))
 	}
 	var count int
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM checkin_browser_whitelist").Scan(&count))
 	require.Zero(t, count)
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM checkin_browser_audit").Scan(&count))
 	require.Equal(t, 2, count)
+	require.Error(t, svc.SetBrowserWhitelist(ctx, "second@example.com", true, 9, strings.Repeat("x", 1001)))
 }

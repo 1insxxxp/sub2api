@@ -160,8 +160,8 @@
           <input v-model.trim="action.related_email" required type="email" :disabled="saving" class="input" />
         </label>
         <label class="block">
-          <span class="input-label">{{ tr('reason') }}</span>
-          <textarea v-model.trim="reason" data-test="risk-action-reason" required maxlength="250" rows="3" :disabled="saving" class="input" />
+          <span class="input-label">{{ tr(reasonRequired ? 'reason' : 'reasonOptional') }}</span>
+          <textarea v-model.trim="reason" data-test="risk-action-reason" :required="reasonRequired" maxlength="250" rows="3" :disabled="saving" class="input" />
         </label>
         <div class="flex justify-end gap-2">
           <button type="button" class="btn btn-secondary" :disabled="saving" @click="closeAction">{{ t('common.cancel') }}</button>
@@ -213,7 +213,7 @@ const items = ref<Row[]>([])
 const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
-const emptyFilters = () => ({ search: '', status: '' as ReviewStatus | 'none' | '', date: '', reason: '' as RiskReason | '', start_date: '', end_date: '', scope: 'relevant' as 'relevant' | 'all', focus_email: '', high_risk: false })
+const emptyFilters = () => ({ search: '', status: (tab.value === 'reviews' ? 'pending' : '') as ReviewStatus | 'none' | '', date: '', reason: '' as RiskReason | '', start_date: '', end_date: '', scope: 'relevant' as 'relevant' | 'all', focus_email: '', high_risk: false })
 const draft = ref(emptyFilters())
 const filters = ref(emptyFilters())
 const loading = ref(false)
@@ -338,9 +338,10 @@ type Action = { label: 'approve' | 'reject' | 'appeal'; review: RiskReview; emai
 const action = ref<Action | null>(null)
 const saving = ref(false)
 const reason = ref('')
+const reasonRequired = computed(() => action.value?.label === 'addIdentity' || action.value?.label === 'removeIdentity')
 const actionValid = computed(() => {
   const input = action.value
-  if (!input || !reason.value || !input.email) return false
+  if (!input || !input.email || (reasonRequired.value && !reason.value)) return false
   return input.label !== 'addIdentity' || (!!input.related_email && input.email.toLowerCase() !== input.related_email.toLowerCase())
 })
 function canApprove(review: RiskReview) {
