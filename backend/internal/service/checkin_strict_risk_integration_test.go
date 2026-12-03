@@ -86,7 +86,12 @@ func TestStrictCheckinRisk(t *testing.T) {
 		require.NoError(t, svc.SetBrowserWhitelist(ctx, "invitee@example.org", true, 1, "independent family member"))
 		require.False(t, claim(2, "exempt", "9.9.9.9"))
 		require.NoError(t, svc.SetBrowserWhitelist(ctx, "invitee@example.org", false, 1, "revoke exemption"))
-		require.True(t, claim(2, "revoked", "9.9.9.9"))
+		require.False(t, claim(2, "approved-today", "9.9.9.9"))
+		_, err = db.Exec(`INSERT INTO user_checkins VALUES(1,'2026-12-01')`)
+		require.NoError(t, err)
+		held, err := claimStrictCheckin(ctx, client, "revoked", "2026-12-01", 2, "9.9.9.9", now.Add(24*time.Hour))
+		require.NoError(t, err)
+		require.True(t, held)
 	})
 	t.Run("group merging removal and audit", func(t *testing.T) {
 		require.NoError(t, svc.SetCheckinIdentityGroup(ctx, "first@example.org", "second@example.org", true, 1, "second group"))

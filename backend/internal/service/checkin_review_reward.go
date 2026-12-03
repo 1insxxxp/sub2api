@@ -44,6 +44,21 @@ func loadCheckinRiskReward(ctx context.Context, client *dbent.Client, userID int
 	return &snapshot, nil
 }
 
+// Callers hold the user's account lock and settle the reward in their review transaction.
+func (s *CheckinService) settleCheckinRiskReward(ctx context.Context, client *dbent.Client, userID int64, date string, snapshot checkinRiskRewardSnapshot) error {
+	existing, err := s.getCheckinByUserAndDateWithClient(ctx, client, userID, date)
+	if err != nil {
+		return err
+	}
+	if existing == nil {
+		if _, err = s.creditCheckinReward(ctx, client, userID, date, snapshot); err != nil {
+			return err
+		}
+	}
+	_, err = client.ExecContext(ctx, `UPDATE checkin_risk_rewards SET settled_at=CURRENT_TIMESTAMP WHERE user_id=$1 AND checkin_date=$2`, userID, date)
+	return err
+}
+
 func (s *CheckinService) creditCheckinReward(ctx context.Context, client *dbent.Client, userID int64, checkinDate string, snapshot checkinRiskRewardSnapshot) (*dbent.UserCheckin, error) {
 	calculation, streakDay, lotteryAttempts := snapshot.Calculation, snapshot.StreakDay, snapshot.LotteryAttempts
 	reward := calculation.TotalReward

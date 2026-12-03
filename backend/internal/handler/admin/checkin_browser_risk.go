@@ -71,7 +71,7 @@ func (h *CheckinHandler) DecideBrowserReview(c *gin.Context) {
 		BrowserHash string `json:"browser_hash" binding:"required,len=64,hexadecimal"`
 		Date        string `json:"checkin_date" binding:"required,datetime=2006-01-02"`
 		Decision    string `json:"decision" binding:"required,oneof=approved rejected"`
-		Reason      string `json:"reason" binding:"required,max=1000"`
+		Reason      string `json:"reason" binding:"max=1000"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid review decision")
@@ -96,7 +96,7 @@ func (h *CheckinHandler) UpdateBrowserWhitelist(c *gin.Context) {
 	var req struct {
 		Email   string `json:"email" binding:"required,email,max=320"`
 		Enabled *bool  `json:"enabled" binding:"required"`
-		Reason  string `json:"reason" binding:"required,max=1000"`
+		Reason  string `json:"reason" binding:"max=1000"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid whitelist request")

@@ -62,7 +62,7 @@ func (s *CheckinService) ListCheckinBrowserReviews(ctx context.Context, page, pa
 
 // DecideCheckinBrowserReview records an administrator decision atomically with its audit entry.
 func (s *CheckinService) DecideCheckinBrowserReview(ctx context.Context, userID int64, browserHash, date, decision string, actorID int64, reason string) error {
-	if userID <= 0 || actorID <= 0 || browserHash == "" || date == "" || (decision != "approved" && decision != "rejected") || strings.TrimSpace(reason) == "" || len(reason) > 1000 {
+	if userID <= 0 || actorID <= 0 || browserHash == "" || date == "" || (decision != "approved" && decision != "rejected") || len(reason) > 1000 {
 		return infraerrors.BadRequest("CHECKIN_BROWSER_REVIEW_INVALID", "invalid check-in review decision")
 	}
 	tx, err := s.entClient.Tx(ctx)
@@ -107,16 +107,7 @@ func (s *CheckinService) DecideCheckinBrowserReview(ctx context.Context, userID 
 		return errCheckinBrowserReviewConflict
 	}
 	if decision == "approved" && snapshot != nil {
-		existing, loadErr := s.getCheckinByUserAndDateWithClient(ctx, client, userID, date)
-		if loadErr != nil {
-			return loadErr
-		}
-		if existing == nil {
-			if _, err = s.creditCheckinReward(ctx, client, userID, date, *snapshot); err != nil {
-				return err
-			}
-		}
-		if _, err = client.ExecContext(ctx, `UPDATE checkin_risk_rewards SET settled_at=CURRENT_TIMESTAMP WHERE user_id=$1 AND checkin_date=$2`, userID, date); err != nil {
+		if err = s.settleCheckinRiskReward(ctx, client, userID, date, *snapshot); err != nil {
 			return err
 		}
 	}

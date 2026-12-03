@@ -227,4 +227,51 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 		_, err = svc.CheckinWithBrowser(ctx, inviter.ID, browser)
 		require.NoError(t, err)
 	})
+
+	t.Run("independent confirmation and approval credit once", func(t *testing.T) {
+		account := createCheckinTestUser(t, ctx, client, "whitelist-concurrent@example.org", 0)
+		day, _ := svc.currentBeijingDay()
+		_, err := db.ExecContext(ctx, `INSERT INTO checkin_browser_reviews(user_id,browser_hash,checkin_date,status,trigger_reason)
+ VALUES($1,'independent-review',$2,'pending','browser')`, account.ID, day)
+		require.NoError(t, err)
+		snapshot := checkinRiskRewardSnapshot{Calculation: checkinRewardCalculation{BaseReward: 2, TotalReward: 2}, StreakDay: 1, LotteryAttempts: 2}
+		require.NoError(t, saveCheckinRiskReward(ctx, client, account.ID, day, snapshot))
+		start := make(chan struct{})
+		decisions := make([]error, 3)
+		var workers sync.WaitGroup
+		for i := range decisions {
+			workers.Add(1)
+			go func(i int) {
+				defer workers.Done()
+				<-start
+				if i == 0 {
+					decisions[i] = svc.DecideCheckinBrowserReview(ctx, account.ID, "independent-review", day, "approved", first.ID, "")
+					return
+				}
+				decisions[i] = svc.SetBrowserWhitelist(ctx, account.Email, true, first.ID, "")
+			}(i)
+		}
+		close(start)
+		workers.Wait()
+		for i, err := range decisions {
+			if i == 0 && err != nil {
+				require.ErrorIs(t, err, errCheckinBrowserReviewConflict)
+				continue
+			}
+			require.NoError(t, err)
+		}
+		account, err = client.User.Get(ctx, account.ID)
+		require.NoError(t, err)
+		require.Equal(t, 2.0, account.Balance)
+		var awards, histories, ledger, approvals, additions, unsettled int
+		require.NoError(t, db.QueryRowContext(ctx, `SELECT
+ (SELECT count(*) FROM user_checkins WHERE user_id=$1),
+ (SELECT count(*) FROM redeem_codes WHERE used_by=$1),
+ (SELECT count(*) FROM lottery_attempt_ledger WHERE user_id=$1),
+ (SELECT count(*) FROM checkin_browser_audit WHERE user_id=$1 AND action='approved'),
+ (SELECT count(*) FROM checkin_browser_audit WHERE user_id=$1 AND action='whitelist_add'),
+ (SELECT count(*) FROM checkin_risk_rewards WHERE user_id=$1 AND settled_at IS NULL)`, account.ID).
+			Scan(&awards, &histories, &ledger, &approvals, &additions, &unsettled))
+		require.Equal(t, []int{1, 1, 1, 1, 1, 0}, []int{awards, histories, ledger, approvals, additions, unsettled})
+	})
 }
