@@ -252,6 +252,35 @@ describe('Select remote search', () => {
     expect(labels).toContain('Beta account')
   })
 
+  it('supports a fuzzy search option in remote creatable mode alongside server suggestions', async () => {
+    const wrapper = mountRemoteSelect({ creatable: true })
+    await wrapper.get('button').trigger('click')
+    await typeSearchQuery('307659')
+
+    const dropdown = await openDropdown()
+    const options = [...dropdown.querySelectorAll<HTMLElement>('[role="option"]')]
+    expect(options.map(option => option.textContent)).toEqual([
+      'common.search "307659"', 'Alpha account', 'Beta account',
+    ])
+    options[0].click()
+    await nextTick()
+    expect(wrapper.emitted('update:modelValue')).toEqual([['307659']])
+    expect(wrapper.get('button').attributes('aria-expanded')).toBe('false')
+  })
+
+  it('keeps an exact remote match without duplicating its value as a keyword option', async () => {
+    const wrapper = mountRemoteSelect({ creatable: true })
+    await wrapper.get('button').trigger('click')
+    await typeSearchQuery('alpha')
+
+    const dropdown = await openDropdown()
+    const options = [...dropdown.querySelectorAll<HTMLElement>('[role="option"]')]
+    expect(options.map(option => option.textContent)).toEqual(['Alpha account', 'Beta account'])
+    options[0].click()
+    await nextTick()
+    expect(wrapper.emitted('update:modelValue')).toEqual([['alpha']])
+  })
+
   it('does not emit search when the dropdown closes and the query resets', async () => {
     vi.useFakeTimers()
     const wrapper = mountRemoteSelect()
