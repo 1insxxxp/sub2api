@@ -202,9 +202,10 @@ func TestOnsiteTrialRiskErrors(t *testing.T) {
 			browser := CheckinBrowser{Hash: "current"}
 			now := time.Now()
 			evidence := onsiteTrialRiskTestEvidence(browser, cfg)
-			if stage == "configuration lock" {
+			switch stage {
+			case "configuration lock":
 				mock.ExpectExec(`pg_advisory_xact_lock_shared`).WillReturnError(want)
-			} else if stage == "identity lookup" || stage == "group lock" || stage == "signals" || stage == "association lock" {
+			case "identity lookup", "group lock", "signals", "association lock":
 				mock.ExpectExec(`pg_advisory_xact_lock_shared`).WillReturnResult(sqlmock.NewResult(0, 1))
 				if stage == "identity lookup" {
 					mock.ExpectQuery(`SELECT COALESCE`).WillReturnError(want)
@@ -223,7 +224,7 @@ func TestOnsiteTrialRiskErrors(t *testing.T) {
 						}
 					}
 				}
-			} else {
+			default:
 				if stage == "exemptions" {
 					mock.ExpectQuery(`(?s)SELECT EXISTS`).WillReturnError(want)
 				} else {
@@ -312,7 +313,7 @@ UPDATE users SET registration_ip='',last_login_ip='',last_login_at=NULL,deleted_
 		t.Helper()
 		tx, e := db.BeginTx(ctx, nil)
 		require.NoError(t, e)
-		defer tx.Rollback()
+		defer func() { _ = tx.Rollback() }()
 		evidence, e := lockOnsiteTrialRisk(ctx, tx, 7, browser, cfg, now)
 		require.NoError(t, e)
 		reasons, peers, e := assessOnsiteTrialRisk(ctx, tx, 7, browser, cfg, now, evidence)
@@ -414,7 +415,7 @@ UPDATE users SET registration_ip='',last_login_ip='',last_login_at=NULL,deleted_
 		reset()
 		first, e := db.BeginTx(ctx, nil)
 		require.NoError(t, e)
-		defer first.Rollback()
+		defer func() { _ = first.Rollback() }()
 		browser := CheckinBrowser{Hash: "shared-current", CookiePresent: true, IP: "8.8.8.8"}
 		_, e = lockOnsiteTrialRisk(ctx, first, 1, browser, cfg, now)
 		require.NoError(t, e)
