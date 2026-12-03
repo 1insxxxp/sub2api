@@ -44,11 +44,14 @@ func TestCheckinWithBrowserReviewDoesNotCreditBalance(t *testing.T) {
 	svc.SetSettingRepository(repo)
 	configureCheckinCampaignAwardBaseline(t, ctx, svc)
 	repo.values["checkin_browser_risk_mode"] = "enforce"
+	repo.values[associationThresholdKey] = "2"
 	first := createCheckinTestUser(t, ctx, client, "first@example.com", 0)
 	second := createCheckinTestUser(t, ctx, client, "second@example.com", 0)
 	createCheckinUsage(t, ctx, client, first.ID, 5, 5)
 	createCheckinUsage(t, ctx, client, second.ID, 5, 5)
 	_, err = svc.CheckinWithBrowser(ctx, first.ID, CheckinBrowser{Hash: "shared-browser", IP: "8.8.8.8", CookiePresent: true})
+	require.NoError(t, err)
+	_, err = client.ExecContext(ctx, `INSERT INTO account_risk_events(user_id,event_type,browser_hash,ip_address) VALUES($1,'checkin','shared-browser','8.8.8.8')`, first.ID)
 	require.NoError(t, err)
 	_, err = svc.CheckinWithBrowser(ctx, second.ID, CheckinBrowser{Hash: "shared-browser", IP: "8.8.8.8", CookiePresent: true})
 	require.ErrorContains(t, err, "本次签到需要审核")

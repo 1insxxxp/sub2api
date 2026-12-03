@@ -37,7 +37,7 @@ var publicErrorVocabulary = func() map[string]bool {
 		maximum context_length_exceeded max_output_tokens payload size version policy violation usage
 		isn't couldn't don't won't isn't exist exists did does respond time delivery trace credentials
 		requested inspect gpt endpoint html executor history original reasoning mode our servers currently
-		role roles high risk activity flagged parsed filtering between positive concurrency images
+		role roles high risk activity flagged parsed filtering between positive concurrency images safety systems
 		canceled unreported platform subpath embeddings voice realtime web search videos groups manifest alpha check`)
 	m := make(map[string]bool, len(words))
 	for _, w := range words {

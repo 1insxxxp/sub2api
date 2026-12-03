@@ -154,6 +154,10 @@ func claimCheckinAssociation(ctx context.Context, client *dbent.Client, browser 
 		}
 	}
 	args := []any{userID, now.AddDate(0, 0, -90), now.AddDate(0, 0, -30).Truncate(time.Hour), date}
+	ipValueExpr := "value"
+	if client.Driver().Dialect() == "postgres" {
+		ipValueExpr = "host(account_risk_public_ip(value))"
+	}
 	conditions := []string{`(kind='invitation' AND value=CAST($1 AS TEXT))`, `(kind='invitation' AND EXISTS(SELECT 1 FROM user_affiliates mine JOIN user_affiliates peer ON peer.inviter_id=mine.inviter_id WHERE mine.user_id=$1 AND peer.user_id=signals.user_id AND mine.inviter_id IS NOT NULL AND mine.inviter_id<>mine.user_id AND peer.inviter_id<>peer.user_id))`}
 	for _, kind := range []string{"browser", "ip"} {
 		values := make([]string, 0, len(signals[kind]))
@@ -170,13 +174,13 @@ func claimCheckinAssociation(ctx context.Context, client *dbent.Client, browser 
 			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)))
 		}
 		valueExpr := "value"
-		if kind == "ip" && client.Driver().Dialect() == "postgres" {
-			valueExpr = "host(account_risk_public_ip(value))"
+		if kind == "ip" {
+			valueExpr = ipValueExpr
 		}
 		conditions = append(conditions, `(kind='`+kind+`' AND `+valueExpr+` IN (`+strings.Join(placeholders, ",")+`))`)
 	}
 	// Only today's awarded peers are queried, never the all-user association graph.
-	query := `WITH eligible AS (SELECT DISTINCT u.id FROM users u JOIN user_checkins c ON c.user_id=u.id WHERE u.id<>$1 AND u.deleted_at IS NULL AND c.checkin_date=$4),` + checkinAssociationSignalsSQL + ` SELECT DISTINCT user_id,kind,CASE WHEN kind='ip' THEN host(account_risk_public_ip(value)) ELSE value END FROM signals WHERE ` + strings.Join(conditions, " OR ") + ` ORDER BY user_id,kind`
+	query := `WITH eligible AS (SELECT DISTINCT u.id FROM users u JOIN user_checkins c ON c.user_id=u.id WHERE u.id<>$1 AND u.deleted_at IS NULL AND c.checkin_date=$4),` + checkinAssociationSignalsSQL + ` SELECT DISTINCT user_id,kind,CASE WHEN kind='ip' THEN ` + ipValueExpr + ` ELSE value END FROM signals WHERE ` + strings.Join(conditions, " OR ") + ` ORDER BY user_id,kind`
 	rows, err = client.QueryContext(ctx, query, args...)
 	if err != nil {
 		return false, err
