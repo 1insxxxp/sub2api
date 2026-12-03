@@ -470,8 +470,7 @@ onBeforeUnmount(() => {
 .support-close:focus-visible { outline: 2px solid #b98017; outline-offset: -2px; }
 .support-window-enter-active, .support-window-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
 .support-window-enter-from, .support-window-leave-to { opacity: 0; transform: translateY(6px); }
-.support-window :deep(.trial-section) { max-height: max(3.5rem, calc(var(--bubble-max-height) / 4)); padding: 0.375rem 0.875rem 0.625rem; }
-.support-window-trial-only :deep(.trial-section) { max-height: none; }
+.support-window :deep(.trial-section) { padding: 0.375rem 0.875rem 0.625rem; }
 .support-window :deep(.trial-summary) { gap: 0.375rem; }
 .support-window :deep(.trial-gift) { display: none; }
 .support-window :deep(.trial-amount) { font-size: 0.875rem; }
