@@ -35,7 +35,7 @@ export default {
   welcome: {
     title: 'Welcome',
     greeting: "I'm Yolk. Here's a trial to get you started.",
-    hint: 'You can also tap Yolk at the edge of the page to claim later.',
+    hint: 'You can also tap Yolk to claim later.',
     later: 'Claim Later',
     start: 'Get Started',
     done: 'Got It',
