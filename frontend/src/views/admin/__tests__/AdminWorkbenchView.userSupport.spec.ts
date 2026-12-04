@@ -31,6 +31,7 @@ describe('User Support inside admin workbench', () => {
     state.role = 'admin'
     const view = createView(); await flushPromises()
     expect(view.find('[data-test="workbench-tab-user-support"]').exists()).toBe(true)
+    expect(view.find('[data-test="workbench-tab-qq-model-monitor"]').exists()).toBe(true)
     await view.get('[data-test="workbench-tab-user-support"]').trigger('click')
     expect(view.find('[data-test="support-panel"]').exists()).toBe(true)
     expect(view.findAll('[data-test="layout"]')).toHaveLength(1)
@@ -64,7 +65,7 @@ describe('User Support inside admin workbench', () => {
     currentRoute.fullPath = `/admin/workbench?tab=${tab}`
     await flushPromises()
 
-    expect(view.findAll('[role="tab"]')).toHaveLength(6)
+    expect(view.findAll('[role="tab"]')).toHaveLength(7)
     expect(view.get(`[data-test="workbench-tab-${tab}"]`).attributes('aria-selected')).toBe('true')
     expect(view.get(`[aria-labelledby="workbench-tab-${tab}"]`).element).toBe(panel)
     expect(listTrials).toHaveBeenCalledTimes(badgeRequests)

@@ -92,6 +92,7 @@ type Config struct {
 	DingTalk                DingTalkConnectConfig         `mapstructure:"dingtalk_connect"`
 	DujiaoLogin             DujiaoLoginConfig             `mapstructure:"dujiao_login"`
 	PublicGroupSync         PublicGroupSyncConfig         `mapstructure:"public_group_sync"`
+	QQModelMonitor          QQModelMonitorConfig          `mapstructure:"qq_model_monitor"`
 	GitHubOAuth             EmailOAuthProviderConfig      `mapstructure:"github_oauth"`
 	GoogleOAuth             EmailOAuthProviderConfig      `mapstructure:"google_oauth"`
 	Default                 DefaultConfig                 `mapstructure:"default"`
@@ -475,6 +476,10 @@ type DujiaoLoginConfig struct {
 
 type PublicGroupSyncConfig struct {
 	Secret string `mapstructure:"secret"`
+}
+
+type QQModelMonitorConfig struct {
+	SharedSecret string `mapstructure:"shared_secret"`
 }
 
 type EmailOAuthProviderConfig struct {
@@ -2972,6 +2977,9 @@ func (c *Config) Validate() error {
 	// 选择 bytes 而不是 rune 计数，确保二进制/随机串的长度语义更接近“熵”而非“字符数”。
 	if len([]byte(jwtSecret)) < 32 {
 		return fmt.Errorf("jwt.secret must be at least 32 bytes")
+	}
+	if secret := strings.TrimSpace(c.QQModelMonitor.SharedSecret); secret != "" && len([]byte(secret)) < 32 {
+		return fmt.Errorf("qq_model_monitor.shared_secret must be at least 32 bytes when configured")
 	}
 	if c.DujiaoLogin.Enabled && len([]byte(strings.TrimSpace(c.DujiaoLogin.SharedSecret))) < 32 {
 		return fmt.Errorf("dujiao_login.shared_secret must be at least 32 bytes when dujiao_login.enabled is true")
