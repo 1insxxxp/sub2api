@@ -91,7 +91,7 @@ func TestRawChatEvidenceStrictPresenceAndZero(t *testing.T) {
 		known bool
 		value int
 	}{
-		{`{}`, false, 0}, {`{"prompt_tokens":null}`, false, 0}, {`{"prompt_tokens":"9"}`, false, 0}, {`{"prompt_tokens":-1}`, false, 0}, {`{"prompt_tokens":1.2}`, false, 0}, {`{"prompt_tokens":2147483648}`, false, 0}, {`{"input_tokens":0,"prompt_tokens":77}`, true, 0},
+		{`{}`, false, 0}, {`{"prompt_tokens":null}`, false, 0}, {`{"prompt_tokens":"9"}`, false, 0}, {`{"prompt_tokens":-1}`, false, 0}, {`{"prompt_tokens":1.2}`, false, 0}, {`{"prompt_tokens":2147483648}`, false, 0}, {`{"input_tokens":0,"prompt_tokens":77}`, true, 77},
 	} {
 		t.Run(tc.raw, func(t *testing.T) {
 			r := &OpenAIChatUsageRound{}
@@ -107,6 +107,39 @@ func TestRawChatEvidenceStrictPresenceAndZero(t *testing.T) {
 	require.Equal(t, 0, r.Usage.OutputTokens)
 	require.Equal(t, 100, r.Usage.InputTokens)
 	require.Equal(t, 10, r.Usage.CacheReadInputTokens)
+}
+
+func TestRawChatEvidenceConflictingUsageFields(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		usage  string
+		input  int
+		output int
+	}{
+		{"zero_aliases", `{"prompt_tokens":13,"completion_tokens":2,"total_tokens":15,"input_tokens":0,"output_tokens":0}`, 13, 2},
+		{"conflicting_nonzero_aliases", `{"prompt_tokens":13,"completion_tokens":2,"input_tokens":99,"output_tokens":88}`, 13, 2},
+		{"explicit_openai_zero", `{"prompt_tokens":0,"completion_tokens":0,"input_tokens":99,"output_tokens":88}`, 0, 0},
+		{"aliases_only", `{"input_tokens":13,"output_tokens":2}`, 13, 2},
+	} {
+		for _, stream := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/stream=%t", tc.name, stream), func(t *testing.T) {
+				body := fmt.Sprintf(`{"model":"gemini-4-argon","messages":[{"role":"user","content":"Reply hello"}],"stream":%t}`, stream)
+				response := `{"choices":[{"message":{"content":"hello"},"finish_reason":"stop"}],"usage":` + tc.usage + `}`
+				if stream {
+					response = "data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n\n" +
+						`data: {"choices":[],"usage":` + tc.usage + "}\n\ndata: [DONE]\n\n"
+				}
+				result, _, err := rawChatEvidenceForward(t, body, io.NopCloser(strings.NewReader(response)), false)
+				require.NoError(t, err)
+				require.NotNil(t, result)
+				(&OpenAIGatewayService{}).FinalizeOpenAIChatUsage(context.Background(), &OpenAIRecordUsageInput{Result: result})
+				require.Equal(t, tc.input, result.Usage.InputTokens)
+				require.Equal(t, tc.output, result.Usage.OutputTokens)
+				require.Equal(t, UsageTokenSourceUpstream, result.InputTokensSource)
+				require.Equal(t, UsageTokenSourceUpstream, result.OutputTokensSource)
+			})
+		}
+	}
 }
 
 func TestRawChatEvidenceInputOmitsOpaqueMedia(t *testing.T) {

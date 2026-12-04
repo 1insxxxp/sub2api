@@ -240,8 +240,10 @@ func (r *OpenAIChatUsageRound) mergeUsage(root gjson.Result) {
 			*present = true
 		}
 	}
-	set(&r.Usage.InputTokens, &r.InputReported, "input_tokens", "prompt_tokens")
-	set(&r.CompletionTokens, &r.OutputReported, "output_tokens", "completion_tokens")
+	// Chat Completions counters are authoritative. Some compatibility providers
+	// also emit input_tokens/output_tokens as zero-valued placeholders.
+	set(&r.Usage.InputTokens, &r.InputReported, "prompt_tokens", "input_tokens")
+	set(&r.CompletionTokens, &r.OutputReported, "completion_tokens", "output_tokens")
 	set(&r.Usage.CacheReadInputTokens, &r.CacheReadReported, "input_tokens_details.cached_tokens", "prompt_tokens_details.cached_tokens", "cache_read_input_tokens", "cache_read_tokens", "cached_tokens")
 	set(&r.Usage.CacheCreationInputTokens, &r.CacheWriteReported, "input_tokens_details.cache_write_tokens", "prompt_tokens_details.cache_write_tokens", "input_tokens_details.cache_creation_tokens", "prompt_tokens_details.cache_creation_tokens", "cache_write_tokens", "cache_creation_input_tokens", "cache_write_input_tokens", "cache_creation_tokens")
 	// Cache-write totals and TTL details can arrive in separate usage frames.
