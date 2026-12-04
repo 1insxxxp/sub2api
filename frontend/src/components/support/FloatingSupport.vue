@@ -34,17 +34,18 @@ const pressSequence = ref(0)
 const reactions = ['tilt', 'wave', 'wink', 'nod'] as const
 const reaction = computed(() => reactions[pressSequence.value % reactions.length])
 const paused = computed(() => open.value || hovered.value || keyboardFocused.value)
-const { dock, drag, grabbing, visible, motion, style: dockStyle, start, move, finish, isActivation, wake } = useSupportDock(track, launcher, paused, roamingBlocked)
+const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start, move, finish, isActivation, wake } = useSupportDock(track, launcher, paused, roamingBlocked)
 const { show: welcomeVisible, status: welcomeStatus, acceptStatus: acceptWelcomeStatus, dismiss: dismissWelcome } = useTrialOnboarding(
   computed(() => !!props.onboardingBlocked || open.value), visible,
 )
 watch([welcomeVisible, () => !!props.onboardingBlocked, hintFocused], (blocked) => {
   roamingBlocked.value = blocked.some(Boolean)
 }, { immediate: true })
-const tucked = computed(() => motion.value === 'resting' && !paused.value && !grabbing.value)
+const resting = computed(() => motion.value === 'resting' && !paused.value && !grabbing.value)
+const tucked = computed(() => resting.value && dock.value.atEdge && !ambient.value)
 const trialStatus = ref<SupportStatus | null>(null)
 const hintVisible = ref(false)
-const hintReady = computed(() => tucked.value && visible.value && !!auth.user?.id && !welcomeVisible.value)
+const hintReady = computed(() => resting.value && visible.value && !!auth.user?.id && !welcomeVisible.value && !props.onboardingBlocked)
 const hintText = computed(() => {
   if (trialStatus.value?.application?.status === 'pending') return t(trialStatus.value.ai_enabled ? 'onsiteSupport.idlePending' : 'onsiteSupport.status.pending')
   if (trialStatus.value?.enabled && !trialStatus.value.application) return t('onsiteSupport.idleTrial')
@@ -54,6 +55,7 @@ let hintTimer: ReturnType<typeof setTimeout> | undefined
 let pressTimer: ReturnType<typeof setTimeout> | undefined
 let hintController: AbortController | undefined
 let statusUpdatedAt = 0
+let nextHintAt = 0
 let disposed = false
 const viewport = useVisibleViewport()
 const trackSize = useElementSize(track)
@@ -135,6 +137,7 @@ function stopHints() {
 }
 function hideHint() {
   hintVisible.value = false
+  nextHintAt = Date.now() + 25000
   hintTimer = setTimeout(() => { void showHint() }, 25000)
 }
 function onHintFocus() {
@@ -179,8 +182,10 @@ function acceptStatus(status: SupportStatus) {
   }
 }
 watch([hintReady, () => auth.user?.id], ([ready]) => {
+  if (motion.value === 'walking' && hintVisible.value) nextHintAt = Date.now() + 25000
+  if (paused.value) nextHintAt = 0
   stopHints()
-  if (ready) hintTimer = setTimeout(() => { void showHint() }, 600)
+  if (ready) hintTimer = setTimeout(() => { void showHint() }, Math.max(600, nextHintAt - Date.now()))
 })
 function onPointerEnter(event: PointerEvent) {
   if (event.pointerType !== 'touch') hovered.value = true
@@ -211,6 +216,7 @@ watch(open, async (value) => {
 
 watch(() => auth.user?.id, () => {
   stopHints()
+  nextHintAt = 0
   trialStatus.value = null
   keyboardFocused.value = false
   hovered.value = false
@@ -241,6 +247,7 @@ onBeforeUnmount(() => {
     :style="[viewportStyle, dockStyle, bubbleStyle]"
     :inert="welcomeVisible"
     :data-side="dock.side"
+    :data-hint-above="dock.height >= 0.5"
     :data-motion="motion"
     :data-tucked="tucked"
     :data-bubble-placement="bubbleLayout.placement"
@@ -318,6 +325,7 @@ onBeforeUnmount(() => {
           <SupportYolk
             :key="pressSequence"
             :motion="motion"
+            :ambient="ambient"
             :side="dock.side"
             :pressed="pressed"
             :held="grabbing && !drag"
@@ -383,12 +391,11 @@ onBeforeUnmount(() => {
 }
 .support-launcher::before { content: ''; position: absolute; inset: 0 calc(0px - var(--edge-right)) 0 calc(0px - var(--edge-left)); }
 .support-launcher > :deep(*) { pointer-events: none; }
-.floating-support[data-motion="returning"] .support-launcher { transition: left 900ms cubic-bezier(.4,0,.2,1), transform 320ms cubic-bezier(.2,.7,.2,1); }
 .floating-support[data-tucked="true"] .support-launcher { transform: translateX(var(--tuck-shift)); }
-.floating-support[data-motion="walking"] .support-launcher { animation: support-walk 9s ease-in-out; will-change: translate; }
+.floating-support[data-motion="walking"] .support-launcher { animation: support-walk var(--support-walk-ms) cubic-bezier(.22,.16,.78,.84) both; will-change: translate; }
 @keyframes support-walk {
-  0%, 12%, 88%, 100% { translate: 0 0; }
-  45%, 55% { translate: var(--support-walk-x) var(--support-walk-y); }
+  from { translate: 0 0; }
+  to { translate: var(--support-walk-x) var(--support-walk-y); }
 }
 .support-dragging .support-launcher { cursor: grabbing; transition: none; }
 .support-dragging .support-launcher :deep(.egg) { transform: rotate(3deg) scale(1.02); }
@@ -398,9 +405,9 @@ onBeforeUnmount(() => {
 .support-launcher:focus-visible { outline-offset: -3px; }
 .support-hint {
   position: absolute;
-  right: calc(var(--peek-size) + 10px - var(--dock-size) - var(--edge-right));
+  right: calc(100% - var(--support-dock-x) + 6px);
   top: clamp(0px, var(--support-dock-y), calc(100% - 4px));
-  max-width: min(15rem, calc(100% - 16px));
+  max-width: min(15rem, calc(var(--support-dock-x) - 6px));
   min-height: 44px;
   padding: 10px 14px;
   border: 1px solid #ead6a3;
@@ -416,7 +423,9 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .support-hint::after { content: ''; position: absolute; top: 16px; right: -4px; width: 6px; height: 6px; border-top: 1px solid #ead6a3; border-right: 1px solid #ead6a3; background: #fffaf0; transform: rotate(45deg); }
-.floating-support[data-side="left"] .support-hint { left: calc(var(--peek-size) + 10px - var(--edge-left)); right: auto; }
+.floating-support[data-side="left"] .support-hint { left: calc(var(--support-dock-x) + var(--dock-size) + 6px); right: auto; max-width: min(15rem, calc(100% - var(--support-dock-x) - 6px)); }
+.floating-support[data-hint-above="true"] .support-hint { top: auto; bottom: calc(100% - var(--support-dock-y) - var(--dock-size)); }
+.floating-support[data-hint-above="true"] .support-hint::after { top: auto; bottom: 20px; }
 .floating-support[data-side="left"] .support-hint::after { right: auto; left: -4px; transform: rotate(225deg); }
 .dark .support-hint, .dark .support-hint::after { border-color: #655435; background: #302c23; }
 .support-hint-enter-active, .support-hint-leave-active { transition: opacity 160ms ease, transform 160ms ease; }
@@ -477,6 +486,6 @@ onBeforeUnmount(() => {
 .support-window-compact :deep(.trial-section) { padding-block: 0.25rem; }
 .support-window-compact :deep(.trial-section > .support-muted) { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .floating-support .support-launcher, .floating-support[data-motion="returning"] .support-launcher, .support-launcher :deep(.egg), .support-window-enter-active, .support-window-leave-active, .support-hint-enter-active, .support-hint-leave-active { transition: none; }
+  .floating-support .support-launcher, .support-launcher :deep(.egg), .support-window-enter-active, .support-window-leave-active, .support-hint-enter-active, .support-hint-leave-active { transition: none; }
 }
 </style>

@@ -3,6 +3,25 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 type Point = { x: number; y: number }
 const storageKey = 'onsite-support:position:v2'
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
+const gestures = ['peek', 'stretch', 'rub', 'swing', 'salute'] as const
+type Gesture = typeof gestures[number]
+const between = (min: number, max: number) => min + Math.random() * (max - min)
+
+function nextStop(from: Point, width: number, height: number): Point {
+  if (Math.random() < .4) {
+    const angle = between(0, Math.PI * 2)
+    const stride = between(45, 110)
+    // Reflect short steps at the boundary instead of walking in place against it.
+    const reflect = (n: number) => 1 - Math.abs(((n % 2 + 2) % 2) - 1)
+    return { x: reflect(from.x + Math.cos(angle) * stride / width), y: reflect(from.y + Math.sin(angle) * stride / height) }
+  }
+  const to = { x: between(.02, .98), y: between(.02, .98) }
+  if (Math.hypot(to.x - from.x, to.y - from.y) < .3) {
+    if (width >= height) to.x = from.x < .5 ? between(.80, .98) : between(.02, .20)
+    else to.y = from.y < .5 ? between(.80, .98) : between(.02, .20)
+  }
+  return to
+}
 
 function readPosition(): Point {
   try {
@@ -28,8 +47,10 @@ export function useSupportDock(
   const drag = ref<Point | null>(null)
   const grabbing = ref(false)
   const visible = ref(document.visibilityState !== 'hidden')
-  const motion = ref<'free' | 'returning' | 'resting' | 'walking'>('free')
-  const walkOffset = ref({ x: 0, y: 0, direction: 1 })
+  const motion = ref<'free' | 'resting' | 'walking'>('free')
+  const walkOffset = ref({ x: 0, y: 0, direction: 1, duration: 0 })
+  const ambient = ref<Gesture>()
+  let lastGesture: Gesture | undefined
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
   const reducedMotion = ref(preference.matches)
   const canWalk = computed(() => !paused.value && !roamingBlocked.value && !grabbing.value && visible.value && !reducedMotion.value)
@@ -38,8 +59,9 @@ export function useSupportDock(
   let idleTimer: ReturnType<typeof setTimeout> | undefined
   let arrivalTimer: ReturnType<typeof setTimeout> | undefined
   let walkTimer: ReturnType<typeof setTimeout> | undefined
+  let gestureTimer: ReturnType<typeof setTimeout> | undefined
   const point = computed(() => drag.value ?? position.value)
-  const dock = computed(() => ({ side: point.value.x < 0.5 ? 'left' : 'right', height: point.value.y }))
+  const dock = computed(() => ({ side: point.value.x < 0.5 ? 'left' : 'right', height: point.value.y, atEdge: point.value.x === 0 || point.value.x === 1 }))
   const style = computed(() => ({
     '--support-dock-x': `${100 * point.value.x}%`,
     '--support-dock-y': `${100 * point.value.y}%`,
@@ -48,30 +70,42 @@ export function useSupportDock(
     '--support-walk-x': `${walkOffset.value.x}px`,
     '--support-walk-y': `${walkOffset.value.y}px`,
     '--support-walk-direction': String(walkOffset.value.direction),
+    '--support-walk-ms': `${walkOffset.value.duration}ms`,
   }))
 
   function savePosition() {
     try { localStorage.setItem(storageKey, JSON.stringify(position.value)) } catch { /* Keep in memory. */ }
   }
+  function stopGesture() {
+    clearTimeout(gestureTimer)
+    ambient.value = undefined
+  }
   function scheduleWalk() {
     clearTimeout(walkTimer)
+    stopGesture()
     if (!canWalk.value || motion.value !== 'resting') return
+    if (Math.random() < .8) {
+      gestureTimer = setTimeout(() => {
+        const choices = gestures.filter(item => item !== lastGesture)
+        ambient.value = lastGesture = choices[Math.floor(Math.random() * choices.length)]
+        gestureTimer = setTimeout(stopGesture, 2400)
+      }, between(1400, 3400))
+    }
     walkTimer = setTimeout(() => {
       const bounds = track.value?.getBoundingClientRect()
       if (!bounds?.width || !bounds.height) return
-      const direction = position.value.x < 0.5 ? 1 : -1
-      const verticalDistance = (Math.random() < 0.5 ? -1 : 1) * (24 + Math.random() * 40)
-      walkOffset.value = {
-        x: direction * Math.min(196, bounds.width * 0.45),
-        y: (clamp(position.value.y + verticalDistance / bounds.height) - position.value.y) * bounds.height,
-        direction,
-      }
+      const to = nextStop(position.value, bounds.width, bounds.height)
+      const x = (to.x - position.value.x) * bounds.width
+      const y = (to.y - position.value.y) * bounds.height
+      const duration = Math.round(Math.max(1200, Math.hypot(x, y) * 1000 / between(50, 80)))
+      walkOffset.value = { x, y, duration, direction: Math.sign(x) || walkOffset.value.direction }
       motion.value = 'walking'
       arrivalTimer = setTimeout(() => {
+        position.value = to
         motion.value = 'resting'
         scheduleWalk()
-      }, 9000)
-    }, 20000)
+      }, duration)
+    }, between(8000, 15000))
   }
   function stopWalk() {
     if (motion.value !== 'walking') return
@@ -93,17 +127,13 @@ export function useSupportDock(
     clearTimeout(idleTimer)
     if (paused.value || grabbing.value || !visible.value || motion.value !== 'free') return
     idleTimer = setTimeout(() => {
-      motion.value = 'returning'
-      position.value = { x: position.value.x < 0.5 ? 0 : 1, y: position.value.y }
-      savePosition()
-      arrivalTimer = setTimeout(() => {
-        motion.value = 'resting'
-        scheduleWalk()
-      }, 900)
+      motion.value = 'resting'
+      scheduleWalk()
     }, 6000)
   }
   function wake() {
     stopWalk()
+    stopGesture()
     clearTimeout(walkTimer)
     clearTimeout(arrivalTimer)
     motion.value = 'free'
@@ -199,9 +229,10 @@ export function useSupportDock(
     clearTimeout(arrivalTimer)
     clearTimeout(walkTimer)
     document.removeEventListener('visibilitychange', updateVisibility)
+    stopGesture()
     preference.removeEventListener('change', updateMotionPreference)
     window.removeEventListener('resize', onViewportChange)
     window.visualViewport?.removeEventListener('resize', onViewportChange)
   })
-  return { dock, drag, grabbing, visible, motion, style, start, move, finish, isActivation, wake }
+  return { dock, drag, grabbing, visible, motion, ambient, style, start, move, finish, isActivation, wake }
 }

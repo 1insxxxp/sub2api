@@ -5,6 +5,7 @@ import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import onsiteSupport from '@/i18n/locales/zh/onsiteSupport'
 import FloatingSupport from '../FloatingSupport.vue'
+import SupportYolk from '../SupportYolk.vue'
 
 const { getStatus, claimTrial, chat, refreshUser, actor } = vi.hoisted(() => ({
   getStatus: vi.fn(), claimTrial: vi.fn(), chat: vi.fn(), refreshUser: vi.fn(),
@@ -109,6 +110,13 @@ describe('floating support', () => {
     return { view, button, pointer, click }
   }
 
+  async function awaitWalk(view: VueWrapper) {
+    for (let i = 0; i < 320 && view.attributes('data-motion') !== 'walking'; i++) {
+      await vi.advanceTimersByTimeAsync(100)
+    }
+    expect(view.attributes('data-motion')).toBe('walking')
+  }
+
   it('squishes while held and restarts the gentle bounce on every click', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     const { view, button, pointer, click } = await dockFixture()
@@ -192,7 +200,7 @@ describe('floating support', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('stays at a free drop, then runs to an edge and rests after inactivity', async () => {
+  it('rests where dropped and preserves the manually saved position', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     const { view, button, pointer } = await dockFixture()
     expect(view.attributes('data-side')).toBe('right')
@@ -210,10 +218,8 @@ describe('floating support', () => {
     await vi.advanceTimersByTimeAsync(5999)
     expect(view.attributes('data-motion')).toBe('free')
     await vi.advanceTimersByTimeAsync(1)
-    expect(view.attributes('data-motion')).toBe('returning')
-    expect(view.attributes('style')).toContain('--support-dock-x: 0%')
-    await vi.advanceTimersByTimeAsync(900)
     expect(view.attributes('data-motion')).toBe('resting')
+    expect(view.attributes('style')).toContain('--support-dock-x: 33.33333333333333%')
     await pointer('pointerdown', 320, 500)
     await pointer('pointermove', 450, 900)
     await pointer('pointerup', 450, 900)
@@ -221,34 +227,39 @@ describe('floating support', () => {
     expect(view.attributes('style')).toContain('--support-dock-y: 100%')
   })
 
-  it.each([0, 1])('takes an idle walk inward from edge %s and returns to its saved spot', async (x) => {
+  it.each([0, 1])('walks across the track from edge %s and continues from its new resting place', async (x) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x, y: 0 }))
+    const random = vi.spyOn(Math, 'random').mockReturnValue(.82)
     const { view, button } = await dockFixture()
-    await vi.advanceTimersByTimeAsync(26899)
-    expect(view.attributes('data-motion')).toBe('resting')
     const saved = localStorage.getItem('onsite-support:position:v2')
-    await vi.advanceTimersByTimeAsync(1)
-    expect(view.attributes('data-motion')).toBe('walking')
+    await awaitWalk(view)
     expect(button.get('.mascot').classes()).toContain('mascot-walking')
     expect(button.attributes('aria-expanded')).toBe('false')
     const element = view.element as HTMLElement
     const walkX = parseFloat(element.style.getPropertyValue('--support-walk-x'))
     const walkY = parseFloat(element.style.getPropertyValue('--support-walk-y'))
     expect(Math.sign(walkX)).toBe(x === 0 ? 1 : -1)
-    expect(Math.abs(walkX)).toBeLessThanOrEqual(135)
-    expect(walkY).toBeGreaterThanOrEqual(0)
-    expect(walkY).toBeLessThanOrEqual(64)
-    await vi.advanceTimersByTimeAsync(9000)
+    expect(walkY).toBeGreaterThan(300)
+    await vi.advanceTimersByTimeAsync(parseFloat(element.style.getPropertyValue('--support-walk-ms')))
     expect(view.attributes('data-motion')).toBe('resting')
-    expect(view.attributes('data-tucked')).toBe('true')
+    expect(view.attributes('data-tucked')).toBe('false')
+    const point = () => ['x', 'y'].map(axis => Number(element.style.getPropertyValue('--support-dock-ratio-' + axis)))
+    expect(point()[0]).toBeCloseTo(x + walkX / 300)
+    expect(point()[1]).toBeCloseTo(walkY / 600)
+    random.mockReturnValue(.24)
+    const start = point()
+    await awaitWalk(view)
+    expect(point()).toEqual(start)
+    expect(Math.hypot(parseFloat(element.style.getPropertyValue('--support-walk-x')), parseFloat(element.style.getPropertyValue('--support-walk-y')))).toBeGreaterThan(10)
     expect(localStorage.getItem('onsite-support:position:v2')).toBe(saved)
+    random.mockRestore()
   })
 
   it('stops a walk at the rendered position when approached or activated', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     const { view, button, click } = await dockFixture()
-    await vi.advanceTimersByTimeAsync(28000)
+    await awaitWalk(view)
     expect(view.attributes('data-motion')).toBe('walking')
     vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(220, 430, 52, 52))
     await button.trigger('pointerenter', { pointerType: 'mouse' })
@@ -258,7 +269,7 @@ describe('floating support', () => {
     await vi.advanceTimersByTimeAsync(40000)
     expect(view.attributes('data-motion')).toBe('free')
     await button.trigger('pointerleave')
-    await vi.advanceTimersByTimeAsync(26900)
+    await awaitWalk(view)
     expect(view.attributes('data-motion')).toBe('walking')
     await click()
     expect(view.attributes('data-motion')).toBe('free')
@@ -267,11 +278,35 @@ describe('floating support', () => {
     expect(view.attributes('data-motion')).toBe('free')
   })
 
+  it('plays different finite gestures between walks and cancels them on hover', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const random = vi.spyOn(Math, 'random').mockReturnValue(.5)
+    const { view, button } = await dockFixture()
+    const pose = () => button.getComponent(SupportYolk).props().ambient
+    async function awaitPose() {
+      for (let i = 0; i < 160 && !pose(); i++) await vi.advanceTimersByTimeAsync(100)
+      expect(pose()).toBeTruthy()
+      return pose()
+    }
+    const first = await awaitPose()
+    await vi.advanceTimersByTimeAsync(2400)
+    expect(pose()).toBeUndefined()
+    await awaitWalk(view)
+    await vi.advanceTimersByTimeAsync(parseFloat((view.element as HTMLElement).style.getPropertyValue('--support-walk-ms')))
+    expect(await awaitPose()).not.toBe(first)
+    await button.trigger('pointerenter', { pointerType: 'mouse' })
+    expect(pose()).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(45000)
+    expect(pose()).toBeUndefined()
+    expect(view.attributes('data-motion')).not.toBe('walking')
+    random.mockRestore()
+  })
+
   it.each([0, 1])('preserves the independent edge reveal when a walk is interrupted at edge %s', async (x) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x, y: 0 }))
     const { view, button } = await dockFixture()
-    await vi.advanceTimersByTimeAsync(27000)
+    await awaitWalk(view)
     const tuckX = x === 0 ? -20 : 20
     vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(10 + 300 * x + tuckX, 10, 52, 52))
     const computedStyle = window.getComputedStyle.bind(window)
@@ -296,7 +331,7 @@ describe('floating support', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x, y: 0.5 }))
     const { view, button, pointer } = await dockFixture()
-    await vi.advanceTimersByTimeAsync(27000)
+    await awaitWalk(view)
     const tuckX = x === 0 ? -20 : 20
     const anchorX = 10 + 300 * x
     vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(anchorX + tuckX, 310, 52, 52))
@@ -327,7 +362,7 @@ describe('floating support', () => {
   it('anchors dragging during a walk and clears all timers on unmount', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     const { view, button, pointer, click } = await dockFixture()
-    await vi.advanceTimersByTimeAsync(28000)
+    await awaitWalk(view)
     vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(220, 430, 52, 52))
     await pointer('pointerdown', 230, 440)
     expect(view.attributes('data-motion')).toBe('free')
@@ -358,7 +393,7 @@ describe('floating support', () => {
     await vi.advanceTimersByTimeAsync(40000)
     expect(view.attributes('data-motion')).toBe('resting')
     await view.setProps({ onboardingBlocked: false })
-    await vi.advanceTimersByTimeAsync(20000)
+    await awaitWalk(view)
     expect(view.attributes('data-motion')).toBe('walking')
   })
 
@@ -367,7 +402,7 @@ describe('floating support', () => {
     const preference = Object.assign(new EventTarget(), { matches: false })
     vi.stubGlobal('matchMedia', () => preference)
     const { view, button } = await dockFixture()
-    await vi.advanceTimersByTimeAsync(28000)
+    await awaitWalk(view)
     expect(view.attributes('data-motion')).toBe('walking')
     vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(220, 430, 52, 52))
     if (reason === 'hidden') {
@@ -397,9 +432,10 @@ describe('floating support', () => {
 
   it('tucks at rest and reveals itself while the launcher is hovered or keyboard focused', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x: 1, y: 0.8 }))
     const { view, button } = await dockFixture()
     expect(view.attributes('data-tucked')).toBe('false')
-    await vi.advanceTimersByTimeAsync(8000)
+    await vi.advanceTimersByTimeAsync(7000)
     expect(view.attributes('data-tucked')).toBe('true')
     expect(view.find('[data-test="support-hint"]').exists()).toBe(true)
     await button.trigger('pointerenter', { pointerType: 'mouse' })
@@ -509,6 +545,19 @@ describe('floating support', () => {
     expect(getStatus).toHaveBeenCalledTimes(1)
   })
 
+  it('does not restart the hint cooldown when a short walk ends', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const random = vi.spyOn(Math, 'random').mockReturnValue(.1)
+    const { view } = await dockFixture()
+    await vi.advanceTimersByTimeAsync(7000)
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(true)
+    await awaitWalk(view)
+    await vi.advanceTimersByTimeAsync(parseFloat((view.element as HTMLElement).style.getPropertyValue('--support-walk-ms')) + 1000)
+    expect(view.attributes('data-motion')).toBe('resting')
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(false)
+    random.mockRestore()
+  })
+
   it('aborts and discards an idle status request when the user changes', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     let resolveStatus!: (value: unknown) => void
@@ -566,7 +615,7 @@ describe('floating support', () => {
     expect(view.find('[data-test="support-hint"]').exists()).toBe(false)
   })
 
-  it('waits while hovered and lets a user grab it during the return animation', async () => {
+  it('waits while hovered and lets a user grab it again while resting', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     const { view, button, pointer } = await dockFixture()
     await button.trigger('pointerenter', { pointerType: 'mouse' })
@@ -574,7 +623,7 @@ describe('floating support', () => {
     expect(view.attributes('data-motion')).toBe('free')
     await button.trigger('pointerleave')
     await vi.advanceTimersByTimeAsync(6100)
-    expect(view.attributes('data-motion')).toBe('returning')
+    expect(view.attributes('data-motion')).toBe('resting')
     vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(160, 250, 52, 52))
     await pointer('pointerdown', 170, 260)
     expect(view.attributes('data-motion')).toBe('free')

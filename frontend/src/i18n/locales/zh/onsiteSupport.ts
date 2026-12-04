@@ -35,7 +35,7 @@ export default {
   welcome: {
     title: '欢迎加入',
     greeting: '我是蛋黄，送你一份新人试吃。',
-    hint: '稍后也可以点页面边缘的蛋黄领取。',
+    hint: '稍后也可以点蛋黄领取。',
     later: '稍后领取',
     start: '开始使用',
     done: '知道了',
