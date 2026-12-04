@@ -5,6 +5,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"os"
 	"testing"
@@ -37,7 +38,7 @@ func TestCheckinAssociationEvidence(t *testing.T) {
  CREATE TABLE payment_orders(user_id BIGINT,client_ip TEXT,created_at TIMESTAMPTZ DEFAULT NOW());
  INSERT INTO users(id,email) SELECT n,'user'||n FROM generate_series(1,4) n;`)
 	require.NoError(t, err)
-	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql", "281_account_risk_public_ip_safe_parse.sql"} {
+	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql", "281_account_risk_public_ip_safe_parse.sql", "291_checkin_review_evidence.sql"} {
 		data, e := os.ReadFile("../../migrations/" + file)
 		require.NoError(t, e)
 		_, e = db.Exec(string(data))
@@ -59,8 +60,9 @@ func TestCheckinAssociationEvidence(t *testing.T) {
 	cfg.CheckinMode = "enforce"
 	reset := func() {
 		t.Helper()
-		_, e := db.Exec(`TRUNCATE user_checkins,user_affiliates,payment_orders,account_risk_events,account_risk_usage_ips,checkin_browser_claims,checkin_browser_reviews,checkin_browser_whitelist; UPDATE users SET registration_ip='',last_login_ip='',last_login_at=NULL,deleted_at=NULL,created_at=NOW()`)
+		_, e := db.Exec(`TRUNCATE user_checkins,user_affiliates,payment_orders,account_risk_events,account_risk_usage_ips,checkin_browser_claims,checkin_browser_reviews,checkin_browser_whitelist,checkin_identity_members,checkin_identity_groups; UPDATE users SET email='user'||id,registration_ip='',last_login_ip='',last_login_at=NULL,deleted_at=NULL,created_at=NOW()`)
 		require.NoError(t, e)
+		cfg.CheckinMode = "enforce"
 		cfg.AssociationThreshold = 2
 		cfg.AssociationRequireBrowser = false
 	}
@@ -75,6 +77,69 @@ func TestCheckinAssociationEvidence(t *testing.T) {
 	browser := func() {
 		exec(`INSERT INTO account_risk_events(user_id,event_type,browser_hash,created_at) VALUES(1,'checkin','shared',$1)`, now)
 	}
+	t.Run("snapshot lists all matched accounts and the exact indicators", func(t *testing.T) {
+		reset()
+		award()
+		browser()
+		exec(`INSERT INTO user_checkins VALUES(3,$1)`, day)
+		exec(`INSERT INTO user_affiliates VALUES(1,4),(2,4),(3,2)`)
+		exec(`UPDATE users SET registration_ip='8.8.8.8' WHERE id IN (1,3)`)
+		require.True(t, claim("shared", "8.8.8.8"))
+		var raw []byte
+		require.NoError(t, db.QueryRow(`SELECT risk_evidence FROM checkin_browser_reviews WHERE user_id=2`).Scan(&raw))
+		var snapshot RiskReviewEvidence
+		require.NoError(t, json.Unmarshal(raw, &snapshot))
+		require.Equal(t, now.UTC(), snapshot.CapturedAt.UTC())
+		require.Len(t, snapshot.Rules, 2)
+		require.EqualValues(t, 1, snapshot.Rules[0].RelatedUserID)
+		require.Equal(t, "user1", snapshot.Rules[0].RelatedEmail)
+		require.Equal(t, 3, snapshot.Rules[0].IndicatorCount)
+		require.Equal(t, 2, snapshot.Rules[0].Threshold)
+		require.Equal(t, []RiskEvidenceItem{{Kind: "ip", Value: "8.8.8.8"}, {Kind: "browser", Value: "shared"}, {Kind: "common_inviter", UserID: 4, Email: "user4"}}, snapshot.Rules[0].Items)
+		require.EqualValues(t, 3, snapshot.Rules[1].RelatedUserID)
+		require.Equal(t, []RiskEvidenceItem{{Kind: "ip", Value: "8.8.8.8"}, {Kind: "invited_user"}}, snapshot.Rules[1].Items)
+		cfg.AssociationThreshold = 1
+		exec(`UPDATE users SET email='changed',registration_ip='' WHERE id=1; DELETE FROM user_affiliates`)
+		require.True(t, claim("shared", "9.9.9.9"))
+		var after []byte
+		require.NoError(t, db.QueryRow(`SELECT risk_evidence FROM checkin_browser_reviews WHERE user_id=2`).Scan(&after))
+		require.JSONEq(t, string(raw), string(after))
+	})
+	t.Run("strict snapshot includes association and every confirmed identity match", func(t *testing.T) {
+		reset()
+		cfg.CheckinMode = "strict"
+		award()
+		browser()
+		exec(`INSERT INTO user_checkins VALUES(3,$1)`, day)
+		exec(`UPDATE users SET registration_ip='8.8.8.8' WHERE id=1`)
+		exec(`INSERT INTO checkin_identity_groups(id) VALUES(1);
+ INSERT INTO checkin_identity_members(user_id,group_id,reason) VALUES(1,1,'verified'),(2,1,'verified'),(3,1,'verified')`)
+		require.True(t, claim("shared", "8.8.8.8"))
+		var raw []byte
+		var trigger string
+		var relatedID int64
+		require.NoError(t, db.QueryRow(`SELECT risk_evidence,trigger_reason,related_user_id FROM checkin_browser_reviews WHERE user_id=2`).Scan(&raw, &trigger, &relatedID))
+		var snapshot RiskReviewEvidence
+		require.NoError(t, json.Unmarshal(raw, &snapshot))
+		require.Equal(t, "association_browser_ip", trigger)
+		require.EqualValues(t, 1, relatedID)
+		require.Len(t, snapshot.Rules, 3)
+		require.Equal(t, "association_browser_ip", snapshot.Rules[0].Code)
+		for i, peerID := range []int64{1, 3} {
+			rule := snapshot.Rules[i+1]
+			require.Equal(t, "confirmed_identity", rule.Code)
+			require.Equal(t, peerID, rule.RelatedUserID)
+			require.Equal(t, fmt.Sprintf("user%d", peerID), rule.RelatedEmail)
+			require.Equal(t, "checkin_awarded", rule.RelatedStatus)
+			require.Equal(t, day, rule.RelatedDate)
+			require.Equal(t, []RiskEvidenceItem{{Kind: "confirmed_identity", Value: "1"}}, rule.Items)
+		}
+		exec(`DELETE FROM checkin_identity_members; UPDATE users SET email='changed' WHERE id=3`)
+		require.True(t, claim("shared", "8.8.8.8"))
+		var after []byte
+		require.NoError(t, db.QueryRow(`SELECT risk_evidence FROM checkin_browser_reviews WHERE user_id=2`).Scan(&after))
+		require.JSONEq(t, string(raw), string(after))
+	})
 	t.Run("decision uses locked request evidence", func(t *testing.T) {
 		reset()
 		award()

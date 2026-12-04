@@ -197,14 +197,13 @@
         </section>
         <section class="trial-detail-section">
           <h3>{{ t('onsiteSupport.admin.risk') }}</h3>
-          <ul v-if="selected.risk_reasons?.length" class="flex flex-wrap gap-x-4 gap-y-2">
-            <li v-for="(risk, index) in selected.risk_reasons" :key="index">
-              {{ riskLabel(risk) }}
-            </li>
-          </ul>
-          <p v-else class="trial-muted">{{ t('onsiteSupport.admin.noRisk') }}</p>
+          <RiskEvidenceDetails
+            :evidence="selected.risk_evidence"
+            :fallback-rules="(selected.risk_reasons ?? []).map(code => ({ code, items: [] }))"
+            context="trial"
+          />
         </section>
-        <section class="trial-detail-section">
+        <section v-if="!selected.risk_evidence" class="trial-detail-section">
           <h3>{{ t('onsiteSupport.admin.related') }}</h3>
           <ul
             v-if="selected.related_accounts?.length"
@@ -315,6 +314,7 @@ import { useAuthStore } from '@/stores/auth'
 import { listTrials, getTrial, reviewTrial } from '@/api/admin/trials'
 import type { TrialApplication, TrialStatus } from '@/api/support'
 import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
+import RiskEvidenceDetails from '@/components/admin/RiskEvidenceDetails.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'

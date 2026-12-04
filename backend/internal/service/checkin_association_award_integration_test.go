@@ -41,7 +41,7 @@ func TestCheckinAssociationConcurrentAward(t *testing.T) {
 			require.NoError(t, client.Schema.Create(ctx))
 			_, err = db.ExecContext(ctx, "CREATE TABLE user_affiliates(user_id BIGINT PRIMARY KEY,inviter_id BIGINT)")
 			require.NoError(t, err)
-			for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql", "280_checkin_association_threshold.sql", "281_account_risk_public_ip_safe_parse.sql", "282_checkin_association_usage_index_notx.sql"} {
+			for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql", "280_checkin_association_threshold.sql", "281_account_risk_public_ip_safe_parse.sql", "282_checkin_association_usage_index_notx.sql", "291_checkin_review_evidence.sql"} {
 				data, e := os.ReadFile("../../migrations/" + file)
 				require.NoError(t, e)
 				_, e = db.ExecContext(ctx, string(data))

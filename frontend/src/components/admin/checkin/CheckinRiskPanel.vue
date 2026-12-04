@@ -86,7 +86,13 @@
             </div>
           </template>
           <template #cell-status="{ value }">{{ tr('statuses.' + value) }}</template>
-          <template #cell-trigger_reason="{ value }">{{ tr('reviewReasons.' + (value || 'browser')) }}</template>
+          <template #cell-trigger_reason="{ row }">
+            <RiskEvidenceDetails
+              :evidence="row.risk_evidence"
+              :fallback-rules="[{ code: row.trigger_reason || 'browser', related_email: row.owner_email, items: [] }]"
+              compact
+            />
+          </template>
           <template #cell-created_at="{ value }">{{ formatDateTime(value) || value }}</template>
           <template #cell-signals="{ row }">
             <strong v-if="row.high_risk" class="block text-amber-700 dark:text-amber-300">{{ tr('highRisk') }}</strong>
@@ -186,6 +192,7 @@ import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import CheckinRiskSettings from './CheckinRiskSettings.vue'
+import RiskEvidenceDetails from '@/components/admin/RiskEvidenceDetails.vue'
 
 const { t } = useI18n()
 const tr = (key: string, params = {}) => t('admin.checkinRisk.' + key, params)

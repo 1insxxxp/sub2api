@@ -19,7 +19,7 @@ func TestCheckinBrowserRiskClaimsAndReview(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	_, err = db.Exec(`CREATE TABLE checkin_browser_claims (browser_hash TEXT, checkin_date TEXT, user_id BIGINT, PRIMARY KEY(browser_hash, checkin_date));
-		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT, PRIMARY KEY(user_id, browser_hash, checkin_date));
+		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT, risk_evidence TEXT NOT NULL DEFAULT '{}', PRIMARY KEY(user_id, browser_hash, checkin_date));
 		CREATE TABLE checkin_browser_whitelist (user_id BIGINT PRIMARY KEY);`)
 	require.NoError(t, err)
 	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.SQLite, db)))
@@ -125,7 +125,7 @@ func TestListCheckinBrowserReviewsShowsEmails(t *testing.T) {
 	_, err = db.Exec(`CREATE TABLE users (id BIGINT PRIMARY KEY, email TEXT);
 		CREATE TABLE checkin_risk_rewards(user_id BIGINT,checkin_date TEXT,snapshot TEXT,settled_at TIMESTAMP);
 		CREATE TABLE checkin_browser_claims (browser_hash TEXT, checkin_date TEXT, user_id BIGINT);
-		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, created_at TIMESTAMP, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT);
+		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, created_at TIMESTAMP, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT, risk_evidence TEXT NOT NULL DEFAULT '{}');
 		INSERT INTO users VALUES (1, 'first@example.com'), (2, 'second@example.com');
 		INSERT INTO checkin_browser_claims VALUES ('browser', '2026-11-26', 1);
 		INSERT INTO checkin_browser_reviews (user_id,browser_hash,checkin_date,status,created_at) VALUES (2, 'browser', '2026-11-26', 'pending', '2026-11-26 08:00:00');`)
@@ -138,6 +138,14 @@ func TestListCheckinBrowserReviewsShowsEmails(t *testing.T) {
 	require.Len(t, items, 1)
 	require.Equal(t, "second@example.com", items[0].UserEmail)
 	require.Equal(t, "first@example.com", items[0].OwnerEmail)
+	require.Nil(t, items[0].RiskEvidence, "historical records must not synthesize decision evidence")
+	_, err = db.Exec(`UPDATE checkin_browser_reviews SET risk_evidence='{"version":1,"captured_at":"2026-11-26T08:00:00Z","rules":[{"code":"association_ip","related_user_id":1,"related_email":"original@example.com","indicator_count":2,"threshold":2,"items":[{"kind":"ip","value":"8.8.8.8"},{"kind":"ip","value":"9.9.9.9"}]}]}'`)
+	require.NoError(t, err)
+	items, _, err = svc.ListCheckinBrowserReviews(context.Background(), 1, 20, "second@example.com", "pending", "")
+	require.NoError(t, err)
+	require.NotNil(t, items[0].RiskEvidence)
+	require.Equal(t, "original@example.com", items[0].RiskEvidence.Rules[0].RelatedEmail)
+	require.Len(t, items[0].RiskEvidence.Rules[0].Items, 2)
 }
 
 func TestCheckinBrowserWhitelistChangesAreAudited(t *testing.T) {

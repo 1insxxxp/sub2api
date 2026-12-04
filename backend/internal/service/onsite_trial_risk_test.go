@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -50,6 +51,8 @@ func TestOnsiteTrialRiskPeerReasons(t *testing.T) {
 		want           []string
 	}{
 		{"browser history alone", []string{"browser"}, 2, true, []string{}},
+		{"distinct browser hashes count once", []string{"browser:one", "browser:two", "ip:8.8.8.8"}, 3, true, []string{}},
+		{"exact browser hash", []string{"browser:one", "ip:8.8.8.8"}, 2, true, []string{"association_browser_ip"}},
 		{"current browser alone", []string{"browser_reuse"}, 3, true, []string{"browser"}},
 		{"all classes", []string{"ip:8.8.8.8", "browser", "invitation"}, 3, true, []string{"association_browser_ip_invitation"}},
 		{"IP sources count once", []string{"ip:8.8.8.8", "ip:8.8.8.8", "ip:8.8.8.8"}, 2, false, []string{}},
@@ -136,6 +139,11 @@ func TestOnsiteTrialRiskAssess(t *testing.T) {
 			evidence := onsiteTrialRiskTestEvidence(browser, cfg)
 			mock.ExpectQuery(`(?s)SELECT EXISTS.*checkin_browser_whitelist.*checkin_browser_reviews`).WithArgs(int64(7)).
 				WillReturnRows(sqlmock.NewRows([]string{"whitelisted", "review"}).AddRow(tc.whitelist, tc.review))
+			if tc.review {
+				mock.ExpectQuery(`SELECT r.checkin_date,r.status,r.trigger_reason`).WithArgs(int64(7)).
+					WillReturnRows(sqlmock.NewRows([]string{"date", "status", "trigger", "related_user_id", "risk_evidence"}).
+						AddRow("2026-12-01", "pending", "browser", 9, `{}`)).RowsWillBeClosed()
+			}
 			if !tc.whitelist {
 				browserValues := []string{}
 				if tc.browser != "" {
@@ -148,12 +156,19 @@ func TestOnsiteTrialRiskAssess(t *testing.T) {
 				mock.ExpectQuery(`(?s)WITH trial_records AS .*support_trial_grants.*redeem_codes.*signals AS .*a\.user_ip.*checkin_browser_claims`).
 					WithArgs(int64(7), now.AddDate(0, 0, -90), now.AddDate(0, 0, -30).Truncate(time.Hour), tc.browser, "2026-12-02", int64(0), pq.Array(browserValues), pq.Array([]string{"8.8.8.8"})).
 					WillReturnRows(rows)
+				if tc.wantPeers > 0 {
+					mock.ExpectQuery(`SELECT u.id,COALESCE\(u.email`).
+						WillReturnRows(sqlmock.NewRows([]string{"id", "email", "inviter_id", "inviter_email", "user_inviter_id"}).
+							AddRow(8, "peer@example.org", 0, "", 0))
+				}
 			}
-			reasons, peers, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, now, evidence)
+			reasons, peers, snapshot, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, now, evidence)
 			require.NoError(t, err)
 			require.Equal(t, tc.want, reasons)
 			require.NotNil(t, peers)
 			require.Len(t, peers, tc.wantPeers)
+			require.Equal(t, 1, snapshot.Version)
+			require.Equal(t, now, snapshot.CapturedAt)
 			if len(peers) > 0 {
 				require.Equal(t, "pending", peers[0].TrialStatus)
 				require.Equal(t, tc.want, peers[0].Reasons)
@@ -162,7 +177,7 @@ func TestOnsiteTrialRiskAssess(t *testing.T) {
 	}
 }
 
-func TestOnsiteTrialRiskDisplayCapDoesNotLimitJudgment(t *testing.T) {
+func TestOnsiteTrialRiskIncludesEveryQualifyingPeer(t *testing.T) {
 	for _, nonmatchingFirst := range []bool{true, false} {
 		t.Run(fmt.Sprintf("nonmatching_first_%v", nonmatchingFirst), func(t *testing.T) {
 			tx, mock := newOnsiteTrialRiskMock(t)
@@ -178,17 +193,237 @@ func TestOnsiteTrialRiskDisplayCapDoesNotLimitJudgment(t *testing.T) {
 				rows.AddRow(100+i, "peer@example.org", "granted", nil, pq.Array(kinds))
 			}
 			rows.AddRow(200, "last@example.org", "pending", nil, pq.Array([]string{"confirmed_identity"}))
-			mock.ExpectQuery(`(?s)WITH trial_records AS`).WillReturnRows(rows)
-			reasons, peers, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, time.Now(), onsiteTrialRiskTestEvidence(browser, cfg))
+			mock.ExpectQuery(`(?s)WITH trial_records AS`).WillReturnRows(rows).RowsWillBeClosed()
+			details := sqlmock.NewRows([]string{"id", "email", "inviter_id", "inviter_email", "user_inviter_id"})
+			if !nonmatchingFirst {
+				for i := 0; i < 20; i++ {
+					details.AddRow(100+i, "peer@example.org", 0, "", 0)
+				}
+			}
+			details.AddRow(200, "last@example.org", 0, "", 0)
+			mock.ExpectQuery(`SELECT u.id,COALESCE\(u.email`).WillReturnRows(details)
+			reasons, peers, snapshot, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, time.Now(), onsiteTrialRiskTestEvidence(browser, cfg))
 			require.NoError(t, err)
 			require.Contains(t, reasons, "confirmed_identity")
 			if nonmatchingFirst {
 				require.Len(t, peers, 1)
 				require.Equal(t, int64(200), peers[0].UserID)
+				require.Len(t, snapshot.Rules, 1)
 			} else {
-				require.Len(t, peers, 20)
+				require.Len(t, peers, 21)
+				require.Len(t, snapshot.Rules, 21)
 				require.Contains(t, reasons, "browser")
 			}
+			require.Equal(t, int64(200), snapshot.Rules[len(snapshot.Rules)-1].RelatedUserID)
+		})
+	}
+}
+
+func TestOnsiteTrialRiskSnapshotPerPeerIndicators(t *testing.T) {
+	tx, mock := newOnsiteTrialRiskMock(t)
+	now := time.Date(2026, 12, 4, 2, 0, 0, 0, time.UTC)
+	grantedAt := now.AddDate(0, -2, 0)
+	cfg := AccountRiskConfig{AssociationThreshold: 3}
+	browser := CheckinBrowser{Hash: "current", CookiePresent: true}
+	evidence := onsiteTrialRiskTestEvidence(browser, cfg)
+	evidence.identityGroup = 42
+	mock.ExpectQuery(`(?s)SELECT EXISTS.*checkin_browser_whitelist`).
+		WillReturnRows(sqlmock.NewRows([]string{"whitelisted", "review"}).AddRow(false, false))
+	mock.ExpectQuery(`(?s)WITH trial_records AS`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "email", "status", "granted_at", "kinds"}).
+			AddRow(8, "peer@example.org", "granted", grantedAt, pq.Array([]string{
+				"browser:older-b", "browser:older-a", "browser:older-a", "ip:9.9.9.9", "ip:8.8.8.8", "ip:::ffff:8.8.8.8",
+				"invitation", "invitation", "browser_reuse", "confirmed_identity",
+			})).
+			AddRow(9, "nonmatching@example.org", "pending", nil, pq.Array([]string{"ip:1.1.1.1", "invitation"})).
+			AddRow(10, "browser-peer@example.org", "pending", nil, pq.Array([]string{"browser_reuse"}))).RowsWillBeClosed()
+	mock.ExpectQuery(`SELECT u.id,COALESCE\(u.email`).
+		WithArgs(int64(7), int64(8), int64(10)).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "email", "inviter_id", "inviter_email", "user_inviter_id"}).
+			AddRow(8, "peer@example.org", 3, "inviter@example.org", 3).
+			AddRow(10, "browser-peer@example.org", 7, "claimant@example.org", 3))
+	reasons, peers, snapshot, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, now, evidence)
+	require.NoError(t, err)
+	require.Equal(t, []string{"confirmed_identity", "browser", "association_browser_ip_invitation"}, reasons)
+	require.Len(t, peers, 2)
+	require.Len(t, snapshot.Rules, 4)
+	require.Equal(t, now, snapshot.CapturedAt)
+	for _, rule := range snapshot.Rules {
+		if rule.RelatedUserID == 10 {
+			require.Equal(t, "browser", rule.Code)
+			require.Equal(t, "pending", rule.RelatedStatus)
+			require.Equal(t, []RiskEvidenceItem{{Kind: "browser", Value: "current"}}, rule.Items)
+			continue
+		}
+		require.Equal(t, int64(8), rule.RelatedUserID)
+		require.Equal(t, "peer@example.org", rule.RelatedEmail)
+		require.Equal(t, "granted", rule.RelatedStatus)
+		require.Equal(t, grantedAt.Format(time.RFC3339), rule.RelatedDate)
+		switch rule.Code {
+		case "confirmed_identity":
+			require.Equal(t, []RiskEvidenceItem{{Kind: "confirmed_identity", Value: "42"}}, rule.Items)
+		case "browser":
+			require.Equal(t, []RiskEvidenceItem{{Kind: "browser", Value: "current"}}, rule.Items)
+		case "association_browser_ip_invitation":
+			require.Equal(t, 4, rule.IndicatorCount)
+			require.Equal(t, 3, rule.Threshold)
+			require.Len(t, rule.Items, 5)
+			require.Contains(t, rule.Items, RiskEvidenceItem{Kind: "ip", Value: "8.8.8.8"})
+			require.Contains(t, rule.Items, RiskEvidenceItem{Kind: "ip", Value: "9.9.9.9"})
+			require.Contains(t, rule.Items, RiskEvidenceItem{Kind: "browser", Value: "older-a"})
+			require.Contains(t, rule.Items, RiskEvidenceItem{Kind: "browser", Value: "older-b"})
+			invitation := rule.Items[len(rule.Items)-1]
+			require.Equal(t, "common_inviter", invitation.Kind)
+			require.Equal(t, int64(3), invitation.UserID)
+			require.Equal(t, "inviter@example.org", invitation.Email)
+		default:
+			t.Fatalf("unexpected evidence rule %q", rule.Code)
+		}
+	}
+}
+
+func TestOnsiteTrialRiskSnapshotBrowserOwnerContext(t *testing.T) {
+	now := time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC)
+	grantedAt := now.AddDate(0, -1, 0)
+	for _, tc := range []struct {
+		name       string
+		status     string
+		grantedAt  *time.Time
+		wantStatus string
+		wantDate   string
+	}{
+		{name: "checkin owner without trial", wantStatus: "checkin_browser_claimed", wantDate: "2026-12-02"},
+		{name: "pending trial takes precedence", status: "pending", wantStatus: "pending"},
+		{name: "granted trial takes precedence", status: "granted", grantedAt: &grantedAt, wantStatus: "granted", wantDate: grantedAt.Format(time.RFC3339)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tx, mock := newOnsiteTrialRiskMock(t)
+			cfg := AccountRiskConfig{AssociationThreshold: 3}
+			browser := CheckinBrowser{Hash: "current", CookiePresent: true}
+			mock.ExpectQuery(`(?s)SELECT EXISTS.*checkin_browser_whitelist`).
+				WillReturnRows(sqlmock.NewRows([]string{"whitelisted", "review"}).AddRow(false, false))
+			mock.ExpectQuery(`(?s)WITH trial_records AS`).
+				WillReturnRows(sqlmock.NewRows([]string{"id", "email", "status", "granted_at", "kinds"}).
+					AddRow(8, "owner@example.org", tc.status, tc.grantedAt, pq.Array([]string{"browser_reuse"}))).RowsWillBeClosed()
+			mock.ExpectQuery(`SELECT u.id,COALESCE\(u.email`).
+				WillReturnRows(sqlmock.NewRows([]string{"id", "email", "inviter_id", "inviter_email", "user_inviter_id"}).
+					AddRow(8, "owner@example.org", 0, "", 0))
+			reasons, peers, snapshot, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, now, onsiteTrialRiskTestEvidence(browser, cfg))
+			require.NoError(t, err)
+			require.Equal(t, []string{"browser"}, reasons)
+			require.Len(t, peers, 1)
+			require.Equal(t, tc.status, peers[0].TrialStatus)
+			require.Equal(t, []RiskEvidenceRule{{
+				Code: "browser", RelatedUserID: 8, RelatedEmail: "owner@example.org", RelatedStatus: tc.wantStatus, RelatedDate: tc.wantDate,
+				IndicatorCount: 1, Threshold: 1, Items: []RiskEvidenceItem{{Kind: "browser", Value: "current"}},
+			}}, snapshot.Rules)
+		})
+	}
+}
+
+func TestOnsiteTrialRiskSnapshotMissingBrowserIndicators(t *testing.T) {
+	tx, mock := newOnsiteTrialRiskMock(t)
+	cfg := AccountRiskConfig{AssociationThreshold: 2}
+	browser := CheckinBrowser{}
+	mock.ExpectQuery(`(?s)SELECT EXISTS.*checkin_browser_whitelist`).
+		WillReturnRows(sqlmock.NewRows([]string{"whitelisted", "review"}).AddRow(true, false))
+	reasons, peers, snapshot, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, time.Now(), onsiteTrialRiskTestEvidence(browser, cfg))
+	require.NoError(t, err)
+	require.Equal(t, []string{"browser_missing"}, reasons)
+	require.Empty(t, peers)
+	require.Len(t, snapshot.Rules, 1)
+	require.Equal(t, "browser_missing", snapshot.Rules[0].Code)
+	require.ElementsMatch(t, []RiskEvidenceItem{
+		{Kind: "cookie_missing", Value: "true"},
+		{Kind: "browser_hash_missing", Value: "true"},
+	}, snapshot.Rules[0].Items)
+}
+
+func TestOnsiteTrialRiskSnapshotCheckinReviews(t *testing.T) {
+	tx, mock := newOnsiteTrialRiskMock(t)
+	cfg := AccountRiskConfig{AssociationThreshold: 2}
+	browser := CheckinBrowser{Hash: "current", CookiePresent: true}
+	original := &RiskReviewEvidence{Version: 1, CapturedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), Rules: []RiskEvidenceRule{
+		{Code: "association_browser_ip", RelatedUserID: 9, RelatedEmail: "original@example.org", RelatedStatus: "granted", RelatedDate: "2026-10-31", IndicatorCount: 2, Threshold: 2,
+			Items: []RiskEvidenceItem{{Kind: "browser", Value: "original-browser"}, {Kind: "ip", Value: "8.8.8.8"}}},
+		{Code: "association_ip_invitation", RelatedUserID: 10, RelatedEmail: "second@example.org", IndicatorCount: 2, Threshold: 2,
+			Items: []RiskEvidenceItem{{Kind: "ip", Value: "9.9.9.9"}, {Kind: "invited_by", UserID: 10, Email: "second@example.org"}}},
+	}}
+	data, err := json.Marshal(original)
+	require.NoError(t, err)
+	mock.ExpectQuery(`(?s)SELECT EXISTS.*checkin_browser_whitelist`).
+		WillReturnRows(sqlmock.NewRows([]string{"whitelisted", "review"}).AddRow(true, true))
+	mock.ExpectQuery(`SELECT r.checkin_date,r.status,r.trigger_reason`).WithArgs(int64(7)).
+		WillReturnRows(sqlmock.NewRows([]string{"date", "status", "trigger", "related_user_id", "risk_evidence"}).
+			AddRow("2026-11-01", "pending", "association_browser_ip", 9, string(data)).
+			AddRow("2026-11-02", "rejected", "browser", 17, `{}`)).RowsWillBeClosed()
+	reasons, peers, snapshot, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, time.Now(), onsiteTrialRiskTestEvidence(browser, cfg))
+	require.NoError(t, err)
+	require.Equal(t, []string{"checkin_review"}, reasons)
+	require.Empty(t, peers)
+	require.Len(t, snapshot.Rules, 3)
+	for i, rule := range snapshot.Rules[:2] {
+		require.Equal(t, "checkin_review", rule.Code)
+		require.Equal(t, "2026-11-01", rule.ReviewDate)
+		require.Equal(t, "pending", rule.ReviewStatus)
+		require.Equal(t, original.Rules[i].Code, rule.ReviewTriggerReason)
+		require.Equal(t, original.Rules[i].RelatedUserID, rule.RelatedUserID)
+		require.Equal(t, original.Rules[i].RelatedEmail, rule.RelatedEmail)
+		require.Equal(t, original.Rules[i].RelatedStatus, rule.RelatedStatus)
+		require.Equal(t, original.Rules[i].RelatedDate, rule.RelatedDate)
+		require.Equal(t, original.Rules[i].Items, rule.Items)
+		require.Equal(t, 2, rule.IndicatorCount)
+		require.Equal(t, 2, rule.Threshold)
+	}
+	legacy := snapshot.Rules[2]
+	require.Equal(t, "checkin_review", legacy.Code)
+	require.Equal(t, "2026-11-02", legacy.ReviewDate)
+	require.Equal(t, "rejected", legacy.ReviewStatus)
+	require.Equal(t, "browser", legacy.ReviewTriggerReason)
+	require.Equal(t, int64(17), legacy.RelatedUserID)
+	require.Empty(t, legacy.RelatedEmail)
+	require.Equal(t, []RiskEvidenceItem{{Kind: "legacy_details_missing", Value: "true"}}, legacy.Items)
+}
+
+func TestOnsiteTrialRiskSnapshotReadErrors(t *testing.T) {
+	for _, stage := range []string{"review query", "review scan", "review decode", "review iteration", "peer details"} {
+		t.Run(stage, func(t *testing.T) {
+			tx, mock := newOnsiteTrialRiskMock(t)
+			want := errors.New("snapshot unavailable")
+			cfg := AccountRiskConfig{AssociationThreshold: 2}
+			browser := CheckinBrowser{Hash: "current", CookiePresent: true}
+			isReview := strings.HasPrefix(stage, "review")
+			mock.ExpectQuery(`(?s)SELECT EXISTS.*checkin_browser_whitelist`).
+				WillReturnRows(sqlmock.NewRows([]string{"whitelisted", "review"}).AddRow(false, isReview))
+			if isReview {
+				query := mock.ExpectQuery(`SELECT r.checkin_date,r.status,r.trigger_reason`)
+				switch stage {
+				case "review query":
+					query.WillReturnError(want)
+				case "review scan":
+					query.WillReturnRows(sqlmock.NewRows([]string{"date", "status", "trigger", "related_user_id", "risk_evidence"}).
+						AddRow("2026-11-01", "pending", "browser", "invalid-id", `{}`)).RowsWillBeClosed()
+				case "review decode":
+					query.WillReturnRows(sqlmock.NewRows([]string{"date", "status", "trigger", "related_user_id", "risk_evidence"}).
+						AddRow("2026-11-01", "pending", "browser", 9, `broken`)).RowsWillBeClosed()
+				case "review iteration":
+					query.WillReturnRows(sqlmock.NewRows([]string{"date", "status", "trigger", "related_user_id", "risk_evidence"}).
+						AddRow("2026-11-01", "pending", "browser", 9, `{}`).RowError(0, want)).RowsWillBeClosed()
+				}
+			} else {
+				mock.ExpectQuery(`(?s)WITH trial_records AS`).
+					WillReturnRows(sqlmock.NewRows([]string{"id", "email", "status", "granted_at", "kinds"}).
+						AddRow(8, "peer@example.org", "pending", nil, pq.Array([]string{"browser_reuse"}))).RowsWillBeClosed()
+				mock.ExpectQuery(`SELECT u.id,COALESCE\(u.email`).WillReturnError(want)
+			}
+			reasons, peers, snapshot, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, time.Now(), onsiteTrialRiskTestEvidence(browser, cfg))
+			require.Error(t, err)
+			if stage != "review scan" && stage != "review decode" {
+				require.ErrorIs(t, err, want)
+			}
+			require.Nil(t, reasons)
+			require.Nil(t, peers)
+			require.Nil(t, snapshot)
 		})
 	}
 }
@@ -235,7 +470,7 @@ func TestOnsiteTrialRiskErrors(t *testing.T) {
 						mock.ExpectQuery(`(?s)WITH trial_records AS`).WillReturnRows(sqlmock.NewRows([]string{"user_id", "email", "trial_status", "granted_at", "kinds"}).AddRow(8, "peer", "granted", nil, "{browser_reuse}").RowError(0, want))
 					}
 				}
-				_, _, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, now, evidence)
+				_, _, _, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, now, evidence)
 				require.ErrorIs(t, err, want)
 				return
 			}
@@ -249,15 +484,15 @@ func TestOnsiteTrialRiskRequiresLockedRequestEvidence(t *testing.T) {
 	tx, _ := newOnsiteTrialRiskMock(t)
 	cfg := AccountRiskConfig{AssociationThreshold: 2, AssociationRequireBrowser: true}
 	browser := CheckinBrowser{Hash: "current"}
-	_, _, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, time.Now(), onsiteTrialRiskEvidence{})
+	_, _, _, err := assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, time.Now(), onsiteTrialRiskEvidence{})
 	require.Error(t, err)
 	evidence := onsiteTrialRiskTestEvidence(browser, cfg)
 	browser.Hash = "changed-after-lock"
-	_, _, err = assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, time.Now(), evidence)
+	_, _, _, err = assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, time.Now(), evidence)
 	require.Error(t, err)
 	browser.Hash = "current"
 	browser.CookiePresent = true
-	_, _, err = assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, time.Now(), evidence)
+	_, _, _, err = assessOnsiteTrialRisk(context.Background(), tx, 7, browser, cfg, time.Now(), evidence)
 	require.Error(t, err)
 }
 
@@ -296,7 +531,7 @@ CREATE TABLE support_trial_grants(user_id BIGINT PRIMARY KEY,granted_at TIMESTAM
 CREATE TABLE redeem_codes(id BIGSERIAL PRIMARY KEY,used_by BIGINT,type TEXT,status TEXT,value NUMERIC,used_at TIMESTAMPTZ,created_at TIMESTAMPTZ DEFAULT NOW());
 CREATE TABLE onsite_trial_applications(user_id BIGINT PRIMARY KEY,status TEXT,browser_hash TEXT DEFAULT '',user_ip TEXT DEFAULT '',granted_at TIMESTAMPTZ);
 INSERT INTO users(id,email) SELECT n,'user'||n||'@example.org' FROM generate_series(1,30) n`)
-	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql", "281_account_risk_public_ip_safe_parse.sql"} {
+	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql", "281_account_risk_public_ip_safe_parse.sql", "291_checkin_review_evidence.sql", "292_onsite_trial_review_evidence.sql"} {
 		data, e := os.ReadFile("../../migrations/" + file)
 		require.NoError(t, e)
 		exec(string(data))
@@ -316,7 +551,7 @@ UPDATE users SET registration_ip='',last_login_ip='',last_login_at=NULL,deleted_
 		defer func() { _ = tx.Rollback() }()
 		evidence, e := lockOnsiteTrialRisk(ctx, tx, 7, browser, cfg, now)
 		require.NoError(t, e)
-		reasons, peers, e := assessOnsiteTrialRisk(ctx, tx, 7, browser, cfg, now, evidence)
+		reasons, peers, _, e := assessOnsiteTrialRisk(ctx, tx, 7, browser, cfg, now, evidence)
 		require.NoError(t, e)
 		return reasons, peers
 	}
@@ -329,7 +564,7 @@ UPDATE users SET registration_ip='',last_login_ip='',last_login_at=NULL,deleted_
 				if source == "pending" {
 					status = "pending"
 				}
-				exec(`INSERT INTO onsite_trial_applications VALUES(1,$1,'shared','8.8.8.8',$2)`, status, now.AddDate(-1, 0, 0))
+				exec(`INSERT INTO onsite_trial_applications(user_id,status,browser_hash,user_ip,granted_at) VALUES(1,$1,'shared','8.8.8.8',$2)`, status, now.AddDate(-1, 0, 0))
 			case "marker":
 				exec(`INSERT INTO support_trial_grants VALUES(1,$1)`, now.AddDate(-1, 0, 0))
 			case "legacy":
@@ -379,7 +614,7 @@ UPDATE users SET registration_ip='',last_login_ip='',last_login_at=NULL,deleted_
 	})
 	t.Run("rejected nontrial and private IP do not count", func(t *testing.T) {
 		reset()
-		exec(`INSERT INTO onsite_trial_applications VALUES(1,'rejected','shared','8.8.8.8',NULL)`)
+		exec(`INSERT INTO onsite_trial_applications(user_id,status,browser_hash,user_ip,granted_at) VALUES(1,'rejected','shared','8.8.8.8',NULL)`)
 		reasons, peers := assess(CheckinBrowser{Hash: "shared", CookiePresent: true, IP: "8.8.8.8"})
 		require.Empty(t, reasons)
 		require.Empty(t, peers)
@@ -450,7 +685,7 @@ UPDATE users SET registration_ip='',last_login_ip='',last_login_at=NULL,deleted_
 		require.NoError(t, result.err)
 		_, e = second.ExecContext(ctx, `SELECT id FROM users WHERE id=7 FOR UPDATE`)
 		require.NoError(t, e)
-		reasons, peers, e := assessOnsiteTrialRisk(ctx, second, 7, browser, cfg, now, result.evidence)
+		reasons, peers, _, e := assessOnsiteTrialRisk(ctx, second, 7, browser, cfg, now, result.evidence)
 		require.NoError(t, e)
 		require.Contains(t, reasons, "browser")
 		require.Len(t, peers, 1)
