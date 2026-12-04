@@ -3,6 +3,19 @@ import { describe, expect, it } from 'vitest'
 import { sanitizeSvg } from '@/utils/sanitize'
 
 describe('DOMPurify security regressions', () => {
+  // GHSA-hrxw-jjj6-2g2j: a nested form can join split template markers after reparse.
+  it('keeps SAFE_FOR_TEMPLATES expressions inert after HTML reparse', () => {
+    const purify = createDOMPurify(window)
+    const clean = purify.sanitize(
+      "<form><div>{</form><form>{constructor.constructor('alert(1)')()}</form>}",
+      { SAFE_FOR_TEMPLATES: true }
+    )
+    const rendered = document.createElement('div')
+    rendered.innerHTML = clean
+
+    expect(rendered.textContent).not.toContain('{{')
+  })
+
   // GHSA-cg2g-xh64-v4q7: removing disallowed nodes must not reassemble
   // a template expression inside an attached shadow tree.
   it.each(['{{7*7}}', '${7*7}', '<%7*7%>'])(
