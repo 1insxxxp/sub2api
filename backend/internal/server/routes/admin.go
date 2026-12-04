@@ -44,6 +44,11 @@ func RegisterAdminRoutes(
 	admin.Use(middleware.AdminComplianceGuard(settingService))
 	if h != nil && h.Admin != nil {
 		adminHandlers := h.Admin
+		if adminHandlers.QQModelMonitor != nil {
+			admin.GET("/qq-model-monitor/config", adminHandlers.QQModelMonitor.Config)
+			admin.PUT("/qq-model-monitor/config", adminHandlers.QQModelMonitor.SaveConfig)
+			admin.GET("/qq-model-monitor/status", adminHandlers.QQModelMonitor.Status)
+		}
 		if adminHandlers.ChannelAcceptance != nil {
 			acceptance := admin.Group("/channel-acceptance")
 			acceptance.GET("/targets", adminHandlers.ChannelAcceptance.Targets)

@@ -11,6 +11,7 @@ type AdminHandlers struct {
 	User                   *admin.UserHandler
 	UserSupport            *admin.UserSupportHandler
 	ModelProbe             *admin.ModelProbeHandler
+	QQModelMonitor         *admin.QQModelMonitorHandler
 	ChannelAcceptance      *admin.ChannelAcceptanceHandler
 	WorkbenchAccess        *admin.AdminWorkbenchAccessHandler
 	Group                  *admin.GroupHandler

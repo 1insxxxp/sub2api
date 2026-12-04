@@ -12,6 +12,11 @@ func RegisterInternalRoutes(v1 *gin.RouterGroup, h *handler.Handlers, cfg *confi
 	}
 
 	internal := v1.Group("/internal")
+	if h.Admin != nil && h.Admin.QQModelMonitor != nil {
+		monitor := internal.Group("/qq-model-monitor")
+		monitor.GET("/config", h.Admin.QQModelMonitor.BotConfig)
+		monitor.POST("/status", h.Admin.QQModelMonitor.BotStatus)
+	}
 	if h.InternalDujiaoAuth != nil && cfg.DujiaoLogin.Enabled {
 		internal.Group("/dujiao/auth").POST("/verify", h.InternalDujiaoAuth.Verify)
 	}

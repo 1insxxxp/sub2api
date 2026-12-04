@@ -99,6 +99,17 @@
       >
         <ModelProbePanel @access-denied="revokeUserSupport" />
       </section>
+
+      <section
+        v-if="activeTab === 'qq-model-monitor' && auth.isAdmin"
+        id="workbench-panel-qq-model-monitor"
+        data-test="workbench-qq-model-monitor-panel"
+        role="tabpanel"
+        aria-labelledby="workbench-tab-qq-model-monitor"
+        class="min-w-0"
+      >
+        <QQModelMonitorPanel />
+      </section>
     </div>
   </AppLayout>
 </template>
@@ -116,6 +127,7 @@ import SubAdminCommissionPanel from '@/components/admin/workbench/SubAdminCommis
 import AdminAffiliateLeaderboardPanel from '@/components/admin/workbench/AdminAffiliateLeaderboardPanel.vue'
 import UserSupportPanel from '@/components/admin/workbench/UserSupportPanel.vue'
 import ModelProbePanel from '@/components/admin/workbench/ModelProbePanel.vue'
+import QQModelMonitorPanel from '@/components/admin/workbench/QQModelMonitorPanel.vue'
 import TrialManagementPanel from '@/components/admin/workbench/TrialManagementPanel.vue'
 import { listTrials } from '@/api/admin/trials'
 
@@ -132,10 +144,10 @@ let supportRevocationVersion = 0
 const trialPendingCount = ref(0)
 let badgeController: AbortController | undefined
 
-type WorkbenchTab = 'balance-transfer' | 'commission' | 'affiliate-leaderboard' | 'user-support' | 'trials' | 'model-probes'
+type WorkbenchTab = 'balance-transfer' | 'commission' | 'affiliate-leaderboard' | 'user-support' | 'trials' | 'model-probes' | 'qq-model-monitor'
 
 const activeTab = ref<WorkbenchTab>('commission')
-const workbenchTabs = computed<Array<{ id: WorkbenchTab; label: string; icon: 'gift' | 'chartBar' | 'users' | 'play' }>>(() => [
+const workbenchTabs = computed<Array<{ id: WorkbenchTab; label: string; icon: 'gift' | 'chartBar' | 'users' | 'play' | 'chatBubble' }>>(() => [
   ...(workbenchAccess.value?.commission ? [
   {
     id: 'commission',
@@ -154,6 +166,9 @@ const workbenchTabs = computed<Array<{ id: WorkbenchTab; label: string; icon: 'g
     label: t('adminWorkbench.tabs.affiliateLeaderboard'),
     icon: 'users'
   } as const] : []),
+  ...(auth.isAdmin ? [
+    { id: 'qq-model-monitor' as const, label: t('qqModelMonitor.title'), icon: 'chatBubble' as const },
+  ] : []),
   ...(canUseUserSupport.value ? [
     { id: 'user-support' as const, label: t('userSupport.title'), icon: 'users' as const },
     { id: 'trials' as const, label: t('onsiteSupport.admin.title'), icon: 'gift' as const },

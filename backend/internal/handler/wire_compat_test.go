@@ -56,12 +56,14 @@ func TestProvideAdminHandlersPreservesLegacyConstructor(t *testing.T) {
 	ollamaCloudUsage := &service.OllamaCloudUsageService{}
 
 	modelProbeHandler := &admin.ModelProbeHandler{}
+	qqModelMonitorHandler := &admin.QQModelMonitorHandler{}
 	categoryDefaultHandler := &admin.CategoryDefaultGroupHandler{}
 	got := ProvideAdminHandlers(
 		dashboardHandler,
 		userHandler,
 		&admin.UserSupportHandler{},
 		modelProbeHandler,
+		qqModelMonitorHandler,
 		nil, // channelAcceptanceHandler
 		&admin.AdminWorkbenchAccessHandler{},
 		groupHandler,
@@ -111,6 +113,7 @@ func TestProvideAdminHandlersPreservesLegacyConstructor(t *testing.T) {
 	)
 
 	require.Same(t, modelProbeHandler, got.ModelProbe)
+	require.Same(t, qqModelMonitorHandler, got.QQModelMonitor)
 	require.Same(t, dashboardHandler, got.Dashboard)
 	require.Same(t, userHandler, got.User)
 	require.Same(t, groupHandler, got.Group)
