@@ -1,5 +1,6 @@
 import { apiClient } from '../client'
 import type { PaginatedResponse } from '@/types'
+import type { RiskReviewEvidence } from '../riskEvidence'
 
 const root = '/admin/checkins/risk'
 export const riskReasons = [
@@ -35,6 +36,7 @@ export interface RiskReview {
   checkin_date: string
   status: ReviewStatus
   has_reward_snapshot: boolean
+  risk_evidence?: RiskReviewEvidence | null
   created_at: string
 }
 export interface RiskAssociation {

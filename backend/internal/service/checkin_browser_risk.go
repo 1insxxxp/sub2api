@@ -12,15 +12,16 @@ import (
 var errCheckinBrowserReviewConflict = infraerrors.Conflict("CHECKIN_BROWSER_REVIEW_CONFLICT", "review status has changed")
 
 type CheckinBrowserReview struct {
-	UserID            int64     `json:"user_id"`
-	UserEmail         string    `json:"user_email"`
-	OwnerEmail        string    `json:"owner_email"`
-	TriggerReason     string    `json:"trigger_reason"`
-	BrowserHash       string    `json:"browser_hash"`
-	CheckinDate       string    `json:"checkin_date"`
-	Status            string    `json:"status"`
-	CreatedAt         time.Time `json:"created_at"`
-	HasRewardSnapshot bool      `json:"has_reward_snapshot"`
+	UserID            int64               `json:"user_id"`
+	UserEmail         string              `json:"user_email"`
+	OwnerEmail        string              `json:"owner_email"`
+	TriggerReason     string              `json:"trigger_reason"`
+	BrowserHash       string              `json:"browser_hash"`
+	CheckinDate       string              `json:"checkin_date"`
+	Status            string              `json:"status"`
+	CreatedAt         time.Time           `json:"created_at"`
+	HasRewardSnapshot bool                `json:"has_reward_snapshot"`
+	RiskEvidence      *RiskReviewEvidence `json:"risk_evidence,omitempty"`
 }
 
 func (s *CheckinService) ListCheckinBrowserReviews(ctx context.Context, page, pageSize int, search, status, date string) ([]CheckinBrowserReview, int64, error) {
@@ -44,7 +45,7 @@ func (s *CheckinService) ListCheckinBrowserReviews(ctx context.Context, page, pa
 	if err != nil {
 		return nil, 0, err
 	}
-	rows, err = s.entClient.QueryContext(ctx, `SELECT r.user_id, u.email, COALESCE(owner.email,''), r.trigger_reason, r.browser_hash, r.checkin_date, r.status, r.created_at, EXISTS(SELECT 1 FROM checkin_risk_rewards reward WHERE reward.user_id=r.user_id AND reward.checkin_date=r.checkin_date AND reward.settled_at IS NULL)`+filter+` ORDER BY r.created_at DESC, r.user_id DESC, r.browser_hash LIMIT $4 OFFSET $5`, status, search, date, pageSize, (page-1)*pageSize)
+	rows, err = s.entClient.QueryContext(ctx, `SELECT r.user_id, u.email, COALESCE(owner.email,''), r.trigger_reason, r.browser_hash, r.checkin_date, r.status, r.created_at, EXISTS(SELECT 1 FROM checkin_risk_rewards reward WHERE reward.user_id=r.user_id AND reward.checkin_date=r.checkin_date AND reward.settled_at IS NULL),r.risk_evidence`+filter+` ORDER BY r.created_at DESC, r.user_id DESC, r.browser_hash LIMIT $4 OFFSET $5`, status, search, date, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -52,7 +53,12 @@ func (s *CheckinService) ListCheckinBrowserReviews(ctx context.Context, page, pa
 	items := make([]CheckinBrowserReview, 0)
 	for rows.Next() {
 		var item CheckinBrowserReview
-		if err := rows.Scan(&item.UserID, &item.UserEmail, &item.OwnerEmail, &item.TriggerReason, &item.BrowserHash, &item.CheckinDate, &item.Status, &item.CreatedAt, &item.HasRewardSnapshot); err != nil {
+		var raw []byte
+		if err := rows.Scan(&item.UserID, &item.UserEmail, &item.OwnerEmail, &item.TriggerReason, &item.BrowserHash, &item.CheckinDate, &item.Status, &item.CreatedAt, &item.HasRewardSnapshot, &raw); err != nil {
+			return nil, 0, err
+		}
+		item.RiskEvidence, err = decodeRiskReviewEvidence(raw)
+		if err != nil {
 			return nil, 0, err
 		}
 		items = append(items, item)
@@ -168,6 +174,11 @@ func claimCheckinBrowser(ctx context.Context, client *dbent.Client, browserHash,
 	if enforce {
 		status = "pending"
 	}
-	err = saveCheckinRiskReview(ctx, client, userID, browserHash, date, status, "browser", owner)
+	evidence := newRiskReviewEvidence(time.Now())
+	evidence.Rules = append(evidence.Rules, RiskEvidenceRule{
+		Code: "browser", RelatedUserID: owner, RelatedStatus: "checkin_browser_claimed", RelatedDate: date,
+		Items: []RiskEvidenceItem{{Kind: "browser", Value: browserHash}},
+	})
+	err = saveCheckinRiskReview(ctx, client, userID, browserHash, date, status, "browser", owner, evidence)
 	return enforce, err
 }

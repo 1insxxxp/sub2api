@@ -77,6 +77,7 @@ type OnsiteTrialApplication struct {
 	Legacy          bool                  `json:"legacy"`
 	RiskReasons     []string              `json:"risk_reasons,omitempty"`
 	RelatedAccounts []OnsiteTrialRiskPeer `json:"related_accounts,omitempty"`
+	RiskEvidence    *RiskReviewEvidence   `json:"risk_evidence,omitempty"`
 }
 
 func (a *OnsiteTrialApplication) public() *OnsiteTrialApplication {
@@ -86,6 +87,7 @@ func (a *OnsiteTrialApplication) public() *OnsiteTrialApplication {
 	copy := *a
 	copy.RiskReasons = nil
 	copy.RelatedAccounts = nil
+	copy.RiskEvidence = nil
 	copy.ReviewedBy = nil
 	return &copy
 }
@@ -207,12 +209,12 @@ func (s *OnsiteSupportService) UpdateConfig(ctx context.Context, actor int64, cf
 	return cfg, tx.Commit()
 }
 
-const onsiteApplicationColumns = `id,user_id,email,status,amount,created_at,updated_at,reviewed_at,reviewed_by,review_reason,granted_at,legacy,risk_reasons,related_accounts`
+const onsiteApplicationColumns = `id,user_id,email,status,amount,created_at,updated_at,reviewed_at,reviewed_by,review_reason,granted_at,legacy,risk_reasons,related_accounts,risk_evidence`
 
 func scanOnsiteApplication(rows *sql.Rows) (*OnsiteTrialApplication, error) {
 	app := &OnsiteTrialApplication{}
-	var reasons, peers []byte
-	err := rows.Scan(&app.ID, &app.UserID, &app.Email, &app.Status, &app.Amount, &app.CreatedAt, &app.UpdatedAt, &app.ReviewedAt, &app.ReviewedBy, &app.ReviewReason, &app.GrantedAt, &app.Legacy, &reasons, &peers)
+	var reasons, peers, evidence []byte
+	err := rows.Scan(&app.ID, &app.UserID, &app.Email, &app.Status, &app.Amount, &app.CreatedAt, &app.UpdatedAt, &app.ReviewedAt, &app.ReviewedBy, &app.ReviewReason, &app.GrantedAt, &app.Legacy, &reasons, &peers, &evidence)
 	if err != nil {
 		return nil, err
 	}
@@ -220,6 +222,10 @@ func scanOnsiteApplication(rows *sql.Rows) (*OnsiteTrialApplication, error) {
 		return nil, err
 	}
 	if err = json.Unmarshal(peers, &app.RelatedAccounts); err != nil {
+		return nil, err
+	}
+	app.RiskEvidence, err = decodeRiskReviewEvidence(evidence)
+	if err != nil {
 		return nil, err
 	}
 	return app, nil
@@ -326,17 +332,22 @@ func (s *OnsiteSupportService) Claim(ctx context.Context, userID int64, browser 
 			if !cfg.Enabled {
 				return nil, ErrOnsiteSupportDisabled
 			}
-			reasons, peers, riskErr := assessOnsiteTrialRisk(ctx, tx, userID, browser, riskCfg, now, evidence)
+			reasons, peers, snapshot, riskErr := assessOnsiteTrialRisk(ctx, tx, userID, browser, riskCfg, now, evidence)
 			if riskErr != nil {
 				return nil, riskErr
 			}
 			if !onsiteTrialQQIdentity(email) {
 				reasons = append(reasons, "numeric_qq_required")
+				snapshot.Rules = append(snapshot.Rules, RiskEvidenceRule{Code: "numeric_qq_required", Items: []RiskEvidenceItem{{Kind: "email", Value: email}}})
 			}
 			reasonsJSON, _ := json.Marshal(reasons)
 			peersJSON, _ := json.Marshal(peers)
-			_, err = tx.ExecContext(ctx, `INSERT INTO onsite_trial_applications(user_id,email,status,amount,risk_reasons,related_accounts,browser_hash,user_ip)
-                VALUES($1,$2,'pending',$3,$4,$5,$6,$7)`, userID, email, cfg.Amount, string(reasonsJSON), string(peersJSON), browser.Hash, checkinPublicIP(browser.IP))
+			evidenceJSON, err := json.Marshal(snapshot)
+			if err != nil {
+				return nil, err
+			}
+			_, err = tx.ExecContext(ctx, `INSERT INTO onsite_trial_applications(user_id,email,status,amount,risk_reasons,related_accounts,browser_hash,user_ip,risk_evidence)
+                VALUES($1,$2,'pending',$3,$4,$5,$6,$7,$8)`, userID, email, cfg.Amount, string(reasonsJSON), string(peersJSON), browser.Hash, checkinPublicIP(browser.IP), string(evidenceJSON))
 			if err != nil {
 				return nil, err
 			}

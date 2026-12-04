@@ -67,6 +67,7 @@ func newOnsiteSupportPostgres(t *testing.T) (*sql.DB, *OnsiteSupportService) {
 		"255_user_support.sql", "272_checkin_browser_risk.sql", "273_account_risk_events.sql",
 		"276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql",
 		"281_account_risk_public_ip_safe_parse.sql", "289_onsite_trial_support.sql",
+		"291_checkin_review_evidence.sql", "292_onsite_trial_review_evidence.sql",
 	} {
 		data, readErr := os.ReadFile("../../migrations/" + filename)
 		require.NoError(t, readErr)
@@ -142,6 +143,91 @@ func TestOnsiteSupportPostgresClaimAndReview(t *testing.T) {
 	require.Equal(t, "rejected", status.Application.Status)
 	require.Equal(t, "请联系人工核实账号", status.Application.ReviewReason)
 	onsiteTestWallet(t, db, 4, 0, 0)
+}
+
+func TestOnsiteSupportPostgresNumericQQEvidenceSnapshot(t *testing.T) {
+	db, s := newOnsiteSupportPostgres(t)
+	ctx := context.Background()
+	_, err := db.Exec(`UPDATE users SET email='alias@qq.com' WHERE id=4`)
+	require.NoError(t, err)
+	status, err := s.Claim(ctx, 4, CheckinBrowser{Hash: "numeric-qq-snapshot", CookiePresent: true})
+	require.NoError(t, err)
+	require.Equal(t, "pending", status.Application.Status)
+	require.Nil(t, status.Application.RiskEvidence)
+	app, err := s.Detail(ctx, 100, status.Application.ID)
+	require.NoError(t, err)
+	require.NotNil(t, app.RiskEvidence)
+	require.Equal(t, 1, app.RiskEvidence.Version)
+	require.False(t, app.RiskEvidence.CapturedAt.IsZero())
+	require.Equal(t, []RiskEvidenceRule{{Code: "numeric_qq_required", Items: []RiskEvidenceItem{{Kind: "email", Value: "alias@qq.com"}}}}, app.RiskEvidence.Rules)
+	original := app.RiskEvidence
+	_, err = db.Exec(`UPDATE users SET email='444444@qq.com' WHERE id=4`)
+	require.NoError(t, err)
+	status, err = s.Claim(ctx, 4, CheckinBrowser{})
+	require.NoError(t, err)
+	require.Nil(t, status.Application.RiskEvidence)
+	app, err = s.Detail(ctx, 100, app.ID)
+	require.NoError(t, err)
+	require.Equal(t, original, app.RiskEvidence)
+	app, err = s.Review(ctx, 100, app.ID, "reject", "identity review")
+	require.NoError(t, err)
+	require.Equal(t, original, app.RiskEvidence)
+	status, err = s.Status(ctx, 4)
+	require.NoError(t, err)
+	require.Nil(t, status.Application.RiskEvidence)
+	onsiteTestWallet(t, db, 4, 0, 0)
+}
+
+func TestOnsiteSupportPostgresPeerEvidenceSnapshot(t *testing.T) {
+	db, s := newOnsiteSupportPostgres(t)
+	ctx := context.Background()
+	browser := CheckinBrowser{Hash: "private-shared-browser", CookiePresent: true, IP: "8.8.8.8"}
+	owner, err := s.Claim(ctx, 1, browser)
+	require.NoError(t, err)
+	require.Equal(t, "granted", owner.Application.Status)
+	status, err := s.Claim(ctx, 2, browser)
+	require.NoError(t, err)
+	require.Equal(t, "pending", status.Application.Status)
+	encoded, err := json.Marshal(status)
+	require.NoError(t, err)
+	for _, private := range []string{"risk_evidence", "risk_reasons", "related_accounts", browser.Hash, browser.IP, "1@qq.com"} {
+		require.NotContains(t, string(encoded), private)
+	}
+	app, err := s.Detail(ctx, 100, status.Application.ID)
+	require.NoError(t, err)
+	require.NotNil(t, app.RiskEvidence)
+	require.NotEmpty(t, app.RiskEvidence.Rules)
+	for _, rule := range app.RiskEvidence.Rules {
+		require.Equal(t, int64(1), rule.RelatedUserID)
+		require.Equal(t, "1@qq.com", rule.RelatedEmail)
+		require.Equal(t, "granted", rule.RelatedStatus)
+		require.NotEmpty(t, rule.RelatedDate)
+		if rule.Code == "browser" {
+			require.Equal(t, []RiskEvidenceItem{{Kind: "browser", Value: browser.Hash}}, rule.Items)
+		}
+	}
+	original := app.RiskEvidence
+	var originalJSON []byte
+	require.NoError(t, db.QueryRow(`SELECT risk_evidence FROM onsite_trial_applications WHERE id=$1`, app.ID).Scan(&originalJSON))
+	_, err = db.Exec(`UPDATE users SET email='changed-peer@example.org' WHERE id=1;
+ UPDATE onsite_trial_applications SET browser_hash='changed-peer',user_ip='9.9.9.9' WHERE user_id=1`)
+	require.NoError(t, err)
+	status, err = s.Claim(ctx, 2, CheckinBrowser{Hash: "changed-claimant"})
+	require.NoError(t, err)
+	require.Nil(t, status.Application.RiskEvidence)
+	app, err = s.Detail(ctx, 100, app.ID)
+	require.NoError(t, err)
+	require.Equal(t, original, app.RiskEvidence)
+	app, err = s.Review(ctx, 100, app.ID, "approve", "verified")
+	require.NoError(t, err)
+	require.Equal(t, original, app.RiskEvidence)
+	var savedJSON []byte
+	require.NoError(t, db.QueryRow(`SELECT risk_evidence FROM onsite_trial_applications WHERE id=$1`, app.ID).Scan(&savedJSON))
+	require.Equal(t, originalJSON, savedJSON)
+	status, err = s.Status(ctx, 2)
+	require.NoError(t, err)
+	require.Nil(t, status.Application.RiskEvidence)
+	onsiteTestWallet(t, db, 2, 15, 15)
 }
 
 type onsiteTestUserRepository struct {
@@ -309,6 +395,9 @@ func TestOnsiteSupportPostgresRollbackAndLegacy(t *testing.T) {
 	status, err := s.Status(ctx, 20)
 	require.NoError(t, err)
 	require.True(t, status.Application.Legacy)
+	app, err := s.Detail(ctx, 100, status.Application.ID)
+	require.NoError(t, err)
+	require.Nil(t, app.RiskEvidence)
 	_, err = db.Exec(`DELETE FROM redeem_codes WHERE used_by=20`)
 	require.NoError(t, err)
 	status, err = s.Claim(ctx, 20, CheckinBrowser{})

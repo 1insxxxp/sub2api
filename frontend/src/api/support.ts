@@ -1,4 +1,5 @@
 import { apiClient } from './client'
+import type { RiskReviewEvidence } from './riskEvidence'
 
 export type TrialStatus = 'pending' | 'granted' | 'rejected'
 export interface TrialPeer {
@@ -23,12 +24,13 @@ export interface TrialApplication {
   legacy: boolean
   risk_reasons?: string[]
   related_accounts?: TrialPeer[]
+  risk_evidence?: RiskReviewEvidence | null
 }
 export interface SupportStatus {
   enabled: boolean
   amount: number
   ai_enabled: boolean
-  application: Omit<TrialApplication, 'reviewed_by' | 'risk_reasons' | 'related_accounts'> | null
+  application: Omit<TrialApplication, 'reviewed_by' | 'risk_reasons' | 'related_accounts' | 'risk_evidence'> | null
 }
 export interface SupportMessage { role: 'user' | 'assistant'; content: string }
 export interface SupportReply { reply: string; mode: 'ai' | 'faq'; suggest_claim: boolean }

@@ -36,7 +36,7 @@ func TestCheckinWithBrowserReviewDoesNotCreditBalance(t *testing.T) {
 		CREATE TABLE account_risk_usage_ips(bucket TIMESTAMP,user_id BIGINT,ip_address TEXT,first_seen_at TIMESTAMP,last_seen_at TIMESTAMP);
 		CREATE TABLE checkin_browser_claims (browser_hash TEXT, checkin_date TEXT, user_id BIGINT, PRIMARY KEY(browser_hash, checkin_date));
 		CREATE TABLE checkin_risk_rewards(user_id BIGINT,checkin_date TEXT,snapshot TEXT,settled_at TIMESTAMP,PRIMARY KEY(user_id,checkin_date));
-		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT, PRIMARY KEY(user_id, browser_hash, checkin_date));
+		CREATE TABLE checkin_browser_reviews (user_id BIGINT, browser_hash TEXT, checkin_date TEXT, status TEXT, trigger_reason TEXT DEFAULT 'browser', related_user_id BIGINT, risk_evidence TEXT NOT NULL DEFAULT '{}', PRIMARY KEY(user_id, browser_hash, checkin_date));
 		CREATE TABLE checkin_browser_whitelist (user_id BIGINT PRIMARY KEY);`)
 	require.NoError(t, err)
 	repo := newCheckinSettingRepoStub()

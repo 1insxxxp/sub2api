@@ -4,6 +4,8 @@ import { reactive } from 'vue'
 import { createI18n } from 'vue-i18n'
 import onsiteSupport from '@/i18n/locales/zh/onsiteSupport'
 import onsiteSupportEn from '@/i18n/locales/en/onsiteSupport'
+import checkinRisk from '@/i18n/locales/zh/admin/checkinRisk'
+import checkinRiskEn from '@/i18n/locales/en/admin/checkinRisk'
 import TrialManagementPanel from '../TrialManagementPanel.vue'
 
 const { listTrials, getTrial, reviewTrial, actor } = vi.hoisted(() => ({
@@ -16,8 +18,8 @@ const application = () => ({ id: 9, user_id: 5, email: '123456@qq.com', status: 
 const views: VueWrapper[] = []
 function render(locale: 'zh' | 'en' = 'zh') {
   const view = mount(TrialManagementPanel, { attachTo: document.body, global: { plugins: [createI18n({ legacy: false, locale, messages: {
-    zh: { onsiteSupport, common: { cancel: '取消', confirm: '确认', filter: '筛选' } },
-    en: { onsiteSupport: onsiteSupportEn, common: { cancel: 'Cancel', confirm: 'Confirm', filter: 'Filter' } },
+    zh: { onsiteSupport, admin: { checkinRisk }, common: { cancel: '取消', confirm: '确认', filter: '筛选' } },
+    en: { onsiteSupport: onsiteSupportEn, admin: { checkinRisk: checkinRiskEn }, common: { cancel: 'Cancel', confirm: 'Confirm', filter: 'Filter' } },
   } })], stubs: { Icon: true, Pagination: true, transition: true } } })
   views.push(view)
   return view
@@ -33,6 +35,75 @@ beforeEach(() => {
 afterEach(() => { views.splice(0).forEach(view => view.unmount()); document.body.innerHTML = ''; vi.useRealTimers() })
 
 describe('trial review panel', () => {
+  it('uses the saved rules and propagates the original check-in evidence', async () => {
+    getTrial.mockResolvedValueOnce({
+      ...application(),
+      risk_evidence: {
+        version: 1, captured_at: '2026-12-02T01:00:00Z',
+        rules: [{
+          code: 'checkin_review', review_date: '2026-11-26', review_status: 'rejected',
+          review_trigger_reason: 'association_ip_invitation', related_user_id: 42,
+          related_email: 'original-peer@qq.com', related_status: 'checkin_awarded', related_date: '2026-11-26',
+          indicator_count: 3, threshold: 3,
+          items: [{ kind: 'ip', value: '8.8.4.4' }, { kind: 'ip', value: '9.9.9.9' }, { kind: 'invited_user' }],
+        }, {
+          code: 'numeric_qq_required', items: [{ kind: 'email', value: 'unverified@example.com' }],
+        }],
+      },
+    })
+    const view = render()
+    await detail(view)
+    const text = document.body.textContent
+    for (const value of ['签到风控待复核', '2026-11-26', '已拒绝', 'original-peer@qq.com', 'ID 42', '8.8.4.4', '9.9.9.9', 'unverified@example.com']) {
+      expect(text).toContain(value)
+    }
+    expect(text).toContain(checkinRisk.reviewReasons.association_ip_invitation)
+    expect(document.querySelectorAll('[data-test="risk-evidence-rule"]')).toHaveLength(2)
+    expect(document.querySelectorAll('[data-test="risk-evidence-item"]')).toHaveLength(4)
+    expect(text).not.toContain('654321@qq.com')
+    expect(text).not.toContain('该历史记录未保存逐项证据')
+  })
+  it.each([undefined, null])('explains missing legacy evidence (%s) and preserves related accounts', async risk_evidence => {
+    getTrial.mockResolvedValueOnce({ ...application(), risk_evidence })
+    const view = render()
+    await detail(view)
+    expect(document.body.textContent).toContain('该历史记录未保存逐项证据')
+    expect(document.body.textContent).toContain('相同浏览器')
+    expect(document.body.textContent).toContain('654321@qq.com')
+  })
+  it('keeps an empty saved snapshot authoritative over legacy related data', async () => {
+    getTrial.mockResolvedValueOnce({
+      ...application(), risk_evidence: { version: 1, captured_at: '2026-12-02T01:00:00Z', rules: [] },
+    })
+    const view = render()
+    await detail(view)
+    expect(document.body.textContent).toContain(onsiteSupport.admin.noRisk)
+    expect(document.body.textContent).not.toContain('654321@qq.com')
+    expect(document.body.textContent).not.toContain('相同浏览器')
+    expect(document.body.textContent).not.toContain(checkinRisk.details.legacyMissing)
+  })
+  it.each([undefined, null])('shows the normal no-risk state for historical applications (%s)', async risk_evidence => {
+    getTrial.mockResolvedValueOnce({ ...application(), risk_evidence, risk_reasons: [], related_accounts: [] })
+    const view = render()
+    await detail(view)
+    expect(document.body.textContent).toContain(onsiteSupport.admin.noRisk)
+    expect(document.body.textContent).not.toContain(checkinRisk.details.legacyMissing)
+  })
+  it('renders backend evidence strings as escaped text', async () => {
+    const unsafe = '<img src=x onerror="alert(1)">'
+    getTrial.mockResolvedValueOnce({
+      ...application(), risk_evidence: {
+        version: 1, captured_at: '2026-12-02T01:00:00Z', rules: [{
+          code: 'association_ip', related_email: unsafe, related_status: unsafe, related_date: unsafe,
+          items: [{ kind: 'ip', value: unsafe }, { kind: 'common_inviter', user_id: 8, email: unsafe }],
+        }],
+      },
+    })
+    const view = render()
+    await detail(view)
+    expect(document.body.textContent).toContain(unsafe)
+    expect(document.querySelector('[data-test="risk-evidence"] img')).toBeNull()
+  })
   it('shows evidence with human labels', async () => {
     const view = render(); await detail(view)
     expect(view.emitted('pending-count')?.[0]).toEqual([3])

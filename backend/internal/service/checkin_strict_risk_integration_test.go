@@ -40,7 +40,7 @@ func TestStrictCheckinRisk(t *testing.T) {
 	(3,'first@example.org','',NULL),(4,'second@example.org','',NULL);
 	INSERT INTO user_affiliates VALUES (2,1);`)
 	require.NoError(t, err)
-	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql"} {
+	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql", "291_checkin_review_evidence.sql"} {
 		data, err := os.ReadFile("../../migrations/" + file)
 		require.NoError(t, err)
 		_, err = db.Exec(string(data))
@@ -82,6 +82,11 @@ func TestStrictCheckinRisk(t *testing.T) {
 		require.Equal(t, "confirmed_identity", items[0].TriggerReason)
 		require.Equal(t, "inviter@example.org", items[0].OwnerEmail)
 		require.False(t, items[0].HasRewardSnapshot)
+		require.NotNil(t, items[0].RiskEvidence)
+		require.EqualValues(t, 1, items[0].RiskEvidence.Rules[0].RelatedUserID)
+		require.Equal(t, "checkin_awarded", items[0].RiskEvidence.Rules[0].RelatedStatus)
+		require.Equal(t, day, items[0].RiskEvidence.Rules[0].RelatedDate)
+		require.Equal(t, "confirmed_identity", items[0].RiskEvidence.Rules[0].Items[0].Kind)
 		require.ErrorContains(t, checkinReviewError(ctx, client, 2, day, false), "本次签到需要审核")
 		require.NoError(t, svc.SetBrowserWhitelist(ctx, "invitee@example.org", true, 1, "independent family member"))
 		require.False(t, claim(2, "exempt", "9.9.9.9"))
@@ -128,5 +133,22 @@ func TestStrictCheckinRisk(t *testing.T) {
 		SELECT id,'checkin','8.8.4.4',$1::timestamptz-n*interval '1 day' FROM (VALUES(3),(4)) u(id) CROSS JOIN generate_series(8,10) n`, now)
 		require.NoError(t, err)
 		require.False(t, claim(4, "expired", "8.8.4.4"))
+	})
+	t.Run("confirmed identity lists every awarded account", func(t *testing.T) {
+		require.NoError(t, svc.SetCheckinIdentityGroup(ctx, "inviter@example.org", "first@example.org", true, 1, "verified group"))
+		require.NoError(t, svc.SetCheckinIdentityGroup(ctx, "inviter@example.org", "second@example.org", true, 1, "verified group"))
+		_, err := db.Exec(`INSERT INTO user_checkins VALUES(1,'2026-12-02'),(3,'2026-12-02')`)
+		require.NoError(t, err)
+		held, err := claimStrictCheckin(ctx, client, "all-peers", "2026-12-02", 4, "8.8.4.4", now.Add(48*time.Hour))
+		require.NoError(t, err)
+		require.True(t, held)
+		items, total, err := svc.ListCheckinBrowserReviews(ctx, 1, 20, "second@", "pending", "2026-12-02")
+		require.NoError(t, err)
+		require.EqualValues(t, 1, total)
+		require.NotNil(t, items[0].RiskEvidence)
+		require.Len(t, items[0].RiskEvidence.Rules, 2)
+		require.EqualValues(t, 1, items[0].RiskEvidence.Rules[0].RelatedUserID)
+		require.EqualValues(t, 3, items[0].RiskEvidence.Rules[1].RelatedUserID)
+		require.Equal(t, "first@example.org", items[0].RiskEvidence.Rules[1].RelatedEmail)
 	})
 }

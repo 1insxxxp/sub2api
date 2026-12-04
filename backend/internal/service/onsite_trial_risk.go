@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -89,7 +90,7 @@ var onsiteTrialRiskPeersSQL = `WITH trial_records AS (
  UNION ALL SELECT a.user_id,'ip',a.user_ip FROM onsite_trial_applications a
  JOIN eligible e ON e.id=a.user_id WHERE a.user_ip<>''
 ), matches AS (
- SELECT user_id,CASE WHEN kind='ip' THEN 'ip:' || host(account_risk_public_ip(value)) ELSE kind END kind FROM trial_signals WHERE
+ SELECT user_id,CASE WHEN kind='ip' THEN 'ip:' || host(account_risk_public_ip(value)) WHEN kind='browser' THEN 'browser:' || value ELSE kind END kind FROM trial_signals WHERE
  (kind='invitation' AND (value=CAST($1 AS TEXT) OR EXISTS(SELECT 1 FROM user_affiliates mine JOIN user_affiliates peer ON peer.inviter_id=mine.inviter_id WHERE mine.user_id=$1 AND peer.user_id=trial_signals.user_id AND mine.inviter_id IS NOT NULL AND mine.inviter_id<>mine.user_id AND peer.inviter_id<>peer.user_id)))
  OR (kind='browser' AND value=ANY($7::text[]))
  OR (kind='ip' AND host(account_risk_public_ip(value))=ANY($8::text[]))
@@ -105,31 +106,45 @@ FROM matches m JOIN users u ON u.id=m.user_id AND u.deleted_at IS NULL
 LEFT JOIN trial_peers p ON p.user_id=u.id
 GROUP BY u.id,u.email,p.trial_status,p.granted_at ORDER BY u.id`
 
-func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time, evidence onsiteTrialRiskEvidence) ([]string, []OnsiteTrialRiskPeer, error) {
+func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time, evidence onsiteTrialRiskEvidence) ([]string, []OnsiteTrialRiskPeer, *RiskReviewEvidence, error) {
 	if tx == nil || evidence.signals == nil || evidence.userID != userID || evidence.browserHash != browser.Hash ||
 		evidence.cookiePresent != browser.CookiePresent ||
 		evidence.requestIP != checkinPublicIP(browser.IP) || evidence.associationThreshold != cfg.AssociationThreshold ||
 		evidence.requireBrowser != cfg.AssociationRequireBrowser {
-		return nil, nil, errors.New("onsite trial risk assessment requires matching locked request evidence")
+		return nil, nil, nil, errors.New("onsite trial risk assessment requires matching locked request evidence")
 	}
 	reasons := make([]string, 0)
 	peers := make([]OnsiteTrialRiskPeer, 0)
-	if !evidence.cookiePresent || strings.TrimSpace(evidence.browserHash) == "" {
+	snapshot := newRiskReviewEvidence(now)
+	missingBrowser := make([]RiskEvidenceItem, 0, 2)
+	if !evidence.cookiePresent {
+		missingBrowser = append(missingBrowser, RiskEvidenceItem{Kind: "cookie_missing", Value: "true"})
+	}
+	if strings.TrimSpace(evidence.browserHash) == "" {
+		missingBrowser = append(missingBrowser, RiskEvidenceItem{Kind: "browser_hash_missing", Value: "true"})
+	}
+	if len(missingBrowser) > 0 {
 		reasons = append(reasons, "browser_missing")
+		snapshot.Rules = append(snapshot.Rules, RiskEvidenceRule{Code: "browser_missing", Items: missingBrowser})
 	}
 	var whitelisted, unresolvedReview bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM checkin_browser_whitelist WHERE user_id=$1),
  EXISTS(SELECT 1 FROM checkin_browser_reviews WHERE user_id=$1 AND status IN ('pending','rejected'))`, userID).Scan(&whitelisted, &unresolvedReview)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if unresolvedReview {
 		reasons = append(reasons, "checkin_review")
+		rules, err := onsiteTrialCheckinReviewEvidence(ctx, tx, userID)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		snapshot.Rules = append(snapshot.Rules, rules...)
 	}
 	// Existing check-in whitelists also exempt confirmed identity groups. Missing
 	// browser evidence and unresolved check-in reviews independently require review.
 	if whitelisted {
-		return reasons, peers, nil
+		return reasons, peers, snapshot, nil
 	}
 	values := make(map[string][]string, 2)
 	for _, kind := range []string{"browser", "ip"} {
@@ -144,15 +159,16 @@ func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browse
 		now.AddDate(0, 0, -30).Truncate(time.Hour), evidence.browserHash, day, evidence.identityGroup,
 		pq.Array(values["browser"]), pq.Array(values["ip"]))
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	defer func() { _ = rows.Close() }()
 	seenReasons := make(map[string]bool)
+	peerSignals := make(map[int64]checkinAssociationSignals)
 	for rows.Next() {
 		var peer OnsiteTrialRiskPeer
 		var kinds pq.StringArray
 		if err := rows.Scan(&peer.UserID, &peer.Email, &peer.TrialStatus, &peer.GrantedAt, &kinds); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		peer.Reasons = onsiteTrialRiskPeerReasons(kinds, cfg)
 		if len(peer.Reasons) == 0 {
@@ -164,27 +180,122 @@ func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browse
 				reasons = append(reasons, reason)
 			}
 		}
-		// Evaluate every peer before applying the display cap. Nonmatching peers
-		// cannot fill the display, and later matches can introduce new risk reasons.
-		if len(peers) < 20 {
-			peers = append(peers, peer)
-		}
+		peers = append(peers, peer)
+		peerSignals[peer.UserID] = onsiteTrialRiskPeerSignals(kinds)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return reasons, peers, nil
+	// Release the result set before issuing the metadata query on this transaction.
+	if err := rows.Close(); err != nil {
+		return nil, nil, nil, err
+	}
+	if len(peers) == 0 {
+		return reasons, peers, snapshot, nil
+	}
+	peerIDs := make([]int64, 0, len(peers))
+	for _, peer := range peers {
+		peerIDs = append(peerIDs, peer.UserID)
+	}
+	details, err := loadRiskEvidencePeerDetails(ctx, tx, userID, peerIDs)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	for _, peer := range peers {
+		signals := peerSignals[peer.UserID]
+		for _, reason := range peer.Reasons {
+			rule := RiskEvidenceRule{Code: reason, RelatedUserID: peer.UserID, RelatedEmail: peer.Email, RelatedStatus: peer.TrialStatus}
+			if peer.GrantedAt != nil {
+				rule.RelatedDate = peer.GrantedAt.Format(time.RFC3339)
+			}
+			switch reason {
+			case "confirmed_identity":
+				rule.IndicatorCount, rule.Threshold = 1, 1
+				rule.Items = []RiskEvidenceItem{{Kind: "confirmed_identity", Value: strconv.FormatInt(evidence.identityGroup, 10)}}
+			case "browser":
+				rule.IndicatorCount, rule.Threshold = 1, 1
+				rule.Items = []RiskEvidenceItem{{Kind: "browser", Value: evidence.browserHash}}
+				if rule.RelatedStatus == "" {
+					rule.RelatedStatus = "checkin_browser_claimed"
+					rule.RelatedDate = day
+				}
+			default:
+				rule.IndicatorCount, rule.Threshold = signals.indicatorCount(), cfg.AssociationThreshold
+				rule.Items = riskAssociationItems(signals)
+				if len(signals["invitation"]) > 0 {
+					rule.Items = append(rule.Items, details[peer.UserID].invitationItems(userID)...)
+				}
+			}
+			snapshot.Rules = append(snapshot.Rules, rule)
+		}
+	}
+	return reasons, peers, snapshot, nil
+}
+
+func onsiteTrialCheckinReviewEvidence(ctx context.Context, tx *sql.Tx, userID int64) ([]RiskEvidenceRule, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT r.checkin_date,r.status,r.trigger_reason,COALESCE(r.related_user_id,0),r.risk_evidence
+ FROM checkin_browser_reviews r WHERE r.user_id=$1 AND r.status IN ('pending','rejected')
+ ORDER BY r.checkin_date,r.browser_hash`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	rules := make([]RiskEvidenceRule, 0)
+	for rows.Next() {
+		var date, status, trigger string
+		var relatedID int64
+		var data []byte
+		if err := rows.Scan(&date, &status, &trigger, &relatedID, &data); err != nil {
+			return nil, err
+		}
+		original, err := decodeRiskReviewEvidence(data)
+		if err != nil {
+			return nil, err
+		}
+		var sourceRules []RiskEvidenceRule
+		if original != nil {
+			sourceRules = original.Rules
+		}
+		if len(sourceRules) == 0 {
+			// Historical relationships have no snapshot and cannot be recovered from today's graph.
+			sourceRules = []RiskEvidenceRule{{Code: trigger, RelatedUserID: relatedID, Items: []RiskEvidenceItem{{Kind: "legacy_details_missing", Value: "true"}}}}
+		}
+		for _, rule := range sourceRules {
+			rule.ReviewTriggerReason = rule.Code
+			rule.Code = "checkin_review"
+			rule.ReviewDate, rule.ReviewStatus = date, status
+			if rule.RelatedUserID == 0 {
+				rule.RelatedUserID = relatedID
+			}
+			rules = append(rules, rule)
+		}
+	}
+	return rules, rows.Err()
+}
+
+func onsiteTrialRiskPeerSignals(kinds []string) checkinAssociationSignals {
+	signals := make(checkinAssociationSignals)
+	for _, kind := range kinds {
+		switch {
+		case strings.HasPrefix(kind, "ip:"):
+			signals.add("ip", strings.TrimPrefix(kind, "ip:"))
+		case strings.HasPrefix(kind, "browser:"):
+			signals.add("browser", strings.TrimPrefix(kind, "browser:"))
+		case kind == "browser" || kind == "invitation":
+			signals.add(kind, kind)
+		}
+	}
+	return signals
 }
 
 func onsiteTrialRiskPeerReasons(kinds []string, cfg AccountRiskConfig) []string {
 	matched := make(map[string]bool, len(kinds))
-	signals := make(checkinAssociationSignals)
+	signals := onsiteTrialRiskPeerSignals(kinds)
 	for _, kind := range kinds {
 		if strings.HasPrefix(kind, "ip:") {
-			signals.add("ip", strings.TrimPrefix(kind, "ip:"))
 			kind = "ip"
-		} else if kind == "browser" || kind == "invitation" {
-			signals.add(kind, kind)
+		} else if strings.HasPrefix(kind, "browser:") {
+			kind = "browser"
 		}
 		switch kind {
 		case "registration_ip", "login_ip", "payment_ip", "usage_ip", "checkin_ip":

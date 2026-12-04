@@ -236,7 +236,11 @@ func TestOnsiteSupportChatAIRequest(t *testing.T) {
 	status := &OnsiteSupportStatus{Enabled: true, Amount: 20, AIEnabled: true,
 		Application: &OnsiteTrialApplication{Status: "pending", Amount: 15, UserID: 7, Email: "private@example.org",
 			ReviewedBy: &reviewer, RiskReasons: []string{"private-evidence"},
-			RelatedAccounts: []OnsiteTrialRiskPeer{{Email: "other@example.org"}}}}
+			RelatedAccounts: []OnsiteTrialRiskPeer{{Email: "other@example.org"}},
+			RiskEvidence: &RiskReviewEvidence{Version: 1, Rules: []RiskEvidenceRule{{
+				Code: "browser", RelatedUserID: 99, RelatedEmail: "snapshot@example.org",
+				Items: []RiskEvidenceItem{{Kind: "browser", Value: "private-browser-hash"}},
+			}}}}}
 	history := make([]OnsiteSupportMessage, 8)
 	for i := range history {
 		history[i] = OnsiteSupportMessage{Role: "user", Content: strings.Repeat("界", 2000)}
@@ -265,7 +269,7 @@ func TestOnsiteSupportChatAIRequest(t *testing.T) {
 		require.Contains(t, payload.Messages[0].Content, "pending")
 		require.Contains(t, payload.Messages[0].Content, "15")
 		require.Contains(t, payload.Messages[0].Content, "资格")
-		for _, private := range []string{"secret", "private-evidence", "other@example.org", "private@example.org", "reviewed_by", "related_accounts", "risk_reasons"} {
+		for _, private := range []string{"secret", "private-evidence", "other@example.org", "private@example.org", "snapshot@example.org", "private-browser-hash", "reviewed_by", "related_accounts", "risk_reasons", "risk_evidence"} {
 			require.NotContains(t, string(body), private)
 		}
 		require.Equal(t, history, payload.Messages[1:9])

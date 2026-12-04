@@ -205,22 +205,48 @@ func claimCheckinAssociation(ctx context.Context, client *dbent.Client, browser 
 	if err != nil {
 		return false, err
 	}
+	qualified := make([]int64, 0)
 	for _, id := range ids {
+		if peers[id].indicatorCount() >= cfg.AssociationThreshold {
+			qualified = append(qualified, id)
+		}
+	}
+	if len(qualified) == 0 {
+		return false, nil
+	}
+	details, err := loadRiskEvidencePeerDetails(ctx, client, userID, qualified)
+	if err != nil {
+		return false, err
+	}
+	snapshot := newRiskReviewEvidence(now)
+	for _, id := range qualified {
 		evidence := peers[id]
-		if evidence.indicatorCount() < cfg.AssociationThreshold {
-			continue
-		}
-		status := "observed"
-		if enforce {
-			status = "pending"
-		}
 		ordered := make([]string, 0, len(evidence))
 		for _, kind := range []string{"browser", "ip", "invitation"} {
 			if len(evidence[kind]) > 0 {
 				ordered = append(ordered, kind)
 			}
 		}
-		return enforce, saveCheckinRiskReview(ctx, client, userID, browser.Hash, date, status, "association_"+strings.Join(ordered, "_"), id)
+		items := riskAssociationItems(evidence)
+		if len(evidence["invitation"]) > 0 {
+			items = append(items, details[id].invitationItems(userID)...)
+		}
+		snapshot.Rules = append(snapshot.Rules, RiskEvidenceRule{
+			Code: "association_" + strings.Join(ordered, "_"), RelatedUserID: id, RelatedEmail: details[id].Email,
+			RelatedStatus: "checkin_awarded", RelatedDate: date,
+			IndicatorCount: evidence.indicatorCount(), Threshold: cfg.AssociationThreshold, Items: items,
+		})
 	}
-	return false, nil
+	if cfg.CheckinMode == "strict" {
+		rules, err := loadStrictCheckinEvidence(ctx, client, userID, date)
+		if err != nil {
+			return false, err
+		}
+		snapshot.Rules = append(snapshot.Rules, rules...)
+	}
+	status := "observed"
+	if enforce {
+		status = "pending"
+	}
+	return enforce, saveCheckinRiskReview(ctx, client, userID, browser.Hash, date, status, snapshot.Rules[0].Code, qualified[0], snapshot)
 }

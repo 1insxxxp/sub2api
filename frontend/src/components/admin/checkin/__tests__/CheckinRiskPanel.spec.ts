@@ -40,6 +40,47 @@ describe('check-in risk management', () => {
     whitelist.mockResolvedValue(page([]))
     identityGroups.mockResolvedValue(page([]))
   })
+  it('shows every saved rule, linked account and matching indicator', async () => {
+    reviews.mockResolvedValue(page([{
+      ...review,
+      risk_evidence: {
+        version: 1, captured_at: '2026-11-26T00:00:00Z',
+        rules: [{
+          code: 'association_browser_ip_invitation', related_user_id: 42,
+          related_email: 'snapshot@example.com', related_status: 'checkin_awarded', related_date: '2026-11-26',
+          indicator_count: 4, threshold: 4,
+          items: [
+            { kind: 'ip', value: '8.8.8.8' }, { kind: 'ip', value: '9.9.9.9' },
+            { kind: 'browser', value: 'saved-browser-hash' }, { kind: 'invited_by' },
+          ],
+        }, {
+          code: 'confirmed_identity', related_user_id: 43, related_email: 'group@example.com',
+          items: [{ kind: 'confirmed_identity', value: '82' }],
+        }],
+      },
+    }]))
+    const wrapper = mountPanel()
+    await flushPromises()
+    expect(wrapper.findAll('[data-test="risk-evidence-rule"]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-test="risk-evidence-item"]')).toHaveLength(5)
+    for (const text of ['snapshot@example.com', 'ID 42', 'group@example.com', '8.8.8.8', '9.9.9.9', 'saved-browser-hash', '82']) {
+      expect(wrapper.text()).toContain(text)
+    }
+    expect(wrapper.text()).toContain('admin.checkinRisk.details.indicatorCount')
+    expect(wrapper.text()).toContain('admin.checkinRisk.details.threshold')
+    expect(wrapper.text()).not.toContain('admin.checkinRisk.details.legacyMissing')
+    wrapper.unmount()
+  })
+  it('marks missing historical evidence and keeps the known trigger and owner', async () => {
+    reviews.mockResolvedValue(page([{ ...review, trigger_reason: 'repeated_ip', risk_evidence: null }]))
+    const wrapper = mountPanel()
+    await flushPromises()
+    expect(wrapper.text()).toContain('admin.checkinRisk.details.legacyMissing')
+    expect(wrapper.text()).toContain('admin.checkinRisk.reviewReasons.repeated_ip')
+    expect(wrapper.text()).toContain(review.owner_email)
+    expect(wrapper.findAll('[data-test="risk-evidence-item"]')).toHaveLength(0)
+    wrapper.unmount()
+  })
   it('opens and loads reviews on mount and can collapse and reopen', async () => {
     const wrapper = mountPanel()
     expect(wrapper.get('[data-test="risk-open"]').attributes('aria-expanded')).toBe('true')
