@@ -294,15 +294,16 @@ const chartOptions = computed(() => ({
 
 <style scoped>
 .commission-trend-section { --trend-accent: var(--metric, #168a71); }
-.trend-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; }
-.trend-heading h3 { font-size: .85rem; font-weight: 650; }
+.trend-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; margin-bottom: .4rem; }
+.trend-heading h3 { display: inline-flex; align-items: center; gap: .45rem; font-size: .85rem; font-weight: 650; }
+.trend-heading h3::before { content: ''; width: .45rem; height: .45rem; flex: none; border-radius: 50%; background: var(--trend-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--trend-accent) 12%, transparent); }
 .trend-heading span, .commission-trend-readout time { color: var(--workspace-muted); font: .66rem var(--mono, monospace); }
 .commission-trend-readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; min-width: 0; }
 .commission-trend-readout strong { font: 550 .95rem var(--mono, monospace); color: var(--trend-accent); overflow-wrap: anywhere; }
 .commission-trend-inspector { border-radius: 4px; }
 .commission-trend-inspector:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
-.commission-daily-chart { height: 216px; }
-.commission-trend-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 8px; color: var(--workspace-muted, #6b7280); font-size: 11px; }
+.commission-daily-chart { position: relative; height: 216px; border: 1px solid var(--monitor-rule); border-radius: 4px; background-color: var(--chart-stage, #f2f6f4); background-image: linear-gradient(var(--chart-grid, rgb(14 90 78 / 5%)) 1px, transparent 1px), linear-gradient(90deg, var(--chart-grid, rgb(14 90 78 / 5%)) 1px, transparent 1px); background-size: 28px 28px; }
+.commission-trend-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: .35rem; padding: 0 4px; border-top: 1px solid var(--workspace-divider); color: var(--workspace-muted, #6b7280); font-size: 11px; }
 .commission-date-controls { display: flex; align-items: center; gap: 4px; }
 .commission-date-controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 4px; }
 .commission-date-controls button:hover:enabled { background: var(--workspace-hover); color: var(--workspace-ink); }
