@@ -62,15 +62,13 @@ afterEach(() => {
 })
 
 describe('floating support', () => {
-  it('renders the soft yolk face with two eyes and rosy cheeks inside the accessible launcher', async () => {
+  it('renders the classic yolk face with two eyes inside the accessible launcher', async () => {
     const { view } = await render()
     const button = view.get('[data-test="support-launcher"]')
     expect(button.attributes('aria-label')).toBeTruthy()
     expect(button.get('.mascot').attributes('aria-hidden')).toBe('true')
     expect(button.findAll('.face > i')).toHaveLength(2)
-    expect(button.findAll('.cheek')).toHaveLength(2)
-    expect(button.find('.cheek-left').exists()).toBe(true)
-    expect(button.find('.cheek-right').exists()).toBe(true)
+    expect(button.find('.cheek').exists()).toBe(false)
   })
 
   it('uses the trial-only window and hint when AI is not configured', async () => {
@@ -302,6 +300,25 @@ describe('floating support', () => {
     random.mockRestore()
   })
 
+  it.each([
+    ['sing', .70],
+    ['dance', .80],
+    ['play', .99],
+  ] as const)('randomly plays %s and stops it as soon as the mascot is approached', async (gesture, choice) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const randomValues = [0, .5, .99, choice]
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => randomValues.shift() ?? .5)
+    try {
+      const { button } = await dockFixture()
+      await vi.advanceTimersByTimeAsync(10000)
+      expect(button.getComponent(SupportYolk).props().ambient).toBe(gesture)
+      await button.trigger('pointerenter', { pointerType: 'mouse' })
+      expect(button.getComponent(SupportYolk).props().ambient).toBeUndefined()
+    } finally {
+      random.mockRestore()
+    }
+  })
+
   it.each([0, 1])('preserves the independent edge reveal when a walk is interrupted at edge %s', async (x) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x, y: 0 }))
@@ -425,9 +442,10 @@ describe('floating support', () => {
   it('keeps autonomous walking off when reduced motion is already enabled', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }))
-    const { view } = await dockFixture()
+    const { view, button } = await dockFixture()
     await vi.advanceTimersByTimeAsync(90000)
     expect(view.attributes('data-motion')).toBe('resting')
+    expect(button.getComponent(SupportYolk).props().ambient).toBeUndefined()
   })
 
   it('tucks at rest and reveals itself while the launcher is hovered or keyboard focused', async () => {

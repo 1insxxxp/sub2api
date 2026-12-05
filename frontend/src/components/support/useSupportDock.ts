@@ -3,8 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 type Point = { x: number; y: number }
 const storageKey = 'onsite-support:position:v2'
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
-const gestures = ['peek', 'stretch', 'rub', 'swing', 'salute'] as const
-type Gesture = typeof gestures[number]
+const gestures = ['peek', 'stretch', 'rub', 'swing', 'salute', 'sing', 'dance', 'play'] as const
+export type SupportGesture = typeof gestures[number]
 const between = (min: number, max: number) => min + Math.random() * (max - min)
 
 function nextStop(from: Point, width: number, height: number): Point {
@@ -49,8 +49,8 @@ export function useSupportDock(
   const visible = ref(document.visibilityState !== 'hidden')
   const motion = ref<'free' | 'resting' | 'walking'>('free')
   const walkOffset = ref({ x: 0, y: 0, direction: 1, duration: 0 })
-  const ambient = ref<Gesture>()
-  let lastGesture: Gesture | undefined
+  const ambient = ref<SupportGesture>()
+  let lastGesture: SupportGesture | undefined
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
   const reducedMotion = ref(preference.matches)
   const canWalk = computed(() => !paused.value && !roamingBlocked.value && !grabbing.value && visible.value && !reducedMotion.value)

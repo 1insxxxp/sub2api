@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import type { SupportGesture } from './useSupportDock'
+
 defineProps<{
   motion: 'free' | 'resting' | 'walking'
   side: string
   pressed: boolean
   held?: boolean
   reaction?: 'wave' | 'wink' | 'nod' | 'tilt'
-  ambient?: 'peek' | 'stretch' | 'rub' | 'swing' | 'salute'
+  ambient?: SupportGesture
   attentive?: boolean
 }>()
 </script>
@@ -27,6 +29,8 @@ defineProps<{
           <span class="hand hand-left" /><span class="hand hand-right" />
         </span>
         <span class="feet"><i /><i /></span>
+        <span class="music-notes"><i>&#9834;</i><i>&#9835;</i></span>
+        <span class="play-ball" />
       </span>
     </span>
   </span>
@@ -119,6 +123,28 @@ defineProps<{
 .mascot-ambient-swing .feet i:last-child { --swing-direction: -1; }
 .mascot-ambient-swing.mascot-resting .feet { animation: yolk-show-feet 1600ms ease-in-out; }
 .mascot-ambient-salute .hand-right { animation: yolk-salute 1200ms ease-in-out; }
+.music-notes i, .play-ball { position: absolute; pointer-events: none; opacity: 0; }
+.music-notes i { top: 5px; right: 4px; font: bold 10px/1 system-ui, sans-serif; color: #966046; }
+.music-notes i + i { right: 9px; color: #2e7b74; }
+.mascot-ambient-sing .music-notes i { animation: yolk-note 1350ms ease-out; }
+.mascot-ambient-sing .music-notes i + i { animation-delay: 440ms; }
+.mascot-ambient-sing .face { animation: yolk-hum 1850ms ease-in-out; }
+.mascot-ambient-sing .face::after { background: #663b20; border-radius: 50%; }
+.mascot-ambient-dance .egg { animation: yolk-dance 1800ms ease-in-out; }
+.mascot-ambient-dance .hand, .mascot-ambient-dance .feet i { animation: yolk-two-step 1800ms ease-in-out; }
+.mascot-ambient-dance .hand-left { --dance-a: 35deg; --dance-b: 3deg; }
+.mascot-ambient-dance .hand-right { --dance-a: -35deg; --dance-b: -3deg; }
+.mascot-ambient-dance .feet i:first-child { --dance-a: 14deg; --dance-b: -14deg; }
+.mascot-ambient-dance .feet i:last-child { --dance-a: -14deg; --dance-b: 14deg; }
+.mascot-ambient-dance.mascot-resting .feet { animation: yolk-show-feet 1800ms ease-in-out; }
+.play-ball {
+  right: 1px; top: 17px; width: 7px; height: 7px; border-radius: 50%;
+  background: linear-gradient(130deg, #a5e3d3 25%, #478e85 26% 48%, #f9dfa2 50% 68%, #478e85 70%);
+  box-shadow: inset 0 0 0 1px #365b555e;
+}
+.mascot-ambient-play .play-ball { animation: yolk-toss 1700ms linear; }
+.mascot-ambient-play .hand-right { animation: yolk-palm 650ms ease-in-out; }
+.mascot-ambient-play .hand-left { animation: yolk-palm 650ms 950ms ease-in-out; }
 .mascot-pressed .mascot-pat { animation: yolk-pat 900ms cubic-bezier(.3, 0, .3, 1); }
 .mascot-pressed::before { animation: yolk-shadow 900ms cubic-bezier(.3, 0, .3, 1); }
 .mascot-pressed.mascot-wave .hand-right { animation: yolk-wave 900ms ease-in-out; }
@@ -172,6 +198,35 @@ defineProps<{
 }
 @keyframes yolk-salute {
   22%, 62% { transform: translate(-5px, -10px) rotate(-42deg); }
+}
+@keyframes yolk-note {
+  0% { opacity: 0; transform: translate(-3px, 3px) rotate(-12deg) scale(.8); }
+  20%, 65% { opacity: 1; }
+  100% { opacity: 0; transform: translate(3px, -7px) rotate(12deg); }
+}
+@keyframes yolk-hum {
+  20%, 62% { transform: translateY(-1px) rotate(-5deg); }
+  40%, 80% { transform: translateY(.5px) rotate(3deg); }
+}
+@keyframes yolk-dance {
+  18%, 61% { transform: translate(-2px, -1px) rotate(-7deg); }
+  38%, 81% { transform: translate(2px, 0) rotate(7deg); }
+}
+@keyframes yolk-two-step {
+  18%, 61% { transform: translateY(-2px) rotate(var(--dance-a, 12deg)); }
+  38%, 81% { transform: translateY(2px) rotate(var(--dance-b, -12deg)); }
+}
+@keyframes yolk-toss {
+  0%, 100% { opacity: 0; }
+  15% { opacity: 1; transform: translate(0, 0); }
+  32% { transform: translate(-6px, -13px) rotate(-65deg); }
+  48% { transform: translate(-15px, -18px) rotate(-130deg); }
+  62% { transform: translate(-24px, -14px) rotate(-195deg); }
+  80%, 100% { transform: translate(-34px, 0) rotate(-260deg); }
+  80%, 90% { opacity: 1; }
+}
+@keyframes yolk-palm {
+  30%, 52% { transform: translateY(-2px) rotate(calc(var(--hand-rest) * -1)); }
 }
 @keyframes yolk-pat {
   0% { transform: translateY(1px) scale(1.06, .94); }
