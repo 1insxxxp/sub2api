@@ -51,27 +51,31 @@ func buildGeminiAIStudioModelActionURL(baseURL, model, action string, stream boo
 	return fullURL, nil
 }
 
-// AI Studio compatible relays may require a single routing label such as [量].
+// AI Studio compatible relays may use names like [量]gemini-4-argon or gemini-3.8-flash-按量.
 // Validate the decoded name before escaping it as one path segment. Keep this
 // separate from public model validation and the shared Responses path guard.
 func isSafeGeminiAIStudioModelPathSegment(model string) bool {
 	model = strings.TrimSpace(model)
-	if isSafeUpstreamPathSegment(model) {
-		return true
-	}
-	if len(model) > maxUpstreamPathSegmentLen || !strings.HasPrefix(model, "[") {
+	if len(model) > maxUpstreamPathSegmentLen {
 		return false
 	}
-	end := strings.IndexByte(model, ']')
-	if end <= 1 || !isSafeUpstreamPathSegment(model[end+1:]) {
-		return false
+	if rest, tagged := strings.CutPrefix(model, "["); tagged {
+		label, name, found := strings.Cut(rest, "]")
+		if !found || !isGeminiModelNamePart(label) {
+			return false
+		}
+		model = name
 	}
-	for _, r := range model[1:end] {
+	return strings.Trim(model, ".") != "" && isGeminiModelNamePart(model)
+}
+
+func isGeminiModelNamePart(part string) bool {
+	for _, r := range part {
 		if r != '.' && r != '_' && r != '-' && !unicode.IsLetter(r) && !unicode.IsNumber(r) {
 			return false
 		}
 	}
-	return true
+	return part != ""
 }
 
 // IsSafeGeminiModelPathSegment preserves strict conventional model validation
@@ -93,13 +97,8 @@ func IsValidGeminiRoutingModel(model string) bool {
 		return false
 	}
 	for _, segment := range segments {
-		if segment == "" || strings.Trim(segment, ".") == "" {
+		if strings.Trim(segment, ".") == "" || !isGeminiModelNamePart(segment) {
 			return false
-		}
-		for _, r := range segment {
-			if r != '.' && r != '_' && r != '-' && !unicode.IsLetter(r) && !unicode.IsNumber(r) {
-				return false
-			}
 		}
 	}
 	return true

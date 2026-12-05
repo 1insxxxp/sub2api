@@ -4,17 +4,21 @@ package service
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
 
-func TestGeminiForwardNative_RoutingAliasUsesTaggedAIStudioModel(t *testing.T) {
-	const target = "[量]gemini-4-argon"
-	for _, alias := range []string{"gemini-4-argon", "按量vet/gemini-4-argon"} {
+func TestGeminiForwardNative_RoutingAliasUsesRelayModel(t *testing.T) {
+	for alias, target := range map[string]string{
+		"gemini-4-argon": "[量]gemini-4-argon", "按量vet/gemini-4-argon": "[量]gemini-4-argon",
+		"逆ais/gemini-3.8-flash": "gemini-3.8-flash-按量", "逆ais/gemini-4-hydrogen": "gemini-4-hydrogen-按量",
+	} {
 		t.Run(alias, func(t *testing.T) {
 			svc, upstream := newGeminiVertexAPIKeyTestService()
 			account := geminiSignalTestAccount()
@@ -30,6 +34,20 @@ func TestGeminiForwardNative_RoutingAliasUsesTaggedAIStudioModel(t *testing.T) {
 			require.Equal(t, target, result.UpstreamModel)
 		})
 	}
+}
+
+func TestGeminiAccountConnection_StreamsMappedRelayModel(t *testing.T) {
+	const alias, target = "逆ais/gemini-3.8-flash", "gemini-3.8-flash-按量"
+	compat, upstream := newGeminiVertexAPIKeyTestService()
+	upstream.response.Body = io.NopCloser(strings.NewReader("data: " + geminiVertexAPIKeyTestResponse + "\n\n"))
+	svc := &AccountTestService{cfg: compat.cfg, httpUpstream: upstream}
+	account := geminiSignalTestAccount()
+	account.Credentials["model_mapping"] = map[string]any{alias: target}
+	c, rec := newGeminiNativeTestContext(t)
+	require.NoError(t, svc.testGeminiAccountConnection(c, account, alias, "hello"))
+	require.Equal(t, 1, upstream.calls)
+	require.Equal(t, "/v1beta/models/"+url.PathEscape(target)+":streamGenerateContent?alt=sse", upstream.lastReq.URL.RequestURI())
+	require.Contains(t, rec.Body.String(), `"text":"hello"`)
 }
 
 func TestGeminiForwardNative_TaggedAliasDoesNotBroadenOtherProviders(t *testing.T) {
