@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { apiClient } from '../client'
-import { getQQModelMonitorConfig, getQQModelMonitorStatus, saveQQModelMonitorConfig } from '../admin/qqModelMonitor'
+import { fetchQQModelMonitorModels, getQQModelMonitorConfig, getQQModelMonitorStatus, saveQQModelMonitorConfig } from '../admin/qqModelMonitor'
 
-vi.mock('../client', () => ({ apiClient: { get: vi.fn(), put: vi.fn() } }))
+vi.mock('../client', () => ({ apiClient: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }))
 
 describe('QQ model monitor admin API', () => {
+  it('fetches model ids through the admin proxy without persisting the key', async () => {
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { models: ['ais/gemini-4-argon', 'dev/gemini-4-argon'] } })
+    await expect(fetchQQModelMonitorModels('transient-key')).resolves.toEqual(['ais/gemini-4-argon', 'dev/gemini-4-argon'])
+    expect(apiClient.post).toHaveBeenCalledWith('/admin/qq-model-monitor/models', { api_key: 'transient-key' }, { signal: undefined })
+  })
+
   it('reads the versioned group configuration', async () => {
     const config = { version: 'v3', groups: [{ group_id: 'group-openid', group_name: '测试群', origin: 'qq:GroupMessage:group-openid', enabled: true, models: ['ais/gemini-4-argon'] }] }
     vi.mocked(apiClient.get).mockResolvedValueOnce({ data: config })

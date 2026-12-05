@@ -153,6 +153,7 @@ var auditActionOverrides = map[string]string{
 var auditBodyOmittedRoutes = map[string]struct{}{
 	// Pasted diagnostics may embed upstream credentials inside plain text.
 	"POST /api/v1/admin/settings/public-gateway-errors/preview": {},
+	"POST /api/v1/admin/qq-model-monitor/models":                {},
 	"POST /api/v1/auth/passkey/login/finish":                    {},
 	"POST /api/v1/user/passkeys/register/finish":                {},
 	"POST /api/v1/admin/accounts/import/codex-session":          {},

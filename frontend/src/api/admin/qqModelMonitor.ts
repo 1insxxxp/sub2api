@@ -38,6 +38,11 @@ export interface QQModelMonitorStatus {
   groups: QQModelMonitorGroupStatus[]
 }
 
+export async function fetchQQModelMonitorModels(apiKey: string, signal?: AbortSignal): Promise<string[]> {
+  const { data } = await apiClient.post<{ models: string[] }>('/admin/qq-model-monitor/models', { api_key: apiKey }, { signal })
+  return data.models
+}
+
 export async function getQQModelMonitorConfig(signal?: AbortSignal): Promise<QQModelMonitorConfig> {
   const { data } = await apiClient.get<QQModelMonitorConfig>('/admin/qq-model-monitor/config', { signal })
   return data
