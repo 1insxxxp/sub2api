@@ -23,7 +23,6 @@ defineProps<{
     <span class="mascot-pat">
       <span class="egg">
         <span class="yolk">
-          <span class="cheek cheek-left" /><span class="cheek cheek-right" />
           <span class="face"><i /><i /></span>
           <span class="hand hand-left" /><span class="hand hand-right" />
         </span>
@@ -53,77 +52,50 @@ defineProps<{
   display: block;
   width: 46px;
   height: 38px;
+  border: 1px solid #d5bd9466;
+  border-radius: 57% 43% 38% 49% / 63% 55% 42% 33%;
+  background: linear-gradient(160deg, #fff 43%, #fff8e9 74%, #eadcc5);
+  box-shadow: inset 0 -2px 0 #dccba85c, 0 2px 5px #3c23152e;
   transform-origin: 50% 85%;
   transition: transform 260ms ease-out;
 }
-.egg::before {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: 17px;
-  border: 1px solid #dfcaa56b;
-  border-radius: 48% 52% 43% 47% / 59% 55% 45% 41%;
-  background: linear-gradient(165deg, #fff 36%, #fff9ed 76%, #eee1cb);
-  box-shadow: inset 0 -1px 0 #dccba847, 0 2px 4px #3c23151f;
-}
 .yolk {
   position: absolute;
-  inset: 1px 5px 3px;
-  border: 1px solid #e5ac463b;
-  border-radius: 49% 51% 45% 45% / 55% 55% 45% 45%;
-  background: radial-gradient(ellipse at 36% 23%, #fff0b1, #ffdf80 38%, #ffcb59 73%, #f3b448);
-  box-shadow: inset 0 1px 2px #fff7d48f, inset 0 -2px 2px #e2a13b38, 0 2px 2px #c3892f26;
+  inset: 3px 6px 6px 7px;
+  border-radius: 52% 49% 44% 46% / 62% 61% 40% 42%;
+  background: radial-gradient(ellipse at 32% 18%, #fff1a7, #ffdb5b 27%, #ffbf35 60%, #f39925);
+  box-shadow: inset 0 -2px 1px #d57b272e, 0 2px 2px #c3892f40;
   transform-origin: 50% 90%;
   animation: yolk-breathe 5.2s ease-in-out infinite;
 }
 .yolk::before {
   content: '';
   position: absolute;
-  top: 5px;
+  top: 4px;
   left: 7px;
-  width: 9px;
-  height: 4px;
+  width: 7px;
+  height: 3px;
   border-radius: 50%;
-  background: #fff8d3bd;
-  transform: rotate(-28deg);
+  background: #fff7c5;
+  transform: rotate(-24deg);
 }
-.cheek {
-  position: absolute;
-  top: 20px;
-  width: 6px;
-  height: 3.5px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, #ef957f94, #f7ab8e30 74%, transparent);
-}
-.cheek-left { left: 3px; transform: rotate(10deg); }
-.cheek-right { right: 3px; transform: rotate(-10deg); }
-.face { position: absolute; inset: 13px 8px auto; display: flex; justify-content: space-between; transition: transform 160ms ease-out; }
-.face i { position: relative; width: 4px; height: 5px; border-radius: 48%; background: #603c28; animation: yolk-blink 5.2s linear infinite; }
-.face i::after {
-  content: '';
-  position: absolute;
-  top: .8px;
-  left: .8px;
-  width: 1.4px;
-  height: 1.4px;
-  border-radius: 50%;
-  background: #fff7df;
-}
+.face { position: absolute; inset: 12px 8px auto; display: flex; justify-content: space-between; transition: transform 160ms ease-out; }
+.face i { width: 3px; height: 4px; border-radius: 50%; background: #663b20; animation: yolk-blink 5.2s linear infinite; }
 .face::after {
   content: '';
   position: absolute;
-  top: 5px;
-  left: calc(50% - 2.5px);
-  width: 5px;
+  top: 3px;
+  left: calc(50% - 2px);
+  width: 4px;
   height: 3px;
-  border-bottom: 1.5px solid #875231;
+  border-bottom: 1.5px solid #663b20;
   border-radius: 0 0 50% 50%;
 }
-.hand { position: absolute; top: 22px; width: 7px; height: 5px; border: 1px solid #dfa7444d; border-top: 0; border-radius: 50%; background: #ffdb7a; transition: transform 260ms ease-out; }
-.hand-left { --hand-rest: 25deg; --hand-lift: -32deg; left: -3px; transform: rotate(var(--hand-rest)); transform-origin: right center; }
-.hand-right { --hand-rest: -25deg; --hand-lift: 32deg; right: -3px; transform: rotate(var(--hand-rest)); transform-origin: left center; }
-.feet { position: absolute; bottom: -2px; left: 15px; display: flex; gap: 7px; }
-.feet i { width: 5px; height: 4px; border-radius: 45% 45% 50% 50%; background: #efbd5f; transform-origin: center top; }
+.hand { position: absolute; top: 19px; width: 9px; height: 5px; border: 1px solid #d8953759; border-top: 0; border-radius: 50%; background: #ffd05a; transition: transform 260ms ease-out; }
+.hand-left { --hand-rest: 25deg; --hand-lift: -32deg; left: -4px; transform: rotate(var(--hand-rest)); transform-origin: right center; }
+.hand-right { --hand-rest: -25deg; --hand-lift: 32deg; right: -4px; transform: rotate(var(--hand-rest)); transform-origin: left center; }
+.feet { position: absolute; bottom: -3px; left: 14px; display: flex; gap: 6px; }
+.feet i { width: 6px; height: 5px; border-radius: 40% 40% 50% 50%; background: #f4b446; transform-origin: center top; }
 .mascot-walking .egg { animation: yolk-stroll 260ms ease-in-out infinite alternate; }
 .mascot-walking .feet i { animation: yolk-step 260ms ease-in-out infinite alternate; }
 .mascot-walking .feet i:last-child { animation-direction: alternate-reverse; }
@@ -132,7 +104,7 @@ defineProps<{
 .mascot-walking .hand-right { animation-direction: alternate-reverse; }
 .mascot-resting .egg { transform: translateY(2px); }
 .mascot-resting .yolk { animation-duration: 6.5s; }
-.mascot-resting .face { transform: translateY(.5px); }
+.mascot-resting .face { inset-inline: 5px; }
 .mascot-resting .feet { opacity: 0; }
 .mascot-attentive:not(.mascot-pressed):not(.mascot-held) .egg { transform: translateY(-.5px) rotate(-2deg); }
 .mascot-attentive:not(.mascot-walking):not(.mascot-pressed):not(.mascot-held) .face { transform: translateX(1px); }
@@ -155,7 +127,6 @@ defineProps<{
 .mascot-pressed.mascot-tilt .egg { animation: yolk-tilt 900ms ease-in-out; }
 .mascot-pressed .feet i { animation: yolk-kick 900ms ease-out; }
 .mascot-pressed .feet i:last-child { --kick-direction: -1; }
-.mascot-pressed .cheek { animation: yolk-cheek 900ms ease-in-out; }
 .mascot-pressed .yolk, .mascot-held .yolk { animation: none; }
 .mascot-pressed .face::after { background: #b65d29; border-radius: 30% 30% 50% 50%; }
 .mascot-held .mascot-pat { animation: none; transform: translateY(1px) scale(1.06, .94); transition-duration: 90ms; }
@@ -240,10 +211,6 @@ defineProps<{
   0%, 40%, 80%, 100% { transform: none; }
   20% { transform: rotate(calc(10deg * var(--kick-direction, 1))); }
   60% { transform: rotate(calc(-6deg * var(--kick-direction, 1))); }
-}
-@keyframes yolk-cheek {
-  0%, 100% { scale: 1; }
-  28%, 56% { scale: 1.15; }
 }
 @keyframes yolk-breathe {
   0%, 65%, 100% { transform: none; }
