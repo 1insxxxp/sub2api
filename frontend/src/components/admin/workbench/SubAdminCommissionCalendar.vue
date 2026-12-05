@@ -314,13 +314,15 @@ watch(visibleDayRows, (rows) => {
   --consumption: #a66520;
   --monitor-surface: #fff;
   --monitor-rule: #d5e5e4;
+  --chart-stage: #f2f6f4;
+  --chart-grid: rgb(14 90 78 / 5%);
   --metric: var(--earnings);
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   container-type: inline-size;
   scroll-margin-top: 5rem;
   color: var(--workspace-ink);
 }
-.dark .revenue-console { --earnings: #4ddbd1; --consumption: #deb675; --monitor-surface: #1e2426; --monitor-rule: #354345; }
+.dark .revenue-console { --earnings: #4ddbd1; --consumption: #deb675; --monitor-surface: #1e2426; --monitor-rule: #354345; --chart-stage: #141d1c; --chart-grid: rgb(170 209 196 / 6%); }
 .revenue-console.is-actual { --metric: var(--consumption); }
 .revenue-toolbar, .revenue-tools, .revenue-title, .scope-toggle, .rail-heading {
   display: flex;
@@ -334,9 +336,10 @@ watch(visibleDayRows, (rows) => {
 .scope-label, .scope-toggle { border-left: 1px solid var(--workspace-rule); padding-left: .75rem; font-size: .76rem; color: var(--workspace-muted); overflow-wrap: anywhere; }
 .scope-toggle { color: var(--consumption); min-height: 32px; }
 .revenue-tools :deep(.btn) { min-height: 40px; }
-.trend-band { min-width: 0; padding: 0 1.25rem .25rem; border-block: 1px solid var(--monitor-rule); background: var(--monitor-surface); }
-.month-instruments { display: flex; gap: 2.5rem; border-bottom: 1px solid var(--workspace-divider); }
-.month-instrument { position: relative; min-width: 0; text-align: start; padding: 1.15rem 0 .95rem; color: var(--workspace-muted); }
+.trend-band { min-width: 0; padding: 0 1.25rem .55rem; border: 1px solid var(--monitor-rule); border-radius: 6px; background: var(--monitor-surface); }
+.month-instruments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--workspace-divider); }
+.month-instrument { position: relative; min-width: 0; width: 100%; text-align: start; padding: .9rem 1rem .8rem; color: var(--workspace-muted); }
+.month-instrument + .month-instrument { border-inline-start: 1px solid var(--workspace-divider); }
 .month-instrument.commission { --series: var(--earnings); }
 .month-instrument.actual { --series: var(--consumption); }
 .month-instrument[aria-pressed=true] { color: var(--workspace-ink); }
@@ -344,7 +347,7 @@ watch(visibleDayRows, (rows) => {
 .instrument-label { display: flex; align-items: center; gap: .45rem; font-size: .75rem; }
 .instrument-label i { width: .5rem; height: .5rem; border: 1.5px solid var(--series); border-radius: 50%; }
 [aria-pressed=true] .instrument-label i { background: var(--series); }
-.month-instrument strong { display: block; margin-top: .35rem; font: 500 2rem/1.2 var(--mono); overflow-wrap: anywhere; }
+.month-instrument strong { display: block; margin-top: .35rem; font: 550 1.8rem/1.2 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .month-instrument[aria-pressed=true] strong { color: var(--series); }
 .calendar-control { position: relative; }
 .calendar-toggle { display: flex; width: 40px; height: 40px; align-items: center; justify-content: center; border: 1px solid var(--workspace-rule); border-radius: 6px; color: var(--workspace-muted); background: var(--workspace-control); }
@@ -372,10 +375,10 @@ watch(visibleDayRows, (rows) => {
 .report-error { padding-block: 1rem; color: #b91c1c; font-size: .8rem; }
 .dark .report-error { color: #fca5a5; }
 @container (max-width: 520px) {
-  .trend-band { padding-inline: .65rem; }
-  .month-instruments { gap: 1.25rem; }
+  .trend-band { padding-inline: .55rem; }
   .month-instrument { flex: 1; }
-  .month-instrument strong { font-size: 1.45rem; }
+  .month-instrument { padding-inline: .55rem; }
+  .month-instrument strong { font-size: 1.35rem; }
   .calendar-cell { height: 44px; }
   .revenue-tools { position: relative; gap: .375rem; width: 100%; }
   .calendar-control { position: static; }

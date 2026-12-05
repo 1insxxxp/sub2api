@@ -21,6 +21,18 @@ export interface TrendSceneOptions {
   selectedDate: string
 }
 
+export interface TrendColumn {
+  date: string
+  value: number
+  x: number
+  bottom: number
+  top: number
+  centerY: number
+  height: number
+  width: number
+  depth: number
+}
+
 export function buildTrendScale(values: number[]) {
   const finite = values.filter(Number.isFinite)
   const low = Math.min(0, ...finite)
@@ -39,6 +51,31 @@ export function buildTrendScale(values: number[]) {
   }
 }
 
+export function buildTrendColumns(points: TrendPoint[], scale: ReturnType<typeof buildTrendScale>, plotWidth: number): TrendColumn[] {
+  const baseline = scale.position(0)
+  const slotWidth = points.length > 1 ? plotWidth / (points.length - 1) : plotWidth
+  const width = Math.min(0.58, Math.max(0.08, slotWidth * 0.58))
+  const depth = 0.82
+
+  return points.map((point, index) => {
+    const valueY = scale.position(point.value)
+    const bottom = Math.min(baseline, valueY)
+    const top = Math.max(baseline, valueY)
+    const height = Math.max(top - bottom, 0.045)
+    return {
+      date: point.date,
+      value: point.value,
+      x: points.length > 1 ? -plotWidth / 2 + index / (points.length - 1) * plotWidth : 0,
+      bottom,
+      top,
+      centerY: top === bottom ? baseline + height / 2 : (bottom + top) / 2,
+      height,
+      width,
+      depth
+    }
+  })
+}
+
 export function createCommissionTrendScene(
   canvas: HTMLCanvasElement,
   onLabels: (labels: TrendAxisLabel[]) => void
@@ -47,9 +84,14 @@ export function createCommissionTrendScene(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
   renderer.setClearColor(0x000000, 0)
   const scene = new THREE.Scene()
-  const camera = new THREE.OrthographicCamera(-8, 8, 5, -5, 0.1, 100)
-  camera.position.set(0, 6.2, 15)
-  camera.lookAt(0, 2, 0)
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x495955, 1.55))
+  const keyLight = new THREE.DirectionalLight(0xffffff, 2.1)
+  keyLight.position.set(-5, 8, 9)
+  scene.add(keyLight)
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100)
+  const target = new THREE.Vector3(0, 1.85, 0)
+  camera.position.set(0, 6.5, 15)
+  camera.lookAt(target)
   camera.updateMatrixWorld()
   let content = new THREE.Group()
   scene.add(content)
@@ -62,25 +104,31 @@ export function createCommissionTrendScene(
   let frame = 0
   let startTime = 0
   let animate = false
-  let ribbon = new THREE.Group()
+  let columnsRoot = new THREE.Group()
   let baseline = 0
   let samples: THREE.Vector3[] = []
   let cursor: THREE.Mesh | null = null
   let focus: THREE.Line | null = null
+  let scale = buildTrendScale([])
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
-  const inspectionDepth = 0.65
-  const hitPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -inspectionDepth)
+  const rearDepth = -1.15
+  const frontDepth = 0.65
+  const hitPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -frontDepth)
   const hit = new THREE.Vector3()
 
   function disposeContent() {
+    const geometries = new Set<THREE.BufferGeometry>()
+    const materials = new Set<THREE.Material>()
     content.traverse(object => {
       if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
-        object.geometry.dispose()
-        const materials = Array.isArray(object.material) ? object.material : [object.material]
-        materials.forEach(material => material.dispose())
+        geometries.add(object.geometry)
+        const objectMaterials = Array.isArray(object.material) ? object.material : [object.material]
+        objectMaterials.forEach(material => materials.add(material))
       }
     })
+    geometries.forEach(geometry => geometry.dispose())
+    materials.forEach(material => material.dispose())
     scene.remove(content)
   }
 
@@ -102,15 +150,14 @@ export function createCommissionTrendScene(
 
   function updateLabels() {
     if (!options) return
-    const scale = buildTrendScale(options.points.map(point => point.value))
     const labels: TrendAxisLabel[] = scale.ticks.map(value => ({
-      kind: 'amount', value, ...project(-plotWidth / 2, scale.position(value), inspectionDepth)
+      kind: 'amount', value, ...project(-plotWidth / 2, scale.position(value), frontDepth)
     }))
     const last = options.points.length - 1
     const intervals = Math.min(last, width < 500 ? 3 : 6)
     for (let tick = 0; tick <= intervals; tick++) {
       const index = intervals ? Math.round(tick * last / intervals) : 0
-      labels.push({ kind: 'date', value: options.points[index].date.slice(5), ...project(xAt(index), -0.45, 0.65) })
+      labels.push({ kind: 'date', value: options.points[index].date.slice(5), ...project(xAt(index), -0.47, frontDepth) })
     }
     onLabels(labels)
   }
@@ -118,10 +165,10 @@ export function createCommissionTrendScene(
   function render(time: number) {
     frame = 0
     if (!active || disposed) return
-    const progress = animate ? Math.min(1, (time - startTime) / 280) : 1
+    const progress = animate ? Math.min(1, (time - startTime) / 360) : 1
     const eased = 1 - (1 - progress) ** 3
-    ribbon.scale.y = eased
-    ribbon.position.y = baseline * (1 - eased)
+    columnsRoot.scale.y = eased
+    columnsRoot.position.y = baseline * (1 - eased)
     renderer.render(scene, camera)
     if (progress < 1) frame = requestAnimationFrame(render)
   }
@@ -150,43 +197,63 @@ export function createCommissionTrendScene(
     disposeContent()
     content = new THREE.Group()
     scene.add(content)
-    ribbon = new THREE.Group()
-    content.add(ribbon)
-    const scale = buildTrendScale(options.points.map(point => point.value))
+    columnsRoot = new THREE.Group()
+    content.add(columnsRoot)
+    scale = buildTrendScale(options.points.map(point => point.value))
     baseline = scale.position(0)
-    const ink = trendPalette(options.metric, options.dark).line
-    const tint = new THREE.Color(ink)
-    const grid = options.dark ? 0x63757a : 0xaebfb9
-    const back = inspectionDepth - 0.9
+    const palette = trendPalette(options.metric, options.dark)
+    const accent = new THREE.Color(palette.line)
+    const bright = accent.clone().lerp(new THREE.Color(0xffffff), options.dark ? 0.42 : 0.28)
+    const side = accent.clone().multiplyScalar(options.dark ? 0.82 : 0.78)
+    const shade = accent.clone().multiplyScalar(options.dark ? 0.55 : 0.62)
+    const grid = options.dark ? 0x77908a : 0x8ba19a
+
     scale.ticks.forEach(value => {
       const y = scale.position(value)
-      line([new THREE.Vector3(-plotWidth / 2, y, inspectionDepth), new THREE.Vector3(plotWidth / 2, y, inspectionDepth)], grid, value === 0 ? 0.5 : 0.22)
+      line([new THREE.Vector3(-plotWidth / 2, y, rearDepth), new THREE.Vector3(plotWidth / 2, y, rearDepth)], grid, value === 0 ? 0.42 : 0.2)
     })
-    samples = options.points.map((point, i) => new THREE.Vector3(xAt(i), scale.position(point.value), inspectionDepth))
-    const vertices: number[] = []
-    const colors: number[] = []
-    const indices: number[] = []
-    // Each sample contributes a baseline, a front crest, and a back crest.
-    samples.forEach(({ x, y }, i) => {
-      vertices.push(x, baseline, inspectionDepth, x, y, inspectionDepth, x, y, back)
-      for (const alpha of [0.03, 0.5, 0.95]) colors.push(tint.r, tint.g, tint.b, alpha)
-      if (i === 0) return
-      const a = (i - 1) * 3
-      indices.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5)
-    })
-    if (samples.length > 1) {
-      const geometry = new THREE.BufferGeometry()
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
-      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
-      geometry.setIndex(indices)
-      ribbon.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })))
-      ribbon.add(line(samples, ink))
-      ribbon.add(line(samples.map(({ x, y }) => new THREE.Vector3(x, y, back)), ink, 0.65))
+
+    const depthSteps = 4
+    for (let step = 0; step <= depthSteps; step += 1) {
+      const z = rearDepth + step / depthSteps * (frontDepth - rearDepth)
+      line([new THREE.Vector3(-plotWidth / 2, baseline, z), new THREE.Vector3(plotWidth / 2, baseline, z)], grid, step === depthSteps ? 0.38 : 0.16)
     }
-    cursor = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 8), new THREE.MeshBasicMaterial({ color: ink, depthTest: false }))
+    for (let step = 0; step <= 4; step += 1) {
+      const x = -plotWidth / 2 + step / 4 * plotWidth
+      line([new THREE.Vector3(x, baseline, rearDepth), new THREE.Vector3(x, baseline, frontDepth)], grid, 0.2)
+    }
+    line([
+      new THREE.Vector3(-plotWidth / 2, baseline, rearDepth),
+      new THREE.Vector3(-plotWidth / 2, scale.position(scale.maximum), rearDepth),
+      new THREE.Vector3(plotWidth / 2, scale.position(scale.maximum), rearDepth),
+      new THREE.Vector3(plotWidth / 2, baseline, rearDepth)
+    ], grid, 0.28)
+
+    const columns = buildTrendColumns(options.points, scale, plotWidth)
+    samples = columns.map(column => new THREE.Vector3(column.x, scale.position(column.value), frontDepth))
+    const materials = [
+      new THREE.MeshStandardMaterial({ color: side, roughness: 0.42, metalness: 0.16 }),
+      new THREE.MeshStandardMaterial({ color: shade, roughness: 0.46, metalness: 0.12 }),
+      new THREE.MeshStandardMaterial({ color: bright, roughness: 0.34, metalness: 0.2 }),
+      new THREE.MeshStandardMaterial({ color: shade, roughness: 0.5, metalness: 0.1 }),
+      new THREE.MeshStandardMaterial({ color: accent, roughness: 0.38, metalness: 0.16 }),
+      new THREE.MeshStandardMaterial({ color: shade, roughness: 0.48, metalness: 0.12 })
+    ]
+    const endpointGeometry = new THREE.SphereGeometry(0.045, 8, 6)
+    const endpointMaterial = new THREE.MeshBasicMaterial({ color: bright })
+    columns.forEach(column => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(column.width, column.height, column.depth), materials)
+      mesh.position.set(column.x, column.centerY, 0)
+      columnsRoot.add(mesh)
+      const endpoint = new THREE.Mesh(endpointGeometry, endpointMaterial)
+      endpoint.position.set(column.x, scale.position(column.value), frontDepth)
+      columnsRoot.add(endpoint)
+    })
+
+    cursor = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), new THREE.MeshBasicMaterial({ color: bright, depthTest: false }))
     cursor.renderOrder = 2
-    ribbon.add(cursor)
-    focus = line([new THREE.Vector3(0, 0, inspectionDepth), new THREE.Vector3(0, 4, inspectionDepth)], ink, 0.4)
+    content.add(cursor)
+    focus = line([new THREE.Vector3(0, 0, frontDepth + 0.02), new THREE.Vector3(0, 4, frontDepth + 0.02)], palette.line, 0.5)
     setFocus(options.selectedDate)
     updateLabels()
   }
@@ -197,12 +264,13 @@ export function createCommissionTrendScene(
     height = nextHeight
     const aspect = width / height
     plotWidth = Math.min(19, Math.max(7, aspect * 5.5))
-    const plotPixels = Math.max(1, width - 68)
-    camera.left = -plotWidth / 2 - 48 * plotWidth / plotPixels
-    camera.right = plotWidth / 2 + 20 * plotWidth / plotPixels
-    camera.top = 2.4
-    camera.bottom = -3.18
+    camera.aspect = aspect
+    const viewHeight = Math.max(5.4, (plotWidth + 2.2) / aspect)
+    const distance = viewHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))
+    camera.position.set(0, target.y + distance * 0.36, distance * 0.93)
+    camera.lookAt(target)
     camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
     renderer.setSize(width, height, false)
     rebuild()
     requestRender()
@@ -224,7 +292,7 @@ export function createCommissionTrendScene(
       if (!rect.width || !rect.height) return null
       pointer.set((clientX - rect.left) / rect.width * 2 - 1, -(clientY - rect.top) / rect.height * 2 + 1)
       raycaster.setFromCamera(pointer, camera)
-      if (!raycaster.ray.intersectPlane(hitPlane, hit) || hit.y < -0.5 || hit.y > 4.7 || Math.abs(hit.x) > plotWidth / 2 + 0.5) return null
+      if (!raycaster.ray.intersectPlane(hitPlane, hit) || hit.y < -0.55 || hit.y > 4.55 || Math.abs(hit.x) > plotWidth / 2 + 0.5) return null
       const index = Math.round((hit.x / plotWidth + 0.5) * (options.points.length - 1))
       return options.points[Math.max(0, Math.min(options.points.length - 1, index))]?.date ?? null
     },

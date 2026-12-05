@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
-import { buildTrendScale, createCommissionTrendScene } from '../commissionTrendScene'
+import { buildTrendColumns, buildTrendScale, createCommissionTrendScene } from '../commissionTrendScene'
 
 const renderer = vi.hoisted(() => ({ render: vi.fn() }))
 vi.mock('three', async importOriginal => ({
@@ -52,6 +52,44 @@ describe('commission trend scale', () => {
     expect(scale.position(Number.NaN)).toBe(0)
     expect(scale.ticks.every(Number.isFinite)).toBe(true)
     expect(buildTrendScale([]).maximum).toBeGreaterThan(0)
+  })
+})
+
+describe('commission trend columns', () => {
+  it('builds proportional 3D columns from the zero baseline for gains and losses', () => {
+    const points = [
+      { date: '2026-12-01', value: -10 },
+      { date: '2026-12-02', value: 0 },
+      { date: '2026-12-03', value: 10 }
+    ]
+    const scale = buildTrendScale(points.map(point => point.value))
+    const columns = buildTrendColumns(points, scale, 8)
+
+    expect(columns.map(column => column.x)).toEqual([-4, 0, 4])
+    expect(columns[0]).toMatchObject({ bottom: 0, top: 2, height: 2 })
+    expect(columns[1].height).toBeGreaterThan(0)
+    expect(columns[1].centerY).toBeGreaterThan(scale.position(0))
+    expect(columns[2]).toMatchObject({ bottom: 2, top: 4, height: 2 })
+    expect(columns.every(column => column.width > 0 && column.depth > 0)).toBe(true)
+  })
+})
+
+describe('commission trend projection', () => {
+  it('uses perspective projection so daily columns have visible depth', () => {
+    let renderFrame: FrameRequestCallback = () => {}
+    vi.stubGlobal('requestAnimationFrame', vi.fn(callback => { renderFrame = callback; return 1 }))
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const canvas = document.createElement('canvas')
+    const points = [{ date: '2026-12-01', value: 25 }, { date: '2026-12-02', value: 50 }]
+    const scene = createCommissionTrendScene(canvas, () => {})
+    try {
+      scene.update({ points, dark: false, metric: 'commission', reducedMotion: true, selectedDate: points[0].date })
+      scene.resize(640, 276)
+      renderFrame(0)
+      expect(renderer.render.mock.lastCall![1]).toBeInstanceOf(THREE.PerspectiveCamera)
+    } finally {
+      scene.dispose()
+    }
   })
 })
 
