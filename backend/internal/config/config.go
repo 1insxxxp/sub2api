@@ -2371,6 +2371,7 @@ func setDefaults() {
 
 	viper.SetDefault("dujiao_login.enabled", false)
 	viper.SetDefault("dujiao_login.shared_secret", "")
+	viper.SetDefault("qq_model_monitor.shared_secret", "")
 
 	// Public group synchronization is disabled when no secret is configured.
 	// Register a zero-valued default so PUBLIC_GROUP_SYNC_SECRET remains

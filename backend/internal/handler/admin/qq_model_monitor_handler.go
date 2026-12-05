@@ -197,7 +197,7 @@ func (h *QQModelMonitorHandler) Models(c *gin.Context) {
 		response.Error(c, http.StatusBadGateway, "failed to load model catalog")
 		return
 	}
-	defer upstreamResp.Body.Close()
+	defer func() { _ = upstreamResp.Body.Close() }()
 	if upstreamResp.StatusCode < http.StatusOK || upstreamResp.StatusCode >= http.StatusMultipleChoices {
 		response.Error(c, http.StatusBadGateway, "failed to load model catalog")
 		return
