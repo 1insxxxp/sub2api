@@ -89,6 +89,15 @@ afterEach(() => {
 })
 
 describe('SubAdminCommissionTrendChart', () => {
+  it('shows sub-cent amounts in the accessible readout and the fallback tooltip', () => {
+    const day = { ...createDays()[0], commission_amount: 0.0000321456 }
+    const wrapper = mountChart({ days: [day] })
+    expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('$0.0000321456')
+    const line = wrapper.getComponent({ name: 'LineChartStub' })
+    const label = line.props('options').plugins.tooltip.callbacks.label
+    expect(label({ dataset: { label: 'Daily' }, parsed: { y: day.commission_amount } })).toBe('Daily: $0.0000321456')
+  })
+
   it('inspects dates without opening details before and after WebGL fallback', async () => {
     vi.stubGlobal('WebGL2RenderingContext', class {})
     const wrapper = mountChart({ days: createDays() })

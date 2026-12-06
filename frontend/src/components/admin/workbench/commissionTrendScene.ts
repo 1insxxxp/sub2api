@@ -13,6 +13,11 @@ export interface TrendAxisLabel {
   y: number
 }
 
+export interface TrendFocusLabel extends TrendPoint {
+  x: number
+  y: number
+}
+
 export interface TrendSceneOptions {
   points: TrendPoint[]
   dark: boolean
@@ -32,6 +37,8 @@ export interface TrendColumn {
   width: number
   depth: number
 }
+
+const columnDepth = 0.55
 
 export function buildTrendScale(values: number[]) {
   const finite = values.filter(Number.isFinite)
@@ -55,7 +62,6 @@ export function buildTrendColumns(points: TrendPoint[], scale: ReturnType<typeof
   const baseline = scale.position(0)
   const slotWidth = points.length > 1 ? plotWidth / (points.length - 1) : plotWidth
   const width = Math.min(0.58, Math.max(0.08, slotWidth * 0.58))
-  const depth = 0.82
 
   return points.map((point, index) => {
     const valueY = scale.position(point.value)
@@ -71,14 +77,15 @@ export function buildTrendColumns(points: TrendPoint[], scale: ReturnType<typeof
       centerY: top === bottom ? baseline + height / 2 : (bottom + top) / 2,
       height,
       width,
-      depth
+      depth: columnDepth
     }
   })
 }
 
 export function createCommissionTrendScene(
   canvas: HTMLCanvasElement,
-  onLabels: (labels: TrendAxisLabel[]) => void
+  onLabels: (labels: TrendAxisLabel[]) => void,
+  onFocus?: (label: TrendFocusLabel | null) => void
 ) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
@@ -88,7 +95,7 @@ export function createCommissionTrendScene(
   const keyLight = new THREE.DirectionalLight(0xffffff, 2.1)
   keyLight.position.set(-5, 8, 9)
   scene.add(keyLight)
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100)
+  const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 100)
   const target = new THREE.Vector3(0, 1.85, 0)
   camera.position.set(0, 6.5, 15)
   camera.lookAt(target)
@@ -107,13 +114,14 @@ export function createCommissionTrendScene(
   let columnsRoot = new THREE.Group()
   let baseline = 0
   let samples: THREE.Vector3[] = []
+  let columnMeshes: THREE.Mesh[] = []
   let cursor: THREE.Mesh | null = null
   let focus: THREE.Line | null = null
   let scale = buildTrendScale([])
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
   const rearDepth = -1.15
-  const frontDepth = 0.65
+  const frontDepth = columnDepth / 2
   const hitPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -frontDepth)
   const hit = new THREE.Vector3()
 
@@ -181,14 +189,16 @@ export function createCommissionTrendScene(
     if (!options) return
     options.selectedDate = date
     const index = options.points.findIndex(point => point.date === date)
+    const sample = samples[index]
     if (cursor) {
-      cursor.visible = index >= 0
-      if (index >= 0) cursor.position.copy(samples[index])
+      cursor.visible = !!sample
+      if (sample) cursor.position.copy(sample)
     }
     if (focus) {
       focus.visible = index >= 0
       focus.position.x = xAt(index)
     }
+    onFocus?.(sample ? { ...options.points[index], ...project(sample.x, sample.y, sample.z) } : null)
     requestRender()
   }
 
@@ -241,19 +251,22 @@ export function createCommissionTrendScene(
     ]
     const endpointGeometry = new THREE.SphereGeometry(0.045, 8, 6)
     const endpointMaterial = new THREE.MeshBasicMaterial({ color: bright })
-    columns.forEach(column => {
+    columnMeshes = columns.map((column, index) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(column.width, column.height, column.depth), materials)
+      mesh.userData.index = index
       mesh.position.set(column.x, column.centerY, 0)
       columnsRoot.add(mesh)
       const endpoint = new THREE.Mesh(endpointGeometry, endpointMaterial)
       endpoint.position.set(column.x, scale.position(column.value), frontDepth)
       columnsRoot.add(endpoint)
+      return mesh
     })
+    columnsRoot.updateMatrixWorld(true)
 
     cursor = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), new THREE.MeshBasicMaterial({ color: bright, depthTest: false }))
     cursor.renderOrder = 2
     content.add(cursor)
-    focus = line([new THREE.Vector3(0, 0, frontDepth + 0.02), new THREE.Vector3(0, 4, frontDepth + 0.02)], palette.line, 0.5)
+    focus = line([new THREE.Vector3(0, 0, frontDepth + 0.02), new THREE.Vector3(0, 4, frontDepth + 0.02)], palette.line, 0.85)
     setFocus(options.selectedDate)
     updateLabels()
   }
@@ -267,7 +280,7 @@ export function createCommissionTrendScene(
     camera.aspect = aspect
     const viewHeight = Math.max(5.4, (plotWidth + 2.2) / aspect)
     const distance = viewHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))
-    camera.position.set(0, target.y + distance * 0.36, distance * 0.93)
+    camera.position.set(0, target.y + distance * 0.24, distance * 0.97)
     camera.lookAt(target)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -292,6 +305,8 @@ export function createCommissionTrendScene(
       if (!rect.width || !rect.height) return null
       pointer.set((clientX - rect.left) / rect.width * 2 - 1, -(clientY - rect.top) / rect.height * 2 + 1)
       raycaster.setFromCamera(pointer, camera)
+      const column = raycaster.intersectObjects(columnMeshes, false)[0]?.object
+      if (column) return options.points[column.userData.index].date
       if (!raycaster.ray.intersectPlane(hitPlane, hit) || hit.y < -0.55 || hit.y > 4.55 || Math.abs(hit.x) > plotWidth / 2 + 0.5) return null
       const index = Math.round((hit.x / plotWidth + 0.5) * (options.points.length - 1))
       return options.points[Math.max(0, Math.min(options.points.length - 1, index))]?.date ?? null

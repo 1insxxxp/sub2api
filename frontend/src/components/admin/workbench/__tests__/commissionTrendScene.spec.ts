@@ -94,6 +94,34 @@ describe('commission trend projection', () => {
 })
 
 describe('commission trend picking', () => {
+  it('anchors the readout to the pickable endpoint of every day and clears stale selections', () => {
+    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1))
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+    const canvas = document.createElement('canvas')
+    const rect = { left: 28, top: 95, width: 304, height: 216 }
+    canvas.getBoundingClientRect = () => rect as DOMRect
+    const points = Array.from({ length: 31 }, (_, index) => ({
+      date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+      value: (index % 3 - 1) * (index + 0.00001)
+    }))
+    const inspect = vi.fn()
+    const scene = createCommissionTrendScene(canvas, () => {}, inspect)
+    try {
+      scene.update({ points, dark: true, metric: 'actual', reducedMotion: true, selectedDate: points[0].date })
+      scene.resize(rect.width, rect.height)
+      for (const point of points) {
+        scene.setFocus(point.date)
+        const anchor = inspect.mock.lastCall?.[0]
+        expect(anchor).toMatchObject(point)
+        expect(scene.pick(rect.left + anchor.x / 100 * rect.width, rect.top + anchor.y / 100 * rect.height)).toBe(point.date)
+      }
+      scene.setFocus('absent')
+      expect(inspect).toHaveBeenLastCalledWith(null)
+    } finally {
+      scene.dispose()
+    }
+  })
+
   it.each([30, 31])('selects the displayed focus line on a narrow %i-day plot', length => {
     let renderFrame: FrameRequestCallback = () => {}
     vi.stubGlobal('requestAnimationFrame', vi.fn(callback => { renderFrame = callback; return 1 }))
