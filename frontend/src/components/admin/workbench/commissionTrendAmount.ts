@@ -2,7 +2,7 @@ const detail = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
   minimumFractionDigits: 2,
-  maximumFractionDigits: 10
+  maximumFractionDigits: 2
 })
 
 export function formatTrendAmount(value: number | null) {

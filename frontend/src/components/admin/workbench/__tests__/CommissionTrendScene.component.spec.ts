@@ -46,12 +46,12 @@ afterEach(() => {
 })
 
 describe('CommissionTrendScene component', () => {
-  it('shows one dated, unabridged readout next to the focused column', async () => {
+  it('shows the date and an amount rounded to cents next to the focused column', async () => {
     wrapper = mount(CommissionTrendScene, { props })
     await flushPromises()
     const focus = createScene.mock.lastCall?.[2]
     expect(focus).toBeTypeOf('function')
-    for (const [value, amount] of [[12345.67891, '$12,345.67891'], [-0.00001, '-$0.00001'], [0, '$0.00']] as const) {
+    for (const [value, amount] of [[12345.67891, '$12,345.68'], [-1.236, '-$1.24'], [0, '$0.00']] as const) {
       focus!({ date: '2026-12-01', value, x: 92, y: 8 })
       await flushPromises()
       const label = wrapper.get('[data-test="commission-column-readout"]')
