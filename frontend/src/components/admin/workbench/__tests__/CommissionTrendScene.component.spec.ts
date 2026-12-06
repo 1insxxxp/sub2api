@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CommissionTrendScene from '../CommissionTrendScene.vue'
+import type { TrendFocusLabel } from '../commissionTrendScene'
 
 const scene = vi.hoisted(() => ({
   resize: vi.fn(),
@@ -10,7 +11,7 @@ const scene = vi.hoisted(() => ({
   setActive: vi.fn(),
   dispose: vi.fn()
 }))
-const createScene = vi.hoisted(() => vi.fn(() => scene))
+const createScene = vi.hoisted(() => vi.fn((_canvas: HTMLCanvasElement, _labels: unknown, _focus: (label: TrendFocusLabel | null) => void) => scene))
 vi.mock('../commissionTrendScene', () => ({ createCommissionTrendScene: createScene }))
 
 const resizeDisconnect = vi.fn()
@@ -45,6 +46,23 @@ afterEach(() => {
 })
 
 describe('CommissionTrendScene component', () => {
+  it('shows one dated, unabridged readout next to the focused column', async () => {
+    wrapper = mount(CommissionTrendScene, { props })
+    await flushPromises()
+    const focus = createScene.mock.lastCall?.[2]
+    expect(focus).toBeTypeOf('function')
+    for (const [value, amount] of [[12345.67891, '$12,345.67891'], [-0.00001, '-$0.00001'], [0, '$0.00']] as const) {
+      focus!({ date: '2026-12-01', value, x: 92, y: 8 })
+      await flushPromises()
+      const label = wrapper.get('[data-test="commission-column-readout"]')
+      expect(label.get('time').text()).toBe('2026-12-01')
+      expect(label.get('strong').text()).toBe(amount)
+    }
+    focus!(null)
+    await flushPromises()
+    expect(wrapper.find('[data-test="commission-column-readout"]').exists()).toBe(false)
+  })
+
   it('updates the scene, pauses outside the viewport and disposes resources', async () => {
     wrapper = mount(CommissionTrendScene, { props })
     await flushPromises()

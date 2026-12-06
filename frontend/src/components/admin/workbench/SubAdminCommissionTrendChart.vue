@@ -53,7 +53,7 @@
     <div v-if="orderedDays.length && !loading" class="commission-trend-footer">
       <div v-if="inspectedDay" :id="readoutId" data-test="commission-trend-readout" class="commission-trend-readout" aria-live="polite" aria-atomic="true">
         <time :datetime="inspectedDay.date">{{ inspectedDay.date }}</time>
-        <strong>{{ formatCurrency(metric === 'actual' ? inspectedDay.actual_cost : inspectedDay.commission_amount) }}</strong>
+        <strong>{{ formatTrendAmount(metric === 'actual' ? inspectedDay.actual_cost : inspectedDay.commission_amount) }}</strong>
       </div>
       <div class="commission-date-controls">
         <button type="button" :aria-label="t('adminWorkbench.commission.previousDay')" :title="t('adminWorkbench.commission.previousDay')" :disabled="inspectedIndex <= 0" @click="moveDate(-1)"><Icon name="chevronLeft" size="sm" /></button>
@@ -81,6 +81,7 @@ import {
 import { Line } from 'vue-chartjs'
 import type { SubAdminCommissionCalendarDay } from '@/api/admin/subAdminCommission'
 import CommissionTrendScene from './CommissionTrendScene.vue'
+import { formatTrendAmount } from './commissionTrendAmount'
 import { trendPalette } from './commissionTrendPalette'
 import Icon from '@/components/icons/Icon.vue'
 
@@ -253,7 +254,7 @@ const chartOptions = computed(() => ({
     tooltip: {
       callbacks: {
         label: (context: TooltipItem<'line'>) =>
-          `${context.dataset.label ?? ''}: ${formatCurrency(context.parsed.y)}`
+          `${context.dataset.label ?? ''}: ${formatTrendAmount(context.parsed.y)}`
       },
       backgroundColor: isDarkMode.value ? '#1f2937' : '#ffffff',
       titleColor: isDarkMode.value ? '#f3f4f6' : '#111827',
@@ -299,7 +300,7 @@ const chartOptions = computed(() => ({
 .trend-heading h3::before { content: ''; width: .45rem; height: .45rem; flex: none; border-radius: 50%; background: var(--trend-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--trend-accent) 12%, transparent); }
 .trend-heading span, .commission-trend-readout time { color: var(--workspace-muted); font: .66rem var(--mono, monospace); }
 .commission-trend-readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; min-width: 0; }
-.commission-trend-readout strong { font: 550 .95rem var(--mono, monospace); color: var(--trend-accent); overflow-wrap: anywhere; }
+.commission-trend-readout strong { font: 650 1rem var(--mono, monospace); color: var(--workspace-ink); overflow-wrap: anywhere; }
 .commission-trend-inspector { border-radius: 4px; }
 .commission-trend-inspector:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
 .commission-daily-chart { position: relative; height: 216px; border: 1px solid var(--monitor-rule); border-radius: 4px; background-color: var(--chart-stage, #f2f6f4); background-image: linear-gradient(var(--chart-grid, rgb(14 90 78 / 5%)) 1px, transparent 1px), linear-gradient(90deg, var(--chart-grid, rgb(14 90 78 / 5%)) 1px, transparent 1px); background-size: 28px 28px; }
