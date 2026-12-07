@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"net/http"
 	"net/url"
@@ -442,12 +443,17 @@ func (resp easyPayQueryResponse) result() *easyPayQueryResult {
 }
 
 // ConfirmNotification checks a verified success notification against the
-// upstream order before it is fulfilled, so crediting follows the gateway's
-// own order state (paid, amount, trade_no). The query is sent to this
+// upstream order before it is fulfilled. The query confirms the paid status
+// and transaction identity; the signed notification amount is checked against
+// the local order during fulfillment because query endpoints may round or
+// report a different amount representation. The query is sent to this
 // instance's own apiBase with its own credentials.
 func (e *EasyPay) ConfirmNotification(ctx context.Context, n *payment.PaymentNotification) error {
 	if n == nil || n.Status != payment.NotificationStatusSuccess {
 		return nil
+	}
+	if !validEasyPayAmount(n.Amount) {
+		return fmt.Errorf("easypay confirm: invalid notified amount: %v", n.Amount)
 	}
 	result, err := e.queryOrder(ctx, n.OrderID)
 	if err != nil {
@@ -456,9 +462,19 @@ func (e *EasyPay) ConfirmNotification(ctx context.Context, n *payment.PaymentNot
 	if result.status != payment.ProviderStatusPaid {
 		return fmt.Errorf("easypay confirm: upstream reports order %s as not paid", n.OrderID)
 	}
-	queriedAmount, err := strconv.ParseFloat(result.money, 64)
-	if err != nil || !validEasyPayAmount(queriedAmount) || !validEasyPayAmount(n.Amount) || math.Abs(queriedAmount-n.Amount) > easypayAmountTolerance {
-		return fmt.Errorf("easypay confirm: amount mismatch: notified %v, upstream %q", n.Amount, result.money)
+	queriedAmount, amountErr := strconv.ParseFloat(result.money, 64)
+	if amountErr != nil || !validEasyPayAmount(queriedAmount) {
+		slog.Warn("[EasyPay] paid order query returned an unusable amount; relying on the signed notification and local order amount check",
+			"outTradeNo", n.OrderID,
+			"notifiedAmount", n.Amount,
+			"queryAmount", result.money,
+		)
+	} else if math.Abs(queriedAmount-n.Amount) > easypayAmountTolerance {
+		slog.Warn("[EasyPay] paid order query amount differs from signed notification; local order amount check remains authoritative",
+			"outTradeNo", n.OrderID,
+			"notifiedAmount", n.Amount,
+			"queryAmount", queriedAmount,
+		)
 	}
 	if result.tradeNo != "" {
 		if n.TradeNo != "" && n.TradeNo != result.tradeNo {
