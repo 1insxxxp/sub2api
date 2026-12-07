@@ -328,6 +328,7 @@ onBeforeUnmount(() => {
               :motion="motion"
               :ambient="ambient"
               :side="dock.side"
+              :launch-down="dock.height < 0.16"
               :pressed="pressed"
               :held="grabbing && !drag"
               :reaction="reaction"

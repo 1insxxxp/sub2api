@@ -63,6 +63,16 @@ describe('SupportYolk ambient gestures', () => {
     expect(getComputedStyle(hand).animation).toBe(getComputedStyle(reference.get('.hand-right').element).animation)
   })
 
+  it.each([
+    ['left', false, '1', '-1'],
+    ['right', true, '-1', '1'],
+  ] as const)('aims the rocket inward from the %s side', (side, launchDown, facing, vertical) => {
+    const view = mount(SupportYolk, { props: { ...base, ambient: 'launch', side, launchDown }, attachTo: document.body })
+    const pose = getComputedStyle(view.element)
+    expect(pose.getPropertyValue('--launch-facing').trim()).toBe(facing)
+    expect(pose.getPropertyValue('--launch-vertical').trim()).toBe(vertical)
+  })
+
   it('keeps the walking gaze pointed in the supplied travel direction throughout a walk', () => {
     const view = mount(SupportYolk, { props: { ...base, motion: 'walking' }, attachTo: document.body })
     const face = getComputedStyle(view.get('.face').element)

@@ -8,6 +8,7 @@ defineProps<{
   held?: boolean
   reaction?: 'wave' | 'wink' | 'nod' | 'tilt'
   ambient?: SupportGesture
+  launchDown?: boolean
   attentive?: boolean
 }>()
 </script>
@@ -18,7 +19,7 @@ defineProps<{
     :class="[
       `mascot-${motion}`, `mascot-${side}`, reaction && `mascot-${reaction}`,
       ambient && !pressed && !held && !attentive && `mascot-ambient-${ambient}`,
-      { 'mascot-pressed': pressed, 'mascot-held': held, 'mascot-attentive': attentive },
+      { 'mascot-pressed': pressed, 'mascot-held': held, 'mascot-attentive': attentive, 'mascot-launch-down': launchDown },
     ]"
     aria-hidden="true"
   >
@@ -302,6 +303,14 @@ defineProps<{
   background: linear-gradient(145deg, #51485c 30%, #b5a3b6 32% 39%, #302a40 42%);
 }
 .mascot-ambient-shades .hand-right { animation: yolk-salute 1200ms 220ms ease-in-out; }
+.mascot-ambient-launch {
+  --launch-facing: 1;
+  --launch-vertical: -1;
+  --launch-x: calc(var(--launch-facing) * min(88px, calc(var(--support-viewport-width, 100vw) * .22)));
+  --launch-y: calc(var(--launch-vertical) * min(32px, calc(var(--support-viewport-height, 100vh) * .08)));
+}
+.mascot-ambient-launch.mascot-right { --launch-facing: -1; }
+.mascot-ambient-launch.mascot-launch-down { --launch-vertical: 1; }
 .mascot-ambient-launch .egg { animation: yolk-launch 2350ms ease-in-out; }
 .mascot-ambient-launch .rocket {
   display: block;
@@ -313,8 +322,7 @@ defineProps<{
   border-radius: 65% 32% 68% 44%;
   background: linear-gradient(155deg, #fff5ee 44%, #f57769 47%, #c84552 90%);
   box-shadow: 0 2px 3px #62374940;
-  transform: rotate(-13deg);
-  animation: yolk-prop 2350ms ease-in-out both;
+  animation: yolk-prop 2350ms ease-in-out both, yolk-rocket-turn 2350ms ease-in-out both;
 }
 .rocket::before { content: ''; position: absolute; left: 6px; bottom: -3px; width: 12px; height: 5px; border-radius: 2px 0 80% 50%; background: #bb4356; }
 .rocket::after { content: ''; position: absolute; right: 9px; top: 2px; width: 6px; height: 6px; border: 1px solid #557294; border-radius: 50%; background: #9ee2ff; }
@@ -360,9 +368,14 @@ defineProps<{
 }
 @keyframes yolk-launch {
   0%, 100% { transform: none; }
-  22% { transform: translateY(1px) rotate(-6deg); }
-  46%, 58% { transform: translateY(-12px) rotate(-9deg); }
-  85% { transform: translateY(1px) rotate(2deg); }
+  15% { transform: translateY(2px) scale(1.02, .96); }
+  47%, 56% { transform: translate(var(--launch-x), var(--launch-y)); }
+  78% { transform: translate(calc(var(--launch-x) * .37), calc(var(--launch-y) * .72)); }
+  92% { transform: translateY(2px) scale(1.03, .94); }
+}
+@keyframes yolk-rocket-turn {
+  0%, 47% { transform: scaleX(var(--launch-facing)) rotate(calc(var(--launch-vertical) * 13deg)); }
+  56%, 100% { transform: scaleX(calc(-1 * var(--launch-facing))) rotate(calc(-13deg * var(--launch-vertical))); }
 }
 @keyframes yolk-flame {
   from { transform: scaleX(.55); }
