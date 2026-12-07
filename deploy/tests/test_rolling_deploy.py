@@ -24,6 +24,55 @@ GATEWAY = """
 
 
 class RollingDeployTest(unittest.TestCase):
+    def test_poolfix_fallback_keeps_all_statuses_on_both_hops(self):
+        config = GATEWAY.replace('404 =', '404 502 503 504 =')
+        switched = deploy.GatewayRoute.parse(config).switch(32950, '02e1826f9')
+        self.assertIn('404 502 503 504 = @sub2api_previous_02e1826f9_assets;', switched)
+        self.assertIn('404 502 503 504 = @previous_assets;', switched)
+        self.assertTrue(switched.endswith(config[config.index('    location @previous_assets'):]))
+
+    def test_discovers_poolfix_container_by_exact_nginx_port(self):
+        names = ['sub2api-poolfix-main-current', 'sub2api-poolfix-direct-current',
+                 'sub2api-poolfix-17', 'unrelated']
+        ports = dict(zip(names, (32901, 32902, 32900, 32888)))
+        def container(name):
+            return {'Id': name, 'NetworkSettings': {'Ports': {deploy.PORT: [
+                {'HostIp': '127.0.0.1', 'HostPort': str(ports[name])},
+            ]}}}
+        with patch.object(deploy, 'inspect', side_effect=container):
+            for role, name in zip(('api', 'direct', 'api', 'direct'), names):
+                self.assertEqual(deploy.active_container(names, ports[name], role)['Id'], name)
+            with self.assertRaisesRegex(deploy.DeployError, 'found 0'):
+                deploy.active_container(names, 32899, 'api')
+
+    def test_clones_networks_with_empty_compose_ipam_placeholders(self):
+        old = {
+            'Config': {},
+            'HostConfig': {'PortBindings': {deploy.PORT: [{'HostPort': '32901'}]}},
+            'NetworkSettings': {'Networks': {
+                'deploy_sub2api-network': {'IPAMConfig': None, 'Links': None,
+                                           'Aliases': None, 'DriverOpts': None},
+                'migration-ingress': {'IPAMConfig': {'IPv4Address': '', 'IPv6Address': ''},
+                                      'Links': None, 'Aliases': [], 'DriverOpts': {}},
+            }},
+        }
+        candidate = deploy.clone_config(old, 'sha256:image', 'a' * 40)
+        self.assertEqual(candidate['NetworkingConfig'], {'EndpointsConfig': {
+            'deploy_sub2api-network': {}, 'migration-ingress': {},
+        }})
+
+    def test_rejects_explicit_custom_network_address(self):
+        old = {
+            'Config': {},
+            'HostConfig': {'PortBindings': {deploy.PORT: [{'HostPort': '32901'}]}},
+            'NetworkSettings': {'Networks': {'migration-ingress': {
+                'IPAMConfig': {'IPv4Address': '172.30.250.6'}, 'Links': None,
+                'Aliases': [], 'DriverOpts': {},
+            }}},
+        }
+        with self.assertRaisesRegex(deploy.DeployError, 'custom Docker network configuration'):
+            deploy.clone_config(old, 'sha256:image', 'a' * 40)
+
     def test_successive_releases_keep_static_fallback(self):
         first = deploy.GatewayRoute.parse(GATEWAY)
         self.assertEqual(first.port, 18484)
@@ -55,15 +104,17 @@ class RollingDeployTest(unittest.TestCase):
         prefix = 'sub2api-api-0.2.26-5e5b6ce95'
         names = [prefix, prefix + '-d34d55', 'unrelated']
         def container(name):
-            port = 18484 if name == prefix else 32772
+            port = {'sub2api-api-0.2.26-5e5b6ce95': 18484,
+                    'sub2api-api-0.2.26-5e5b6ce95-d34d55': 32772,
+                    'unrelated': 32800}[name]
             return {'Id': name, 'NetworkSettings': {'Ports': {deploy.PORT: [
                 {'HostIp': '127.0.0.1', 'HostPort': str(port)},
             ]}}}
 
         with patch.object(deploy, 'inspect', side_effect=container) as inspect:
-            active = deploy.active_container(names, prefix, 32772)
+            active = deploy.active_container(names, 32772, 'api')
         self.assertEqual(active['Id'], names[1])
-        self.assertEqual(inspect.call_count, 2)
+        self.assertEqual(inspect.call_count, len(names))
 
     def test_rolls_back_all_routes_on_failure_and_preserves_symlink(self):
         with tempfile.TemporaryDirectory() as directory:

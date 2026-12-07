@@ -29,7 +29,8 @@ PUBLIC_SETTINGS = '/api/v1/settings/public'
 PROXY = r'(?m)^([ \t]*proxy_pass http://127\.0\.0\.1:)([0-9]+)(;[ \t]*\r?$)'
 ROOT = r'(?ms)^([ \t]+)location / \{\r?\n(.*?)^\1\}'
 ASSET_LOCATION = r'(?ms)^(?P<indent>[ \t]+)location ~\* \^/\(assets/[^\n]+\{\r?\n(?P<body>.*?)^(?P=indent)\}'
-FALLBACK = r'(?m)^([ \t]*error_page 404 = )(@[\w-]+)(;[ \t]*\r?$)'
+FALLBACK = (r'(?m)^[ \t]*error_page[ \t]+(?P<codes>404(?:[ \t]+(?:502|503|504))*)'
+            r'[ \t]+=[ \t]+(?P<target>@[\w-]+);[ \t]*\r?$')
 SCRIPT = rb'<script\b[^>]*\bsrc=["\x27](/assets/[^"\x27]+\.js)["\x27]'
 PORT = '8080/tcp'
 RELEASES = Path('/opt/sub2api-releases')
@@ -58,6 +59,7 @@ class GatewayRoute:
     asset_body: str
     fallback: str
     marker: str
+    fallback_codes: str
 
     @classmethod
     def parse(cls, config):
@@ -68,15 +70,16 @@ class GatewayRoute:
         roots = [match for match in re.finditer(ROOT, config)
                  if any(item[2] == proxy[2] for item in re.finditer(PROXY, match[2]))]
         only(roots, 'active gateway root location')
-        fallback = only(re.finditer(FALLBACK, body), 'asset fallback')[2]
+        rule = only(re.finditer(FALLBACK, body), 'asset fallback')
+        fallback = rule['target']
         marker = only(re.finditer(rf'(?m)^[ \t]*location {re.escape(fallback)} \{{[ \t]*$', config),
                       'existing asset fallback location')[0]
-        return cls(config, port, body, fallback, marker)
+        return cls(config, port, body, fallback, marker, rule['codes'])
 
     def switch(self, new_port, old_rev):
         fallback = f'@sub2api_previous_{old_rev}_assets'
         require(fallback not in self.config, f'asset fallback already exists: {fallback}')
-        asset = re.sub(FALLBACK, lambda match: f'{match[1]}{fallback}{match[3]}', self.asset_body)
+        asset = re.sub(FALLBACK, lambda match: match[0].replace(match['target'], fallback), self.asset_body)
         config = self.config.replace(self.asset_body, replace_port(asset, self.port, new_port), 1)
         config = re.sub(ROOT, lambda match: replace_port(match[0], self.port, new_port), config)
         indent = self.marker[:len(self.marker) - len(self.marker.lstrip())]
@@ -87,7 +90,7 @@ class GatewayRoute:
             '    proxy_set_header Host $host;\n'
             '    proxy_intercept_errors on;\n'
             '    recursive_error_pages on;\n'
-            f'    error_page 404 = {self.fallback};\n'
+            f'    error_page {self.fallback_codes} = {self.fallback};\n'
             '    add_header Cache-Control "public, max-age=2592000, immutable";\n'
             '}\n\n'
         )
@@ -189,8 +192,10 @@ def clone_config(old, image_id, commit):
     require(set(body['HostConfig']['PortBindings']) == {PORT}, 'unexpected additional port bindings')
     body['HostConfig']['PortBindings'] = {PORT: [{'HostIp': '127.0.0.1', 'HostPort': ''}]}
     networks = old['NetworkSettings']['Networks']
-    require(networks and not any(net.get(key) for net in networks.values()
-                                 for key in ('IPAMConfig', 'Links', 'DriverOpts')),
+    require(networks and not any(
+        any((net.get('IPAMConfig') or {}).values())
+        or net.get('Links') or net.get('DriverOpts') or net.get('Aliases')
+        for net in networks.values()),
             'unsupported custom Docker network configuration')
     # The old and new containers coexist. Do not advertise the old instance aliases.
     body['NetworkingConfig'] = {'EndpointsConfig': {key: {} for key in networks}}
@@ -349,11 +354,15 @@ def recover_pending():
     PENDING.unlink()
 
 
-def active_container(names, prefix, port):
-    pattern = re.compile(rf'{re.escape(prefix)}(?:-[0-9a-f]{{6}})?')
-    candidates = (inspect(name) for name in names if pattern.fullmatch(name))
-    return only((candidate for candidate in candidates if published_port(candidate) == port),
-                f'active container matching {prefix} on port {port}')
+def active_container(names, port, role):
+    candidates = []
+    for name in names:
+        candidate = inspect(name)
+        bindings = candidate['NetworkSettings']['Ports'].get(PORT) or []
+        if any(binding['HostIp'] == '127.0.0.1' and int(binding['HostPort']) == port
+               for binding in bindings):
+            candidates.append(candidate)
+    return only(candidates, f'active {role} container on Nginx port {port}')
 
 
 def preflight(args, attempt):
@@ -362,13 +371,13 @@ def preflight(args, attempt):
     for role, filename, host in ROLES:
         path = SITES / filename
         route = GatewayRoute.parse(path.read_text())
-        name = f'sub2api-{role}-{args.old_version}-{args.old_rev}'
-        old = active_container(names, name, route.port)
+        old = active_container(names, route.port, role)
         require(docker_healthy(old), f'{role}: active container is unhealthy')
         require(args.old_rev.encode() in run('docker', 'exec', old['Id'], '/app/sub2api', '-version'),
                 f'{role}: active commit does not match --old-rev')
         local = f'127.0.0.1:{route.port}'
         check_health(local)
+        check_version(local, args.old_version)
         old_asset = asset_path(local)
         candidate = f'sub2api-{role}-{args.version}-{args.commit[:9]}'
         gateways.append(Gateway(role, path, host, route, old, old_asset,
