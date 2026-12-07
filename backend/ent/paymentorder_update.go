@@ -641,6 +641,26 @@ func (_u *PaymentOrderUpdate) ClearCompletedAt() *PaymentOrderUpdate {
 	return _u
 }
 
+// SetFulfillmentStartedAt sets the "fulfillment_started_at" field.
+func (_u *PaymentOrderUpdate) SetFulfillmentStartedAt(v time.Time) *PaymentOrderUpdate {
+	_u.mutation.SetFulfillmentStartedAt(v)
+	return _u
+}
+
+// SetNillableFulfillmentStartedAt sets the "fulfillment_started_at" field if the given value is not nil.
+func (_u *PaymentOrderUpdate) SetNillableFulfillmentStartedAt(v *time.Time) *PaymentOrderUpdate {
+	if v != nil {
+		_u.SetFulfillmentStartedAt(*v)
+	}
+	return _u
+}
+
+// ClearFulfillmentStartedAt clears the value of the "fulfillment_started_at" field.
+func (_u *PaymentOrderUpdate) ClearFulfillmentStartedAt() *PaymentOrderUpdate {
+	_u.mutation.ClearFulfillmentStartedAt()
+	return _u
+}
+
 // SetFailedAt sets the "failed_at" field.
 func (_u *PaymentOrderUpdate) SetFailedAt(v time.Time) *PaymentOrderUpdate {
 	_u.mutation.SetFailedAt(v)
@@ -1042,6 +1062,12 @@ func (_u *PaymentOrderUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if _u.mutation.CompletedAtCleared() {
 		_spec.ClearField(paymentorder.FieldCompletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.FulfillmentStartedAt(); ok {
+		_spec.SetField(paymentorder.FieldFulfillmentStartedAt, field.TypeTime, value)
+	}
+	if _u.mutation.FulfillmentStartedAtCleared() {
+		_spec.ClearField(paymentorder.FieldFulfillmentStartedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.FailedAt(); ok {
 		_spec.SetField(paymentorder.FieldFailedAt, field.TypeTime, value)
@@ -1731,6 +1757,26 @@ func (_u *PaymentOrderUpdateOne) ClearCompletedAt() *PaymentOrderUpdateOne {
 	return _u
 }
 
+// SetFulfillmentStartedAt sets the "fulfillment_started_at" field.
+func (_u *PaymentOrderUpdateOne) SetFulfillmentStartedAt(v time.Time) *PaymentOrderUpdateOne {
+	_u.mutation.SetFulfillmentStartedAt(v)
+	return _u
+}
+
+// SetNillableFulfillmentStartedAt sets the "fulfillment_started_at" field if the given value is not nil.
+func (_u *PaymentOrderUpdateOne) SetNillableFulfillmentStartedAt(v *time.Time) *PaymentOrderUpdateOne {
+	if v != nil {
+		_u.SetFulfillmentStartedAt(*v)
+	}
+	return _u
+}
+
+// ClearFulfillmentStartedAt clears the value of the "fulfillment_started_at" field.
+func (_u *PaymentOrderUpdateOne) ClearFulfillmentStartedAt() *PaymentOrderUpdateOne {
+	_u.mutation.ClearFulfillmentStartedAt()
+	return _u
+}
+
 // SetFailedAt sets the "failed_at" field.
 func (_u *PaymentOrderUpdateOne) SetFailedAt(v time.Time) *PaymentOrderUpdateOne {
 	_u.mutation.SetFailedAt(v)
@@ -2162,6 +2208,12 @@ func (_u *PaymentOrderUpdateOne) sqlSave(ctx context.Context) (_node *PaymentOrd
 	}
 	if _u.mutation.CompletedAtCleared() {
 		_spec.ClearField(paymentorder.FieldCompletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.FulfillmentStartedAt(); ok {
+		_spec.SetField(paymentorder.FieldFulfillmentStartedAt, field.TypeTime, value)
+	}
+	if _u.mutation.FulfillmentStartedAtCleared() {
+		_spec.ClearField(paymentorder.FieldFulfillmentStartedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.FailedAt(); ok {
 		_spec.SetField(paymentorder.FieldFailedAt, field.TypeTime, value)

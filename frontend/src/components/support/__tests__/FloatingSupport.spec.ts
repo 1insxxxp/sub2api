@@ -139,6 +139,7 @@ describe('floating support', () => {
     expect(button.get('.mascot').classes()).not.toContain('mascot-held')
     expect(button.get('.mascot').classes()).toContain('mascot-pressed')
     expect(button.attributes('aria-expanded')).toBe('true')
+    const entrance = button.get('.support-entrance').element
     const firstMascot = button.get('.mascot').element
     await vi.advanceTimersByTimeAsync(600)
     expect(button.classes()).toContain('support-pressed')
@@ -148,6 +149,7 @@ describe('floating support', () => {
     await pointer('pointerup', 320, 500)
     await click()
     expect(button.get('.mascot').element).not.toBe(firstMascot)
+    expect(button.get('.support-entrance').element).toBe(entrance)
     await vi.advanceTimersByTimeAsync(899)
     expect(button.classes()).toContain('support-pressed')
     await vi.advanceTimersByTimeAsync(1)
@@ -314,9 +316,13 @@ describe('floating support', () => {
   })
 
   it.each([
-    ['sing', .70],
-    ['dance', .80],
-    ['play', .99],
+    ['sing', .46],
+    ['dance', .54],
+    ['play', .62],
+    ['shades', .71],
+    ['launch', .79],
+    ['celebrate', .88],
+    ['doze', .96],
   ] as const)('randomly plays %s and stops it as soon as the mascot is approached', async (gesture, choice) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     const randomValues = [0, .5, .99, choice]

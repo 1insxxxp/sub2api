@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { apiClient } from '../client'
 import { fetchQQModelMonitorModels, getQQModelMonitorConfig, getQQModelMonitorStatus, saveQQModelMonitorConfig } from '../admin/qqModelMonitor'
 
-vi.mock('../client', () => ({ apiClient: { get: vi.fn(), put: vi.fn(), post: vi.fn() } }))
+vi.mock('../client', () => ({ apiClient: { get: vi.fn(), put: vi.fn() } }))
 
 describe('QQ model monitor admin API', () => {
-  it('fetches model ids through the admin proxy without persisting the key', async () => {
-    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: { models: ['ais/gemini-4-argon', 'dev/gemini-4-argon'] } })
-    await expect(fetchQQModelMonitorModels('transient-key')).resolves.toEqual(['ais/gemini-4-argon', 'dev/gemini-4-argon'])
-    expect(apiClient.post).toHaveBeenCalledWith('/admin/qq-model-monitor/models', { api_key: 'transient-key' }, { signal: undefined })
+  it('reads catalog models through the authenticated admin client', async () => {
+    const { signal } = new AbortController()
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { models: ['ais/gemini-4-argon', 'dev/gemini-4-argon'] } })
+    await expect(fetchQQModelMonitorModels(signal)).resolves.toEqual(['ais/gemini-4-argon', 'dev/gemini-4-argon'])
+    expect(apiClient.get).toHaveBeenCalledWith('/admin/qq-model-monitor/models', { signal })
   })
 
   it('reads the versioned group configuration', async () => {
@@ -18,12 +19,13 @@ describe('QQ model monitor admin API', () => {
     expect(apiClient.get).toHaveBeenCalledWith('/admin/qq-model-monitor/config', { signal: undefined })
   })
 
-  it('saves only group id, enabled state and normalized model ids', async () => {
-    const update = [{ group_id: 'group-openid', origin: 'qq_official:GroupMessage:group-openid', enabled: true, models: ['ais/gemini-4-argon'] }]
-    const config = { version: 'v4', groups: [{ ...update[0], group_name: '测试群', origin: 'qq:GroupMessage:group-openid' }] }
+  it('sends the loaded version and enrolled group metadata with the update', async () => {
+    const groups = [{ group_id: 'group-openid', group_name: '测试群', origin: 'qq:GroupMessage:group-openid', enabled: true, models: ['ais/gemini-4-argon'] }]
+    const update = { version: 'v3', groups }
+    const config = { version: 'v4', groups }
     vi.mocked(apiClient.put).mockResolvedValueOnce({ data: config })
     await expect(saveQQModelMonitorConfig(update)).resolves.toEqual(config)
-    expect(apiClient.put).toHaveBeenCalledWith('/admin/qq-model-monitor/config', { groups: update }, { signal: undefined })
+    expect(apiClient.put).toHaveBeenCalledWith('/admin/qq-model-monitor/config', update, { signal: undefined })
   })
 
   it('reads bot sync status separately from desired configuration', async () => {

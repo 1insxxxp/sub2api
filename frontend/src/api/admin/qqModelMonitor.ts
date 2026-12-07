@@ -8,13 +8,6 @@ export interface QQModelMonitorGroup {
   models: string[]
 }
 
-export interface QQModelMonitorGroupUpdate {
-  group_id: string
-  origin: string
-  enabled: boolean
-  models: string[]
-}
-
 export interface QQModelMonitorConfig {
   version: string
   groups: QQModelMonitorGroup[]
@@ -38,8 +31,8 @@ export interface QQModelMonitorStatus {
   groups: QQModelMonitorGroupStatus[]
 }
 
-export async function fetchQQModelMonitorModels(apiKey: string, signal?: AbortSignal): Promise<string[]> {
-  const { data } = await apiClient.post<{ models: string[] }>('/admin/qq-model-monitor/models', { api_key: apiKey }, { signal })
+export async function fetchQQModelMonitorModels(signal?: AbortSignal): Promise<string[]> {
+  const { data } = await apiClient.get<{ models: string[] }>('/admin/qq-model-monitor/models', { signal })
   return data.models
 }
 
@@ -48,8 +41,8 @@ export async function getQQModelMonitorConfig(signal?: AbortSignal): Promise<QQM
   return data
 }
 
-export async function saveQQModelMonitorConfig(groups: QQModelMonitorGroupUpdate[], signal?: AbortSignal): Promise<QQModelMonitorConfig> {
-  const { data } = await apiClient.put<QQModelMonitorConfig>('/admin/qq-model-monitor/config', { groups }, { signal })
+export async function saveQQModelMonitorConfig(config: QQModelMonitorConfig, signal?: AbortSignal): Promise<QQModelMonitorConfig> {
+  const { data } = await apiClient.put<QQModelMonitorConfig>('/admin/qq-model-monitor/config', config, { signal })
   return data
 }
 

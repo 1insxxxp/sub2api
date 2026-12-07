@@ -80,6 +80,8 @@ const (
 	FieldPaidAt = "paid_at"
 	// FieldCompletedAt holds the string denoting the completed_at field in the database.
 	FieldCompletedAt = "completed_at"
+	// FieldFulfillmentStartedAt holds the string denoting the fulfillment_started_at field in the database.
+	FieldFulfillmentStartedAt = "fulfillment_started_at"
 	// FieldFailedAt holds the string denoting the failed_at field in the database.
 	FieldFailedAt = "failed_at"
 	// FieldFailedReason holds the string denoting the failed_reason field in the database.
@@ -143,6 +145,7 @@ var Columns = []string{
 	FieldExpiresAt,
 	FieldPaidAt,
 	FieldCompletedAt,
+	FieldFulfillmentStartedAt,
 	FieldFailedAt,
 	FieldFailedReason,
 	FieldClientIP,
@@ -377,6 +380,11 @@ func ByPaidAt(opts ...sql.OrderTermOption) OrderOption {
 // ByCompletedAt orders the results by the completed_at field.
 func ByCompletedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCompletedAt, opts...).ToFunc()
+}
+
+// ByFulfillmentStartedAt orders the results by the fulfillment_started_at field.
+func ByFulfillmentStartedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFulfillmentStartedAt, opts...).ToFunc()
 }
 
 // ByFailedAt orders the results by the failed_at field.

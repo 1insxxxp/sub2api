@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -57,8 +58,8 @@ func (h *QQModelMonitorHandler) admin(c *gin.Context) bool {
 
 func (h *QQModelMonitorHandler) bot(c *gin.Context) bool {
 	c.Header("Cache-Control", "no-store")
-	provided := strings.TrimSpace(strings.TrimPrefix(c.GetHeader("Authorization"), "Bearer "))
-	if h == nil || len(h.secret) < 32 || provided == "" || !constantTimeSecretEqual(h.secret, provided) {
+	provided, bearer := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+	if h == nil || !bearer || len(h.secret) < 32 || provided == "" || !constantTimeSecretEqual(h.secret, provided) {
 		response.Unauthorized(c, "unauthorized")
 		return false
 	}
@@ -87,7 +88,11 @@ func (h *QQModelMonitorHandler) Config(c *gin.Context) {
 }
 
 func decodeQQMonitorBody(c *gin.Context, dst any) bool {
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, qqModelMonitorRequestMaxBytes)
+	return decodeQQMonitorLimitedBody(c, dst, qqModelMonitorRequestMaxBytes)
+}
+
+func decodeQQMonitorLimitedBody(c *gin.Context, dst any, limit int64) bool {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 	decoder := json.NewDecoder(c.Request.Body)
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(dst) != nil {
@@ -107,14 +112,19 @@ func (h *QQModelMonitorHandler) SaveConfig(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Groups []service.QQModelMonitorGroup `json:"groups"`
+		Version string                        `json:"version"`
+		Groups  []service.QQModelMonitorGroup `json:"groups"`
 	}
 	if !decodeQQMonitorBody(c, &req) {
 		return
 	}
-	cfg, err := h.service.SaveConfig(c.Request.Context(), req.Groups)
-	if err != nil {
+	if req.Groups == nil {
 		response.BadRequest(c, "invalid QQ monitor config")
+		return
+	}
+	cfg, err := h.service.SaveConfig(c.Request.Context(), req.Version, req.Groups)
+	if err != nil {
+		qqMonitorWriteError(c, err)
 		return
 	}
 	middleware.SetAuditAction(c, "admin.qq_model_monitor.config.update")
@@ -158,6 +168,62 @@ func (h *QQModelMonitorHandler) BotStatus(c *gin.Context) {
 		return
 	}
 	response.Success(c, gin.H{"saved": true})
+}
+
+func qqMonitorWriteError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, service.ErrQQModelMonitorConflict):
+		response.Error(c, http.StatusConflict, "QQ monitor configuration has changed")
+	case errors.Is(err, service.ErrQQModelMonitorInvalid):
+		response.BadRequest(c, "invalid QQ monitor request")
+	default:
+		response.InternalError(c, "failed to update QQ monitor")
+	}
+}
+
+func (h *QQModelMonitorHandler) BotRegister(c *gin.Context) {
+	if !h.bot(c) {
+		return
+	}
+	var req service.QQModelMonitorRegistration
+	if !decodeQQMonitorBody(c, &req) {
+		return
+	}
+	group, err := h.service.RegisterGroup(c.Request.Context(), req)
+	if err != nil {
+		qqMonitorWriteError(c, err)
+		return
+	}
+	response.Success(c, group)
+}
+
+func (h *QQModelMonitorHandler) BotModels(c *gin.Context) {
+	if !h.bot(c) {
+		return
+	}
+	var req struct {
+		Models []string `json:"models"`
+	}
+	if !decodeQQMonitorLimitedBody(c, &req, qqModelCatalogMaxResponseBytes) {
+		return
+	}
+	if err := h.service.SaveModels(c.Request.Context(), req.Models); err != nil {
+		qqMonitorWriteError(c, err)
+		return
+	}
+	response.Success(c, gin.H{"saved": true})
+}
+
+func (h *QQModelMonitorHandler) SyncedModels(c *gin.Context) {
+	if !h.admin(c) {
+		return
+	}
+	models, err := h.service.GetModels(c.Request.Context())
+	if err != nil {
+		response.InternalError(c, "failed to load QQ monitor models")
+		return
+	}
+	response.Success(c, gin.H{"models": models})
 }
 
 // Models fetches model IDs from the fixed PassionAPI catalog using a caller-provided key.
