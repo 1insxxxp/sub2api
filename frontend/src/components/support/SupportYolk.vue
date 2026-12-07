@@ -83,7 +83,7 @@ defineProps<{
   background: #fff7c5;
   transform: rotate(-24deg);
 }
-.face { position: absolute; inset: 12px 8px auto; display: flex; justify-content: center; gap: 7px; transition: transform 160ms ease-out; }
+.face { position: absolute; inset: 12px 8px auto; display: flex; justify-content: space-between; transition: transform 160ms ease-out; }
 .face i { width: 3px; height: 4px; border-radius: 50%; background: #663b20; animation: yolk-blink 5.2s linear infinite; }
 .face::after {
   content: '';
@@ -108,7 +108,6 @@ defineProps<{
 .mascot-walking .hand-right { animation-direction: alternate-reverse; }
 .mascot-resting .egg { transform: translateY(2px); }
 .mascot-resting .yolk { animation-duration: 6.5s; }
-.mascot-resting .face { inset-inline: 5px; }
 .mascot-resting .feet { opacity: 0; }
 .mascot-attentive:not(.mascot-pressed):not(.mascot-held) .egg { transform: translateY(-.5px) rotate(-2deg); }
 .mascot-attentive:not(.mascot-walking):not(.mascot-pressed):not(.mascot-held) .face { transform: translateX(1px); }
