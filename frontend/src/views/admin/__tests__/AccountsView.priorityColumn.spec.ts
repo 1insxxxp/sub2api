@@ -3,8 +3,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 import AccountsView from '../AccountsView.vue'
 
-const { listAccounts } = vi.hoisted(() => ({
-  listAccounts: vi.fn()
+const { listAccounts, refreshUpstreamAccountBalances } = vi.hoisted(() => ({
+  listAccounts: vi.fn(),
+  refreshUpstreamAccountBalances: vi.fn()
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -12,6 +13,7 @@ vi.mock('@/api/admin', () => ({
     accounts: {
       list: listAccounts,
       listWithEtag: vi.fn(),
+      refreshUpstreamAccountBalances,
       getBatchTodayStats: vi.fn().mockResolvedValue({ stats: {} }),
       getUpstreamBillingProbeSettings: vi.fn().mockResolvedValue({ enabled: true, interval_minutes: 30 }),
       delete: vi.fn(),
@@ -97,6 +99,7 @@ function mountView() {
 describe('admin AccountsView priority column preferences', () => {
   beforeEach(() => {
     localStorage.clear()
+    refreshUpstreamAccountBalances.mockReset().mockResolvedValue({ items: [] })
     listAccounts.mockReset().mockResolvedValue({
       items: [],
       total: 0,

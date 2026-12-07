@@ -26,6 +26,7 @@ import type {
   UpstreamBillingProbeResult,
   UpstreamBillingProbeSettings,
   UpstreamBillingRatesResponse,
+  UpstreamAccountBalanceRefreshResponse,
   OllamaCloudUsageSettings,
   OllamaCloudUsageState,
   GrokMediaEligibilityMode,
@@ -115,6 +116,19 @@ export async function getUpstreamBillingRatesWithEtag(
   const etagHeader = typeof response.headers?.etag === 'string' ? response.headers.etag : null
   if (response.status === 304) return { notModified: true, etag: etagHeader, data: null }
   return { notModified: false, etag: etagHeader, data: response.data }
+}
+
+export async function refreshUpstreamAccountBalances(
+  accountIDs: number[],
+  force = false,
+  options?: { signal?: AbortSignal }
+): Promise<UpstreamAccountBalanceRefreshResponse> {
+  const { data } = await apiClient.post<UpstreamAccountBalanceRefreshResponse>(
+    '/admin/accounts/upstream-balances/refresh',
+    { account_ids: accountIDs, force },
+    { signal: options?.signal }
+  )
+  return data
 }
 
 export async function listWithEtag(
@@ -1187,6 +1201,7 @@ export const accountsAPI = {
   list,
   listWithEtag,
   getUpstreamBillingRatesWithEtag,
+  refreshUpstreamAccountBalances,
   getById,
   create,
   duplicate,

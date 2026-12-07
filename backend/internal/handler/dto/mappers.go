@@ -449,6 +449,18 @@ func redactAccountManagedExtra(extra map[string]any) map[string]any {
 			key == service.OpenCodeGoUsageAutoRefreshExtraKey,
 			key == service.OpenCodeGoUsageSnapshotExtraKey:
 			continue
+		case key == service.UpstreamAccountBalanceExtraKey:
+			if snapshot, ok := value.(map[string]any); ok {
+				copy := make(map[string]any, len(snapshot))
+				for snapshotKey, snapshotValue := range snapshot {
+					if snapshotKey != "identity" {
+						copy[snapshotKey] = snapshotValue
+					}
+				}
+				redacted[key] = copy
+			} else {
+				redacted[key] = value
+			}
 		case service.IsOpenAICodexTicketPrivateExtraKey(key):
 			continue
 		default:

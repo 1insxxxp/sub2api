@@ -20,6 +20,7 @@ enableAutoUnmount(afterEach)
 const {
   listAccounts,
   listWithEtag,
+  refreshUpstreamAccountBalances,
   getBatchTodayStats,
   getAllProxies,
   getAllGroups,
@@ -28,6 +29,7 @@ const {
 } = vi.hoisted(() => ({
   listAccounts: vi.fn(),
   listWithEtag: vi.fn(),
+  refreshUpstreamAccountBalances: vi.fn(),
   getBatchTodayStats: vi.fn(),
   getAllProxies: vi.fn(),
   getAllGroups: vi.fn(),
@@ -41,6 +43,7 @@ vi.mock('@/api/admin', () => ({
       list: listAccounts,
       getById: getAccountDetails,
       listWithEtag,
+      refreshUpstreamAccountBalances,
       getBatchTodayStats,
       getUpstreamBillingProbeSettings,
       delete: vi.fn(),
@@ -119,6 +122,7 @@ const AdminListToolbarStub = {
 function resetApiMocks() {
   listAccounts.mockReset()
   listWithEtag.mockReset()
+  refreshUpstreamAccountBalances.mockReset().mockResolvedValue({ items: [] })
   getBatchTodayStats.mockReset()
   getAllProxies.mockReset()
   getAllGroups.mockReset()

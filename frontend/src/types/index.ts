@@ -1448,6 +1448,30 @@ export interface UpstreamBillingRatesResponse {
   page_size: number
 }
 
+export type UpstreamAccountBalanceStatus = 'ok' | 'failed' | 'unsupported'
+
+export interface UpstreamAccountBalanceSnapshot {
+  status: UpstreamAccountBalanceStatus
+  balance?: number | null
+  unit?: string
+  mode?: string
+  source?: string
+  unlimited?: boolean
+  fetched_at: string
+  http_status?: number
+  error?: string
+}
+
+export interface UpstreamAccountBalanceItem {
+  account_id: number
+  snapshot?: UpstreamAccountBalanceSnapshot
+  error?: string
+}
+
+export interface UpstreamAccountBalanceRefreshResponse {
+  items: UpstreamAccountBalanceItem[]
+}
+
 export type OllamaCloudUsageStatus = 'ok' | 'unauthorized' | 'failed'
 
 export interface OllamaCloudUsageWindow {
@@ -1600,6 +1624,7 @@ export interface Account {
     upstream_billing_group_sync_enabled?: boolean
     upstream_billing_rate_sync_enabled?: boolean
     upstream_billing_probe?: UpstreamBillingProbeSnapshot
+    upstream_account_balance?: UpstreamAccountBalanceSnapshot | null
     codex_reset_credit_snapshot?: {
       available_count?: number
       credits?: { expires_at?: string }[]

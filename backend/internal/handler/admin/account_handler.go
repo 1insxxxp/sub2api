@@ -66,10 +66,21 @@ type AccountHandler struct {
 	tokenCacheInvalidator   service.TokenCacheInvalidator
 	grokImportProber        grokImportProber
 	upstreamBillingProbe    *service.UpstreamBillingProbeService
+	upstreamAccountBalance  upstreamAccountBalanceRefresher
 	ollamaCloudUsage        *service.OllamaCloudUsageService
 	codexTicketSettings     *service.SettingService
 	cfg                     *config.Config
 	opencodeGoUsage         *service.OpenCodeGoUsageService
+}
+
+type upstreamAccountBalanceRefresher interface {
+	RefreshAccounts(ctx context.Context, accountIDs []int64, force bool) ([]service.UpstreamAccountBalanceItem, error)
+}
+
+func (h *AccountHandler) SetUpstreamAccountBalanceService(balance upstreamAccountBalanceRefresher) {
+	if h != nil {
+		h.upstreamAccountBalance = balance
+	}
 }
 
 // SetUpstreamBillingProbeService attaches the optional remote billing probe service.

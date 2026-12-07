@@ -437,6 +437,38 @@
               </span>
             </div>
           </template>
+          <template #header-upstream_balance="{ column }">
+            <div class="flex min-w-max items-center gap-1.5">
+              <span>{{ column.label }}</span>
+              <button
+                type="button"
+                class="inline-flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-primary-600 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-dark-700 dark:hover:text-primary-300"
+                :title="t('admin.accounts.upstreamBalance.refresh')"
+                :aria-label="t('admin.accounts.upstreamBalance.refresh')"
+                :disabled="upstreamBalanceRefreshing || accounts.length === 0"
+                @click.stop="refreshUpstreamAccountBalances(true)"
+              >
+                <Icon name="refresh" size="xs" :class="{ 'animate-spin': upstreamBalanceRefreshing }" />
+              </button>
+            </div>
+          </template>
+          <template #cell-upstream_balance="{ row }">
+            <div class="flex min-w-[6.5rem] flex-col gap-0.5" :title="upstreamBalanceTitle(row)">
+              <span
+                :class="[
+                  'text-sm font-medium tabular-nums',
+                  row.extra?.upstream_account_balance?.status === 'ok'
+                    ? 'text-gray-800 dark:text-gray-100'
+                    : 'text-gray-500 dark:text-gray-400'
+                ]"
+              >
+                {{ upstreamBalanceLabel(row) }}
+              </span>
+              <span class="text-[11px] text-gray-400 dark:text-gray-500">
+                {{ upstreamBalanceUpdatedAt(row) }}
+              </span>
+            </div>
+          </template>
           <template #cell-upstream_billing_rate="{ row }">
             <UpstreamBillingRateCell
               :account="row"
@@ -597,6 +629,7 @@ import Icon from '@/components/icons/Icon.vue'
 import { fetchAllAccountIds } from '@/utils/accountSelection'
 import { buildGrokUsageRefreshKey, buildAccountUsageRefreshKey } from '@/utils/accountUsageRefresh'
 import { formatDateTime, formatRelativeTime } from '@/utils/format'
+import { formatUpstreamAccountBalance } from '@/utils/upstreamAccountBalance'
 import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { sanitizeUrl } from '@/utils/url'
@@ -747,6 +780,9 @@ const upstreamBillingRateETag = ref<string | null>(null)
 const upstreamBillingRateRefreshing = ref(false)
 let upstreamBillingRateAbortController: AbortController | null = null
 useIntervalFn(() => { upstreamBillingNow.value = Date.now() }, 60_000)
+const upstreamBalanceRefreshing = ref(false)
+let upstreamBalanceAbortController: AbortController | null = null
+let upstreamBalanceRequestVersion = 0
 
 // Account tools dropdown
 const showAccountToolsDropdown = ref(false)
@@ -1484,6 +1520,95 @@ const refreshUpstreamBillingRates = async (force = false) => {
 
 useIntervalFn(() => { void refreshUpstreamBillingRates() }, 5 * 60_000, { immediate: false })
 
+let upstreamBalanceRefreshPending = false
+const upstreamBalanceContextKey = () => JSON.stringify({
+  page: pagination.page,
+  pageSize: pagination.page_size,
+  filters: buildUpstreamBillingRateFilters(),
+  ids: accounts.value.map(account => account.id)
+})
+
+const upstreamBalanceLabel = (account: AccountListItem): string => {
+  const snapshot = account.extra?.upstream_account_balance
+  if (upstreamBalanceRefreshing.value && !snapshot) return t('admin.accounts.upstreamBalance.refreshing')
+  return formatUpstreamAccountBalance(snapshot, t)
+}
+
+const upstreamBalanceUpdatedAt = (account: AccountListItem): string => {
+  const fetchedAt = account.extra?.upstream_account_balance?.fetched_at
+  if (!fetchedAt) return ''
+  const timestamp = Date.parse(fetchedAt)
+  if (!Number.isFinite(timestamp)) return ''
+  return t('admin.accounts.upstreamBalance.updatedAt', { value: formatDateTime(new Date(timestamp)) })
+}
+
+const upstreamBalanceTitle = (account: AccountListItem): string => {
+  const snapshot = account.extra?.upstream_account_balance
+  return snapshot?.error || upstreamBalanceLabel(account)
+}
+
+const refreshUpstreamAccountBalances = async (force = false) => {
+  if (hiddenColumns.has('upstream_balance') || accounts.value.length === 0) return
+  if (upstreamBalanceRefreshing.value) {
+    upstreamBalanceRefreshPending = true
+    return
+  }
+  const accountIDs = accounts.value
+    .filter(account => account.type === 'apikey' || account.type === 'upstream')
+    .map(account => account.id)
+  if (accountIDs.length === 0) return
+
+  const requestVersion = ++upstreamBalanceRequestVersion
+  const requestContextKey = upstreamBalanceContextKey()
+  const controller = new AbortController()
+  upstreamBalanceAbortController = controller
+  upstreamBalanceRefreshing.value = true
+  try {
+    const refreshedItems = [] as Awaited<ReturnType<typeof adminAPI.accounts.refreshUpstreamAccountBalances>>['items']
+    for (let index = 0; index < accountIDs.length; index += 50) {
+      const chunk = accountIDs.slice(index, index + 50)
+      const result = await adminAPI.accounts.refreshUpstreamAccountBalances(chunk, force, { signal: controller.signal })
+      refreshedItems.push(...result.items)
+    }
+    if (requestVersion !== upstreamBalanceRequestVersion || requestContextKey !== upstreamBalanceContextKey()) {
+      upstreamBalanceRefreshPending = true
+      return
+    }
+
+    const snapshots = new Map(refreshedItems.map(item => [item.account_id, item.snapshot]))
+    let changed = false
+    const nextAccounts = accounts.value.map(account => {
+      const snapshot = snapshots.get(account.id)
+      if (!snapshot || JSON.stringify(account.extra?.upstream_account_balance) === JSON.stringify(snapshot)) return account
+      changed = true
+      const next = {
+        ...account,
+        extra: { ...(account.extra ?? {}), upstream_account_balance: snapshot }
+      }
+      syncAccountRefs(next)
+      return next
+    })
+    if (changed) {
+      accounts.value = nextAccounts
+      upstreamBillingNow.value = Date.now()
+    }
+  } catch (error) {
+    const refreshError = error as { name?: string; code?: string }
+    if (refreshError.name !== 'AbortError' && refreshError.name !== 'CanceledError' && refreshError.code !== 'ERR_CANCELED') {
+      console.error('Failed to refresh upstream account balances:', error)
+    }
+  } finally {
+    if (upstreamBalanceAbortController === controller) upstreamBalanceAbortController = null
+    upstreamBalanceRefreshing.value = false
+    if (upstreamBalanceRefreshPending) {
+      upstreamBalanceRefreshPending = false
+      setTimeout(() => { void refreshUpstreamAccountBalances() }, 0)
+    }
+  }
+}
+
+useIntervalFn(() => { void refreshUpstreamAccountBalances() }, 10 * 60_000, { immediate: false })
+
 const debouncedReload = () => {
   clearSelection()
   syncAccountListDerivedParams()
@@ -1547,7 +1672,8 @@ watch(loading, (isLoading, wasLoading) => {
   }
 })
 
-watch(accounts, (rows) => {
+watch(() => accounts.value.map((row) => `${row.id}:${row.updated_at ?? ''}`).join('|'), () => {
+  const rows = accounts.value
   const visibleIDs = new Set(rows.map((row) => String(row.id)))
   usageBatchByAccountId.value = Object.fromEntries(
     Object.entries(usageBatchByAccountId.value).filter(([key]) => visibleIDs.has(key))
@@ -1561,6 +1687,9 @@ watch(accounts, (rows) => {
   usageBatchRequestTokenByAccountId.value = Object.fromEntries(
     Object.entries(usageBatchRequestTokenByAccountId.value).filter(([key]) => visibleIDs.has(key))
   )
+  if (rows.length > 0 && !hiddenColumns.has('upstream_balance')) {
+    void refreshUpstreamAccountBalances()
+  }
 })
 
 const isAnyModalOpen = computed(() => {
@@ -2012,6 +2141,7 @@ const allColumns = computed(() => {
     { key: 'scheduler_score', label: t('admin.accounts.columns.schedulerScore'), sortable: false },
     { key: 'rate_multiplier', label: t('admin.accounts.columns.billingRateMultiplier'), sortable: true },
     { key: 'upstream_billing_rate', label: t('admin.accounts.columns.upstreamBillingRate'), sortable: true },
+    { key: 'upstream_balance', label: t('admin.accounts.columns.upstreamBalance'), sortable: false },
     { key: 'last_used_at', label: t('admin.accounts.columns.lastUsed'), sortable: true },
     { key: 'created_at', label: t('admin.accounts.columns.createdAt'), sortable: true },
     { key: 'expires_at', label: t('admin.accounts.columns.expiresAt'), sortable: true },
@@ -2809,6 +2939,8 @@ onMounted(async () => {
 
 onUnmounted(() => {
   upstreamBillingRateAbortController?.abort()
+  upstreamBalanceRequestVersion++
+  upstreamBalanceAbortController?.abort()
   if (usageBatchFlushTimer !== null) {
     clearTimeout(usageBatchFlushTimer)
     usageBatchFlushTimer = null

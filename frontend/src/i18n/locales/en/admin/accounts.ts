@@ -514,6 +514,7 @@ export default {
         priority: 'Priority',
         billingRateMultiplier: 'Billing Rate',
         upstreamBillingRate: 'Upstream Declared Rate',
+        upstreamBalance: 'Upstream Balance',
         weight: 'Weight',
         schedulerScore: 'Scheduler Score',
         status: 'Status',
@@ -627,6 +628,16 @@ export default {
         batchLimit: 'A batch can probe at most 20 accounts',
         batchCompleted: 'Probed {count} account(s)',
         batchPartial: 'Probe partially completed: {success} succeeded, {failed} failed'
+      },
+      upstreamBalance: {
+        refresh: 'Refresh upstream balance',
+        refreshing: 'Checking',
+        notQueried: 'Not checked',
+        unsupported: 'Unsupported',
+        failed: 'Query failed',
+        unlimited: 'Unlimited',
+        upstreamCredit: 'Upstream credit',
+        updatedAt: 'Updated: {value}'
       },
       allPrivacyModes: 'All Privacy States',
       privacyUnset: 'Unset',
