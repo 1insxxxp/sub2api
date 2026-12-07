@@ -315,21 +315,38 @@ describe('floating support', () => {
     random.mockRestore()
   })
 
-  it.each([
-    ['sing', .46],
-    ['dance', .54],
-    ['play', .62],
-    ['shades', .71],
-    ['launch', .79],
-    ['celebrate', .88],
-    ['doze', .96],
-  ] as const)('randomly plays %s and stops it as soon as the mascot is approached', async (gesture, choice) => {
+  it('shows the rocket on the first quiet pause even when the random roll would skip a gesture', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
-    const randomValues = [0, .5, .99, choice]
-    const random = vi.spyOn(Math, 'random').mockImplementation(() => randomValues.shift() ?? .5)
+    const random = vi.spyOn(Math, 'random').mockReturnValue(.99)
     try {
       const { button } = await dockFixture()
-      await vi.advanceTimersByTimeAsync(10000)
+      await vi.advanceTimersByTimeAsync(7000)
+      expect(button.getComponent(SupportYolk).props().ambient).toBe('launch')
+      await button.trigger('pointerenter', { pointerType: 'mouse' })
+      expect(button.getComponent(SupportYolk).props().ambient).toBeUndefined()
+    } finally {
+      random.mockRestore()
+    }
+  })
+
+  it.each([
+    ['sing', .50],
+    ['dance', .59],
+    ['play', .68],
+    ['shades', .77],
+    ['celebrate', .86],
+    ['doze', .95],
+  ] as const)('randomly plays %s and stops it as soon as the mascot is approached', async (gesture, choice) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const random = vi.spyOn(Math, 'random').mockReturnValue(.5)
+    try {
+      const { button } = await dockFixture()
+      await vi.advanceTimersByTimeAsync(7000)
+      await button.trigger('pointerenter', { pointerType: 'mouse' })
+      const randomValues = [0, .5, .99, choice]
+      random.mockImplementation(() => randomValues.shift() ?? .5)
+      await button.trigger('pointerleave')
+      await vi.advanceTimersByTimeAsync(2500)
       expect(button.getComponent(SupportYolk).props().ambient).toBe(gesture)
       await button.trigger('pointerenter', { pointerType: 'mouse' })
       expect(button.getComponent(SupportYolk).props().ambient).toBeUndefined()
@@ -472,7 +489,7 @@ describe('floating support', () => {
     localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x: 1, y: 0.8 }))
     const { view, button } = await dockFixture()
     expect(view.attributes('data-tucked')).toBe('false')
-    await vi.advanceTimersByTimeAsync(7000)
+    await vi.advanceTimersByTimeAsync(9400)
     expect(view.attributes('data-tucked')).toBe('true')
     expect(view.find('[data-test="support-hint"]').exists()).toBe(true)
     await button.trigger('pointerenter', { pointerType: 'mouse' })

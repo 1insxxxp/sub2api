@@ -84,12 +84,14 @@ export function useSupportDock(
     clearTimeout(walkTimer)
     stopGesture()
     if (!canWalk.value || motion.value !== 'resting') return
-    if (Math.random() < .8) {
+    const firstGesture = lastGesture === undefined
+    if (firstGesture || Math.random() < .8) {
       gestureTimer = setTimeout(() => {
         const choices = gestures.filter(item => item !== lastGesture)
-        ambient.value = lastGesture = choices[Math.floor(Math.random() * choices.length)]
+        const next = firstGesture ? 'launch' : choices[Math.floor(Math.random() * choices.length)]
+        ambient.value = lastGesture = next
         gestureTimer = setTimeout(stopGesture, 2400)
-      }, between(1400, 3400))
+      }, firstGesture ? 800 : between(1400, 3400))
     }
     walkTimer = setTimeout(() => {
       const bounds = track.value?.getBoundingClientRect()

@@ -394,7 +394,7 @@ onBeforeUnmount(() => {
 .support-launcher::before { content: ''; position: absolute; inset: 0 calc(0px - var(--edge-right)) 0 calc(0px - var(--edge-left)); }
 .support-entrance { display: block; transform-origin: 50% 82%; }
 @media (prefers-reduced-motion: no-preference) {
-  .support-entrance { animation: support-entrance 520ms ease-out both; }
+  .support-entrance { animation: support-entrance 780ms ease-out 100ms both; }
 }
 @keyframes support-entrance {
   0% { opacity: 0; transform: translateY(-15px) rotate(-8deg) scale(.78); }
