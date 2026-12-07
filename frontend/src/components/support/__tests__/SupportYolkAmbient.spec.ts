@@ -65,4 +65,11 @@ describe('SupportYolk ambient gestures', () => {
     expect(face.transform).toContain('var(--support-walk-direction')
     expect(face.animation || 'none').toBe('none')
   })
+
+  it('keeps the eyes centered at a compact fixed spacing', () => {
+    const view = mount(SupportYolk, { props: base, attachTo: document.body })
+    const face = getComputedStyle(view.get('.face').element)
+    expect(face.justifyContent).toBe('center')
+    expect(face.gap).toBe('7px')
+  })
 })
