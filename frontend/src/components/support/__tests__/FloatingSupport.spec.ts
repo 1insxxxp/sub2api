@@ -228,7 +228,7 @@ describe('floating support', () => {
     const restored = (await render()).view
     expect(restored.attributes('data-side')).toBe('left')
     expect(restored.attributes('style')).toContain('--support-dock-x: 33.33333333333333%')
-    await vi.advanceTimersByTimeAsync(5999)
+    await vi.advanceTimersByTimeAsync(3999)
     expect(view.attributes('data-motion')).toBe('free')
     await vi.advanceTimersByTimeAsync(1)
     expect(view.attributes('data-motion')).toBe('resting')

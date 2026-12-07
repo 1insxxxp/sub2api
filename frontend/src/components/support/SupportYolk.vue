@@ -288,20 +288,65 @@ defineProps<{
 }
 .mascot-ambient-shades .sunglasses {
   display: flex;
-  top: 10px;
-  left: 4px;
+  top: 8px;
+  left: calc(50% - 12px);
   gap: 2px;
+  transform-origin: 50% 50%;
   animation: yolk-shades 2350ms ease-in-out both;
 }
-.sunglasses::before { content: ''; position: absolute; top: 2px; left: 8px; width: 6px; height: 2px; background: #292337; }
-.sunglasses i {
-  z-index: 1;
-  width: 11px;
-  height: 7px;
-  border: 1px solid #292337;
-  border-radius: 2px 2px 4px 4px;
-  background: linear-gradient(145deg, #51485c 30%, #b5a3b6 32% 39%, #302a40 42%);
+.sunglasses::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 9.5px;
+  width: 5px;
+  height: 3px;
+  border-top: 1.5px solid #6a416f;
+  border-radius: 50%;
 }
+.sunglasses i {
+  position: relative;
+  width: 11px;
+  height: 10px;
+  border: 1px solid #63406f;
+  border-radius: 45% 48% 52% 50%;
+  background: linear-gradient(145deg, #d89abb 5%, #9b609b 37%, #523a69 76%);
+  box-shadow: inset 1px 1px 0 #ffe4f580, 0 1px 1px #663b2033;
+}
+.sunglasses i:first-child { transform: rotate(-3deg); }
+.sunglasses i:last-child { transform: rotate(3deg); }
+.sunglasses i::before {
+  content: '✦';
+  position: absolute;
+  top: -1px;
+  left: 2px;
+  color: #fff3ff;
+  font-size: 4px;
+  line-height: 1;
+  opacity: .9;
+}
+.sunglasses i::after {
+  content: '';
+  position: absolute;
+  top: 1.5px;
+  left: 1.5px;
+  width: 3px;
+  height: 2px;
+  border-radius: 50%;
+  background: #ffeaf8;
+  transform: rotate(-28deg) scale(.9);
+}
+.mascot-ambient-shades .face::after {
+  top: 7px;
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 3px;
+  border: 0;
+  border-radius: 35% 35% 50% 50% / 25% 25% 90% 90%;
+  background: #8b4633;
+  box-shadow: -8px 0 0 #f58a647d, 8px 0 0 #f58a647d;
+}
+.mascot-ambient-shades .yolk { animation: yolk-shades-cute 2350ms ease-in-out both, yolk-breathe 5.2s ease-in-out infinite; }
 .mascot-ambient-shades .hand-right { animation: yolk-salute 1200ms 220ms ease-in-out; }
 .mascot-ambient-launch {
   --launch-facing: 1;
@@ -365,6 +410,12 @@ defineProps<{
 @keyframes yolk-shades {
   0%, 100% { opacity: 0; transform: translateY(-4px); }
   15%, 85% { opacity: 1; transform: none; }
+}
+@keyframes yolk-shades-cute {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  15% { transform: rotate(-2deg) scale(1.02); }
+  30%, 78% { transform: rotate(-4deg) scale(1.035); }
+  88% { transform: rotate(1deg) scale(1.01); }
 }
 @keyframes yolk-launch {
   0%, 100% { transform: none; }
