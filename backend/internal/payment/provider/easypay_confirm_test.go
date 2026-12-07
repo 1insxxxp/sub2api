@@ -56,12 +56,13 @@ func TestEasyPayConfirmNotification(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name        string
-		body        string
-		status      int
-		notifyTrade string
-		wantErr     string
-		wantTradeNo string
+		name         string
+		body         string
+		status       int
+		notifyTrade  string
+		notifyAmount float64
+		wantErr      string
+		wantTradeNo  string
 	}{
 		{
 			name:        "paid with matching amount and trade_no",
@@ -87,16 +88,17 @@ func TestEasyPayConfirmNotification(t *testing.T) {
 			wantErr:     "订单号不存在",
 		},
 		{
-			name:        "amount mismatch",
-			body:        `{"code":1,"trade_no":"2026101600001","money":"0.01","status":1}`,
-			notifyTrade: "2026101600001",
-			wantErr:     "amount mismatch",
+			name:         "one-cent query amount difference does not reject signed notification",
+			body:         `{"code":1,"trade_no":"2026101600001","money":"18.01","status":1}`,
+			notifyTrade:  "2026101600001",
+			notifyAmount: 18,
+			wantTradeNo:  "2026101600001",
 		},
 		{
-			name:        "missing upstream amount",
+			name:        "missing query amount does not reject signed notification",
 			body:        `{"code":1,"trade_no":"2026101600001","status":1}`,
 			notifyTrade: "2026101600001",
-			wantErr:     "amount mismatch",
+			wantTradeNo: "2026101600001",
 		},
 		{
 			name:        "trade_no conflict",
@@ -135,6 +137,9 @@ func TestEasyPayConfirmNotification(t *testing.T) {
 			provider, calls := newConfirmTestEasyPay(t, tt.body, status)
 			n := confirmTestNotification()
 			n.TradeNo = tt.notifyTrade
+			if tt.notifyAmount != 0 {
+				n.Amount = tt.notifyAmount
+			}
 			err := provider.ConfirmNotification(context.Background(), n)
 			if calls.Load() != 1 {
 				t.Fatalf("upstream query calls = %d, want 1", calls.Load())
@@ -151,30 +156,22 @@ func TestEasyPayConfirmNotification(t *testing.T) {
 			if n.TradeNo != tt.wantTradeNo {
 				t.Fatalf("trade_no = %q, want %q", n.TradeNo, tt.wantTradeNo)
 			}
+			if tt.notifyAmount != 0 && n.Amount != tt.notifyAmount {
+				t.Fatalf("notification amount = %v, want signed amount %v", n.Amount, tt.notifyAmount)
+			}
 		})
 	}
 }
 
-func TestEasyPayConfirmRejectsInvalidAmounts(t *testing.T) {
+func TestEasyPayConfirmDoesNotRejectPaidNotificationForInvalidQueryAmount(t *testing.T) {
 	t.Parallel()
-	for _, tt := range []struct {
-		money  string
-		amount float64
-	}{
-		{"NaN", 10},
-		{"+Inf", math.Inf(1)},
-		{"-Inf", math.Inf(-1)},
-		{"0", 0},
-		{"-1", -1},
-	} {
-		t.Run(tt.money, func(t *testing.T) {
+	for _, money := range []string{"NaN", "+Inf", "-Inf", "0", "-1", "not-a-number"} {
+		t.Run(money, func(t *testing.T) {
 			t.Parallel()
-			body := fmt.Sprintf(`{"code":1,"money":%q,"status":1}`, tt.money)
+			body := fmt.Sprintf(`{"code":1,"money":%q,"status":1}`, money)
 			provider, _ := newConfirmTestEasyPay(t, body, http.StatusOK)
-			n := confirmTestNotification()
-			n.Amount = tt.amount
-			if err := provider.ConfirmNotification(context.Background(), n); err == nil {
-				t.Fatalf("ConfirmNotification accepted invalid upstream amount %q", tt.money)
+			if err := provider.ConfirmNotification(context.Background(), confirmTestNotification()); err != nil {
+				t.Fatalf("ConfirmNotification rejected signed paid notification for query amount %q: %v", money, err)
 			}
 		})
 	}
