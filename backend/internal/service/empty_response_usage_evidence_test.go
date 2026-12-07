@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestEmptyResponseClaimAllowsLowOutputWithoutProvenance(t *testing.T) {
+func TestEmptyResponseClaimAllowsZeroAcrossEvidenceTypes(t *testing.T) {
 	now := time.Now()
 	group := Group{EmptyResponseCompensationEnabled: true}
 	base := UsageLog{ActualCost: 1, CreatedAt: now.Add(-time.Minute)}
@@ -30,6 +30,12 @@ func TestEmptyResponseClaimAllowsLowOutputWithoutProvenance(t *testing.T) {
 			decision := EvaluateEmptyResponseClaim(now, usage, tc.outcome, group, 0)
 			require.Equal(t, EmptyResponseClaimApproved, decision.Status)
 			require.Equal(t, EmptyResponseReasonLowOutput, decision.ReasonCode)
+			if tc.source == UsageTokenSourceUnreported {
+				usage.OutputTokens = 1
+				decision = EvaluateEmptyResponseClaim(now, usage, tc.outcome, group, 0)
+				require.Equal(t, EmptyResponseClaimManualReview, decision.Status)
+				require.Equal(t, EmptyResponseReasonMissingEvidence, decision.ReasonCode)
+			}
 		})
 	}
 }

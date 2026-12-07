@@ -334,6 +334,30 @@ func TestModelStatusReturnsStaleSnapshotWhenRefreshFails(t *testing.T) {
 	require.Len(t, report.Groups, 1)
 }
 
+func TestModelStatusReturnsStaleSnapshotWhileRefreshingInBackground(t *testing.T) {
+	groups, accounts := modelStatusFixtures()
+	block := make(chan struct{})
+	release := sync.OnceFunc(func() { close(block) })
+	t.Cleanup(release)
+	repo := &modelStatusRepoStub{block: block}
+	svc := NewModelStatusService(repo, groups, accounts, nil)
+	svc.cached = &ModelStatusReport{Groups: []ModelStatusGroup{{
+		ID: 1, Name: "Public A", Platform: PlatformOpenAI,
+		Models: []ModelStatusModel{{Name: "shared", Platform: PlatformOpenAI, Metrics: ModelStatusMetrics{Total: 3, Success: 3}}},
+	}}}
+	svc.cachedAt = time.Now().Add(-modelStatusCacheTTL - time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	report, err := svc.Report(ctx)
+	require.NoError(t, err)
+	require.NoError(t, ctx.Err())
+	require.Len(t, report.Groups, 1)
+	require.EqualValues(t, 3, report.Groups[0].Models[0].Metrics.Success)
+	require.Eventually(t, func() bool { return repo.calls.Load() == 1 }, time.Second, time.Millisecond)
+	release()
+	require.Eventually(t, func() bool { return svc.loadCached() != nil }, time.Second, time.Millisecond)
+}
+
 func TestModelStatusSummaryWeightsLatencyBySamples(t *testing.T) {
 	groups, accounts := modelStatusFixtures()
 	repo := &modelStatusRepoStub{rows: []ModelStatusAggregate{
