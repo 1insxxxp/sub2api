@@ -11,6 +11,7 @@
           </h1>
         </div>
         <div v-if="!captureMode" class="status-header-actions">
+          <a v-if="standalone" class="status-home-link" href="https://api.passionapi.com/">Passion API</a>
           <span class="refresh-countdown" data-testid="refresh-countdown" aria-live="polite" aria-atomic="true">
             {{ loading ? t('modelStatus.refreshing') : t('modelStatus.autoRefreshIn', { seconds: refreshCountdown }) }}
           </span>
@@ -28,8 +29,7 @@
         </div>
         </header>
 
-        <template v-if="report">
-          <div v-if="!captureMode" class="status-filters" :class="{ 'group-context-active': showGroupContext }">
+        <div v-if="report && !captureMode" class="status-filters" :class="{ 'group-context-active': showGroupContext }">
             <label v-if="!captureMode" class="model-search"><Icon name="search" size="sm" aria-hidden="true" /><input v-model="modelSearch" type="text" role="searchbox" inputmode="search" :placeholder="t('modelStatus.searchPlaceholder')" :aria-label="t('modelStatus.searchPlaceholder')" data-testid="model-search" /><button v-if="modelSearch" type="button" class="model-search-clear" :aria-label="t('modelStatus.clearSearch')" @click="modelSearch = ''"><Icon name="x" size="sm" /></button></label>
             <Select v-model="groupFilter" class="group-filter" :options="groupOptions" :aria-label="t('modelStatus.group')" mobile-sheet>
               <template #selected>
@@ -42,25 +42,6 @@
               <span class="group-context-name">{{ activeGroup.name }}</span>
             </div>
             <span class="model-count">{{ t('modelStatus.modelCount', { count: filteredModelCount }) }}</span>
-          </div>
-          <span v-if="report" class="model-count">{{ t('modelStatus.modelCount', { count: filteredModelCount }) }}</span>
-          <div class="status-toolbar-actions">
-            <span class="refresh-countdown" data-testid="refresh-countdown" aria-live="polite" aria-atomic="true">
-              {{ loading ? t('modelStatus.refreshing') : t('modelStatus.autoRefreshIn', { seconds: refreshCountdown }) }}
-            </span>
-            <a v-if="standalone" class="status-home-link" href="https://api.passionapi.com/">Passion API</a>
-            <button
-              class="btn btn-secondary btn-icon refresh-button"
-              type="button"
-              data-testid="refresh"
-              :disabled="loading"
-              :title="t('common.refresh')"
-              :aria-label="t('common.refresh')"
-              @click="refreshAll"
-            >
-              <Icon name="refresh" size="md" :class="{ 'animate-spin': loading }" />
-            </button>
-          </div>
         </div>
         <div v-if="customGroupsLoadFailed" data-testid="custom-group-load-warning" role="status" class="status-notice status-notice-warning custom-group-load-warning">
           <Icon name="exclamationTriangle" size="sm" class="shrink-0" />
@@ -134,6 +115,7 @@
                   :data-outcome="bucketOutcome(bucket) === 'unknown' || bucket.total <= 0 ? undefined : bucketOutcome(bucket)"
                   :aria-expanded="bucketAnchorKey === bucketKey(`${group.id}:${model.platform}:${model.name}`, bucket)"
                   :aria-label="bucketLabel(bucket)"
+                  :title="bucketLabel(bucket)"
                   @pointerenter="$event.pointerType === 'mouse' && showBucket($event, bucket, `${group.id}:${model.platform}:${model.name}`)"
                   @pointerleave="$event.pointerType === 'mouse' && closeBucket()"
                   @pointerup="$event.isPrimary && $event.pointerType !== 'mouse' && showBucket($event, bucket, `${group.id}:${model.platform}:${model.name}`)"
@@ -426,22 +408,32 @@ function formatCount(value: number): string {
 }
 
 function formatRate(value: number | null): string {
-  return value === null ? '100%' : `${new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(value)}%`
+  return value === null ? '-' : `${new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(value)}%`
 }
 
-// The API metrics are the rolling 24-hour aggregate. Buckets are only the
-// visual timeline and must not replace the card's overall success rate with
-// the most recent (potentially very small) 30-minute sample.
 function modelMetricsForDisplay(model: ModelStatusModel): ModelStatusMetrics {
+	const latest = model.buckets?.at(-1)
+	if (!latest) return model.metrics
+	const observed = latest.success + latest.failure
   return model.metrics
+		? {
+			...model.metrics,
+			total: latest.total,
+			success: latest.success,
+			failure: latest.failure,
+			empty: latest.empty,
+			unknown: latest.unknown,
+			success_rate: observed > 0 ? (latest.success / observed) * 100 : null,
+		}
+		: model.metrics
 }
 
 function modelHealthForDisplay(model: ModelStatusModel): ModelStatusHealth {
   const metrics = modelMetricsForDisplay(model)
-  if (metrics.total === 0) return 'no_data'
-  if (!model.buckets?.length) return model.status
+	if (!model.buckets?.length) return model.status
+	if (metrics.total === 0) return 'no_data'
   const knownTotal = observedOutcomeTotal(metrics)
-  if (knownTotal === 0) return 'unknown'
+	if (knownTotal === 0) return 'unknown'
   // Match the backend health thresholds using the same bucket as the card metrics.
   if (knownTotal < 5 || metrics.success_rate === null) return 'insufficient_data'
   if (metrics.success_rate >= 99) return 'healthy'
@@ -474,12 +466,9 @@ function modelBuckets(model: ModelStatusModel): ModelStatusBucket[] {
 }
 
 function bucketOutcome(bucket: ModelStatusBucket): ModelStatusBucketOutcome {
-  // An empty interval means no evidence of an outage. Keep the default
-  // presentation healthy while reserving amber for observed but unrated data.
-  if (bucket.total <= 0) return 'success'
-  const knownTotal = bucket.success + bucket.failure + bucket.empty
-  if (knownTotal <= 0) return 'unknown'
-  if (bucket.success === 0 && bucket.failure === 0 && bucket.empty > 0) return 'empty'
+	if (bucket.total <= 0) return 'no-data'
+	const knownTotal = observedOutcomeTotal(bucket)
+	if (knownTotal <= 0) return bucket.empty > 0 ? 'empty' : 'unknown'
   const successRate = bucket.success / knownTotal
   if (successRate > 0.8) return 'success'
   if (successRate >= 0.5) return 'degraded'
@@ -714,7 +703,6 @@ onBeforeUnmount(() => {
   customGroupsRequest?.abort()
   loadMoreObserver?.disconnect()
   if (loadMoreTimer) clearTimeout(loadMoreTimer)
-  if (pressedBucketTimer) clearTimeout(pressedBucketTimer)
   clearInterval(timer)
   clearInterval(refreshCountdownTimer)
   document.removeEventListener('visibilitychange', handleVisibilityChange)

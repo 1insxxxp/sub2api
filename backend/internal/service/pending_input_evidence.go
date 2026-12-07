@@ -95,7 +95,7 @@ func (s *GatewayService) forwardPendingEvidence(ctx context.Context, input *Reco
 		}
 	}
 	if s.billingService != nil && (e.measuredTotals() || e.CacheStorageTokenHours > 0) {
-		model := s.recordUsageBillingModel(ctx, input.APIKey, r, input.ChannelUsageFields)
+		model := s.recordUsageBillingModel(ctx, input.APIKey, input.Account, r, input.ChannelUsageFields)
 		if storage := s.cacheStorageCost(r, model); ValidateUsageBillingActualCost(storage) == nil {
 			e.CacheStorageCost = storage
 		}

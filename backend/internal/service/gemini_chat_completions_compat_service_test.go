@@ -29,7 +29,7 @@ func TestGeminiChatNonStreamingPromptFeedbackIsClientError(t *testing.T) {
 		Header: make(http.Header),
 	}
 
-	_, err := service.handleChatCompletionsNonStreamingResponseFromGemini(ctx, resp, "gemini-3.7-flash", false)
+	_, err := service.handleOpenAINonStreamingResponseFromGemini(t.Context(), ctx, resp, "gemini-3.7-flash", false, geminiOpenAIForwardOptions{protocol: geminiOpenAIProtocolChatCompletions})
 	require.Error(t, err)
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 	require.Contains(t, recorder.Body.String(), `"type":"content_filter"`)

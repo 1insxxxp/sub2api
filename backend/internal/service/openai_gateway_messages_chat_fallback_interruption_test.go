@@ -35,7 +35,7 @@ func TestStreamChatCompletionsAsAnthropic_ContextInterruptionPreservesPartialUsa
 			}
 			continuationCalls := 0
 			policy := domain.AntiTruncationPolicy{Enabled: true, MaxRounds: 1, MaxDurationSeconds: 30}
-			result, err := (&OpenAIGatewayService{}).streamChatCompletionsAsAnthropic(c, resp, "alias", "billing", "upstream", nil, nil, time.Now(), policy, func(string, int) (*http.Response, error) {
+			result, err := (&OpenAIGatewayService{}).streamChatCompletionsAsAnthropic(c, resp, rawChatCompletionsTestAccount(), "alias", "billing", "upstream", nil, nil, time.Now(), policy, func(string, int) (*http.Response, error) {
 				continuationCalls++
 				return nil, nil
 			})

@@ -17,6 +17,7 @@ const brands: Record<AvailableChannelBrand['key'], AvailableChannelBrand> = {
   deepseek: { key: 'deepseek', label: 'DeepSeek', platform: 'deepseek' },
   minimax: { key: 'minimax', label: 'MiniMax', platform: 'minimax' },
   opencode_go: { key: 'opencode_go', label: 'OpenCode', platform: 'opencode_go' },
+  ollama_cloud: { key: 'ollama_cloud', label: 'Ollama Cloud', platform: 'ollama_cloud' },
   composite: { key: 'composite', label: 'Composite', platform: 'composite' },
   typesafe: { key: 'typesafe', label: 'TypeSafe / Jev', platform: 'typesafe' },
   command_code: { key: 'command_code', label: 'Command Code', platform: 'command_code' },
@@ -38,6 +39,7 @@ export function resolveAvailableChannelBrand(platform: string): AvailableChannel
   if (value.includes('deepseek')) return brands.deepseek
   if (value.includes('minimax')) return brands.minimax
   if (value.includes('opencode')) return brands.opencode_go
+  if (value === 'ollama_cloud') return brands.ollama_cloud
   if (value.includes('typesafe')) return brands.typesafe
   if (value.includes('composite')) return brands.composite
   return brands.generic

@@ -164,7 +164,7 @@
             </span>
             <div
               data-mobile-column-value
-              class="min-w-0 max-w-full flex-1 break-words text-right text-sm text-gray-900 [overflow-wrap:anywhere] dark:text-gray-100"
+              class="min-w-0 max-w-full flex-1 text-right text-sm text-gray-900 [overflow-wrap:anywhere] dark:text-gray-100"
             >
               <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]" :expanded="actionsExpanded" :mobile="true">
                 {{ column.formatter ? column.formatter(row[column.key], row) : row[column.key] }}

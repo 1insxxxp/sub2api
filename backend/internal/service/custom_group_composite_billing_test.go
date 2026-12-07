@@ -78,7 +78,7 @@ func TestCustomGroupCompositeBillingModelPrecedence(t *testing.T) {
 			require.Equal(t, tt.want, primary[0])
 			require.Equal(t, tt.want == "flash-per-call", fixed)
 			fields := mapping.ToUsageFields("my-flash", "gemini-2.5-flash")
-			model := svc.recordUsageBillingModel(ctx, key, &ForwardResult{Model: "gemini-2.5-flash", UpstreamModel: "gemini-2.5-flash"}, fields)
+			model := svc.recordUsageBillingModel(ctx, key, nil, &ForwardResult{Model: "gemini-2.5-flash", UpstreamModel: "gemini-2.5-flash"}, fields)
 			require.Equal(t, tt.want, model)
 			candidates := openai.openAIRecordUsageBillingModels(ctx, &OpenAIRecordUsageInput{
 				APIKey: key, Account: &Account{Platform: PlatformOpenAI}, ChannelUsageFields: fields,

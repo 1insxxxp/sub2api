@@ -47,7 +47,7 @@ func TestGeminiCompatNonStreamingResponseOutcomeRecognizesPureEmptyCompletion(t 
 	resp := &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}
 	svc := &GeminiMessagesCompatService{cfg: &config.Config{}}
 
-	usage, err := svc.handleNonStreamingResponse(c, resp, "model")
+	usage, err := svc.handleNonStreamingResponse(c, resp, "model", false)
 	require.NoError(t, err)
 	require.NotNil(t, usage)
 	outcome := collector.Snapshot()

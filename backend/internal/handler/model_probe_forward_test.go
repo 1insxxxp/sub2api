@@ -312,6 +312,7 @@ func TestModelProbeForwardUsesProductionEndpointAndSingleAccountMapping(t *testi
 		{"gemini_native", service.PlatformGemini, "gemini-2.5-flash", service.CompositeRouteEndpointAny, "/v1beta/models/gemini-2.5-flash:streamGenerateContent", false},
 		{"gemini_messages", service.PlatformGemini, "gemini-2.5-flash", service.CompositeRouteEndpointMessages, "/v1beta/models/gemini-2.5-flash:streamGenerateContent", false},
 		{"gemini_chat", service.PlatformGemini, "gemini-2.5-flash", service.CompositeRouteEndpointChatCompletions, "/v1beta/models/gemini-2.5-flash:streamGenerateContent", false},
+		{"gemini_responses", service.PlatformGemini, "gemini-2.5-flash", service.CompositeRouteEndpointResponses, "/v1beta/models/gemini-2.5-flash:streamGenerateContent", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			u := &modelProbeForwardHTTP{respond: func(*http.Request) (*http.Response, error) {

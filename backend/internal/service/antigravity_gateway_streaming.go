@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/antigravity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/gin-gonic/gin"
@@ -1076,8 +1077,27 @@ func (s *AntigravityGatewayService) handleClaudeStreamToNonStreaming(c *gin.Cont
 }
 
 // handleClaudeStreamingResponse 处理 Claude 流式响应（Gemini SSE → Claude SSE 转换）
-func (s *AntigravityGatewayService) handleClaudeStreamingResponse(c *gin.Context, resp *http.Response, startTime time.Time, originalModel string, accountIDs ...int64) (result *antigravityStreamResult, err error) {
-	outcomeCollector := NewResponseOutcomeCollector(http.StatusOK, resp.StatusCode)
+func (s *AntigravityGatewayService) handleClaudeStreamingResponse(c *gin.Context, resp *http.Response, startTime time.Time, originalModel string, accountIDs ...int64) (*antigravityStreamResult, error) {
+	processor := antigravity.NewStreamingProcessor(originalModel)
+	var accountID int64
+	if len(accountIDs) > 0 {
+		accountID = accountIDs[0]
+	}
+	setupClaudeMaxStreamingHook(c, processor, originalModel, accountID)
+	var cfg *config.Config
+	if s.settingService != nil {
+		cfg = s.settingService.cfg
+	}
+	return streamGeminiSSEAsClaude(c, resp, startTime, cfg, processor, NewResponseOutcomeCollector(http.StatusOK, resp.StatusCode), nil, false, func(raw []byte) {
+		observer := upstreamResponseModelObserverFromContext(c)
+		if observer == nil {
+			observer = beginUpstreamResponseModelObservation(c)
+		}
+		observer.ObserveGemini(raw)
+	})
+}
+
+func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time.Time, cfg *config.Config, processor *antigravity.StreamingProcessor, outcomeCollector *ResponseOutcomeCollector, guard *modelFirstOutputGuard, requireTerminal bool, observe func([]byte)) (result *antigravityStreamResult, err error) {
 	defer func() {
 		if result == nil {
 			return
@@ -1100,22 +1120,17 @@ func (s *AntigravityGatewayService) handleClaudeStreamingResponse(c *gin.Context
 		return nil, errors.New("streaming not supported")
 	}
 
-	processor := antigravity.NewStreamingProcessor(originalModel)
-	accountID := int64(0)
-	if len(accountIDs) > 0 {
-		accountID = accountIDs[0]
-	}
-	setupClaudeMaxStreamingHook(c, processor, originalModel, accountID)
+	var pendingStart []byte
 	var firstTokenMs *int
 	// 使用 Scanner 并限制单行大小，避免 ReadString 无上限导致 OOM
 	scanner := bufio.NewScanner(resp.Body)
 	maxLineSize := defaultMaxLineSize
-	if s.settingService.cfg != nil && s.settingService.cfg.Gateway.MaxLineSize > 0 {
-		maxLineSize = s.settingService.cfg.Gateway.MaxLineSize
+	if cfg != nil && cfg.Gateway.MaxLineSize > 0 {
+		maxLineSize = cfg.Gateway.MaxLineSize
 	}
 	scanBuf := getSSEScannerBuf64K()
 	scanner.Buffer(scanBuf[:0], maxLineSize)
-	scanner.Split(newBoundedSSESplit(s.settingService.cfg, maxLineSize, nil))
+	scanner.Split(newBoundedSSESplit(cfg, maxLineSize, nil))
 
 	// 辅助函数：转换 antigravity.ClaudeUsage 到 service.ClaudeUsage
 	convertUsage := func(agUsage *antigravity.ClaudeUsage) *ClaudeUsage {
@@ -1137,7 +1152,7 @@ func (s *AntigravityGatewayService) handleClaudeStreamingResponse(c *gin.Context
 	// 独立 goroutine 读取上游，避免读取阻塞影响超时处理
 	events := make(chan scanEvent, 16)
 	done := make(chan struct{})
-	queueBudget := newSSEQueueBudget(s.settingService.cfg)
+	queueBudget := newSSEQueueBudget(cfg)
 	sendEvent := func(ev scanEvent) bool {
 		if !queueBudget.acquire(len(ev.line), done) {
 			return false
@@ -1168,8 +1183,8 @@ func (s *AntigravityGatewayService) handleClaudeStreamingResponse(c *gin.Context
 	defer close(done)
 
 	streamInterval := time.Duration(0)
-	if s.settingService.cfg != nil && s.settingService.cfg.Gateway.StreamDataIntervalTimeout > 0 {
-		streamInterval = time.Duration(s.settingService.cfg.Gateway.StreamDataIntervalTimeout) * time.Second
+	if cfg != nil && cfg.Gateway.StreamDataIntervalTimeout > 0 {
+		streamInterval = time.Duration(cfg.Gateway.StreamDataIntervalTimeout) * time.Second
 	}
 	var intervalTicker *time.Ticker
 	if streamInterval > 0 {
@@ -1183,8 +1198,8 @@ func (s *AntigravityGatewayService) handleClaudeStreamingResponse(c *gin.Context
 
 	// 下游 keepalive：防止代理/Cloudflare Tunnel 因连接空闲而断开
 	keepaliveInterval := time.Duration(0)
-	if s.settingService.cfg != nil && s.settingService.cfg.Gateway.StreamKeepaliveInterval > 0 {
-		keepaliveInterval = time.Duration(s.settingService.cfg.Gateway.StreamKeepaliveInterval) * time.Second
+	if cfg != nil && cfg.Gateway.StreamKeepaliveInterval > 0 {
+		keepaliveInterval = time.Duration(cfg.Gateway.StreamKeepaliveInterval) * time.Second
 	}
 	var keepaliveTicker *time.Ticker
 	if keepaliveInterval > 0 {
@@ -1222,12 +1237,22 @@ func (s *AntigravityGatewayService) handleClaudeStreamingResponse(c *gin.Context
 			if ok {
 				queueBudget.release(len(ev.line))
 			}
+			if guard.TimedOut() && firstTokenMs == nil {
+				return nil, context.DeadlineExceeded
+			}
 			if !ok {
 				if !outcomeCollector.Snapshot().StreamCompleted {
-					outcomeCollector.MarkStreamError(errors.New("missing terminal event"), false)
+					missing := errors.New("gemini upstream stream is missing terminal event")
+					if requireTerminal && processor.MessageStartSent() && !cw.Disconnected() {
+						return &antigravityStreamResult{usage: finishUsage(), firstTokenMs: firstTokenMs}, missing
+					}
+					outcomeCollector.MarkStreamError(missing, false)
 				}
 				// 上游完成，发送结束事件
 				finalEvents, agUsage := processor.Finish()
+				if len(pendingStart) > 0 {
+					cw.Write(pendingStart)
+				}
 				if len(finalEvents) > 0 {
 					cw.Write(finalEvents)
 				} else if !processor.MessageStartSent() && !cw.Disconnected() {
@@ -1251,26 +1276,43 @@ func (s *AntigravityGatewayService) handleClaudeStreamingResponse(c *gin.Context
 					sendErrorEvent("response_too_large")
 					return &antigravityStreamResult{usage: convertUsage(nil), firstTokenMs: firstTokenMs}, ev.err
 				}
-				sendErrorEvent("stream_read_error")
-				return nil, fmt.Errorf("stream read error: %w", ev.err)
+				if !outcomeCollector.Snapshot().StreamCompleted {
+					sendErrorEvent("stream_read_error")
+				}
+				streamErr := fmt.Errorf("stream read error: %w", ev.err)
+				if requireTerminal && processor.MessageStartSent() {
+					return &antigravityStreamResult{usage: finishUsage(), firstTokenMs: firstTokenMs}, streamErr
+				}
+				return nil, streamErr
 			}
 
 			lastDataAt = time.Now()
-			trimmedLine := strings.TrimSpace(ev.line)
-			if strings.HasPrefix(trimmedLine, "data:") {
-				payload := strings.TrimSpace(strings.TrimPrefix(trimmedLine, "data:"))
+			semantic := false
+			if payload, ok := strings.CutPrefix(strings.TrimSpace(ev.line), "data:"); ok {
+				payload = strings.TrimSpace(payload)
 				if payload != "" && payload != "[DONE]" {
-					if inner, unwrapErr := s.unwrapV1InternalResponse([]byte(payload)); unwrapErr == nil {
-						outcomeCollector.ObserveEvent(len(inner))
-						_ = outcomeCollector.ObserveJSONPayload(ResponseOutcomeProtocolGemini, inner)
-					}
+					inner, _ := unwrapGeminiResponse([]byte(payload))
+					outcomeCollector.ObserveGeminiSSEData(string(inner))
+					observe(inner)
+					semantic = guard != nil && (geminiNativePayloadHasSemanticContent(inner) || outcomeCollector.Snapshot().StreamCompleted)
 				}
 			}
-			s.observeAntigravityGeminiSSELine(c, ev.line)
 
 			// 处理 SSE 行，转换为 Claude 格式
 			claudeEvents := processor.ProcessLine(strings.TrimRight(ev.line, "\r\n"))
+			if guard != nil && firstTokenMs == nil && !semantic {
+				// The processor may emit message_start for a metadata-only frame.
+				pendingStart = append(pendingStart, claudeEvents...)
+				continue
+			}
+			if semantic {
+				guard.Stop()
+			}
 			if len(claudeEvents) > 0 {
+				if len(pendingStart) > 0 {
+					cw.Write(pendingStart)
+					pendingStart = nil
+				}
 				if firstTokenMs == nil {
 					ms := int(time.Since(startTime).Milliseconds())
 					firstTokenMs = &ms

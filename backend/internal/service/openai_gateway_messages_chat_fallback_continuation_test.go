@@ -43,7 +43,7 @@ func TestStreamChatCompletionsAsAnthropicContinuesWithoutRepeatedTerminalEvents(
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
 	svc := &OpenAIGatewayService{}
 	policy := domain.AntiTruncationPolicy{Enabled: true, MaxRounds: 1, MaxDurationSeconds: 30}
-	result, err := svc.streamChatCompletionsAsAnthropic(c, initial, "alias", "alias", "upstream", nil, nil, time.Now(), policy, func(assistant string, remaining int) (*http.Response, error) {
+	result, err := svc.streamChatCompletionsAsAnthropic(c, initial, rawChatCompletionsTestAccount(), "alias", "alias", "upstream", nil, nil, time.Now(), policy, func(assistant string, remaining int) (*http.Response, error) {
 		continuationPrompt = assistant
 		return http.Get(upstream.URL)
 	})
@@ -75,7 +75,7 @@ func TestStreamChatCompletionsAsAnthropicDoesNotContinueToolCalls(t *testing.T) 
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
-	_, err = (&OpenAIGatewayService{}).streamChatCompletionsAsAnthropic(c, initial, "alias", "alias", "upstream", nil, nil, time.Now(), domain.AntiTruncationPolicy{Enabled: true, MaxRounds: 2}, func(string, int) (*http.Response, error) {
+	_, err = (&OpenAIGatewayService{}).streamChatCompletionsAsAnthropic(c, initial, rawChatCompletionsTestAccount(), "alias", "alias", "upstream", nil, nil, time.Now(), domain.AntiTruncationPolicy{Enabled: true, MaxRounds: 2}, func(string, int) (*http.Response, error) {
 		return http.Get(upstream.URL)
 	})
 	require.NoError(t, err)
@@ -91,7 +91,7 @@ func TestStreamChatCompletionsAsAnthropicPreservesTerminalDeltaAndStopsNormalFin
 		c, _ := gin.CreateTestContext(recorder)
 		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
 		called := false
-		_, err := (&OpenAIGatewayService{}).streamChatCompletionsAsAnthropic(c, initial, "alias", "alias", "upstream", nil, nil, time.Now(), domain.AntiTruncationPolicy{Enabled: true, MaxRounds: 1}, func(string, int) (*http.Response, error) {
+		_, err := (&OpenAIGatewayService{}).streamChatCompletionsAsAnthropic(c, initial, rawChatCompletionsTestAccount(), "alias", "alias", "upstream", nil, nil, time.Now(), domain.AntiTruncationPolicy{Enabled: true, MaxRounds: 1}, func(string, int) (*http.Response, error) {
 			called = true
 			return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader("data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n" + "data: [DONE]\n\n"))}, nil
 		})
@@ -107,7 +107,7 @@ func TestStreamChatCompletionsAsAnthropicPreservesTerminalDeltaAndStopsNormalFin
 		c, _ := gin.CreateTestContext(recorder)
 		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
 		calls := 0
-		_, err := (&OpenAIGatewayService{}).streamChatCompletionsAsAnthropic(c, initial, "alias", "alias", "upstream", nil, nil, time.Now(), domain.AntiTruncationPolicy{Enabled: true, MaxRounds: 2}, func(string, int) (*http.Response, error) {
+		_, err := (&OpenAIGatewayService{}).streamChatCompletionsAsAnthropic(c, initial, rawChatCompletionsTestAccount(), "alias", "alias", "upstream", nil, nil, time.Now(), domain.AntiTruncationPolicy{Enabled: true, MaxRounds: 2}, func(string, int) (*http.Response, error) {
 			calls++
 			return nil, nil
 		})

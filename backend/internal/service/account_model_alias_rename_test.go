@@ -309,6 +309,7 @@ func TestNewAdminServiceWiresAliasCascadeRepositories(t *testing.T) {
 		systemCustomGroupRepo,
 		nil,
 		nil,
+		nil,
 	)
 
 	impl, ok := svc.(*adminServiceImpl)

@@ -156,8 +156,8 @@ describe('ModelStatusView', () => {
   })
 
   it.each([
-    { success: 0, failure: 0, empty: 0, unknown: 0, status: 'no_data', rate: '100%', hue: null },
-    { success: 0, failure: 0, empty: 0, unknown: 5, status: 'unknown', rate: '100%', hue: null },
+    { success: 0, failure: 0, empty: 0, unknown: 0, status: 'no_data', rate: '-', hue: null },
+    { success: 0, failure: 0, empty: 0, unknown: 5, status: 'unknown', rate: '-', hue: null },
     { success: 4, failure: 0, empty: 0, unknown: 20, status: 'insufficient_data', rate: '100%', hue: 120 },
     { success: 5, failure: 0, empty: 0, unknown: 0, status: 'healthy', rate: '100%', hue: 120 },
     { success: 99, failure: 1, empty: 0, unknown: 0, status: 'healthy', rate: '99%', hue: 119 },
@@ -165,7 +165,7 @@ describe('ModelStatusView', () => {
     { success: 4, failure: 1, empty: 0, unknown: 10, status: 'degraded', rate: '80%', hue: 96 },
     { success: 79, failure: 21, empty: 0, unknown: 0, status: 'unavailable', rate: '79%', hue: 95 },
     { success: 0, failure: 5, empty: 0, unknown: 0, status: 'unavailable', rate: '0%', hue: 0 },
-    { success: 0, failure: 0, empty: 5, unknown: 0, status: 'unavailable', rate: '0%', hue: 0 },
+    { success: 0, failure: 0, empty: 5, unknown: 0, status: 'unknown', rate: '-', hue: null },
   ])('derives $status from the latest 30-minute bucket ($success/$failure/$empty/$unknown)', async ({ success, failure, empty, unknown, status, rate, hue }) => {
     const data = report()
     const model = data.groups[0].models[0]
@@ -579,13 +579,16 @@ describe('ModelStatusView', () => {
     const data = report()
     data.summary = { ...metrics, total: 2, success: 0, empty: 0, unknown: 2, success_rate: null }
     data.groups[0].models[0].metrics = data.summary
+    data.groups[0].models[0].buckets![47] = {
+      ...data.groups[0].models[0].buckets![47], total: 2, success: 0, failure: 0, empty: 0, unknown: 2,
+    }
     getModelStatus.mockResolvedValueOnce(data)
     const wrapper = render()
     await flushPromises()
     expect(wrapper.find('.status-summary').exists()).toBe(false)
     expect(wrapper.find('[data-testid="incomplete-records"]').exists()).toBe(false)
     expect(wrapper.find('.model-row .model-status-rate').exists()).toBe(true)
-    expect(wrapper.find('.model-row .model-status-rate strong').text()).toBe('100%')
+    expect(wrapper.find('.model-row .model-status-rate strong').text()).toBe('-')
     expect(wrapper.find('.model-row .incomplete-note').exists()).toBe(false)
   })
 
@@ -593,8 +596,8 @@ describe('ModelStatusView', () => {
     const data = report()
     data.groups[0].models[0].buckets![47] = {
       ...data.groups[0].models[0].buckets![47],
-      total: 6, success: 5, failure: 0, empty: 0, unknown: 1,
-      requests: [{ at: '2026-09-06T03:54:00Z', outcome: 'unknown', status_code: statusCode }],
+      total: 3, success: 1, failure: 0, empty: 2, unknown: 0,
+      requests: [],
     }
     getModelStatus.mockResolvedValueOnce(data)
     const wrapper = render()
@@ -603,9 +606,9 @@ describe('ModelStatusView', () => {
     expect(wrapper.get('.model-row .model-status-rate strong').text()).toBe('100%')
     const bucket = wrapper.findAll('[data-testid="status-bucket"]')[47]
     expect(bucket.classes()).toContain('bucket-success')
-    await bucket.trigger('click')
+    await bucket.trigger('pointerenter', { pointerType: 'mouse' })
     await flushPromises()
-    expect(document.body.querySelector('[data-testid="bucket-popover"]')?.textContent).not.toContain('modelStatus.statusCode')
+    expect(document.body.querySelector('[data-testid="bucket-popover"]')?.textContent).toContain('100%')
     expect(document.body.textContent).not.toContain('modelStatus.clientErrorExcluded')
     expect(document.body.textContent).not.toContain('modelStatus.incompleteResult')
   })

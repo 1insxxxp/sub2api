@@ -178,16 +178,18 @@ func expectedNotificationProviderKey(registry *payment.Registry, orderPaymentTyp
 func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, tradeNo string, paid float64, pk string) error {
 	previousStatus := o.Status
 	now := time.Now()
-	grace := now.Add(-payment.PaymentRecoveryGracePeriod)
+	// Hosted cashiers can accept balance payments after local expiry. Subscription
+	// orders retain the recovery window used by the group deletion guard.
 	c, err := s.entClient.PaymentOrder.Update().Where(
 		paymentorder.IDEQ(o.ID),
 		paymentorder.Or(
-			paymentorder.StatusEQ(OrderStatusPending),
-			paymentorder.StatusEQ(OrderStatusCancelled),
-			paymentorder.StatusEQ(OrderStatusFailed),
+			paymentorder.StatusIn(OrderStatusPending, OrderStatusCancelled, OrderStatusFailed),
 			paymentorder.And(
 				paymentorder.StatusEQ(OrderStatusExpired),
-				paymentorder.ExpiresAtGTE(grace),
+				paymentorder.Or(
+					paymentorder.OrderTypeEQ(payment.OrderTypeBalance),
+					paymentorder.ExpiresAtGTE(now.Add(-payment.PaymentRecoveryGracePeriod)),
+				),
 			),
 		),
 	).SetStatus(OrderStatusPaid).SetPayAmount(paid).SetPaymentTradeNo(tradeNo).SetPaidAt(now).ClearFailedAt().ClearFailedReason().Save(ctx)

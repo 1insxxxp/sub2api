@@ -450,8 +450,8 @@ type inflightEstimateDeps struct {
 type inflightSnapshotLister func(ctx context.Context, groupID *int64, platform string, hasForcePlatform bool) ([]Account, error)
 
 // inflightAccountMappedModelsFromSnapshot 基于调度器快照在内存中匹配账号级映射（支持通配规则）。
-// resolvePlatform 返回与调度器一致的平台；无分组 API Key 使用调度器的未分组账号池（groupID=nil）。
-func inflightAccountMappedModelsFromSnapshot(list inflightSnapshotLister, resolvePlatform func(ctx context.Context, apiKey *APIKey, model string) (string, bool, bool)) func(ctx context.Context, apiKey *APIKey, model string) []string {
+// resolvePlatform 返回可能携带 composite 池决策的 ctx 及目标平台；无分组 API Key 使用调度器的未分组账号池（groupID=nil）。
+func inflightAccountMappedModelsFromSnapshot(list inflightSnapshotLister, resolvePlatform func(ctx context.Context, apiKey *APIKey, model string) (context.Context, string, bool, bool)) func(ctx context.Context, apiKey *APIKey, model string) []string {
 	if list == nil || resolvePlatform == nil {
 		return nil
 	}
@@ -460,11 +460,11 @@ func inflightAccountMappedModelsFromSnapshot(list inflightSnapshotLister, resolv
 		if apiKey == nil || model == "" {
 			return nil
 		}
-		platform, forced, ok := resolvePlatform(ctx, apiKey, model)
+		resolvedCtx, platform, forced, ok := resolvePlatform(ctx, apiKey, model)
 		if !ok || platform == "" {
 			return nil
 		}
-		accounts, err := list(ctx, apiKey.GroupID, platform, forced)
+		accounts, err := list(resolvedCtx, apiKey.GroupID, platform, forced)
 		if err != nil {
 			return nil
 		}
@@ -868,6 +868,30 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 		// 免费分组：不计费，也无需预留。
 		return 0, true
 	}
+	composite := apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite
+	var best float64
+	var priced bool
+	if composite && GenericCompositePoolActive(ctx) {
+		for _, platform := range CompositeCandidatePlatformsFromContext(ctx) {
+			if compositePoolPlatformDenied(ctx, platform) {
+				continue
+			}
+			candidateCtx := WithResolvedTargetPlatform(ctx, platform)
+			cost, known := d.estimateForContext(candidateCtx, apiKey, req, textRate, imageRate, composite)
+			best = math.Max(best, cost)
+			priced = priced || known
+		}
+	} else {
+		best, priced = d.estimateForContext(ctx, apiKey, req, textRate, imageRate, composite)
+	}
+	if !priced {
+		logInflightUnpriced(req.Model, apiKey.GroupID)
+		return 0, false
+	}
+	return capInflightReservationEstimate(best), true
+}
+
+func (d inflightEstimateDeps) estimateForContext(ctx context.Context, apiKey *APIKey, req InflightEstimateRequest, textRate, imageRate float64, composite bool) (float64, bool) {
 	primary, fallbacks, upstreamInput, fixedSourcePricing := inflightBillingModelCandidates(ctx, d, apiKey, req.Model)
 	// Group aliases are resolved before channel/account mappings on the wire;
 	// keep the original primary price candidates, including explicit alias prices.
@@ -916,7 +940,7 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 	best, priced := bestOf(primary)
 	// composite 分组：计费侧除非别名有显式渠道价，否则按实际转发的具体模型计费；
 	// 别名本身可能命中家族模糊价（低估），因此与候选具体模型一起取最高。
-	composite := apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite && !fixedSourcePricing
+	composite = composite && !fixedSourcePricing
 	if !priced || composite {
 		// 与 billableModelWithFallback 同口径：首选模型无价时回退到实际转发模型。
 		c, known := bestOf(fallbacks)
@@ -933,11 +957,7 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 			}
 		}
 	}
-	if !priced {
-		logInflightUnpriced(req.Model, apiKey.GroupID)
-		return 0, false
-	}
-	return capInflightReservationEstimate(best), true
+	return best, priced
 }
 
 // EstimateInflightReservationCost 仅用基础定价的简化估算（保留给无 resolver 的调用方/测试）。
@@ -981,12 +1001,18 @@ func (s *GatewayService) inflightEstimateDeps() inflightEstimateDeps {
 		snap := s.schedulerSnapshot
 		d.accountMappedModels = inflightAccountMappedModelsFromSnapshot(
 			func(ctx context.Context, groupID *int64, platform string, forced bool) ([]Account, error) {
+				if GenericCompositePoolActive(ctx) {
+					return s.listSchedulableAccountsForCompositePool(ctx, groupID, CompositeCandidatePlatformsFromContext(ctx))
+				}
+				if len(CompositeCandidatePlatformsFromContext(ctx)) > 0 {
+					forced = true
+				}
 				accounts, _, err := snap.ListSchedulableAccounts(ctx, groupID, platform, forced)
 				return accounts, err
 			},
-			func(ctx context.Context, apiKey *APIKey, model string) (string, bool, bool) {
-				platform, forced, err := s.resolvePlatform(ctx, apiKey.GroupID, apiKey.Group, model)
-				return platform, forced, err == nil
+			func(ctx context.Context, apiKey *APIKey, model string) (context.Context, string, bool, bool) {
+				resolvedCtx, platform, forced, err := s.resolvePlatform(ctx, apiKey.GroupID, apiKey.Group, model)
+				return resolvedCtx, platform, forced, err == nil
 			},
 		)
 	}
@@ -1013,15 +1039,24 @@ func (s *OpenAIGatewayService) inflightEstimateDeps() inflightEstimateDeps {
 		snap := s.schedulerSnapshot
 		d.accountMappedModels = inflightAccountMappedModelsFromSnapshot(
 			func(ctx context.Context, groupID *int64, platform string, forced bool) ([]Account, error) {
+				if openAICompositePoolActive(ctx) {
+					return s.listSchedulableAccountsForCompositePool(ctx, groupID, CompositeCandidatePlatformsFromContext(ctx))
+				}
 				accounts, _, err := snap.ListSchedulableAccounts(ctx, groupID, platform, forced)
 				return accounts, err
 			},
-			func(ctx context.Context, apiKey *APIKey, model string) (string, bool, bool) {
+			func(ctx context.Context, apiKey *APIKey, model string) (context.Context, string, bool, bool) {
 				platform := PlatformOpenAI
-				if apiKey.Group != nil && apiKey.Group.Platform != "" && apiKey.Group.Platform != PlatformComposite {
-					platform = apiKey.Group.Platform
+				if apiKey.Group != nil && apiKey.Group.Platform != "" {
+					if apiKey.Group.Platform == PlatformComposite {
+						if resolved, ok := ResolvedTargetPlatformFromContext(ctx); ok {
+							platform = resolved
+						}
+					} else {
+						platform = apiKey.Group.Platform
+					}
 				}
-				return NormalizeOpenAICompatiblePlatform(platform), false, true
+				return ctx, NormalizeOpenAICompatiblePlatform(platform), false, true
 			},
 		)
 	}

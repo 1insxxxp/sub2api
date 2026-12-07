@@ -139,7 +139,7 @@ func (s *OpenAIGatewayService) InputTokenProtectionProjectsUsage(ctx context.Con
 	if _, sharedGateway := gatewayTokenRequestPricingAtFromContext(ctx); sharedGateway {
 		pricing := GatewayService{resolver: s.resolver, billingService: s.billingService}
 		result := ForwardResult{Model: gatewayPublicModel(ctx, mapping.MappedModel), UpstreamModel: upstreamModel}
-		billingModel = pricing.recordUsageBillingModel(ctx, key, &result, fields)
+		billingModel = pricing.recordUsageBillingModel(ctx, key, nil, &result, fields)
 	} else {
 		result := OpenAIForwardResult{Model: mapping.MappedModel, UpstreamModel: upstreamModel}
 		// Dedicated images and Responses passthrough leave BillingModel empty.

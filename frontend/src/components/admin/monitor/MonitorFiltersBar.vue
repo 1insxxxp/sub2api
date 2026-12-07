@@ -77,6 +77,7 @@ import {
   PROVIDER_DEEPSEEK,
   PROVIDER_MINIMAX,
   PROVIDER_OPENCODE_GO,
+  PROVIDER_OLLAMA_CLOUD,
 } from '@/constants/channelMonitor'
 
 defineProps<{
@@ -108,6 +109,7 @@ const providerFilterOptions = computed(() => [
   { value: PROVIDER_DEEPSEEK, label: t('monitorCommon.providers.deepseek'), platform: PROVIDER_DEEPSEEK },
   { value: PROVIDER_MINIMAX, label: t('monitorCommon.providers.minimax'), platform: PROVIDER_MINIMAX },
   { value: PROVIDER_OPENCODE_GO, label: t('monitorCommon.providers.opencode_go'), platform: PROVIDER_OPENCODE_GO },
+  { value: PROVIDER_OLLAMA_CLOUD, label: t('monitorCommon.providers.ollama_cloud'), platform: PROVIDER_OLLAMA_CLOUD },
 ])
 
 const enabledFilterOptions = computed(() => [

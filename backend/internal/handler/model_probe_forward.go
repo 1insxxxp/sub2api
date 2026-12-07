@@ -181,6 +181,8 @@ func (h *GatewayHandler) forwardModelProbeText(c *gin.Context, r *modelProbeRout
 			result, err = h.geminiCompatService.Forward(ctx, c, a, body)
 		case service.CompositeRouteEndpointChatCompletions:
 			result, err = h.geminiCompatService.ForwardAsChatCompletions(ctx, c, a, body)
+		case service.CompositeRouteEndpointResponses:
+			result, err = h.geminiCompatService.ForwardAsResponses(ctx, c, a, body)
 		default:
 			return nil, service.ErrModelProbeUnsupported
 		}

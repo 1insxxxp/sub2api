@@ -130,7 +130,7 @@ func TestCategoryDefaultAccountHydrationForwardsFreshGeminiMappingAcrossProtocol
 			snapshot := NewSchedulerSnapshotService(cache, nil, repo, nil, nil)
 			// Both public handlers hydrate the actual selection via GatewayService.
 			gateway := &GatewayService{schedulerSnapshot: snapshot}
-			selected, err := gateway.hydrateSelectedAccount(ctx, stale)
+			selected, err := gateway.schedulerSnapshot.hydrateSelectedAccount(ctx, ctx.Value(ctxkey.APIKey).(*APIKey).GroupID, stale)
 			require.NoError(t, err)
 			svc, upstream := newGeminiVertexAPIKeyTestService()
 			c, recorder := newGeminiNativeTestContext(t)

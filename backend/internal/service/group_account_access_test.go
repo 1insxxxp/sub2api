@@ -127,17 +127,17 @@ func TestGroupAccountAccessRejectsStickyAndHydration(t *testing.T) {
 			if platform == PlatformOpenAI {
 				svc := &OpenAIGatewayService{accountRepo: repo, cache: cache, billingService: newTestBillingService(), cfg: testConfig()}
 				selected, err = svc.SelectAccountForModelWithExclusions(ctx, &groupID, "sticky", "shared", nil)
-				_, hydrateErr := svc.hydrateSelectedAccount(withGroupAccountAccessScope(ctx, &groupID), &blocked)
+				_, hydrateErr := svc.schedulerSnapshot.hydrateSelectedAccount(withGroupAccountAccessScope(ctx, &groupID), &groupID, &blocked)
 				require.ErrorIs(t, hydrateErr, ErrNoAvailableAccounts)
 			} else if platform == PlatformGemini {
 				svc := &GeminiMessagesCompatService{accountRepo: repo, groupRepo: groups, cache: cache, cfg: testConfig()}
 				selected, err = svc.SelectAccountForModelWithExclusions(ctx, &groupID, "sticky", "shared", nil)
-				_, hydrateErr := svc.hydrateSelectedAccount(withGroupAccountAccessScope(ctx, &groupID), &blocked)
+				_, hydrateErr := svc.schedulerSnapshot.hydrateSelectedAccount(withGroupAccountAccessScope(ctx, &groupID), &groupID, &blocked)
 				require.ErrorIs(t, hydrateErr, ErrNoAvailableAccounts)
 			} else {
 				svc := &GatewayService{accountRepo: repo, groupRepo: groups, cache: cache, billingService: newTestBillingService(), cfg: testConfig()}
 				selected, err = svc.SelectAccountForModelWithExclusions(ctx, &groupID, "sticky", "shared", nil)
-				_, hydrateErr := svc.hydrateSelectedAccount(withGroupAccountAccessScope(ctx, &groupID), &blocked)
+				_, hydrateErr := svc.schedulerSnapshot.hydrateSelectedAccount(withGroupAccountAccessScope(ctx, &groupID), &groupID, &blocked)
 				require.ErrorIs(t, hydrateErr, ErrNoAvailableAccounts)
 			}
 			require.NoError(t, err)

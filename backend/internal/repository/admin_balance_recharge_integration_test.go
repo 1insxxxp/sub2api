@@ -26,7 +26,7 @@ func adminRechargeService(client *dbent.Client, redeemRepo service.RedeemCodeRep
 	return service.NewAdminService(
 		nil, NewUserRepository(client, integrationDB), nil, nil, nil, nil,
 		redeemRepo, nil, nil, nil, nil, nil, nil, client,
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 }
 

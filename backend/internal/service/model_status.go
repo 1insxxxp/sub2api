@@ -161,13 +161,10 @@ func (s *ModelStatusService) Report(ctx context.Context) (*ModelStatusReport, er
 	if report := s.loadCached(); report != nil {
 		return filterModelStatusReport(report, groups), nil
 	}
-	if report := s.loadStale(); report != nil {
-		s.refreshInBackground(groups)
-		return filterModelStatusReport(report, groups), nil
-	}
-	result := s.flight.DoChan("report", func() (any, error) {
-		if report := s.loadCached(); report != nil {
-			return report, nil
+	stale := s.loadStale()
+	if err := s.modelStatusRefreshBackoff(); err != nil {
+		if stale != nil {
+			return filterModelStatusReport(stale, groups), nil
 		}
 		return nil, err
 	}
@@ -181,20 +178,14 @@ func (s *ModelStatusService) Report(ctx context.Context) (*ModelStatusReport, er
 	}
 	select {
 	case <-ctx.Done():
-		if report := s.loadStale(); report != nil {
-			return filterModelStatusReport(report, groups), nil
-		}
-		return nil, ctx.Err()
-	case result := <-result:
-		if result.Err != nil {
-			if report := s.loadStale(); report != nil {
+		err = ctx.Err()
+	case next := <-result:
+		err = next.Err
+		if err == nil {
+			if report, ok := next.Val.(*ModelStatusReport); ok && report != nil {
 				return filterModelStatusReport(report, groups), nil
 			}
-			return nil, result.Err
-		}
-		report, ok := result.Val.(*ModelStatusReport)
-		if !ok {
-			return nil, fmt.Errorf("unexpected model status report type %T", result.Val)
+			err = fmt.Errorf("invalid model status refresh result (%T)", next.Val)
 		}
 	}
 	if report := s.loadStale(); report != nil {
@@ -216,26 +207,6 @@ func (s *ModelStatusService) loadStale() *ModelStatusReport {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.cached
-}
-
-func (s *ModelStatusService) refreshInBackground(groups []Group) {
-	go func() {
-		_, _, _ = s.flight.Do("report", func() (any, error) {
-			if report := s.loadCached(); report != nil {
-				return report, nil
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), modelStatusQueryTimeout)
-			defer cancel()
-			report, err := s.buildReport(ctx, groups)
-			if err != nil {
-				return nil, err
-			}
-			s.mu.Lock()
-			s.cached, s.cachedAt = report, time.Now()
-			s.mu.Unlock()
-			return report, nil
-		})
-	}()
 }
 
 func (s *ModelStatusService) buildReport(ctx context.Context, groups []Group) (*ModelStatusReport, error) {
