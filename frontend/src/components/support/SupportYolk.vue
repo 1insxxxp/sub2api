@@ -97,7 +97,7 @@ defineProps<{
 }
 .cheek-left { left: 3px; transform: rotate(10deg); }
 .cheek-right { right: 3px; transform: rotate(-10deg); }
-.face { position: absolute; inset: 13px 8px auto; display: flex; justify-content: space-between; transition: transform 160ms ease-out; }
+.face { position: absolute; inset: 13px 8px auto; display: flex; justify-content: center; gap: 7px; transition: transform 160ms ease-out; }
 .face i { position: relative; width: 4px; height: 5px; border-radius: 48%; background: #603c28; animation: yolk-blink 5.2s linear infinite; }
 .face i::after {
   content: '';
