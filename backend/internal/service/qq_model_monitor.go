@@ -7,22 +7,26 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 )
 
 const (
 	qqModelMonitorConfigKey = "admin_qq_model_monitor_config_v1"
 	qqModelMonitorStatusKey = "admin_qq_model_monitor_status_v1"
+	qqModelMonitorModelsKey = "admin_qq_model_monitor_models_v1"
 	qqModelMonitorMaxGroups = 100
 	qqModelMonitorMaxModels = 100
 )
 
 var (
-	ErrQQModelMonitorInvalid = errors.New("invalid QQ model monitor request")
-	qqMonitorGroupIDRE       = regexp.MustCompile(`^[A-Za-z0-9_-]{1,80}$`)
-	qqMonitorModelRE         = regexp.MustCompile(`^[A-Za-z0-9\p{Han}][A-Za-z0-9\p{Han}._:/-]{0,159}$`)
+	ErrQQModelMonitorInvalid  = errors.New("invalid QQ model monitor request")
+	ErrQQModelMonitorConflict = errors.New("QQ model monitor configuration has changed")
+	qqMonitorGroupIDRE        = regexp.MustCompile(`^[A-Za-z0-9_-]{1,80}$`)
+	qqMonitorModelRE          = regexp.MustCompile(`^[A-Za-z0-9\p{Han}][A-Za-z0-9\p{Han}._:/-]{0,159}$`)
 )
 
 type QQModelMonitorGroup struct {
@@ -36,6 +40,17 @@ type QQModelMonitorGroup struct {
 type QQModelMonitorConfig struct {
 	Version string                `json:"version"`
 	Groups  []QQModelMonitorGroup `json:"groups"`
+}
+
+type QQModelMonitorRegistration struct {
+	GroupID   string   `json:"group_id"`
+	GroupName string   `json:"group_name,omitempty"`
+	Origin    string   `json:"origin"`
+	Models    []string `json:"models,omitempty"`
+}
+
+type QQModelMonitorConfigTransactionRepository interface {
+	WithQQModelMonitorConfigTx(context.Context, func(SettingRepository) error) error
 }
 
 type QQModelMonitorResult struct {
@@ -116,10 +131,14 @@ func normalizeQQModelMonitorConfig(input []QQModelMonitorGroup) ([]QQModelMonito
 }
 
 func (s *QQModelMonitorService) GetConfig(ctx context.Context) (*QQModelMonitorConfig, error) {
-	if s == nil || s.settings == nil {
+	if s == nil || s.settings == nil || s.settings.settingRepo == nil {
 		return nil, errors.New("QQ model monitor unavailable")
 	}
-	raw, err := s.settings.GetStoredValue(ctx, qqModelMonitorConfigKey)
+	return readQQMonitorConfig(ctx, s.settings.settingRepo)
+}
+
+func readQQMonitorConfig(ctx context.Context, repo SettingRepository) (*QQModelMonitorConfig, error) {
+	raw, err := repo.GetValue(ctx, qqModelMonitorConfigKey)
 	if err != nil && !errors.Is(err, ErrSettingNotFound) {
 		return nil, err
 	}
@@ -141,21 +160,149 @@ func (s *QQModelMonitorService) GetConfig(ctx context.Context) (*QQModelMonitorC
 	return &QQModelMonitorConfig{Version: version, Groups: groups}, nil
 }
 
-func (s *QQModelMonitorService) SaveConfig(ctx context.Context, input []QQModelMonitorGroup) (*QQModelMonitorConfig, error) {
-	groups, version, err := normalizeQQModelMonitorConfig(input)
+func (s *QQModelMonitorService) changeConfig(ctx context.Context, change func(*QQModelMonitorConfig) ([]QQModelMonitorGroup, error)) (*QQModelMonitorConfig, error) {
+	if s == nil || s.settings == nil {
+		return nil, errors.New("QQ model monitor unavailable")
+	}
+	tx, ok := s.settings.settingRepo.(QQModelMonitorConfigTransactionRepository)
+	if !ok {
+		return nil, errors.New("QQ model monitor config transaction unavailable")
+	}
+	var saved *QQModelMonitorConfig
+	err := tx.WithQQModelMonitorConfigTx(ctx, func(repo SettingRepository) error {
+		current, err := readQQMonitorConfig(ctx, repo)
+		if err != nil {
+			return err
+		}
+		input, err := change(current)
+		if err != nil {
+			return err
+		}
+		groups, version, err := normalizeQQModelMonitorConfig(input)
+		if err != nil {
+			return err
+		}
+		saved = &QQModelMonitorConfig{Version: version, Groups: groups}
+		if version == current.Version {
+			return nil
+		}
+		payload, err := json.Marshal(saved)
+		if err != nil {
+			return err
+		}
+		return repo.Set(ctx, qqModelMonitorConfigKey, string(payload))
+	})
 	if err != nil {
 		return nil, err
 	}
-	payload, err := json.Marshal(struct {
-		Groups []QQModelMonitorGroup `json:"groups"`
-	}{Groups: groups})
+	return saved, nil
+}
+
+func (s *QQModelMonitorService) SaveConfig(ctx context.Context, expected string, input []QQModelMonitorGroup) (*QQModelMonitorConfig, error) {
+	return s.changeConfig(ctx, func(current *QQModelMonitorConfig) ([]QQModelMonitorGroup, error) {
+		if expected != current.Version {
+			return nil, ErrQQModelMonitorConflict
+		}
+		for _, group := range input {
+			if group.Enabled && len(group.Models) == 0 {
+				return nil, ErrQQModelMonitorInvalid
+			}
+		}
+		return input, nil
+	})
+}
+
+func (s *QQModelMonitorService) RegisterGroup(ctx context.Context, req QQModelMonitorRegistration) (*QQModelMonitorGroup, error) {
+	adapter, id, found := strings.Cut(req.Origin, ":GroupMessage:")
+	if !found || adapter == "" || strings.TrimSpace(adapter) != adapter || strings.Contains(adapter, ":") ||
+		strings.IndexFunc(adapter, unicode.IsControl) >= 0 || id != req.GroupID || !qqMonitorGroupIDRE.MatchString(id) ||
+		len(req.Models) > qqModelMonitorMaxModels {
+		return nil, ErrQQModelMonitorInvalid
+	}
+	group := QQModelMonitorGroup{GroupID: id, Origin: req.Origin}
+	cfg, err := s.changeConfig(ctx, func(current *QQModelMonitorConfig) ([]QQModelMonitorGroup, error) {
+		groups := current.Groups
+		index := slices.IndexFunc(groups, func(g QQModelMonitorGroup) bool { return g.GroupID == id })
+		if index >= 0 {
+			group = groups[index]
+			group.Origin = req.Origin
+		}
+		if req.GroupName != "" {
+			group.GroupName = req.GroupName
+		}
+		if req.Models != nil {
+			group.Enabled = len(req.Models) > 0
+			if group.Enabled {
+				group.Models = appendQQMonitorModels(group.Models, req.Models)
+			} else {
+				group.Models = []string{}
+			}
+		}
+		if index < 0 {
+			return append(groups, group), nil
+		}
+		groups[index] = group
+		return groups, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if err := s.settings.SetStoredValues(ctx, map[string]string{qqModelMonitorConfigKey: string(payload)}); err != nil {
+	for i := range cfg.Groups {
+		if cfg.Groups[i].GroupID == id {
+			return &cfg.Groups[i], nil
+		}
+	}
+	return nil, ErrQQModelMonitorInvalid
+}
+
+// The bot's legacy command adds models case-insensitively and keeps their display names.
+func appendQQMonitorModels(existing, requested []string) []string {
+	models := slices.Clone(existing)
+	seen := make(map[string]bool, len(existing))
+	for _, model := range existing {
+		seen[strings.ToLower(model)] = true
+	}
+	for _, model := range requested {
+		key := strings.ToLower(strings.TrimSpace(model))
+		if !seen[key] {
+			models = append(models, model)
+			seen[key] = true
+		}
+	}
+	return models
+}
+
+func (s *QQModelMonitorService) GetModels(ctx context.Context) ([]string, error) {
+	raw, err := s.settings.GetStoredValue(ctx, qqModelMonitorModelsKey)
+	if err != nil && !errors.Is(err, ErrSettingNotFound) {
 		return nil, err
 	}
-	return &QQModelMonitorConfig{Version: version, Groups: groups}, nil
+	models := []string{}
+	if raw != "" {
+		if err := json.Unmarshal([]byte(raw), &models); err != nil {
+			return nil, err
+		}
+	}
+	return models, nil
+}
+
+func (s *QQModelMonitorService) SaveModels(ctx context.Context, models []string) error {
+	if len(models) == 0 || len(models) > 4096 {
+		return ErrQQModelMonitorInvalid
+	}
+	ids := make([]string, 0, len(models))
+	for _, id := range models {
+		if !qqMonitorModelRE.MatchString(id) {
+			return ErrQQModelMonitorInvalid
+		}
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	payload, err := json.Marshal(slices.Compact(ids))
+	if err != nil {
+		return err
+	}
+	return s.settings.SetStoredValues(ctx, map[string]string{qqModelMonitorModelsKey: string(payload)})
 }
 
 func (s *QQModelMonitorService) SaveStatus(ctx context.Context, status QQModelMonitorStatus) error {

@@ -1,143 +1,217 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createI18n } from 'vue-i18n'
+import en from '@/i18n/locales/en/qqModelMonitor'
+import zh from '@/i18n/locales/zh/qqModelMonitor'
+import type { QQModelMonitorConfig } from '@/api/admin/qqModelMonitor'
 import QQModelMonitorPanel from '../QQModelMonitorPanel.vue'
 
-const { getConfig, getStatus, saveConfig, fetchModels } = vi.hoisted(() => ({ getConfig: vi.fn(), getStatus: vi.fn(), saveConfig: vi.fn(), fetchModels: vi.fn() }))
-vi.mock('@/api/admin/qqModelMonitor', () => ({ getQQModelMonitorConfig: getConfig, getQQModelMonitorStatus: getStatus, saveQQModelMonitorConfig: saveConfig, fetchQQModelMonitorModels: fetchModels }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string, values?: Record<string, unknown>) => values ? `${key} ${JSON.stringify(values)}` : key }) }))
+const { getConfig, getStatus, saveConfig, fetchModels } = vi.hoisted(() => ({
+  getConfig: vi.fn(), getStatus: vi.fn(), saveConfig: vi.fn(), fetchModels: vi.fn(),
+}))
+vi.mock('@/api/admin/qqModelMonitor', () => ({
+  getQQModelMonitorConfig: getConfig, getQQModelMonitorStatus: getStatus,
+  saveQQModelMonitorConfig: saveConfig, fetchQQModelMonitorModels: fetchModels,
+}))
 
-const groups = [{ group_id: 'a1', group_name: '群一', origin: 'qq:GroupMessage:a1', enabled: true, models: ['ais/gemini-4-argon'] }]
-const mountPanel = () => mount(QQModelMonitorPanel)
+const group = { group_id: 'a1', group_name: '群一', origin: 'qq:GroupMessage:a1', enabled: true, models: ['retired/model'] }
+const enrolled = { group_id: 'b2', group_name: '群二', origin: 'bot:GroupMessage:b2', enabled: false, models: [] }
+const config = { version: 'v1', groups: [group] }
+const pollInterval = 15_000
+const saveButton = 'button.btn-primary'
 
+function mountPanel(locale = 'en') {
+  const i18n = createI18n({ legacy: false, locale, messages: { en: { qqModelMonitor: en }, zh: { qqModelMonitor: zh } } })
+  return mount(QQModelMonitorPanel, { global: { plugins: [i18n] } })
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>(done => { resolve = done })
+  return { promise, resolve }
+}
+
+function setVisibility(state: DocumentVisibilityState) {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
+enableAutoUnmount(afterEach)
 beforeEach(() => {
-  vi.clearAllMocks()
-  getConfig.mockResolvedValue({ version: 'v1', groups })
-  getStatus.mockResolvedValue({ version: 'v1', groups: [{ group_id: 'a1', last_run_at: '2026-12-04T01:00:00Z', last_status: 'success', model_results: [{ model: 'ais/gemini-4-argon', status: 'success', duration_ms: 2100 }] }] })
-  saveConfig.mockResolvedValue({ version: 'v2', groups: [{ ...groups[0], models: ['ais/gemini-4-argon', 'dev/gemini-4-argon'] }] })
-  fetchModels.mockResolvedValue(['ais/gemini-4-argon', 'dev/gemini-4-argon', 'claude-3-7-sonnet'])
+  vi.useFakeTimers()
+  vi.resetAllMocks()
+  setVisibility('visible')
+  getConfig.mockResolvedValue(config)
+  getStatus.mockResolvedValue({ groups: [{ group_id: 'a1', last_run_at: '2026-12-04T01:00:00Z', last_status: 'success', model_results: [{ model: 'retired/model', status: 'success', duration_ms: 2100 }] }] })
+  saveConfig.mockImplementation(async update => ({ ...update, version: 'v2' }))
+  fetchModels.mockResolvedValue(['new/model', 'another/model'])
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('QQModelMonitorPanel', () => {
-  it('loads groups and displays latest bot status', async () => {
-    const wrapper = mountPanel()
-    await flushPromises()
-    expect(wrapper.text()).toContain('群一')
-    expect(wrapper.find('[data-test="bot-status-a1"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('ais/gemini-4-argon')
-    expect(wrapper.text()).toContain('qqModelMonitor.modelStatus.success')
-    expect(wrapper.find('textarea').element.value).toBe('ais/gemini-4-argon')
-    expect(wrapper.find('button.btn-primary').attributes('disabled')).toBeDefined()
-  })
-
-  it('deduplicates model ids and saves each group enabled state', async () => {
-    const wrapper = mountPanel()
-    await flushPromises()
-    await wrapper.find('textarea').setValue('ais/gemini-4-argon, dev/gemini-4-argon\ndev/gemini-4-argon')
-    await wrapper.find('button.btn-primary').trigger('click')
-    await flushPromises()
-    expect(saveConfig).toHaveBeenCalledWith([{ group_id: 'a1', origin: 'qq:GroupMessage:a1', enabled: true, models: ['ais/gemini-4-argon', 'dev/gemini-4-argon'] }])
-    expect(wrapper.text()).toContain('qqModelMonitor.saved')
-  })
-
-  it('adds a group to an empty config with the official bot origin and saves it', async () => {
+  it.each(['en', 'zh'])('explains in-group enrollment and shows the catalog before any group enrolls (%s)', async locale => {
     getConfig.mockResolvedValue({ version: 'v1', groups: [] })
-    const wrapper = mountPanel()
+    const panel = mountPanel(locale)
     await flushPromises()
-    await wrapper.find('[data-test="new-group-id"]').setValue('987654321')
-    await wrapper.find('[data-test="add-group-form"]').trigger('submit')
-    await flushPromises()
-    expect(wrapper.text()).toContain('987654321')
-    expect(wrapper.find('button.btn-primary').attributes('disabled')).toBeDefined()
-    await wrapper.find('textarea').setValue('ais/gemini-4-argon')
-    await wrapper.find('button.btn-primary').trigger('click')
-    await flushPromises()
-    expect(saveConfig).toHaveBeenCalledWith([{ group_id: '987654321', origin: 'qq_official:GroupMessage:987654321', enabled: true, models: ['ais/gemini-4-argon'] }])
+    expect(panel.text()).toContain('/设置模型监控')
+    expect(panel.find('[data-test="empty-groups"]').exists()).toBe(true)
+    expect(panel.find('input[type="password"], #new-group-id, [data-test="add-group-form"]').exists()).toBe(false)
+    expect(panel.get('[data-test="model-catalog"]').text()).toContain('new/model')
+    expect(panel.get(saveButton).attributes('disabled')).toBeDefined()
   })
 
-  it('preserves existing origins on save and removes a group from the saved config', async () => {
-    const wrapper = mountPanel()
+  it('shows a newly enrolled group on a visible poll, paused until configured and enabled', async () => {
+    const panel = mountPanel()
     await flushPromises()
-    await wrapper.find('[data-test="remove-group-a1"]').trigger('click')
-    await wrapper.find('button.btn-primary').trigger('click')
+    expect(panel.get('[data-test="bot-status-a1"]').text()).toContain('2.1s')
+    getConfig.mockResolvedValue({ version: 'enrolled', groups: [group, enrolled] })
+    await vi.advanceTimersByTimeAsync(pollInterval)
+    const card = panel.get('[data-test="group-card-b2"]')
+    const enabled = card.get<HTMLInputElement>('input[type="checkbox"]')
+    expect(enabled.element.checked).toBe(false)
+    await enabled.setValue(true)
+    expect(panel.get(saveButton).attributes('disabled')).toBeDefined()
+    await panel.get('#monitoring-group-select').setValue('b2')
+    await panel.get('#model-catalog-search').setValue('NEW')
+    expect(panel.get('[data-test="model-catalog"]').text()).not.toContain('another/model')
+    await panel.get('[data-test="catalog-model-b2-new/model"] input').setValue(true)
+    await panel.get(saveButton).trigger('click')
     await flushPromises()
-    expect(saveConfig).toHaveBeenCalledWith([])
-    expect(wrapper.text()).toContain('qqModelMonitor.saved')
+    expect(saveConfig.mock.calls[0][0]).toEqual({ version: 'enrolled', groups: [group, { ...enrolled, enabled: true, models: ['new/model'] }] })
+    expect(panel.get('#monitoring-group-select').element).toHaveProperty('value', 'b2')
+    expect(panel.text()).toContain(en.saved)
   })
 
-  it('loads a searchable model catalog and edits monitored models independently per group', async () => {
-    const wrapper = mountPanel()
+  it('keeps off-catalog models, normalizes manual entries, and uses the returned version for the next save', async () => {
+    const panel = mountPanel()
     await flushPromises()
-    await wrapper.find('[data-test="model-catalog-key"]').setValue('transient-key')
-    await wrapper.find('[data-test="fetch-model-catalog"]').trigger('click')
+    await panel.get('[data-test="catalog-model-a1-new/model"] input').setValue(true)
+    expect(panel.get('textarea').element.value).toBe('retired/model\nnew/model')
+    await panel.get('textarea').setValue('retired/model, new/model\nnew/model')
+    await panel.get(saveButton).trigger('click')
     await flushPromises()
-    expect(fetchModels).toHaveBeenCalledWith('transient-key')
-    expect(wrapper.find('[data-test="group-card-a1"]').exists()).toBe(true)
-    await wrapper.find('[data-test="model-catalog-search"]').setValue('CLAUDE')
-    expect(wrapper.find('[data-test="catalog-model-a1-claude-3-7-sonnet"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="catalog-model-a1-dev/gemini-4-argon"]').exists()).toBe(false)
-    await wrapper.find('[data-test="model-catalog-search"]').setValue('')
-    await wrapper.find('[data-test="catalog-model-a1-dev/gemini-4-argon"] input[type="checkbox"]').setValue(true)
-    await wrapper.find('button.btn-primary').trigger('click')
+    expect(saveConfig.mock.calls[0][0]).toEqual({ version: 'v1', groups: [{ ...group, models: ['retired/model', 'new/model'] }] })
+    await panel.get('[data-test="remove-group-a1"]').trigger('click')
+    await panel.get(saveButton).trigger('click')
     await flushPromises()
-    expect(saveConfig).toHaveBeenCalledWith([{ group_id: 'a1', origin: 'qq:GroupMessage:a1', enabled: true, models: ['ais/gemini-4-argon', 'dev/gemini-4-argon'] }])
-    expect(saveConfig.mock.calls[0][0]).not.toContainEqual(expect.objectContaining({ api_key: expect.anything() }))
+    expect(saveConfig.mock.calls[1][0]).toEqual({ version: 'v2', groups: [] })
   })
 
-  it('shows the fetched model catalog even before a QQ group is configured', async () => {
-    getConfig.mockResolvedValue({ version: 'v1', groups: [] })
-    const wrapper = mountPanel()
+  it('allows editing while the catalog is pending, unavailable, or empty and bot status is offline', async () => {
+    const catalog = deferred<string[]>()
+    fetchModels.mockImplementationOnce(() => catalog.promise)
+    getStatus.mockRejectedValue(new Error('offline'))
+    const panel = mountPanel()
     await flushPromises()
-    await wrapper.find('[data-test="model-catalog-key"]').setValue('transient-key')
-    await wrapper.find('[data-test="fetch-model-catalog"]').trigger('click')
+    await panel.get('textarea').setValue('manual/model')
+    expect(panel.find('[data-test="bot-status-a1"]').exists()).toBe(false)
+    catalog.resolve([])
     await flushPromises()
-    expect(wrapper.find('[data-test="catalog-model-none-ais/gemini-4-argon"]').exists()).toBe(true)
+    expect(panel.get('textarea').element.value).toBe('manual/model')
+    fetchModels.mockRejectedValueOnce(new Error('unavailable'))
+    await panel.get('[data-test="fetch-model-catalog"]').trigger('click')
+    await flushPromises()
+    expect(panel.text()).toContain(en.catalogError)
+    await panel.get(saveButton).trigger('click')
+    await flushPromises()
+    expect(saveConfig.mock.calls[0][0]).toEqual({ version: 'v1', groups: [{ ...group, models: ['manual/model'] }] })
   })
 
-  it('clears a previously loaded catalog when refreshing it fails', async () => {
-    const wrapper = mountPanel()
+  it('keeps the draft on conflict and on failed reload until an explicit reload succeeds', async () => {
+    saveConfig.mockRejectedValueOnce({ status: 409 })
+    const panel = mountPanel()
     await flushPromises()
-    await wrapper.find('[data-test="model-catalog-key"]').setValue('transient-key')
-    await wrapper.find('[data-test="fetch-model-catalog"]').trigger('click')
+    await panel.get('textarea').setValue('draft/model')
+    await panel.get(saveButton).trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="model-catalog"]').exists()).toBe(true)
-
-    fetchModels.mockRejectedValueOnce(new Error('upstream unavailable'))
-    await wrapper.find('[data-test="fetch-model-catalog"]').trigger('click')
+    expect(panel.get('[role="alert"]').text()).toMatch(/reload/i)
+    expect(panel.get(saveButton).attributes('disabled')).toBeDefined()
+    getConfig.mockResolvedValue({ version: 'v3', groups: [enrolled] })
+    await vi.advanceTimersByTimeAsync(pollInterval)
+    expect(panel.get('textarea').element.value).toBe('draft/model')
+    getConfig.mockRejectedValueOnce(new Error('offline'))
+    await panel.get('[data-test="reload-conflict"]').trigger('click')
     await flushPromises()
-
-    expect(wrapper.find('[data-test="model-catalog"]').exists()).toBe(false)
-    expect(wrapper.find('[role="alert"]').text()).toContain('qqModelMonitor.catalogError')
+    expect(panel.get('textarea').element.value).toBe('draft/model')
+    getConfig.mockResolvedValueOnce({ groups: [enrolled] })
+    await panel.get('[data-test="reload-conflict"]').trigger('click')
+    await flushPromises()
+    expect(panel.get('textarea').element.value).toBe('draft/model')
+    await panel.get('[data-test="reload-conflict"]').trigger('click')
+    await flushPromises()
+    expect(panel.find('[data-test="group-card-a1"]').exists()).toBe(false)
+    expect(panel.get('[data-test="group-card-b2"]').text()).toContain('群二')
+    expect(panel.find('[data-test="reload-conflict"]').exists()).toBe(false)
   })
 
-  it('does not mark monitor settings dirty when the catalog is only fetched', async () => {
-    const wrapper = mountPanel()
+  it('requires a configuration version before allowing a save', async () => {
+    getConfig.mockResolvedValueOnce({ groups: [group] })
+    const panel = mountPanel()
     await flushPromises()
-    await wrapper.find('[data-test="model-catalog-key"]').setValue('transient-key')
-    await wrapper.find('[data-test="fetch-model-catalog"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('button.btn-primary').attributes('disabled')).toBeDefined()
+    await panel.get('textarea').setValue('draft/model')
+    expect(panel.get('[role="alert"]').text()).toMatch(/reload/i)
+    expect(panel.get(saveButton).attributes('disabled')).toBeDefined()
     expect(saveConfig).not.toHaveBeenCalled()
   })
 
-  it('preserves a monitored model missing from the latest catalog', async () => {
-    getConfig.mockResolvedValue({ version: 'v1', groups: [{ ...groups[0], models: ['old-provider/retired-model'] }] })
-    const wrapper = mountPanel()
+  it('protects edits made during a pending refresh and retains their base version', async () => {
+    const panel = mountPanel()
     await flushPromises()
-    await wrapper.find('[data-test="model-catalog-key"]').setValue('transient-key')
-    await wrapper.find('[data-test="fetch-model-catalog"]').trigger('click')
+    const refresh = deferred<QQModelMonitorConfig>()
+    getConfig.mockReturnValueOnce(refresh.promise)
+    await vi.advanceTimersByTimeAsync(pollInterval)
+    await panel.get('textarea').setValue('draft/model')
+    refresh.resolve({ version: 'another-version', groups: [enrolled] })
     await flushPromises()
-    expect(wrapper.text()).toContain('old-provider/retired-model')
-    await wrapper.find('[data-test="catalog-model-a1-dev/gemini-4-argon"] input[type="checkbox"]').setValue(true)
-    await wrapper.find('button.btn-primary').trigger('click')
+    expect(panel.get('textarea').element.value).toBe('draft/model')
+    await panel.get(saveButton).trigger('click')
     await flushPromises()
-    expect(saveConfig).toHaveBeenCalledWith([{ group_id: 'a1', origin: 'qq:GroupMessage:a1', enabled: true, models: ['old-provider/retired-model', 'dev/gemini-4-argon'] }])
+    expect(saveConfig.mock.calls[0][0]).toEqual({ version: 'v1', groups: [{ ...group, models: ['draft/model'] }] })
   })
 
-  it('keeps configuration usable when bot status is offline', async () => {
-    getStatus.mockRejectedValue(new Error('offline'))
-    const wrapper = mountPanel()
+  it('ignores an outdated refresh response even after a save makes the editor clean again', async () => {
+    const panel = mountPanel()
     await flushPromises()
-    expect(wrapper.find('textarea').exists()).toBe(true)
-    expect(wrapper.find('[data-test="bot-status-a1"]').exists()).toBe(false)
+    const refresh = deferred<QQModelMonitorConfig>()
+    getConfig.mockReturnValueOnce(refresh.promise)
+    await vi.advanceTimersByTimeAsync(pollInterval)
+    await panel.get('textarea').setValue('saved/model')
+    await panel.get(saveButton).trigger('click')
+    await flushPromises()
+    refresh.resolve(config)
+    await flushPromises()
+    expect(panel.get('textarea').element.value).toBe('saved/model')
+    expect(panel.get(saveButton).attributes('disabled')).toBeDefined()
+  })
+
+  it('only requests data while visible and ignores obsolete responses after hiding or unmounting', async () => {
+    setVisibility('hidden')
+    const panel = mountPanel()
+    await vi.advanceTimersByTimeAsync(pollInterval * 2)
+    for (const read of [getConfig, getStatus, fetchModels]) expect(read).not.toHaveBeenCalled()
+
+    const stale = deferred<QQModelMonitorConfig>()
+    getConfig.mockReturnValueOnce(stale.promise)
+    setVisibility('visible')
+    await flushPromises()
+    for (const read of [getConfig, getStatus, fetchModels]) expect(read).toHaveBeenCalledTimes(1)
+    setVisibility('hidden')
+    await vi.advanceTimersByTimeAsync(pollInterval * 2)
+    for (const read of [getConfig, getStatus, fetchModels]) expect(read).toHaveBeenCalledTimes(1)
+    setVisibility('visible')
+    await flushPromises()
+    stale.resolve({ version: 'stale', groups: [] })
+    await flushPromises()
+    expect(panel.get('[data-test="group-card-a1"]').exists()).toBe(true)
+
+    panel.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.clearAllMocks()
+    setVisibility('visible')
+    await vi.advanceTimersByTimeAsync(pollInterval * 2)
+    for (const read of [getConfig, getStatus, fetchModels]) expect(read).not.toHaveBeenCalled()
   })
 })

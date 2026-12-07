@@ -56,6 +56,29 @@ func NewSettingRepository(client *ent.Client) service.SettingRepository {
 
 var _ service.CheckinCampaignConfigTransactionRepository = (*settingRepository)(nil)
 var _ service.CheckinCampaignConfigReadTransactionRepository = (*settingRepository)(nil)
+var _ service.QQModelMonitorConfigTransactionRepository = (*settingRepository)(nil)
+
+func (r *settingRepository) WithQQModelMonitorConfigTx(ctx context.Context, fn func(service.SettingRepository) error) error {
+	tx, err := r.client.Tx(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// The setting may not exist on the first registration. Lock before reading it.
+	var rows entsql.Rows
+	if err := tx.Client().Driver().Query(ctx, "SELECT pg_advisory_xact_lock($1)",
+		[]any{advisoryLockHash("qq-model-monitor:config")}, &rows); err != nil {
+		return err
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := fn(&settingRepository{client: tx.Client()}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
 func (r *settingRepository) WithCheckinCampaignConfigTx(
 	ctx context.Context,
