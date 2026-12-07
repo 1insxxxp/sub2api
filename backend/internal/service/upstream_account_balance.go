@@ -247,19 +247,37 @@ func (s *UpstreamAccountBalanceService) queryUpstream(ctx context.Context, accou
 		return nil, status, err
 	}
 	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return nil, status, fmt.Errorf("upstream rejected credentials (HTTP %d)", status)
+		return nil, status, upstreamBalanceAccessError(body, status)
 	}
 	if status != http.StatusNotFound && status != http.StatusMethodNotAllowed && (status < 200 || status >= 300) {
 		return nil, status, fmt.Errorf("upstream returned HTTP %d", status)
 	}
 
-	subscriptionURL := "/v1/dashboard/billing/subscription"
-	subscription, subscriptionStatus, subErr := s.getUpstreamJSON(ctx, account, baseURL, subscriptionURL, nil, apiKey, proxyURL)
+	value, status, err := s.queryNewAPIBilling(ctx, account, baseURL, apiKey, proxyURL)
+	if !errors.Is(err, errUpstreamAccountBalanceUnsupported) && status != http.StatusForbidden {
+		return value, status, err
+	}
+	if errors.Is(err, errUpstreamBalanceGroupDeleted) {
+		return nil, status, err
+	}
+	token, tokenStatus, tokenErr := s.getUpstreamJSON(ctx, account, baseURL, newAPITokenUsagePath, nil, apiKey, proxyURL)
+	if tokenErr == nil && tokenStatus == http.StatusOK {
+		if value, parseErr := parseNewAPITokenUsage(token); parseErr == nil {
+			return value, tokenStatus, nil
+		}
+	}
+	return nil, status, err
+}
+
+const newAPITokenUsagePath = "/api/usage/token/"
+
+func (s *UpstreamAccountBalanceService) queryNewAPIBilling(ctx context.Context, account *Account, baseURL, apiKey, proxyURL string) (*upstreamAccountBalanceValue, int, error) {
+	subscription, subscriptionStatus, subErr := s.getUpstreamJSON(ctx, account, baseURL, "/v1/dashboard/billing/subscription", nil, apiKey, proxyURL)
 	if subErr != nil {
 		return nil, subscriptionStatus, subErr
 	}
 	if subscriptionStatus == http.StatusUnauthorized || subscriptionStatus == http.StatusForbidden {
-		return nil, subscriptionStatus, fmt.Errorf("upstream rejected credentials (HTTP %d)", subscriptionStatus)
+		return nil, subscriptionStatus, upstreamBalanceAccessError(subscription, subscriptionStatus)
 	}
 	if subscriptionStatus == http.StatusNotFound || subscriptionStatus == http.StatusMethodNotAllowed {
 		return nil, subscriptionStatus, errUpstreamAccountBalanceUnsupported
@@ -280,7 +298,7 @@ func (s *UpstreamAccountBalanceService) queryUpstream(ctx context.Context, accou
 		return nil, usageStatus, usageErr
 	}
 	if usageStatus == http.StatusUnauthorized || usageStatus == http.StatusForbidden {
-		return nil, usageStatus, fmt.Errorf("upstream rejected credentials (HTTP %d)", usageStatus)
+		return nil, usageStatus, upstreamBalanceAccessError(usage, usageStatus)
 	}
 	if usageStatus == http.StatusNotFound || usageStatus == http.StatusMethodNotAllowed {
 		return nil, usageStatus, errUpstreamAccountBalanceUnsupported
@@ -304,13 +322,30 @@ func (s *UpstreamAccountBalanceService) getUpstreamJSON(
 	apiKey string,
 	proxyURL string,
 ) ([]byte, int, error) {
-	target, err := cnValidateProbeURL(s.cfg, buildOpenAIEndpointURL(baseURL, endpoint))
+	targetURL := buildOpenAIEndpointURL(baseURL, endpoint)
+	if endpoint == newAPITokenUsagePath {
+		base, parseErr := url.Parse(baseURL)
+		if parseErr != nil {
+			return nil, 0, errors.New("invalid balance endpoint")
+		}
+		base.Path = strings.TrimSuffix(strings.TrimRight(base.Path, "/"), "/v1") + endpoint
+		base.RawPath = ""
+		base.RawQuery = ""
+		base.ForceQuery = false
+		base.Fragment = ""
+		targetURL = base.String()
+	}
+	target, err := cnValidateProbeURL(s.cfg, targetURL)
 	if err != nil {
 		return nil, 0, fmt.Errorf("balance endpoint rejected by URL security policy: %w", err)
 	}
 	parsed, err := url.Parse(target)
 	if err != nil {
 		return nil, 0, errors.New("invalid balance endpoint")
+	}
+	if endpoint == newAPITokenUsagePath {
+		parsed.Path = strings.TrimRight(parsed.Path, "/") + "/"
+		parsed.RawPath = ""
 	}
 	if len(query) > 0 {
 		parsed.RawQuery = query.Encode()
@@ -474,6 +509,43 @@ func parseNewAPIBillingBalance(subscriptionBody, usageBody []byte) (*upstreamAcc
 	return &upstreamAccountBalanceValue{Balance: &balance, Unit: "upstream_credit", Source: "newapi_billing"}, nil
 }
 
+func parseNewAPITokenUsage(body []byte) (*upstreamAccountBalanceValue, error) {
+	if !gjson.ValidBytes(body) || gjson.GetBytes(body, "code").Type != gjson.True || gjson.GetBytes(body, "data.object").Str != "token_usage" {
+		return nil, errUpstreamAccountBalanceUnsupported
+	}
+	value := &upstreamAccountBalanceValue{Unit: "quota_units", Scope: "key", Source: "newapi_token_usage"}
+	switch gjson.GetBytes(body, "data.unlimited_quota").Type {
+	case gjson.True:
+		value.Unlimited = true
+	case gjson.False:
+		remaining := gjson.GetBytes(body, "data.total_available")
+		amount := remaining.Float()
+		if remaining.Type != gjson.Number || math.IsInf(amount, 0) || math.IsNaN(amount) {
+			return nil, errUpstreamAccountBalanceUnsupported
+		}
+		value.Balance = &amount
+	default:
+		return nil, errUpstreamAccountBalanceUnsupported
+	}
+	return value, nil
+}
+
+var errUpstreamBalanceGroupDeleted = errors.New("密钥所属的上游分组已删除")
+var errUpstreamBalanceGroupDenied = errors.New("当前密钥无权访问上游分组")
+
+func upstreamBalanceAccessError(body []byte, status int) error {
+	if status == http.StatusForbidden && gjson.ValidBytes(body) {
+		if gjson.GetBytes(body, "code").Str == "GROUP_DELETED" || gjson.GetBytes(body, "error.code").Str == "GROUP_DELETED" {
+			return errUpstreamBalanceGroupDeleted
+		}
+		message := strings.ToLower(strings.TrimSpace(gjson.GetBytes(body, "error.message").Str))
+		if strings.HasPrefix(message, "no permission to access group ") {
+			return errUpstreamBalanceGroupDenied
+		}
+	}
+	return fmt.Errorf("upstream rejected credentials (HTTP %d)", status)
+}
+
 func decodeUpstreamAccountBalanceSnapshot(extra map[string]any) *UpstreamAccountBalanceSnapshot {
 	if extra == nil || extra[UpstreamAccountBalanceExtraKey] == nil {
 		return nil
@@ -513,6 +585,9 @@ func safeUpstreamBalanceError(err error) string {
 	}
 	if errors.Is(err, errUpstreamAccountBalanceUnsupported) {
 		return "上游未提供可识别的余额接口"
+	}
+	if errors.Is(err, errUpstreamBalanceGroupDeleted) || errors.Is(err, errUpstreamBalanceGroupDenied) {
+		return err.Error()
 	}
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) {

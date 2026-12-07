@@ -304,3 +304,65 @@ func TestUpstreamAccountBalanceQueriesNewAPIBillingFallback(t *testing.T) {
 	require.Equal(t, "2026-06-01", gotStartDate)
 	require.Equal(t, "2026-06-14", gotEndDate)
 }
+
+func TestUpstreamAccountBalanceGroupAccessAndReadOnlyQuota(t *testing.T) {
+	const groupDenied = `{"error":{"message":"No permission to access group private-group (request id: private-id)"}}`
+	for _, tc := range []struct {
+		name, native, billing, token string
+		nativeStatus, billingStatus  int
+		wantError                    string
+		wantUnlimited                bool
+		wantCalls                    int
+	}{
+		{"deleted group", `{"code":"GROUP_DELETED","message":"sensitive"}`, "", "", 403, 0, "密钥所属的上游分组已删除", false, 1},
+		{"denied group unlimited key", "", groupDenied, `{"code":true,"data":{"object":"token_usage","unlimited_quota":true,"total_available":0}}`, 404, 403, "", true, 3},
+		{"limited key on a site without billing", "", "", `{"code":true,"data":{"object":"token_usage","unlimited_quota":false,"total_available":735}}`, 404, 404, "", false, 3},
+		{"missing quota preserves original denial", "", groupDenied, `{"code":true,"data":{"object":"token_usage","unlimited_quota":false}}`, 404, 403, "当前密钥无权访问上游分组", false, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int64
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				require.Equal(t, "Bearer sample-key", r.Header.Get("Authorization"))
+				switch r.URL.Path {
+				case "/relay/v1/usage":
+					w.WriteHeader(tc.nativeStatus)
+					_, _ = io.WriteString(w, tc.native)
+				case "/relay/v1/dashboard/billing/subscription":
+					w.WriteHeader(tc.billingStatus)
+					_, _ = io.WriteString(w, tc.billing)
+				case "/relay/api/usage/token/":
+					_, _ = io.WriteString(w, tc.token)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+			account := &Account{ID: 42, Type: AccountTypeAPIKey, Credentials: map[string]any{"base_url": server.URL + "/relay/v1/", "api_key": "sample-key"}}
+			cfg := &config.Config{}
+			cfg.Security.URLAllowlist.AllowInsecureHTTP = true
+			svc := NewUpstreamAccountBalanceService(&upstreamAccountBalanceTestRepo{account: account}, nil, upstreamAccountBalanceTestHTTP{client: server.Client()}, cfg)
+			items, err := svc.RefreshAccounts(context.Background(), []int64{42}, true)
+			require.NoError(t, err)
+			got := items[0].Snapshot
+			require.NotNil(t, got)
+			require.Equal(t, tc.wantError, got.Error)
+			require.EqualValues(t, tc.wantCalls, calls.Load())
+			if tc.wantError != "" {
+				require.Equal(t, UpstreamAccountBalanceFailed, got.Status)
+				require.Nil(t, got.Balance)
+				return
+			}
+			require.Equal(t, UpstreamAccountBalanceOK, got.Status)
+			require.Equal(t, "newapi_token_usage", got.Source)
+			require.Equal(t, "key", got.Scope)
+			require.Equal(t, tc.wantUnlimited, got.Unlimited)
+			if tc.wantUnlimited {
+				require.Nil(t, got.Balance)
+			} else {
+				require.Equal(t, 735.0, *got.Balance)
+				require.Equal(t, "quota_units", got.Unit)
+			}
+		})
+	}
+}

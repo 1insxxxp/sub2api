@@ -500,6 +500,7 @@ export default {
         failed: '查询失败',
         unlimited: '无限额度',
         upstreamCredit: '上游额度',
+        rawQuotaUnit: '额度单位',
         updatedAt: '更新时间：{value}'
       },
       allPrivacyModes: '全部Privacy状态',

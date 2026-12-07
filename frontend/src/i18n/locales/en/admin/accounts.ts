@@ -656,6 +656,7 @@ export default {
         failed: 'Query failed',
         unlimited: 'Unlimited',
         upstreamCredit: 'Upstream credit',
+        rawQuotaUnit: 'quota units',
         updatedAt: 'Updated: {value}'
       },
       allPrivacyModes: 'All Privacy States',
