@@ -4,7 +4,10 @@
       <section class="trial-section" :aria-label="t('onsiteSupport.trial')" :aria-busy="loading || claiming">
         <div class="trial-heading">
           <div class="trial-summary">
-            <span class="trial-gift" aria-hidden="true"><Icon name="gift" size="md" /></span>
+            <span class="trial-gift" aria-hidden="true">
+              <SupportYolk v-if="active && status?.application?.status === 'granted'" motion="free" side="right" :pressed="false" ambient="celebrate" />
+              <Icon v-else name="gift" size="md" />
+            </span>
             <div class="trial-identity">
               <h3 class="trial-label">{{ t('onsiteSupport.trial') }}</h3>
               <span v-if="status" data-test="trial-amount" class="trial-amount">
@@ -406,7 +409,7 @@ onBeforeUnmount(() => {
 }
 .trial-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .trial-summary { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
-.trial-gift { display: grid; flex-shrink: 0; place-items: center; width: 2rem; height: 2rem; border-radius: 8px; color: var(--support-accent-ink); background: var(--support-tint); }
+.trial-gift { position: relative; display: grid; flex-shrink: 0; place-items: center; width: 2rem; height: 2rem; border-radius: 8px; color: var(--support-accent-ink); background: var(--support-tint); }
 .trial-identity { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 0.5rem; min-width: 0; }
 .trial-label { font-size: 0.8125rem; font-weight: 500; overflow-wrap: anywhere; }
 .trial-amount { font-size: 1rem; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -414,6 +417,7 @@ onBeforeUnmount(() => {
 .trial-refresh:hover:not(:disabled) { color: var(--support-accent-ink); background: var(--support-tint); }
 .refresh-spinning { animation: support-refresh 1s linear infinite; }
 .trial-result { display: grid; gap: 0.25rem; margin-top: 0.375rem; font-size: 0.8125rem; line-height: 1.6; }
+.trial-gift :deep(.mascot) { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(.74); }
 .trial-status-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
 .trial-status-line > p { color: var(--workspace-muted); overflow-wrap: anywhere; }
 .trial-section > .support-muted { margin-top: 0.375rem; font-size: 0.75rem; line-height: 1.6; }

@@ -25,6 +25,10 @@ describe('SupportYolk ambient gestures', () => {
     ['sing', '.music-notes i'],
     ['dance', '.hand-left'],
     ['play', '.play-ball'],
+    ['shades', '.sunglasses'],
+    ['launch', '.egg'],
+    ['celebrate', '.confetti i'],
+    ['doze', '.sleep-marks i'],
   ] as const)('plays %s once and restores the original pose when cleared', async (ambient, part) => {
     const view = mount(SupportYolk, { props: base, attachTo: document.body })
     const animation = () => getComputedStyle(view.get(part).element).animation

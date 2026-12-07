@@ -122,6 +122,7 @@ describe('onsite trial support', () => {
     await flushPromises()
     expect(view.text()).toContain('已到账')
     expect(refreshUser).toHaveBeenCalledTimes(1)
+    expect(view.get('.trial-gift .mascot').classes()).toContain('mascot-ambient-celebrate')
   })
   it('cancels a preclaim check when another browser window signs into a different account', async () => {
     const view = render()

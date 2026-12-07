@@ -26,11 +26,16 @@ defineProps<{
       <span class="egg">
         <span class="yolk">
           <span class="face"><i /><i /></span>
+          <span class="sunglasses"><i /><i /></span>
+          <span class="party-hat" />
           <span class="hand hand-left" /><span class="hand hand-right" />
         </span>
         <span class="feet"><i /><i /></span>
         <span class="music-notes"><i>&#9834;</i><i>&#9835;</i></span>
         <span class="play-ball" />
+        <span class="rocket"><i /></span>
+        <span class="confetti"><i /><i /><i /><i /></span>
+        <span class="sleep-marks"><i>z</i><i>Z</i></span>
       </span>
     </span>
   </span>
@@ -274,8 +279,117 @@ defineProps<{
   0%, 72%, 76%, 100% { transform: none; }
   74% { transform: scaleY(0.15); }
 }
+/* Props are drawn on the original egg so every costume keeps its face and silhouette. */
+.sunglasses, .rocket, .party-hat, .confetti, .sleep-marks {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+}
+.mascot-ambient-shades .sunglasses {
+  display: flex;
+  top: 10px;
+  left: 4px;
+  gap: 2px;
+  animation: yolk-shades 2350ms ease-in-out both;
+}
+.sunglasses::before { content: ''; position: absolute; top: 2px; left: 8px; width: 6px; height: 2px; background: #292337; }
+.sunglasses i {
+  z-index: 1;
+  width: 11px;
+  height: 7px;
+  border: 1px solid #292337;
+  border-radius: 2px 2px 4px 4px;
+  background: linear-gradient(145deg, #51485c 30%, #b5a3b6 32% 39%, #302a40 42%);
+}
+.mascot-ambient-shades .hand-right { animation: yolk-salute 1200ms 220ms ease-in-out; }
+.mascot-ambient-launch .egg { animation: yolk-launch 2350ms ease-in-out; }
+.mascot-ambient-launch .rocket {
+  display: block;
+  bottom: -3px;
+  left: 5px;
+  width: 36px;
+  height: 12px;
+  border: 1px solid #a94348;
+  border-radius: 65% 32% 68% 44%;
+  background: linear-gradient(155deg, #fff5ee 44%, #f57769 47%, #c84552 90%);
+  box-shadow: 0 2px 3px #62374940;
+  transform: rotate(-13deg);
+  animation: yolk-prop 2350ms ease-in-out both;
+}
+.rocket::before { content: ''; position: absolute; left: 6px; bottom: -3px; width: 12px; height: 5px; border-radius: 2px 0 80% 50%; background: #bb4356; }
+.rocket::after { content: ''; position: absolute; right: 9px; top: 2px; width: 6px; height: 6px; border: 1px solid #557294; border-radius: 50%; background: #9ee2ff; }
+.rocket i { position: absolute; right: 100%; top: 4px; width: 10px; height: 5px; border-radius: 70% 25% 25% 70%; background: linear-gradient(90deg, #ff805400, #ff984e, #fff5a0); transform-origin: right; animation: yolk-flame 190ms ease-in-out 12 alternate; }
+.mascot-ambient-celebrate .party-hat {
+  display: block;
+  top: -7px;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  clip-path: polygon(50% 0, 100% 90%, 73% 100%, 17% 87%, 0 75%);
+  background: repeating-linear-gradient(145deg, #9d67e5 0 4px, #ffd483 4px 6px, #7e53c3 6px 9px);
+  transform: rotate(20deg);
+}
+.mascot-ambient-celebrate .confetti { display: block; inset: 0; }
+.confetti i {
+  position: absolute;
+  top: 9px;
+  left: 22px;
+  width: 3px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--paper);
+}
+.mascot-ambient-celebrate .confetti i { animation: yolk-confetti 1700ms ease-out both; }
+.confetti i:nth-child(1) { --paper: #cf5d88; --paper-x: -19px; --paper-y: -13px; }
+.confetti i:nth-child(2) { --paper: #956be6; --paper-x: -9px; --paper-y: -19px; animation-delay: 85ms; }
+.confetti i:nth-child(3) { --paper: #49a390; --paper-x: 8px; --paper-y: -17px; animation-delay: 130ms; }
+.confetti i:nth-child(4) { --paper: #e99b46; --paper-x: 20px; --paper-y: -10px; animation-delay: 45ms; }
+.mascot-ambient-doze .egg { animation: yolk-doze 2350ms ease-in-out; }
+.mascot-ambient-doze .face i { animation: yolk-sleep-eyes 2350ms ease-in-out; }
+.mascot-ambient-doze .sleep-marks { display: flex; top: -5px; right: 0; gap: 2px; color: #775b9f; }
+.sleep-marks i { font: 700 10px/1 system-ui, sans-serif; }
+.mascot-ambient-doze .sleep-marks i { animation: yolk-sleep-mark 1600ms ease-out both; }
+.mascot-ambient-doze .sleep-marks i + i { animation-delay: 340ms; }
+@keyframes yolk-prop {
+  0%, 100% { opacity: 0; }
+  14%, 85% { opacity: 1; }
+}
+@keyframes yolk-shades {
+  0%, 100% { opacity: 0; transform: translateY(-4px); }
+  15%, 85% { opacity: 1; transform: none; }
+}
+@keyframes yolk-launch {
+  0%, 100% { transform: none; }
+  22% { transform: translateY(1px) rotate(-6deg); }
+  46%, 58% { transform: translateY(-12px) rotate(-9deg); }
+  85% { transform: translateY(1px) rotate(2deg); }
+}
+@keyframes yolk-flame {
+  from { transform: scaleX(.55); }
+  to { transform: scaleX(1); }
+}
+@keyframes yolk-confetti {
+  0%, 100% { opacity: 0; }
+  18%, 55% { opacity: 1; }
+  55% { transform: translate(var(--paper-x), var(--paper-y)) rotate(85deg); }
+  100% { transform: translate(var(--paper-x), 7px) rotate(200deg); }
+}
+@keyframes yolk-doze {
+  0%, 100% { transform: none; }
+  30%, 78% { transform: translateY(3px) rotate(-5deg) scale(1.035, .9); }
+}
+@keyframes yolk-sleep-eyes {
+  0%, 100% { transform: none; }
+  28%, 82% { transform: scaleY(.2); }
+}
+@keyframes yolk-sleep-mark {
+  0%, 100% { opacity: 0; }
+  24%, 67% { opacity: 1; }
+  100% { transform: translateY(-8px); }
+}
 @media (prefers-reduced-motion: reduce) {
   .mascot::before, .mascot * { animation: none !important; transition: none !important; }
   .mascot-held .mascot-pat { transform: scale(1.02, .98); }
+  .mascot-ambient-celebrate .confetti { display: none; }
 }
 </style>

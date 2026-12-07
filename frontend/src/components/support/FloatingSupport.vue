@@ -322,16 +322,18 @@ onBeforeUnmount(() => {
           @lostpointercapture="finish"
           @click="toggle"
         >
-          <SupportYolk
-            :key="pressSequence"
-            :motion="motion"
-            :ambient="ambient"
-            :side="dock.side"
-            :pressed="pressed"
-            :held="grabbing && !drag"
-            :reaction="reaction"
-            :attentive="(hovered || keyboardFocused) && !grabbing"
-          />
+          <span class="support-entrance">
+            <SupportYolk
+              :key="pressSequence"
+              :motion="motion"
+              :ambient="ambient"
+              :side="dock.side"
+              :pressed="pressed"
+              :held="grabbing && !drag"
+              :reaction="reaction"
+              :attentive="(hovered || keyboardFocused) && !grabbing"
+            />
+          </span>
         </button>
       </div>
     </div>
@@ -390,6 +392,16 @@ onBeforeUnmount(() => {
   transition: transform 320ms cubic-bezier(.2,.7,.2,1);
 }
 .support-launcher::before { content: ''; position: absolute; inset: 0 calc(0px - var(--edge-right)) 0 calc(0px - var(--edge-left)); }
+.support-entrance { display: block; transform-origin: 50% 82%; }
+@media (prefers-reduced-motion: no-preference) {
+  .support-entrance { animation: support-entrance 520ms ease-out both; }
+}
+@keyframes support-entrance {
+  0% { opacity: 0; transform: translateY(-15px) rotate(-8deg) scale(.78); }
+  52% { opacity: 1; transform: translateY(2px) scale(1.07, .90); }
+  76% { transform: translateY(-2px) scale(.98, 1.03); }
+  100% { opacity: 1; transform: none; }
+}
 .support-launcher > :deep(*) { pointer-events: none; }
 .floating-support[data-tucked="true"] .support-launcher { transform: translateX(var(--tuck-shift)); }
 .floating-support[data-motion="walking"] .support-launcher { animation: support-walk var(--support-walk-ms) cubic-bezier(.22,.16,.78,.84) both; will-change: translate; }
