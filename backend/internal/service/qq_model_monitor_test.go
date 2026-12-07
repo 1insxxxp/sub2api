@@ -3,10 +3,34 @@
 package service
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
+
+func TestQQModelMonitorChineseModelRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	svc := NewQQModelMonitorService(&SettingService{settingRepo: newMockSettingRepo()})
+	const model = "逆ais/gemini-4-argon"
+	cfg, err := svc.SaveConfig(ctx, []QQModelMonitorGroup{{
+		GroupID: "123", Origin: "official:GroupMessage:123", Enabled: true, Models: []string{model},
+	}})
+	require.NoError(t, err)
+	stored, err := svc.GetConfig(ctx)
+	require.NoError(t, err)
+	require.Equal(t, cfg, stored)
+	require.Equal(t, []string{model}, stored.Groups[0].Models)
+
+	status := QQModelMonitorStatus{Version: cfg.Version, Groups: []QQModelMonitorGroupStatus{{
+		GroupID: "123", LastStatus: "success",
+		ModelResults: []QQModelMonitorResult{{Model: model, Status: "success", DurationMS: 42}},
+	}}}
+	require.NoError(t, svc.SaveStatus(ctx, status))
+	reported, err := svc.GetStatus(ctx)
+	require.NoError(t, err)
+	require.Equal(t, status, *reported)
+}
 
 func TestNormalizeQQModelMonitorConfigDeduplicatesAndVersions(t *testing.T) {
 	groups, version, err := normalizeQQModelMonitorConfig([]QQModelMonitorGroup{

@@ -22,7 +22,7 @@ const (
 var (
 	ErrQQModelMonitorInvalid = errors.New("invalid QQ model monitor request")
 	qqMonitorGroupIDRE       = regexp.MustCompile(`^[A-Za-z0-9_-]{1,80}$`)
-	qqMonitorModelRE         = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$`)
+	qqMonitorModelRE         = regexp.MustCompile(`^[A-Za-z0-9\p{Han}][A-Za-z0-9\p{Han}._:/-]{0,159}$`)
 )
 
 type QQModelMonitorGroup struct {
