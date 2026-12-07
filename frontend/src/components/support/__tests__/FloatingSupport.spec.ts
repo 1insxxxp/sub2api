@@ -108,6 +108,19 @@ describe('floating support', () => {
     return { view, button, pointer, click }
   }
 
+  it('prevents native link dragging only when the launcher accepts a mouse grab', async () => {
+    const { button } = await dockFixture()
+    const press = (mouseButton: number) => {
+      const event = Object.assign(new MouseEvent('pointerdown', {
+        bubbles: true, cancelable: true, button: mouseButton, clientX: 320, clientY: 500,
+      }), { pointerId: 1, pointerType: 'mouse', isPrimary: true })
+      button.element.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(press(2)).toBe(false)
+    expect(press(0)).toBe(true)
+  })
+
   async function awaitWalk(view: VueWrapper) {
     for (let i = 0; i < 320 && view.attributes('data-motion') !== 'walking'; i++) {
       await vi.advanceTimersByTimeAsync(100)

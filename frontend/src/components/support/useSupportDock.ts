@@ -142,6 +142,11 @@ export function useSupportDock(
   function start(event: PointerEvent) {
     if (!track.value || !event.isPrimary || event.button !== 0 || grab) return
     const button = event.currentTarget as HTMLButtonElement
+    if (event.pointerType === 'mouse') {
+      // A moving launcher can expose a link under the press and start a native drag.
+      event.preventDefault()
+      button.focus({ preventScroll: true })
+    }
     const rect = button.getBoundingClientRect()
     const bounds = track.value.getBoundingClientRect()
     const wasWalking = motion.value === 'walking'
