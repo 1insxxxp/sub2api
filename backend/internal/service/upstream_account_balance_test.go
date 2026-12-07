@@ -17,41 +17,41 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestUpstreamAccountBalanceParsesSub2APIUsageModes(t *testing.T) {
+func TestUpstreamAccountBalanceParsesOnlySub2APIWallet(t *testing.T) {
 	tests := []struct {
-		name string
-		body string
-		want float64
-		mode string
+		name   string
+		body   string
+		want   float64
+		wallet bool
 	}{
 		{
-			name: "wallet",
-			body: `{"mode":"unrestricted","planName":"钱包余额","balance":4.25,"remaining":4.25,"unit":"USD"}`,
-			want: 4.25,
-			mode: "unrestricted",
+			name:   "wallet",
+			body:   `{"mode":"unrestricted","planName":"钱包余额","balance":4.25,"remaining":99,"unit":"USD"}`,
+			want:   4.25,
+			wallet: true,
 		},
+		{name: "zero wallet", body: `{"mode":"unrestricted","balance":0}`, wallet: true},
 		{
 			name: "subscription",
 			body: `{"mode":"unrestricted","planName":"Gemini Ultra","remaining":10,"unit":"USD"}`,
-			want: 10,
-			mode: "unrestricted",
 		},
 		{
 			name: "key quota",
-			body: `{"mode":"quota_limited","quota":{"limit":12,"used":8.25,"remaining":3.75,"unit":"USD"},"remaining":3.75,"unit":"USD"}`,
-			want: 3.75,
-			mode: "quota_limited",
+			body: `{"mode":"quota_limited","quota":{"limit":12,"used":8.25,"remaining":3.75,"unit":"USD"},"remaining":3.75,"balance":3.75,"unit":"USD"}`,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := parseSub2APIUsageBalance([]byte(tt.body))
+			if !tt.wallet {
+				require.Error(t, err)
+				return
+			}
 			require.NoError(t, err)
 			require.NotNil(t, got.Balance)
 			require.Equal(t, tt.want, *got.Balance)
-			require.Equal(t, tt.mode, got.Mode)
-			require.Equal(t, map[string]string{"wallet": "wallet", "subscription": "subscription", "key quota": "key"}[tt.name], got.Scope)
+			require.Equal(t, "wallet", got.Scope)
 		})
 	}
 }
@@ -59,30 +59,6 @@ func TestUpstreamAccountBalanceParsesSub2APIUsageModes(t *testing.T) {
 func TestUpstreamAccountBalanceDoesNotTreatMissingRemainingAsZero(t *testing.T) {
 	_, err := parseSub2APIUsageBalance([]byte(`{"mode":"quota_limited","rate_limits":[{"window":"5h","remaining":2}]}`))
 	require.Error(t, err)
-}
-
-func TestUpstreamAccountBalanceParsesNewAPIBilling(t *testing.T) {
-	got, err := parseNewAPIBillingBalance(
-		[]byte(`{"object":"billing_subscription","has_payment_method":true,"hard_limit_usd":12.5}`),
-		[]byte(`{"object":"list","total_usage":250}`),
-	)
-	require.NoError(t, err)
-	require.NotNil(t, got.Balance)
-	require.Equal(t, 10.0, *got.Balance)
-	require.Equal(t, "upstream_credit", got.Unit)
-	require.Equal(t, "newapi_billing", got.Source)
-}
-
-func TestUpstreamAccountBalanceRejectsMalformedOrMissingNewAPIUsage(t *testing.T) {
-	for _, usage := range []string{"not-json", `{"object":"list"}`, `{"total_usage":"unknown"}`} {
-		t.Run(usage, func(t *testing.T) {
-			_, err := parseNewAPIBillingBalance(
-				[]byte(`{"hard_limit_usd":10}`),
-				[]byte(usage),
-			)
-			require.Error(t, err)
-		})
-	}
 }
 
 type upstreamAccountBalanceTestRepo struct {
@@ -269,20 +245,15 @@ func TestUpstreamAccountBalanceAuthenticationFailureIsNotZero(t *testing.T) {
 	require.NotContains(t, fmt.Sprint(repo.account.Extra), "secret-upstream-key")
 }
 
-func TestUpstreamAccountBalanceQueriesNewAPIBillingFallback(t *testing.T) {
-	var gotStartDate, gotEndDate string
+func TestUpstreamAccountBalanceRejectsAmbiguousNewAPIBilling(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/usage":
 			http.NotFound(w, r)
 		case "/v1/dashboard/billing/subscription":
 			_, _ = io.WriteString(w, `{"has_payment_method":true,"hard_limit_usd":8}`)
-		case "/v1/dashboard/billing/usage":
-			gotStartDate = r.URL.Query().Get("start_date")
-			gotEndDate = r.URL.Query().Get("end_date")
-			_, _ = io.WriteString(w, `{"total_usage":125}`)
 		default:
-			http.NotFound(w, r)
+			t.Errorf("unexpected request: %s", r.URL.Path)
 		}
 	}))
 	defer server.Close()
@@ -298,26 +269,20 @@ func TestUpstreamAccountBalanceQueriesNewAPIBillingFallback(t *testing.T) {
 	svc.now = func() time.Time { return time.Date(2026, time.June, 14, 12, 0, 0, 0, time.UTC) }
 	items, err := svc.RefreshAccounts(context.Background(), []int64{44}, true)
 	require.NoError(t, err)
-	require.Equal(t, UpstreamAccountBalanceOK, items[0].Snapshot.Status)
-	require.Equal(t, "newapi_billing", items[0].Snapshot.Source)
-	require.Equal(t, 6.75, *items[0].Snapshot.Balance)
-	require.Equal(t, "2026-06-01", gotStartDate)
-	require.Equal(t, "2026-06-14", gotEndDate)
+	require.Equal(t, UpstreamAccountBalanceUnsupported, items[0].Snapshot.Status)
+	require.Nil(t, items[0].Snapshot.Balance)
 }
 
-func TestUpstreamAccountBalanceGroupAccessAndReadOnlyQuota(t *testing.T) {
+func TestUpstreamAccountBalancePreservesGroupErrorsWithoutQueryingKeyQuota(t *testing.T) {
 	const groupDenied = `{"error":{"message":"No permission to access group private-group (request id: private-id)"}}`
 	for _, tc := range []struct {
-		name, native, billing, token string
-		nativeStatus, billingStatus  int
-		wantError                    string
-		wantUnlimited                bool
-		wantCalls                    int
+		name, native, billing       string
+		nativeStatus, billingStatus int
+		wantError                   string
+		wantCalls                   int
 	}{
-		{"deleted group", `{"code":"GROUP_DELETED","message":"sensitive"}`, "", "", 403, 0, "密钥所属的上游分组已删除", false, 1},
-		{"denied group unlimited key", "", groupDenied, `{"code":true,"data":{"object":"token_usage","unlimited_quota":true,"total_available":0}}`, 404, 403, "", true, 3},
-		{"limited key on a site without billing", "", "", `{"code":true,"data":{"object":"token_usage","unlimited_quota":false,"total_available":735}}`, 404, 404, "", false, 3},
-		{"missing quota preserves original denial", "", groupDenied, `{"code":true,"data":{"object":"token_usage","unlimited_quota":false}}`, 404, 403, "当前密钥无权访问上游分组", false, 3},
+		{"deleted group", `{"code":"GROUP_DELETED","message":"sensitive"}`, "", 403, 0, "密钥所属的上游分组已删除", 1},
+		{"denied group", "", groupDenied, 404, 403, "当前密钥无权访问上游分组", 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls atomic.Int64
@@ -331,9 +296,8 @@ func TestUpstreamAccountBalanceGroupAccessAndReadOnlyQuota(t *testing.T) {
 				case "/relay/v1/dashboard/billing/subscription":
 					w.WriteHeader(tc.billingStatus)
 					_, _ = io.WriteString(w, tc.billing)
-				case "/relay/api/usage/token/":
-					_, _ = io.WriteString(w, tc.token)
 				default:
+					t.Errorf("unexpected request: %s", r.URL.Path)
 					http.NotFound(w, r)
 				}
 			}))
@@ -348,21 +312,8 @@ func TestUpstreamAccountBalanceGroupAccessAndReadOnlyQuota(t *testing.T) {
 			require.NotNil(t, got)
 			require.Equal(t, tc.wantError, got.Error)
 			require.EqualValues(t, tc.wantCalls, calls.Load())
-			if tc.wantError != "" {
-				require.Equal(t, UpstreamAccountBalanceFailed, got.Status)
-				require.Nil(t, got.Balance)
-				return
-			}
-			require.Equal(t, UpstreamAccountBalanceOK, got.Status)
-			require.Equal(t, "newapi_token_usage", got.Source)
-			require.Equal(t, "key", got.Scope)
-			require.Equal(t, tc.wantUnlimited, got.Unlimited)
-			if tc.wantUnlimited {
-				require.Nil(t, got.Balance)
-			} else {
-				require.Equal(t, 735.0, *got.Balance)
-				require.Equal(t, "quota_units", got.Unit)
-			}
+			require.Equal(t, UpstreamAccountBalanceFailed, got.Status)
+			require.Nil(t, got.Balance)
 		})
 	}
 }

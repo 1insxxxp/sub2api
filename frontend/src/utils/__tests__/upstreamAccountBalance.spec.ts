@@ -6,6 +6,7 @@ import type { UpstreamAccountBalanceSnapshot } from '@/types'
 const t = (key: string) => key
 const snapshot = (overrides: Partial<UpstreamAccountBalanceSnapshot>): UpstreamAccountBalanceSnapshot => ({
   status: 'ok',
+  scope: 'wallet',
   fetched_at: '2026-12-07T00:00:00Z',
   ...overrides
 })
@@ -26,18 +27,15 @@ describe('formatUpstreamAccountBalance', () => {
     expect(formatUpstreamAccountBalance(snapshot({ balance: 0.00004, unit: 'USD' }), t)).toBe('$0.00004')
   })
 
-  it('shows a diagnosed failure and labels raw key quota units', () => {
+  it('shows a diagnosed failure and hides legacy quota snapshots', () => {
     expect(formatUpstreamAccountBalance(snapshot({ status: 'failed', error: '密钥所属的上游分组已删除' }), t)).toBe('密钥所属的上游分组已删除')
-    expect(formatUpstreamAccountBalance(snapshot({ balance: 735, unit: 'quota_units' }), t)).toBe('735 admin.accounts.upstreamBalance.rawQuotaUnit')
+    for (const scope of ['key', 'subscription', undefined] as const) {
+      expect(formatUpstreamAccountBalance(snapshot({ scope, balance: 735 }), t)).toBe('admin.accounts.upstreamBalance.notQueried')
+    }
   })
 
-  it('does not label NewAPI quota units as dollars', () => {
-    expect(formatUpstreamAccountBalance(snapshot({ balance: 3.25, unit: 'upstream_credit' }), t))
-      .toBe('admin.accounts.upstreamBalance.upstreamCredit: 3.25')
-  })
-
-  it('handles unlimited and invalid numeric values explicitly', () => {
-    expect(formatUpstreamAccountBalance(snapshot({ unlimited: true }), t)).toBe('admin.accounts.upstreamBalance.unlimited')
+  it('does not display unlimited as a wallet amount', () => {
+    expect(formatUpstreamAccountBalance(snapshot({ unlimited: true }), t)).toBe('admin.accounts.upstreamBalance.failed')
     expect(formatUpstreamAccountBalance(snapshot({ balance: Number.NaN }), t)).toBe('admin.accounts.upstreamBalance.failed')
   })
 })

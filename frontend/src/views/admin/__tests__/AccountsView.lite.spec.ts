@@ -365,6 +365,7 @@ describe('admin AccountsView lite account list', () => {
     listAccounts.mockResolvedValue({ items: [account], total: 1, page: 1, page_size: 20, pages: 1 })
     const snapshot = {
       status: 'ok' as const,
+      scope: 'wallet' as const,
       balance: 3.5,
       unit: 'USD',
       fetched_at: '2026-12-07T00:00:00Z'

@@ -455,6 +455,9 @@ func redactAccountManagedExtra(extra map[string]any) map[string]any {
 			continue
 		case key == service.UpstreamAccountBalanceExtraKey:
 			if snapshot, ok := value.(map[string]any); ok {
+				if snapshot["status"] == "ok" && snapshot["scope"] != "wallet" {
+					continue
+				}
 				copy := make(map[string]any, len(snapshot))
 				for snapshotKey, snapshotValue := range snapshot {
 					if snapshotKey != "identity" {
@@ -462,8 +465,6 @@ func redactAccountManagedExtra(extra map[string]any) map[string]any {
 					}
 				}
 				redacted[key] = copy
-			} else {
-				redacted[key] = value
 			}
 		case service.IsOpenAICodexTicketPrivateExtraKey(key):
 			continue

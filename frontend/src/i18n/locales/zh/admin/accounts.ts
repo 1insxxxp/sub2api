@@ -491,16 +491,12 @@ export default {
         batchPartial: '倍率探测部分完成：成功 {success} 个，失败 {failed} 个'
       },
       upstreamBalance: {
-        keyQuota: '密钥余量',
-        subscriptionQuota: '订阅余量',
         refresh: '刷新上游余额',
         refreshing: '查询中',
         notQueried: '未查询',
-        unsupported: '暂不支持',
+        unsupported: '钱包余额不可查',
         failed: '查询失败',
-        unlimited: '无限额度',
-        upstreamCredit: '上游额度',
-        rawQuotaUnit: '额度单位',
+        upstreamCredit: '钱包余额',
         updatedAt: '更新时间：{value}'
       },
       allPrivacyModes: '全部Privacy状态',

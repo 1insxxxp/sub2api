@@ -33,7 +33,6 @@ const (
 	upstreamAccountBalanceFreshFor            = 30 * time.Minute
 	upstreamAccountBalanceUnsupportedFreshFor = 8 * time.Hour
 	upstreamAccountBalanceFailedFreshFor      = 5 * time.Minute
-	newAPIUnlimitedQuotaSentinel              = 100_000_000.0
 )
 
 type upstreamAccountBalanceAccountRepo interface {
@@ -68,15 +67,14 @@ type UpstreamAccountBalanceItem struct {
 }
 
 type upstreamAccountBalanceValue struct {
-	Balance   *float64
-	Unit      string
-	Mode      string
-	Scope     string
-	Source    string
-	Unlimited bool
+	Balance *float64
+	Unit    string
+	Mode    string
+	Scope   string
+	Source  string
 }
 
-// UpstreamAccountBalanceService queries standard Sub2API and NewAPI balance endpoints.
+// UpstreamAccountBalanceService queries verified upstream wallet balances.
 type UpstreamAccountBalanceService struct {
 	accountRepo  upstreamAccountBalanceAccountRepo
 	proxyRepo    upstreamAccountBalanceProxyRepo
@@ -232,15 +230,17 @@ func (s *UpstreamAccountBalanceService) refreshAccountOnce(ctx context.Context, 
 	snapshot.Mode = value.Mode
 	snapshot.Scope = value.Scope
 	snapshot.Source = value.Source
-	snapshot.Unlimited = value.Unlimited
 	return s.persistStatus(ctx, account.ID, snapshot)
 }
 
 func (s *UpstreamAccountBalanceService) queryUpstream(ctx context.Context, account *Account, baseURL, apiKey, proxyURL string) (*upstreamAccountBalanceValue, int, error) {
-	body, status, err := s.getUpstreamJSON(ctx, account, baseURL, "/v1/usage", nil, apiKey, proxyURL)
+	body, status, err := s.getUpstreamJSON(ctx, account, baseURL, "/v1/usage", apiKey, proxyURL)
 	if err == nil && status >= 200 && status < 300 {
 		if value, parseErr := parseSub2APIUsageBalance(body); parseErr == nil {
 			return value, status, nil
+		}
+		if gjson.ValidBytes(body) && gjson.GetBytes(body, "mode").Str != "" {
+			return nil, status, errUpstreamAccountBalanceUnsupported
 		}
 	}
 	if err != nil {
@@ -253,64 +253,19 @@ func (s *UpstreamAccountBalanceService) queryUpstream(ctx context.Context, accou
 		return nil, status, fmt.Errorf("upstream returned HTTP %d", status)
 	}
 
-	value, status, err := s.queryNewAPIBilling(ctx, account, baseURL, apiKey, proxyURL)
-	if !errors.Is(err, errUpstreamAccountBalanceUnsupported) && status != http.StatusForbidden {
-		return value, status, err
-	}
-	if errors.Is(err, errUpstreamBalanceGroupDeleted) {
+	// NewAPI's billing response can represent the key or the wallet, depending on server settings.
+	// Only use it to preserve access diagnostics.
+	body, status, err = s.getUpstreamJSON(ctx, account, baseURL, "/v1/dashboard/billing/subscription", apiKey, proxyURL)
+	if err != nil {
 		return nil, status, err
 	}
-	token, tokenStatus, tokenErr := s.getUpstreamJSON(ctx, account, baseURL, newAPITokenUsagePath, nil, apiKey, proxyURL)
-	if tokenErr == nil && tokenStatus == http.StatusOK {
-		if value, parseErr := parseNewAPITokenUsage(token); parseErr == nil {
-			return value, tokenStatus, nil
-		}
+	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+		return nil, status, upstreamBalanceAccessError(body, status)
 	}
-	return nil, status, err
-}
-
-const newAPITokenUsagePath = "/api/usage/token/"
-
-func (s *UpstreamAccountBalanceService) queryNewAPIBilling(ctx context.Context, account *Account, baseURL, apiKey, proxyURL string) (*upstreamAccountBalanceValue, int, error) {
-	subscription, subscriptionStatus, subErr := s.getUpstreamJSON(ctx, account, baseURL, "/v1/dashboard/billing/subscription", nil, apiKey, proxyURL)
-	if subErr != nil {
-		return nil, subscriptionStatus, subErr
+	if status == http.StatusNotFound || status == http.StatusMethodNotAllowed || status >= 200 && status < 300 {
+		return nil, status, errUpstreamAccountBalanceUnsupported
 	}
-	if subscriptionStatus == http.StatusUnauthorized || subscriptionStatus == http.StatusForbidden {
-		return nil, subscriptionStatus, upstreamBalanceAccessError(subscription, subscriptionStatus)
-	}
-	if subscriptionStatus == http.StatusNotFound || subscriptionStatus == http.StatusMethodNotAllowed {
-		return nil, subscriptionStatus, errUpstreamAccountBalanceUnsupported
-	}
-	if subscriptionStatus < 200 || subscriptionStatus >= 300 {
-		return nil, subscriptionStatus, fmt.Errorf("upstream returned HTTP %d", subscriptionStatus)
-	}
-	query := url.Values{}
-	now := s.currentTime()
-	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
-	if hasPaymentMethod := gjson.GetBytes(subscription, "has_payment_method"); hasPaymentMethod.Exists() && !hasPaymentMethod.Bool() {
-		start = now.AddDate(0, 0, -100)
-	}
-	query.Set("start_date", start.Format("2006-01-02"))
-	query.Set("end_date", now.Format("2006-01-02"))
-	usage, usageStatus, usageErr := s.getUpstreamJSON(ctx, account, baseURL, "/v1/dashboard/billing/usage", query, apiKey, proxyURL)
-	if usageErr != nil {
-		return nil, usageStatus, usageErr
-	}
-	if usageStatus == http.StatusUnauthorized || usageStatus == http.StatusForbidden {
-		return nil, usageStatus, upstreamBalanceAccessError(usage, usageStatus)
-	}
-	if usageStatus == http.StatusNotFound || usageStatus == http.StatusMethodNotAllowed {
-		return nil, usageStatus, errUpstreamAccountBalanceUnsupported
-	}
-	if usageStatus < 200 || usageStatus >= 300 {
-		return nil, usageStatus, fmt.Errorf("upstream returned HTTP %d", usageStatus)
-	}
-	value, parseErr := parseNewAPIBillingBalance(subscription, usage)
-	if parseErr != nil {
-		return nil, usageStatus, errUpstreamAccountBalanceUnsupported
-	}
-	return value, usageStatus, nil
+	return nil, status, fmt.Errorf("upstream returned HTTP %d", status)
 }
 
 func (s *UpstreamAccountBalanceService) getUpstreamJSON(
@@ -318,42 +273,18 @@ func (s *UpstreamAccountBalanceService) getUpstreamJSON(
 	account *Account,
 	baseURL string,
 	endpoint string,
-	query url.Values,
 	apiKey string,
 	proxyURL string,
 ) ([]byte, int, error) {
 	targetURL := buildOpenAIEndpointURL(baseURL, endpoint)
-	if endpoint == newAPITokenUsagePath {
-		base, parseErr := url.Parse(baseURL)
-		if parseErr != nil {
-			return nil, 0, errors.New("invalid balance endpoint")
-		}
-		base.Path = strings.TrimSuffix(strings.TrimRight(base.Path, "/"), "/v1") + endpoint
-		base.RawPath = ""
-		base.RawQuery = ""
-		base.ForceQuery = false
-		base.Fragment = ""
-		targetURL = base.String()
-	}
 	target, err := cnValidateProbeURL(s.cfg, targetURL)
 	if err != nil {
 		return nil, 0, fmt.Errorf("balance endpoint rejected by URL security policy: %w", err)
 	}
-	parsed, err := url.Parse(target)
-	if err != nil {
-		return nil, 0, errors.New("invalid balance endpoint")
-	}
-	if endpoint == newAPITokenUsagePath {
-		parsed.Path = strings.TrimRight(parsed.Path, "/") + "/"
-		parsed.RawPath = ""
-	}
-	if len(query) > 0 {
-		parsed.RawQuery = query.Encode()
-	}
 	callCtx, cancel := context.WithTimeout(ctx, upstreamAccountBalanceTimeout)
 	defer cancel()
 	callCtx = WithHTTPUpstreamPublicHostsOnly(callCtx)
-	req, err := http.NewRequestWithContext(callCtx, http.MethodGet, parsed.String(), nil)
+	req, err := http.NewRequestWithContext(callCtx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, 0, errors.New("failed to build balance request")
 	}
@@ -441,6 +372,7 @@ func upstreamAccountBalanceCredentials(account *Account) (identity, baseURL, api
 		return "", "", "", errors.New("账号未配置上游 URL 或 API Key")
 	}
 	identityInput := map[string]any{
+		"scope":                   "wallet",
 		"platform":                account.Platform,
 		"type":                    account.Type,
 		"base_url":                baseURL,
@@ -459,75 +391,19 @@ func parseSub2APIUsageBalance(body []byte) (*upstreamAccountBalanceValue, error)
 		return nil, errors.New("invalid Sub2API usage response")
 	}
 	mode := strings.TrimSpace(gjson.GetBytes(body, "mode").String())
-	for _, path := range []string{"remaining", "quota.remaining", "balance"} {
-		field := gjson.GetBytes(body, path)
-		if !field.Exists() || field.Type != gjson.Number {
-			continue
-		}
-		balance := field.Float()
-		if math.IsNaN(balance) || math.IsInf(balance, 0) {
-			return nil, errors.New("invalid Sub2API usage balance")
-		}
-		unit := strings.TrimSpace(gjson.GetBytes(body, "unit").String())
-		if unit == "" {
-			unit = strings.TrimSpace(gjson.GetBytes(body, "quota.unit").String())
-		}
-		if len(unit) > 32 {
-			unit = unit[:32]
-		}
-		var scope string
-		switch {
-		case mode == "quota_limited" || path == "quota.remaining":
-			scope = "key"
-		case gjson.GetBytes(body, "balance").Type == gjson.Number:
-			scope = "wallet"
-		case gjson.GetBytes(body, "subscription").IsObject() || (mode == "unrestricted" && gjson.GetBytes(body, "planName").Str != ""):
-			scope = "subscription"
-		}
-		return &upstreamAccountBalanceValue{Balance: &balance, Unit: unit, Mode: mode, Scope: scope, Source: "sub2api_usage"}, nil
-	}
-	return nil, errors.New("Sub2API usage response has no account balance")
-}
-
-func parseNewAPIBillingBalance(subscriptionBody, usageBody []byte) (*upstreamAccountBalanceValue, error) {
-	if !gjson.ValidBytes(subscriptionBody) || !gjson.ValidBytes(usageBody) {
-		return nil, errors.New("invalid NewAPI billing response")
-	}
-	hardLimit := gjson.GetBytes(subscriptionBody, "hard_limit_usd")
-	totalUsage := gjson.GetBytes(usageBody, "total_usage")
-	if hardLimit.Type != gjson.Number || totalUsage.Type != gjson.Number {
-		return nil, errors.New("NewAPI billing response is missing numeric quota fields")
-	}
-	limitValue, usageValue := hardLimit.Float(), totalUsage.Float()
-	if math.IsNaN(limitValue) || math.IsInf(limitValue, 0) || math.IsNaN(usageValue) || math.IsInf(usageValue, 0) {
-		return nil, errors.New("invalid NewAPI billing quota values")
-	}
-	if limitValue == newAPIUnlimitedQuotaSentinel {
-		return &upstreamAccountBalanceValue{Unit: "upstream_credit", Scope: "key", Source: "newapi_billing", Unlimited: true}, nil
-	}
-	balance := limitValue - usageValue/100
-	return &upstreamAccountBalanceValue{Balance: &balance, Unit: "upstream_credit", Source: "newapi_billing"}, nil
-}
-
-func parseNewAPITokenUsage(body []byte) (*upstreamAccountBalanceValue, error) {
-	if !gjson.ValidBytes(body) || gjson.GetBytes(body, "code").Type != gjson.True || gjson.GetBytes(body, "data.object").Str != "token_usage" {
+	field := gjson.GetBytes(body, "balance")
+	if mode == "quota_limited" || gjson.GetBytes(body, "subscription").IsObject() || field.Type != gjson.Number {
 		return nil, errUpstreamAccountBalanceUnsupported
 	}
-	value := &upstreamAccountBalanceValue{Unit: "quota_units", Scope: "key", Source: "newapi_token_usage"}
-	switch gjson.GetBytes(body, "data.unlimited_quota").Type {
-	case gjson.True:
-		value.Unlimited = true
-	case gjson.False:
-		remaining := gjson.GetBytes(body, "data.total_available")
-		amount := remaining.Float()
-		if remaining.Type != gjson.Number || math.IsInf(amount, 0) || math.IsNaN(amount) {
-			return nil, errUpstreamAccountBalanceUnsupported
-		}
-		value.Balance = &amount
-	default:
-		return nil, errUpstreamAccountBalanceUnsupported
+	balance := field.Float()
+	if math.IsNaN(balance) || math.IsInf(balance, 0) {
+		return nil, errors.New("invalid Sub2API wallet balance")
 	}
-	return value, nil
+	unit := strings.TrimSpace(gjson.GetBytes(body, "unit").String())
+	if len(unit) > 32 {
+		unit = unit[:32]
+	}
+	return &upstreamAccountBalanceValue{Balance: &balance, Unit: unit, Mode: mode, Scope: "wallet", Source: "sub2api_usage"}, nil
 }
 
 var errUpstreamBalanceGroupDeleted = errors.New("密钥所属的上游分组已删除")
@@ -572,6 +448,9 @@ func upstreamBalanceSnapshotFresh(snapshot *UpstreamAccountBalanceSnapshot, now 
 	ttl := upstreamAccountBalanceFailedFreshFor
 	switch snapshot.Status {
 	case UpstreamAccountBalanceOK:
+		if snapshot.Scope != "wallet" || snapshot.Balance == nil || snapshot.Unlimited {
+			return false
+		}
 		ttl = upstreamAccountBalanceFreshFor
 	case UpstreamAccountBalanceUnsupported:
 		ttl = upstreamAccountBalanceUnsupportedFreshFor
@@ -584,7 +463,7 @@ func safeUpstreamBalanceError(err error) string {
 		return ""
 	}
 	if errors.Is(err, errUpstreamAccountBalanceUnsupported) {
-		return "上游未提供可识别的余额接口"
+		return "上游未提供可验证的钱包余额"
 	}
 	if errors.Is(err, errUpstreamBalanceGroupDeleted) || errors.Is(err, errUpstreamBalanceGroupDenied) {
 		return err.Error()

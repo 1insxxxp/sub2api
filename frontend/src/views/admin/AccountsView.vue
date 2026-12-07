@@ -463,8 +463,6 @@
                 ]"
               >
                 {{ upstreamBalanceLabel(row) }}
-                <small v-if="row.extra?.upstream_account_balance?.scope === 'key'">{{ t('admin.accounts.upstreamBalance.keyQuota') }}</small>
-                <small v-else-if="row.extra?.upstream_account_balance?.scope === 'subscription'">{{ t('admin.accounts.upstreamBalance.subscriptionQuota') }}</small>
               </span>
               <span class="text-[11px] text-gray-400 dark:text-gray-500">
                 {{ upstreamBalanceUpdatedAt(row) }}

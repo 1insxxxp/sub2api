@@ -10,8 +10,8 @@ export function formatUpstreamAccountBalance(
   if (!snapshot) return t('admin.accounts.upstreamBalance.notQueried')
   if (snapshot.status === 'unsupported') return t('admin.accounts.upstreamBalance.unsupported')
   if (snapshot.status !== 'ok') return snapshot.error || t('admin.accounts.upstreamBalance.failed')
-  if (snapshot.unlimited) return t('admin.accounts.upstreamBalance.unlimited')
-  if (typeof snapshot.balance !== 'number' || !Number.isFinite(snapshot.balance)) {
+  if (snapshot.scope !== 'wallet') return t('admin.accounts.upstreamBalance.notQueried')
+  if (snapshot.unlimited || typeof snapshot.balance !== 'number' || !Number.isFinite(snapshot.balance)) {
     return t('admin.accounts.upstreamBalance.failed')
   }
 
@@ -23,7 +23,6 @@ export function formatUpstreamAccountBalance(
     case 'cny':
     case 'rmb': return `¥${amount}`
     case 'tokens': return `${amount} tokens`
-    case 'quota_units': return `${amount} ${t('admin.accounts.upstreamBalance.rawQuotaUnit')}`
     default: return `${t('admin.accounts.upstreamBalance.upstreamCredit')}: ${amount}`
   }
 }

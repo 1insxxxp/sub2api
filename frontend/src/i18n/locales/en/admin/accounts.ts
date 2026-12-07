@@ -647,16 +647,12 @@ export default {
         batchPartial: 'Probe partially completed: {success} succeeded, {failed} failed'
       },
       upstreamBalance: {
-        keyQuota: 'Key quota',
-        subscriptionQuota: 'Subscription quota',
         refresh: 'Refresh upstream balance',
         refreshing: 'Checking',
         notQueried: 'Not checked',
-        unsupported: 'Unsupported',
+        unsupported: 'Wallet balance unavailable',
         failed: 'Query failed',
-        unlimited: 'Unlimited',
-        upstreamCredit: 'Upstream credit',
-        rawQuotaUnit: 'quota units',
+        upstreamCredit: 'Wallet balance',
         updatedAt: 'Updated: {value}'
       },
       allPrivacyModes: 'All Privacy States',
