@@ -146,6 +146,11 @@ func (PaymentOrder) Fields() []ent.Field {
 			Optional().
 			Nillable().
 			SchemaType(map[string]string{dialect.Postgres: "timestamptz"}),
+		field.Time("fulfillment_started_at").
+			Optional().
+			Nillable().
+			StructTag(`json:"-"`).
+			SchemaType(map[string]string{dialect.Postgres: "timestamptz"}),
 		field.Time("failed_at").
 			Optional().
 			Nillable().

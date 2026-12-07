@@ -41044,6 +41044,7 @@ type PaymentOrderMutation struct {
 	expires_at               *time.Time
 	paid_at                  *time.Time
 	completed_at             *time.Time
+	fulfillment_started_at   *time.Time
 	failed_at                *time.Time
 	failed_reason            *string
 	client_ip                *string
@@ -42729,6 +42730,55 @@ func (m *PaymentOrderMutation) ResetCompletedAt() {
 	delete(m.clearedFields, paymentorder.FieldCompletedAt)
 }
 
+// SetFulfillmentStartedAt sets the "fulfillment_started_at" field.
+func (m *PaymentOrderMutation) SetFulfillmentStartedAt(t time.Time) {
+	m.fulfillment_started_at = &t
+}
+
+// FulfillmentStartedAt returns the value of the "fulfillment_started_at" field in the mutation.
+func (m *PaymentOrderMutation) FulfillmentStartedAt() (r time.Time, exists bool) {
+	v := m.fulfillment_started_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFulfillmentStartedAt returns the old "fulfillment_started_at" field's value of the PaymentOrder entity.
+// If the PaymentOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentOrderMutation) OldFulfillmentStartedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFulfillmentStartedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFulfillmentStartedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFulfillmentStartedAt: %w", err)
+	}
+	return oldValue.FulfillmentStartedAt, nil
+}
+
+// ClearFulfillmentStartedAt clears the value of the "fulfillment_started_at" field.
+func (m *PaymentOrderMutation) ClearFulfillmentStartedAt() {
+	m.fulfillment_started_at = nil
+	m.clearedFields[paymentorder.FieldFulfillmentStartedAt] = struct{}{}
+}
+
+// FulfillmentStartedAtCleared returns if the "fulfillment_started_at" field was cleared in this mutation.
+func (m *PaymentOrderMutation) FulfillmentStartedAtCleared() bool {
+	_, ok := m.clearedFields[paymentorder.FieldFulfillmentStartedAt]
+	return ok
+}
+
+// ResetFulfillmentStartedAt resets all changes to the "fulfillment_started_at" field.
+func (m *PaymentOrderMutation) ResetFulfillmentStartedAt() {
+	m.fulfillment_started_at = nil
+	delete(m.clearedFields, paymentorder.FieldFulfillmentStartedAt)
+}
+
 // SetFailedAt sets the "failed_at" field.
 func (m *PaymentOrderMutation) SetFailedAt(t time.Time) {
 	m.failed_at = &t
@@ -43081,7 +43131,7 @@ func (m *PaymentOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PaymentOrderMutation) Fields() []string {
-	fields := make([]string, 0, 40)
+	fields := make([]string, 0, 41)
 	if m.user != nil {
 		fields = append(fields, paymentorder.FieldUserID)
 	}
@@ -43181,6 +43231,9 @@ func (m *PaymentOrderMutation) Fields() []string {
 	if m.completed_at != nil {
 		fields = append(fields, paymentorder.FieldCompletedAt)
 	}
+	if m.fulfillment_started_at != nil {
+		fields = append(fields, paymentorder.FieldFulfillmentStartedAt)
+	}
 	if m.failed_at != nil {
 		fields = append(fields, paymentorder.FieldFailedAt)
 	}
@@ -43276,6 +43329,8 @@ func (m *PaymentOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.PaidAt()
 	case paymentorder.FieldCompletedAt:
 		return m.CompletedAt()
+	case paymentorder.FieldFulfillmentStartedAt:
+		return m.FulfillmentStartedAt()
 	case paymentorder.FieldFailedAt:
 		return m.FailedAt()
 	case paymentorder.FieldFailedReason:
@@ -43365,6 +43420,8 @@ func (m *PaymentOrderMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldPaidAt(ctx)
 	case paymentorder.FieldCompletedAt:
 		return m.OldCompletedAt(ctx)
+	case paymentorder.FieldFulfillmentStartedAt:
+		return m.OldFulfillmentStartedAt(ctx)
 	case paymentorder.FieldFailedAt:
 		return m.OldFailedAt(ctx)
 	case paymentorder.FieldFailedReason:
@@ -43619,6 +43676,13 @@ func (m *PaymentOrderMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCompletedAt(v)
 		return nil
+	case paymentorder.FieldFulfillmentStartedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFulfillmentStartedAt(v)
+		return nil
 	case paymentorder.FieldFailedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -43848,6 +43912,9 @@ func (m *PaymentOrderMutation) ClearedFields() []string {
 	if m.FieldCleared(paymentorder.FieldCompletedAt) {
 		fields = append(fields, paymentorder.FieldCompletedAt)
 	}
+	if m.FieldCleared(paymentorder.FieldFulfillmentStartedAt) {
+		fields = append(fields, paymentorder.FieldFulfillmentStartedAt)
+	}
 	if m.FieldCleared(paymentorder.FieldFailedAt) {
 		fields = append(fields, paymentorder.FieldFailedAt)
 	}
@@ -43921,6 +43988,9 @@ func (m *PaymentOrderMutation) ClearField(name string) error {
 		return nil
 	case paymentorder.FieldCompletedAt:
 		m.ClearCompletedAt()
+		return nil
+	case paymentorder.FieldFulfillmentStartedAt:
+		m.ClearFulfillmentStartedAt()
 		return nil
 	case paymentorder.FieldFailedAt:
 		m.ClearFailedAt()
@@ -44037,6 +44107,9 @@ func (m *PaymentOrderMutation) ResetField(name string) error {
 		return nil
 	case paymentorder.FieldCompletedAt:
 		m.ResetCompletedAt()
+		return nil
+	case paymentorder.FieldFulfillmentStartedAt:
+		m.ResetFulfillmentStartedAt()
 		return nil
 	case paymentorder.FieldFailedAt:
 		m.ResetFailedAt()

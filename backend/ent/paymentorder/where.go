@@ -215,6 +215,11 @@ func CompletedAt(v time.Time) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldEQ(FieldCompletedAt, v))
 }
 
+// FulfillmentStartedAt applies equality check predicate on the "fulfillment_started_at" field. It's identical to FulfillmentStartedAtEQ.
+func FulfillmentStartedAt(v time.Time) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldFulfillmentStartedAt, v))
+}
+
 // FailedAt applies equality check predicate on the "failed_at" field. It's identical to FailedAtEQ.
 func FailedAt(v time.Time) predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldEQ(FieldFailedAt, v))
@@ -2073,6 +2078,56 @@ func CompletedAtIsNil() predicate.PaymentOrder {
 // CompletedAtNotNil applies the NotNil predicate on the "completed_at" field.
 func CompletedAtNotNil() predicate.PaymentOrder {
 	return predicate.PaymentOrder(sql.FieldNotNull(FieldCompletedAt))
+}
+
+// FulfillmentStartedAtEQ applies the EQ predicate on the "fulfillment_started_at" field.
+func FulfillmentStartedAtEQ(v time.Time) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldEQ(FieldFulfillmentStartedAt, v))
+}
+
+// FulfillmentStartedAtNEQ applies the NEQ predicate on the "fulfillment_started_at" field.
+func FulfillmentStartedAtNEQ(v time.Time) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNEQ(FieldFulfillmentStartedAt, v))
+}
+
+// FulfillmentStartedAtIn applies the In predicate on the "fulfillment_started_at" field.
+func FulfillmentStartedAtIn(vs ...time.Time) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIn(FieldFulfillmentStartedAt, vs...))
+}
+
+// FulfillmentStartedAtNotIn applies the NotIn predicate on the "fulfillment_started_at" field.
+func FulfillmentStartedAtNotIn(vs ...time.Time) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotIn(FieldFulfillmentStartedAt, vs...))
+}
+
+// FulfillmentStartedAtGT applies the GT predicate on the "fulfillment_started_at" field.
+func FulfillmentStartedAtGT(v time.Time) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGT(FieldFulfillmentStartedAt, v))
+}
+
+// FulfillmentStartedAtGTE applies the GTE predicate on the "fulfillment_started_at" field.
+func FulfillmentStartedAtGTE(v time.Time) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldGTE(FieldFulfillmentStartedAt, v))
+}
+
+// FulfillmentStartedAtLT applies the LT predicate on the "fulfillment_started_at" field.
+func FulfillmentStartedAtLT(v time.Time) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLT(FieldFulfillmentStartedAt, v))
+}
+
+// FulfillmentStartedAtLTE applies the LTE predicate on the "fulfillment_started_at" field.
+func FulfillmentStartedAtLTE(v time.Time) predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldLTE(FieldFulfillmentStartedAt, v))
+}
+
+// FulfillmentStartedAtIsNil applies the IsNil predicate on the "fulfillment_started_at" field.
+func FulfillmentStartedAtIsNil() predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldIsNull(FieldFulfillmentStartedAt))
+}
+
+// FulfillmentStartedAtNotNil applies the NotNil predicate on the "fulfillment_started_at" field.
+func FulfillmentStartedAtNotNil() predicate.PaymentOrder {
+	return predicate.PaymentOrder(sql.FieldNotNull(FieldFulfillmentStartedAt))
 }
 
 // FailedAtEQ applies the EQ predicate on the "failed_at" field.

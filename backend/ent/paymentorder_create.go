@@ -405,6 +405,20 @@ func (_c *PaymentOrderCreate) SetNillableCompletedAt(v *time.Time) *PaymentOrder
 	return _c
 }
 
+// SetFulfillmentStartedAt sets the "fulfillment_started_at" field.
+func (_c *PaymentOrderCreate) SetFulfillmentStartedAt(v time.Time) *PaymentOrderCreate {
+	_c.mutation.SetFulfillmentStartedAt(v)
+	return _c
+}
+
+// SetNillableFulfillmentStartedAt sets the "fulfillment_started_at" field if the given value is not nil.
+func (_c *PaymentOrderCreate) SetNillableFulfillmentStartedAt(v *time.Time) *PaymentOrderCreate {
+	if v != nil {
+		_c.SetFulfillmentStartedAt(*v)
+	}
+	return _c
+}
+
 // SetFailedAt sets the "failed_at" field.
 func (_c *PaymentOrderCreate) SetFailedAt(v time.Time) *PaymentOrderCreate {
 	_c.mutation.SetFailedAt(v)
@@ -849,6 +863,10 @@ func (_c *PaymentOrderCreate) createSpec() (*PaymentOrder, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.CompletedAt(); ok {
 		_spec.SetField(paymentorder.FieldCompletedAt, field.TypeTime, value)
 		_node.CompletedAt = &value
+	}
+	if value, ok := _c.mutation.FulfillmentStartedAt(); ok {
+		_spec.SetField(paymentorder.FieldFulfillmentStartedAt, field.TypeTime, value)
+		_node.FulfillmentStartedAt = &value
 	}
 	if value, ok := _c.mutation.FailedAt(); ok {
 		_spec.SetField(paymentorder.FieldFailedAt, field.TypeTime, value)
@@ -1490,6 +1508,24 @@ func (u *PaymentOrderUpsert) UpdateCompletedAt() *PaymentOrderUpsert {
 // ClearCompletedAt clears the value of the "completed_at" field.
 func (u *PaymentOrderUpsert) ClearCompletedAt() *PaymentOrderUpsert {
 	u.SetNull(paymentorder.FieldCompletedAt)
+	return u
+}
+
+// SetFulfillmentStartedAt sets the "fulfillment_started_at" field.
+func (u *PaymentOrderUpsert) SetFulfillmentStartedAt(v time.Time) *PaymentOrderUpsert {
+	u.Set(paymentorder.FieldFulfillmentStartedAt, v)
+	return u
+}
+
+// UpdateFulfillmentStartedAt sets the "fulfillment_started_at" field to the value that was provided on create.
+func (u *PaymentOrderUpsert) UpdateFulfillmentStartedAt() *PaymentOrderUpsert {
+	u.SetExcluded(paymentorder.FieldFulfillmentStartedAt)
+	return u
+}
+
+// ClearFulfillmentStartedAt clears the value of the "fulfillment_started_at" field.
+func (u *PaymentOrderUpsert) ClearFulfillmentStartedAt() *PaymentOrderUpsert {
+	u.SetNull(paymentorder.FieldFulfillmentStartedAt)
 	return u
 }
 
@@ -2262,6 +2298,27 @@ func (u *PaymentOrderUpsertOne) UpdateCompletedAt() *PaymentOrderUpsertOne {
 func (u *PaymentOrderUpsertOne) ClearCompletedAt() *PaymentOrderUpsertOne {
 	return u.Update(func(s *PaymentOrderUpsert) {
 		s.ClearCompletedAt()
+	})
+}
+
+// SetFulfillmentStartedAt sets the "fulfillment_started_at" field.
+func (u *PaymentOrderUpsertOne) SetFulfillmentStartedAt(v time.Time) *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetFulfillmentStartedAt(v)
+	})
+}
+
+// UpdateFulfillmentStartedAt sets the "fulfillment_started_at" field to the value that was provided on create.
+func (u *PaymentOrderUpsertOne) UpdateFulfillmentStartedAt() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateFulfillmentStartedAt()
+	})
+}
+
+// ClearFulfillmentStartedAt clears the value of the "fulfillment_started_at" field.
+func (u *PaymentOrderUpsertOne) ClearFulfillmentStartedAt() *PaymentOrderUpsertOne {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.ClearFulfillmentStartedAt()
 	})
 }
 
@@ -3215,6 +3272,27 @@ func (u *PaymentOrderUpsertBulk) UpdateCompletedAt() *PaymentOrderUpsertBulk {
 func (u *PaymentOrderUpsertBulk) ClearCompletedAt() *PaymentOrderUpsertBulk {
 	return u.Update(func(s *PaymentOrderUpsert) {
 		s.ClearCompletedAt()
+	})
+}
+
+// SetFulfillmentStartedAt sets the "fulfillment_started_at" field.
+func (u *PaymentOrderUpsertBulk) SetFulfillmentStartedAt(v time.Time) *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.SetFulfillmentStartedAt(v)
+	})
+}
+
+// UpdateFulfillmentStartedAt sets the "fulfillment_started_at" field to the value that was provided on create.
+func (u *PaymentOrderUpsertBulk) UpdateFulfillmentStartedAt() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.UpdateFulfillmentStartedAt()
+	})
+}
+
+// ClearFulfillmentStartedAt clears the value of the "fulfillment_started_at" field.
+func (u *PaymentOrderUpsertBulk) ClearFulfillmentStartedAt() *PaymentOrderUpsertBulk {
+	return u.Update(func(s *PaymentOrderUpsert) {
+		s.ClearFulfillmentStartedAt()
 	})
 }
 

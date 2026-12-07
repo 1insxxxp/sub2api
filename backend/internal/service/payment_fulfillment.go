@@ -16,6 +16,7 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/paymentauditlog"
 	"github.com/Wei-Shaw/sub2api/ent/paymentorder"
+	"github.com/Wei-Shaw/sub2api/ent/predicate"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/servertiming"
@@ -29,10 +30,21 @@ import (
 // misconfigured to point at us, or when our orders table has been wiped).
 var ErrOrderNotFound = errors.New("payment order not found")
 
+var errFulfillmentInProgress = errors.New("fulfillment already in progress")
+
 const paymentFulfillmentLeaseDuration = 5 * time.Minute
 
 type paymentFulfillmentLease struct {
 	version time.Time
+}
+
+func (l paymentFulfillmentLease) predicate() predicate.PaymentOrder {
+	if l.version.IsZero() {
+		// A pre-migration claim has no stamp. Any takeover, including by an
+		// older binary during rollout, installs one and invalidates this fence.
+		return paymentorder.FulfillmentStartedAtIsNil()
+	}
+	return paymentorder.FulfillmentStartedAtEQ(l.version)
 }
 
 // --- Payment Notification & Fulfillment ---
@@ -68,6 +80,12 @@ func (s *PaymentService) ConfirmNotificationUpstream(ctx context.Context, prov p
 		return nil
 	}
 	notifiedTradeNo := n.TradeNo
+	if prov.ProviderKey() == payment.TypeEasyPay && n.TradeNo != "" && s.entClient != nil {
+		order, err := s.entClient.PaymentOrder.Query().Where(paymentorder.OutTradeNo(n.OrderID)).Only(ctx)
+		if err == nil && matchesCompletedEasyPayReceipt(order, n) {
+			return nil
+		}
+	}
 	finishProviderCall := servertiming.ObserveDependency(ctx, "payment")
 	err := confirmer.ConfirmNotification(ctx, n)
 	finishProviderCall()
@@ -75,6 +93,9 @@ func (s *PaymentService) ConfirmNotificationUpstream(ctx context.Context, prov p
 		return nil
 	}
 	if order, lookupErr := s.entClient.PaymentOrder.Query().Where(paymentorder.OutTradeNo(n.OrderID)).Only(ctx); lookupErr == nil {
+		if prov.ProviderKey() == payment.TypeEasyPay && matchesCompletedEasyPayReceipt(order, n) {
+			return nil
+		}
 		s.writeAuditLog(ctx, order.ID, "PAYMENT_UPSTREAM_UNCONFIRMED", prov.ProviderKey(), map[string]any{
 			"detail":  err.Error(),
 			"tradeNo": notifiedTradeNo,
@@ -82,6 +103,19 @@ func (s *PaymentService) ConfirmNotificationUpstream(ctx context.Context, prov p
 		})
 	}
 	return err
+}
+
+// The webhook has already verified the signature with the order's provider.
+// Only replace the external confirmation if the persisted receipt also matches.
+func matchesCompletedEasyPayReceipt(o *dbent.PaymentOrder, n *payment.PaymentNotification) bool {
+	if o.Status != OrderStatusCompleted || o.CompletedAt == nil || o.PaidAt == nil ||
+		o.OutTradeNo != n.OrderID || n.TradeNo == "" || o.PaymentTradeNo != n.TradeNo ||
+		!isValidProviderAmount(n.Amount) || o.PayAmount != n.Amount {
+		return false
+	}
+	snapshot := psOrderProviderSnapshot(o)
+	return snapshot != nil && snapshot.ProviderKey == payment.TypeEasyPay &&
+		snapshot.MerchantID != "" && snapshot.MerchantID == n.Metadata["pid"]
 }
 
 func parseLegacyPaymentOrderID(orderID string, lookupErr error) (int64, bool) {
@@ -106,8 +140,10 @@ func parseLegacyPaymentOrderID(orderID string, lookupErr error) (int64, bool) {
 func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo string, paid float64, pk string, metadata map[string]string) error {
 	o, err := s.entClient.PaymentOrder.Get(ctx, oid)
 	if err != nil {
-		slog.Error("order not found", "orderID", oid)
-		return nil
+		if dbent.IsNotFound(err) {
+			return fmt.Errorf("%w: id=%d", ErrOrderNotFound, oid)
+		}
+		return fmt.Errorf("reload payment order: %w", err)
 	}
 	instanceProviderKey := ""
 	if inst, instErr := s.getOrderProviderInstance(ctx, o); instErr == nil && inst != nil {
@@ -141,7 +177,11 @@ func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo 
 		s.writeAuditLog(ctx, o.ID, "PAYMENT_AMOUNT_MISMATCH", pk, map[string]any{"expected": o.PayAmount, "paid": paid, "tradeNo": tradeNo})
 		return fmt.Errorf("amount mismatch: expected %s, got %s", strconv.FormatFloat(o.PayAmount, 'f', -1, 64), strconv.FormatFloat(paid, 'f', -1, 64))
 	}
-	return s.toPaid(ctx, o, tradeNo, paid, pk)
+	err = s.toPaid(ctx, o, tradeNo, paid, pk)
+	if errors.Is(err, errFulfillmentInProgress) {
+		return s.waitForCallbackFulfillment(ctx, o.ID, tradeNo, pk, err)
+	}
+	return err
 }
 
 func paymentAmountToleranceForCurrency(currency string) float64 {
@@ -183,7 +223,8 @@ func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, trad
 	c, err := s.entClient.PaymentOrder.Update().Where(
 		paymentorder.IDEQ(o.ID),
 		paymentorder.Or(
-			paymentorder.StatusIn(OrderStatusPending, OrderStatusCancelled, OrderStatusFailed),
+			paymentorder.StatusIn(OrderStatusPending, OrderStatusCancelled),
+			paymentorder.And(paymentorder.StatusEQ(OrderStatusFailed), paymentorder.PaidAtIsNil()),
 			paymentorder.And(
 				paymentorder.StatusEQ(OrderStatusExpired),
 				paymentorder.Or(
@@ -197,7 +238,7 @@ func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, trad
 		return fmt.Errorf("update to PAID: %w", err)
 	}
 	if c == 0 {
-		return s.alreadyProcessed(ctx, o)
+		return s.alreadyProcessed(ctx, o, tradeNo, pk)
 	}
 	if previousStatus == OrderStatusCancelled || previousStatus == OrderStatusExpired {
 		slog.Info("order recovered from webhook payment success",
@@ -217,10 +258,13 @@ func (s *PaymentService) toPaid(ctx context.Context, o *dbent.PaymentOrder, trad
 	return s.executeFulfillment(ctx, o.ID)
 }
 
-func (s *PaymentService) alreadyProcessed(ctx context.Context, o *dbent.PaymentOrder) error {
+func (s *PaymentService) alreadyProcessed(ctx context.Context, o *dbent.PaymentOrder, tradeNo, pk string) error {
 	cur, err := s.entClient.PaymentOrder.Get(ctx, o.ID)
 	if err != nil {
-		return nil
+		return fmt.Errorf("reload processed payment order: %w", err)
+	}
+	if err := checkRecordedPaymentTrade(cur, tradeNo, pk); err != nil {
+		return err
 	}
 	switch cur.Status {
 	case OrderStatusCompleted, OrderStatusRefunded:
@@ -248,6 +292,65 @@ func (s *PaymentService) alreadyProcessed(ctx context.Context, o *dbent.PaymentO
 	default:
 		return nil
 	}
+}
+
+func checkRecordedPaymentTrade(o *dbent.PaymentOrder, tradeNo, pk string) error {
+	if pk == payment.TypeEasyPay && o.PaidAt != nil && o.PaymentTradeNo != "" && tradeNo != "" && o.PaymentTradeNo != tradeNo {
+		return errors.New("easypay transaction differs from the paid order")
+	}
+	return nil
+}
+
+func (s *PaymentService) waitForCallbackFulfillment(ctx context.Context, oid int64, tradeNo, pk string, busy error) error {
+	// Cover short overlaps between the webhook and foreground verification,
+	// with a bounded number of reads even if the first worker is stuck.
+	var o *dbent.PaymentOrder
+	var err error
+	for _, delay := range []time.Duration{50, 150, 350, 650} {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(delay * time.Millisecond):
+		}
+		o, err = s.entClient.PaymentOrder.Get(ctx, oid)
+		if err != nil {
+			return fmt.Errorf("observe concurrent payment fulfillment: %w", err)
+		}
+		if err := checkRecordedPaymentTrade(o, tradeNo, pk); err != nil {
+			return err
+		}
+		if o.Status == OrderStatusCompleted || o.Status == OrderStatusRefunded {
+			return nil
+		}
+		if o.Status != OrderStatusRecharging {
+			return busy
+		}
+	}
+	if o.OrderType == payment.OrderTypeBalance && o.PaidAt != nil && s.redeemService != nil {
+		return s.finishCreditedBalance(ctx, o, busy)
+	}
+	return busy
+}
+
+func (s *PaymentService) finishCreditedBalance(ctx context.Context, o *dbent.PaymentOrder, busy error) error {
+	code, err := s.redeemService.GetByCode(ctx, o.RechargeCode)
+	if errors.Is(err, ErrRedeemCodeNotFound) || (err == nil && (code == nil || !code.IsUsed())) {
+		return busy
+	}
+	if err != nil {
+		return err
+	}
+	if err := validatePaymentRedeemCode(o, code); err != nil {
+		return err
+	}
+	if err := s.applyAffiliateRebateForOrder(ctx, o); err != nil {
+		return err
+	}
+	var lease paymentFulfillmentLease
+	if o.FulfillmentStartedAt != nil {
+		lease = paymentFulfillmentLease{version: *o.FulfillmentStartedAt}
+	}
+	return s.markCompleted(ctx, o, &lease, "RECHARGE_SUCCESS")
 }
 
 func (s *PaymentService) executeFulfillment(ctx context.Context, oid int64) error {
@@ -335,11 +438,15 @@ func (s *PaymentService) acquirePaymentFulfillmentLease(ctx context.Context, o *
 				paymentorder.StatusIn(OrderStatusPaid, OrderStatusFailed),
 				paymentorder.And(
 					paymentorder.StatusEQ(OrderStatusRecharging),
-					paymentorder.UpdatedAtLTE(staleBefore),
+					paymentorder.Or(
+						paymentorder.FulfillmentStartedAtLTE(staleBefore),
+						paymentorder.And(paymentorder.FulfillmentStartedAtIsNil(), paymentorder.UpdatedAtLTE(staleBefore)),
+					),
 				),
 			),
 		).
 		SetStatus(OrderStatusRecharging).
+		SetFulfillmentStartedAt(now).
 		SetUpdatedAt(now).
 		ClearFailedAt().
 		ClearFailedReason().
@@ -356,20 +463,13 @@ func (s *PaymentService) acquirePaymentFulfillmentLease(ctx context.Context, o *
 			return nil, nil
 		}
 		if current.Status == OrderStatusRecharging {
-			return nil, infraerrors.Conflict("CONFLICT", "order is being processed")
+			return nil, infraerrors.Conflict("CONFLICT", "order is being processed").WithCause(errFulfillmentInProgress)
 		}
 		return nil, infraerrors.Conflict("CONFLICT", "order status changed while acquiring fulfillment lease")
 	}
 
-	// Reload the persisted timestamp instead of trusting application clock precision.
-	claimed, err := s.entClient.PaymentOrder.Get(ctx, o.ID)
-	if err != nil {
-		return nil, fmt.Errorf("reload acquired fulfillment lease: %w", err)
-	}
-	if claimed.Status != OrderStatusRecharging {
-		return nil, infraerrors.Conflict("CONFLICT", "fulfillment lease was lost")
-	}
-	return &paymentFulfillmentLease{version: claimed.UpdatedAt}, nil
+	// This exact UTC microsecond was written by our successful conditional claim.
+	return &paymentFulfillmentLease{version: now}, nil
 }
 
 // redeemAction represents the idempotency decision for balance fulfillment.
@@ -481,8 +581,8 @@ func (s *PaymentService) markCompleted(ctx context.Context, o *dbent.PaymentOrde
 	updated, err := tx.Client().PaymentOrder.Update().Where(
 		paymentorder.IDEQ(o.ID),
 		paymentorder.StatusEQ(OrderStatusRecharging),
-		paymentorder.UpdatedAtEQ(lease.version),
-	).SetStatus(OrderStatusCompleted).SetCompletedAt(now).Save(txCtx)
+		lease.predicate(),
+	).SetStatus(OrderStatusCompleted).SetCompletedAt(now).ClearFulfillmentStartedAt().Save(txCtx)
 	if err != nil {
 		return fmt.Errorf("mark completed: %w", err)
 	}
@@ -1052,9 +1152,9 @@ func (s *PaymentService) markFailed(ctx context.Context, oid int64, lease *payme
 		Where(
 			paymentorder.IDEQ(oid),
 			paymentorder.StatusEQ(OrderStatusRecharging),
-			paymentorder.UpdatedAtEQ(lease.version),
+			lease.predicate(),
 		).
-		SetStatus(OrderStatusFailed).SetFailedAt(now).SetFailedReason(r).Save(ctx)
+		SetStatus(OrderStatusFailed).SetFailedAt(now).SetFailedReason(r).ClearFulfillmentStartedAt().Save(ctx)
 	if e != nil {
 		slog.Error("mark FAILED", "orderID", oid, "error", e)
 	}

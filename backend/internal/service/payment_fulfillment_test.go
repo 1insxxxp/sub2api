@@ -844,7 +844,7 @@ func TestAlreadyProcessedRecoversStaleRechargingLease(t *testing.T) {
 		subscriptionSvc: NewSubscriptionService(groupRepo, userSubRepoNoop{}, nil, nil, nil),
 	}
 
-	require.NoError(t, svc.alreadyProcessed(ctx, order))
+	require.NoError(t, svc.alreadyProcessed(ctx, order, order.PaymentTradeNo, payment.TypeAlipay))
 	reloaded, err := client.PaymentOrder.Get(ctx, order.ID)
 	require.NoError(t, err)
 	require.Equal(t, OrderStatusCompleted, reloaded.Status)
@@ -861,7 +861,7 @@ func TestFulfillmentLeaseVersionRejectsStaleWorker(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, firstLease)
 
-	_, err = client.PaymentOrder.UpdateOneID(order.ID).SetUpdatedAt(staleAt).Save(ctx)
+	_, err = client.PaymentOrder.UpdateOneID(order.ID).SetFulfillmentStartedAt(staleAt).SetUpdatedAt(staleAt).Save(ctx)
 	require.NoError(t, err)
 	time.Sleep(time.Millisecond)
 	staleOrder, err := client.PaymentOrder.Get(ctx, order.ID)
