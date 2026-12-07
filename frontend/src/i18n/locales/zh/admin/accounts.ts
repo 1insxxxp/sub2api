@@ -359,6 +359,7 @@ export default {
         priority: '优先级',
         billingRateMultiplier: '账号倍率',
         upstreamBillingRate: '上游声明倍率',
+        upstreamBalance: '上游余额',
         weight: '权重',
         schedulerScore: '调度权值',
         status: '状态',
@@ -488,6 +489,16 @@ export default {
         batchLimit: '每次最多探测 20 个账号',
         batchCompleted: '已完成 {count} 个账号的倍率探测',
         batchPartial: '倍率探测部分完成：成功 {success} 个，失败 {failed} 个'
+      },
+      upstreamBalance: {
+        refresh: '刷新上游余额',
+        refreshing: '查询中',
+        notQueried: '未查询',
+        unsupported: '暂不支持',
+        failed: '查询失败',
+        unlimited: '无限额度',
+        upstreamCredit: '上游额度',
+        updatedAt: '更新时间：{value}'
       },
       allPrivacyModes: '全部Privacy状态',
       privacyUnset: '未设置',

@@ -6,12 +6,14 @@ import AccountsView from '../AccountsView.vue'
 const {
   listAccounts,
   listWithEtag,
+  refreshUpstreamAccountBalances,
   getBatchTodayStats,
   getAllProxies,
   getAllGroups
 } = vi.hoisted(() => ({
   listAccounts: vi.fn(),
   listWithEtag: vi.fn(),
+  refreshUpstreamAccountBalances: vi.fn(),
   getBatchTodayStats: vi.fn(),
   getAllProxies: vi.fn(),
   getAllGroups: vi.fn()
@@ -22,6 +24,7 @@ vi.mock('@/api/admin', () => ({
     accounts: {
       list: listAccounts,
       listWithEtag,
+      refreshUpstreamAccountBalances,
       getBatchTodayStats,
       getUpstreamBillingProbeSettings: vi.fn().mockResolvedValue({ enabled: true, interval_minutes: 30 }),
       delete: vi.fn(),
@@ -135,6 +138,7 @@ describe('admin AccountsView scheduler score column', () => {
 
     listAccounts.mockReset()
     listWithEtag.mockReset()
+    refreshUpstreamAccountBalances.mockReset().mockResolvedValue({ items: [] })
     getBatchTodayStats.mockReset()
     getAllProxies.mockReset()
     getAllGroups.mockReset()

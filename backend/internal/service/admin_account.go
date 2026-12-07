@@ -661,6 +661,7 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 		}
 	}
 	previousProbeIdentity := upstreamBillingProbeIdentity(account)
+	previousBalanceIdentity, _, _, _ := upstreamAccountBalanceCredentials(account)
 	previousOllamaUsageIdentity := ollamaCloudUsageIdentity(account)
 	previousOpenCodeUsageIdentity := openCodeGoUsageIdentity(account)
 	// 安全/身份不变量(影子账号):通用更新路径被 edit/re-auth/refresh/batch 共用,
@@ -875,6 +876,9 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 			delete(account.Extra, UpstreamBillingRateSyncEnabledExtraKey)
 			delete(account.Extra, UpstreamBillingGroupSyncEnabledExtraKey)
 		}
+	}
+	if currentBalanceIdentity, _, _, _ := upstreamAccountBalanceCredentials(account); previousBalanceIdentity != currentBalanceIdentity && account.Extra != nil {
+		delete(account.Extra, UpstreamAccountBalanceExtraKey)
 	}
 	if account.Extra != nil {
 		if !IsOllamaCloudUsageAccount(account) {
@@ -1310,6 +1314,7 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 		// JSON null makes every reader treat the old snapshot as absent and lets the
 		// next enabled runner cycle probe the new upstream identity immediately.
 		repoUpdates.Extra[UpstreamBillingProbeExtraKey] = nil
+		repoUpdates.Extra[UpstreamAccountBalanceExtraKey] = nil
 	}
 	if input.Name != "" {
 		repoUpdates.Name = &input.Name

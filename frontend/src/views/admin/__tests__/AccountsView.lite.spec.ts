@@ -13,6 +13,7 @@ const accountsViewSource = readFileSync(resolve(dirname(fileURLToPath(import.met
 const {
   listAccounts,
   listWithEtag,
+  refreshUpstreamAccountBalances,
   getById,
   getBatchTodayStats,
   getBatchUsage,
@@ -27,6 +28,7 @@ const {
 } = vi.hoisted(() => ({
   listAccounts: vi.fn(),
   listWithEtag: vi.fn(),
+  refreshUpstreamAccountBalances: vi.fn(),
   getById: vi.fn(),
   getBatchTodayStats: vi.fn(),
   getBatchUsage: vi.fn(),
@@ -46,6 +48,7 @@ vi.mock('@/api/admin', () => ({
       list: listAccounts,
       getById,
       listWithEtag,
+      refreshUpstreamAccountBalances,
       getBatchTodayStats,
       getBatchUsage,
       getUpstreamBillingProbeSettings,
@@ -79,10 +82,12 @@ const DataTableStub = defineComponent({
   props: { data: { type: Array, default: () => [] }, loading: Boolean },
   template: `
     <div>
+      <slot name="header-upstream_balance" :column="{ label: 'Upstream Balance' }" />
       <template v-if="!loading"><div v-for="row in data" :key="row.id" :data-account-name="row.name">
         <slot name="cell-name" :row="row" :value="row.name" />
         <slot name="cell-groups" :row="row" />
         <slot name="cell-usage" :row="row" />
+        <slot name="cell-upstream_balance" :row="row" />
         <slot name="cell-actions" :row="row" />
       </div></template>
     </div>
@@ -183,6 +188,7 @@ describe('admin AccountsView lite account list', () => {
     localStorage.clear()
     listAccounts.mockReset().mockResolvedValue({ items: [listRow], total: 1, page: 1, page_size: 20, pages: 1 })
     listWithEtag.mockReset().mockResolvedValue({ notModified: true, etag: 'compact-etag', data: null })
+    refreshUpstreamAccountBalances.mockReset().mockResolvedValue({ items: [] })
     getById.mockReset().mockResolvedValue(fullAccount)
     getBatchTodayStats.mockReset().mockResolvedValue({ stats: {} })
     getBatchUsage.mockReset().mockResolvedValue({ usage: { '42': { five_hour: { utilization: 21 }, seven_day: { utilization: 31 } } }, errors: {} })
@@ -326,6 +332,54 @@ describe('admin AccountsView lite account list', () => {
     expect(previewUpstreamGroup).toHaveBeenLastCalledWith({ account_id: account.id })
     expect(updateAccount).toHaveBeenCalledWith(account.id, { name: 'New group' })
     expect(wrapper.find('[data-account-name="New group"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('does not loop balance refreshes when a returned snapshot is unchanged', async () => {
+    const account = { ...listRow, type: 'apikey' }
+    listAccounts.mockResolvedValue({ items: [account], total: 1, page: 1, page_size: 20, pages: 1 })
+    const snapshot = {
+      status: 'ok' as const,
+      balance: 3.5,
+      unit: 'USD',
+      fetched_at: '2026-12-07T00:00:00Z'
+    }
+    refreshUpstreamAccountBalances.mockImplementation(async (accountIDs: number[]) => {
+      if (refreshUpstreamAccountBalances.mock.calls.length > 3) {
+        throw new Error('stop repeated refreshes')
+      }
+      return { items: [{ account_id: accountIDs[0], snapshot }] }
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(refreshUpstreamAccountBalances).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-account-name="compact row"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('shows the upstream balance and supports a forced refresh from the column header', async () => {
+    const account = { ...listRow, type: 'apikey' }
+    listAccounts.mockResolvedValue({ items: [account], total: 1, page: 1, page_size: 20, pages: 1 })
+    const snapshot = {
+      status: 'ok' as const,
+      balance: 3.5,
+      unit: 'USD',
+      fetched_at: '2026-12-07T00:00:00Z'
+    }
+    refreshUpstreamAccountBalances.mockResolvedValue({ items: [{ account_id: account.id, snapshot }] })
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('$3.5')
+    await wrapper.get('button[aria-label="admin.accounts.upstreamBalance.refresh"]').trigger('click')
+    await flushPromises()
+    expect(refreshUpstreamAccountBalances).toHaveBeenCalledTimes(2)
+    expect(refreshUpstreamAccountBalances.mock.calls[1][0]).toEqual([account.id])
+    expect(refreshUpstreamAccountBalances.mock.calls[1][1]).toBe(true)
     wrapper.unmount()
   })
 

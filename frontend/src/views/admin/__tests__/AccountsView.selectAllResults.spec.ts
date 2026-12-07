@@ -8,6 +8,7 @@ enableAutoUnmount(afterEach)
 const {
   listAccounts,
   listWithEtag,
+  refreshUpstreamAccountBalances,
   batchRefresh,
   getBatchTodayStats,
   getUpstreamBillingProbeSettings,
@@ -17,6 +18,7 @@ const {
 } = vi.hoisted(() => ({
   listAccounts: vi.fn(),
   listWithEtag: vi.fn(),
+  refreshUpstreamAccountBalances: vi.fn(),
   batchRefresh: vi.fn(),
   getBatchTodayStats: vi.fn(),
   getUpstreamBillingProbeSettings: vi.fn(),
@@ -30,6 +32,7 @@ vi.mock('@/api/admin', () => ({
     accounts: {
       list: listAccounts,
       listWithEtag,
+      refreshUpstreamAccountBalances,
       getBatchTodayStats,
       getUpstreamBillingProbeSettings,
       batchDelete: vi.fn(),
@@ -148,6 +151,7 @@ describe('admin AccountsView select all filtered results', () => {
     localStorage.clear()
     listAccounts.mockReset()
     listWithEtag.mockReset()
+    refreshUpstreamAccountBalances.mockReset().mockResolvedValue({ items: [] })
     batchRefresh.mockReset()
     getBatchTodayStats.mockReset()
     getUpstreamBillingProbeSettings.mockReset()
