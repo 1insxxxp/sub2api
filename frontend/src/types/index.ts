@@ -1456,6 +1456,7 @@ export interface UpstreamAccountBalanceSnapshot {
   balance?: number | null
   unit?: string
   mode?: string
+  scope?: 'wallet' | 'key' | 'subscription'
   source?: string
   unlimited?: boolean
   fetched_at: string

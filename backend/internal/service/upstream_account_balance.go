@@ -52,6 +52,7 @@ type UpstreamAccountBalanceSnapshot struct {
 	Balance    *float64  `json:"balance,omitempty"`
 	Unit       string    `json:"unit,omitempty"`
 	Mode       string    `json:"mode,omitempty"`
+	Scope      string    `json:"scope,omitempty"`
 	Source     string    `json:"source,omitempty"`
 	Unlimited  bool      `json:"unlimited,omitempty"`
 	FetchedAt  time.Time `json:"fetched_at"`
@@ -70,6 +71,7 @@ type upstreamAccountBalanceValue struct {
 	Balance   *float64
 	Unit      string
 	Mode      string
+	Scope     string
 	Source    string
 	Unlimited bool
 }
@@ -113,6 +115,11 @@ func (s *UpstreamAccountBalanceService) RefreshAccounts(ctx context.Context, acc
 	if len(ids) == 0 {
 		return []UpstreamAccountBalanceItem{}, nil
 	}
+	// Include the wait behind probes from other callers, so completed rows can
+	// be returned before the browser's batch deadline.
+	waves := (len(ids) + upstreamAccountBalanceConcurrency - 1) / upstreamAccountBalanceConcurrency
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(waves)*upstreamAccountBalanceTimeout+5*time.Second)
+	defer cancel()
 	accounts, err := s.accountRepo.GetByIDs(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("load accounts for upstream balance refresh: %w", err)
@@ -223,6 +230,7 @@ func (s *UpstreamAccountBalanceService) refreshAccountOnce(ctx context.Context, 
 	snapshot.Balance = value.Balance
 	snapshot.Unit = value.Unit
 	snapshot.Mode = value.Mode
+	snapshot.Scope = value.Scope
 	snapshot.Source = value.Source
 	snapshot.Unlimited = value.Unlimited
 	return s.persistStatus(ctx, account.ID, snapshot)
@@ -309,6 +317,7 @@ func (s *UpstreamAccountBalanceService) getUpstreamJSON(
 	}
 	callCtx, cancel := context.WithTimeout(ctx, upstreamAccountBalanceTimeout)
 	defer cancel()
+	callCtx = WithHTTPUpstreamPublicHostsOnly(callCtx)
 	req, err := http.NewRequestWithContext(callCtx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
 		return nil, 0, errors.New("failed to build balance request")
@@ -317,7 +326,11 @@ func (s *UpstreamAccountBalanceService) getUpstreamJSON(
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	account.ApplyHeaderOverrides(req.Context(), req.Header)
-	response, err := s.httpUpstream.Do(req, proxyURL, account.ID, maxInt(account.Concurrency, 1))
+	publicUpstream, ok := s.httpUpstream.(HTTPUpstreamPublicHost)
+	if !ok {
+		return nil, 0, errors.New("upstream transport does not support pinned public-host probes")
+	}
+	response, err := publicUpstream.DoPublicHost(req, proxyURL, account.ID, maxInt(account.Concurrency, 1))
 	if err != nil {
 		return nil, 0, fmt.Errorf("upstream balance request failed: %w", err)
 	}
@@ -427,7 +440,16 @@ func parseSub2APIUsageBalance(body []byte) (*upstreamAccountBalanceValue, error)
 		if len(unit) > 32 {
 			unit = unit[:32]
 		}
-		return &upstreamAccountBalanceValue{Balance: &balance, Unit: unit, Mode: mode, Source: "sub2api_usage"}, nil
+		var scope string
+		switch {
+		case mode == "quota_limited" || path == "quota.remaining":
+			scope = "key"
+		case gjson.GetBytes(body, "balance").Type == gjson.Number:
+			scope = "wallet"
+		case gjson.GetBytes(body, "subscription").IsObject() || (mode == "unrestricted" && gjson.GetBytes(body, "planName").Str != ""):
+			scope = "subscription"
+		}
+		return &upstreamAccountBalanceValue{Balance: &balance, Unit: unit, Mode: mode, Scope: scope, Source: "sub2api_usage"}, nil
 	}
 	return nil, errors.New("Sub2API usage response has no account balance")
 }
@@ -445,8 +467,8 @@ func parseNewAPIBillingBalance(subscriptionBody, usageBody []byte) (*upstreamAcc
 	if math.IsNaN(limitValue) || math.IsInf(limitValue, 0) || math.IsNaN(usageValue) || math.IsInf(usageValue, 0) {
 		return nil, errors.New("invalid NewAPI billing quota values")
 	}
-	if limitValue >= newAPIUnlimitedQuotaSentinel {
-		return &upstreamAccountBalanceValue{Unit: "upstream_credit", Source: "newapi_billing", Unlimited: true}, nil
+	if limitValue == newAPIUnlimitedQuotaSentinel {
+		return &upstreamAccountBalanceValue{Unit: "upstream_credit", Scope: "key", Source: "newapi_billing", Unlimited: true}, nil
 	}
 	balance := limitValue - usageValue/100
 	return &upstreamAccountBalanceValue{Balance: &balance, Unit: "upstream_credit", Source: "newapi_billing"}, nil

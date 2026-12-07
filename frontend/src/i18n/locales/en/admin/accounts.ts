@@ -647,6 +647,8 @@ export default {
         batchPartial: 'Probe partially completed: {success} succeeded, {failed} failed'
       },
       upstreamBalance: {
+        keyQuota: 'Key quota',
+        subscriptionQuota: 'Subscription quota',
         refresh: 'Refresh upstream balance',
         refreshing: 'Checking',
         notQueried: 'Not checked',

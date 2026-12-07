@@ -22,3 +22,9 @@ type HTTPUpstream interface {
 	// 支持按账号绑定的数据库 profile 或内置默认 profile。
 	DoWithTLS(req *http.Request, proxyURL string, accountID int64, accountConcurrency int, profile *tlsfingerprint.Profile) (*http.Response, error)
 }
+
+// HTTPUpstreamPublicHost resolves and pins a public destination before opening
+// a socket. It is reserved for credential-bearing probes against account URLs.
+type HTTPUpstreamPublicHost interface {
+	DoPublicHost(req *http.Request, proxyURL string, accountID int64, accountConcurrency int) (*http.Response, error)
+}

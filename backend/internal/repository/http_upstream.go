@@ -162,9 +162,10 @@ type openAIHTTP2FallbackState struct {
 // 7. 代理变更时清空旧连接池，避免复用错误代理
 // 8. 账号并发数与连接池上限对应（账号隔离策略下）
 type httpUpstreamService struct {
-	cfg     *config.Config                  // 全局配置
-	mu      sync.RWMutex                    // 保护 clients map 的读写锁
-	clients map[string]*upstreamClientEntry // 客户端缓存池，key 由隔离策略决定
+	cfg               *config.Config                  // 全局配置
+	mu                sync.RWMutex                    // 保护 clients map 的读写锁
+	clients           map[string]*upstreamClientEntry // 客户端缓存池，key 由隔离策略决定
+	resolvePublicHost func(context.Context, string) (net.IP, error)
 	// OpenAI 走 HTTP/HTTPS 代理时的 H2->H1 回退状态（key=标准化 proxyKey）
 	openAIHTTP2Fallbacks sync.Map
 }
@@ -179,8 +180,9 @@ type httpUpstreamService struct {
 //   - service.HTTPUpstream 接口实现
 func NewHTTPUpstream(cfg *config.Config) service.HTTPUpstream {
 	return &httpUpstreamService{
-		cfg:     cfg,
-		clients: make(map[string]*upstreamClientEntry),
+		cfg:               cfg,
+		clients:           make(map[string]*upstreamClientEntry),
+		resolvePublicHost: resolvePublicProbeHost,
 	}
 }
 
@@ -238,6 +240,86 @@ func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID i
 	})
 
 	return resp, nil
+}
+
+// DoPublicHost is for credential-bearing probes: it resolves every target IP,
+// rejects the whole answer set if any address is non-public, and rewrites the
+// request to one validated IP before direct or proxied transport can resolve it
+// again. The original hostname remains the HTTP Host and TLS SNI.
+func (s *httpUpstreamService) DoPublicHost(req *http.Request, proxyURL string, accountID int64, accountConcurrency int) (*http.Response, error) {
+	if req == nil || req.URL == nil || req.URL.User != nil {
+		return nil, errors.New("invalid public-host probe request")
+	}
+	if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+		return nil, errors.New("unsupported public-host probe scheme")
+	}
+	if s == nil || s.resolvePublicHost == nil {
+		return nil, errors.New("public-host resolver unavailable")
+	}
+
+	originalHost := strings.TrimSpace(req.URL.Hostname())
+	if originalHost == "" {
+		return nil, errors.New("public-host probe host is empty")
+	}
+	validatedIP, err := s.resolvePublicHost(req.Context(), originalHost)
+	if err != nil {
+		return nil, err
+	}
+
+	clone := req.Clone(req.Context())
+	clonedURL := *req.URL
+	clone.URL = &clonedURL
+	port := req.URL.Port()
+	if port == "" {
+		if strings.EqualFold(req.URL.Scheme, "https") {
+			port = "443"
+		} else {
+			port = "80"
+		}
+	}
+	clone.URL.Host = net.JoinHostPort(validatedIP.String(), port)
+	clone.Host = req.URL.Host
+	for header := range clone.Header {
+		if strings.EqualFold(header, "Host") {
+			delete(clone.Header, header)
+		}
+	}
+
+	transport := &http.Transport{
+		DialContext:         newUpstreamDialer().DialContext,
+		TLSClientConfig:     &tls.Config{ServerName: originalHost},
+		TLSHandshakeTimeout: defaultUpstreamTLSHandshakeTimeout,
+		DisableKeepAlives:   true,
+	}
+	_, parsedProxy, err := proxyurl.Parse(proxyURL)
+	if err != nil {
+		return nil, errors.New("invalid account proxy for public-host probe")
+	}
+	if parsedProxy != nil && (parsedProxy.Scheme == "http" || parsedProxy.Scheme == "https") && req.URL.Scheme == "http" {
+		if net.ParseIP(originalHost) == nil {
+			return nil, errors.New("plain HTTP hostname balance probes require a tunnel proxy")
+		}
+	}
+	if parsedProxy != nil && parsedProxy.Scheme == "https" {
+		// The proxy and origin use separate TLS sessions and certificates.
+		proxyDialer := &tls.Dialer{NetDialer: newUpstreamDialer()}
+		transport.DialTLSContext = proxyDialer.DialContext
+	}
+	if err := proxyutil.ConfigureTransportProxy(transport, parsedProxy); err != nil {
+		return nil, errors.New("failed to configure account proxy for public-host probe")
+	}
+	client := &http.Client{
+		Transport: transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	response, err := client.Do(clone)
+	if err != nil {
+		transport.CloseIdleConnections()
+		return nil, err
+	}
+	return response, nil
 }
 
 // DoWithTLS 执行带 TLS 指纹伪装的 HTTP 请求

@@ -22,6 +22,10 @@ describe('formatUpstreamAccountBalance', () => {
     expect(formatUpstreamAccountBalance(snapshot({ balance: 12.5, unit: 'CNY' }), t)).toBe('¥12.5')
   })
 
+  it('preserves small non-zero balances', () => {
+    expect(formatUpstreamAccountBalance(snapshot({ balance: 0.00004, unit: 'USD' }), t)).toBe('$0.00004')
+  })
+
   it('does not label NewAPI quota units as dollars', () => {
     expect(formatUpstreamAccountBalance(snapshot({ balance: 3.25, unit: 'upstream_credit' }), t))
       .toBe('admin.accounts.upstreamBalance.upstreamCredit: 3.25')

@@ -491,6 +491,8 @@ export default {
         batchPartial: '倍率探测部分完成：成功 {success} 个，失败 {failed} 个'
       },
       upstreamBalance: {
+        keyQuota: '密钥余量',
+        subscriptionQuota: '订阅余量',
         refresh: '刷新上游余额',
         refreshing: '查询中',
         notQueried: '未查询',

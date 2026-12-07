@@ -15,7 +15,9 @@ export function formatUpstreamAccountBalance(
     return t('admin.accounts.upstreamBalance.failed')
   }
 
-  const amount = snapshot.balance.toLocaleString(locale, { maximumFractionDigits: 4 })
+  const amount = snapshot.balance.toLocaleString(locale, Math.abs(snapshot.balance) > 0 && Math.abs(snapshot.balance) < 1e-8
+    ? { notation: 'scientific', maximumSignificantDigits: 3 }
+    : { maximumFractionDigits: 8 })
   switch ((snapshot.unit || '').toLowerCase()) {
     case 'usd': return `$${amount}`
     case 'cny':

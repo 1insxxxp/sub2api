@@ -15,6 +15,7 @@ import {
   previewUpstreamGroup,
   probeUpstreamBilling,
   probeUpstreamBillingBatch,
+  refreshUpstreamAccountBalances,
   setUpstreamBillingProbeEnabled,
   updateUpstreamBillingProbeSettings
 } from '@/api/admin/accounts'
@@ -50,6 +51,19 @@ describe('admin account upstream billing probe API', () => {
     expect(put).toHaveBeenCalledWith('/admin/accounts/7/upstream-billing-probe', { enabled: true })
     expect(post).toHaveBeenNthCalledWith(1, '/admin/accounts/7/upstream-billing-probe')
     expect(post).toHaveBeenNthCalledWith(2, '/admin/accounts/upstream-billing-probe/batch', { account_ids: [7] })
+  })
+
+  it('allows the bounded 50-account balance batch to finish its queued probes', async () => {
+    const accountIDs = Array.from({ length: 50 }, (_, index) => index + 1)
+    post.mockResolvedValueOnce({ data: { items: [] } })
+
+    await refreshUpstreamAccountBalances(accountIDs)
+
+    expect(post).toHaveBeenCalledWith(
+      '/admin/accounts/upstream-balances/refresh',
+      { account_ids: accountIDs, force: false },
+      { signal: undefined, timeout: 150_000 }
+    )
   })
 
   it('maps upstream group text to editable fields and skips empty values', async () => {

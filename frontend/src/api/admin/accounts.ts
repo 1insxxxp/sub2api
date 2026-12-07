@@ -36,6 +36,12 @@ import type {
   OpenCodeGoUsageState
 } from '@/types'
 
+// Matches the backend's four probe slots, 10-second probe deadline, and batch cap.
+const upstreamBalanceProbeConcurrency = 4
+const upstreamBalanceProbeTimeoutMs = 10_000
+const upstreamBalanceRequestGraceMs = 20_000
+const upstreamBalanceMinRequestTimeoutMs = 30_000
+
 /**
  * List all accounts with pagination
  * @param page - Page number (default: 1)
@@ -123,10 +129,12 @@ export async function refreshUpstreamAccountBalances(
   force = false,
   options?: { signal?: AbortSignal }
 ): Promise<UpstreamAccountBalanceRefreshResponse> {
+  const queueTimeoutMs = Math.ceil(accountIDs.length / upstreamBalanceProbeConcurrency) * upstreamBalanceProbeTimeoutMs
+  const timeout = Math.max(upstreamBalanceMinRequestTimeoutMs, queueTimeoutMs + upstreamBalanceRequestGraceMs)
   const { data } = await apiClient.post<UpstreamAccountBalanceRefreshResponse>(
     '/admin/accounts/upstream-balances/refresh',
     { account_ids: accountIDs, force },
-    { signal: options?.signal }
+    { signal: options?.signal, timeout }
   )
   return data
 }

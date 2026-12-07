@@ -51,6 +51,7 @@ func TestUpstreamAccountBalanceParsesSub2APIUsageModes(t *testing.T) {
 			require.NotNil(t, got.Balance)
 			require.Equal(t, tt.want, *got.Balance)
 			require.Equal(t, tt.mode, got.Mode)
+			require.Equal(t, map[string]string{"wallet": "wallet", "subscription": "subscription", "key quota": "key"}[tt.name], got.Scope)
 		})
 	}
 }
@@ -137,7 +138,8 @@ func cloneUpstreamBalanceTestAccount(account *Account) *Account {
 }
 
 type upstreamAccountBalanceTestHTTP struct {
-	client *http.Client
+	client   *http.Client
+	publicDo func(*http.Request, string, int64, int) (*http.Response, error)
 }
 
 func (h upstreamAccountBalanceTestHTTP) Do(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
@@ -148,8 +150,17 @@ func (h upstreamAccountBalanceTestHTTP) DoWithTLS(req *http.Request, proxyURL st
 	return h.Do(req, proxyURL, accountID, concurrency)
 }
 
+func (h upstreamAccountBalanceTestHTTP) DoPublicHost(req *http.Request, proxyURL string, accountID int64, concurrency int) (*http.Response, error) {
+	if h.publicDo != nil {
+		return h.publicDo(req, proxyURL, accountID, concurrency)
+	}
+	return h.Do(req, proxyURL, accountID, concurrency)
+}
+
 func TestUpstreamAccountBalanceRefreshesAndCachesSnapshotWithoutCredentials(t *testing.T) {
 	var requests atomic.Int64
+	var publicHostsOnly atomic.Bool
+	var safeTransportCalls atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
 		require.Equal(t, "/v1/usage", r.URL.Path)
@@ -165,12 +176,22 @@ func TestUpstreamAccountBalanceRefreshesAndCachesSnapshotWithoutCredentials(t *t
 	repo := &upstreamAccountBalanceTestRepo{account: account}
 	cfg := &config.Config{}
 	cfg.Security.URLAllowlist.AllowInsecureHTTP = true
-	svc := NewUpstreamAccountBalanceService(repo, nil, upstreamAccountBalanceTestHTTP{client: server.Client()}, cfg)
+	httpUpstream := upstreamAccountBalanceTestHTTP{
+		client: server.Client(),
+		publicDo: func(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
+			safeTransportCalls.Add(1)
+			publicHostsOnly.Store(HTTPUpstreamPublicHostsOnly(req.Context()))
+			return server.Client().Do(req)
+		},
+	}
+	svc := NewUpstreamAccountBalanceService(repo, nil, httpUpstream, cfg)
 	items, err := svc.RefreshAccounts(context.Background(), []int64{42}, false)
 	require.NoError(t, err)
 	require.Len(t, items, 1)
 	require.Equal(t, UpstreamAccountBalanceOK, items[0].Snapshot.Status)
 	require.Equal(t, 7.5, *items[0].Snapshot.Balance)
+	require.True(t, publicHostsOnly.Load(), "balance probes must reject private or rebinding destinations")
+	require.EqualValues(t, 1, safeTransportCalls.Load(), "balance probes must use a transport that pins validated addresses")
 	require.NotContains(t, fmt.Sprint(repo.account.Extra), "secret-upstream-key")
 
 	items, err = svc.RefreshAccounts(context.Background(), []int64{42}, false)
