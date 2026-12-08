@@ -24,7 +24,6 @@ defineProps<{
     ]"
     aria-hidden="true"
   >
-    <span class="drag-collar-grip" />
     <span class="mascot-pat">
       <span class="egg">
         <span class="yolk">
@@ -34,7 +33,6 @@ defineProps<{
           <span class="hand hand-left" /><span class="hand hand-right" />
         </span>
         <span class="feet"><i /><i /></span>
-        <span class="drag-collar" />
         <span class="music-notes"><i>&#9834;</i><i>&#9835;</i></span>
         <span class="play-ball" />
         <span class="rocket"><i /></span>
@@ -47,12 +45,11 @@ defineProps<{
 
 <style scoped>
 .mascot {
-  --drag-collar-top: -8px;
   position: relative;
   display: block;
   width: 46px;
   height: 42px;
-  transform-origin: 50% var(--drag-collar-top);
+  transform-origin: 50% 2px;
   transition: transform 340ms cubic-bezier(.22, 1.45, .48, 1);
 }
 .mascot::before {
@@ -175,45 +172,8 @@ defineProps<{
 .mascot-held::before { animation: none; opacity: .45; transform: scaleX(1.06); }
 .mascot-held .hand { transform: rotate(calc(var(--hand-rest) * .7)); }
 .mascot-held .face i { animation: none; transform: scaleY(.55); }
-.drag-collar-grip, .drag-collar {
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
-  opacity: 0;
-  transition: opacity 140ms ease-out, transform 170ms ease-out;
-}
-.drag-collar-grip {
-  top: var(--drag-collar-top);
-  width: 17px;
-  height: 15px;
-  transform-origin: center bottom;
-  transform: scaleY(.35);
-  background: linear-gradient(105deg, #27778a 18%, #6fc7d0 39%, #318d9d 53%, #a3e0df 62%, #267688 82%);
-  clip-path: polygon(42% 0, 57% 0, 64% 22%, 76% 41%, 100% 100%, 0 100%, 24% 41%, 36% 22%);
-}
-.drag-collar {
-  bottom: 1px;
-  width: 28px;
-  height: 10px;
-  border-radius: 25% 25% 50% 50%;
-  transform: translateY(-2px) scale(.88);
-  background: radial-gradient(circle at 50% 76%, #fff1b1 1px, transparent 1.5px), linear-gradient(#449eab, #27778a);
-  box-shadow: inset 0 -1px 0 #206677;
-}
-.drag-collar::before, .drag-collar::after {
-  content: '';
-  position: absolute;
-  top: -1px;
-  left: 2px;
-  width: 12px;
-  height: 7px;
-  background: linear-gradient(#a3e0df, #56b6c3);
-  clip-path: polygon(0 0, 100% 28%, 68% 100%);
-}
-.drag-collar::after { left: auto; right: 2px; transform: scaleX(-1); }
-.mascot-dragging .drag-collar-grip, .mascot-dragging .drag-collar { opacity: 1; transform: none; }
 .mascot-dragging {
-  transform: rotate(var(--support-drag-tilt, 0deg)) scale(.96, 1.06);
+  transform: translateY(-3px) rotate(var(--support-drag-tilt, 0deg)) scale(.96, 1.06);
   transition: transform 95ms ease-out;
 }
 .mascot-dragging .yolk, .mascot-dragging .face i { animation: none; }
