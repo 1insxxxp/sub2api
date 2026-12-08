@@ -22,6 +22,10 @@ func RegisterOnsiteSupportRoutes(v1 *gin.RouterGroup, h *handler.Handlers, jwtAu
 	trials.GET("", h.OnsiteSupport.List)
 	trials.GET("/config", h.OnsiteSupport.Config)
 	trials.PUT("/config", h.OnsiteSupport.UpdateConfig)
+	trials.GET("/review-policy", h.OnsiteSupport.TrialPolicy)
+	trials.PUT("/review-policy", h.OnsiteSupport.SaveTrialPolicy)
+	trials.GET("/review-policy/preview", h.OnsiteSupport.PreviewTrialPolicy)
+	trials.POST("/review-policy/apply", h.OnsiteSupport.ApplyTrialPolicy)
 	trials.GET("/:id", h.OnsiteSupport.Detail)
 	trials.POST("/:id/review", h.OnsiteSupport.Review)
 }

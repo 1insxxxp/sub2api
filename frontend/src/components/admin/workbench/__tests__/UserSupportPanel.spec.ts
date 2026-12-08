@@ -16,7 +16,7 @@ const originalMessage = 'Gemini rejected the prompt (PROHIBITED_CONTENT). Review
 const result = () => ({
   user: { id: 7147, email: 'customer@example.com', balance: 17.5 },
   trial: { status: 'eligible', amount: 15, legacy: false, granted_at: '' },
-  usage: { status: 'ok', items: Array.from({ length: 12 }, (_, i) => ({ id: 100 + i, created_at: '2026-10-31T04:00:00Z', model: 'gemini-4-argon', group_name: i === 1 ? '' : 'Gemini <VIP>', input_tokens: 200 + i, output_tokens: 12, cache_read_tokens: 0, charged_amount: 0.1, duration_ms: 900, first_token_ms: 200, status: 'completed', stream: true, account: { name: 'SECRET-UPSTREAM' } })) },
+  usage: { status: 'ok', items: Array.from({ length: 12 }, (_, i) => ({ id: 100 + i, created_at: '2026-10-31T04:00:00Z', model: 'gemini-4-argon', group_name: i === 1 ? '' : 'Gemini <VIP>', input_tokens: 200 + i, output_tokens: 12, cache_creation_tokens: 7, cache_read_tokens: 3, charged_amount: 0.1, duration_ms: 900, first_token_ms: 200, status: 'completed', stream: true, account: { name: 'SECRET-UPSTREAM' } })) },
   errors: { status: 'ok', items: Array.from({ length: 12 }, (_, i) => ({ id: 200 + i, created_at: '2026-10-31T04:00:00Z', model: 'gemini-4-argon', category: 'service_unavailable', group_name: i === 1 ? '' : 'Gemini <VIP>', status_code: i === 1 ? null : 502, error_kind: 'upstream', original_message: originalMessage, message: 'https://secret.invalid sk-secret SECRET-UPSTREAM' })) },
 })
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(yes => { resolve = yes }); return { promise, resolve } }
@@ -211,7 +211,7 @@ describe('support request records', () => {
     expect(row.get('time').text()).toMatch(/\d{2}:\d{2}:\d{2}/); expect(row.get('time').attributes('datetime')).toBe('2026-10-31T04:00:00Z')
     for (const text of ['userSupport.stream', 'userSupport.status.completed']) expect(row.text()).toContain(text)
     for (const [field, label, values] of [
-      ['tokens', 'userSupport.columns.tokens', ['200', '12']], ['cache', 'userSupport.cache', ['0']],
+      ['tokens', 'userSupport.columns.tokens', ['200', '12']], ['cache-read', 'userSupport.cacheRead', ['3']], ['cache-write', 'userSupport.cacheWrite', ['7']],
       ['charge', 'userSupport.columns.charge', ['0.10']], ['duration', 'userSupport.columns.duration', ['0.90s']],
       ['first-token', 'userSupport.firstToken', ['0.20s']],
     ] as const) {

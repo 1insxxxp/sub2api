@@ -8,11 +8,12 @@ import checkinRisk from '@/i18n/locales/zh/admin/checkinRisk'
 import checkinRiskEn from '@/i18n/locales/en/admin/checkinRisk'
 import TrialManagementPanel from '../TrialManagementPanel.vue'
 
-const { listTrials, getTrial, reviewTrial, actor } = vi.hoisted(() => ({
+const { listTrials, getTrial, reviewTrial, getTrialPolicy, saveTrialPolicy, previewTrialPolicy, applyTrialPolicy, actor } = vi.hoisted(() => ({
   listTrials: vi.fn(), getTrial: vi.fn(), reviewTrial: vi.fn(),
+  getTrialPolicy: vi.fn(), saveTrialPolicy: vi.fn(), previewTrialPolicy: vi.fn(), applyTrialPolicy: vi.fn(),
   actor: { user: { id: 1, role: 'sub_admin' }, token: 'session' },
 }))
-vi.mock('@/api/admin/trials', () => ({ listTrials, getTrial, reviewTrial }))
+vi.mock('@/api/admin/trials', () => ({ listTrials, getTrial, reviewTrial, getTrialPolicy, saveTrialPolicy, previewTrialPolicy, applyTrialPolicy }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => reactive(actor) }))
 const application = () => ({ id: 9, user_id: 5, email: '123456@qq.com', status: 'pending', amount: 15, created_at: '2026-12-02T01:00:00Z', updated_at: '2026-12-02T01:00:00Z', reviewed_at: null, reviewed_by: null, review_reason: '', granted_at: null, legacy: false, risk_reasons: ['browser', 'numeric_qq_required'], related_accounts: [{ user_id: 6, email: '654321@qq.com', reasons: ['ip'], trial_status: 'granted', granted_at: '2026-12-01T01:00:00Z' }] })
 const views: VueWrapper[] = []
@@ -35,6 +36,32 @@ beforeEach(() => {
 afterEach(() => { views.splice(0).forEach(view => view.unmount()); document.body.innerHTML = ''; vi.useRealTimers() })
 
 describe('trial review panel', () => {
+  it('saves future rules separately from previewing and applying existing applications', async () => {
+    reactive(actor).user.role = 'admin'
+    getTrialPolicy.mockResolvedValue({ causes: ['browser_missing'], rules: {} })
+    saveTrialPolicy.mockResolvedValue({ causes: ['browser_missing'], rules: { browser_missing: 'approve' } })
+    previewTrialPolicy.mockResolvedValue({ approve: 2, reject: 0, amount: 30, manual: 1, token: 'preview' })
+    const view = render()
+    const click = async (label: string) => {
+      const button = Array.from(document.querySelectorAll('button')).find(el => el.textContent?.trim() === label)
+      expect(button, label).toBeDefined()
+      button!.click()
+      await flushPromises()
+    }
+    await flushPromises()
+    await click('自动审批设置')
+    document.querySelector<HTMLInputElement>('input[aria-label="浏览器身份缺失 · 自动同意"]')!.click()
+    await flushPromises()
+    await click('保存')
+    expect(saveTrialPolicy).toHaveBeenCalledWith({ browser_missing: 'approve' }, expect.anything())
+    expect(applyTrialPolicy).not.toHaveBeenCalled()
+    await click('预览待审核申请')
+    expect(document.body.textContent).toContain('$30.00')
+    expect(applyTrialPolicy).not.toHaveBeenCalled()
+    await click('确认应用到待审核申请')
+    expect(applyTrialPolicy).toHaveBeenCalledWith('preview', expect.anything())
+    expect(view.emitted('pending-count')).toBeDefined()
+  })
   it('uses the saved rules and propagates the original check-in evidence', async () => {
     getTrial.mockResolvedValueOnce({
       ...application(),
@@ -79,7 +106,6 @@ describe('trial review panel', () => {
     await detail(view)
     expect(document.body.textContent).toContain(onsiteSupport.admin.noRisk)
     expect(document.body.textContent).not.toContain('654321@qq.com')
-    expect(document.body.textContent).not.toContain('相同浏览器')
     expect(document.body.textContent).not.toContain(checkinRisk.details.legacyMissing)
   })
   it.each([undefined, null])('shows the normal no-risk state for historical applications (%s)', async risk_evidence => {
@@ -154,16 +180,28 @@ describe('trial review panel', () => {
     expect(reviewTrial).toHaveBeenCalledWith(9, { decision: 'approve', reason: '' }, expect.anything())
     expect(document.body.textContent).toContain('已到账')
   })
-  it('requires a user-visible rejection reason', async () => {
+  it('accepts an optional custom rejection reason', async () => {
     const view = render(); await detail(view)
     document.querySelector<HTMLButtonElement>('[data-test="trial-reject"]')!.click(); await flushPromises()
     const confirm = document.querySelector<HTMLButtonElement>('[data-test="trial-review-confirm"]')!
-    expect(confirm.disabled).toBe(true)
+    expect(confirm.disabled).toBe(false)
     const reason = document.querySelector<HTMLTextAreaElement>('[data-test="trial-review-reason"]')!
     reason.value = '已经领取过试吃'
     reason.dispatchEvent(new Event('input', { bubbles: true })); await flushPromises()
     confirm.click(); await flushPromises()
     expect(reviewTrial).toHaveBeenCalledWith(9, { decision: 'reject', reason: '已经领取过试吃' }, expect.anything())
+  })
+  it('opens the recent grants list and filters by grant date', async () => {
+    const view = render()
+    await flushPromises()
+    await view.get('[data-test="trial-recipients"]').trigger('click')
+    expect(listTrials).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'granted', receipts: true }), expect.anything())
+  })
+  it('submits a rejection without typing a reason', async () => {
+    const view = render(); await detail(view)
+    document.querySelector<HTMLButtonElement>('[data-test="trial-reject"]')!.click(); await flushPromises()
+    document.querySelector<HTMLButtonElement>('[data-test="trial-review-confirm"]')!.click(); await flushPromises()
+    expect(reviewTrial).toHaveBeenCalledWith(9, { decision: 'reject', reason: '' }, expect.anything())
   })
   it('stops polling while hidden and after unmount', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })

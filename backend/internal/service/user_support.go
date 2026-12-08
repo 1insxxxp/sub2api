@@ -47,20 +47,21 @@ type UserSupportModelContext struct {
 	GroupID        int64
 }
 type UserSupportUsageRecord struct {
-	ModelContext    *UserSupportModelContext `json:"-"`
-	ID              int64                    `json:"id"`
-	CreatedAt       time.Time                `json:"created_at"`
-	Model           string                   `json:"model"`
-	GroupName       string                   `json:"group_name"`
-	InputTokens     *int64                   `json:"input_tokens"`
-	OutputTokens    *int64                   `json:"output_tokens"`
-	CacheReadTokens *int64                   `json:"cache_read_tokens"`
-	ChargedAmount   float64                  `json:"charged_amount"`
-	DurationMs      *int64                   `json:"duration_ms"`
-	FirstTokenMs    *int64                   `json:"first_token_ms"`
-	OutputTPS       *float64                 `json:"output_tps"`
-	Status          string                   `json:"status"`
-	Stream          bool                     `json:"stream"`
+	ModelContext        *UserSupportModelContext `json:"-"`
+	ID                  int64                    `json:"id"`
+	CreatedAt           time.Time                `json:"created_at"`
+	Model               string                   `json:"model"`
+	GroupName           string                   `json:"group_name"`
+	InputTokens         *int64                   `json:"input_tokens"`
+	OutputTokens        *int64                   `json:"output_tokens"`
+	CacheCreationTokens *int64                   `json:"cache_creation_tokens"`
+	CacheReadTokens     *int64                   `json:"cache_read_tokens"`
+	ChargedAmount       float64                  `json:"charged_amount"`
+	DurationMs          *int64                   `json:"duration_ms"`
+	FirstTokenMs        *int64                   `json:"first_token_ms"`
+	OutputTPS           *float64                 `json:"output_tps"`
+	Status              string                   `json:"status"`
+	Stream              bool                     `json:"stream"`
 }
 type UserSupportErrorRecord struct {
 	ModelContext    *UserSupportModelContext `json:"-"`

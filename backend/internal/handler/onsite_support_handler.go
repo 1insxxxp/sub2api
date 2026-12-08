@@ -33,6 +33,8 @@ func onsiteSupportError(c *gin.Context, err error) {
 		status, code, message = http.StatusConflict, "TRIAL_DISABLED", "试吃领取暂未开放"
 	case errors.Is(err, service.ErrOnsiteSupportConflict):
 		status, code, message = http.StatusConflict, "TRIAL_REVIEWED", "这条申请已处理，请刷新查看"
+	case errors.Is(err, service.ErrTrialPreviewChanged):
+		status, code, message = http.StatusConflict, "TRIAL_PREVIEW_CHANGED", "待审核申请或规则已变化，请重新预览"
 	case errors.Is(err, service.ErrOnsiteSupportBusy):
 		status, code, message = http.StatusTooManyRequests, "SUPPORT_BUSY", "咨询较频繁，请稍后重试"
 	}
@@ -140,7 +142,7 @@ func (h *OnsiteSupportHandler) List(c *gin.Context) {
 			*dest = value
 		}
 	}
-	result, err := h.service.List(c.Request.Context(), actor, service.OnsiteTrialFilter{Status: c.Query("status"), Q: c.Query("q"), From: c.Query("from"), To: c.Query("to"), Page: page, PageSize: pageSize})
+	result, err := h.service.List(c.Request.Context(), actor, service.OnsiteTrialFilter{Status: c.Query("status"), Q: c.Query("q"), From: c.Query("from"), To: c.Query("to"), Page: page, PageSize: pageSize, Receipts: c.Query("receipts") == "true"})
 	if err != nil {
 		onsiteSupportError(c, err)
 		return
@@ -202,6 +204,78 @@ func (h *OnsiteSupportHandler) Config(c *gin.Context) {
 	}
 	response.Success(c, result)
 }
+func (h *OnsiteSupportHandler) TrialPolicy(c *gin.Context) {
+	actor, ok := onsiteSupportActor(c, true)
+	if !ok {
+		return
+	}
+	result, err := h.service.TrialPolicy(c.Request.Context(), actor)
+	if err != nil {
+		onsiteSupportError(c, err)
+		return
+	}
+	response.Success(c, result)
+}
+
+func (h *OnsiteSupportHandler) SaveTrialPolicy(c *gin.Context) {
+	actor, ok := onsiteSupportActor(c, true)
+	if !ok {
+		return
+	}
+	var req struct {
+		Rules service.TrialReviewRules `json:"rules"`
+	}
+	if !onsiteSupportDecode(c, &req) {
+		return
+	}
+	middleware.SetAuditAction(c, "admin.trial.review_policy.update")
+	result, err := h.service.SaveTrialPolicy(c.Request.Context(), actor, req.Rules)
+	if err != nil {
+		onsiteSupportError(c, err)
+		return
+	}
+	middleware.SetAuditExtra(c, map[string]any{"rules": req.Rules})
+	response.Success(c, result)
+}
+
+func (h *OnsiteSupportHandler) PreviewTrialPolicy(c *gin.Context) {
+	actor, ok := onsiteSupportActor(c, true)
+	if !ok {
+		return
+	}
+	result, err := h.service.TrialBatch(c.Request.Context(), actor, "", false)
+	if err != nil {
+		onsiteSupportError(c, err)
+		return
+	}
+	response.Success(c, result)
+}
+
+func (h *OnsiteSupportHandler) ApplyTrialPolicy(c *gin.Context) {
+	actor, ok := onsiteSupportActor(c, true)
+	if !ok {
+		return
+	}
+	var req struct {
+		Token string `json:"token"`
+	}
+	if !onsiteSupportDecode(c, &req) {
+		return
+	}
+	if len(req.Token) != 64 {
+		onsiteSupportError(c, service.ErrOnsiteSupportInvalidRequest)
+		return
+	}
+	middleware.SetAuditAction(c, "admin.trial.review_policy.apply")
+	result, err := h.service.TrialBatch(c.Request.Context(), actor, req.Token, true)
+	if err != nil {
+		onsiteSupportError(c, err)
+		return
+	}
+	middleware.SetAuditExtra(c, map[string]any{"approved": result.Approve, "rejected": result.Reject, "granted_amount": result.Amount})
+	response.Success(c, result)
+}
+
 func (h *OnsiteSupportHandler) UpdateConfig(c *gin.Context) {
 	actor, ok := onsiteSupportActor(c, true)
 	if !ok {
