@@ -6,6 +6,7 @@ defineProps<{
   side: string
   pressed: boolean
   held?: boolean
+  dragging?: boolean
   reaction?: 'wave' | 'wink' | 'nod' | 'tilt'
   ambient?: SupportGesture
   launchDown?: boolean
@@ -18,8 +19,8 @@ defineProps<{
     class="mascot"
     :class="[
       `mascot-${motion}`, `mascot-${side}`, reaction && `mascot-${reaction}`,
-      ambient && !pressed && !held && !attentive && `mascot-ambient-${ambient}`,
-      { 'mascot-pressed': pressed, 'mascot-held': held, 'mascot-attentive': attentive, 'mascot-launch-down': launchDown },
+      ambient && !pressed && !held && !dragging && !attentive && `mascot-ambient-${ambient}`,
+      { 'mascot-pressed': pressed, 'mascot-held': held, 'mascot-dragging': dragging, 'mascot-attentive': attentive, 'mascot-launch-down': launchDown },
     ]"
     aria-hidden="true"
   >
@@ -43,7 +44,14 @@ defineProps<{
 </template>
 
 <style scoped>
-.mascot { position: relative; display: block; width: 46px; height: 42px; }
+.mascot {
+  position: relative;
+  display: block;
+  width: 46px;
+  height: 42px;
+  transform-origin: 50% 12%;
+  transition: transform 340ms cubic-bezier(.22, 1.45, .48, 1);
+}
 .mascot::before {
   content: '';
   position: absolute;
@@ -164,6 +172,16 @@ defineProps<{
 .mascot-held::before { animation: none; opacity: .45; transform: scaleX(1.06); }
 .mascot-held .hand { transform: rotate(calc(var(--hand-rest) * .7)); }
 .mascot-held .face i { animation: none; transform: scaleY(.55); }
+.mascot-dragging {
+  transform: translateY(-3px) rotate(var(--support-drag-tilt, 0deg)) scale(.95, 1.1);
+  transition: transform 95ms ease-out;
+}
+.mascot-dragging .yolk, .mascot-dragging .face i { animation: none; }
+.mascot-dragging .face i { transform: scaleY(1.25); }
+.mascot-dragging .face::after { height: 4px; border: 1px solid #663b20; border-radius: 50%; }
+.mascot-dragging .hand { transform: rotate(var(--hand-lift)); }
+.mascot-dragging .feet i { animation: yolk-dangle 640ms ease-in-out infinite; }
+.mascot-dragging .feet i:last-child { --swing-direction: -1; }
 @keyframes yolk-step {
   from { transform: rotate(-18deg); }
   to { transform: rotate(18deg); }
@@ -452,8 +470,9 @@ defineProps<{
   100% { transform: translateY(-8px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mascot::before, .mascot * { animation: none !important; transition: none !important; }
+  .mascot, .mascot::before, .mascot * { animation: none !important; transition: none !important; }
   .mascot-held .mascot-pat { transform: scale(1.02, .98); }
+  .mascot-dragging { transform: scale(.99, 1.02); }
   .mascot-ambient-celebrate .confetti { display: none; }
 }
 </style>

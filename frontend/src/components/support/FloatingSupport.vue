@@ -353,6 +353,7 @@ onBeforeUnmount(() => {
               :launch-down="dock.height < 0.16"
               :pressed="pressed"
               :held="grabbing && !drag"
+              :dragging="!!drag"
               :reaction="reaction"
               :attentive="(hovered || keyboardFocused) && !grabbing"
             />
@@ -432,9 +433,8 @@ onBeforeUnmount(() => {
   from { translate: 0 0; }
   to { translate: var(--support-walk-x) var(--support-walk-y); }
 }
-.support-dragging .support-launcher { cursor: grabbing; transition: none; }
-.support-dragging .support-launcher :deep(.egg) { transform: rotate(3deg) scale(1.02); }
 .support-open .support-launcher { top: var(--bubble-launcher-top); cursor: pointer; }
+.support-dragging .support-launcher { cursor: grabbing; transition: none; }
 .support-launcher { isolation: isolate; }
 .support-launcher:focus-visible, .support-close:focus-visible, .support-hint:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }
 .support-launcher:focus-visible { outline-offset: -3px; }

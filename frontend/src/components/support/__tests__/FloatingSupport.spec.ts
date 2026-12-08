@@ -189,20 +189,37 @@ describe('floating support', () => {
     expect(button.get('.mascot').classes()).not.toContain('mascot-attentive')
   })
 
-  it('releases the squish on drag or cancellation without opening the panel', async () => {
-    const { button, pointer, click } = await dockFixture()
+  it('changes from a squish to a directional drag pose and releases without opening the panel', async () => {
+    const { view, button, pointer, click } = await dockFixture()
+    const mascot = button.get('.mascot')
     await pointer('pointerdown', 320, 500)
-    expect(button.get('.mascot').classes()).toContain('mascot-held')
+    expect(mascot.classes()).toContain('mascot-held')
+    await pointer('pointermove', 317, 500)
+    expect(mascot.classes()).toContain('mascot-held')
+    expect(mascot.classes()).not.toContain('mascot-dragging')
     await pointer('pointercancel', 320, 500)
-    expect(button.get('.mascot').classes()).not.toContain('mascot-held')
+    expect(mascot.classes()).not.toContain('mascot-held')
     expect(button.classes()).not.toContain('support-pressed')
+
+    const dragTilt = () => parseFloat((view.element as HTMLElement).style.getPropertyValue('--support-drag-tilt'))
     await pointer('pointerdown', 320, 500)
     await pointer('pointermove', 120, 260)
-    expect(button.get('.mascot').classes()).not.toContain('mascot-held')
-    await pointer('pointerup', 120, 260)
+    expect(mascot.classes()).not.toContain('mascot-held')
+    expect(mascot.classes()).toContain('mascot-dragging')
+    expect(dragTilt()).toBeLessThan(0)
+    await pointer('pointermove', 180, 260)
+    expect(dragTilt()).toBeGreaterThan(0)
+    await pointer('pointerup', 180, 260)
+    expect(mascot.classes()).not.toContain('mascot-dragging')
     await click()
     expect(button.classes()).not.toContain('support-pressed')
     expect(button.attributes('aria-expanded')).toBe('false')
+
+    await pointer('pointerdown', 320, 500)
+    await pointer('pointermove', 120, 260)
+    expect(mascot.classes()).toContain('mascot-dragging')
+    await pointer('lostpointercapture', 120, 260)
+    expect(mascot.classes()).not.toContain('mascot-dragging')
   })
 
   it('bounces on keyboard activation and clears its reaction timer on unmount', async () => {

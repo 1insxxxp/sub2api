@@ -45,6 +45,7 @@ export function useSupportDock(
 ) {
   const position = ref(readPosition())
   const drag = ref<Point | null>(null)
+  const dragTilt = ref(0)
   const grabbing = ref(false)
   const visible = ref(document.visibilityState !== 'hidden')
   const motion = ref<'free' | 'resting' | 'walking'>('free')
@@ -67,6 +68,7 @@ export function useSupportDock(
     '--support-dock-y': `${100 * point.value.y}%`,
     '--support-dock-ratio-x': String(point.value.x),
     '--support-dock-ratio-y': String(point.value.y),
+    '--support-drag-tilt': `${dragTilt.value}deg`,
     '--support-walk-x': `${walkOffset.value.x}px`,
     '--support-walk-y': `${walkOffset.value.y}px`,
     '--support-walk-direction': String(walkOffset.value.direction),
@@ -184,10 +186,16 @@ export function useSupportDock(
     if (!grab || grab.id !== event.pointerId) return
     if (!drag.value && Math.hypot(event.clientX - grab.start.x, event.clientY - grab.start.y) < 6) return
     const { bounds, offset } = grab
-    drag.value = {
+    const next = {
       x: clamp((event.clientX - bounds.left - offset.x) / Math.max(1, bounds.width)),
       y: clamp((event.clientY - bounds.top - offset.y) / Math.max(1, bounds.height)),
     }
+    if (next.x !== point.value.x || next.y !== point.value.y) {
+      // Let the bottom of the mascot trail the direction of movement.
+      const travelX = (next.x - point.value.x) * bounds.width
+      dragTilt.value = Math.max(-16, Math.min(16, travelX * 1.6))
+    }
+    drag.value = next
     suppressClick = true
   }
   function finish(event: PointerEvent) {
@@ -200,6 +208,7 @@ export function useSupportDock(
       }
     }
     drag.value = null
+    dragTilt.value = 0
     grab = undefined
     grabbing.value = false
     scheduleIdle()
