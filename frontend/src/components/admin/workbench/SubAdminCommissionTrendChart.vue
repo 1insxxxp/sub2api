@@ -16,7 +16,7 @@
       :aria-describedby="inspectedDay && !loading ? readoutId : undefined"
       @keydown="inspectKey"
     >
-    <div data-test="commission-daily-chart" class="commission-daily-chart min-w-0 w-full h-48 overflow-hidden sm:h-64" @pointerleave="hoverDate = null">
+    <div data-test="commission-daily-chart" class="commission-daily-chart min-w-0 w-full overflow-hidden" @pointerleave="hoverDate = null">
       <div
         v-if="loading"
         data-test="commission-daily-chart-loading"
@@ -24,17 +24,6 @@
       >
         <span class="animate-pulse motion-reduce:animate-none">{{ t('common.loading') }}</span>
       </div>
-      <CommissionTrendScene
-        v-else-if="chartData && useWebGL"
-        :points="scenePoints"
-        :dark="isDarkMode"
-        :metric="metric"
-        :reduced-motion="reducedMotion"
-        :selected-date="inspectedDay?.date ?? ''"
-        @inspect="hoverDate = $event"
-        @select="focusDay"
-        @unavailable="useWebGL = false"
-      />
       <Line
         v-else-if="chartData"
         :data="chartData"
@@ -80,7 +69,6 @@ import {
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import type { SubAdminCommissionCalendarDay } from '@/api/admin/subAdminCommission'
-import CommissionTrendScene from './CommissionTrendScene.vue'
 import { formatTrendAmount } from './commissionTrendAmount'
 import { trendPalette } from './commissionTrendPalette'
 import Icon from '@/components/icons/Icon.vue'
@@ -100,7 +88,6 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 const readoutId = `commission-trend-readout-${useId()}`
-const useWebGL = ref(typeof WebGL2RenderingContext !== 'undefined')
 const hoverDate = ref<string | null>(null)
 const focusedDate = ref('')
 
@@ -159,10 +146,6 @@ const colors = computed(() => trendPalette(props.metric, isDarkMode.value))
 const orderedDays = computed(() =>
   [...(props.days ?? [])].sort((left, right) => left.date.localeCompare(right.date))
 )
-const scenePoints = computed(() => orderedDays.value.map(day => ({
-  date: day.date,
-  value: props.metric === 'actual' ? day.actual_cost : day.commission_amount
-})))
 const inspectedIndex = computed(() => {
   const date = hoverDate.value || props.previewDate || focusedDate.value || props.selectedDate
   const index = orderedDays.value.findIndex(day => day.date === date)
@@ -303,7 +286,7 @@ const chartOptions = computed(() => ({
 .commission-trend-readout strong { font: 650 1rem var(--mono, monospace); color: var(--workspace-ink); overflow-wrap: anywhere; }
 .commission-trend-inspector { border-radius: 4px; }
 .commission-trend-inspector:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
-.commission-daily-chart { position: relative; height: 216px; border: 1px solid var(--monitor-rule); border-radius: 4px; background-color: var(--chart-stage, #f2f6f4); background-image: linear-gradient(var(--chart-grid, rgb(14 90 78 / 5%)) 1px, transparent 1px), linear-gradient(90deg, var(--chart-grid, rgb(14 90 78 / 5%)) 1px, transparent 1px); background-size: 28px 28px; }
+.commission-daily-chart { position: relative; height: 188px; border: 1px solid var(--workspace-rule); border-radius: .5rem; background: var(--workspace-surface); }
 .commission-trend-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: .35rem; padding: 0 4px; border-top: 1px solid var(--workspace-divider); color: var(--workspace-muted, #6b7280); font-size: 11px; }
 .commission-date-controls { display: flex; align-items: center; gap: 4px; }
 .commission-date-controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border-radius: 4px; }
@@ -315,7 +298,7 @@ const chartOptions = computed(() => ({
   max-width: 100%;
   height: 100% !important;
 }
-@media (min-width: 640px) { .commission-daily-chart { height: 276px; } }
+@media (min-width: 640px) { .commission-daily-chart { height: 228px; } }
 @media (max-width: 639px) {
   .commission-trend-readout strong { font-size: 17px; }
   .commission-date-controls button { min-width: 44px; min-height: 44px; }

@@ -72,10 +72,7 @@ function createDays(): SubAdminCommissionCalendarDay[] {
 }
 
 function mountChart(props: { days: SubAdminCommissionCalendarDay[]; loading?: boolean; metric?: 'commission' | 'actual' }) {
-  const wrapper = mount(SubAdminCommissionTrendChart, {
-    props,
-    global: { stubs: { CommissionTrendScene: true } }
-  })
+  const wrapper = mount(SubAdminCommissionTrendChart, { props })
   mountedWrappers.push(wrapper)
   return wrapper
 }
@@ -89,6 +86,14 @@ afterEach(() => {
 })
 
 describe('SubAdminCommissionTrendChart', () => {
+  it('always uses the accessible 2D chart even when WebGL is available', () => {
+    vi.stubGlobal('WebGL2RenderingContext', class {})
+    const wrapper = mountChart({ days: createDays() })
+
+    expect(wrapper.findComponent({ name: 'LineChartStub' }).exists()).toBe(true)
+    expect(wrapper.find('[data-test="commission-3d-scene"]').exists()).toBe(false)
+  })
+
   it('rounds sub-cent amounts to cents in the accessible readout and the fallback tooltip', () => {
     const day = { ...createDays()[0], commission_amount: 0.0000321456 }
     const wrapper = mountChart({ days: [day] })
@@ -98,31 +103,18 @@ describe('SubAdminCommissionTrendChart', () => {
     expect(label({ dataset: { label: 'Daily' }, parsed: { y: day.commission_amount } })).toBe('Daily: $0.00')
   })
 
-  it('inspects dates without opening details before and after WebGL fallback', async () => {
-    vi.stubGlobal('WebGL2RenderingContext', class {})
+  it('inspects dates without opening day details', async () => {
     const wrapper = mountChart({ days: createDays() })
-    const scene = wrapper.getComponent({ name: 'CommissionTrendScene' })
-    expect(scene.props('points')).toEqual([
-      { date: '2026-08-01', value: 0 },
-      { date: '2026-08-02', value: 0 },
-      { date: '2026-08-03', value: 2.5 }
-    ])
-    scene.vm.$emit('select', '2026-08-01')
+    const line = wrapper.findComponent({ name: 'LineChartStub' })
+    const options = line.props('options') as { onClick: (event: unknown, elements: { index: number }[]) => void }
+    options.onClick(null, [{ index: 0 }])
     await nextTick()
     expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('2026-08-01')
     expect(wrapper.emitted('select-day')).toBeUndefined()
-    scene.vm.$emit('unavailable')
-    await nextTick()
-    const line = wrapper.getComponent({ name: 'LineChartStub' })
-    expect((line.props('data') as ChartData).datasets[0].data).toEqual([0, 0, 2.5])
-    const options = line.props('options') as { onClick: (event: unknown, elements: { index: number }[]) => void }
-    options.onClick(null, [{ index: 2 }])
-    await nextTick()
-    expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('2026-08-03')
-    expect(wrapper.emitted('select-day')).toBeUndefined()
     expect(wrapper.find('.commission-day-details').exists()).toBe(false)
     await wrapper.setProps({ metric: 'actual' })
-    options.onClick(null, [{ index: 0 }])
+    const updatedOptions = line.props('options') as typeof options
+    updatedOptions.onClick(null, [{ index: 0 }])
     await nextTick()
     expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('$12.25')
     expect(wrapper.emitted('select-day')).toBeUndefined()
@@ -174,7 +166,7 @@ describe('SubAdminCommissionTrendChart', () => {
     expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('$0.00')
   })
 
-  it('restores the selected date when the fallback chart is no longer hovered', async () => {
+  it('restores the selected date when the chart is no longer hovered', async () => {
     const wrapper = mountChart({ days: createDays() })
     const line = wrapper.getComponent({ name: 'LineChartStub' })
     const options = line.props('options') as {
@@ -234,8 +226,6 @@ describe('SubAdminCommissionTrendChart', () => {
         'commission-daily-chart',
         'min-w-0',
         'w-full',
-        'h-48',
-        'sm:h-64',
         'overflow-hidden'
       ])
     )
