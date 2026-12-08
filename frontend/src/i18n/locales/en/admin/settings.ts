@@ -247,6 +247,8 @@ export default {
           'Please configure TOTP_ENCRYPTION_KEY in environment variables first. Generate a key with: openssl rand -hex 32'
       },
       security: {
+        accountDeletion: 'Allow users to delete their own accounts',
+        accountDeletionHint: 'When enabled, regular users can delete their account from their profile after confirming their current password.',
         passkey: 'Passkey Sign-in',
         passkeyHint: 'Allow passwordless sign-in and user-managed passkeys when the relying party configuration is valid.',
         passkeyConfigured: 'WebAuthn relying party configuration is valid.',

@@ -243,6 +243,26 @@ func (s *SettingService) PasskeyEnabled(ctx context.Context) (bool, error) {
 	return value == "true", nil
 }
 
+// accountDeletionEnabled reads the switch at the time of a deletion request.
+func accountDeletionEnabled(ctx context.Context, repo SettingRepository) (bool, error) {
+	if repo == nil {
+		return true, nil
+	}
+	value, err := repo.GetValue(ctx, SettingKeyAccountDeletionEnabled)
+	if errors.Is(err, ErrSettingNotFound) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read account deletion setting: %w", err)
+	}
+	return value == "true", nil
+}
+
+func accountDeletionEnabledFromSettings(settings map[string]string) bool {
+	value, exists := settings[SettingKeyAccountDeletionEnabled]
+	return !exists || value == "true"
+}
+
 // PasskeyConfiguration returns non-secret relying-party configuration for the
 // admin status UI. Enabled configurations have already passed Config.Validate.
 func (s *SettingService) PasskeyConfiguration() (configured bool, rpID string, origins []string) {

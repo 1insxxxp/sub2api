@@ -1680,6 +1680,26 @@
                 </div>
               </div>
 
+              <div
+                class="flex items-center justify-between gap-4 border-t border-gray-100 pt-4 dark:border-dark-700"
+              >
+                <div>
+                  <label
+                    id="account-deletion-label"
+                    class="font-medium text-gray-900 dark:text-white"
+                  >{{ t("admin.settings.security.accountDeletion") }}</label>
+                  <p id="account-deletion-hint" class="text-sm text-gray-500 dark:text-gray-400">
+                    {{ t("admin.settings.security.accountDeletionHint") }}
+                  </p>
+                </div>
+                <Toggle
+                  v-model="form.account_deletion_enabled"
+                  data-testid="account-deletion-toggle"
+                  aria-labelledby="account-deletion-label"
+                  aria-describedby="account-deletion-hint"
+                />
+              </div>
+
               <!-- 敏感操作 step-up 2FA -->
               <div
                 class="flex items-center justify-between border-t border-gray-100 pt-4 dark:border-dark-700"
@@ -10499,6 +10519,7 @@ const form = reactive<SettingsForm>({
   promo_code_enabled: true,
   invitation_code_enabled: false,
   password_reset_enabled: false,
+  account_deletion_enabled: true,
   totp_enabled: false,
   totp_encryption_key_configured: false,
   passkey_enabled: false,
@@ -12521,6 +12542,7 @@ async function saveSettings() {
       promo_code_enabled: form.promo_code_enabled,
       invitation_code_enabled: form.invitation_code_enabled,
       password_reset_enabled: form.password_reset_enabled,
+      account_deletion_enabled: form.account_deletion_enabled,
       totp_enabled: form.totp_enabled,
       passkey_enabled: form.passkey_enabled,
       session_binding_enabled: form.session_binding_enabled,

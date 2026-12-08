@@ -73,8 +73,8 @@ describe('ProfileView', () => {
     })
   })
 
-  it('renders the themed account-center profile shell without separate stat cards', async () => {
-    const wrapper = mount(ProfileView, {
+  function mountProfile() {
+    return mount(ProfileView, {
       global: {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
@@ -88,6 +88,10 @@ describe('ProfileView', () => {
         }
       }
     })
+  }
+
+  it('renders the themed account-center profile shell without separate stat cards', async () => {
+    const wrapper = mountProfile()
 
     await flushPromises()
 
@@ -99,5 +103,15 @@ describe('ProfileView', () => {
     expect(shell.html()).toContain('profile-password-form')
     expect(shell.html()).toContain('profile-totp-card')
     expect(shell.html()).toContain('profile-danger-zone-card')
+  })
+
+  it('hides the self-service deletion control when the site has disabled it', async () => {
+    fetchPublicSettingsMock.mockResolvedValue({ account_deletion_enabled: false })
+    const wrapper = mountProfile()
+
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="profile-danger-zone-card"]').exists()).toBe(false)
+    expect(fetchPublicSettingsMock).toHaveBeenCalledWith(true)
   })
 })

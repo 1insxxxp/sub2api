@@ -98,6 +98,37 @@ func TestSettingService_GetPublicSettings_ExposesLotteryEnabled(t *testing.T) {
 	require.True(t, settings.LotteryEnabled)
 }
 
+func TestSettingService_AccountDeletionSwitch(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		values map[string]string
+		want   bool
+	}{
+		{"legacy settings", map[string]string{}, true},
+		{"disabled", map[string]string{SettingKeyAccountDeletionEnabled: "false"}, false},
+		{"enabled", map[string]string{SettingKeyAccountDeletionEnabled: "true"}, true},
+		{"invalid stored value", map[string]string{SettingKeyAccountDeletionEnabled: ""}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			repo := &forwardedIPMigrationRepoStub{values: tc.values}
+			svc := NewSettingService(repo, &config.Config{})
+
+			enabled, err := accountDeletionEnabled(ctx, repo)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, enabled)
+
+			settings, err := svc.GetPublicSettings(ctx)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, settings.AccountDeletionEnabled)
+
+			payload, err := svc.GetPublicSettingsForInjection(ctx)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, payload.(*PublicSettingsInjectionPayload).AccountDeletionEnabled)
+		})
+	}
+}
+
 func TestSettingService_GetPublicSettings_DefaultBranding(t *testing.T) {
 	repo := &settingPublicRepoStub{values: map[string]string{}}
 	svc := NewSettingService(repo, &config.Config{})

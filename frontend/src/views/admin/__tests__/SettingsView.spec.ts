@@ -1437,6 +1437,27 @@ describe("admin SettingsView payment visible method controls", () => {
     );
   });
 
+  it.each([
+    [undefined, true],
+    [false, false],
+  ])("loads and saves the account deletion setting (%s)", async (storedValue, initialValue) => {
+    getSettings.mockResolvedValue({ ...baseSettingsResponse, account_deletion_enabled: storedValue });
+    const wrapper = mountView();
+    await flushPromises();
+    await openSecurityTab(wrapper);
+
+    const toggle = wrapper.get('[data-testid="account-deletion-toggle"]');
+    expect((toggle.element as HTMLInputElement).checked).toBe(initialValue);
+    await toggle.setValue(!initialValue);
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ account_deletion_enabled: !initialValue }),
+    );
+    wrapper.unmount();
+  });
+
   it("人机验证切换到腾讯天御并保存四项配置", async () => {
     const wrapper = mountView();
     await flushPromises();

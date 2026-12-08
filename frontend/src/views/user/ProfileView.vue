@@ -33,8 +33,11 @@
           <ProfilePasskeyCard :enabled="passkeyEnabled" />
         </div>
 
-        <div class="profile-setting-row grid gap-5 lg:grid-cols-2 sm:gap-6">
-          <ProfileDangerZoneCard />
+        <div
+          v-if="showAccountDeletion || contactInfo"
+          class="profile-setting-row grid gap-5 lg:grid-cols-2 sm:gap-6"
+        >
+          <ProfileDangerZoneCard v-if="showAccountDeletion" />
           <section v-if="contactInfo" class="brand-surface brand-rail profile-contact-card">
             <div class="flex items-start gap-4 p-5 pl-7 sm:p-6 sm:pl-8">
               <div class="brand-floating-icon profile-contact-icon"><Icon name="chat" size="lg" /></div>
@@ -128,14 +131,20 @@ const wechatOAuthMPEnabled = ref<boolean | undefined>(undefined)
 const oidcOAuthEnabled = ref(false)
 const oidcOAuthProviderName = ref('OIDC')
 const passkeyEnabled = ref(false)
+const accountDeletionEnabled = ref(false)
+const showAccountDeletion = computed(() =>
+  accountDeletionEnabled.value && !!user.value && user.value.role !== 'admin'
+)
 
 onMounted(async () => {
   const profileRefresh = authStore.refreshUser().catch((error) => {
     console.error('Failed to refresh profile:', error)
   })
 
-  const settingsLoad = appStore.fetchPublicSettings()
-    .then((settings) => {
+  const settingsLoad = appStore.fetchPublicSettings(true)
+    .then((freshSettings) => {
+      accountDeletionEnabled.value = freshSettings !== null && (freshSettings.account_deletion_enabled ?? true)
+      const settings = freshSettings ?? appStore.cachedPublicSettings
       if (!settings) {
         return
       }

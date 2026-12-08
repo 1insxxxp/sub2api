@@ -168,6 +168,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyInvitationCodeEnabled,
 		SettingKeyTotpEnabled,
 		SettingKeyPasskeyEnabled,
+		SettingKeyAccountDeletionEnabled,
 		SettingKeyLoginAgreementEnabled,
 		SettingKeyLoginAgreementMode,
 		SettingKeyLoginAgreementUpdatedAt,
@@ -328,6 +329,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		InvitationCodeEnabled:                settings[SettingKeyInvitationCodeEnabled] == "true",
 		TotpEnabled:                          settings[SettingKeyTotpEnabled] == "true",
 		PasskeyEnabled:                       s.passkeyConfigured() && s.passkeySettingEnabled(settings),
+		AccountDeletionEnabled:               accountDeletionEnabledFromSettings(settings),
 		LoginAgreementEnabled:                settings[SettingKeyLoginAgreementEnabled] == "true" && len(loginAgreementDocuments) > 0,
 		LoginAgreementMode:                   normalizeLoginAgreementMode(settings[SettingKeyLoginAgreementMode]),
 		LoginAgreementUpdatedAt:              loginAgreementUpdatedAt,
@@ -648,6 +650,7 @@ type PublicSettingsInjectionPayload struct {
 	InvitationCodeEnabled               bool                     `json:"invitation_code_enabled"`
 	TotpEnabled                         bool                     `json:"totp_enabled"`
 	PasskeyEnabled                      bool                     `json:"passkey_enabled"`
+	AccountDeletionEnabled              bool                     `json:"account_deletion_enabled"`
 	LoginAgreementEnabled               bool                     `json:"login_agreement_enabled"`
 	LoginAgreementMode                  string                   `json:"login_agreement_mode"`
 	LoginAgreementUpdatedAt             string                   `json:"login_agreement_updated_at"`
@@ -769,6 +772,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		InvitationCodeEnabled:                  settings.InvitationCodeEnabled,
 		TotpEnabled:                            settings.TotpEnabled,
 		PasskeyEnabled:                         settings.PasskeyEnabled,
+		AccountDeletionEnabled:                 settings.AccountDeletionEnabled,
 		LoginAgreementEnabled:                  settings.LoginAgreementEnabled,
 		LoginAgreementMode:                     settings.LoginAgreementMode,
 		LoginAgreementUpdatedAt:                settings.LoginAgreementUpdatedAt,

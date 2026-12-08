@@ -35,6 +35,7 @@ type UpdateSettingsRequest struct {
 	InvitationCodeEnabled               bool                         `json:"invitation_code_enabled"`
 	TotpEnabled                         bool                         `json:"totp_enabled"`             // TOTP 双因素认证
 	PasskeyEnabled                      *bool                        `json:"passkey_enabled"`          // Passkey 登录（省略=保持现值）
+	AccountDeletionEnabled              *bool                        `json:"account_deletion_enabled"` // 用户自助注销（省略=保持现值）
 	SessionBindingEnabled               *bool                        `json:"session_binding_enabled"`  // 会话 IP/UA 绑定（省略=保持现值）
 	StepUpEnabled                       *bool                        `json:"step_up_enabled"`          // 敏感操作 step-up 2FA（省略=保持现值）
 	AuditLogRetentionDays               int                          `json:"audit_log_retention_days"` // 审计日志保留天数
@@ -526,6 +527,9 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	delete(omitted, service.SettingKeySiteName)
 	delete(omitted, service.SettingKeySiteLogo)
 	delete(omitted, service.SettingKeySiteSubtitle)
+	if req.AccountDeletionEnabled == nil {
+		omitted[service.SettingKeyAccountDeletionEnabled] = struct{}{}
+	}
 
 	previousSettings, err := h.settingService.GetAllSettings(c.Request.Context())
 	if err != nil {
@@ -1615,6 +1619,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		InvitationCodeEnabled:               req.InvitationCodeEnabled,
 		TotpEnabled:                         req.TotpEnabled,
 		PasskeyEnabled:                      passkeyEnabled,
+		AccountDeletionEnabled:              boolValueOrDefault(req.AccountDeletionEnabled, previousSettings.AccountDeletionEnabled),
 		SessionBindingEnabled:               sessionBindingEnabled,
 		StepUpEnabled:                       stepUpEnabled,
 		AuditLogRetentionDays:               req.AuditLogRetentionDays,
@@ -2325,6 +2330,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		TotpEnabled:                                            updatedSettings.TotpEnabled,
 		TotpEncryptionKeyConfigured:                            h.settingService.IsTotpEncryptionKeyConfigured(),
 		PasskeyEnabled:                                         updatedSettings.PasskeyEnabled,
+		AccountDeletionEnabled:                                 updatedSettings.AccountDeletionEnabled,
 		PasskeyConfigured:                                      passkeyConfigured,
 		PasskeyRPID:                                            passkeyRPID,
 		PasskeyRPOrigins:                                       passkeyRPOrigins,

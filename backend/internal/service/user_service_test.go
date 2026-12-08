@@ -61,8 +61,12 @@ func (m *mockUserSettingRepo) Get(context.Context, string) (*Setting, error) {
 	panic("unexpected Get call")
 }
 
-func (m *mockUserSettingRepo) GetValue(context.Context, string) (string, error) {
-	panic("unexpected GetValue call")
+func (m *mockUserSettingRepo) GetValue(_ context.Context, key string) (string, error) {
+	value, ok := m.values[key]
+	if !ok {
+		return "", ErrSettingNotFound
+	}
+	return value, nil
 }
 
 func (m *mockUserSettingRepo) Set(context.Context, string, string) error {
@@ -408,6 +412,23 @@ func (m *mockAccountDeletionAPIKeyRepo) DeleteWithAudit(_ context.Context, id in
 }
 
 // --- 测试 ---
+
+func TestDeleteOwnAccountRejectsWhenDisabled(t *testing.T) {
+	user := &User{ID: 7, Role: RoleUser}
+	require.NoError(t, user.SetPassword("correct-password"))
+	repo := &mockUserRepo{getByIDUser: user}
+	settings := &mockUserSettingRepo{values: map[string]string{SettingKeyAccountDeletionEnabled: "false"}}
+	apiKeys := &mockAccountDeletionAPIKeyRepo{keys: []APIKey{{ID: 11, UserID: 7}}}
+	svc := NewUserService(repo, settings, nil, nil)
+	svc.SetAccountDeletionAPIKeyRepository(apiKeys)
+
+	err := svc.DeleteOwnAccount(context.Background(), 7, "correct-password")
+
+	require.ErrorContains(t, err, "account deletion is disabled")
+	require.Empty(t, repo.deletedIDs)
+	require.Empty(t, apiKeys.listByUserIDCalls)
+	require.Empty(t, apiKeys.deletedIDs)
+}
 
 func TestDeleteOwnAccountRejectsWrongPassword(t *testing.T) {
 	user := &User{ID: 7, Role: RoleUser}

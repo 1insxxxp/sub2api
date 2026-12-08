@@ -3,7 +3,9 @@
 package admin
 
 import (
+	"encoding/json"
 	"net/http"
+	"strconv"
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -37,6 +39,36 @@ func TestUpdateSettingsPartialPayloadKeepsUnsentKeys(t *testing.T) {
 	require.Equal(t, "smtp.example.com", repo.values[service.SettingKeySMTPHost])
 	require.Equal(t, "noreply@example.com", repo.values[service.SettingKeySMTPFrom])
 	require.Equal(t, "true", repo.values[service.SettingKeyTurnstileEnabled])
+}
+
+func TestUpdateSettingsAccountDeletionSwitch(t *testing.T) {
+	h, repo := newStepUpSwitchTestHandler(t, map[string]string{})
+	const key = "account_deletion_enabled"
+
+	for i, tc := range []struct {
+		payload map[string]any
+		want    bool
+	}{
+		{map[string]any{"registration_enabled": true}, true},
+		{map[string]any{key: false}, false},
+		{map[string]any{"registration_enabled": true}, false},
+		{map[string]any{key: nil}, false},
+		{map[string]any{key: true}, true},
+	} {
+		rec := doUpdateSettings(t, h, tc.payload, nil)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var result struct {
+			Data map[string]any `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &result))
+		require.Equal(t, tc.want, result.Data[key])
+
+		if i == 0 {
+			require.NotContains(t, repo.values, key)
+		} else {
+			require.Equal(t, strconv.FormatBool(tc.want), repo.values[key])
+		}
+	}
 }
 
 // A full payload keeps whole-document semantics: fields explicitly set to their

@@ -39,6 +39,7 @@ var (
 	ErrIdentityProviderInvalid  = infraerrors.BadRequest("IDENTITY_PROVIDER_INVALID", "identity provider is invalid")
 	ErrIdentityRedirectInvalid  = infraerrors.BadRequest("IDENTITY_REDIRECT_INVALID", "identity redirect path is invalid")
 	ErrAccountDeletionForbidden = infraerrors.Forbidden("ACCOUNT_DELETION_FORBIDDEN", "admin accounts cannot delete themselves")
+	ErrAccountDeletionDisabled  = infraerrors.Forbidden("ACCOUNT_DELETION_DISABLED", "account deletion is disabled")
 	ErrIdentityUnbindLastMethod = infraerrors.Conflict(
 		"IDENTITY_UNBIND_LAST_METHOD",
 		"bind another sign-in method before unbinding this provider",
@@ -1068,6 +1069,14 @@ func (s *UserService) ChangePassword(ctx context.Context, userID int64, req Chan
 }
 
 func (s *UserService) DeleteOwnAccount(ctx context.Context, userID int64, currentPassword string) error {
+	enabled, err := accountDeletionEnabled(ctx, s.settingRepo)
+	if err != nil {
+		return err
+	}
+	if !enabled {
+		return ErrAccountDeletionDisabled
+	}
+
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("get user: %w", err)
