@@ -23,14 +23,6 @@ vi.mock('vue-i18n', () => ({
   }),
 }))
 
-vi.mock('vue-chartjs', () => ({
-  Line: defineComponent({
-    name: 'GroupLineStub',
-    props: ['data', 'options'],
-    template: '<canvas data-test="group-line-stub" />',
-  }),
-}))
-
 const TrendChartStub = defineComponent({
   name: 'TrendChartStub',
   props: {
@@ -192,6 +184,19 @@ describe('SubAdminCommissionCalendar group scope', () => {
     vi.setSystemTime(new Date('2026-09-14T12:00:00'))
   })
 
+  it('keeps the month metric controls in a compact two-column summary', async () => {
+    getWorkbenchMonthlyReport.mockResolvedValue({ days: [day(40, 8)], groups: [] })
+    const wrapper = mount(SubAdminCommissionCalendar, { global: { stubs: { SubAdminCommissionTrendChart: TrendChartStub } } })
+    mountedWrappers.push(wrapper)
+    await flushPromises()
+
+    const summary = wrapper.get('[data-test="commission-calendar-month-summary"]')
+    expect(summary.classes()).toContain('month-instruments--compact')
+    expect(summary.findAll('.month-instrument')).toHaveLength(2)
+    expect(summary.get('[data-test="commission-metric-commission"] strong').text()).toBe('$8.00')
+    expect(summary.get('[data-test="commission-metric-actual"] strong').text()).toBe('$40.00')
+  })
+
   it('switches the summary, chart, and day details to a group without fetching again', async () => {
     const allDays = [day(40, 8)]
     const firstDays = [day(30, 6)]
@@ -265,7 +270,7 @@ describe('SubAdminCommissionCalendar group scope', () => {
     expect(wrapper.findComponent(TrendChartStub).props('days')).toEqual([])
     expect(wrapper.get('[data-test="commission-calendar-month-summary"]').text()).not.toContain('$30.00')
   })
-  it('places the full-width daily trend above a grid of individual group charts', async () => {
+  it('places the full-width daily trend above a compact list of groups', async () => {
     getWorkbenchMonthlyReport.mockResolvedValue({ days: [day(30, 6)], groups: [
       { group_id: 1, group_name: 'Claude', days: [day(30, 6)] },
       { group_id: 2, group_name: 'Gemini', days: [day(10, 2)] },
@@ -274,9 +279,9 @@ describe('SubAdminCommissionCalendar group scope', () => {
     mountedWrappers.push(wrapper)
     await flushPromises()
     expect(wrapper.get('[data-test="commission-trend-band"]').findComponent(TrendChartStub).exists()).toBe(true)
-    const grid = wrapper.get('[data-test="commission-group-chart-grid"]')
-    expect(grid.findAll('.group-chart-panel')).toHaveLength(2)
-    expect(grid.findAllComponents({ name: 'GroupLineStub' })).toHaveLength(2)
+    const list = wrapper.get('[data-test="commission-group-list"]')
+    expect(list.findAll('.group-row-wrap')).toHaveLength(2)
+    expect(list.findAll('.group-chart')).toHaveLength(0)
     expect(wrapper.get('[data-test="commission-group-overview-title"]').exists()).toBe(true)
     const calendar = wrapper.get('[data-test="commission-calendar-popover"]')
     expect(calendar.isVisible()).toBe(false)
@@ -286,7 +291,7 @@ describe('SubAdminCommissionCalendar group scope', () => {
     expect(calendar.isVisible()).toBe(false)
   })
 
-  it('shows all group charts sorted by earnings and keeps shares relative to the full month', async () => {
+  it('shows all group rows sorted by earnings and keeps shares relative to the full month', async () => {
     const groups = Array.from({ length: 12 }, (_, index) => ({ group_id: index + 1, group_name: `Group ${index + 1}`, days: [day(10, index + 1)] }))
     getWorkbenchMonthlyReport.mockResolvedValue({ days: [day(120, 156), { ...day(0, 0), date: '2026-09-30' }], groups })
     const wrapper = mount(SubAdminCommissionCalendar, { global: { stubs: { SubAdminCommissionTrendChart: TrendChartStub } } })
@@ -294,16 +299,10 @@ describe('SubAdminCommissionCalendar group scope', () => {
     await flushPromises()
     const rows = wrapper.findAll('[data-test^="commission-group-"]').filter(row => /^commission-group-\d+$/.test(row.attributes('data-test') ?? ''))
     expect(rows).toHaveLength(12)
-    const charts = wrapper.findAllComponents({ name: 'GroupLineStub' })
-    expect(charts).toHaveLength(12)
-    const data = charts[0].props('data')
-    expect(data.labels).toHaveLength(30)
-    expect(data.datasets[0].data[0]).toBe(0)
-    expect(data.datasets[0].data[2]).toBe(12)
-    expect(data.datasets[0].data[29]).toBe(0)
     expect(rows[0].attributes('data-test')).toBe('commission-group-12')
     expect(rows[0].attributes('data-rank')).toBe('1')
     expect(rows[0].text()).toContain('7.7%')
+    expect(wrapper.findAll('.group-chart')).toHaveLength(0)
     expect(wrapper.find('[data-test="commission-group-2"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="commission-groups-next"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="commission-groups-search"]').exists()).toBe(false)
@@ -318,22 +317,23 @@ describe('SubAdminCommissionCalendar group scope', () => {
     await flushPromises()
     expect(wrapper.get('[data-test="commission-group-1"]').text()).toContain('0.0%')
     expect(wrapper.text()).not.toMatch(/NaN|Infinity/)
-    expect(wrapper.findComponent({ name: 'GroupLineStub' }).props('data').datasets[0].data.every((value: number) => value === 0)).toBe(true)
+    expect(wrapper.find('[data-test="commission-group-1-share-bar"]').attributes('aria-valuenow')).toBe('0')
     await wrapper.setProps({ refreshKey: 1 })
     await flushPromises()
     expect(wrapper.get('[data-test="commission-groups-empty"]').text()).toContain('adminWorkbench.commission.groupsEmpty')
   })
 
-  it('ends group charts at the report cutoff and switches their metric with the daily chart', async () => {
+  it('switches group row metrics with the daily chart', async () => {
     getWorkbenchMonthlyReport.mockResolvedValue({ days: [day(30, 6)], groups: [{ group_id: 1, group_name: 'Claude', days: [day(30, 6)] }] })
     const wrapper = mount(SubAdminCommissionCalendar, { global: { stubs: { SubAdminCommissionTrendChart: TrendChartStub } } })
     mountedWrappers.push(wrapper)
     await flushPromises()
-    const chart = wrapper.findComponent({ name: 'GroupLineStub' })
-    expect(chart.props('data').labels).toEqual(['09-01', '09-02', '09-03'])
-    expect(chart.props('data').datasets[0].data).toEqual([0, 0, 6])
+    expect(wrapper.get('[data-test="commission-group-1-primary"]').text()).toBe('$6.00')
+    expect(wrapper.get('[data-test="commission-group-1-secondary"]').text()).toBe('$30.00')
     await wrapper.get('[data-test="commission-metric-actual"]').trigger('click')
-    expect(chart.props('data').datasets[0].data).toEqual([0, 0, 30])
+    expect(wrapper.findComponent(TrendChartStub).props('metric')).toBe('actual')
+    expect(wrapper.get('[data-test="commission-group-1-primary"]').text()).toBe('$30.00')
+    expect(wrapper.get('[data-test="commission-group-1-secondary"]').text()).toBe('$6.00')
   })
 
   it('brings the overview into view when selecting a group and respects reduced motion', async () => {

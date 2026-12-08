@@ -60,7 +60,7 @@
     </header>
 
     <div data-test="commission-trend-band" class="trend-band">
-        <div data-test="commission-calendar-month-summary" class="month-instruments" role="group" :aria-label="t('adminWorkbench.commission.chartMetric')">
+        <div data-test="commission-calendar-month-summary" class="month-instruments month-instruments--compact" role="group" :aria-label="t('adminWorkbench.commission.chartMetric')">
           <button
             v-for="option in metricOptions" :key="option.value" type="button"
             :data-test="`commission-metric-${option.value}`" :aria-pressed="metric === option.value"
@@ -78,7 +78,7 @@
     <p v-if="errorMessage" class="report-error" role="alert">{{ errorMessage }}</p>
 
     <SubAdminCommissionGroupStats
-      :groups="groups" :month="month" :end-date="trendEndDate" :total-commission="allMonthCommissionTotal"
+      :groups="groups" :total-commission="allMonthCommissionTotal"
       :metric="metric" :selected-group-id="selectedGroupId" :loading="loading" :error="errorMessage" @select-group="selectGroup"
     />
   </section>
@@ -121,7 +121,6 @@ function handleCalendarFocusOut(event: FocusEvent) {
 const month = ref(formatLocalMonth(new Date()))
 const allDays = ref<SubAdminCommissionCalendarDay[]>([])
 const groups = ref<SubAdminCommissionMonthlyGroup[]>([])
-const trendEndDate = computed(() => allDays.value.reduce((latest, day) => day.date > latest ? day.date : latest, ''))
 const selectedGroupId = ref<number | null>(null)
 const selectedGroup = computed(() => groups.value.find(group => group.group_id === selectedGroupId.value))
 const days = computed(() => selectedGroup.value?.days ?? allDays.value)
@@ -338,16 +337,16 @@ watch(visibleDayRows, (rows) => {
 .revenue-tools :deep(.btn) { min-height: 40px; }
 .trend-band { min-width: 0; padding: 0 1.25rem .55rem; border: 1px solid var(--monitor-rule); border-radius: 6px; background: var(--monitor-surface); }
 .month-instruments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--workspace-divider); }
-.month-instrument { position: relative; min-width: 0; width: 100%; text-align: start; padding: .9rem 1rem .8rem; color: var(--workspace-muted); }
+.month-instrument { position: relative; display: flex; min-width: 0; width: 100%; align-items: center; justify-content: space-between; gap: .75rem; text-align: start; padding: .65rem .85rem; color: var(--workspace-muted); }
 .month-instrument + .month-instrument { border-inline-start: 1px solid var(--workspace-divider); }
 .month-instrument.commission { --series: var(--earnings); }
 .month-instrument.actual { --series: var(--consumption); }
 .month-instrument[aria-pressed=true] { color: var(--workspace-ink); }
 .month-instrument[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--series); }
-.instrument-label { display: flex; align-items: center; gap: .45rem; font-size: .75rem; }
+.instrument-label { display: flex; min-width: 0; align-items: center; gap: .45rem; font-size: .75rem; }
 .instrument-label i { width: .5rem; height: .5rem; border: 1.5px solid var(--series); border-radius: 50%; }
 [aria-pressed=true] .instrument-label i { background: var(--series); }
-.month-instrument strong { display: block; margin-top: .35rem; font: 550 1.8rem/1.2 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.month-instrument strong { display: block; flex: none; font: 550 1.25rem/1.2 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .month-instrument[aria-pressed=true] strong { color: var(--series); }
 .calendar-control { position: relative; }
 .calendar-toggle { display: flex; width: 40px; height: 40px; align-items: center; justify-content: center; border: 1px solid var(--workspace-rule); border-radius: 6px; color: var(--workspace-muted); background: var(--workspace-control); }
@@ -377,8 +376,9 @@ watch(visibleDayRows, (rows) => {
 @container (max-width: 520px) {
   .trend-band { padding-inline: .55rem; }
   .month-instrument { flex: 1; }
-  .month-instrument { padding-inline: .55rem; }
-  .month-instrument strong { font-size: 1.35rem; }
+  .month-instrument { gap: .4rem; padding-inline: .55rem; }
+  .instrument-label { gap: .3rem; font-size: .66rem; }
+  .month-instrument strong { font-size: clamp(.82rem, 4.2vw, 1.05rem); }
   .calendar-cell { height: 44px; }
   .revenue-tools { position: relative; gap: .375rem; width: 100%; }
   .calendar-control { position: static; }
