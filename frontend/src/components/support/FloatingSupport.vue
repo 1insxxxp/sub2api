@@ -35,7 +35,7 @@ const pressSequence = ref(0)
 const reactions = ['tilt', 'wave', 'wink', 'nod'] as const
 const reaction = computed(() => reactions[pressSequence.value % reactions.length])
 const paused = computed(() => open.value || hovered.value || keyboardFocused.value)
-const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start, move, finish, isActivation, wake } = useSupportDock(track, launcher, paused, roamingBlocked)
+const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start, finish, isActivation, wake } = useSupportDock(track, launcher, paused, roamingBlocked)
 const { show: welcomeVisible, status: welcomeStatus, acceptStatus: acceptWelcomeStatus, dismiss: dismissWelcome } = useTrialOnboarding(
   computed(() => !!props.onboardingBlocked || open.value), visible,
 )
@@ -326,6 +326,7 @@ onBeforeUnmount(() => {
           type="button"
           class="support-launcher"
           :class="{ 'support-pressed': pressed }"
+          :data-launch="ambient === 'launch' ? (dock.height < 0.16 ? 'down' : 'up') : undefined"
           :title="launcherLabel"
           :aria-label="launcherLabel"
           :aria-expanded="launcherControlsDialog ? open : undefined"
@@ -338,9 +339,6 @@ onBeforeUnmount(() => {
           @focus="onLauncherFocus"
           @blur="keyboardFocused = false"
           @pointerdown="onPointerDown"
-          @pointermove="move"
-          @pointerup="finish"
-          @pointercancel="finish"
           @lostpointercapture="finish"
           @click="toggle"
         >
@@ -432,6 +430,22 @@ onBeforeUnmount(() => {
 @keyframes support-walk {
   from { translate: 0 0; }
   to { translate: var(--support-walk-x) var(--support-walk-y); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .support-launcher[data-launch] {
+    --flight-x: min(88px, calc(var(--support-viewport-width) * .22));
+    --flight-y: min(32px, calc(var(--support-viewport-height) * .08));
+    --flight-dx: var(--flight-x);
+    --flight-dy: calc(-1 * var(--flight-y));
+    animation: support-launch 2350ms ease-in-out;
+  }
+  .floating-support[data-side="right"] .support-launcher { --flight-dx: calc(-1 * var(--flight-x)); }
+  .support-launcher[data-launch="down"] { --flight-dy: var(--flight-y); }
+}
+@keyframes support-launch {
+  0%, 15%, 92%, 100% { translate: 0 0; }
+  47%, 56% { translate: var(--flight-dx) var(--flight-dy); }
+  78% { translate: calc(var(--flight-dx) * .37) calc(var(--flight-dy) * .72); }
 }
 .support-open .support-launcher { top: var(--bubble-launcher-top); cursor: pointer; }
 .support-dragging .support-launcher { cursor: grabbing; transition: none; }

@@ -55,7 +55,7 @@ export function useSupportDock(
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
   const reducedMotion = ref(preference.matches)
   const canWalk = computed(() => !paused.value && !roamingBlocked.value && !grabbing.value && visible.value && !reducedMotion.value)
-  let grab: { id: number; start: Point; offset: Point; bounds: DOMRect } | undefined
+  let grab: { id: number; start: Point; offset: Point; bounds: DOMRect; events: AbortController } | undefined
   let suppressClick = false
   let idleTimer: ReturnType<typeof setTimeout> | undefined
   let arrivalTimer: ReturnType<typeof setTimeout> | undefined
@@ -111,13 +111,13 @@ export function useSupportDock(
       }, duration)
     }, between(5000, 9000))
   }
-  function stopWalk() {
-    if (motion.value !== 'walking') return
+  function stopTravel() {
+    if (motion.value !== 'walking' && ambient.value !== 'launch') return
     const rect = launcher.value?.getBoundingClientRect()
     const bounds = track.value?.getBoundingClientRect()
     const transform = launcher.value && getComputedStyle(launcher.value).transform
     const tuck = transform && transform !== 'none' ? new DOMMatrixReadOnly(transform) : null
-    // Keep the edge-reveal transition independent from the walking translation.
+    // Freeze the visible launcher before removing the walk or rocket translation.
     if (rect && bounds?.width && bounds.height) {
       position.value = {
         x: clamp((rect.left - bounds.left - (tuck?.m41 ?? 0)) / bounds.width),
@@ -125,7 +125,8 @@ export function useSupportDock(
       }
     }
     clearTimeout(arrivalTimer)
-    motion.value = 'free'
+    stopGesture()
+    if (motion.value === 'walking') motion.value = 'free'
   }
   function scheduleIdle() {
     clearTimeout(idleTimer)
@@ -136,7 +137,7 @@ export function useSupportDock(
     }, 4000)
   }
   function wake() {
-    stopWalk()
+    stopTravel()
     stopGesture()
     clearTimeout(walkTimer)
     clearTimeout(arrivalTimer)
@@ -153,15 +154,15 @@ export function useSupportDock(
     }
     const rect = button.getBoundingClientRect()
     const bounds = track.value.getBoundingClientRect()
-    const wasWalking = motion.value === 'walking'
-    stopWalk()
+    const wasTravelling = motion.value === 'walking' || ambient.value === 'launch'
+    stopTravel()
     const transform = getComputedStyle(button).transform
     const tuck = transform && transform !== 'none' ? new DOMMatrixReadOnly(transform) : null
     // A hover can stop walking before the edge-reveal transition has finished.
     let anchor = { x: rect.left - (tuck?.m41 ?? 0), y: rect.top - (tuck?.m42 ?? 0) }
     // Keep the grab anchored when a moving or tucked mascot returns inside the viewport.
-    if (wasWalking || motion.value !== 'free') {
-      if (!wasWalking) {
+    if (wasTravelling || motion.value !== 'free') {
+      if (!wasTravelling) {
         position.value = {
           x: clamp((rect.left - bounds.left) / Math.max(1, bounds.width)),
           y: clamp((rect.top - bounds.top) / Math.max(1, bounds.height)),
@@ -174,13 +175,20 @@ export function useSupportDock(
     }
     grabbing.value = true
     wake()
+    const events = new AbortController()
     grab = {
-      id: event.pointerId, bounds,
+      id: event.pointerId, bounds, events,
       start: { x: event.clientX, y: event.clientY },
       offset: { x: event.clientX - anchor.x, y: event.clientY - anchor.y },
     }
     suppressClick = false
-    button.setPointerCapture?.(event.pointerId)
+    const options = { capture: true, signal: events.signal }
+    window.addEventListener('pointermove', move, options)
+    window.addEventListener('pointerup', finish, options)
+    window.addEventListener('pointercancel', finish, options)
+    window.addEventListener('blur', cancelGrab, { signal: events.signal })
+    // Window listeners also cover browsers that decline capture on this press.
+    try { button.setPointerCapture?.(event.pointerId) } catch { /* Continue tracking on the window. */ }
   }
   function move(event: PointerEvent) {
     if (!grab || grab.id !== event.pointerId) return
@@ -207,9 +215,16 @@ export function useSupportDock(
         savePosition()
       }
     }
+    cancelGrab()
+  }
+  function cancelGrab() {
+    if (!grab) return
+    grab.events.abort()
+    const pointerId = grab.id
+    grab = undefined
+    if (launcher.value?.hasPointerCapture?.(pointerId)) launcher.value.releasePointerCapture(pointerId)
     drag.value = null
     dragTilt.value = 0
-    grab = undefined
     grabbing.value = false
     scheduleIdle()
   }
@@ -220,6 +235,7 @@ export function useSupportDock(
   }
   function updateVisibility() {
     visible.value = document.visibilityState !== 'hidden'
+    if (!visible.value) cancelGrab()
   }
   function updateMotionPreference() {
     reducedMotion.value = preference.matches
@@ -229,7 +245,7 @@ export function useSupportDock(
     else scheduleWalk()
   }
   watch([paused, grabbing, visible, roamingBlocked, reducedMotion], () => {
-    if (!canWalk.value) stopWalk()
+    if (!canWalk.value) stopTravel()
     scheduleIdle()
     scheduleWalk()
   })
@@ -241,6 +257,7 @@ export function useSupportDock(
     scheduleIdle()
   })
   onBeforeUnmount(() => {
+    grab?.events.abort()
     clearTimeout(idleTimer)
     clearTimeout(arrivalTimer)
     clearTimeout(walkTimer)
@@ -250,5 +267,5 @@ export function useSupportDock(
     window.removeEventListener('resize', onViewportChange)
     window.visualViewport?.removeEventListener('resize', onViewportChange)
   })
-  return { dock, drag, grabbing, visible, motion, ambient, style, start, move, finish, isActivation, wake }
+  return { dock, drag, grabbing, visible, motion, ambient, style, start, finish, isActivation, wake }
 }

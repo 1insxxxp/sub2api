@@ -124,6 +124,36 @@ describe('floating support', () => {
     expect(press(0)).toBe(true)
   })
 
+  it('continues a stationary grab outside the launcher when pointer capture is unavailable', async () => {
+    const { view, button, pointer, click } = await dockFixture()
+    Object.defineProperty(button.element, 'setPointerCapture', { value: undefined })
+    await pointer('pointerdown', 320, 500)
+    const outside = (type: string, id = 7) => document.body.dispatchEvent(
+      Object.assign(new MouseEvent(type, { bubbles: true, clientX: 170, clientY: 260 }), { pointerId: id }),
+    )
+    outside('pointermove', 8)
+    await flushPromises()
+    expect(view.classes()).not.toContain('support-dragging')
+    outside('pointermove')
+    await flushPromises()
+    expect(view.classes()).toContain('support-dragging')
+    outside('pointerup')
+    await click()
+    expect(JSON.parse(localStorage.getItem('onsite-support:position:v2')!)).toEqual({ x: .5, y: .4 })
+    expect(button.attributes('aria-expanded')).toBe('false')
+  })
+
+  it('accepts the next grab after the window loses focus during a press', async () => {
+    const { button, pointer } = await dockFixture()
+    await pointer('pointerdown', 320, 500)
+    window.dispatchEvent(new Event('blur'))
+    await flushPromises()
+    expect(button.get('.mascot').classes()).not.toContain('mascot-held')
+    await pointer('pointerdown', 320, 500)
+    await pointer('pointerup', 170, 260)
+    expect(JSON.parse(localStorage.getItem('onsite-support:position:v2')!)).toEqual({ x: .5, y: .4 })
+  })
+
   async function awaitWalk(view: VueWrapper) {
     for (let i = 0; i < 320 && view.attributes('data-motion') !== 'walking'; i++) {
       await vi.advanceTimersByTimeAsync(100)
@@ -333,6 +363,23 @@ describe('floating support', () => {
     expect(pose()).toBeUndefined()
     expect(view.attributes('data-motion')).not.toBe('walking')
     random.mockRestore()
+  })
+
+  it('keeps the launcher at its visible rocket position when the mouse approaches to drag', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view, button, pointer, click } = await dockFixture()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(button.getComponent(SupportYolk).props().ambient).toBe('launch')
+    vi.mocked(button.element.getBoundingClientRect).mockReturnValue(new DOMRect(190, 430, 52, 52))
+    await button.trigger('pointerenter', { pointerType: 'mouse' })
+    expect(view.attributes('style')).toContain('--support-dock-x: 60%')
+    expect(view.attributes('style')).toContain('--support-dock-y: 70%')
+    await pointer('pointerdown', 216, 456)
+    await pointer('pointermove', 186, 396)
+    await pointer('pointerup', 186, 396)
+    await click()
+    expect(JSON.parse(localStorage.getItem('onsite-support:position:v2')!)).toEqual({ x: .5, y: .6 })
+    expect(button.attributes('aria-expanded')).toBe('false')
   })
 
   it('shows the rocket on the first quiet pause even when the random roll would skip a gesture', async () => {

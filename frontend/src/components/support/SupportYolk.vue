@@ -369,8 +369,6 @@ defineProps<{
 .mascot-ambient-launch {
   --launch-facing: 1;
   --launch-vertical: -1;
-  --launch-x: calc(var(--launch-facing) * min(88px, calc(var(--support-viewport-width, 100vw) * .22)));
-  --launch-y: calc(var(--launch-vertical) * min(32px, calc(var(--support-viewport-height, 100vh) * .08)));
 }
 .mascot-ambient-launch.mascot-right { --launch-facing: -1; }
 .mascot-ambient-launch.mascot-launch-down { --launch-vertical: 1; }
@@ -436,10 +434,8 @@ defineProps<{
   88% { transform: rotate(1deg) scale(1.01); }
 }
 @keyframes yolk-launch {
-  0%, 100% { transform: none; }
+  0%, 47%, 78%, 100% { transform: none; }
   15% { transform: translateY(2px) scale(1.02, .96); }
-  47%, 56% { transform: translate(var(--launch-x), var(--launch-y)); }
-  78% { transform: translate(calc(var(--launch-x) * .37), calc(var(--launch-y) * .72)); }
   92% { transform: translateY(2px) scale(1.03, .94); }
 }
 @keyframes yolk-rocket-turn {
