@@ -724,27 +724,24 @@ func TestCheckinRechecksCampaignInsideTransaction(t *testing.T) {
 		t, ctx, svc, client, "发奖前停用", domain.CheckinRewardCampaignStatusEnabled,
 		"2026-08-15", "2026-08-15", []domain.CheckinRewardTier{{Amount: 5, Probability: 100}},
 	)
-	firstResolveFinished := make(chan struct{})
-	var firstResolve sync.Once
-	client.CheckinRewardCampaign.Intercept(dbent.InterceptFunc(func(next dbent.Querier) dbent.Querier {
+	// The preflight blacklist lookup runs after the policy snapshot has closed,
+	// and before the award transaction starts. Commit the change in that gap.
+	var disableOnce sync.Once
+	var disableErr error
+	client.UserCheckinBlacklist.Intercept(dbent.InterceptFunc(func(next dbent.Querier) dbent.Querier {
 		return dbent.QuerierFunc(func(queryCtx context.Context, query dbent.Query) (dbent.Value, error) {
-			value, err := next.Query(queryCtx, query)
-			if err == nil {
-				firstResolve.Do(func() { close(firstResolveFinished) })
+			disableOnce.Do(func() {
+				_, disableErr = svc.DisableRewardCampaign(queryCtx, campaign.ID, 99)
+			})
+			if disableErr != nil {
+				return nil, disableErr
 			}
-			return value, err
+			return next.Query(queryCtx, query)
 		})
 	}))
-	disableResult := make(chan error, 1)
-	go func() {
-		<-firstResolveFinished
-		_, disableErr := svc.DisableRewardCampaign(ctx, campaign.ID, 99)
-		disableResult <- disableErr
-	}()
 
 	result, err := svc.Checkin(ctx, user.ID)
 	require.NoError(t, err)
-	require.NoError(t, <-disableResult)
 	require.Equal(t, 1.0, result.BaseRewardAmount, "transaction-time disabled campaign must fall back to baseline")
 	require.Nil(t, result.RewardCampaignID)
 	require.Empty(t, result.RewardCampaignName)
