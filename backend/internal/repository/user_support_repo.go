@@ -303,11 +303,19 @@ func (r *userSupportRepository) ListModelContexts(ctx context.Context, userID in
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	where, args := supportErrorHistoryWhere(userID)
+	errorWhere, args := supportErrorHistoryWhere(userID)
 	args = append(args, userID)
+	usageWhere := "WHERE user_id=$" + itoa(len(args))
+	if model == "" {
+		// Only the dropdown is time-limited. The selected model's records
+		// and group visibility evidence may predate this window.
+		const recent = " BETWEEN CURRENT_TIMESTAMP - INTERVAL '168 hours' AND CURRENT_TIMESTAMP"
+		usageWhere += " AND created_at" + recent
+		errorWhere += " AND e.created_at" + recent
+	}
 	query := `SELECT DISTINCT ` + supportRequestedModelSQL("requested_model") + ` AS name, COALESCE(group_id,0)
-		FROM (SELECT requested_model, group_id FROM usage_logs WHERE user_id=$` + itoa(len(args)) + `
-		      UNION ALL SELECT e.requested_model, e.group_id FROM ops_error_logs e ` + where + `) history
+		FROM (SELECT requested_model, group_id FROM usage_logs ` + usageWhere + `
+		      UNION ALL SELECT e.requested_model, e.group_id FROM ops_error_logs e ` + errorWhere + `) history
 		WHERE ` + supportRequestedModelSQL("requested_model")
 	if model == "" {
 		query += " <> ''"

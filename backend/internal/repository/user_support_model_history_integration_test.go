@@ -21,7 +21,10 @@ func TestUserSupportModelHistoryFiltersBeforeLatestTen(t *testing.T) {
 	account := mustCreateAccount(t, client, &service.Account{Name: "model-history-account", Type: service.AccountTypeAPIKey})
 	group := mustCreateGroup(t, client, &service.Group{Name: "listed-" + uuid.NewString()})
 	hidden := mustCreateGroup(t, client, &service.Group{Name: "not-listed-" + uuid.NewString()})
-	base := time.Now().UTC().Truncate(time.Second)
+	var now time.Time
+	require.NoError(t, integrationDB.QueryRowContext(ctx, `SELECT CURRENT_TIMESTAMP`).Scan(&now))
+	cutoff := now.Add(-7 * 24 * time.Hour)
+	base := cutoff.Add(-time.Minute)
 	const wanted = "自定义/alias"
 	insertUsage := func(model string, groupID int64, when time.Time, count int) []int64 {
 		t.Helper()
@@ -46,11 +49,20 @@ func TestUserSupportModelHistoryFiltersBeforeLatestTen(t *testing.T) {
 
 	usage := insertUsage("\t"+wanted+"\u00a0", group.ID, base, 12)
 	errs := insertErrors(u.ID, wanted, group.ID, base, 13, false)
-	newer := base.Add(time.Minute)
+	// A model used on both sides of the cutoff remains selectable, and its
+	// ten newest matching records can still include last week's calls.
+	inside := cutoff.Add(time.Minute)
+	usage = append(usage, insertUsage(wanted, group.ID, inside, 1)...)
+	errs = append(errs, insertErrors(u.ID, wanted, group.ID, inside, 1, false)...)
+	newer := now.Add(-time.Hour)
 	insertUsage(wanted, hidden.ID, newer, 11)
 	insertErrors(u.ID, wanted, hidden.ID, newer, 11, false)
 	insertUsage("other/alias", group.ID, newer, 11)
-	insertErrors(u.ID, "errors-only", group.ID, base.Add(-time.Hour), 1, false)
+	insertErrors(u.ID, "errors-only", group.ID, inside, 1, false)
+	insertUsage("old-usage-only", group.ID, base, 1)
+	insertErrors(u.ID, "old-errors-only", group.ID, base, 1, false)
+	insertUsage("future-usage", group.ID, now.Add(time.Hour), 1)
+	insertErrors(u.ID, "future-error", group.ID, now.Add(time.Hour), 1, false)
 	insertErrors(u.ID, "count-tokens-only", group.ID, newer, 1, true)
 	insertErrors(other.ID, "another-user", group.ID, newer, 1, false)
 	insertErrors(other.ID, wanted, group.ID, newer, 1, false)
@@ -67,6 +79,10 @@ func TestUserSupportModelHistoryFiltersBeforeLatestTen(t *testing.T) {
 	selected, err := r.ListModelContexts(ctx, u.ID, wanted)
 	require.NoError(t, err)
 	require.ElementsMatch(t, []service.UserSupportModelContext{{RequestedModel: wanted, GroupID: group.ID}, {RequestedModel: wanted, GroupID: hidden.ID}}, selected)
+
+	oldAlias, err := r.ListModelContexts(ctx, u.ID, "old-usage-only")
+	require.NoError(t, err)
+	require.Equal(t, []service.UserSupportModelContext{{RequestedModel: "old-usage-only", GroupID: group.ID}}, oldAlias, "selected aliases still need historical visibility evidence")
 
 	filter := service.UserSupportModelFilter{Model: wanted, GroupIDs: []int64{group.ID}}
 	usageRows, err := r.ListUsage(ctx, u.ID, filter)

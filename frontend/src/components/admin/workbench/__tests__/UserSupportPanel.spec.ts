@@ -204,6 +204,35 @@ describe('support query and explicit credit grant', () => {
 })
 
 describe('support request records', () => {
+  it('keeps older records visible without using their models when the seven-day list is unavailable', async () => {
+    lookup.mockResolvedValueOnce(result())
+    const view = createView()
+    await query(view)
+    const select = view.getComponent(Select)
+    expect(select.props('options')).toEqual([{ label: 'userSupport.allModels', value: '' }])
+    expect(view.get('[data-test="support-usage-row"] h3').text()).toBe('gemini-4-argon')
+    expect(select.props('disabled')).toBe(true)
+    lookup.mockRejectedValueOnce({ status: 503 })
+    await view.get('[data-test="support-retry-models"]').trigger('click')
+    await flushPromises()
+    expect(view.findAll('[data-test="support-usage-row"]')).toHaveLength(10)
+    const recent = 'errors-only/gemini-4-argon'
+    lookup.mockResolvedValueOnce({ ...result(), models: [recent] })
+    await view.get('[data-test="support-retry-models"]').trigger('click')
+    await flushPromises()
+    expect(lookup).toHaveBeenLastCalledWith('7147')
+    expect(select.props('options')).toContainEqual({ label: recent, value: recent })
+    expect(select.props('disabled')).toBe(false)
+    expect(view.find('[data-test="support-retry-models"]').exists()).toBe(false)
+  })
+  it('distinguishes an empty seven-day list from a failed lookup while retaining older records', async () => {
+    lookup.mockResolvedValueOnce({ ...result(), models: [] })
+    const view = createView()
+    await query(view)
+    expect(view.getComponent(Select).props('disabled')).toBe(true)
+    expect(view.find('[data-test="support-retry-models"]').exists()).toBe(false)
+    expect(view.findAll('[data-test="support-usage-row"]')).toHaveLength(10)
+  })
   it('queries both panels for a historical model absent from the initial ten records and keeps the active tab', async () => {
     const model = '试用/gemini-4-argon'
     lookup.mockResolvedValueOnce({ ...result(), models: ['gemini-4-argon', model] })

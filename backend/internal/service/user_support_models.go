@@ -50,27 +50,25 @@ func (s *UserSupportService) userSupportModelFilter(ctx context.Context, userID 
 }
 
 func (s *UserSupportService) userSupportModelOptions(ctx context.Context, userID int64, usage []UserSupportUsageRecord, failures []UserSupportErrorRecord) ([]string, userSupportModelCatalog) {
-	history, err := s.repo.ListModelContexts(ctx, userID, "")
-	if err != nil {
-		history = nil
-	}
-	// Rows and options are read independently: include the displayed evidence
-	// if history is temporarily unavailable or a row was added between reads.
+	recent, err := s.repo.ListModelContexts(ctx, userID, "")
+	// The latest records can predate the option window. Their group declarations
+	// still determine which model names can be displayed on the record cards.
+	evidence := recent
 	for _, row := range usage {
 		if row.ModelContext != nil {
-			history = append(history, *row.ModelContext)
+			evidence = append(evidence, *row.ModelContext)
 		}
 	}
 	for _, row := range failures {
 		if row.ModelContext != nil {
-			history = append(history, *row.ModelContext)
+			evidence = append(evidence, *row.ModelContext)
 		}
 	}
-	catalog, _ := s.supportModelCatalog(ctx, history)
+	catalog, _ := s.supportModelCatalog(ctx, evidence)
 	if err != nil {
 		return nil, catalog
 	}
-	return catalog.options(history), catalog
+	return catalog.options(recent), catalog
 }
 
 func (s *UserSupportService) supportModelCatalog(ctx context.Context, history []UserSupportModelContext) (userSupportModelCatalog, error) {

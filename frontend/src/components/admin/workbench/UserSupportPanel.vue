@@ -78,11 +78,16 @@
             </button>
           </nav>
           <div class="support-model-filter">
-            <label for="support-model" class="support-label">{{ t('userSupport.columns.model') }}</label>
-            <Select id="support-model" :model-value="selectedModel" :options="modelOptions" :aria-label="t('userSupport.columns.model')"
+            <label for="support-model" class="support-label">{{ t('userSupport.recentModels') }}</label>
+            <Select id="support-model" :model-value="selectedModel" :options="modelOptions" :disabled="!modelNames?.length"
+              :aria-label="t('userSupport.recentModels')"
               :search-placeholder="t('userSupport.searchModels')" :mobile-sheet="false" @update:model-value="filterRecords" />
           </div>
         </div>
+        <p v-if="!modelNames && recordsReady" role="status" class="support-record-feedback">
+          {{ t('userSupport.modelsUnavailable') }}
+          <button type="button" data-test="support-retry-models" class="underline underline-offset-4" :disabled="reloadingModels" @click="filterRecords('', true)">{{ t('userSupport.retryRecords') }}</button>
+        </p>
         <p v-if="loadingRecords" role="status" class="support-record-feedback">
           <Icon name="refresh" size="sm" class="motion-safe:animate-spin" />{{ t('userSupport.loadingRecords') }}
         </p>
@@ -178,11 +183,12 @@ let grantSequence = 0
 const errorKey = ref('')
 const result = ref<UserSupportResult | null>(null)
 const selectedModel = ref('')
-const modelNames = ref<string[]>([])
+const modelNames = ref<string[]>()
 const modelOptions = computed(() => [
   { label: t('userSupport.allModels'), value: '' },
-  ...modelNames.value.map(model => ({ label: model, value: model })),
+  ...(modelNames.value ?? []).map(model => ({ label: model, value: model })),
 ])
+const reloadingModels = ref(false)
 const loadingRecords = ref(false)
 const filterFailed = ref(false)
 const recordsReady = computed(() => !loadingRecords.value && !filterFailed.value)
@@ -214,7 +220,7 @@ const granting = computed(() => result.value !== null && pendingGrants.value.has
 
 function clearResult() {
   version++; result.value = null; errorKey.value = ''; busy.value = false; activeTab.value = 'usage'
-  selectedModel.value = ''; modelNames.value = []; loadingRecords.value = false; filterFailed.value = false
+  selectedModel.value = ''; modelNames.value = undefined; reloadingModels.value = false; loadingRecords.value = false; filterFailed.value = false
 }
 function dismissSuggestions() {
   searchVersion++
@@ -309,34 +315,31 @@ watch(access.canAccess, enabled => {
 onMounted(() => { document.addEventListener('pointerdown', onOutside); void checkAccess() })
 onBeforeUnmount(() => { version++; accessVersion++; denied.value = true; dismissSuggestions(); document.removeEventListener('pointerdown', onOutside) })
 
-function availableModels(response: UserSupportResult) {
-  if (response.models) return response.models
-  // Older servers and partial lookups can still offer the models visible in the two panels.
-  return [...new Set([...response.usage.items, ...response.errors.items]
-    .map(row => row.model).filter(model => model && model !== 'unknown'))]
-}
-
-async function filterRecords(value: unknown) {
+async function filterRecords(value: unknown, modelsOnly = false) {
   const userID = result.value?.user.id
   if (!userID || checking.value || denied.value || typeof value !== 'string') return
   const accountVersion = version
   const request = ++filterVersion
   const actor = sessionIdentity()
   selectedModel.value = value
-  loadingRecords.value = true
+  reloadingModels.value = modelsOnly
+  loadingRecords.value = !modelsOnly
   filterFailed.value = false
   try {
     const response = await readRecords(String(userID), value)
     if (!current(accountVersion, actor) || request !== filterVersion || !result.value) return
     if (response.user.id !== userID) throw new Error('Mismatched support lookup')
     result.value = { ...result.value, usage: response.usage, errors: response.errors }
-    if (!value) modelNames.value = availableModels(response)
+    if (!value) modelNames.value = response.models
   } catch (error) {
     if (!current(accountVersion, actor)) return
     if (forbidden(error)) revokeAccess()
-    else if (request === filterVersion) filterFailed.value = true
+    else if (!modelsOnly && request === filterVersion) filterFailed.value = true
   } finally {
-    if (accountVersion === version && request === filterVersion) loadingRecords.value = false
+    if (accountVersion === version && request === filterVersion) {
+      loadingRecords.value = false
+      reloadingModels.value = false
+    }
   }
 }
 
@@ -372,7 +375,7 @@ async function submit() {
     if (current(requestVersion, actor)) {
       result.value = response
       selectedModel.value = model
-      modelNames.value = model ? models : availableModels(response)
+      modelNames.value = model ? models : response.models
       activeTab.value = tab
     }
   } catch (error: unknown) {

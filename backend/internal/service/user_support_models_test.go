@@ -34,7 +34,10 @@ func TestUserSupportModelsFromScopedPublicDeclarations(t *testing.T) {
 		}}}},
 	}
 	sources := &supportModelSourcesStub{sources: []CategoryDefaultSourceSnapshot{source}}
-	r := &supportRepoStub{allowed: true, result: UserSupportGrantResult{User: UserSupportUser{ID: 2}}}
+	// Only one model appears in the recent discovery window. Older usage and
+	// error rows below still need their group declarations for display.
+	r := &supportRepoStub{allowed: true, result: UserSupportGrantResult{User: UserSupportUser{ID: 2}},
+		history: []UserSupportModelContext{{RequestedModel: "enp/gemini-4-argon", GroupID: 7}}}
 	for _, tc := range []struct {
 		group int64
 		name  string
@@ -56,6 +59,7 @@ func TestUserSupportModelsFromScopedPublicDeclarations(t *testing.T) {
 		require.Nil(t, got.Usage.Items[i].ModelContext)
 		require.Nil(t, got.Errors.Items[i].ModelContext)
 	}
+	require.Equal(t, []string{"enp/gemini-4-argon"}, got.Models)
 	require.Equal(t, 1, sources.calls)
 	require.Equal(t, []int64{7, 8}, sources.ids)
 	raw, err := json.Marshal(got)
