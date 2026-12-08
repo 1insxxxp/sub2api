@@ -187,7 +187,7 @@ export function useSupportDock(
     window.addEventListener('pointerup', finish, options)
     window.addEventListener('pointercancel', finish, options)
     window.addEventListener('blur', cancelGrab, { signal: events.signal })
-    // Window listeners also cover browsers that decline capture on this press.
+    // Capture may be declined or lost mid-drag; the window still receives the release.
     try { button.setPointerCapture?.(event.pointerId) } catch { /* Continue tracking on the window. */ }
   }
   function move(event: PointerEvent) {
@@ -267,5 +267,5 @@ export function useSupportDock(
     window.removeEventListener('resize', onViewportChange)
     window.visualViewport?.removeEventListener('resize', onViewportChange)
   })
-  return { dock, drag, grabbing, visible, motion, ambient, style, start, finish, isActivation, wake }
+  return { dock, drag, grabbing, visible, motion, ambient, style, start, isActivation, wake }
 }

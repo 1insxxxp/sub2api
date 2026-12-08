@@ -249,7 +249,13 @@ describe('floating support', () => {
     await pointer('pointermove', 120, 260)
     expect(mascot.classes()).toContain('mascot-dragging')
     await pointer('lostpointercapture', 120, 260)
+    expect(mascot.classes()).toContain('mascot-dragging')
+    document.body.dispatchEvent(Object.assign(
+      new MouseEvent('pointerup', { bubbles: true, clientX: 170, clientY: 260 }), { pointerId: 7 },
+    ))
+    await flushPromises()
     expect(mascot.classes()).not.toContain('mascot-dragging')
+    expect(JSON.parse(localStorage.getItem('onsite-support:position:v2')!)).toEqual({ x: .5, y: .4 })
   })
 
   it('bounces on keyboard activation and clears its reaction timer on unmount', async () => {

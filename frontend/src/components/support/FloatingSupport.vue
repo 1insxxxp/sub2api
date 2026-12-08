@@ -35,7 +35,7 @@ const pressSequence = ref(0)
 const reactions = ['tilt', 'wave', 'wink', 'nod'] as const
 const reaction = computed(() => reactions[pressSequence.value % reactions.length])
 const paused = computed(() => open.value || hovered.value || keyboardFocused.value)
-const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start, finish, isActivation, wake } = useSupportDock(track, launcher, paused, roamingBlocked)
+const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start, isActivation, wake } = useSupportDock(track, launcher, paused, roamingBlocked)
 const { show: welcomeVisible, status: welcomeStatus, acceptStatus: acceptWelcomeStatus, dismiss: dismissWelcome } = useTrialOnboarding(
   computed(() => !!props.onboardingBlocked || open.value), visible,
 )
@@ -339,7 +339,6 @@ onBeforeUnmount(() => {
           @focus="onLauncherFocus"
           @blur="keyboardFocused = false"
           @pointerdown="onPointerDown"
-          @lostpointercapture="finish"
           @click="toggle"
         >
           <span class="support-entrance">
