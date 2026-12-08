@@ -36,10 +36,13 @@ func (s *supportRouteRepo) Lookup(context.Context, int64, string) (*service.User
 func (s *supportRouteRepo) Search(context.Context, int64, string) ([]service.UserSupportSuggestion, error) {
 	return []service.UserSupportSuggestion{{ID: 12, Email: "customer@example.com"}}, nil
 }
-func (s *supportRouteRepo) ListUsage(context.Context, int64) ([]service.UserSupportUsageRecord, error) {
+func (s *supportRouteRepo) ListModelContexts(context.Context, int64, string) ([]service.UserSupportModelContext, error) {
 	return nil, nil
 }
-func (s *supportRouteRepo) ListErrors(context.Context, int64) ([]service.UserSupportErrorRecord, error) {
+func (s *supportRouteRepo) ListUsage(context.Context, int64, ...service.UserSupportModelFilter) ([]service.UserSupportUsageRecord, error) {
+	return nil, nil
+}
+func (s *supportRouteRepo) ListErrors(context.Context, int64, ...service.UserSupportModelFilter) ([]service.UserSupportErrorRecord, error) {
 	return nil, nil
 }
 
@@ -83,6 +86,7 @@ func TestUserSupportRoutesRequireAdminRoleAndIndependentCapability(t *testing.T)
 	require.Zero(t, repo.grants)
 	role = service.RoleSubAdmin
 	require.Equal(t, 200, request("POST", "/api/v1/admin/user-support/lookup", "Bearer fixture").Code)
+	require.Equal(t, 200, request("POST", "/api/v1/admin/user-support/lookup", "Bearer fixture", `{"account":"12","model":"ultra/gemini-2.5-flash"}`).Code)
 	require.Zero(t, repo.grants, "looking up a customer must not send credit")
 	require.Equal(t, 200, request("POST", "/api/v1/admin/user-support/search", "Bearer fixture", `{"query":"customer"}`).Code)
 	require.Zero(t, repo.grants)

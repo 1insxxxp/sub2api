@@ -14,17 +14,23 @@ import (
 )
 
 type supportRepoStub struct {
-	allowed     bool
-	err         error
-	grantCalls  int
-	lookupCalls int
-	searchCalls int
-	suggestions []UserSupportSuggestion
-	usageErr    error
-	errorsErr   error
-	result      UserSupportGrantResult
-	usageRows   []UserSupportUsageRecord
-	errorRows   []UserSupportErrorRecord
+	allowed         bool
+	err             error
+	grantCalls      int
+	lookupCalls     int
+	history         []UserSupportModelContext
+	historyModel    string
+	historyErr      error
+	revokeAfterRead bool
+	usageFilter     []UserSupportModelFilter
+	errorFilter     []UserSupportModelFilter
+	searchCalls     int
+	suggestions     []UserSupportSuggestion
+	usageErr        error
+	errorsErr       error
+	result          UserSupportGrantResult
+	usageRows       []UserSupportUsageRecord
+	errorRows       []UserSupportErrorRecord
 }
 
 func (r *supportRepoStub) CanAccess(context.Context, int64) (bool, error) { return r.allowed, r.err }
@@ -44,10 +50,20 @@ func (r *supportRepoStub) Search(context.Context, int64, string) ([]UserSupportS
 	r.searchCalls++
 	return r.suggestions, r.err
 }
-func (r *supportRepoStub) ListUsage(context.Context, int64) ([]UserSupportUsageRecord, error) {
+func (r *supportRepoStub) ListModelContexts(_ context.Context, userID int64, model string) ([]UserSupportModelContext, error) {
+	r.historyModel = model
+	return r.history, r.historyErr
+}
+
+func (r *supportRepoStub) ListUsage(_ context.Context, _ int64, filter ...UserSupportModelFilter) ([]UserSupportUsageRecord, error) {
+	r.usageFilter = filter
 	return r.usageRows, r.usageErr
 }
-func (r *supportRepoStub) ListErrors(context.Context, int64) ([]UserSupportErrorRecord, error) {
+func (r *supportRepoStub) ListErrors(_ context.Context, _ int64, filter ...UserSupportModelFilter) ([]UserSupportErrorRecord, error) {
+	r.errorFilter = filter
+	if r.revokeAfterRead {
+		r.allowed = false
+	}
 	return r.errorRows, r.errorsErr
 }
 
@@ -59,7 +75,7 @@ func TestUserSupportOnlyReturnsSafeRecordValuesAndTenRows(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(`{"group_name":"客户分组","status_code":700,"error_kind":"https://secret.example/sk-secret"}`), &r.errorRows[0]))
 	require.NoError(t, json.Unmarshal([]byte(`{"group_name":"","status_code":200,"error_kind":"request"}`), &r.errorRows[1]))
-	got, err := NewUserSupportService(r, nil, nil).Lookup(context.Background(), 1, "2")
+	got, err := NewUserSupportService(r, nil, nil).Lookup(context.Background(), 1, "2", "")
 	require.NoError(t, err)
 	require.Len(t, got.Usage.Items, 10)
 	require.Len(t, got.Errors.Items, 10)
@@ -71,7 +87,7 @@ func TestUserSupportOnlyReturnsSafeRecordValuesAndTenRows(t *testing.T) {
 	require.NotContains(t, string(encoded), "secret")
 	var schema map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(encoded, &schema))
-	require.ElementsMatch(t, []string{"user", "trial", "usage", "errors"}, supportKeys(schema))
+	require.ElementsMatch(t, []string{"user", "trial", "usage", "errors", "models"}, supportKeys(schema))
 	assertSupportSchema(t, schema["user"], "id", "email", "balance")
 	assertSupportSchema(t, schema["trial"], "status", "amount", "granted_at", "legacy")
 	for _, panelName := range []string{"usage", "errors"} {
@@ -113,7 +129,7 @@ func TestUserSupportLookupSanitizesPrivacyAtDTOBoundary(t *testing.T) {
 		r.errorRows = append(r.errorRows, UserSupportErrorRecord{ID: int64(i + 1), Model: "gemini-4-argon", GroupName: name, ErrorKind: "upstream", Category: "other", OriginalMessage: privateReason})
 	}
 
-	got, err := NewUserSupportService(r, nil, nil).Lookup(context.Background(), 1, "2")
+	got, err := NewUserSupportService(r, nil, nil).Lookup(context.Background(), 1, "2", "")
 	require.NoError(t, err)
 	require.Equal(t, "ok", got.Usage.Status)
 	require.Equal(t, "ok", got.Errors.Status)
@@ -178,12 +194,12 @@ func TestUserSupportReplayRepairsCacheWithoutRegranting(t *testing.T) {
 func TestUserSupportRejectsUnauthorizedAndInvalidLookup(t *testing.T) {
 	r := &supportRepoStub{}
 	s := NewUserSupportService(r, nil, nil)
-	_, err := s.Lookup(context.Background(), 12, "person@example.com")
+	_, err := s.Lookup(context.Background(), 12, "person@example.com", "")
 	require.ErrorIs(t, err, ErrUserSupportForbidden)
 	require.Zero(t, r.grantCalls)
 	r.allowed = true
 	for _, account := range []string{"", "0", "-1", "9223372036854775808", "https://secret.example", "a@example.com\nsecret"} {
-		_, err = s.Lookup(context.Background(), 12, account)
+		_, err = s.Lookup(context.Background(), 12, account, "")
 		require.ErrorIs(t, err, ErrUserSupportInvalidAccount, account)
 	}
 	require.Zero(t, r.grantCalls)
@@ -192,7 +208,7 @@ func TestUserSupportRejectsUnauthorizedAndInvalidLookup(t *testing.T) {
 func TestUserSupportLookupSurvivesRecordReadFailureWithoutGranting(t *testing.T) {
 	r := &supportRepoStub{allowed: true, usageErr: errors.New("https://secret.example/sk-secret"), errorsErr: errors.New("account=secret"), result: UserSupportGrantResult{User: UserSupportUser{ID: 14, Email: "a@example.com", Balance: 23}, Trial: UserSupportTrial{Status: "eligible", Amount: 15, GrantedAt: time.Unix(100, 0)}}}
 	s := NewUserSupportService(r, nil, nil)
-	got, err := s.Lookup(context.Background(), 12, " a@example.com ")
+	got, err := s.Lookup(context.Background(), 12, " a@example.com ", "")
 	require.NoError(t, err)
 	require.Equal(t, "eligible", got.Trial.Status)
 	require.Zero(t, r.grantCalls)
@@ -224,7 +240,7 @@ func TestUserSupportLookupOnlyChecksEligibilityWithoutFinancialEffects(t *testin
 	cache := &supportCacheStub{}
 	s := NewUserSupportService(r, nil, nil)
 	s.authCache, s.billingCache = cache, cache
-	got, err := s.Lookup(context.Background(), 1, "2")
+	got, err := s.Lookup(context.Background(), 1, "2", "")
 	require.NoError(t, err)
 	require.Equal(t, "eligible", got.Trial.Status)
 	require.Equal(t, float64(3), got.User.Balance)

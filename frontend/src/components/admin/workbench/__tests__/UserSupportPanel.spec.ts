@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, reactive, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import Select from '@/components/common/Select.vue'
 import UserSupportPanel from '../UserSupportPanel.vue'
 
 const { lookup, search, grant, refresh, revoke, auth, permission } = vi.hoisted(() => ({
@@ -203,6 +204,77 @@ describe('support query and explicit credit grant', () => {
 })
 
 describe('support request records', () => {
+  it('queries both panels for a historical model absent from the initial ten records and keeps the active tab', async () => {
+    const model = '试用/gemini-4-argon'
+    lookup.mockResolvedValueOnce({ ...result(), models: ['gemini-4-argon', model] })
+    const view = createView()
+    await query(view)
+    await showErrors(view)
+    const select = view.getComponent(Select)
+    expect(select.props('options')).toContainEqual({ label: model, value: model })
+    const pending = deferred<ReturnType<typeof result>>()
+    lookup.mockReturnValueOnce(pending.promise)
+    select.vm.$emit('update:modelValue', model)
+    await flushPromises()
+    expect(lookup).toHaveBeenLastCalledWith('7147', model)
+    expect(view.find('[data-test="support-error-row"]').exists()).toBe(false)
+    const filtered = result()
+    filtered.usage.items = []
+    filtered.errors.items = filtered.errors.items.slice(0, 10).map(row => ({ ...row, model }))
+    pending.resolve(filtered)
+    await flushPromises()
+    expect(view.get('[data-test="support-tab-errors"]').attributes('aria-selected')).toBe('true')
+    expect(view.findAll('[data-test="support-error-row"]')).toHaveLength(10)
+    expect(view.get('[data-test="support-errors"] h3').text()).toBe(model)
+    expect(view.get('[data-test="support-usage"]').text()).toContain('userSupport.noUsage')
+    expect(select.props('options')).toHaveLength(3)
+    expect(grant).not.toHaveBeenCalled()
+    select.vm.$emit('update:modelValue', '')
+    await flushPromises()
+    expect(lookup).toHaveBeenLastCalledWith('7147')
+    expect(view.findAll('[data-test="support-usage-row"]')).toHaveLength(10)
+  })
+  it('keeps the selected model and exact customer when refreshing a lookup started by email', async () => {
+    const model = 'archive/model'
+    lookup.mockResolvedValue({ ...result(), models: [model] })
+    const view = createView()
+    await query(view, 'customer@example.com')
+    view.getComponent(Select).vm.$emit('update:modelValue', model)
+    await flushPromises()
+    await view.get('form').trigger('submit')
+    await flushPromises()
+    expect(lookup).toHaveBeenLastCalledWith('7147', model)
+    expect(view.getComponent(Select).props('modelValue')).toBe(model)
+  })
+  it('discards stale responses when another customer is queried during a model filter', async () => {
+    lookup.mockResolvedValueOnce({ ...result(), models: ['first/model'] })
+    const view = createView()
+    await query(view)
+    const pending = deferred<ReturnType<typeof result>>()
+    lookup.mockReturnValueOnce(pending.promise)
+    view.getComponent(Select).vm.$emit('update:modelValue', 'first/model')
+    const next = { ...result(), user: { id: 81, email: 'second@example.com', balance: 2 }, models: ['second/model'] }
+    lookup.mockResolvedValueOnce(next)
+    await query(view, '81')
+    pending.resolve(result())
+    await flushPromises()
+    expect(view.getComponent(Select).props('modelValue')).toBe('')
+    expect(view.getComponent(Select).props('options')).not.toContainEqual({ label: 'first/model', value: 'first/model' })
+    expect(view.text()).toContain('second@example.com')
+    expect(view.text()).not.toContain('customer@example.com')
+  })
+  it('allows retrying a failed filter without showing old records or altering trial eligibility', async () => {
+    lookup.mockResolvedValueOnce({ ...result(), models: ['a/model'] }).mockRejectedValueOnce({ status: 503 })
+    const view = createView()
+    await query(view)
+    view.getComponent(Select).vm.$emit('update:modelValue', 'a/model')
+    await flushPromises()
+    expect(view.find('[data-test="support-usage-row"]').exists()).toBe(false)
+    expect(view.get('[data-test="support-grant"]').exists()).toBe(true)
+    await view.get('[data-test="support-retry-records"]').trigger('click')
+    expect(lookup).toHaveBeenLastCalledWith('7147', 'a/model')
+    expect(grant).not.toHaveBeenCalled()
+  })
   it('defaults to usage, preserves all fields and supports keyboard tabs', async () => {
     const view = createView(); await query(view); const usageTab = view.get('[data-test="support-tab-usage"]'); const errorsTab = view.get('[data-test="support-tab-errors"]')
     expect(usageTab.attributes('aria-selected')).toBe('true'); expect(errorsTab.attributes('tabindex')).toBe('-1'); const row = view.findAll('[data-test="support-usage-row"]')[0]

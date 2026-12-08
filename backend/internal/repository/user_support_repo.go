@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/lib/pq"
 )
 
 type userSupportRepository struct{ db *sql.DB }
@@ -282,12 +283,75 @@ func supportUniqueEmailID(ctx context.Context, queryer supportRowsQueryer, accou
 	return id, nil
 }
 
-func (r *userSupportRepository) ListUsage(ctx context.Context, userID int64) ([]service.UserSupportUsageRecord, error) {
+// Match the Unicode whitespace removed by strings.TrimSpace when the model is
+// projected. This keeps older padded identifiers selectable by their display name.
+const supportModelTrimCharsSQL = `E'\t\n\u000B\f\r \u0085\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000'`
+
+func supportRequestedModelSQL(column string) string {
+	return "BTRIM(" + column + ", " + supportModelTrimCharsSQL + ")"
+}
+
+func supportErrorHistoryWhere(userID int64) (string, []any) {
+	return buildOpsErrorLogsWhere(&service.OpsErrorLogFilter{
+		UserID: &userID, View: "all", ExcludeCountTokens: true, ExcludeCanceledRequests: true,
+	})
+}
+
+func (r *userSupportRepository) ListModelContexts(ctx context.Context, userID int64, model string) ([]service.UserSupportModelContext, error) {
 	if userID <= 0 {
 		return nil, service.ErrUserSupportUserNotFound
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	where, args := supportErrorHistoryWhere(userID)
+	args = append(args, userID)
+	query := `SELECT DISTINCT ` + supportRequestedModelSQL("requested_model") + ` AS name, COALESCE(group_id,0)
+		FROM (SELECT requested_model, group_id FROM usage_logs WHERE user_id=$` + itoa(len(args)) + `
+		      UNION ALL SELECT e.requested_model, e.group_id FROM ops_error_logs e ` + where + `) history
+		WHERE ` + supportRequestedModelSQL("requested_model")
+	if model == "" {
+		query += " <> ''"
+	} else {
+		args = append(args, model)
+		query += " = $" + itoa(len(args))
+	}
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var result []service.UserSupportModelContext
+	for rows.Next() {
+		var item service.UserSupportModelContext
+		if err := rows.Scan(&item.RequestedModel, &item.GroupID); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
+}
+
+func supportRecordModelPredicate(alias string, args []any, filters []service.UserSupportModelFilter) (string, []any) {
+	if len(filters) == 0 || filters[0].Model == "" {
+		return "", args
+	}
+	f := filters[0]
+	args = append(args, f.Model)
+	predicate := " AND " + supportRequestedModelSQL(alias+".requested_model") + " = $" + itoa(len(args))
+	if f.GroupIDs != nil {
+		args = append(args, pq.Array(f.GroupIDs))
+		predicate += " AND " + alias + ".group_id = ANY($" + itoa(len(args)) + "::bigint[])"
+	}
+	return predicate, args
+}
+
+func (r *userSupportRepository) ListUsage(ctx context.Context, userID int64, filters ...service.UserSupportModelFilter) ([]service.UserSupportUsageRecord, error) {
+	if userID <= 0 {
+		return nil, service.ErrUserSupportUserNotFound
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	modelWhere, args := supportRecordModelPredicate("usage_logs", []any{userID, service.RequestTypeSync, service.RequestTypeStream, service.RequestTypeWSV2, service.RequestTypeCyberBlocked}, filters)
 	rows, err := r.db.QueryContext(ctx, `SELECT ul.id,ul.created_at,COALESCE(ul.requested_model,''),COALESCE(ul.group_id,0),COALESCE(g.name,''),
 	CASE WHEN o.input_tokens_source='unreported' THEN NULL ELSE ul.input_tokens END,
 	CASE WHEN o.output_tokens_source='unreported' THEN NULL ELSE ul.output_tokens END,
@@ -301,12 +365,11 @@ func (r *userSupportRepository) ListUsage(ctx context.Context, userID int64) ([]
 	COALESCE(o.stream_completed,FALSE),COALESCE(o.disconnect_source,''),COALESCE(o.upstream_error_kind,'')
 	FROM (SELECT id,created_at,requested_model,group_id,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,
 	actual_cost,compensated_cost,duration_ms,first_token_ms,stream,image_count,image_output_tokens,billing_mode,request_type
-	FROM usage_logs WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 10) ul
+	FROM usage_logs WHERE user_id=$1`+modelWhere+` ORDER BY created_at DESC,id DESC LIMIT 10) ul
 	LEFT JOIN groups g ON g.id=ul.group_id
 	LEFT JOIN LATERAL (SELECT collector_version,http_status,upstream_status,has_text,has_tool_call,has_reasoning,has_media,
 	stream_completed,disconnect_source,upstream_error_kind,input_tokens_source,output_tokens_source FROM usage_response_outcomes
-	WHERE usage_log_id=ul.id AND user_id=$1 ORDER BY id DESC LIMIT 1) o ON TRUE ORDER BY ul.created_at DESC,ul.id DESC`,
-		userID, service.RequestTypeSync, service.RequestTypeStream, service.RequestTypeWSV2, service.RequestTypeCyberBlocked)
+	WHERE usage_log_id=ul.id AND user_id=$1 ORDER BY id DESC LIMIT 1) o ON TRUE ORDER BY ul.created_at DESC,ul.id DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -340,7 +403,7 @@ func (r *userSupportRepository) ListUsage(ctx context.Context, userID int64) ([]
 	return result, rows.Err()
 }
 
-func (r *userSupportRepository) ListErrors(ctx context.Context, userID int64) ([]service.UserSupportErrorRecord, error) {
+func (r *userSupportRepository) ListErrors(ctx context.Context, userID int64, filters ...service.UserSupportModelFilter) ([]service.UserSupportErrorRecord, error) {
 	if userID <= 0 {
 		return nil, service.ErrUserSupportUserNotFound
 	}
@@ -348,11 +411,12 @@ func (r *userSupportRepository) ListErrors(ctx context.Context, userID int64) ([
 	defer cancel()
 	// Reuse only the user-visible request filter, never the broad Ops DTO or
 	// its provider-preferred status/message/model projection.
-	where, args := buildOpsErrorLogsWhere(&service.OpsErrorLogFilter{UserID: &userID, View: "all", ExcludeCountTokens: true, ExcludeCanceledRequests: true})
+	where, args := supportErrorHistoryWhere(userID)
+	modelWhere, args := supportRecordModelPredicate("e", args, filters)
 	rows, err := r.db.QueryContext(ctx, `SELECT e.id,e.created_at,COALESCE(e.requested_model,''),COALESCE(e.group_id,0),COALESCE(g.name,''),
 	CASE WHEN e.status_code BETWEEN 100 AND 599 THEN e.status_code ELSE NULL END,e.error_phase,e.error_type,
 	COALESCE(e.error_message,''),COALESCE(e.upstream_error_message,'')
-	FROM ops_error_logs e LEFT JOIN groups g ON g.id=e.group_id `+where+` ORDER BY e.created_at DESC,e.id DESC LIMIT 10`, args...)
+	FROM ops_error_logs e LEFT JOIN groups g ON g.id=e.group_id `+where+modelWhere+` ORDER BY e.created_at DESC,e.id DESC LIMIT 10`, args...)
 	if err != nil {
 		return nil, err
 	}

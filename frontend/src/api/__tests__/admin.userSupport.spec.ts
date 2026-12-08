@@ -21,6 +21,11 @@ describe('support read-only queries and explicit grants', () => {
     expect(post).toHaveBeenCalledTimes(1)
     expect(post).toHaveBeenCalledWith('/admin/user-support/lookup', { account: '7147' })
   })
+  it('sends the selected public model in the read-only lookup body', async () => {
+    post.mockResolvedValue({ data: {} })
+    await support.lookup('7147', '试用/gemini-4-argon')
+    expect(post).toHaveBeenCalledWith('/admin/user-support/lookup', { account: '7147', model: '试用/gemini-4-argon' })
+  })
   it('grants only to the explicit numeric user ID', async () => {
     const data = { user: { id: 7147 }, trial: { status: 'granted' } }
     post.mockResolvedValue({ data })

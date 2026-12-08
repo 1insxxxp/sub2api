@@ -68,15 +68,29 @@
           </div>
         </section>
 
-        <nav ref="recordTabs" role="tablist" class="support-record-tabs" :aria-label="t('userSupport.records')">
-          <button v-for="tab in recordTabNames" :id="`support-tab-${tab}`" :key="tab" type="button" role="tab" :data-test="`support-tab-${tab}`"
-            :aria-controls="`support-${tab}-panel`" :aria-selected="activeTab === tab" :tabindex="activeTab === tab ? 0 : -1"
-            @click="activeTab = tab" @keydown="onRecordTabKeydown($event, tab)">
-            {{ t(tab === 'usage' ? 'userSupport.usageTab' : 'userSupport.errorsTab') }}
-            <span class="support-tab-count" aria-hidden="true">{{ tab === 'usage' ? usage.length : errors.length }}</span>
-          </button>
-        </nav>
-        <section v-show="activeTab === 'usage'" id="support-usage-panel" data-test="support-usage" class="min-w-0 support-record-panel" role="tabpanel" aria-labelledby="support-tab-usage" tabindex="0">
+        <div class="support-record-toolbar">
+          <nav ref="recordTabs" role="tablist" class="support-record-tabs" :aria-label="t('userSupport.records')">
+            <button v-for="tab in recordTabNames" :id="`support-tab-${tab}`" :key="tab" type="button" role="tab" :data-test="`support-tab-${tab}`"
+              :aria-controls="recordsReady ? `support-${tab}-panel` : undefined" :aria-selected="activeTab === tab" :tabindex="activeTab === tab ? 0 : -1"
+              @click="activeTab = tab" @keydown="onRecordTabKeydown($event, tab)">
+              {{ t(tab === 'usage' ? 'userSupport.usageTab' : 'userSupport.errorsTab') }}
+              <span v-if="recordsReady" class="support-tab-count" aria-hidden="true">{{ tab === 'usage' ? usage.length : errors.length }}</span>
+            </button>
+          </nav>
+          <div class="support-model-filter">
+            <label for="support-model" class="support-label">{{ t('userSupport.columns.model') }}</label>
+            <Select id="support-model" :model-value="selectedModel" :options="modelOptions" :aria-label="t('userSupport.columns.model')"
+              :search-placeholder="t('userSupport.searchModels')" :mobile-sheet="false" @update:model-value="filterRecords" />
+          </div>
+        </div>
+        <p v-if="loadingRecords" role="status" class="support-record-feedback">
+          <Icon name="refresh" size="sm" class="motion-safe:animate-spin" />{{ t('userSupport.loadingRecords') }}
+        </p>
+        <p v-else-if="filterFailed" role="alert" class="support-record-feedback">
+          {{ t('userSupport.recordLoadFailed') }}
+          <button type="button" data-test="support-retry-records" class="underline underline-offset-4" @click="filterRecords(selectedModel)">{{ t('userSupport.retryRecords') }}</button>
+        </p>
+        <section v-if="recordsReady" v-show="activeTab === 'usage'" id="support-usage-panel" data-test="support-usage" class="min-w-0 support-record-panel" role="tabpanel" aria-labelledby="support-tab-usage" tabindex="0">
           <div class="support-section-heading">
             <h2 id="support-usage-title">{{ t('userSupport.recentUsage') }}</h2>
             <span class="text-xs text-gray-400 dark:text-dark-500">{{ t('userSupport.newestFirst') }}</span>
@@ -108,7 +122,7 @@
           </ol>
         </section>
 
-        <section v-show="activeTab === 'errors'" id="support-errors-panel" data-test="support-errors" class="min-w-0 support-record-panel" role="tabpanel" aria-labelledby="support-tab-errors" tabindex="0">
+        <section v-if="recordsReady" v-show="activeTab === 'errors'" id="support-errors-panel" data-test="support-errors" class="min-w-0 support-record-panel" role="tabpanel" aria-labelledby="support-tab-errors" tabindex="0">
           <div class="support-section-heading">
             <h2>{{ t('userSupport.recentErrors') }}</h2>
             <span class="text-xs text-gray-400 dark:text-dark-500">{{ t('userSupport.newestFirst') }}</span>
@@ -142,6 +156,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { translateSupportErrorToChinese } from './supportErrorTranslation'
 import { useAuthStore } from '@/stores/auth'
@@ -162,6 +177,17 @@ const settledGrants = new Map<string, number>()
 let grantSequence = 0
 const errorKey = ref('')
 const result = ref<UserSupportResult | null>(null)
+const selectedModel = ref('')
+const modelNames = ref<string[]>([])
+const modelOptions = computed(() => [
+  { label: t('userSupport.allModels'), value: '' },
+  ...modelNames.value.map(model => ({ label: model, value: model })),
+])
+const loadingRecords = ref(false)
+const filterFailed = ref(false)
+const recordsReady = computed(() => !loadingRecords.value && !filterFailed.value)
+let filterVersion = 0
+
 const trialDescription = computed(() => {
   const trial = result.value?.trial
   if (!trial) return ''
@@ -188,6 +214,7 @@ const granting = computed(() => result.value !== null && pendingGrants.value.has
 
 function clearResult() {
   version++; result.value = null; errorKey.value = ''; busy.value = false; activeTab.value = 'usage'
+  selectedModel.value = ''; modelNames.value = []; loadingRecords.value = false; filterFailed.value = false
 }
 function dismissSuggestions() {
   searchVersion++
@@ -282,26 +309,72 @@ watch(access.canAccess, enabled => {
 onMounted(() => { document.addEventListener('pointerdown', onOutside); void checkAccess() })
 onBeforeUnmount(() => { version++; accessVersion++; denied.value = true; dismissSuggestions(); document.removeEventListener('pointerdown', onOutside) })
 
+function availableModels(response: UserSupportResult) {
+  if (response.models) return response.models
+  // Older servers and partial lookups can still offer the models visible in the two panels.
+  return [...new Set([...response.usage.items, ...response.errors.items]
+    .map(row => row.model).filter(model => model && model !== 'unknown'))]
+}
+
+async function filterRecords(value: unknown) {
+  const userID = result.value?.user.id
+  if (!userID || checking.value || denied.value || typeof value !== 'string') return
+  const accountVersion = version
+  const request = ++filterVersion
+  const actor = sessionIdentity()
+  selectedModel.value = value
+  loadingRecords.value = true
+  filterFailed.value = false
+  try {
+    const response = await readRecords(String(userID), value)
+    if (!current(accountVersion, actor) || request !== filterVersion || !result.value) return
+    if (response.user.id !== userID) throw new Error('Mismatched support lookup')
+    result.value = { ...result.value, usage: response.usage, errors: response.errors }
+    if (!value) modelNames.value = availableModels(response)
+  } catch (error) {
+    if (!current(accountVersion, actor)) return
+    if (forbidden(error)) revokeAccess()
+    else if (request === filterVersion) filterFailed.value = true
+  } finally {
+    if (accountVersion === version && request === filterVersion) loadingRecords.value = false
+  }
+}
+
+function readRecords(account: string, model: string) {
+  return model ? lookup(account, model) : lookup(account)
+}
+
 async function submit() {
   if (busy.value || checking.value || denied.value) return
+  const currentUserID = result.value?.user.id
+  const model = selectedModel.value
+  const models = modelNames.value
+  const tab = activeTab.value
   clearResult(); dismissSuggestions()
   const label = account.value.trim()
-  const value = selectedAccount.value?.email.trim() === label ? String(selectedAccount.value.id) : label
+  const userID = currentUserID ?? selectedAccount.value?.id
+  const value = userID ? String(userID) : label
   if (!value || value.length > 254) { errorKey.value = 'userSupport.errors.invalidAccount'; return }
   const requestVersion = version; const actor = sessionIdentity()
   const startedGrantSequence = grantSequence
   busy.value = true
   try {
-    let response = await lookup(value)
+    let response = await readRecords(value, model)
     if (!current(requestVersion, actor)) return
+    if (userID && response.user.id !== userID) throw new Error('Mismatched support lookup')
     // A lookup started before a successful grant may carry a pre-grant
     // snapshot. Fetch again after the receipt instead of reviving eligibility.
     if ((settledGrants.get(`${actor}:${response.user.id}`) ?? 0) > startedGrantSequence) {
       const userID = response.user.id
-      response = await lookup(String(userID))
+      response = await readRecords(String(userID), model)
       if (response.user.id !== userID) throw new Error('Mismatched support lookup')
     }
-    if (current(requestVersion, actor)) result.value = response
+    if (current(requestVersion, actor)) {
+      result.value = response
+      selectedModel.value = model
+      modelNames.value = model ? models : availableModels(response)
+      activeTab.value = tab
+    }
   } catch (error: unknown) {
     if (!current(requestVersion, actor)) return
     const info = error as { status?: number; code?: string }
@@ -330,10 +403,10 @@ async function sendTrial() {
     result.value = { ...result.value, user: response.user, trial: response.trial }
     if (refreshVersion !== requestVersion) {
       try {
-        const snapshot = await lookup(String(userID))
+        const snapshot = await readRecords(String(userID), selectedModel.value)
         if (!current(refreshVersion, actor) || result.value?.user.id !== userID) return
         if (snapshot.user.id !== userID) throw new Error('Mismatched support lookup')
-        result.value = snapshot
+        result.value = { ...result.value, user: snapshot.user, trial: snapshot.trial }
       } catch (error) {
         if (!current(refreshVersion, actor)) return
         if (forbidden(error)) revokeAccess()
@@ -437,7 +510,13 @@ function statusClass(value: string) {
 .dark .support-trial-state.is-granted { color: #6ee7b7; }
 .support-trial-source { color: var(--workspace-muted); font-size: 10px; line-height: 1.5; white-space: nowrap; }
 .support-panel .support-grant { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 5px; min-height: 36px; padding: 7px 12px; font-size: 12px; white-space: nowrap; }
-.support-record-tabs { display: flex; align-items: center; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--workspace-rule); }
+.support-record-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding-bottom: 6px; border-bottom: 1px solid var(--workspace-rule); }
+.support-record-tabs { display: flex; align-items: center; gap: 4px; }
+.support-model-filter { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.support-model-filter > label { flex: none; }
+.support-model-filter > :deep(.relative) { width: clamp(160px, 22vw, 280px); min-width: 0; }
+.support-model-filter :deep(.select-trigger) { min-height: 34px; padding-block: 5px; font-size: 12px; }
+.support-record-feedback { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--workspace-muted); }
 .support-record-tabs button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 10px; border: 1px solid transparent; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--workspace-muted); transition: color 120ms ease, background-color 120ms ease; }
 .support-record-tabs button[aria-selected="true"] { border-color: var(--workspace-rule); background: var(--workspace-surface); color: rgb(var(--brand-rgb)); box-shadow: inset 0 1px 0 var(--workspace-highlight), 0 1px 2px rgb(15 23 42 / 3%); }
 .dark .support-record-tabs button[aria-selected="true"] { color: #93b8ef; }
@@ -482,6 +561,10 @@ function statusClass(value: string) {
   .support-summary-balance { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; text-align: left; }
   .support-balance { margin-top: 0; }
 }
+@container support (max-width: 480px) {
+  .support-model-filter { flex: 1 0 100%; }
+  .support-model-filter > :deep(.relative) { flex: 1; }
+}
 @container support (max-width: 420px) {
   .support-summary-trial[data-state="eligible"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
   .support-summary-trial[data-state="eligible"] .support-trial-label { grid-column: 1; grid-row: 1; }
@@ -495,7 +578,7 @@ function statusClass(value: string) {
   .support-panel .support-lookup > button { width: 100%; min-height: 44px; white-space: normal; }
   .support-summary { --support-summary-inset: 12px; }
   .support-panel .support-grant { min-height: 44px; padding: 6px 9px; }
-  .support-record-tabs button { min-height: 44px; }
+  .support-record-tabs button, .support-model-filter :deep(.select-trigger) { min-height: 44px; }
 }
 @media (max-width: 359px) {
   .support-record-meta { column-gap: 8px; }

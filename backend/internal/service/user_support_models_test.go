@@ -47,7 +47,7 @@ func TestUserSupportModelsFromScopedPublicDeclarations(t *testing.T) {
 	}
 	s := NewUserSupportService(r, nil, nil)
 	s.modelSources = sources
-	got, err := s.Lookup(context.Background(), 1, "2")
+	got, err := s.Lookup(context.Background(), 1, "2", "")
 	require.NoError(t, err)
 	expected := []string{"enp/new-model-2027", "定制别名", "unknown", "unknown", "unknown", "unknown", "unknown", "enp/gemini-4-argon", "unknown", "unknown"}
 	for i, name := range expected {
@@ -64,7 +64,7 @@ func TestUserSupportModelsFromScopedPublicDeclarations(t *testing.T) {
 		require.NotContains(t, string(raw), hidden)
 	}
 	sources.err = errors.New("catalog unavailable")
-	got, err = s.Lookup(context.Background(), 1, "2")
+	got, err = s.Lookup(context.Background(), 1, "2", "")
 	require.NoError(t, err)
 	require.Equal(t, "unknown", got.Usage.Items[0].Model)
 	require.Equal(t, "enp/gemini-4-argon", got.Usage.Items[7].Model)
@@ -76,4 +76,55 @@ func TestUserSupportModelContextCannotBeSerialized(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "secret")
 	require.NotContains(t, string(raw), "group_id")
+}
+
+func TestUserSupportHistoricalOptionsAndFilteredAliases(t *testing.T) {
+	const alias = "retired-preview"
+	history := []UserSupportModelContext{
+		{alias, 7}, {alias, 8}, {"enp/gemini-4-argon", 0},
+		{"enp/gemini-4-argon", 8}, {"internal-canary", 7}, {"https://internal.example/abc", 7},
+	}
+	repo := &supportRepoStub{allowed: true, result: UserSupportGrantResult{User: UserSupportUser{ID: 19}}, history: history}
+	sources := &supportModelSourcesStub{sources: []CategoryDefaultSourceSnapshot{{
+		Group:    &Group{ID: 7, Platform: PlatformGemini},
+		Accounts: []Account{{ID: 1, Platform: PlatformGemini, Type: AccountTypeAPIKey, Credentials: map[string]any{"model_mapping": map[string]any{alias: "internal-canary"}}}},
+	}}}
+	s := NewUserSupportService(repo, nil, nil)
+	s.modelSources = sources
+	all, err := s.Lookup(context.Background(), 1, "19", "")
+	require.NoError(t, err)
+	require.Equal(t, []string{"enp/gemini-4-argon", alias}, all.Models)
+	require.Empty(t, all.Errors.Items)
+	require.Empty(t, all.Usage.Items)
+
+	repo.usageRows = []UserSupportUsageRecord{{ID: 1, ModelContext: &history[0]}, {ID: 2, ModelContext: &history[1]}}
+	repo.errorRows = []UserSupportErrorRecord{{ID: 3, ModelContext: &history[0]}, {ID: 4, ModelContext: &history[1]}}
+	only, err := s.Lookup(context.Background(), 1, "19", alias)
+	require.NoError(t, err)
+	require.Equal(t, alias, repo.historyModel)
+	require.Equal(t, []UserSupportModelFilter{{Model: alias, GroupIDs: []int64{7}}}, repo.usageFilter)
+	require.Equal(t, repo.usageFilter, repo.errorFilter)
+	require.Len(t, only.Usage.Items, 1)
+	require.EqualValues(t, 1, only.Usage.Items[0].ID)
+	require.Len(t, only.Errors.Items, 1)
+	require.EqualValues(t, 3, only.Errors.Items[0].ID)
+	raw, err := json.Marshal(only)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), `"models"`)
+
+	hidden, err := s.Lookup(context.Background(), 1, "19", "internal-canary")
+	require.NoError(t, err)
+	require.Empty(t, hidden.Usage.Items)
+	require.Empty(t, hidden.Errors.Items)
+	require.NotNil(t, repo.usageFilter[0].GroupIDs)
+	require.Empty(t, repo.usageFilter[0].GroupIDs)
+	repo.historyErr = errors.New("secret database diagnostic")
+	_, err = s.Lookup(context.Background(), 1, "19", alias)
+	require.ErrorIs(t, err, ErrUserSupportUnavailable)
+	_, err = s.Lookup(context.Background(), 1, "19", "enp/gemini-4-argon")
+	require.NoError(t, err)
+	require.Nil(t, repo.usageFilter[0].GroupIDs)
+	repo.revokeAfterRead = true
+	_, err = s.Lookup(context.Background(), 1, "19", "enp/gemini-4-argon")
+	require.ErrorIs(t, err, ErrUserSupportForbidden)
 }

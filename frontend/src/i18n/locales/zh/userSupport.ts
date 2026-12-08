@@ -14,6 +14,8 @@ export default {
   balance: '当前余额',
   recentUsage: '最近 10 条使用记录',
   recentErrors: '最近 10 条报错记录',
+  allModels: '全部模型', searchModels: '搜索调用模型',
+  loadingRecords: '正在读取记录…', recordLoadFailed: '记录读取失败。', retryRecords: '重试',
   newestFirst: '按时间从新到旧',
   recordsUnavailable: '记录暂时无法读取，请重新查询。',
   noUsage: '暂无使用记录',

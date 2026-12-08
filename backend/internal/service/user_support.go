@@ -46,6 +46,14 @@ type UserSupportModelContext struct {
 	RequestedModel string
 	GroupID        int64
 }
+
+// GroupIDs is nil for a known public model, otherwise only the listed groups
+// have declared this exact requested alias safe to expose.
+type UserSupportModelFilter struct {
+	Model    string
+	GroupIDs []int64
+}
+
 type UserSupportUsageRecord struct {
 	ModelContext        *UserSupportModelContext `json:"-"`
 	ID                  int64                    `json:"id"`
@@ -83,6 +91,7 @@ type UserSupportErrorPanel struct {
 	Items  []UserSupportErrorRecord `json:"items"`
 }
 type UserSupportResult struct {
+	Models []string              `json:"models,omitzero"`
 	User   UserSupportUser       `json:"user"`
 	Trial  UserSupportTrial      `json:"trial"`
 	Usage  UserSupportUsagePanel `json:"usage"`
@@ -96,8 +105,9 @@ type UserSupportRepository interface {
 	Search(context.Context, int64, string) ([]UserSupportSuggestion, error)
 	Lookup(context.Context, int64, string) (*UserSupportGrantResult, error)
 	LookupAndGrant(context.Context, int64, string) (*UserSupportGrantResult, error)
-	ListUsage(context.Context, int64) ([]UserSupportUsageRecord, error)
-	ListErrors(context.Context, int64) ([]UserSupportErrorRecord, error)
+	ListModelContexts(context.Context, int64, string) ([]UserSupportModelContext, error)
+	ListUsage(context.Context, int64, ...UserSupportModelFilter) ([]UserSupportUsageRecord, error)
+	ListErrors(context.Context, int64, ...UserSupportModelFilter) ([]UserSupportErrorRecord, error)
 }
 
 type userSupportBalanceInvalidator interface {
@@ -208,12 +218,12 @@ func (s *UserSupportService) Grant(ctx context.Context, actorID, userID int64) (
 	return grant, nil
 }
 
-func (s *UserSupportService) Lookup(ctx context.Context, actorID int64, account string) (*UserSupportResult, error) {
+func (s *UserSupportService) Lookup(ctx context.Context, actorID int64, account, model string) (*UserSupportResult, error) {
 	if err := s.requireSupportAccess(ctx, actorID); err != nil {
 		return nil, err
 	}
 	account = strings.TrimSpace(account)
-	if !validUserSupportAccount(account) {
+	if !validUserSupportAccount(account) || (model != "" && (!safeUserSupportModel(model) || model == "unknown" || strings.TrimSpace(model) != model)) {
 		return nil, ErrUserSupportInvalidAccount
 	}
 	grant, err := s.repo.Lookup(ctx, actorID, account)
@@ -227,20 +237,29 @@ func (s *UserSupportService) Lookup(ctx context.Context, actorID int64, account 
 	result := &UserSupportResult{User: grant.User, Trial: grant.Trial,
 		Usage:  UserSupportUsagePanel{Status: "unavailable", Items: []UserSupportUsageRecord{}},
 		Errors: UserSupportErrorPanel{Status: "unavailable", Items: []UserSupportErrorRecord{}}}
-	usageRows, usageErr := s.repo.ListUsage(ctx, grant.User.ID)
-	errorRows, errorErr := s.repo.ListErrors(ctx, grant.User.ID)
+	filter, catalog, err := s.userSupportModelFilter(ctx, grant.User.ID, model)
+	if err != nil {
+		return nil, safeUserSupportError(err)
+	}
+	usageRows, usageErr := s.repo.ListUsage(ctx, grant.User.ID, filter)
+	errorRows, errorErr := s.repo.ListErrors(ctx, grant.User.ID, filter)
 	if usageErr != nil {
 		usageRows = nil
 	}
 	if errorErr != nil {
 		errorRows = nil
 	}
-	publicModels := s.recordModelCatalog(ctx, usageRows, errorRows)
+	if model == "" {
+		result.Models, catalog = s.userSupportModelOptions(ctx, grant.User.ID, usageRows, errorRows)
+	}
 	if rows := usageRows; usageErr == nil {
 		result.Usage.Status = "ok"
 		for i := 0; i < len(rows) && i < 10; i++ {
 			row := rows[i]
-			row.Model = projectUserSupportModel(row.Model, row.ModelContext, publicModels)
+			row.Model = projectUserSupportModel(row.Model, row.ModelContext, catalog)
+			if model != "" && row.Model != model {
+				continue
+			}
 			row.ModelContext = nil
 			row.GroupName = PublicUserSupportGroupName(row.GroupName)
 			switch row.Status {
@@ -255,7 +274,10 @@ func (s *UserSupportService) Lookup(ctx context.Context, actorID int64, account 
 		result.Errors.Status = "ok"
 		for i := 0; i < len(rows) && i < 10; i++ {
 			row := rows[i]
-			row.Model = projectUserSupportModel(row.Model, row.ModelContext, publicModels)
+			row.Model = projectUserSupportModel(row.Model, row.ModelContext, catalog)
+			if model != "" && row.Model != model {
+				continue
+			}
 			row.ModelContext = nil
 			row.GroupName = PublicUserSupportGroupName(row.GroupName)
 			row.ErrorKind = PublicUserSupportErrorKind(row.ErrorKind)
@@ -270,6 +292,9 @@ func (s *UserSupportService) Lookup(ctx context.Context, actorID int64, account 
 			}
 			result.Errors.Items = append(result.Errors.Items, row)
 		}
+	}
+	if err := s.requireSupportAccess(ctx, actorID); err != nil {
+		return nil, err
 	}
 	return result, nil
 }

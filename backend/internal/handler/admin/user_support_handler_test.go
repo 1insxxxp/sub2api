@@ -21,6 +21,7 @@ type supportHandlerStub struct {
 	actor       int64
 	target      int64
 	account     string
+	model       string
 	enabled     bool
 	searchCalls int
 	grantCalls  int
@@ -38,9 +39,9 @@ func (s *supportHandlerStub) SetAccess(_ context.Context, actor, target int64, e
 	s.actor, s.target, s.enabled = actor, target, enabled
 	return s.err
 }
-func (s *supportHandlerStub) Lookup(_ context.Context, actor int64, account string) (*service.UserSupportResult, error) {
+func (s *supportHandlerStub) Lookup(_ context.Context, actor int64, account, model string) (*service.UserSupportResult, error) {
 	s.calls++
-	s.actor, s.account = actor, account
+	s.actor, s.account, s.model = actor, account, model
 	return &service.UserSupportResult{}, s.err
 }
 func (s *supportHandlerStub) Search(_ context.Context, actor int64, query string) ([]service.UserSupportSuggestion, error) {
@@ -109,6 +110,14 @@ func TestUserSupportHandlerRoleAndRevocation(t *testing.T) {
 	s.allowed = false
 	require.Equal(t, 403, supportHTTP(r, "POST", "/lookup", `{"account":"12"}`).Code)
 	require.Equal(t, 1, s.calls)
+}
+
+func TestUserSupportHandlerLookupAcceptsOptionalModel(t *testing.T) {
+	stub := &supportHandlerStub{allowed: true}
+	response := supportHTTP(supportHandlerRouter(stub, "admin"), "POST", "/lookup", `{"account":"12","model":"逆ais/gemini-4-argon"}`)
+	require.Equal(t, http.StatusOK, response.Code)
+	require.Equal(t, 1, stub.calls)
+	require.Equal(t, "逆ais/gemini-4-argon", stub.model)
 }
 
 func TestUserSupportHandlerOrdinaryUserCannotUseExplicitCapability(t *testing.T) {

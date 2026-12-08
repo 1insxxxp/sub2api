@@ -45,6 +45,7 @@ export interface SupportGrantResult {
 }
 
 export interface UserSupportResult {
+  models?: string[]
   user: SupportUser
   trial: SupportTrial
   usage: { status: 'ok' | 'unavailable'; items: SupportUsageRecord[] }
@@ -71,8 +72,8 @@ export async function setUserWorkbenchAccess(userID: number, permissions: Workbe
   return data
 }
 
-export async function lookup(account: string): Promise<UserSupportResult> {
-  const { data } = await apiClient.post<UserSupportResult>('/admin/user-support/lookup', { account })
+export async function lookup(account: string, model?: string): Promise<UserSupportResult> {
+  const { data } = await apiClient.post<UserSupportResult>('/admin/user-support/lookup', model ? { account, model } : { account })
   return data
 }
 

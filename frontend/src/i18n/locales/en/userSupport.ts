@@ -14,6 +14,8 @@ export default {
   balance: 'Current balance',
   recentUsage: 'Last 10 usage records',
   recentErrors: 'Last 10 errors',
+  allModels: 'All models', searchModels: 'Search requested models',
+  loadingRecords: 'Loading records…', recordLoadFailed: 'Could not load the records.', retryRecords: 'Retry',
   newestFirst: 'Newest first',
   recordsUnavailable: 'Records are temporarily unavailable. Please look up the user again.',
   noUsage: 'No usage records',

@@ -30,25 +30,62 @@ func safeUserSupportModel(value string) bool {
 
 type userSupportModelCatalog map[int64]map[string]bool
 
-func (s *UserSupportService) recordModelCatalog(ctx context.Context, usage []UserSupportUsageRecord, errors []UserSupportErrorRecord) userSupportModelCatalog {
+func (s *UserSupportService) userSupportModelFilter(ctx context.Context, userID int64, model string) (UserSupportModelFilter, userSupportModelCatalog, error) {
+	filter := UserSupportModelFilter{Model: model}
+	if model == "" || PublicUserSupportModel(model) != "unknown" {
+		return filter, nil, nil
+	}
+	history, err := s.repo.ListModelContexts(ctx, userID, model)
+	if err != nil {
+		return filter, nil, err
+	}
+	catalog, err := s.supportModelCatalog(ctx, history)
+	if err != nil {
+		return filter, nil, err
+	}
+	// Custom aliases are visible only in the groups that declare them. Scope
+	// the SQL query before its limit so hidden groups cannot crowd out matches.
+	filter.GroupIDs = catalog.groupsForModel(model)
+	return filter, catalog, nil
+}
+
+func (s *UserSupportService) userSupportModelOptions(ctx context.Context, userID int64, usage []UserSupportUsageRecord, failures []UserSupportErrorRecord) ([]string, userSupportModelCatalog) {
+	history, err := s.repo.ListModelContexts(ctx, userID, "")
+	if err != nil {
+		history = nil
+	}
+	// Rows and options are read independently: include the displayed evidence
+	// if history is temporarily unavailable or a row was added between reads.
+	for _, row := range usage {
+		if row.ModelContext != nil {
+			history = append(history, *row.ModelContext)
+		}
+	}
+	for _, row := range failures {
+		if row.ModelContext != nil {
+			history = append(history, *row.ModelContext)
+		}
+	}
+	catalog, _ := s.supportModelCatalog(ctx, history)
+	if err != nil {
+		return nil, catalog
+	}
+	return catalog.options(history), catalog
+}
+
+func (s *UserSupportService) supportModelCatalog(ctx context.Context, history []UserSupportModelContext) (userSupportModelCatalog, error) {
 	catalog := userSupportModelCatalog{}
 	if s.modelSources == nil {
-		return catalog
+		return catalog, nil
 	}
 	ids := map[int64]bool{}
-	add := func(c *UserSupportModelContext) {
-		if c != nil && c.GroupID > 0 && safeUserSupportModel(c.RequestedModel) && PublicUserSupportModel(c.RequestedModel) == "unknown" {
+	for _, c := range history {
+		if c.GroupID > 0 && safeUserSupportModel(c.RequestedModel) && PublicUserSupportModel(c.RequestedModel) == "unknown" {
 			ids[c.GroupID] = true
 		}
 	}
-	for i := 0; i < len(usage) && i < 10; i++ {
-		add(usage[i].ModelContext)
-	}
-	for i := 0; i < len(errors) && i < 10; i++ {
-		add(errors[i].ModelContext)
-	}
 	if len(ids) == 0 {
-		return catalog
+		return catalog, nil
 	}
 	groupIDs := make([]int64, 0, len(ids))
 	for id := range ids {
@@ -59,7 +96,7 @@ func (s *UserSupportService) recordModelCatalog(ctx context.Context, usage []Use
 	defer cancel()
 	sources, err := s.modelSources.Sources(readCtx, groupIDs)
 	if err != nil {
-		return catalog
+		return catalog, err
 	}
 	for _, source := range sources {
 		if source.Group == nil || !ids[source.Group.ID] {
@@ -77,7 +114,33 @@ func (s *UserSupportService) recordModelCatalog(ctx context.Context, usage []Use
 		}
 		catalog[source.Group.ID] = allowed
 	}
-	return catalog
+	return catalog, nil
+}
+
+func (catalog userSupportModelCatalog) groupsForModel(model string) []int64 {
+	groups := make([]int64, 0)
+	key := categoryDefaultModelKey(model)
+	for id, allowed := range catalog {
+		if allowed[key] {
+			groups = append(groups, id)
+		}
+	}
+	sort.Slice(groups, func(i, j int) bool { return groups[i] < groups[j] })
+	return groups
+}
+
+func (catalog userSupportModelCatalog) options(history []UserSupportModelContext) []string {
+	names := make([]string, 0)
+	seen := make(map[string]bool)
+	for _, row := range history {
+		model := projectUserSupportModel("", &row, catalog)
+		if model != "unknown" && !seen[model] {
+			names = append(names, model)
+			seen[model] = true
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 func projectUserSupportModel(fallback string, evidence *UserSupportModelContext, catalog userSupportModelCatalog) string {

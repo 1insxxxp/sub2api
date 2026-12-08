@@ -19,7 +19,7 @@ type userSupportService interface {
 	CanAccess(context.Context, int64) (bool, error)
 	GetAccess(context.Context, int64, int64) (bool, error)
 	SetAccess(context.Context, int64, int64, bool) error
-	Lookup(context.Context, int64, string) (*service.UserSupportResult, error)
+	Lookup(context.Context, int64, string, string) (*service.UserSupportResult, error)
 	Search(context.Context, int64, string) ([]service.UserSupportSuggestion, error)
 	Grant(context.Context, int64, int64) (*service.UserSupportGrantResult, error)
 }
@@ -179,6 +179,7 @@ func (h *UserSupportHandler) Lookup(c *gin.Context) {
 	}
 	var req struct {
 		Account string `json:"account"`
+		Model   string `json:"model"`
 	}
 	if !supportDecode(c, &req) {
 		return
@@ -189,7 +190,7 @@ func (h *UserSupportHandler) Lookup(c *gin.Context) {
 		return
 	}
 	middleware.SetAuditAction(c, "admin.user_support.lookup")
-	result, err := h.service.Lookup(c.Request.Context(), actor, req.Account)
+	result, err := h.service.Lookup(c.Request.Context(), actor, req.Account, req.Model)
 	if err != nil {
 		supportError(c, err)
 		return
