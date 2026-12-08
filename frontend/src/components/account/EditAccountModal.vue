@@ -319,6 +319,21 @@
           />
           <p class="input-hint">{{ t('admin.accounts.leaveEmptyToKeep') }}</p>
         </div>
+        <div>
+          <label class="input-label">{{ t('admin.accounts.walletAccessToken') }}</label>
+          <input
+            id="edit-wallet-access-token"
+            v-model="editWalletAccessToken"
+            type="password"
+            class="input font-mono"
+            autocomplete="new-password"
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore="true"
+            placeholder="nap_..."
+          />
+          <p class="input-hint">{{ t('admin.accounts.walletAccessTokenHint') }}</p>
+        </div>
 
         <!-- Model Restriction Section (不适用于 Antigravity) -->
         <div
@@ -3824,6 +3839,7 @@ interface TempUnschedRuleForm {
 const submitting = ref(false)
 const editBaseUrl = ref('https://api.anthropic.com')
 const editApiKey = ref('')
+const editWalletAccessToken = ref('')
 const editImageProtocol = ref<'openai' | 'novelai'>('openai')
 
 // ── 国产供应商（Kimi / Zhipu / DeepSeek）account_mode / api_protocol 编辑 ──
@@ -5303,6 +5319,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
     selectedErrorCodes.value = []
   }
   editApiKey.value = ''
+  editWalletAccessToken.value = ''
   savedBillingBaseUrl.value = billingBaseUrl.value
 }
 
@@ -6137,6 +6154,9 @@ const handleSubmit = async () => {
         appStore.showError(t('admin.accounts.apiKeyIsRequired'))
         return
       }
+      if (editWalletAccessToken.value.trim()) {
+        newCredentials.wallet_access_token = editWalletAccessToken.value.trim()
+      }
 
       // Add model mapping if configured（OpenAI 开启自动透传时保留现有映射，不再编辑）
       if (shouldApplyModelMapping) {
@@ -6225,6 +6245,9 @@ const handleSubmit = async () => {
 
       if (editApiKey.value.trim()) {
         newCredentials.api_key = editApiKey.value.trim()
+      }
+      if (editWalletAccessToken.value.trim()) {
+        newCredentials.wallet_access_token = editWalletAccessToken.value.trim()
       }
 
       // Add intercept warmup requests setting

@@ -74,6 +74,8 @@ type upstreamAccountBalanceValue struct {
 	Source  string
 }
 
+const walletAccessTokenCredentialKey = "wallet_access_token"
+
 // UpstreamAccountBalanceService queries verified upstream wallet balances.
 type UpstreamAccountBalanceService struct {
 	accountRepo  upstreamAccountBalanceAccountRepo
@@ -234,6 +236,9 @@ func (s *UpstreamAccountBalanceService) refreshAccountOnce(ctx context.Context, 
 }
 
 func (s *UpstreamAccountBalanceService) queryUpstream(ctx context.Context, account *Account, baseURL, apiKey, proxyURL string) (*upstreamAccountBalanceValue, int, error) {
+	if walletToken := strings.TrimSpace(account.GetCredential(walletAccessTokenCredentialKey)); walletToken != "" {
+		return s.queryNewAPIWallet(ctx, account, baseURL, walletToken, proxyURL)
+	}
 	body, status, err := s.getUpstreamJSON(ctx, account, baseURL, "/v1/usage", apiKey, proxyURL)
 	if err == nil && status >= 200 && status < 300 {
 		if value, parseErr := parseSub2APIUsageBalance(body); parseErr == nil {
@@ -268,6 +273,40 @@ func (s *UpstreamAccountBalanceService) queryUpstream(ctx context.Context, accou
 	return nil, status, fmt.Errorf("upstream returned HTTP %d", status)
 }
 
+func (s *UpstreamAccountBalanceService) queryNewAPIWallet(ctx context.Context, account *Account, baseURL, walletToken, proxyURL string) (*upstreamAccountBalanceValue, int, error) {
+	profile, profileStatus, err := s.getNewAPIJSON(ctx, account, baseURL, "/api/user/self", walletToken, proxyURL)
+	if err != nil {
+		return nil, profileStatus, err
+	}
+	if profileStatus == http.StatusUnauthorized || profileStatus == http.StatusForbidden {
+		if gjson.ValidBytes(profile) && gjson.GetBytes(profile, "code").Str == "ACCESS_TOKEN_SCOPE_DENIED" {
+			return nil, profileStatus, errors.New("钱包访问令牌缺少 profile:read 权限")
+		}
+		return nil, profileStatus, upstreamBalanceAccessError(profile, profileStatus)
+	}
+	if profileStatus < 200 || profileStatus >= 300 {
+		return nil, profileStatus, fmt.Errorf("upstream returned HTTP %d", profileStatus)
+	}
+	quota := gjson.GetBytes(profile, "data.quota")
+	if quota.Type != gjson.Number {
+		return nil, profileStatus, errUpstreamAccountBalanceUnsupported
+	}
+	amount := quota.Float()
+	unit := "quota_units"
+	if statusBody, statusCode, statusErr := s.getNewAPIJSON(ctx, account, baseURL, "/api/status", "", proxyURL); statusErr == nil && statusCode >= 200 && statusCode < 300 {
+		perUnit := gjson.GetBytes(statusBody, "data.quota_per_unit")
+		displayType := strings.ToUpper(strings.TrimSpace(gjson.GetBytes(statusBody, "data.quota_display_type").String()))
+		if perUnit.Type == gjson.Number && perUnit.Float() > 0 && displayType == "USD" {
+			amount /= perUnit.Float()
+			unit = "USD"
+		}
+	}
+	if math.IsNaN(amount) || math.IsInf(amount, 0) {
+		return nil, profileStatus, errors.New("invalid NewAPI wallet balance")
+	}
+	return &upstreamAccountBalanceValue{Balance: &amount, Unit: unit, Scope: "wallet", Source: "newapi_wallet"}, profileStatus, nil
+}
+
 func (s *UpstreamAccountBalanceService) getUpstreamJSON(
 	ctx context.Context,
 	account *Account,
@@ -277,6 +316,20 @@ func (s *UpstreamAccountBalanceService) getUpstreamJSON(
 	proxyURL string,
 ) ([]byte, int, error) {
 	targetURL := buildOpenAIEndpointURL(baseURL, endpoint)
+	return s.getUpstreamJSONURL(ctx, account, targetURL, apiKey, proxyURL)
+}
+
+func (s *UpstreamAccountBalanceService) getNewAPIJSON(ctx context.Context, account *Account, baseURL, endpoint, token, proxyURL string) ([]byte, int, error) {
+	parsed, err := url.Parse(baseURL)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return nil, 0, errors.New("invalid balance endpoint")
+	}
+	parsed.Path = strings.TrimSuffix(strings.TrimRight(parsed.Path, "/"), "/v1") + endpoint
+	parsed.RawPath, parsed.RawQuery, parsed.Fragment = "", "", ""
+	return s.getUpstreamJSONURL(ctx, account, parsed.String(), token, proxyURL)
+}
+
+func (s *UpstreamAccountBalanceService) getUpstreamJSONURL(ctx context.Context, account *Account, targetURL, token, proxyURL string) ([]byte, int, error) {
 	target, err := cnValidateProbeURL(s.cfg, targetURL)
 	if err != nil {
 		return nil, 0, fmt.Errorf("balance endpoint rejected by URL security policy: %w", err)
@@ -290,7 +343,9 @@ func (s *UpstreamAccountBalanceService) getUpstreamJSON(
 	}
 	req = req.WithContext(WithHTTPUpstreamRedirectsDisabled(WithHTTPUpstreamProfile(req.Context(), HTTPUpstreamProfileDefault)))
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Authorization", "Bearer "+apiKey)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	account.ApplyHeaderOverrides(req.Context(), req.Header)
 	publicUpstream, ok := s.httpUpstream.(HTTPUpstreamPublicHost)
 	if !ok {
@@ -305,11 +360,8 @@ func (s *UpstreamAccountBalanceService) getUpstreamJSON(
 	}
 	defer response.Body.Close()
 	body, readErr := io.ReadAll(io.LimitReader(response.Body, upstreamAccountBalanceMaxBody+1))
-	if readErr != nil {
+	if readErr != nil || len(body) > upstreamAccountBalanceMaxBody {
 		return nil, response.StatusCode, errors.New("failed to read upstream balance response")
-	}
-	if len(body) > upstreamAccountBalanceMaxBody {
-		return nil, response.StatusCode, errors.New("upstream balance response is too large")
 	}
 	return body, response.StatusCode, nil
 }
@@ -372,14 +424,15 @@ func upstreamAccountBalanceCredentials(account *Account) (identity, baseURL, api
 		return "", "", "", errors.New("账号未配置上游 URL 或 API Key")
 	}
 	identityInput := map[string]any{
-		"scope":                   "wallet",
-		"platform":                account.Platform,
-		"type":                    account.Type,
-		"base_url":                baseURL,
-		"api_key":                 apiKey,
-		"proxy_id":                account.ProxyID,
-		"header_override_enabled": account.Credentials[credKeyHeaderOverrideEnabled],
-		"header_overrides":        account.Credentials[credKeyHeaderOverrides],
+		"scope":                        "wallet",
+		"platform":                     account.Platform,
+		"type":                         account.Type,
+		"base_url":                     baseURL,
+		"api_key":                      apiKey,
+		walletAccessTokenCredentialKey: strings.TrimSpace(account.GetCredential(walletAccessTokenCredentialKey)),
+		"proxy_id":                     account.ProxyID,
+		"header_override_enabled":      account.Credentials[credKeyHeaderOverrideEnabled],
+		"header_overrides":             account.Credentials[credKeyHeaderOverrides],
 	}
 	encoded, _ := json.Marshal(identityInput)
 	digest := sha256.Sum256(encoded)
@@ -476,6 +529,8 @@ func safeUpstreamBalanceError(err error) string {
 	switch {
 	case strings.Contains(message, "rejected credentials"):
 		return "上游拒绝访问，请检查密钥或上游访问策略"
+	case strings.Contains(message, "profile:read"):
+		return "钱包访问令牌缺少 profile:read 权限"
 	case strings.Contains(message, "http "):
 		return "上游接口返回错误状态"
 	case strings.Contains(message, "timeout") || errors.Is(err, context.DeadlineExceeded):

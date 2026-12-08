@@ -494,6 +494,8 @@ export default {
         refresh: '刷新上游余额',
         refreshing: '查询中',
         notQueried: '未查询',
+        walletAccessToken: '钱包访问令牌',
+        walletAccessTokenHint: '用于查询 NewAPI 钱包余额，留空保留已有令牌。需要 profile:read 权限。',
         unsupported: '钱包余额不可查',
         failed: '查询失败',
         upstreamCredit: '钱包余额',

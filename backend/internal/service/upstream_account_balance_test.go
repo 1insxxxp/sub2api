@@ -17,6 +17,71 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestUpstreamAccountBalanceQueriesNewAPIWalletWithPersonalToken(t *testing.T) {
+	for _, tc := range []struct {
+		name, profile, statusBody, unit, wantError string
+		httpStatus                                 int
+		want                                       float64
+	}{
+		{"USD", `{"success":true,"data":{"quota":41027157,"used_quota":99}}`, `{"success":true,"data":{"quota_per_unit":500000,"quota_display_type":"USD"}}`, "USD", "", 200, 82.054314},
+		{"zero without conversion", `{"success":true,"data":{"quota":0}}`, `{}`, "quota_units", "", 200, 0},
+		{"missing permission", `{"success":false,"code":"ACCESS_TOKEN_SCOPE_DENIED","message":"private-detail"}`, ``, "", "钱包访问令牌缺少 profile:read 权限", 403, 0},
+		{"missing wallet quota", `{"success":true,"data":{"used_quota":99}}`, ``, "", "上游未提供可验证的钱包余额", 200, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var profileCalls atomic.Int64
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/relay/api/user/self":
+					profileCalls.Add(1)
+					if got := r.Header.Get("Authorization"); got != "Bearer wallet-test-token" && got != "Bearer rotated-wallet-token" {
+						t.Error("wallet query did not use the personal token")
+					}
+					w.WriteHeader(tc.httpStatus)
+					_, _ = io.WriteString(w, tc.profile)
+				case "/relay/api/status":
+					if r.Header.Get("Authorization") != "" {
+						t.Error("public status request carried a credential")
+					}
+					_, _ = io.WriteString(w, tc.statusBody)
+				default:
+					t.Errorf("unexpected path %q", r.URL.Path)
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+			account := &Account{ID: 42, Type: AccountTypeAPIKey, Credentials: map[string]any{
+				"base_url": server.URL + "/relay/v1?unused=secret", "api_key": "model-key", "wallet_access_token": "wallet-test-token",
+			}}
+			repo := &upstreamAccountBalanceTestRepo{account: account}
+			svc := NewUpstreamAccountBalanceService(repo, nil, upstreamAccountBalanceTestHTTP{client: server.Client()}, &config.Config{})
+			refresh := func() *UpstreamAccountBalanceSnapshot {
+				items, err := svc.RefreshAccounts(context.Background(), []int64{42}, false)
+				require.NoError(t, err)
+				require.NotNil(t, items[0].Snapshot)
+				return items[0].Snapshot
+			}
+			got := refresh()
+			require.Equal(t, tc.wantError, got.Error)
+			if tc.wantError != "" {
+				require.Nil(t, got.Balance)
+				return
+			}
+			require.Equal(t, UpstreamAccountBalanceOK, got.Status)
+			require.Equal(t, "wallet", got.Scope)
+			require.Equal(t, tc.unit, got.Unit)
+			require.NotNil(t, got.Balance)
+			require.InDelta(t, tc.want, *got.Balance, 1e-9)
+			require.NotContains(t, fmt.Sprint(repo.account.Extra), "wallet-test-token")
+			refresh()
+			require.EqualValues(t, 1, profileCalls.Load())
+			repo.account.Credentials["wallet_access_token"] = "rotated-wallet-token"
+			refresh()
+			require.EqualValues(t, 2, profileCalls.Load())
+		})
+	}
+}
+
 func TestUpstreamAccountBalanceParsesOnlySub2APIWallet(t *testing.T) {
 	tests := []struct {
 		name   string

@@ -332,6 +332,23 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
 }
 
 describe('EditAccountModal', () => {
+  it.each(['', ' new-wallet-token '])('keeps or replaces the stored wallet token for input %j', async (value) => {
+    const account = buildAccount()
+    account.credentials_status = { has_wallet_access_token: true }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const input = wrapper.get<HTMLInputElement>('#edit-wallet-access-token')
+    expect(input.element.value).toBe('')
+    expect(input.attributes('type')).toBe('password')
+    await input.setValue(value)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const credentials = updateAccountMock.mock.calls[0]?.[1]?.credentials
+    expect(credentials?.wallet_access_token).toBe(value.trim() || undefined)
+    expect(credentials?.api_key).toBe('sk-test')
+    wrapper.unmount()
+  })
+
   it.each(['5m', ''])('saves a changed Anthropic cache default %s and preserves other extra', async (ttl) => {
     const account = buildAccount()
     account.platform = 'anthropic'

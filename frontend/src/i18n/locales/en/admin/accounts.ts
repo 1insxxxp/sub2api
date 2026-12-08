@@ -650,6 +650,8 @@ export default {
         refresh: 'Refresh upstream balance',
         refreshing: 'Checking',
         notQueried: 'Not checked',
+        walletAccessToken: 'Wallet access token',
+        walletAccessTokenHint: 'Used to query the NewAPI wallet balance. Leave blank to keep the existing token. Requires profile:read.',
         unsupported: 'Wallet balance unavailable',
         failed: 'Query failed',
         upstreamCredit: 'Wallet balance',
