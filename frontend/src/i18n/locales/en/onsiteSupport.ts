@@ -1,5 +1,6 @@
 export default {
   title: 'Online Support',
+  mascot: 'Yolk',
   greeting: 'Yolk Welcomes You',
   ai: 'AI Support',
   faq: 'FAQ',
@@ -31,6 +32,7 @@ export default {
   retry: 'Retry',
   close: 'Close',
   minimize: 'Minimize support',
+  dismissForLogin: 'Hide for this login',
   applicationDetails: 'Application details',
   welcome: {
     title: 'Welcome',

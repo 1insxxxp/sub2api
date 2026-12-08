@@ -159,6 +159,36 @@ describe('useAuthStore', () => {
 
   // --- logout ---
 
+  it('keeps the support bubble preference through token refresh and app reload, then resets it on a new login', async () => {
+    mockLogin.mockResolvedValue(fakeAuthResponse)
+    mockLogout.mockResolvedValue(undefined)
+    mockGetCurrentUser.mockResolvedValue({ data: fakeUser })
+    mockRefreshToken.mockResolvedValue({
+      access_token: 'renewed-access-token', refresh_token: 'renewed-refresh-token', expires_in: 3600,
+    })
+    const credentials = { email: 'test@example.com', password: '123456' }
+    const store = useAuthStore()
+    await store.login(credentials)
+    store.dismissSupportBubble()
+
+    await vi.advanceTimersByTimeAsync(3480_000)
+    expect(store.token).toBe('renewed-access-token')
+    expect(store.supportBubbleDismissed).toBe(true)
+
+    setActivePinia(createPinia())
+    const restored = useAuthStore()
+    restored.checkAuth()
+    expect(restored.supportBubbleDismissed).toBe(true)
+
+    await restored.logout()
+    await restored.login(credentials)
+    expect(restored.supportBubbleDismissed).toBe(false)
+
+    restored.dismissSupportBubble()
+    await restored.setToken('oauth-access-token')
+    expect(restored.supportBubbleDismissed).toBe(false)
+  })
+
   describe('logout', () => {
     it('注销后清除所有状态和 localStorage', async () => {
       mockLogin.mockResolvedValue(fakeAuthResponse)

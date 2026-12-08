@@ -10,6 +10,7 @@ import { getStatus, type SupportStatus } from '@/api/support'
 import SupportPanel from './SupportPanel.vue'
 import SupportYolk from './SupportYolk.vue'
 import TrialWelcomeDialog from './TrialWelcomeDialog.vue'
+import { isSupportSessionCurrent } from './supportSession'
 import { useSupportDock } from './useSupportDock'
 import { useTrialOnboarding } from './useTrialOnboarding'
 import '@/styles/workspace-tokens.css'
@@ -45,7 +46,12 @@ const resting = computed(() => motion.value === 'resting' && !paused.value && !g
 const tucked = computed(() => resting.value && dock.value.atEdge && !ambient.value)
 const trialStatus = ref<SupportStatus | null>(null)
 const hintVisible = ref(false)
-const hintReady = computed(() => resting.value && visible.value && !!auth.user?.id && !welcomeVisible.value && !props.onboardingBlocked)
+const hintReady = computed(() => resting.value && visible.value && !!auth.user?.id && !auth.supportBubbleDismissed && !welcomeVisible.value && !props.onboardingBlocked)
+const launcherControlsDialog = computed(() => open.value || !auth.supportBubbleDismissed)
+const launcherLabel = computed(() => {
+  if (!launcherControlsDialog.value) return t('onsiteSupport.mascot')
+  return t(open.value ? 'onsiteSupport.minimize' : 'onsiteSupport.title')
+})
 const hintText = computed(() => {
   if (trialStatus.value?.application?.status === 'pending') return t(trialStatus.value.ai_enabled ? 'onsiteSupport.idlePending' : 'onsiteSupport.status.pending')
   if (trialStatus.value?.enabled && !trialStatus.value.application) return t('onsiteSupport.idleTrial')
@@ -122,9 +128,14 @@ function onPointerDown(event: PointerEvent) {
 function toggle(event: MouseEvent) {
   if (!isActivation(event)) return
   press()
-  open.value = !open.value
+  if (launcherControlsDialog.value) open.value = !open.value
+}
+function dismissForLogin() {
+  if (isSupportSessionCurrent(auth.token)) auth.dismissSupportBubble()
+  open.value = false
 }
 function openFromHint() {
+  if (auth.supportBubbleDismissed) return
   press()
   open.value = true
 }
@@ -214,6 +225,10 @@ watch(open, async (value) => {
   }
 })
 
+watch(() => auth.supportBubbleDismissed, (dismissed) => {
+  if (dismissed) open.value = false
+})
+
 watch(() => auth.user?.id, () => {
   stopHints()
   nextHintAt = 0
@@ -271,6 +286,13 @@ onBeforeUnmount(() => {
           <header class="support-window-heading">
             <h2 id="onsite-support-title">{{ t('onsiteSupport.greeting') }}</h2>
             <button
+              v-if="!auth.supportBubbleDismissed"
+              data-test="support-dismiss-for-login"
+              type="button"
+              class="support-dismiss-for-login"
+              @click="dismissForLogin"
+            >{{ t('onsiteSupport.dismissForLogin') }}</button>
+            <button
               data-test="support-close"
               type="button"
               class="support-close"
@@ -304,12 +326,12 @@ onBeforeUnmount(() => {
           type="button"
           class="support-launcher"
           :class="{ 'support-pressed': pressed }"
-          :title="t(open ? 'onsiteSupport.minimize' : 'onsiteSupport.title')"
-          :aria-label="t(open ? 'onsiteSupport.minimize' : 'onsiteSupport.title')"
-          :aria-expanded="open"
-          :aria-controls="activated ? 'onsite-support-window' : undefined"
+          :title="launcherLabel"
+          :aria-label="launcherLabel"
+          :aria-expanded="launcherControlsDialog ? open : undefined"
+          :aria-controls="activated && launcherControlsDialog ? 'onsite-support-window' : undefined"
           :tabindex="0"
-          aria-haspopup="dialog"
+          :aria-haspopup="launcherControlsDialog ? 'dialog' : undefined"
           @pointerenter="onPointerEnter"
           @pointerleave="hovered = false"
           @keydown="keyboardFocused = true"
@@ -480,16 +502,23 @@ onBeforeUnmount(() => {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  justify-content: space-between;
   min-height: 2.75rem;
-  gap: 0.75rem;
+  gap: 0.25rem;
   padding: 0.125rem 0.25rem 0 1rem;
   background: var(--workspace-solid);
 }
-.support-window-heading h2 { font-size: 0.8125rem; font-weight: 600; overflow-wrap: anywhere; }
+.support-window-heading h2 { margin-inline-end: auto; font-size: 0.8125rem; font-weight: 600; overflow-wrap: anywhere; }
+.support-dismiss-for-login {
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  border-radius: 6px;
+  color: var(--workspace-muted);
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
 .support-close { display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: 6px; color: var(--workspace-muted); }
-.support-close:hover { color: var(--workspace-ink); background: var(--workspace-hover); }
-.support-close:focus-visible { outline: 2px solid #b98017; outline-offset: -2px; }
+.support-close:hover, .support-dismiss-for-login:hover { color: var(--workspace-ink); background: var(--workspace-hover); }
+.support-close:focus-visible, .support-dismiss-for-login:focus-visible { outline: 2px solid #b98017; outline-offset: -2px; }
 .support-window-enter-active, .support-window-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
 .support-window-enter-from, .support-window-leave-to { opacity: 0; transform: translateY(6px); }
 .support-window :deep(.trial-section) { padding: 0.375rem 0.875rem 0.625rem; }

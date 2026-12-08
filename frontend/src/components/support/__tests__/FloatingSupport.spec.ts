@@ -9,7 +9,7 @@ import SupportYolk from '../SupportYolk.vue'
 
 const { getStatus, claimTrial, chat, refreshUser, actor } = vi.hoisted(() => ({
   getStatus: vi.fn(), claimTrial: vi.fn(), chat: vi.fn(), refreshUser: vi.fn(),
-  actor: { user: { id: 5, role: 'user' }, token: 'session' },
+  actor: { user: { id: 5, role: 'user' }, token: 'session', supportBubbleDismissed: false },
 }))
 vi.mock('@/api/support', () => ({ getStatus, claimTrial, chat }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => {
@@ -17,6 +17,8 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => {
   return {
     get user() { return state.user },
     get token() { return state.token },
+    get supportBubbleDismissed() { return state.supportBubbleDismissed },
+    dismissSupportBubble() { state.supportBubbleDismissed = true },
     refreshUser,
   }
 } }))
@@ -49,6 +51,7 @@ beforeEach(() => {
   localStorage.setItem('auth_token', 'session')
   reactive(actor).user = { id: 5, role: 'user' }
   reactive(actor).token = 'session'
+  reactive(actor).supportBubbleDismissed = false
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
   getStatus.mockResolvedValue(status())
   refreshUser.mockResolvedValue({})
@@ -758,6 +761,31 @@ describe('floating support', () => {
     expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('true')
     expect((view.get('[data-test="support-message"]').element as HTMLTextAreaElement).value).toBe('继续聊')
     expect(getStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the mascot bubble dismissed on repeat activation and after navigation', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+    const { view, router } = await render()
+    const launcher = view.get('[data-test="support-launcher"]')
+    const launcherElement = launcher.element as HTMLButtonElement
+    await launcher.trigger('click')
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(200)
+    await view.get('[data-test="support-dismiss-for-login"]').trigger('click')
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(view.get('.support-window').isVisible()).toBe(false)
+    expect(document.activeElement).toBe(launcherElement)
+
+    await router.push('/keys')
+    await flushPromises()
+    await launcher.trigger('click')
+    expect(launcher.get('.mascot-pressed').exists()).toBe(true)
+    expect(view.get('.support-window').isVisible()).toBe(false)
+
+    launcherElement.blur()
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(false)
   })
 
   it('suspends pending-application polling while minimized and refreshes on reopening', async () => {

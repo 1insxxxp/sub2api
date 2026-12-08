@@ -5,6 +5,7 @@
 
 import { defineStore } from 'pinia'
 import { ref, computed, readonly } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { authAPI, isTotp2FARequired, passkeyAPI, type LoginResponse } from '@/api'
 import type {
   User,
@@ -19,6 +20,7 @@ const AUTH_USER_KEY = 'auth_user'
 const REFRESH_TOKEN_KEY = 'refresh_token'
 const TOKEN_EXPIRES_AT_KEY = 'token_expires_at' // 存储过期时间戳而非有效期
 const PENDING_AUTH_SESSION_KEY = 'pending_auth_session'
+const SUPPORT_BUBBLE_DISMISSED_KEY = 'onsite-support:dismissed-for-login'
 const AUTO_REFRESH_INTERVAL = 60 * 1000 // 60 seconds for user data refresh
 const TOKEN_REFRESH_BUFFER = 120 * 1000 // 120 seconds before expiry to refresh token
 
@@ -83,9 +85,16 @@ export const useAuthStore = defineStore('auth', () => {
   const tokenExpiresAt = ref<number | null>(null) // 过期时间戳（毫秒）
   const runMode = ref<'standard' | 'simple'>('standard')
   const pendingAuthSession = ref<PendingAuthSessionSummary | null>(null)
+  const supportBubbleDismissed = ref(false)
   let refreshIntervalId: ReturnType<typeof setInterval> | null = null
   let tokenRefreshTimeoutId: ReturnType<typeof setTimeout> | null = null
   let visibilityChangeHandler: (() => void) | null = null
+
+  useEventListener('storage', (event) => {
+    if (event.storageArea === localStorage && (event.key === SUPPORT_BUBBLE_DISMISSED_KEY || event.key === null)) {
+      supportBubbleDismissed.value = localStorage.getItem(SUPPORT_BUBBLE_DISMISSED_KEY) === '1'
+    }
+  })
 
   // ==================== Computed ====================
 
@@ -125,6 +134,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     if (savedToken && savedUser) {
       try {
+        supportBubbleDismissed.value = localStorage.getItem(SUPPORT_BUBBLE_DISMISSED_KEY) === '1'
         token.value = savedToken
         user.value = JSON.parse(savedUser)
         refreshTokenValue.value = savedRefreshToken
@@ -148,6 +158,16 @@ export const useAuthStore = defineStore('auth', () => {
         clearAuth({ preservePendingAuthSession: true })
       }
     }
+  }
+
+  function dismissSupportBubble(): void {
+    supportBubbleDismissed.value = true
+    localStorage.setItem(SUPPORT_BUBBLE_DISMISSED_KEY, '1')
+  }
+
+  function resetSupportBubble(): void {
+    supportBubbleDismissed.value = false
+    localStorage.removeItem(SUPPORT_BUBBLE_DISMISSED_KEY)
   }
 
   /**
@@ -320,6 +340,7 @@ export const useAuthStore = defineStore('auth', () => {
    * Internal helper function
    */
   function setAuthFromResponse(response: AuthResponse): void {
+    resetSupportBubble()
     // Store token and user
     token.value = response.access_token
 
@@ -384,6 +405,7 @@ export const useAuthStore = defineStore('auth', () => {
     stopTokenRefresh()
     token.value = null
     user.value = null
+    resetSupportBubble()
 
     token.value = newToken
     localStorage.setItem(AUTH_TOKEN_KEY, newToken)
@@ -499,6 +521,7 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem(AUTH_USER_KEY)
     localStorage.removeItem(REFRESH_TOKEN_KEY)
     localStorage.removeItem(TOKEN_EXPIRES_AT_KEY)
+    resetSupportBubble()
 
     if (options?.preservePendingAuthSession) {
       pendingAuthSession.value = getPersistedPendingAuthSession()
@@ -517,6 +540,7 @@ export const useAuthStore = defineStore('auth', () => {
     token,
     runMode: readonly(runMode),
     pendingAuthSession: readonly(pendingAuthSession),
+    supportBubbleDismissed: readonly(supportBubbleDismissed),
 
     // Computed
     isAuthenticated,
@@ -535,6 +559,7 @@ export const useAuthStore = defineStore('auth', () => {
     setToken,
     logout,
     checkAuth,
+    dismissSupportBubble,
     refreshUser,
     setPendingAuthSession,
     clearPendingAuthSession
