@@ -509,7 +509,12 @@ describe('floating support', () => {
     localStorage.setItem('onsite-support:position:v2', JSON.stringify({ x: 1, y: 0.8 }))
     const { view, button } = await dockFixture()
     expect(view.attributes('data-tucked')).toBe('false')
-    await vi.advanceTimersByTimeAsync(9400)
+    const random = vi.spyOn(Math, 'random').mockReturnValueOnce(.5) // Keep the first walk after the idle check.
+    try {
+      await vi.advanceTimersByTimeAsync(9400)
+    } finally {
+      random.mockRestore()
+    }
     expect(view.attributes('data-tucked')).toBe('true')
     expect(view.find('[data-test="support-hint"]').exists()).toBe(true)
     await button.trigger('pointerenter', { pointerType: 'mouse' })
