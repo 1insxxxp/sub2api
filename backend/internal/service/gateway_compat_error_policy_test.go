@@ -81,7 +81,7 @@ func TestAnthropicCompatAccountErrorPolicy(t *testing.T) {
 			rejectClientBody: "Service moved",
 		},
 		{name: "request error", status: http.StatusBadRequest},
-		{name: "not found keeps request-level status", status: http.StatusNotFound},
+		{name: "not found tries another account", status: http.StatusNotFound, wantFailover: true},
 		{name: "payload too large keeps request-level status", status: http.StatusRequestEntityTooLarge},
 		{name: "unprocessable keeps request-level status", status: http.StatusUnprocessableEntity},
 		{name: "default server failover", status: http.StatusInternalServerError, wantFailover: true},

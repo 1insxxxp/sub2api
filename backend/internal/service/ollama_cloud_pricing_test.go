@@ -58,9 +58,7 @@ func TestGetModelPricing_OllamaCloudRealModelList(t *testing.T) {
 		{"glm-5.3-flash", "literal", 0.15e-6, 0.5e-6},
 		{"kimi-k3", "literal", 3e-6, 15e-6},
 		{"kimi-k2.6", "literal", 0.95e-6, 4e-6},
-		// 已知误配：kimi-k2.7-code 经 Contains("kimi-k2") 落 kimi-k2 卡，
-		// 与 Ollama 实收不符 —— 全局按名计费的独立议题，此处仅钉现状防漂移。
-		{"kimi-k2.7-code", "family", 0.56e-6, 2.24e-6},
+		{"kimi-k2.7-code", "literal", 0.91e-6, 3.78e-6},
 		{"minimax-m2.7", "literal", 0.30e-6, 1.20e-6},
 		{"minimax-m3", "literal", 0.60e-6, 2.40e-6},
 		{"deepseek-v4.1-flash", "family", 0.15e-6, 0.60e-6}, // HasPrefix("deepseek-") 兜底，恰好同价
@@ -274,6 +272,7 @@ func TestApplyChannelOverrides_TaggedModelInheritsLookup(t *testing.T) {
 // 精确配置 miss 后按剥 tag 名再跑一轮 exact 匹配。
 func TestMatchGroupModelPricing_TaggedModelExactFallback(t *testing.T) {
 	group := &Group{
+		Platform: PlatformOpenAI,
 		ModelPricing: []ChannelModelPricing{
 			tokenPricingForModels([]string{"deepseek-v4-flash"}, 0.4),
 		},
@@ -289,6 +288,7 @@ func TestMatchGroupModelPricing_TaggedModelExactFallback(t *testing.T) {
 // 不相关配置：无任何可命中 pattern 时保持 nil。
 func TestMatchGroupModelPricing_TaggedNilWhenUnmatched(t *testing.T) {
 	group := &Group{
+		Platform: PlatformOpenAI,
 		ModelPricing: []ChannelModelPricing{
 			tokenPricingForModels([]string{"gpt-5.4"}, 0.9),
 		},
@@ -301,6 +301,7 @@ func TestMatchGroupModelPricing_TaggedNilWhenUnmatched(t *testing.T) {
 // 前缀命中带 tag 名，剥 tag 改动不得破坏该路径。
 func TestMatchGroupModelPricing_WildcardStillMatchesTagged(t *testing.T) {
 	group := &Group{
+		Platform: PlatformOpenAI,
 		ModelPricing: []ChannelModelPricing{
 			tokenPricingForModels([]string{"gpt-oss:120b*"}, 0.2),
 		},
@@ -317,7 +318,7 @@ func TestMatchGroupModelPricing_WildcardStillMatchesTagged(t *testing.T) {
 func TestMatchGroupModelPricing_BedrockDoubleKey(t *testing.T) {
 	taggedEntry := tokenPricingForModels([]string{"us.anthropic.claude-sonnet-4-5-20250929-v1:0"}, 1.0)
 	bareEntry := tokenPricingForModels([]string{"us.anthropic.claude-sonnet-4-5-20250929-v1"}, 3.0)
-	group := &Group{ModelPricing: []ChannelModelPricing{taggedEntry, bareEntry}}
+	group := &Group{Platform: PlatformOpenAI, ModelPricing: []ChannelModelPricing{taggedEntry, bareEntry}}
 
 	tagged := matchGroupModelPricing(group, "us.anthropic.claude-sonnet-4-5-20250929-v1:0")
 	require.NotNil(t, tagged)
@@ -352,7 +353,7 @@ func TestOllamaTaggedModelPricingConsistentAcrossSources(t *testing.T) {
 	require.InDelta(t, tierInput, chResolved.BasePricing.InputPricePerToken, 1e-12)
 
 	// 分组价（剥 tag exact 命中）
-	group := &Group{ModelPricing: []ChannelModelPricing{
+	group := &Group{Platform: PlatformOpenAI, ModelPricing: []ChannelModelPricing{
 		tokenPricingForModels([]string{"deepseek-v4-flash"}, 0.15),
 	}}
 	gp := matchGroupModelPricing(group, model)

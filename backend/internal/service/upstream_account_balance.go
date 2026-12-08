@@ -358,7 +358,7 @@ func (s *UpstreamAccountBalanceService) getUpstreamJSONURL(ctx context.Context, 
 	if response == nil || response.Body == nil {
 		return nil, 0, errors.New("upstream returned an empty response")
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	body, readErr := io.ReadAll(io.LimitReader(response.Body, upstreamAccountBalanceMaxBody+1))
 	if readErr != nil || len(body) > upstreamAccountBalanceMaxBody {
 		return nil, response.StatusCode, errors.New("failed to read upstream balance response")

@@ -86,7 +86,7 @@ func (s *OnsiteSupportService) SaveTrialPolicy(ctx context.Context, actor int64,
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err = s.requireAccess(ctx, tx, actor, true); err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (s *OnsiteSupportService) TrialBatch(ctx context.Context, actor int64, toke
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err = s.requireAccess(ctx, tx, actor, true); err != nil {
 		return nil, err
 	}
@@ -142,7 +142,7 @@ func (s *OnsiteSupportService) TrialBatch(ctx context.Context, actor int64, toke
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	summary := &TrialBatchSummary{}
 	items := []trialBatchItem{}
 	for rows.Next() {

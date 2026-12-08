@@ -53,6 +53,7 @@ func TestProvideAdminHandlersPreservesLegacyConstructor(t *testing.T) {
 	auditLogHandler := &admin.AuditLogHandler{}
 	lotteryHandler := &admin.LotteryHandler{}
 	upstreamBillingProbe := &service.UpstreamBillingProbeService{}
+	upstreamAccountBalance := &service.UpstreamAccountBalanceService{}
 	ollamaCloudUsage := &service.OllamaCloudUsageService{}
 
 	modelProbeHandler := &admin.ModelProbeHandler{}
@@ -106,6 +107,7 @@ func TestProvideAdminHandlersPreservesLegacyConstructor(t *testing.T) {
 		auditLogHandler,
 		lotteryHandler,
 		upstreamBillingProbe,
+		upstreamAccountBalance,
 		ollamaCloudUsage,
 		nil,
 		nil,

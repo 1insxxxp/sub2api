@@ -424,6 +424,7 @@ func TestCompositePoolReasoningPolicyDenyReleasesSelectorSlot(t *testing.T) {
 	wA := postPoolPolicyRequest(t, router, "/v1/chat/completions",
 		`{"model":"deepseek-flash","messages":[{"role":"user","content":"hi"}],"prompt_cache_key":"sess-pool-deny","reasoning_effort":"low","stream":false}`)
 	require.Equal(t, http.StatusOK, wA.Code, wA.Body.String())
+	require.Len(t, upstream.capturedSnapshot(), 1)
 	acquireAfterA := cache.acquireAccountCalls.Load()
 	releaseAfterA := cache.releaseAccountCalls.Load()
 
@@ -432,7 +433,8 @@ func TestCompositePoolReasoningPolicyDenyReleasesSelectorSlot(t *testing.T) {
 		`{"model":"deepseek-flash","messages":[{"role":"user","content":"hi"}],"prompt_cache_key":"sess-pool-deny","reasoning_effort":"xhigh","stream":false}`)
 
 	require.Equal(t, http.StatusForbidden, wB.Code, wB.Body.String())
-	require.Equal(t, upstream.capturedSnapshot()[len(upstream.capturedSnapshot())-1].accountID != 0, true)
+	require.Equal(t, "reasoning_effort_denied", gjson.Get(wB.Body.String(), "error.code").String())
+	require.Len(t, upstream.capturedSnapshot(), 1, "denied request must not reach upstream")
 	require.Equal(t, acquireAfterA+1, cache.acquireAccountCalls.Load(),
 		"request B must pre-acquire the account slot once via the sticky layer")
 	require.Equal(t, releaseAfterA+1, cache.releaseAccountCalls.Load(),

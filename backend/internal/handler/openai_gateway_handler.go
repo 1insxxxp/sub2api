@@ -911,8 +911,9 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					"the account that owns previous_response_id is temporarily unavailable; retry later", streamStarted)
 				return
 			}
-			h.handleStreamingAwareError(c, http.StatusBadRequest, "invalid_request_error",
-				"previous_response_id belongs to a response owned by a different account; continue on the account that owns this response state or start a new response", streamStarted)
+			const message = "This account cannot continue previous_response_id. Send the full conversation without previous_response_id."
+			markLocalGatewayError(c, http.StatusBadRequest, "invalid_request", message)
+			h.handleStreamingAwareError(c, http.StatusBadRequest, "invalid_request_error", message, streamStarted)
 			return
 		}
 		// 仅实际 openai 平台账号要求 API-key 才支持 HTTP continuation；

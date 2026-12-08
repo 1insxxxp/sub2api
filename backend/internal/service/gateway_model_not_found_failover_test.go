@@ -134,12 +134,16 @@ func TestGatewayModelNotFoundFailoverCoolsOnlyMappedModel(t *testing.T) {
 			account.Extra["anthropic_passthrough"] = strings.HasSuffix(path, "-passthrough")
 			account.Credentials["model_mapping"] = map[string]any{"public-opus": "claude-opus-4-6"}
 			account.Credentials["pool_mode"] = true
+			account.Credentials["custom_error_codes_enabled"] = true
+			account.Credentials["custom_error_codes"] = []any{float64(http.StatusNotFound)}
 			c, _ := gatewayModelNotFoundContext(path)
 
 			_, err := forwardGatewayModelNotFoundTest(svc, c, account, path)
 
 			var failoverErr *UpstreamFailoverError
 			require.ErrorAs(t, err, &failoverErr)
+			require.True(t, failoverErr.ShouldRetryNextAccount())
+			require.False(t, failoverErr.RetryableOnSameAccount)
 			require.Len(t, repo.modelRateLimitCalls, 1)
 			require.Equal(t, "claude-opus-4-6", repo.modelRateLimitCalls[0].scope)
 			require.Equal(t, upstreamModelNotFoundReason, repo.modelRateLimitCalls[0].reason)

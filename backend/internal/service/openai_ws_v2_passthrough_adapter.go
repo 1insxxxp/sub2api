@@ -661,14 +661,11 @@ func (c *openAIWSClientFrameConn) WriteFrame(ctx context.Context, msgType coderw
 		if c.rewriteModelsETag != nil {
 			payload = c.rewriteModelsETag(payload)
 		}
-		if rewritten, changed := sanitizeOpenAICapacityShedErrorCodeForClient(payload); changed {
-			payload = rewritten
-		}
 	}
 	if c.projectUsage != nil {
 		payload = c.projectUsage(payload)
 	}
-	if safe, ok := PublicGatewayErrorEventContext(c.controlCtx, "", payload); ok {
+	if safe, ok := publicOpenAIWSErrorEvent(c.controlCtx, payload); ok {
 		payload = safe
 	}
 	return c.conn.Write(ctx, msgType, payload)

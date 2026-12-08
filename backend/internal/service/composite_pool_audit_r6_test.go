@@ -59,7 +59,7 @@ func TestCompositePoolPublicAliasBilling_BothChainsBillConcreteModel(t *testing.
 		usageRepo := &openAIRecordUsageLogRepoStub{inserted: true}
 		oaSvc := &OpenAIGatewayService{
 			cfg:            cfg,
-			usageLogRepo:   usageRepo,
+			usageLogRepo:   transactionalUsageLogRepo(usageRepo),
 			userRepo:       &openAIRecordUsageUserRepoStub{},
 			billingService: bs,
 			resolver:       NewModelPricingResolver(nil, bs),
@@ -358,7 +358,7 @@ func TestAuditR6_OAuthGPTOSS_TagRestriction_AdminGates_MonitorAndCyber(t *testin
 	cyberBS := NewBillingService(&config.Config{}, newStubPricingServiceFromJSON(t, cyberCatalog))
 	oaSvc := &OpenAIGatewayService{
 		cfg:            &config.Config{RunMode: config.RunModeStandard},
-		usageLogRepo:   usageRepo,
+		usageLogRepo:   transactionalUsageLogRepo(usageRepo),
 		userRepo:       &openAIRecordUsageUserRepoStub{},
 		billingService: cyberBS,
 		resolver:       NewModelPricingResolver(nil, cyberBS),

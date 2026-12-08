@@ -229,7 +229,12 @@ func respondOpenAIReasoningEffortPolicyError(c *gin.Context, err error, write fu
 		return
 	}
 	service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonLocalPolicyDenied)
-	write(c, http.StatusForbidden, "permission_error", err.Error())
+	message := err.Error()
+	if service.IsReasoningEffortPolicyDenied(err) {
+		message = "Requested reasoning effort is not allowed for this group"
+		markLocalGatewayError(c, http.StatusForbidden, "reasoning_effort_denied", message)
+	}
+	write(c, http.StatusForbidden, "permission_error", message)
 }
 
 func applyAnthropicReasoningEffortPolicyForRequest(c *gin.Context, apiKey *service.APIKey, body []byte) ([]byte, bool, error) {

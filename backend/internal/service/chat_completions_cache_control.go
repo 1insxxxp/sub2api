@@ -6,7 +6,20 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
+
+// The typed Chat decoder accepts null for cache_control. Use the equivalent
+// representation for false on the Anthropic bridge, keeping the original body
+// for the automatic cache policy and retry paths.
+func chatBodyForAnthropicCacheDecode(body []byte) []byte {
+	if gjson.GetBytes(body, "cache_control").Type == gjson.False {
+		if normalized, err := sjson.SetBytes(body, "cache_control", nil); err == nil {
+			return normalized
+		}
+	}
+	return body
+}
 
 // isClaudeAnthropicModel reports whether the resolved upstream model is a
 // Claude model that supports Anthropic automatic prompt caching.

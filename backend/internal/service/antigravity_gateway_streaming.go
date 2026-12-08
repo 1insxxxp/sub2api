@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -1094,10 +1095,10 @@ func (s *AntigravityGatewayService) handleClaudeStreamingResponse(c *gin.Context
 			observer = beginUpstreamResponseModelObservation(c)
 		}
 		observer.ObserveGemini(raw)
-	})
+	}, nil)
 }
 
-func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time.Time, cfg *config.Config, processor *antigravity.StreamingProcessor, outcomeCollector *ResponseOutcomeCollector, guard *modelFirstOutputGuard, requireTerminal bool, observe func([]byte)) (result *antigravityStreamResult, err error) {
+func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time.Time, cfg *config.Config, processor *antigravity.StreamingProcessor, outcomeCollector *ResponseOutcomeCollector, guard *modelFirstOutputGuard, requireTerminal bool, observe func([]byte), observeReadErrorTail func(string)) (result *antigravityStreamResult, err error) {
 	defer func() {
 		if result == nil {
 			return
@@ -1122,15 +1123,7 @@ func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time
 
 	var pendingStart []byte
 	var firstTokenMs *int
-	// 使用 Scanner 并限制单行大小，避免 ReadString 无上限导致 OOM
-	scanner := bufio.NewScanner(resp.Body)
-	maxLineSize := defaultMaxLineSize
-	if cfg != nil && cfg.Gateway.MaxLineSize > 0 {
-		maxLineSize = cfg.Gateway.MaxLineSize
-	}
-	scanBuf := getSSEScannerBuf64K()
-	scanner.Buffer(scanBuf[:0], maxLineSize)
-	scanner.Split(newBoundedSSESplit(cfg, maxLineSize, nil))
+	reader := newBoundedSSELineReader(resp.Body, cfg)
 
 	// 辅助函数：转换 antigravity.ClaudeUsage 到 service.ClaudeUsage
 	convertUsage := func(agUsage *antigravity.ClaudeUsage) *ClaudeUsage {
@@ -1167,19 +1160,25 @@ func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time
 	}
 	var lastReadAt int64
 	atomic.StoreInt64(&lastReadAt, time.Now().UnixNano())
-	go func(scanBuf *sseScannerBuf64K) {
-		defer putSSEScannerBuf64K(scanBuf)
+	go func() {
 		defer close(events)
-		for scanner.Scan() {
-			atomic.StoreInt64(&lastReadAt, time.Now().UnixNano())
-			if !sendEvent(scanEvent{line: scanner.Text()}) {
+		for {
+			line, readErr := reader.ReadLineString()
+			if readErr != nil && !errors.Is(readErr, io.EOF) {
+				_ = sendEvent(scanEvent{line: line, err: readErr})
+				return
+			}
+			if line != "" {
+				atomic.StoreInt64(&lastReadAt, time.Now().UnixNano())
+				if !sendEvent(scanEvent{line: line}) {
+					return
+				}
+			}
+			if readErr != nil {
 				return
 			}
 		}
-		if err := scanner.Err(); err != nil {
-			_ = sendEvent(scanEvent{err: err})
-		}
-	}(scanBuf)
+	}()
 	defer close(done)
 
 	streamInterval := time.Duration(0)
@@ -1268,11 +1267,14 @@ func streamGeminiSSEAsClaude(c *gin.Context, resp *http.Response, startTime time
 				return &antigravityStreamResult{usage: convertUsage(agUsage), firstTokenMs: firstTokenMs, clientDisconnect: cw.Disconnected()}, nil
 			}
 			if ev.err != nil {
+				if observeReadErrorTail != nil {
+					observeReadErrorTail(ev.line)
+				}
 				if disconnect, handled := handleStreamReadError(ev.err, cw.Disconnected(), "antigravity claude"); handled {
 					return &antigravityStreamResult{usage: finishUsage(), firstTokenMs: firstTokenMs, clientDisconnect: disconnect}, nil
 				}
-				if errors.Is(ev.err, bufio.ErrTooLong) {
-					logger.LegacyPrintf("service.antigravity_gateway", "SSE line too long (antigravity): max_size=%d error=%v", maxLineSize, ev.err)
+				if errors.Is(ev.err, errSSETransportLimit) {
+					logger.LegacyPrintf("service.antigravity_gateway", "SSE event too large (antigravity): %v", ev.err)
 					sendErrorEvent("response_too_large")
 					return &antigravityStreamResult{usage: convertUsage(nil), firstTokenMs: firstTokenMs}, ev.err
 				}

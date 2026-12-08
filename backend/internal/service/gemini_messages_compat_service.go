@@ -2486,7 +2486,8 @@ func (s *GeminiMessagesCompatService) handleNonStreamingResponse(c *gin.Context,
 
 // handleStreamingResponseWithAntigravity 用 antigravity 的流式处理器把上游 SSE 渲染为 Claude SSE。
 // 计费所需的用量（含图片输出 token）、图片张数与结束标记，按 handleStreamingResponse 的口径逐行取自上游。
-func (s *GeminiMessagesCompatService) handleStreamingResponseWithAntigravity(c *gin.Context, resp *http.Response, startTime time.Time, originalModel string, account *Account, guard *modelFirstOutputGuard, policy ModelFirstOutputTimeoutPolicy, collector *ResponseOutcomeCollector) (*geminiStreamResult, error) {
+func (s *GeminiMessagesCompatService) handleStreamingResponseWithAntigravity(c *gin.Context, resp *http.Response, startTime time.Time, originalModel string, account *Account, guard *modelFirstOutputGuard, policy ModelFirstOutputTimeoutPolicy, collector *ResponseOutcomeCollector) (result *geminiStreamResult, err error) {
+	defer func() { markGeminiInterruptedStream(c, err, result != nil && result.clientDisconnect) }()
 	var usage *ClaudeUsage
 	var usageMetadata geminiUsageAccumulator
 	finished := false
@@ -2517,17 +2518,22 @@ func (s *GeminiMessagesCompatService) handleStreamingResponseWithAntigravity(c *
 			wire["cache_read_input_tokens"] = projected.CacheReadInputTokens
 		}
 	})
-	streamRes, err := streamGeminiSSEAsClaude(c, resp, startTime, s.cfg, processor, collector, guard, true, observe)
+	streamRes, err := streamGeminiSSEAsClaude(c, resp, startTime, s.cfg, processor, collector, guard, true, observe, func(line string) {
+		if measured := observeGeminiUsageReadErrorTail(c, line, true, &usageMetadata); measured != nil {
+			usage = measured
+		}
+	})
 	if guard.TimedOut() && streamRes == nil {
 		return nil, newModelFirstOutputTimeoutFailoverError(c, account, originalModel, policy, resp.Header)
 	}
 	if streamRes == nil {
 		return nil, err
 	}
-	// 与 handleStreamingResponse 一致：客户端断开前没有可计费输出时按读取失败返回，不记零用量。
-	if streamRes.clientDisconnect && !usage.hasObservedTokens() && observedGeminiImageOutputs(c) == 0 {
+	// With no measured usage or semantic output, an aborted request has nothing to settle.
+	if streamRes.clientDisconnect && !usage.hasObservedTokens() && !streamRes.outcome.HasEffectiveOutput() && observedGeminiImageOutputs(c) == 0 {
 		return nil, fmt.Errorf("stream read error: %w", context.Canceled)
 	}
+	// Keep delivered output with missing measurements for review.
 	if usage == nil {
 		usage = &ClaudeUsage{}
 	}

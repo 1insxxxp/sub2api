@@ -26,15 +26,7 @@ func prepareBillingErrorResponse(c *gin.Context, err error) (status int, code, m
 		publicCode = "balance_in_flight"
 	}
 	if publicCode != "" {
-		if value, ok := c.Get(publicGatewayWriterKey); ok {
-			if writer, ok := value.(*publicGatewayWriter); ok {
-				writer.mu.Lock()
-				writer.localBillingError = &service.PublicGatewayError{Status: status, Code: publicCode, Message: message}
-				// Discard any incomplete frame from a previous failover attempt.
-				writer.pending = ""
-				writer.mu.Unlock()
-			}
-		}
+		markLocalGatewayError(c, status, publicCode, message)
 	}
 	return status, code, message
 }

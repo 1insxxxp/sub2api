@@ -650,7 +650,7 @@ func TestOpenAIStreamProcessingFailureAfterOutputIsRecorded(t *testing.T) {
 }
 
 // 真实降载序列里上游可能只推 event: error 就直接断流。该帧在 Codex 账号上会被
-// 抑制并在 EOF 合成 response.failed，在 API-key 账号上则原样转发；两种情况下
+// 抑制并在 EOF 合成 response.failed，在 API-key 账号上则清洗后转发；两种情况下
 // 都必须留下 stream_failed_after_output 运维记录，且保留原始错误体。
 func TestOpenAIStreamBareErrorAfterOutputIsRecorded(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -675,7 +675,7 @@ func TestOpenAIStreamBareErrorAfterOutputIsRecorded(t *testing.T) {
 		{name: "native OAuth synthesizes terminal failure", accountType: AccountTypeOAuth, wantsSynthesized: true},
 		{name: "passthrough OAuth synthesizes terminal failure", passthrough: true, accountType: AccountTypeOAuth, wantsSynthesized: true},
 		// API-key accounts do not use the Codex terminal synthesis; the bare error
-		// frame is forwarded as-is and has to be recorded when it is seen.
+		// frame is sanitized for the client and recorded when it is seen.
 		{name: "native API key records forwarded error", accountType: AccountTypeAPIKey},
 	}
 
@@ -707,11 +707,13 @@ func TestOpenAIStreamBareErrorAfterOutputIsRecorded(t *testing.T) {
 			if tt.wantsSynthesized {
 				require.NotContains(t, body, "event: error")
 				require.Equal(t, 1, strings.Count(body, "event: response.failed"))
+				require.Contains(t, body, "Selected model is at capacity")
 			} else {
 				require.Contains(t, body, "event: error")
 				require.NotContains(t, body, "event: response.failed")
+				require.Contains(t, body, "model is at capacity")
+				require.NotContains(t, body, "Selected model is at capacity. Please try a different model.")
 			}
-			require.Contains(t, body, "Selected model is at capacity")
 
 			rawEvents, ok := c.Get(OpsUpstreamErrorsKey)
 			require.True(t, ok)

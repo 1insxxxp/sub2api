@@ -122,6 +122,46 @@ func TestPublicGatewayBadRequestDiagnosticsAcrossProtocols(t *testing.T) {
 	}
 }
 
+func TestPublicGatewayLocallyClassifiedResponsesErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name, path, code, message, forbidden string
+		status                               int
+	}{
+		{
+			name:      "reasoning policy denial",
+			path:      "/v1/responses",
+			code:      "reasoning_effort_denied",
+			message:   "Requested reasoning effort is not allowed for this group",
+			forbidden: "account_id=private",
+			status:    http.StatusForbidden,
+		},
+		{
+			name:      "previous response requires full input",
+			path:      "/v1/responses",
+			code:      "invalid_request",
+			message:   "This account cannot continue previous_response_id. Send the full conversation without previous_response_id.",
+			forbidden: "upstream-secret",
+			status:    http.StatusBadRequest,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			engine := gin.New()
+			engine.Use(PublicGatewayErrorMiddleware(false))
+			engine.POST(tc.path, func(c *gin.Context) {
+				markLocalGatewayError(c, tc.status, tc.code, tc.message)
+				c.JSON(tc.status, gin.H{"error": gin.H{"message": tc.message + " " + tc.forbidden}})
+			})
+			out := httptest.NewRecorder()
+			engine.ServeHTTP(out, httptest.NewRequest(http.MethodPost, tc.path, nil))
+
+			require.Equal(t, tc.status, out.Code)
+			require.Contains(t, out.Body.String(), tc.code)
+			require.Contains(t, out.Body.String(), tc.message)
+			require.NotContains(t, out.Body.String(), tc.forbidden)
+		})
+	}
+}
+
 func TestPublicGatewayConfiguredWSFailover(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

@@ -49,7 +49,7 @@ func (s *GatewayService) ForwardAsChatCompletions(
 
 	// 1. Parse Chat Completions request
 	var ccReq apicompat.ChatCompletionsRequest
-	if err := json.Unmarshal(body, &ccReq); err != nil {
+	if err := json.Unmarshal(chatBodyForAnthropicCacheDecode(body), &ccReq); err != nil {
 		return nil, fmt.Errorf("parse chat completions request: %w", err)
 	}
 	routeModel := ccReq.Model

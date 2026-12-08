@@ -84,7 +84,7 @@ func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_PreviousResponse
 		events: [][]byte{
 			// Bare error event without a trailing response.failed, followed by a
 			// completed full-history retry on the same open socket.
-			[]byte(`{"type":"error","error":{"type":"invalid_request_error","code":"previous_response_not_found","message":"Previous response not found."}}`),
+			[]byte(`{"type":"error","error":{"type":"invalid_request_error","code":"previous_response_not_found","message":"Previous response not found on private.example.","headers":{"x-upstream-id":"private-marker"}}}`),
 			[]byte(`{"type":"response.completed","response":{"id":"resp_full_retry_ok_1","model":"gpt-5.1","usage":{"input_tokens":10,"output_tokens":3}}}`),
 		},
 	}
@@ -136,6 +136,9 @@ func TestOpenAIGatewayService_ProxyResponsesWebSocketFromClient_PreviousResponse
 	require.NoError(t, err)
 	require.Equal(t, "error", gjson.GetBytes(msg, "type").String())
 	require.Equal(t, "previous_response_not_found", gjson.GetBytes(msg, "error.code").String())
+	require.Contains(t, gjson.GetBytes(msg, "error.message").String(), "full input")
+	require.NotContains(t, string(msg), "private.example")
+	require.NotContains(t, string(msg), "private-marker")
 
 	// Turn must finish immediately after the bare error so the client can retry
 	// with full input history on the same socket without waiting for read timeout.

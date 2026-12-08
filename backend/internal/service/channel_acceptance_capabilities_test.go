@@ -14,6 +14,9 @@ func TestAcceptanceDefaultsForEveryRegisteredPlatform(t *testing.T) {
 	for _, platform := range domain.ConcretePlatformIDs() {
 		t.Run(platform, func(t *testing.T) {
 			a := &Account{ID: 1, Platform: platform, Type: AccountTypeAPIKey, Credentials: map[string]any{"base_url": "https://relay.invalid"}}
+			if platform == PlatformOllamaCloud {
+				a.Extra = map[string]any{OllamaCloudAllowedModelsExtraKey: DefaultOllamaCloudModelIDs()}
+			}
 			s := NewChannelAcceptanceService(nil, &acceptanceAccountsStub{account: a}, nil, nil, nil)
 			targets, err := s.Targets(context.Background(), []int64{1})
 			if err != nil || len(targets) != 1 {
@@ -36,6 +39,26 @@ func TestAcceptanceDefaultsForEveryRegisteredPlatform(t *testing.T) {
 				t.Fatalf("missing default text models for %s", platform)
 			}
 		})
+	}
+}
+
+func TestAcceptanceOllamaCloudUsesConfiguredModelAllowlist(t *testing.T) {
+	a := &Account{ID: 1, Platform: PlatformOllamaCloud, Type: AccountTypeAPIKey}
+	s := NewChannelAcceptanceService(nil, &acceptanceAccountsStub{account: a}, nil, nil, nil)
+	targets, err := s.Targets(context.Background(), []int64{1})
+	if err != nil || len(targets) != 1 || len(targets[0].Models) != 0 {
+		t.Fatal(targets, err)
+	}
+	a.Extra = map[string]any{OllamaCloudAllowedModelsExtraKey: []any{"provider-custom-chat", "qwen3.5:397b"}}
+	targets, err = s.Targets(context.Background(), []int64{1})
+	if err != nil || len(targets) != 1 || len(targets[0].Models) != 2 {
+		t.Fatal(targets, err)
+	}
+	for i, want := range []string{"provider-custom-chat", "qwen3.5:397b"} {
+		model := targets[0].Models[i]
+		if model.Model != want || model.UnavailableReason != "" || len(model.Protocols) == 0 {
+			t.Fatal(model)
+		}
 	}
 }
 

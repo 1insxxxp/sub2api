@@ -926,6 +926,7 @@ func TestPassthroughLifecycle_CapacityShedSanitizesErrorCodeAndStripsRetryAfter(
 	require.Equal(t, "server_error", gjson.GetBytes(errFrame, "error.code").String())
 	require.False(t, gjson.GetBytes(errFrame, "error.headers").Exists())
 	require.NotContains(t, string(errFrame), "retry-after")
+	require.NotContains(t, string(errFrame), "Our servers are currently overloaded")
 
 	failedFrame, err := readPassthroughLifecycleFrame(t, clientConn, 3*time.Second)
 	require.NoError(t, err)
@@ -933,4 +934,5 @@ func TestPassthroughLifecycle_CapacityShedSanitizesErrorCodeAndStripsRetryAfter(
 	require.Equal(t, "server_error", gjson.GetBytes(failedFrame, "response.error.code").String())
 	require.False(t, gjson.GetBytes(failedFrame, "response.error.headers").Exists())
 	require.NotContains(t, string(failedFrame), "retry-after")
+	require.NotContains(t, string(failedFrame), "Our servers are currently overloaded")
 }

@@ -35,12 +35,30 @@ func PublicGatewayErrorMiddleware(afterIngress bool, settings ...*service.Settin
 
 type publicGatewayWriter struct {
 	gin.ResponseWriter
-	context           *gin.Context
-	mu                sync.Mutex
-	pending           string
-	wroteError        bool
-	enabled           bool
-	localBillingError *service.PublicGatewayError
+	context    *gin.Context
+	mu         sync.Mutex
+	pending    string
+	wroteError bool
+	enabled    bool
+	localError *service.PublicGatewayError
+}
+
+// markLocalGatewayError records a terminal error constructed by the gateway.
+// Callers must supply a fixed public message or values from a trusted typed error.
+func markLocalGatewayError(c *gin.Context, status int, code, message string) {
+	value, ok := c.Get(publicGatewayWriterKey)
+	if !ok {
+		return
+	}
+	writer, ok := value.(*publicGatewayWriter)
+	if !ok {
+		return
+	}
+	writer.mu.Lock()
+	defer writer.mu.Unlock()
+	writer.localError = &service.PublicGatewayError{Status: status, Code: code, Message: message}
+	// An earlier attempt may have left an incomplete frame.
+	writer.pending = ""
 }
 
 // SSE accepts CR, LF and CRLF, including mixed line endings.
@@ -177,13 +195,13 @@ func (w *publicGatewayWriter) isStream() bool {
 
 func (w *publicGatewayWriter) writeFrame(frame string) error {
 	event, payload := parseOpsSSEFrameEnvelope([]byte(frame))
-	if local := w.localBillingError; local != nil {
+	if local := w.localError; local != nil {
 		message := gjson.GetBytes(payload, "error.message").String()
 		if message == "" {
 			message = gjson.GetBytes(payload, "response.error.message").String()
 		}
 		if message == local.Message {
-			// These terminal frames were constructed by our typed billing error
+			// These terminal frames were constructed by our local error
 			// handlers. Keep the protocol envelope, including Responses metadata.
 			_, err := w.ResponseWriter.WriteString(frame)
 			return err
@@ -218,8 +236,8 @@ func (w *publicGatewayWriter) writeJSONError(body []byte) (bool, error) {
 	if root.Get("status").String() != "failed" && (!errorValue.Exists() || errorValue.Type == gjson.Null) {
 		return false, nil
 	}
-	if w.localBillingError != nil {
-		return true, w.writeClassifiedError(*w.localBillingError)
+	if w.localError != nil {
+		return true, w.writeClassifiedError(*w.localError)
 	}
 	diagnostic := errorValue.Get("code").String() + " " + service.ExtractUpstreamErrorMessage([]byte(errorValue.Raw))
 	for _, key := range []string{"error_message", "failure_reason", "message", "detail"} {
@@ -267,8 +285,8 @@ func (w *publicGatewayWriter) writeError(body []byte) error {
 	if w.wroteError {
 		return nil
 	}
-	if w.localBillingError != nil {
-		return w.writeClassifiedError(*w.localBillingError)
+	if w.localError != nil {
+		return w.writeClassifiedError(*w.localError)
 	}
 	upstream, _ := w.context.Get(service.OpsUpstreamStatusCodeKey)
 	upstreamStatus, _ := upstream.(int)

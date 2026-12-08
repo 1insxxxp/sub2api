@@ -82,6 +82,9 @@ func TestAnthropicDefaultCacheTTL_Forwarding(t *testing.T) {
 						want, path := clientTTL, "cache_control.ttl"
 						if want == "" {
 							want, path = defaultTTL, "messages.0.content.0.cache_control.ttl"
+							if endpoint == "chat/completions" {
+								path = "cache_control.ttl"
+							}
 						}
 						require.Equal(t, want, gjson.GetBytes(upstream.lastBody, path).String(), string(upstream.lastBody))
 						require.Equal(t, string(body), string(parsed.Body.Bytes()), "account defaults must not leak into another retry")

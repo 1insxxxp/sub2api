@@ -314,6 +314,7 @@ func (s *httpUpstreamService) DoPublicHost(req *http.Request, proxyURL string, a
 			return http.ErrUseLastResponse
 		},
 	}
+	// #nosec G704 -- The destination IP was validated and pinned above, and the client refuses redirects.
 	response, err := client.Do(clone)
 	if err != nil {
 		transport.CloseIdleConnections()

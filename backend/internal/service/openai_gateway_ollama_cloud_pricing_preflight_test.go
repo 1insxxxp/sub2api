@@ -170,7 +170,9 @@ func TestOllamaCloudModelUnpricedForBilling_MatchesBillingChain(t *testing.T) {
 	// 渠道按次模式：calculatePerRequestCost 从不因缺价报错 → 永不判无价。
 	require.False(t, svc.ollamaCloudModelUnpricedForBilling(withGroup, "per-request-only-model"))
 	// 分组价卡命中。
-	groupWithPricing := pricingPreflightGroup(groupID, tokenPricingForModels([]string{"group-priced-model"}, 2.0))
+	groupPricing := tokenPricingForModels([]string{"group-priced-model"}, 2.0)
+	groupPricing.Platform = PlatformOllamaCloud
+	groupWithPricing := pricingPreflightGroup(groupID, groupPricing)
 	groupCtx := context.WithValue(context.Background(), ctxkey.Group, groupWithPricing)
 	require.False(t, svc.ollamaCloudModelUnpricedForBilling(groupCtx, "group-priced-model"))
 }

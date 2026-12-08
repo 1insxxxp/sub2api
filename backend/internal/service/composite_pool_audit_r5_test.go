@@ -302,6 +302,7 @@ func TestOllamaCloudResponsesMaxOutputTokensClamp_StripsOverCapMaxTokensAlongsid
 		Platform:    PlatformOllamaCloud,
 		Type:        AccountTypeAPIKey,
 		Credentials: map[string]any{"api_key": "sk-ol", "base_url": "https://ollama.com/v1"},
+		Extra:       map[string]any{OllamaCloudMaxTokensCapExtraKey: 65535},
 	}
 	body := []byte(`{"model":"qwen3.5:397b","max_output_tokens":4096,"max_tokens":256000}`)
 	out := ollamaCloudClampResponsesMaxOutputTokensBody(acc, "qwen3.5:397b", body)

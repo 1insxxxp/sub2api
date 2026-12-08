@@ -43,7 +43,7 @@ func TestHostedModels_WildcardExplicitRateCardBillsExplicitRateNotZero(t *testin
 		usageRepo := &openAIRecordUsageLogRepoStub{inserted: true}
 		oaSvc := &OpenAIGatewayService{
 			cfg:            cfg,
-			usageLogRepo:   usageRepo,
+			usageLogRepo:   transactionalUsageLogRepo(usageRepo),
 			userRepo:       &openAIRecordUsageUserRepoStub{},
 			billingService: bs,
 			resolver:       NewModelPricingResolver(nil, bs),
@@ -132,7 +132,7 @@ func TestHostedModels_WildcardExplicitRateCardBillsExplicitRateNotZero(t *testin
 		usageRepo := &openAIRecordUsageLogRepoStub{inserted: true}
 		oaSvc := &OpenAIGatewayService{
 			cfg:            cfg,
-			usageLogRepo:   usageRepo,
+			usageLogRepo:   transactionalUsageLogRepo(usageRepo),
 			userRepo:       &openAIRecordUsageUserRepoStub{},
 			billingService: bs,
 			channelService: chSvc,

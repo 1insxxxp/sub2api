@@ -322,6 +322,8 @@ func intervalHasConcreteTokenRate(iv *PricingInterval) bool {
 
 // applyTokenOverrides 应用 token 模式的渠道覆盖
 func (r *ModelPricingResolver) applyTokenOverrides(chPricing *ChannelModelPricing, resolved *ResolvedPricing) {
+	effective := chPricing.EffectivePrices()
+	resolved.channelPricing = &effective
 	if chPricing.CacheWrite1hPrice != nil {
 		resolved.SupportsCacheBreakdown = true
 	}
@@ -331,7 +333,7 @@ func (r *ModelPricingResolver) applyTokenOverrides(chPricing *ChannelModelPricin
 			break
 		}
 	}
-	resolved.Intervals = filterValidIntervals(chPricing.Intervals)
+	resolved.Intervals = filterValidIntervals(effective.Intervals)
 
 	if resolved.BasePricing == nil {
 		// 基础目录无价且渠道/分组卡片未显式填写任何顶层单价（例如仅配置 "*" 峰谷或推理倍率）时，
@@ -346,9 +348,7 @@ func (r *ModelPricingResolver) applyTokenOverrides(chPricing *ChannelModelPricin
 		resolved.BasePricing = &cloned
 	}
 	scaleModelPrices(resolved.BasePricing, chPricing.priceMultiplier())
-	effective := chPricing.EffectivePrices()
 	chPricing = &effective
-	resolved.channelPricing = chPricing
 
 	applyChannelTokenPriceOverrides(resolved.BasePricing, chPricing)
 	if resolved.SupportsCacheBreakdown {

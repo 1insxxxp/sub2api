@@ -191,6 +191,8 @@ func acceptanceDefaultModelIDs(a *Account) []string {
 		return []string{"MiniMax-M3", "MiniMax-M2.7", "MiniMax-M2.7-highspeed", "MiniMax-M2.5", "MiniMax-M2.5-highspeed"}
 	case PlatformCline, PlatformCommandCode:
 		return []string{a.providerDefaultTestModel()}
+	case PlatformOllamaCloud:
+		return a.GetOllamaCloudOutboundModels()
 	default:
 		return DefaultModelIDsForPlatform(a.Platform)
 	}

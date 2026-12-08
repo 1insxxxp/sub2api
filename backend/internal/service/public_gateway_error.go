@@ -71,21 +71,37 @@ func PublicGatewayErrorEvent(eventName string, payload []byte, upstreamStatus ..
 
 func PublicGatewayErrorEventContext(ctx context.Context, eventName string, payload []byte, upstreamStatus ...int) ([]byte, bool) {
 	// Successful frames avoid both policy loading and shared-store I/O.
-	return publicGatewayErrorEventWithClassifier(eventName, payload, func(status int, diagnostic string) PublicGatewayError {
+	return publicGatewayErrorEventWithClassifier(eventName, payload, func(status int, _ string, diagnostic string) PublicGatewayError {
 		return ClassifyPublicGatewayErrorContext(ctx, status, diagnostic)
 	}, upstreamStatus...)
+}
+
+// OpenAI Responses WebSocket clients use these codes to choose how to retry.
+// Keep the protocol signal while rebuilding the entire public error envelope.
+func publicOpenAIWSErrorEvent(ctx context.Context, payload []byte) ([]byte, bool) {
+	return publicGatewayErrorEventWithClassifier("", payload, func(status int, code, diagnostic string) PublicGatewayError {
+		switch strings.ToLower(strings.TrimSpace(code)) {
+		case "previous_response_not_found":
+			return PublicGatewayError{400, "previous_response_not_found", "Previous response not found. Retry with full input and omit previous_response_id."}
+		case "", "server_is_overloaded", "slow_down", openAICapacityShedRetryableClientCode:
+			if isOpenAIUpstreamCapacityShedEvent(payload) {
+				return PublicGatewayError{502, openAICapacityShedRetryableClientCode, "Request failed. Please retry."}
+			}
+		}
+		return ClassifyPublicGatewayErrorContext(ctx, status, diagnostic)
+	})
 }
 
 func publicGatewayErrorEvent(eventName string, payload []byte, policy *PublicGatewayErrorPolicy, upstreamStatus ...int) ([]byte, bool) {
 	if policy == nil {
 		policy = defaultPublicGatewayErrorPolicy
 	}
-	return publicGatewayErrorEventWithClassifier(eventName, payload, func(status int, diagnostic string) PublicGatewayError {
+	return publicGatewayErrorEventWithClassifier(eventName, payload, func(status int, _ string, diagnostic string) PublicGatewayError {
 		return policy.Classify(status, diagnostic).PublicGatewayError
 	}, upstreamStatus...)
 }
 
-func publicGatewayErrorEventWithClassifier(eventName string, payload []byte, classify func(int, string) PublicGatewayError, upstreamStatus ...int) ([]byte, bool) {
+func publicGatewayErrorEventWithClassifier(eventName string, payload []byte, classify func(status int, code, diagnostic string) PublicGatewayError, upstreamStatus ...int) ([]byte, bool) {
 	parsed := gjson.ParseBytes(payload)
 	kind := parsed.Get("type").String()
 	if eventName == "response.failed" || kind == "response.failed" || parsed.Get("response.status").String() == "failed" {
@@ -112,11 +128,12 @@ func publicGatewayErrorEventWithClassifier(eventName string, payload []byte, cla
 	if status == 0 && len(upstreamStatus) > 0 {
 		status = upstreamStatus[0]
 	}
-	diagnostic := source.Get("code").String() + " " + source.Get("type").String() + " " + source.Get("message").String()
+	code := source.Get("code").String()
+	diagnostic := code + " " + source.Get("type").String() + " " + source.Get("message").String()
 	if source.Get("message").String() == "" {
 		diagnostic += " " + extractUpstreamErrorMessage(payload)
 	}
-	e := classify(status, diagnostic)
+	e := classify(status, code, diagnostic)
 	errorObject := map[string]any{"type": e.Type(), "code": e.Code, "message": e.Message}
 	var output any = map[string]any{"type": "error", "error": errorObject}
 	if kind == "response.failed" {

@@ -50,7 +50,8 @@ var publicErrorVocabulary = func() map[string]bool {
 // locally generated validation errors. Upstream diagnostics still hide them.
 var publicLocalErrorVocabulary = func() map[string]bool {
 	words := strings.Fields(`billing information simple group effort more once image system custom subscription
-		api openai anthropic claude gemini grok codex composite sonnet opus haiku n`)
+		api openai anthropic claude gemini grok codex composite sonnet opus haiku n
+		support send full conversation previous_response_id compact`)
 	m := make(map[string]bool, len(words))
 	for _, word := range words {
 		m[word] = true

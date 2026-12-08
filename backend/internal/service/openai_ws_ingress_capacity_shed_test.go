@@ -35,9 +35,10 @@ func TestProxyResponsesWebSocketFromClient_ClassifiesPublicErrors(t *testing.T) 
 	gin.SetMode(gin.TestMode)
 
 	tests := []struct {
-		name           string
-		upstreamEvents [][]byte
-		wantAbsent     []string
+		name                  string
+		upstreamEvents        [][]byte
+		wantAbsent            []string
+		wantCode, wantMessage string
 	}{
 		{
 			name: "capacity_shed_error_and_failed_are_rewritten",
@@ -46,6 +47,7 @@ func TestProxyResponsesWebSocketFromClient_ClassifiesPublicErrors(t *testing.T) 
 				[]byte(`{"type":"response.failed","response":{"id":"resp_shed","status":"failed","error":{"code":"server_is_overloaded","message":"Our servers are currently overloaded. Please try again later."}}}`),
 			},
 			wantAbsent: []string{"server_is_overloaded", "Our servers are currently overloaded"},
+			wantCode:   "server_error", wantMessage: "Request failed. Please retry.",
 		},
 		{
 			name: "unmapped_non_capacity_error_uses_default",
@@ -54,6 +56,7 @@ func TestProxyResponsesWebSocketFromClient_ClassifiesPublicErrors(t *testing.T) 
 				[]byte(`{"type":"response.failed","response":{"id":"resp_suspended","status":"failed","error":{"code":"workspace_suspended","message":"workspace is suspended"}}}`),
 			},
 			wantAbsent: []string{"workspace_suspended", "workspace is suspended"},
+			wantCode:   "request_failed", wantMessage: "request failed",
 		},
 	}
 
@@ -155,8 +158,8 @@ func TestProxyResponsesWebSocketFromClient_ClassifiesPublicErrors(t *testing.T) 
 			require.Equal(t, "error", gjson.Get(frames[0], "type").String())
 			require.Equal(t, "response.failed", gjson.Get(frames[1], "type").String())
 			for i, path := range []string{"error", "response.error"} {
-				require.Equal(t, "request_failed", gjson.Get(frames[i], path+".code").String())
-				require.Equal(t, "request failed", gjson.Get(frames[i], path+".message").String())
+				require.Equal(t, tt.wantCode, gjson.Get(frames[i], path+".code").String())
+				require.Equal(t, tt.wantMessage, gjson.Get(frames[i], path+".message").String())
 			}
 			joined := strings.Join(frames, "\n")
 			for _, absent := range tt.wantAbsent {

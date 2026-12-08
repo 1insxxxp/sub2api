@@ -288,7 +288,7 @@ func TestGeminiCompatForward_NonVertexAccountsKeepGeminiEmitter(t *testing.T) {
 
 func TestGeminiCompatForward_VertexClientGoneBeforeUsageStaysUnbilled(t *testing.T) {
 	reqBody := []byte(`{"model":"gemini-3-flash-preview","max_tokens":16,"stream":true,"messages":[{"role":"user","content":"hi"}]}`)
-	svc, c, _ := newGeminiAbortingStreamService(t, "/v1/messages", reqBody, geminiAbortTextChunk, true)
+	svc, c, _ := newGeminiAbortingStreamService(t, "/v1/messages", reqBody, ": keepalive\n\n", true)
 
 	result, err := svc.Forward(context.Background(), c, geminiVertexAPIKeyTestAccount(""), reqBody)
 	require.ErrorIs(t, err, context.Canceled)

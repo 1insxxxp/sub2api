@@ -129,6 +129,10 @@ func (f *attemptPolicyQuotaCache) GetUserBalance(context.Context, int64) (float6
 	return 100.0, nil
 }
 
+func (f *attemptPolicyQuotaCache) DeductUserBalance(context.Context, int64, float64) error {
+	return nil
+}
+
 func (f *attemptPolicyQuotaCache) InvalidateUserBalance(context.Context, int64) error { return nil }
 
 func (f *attemptPolicyQuotaCache) GetUserPlatformQuotaCache(_ context.Context, _ int64, platform string) (*service.UserPlatformQuotaCacheEntry, bool, error) {
@@ -214,18 +218,12 @@ func (f *attemptPolicyRPMCache) total() int {
 	return f.group + f.user
 }
 
-type attemptPolicyUserRepo struct {
-	service.UserRepository
-
-	mu          sync.Mutex
-	deductCalls int
+type attemptPolicyBillingRepo struct {
+	service.UsageBillingRepository
 }
 
-func (f *attemptPolicyUserRepo) DeductBalance(context.Context, int64, float64) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.deductCalls++
-	return nil
+func (attemptPolicyBillingRepo) Apply(context.Context, *service.UsageBillingCommand) (*service.UsageBillingApplyResult, error) {
+	return &service.UsageBillingApplyResult{Applied: true}, nil
 }
 
 // attemptPolicyStickyCache 带计数器的进程内 sticky 会话缓存：验证 policy deny
@@ -315,6 +313,10 @@ func (f *attemptPolicyQuotaRepo) GetByUserPlatform(context.Context, int64, strin
 	return nil, nil
 }
 
+func (f *attemptPolicyQuotaRepo) IncrementUsageWithReset(context.Context, int64, string, float64, time.Time) error {
+	return nil
+}
+
 type attemptPolicyChannelRepo struct {
 	service.ChannelRepository
 	channels  []service.Channel
@@ -357,7 +359,6 @@ type attemptPolicyRouterInput struct {
 	rpmCache    *attemptPolicyRPMCache
 	upstream    *attemptPolicyUpstream
 	channel     *service.Channel
-	userRepo    *attemptPolicyUserRepo
 	stickyCache *attemptPolicyStickyCache
 	groupMutate func(group *service.Group)
 }
@@ -375,10 +376,6 @@ func newCompositePoolAttemptPolicyRouter(t *testing.T, in attemptPolicyRouterInp
 	if in.stickyCache == nil {
 		in.stickyCache = newAttemptPolicyStickyCache()
 	}
-	if in.userRepo == nil {
-		in.userRepo = &attemptPolicyUserRepo{}
-	}
-
 	cfg := &config.Config{RunMode: config.RunModeStandard}
 	cfg.Default.RateMultiplier = 1
 	cfg.Gateway.MaxBodySize = 1024 * 1024
@@ -408,23 +405,25 @@ func newCompositePoolAttemptPolicyRouter(t *testing.T, in attemptPolicyRouterInp
 
 	billingService := service.NewBillingService(cfg, nil)
 	pricingResolver := service.NewModelPricingResolver(nil, billingService)
+	quotaRepo := &attemptPolicyQuotaRepo{}
 	billingCache := service.NewBillingCacheService(
-		in.quotaCache, nil, nil, nil, in.rpmCache, nil, cfg, &attemptPolicyQuotaRepo{})
+		in.quotaCache, nil, nil, nil, in.rpmCache, nil, cfg, quotaRepo)
+	t.Cleanup(billingCache.Stop)
 	concurrencyService := service.NewConcurrencyService(&compositeDispatchConcurrencyCache{})
 	deferred := &service.DeferredService{}
 
 	compositeResolver := service.NewCompositeRouteResolver(nil)
 
 	genericGateway := service.NewGatewayService(
-		repo, groupRepo, nil, nil, nil, nil, nil, nil, cfg, nil,
+		repo, groupRepo, nil, attemptPolicyBillingRepo{}, nil, nil, nil, nil, cfg, nil,
 		concurrencyService, billingService, nil, billingCache, nil,
 		in.upstream, deferred, nil, nil, nil, nil, nil, nil, channelSvc, nil,
-		compositeResolver, nil, nil,
+		compositeResolver, nil, quotaRepo,
 	)
 	openAIGateway := service.NewOpenAIGatewayService(
-		repo, nil, nil, in.userRepo, nil, nil, in.stickyCache, cfg, nil, concurrencyService,
+		repo, nil, attemptPolicyBillingRepo{}, nil, nil, nil, in.stickyCache, cfg, nil, concurrencyService,
 		billingService, nil, billingCache, in.upstream, deferred,
-		nil, nil, pricingResolver, channelSvc, nil, nil, &attemptPolicyQuotaRepo{},
+		nil, nil, pricingResolver, channelSvc, nil, nil, quotaRepo,
 	)
 
 	handlers := &handler.Handlers{
@@ -526,7 +525,6 @@ func TestCompositePoolAttemptPolicyQuotaExhaustedSkipsPlatform(t *testing.T) {
 		service.PlatformDeepseek: allowedAttemptPolicyEntry(now),
 	}}
 	upstream := &attemptPolicyUpstream{}
-	userRepo := &attemptPolicyUserRepo{}
 	router := newCompositePoolAttemptPolicyRouter(t, attemptPolicyRouterInput{
 		accounts: []service.Account{
 			newAttemptPolicyAccount(4333, service.PlatformOpenAI, 1, map[string]any{"deepseek-flash": "deepseek-chat"}),
@@ -534,7 +532,6 @@ func TestCompositePoolAttemptPolicyQuotaExhaustedSkipsPlatform(t *testing.T) {
 		},
 		quotaCache: quotaCache,
 		upstream:   upstream,
-		userRepo:   userRepo,
 	})
 
 	w := postAttemptPolicyRequest(t, router, "/v1/chat/completions",

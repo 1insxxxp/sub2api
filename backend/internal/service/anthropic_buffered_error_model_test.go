@@ -52,6 +52,10 @@ func TestAnthropicBufferedModelNotFoundFailsOverWithoutPoolRetry(t *testing.T) {
 				require.Equal(t, passthrough, events[0].Passthrough)
 
 				require.Zero(t, repo.tempCalls, "model availability must not disable the entire account")
+				if poolMode {
+					require.Empty(t, repo.modelRateLimitCalls, "a pool member can recover without a local cooldown")
+					return
+				}
 				require.Len(t, repo.modelRateLimitCalls, 1)
 				call := repo.modelRateLimitCalls[0]
 				require.Equal(t, account.ID, call.accountID)

@@ -236,7 +236,14 @@ func TestCategoryDefaultCompositeGuardPreservesOrdinaryKeyRouting(t *testing.T) 
 			r.POST(path, func(c *gin.Context) { c.Status(http.StatusNoContent) })
 			recorder := httptest.NewRecorder()
 			r.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, target, bytes.NewBufferString(`{"model":"gemini-public"}`)))
-			require.Equal(t, http.StatusNoContent, recorder.Code)
+			if native {
+				require.Equal(t, http.StatusNoContent, recorder.Code, recorder.Body.String())
+			} else {
+				// Ordinary composite text routes use their own admission error.
+				require.Equal(t, http.StatusBadRequest, recorder.Code, recorder.Body.String())
+				require.Contains(t, recorder.Body.String(), service.CompositeRouteReasonAmbiguous)
+				require.NotContains(t, recorder.Body.String(), "CATEGORY_DEFAULT_AMBIGUOUS_ROUTE")
+			}
 			require.Zero(t, resolver.calls, "ordinary keys never acquire a category source")
 		})
 	}

@@ -69,8 +69,10 @@ func TestForwardAsChatCompletions_PreservesExplicitCacheControl(t *testing.T) {
 			absent: []string{"messages.0.content.1.cache_control"},
 		},
 		{
-			name:   "no implicit caching",
+			name:   "no implicit message breakpoints",
 			fields: `"messages":[{"role":"system","content":"stable prefix"},{"role":"user","content":"hello"}]`,
+			path:   "cache_control", cache: `{"type":"ephemeral"}`,
+			absent: []string{"system.0.cache_control", "messages.0.content.0.cache_control"},
 		},
 	}
 	for _, tc := range cases {

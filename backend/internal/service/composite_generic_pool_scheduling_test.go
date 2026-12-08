@@ -613,7 +613,7 @@ func TestAnthropicProtocolUpstreamTargetURL_AdaptiveAndAnthropicProtocolNoBeta(t
 		"api_key":       "upstream-key",
 		"api_protocol":  APIProtocolAdaptive,
 		"api_base_urls": map[string]any{"anthropic": "https://ollama.com"},
-	}, nil)
+	}, map[string]any{OllamaCloudMaxTokensCapExtraKey: 65535})
 	c, _ := newForwardTestContext()
 	req, wireBody, err := svc.buildUpstreamRequest(context.Background(), c, account, ollamaBody, "upstream-key", "apikey", "deepseek-v4", false, false)
 	require.NoError(t, err)

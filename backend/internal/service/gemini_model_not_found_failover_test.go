@@ -54,8 +54,8 @@ func TestGeminiModelNotFoundFailover(t *testing.T) {
 				require.False(t, c.Writer.Written(), "the next account must still be able to respond")
 				require.Zero(t, repo.setErrCalls, "do not disable the entire account")
 				require.Zero(t, repo.tempCalls)
-				if mode == "custom_excluded" {
-					require.Empty(t, repo.modelRateLimitCalls, "custom-code exclusions retain control of persisted cooldowns")
+				if mode == "custom_excluded" || mode == "pool" {
+					require.Empty(t, repo.modelRateLimitCalls, "pool defaults and custom-code exclusions skip persistent cooldowns")
 				} else {
 					require.Len(t, repo.modelRateLimitCalls, 1)
 					require.Equal(t, "gemini-3.1-flash-lite", repo.modelRateLimitCalls[0].scope)

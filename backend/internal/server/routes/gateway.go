@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"mime/multipart"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -818,7 +818,7 @@ func compositeTargetPlatformMiddleware(resolver *service.CompositeRouteResolver)
 				// 账号（静默丢失上下文或跨租户续链）。
 				decision.CandidatePlatforms = openAICompatibleCandidatePlatforms(decision.CandidatePlatforms)
 				if len(decision.CandidatePlatforms) == 0 {
-					writeCompositeRouteAdmissionError(c, http.StatusBadRequest, fmt.Sprintf("Model %q has no OpenAI-compatible account in this composite group to continue previous_response_id; resend the full conversation without previous_response_id", model))
+					writeCompositeRouteAdmissionError(c, http.StatusBadRequest, "This model does not support previous_response_id in this group. Please send the full conversation without previous_response_id.")
 					return
 				}
 			} else if isCompositePoolResponsesCompact(c, decision, body) {
@@ -827,7 +827,7 @@ func compositeTargetPlatformMiddleware(resolver *service.CompositeRouteResolver)
 				// 避免落入通用网关按普通 Responses 误转协议。
 				decision.CandidatePlatforms = openAICompatibleCandidatePlatforms(decision.CandidatePlatforms)
 				if len(decision.CandidatePlatforms) == 0 {
-					writeCompositeRouteAdmissionError(c, http.StatusBadRequest, fmt.Sprintf("Model %q has no OpenAI-compatible account in this composite group to support /responses/compact", model))
+					writeCompositeRouteAdmissionError(c, http.StatusBadRequest, "This model does not support /responses/compact in this group.")
 					return
 				}
 			} else if isCompositePoolResponsesInputTokens(c, decision) {
@@ -835,7 +835,7 @@ func compositeTargetPlatformMiddleware(resolver *service.CompositeRouteResolver)
 				// 跨族候选池收窄到 OpenAI 兼容族，防止落入通用网关触发真实推理并扣费。
 				decision.CandidatePlatforms = openAICompatibleCandidatePlatforms(decision.CandidatePlatforms)
 				if len(decision.CandidatePlatforms) == 0 {
-					writeCompositeRouteAdmissionError(c, http.StatusBadRequest, fmt.Sprintf("Model %q has no OpenAI-compatible account in this composite group to support /responses/input_tokens", model))
+					writeCompositeRouteAdmissionError(c, http.StatusBadRequest, "This model does not support /responses/input_tokens in this group.")
 					return
 				}
 			}

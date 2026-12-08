@@ -465,20 +465,16 @@ func acceptanceConfig(original *config.Config) *config.Config {
 	return &c
 }
 func (e *AccountAcceptanceExecutor) auditGemini(repo AccountRepository, u *acceptanceHTTPUpstream) *GeminiMessagesCompatService {
-	s := *e.gemini
-	s.accountRepo = repo
-	s.cache = nil
-	s.schedulerSnapshot = nil
-	s.rateLimitService = nil
-	s.settingService = nil
-	s.cfg = acceptanceConfig(e.gemini.cfg)
 	u.base = e.gemini.httpUpstream
-	s.httpUpstream = u
+	s := &GeminiMessagesCompatService{
+		accountRepo: repo, groupRepo: e.gemini.groupRepo,
+		httpUpstream: u, cfg: acceptanceConfig(e.gemini.cfg),
+		responseHeaderFilter: e.gemini.responseHeaderFilter,
+	}
 	if e.gemini.tokenProvider != nil {
 		s.tokenProvider = &GeminiTokenProvider{accountRepo: repo, tokenCache: acceptanceTokenCache(e.gemini.tokenProvider.tokenCache)}
 	}
-	s.antigravityGatewayService = nil
-	return &s
+	return s
 }
 func (e *AccountAcceptanceExecutor) auditAntigravity(repo AccountRepository, u *acceptanceHTTPUpstream) *AntigravityGatewayService {
 	s := &AntigravityGatewayService{accountRepo: repo, httpUpstream: u}

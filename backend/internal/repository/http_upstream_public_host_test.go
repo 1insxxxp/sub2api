@@ -10,6 +10,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func newPublicHostTestUpstream(t *testing.T) *httpUpstreamService {
+	t.Helper()
+	upstream, ok := NewHTTPUpstream(nil).(*httpUpstreamService)
+	require.True(t, ok)
+	return upstream
+}
+
 func TestDoPublicHostRejectsPrivateTargetBeforeSendingCredentials(t *testing.T) {
 	var requests int
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -22,7 +29,7 @@ func TestDoPublicHostRejectsPrivateTargetBeforeSendingCredentials(t *testing.T) 
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer secret-upstream-key")
 
-	response, err := NewHTTPUpstream(nil).(*httpUpstreamService).DoPublicHost(req, "", 1, 1)
+	response, err := newPublicHostTestUpstream(t).DoPublicHost(req, "", 1, 1)
 	require.Error(t, err)
 	require.Nil(t, response)
 	require.Zero(t, requests, "private destination must not receive the bearer credential")
@@ -36,6 +43,16 @@ func TestSelectPublicProbeIPRejectsMixedDNSAnswers(t *testing.T) {
 	require.Nil(t, selected)
 }
 
+func TestSelectPublicProbeIPRejectsNonPublicIPv6(t *testing.T) {
+	for _, address := range []string{"fec0::1", "3fff::1"} {
+		t.Run(address, func(t *testing.T) {
+			selected, err := selectPublicProbeIP([]net.IP{net.ParseIP(address)})
+			require.Error(t, err)
+			require.Nil(t, selected)
+		})
+	}
+}
+
 func TestDoPublicHostRejectsPlainHTTPThroughForwardProxy(t *testing.T) {
 	var proxyRequests int
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -44,7 +61,7 @@ func TestDoPublicHostRejectsPlainHTTPThroughForwardProxy(t *testing.T) {
 	}))
 	defer proxy.Close()
 
-	upstream := NewHTTPUpstream(nil).(*httpUpstreamService)
+	upstream := newPublicHostTestUpstream(t)
 	upstream.resolvePublicHost = func(context.Context, string) (net.IP, error) {
 		return net.ParseIP("93.184.216.34"), nil
 	}
@@ -70,7 +87,7 @@ func TestDoPublicHostPinsHTTPSProxyConnectTargetWithoutSendingCredentials(t *tes
 	}))
 	defer proxy.Close()
 
-	upstream := NewHTTPUpstream(nil).(*httpUpstreamService)
+	upstream := newPublicHostTestUpstream(t)
 	upstream.resolvePublicHost = func(_ context.Context, host string) (net.IP, error) {
 		require.Equal(t, "api.example.test", host)
 		return net.ParseIP("93.184.216.34"), nil
