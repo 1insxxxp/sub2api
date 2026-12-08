@@ -75,46 +75,6 @@
         <div v-if="!groups.length" class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700" data-test="empty-groups">{{ t('qqModelMonitor.empty') }}</div>
       </section>
 
-      <section class="space-y-3" data-test="model-catalog">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-200">{{ t('qqModelMonitor.catalogHeading') }}</h3>
-            <p v-if="modelCatalog.length" class="mt-1 text-xs text-slate-500">{{ t('qqModelMonitor.catalogCount', { count: modelCatalog.length }) }}</p>
-          </div>
-          <label v-if="groups.length && modelCatalog.length" class="min-w-0 text-sm font-medium text-slate-700 dark:text-slate-300 sm:max-w-xs" for="monitoring-group-select">
-            {{ t('qqModelMonitor.selectGroupLabel') }}
-            <select id="monitoring-group-select" v-model="selectedGroupId" data-test="monitoring-group-select" class="input mt-1 min-h-11 w-full">
-              <option v-for="group in groups" :key="group.group_id" :value="group.group_id">{{ groupOptions.get(group.group_id) }}</option>
-            </select>
-          </label>
-          <button type="button" class="btn btn-secondary min-h-11" data-test="fetch-model-catalog" :disabled="reads.has('catalog')" @click="fetchModels">
-            {{ reads.has('catalog') ? t('qqModelMonitor.fetchingModels') : t('qqModelMonitor.fetchModels') }}
-          </button>
-        </div>
-        <p v-if="catalogError" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ t('qqModelMonitor.catalogError') }}</p>
-        <template v-if="modelCatalog.length">
-          <div class="flex flex-wrap items-center gap-2">
-            <label class="monitor-catalog-search" for="model-catalog-search">
-              <Icon name="search" size="sm" /><span class="sr-only">{{ t('qqModelMonitor.searchLabel') }}</span>
-              <input id="model-catalog-search" v-model="catalogSearch" data-test="model-catalog-search" type="search" :placeholder="t('qqModelMonitor.searchPlaceholder')" />
-            </label>
-            <template v-if="selectedGroup && filteredCatalogModels.length">
-              <button type="button" class="monitor-model-batch" data-test="add-catalog-matches" :disabled="!addableMatches.length || catalogLimitExceeded" @click="commitModels(selectedGroup, addableMatches)">{{ t('qqModelMonitor.addMatches', { count: addableMatches.length }) }}</button>
-              <button type="button" class="monitor-model-batch" data-test="remove-catalog-matches" :disabled="!removableMatchCount" @click="removeCatalogMatches(selectedGroup)">{{ t('qqModelMonitor.removeMatches', { count: removableMatchCount }) }}</button>
-            </template>
-          </div>
-          <p v-if="catalogLimitExceeded" class="text-xs text-slate-500 dark:text-slate-400">{{ t('qqModelMonitor.filterFewer', { max: maxModels }) }}</p>
-        </template>
-        <div v-if="filteredCatalogModels.length" class="grid max-h-[min(24rem,50dvh)] gap-1.5 overflow-y-auto overscroll-contain p-0.5 sm:grid-cols-2 lg:grid-cols-3">
-          <label v-for="model in filteredCatalogModels" :key="model" :data-test="`catalog-model-${selectedGroupId || 'none'}-${model}`" class="flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700">
-            <input v-if="selectedGroup" type="checkbox" class="h-4 w-4 shrink-0 rounded border-slate-300 text-primary-600 focus:ring-primary-500" :checked="selectedModels.has(model)" :disabled="!selectedModels.has(model) && selectedModels.size >= maxModels" @change="toggleModel(selectedGroup, model, $event)" />
-            <code class="break-all">{{ model }}</code>
-          </label>
-        </div>
-        <p v-else-if="modelCatalog.length" class="text-xs text-slate-500">{{ t('qqModelMonitor.noCatalogMatches') }}</p>
-        <p v-else-if="!catalogError && !reads.has('catalog')" class="text-xs text-slate-500">{{ t('qqModelMonitor.catalogEmpty') }}</p>
-      </section>
-
       <div class="flex flex-wrap items-center gap-3">
         <button type="button" class="btn btn-primary min-h-11" :disabled="saving || conflict || !dirty || hasInvalidGroups" @click="save">
           {{ saving ? t('qqModelMonitor.saving') : t('qqModelMonitor.save') }}
@@ -138,7 +98,6 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowReactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import {
-  fetchQQModelMonitorModels,
   getQQModelMonitorConfig,
   getQQModelMonitorStatus,
   saveQQModelMonitorConfig,
@@ -148,7 +107,7 @@ import {
 } from '@/api/admin/qqModelMonitor'
 
 interface EditableGroup extends QQModelMonitorGroup { modelText: string }
-type Resource = 'config' | 'status' | 'catalog'
+type Resource = 'config' | 'status'
 const maxModels = 100
 
 const reads = shallowReactive(new Map<Resource, AbortController>())
@@ -166,23 +125,11 @@ const conflict = ref(false)
 const saving = ref(false)
 const saved = ref(false)
 const saveError = ref(false)
-const catalogError = ref(false)
-const modelCatalog = ref<string[]>([])
-const catalogSearch = ref('')
-const selectedGroupId = ref('')
 const statusByGroup = computed(() => Object.fromEntries(statuses.value.map(item => [item.group_id, item])))
 const draft = computed(() => JSON.stringify(groups.value))
 const dirty = computed(() => draft.value !== initial.value)
 const hasMissingModels = computed(() => groups.value.some(group => group.enabled && !modelsToSave(group).length))
 const hasInvalidGroups = computed(() => hasMissingModels.value || groups.value.some(group => modelsToSave(group).length > maxModels))
-const normalizedSearch = computed(() => catalogSearch.value.trim().toLocaleLowerCase())
-const selectedGroup = computed(() => groups.value.find(group => group.group_id === selectedGroupId.value))
-const selectedModels = computed(() => new Set(selectedGroup.value ? modelsToSave(selectedGroup.value) : []))
-const filteredCatalogModels = computed(() => modelCatalog.value.filter(model => !normalizedSearch.value || model.toLocaleLowerCase().includes(normalizedSearch.value)))
-const addableMatches = computed(() => filteredCatalogModels.value.filter(model => !selectedModels.value.has(model)))
-const removableMatchCount = computed(() => filteredCatalogModels.value.length - addableMatches.value.length)
-const catalogLimitExceeded = computed(() => !!selectedGroup.value && addableMatches.value.length > 0 && selectedModels.value.size + addableMatches.value.length > maxModels)
-
 function reportedName(group: QQModelMonitorGroup) {
   const name = group.group_name?.trim()
   return name && name !== group.group_id ? name : ''
@@ -197,23 +144,14 @@ function groupTitle(group: QQModelMonitorGroup) {
   return group.group_remark?.trim() || reportedName(group) || (isGroupNumber(group.group_id)
     ? group.group_id : t('qqModelMonitor.unnamedGroup', { id: compactGroupId(group.group_id) }))
 }
-const groupOptions = computed(() => {
-  const titles = groups.value.map(groupTitle)
-  return new Map(groups.value.map((group, index) => {
-    const title = titles[index]
-    const duplicate = titles.indexOf(title) !== titles.lastIndexOf(title)
-    return [group.group_id, duplicate ? title + ' · ' + compactGroupId(group.group_id) + ' (#' + (index + 1) + ')' : title]
-  }))
-})
 function removeGroup(groupId: string) {
   groups.value = groups.value.filter(group => group.group_id !== groupId)
-  if (selectedGroupId.value === groupId) selectedGroupId.value = groups.value[0]?.group_id || ''
 }
-function modelsToSave(group: Pick<EditableGroup, 'models' | 'modelText'>, additions: string[] = []) {
-  return [...new Set([...group.models, ...parseModels(group.modelText), ...additions])]
+function modelsToSave(group: Pick<EditableGroup, 'models' | 'modelText'>) {
+  return [...new Set([...group.models, ...parseModels(group.modelText)])]
 }
-function commitModels(group: EditableGroup, additions: string[] = []) {
-  const models = modelsToSave(group, additions)
+function commitModels(group: EditableGroup) {
+  const models = modelsToSave(group)
   if (models.length > maxModels) return
   group.models = models
   group.modelText = ''
@@ -231,20 +169,9 @@ function pasteModels(group: EditableGroup, event: ClipboardEvent) {
   group.modelText = group.modelText.slice(0, input.selectionStart) + text + group.modelText.slice(input.selectionEnd)
   commitModels(group)
 }
-function toggleModel(group: EditableGroup, model: string, event: Event) {
-  const checked = (event.target as HTMLInputElement).checked
-  if (checked) commitModels(group, [model])
-  else removeModel(group, model)
-}
 function removeModel(group: EditableGroup, model: string) {
-  removeModels(group, new Set([model]))
-}
-function removeCatalogMatches(group: EditableGroup) {
-  removeModels(group, new Set(filteredCatalogModels.value))
-}
-function removeModels(group: EditableGroup, removed: Set<string>) {
-  group.models = group.models.filter(model => !removed.has(model))
-  group.modelText = parseModels(group.modelText).filter(model => !removed.has(model)).join(' ')
+  group.models = group.models.filter(item => item !== model)
+  group.modelText = parseModels(group.modelText).filter(item => item !== model).join(' ')
 }
 function parseModels(value: string) {
   return value.split(/[\s,，;；、]+/).filter(Boolean)
@@ -280,7 +207,6 @@ async function read<T>(
 
 function applyConfig(config: QQModelMonitorConfig) {
   groups.value = (config.groups || []).map(group => ({ ...group, models: group.models || [], modelText: '' }))
-  if (!selectedGroup.value) selectedGroupId.value = groups.value[0]?.group_id || ''
   initial.value = draft.value
   version.value = config.version
   conflict.value = !version.value?.trim()
@@ -303,15 +229,6 @@ function loadConfig(discardEdits = false) {
       applyConfig(config)
     }
   }, () => { configError.value = true })
-}
-
-function fetchModels() {
-  void read('catalog', fetchQQModelMonitorModels, models => {
-    modelCatalog.value = [...new Set(models.map(model => model.trim()).filter(Boolean))]
-    catalogError.value = false
-  }, () => {
-    catalogError.value = true
-  })
 }
 
 function refresh() {
@@ -362,7 +279,6 @@ function syncVisibility() {
     stopReading()
   } else if (pollTimer === undefined) {
     refresh()
-    fetchModels()
     pollTimer = window.setInterval(refresh, 15_000)
   }
 }
@@ -384,16 +300,14 @@ onBeforeUnmount(() => {
   background: linear-gradient(135deg, var(--workspace-highlight), transparent 65%), var(--workspace-surface);
   box-shadow: var(--workspace-shadow);
 }
-.monitor-model-editor,
-.monitor-catalog-search {
+.monitor-model-editor {
   min-width: 0;
   border: 1px solid var(--workspace-rule);
   border-radius: .5rem;
   background: linear-gradient(125deg, var(--workspace-highlight), transparent 66%), var(--workspace-control);
   box-shadow: var(--workspace-shadow);
 }
-.monitor-model-editor:focus-within,
-.monitor-catalog-search:focus-within { outline: 2px solid var(--workspace-focus); outline-offset: 1px; }
+.monitor-model-editor:focus-within { outline: 2px solid var(--workspace-focus); outline-offset: 1px; }
 .monitor-model-tags { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 10rem; overflow-y: auto; padding: .5rem .5rem 0; }
 .monitor-model-tag {
   display: inline-flex;
@@ -410,7 +324,7 @@ onBeforeUnmount(() => {
 .monitor-model-tag code { min-width: 0; overflow-wrap: anywhere; }
 .monitor-model-tag button { display: grid; place-items: center; flex: none; width: 1.625rem; min-height: 1.625rem; color: var(--workspace-muted); border-radius: .25rem; }
 .monitor-model-tag button:hover { background: var(--workspace-divider); color: var(--workspace-ink); }
-.monitor-model-input, .monitor-catalog-search input {
+.monitor-model-input {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -422,19 +336,12 @@ onBeforeUnmount(() => {
   box-shadow: none;
 }
 .monitor-model-input { resize: none; padding: .6rem .25rem; }
-.monitor-model-add, .monitor-model-batch { display: inline-flex; align-items: center; justify-content: center; gap: .25rem; min-height: 2rem; border-radius: .375rem; padding-inline: .625rem; white-space: nowrap; font-size: .75rem; font-weight: 500; }
+.monitor-model-add { display: inline-flex; align-items: center; justify-content: center; gap: .25rem; min-height: 2rem; border-radius: .375rem; padding-inline: .625rem; white-space: nowrap; font-size: .75rem; font-weight: 500; }
 .monitor-model-add { color: rgb(var(--brand-rgb)); }
-.monitor-model-batch { border: 1px solid var(--workspace-rule); color: var(--workspace-ink); background: var(--workspace-control); }
-.monitor-model-add:enabled:hover, .monitor-model-batch:enabled:hover { background: var(--workspace-hover); }
-.monitor-model-add:disabled, .monitor-model-batch:disabled { opacity: .5; }
-.monitor-catalog-search { display: flex; flex: 1 1 13rem; align-items: center; gap: .5rem; padding-inline: .65rem; color: var(--workspace-muted); }
-.monitor-catalog-search input { padding: .5rem 0; }
-@media (max-width: 639px) {
-  .monitor-catalog-search { flex-basis: 100%; }
-  .monitor-model-batch { flex: 1; min-height: 2.75rem; }
-}
+.monitor-model-add:enabled:hover { background: var(--workspace-hover); }
+.monitor-model-add:disabled { opacity: .5; }
 @media (pointer: coarse) {
   .monitor-model-tag button { min-width: 2rem; min-height: 2rem; }
-  .monitor-model-add, .monitor-model-batch { min-height: 2.75rem; }
+  .monitor-model-add { min-height: 2.75rem; }
 }
 </style>

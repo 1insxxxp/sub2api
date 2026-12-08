@@ -19,7 +19,7 @@ func (r *qqMonitorHandlerRepo) WithQQModelMonitorConfigTx(_ context.Context, fn 
 	return fn(r)
 }
 
-func TestQQModelMonitorEnrollmentAndCatalogAPI(t *testing.T) {
+func TestQQModelMonitorEnrollmentAPI(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	secret := strings.Repeat("b", 32)
 	repo := &qqMonitorHandlerRepo{newTestSettingRepo()}
@@ -36,19 +36,13 @@ func TestQQModelMonitorEnrollmentAndCatalogAPI(t *testing.T) {
 		return rec
 	}
 	reg := `{"group_id":"openID","origin":"qq_official:GroupMessage:openID","group_name":"测试"}`
-	for _, handler := range []gin.HandlerFunc{h.BotRegister, h.BotModels} {
-		require.Equal(t, http.StatusUnauthorized, call(handler, service.RoleAdmin, secret, reg).Code)
-	}
+	require.Equal(t, http.StatusUnauthorized, call(h.BotRegister, service.RoleAdmin, secret, reg).Code)
 	rec := call(h.BotRegister, "", "Bearer "+secret, reg)
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Contains(t, rec.Body.String(), `"enabled":false,"models":[]`)
 	require.Contains(t, call(h.Config, service.RoleAdmin, "", "").Body.String(), "openID")
 	rec = call(h.SaveConfig, service.RoleAdmin, "", `{"groups":[]}`)
 	require.Equal(t, http.StatusConflict, rec.Code)
-	require.Equal(t, http.StatusOK, call(h.BotModels, "", "Bearer "+secret, `{"models":["逆ais/one"]}`).Code)
-	require.Equal(t, http.StatusForbidden, call(h.SyncedModels, service.RoleSubAdmin, "", "").Code)
-	rec = call(h.SyncedModels, service.RoleAdmin, "", "")
-	require.JSONEq(t, `{"code":0,"message":"success","data":{"models":["逆ais/one"]}}`, rec.Body.String())
 }
 
 func TestQQModelMonitorAdminRequiresPrimaryAdminRole(t *testing.T) {

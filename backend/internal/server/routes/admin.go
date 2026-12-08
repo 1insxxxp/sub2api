@@ -48,8 +48,6 @@ func RegisterAdminRoutes(
 			admin.GET("/qq-model-monitor/config", adminHandlers.QQModelMonitor.Config)
 			admin.PUT("/qq-model-monitor/config", adminHandlers.QQModelMonitor.SaveConfig)
 			admin.GET("/qq-model-monitor/status", adminHandlers.QQModelMonitor.Status)
-			admin.POST("/qq-model-monitor/models", adminHandlers.QQModelMonitor.Models)
-			admin.GET("/qq-model-monitor/models", adminHandlers.QQModelMonitor.SyncedModels)
 		}
 		if adminHandlers.ChannelAcceptance != nil {
 			acceptance := admin.Group("/channel-acceptance")

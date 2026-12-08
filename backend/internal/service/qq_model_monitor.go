@@ -17,7 +17,6 @@ import (
 const (
 	qqModelMonitorConfigKey = "admin_qq_model_monitor_config_v1"
 	qqModelMonitorStatusKey = "admin_qq_model_monitor_status_v1"
-	qqModelMonitorModelsKey = "admin_qq_model_monitor_models_v1"
 	qqModelMonitorMaxGroups = 100
 	qqModelMonitorMaxModels = 100
 )
@@ -271,39 +270,6 @@ func appendQQMonitorModels(existing, requested []string) []string {
 		}
 	}
 	return models
-}
-
-func (s *QQModelMonitorService) GetModels(ctx context.Context) ([]string, error) {
-	raw, err := s.settings.GetStoredValue(ctx, qqModelMonitorModelsKey)
-	if err != nil && !errors.Is(err, ErrSettingNotFound) {
-		return nil, err
-	}
-	models := []string{}
-	if raw != "" {
-		if err := json.Unmarshal([]byte(raw), &models); err != nil {
-			return nil, err
-		}
-	}
-	return models, nil
-}
-
-func (s *QQModelMonitorService) SaveModels(ctx context.Context, models []string) error {
-	if len(models) == 0 || len(models) > 4096 {
-		return ErrQQModelMonitorInvalid
-	}
-	ids := make([]string, 0, len(models))
-	for _, id := range models {
-		if !qqMonitorModelRE.MatchString(id) {
-			return ErrQQModelMonitorInvalid
-		}
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	payload, err := json.Marshal(slices.Compact(ids))
-	if err != nil {
-		return err
-	}
-	return s.settings.SetStoredValues(ctx, map[string]string{qqModelMonitorModelsKey: string(payload)})
 }
 
 func (s *QQModelMonitorService) SaveStatus(ctx context.Context, status QQModelMonitorStatus) error {

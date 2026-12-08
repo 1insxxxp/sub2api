@@ -79,20 +79,6 @@ func TestQQModelMonitorGroupRegistration(t *testing.T) {
 	require.Empty(t, stopped.Models)
 }
 
-func TestQQModelMonitorCatalogRetainsLastValidSnapshot(t *testing.T) {
-	ctx := context.Background()
-	svc := NewQQModelMonitorService(&SettingService{settingRepo: newMockSettingRepo()})
-	empty, err := svc.GetModels(ctx)
-	require.NoError(t, err)
-	require.Equal(t, []string{}, empty)
-	require.NoError(t, svc.SaveModels(ctx, []string{"逆ais/model", "dev/model", "dev/model"}))
-	require.ErrorIs(t, svc.SaveModels(ctx, nil), ErrQQModelMonitorInvalid)
-	require.ErrorIs(t, svc.SaveModels(ctx, []string{"invalid model"}), ErrQQModelMonitorInvalid)
-	models, err := svc.GetModels(ctx)
-	require.NoError(t, err)
-	require.ElementsMatch(t, []string{"逆ais/model", "dev/model"}, models)
-}
-
 func TestQQModelMonitorRemarkSurvivesBotNameRefresh(t *testing.T) {
 	ctx := context.Background()
 	svc := NewQQModelMonitorService(&SettingService{settingRepo: &qqMonitorTestRepo{mockSettingRepo: newMockSettingRepo()}})
