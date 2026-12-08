@@ -52,6 +52,26 @@ afterEach(() => {
 })
 
 describe('QQModelMonitorPanel', () => {
+  it('keeps routing IDs separate from numeric group numbers, reported names and editable notes', async () => {
+    const openId = 'ABCD1234567890F12345EF67'
+    const unnamed = { ...group, group_id: openId, group_name: openId, origin: 'qq_official:GroupMessage:' + openId }
+    const numeric = { ...enrolled, group_id: '12345678', group_name: '', origin: 'onebot:GroupMessage:12345678' }
+    getConfig.mockResolvedValueOnce({ version: 'v1', groups: [group, unnamed, numeric] })
+    const panel = mountPanel('zh')
+    await flushPromises()
+    const card = panel.get('[data-test="group-card-' + openId + '"]')
+    expect(card.get('h4').text()).toBe('未命名群 · ABCD…EF67')
+    expect(card.get('details code').text()).toBe(openId)
+    expect(panel.get('[data-test="group-card-a1"] h4').text()).toBe('群一')
+    expect(panel.get('[data-test="group-card-12345678"] h4').text()).toBe('12345678')
+    await card.get('input[type="text"]').setValue('技术交流群')
+    expect(panel.get('option[value="' + openId + '"]').text()).toBe('技术交流群')
+    await panel.get(saveButton).trigger('click')
+    await flushPromises()
+    expect(saveConfig.mock.calls[0][0].groups[1]).toEqual({ ...unnamed, group_remark: '技术交流群' })
+    expect(panel.get('[data-test="group-card-' + openId + '"] h4').text()).toBe('技术交流群')
+  })
+
   it.each(['en', 'zh'])('explains in-group enrollment and shows the catalog before any group enrolls (%s)', async locale => {
     getConfig.mockResolvedValue({ version: 'v1', groups: [] })
     const panel = mountPanel(locale)
@@ -89,7 +109,7 @@ describe('QQModelMonitorPanel', () => {
     const panel = mountPanel()
     await flushPromises()
     await panel.get('[data-test="catalog-model-a1-new/model"] input').setValue(true)
-    expect(panel.get('textarea').element.value).toBe('retired/model\nnew/model')
+    expect(panel.get('[data-test="selected-models-a1"]').text()).toContain('new/model')
     await panel.get('textarea').setValue('retired/model, new/model\nnew/model')
     await panel.get(saveButton).trigger('click')
     await flushPromises()
@@ -117,7 +137,7 @@ describe('QQModelMonitorPanel', () => {
     expect(panel.text()).toContain(en.catalogError)
     await panel.get(saveButton).trigger('click')
     await flushPromises()
-    expect(saveConfig.mock.calls[0][0]).toEqual({ version: 'v1', groups: [{ ...group, models: ['manual/model'] }] })
+    expect(saveConfig.mock.calls[0][0]).toEqual({ version: 'v1', groups: [{ ...group, models: ['retired/model', 'manual/model'] }] })
   })
 
   it('keeps the draft on conflict and on failed reload until an explicit reload succeeds', async () => {
@@ -169,7 +189,7 @@ describe('QQModelMonitorPanel', () => {
     expect(panel.get('textarea').element.value).toBe('draft/model')
     await panel.get(saveButton).trigger('click')
     await flushPromises()
-    expect(saveConfig.mock.calls[0][0]).toEqual({ version: 'v1', groups: [{ ...group, models: ['draft/model'] }] })
+    expect(saveConfig.mock.calls[0][0]).toEqual({ version: 'v1', groups: [{ ...group, models: ['retired/model', 'draft/model'] }] })
   })
 
   it('ignores an outdated refresh response even after a save makes the editor clean again', async () => {
@@ -183,8 +203,51 @@ describe('QQModelMonitorPanel', () => {
     await flushPromises()
     refresh.resolve(config)
     await flushPromises()
-    expect(panel.get('textarea').element.value).toBe('saved/model')
+    expect(panel.get('[data-test="selected-models-a1"]').text()).toContain('saved/model')
     expect(panel.get(saveButton).attributes('disabled')).toBeDefined()
+  })
+
+  it('pastes several names as tags, keeps their order and removes individual tags', async () => {
+    const panel = mountPanel('zh')
+    await flushPromises()
+    await panel.get('textarea').trigger('paste', { clipboardData: { getData: () => 'a/model，b；c\nd a/model' } })
+    const tags = panel.get('[data-test="selected-models-a1"]')
+    expect(tags.findAll('code').map(tag => tag.text())).toEqual(['retired/model', 'a/model', 'b', 'c', 'd'])
+    await tags.get('[aria-label="移除模型 b"]').trigger('click')
+    await panel.get('textarea').setValue('typed/model')
+    await panel.get('textarea').trigger('keydown.enter')
+    expect(panel.get('textarea').element.value).toBe('')
+    await panel.get(saveButton).trigger('click')
+    expect(saveConfig.mock.calls[0][0].groups[0].models).toEqual(['retired/model', 'a/model', 'c', 'd', 'typed/model'])
+  })
+
+  it('adds and removes only the filtered catalog entries for the targeted group', async () => {
+    getConfig.mockResolvedValue({ version: 'v1', groups: [enrolled, group] })
+    fetchModels.mockResolvedValue(['other', 'lab/a', 'lab/b', 'lab/c'])
+    const panel = mountPanel()
+    await flushPromises()
+    await panel.get('#monitoring-group-select').setValue('a1')
+    await panel.get('#model-catalog-search').setValue('lab/')
+    await panel.get('[data-test="add-catalog-matches"]').trigger('click')
+    await panel.get('#model-catalog-search').setValue('lab/b')
+    await panel.get('[data-test="remove-catalog-matches"]').trigger('click')
+    await panel.get(saveButton).trigger('click')
+    expect(saveConfig.mock.calls[0][0].groups).toEqual([enrolled, { ...group, models: ['retired/model', 'lab/a', 'lab/c'] }])
+  })
+
+  it('rejects oversized batches without partially applying or discarding input', async () => {
+    const models = Array.from({ length: 99 }, (_, i) => 'model-' + i)
+    getConfig.mockResolvedValue({ version: 'v1', groups: [{ ...group, models }] })
+    const panel = mountPanel('zh')
+    await flushPromises()
+    expect(panel.get('[data-test="add-catalog-matches"]').attributes('disabled')).toBeDefined()
+    await panel.get('textarea').trigger('paste', { clipboardData: { getData: () => 'new/model,another/model' } })
+    expect(panel.get('textarea').element.value).toBe('new/model,another/model')
+    expect(panel.get('[data-test="selected-models-a1"]').findAll('code')).toHaveLength(99)
+    expect(panel.get(saveButton).attributes('disabled')).toBeDefined()
+    await panel.get('textarea').setValue('new/model')
+    await panel.get(saveButton).trigger('click')
+    expect(saveConfig.mock.calls[0][0].groups[0].models).toEqual([...models, 'new/model'])
   })
 
   it('only requests data while visible and ignores obsolete responses after hiding or unmounting', async () => {

@@ -3,6 +3,7 @@ import { apiClient } from '../client'
 export interface QQModelMonitorGroup {
   group_id: string
   group_name?: string
+  group_remark?: string
   origin?: string
   enabled: boolean
   models: string[]

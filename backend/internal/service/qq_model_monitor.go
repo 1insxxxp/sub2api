@@ -30,11 +30,12 @@ var (
 )
 
 type QQModelMonitorGroup struct {
-	GroupID   string   `json:"group_id"`
-	GroupName string   `json:"group_name,omitempty"`
-	Origin    string   `json:"origin,omitempty"`
-	Enabled   bool     `json:"enabled"`
-	Models    []string `json:"models"`
+	GroupID     string   `json:"group_id"`
+	GroupName   string   `json:"group_name,omitempty"`
+	GroupRemark string   `json:"group_remark,omitempty"`
+	Origin      string   `json:"origin,omitempty"`
+	Enabled     bool     `json:"enabled"`
+	Models      []string `json:"models"`
 }
 
 type QQModelMonitorConfig struct {
@@ -99,7 +100,7 @@ func normalizeQQModelMonitorConfig(input []QQModelMonitorGroup) ([]QQModelMonito
 	seenGroups := make(map[string]struct{}, len(input))
 	for _, item := range input {
 		id := strings.TrimSpace(item.GroupID)
-		if !qqMonitorGroupIDRE.MatchString(id) || len(item.GroupName) > 160 || len(item.Origin) > 240 || (item.Origin != "" && !strings.Contains(item.Origin, ":GroupMessage:")) || len(item.Models) > qqModelMonitorMaxModels {
+		if !qqMonitorGroupIDRE.MatchString(id) || len(item.GroupName) > 160 || len(item.GroupRemark) > 160 || len(item.Origin) > 240 || (item.Origin != "" && !strings.Contains(item.Origin, ":GroupMessage:")) || len(item.Models) > qqModelMonitorMaxModels {
 			return nil, "", ErrQQModelMonitorInvalid
 		}
 		if _, ok := seenGroups[id]; ok {
@@ -119,7 +120,7 @@ func normalizeQQModelMonitorConfig(input []QQModelMonitorGroup) ([]QQModelMonito
 			seenModels[model] = struct{}{}
 			models = append(models, model)
 		}
-		groups = append(groups, QQModelMonitorGroup{GroupID: id, GroupName: strings.TrimSpace(item.GroupName), Origin: strings.TrimSpace(item.Origin), Enabled: item.Enabled, Models: models})
+		groups = append(groups, QQModelMonitorGroup{GroupID: id, GroupName: strings.TrimSpace(item.GroupName), GroupRemark: strings.TrimSpace(item.GroupRemark), Origin: strings.TrimSpace(item.Origin), Enabled: item.Enabled, Models: models})
 	}
 	sort.Slice(groups, func(i, j int) bool { return groups[i].GroupID < groups[j].GroupID })
 	canonical, err := json.Marshal(groups)
@@ -227,8 +228,8 @@ func (s *QQModelMonitorService) RegisterGroup(ctx context.Context, req QQModelMo
 			group = groups[index]
 			group.Origin = req.Origin
 		}
-		if req.GroupName != "" {
-			group.GroupName = req.GroupName
+		if name := strings.TrimSpace(req.GroupName); name != "" && name != id {
+			group.GroupName = name
 		}
 		if req.Models != nil {
 			group.Enabled = len(req.Models) > 0

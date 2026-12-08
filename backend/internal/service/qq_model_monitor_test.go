@@ -93,6 +93,29 @@ func TestQQModelMonitorCatalogRetainsLastValidSnapshot(t *testing.T) {
 	require.ElementsMatch(t, []string{"逆ais/model", "dev/model"}, models)
 }
 
+func TestQQModelMonitorRemarkSurvivesBotNameRefresh(t *testing.T) {
+	ctx := context.Background()
+	svc := NewQQModelMonitorService(&SettingService{settingRepo: &qqMonitorTestRepo{mockSettingRepo: newMockSettingRepo()}})
+	registration := QQModelMonitorRegistration{GroupID: "openA", Origin: "qq_official:GroupMessage:openA"}
+	_, err := svc.RegisterGroup(ctx, registration)
+	require.NoError(t, err)
+	cfg, err := svc.GetConfig(ctx)
+	require.NoError(t, err)
+	cfg.Groups[0].GroupRemark = " 群一 "
+	saved, err := svc.SaveConfig(ctx, cfg.Version, cfg.Groups)
+	require.NoError(t, err)
+	require.NotEqual(t, cfg.Version, saved.Version)
+	registration.GroupName = "讨论组"
+	_, err = svc.RegisterGroup(ctx, registration)
+	require.NoError(t, err)
+	registration.GroupName = registration.GroupID
+	group, err := svc.RegisterGroup(ctx, registration)
+	require.NoError(t, err)
+	require.Equal(t, "群一", group.GroupRemark)
+	require.Equal(t, "讨论组", group.GroupName)
+	require.Equal(t, registration.Origin, group.Origin)
+}
+
 func TestQQModelMonitorChineseModelRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	svc := NewQQModelMonitorService(&SettingService{settingRepo: &qqMonitorTestRepo{mockSettingRepo: newMockSettingRepo()}})
