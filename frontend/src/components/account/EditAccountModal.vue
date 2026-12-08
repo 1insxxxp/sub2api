@@ -320,7 +320,7 @@
           <p class="input-hint">{{ t('admin.accounts.leaveEmptyToKeep') }}</p>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.accounts.walletAccessToken') }}</label>
+          <label class="input-label">{{ t('admin.accounts.upstreamBalance.walletAccessToken') }}</label>
           <input
             id="edit-wallet-access-token"
             v-model="editWalletAccessToken"
@@ -332,7 +332,7 @@
             data-bwignore="true"
             placeholder="nap_..."
           />
-          <p class="input-hint">{{ t('admin.accounts.walletAccessTokenHint') }}</p>
+          <p class="input-hint">{{ t('admin.accounts.upstreamBalance.walletAccessTokenHint') }}</p>
         </div>
 
         <!-- Model Restriction Section (不适用于 Antigravity) -->
