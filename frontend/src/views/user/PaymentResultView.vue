@@ -139,12 +139,12 @@ interface ReturnInfo {
 }
 const returnInfo = ref<ReturnInfo | null>(null)
 
-const SUCCESS_STATUSES = new Set(['COMPLETED', 'PAID', 'RECHARGING'])
-const PENDING_STATUSES = new Set(['PENDING', 'CREATED', 'WAITING', 'PROCESSING'])
+const PENDING_STATUSES = new Set(['PENDING', 'CREATED', 'WAITING', 'PROCESSING', 'PAID', 'RECHARGING'])
 const STATUS_REFRESH_INTERVAL_MS = 2000
 const STATUS_REFRESH_MAX_ATTEMPTS = 15
 
 let statusRefreshTimer: ReturnType<typeof setTimeout> | null = null
+let unmounted = false
 let userBalanceRefreshStarted = false
 const refreshAttempts = ref(0)
 
@@ -174,7 +174,7 @@ const localeCode = computed(() => {
 })
 
 const isSuccess = computed(() => {
-  return isSuccessStatus(order.value?.status)
+  return normalizeOrderStatus(order.value?.status) === 'COMPLETED'
 })
 
 const isPending = computed(() => {
@@ -205,6 +205,9 @@ function setResolvedOrder(nextOrder: ResolvedOrder | null): void {
     currency.value = normalizePaymentCurrency(nextOrder.currency)
   }
   refreshUserBalanceForSuccessfulOrder(nextOrder)
+  if (nextOrder) {
+    clearRecoverySnapshotForTerminalOrder(nextOrder)
+  }
 }
 
 function refreshUserBalanceForSuccessfulOrder(nextOrder: ResolvedOrder | null): void {
@@ -245,10 +248,6 @@ function normalizeOrderStatus(status: string | null | undefined): string {
 
 function displayOrderStatus(status: string): OrderStatus {
   return normalizeOrderStatus(status) as OrderStatus
-}
-
-function isSuccessStatus(status: string | null | undefined): boolean {
-  return SUCCESS_STATUSES.has(normalizeOrderStatus(status))
 }
 
 function isPendingStatus(status: string | null | undefined): boolean {
@@ -337,16 +336,17 @@ function clearStatusRefreshTimer(): void {
   }
 }
 
-function clearRecoverySnapshot(): void {
+function clearRecoverySnapshotForTerminalOrder(nextOrder: ResolvedOrder): void {
+  if (!nextOrder.status || isPendingStatus(nextOrder.status)) return
   const storageKey = getPaymentRecoveryStorageKey(authStore.user?.id)
   if (typeof window === 'undefined' || !storageKey) return
-  clearPaymentRecoverySnapshot(window.localStorage, storageKey)
-}
+  const snapshot = readPaymentRecoverySnapshot(window.localStorage.getItem(storageKey))
+  if (!snapshot) return
 
-function clearRecoverySnapshotForTerminalStatus(status: string | null | undefined): void {
-  if (!status) return
-  if (!isPendingStatus(status)) {
-    clearRecoverySnapshot()
+  const sameOrderId = hasOrderId(nextOrder) && nextOrder.id === snapshot.orderId
+  const sameOrderNumber = snapshot.outTradeNo && nextOrder.out_trade_no === snapshot.outTradeNo
+  if (sameOrderId || sameOrderNumber) {
+    clearPaymentRecoverySnapshot(window.localStorage, storageKey)
   }
 }
 
@@ -359,9 +359,10 @@ function scheduleStatusRefresh(refreshOrder: (() => Promise<ResolvedOrder | null
   statusRefreshTimer = setTimeout(async () => {
     refreshAttempts.value += 1
     const refreshedOrder = await refreshOrder()
+    if (unmounted) return
+
     if (refreshedOrder) {
       setResolvedOrder(refreshedOrder)
-      clearRecoverySnapshotForTerminalStatus(refreshedOrder.status)
     }
 
     if (isPendingStatus(order.value?.status)) {
@@ -462,17 +463,16 @@ onMounted(async () => {
     return null
   }
 
+  if (unmounted) return
+
   if (isPendingStatus(order.value?.status)) {
     scheduleStatusRefresh(refreshOrder)
-  } else if (order.value) {
-    clearRecoverySnapshotForTerminalStatus(order.value.status)
-  } else if (returnInfo.value) {
-    clearRecoverySnapshot()
   }
   loading.value = false
 })
 
 onBeforeUnmount(() => {
+  unmounted = true
   clearStatusRefreshTimer()
 })
 </script>

@@ -15,10 +15,15 @@ export function formatUpstreamAccountBalance(
     return t('admin.accounts.upstreamBalance.failed')
   }
 
+  const unit = (snapshot.unit || '').toLowerCase()
+  if (snapshot.source === 'newapi_wallet' && unit === 'cny') {
+    return `¥${snapshot.balance.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  }
+
   const amount = snapshot.balance.toLocaleString(locale, Math.abs(snapshot.balance) > 0 && Math.abs(snapshot.balance) < 1e-8
     ? { notation: 'scientific', maximumSignificantDigits: 3 }
     : { maximumFractionDigits: 8 })
-  switch ((snapshot.unit || '').toLowerCase()) {
+  switch (unit) {
     case 'usd': return `$${amount}`
     case 'cny':
     case 'rmb': return `¥${amount}`

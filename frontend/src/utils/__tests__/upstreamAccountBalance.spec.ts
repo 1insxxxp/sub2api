@@ -27,6 +27,12 @@ describe('formatUpstreamAccountBalance', () => {
     expect(formatUpstreamAccountBalance(snapshot({ balance: 0.00004, unit: 'USD' }), t)).toBe('$0.00004')
   })
 
+  it('displays New API yuan balances to the nearest cent like the upstream wallet', () => {
+    const wallet = { unit: 'CNY', source: 'newapi_wallet' }
+    expect(formatUpstreamAccountBalance(snapshot({ ...wallet, balance: 142.865786 }), t, 'en-US')).toBe('¥142.87')
+    expect(formatUpstreamAccountBalance(snapshot({ ...wallet, balance: 0 }), t, 'en-US')).toBe('¥0.00')
+  })
+
   it('shows a diagnosed failure and hides legacy quota snapshots', () => {
     expect(formatUpstreamAccountBalance(snapshot({ status: 'failed', error: '密钥所属的上游分组已删除' }), t)).toBe('密钥所属的上游分组已删除')
     for (const scope of ['key', 'subscription', undefined] as const) {

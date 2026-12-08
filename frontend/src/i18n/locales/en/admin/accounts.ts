@@ -648,6 +648,7 @@ export default {
       },
       upstreamBalance: {
         refresh: 'Refresh upstream balance',
+        refreshAccount: 'Refresh upstream balance for {name}',
         refreshing: 'Checking',
         notQueried: 'Not checked',
         walletAccessToken: 'Wallet access token',

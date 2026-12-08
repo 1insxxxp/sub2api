@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 
 const routeState = vi.hoisted(() => ({
   query: {} as Record<string, unknown>,
@@ -60,6 +60,8 @@ import {
 import { formatPaymentAmount } from '@/components/payment/currency'
 
 const PAYMENT_RECOVERY_USER_KEY = getPaymentRecoveryStorageKey(9)
+
+enableAutoUnmount(afterEach)
 
 const orderFactory = (status: string) => ({
   id: 42,
@@ -212,7 +214,7 @@ describe('PaymentResultView', () => {
     expect(window.localStorage.getItem(PAYMENT_RECOVERY_USER_KEY)).toBeNull()
   })
 
-  it('waits for completed fulfillment before refreshing the user balance', async () => {
+  it.each([false, true])('waits for completed fulfillment before refreshing the user balance (new order started: %s)', async (newOrderStarted) => {
     vi.useFakeTimers()
     routeState.query = {
       resume_token: 'resume-77',
@@ -224,6 +226,12 @@ describe('PaymentResultView', () => {
     resolveOrderPublicByResumeToken
       .mockResolvedValueOnce({
         data: orderFactory('PENDING'),
+      })
+      .mockResolvedValueOnce({
+        data: orderFactory('PAID'),
+      })
+      .mockResolvedValueOnce({
+        data: orderFactory('RECHARGING'),
       })
       .mockResolvedValueOnce({
         data: orderFactory('COMPLETED'),
@@ -244,14 +252,32 @@ describe('PaymentResultView', () => {
     expect(wrapper.text()).toContain('payment.result.processing')
     expect(window.localStorage.getItem(PAYMENT_RECOVERY_USER_KEY)).not.toBeNull()
 
+    for (const attempts of [2, 3]) {
+      await vi.advanceTimersByTimeAsync(2000)
+      await flushPromises()
+
+      expect(resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(attempts)
+      expect(refreshUser).not.toHaveBeenCalled()
+      expect(wrapper.text()).toContain('payment.result.processing')
+      expect(window.localStorage.getItem(PAYMENT_RECOVERY_USER_KEY)).not.toBeNull()
+    }
+
+    const newerRecoverySnapshot = JSON.stringify({
+      ...recoverySnapshotFactory('resume-next-order'),
+      orderId: 43,
+      outTradeNo: 'sub2_next_order',
+    })
+    if (newOrderStarted) {
+      window.localStorage.setItem(PAYMENT_RECOVERY_USER_KEY, newerRecoverySnapshot)
+    }
     await vi.advanceTimersByTimeAsync(2000)
     await flushPromises()
 
-    expect(resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(2)
+    expect(resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(4)
     expect(refreshUser).toHaveBeenCalledTimes(1)
     expect(wrapper.text()).toContain('payment.result.success')
     expect(wrapper.text()).not.toContain('payment.result.failed')
-    expect(window.localStorage.getItem(PAYMENT_RECOVERY_USER_KEY)).toBeNull()
+    expect(window.localStorage.getItem(PAYMENT_RECOVERY_USER_KEY)).toBe(newOrderStarted ? newerRecoverySnapshot : null)
   })
 
   it('keeps the successful result when refreshing the user balance fails', async () => {
@@ -292,7 +318,7 @@ describe('PaymentResultView', () => {
     )
     resolveOrderPublicByResumeToken.mockRejectedValueOnce(new Error('resume failed'))
     pollOrderStatus.mockResolvedValueOnce({
-      ...orderFactory('PAID'),
+      ...orderFactory('COMPLETED'),
       id: 77,
     })
 
@@ -322,7 +348,7 @@ describe('PaymentResultView', () => {
     resolveOrderPublicByResumeToken.mockRejectedValueOnce(new Error('resume failed'))
     verifyOrderPublic.mockResolvedValueOnce({
       data: {
-        ...orderFactory('PAID'),
+        ...orderFactory('COMPLETED'),
         out_trade_no: 'legacy-should-not-run',
       },
     })
@@ -376,7 +402,7 @@ describe('PaymentResultView', () => {
     }
     verifyOrder.mockRejectedValue(new Error('auth required'))
     verifyOrderPublic.mockResolvedValue({
-      data: orderFactory('PAID'),
+      data: orderFactory('COMPLETED'),
     })
 
     const wrapper = mount(PaymentResultView, {
@@ -404,7 +430,7 @@ describe('PaymentResultView', () => {
     verifyOrderPublic.mockResolvedValue({
       data: {
         out_trade_no: 'legacy-minimal',
-        status: 'PAID',
+        status: 'COMPLETED',
         paid: true,
         created_at: '2026-04-20T12:00:00Z',
         expires_at: '2026-04-20T12:30:00Z',
@@ -473,7 +499,7 @@ describe('PaymentResultView', () => {
       resume_token: 'resume-77',
     }
     resolveOrderPublicByResumeToken.mockResolvedValue({
-      data: orderFactory('PAID'),
+      data: orderFactory('COMPLETED'),
     })
 
     const wrapper = mount(PaymentResultView, {

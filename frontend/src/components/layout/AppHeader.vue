@@ -92,6 +92,18 @@
           >
             {{ balanceFrozenLabel }}
           </span>
+          <button
+            type="button"
+            data-test="header-balance-refresh"
+            class="app-header-balance-refresh h-6 w-6"
+            :title="t('common.refreshBalance')"
+            :aria-label="t('common.refreshBalance')"
+            :aria-busy="balanceRefreshing"
+            :disabled="balanceRefreshing"
+            @click="refreshBalance"
+          >
+            <Icon name="refresh" size="xs" aria-hidden="true" :class="{ 'motion-safe:animate-spin': balanceRefreshing }" />
+          </button>
           <div
             class="pointer-events-none absolute right-0 top-full mt-2 hidden w-56 rounded-lg border border-gray-200 bg-white p-3 text-xs shadow-lg group-hover:block dark:border-dark-700 dark:bg-dark-800"
           >
@@ -482,16 +494,29 @@
 
               <!-- Balance (mobile only) -->
               <div class="profile-menu-section sm:hidden">
-                <div class="rounded-lg border border-blue-100/80 bg-blue-50/70 px-2.5 py-2 dark:border-blue-400/15 dark:bg-blue-500/10">
-                  <div class="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {{ t('common.balance') }}
+                <div class="flex items-center justify-between gap-2 rounded-lg border border-blue-100/80 bg-blue-50/70 px-2.5 py-1.5 dark:border-blue-400/15 dark:bg-blue-500/10">
+                  <div>
+                    <div class="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      {{ t('common.balance') }}
+                    </div>
+                    <div class="mt-0.5 text-base font-semibold text-blue-700 dark:text-blue-200">
+                      {{ formatHeaderMoney(availableBalance) }}
+                    </div>
+                    <div v-if="frozenBalance > 0" class="mt-1 text-xs text-amber-600 dark:text-amber-300">
+                      {{ balanceFrozenText }} {{ formatHeaderMoney(frozenBalance) }}
+                    </div>
                   </div>
-                  <div class="mt-0.5 text-base font-semibold text-blue-700 dark:text-blue-200">
-                    {{ formatHeaderMoney(availableBalance) }}
-                  </div>
-                  <div v-if="frozenBalance > 0" class="mt-1 text-xs text-amber-600 dark:text-amber-300">
-                    {{ balanceFrozenText }} {{ formatHeaderMoney(frozenBalance) }}
-                  </div>
+                  <button
+                    type="button"
+                    class="app-header-balance-refresh h-11 w-11"
+                    :title="t('common.refreshBalance')"
+                    :aria-label="t('common.refreshBalance')"
+                    :aria-busy="balanceRefreshing"
+                    :disabled="balanceRefreshing"
+                    @click="refreshBalance"
+                  >
+                    <Icon name="refresh" size="sm" aria-hidden="true" :class="{ 'motion-safe:animate-spin': balanceRefreshing }" />
+                  </button>
                 </div>
               </div>
 
@@ -637,6 +662,19 @@ const balanceAvailableText = computed(() => t('common.availableBalance') === 'co
 const balanceFrozenText = computed(() => t('common.frozenBalance') === 'common.frozenBalance' ? '冻结金额' : t('common.frozenBalance'))
 const balanceTotalText = computed(() => t('common.totalBalance') === 'common.totalBalance' ? '总余额' : t('common.totalBalance'))
 const balanceFrozenLabel = computed(() => `${balanceFrozenText.value} ${formatHeaderMoney(frozenBalance.value)}`)
+const balanceRefreshing = ref(false)
+
+async function refreshBalance(): Promise<void> {
+  if (balanceRefreshing.value) return
+  balanceRefreshing.value = true
+  try {
+    await authStore.refreshUser()
+  } catch {
+    appStore.showError(t('common.refreshBalanceFailed'))
+  } finally {
+    balanceRefreshing.value = false
+  }
+}
 
 const showCheckinButton = computed(() => {
   return Boolean(
@@ -1178,6 +1216,24 @@ watch(
   background: var(--header-soft) !important;
   box-shadow: var(--header-control-shadow);
 }
+
+.app-header-balance-refresh {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.375rem;
+  color: var(--header-ink);
+}
+.app-header-balance-refresh:hover:not(:disabled),
+.app-header-balance-refresh:focus-visible {
+  color: var(--header-active-ink);
+  background: var(--header-hover);
+}
+.app-header-balance-refresh:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.app-header-balance-refresh:disabled { opacity: 0.6; }
 
 .app-header-shell :deep(.subscription-progress-trigger) {
   justify-content: center;

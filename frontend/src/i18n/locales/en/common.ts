@@ -83,6 +83,8 @@ export default {
     saving: 'Saving...',
     selectedCount: '({count} selected)',
     refresh: 'Refresh',
+    refreshBalance: 'Refresh balance',
+    refreshBalanceFailed: 'Unable to refresh the balance. Please try again.',
     retry: 'Retry',
     autoRefresh: {
       title: 'Auto Refresh',

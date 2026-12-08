@@ -492,6 +492,7 @@ export default {
       },
       upstreamBalance: {
         refresh: '刷新上游余额',
+        refreshAccount: '刷新 {name} 的上游余额',
         refreshing: '查询中',
         notQueried: '未查询',
         walletAccessToken: '钱包访问令牌',

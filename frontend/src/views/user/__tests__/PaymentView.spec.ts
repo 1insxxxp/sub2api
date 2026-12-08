@@ -810,6 +810,56 @@ describe('PaymentView payment recovery', () => {
     expect(wrapper.find('[data-test="method-selector"]').text()).toBe('ldc')
   })
 
+  it.each(['balance', 'subscription'] as const)('hands off a paid %s order to the result page without refreshing the balance early', async (orderType) => {
+    getCheckoutInfo.mockResolvedValue(checkoutInfoFixture())
+    const recoverySnapshot = JSON.stringify({
+      orderId: 42,
+      amount: 88,
+      qrCode: '',
+      expiresAt: '2099-01-01T00:10:00.000Z',
+      paymentType: 'wxpay',
+      payUrl: 'https://pay.example.com/session/42',
+      outTradeNo: 'sub2_wxpay_42',
+      clientSecret: '',
+      intentId: '',
+      currency: '',
+      countryCode: '',
+      paymentEnv: '',
+      payAmount: 88,
+      orderType,
+      paymentMode: 'popup',
+      resumeToken: 'resume-42',
+      createdAt: Date.now(),
+    })
+    window.localStorage.setItem(PAYMENT_RECOVERY_USER_KEY, recoverySnapshot)
+
+    const wrapper = shallowMount(PaymentView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          PaymentStatusPanel: {
+            template: '<button data-test="payment-success" @click="$emit(\'settled\', \'success\'); $emit(\'success\')" />',
+          },
+          Teleport: true,
+          Transition: false,
+        },
+      },
+    })
+    await flushPromises()
+    await wrapper.get('[data-test="payment-success"]').trigger('click')
+
+    expect(routerPush).toHaveBeenCalledWith({
+      path: '/payment/result',
+      query: { order_id: '42', out_trade_no: 'sub2_wxpay_42', resume_token: 'resume-42' },
+    })
+    expect(refreshUser).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem(PAYMENT_RECOVERY_USER_KEY)).toBe(recoverySnapshot)
+    if (orderType === 'subscription') {
+      expect(fetchActiveSubscriptions).toHaveBeenCalledWith(true)
+    }
+    wrapper.unmount()
+  })
+
   it('does not restore the global recovery snapshot for the current user', async () => {
     getCheckoutInfo.mockResolvedValue(checkoutInfoFixture())
     window.localStorage.setItem(PAYMENT_RECOVERY_STORAGE_KEY, JSON.stringify({
@@ -881,7 +931,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
     }
   })
 
-  it('resets payment state and redirects to /payment/result after JSAPI reports success', async () => {
+  it('preserves order recovery while redirecting to /payment/result after JSAPI reports success', async () => {
     createOrder.mockResolvedValue(jsapiOrderFixture('resume-token-123'))
     bridgeInvoke.mockImplementation((_action, _payload, callback) => {
       callback({ err_msg: 'get_brand_wcpay_request:ok' })
@@ -907,7 +957,10 @@ describe('PaymentView WeChat JSAPI flow', () => {
         resume_token: 'resume-token-123',
       },
     })
-    expect(window.localStorage.getItem(PAYMENT_RECOVERY_USER_KEY)).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem(PAYMENT_RECOVERY_USER_KEY) || 'null')).toMatchObject({
+      orderId: 123,
+      resumeToken: 'resume-token-123',
+    })
   })
 
   it('resets payment state when JSAPI reports cancellation', async () => {

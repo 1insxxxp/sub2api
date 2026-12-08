@@ -384,6 +384,81 @@ describe('admin AccountsView lite account list', () => {
     wrapper.unmount()
   })
 
+  it('refreshes only the selected balance while keeping older batch results from replacing it', async () => {
+    const snapshot = {
+      status: 'ok' as const,
+      scope: 'wallet' as const,
+      balance: 3.5,
+      unit: 'USD',
+      fetched_at: '2026-12-07T00:00:00Z'
+    }
+    const account = { ...listRow, type: 'apikey', extra: { upstream_account_balance: snapshot } }
+    const other = { ...listRow, id: 43, name: 'other row', type: 'upstream' }
+    listAccounts.mockResolvedValue({ items: [account, other], total: 2, page: 1, page_size: 20, pages: 1 })
+    let finishBatch!: (value: unknown) => void
+    let finishRow!: (value: unknown) => void
+    refreshUpstreamAccountBalances
+      .mockReturnValueOnce(new Promise(resolve => { finishBatch = resolve }))
+      .mockReturnValueOnce(new Promise(resolve => { finishRow = resolve }))
+
+    const wrapper = mountView()
+    await flushPromises()
+    const row = wrapper.get('[data-account-name="compact row"]')
+    const otherRow = wrapper.get('[data-account-name="other row"]')
+    const button = row.get('button[aria-label="admin.accounts.upstreamBalance.refreshAccount"]')
+    const otherButton = otherRow.get('button[aria-label="admin.accounts.upstreamBalance.refreshAccount"]')
+    await button.trigger('click')
+    expect(refreshUpstreamAccountBalances).toHaveBeenCalledTimes(2)
+    expect(refreshUpstreamAccountBalances).toHaveBeenLastCalledWith([account.id], true, { signal: expect.any(AbortSignal) })
+    expect(button.attributes('aria-busy')).toBe('true')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(otherButton.attributes('disabled')).toBeUndefined()
+    expect(row.text()).toContain('$3.5')
+
+    finishRow({ items: [{ account_id: account.id, snapshot: { ...snapshot, balance: 8.75, fetched_at: '2026-12-07T00:05:00Z' } }] })
+    await flushPromises()
+    expect(button.attributes('disabled')).toBeUndefined()
+    expect(row.text()).toContain('$8.75')
+
+    finishBatch({ items: [{ account_id: account.id, snapshot }, { account_id: other.id, snapshot }] })
+    await flushPromises()
+    expect(row.text()).toContain('$8.75')
+    expect(otherRow.text()).toContain('$3.5')
+    wrapper.unmount()
+  })
+
+  it('keeps a refreshed wallet balance when a list poll returns older balance data', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
+      matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn()
+    }) as unknown as MediaQueryList)
+    localStorage.setItem('account-auto-refresh', JSON.stringify({ enabled: true, interval_seconds: 5 }))
+    const snapshot = { status: 'ok', scope: 'wallet', balance: 3.5, unit: 'USD', fetched_at: '2026-12-07T00:00:00Z' }
+    const account = { ...listRow, type: 'apikey', extra: { upstream_account_balance: snapshot } }
+    listAccounts.mockResolvedValue({ items: [account], total: 1, page: 1, page_size: 20, pages: 1 })
+    refreshUpstreamAccountBalances.mockResolvedValueOnce({ items: [] }).mockResolvedValueOnce({
+      items: [{ account_id: account.id, snapshot: { ...snapshot, balance: 8.75, fetched_at: '2026-12-07T00:05:00Z' } }]
+    })
+    const wrapper = mountView(true, true)
+    await flushPromises()
+    await wrapper.get('button[aria-label="admin.accounts.upstreamBalance.refreshAccount"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('$8.75')
+
+    listWithEtag.mockResolvedValueOnce({
+      notModified: false,
+      etag: 'poll',
+      data: { items: [{ ...account, current_concurrency: 2 }], total: 1, pages: 1 }
+    })
+    await vi.advanceTimersByTimeAsync(6000)
+    await flushPromises()
+
+    expect(listWithEtag).toHaveBeenCalled()
+    expect(wrapper.text()).toContain('$8.75')
+    wrapper.unmount()
+  })
+
   it.each([
     ['anthropic', 'oauth'], ['anthropic', 'setup-token'], ['gemini', 'oauth']
   ])('updates %s %s usage on auto-refresh without force or unrelated probes', async (platform, type) => {

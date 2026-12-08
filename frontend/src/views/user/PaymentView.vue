@@ -523,10 +523,12 @@ function removeRecoverySnapshot() {
   clearPaymentRecoverySnapshot(window.localStorage, storageKey)
 }
 
-function resetPayment() {
+function resetPayment({ keepRecoverySnapshot = false } = {}) {
   paymentPhase.value = 'select'
   paymentState.value = emptyPaymentState()
-  removeRecoverySnapshot()
+  if (!keepRecoverySnapshot) {
+    removeRecoverySnapshot()
+  }
 }
 
 async function redirectToPaymentResult(state: PaymentRecoverySnapshot): Promise<void> {
@@ -594,16 +596,16 @@ function onPaymentDone() {
 
 async function onPaymentSuccess() {
   const completedPayment = { ...paymentState.value }
-  removeRecoverySnapshot()
-  authStore.refreshUser()
-  if (paymentState.value.orderType === 'subscription') {
+  if (completedPayment.orderType === 'subscription') {
     subscriptionStore.fetchActiveSubscriptions(true).catch(() => {})
   }
   await redirectToPaymentResult(completedPayment)
 }
 
-function onPaymentSettled() {
-  removeRecoverySnapshot()
+function onPaymentSettled(outcome: 'success' | 'cancelled' | 'expired') {
+  if (outcome !== 'success') {
+    removeRecoverySnapshot()
+  }
 }
 
 // All checkout data from single API call
@@ -1197,7 +1199,7 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
           }
         } else {
           const resultState = { ...decision.paymentState }
-          resetPayment()
+          resetPayment({ keepRecoverySnapshot: true })
           await redirectToPaymentResult(resultState)
         }
       } catch (err: unknown) {

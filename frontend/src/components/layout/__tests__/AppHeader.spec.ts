@@ -202,6 +202,25 @@ describe('AppHeader shared admin shell', () => {
     expect(wrapper.find('[data-test="header-balance-pill"]').exists()).toBe(true)
   })
 
+  it('refreshes the displayed balance and keeps the button busy until the request finishes', async () => {
+    const wrapper = await mountHeader()
+    let finishRefresh!: () => void
+    refreshUser.mockReturnValueOnce(new Promise<void>(resolve => { finishRefresh = resolve }))
+
+    const button = wrapper.get('[data-test="header-balance-refresh"]')
+    await button.trigger('click')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('aria-busy')).toBe('true')
+
+    authStore.user.balance = 27
+    finishRefresh()
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="header-balance-pill"]').text()).toContain('$27')
+    expect(button.attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('keeps model plaza available as a compact mobile header action', async () => {
     appStoreState.cachedPublicSettings = {
       model_plaza_enabled: true

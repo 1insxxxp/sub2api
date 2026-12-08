@@ -444,6 +444,26 @@ describe('useAuthStore', () => {
       const store = useAuthStore()
       await expect(store.refreshUser()).rejects.toThrow('Not authenticated')
     })
+
+    it('keeps the latest balance when the startup refresh finishes after a newer refresh', async () => {
+      localStorage.setItem('auth_token', fakeAuthResponse.access_token)
+      localStorage.setItem('auth_user', JSON.stringify(fakeUser))
+      let finishStartupRefresh!: (response: { data: typeof fakeUser }) => void
+      const startupRefresh = new Promise<{ data: typeof fakeUser }>((resolve) => {
+        finishStartupRefresh = resolve
+      })
+      const updatedUser = { ...fakeUser, balance: fakeUser.balance + 20 }
+      mockGetCurrentUser.mockReturnValueOnce(startupRefresh).mockResolvedValueOnce({ data: updatedUser })
+
+      const store = useAuthStore()
+      store.checkAuth()
+      await store.refreshUser()
+      finishStartupRefresh({ data: fakeUser })
+      await startupRefresh
+
+      expect(store.user?.balance).toBe(updatedUser.balance)
+      expect(JSON.parse(localStorage.getItem('auth_user')!).balance).toBe(updatedUser.balance)
+    })
   })
 
   // --- isSimpleMode ---

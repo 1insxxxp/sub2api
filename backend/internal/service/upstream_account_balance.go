@@ -296,9 +296,20 @@ func (s *UpstreamAccountBalanceService) queryNewAPIWallet(ctx context.Context, a
 	if statusBody, statusCode, statusErr := s.getNewAPIJSON(ctx, account, baseURL, "/api/status", "", proxyURL); statusErr == nil && statusCode >= 200 && statusCode < 300 {
 		perUnit := gjson.GetBytes(statusBody, "data.quota_per_unit")
 		displayType := strings.ToUpper(strings.TrimSpace(gjson.GetBytes(statusBody, "data.quota_display_type").String()))
-		if perUnit.Type == gjson.Number && perUnit.Float() > 0 && displayType == "USD" {
-			amount /= perUnit.Float()
-			unit = "USD"
+		quotaPerUnit := perUnit.Float()
+		if perUnit.Type == gjson.Number && quotaPerUnit > 0 && !math.IsInf(quotaPerUnit, 0) {
+			switch displayType {
+			case "USD":
+				amount /= quotaPerUnit
+				unit = "USD"
+			case "CNY":
+				rate := gjson.GetBytes(statusBody, "data.usd_exchange_rate")
+				usdToCNY := rate.Float()
+				if rate.Type == gjson.Number && usdToCNY > 0 && !math.IsInf(usdToCNY, 0) {
+					amount = amount / quotaPerUnit * usdToCNY
+					unit = "CNY"
+				}
+			}
 		}
 	}
 	if math.IsNaN(amount) || math.IsInf(amount, 0) {

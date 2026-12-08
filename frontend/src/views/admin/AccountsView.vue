@@ -454,16 +454,30 @@
           </template>
           <template #cell-upstream_balance="{ row }">
             <div class="flex min-w-[6.5rem] flex-col gap-0.5" :title="upstreamBalanceTitle(row)">
-              <span
-                :class="[
-                  'text-sm font-medium tabular-nums',
-                  row.extra?.upstream_account_balance?.status === 'ok'
-                    ? 'text-gray-800 dark:text-gray-100'
-                    : 'text-gray-500 dark:text-gray-400'
-                ]"
-              >
-                {{ upstreamBalanceLabel(row) }}
-              </span>
+              <div class="flex items-center gap-1.5">
+                <span
+                  :class="[
+                    'text-sm font-medium tabular-nums',
+                    row.extra?.upstream_account_balance?.status === 'ok'
+                      ? 'text-gray-800 dark:text-gray-100'
+                      : 'text-gray-500 dark:text-gray-400'
+                  ]"
+                >
+                  {{ upstreamBalanceLabel(row) }}
+                </span>
+                <button
+                  v-if="canRefreshUpstreamBalance(row)"
+                  type="button"
+                  class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-primary-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-dark-700 dark:hover:text-primary-300 lg:h-6 lg:w-6"
+                  :title="t('admin.accounts.upstreamBalance.refresh')"
+                  :aria-label="t('admin.accounts.upstreamBalance.refreshAccount', { name: row.name })"
+                  :aria-busy="upstreamBalanceRowRequests.has(row.id)"
+                  :disabled="upstreamBalanceRowRequests.has(row.id)"
+                  @click.stop="refreshUpstreamAccountBalance(row)"
+                >
+                  <Icon name="refresh" size="xs" :class="{ 'motion-safe:animate-spin': upstreamBalanceRowRequests.has(row.id) }" />
+                </button>
+              </div>
               <span class="text-[11px] text-gray-400 dark:text-gray-500">
                 {{ upstreamBalanceUpdatedAt(row) }}
               </span>
@@ -636,7 +650,7 @@ import { sanitizeUrl } from '@/utils/url'
 import { getFloatingPanelPosition } from '@/utils/floatingPanel'
 import { formatMultiplier } from '@/utils/formatters'
 import { lazyAsyncComponent } from '@/utils/lazyAsyncComponent'
-import type { Account, AccountListItem, AccountPlatform, AccountSchedulerGroupScore, AccountType, AccountUsageInfo, Proxy as AccountProxy, AdminGroup, WindowStats, ClaudeModel, UpstreamBillingProbeSnapshot } from '@/types'
+import type { Account, AccountListItem, AccountPlatform, AccountSchedulerGroupScore, AccountType, AccountUsageInfo, Proxy as AccountProxy, AdminGroup, WindowStats, ClaudeModel, UpstreamAccountBalanceItem, UpstreamBillingProbeSnapshot } from '@/types'
 
 const CreateAccountModal = lazyAsyncComponent(() => import('@/components/account/CreateAccountModal.vue'))
 const EditAccountModal = lazyAsyncComponent(() => import('@/components/account/EditAccountModal.vue'))
@@ -781,6 +795,8 @@ const upstreamBillingRateRefreshing = ref(false)
 let upstreamBillingRateAbortController: AbortController | null = null
 useIntervalFn(() => { upstreamBillingNow.value = Date.now() }, 60_000)
 const upstreamBalanceRefreshing = ref(false)
+const upstreamBalanceRowRequests = reactive(new Map<number, AbortController>())
+let upstreamBalanceBatchSkipIDs = new Set<number>()
 let upstreamBalanceAbortController: AbortController | null = null
 let upstreamBalanceRequestVersion = 0
 
@@ -1283,7 +1299,14 @@ const {
   handlePageChange: baseHandlePageChange,
   handlePageSizeChange: baseHandlePageSizeChange
 } = useTableLoader<AccountListItem, any>({
-  fetchFn: adminAPI.accounts.list,
+  fetchFn: async (page, pageSize, filters, options): ReturnType<typeof adminAPI.accounts.list> => {
+    const response = await adminAPI.accounts.list(page, pageSize, filters, options)
+    const currentByID = new Map(accounts.value.map(account => [account.id, account]))
+    return {
+      ...response,
+      items: (response.items ?? []).map(account => keepNewerUpstreamBalance(currentByID.get(account.id), account))
+    }
+  },
   initialParams: {
     ...savedAccountFilters,
     lite: '1',
@@ -1530,7 +1553,9 @@ const upstreamBalanceContextKey = () => JSON.stringify({
 
 const upstreamBalanceLabel = (account: AccountListItem): string => {
   const snapshot = account.extra?.upstream_account_balance
-  if (upstreamBalanceRefreshing.value && !snapshot) return t('admin.accounts.upstreamBalance.refreshing')
+  if (!snapshot && canRefreshUpstreamBalance(account) && (upstreamBalanceRefreshing.value || upstreamBalanceRowRequests.has(account.id))) {
+    return t('admin.accounts.upstreamBalance.refreshing')
+  }
   return formatUpstreamAccountBalance(snapshot, t)
 }
 
@@ -1547,6 +1572,65 @@ const upstreamBalanceTitle = (account: AccountListItem): string => {
   return snapshot?.error || upstreamBalanceLabel(account)
 }
 
+const canRefreshUpstreamBalance = (account: AccountListItem): boolean =>
+  account.type === 'apikey' || account.type === 'upstream'
+
+function keepNewerUpstreamBalance<T extends Account>(current: Account | undefined, incoming: T): T {
+  const balance = current?.extra?.upstream_account_balance
+  if (!balance) return incoming
+
+  const incomingBalance = incoming.extra?.upstream_account_balance
+  // A newer account update may have deliberately cleared the snapshot after a credentials change.
+  const incomingTimestamp = incomingBalance?.fetched_at ?? incoming.updated_at
+  if (!(Date.parse(balance.fetched_at) > Date.parse(incomingTimestamp))) return incoming
+  return { ...incoming, extra: { ...incoming.extra, upstream_account_balance: balance } }
+}
+
+const applyUpstreamBalanceItems = (items: UpstreamAccountBalanceItem[]) => {
+  const snapshots = new Map(items.map(item => [item.account_id, item.snapshot]))
+  let changed = false
+  const nextAccounts = accounts.value.map(account => {
+    const snapshot = snapshots.get(account.id)
+    const current = account.extra?.upstream_account_balance
+    if (!snapshot || (current && Date.parse(current.fetched_at) > Date.parse(snapshot.fetched_at)) ||
+      JSON.stringify(current) === JSON.stringify(snapshot)) return account
+    changed = true
+    const next = {
+      ...account,
+      extra: { ...(account.extra ?? {}), upstream_account_balance: snapshot }
+    }
+    syncAccountRefs(next)
+    return next
+  })
+  if (changed) {
+    accounts.value = nextAccounts
+    upstreamBillingNow.value = Date.now()
+  }
+}
+
+const refreshUpstreamAccountBalance = async (account: AccountListItem) => {
+  if (!canRefreshUpstreamBalance(account) || upstreamBalanceRowRequests.has(account.id)) return
+  const controller = new AbortController()
+  upstreamBalanceRowRequests.set(account.id, controller)
+  // An in-flight batch can still return an earlier snapshot for this row.
+  if (upstreamBalanceRefreshing.value) upstreamBalanceBatchSkipIDs.add(account.id)
+  try {
+    const { items } = await adminAPI.accounts.refreshUpstreamAccountBalances([account.id], true, { signal: controller.signal })
+    if (controller.signal.aborted || !accounts.value.some(row => row.id === account.id)) return
+    const item = items.find(entry => entry.account_id === account.id)
+    if (item?.snapshot) applyUpstreamBalanceItems([item])
+    if (item?.snapshot?.status !== 'ok') {
+      appStore.showError(item?.error || item?.snapshot?.error || t('admin.accounts.upstreamBalance.failed'))
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      appStore.showError(extractApiErrorMessage(error, t('admin.accounts.upstreamBalance.failed')))
+    }
+  } finally {
+    upstreamBalanceRowRequests.delete(account.id)
+  }
+}
+
 const refreshUpstreamAccountBalances = async (force = false) => {
   if (hiddenColumns.has('upstream_balance') || accounts.value.length === 0) return
   if (upstreamBalanceRefreshing.value) {
@@ -1554,44 +1638,31 @@ const refreshUpstreamAccountBalances = async (force = false) => {
     return
   }
   const accountIDs = accounts.value
-    .filter(account => account.type === 'apikey' || account.type === 'upstream')
+    .filter(account => canRefreshUpstreamBalance(account) && !upstreamBalanceRowRequests.has(account.id))
     .map(account => account.id)
   if (accountIDs.length === 0) return
 
   const requestVersion = ++upstreamBalanceRequestVersion
   const requestContextKey = upstreamBalanceContextKey()
   const controller = new AbortController()
+  upstreamBalanceBatchSkipIDs = new Set()
   upstreamBalanceAbortController = controller
   upstreamBalanceRefreshing.value = true
   try {
-    const refreshedItems = [] as Awaited<ReturnType<typeof adminAPI.accounts.refreshUpstreamAccountBalances>>['items']
+    const refreshedItems: UpstreamAccountBalanceItem[] = []
     for (let index = 0; index < accountIDs.length; index += 50) {
-      const chunk = accountIDs.slice(index, index + 50)
+      const chunk = accountIDs.slice(index, index + 50).filter(id => !upstreamBalanceBatchSkipIDs.has(id))
+      if (chunk.length === 0) continue
       const result = await adminAPI.accounts.refreshUpstreamAccountBalances(chunk, force, { signal: controller.signal })
       refreshedItems.push(...result.items)
     }
+    if (controller.signal.aborted) return
     if (requestVersion !== upstreamBalanceRequestVersion || requestContextKey !== upstreamBalanceContextKey()) {
       upstreamBalanceRefreshPending = true
       return
     }
 
-    const snapshots = new Map(refreshedItems.map(item => [item.account_id, item.snapshot]))
-    let changed = false
-    const nextAccounts = accounts.value.map(account => {
-      const snapshot = snapshots.get(account.id)
-      if (!snapshot || JSON.stringify(account.extra?.upstream_account_balance) === JSON.stringify(snapshot)) return account
-      changed = true
-      const next = {
-        ...account,
-        extra: { ...(account.extra ?? {}), upstream_account_balance: snapshot }
-      }
-      syncAccountRefs(next)
-      return next
-    })
-    if (changed) {
-      accounts.value = nextAccounts
-      upstreamBillingNow.value = Date.now()
-    }
+    applyUpstreamBalanceItems(refreshedItems.filter(item => !upstreamBalanceBatchSkipIDs.has(item.account_id)))
   } catch (error) {
     const refreshError = error as { name?: string; code?: string }
     if (refreshError.name !== 'AbortError' && refreshError.name !== 'CanceledError' && refreshError.code !== 'ERR_CANCELED') {
@@ -1600,7 +1671,7 @@ const refreshUpstreamAccountBalances = async (force = false) => {
   } finally {
     if (upstreamBalanceAbortController === controller) upstreamBalanceAbortController = null
     upstreamBalanceRefreshing.value = false
-    if (upstreamBalanceRefreshPending) {
+    if (upstreamBalanceRefreshPending && !controller.signal.aborted) {
       upstreamBalanceRefreshPending = false
       setTimeout(() => { void refreshUpstreamAccountBalances() }, 0)
     }
@@ -1754,10 +1825,12 @@ const mergeAccountsIncrementally = (nextRows: Account[]) => {
       changed = true
       return nextRow
     }
-    if (shouldReplaceAutoRefreshRow(currentRow, nextRow)) {
+    if (shouldReplaceAutoRefreshRow(currentRow, nextRow) ||
+      currentRow.extra?.upstream_account_balance?.fetched_at !== nextRow.extra?.upstream_account_balance?.fetched_at) {
+      const mergedRow = keepNewerUpstreamBalance(currentRow, nextRow)
       changed = true
-      syncAccountRefs(nextRow)
-      return nextRow
+      syncAccountRefs(mergedRow)
+      return mergedRow
     }
     return currentRow
   })
@@ -2941,6 +3014,7 @@ onUnmounted(() => {
   upstreamBillingRateAbortController?.abort()
   upstreamBalanceRequestVersion++
   upstreamBalanceAbortController?.abort()
+  for (const controller of upstreamBalanceRowRequests.values()) controller.abort()
   if (usageBatchFlushTimer !== null) {
     clearTimeout(usageBatchFlushTimer)
     usageBatchFlushTimer = null

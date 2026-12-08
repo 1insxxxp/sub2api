@@ -24,6 +24,9 @@ func TestUpstreamAccountBalanceQueriesNewAPIWalletWithPersonalToken(t *testing.T
 		want                                       float64
 	}{
 		{"USD", `{"success":true,"data":{"quota":41027157,"used_quota":99}}`, `{"success":true,"data":{"quota_per_unit":500000,"quota_display_type":"USD"}}`, "USD", "", 200, 82.054314},
+		{"CNY", `{"success":true,"data":{"quota":10204699}}`, `{"success":true,"data":{"quota_per_unit":500000,"quota_display_type":"CNY","usd_exchange_rate":7,"price":5}}`, "CNY", "", 200, 142.865786},
+		{"CNY without exchange rate", `{"success":true,"data":{"quota":10204699}}`, `{"success":true,"data":{"quota_per_unit":500000,"quota_display_type":"CNY","price":5}}`, "quota_units", "", 200, 10204699},
+		{"CNY without quota per unit", `{"success":true,"data":{"quota":10204699}}`, `{"success":true,"data":{"quota_display_type":"CNY","usd_exchange_rate":7}}`, "quota_units", "", 200, 10204699},
 		{"zero without conversion", `{"success":true,"data":{"quota":0}}`, `{}`, "quota_units", "", 200, 0},
 		{"missing permission", `{"success":false,"code":"ACCESS_TOKEN_SCOPE_DENIED","message":"private-detail"}`, ``, "", "钱包访问令牌缺少 profile:read 权限", 403, 0},
 		{"missing wallet quota", `{"success":true,"data":{"used_quota":99}}`, ``, "", "上游未提供可验证的钱包余额", 200, 0},
