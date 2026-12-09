@@ -91,6 +91,19 @@ export interface AccountUpstreamBillingRatesWithEtagResult {
   data: UpstreamBillingRatesResponse | null
 }
 
+export interface WalletTokenFillPreview {
+  account_id: number
+  base_url: string
+  matched_count: number
+  blank_count: number
+  existing_count: number
+}
+
+export interface WalletTokenFillResult {
+  updated_count: number
+  skipped_count: number
+}
+
 export async function getUpstreamBillingRatesWithEtag(
   page: number = 1,
   pageSize: number = 20,
@@ -198,6 +211,16 @@ export async function listWithEtag(
  */
 export async function getById(id: number): Promise<Account> {
   const { data } = await apiClient.get<Account>(`/admin/accounts/${id}`)
+  return data
+}
+
+export async function previewWalletTokenFill(id: number): Promise<WalletTokenFillPreview> {
+  const { data } = await apiClient.get<WalletTokenFillPreview>(`/admin/accounts/${id}/wallet-token-fill/preview`)
+  return data
+}
+
+export async function fillWalletAccessToken(id: number, token: string): Promise<WalletTokenFillResult> {
+  const { data } = await apiClient.post<WalletTokenFillResult>(`/admin/accounts/${id}/wallet-token-fill`, { token })
   return data
 }
 
@@ -1211,6 +1234,8 @@ export const accountsAPI = {
   getUpstreamBillingRatesWithEtag,
   refreshUpstreamAccountBalances,
   getById,
+  previewWalletTokenFill,
+  fillWalletAccessToken,
   create,
   duplicate,
   update,

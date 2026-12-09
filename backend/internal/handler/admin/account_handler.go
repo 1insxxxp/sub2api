@@ -20,6 +20,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/antigravity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -29,6 +30,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/typesafe"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -133,6 +135,81 @@ func NewAccountHandler(
 		sessionLimitCache:       sessionLimitCache,
 		rpmCache:                rpmCache,
 		tokenCacheInvalidator:   tokenCacheInvalidator,
+	}
+}
+
+func (h *AccountHandler) PreviewWalletTokenFill(c *gin.Context) {
+	if !h.requireFullAdmin(c) {
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(c, http.StatusBadRequest, "账号参数无效")
+		return
+	}
+	fillService, ok := h.adminService.(service.WalletTokenFillAdminService)
+	if !ok {
+		response.Error(c, http.StatusServiceUnavailable, "钱包令牌批量填写暂不可用")
+		return
+	}
+	preview, err := fillService.PreviewWalletTokenFill(c.Request.Context(), id)
+	if err != nil {
+		h.walletTokenFillError(c, err)
+		return
+	}
+	response.Success(c, preview)
+}
+
+func (h *AccountHandler) FillWalletAccessToken(c *gin.Context) {
+	if !h.requireFullAdmin(c) {
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.Error(c, http.StatusBadRequest, "账号参数无效")
+		return
+	}
+	var req struct {
+		Token string `json:"token" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Token) == "" {
+		response.Error(c, http.StatusBadRequest, "钱包访问令牌不能为空")
+		return
+	}
+	fillService, ok := h.adminService.(service.WalletTokenFillAdminService)
+	if !ok {
+		response.Error(c, http.StatusServiceUnavailable, "钱包令牌批量填写暂不可用")
+		return
+	}
+	result, err := fillService.FillWalletAccessToken(c.Request.Context(), id, req.Token)
+	if err != nil {
+		h.walletTokenFillError(c, err)
+		return
+	}
+	response.Success(c, result)
+}
+
+func (h *AccountHandler) requireFullAdmin(c *gin.Context) bool {
+	role, ok := middleware.GetUserRoleFromContext(c)
+	if !ok || role != service.RoleAdmin {
+		response.Error(c, http.StatusForbidden, "仅完整管理员可执行此操作")
+		return false
+	}
+	if adminaccess.RestrictedFromContext(c.Request.Context()) != nil {
+		response.Error(c, http.StatusForbidden, "仅完整管理员可执行此操作")
+		return false
+	}
+	return true
+}
+
+func (h *AccountHandler) walletTokenFillError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, service.ErrWalletTokenFillInvalid):
+		response.Error(c, http.StatusBadRequest, "该账号不支持钱包令牌批量填写")
+	case errors.Is(err, service.ErrWalletTokenFillNotFound):
+		response.Error(c, http.StatusNotFound, "账号不存在或没有可匹配的上游地址")
+	default:
+		response.Error(c, http.StatusInternalServerError, "钱包令牌批量填写失败")
 	}
 }
 
