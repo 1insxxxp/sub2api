@@ -308,7 +308,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { listTrials, getTrial, reviewTrial } from '@/api/admin/trials'
@@ -373,31 +373,10 @@ let disposed = false
 let listController: AbortController | undefined
 let detailController: AbortController | undefined
 let reviewController: AbortController | undefined
-let pollTimer: ReturnType<typeof setTimeout> | undefined
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
 function current(controller: AbortController) {
   return !disposed && !controller.signal.aborted && actor === identity() && !forbidden.value
-}
-
-function stopPolling() {
-  clearTimeout(pollTimer)
-  pollTimer = undefined
-}
-
-function schedulePoll() {
-  stopPolling()
-  if (
-    !disposed &&
-    !forbidden.value &&
-    document.visibilityState !== 'hidden' &&
-    !reviewing.value &&
-    !invalidDates.value
-  ) {
-    pollTimer = setTimeout(() => {
-      void loadList()
-    }, 15000)
-  }
 }
 
 function accessDenied(error: unknown) {
@@ -421,7 +400,6 @@ function accessDenied(error: unknown) {
 }
 
 async function loadList() {
-  stopPolling()
   listController?.abort()
   if (disposed || forbidden.value || invalidDates.value) {
     loading.value = false
@@ -460,7 +438,6 @@ async function loadList() {
   } finally {
     if (current(controller)) {
       loading.value = false
-      schedulePoll()
     }
   }
 }
@@ -558,7 +535,6 @@ async function submitReview() {
   reviewController = controller
   reviewing.value = true
   reviewError.value = false
-  stopPolling()
   try {
     const data = await reviewTrial(id, body, controller.signal)
     if (!current(controller)) {
@@ -583,7 +559,6 @@ async function submitReview() {
   } finally {
     if (current(controller)) {
       reviewing.value = false
-      schedulePoll()
     }
   }
 }
@@ -615,15 +590,7 @@ function peerStatus(value: string) {
   )
 }
 
-function visibilityChanged() {
-  stopPolling()
-  if (document.visibilityState !== 'hidden' && !reviewing.value) {
-    void loadList()
-  }
-}
-
 function cancelRequests() {
-  stopPolling()
   clearTimeout(searchTimer)
   listController?.abort()
   detailController?.abort()
@@ -640,12 +607,9 @@ watch(identity, () => {
   emit('access-denied')
 })
 
-onMounted(() => document.addEventListener('visibilitychange', visibilityChanged))
-
 onBeforeUnmount(() => {
   disposed = true
   cancelRequests()
-  document.removeEventListener('visibilitychange', visibilityChanged)
 })
 
 void loadList()

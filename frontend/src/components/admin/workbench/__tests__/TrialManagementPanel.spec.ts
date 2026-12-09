@@ -165,15 +165,16 @@ describe('trial review panel', () => {
     confirm.click(); await flushPromises()
     expect(reviewTrial).toHaveBeenCalledWith(9, { decision: 'reject', reason: '已经领取过试吃' }, expect.anything())
   })
-  it('stops polling while hidden and after unmount', async () => {
+  it('does not poll or reload when the page returns to the foreground', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const view = render(); await flushPromises()
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(listTrials).toHaveBeenCalledTimes(1)
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }); document.dispatchEvent(new Event('visibilitychange'))
-    await vi.advanceTimersByTimeAsync(60000); expect(listTrials).toHaveBeenCalledTimes(1)
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' }); document.dispatchEvent(new Event('visibilitychange')); await flushPromises()
-    expect(listTrials).toHaveBeenCalledTimes(2)
+    expect(listTrials).toHaveBeenCalledTimes(1)
     view.unmount(); views.pop(); await vi.advanceTimersByTimeAsync(60000)
-    expect(listTrials).toHaveBeenCalledTimes(2)
+    expect(listTrials).toHaveBeenCalledTimes(1)
   })
   it('filters by identity, status and dates and discards an older response', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
