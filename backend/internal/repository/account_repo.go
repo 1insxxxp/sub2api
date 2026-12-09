@@ -1002,6 +1002,114 @@ func (r *accountRepository) UpdateCredentials(ctx context.Context, id int64, cre
 	return nil
 }
 
+type walletTokenCandidate struct {
+	ID      int64  `json:"id"`
+	BaseURL string `json:"base_url"`
+	Blank   bool   `json:"-"`
+}
+
+// Read only addresses and token presence, never existing credentials.
+func (r *accountRepository) walletTokenMatches(ctx context.Context, accountID int64) ([]walletTokenCandidate, walletTokenCandidate, string, error) {
+	rows, err := r.sql.QueryContext(ctx, `
+		SELECT id, COALESCE(credentials->>'base_url', ''),
+		       COALESCE(credentials->>'wallet_access_token', '') ~ '^[[:space:]]*$'
+		FROM accounts
+		WHERE deleted_at IS NULL AND type IN ('apikey', 'upstream')
+		ORDER BY id
+	`)
+	if err != nil {
+		return nil, walletTokenCandidate{}, "", err
+	}
+	defer rows.Close()
+	var candidates []walletTokenCandidate
+	var source walletTokenCandidate
+	for rows.Next() {
+		var candidate walletTokenCandidate
+		if err := rows.Scan(&candidate.ID, &candidate.BaseURL, &candidate.Blank); err != nil {
+			return nil, source, "", err
+		}
+		candidates = append(candidates, candidate)
+		if candidate.ID == accountID {
+			source = candidate
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, source, "", err
+	}
+	if source.ID == 0 {
+		return nil, source, "", service.ErrWalletTokenFillNotFound
+	}
+	normalized, err := service.NormalizeWalletTokenBaseURL(source.BaseURL)
+	if err != nil {
+		return nil, source, "", err
+	}
+	matches := make([]walletTokenCandidate, 0)
+	for _, candidate := range candidates {
+		if normalizedURL, err := service.NormalizeWalletTokenBaseURL(candidate.BaseURL); err == nil && normalizedURL == normalized {
+			matches = append(matches, candidate)
+		}
+	}
+	return matches, source, normalized, nil
+}
+
+func (r *accountRepository) PreviewWalletTokenFill(ctx context.Context, accountID int64) (*service.WalletTokenFillPreview, error) {
+	matches, _, normalized, err := r.walletTokenMatches(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	preview := &service.WalletTokenFillPreview{
+		AccountID:    accountID,
+		BaseURL:      service.DisplayWalletTokenBaseURL(normalized),
+		MatchedCount: int64(len(matches)),
+	}
+	for _, candidate := range matches {
+		if candidate.Blank {
+			preview.BlankCount++
+		}
+	}
+	preview.ExistingCount = preview.MatchedCount - preview.BlankCount
+	return preview, nil
+}
+
+func (r *accountRepository) FillWalletAccessTokenByBaseURL(ctx context.Context, accountID int64, token string) (*service.WalletTokenFillResult, error) {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return nil, service.ErrWalletTokenFillInvalid
+	}
+	matches, source, _, err := r.walletTokenMatches(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	encoded, err := json.Marshal(matches)
+	if err != nil {
+		return nil, err
+	}
+	// Recheck current address and emptiness under the UPDATE row lock. Concurrent
+	// edits and concurrent fills must not overwrite a credential or change target.
+	result, err := r.sql.ExecContext(ctx, `
+		UPDATE accounts AS a
+		SET credentials = jsonb_set(COALESCE(a.credentials, '{}'::jsonb), '{wallet_access_token}', to_jsonb($2::text), true),
+		    updated_at = NOW()
+		FROM jsonb_to_recordset($1::jsonb) AS target(id bigint, base_url text)
+		WHERE a.id = target.id AND a.deleted_at IS NULL
+		  AND a.type IN ('apikey', 'upstream')
+		  AND a.credentials->>'base_url' = target.base_url
+		  AND COALESCE(a.credentials->>'wallet_access_token', '') ~ '^[[:space:]]*$'
+		  AND EXISTS (
+		      SELECT 1 FROM accounts AS source WHERE source.id = $3 AND source.deleted_at IS NULL
+		        AND source.type IN ('apikey', 'upstream') AND source.credentials->>'base_url' = $4
+		  )
+	`, string(encoded), token, accountID, source.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return nil, err
+	}
+	return &service.WalletTokenFillResult{UpdatedCount: updated, SkippedCount: int64(len(matches)) - updated}, nil
+}
+
 func (r *accountRepository) Delete(ctx context.Context, id int64) error {
 	if scoped := r.accountTransactionScope(ctx); scoped != r {
 		return scoped.Delete(ctx, id)

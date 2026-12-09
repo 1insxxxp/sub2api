@@ -15,6 +15,20 @@ describe('acceptance entry permissions', () => {
     expect(wrapper.emitted('acceptance')).toEqual([[account]])
     expect(wrapper.text()).toContain('admin.accounts.testConnection')
   })
+  it('shows wallet token fill only for eligible accounts and enabled administrators', async () => {
+    const account = { id: 8, platform: 'openai', type: 'upstream' } as Account
+    const wrapper = mount(AccountActionMenu, {
+      props: { show: true, account, anchorRect: new DOMRect(), canFillWalletToken: false },
+      global: { stubs: { teleport: true, Icon: true } }
+    })
+    expect(wrapper.find('[data-testid="wallet-token-fill"]').exists()).toBe(false)
+    await wrapper.setProps({ canFillWalletToken: true })
+    await wrapper.get('[data-testid="wallet-token-fill"]').trigger('click')
+    expect(wrapper.emitted('wallet-token-fill')).toEqual([[account]])
+
+    await wrapper.setProps({ account: { ...account, type: 'oauth' } as Account })
+    expect(wrapper.find('[data-testid="wallet-token-fill"]').exists()).toBe(false)
+  })
   it('only offers batch acceptance to full admins with selected accounts', async () => {
     const wrapper = mount(AccountBulkActionsBar, { props: { selectedIds: [], totalResults: 2, selectingAll: false, allResultsSelected: false, canAccept: true } })
     expect(wrapper.find('[data-testid="bulk-acceptance"]').exists()).toBe(false)

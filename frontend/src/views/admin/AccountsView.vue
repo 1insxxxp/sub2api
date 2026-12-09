@@ -576,9 +576,16 @@
     <AccountStatsModal v-if="showStats" :show="showStats" :account="statsAcc" @close="closeStatsModal" />
     <ScheduledTestsPanel v-if="showSchedulePanel" :show="showSchedulePanel" :account-id="scheduleAcc?.id ?? null" :model-options="scheduleModelOptions" @close="closeSchedulePanel" />
     <AccountAcceptanceDialog v-if="acceptanceAccountIds.length && authStore.isAdmin" :show="showAcceptance" :account-ids="acceptanceAccountIds" @close="showAcceptance = false" />
-    <AccountActionMenu :can-accept="authStore.isAdmin" @acceptance="openAccountAcceptance" :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
+    <AccountActionMenu :can-accept="authStore.isAdmin" :can-fill-wallet-token="authStore.isAdmin" @acceptance="openAccountAcceptance" @wallet-token-fill="openWalletTokenFill" :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
     <SyncFromCrsModal v-if="showSync" :show="showSync" @close="showSync = false" @synced="reload" />
     <ImportDataModal v-if="showImportData" :show="showImportData" @close="showImportData = false" @imported="handleDataImported" />
+    <WalletTokenFillDialog
+      v-if="showWalletTokenFill && authStore.isAdmin"
+      :show="showWalletTokenFill"
+      :account-id="walletTokenFillAccountId"
+      @close="showWalletTokenFill = false"
+      @completed="reload"
+    />
     <BulkEditAccountModal
       v-if="showBulkEdit"
       :show="showBulkEdit"
@@ -658,6 +665,7 @@ const BulkEditAccountModal = lazyAsyncComponent(() => import('@/components/accou
 const SyncFromCrsModal = lazyAsyncComponent(() => import('@/components/account/SyncFromCrsModal.vue'))
 const TempUnschedStatusModal = lazyAsyncComponent(() => import('@/components/account/TempUnschedStatusModal.vue'))
 const ImportDataModal = lazyAsyncComponent(() => import('@/components/admin/account/ImportDataModal.vue'))
+const WalletTokenFillDialog = lazyAsyncComponent(() => import('@/components/admin/account/WalletTokenFillDialog.vue'))
 const ReAuthAccountModal = lazyAsyncComponent(() => import('@/components/admin/account/ReAuthAccountModal.vue'))
 const AccountAcceptanceDialog = lazyAsyncComponent(() => import('@/components/admin/account/AccountAcceptanceDialog.vue'))
 const AccountTestModal = lazyAsyncComponent(() => import('@/components/admin/account/AccountTestModal.vue'))
@@ -731,6 +739,8 @@ const showCreate = ref(false)
 const showEdit = ref(false)
 const showSync = ref(false)
 const showImportData = ref(false)
+const showWalletTokenFill = ref(false)
+const walletTokenFillAccountId = ref<number | null>(null)
 const showExportDataDialog = ref(false)
 const includeProxyOnExport = ref(true)
 const showBulkEdit = ref(false)
@@ -2540,6 +2550,11 @@ const handleBulkUpdated = () => {
   reload()
 }
 const handleDataImported = () => { showImportData.value = false; reload() }
+const openWalletTokenFill = (account: Account) => {
+  if (!authStore.isAdmin || !['apikey', 'upstream'].includes(account.type)) return
+  walletTokenFillAccountId.value = account.id
+  showWalletTokenFill.value = true
+}
 const ACCOUNT_UNGROUPED_GROUP_QUERY_VALUE = 'ungrouped'
 const ACCOUNT_PRIVACY_MODE_UNSET_QUERY_VALUE = '__unset__'
 const buildAccountQueryFilters = () => ({

@@ -193,6 +193,10 @@ func TestOllamaCloudUsageSessionRouteOmitsAuditBody(t *testing.T) {
 	require.NotContains(t, logs[0].RequestBody, "audit-canary")
 }
 
+func TestWalletTokenFillRouteOmitsAuditBody(t *testing.T) {
+	require.Contains(t, auditBodyOmittedRoutes, "POST /api/v1/admin/accounts/:id/wallet-token-fill")
+}
+
 // MCP OAuth 是机器凭证：只读工具同样可以批量读取邮箱等数据，必须全部入审计并带上 grant。
 func TestAuditRecordsEveryMCPOAuthReadWithGrant(t *testing.T) {
 	gin.SetMode(gin.TestMode)

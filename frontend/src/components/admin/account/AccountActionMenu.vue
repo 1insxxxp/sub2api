@@ -19,6 +19,10 @@
               <Icon name="shield" size="sm" class="text-primary-500" />
               {{ t('admin.accounts.acceptance.title') }}
             </button>
+            <button v-if="canFillWalletToken && supportsWalletTokenFill" data-testid="wallet-token-fill" @click="$emit('wallet-token-fill', account); $emit('close')" class="admin-action-menu-item">
+              <Icon name="key" size="sm" class="text-amber-500" />
+              {{ t('admin.accounts.walletTokenFill.title') }}
+            </button>
             <button @click="$emit('stats', account); $emit('close')" class="admin-action-menu-item">
               <Icon name="chart" size="sm" class="text-indigo-500" />
               {{ t('admin.accounts.viewStats') }}
@@ -75,8 +79,8 @@ import { useVisibleViewport } from '@/composables/useVisibleViewport'
 import type { Account } from '@/types'
 import { supportsAccountQuota } from '@/utils/accountQuota'
 
-const props = defineProps<{ show: boolean; account: Account | null; anchorRect: DOMRect | null; canAccept?: boolean }>()
-const emit = defineEmits(['close', 'acceptance', 'test', 'stats', 'schedule', 'duplicate', 'reauth', 'refresh-token', 'recover-state', 'reset-quota', 'set-privacy', 'create-spark-shadow'])
+const props = defineProps<{ show: boolean; account: Account | null; anchorRect: DOMRect | null; canAccept?: boolean; canFillWalletToken?: boolean }>()
+const emit = defineEmits(['close', 'acceptance', 'wallet-token-fill', 'test', 'stats', 'schedule', 'duplicate', 'reauth', 'refresh-token', 'recover-state', 'reset-quota', 'set-privacy', 'create-spark-shadow'])
 const { t } = useI18n()
 const menuRef = ref<HTMLElement | null>(null)
 const viewport = useVisibleViewport()
@@ -117,6 +121,7 @@ const canDuplicate = computed(() => {
   if (!props.account || props.account.parent_account_id != null) return false
   return ['apikey', 'upstream', 'bedrock', 'service_account'].includes(props.account.type)
 })
+const supportsWalletTokenFill = computed(() => ['apikey', 'upstream'].includes(props.account?.type ?? ''))
 const isRateLimited = computed(() => {
   if (props.account?.rate_limit_reset_at && new Date(props.account.rate_limit_reset_at) > new Date()) {
     return true
