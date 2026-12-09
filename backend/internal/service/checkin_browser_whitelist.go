@@ -50,6 +50,12 @@ func (s *CheckinService) SetBrowserWhitelist(ctx context.Context, email string, 
 		return err
 	}
 	if client.Driver().Dialect() == "postgres" {
+		if _, err = client.ExecContext(ctx, `SELECT pg_advisory_xact_lock_shared(hashtextextended('checkin-identity-config',0))`); err != nil {
+			return err
+		}
+		if _, err = client.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('onsite-trial-eligibility',0))`); err != nil {
+			return err
+		}
 		if err = lockStrictCheckinRisk(ctx, client, userID, "", s.now()); err != nil {
 			return err
 		}
@@ -66,9 +72,24 @@ func (s *CheckinService) SetBrowserWhitelist(ctx context.Context, email string, 
 	action := "whitelist_remove"
 	var result sql.Result
 	if enabled {
+		if client.Driver().Dialect() == "postgres" {
+			_, err = client.ExecContext(ctx, `INSERT INTO trial_independent_pairs(user_id,peer_id)
+ SELECT DISTINCT LEAST(a.user_id,(p->>'user_id')::bigint),GREATEST(a.user_id,(p->>'user_id')::bigint)
+ FROM onsite_trial_applications a CROSS JOIN LATERAL jsonb_array_elements(a.related_accounts) p
+ JOIN users u ON u.id=(p->>'user_id')::bigint
+ WHERE a.user_id=$1 AND a.user_id<>u.id ON CONFLICT DO NOTHING`, userID)
+			if err != nil {
+				return err
+			}
+		}
 		action = "whitelist_add"
 		result, err = client.ExecContext(ctx, `INSERT INTO checkin_browser_whitelist (user_id,created_by,reason) VALUES ($1,$2,$3) ON CONFLICT (user_id) DO NOTHING`, userID, actorID, reason)
 	} else {
+		if client.Driver().Dialect() == "postgres" {
+			if _, err = client.ExecContext(ctx, `DELETE FROM trial_independent_pairs WHERE user_id=$1 OR peer_id=$1`, userID); err != nil {
+				return err
+			}
+		}
 		result, err = client.ExecContext(ctx, `DELETE FROM checkin_browser_whitelist WHERE user_id=$1`, userID)
 	}
 	if err != nil {

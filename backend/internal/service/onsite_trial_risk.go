@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"sort"
 	"strconv"
@@ -34,7 +33,7 @@ type onsiteTrialRiskEvidence struct {
 // lockOnsiteTrialRisk must run before the caller locks the user's wallet. Keep
 // the same transaction open through assessment and application/grant persistence.
 // READ COMMITTED makes peers committed while waiting for these locks visible.
-func lockOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time) (onsiteTrialRiskEvidence, error) {
+func lockOnsiteTrialRisk(ctx context.Context, tx TrialSQLExecutor, userID int64, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time) (onsiteTrialRiskEvidence, error) {
 	var evidence onsiteTrialRiskEvidence
 	if tx == nil || userID <= 0 || cfg.AssociationThreshold < 1 || cfg.AssociationThreshold > 100 {
 		return evidence, errors.New("invalid onsite trial risk lock request")
@@ -44,7 +43,12 @@ func lockOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browser 
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock_shared(hashtextextended('checkin-identity-config',0))`); err != nil {
 		return evidence, err
 	}
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT group_id FROM checkin_identity_members WHERE user_id=$1),0)`, userID).Scan(&evidence.identityGroup); err != nil {
+	// Trial claims are low volume. A transaction-wide guard also covers legacy
+	// accounts whose registration evidence has aged out of check-in windows.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('onsite-trial-eligibility',0))`); err != nil {
+		return evidence, err
+	}
+	if err := trialQueryRow(ctx, tx, `SELECT COALESCE((SELECT group_id FROM checkin_identity_members WHERE user_id=$1),0)`, []any{userID}, &evidence.identityGroup); err != nil {
 		return onsiteTrialRiskEvidence{}, err
 	}
 	if evidence.identityGroup != 0 {
@@ -73,13 +77,13 @@ func lockOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browser 
 // 90-day account evidence and 30-day indexed usage evidence windows. Application
 // snapshots persist the request evidence that may precede any login/check-in event.
 var onsiteTrialRiskPeersSQL = `WITH trial_records AS (
- SELECT user_id,status,granted_at FROM onsite_trial_applications WHERE status IN ('pending','granted')
- UNION ALL SELECT user_id,'granted',granted_at FROM support_trial_grants
- UNION ALL SELECT used_by,'granted',COALESCE(used_at,created_at) FROM redeem_codes
+ SELECT user_id,status,granted_at,COALESCE(granted_at,created_at) activity_at FROM onsite_trial_applications WHERE status IN ('pending','granted')
+ UNION ALL SELECT user_id,'granted',granted_at,granted_at FROM support_trial_grants
+ UNION ALL SELECT used_by,'granted',COALESCE(used_at,created_at),COALESCE(used_at,created_at) FROM redeem_codes
  WHERE type='admin_balance' AND status='used' AND value=15 AND used_by IS NOT NULL
 ), trial_peers AS (
  SELECT user_id,CASE WHEN bool_or(status='granted') THEN 'granted' ELSE 'pending' END trial_status,
- MIN(granted_at) FILTER (WHERE status='granted') granted_at
+ MIN(granted_at) FILTER (WHERE status='granted') granted_at,MAX(activity_at) activity_at
  FROM trial_records WHERE user_id<>$1 GROUP BY user_id
 ), eligible AS (
  SELECT u.id FROM users u JOIN trial_peers p ON p.user_id=u.id WHERE u.deleted_at IS NULL
@@ -95,18 +99,44 @@ var onsiteTrialRiskPeersSQL = `WITH trial_records AS (
  OR (kind='browser' AND value=ANY($7::text[]))
  OR (kind='ip' AND host(account_risk_public_ip(value))=ANY($8::text[]))
  UNION ALL SELECT user_id,'browser_reuse' FROM trial_signals WHERE kind='browser' AND value=$4 AND $4<>''
- UNION ALL SELECT user_id,'browser_reuse' FROM checkin_browser_claims
- WHERE browser_hash=$4 AND $4<>'' AND checkin_date=$5 AND user_id<>$1
+ UNION ALL SELECT c.user_id,'browser_reuse' FROM checkin_browser_claims c
+ JOIN eligible e ON e.id=c.user_id
+ WHERE c.browser_hash=$4 AND $4<>'' AND c.checkin_date=$5 AND c.user_id<>$1
  UNION ALL SELECT m.user_id,'confirmed_identity' FROM checkin_identity_members m
  JOIN eligible e ON e.id=m.user_id WHERE m.group_id=$6 AND $6<>0
+ UNION ALL SELECT peer.id,'registration_ip_24h' FROM users mine
+ JOIN users peer ON peer.deleted_at IS NULL AND account_risk_public_ip(peer.registration_ip)=account_risk_public_ip(mine.registration_ip)
+ JOIN trial_peers p ON p.user_id=peer.id
+ WHERE mine.id=$1 AND p.activity_at>$9::timestamptz-INTERVAL '24 hours' AND p.activity_at<=$9
+ UNION ALL SELECT peer.id,'registration_burst' FROM users mine
+ JOIN users peer ON peer.deleted_at IS NULL AND account_risk_public_ip(peer.registration_ip)=account_risk_public_ip(mine.registration_ip)
+ WHERE mine.id=$1 AND mine.created_at>$9::timestamptz-INTERVAL '30 minutes'
+ AND peer.created_at>$9::timestamptz-INTERVAL '30 minutes' AND peer.created_at<=$9
+ AND (SELECT count(*) FROM users batch WHERE batch.deleted_at IS NULL
+ AND account_risk_public_ip(batch.registration_ip)=account_risk_public_ip(mine.registration_ip)
+ AND batch.created_at>$9::timestamptz-INTERVAL '30 minutes' AND batch.created_at<=$9)>=3
+ UNION ALL SELECT peer.id,CASE WHEN
+ (abs(EXTRACT(EPOCH FROM (mine.created_at-peer.created_at)))<=1800
+ OR EXISTS(SELECT 1 FROM user_affiliates a WHERE (a.user_id=mine.id AND a.inviter_id=peer.id) OR (a.user_id=peer.id AND a.inviter_id=mine.id))
+ OR EXISTS(SELECT 1 FROM user_affiliates a JOIN user_affiliates b ON a.inviter_id=b.inviter_id
+ WHERE a.user_id=mine.id AND b.user_id=peer.id AND a.inviter_id<>a.user_id AND b.inviter_id<>b.user_id))
+ THEN 'usage_ip_association' ELSE 'usage_ip_shared' END FROM users mine
+ JOIN users peer ON peer.id<>mine.id
+ WHERE mine.id=$1 AND EXISTS(SELECT 1 FROM account_risk_usage_ips a JOIN account_risk_usage_ips b
+ ON account_risk_public_ip(a.ip_address)=account_risk_public_ip(b.ip_address)
+ WHERE a.user_id=mine.id AND b.user_id=peer.id
+ AND a.bucket>=date_trunc('hour',$9::timestamptz-INTERVAL '7 days') AND b.bucket>=date_trunc('hour',$9::timestamptz-INTERVAL '7 days')
+ AND a.last_seen_at>$9::timestamptz-INTERVAL '7 days' AND b.last_seen_at>$9::timestamptz-INTERVAL '7 days')
 )
 SELECT u.id,COALESCE(u.email,''),COALESCE(p.trial_status,''),p.granted_at,
  array_agg(DISTINCT m.kind ORDER BY m.kind)
 FROM matches m JOIN users u ON u.id=m.user_id AND u.deleted_at IS NULL
 LEFT JOIN trial_peers p ON p.user_id=u.id
+WHERE u.id<>$1 AND NOT EXISTS(SELECT 1 FROM trial_independent_pairs x
+ WHERE x.user_id=LEAST($1,u.id) AND x.peer_id=GREATEST($1,u.id))
 GROUP BY u.id,u.email,p.trial_status,p.granted_at ORDER BY u.id`
 
-func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time, evidence onsiteTrialRiskEvidence) ([]string, []OnsiteTrialRiskPeer, *RiskReviewEvidence, error) {
+func assessOnsiteTrialRisk(ctx context.Context, tx TrialSQLExecutor, userID int64, browser CheckinBrowser, cfg AccountRiskConfig, now time.Time, evidence onsiteTrialRiskEvidence) ([]string, []OnsiteTrialRiskPeer, *RiskReviewEvidence, error) {
 	if tx == nil || evidence.signals == nil || evidence.userID != userID || evidence.browserHash != browser.Hash ||
 		evidence.cookiePresent != browser.CookiePresent ||
 		evidence.requestIP != checkinPublicIP(browser.IP) || evidence.associationThreshold != cfg.AssociationThreshold ||
@@ -128,8 +158,8 @@ func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browse
 		snapshot.Rules = append(snapshot.Rules, RiskEvidenceRule{Code: "browser_missing", Items: missingBrowser})
 	}
 	var whitelisted, unresolvedReview bool
-	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM checkin_browser_whitelist WHERE user_id=$1),
- EXISTS(SELECT 1 FROM checkin_browser_reviews WHERE user_id=$1 AND status IN ('pending','rejected'))`, userID).Scan(&whitelisted, &unresolvedReview)
+	err := trialQueryRow(ctx, tx, `SELECT EXISTS(SELECT 1 FROM checkin_browser_whitelist WHERE user_id=$1),
+ EXISTS(SELECT 1 FROM checkin_browser_reviews WHERE user_id=$1 AND status IN ('pending','rejected'))`, []any{userID}, &whitelisted, &unresolvedReview)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -141,11 +171,7 @@ func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browse
 		}
 		snapshot.Rules = append(snapshot.Rules, rules...)
 	}
-	// Existing check-in whitelists also exempt confirmed identity groups. Missing
-	// browser evidence and unresolved check-in reviews independently require review.
-	if whitelisted {
-		return reasons, peers, snapshot, nil
-	}
+	// A global check-in exemption cannot exempt newly discovered trial peers.
 	values := make(map[string][]string, 2)
 	for _, kind := range []string{"browser", "ip"} {
 		values[kind] = make([]string, 0, len(evidence.signals[kind]))
@@ -157,7 +183,7 @@ func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browse
 	day := now.In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format(time.DateOnly)
 	rows, err := tx.QueryContext(ctx, onsiteTrialRiskPeersSQL, userID, now.AddDate(0, 0, -90),
 		now.AddDate(0, 0, -30).Truncate(time.Hour), evidence.browserHash, day, evidence.identityGroup,
-		pq.Array(values["browser"]), pq.Array(values["ip"]))
+		pq.Array(values["browser"]), pq.Array(values["ip"]), now)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -172,12 +198,23 @@ func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browse
 		}
 		peer.Reasons = onsiteTrialRiskPeerReasons(kinds, cfg)
 		if len(peer.Reasons) == 0 {
-			continue
+			sharedUsage := false
+			for _, kind := range kinds {
+				sharedUsage = sharedUsage || kind == "usage_ip_shared"
+			}
+			if !sharedUsage {
+				continue
+			}
 		}
 		for _, reason := range peer.Reasons {
 			if !seenReasons[reason] {
 				seenReasons[reason] = true
 				reasons = append(reasons, reason)
+			}
+		}
+		for _, kind := range kinds {
+			if kind == "usage_ip_shared" {
+				peer.Reasons = append(peer.Reasons, kind)
 			}
 		}
 		peers = append(peers, peer)
@@ -220,10 +257,18 @@ func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browse
 					rule.RelatedDate = day
 				}
 			default:
-				rule.IndicatorCount, rule.Threshold = signals.indicatorCount(), cfg.AssociationThreshold
+				rule.IndicatorCount, rule.Threshold = 1, 1
+				if reason == "usage_ip_shared" {
+					rule.IndicatorCount, rule.Threshold = 0, 0
+				}
 				rule.Items = riskAssociationItems(signals)
-				if len(signals["invitation"]) > 0 {
+				if len(signals["invitation"]) > 0 || reason == "usage_ip_association" {
 					rule.Items = append(rule.Items, details[peer.UserID].invitationItems(userID)...)
+				}
+				if extra, err := trialAbuseEvidenceItems(ctx, tx, userID, peer.UserID, reason, now); err != nil {
+					return nil, nil, nil, err
+				} else {
+					rule.Items = append(rule.Items, extra...)
 				}
 			}
 			snapshot.Rules = append(snapshot.Rules, rule)
@@ -232,7 +277,7 @@ func assessOnsiteTrialRisk(ctx context.Context, tx *sql.Tx, userID int64, browse
 	return reasons, peers, snapshot, nil
 }
 
-func onsiteTrialCheckinReviewEvidence(ctx context.Context, tx *sql.Tx, userID int64) ([]RiskEvidenceRule, error) {
+func onsiteTrialCheckinReviewEvidence(ctx context.Context, tx TrialSQLExecutor, userID int64) ([]RiskEvidenceRule, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT r.checkin_date,r.status,r.trigger_reason,COALESCE(r.related_user_id,0),r.risk_evidence
  FROM checkin_browser_reviews r WHERE r.user_id=$1 AND r.status IN ('pending','rejected')
  ORDER BY r.checkin_date,r.browser_hash`, userID)
@@ -290,7 +335,6 @@ func onsiteTrialRiskPeerSignals(kinds []string) checkinAssociationSignals {
 
 func onsiteTrialRiskPeerReasons(kinds []string, cfg AccountRiskConfig) []string {
 	matched := make(map[string]bool, len(kinds))
-	signals := onsiteTrialRiskPeerSignals(kinds)
 	for _, kind := range kinds {
 		if strings.HasPrefix(kind, "ip:") {
 			kind = "ip"
@@ -310,14 +354,10 @@ func onsiteTrialRiskPeerReasons(kinds []string, cfg AccountRiskConfig) []string 
 	if matched["browser_reuse"] {
 		reasons = append(reasons, "browser")
 	}
-	if signals.indicatorCount() >= cfg.AssociationThreshold {
-		classes := make([]string, 0, 3)
-		for _, kind := range []string{"browser", "ip", "invitation"} {
-			if matched[kind] {
-				classes = append(classes, kind)
-			}
+	for _, code := range []string{"registration_ip_24h", "registration_burst", "usage_ip_association"} {
+		if matched[code] {
+			reasons = append(reasons, code)
 		}
-		reasons = append(reasons, "association_"+strings.Join(classes, "_"))
 	}
 	return reasons
 }

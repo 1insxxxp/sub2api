@@ -32,6 +32,20 @@ function render(
 }
 
 describe('saved risk evidence details', () => {
+  it.each(['zh', 'en'] as const)('labels independent trial rules and their time evidence in %s', locale => {
+    const messages = locale === 'zh' ? onsiteSupport : onsiteSupportEn
+    const evidenceMessages = locale === 'zh' ? checkinRisk : checkinRiskEn
+    const codes = ['registration_ip_24h', 'registration_burst', 'usage_ip_association', 'usage_ip_shared'] as const
+    const kinds = ['registered_at', 'registration_ip', 'usage_ip', 'window_start', 'claimed_at'] as const
+    const view = render(snapshot(codes.map(code => ({
+      code, related_user_id: 42, related_email: '42@qq.com',
+      items: kinds.map(kind => ({ kind, value: kind.includes('ip') ? '8.8.8.8' : '2026-12-09T01:00:00Z' })),
+    }))), { locale, context: 'trial' })
+    for (const code of codes) expect(view.text()).toContain(messages.risk[code])
+    for (const kind of kinds) expect(view.text()).toContain(evidenceMessages.details.items[kind])
+    expect(view.text()).toContain('42@qq.com')
+    view.unmount()
+  })
   it('shows each IP, hash and invitation while keeping the saved indicator count', () => {
     const view = render(snapshot([{
       code: 'association_browser_ip_invitation',

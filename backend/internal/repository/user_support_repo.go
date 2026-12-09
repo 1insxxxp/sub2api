@@ -208,10 +208,9 @@ func (r *userSupportRepository) LookupAndGrant(ctx context.Context, actorID int6
 	}
 	account = strings.TrimSpace(account)
 	result := &service.UserSupportGrantResult{Trial: service.UserSupportTrial{Status: "already_received", Amount: service.UserSupportTrialAmount}}
-	// The wallet row serializes every support claim for this target, including
-	// calls by different operators, and composes with ordinary balance updates.
+	// Resolve identity first. Shared trial risk locks must precede wallet locks.
 	if id, parseErr := strconv.ParseInt(account, 10, 64); parseErr == nil && id > 0 {
-		err = tx.QueryRowContext(ctx, `SELECT id,email,balance FROM users WHERE id=$1 AND deleted_at IS NULL AND status='active' FOR UPDATE`, id).Scan(&result.User.ID, &result.User.Email, &result.User.Balance)
+		err = tx.QueryRowContext(ctx, `SELECT id,email,balance FROM users WHERE id=$1 AND deleted_at IS NULL AND status='active'`, id).Scan(&result.User.ID, &result.User.Email, &result.User.Balance)
 	} else {
 		// Share the registration/profile-update normalized-email lock so no
 		// matching identity can be inserted or renamed between disambiguation
@@ -225,7 +224,7 @@ func (r *userSupportRepository) LookupAndGrant(ctx context.Context, actorID int6
 		if err != nil {
 			return nil, err
 		}
-		err = tx.QueryRowContext(ctx, `SELECT id,email,balance FROM users WHERE id=$1 AND LOWER(TRIM(email))=$2 AND deleted_at IS NULL AND status='active' FOR UPDATE`, id, normalizeEmailLookupValue(account)).Scan(&result.User.ID, &result.User.Email, &result.User.Balance)
+		err = tx.QueryRowContext(ctx, `SELECT id,email,balance FROM users WHERE id=$1 AND LOWER(TRIM(email))=$2 AND deleted_at IS NULL AND status='active'`, id, normalizeEmailLookupValue(account)).Scan(&result.User.ID, &result.User.Email, &result.User.Balance)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, service.ErrUserSupportUserNotFound
@@ -233,7 +232,11 @@ func (r *userSupportRepository) LookupAndGrant(ctx context.Context, actorID int6
 	if err != nil {
 		return nil, err
 	}
-	// Check again after waiting for a wallet lock. A revoked caller must not be
+	claim, err := service.ClaimSupportTrialForOperator(ctx, tx, result.User.ID, actorID)
+	if err != nil {
+		return nil, err
+	}
+	// Check again after waiting for trial locks. A revoked caller must not be
 	// allowed to credit based on a stale service-layer or pre-lock decision.
 	if err = tx.QueryRowContext(ctx, supportAccessSQL, actorID).Scan(&allowed); err != nil {
 		return nil, err
@@ -241,13 +244,25 @@ func (r *userSupportRepository) LookupAndGrant(ctx context.Context, actorID int6
 	if !allowed {
 		return nil, service.ErrUserSupportForbidden
 	}
-	trial, balance, err := service.GrantSupportTrial(ctx, tx, result.User.ID, actorID, service.UserSupportTrialAmount)
-	if err != nil {
+	if err = tx.QueryRowContext(ctx, `SELECT id,email,balance FROM users WHERE id=$1 AND deleted_at IS NULL AND status='active'`, result.User.ID).Scan(&result.User.ID, &result.User.Email, &result.User.Balance); err != nil {
 		return nil, err
 	}
-	result.Trial = *trial
-	result.User.Balance = balance
+	if !strings.Contains(account, "@") || normalizeEmailLookupValue(result.User.Email) == normalizeEmailLookupValue(account) {
+		result.Trial.Amount = claim.Application.Amount
+		result.Trial.Legacy = claim.Application.Legacy
+		if claim.Application.GrantedAt != nil {
+			result.Trial.GrantedAt = *claim.Application.GrantedAt
+		}
+	} else {
+		return nil, service.ErrUserSupportUserNotFound
+	}
+	if claim.GrantedNow {
+		result.Trial.Status = "granted"
+	}
 	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	if err := service.TrialClaimStatusError(claim.Application.Status); err != nil {
 		return nil, err
 	}
 	return result, nil

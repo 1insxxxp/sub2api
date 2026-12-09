@@ -33,14 +33,15 @@ func TestStrictCheckinRisk(t *testing.T) {
 	t.Cleanup(func() { _, _ = db.Exec("DROP SCHEMA " + schema + " CASCADE") })
 	_, err = db.Exec("SET search_path TO " + schema)
 	require.NoError(t, err)
-	_, err = db.Exec(`CREATE TABLE users (id BIGINT PRIMARY KEY,email TEXT,registration_ip TEXT,deleted_at TIMESTAMPTZ);
+	_, err = db.Exec(`CREATE TABLE users (id BIGINT PRIMARY KEY,email TEXT,registration_ip TEXT,created_at TIMESTAMPTZ DEFAULT NOW(),deleted_at TIMESTAMPTZ);
 	CREATE TABLE user_affiliates (user_id BIGINT PRIMARY KEY,inviter_id BIGINT);
 	CREATE TABLE user_checkins (user_id BIGINT,checkin_date TEXT);
+	CREATE TABLE onsite_trial_applications(user_id BIGINT,related_accounts JSONB DEFAULT '[]',updated_at TIMESTAMPTZ DEFAULT NOW());
 	INSERT INTO users VALUES (1,'inviter@example.org','::ffff:8.8.8.8',NULL),(2,'invitee@example.org','8.8.8.8',NULL),
 	(3,'first@example.org','',NULL),(4,'second@example.org','',NULL);
 	INSERT INTO user_affiliates VALUES (2,1);`)
 	require.NoError(t, err)
-	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql", "291_checkin_review_evidence.sql"} {
+	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql", "281_account_risk_public_ip_safe_parse.sql", "291_checkin_review_evidence.sql", "294_trial_independent_pairs.sql"} {
 		data, err := os.ReadFile("../../migrations/" + file)
 		require.NoError(t, err)
 		_, err = db.Exec(string(data))

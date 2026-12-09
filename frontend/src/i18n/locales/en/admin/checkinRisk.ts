@@ -110,6 +110,11 @@ export default {
       rejected: 'Trial rejected',
     },
     items: {
+      registered_at: 'Registration time',
+      registration_ip: 'Shared registration IP',
+      usage_ip: 'Shared usage IP',
+      window_start: 'Window start',
+      claimed_at: 'Trial application or grant time',
       ip: 'Shared IP',
       browser: 'Browser fingerprint hash',
       invited_by: 'Related account invited the current user',

@@ -19,7 +19,9 @@ import (
 
 func supportUser(t *testing.T, role string, balance float64) *service.User {
 	t.Helper()
-	u := mustCreateUser(t, testEntClient(t), &service.User{Email: "support-" + uuid.NewString() + "@example.com", PasswordHash: "hash", Role: role, Balance: balance, Status: service.StatusActive})
+	u := mustCreateUser(t, testEntClient(t), &service.User{Email: strconv.FormatInt(time.Now().UnixNano(), 10) + "@qq.com", PasswordHash: "hash", Role: role, Balance: balance, Status: service.StatusActive})
+	_, err := integrationDB.Exec(`INSERT INTO account_risk_events(user_id,event_type,browser_hash) VALUES($1,'login',$2)`, u.ID, uuid.NewString())
+	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, _ = integrationDB.Exec("DELETE FROM support_trial_grants WHERE user_id=$1 OR operator_id=$1", u.ID)
 		_, _ = integrationDB.Exec("DELETE FROM user_support_access WHERE user_id=$1 OR updated_by=$1", u.ID)
@@ -81,6 +83,26 @@ func TestUserSupportGrantConcurrentAndDurable(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "already_received", got.Trial.Status)
 	require.Equal(t, float64(22), got.User.Balance)
+}
+
+func TestUserSupportTrialRiskPersistsBeforeError(t *testing.T) {
+	ctx := context.Background()
+	admin := supportUser(t, service.RoleAdmin, 0)
+	first := supportUser(t, service.RoleUser, 0)
+	second := supportUser(t, service.RoleUser, 0)
+	ip := fmt.Sprintf("11.%d.%d.%d", (first.ID>>16)&255, (first.ID>>8)&255, first.ID&255)
+	_, err := integrationDB.Exec(`UPDATE users SET registration_ip=$3,created_at=NOW()-INTERVAL '2 days' WHERE id IN ($1,$2)`, first.ID, second.ID, ip)
+	require.NoError(t, err)
+	r := NewUserSupportRepository(integrationDB)
+	_, err = r.LookupAndGrant(ctx, admin.ID, first.Email)
+	require.NoError(t, err)
+	_, err = r.LookupAndGrant(ctx, admin.ID, second.Email)
+	require.ErrorContains(t, err, "审核")
+	var status string
+	var balance float64
+	require.NoError(t, integrationDB.QueryRow(`SELECT a.status,u.balance FROM onsite_trial_applications a JOIN users u ON u.id=a.user_id WHERE a.user_id=$1`, second.ID).Scan(&status, &balance))
+	require.Equal(t, "pending", status)
+	require.Zero(t, balance)
 }
 
 func TestUserSupportSubAdminStaffAndGiftWallet(t *testing.T) {
@@ -377,6 +399,8 @@ func TestUserSupportAmbiguousLegacyEmailNeverCreditsEitherUser(t *testing.T) {
 	require.NoError(t, integrationDB.QueryRow("SELECT COUNT(*) FROM support_trial_grants WHERE user_id IN ($1,$2)", first.ID, secondID).Scan(&claims))
 	require.Zero(t, claims)
 	// An explicit ID still selects exactly one account after the ambiguity.
+	_, err = integrationDB.Exec(`INSERT INTO account_risk_events(user_id,event_type,browser_hash) VALUES($1,'login',$2)`, secondID, uuid.NewString())
+	require.NoError(t, err)
 	got, err := r.LookupAndGrant(ctx, admin.ID, strconv.FormatInt(secondID, 10))
 	require.NoError(t, err)
 	require.Equal(t, secondID, got.User.ID)

@@ -68,6 +68,7 @@ func newOnsiteSupportPostgres(t *testing.T) (*sql.DB, *OnsiteSupportService) {
 		"276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql",
 		"281_account_risk_public_ip_safe_parse.sql", "289_onsite_trial_support.sql",
 		"291_checkin_review_evidence.sql", "292_onsite_trial_review_evidence.sql",
+		"294_trial_independent_pairs.sql",
 	} {
 		data, readErr := os.ReadFile("../../migrations/" + filename)
 		require.NoError(t, readErr)
@@ -305,6 +306,8 @@ func TestOnsiteSupportPostgresConcurrentEntrypoints(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	ctx = WithAdminBalanceOperator(ctx, 100)
+	_, err := db.Exec(`INSERT INTO account_risk_events(user_id,event_type,browser_hash) VALUES(1,'login','same-user')`)
+	require.NoError(t, err)
 	var wg sync.WaitGroup
 	errors := make(chan error, 12)
 	for i := 0; i < 12; i++ {
@@ -333,7 +336,7 @@ func TestOnsiteSupportPostgresConcurrentEntrypoints(t *testing.T) {
 	require.NoError(t, db.QueryRow(`SELECT created_by FROM redeem_codes WHERE used_by=1`).Scan(&operatorID))
 	// A bot winner is attributed to its operator, an onsite winner to the claimant.
 	require.Contains(t, []int64{1, 100}, operatorID)
-	_, err := db.Exec(`DELETE FROM redeem_codes WHERE used_by=1`)
+	_, err = db.Exec(`DELETE FROM redeem_codes WHERE used_by=1`)
 	require.NoError(t, err)
 	_, err = admin.UpdateUserBalance(ctx, 1, 15, "add", "测试额度-15刀")
 	require.NoError(t, err)
@@ -349,6 +352,8 @@ func TestOnsiteSupportPostgresBotHonorsReview(t *testing.T) {
 	require.ErrorIs(t, err, ErrUserSupportForbidden)
 	onsiteTestWallet(t, db, 1, 0, 0)
 	operatorCtx := WithAdminBalanceOperator(ctx, 100)
+	_, err = db.Exec(`INSERT INTO account_risk_events(user_id,event_type,browser_hash) VALUES(1,'login','bot-owner')`)
+	require.NoError(t, err)
 	_, err = admin.UpdateUserBalance(operatorCtx, 1, 15, "add", "测试额度-15刀")
 	require.NoError(t, err)
 	var actor int64
@@ -360,6 +365,11 @@ func TestOnsiteSupportPostgresBotHonorsReview(t *testing.T) {
 	cfg.Amount = 25
 	_, err = s.UpdateConfig(ctx, 100, cfg, false)
 	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO account_risk_events(user_id,event_type,browser_hash) VALUES(3,'login','configured-amount')`)
+	require.NoError(t, err)
+	_, err = admin.UpdateUserBalance(operatorCtx, 3, 25, "add", "测试额度-25刀")
+	require.NoError(t, err)
+	onsiteTestWallet(t, db, 3, 25, 25)
 	status, err := s.Claim(ctx, 2, CheckinBrowser{})
 	require.NoError(t, err)
 	require.Equal(t, "pending", status.Application.Status)
@@ -394,6 +404,81 @@ func TestOnsiteSupportPostgresClaimSingleConnection(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "granted", status.Application.Status)
 	onsiteTestWallet(t, db, 1, 15, 15)
+}
+
+func TestOnsiteSupportPostgresRegistrationIPAcrossEntries(t *testing.T) {
+	db, s := newOnsiteSupportPostgres(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	_, err := db.Exec(`UPDATE users SET registration_ip='8.8.8.8',created_at=NOW()-INTERVAL '2 days' WHERE id IN (1,2)`)
+	require.NoError(t, err)
+	var wg sync.WaitGroup
+	results := make(chan *OnsiteSupportStatus, 2)
+	errs := make(chan error, 2)
+	for _, id := range []int64{1, 2} {
+		wg.Add(1)
+		go func(id int64) {
+			defer wg.Done()
+			result, err := s.Claim(ctx, id, CheckinBrowser{Hash: fmt.Sprintf("unique-%d", id), CookiePresent: true})
+			results <- result
+			errs <- err
+		}(id)
+	}
+	wg.Wait()
+	close(results)
+	close(errs)
+	for err := range errs {
+		require.NoError(t, err)
+	}
+	counts := map[string]int{}
+	for result := range results {
+		counts[result.Application.Status]++
+	}
+	require.Equal(t, map[string]int{"granted": 1, "pending": 1}, counts)
+	_, err = db.Exec(`UPDATE users SET registration_ip='8.8.8.8',created_at=NOW()-INTERVAL '2 days' WHERE id=3;
+ INSERT INTO account_risk_events(user_id,event_type,browser_hash) VALUES(3,'login','bot-unique')`)
+	require.NoError(t, err)
+	tx, err := db.BeginTx(ctx, nil)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback() }()
+	result, err := ClaimSupportTrialForOperator(ctx, tx, 3, 100)
+	require.NoError(t, err)
+	require.Equal(t, "pending", result.Application.Status)
+	require.NoError(t, tx.Commit())
+	require.Equal(t, "TRIAL_REVIEW_REQUIRED", infraerrors.Reason(TrialClaimStatusError(result.Application.Status)))
+	onsiteTestWallet(t, db, 3, 0, 0)
+	app, err := s.Detail(ctx, 100, result.Application.ID)
+	require.NoError(t, err)
+	require.Contains(t, app.RiskReasons, "registration_ip_24h")
+	require.NotEmpty(t, app.RiskEvidence.Rules)
+}
+
+func TestOnsiteTrialPostgresIndependentPairs(t *testing.T) {
+	db, s := newOnsiteSupportPostgres(t)
+	ctx := context.Background()
+	_, err := db.Exec(`UPDATE users SET registration_ip='8.8.8.8',created_at=NOW()-INTERVAL '2 days' WHERE id IN (1,2,3)`)
+	require.NoError(t, err)
+	first, err := s.Claim(ctx, 1, CheckinBrowser{Hash: "first", CookiePresent: true})
+	require.NoError(t, err)
+	require.Equal(t, "granted", first.Application.Status)
+	second, err := s.Claim(ctx, 2, CheckinBrowser{Hash: "second", CookiePresent: true})
+	require.NoError(t, err)
+	require.Equal(t, "pending", second.Application.Status)
+	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
+	checkin := NewCheckinService(client, nil, nil)
+	require.NoError(t, checkin.SetBrowserWhitelist(ctx, "2@qq.com", true, 100, ""))
+	var count int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM trial_independent_pairs WHERE user_id=1 AND peer_id=2`).Scan(&count))
+	require.Equal(t, 1, count)
+	third, err := s.Claim(ctx, 3, CheckinBrowser{Hash: "third", CookiePresent: true})
+	require.NoError(t, err)
+	require.Equal(t, "pending", third.Application.Status)
+	app, err := s.Detail(ctx, 100, third.Application.ID)
+	require.NoError(t, err)
+	require.Len(t, app.RelatedAccounts, 2)
+	require.NoError(t, checkin.SetBrowserWhitelist(ctx, "2@qq.com", false, 100, ""))
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM trial_independent_pairs`).Scan(&count))
+	require.Zero(t, count)
 }
 
 func TestOnsiteSupportPostgresConcurrentAssociatedAccounts(t *testing.T) {

@@ -15,7 +15,7 @@
             <label class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center">
               <input type="radio" :name="'trial-rule-' + code" :checked="(rules[code] || 'manual') === action"
                 :aria-label="t('onsiteSupport.risk.' + code) + ' · ' + t('onsiteSupport.policy.' + action)"
-                :disabled="busy" @change="changeRule(code, action)" />
+                :disabled="busy || (mandatoryReview(code) && action !== 'manual')" @change="changeRule(code, action)" />
             </label>
           </td>
         </tr></tbody>
@@ -59,6 +59,9 @@ const busy = ref(false)
 const controller = new AbortController()
 onBeforeUnmount(() => controller.abort())
 function close() { if (!busy.value) emit('close') }
+function mandatoryReview(code: string) {
+  return ['registration_ip_24h', 'registration_burst', 'usage_ip_association'].includes(code)
+}
 function changeRule(code: string, action: TrialRuleAction) {
   rules.value[code] = action
   preview.value = undefined

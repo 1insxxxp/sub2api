@@ -61,7 +61,9 @@ func testStrictCheckinConcurrentAward(t *testing.T, differentIPs bool) {
 	require.NoError(t, client.Schema.Create(ctx))
 	_, err = db.ExecContext(ctx, "CREATE TABLE user_affiliates(user_id BIGINT PRIMARY KEY,inviter_id BIGINT)")
 	require.NoError(t, err)
-	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql", "281_account_risk_public_ip_safe_parse.sql", "291_checkin_review_evidence.sql"} {
+	_, err = db.ExecContext(ctx, "CREATE TABLE onsite_trial_applications(user_id BIGINT,related_accounts JSONB DEFAULT '[]',updated_at TIMESTAMPTZ DEFAULT NOW())")
+	require.NoError(t, err)
+	for _, file := range []string{"272_checkin_browser_risk.sql", "273_account_risk_events.sql", "276_checkin_strict_risk.sql", "278_checkin_identity_review_rewards.sql", "281_account_risk_public_ip_safe_parse.sql", "291_checkin_review_evidence.sql", "294_trial_independent_pairs.sql"} {
 		data, err := os.ReadFile("../../migrations/" + file)
 		require.NoError(t, err)
 		_, err = db.ExecContext(ctx, string(data))

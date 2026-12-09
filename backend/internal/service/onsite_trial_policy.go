@@ -14,17 +14,25 @@ const trialRulesKey = "onsite_trial_review_rules"
 
 var trialReviewCauses = []string{
 	"browser_missing", "numeric_qq_required", "checkin_review", "confirmed_identity", "browser",
+	"registration_ip_24h", "registration_burst", "usage_ip_association",
 	"association_browser", "association_ip", "association_invitation", "association_browser_ip",
 	"association_browser_invitation", "association_ip_invitation", "association_browser_ip_invitation",
 }
 
 type TrialReviewRules map[string]string
 
+func mandatoryTrialReview(code string) bool {
+	return code == "registration_ip_24h" || code == "registration_burst" || code == "usage_ip_association"
+}
+
 func (rules TrialReviewRules) validate() error {
 	if rules == nil {
 		return ErrOnsiteSupportInvalidRequest
 	}
 	for code, action := range rules {
+		if mandatoryTrialReview(code) && action != "manual" {
+			return ErrOnsiteSupportInvalidRequest
+		}
 		if !slices.Contains(trialReviewCauses, code) || (action != "manual" && action != "approve" && action != "reject") {
 			return ErrOnsiteSupportInvalidRequest
 		}
@@ -33,6 +41,11 @@ func (rules TrialReviewRules) validate() error {
 }
 
 func (rules TrialReviewRules) decision(reasons []string) string {
+	for _, reason := range reasons {
+		if mandatoryTrialReview(reason) {
+			return "manual"
+		}
+	}
 	allApproved := len(reasons) > 0
 	for _, reason := range reasons {
 		switch rules[reason] {
@@ -223,7 +236,7 @@ func (s *OnsiteSupportService) TrialBatch(ctx context.Context, actor int64, toke
 var ErrTrialPreviewChanged = errors.New("trial review preview changed")
 
 // The caller holds the wallet and application locks. actor is zero for a decision at claim time.
-func decideTrial(ctx context.Context, tx *sql.Tx, userID, actor int64, amount int, decision, reason string, automatic bool) error {
+func decideTrial(ctx context.Context, tx TrialSQLExecutor, userID, actor int64, amount int, decision, reason string, automatic bool) error {
 	status := "rejected"
 	if decision == "approve" {
 		status = "granted"
