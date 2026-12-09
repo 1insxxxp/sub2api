@@ -193,6 +193,7 @@ describe('new-user trial onboarding', () => {
     expect(chat).not.toHaveBeenCalled()
   })
 
+
   it.each([
     ['older user', 'user', '2026-11-25T00:00:00Z'],
     ['administrator', 'admin', '2026-12-02T00:00:00Z'],
