@@ -60,7 +60,7 @@ const controller = new AbortController()
 onBeforeUnmount(() => controller.abort())
 function close() { if (!busy.value) emit('close') }
 function mandatoryReview(code: string) {
-  return ['registration_ip_24h', 'registration_burst', 'usage_ip_association'].includes(code)
+  return ['browser', 'registration_ip_24h', 'registration_burst', 'usage_ip_association'].includes(code)
 }
 function changeRule(code: string, action: TrialRuleAction) {
   rules.value[code] = action

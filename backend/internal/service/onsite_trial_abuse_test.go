@@ -1,8 +1,10 @@
 package service
 
 import (
+	"context"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -20,4 +22,22 @@ func TestTrialAbuseRulesAreIndependentOfCheckinThreshold(t *testing.T) {
 		}
 		require.Empty(t, onsiteTrialRiskPeerReasons([]string{"ip:8.8.8.8"}, cfg))
 	}
+}
+
+func TestTrialAbuseBrowserRequiresManualReview(t *testing.T) {
+	for _, action := range []string{"approve", "reject"} {
+		rules := TrialReviewRules{"browser": action}
+		require.Error(t, rules.validate())
+		require.Equal(t, "manual", rules.decision([]string{"browser"}))
+	}
+}
+
+func TestTrialAbuseLegacyPolicyKeepsMandatoryReview(t *testing.T) {
+	tx, mock := newOnsiteTrialRiskMock(t)
+	mock.ExpectQuery("SELECT value FROM settings WHERE key").WithArgs(trialRulesKey).
+		WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow(`{"browser":"approve","browser_missing":"approve"}`))
+	rules, err := readTrialRules(context.Background(), tx)
+	require.NoError(t, err)
+	require.Equal(t, "manual", rules["browser"])
+	require.Equal(t, "approve", rules["browser_missing"])
 }
