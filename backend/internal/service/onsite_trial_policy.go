@@ -22,7 +22,7 @@ var trialReviewCauses = []string{
 type TrialReviewRules map[string]string
 
 func mandatoryTrialReview(code string) bool {
-	return code == "registration_ip_24h" || code == "registration_burst" || code == "usage_ip_association"
+	return code == "browser" || code == "registration_ip_24h" || code == "registration_burst" || code == "usage_ip_association"
 }
 
 func (rules TrialReviewRules) validate() error {
@@ -79,6 +79,12 @@ func readTrialRules(ctx context.Context, q TrialSQLExecutor) (TrialReviewRules, 
 	}
 	if err = json.Unmarshal(data, &rules); err != nil {
 		return nil, err
+	}
+	// Existing policies remain readable when an abuse rule becomes mandatory.
+	for code := range rules {
+		if mandatoryTrialReview(code) {
+			rules[code] = "manual"
+		}
 	}
 	return rules, rules.validate()
 }
