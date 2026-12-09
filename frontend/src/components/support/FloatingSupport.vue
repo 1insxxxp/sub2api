@@ -29,19 +29,20 @@ const track = ref<HTMLElement>()
 const hovered = ref(false)
 const keyboardFocused = ref(false)
 const hintFocused = ref(false)
-const roamingBlocked = ref(!!props.onboardingBlocked)
+const roamingBlocked = ref(!!props.onboardingBlocked || auth.supportBubbleDismissed)
 const pressed = ref(false)
 const pressSequence = ref(0)
 const reactions = ['tilt', 'wave', 'wink', 'nod'] as const
 const reaction = computed(() => reactions[pressSequence.value % reactions.length])
 const paused = computed(() => open.value || hovered.value || keyboardFocused.value)
-const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start, isActivation, wake } = useSupportDock(track, launcher, paused, roamingBlocked)
+const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start, isActivation, wake, dockToBottomRight } = useSupportDock(track, launcher, paused, roamingBlocked)
 const { show: welcomeVisible, status: welcomeStatus, acceptStatus: acceptWelcomeStatus, dismiss: dismissWelcome } = useTrialOnboarding(
   computed(() => !!props.onboardingBlocked || open.value), visible,
 )
-watch([welcomeVisible, () => !!props.onboardingBlocked, hintFocused], (blocked) => {
+watch([welcomeVisible, () => !!props.onboardingBlocked, hintFocused, () => auth.supportBubbleDismissed], (blocked) => {
   roamingBlocked.value = blocked.some(Boolean)
 }, { immediate: true })
+if (auth.supportBubbleDismissed) dockToBottomRight()
 const resting = computed(() => motion.value === 'resting' && !paused.value && !grabbing.value)
 const tucked = computed(() => resting.value && dock.value.atEdge && !ambient.value)
 const trialStatus = ref<SupportStatus | null>(null)
@@ -128,7 +129,7 @@ function onPointerDown(event: PointerEvent) {
 function toggle(event: MouseEvent) {
   if (!isActivation(event)) return
   press()
-  if (launcherControlsDialog.value) open.value = !open.value
+  open.value = !open.value
 }
 function dismissForLogin() {
   if (isSupportSessionCurrent(auth.token)) auth.dismissSupportBubble()
@@ -226,7 +227,13 @@ watch(open, async (value) => {
 })
 
 watch(() => auth.supportBubbleDismissed, (dismissed) => {
-  if (dismissed) open.value = false
+  if (dismissed) {
+    open.value = false
+    stopHints()
+    dockToBottomRight()
+  } else {
+    wake()
+  }
 })
 
 watch(() => auth.user?.id, () => {
@@ -237,7 +244,8 @@ watch(() => auth.user?.id, () => {
   hovered.value = false
   open.value = false
   activated.value = false
-  wake()
+  if (auth.supportBubbleDismissed) dockToBottomRight()
+  else wake()
 })
 
 watch(() => route.query.support, (value) => {
@@ -264,6 +272,7 @@ onBeforeUnmount(() => {
     :data-side="dock.side"
     :data-hint-above="dock.height >= 0.5"
     :data-motion="motion"
+    :data-dismissed="auth.supportBubbleDismissed ? 'true' : undefined"
     :data-tucked="tucked"
     :data-bubble-placement="bubbleLayout.placement"
     :class="{ 'support-open': open, 'support-dragging': drag }"
@@ -329,10 +338,10 @@ onBeforeUnmount(() => {
           :data-launch="ambient === 'launch' ? (dock.height < 0.16 ? 'down' : 'up') : undefined"
           :title="launcherLabel"
           :aria-label="launcherLabel"
-          :aria-expanded="launcherControlsDialog ? open : undefined"
-          :aria-controls="activated && launcherControlsDialog ? 'onsite-support-window' : undefined"
+          :aria-expanded="open"
+          :aria-controls="activated ? 'onsite-support-window' : undefined"
           :tabindex="0"
-          :aria-haspopup="launcherControlsDialog ? 'dialog' : undefined"
+          aria-haspopup="dialog"
           @pointerenter="onPointerEnter"
           @pointerleave="hovered = false"
           @keydown="keyboardFocused = true"
@@ -351,6 +360,7 @@ onBeforeUnmount(() => {
               :pressed="pressed"
               :held="grabbing && !drag"
               :dragging="!!drag"
+              :dismissed="auth.supportBubbleDismissed"
               :reaction="reaction"
               :attentive="(hovered || keyboardFocused) && !grabbing"
             />

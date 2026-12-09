@@ -18,7 +18,10 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => {
     get user() { return state.user },
     get token() { return state.token },
     get supportBubbleDismissed() { return state.supportBubbleDismissed },
-    dismissSupportBubble() { state.supportBubbleDismissed = true },
+    dismissSupportBubble() {
+      state.supportBubbleDismissed = true
+      localStorage.setItem('onsite-support:dismissed-for-login', '1')
+    },
     refreshUser,
   }
 } }))
@@ -839,7 +842,7 @@ describe('floating support', () => {
     expect(getStatus).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the mascot bubble dismissed on repeat activation and after navigation', async () => {
+  it('keeps a dismissed mascot settled at the bottom-right while allowing deliberate activation', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     const { view, router } = await render()
     const launcher = view.get('[data-test="support-launcher"]')
@@ -852,16 +855,34 @@ describe('floating support', () => {
     await vi.advanceTimersByTimeAsync(200)
     expect(view.get('.support-window').isVisible()).toBe(false)
     expect(document.activeElement).toBe(launcherElement)
+    expect(view.attributes('data-dismissed')).toBe('true')
+    expect(view.attributes('data-motion')).toBe('resting')
+    expect(view.attributes('style')).toContain('--support-dock-x: 100%')
+    expect(view.attributes('style')).toContain('--support-dock-y: 100%')
+    expect(launcher.getComponent(SupportYolk).classes()).toContain('mascot-dismissed')
+
+    await vi.advanceTimersByTimeAsync(90000)
+    expect(view.attributes('data-motion')).toBe('resting')
+    expect(view.find('[data-test="support-hint"]').exists()).toBe(false)
+
+    view.unmount()
+    reactive(actor).supportBubbleDismissed = localStorage.getItem('onsite-support:dismissed-for-login') === '1'
+    const refreshed = await render('/dashboard')
+    const refreshedLauncher = refreshed.view.get('[data-test="support-launcher"]')
+    expect(refreshed.view.attributes('data-dismissed')).toBe('true')
+    expect(refreshed.view.attributes('style')).toContain('--support-dock-x: 100%')
+    expect(refreshed.view.attributes('style')).toContain('--support-dock-y: 100%')
 
     await router.push('/keys')
     await flushPromises()
-    await launcher.trigger('click')
-    expect(launcher.get('.mascot-pressed').exists()).toBe(true)
-    expect(view.get('.support-window').isVisible()).toBe(false)
+    await refreshedLauncher.trigger('click')
+    await flushPromises()
+    expect(refreshedLauncher.attributes('aria-expanded')).toBe('true')
+    expect(refreshed.view.get('.support-window').isVisible()).toBe(true)
 
-    launcherElement.blur()
+    ;(refreshedLauncher.element as HTMLButtonElement).blur()
     await vi.advanceTimersByTimeAsync(8000)
-    expect(view.find('[data-test="support-hint"]').exists()).toBe(false)
+    expect(refreshed.view.find('[data-test="support-hint"]').exists()).toBe(false)
   })
 
   it('suspends pending-application polling while minimized and refreshes on reopening', async () => {

@@ -11,6 +11,7 @@ defineProps<{
   ambient?: SupportGesture
   launchDown?: boolean
   attentive?: boolean
+  dismissed?: boolean
 }>()
 </script>
 
@@ -20,7 +21,7 @@ defineProps<{
     :class="[
       `mascot-${motion}`, `mascot-${side}`, reaction && `mascot-${reaction}`,
       ambient && !pressed && !held && !dragging && !attentive && `mascot-ambient-${ambient}`,
-      { 'mascot-pressed': pressed, 'mascot-held': held, 'mascot-dragging': dragging, 'mascot-attentive': attentive, 'mascot-launch-down': launchDown },
+      { 'mascot-pressed': pressed, 'mascot-held': held, 'mascot-dragging': dragging, 'mascot-attentive': attentive, 'mascot-launch-down': launchDown, 'mascot-dismissed': dismissed },
     ]"
     aria-hidden="true"
   >
@@ -70,6 +71,8 @@ defineProps<{
   transition: transform 100ms ease-out, opacity 100ms ease-out;
 }
 .mascot-pat { display: block; height: 100%; transform-origin: 50% 85%; transition: transform 140ms ease-out; }
+.mascot-dismissed .mascot-pat { transform: translateY(3px) scaleY(.92); }
+.mascot-dismissed .yolk { animation: none; }
 .egg {
   position: relative;
   display: block;
