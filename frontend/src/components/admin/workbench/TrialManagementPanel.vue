@@ -41,8 +41,8 @@
           <Icon name="refresh" size="sm" />
         </button>
       </template>
-      <template #filters>
-        <label v-if="!receipts" class="trial-filter">
+      <template v-if="!receipts" #filters>
+        <label class="trial-filter">
           {{ t('onsiteSupport.admin.status') }}
           <select
             v-model="filterStatus"
@@ -54,29 +54,8 @@
             </option>
           </select>
         </label>
-        <label class="trial-filter">
-          {{ t('onsiteSupport.admin.from') }}
-          <input
-            v-model="from"
-            data-test="trial-from"
-            type="date"
-            class="input min-h-11"
-          />
-        </label>
-        <label class="trial-filter">
-          {{ t('onsiteSupport.admin.to') }}
-          <input
-            v-model="to"
-            data-test="trial-to"
-            type="date"
-            class="input min-h-11"
-          />
-        </label>
       </template>
     </AdminListToolbar>
-    <p v-if="invalidDates" role="alert" class="trial-error">
-      {{ t('onsiteSupport.errors.dateRange') }}
-    </p>
     <p v-if="listError" role="alert" class="trial-error">
       {{ t(listError) }}
       <button
@@ -322,7 +301,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { listTrials, getTrial, reviewTrial } from '@/api/admin/trials'
@@ -348,8 +327,6 @@ const receipts = ref(false)
 const policyOpen = ref(false)
 const search = ref('')
 const query = ref('')
-const from = ref('')
-const to = ref('')
 const page = ref(1)
 const pageSize = ref(20)
 const items = ref<TrialApplication[]>([])
@@ -366,9 +343,8 @@ const decision = ref<'approve' | 'reject' | null>(null)
 const reason = ref('')
 const reviewing = ref(false)
 const reviewError = ref(false)
-const invalidDates = computed(() => !!from.value && !!to.value && to.value < from.value)
 const activeFilters = computed(() =>
-  Number(!receipts.value && filterStatus.value !== 'pending') + Number(!!from.value) + Number(!!to.value)
+  Number(!receipts.value && filterStatus.value !== 'pending')
 )
 const columns = computed(() => [
   { key: 'account', label: t('onsiteSupport.admin.account') },
@@ -392,31 +368,10 @@ let disposed = false
 let listController: AbortController | undefined
 let detailController: AbortController | undefined
 let reviewController: AbortController | undefined
-let pollTimer: ReturnType<typeof setTimeout> | undefined
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
 function current(controller: AbortController) {
   return !disposed && !controller.signal.aborted && actor === identity() && !forbidden.value
-}
-
-function stopPolling() {
-  clearTimeout(pollTimer)
-  pollTimer = undefined
-}
-
-function schedulePoll() {
-  stopPolling()
-  if (
-    !disposed &&
-    !forbidden.value &&
-    document.visibilityState !== 'hidden' &&
-    !reviewing.value &&
-    !invalidDates.value
-  ) {
-    pollTimer = setTimeout(() => {
-      void loadList()
-    }, 15000)
-  }
 }
 
 function accessDenied(error: unknown) {
@@ -440,9 +395,8 @@ function accessDenied(error: unknown) {
 }
 
 async function loadList() {
-  stopPolling()
   listController?.abort()
-  if (disposed || forbidden.value || invalidDates.value) {
+  if (disposed || forbidden.value) {
     loading.value = false
     return
   }
@@ -451,13 +405,17 @@ async function loadList() {
   listController = controller
   loading.value = true
   listError.value = ''
+  // Match the API's UTC+8 date boundaries, including after a manual refresh across midnight.
+  const today = receipts.value && !query.value
+    ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+    : undefined
   try {
     const data = await listTrials({
       status: receipts.value ? 'granted' : filterStatus.value,
       receipts: receipts.value || undefined,
       q: query.value || undefined,
-      from: from.value || undefined,
-      to: to.value || undefined,
+      from: today,
+      to: today,
       page: page.value,
       page_size: pageSize.value,
     }, controller.signal)
@@ -480,7 +438,6 @@ async function loadList() {
   } finally {
     if (current(controller)) {
       loading.value = false
-      schedulePoll()
     }
   }
 }
@@ -495,7 +452,7 @@ watch(search, () => {
   searchTimer = setTimeout(applySearch, 300)
 })
 
-watch([receipts, filterStatus, query, from, to, pageSize], () => {
+watch([receipts, filterStatus, query, pageSize], () => {
   items.value = []
   total.value = 0
   if (page.value !== 1) {
@@ -585,7 +542,6 @@ async function submitReview() {
   reviewController = controller
   reviewing.value = true
   reviewError.value = false
-  stopPolling()
   try {
     const data = await reviewTrial(id, body, controller.signal)
     if (!current(controller)) {
@@ -610,7 +566,6 @@ async function submitReview() {
   } finally {
     if (current(controller)) {
       reviewing.value = false
-      schedulePoll()
     }
   }
 }
@@ -642,15 +597,7 @@ function peerStatus(value: string) {
   )
 }
 
-function visibilityChanged() {
-  stopPolling()
-  if (document.visibilityState !== 'hidden' && !reviewing.value) {
-    void loadList()
-  }
-}
-
 function cancelRequests() {
-  stopPolling()
   clearTimeout(searchTimer)
   listController?.abort()
   detailController?.abort()
@@ -668,12 +615,9 @@ watch(identity, () => {
   emit('access-denied')
 })
 
-onMounted(() => document.addEventListener('visibilitychange', visibilityChanged))
-
 onBeforeUnmount(() => {
   disposed = true
   cancelRequests()
-  document.removeEventListener('visibilitychange', visibilityChanged)
 })
 
 void loadList()
