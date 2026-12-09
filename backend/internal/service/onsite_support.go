@@ -93,6 +93,7 @@ func (a *OnsiteTrialApplication) public() *OnsiteTrialApplication {
 }
 
 type OnsiteSupportStatus struct {
+	GrantedNow  bool                    `json:"-"`
 	Enabled     bool                    `json:"enabled"`
 	Amount      int                     `json:"amount"`
 	AIEnabled   bool                    `json:"ai_enabled"`
@@ -291,6 +292,22 @@ func (s *OnsiteSupportService) Claim(ctx context.Context, userID int64, browser 
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	result, err := claimSupportTrial(ctx, tx, userID, userID, browser)
+	if err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	if result.Application.Status == "granted" {
+		s.invalidate(ctx, userID)
+	}
+	return result, nil
+}
+
+func claimSupportTrial(ctx context.Context, tx TrialSQLExecutor, userID, actorID int64, browser CheckinBrowser) (*OnsiteSupportStatus, error) {
+	var err error
+	grantedNow := false
 	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock_shared($1)`, onsiteSupportConfigLock); err != nil {
 		return nil, err
 	}
@@ -298,35 +315,34 @@ func (s *OnsiteSupportService) Claim(ctx context.Context, userID int64, browser 
 	if err != nil {
 		return nil, err
 	}
-	riskCfg, err := ReadAccountRiskConfigWithExecutor(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
+	// Trial rules have fixed rolling windows and independent per-rule actions.
+	riskCfg := defaultAccountRiskConfig()
 	now := time.Now()
 	evidence, err := lockOnsiteTrialRisk(ctx, tx, userID, browser, riskCfg, now)
 	if err != nil {
 		return nil, err
 	}
 	var email string
-	err = tx.QueryRowContext(ctx, `SELECT email FROM users WHERE id=$1 AND deleted_at IS NULL AND status='active' FOR UPDATE`, userID).Scan(&email)
+	err = trialQueryRow(ctx, tx, `SELECT email FROM users WHERE id=$1 AND deleted_at IS NULL AND status='active' FOR UPDATE`, []any{userID}, &email)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrUserSupportForbidden
 	}
 	if err != nil {
 		return nil, err
 	}
+	now = time.Now()
 	app, err := readOnsiteApplication(ctx, tx, "user_id=$1", userID)
 	if err != nil {
 		return nil, err
 	}
 	if app == nil {
 		var already bool
-		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM support_trial_grants WHERE user_id=$1)
-            OR EXISTS(SELECT 1 FROM redeem_codes WHERE used_by=$1 AND type='admin_balance' AND status='used' AND value=15)`, userID).Scan(&already); err != nil {
+		if err = trialQueryRow(ctx, tx, `SELECT EXISTS(SELECT 1 FROM support_trial_grants WHERE user_id=$1)
+            OR EXISTS(SELECT 1 FROM redeem_codes WHERE used_by=$1 AND type='admin_balance' AND status='used' AND value=15)`, []any{userID}, &already); err != nil {
 			return nil, err
 		}
 		if already {
-			if _, _, err = GrantSupportTrial(ctx, tx, userID, userID, cfg.Amount); err != nil {
+			if _, _, err = GrantSupportTrial(ctx, tx, userID, actorID, cfg.Amount); err != nil {
 				return nil, err
 			}
 		} else {
@@ -353,9 +369,10 @@ func (s *OnsiteSupportService) Claim(ctx context.Context, userID int64, browser 
 				return nil, err
 			}
 			if len(reasons) == 0 {
-				if _, _, err = grantSupportTrial(ctx, tx, userID, userID, cfg.Amount, true); err != nil {
+				if _, _, err = grantSupportTrial(ctx, tx, userID, actorID, cfg.Amount, true); err != nil {
 					return nil, err
 				}
+				grantedNow = true
 			} else {
 				rules, err := readTrialRules(ctx, tx)
 				if err != nil {
@@ -365,6 +382,7 @@ func (s *OnsiteSupportService) Claim(ctx context.Context, userID int64, browser 
 					if err := decideTrial(ctx, tx, userID, 0, cfg.Amount, action, "", true); err != nil {
 						return nil, err
 					}
+					grantedNow = action == "approve"
 				}
 			}
 		}
@@ -373,13 +391,7 @@ func (s *OnsiteSupportService) Claim(ctx context.Context, userID int64, browser 
 			return nil, err
 		}
 	}
-	if err = tx.Commit(); err != nil {
-		return nil, err
-	}
-	if app.Status == "granted" {
-		s.invalidate(ctx, userID)
-	}
-	return &OnsiteSupportStatus{Enabled: cfg.Enabled, Amount: cfg.Amount, AIEnabled: cfg.aiEnabled(), Application: app.public()}, nil
+	return &OnsiteSupportStatus{GrantedNow: grantedNow, Enabled: cfg.Enabled, Amount: cfg.Amount, AIEnabled: cfg.aiEnabled(), Application: app.public()}, nil
 }
 func (s *OnsiteSupportService) Detail(ctx context.Context, actor, id int64) (*OnsiteTrialApplication, error) {
 	if err := s.requireAccess(ctx, s.db, actor, false); err != nil {

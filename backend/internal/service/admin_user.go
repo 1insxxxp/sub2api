@@ -570,19 +570,19 @@ func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, 
 	}
 	// The QQ bot uses this exact trial note on its ordinary balance endpoint.
 	// Share lifetime eligibility with onsite/support grants before any recharge.
-	if operation == "add" && balance == UserSupportTrialAmount && strings.HasPrefix(strings.TrimSpace(notes), "测试额度-") {
+	if operation == "add" && strings.HasPrefix(strings.TrimSpace(notes), "测试额度-") {
 		operatorID, _ := ctx.Value(adminBalanceOperatorKey{}).(int64)
 		if operatorID <= 0 {
 			return nil, ErrUserSupportForbidden
 		}
-		var lockedID int64
-		if err := trialQueryRow(ctx, tx.Client(), `SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL AND status='active' FOR UPDATE`, []any{userID}, &lockedID); err != nil {
-			return nil, err
-		}
-		if _, _, err := GrantSupportTrial(ctx, tx.Client(), userID, operatorID, UserSupportTrialAmount); err != nil {
+		claim, err := ClaimSupportTrialForOperator(ctx, tx.Client(), userID, operatorID)
+		if err != nil {
 			return nil, err
 		}
 		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
+		if err := TrialClaimStatusError(claim.Application.Status); err != nil {
 			return nil, err
 		}
 		s.invalidateAdminBalanceCaches(context.WithoutCancel(ctx), userID)

@@ -571,6 +571,7 @@ async function submitReview() {
 }
 
 const riskCodes = new Set([
+  'registration_ip_24h', 'registration_burst', 'usage_ip_association', 'usage_ip_shared',
   'browser',
   'ip',
   'invitation',

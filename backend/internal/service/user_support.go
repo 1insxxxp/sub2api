@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
 const UserSupportTrialAmount = 15
@@ -302,6 +304,10 @@ func (s *UserSupportService) Lookup(ctx context.Context, actorID int64, account,
 func safeUserSupportError(err error) error {
 	if err == nil {
 		return nil
+	}
+	switch infraerrors.Reason(err) {
+	case "TRIAL_REVIEW_REQUIRED", "TRIAL_REJECTED":
+		return err
 	}
 	for _, known := range []error{ErrUserSupportForbidden, ErrUserSupportUserNotFound, ErrUserSupportInvalidAccount} {
 		if errors.Is(err, known) {

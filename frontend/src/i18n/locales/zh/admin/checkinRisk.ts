@@ -110,6 +110,11 @@ export default {
       rejected: '试吃已拒绝',
     },
     items: {
+      registered_at: '注册时间',
+      registration_ip: '共用注册 IP',
+      usage_ip: '共用使用 IP',
+      window_start: '检测时间窗起点',
+      claimed_at: '试吃申请或领取时间',
       ip: '共用 IP',
       browser: '浏览器指纹哈希',
       invited_by: '关联账号邀请了当前用户',

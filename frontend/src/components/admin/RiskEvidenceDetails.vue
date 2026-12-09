@@ -78,10 +78,12 @@ const checkinCodes = new Set([
   ...associationCodes, 'browser', 'confirmed_identity', 'invitation_registration_ip', 'repeated_ip',
 ])
 const trialCodes = new Set([
+  'registration_ip_24h', 'registration_burst', 'usage_ip_association', 'usage_ip_shared',
   ...associationCodes, 'browser', 'ip', 'invitation', 'confirmed_identity',
   'numeric_qq_required', 'checkin_review', 'browser_missing',
 ])
 const itemKinds = new Set([
+  'registered_at', 'registration_ip', 'usage_ip', 'window_start', 'claimed_at',
   'ip', 'browser', 'invited_by', 'invited_user', 'common_inviter',
   'confirmed_identity', 'cookie_missing', 'browser_hash_missing', 'email',
 ])

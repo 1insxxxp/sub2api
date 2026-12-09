@@ -106,6 +106,10 @@ export default {
     applied: '已按预览结果处理。',
   },
   risk: {
+    registration_ip_24h: '同注册 IP 在 24 小时内已有试吃申请或领取',
+    registration_burst: '同注册 IP 在 30 分钟内注册至少 3 个账号',
+    usage_ip_association: '近 7 天共用使用 IP，并有邀请或注册时间关联',
+    usage_ip_shared: '近 7 天共用使用 IP（仅记录证据）',
     browser: '相同浏览器',
     ip: '相同网络来源',
     invitation: '邀请关系关联',

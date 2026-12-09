@@ -106,6 +106,10 @@ export default {
     applied: 'The previewed decisions have been applied.',
   },
   risk: {
+    registration_ip_24h: 'Same registration IP as a trial applicant or recipient within 24 hours',
+    registration_burst: 'At least 3 registrations from the same IP within 30 minutes',
+    usage_ip_association: 'Shared usage IP within 7 days plus referral or registration-time link',
+    usage_ip_shared: 'Shared usage IP within 7 days (evidence only)',
     browser: 'Shared browser',
     ip: 'Shared network source',
     invitation: 'Invitation relationship',
