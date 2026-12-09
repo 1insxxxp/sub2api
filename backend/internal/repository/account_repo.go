@@ -1020,7 +1020,7 @@ func (r *accountRepository) walletTokenMatches(ctx context.Context, accountID in
 	if err != nil {
 		return nil, walletTokenCandidate{}, "", err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var candidates []walletTokenCandidate
 	var source walletTokenCandidate
 	for rows.Next() {

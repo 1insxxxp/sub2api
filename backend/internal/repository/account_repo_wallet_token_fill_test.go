@@ -22,7 +22,10 @@ func walletTokenRows() *sqlmock.Rows {
 func TestWalletTokenFillPreviewMatchesNormalizedURLsAcrossAccounts(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	t.Cleanup(func() {
+		mock.ExpectClose()
+		require.NoError(t, db.Close())
+	})
 	repo := newAccountRepositoryWithSQL(nil, db, nil)
 	mock.ExpectQuery("SELECT id,.*base_url").WillReturnRows(walletTokenRows())
 	preview, err := repo.PreviewWalletTokenFill(context.Background(), 1)
@@ -37,7 +40,10 @@ func TestWalletTokenFillPreviewMatchesNormalizedURLsAcrossAccounts(t *testing.T)
 func TestWalletTokenFillPreviewDoesNotReturnURLQueryParameters(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	t.Cleanup(func() {
+		mock.ExpectClose()
+		require.NoError(t, db.Close())
+	})
 	repo := newAccountRepositoryWithSQL(nil, db, nil)
 	mock.ExpectQuery("SELECT id,.*base_url").WillReturnRows(sqlmock.NewRows([]string{"id", "base_url", "blank"}).
 		AddRow(1, "https://example.com/v1?access_token=query-secret", true).
@@ -53,7 +59,10 @@ func TestWalletTokenFillPreviewDoesNotReturnURLQueryParameters(t *testing.T) {
 func TestWalletTokenFillOnlyWritesBlankTokensAndRechecksURL(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	t.Cleanup(func() {
+		mock.ExpectClose()
+		require.NoError(t, db.Close())
+	})
 	repo := newAccountRepositoryWithSQL(nil, db, nil)
 	mock.ExpectQuery("SELECT id,.*base_url").WillReturnRows(walletTokenRows())
 	mock.ExpectExec("(?s)UPDATE accounts AS a.*jsonb_set.*updated_at.*jsonb_to_recordset.*a.credentials->>'base_url'.*wallet_access_token.*EXISTS").
@@ -69,7 +78,10 @@ func TestWalletTokenFillOnlyWritesBlankTokensAndRechecksURL(t *testing.T) {
 func TestWalletTokenFillRejectsMissingSourceAndBlankToken(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	t.Cleanup(func() {
+		mock.ExpectClose()
+		require.NoError(t, db.Close())
+	})
 	repo := newAccountRepositoryWithSQL(nil, db, nil)
 	_, err = repo.FillWalletAccessTokenByBaseURL(context.Background(), 1, " \t\n")
 	require.ErrorIs(t, err, service.ErrWalletTokenFillInvalid)
