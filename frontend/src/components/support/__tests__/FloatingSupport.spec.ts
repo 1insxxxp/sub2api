@@ -403,12 +403,13 @@ describe('floating support', () => {
   })
 
   it.each([
-    ['sing', .50],
-    ['dance', .59],
-    ['play', .68],
-    ['shades', .77],
-    ['celebrate', .86],
-    ['doze', .95],
+    ['sing', .46],
+    ['dance', .54],
+    ['play', .625],
+    ['shades', .71],
+    ['celebrate', .79],
+    ['doze', .875],
+    ['fried-rice', .96],
   ] as const)('randomly plays %s and stops it as soon as the mascot is approached', async (gesture, choice) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
     const random = vi.spyOn(Math, 'random').mockReturnValue(.5)

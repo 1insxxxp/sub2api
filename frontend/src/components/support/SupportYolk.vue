@@ -38,6 +38,11 @@ defineProps<{
         <span class="rocket"><i /></span>
         <span class="confetti"><i /><i /><i /><i /></span>
         <span class="sleep-marks"><i>z</i><i>Z</i></span>
+        <span class="fried-rice">
+          <span class="rice-toss"><i /><i /><i /><i /></span>
+          <span class="rice-pan" />
+          <span class="rice-spatula" />
+        </span>
       </span>
     </span>
   </span>
@@ -158,6 +163,107 @@ defineProps<{
 .mascot-ambient-play .play-ball { animation: yolk-toss 1700ms linear; }
 .mascot-ambient-play .hand-right { animation: yolk-palm 650ms ease-in-out; }
 .mascot-ambient-play .hand-left { animation: yolk-palm 650ms 950ms ease-in-out; }
+.fried-rice { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.mascot-ambient-fried-rice .fried-rice { animation: yolk-cook 2250ms ease-in-out; }
+.mascot-ambient-fried-rice .yolk { animation: yolk-stir 2250ms ease-in-out; }
+.rice-pan {
+  position: absolute;
+  bottom: 0;
+  left: 10px;
+  width: 24px;
+  height: 10px;
+  border: 1px solid #293942;
+  border-radius: 5px 5px 12px 12px;
+  background: linear-gradient(#788c94, #394c55 62%);
+  transform-origin: right center;
+}
+.rice-pan::before {
+  content: '';
+  position: absolute;
+  inset: 0 1px auto;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff0be;
+  box-shadow: inset 4px 0 #f4bb54, inset -4px 0 #f4bb54;
+}
+.rice-pan::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: -8px;
+  width: 8px;
+  height: 3px;
+  border-radius: 2px;
+  background: #394c55;
+  transform: rotate(-22deg);
+  transform-origin: left center;
+}
+.rice-spatula {
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: #985232;
+  transform: rotate(32deg);
+  transform-origin: left center;
+}
+.rice-spatula::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 5px;
+  height: 4px;
+  border-radius: 1px 2px 2px 1px;
+  background: #b57145;
+}
+.rice-toss i {
+  position: absolute;
+  left: 20px;
+  bottom: 6px;
+  width: 4px;
+  height: 3px;
+  border: 1px solid #b77c3a;
+  border-radius: 2px;
+  background: #fff7d6;
+  opacity: 0;
+  --rice-x: -8px;
+  --rice-y: -15px;
+}
+.rice-toss i:nth-child(2) { --rice-x: -3px; --rice-y: -21px; background: #ffc348; }
+.rice-toss i:nth-child(3) { --rice-x: 5px; --rice-y: -18px; }
+.rice-toss i:nth-child(4) { --rice-x: 10px; --rice-y: -12px; background: #90ba72; }
+.mascot-ambient-fried-rice .rice-pan { animation: yolk-flip-pan 2250ms ease-in-out; }
+.mascot-ambient-fried-rice .rice-spatula { animation: yolk-stir-spatula 2250ms ease-in-out; }
+.mascot-ambient-fried-rice .rice-toss i { animation: yolk-toss-rice 2250ms ease-in-out; }
+@keyframes yolk-cook {
+  0%, 100% { opacity: 0; transform: translateY(3px); }
+  12%, 89% { opacity: 1; transform: translateY(0); }
+}
+@keyframes yolk-stir {
+  20%, 39% { transform: rotate(5deg); }
+  29%, 48% { transform: rotate(-5deg); }
+  58% { transform: translateY(-2px) rotate(3deg); }
+  76% { transform: translateY(1px) scale(1.04, .96); }
+  86% { transform: translateY(-1px); }
+}
+@keyframes yolk-flip-pan {
+  46% { transform: translateY(1px) rotate(-8deg); }
+  57% { transform: translateY(-3px) rotate(24deg); }
+  73% { transform: translateY(1px) rotate(-4deg); }
+  83% { transform: none; }
+}
+@keyframes yolk-stir-spatula {
+  20%, 39%, 75% { transform: rotate(38deg); }
+  29%, 48%, 59% { transform: rotate(-13deg); }
+}
+@keyframes yolk-toss-rice {
+  0%, 48%, 74%, 100% { opacity: 0; transform: none; }
+  54%, 68% { opacity: 1; }
+  60% { opacity: 1; transform: translate(var(--rice-x), var(--rice-y)) rotate(75deg); }
+}
 .mascot-pressed .mascot-pat { animation: yolk-pat 900ms cubic-bezier(.3, 0, .3, 1); }
 .mascot-pressed::before { animation: yolk-shadow 900ms cubic-bezier(.3, 0, .3, 1); }
 .mascot-pressed.mascot-wave .hand-right { animation: yolk-wave 900ms ease-in-out; }

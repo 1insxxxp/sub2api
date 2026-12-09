@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 type Point = { x: number; y: number }
 const storageKey = 'onsite-support:position:v2'
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
-const gestures = ['peek', 'stretch', 'rub', 'swing', 'salute', 'sing', 'dance', 'play', 'shades', 'launch', 'celebrate', 'doze'] as const
+const gestures = ['peek', 'stretch', 'rub', 'swing', 'salute', 'sing', 'dance', 'play', 'shades', 'launch', 'celebrate', 'doze', 'fried-rice'] as const
 export type SupportGesture = typeof gestures[number]
 const between = (min: number, max: number) => min + Math.random() * (max - min)
 
