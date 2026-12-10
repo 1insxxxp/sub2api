@@ -97,7 +97,7 @@ func (r *usageBillingRepository) ApplyBatch(ctx context.Context, cmds []*service
 		}
 		result := outcomes[i].Result
 		result.ThresholdExemptCost = clampUsageBillingDedupThresholdExemptCost(result.ThresholdExemptCost, cmd.BalanceCost)
-		if err := persistUsageBillingThresholdExemptCost(ctx, tx, cmd.RequestID, cmd.APIKeyID, result.ThresholdExemptCost); err != nil {
+		if err := persistUsageBillingThresholdExemptCost(ctx, tx, cmd.RequestID, cmd.APIKeyID, result.ThresholdExemptCost, cmd.BalanceCost); err != nil {
 			return nil, err
 		}
 		if err := enqueueUsagePersistence(ctx, tx, cmd, result.ThresholdExemptCost); err != nil {

@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import SubAdminCommissionManagement from '../SubAdminCommissionManagement.vue'
 
 const { api, showError } = vi.hoisted(() => ({
-  api: { getSettings: vi.fn(), listGrants: vi.fn(), getAll: vi.fn(), listExclusions: vi.fn(), getExcludedUserIDs: vi.fn(), addExclusion: vi.fn(), removeExclusion: vi.fn(), listUsers: vi.fn(), getUser: vi.fn(), updateSettings: vi.fn(), replaceGrants: vi.fn() },
+  api: { listInclusions: vi.fn(), getIncludedUserIDs: vi.fn(), addInclusion: vi.fn(), removeInclusion: vi.fn(), getSettings: vi.fn(), listGrants: vi.fn(), getAll: vi.fn(), listExclusions: vi.fn(), getExcludedUserIDs: vi.fn(), addExclusion: vi.fn(), removeExclusion: vi.fn(), listUsers: vi.fn(), getUser: vi.fn(), updateSettings: vi.fn(), replaceGrants: vi.fn() },
   showError: vi.fn(),
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: {
@@ -60,6 +60,38 @@ beforeEach(() => {
 afterEach(() => { wrappers.splice(0).forEach((wrapper) => wrapper.unmount()); vi.useRealTimers() })
 
 describe('commission exclusion management', () => {
+  it('opens an independent whitelist and refreshes it after adding or removing a member', async () => {
+    api.listInclusions.mockResolvedValue(page([{ ...exclusion, notes: 'Included customer' }]))
+    api.listUsers.mockResolvedValue(page([{ id: 43, email: 'new@example.com' }, { id: 44, email: 'member@example.com' }]))
+    api.getIncludedUserIDs.mockResolvedValue([44])
+    const wrapper = create()
+    await open(wrapper)
+    await wrapper.get('[data-test="dialog-close"]').trigger('click')
+    expect(api.listInclusions).not.toHaveBeenCalled()
+    await wrapper.get('[data-test="commission-inclusions-open"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'BaseDialog' }).props('title')).toBe('adminWorkbench.commission.inclusions')
+    expect(api.listInclusions).toHaveBeenCalledWith({ page: 1, page_size: 10 })
+    expect(wrapper.text()).toContain('Included customer')
+    await wrapper.get('input[type="search"]').setValue('example.com')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(api.getIncludedUserIDs).toHaveBeenCalledWith([43, 44], { signal: expect.any(AbortSignal) })
+    expect(wrapper.get('[data-test="commission-inclusion-add-44"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-test="commission-inclusion-add-43"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="commission-inclusion-remove-42"]').trigger('click')
+    await flushPromises()
+    expect(api.addInclusion).toHaveBeenCalledWith({ user_id: 43 })
+    expect(api.removeInclusion).toHaveBeenCalledWith(42)
+    expect(wrapper.emitted('changed')).toHaveLength(2)
+    expect(api.listInclusions).toHaveBeenCalledTimes(3)
+    expect(api.listExclusions).toHaveBeenCalledTimes(1)
+    expect(api.getExcludedUserIDs).not.toHaveBeenCalled()
+    expect(api.addExclusion).not.toHaveBeenCalled()
+    expect(api.removeExclusion).not.toHaveBeenCalled()
+  })
+
   it('loads the blacklist only when its neutral dialog is opened', async () => {
     const wrapper = create()
     await flushPromises()

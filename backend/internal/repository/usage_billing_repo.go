@@ -77,7 +77,7 @@ func (r *usageBillingRepository) Apply(ctx context.Context, cmd *service.UsageBi
 		return nil, err
 	}
 	result.ThresholdExemptCost = clampUsageBillingDedupThresholdExemptCost(result.ThresholdExemptCost, cmd.BalanceCost)
-	if err := persistUsageBillingThresholdExemptCost(ctx, tx, cmd.RequestID, cmd.APIKeyID, result.ThresholdExemptCost); err != nil {
+	if err := persistUsageBillingThresholdExemptCost(ctx, tx, cmd.RequestID, cmd.APIKeyID, result.ThresholdExemptCost, cmd.BalanceCost); err != nil {
 		return nil, err
 	}
 	if err := enqueueUsagePersistence(ctx, tx, cmd, result.ThresholdExemptCost); err != nil {
@@ -208,7 +208,7 @@ func (r *usageBillingRepository) applyBatchImageBalanceHold(
 	result.Applied = true
 	if replayThresholdExemptCost {
 		result.ThresholdExemptCost = clampUsageBillingDedupThresholdExemptCost(result.ThresholdExemptCost, cmd.ActualAmount)
-		if err := persistUsageBillingThresholdExemptCost(ctx, tx, cmd.RequestID, cmd.APIKeyID, result.ThresholdExemptCost); err != nil {
+		if err := persistUsageBillingThresholdExemptCost(ctx, tx, cmd.RequestID, cmd.APIKeyID, result.ThresholdExemptCost, cmd.ActualAmount); err != nil {
 			return nil, err
 		}
 	}
@@ -232,12 +232,12 @@ func clampUsageBillingDedupThresholdExemptCost(amount, actualAmount float64) flo
 	return amount
 }
 
-func persistUsageBillingThresholdExemptCost(ctx context.Context, tx *sql.Tx, requestID string, apiKeyID int64, amount float64) error {
+func persistUsageBillingThresholdExemptCost(ctx context.Context, tx *sql.Tx, requestID string, apiKeyID int64, amount, walletDebit float64) error {
 	result, err := tx.ExecContext(ctx, `
 		UPDATE usage_billing_dedup
-		SET threshold_exempt_cost = $1
+		SET threshold_exempt_cost = $1, wallet_debit = $4
 		WHERE request_id = $2 AND api_key_id = $3
-	`, amount, requestID, apiKeyID)
+	`, amount, requestID, apiKeyID, walletDebit)
 	if err != nil {
 		return err
 	}
@@ -379,7 +379,7 @@ func deductUsageBillingBalance(ctx context.Context, tx *sql.Tx, userID int64, am
 
 func reserveUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *service.BatchImageBalanceHoldCommand) (*service.BatchImageBalanceHoldResult, error) {
 	if cmd.HoldAmount <= 0 {
-		if err := persistUsageBillingThresholdExemptCost(ctx, tx, cmd.RequestID, cmd.APIKeyID, 0); err != nil {
+		if err := persistUsageBillingThresholdExemptCost(ctx, tx, cmd.RequestID, cmd.APIKeyID, 0, 0); err != nil {
 			return nil, err
 		}
 		return &service.BatchImageBalanceHoldResult{}, nil
@@ -418,7 +418,7 @@ func reserveUsageBillingBatchImageBalance(ctx context.Context, tx *sql.Tx, cmd *
 	`, cmd.HoldAmount, cmd.UserID).Scan(&balance, &frozen, &giftHeld)
 	if err == nil {
 		giftHeld = clampUsageBillingDedupThresholdExemptCost(giftHeld, cmd.HoldAmount)
-		if err := persistUsageBillingThresholdExemptCost(ctx, tx, cmd.RequestID, cmd.APIKeyID, giftHeld); err != nil {
+		if err := persistUsageBillingThresholdExemptCost(ctx, tx, cmd.RequestID, cmd.APIKeyID, giftHeld, 0); err != nil {
 			return nil, err
 		}
 		return &service.BatchImageBalanceHoldResult{NewBalance: &balance, FrozenBalance: &frozen}, nil

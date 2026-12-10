@@ -1,7 +1,7 @@
 <template>
   <BaseDialog
     :show="true"
-    :title="t('adminWorkbench.commission.exclusions')"
+    :title="t(`adminWorkbench.commission.${list}`)"
     appearance="neutral"
     width="normal"
     :close-on-escape="!mutating"
@@ -11,13 +11,13 @@
     <div class="min-w-0 space-y-5">
       <div class="rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 dark:border-blue-900/40 dark:bg-blue-950/20">
         <p class="text-xs leading-5 text-gray-600 dark:text-dark-300">
-        {{ t('adminWorkbench.commission.exclusionsHint') }}
+          {{ t(`adminWorkbench.commission.${list}Hint`) }}
         </p>
       </div>
 
       <div class="min-w-0 space-y-2.5">
         <div class="flex items-center justify-between gap-3">
-          <label class="text-sm font-semibold text-gray-900 dark:text-white" for="commission-exclusion-search">
+          <label class="text-sm font-semibold text-gray-900 dark:text-white" :for="`commission-${entryName}-search`">
             {{ t('adminWorkbench.commission.exclusionSearch') }}
           </label>
           <span class="text-[11px] font-medium uppercase tracking-wide text-gray-400 dark:text-dark-500">ID / Email</span>
@@ -25,9 +25,9 @@
         <label class="relative block">
           <span class="sr-only">{{ t('adminWorkbench.commission.exclusionSearch') }}</span>
           <input
-            id="commission-exclusion-search"
+            :id="`commission-${entryName}-search`"
             v-model="query"
-            data-test="commission-exclusions-search"
+            :data-test="`commission-${list}-search`"
             class="input h-11 rounded-xl border-gray-200 bg-white pl-4 shadow-sm transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-dark-600 dark:bg-dark-800 dark:focus:border-blue-500 dark:focus:ring-blue-950"
             type="search"
             autocomplete="off"
@@ -47,12 +47,12 @@
             </div>
             <button
               type="button"
-              :data-test="`commission-exclusion-add-${user.id}`"
+              :data-test="`commission-${entryName}-add-${user.id}`"
               class="btn btn-secondary min-h-9 shrink-0 rounded-lg px-3 text-xs"
-              :disabled="mutating || isExcluded(user.id)"
+              :disabled="mutating || isMember(user.id)"
               @click="add(user.id)"
             >
-              {{ t(isExcluded(user.id) ? 'adminWorkbench.commission.alreadyExcluded' : 'adminWorkbench.commission.addExclusion') }}
+              {{ isMember(user.id) ? t(inclusion ? 'adminWorkbench.commission.alreadyIncluded' : 'adminWorkbench.commission.alreadyExcluded') : t('adminWorkbench.commission.addExclusion') }}
             </button>
           </li>
         </ul>
@@ -61,7 +61,7 @@
 
       <section class="min-w-0 border-t border-gray-100 pt-5 dark:border-dark-700">
         <div class="mb-2.5 flex items-center justify-between gap-3">
-          <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('adminWorkbench.commission.excludedCustomers') }}</h3>
+          <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t(inclusion ? 'adminWorkbench.commission.includedCustomers' : 'adminWorkbench.commission.excludedCustomers') }}</h3>
           <span v-if="total" class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500 dark:bg-dark-700 dark:text-dark-300">{{ total }}</span>
         </div>
         <div v-if="loading" class="py-6 text-center text-sm text-gray-500 dark:text-dark-400" role="status">{{ t('common.loading') }}</div>
@@ -69,12 +69,12 @@
           <p class="text-sm text-red-600 dark:text-red-400" role="alert">{{ listError }}</p>
           <button type="button" class="btn btn-secondary min-h-11" @click="loadList">{{ t('common.refresh') }}</button>
         </div>
-        <p v-else-if="items.length === 0" class="py-6 text-center text-sm text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.emptyExclusions') }}</p>
+        <p v-else-if="items.length === 0" class="py-6 text-center text-sm text-gray-500 dark:text-dark-400">{{ t(inclusion ? 'adminWorkbench.commission.emptyInclusions' : 'adminWorkbench.commission.emptyExclusions') }}</p>
         <ul v-else class="max-h-[360px] overflow-y-auto rounded-xl border border-gray-200 bg-white pr-1 dark:border-dark-700 dark:bg-dark-800">
           <li
             v-for="item in items"
             :key="item.user_id"
-            :data-test="`commission-exclusion-${item.user_id}`"
+            :data-test="`commission-${entryName}-${item.user_id}`"
             class="flex min-w-0 items-center gap-3 border-b border-gray-100 px-3.5 py-3 last:border-b-0 dark:border-dark-700"
           >
             <div class="min-w-0 flex-1 space-y-1">
@@ -87,7 +87,7 @@
             </div>
             <button
               type="button"
-              :data-test="`commission-exclusion-remove-${item.user_id}`"
+              :data-test="`commission-${entryName}-remove-${item.user_id}`"
               class="btn btn-secondary min-h-9 shrink-0 rounded-lg px-3 text-xs"
               :disabled="mutating"
               @click="remove(item.user_id)"
@@ -117,7 +117,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { adminAPI, type SubAdminCommissionExclusion } from '@/api/admin'
+import { adminAPI, type CommissionMembershipList, type SubAdminCommissionMember } from '@/api/admin'
 import type { AdminUser } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -125,11 +125,20 @@ import { formatDateTime } from '@/utils/format'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Pagination from '@/components/common/Pagination.vue'
 
+const props = defineProps<{ list: CommissionMembershipList }>()
+const inclusion = props.list === 'inclusions'
+const entryName = inclusion ? 'inclusion' : 'exclusion'
+const commission = adminAPI.subAdminCommission
+const listMembers = inclusion ? commission.listInclusions : commission.listExclusions
+const getMemberIDs = inclusion ? commission.getIncludedUserIDs : commission.getExcludedUserIDs
+const addMember = inclusion ? commission.addInclusion : commission.addExclusion
+const removeMember = inclusion ? commission.removeInclusion : commission.removeExclusion
+
 const emit = defineEmits<{ (event: 'close' | 'changed'): void }>()
 const { t } = useI18n()
 const appStore = useAppStore()
-const items = ref<SubAdminCommissionExclusion[]>([])
-const excludedUserIDs = ref<Set<number>>(new Set())
+const items = ref<SubAdminCommissionMember[]>([])
+const memberUserIDs = ref<Set<number>>(new Set())
 const page = ref(1)
 const pageSize = 10
 const total = ref(0)
@@ -147,8 +156,8 @@ let searchRequestID = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let searchController: AbortController | undefined
 
-function isExcluded(userID: number) {
-  return excludedUserIDs.value.has(userID) || items.value.some((item) => item.user_id === userID)
+function isMember(userID: number) {
+  return memberUserIDs.value.has(userID) || items.value.some((item) => item.user_id === userID)
 }
 
 function close() {
@@ -160,7 +169,7 @@ async function loadList() {
   loading.value = true
   listError.value = ''
   try {
-    const response = await adminAPI.subAdminCommission.listExclusions({ page: page.value, page_size: pageSize })
+    const response = await listMembers({ page: page.value, page_size: pageSize })
     if (disposed || requestID !== listRequestID) return
     total.value = response.total
     const lastPage = Math.max(1, Math.ceil(response.total / pageSize))
@@ -170,9 +179,9 @@ async function loadList() {
       return
     }
     items.value = response.items
-    const known = new Set(excludedUserIDs.value)
+    const known = new Set(memberUserIDs.value)
     response.items.forEach((item) => known.add(item.user_id))
-    excludedUserIDs.value = known
+    memberUserIDs.value = known
   } catch (error: unknown) {
     if (!disposed && requestID === listRequestID) listError.value = extractApiErrorMessage(error, t('adminWorkbench.commission.loadFailed'))
   } finally {
@@ -219,13 +228,13 @@ async function searchUsers(keyword: string, requestID: number) {
     }
     if (!disposed && requestID === searchRequestID) {
       const foundIDs = new Set(found.map((user) => user.id))
-      const known = new Set([...excludedUserIDs.value].filter((id) => !foundIDs.has(id)))
-      const excluded = foundIDs.size
-        ? await adminAPI.subAdminCommission.getExcludedUserIDs([...foundIDs], { signal: controller.signal })
+      const known = new Set([...memberUserIDs.value].filter((id) => !foundIDs.has(id)))
+      const members = foundIDs.size
+        ? await getMemberIDs([...foundIDs], { signal: controller.signal })
         : []
-      excluded.forEach((id) => known.add(id))
+      members.forEach((id) => known.add(id))
       if (disposed || requestID !== searchRequestID || controller.signal.aborted) return
-      excludedUserIDs.value = known
+      memberUserIDs.value = known
       results.value = found
     }
   } catch (error: unknown) {
@@ -255,7 +264,7 @@ async function mutate(action: () => Promise<unknown>) {
     query.value = ''
     clearSearch()
     emit('changed')
-    appStore.showSuccess(t('adminWorkbench.commission.exclusionsSaved'))
+    appStore.showSuccess(t(`adminWorkbench.commission.${props.list}Saved`))
     await loadList()
   } catch (error: unknown) {
     if (!disposed) appStore.showError(extractApiErrorMessage(error, t('adminWorkbench.commission.saveFailed')))
@@ -266,17 +275,17 @@ async function mutate(action: () => Promise<unknown>) {
 
 function add(userID: number) {
   return mutate(async () => {
-    await adminAPI.subAdminCommission.addExclusion({ user_id: userID })
-    excludedUserIDs.value = new Set(excludedUserIDs.value).add(userID)
+    await addMember({ user_id: userID })
+    memberUserIDs.value = new Set(memberUserIDs.value).add(userID)
   })
 }
 
 function remove(userID: number) {
   return mutate(async () => {
-    await adminAPI.subAdminCommission.removeExclusion(userID)
-    const known = new Set(excludedUserIDs.value)
+    await removeMember(userID)
+    const known = new Set(memberUserIDs.value)
     known.delete(userID)
-    excludedUserIDs.value = known
+    memberUserIDs.value = known
   })
 }
 

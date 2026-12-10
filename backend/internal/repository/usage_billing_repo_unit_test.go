@@ -460,7 +460,7 @@ func TestReserveUsageBillingBatchImageBalance_MovesAvailableToFrozen(t *testing.
 		WithArgs(2.5, int64(42)).
 		WillReturnRows(sqlmock.NewRows([]string{"balance", "frozen_balance", "gift_held"}).AddRow(7.5, 2.5, 1.5))
 	mock.ExpectExec(`UPDATE usage_billing_dedup\s+SET threshold_exempt_cost = \$1`).
-		WithArgs(1.5, "batch_image_hold:test", int64(7)).
+		WithArgs(1.5, "batch_image_hold:test", int64(7), 0.0).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 

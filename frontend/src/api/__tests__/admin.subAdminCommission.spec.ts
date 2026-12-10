@@ -72,6 +72,26 @@ describe('admin sub-admin commission api', () => {
     expect(put).not.toHaveBeenCalled()
   })
 
+  it('uses the inclusion routes with the same membership payloads and response shapes', async () => {
+    const path = '/admin/sub-admin-commissions/inclusions'
+    const entry = { id: 9, user_id: 42, user_email: 'client@example.com', username: 'Client', notes: 'VIP', started_at: '2026-10-18T10:00:00Z' }
+    const query = { page: 2, page_size: 10 }
+    const result = { items: [entry], total: 11, ...query, pages: 2 }
+    const signal = new AbortController().signal
+    get.mockResolvedValueOnce({ data: result }).mockResolvedValueOnce({ data: { user_ids: [42] } })
+    post.mockResolvedValueOnce({ data: entry })
+    remove.mockResolvedValueOnce({ data: { message: 'success' } })
+
+    expect(await subAdminCommissionAPI.listInclusions(query)).toEqual(result)
+    expect(await subAdminCommissionAPI.getIncludedUserIDs([41, 42], { signal })).toEqual([42])
+    expect(await subAdminCommissionAPI.addInclusion({ user_id: 42 })).toEqual(entry)
+    expect(await subAdminCommissionAPI.removeInclusion(42)).toBeUndefined()
+    expect(get).toHaveBeenNthCalledWith(1, path, { params: query })
+    expect(get).toHaveBeenNthCalledWith(2, path + '/status', { params: { user_ids: '41,42' }, signal })
+    expect(post).toHaveBeenCalledWith(path, { user_id: 42 })
+    expect(remove).toHaveBeenCalledWith(path + '/42')
+  })
+
   it('lists exclusions with pagination and preserves the server effective time', async () => {
     const result = { items: [{ id: 1, user_id: 42, user_email: 'client@example.com', username: 'Client', started_at: '2026-10-18T10:00:00Z' }], total: 21, page: 2, page_size: 10, pages: 3 }
     get.mockResolvedValueOnce({ data: result })

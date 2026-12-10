@@ -56,9 +56,12 @@ type SubAdminCommissionDayGroup struct {
 	CommissionAmount float64
 }
 
-// SubAdminCommissionExclusion describes a currently active customer exclusion.
+type SubAdminCommissionExclusion = SubAdminCommissionInterval
+type SubAdminCommissionInclusion = SubAdminCommissionInterval
+
+// SubAdminCommissionInterval describes a currently active inclusion or exclusion.
 // Closed intervals remain in storage so past reports never change on removal.
-type SubAdminCommissionExclusion struct {
+type SubAdminCommissionInterval struct {
 	ID        int64
 	UserID    int64
 	UserEmail string
@@ -105,6 +108,10 @@ type SubAdminCommissionRepository interface {
 	ListExcludedUserIDs(ctx context.Context, userIDs []int64) ([]int64, error)
 	AddExclusion(ctx context.Context, userID, operatorID int64) (*SubAdminCommissionExclusion, error)
 	RemoveExclusion(ctx context.Context, userID int64) error
+	ListInclusions(ctx context.Context, params pagination.PaginationParams) ([]SubAdminCommissionInclusion, pagination.PaginationResult, error)
+	ListIncludedUserIDs(ctx context.Context, userIDs []int64) ([]int64, error)
+	AddInclusion(ctx context.Context, userID, operatorID int64) (*SubAdminCommissionInclusion, error)
+	RemoveInclusion(ctx context.Context, userID int64) error
 }
 
 type SubAdminCommissionService struct {
@@ -177,6 +184,40 @@ func (s *SubAdminCommissionService) RemoveExclusion(ctx context.Context, userID 
 		return ErrSubAdminCommissionRepoMissing
 	}
 	return s.repo.RemoveExclusion(ctx, userID)
+}
+
+func (s *SubAdminCommissionService) ListInclusions(ctx context.Context, params pagination.PaginationParams) ([]SubAdminCommissionInclusion, pagination.PaginationResult, error) {
+	if s == nil || s.repo == nil {
+		return nil, pagination.PaginationResult{}, ErrSubAdminCommissionRepoMissing
+	}
+	return s.repo.ListInclusions(ctx, params)
+}
+
+func (s *SubAdminCommissionService) ListIncludedUserIDs(ctx context.Context, userIDs []int64) ([]int64, error) {
+	if s == nil || s.repo == nil {
+		return nil, ErrSubAdminCommissionRepoMissing
+	}
+	return s.repo.ListIncludedUserIDs(ctx, userIDs)
+}
+
+func (s *SubAdminCommissionService) AddInclusion(ctx context.Context, userID, operatorID int64) (*SubAdminCommissionInclusion, error) {
+	if userID <= 0 {
+		return nil, ErrSubAdminCommissionTargetInvalid
+	}
+	if s == nil || s.repo == nil {
+		return nil, ErrSubAdminCommissionRepoMissing
+	}
+	return s.repo.AddInclusion(ctx, userID, operatorID)
+}
+
+func (s *SubAdminCommissionService) RemoveInclusion(ctx context.Context, userID int64) error {
+	if userID <= 0 {
+		return ErrSubAdminCommissionTargetInvalid
+	}
+	if s == nil || s.repo == nil {
+		return ErrSubAdminCommissionRepoMissing
+	}
+	return s.repo.RemoveInclusion(ctx, userID)
 }
 
 func (s *SubAdminCommissionService) ListAllGrants(ctx context.Context) ([]SubAdminCommissionGrant, error) {

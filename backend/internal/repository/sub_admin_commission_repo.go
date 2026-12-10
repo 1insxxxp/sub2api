@@ -305,10 +305,10 @@ func (r *subAdminCommissionRepository) listLiveDayGroups(ctx context.Context, su
 		)
 		SELECT g.id, g.name, COUNT(ul.id) AS requests,
 			COALESCE(SUM(COALESCE(ul.input_tokens, 0) + COALESCE(ul.output_tokens, 0) + COALESCE(ul.cache_creation_tokens, 0) + COALESCE(ul.cache_read_tokens, 0)), 0) AS total_tokens,
-			COALESCE(SUM(ul.funded_cost), 0) AS actual_cost
+			COALESCE(SUM(ul.commission_cost), 0) AS actual_cost
 		FROM global_grants gg
 		JOIN groups g ON g.id = gg.group_id
-		LEFT JOIN commission_funded_usage ul ON ul.group_id = gg.group_id AND ul.created_at >= $1 AND ul.created_at < $2
+		LEFT JOIN commission_report_usage ul ON ul.group_id = gg.group_id AND ul.created_at >= $1 AND ul.created_at < $2
 				AND NOT EXISTS (
 					SELECT 1 FROM sub_admin_commission_exclusions ce
 					WHERE ce.user_id = ul.user_id AND ce.started_at <= ul.created_at
@@ -402,7 +402,7 @@ func (r *subAdminCommissionRepository) ListDayGroupLogs(ctx context.Context, sub
 
 	baseArgs := []any{groupID, dayStart.UTC(), dayEnd.UTC()}
 	baseFrom := `
-		FROM commission_funded_usage ul
+		FROM commission_report_usage ul
 		JOIN (
 			SELECT cg.group_id, MIN(cg.granted_date) AS granted_date
 			FROM sub_admin_commission_grants cg
@@ -426,7 +426,11 @@ func (r *subAdminCommissionRepository) ListDayGroupLogs(ctx context.Context, sub
 	rows, err := r.sql.QueryContext(ctx, `
 		SELECT ul.id, ul.request_id, ul.created_at, ul.user_id, COALESCE(u.email, ''),
 			ul.api_key_id, COALESCE(ak.name, ''), ul.group_id, g.name, ul.model, ul.requested_model,
-			ul.input_tokens, ul.output_tokens, ul.cache_creation_tokens, ul.cache_read_tokens, ul.funded_cost
+			ul.input_tokens, ul.output_tokens, ul.cache_creation_tokens, ul.cache_read_tokens,
+			CASE WHEN EXISTS (SELECT 1 FROM sub_admin_commission_exclusions ce
+				WHERE ce.user_id = ul.user_id AND ce.started_at <= ul.created_at
+				AND (ce.ended_at IS NULL OR ul.created_at < ce.ended_at))
+			THEN 0 ELSE ul.commission_cost END
 		`+baseFrom+`
 		ORDER BY ul.created_at DESC, ul.id DESC
 		LIMIT $4 OFFSET $5
@@ -537,8 +541,8 @@ func (r *subAdminCommissionRepository) loadCalendarLiveCosts(ctx context.Context
 			WHERE cg.enabled = TRUE
 			GROUP BY cg.group_id
 		)
-		SELECT (ul.created_at AT TIME ZONE $3)::date::text AS date, COALESCE(SUM(ul.funded_cost), 0) AS actual_cost
-		FROM commission_funded_usage ul
+		SELECT (ul.created_at AT TIME ZONE $3)::date::text AS date, COALESCE(SUM(ul.commission_cost), 0) AS actual_cost
+		FROM commission_report_usage ul
 		JOIN global_grants gg ON gg.group_id = ul.group_id
 		WHERE (ul.created_at AT TIME ZONE $3)::date >= gg.granted_date
 			AND ul.created_at >= $1 AND ul.created_at < $2

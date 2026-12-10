@@ -119,7 +119,7 @@ func TestSubAdminCommissionRepositoryListCalendarUsesGlobalGrants(t *testing.T) 
 		WithArgs("2026-08-01", "2026-08-21").
 		WillReturnRows(sqlmock.NewRows([]string{"date", "actual_cost"}).
 			AddRow("2026-08-21", 12.5))
-	mock.ExpectQuery(`(?s)FROM commission_funded_usage ul.*JOIN global_grants gg.*GROUP BY 1`).
+	mock.ExpectQuery(`(?s)FROM commission_report_usage ul.*JOIN global_grants gg.*GROUP BY 1`).
 		WithArgs(todayStart.AddDate(0, 0, -1).UTC(), todayStart.AddDate(0, 0, 1).UTC(), service.GroupUsageTimezoneName()).
 		WillReturnRows(sqlmock.NewRows([]string{"date", "actual_cost"}))
 
@@ -150,7 +150,7 @@ func TestSubAdminCommissionRepositoryListCalendarUsesLiveLogsForYesterdayWithGlo
 	mock.ExpectQuery(`(?s)FROM usage_group_daily_rollups r.*JOIN global_grants gg.*GROUP BY r\.bucket_date.*ORDER BY r\.bucket_date ASC`).
 		WithArgs("2026-08-01", "2026-08-22").
 		WillReturnRows(sqlmock.NewRows([]string{"date", "actual_cost"}))
-	mock.ExpectQuery(`(?s)FROM commission_funded_usage ul.*JOIN global_grants gg.*GROUP BY 1`).
+	mock.ExpectQuery(`(?s)FROM commission_report_usage ul.*JOIN global_grants gg.*GROUP BY 1`).
 		WithArgs(yesterdayStart.UTC(), todayStart.AddDate(0, 0, 1).UTC(), service.GroupUsageTimezoneName()).
 		WillReturnRows(sqlmock.NewRows([]string{"date", "actual_cost"}).
 			AddRow("2026-08-22", 9.5))
@@ -205,7 +205,7 @@ func TestSubAdminCommissionRepositoryListDayGroupsUsesLiveLogsForYesterdayWithGl
 	yesterdayStart := todayStart.AddDate(0, 0, -1)
 	yesterday := service.GroupUsageDate(yesterdayStart)
 
-	mock.ExpectQuery(`(?s)WITH global_grants AS .*JOIN groups g ON g.id = gg\.group_id.*LEFT JOIN commission_funded_usage ul ON ul\.group_id = gg\.group_id AND ul\.created_at >= \$1.*ul\.created_at < \$2.*\$3::date >= gg\.granted_date`).
+	mock.ExpectQuery(`(?s)WITH global_grants AS .*JOIN groups g ON g.id = gg\.group_id.*LEFT JOIN commission_report_usage ul ON ul\.group_id = gg\.group_id AND ul\.created_at >= \$1.*ul\.created_at < \$2.*\$3::date >= gg\.granted_date`).
 		WithArgs(yesterdayStart.UTC(), todayStart.UTC(), yesterday).
 		WillReturnRows(sqlmock.NewRows([]string{"group_id", "group_name", "requests", "total_tokens", "actual_cost"}).
 			AddRow(int64(9), "Claude 特价", int64(3), int64(4200), 12.5))
@@ -228,7 +228,7 @@ func TestSubAdminCommissionRepositoryListDayGroupsLiveHidesInactiveGroupsWithout
 	require.NoError(t, err)
 	today := service.GroupUsageDate(todayStart)
 
-	mock.ExpectQuery(`(?s)JOIN groups g ON g\.id = gg\.group_id.*LEFT JOIN commission_funded_usage ul ON .*WHERE \$3::date >= gg\.granted_date\s+AND\s+\(\(g\.status = 'active' AND g\.deleted_at IS NULL\) OR ul\.id IS NOT NULL\)`).
+	mock.ExpectQuery(`(?s)JOIN groups g ON g\.id = gg\.group_id.*LEFT JOIN commission_report_usage ul ON .*WHERE \$3::date >= gg\.granted_date\s+AND\s+\(\(g\.status = 'active' AND g\.deleted_at IS NULL\) OR ul\.id IS NOT NULL\)`).
 		WithArgs(todayStart.UTC(), todayStart.AddDate(0, 0, 1).UTC(), today).
 		WillReturnRows(sqlmock.NewRows([]string{"group_id", "group_name", "requests", "total_tokens", "actual_cost"}).
 			AddRow(int64(9), "Active group", int64(0), int64(0), 0.0))
@@ -247,7 +247,7 @@ func TestSubAdminCommissionRepositoryListDayGroupsLiveKeepsInactiveGroupsWithUsa
 	require.NoError(t, err)
 	today := service.GroupUsageDate(todayStart)
 
-	mock.ExpectQuery(`(?s)JOIN groups g ON g\.id = gg\.group_id.*LEFT JOIN commission_funded_usage ul ON .*WHERE \$3::date >= gg\.granted_date\s+AND\s+\(\(g\.status = 'active' AND g\.deleted_at IS NULL\) OR ul\.id IS NOT NULL\)`).
+	mock.ExpectQuery(`(?s)JOIN groups g ON g\.id = gg\.group_id.*LEFT JOIN commission_report_usage ul ON .*WHERE \$3::date >= gg\.granted_date\s+AND\s+\(\(g\.status = 'active' AND g\.deleted_at IS NULL\) OR ul\.id IS NOT NULL\)`).
 		WithArgs(todayStart.UTC(), todayStart.AddDate(0, 0, 1).UTC(), today).
 		WillReturnRows(sqlmock.NewRows([]string{"group_id", "group_name", "requests", "total_tokens", "actual_cost"}).
 			AddRow(int64(127), "Inactive group", int64(1), int64(120), 12.5))
@@ -298,9 +298,9 @@ func TestSubAdminCommissionRepositoryListDayGroupLogsPaginatesAndJoinsAssociatio
 
 	mock.ExpectQuery(`(?s)SELECT EXISTS.*WITH global_grants AS .*FROM sub_admin_commission_grants.*WHERE gg\.group_id = \$1.*\$2::date >= gg\.granted_date`).
 		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
-	mock.ExpectQuery(`(?s)SELECT COUNT\(\*\).*FROM commission_funded_usage ul.*JOIN \(.*sub_admin_commission_grants.*\) gg.*JOIN users u.*JOIN api_keys ak.*JOIN groups g`).
+	mock.ExpectQuery(`(?s)SELECT COUNT\(\*\).*FROM commission_report_usage ul.*JOIN \(.*sub_admin_commission_grants.*\) gg.*JOIN users u.*JOIN api_keys ak.*JOIN groups g`).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(int64(1)))
-	mock.ExpectQuery(`(?s)SELECT .*ul.id.*u.email.*ak.name.*g.name.*FROM commission_funded_usage ul.*JOIN \(.*sub_admin_commission_grants.*\) gg.*JOIN users u.*JOIN api_keys ak.*JOIN groups g.*ORDER BY ul.created_at DESC.*LIMIT \$4 OFFSET \$5`).
+	mock.ExpectQuery(`(?s)SELECT .*ul.id.*u.email.*ak.name.*g.name.*FROM commission_report_usage ul.*JOIN \(.*sub_admin_commission_grants.*\) gg.*JOIN users u.*JOIN api_keys ak.*JOIN groups g.*ORDER BY ul.created_at DESC.*LIMIT \$4 OFFSET \$5`).
 		WillReturnRows(sqlmock.NewRows([]string{
 			"id", "request_id", "created_at", "user_id", "user_email", "api_key_id", "api_key_name",
 			"group_id", "group_name", "model", "requested_model", "input_tokens", "output_tokens",

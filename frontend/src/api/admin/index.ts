@@ -135,6 +135,9 @@ export type {
   SubAdminCommissionMonthlyReport,
   SubAdminCommissionDayGroup,
   SubAdminCommissionExclusion,
+  SubAdminCommissionMember,
+  CommissionMembershipList,
+  CommissionMembershipQuery,
   CommissionExclusionsQuery,
   WorkbenchCommissionCalendarQuery
 } from './subAdminCommission'

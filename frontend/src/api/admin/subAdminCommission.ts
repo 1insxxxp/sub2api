@@ -52,7 +52,9 @@ export interface SubAdminCommissionDayGroup {
   commission_amount: number
 }
 
-export interface SubAdminCommissionExclusion {
+export type CommissionMembershipList = 'exclusions' | 'inclusions'
+
+export interface SubAdminCommissionMember {
   id: number
   user_id: number
   user_email: string
@@ -61,10 +63,14 @@ export interface SubAdminCommissionExclusion {
   started_at: string
 }
 
-export interface CommissionExclusionsQuery {
+export type SubAdminCommissionExclusion = SubAdminCommissionMember
+
+export interface CommissionMembershipQuery {
   page?: number
   page_size?: number
 }
+
+export type CommissionExclusionsQuery = CommissionMembershipQuery
 
 export interface WorkbenchCommissionCalendarQuery {
   month?: string
@@ -140,40 +146,37 @@ export async function getWorkbenchMonthlyReport(
   return data
 }
 
-export async function listExclusions(
-  query: CommissionExclusionsQuery = {}
-): Promise<PaginatedResponse<SubAdminCommissionExclusion>> {
-  const { data } = await apiClient.get<PaginatedResponse<SubAdminCommissionExclusion>>(
-    '/admin/sub-admin-commissions/exclusions',
-    { params: query }
-  )
-  return data
+function membershipAPI(list: CommissionMembershipList) {
+  const path = `/admin/sub-admin-commissions/${list}`
+  return {
+    async list(query: CommissionMembershipQuery = {}) {
+      const { data } = await apiClient.get<PaginatedResponse<SubAdminCommissionMember>>(path, { params: query })
+      return data
+    },
+    async getUserIDs(userIDs: number[], config?: { signal?: AbortSignal }) {
+      const { data } = await apiClient.get<{ user_ids: number[] }>(`${path}/status`, {
+        params: { user_ids: userIDs.join(',') },
+        signal: config?.signal
+      })
+      return data.user_ids
+    },
+    async add(payload: { user_id: number }) {
+      const { data } = await apiClient.post<SubAdminCommissionMember>(path, payload)
+      return data
+    },
+    async remove(userID: number) {
+      await apiClient.delete<{ message: string }>(`${path}/${userID}`)
+    }
+  }
 }
 
-export async function getExcludedUserIDs(
-  userIDs: number[],
-  config?: { signal?: AbortSignal }
-): Promise<number[]> {
-  const { data } = await apiClient.get<{ user_ids: number[] }>(
-    '/admin/sub-admin-commissions/exclusions/status',
-    { params: { user_ids: userIDs.join(',') }, signal: config?.signal }
-  )
-  return data.user_ids
-}
+export const {
+  list: listExclusions, getUserIDs: getExcludedUserIDs, add: addExclusion, remove: removeExclusion
+} = membershipAPI('exclusions')
 
-export async function addExclusion(
-  payload: { user_id: number }
-): Promise<SubAdminCommissionExclusion> {
-  const { data } = await apiClient.post<SubAdminCommissionExclusion>(
-    '/admin/sub-admin-commissions/exclusions',
-    payload
-  )
-  return data
-}
-
-export async function removeExclusion(userID: number): Promise<void> {
-  await apiClient.delete(`/admin/sub-admin-commissions/exclusions/${userID}`)
-}
+export const {
+  list: listInclusions, getUserIDs: getIncludedUserIDs, add: addInclusion, remove: removeInclusion
+} = membershipAPI('inclusions')
 
 export const subAdminCommissionAPI = {
   getSettings,
@@ -188,6 +191,10 @@ export const subAdminCommissionAPI = {
   getExcludedUserIDs,
   addExclusion,
   removeExclusion,
+  listInclusions,
+  getIncludedUserIDs,
+  addInclusion,
+  removeInclusion,
 }
 
 export default subAdminCommissionAPI

@@ -19,6 +19,10 @@ type subAdminCommissionService interface {
 	ListExcludedUserIDs(ctx context.Context, userIDs []int64) ([]int64, error)
 	AddExclusion(ctx context.Context, userID, operatorID int64) (*service.SubAdminCommissionExclusion, error)
 	RemoveExclusion(ctx context.Context, userID int64) error
+	ListInclusions(ctx context.Context, params pagination.PaginationParams) ([]service.SubAdminCommissionInclusion, pagination.PaginationResult, error)
+	ListIncludedUserIDs(ctx context.Context, userIDs []int64) ([]int64, error)
+	AddInclusion(ctx context.Context, userID, operatorID int64) (*service.SubAdminCommissionInclusion, error)
+	RemoveInclusion(ctx context.Context, userID int64) error
 	GetSettings(ctx context.Context) (float64, error)
 	SetSettings(ctx context.Context, rate float64) (float64, error)
 	ListAllGrants(ctx context.Context) ([]service.SubAdminCommissionGrant, error)

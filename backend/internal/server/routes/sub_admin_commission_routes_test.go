@@ -22,17 +22,20 @@ func TestSubAdminCommissionRoutesHideLogsAndProtectExclusions(t *testing.T) {
 	audit := middleware.AuditLogMiddleware(func(c *gin.Context) { c.Next() })
 	stepUp := middleware.StepUpAuthMiddleware(func(c *gin.Context) { c.Next() })
 	RegisterAdminRoutes(router.Group("/api/v1"), h, adminAuth, workbenchAuth, audit, stepUp, nil, &middleware.PanelRateLimiter{})
-	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodDelete} {
-		path := "/api/v1/admin/sub-admin-commissions/exclusions"
-		if method == http.MethodDelete {
-			path += "/7"
+	for _, list := range []string{"exclusions", "inclusions"} {
+		for _, route := range []struct{ method, suffix string }{
+			{http.MethodGet, ""}, {http.MethodGet, "/status?user_ids=7"},
+			{http.MethodPost, ""}, {http.MethodDelete, "/7"},
+		} {
+			rec := httptest.NewRecorder()
+			path := "/api/v1/admin/sub-admin-commissions/" + list + route.suffix
+			router.ServeHTTP(rec, httptest.NewRequest(route.method, path, nil))
+			require.Equal(t, http.StatusForbidden, rec.Code, "%s %s", route.method, path)
 		}
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
-		require.Equal(t, http.StatusForbidden, rec.Code, method)
 	}
 	for _, path := range []string{
 		"/api/v1/admin/workbench/commission/exclusions",
+		"/api/v1/admin/workbench/commission/inclusions",
 		"/api/v1/admin/workbench/commission/days/2026-10-18/groups/1/logs",
 	} {
 		rec := httptest.NewRecorder()

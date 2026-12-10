@@ -449,7 +449,7 @@ func createGroupUsageRollupTriggerTestSchema(t *testing.T, ctx context.Context, 
 	`+usageLogsDDL)
 	require.NoError(t, err)
 	_, err = tx.ExecContext(ctx, `
-		CREATE VIEW commission_funded_usage AS SELECT ul.*,ul.actual_cost AS funded_cost FROM usage_logs ul;
+		CREATE VIEW commission_report_usage AS SELECT ul.*,ul.actual_cost AS commission_cost FROM usage_logs ul;
 		CREATE TABLE empty_response_claims (
 			usage_log_id BIGINT UNIQUE
 		);

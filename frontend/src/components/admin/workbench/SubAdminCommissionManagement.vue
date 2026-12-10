@@ -15,16 +15,18 @@
     </button>
     <button
       type="button"
-      data-test="commission-exclusions-open"
+      v-for="list in membershipLists"
+      :key="list"
+      :data-test="`commission-${list}-open`"
       class="btn btn-secondary min-h-11 justify-center gap-2 px-3"
-      :title="t('adminWorkbench.commission.exclusions')"
-      :aria-label="t('adminWorkbench.commission.exclusions')"
+      :title="t(`adminWorkbench.commission.${list}`)"
+      :aria-label="t(`adminWorkbench.commission.${list}`)"
       aria-haspopup="dialog"
-      :aria-expanded="showExclusions"
-      @click="showExclusions = true"
+      :aria-expanded="activeList === list"
+      @click="activeList = list"
     >
-      <Icon name="ban" size="sm" />
-      <span>{{ t('adminWorkbench.commission.exclusions') }}</span>
+      <Icon :name="list === 'exclusions' ? 'ban' : 'checkCircle'" size="sm" />
+      <span>{{ t(`adminWorkbench.commission.${list}`) }}</span>
     </button>
 
     <BaseDialog
@@ -129,8 +131,10 @@
       </template>
     </BaseDialog>
     <SubAdminCommissionExclusionsDialog
-      v-if="showExclusions"
-      @close="showExclusions = false"
+      v-if="activeList"
+      :key="activeList"
+      :list="activeList"
+      @close="activeList = null"
       @changed="emit('changed')"
     />
   </div>
@@ -139,7 +143,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { adminAPI } from '@/api/admin'
+import { adminAPI, type CommissionMembershipList } from '@/api/admin'
 import type { AdminGroup } from '@/types'
 import type { SubAdminCommissionGrant } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
@@ -149,7 +153,8 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import SubAdminCommissionExclusionsDialog from './SubAdminCommissionExclusionsDialog.vue'
 
 const emit = defineEmits<{ (event: 'changed'): void }>()
-const showExclusions = ref(false)
+const membershipLists = ['exclusions', 'inclusions'] as const
+const activeList = ref<CommissionMembershipList | null>(null)
 const showSettings = ref(false)
 const settingsContent = ref<HTMLElement | null>(null)
 const { t } = useI18n()

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"strconv"
 	"strings"
 
@@ -12,6 +13,14 @@ import (
 )
 
 func (h *SubAdminCommissionHandler) ListExcludedUserIDs(c *gin.Context) {
+	h.listIntervalUserIDs(c, subAdminCommissionService.ListExcludedUserIDs)
+}
+
+func (h *SubAdminCommissionHandler) ListIncludedUserIDs(c *gin.Context) {
+	h.listIntervalUserIDs(c, subAdminCommissionService.ListIncludedUserIDs)
+}
+
+func (h *SubAdminCommissionHandler) listIntervalUserIDs(c *gin.Context, list func(subAdminCommissionService, context.Context, []int64) ([]int64, error)) {
 	if _, ok := requireCommissionAdmin(c); !ok || !h.ensureService(c) {
 		return
 	}
@@ -38,7 +47,7 @@ func (h *SubAdminCommissionHandler) ListExcludedUserIDs(c *gin.Context) {
 		response.BadRequest(c, "too many user_ids")
 		return
 	}
-	result, err := h.service.ListExcludedUserIDs(c.Request.Context(), ids)
+	result, err := list(h.service, c.Request.Context(), ids)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -46,7 +55,7 @@ func (h *SubAdminCommissionHandler) ListExcludedUserIDs(c *gin.Context) {
 	response.Success(c, gin.H{"user_ids": result})
 }
 
-type commissionExclusionResponse struct {
+type commissionIntervalResponse struct {
 	ID        int64  `json:"id"`
 	UserID    int64  `json:"user_id"`
 	UserEmail string `json:"user_email"`
@@ -55,8 +64,8 @@ type commissionExclusionResponse struct {
 	StartedAt string `json:"started_at"`
 }
 
-func commissionExclusionDTO(entry service.SubAdminCommissionExclusion) commissionExclusionResponse {
-	return commissionExclusionResponse{
+func commissionIntervalDTO(entry service.SubAdminCommissionInterval) commissionIntervalResponse {
+	return commissionIntervalResponse{
 		ID: entry.ID, UserID: entry.UserID, UserEmail: entry.UserEmail,
 		Username: entry.Username, Notes: entry.Notes, StartedAt: formatCommissionTime(entry.StartedAt),
 	}
@@ -76,23 +85,39 @@ func requireCommissionAdmin(c *gin.Context) (middleware.AuthSubject, bool) {
 }
 
 func (h *SubAdminCommissionHandler) ListExclusions(c *gin.Context) {
+	h.listIntervals(c, subAdminCommissionService.ListExclusions)
+}
+
+func (h *SubAdminCommissionHandler) ListInclusions(c *gin.Context) {
+	h.listIntervals(c, subAdminCommissionService.ListInclusions)
+}
+
+func (h *SubAdminCommissionHandler) listIntervals(c *gin.Context, list func(subAdminCommissionService, context.Context, pagination.PaginationParams) ([]service.SubAdminCommissionInterval, pagination.PaginationResult, error)) {
 	if _, ok := requireCommissionAdmin(c); !ok || !h.ensureService(c) {
 		return
 	}
 	page, pageSize := response.ParsePagination(c)
-	entries, result, err := h.service.ListExclusions(c.Request.Context(), pagination.PaginationParams{Page: page, PageSize: pageSize})
+	entries, result, err := list(h.service, c.Request.Context(), pagination.PaginationParams{Page: page, PageSize: pageSize})
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-	items := make([]commissionExclusionResponse, 0, len(entries))
+	items := make([]commissionIntervalResponse, 0, len(entries))
 	for _, entry := range entries {
-		items = append(items, commissionExclusionDTO(entry))
+		items = append(items, commissionIntervalDTO(entry))
 	}
 	response.Paginated(c, items, result.Total, result.Page, result.PageSize)
 }
 
 func (h *SubAdminCommissionHandler) AddExclusion(c *gin.Context) {
+	h.addInterval(c, subAdminCommissionService.AddExclusion)
+}
+
+func (h *SubAdminCommissionHandler) AddInclusion(c *gin.Context) {
+	h.addInterval(c, subAdminCommissionService.AddInclusion)
+}
+
+func (h *SubAdminCommissionHandler) addInterval(c *gin.Context, add func(subAdminCommissionService, context.Context, int64, int64) (*service.SubAdminCommissionInterval, error)) {
 	subject, ok := requireCommissionAdmin(c)
 	if !ok || !h.ensureService(c) {
 		return
@@ -104,15 +129,23 @@ func (h *SubAdminCommissionHandler) AddExclusion(c *gin.Context) {
 		response.BadRequest(c, "A positive user_id is required")
 		return
 	}
-	entry, err := h.service.AddExclusion(c.Request.Context(), req.UserID, subject.UserID)
+	entry, err := add(h.service, c.Request.Context(), req.UserID, subject.UserID)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Success(c, commissionExclusionDTO(*entry))
+	response.Success(c, commissionIntervalDTO(*entry))
 }
 
 func (h *SubAdminCommissionHandler) RemoveExclusion(c *gin.Context) {
+	h.removeInterval(c, subAdminCommissionService.RemoveExclusion)
+}
+
+func (h *SubAdminCommissionHandler) RemoveInclusion(c *gin.Context) {
+	h.removeInterval(c, subAdminCommissionService.RemoveInclusion)
+}
+
+func (h *SubAdminCommissionHandler) removeInterval(c *gin.Context, remove func(subAdminCommissionService, context.Context, int64) error) {
 	if _, ok := requireCommissionAdmin(c); !ok || !h.ensureService(c) {
 		return
 	}
@@ -120,7 +153,7 @@ func (h *SubAdminCommissionHandler) RemoveExclusion(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.service.RemoveExclusion(c.Request.Context(), userID); err != nil {
+	if err := remove(h.service, c.Request.Context(), userID); err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}

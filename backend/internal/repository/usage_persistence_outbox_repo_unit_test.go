@@ -69,7 +69,7 @@ func TestUsageBillingDurablePersistence_EnqueueSharesChargeTransactionAndSafePay
 			expectNoOnlinePrincipal(mock, cmd.UserID, 10)
 			mock.ExpectQuery(lockedGiftBalanceDeductSQL).WithArgs(2.0, int64(1)).
 				WillReturnRows(sqlmock.NewRows([]string{"balance", "sufficient", "gift_used"}).AddRow(8.0, true, 0.25))
-			mock.ExpectExec(`(?s)UPDATE usage_billing_dedup.*SET threshold_exempt_cost`).WithArgs(0.25, cmd.RequestID, cmd.APIKeyID).
+			mock.ExpectExec(`(?s)UPDATE usage_billing_dedup.*SET threshold_exempt_cost`).WithArgs(0.25, cmd.RequestID, cmd.APIKeyID, cmd.BalanceCost).
 				WillReturnResult(sqlmock.NewResult(0, 1))
 			payload := &usagePersistencePayloadArgument{}
 			enqueue := mock.ExpectExec(`(?s)INSERT INTO usage_persistence_outbox`).WithArgs(cmd.RequestID, cmd.APIKeyID, payload)
@@ -159,7 +159,7 @@ func TestUsageBillingDurablePersistence_LegacyNoPayloadKeepsPriorBehavior(t *tes
 	defer db.Close()
 	cmd := &service.UsageBillingCommand{RequestID: "legacy-no-payload", APIKeyID: 2, UserID: 1}
 	expectUsagePersistenceBillingClaim(mock, cmd)
-	mock.ExpectExec(`(?s)UPDATE usage_billing_dedup.*SET threshold_exempt_cost`).WithArgs(0.0, cmd.RequestID, cmd.APIKeyID).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`(?s)UPDATE usage_billing_dedup.*SET threshold_exempt_cost`).WithArgs(0.0, cmd.RequestID, cmd.APIKeyID, cmd.BalanceCost).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 	result, err := (&usageBillingRepository{db: db}).Apply(context.Background(), cmd)
 	require.NoError(t, err)
@@ -193,7 +193,7 @@ func TestUsageBillingDurablePersistence_InvalidSnapshotRollsBackClaim(t *testing
 	cmd := &service.UsageBillingCommand{RequestID: "invalid-durable", APIKeyID: 2, UserID: 1, AccountID: 3,
 		UsageLog: &service.UsageLog{UserID: 999, APIKeyID: 2, AccountID: 3, RequestID: "invalid-durable", Model: "gemini-safe"}}
 	expectUsagePersistenceBillingClaim(mock, cmd)
-	mock.ExpectExec(`(?s)UPDATE usage_billing_dedup.*SET threshold_exempt_cost`).WithArgs(0.0, cmd.RequestID, cmd.APIKeyID).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`(?s)UPDATE usage_billing_dedup.*SET threshold_exempt_cost`).WithArgs(0.0, cmd.RequestID, cmd.APIKeyID, cmd.BalanceCost).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectRollback()
 	result, err := (&usageBillingRepository{db: db}).Apply(context.Background(), cmd)
 	require.ErrorContains(t, err, "identity mismatch")

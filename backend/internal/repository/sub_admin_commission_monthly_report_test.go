@@ -21,7 +21,7 @@ func monthlyReportRepo(t *testing.T) (*subAdminCommissionRepository, sqlmock.Sql
 
 const monthlyGrantQuery = `(?s)WITH global_grants AS .*MIN\(cg\.granted_date\).*JOIN users.*u\.deleted_at IS NULL.*u\.role = 'sub_admin'.*cg\.enabled = TRUE.*GROUP BY cg\.group_id.*JOIN groups g.*gg\.granted_date < \$1::date.*ORDER BY g\.name ASC, g\.id ASC`
 const monthlyRollupQuery = `(?s)FROM usage_group_daily_rollups r.*JOIN global_grants gg.*r\.bucket_date >= gg\.granted_date.*r\.bucket_date >= \$1::date.*r\.bucket_date < \$2::date.*GROUP BY r\.group_id, r\.bucket_date`
-const monthlyLiveQuery = `(?s)FROM commission_funded_usage ul.*JOIN global_grants gg.*ul\.created_at >= \$1 AND ul\.created_at < \$2.*NOT EXISTS.*ce\.started_at <= ul\.created_at.*ce\.ended_at IS NULL OR ul\.created_at < ce\.ended_at.*GROUP BY ul\.group_id, 2`
+const monthlyLiveQuery = `(?s)FROM commission_report_usage ul.*JOIN global_grants gg.*ul\.created_at >= \$1 AND ul\.created_at < \$2.*NOT EXISTS.*ce\.started_at <= ul\.created_at.*ce\.ended_at IS NULL OR ul\.created_at < ce\.ended_at.*GROUP BY ul\.group_id, 2`
 
 func TestSubAdminCommissionMonthlyReportBatchesAndFillsAuthorizedGroupDates(t *testing.T) {
 	repo, mock := monthlyReportRepo(t)

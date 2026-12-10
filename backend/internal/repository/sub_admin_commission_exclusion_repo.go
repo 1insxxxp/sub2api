@@ -11,7 +11,20 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
+const (
+	commissionExclusionsTable = "sub_admin_commission_exclusions"
+	commissionInclusionsTable = "sub_admin_commission_inclusions"
+)
+
 func (r *subAdminCommissionRepository) ListExcludedUserIDs(ctx context.Context, userIDs []int64) ([]int64, error) {
+	return r.listIntervalUserIDs(ctx, commissionExclusionsTable, userIDs)
+}
+
+func (r *subAdminCommissionRepository) ListIncludedUserIDs(ctx context.Context, userIDs []int64) ([]int64, error) {
+	return r.listIntervalUserIDs(ctx, commissionInclusionsTable, userIDs)
+}
+
+func (r *subAdminCommissionRepository) listIntervalUserIDs(ctx context.Context, table string, userIDs []int64) ([]int64, error) {
 	if len(userIDs) == 0 {
 		return []int64{}, nil
 	}
@@ -21,7 +34,7 @@ func (r *subAdminCommissionRepository) ListExcludedUserIDs(ctx context.Context, 
 		args[i] = userID
 		placeholders[i] = fmt.Sprintf("$%d", i+1)
 	}
-	rows, err := r.sql.QueryContext(ctx, `SELECT user_id FROM sub_admin_commission_exclusions WHERE ended_at IS NULL AND user_id IN (`+strings.Join(placeholders, ",")+") ORDER BY user_id", args...)
+	rows, err := r.sql.QueryContext(ctx, `SELECT user_id FROM `+table+` WHERE ended_at IS NULL AND user_id IN (`+strings.Join(placeholders, ",")+") ORDER BY user_id", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -37,10 +50,18 @@ func (r *subAdminCommissionRepository) ListExcludedUserIDs(ctx context.Context, 
 	return result, rows.Err()
 }
 
-func (r *subAdminCommissionRepository) ListExclusions(ctx context.Context, params pagination.PaginationParams) ([]service.SubAdminCommissionExclusion, pagination.PaginationResult, error) {
+func (r *subAdminCommissionRepository) ListExclusions(ctx context.Context, params pagination.PaginationParams) ([]service.SubAdminCommissionInterval, pagination.PaginationResult, error) {
+	return r.listIntervals(ctx, commissionExclusionsTable, params)
+}
+
+func (r *subAdminCommissionRepository) ListInclusions(ctx context.Context, params pagination.PaginationParams) ([]service.SubAdminCommissionInterval, pagination.PaginationResult, error) {
+	return r.listIntervals(ctx, commissionInclusionsTable, params)
+}
+
+func (r *subAdminCommissionRepository) listIntervals(ctx context.Context, table string, params pagination.PaginationParams) ([]service.SubAdminCommissionInterval, pagination.PaginationResult, error) {
 	params = normalizePagination(params)
-	const from = `
-		FROM sub_admin_commission_exclusions ce
+	from := `
+		FROM ` + table + ` ce
 		JOIN users u ON u.id = ce.user_id AND u.deleted_at IS NULL
 		WHERE ce.ended_at IS NULL
 	`
@@ -58,9 +79,9 @@ func (r *subAdminCommissionRepository) ListExclusions(ctx context.Context, param
 		return nil, pagination.PaginationResult{}, err
 	}
 	defer func() { _ = rows.Close() }()
-	items := make([]service.SubAdminCommissionExclusion, 0)
+	items := make([]service.SubAdminCommissionInterval, 0)
 	for rows.Next() {
-		var item service.SubAdminCommissionExclusion
+		var item service.SubAdminCommissionInterval
 		if err := rows.Scan(&item.ID, &item.UserID, &item.UserEmail, &item.Username, &item.Notes, &item.StartedAt); err != nil {
 			return nil, pagination.PaginationResult{}, err
 		}
@@ -72,7 +93,15 @@ func (r *subAdminCommissionRepository) ListExclusions(ctx context.Context, param
 	return items, *paginationResultFromTotal(total, params), nil
 }
 
-func (r *subAdminCommissionRepository) AddExclusion(ctx context.Context, userID, operatorID int64) (*service.SubAdminCommissionExclusion, error) {
+func (r *subAdminCommissionRepository) AddExclusion(ctx context.Context, userID, operatorID int64) (*service.SubAdminCommissionInterval, error) {
+	return r.addInterval(ctx, commissionExclusionsTable, userID, operatorID)
+}
+
+func (r *subAdminCommissionRepository) AddInclusion(ctx context.Context, userID, operatorID int64) (*service.SubAdminCommissionInterval, error) {
+	return r.addInterval(ctx, commissionInclusionsTable, userID, operatorID)
+}
+
+func (r *subAdminCommissionRepository) addInterval(ctx context.Context, table string, userID, operatorID int64) (*service.SubAdminCommissionInterval, error) {
 	if userID <= 0 {
 		return nil, service.ErrUserNotFound
 	}
@@ -84,10 +113,10 @@ func (r *subAdminCommissionRepository) AddExclusion(ctx context.Context, userID,
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	item := &service.SubAdminCommissionExclusion{UserID: userID}
-	// A no-key row lock serializes add/remove, including the first exclusion,
+	item := &service.SubAdminCommissionInterval{UserID: userID}
+	// A no-key row lock serializes add/remove, including the first interval,
 	// while remaining compatible with created_by's foreign-key KEY SHARE lock
-	// when two administrators exclude one another concurrently.
+	// when two administrators add one another concurrently.
 	// Taking a timestamp only after this lock avoids transaction-start NOW()
 	// timestamps overlapping an interval closed while this transaction waited.
 	if err := scanSingleRow(ctx, tx, `
@@ -99,19 +128,19 @@ func (r *subAdminCommissionRepository) AddExclusion(ctx context.Context, userID,
 		}
 		return nil, err
 	}
-	if err := lockCommissionExclusionPublisher(ctx, tx); err != nil {
+	if err := lockCommissionIntervalPublisher(ctx, tx); err != nil {
 		return nil, err
 	}
 	err = scanSingleRow(ctx, tx, `
-		SELECT id, started_at FROM sub_admin_commission_exclusions
+		SELECT id, started_at FROM `+table+`
 		WHERE user_id = $1 AND ended_at IS NULL
 	`, []any{userID}, &item.ID, &item.StartedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		createdBy := sql.NullInt64{Int64: operatorID, Valid: operatorID > 0}
 		err = scanSingleRow(ctx, tx, `
-			INSERT INTO sub_admin_commission_exclusions (user_id, created_by, started_at)
+			INSERT INTO `+table+` (user_id, created_by, started_at)
 			VALUES ($1, $2, GREATEST(clock_timestamp(), COALESCE(
-				(SELECT MAX(ended_at) FROM sub_admin_commission_exclusions WHERE user_id = $1),
+				(SELECT MAX(ended_at) FROM `+table+` WHERE user_id = $1),
 				'-infinity'::timestamptz)))
 			RETURNING id, started_at
 		`, []any{userID, createdBy}, &item.ID, &item.StartedAt)
@@ -126,6 +155,14 @@ func (r *subAdminCommissionRepository) AddExclusion(ctx context.Context, userID,
 }
 
 func (r *subAdminCommissionRepository) RemoveExclusion(ctx context.Context, userID int64) error {
+	return r.removeInterval(ctx, commissionExclusionsTable, userID)
+}
+
+func (r *subAdminCommissionRepository) RemoveInclusion(ctx context.Context, userID int64) error {
+	return r.removeInterval(ctx, commissionInclusionsTable, userID)
+}
+
+func (r *subAdminCommissionRepository) removeInterval(ctx context.Context, table string, userID int64) error {
 	if userID <= 0 {
 		return service.ErrUserNotFound
 	}
@@ -144,11 +181,11 @@ func (r *subAdminCommissionRepository) RemoveExclusion(ctx context.Context, user
 		}
 		return err
 	}
-	if err := lockCommissionExclusionPublisher(ctx, tx); err != nil {
+	if err := lockCommissionIntervalPublisher(ctx, tx); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE sub_admin_commission_exclusions
+		UPDATE `+table+`
 		SET ended_at = GREATEST(clock_timestamp(), started_at)
 		WHERE user_id = $1 AND ended_at IS NULL
 	`, userID); err != nil {
@@ -157,9 +194,9 @@ func (r *subAdminCommissionRepository) RemoveExclusion(ctx context.Context, user
 	return tx.Commit()
 }
 
-func lockCommissionExclusionPublisher(ctx context.Context, tx *sql.Tx) error {
+func lockCommissionIntervalPublisher(ctx context.Context, tx *sql.Tx) error {
 	// Serialize interval boundaries with publishing closed daily buckets. Without
-	// this lock a transaction crossing midnight could commit an exclusion after
+	// this lock a transaction crossing midnight could commit an interval change after
 	// a publisher had already read and closed that day without seeing it.
 	var id int
 	return scanSingleRow(ctx, tx, `SELECT id FROM usage_group_rollup_state WHERE id = 1 FOR KEY SHARE`, nil, &id)
