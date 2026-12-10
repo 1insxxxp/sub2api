@@ -1,4 +1,4 @@
-package admin
+package routes_test
 
 import (
 	"encoding/json"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
 	"github.com/Wei-Shaw/sub2api/internal/repository"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -22,7 +23,7 @@ func TestSubAdminCommissionInclusionHandlers(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	repo := repository.NewSubAdminCommissionRepository(nil, db)
-	h := NewSubAdminCommissionHandler(service.NewSubAdminCommissionService(repo, nil, nil))
+	h := admin.NewSubAdminCommissionHandler(service.NewSubAdminCommissionService(repo, nil, nil))
 
 	router := gin.New()
 	role := service.RoleAdmin

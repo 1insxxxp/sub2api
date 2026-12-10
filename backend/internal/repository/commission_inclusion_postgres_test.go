@@ -18,10 +18,10 @@ func TestCommissionInclusionWalletDebitPostgres(t *testing.T) {
 	db, err := sql.Open("postgres", dsn)
 	useGroupUsageRepositoryTestTimezone(t, "UTC")
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { require.NoError(t, db.Close()) }()
 	tx, err := db.Begin()
 	require.NoError(t, err)
-	defer tx.Rollback()
+	defer func() { require.NoError(t, tx.Rollback()) }()
 	_, err = tx.Exec(`CREATE SCHEMA inclusion_test; SET LOCAL search_path TO inclusion_test;
 		CREATE TABLE users(id bigint primary key, balance numeric);
 		CREATE TABLE usage_logs(api_key_id bigint,user_id bigint,request_id text,created_at timestamptz,actual_cost numeric,billing_type smallint, group_id bigint DEFAULT 1);
@@ -51,7 +51,7 @@ func TestCommissionInclusionWalletDebitPostgres(t *testing.T) {
 	require.NoError(t, err)
 	rows, err := tx.Query("SELECT request_id,commission_cost FROM commission_report_usage")
 	require.NoError(t, err)
-	defer rows.Close()
+	defer func() { require.NoError(t, rows.Close()) }()
 	got := map[string]float64{}
 	for rows.Next() {
 		var id string
