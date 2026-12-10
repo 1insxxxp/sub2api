@@ -16,6 +16,9 @@ export function formatUpstreamAccountBalance(
   }
 
   const unit = (snapshot.unit || '').toLowerCase()
+  if (snapshot.source === 'newapi_wallet' && unit !== 'usd' && unit !== 'cny') {
+    return t('admin.accounts.upstreamBalance.unsupported')
+  }
   if (snapshot.source === 'newapi_wallet' && unit === 'cny') {
     return `¥${snapshot.balance.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   }

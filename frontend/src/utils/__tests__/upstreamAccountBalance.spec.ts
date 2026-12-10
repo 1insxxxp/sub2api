@@ -33,6 +33,11 @@ describe('formatUpstreamAccountBalance', () => {
     expect(formatUpstreamAccountBalance(snapshot({ ...wallet, balance: 0 }), t, 'en-US')).toBe('¥0.00')
   })
 
+  it('does not display legacy unconverted New API quota units as a wallet balance', () => {
+    expect(formatUpstreamAccountBalance(snapshot({ source: 'newapi_wallet', unit: 'quota_units', balance: 33078670 }), t))
+      .toBe('admin.accounts.upstreamBalance.unsupported')
+  })
+
   it('shows a diagnosed failure and hides legacy quota snapshots', () => {
     expect(formatUpstreamAccountBalance(snapshot({ status: 'failed', error: '密钥所属的上游分组已删除' }), t)).toBe('密钥所属的上游分组已删除')
     for (const scope of ['key', 'subscription', undefined] as const) {

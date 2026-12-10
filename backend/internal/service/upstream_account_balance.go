@@ -312,6 +312,9 @@ func (s *UpstreamAccountBalanceService) queryNewAPIWallet(ctx context.Context, a
 			}
 		}
 	}
+	if unit != "USD" && unit != "CNY" {
+		return nil, profileStatus, errUpstreamAccountBalanceUnsupported
+	}
 	if math.IsNaN(amount) || math.IsInf(amount, 0) {
 		return nil, profileStatus, errors.New("invalid NewAPI wallet balance")
 	}
@@ -513,6 +516,9 @@ func upstreamBalanceSnapshotFresh(snapshot *UpstreamAccountBalanceSnapshot, now 
 	switch snapshot.Status {
 	case UpstreamAccountBalanceOK:
 		if snapshot.Scope != "wallet" || snapshot.Balance == nil || snapshot.Unlimited {
+			return false
+		}
+		if snapshot.Source == "newapi_wallet" && snapshot.Unit != "USD" && snapshot.Unit != "CNY" {
 			return false
 		}
 		ttl = upstreamAccountBalanceFreshFor

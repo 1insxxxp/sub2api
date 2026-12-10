@@ -19,17 +19,17 @@ import (
 
 func TestUpstreamAccountBalanceQueriesNewAPIWalletWithPersonalToken(t *testing.T) {
 	for _, tc := range []struct {
-		name, profile, statusBody, unit, wantError string
-		httpStatus                                 int
-		want                                       float64
+		name, profile, statusBody, unit, wantError, wantStatus string
+		httpStatus                                             int
+		want                                                   float64
 	}{
-		{"USD", `{"success":true,"data":{"quota":41027157,"used_quota":99}}`, `{"success":true,"data":{"quota_per_unit":500000,"quota_display_type":"USD"}}`, "USD", "", 200, 82.054314},
-		{"CNY", `{"success":true,"data":{"quota":10204699}}`, `{"success":true,"data":{"quota_per_unit":500000,"quota_display_type":"CNY","usd_exchange_rate":7,"price":5}}`, "CNY", "", 200, 142.865786},
-		{"CNY without exchange rate", `{"success":true,"data":{"quota":10204699}}`, `{"success":true,"data":{"quota_per_unit":500000,"quota_display_type":"CNY","price":5}}`, "quota_units", "", 200, 10204699},
-		{"CNY without quota per unit", `{"success":true,"data":{"quota":10204699}}`, `{"success":true,"data":{"quota_display_type":"CNY","usd_exchange_rate":7}}`, "quota_units", "", 200, 10204699},
-		{"zero without conversion", `{"success":true,"data":{"quota":0}}`, `{}`, "quota_units", "", 200, 0},
-		{"missing permission", `{"success":false,"code":"ACCESS_TOKEN_SCOPE_DENIED","message":"private-detail"}`, ``, "", "钱包访问令牌缺少 profile:read 权限", 403, 0},
-		{"missing wallet quota", `{"success":true,"data":{"used_quota":99}}`, ``, "", "上游未提供可验证的钱包余额", 200, 0},
+		{"USD", `{"success":true,"data":{"quota":41027157,"used_quota":99}}`, `{"success":true,"data":{"quota_per_unit":500000,"quota_display_type":"USD"}}`, "USD", "", UpstreamAccountBalanceOK, 200, 82.054314},
+		{"CNY", `{"success":true,"data":{"quota":10204699}}`, `{"success":true,"data":{"quota_per_unit":500000,"quota_display_type":"CNY","usd_exchange_rate":7,"price":5}}`, "CNY", "", UpstreamAccountBalanceOK, 200, 142.865786},
+		{"CNY without exchange rate", `{"success":true,"data":{"quota":10204699}}`, `{"success":true,"data":{"quota_per_unit":500000,"quota_display_type":"CNY","price":5}}`, "", "上游未提供可验证的钱包余额", UpstreamAccountBalanceUnsupported, 200, 0},
+		{"CNY without quota per unit", `{"success":true,"data":{"quota":10204699}}`, `{"success":true,"data":{"quota_display_type":"CNY","usd_exchange_rate":7}}`, "", "上游未提供可验证的钱包余额", UpstreamAccountBalanceUnsupported, 200, 0},
+		{"zero without conversion", `{"success":true,"data":{"quota":0}}`, `{}`, "", "上游未提供可验证的钱包余额", UpstreamAccountBalanceUnsupported, 200, 0},
+		{"missing permission", `{"success":false,"code":"ACCESS_TOKEN_SCOPE_DENIED","message":"private-detail"}`, ``, "", "钱包访问令牌缺少 profile:read 权限", UpstreamAccountBalanceFailed, 403, 0},
+		{"missing wallet quota", `{"success":true,"data":{"used_quota":99}}`, ``, "", "上游未提供可验证的钱包余额", UpstreamAccountBalanceUnsupported, 200, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var profileCalls atomic.Int64
@@ -65,12 +65,13 @@ func TestUpstreamAccountBalanceQueriesNewAPIWalletWithPersonalToken(t *testing.T
 				return items[0].Snapshot
 			}
 			got := refresh()
-			require.Equal(t, tc.wantError, got.Error)
-			if tc.wantError != "" {
+			require.Equal(t, tc.wantStatus, got.Status)
+			if tc.wantStatus != UpstreamAccountBalanceOK {
+				require.Equal(t, tc.wantError, got.Error)
 				require.Nil(t, got.Balance)
 				return
 			}
-			require.Equal(t, UpstreamAccountBalanceOK, got.Status)
+			require.Empty(t, got.Error)
 			require.Equal(t, "wallet", got.Scope)
 			require.Equal(t, tc.unit, got.Unit)
 			require.NotNil(t, got.Balance)
@@ -83,6 +84,15 @@ func TestUpstreamAccountBalanceQueriesNewAPIWalletWithPersonalToken(t *testing.T
 			require.EqualValues(t, 2, profileCalls.Load())
 		})
 	}
+}
+
+func TestUpstreamAccountBalanceDoesNotCacheUnconvertedNewAPIQuota(t *testing.T) {
+	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	snapshot := &UpstreamAccountBalanceSnapshot{
+		Status: UpstreamAccountBalanceOK, Balance: float64Ptr(33078670), Unit: "quota_units",
+		Scope: "wallet", Source: "newapi_wallet", FetchedAt: now.Add(-time.Minute),
+	}
+	require.False(t, upstreamBalanceSnapshotFresh(snapshot, now))
 }
 
 func TestUpstreamAccountBalanceParsesOnlySub2APIWallet(t *testing.T) {
