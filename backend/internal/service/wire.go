@@ -1139,8 +1139,11 @@ var ProviderSet = wire.NewSet(
 
 // ProvideAffiliateQualificationRecoveryWorker starts durable affiliate
 // qualification recovery as part of the production service lifecycle.
-func ProvideAffiliateQualificationRecoveryWorker(affiliateService *AffiliateService, client *dbent.Client) *AffiliateQualificationRecoveryWorker {
+func ProvideAffiliateQualificationRecoveryWorker(affiliateService *AffiliateService, client *dbent.Client, paymentServices ...*PaymentService) *AffiliateQualificationRecoveryWorker {
 	worker := NewAffiliateQualificationRecoveryWorker(affiliateService, client)
+	if len(paymentServices) > 0 && paymentServices[0] != nil {
+		worker.SetPendingRebateRecovery(paymentServices[0].RecoverPendingAffiliateRebates)
+	}
 	worker.Start(context.Background())
 	return worker
 }

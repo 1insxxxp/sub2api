@@ -146,6 +146,23 @@ func TestAffiliateQualificationRecoveryWorkerRechargeHasIndependentTimeout(t *te
 	require.True(t, rechargeCalled)
 }
 
+func TestAffiliateQualificationRecoveryWorkerPendingRebateHasIndependentTimeout(t *testing.T) {
+	reconciler := affiliateQualificationReconcilerFunc(func(ctx context.Context) error {
+		<-ctx.Done()
+		return ctx.Err()
+	})
+	worker := newAffiliateQualificationRecoveryWorker(reconciler, time.Hour, 10*time.Millisecond)
+	worker.SetPendingRebateRecovery(func(ctx context.Context) error {
+		require.NoError(t, ctx.Err(), "qualification timeout must not cancel pending rebate recovery")
+		deadline, ok := ctx.Deadline()
+		require.True(t, ok)
+		require.Greater(t, time.Until(deadline), time.Duration(0))
+		return nil
+	})
+
+	worker.runOnce(context.Background())
+}
+
 func (w *AffiliateQualificationRecoveryWorker) stopped() bool {
 	if w == nil {
 		return true

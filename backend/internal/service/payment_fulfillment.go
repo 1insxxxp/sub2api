@@ -917,24 +917,12 @@ func (s *PaymentService) applyAffiliateRebateForOrder(ctx context.Context, o *db
 		return nil
 	}
 
-	tierAware := true
 	reconcileCtx := dbent.WithoutTx(ctx)
-	if err := s.affiliateService.ReconcilePendingAffiliateQualifications(reconcileCtx); err != nil {
-		tierAware = false
-		s.writeAuditLog(ctx, o.ID, "AFFILIATE_TIER_FALLBACK", "system", map[string]any{
-			"phase": "pending_reconcile",
-			"error": err.Error(),
-		})
-	}
-	if tierAware {
-		if err := s.affiliateService.ReconcileInviteeQualification(reconcileCtx, o.UserID); err != nil {
-			tierAware = false
-			s.writeAuditLog(ctx, o.ID, "AFFILIATE_TIER_FALLBACK", "system", map[string]any{
-				"phase":         "invitee_reconcile",
-				"inviteeUserID": o.UserID,
-				"error":         err.Error(),
-			})
+	if err := s.affiliateService.PrepareTierAwareRebate(reconcileCtx, o.UserID); err != nil {
+		if pendingErr := s.writeAffiliateRebatePendingAudit(ctx, o.ID, baseAmount, err); pendingErr != nil {
+			return fmt.Errorf("persist pending affiliate rebate after qualification failure: %w", pendingErr)
 		}
+		return nil
 	}
 
 	tx, err := s.entClient.Tx(ctx)
@@ -957,8 +945,14 @@ func (s *PaymentService) applyAffiliateRebateForOrder(ctx context.Context, o *db
 	if err != nil {
 		return fmt.Errorf("lock affiliate rebate order: %w", err)
 	}
-	if current.Status != OrderStatusRecharging {
+	if current.Status != OrderStatusRecharging && current.Status != OrderStatusCompleted {
 		return nil
+	}
+	// A retry may already have a pending marker from the initial fulfillment.
+	// Remove it inside this transaction before claiming the terminal audit row;
+	// rollback restores the marker if the retry cannot settle the rebate.
+	if err := s.deleteAffiliateRebatePendingAudit(txCtx, tx.Client(), o.ID); err != nil {
+		return fmt.Errorf("clear pending affiliate rebate audit before claim: %w", err)
 	}
 	claimed, err := s.tryClaimAffiliateRebateAudit(txCtx, tx.Client(), o.ID, baseAmount)
 	if err != nil {
@@ -973,18 +967,20 @@ func (s *PaymentService) applyAffiliateRebateForOrder(ctx context.Context, o *db
 
 	sourceOrderID := o.ID
 	var rebateAmount float64
-	if tierAware {
-		rebateAmount, err = s.affiliateService.AccrueTierAwareInviteRebateForOrder(txCtx, o.UserID, baseAmount, &sourceOrderID)
-		if err != nil {
-			s.writeAuditLog(ctx, o.ID, "AFFILIATE_TIER_FALLBACK", "system", map[string]any{
-				"phase": "tier_rate",
-				"error": err.Error(),
-			})
-			tierAware = false
+	rebateAmount, err = s.affiliateService.AccrueTierAwareInviteRebateForOrder(txCtx, o.UserID, baseAmount, &sourceOrderID)
+	if err != nil {
+		if pendingErr := s.updateClaimedAffiliateRebateAudit(txCtx, tx.Client(), o.ID, AffiliateRebatePendingAuditAction, map[string]any{
+			"baseAmount": baseAmount,
+			"status":     "pending",
+			"phase":      "tier_rate",
+			"error":      err.Error(),
+		}); pendingErr != nil {
+			return fmt.Errorf("persist pending affiliate rebate: %w", pendingErr)
 		}
-	}
-	if !tierAware {
-		rebateAmount, err = s.affiliateService.AccrueInviteRebateForOrder(txCtx, o.UserID, baseAmount, &sourceOrderID)
+		if commitErr := tx.Commit(); commitErr != nil {
+			return fmt.Errorf("commit pending affiliate rebate: %w", commitErr)
+		}
+		return nil
 	}
 	if err != nil {
 		s.writeAuditLog(ctx, o.ID, "AFFILIATE_REBATE_FAILED", "system", map[string]any{
@@ -1003,6 +999,9 @@ func (s *PaymentService) applyAffiliateRebateForOrder(ctx context.Context, o *db
 			})
 			return fmt.Errorf("update affiliate rebate skipped audit: %w", err)
 		}
+		if err := s.deleteAffiliateRebatePendingAudit(txCtx, tx.Client(), o.ID); err != nil {
+			return fmt.Errorf("clear pending affiliate rebate audit: %w", err)
+		}
 		if err := tx.Commit(); err != nil {
 			s.writeAuditLog(ctx, o.ID, "AFFILIATE_REBATE_FAILED", "system", map[string]any{
 				"error": fmt.Sprintf("commit affiliate rebate tx: %v", err),
@@ -1020,6 +1019,9 @@ func (s *PaymentService) applyAffiliateRebateForOrder(ctx context.Context, o *db
 			"error": err.Error(),
 		})
 		return fmt.Errorf("update affiliate rebate applied audit: %w", err)
+	}
+	if err := s.deleteAffiliateRebatePendingAudit(txCtx, tx.Client(), o.ID); err != nil {
+		return fmt.Errorf("clear pending affiliate rebate audit: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -1140,6 +1142,44 @@ func (s *PaymentService) updateClaimedAffiliateRebateAudit(ctx context.Context, 
 	return nil
 }
 
+func (s *PaymentService) writeAffiliateRebatePendingAudit(ctx context.Context, orderID int64, baseAmount float64, cause error) error {
+	if s == nil || s.entClient == nil {
+		return errors.New("payment service unavailable")
+	}
+	detail, _ := json.Marshal(map[string]any{
+		"baseAmount": baseAmount,
+		"status":     "pending",
+		"phase":      "qualification",
+		"error":      errorMessage(cause),
+	})
+	_, err := s.entClient.ExecContext(ctx, `
+INSERT INTO payment_audit_logs (order_id, action, detail, operator, created_at)
+VALUES ($1, $2, $3, 'system', CURRENT_TIMESTAMP)
+ON CONFLICT (order_id, action) DO UPDATE
+SET detail = EXCLUDED.detail, created_at = EXCLUDED.created_at`,
+		strconv.FormatInt(orderID, 10), AffiliateRebatePendingAuditAction, string(detail))
+	if err != nil {
+		slog.Error("pending affiliate rebate audit failed", "orderID", orderID, "error", err)
+		return err
+	}
+	return nil
+}
+
+func (s *PaymentService) deleteAffiliateRebatePendingAudit(ctx context.Context, client *dbent.Client, orderID int64) error {
+	if client == nil {
+		return errors.New("nil payment client")
+	}
+	_, err := client.ExecContext(ctx, `DELETE FROM payment_audit_logs WHERE order_id = $1 AND action = $2`, strconv.FormatInt(orderID, 10), AffiliateRebatePendingAuditAction)
+	return err
+}
+
+func errorMessage(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
 func (s *PaymentService) markFailed(ctx context.Context, oid int64, lease *paymentFulfillmentLease, cause error) {
 	if lease == nil {
 		slog.Error("mark FAILED without fulfillment lease", "orderID", oid)
@@ -1185,4 +1225,47 @@ func (s *PaymentService) RetryFulfillment(ctx context.Context, oid int64) error 
 	}
 	s.writeAuditLog(ctx, oid, "RECHARGE_RETRY", "admin", map[string]any{"detail": "admin manual retry"})
 	return s.executeFulfillment(ctx, oid)
+}
+
+// RecoverPendingAffiliateRebates settles only rebates that were explicitly
+// deferred. It never replays an already applied order and leaves unresolved
+// qualification work for the next worker cycle.
+func (s *PaymentService) RecoverPendingAffiliateRebates(ctx context.Context) error {
+	if s == nil || s.entClient == nil {
+		return errors.New("payment service unavailable")
+	}
+	logs, err := s.entClient.PaymentAuditLog.Query().
+		Where(paymentauditlog.ActionEQ(AffiliateRebatePendingAuditAction)).
+		Order(dbent.Asc(paymentauditlog.FieldCreatedAt), dbent.Asc(paymentauditlog.FieldID)).
+		Limit(50).
+		All(ctx)
+	if err != nil {
+		return fmt.Errorf("list pending affiliate rebates: %w", err)
+	}
+	var failures []error
+	for _, logEntry := range logs {
+		orderID, parseErr := strconv.ParseInt(strings.TrimSpace(logEntry.OrderID), 10, 64)
+		if parseErr != nil || orderID <= 0 {
+			failures = append(failures, fmt.Errorf("invalid pending affiliate rebate order %q", logEntry.OrderID))
+			continue
+		}
+		o, getErr := s.entClient.PaymentOrder.Get(ctx, orderID)
+		if getErr != nil {
+			failures = append(failures, fmt.Errorf("load pending affiliate rebate order %d: %w", orderID, getErr))
+			continue
+		}
+		if psIsRefundStatus(o.Status) {
+			if deleteErr := s.deleteAffiliateRebatePendingAudit(ctx, s.entClient, orderID); deleteErr != nil {
+				failures = append(failures, fmt.Errorf("clear refunded pending affiliate rebate %d: %w", orderID, deleteErr))
+			}
+			continue
+		}
+		if o.Status != OrderStatusCompleted && o.Status != OrderStatusRecharging {
+			continue
+		}
+		if settleErr := s.applyAffiliateRebateForOrder(ctx, o); settleErr != nil {
+			failures = append(failures, fmt.Errorf("settle pending affiliate rebate %d: %w", orderID, settleErr))
+		}
+	}
+	return errors.Join(failures...)
 }

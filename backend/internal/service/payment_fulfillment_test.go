@@ -98,18 +98,20 @@ type paymentFulfillmentAffiliateAccrueCall struct {
 }
 
 type paymentFulfillmentAffiliateRepoStub struct {
-	inviteeSummary      *AffiliateSummary
-	inviterSummary      *AffiliateSummary
-	accrueCalls         []paymentFulfillmentAffiliateAccrueCall
-	auditClient         *dbent.Client
-	reconcileCalls      int
-	reconcileErr        error
-	reconcileRequired   bool
-	generation          int64
-	markReconcileCalls  int
-	markReconcileErr    error
-	clearReconcileErr   error
-	reconcileInviteeErr error
+	inviteeSummary        *AffiliateSummary
+	inviterSummary        *AffiliateSummary
+	accrueCalls           []paymentFulfillmentAffiliateAccrueCall
+	auditClient           *dbent.Client
+	reconcileCalls        int
+	reconcileErr          error
+	reconcileRequired     bool
+	generation            int64
+	reconcileInviterCalls int
+	markReconcileCalls    int
+	markReconcileErr      error
+	clearReconcileErr     error
+	reconcileInviteeErr   error
+	accrueErr             error
 }
 
 func (r *paymentFulfillmentAffiliateRepoStub) EnsureUserAffiliate(_ context.Context, userID int64) (*AffiliateSummary, error) {
@@ -134,6 +136,9 @@ func (r *paymentFulfillmentAffiliateRepoStub) BindInviter(context.Context, int64
 }
 
 func (r *paymentFulfillmentAffiliateRepoStub) AccrueQuota(_ context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, sourceOrderID *int64) (bool, error) {
+	if r.accrueErr != nil {
+		return false, r.accrueErr
+	}
 	var sourceCopy *int64
 	if sourceOrderID != nil {
 		v := *sourceOrderID
@@ -215,6 +220,15 @@ func (r *paymentFulfillmentAffiliateRepoStub) GetAffiliateUserOverview(context.C
 
 func (r *paymentFulfillmentAffiliateRepoStub) CountQualifiedInvitees(context.Context, int64, float64) (int, error) {
 	return 0, nil
+}
+
+func (r *paymentFulfillmentAffiliateRepoStub) ReconcileInviterInvitees(context.Context, int64, float64) error {
+	r.reconcileInviterCalls++
+	return r.reconcileErr
+}
+
+func (r *paymentFulfillmentAffiliateRepoStub) ReconcileInvitees(context.Context, []int64, float64) error {
+	return r.reconcileErr
 }
 
 func (r *paymentFulfillmentAffiliateRepoStub) ReconcileInviteeQualification(context.Context, int64, float64) (*AffiliateQualification, error) {
@@ -1305,9 +1319,16 @@ func TestExecuteSubscriptionFulfillmentAppliesAffiliateRebate(t *testing.T) {
 		},
 	}
 	settingSvc := NewSettingService(&paymentFulfillmentSettingRepoStub{values: map[string]string{
-		SettingKeyAffiliateEnabled:           "true",
-		SettingKeyAffiliateRebateRate:        "15",
-		SettingKeyAffiliateRebateFreezeHours: "0",
+		SettingKeyAffiliateEnabled:             "true",
+		SettingKeyAffiliateRebateRate:          "15",
+		SettingKeyAffiliateQualificationAmount: "50",
+		SettingKeyAffiliateBronzeInvitees:      "3",
+		SettingKeyAffiliateBronzeRate:          "15",
+		SettingKeyAffiliateSilverInvitees:      "10",
+		SettingKeyAffiliateSilverRate:          "15",
+		SettingKeyAffiliateGoldInvitees:        "30",
+		SettingKeyAffiliateGoldRate:            "20",
+		SettingKeyAffiliateRebateFreezeHours:   "0",
 	}}, nil)
 	subRepo := newSubscriptionUserSubRepoStub()
 	subscriptionSvc := NewSubscriptionService(&subscriptionGroupRepoStub{
@@ -1355,11 +1376,197 @@ func TestAffiliateRebateDoesNotAccrueAfterRefund(t *testing.T) {
 		inviterSummary: &AffiliateSummary{UserID: inviterID, CreatedAt: time.Now().Add(-48 * time.Hour)},
 	}
 	settings := NewSettingService(&paymentFulfillmentSettingRepoStub{values: map[string]string{
-		SettingKeyAffiliateEnabled: "true", SettingKeyAffiliateRebateRate: "15", SettingKeyAffiliateRebateFreezeHours: "0",
+		SettingKeyAffiliateEnabled:               "true",
+		SettingKeyAffiliateRebateRate:            "15",
+		SettingKeyAffiliateQualificationAmount:   "50",
+		SettingKeyAffiliateBronzeInvitees:        "3",
+		SettingKeyAffiliateBronzeRate:            "15",
+		SettingKeyAffiliateSilverInvitees:        "10",
+		SettingKeyAffiliateSilverRate:            "15",
+		SettingKeyAffiliateGoldInvitees:          "30",
+		SettingKeyAffiliateGoldRate:              "20",
+		SettingKeyAffiliateTierReconcileRequired: "false",
+		SettingKeyAffiliateRebateFreezeHours:     "0",
 	}}, nil)
 	svc := &PaymentService{entClient: client, affiliateService: NewAffiliateService(repo, settings, nil, nil)}
 	require.NoError(t, svc.applyAffiliateRebateForOrder(ctx, order))
 	require.Empty(t, repo.accrueCalls)
+}
+
+func TestAffiliateRebateDefersWhenTierQualificationIsUnavailable(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	ensurePaymentAuditOrderActionUniqueIndex(t, ctx, client)
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusRecharging, time.Now())
+	inviterID := int64(9001)
+	affiliateRepo := &paymentFulfillmentAffiliateRepoStub{
+		inviteeSummary:    &AffiliateSummary{UserID: order.UserID, InviterID: &inviterID, CreatedAt: time.Now().Add(-24 * time.Hour)},
+		inviterSummary:    &AffiliateSummary{UserID: inviterID, CreatedAt: time.Now().Add(-48 * time.Hour)},
+		reconcileRequired: true,
+		reconcileErr:      ErrAffiliateQualificationReconcileBusy,
+	}
+	settings := NewSettingService(&paymentFulfillmentSettingRepoStub{values: map[string]string{
+		SettingKeyAffiliateEnabled:               "true",
+		SettingKeyAffiliateRebateRate:            "1",
+		SettingKeyAffiliateQualificationAmount:   "50",
+		SettingKeyAffiliateBronzeInvitees:        "3",
+		SettingKeyAffiliateBronzeRate:            "10",
+		SettingKeyAffiliateSilverInvitees:        "10",
+		SettingKeyAffiliateSilverRate:            "15",
+		SettingKeyAffiliateGoldInvitees:          "30",
+		SettingKeyAffiliateGoldRate:              "20",
+		SettingKeyAffiliateTierReconcileRequired: "true",
+	}}, nil)
+	svc := &PaymentService{
+		entClient:        client,
+		affiliateService: NewAffiliateService(affiliateRepo, settings, nil, nil),
+	}
+
+	require.True(t, svc.affiliateService.IsEnabled(ctx))
+	require.NoError(t, svc.applyAffiliateRebateForOrder(ctx, order))
+	require.Equal(t, 1, affiliateRepo.reconcileInviterCalls)
+	require.Empty(t, affiliateRepo.accrueCalls, "an unavailable tier must not silently fall back to the flat rate")
+	pending, err := client.PaymentAuditLog.Query().
+		Where(paymentauditlog.OrderIDEQ(strconv.FormatInt(order.ID, 10)), paymentauditlog.ActionEQ(AffiliateRebatePendingAuditAction)).
+		Only(ctx)
+	require.NoError(t, err)
+	require.Contains(t, pending.Detail, "qualification")
+}
+
+func TestAffiliateRebateDoesNotSilentlyDropWhenPendingAuditCannotPersist(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	ensurePaymentAuditOrderActionUniqueIndex(t, ctx, client)
+	_, err := client.ExecContext(ctx, `CREATE TRIGGER reject_pending_affiliate_rebate
+BEFORE INSERT ON payment_audit_logs
+WHEN NEW.action = 'AFFILIATE_REBATE_PENDING'
+BEGIN
+	SELECT RAISE(ABORT, 'pending audit unavailable');
+END;`)
+	require.NoError(t, err)
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusRecharging, time.Now())
+	inviterID := int64(9004)
+	affiliateRepo := &paymentFulfillmentAffiliateRepoStub{
+		inviteeSummary: &AffiliateSummary{UserID: order.UserID, InviterID: &inviterID, CreatedAt: time.Now().Add(-24 * time.Hour)},
+		reconcileErr:   ErrAffiliateQualificationReconcileBusy,
+	}
+	settings := NewSettingService(&paymentFulfillmentSettingRepoStub{values: map[string]string{
+		SettingKeyAffiliateEnabled:             "true",
+		SettingKeyAffiliateRebateRate:          "1",
+		SettingKeyAffiliateQualificationAmount: "50",
+		SettingKeyAffiliateBronzeInvitees:      "3",
+		SettingKeyAffiliateBronzeRate:          "10",
+		SettingKeyAffiliateSilverInvitees:      "10",
+		SettingKeyAffiliateSilverRate:          "15",
+		SettingKeyAffiliateGoldInvitees:        "30",
+		SettingKeyAffiliateGoldRate:            "20",
+	}}, nil)
+	svc := &PaymentService{
+		entClient:        client,
+		affiliateService: NewAffiliateService(affiliateRepo, settings, nil, nil),
+	}
+
+	require.ErrorContains(t, svc.applyAffiliateRebateForOrder(ctx, order), "pending audit unavailable")
+	require.Empty(t, affiliateRepo.accrueCalls)
+	count, err := client.PaymentAuditLog.Query().
+		Where(paymentauditlog.OrderIDEQ(strconv.FormatInt(order.ID, 10)), paymentauditlog.ActionEQ("AFFILIATE_REBATE_APPLIED")).
+		Count(ctx)
+	require.NoError(t, err)
+	require.Zero(t, count)
+}
+
+func TestAffiliateRebateRetryKeepsPendingMarkerWhenAccrualFails(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	ensurePaymentAuditOrderActionUniqueIndex(t, ctx, client)
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusCompleted, time.Now())
+	inviterID := int64(9002)
+	affiliateRepo := &paymentFulfillmentAffiliateRepoStub{
+		inviteeSummary: &AffiliateSummary{UserID: order.UserID, InviterID: &inviterID, CreatedAt: time.Now().Add(-24 * time.Hour)},
+		inviterSummary: &AffiliateSummary{UserID: inviterID, CreatedAt: time.Now().Add(-48 * time.Hour)},
+		accrueErr:      errors.New("affiliate ledger unavailable"),
+	}
+	settings := NewSettingService(&paymentFulfillmentSettingRepoStub{values: map[string]string{
+		SettingKeyAffiliateEnabled:               "true",
+		SettingKeyAffiliateRebateRate:            "1",
+		SettingKeyAffiliateQualificationAmount:   "50",
+		SettingKeyAffiliateBronzeInvitees:        "3",
+		SettingKeyAffiliateBronzeRate:            "10",
+		SettingKeyAffiliateSilverInvitees:        "10",
+		SettingKeyAffiliateSilverRate:            "15",
+		SettingKeyAffiliateGoldInvitees:          "30",
+		SettingKeyAffiliateGoldRate:              "20",
+		SettingKeyAffiliateTierReconcileRequired: "false",
+	}}, nil)
+	svc := &PaymentService{
+		entClient:        client,
+		affiliateService: NewAffiliateService(affiliateRepo, settings, nil, nil),
+	}
+	_, err := client.PaymentAuditLog.Create().
+		SetOrderID(strconv.FormatInt(order.ID, 10)).
+		SetAction(AffiliateRebatePendingAuditAction).
+		SetDetail(`{"status":"pending"}`).
+		SetOperator("system").
+		Save(ctx)
+	require.NoError(t, err)
+
+	require.NoError(t, svc.applyAffiliateRebateForOrder(ctx, order))
+	_, err = client.PaymentAuditLog.Query().
+		Where(paymentauditlog.OrderIDEQ(strconv.FormatInt(order.ID, 10)), paymentauditlog.ActionEQ(AffiliateRebatePendingAuditAction)).
+		Only(ctx)
+	require.NoError(t, err)
+	count, err := client.PaymentAuditLog.Query().
+		Where(paymentauditlog.OrderIDEQ(strconv.FormatInt(order.ID, 10)), paymentauditlog.ActionEQ("AFFILIATE_REBATE_APPLIED")).
+		Count(ctx)
+	require.NoError(t, err)
+	require.Zero(t, count)
+}
+
+func TestRecoverPendingAffiliateRebateAccruesOnceAndClearsPending(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	ensurePaymentAuditOrderActionUniqueIndex(t, ctx, client)
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusCompleted, time.Now())
+	inviterID := int64(9003)
+	affiliateRepo := &paymentFulfillmentAffiliateRepoStub{
+		inviteeSummary: &AffiliateSummary{UserID: order.UserID, InviterID: &inviterID, CreatedAt: time.Now().Add(-24 * time.Hour)},
+		inviterSummary: &AffiliateSummary{UserID: inviterID, CreatedAt: time.Now().Add(-48 * time.Hour)},
+	}
+	settings := NewSettingService(&paymentFulfillmentSettingRepoStub{values: map[string]string{
+		SettingKeyAffiliateEnabled:               "true",
+		SettingKeyAffiliateRebateRate:            "1",
+		SettingKeyAffiliateQualificationAmount:   "50",
+		SettingKeyAffiliateBronzeInvitees:        "3",
+		SettingKeyAffiliateBronzeRate:            "10",
+		SettingKeyAffiliateSilverInvitees:        "10",
+		SettingKeyAffiliateSilverRate:            "15",
+		SettingKeyAffiliateGoldInvitees:          "30",
+		SettingKeyAffiliateGoldRate:              "20",
+		SettingKeyAffiliateTierReconcileRequired: "false",
+	}}, nil)
+	svc := &PaymentService{
+		entClient:        client,
+		affiliateService: NewAffiliateService(affiliateRepo, settings, nil, nil),
+	}
+	_, err := client.PaymentAuditLog.Create().
+		SetOrderID(strconv.FormatInt(order.ID, 10)).
+		SetAction(AffiliateRebatePendingAuditAction).
+		SetDetail(`{"status":"pending"}`).
+		SetOperator("system").
+		Save(ctx)
+	require.NoError(t, err)
+
+	require.NoError(t, svc.RecoverPendingAffiliateRebates(ctx))
+	require.Len(t, affiliateRepo.accrueCalls, 1)
+	require.InDelta(t, 0.8, affiliateRepo.accrueCalls[0].amount, 1e-9)
+	require.Equal(t, int64(1), int64(affiliateRepo.reconcileInviterCalls))
+	require.NoError(t, svc.RecoverPendingAffiliateRebates(ctx))
+	require.Len(t, affiliateRepo.accrueCalls, 1, "a second recovery pass must not accrue again")
+	count, err := client.PaymentAuditLog.Query().
+		Where(paymentauditlog.OrderIDEQ(strconv.FormatInt(order.ID, 10)), paymentauditlog.ActionEQ(AffiliateRebatePendingAuditAction)).
+		Count(ctx)
+	require.NoError(t, err)
+	require.Zero(t, count)
 }
 
 func TestExecuteSubscriptionFulfillmentDoesNotDuplicateWorkAfterLegacySuccessAudit(t *testing.T) {

@@ -40,6 +40,7 @@ const (
 	AffiliateCodeMaxLength                       = 32
 	AffiliateQualificationDirtyAuditAction       = "AFFILIATE_QUALIFICATION_DIRTY"
 	AffiliateQualificationDirtyFailedAuditAction = "AFFILIATE_QUALIFICATION_DIRTY_FAILED"
+	AffiliateRebatePendingAuditAction            = "AFFILIATE_REBATE_PENDING"
 	AffiliateRewardTypeBalance                   = "balance"
 	AffiliateRewardTypeSubscription              = "subscription"
 )
@@ -1124,6 +1125,33 @@ func (s *AffiliateService) ReconcileInviteeQualification(ctx context.Context, in
 		return s.withAffiliateTierReconcileMarker(ctx, err)
 	}
 	return nil
+}
+
+// PrepareTierAwareRebate refreshes only the inviter's qualification snapshot.
+// Payment fulfillment must not wait for the global qualification rebuild: a
+// busy global lock is a retry condition, not permission to use the flat rate.
+func (s *AffiliateService) PrepareTierAwareRebate(ctx context.Context, inviteeUserID int64) error {
+	if s == nil || s.repo == nil {
+		return infraerrors.ServiceUnavailable("SERVICE_UNAVAILABLE", "affiliate service unavailable")
+	}
+	if !s.IsEnabled(ctx) {
+		return nil
+	}
+	config, err := s.affiliateTierConfigStrict(ctx)
+	if err != nil {
+		return err
+	}
+	invitee, err := s.repo.EnsureUserAffiliate(ctx, inviteeUserID)
+	if err != nil {
+		return err
+	}
+	if invitee == nil || invitee.InviterID == nil || *invitee.InviterID <= 0 {
+		return nil
+	}
+	if s.qualificationReadRepo == nil {
+		return errors.New("affiliate qualification read reconciler unavailable")
+	}
+	return s.qualificationReadRepo.ReconcileInviterInvitees(ctx, *invitee.InviterID, config.QualificationAmount)
 }
 
 func (s *AffiliateService) TransferAffiliateQuota(ctx context.Context, userID int64) (float64, float64, error) {

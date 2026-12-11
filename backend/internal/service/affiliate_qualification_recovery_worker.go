@@ -25,6 +25,7 @@ type AffiliateQualificationRecoveryWorker struct {
 	interval         time.Duration
 	timeout          time.Duration
 	rechargeRecovery func(context.Context) error
+	pendingRebates   func(context.Context) error
 
 	mu      sync.Mutex
 	started bool
@@ -44,6 +45,15 @@ func NewAffiliateQualificationRecoveryWorker(affiliateService *AffiliateService,
 		}
 	}
 	return worker
+}
+
+func (w *AffiliateQualificationRecoveryWorker) SetPendingRebateRecovery(recoverer func(context.Context) error) {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	w.pendingRebates = recoverer
+	w.mu.Unlock()
 }
 
 func newAffiliateQualificationRecoveryWorker(reconciler affiliateQualificationPendingReconciler, interval, timeout time.Duration) *AffiliateQualificationRecoveryWorker {
@@ -122,6 +132,16 @@ func (w *AffiliateQualificationRecoveryWorker) runOnce(parent context.Context) {
 		defer rechargeCancel()
 		if err := w.rechargeRecovery(rechargeCtx); err != nil {
 			slog.Warn("balance recharge rebate recovery failed", "error", err)
+		}
+	}
+	w.mu.Lock()
+	pendingRecovery := w.pendingRebates
+	w.mu.Unlock()
+	if pendingRecovery != nil && parent.Err() == nil {
+		pendingCtx, pendingCancel := context.WithTimeout(parent, w.timeout)
+		defer pendingCancel()
+		if err := pendingRecovery(pendingCtx); err != nil {
+			slog.Warn("pending affiliate rebate recovery failed", "error", err)
 		}
 	}
 }
