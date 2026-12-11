@@ -198,7 +198,8 @@ describe('trial review panel', () => {
     await flushPromises()
     await view.get('[data-test="trial-recipients"]').trigger('click')
     expect(listTrials).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'granted', receipts: true, from: '2026-12-09', to: '2026-12-09' }), expect.anything())
-    expect(view.find('input[type="date"]').exists()).toBe(false)
+    expect(view.find('[data-test="trial-from"]').exists()).toBe(true)
+    expect(view.find('[data-test="trial-to"]').exists()).toBe(true)
   })
   it('searches all historical receipts and returns to today when cleared', async () => {
     vi.useFakeTimers()
@@ -235,7 +236,7 @@ describe('trial review panel', () => {
     view.unmount(); views.pop(); await vi.advanceTimersByTimeAsync(60000)
     expect(listTrials).toHaveBeenCalledTimes(2)
   })
-  it('filters by identity and status and discards an older response', async () => {
+  it('filters by identity, status and dates and discards an older response', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     let resolveOld!: (value: unknown) => void
     listTrials.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
@@ -243,12 +244,18 @@ describe('trial review panel', () => {
     await view.get('[data-test="trial-search"]').setValue('123456@qq.com')
     await vi.advanceTimersByTimeAsync(300)
     await view.get('[data-test="trial-status-filter"]').setValue('all')
+    await view.get('[data-test="trial-from"]').setValue('2026-12-01')
+    await view.get('[data-test="trial-to"]').setValue('2026-12-02')
     await flushPromises()
-    expect(listTrials).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'all', q: '123456@qq.com', from: undefined, to: undefined, page: 1, page_size: 20 }), expect.anything())
+    expect(listTrials).toHaveBeenLastCalledWith({ status: 'all', q: '123456@qq.com', from: '2026-12-01', to: '2026-12-02', page: 1, page_size: 20 }, expect.anything())
     resolveOld({ items: [{ ...application(), email: 'stale@example.test' }], total: 1, pending_count: 20 })
     await flushPromises()
     expect(view.text()).not.toContain('stale@example.test')
-    expect(view.find('input[type="date"]').exists()).toBe(false)
+    const requestCount = listTrials.mock.calls.length
+    await view.get('[data-test="trial-to"]').setValue('2026-11-30')
+    await flushPromises()
+    expect(view.text()).toContain('结束日期不能早于开始日期')
+    expect(listTrials).toHaveBeenCalledTimes(requestCount)
   })
   it('serializes review and reconciles a lost response', async () => {
     const view = render(); await detail(view)
