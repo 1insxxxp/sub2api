@@ -407,6 +407,7 @@ export default {
     passwordHint: 'At least 6 characters',
     emailRequired: 'Email is required',
     invalidEmail: 'Please enter a valid email address',
+    qqEmailNumericRequired: 'QQ email addresses must use a numeric account, for example 123456789@qq.com.',
     passwordRequired: 'Password is required',
     passwordMinLength: 'Password must be at least 6 characters',
     loginFailed: 'Login failed. Please check your credentials and try again.',
