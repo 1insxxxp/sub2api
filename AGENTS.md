@@ -153,6 +153,8 @@ git push origin main
 
 ### Passion 现网核对（2026-09-17）
 
+Passion 当前完整发布步骤见 [`deploy/PASSION_RELEASE.md`](deploy/PASSION_RELEASE.md)。本节保留现网拓扑、历史发布记录和风险提示；后文旧 SSH 构建机及 Docker Compose 步骤仅作历史参考，不能用于 Passion 当前发布。
+
 - 当前本仓库对应的 Passion 现网为 `root@142.252.101.47`，入口为 `api.passionapi.com` 和 `direct.passionapi.com`。
 - 两个入口由独立应用容器承载，通过 `/etc/nginx/sites-enabled/sub2api.conf` 和 `direct-passionapi.conf` 切换端口；部署前读取实际配置，不硬编码历史容器名。
 - 当前运行数据目录为 `/opt/sub2api-custom-prod/deploy/data`，PostgreSQL/Redis 容器为 `sub2api-postgres`、`sub2api-redis`。更新应用时保留其环境变量、挂载与网络，不重建数据库容器。
@@ -176,7 +178,11 @@ git push origin main
 - `api.passionapi.com` 与 `direct.passionapi.com` 的 Nginx server 块均增加了标记为 `Payment abuse containment 2026-10-17` 的精确来源拦截。后续更新或重建入口配置时须保留，不能仅依赖认证入口黑名单。
 - 配置备份和验证结果位于 `/opt/backups/sub2api-payment-abuse-20261017`，目录含敏感运维数据，只保留在服务器。已验证正常健康检查为 200，模拟命中封禁来源为 403；未重启应用或数据库。
 
-### 前置条件
+### 历史流程：SSH 构建机与 Docker Compose（Passion 不适用）
+
+> 以下 SSH 别名、旧构建机、`release/custom-*` 分支、`docker compose up` 和首次部署步骤是历史流程，不能用于 Passion 当前正式环境。当前操作请按 [`deploy/PASSION_RELEASE.md`](deploy/PASSION_RELEASE.md) 执行。Beta 等独立环境的专属说明仍以对应小节为准。
+
+#### 前置条件
 
 - 本地已配置 SSH 别名 `clicodeplus` 连接到生产服务器（运行服务）
 - 本地已配置 SSH 别名 `us-asaki-root` 连接到构建服务器（拉取代码、构建镜像）
