@@ -16,15 +16,19 @@ import (
 func TestRiskAssociationEvidenceListsDistinctIndicators(t *testing.T) {
 	signals := make(checkinAssociationSignals)
 	for _, value := range []string{"::ffff:8.8.8.8", "8.8.8.8", "9.9.9.9", "10.0.0.1"} {
-		signals.add("ip", value)
+		signals.add("registration_ip", value)
 	}
+	signals.add("payment_ip", "8.8.8.8")
+	signals.add("usage_ip", "9.9.9.9")
 	signals.add("browser", "shared-b")
 	signals.add("browser", "shared-a")
 	signals.add("invitation", "42")
-	require.Equal(t, 4, signals.indicatorCount())
+	require.Equal(t, 5, signals.indicatorCount(), "IP addresses within each source are collapsed into a single indicator")
 	require.Equal(t, []RiskEvidenceItem{
-		{Kind: "ip", Value: "8.8.8.8"},
-		{Kind: "ip", Value: "9.9.9.9"},
+		{Kind: "registration_ip", Value: "8.8.8.8"},
+		{Kind: "registration_ip", Value: "9.9.9.9"},
+		{Kind: "payment_ip", Value: "8.8.8.8"},
+		{Kind: "usage_ip", Value: "9.9.9.9"},
 		{Kind: "browser", Value: "shared-a"},
 		{Kind: "browser", Value: "shared-b"},
 	}, riskAssociationItems(signals))
@@ -59,7 +63,7 @@ func TestRiskReviewEvidencePreservesFirstDecision(t *testing.T) {
 	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.SQLite, db)))
 	ctx := context.Background()
 	first := newRiskReviewEvidence(time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC))
-	first.Rules = []RiskEvidenceRule{{Code: "association_ip", RelatedUserID: 9, RelatedEmail: "9@qq.com", IndicatorCount: 2, Threshold: 2, Items: []RiskEvidenceItem{{Kind: "ip", Value: "8.8.8.8"}, {Kind: "ip", Value: "9.9.9.9"}}}}
+	first.Rules = []RiskEvidenceRule{{Code: "association_ip", RelatedUserID: 9, RelatedEmail: "9@qq.com", IndicatorCount: 2, Threshold: 2, Items: []RiskEvidenceItem{{Kind: "registration_ip", Value: "8.8.8.8"}, {Kind: "payment_ip", Value: "9.9.9.9"}}}}
 	require.NoError(t, saveCheckinRiskReview(ctx, client, 7, "browser", "2026-12-04", "pending", "association_ip", 9, first))
 	later := newRiskReviewEvidence(first.CapturedAt.Add(time.Hour))
 	later.Rules = []RiskEvidenceRule{{Code: "browser", RelatedUserID: 20}}

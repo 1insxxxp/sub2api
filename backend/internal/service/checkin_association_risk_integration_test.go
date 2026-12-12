@@ -95,9 +95,9 @@ func TestCheckinAssociationEvidence(t *testing.T) {
 		require.Equal(t, "user1", snapshot.Rules[0].RelatedEmail)
 		require.Equal(t, 3, snapshot.Rules[0].IndicatorCount)
 		require.Equal(t, 2, snapshot.Rules[0].Threshold)
-		require.Equal(t, []RiskEvidenceItem{{Kind: "ip", Value: "8.8.8.8"}, {Kind: "browser", Value: "shared"}, {Kind: "common_inviter", UserID: 4, Email: "user4"}}, snapshot.Rules[0].Items)
+		require.Equal(t, []RiskEvidenceItem{{Kind: "registration_ip", Value: "8.8.8.8"}, {Kind: "browser", Value: "shared"}, {Kind: "common_inviter", UserID: 4, Email: "user4"}}, snapshot.Rules[0].Items)
 		require.EqualValues(t, 3, snapshot.Rules[1].RelatedUserID)
-		require.Equal(t, []RiskEvidenceItem{{Kind: "ip", Value: "8.8.8.8"}, {Kind: "invited_user"}}, snapshot.Rules[1].Items)
+		require.Equal(t, []RiskEvidenceItem{{Kind: "registration_ip", Value: "8.8.8.8"}, {Kind: "invited_user"}}, snapshot.Rules[1].Items)
 		cfg.AssociationThreshold = 1
 		exec(`UPDATE users SET email='changed',registration_ip='' WHERE id=1; DELETE FROM user_affiliates`)
 		require.True(t, claim("shared", "9.9.9.9"))
@@ -191,13 +191,14 @@ func TestCheckinAssociationEvidence(t *testing.T) {
 		exec(`INSERT INTO user_checkins VALUES(1,'2026-11-30')`)
 		require.False(t, claim("shared", "8.8.8.8"))
 	})
-	t.Run("IP types collapse and unrelated peers cannot pool evidence", func(t *testing.T) {
+	t.Run("IP source classes stay per peer", func(t *testing.T) {
 		reset()
+		cfg.AssociationThreshold = 3
 		award()
 		browser()
 		exec(`INSERT INTO user_checkins VALUES(3,$1)`, day)
 		exec(`UPDATE users SET registration_ip='8.8.8.8',last_login_ip='8.8.8.8',last_login_at=$1 WHERE id=3`, now)
-		require.False(t, claim("shared", "8.8.8.8"))
+		require.False(t, claim("shared", "8.8.8.8"), "two IP source categories from one peer do not pool with a different peer's browser evidence")
 		cfg.AssociationRequireBrowser = false
 		require.False(t, claim("unique", "8.8.8.8"))
 	})
@@ -229,22 +230,20 @@ func TestCheckinAssociationEvidence(t *testing.T) {
 		exec(`UPDATE users SET registration_ip='8.8.8.8',created_at=$1 WHERE id=1`, now.AddDate(0, 0, -91))
 		require.False(t, claim("shared", "8.8.8.8"))
 	})
-	t.Run("five IPs plus common inviter trigger without shared browser", func(t *testing.T) {
+	t.Run("many IPs from one source do not accumulate", func(t *testing.T) {
 		reset()
-		cfg.AssociationThreshold = 6
+		cfg.AssociationThreshold = 2
 		award()
 		for _, ip := range []string{"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9"} {
 			exec(`INSERT INTO account_risk_events(user_id,event_type,ip_address,created_at) VALUES(1,'checkin',$1,$2),(2,'checkin',$1,$2)`, ip, now)
 		}
 		require.False(t, claim("unique", ""))
-		exec(`INSERT INTO user_affiliates VALUES(4,1),(2,4)`)
-		require.False(t, claim("unique", ""), "grandparent relationship must not count")
-		exec(`DELETE FROM user_affiliates; INSERT INTO user_affiliates VALUES(1,4),(2,4)`)
-		require.True(t, claim("unique", ""))
+		exec(`INSERT INTO account_risk_events(user_id,event_type,ip_address,created_at) VALUES(1,'login','8.8.8.8',$1),(2,'login','8.8.8.8',$1)`, now)
+		require.True(t, claim("unique", ""), "a second distinct IP source counts as a separate indicator")
 	})
-	t.Run("six public IPs trigger with legacy browser flag", func(t *testing.T) {
+	t.Run("same source IP count stays one with browser requirement", func(t *testing.T) {
 		reset()
-		cfg.AssociationThreshold = 6
+		cfg.AssociationThreshold = 2
 		cfg.AssociationRequireBrowser = true
 		award()
 		for _, ip := range []string{"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9"} {
@@ -252,7 +251,7 @@ func TestCheckinAssociationEvidence(t *testing.T) {
 		}
 		require.False(t, claim("unique", ""))
 		exec(`INSERT INTO account_risk_events(user_id,event_type,ip_address,created_at) VALUES(1,'login','208.67.222.222',$1),(2,'login','208.67.222.222',$1)`, now)
-		require.True(t, claim("unique", ""))
+		require.True(t, claim("unique", ""), "two source categories are two indicators regardless of address count")
 	})
 	t.Run("observe only logs matched rules", func(t *testing.T) {
 		reset()

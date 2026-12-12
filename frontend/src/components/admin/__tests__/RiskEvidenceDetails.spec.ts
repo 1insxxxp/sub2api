@@ -46,7 +46,7 @@ describe('saved risk evidence details', () => {
     expect(view.text()).toContain('42@qq.com')
     view.unmount()
   })
-  it('shows each IP, hash and invitation while keeping the saved indicator count', () => {
+  it('shows IP source categories, hashes and invitation while keeping the saved indicator count', () => {
     const view = render(snapshot([{
       code: 'association_browser_ip_invitation',
       related_user_id: 42,
@@ -56,8 +56,8 @@ describe('saved risk evidence details', () => {
       indicator_count: 4,
       threshold: 4,
       items: [
-        { kind: 'ip', value: '8.8.8.8' },
-        { kind: 'ip', value: '2001:4860:4860::8888' },
+        { kind: 'registration_ip', value: '8.8.8.8' },
+        { kind: 'payment_ip', value: '2001:4860:4860::8888' },
         { kind: 'browser', value: 'hash-first' },
         { kind: 'browser', value: 'hash-second' },
         { kind: 'invited_by' },
@@ -71,7 +71,9 @@ describe('saved risk evidence details', () => {
     }
     expect(view.text()).toContain('关联指标 4 项')
     expect(view.text()).toContain('阈值 4 项')
-    expect(view.text()).toContain('每个不同 IP 计一项，全部浏览器指纹哈希合计一项，邀请关系合计一项')
+    expect(view.text()).toContain(checkinRisk.details.countingHint)
+    expect(view.text()).toContain(checkinRisk.details.items.registration_ip)
+    expect(view.text()).toContain(checkinRisk.details.items.payment_ip)
     expect(view.text()).toContain('浏览器指纹哈希')
     expect(view.text()).toContain('关联账号邀请了当前用户')
     expect(view.text()).toContain('当前用户邀请了关联账号')

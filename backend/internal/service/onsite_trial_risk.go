@@ -91,13 +91,13 @@ var onsiteTrialRiskPeersSQL = `WITH trial_records AS (
  SELECT user_id,kind,value FROM signals
  UNION ALL SELECT a.user_id,'browser',a.browser_hash FROM onsite_trial_applications a
  JOIN eligible e ON e.id=a.user_id WHERE a.browser_hash<>''
- UNION ALL SELECT a.user_id,'ip',a.user_ip FROM onsite_trial_applications a
+ UNION ALL SELECT a.user_id,'checkin_ip',a.user_ip FROM onsite_trial_applications a
  JOIN eligible e ON e.id=a.user_id WHERE a.user_ip<>''
 ), matches AS (
- SELECT user_id,CASE WHEN kind='ip' THEN 'ip:' || host(account_risk_public_ip(value)) WHEN kind='browser' THEN 'browser:' || value ELSE kind END kind FROM trial_signals WHERE
+ SELECT user_id,CASE WHEN kind IN ('registration_ip','login_ip','payment_ip','usage_ip','checkin_ip','ip') THEN kind || ':' || host(account_risk_public_ip(value)) WHEN kind='browser' THEN 'browser:' || value ELSE kind END kind FROM trial_signals WHERE
  (kind='invitation' AND (value=CAST($1 AS TEXT) OR EXISTS(SELECT 1 FROM user_affiliates mine JOIN user_affiliates peer ON peer.inviter_id=mine.inviter_id WHERE mine.user_id=$1 AND peer.user_id=trial_signals.user_id AND mine.inviter_id IS NOT NULL AND mine.inviter_id<>mine.user_id AND peer.inviter_id<>peer.user_id)))
  OR (kind='browser' AND value=ANY($7::text[]))
- OR (kind='ip' AND host(account_risk_public_ip(value))=ANY($8::text[]))
+ OR (kind IN ('registration_ip','login_ip','payment_ip','usage_ip','checkin_ip','ip') AND host(account_risk_public_ip(value))=ANY($8::text[]))
  UNION ALL SELECT user_id,'browser_reuse' FROM trial_signals WHERE kind='browser' AND value=$4 AND $4<>''
  UNION ALL SELECT c.user_id,'browser_reuse' FROM checkin_browser_claims c
  JOIN eligible e ON e.id=c.user_id
@@ -173,13 +173,24 @@ func assessOnsiteTrialRisk(ctx context.Context, tx TrialSQLExecutor, userID int6
 	}
 	// A global check-in exemption cannot exempt newly discovered trial peers.
 	values := make(map[string][]string, 2)
-	for _, kind := range []string{"browser", "ip"} {
-		values[kind] = make([]string, 0, len(evidence.signals[kind]))
-		for value := range evidence.signals[kind] {
-			values[kind] = append(values[kind], value)
-		}
-		sort.Strings(values[kind])
+	values["browser"] = make([]string, 0, len(evidence.signals["browser"]))
+	for value := range evidence.signals["browser"] {
+		values["browser"] = append(values["browser"], value)
 	}
+	sort.Strings(values["browser"])
+	ipValues := make(map[string]bool)
+	for kind, ips := range evidence.signals {
+		if isCheckinIPSignalKind(kind) {
+			for value := range ips {
+				ipValues[value] = true
+			}
+		}
+	}
+	values["ip"] = make([]string, 0, len(ipValues))
+	for value := range ipValues {
+		values["ip"] = append(values["ip"], value)
+	}
+	sort.Strings(values["ip"])
 	day := now.In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format(time.DateOnly)
 	rows, err := tx.QueryContext(ctx, onsiteTrialRiskPeersSQL, userID, now.AddDate(0, 0, -90),
 		now.AddDate(0, 0, -30).Truncate(time.Hour), evidence.browserHash, day, evidence.identityGroup,
@@ -324,6 +335,11 @@ func onsiteTrialRiskPeerSignals(kinds []string) checkinAssociationSignals {
 		switch {
 		case strings.HasPrefix(kind, "ip:"):
 			signals.add("ip", strings.TrimPrefix(kind, "ip:"))
+		case strings.HasPrefix(kind, "registration_ip:") || strings.HasPrefix(kind, "login_ip:") ||
+			strings.HasPrefix(kind, "payment_ip:") || strings.HasPrefix(kind, "usage_ip:") ||
+			strings.HasPrefix(kind, "checkin_ip:"):
+			parts := strings.SplitN(kind, ":", 2)
+			signals.add(parts[0], parts[1])
 		case strings.HasPrefix(kind, "browser:"):
 			signals.add("browser", strings.TrimPrefix(kind, "browser:"))
 		case kind == "browser" || kind == "invitation":
@@ -336,13 +352,15 @@ func onsiteTrialRiskPeerSignals(kinds []string) checkinAssociationSignals {
 func onsiteTrialRiskPeerReasons(kinds []string, cfg AccountRiskConfig) []string {
 	matched := make(map[string]bool, len(kinds))
 	for _, kind := range kinds {
-		if strings.HasPrefix(kind, "ip:") {
-			kind = "ip"
+		if strings.HasPrefix(kind, "ip:") || strings.HasPrefix(kind, "registration_ip:") ||
+			strings.HasPrefix(kind, "login_ip:") || strings.HasPrefix(kind, "payment_ip:") ||
+			strings.HasPrefix(kind, "usage_ip:") || strings.HasPrefix(kind, "checkin_ip:") {
+			kind = strings.SplitN(kind, ":", 2)[0]
 		} else if strings.HasPrefix(kind, "browser:") {
 			kind = "browser"
 		}
 		switch kind {
-		case "registration_ip", "login_ip", "payment_ip", "usage_ip", "checkin_ip":
+		case "registration_ip", "login_ip", "payment_ip", "usage_ip", "checkin_ip", "ip":
 			kind = "ip"
 		}
 		matched[kind] = true

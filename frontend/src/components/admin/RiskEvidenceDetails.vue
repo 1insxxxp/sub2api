@@ -84,7 +84,8 @@ const trialCodes = new Set([
 ])
 const itemKinds = new Set([
   'registered_at', 'registration_ip', 'usage_ip', 'window_start', 'claimed_at',
-  'ip', 'browser', 'invited_by', 'invited_user', 'common_inviter',
+  'ip', 'registration_ip', 'login_ip', 'payment_ip', 'usage_ip', 'checkin_ip',
+  'browser', 'invited_by', 'invited_user', 'common_inviter',
   'confirmed_identity', 'cookie_missing', 'browser_hash_missing', 'email',
 ])
 const labelOnlyKinds = new Set(['cookie_missing', 'browser_hash_missing', 'legacy_details_missing'])

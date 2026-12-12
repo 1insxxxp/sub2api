@@ -35,7 +35,7 @@ func newOnsiteTrialRiskMock(t *testing.T) (*sql.Tx, sqlmock.Sqlmock) {
 func onsiteTrialRiskTestEvidence(browser CheckinBrowser, cfg AccountRiskConfig) onsiteTrialRiskEvidence {
 	signals := make(checkinAssociationSignals)
 	signals.add("browser", browser.Hash)
-	signals.add("ip", browser.IP)
+	signals.add("checkin_ip", browser.IP)
 	return onsiteTrialRiskEvidence{
 		userID: 7, browserHash: browser.Hash, cookiePresent: browser.CookiePresent, requestIP: checkinPublicIP(browser.IP), signals: signals,
 		associationThreshold: cfg.AssociationThreshold, requireBrowser: cfg.AssociationRequireBrowser,
@@ -55,7 +55,7 @@ func TestOnsiteTrialRiskPeerReasons(t *testing.T) {
 		{"exact historical browser hash", []string{"browser:one", "ip:8.8.8.8"}, 2, true, []string{}},
 		{"current browser alone", []string{"browser_reuse"}, 3, true, []string{"browser"}},
 		{"historical classes are evidence", []string{"ip:8.8.8.8", "browser", "invitation"}, 3, true, []string{}},
-		{"IP sources count once", []string{"ip:8.8.8.8", "ip:8.8.8.8", "ip:8.8.8.8"}, 2, false, []string{}},
+		{"many IPs from one source do not alter trial rules", []string{"registration_ip:8.8.8.8", "registration_ip:1.1.1.1", "registration_ip:9.9.9.9"}, 2, false, []string{}},
 		{"checkin IP policy cannot enable trial review", []string{"ip:8.8.8.8", "ip:8.8.8.8"}, 1, false, []string{}},
 		{"legacy browser flag ignored", []string{"ip:8.8.8.8", "invitation"}, 2, true, []string{}},
 		{"browser optional", []string{"ip:8.8.8.8", "invitation"}, 2, false, []string{}},
@@ -67,6 +67,15 @@ func TestOnsiteTrialRiskPeerReasons(t *testing.T) {
 			require.Equal(t, tc.want, onsiteTrialRiskPeerReasons(tc.kinds, cfg))
 		})
 	}
+}
+
+func TestOnsiteTrialRiskPeerSignalsKeepsIPSourceKinds(t *testing.T) {
+	signals := onsiteTrialRiskPeerSignals([]string{
+		"registration_ip:8.8.8.8", "registration_ip:1.1.1.1", "payment_ip:8.8.8.8",
+	})
+	require.Equal(t, 2, signals.indicatorCount())
+	require.Equal(t, map[string]bool{"8.8.8.8": true, "1.1.1.1": true}, signals["registration_ip"])
+	require.Equal(t, map[string]bool{"8.8.8.8": true}, signals["payment_ip"])
 }
 
 func TestOnsiteTrialRiskLockOrderAndEvidence(t *testing.T) {
@@ -94,7 +103,8 @@ func TestOnsiteTrialRiskLockOrderAndEvidence(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(42), evidence.identityGroup)
 	require.Equal(t, "8.8.8.8", evidence.requestIP)
-	require.Equal(t, map[string]bool{"8.8.8.8": true, "9.9.9.9": true}, evidence.signals["ip"])
+	require.Equal(t, map[string]bool{"9.9.9.9": true}, evidence.signals["ip"])
+	require.Equal(t, map[string]bool{"8.8.8.8": true}, evidence.signals["checkin_ip"])
 }
 
 func TestOnsiteTrialRiskBrowserLockWithStrictThreshold(t *testing.T) {
