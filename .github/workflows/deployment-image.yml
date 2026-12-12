@@ -47,7 +47,9 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
           test "$(cat backend/cmd/server/VERSION)" = "$APP_VERSION"
-          docker buildx build --platform linux/amd64 --load --no-cache \
+          docker buildx build --platform linux/amd64 --load \
+            --cache-from type=gha,scope=sub2api-deployment-image \
+            --cache-to type=gha,mode=max,scope=sub2api-deployment-image \
             --build-arg VERSION="$APP_VERSION" \
             --build-arg COMMIT="$SOURCE_COMMIT" \
             --build-arg GOPROXY=https://proxy.golang.org,direct \
