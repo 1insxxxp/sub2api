@@ -30,6 +30,7 @@ type notificationInboxFixture struct {
 	notify   *payment.PaymentNotification
 	status   atomic.Int32
 	queries  atomic.Int32
+	blocked  atomic.Bool
 	response atomic.Value
 	credited float64
 	redeem   *paymentFulfillmentRedeemRepo
@@ -54,13 +55,22 @@ func newNotificationInboxFixture(t *testing.T) *notificationInboxFixture {
 	f := &notificationInboxFixture{order: order, redeem: &paymentFulfillmentRedeemRepo{}}
 	f.status.Store(http.StatusOK)
 	f.response.Store(fmt.Sprintf(`{"code":1,"pid":"merchant-1","out_trade_no":%q,"trade_no":"trade-1","money":"80.00","status":1}`, order.OutTradeNo))
+	releaseBlocked := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.queries.Add(1)
 		assert.Equal(t, order.OutTradeNo, r.URL.Query().Get("out_trade_no"))
+		if f.blocked.Load() {
+			select {
+			case <-r.Context().Done():
+			case <-releaseBlocked:
+			}
+			return
+		}
 		w.WriteHeader(int(f.status.Load()))
 		_, _ = fmt.Fprint(w, f.response.Load())
 	}))
 	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(releaseBlocked) })
 	config := map[string]string{"pid": "merchant-1", "pkey": "test-secret", "apiBase": server.URL,
 		"notifyUrl": "https://example.com/notify", "returnUrl": "https://example.com/return"}
 	f.prov, err = provider.NewEasyPay(strconv.FormatInt(inst.ID, 10), config)
@@ -90,40 +100,97 @@ func notificationInboxCount(t *testing.T, client *dbent.Client) int {
 func TestPaymentNotificationInboxRecoversAfterQueryFailureAndRestart(t *testing.T) {
 	for _, status := range []string{OrderStatusPending, OrderStatusExpired, OrderStatusCancelled} {
 		t.Run(status, func(t *testing.T) {
-			f := newNotificationInboxFixture(t)
-			ctx := context.Background()
-			_, err := f.order.Update().SetStatus(status).SetExpiresAt(time.Now().Add(-24 * time.Hour)).Save(ctx)
-			require.NoError(t, err)
-			f.status.Store(522)
-			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
-			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
-			require.Equal(t, 1, notificationInboxCount(t, f.svc.entClient))
-			require.Zero(t, f.queries.Load())
-			completed, err := f.svc.ReconcilePaymentNotifications(ctx)
-			require.Error(t, err)
-			require.Zero(t, completed)
-			require.Zero(t, f.credited)
-			require.EqualValues(t, 1, f.queries.Load())
-			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
-			_, err = f.svc.ReconcilePaymentNotifications(ctx)
-			require.NoError(t, err)
-			require.EqualValues(t, 1, f.queries.Load(), "duplicate callbacks must preserve the retry delay")
-			_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET next_attempt_at=$1`, time.Now().Add(-time.Minute))
-			require.NoError(t, err)
-			f.status.Store(http.StatusOK)
-			restarted := &PaymentService{entClient: f.svc.entClient, registry: f.svc.registry,
-				loadBalancer: f.svc.loadBalancer, userRepo: f.svc.userRepo, redeemService: f.svc.redeemService}
-			completed, err = restarted.ReconcilePaymentNotifications(ctx)
-			require.NoError(t, err)
-			require.Equal(t, 1, completed)
-			require.Equal(t, f.order.Amount, f.credited)
-			require.Zero(t, notificationInboxCount(t, f.svc.entClient))
-			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
-			require.Zero(t, notificationInboxCount(t, f.svc.entClient))
-			require.Equal(t, 1, f.redeem.createCalls)
-			require.Len(t, f.redeem.useCalls, 1)
+			for _, queryStatus := range []int{522, 525, http.StatusServiceUnavailable} {
+				t.Run(strconv.Itoa(queryStatus), func(t *testing.T) {
+					f := newNotificationInboxFixture(t)
+					ctx := context.Background()
+					_, err := f.order.Update().SetStatus(status).SetExpiresAt(time.Now().Add(-24 * time.Hour)).Save(ctx)
+					require.NoError(t, err)
+					f.status.Store(int32(queryStatus))
+					require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+					require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+					require.Equal(t, 1, notificationInboxCount(t, f.svc.entClient))
+					require.Zero(t, f.queries.Load())
+					completed, err := f.svc.ReconcilePaymentNotifications(ctx)
+					require.Error(t, err)
+					require.Zero(t, completed)
+					require.Zero(t, f.credited)
+					require.EqualValues(t, 1, f.queries.Load())
+					require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+					_, err = f.svc.ReconcilePaymentNotifications(ctx)
+					require.NoError(t, err)
+					require.EqualValues(t, 1, f.queries.Load(), "duplicate callbacks must preserve the retry delay")
+					_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET next_attempt_at=$1`, time.Now().Add(-time.Minute))
+					require.NoError(t, err)
+					f.status.Store(http.StatusOK)
+					restarted := &PaymentService{entClient: f.svc.entClient, registry: f.svc.registry,
+						loadBalancer: f.svc.loadBalancer, userRepo: f.svc.userRepo, redeemService: f.svc.redeemService}
+					completed, err = restarted.ReconcilePaymentNotifications(ctx)
+					require.NoError(t, err)
+					require.Equal(t, 1, completed)
+					require.Equal(t, f.order.Amount, f.credited)
+					require.Zero(t, notificationInboxCount(t, f.svc.entClient))
+					require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+					require.Zero(t, notificationInboxCount(t, f.svc.entClient))
+					require.Equal(t, 1, f.redeem.createCalls)
+					require.Len(t, f.redeem.useCalls, 1)
+				})
+			}
 		})
 	}
+}
+
+func TestPaymentNotificationInboxRecoversAfterConfirmationTimeout(t *testing.T) {
+	f := newNotificationInboxFixture(t)
+	ctx := context.Background()
+	f.blocked.Store(true)
+	require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+	queryCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	completed, err := f.svc.ReconcilePaymentNotifications(queryCtx)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.Zero(t, completed)
+	require.EqualValues(t, 1, f.queries.Load())
+	require.Zero(t, f.credited)
+	require.Equal(t, 1, notificationInboxCount(t, f.svc.entClient))
+	stored, err := f.svc.entClient.PaymentOrder.Get(ctx, f.order.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusPending, stored.Status)
+
+	// A cancelled sweep may leave its durable lease in place until it expires.
+	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET lease_until=$1`, time.Now().Add(-time.Minute))
+	require.NoError(t, err)
+	f.blocked.Store(false)
+	restarted := &PaymentService{entClient: f.svc.entClient, registry: f.svc.registry,
+		loadBalancer: f.svc.loadBalancer, userRepo: f.svc.userRepo, redeemService: f.svc.redeemService}
+	completed, err = restarted.ReconcilePaymentNotifications(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, completed)
+	require.Equal(t, f.order.Amount, f.credited)
+	require.Equal(t, 1, f.redeem.createCalls)
+	require.Len(t, f.redeem.useCalls, 1)
+	require.Zero(t, notificationInboxCount(t, f.svc.entClient))
+}
+
+func TestPaymentNotificationWorkerProcessesDurableReceipt(t *testing.T) {
+	f := newNotificationInboxFixture(t)
+	f.svc.notificationWake = make(chan struct{}, 1)
+	worker := NewPaymentOrderExpiryService(f.svc, time.Hour)
+	worker.wg.Add(1)
+	go worker.runNotificationWorker()
+	t.Cleanup(worker.Stop)
+	require.NoError(t, f.svc.QueueEasyPayNotification(context.Background(), f.prov, f.notify))
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		stored, err := f.svc.entClient.PaymentOrder.Get(context.Background(), f.order.ID)
+		require.NoError(c, err)
+		require.Equal(c, OrderStatusCompleted, stored.Status)
+	}, 3*time.Second, 20*time.Millisecond)
+	worker.Stop()
+	require.EqualValues(t, 1, f.queries.Load())
+	require.Equal(t, f.order.Amount, f.credited)
+	require.Equal(t, 1, f.redeem.createCalls)
+	require.Len(t, f.redeem.useCalls, 1)
+	require.Zero(t, notificationInboxCount(t, f.svc.entClient))
 }
 
 func TestPaymentNotificationInboxValidatesBeforeAcknowledging(t *testing.T) {
