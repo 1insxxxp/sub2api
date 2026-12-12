@@ -58,7 +58,7 @@ func decodeRiskReviewEvidence(raw []byte) (*RiskReviewEvidence, error) {
 
 func riskAssociationItems(signals checkinAssociationSignals) []RiskEvidenceItem {
 	items := make([]RiskEvidenceItem, 0)
-	for _, kind := range []string{"ip", "browser"} {
+	for _, kind := range []string{"registration_ip", "login_ip", "payment_ip", "usage_ip", "checkin_ip", "ip", "browser"} {
 		values := make([]string, 0, len(signals[kind]))
 		for value := range signals[kind] {
 			values = append(values, value)

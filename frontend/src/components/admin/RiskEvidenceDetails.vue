@@ -82,7 +82,8 @@ const trialCodes = new Set([
   'numeric_qq_required', 'checkin_review', 'browser_missing',
 ])
 const itemKinds = new Set([
-  'ip', 'browser', 'invited_by', 'invited_user', 'common_inviter',
+  'ip', 'registration_ip', 'login_ip', 'payment_ip', 'usage_ip', 'checkin_ip',
+  'browser', 'invited_by', 'invited_user', 'common_inviter',
   'confirmed_identity', 'cookie_missing', 'browser_hash_missing', 'email',
 ])
 const labelOnlyKinds = new Set(['cookie_missing', 'browser_hash_missing', 'legacy_details_missing'])

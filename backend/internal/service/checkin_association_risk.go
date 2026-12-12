@@ -18,6 +18,17 @@ var checkinAssociationSignalsSQL string
 
 type checkinAssociationSignals map[string]map[string]bool
 
+var checkinIPSignalKinds = []string{"registration_ip", "login_ip", "payment_ip", "usage_ip", "checkin_ip"}
+
+func isCheckinIPSignalKind(kind string) bool {
+	switch kind {
+	case "registration_ip", "login_ip", "payment_ip", "usage_ip", "checkin_ip", "ip":
+		return true
+	default:
+		return false
+	}
+}
+
 // Both Ent transaction clients and database/sql transactions expose these methods.
 type checkinAssociationQuerier interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
@@ -29,7 +40,7 @@ type checkinAssociationTx interface {
 }
 
 func (s checkinAssociationSignals) add(kind, value string) {
-	if kind == "ip" {
+	if isCheckinIPSignalKind(kind) {
 		value = checkinPublicIP(value)
 	}
 	if value == "" {
@@ -42,13 +53,24 @@ func (s checkinAssociationSignals) add(kind, value string) {
 }
 
 func (s checkinAssociationSignals) indicatorCount() int {
-	count := len(s["ip"])
-	for _, kind := range []string{"browser", "invitation"} {
-		if len(s[kind]) > 0 {
+	count := 0
+	for kind, values := range s {
+		if isCheckinIPSignalKind(kind) && len(values) > 0 {
 			count++
 		}
 	}
+	count += boolInt(len(s["browser"]) > 0)
+	if len(s["invitation"]) > 0 {
+		count++
+	}
 	return count
+}
+
+func boolInt(value bool) int {
+	if value {
+		return 1
+	}
+	return 0
 }
 
 func loadCheckinAssociationSignals(ctx context.Context, client checkinAssociationQuerier, userID int64, browser CheckinBrowser, now time.Time) (checkinAssociationSignals, error) {
@@ -66,7 +88,7 @@ func loadCheckinAssociationSignals(ctx context.Context, client checkinAssociatio
 		signals.add(kind, value)
 	}
 	signals.add("browser", browser.Hash)
-	signals.add("ip", browser.IP)
+	signals.add("checkin_ip", browser.IP)
 	return signals, rows.Err()
 }
 
@@ -105,11 +127,15 @@ func lockCheckinAssociation(ctx context.Context, client checkinAssociationTx, us
 		}
 	}
 	for kind, values := range signals {
-		if !lockKinds[kind] || kind == "invitation" {
+		lockKind := kind
+		if isCheckinIPSignalKind(kind) {
+			lockKind = "ip"
+		}
+		if !lockKinds[lockKind] || kind == "invitation" {
 			continue
 		}
 		for value := range values {
-			keys = append(keys, "checkin-association:"+date+":"+kind+":"+value)
+			keys = append(keys, "checkin-association:"+date+":"+lockKind+":"+value)
 		}
 	}
 	sort.Strings(keys)
@@ -159,7 +185,7 @@ func claimCheckinAssociation(ctx context.Context, client *dbent.Client, browser 
 		ipValueExpr = "host(account_risk_public_ip(value))"
 	}
 	conditions := []string{`(kind='invitation' AND value=CAST($1 AS TEXT))`, `(kind='invitation' AND EXISTS(SELECT 1 FROM user_affiliates mine JOIN user_affiliates peer ON peer.inviter_id=mine.inviter_id WHERE mine.user_id=$1 AND peer.user_id=signals.user_id AND mine.inviter_id IS NOT NULL AND mine.inviter_id<>mine.user_id AND peer.inviter_id<>peer.user_id))`}
-	for _, kind := range []string{"browser", "ip"} {
+	for _, kind := range []string{"browser"} {
 		values := make([]string, 0, len(signals[kind]))
 		for value := range signals[kind] {
 			values = append(values, value)
@@ -173,14 +199,30 @@ func claimCheckinAssociation(ctx context.Context, client *dbent.Client, browser 
 			args = append(args, value)
 			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)))
 		}
-		valueExpr := "value"
-		if kind == "ip" {
-			valueExpr = ipValueExpr
+		conditions = append(conditions, `(kind='`+kind+`' AND value IN (`+strings.Join(placeholders, ",")+`))`)
+	}
+	ipValues := make(map[string]bool)
+	for _, kind := range checkinIPSignalKinds {
+		for value := range signals[kind] {
+			ipValues[value] = true
 		}
-		conditions = append(conditions, `(kind='`+kind+`' AND `+valueExpr+` IN (`+strings.Join(placeholders, ",")+`))`)
+	}
+	if len(ipValues) > 0 {
+		values := make([]string, 0, len(ipValues))
+		for value := range ipValues {
+			values = append(values, value)
+		}
+		sort.Strings(values)
+		placeholders := make([]string, 0, len(values))
+		for _, value := range values {
+			args = append(args, value)
+			placeholders = append(placeholders, fmt.Sprintf("$%d", len(args)))
+		}
+		ipKinds := "'registration_ip','login_ip','payment_ip','usage_ip','checkin_ip','ip'"
+		conditions = append(conditions, `(kind IN (`+ipKinds+`) AND `+ipValueExpr+` IN (`+strings.Join(placeholders, ",")+`))`)
 	}
 	// Only today's awarded peers are queried, never the all-user association graph.
-	query := `WITH eligible AS (SELECT DISTINCT u.id FROM users u JOIN user_checkins c ON c.user_id=u.id WHERE u.id<>$1 AND u.deleted_at IS NULL AND c.checkin_date=$4),` + checkinAssociationSignalsSQL + ` SELECT DISTINCT user_id,kind,CASE WHEN kind='ip' THEN ` + ipValueExpr + ` ELSE value END FROM signals WHERE ` + strings.Join(conditions, " OR ") + ` ORDER BY user_id,kind`
+	query := `WITH eligible AS (SELECT DISTINCT u.id FROM users u JOIN user_checkins c ON c.user_id=u.id WHERE u.id<>$1 AND u.deleted_at IS NULL AND c.checkin_date=$4),` + checkinAssociationSignalsSQL + ` SELECT DISTINCT user_id,kind,CASE WHEN kind IN ('registration_ip','login_ip','payment_ip','usage_ip','checkin_ip','ip') THEN ` + ipValueExpr + ` ELSE value END FROM signals WHERE ` + strings.Join(conditions, " OR ") + ` ORDER BY user_id,kind`
 	rows, err = client.QueryContext(ctx, query, args...)
 	if err != nil {
 		return false, err

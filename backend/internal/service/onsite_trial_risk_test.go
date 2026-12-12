@@ -35,7 +35,7 @@ func newOnsiteTrialRiskMock(t *testing.T) (*sql.Tx, sqlmock.Sqlmock) {
 func onsiteTrialRiskTestEvidence(browser CheckinBrowser, cfg AccountRiskConfig) onsiteTrialRiskEvidence {
 	signals := make(checkinAssociationSignals)
 	signals.add("browser", browser.Hash)
-	signals.add("ip", browser.IP)
+	signals.add("checkin_ip", browser.IP)
 	return onsiteTrialRiskEvidence{
 		userID: 7, browserHash: browser.Hash, cookiePresent: browser.CookiePresent, requestIP: checkinPublicIP(browser.IP), signals: signals,
 		associationThreshold: cfg.AssociationThreshold, requireBrowser: cfg.AssociationRequireBrowser,
@@ -55,8 +55,9 @@ func TestOnsiteTrialRiskPeerReasons(t *testing.T) {
 		{"exact browser hash", []string{"browser:one", "ip:8.8.8.8"}, 2, true, []string{"association_browser_ip"}},
 		{"current browser alone", []string{"browser_reuse"}, 3, true, []string{"browser"}},
 		{"all classes", []string{"ip:8.8.8.8", "browser", "invitation"}, 3, true, []string{"association_browser_ip_invitation"}},
-		{"IP sources count once", []string{"ip:8.8.8.8", "ip:8.8.8.8", "ip:8.8.8.8"}, 2, false, []string{}},
-		{"explicit IP policy uses canonical class", []string{"ip:8.8.8.8", "ip:8.8.8.8"}, 1, false, []string{"association_ip"}},
+		{"many IPs from one source count once", []string{"registration_ip:8.8.8.8", "registration_ip:1.1.1.1", "registration_ip:9.9.9.9"}, 2, false, []string{}},
+		{"different IP sources count separately", []string{"registration_ip:8.8.8.8", "payment_ip:8.8.8.8"}, 2, false, []string{"association_ip"}},
+		{"legacy IP maps to canonical class", []string{"ip:8.8.8.8"}, 1, false, []string{"association_ip"}},
 		{"legacy browser flag ignored", []string{"ip:8.8.8.8", "invitation"}, 2, true, []string{"association_ip_invitation"}},
 		{"browser optional", []string{"ip:8.8.8.8", "invitation"}, 2, false, []string{"association_ip_invitation"}},
 		{"several matching rules", []string{"browser", "browser_reuse", "ip:8.8.8.8", "confirmed_identity"}, 2, true, []string{"confirmed_identity", "browser", "association_browser_ip"}},
@@ -93,7 +94,8 @@ func TestOnsiteTrialRiskLockOrderAndEvidence(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(42), evidence.identityGroup)
 	require.Equal(t, "8.8.8.8", evidence.requestIP)
-	require.Equal(t, map[string]bool{"8.8.8.8": true, "9.9.9.9": true}, evidence.signals["ip"])
+	require.Equal(t, map[string]bool{"9.9.9.9": true}, evidence.signals["ip"])
+	require.Equal(t, map[string]bool{"8.8.8.8": true}, evidence.signals["checkin_ip"])
 }
 
 func TestOnsiteTrialRiskBrowserLockWithStrictThreshold(t *testing.T) {
@@ -265,7 +267,7 @@ func TestOnsiteTrialRiskSnapshotPerPeerIndicators(t *testing.T) {
 		case "browser":
 			require.Equal(t, []RiskEvidenceItem{{Kind: "browser", Value: "current"}}, rule.Items)
 		case "association_browser_ip_invitation":
-			require.Equal(t, 4, rule.IndicatorCount)
+			require.Equal(t, 3, rule.IndicatorCount)
 			require.Equal(t, 3, rule.Threshold)
 			require.Len(t, rule.Items, 5)
 			require.Contains(t, rule.Items, RiskEvidenceItem{Kind: "ip", Value: "8.8.8.8"})
