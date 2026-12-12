@@ -72,8 +72,8 @@ func (s *PaymentService) HandlePaymentNotification(ctx context.Context, n *payme
 // ConfirmNotificationUpstream asks providers that implement
 // payment.NotificationConfirmer to confirm a verified success notification
 // against the upstream order, using the same instance that verified it.
-// Failures are recorded on the order's audit trail and returned so the webhook
-// answers non-success and the gateway retries.
+// Failures are recorded on the order's audit trail and returned to the caller.
+// Durable notifications are retried by the inbox worker.
 func (s *PaymentService) ConfirmNotificationUpstream(ctx context.Context, prov payment.Provider, n *payment.PaymentNotification) error {
 	confirmer, ok := prov.(payment.NotificationConfirmer)
 	if !ok || n == nil || n.Status != payment.NotificationStatusSuccess {
@@ -145,6 +145,17 @@ func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo 
 		}
 		return fmt.Errorf("reload payment order: %w", err)
 	}
+	if err := s.validatePaymentNotification(ctx, o, tradeNo, paid, pk, metadata); err != nil {
+		return err
+	}
+	err = s.toPaid(ctx, o, tradeNo, paid, pk)
+	if errors.Is(err, errFulfillmentInProgress) {
+		return s.waitForCallbackFulfillment(ctx, o.ID, tradeNo, pk, err)
+	}
+	return err
+}
+
+func (s *PaymentService) validatePaymentNotification(ctx context.Context, o *dbent.PaymentOrder, tradeNo string, paid float64, pk string, metadata map[string]string) error {
 	instanceProviderKey := ""
 	if inst, instErr := s.getOrderProviderInstance(ctx, o); instErr == nil && inst != nil {
 		instanceProviderKey = inst.ProviderKey
@@ -177,11 +188,7 @@ func (s *PaymentService) confirmPayment(ctx context.Context, oid int64, tradeNo 
 		s.writeAuditLog(ctx, o.ID, "PAYMENT_AMOUNT_MISMATCH", pk, map[string]any{"expected": o.PayAmount, "paid": paid, "tradeNo": tradeNo})
 		return fmt.Errorf("amount mismatch: expected %s, got %s", strconv.FormatFloat(o.PayAmount, 'f', -1, 64), strconv.FormatFloat(paid, 'f', -1, 64))
 	}
-	err = s.toPaid(ctx, o, tradeNo, paid, pk)
-	if errors.Is(err, errFulfillmentInProgress) {
-		return s.waitForCallbackFulfillment(ctx, o.ID, tradeNo, pk, err)
-	}
-	return err
+	return nil
 }
 
 func paymentAmountToleranceForCurrency(currency string) float64 {

@@ -57,7 +57,8 @@ func (s *PaymentOrderExpiryService) Start() {
 	if s == nil || s.paymentSvc == nil || s.interval <= 0 {
 		return
 	}
-	s.wg.Add(1)
+	s.wg.Add(2)
+	go s.runNotificationWorker()
 	go func() {
 		defer s.wg.Done()
 		ticker := time.NewTicker(s.interval)
@@ -73,6 +74,35 @@ func (s *PaymentOrderExpiryService) Start() {
 			}
 		}
 	}()
+}
+
+// Notification recovery has its own cadence so slow expiry/refund sweeps cannot
+// delay callback acknowledgements or confirmed payment fulfillment.
+func (s *PaymentOrderExpiryService) runNotificationWorker() {
+	defer s.wg.Done()
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-s.stopCh:
+			return
+		default:
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		completed, err := s.paymentSvc.ReconcilePaymentNotifications(ctx)
+		cancel()
+		if err != nil {
+			slog.Warn("[PaymentNotification] recovery deferred", "error", err)
+		} else if completed > 0 {
+			slog.Info("[PaymentNotification] receipts fulfilled", "count", completed)
+		}
+		select {
+		case <-s.stopCh:
+			return
+		case <-ticker.C:
+		case <-s.paymentSvc.notificationWake:
+		}
+	}
 }
 
 func (s *PaymentOrderExpiryService) Stop() {

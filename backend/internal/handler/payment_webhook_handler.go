@@ -90,6 +90,10 @@ func (h *PaymentWebhookHandler) handleNotify(c *gin.Context, providerKey string)
 	providers, err := h.paymentService.GetWebhookProviders(c.Request.Context(), providerKey, outTradeNo)
 	if err != nil {
 		slog.Warn("[Payment Webhook] provider not found", "provider", providerKey, "outTradeNo", outTradeNo, "error", err)
+		if providerKey == payment.TypeEasyPay {
+			c.String(http.StatusServiceUnavailable, "provider unavailable")
+			return
+		}
 		if providerKey == payment.TypeWxpay {
 			c.String(http.StatusBadRequest, "verify failed")
 			return
@@ -119,6 +123,20 @@ func (h *PaymentWebhookHandler) handleNotify(c *gin.Context, providerKey string)
 
 	// nil notification means irrelevant event (e.g. Stripe non-payment event); return success.
 	if notification == nil {
+		writeSuccessResponse(c, resolvedProviderKey)
+		return
+	}
+
+	if resolvedProviderKey == payment.TypeEasyPay {
+		err := h.paymentService.QueueEasyPayNotification(c.Request.Context(), verifiedProvider, notification)
+		if errors.Is(err, service.ErrOrderNotFound) {
+			slog.Warn("[Payment Webhook] unknown order, ack success", "provider", resolvedProviderKey, "outTradeNo", notification.OrderID)
+		}
+		if err != nil && !errors.Is(err, service.ErrOrderNotFound) {
+			slog.Error("[Payment Webhook] persist notification failed", "provider", resolvedProviderKey, "outTradeNo", notification.OrderID, "error", err)
+			c.String(http.StatusInternalServerError, "handle failed")
+			return
+		}
 		writeSuccessResponse(c, resolvedProviderKey)
 		return
 	}

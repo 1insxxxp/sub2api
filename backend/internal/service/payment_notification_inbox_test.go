@@ -1,0 +1,281 @@
+//go:build unit
+
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	dbent "github.com/Wei-Shaw/sub2api/ent"
+	"github.com/Wei-Shaw/sub2api/internal/payment"
+	"github.com/Wei-Shaw/sub2api/internal/payment/provider"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type notificationInboxFixture struct {
+	svc      *PaymentService
+	order    *dbent.PaymentOrder
+	prov     payment.Provider
+	notify   *payment.PaymentNotification
+	status   atomic.Int32
+	queries  atomic.Int32
+	response atomic.Value
+	credited float64
+	redeem   *paymentFulfillmentRedeemRepo
+}
+
+func newNotificationInboxFixture(t *testing.T) *notificationInboxFixture {
+	t.Helper()
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	migration, err := os.ReadFile("../../migrations/296_payment_notification_inbox.sql")
+	require.NoError(t, err)
+	_, err = client.ExecContext(ctx, strings.ReplaceAll(string(migration), "TIMESTAMPTZ", "TIMESTAMP"))
+	require.NoError(t, err)
+	ensurePaymentAuditOrderActionUniqueIndex(t, ctx, client)
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPending, time.Now())
+	inst, err := client.PaymentProviderInstance.Create().SetProviderKey(payment.TypeEasyPay).SetConfig("unused-in-test").Save(ctx)
+	require.NoError(t, err)
+	order, err = order.Update().SetOrderType(payment.OrderTypeBalance).ClearPlanID().ClearSubscriptionGroupID().ClearSubscriptionDays().
+		ClearPaidAt().SetPaymentTradeNo("").SetProviderKey(payment.TypeEasyPay).SetProviderInstanceID(strconv.FormatInt(inst.ID, 10)).
+		SetProviderSnapshot(map[string]any{"provider_key": payment.TypeEasyPay, "provider_instance_id": strconv.FormatInt(inst.ID, 10), "merchant_id": "merchant-1"}).Save(ctx)
+	require.NoError(t, err)
+	f := &notificationInboxFixture{order: order, redeem: &paymentFulfillmentRedeemRepo{}}
+	f.status.Store(http.StatusOK)
+	f.response.Store(fmt.Sprintf(`{"code":1,"pid":"merchant-1","out_trade_no":%q,"trade_no":"trade-1","money":"80.00","status":1}`, order.OutTradeNo))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.queries.Add(1)
+		assert.Equal(t, order.OutTradeNo, r.URL.Query().Get("out_trade_no"))
+		w.WriteHeader(int(f.status.Load()))
+		_, _ = fmt.Fprint(w, f.response.Load())
+	}))
+	t.Cleanup(server.Close)
+	config := map[string]string{"pid": "merchant-1", "pkey": "test-secret", "apiBase": server.URL,
+		"notifyUrl": "https://example.com/notify", "returnUrl": "https://example.com/return"}
+	f.prov, err = provider.NewEasyPay(strconv.FormatInt(inst.ID, 10), config)
+	require.NoError(t, err)
+	users := &mockUserRepo{getByIDUser: &User{ID: order.UserID}}
+	users.updateBalanceFn = func(_ context.Context, _ int64, amount float64) error { f.credited += amount; return nil }
+	f.svc = &PaymentService{entClient: client, registry: payment.NewRegistry(),
+		loadBalancer: &easyPayRefundLoadBalancer{config: config}, userRepo: users,
+		redeemService: NewRedeemService(f.redeem, users, nil, &paymentFulfillmentRedeemCacheStub{}, nil, client, nil, nil)}
+	f.notify = &payment.PaymentNotification{OrderID: order.OutTradeNo, TradeNo: "trade-1", Amount: order.PayAmount,
+		Status: payment.NotificationStatusSuccess, RawData: "sign=test-signature&pkey=test-secret",
+		Metadata: map[string]string{"pid": "merchant-1", "pkey": "test-secret"}}
+	return f
+}
+
+func notificationInboxCount(t *testing.T, client *dbent.Client) int {
+	t.Helper()
+	rows, err := client.QueryContext(context.Background(), `SELECT count(*) FROM payment_notification_inbox`)
+	require.NoError(t, err)
+	defer func() { _ = rows.Close() }()
+	require.True(t, rows.Next())
+	var count int
+	require.NoError(t, rows.Scan(&count))
+	return count
+}
+
+func TestPaymentNotificationInboxRecoversAfterQueryFailureAndRestart(t *testing.T) {
+	for _, status := range []string{OrderStatusPending, OrderStatusExpired, OrderStatusCancelled} {
+		t.Run(status, func(t *testing.T) {
+			f := newNotificationInboxFixture(t)
+			ctx := context.Background()
+			_, err := f.order.Update().SetStatus(status).SetExpiresAt(time.Now().Add(-24 * time.Hour)).Save(ctx)
+			require.NoError(t, err)
+			f.status.Store(522)
+			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+			require.Equal(t, 1, notificationInboxCount(t, f.svc.entClient))
+			require.Zero(t, f.queries.Load())
+			completed, err := f.svc.ReconcilePaymentNotifications(ctx)
+			require.Error(t, err)
+			require.Zero(t, completed)
+			require.Zero(t, f.credited)
+			require.EqualValues(t, 1, f.queries.Load())
+			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+			_, err = f.svc.ReconcilePaymentNotifications(ctx)
+			require.NoError(t, err)
+			require.EqualValues(t, 1, f.queries.Load(), "duplicate callbacks must preserve the retry delay")
+			_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET next_attempt_at=$1`, time.Now().Add(-time.Minute))
+			require.NoError(t, err)
+			f.status.Store(http.StatusOK)
+			restarted := &PaymentService{entClient: f.svc.entClient, registry: f.svc.registry,
+				loadBalancer: f.svc.loadBalancer, userRepo: f.svc.userRepo, redeemService: f.svc.redeemService}
+			completed, err = restarted.ReconcilePaymentNotifications(ctx)
+			require.NoError(t, err)
+			require.Equal(t, 1, completed)
+			require.Equal(t, f.order.Amount, f.credited)
+			require.Zero(t, notificationInboxCount(t, f.svc.entClient))
+			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+			require.Zero(t, notificationInboxCount(t, f.svc.entClient))
+			require.Equal(t, 1, f.redeem.createCalls)
+			require.Len(t, f.redeem.useCalls, 1)
+		})
+	}
+}
+
+func TestPaymentNotificationInboxValidatesBeforeAcknowledging(t *testing.T) {
+	for _, change := range []string{"amount", "nan", "merchant", "missing merchant", "oversized trade", "unknown order", "database"} {
+		t.Run(change, func(t *testing.T) {
+			f := newNotificationInboxFixture(t)
+			ctx := context.Background()
+			switch change {
+			case "amount":
+				f.notify.Amount++
+			case "nan":
+				f.notify.Amount = math.NaN()
+			case "merchant":
+				f.notify.Metadata["pid"] = "other-merchant"
+			case "missing merchant":
+				f.notify.Metadata = nil
+			case "oversized trade":
+				f.notify.TradeNo = strings.Repeat("x", 129)
+			case "unknown order":
+				f.notify.OrderID = "sub2_missing"
+			case "database":
+				_, err := f.svc.entClient.ExecContext(ctx, `DROP TABLE payment_notification_inbox`)
+				require.NoError(t, err)
+			}
+			require.Error(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+			require.Zero(t, f.queries.Load())
+			require.Zero(t, f.credited)
+		})
+	}
+}
+
+func TestPaymentNotificationInboxPersistsOnlyNormalizedEvidence(t *testing.T) {
+	f := newNotificationInboxFixture(t)
+	ctx := context.Background()
+	require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+	rows, err := f.svc.entClient.QueryContext(ctx, `SELECT notification FROM payment_notification_inbox`)
+	require.NoError(t, err)
+	require.True(t, rows.Next())
+	var payload string
+	require.NoError(t, rows.Scan(&payload))
+	require.NoError(t, rows.Close())
+	require.Contains(t, payload, "merchant-1")
+	require.NotContains(t, payload, "test-secret")
+	require.NotContains(t, payload, "test-signature")
+	f.notify.Amount += 0.001 // Still within currency tolerance, but a different receipt.
+	require.Error(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+	require.Equal(t, 1, notificationInboxCount(t, f.svc.entClient))
+}
+
+func TestPaymentNotificationInboxReclaimsExpiredLease(t *testing.T) {
+	f := newNotificationInboxFixture(t)
+	ctx := context.Background()
+	require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+	token, err := claimPaymentNotification(ctx, f.svc.entClient, f.order.ID, f.notify.TradeNo)
+	require.NoError(t, err)
+	require.NotEmpty(t, token)
+	other, err := claimPaymentNotification(ctx, f.svc.entClient, f.order.ID, f.notify.TradeNo)
+	require.NoError(t, err)
+	require.Empty(t, other)
+	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET lease_until=$1`, time.Now().Add(-time.Minute))
+	require.NoError(t, err)
+	completed, err := f.svc.ReconcilePaymentNotifications(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, completed)
+	require.Equal(t, f.order.Amount, f.credited)
+}
+
+func TestPaymentNotificationInboxRecoversMissingTradeNumber(t *testing.T) {
+	f := newNotificationInboxFixture(t)
+	ctx := context.Background()
+	f.notify.TradeNo = ""
+	require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+	completed, err := f.svc.ReconcilePaymentNotifications(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, completed)
+	require.Equal(t, f.order.Amount, f.credited)
+	stored, err := f.svc.entClient.PaymentOrder.Get(ctx, f.order.ID)
+	require.NoError(t, err)
+	require.Equal(t, "trade-1", stored.PaymentTradeNo)
+}
+
+func TestPaymentNotificationInboxRetainsUnconfirmedReceipts(t *testing.T) {
+	for _, change := range []string{"unpaid", "transaction mismatch", "merchant changed"} {
+		t.Run(change, func(t *testing.T) {
+			f := newNotificationInboxFixture(t)
+			ctx := context.Background()
+			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+			response, ok := f.response.Load().(string)
+			require.True(t, ok)
+			switch change {
+			case "unpaid":
+				f.response.Store(strings.Replace(response, `"status":1`, `"status":0`, 1))
+			case "transaction mismatch":
+				f.response.Store(strings.Replace(response, `"trade-1"`, `"other-trade"`, 1))
+			case "merchant changed":
+				loadBalancer, ok := f.svc.loadBalancer.(*easyPayRefundLoadBalancer)
+				require.True(t, ok)
+				loadBalancer.config["pid"] = "other-merchant"
+			}
+			completed, err := f.svc.ReconcilePaymentNotifications(ctx)
+			require.Error(t, err)
+			require.Zero(t, completed)
+			require.Zero(t, f.credited)
+			require.Equal(t, 1, notificationInboxCount(t, f.svc.entClient))
+			stored, err := f.svc.entClient.PaymentOrder.Get(ctx, f.order.ID)
+			require.NoError(t, err)
+			require.Equal(t, OrderStatusPending, stored.Status)
+			if change == "merchant changed" {
+				require.Zero(t, f.queries.Load())
+			}
+		})
+	}
+}
+
+func TestPaymentNotificationInboxRetriesFailedFulfillment(t *testing.T) {
+	f := newNotificationInboxFixture(t)
+	ctx := context.Background()
+	users, ok := f.svc.userRepo.(*mockUserRepo)
+	require.True(t, ok)
+	users.getByIDErr = errors.New("user repository temporarily unavailable")
+	require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+	completed, err := f.svc.ReconcilePaymentNotifications(ctx)
+	require.Error(t, err)
+	require.Zero(t, completed)
+	require.Zero(t, f.credited)
+	require.Equal(t, 1, notificationInboxCount(t, f.svc.entClient))
+	users.getByIDErr = nil
+	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET next_attempt_at=$1`, time.Now().Add(-time.Minute))
+	require.NoError(t, err)
+	completed, err = f.svc.ReconcilePaymentNotifications(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, completed)
+	require.Equal(t, f.order.Amount, f.credited)
+	require.Equal(t, 1, f.redeem.createCalls)
+	require.Len(t, f.redeem.useCalls, 1)
+	require.Zero(t, notificationInboxCount(t, f.svc.entClient))
+}
+
+func TestPaymentNotificationInboxRetainsExpiredSubscriptionReceipt(t *testing.T) {
+	f := newNotificationInboxFixture(t)
+	ctx := context.Background()
+	_, err := f.order.Update().SetOrderType(payment.OrderTypeSubscription).
+		SetPlanID(100).SetSubscriptionGroupID(7).SetSubscriptionDays(30).
+		SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().Add(-payment.PaymentRecoveryGracePeriod - time.Hour)).Save(ctx)
+	require.NoError(t, err)
+	require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+	completed, err := f.svc.ReconcilePaymentNotifications(ctx)
+	require.ErrorContains(t, err, "still requires fulfillment")
+	require.Zero(t, completed)
+	require.Zero(t, f.credited)
+	require.Equal(t, 1, notificationInboxCount(t, f.svc.entClient))
+	stored, err := f.svc.entClient.PaymentOrder.Get(ctx, f.order.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusExpired, stored.Status)
+}
