@@ -30,12 +30,10 @@ const (
 	// order may already be paid, so expiry must not close it yet.
 	checkPaidResultQueryFailed = "query_failed"
 
-	pendingPaymentReconcileLimit = 20
-
 	// paymentExpiryQueryRetryWindow bounds how long the expiry job keeps a
 	// timed-out order pending while the upstream status query keeps failing.
-	// After it the order expires anyway; a late success webhook still
-	// recovers it.
+	// After it the order expires; late callbacks and scheduled reconciliation
+	// can still recover a confirmed balance payment.
 	paymentExpiryQueryRetryWindow = time.Hour
 )
 
@@ -317,41 +315,6 @@ func (s *PaymentService) VerifyOrderByOutTradeNo(ctx context.Context, outTradeNo
 		}
 	}
 	return o, nil
-}
-
-// ReconcilePendingPaymentOrders actively checks recent pending Alipay and WeChat
-// orders so missed provider notifications do not wait until order expiry to fulfill.
-func (s *PaymentService) ReconcilePendingPaymentOrders(ctx context.Context) (int, error) {
-	now := time.Now()
-	orders, err := s.entClient.PaymentOrder.Query().
-		Where(
-			paymentorder.StatusEQ(OrderStatusPending),
-			paymentorder.ExpiresAtGT(now),
-			paymentorder.Or(
-				paymentorder.PaymentTypeEQ(payment.TypeWxpay),
-				paymentorder.PaymentTypeHasPrefix(payment.TypeWxpay+"_"),
-				paymentorder.ProviderKeyEQ(payment.TypeWxpay),
-				paymentorder.ProviderKeyHasPrefix(payment.TypeWxpay+"_"),
-				paymentorder.PaymentTypeEQ(payment.TypeAlipay),
-				paymentorder.PaymentTypeHasPrefix(payment.TypeAlipay+"_"),
-				paymentorder.ProviderKeyEQ(payment.TypeAlipay),
-				paymentorder.ProviderKeyHasPrefix(payment.TypeAlipay+"_"),
-			),
-		).
-		Order(dbent.Asc(paymentorder.FieldCreatedAt)).
-		Limit(pendingPaymentReconcileLimit).
-		All(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("query pending payment orders: %w", err)
-	}
-
-	recovered := 0
-	for _, order := range orders {
-		if s.reconcilePaid(ctx, order) == checkPaidResultAlreadyPaid {
-			recovered++
-		}
-	}
-	return recovered, nil
 }
 
 // VerifyOrderPublic returns the currently persisted public order state without
