@@ -56,6 +56,27 @@ func TestPaymentOrderReconcileRecoversLatePaymentWithoutCallback(t *testing.T) {
 	}
 }
 
+func TestPaymentOrderReconcileAcceptsOneCentAmountDifferenceOnce(t *testing.T) {
+	f := newNotificationInboxFixture(t)
+	ctx := context.Background()
+	createPaymentReconcileScheduleForTest(t, f.svc.entClient)
+	_, err := f.order.Update().SetPayAmount(18).SetStatus(OrderStatusExpired).
+		SetExpiresAt(time.Now().Add(-time.Hour)).Save(ctx)
+	require.NoError(t, err)
+	f.response.Store(fmt.Sprintf(`{"code":1,"pid":"merchant-1","out_trade_no":%q,"trade_no":"trade-1","money":"18.01","status":1}`, f.order.OutTradeNo))
+
+	recovered, err := f.svc.ReconcilePendingPaymentOrders(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, recovered)
+	require.Equal(t, f.order.Amount, f.credited)
+
+	recovered, err = f.svc.ReconcilePendingPaymentOrders(ctx)
+	require.NoError(t, err)
+	require.Zero(t, recovered)
+	require.Equal(t, f.order.Amount, f.credited)
+	require.Len(t, f.redeem.useCalls, 1)
+}
+
 func TestPaymentOrderReconcileRejectsUnprovenAmountButAcceptsSignedReceipt(t *testing.T) {
 	f := newNotificationInboxFixture(t)
 	ctx := context.Background()

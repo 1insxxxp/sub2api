@@ -1091,6 +1091,49 @@ func TestDuplicatePaymentNotificationDoesNotReprocessCompletedBalanceOrder(t *te
 	require.Empty(t, redeemRepo.useCalls, "a duplicate notification must not redeem the balance code again")
 }
 
+func TestPaymentNotificationAmountToleranceDecimalBoundary(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPending, time.Now())
+	order, err := client.PaymentOrder.UpdateOneID(order.ID).SetPayAmount(18).Save(ctx)
+	require.NoError(t, err)
+	svc := &PaymentService{entClient: client}
+	for _, tc := range []struct {
+		name    string
+		amount  float64
+		allowed bool
+	}{
+		{"exact amount", 18, true},
+		{"one cent over", 18.01, true},
+		{"one cent under", 17.99, true},
+		{"just over tolerance", 18.010001, false},
+		{"two cents over", 18.02, false},
+		{"two cents under", 17.98, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := svc.validatePaymentNotification(ctx, order, "trade-test", tc.amount, payment.TypeAlipay, nil)
+			if tc.allowed {
+				require.NoError(t, err)
+			} else {
+				require.ErrorContains(t, err, "amount mismatch")
+			}
+		})
+	}
+}
+
+func TestPaymentNotificationAmountToleranceThreeDecimalCurrency(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	order := createPaymentFulfillmentSubscriptionOrder(t, ctx, client, OrderStatusPending, time.Now())
+	order.PayAmount = 12.345
+	order.ProviderSnapshot = map[string]any{"currency": "KWD"}
+	svc := &PaymentService{entClient: client}
+
+	require.NoError(t, svc.validatePaymentNotification(ctx, order, "trade-test", 12.3455, payment.TypeAlipay, nil))
+	require.NoError(t, svc.validatePaymentNotification(ctx, order, "trade-test", 12.3445, payment.TypeAlipay, nil))
+	require.ErrorContains(t, svc.validatePaymentNotification(ctx, order, "trade-test", 12.345501, payment.TypeAlipay, nil), "amount mismatch")
+}
+
 func TestPaymentNotificationRejectsAmountMismatchBeforeFulfillment(t *testing.T) {
 	ctx := context.Background()
 	client := newPaymentConfigServiceTestClient(t)
