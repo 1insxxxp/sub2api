@@ -4,9 +4,12 @@ package service
 
 import (
 	"context"
+	"crypto/md5"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"testing"
 	"time"
@@ -81,9 +84,9 @@ func TestPaymentOrderReconcileRejectsUnprovenAmountButAcceptsSignedReceipt(t *te
 	f := newNotificationInboxFixture(t)
 	ctx := context.Background()
 	createPaymentReconcileScheduleForTest(t, f.svc.entClient)
-	_, err := f.order.Update().SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().Add(-time.Hour)).Save(ctx)
+	_, err := f.order.Update().SetPayAmount(18).SetStatus(OrderStatusExpired).SetExpiresAt(time.Now().Add(-time.Hour)).Save(ctx)
 	require.NoError(t, err)
-	f.response.Store(fmt.Sprintf(`{"code":1,"pid":"merchant-1","out_trade_no":%q,"trade_no":"trade-1","money":"80.02","status":1}`, f.order.OutTradeNo))
+	f.response.Store(fmt.Sprintf(`{"code":1,"pid":"merchant-1","out_trade_no":%q,"trade_no":"trade-1","money":"18.02","status":1}`, f.order.OutTradeNo))
 
 	recovered, err := f.svc.ReconcilePendingPaymentOrders(ctx)
 	require.NoError(t, err)
@@ -96,12 +99,58 @@ func TestPaymentOrderReconcileRejectsUnprovenAmountButAcceptsSignedReceipt(t *te
 	require.NoError(t, err)
 	require.Equal(t, 1, mismatches)
 
+	f.notify.Amount = 18
 	require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
 	recovered, err = f.svc.ReconcilePaymentNotifications(ctx)
 	require.NoError(t, err)
 	require.Equal(t, 1, recovered)
 	require.Equal(t, f.order.Amount, f.credited)
 	require.Len(t, f.redeem.useCalls, 1)
+}
+
+// The callback carries the original amount while the authenticated query can
+// report a higher amount chosen by the gateway. Exercise signature verification,
+// durable retry after a 522, confirmation, and idempotent credit together.
+func TestPaymentIncrementedAmountSignedReceiptRetriesAfterGateway522(t *testing.T) {
+	for _, queryAmount := range []string{"18.01", "18.02"} {
+		t.Run(queryAmount, func(t *testing.T) {
+			f := newNotificationInboxFixture(t)
+			ctx := context.Background()
+			_, err := f.order.Update().SetPayAmount(18).Save(ctx)
+			require.NoError(t, err)
+			f.response.Store(fmt.Sprintf(`{"code":1,"pid":"merchant-1","out_trade_no":%q,"trade_no":"trade-1","money":%q,"status":1}`, f.order.OutTradeNo, queryAmount))
+
+			values := url.Values{"money": {"18.00"}, "out_trade_no": {f.order.OutTradeNo}, "pid": {"merchant-1"}, "trade_no": {"trade-1"}, "trade_status": {"TRADE_SUCCESS"}}
+			base := fmt.Sprintf("money=18.00&out_trade_no=%s&pid=merchant-1&trade_no=trade-1&trade_status=TRADE_SUCCESStest-secret", f.order.OutTradeNo)
+			sum := md5.Sum([]byte(base))
+			values.Set("sign", hex.EncodeToString(sum[:]))
+			values.Set("sign_type", "MD5")
+			n, err := f.prov.VerifyNotification(ctx, values.Encode(), nil)
+			require.NoError(t, err)
+			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, n))
+			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, n))
+
+			f.status.Store(522)
+			completed, err := f.svc.ReconcilePaymentNotifications(ctx)
+			require.Error(t, err)
+			require.Zero(t, completed)
+			require.Zero(t, f.credited)
+			require.Equal(t, 1, notificationInboxCount(t, f.svc.entClient))
+
+			f.status.Store(http.StatusOK)
+			_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET next_attempt_at=$1`, time.Now().Add(-time.Minute))
+			require.NoError(t, err)
+			completed, err = f.svc.ReconcilePaymentNotifications(ctx)
+			require.NoError(t, err)
+			require.Equal(t, 1, completed)
+			require.Equal(t, f.order.Amount, f.credited)
+			require.Len(t, f.redeem.useCalls, 1)
+			require.Zero(t, notificationInboxCount(t, f.svc.entClient))
+			require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, n))
+			require.Zero(t, notificationInboxCount(t, f.svc.entClient))
+			require.Len(t, f.redeem.useCalls, 1)
+		})
+	}
 }
 
 func TestPaymentOrderReconcileRetriesRecordedPaymentWithoutProvider(t *testing.T) {
