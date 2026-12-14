@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/model"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	coderws "github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
@@ -98,6 +99,183 @@ func TestPublicGatewayConfiguredErrors(t *testing.T) {
 	}
 }
 
+func TestPublicGatewayStreamRulesUseOriginalUpstreamError(t *testing.T) {
+	settings := service.DefaultPublicGatewayErrorSettings()
+	settings.Rules = []service.PublicGatewayErrorRule{{ID: "quota", Name: "quota", Enabled: true, UpstreamStatuses: []int{400}, Pattern: "Resource has been exhausted", Status: 503, Code: "quota_exhausted", Message: "quota exhausted"}}
+	raw, err := json.Marshal(settings)
+	require.NoError(t, err)
+	for _, frame := range []string{
+		"data: {\"error\":{\"type\":\"api_error\",\"message\":\"Upstream request failed\"}}\n\n",
+		"event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"Upstream request failed\"}}\n\n",
+		"data: {\"error\":{\"code\":502,\"status\":\"INTERNAL\",\"message\":\"Upstream request failed\"}}\n\n",
+		"event: response.failed\ndata: {\"type\":\"response.failed\",\"response\":{\"error\":{\"message\":\"Upstream request failed\"}}}\n\n",
+	} {
+		t.Run(frame, func(t *testing.T) {
+			repo := &publicGatewaySettingsRepo{settings: string(raw)}
+			engine := gin.New()
+			engine.Use(PublicGatewayErrorMiddleware(false, service.NewSettingService(repo, &config.Config{})))
+			engine.GET("/v1/test", func(c *gin.Context) {
+				service.SetOpsUpstreamError(c, 400, "Resource has been exhausted kiro private.invalid", "")
+				c.Data(200, "text/event-stream", []byte(frame))
+			})
+			out := httptest.NewRecorder()
+			engine.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/v1/test", nil))
+			require.Contains(t, out.Body.String(), `"message":"quota exhausted"`)
+			require.NotContains(t, out.Body.String(), "kiro")
+			require.NotContains(t, out.Body.String(), "private.invalid")
+			require.Equal(t, 1, repo.reads)
+		})
+	}
+}
+
+func TestPublicGatewayFailoverPassthroughRetainsOriginalError(t *testing.T) {
+	settings := service.DefaultPublicGatewayErrorSettings()
+	settings.Rules = []service.PublicGatewayErrorRule{{ID: "quota", Name: "quota", Enabled: true, UpstreamStatuses: []int{429}, Pattern: "Resource has been exhausted", Status: 503, Code: "quota_exhausted", Message: "quota exhausted"}}
+	raw, err := json.Marshal(settings)
+	require.NoError(t, err)
+	customMessage := "Upstream request failed"
+	passthroughStatus := 502
+	passthrough := service.NewErrorPassthroughService(&errorPassthroughRepoStub{rules: []*model.ErrorPassthroughRule{{
+		ID: 1, Name: "passthrough", Enabled: true, ErrorCodes: []int{429}, MatchMode: model.MatchModeAny,
+		ResponseCode: &passthroughStatus, CustomMessage: &customMessage, SkipMonitoring: true,
+	}}}, nil)
+	for _, tc := range []struct {
+		name   string
+		handle func(*gin.Context, *service.UpstreamFailoverError)
+	}{
+		{"messages", func(c *gin.Context, e *service.UpstreamFailoverError) {
+			h := &GatewayHandler{errorPassthroughService: passthrough}
+			h.handleFailoverExhausted(c, e, service.PlatformAnthropic, true)
+		}},
+		{"gemini", func(c *gin.Context, e *service.UpstreamFailoverError) {
+			h := &GatewayHandler{errorPassthroughService: passthrough}
+			h.handleGeminiFailoverExhausted(c, e)
+		}},
+		{"openai", func(c *gin.Context, e *service.UpstreamFailoverError) {
+			h := &OpenAIGatewayHandler{errorPassthroughService: passthrough}
+			h.handleFailoverExhausted(c, e, true)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &publicGatewaySettingsRepo{settings: string(raw)}
+			engine := gin.New()
+			engine.Use(PublicGatewayErrorMiddleware(false, service.NewSettingService(repo, &config.Config{})))
+			engine.GET("/v1/test", func(c *gin.Context) {
+				if tc.name != "gemini" {
+					c.Header("Content-Type", "text/event-stream")
+				}
+				tc.handle(c, &service.UpstreamFailoverError{StatusCode: 429, ResponseBody: []byte(`{"error":{"message":"Resource has been exhausted kiro private.invalid"}}`)})
+				require.Equal(t, 429, c.GetInt(service.OpsUpstreamStatusCodeKey))
+				require.Contains(t, c.GetString(service.OpsUpstreamErrorMessageKey), "Resource has been exhausted")
+				require.True(t, c.GetBool(service.OpsSkipPassthroughKey))
+			})
+			out := httptest.NewRecorder()
+			engine.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/v1/test", nil))
+			require.Contains(t, out.Body.String(), `"message":"quota exhausted"`)
+			require.NotContains(t, out.Body.String(), "kiro")
+			require.NotContains(t, out.Body.String(), "private.invalid")
+		})
+	}
+}
+
+func TestPublicGatewayRulesPreferOriginalDiagnostic(t *testing.T) {
+	settings := service.DefaultPublicGatewayErrorSettings()
+	settings.Rules = []service.PublicGatewayErrorRule{
+		{ID: "rate", Name: "generic", Enabled: true, Priority: 10, UpstreamStatuses: []int{429}, Pattern: "rate limit exceeded", Status: 429, Code: "rate_limit", Message: "retry later"},
+		{ID: "quota", Name: "specific", Enabled: true, Priority: 20, UpstreamStatuses: []int{429}, Pattern: "Resource has been exhausted", Status: 503, Code: "quota_exhausted", Message: "quota exhausted"},
+	}
+	raw, err := json.Marshal(settings)
+	require.NoError(t, err)
+	for _, tc := range []struct {
+		name, contentType, body string
+		status                  int
+	}{
+		{"http", "application/json", `{"error":{"code":"rate_limit_exceeded","message":"rate limit exceeded"}}`, 502},
+		{"async", "application/json", `{"status":"failed","error":{"code":"rate_limit_exceeded","message":"rate limit exceeded"}}`, 200},
+		{"sse", "text/event-stream", "data: {\"error\":{\"code\":\"rate_limit_exceeded\",\"message\":\"rate limit exceeded\"}}\n\n", 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &publicGatewaySettingsRepo{settings: string(raw)}
+			engine := gin.New()
+			engine.Use(PublicGatewayErrorMiddleware(false, service.NewSettingService(repo, &config.Config{})))
+			engine.GET("/v1/test", func(c *gin.Context) {
+				service.SetOpsUpstreamError(c, 429, "Resource has been exhausted kiro", "")
+				c.Data(tc.status, tc.contentType, []byte(tc.body))
+			})
+			out := httptest.NewRecorder()
+			engine.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/v1/test", nil))
+			require.Contains(t, out.Body.String(), `"message":"quota exhausted"`)
+			require.NotContains(t, out.Body.String(), "kiro")
+		})
+	}
+}
+
+func TestPublicGatewayRulesUsePrivateDiagnosticAfterOpsSanitizing(t *testing.T) {
+	for _, tc := range []struct {
+		name, contentType, body string
+		status                  int
+	}{
+		{"http", "application/json", `{"error":{"message":"Upstream request failed"}}`, 502},
+		{"async", "application/json", `{"status":"failed","error":{"message":"Upstream request failed"}}`, 200},
+		{"sse", "text/event-stream", "data: {\"error\":{\"message\":\"Upstream request failed\"}}\n\n", 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			engine := gin.New()
+			engine.Use(PublicGatewayErrorMiddleware(false))
+			engine.GET("/v1/test", func(c *gin.Context) {
+				service.SetOpsUpstreamError(c, 400, "antigravity auth missing project_id https://private.invalid", "")
+				c.Set(service.OpsUpstreamErrorMessageKey, "error error")
+				c.Data(tc.status, tc.contentType, []byte(tc.body))
+			})
+			out := httptest.NewRecorder()
+			engine.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/v1/test", nil))
+			require.Contains(t, out.Body.String(), `"message":"上游凭证或项目异常"`)
+			require.NotContains(t, out.Body.String(), "antigravity")
+			require.NotContains(t, out.Body.String(), "project_id")
+			require.NotContains(t, out.Body.String(), "private.invalid")
+		})
+	}
+}
+
+func TestPublicGatewayRulesDoNotReusePreviousAccountFailure(t *testing.T) {
+	engine := gin.New()
+	engine.Use(PublicGatewayErrorMiddleware(false))
+	engine.GET("/v1/test", func(c *gin.Context) {
+		setOpsSelectedAccount(c, 1, service.PlatformGemini)
+		service.SetOpsUpstreamError(c, 429, "Resource has been exhausted", "previous attempt")
+		setOpsSelectedAccount(c, 2, service.PlatformGemini)
+		c.Data(200, "text/event-stream", []byte("data: {\"error\":{\"code\":400,\"status\":\"INVALID_ARGUMENT\",\"message\":\"invalid_schema\"}}\n\n"))
+	})
+	out := httptest.NewRecorder()
+	engine.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/v1/test", nil))
+	require.Contains(t, out.Body.String(), "工具或请求结构错误")
+	require.NotContains(t, out.Body.String(), "上游资源不足")
+}
+
+func TestPublicGatewayRulesPreserveErrorCodes(t *testing.T) {
+	for _, tc := range []struct {
+		name, contentType, body string
+		status                  int
+	}{
+		{"http", "application/json", `{"error":{"code":"content_policy_violation","message":"blocked"}}`, 403},
+		{"async", "application/json", `{"status":"failed","error":{"code":"content_policy_violation","message":"blocked"}}`, 200},
+		{"sse", "text/event-stream", "data: {\"error\":{\"code\":\"content_policy_violation\",\"message\":\"blocked\"}}\n\n", 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			engine := gin.New()
+			engine.Use(PublicGatewayErrorMiddleware(false))
+			engine.GET("/v1/test", func(c *gin.Context) {
+				service.SetOpsUpstreamError(c, 403, "blocked", "")
+				c.Data(tc.status, tc.contentType, []byte(tc.body))
+			})
+			out := httptest.NewRecorder()
+			engine.ServeHTTP(out, httptest.NewRequest(http.MethodGet, "/v1/test", nil))
+			require.Contains(t, out.Body.String(), `"code":"content_policy_violation"`)
+			require.Contains(t, out.Body.String(), "请求触发内容限制，请修改提示词后重试。")
+		})
+	}
+}
+
 func TestPublicGatewayBadRequestDiagnosticsAcrossProtocols(t *testing.T) {
 	for _, tc := range []struct {
 		name, path, contentType, body string
@@ -168,8 +346,8 @@ func TestPublicGatewayConfiguredWSFailover(t *testing.T) {
 		message string
 		want    string
 	}{
-		{"short reason", "请求繁忙，请稍后重试。", "retry later"},
-		{"long UTF8 reason", "请求繁忙 " + strings.Repeat("中", 45), "retry later"},
+		{"short reason", "请求繁忙，请稍后重试。", "请求繁忙，请稍后重试。"},
+		{"long UTF8 reason", "请求繁忙 " + strings.Repeat("中", 45), "请求繁忙 " + strings.Repeat("中", 35)},
 		{"long clean reason", strings.Repeat("request ", 30), strings.Repeat("request ", 15)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -231,7 +409,7 @@ func TestPublicGatewayWSClientCloseReason(t *testing.T) {
 	}{
 		{"idle close", coderws.StatusNormalClosure, context.DeadlineExceeded, "", 0},
 		{"client canceled", coderws.StatusGoingAway, context.Canceled, "", 0},
-		{"upstream error", coderws.StatusInternalError, nil, "request failed", 1},
+		{"upstream error", coderws.StatusInternalError, nil, "响应中断，请重试。", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &publicGatewaySettingsRepo{settings: string(raw)}
@@ -304,7 +482,7 @@ func TestPublicGatewayPreservesLocalImageTaskMetadata(t *testing.T) {
 	})
 	task := httptest.NewRecorder()
 	engine.ServeHTTP(task, httptest.NewRequest(http.MethodGet, "/v1/images/tasks/task-1", nil))
-	require.JSONEq(t, `{"id":"task-1","task_id":"task-1","object":"image.generation.task","status":"failed","http_status":400,"created_at":123,"error":{"code":"invalid_request","message":"invalid request: error [upstream-url]"}}`, task.Body.String())
+	require.JSONEq(t, `{"id":"task-1","task_id":"task-1","object":"image.generation.task","status":"failed","http_status":400,"created_at":123,"error":{"code":"invalid_request","message":"参数异常: error [upstream-url]"}}`, task.Body.String())
 	batch := httptest.NewRecorder()
 	engine.ServeHTTP(batch, httptest.NewRequest(http.MethodGet, "/v1/images/batches/batch-1", nil))
 	require.JSONEq(t, `{"id":"batch-1","object":"image.batch","status":"failed","item_count":3}`, batch.Body.String())
@@ -320,8 +498,8 @@ func TestPublicGatewayEmbeddedHTTPErrorUsesSavedSettings(t *testing.T) {
 		diagnostic, code, message string
 		status                    int
 	}{
-		{"unknown failure at private.invalid", "custom_bad_request", "bad request", 409},
-		{"invalid tool at private.invalid", "invalid_tool_request", "invalid tool request", 422},
+		{"unknown failure at private.invalid", "custom_bad_request", "请检查请求", 409},
+		{"invalid tool at private.invalid", "invalid_tool_request", "工具参数有误", 422},
 	} {
 		t.Run(tc.code, func(t *testing.T) {
 			repo := &publicGatewaySettingsRepo{settings: string(raw)}

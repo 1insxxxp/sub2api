@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"slices"
 	"sort"
@@ -140,9 +141,8 @@ func CompilePublicGatewayErrorSettings(settings *PublicGatewayErrorSettings) (*P
 }
 
 func safePublicGatewayOutput(output PublicGatewayError) PublicGatewayError {
-	output.Message = PublicUpstreamMessage(output.Message)
-	// Chinese-only configured copy (and the old request-ID fallback) must not
-	// leave a blank or meaningless message. Keep the stable protocol code intact.
+	output.Message = cleanPublicGatewayTemplate(output.Message)
+	// Empty or fully redacted templates still need a meaningful public message.
 	if output.Message == "error" || strings.EqualFold(output.Message, "ID") {
 		output.Message = PublicUpstreamMessage(strings.ReplaceAll(output.Code, "_", " "))
 		if output.Message == "error" {
@@ -233,6 +233,23 @@ type publicGatewaySettingsSnapshot struct {
 	policy  *PublicGatewayErrorPolicy
 }
 
+var publicGatewayPolicyFallbackLog = struct {
+	sync.Mutex
+	last time.Time
+}{}
+
+func warnPublicGatewayPolicyFallback(stage string) {
+	now := time.Now()
+	publicGatewayPolicyFallbackLog.Lock()
+	if now.Sub(publicGatewayPolicyFallbackLog.last) < time.Minute {
+		publicGatewayPolicyFallbackLog.Unlock()
+		return
+	}
+	publicGatewayPolicyFallbackLog.last = now
+	publicGatewayPolicyFallbackLog.Unlock()
+	slog.Warn("public gateway error settings unavailable; using built-in policy", "stage", stage)
+}
+
 // WithPublicGatewayErrorSettings defers the shared-store read until the first
 // error. A request, including its stream or WebSocket, uses one immutable policy.
 func WithPublicGatewayErrorSettings(ctx context.Context, svc *SettingService) context.Context {
@@ -260,17 +277,38 @@ func publicGatewayPolicyFromContext(ctx context.Context) *PublicGatewayErrorPoli
 		defer cancel()
 		settings, err := snapshot.service.GetPublicGatewayErrorSettings(readCtx)
 		if err != nil {
+			warnPublicGatewayPolicyFallback("load")
 			return
 		}
-		if policy, err := CompilePublicGatewayErrorSettings(settings); err == nil {
-			snapshot.policy = policy
+		policy, err := CompilePublicGatewayErrorSettings(settings)
+		if err != nil {
+			warnPublicGatewayPolicyFallback("compile")
+			return
 		}
+		snapshot.policy = policy
 	})
 	return snapshot.policy
 }
 
 func ClassifyPublicGatewayErrorContext(ctx context.Context, status int, diagnostic string) PublicGatewayError {
 	return publicGatewayPolicyFromContext(ctx).Classify(status, diagnostic).PublicGatewayError
+}
+
+// Prefer the original diagnostic over generic adapter messages, but retain
+// structured error codes that may only exist in the converted envelope.
+func ClassifyPublicGatewayErrorWithUpstreamContext(ctx context.Context, status int, diagnostic, upstreamDiagnostic string) PublicGatewayError {
+	policy := publicGatewayPolicyFromContext(ctx)
+	if strings.TrimSpace(upstreamDiagnostic) == "" {
+		return policy.Classify(status, diagnostic).PublicGatewayError
+	}
+	original := policy.Classify(status, upstreamDiagnostic)
+	if original.RuleID != "" {
+		return original.PublicGatewayError
+	}
+	if converted := policy.Classify(status, diagnostic); converted.RuleID != "" {
+		return converted.PublicGatewayError
+	}
+	return original.PublicGatewayError
 }
 
 type PublicGatewayErrorPreview struct {

@@ -658,7 +658,7 @@ func TestBatchImagePublicService_StatusItemsAndCancel(t *testing.T) {
 		require.Len(t, filtered.Data, 1)
 		require.Equal(t, "failed", filtered.Data[0].Status)
 		require.NotNil(t, filtered.Data[0].Error)
-		require.Equal(t, "request failed", filtered.Data[0].Error.Message)
+		require.Equal(t, "模型服务请求失败，请稍后重试。如持续出现，请提供请求 ID 联系支持。", filtered.Data[0].Error.Message)
 
 		body, err := json.Marshal(filtered)
 		require.NoError(t, err)
@@ -675,7 +675,7 @@ func TestBatchImagePublicService_StatusItemsAndCancel(t *testing.T) {
 		msg = "antigravity signature https://private.invalid"
 		filtered, err = svc.ListItems(configuredCtx, testBatchImageOwner(), "imgbatch_items", BatchImageItemsQuery{Status: "failed", Limit: 100})
 		require.NoError(t, err)
-		require.Equal(t, "invalid tool request", filtered.Data[0].Error.Message)
+		require.Equal(t, "请检查参数", filtered.Data[0].Error.Message)
 		require.Equal(t, "invalid_tool_request", filtered.Data[0].Error.Code)
 		body, err = json.Marshal(filtered)
 		require.NoError(t, err)

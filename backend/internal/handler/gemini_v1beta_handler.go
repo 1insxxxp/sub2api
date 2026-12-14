@@ -1135,6 +1135,8 @@ func (h *GatewayHandler) handleGeminiFailoverExhausted(c *gin.Context, failoverE
 	// 先检查透传规则
 	if h.errorPassthroughService != nil && len(responseBody) > 0 {
 		if rule := h.errorPassthroughService.MatchRule(service.PlatformGemini, statusCode, responseBody); rule != nil {
+			upstreamMsg := service.ExtractUpstreamErrorMessage(responseBody)
+			service.SetOpsUpstreamError(c, statusCode, upstreamMsg, "")
 			// 确定响应状态码
 			respCode := statusCode
 			if !rule.PassthroughCode && rule.ResponseCode != nil {
@@ -1142,7 +1144,7 @@ func (h *GatewayHandler) handleGeminiFailoverExhausted(c *gin.Context, failoverE
 			}
 
 			// 确定响应消息
-			msg := service.PublicUpstreamMessage(service.ExtractUpstreamErrorMessage(responseBody))
+			msg := service.PublicUpstreamMessage(upstreamMsg)
 			if !rule.PassthroughBody && rule.CustomMessage != nil {
 				msg = *rule.CustomMessage
 			}

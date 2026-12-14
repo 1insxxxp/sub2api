@@ -52,7 +52,7 @@ func TestPublicGatewayErrorSettingsAPI(t *testing.T) {
 	}
 	out := request(http.MethodGet, "/settings", "")
 	require.Equal(t, 200, out.Code)
-	require.Equal(t, int64(21), gjson.Get(out.Body.String(), "data.rules.#").Int())
+	require.Equal(t, int64(len(service.DefaultPublicGatewayErrorSettings().Rules)), gjson.Get(out.Body.String(), "data.rules.#").Int())
 	settings := service.DefaultPublicGatewayErrorSettings()
 	settings.Fallback.Message = "请稍后重试"
 	settings.Rules[0].Enabled = false

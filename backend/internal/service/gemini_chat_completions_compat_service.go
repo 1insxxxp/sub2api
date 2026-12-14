@@ -1295,8 +1295,10 @@ func (s *GeminiMessagesCompatService) writeGeminiOpenAIMappedError(
 	upstreamRequestID string,
 	body []byte,
 ) error {
-	upstreamMsg := sanitizeUpstreamErrorMessage(strings.TrimSpace(extractUpstreamErrorMessage(body)))
+	diagnostic := strings.TrimSpace(extractUpstreamErrorMessage(body))
+	upstreamMsg := sanitizeUpstreamErrorMessage(diagnostic)
 	setOpsUpstreamError(c, upstreamStatus, upstreamMsg, "")
+	setPublicGatewayUpstreamDiagnostic(c, diagnostic)
 	if account != nil {
 		appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
 			ProxyID:            opsUpstreamProxyID(account),

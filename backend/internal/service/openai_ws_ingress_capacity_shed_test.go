@@ -56,7 +56,7 @@ func TestProxyResponsesWebSocketFromClient_ClassifiesPublicErrors(t *testing.T) 
 				[]byte(`{"type":"response.failed","response":{"id":"resp_suspended","status":"failed","error":{"code":"workspace_suspended","message":"workspace is suspended"}}}`),
 			},
 			wantAbsent: []string{"workspace_suspended", "workspace is suspended"},
-			wantCode:   "request_failed", wantMessage: "request failed",
+			wantCode:   "request_failed", wantMessage: "模型服务请求失败，请稍后重试。如持续出现，请提供请求 ID 联系支持。",
 		},
 	}
 

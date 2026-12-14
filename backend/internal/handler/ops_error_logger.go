@@ -470,7 +470,8 @@ func setOpsSelectedAccount(c *gin.Context, accountID int64, platform ...string) 
 		return
 	}
 	// 尝试级元数据随账号切换重置：Handler 在账号 failover 间复用同一个 Gin
-	// context，上一账号的实际出站端点/模型不得泄漏到下一账号的失败日志。
+	// context，上一账号的错误、实际出站端点/模型不得泄漏到下一账号。
+	service.ClearOpsUpstreamError(c)
 	service.ClearOpsUpstreamModel(c)
 	// A failover can switch between passthrough and account-mapped billing.
 	c.Set("openai_passthrough", false)

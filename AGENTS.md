@@ -679,6 +679,8 @@ x-api-key: admin-xxx
 - `PUT /api/v1/admin/settings/public-gateway-errors` 整体保存上述配置。规则包含 `id`、`name`、`enabled`、`priority`、`upstream_statuses`、`pattern`、`status`、`code`、`message`。优先级数值较小的先匹配，同值按列表顺序匹配。配置存入共享设置，两端网关的新请求使用保存后的规则。
 - `POST /api/v1/admin/settings/public-gateway-errors/preview` 接受 `settings`、`status`、`diagnostic`、`format`，返回命中规则和脱敏后的协议错误。`format` 支持 `http`、`sse`、`responses`、`gemini`，未知来源状态码填 `0`。预览使用提交的草稿配置，原始诊断仅作为匹配输入。
 - 本站认证和余额错误优先保留其可信提示。单个请求及其流使用同一份配置快照，成功请求无需读取映射设置。
+- 管理员模板保留中文，仍过滤地址、凭据和渠道词；上游原始诊断继续采用严格过滤。HTTP、SSE 和异步错误优先匹配当前上游的原始状态和诊断，未命中时再匹配转换后的错误代码与诊断。来源状态码和表达式同时填写时需要同时满足。
+- 298 迁移为已保存配置补充 8 类错误，保留已有规则及默认提示；账号停用、上游余额不足的具体规则插在对应旧规则前，其他新增规则排在原规则后。配置读取或编译失败时回退内置规则并限频告警。客户提示映射不控制账号重试、停用或调度。
 
 更新文件应先读取并合并现有完整配置。预览文件的 `settings` 可填写待保存的草稿。
 

@@ -23,7 +23,7 @@ func TestPublicGatewayErrorSettingsPriorityAndFallback(t *testing.T) {
 	got := policy.Classify(502, "INCOMPLETE_STREAM vendor=kiro sk-private123456")
 	require.Equal(t, "first", got.RuleID)
 	require.Equal(t, 503, got.Status)
-	require.Equal(t, "stream interrupted", got.Message)
+	require.Equal(t, "生成中断，请重试。", got.Message)
 	settings.Rules[1].Enabled = false
 	policy, err = CompilePublicGatewayErrorSettings(settings)
 	require.NoError(t, err)
@@ -31,6 +31,20 @@ func TestPublicGatewayErrorSettingsPriorityAndFallback(t *testing.T) {
 	require.Equal(t, "invalid_request", policy.Classify(400, "private error").Code)
 	require.Equal(t, "request_failed", policy.Classify(500, "private error").Code)
 	require.Empty(t, policy.Classify(500, "private error").RuleID)
+}
+
+func TestPublicGatewayConfiguredChineseMessagePrivacy(t *testing.T) {
+	s := DefaultPublicGatewayErrorSettings()
+	s.Fallback.Message = "请求失败，请联系支持。 kiro antigravity cursor XyRelay https://private.invalid/path?key=secret api_key=privateSecret 🚨"
+	p, err := CompilePublicGatewayErrorSettings(s)
+	require.NoError(t, err)
+	got := p.Classify(502, "unknown").Message
+	require.Contains(t, got, "请求失败，请联系支持。")
+	for _, forbidden := range []string{"kiro", "antigravity", "cursor", "XyRelay", "private.invalid", "privateSecret", "secret", "🚨"} {
+		require.NotContains(t, got, forbidden)
+	}
+	// Untrusted upstream prose continues to use the restrictive diagnostic filter.
+	require.Equal(t, "invalid input", PublicUpstreamMessage("秘密渠道🚨 XyRelay invalid input"))
 }
 
 func TestPublicGatewayErrorSettingsStatusOnlyAndUnknownStreamStatus(t *testing.T) {
@@ -57,7 +71,7 @@ func TestPublicGatewayErrorSettingsUserHistoryAndLocalErrors(t *testing.T) {
 	require.NoError(t, svc.SetPublicGatewayErrorSettings(context.Background(), s))
 	ctx := WithPublicGatewayErrorSettings(context.Background(), svc)
 	provider := &OpsErrorLog{StatusCode: 502, Phase: "upstream", Type: "api_error", Message: "secret"}
-	require.Equal(t, "request failed", ToUserErrorRequestContext(ctx, provider).Message)
+	require.Equal(t, "自定义客户提示", ToUserErrorRequestContext(ctx, provider).Message)
 	local := &OpsErrorLog{StatusCode: 402, Phase: "request", Type: "INSUFFICIENT_BALANCE", Message: "insufficient balance"}
 	require.Equal(t, "insufficient balance or quota; please check and retry", ToUserErrorRequestContext(ctx, local).Message)
 	require.Equal(t, "insufficient balance or quota; please check and retry", ToUserErrorRequestDetailContext(ctx, &OpsErrorLogDetail{OpsErrorLog: *local, UpstreamErrorMessage: "previous attempt failed"}).Message)
@@ -138,7 +152,7 @@ func TestPublicGatewayErrorSettingsProtocolPreview(t *testing.T) {
 			result, err := PreviewPublicGatewayError(s, 502, "incomplete_stream kiro private.invalid", format)
 			require.NoError(t, err)
 			require.Equal(t, "eof", result.RuleID)
-			require.Contains(t, string(result.Payload), "stream interrupted")
+			require.Contains(t, string(result.Payload), "上游返回中断，请重试。")
 			require.NotContains(t, string(result.Payload), "kiro")
 			require.NotContains(t, string(result.Payload), "private.invalid")
 		})
