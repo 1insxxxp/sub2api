@@ -20,15 +20,15 @@ func TestPublicErrorCleaningAcrossOutputs(t *testing.T) {
 			if format == "responses" {
 				message = gjson.GetBytes(result.Payload, "response.error.message").String()
 			}
-			assertCleanPublicError(t, message)
+			assertCleanPublicError(t, strings.TrimPrefix(message, "参数异常: "))
 			if !strings.Contains(message, "max_tokens must be positive") {
 				t.Fatal(message)
 			}
 		})
 	}
 	entry := &OpsErrorLog{StatusCode: 400, Phase: "upstream", Type: "invalid_request_error", Message: raw}
-	assertCleanPublicError(t, ToUserErrorRequest(entry).Message)
-	assertCleanPublicError(t, ToUserErrorRequestDetail(&OpsErrorLogDetail{OpsErrorLog: *entry, UpstreamErrorMessage: raw}).Message)
+	assertCleanPublicError(t, strings.TrimPrefix(ToUserErrorRequest(entry).Message, "参数异常: "))
+	assertCleanPublicError(t, strings.TrimPrefix(ToUserErrorRequestDetail(&OpsErrorLogDetail{OpsErrorLog: *entry, UpstreamErrorMessage: raw}).Message, "参数异常: "))
 	if entry.Message != raw {
 		t.Fatal("modified administrator diagnostic")
 	}
@@ -41,7 +41,7 @@ func TestPublicErrorCleaningMappedAndLocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := p.Classify(429, "test").Message; got != "rate limit exceeded" {
+	if got := p.Classify(429, "test").Message; got != "品牌渠道 rate limit exceeded" {
 		t.Fatal(got)
 	}
 	if settings.Rules[0].Message != "品牌渠道🚨 XyRelay rate limit exceeded" {
@@ -58,13 +58,13 @@ func TestPublicErrorCleaningMappedAndLocal(t *testing.T) {
 		}
 		assertCleanPublicError(t, got.Message)
 	}
-	if got := ClassifyPublicGatewayError(400, "全部中文🚨").Message; got != "invalid request" {
+	if got := ClassifyPublicGatewayError(400, "全部中文🚨").Message; got != "参数异常" {
 		t.Fatal(got)
 	}
 	long := ClassifyPublicGatewayError(400, strings.Repeat("invalid input ", 300)).Message
-	assertCleanPublicError(t, long)
-	if len(long) != 2048 || !strings.HasSuffix(long, "...") {
-		t.Fatalf("invalid truncation: %d", len(long))
+	assertCleanPublicError(t, strings.TrimPrefix(long, "参数异常: "))
+	if len([]rune(long)) != 2048 || !strings.HasSuffix(long, "...") {
+		t.Fatalf("invalid truncation: %d", len([]rune(long)))
 	}
 }
 

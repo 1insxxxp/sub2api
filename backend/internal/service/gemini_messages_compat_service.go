@@ -2046,9 +2046,11 @@ func (s *GeminiMessagesCompatService) upstreamErrorDetail(body []byte) string {
 // 客户端统一收到 500 + 固定文案（由 write 按端点格式写出），不透传上游细节；
 // 上游真实状态码与错误信息仅记录到 ops 错误日志。
 func (s *GeminiMessagesCompatService) writeGeminiCustomCodeSkippedError(c *gin.Context, account *Account, upstreamStatus int, upstreamRequestID string, body []byte, write func()) error {
-	upstreamMsg := sanitizeUpstreamErrorMessage(strings.TrimSpace(extractUpstreamErrorMessage(body)))
+	diagnostic := strings.TrimSpace(extractUpstreamErrorMessage(body))
+	upstreamMsg := sanitizeUpstreamErrorMessage(diagnostic)
 	upstreamDetail := s.upstreamErrorDetail(body)
 	setOpsUpstreamError(c, upstreamStatus, upstreamMsg, upstreamDetail)
+	setPublicGatewayUpstreamDiagnostic(c, diagnostic)
 	appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
 		ProxyID:            opsUpstreamProxyID(account),
 		ProxyName:          opsUpstreamProxyName(account),
@@ -2075,7 +2077,7 @@ func (s *GeminiMessagesCompatService) writeGeminiNativeUpstreamError(c *gin.Cont
 	sanitizedBody := sanitizeUpstreamErrorBody(respBody)
 	// Use the common recorder so all native Gemini errors share the same
 	// sanitized ops metadata and request-scoped error classification.
-	upstreamMsg := s.recordGeminiNativeUpstreamError(c, account, resp.StatusCode, sanitizedBody, requestID)
+	upstreamMsg := s.recordGeminiNativeUpstreamError(c, account, resp.StatusCode, respBody, requestID)
 	publicBody := publicUpstreamBody(sanitizedBody)
 
 	contentType := resp.Header.Get("Content-Type")
@@ -2116,13 +2118,14 @@ func (s *GeminiMessagesCompatService) writeGeminiCachedContentNotFound(c *gin.Co
 
 // recordGeminiNativeUpstreamError 把上游错误响应登记到 ops 上下文，返回脱敏后的上游错误文案。
 func (s *GeminiMessagesCompatService) recordGeminiNativeUpstreamError(c *gin.Context, account *Account, statusCode int, respBody []byte, requestID string) string {
-	upstreamMsg := strings.TrimSpace(extractUpstreamErrorMessage(respBody))
-	upstreamMsg = sanitizeUpstreamErrorMessage(upstreamMsg)
+	diagnostic := strings.TrimSpace(extractUpstreamErrorMessage(respBody))
+	upstreamMsg := sanitizeUpstreamErrorMessage(diagnostic)
 	upstreamDetail := s.upstreamErrorDetail(respBody)
 	if s.cfg != nil && s.cfg.Gateway.LogUpstreamErrorBody {
-		logger.LegacyPrintf("service.gemini_messages_compat", "[Gemini] native upstream error %d: %s", statusCode, truncateForLog(respBody, s.cfg.Gateway.LogUpstreamErrorBodyMaxBytes))
+		logger.LegacyPrintf("service.gemini_messages_compat", "[Gemini] native upstream error %d: %s", statusCode, truncateForLog(sanitizeUpstreamErrorBody(respBody), s.cfg.Gateway.LogUpstreamErrorBodyMaxBytes))
 	}
 	setOpsUpstreamError(c, statusCode, upstreamMsg, upstreamDetail)
+	setPublicGatewayUpstreamDiagnostic(c, diagnostic)
 	appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
 		ProxyID:            opsUpstreamProxyID(account),
 		ProxyName:          opsUpstreamProxyName(account),
@@ -2184,8 +2187,8 @@ func sanitizeUpstreamErrorMessage(msg string) string {
 
 func (s *GeminiMessagesCompatService) writeGeminiMappedError(c *gin.Context, account *Account, upstreamStatus int, upstreamRequestID string, body []byte) error {
 	MarkResponseCommitted(c)
-	upstreamMsg := strings.TrimSpace(extractUpstreamErrorMessage(body))
-	upstreamMsg = sanitizeUpstreamErrorMessage(upstreamMsg)
+	diagnostic := strings.TrimSpace(extractUpstreamErrorMessage(body))
+	upstreamMsg := sanitizeUpstreamErrorMessage(diagnostic)
 	upstreamDetail := ""
 	if s.cfg != nil && s.cfg.Gateway.LogUpstreamErrorBody {
 		maxBytes := s.cfg.Gateway.LogUpstreamErrorBodyMaxBytes
@@ -2195,6 +2198,7 @@ func (s *GeminiMessagesCompatService) writeGeminiMappedError(c *gin.Context, acc
 		upstreamDetail = truncateString(string(body), maxBytes)
 	}
 	setOpsUpstreamError(c, upstreamStatus, upstreamMsg, upstreamDetail)
+	setPublicGatewayUpstreamDiagnostic(c, diagnostic)
 	appendOpsUpstreamError(c, OpsUpstreamErrorEvent{
 		ProxyID:            opsUpstreamProxyID(account),
 		ProxyName:          opsUpstreamProxyName(account),

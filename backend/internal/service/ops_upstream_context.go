@@ -272,6 +272,25 @@ type OpsStreamError struct {
 
 const maxOpsStreamErrorsPerRequest = 64
 
+const publicGatewayUpstreamDiagnosticKey = "public_gateway_upstream_diagnostic"
+
+// Keep matching evidence request-local. It must not enter Ops logs or responses.
+func setPublicGatewayUpstreamDiagnostic(c *gin.Context, diagnostic string) {
+	if c != nil {
+		c.Set(publicGatewayUpstreamDiagnosticKey, strings.TrimSpace(diagnostic))
+	}
+}
+
+func PublicGatewayUpstreamDiagnostic(c *gin.Context) string {
+	if c == nil {
+		return ""
+	}
+	if diagnostic := c.GetString(publicGatewayUpstreamDiagnosticKey); diagnostic != "" {
+		return diagnostic
+	}
+	return c.GetString(OpsUpstreamErrorMessageKey)
+}
+
 // BeginOpsStreamTurn scopes first-wins deduplication to one WebSocket turn.
 func BeginOpsStreamTurn(c *gin.Context, turn int) {
 	if c == nil || turn <= 0 {
@@ -284,6 +303,7 @@ func BeginOpsStreamTurn(c *gin.Context, turn int) {
 	c.Set(OpsUpstreamStatusCodeKey, 0)
 	c.Set(OpsUpstreamErrorMessageKey, "")
 	c.Set(OpsUpstreamErrorDetailKey, "")
+	setPublicGatewayUpstreamDiagnostic(c, "")
 }
 
 // MarkOpsStreamError 记录一次就地 SSE 错误，供 ops 日志采集。
@@ -459,10 +479,26 @@ func SetOpsUpstreamError(c *gin.Context, upstreamStatusCode int, upstreamMessage
 	setOpsUpstreamError(c, upstreamStatusCode, upstreamMessage, upstreamDetail)
 }
 
+// ClearOpsUpstreamError resets the current attempt without removing its history.
+func ClearOpsUpstreamError(c *gin.Context) {
+	if c == nil {
+		return
+	}
+	if _, exists := c.Get(OpsUpstreamStatusCodeKey); exists {
+		c.Set(OpsUpstreamStatusCodeKey, 0)
+	}
+	for _, key := range []string{OpsUpstreamErrorMessageKey, OpsUpstreamErrorDetailKey, publicGatewayUpstreamDiagnosticKey} {
+		if _, exists := c.Get(key); exists {
+			c.Set(key, "")
+		}
+	}
+}
+
 func setOpsUpstreamError(c *gin.Context, upstreamStatusCode int, upstreamMessage, upstreamDetail string) {
 	if c == nil {
 		return
 	}
+	setPublicGatewayUpstreamDiagnostic(c, upstreamMessage)
 	if upstreamStatusCode > 0 {
 		c.Set(OpsUpstreamStatusCodeKey, upstreamStatusCode)
 	}

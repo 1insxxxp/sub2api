@@ -22,12 +22,14 @@ var publicGatewayErrorRules = []struct {
 	status           int
 	code, message    string
 }{
+	{[]int{400, 403, 502}, regexp.MustCompile(`(?i)(?:service has been disabled in this account|terms of use violation|account (?:is )?(?:disabled|suspended|deactivated))`), 502, "upstream_account_unavailable", "上游账号暂不可用，请稍后重试或联系支持。"},
 	{[]int{400}, regexp.MustCompile(`(?i)(?:auth missing project_id|service has been disabled in this account)`), 502, "service_unavailable", "上游凭证或项目异常"},
 	{[]int{400}, regexp.MustCompile(`(?i)(?:一次最多支持\s*3\s*张图片)`), 400, "too_many_images", "图片数量错误"},
 	{[]int{400}, regexp.MustCompile(`(?i)(?:unsupported_content_type|unsupported content type)`), 400, "unsupported_content_type", "内容类型不支持"},
 	{[]int{400}, regexp.MustCompile(`(?i)(?:thought.?signature|invalid_schema|invalid tool (input|schema|arguments?)|工具参数错误)`), 400, "invalid_tool_request", "工具或请求结构错误"},
 	{[]int{401}, regexp.MustCompile(`(?i)(?:invalid authentication credentials)`), 502, "upstream_authentication_failed", "上游认证失败"},
 	{[]int{402}, regexp.MustCompile(`(?i)(?:prepayment credits are depleted)`), 502, "upstream_quota_exhausted", "上游额度耗尽"},
+	{[]int{402, 403, 429}, regexp.MustCompile(`(?i)(?:insufficient_user_quota|insufficient (?:account )?balance|用户额度不足|余额不足|quota (?:is )?(?:exhausted|depleted))`), 503, "upstream_balance_depleted", "上游可用额度不足，请稍后重试或联系支持。"},
 	{[]int{403}, regexp.MustCompile(`(?i)(?:insufficient (account )?balance)`), 502, "upstream_insufficient_balance", "余额不足"},
 	{[]int{403}, regexp.MustCompile(`(?i)(?:upstream access forbidden)`), 502, "upstream_access_denied", "上游访问被拒绝"},
 	{[]int{404}, regexp.MustCompile(`(?i)(?:model .{0,160}(is not supported by any configured account|is not available for this group)|model_not_found)`), 404, "model_not_found", "模型不可用"},
@@ -43,6 +45,12 @@ var publicGatewayErrorRules = []struct {
 	{[]int{504}, regexp.MustCompile(`(?i)(?:the model did not respond in time)`), 504, "model_response_timeout", "模型响应超时"},
 	{[]int{524}, regexp.MustCompile(`(?i)(?:recovered upstream error 524)`), 504, "upstream_connection_timeout", "上游连接超时"},
 	{[]int{400, 403, 422, 451, 502}, regexp.MustCompile(`(?i)(?:cyber_policy|content_policy_violation|请求触发敏感词拦截)`), 403, "content_policy_violation", "请求触发内容限制，请修改提示词后重试。"},
+	{[]int{400, 429}, regexp.MustCompile(`(?i)(?:resource(?: has been)? exhausted|resource_exhausted)`), 503, "upstream_resource_exhausted", "上游资源不足或触发配额限制，请稍后重试。"},
+	{[]int{429}, regexp.MustCompile(`(?i)(?:service is busy|当前请求较多|all credentials .{0,256}cooling down)`), 503, "upstream_busy", "上游当前请求较多，请稍后重试。"},
+	{[]int{503}, regexp.MustCompile(`(?i)(?:no available channels?|auth_unavailable|no (?:auth|credentials) available)`), 503, "upstream_channels_unavailable", "上游暂无可用服务，请稍后重试。"},
+	{[]int{503, 529}, regexp.MustCompile(`(?i)(?:system cpu overloaded|cpu (?:is )?overloaded)`), 503, "upstream_cpu_overloaded", "上游服务负载过高，请稍后重试。"},
+	{[]int{502}, regexp.MustCompile(`(?i)(?:http/2 stream (?:failed|error)|stream ended before completion|incomplete_stream)`), 502, "upstream_stream_interrupted", "上游生成中断，请重试。如持续出现，请联系支持。"},
+	{[]int{522, 524}, regexp.MustCompile(`(?i)(?:time.?out|timed out|error code[:= ]+(?:522|524))`), 504, "upstream_edge_timeout", "上游连接超时，请稍后重试。"},
 }
 
 func ClassifyPublicGatewayError(status int, diagnostic string) PublicGatewayError {
@@ -70,10 +78,23 @@ func PublicGatewayErrorEvent(eventName string, payload []byte, upstreamStatus ..
 }
 
 func PublicGatewayErrorEventContext(ctx context.Context, eventName string, payload []byte, upstreamStatus ...int) ([]byte, bool) {
+	status := 0
+	if len(upstreamStatus) > 0 {
+		status = upstreamStatus[0]
+	}
+	return PublicGatewayErrorEventWithUpstreamContext(ctx, eventName, payload, status, "")
+}
+
+// Preserve the original failure for matching after a protocol adapter has
+// replaced its diagnostic or status. Only the configured public fields leave here.
+func PublicGatewayErrorEventWithUpstreamContext(ctx context.Context, eventName string, payload []byte, upstreamStatus int, upstreamDiagnostic string) ([]byte, bool) {
 	// Successful frames avoid both policy loading and shared-store I/O.
 	return publicGatewayErrorEventWithClassifier(eventName, payload, func(status int, _ string, diagnostic string) PublicGatewayError {
-		return ClassifyPublicGatewayErrorContext(ctx, status, diagnostic)
-	}, upstreamStatus...)
+		if upstreamStatus >= 400 && upstreamStatus <= 599 {
+			status = upstreamStatus
+		}
+		return ClassifyPublicGatewayErrorWithUpstreamContext(ctx, status, diagnostic, upstreamDiagnostic)
+	}, upstreamStatus)
 }
 
 // OpenAI Responses WebSocket clients use these codes to choose how to retry.

@@ -4414,13 +4414,15 @@ func (h *OpenAIGatewayHandler) applyOpenAIFailoverPassthroughRule(
 	if rule == nil {
 		return false
 	}
+	upstreamMsg := service.ExtractUpstreamErrorMessage(responseBody)
+	service.SetOpsUpstreamError(c, statusCode, upstreamMsg, "")
 
 	respCode := statusCode
 	if !rule.PassthroughCode && rule.ResponseCode != nil {
 		respCode = *rule.ResponseCode
 	}
 
-	msg := service.PublicUpstreamMessage(service.ExtractUpstreamErrorMessage(responseBody))
+	msg := service.PublicUpstreamMessage(upstreamMsg)
 	if !rule.PassthroughBody && rule.CustomMessage != nil {
 		msg = *rule.CustomMessage
 	}

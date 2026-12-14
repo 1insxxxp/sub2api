@@ -61,7 +61,11 @@ func TestGatewayBillingError_UntrustedMessagesRemainFiltered(t *testing.T) {
 			})
 			recorder := httptest.NewRecorder()
 			engine.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil))
-			require.Equal(t, http.StatusBadGateway, recorder.Code)
+			wantStatus := http.StatusServiceUnavailable
+			if localOtherError {
+				wantStatus = http.StatusBadGateway
+			}
+			require.Equal(t, wantStatus, recorder.Code)
 			require.NotContains(t, recorder.Body.String(), "private")
 			require.NotContains(t, recorder.Body.String(), "US$100.00")
 			require.NotContains(t, recorder.Body.String(), "balance_in_flight")

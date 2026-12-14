@@ -48,7 +48,7 @@ func TestProxyResponsesWebSocketFromClient_StripsSafetyReviewDetailsForClient(t 
 			check: func(t *testing.T, frames []string) {
 				require.Len(t, frames, 2)
 				for _, f := range frames {
-					requireSafetyReviewStripped(t, []byte(f), "request_failed", "request failed")
+					requireSafetyReviewStripped(t, []byte(f), "request_failed", "模型服务请求失败，请稍后重试。如持续出现，请提供请求 ID 联系支持。")
 				}
 			},
 		},
@@ -57,7 +57,7 @@ func TestProxyResponsesWebSocketFromClient_StripsSafetyReviewDetailsForClient(t 
 			upstream: []string{cleanFailedFrame},
 			check: func(t *testing.T, frames []string) {
 				require.Len(t, frames, 1)
-				requireSafetyReviewStripped(t, []byte(frames[0]), "request_failed", "request failed")
+				requireSafetyReviewStripped(t, []byte(frames[0]), "request_failed", "模型服务请求失败，请稍后重试。如持续出现，请提供请求 ID 联系支持。")
 			},
 		},
 	}
@@ -228,7 +228,7 @@ func TestOpenAIWSClientFrameConnWriteFrameStripsSafetyReviewDetails(t *testing.T
 			cancelRead()
 			require.NoError(t, err)
 			require.NoError(t, <-serverErr)
-			requireSafetyReviewStripped(t, got, "request_failed", "request failed")
+			requireSafetyReviewStripped(t, got, "request_failed", "模型服务请求失败，请稍后重试。如持续出现，请提供请求 ID 联系支持。")
 		})
 	}
 }

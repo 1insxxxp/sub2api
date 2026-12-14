@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 var publicErrorWord = regexp.MustCompile(`[A-Za-z0-9_]+|[^\x00-\x7f]+`)
@@ -65,6 +66,16 @@ func PublicUpstreamMessage(raw string) string {
 }
 
 func cleanPublicErrorMessage(raw string, local bool) string {
+	return cleanPublicErrorText(raw, local, false)
+}
+
+// Administrator templates may contain Chinese copy. Raw upstream diagnostics
+// retain the restrictive vocabulary filter even when appended to a template.
+func cleanPublicGatewayTemplate(raw string) string {
+	return cleanPublicErrorText(raw, false, true)
+}
+
+func cleanPublicErrorText(raw string, local, template bool) string {
 	msg := publicErrorHost.ReplaceAllString(sanitizeUpstreamErrorMessage(raw), "error")
 	msg = publicBrand.ReplaceAllStringFunc(msg, func(word string) string {
 		if local && publicLocalErrorVocabulary[strings.ToLower(word)] {
@@ -73,6 +84,14 @@ func cleanPublicErrorMessage(raw string, local bool) string {
 		return "error"
 	})
 	msg = publicErrorWord.ReplaceAllStringFunc(msg, func(word string) string {
+		if template && strings.ContainsFunc(word, func(r rune) bool { return r > unicode.MaxASCII }) {
+			return strings.Map(func(r rune) rune {
+				if unicode.Is(unicode.Han, r) || strings.ContainsRune("，。！？、；：‘’“”（）【】《》…", r) {
+					return r
+				}
+				return -1
+			}, word)
+		}
 		lower := strings.ToLower(word)
 		if publicErrorVocabulary[lower] || strings.Trim(word, "0123456789") == "" ||
 			(local && (publicLocalErrorVocabulary[lower] || publicErrorByteLimit.MatchString(word))) {
@@ -81,7 +100,7 @@ func cleanPublicErrorMessage(raw string, local bool) string {
 		return " "
 	})
 	msg = strings.Join(strings.Fields(msg), " ")
-	if !publicErrorContent.MatchString(msg) {
+	if !publicErrorContent.MatchString(msg) && !(template && strings.ContainsFunc(msg, func(r rune) bool { return unicode.Is(unicode.Han, r) })) {
 		return "error"
 	}
 	return msg

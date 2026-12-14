@@ -209,7 +209,8 @@ func (w *publicGatewayWriter) writeFrame(frame string) error {
 	}
 	upstream, _ := w.context.Get(service.OpsUpstreamStatusCodeKey)
 	status, _ := upstream.(int)
-	if safe, ok := service.PublicGatewayErrorEventContext(w.context.Request.Context(), string(event), payload, status); ok {
+	diagnostic := service.PublicGatewayUpstreamDiagnostic(w.context)
+	if safe, ok := service.PublicGatewayErrorEventWithUpstreamContext(w.context.Request.Context(), string(event), payload, status, diagnostic); ok {
 		frame = "data: " + string(safe) + "\n\n"
 		if string(event) == "error" || string(event) == "response.failed" {
 			frame = "event: " + string(event) + "\n" + frame
@@ -256,10 +257,7 @@ func (w *publicGatewayWriter) writeJSONError(body []byte) (bool, error) {
 	if upstream := c.GetInt(service.OpsUpstreamStatusCodeKey); upstream >= 400 && upstream <= 599 {
 		status = upstream
 	}
-	if original := c.GetString(service.OpsUpstreamErrorMessageKey); original != "" {
-		diagnostic += " " + original
-	}
-	public := service.ClassifyPublicGatewayErrorContext(c.Request.Context(), status, diagnostic)
+	public := service.ClassifyPublicGatewayErrorWithUpstreamContext(c.Request.Context(), status, diagnostic, service.PublicGatewayUpstreamDiagnostic(c))
 	if root.Get("status").String() != "failed" {
 		return true, w.writeClassifiedError(public)
 	}
@@ -299,10 +297,6 @@ func (w *publicGatewayWriter) writeError(body []byte) error {
 	if diagnostic == "" {
 		diagnostic = string(body)
 	}
-	upstreamMessage, _ := w.context.Get(service.OpsUpstreamErrorMessageKey)
-	if message, ok := upstreamMessage.(string); ok && !strings.Contains(diagnostic, message) {
-		diagnostic += " " + message
-	}
 	status := upstreamStatus
 	if status == 0 {
 		status = w.Status()
@@ -312,7 +306,8 @@ func (w *publicGatewayWriter) writeError(body []byte) error {
 			return w.writeClassifiedError(local)
 		}
 	}
-	public := service.ClassifyPublicGatewayErrorContext(w.context.Request.Context(), status, code+" "+errType+" "+diagnostic)
+	diagnostic = code + " " + errType + " " + diagnostic
+	public := service.ClassifyPublicGatewayErrorWithUpstreamContext(w.context.Request.Context(), status, diagnostic, service.PublicGatewayUpstreamDiagnostic(w.context))
 	return w.writeClassifiedError(public)
 }
 
