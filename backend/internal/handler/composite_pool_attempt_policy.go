@@ -312,6 +312,9 @@ func respondCompositePoolAttemptPolicyFailure(c *gin.Context, failure compositeP
 		if retryAfter > 0 {
 			c.Header("Retry-After", strconv.Itoa(retryAfter))
 		}
+		// The typed local quota decision must retain its status through public
+		// error mapping, even when its message mentions exhausted quota.
+		markLocalGatewayError(c, status, code, message)
 		write(c, status, code, message)
 		return
 	}

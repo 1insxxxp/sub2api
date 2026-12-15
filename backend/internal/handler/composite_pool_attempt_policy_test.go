@@ -162,6 +162,32 @@ func TestRespondCompositePoolAttemptPolicyFailure_QuotaMapsToBillingErrorDetails
 	require.NotEmpty(t, c.Writer.Header().Get("Retry-After"), "quota denial must keep the Retry-After semantics of billingErrorDetails")
 }
 
+func TestRespondCompositePoolAttemptPolicyFailure_QuotaSurvivesPublicErrorMapping(t *testing.T) {
+	for _, quotaErr := range []error{
+		service.ErrUserPlatformDailyQuotaExhausted,
+		service.ErrUserPlatformWeeklyQuotaExhausted,
+		service.ErrUserPlatformMonthlyQuotaExhausted,
+	} {
+		t.Run(quotaErr.Error(), func(t *testing.T) {
+			engine := gin.New()
+			engine.Use(PublicGatewayErrorMiddleware(false))
+			engine.POST("/v1/responses", func(c *gin.Context) {
+				respondCompositePoolAttemptPolicyFailure(c, compositePoolAttemptPolicyFailure{
+					QuotaErr: quotaErr,
+				}, func(c *gin.Context, status int, code, message string) {
+					c.JSON(status, gin.H{"error": gin.H{"code": code, "message": message}})
+				})
+			})
+			out := httptest.NewRecorder()
+			engine.ServeHTTP(out, httptest.NewRequest(http.MethodPost, "/v1/responses", nil))
+			require.Equal(t, http.StatusTooManyRequests, out.Code, out.Body.String())
+			require.Contains(t, out.Body.String(), `"code":"rate_limit_exceeded"`)
+			require.NotContains(t, out.Body.String(), "upstream_balance_depleted")
+			require.NotEmpty(t, out.Header().Get("Retry-After"))
+		})
+	}
+}
+
 func TestRespondCompositePoolAttemptPolicyFailure_ChannelRestrictionStays503(t *testing.T) {
 	var gotStatus int
 	var gotErrType string
