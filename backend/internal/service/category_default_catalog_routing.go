@@ -108,6 +108,9 @@ func categoryDefaultCollectModelDeclarations(source CategoryDefaultSourceSnapsho
 		matchedAccount := false
 		for i := range source.Accounts {
 			account := &source.Accounts[i]
+			if !categoryDefaultAccountSchedulingEnabled(account) {
+				continue
+			}
 			if !categoryDefaultPathAllowsAccount(source.Group, path, account) {
 				continue
 			}
@@ -129,11 +132,7 @@ func categoryDefaultCollectModelDeclarations(source CategoryDefaultSourceSnapsho
 			platforms[account.Platform] = true
 			native = native || (path.Native && (account.Platform == PlatformGemini || (account.Platform == PlatformAntigravity && isAntigravityGeminiModel(mapped))))
 		}
-		if !matchedAccount && path.Route != nil {
-			pathDeclarations["native:"+path.Platform+":"+mappedTarget] = true
-			native = native || (path.Native && (path.Platform == PlatformGemini || (path.Platform == PlatformAntigravity && isAntigravityGeminiModel(mappedTarget))))
-		}
-		if matchedAccount || path.Route != nil {
+		if matchedAccount {
 			platforms[path.Platform] = true
 			for declaration := range pathDeclarations {
 				declarations[declaration] = true
@@ -166,17 +165,15 @@ func categoryDefaultCollectMessagesDispatchDeclarations(source CategoryDefaultSo
 			fallback = mapped
 		}
 	}
-	matchedAccount := false
 	for i := range source.Accounts {
 		account := &source.Accounts[i]
+		if !categoryDefaultAccountSchedulingEnabled(account) {
+			continue
+		}
 		if account.Platform != path.Platform || !categoryDefaultPathAllowsAccount(source.Group, path, account) {
 			continue
 		}
-		matchedAccount = true
 		mapped := resolveOpenAIForwardModel(account, path.Model, fallback)
 		declarations["messages:"+path.Platform+":"+mapped] = true
-	}
-	if !matchedAccount {
-		declarations["messages:"+path.Platform+":"+resolveOpenAIForwardModel(nil, path.Model, fallback)] = true
 	}
 }

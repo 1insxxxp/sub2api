@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/stretchr/testify/require"
@@ -39,6 +40,43 @@ func TestCategoryDefaultCatalogDoesNotInventRoutesFromWhitespaceMappingKeys(t *t
 	require.Empty(t, conflicts)
 	require.Len(t, models, 1)
 	require.Equal(t, "safe", models[0].PublicModel)
+}
+
+func TestCategoryDefaultCatalogUsesOnlyEnabledSchedulingAccounts(t *testing.T) {
+	source := categoryDefaultSource(1, "Gemini-vet", map[string]any{"vet/gemini-4-carbon": "gemini-4-carbon"})
+	paused := Account{
+		ID:          2,
+		Platform:    PlatformGemini,
+		Status:      StatusActive,
+		Schedulable: false,
+		Credentials: map[string]any{"model_mapping": map[string]any{
+			"Vet/gemini-4-carbon": "gemini-4-carbon",
+			"Vet/gemini-4-neon":   "gemini-4-neon",
+		}},
+	}
+	paused.RateLimitResetAt = ptrTime(time.Now().Add(time.Hour))
+	transientlyLimited := Account{
+		ID:          3,
+		Platform:    PlatformGemini,
+		Status:      StatusActive,
+		Schedulable: true,
+		Credentials: map[string]any{"model_mapping": map[string]any{"gemini-4-argon": "gemini-4-argon"}},
+	}
+	transientlyLimited.RateLimitResetAt = ptrTime(time.Now().Add(time.Hour))
+	inactive := Account{
+		ID:          4,
+		Platform:    PlatformGemini,
+		Status:      StatusDisabled,
+		Schedulable: true,
+		Credentials: map[string]any{"model_mapping": map[string]any{"gemini-4-neon": "gemini-4-neon"}},
+	}
+	source.Accounts = append(source.Accounts, paused, transientlyLimited, inactive)
+
+	models, err := categoryDefaultSourceModels(source)
+	require.NoError(t, err)
+	require.Len(t, models, 2)
+	require.Equal(t, []string{"gemini-4-argon", "vet/gemini-4-carbon"}, []string{models[0].PublicModel, models[1].PublicModel})
+	require.Contains(t, []string{models[0].PublicModel, models[1].PublicModel}, "gemini-4-argon", "transient rate limits must not hide a manually enabled account's model")
 }
 
 func TestCategoryDefaultCatalogFingerprintAndAlias(t *testing.T) {
@@ -216,13 +254,28 @@ func TestCategoryDefaultRejectsWrongCategoryNestedAndSubscriptionSources(t *test
 }
 
 func TestCategoryDefaultCompositeExactRoutesAndGeminiModels(t *testing.T) {
-	source := CategoryDefaultSourceSnapshot{Group: &Group{ID: 1, Name: "composite", Platform: PlatformComposite, KeyDisplayCategory: "gemini", Status: StatusActive, SubscriptionType: SubscriptionTypeStandard, Hydrated: true}, Routes: []CompositeModelRoute{{PublicModel: "public-text", MatchType: CompositeRouteMatchExact, TargetPlatform: PlatformGemini, UpstreamModel: "gemini-2.5-flash", Endpoint: CompositeRouteEndpointGemini, Enabled: true}}}
+	source := CategoryDefaultSourceSnapshot{
+		Group:    &Group{ID: 1, Name: "composite", Platform: PlatformComposite, KeyDisplayCategory: "gemini", Status: StatusActive, SubscriptionType: SubscriptionTypeStandard, Hydrated: true, ModelAllowlist: GroupModelAllowlist{Enabled: true, Models: []string{"public-text"}}},
+		Accounts: []Account{{ID: 2, Platform: PlatformGemini, Status: StatusActive, Schedulable: true, Credentials: map[string]any{"model_mapping": map[string]any{"gemini-2.5-flash": "gemini-2.5-flash"}}}},
+		Routes:   []CompositeModelRoute{{PublicModel: "public-text", MatchType: CompositeRouteMatchExact, TargetPlatform: PlatformGemini, UpstreamModel: "gemini-2.5-flash", Endpoint: CompositeRouteEndpointGemini, Enabled: true}},
+	}
 	models, conflicts, err := buildCategoryDefaultCatalog("gemini", []CategoryDefaultSourceSnapshot{source})
 	require.NoError(t, err)
 	require.Empty(t, conflicts)
 	require.Len(t, models, 1)
 	require.Equal(t, "public-text", models[0].SourceModel)
 	require.True(t, categoryDefaultPlatformAllowed(source.Group, models[0], PlatformGemini))
+}
+
+func TestCategoryDefaultCompositeRouteRequiresEnabledMatchingAccount(t *testing.T) {
+	source := CategoryDefaultSourceSnapshot{
+		Group:    &Group{ID: 1, Name: "composite", Platform: PlatformComposite, KeyDisplayCategory: "gemini", Status: StatusActive, SubscriptionType: SubscriptionTypeStandard, Hydrated: true, ModelAllowlist: GroupModelAllowlist{Enabled: true, Models: []string{"public-text"}}},
+		Accounts: []Account{{ID: 2, Platform: PlatformGemini, Status: StatusActive, Schedulable: false, Credentials: map[string]any{"model_mapping": map[string]any{"gemini-2.5-flash": "gemini-2.5-flash"}}}},
+		Routes:   []CompositeModelRoute{{PublicModel: "public-text", MatchType: CompositeRouteMatchExact, TargetPlatform: PlatformGemini, UpstreamModel: "gemini-2.5-flash", Endpoint: CompositeRouteEndpointGemini, Enabled: true}},
+	}
+	models, err := categoryDefaultSourceModels(source)
+	require.NoError(t, err)
+	require.Empty(t, models)
 }
 
 func TestCategoryDefaultBrokenSourceKeepsOtherPublishedModels(t *testing.T) {
@@ -243,7 +296,7 @@ func TestCategoryDefaultBrokenSourceKeepsOtherPublishedModels(t *testing.T) {
 }
 
 func TestCategoryDefaultAntigravityNativeListExcludesClaudeTargets(t *testing.T) {
-	source := CategoryDefaultSourceSnapshot{Group: &Group{ID: 1, Name: "ag", Platform: PlatformAntigravity, Status: StatusActive, SubscriptionType: SubscriptionTypeStandard, Hydrated: true}, Accounts: []Account{{Platform: PlatformAntigravity, Credentials: map[string]any{"model_mapping": map[string]any{"friendly-gemini": "gemini-2.5-flash", "friendly-claude": "claude-sonnet-4-5"}}}}}
+	source := CategoryDefaultSourceSnapshot{Group: &Group{ID: 1, Name: "ag", Platform: PlatformAntigravity, Status: StatusActive, SubscriptionType: SubscriptionTypeStandard, Hydrated: true}, Accounts: []Account{{Platform: PlatformAntigravity, Status: StatusActive, Schedulable: true, Credentials: map[string]any{"model_mapping": map[string]any{"friendly-gemini": "gemini-2.5-flash", "friendly-claude": "claude-sonnet-4-5"}}}}}
 	models, _, err := buildCategoryDefaultCatalog("other", []CategoryDefaultSourceSnapshot{source})
 	require.NoError(t, err)
 	for _, model := range models {

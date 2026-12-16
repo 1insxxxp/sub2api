@@ -201,11 +201,9 @@ func categoryDefaultLoadSources(ctx context.Context, client *dbent.Client, ids [
 		case service.PlatformAnthropic, service.PlatformGemini:
 			platforms = append(platforms, service.PlatformAntigravity)
 		}
-		// Model declarations remain valid while an account is paused or temporarily limited.
-		accounts, err := ar.queryAccountsByGroup(ctx, g.ID, accountGroupQueryOptions{
-			status:    service.StatusActive,
-			platforms: platforms,
-		})
+		// Only manually enabled, active accounts contribute public model names.
+		// Temporary limits and expiry windows do not make a configured name disappear.
+		accounts, err := ar.ListModelAvailabilityCandidates(ctx, &g.ID, platforms, true)
 		if err != nil {
 			return nil, err
 		}

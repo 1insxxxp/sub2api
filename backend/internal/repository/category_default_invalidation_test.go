@@ -25,7 +25,7 @@ func TestCategoryDefaultHistoricalGrokOptionsAreFrozen(t *testing.T) {
 	xai.SetRuntimeModelMappingOptions(xai.ModelMappingOptions{DefaultText: "grok-4.6", EnableCrossClientMap: true})
 	source := service.CategoryDefaultSourceSnapshot{
 		Group:              &service.Group{ID: 1, Platform: service.PlatformGrok, Status: service.StatusActive, SubscriptionType: service.SubscriptionTypeStandard, Hydrated: true},
-		Accounts:           []service.Account{{ID: 1, Platform: service.PlatformGrok, Type: service.AccountTypeAPIKey}},
+		Accounts:           []service.Account{{ID: 1, Platform: service.PlatformGrok, Type: service.AccountTypeAPIKey, Status: service.StatusActive, Schedulable: true}},
 		GrokMappingOptions: &xai.ModelMappingOptions{DefaultText: "grok-4.6", EnableCrossClientMap: true},
 	}
 	models, err := service.CategoryDefaultSourceDeclarations(source)
