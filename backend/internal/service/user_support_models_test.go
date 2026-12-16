@@ -29,7 +29,7 @@ func (s *supportModelSourcesStub) Sources(ctx context.Context, ids []int64) ([]C
 func TestUserSupportModelsFromScopedPublicDeclarations(t *testing.T) {
 	source := CategoryDefaultSourceSnapshot{
 		Group: &Group{ID: 7, Platform: PlatformGemini},
-		Accounts: []Account{{ID: 1, Platform: PlatformGemini, Type: AccountTypeAPIKey, Credentials: map[string]any{"model_mapping": map[string]any{
+		Accounts: []Account{{ID: 1, Platform: PlatformGemini, Type: AccountTypeAPIKey, Status: StatusActive, Schedulable: true, Credentials: map[string]any{"model_mapping": map[string]any{
 			"enp/new-model-2027": "secret-mapped-model", "定制别名": "secret-mapped-model", "private.example/gemini-4-argon": "secret-mapped-model",
 		}}}},
 	}
@@ -91,7 +91,7 @@ func TestUserSupportHistoricalOptionsAndFilteredAliases(t *testing.T) {
 	repo := &supportRepoStub{allowed: true, result: UserSupportGrantResult{User: UserSupportUser{ID: 19}}, history: history}
 	sources := &supportModelSourcesStub{sources: []CategoryDefaultSourceSnapshot{{
 		Group:    &Group{ID: 7, Platform: PlatformGemini},
-		Accounts: []Account{{ID: 1, Platform: PlatformGemini, Type: AccountTypeAPIKey, Credentials: map[string]any{"model_mapping": map[string]any{alias: "internal-canary"}}}},
+		Accounts: []Account{{ID: 1, Platform: PlatformGemini, Type: AccountTypeAPIKey, Status: StatusActive, Schedulable: true, Credentials: map[string]any{"model_mapping": map[string]any{alias: "internal-canary"}}}},
 	}}}
 	s := NewUserSupportService(repo, nil, nil)
 	s.modelSources = sources
