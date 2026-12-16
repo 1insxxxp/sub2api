@@ -138,6 +138,9 @@ func (s *CategoryDefaultGroupService) Preview(ctx context.Context, category stri
 	if err != nil {
 		return nil, err
 	}
+	if len(models) == 0 {
+		return nil, ErrCategoryDefaultUnboundedSource
+	}
 	preview := &CategoryDefaultGroupPreview{Category: category, Revision: current.Revision, SourceGroupIDs: ids, PreviewHash: categoryDefaultPreviewHash(category, current.Revision, ids, models, conflicts, sources, current.InvalidatedModels), Added: []CategoryDefaultPublishedModel{}, Modified: []CategoryDefaultPublishedModel{}, Removed: []CategoryDefaultPublishedModel{}, Unchanged: []CategoryDefaultPublishedModel{}, Conflicts: conflicts, ModelsCount: len(models)}
 	previous := make(map[string]CategoryDefaultPublishedModel, len(previousCatalog.config.Models))
 	for _, model := range previousCatalog.config.Models {

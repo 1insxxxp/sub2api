@@ -43,7 +43,7 @@ func TestCategoryDefaultCodexManifestFollowsCurrentAssociatedDeclarations(t *tes
 		config: service.CategoryDefaultGroupConfig{GroupID: entryID, Category: "gemini", Enabled: true, SourceGroupIDs: []int64{sourceID}},
 		sources: []service.CategoryDefaultSourceSnapshot{{
 			Group:    &service.Group{ID: sourceID, Platform: service.PlatformGemini, Hydrated: true, Status: service.StatusActive, SubscriptionType: service.SubscriptionTypeStandard},
-			Accounts: []service.Account{{ID: 1, Platform: service.PlatformGemini, Type: service.AccountTypeAPIKey, Status: service.StatusActive, Credentials: map[string]any{"model_mapping": map[string]any{"friendly-model": "gemini-2.5-flash", "hidden-pending": "gemini-2.5-pro"}}}},
+			Accounts: []service.Account{{ID: 1, Platform: service.PlatformGemini, Type: service.AccountTypeAPIKey, Status: service.StatusActive, Schedulable: true, Credentials: map[string]any{"model_mapping": map[string]any{"friendly-model": "gemini-2.5-flash", "hidden-pending": "gemini-2.5-pro"}}}},
 		}},
 	}
 	groups := service.NewCategoryDefaultGroupService(repo, nil)

@@ -48,6 +48,10 @@ func categoryDefaultSourceEligible(category string, group *Group) bool {
 
 func categoryDefaultModelKey(model string) string { return strings.ToLower(strings.TrimSpace(model)) }
 
+func categoryDefaultAccountSchedulingEnabled(account *Account) bool {
+	return account != nil && account.Status == StatusActive && account.Schedulable
+}
+
 // CategoryDefaultSourceDeclarations exposes the pure local declaration
 // projection to repository change hooks. Pricing and temporary capacity never
 // participate in these fingerprints.
@@ -109,6 +113,16 @@ func buildCategoryDefaultCatalog(category string, sources []CategoryDefaultSourc
 func categoryDefaultSourceModels(source CategoryDefaultSourceSnapshot) ([]CategoryDefaultPublishedModel, error) {
 	source = categoryDefaultFreezeGrokDeclarations(source)
 	group := source.Group
+	hasSchedulingEnabledAccount := false
+	for i := range source.Accounts {
+		if categoryDefaultAccountSchedulingEnabled(&source.Accounts[i]) {
+			hasSchedulingEnabledAccount = true
+			break
+		}
+	}
+	if !hasSchedulingEnabledAccount {
+		return []CategoryDefaultPublishedModel{}, nil
+	}
 	declared := make(map[string]string)
 	add := func(model string) {
 		model = strings.TrimSpace(model)
@@ -122,6 +136,9 @@ func categoryDefaultSourceModels(source CategoryDefaultSourceSnapshot) ([]Catego
 	hasWildcard := false
 	for i := range source.Accounts {
 		account := &source.Accounts[i]
+		if !categoryDefaultAccountSchedulingEnabled(account) {
+			continue
+		}
 		mapping := account.GetModelMapping()
 		if len(mapping) == 0 || (account.Platform == PlatformOpenAI && account.IsOpenAIPassthroughEnabled()) {
 			for _, model := range DefaultModelIDsForPlatform(account.Platform) {

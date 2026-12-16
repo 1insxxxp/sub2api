@@ -96,7 +96,14 @@ func TestCategoryDefaultCompositeNativeCatalogUsesActualEndpointAndCase(t *testi
 			{PublicModel: "foo", MatchType: CompositeRouteMatchExact, TargetPlatform: PlatformGemini, UpstreamModel: "gemini-2.5-flash", Endpoint: CompositeRouteEndpointGemini, Enabled: true},
 		},
 	} {
-		source := CategoryDefaultSourceSnapshot{Group: &Group{ID: 1, Platform: PlatformComposite, KeyDisplayCategory: "gemini", Status: StatusActive, SubscriptionType: SubscriptionTypeStandard}, Routes: routes}
+		source := CategoryDefaultSourceSnapshot{
+			Group: &Group{ID: 1, Platform: PlatformComposite, KeyDisplayCategory: "gemini", Status: StatusActive, SubscriptionType: SubscriptionTypeStandard, ModelAllowlist: GroupModelAllowlist{Enabled: true, Models: []string{"Foo", "foo"}}},
+			Accounts: []Account{
+				{ID: 2, Platform: PlatformGemini, Status: StatusActive, Schedulable: true},
+				{ID: 3, Platform: PlatformAntigravity, Status: StatusActive, Schedulable: true},
+			},
+			Routes: routes,
+		}
 		models, err := categoryDefaultSourceModels(source)
 		require.NoError(t, err)
 		require.Len(t, models, 1)
