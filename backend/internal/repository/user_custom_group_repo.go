@@ -17,6 +17,8 @@ type userCustomGroupRepository struct {
 	db     *sql.DB
 }
 
+const userCustomGroupModelInsertBatchSize = 500
+
 func NewUserCustomGroupRepository(client *dbent.Client, db *sql.DB) service.UserCustomGroupRepository {
 	return &userCustomGroupRepository{client: client, db: db}
 }
@@ -58,10 +60,8 @@ func (r *userCustomGroupRepository) Create(ctx context.Context, group *service.U
 	if err != nil {
 		return err
 	}
-	for _, m := range models {
-		if _, err = tx.UserCustomGroupModel.Create().SetCustomGroupID(row.ID).SetPublicModel(m.PublicModel).SetSourceGroupID(m.SourceGroupID).SetSourceModel(m.SourceModel).Save(ctx); err != nil {
-			return err
-		}
+	if err = createCustomGroupModels(ctx, tx.Client(), row.ID, models); err != nil {
+		return err
 	}
 	if err = tx.Commit(); err != nil {
 		return err
@@ -99,13 +99,30 @@ func (r *userCustomGroupRepository) Update(ctx context.Context, group *service.U
 		if _, err = remove.Exec(ctx); err != nil {
 			return err
 		}
-		for _, m := range *models {
-			if _, err = tx.UserCustomGroupModel.Create().SetCustomGroupID(group.ID).SetPublicModel(m.PublicModel).SetSourceGroupID(m.SourceGroupID).SetSourceModel(m.SourceModel).Save(ctx); err != nil {
-				return err
-			}
+		if err = createCustomGroupModels(ctx, tx.Client(), group.ID, *models); err != nil {
+			return err
 		}
 	}
 	return tx.Commit()
+}
+
+func createCustomGroupModels(ctx context.Context, client *dbent.Client, customGroupID int64, models []service.UserCustomGroupModelInput) error {
+	for start := 0; start < len(models); start += userCustomGroupModelInsertBatchSize {
+		end := min(start+userCustomGroupModelInsertBatchSize, len(models))
+		builders := make([]*dbent.UserCustomGroupModelCreate, 0, end-start)
+		for _, model := range models[start:end] {
+			builders = append(builders, client.UserCustomGroupModel.Create().
+				SetCustomGroupID(customGroupID).
+				SetPublicModel(model.PublicModel).
+				SetSourceGroupID(model.SourceGroupID).
+				SetSourceModel(model.SourceModel),
+			)
+		}
+		if err := client.UserCustomGroupModel.CreateBulk(builders...).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func lockCustomGroupModelSources(ctx context.Context, exec sqlExecutor, models []service.UserCustomGroupModelInput) error {
