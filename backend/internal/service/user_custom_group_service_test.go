@@ -129,9 +129,9 @@ func TestUserCustomGroupValidateModelsAllowsAliasesForSameRealModelAcrossGroups(
 	require.Equal(t, "claude-opus-4-6-balance", models[0].PublicModel)
 }
 
-func TestUserCustomGroupValidateModelsAllowsBulkSelectAboveFormerLimit(t *testing.T) {
+func TestUserCustomGroupValidateModelsAllowsMoreThan500Models(t *testing.T) {
 	svc := newCustomGroupValidationService()
-	models := make([]UserCustomGroupModelInput, 209)
+	models := make([]UserCustomGroupModelInput, 501)
 	for i := range models {
 		model := "bulk-model-" + strconv.Itoa(i)
 		models[i] = UserCustomGroupModelInput{

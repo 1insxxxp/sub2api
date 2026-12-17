@@ -110,9 +110,6 @@ func (s *UserCustomGroupService) Update(ctx context.Context, userID, id int64, r
 		g.Status = *req.Status
 	}
 	if req.Models != nil {
-		if len(req.PreserveModelIDs) > MaxUserCustomGroupModels || len(*req.Models) > MaxUserCustomGroupModels {
-			return nil, ErrUserCustomGroupLimit
-		}
 		// A source can go offline while the editor is open. Preserve unchanged
 		// suspended rows by ID without revalidating or recreating those routes.
 		current := []UserCustomGroup{*g}
@@ -147,9 +144,6 @@ func (s *UserCustomGroupService) Update(ctx context.Context, userID, id int64, r
 		g.SuspendedModelIDs = retainedCustomGroupModels(g.Models, preserve, selected)
 		if len(selected) == 0 && len(g.SuspendedModelIDs) == 0 && len(g.Models) > 0 {
 			return nil, ErrUserCustomGroupInvalidModel
-		}
-		if len(g.SuspendedModelIDs)+len(selected) > MaxUserCustomGroupModels {
-			return nil, ErrUserCustomGroupLimit
 		}
 	}
 	if err := s.repo.Update(ctx, g, req.Models); err != nil {
@@ -251,7 +245,7 @@ func (s *UserCustomGroupService) Delete(ctx context.Context, userID, id int64, f
 }
 
 func (s *UserCustomGroupService) validateModels(ctx context.Context, userID int64, models []UserCustomGroupModelInput) error {
-	if len(models) == 0 || len(models) > MaxUserCustomGroupModels {
+	if len(models) == 0 {
 		return ErrUserCustomGroupInvalidModel
 	}
 	user, err := s.userRepo.GetByID(ctx, userID)
