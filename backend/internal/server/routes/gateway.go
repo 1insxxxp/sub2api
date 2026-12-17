@@ -16,6 +16,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openaivideo"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/requestmodel"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -57,10 +58,23 @@ func RegisterGatewayRoutes(
 	}
 	clientRequestID := middleware.ClientRequestID()
 	publicErrors := handler.PublicGatewayErrorMiddleware(true, settingService)
-	classifyPublicErrors := handler.PublicGatewayErrorsAfterIngress()
+	classifyUpstreamErrors := handler.PublicGatewayErrorsAfterIngress()
+	classifyPublicErrors := func(c *gin.Context) {
+		if isStagedVideoFilesRoute(c.FullPath()) {
+			// Staging never contacts upstream. Keep its local validation codes and
+			// status while the outer public writer still sanitizes error messages.
+			c.Next()
+			return
+		}
+		classifyUpstreamErrors(c)
+	}
 	opsErrorLogger := handler.OpsErrorLoggerMiddleware(opsService)
 	endpointNorm := handler.InboundEndpointMiddleware()
-	compositeTarget := compositeTargetPlatformMiddleware(compositeResolver)
+	var videoReadEnabled func(context.Context, *service.APIKey) bool
+	if h != nil && h.OpenAIGateway != nil {
+		videoReadEnabled = h.OpenAIGateway.IsVideoReadBridgeEnabledForAPIKey
+	}
+	compositeTarget := compositeTargetPlatformMiddleware(compositeResolver, videoReadEnabled)
 	systemTarget := systemCustomGroupTargetMiddleware(apiKeyService)
 	systemGeminiTarget := systemCustomGroupGeminiTargetMiddleware(apiKeyService)
 	categoryTarget := categoryDefaultGroupTargetMiddleware(apiKeyService)
@@ -277,6 +291,8 @@ func RegisterGatewayRoutes(
 		gateway.GET("/usage", h.Gateway.Usage)
 		gateway.POST("/live", h.OpenAIGateway.Live)
 		gateway.GET("/live/:call_id", h.OpenAIGateway.LiveSideband)
+		gateway.POST("/files", h.OpenAIGateway.UploadVideoFile)
+		gateway.DELETE("/files/:file_id", h.OpenAIGateway.DeleteVideoFile)
 		// OpenAI Responses API: auto-route based on group platform
 		gateway.POST("/responses", func(c *gin.Context) {
 			dispatchOpenAICompatibleGateway(c, h.OpenAIGateway.Responses, h.Gateway.Responses)
@@ -473,6 +489,8 @@ func RegisterGatewayRoutes(
 	}
 	rootRoute(http.MethodPost, "/responses", bodyLimit, responsesHandler)
 	rootRoute(http.MethodPost, "/responses/*subpath", bodyLimit, guardResponsesSubpath(responsesHandler))
+	rootRoute(http.MethodPost, "/files", bodyLimit, h.OpenAIGateway.UploadVideoFile)
+	rootRoute(http.MethodDelete, "/files/:file_id", bodyLimit, h.OpenAIGateway.DeleteVideoFile)
 	rootRoute(http.MethodPost, "/alpha/search", textBodyLimit, h.OpenAIGateway.AlphaSearch)
 	rootRoute(http.MethodGet, "/responses", bodyLimit, func(c *gin.Context) {
 		h.OpenAIGateway.ResponsesWebSocket(c)
@@ -753,9 +771,16 @@ func dispatchOpenAICompatibleCountTokens(c *gin.Context, compatibleHandler, grok
 	}
 }
 
-func compositeTargetPlatformMiddleware(resolver *service.CompositeRouteResolver) gin.HandlerFunc {
+func compositeTargetPlatformMiddleware(
+	resolver *service.CompositeRouteResolver,
+	videoReadEnabled ...func(context.Context, *service.APIKey) bool,
+) gin.HandlerFunc {
 	if resolver == nil {
 		resolver = service.NewCompositeRouteResolver(nil)
+	}
+	var isVideoReadEnabled func(context.Context, *service.APIKey) bool
+	if len(videoReadEnabled) > 0 {
+		isVideoReadEnabled = videoReadEnabled[0]
 	}
 	return func(c *gin.Context) {
 		apiKey, ok := middleware.GetAPIKeyFromContext(c)
@@ -763,7 +788,7 @@ func compositeTargetPlatformMiddleware(resolver *service.CompositeRouteResolver)
 			c.Next()
 			return
 		}
-		if c.Request == nil || c.Request.Method == http.MethodGet {
+		if c.Request == nil || c.Request.Method == http.MethodGet || isStagedVideoFilesRoute(c.FullPath()) {
 			c.Next()
 			return
 		}
@@ -836,6 +861,14 @@ func compositeTargetPlatformMiddleware(resolver *service.CompositeRouteResolver)
 				decision.CandidatePlatforms = openAICompatibleCandidatePlatforms(decision.CandidatePlatforms)
 				if len(decision.CandidatePlatforms) == 0 {
 					writeCompositeRouteAdmissionError(c, http.StatusBadRequest, "This model does not support /responses/input_tokens in this group.")
+					return
+				}
+			} else if isVideoReadEnabled != nil && isCompositePoolResponsesVideoRead(c, decision, body) && isVideoReadEnabled(c.Request.Context(), apiKey) {
+				// 服务端 video_read 桥接仅支持直连 OpenAI OAuth 账号：跨族候选池收窄到 openai，
+				// 避免落入通用网关或其他不具备服务端视频抽帧能力的平台。
+				decision.CandidatePlatforms = openAIOnlyCandidatePlatforms(decision.CandidatePlatforms)
+				if len(decision.CandidatePlatforms) == 0 {
+					writeCompositeRouteAdmissionError(c, http.StatusBadRequest, fmt.Sprintf("Model %q has no OpenAI account in this composite group to support video_read", model))
 					return
 				}
 			}
@@ -1102,6 +1135,15 @@ func systemCustomRequestRequiresModel(path string) bool {
 		"/v1/videos/edits", "/videos/edits", "/v1/videos/extensions", "/videos/extensions",
 		"/v1/tts", "/tts", "/v1/stt", "/stt", "/v1/web_search", "/web_search",
 		"/backend-api/codex/realtime/calls", "/backend-api/codex/responses", "/backend-api/codex/alpha/search":
+		return true
+	default:
+		return false
+	}
+}
+
+func isStagedVideoFilesRoute(fullPath string) bool {
+	switch fullPath {
+	case "/v1/files", "/files", "/v1/files/:file_id", "/files/:file_id":
 		return true
 	default:
 		return false
@@ -1481,6 +1523,34 @@ func isCompositePoolResponsesInputTokens(c *gin.Context, decision service.Compos
 		return false
 	}
 	return service.IsOpenAIResponsesInputTokensRequestPath(c)
+}
+
+func isCompositePoolResponsesVideoRead(c *gin.Context, decision service.CompositeRouteDecision, body []byte) bool {
+	if c == nil || c.Request == nil || c.Request.URL == nil {
+		return false
+	}
+	if strings.TrimSpace(decision.TargetPlatform) != "" || len(decision.CandidatePlatforms) == 0 {
+		return false
+	}
+	path := strings.TrimRight(c.Request.URL.Path, "/")
+	if path != "/v1/responses" && path != "/responses" && path != "/backend-api/codex/responses" {
+		return false
+	}
+	if !openaivideo.MayContainVideoReference(body) {
+		return false
+	}
+	_, matched, _ := openaivideo.Reference(body)
+	return matched
+}
+
+func openAIOnlyCandidatePlatforms(candidates []string) []string {
+	out := make([]string, 0, 1)
+	for _, platform := range candidates {
+		if platform == service.PlatformOpenAI {
+			out = append(out, platform)
+		}
+	}
+	return out
 }
 
 // openAICompatibleCandidatePlatforms 返回候选平台中经 OpenAI 网关转发的平台（保持顺序）。

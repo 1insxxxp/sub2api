@@ -129,6 +129,14 @@ func projectOpenAIInputLeaf(r *OpenAIForwardResult, b openAIProtectedInputBucket
 	}
 	u.ImageCacheReadTokens = min(r.Usage.ImageCacheReadTokens, b.read)
 	u.ImageInputTokens = u.ImageCacheReadTokens + min(max(0, r.Usage.ImageInputTokens-r.Usage.ImageCacheReadTokens), b.input)
+	if len(r.TurnUsages) > 0 {
+		// Per-turn pricing must use the same retained buckets as the aggregate.
+		leaf.TurnUsages = make([]OpenAIUsage, len(r.TurnUsages))
+		for i, turn := range r.TurnUsages {
+			turnResult := &OpenAIForwardResult{Usage: turn}
+			leaf.TurnUsages[i] = projectOpenAIInputLeaf(turnResult, b.take(openAIInputBuckets(turnResult))).Usage
+		}
+	}
 	if leaf.Usage != r.Usage {
 		leaf.InputTokensSource = UsageTokenSourceEstimated
 	}

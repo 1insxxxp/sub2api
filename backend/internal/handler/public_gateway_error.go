@@ -43,6 +43,10 @@ type publicGatewayWriter struct {
 	localError *service.PublicGatewayError
 }
 
+func (w *publicGatewayWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
 // markLocalGatewayError records a terminal error constructed by the gateway.
 // Callers must supply a fixed public message or values from a trusted typed error.
 func markLocalGatewayError(c *gin.Context, status int, code, message string) {

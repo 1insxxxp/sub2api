@@ -75,7 +75,7 @@
           @keydown.esc="closeExtraFilters"
         >
           <!-- API Key Search -->
-          <div v-if="mode === 'usage' || mode === 'errors'" ref="apiKeySearchRef" class="usage-filter-dropdown relative w-full sm:w-auto sm:min-w-[240px]">
+          <div v-if="mode === 'usage' || mode === 'errors' || mode === 'cleanup'" ref="apiKeySearchRef" class="usage-filter-dropdown relative w-full sm:w-auto sm:min-w-[240px]">
             <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
             <input
               v-model="apiKeyKeyword"
@@ -112,13 +112,13 @@
           </div>
 
           <!-- Model Filter -->
-          <div v-if="mode === 'usage' || mode === 'errors'" class="w-full sm:w-auto sm:min-w-[220px]">
+          <div v-if="mode === 'usage' || mode === 'errors' || mode === 'cleanup'" class="w-full sm:w-auto sm:min-w-[220px]">
             <label class="input-label">{{ t('usage.model') }}</label>
             <Select v-model="filters.model" :options="modelOptions" searchable @change="emitChange" />
           </div>
 
           <!-- Account Filter -->
-          <div v-if="mode === 'usage' || mode === 'errors'" ref="accountSearchRef" class="usage-filter-dropdown relative w-full sm:w-auto sm:min-w-[220px]">
+          <div v-if="mode === 'usage' || mode === 'errors' || mode === 'cleanup'" ref="accountSearchRef" class="usage-filter-dropdown relative w-full sm:w-auto sm:min-w-[220px]">
             <label class="input-label">{{ t('admin.usage.account') }}</label>
             <input
               v-model="accountKeyword"
@@ -155,7 +155,7 @@
           </div>
 
           <!-- Request Type Filter (usage only) -->
-          <div v-if="mode === 'usage'" class="w-full sm:w-auto sm:min-w-[180px]">
+          <div v-if="mode === 'usage' || mode === 'cleanup'" class="w-full sm:w-auto sm:min-w-[180px]">
             <label class="input-label">{{ t('usage.type') }}</label>
             <Select v-model="filters.request_type" :options="requestTypeOptions" @change="emitChange" />
           </div>
@@ -167,7 +167,7 @@
           </div>
 
           <!-- Billing Type Filter (usage only) -->
-          <div v-if="mode === 'usage'" class="w-full sm:w-auto sm:min-w-[200px]">
+          <div v-if="mode === 'usage' || mode === 'cleanup'" class="w-full sm:w-auto sm:min-w-[200px]">
             <label class="input-label">{{ t('admin.usage.billingType') }}</label>
             <Select v-model="filters.billing_type" :options="billingTypeOptions" @change="emitChange" />
           </div>
@@ -202,7 +202,7 @@
           </div>
 
           <!-- Group Filter -->
-          <div v-if="mode === 'usage' || mode === 'errors'" class="w-full sm:w-auto sm:min-w-[200px]">
+          <div v-if="mode === 'usage' || mode === 'errors' || mode === 'cleanup'" class="w-full sm:w-auto sm:min-w-[200px]">
             <label class="input-label">{{ t('admin.usage.group') }}</label>
             <Select v-model="filters.group_id" :options="groupOptions" searchable @change="emitChange" />
           </div>
@@ -261,8 +261,9 @@ interface Props {
   /**
    * errors 模式:隐藏用量专属字段/按钮,显示错误类型+状态码(错误请求 tab 用)
    * ranking 模式:同 usage 但隐藏计费模式筛选与清理/导出按钮(用户排行 tab 用)
+   * cleanup 模式:只显示清理接口支持的筛选项(清理弹窗用)
    */
-  mode?: 'usage' | 'errors' | 'ranking' | 'recharge'
+  mode?: 'usage' | 'errors' | 'ranking' | 'recharge' | 'cleanup'
   /** 嵌入统一卡片内使用：去掉自身卡片外观 */
   flat?: boolean
 }
@@ -287,14 +288,16 @@ const filters = toRef(props, 'modelValue')
 const mobile = useMediaQuery('(max-width: 767px)')
 const filtersExpanded = ref(true)
 const filterToggle = ref<HTMLButtonElement | null>(null)
-const hasExtraFilters = computed(() => props.mode === 'usage' || props.mode === 'errors')
+const hasExtraFilters = computed(() => props.mode === 'usage' || props.mode === 'errors' || props.mode === 'cleanup')
 const showExtraFilters = computed(() => !props.flat || !hasExtraFilters.value || filtersExpanded.value)
 const activeExtraFilters = computed(() => {
   if (!hasExtraFilters.value) return 0
   const shared = ['api_key_id', 'model', 'account_id', 'group_id']
   const fields = props.mode === 'usage'
     ? [...shared, 'request_type', 'native_compaction_v2', 'billing_type', 'billing_mode', 'upstream_model_mismatch']
-    : [...shared, 'error_phase', 'error_category', 'status_code']
+    : props.mode === 'cleanup'
+      ? [...shared, 'request_type', 'billing_type']
+      : [...shared, 'error_phase', 'error_category', 'status_code']
   return fields.filter((field) => filters.value[field] != null && filters.value[field] !== '').length
 })
 

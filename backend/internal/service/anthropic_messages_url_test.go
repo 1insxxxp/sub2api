@@ -79,7 +79,12 @@ func TestAnthropicMessagesURL_EntryPoints(t *testing.T) {
 				require.NoError(t, testSvc.testClaudeAccountConnection(c, account, "claude-haiku-4-5", "inspect this channel"))
 				checkRequest(t, upstream.lastReq)
 				require.Equal(t, "claude-haiku-4-5", gjson.GetBytes(upstream.lastBody, "model").String())
-				require.Equal(t, "inspect this channel", gjson.GetBytes(upstream.lastBody, "messages.0.content.0.text").String())
+				content := gjson.GetBytes(upstream.lastBody, "messages.0.content")
+				if content.IsArray() {
+					require.Equal(t, "inspect this channel", content.Get("0.text").String())
+				} else {
+					require.Equal(t, "inspect this channel", content.String())
+				}
 				require.Contains(t, rec.Body.String(), `"success":true`)
 			})
 		})

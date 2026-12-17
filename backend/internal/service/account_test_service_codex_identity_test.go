@@ -14,9 +14,10 @@ import (
 )
 
 func TestAccountTestService_OpenAIOAuthGPT6InvalidUAPreservesSyncedVersion(t *testing.T) {
+	const syncedVersion = "9.9.9"
 	settings := NewSettingService(&codexVersionSettingRepoStub{values: map[string]string{
 		SettingKeyOpenAICodexUserAgent:           "admin@example.com",
-		SettingKeyOpenAICodexClientVersionSynced: "0.153.4",
+		SettingKeyOpenAICodexClientVersionSynced: syncedVersion,
 	}}, nil)
 	SetCodexCanonicalUserAgentResolver(func() string {
 		return settings.GetOpenAICodexCanonicalUserAgent(context.Background())
@@ -31,8 +32,8 @@ func TestAccountTestService_OpenAIOAuthGPT6InvalidUAPreservesSyncedVersion(t *te
 	require.NoError(t, svc.testOpenAIAccountConnection(ctx, account, "gpt-6-astra", "", ""))
 	require.Len(t, upstream.requests, 1)
 	req := upstream.lastReq
-	require.Equal(t, "0.153.4", req.Header.Get("Version"))
-	require.Equal(t, "codex_cli_rs/0.153.4"+codexCLIUserAgentSuffix, req.Header.Get("User-Agent"))
+	require.Equal(t, syncedVersion, req.Header.Get("Version"))
+	require.Equal(t, "codex_cli_rs/"+syncedVersion+codexCLIUserAgentSuffix, req.Header.Get("User-Agent"))
 	require.Equal(t, "codex_cli_rs", req.Header.Get("Originator"))
 	require.Equal(t, "gpt-6-astra", gjson.GetBytes(upstream.lastBody, "model").String())
 }

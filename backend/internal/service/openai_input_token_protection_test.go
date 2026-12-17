@@ -16,8 +16,12 @@ func TestOpenAIInputProtectionSettlement(t *testing.T) {
 		name         string
 		continuation bool
 		platform     string
+		multiTurn    bool
 	}{
-		{"openai", false, PlatformOpenAI}, {"grok", false, PlatformGrok}, {"continuation", true, PlatformOpenAI},
+		{"openai", false, PlatformOpenAI, false},
+		{"grok", false, PlatformGrok, false},
+		{"continuation", true, PlatformOpenAI, false},
+		{"multi-turn", false, PlatformOpenAI, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &openAIRecordUsageLogRepoStub{inserted: true}
@@ -37,6 +41,13 @@ func TestOpenAIInputProtectionSettlement(t *testing.T) {
 				})
 				require.NoError(t, err)
 			}
+			if tc.multiTurn {
+				result.TurnUsages = []OpenAIUsage{
+					{InputTokens: 5140, OutputTokens: 5, HasBillingServiceTier: true},
+					{InputTokens: 60, CacheReadInputTokens: 50, CacheCreationInputTokens: 10, OutputTokens: 3, HasBillingServiceTier: true},
+				}
+			}
+			rawTurns := append([]OpenAIUsage(nil), result.TurnUsages...)
 			result.InputTokenProtection = &InputTokenProtection{Limit: 60}
 			group := &Group{ID: 4, RateMultiplier: 1, Platform: tc.platform}
 			input := &OpenAIRecordUsageInput{Result: result, User: &User{ID: 1}, APIKey: &APIKey{ID: 2, UserID: 1, GroupID: &group.ID, Group: group, Quota: 100},
@@ -49,6 +60,7 @@ func TestOpenAIInputProtectionSettlement(t *testing.T) {
 			require.Equal(t, 10, log.CacheCreationTokens)
 			require.Equal(t, 8, log.OutputTokens)
 			require.Equal(t, raw, result.Usage)
+			require.Equal(t, rawTurns, result.TurnUsages)
 			want := expectedOpenAICost(t, svc, model, OpenAIUsage{InputTokens: 60, CacheCreationInputTokens: 10, OutputTokens: 8}, 1)
 			provider := expectedOpenAICost(t, svc, model, raw, 1)
 			require.InDelta(t, want.ActualCost, ledger.lastCmd.BalanceCost, 1e-8)
@@ -63,6 +75,33 @@ func TestOpenAIInputProtectionSettlement(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestOpenAIInputProtectionProjectsTurnBuckets(t *testing.T) {
+	turns := []OpenAIUsage{
+		{InputTokens: 1000, OutputTokens: 5, ObservedServiceTier: "priority", HasTurnServiceTier: true, BillingServiceTier: "priority", HasBillingServiceTier: true},
+		{InputTokens: 100, CacheReadInputTokens: 30, CacheCreationInputTokens: 20, CacheCreation30mInputTokens: 10, CacheCreation12hInputTokens: 10, OutputTokens: 3, ObservedServiceTier: "default", HasTurnServiceTier: true},
+	}
+	rawTurns := append([]OpenAIUsage(nil), turns...)
+	result := &OpenAIForwardResult{
+		Usage:      OpenAIUsage{InputTokens: 1100, CacheReadInputTokens: 30, CacheCreationInputTokens: 20, CacheCreation30mInputTokens: 10, CacheCreation12hInputTokens: 10, OutputTokens: 8},
+		TurnUsages: turns,
+	}
+	projected := projectOpenAIInputLeaf(result, openAIProtectedInputBuckets{read: 20, input: 40, short: 7, long: 3})
+	require.Equal(t, 70, projected.Usage.InputTokens)
+	require.Equal(t, 40, projected.TurnUsages[0].InputTokens)
+	require.Equal(t, 30, projected.TurnUsages[1].InputTokens)
+	require.Equal(t, 20, projected.TurnUsages[1].CacheReadInputTokens)
+	require.Equal(t, 7, projected.TurnUsages[1].CacheCreation30mInputTokens)
+	require.Equal(t, 3, projected.TurnUsages[1].CacheCreation12hInputTokens)
+	for i, turn := range projected.TurnUsages {
+		require.Equal(t, rawTurns[i].OutputTokens, turn.OutputTokens)
+		require.Equal(t, rawTurns[i].ObservedServiceTier, turn.ObservedServiceTier)
+		require.Equal(t, rawTurns[i].HasTurnServiceTier, turn.HasTurnServiceTier)
+		require.Equal(t, rawTurns[i].BillingServiceTier, turn.BillingServiceTier)
+		require.Equal(t, rawTurns[i].HasBillingServiceTier, turn.HasBillingServiceTier)
+	}
+	require.Equal(t, rawTurns, result.TurnUsages)
 }
 
 func TestOpenAIInputProtectionPendingAndPerRequest(t *testing.T) {

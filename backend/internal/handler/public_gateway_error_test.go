@@ -23,6 +23,19 @@ type publicGatewaySettingsRepo struct {
 	reads    int
 }
 
+func TestPublicGatewayWriterDelegatesDeadlinesThroughOpsWriter(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	inner := &deadlineTrackingResponseWriter{ResponseWriter: c.Writer}
+	public := &publicGatewayWriter{ResponseWriter: inner, context: c}
+	ops := acquireOpsCaptureWriter(public)
+	defer releaseOpsCaptureWriter(ops)
+	deadline := time.Now().Add(time.Second)
+	require.NoError(t, http.NewResponseController(ops).SetReadDeadline(deadline))
+	require.Equal(t, deadline, inner.readDeadline)
+	require.NoError(t, http.NewResponseController(ops).SetWriteDeadline(deadline))
+	require.Equal(t, deadline, inner.writeDeadline)
+}
+
 func TestPublicGatewayIngressErrorsCleanProseWithoutRemapping(t *testing.T) {
 	for _, body := range []string{
 		`{"code":"API_KEY_REQUIRED","message":"密钥无效🚨 SixAI XyRelay invalid key"}`,

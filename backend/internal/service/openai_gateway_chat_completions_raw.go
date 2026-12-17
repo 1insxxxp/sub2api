@@ -393,6 +393,7 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		}
 		flushPending = false
 	}
+	streamInterval := anthropicNativeStreamInterval(s.cfg)
 	pendingLines := make([]string, 0, 8)
 	refusalDetector := newOpenAIChatSilentRefusalDetector(requestBodyLen)
 	var terminal openAIRawStreamTerminalState
@@ -497,9 +498,37 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		terminalLines := make([]string, 0, 4)
 		terminalContentLines := make([]string, 0, 1)
 		var payloadErr error
-		scanner := s.newUpstreamSSEScanner(&flushBeforeUpstreamRead{r: resp.Body, flush: flushToClient})
-		for scanner.Scan() {
-			line := scanner.Text()
+		// Only the forwarding goroutine may flush the downstream writer.
+		var upstreamBody io.Reader = &flushBeforeUpstreamRead{r: resp.Body, flush: flushToClient}
+		if streamInterval > 0 {
+			upstreamBody = resp.Body
+		}
+		scanner := s.newUpstreamSSEScanner(upstreamBody)
+		var pump *anthropicNativeLinePump
+		nextLine := func() (string, error) {
+			if scanner.Scan() {
+				return scanner.Text(), nil
+			}
+			if err := scanner.Err(); err != nil {
+				return "", err
+			}
+			return "", io.EOF
+		}
+		if streamInterval > 0 {
+			pump = newAnthropicNativeLinePump(scanner, streamInterval, s.cfg)
+			nextLine = pump.next
+		}
+		for {
+			if pump != nil && len(pump.events) == 0 {
+				flushToClient()
+			}
+			line, readErr := nextLine()
+			if readErr != nil {
+				if !errors.Is(readErr, io.EOF) {
+					scanErr = readErr
+				}
+				break
+			}
 			refusalDetector.ObserveSSELine(line)
 			terminalLine := false
 			if payload, ok := extractOpenAISSEDataLine(line); ok {
@@ -568,8 +597,26 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 				writeLine(line)
 			}
 		}
+		if pump != nil {
+			pump.stop()
+			// A stopped pump may still be blocked in Read after an early exit.
+			_ = resp.Body.Close()
+		}
 		flushToClient()
-		scanErr = scanner.Err()
+		if errors.Is(scanErr, errAnthropicNativeStreamIdle) {
+			if terminal.Terminated() {
+				scanErr = nil
+			} else if !clientDisconnected {
+				logger.L().Warn("openai chat_completions raw: data interval timeout",
+					zap.String("request_id", requestID),
+					zap.String("model", originalModel),
+					zap.Duration("interval", streamInterval),
+				)
+				if s.rateLimitService != nil && c.Request != nil {
+					s.rateLimitService.HandleStreamTimeout(c.Request.Context(), account, originalModel)
+				}
+			}
+		}
 		if scanErr == nil {
 			scanErr = payloadErr
 		}
@@ -654,7 +701,8 @@ func (s *OpenAIGatewayService) streamRawChatCompletions(
 		break
 	}
 
-	if scanErr != nil && !errors.Is(scanErr, context.Canceled) && !errors.Is(scanErr, context.DeadlineExceeded) {
+	if scanErr != nil && !errors.Is(scanErr, context.Canceled) && !errors.Is(scanErr, context.DeadlineExceeded) &&
+		!errors.Is(scanErr, errAnthropicNativeStreamIdle) {
 		logger.L().Warn("openai chat_completions raw: stream read error",
 			zap.Error(scanErr),
 			zap.String("request_id", requestID),

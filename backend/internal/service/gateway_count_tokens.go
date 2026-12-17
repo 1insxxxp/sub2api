@@ -24,11 +24,8 @@ func (s *GatewayService) ForwardCountTokens(ctx context.Context, c *gin.Context,
 	}
 	// Antigravity 账户不支持 count_tokens，返回 404 让客户端 fallback 到本地估算。
 	// 返回 nil 避免 handler 层记录为错误，也不设置 ops 上游错误上下文。
-	// Vertex has no count_tokens builder here; never send its credentials/model
-	// aliases to the public Anthropic endpoint. Clients can estimate locally.
 	// 凭据只能走其他协议的 OAuth 账号同理，且必须在取 token、建请求之前拦下。
 	if account != nil && (account.Platform == PlatformAntigravity ||
-		(account.Platform == PlatformAnthropic && account.Type == AccountTypeServiceAccount) ||
 		!anthropicMessagesCredentialAllowed(account)) {
 		s.countTokensError(c, http.StatusNotFound, "not_found_error", "count_tokens endpoint is not supported for this platform")
 		return nil
@@ -84,6 +81,17 @@ func (s *GatewayService) ForwardCountTokens(ctx context.Context, c *gin.Context,
 	// Bedrock 不支持 count_tokens 端点
 	if account != nil && account.IsBedrock() {
 		s.countTokensError(c, http.StatusNotFound, "not_found_error", "count_tokens endpoint is not supported for Bedrock")
+		return nil
+	}
+
+	// Anthropic Vertex service_account 账号的 /v1/messages 有专属 Vertex builder，但
+	// count_tokens 没有：继续执行会把 Google access token 当 x-api-key 发往
+	// api.anthropic.com，401 后 HandleUpstreamError 还会永久禁用账号。
+	// 与 Bedrock/Antigravity 同口径提前 404 让客户端回落本地估算；守卫必须放在
+	// validateClaude55Request 之后以保留其既有 400 invalid_request_error 契约，并带
+	// PlatformAnthropic 限定，避免提前命中 Gemini service_account 的既有拦截。
+	if account != nil && account.Platform == PlatformAnthropic && account.IsVertexServiceAccount() {
+		s.countTokensError(c, http.StatusNotFound, "not_found_error", "count_tokens endpoint is not supported for this platform")
 		return nil
 	}
 
