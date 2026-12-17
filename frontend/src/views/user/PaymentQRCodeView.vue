@@ -42,6 +42,7 @@ import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { useAppStore } from '@/stores'
 import { isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
+import { PAYMENT_RECOVERY_GRACE_PERIOD_MS } from '@/components/payment/paymentFlow'
 import QRCode from 'qrcode'
 import alipayIcon from '@/assets/icons/alipay.svg'
 import wxpayIcon from '@/assets/icons/wxpay.svg'
@@ -61,8 +62,10 @@ const expired = ref(false)
 const cancelling = ref(false)
 const paymentType = ref('')
 
-let pollTimer: ReturnType<typeof setInterval> | null = null
+let pollTimer: ReturnType<typeof setTimeout> | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
+let expiresAtMs = 0
+let pollingActive = false
 
 const countdownDisplay = computed(() => {
   const m = Math.floor(remainingSeconds.value / 60)
@@ -134,25 +137,45 @@ async function renderQR() {
 
 let pollInFlight = false
 async function pollStatus() {
-  if (!orderId.value) return
+  if (!orderId.value || !pollingActive) return
   // 防重入：接口响应慢于 3 秒轮询间隔时避免并发重叠请求与重复跳转。
   if (pollInFlight) return
   pollInFlight = true
   try {
     const order = await paymentStore.pollOrderStatus(orderId.value)
     if (!order) return
-    // 定时器已被 cleanup 清除时不再执行终态跳转（响应可能在 cleanup 后才回来）。
-    if (!pollTimer) return
+    if (!pollingActive) return
     if (order.status === 'COMPLETED' || order.status === 'PAID') {
+      expired.value = false
       cleanup()
       router.push({ path: '/payment/result', query: { order_id: String(orderId.value), status: 'success' } })
-    } else if (order.status === 'EXPIRED' || order.status === 'CANCELLED' || order.status === 'FAILED') {
+      return
+    }
+    if (order.status === 'EXPIRED') {
+      expired.value = true
+    } else if (order.status === 'CANCELLED' || order.status === 'FAILED') {
       cleanup()
       expired.value = true
+      return
     }
   } finally {
     pollInFlight = false
+    schedulePoll()
   }
+}
+
+function schedulePoll() {
+  if (!pollingActive || pollTimer) return
+  if (Date.now() > expiresAtMs + PAYMENT_RECOVERY_GRACE_PERIOD_MS) {
+    cleanup()
+    expired.value = true
+    return
+  }
+  const delay = Date.now() >= expiresAtMs ? 10_000 : 3_000
+  pollTimer = setTimeout(() => {
+    pollTimer = null
+    void pollStatus()
+  }, delay)
 }
 
 function startCountdown(seconds: number) {
@@ -166,7 +189,10 @@ function startCountdown(seconds: number) {
     remainingSeconds.value = Math.max(0, Math.floor((deadline - Date.now()) / 1000))
     if (remainingSeconds.value <= 0) {
       expired.value = true
-      cleanup()
+      if (countdownTimer) {
+        clearInterval(countdownTimer)
+        countdownTimer = null
+      }
     }
   }, 1000)
 }
@@ -186,6 +212,7 @@ async function handleCancel() {
 }
 
 function cleanup() {
+  pollingActive = false
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
   if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null }
 }
@@ -204,10 +231,15 @@ onMounted(() => {
   if (expiresAtStr) {
     const expiresAt = new Date(expiresAtStr)
     const now = new Date()
-    seconds = Math.floor((expiresAt.getTime() - now.getTime()) / 1000)
+    if (Number.isFinite(expiresAt.getTime())) {
+      expiresAtMs = expiresAt.getTime()
+      seconds = Math.floor((expiresAtMs - now.getTime()) / 1000)
+    }
   }
+  if (!expiresAtMs) expiresAtMs = Date.now() + seconds * 1000
   startCountdown(seconds)
-  pollTimer = setInterval(pollStatus, 3000)
+  pollingActive = orderId.value > 0
+  schedulePoll()
   renderQR()
 })
 

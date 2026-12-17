@@ -108,6 +108,7 @@ import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import {
   clearPaymentRecoverySnapshot,
   getPaymentRecoveryStorageKey,
+  PAYMENT_RECOVERY_GRACE_PERIOD_MS,
   readPaymentRecoverySnapshot,
 } from '@/components/payment/paymentFlow'
 import { usePaymentStore } from '@/stores/payment'
@@ -142,11 +143,13 @@ const returnInfo = ref<ReturnInfo | null>(null)
 const SUCCESS_STATUSES = new Set(['COMPLETED', 'PAID', 'RECHARGING'])
 const PENDING_STATUSES = new Set(['PENDING', 'CREATED', 'WAITING', 'PROCESSING'])
 const STATUS_REFRESH_INTERVAL_MS = 2000
-const STATUS_REFRESH_MAX_ATTEMPTS = 15
+const STATUS_REFRESH_SLOW_INTERVAL_MS = 10_000
+const STATUS_REFRESH_FAST_ATTEMPTS = 15
 
 let statusRefreshTimer: ReturnType<typeof setTimeout> | null = null
 let userBalanceRefreshStarted = false
 const refreshAttempts = ref(0)
+const recoveryDeadlineMs = ref(0)
 
 /** 充值金额 = pay_amount / (1 + fee_rate/100)，fee_rate=0 时等于 pay_amount */
 const baseAmount = computed(() => {
@@ -201,6 +204,12 @@ function formatGatewayAmount(value: number): string {
 
 function setResolvedOrder(nextOrder: ResolvedOrder | null): void {
   order.value = nextOrder
+  if (nextOrder?.expires_at) {
+    const expiresAt = Date.parse(nextOrder.expires_at)
+    if (Number.isFinite(expiresAt)) {
+      recoveryDeadlineMs.value = expiresAt + PAYMENT_RECOVERY_GRACE_PERIOD_MS
+    }
+  }
   if (nextOrder && 'currency' in nextOrder && nextOrder.currency) {
     currency.value = normalizePaymentCurrency(nextOrder.currency)
   }
@@ -255,6 +264,12 @@ function isPendingStatus(status: string | null | undefined): boolean {
   return PENDING_STATUSES.has(normalizeOrderStatus(status))
 }
 
+function isRecoverableStatus(status: string | null | undefined): boolean {
+  const normalized = normalizeOrderStatus(status)
+  return isPendingStatus(normalized)
+    || (normalized === 'EXPIRED' && Date.now() <= recoveryDeadlineMs.value)
+}
+
 function readRouteQueryString(key: string): string {
   const value = route.query[key]
   if (Array.isArray(value)) {
@@ -284,6 +299,7 @@ function restoreRecoverySnapshot(context: {
   if (context.resumeToken) {
     return readPaymentRecoverySnapshot(rawSnapshot, {
       resumeToken: context.resumeToken,
+      allowExpiredRecovery: true,
     })
   }
 
@@ -291,7 +307,7 @@ function restoreRecoverySnapshot(context: {
     return null
   }
 
-  const restored = readPaymentRecoverySnapshot(rawSnapshot)
+  const restored = readPaymentRecoverySnapshot(rawSnapshot, { allowExpiredRecovery: true })
   if (!restored) {
     return null
   }
@@ -345,17 +361,24 @@ function clearRecoverySnapshot(): void {
 
 function clearRecoverySnapshotForTerminalStatus(status: string | null | undefined): void {
   if (!status) return
-  if (!isPendingStatus(status)) {
+  const normalized = normalizeOrderStatus(status)
+  if (!isPendingStatus(normalized) && !(normalized === 'EXPIRED' && Date.now() <= recoveryDeadlineMs.value)) {
     clearRecoverySnapshot()
   }
 }
 
 function scheduleStatusRefresh(refreshOrder: (() => Promise<ResolvedOrder | null>) | null): void {
   clearStatusRefreshTimer()
-  if (!refreshOrder || !isPending.value || refreshAttempts.value >= STATUS_REFRESH_MAX_ATTEMPTS) {
+  if (!refreshOrder || !isRecoverableStatus(order.value?.status)) {
+    if (normalizeOrderStatus(order.value?.status) === 'EXPIRED') {
+      clearRecoverySnapshot()
+    }
     return
   }
 
+  const delay = refreshAttempts.value < STATUS_REFRESH_FAST_ATTEMPTS
+    ? STATUS_REFRESH_INTERVAL_MS
+    : STATUS_REFRESH_SLOW_INTERVAL_MS
   statusRefreshTimer = setTimeout(async () => {
     refreshAttempts.value += 1
     const refreshedOrder = await refreshOrder()
@@ -364,10 +387,10 @@ function scheduleStatusRefresh(refreshOrder: (() => Promise<ResolvedOrder | null
       clearRecoverySnapshotForTerminalStatus(refreshedOrder.status)
     }
 
-    if (isPendingStatus(order.value?.status)) {
+    if (isRecoverableStatus(order.value?.status)) {
       scheduleStatusRefresh(refreshOrder)
     }
-  }, STATUS_REFRESH_INTERVAL_MS)
+  }, delay)
 }
 
 onMounted(async () => {
@@ -384,6 +407,10 @@ onMounted(async () => {
   })
   if (restored?.orderId) {
     orderId = restored.orderId
+    const restoredExpiry = Date.parse(restored.expiresAt)
+    if (Number.isFinite(restoredExpiry)) {
+      recoveryDeadlineMs.value = restoredExpiry + PAYMENT_RECOVERY_GRACE_PERIOD_MS
+    }
   }
   if (restored?.currency) {
     currency.value = normalizePaymentCurrency(restored.currency)
@@ -440,7 +467,8 @@ onMounted(async () => {
   }
 
   const refreshOrder = async (): Promise<ResolvedOrder | null> => {
-    if (resumeToken) {
+    const currentStatus = normalizeOrderStatus(order.value?.status)
+    if (currentStatus === 'EXPIRED' && resumeToken) {
       const resolvedOrder = await resolveOrderFromResumeToken(resumeToken)
       if (resolvedOrder) {
         return resolvedOrder
@@ -449,10 +477,16 @@ onMounted(async () => {
 
     if (orderId) {
       try {
-        return await paymentStore.pollOrderStatus(orderId)
+        const polledOrder = await paymentStore.pollOrderStatus(orderId)
+        if (polledOrder) return polledOrder
       } catch (_err: unknown) {
         // Fall through to legacy public verification when order polling is unavailable.
       }
+    }
+
+    if (resumeToken) {
+      const resolvedOrder = await resolveOrderFromResumeToken(resumeToken)
+      if (resolvedOrder) return resolvedOrder
     }
 
     if (shouldUsePublicOutTradeNo) {
@@ -462,7 +496,7 @@ onMounted(async () => {
     return null
   }
 
-  if (isPendingStatus(order.value?.status)) {
+  if (isRecoverableStatus(order.value?.status)) {
     scheduleStatusRefresh(refreshOrder)
   } else if (order.value) {
     clearRecoverySnapshotForTerminalStatus(order.value.status)

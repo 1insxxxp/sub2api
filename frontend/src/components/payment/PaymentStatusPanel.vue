@@ -67,7 +67,7 @@
           </div>
           <p class="text-lg font-bold text-gray-900 dark:text-white">{{ t('payment.qr.expired') }}</p>
           <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.expiredDesc') }}</p>
-          <button class="btn btn-primary" @click="handleDone">{{ t('common.confirm') }}</button>
+          <button v-if="recoveryWindowClosed" class="btn btn-primary" @click="handleDone">{{ t('common.confirm') }}</button>
         </div>
       </div>
     </template>
@@ -230,6 +230,7 @@ import { useAppStore } from '@/stores'
 import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { getPaymentPopupFeatures, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
+import { PAYMENT_RECOVERY_GRACE_PERIOD_MS } from '@/components/payment/paymentFlow'
 import { currencySymbol, formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
 import type { PaymentOrder } from '@/types/payment'
 import Icon from '@/components/icons/Icon.vue'
@@ -273,6 +274,7 @@ const cancelling = ref(false)
 const paidOrder = ref<PaymentOrder | null>(null)
 const deepLinkState = ref<AlipayDeepLinkState>('idle')
 const deepLinkFallbackVisible = ref(false)
+const recoveryWindowClosed = ref(false)
 const paymentCurrency = computed(() => normalizePaymentCurrency(props.currency))
 const creditedAmountSymbol = currencySymbol('USD')
 const localeCode = computed(() => {
@@ -289,12 +291,16 @@ const outcome = ref<PaymentOutcome | null>(null)
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
+let expiresAtMs = 0
 let verifyAttempts = 0
 let lastVerifyAt = 0
 let alipayLauncher: AlipayDeepLinkLauncher | null = null
+let settledEmitted = false
 
 const VERIFY_RETRY_INTERVAL_MS = 15000
 const VERIFY_RETRY_MAX_ATTEMPTS = 6
+const PAYMENT_STATUS_POLL_INTERVAL_MS = 3000
+const EXPIRED_PAYMENT_STATUS_POLL_INTERVAL_MS = 10000
 
 const isAlipay = computed(() => isBuiltInAlipayMethod(props.paymentType))
 const isWxpay = computed(() => isBuiltInWxpayMethod(props.paymentType))
@@ -358,9 +364,43 @@ function reopenPopup() {
 }
 
 function setOutcome(next: PaymentOutcome) {
-  if (outcome.value === next) return
   outcome.value = next
-  emit('settled', next)
+  if (!settledEmitted) {
+    settledEmitted = true
+    emit('settled', next)
+  }
+}
+
+function startPolling(intervalMs: number) {
+  if (pollTimer) clearInterval(pollTimer)
+  pollTimer = setInterval(pollStatus, intervalMs)
+}
+
+function finishExpiredOrder() {
+  if (recoveryWindowClosed.value) return
+  recoveryWindowClosed.value = true
+  cleanup()
+  outcome.value = 'expired'
+  if (!settledEmitted) {
+    settledEmitted = true
+    emit('settled', 'expired')
+  }
+}
+
+function markOrderExpired() {
+  if (outcome.value === 'success' || outcome.value === 'cancelled' || recoveryWindowClosed.value) return
+  outcome.value = 'expired'
+  if (countdownTimer) {
+    clearInterval(countdownTimer)
+    countdownTimer = null
+  }
+
+  if (Date.now() >= expiresAtMs + PAYMENT_RECOVERY_GRACE_PERIOD_MS) {
+    finishExpiredOrder()
+    return
+  }
+
+  startPolling(EXPIRED_PAYMENT_STATUS_POLL_INTERVAL_MS)
 }
 
 async function renderQR() {
@@ -420,7 +460,7 @@ async function tryRecoverPendingOrder(order: PaymentOrder): Promise<PaymentOrder
 
 let pollInFlight = false
 async function pollStatus() {
-  if (!props.orderId || outcome.value) return
+  if (!props.orderId || (outcome.value && outcome.value !== 'expired') || recoveryWindowClosed.value) return
   // 防重入：接口（含 verifyOrder 二次确认）响应慢于 3 秒轮询间隔时避免并发重叠请求。
   if (pollInFlight) return
   pollInFlight = true
@@ -428,11 +468,12 @@ async function pollStatus() {
     let order = await paymentStore.pollOrderStatus(props.orderId)
     if (!order) return
     // 已进入终态则不再处理迟到的响应。
-    if (outcome.value) return
+    if (outcome.value && outcome.value !== 'expired') return
     order = await tryRecoverPendingOrder(order)
-    if (outcome.value) return
+    if (outcome.value && outcome.value !== 'expired') return
     if (isSuccessStatus(order.status)) {
       cleanup()
+      recoveryWindowClosed.value = true
       paidOrder.value = order
       setOutcome('success')
       emit('success')
@@ -440,21 +481,23 @@ async function pollStatus() {
       cleanup()
       setOutcome('cancelled')
     } else if (order.status === 'EXPIRED' || order.status === 'FAILED') {
-      cleanup()
-      setOutcome('expired')
+      markOrderExpired()
     }
   } finally {
     pollInFlight = false
+    if (outcome.value === 'expired' && Date.now() >= expiresAtMs + PAYMENT_RECOVERY_GRACE_PERIOD_MS) {
+      finishExpiredOrder()
+    }
   }
 }
 
 function startCountdown(seconds: number) {
   remainingSeconds.value = Math.max(0, seconds)
   const deadline = Date.now() + remainingSeconds.value * 1000
-  if (remainingSeconds.value <= 0) { setOutcome('expired'); return }
+  if (remainingSeconds.value <= 0) { markOrderExpired(); return }
   countdownTimer = setInterval(() => {
     remainingSeconds.value = Math.max(0, Math.floor((deadline - Date.now()) / 1000))
-    if (remainingSeconds.value <= 0) { setOutcome('expired'); cleanup() }
+    if (remainingSeconds.value <= 0) markOrderExpired()
   }, 1000)
 }
 
@@ -487,10 +530,15 @@ verifyAttempts = 0
 lastVerifyAt = 0
 let seconds = 30 * 60
 if (props.expiresAt) {
-  seconds = Math.floor((new Date(props.expiresAt).getTime() - Date.now()) / 1000)
+  const parsedExpiresAt = Date.parse(props.expiresAt)
+  if (Number.isFinite(parsedExpiresAt)) {
+    expiresAtMs = parsedExpiresAt
+    seconds = Math.floor((expiresAtMs - Date.now()) / 1000)
+  }
 }
+if (!expiresAtMs) expiresAtMs = Date.now() + seconds * 1000
+startPolling(PAYMENT_STATUS_POLL_INTERVAL_MS)
 startCountdown(seconds)
-pollTimer = setInterval(pollStatus, 3000)
 renderQR()
 
 watch([() => qrUrl.value, showQRCode], () => renderQR())

@@ -8,6 +8,7 @@ import type {
 } from '@/types/payment'
 
 export const PAYMENT_RECOVERY_STORAGE_KEY = 'payment.recovery.current'
+export const PAYMENT_RECOVERY_GRACE_PERIOD_MS = 5 * 60 * 1000
 
 export function getPaymentRecoveryStorageKey(userId: number | string | null | undefined): string {
   const normalized = String(userId ?? '').trim()
@@ -281,7 +282,7 @@ export function clearPaymentRecoverySnapshot(
 
 export function readPaymentRecoverySnapshot(
   raw: string | null | undefined,
-  options: { now?: number; resumeToken?: string } = {},
+  options: { now?: number; resumeToken?: string; allowExpiredRecovery?: boolean } = {},
 ): PaymentRecoverySnapshot | null {
   if (!raw) return null
 
@@ -311,7 +312,8 @@ export function readPaymentRecoverySnapshot(
 
     const now = options.now ?? Date.now()
     const expiresAt = Date.parse(parsed.expiresAt)
-    if (Number.isFinite(expiresAt) && expiresAt <= now) {
+    const recoveryDeadline = expiresAt + (options.allowExpiredRecovery ? PAYMENT_RECOVERY_GRACE_PERIOD_MS : 0)
+    if (Number.isFinite(expiresAt) && recoveryDeadline <= now) {
       return null
     }
     if (options.resumeToken && parsed.resumeToken !== options.resumeToken) {

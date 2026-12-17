@@ -1432,7 +1432,7 @@ onMounted(async () => {
           : undefined
       const restored = readPaymentRecoverySnapshot(
         window.localStorage.getItem(getPaymentRecoveryStorageKey(authStore.user?.id)),
-        { resumeToken: routeResumeToken },
+        { resumeToken: routeResumeToken, allowExpiredRecovery: true },
       )
       if (restored) {
         paymentState.value = restored
