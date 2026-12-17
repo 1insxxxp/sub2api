@@ -11,6 +11,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/apikey"
 	"github.com/Wei-Shaw/sub2api/ent/schema/mixins"
 	"github.com/Wei-Shaw/sub2api/ent/usercustomgroup"
+	"github.com/Wei-Shaw/sub2api/ent/usercustomgroupmodel"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/stretchr/testify/require"
 )
@@ -95,6 +96,64 @@ func TestUserCustomGroupRepositoryDeleteAndUnbindAPIKeys(t *testing.T) {
 	unrelatedKey, err := client.APIKey.Get(ctx, unrelatedID)
 	require.NoError(t, err)
 	require.Nil(t, unrelatedKey.CustomGroupID)
+}
+
+func TestUserCustomGroupRepositoryCreateMoreThan500Models(t *testing.T) {
+	ctx := context.Background()
+	client := testEntClient(t)
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+
+	owner, err := client.User.Create().
+		SetEmail("custom-group-many-models-" + suffix + "@test.local").
+		SetPasswordHash("test").
+		Save(ctx)
+	require.NoError(t, err)
+
+	source, err := client.Group.Create().
+		SetName("custom-group-many-models-source-" + suffix).
+		SetPlatform(service.PlatformOpenAI).
+		SetStatus(service.StatusActive).
+		Save(ctx)
+	require.NoError(t, err)
+
+	customGroup := &service.UserCustomGroup{UserID: owner.ID, Name: "many-models-" + suffix, Status: service.StatusActive}
+	models := make([]service.UserCustomGroupModelInput, 501)
+	for i := range models {
+		model := fmt.Sprintf("model-%d", i)
+		models[i] = service.UserCustomGroupModelInput{PublicModel: model, SourceGroupID: source.ID, SourceModel: model}
+	}
+
+	t.Cleanup(func() {
+		if customGroup.ID > 0 {
+			_, _ = integrationDB.ExecContext(ctx, "DELETE FROM user_custom_group_models WHERE custom_group_id = $1", customGroup.ID)
+			_, _ = integrationDB.ExecContext(ctx, "DELETE FROM user_custom_groups WHERE id = $1", customGroup.ID)
+		}
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM users WHERE id = $1", owner.ID)
+		_, _ = integrationDB.ExecContext(ctx, "DELETE FROM groups WHERE id = $1", source.ID)
+	})
+
+	repo := &userCustomGroupRepository{client: client, db: integrationDB}
+	require.NoError(t, repo.Create(ctx, customGroup, models))
+
+	count, err := client.UserCustomGroupModel.Query().Where(usercustomgroupmodel.CustomGroupIDEQ(customGroup.ID)).Count(ctx)
+	require.NoError(t, err)
+	require.Len(t, models, 501)
+	require.Equal(t, 501, count)
+
+	for i := range models {
+		model := fmt.Sprintf("updated-model-%d", i)
+		models[i] = service.UserCustomGroupModelInput{PublicModel: model, SourceGroupID: source.ID, SourceModel: model}
+	}
+	require.NoError(t, repo.Update(ctx, customGroup, &models))
+
+	count, err = client.UserCustomGroupModel.Query().Where(usercustomgroupmodel.CustomGroupIDEQ(customGroup.ID)).Count(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 501, count)
+	updated, err := client.UserCustomGroupModel.Query().
+		Where(usercustomgroupmodel.CustomGroupIDEQ(customGroup.ID), usercustomgroupmodel.PublicModelEQ("updated-model-0")).
+		Only(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "updated-model-0", updated.SourceModel)
 }
 
 func TestUserCustomGroupRepositoryUnlinksSoftDeletedSource(t *testing.T) {
