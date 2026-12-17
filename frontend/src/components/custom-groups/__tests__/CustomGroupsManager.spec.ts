@@ -227,7 +227,7 @@ describe('CustomGroupsManager', () => {
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
   })
 
-  it('blocks saving with a clear message when bulk selection exceeds the model limit', async () => {
+  it('saves all models when bulk selection exceeds the former model limit', async () => {
     apiMocks.list.mockResolvedValue([])
     apiMocks.candidates.mockResolvedValue([
       {
@@ -249,8 +249,9 @@ describe('CustomGroupsManager', () => {
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
-    expect(showError).toHaveBeenCalledWith('一个自定义分组最多选择 500 个模型，请先取消部分模型')
-    expect(apiMocks.create).not.toHaveBeenCalled()
+    expect(apiMocks.create).toHaveBeenCalledTimes(1)
+    expect(apiMocks.create.mock.calls[0][1]).toHaveLength(501)
+    expect(showError).not.toHaveBeenCalled()
   })
 
   it('selects and clears models independently from each source group header', async () => {

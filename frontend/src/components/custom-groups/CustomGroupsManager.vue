@@ -218,7 +218,6 @@ import type { CustomGroupCandidate, UserCustomGroup } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { sourceMappingKey, suggestCallName, validateCallNames } from './modelAliases'
 
-const MAX_CUSTOM_GROUP_MODELS = 500
 const props = withDefaults(defineProps<{ appearance?: 'default' | 'neutral' }>(), { appearance: 'default' })
 const appearance = computed(() => props.appearance)
 const emit = defineEmits<{ (e: 'changed'): void }>()
@@ -382,10 +381,6 @@ const save = async () => {
   }
   if (aliasErrors.value.size > 0) {
     app.showError('请先修正调用名称')
-    return
-  }
-  if (models.length > MAX_CUSTOM_GROUP_MODELS) {
-    app.showError(`一个自定义分组最多选择 ${MAX_CUSTOM_GROUP_MODELS} 个模型，请先取消部分模型`)
     return
   }
   saving.value = true
