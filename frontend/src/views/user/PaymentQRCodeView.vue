@@ -43,6 +43,7 @@ import { extractI18nErrorMessage } from '@/utils/apiError'
 import { useAppStore } from '@/stores'
 import { isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
 import { PAYMENT_RECOVERY_GRACE_PERIOD_MS } from '@/components/payment/paymentFlow'
+import { createPaymentOrderRecovery } from '@/components/payment/paymentOrderRecovery'
 import QRCode from 'qrcode'
 import alipayIcon from '@/assets/icons/alipay.svg'
 import wxpayIcon from '@/assets/icons/wxpay.svg'
@@ -66,6 +67,7 @@ let pollTimer: ReturnType<typeof setTimeout> | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 let expiresAtMs = 0
 let pollingActive = false
+let recoverOrder: ReturnType<typeof createPaymentOrderRecovery>
 
 const countdownDisplay = computed(() => {
   const m = Math.floor(remainingSeconds.value / 60)
@@ -142,10 +144,12 @@ async function pollStatus() {
   if (pollInFlight) return
   pollInFlight = true
   try {
-    const order = await paymentStore.pollOrderStatus(orderId.value)
+    let order = await paymentStore.pollOrderStatus(orderId.value)
     if (!order) return
     if (!pollingActive) return
-    if (order.status === 'COMPLETED' || order.status === 'PAID') {
+    order = await recoverOrder(order)
+    if (!pollingActive) return
+    if (order.status === 'COMPLETED' || order.status === 'PAID' || order.status === 'RECHARGING') {
       expired.value = false
       cleanup()
       router.push({ path: '/payment/result', query: { order_id: String(orderId.value), status: 'success' } })
@@ -166,12 +170,13 @@ async function pollStatus() {
 
 function schedulePoll() {
   if (!pollingActive || pollTimer) return
-  if (Date.now() > expiresAtMs + PAYMENT_RECOVERY_GRACE_PERIOD_MS) {
+  if (Date.now() >= expiresAtMs + PAYMENT_RECOVERY_GRACE_PERIOD_MS) {
     cleanup()
     expired.value = true
     return
   }
-  const delay = Date.now() >= expiresAtMs ? 10_000 : 3_000
+  const normalDelay = Date.now() >= expiresAtMs ? 10_000 : 3_000
+  const delay = Math.min(normalDelay, expiresAtMs + PAYMENT_RECOVERY_GRACE_PERIOD_MS - Date.now())
   pollTimer = setTimeout(() => {
     pollTimer = null
     void pollStatus()
@@ -213,7 +218,7 @@ async function handleCancel() {
 
 function cleanup() {
   pollingActive = false
-  if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+  if (pollTimer) { clearTimeout(pollTimer); pollTimer = null }
   if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null }
 }
 
@@ -237,6 +242,7 @@ onMounted(() => {
     }
   }
   if (!expiresAtMs) expiresAtMs = Date.now() + seconds * 1000
+  recoverOrder = createPaymentOrderRecovery(expiresAtMs)
   startCountdown(seconds)
   pollingActive = orderId.value > 0
   schedulePoll()

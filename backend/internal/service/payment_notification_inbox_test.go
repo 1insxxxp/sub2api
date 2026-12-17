@@ -97,6 +97,145 @@ func notificationInboxCount(t *testing.T, client *dbent.Client) int {
 	return count
 }
 
+func TestPaymentNotificationInboxSlowQueryDoesNotBlockAnotherSameAmountOrder(t *testing.T) {
+	f := newNotificationInboxFixture(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	healthy := createPaymentFulfillmentSubscriptionOrder(t, ctx, f.svc.entClient, OrderStatusPending, time.Now())
+	healthy, err := healthy.Update().SetOrderType(payment.OrderTypeBalance).ClearPlanID().ClearSubscriptionGroupID().ClearSubscriptionDays().
+		ClearPaidAt().SetPaymentTradeNo("").SetProviderKey(payment.TypeEasyPay).SetProviderInstanceID(*f.order.ProviderInstanceID).
+		SetProviderSnapshot(f.order.ProviderSnapshot).Save(ctx)
+	require.NoError(t, err)
+	require.Equal(t, f.order.PayAmount, healthy.PayAmount)
+	blocked := make(chan struct{})
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ref := r.URL.Query().Get("out_trade_no")
+		if ref == f.order.OutTradeNo {
+			close(blocked)
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		assert.Equal(t, healthy.OutTradeNo, ref)
+		_, _ = fmt.Fprintf(w, `{"code":1,"pid":"merchant-1","out_trade_no":%q,"trade_no":"trade-2","money":"80.00","status":1}`, ref)
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+	config := map[string]string{"pid": "merchant-1", "pkey": "test-secret", "apiBase": server.URL,
+		"notifyUrl": "https://example.com/notify", "returnUrl": "https://example.com/return"}
+	f.prov, err = provider.NewEasyPay(*f.order.ProviderInstanceID, config)
+	require.NoError(t, err)
+	f.svc.loadBalancer = &easyPayRefundLoadBalancer{config: config}
+	require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, f.notify))
+	n := *f.notify
+	n.OrderID, n.TradeNo = healthy.OutTradeNo, "trade-2"
+	require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, &n))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = f.svc.ReconcilePaymentNotifications(ctx)
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+	select {
+	case <-blocked:
+	case <-ctx.Done():
+		t.Fatal("first query did not start")
+	}
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		stored, err := f.svc.entClient.PaymentOrder.Get(context.Background(), healthy.ID)
+		require.NoError(c, err)
+		require.Equal(c, OrderStatusCompleted, stored.Status, "a slow earlier receipt must not block a paid order")
+	}, 2*time.Second, 20*time.Millisecond)
+	stored, err := f.svc.entClient.PaymentOrder.Get(ctx, f.order.ID)
+	require.NoError(t, err)
+	require.Equal(t, OrderStatusPending, stored.Status)
+}
+
+func TestPaymentNotificationInboxBoundsConcurrentQueriesAndStopsDispatchAfterCancellation(t *testing.T) {
+	f := newNotificationInboxFixture(t)
+	ctx := context.Background()
+	started := make(chan struct{}, 4)
+	var queries atomic.Int32
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		queries.Add(1)
+		started <- struct{}{}
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) })
+	config := map[string]string{"pid": "merchant-1", "pkey": "test-secret", "apiBase": server.URL,
+		"notifyUrl": "https://example.com/notify", "returnUrl": "https://example.com/return"}
+	var err error
+	f.prov, err = provider.NewEasyPay(*f.order.ProviderInstanceID, config)
+	require.NoError(t, err)
+	f.svc.loadBalancer = &easyPayRefundLoadBalancer{config: config}
+	for i := range 4 {
+		order := f.order
+		if i > 0 {
+			order = createPaymentFulfillmentSubscriptionOrder(t, ctx, f.svc.entClient, OrderStatusPending, time.Now())
+			order, err = order.Update().SetOrderType(payment.OrderTypeBalance).ClearPlanID().ClearSubscriptionGroupID().ClearSubscriptionDays().
+				ClearPaidAt().SetPaymentTradeNo("").SetProviderKey(payment.TypeEasyPay).SetProviderInstanceID(*f.order.ProviderInstanceID).
+				SetProviderSnapshot(f.order.ProviderSnapshot).Save(ctx)
+			require.NoError(t, err)
+		}
+		n := *f.notify
+		n.OrderID, n.TradeNo = order.OutTradeNo, fmt.Sprintf("bounded-trade-%d", i)
+		require.NoError(t, f.svc.QueueEasyPayNotification(ctx, f.prov, &n))
+	}
+	workCtx, cancel := context.WithCancel(ctx)
+	done := make(chan error, 1)
+	go func() {
+		_, err := f.svc.ReconcilePaymentNotifications(workCtx)
+		done <- err
+	}()
+	finished := false
+	t.Cleanup(func() {
+		cancel()
+		if !finished {
+			<-done
+		}
+	})
+	for range 2 {
+		select {
+		case <-started:
+		case <-time.After(2 * time.Second):
+			t.Fatal("expected two concurrent confirmation queries")
+		}
+	}
+	select {
+	case <-started:
+		t.Fatal("confirmation concurrency exceeded two")
+	case <-time.After(100 * time.Millisecond):
+	}
+	cancel()
+	select {
+	case err := <-done:
+		finished = true
+		require.ErrorIs(t, err, context.Canceled)
+	case <-time.After(2 * time.Second):
+		t.Fatal("confirmation workers did not stop after cancellation")
+	}
+	require.EqualValues(t, 2, queries.Load(), "cancellation must not dispatch queued paid queries")
+	require.Equal(t, 4, notificationInboxCount(t, f.svc.entClient), "interrupted receipts must remain durable")
+	var leased int
+	rows, err := f.svc.entClient.QueryContext(ctx, `SELECT count(*) FROM payment_notification_inbox WHERE lease_until IS NOT NULL`)
+	require.NoError(t, err)
+	require.True(t, rows.Next())
+	require.NoError(t, rows.Scan(&leased))
+	require.NoError(t, rows.Close())
+	require.Zero(t, leased, "cancellation must release leases so the receipts can be retried promptly")
+	require.Zero(t, f.credited)
+}
+
 func TestPaymentNotificationInboxRecoversAfterQueryFailureAndRestart(t *testing.T) {
 	for _, status := range []string{OrderStatusPending, OrderStatusExpired, OrderStatusCancelled} {
 		t.Run(status, func(t *testing.T) {
@@ -157,8 +296,8 @@ func TestPaymentNotificationInboxRecoversAfterConfirmationTimeout(t *testing.T) 
 	require.NoError(t, err)
 	require.Equal(t, OrderStatusPending, stored.Status)
 
-	// A cancelled sweep may leave its durable lease in place until it expires.
-	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET lease_until=$1`, time.Now().Add(-time.Minute))
+	// Make the deferred receipt due immediately to simulate a worker restart.
+	_, err = f.svc.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox SET lease_until=$1, next_attempt_at=$2`, time.Now().Add(-time.Minute), time.Now().Add(-time.Minute))
 	require.NoError(t, err)
 	f.blocked.Store(false)
 	restarted := &PaymentService{entClient: f.svc.entClient, registry: f.svc.registry,
