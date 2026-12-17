@@ -280,6 +280,78 @@ describe('PaymentResultView', () => {
     expect(window.localStorage.getItem(PAYMENT_RECOVERY_USER_KEY)).toBe(newOrderStarted ? newerRecoverySnapshot : null)
   })
 
+  it('continues checking beyond the initial 30-second window until the order completes', async () => {
+    vi.useFakeTimers()
+    routeState.query = {
+      resume_token: 'resume-delayed-notification',
+    }
+    window.localStorage.setItem(
+      PAYMENT_RECOVERY_USER_KEY,
+      JSON.stringify(recoverySnapshotFactory('resume-delayed-notification')),
+    )
+    resolveOrderPublicByResumeToken.mockResolvedValueOnce({
+      data: { ...orderFactory('PENDING'), expires_at: '2099-01-01T00:10:00.000Z' },
+    })
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      resolveOrderPublicByResumeToken.mockResolvedValueOnce({
+        data: { ...orderFactory('PENDING'), expires_at: '2099-01-01T00:10:00.000Z' },
+      })
+    }
+    resolveOrderPublicByResumeToken.mockResolvedValueOnce({
+      data: { ...orderFactory('COMPLETED'), expires_at: '2099-01-01T00:10:00.000Z' },
+    })
+
+    const wrapper = mount(PaymentResultView, {
+      global: {
+        stubs: {
+          OrderStatusBadge: true,
+        },
+      },
+    })
+
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(40_000)
+    await flushPromises()
+
+    expect(resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(17)
+    expect(refreshUser).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('payment.result.success')
+  })
+
+  it('keeps observing an expired order during the recovery grace period', async () => {
+    vi.useFakeTimers()
+    routeState.query = {
+      resume_token: 'resume-late-payment',
+    }
+    window.localStorage.setItem(
+      PAYMENT_RECOVERY_USER_KEY,
+      JSON.stringify(recoverySnapshotFactory('resume-late-payment')),
+    )
+    const expiresAt = new Date(Date.now() + 30_000).toISOString()
+    resolveOrderPublicByResumeToken
+      .mockResolvedValueOnce({ data: { ...orderFactory('EXPIRED'), expires_at: expiresAt } })
+      .mockResolvedValueOnce({ data: { ...orderFactory('COMPLETED'), expires_at: expiresAt } })
+
+    const wrapper = mount(PaymentResultView, {
+      global: {
+        stubs: {
+          OrderStatusBadge: true,
+        },
+      },
+    })
+
+    await flushPromises()
+    expect(window.localStorage.getItem(PAYMENT_RECOVERY_USER_KEY)).not.toBeNull()
+
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+
+    expect(resolveOrderPublicByResumeToken).toHaveBeenCalledTimes(2)
+    expect(refreshUser).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('payment.result.success')
+    expect(window.localStorage.getItem(PAYMENT_RECOVERY_USER_KEY)).toBeNull()
+  })
+
   it('keeps the successful result when refreshing the user balance fails', async () => {
     routeState.query = {
       resume_token: 'resume-refresh-failure',
