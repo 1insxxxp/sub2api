@@ -136,7 +136,7 @@ func TestCategoryDefaultClosingAllSourcesKeepsTheEntryAndKey(t *testing.T) {
 	require.Equal(t, f.entryID, boundGroup)
 }
 
-func TestCategoryDefaultUnlinkRollsBackAndKeepsTransientlyLimitedAccounts(t *testing.T) {
+func TestCategoryDefaultUnlinkRollsBackAndPreservesPausedSourceAssociations(t *testing.T) {
 	f := newCategoryDefaultUnlinkFixture(t)
 	ctx := context.Background()
 	tx, err := integrationDB.BeginTx(ctx, nil)
@@ -149,12 +149,12 @@ func TestCategoryDefaultUnlinkRollsBackAndKeepsTransientlyLimitedAccounts(t *tes
 	require.NoError(t, err)
 	config := f.config(t)
 	require.Equal(t, f.sources, config.SourceGroupIDs, "account scheduling state must not remove a group association")
-	require.Equal(t, 2, config.ModelsCount, "paused accounts must retain their configured model declarations")
+	require.Equal(t, 1, config.ModelsCount, "manually paused accounts must not expose their models")
 	require.Empty(t, config.UnavailableSources)
 
 	candidates, err := f.svc.Candidates(ctx, "gemini")
 	require.NoError(t, err)
-	for _, sourceID := range f.sources {
+	for sourceIndex, sourceID := range f.sources {
 		var candidate *service.CategoryDefaultSourceCandidate
 		for i := range candidates {
 			if candidates[i].Group.ID == sourceID {
@@ -164,22 +164,32 @@ func TestCategoryDefaultUnlinkRollsBackAndKeepsTransientlyLimitedAccounts(t *tes
 		}
 		require.NotNil(t, candidate)
 		require.Empty(t, candidate.InvalidReason)
-		require.Equal(t, 1, candidate.ModelsCount)
+		expectedModels := 1
+		if sourceIndex == 0 {
+			expectedModels = 0
+		}
+		require.Equal(t, expectedModels, candidate.ModelsCount)
 	}
 
 	preview, err := f.svc.Preview(ctx, "gemini", f.sources)
 	require.NoError(t, err)
-	require.Equal(t, 2, preview.ModelsCount)
+	require.Equal(t, 1, preview.ModelsCount)
 	require.Empty(t, preview.Added)
 	require.Empty(t, preview.Modified)
 	require.Empty(t, preview.Removed)
-	require.Len(t, preview.Unchanged, 2)
+	require.Len(t, preview.Unchanged, 1)
 	updated, err := f.svc.Apply(ctx, "gemini", service.CategoryDefaultGroupApplyRequest{SourceGroupIDs: f.sources, ExpectedRevision: preview.Revision, PreviewHash: preview.PreviewHash})
 	require.NoError(t, err)
-	require.Equal(t, 2, updated.ModelsCount)
+	require.Equal(t, 1, updated.ModelsCount)
 	var schedulable bool
 	require.NoError(t, integrationDB.QueryRowContext(ctx, `SELECT schedulable FROM accounts WHERE id=$1`, f.accounts[0]).Scan(&schedulable))
 	require.False(t, schedulable, "publishing must preserve the account scheduling state")
+	_, err = integrationDB.ExecContext(ctx, `UPDATE accounts SET schedulable=TRUE, rate_limit_reset_at=NOW()+INTERVAL '1 hour' WHERE id=$1`, f.accounts[0])
+	require.NoError(t, err)
+	restored := f.config(t)
+	require.Equal(t, f.sources, restored.SourceGroupIDs)
+	require.Equal(t, 2, restored.ModelsCount, "reenabling scheduling must restore models even during a temporary rate limit")
+	require.Empty(t, restored.UnavailableSources)
 }
 
 func TestCategoryDefaultUnlinkMigrationRepairsLegacyClosedLinksOnce(t *testing.T) {
