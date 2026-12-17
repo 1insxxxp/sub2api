@@ -442,7 +442,7 @@
               <span>{{ column.label }}</span>
               <button
                 type="button"
-                class="inline-flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-primary-600 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-dark-700 dark:hover:text-primary-300"
+                class="inline-flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-[var(--workspace-hover)] hover:text-primary-600 disabled:opacity-50 dark:text-gray-400 dark:hover:text-primary-300"
                 :title="t('admin.accounts.upstreamBalance.refresh')"
                 :aria-label="t('admin.accounts.upstreamBalance.refresh')"
                 :disabled="upstreamBalanceRefreshing || accounts.length === 0"
@@ -468,7 +468,7 @@
                 <button
                   v-if="canRefreshUpstreamBalance(row)"
                   type="button"
-                  class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-primary-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-dark-700 dark:hover:text-primary-300 lg:h-6 lg:w-6"
+                  class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-gray-500 hover:bg-[var(--workspace-hover)] hover:text-primary-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 disabled:opacity-50 dark:text-gray-400 dark:hover:text-primary-300 lg:h-6 lg:w-6"
                   :title="t('admin.accounts.upstreamBalance.refresh')"
                   :aria-label="t('admin.accounts.upstreamBalance.refreshAccount', { name: row.name })"
                   :aria-busy="upstreamBalanceRowRequests.has(row.id)"
