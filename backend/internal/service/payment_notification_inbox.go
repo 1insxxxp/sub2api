@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"sync"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -17,6 +18,7 @@ import (
 const (
 	paymentNotificationLease       = 2 * time.Minute
 	paymentNotificationWorkTimeout = 30 * time.Second
+	paymentNotificationConcurrency = 2
 )
 
 // Only verified, normalized receipt fields cross the durable boundary.
@@ -150,42 +152,66 @@ func (s *PaymentService) ReconcilePaymentNotifications(ctx context.Context) (int
 	if err != nil {
 		return 0, err
 	}
+	// Limit upstream traffic while allowing a healthy receipt past a slow query.
+	queue := make(chan job, len(jobs))
+	for _, j := range jobs {
+		queue <- j
+	}
+	close(queue)
+	type receiptResult struct {
+		completed int
+		err       error
+	}
+	results := make(chan receiptResult, len(jobs))
+	var workers sync.WaitGroup
+	for range min(paymentNotificationConcurrency, len(jobs)) {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for j := range queue {
+				if ctx.Err() != nil {
+					return
+				}
+				count, err := s.reconcilePaymentNotificationReceipt(ctx, j.orderID, j.tradeNo)
+				results <- receiptResult{completed: count, err: err}
+			}
+		}()
+	}
+	workers.Wait()
+	close(results)
 	completed := 0
 	var failures error
-	for _, j := range jobs {
-		if ctx.Err() != nil {
-			return completed, errors.Join(failures, ctx.Err())
-		}
-		token, err := claimPaymentNotification(ctx, s.entClient, j.orderID, j.tradeNo)
-		if err != nil {
-			return completed, errors.Join(failures, err)
-		}
-		if token == "" {
-			continue
-		}
-		workCtx, cancel := context.WithTimeout(ctx, paymentNotificationWorkTimeout)
-		err = s.processPaymentNotification(workCtx, j.orderID, j.tradeNo, token)
-		cancel()
-		if err != nil {
-			failures = errors.Join(failures, fmt.Errorf("order %d: %w", j.orderID, err))
-			// Keep the error category only. Provider errors can include sensitive URLs.
-			_, retryErr := s.entClient.ExecContext(ctx, `UPDATE payment_notification_inbox
-                SET lease_until=NULL, lease_token='', last_error='confirmation_or_fulfillment_failed',
-                    next_attempt_at=$1 WHERE order_id=$2 AND trade_no=$3 AND lease_token=$4`,
-				time.Now().UTC().Add(time.Minute), j.orderID, j.tradeNo, token)
-			failures = errors.Join(failures, retryErr)
-			continue
-		}
-		result, err := s.entClient.ExecContext(ctx, `DELETE FROM payment_notification_inbox WHERE order_id=$1 AND trade_no=$2 AND lease_token=$3`, j.orderID, j.tradeNo, token)
-		if err != nil {
-			failures = errors.Join(failures, err)
-			continue
-		}
-		count, err := result.RowsAffected()
-		failures = errors.Join(failures, err)
-		completed += int(count)
+	for result := range results {
+		completed += result.completed
+		failures = errors.Join(failures, result.err)
 	}
-	return completed, failures
+	return completed, errors.Join(failures, ctx.Err())
+}
+
+func (s *PaymentService) reconcilePaymentNotificationReceipt(ctx context.Context, orderID int64, tradeNo string) (int, error) {
+	token, err := claimPaymentNotification(ctx, s.entClient, orderID, tradeNo)
+	if err != nil || token == "" {
+		return 0, err
+	}
+	workCtx, cancel := context.WithTimeout(ctx, paymentNotificationWorkTimeout)
+	err = s.processPaymentNotification(workCtx, orderID, tradeNo, token)
+	cancel()
+	if err != nil {
+		// Keep the error category only. Provider errors can include sensitive URLs.
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cleanupCancel()
+		_, retryErr := s.entClient.ExecContext(cleanupCtx, `UPDATE payment_notification_inbox
+            SET lease_until=NULL, lease_token='', last_error='confirmation_or_fulfillment_failed',
+                next_attempt_at=$1 WHERE order_id=$2 AND trade_no=$3 AND lease_token=$4`,
+			time.Now().UTC().Add(time.Minute), orderID, tradeNo, token)
+		return 0, errors.Join(fmt.Errorf("order %d: %w", orderID, err), retryErr)
+	}
+	result, err := s.entClient.ExecContext(ctx, `DELETE FROM payment_notification_inbox WHERE order_id=$1 AND trade_no=$2 AND lease_token=$3`, orderID, tradeNo, token)
+	if err != nil {
+		return 0, err
+	}
+	count, err := result.RowsAffected()
+	return int(count), err
 }
 
 func (s *PaymentService) processPaymentNotification(ctx context.Context, orderID int64, tradeNo, token string) error {

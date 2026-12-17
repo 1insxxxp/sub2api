@@ -287,6 +287,77 @@ describe('PaymentStatusPanel', () => {
     wrapper.unmount()
   })
 
+  it('continues active confirmation after the first six attempts', async () => {
+    pollOrderStatus.mockResolvedValue(orderFactory('PENDING'))
+    verifyOrder.mockResolvedValue({ data: orderFactory('PENDING') })
+    const wrapper = mount(PaymentStatusPanel, {
+      props: {
+        orderId: 42, qrCode: '', paymentType: 'wxpay',
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      },
+      global: { stubs: { Icon: true } },
+    })
+    await vi.advanceTimersByTimeAsync(100_000)
+    expect(verifyOrder).toHaveBeenCalledTimes(6)
+    verifyOrder.mockResolvedValue({ data: orderFactory('COMPLETED') })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(verifyOrder).toHaveBeenCalledTimes(7)
+    expect(wrapper.emitted('success')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('actively verifies expired orders within the recovery window', async () => {
+    pollOrderStatus.mockResolvedValue(orderFactory('EXPIRED'))
+    verifyOrder.mockResolvedValue({ data: orderFactory('COMPLETED') })
+    const wrapper = mount(PaymentStatusPanel, {
+      props: {
+        orderId: 42, qrCode: '', paymentType: 'alipay',
+        expiresAt: new Date(Date.now() - 1000).toISOString(),
+      },
+      global: { stubs: { Icon: true } },
+    })
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(verifyOrder).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('success')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('ignores a successful verification returned after the panel is unmounted', async () => {
+    pollOrderStatus.mockResolvedValue(orderFactory('PENDING'))
+    let resolveVerify!: (value: unknown) => void
+    verifyOrder.mockImplementation(() => new Promise(resolve => { resolveVerify = resolve }))
+    const wrapper = mount(PaymentStatusPanel, {
+      props: { orderId: 42, qrCode: '', paymentType: 'alipay', expiresAt: '2099-01-01T12:30:00Z' },
+      global: { stubs: { Icon: true } },
+    })
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(verifyOrder).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+    resolveVerify({ data: orderFactory('COMPLETED') })
+    await flushPromises()
+    expect(wrapper.emitted('success')).toBeUndefined()
+  })
+
+  it('does not emit expired after an in-flight verification outlives the unmounted panel', async () => {
+    pollOrderStatus.mockResolvedValue(orderFactory('EXPIRED'))
+    let resolveVerify!: (value: unknown) => void
+    verifyOrder.mockImplementation(() => new Promise(resolve => { resolveVerify = resolve }))
+    const wrapper = mount(PaymentStatusPanel, {
+      props: {
+        orderId: 42, qrCode: '', paymentType: 'wxpay',
+        expiresAt: new Date(Date.now() - 1000).toISOString(),
+      },
+      global: { stubs: { Icon: true } },
+    })
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(verifyOrder).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    resolveVerify({ data: orderFactory('EXPIRED') })
+    await flushPromises()
+    expect(wrapper.emitted('settled')).toBeUndefined()
+  })
+
   it('keeps the QR fallback hidden until the Alipay app launch times out', async () => {
     const originalLocation = window.location
     const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden')

@@ -5,6 +5,7 @@ const routeState = vi.hoisted(() => ({ query: {} as Record<string, unknown> }))
 const routerPush = vi.hoisted(() => vi.fn())
 const pollOrderStatus = vi.hoisted(() => vi.fn())
 const cancelOrder = vi.hoisted(() => vi.fn())
+const verifyOrder = vi.hoisted(() => vi.fn())
 const showError = vi.hoisted(() => vi.fn())
 
 vi.mock('vue-router', async () => {
@@ -29,7 +30,7 @@ vi.mock('@/stores/payment', () => ({
 }))
 
 vi.mock('@/api/payment', () => ({
-  paymentAPI: { cancelOrder },
+  paymentAPI: { cancelOrder, verifyOrder },
 }))
 
 vi.mock('@/stores', () => ({
@@ -45,6 +46,7 @@ describe('PaymentQRCodeView', () => {
     routerPush.mockReset()
     pollOrderStatus.mockReset()
     cancelOrder.mockReset()
+    verifyOrder.mockReset()
     showError.mockReset()
   })
 
@@ -79,5 +81,38 @@ describe('PaymentQRCodeView', () => {
       query: { order_id: '42', status: 'success' },
     })
     expect(wrapper.text()).not.toContain('payment.qr.expired')
+    wrapper.unmount()
+  })
+
+  it.each(['PENDING', 'EXPIRED'])('actively confirms a %s order when the callback is delayed', async (status) => {
+    routeState.query = {
+      order_id: '42',
+      payment_type: 'wxpay',
+      expires_at: new Date(Date.now() + (status === 'EXPIRED' ? -1000 : 60_000)).toISOString(),
+    }
+    pollOrderStatus.mockResolvedValue({ id: 42, status, payment_type: 'wxpay', out_trade_no: 'sub2_qr_42' })
+    verifyOrder.mockResolvedValue({ data: { id: 42, status: 'COMPLETED' } })
+    const wrapper = mount(PaymentQRCodeView, {
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } },
+    })
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+    expect(verifyOrder).toHaveBeenCalledWith('sub2_qr_42')
+    expect(routerPush).toHaveBeenCalledWith({
+      path: '/payment/result', query: { order_id: '42', status: 'success' },
+    })
+    wrapper.unmount()
+  })
+
+  it('redirects RECHARGING orders and stops polling', async () => {
+    routeState.query = { order_id: '42' }
+    pollOrderStatus.mockResolvedValue({ id: 42, status: 'RECHARGING' })
+    const wrapper = mount(PaymentQRCodeView, {
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } },
+    })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(routerPush).toHaveBeenCalledTimes(1)
+    expect(pollOrderStatus).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 })

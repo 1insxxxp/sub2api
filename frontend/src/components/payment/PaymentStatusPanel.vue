@@ -231,6 +231,7 @@ import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { getPaymentPopupFeatures, isBuiltInAlipayMethod, isBuiltInWxpayMethod } from '@/components/payment/providerConfig'
 import { PAYMENT_RECOVERY_GRACE_PERIOD_MS } from '@/components/payment/paymentFlow'
+import { createPaymentOrderRecovery } from '@/components/payment/paymentOrderRecovery'
 import { currencySymbol, formatPaymentAmount, normalizePaymentCurrency } from '@/components/payment/currency'
 import type { PaymentOrder } from '@/types/payment'
 import Icon from '@/components/icons/Icon.vue'
@@ -292,13 +293,10 @@ const outcome = ref<PaymentOutcome | null>(null)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 let expiresAtMs = 0
-let verifyAttempts = 0
-let lastVerifyAt = 0
+let active = true
 let alipayLauncher: AlipayDeepLinkLauncher | null = null
 let settledEmitted = false
 
-const VERIFY_RETRY_INTERVAL_MS = 15000
-const VERIFY_RETRY_MAX_ATTEMPTS = 6
 const PAYMENT_STATUS_POLL_INTERVAL_MS = 3000
 const EXPIRED_PAYMENT_STATUS_POLL_INTERVAL_MS = 10000
 
@@ -437,30 +435,9 @@ function saveQRCode() {
   link.remove()
 }
 
-async function tryRecoverPendingOrder(order: PaymentOrder): Promise<PaymentOrder> {
-  if (!isWxpay.value && !isAlipay.value) return order
-  const outTradeNo = String(order.out_trade_no || '').trim()
-  if (!outTradeNo) return order
-  const normalizedStatus = String(order.status || '').trim().toUpperCase()
-  if (normalizedStatus !== 'PENDING') return order
-  const now = Date.now()
-  if (verifyAttempts >= VERIFY_RETRY_MAX_ATTEMPTS || now - lastVerifyAt < VERIFY_RETRY_INTERVAL_MS) {
-    return order
-  }
-
-  lastVerifyAt = now
-  verifyAttempts += 1
-  try {
-    const result = await paymentAPI.verifyOrder(outTradeNo)
-    return result.data ?? order
-  } catch {
-    return order
-  }
-}
-
 let pollInFlight = false
 async function pollStatus() {
-  if (!props.orderId || (outcome.value && outcome.value !== 'expired') || recoveryWindowClosed.value) return
+  if (!active || !props.orderId || (outcome.value && outcome.value !== 'expired') || recoveryWindowClosed.value) return
   // 防重入：接口（含 verifyOrder 二次确认）响应慢于 3 秒轮询间隔时避免并发重叠请求。
   if (pollInFlight) return
   pollInFlight = true
@@ -468,9 +445,9 @@ async function pollStatus() {
     let order = await paymentStore.pollOrderStatus(props.orderId)
     if (!order) return
     // 已进入终态则不再处理迟到的响应。
-    if (outcome.value && outcome.value !== 'expired') return
-    order = await tryRecoverPendingOrder(order)
-    if (outcome.value && outcome.value !== 'expired') return
+    if (!active || recoveryWindowClosed.value || (outcome.value && outcome.value !== 'expired')) return
+    order = await recoverOrder(order)
+    if (!active || recoveryWindowClosed.value || (outcome.value && outcome.value !== 'expired')) return
     if (isSuccessStatus(order.status)) {
       cleanup()
       recoveryWindowClosed.value = true
@@ -485,7 +462,7 @@ async function pollStatus() {
     }
   } finally {
     pollInFlight = false
-    if (outcome.value === 'expired' && Date.now() >= expiresAtMs + PAYMENT_RECOVERY_GRACE_PERIOD_MS) {
+    if (active && outcome.value === 'expired' && Date.now() >= expiresAtMs + PAYMENT_RECOVERY_GRACE_PERIOD_MS) {
       finishExpiredOrder()
     }
   }
@@ -518,6 +495,7 @@ async function handleCancel() {
 function handleDone() { cleanup(); emit('done') }
 
 function cleanup() {
+  active = false
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
   if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null }
   alipayLauncher?.dispose()
@@ -526,8 +504,6 @@ function cleanup() {
 
 // Initialize on mount
 qrUrl.value = props.qrCode
-verifyAttempts = 0
-lastVerifyAt = 0
 let seconds = 30 * 60
 if (props.expiresAt) {
   const parsedExpiresAt = Date.parse(props.expiresAt)
@@ -537,6 +513,7 @@ if (props.expiresAt) {
   }
 }
 if (!expiresAtMs) expiresAtMs = Date.now() + seconds * 1000
+const recoverOrder = createPaymentOrderRecovery(expiresAtMs)
 startPolling(PAYMENT_STATUS_POLL_INTERVAL_MS)
 startCountdown(seconds)
 renderQR()

@@ -52,12 +52,18 @@ describe.each(['dialog', 'panel', 'page'] as const)('payment countdown: %s', (ki
     expect(wrapper.text()).toContain('00:54')
   })
 
-  it('expires and stops polling on the first overdue tick', async () => {
+  it('expires on the first overdue tick and bounds any recovery polling', async () => {
     const wrapper = await open(kind)
     vi.setSystemTime(Date.now() + 121_000)
     await vi.advanceTimersByTimeAsync(1000)
     expect(wrapper.text()).toContain('payment.qr.expired')
-    expect(vi.getTimerCount()).toBe(0)
+    if (kind === 'dialog') {
+      expect(vi.getTimerCount()).toBe(0)
+    } else {
+      expect(vi.getTimerCount()).toBe(1)
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(vi.getTimerCount()).toBe(0)
+    }
   })
 
   it('still counts down normally', async () => {

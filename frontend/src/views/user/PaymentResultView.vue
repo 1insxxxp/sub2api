@@ -353,32 +353,29 @@ function clearStatusRefreshTimer(): void {
 }
 
 function clearRecoverySnapshotForTerminalOrder(nextOrder: ResolvedOrder): void {
-  if (!nextOrder.status || isPendingStatus(nextOrder.status)) return
+  const normalizedStatus = normalizeOrderStatus(nextOrder.status)
+  if (
+    !normalizedStatus
+    || isPendingStatus(normalizedStatus)
+    || (normalizedStatus === 'EXPIRED' && Date.now() <= recoveryDeadlineMs.value)
+  ) return
   const storageKey = getPaymentRecoveryStorageKey(authStore.user?.id)
   if (typeof window === 'undefined' || !storageKey) return
   const snapshot = readPaymentRecoverySnapshot(window.localStorage.getItem(storageKey))
   if (!snapshot) return
 
-<<<<<<< HEAD
   const sameOrderId = hasOrderId(nextOrder) && nextOrder.id === snapshot.orderId
   const sameOrderNumber = snapshot.outTradeNo && nextOrder.out_trade_no === snapshot.outTradeNo
   if (sameOrderId || sameOrderNumber) {
     clearPaymentRecoverySnapshot(window.localStorage, storageKey)
-=======
-function clearRecoverySnapshotForTerminalStatus(status: string | null | undefined): void {
-  if (!status) return
-  const normalized = normalizeOrderStatus(status)
-  if (!isPendingStatus(normalized) && !(normalized === 'EXPIRED' && Date.now() <= recoveryDeadlineMs.value)) {
-    clearRecoverySnapshot()
->>>>>>> 1bc4619b639 (fix(payment): keep polling delayed confirmations)
   }
 }
 
 function scheduleStatusRefresh(refreshOrder: (() => Promise<ResolvedOrder | null>) | null): void {
   clearStatusRefreshTimer()
   if (!refreshOrder || !isRecoverableStatus(order.value?.status)) {
-    if (normalizeOrderStatus(order.value?.status) === 'EXPIRED') {
-      clearRecoverySnapshot()
+    if (order.value && normalizeOrderStatus(order.value.status) === 'EXPIRED') {
+      clearRecoverySnapshotForTerminalOrder(order.value)
     }
     return
   }
@@ -397,6 +394,8 @@ function scheduleStatusRefresh(refreshOrder: (() => Promise<ResolvedOrder | null
 
     if (isRecoverableStatus(order.value?.status)) {
       scheduleStatusRefresh(refreshOrder)
+    } else if (order.value && normalizeOrderStatus(order.value.status) === 'EXPIRED') {
+      clearRecoverySnapshotForTerminalOrder(order.value)
     }
   }, delay)
 }
@@ -504,13 +503,9 @@ onMounted(async () => {
     return null
   }
 
-<<<<<<< HEAD
   if (unmounted) return
 
-  if (isPendingStatus(order.value?.status)) {
-=======
   if (isRecoverableStatus(order.value?.status)) {
->>>>>>> 1bc4619b639 (fix(payment): keep polling delayed confirmations)
     scheduleStatusRefresh(refreshOrder)
   }
   loading.value = false
