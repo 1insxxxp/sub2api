@@ -41,7 +41,7 @@ func (h *SettingHandler) getPublicLogo(c *gin.Context) {
 	c.Header("ETag", `"`+logo.Digest+`"`)
 	c.Header("X-Content-Type-Options", "nosniff")
 	if logo.ContentType == "image/svg+xml" {
-		c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+		c.Header("Content-Security-Policy", "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; sandbox")
 	}
 	http.ServeContent(c.Writer, c.Request, "logo", time.Time{}, bytes.NewReader(logo.Data))
 }

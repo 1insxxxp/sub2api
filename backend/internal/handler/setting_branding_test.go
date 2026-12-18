@@ -43,6 +43,8 @@ func TestSettingHandler_PublicLogoCaching(t *testing.T) {
 	require.Contains(t, first.Header().Get("Cache-Control"), "immutable")
 	require.NotEmpty(t, first.Header().Get("ETag"))
 	require.Equal(t, "nosniff", first.Header().Get("X-Content-Type-Options"))
+	require.Contains(t, first.Header().Get("Content-Security-Policy"), "img-src data:")
+	require.Contains(t, first.Header().Get("Content-Security-Policy"), "font-src data:")
 
 	for _, etag := range []string{first.Header().Get("ETag"), "W/" + first.Header().Get("ETag"), `"other", ` + first.Header().Get("ETag"), "*"} {
 		cached := request(http.MethodGet, assetURL, etag)
