@@ -154,6 +154,7 @@ git push origin main
 ### Passion 现网迁移（2026-12-19）
 
 - 当前生产服务器为 `root@69.63.216.119`，本机 SSH 别名为 `passion-dmit`。发布前仍需读取实际 Nginx 路由、容器参数及运行提交。
+- 本机连接使用 `ssh passion-dmit`，私钥路径为 `~/.ssh/passion-dmit`，SSH 端口为 `22`。完整连接命令、主机指纹、IPv6 与数据挂载见 [`deploy/PASSION_SERVER.md`](deploy/PASSION_SERVER.md)，不在仓库记录密码或私钥内容。
 - `38.114.93.168`（本机别名 `passion-new`）已退为 DNS 缓存过渡期的转发入口。其 37 个应用与数据容器均已停止，重启策略为 `no`；只保留 Nginx 转发和备份，不向该机发布、不恢复旧数据库写入。`142.252.101.47` 为更早的旧服务器，不能作为当前发布目标。
 - 新服务器三套 PostgreSQL 和三套 Redis 已提升为唯一写入端。新端已有生产写入，回退不能只改 DNS 或启动旧数据库；必须先处理新端写入并重新制定数据回退方案。
 - 本次迁移保持应用 `0.2.30`、运行提交 `ea5fd687f`，不代表本地 `dev` 后续提交已发布。现有数据库挂载按 `docker inspect` 核对，不套用历史 Compose 目录或重建数据容器。
@@ -164,7 +165,7 @@ git push origin main
 
 Passion 当前完整发布步骤见 [`deploy/PASSION_RELEASE.md`](deploy/PASSION_RELEASE.md)。本节保留现网拓扑、历史发布记录和风险提示；后文旧 SSH 构建机及 Docker Compose 步骤仅作历史参考，不能用于 Passion 当前发布。
 
-- 当前本仓库对应的 Passion 现网为 `root@142.252.101.47`，入口为 `api.passionapi.com` 和 `direct.passionapi.com`。
+- 本节记录 2026-09-17 的旧环境，当时服务器为 `root@142.252.101.47`，入口为 `api.passionapi.com` 和 `direct.passionapi.com`。当前服务器地址见上方现网迁移记录。
 - 两个入口由独立应用容器承载，通过 `/etc/nginx/sites-enabled/sub2api.conf` 和 `direct-passionapi.conf` 切换端口；部署前读取实际配置，不硬编码历史容器名。
 - 当前运行数据目录为 `/opt/sub2api-custom-prod/deploy/data`，PostgreSQL/Redis 容器为 `sub2api-postgres`、`sub2api-redis`。更新应用时保留其环境变量、挂载与网络，不重建数据库容器。
 - 现网分组排序同步补丁要求公共快照保留 `sort_order` 字段。全量更新前必须核对线上补丁，避免回退未同步到 Git 的修复。
