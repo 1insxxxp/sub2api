@@ -1,0 +1,6 @@
+.git
+node_modules
+.env*
+coverage
+playwright-report
+test-results

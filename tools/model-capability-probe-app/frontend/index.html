@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0d0f12">
+  <title>模型能力探针</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><symbol id="icon-scan-line" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><path d="M7 12h10"></path></symbol><symbol id="icon-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></symbol><symbol id="icon-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"></path></symbol><symbol id="icon-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></symbol><symbol id="icon-key-round" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"></path><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle></symbol><symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></symbol><symbol id="icon-unplug" viewBox="0 0 24 24"><path d="m19 5 3-3"></path><path d="m2 22 3-3"></path><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"></path><path d="M7.5 13.5 10 11"></path><path d="M10.5 16.5 13 14"></path><path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"></path></symbol><symbol id="icon-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></symbol><symbol id="icon-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></symbol><symbol id="icon-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></symbol><symbol id="icon-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></symbol><symbol id="icon-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></symbol><symbol id="icon-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"></rect></symbol><symbol id="icon-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></symbol><symbol id="icon-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></symbol><symbol id="icon-audio-lines" viewBox="0 0 24 24"><path d="M2 10v3"></path><path d="M6 6v11"></path><path d="M10 3v18"></path><path d="M14 8v7"></path><path d="M18 5v13"></path><path d="M22 10v3"></path></symbol><symbol id="icon-clapperboard" viewBox="0 0 24 24"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"></path><path d="m6.2 5.3 3.1 3.9"></path><path d="m12.4 3.4 3.1 4"></path><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path></symbol><symbol id="icon-braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"></path><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"></path></symbol><symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></symbol></defs></svg>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand">
+        <span class="brand-icon"><svg class="icon" aria-hidden="true"><use href="#icon-scan-line"></use></svg></span>
+        <div><h1>模型能力探针</h1><div class="brand-caption">MODEL CAPABILITY PROBE</div></div>
+      </div>
+      <nav class="topnav" aria-label="页面导航">
+        <a class="nav-link" href="#configuration" aria-current="location"><svg class="icon" aria-hidden="true"><use href="#icon-sliders-horizontal"></use></svg><span>检测配置</span></a>
+        <a class="nav-link" href="#results"><svg class="icon" aria-hidden="true"><use href="#icon-activity"></use></svg><span>运行结果</span><span class="nav-count" id="resultCount">0</span></a>
+      <a class="nav-link" href="#channel">渠道检测</a></nav>
+    </div>
+  </header>
+  <main class="shell">
+    <section id="configuration" aria-labelledby="configurationTitle">
+      <div class="section-heading">
+        <div class="section-title"><span class="section-number">01</span><h2 id="configurationTitle">连接与模型</h2></div>
+        <span class="section-meta">OPENAI / GEMINI</span>
+      </div>
+      <div class="connection-panel">
+        <div class="connection">
+          <div class="field">
+            <label for="baseUrl">API 地址</label>
+            <div class="input-wrap"><span class="input-icon"><svg class="icon" aria-hidden="true"><use href="#icon-link"></use></svg></span><input id="baseUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="https://api.passionapi.com/v1" placeholder="https://api.example.com/v1"></div>
+          </div>
+          <div class="field">
+            <label for="apiKey">API 密钥</label>
+            <div class="key-wrap"><span class="input-icon"><svg class="icon" aria-hidden="true"><use href="#icon-key-round"></use></svg></span><input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…"><button class="peek" id="peekKey" type="button" aria-label="显示密钥" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-eye"></use></svg><span>显示</span></button></div>
+          </div>
+        </div>
+        <div class="connection-actions">
+          <div class="connection-state" id="connectionState" role="status" aria-live="polite">填入密钥后读取模型清单。</div>
+          <button class="primary" id="connectBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-unplug"></use></svg><span>读取模型清单</span></button>
+        </div>
+        <div class="storage-row">
+          <div class="storage-copy"><svg class="icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg><span id="keyStorageNotice" role="status">正在检查浏览器存储…</span></div>
+          <button class="forget-key" id="forgetKey" type="button" title="清除此页面在本机保存的密钥，保留 API 地址">清除密钥</button>
+        </div>
+        <div class="selection">
+          <div class="field"><div class="selection-label">待测模型</div><div class="selected-name" id="selectedName" data-empty="true">尚未选择模型</div></div>
+          <div class="protocol-control">
+            <span class="field-label" id="protocolHeading">请求协议</span>
+            <div class="protocol-picker" id="protocolPicker">
+              <button class="protocol-trigger" id="protocolTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="protocolMenu" aria-labelledby="protocolHeading protocolLabel"><span id="protocolLabel">自动尝试兼容协议</span><i class="protocol-chevron" aria-hidden="true"></i></button>
+              <div class="protocol-menu" id="protocolMenu" role="listbox" aria-label="请求协议" hidden>
+                <button class="protocol-option" type="button" role="option" data-value="auto" aria-selected="true"><span class="protocol-check"><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg></span><span>自动尝试兼容协议</span></button>
+                <button class="protocol-option" type="button" role="option" data-value="openai" aria-selected="false"><span class="protocol-check"><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg></span><span>OpenAI 兼容</span></button>
+                <button class="protocol-option" type="button" role="option" data-value="gemini" aria-selected="false"><span class="protocol-check"><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg></span><span>Gemini 原生</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <details class="model-chooser" id="modelChooser" open>
+          <summary><svg class="icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg><span>可用模型</span><span class="count" id="modelCount">0 MODELS</span></summary>
+          <div class="model-tools">
+            <div class="search-wrap"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><input class="search" id="modelSearch" type="search" placeholder="搜索模型名称" aria-label="搜索模型"></div>
+            <button class="small-btn icon-button" id="reloadBtn" type="button" title="重新读取模型清单" aria-label="重新读取模型清单"><svg class="icon" aria-hidden="true"><use href="#icon-refresh-cw"></use></svg></button>
+          </div>
+          <div class="model-list" id="modelList"><div class="empty">读取清单后，在这里选择模型</div></div>
+          <div class="source-row" id="sourceRow"><span>OpenAI 兼容与 Gemini 原生清单</span></div>
+        </details>
+      </div>
+    </section>
+    <section class="tests-section" id="results" aria-labelledby="testsTitle">
+      <div class="section-heading">
+        <div class="section-title"><span class="section-number">02</span><h2 id="testsTitle">能力检测</h2></div>
+        <div class="batch-actions"><button class="small-btn" id="cancelBtn" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-square"></use></svg><span>停止</span></button><button class="primary" id="runAllBtn" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-play"></use></svg><span>开始全部检测</span></button></div>
+      </div>
+      <div class="test-meta-row"><div class="probe-note" id="lockNotice" role="status"></div><span class="test-count">4 TESTS · 150s / TEST</span></div>
+      <div class="overview" id="overview" aria-label="检测结果汇总">
+        <span class="overview-item" data-tone="success"><i class="status-dot"></i><b id="passedCount">0</b>通过</span>
+        <span class="overview-item" data-tone="review"><i class="status-dot"></i><b id="reviewCount">0</b>待验证</span>
+        <span class="overview-item" data-tone="error"><i class="status-dot"></i><b id="errorCount">0</b>异常</span>
+        <span class="overview-item" data-tone="running"><i class="status-dot"></i><b id="runningCount">0</b>运行中</span>
+        <span class="overview-total" id="overviewTotal">尚未检测</span>
+      </div>
+      <div class="batch-progress" id="batchProgress" role="status" aria-live="polite" hidden>
+        <span class="batch-progress-mark" aria-hidden="true"></span>
+        <div class="batch-progress-copy"><div class="batch-progress-title" id="batchProgressTitle"></div><div class="batch-progress-detail" id="batchProgressDetail"></div></div>
+        <div class="batch-track" role="progressbar" aria-label="四项检测完成进度" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" id="batchTrack"><div class="batch-fill" id="batchFill"></div></div>
+      </div>
+      <div class="test-grid">
+        <article class="test-card" data-kind="image" aria-labelledby="imageTitle">
+          <div class="test-card-top"><div class="test-name"><svg class="icon" aria-hidden="true"><use href="#icon-image"></use></svg><span id="imageTitle">图片识别</span></div><button class="run-btn test-run" id="imageBtn" data-kind="image" type="button" aria-label="运行图片识别检测" disabled><svg class="icon" aria-hidden="true"><use href="#icon-play"></use></svg><span>检测</span></button></div>
+          <p class="test-desc">随机图形与五位数字，核对颜色、形状及验证码。</p>
+          <div class="result" id="imageResult" data-state="idle" aria-live="polite"></div>
+        </article>
+        <article class="test-card" data-kind="audio" aria-labelledby="audioTitle">
+          <div class="test-card-top"><div class="test-name"><svg class="icon" aria-hidden="true"><use href="#icon-audio-lines"></use></svg><span id="audioTitle">音频识别</span></div><button class="run-btn test-run" id="audioBtn" data-kind="audio" type="button" aria-label="运行音频识别检测" disabled><svg class="icon" aria-hidden="true"><use href="#icon-play"></use></svg><span>检测</span></button></div>
+          <p class="test-desc">随机组合语音片段，核对音频中的五位数字。</p>
+          <div class="result" id="audioResult" data-state="idle" aria-live="polite"></div>
+        </article>
+        <article class="test-card" data-kind="video" aria-labelledby="videoTitle">
+          <div class="test-card-top"><div class="test-name"><svg class="icon" aria-hidden="true"><use href="#icon-clapperboard"></use></svg><span id="videoTitle">视频识别</span></div><button class="run-btn test-run" id="videoBtn" data-kind="video" type="button" aria-label="运行完整视频检测" disabled><svg class="icon" aria-hidden="true"><use href="#icon-play"></use></svg><span>检测</span></button></div>
+          <p class="test-desc">发送完整 MP4，核对四段画面的内容与先后顺序。</p>
+          <div class="result" id="videoResult" data-state="idle" aria-live="polite"></div>
+          <div class="frame-control"><span>额外对照 · 有序图片理解</span><button class="run-btn test-run" id="framesBtn" data-kind="frames" type="button" disabled>检测连续帧</button></div>
+          <div class="result frame-result" id="framesResult" data-state="idle" aria-live="polite"></div>
+        </article>
+        <article class="test-card" data-kind="tools" aria-labelledby="toolsTitle">
+          <div class="test-card-top"><div class="test-name"><svg class="icon" aria-hidden="true"><use href="#icon-braces"></use></svg><span id="toolsTitle">工具调用</span></div><button class="run-btn test-run" id="toolsBtn" data-kind="tools" type="button" aria-label="运行工具调用检测" disabled><svg class="icon" aria-hidden="true"><use href="#icon-play"></use></svg><span>检测</span></button></div>
+          <p class="test-desc">验证结构化调用、随机参数与工具回传，通常需要两次请求。</p>
+          <div class="result" id="toolsResult" data-state="idle" aria-live="polite"></div>
+        </article>
+      </div>
+      <p class="cost-note"><svg class="icon" aria-hidden="true"><use href="#icon-info"></use></svg><span>检测会产生真实 API 请求，可能计费。停止后，已提交的请求仍可能产生费用。</span></p>
+    </section>
+
+    <section class="channel-section" id="channel" aria-labelledby="channelTitle">
+      <div class="section-heading">
+        <div class="section-title"><span class="section-number">03</span><h2 id="channelTitle">Gemini 渠道检测</h2></div>
+        <div class="batch-actions">
+          <button class="small-btn" id="channelExport" type="button" disabled>导出记录</button>
+          <button class="small-btn" id="channelStop" type="button" disabled>停止</button>
+          <button class="primary" id="channelStart" type="button" disabled>开始渠道检测</button>
+        </div>
+      </div>
+      <div class="channel-panel">
+        <p class="channel-intro">复用上方选中的模型，检查 Gemini 响应字段、参数校验和安全设置下的输出差异。每次请求都能展开查看，结果用于排查渠道特征。</p>
+        <div class="channel-options">
+          <label><input id="channelDeep" type="checkbox">深度检测，增加 labels、非法枚举和 seed 探测</label>
+          <label><input id="channelPadding" type="checkbox" checked>遇到明确的最小字节限制时补长重试</label>
+        </div>
+        <p class="channel-notice">快速模式通常 5～6 次请求，深度模式最多 10 次逻辑请求。认证切换和补长会增加请求，整轮最多 24 次。可能产生费用。单次最长 150 秒，整轮最长 10 分钟。</p>
+        <ol class="channel-stages" aria-label="检测阶段">
+          <li id="channelStage0" data-state="idle">01 响应采样<span>等待开始</span></li>
+          <li id="channelStage1" data-state="idle">02 协议探测<span>等待开始</span></li>
+          <li id="channelStage2" data-state="idle">03 输出对照<span>等待开始</span></li>
+        </ol>
+        <div class="channel-activity" role="status" aria-live="polite"><span id="channelActivity">选好模型后单独运行，不包含在四项能力测试中。</span><time id="channelElapsed"></time></div>
+        <div class="channel-summary" id="channelSummary" data-tone="idle" role="status" aria-live="polite">
+          <h3 class="channel-verdict" id="channelVerdict">尚未检测</h3>
+          <p id="channelConclusion">渠道特征可以被网关转换或仿造，检测无法认证真实供应商。</p>
+          <ul class="channel-evidence" id="channelEvidence"></ul>
+        </div>
+        <div class="channel-records" id="channelRecords"></div>
+        <details class="channel-disclaimer"><summary>检测方法与判断边界</summary><p>参考 GemiLens 的三阶段方法，采集 modelVersion、token 用量、thoughtSignature 前缀、安全评分、createTime 和 trafficType，再观察非法 topP、安全阈值、labels、seed 与 stop 的行为。输出对照使用同一道法医小说题，比较默认、BLOCK_NONE，深度检测受限时再尝试 OFF。</p><p>签名前缀只做格式匹配，没有密码学验签。字段缺失、网关拒绝或参数被忽略都不能单独证明某种渠道。OpenAI 安全参数透传取决于网关支持。token 数只作原始记录，补长后不适合与固定短提示基线比较。小说拒绝、关键词和推理答案均不用于认证模型身份。</p><p>默认由浏览器直接访问上游。服务端配置允许的域名后，请求会经过本服务转发，密钥随请求经过服务器，不记录或持久化。报告保存在当前页面内存中，导出时会脱敏密钥。</p></details>
+      </div>
+    </section>
+    <footer class="footer"><p>结果仅代表本次地址、模型及协议下的实测情况，无法据此认证上游渠道或模型身份。</p><div class="footer-meta">MODEL CAPABILITY PROBE<br>DIRECT OR SERVER RELAY</div></footer>
+  </main>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

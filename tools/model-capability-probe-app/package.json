@@ -1,0 +1,12 @@
+{
+  "name": "model-capability-probe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node backend/server.mjs",
+    "test": "node --test backend/test/*.test.mjs test/channel.test.cjs",
+    "test:browser": "node test/browser.test.cjs"
+  }
+}
