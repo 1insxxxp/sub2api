@@ -5,6 +5,7 @@ package web
 import (
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 )
 
@@ -50,4 +51,5 @@ func applyStaticAssetCacheHeaders(header http.Header, cleanPath string) {
 		return
 	}
 	header.Set("Cache-Control", staticAssetsCacheControl)
+	header.Set("ETag", "W/"+strconv.Quote(path.Base(cleanPath)))
 }

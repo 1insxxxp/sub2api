@@ -450,6 +450,31 @@ describe('useAppStore', () => {
       expect(store.effectiveSiteLogo).toBe('/logo-default.svg')
     })
 
+    it('preserves versioned logo URLs across themes and branding updates', () => {
+      const logoURL = (variant: string, version: string) =>
+        `/api/v1/settings/public?asset=logo&variant=${variant}&v=${version.repeat(64)}`
+      const windowAny = window as any
+      windowAny.__APP_CONFIG__ = createPublicSettings({
+        site_logo: logoURL('default', 'a'),
+        site_logo_light: logoURL('light', 'b'),
+        site_logo_dark: logoURL('dark', 'c'),
+      })
+
+      const store = useAppStore()
+      expect(store.initFromInjectedConfig()).toBe(true)
+      store.setTheme(false)
+      expect(store.effectiveSiteLogo).toBe(logoURL('light', 'b'))
+      store.setTheme(true)
+      expect(store.effectiveSiteLogo).toBe(logoURL('dark', 'c'))
+      expect(getPublicSettings).not.toHaveBeenCalled()
+
+      windowAny.__APP_CONFIG__ = createPublicSettings({
+        site_logo: logoURL('default', 'd'),
+      })
+      store.initFromInjectedConfig()
+      expect(store.effectiveSiteLogo).toBe(logoURL('default', 'd'))
+    })
+
     it('无注入配置时返回 false', () => {
       const store = useAppStore()
       const result = store.initFromInjectedConfig()

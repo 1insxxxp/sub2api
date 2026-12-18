@@ -3,8 +3,11 @@
 package web
 
 import (
+	"bytes"
 	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -50,6 +53,7 @@ func TestApplyStaticAssetCacheHeaders(t *testing.T) {
 		header := make(http.Header)
 		applyStaticAssetCacheHeaders(header, "assets/index-AbCd1234.js")
 		assert.Equal(t, staticAssetsCacheControl, header.Get("Cache-Control"))
+		assert.NotEmpty(t, header.Get("ETag"))
 	})
 
 	for _, path := range []string{"assets/index.js", "logo.png", "favicon.ico", "index.html"} {
@@ -68,4 +72,24 @@ func TestApplyStaticAssetCacheHeaders(t *testing.T) {
 			applyStaticAssetCacheHeaders(nil, "assets/index-AbCd1234.js")
 		})
 	})
+}
+
+func TestFingerprintedStaticAssetConditionalRequest(t *testing.T) {
+	serve := func(etag string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodGet, "/assets/app-AbCd1234.js", nil)
+		if etag != "" {
+			request.Header.Set("If-None-Match", etag)
+		}
+		writer := httptest.NewRecorder()
+		applyStaticAssetCacheHeaders(writer.Header(), "assets/app-AbCd1234.js")
+		http.ServeContent(writer, request, "app.js", time.Time{}, bytes.NewReader([]byte("console.log('cached')")))
+		return writer
+	}
+	first := serve("")
+	assert.Equal(t, http.StatusOK, first.Code)
+	assert.NotEmpty(t, first.Header().Get("ETag"))
+	cached := serve(first.Header().Get("ETag"))
+	assert.Equal(t, http.StatusNotModified, cached.Code)
+	assert.Empty(t, cached.Body.String())
+	assert.Equal(t, staticAssetsCacheControl, cached.Header().Get("Cache-Control"))
 }
