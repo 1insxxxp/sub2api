@@ -151,6 +151,15 @@ git push origin main
 
 ## 服务器部署流程
 
+### Passion 现网迁移（2026-12-19）
+
+- 当前生产服务器为 `root@69.63.216.119`，本机 SSH 别名为 `passion-dmit`。发布前仍需读取实际 Nginx 路由、容器参数及运行提交。
+- `38.114.93.168`（本机别名 `passion-new`）已退为 DNS 缓存过渡期的转发入口。其 37 个应用与数据容器均已停止，重启策略为 `no`；只保留 Nginx 转发和备份，不向该机发布、不恢复旧数据库写入。`142.252.101.47` 为更早的旧服务器，不能作为当前发布目标。
+- 新服务器三套 PostgreSQL 和三套 Redis 已提升为唯一写入端。新端已有生产写入，回退不能只改 DNS 或启动旧数据库；必须先处理新端写入并重新制定数据回退方案。
+- 本次迁移保持应用 `0.2.30`、运行提交 `ea5fd687f`，不代表本地 `dev` 后续提交已发布。现有数据库挂载按 `docker inspect` 核对，不套用历史 Compose 目录或重建数据容器。
+- 服务器迁移凭据与验证结果位于两机受保护目录 `/root/passion-migration-20261218`。本机汇总为 `/Users/alien/Documents/sub2/.local-dev/reports/migration-preparation-20261219.md`，其中开头的迁移完成记录覆盖后面的准备阶段历史内容。
+- 以下 2026-09-17 及更早服务器地址、端口、容器和备份目录仅作历史参考；本节当前现网记录与实际检查结果优先。
+
 ### Passion 现网核对（2026-09-17）
 
 Passion 当前完整发布步骤见 [`deploy/PASSION_RELEASE.md`](deploy/PASSION_RELEASE.md)。本节保留现网拓扑、历史发布记录和风险提示；后文旧 SSH 构建机及 Docker Compose 步骤仅作历史参考，不能用于 Passion 当前发布。
