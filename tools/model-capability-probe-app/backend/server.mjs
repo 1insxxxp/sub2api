@@ -33,10 +33,17 @@ export function validateTarget(raw, allowedHosts) {
   let target;
   try { target = new URL(raw); } catch { throw new Error('无效的上游地址'); }
   if (target.protocol !== 'https:' || target.username || target.password || target.hash || target.port && target.port !== '443') throw new Error('上游地址必须使用标准 HTTPS，且不能包含认证信息');
-  if (!allowedHosts.includes(target.hostname.toLowerCase()) || net.isIP(target.hostname.replace(/^\[|\]$/g, ''))) throw new Error('上游域名不在允许列表中');
+  if ((!allowedHosts.includes('*') && !allowedHosts.includes(target.hostname.toLowerCase())) || net.isIP(target.hostname.replace(/^\[|\]$/g, ''))) throw new Error('上游域名不在允许列表中');
   for (const key of target.searchParams.keys()) if (/key|token|auth|secret|password/i.test(key)) throw new Error('地址中不能包含密钥');
   if (!/^\/(?:[^/]+\/)*(?:v1|v1beta)\/(?:models(?:\/[^/]+(?::generateContent)?)?|chat\/completions|audio\/transcriptions)\/?$/.test(target.pathname)) throw new Error('不支持的上游接口');
   return target;
+}
+
+export function pinnedLookup(addresses) {
+  return (_hostname, options, callback) => {
+    if (options?.all) return callback(null, addresses);
+    callback(null, addresses[0].address, addresses[0].family);
+  };
 }
 
 function json(res, status, body) {
@@ -47,6 +54,11 @@ function json(res, status, body) {
 async function proxy(req, res, allowedHosts) {
   if (!allowedHosts.length) return json(res, 403, { error: '服务端转发未启用' });
   if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 403, { error: '不允许跨站请求' });
+  if (allowedHosts.includes('*')) {
+    const host = req.headers.host || '';
+    const origin = req.headers.origin || '';
+    if (!/^127\.0\.0\.1:\d+$/.test(host) || origin !== `http://${host}` || req.headers['sec-fetch-site'] !== 'same-origin') return json(res, 403, { error: '本机转发仅允许本页面调用' });
+  }
   let target;
   try { target = validateTarget(req.headers['x-probe-target'], allowedHosts); }
   catch (error) { return json(res, 403, { error: error.message }); }
@@ -61,7 +73,7 @@ async function proxy(req, res, allowedHosts) {
   for (const name of ['content-type', 'authorization', 'x-goog-api-key']) if (req.headers[name]) headers[name] = req.headers[name];
   const upstream = https.request(target, {
     method, headers, servername: target.hostname,
-    lookup(_hostname, _options, callback) { callback(null, addresses[0].address, addresses[0].family); },
+    lookup: pinnedLookup(addresses),
     timeout: 155000
   }, response => {
     if (response.statusCode >= 300 && response.statusCode < 400) { response.resume(); return json(res, 502, { error: '上游重定向被拒绝' }); }
@@ -105,5 +117,7 @@ export function createApp({ allowedHosts = [] } = {}) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const allowedHosts = (process.env.PROBE_PROXY_HOSTS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
   const port = Number(process.env.PORT || 4173);
-  createApp({ allowedHosts }).listen(port, process.env.HOST || '127.0.0.1', () => console.log(`模型能力探针已启动，端口 ${port}`));
+  const host = process.env.HOST || '127.0.0.1';
+  if (process.env.PROBE_LOCAL_PROXY === '1' && host === '127.0.0.1') allowedHosts.push('*');
+  createApp({ allowedHosts }).listen(port, host, () => console.log(`模型能力探针已启动，端口 ${port}`));
 }

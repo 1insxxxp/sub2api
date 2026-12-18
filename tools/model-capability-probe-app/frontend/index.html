@@ -14,12 +14,15 @@
     <div class="shell topbar-inner">
       <div class="brand">
         <span class="brand-icon"><svg class="icon" aria-hidden="true"><use href="#icon-scan-line"></use></svg></span>
-        <div><h1>模型能力探针</h1><div class="brand-caption">MODEL CAPABILITY PROBE</div></div>
+        <div><h1>模型能力探针 <span class="brand-badge">GEMINI LENS</span></h1><div class="brand-caption">LOCAL MODEL INSPECTOR</div></div>
       </div>
-      <nav class="topnav" aria-label="页面导航">
-        <a class="nav-link" href="#configuration" aria-current="location"><svg class="icon" aria-hidden="true"><use href="#icon-sliders-horizontal"></use></svg><span>检测配置</span></a>
-        <a class="nav-link" href="#results"><svg class="icon" aria-hidden="true"><use href="#icon-activity"></use></svg><span>运行结果</span><span class="nav-count" id="resultCount">0</span></a>
-      <a class="nav-link" href="#channel">渠道检测</a></nav>
+      <nav class="topnav" aria-label="主视图导航">
+        <button class="view-tab active" type="button" data-view="detect">🔍 检测 <span id="resultCount" class="nav-count">0</span></button>
+        <button class="view-tab" type="button" data-view="report">📋 报告</button>
+        <button class="view-tab" type="button" data-view="history">🕘 记录</button>
+        <button class="view-tab" type="button" data-view="stats">📊 统计</button>
+        <button class="view-tab" type="button" data-view="guide">📖 词典</button>
+      </nav>
     </div>
   </header>
   <main class="shell">
@@ -47,6 +50,7 @@
           <div class="storage-copy"><svg class="icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg><span id="keyStorageNotice" role="status">正在检查浏览器存储…</span></div>
           <button class="forget-key" id="forgetKey" type="button" title="清除此页面在本机保存的密钥，保留 API 地址">清除密钥</button>
         </div>
+        <div class="manual-row"><div class="field"><label for="manualModel">待测模型 ID（也可以手动填写）</label><input id="manualModel" type="text" placeholder="例如 gemini-4-argon" autocomplete="off"></div><button class="small-btn" id="useManualModel" type="button">使用模型</button></div>
         <div class="selection">
           <div class="field"><div class="selection-label">待测模型</div><div class="selected-name" id="selectedName" data-empty="true">尚未选择模型</div></div>
           <div class="protocol-control">
@@ -61,7 +65,7 @@
             </div>
           </div>
         </div>
-        <details class="model-chooser" id="modelChooser" open>
+        <details class="model-chooser" id="modelChooser">
           <summary><svg class="icon" aria-hidden="true"><use href="#icon-chevron-down"></use></svg><span>可用模型</span><span class="count" id="modelCount">0 MODELS</span></summary>
           <div class="model-tools">
             <div class="search-wrap"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><input class="search" id="modelSearch" type="search" placeholder="搜索模型名称" aria-label="搜索模型"></div>
@@ -129,10 +133,11 @@
       <div class="channel-panel">
         <p class="channel-intro">复用上方选中的模型，检查 Gemini 响应字段、参数校验和安全设置下的输出差异。每次请求都能展开查看，结果用于排查渠道特征。</p>
         <div class="channel-options">
-          <label><input id="channelDeep" type="checkbox">深度检测，增加 labels、非法枚举和 seed 探测</label>
+          <label><input id="channelDeep" type="checkbox">混池深测（5 次采样，增加协议探测）</label>
           <label><input id="channelPadding" type="checkbox" checked>遇到明确的最小字节限制时补长重试</label>
         </div>
-        <p class="channel-notice">快速模式通常 5～6 次请求，深度模式最多 10 次逻辑请求。认证切换和补长会增加请求，整轮最多 24 次。可能产生费用。单次最长 150 秒，整轮最长 10 分钟。</p>
+        <p class="channel-notice">快速模式通常 5～6 次请求。深测额外进行 4 次采样和协议探测，认证切换与补长也会增加请求。所有请求均可能产生费用，单次最长 150 秒，整轮最长 10 分钟。</p>
+        <details class="lab"><summary>🧪 控制变量实验室</summary><label for="labSystem">自定义 System 预设（可选）</label><textarea id="labSystem" rows="3" placeholder="留空使用默认设置"></textarea><label for="labPrompt">自定义对照提示词（可选）</label><textarea id="labPrompt" rows="3" placeholder="留空使用内置提示词"></textarea><p>自定义内容随测试请求发送至所填上游。导出的完整请求记录也可能包含这些内容。</p></details>
         <ol class="channel-stages" aria-label="检测阶段">
           <li id="channelStage0" data-state="idle">01 响应采样<span>等待开始</span></li>
           <li id="channelStage1" data-state="idle">02 协议探测<span>等待开始</span></li>
@@ -145,9 +150,13 @@
           <ul class="channel-evidence" id="channelEvidence"></ul>
         </div>
         <div class="channel-records" id="channelRecords"></div>
-        <details class="channel-disclaimer"><summary>检测方法与判断边界</summary><p>参考 GemiLens 的三阶段方法，采集 modelVersion、token 用量、thoughtSignature 前缀、安全评分、createTime 和 trafficType，再观察非法 topP、安全阈值、labels、seed 与 stop 的行为。输出对照使用同一道法医小说题，比较默认、BLOCK_NONE，深度检测受限时再尝试 OFF。</p><p>签名前缀只做格式匹配，没有密码学验签。字段缺失、网关拒绝或参数被忽略都不能单独证明某种渠道。OpenAI 安全参数透传取决于网关支持。token 数只作原始记录，补长后不适合与固定短提示基线比较。小说拒绝、关键词和推理答案均不用于认证模型身份。</p><p>默认由浏览器直接访问上游。服务端配置允许的域名后，请求会经过本服务转发，密钥随请求经过服务器，不记录或持久化。报告保存在当前页面内存中，导出时会脱敏密钥。</p></details>
+        <details class="channel-disclaimer"><summary>检测方法与判断边界</summary><p>参考 GemiLens 的三阶段方法，采集 modelVersion、token 用量、thoughtSignature 前缀、安全评分、createTime 和 trafficType，再观察非法 topP、安全阈值、labels、seed 与 stop 的行为。输出对照使用同一道法医小说题，比较默认、BLOCK_NONE，深度检测受限时再尝试 OFF。</p><p>签名前缀只做格式匹配，没有密码学验签。字段缺失、网关拒绝或参数被忽略都不能单独证明某种渠道。OpenAI 安全参数透传取决于网关支持。token 数只作原始记录，补长后不适合与固定短提示基线比较。小说拒绝、关键词和推理答案均不用于认证模型身份。</p><p>默认由浏览器直接访问上游。服务端配置允许的域名后，请求会经过本服务转发，密钥随请求经过服务器，不记录或持久化。本地模式通过本机后端转发；检测摘要保存在浏览器，密钥仅保存在当前会话。导出时会脱敏密钥。</p></details>
       </div>
     </section>
+    <section id="view-report" class="aux-view" hidden><div class="view-heading"><h2>📋 检测报告</h2><p>最近一次渠道检测的结论和证据</p></div><div class="aux-card" id="reportContent">尚无检测结果。完成渠道检测后可在这里查看。</div><button id="copyReport" class="small-btn" type="button">复制摘要</button></section>
+    <section id="view-history" class="aux-view" hidden><div class="view-heading"><h2>🕘 本地检测记录</h2><p>只在此浏览器保存摘要，不保存请求正文和 API 密钥</p></div><div id="historyList" class="aux-list"></div><button id="clearHistory" class="small-btn" type="button">清除本地记录</button></section>
+    <section id="view-stats" class="aux-view" hidden><div class="view-heading"><h2>📊 本地检测统计</h2><p>统计当前浏览器中的检测记录，样本有限时不能推断整体渠道质量</p></div><div id="statsContent" class="aux-card"></div></section>
+    <section id="view-guide" class="aux-view" hidden><div class="view-heading"><h2>📖 渠道与检测词典</h2><p>认识检测中的常见术语与结论边界</p></div><div class="aux-card guide-copy"><h3>Vertex AI</h3><p>Google Cloud 提供的模型平台。响应格式线索不能证明请求一定来自该平台。</p><h3>AI Studio / Gemini API</h3><p>Google 面向开发者的生成式 API。中转网关可能转换或隐藏原始响应。</p><h3>混池</h3><p>同一模型入口可能将请求分配到不同上游。多次采样发现差异是排查线索，结果一致也不能排除混池。</p><h3>thoughtSignature</h3><p>模型响应中可能出现的签名字段。当前检测仅比较前缀格式，并不进行密码学验签。</p><h3>安全设置</h3><p>BLOCK_NONE 和 OFF 等参数的实际生效情况取决于上游模型及中转站的透传方式。</p><h3>结论边界</h3><p>参数校验、错误文本、用量、输出内容和模型名称均可能被中转系统改写，不能单凭它们认证渠道或模型身份。</p></div></section>
     <footer class="footer"><p>结果仅代表本次地址、模型及协议下的实测情况，无法据此认证上游渠道或模型身份。</p><div class="footer-meta">MODEL CAPABILITY PROBE<br>DIRECT OR SERVER RELAY</div></footer>
   </main>
 

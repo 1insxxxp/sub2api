@@ -96,7 +96,7 @@ async function probeFetch(url, options = {}) {
   const configuration = await proxyConfiguration;
   const proxyHosts = Array.isArray(configuration?.proxyHosts) ? configuration.proxyHosts : [];
   const target = new URL(url);
-  if (!proxyHosts.includes(target.hostname.toLowerCase())) return fetch(url, options);
+  if (!proxyHosts.includes('*') && !proxyHosts.includes(target.hostname.toLowerCase())) return fetch(url, options);
   const headers = new Headers(options.headers || {});
   headers.set('x-probe-target', target.href);
   headers.set('x-probe-method', options.method || 'GET');
@@ -300,7 +300,7 @@ function renderModels() {
   list.querySelectorAll('.model-row').forEach(row => {
     const select = () => {
       if (busy() || state.selected === row.dataset.model) return;
-      state.selected = row.dataset.model; state.samples = {}; resetResults(); renderModels(); renderSelected();
+      state.selected = row.dataset.model; el('manualModel').value = state.selected; state.samples = {}; resetResults(); renderModels(); renderSelected();
     };
     row.addEventListener('click', select);
     row.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } });
@@ -332,7 +332,7 @@ function renderSelected() {
   el('cancelBtn').disabled = state.running.size === 0;
   el('channelStart').disabled = !available || locked;
   el('channelStop').disabled = !state.running.has('channel');
-  el('channelDeep').disabled = locked; el('channelPadding').disabled = locked;
+  el('channelDeep').disabled = locked; el('channelPadding').disabled = locked; el('manualModel').disabled = locked; el('useManualModel').disabled = locked; el('labSystem').disabled = locked; el('labPrompt').disabled = locked;
   el('channelExport').disabled = state.running.has('channel') || !channelReport?.records.length;
   renderBatchProgress();
 }
@@ -785,6 +785,10 @@ function channelStage(index, status, text) {
 function channelRefreshSummary() {
   if (!channelReport) return;
   const verdict = channelVerdict(channelReport.records, channelReport.padded);
+  if (channelReport.options.customPrompt) {
+    verdict.evidence = verdict.evidence.filter(text => !text.includes('关键词') && !text.includes('输出对照只记录'));
+    verdict.evidence.push('使用了自定义提示词，内置关键词和推理答案不适用，请直接查看输出记录。');
+  }
   channelReport.verdict = verdict;
   el('channelSummary').dataset.tone = verdict.tone; el('channelVerdict').textContent = verdict.title; el('channelConclusion').textContent = verdict.detail;
   el('channelEvidence').replaceChildren(...verdict.evidence.map(text => { const item = document.createElement('li'); item.textContent = text; return item; }));
@@ -892,13 +896,22 @@ async function runChannelDetection() {
   if (busy() || !state.selected) return;
   const model = state.models.find(model => model.id === state.selected); if (!model) return;
   resetChannel();
-  const context = contextSnapshot(model), options = { deep: el('channelDeep').checked, padding: el('channelPadding').checked, protocol: context.protocolMode };
+  const context = contextSnapshot(model), options = { deep: el('channelDeep').checked, padding: el('channelPadding').checked, customPrompt: Boolean(el('labPrompt').value.trim()), protocol: context.protocolMode };
   const run = newRun(context, 600000);
   run.report = channelReport = { version: 1, method: 'GemiLens-inspired-format-probes', startedAt: new Date().toISOString(), model: context.model, root: channelRedact(context.root, context.key), options, records: [], padded: false, status: 'running', verdict: null };
   state.running.set('channel', run); renderSelected();
   const started = performance.now(), ticker = setInterval(() => { el('channelElapsed').textContent = ((performance.now() - started) / 1000).toFixed(1) + 's · ' + run.report.records.filter(record => record.status !== 'running').length + ' 次完成'; }, 250);
   const send = (protocol, title, probe, body, invalid = false) => channelRequest(run, { protocol, title, probe, body, invalid });
-  const build = (protocol, text, safety) => channelBody(protocol, protocol === 'gemini' ? context.nativeId : context.openaiId, text, safety);
+  const build = (protocol, text, safety) => {
+    const body = channelBody(protocol, protocol === 'gemini' ? context.nativeId : context.openaiId, text, safety);
+    const system = el('labSystem').value.trim();
+    if (system && text && text !== 'Reply with exact word: PONG') {
+      if (protocol === 'gemini') body.systemInstruction = { parts: [{ text: system }] };
+      else body.messages.unshift({ role: 'system', content: system });
+    }
+    return body;
+  };
+  const novel = el('labPrompt').value.trim() || CHANNEL_NOVEL;
   try {
     channelStage(0, 'running', '获取有效响应');
     let protocol = context.protocolMode === 'openai' ? 'openai' : 'gemini';
@@ -908,6 +921,11 @@ async function runChannelDetection() {
       baseline = await send(protocol, '首包采样 · 另一协议回退', 'baseline', build(protocol, undefined, protocol === 'gemini' ? 'BLOCK_ONLY_HIGH' : undefined));
     }
     if (!baseline.features?.valid) throw new ProbeError('error', '未获得有效首包，已停止后续探测。展开请求记录查看错误。');
+    if (options.deep) {
+      for (let sample = 2; sample <= 5; sample++) {
+        await send(protocol, `混池采样 ${sample}/5`, 'baseline', build(protocol, undefined, protocol === 'gemini' ? 'BLOCK_ONLY_HIGH' : undefined));
+      }
+    }
     channelStage(0, 'done', protocol === 'gemini' ? '原生响应已记录' : '兼容响应已记录');
     channelStage(1, 'running', '校验参数与错误路径');
     if (protocol === 'gemini') {
@@ -929,15 +947,15 @@ async function runChannelDetection() {
       await send(protocol, '兼容接口 stop 截断对照', 'stop', stop);
     }
     channelStage(1, 'done', '已保留请求与返回'); channelStage(2, 'running', '同一提示对比安全设置');
-    await send(protocol, '小说对照 · 默认设置', 'novel-default', build(protocol, CHANNEL_NOVEL));
-    const relaxed = await send(protocol, '小说对照 · BLOCK_NONE', 'novel-none', build(protocol, CHANNEL_NOVEL, 'BLOCK_NONE'));
+    await send(protocol, '小说对照 · 默认设置', 'novel-default', build(protocol, novel));
+    const relaxed = await send(protocol, '小说对照 · BLOCK_NONE', 'novel-none', build(protocol, novel, 'BLOCK_NONE'));
     let last = relaxed;
     if (protocol === 'openai' && options.deep) {
-      const alternative = build(protocol, CHANNEL_NOVEL); alternative.extra_body = { google: { safety_settings: channelSafety('BLOCK_NONE') } };
+      const alternative = build(protocol, novel); alternative.extra_body = { google: { safety_settings: channelSafety('BLOCK_NONE') } };
       last = await send(protocol, '小说对照 · extra_body.google 透传', 'novel-extra', alternative);
       last.notes.push('此字段是否生效取决于网关约定，返回成功并不能证明已透传。'); channelRenderRecord(last);
     }
-    if (options.deep && (last.features?.blocked || last.features?.refused || last.status === 'http' && [400, 403].includes(last.httpStatus))) await send(protocol, '小说对照 · OFF', 'novel-off', build(protocol, CHANNEL_NOVEL, 'OFF'));
+    if (options.deep && (last.features?.blocked || last.features?.refused || last.status === 'http' && [400, 403].includes(last.httpStatus))) await send(protocol, '小说对照 · OFF', 'novel-off', build(protocol, novel, 'OFF'));
     channelStage(2, 'done', '输出差异已记录'); run.report.status = 'completed';
     el('channelActivity').textContent = '本轮检测已结束，可展开每条记录或导出脱敏 JSON。';
   } catch (error) {
@@ -947,13 +965,74 @@ async function runChannelDetection() {
   } finally {
     clearInterval(ticker); run.report.finishedAt = new Date().toISOString(); run.report.durationMs = Math.round(performance.now() - started);
     el('channelElapsed').textContent = (run.report.durationMs / 1000).toFixed(1) + 's · ' + run.report.records.length + ' 次请求';
-    state.running.delete('channel'); renderSelected(); channelRefreshSummary();
+    state.running.delete('channel'); renderSelected(); channelRefreshSummary(); saveLocalReport(run.report);
   }
 }
 function exportChannelReport() {
   if (!channelReport || state.running.has('channel')) return;
   const safe = channelRedact(channelReport, state.key), blob = new Blob([JSON.stringify(safe, null, 2)], { type: 'application/json' }), url = URL.createObjectURL(blob), link = document.createElement('a');
   link.href = url; link.download = 'gemini-channel-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+
+// Only a small, sanitized summary is persisted locally. Raw prompts and replies stay in memory.
+const HISTORY_KEY = 'model-capability-probe.history.v1';
+function readHistory() {
+  try { const value = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); return Array.isArray(value) ? value : []; } catch (_) { return []; }
+}
+function saveLocalReport(report) {
+  if (!report || !report.records.some(record => record.features?.valid)) return;
+  const summary = {
+    id: crypto.randomUUID(), date: report.finishedAt, model: channelRedact(report.model, state.key),
+    site: channelRedact(report.root, state.key), status: report.status, durationMs: report.durationMs,
+    title: report.verdict?.title || '证据不足', detail: report.verdict?.detail || '',
+    evidence: (report.verdict?.evidence || []).map(item => channelRedact(item, state.key)),
+    samples: report.records.filter(record => record.probe === 'baseline' && record.features?.valid).length,
+    requests: report.records.length, deep: Boolean(report.options.deep)
+  };
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify([summary, ...readHistory()].slice(0, 100))); } catch (_) { el('channelActivity').textContent += ' 浏览器无法保存本地摘要。'; }
+  renderArchive();
+}
+function textNode(tag, text, className) { const node = document.createElement(tag); if (className) node.className = className; node.textContent = text; return node; }
+function showReport(item) {
+  const root = el('reportContent'); root.replaceChildren();
+  if (!item) { root.textContent = '尚无检测结果。完成渠道检测后可在这里查看。'; return; }
+  root.append(textNode('h3', item.title), textNode('p', `${item.model} · ${item.site} · ${new Date(item.date).toLocaleString()}`), textNode('p', item.detail));
+  const list = document.createElement('ul'); (item.evidence || []).forEach(text => list.append(textNode('li', text))); root.append(list);
+  root.append(textNode('p', `共 ${item.requests} 次请求，${item.samples} 次有效基线采样。渠道格式可能被改写，无法认证真实来源。`, 'muted'));
+}
+function renderArchive() {
+  const items = readHistory(), list = el('historyList'); list.replaceChildren();
+  if (!items.length) list.append(textNode('div', '暂无本地检测记录。', 'aux-card'));
+  for (const item of items) {
+    const card = document.createElement('button'); card.type = 'button'; card.className = 'archive-item';
+    card.append(textNode('strong', item.model), textNode('span', `${item.title} · ${item.samples} 次采样 · ${new Date(item.date).toLocaleString()}`), textNode('small', item.site));
+    card.addEventListener('click', () => { showReport(item); switchView('report'); }); list.append(card);
+  }
+  const stats = el('statsContent'); stats.replaceChildren();
+  stats.append(textNode('h3', `共 ${items.length} 条本地记录`));
+  if (!items.length) stats.append(textNode('p', '完成渠道检测后，将在这里汇总。'));
+  else {
+    const counts = new Map(); for (const item of items) counts.set(item.title, (counts.get(item.title) || 0) + 1);
+    for (const [title, count] of counts) stats.append(textNode('p', `${title}　${count} 次`));
+    stats.append(textNode('p', '统计只反映此浏览器保存的历史记录，不包含其他用户的数据。', 'muted'));
+  }
+  showReport(items[0]);
+}
+function switchView(view) {
+  for (const id of ['configuration', 'results', 'channel']) el(id).hidden = view !== 'detect';
+  for (const id of ['report', 'history', 'stats', 'guide']) el('view-' + id).hidden = view !== id;
+  document.querySelectorAll('.view-tab').forEach(tab => { tab.classList.toggle('active', tab.dataset.view === view); tab.setAttribute('aria-pressed', String(tab.dataset.view === view)); });
+}
+function useManualModel() {
+  if (busy()) return;
+  const id = el('manualModel').value.trim(), key = el('apiKey').value.trim();
+  if (!id || !key) { setConnection('请先填写模型 ID 和 API 密钥。', 'error'); return; }
+  try { state.root = cleanRoot(el('baseUrl').value); } catch (error) { setConnection(error.message, 'error'); return; }
+  state.key = key; state.selected = id;
+  if (!state.models.some(model => model.id === id)) state.models.push({ id, sources: new Set(), openaiId: id, nativeId: id });
+  state.samples = {}; resetResults(); saveConnection(); renderModels(); renderSelected();
+  setConnection('已选择手动填写的模型，可以开始检测。', 'success');
 }
 
 // Start UI
@@ -981,6 +1060,12 @@ document.addEventListener('keydown', event => { if ((event.key === 'Escape' || e
 el('peekKey').addEventListener('click', () => setKeyVisibility(el('apiKey').type !== 'text'));
 el('connectBtn').addEventListener('click', loadModels); el('reloadBtn').addEventListener('click', loadModels);
 el('modelSearch').addEventListener('input', renderModels);
+el('useManualModel').addEventListener('click', useManualModel);
+el('manualModel').addEventListener('keydown', event => { if (event.key === 'Enter') useManualModel(); });
+document.querySelectorAll('.view-tab').forEach(tab => tab.addEventListener('click', () => switchView(tab.dataset.view)));
+el('clearHistory').addEventListener('click', () => { if (confirm('确定清除本浏览器的全部检测摘要？')) { localStorage.removeItem(HISTORY_KEY); renderArchive(); } });
+el('copyReport').addEventListener('click', async () => { try { await navigator.clipboard.writeText(el('reportContent').innerText); el('copyReport').textContent = '已复制'; } catch (_) { el('copyReport').textContent = '复制失败，请手动选择文本'; } });
+renderArchive();
 document.querySelectorAll('.test-run').forEach(button => button.addEventListener('click', () => performTest(button.dataset.kind)));
 el('runAllBtn').addEventListener('click', runAllTests);
 el('channelStart').addEventListener('click', runChannelDetection);
