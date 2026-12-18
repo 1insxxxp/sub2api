@@ -2244,6 +2244,7 @@ type openAIResponsesWSUsageLogCase struct {
 	apiKeyCredential string
 	// accountRateMultiplier 覆盖账号倍率（利润门测试用）。
 	accountRateMultiplier *float64
+	accountMinimumInput   int
 	// firstFrameCloseExpected：首帧即被拒（连接被 1008 关闭），不期待任何响应帧。
 	firstFrameCloseExpected bool
 	// secondTurnCloseExpected：第二个 turn 被拒（连接被 1008 关闭）。
@@ -3345,6 +3346,9 @@ func runOpenAIResponsesWebSocketUsageLogCase(t *testing.T, tc openAIResponsesWSU
 			"openai_apikey_responses_websockets_v2_enabled": true,
 			"openai_apikey_responses_websockets_v2_mode":    service.OpenAIWSIngressModePassthrough,
 		},
+	}
+	if tc.accountMinimumInput > 0 {
+		account.Extra["min_input_tokens"] = tc.accountMinimumInput
 	}
 	if tc.accountPlatform != "" {
 		account.Platform = tc.accountPlatform

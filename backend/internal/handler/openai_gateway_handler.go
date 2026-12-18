@@ -3509,7 +3509,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	wsPricingCtx, _ := h.gatewayService.WithOpenAIRequestPricingContext(ctx, apiKey.GroupID)
 	ctx = wsPricingCtx
 	wsPoolDenials := newCompositePoolPlatformDenials()
-	wsSelectionCtx := ctx
+	wsSelectionCtx := service.WithAccountInputRequest(ctx, wsAttemptMessage)
 
 	for {
 		if ctx.Err() != nil {
@@ -3577,7 +3577,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					}
 					return
 				}
-				wsSelectionCtx = retryCtx
+				wsSelectionCtx = service.WithAccountInputRequest(retryCtx, wsAttemptMessage)
 				continue
 			}
 		}
@@ -3791,6 +3791,12 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				}
 				if model == "" {
 					model = reqModel
+				}
+				// Later turns share an upstream session and cannot safely be moved to
+				// another account. Reject before sending when this turn is too short.
+				turnCtx := service.WithAccountInputRequest(ctx, payload)
+				if !service.AccountMeetsMinimumInput(turnCtx, account, model) {
+					return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, "input below account minimum; reconnect to select another account", nil)
 				}
 				// 分组级模型白名单：后续 turn 同样校验客户端模型（省略 model 时
 				// 沿用会话实际生效模型，含 session.update 轮换后的模型），不通过
@@ -4101,6 +4107,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					continue
 				}
 				if handleWSFailover(account, failoverErr) {
+					wsSelectionCtx = service.WithAccountInputRequest(ctx, wsAttemptMessage)
 					break
 				}
 				return

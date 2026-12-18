@@ -35,6 +35,9 @@ func (a *Account) IsSchedulableForModel(requestedModel string) bool {
 }
 
 func (a *Account) IsSchedulableForModelWithContext(ctx context.Context, requestedModel string) bool {
+	if !AccountMeetsMinimumInput(ctx, a, requestedModel) {
+		return false
+	}
 	if a == nil {
 		return false
 	}

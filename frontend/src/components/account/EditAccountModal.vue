@@ -2057,6 +2057,11 @@
           <p class="input-hint">{{ t('admin.accounts.priorityHint') }}</p>
         </div>
         <div>
+          <label class="input-label" for="account-min-input">{{ t('admin.accounts.minInputTokens') }}</label>
+          <input id="account-min-input" v-model.number="form.min_input_tokens" type="number" min="0" max="10000000" step="1" class="input" />
+          <p class="input-hint">{{ t('admin.accounts.minInputTokensHint') }}</p>
+        </div>
+        <div>
           <label class="input-label">{{ t('admin.accounts.billingRateMultiplier') }}</label>
           <input
             v-model.number="form.rate_multiplier"
@@ -4919,6 +4924,7 @@ const form = reactive({
   concurrency: 1 as number | '',
   load_factor: null as number | null,
   priority: 1,
+  min_input_tokens: 0,
   rate_multiplier: 1,
   status: 'active' as 'active' | 'inactive' | 'error',
   group_ids: [] as number[],
@@ -5052,6 +5058,7 @@ const syncFormFromAccount = (newAccount: Account | null) => {
   form.concurrency = newAccount.concurrency
   form.load_factor = newAccount.load_factor ?? null
   form.priority = newAccount.priority
+  form.min_input_tokens = Number((newAccount.extra as Record<string, unknown> | undefined)?.min_input_tokens) || 0
   form.rate_multiplier = newAccount.rate_multiplier ?? 1
   form.status = (newAccount.status === 'active' || newAccount.status === 'inactive' || newAccount.status === 'error')
     ? newAccount.status
@@ -7155,6 +7162,16 @@ const handleSubmit = async () => {
       delete sanitizedExtra.auto_reset_credit_5h_threshold
       delete sanitizedExtra.auto_reset_credit_7d_threshold
       delete sanitizedExtra.codex_auto_reset_credit_state
+    }
+
+    if (!Number.isInteger(form.min_input_tokens) || form.min_input_tokens < 0 || form.min_input_tokens > 10000000) {
+      appStore.showError(t('admin.accounts.minInputTokensInvalid'))
+      return
+    }
+    const oldMinimum = Number((props.account.extra as Record<string, unknown> | undefined)?.min_input_tokens) || 0
+    if (form.min_input_tokens !== oldMinimum) {
+      const currentExtra = (updatePayload.extra as Record<string, unknown>) || (props.account.extra as Record<string, unknown>) || {}
+      updatePayload.extra = { ...currentExtra, min_input_tokens: form.min_input_tokens }
     }
 
     const canContinue = await ensureAntigravityMixedChannelConfirmed(async () => {

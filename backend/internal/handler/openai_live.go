@@ -109,7 +109,11 @@ func (h *OpenAIGatewayHandler) Live(c *gin.Context) {
 	defer userRelease()
 
 	identity := liveCallIdentity(c, apiKey, subject.UserID, subscription)
-	liveCtx := service.WithAccountModerationHook(c.Request.Context(), func(accountID int64) error {
+	// A Live call selects its account before audio or text arrives over WebRTC.
+	// Its future input cannot be estimated at selection time, so only accounts
+	// without a minimum are eligible for the connection.
+	liveBaseCtx := service.WithAccountInputEstimate(c.Request.Context(), func(string) int { return 0 })
+	liveCtx := service.WithAccountModerationHook(liveBaseCtx, func(accountID int64) error {
 		if d := checkSelectedAccountModeration(c, accountID); d != nil && !d.AllowNextStage {
 			return &accountModerationBlockedError{decision: d}
 		}

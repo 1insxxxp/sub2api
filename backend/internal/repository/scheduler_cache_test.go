@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -193,4 +194,16 @@ func TestSchedulerMetadataAccountDropsInvalidUpstreamBillingProbe(t *testing.T) 
 
 		require.NotContains(t, metadata.Extra, service.UpstreamBillingProbeExtraKey)
 	}
+}
+
+func TestMinimumInputSurvivesSchedulerMetadata(t *testing.T) {
+	account := service.Account{ID: 10, Extra: map[string]any{"min_input_tokens": 100, "private_value": "omit"}}
+	_, payload, err := marshalSchedulerCacheAccount(account)
+	require.NoError(t, err)
+	var cached service.Account
+	require.NoError(t, json.Unmarshal(payload, &cached))
+	require.EqualValues(t, 100, cached.Extra["min_input_tokens"])
+	require.NotContains(t, cached.Extra, "private_value")
+	ctx := service.WithAccountInputEstimate(context.Background(), func(string) int { return 99 })
+	require.False(t, service.AccountMeetsMinimumInput(ctx, &cached, "gemini"))
 }

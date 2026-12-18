@@ -232,6 +232,32 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 		}
 	}
 
+	// Each batch item is an independent model input. Choose an account that can
+	// accept even the shortest prompt, rather than summing unrelated items.
+	prompts := make([]string, len(normalized.Items))
+	for i, item := range normalized.Items {
+		prompts[i] = item.Prompt
+	}
+	ctx = WithAccountInputEstimate(ctx, func(model string) int {
+		codec, err := openAIInputTokensCodecForModel(model)
+		if err != nil {
+			return 0
+		}
+		minimum := int(^uint(0) >> 1)
+		for _, prompt := range prompts {
+			count, err := countInflightText(codec, prompt)
+			if err != nil {
+				return 0
+			}
+			if count < minimum {
+				minimum = count
+			}
+		}
+		if len(prompts) == 0 {
+			return 0
+		}
+		return minimum
+	})
 	provider, account, err := s.selectProviderAndAccount(ctx, owner, normalized.Provider, normalized.Model)
 	if err != nil {
 		return nil, err
@@ -957,7 +983,7 @@ func (s *BatchImagePublicService) selectProviderAndAccount(ctx context.Context, 
 		})
 		for i := range accounts {
 			account := accounts[i]
-			if !account.IsSchedulable() || !account.IsModelSupported(model) {
+			if !account.IsSchedulable() || !account.IsModelSupported(model) || !AccountMeetsMinimumInput(ctx, &account, model) {
 				continue
 			}
 			if provider.SupportsAccount(&account) {

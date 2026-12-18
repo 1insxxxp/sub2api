@@ -57,6 +57,9 @@ func (h *OpenAIGatewayHandler) GrokRealtime(c *gin.Context) {
 	// Keep the HTTP response uncommitted while selecting and probing an account.
 	// Realtime is not an HTTP streaming response; using reqStream=true here would
 	// let the wait queue flush an SSE ping before the WebSocket handshake succeeds.
+	// Realtime input arrives only after account selection, so its amount cannot
+	// be estimated when establishing the WebSocket.
+	c.Request = c.Request.WithContext(service.WithAccountInputEstimate(c.Request.Context(), func(string) int { return 0 }))
 	failed := map[int64]struct{}{}
 	var selection *service.AccountSelectionResult
 	var release func()

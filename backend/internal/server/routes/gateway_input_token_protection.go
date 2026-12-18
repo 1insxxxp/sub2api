@@ -38,8 +38,37 @@ func inputProtectionRoute(path string) bool {
 	return strings.Contains(path, "/models/") && (strings.HasSuffix(path, ":generateContent") || strings.HasSuffix(path, ":streamGenerateContent"))
 }
 
+// Account limits also apply to inference endpoints that are not part of the
+// billing input-protection middleware.
+func accountMinimumInputRoute(path string) bool {
+	if inputProtectionRoute(path) {
+		return true
+	}
+	for _, suffix := range []string{
+		"/images/generations/async", "/images/edits/async", "/ai/generate-image",
+		"/videos", "/videos/generations", "/videos/edits", "/videos/extensions", "/tts", "/stt",
+	} {
+		if strings.HasSuffix(path, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
 func captureOriginalCustomerInput(c *gin.Context) {
-	if c.Request.Method != http.MethodPost || !inputProtectionRoute(c.Request.URL.Path) {
+	if c.Request.Method != http.MethodPost || !accountMinimumInputRoute(c.Request.URL.Path) {
+		return
+	}
+	body, err := httputil.ReadRequestBodyWithPrealloc(c.Request)
+	if err != nil {
+		if !middleware.RejectRequestBodyReadError(c, "middleware.account_minimum_input", err) {
+			middleware.AbortWithRequestBodyReadFailure(c, "middleware.account_minimum_input", err)
+		}
+		return
+	}
+	requestmodel.ResetRequestBody(c.Request, body)
+	c.Request = c.Request.WithContext(service.WithAccountInputRequestContentType(c.Request.Context(), body, c.GetHeader("Content-Type")))
+	if !inputProtectionRoute(c.Request.URL.Path) {
 		return
 	}
 	key, _ := middleware.GetAPIKeyFromContext(c)
@@ -52,14 +81,6 @@ func captureOriginalCustomerInput(c *gin.Context) {
 	if !source && (key.Group == nil || !key.Group.GeminiInputCountingEnabled) {
 		return
 	}
-	body, err := httputil.ReadRequestBodyWithPrealloc(c.Request)
-	if err != nil {
-		if !middleware.RejectRequestBodyReadError(c, "middleware.input_token_protection", err) {
-			middleware.AbortWithRequestBodyReadFailure(c, "middleware.input_token_protection", err)
-		}
-		return
-	}
-	requestmodel.ResetRequestBody(c.Request, body)
 	model := compositeGeminiModelFromParams(c)
 	if model == "" {
 		model = compositeRequestModelFromBody(c.GetHeader("Content-Type"), body)

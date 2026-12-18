@@ -274,6 +274,9 @@ func newAsyncImageContext(c *gin.Context, body []byte, timeoutDuration time.Dura
 	}
 	base := context.WithoutCancel(retained)
 	executionCtx, cancelExecution := context.WithTimeout(base, timeoutDuration)
+	// The original HTTP request ends before the worker starts. Give the worker
+	// its own estimator whose lifetime follows the detached execution context.
+	executionCtx = service.WithAccountInputRequestContentType(executionCtx, body, c.GetHeader("Content-Type"))
 	cancel := func() {
 		cancelExecution()
 		releaseBody()

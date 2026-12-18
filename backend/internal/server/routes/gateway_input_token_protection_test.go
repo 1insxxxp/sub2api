@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+	"io"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -170,6 +171,28 @@ func TestInputProtectionCustomGroupOwnsOptIn(t *testing.T) {
 				want = service.EstimateCustomerInputTokenProtection(path, []byte(body)).Limit
 			}
 			require.EqualValues(t, want, gjson.Get(w.Body.String(), "usage.input_tokens").Int())
+		})
+	}
+}
+
+func TestMinimumInputMiddlewareRoutesAndPreservesBody(t *testing.T) {
+	for _, path := range []string{"/v1/chat/completions", "/v1beta/models/gemini:generateContent", "/v1/images/generations/async", "/v1/videos", "/v1/tts"} {
+		t.Run(path, func(t *testing.T) {
+			original := `{"prompt":"` + strings.Repeat("word ", 150) + `"}`
+			r := gin.New()
+			r.POST(path, captureOriginalCustomerInput, func(c *gin.Context) {
+				account := &service.Account{Extra: map[string]any{"min_input_tokens": 100}}
+				require.True(t, service.AccountMeetsMinimumInput(c.Request.Context(), account, "gemini"))
+				body, err := io.ReadAll(c.Request.Body)
+				require.NoError(t, err)
+				require.Equal(t, original, string(body))
+				c.Status(200)
+			})
+			req := httptest.NewRequest("POST", path, strings.NewReader(original))
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			require.Equal(t, 200, w.Code)
 		})
 	}
 }

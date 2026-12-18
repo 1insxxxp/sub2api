@@ -45,6 +45,22 @@ func TestBatchImagePublicService_SelectAccountPriority(t *testing.T) {
 	}
 }
 
+func TestMinimumInputBatchImageUsesShortestItem(t *testing.T) {
+	svc, repo, _, _, _ := newTestBatchImagePublicService(true)
+	a := testBatchImageAccount(101, AccountTypeAPIKey)
+	b := testBatchImageAccount(202, AccountTypeAPIKey)
+	a.Priority, b.Priority = 1, 2
+	a.Extra = map[string]any{"min_input_tokens": 100}
+	svc.AccountRepo = &publicBatchImageAccountRepo{accounts: []Account{a, b}}
+	svc.Config.BatchImage.MaxPromptCharsPerItem = 1000
+	req := validBatchImageSubmitRequest()
+	req.Items[0].Prompt = strings.Repeat("word ", 150)
+	req.Items[1].Prompt = "short"
+	got, err := svc.Submit(context.Background(), testBatchImageOwner(), req, "")
+	require.NoError(t, err)
+	require.Equal(t, int64(202), *repo.jobs[got.ID].AccountID)
+}
+
 func TestBatchImagePublicService_Submit(t *testing.T) {
 	ctx := context.Background()
 

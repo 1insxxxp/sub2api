@@ -288,3 +288,18 @@ func TestAsyncImageHandlerDisabledReturns404(t *testing.T) {
 	// No task was created / persisted.
 	require.Empty(t, store.tasks)
 }
+
+func TestMinimumInputAsyncImageSurvivesSubmitContextCancellation(t *testing.T) {
+	body := []byte(`{"prompt":"` + strings.Repeat("word ", 150) + `"}`)
+	parent, cancelParent := context.WithCancel(context.Background())
+	parent = service.WithAccountInputRequest(parent, body)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations/async", strings.NewReader(string(body))).WithContext(parent)
+	c.Request.Header.Set("Content-Type", "application/json")
+	task, _, cancelTask, err := newAsyncImageContext(c, body, time.Minute)
+	require.NoError(t, err)
+	defer cancelTask()
+	cancelParent()
+	account := &service.Account{Extra: map[string]any{"min_input_tokens": 100}}
+	require.True(t, service.AccountMeetsMinimumInput(task.Request.Context(), account, "gpt-image-2"))
+}

@@ -1814,6 +1814,9 @@ func (s *defaultOpenAIAccountScheduler) isAccountRequestCompatibleReason(ctx con
 	if account == nil {
 		return false, "account_nil"
 	}
+	if !AccountMeetsMinimumInput(ctx, account, req.RequestedModel) {
+		return false, "minimum_input_tokens"
+	}
 	if source, ok := CompositeRouteSourceFromContext(ctx); ok && source == CompositeRouteSourceAccount {
 		if publicModel, modelOK := RequestedPublicModelFromContext(ctx); modelOK && !CompositeAccountMeetsClaimTier(ctx, account, publicModel) {
 			return false, "account_model_not_owned"
@@ -2221,6 +2224,31 @@ func (s *OpenAIGatewayService) SelectAccountWithSchedulerForImages(
 // quarantine checks bypassed, so healthy proxies always win the first pass
 // and quarantined ones only serve when nothing else can.
 func (s *OpenAIGatewayService) selectAccountWithScheduler(
+	ctx context.Context,
+	groupID *int64,
+	previousResponseID string,
+	sessionHash string,
+	requestedModel string,
+	excludedIDs map[int64]struct{},
+	requiredTransport OpenAIUpstreamTransport,
+	requiredCapability OpenAIEndpointCapability,
+	requiredImageCapability OpenAIImagesCapability,
+	requireCompact bool,
+	platform string,
+	previousResponseCanMove bool,
+	useUpstreamTokenCost bool,
+) (*AccountSelectionResult, OpenAIAccountScheduleDecision, error) {
+	var decision OpenAIAccountScheduleDecision
+	result, err := selectWithMinimumInput(ctx, requestedModel, excludedIDs, func(ids map[int64]struct{}) (*AccountSelectionResult, error) {
+		var result *AccountSelectionResult
+		var err error
+		result, decision, err = s.selectAccountWithSchedulerUnchecked(ctx, groupID, previousResponseID, sessionHash, requestedModel, ids, requiredTransport, requiredCapability, requiredImageCapability, requireCompact, platform, previousResponseCanMove, useUpstreamTokenCost)
+		return result, err
+	})
+	return result, decision, err
+}
+
+func (s *OpenAIGatewayService) selectAccountWithSchedulerUnchecked(
 	ctx context.Context,
 	groupID *int64,
 	previousResponseID string,
