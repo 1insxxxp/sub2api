@@ -145,6 +145,10 @@ func dashboardUsageMeasures() string {
 }
 
 func dashboardUsageSource(scope string, projected bool) string {
+	return dashboardUsageSourceWithSnapshot(scope, projected, nil)
+}
+
+func dashboardUsageSourceWithSnapshot(scope string, projected bool, snapshot *dashboardRollupReadSnapshot) string {
 	if scope != "user_id" && scope != "api_key_id" {
 		panic("unsupported dashboard scope")
 	}
@@ -152,26 +156,49 @@ func dashboardUsageSource(scope string, projected bool) string {
 	if !projected {
 		return `SELECT ` + columns + ` FROM usage_logs ul WHERE ul.` + scope + ` = $1`
 	}
-	return `WITH cutoff AS MATERIALIZED (
+	boundary := "(SELECT boundary FROM cutoff)"
+	dirty := true
+	prefix := `WITH cutoff AS MATERIALIZED (
 		SELECT COALESCE((SELECT LEAST(closed_before, $4::timestamptz)
 			FROM usage_dashboard_rollup_state WHERE id = 1 AND enabled AND ready),
 			'-infinity'::timestamptz) AS boundary
 	), dirty AS MATERIALIZED (
 		SELECT DISTINCT bucket_start FROM usage_dashboard_rollup_changes
 		WHERE bucket_start < (SELECT boundary FROM cutoff)
-	)
-	SELECT ul.bucket_start AS created_at, ul.user_id, ul.api_key_id, ul.account_id,
+	) `
+	if snapshot != nil {
+		boundary = "$4::timestamptz"
+		dirty = len(snapshot.dirty) > 0
+		prefix = ""
+		if dirty {
+			prefix = `WITH dirty AS MATERIALIZED (
+				SELECT bucket_start FROM unnest($5::timestamptz[]) AS d(bucket_start)
+				WHERE bucket_start < $4::timestamptz
+			) `
+		}
+	}
+	query := prefix + `SELECT ul.bucket_start AS created_at, ul.user_id, ul.api_key_id, ul.account_id,
 		NULLIF(ul.group_id, 0) AS group_id, ul.requests,
 		ul.input_tokens, ul.output_tokens, ul.cache_creation_tokens, ul.cache_read_tokens,
 		ul.total_cost, ul.actual_cost, ul.net_actual_cost, ul.duration_sum, ul.duration_count
 	FROM usage_dashboard_hourly_rollups ul
-	WHERE ul.` + scope + ` = $1 AND ul.bucket_start < (SELECT boundary FROM cutoff)
-		AND NOT EXISTS (SELECT 1 FROM dirty d WHERE d.bucket_start = ul.bucket_start)
+	WHERE ul.` + scope + ` = $1 AND ul.bucket_start < ` + boundary
+	if dirty {
+		query += ` AND NOT EXISTS (SELECT 1 FROM dirty d WHERE d.bucket_start = ul.bucket_start)`
+	}
+	query += `
 	UNION ALL SELECT ` + columns + ` FROM usage_logs ul
-	WHERE ul.` + scope + ` = $1 AND ul.created_at >= (SELECT boundary FROM cutoff)
+	WHERE ul.` + scope + ` = $1 AND ul.created_at >= ` + boundary
+	if dirty {
+		query += `
 	UNION ALL SELECT ` + columns + ` FROM dirty d JOIN usage_logs ul
 		ON ul.created_at >= d.bucket_start AND ul.created_at < d.bucket_start + INTERVAL '1 hour'
 	WHERE ul.` + scope + ` = $1`
+		if snapshot != nil {
+			query += ` AND ul.created_at >= $6::timestamptz AND ul.created_at < $7::timestamptz`
+		}
+	}
+	return query
 }
 
 func dashboardQueryArgs(id int64, today, recent time.Time, projected bool) []any {
@@ -191,14 +218,14 @@ type dashboardUsageSQLParts struct {
 	requests, durationColumn, durationCount, durationAverage, netCost string
 }
 
-func dashboardUsageQueryParts(scope string, projected bool) dashboardUsageSQLParts {
+func dashboardUsageQueryParts(scope string, projected bool, snapshot *dashboardRollupReadSnapshot) dashboardUsageSQLParts {
 	parts := dashboardUsageSQLParts{
 		table: "usage_logs", requests: "COUNT(*)", durationColumn: "duration_ms",
 		durationCount: "COUNT(ul.duration_ms)", durationAverage: "COALESCE(AVG(ul.duration_ms), 0)",
 		netCost: "GREATEST(ul.actual_cost - ul.compensated_cost, 0)",
 	}
 	if projected {
-		source := `dashboard_usage AS (` + dashboardUsageSource(scope, true) + `)`
+		source := `dashboard_usage AS (` + dashboardUsageSourceWithSnapshot(scope, true, snapshot) + `)`
 		parts.userSourceCTE, parts.keySourceCTE = source+`, `, `WITH `+source
 		parts.table, parts.requests = "dashboard_usage", "SUM(ul.requests)"
 		parts.durationColumn, parts.durationCount = "duration_sum", "SUM(ul.duration_count)"
