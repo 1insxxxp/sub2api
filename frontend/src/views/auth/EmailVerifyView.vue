@@ -309,12 +309,20 @@ watch(validationToastMessage, (value, previousValue) => {
 
 onMounted(async () => {
   const activePendingSession = authStore.pendingAuthSession as PendingAuthSessionSummary | null
+  let verificationCodeExpiresAt: number | null = null
 
   // Load registration data from sessionStorage
   const registerDataStr = sessionStorage.getItem('register_data')
   if (registerDataStr) {
     try {
       const registerData = JSON.parse(registerDataStr)
+      if (
+        typeof registerData.verification_code_expires_at === 'number' &&
+        Number.isFinite(registerData.verification_code_expires_at) &&
+        registerData.verification_code_expires_at > 0
+      ) {
+        verificationCodeExpiresAt = registerData.verification_code_expires_at
+      }
       email.value = registerData.email || ''
       password.value = registerData.password || ''
       initialTurnstileToken.value =
@@ -363,9 +371,14 @@ onMounted(async () => {
     console.error('Failed to load public settings:', error)
   }
 
-  // Auto-send verification code if we have valid data
+  // New registrations send on Continue; preserve the countdown across refreshes.
   if (hasRegisterData.value) {
-    await sendCode()
+    if (!isPendingOAuthFlow() && verificationCodeExpiresAt !== null) {
+      codeSent.value = true
+      startCountdown(Math.max(0, Math.ceil((verificationCodeExpiresAt - Date.now()) / 1000)))
+    } else {
+      await sendCode()
+    }
   }
 })
 
@@ -513,6 +526,7 @@ async function sendCode(): Promise<void> {
   errorMessage.value = ''
   let requestSucceeded = false
   let captchaProofUsed = false
+  let verificationCodeExpiresAt: number | undefined
 
   try {
     if (!shouldBypassRegistrationEmailPolicy() && !isRegistrationEmailSuffixAllowed(email.value, registrationEmailSuffixWhitelist.value)) {
@@ -561,6 +575,9 @@ async function sendCode(): Promise<void> {
 
     codeSent.value = true
     startCountdown(response.countdown)
+    if (!isPendingOAuthFlow()) {
+      verificationCodeExpiresAt = Date.now() + response.countdown * 1000
+    }
 
     showResendTurnstile.value = false
   } catch (error: unknown) {
@@ -569,8 +586,10 @@ async function sendCode(): Promise<void> {
 
     appStore.showError(errorMessage.value)
   } finally {
+    if (captchaProofUsed || verificationCodeExpiresAt !== undefined) {
+      persistRegistrationVerification(verificationCodeExpiresAt)
+    }
     if (captchaProofUsed) {
-      clearStoredCaptchaProof()
       initialTurnstileToken.value = ''
       initialTencentCaptchaRandstr.value = ''
       resendTurnstileToken.value = ''
@@ -584,12 +603,15 @@ async function sendCode(): Promise<void> {
   }
 }
 
-function clearStoredCaptchaProof(): void {
+function persistRegistrationVerification(expiresAt?: number): void {
   const registerDataStr = sessionStorage.getItem('register_data')
   if (!registerDataStr) return
 
   try {
     const registerData = JSON.parse(registerDataStr) as Record<string, unknown>
+    if (expiresAt !== undefined) {
+      registerData.verification_code_expires_at = expiresAt
+    }
     delete registerData.turnstile_token
     delete registerData.tencent_captcha_ticket
     delete registerData.tencent_captcha_randstr
@@ -770,6 +792,12 @@ function buildEmailSuffixNotAllowedMessage(): string {
 
 function buildRegistrationErrorMessage(error: unknown, fallback: string): string {
   const code = extractApiErrorCode(error)
+  if (code === 'EMAIL_EXISTS') {
+    return t('auth.emailAlreadyRegistered')
+  }
+  if (code === 'QQ_EMAIL_NUMERIC_REQUIRED') {
+    return t('auth.qqEmailNumericRequired')
+  }
   if (code === 'REGISTRATION_NOT_ALLOWED' || code === 'REGISTRATION_COOLDOWN' || code === 'REGISTRATION_CAPTCHA_REQUIRED' || code === 'REGISTRATION_CAPTCHA_UNAVAILABLE') {
     return t(`auth.errors.${code}`)
   }

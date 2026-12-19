@@ -7,6 +7,7 @@ const {
   getAffiliateReferralStatusMock,
   resolveAffiliateReferralMock,
   registerMock,
+  sendVerifyCodeMock,
   routeQuery,
   showErrorMock,
   pushMock,
@@ -17,6 +18,7 @@ const {
   getAffiliateReferralStatusMock: vi.fn(),
   resolveAffiliateReferralMock: vi.fn(),
   registerMock: vi.fn(),
+  sendVerifyCodeMock: vi.fn(),
   routeQuery: {} as Record<string, string | undefined>,
   showErrorMock: vi.fn(),
   pushMock: vi.fn(),
@@ -76,6 +78,7 @@ vi.mock('@/api/auth', async () => {
   const actual = await vi.importActual<typeof import('@/api/auth')>('@/api/auth')
   return {
     ...actual,
+    sendVerifyCode: (...args: unknown[]) => sendVerifyCodeMock(...args),
     getPublicSettings: (...args: unknown[]) => getPublicSettingsMock(...args),
     getAffiliateReferralStatus: (...args: unknown[]) => getAffiliateReferralStatusMock(...args),
     resolveAffiliateReferral: (...args: unknown[]) => resolveAffiliateReferralMock(...args)
@@ -110,6 +113,8 @@ describe('RegisterView invitation layout', () => {
     getAffiliateReferralStatusMock.mockReset()
     resolveAffiliateReferralMock.mockReset()
     registerMock.mockReset()
+    sendVerifyCodeMock.mockReset()
+    sendVerifyCodeMock.mockResolvedValue({ countdown: 60 })
     showErrorMock.mockReset()
     pushMock.mockReset()
     verifyActionMock.mockReset()
@@ -249,7 +254,8 @@ describe('RegisterView invitation layout', () => {
     expect(JSON.parse(sessionStorage.getItem('register_data')!)).toEqual({
       email: 'user@example.com',
       password: 'secret-123',
-      affiliate_referral_locked: false
+      affiliate_referral_locked: false,
+      verification_code_expires_at: expect.any(Number)
     })
     expect(pushMock).toHaveBeenCalledWith('/email-verify')
     expect(registerMock).not.toHaveBeenCalled()
@@ -532,7 +538,9 @@ describe('RegisterView invitation layout', () => {
     expect(showErrorMock).not.toHaveBeenCalled()
   })
 
-  it('blocks non-numeric QQ addresses before navigating to email verification', async () => {
+  it.each([
+    'alias@qq.com', '123abc@QQ.COM', '123+tag@qq.com', '１２３@qq.com'
+  ])('blocks non-numeric QQ address %s before sending mail or navigating', async (email) => {
     getPublicSettingsMock.mockResolvedValueOnce({
       ...publicSettings,
       turnstile_enabled: false,
@@ -542,7 +550,7 @@ describe('RegisterView invitation layout', () => {
 
     const wrapper = mountRegister()
     await flushPromises()
-    await wrapper.get('#email').setValue('xiapeng8618@qq.com')
+    await wrapper.get('#email').setValue(email)
     await wrapper.get('#password').setValue('secret-123')
     await wrapper.get('#confirmPassword').setValue('secret-123')
     await wrapper.get('form').trigger('submit.prevent')
@@ -552,7 +560,62 @@ describe('RegisterView invitation layout', () => {
     expect(showErrorMock).toHaveBeenCalledWith('auth.qqEmailNumericRequired')
     expect(pushMock).not.toHaveBeenCalled()
     expect(registerMock).not.toHaveBeenCalled()
+    expect(sendVerifyCodeMock).not.toHaveBeenCalled()
+    expect(verifyActionMock).not.toHaveBeenCalled()
     expect(sessionStorage.getItem('register_data')).toBeNull()
+  })
+
+  it.each([
+    ['EMAIL_EXISTS', 'auth.emailAlreadyRegistered'],
+    ['QQ_EMAIL_NUMERIC_REQUIRED', 'auth.qqEmailNumericRequired']
+  ])('blocks %s on continue even when public settings are stale', async (reason, message) => {
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings, turnstile_enabled: false, email_verify_enabled: true
+    })
+    sendVerifyCodeMock.mockRejectedValueOnce({ reason, message: 'upstream English message' })
+    const wrapper = mountRegister()
+    await flushPromises()
+    await wrapper.get('#email').setValue('123456789@qq.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(sendVerifyCodeMock).toHaveBeenCalledOnce()
+    expect(showErrorMock).toHaveBeenCalledWith(message)
+    expect(pushMock).not.toHaveBeenCalled()
+    expect(registerMock).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('register_data')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('waits for the verification request before continuing and does not store a used captcha proof', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings, turnstile_enabled: false, email_verify_enabled: true,
+      tencent_captcha_enabled: true, tencent_captcha_app_id: 'app-id'
+    })
+    let resolveSend!: (response: { countdown: number }) => void
+    sendVerifyCodeMock.mockReturnValueOnce(new Promise((resolve) => { resolveSend = resolve }))
+    const wrapper = mountRegister()
+    await flushPromises()
+    await wrapper.get('#email').setValue('123456789@qq.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(sendVerifyCodeMock).toHaveBeenCalledWith(expect.objectContaining({
+      email: '123456789@qq.com', tencent_captcha_ticket: 'ticket', tencent_captcha_randstr: 'randstr'
+    }))
+    expect(pushMock).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('register_data')).toBeNull()
+    resolveSend({ countdown: 60 })
+    await flushPromises()
+    expect(pushMock).toHaveBeenCalledWith('/email-verify')
+    const draft = JSON.parse(sessionStorage.getItem('register_data')!)
+    expect(draft.verification_code_expires_at).toBeGreaterThan(Date.now())
+    expect(draft).not.toHaveProperty('turnstile_token')
+    expect(draft).not.toHaveProperty('tencent_captcha_ticket')
+    expect(draft).not.toHaveProperty('tencent_captcha_randstr')
+    wrapper.unmount()
   })
 
   it('allows numeric QQ addresses to continue to email verification', async () => {

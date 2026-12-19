@@ -388,8 +388,7 @@ func (s *AuthService) SendVerifyCode(ctx context.Context, email string, locale .
 	return s.emailService.SendVerifyCode(ctx, email, siteName, firstEmailLocale(locale))
 }
 
-// SendVerifyCodeAsync accepts registration verification requests without revealing
-// whether the address, an alias, or a deleted identity is already registered.
+// SendVerifyCodeAsync rejects ineligible registration addresses before queuing mail.
 func (s *AuthService) SendVerifyCodeAsync(ctx context.Context, email string, locale ...string) (*SendVerifyCodeResult, error) {
 	if s.settingService == nil || !s.settingService.IsRegistrationEnabled(ctx) {
 		return nil, ErrRegDisabled
@@ -401,20 +400,19 @@ func (s *AuthService) SendVerifyCodeAsync(ctx context.Context, email string, loc
 	if err := s.validateRegistrationEmailQuota(ctx, email); err != nil {
 		return nil, err
 	}
-	if s.emailQueueService == nil {
-		return nil, ErrServiceUnavailable
-	}
 	existsEmail, err := s.existsByEmailOrAlias(ctx, email)
 	if err != nil {
 		logger.LegacyPrintf("service.auth", "[Auth] Database error checking email exists: %v", err)
 		return nil, ErrServiceUnavailable
 	}
-	result := &SendVerifyCodeResult{Countdown: 60}
 	if existsEmail {
-		return result, nil
+		return nil, ErrEmailExists
 	}
-	// Delivery is asynchronous already. Keep queue failures private as well, so a
-	// saturated queue cannot become a second address-enumeration signal.
+	if s.emailQueueService == nil {
+		return nil, ErrServiceUnavailable
+	}
+	result := &SendVerifyCodeResult{Countdown: 60}
+	// Delivery is asynchronous. Record queue failures for operational diagnostics.
 	siteName := s.settingService.GetSiteName(ctx)
 	if err := s.emailQueueService.EnqueueVerifyCode(email, siteName, firstEmailLocale(locale)); err != nil {
 		logger.LegacyPrintf("service.auth", "[Auth] Failed to enqueue registration verification: %v", err)

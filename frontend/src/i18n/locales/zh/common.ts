@@ -409,6 +409,7 @@ export default {
     emailRequired: '请输入邮箱',
     invalidEmail: '请输入有效的邮箱地址',
     qqEmailNumericRequired: "QQ 邮箱必须使用纯数字账号，例如 123456789{'@'}qq.com",
+    emailAlreadyRegistered: '该邮箱已注册，请直接登录或找回密码。',
     passwordRequired: '请输入密码',
     passwordMinLength: '密码至少需要 6 个字符',
     loginFailed: '登录失败，请检查您的凭据后重试。',
