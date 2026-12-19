@@ -92,6 +92,7 @@ export const useAuthStore = defineStore('auth', () => {
   let sessionVersion = 0
   let userRefreshVersion = 0
   let appliedUserRefreshVersion = 0
+  let pendingUserRefresh: { session: number; version: number; promise: Promise<User> } | null = null
 
   useEventListener('storage', (event) => {
     if (event.storageArea === localStorage && (event.key === SUPPORT_BUBBLE_DISMISSED_KEY || event.key === null)) {
@@ -145,7 +146,7 @@ export const useAuthStore = defineStore('auth', () => {
         tokenExpiresAt.value = savedExpiresAt ? parseInt(savedExpiresAt, 10) : null
 
         // Immediately refresh user data from backend (async, don't block)
-        refreshUser().catch((error) => {
+        refreshUser({ reuseInFlight: true }).catch((error) => {
           console.error('Failed to refresh user on init:', error)
         })
 
@@ -485,38 +486,50 @@ export const useAuthStore = defineStore('auth', () => {
    * @returns Promise resolving to the updated user
    * @throws Error if not authenticated or request fails
    */
-  async function refreshUser(): Promise<User> {
+  async function refreshUser(options: { reuseInFlight?: boolean } = {}): Promise<User> {
     if (!token.value) {
       throw new Error('Not authenticated')
     }
 
     const session = sessionVersion
+    // Initialization may share an active read. Mutation-triggered refreshes remain independent.
+    if (options.reuseInFlight && pendingUserRefresh?.session === session && pendingUserRefresh.version === userRefreshVersion) {
+      return pendingUserRefresh.promise
+    }
     const requestVersion = ++userRefreshVersion
+    const request = (async () => {
+      try {
+        const response = await authAPI.getCurrentUser()
+        if (session !== sessionVersion) {
+          throw new Error('Authentication session changed')
+        }
+        if (requestVersion < appliedUserRefreshVersion && user.value) {
+          return user.value
+        }
+        appliedUserRefreshVersion = requestVersion
+        if (response.data.run_mode) {
+          runMode.value = response.data.run_mode
+        }
+        const { run_mode: _run_mode, ...userData } = response.data
+        user.value = userData
+
+        // Update localStorage
+        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userData))
+
+        return userData
+      } catch (error) {
+        // If refresh fails with 401, clear auth state
+        if (session === sessionVersion && requestVersion === userRefreshVersion && (error as { status?: number }).status === 401) {
+          clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+        }
+        throw error
+      }
+    })()
+    pendingUserRefresh = { session, version: requestVersion, promise: request }
     try {
-      const response = await authAPI.getCurrentUser()
-      if (session !== sessionVersion) {
-        throw new Error('Authentication session changed')
-      }
-      if (requestVersion < appliedUserRefreshVersion && user.value) {
-        return user.value
-      }
-      appliedUserRefreshVersion = requestVersion
-      if (response.data.run_mode) {
-        runMode.value = response.data.run_mode
-      }
-      const { run_mode: _run_mode, ...userData } = response.data
-      user.value = userData
-
-      // Update localStorage
-      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userData))
-
-      return userData
-    } catch (error) {
-      // If refresh fails with 401, clear auth state
-      if (session === sessionVersion && requestVersion === userRefreshVersion && (error as { status?: number }).status === 401) {
-        clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
-      }
-      throw error
+      return await request
+    } finally {
+      if (pendingUserRefresh?.promise === request) pendingUserRefresh = null
     }
   }
 

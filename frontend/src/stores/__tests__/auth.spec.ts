@@ -425,6 +425,98 @@ describe('useAuthStore', () => {
   // --- refreshUser ---
 
   describe('refreshUser', () => {
+    it('keeps explicit refreshes independent and shares the newest pending request', async () => {
+      mockLogin.mockResolvedValue(fakeAuthResponse)
+      const store = useAuthStore()
+      await store.login({ email: fakeUser.email, password: '123456' })
+      let finishOld!: (value: { data: typeof fakeUser }) => void
+      let finishNew!: (value: { data: typeof fakeUser }) => void
+      mockGetCurrentUser
+        .mockReturnValueOnce(new Promise((resolve) => { finishOld = resolve }))
+        .mockReturnValueOnce(new Promise((resolve) => { finishNew = resolve }))
+      const initial = store.refreshUser({ reuseInFlight: true })
+      const explicit = store.refreshUser()
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(2)
+      finishOld({ data: fakeUser })
+      await initial
+      const shared = store.refreshUser({ reuseInFlight: true })
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(2)
+      finishNew({ data: { ...fakeUser, balance: 120 } })
+      expect((await explicit).balance).toBe(120)
+      expect((await shared).balance).toBe(120)
+      expect(store.user?.balance).toBe(120)
+    })
+
+    it('clears the current session when a shared request is unauthorized', async () => {
+      mockLogin.mockResolvedValue(fakeAuthResponse)
+      const store = useAuthStore()
+      await store.login({ email: fakeUser.email, password: '123456' })
+      mockGetCurrentUser.mockRejectedValueOnce({ status: 401 })
+      const results = await Promise.allSettled([
+        store.refreshUser({ reuseInFlight: true }),
+        store.refreshUser({ reuseInFlight: true }),
+      ])
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(1)
+      expect(results.every((result) => result.status === 'rejected')).toBe(true)
+      expect(store.isAuthenticated).toBe(false)
+      expect(localStorage.getItem('auth_token')).toBeNull()
+    })
+
+    it('shares initialization requests only when explicitly requested', async () => {
+      mockLogin.mockResolvedValue(fakeAuthResponse)
+      const store = useAuthStore()
+      await store.login({ email: fakeUser.email, password: '123456' })
+      let finish!: (value: { data: typeof fakeUser }) => void
+      mockGetCurrentUser.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+      const first = store.refreshUser({ reuseInFlight: true })
+      const second = store.refreshUser({ reuseInFlight: true })
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(1)
+      finish({ data: fakeUser })
+      expect(await first).toEqual(fakeUser)
+      expect(await second).toEqual(fakeUser)
+      mockGetCurrentUser.mockResolvedValueOnce({ data: { ...fakeUser, balance: 120 } })
+      expect((await store.refreshUser({ reuseInFlight: true })).balance).toBe(120)
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(2)
+    })
+
+    it('shares failures without caching them or clearing a valid session', async () => {
+      mockLogin.mockResolvedValue(fakeAuthResponse)
+      const store = useAuthStore()
+      await store.login({ email: fakeUser.email, password: '123456' })
+      const failure = new Error('Temporary network failure')
+      mockGetCurrentUser.mockRejectedValueOnce(failure)
+      const results = await Promise.allSettled([
+        store.refreshUser({ reuseInFlight: true }),
+        store.refreshUser({ reuseInFlight: true }),
+      ])
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(1)
+      expect(results).toEqual([
+        { status: 'rejected', reason: failure }, { status: 'rejected', reason: failure },
+      ])
+      expect(store.isAuthenticated).toBe(true)
+      mockGetCurrentUser.mockResolvedValueOnce({ data: fakeUser })
+      await expect(store.refreshUser({ reuseInFlight: true })).resolves.toEqual(fakeUser)
+    })
+
+    it("never reuses another session's request or lets its error log out the new user", async () => {
+      mockLogin.mockResolvedValue(fakeAuthResponse)
+      const store = useAuthStore()
+      await store.login({ email: fakeUser.email, password: '123456' })
+      let rejectOld!: (reason: unknown) => void
+      mockGetCurrentUser.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectOld = reject }))
+      const old = store.refreshUser({ reuseInFlight: true })
+      const oldFailure = expect(old).rejects.toEqual({ status: 401 })
+      mockLogin.mockResolvedValueOnce({ ...fakeAuthResponse, user: fakeAdminUser })
+      await store.login({ email: fakeAdminUser.email, password: '123456' })
+      mockGetCurrentUser.mockResolvedValueOnce({ data: fakeAdminUser })
+      await expect(store.refreshUser({ reuseInFlight: true })).resolves.toEqual(fakeAdminUser)
+      rejectOld({ status: 401 })
+      await oldFailure
+      expect(store.user).toEqual(fakeAdminUser)
+      expect(store.isAuthenticated).toBe(true)
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(2)
+    })
+
     it('刷新用户数据并更新 localStorage', async () => {
       mockLogin.mockResolvedValue(fakeAuthResponse)
       const store = useAuthStore()
