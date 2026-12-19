@@ -117,7 +117,7 @@
         <router-link to="/" class="group flex min-w-0 items-center gap-2.5">
           <span class="home-minimal-logo flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-0.5">
             <span class="flex h-full w-full items-center justify-center overflow-hidden rounded-[0.6rem] bg-white dark:bg-dark-950">
-              <img :src="siteLogo || '/logo.png'" :alt="siteName" class="h-full w-full object-contain" />
+              <img :src="siteLogo || '/logo-passion-api-mark.png'" :alt="siteName" class="h-full w-full object-contain" />
             </span>
           </span>
           <span class="hidden min-w-0 truncate text-sm font-semibold sm:block">{{ siteName }}</span>
@@ -296,17 +296,18 @@
 
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import WechatServiceButton from '@/components/common/WechatServiceButton.vue'
 import Icon from '@/components/icons/Icon.vue'
-import RelayScene from '@/components/home/RelayScene.vue'
-import DaySkyScene from '@/components/home/DaySkyScene.vue'
 import homeCloudImage from '@/assets/home-cumulus.webp'
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
+
+const RelayScene = defineAsyncComponent(() => import('@/components/home/RelayScene.vue'))
+const DaySkyScene = defineAsyncComponent(() => import('@/components/home/DaySkyScene.vue'))
 
 const { t } = useI18n()
 

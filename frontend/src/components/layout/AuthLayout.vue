@@ -40,7 +40,7 @@
             class="auth-logo-frame mb-4 inline-flex h-16 w-16 items-center justify-center overflow-hidden rounded-lg bg-[linear-gradient(135deg,#2563eb,#3b82f6,#06b6d4)] p-0.5 shadow-[0_18px_44px_rgba(37,99,235,0.18)] ring-1 ring-blue-300/50"
           >
             <span class="flex h-full w-full items-center justify-center overflow-hidden rounded-[0.42rem] bg-white/95 dark:bg-dark-950/90">
-              <img :src="siteLogo || '/logo.png'" alt="Logo" class="h-full w-full object-contain" />
+              <img :src="siteLogo || '/logo-passion-api-mark.png'" alt="Logo" class="h-full w-full object-contain" />
             </span>
           </div>
           <h1 class="text-gradient mb-2 text-3xl font-bold">

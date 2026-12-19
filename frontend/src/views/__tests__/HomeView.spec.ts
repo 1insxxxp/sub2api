@@ -174,6 +174,7 @@ describe('HomeView default homepage', () => {
     expect(wrapper.find('.home-minimal-root').exists()).toBe(true)
     expect(wrapper.find('.home-minimal-header').classes()).toContain('fixed')
     expect(wrapper.find('.home-minimal-logo').exists()).toBe(true)
+    expect(wrapper.get('.home-minimal-logo img').attributes('src')).toBe('/logo-passion-api-mark.png')
     expect(wrapper.find('[data-testid="home-day-sky"]').exists()).toBe(true)
     expect(wrapper.find('.home-relay-stage').exists()).toBe(false)
     expect(wrapper.findAll('.home-minimal-reveal').length).toBeGreaterThanOrEqual(6)
