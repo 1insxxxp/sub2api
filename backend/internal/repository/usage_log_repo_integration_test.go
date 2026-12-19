@@ -1050,7 +1050,126 @@ func (s *UsageLogRepoSuite) TestGetUserDashboardStatsBoundaries() {
 	s.Require().Len(stats.ByPlatform, 1)
 	s.Require().Equal(int64(2), stats.ByPlatform[0].TotalRequests)
 	s.Require().Equal(int64(1), stats.ByPlatform[0].TodayRequests)
-	s.Require().LessOrEqual(counter.count, 4)
+	s.Require().LessOrEqual(counter.count, 3)
+}
+
+func (s *UsageLogRepoSuite) TestGetAPIKeyDashboardStatsSingleScan() {
+	user := mustCreateUser(s.T(), s.client, &service.User{Email: "key-dashboard-boundary@test.com"})
+	key := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "key-dashboard-active"})
+	otherKey := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "key-dashboard-other"})
+	account := mustCreateAccount(s.T(), s.client, &service.Account{Name: "key-dashboard-account"})
+	today := timezone.Today()
+	s.createUsageLog(user, otherKey, account, 999, 999, 99, time.Now())
+	s.createUsageLog(user, key, account, 10, 20, 2, today.Add(-time.Second))
+	midnight := s.createUsageLog(user, key, account, 3, 4, 1, today)
+	_, err := s.tx.ExecContext(s.ctx, "UPDATE usage_logs SET cache_creation_tokens = 2, cache_read_tokens = 5, duration_ms = 42 WHERE id = $1", midnight.ID)
+	s.Require().NoError(err)
+	for range 5 {
+		recent := s.createUsageLog(user, key, account, 10, 20, 0.5, time.Now())
+		_, err = s.tx.ExecContext(s.ctx, "UPDATE usage_logs SET cache_creation_tokens = 2, cache_read_tokens = 3, duration_ms = 8 WHERE id = $1", recent.ID)
+		s.Require().NoError(err)
+	}
+	var expectedRPM, expectedTPM int64
+	s.Require().NoError(scanSingleRow(s.ctx, s.repo.sql, `
+		SELECT COUNT(*) / 5, COALESCE(SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens), 0) / 5
+		FROM usage_logs WHERE api_key_id = $1 AND created_at >= $2
+	`, []any{key.ID, time.Now().Add(-5 * time.Minute)}, &expectedRPM, &expectedTPM))
+
+	counter := &dashboardQueryCounter{sqlExecutor: s.repo.sql}
+	s.repo.sql = counter
+	stats, err := s.repo.GetAPIKeyDashboardStats(s.ctx, key.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(int64(7), stats.TotalRequests)
+	s.Require().Equal(int64(6), stats.TodayRequests)
+	s.Require().Equal(int64(219), stats.TotalTokens)
+	s.Require().Equal(int64(189), stats.TodayTokens)
+	s.Require().Equal(5.5, stats.TotalActualCost)
+	s.Require().Equal(3.5, stats.TodayActualCost)
+	s.Require().Equal(82.0/6, stats.AverageDurationMs)
+	s.Require().Equal(expectedRPM, stats.Rpm)
+	// API Key throughput includes cache tokens, as in the existing endpoint.
+	s.Require().Equal(expectedTPM, stats.Tpm)
+	s.Require().Equal(1, counter.count)
+}
+
+func (s *UsageLogRepoSuite) TestGetAPIKeyDashboardStatsEmpty() {
+	user := mustCreateUser(s.T(), s.client, &service.User{Email: "key-dashboard-empty@test.com"})
+	key := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "key-dashboard-empty"})
+	for _, keyID := range []int64{key.ID, -1} {
+		stats, err := s.repo.GetAPIKeyDashboardStats(s.ctx, keyID)
+		s.Require().NoError(err)
+		s.Require().Equal(&UserDashboardStats{TotalAPIKeys: 1, ActiveAPIKeys: 1}, stats)
+	}
+}
+
+func (s *UsageLogRepoSuite) TestDashboardStatsCachedWithRealRepository() {
+	user := mustCreateUser(s.T(), s.client, &service.User{Email: "dashboard-cached@test.com"})
+	key := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "dashboard-cached"})
+	account := mustCreateAccount(s.T(), s.client, &service.Account{Name: "dashboard-cached"})
+	s.createUsageLog(user, key, account, 10, 20, 0.5, time.Now())
+	counter := &dashboardQueryCounter{sqlExecutor: s.repo.sql}
+	s.repo.sql = counter
+	svc := service.NewUsageService(s.repo, nil, nil, nil)
+	for range 10 {
+		stats, err := svc.GetUserDashboardStats(s.ctx, user.ID)
+		s.Require().NoError(err)
+		s.Require().Equal(int64(1), stats.TotalRequests)
+		s.Require().Equal(int64(30), stats.TotalTokens)
+	}
+	s.Require().Equal(3, counter.count)
+	for range 10 {
+		stats, err := svc.GetAPIKeyDashboardStats(s.ctx, key.ID)
+		s.Require().NoError(err)
+		s.Require().Equal(int64(1), stats.TotalRequests)
+		s.Require().Equal(int64(30), stats.TotalTokens)
+	}
+	s.Require().Equal(4, counter.count)
+}
+
+func (s *UsageLogRepoSuite) TestDashboardStatsTimezonesAndRecentTokens() {
+	defer func() { s.Require().NoError(timezone.Init("UTC")) }()
+	for _, zone := range []string{"Asia/Shanghai", "America/New_York"} {
+		s.Require().NoError(timezone.Init(zone))
+		user := mustCreateUser(s.T(), s.client, &service.User{Email: "dashboard-" + zone + "@test.com"})
+		key := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "dashboard-" + zone})
+		account := mustCreateAccount(s.T(), s.client, &service.Account{Name: "dashboard-" + zone})
+		today := timezone.Today()
+		s.createUsageLog(user, key, account, 10, 20, 2, today.Add(-time.Second))
+		midnight := s.createUsageLog(user, key, account, 3, 4, 1, today)
+		_, err := s.tx.ExecContext(s.ctx, "UPDATE usage_logs SET cache_creation_tokens = 2, cache_read_tokens = 5, duration_ms = NULL WHERE id = $1", midnight.ID)
+		s.Require().NoError(err)
+		for range 5 {
+			recent := s.createUsageLog(user, key, account, 10, 20, 0.5, time.Now())
+			_, err = s.tx.ExecContext(s.ctx, "UPDATE usage_logs SET cache_read_tokens = 100 WHERE id = $1", recent.ID)
+			s.Require().NoError(err)
+		}
+		var expectedRPM, userTPM, keyTPM int64
+		s.Require().NoError(scanSingleRow(s.ctx, s.repo.sql, `
+			SELECT COUNT(*) / 5, COALESCE(SUM(input_tokens + output_tokens), 0) / 5,
+				COALESCE(SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens), 0) / 5
+			FROM usage_logs WHERE user_id = $1 AND created_at >= $2
+		`, []any{user.ID, time.Now().Add(-5 * time.Minute)}, &expectedRPM, &userTPM, &keyTPM))
+		for _, byKey := range []bool{false, true} {
+			var stats *UserDashboardStats
+			if byKey {
+				stats, err = s.repo.GetAPIKeyDashboardStats(s.ctx, key.ID)
+			} else {
+				stats, err = s.repo.GetUserDashboardStats(s.ctx, user.ID)
+			}
+			s.Require().NoError(err)
+			s.Require().Equal(int64(7), stats.TotalRequests, zone)
+			s.Require().Equal(int64(6), stats.TodayRequests, zone)
+			s.Require().Equal(int64(694), stats.TotalTokens, zone)
+			s.Require().Equal(int64(664), stats.TodayTokens, zone)
+			s.Require().Equal(0.0, stats.AverageDurationMs, zone)
+			s.Require().Equal(expectedRPM, stats.Rpm, zone)
+			if byKey {
+				s.Require().Equal(keyTPM, stats.Tpm, zone)
+			} else {
+				s.Require().Equal(userTPM, stats.Tpm, zone)
+			}
+		}
+	}
 }
 
 func (s *UsageLogRepoSuite) TestGetUserDashboardStats() {
