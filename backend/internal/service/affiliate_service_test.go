@@ -220,7 +220,6 @@ func TestAffiliateService_RewardDeadline(t *testing.T) {
 		{"expired", time.Now().Add(-time.Hour).Format(time.RFC3339), true},
 		{"future", time.Now().Add(time.Hour).Format(time.RFC3339), false},
 		{"unlimited", "", false},
-		{"unset", "", false},
 		{"invalid", "invalid", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -230,9 +229,7 @@ func TestAffiliateService_RewardDeadline(t *testing.T) {
 					RequiredQualifiedInvitees: 3, RewardType: AffiliateRewardTypeBalance, BalanceValue: 10}},
 			}
 			settings := newAffiliateTierServiceSettingRepo()
-			if tc.name != "unset" {
-				settings.values[SettingKeyAffiliateRewardsExpiresAt] = tc.deadline
-			}
+			settings.values[SettingKeyAffiliateRewardsExpiresAt] = tc.deadline
 			svc := NewAffiliateService(repo, NewSettingService(settings, nil), nil, nil)
 			_, err := svc.ClaimAffiliateReward(context.Background(), 42, 7)
 			if tc.expectError {
@@ -269,6 +266,14 @@ func TestAffiliateService_RewardDeadline(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSettingService_AffiliateRewardsDeadlineDefaultsWhenUnset(t *testing.T) {
+	settings := NewSettingService(newAffiliateTierServiceSettingRepo(), nil)
+	deadline, err := settings.GetAffiliateRewardsExpiresAt(context.Background())
+	require.NoError(t, err)
+	require.NotNil(t, deadline)
+	require.Equal(t, "2026-12-31T16:00:00Z", deadline.UTC().Format(time.RFC3339))
 }
 
 func TestAffiliateService_RewardDeadlineReadFailureBlocksClaim(t *testing.T) {
