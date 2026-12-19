@@ -730,7 +730,7 @@
       <!-- Today stats row (requests, tokens, cost, user_cost) -->
       <div
         v-if="todayStats"
-        class="mb-0.5 flex items-center"
+        class="account-key-today-stats mb-0.5 flex items-center"
       >
         <div class="flex items-center gap-1.5 text-[9px] text-gray-500 dark:text-gray-400">
           <span class="rounded-full border border-primary-100 bg-primary-50/80 px-1.5 py-0.5 font-medium text-primary-700 dark:border-primary-500/15 dark:bg-primary-500/10 dark:text-primary-200">

@@ -380,7 +380,7 @@
             />
           </template>
           <template #cell-groups="{ row }">
-            <AccountGroupsCell :groups="accountGroupsForRow(row)" :max-display="4" />
+            <AccountGroupsCell class="account-groups-cell" :groups="accountGroupsForRow(row)" :max-display="4" />
           </template>
           <template #header-usage="{ column }">
             <div class="flex items-center">
@@ -3196,9 +3196,9 @@ onUnmounted(() => {
 }
 
 @media (max-width: 1023px) {
-  :global(.admin-console-theme) .accounts-admin-page :deep(.admin-record) {
+  .accounts-admin-page :deep(.admin-record) {
     border-radius: 8px;
-    background: var(--workspace-surface);
+    background: var(--workspace-solid);
     box-shadow: var(--workspace-shadow);
   }
 
@@ -3332,6 +3332,9 @@ onUnmounted(() => {
   }
 
   .accounts-admin-page :deep(.admin-record-detail .admin-record-value) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
     min-width: 0;
     overflow-wrap: anywhere;
     text-align: right;
@@ -3341,6 +3344,30 @@ onUnmounted(() => {
     max-width: 100%;
     overflow-wrap: anywhere;
     white-space: normal;
+  }
+
+  .accounts-admin-page :deep(.admin-record-detail .admin-record-value > .flex-col) {
+    align-items: flex-end;
+  }
+
+  .accounts-admin-page :deep(.admin-record-detail .account-groups-cell > .flex) {
+    justify-content: flex-end;
+  }
+
+  .accounts-admin-page :deep(.account-mobile-usage .account-key-today-stats) {
+    justify-content: flex-end;
+  }
+
+  .accounts-admin-page :deep(.account-mobile-usage .account-key-today-stats > .flex) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .accounts-admin-page :deep(.admin-record-detail[data-field='upstream_billing_rate'] .admin-record-value > .flex) {
+    height: auto;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .accounts-admin-page :deep(.admin-record-actions) {
@@ -3376,13 +3403,13 @@ onUnmounted(() => {
   }
 }
 
-@media (max-width: 767px) {
-  :global(.admin-console-theme) .accounts-admin-page :deep(.admin-list-toolbar) {
+@media (max-width: 1023px) {
+  .accounts-admin-page :deep(.admin-list-toolbar) {
     gap: 0.75rem;
     padding: 0.75rem;
     border: 1px solid var(--workspace-rule);
     border-radius: 8px;
-    background: var(--workspace-surface);
+    background: var(--workspace-solid);
     box-shadow: var(--workspace-shadow);
   }
 
@@ -3391,7 +3418,7 @@ onUnmounted(() => {
   }
 
   .accounts-admin-page :deep(.admin-list-search) {
-    flex-basis: 100%;
+    flex: 1 1 100%;
   }
 
   .accounts-admin-page :deep(.admin-list-search .input) {
@@ -3402,6 +3429,7 @@ onUnmounted(() => {
 
   .accounts-admin-page :deep(.admin-list-actions) {
     display: flex;
+    flex: 1 1 100%;
     flex-wrap: wrap;
     justify-content: flex-start;
     align-items: center;
@@ -3411,14 +3439,14 @@ onUnmounted(() => {
   .accounts-admin-page :deep(.admin-list-filter-toggle) {
     position: relative;
     margin-right: 0;
-    flex: 0 0 2.25rem;
-    width: 2.25rem;
-    min-width: 2.25rem;
+    flex: 0 0 var(--account-toolbar-tool-width, 2.25rem);
+    width: var(--account-toolbar-tool-width, 2.25rem);
+    min-width: var(--account-toolbar-tool-width, 2.25rem);
     height: 2.75rem;
     padding: 0;
     border: 0;
     border-radius: 7px 0 0 7px;
-    background: var(--workspace-control);
+    background: var(--workspace-hover);
     white-space: nowrap;
   }
 
@@ -3446,15 +3474,15 @@ onUnmounted(() => {
     flex: 0 0 auto;
   }
 
-  .accounts-admin-page :deep(.account-refresh-action),
-  .accounts-admin-page :deep(.account-toolbar-action) {
-    width: 2.25rem;
-    min-width: 2.25rem;
+  .accounts-admin-page :deep(.admin-list-actions .account-refresh-action),
+  .accounts-admin-page :deep(.admin-list-actions .account-toolbar-action) {
+    width: var(--account-toolbar-tool-width, 2.25rem);
+    min-width: var(--account-toolbar-tool-width, 2.25rem);
     min-height: 2.75rem;
     padding: 0;
     border: 0;
     border-radius: 0;
-    background: var(--workspace-control);
+    background: var(--workspace-hover);
     box-shadow: none;
   }
 
@@ -3539,6 +3567,12 @@ onUnmounted(() => {
   .account-toolbar-action {
     width: 2.75rem;
     min-height: 2.75rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .accounts-admin-page {
+    --account-toolbar-tool-width: 2rem;
   }
 }
 
