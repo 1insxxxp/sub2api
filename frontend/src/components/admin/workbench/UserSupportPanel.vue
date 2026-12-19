@@ -95,7 +95,8 @@
               </div>
               <dl class="support-token-line">
                 <div data-field="tokens"><dt>{{ t('userSupport.columns.tokens') }}</dt><dd><span>↓ {{ formatCount(item.input_tokens) }}</span><span>↑ {{ formatCount(item.output_tokens) }}</span></dd></div>
-                <div data-field="cache"><dt>{{ t('userSupport.cache') }}</dt><dd>{{ formatCount(item.cache_read_tokens) }}</dd></div>
+                <div data-field="cache-read"><dt>{{ t('userSupport.cacheRead') }}</dt><dd>{{ formatCount(item.cache_read_tokens) }}</dd></div>
+                <div data-field="cache-write"><dt>{{ t('userSupport.cacheWrite') }}</dt><dd>{{ formatCount(item.cache_creation_tokens) }}</dd></div>
               </dl>
               <dl class="support-record-footer">
                 <div data-field="charge"><dt>{{ t('userSupport.columns.charge') }}</dt><dd>{{ formatAmount(item.charged_amount) }}</dd></div>

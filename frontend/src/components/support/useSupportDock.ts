@@ -125,7 +125,7 @@ export function useSupportDock(
   }
   function scheduleIdle() {
     clearTimeout(idleTimer)
-    if (paused.value || grabbing.value || !visible.value || motion.value !== 'free') return
+    if (paused.value || grabbing.value || roamingBlocked.value || !visible.value || motion.value !== 'free') return
     idleTimer = setTimeout(() => {
       motion.value = 'resting'
       scheduleWalk()
@@ -138,6 +138,16 @@ export function useSupportDock(
     clearTimeout(arrivalTimer)
     motion.value = 'free'
     scheduleIdle()
+  }
+  function dockToBottomRight() {
+    clearTimeout(idleTimer)
+    clearTimeout(walkTimer)
+    clearTimeout(arrivalTimer)
+    stopGesture()
+    stopWalk()
+    position.value = { x: 1, y: 1 }
+    walkOffset.value = { x: 0, y: 0, direction: 1, duration: 0 }
+    motion.value = 'free'
   }
   function start(event: PointerEvent) {
     if (!track.value || !event.isPrimary || event.button !== 0 || grab) return
@@ -234,5 +244,5 @@ export function useSupportDock(
     window.removeEventListener('resize', onViewportChange)
     window.visualViewport?.removeEventListener('resize', onViewportChange)
   })
-  return { dock, drag, grabbing, visible, motion, ambient, style, start, move, finish, isActivation, wake }
+  return { dock, drag, grabbing, visible, motion, ambient, style, start, move, finish, isActivation, wake, dockToBottomRight }
 }

@@ -14,6 +14,7 @@ export interface SupportUsageRecord {
   group_name: string
   input_tokens: number | null
   output_tokens: number | null
+  cache_creation_tokens: number | null
   cache_read_tokens: number | null
   charged_amount: number
   duration_ms: number | null

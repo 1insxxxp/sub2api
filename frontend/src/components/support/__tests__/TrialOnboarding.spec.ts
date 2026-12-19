@@ -59,6 +59,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
   vi.setSystemTime(new Date('2026-12-03T00:00:00Z'))
   localStorage.clear()
+  sessionStorage.clear()
   localStorage.setItem('auth_token', 'session')
   reactive(actor).token = 'session'
   reactive(actor).user = { id: 5, role: 'user', created_at: '2026-12-02T00:00:00Z' }
@@ -191,6 +192,32 @@ describe('new-user trial onboarding', () => {
     expect(welcomeView().get('[data-test="trial-later"]').text()).toBe('稍后领取')
     expect(claimTrial).not.toHaveBeenCalled()
     expect(chat).not.toHaveBeenCalled()
+  })
+
+  it('lets the user keep the mascot docked after disabling the welcome motion', async () => {
+    const { view } = await render()
+    await settle()
+    expect(welcome()).not.toBeNull()
+
+    await welcomeView().get('[data-test="trial-disable-roaming"]').trigger('click')
+    await settle()
+
+    expect(sessionStorage.getItem('onsite-support:roaming-disabled:v1:5')).toBe('1')
+    expect(welcome()).toBeNull()
+    expect(view.attributes('style')).toContain('--support-dock-x: 100%')
+    expect(view.attributes('style')).toContain('--support-dock-y: 100%')
+    await vi.advanceTimersByTimeAsync(90000)
+    expect(view.attributes('data-motion')).not.toBe('walking')
+
+    await view.get('[data-test="support-launcher"]').trigger('click')
+    expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('true')
+
+    view.unmount()
+    const restored = (await render()).view
+    await settle()
+    expect(welcome()).toBeNull()
+    expect(restored.attributes('style')).toContain('--support-dock-x: 100%')
+    expect(restored.attributes('style')).toContain('--support-dock-y: 100%')
   })
 
   it.each([

@@ -20,7 +20,7 @@ export default {
   noErrors: 'No error records',
   initial: 'Search an email or user ID to view balance and recent requests',
   unknownModel: 'Unknown model',
-  stream: 'Stream', sync: 'Sync', cache: 'Cache', firstToken: 'First token',
+  stream: 'Stream', sync: 'Sync', cacheRead: 'Cache read', cacheWrite: 'Cache write', firstToken: 'First token',
   outputTps: 'Output TPS',
   outputTpsHint: 'Output tokens divided by total duration (including first-token wait), in tok/s. Output tokens may include reasoning tokens.',
   columns: { time: 'Time', model: 'Requested model', group: 'Group', tokens: 'Input / output tokens', charge: 'Charged', duration: 'Duration', status: 'Status', httpStatus: 'HTTP status', errorKind: 'Type', error: 'Error', originalError: 'Original error', chineseExplanation: 'Chinese explanation' },

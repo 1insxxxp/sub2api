@@ -19,6 +19,9 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+function readRoamingPreference(userId: number | undefined) {
+  try { return !!userId && sessionStorage.getItem(`onsite-support:roaming-disabled:v1:${userId}`) === '1' } catch { return false }
+}
 const open = ref(false)
 const activated = ref(false)
 const launcher = ref<HTMLButtonElement>()
@@ -28,24 +31,26 @@ const track = ref<HTMLElement>()
 const hovered = ref(false)
 const keyboardFocused = ref(false)
 const hintFocused = ref(false)
-const roamingBlocked = ref(!!props.onboardingBlocked)
+const roamingDisabled = ref(readRoamingPreference(auth.user?.id))
+const roamingBlocked = ref(!!props.onboardingBlocked || roamingDisabled.value)
 const pressed = ref(false)
 const pressSequence = ref(0)
 const reactions = ['tilt', 'wave', 'wink', 'nod'] as const
 const reaction = computed(() => reactions[pressSequence.value % reactions.length])
 const paused = computed(() => open.value || hovered.value || keyboardFocused.value)
-const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start, move, finish, isActivation, wake } = useSupportDock(track, launcher, paused, roamingBlocked)
+const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start, move, finish, isActivation, wake, dockToBottomRight } = useSupportDock(track, launcher, paused, roamingBlocked)
 const { show: welcomeVisible, status: welcomeStatus, acceptStatus: acceptWelcomeStatus, dismiss: dismissWelcome } = useTrialOnboarding(
   computed(() => !!props.onboardingBlocked || open.value), visible,
 )
-watch([welcomeVisible, () => !!props.onboardingBlocked, hintFocused], (blocked) => {
+watch([welcomeVisible, () => !!props.onboardingBlocked, hintFocused, roamingDisabled], (blocked) => {
   roamingBlocked.value = blocked.some(Boolean)
 }, { immediate: true })
+if (roamingDisabled.value) dockToBottomRight()
 const resting = computed(() => motion.value === 'resting' && !paused.value && !grabbing.value)
 const tucked = computed(() => resting.value && dock.value.atEdge && !ambient.value)
 const trialStatus = ref<SupportStatus | null>(null)
 const hintVisible = ref(false)
-const hintReady = computed(() => resting.value && visible.value && !!auth.user?.id && !welcomeVisible.value && !props.onboardingBlocked)
+const hintReady = computed(() => resting.value && visible.value && !!auth.user?.id && !welcomeVisible.value && !props.onboardingBlocked && !roamingDisabled.value)
 const hintText = computed(() => {
   if (trialStatus.value?.application?.status === 'pending') return t(trialStatus.value.ai_enabled ? 'onsiteSupport.idlePending' : 'onsiteSupport.status.pending')
   if (trialStatus.value?.enabled && !trialStatus.value.application) return t('onsiteSupport.idleTrial')
@@ -127,6 +132,20 @@ function toggle(event: MouseEvent) {
 function openFromHint() {
   press()
   open.value = true
+}
+function disableRoamingForSession() {
+  const userId = auth.user?.id
+  if (userId) {
+    try { sessionStorage.setItem(`onsite-support:roaming-disabled:v1:${userId}`, '1') } catch { /* Keep the current session usable when storage is unavailable. */ }
+  }
+  roamingDisabled.value = true
+  stopHints()
+  dockToBottomRight()
+  dismissWelcome()
+}
+function closeWelcome(reason?: 'disable-roaming') {
+  if (reason === 'disable-roaming') disableRoamingForSession()
+  else dismissWelcome()
 }
 function stopHints() {
   clearTimeout(hintTimer)
@@ -214,7 +233,7 @@ watch(open, async (value) => {
   }
 })
 
-watch(() => auth.user?.id, () => {
+watch(() => auth.user?.id, (userId) => {
   stopHints()
   nextHintAt = 0
   trialStatus.value = null
@@ -222,7 +241,9 @@ watch(() => auth.user?.id, () => {
   hovered.value = false
   open.value = false
   activated.value = false
-  wake()
+  roamingDisabled.value = readRoamingPreference(userId)
+  if (roamingDisabled.value) dockToBottomRight()
+  else wake()
 })
 
 watch(() => route.query.support, (value) => {
@@ -341,7 +362,7 @@ onBeforeUnmount(() => {
       :show="welcomeVisible"
       :status="welcomeStatus"
       @status="acceptStatus"
-      @close="dismissWelcome"
+      @close="closeWelcome"
     />
   </aside>
 </template>

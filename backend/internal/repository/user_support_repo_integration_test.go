@@ -222,7 +222,7 @@ func TestUserSupportRecordsAreBoundedOwnedAndSafe(t *testing.T) {
 		} else if i == 11 {
 			groupID = deletedGroup.ID
 		}
-		_, err := integrationDB.Exec(`INSERT INTO usage_logs(user_id,api_key_id,account_id,request_id,model,requested_model,input_tokens,output_tokens,actual_cost,created_at,group_id) VALUES($1,$2,$3,$4,'mapped-secret.example','按量vet/gemini-4-argon',11,12,0.3,$5,$6)`, u.ID, key.ID, account.ID, uuid.NewString(), stamp, groupID)
+		_, err := integrationDB.Exec(`INSERT INTO usage_logs(user_id,api_key_id,account_id,request_id,model,requested_model,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,actual_cost,created_at,group_id) VALUES($1,$2,$3,$4,'mapped-secret.example','按量vet/gemini-4-argon',11,12,13,17,0.3,$5,$6)`, u.ID, key.ID, account.ID, uuid.NewString(), stamp, groupID)
 		require.NoError(t, err)
 		_, err = integrationDB.Exec(`INSERT INTO ops_error_logs(user_id,created_at,error_phase,error_type,status_code,upstream_status_code,group_id,model,requested_model,error_message,is_count_tokens) VALUES($1,$2,'upstream','api_error',502,429,$3,'mapped-secret.example','gemini-4-argon','http://secret.example sk-secret',false)`, u.ID, stamp, groupID)
 		require.NoError(t, err)
@@ -243,6 +243,11 @@ func TestUserSupportRecordsAreBoundedOwnedAndSafe(t *testing.T) {
 	require.Equal(t, "", publicUsage[1]["group_name"])
 	require.Equal(t, group.Name, publicUsage[2]["group_name"])
 	require.True(t, usage[0].CreatedAt.Before(stamp.Add(time.Hour)), "another user's newer usage must not appear")
+	require.Equal(t, int64(13), *usage[0].CacheCreationTokens)
+	require.Equal(t, int64(17), *usage[0].CacheReadTokens)
+	usageJSON, err = json.Marshal(usage)
+	require.NoError(t, err)
+	require.Contains(t, string(usageJSON), `"cache_creation_tokens":13`)
 	errors, err := r.ListErrors(ctx, u.ID)
 	require.NoError(t, err)
 	require.Len(t, errors, 10)

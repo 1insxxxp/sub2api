@@ -36,6 +36,7 @@ export default {
     title: '欢迎加入',
     greeting: '我是蛋黄，送你一份新人试吃。',
     hint: '稍后也可以点蛋黄领取。',
+    disableRoaming: '本次登录不再弹出',
     later: '稍后领取',
     start: '开始使用',
     done: '知道了',

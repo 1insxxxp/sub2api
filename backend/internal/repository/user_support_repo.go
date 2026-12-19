@@ -291,7 +291,7 @@ func (r *userSupportRepository) ListUsage(ctx context.Context, userID int64) ([]
 	rows, err := r.db.QueryContext(ctx, `SELECT ul.id,ul.created_at,COALESCE(ul.requested_model,''),COALESCE(ul.group_id,0),COALESCE(g.name,''),
 	CASE WHEN o.input_tokens_source='unreported' THEN NULL ELSE ul.input_tokens END,
 	CASE WHEN o.output_tokens_source='unreported' THEN NULL ELSE ul.output_tokens END,
-	ul.cache_read_tokens,GREATEST(ul.actual_cost-ul.compensated_cost,0),ul.duration_ms,ul.first_token_ms,
+	ul.cache_creation_tokens,ul.cache_read_tokens,GREATEST(ul.actual_cost-ul.compensated_cost,0),ul.duration_ms,ul.first_token_ms,
 	CASE WHEN o.output_tokens_source IS DISTINCT FROM 'unreported'
 	AND ul.output_tokens>0 AND ul.duration_ms>0 AND ul.image_count=0 AND ul.image_output_tokens=0
 	AND COALESCE(ul.billing_mode,'')<>'image' AND ul.request_type IN ($2,$3,$4,$5)
@@ -299,7 +299,7 @@ func (r *userSupportRepository) ListUsage(ctx context.Context, userID int64) ([]
 	COALESCE(o.collector_version,0),COALESCE(o.http_status,0),COALESCE(o.upstream_status,0),
 	COALESCE(o.has_text,FALSE),COALESCE(o.has_tool_call,FALSE),COALESCE(o.has_reasoning,FALSE),COALESCE(o.has_media,FALSE),
 	COALESCE(o.stream_completed,FALSE),COALESCE(o.disconnect_source,''),COALESCE(o.upstream_error_kind,'')
-	FROM (SELECT id,created_at,requested_model,group_id,input_tokens,output_tokens,cache_read_tokens,
+	FROM (SELECT id,created_at,requested_model,group_id,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,
 	actual_cost,compensated_cost,duration_ms,first_token_ms,stream,image_count,image_output_tokens,billing_mode,request_type
 	FROM usage_logs WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 10) ul
 	LEFT JOIN groups g ON g.id=ul.group_id
@@ -314,16 +314,17 @@ func (r *userSupportRepository) ListUsage(ctx context.Context, userID int64) ([]
 	result := make([]service.UserSupportUsageRecord, 0, 10)
 	for rows.Next() {
 		item := service.UserSupportUsageRecord{ModelContext: &service.UserSupportModelContext{}}
-		var input, output, cache, duration, first sql.NullInt64
+		var input, output, cacheCreation, cache, duration, first sql.NullInt64
 		var outputTPS sql.NullFloat64
 		var outcome service.ResponseOutcome
-		if err = rows.Scan(&item.ID, &item.CreatedAt, &item.Model, &item.ModelContext.GroupID, &item.GroupName, &input, &output, &cache, &item.ChargedAmount, &duration, &first, &outputTPS, &item.Stream,
+		if err = rows.Scan(&item.ID, &item.CreatedAt, &item.Model, &item.ModelContext.GroupID, &item.GroupName, &input, &output, &cacheCreation, &cache, &item.ChargedAmount, &duration, &first, &outputTPS, &item.Stream,
 			&outcome.CollectorVersion, &outcome.HTTPStatus, &outcome.UpstreamStatus, &outcome.HasText, &outcome.HasToolCall, &outcome.HasReasoning, &outcome.HasMedia,
 			&outcome.StreamCompleted, &outcome.DisconnectSource, &outcome.UpstreamErrorKind); err != nil {
 			return nil, err
 		}
 		item.InputTokens = supportInt64Pointer(input)
 		item.OutputTokens = supportInt64Pointer(output)
+		item.CacheCreationTokens = supportInt64Pointer(cacheCreation)
 		item.CacheReadTokens = supportInt64Pointer(cache)
 		item.DurationMs = supportInt64Pointer(duration)
 		item.FirstTokenMs = supportInt64Pointer(first)

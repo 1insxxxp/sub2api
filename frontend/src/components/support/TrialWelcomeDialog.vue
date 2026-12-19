@@ -7,7 +7,7 @@ import SupportPanel from './SupportPanel.vue'
 import SupportYolk from './SupportYolk.vue'
 
 const props = defineProps<{ show: boolean, status: SupportStatus }>()
-const emit = defineEmits<{ close: [], status: [value: SupportStatus] }>()
+const emit = defineEmits<{ close: [reason?: 'disable-roaming'], status: [value: SupportStatus] }>()
 const { t } = useI18n()
 const content = ref<HTMLElement>()
 
@@ -57,6 +57,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', trapFocus, true))
       </div>
       <SupportPanel :active="show" trial-only @status="emit('status', $event)" />
       <footer class="trial-welcome-footer">
+        <button data-test="trial-disable-roaming" type="button" class="trial-welcome-dismiss" @click="emit('close', 'disable-roaming')">
+          {{ t('onsiteSupport.welcome.disableRoaming') }}
+        </button>
         <button data-test="trial-later" type="button" class="trial-welcome-dismiss" @click="emit('close')">
           {{ t(status.application?.status === 'granted' ? 'onsiteSupport.welcome.start' : status.application || !status.enabled ? 'onsiteSupport.welcome.done' : 'onsiteSupport.welcome.later') }}
         </button>
@@ -74,7 +77,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', trapFocus, true))
 .trial-welcome-hint { margin: 0; color: var(--workspace-muted); font-size: 0.8125rem; line-height: 1.7; overflow-wrap: anywhere; }
 .trial-welcome :deep(.support-panel) { background: transparent; }
 .trial-welcome :deep(.trial-section) { padding: 1rem 0; border-top: 1px solid var(--workspace-rule); }
-.trial-welcome-footer { display: flex; justify-content: flex-end; border-top: 1px solid var(--workspace-rule); padding-top: 0.75rem; }
+.trial-welcome-footer { display: flex; justify-content: space-between; gap: 0.5rem; border-top: 1px solid var(--workspace-rule); padding-top: 0.75rem; }
 .trial-welcome-dismiss { min-width: 6.5rem; min-height: 2.75rem; padding: 0.5rem 1rem; border: 1px solid var(--workspace-rule); border-radius: 6px; background: var(--workspace-control); color: var(--workspace-ink); font-size: 0.8125rem; transition: background 120ms; }
 .trial-welcome-dismiss:hover { background: var(--workspace-hover); }
 .trial-welcome-dismiss:focus-visible { outline: 2px solid #b98017; outline-offset: 2px; }

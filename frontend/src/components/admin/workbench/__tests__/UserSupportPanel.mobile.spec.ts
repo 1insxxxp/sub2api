@@ -30,7 +30,7 @@ describe('support H5 content and touch interaction', () => {
     search.mockResolvedValue({ items: [{ id: 7147, email }] })
     lookup.mockResolvedValue({
       user: { id: 7147, email, balance: 2 }, trial: { status: 'eligible', amount: 15, granted_at: '', legacy: false },
-      usage: { status: 'ok', items: [{ id: 1, created_at: '2026-11-01T04:00:00Z', model: 'gemini-4-argon', group_name: 'Gemini <VIP>', input_tokens: 1234, output_tokens: 50, cache_read_tokens: 0, charged_amount: 0.2, duration_ms: 900, first_token_ms: 100, output_tps: 50 * 1000 / 900, status: 'completed', stream: true }] },
+      usage: { status: 'ok', items: [{ id: 1, created_at: '2026-11-01T04:00:00Z', model: 'gemini-4-argon', group_name: 'Gemini <VIP>', input_tokens: 1234, output_tokens: 50, cache_creation_tokens: 256, cache_read_tokens: 128, charged_amount: 0.2, duration_ms: 900, first_token_ms: 100, output_tps: 50 * 1000 / 900, status: 'completed', stream: true }] },
       errors: { status: 'ok', items: [{ id: 2, created_at: '2026-11-01T04:00:00Z', model: 'gemini-4-argon', group_name: 'Gemini <VIP>', status_code: 502, error_kind: 'upstream', category: 'service_unavailable', original_message: original }] },
     })
     const i18n = createI18n({ legacy: false, locale, messages: { zh: { userSupport: zh }, en: { userSupport: en } } })
@@ -50,7 +50,7 @@ describe('support H5 content and touch interaction', () => {
     expect(usage.get('time').isVisible()).toBe(true); expect(usage.get('time').text()).toMatch(/\d{2}:\d{2}:\d{2}/)
     for (const text of locale === 'zh' ? ['流式', '已完成'] : ['Stream', 'Completed']) expect(usage.text()).toContain(text)
     for (const [field, zhLabel, enLabel, values] of [
-      ['tokens', '输入 / 输出 Token', 'Input / output tokens', ['1,234', '50']], ['cache', '缓存', 'Cache', ['0']],
+      ['tokens', '输入 / 输出 Token', 'Input / output tokens', ['1,234', '50']], ['cache-read', '缓存读取', 'Cache read', ['128']], ['cache-write', '缓存写入', 'Cache write', ['256']],
       ['charge', '实际扣费', 'Charged', ['0.20']], ['duration', '耗时', 'Duration', ['0.90s']],
       ['first-token', '首字', 'First token', ['0.10s']],
       ['output-tps', '输出 TPS', 'Output TPS', ['55.6 tok/s']],

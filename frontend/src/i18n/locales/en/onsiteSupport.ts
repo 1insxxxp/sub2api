@@ -36,6 +36,7 @@ export default {
     title: 'Welcome',
     greeting: "I'm Yolk. Here's a trial to get you started.",
     hint: 'You can also tap Yolk to claim later.',
+    disableRoaming: 'Keep Yolk docked this session',
     later: 'Claim Later',
     start: 'Get Started',
     done: 'Got It',
