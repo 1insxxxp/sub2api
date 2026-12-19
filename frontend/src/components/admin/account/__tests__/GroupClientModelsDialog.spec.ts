@@ -11,7 +11,7 @@ const { getClientModels, probeClientModel, copyToClipboard } = vi.hoisted(() => 
 }))
 vi.mock('@/api/admin', () => ({ adminAPI: { groups: { getClientModels, probeClientModel } } }))
 vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard }) }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string, params?: { count?: number }) => params?.count !== undefined && key.startsWith('admin.accounts.batch') ? `${key} ${params.count}` : key }) }))
 enableAutoUnmount(afterEach)
 
 const groups = [
@@ -138,15 +138,17 @@ describe('GroupClientModelsDialog', () => {
     expect(wrapper.findAll('li')[1].text()).not.toContain('actual account')
   })
 
-  it('confirms batch requests, runs sequentially, and prevents duplicate starts', async () => {
+  it('starts batch requests immediately, runs sequentially, and prevents duplicate starts', async () => {
     let finish!: (value: unknown) => void
     probeClientModel.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
     const wrapper = mountDialog()
     await flushPromises()
     await wrapper.get('[data-test="client-probe-all"]').trigger('click')
-    expect(probeClientModel).not.toHaveBeenCalled()
-    await wrapper.get('[data-test="client-probe-confirm"]').trigger('click')
     expect(probeClientModel).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-test="client-probe-confirm"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="client-probe-summary"]').text()).toContain('admin.accounts.batchTotalCount')
+    expect(wrapper.get('[data-test="client-probe-summary"]').text()).toContain('admin.accounts.batchSuccessCount')
+    expect(wrapper.get('[data-test="client-probe-summary"]').text()).toContain('admin.accounts.batchFailedCount')
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuemax')).toBe('2')
     expect(wrapper.get('button[aria-label="admin.accounts.clientModels.probe gpt-custom"]').attributes('disabled')).toBeDefined()
     finish({ status: 'success', duration_ms: 1 })
@@ -154,20 +156,35 @@ describe('GroupClientModelsDialog', () => {
     expect(probeClientModel).toHaveBeenCalledTimes(2)
     expect(probeClientModel.mock.calls.map(call => call.slice(0, 2))).toEqual([[9, 'gemini/public-name'], [9, 'gpt-custom']])
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('2')
+    expect(wrapper.get('[data-test="client-probe-summary"]').text()).toContain('admin.accounts.batchSuccessCount 2')
+  })
+
+  it('counts timeout and unsupported results as failed while keeping cancellation separate', async () => {
+    getClientModels.mockResolvedValue(['timeout', 'unsupported', 'cancelled'])
+    probeClientModel.mockImplementation(async (_group: number, model: string) => ({ status: model, duration_ms: 1 }))
+    const wrapper = mountDialog()
+    await flushPromises()
+    await wrapper.get('[data-test="client-probe-all"]').trigger('click')
+    await flushPromises()
+    const summary = wrapper.get('[data-test="client-probe-summary"]').text()
+    expect(summary).toContain('admin.accounts.batchTotalCount 3')
+    expect(summary).toContain('admin.accounts.batchFailedCount 2')
+    expect(summary).toContain('admin.accounts.batchCancelledCount 1')
+    expect(wrapper.findAll('[data-test="client-probe-error"]')).toHaveLength(2)
   })
 
   it('probes only the filtered list and reports failures with no invented account source', async () => {
     const wrapper = mountDialog()
     await flushPromises()
     await wrapper.get('input').setValue('gpt')
-    await wrapper.get('[data-test="client-probe-all"]').trigger('click')
     probeClientModel.mockRejectedValueOnce(new Error('Network failed'))
-    await wrapper.get('[data-test="client-probe-confirm"]').trigger('click')
+    await wrapper.get('[data-test="client-probe-all"]').trigger('click')
     await flushPromises()
     expect(probeClientModel).toHaveBeenCalledTimes(1)
     expect(probeClientModel).toHaveBeenCalledWith(9, 'gpt-custom', expect.any(AbortSignal))
     expect(wrapper.text()).toContain('modelProbes.status.failed')
     expect(wrapper.text()).toContain('admin.accounts.clientModels.noSource')
+    expect(wrapper.get('[data-test="client-probe-error"]').text()).toContain('modelProbes.reasons.failed')
   })
 
   it('continues a batch after a failed model and allows that model to be retried', async () => {
@@ -175,7 +192,6 @@ describe('GroupClientModelsDialog', () => {
     const wrapper = mountDialog()
     await flushPromises()
     await wrapper.get('[data-test="client-probe-all"]').trigger('click')
-    await wrapper.get('[data-test="client-probe-confirm"]').trigger('click')
     await flushPromises()
     expect(probeClientModel).toHaveBeenCalledTimes(2)
     expect(wrapper.findAll('li')[0].text()).toContain('modelProbes.status.failed')
@@ -194,7 +210,6 @@ describe('GroupClientModelsDialog', () => {
     const wrapper = mountDialog()
     await flushPromises()
     await wrapper.get('[data-test="client-probe-all"]').trigger('click')
-    await wrapper.get('[data-test="client-probe-confirm"]').trigger('click')
     const signal = probeClientModel.mock.calls[0][2] as AbortSignal
     await wrapper.get('[data-test="client-probe-stop"]').trigger('click')
     expect(signal.aborted).toBe(true)
