@@ -15,6 +15,10 @@
               <Icon name="play" size="sm" class="text-green-500" :stroke-width="2" />
               {{ t('admin.accounts.testConnection') }}
             </button>
+            <button v-if="canViewClientModels" data-testid="client-models" @click="$emit('client-models', account); $emit('close')" class="admin-action-menu-item">
+              <Icon name="eye" size="sm" />
+              {{ t('admin.accounts.clientModels.title') }}
+            </button>
             <button v-if="canAccept" data-testid="account-acceptance" @click="$emit('acceptance', account); $emit('close')" class="admin-action-menu-item">
               <Icon name="shield" size="sm" class="text-primary-500" />
               {{ t('admin.accounts.acceptance.title') }}
@@ -79,8 +83,8 @@ import { useVisibleViewport } from '@/composables/useVisibleViewport'
 import type { Account } from '@/types'
 import { supportsAccountQuota } from '@/utils/accountQuota'
 
-const props = defineProps<{ show: boolean; account: Account | null; anchorRect: DOMRect | null; canAccept?: boolean; canFillWalletToken?: boolean }>()
-const emit = defineEmits(['close', 'acceptance', 'wallet-token-fill', 'test', 'stats', 'schedule', 'duplicate', 'reauth', 'refresh-token', 'recover-state', 'reset-quota', 'set-privacy', 'create-spark-shadow'])
+const props = defineProps<{ show: boolean; account: Account | null; anchorRect: DOMRect | null; canAccept?: boolean; canFillWalletToken?: boolean; canViewClientModels?: boolean }>()
+const emit = defineEmits(['close', 'acceptance', 'wallet-token-fill', 'client-models', 'test', 'stats', 'schedule', 'duplicate', 'reauth', 'refresh-token', 'recover-state', 'reset-quota', 'set-privacy', 'create-spark-shadow'])
 const { t } = useI18n()
 const menuRef = ref<HTMLElement | null>(null)
 const viewport = useVisibleViewport()

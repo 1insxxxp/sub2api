@@ -1,5 +1,17 @@
 export default {
     accounts: {
+      clientModels: {
+        title: '用户可见模型',
+        selectGroup: '选择分组',
+        search: '搜索模型名',
+        copyAll: '复制当前列表',
+        count: '{count} / {total} 个模型',
+        noGroups: '没有关联分组',
+        noMatches: '没有匹配的模型',
+        empty: '当前分组没有返回模型',
+        loadFailed: '获取用户可见模型失败',
+        scope: '分组完整目录，调用仍需满足用户权限、余额及账号可用条件。'
+      },
       defaultCacheTTL: {
         label: '默认缓存时长',
         upstream: '沿用上游',

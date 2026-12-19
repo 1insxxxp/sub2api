@@ -581,6 +581,9 @@ func registerGroupRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		groups.POST("/pricing-coverage", h.Admin.Group.PricingCoverage)
 		groups.PUT("/sort-order", h.Admin.Group.UpdateSortOrder)
 		groups.GET("/:id/model-allowlist-candidates", h.Admin.Group.GetGroupModelAllowlistCandidates)
+		if h.Gateway != nil {
+			groups.GET("/:id/client-models", h.Admin.Group.ClientModels(h.Gateway.Models))
+		}
 		groups.GET("/:id/account-user-exclusions", h.Admin.Group.ListAccountUserExclusions)
 		groups.POST("/:id/account-user-exclusions", h.Admin.Group.AddAccountUserExclusion)
 		groups.DELETE("/:id/account-user-exclusions/:exclusion_id", h.Admin.Group.RemoveAccountUserExclusion)

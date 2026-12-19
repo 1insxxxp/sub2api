@@ -20,6 +20,10 @@
               @create="showCreate = true"
             >
               <template #after>
+              <button v-if="authStore.isAdmin" type="button" class="btn btn-secondary account-toolbar-action" :title="t('admin.accounts.clientModels.title')" :aria-label="t('admin.accounts.clientModels.title')" @click="openClientModels()">
+                <Icon name="eye" size="sm" />
+                <span class="hidden xl:inline">{{ t('admin.accounts.clientModels.title') }}</span>
+              </button>
               <!-- Auto Refresh Dropdown -->
               <div class="relative" ref="autoRefreshDropdownRef">
                 <button
@@ -577,7 +581,8 @@
     <AccountStatsModal v-if="showStats" :show="showStats" :account="statsAcc" @close="closeStatsModal" />
     <ScheduledTestsPanel v-if="showSchedulePanel" :show="showSchedulePanel" :account-id="scheduleAcc?.id ?? null" :model-options="scheduleModelOptions" @close="closeSchedulePanel" />
     <AccountAcceptanceDialog v-if="acceptanceAccountIds.length && authStore.isAdmin" :show="showAcceptance" :account-ids="acceptanceAccountIds" @close="showAcceptance = false" />
-    <AccountActionMenu :can-accept="authStore.isAdmin" :can-fill-wallet-token="authStore.isAdmin" @acceptance="openAccountAcceptance" @wallet-token-fill="openWalletTokenFill" :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
+    <AccountActionMenu :can-accept="authStore.isAdmin" :can-fill-wallet-token="authStore.isAdmin" :can-view-client-models="authStore.isAdmin" @client-models="openClientModels" @acceptance="openAccountAcceptance" @wallet-token-fill="openWalletTokenFill" :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
+    <GroupClientModelsDialog v-if="showClientModels && authStore.isAdmin" :show="showClientModels" :groups="groups" :initial-group-id="clientModelsInitialGroupId" :group-ids="clientModelsGroupIds" @close="showClientModels = false" />
     <SyncFromCrsModal v-if="showSync" :show="showSync" @close="showSync = false" @synced="reload" />
     <ImportDataModal v-if="showImportData" :show="showImportData" @close="showImportData = false" @imported="handleDataImported" />
     <WalletTokenFillDialog
@@ -668,6 +673,7 @@ const SyncFromCrsModal = lazyAsyncComponent(() => import('@/components/account/S
 const TempUnschedStatusModal = lazyAsyncComponent(() => import('@/components/account/TempUnschedStatusModal.vue'))
 const ImportDataModal = lazyAsyncComponent(() => import('@/components/admin/account/ImportDataModal.vue'))
 const WalletTokenFillDialog = lazyAsyncComponent(() => import('@/components/admin/account/WalletTokenFillDialog.vue'))
+const GroupClientModelsDialog = lazyAsyncComponent(() => import('@/components/admin/account/GroupClientModelsDialog.vue'))
 const ReAuthAccountModal = lazyAsyncComponent(() => import('@/components/admin/account/ReAuthAccountModal.vue'))
 const AccountAcceptanceDialog = lazyAsyncComponent(() => import('@/components/admin/account/AccountAcceptanceDialog.vue'))
 const AccountTestModal = lazyAsyncComponent(() => import('@/components/admin/account/AccountTestModal.vue'))
@@ -797,6 +803,16 @@ const scheduleAcc = ref<Account | null>(null)
 const scheduleModelOptions = ref<SelectOption[]>([])
 const togglingSchedulable = ref<number | null>(null)
 const menu = reactive<{show:boolean, acc:Account|null, anchorRect:DOMRect|null}>({ show: false, acc: null, anchorRect: null })
+const showClientModels = ref(false)
+const clientModelsInitialGroupId = ref<number>()
+const clientModelsGroupIds = ref<number[]>()
+const openClientModels = (account?: Account) => {
+  if (!authStore.isAdmin) return
+  clientModelsGroupIds.value = account ? account.group_ids ?? account.groups?.map(group => group.id) ?? [] : undefined
+  const filteredGroupId = Number(params.group)
+  clientModelsInitialGroupId.value = clientModelsGroupIds.value?.[0] || (filteredGroupId > 0 ? filteredGroupId : undefined)
+  showClientModels.value = true
+}
 const exportingData = ref(false)
 const probingUpstreamBilling = reactive(new Set<number>())
 const syncingUpstreamGroup = reactive(new Set<number>())
