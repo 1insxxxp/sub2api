@@ -14,7 +14,7 @@ vi.mock('vue-i18n', async () => {
     ...actual,
     useI18n: () => ({
       locale: localeState,
-      t: (key: string) => (key === 'admin.settings.emailTemplates.locale' ? '语言' : key),
+      t: (key: string) => (key === 'common.locale' ? '语言' : key),
     }),
   }
 })

@@ -1,4 +1,5 @@
 import { createI18n } from 'vue-i18n'
+import { mergeMessages } from './locales/mergeMessages'
 
 type LocaleCode = 'en' | 'zh'
 
@@ -8,8 +9,13 @@ const LOCALE_KEY = 'sub2api_locale'
 const DEFAULT_LOCALE: LocaleCode = 'en'
 
 const localeLoaders: Record<LocaleCode, () => Promise<{ default: LocaleMessages }>> = {
-  en: () => import('./locales/en'),
-  zh: () => import('./locales/zh')
+  en: () => import('./locales/en/core'),
+  zh: () => import('./locales/zh/core')
+}
+
+const adminLocaleLoaders = {
+  en: () => Promise.all([import('./locales/en/admin'), import('./locales/en/restored')]),
+  zh: () => Promise.all([import('./locales/zh/admin'), import('./locales/zh/restored')]),
 }
 
 function isLocaleCode(value: string): value is LocaleCode {
@@ -41,16 +47,46 @@ export const i18n = createI18n({
 })
 
 const loadedLocales = new Set<LocaleCode>()
+const localeRequests = new Map<LocaleCode, Promise<void>>()
+const loadedAdminLocales = new Set<LocaleCode>()
+const adminLocaleRequests = new Map<LocaleCode, Promise<void>>()
 
 export async function loadLocaleMessages(locale: LocaleCode): Promise<void> {
   if (loadedLocales.has(locale)) {
     return
   }
 
-  const loader = localeLoaders[locale]
-  const module = await loader()
-  i18n.global.setLocaleMessage(locale, module.default)
-  loadedLocales.add(locale)
+  const pending = localeRequests.get(locale)
+  if (pending) return pending
+  const request = (async () => {
+    const module = await localeLoaders[locale]()
+    i18n.global.setLocaleMessage(locale, module.default)
+    loadedLocales.add(locale)
+  })()
+  localeRequests.set(locale, request)
+  try {
+    await request
+  } finally {
+    localeRequests.delete(locale)
+  }
+}
+
+export async function loadAdminLocaleMessages(locale: LocaleCode = getLocale()): Promise<void> {
+  if (loadedAdminLocales.has(locale)) return
+  const pending = adminLocaleRequests.get(locale)
+  if (pending) return pending
+  const request = (async () => {
+    const [admin, restored] = await adminLocaleLoaders[locale]()
+    await loadLocaleMessages(locale)
+    i18n.global.mergeLocaleMessage(locale, { admin: mergeMessages(admin.default, restored.default.admin) })
+    loadedAdminLocales.add(locale)
+  })()
+  adminLocaleRequests.set(locale, request)
+  try {
+    await request
+  } finally {
+    adminLocaleRequests.delete(locale)
+  }
 }
 
 export async function initI18n(): Promise<void> {
@@ -65,6 +101,9 @@ export async function setLocale(locale: string): Promise<void> {
   }
 
   await loadLocaleMessages(locale)
+  if (loadedAdminLocales.size > 0 || adminLocaleRequests.size > 0) {
+    await loadAdminLocaleMessages(locale)
+  }
   i18n.global.locale.value = locale
   localStorage.setItem(LOCALE_KEY, locale)
   document.documentElement.setAttribute('lang', locale)
