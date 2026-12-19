@@ -36,3 +36,29 @@ func TestUserDashboardRollupBoundaryPreservesMidnightAndFractionalOffsets(t *tes
 		require.Len(t, dashboardQueryArgs(1, today, recent, false), 3)
 	}
 }
+
+func TestDashboardRollupPreparedSourceUsesConcreteBoundary(t *testing.T) {
+	boundary := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	snapshot := &dashboardRollupReadSnapshot{boundary: boundary}
+	for _, scope := range []string{"user_id", "api_key_id"} {
+		query := dashboardUsageSourceWithSnapshot(scope, true, snapshot)
+		require.Contains(t, query, "ul.created_at >= $4::timestamptz")
+		require.NotContains(t, query, "usage_dashboard_rollup_state")
+		require.NotContains(t, query, "usage_dashboard_rollup_changes")
+		require.NotContains(t, query, "FROM dirty")
+	}
+	args := dashboardSnapshotQueryArgs(1, boundary.Add(24*time.Hour), boundary.Add(25*time.Hour), true, snapshot)
+	require.Len(t, args, 4)
+	require.Equal(t, boundary, args[3])
+	snapshot.dirty = []string{boundary.Add(-time.Hour).Format(time.RFC3339)}
+	snapshot.dirtyFrom, snapshot.dirtyUntil = boundary.Add(-time.Hour), boundary
+	query := dashboardUsageSourceWithSnapshot("user_id", true, snapshot)
+	require.Contains(t, query, "unnest($5::timestamptz[])")
+	require.Contains(t, query, "FROM dirty")
+	require.Contains(t, query, "ul.created_at >= $6::timestamptz AND ul.created_at < $7::timestamptz")
+	args = dashboardSnapshotQueryArgs(1, boundary.Add(24*time.Hour), boundary.Add(25*time.Hour), true, snapshot)
+	require.Len(t, args, 7)
+	require.Equal(t, snapshot.dirtyFrom, args[5])
+	require.Equal(t, snapshot.dirtyUntil, args[6])
+	require.Equal(t, dashboardUsageSource("user_id", false), dashboardUsageSourceWithSnapshot("user_id", false, snapshot))
+}

@@ -379,6 +379,11 @@ type PlatformDashboardStats = usagestats.PlatformDashboardStats
 
 // GetUserDashboardStats 获取用户专属的仪表盘统计
 func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID int64) (*UserDashboardStats, error) {
+	if r.useDashboardRollups && r.dashboardReadSnapshot == nil {
+		return r.withDashboardUsageSnapshot(ctx, func(reader *usageLogRepository) (*UserDashboardStats, error) {
+			return reader.GetUserDashboardStats(ctx, userID)
+		})
+	}
 	stats := &UserDashboardStats{}
 	now := timezone.Now()
 	today := timezone.StartOfDay(now)
@@ -399,7 +404,7 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 	// 非计费记录仍参与总量；平台明细只包含既有成功口径的记录。
 	// 先按平台聚合，再在少量分组上求总量，避免二次扫描历史明细。
 	platformExpr := "CASE WHEN " + usageLogSuccessFilterUL + " THEN " + usageLogEffectivePlatformExpr + " ELSE NULL END"
-	parts := dashboardUsageQueryParts("user_id", r.useDashboardRollups)
+	parts := dashboardUsageQueryParts("user_id", r.useDashboardRollups, r.dashboardReadSnapshot)
 	usageStatsQuery := `
 		WITH ` + parts.userSourceCTE + `platform_usage AS (
 			SELECT
@@ -449,7 +454,7 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 		FROM platform_usage
 		ORDER BY actual_cost DESC
 	`
-	rows, err := r.sql.QueryContext(ctx, usageStatsQuery, dashboardQueryArgs(userID, today, fiveMinutesAgo, r.useDashboardRollups)...)
+	rows, err := r.sql.QueryContext(ctx, usageStatsQuery, dashboardSnapshotQueryArgs(userID, today, fiveMinutesAgo, r.useDashboardRollups, r.dashboardReadSnapshot)...)
 	if err != nil {
 		return nil, err
 	}
@@ -509,6 +514,11 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 
 // GetAPIKeyDashboardStats 获取指定 API Key 的仪表盘统计（按 api_key_id 过滤）
 func (r *usageLogRepository) GetAPIKeyDashboardStats(ctx context.Context, apiKeyID int64) (*UserDashboardStats, error) {
+	if r.useDashboardRollups && r.dashboardReadSnapshot == nil {
+		return r.withDashboardUsageSnapshot(ctx, func(reader *usageLogRepository) (*UserDashboardStats, error) {
+			return reader.GetAPIKeyDashboardStats(ctx, apiKeyID)
+		})
+	}
 	stats := &UserDashboardStats{}
 	now := timezone.Now()
 	today := timezone.StartOfDay(now)
@@ -519,7 +529,7 @@ func (r *usageLogRepository) GetAPIKeyDashboardStats(ctx context.Context, apiKey
 	stats.ActiveAPIKeys = 1
 
 	// API Key 的近五分钟 TPM 沿用包含缓存 Token 的口径。
-	parts := dashboardUsageQueryParts("api_key_id", r.useDashboardRollups)
+	parts := dashboardUsageQueryParts("api_key_id", r.useDashboardRollups, r.dashboardReadSnapshot)
 	usageStatsQuery := `
 		` + parts.keySourceCTE + `
 		SELECT
@@ -548,7 +558,7 @@ func (r *usageLogRepository) GetAPIKeyDashboardStats(ctx context.Context, apiKey
 		ctx,
 		r.sql,
 		usageStatsQuery,
-		dashboardQueryArgs(apiKeyID, today, fiveMinutesAgo, r.useDashboardRollups),
+		dashboardSnapshotQueryArgs(apiKeyID, today, fiveMinutesAgo, r.useDashboardRollups, r.dashboardReadSnapshot),
 		&stats.TotalRequests,
 		&stats.TotalInputTokens,
 		&stats.TotalOutputTokens,

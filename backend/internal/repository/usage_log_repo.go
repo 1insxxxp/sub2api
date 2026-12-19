@@ -139,10 +139,11 @@ func appendUsageLogModelQueryFilter(query string, args []any, model string, sour
 }
 
 type usageLogRepository struct {
-	client              *dbent.Client
-	sql                 sqlExecutor
-	db                  *sql.DB
-	useDashboardRollups bool
+	client                *dbent.Client
+	sql                   sqlExecutor
+	db                    *sql.DB
+	useDashboardRollups   bool
+	dashboardReadSnapshot *dashboardRollupReadSnapshot
 
 	createBatchOnce     sync.Once
 	createBatchCh       chan usageLogCreateRequest

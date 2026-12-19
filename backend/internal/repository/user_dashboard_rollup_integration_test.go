@@ -224,6 +224,112 @@ func TestUserDashboardRollupMutations(t *testing.T) {
 	f.check()
 }
 
+func TestUserDashboardRollupReaderKeepsSnapshotAcrossConcurrentWrites(t *testing.T) {
+	f := newDashboardRollupFixture(t)
+	f.activate()
+	f.build()
+	peer := f.peer()
+	tx := f.begin(f.conn)
+	defer tx.Rollback()
+	snapshot, ready, err := loadDashboardRollupReadSnapshot(f.ctx, tx)
+	require.NoError(t, err)
+	require.True(t, ready)
+	raw := newUsageLogRepositoryWithSQL(nil, tx)
+	want, err := raw.GetUserDashboardStats(f.ctx, 1)
+	require.NoError(t, err)
+	f.exec(peer, `UPDATE usage_logs SET input_tokens = input_tokens + 17 WHERE user_id = 1`)
+	reader := newUsageLogRepositoryWithSQL(nil, tx)
+	reader.useDashboardRollups = true
+	reader.dashboardReadSnapshot = snapshot
+	got, err := reader.GetUserDashboardStats(f.ctx, 1)
+	require.NoError(t, err)
+	require.ElementsMatch(t, want.ByPlatform, got.ByPlatform)
+	want.ByPlatform, got.ByPlatform = nil, nil
+	require.Equal(t, want, got)
+	require.NoError(t, tx.Rollback())
+	// Fresh snapshots must include the concurrent writer through dirty-hour reads.
+	f.check()
+}
+
+func TestUserDashboardRollupReaderGuardsTruncateBetweenQueries(t *testing.T) {
+	f := newDashboardRollupFixture(t)
+	f.activate()
+	f.build()
+	peer := f.peer()
+	tx := f.begin(f.conn)
+	defer tx.Rollback()
+	_, ready, err := loadDashboardRollupReadSnapshot(f.ctx, tx)
+	require.NoError(t, err)
+	require.True(t, ready)
+	f.exec(peer, `SET lock_timeout = '100ms'`)
+	_, err = peer.ExecContext(f.ctx, `TRUNCATE usage_logs`)
+	var pgErr *pq.Error
+	require.ErrorAs(t, err, &pgErr)
+	require.Equal(t, pq.ErrorCode("55P03"), pgErr.Code)
+	f.exec(peer, `SET lock_timeout = DEFAULT`)
+	require.NoError(t, tx.Rollback())
+	f.exec(peer, `TRUNCATE usage_logs`)
+	f.check()
+}
+
+func TestUserDashboardRollupReaderWaitsForExistingTruncate(t *testing.T) {
+	f := newDashboardRollupFixture(t)
+	f.activate()
+	f.build()
+	peer := f.peer()
+	var readerPID int
+	require.NoError(t, scanSingleRow(f.ctx, f.conn, `SELECT pg_backend_pid()`, nil, &readerPID))
+	writer := f.begin(peer)
+	defer writer.Rollback()
+	f.exec(writer, `TRUNCATE usage_logs`)
+	type result struct {
+		stats *UserDashboardStats
+		err   error
+	}
+	done := make(chan result, 1)
+	go func() {
+		repo := newUsageLogRepositoryWithSQL(nil, f.conn)
+		repo.useDashboardRollups = true
+		stats, err := repo.GetUserDashboardStats(f.ctx, 1)
+		done <- result{stats, err}
+	}()
+	require.Eventually(t, func() bool {
+		var waiting bool
+		err := scanSingleRow(f.ctx, writer, `SELECT EXISTS (SELECT 1 FROM pg_locks
+			WHERE pid = $1 AND relation = 'usage_logs'::regclass AND NOT granted)`, []any{readerPID}, &waiting)
+		return err == nil && waiting
+	}, 2*time.Second, 10*time.Millisecond)
+	require.NoError(t, writer.Commit())
+	select {
+	case got := <-done:
+		require.NoError(t, got.err)
+		require.Zero(t, got.stats.TotalRequests)
+	case <-time.After(2 * time.Second):
+		t.Fatal("reader did not finish after truncate committed")
+	}
+}
+
+func TestUserDashboardRollupReaderPreservesCurrentUsage(t *testing.T) {
+	f := newDashboardRollupFixture(t)
+	f.activate()
+	f.build()
+	f.exec(f.conn, `UPDATE usage_logs SET created_at = NOW() - (id % 2) * INTERVAL '1 minute',
+		input_tokens = 500, output_tokens = 200, cache_read_tokens = 100
+		WHERE user_id = 1 AND id < 35`)
+	f.check()
+	repo := newUsageLogRepositoryWithSQL(nil, f.conn)
+	repo.useDashboardRollups = true
+	stats, err := repo.GetUserDashboardStats(f.ctx, 1)
+	require.NoError(t, err)
+	require.Positive(t, stats.TodayRequests)
+	require.Positive(t, stats.Rpm)
+	require.Positive(t, stats.Tpm)
+	keyStats, err := repo.GetAPIKeyDashboardStats(f.ctx, 4)
+	require.NoError(t, err)
+	require.Positive(t, keyStats.TodayRequests)
+	require.Positive(t, keyStats.Tpm)
+}
+
 func TestUserDashboardRollupOutOfOrderCommit(t *testing.T) {
 	f := newDashboardRollupFixture(t)
 	f.activate()
