@@ -161,24 +161,22 @@ func (s *ModelStatusService) Report(ctx context.Context) (*ModelStatusReport, er
 	if report := s.loadCached(); report != nil {
 		return filterModelStatusReport(report, groups), nil
 	}
-	if report := s.loadStale(); report != nil {
-		s.refreshInBackground(groups)
-		return filterModelStatusReport(report, groups), nil
-	}
-	result := s.flight.DoChan("report", func() (any, error) {
-		if report := s.loadCached(); report != nil {
-			return report, nil
+	stale := s.loadStale()
+	if err := s.modelStatusRefreshBackoff(); err != nil {
+		if stale != nil {
+			return filterModelStatusReport(stale, groups), nil
 		}
 		return nil, err
+	}
+	if stale != nil {
+		s.refreshInBackground(groups)
+		return filterModelStatusReport(stale, groups), nil
 	}
 	result := s.flight.DoChan("report", func() (any, error) {
 		queryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), modelStatusQueryTimeout)
 		defer cancel()
 		return s.refreshReport(queryCtx, groups)
 	})
-	if stale != nil {
-		return filterModelStatusReport(stale, groups), nil
-	}
 	select {
 	case <-ctx.Done():
 		if report := s.loadStale(); report != nil {
@@ -196,11 +194,8 @@ func (s *ModelStatusService) Report(ctx context.Context) (*ModelStatusReport, er
 		if !ok {
 			return nil, fmt.Errorf("unexpected model status report type %T", result.Val)
 		}
-	}
-	if report := s.loadStale(); report != nil {
 		return filterModelStatusReport(report, groups), nil
 	}
-	return nil, err
 }
 
 func (s *ModelStatusService) loadCached() *ModelStatusReport {
@@ -221,19 +216,9 @@ func (s *ModelStatusService) loadStale() *ModelStatusReport {
 func (s *ModelStatusService) refreshInBackground(groups []Group) {
 	go func() {
 		_, _, _ = s.flight.Do("report", func() (any, error) {
-			if report := s.loadCached(); report != nil {
-				return report, nil
-			}
 			ctx, cancel := context.WithTimeout(context.Background(), modelStatusQueryTimeout)
 			defer cancel()
-			report, err := s.buildReport(ctx, groups)
-			if err != nil {
-				return nil, err
-			}
-			s.mu.Lock()
-			s.cached, s.cachedAt = report, time.Now()
-			s.mu.Unlock()
-			return report, nil
+			return s.refreshReport(ctx, groups)
 		})
 	}()
 }

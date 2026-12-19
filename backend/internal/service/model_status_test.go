@@ -321,7 +321,10 @@ func TestModelStatusReturnsStaleSnapshotWhenRefreshFails(t *testing.T) {
 	groups, accounts := modelStatusFixtures()
 	repo := &modelStatusRepoStub{err: errors.New("database unavailable")}
 	svc := NewModelStatusService(repo, groups, accounts, nil)
-	svc.cached = &ModelStatusReport{Groups: []ModelStatusGroup{{ID: 1, Name: "Public A", Platform: PlatformOpenAI}}}
+	svc.cached = &ModelStatusReport{Groups: []ModelStatusGroup{{
+		ID: 1, Name: "Public A", Platform: PlatformOpenAI,
+		Models: []ModelStatusModel{{Name: "shared", Platform: PlatformOpenAI}},
+	}}}
 	svc.cachedAt = time.Now().Add(-modelStatusCacheTTL - time.Second)
 
 	report, err := svc.Report(context.Background())
@@ -329,6 +332,27 @@ func TestModelStatusReturnsStaleSnapshotWhenRefreshFails(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, report)
 	require.Len(t, report.Groups, 1)
+}
+
+func TestModelStatusReturnsStaleSnapshotWhileRefreshingInBackground(t *testing.T) {
+	groups, accounts := modelStatusFixtures()
+	releaseRefresh := make(chan struct{})
+	repo := &modelStatusRepoStub{block: releaseRefresh}
+	svc := NewModelStatusService(repo, groups, accounts, nil)
+	stale := &ModelStatusReport{Groups: []ModelStatusGroup{{
+		ID: 1, Name: "Public A", Platform: PlatformOpenAI,
+		Models: []ModelStatusModel{{Name: "shared", Platform: PlatformOpenAI}},
+	}}}
+	svc.cached = stale
+	svc.cachedAt = time.Now().Add(-modelStatusCacheTTL - time.Second)
+
+	report, err := svc.Report(context.Background())
+
+	require.NoError(t, err)
+	require.Equal(t, stale.Groups, report.Groups)
+	require.Eventually(t, func() bool { return repo.calls.Load() == 1 }, time.Second, time.Millisecond)
+	close(releaseRefresh)
+	require.Eventually(t, func() bool { return svc.loadCached() != nil }, time.Second, time.Millisecond)
 }
 
 func TestModelStatusSummaryWeightsLatencyBySamples(t *testing.T) {
