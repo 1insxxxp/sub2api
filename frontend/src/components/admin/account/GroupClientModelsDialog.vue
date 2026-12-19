@@ -53,19 +53,13 @@
             <div class="min-w-0 flex-1">
               <code class="block whitespace-pre-wrap break-words text-sm leading-6 text-gray-800 [overflow-wrap:anywhere] dark:text-dark-100">{{ model }}</code>
               <div v-if="probes[model]" class="mt-1 space-y-1 text-xs leading-5">
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span :class="statusClass(probes[model].status)">{{ t(`modelProbes.status.${probes[model].status}`) }}</span>
-                  <span v-if="probes[model].result" class="tabular-nums text-gray-500 dark:text-dark-400">{{ Math.max(0, Math.round(probes[model].result!.duration_ms)) }} ms</span>
+                <div data-test="client-probe-details" class="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap text-gray-500 dark:text-dark-400">
+                  <span class="shrink-0" :class="statusClass(probes[model].status)">{{ t(`modelProbes.status.${probes[model].status}`) }}</span>
+                  <span v-if="probes[model].result" class="shrink-0 tabular-nums">{{ Math.max(0, Math.round(probes[model].result!.duration_ms)) }} ms</span>
+                  <span v-if="probes[model].result?.source" class="shrink-0">{{ t('admin.accounts.clientModels.account') }} {{ probes[model].result!.source!.account_name || t('admin.accounts.clientModels.unnamed') }} #{{ probes[model].result!.source!.account_id }}</span>
+                  <span v-else-if="isFinished(probes[model].status)" class="shrink-0">{{ t('admin.accounts.clientModels.noSource') }}</span>
+                  <span v-if="probes[model].result?.source" class="shrink-0 font-mono">{{ t('admin.accounts.clientModels.upstreamModel') }} {{ probes[model].result!.source!.upstream_model || t('admin.accounts.clientModels.unknownModel') }}</span>
                 </div>
-                <dl v-if="probes[model].result?.source" class="client-probe-source">
-                  <dt>{{ t('admin.accounts.clientModels.account') }}</dt>
-                  <dd>{{ probes[model].result!.source!.account_name || t('admin.accounts.clientModels.unnamed') }} <span class="text-gray-400">#{{ probes[model].result!.source!.account_id }}</span></dd>
-                  <dt>{{ t('admin.accounts.clientModels.sourceGroup') }}</dt>
-                  <dd>{{ probes[model].result!.source!.group_name }} <span class="text-gray-400">#{{ probes[model].result!.source!.group_id }}</span></dd>
-                  <dt>{{ t('admin.accounts.clientModels.upstreamModel') }}</dt>
-                  <dd class="font-mono">{{ probes[model].result!.source!.upstream_model || t('admin.accounts.clientModels.unknownModel') }}</dd>
-                </dl>
-                <p v-else-if="isFinished(probes[model].status)" class="text-gray-500 dark:text-dark-400">{{ t('admin.accounts.clientModels.noSource') }}</p>
                 <p v-if="['failed', 'timeout', 'unsupported'].includes(probes[model].status)" data-test="client-probe-error" class="max-h-24 overflow-y-auto rounded-md border border-red-100/80 bg-red-50/70 px-2.5 py-1.5 text-red-600 [overflow-wrap:anywhere] dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400">{{ t(`modelProbes.reasons.${probes[model].status}`) }}</p>
               </div>
             </div>
@@ -117,6 +111,7 @@ const probes = ref<Record<string, { status: ProbeState; result?: ClientModelProb
 const running = ref(false)
 const progress = ref({ completed: 0, total: 0 })
 const runModels = ref<string[]>([])
+const probeConcurrency = 4
 const successCount = computed(() => runModels.value.filter(model => probes.value[model]?.status === 'success').length)
 const failedCount = computed(() => runModels.value.filter(model => ['failed', 'timeout', 'unsupported'].includes(probes.value[model]?.status)).length)
 const cancelledCount = computed(() => runModels.value.filter(model => probes.value[model]?.status === 'cancelled').length)
@@ -143,6 +138,7 @@ function stopProbes() {
 async function startProbes(targets: string[]) {
   const groupId = selectedGroupId.value
   if (running.value || loading.value || error.value || !props.show || !groupId || !targets.length) return
+  const targetGroupId = Number(groupId)
   const queue = [...new Set(targets)].filter(model => models.value.includes(model))
   if (!queue.length) return
   const version = ++probeVersion
@@ -153,12 +149,13 @@ async function startProbes(targets: string[]) {
   progress.value = { completed: 0, total: queue.length }
   runModels.value = queue
   for (const model of queue) probes.value[model] = { status: 'pending' }
-  try {
-    for (const model of queue) {
-      if (!current()) break
+  let nextIndex = 0
+  async function runWorker() {
+    while (current() && nextIndex < queue.length) {
+      const model = queue[nextIndex++]
       probes.value[model] = { status: 'testing' }
       try {
-        const result = await adminAPI.groups.probeClientModel(groupId, model, abort.signal)
+        const result = await adminAPI.groups.probeClientModel(targetGroupId, model, abort.signal)
         if (!current()) break
         probes.value[model] = { status: result.status, result }
       } catch {
@@ -167,6 +164,9 @@ async function startProbes(targets: string[]) {
       }
       progress.value.completed++
     }
+  }
+  try {
+    await Promise.all(Array.from({ length: Math.min(probeConcurrency, queue.length) }, () => runWorker()))
   } finally {
     if (current()) running.value = false
   }
@@ -241,9 +241,6 @@ onBeforeUnmount(() => { requestVersion++; controller?.abort(); stopProbes() })
 }
 .client-probe-track { height: 3px; overflow: hidden; background: rgb(148 163 184 / 16%); }
 .client-probe-track span { display: block; height: 100%; background: rgb(var(--brand-rgb)); }
-.client-probe-source { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; }
-.client-probe-source dt { color: var(--workspace-muted, #6b7280); }
-.client-probe-source dd { min-width: 0; overflow-wrap: anywhere; color: var(--workspace-ink, inherit); }
 .client-probe-action { display: inline-flex; height: 44px; width: 44px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 4px; color: rgb(var(--brand-rgb)); }
 .client-probe-action:hover:not(:disabled) { background: var(--workspace-hover, rgb(148 163 184 / 10%)); }
 .client-probe-action:disabled { opacity: .4; cursor: not-allowed; }
