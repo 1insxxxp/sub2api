@@ -15,7 +15,11 @@ function pricedPreview(hasChannelPrice = true): AccountPricingPreview {
   data.targets[0]!.models[0] = {
     model: 'aaa/gpt-5.6-sol', platform: 'openai', group_override: false,
     has_channel_price: hasChannelPrice,
-    default_pricing: { platform: 'openai', models: ['gpt-5.6-sol'], billing_mode: 'token', input_price: 0.000005, output_price: 0.000030 },
+    default_pricing: {
+      platform: 'openai', models: ['gpt-5.6-sol'], billing_mode: 'token', input_price: 0.000005, output_price: 0.000030,
+      cache_write_price: null, cache_read_price: null, image_input_price: null, image_output_price: null,
+      per_request_price: null, intervals: [], time_pricing: null,
+    },
   }
   return data
 }
@@ -106,7 +110,7 @@ describe('account pricing dialog', () => {
     const result = writeWithAccountPricing(draft, write).catch(error => error)
     await flushPromises()
     await wrapper.findAll('button').find(button => button.text() === '取消')!.trigger('click')
-    expect((await result).message).toContain('草稿已保留')
+    expect(await result).toMatchObject({ message: expect.stringContaining('草稿已保留') })
     expect(write).not.toHaveBeenCalled()
   })
 
