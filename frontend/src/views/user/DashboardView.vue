@@ -2,15 +2,13 @@
   <AppLayout>
     <div class="user-workspace dashboard-workspace">
       <div v-if="loading" class="flex items-center justify-center py-12"><LoadingSpinner /></div>
-      <template v-else-if="stats">
-        <UserDashboardStats :stats="stats" :balance="user?.balance || 0" :is-simple="authStore.isSimpleMode" :platform-quotas="platformQuotas" />
-        <UserDashboardActivityHeatmap :start-date="startDate" :end-date="endDate" :days="activityDays" :loading="loadingActivity" :error="activityError" @retry="loadActivity" />
-        <UserDashboardCharts v-model:startDate="startDate" v-model:endDate="endDate" v-model:granularity="granularity" :loading="loadingCharts" :trend="trendData" :models="modelStats" @dateRangeChange="loadRange" @granularityChange="loadCharts" @refresh="refreshAll" />
-        <div class="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3">
-          <div class="lg:col-span-2"><UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" /></div>
-          <div class="lg:col-span-1"><UserDashboardQuickActions /></div>
-        </div>
-      </template>
+      <UserDashboardStats v-else-if="stats" :stats="stats" :balance="user?.balance || 0" :is-simple="authStore.isSimpleMode" :platform-quotas="platformQuotas" />
+      <UserDashboardActivityHeatmap :start-date="startDate" :end-date="endDate" :days="activityDays" :loading="loadingActivity" :error="activityError" @retry="loadActivity" />
+      <UserDashboardCharts v-model:startDate="startDate" v-model:endDate="endDate" v-model:granularity="granularity" :loading="loadingCharts" :trend="trendData" :models="modelStats" @dateRangeChange="loadRange" @granularityChange="loadCharts" @refresh="refreshAll" />
+      <div class="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3">
+        <div class="lg:col-span-2"><UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" /></div>
+        <div class="lg:col-span-1"><UserDashboardQuickActions /></div>
+      </div>
     </div>
   </AppLayout>
 </template>
