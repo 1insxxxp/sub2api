@@ -127,12 +127,108 @@ func TestAccountPricingUsesChannelBillingNamesAndWildcards(t *testing.T) {
 	require.False(t, priced)
 }
 
+func TestAccountPricingPreviewShowsInheritedPricesForNewModels(t *testing.T) {
+	ids := []int64{1}
+	channel := &Channel{ID: 10, Name: "pricing", Status: StatusActive, BillingModelSource: BillingModelSourceChannelMapped, GroupIDs: ids, ModelPricing: []ChannelModelPricing{
+		{Platform: PlatformOpenAI, Models: []string{"gpt-5.6-sol"}, InputPrice: coveragePrice(0.000005), OutputPrice: coveragePrice(0.000030)},
+		{Platform: PlatformOpenAI, Models: []string{"gpt-6.2-sol"}, InputPrice: coveragePrice(0.000002), OutputPrice: coveragePrice(0.000010)},
+	}}
+	svc := &adminServiceImpl{
+		pricingChannels: accountPricingChannelsStub{channels: map[int64]*Channel{10: channel}, bindings: map[int64]int64{1: 10}},
+		groupRepo:       accountPricingGroupsStub{groups: map[int64]*Group{1: {ID: 1, Platform: PlatformOpenAI}}},
+	}
+	preview, err := svc.PreviewAccountModelPricing(context.Background(), AccountModelPricingDraft{Platform: PlatformOpenAI, GroupIDs: &ids, ModelMapping: map[string]string{
+		"aaa/gpt-5.6-sol": "gpt-5.6-sol", "bbb/gpt-6.2-sol": "gpt-6.2-sol",
+	}})
+	require.NoError(t, err)
+	require.Len(t, preview.Targets, 1, "inherited prices still need administrator confirmation")
+	require.Len(t, preview.Targets[0].Models, 2)
+	for i, name := range []string{"aaa/gpt-5.6-sol", "bbb/gpt-6.2-sol"} {
+		model := preview.Targets[0].Models[i]
+		require.Equal(t, name, model.Model)
+		require.NotNil(t, model.DefaultPricing)
+		require.Equal(t, channel.ModelPricing[i].InputPrice, model.DefaultPricing.InputPrice)
+		require.Equal(t, channel.ModelPricing[i].OutputPrice, model.DefaultPricing.OutputPrice)
+	}
+}
+
+func TestAccountPricingConfirmOrOverrideInheritedPrice(t *testing.T) {
+	for _, custom := range []bool{false, true} {
+		t.Run(map[bool]string{false: "keep default", true: "custom alias price"}[custom], func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			defer db.Close()
+			client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
+			ids := []int64{1}
+			base := ChannelModelPricing{ID: 20, Platform: PlatformOpenAI, Models: []string{"gpt-5.6-sol"}, InputPrice: coveragePrice(0.000005), OutputPrice: coveragePrice(0.000030)}
+			channel := &Channel{ID: 10, Status: StatusActive, BillingModelSource: BillingModelSourceChannelMapped, GroupIDs: ids, ModelPricing: []ChannelModelPricing{base}}
+			writes := []bool{}
+			svc := &adminServiceImpl{entClient: client, pricingChannels: accountPricingChannelsStub{channels: map[int64]*Channel{10: channel}, bindings: map[int64]int64{1: 10}, txWrites: &writes}, groupRepo: accountPricingGroupsStub{groups: map[int64]*Group{1: {ID: 1, Platform: PlatformOpenAI}}}}
+			mock.ExpectBegin()
+			mock.ExpectExec("SELECT id FROM groups").WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectExec("SELECT id FROM channels").WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectCommit()
+			changes := []AccountModelPricingChange{{ChannelID: 10, GroupIDs: ids, Revision: accountPricingRevision(channel)}}
+			if custom {
+				changes = []AccountModelPricingChange{{ChannelID: 10, GroupIDs: ids, Revision: accountPricingRevision(channel), Pricing: []ChannelModelPricing{{Platform: PlatformOpenAI, Models: []string{"aaa/gpt-5.6-sol"}, InputPrice: coveragePrice(0.000007), OutputPrice: coveragePrice(0.000040)}}}}
+			}
+			saved := false
+			_, err = svc.saveAccountModelPricing(context.Background(), AccountModelPricingDraft{Platform: PlatformOpenAI, GroupIDs: &ids, ModelMapping: map[string]string{"aaa/gpt-5.6-sol": "gpt-5.6-sol"}}, changes, func(context.Context) (*Account, error) {
+				saved = true
+				return &Account{ID: 42}, nil
+			})
+			require.NoError(t, err)
+			require.True(t, saved)
+			require.Equal(t, base, channel.ModelPricing[0], "confirming an alias must preserve the base model price")
+			if custom {
+				require.Equal(t, []bool{true}, writes)
+				require.Len(t, channel.ModelPricing, 2)
+				require.Equal(t, []string{"aaa/gpt-5.6-sol"}, channel.ModelPricing[1].Models)
+				require.Equal(t, 0.000007, *channel.ModelPricing[1].InputPrice)
+			} else {
+				require.Empty(t, writes)
+				require.Len(t, channel.ModelPricing, 1)
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
 func TestAccountPricingRevisionChangesWithPrices(t *testing.T) {
 	ch := &Channel{ID: 1, Status: StatusActive}
 	before := accountPricingRevision(ch)
 	ch.ModelPricing = []ChannelModelPricing{{Models: []string{"model"}, InputPrice: coveragePrice(1)}}
 	require.NotEqual(t, before, accountPricingRevision(ch))
 	require.Equal(t, accountPricingRevision(ch), accountPricingRevision(ch.Clone()))
+}
+
+func TestAccountPricingDefaultConfirmationRejectsChangedPrices(t *testing.T) {
+	ids := []int64{1}
+	channel := &Channel{ID: 10, Status: StatusActive, GroupIDs: ids, ModelPricing: []ChannelModelPricing{{Platform: PlatformOpenAI, Models: []string{"gpt-5.6-sol"}, InputPrice: coveragePrice(0.000005), OutputPrice: coveragePrice(0.000030)}}}
+	svc := &adminServiceImpl{pricingChannels: accountPricingChannelsStub{channels: map[int64]*Channel{10: channel}, bindings: map[int64]int64{1: 10}}, groupRepo: accountPricingGroupsStub{groups: map[int64]*Group{1: {ID: 1, Platform: PlatformOpenAI}}}}
+	preview, err := svc.PreviewAccountModelPricing(context.Background(), AccountModelPricingDraft{Platform: PlatformOpenAI, GroupIDs: &ids, ModelMapping: map[string]string{"aaa/gpt-5.6-sol": "gpt-5.6-sol"}})
+	require.NoError(t, err)
+	require.Len(t, preview.Targets, 1)
+	channel.ModelPricing[0].InputPrice = coveragePrice(0.000007)
+	err = svc.applyAccountModelPricing(context.Background(), preview, AccountModelPricingChange{ChannelID: 10, GroupIDs: ids, Revision: preview.Targets[0].Revision})
+	require.ErrorContains(t, err, "Channel pricing changed")
+	require.Len(t, channel.ModelPricing, 1)
+}
+
+func TestAccountPricingCustomPricePreservesOtherSharedModels(t *testing.T) {
+	ids := []int64{1}
+	channel := &Channel{ID: 10, Status: StatusActive, GroupIDs: ids, ModelPricing: []ChannelModelPricing{{ID: 20, ChannelID: 10, Platform: PlatformOpenAI, Models: []string{"gpt-5.6-sol", "other"}, InputPrice: coveragePrice(0.000005), OutputPrice: coveragePrice(0.000030)}}}
+	svc := &adminServiceImpl{pricingChannels: accountPricingChannelsStub{channels: map[int64]*Channel{10: channel}, bindings: map[int64]int64{1: 10}}, groupRepo: accountPricingGroupsStub{groups: map[int64]*Group{1: {ID: 1, Platform: PlatformOpenAI}}}}
+	preview, err := svc.PreviewAccountModelPricing(context.Background(), AccountModelPricingDraft{Platform: PlatformOpenAI, GroupIDs: &ids, ModelMapping: map[string]string{"GPT-5.6-SOL": "gpt-5.6-sol"}})
+	require.NoError(t, err)
+	require.Len(t, preview.Targets, 1)
+	err = svc.applyAccountModelPricing(context.Background(), preview, AccountModelPricingChange{ChannelID: 10, GroupIDs: ids, Revision: preview.Targets[0].Revision, Pricing: []ChannelModelPricing{{Platform: PlatformOpenAI, Models: []string{"GPT-5.6-SOL"}, InputPrice: coveragePrice(0.000007), OutputPrice: coveragePrice(0.000040)}}})
+	require.NoError(t, err)
+	require.Len(t, channel.ModelPricing, 2)
+	require.Equal(t, []string{"other"}, channel.ModelPricing[0].Models)
+	require.Equal(t, 0.000005, *channel.ModelPricing[0].InputPrice)
+	require.Equal(t, []string{"GPT-5.6-SOL"}, channel.ModelPricing[1].Models)
+	require.Equal(t, 0.000007, *channel.ModelPricing[1].InputPrice)
 }
 
 func TestAccountPricingUnassignedDestinationRechecksModelMapping(t *testing.T) {
@@ -179,13 +275,16 @@ func TestAccountPricingDefaultGroupAndExplicitFreePrice(t *testing.T) {
 	draft := AccountModelPricingDraft{Platform: PlatformGemini, ModelMapping: map[string]string{"free": "free"}}
 	preview, err := svc.PreviewAccountModelPricing(context.Background(), draft)
 	require.NoError(t, err)
-	require.Empty(t, preview.Targets)
+	require.Len(t, preview.Targets, 1)
+	require.True(t, preview.Targets[0].Models[0].HasChannelPrice)
+	require.False(t, preview.needsPricing())
 	require.True(t, preview.RequiresCheck)
 	draft.ModelMapping["new"] = "new"
 	preview, err = svc.PreviewAccountModelPricing(context.Background(), draft)
 	require.NoError(t, err)
 	require.Equal(t, []int64{1}, preview.Targets[0].GroupIDs)
-	require.Equal(t, "new", preview.Targets[0].Models[0].Model)
+	require.Len(t, preview.Targets[0].Models, 2)
+	require.Equal(t, "new", preview.Targets[0].Models[1].Model)
 	draft.SkipDefaultGroupBind = true
 	preview, err = svc.PreviewAccountModelPricing(context.Background(), draft)
 	require.NoError(t, err)

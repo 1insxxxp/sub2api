@@ -20,6 +20,7 @@ export interface AccountPricingTarget {
     model: string
     platform: string
     default_pricing: ChannelModelPricing | null
+    has_channel_price?: boolean
     group_override: boolean
   }[]
 }

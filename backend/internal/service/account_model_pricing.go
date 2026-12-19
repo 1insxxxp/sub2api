@@ -29,10 +29,11 @@ type AccountModelPricingAssignment struct {
 }
 
 type AccountModelPricingModel struct {
-	Model          string               `json:"model"`
-	Platform       string               `json:"platform"`
-	DefaultPricing *ChannelModelPricing `json:"default_pricing"`
-	GroupOverride  bool                 `json:"group_override"`
+	Model           string               `json:"model"`
+	Platform        string               `json:"platform"`
+	DefaultPricing  *ChannelModelPricing `json:"default_pricing"`
+	HasChannelPrice bool                 `json:"has_channel_price"`
+	GroupOverride   bool                 `json:"group_override"`
 }
 
 type AccountModelPricingTarget struct {
@@ -50,6 +51,23 @@ type AccountModelPricingPreview struct {
 	NeedsAccountGroup bool                               `json:"needs_account_group"`
 	Channels          []AccountModelPricingChannelOption `json:"channels"`
 	RequiresCheck     bool                               `json:"-"`
+}
+
+func (p *AccountModelPricingPreview) needsPricing() bool {
+	if p.NeedsAccountGroup {
+		return true
+	}
+	for _, target := range p.Targets {
+		if len(target.UnassignedGroupIDs) > 0 {
+			return true
+		}
+		for _, model := range target.Models {
+			if !model.HasChannelPrice {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 type AccountModelPricingChannelOption struct {
@@ -104,10 +122,11 @@ func accountPricingRevision(channel *Channel) string {
 
 // Use the production mapping and normalized pricing lookup without consulting group prices.
 func accountPricingChannelModel(ctx context.Context, channel *Channel, group *Group, model string, mapping map[string]string, billing *BillingService) (string, bool) {
-	return accountPricingChannelLookup(ctx, channel, group, mapping, billing)(model)
+	name, _, covered := accountPricingChannelLookup(ctx, channel, group, mapping, billing)(model)
+	return name, covered
 }
 
-func accountPricingChannelLookup(ctx context.Context, channel *Channel, group *Group, mapping map[string]string, billing *BillingService) func(string) (string, bool) {
+func accountPricingChannelLookup(ctx context.Context, channel *Channel, group *Group, mapping map[string]string, billing *BillingService) func(string) (string, *ChannelModelPricing, bool) {
 	channels := &ChannelService{}
 	channels.cache.Store(populateChannelCache([]Channel{*channel}, map[int64]string{group.ID: group.Platform}))
 	decoded := make(map[string]any, len(mapping))
@@ -116,7 +135,7 @@ func accountPricingChannelLookup(ctx context.Context, channel *Channel, group *G
 	}
 	account := &Account{Credentials: map[string]any{"model_mapping": decoded}}
 	resolver := NewModelPricingResolver(channels, billing)
-	return func(model string) (string, bool) {
+	return func(model string) (string, *ChannelModelPricing, bool) {
 		routing := channels.ResolveChannelMapping(ctx, group.ID, model)
 		billingModel := billingModelForRestriction(routing.BillingModelSource, model, routing.MappedModel)
 		if routing.BillingModelSource == BillingModelSourceUpstream {
@@ -124,13 +143,13 @@ func accountPricingChannelLookup(ctx context.Context, channel *Channel, group *G
 		}
 		price := resolver.lookupChannelPricingNormalized(ctx, group.ID, billingModel)
 		if price == nil {
-			return billingModel, false
+			return billingModel, nil, false
 		}
 		if (price.BillingMode == "" || price.BillingMode == BillingModeToken) && (price.InputPrice == nil || price.OutputPrice == nil) {
-			return billingModel, false
+			return billingModel, price, false
 		}
 		resolved := resolver.Resolve(ctx, PricingInput{Model: billingModel, GroupID: &group.ID})
-		return billingModel, evaluateEffectiveResolvedPricing(resolved).usable
+		return billingModel, price, evaluateEffectiveResolvedPricing(resolved).usable
 	}
 }
 
@@ -227,17 +246,16 @@ func (s *adminServiceImpl) PreviewAccountModelPricing(ctx context.Context, draft
 		if unassigned {
 			channel.GroupIDs = append(channel.GroupIDs, groupID)
 		}
-		missing := []AccountModelPricingModel{}
+		options := []AccountModelPricingModel{}
 		lookup := accountPricingChannelLookup(ctx, channel, group, draft.ModelMapping, s.billingService)
 		for _, requested := range models {
-			model, covered := lookup(requested)
-			if covered && channel.IsActive() {
-				continue
+			model, price, covered := lookup(requested)
+			covered = covered && channel.IsActive()
+			defaults := s.accountPricingDefault(model, group.Platform)
+			if covered {
+				defaults = price
 			}
-			missing = append(missing, AccountModelPricingModel{Model: model, Platform: group.Platform, DefaultPricing: s.accountPricingDefault(model, group.Platform), GroupOverride: matchGroupModelPricing(group, requested) != nil || matchGroupModelPricing(group, model) != nil})
-		}
-		if len(missing) == 0 && !unassigned {
-			continue
+			options = append(options, AccountModelPricingModel{Model: model, Platform: group.Platform, DefaultPricing: defaults, HasChannelPrice: covered, GroupOverride: matchGroupModelPricing(group, requested) != nil || matchGroupModelPricing(group, model) != nil})
 		}
 		// An unassigned group needs its own destination selection.
 		key := channelID
@@ -256,7 +274,7 @@ func (s *adminServiceImpl) PreviewAccountModelPricing(ctx context.Context, draft
 		if unassigned {
 			target.UnassignedGroupIDs = append(target.UnassignedGroupIDs, groupID)
 		}
-		for _, entry := range missing {
+		for _, entry := range options {
 			duplicate := false
 			for index, existing := range target.Models {
 				if existing.Model == entry.Model && existing.Platform == entry.Platform {
@@ -404,7 +422,7 @@ func (s *adminServiceImpl) saveAccountModelPricing(ctx context.Context, draft Ac
 	if preview.NeedsAccountGroup {
 		return nil, infraerrors.BadRequest("ACCOUNT_MODEL_PRICING_REQUIRED", "Select an account group before pricing new models")
 	}
-	if len(preview.Targets) > 0 && len(changes) == 0 {
+	if preview.needsPricing() && len(changes) == 0 {
 		return nil, infraerrors.BadRequest("ACCOUNT_MODEL_PRICING_REQUIRED", "New account models require channel pricing")
 	}
 	// A repeated update may already be covered by the first successful save.
@@ -421,7 +439,7 @@ func (s *adminServiceImpl) saveAccountModelPricing(ctx context.Context, draft Ac
 	if err != nil {
 		return nil, err
 	}
-	if len(remaining.Targets) > 0 {
+	if remaining.needsPricing() {
 		return nil, infraerrors.BadRequest("ACCOUNT_MODEL_PRICING_REQUIRED", "Complete channel pricing for every associated group")
 	}
 	saveCtx := context.WithValue(ctx, accountPricingWriteContextKey{}, true)
@@ -471,8 +489,12 @@ func (s *adminServiceImpl) applyAccountModelPricing(ctx context.Context, preview
 	for _, model := range target.Models {
 		allowed[model.Platform+"\x00"+model.Model] = true
 	}
-	if len(change.Pricing) == 0 && len(target.Models) > 0 {
-		return infraerrors.BadRequest("ACCOUNT_MODEL_PRICING_REQUIRED", "Model pricing is required")
+	if len(change.Pricing) == 0 {
+		for _, model := range target.Models {
+			if !model.HasChannelPrice {
+				return infraerrors.BadRequest("ACCOUNT_MODEL_PRICING_REQUIRED", "Model pricing is required")
+			}
+		}
 	}
 	if err := validatePricingEntries(change.Pricing); err != nil {
 		return err
@@ -485,7 +507,7 @@ func (s *adminServiceImpl) applyAccountModelPricing(ctx context.Context, preview
 	}
 	for _, price := range change.Pricing {
 		if len(price.Models) != 1 || !allowed[price.Platform+"\x00"+price.Models[0]] {
-			return infraerrors.BadRequest("INVALID_PRICING_TARGET", "Only missing account model prices may be added")
+			return infraerrors.BadRequest("INVALID_PRICING_TARGET", "Only new or changed account model prices may be configured")
 		}
 		if err := checkPricesNotNegative(price); err != nil {
 			return err
@@ -530,14 +552,15 @@ func (s *adminServiceImpl) applyAccountModelPricing(ctx context.Context, preview
 	for _, price := range change.Pricing {
 		price.ID = 0
 		price.ChannelID = channel.ID
+		modelKey := normalizeChannelPricingModelName(price.Models[0])
 		for index, existing := range channel.ModelPricing {
 			if existing.Platform == price.Platform {
 				for _, model := range existing.Models {
-					if model == price.Models[0] {
-						// Split shared incomplete entries to preserve the other model prices.
+					if normalizeChannelPricingModelName(model) == modelKey {
+						// Split shared entries to preserve the other model prices.
 						names := []string{}
 						for _, name := range existing.Models {
-							if name != model {
+							if normalizeChannelPricingModelName(name) != modelKey {
 								names = append(names, name)
 							}
 						}
