@@ -66,10 +66,14 @@ func (s *PublicGroupSyncService) Snapshot(ctx context.Context) ([]PublicGroupSyn
 		// Channel pricing is shared by every group attached to that channel. Use
 		// the group's schedulable account mappings to avoid publishing pricing
 		// aliases that the group cannot actually route.
-		availableModels, err := s.groupAvailableModels(ctx, g, byGroup[g.ID], channelCatalog)
-		if err != nil {
-			return nil, err
+		var schedulableAccounts []Account
+		if s.accounts != nil {
+			schedulableAccounts, err = s.accounts.ListSchedulableByGroupID(ctx, g.ID)
+			if err != nil {
+				return nil, err
+			}
 		}
+		availableModels := s.groupAvailableModels(g, byGroup[g.ID], channelCatalog, schedulableAccounts)
 		models := map[string]PublicGroupSyncModel{}
 		for _, ch := range byGroup[g.ID] {
 			for _, p := range ch.ModelPricing {
@@ -206,7 +210,7 @@ func (s *PublicGroupSyncService) Snapshot(ctx context.Context) ([]PublicGroupSyn
 				mappings[m.DisplayName] = m.UpstreamModel
 			}
 		}
-		displayPricing, err := s.ordinaryDisplayPricing(ctx, &g, names, channelCatalog)
+		displayPricing, err := s.ordinaryDisplayPricing(ctx, &g, names, channelCatalog, schedulableAccounts)
 		if err != nil {
 			return nil, err
 		}
@@ -216,13 +220,9 @@ func (s *PublicGroupSyncService) Snapshot(ctx context.Context) ([]PublicGroupSyn
 	return out, nil
 }
 
-func (s *PublicGroupSyncService) groupAvailableModels(ctx context.Context, group Group, channels []Channel, catalog *channelCache) (map[string]map[string]struct{}, error) {
+func (s *PublicGroupSyncService) groupAvailableModels(group Group, channels []Channel, catalog *channelCache, accounts []Account) map[string]map[string]struct{} {
 	if s.accounts == nil {
-		return nil, nil
-	}
-	accounts, err := s.accounts.ListSchedulableByGroupID(ctx, group.ID)
-	if err != nil {
-		return nil, err
+		return nil
 	}
 	byPlatform := make(map[string][]Account)
 	for _, account := range accounts {
@@ -257,7 +257,7 @@ func (s *PublicGroupSyncService) groupAvailableModels(ctx context.Context, group
 			}
 		}
 	}
-	return available, nil
+	return available
 }
 
 func publicGroupSyncModelRoutable(catalog *channelCache, groupID int64, platform, name string, accounts []Account) bool {
