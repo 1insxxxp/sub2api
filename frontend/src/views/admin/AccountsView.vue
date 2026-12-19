@@ -27,10 +27,8 @@
               <!-- Auto Refresh Dropdown -->
               <div class="relative" ref="autoRefreshDropdownRef">
                 <button
-                  @click="
-                    showAutoRefreshDropdown = !showAutoRefreshDropdown;
-                    showAccountToolsDropdown = false
-                  "
+                  ref="autoRefreshTriggerRef"
+                  @click="toggleAutoRefreshDropdown"
                   class="btn btn-secondary account-toolbar-action"
                   :title="t('admin.accounts.autoRefresh')"
                   :aria-label="t('admin.accounts.autoRefresh')"
@@ -45,9 +43,13 @@
                     }}
                   </span>
                 </button>
+                <Teleport to="body">
                 <div
                   v-if="showAutoRefreshDropdown"
-                  class="admin-action-menu absolute right-0 z-50 mt-2 w-56 origin-top-right"
+                  ref="autoRefreshMenuRef"
+                  class="admin-action-menu fixed z-[9999] origin-top-right overflow-y-auto"
+                  :style="autoRefreshDropdownStyle"
+                  data-test="auto-refresh-menu"
                 >
                     <button
                       @click="setAutoRefreshEnabled(!autoRefreshEnabled)"
@@ -67,6 +69,7 @@
                       <Icon v-if="autoRefreshIntervalSeconds === sec" name="check" size="sm" class="text-primary-500" />
                     </button>
                 </div>
+                </Teleport>
               </div>
 
               <!-- More Tools Dropdown -->
@@ -457,7 +460,7 @@
               </button>
             </div>
           </template>
-          <template #cell-upstream_balance="{ row }">
+          <template #cell-upstream_balance="{ row, mobile }">
             <div class="flex min-w-[6.5rem] flex-col gap-0.5" :title="upstreamBalanceTitle(row)">
               <div class="flex items-center gap-1.5">
                 <span
@@ -483,7 +486,7 @@
                   <Icon name="refresh" size="xs" :class="{ 'motion-safe:animate-spin': upstreamBalanceRowRequests.has(row.id) }" />
                 </button>
               </div>
-              <span class="text-[11px] text-gray-400 dark:text-gray-500">
+              <span v-if="!mobile" class="text-[11px] text-gray-400 dark:text-gray-500">
                 {{ upstreamBalanceUpdatedAt(row) }}
               </span>
             </div>
@@ -694,7 +697,7 @@ const accountMobileLayout = {
   leading: 'platform_type',
   status: 'status',
   selection: 'select',
-  summary: ['capacity', 'today_stats', 'schedulable', 'last_used_at']
+  summary: ['capacity', 'today_stats', 'schedulable', 'last_used_at', 'upstream_balance']
 }
 const groupsByID = computed(() => new Map(groups.value.map(group => [group.id, group])))
 const accountGroupsForRow = (account: Pick<AccountListItem, 'group_ids'>): AdminGroup[] => {
@@ -934,6 +937,19 @@ const savedAccountFilters = loadSavedAccountFilters()
 // Auto refresh settings
 const showAutoRefreshDropdown = ref(false)
 const autoRefreshDropdownRef = ref<HTMLElement | null>(null)
+const autoRefreshTriggerRef = ref<HTMLElement | null>(null)
+const autoRefreshMenuRef = ref<HTMLElement | null>(null)
+const autoRefreshDropdownPosition = ref<ReturnType<typeof getFloatingPanelPosition> | null>(null)
+const autoRefreshDropdownStyle = computed(() => {
+  const position = autoRefreshDropdownPosition.value
+  return position ? {
+    top: position.top == null ? 'auto' : `${position.top}px`,
+    bottom: position.bottom == null ? 'auto' : `${position.bottom}px`,
+    left: `${position.left}px`,
+    width: `${position.width}px`,
+    maxHeight: `${position.maxHeight}px`
+  } : {}
+})
 const AUTO_REFRESH_STORAGE_KEY = 'account-auto-refresh'
 const autoRefreshIntervals = [5, 10, 15, 30] as const
 const autoRefreshEnabled = ref(false)
@@ -1597,7 +1613,7 @@ const upstreamBalanceUpdatedAt = (account: AccountListItem): string => {
 
 const upstreamBalanceTitle = (account: AccountListItem): string => {
   const snapshot = account.extra?.upstream_account_balance
-  return snapshot?.error || upstreamBalanceLabel(account)
+  return [snapshot?.error || upstreamBalanceLabel(account), upstreamBalanceUpdatedAt(account)].filter(Boolean).join('\n')
 }
 
 const canRefreshUpstreamBalance = (account: AccountListItem): boolean =>
@@ -1936,6 +1952,23 @@ const loadUpstreamBillingProbeGlobalState = async () => {
 
 const closeAccountToolsDropdown = () => {
   showAccountToolsDropdown.value = false
+}
+
+const updateAutoRefreshDropdownPosition = () => {
+  if (!autoRefreshTriggerRef.value) return
+  autoRefreshDropdownPosition.value = getFloatingPanelPosition(
+    autoRefreshTriggerRef.value.getBoundingClientRect(),
+    document.documentElement.clientWidth || window.innerWidth,
+    window.innerHeight,
+    { maxWidth: 224, minComfortableHeight: 220 }
+  )
+}
+
+const toggleAutoRefreshDropdown = () => {
+  const nextVisible = !showAutoRefreshDropdown.value
+  showAccountToolsDropdown.value = false
+  if (nextVisible) updateAutoRefreshDropdownPosition()
+  showAutoRefreshDropdown.value = nextVisible
 }
 
 const updateAccountToolsDropdownPosition = () => {
@@ -2986,10 +3019,12 @@ const handleScroll = (event: Event) => {
   if (event.target instanceof Element && event.target.closest('.action-menu-content')) return
   menu.show = false
   if (showAccountToolsDropdown.value) updateAccountToolsDropdownPosition()
+  if (showAutoRefreshDropdown.value) updateAutoRefreshDropdownPosition()
 }
 
 const handleViewportResize = () => {
   if (showAccountToolsDropdown.value) updateAccountToolsDropdownPosition()
+  if (showAutoRefreshDropdown.value) updateAutoRefreshDropdownPosition()
 }
 
 // 点击外部关闭顶部下拉菜单
@@ -2998,7 +3033,7 @@ const handleClickOutside = (event: MouseEvent) => {
   if (accountToolsDropdownRef.value && !accountToolsDropdownRef.value.contains(target)) {
     showAccountToolsDropdown.value = false
   }
-  if (autoRefreshDropdownRef.value && !autoRefreshDropdownRef.value.contains(target)) {
+  if (autoRefreshDropdownRef.value && !autoRefreshDropdownRef.value.contains(target) && !autoRefreshMenuRef.value?.contains(target)) {
     showAutoRefreshDropdown.value = false
   }
   if (!target.closest('.account-mobile-sort-menu-wrap')) {
@@ -3250,6 +3285,12 @@ onUnmounted(() => {
   .accounts-admin-page :deep(.admin-record-actions button) {
     min-height: 2.75rem;
     justify-content: center;
+  }
+}
+
+@media (max-width: 1023px) {
+  .accounts-admin-page :deep(.admin-record-summary [data-field='upstream_balance']) {
+    order: 1;
   }
 }
 

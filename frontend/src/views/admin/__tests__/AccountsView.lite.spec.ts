@@ -79,7 +79,7 @@ vi.mock('vue-i18n', async () => {
 })
 
 const DataTableStub = defineComponent({
-  props: { data: { type: Array, default: () => [] }, loading: Boolean },
+  props: { data: { type: Array, default: () => [] }, loading: Boolean, mobileLayout: Object },
   template: `
     <div>
       <slot name="header-upstream_balance" :column="{ label: 'Upstream Balance' }" />
@@ -209,6 +209,37 @@ describe('admin AccountsView lite account list', () => {
     expect(accountsViewSource).toContain('admin-workbench-page')
     expect(accountsViewSource).toContain('account-toolbar-action')
     expect(accountsViewSource).toMatch(/overflow-wrap:\s*anywhere/)
+  })
+
+  it('shows upstream balance in the mobile summary', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.findComponent(DataTableStub).props('mobileLayout')).toMatchObject({
+      summary: expect.arrayContaining(['upstream_balance'])
+    })
+    wrapper.unmount()
+  })
+
+  it('keeps the auto refresh menu inside the viewport and handles clicks in the teleported menu', async () => {
+    const wrapper = mountView(false)
+    await flushPromises()
+    const trigger = wrapper.get('button[aria-label="admin.accounts.autoRefresh"]')
+    vi.spyOn(trigger.element, 'getBoundingClientRect').mockReturnValue({
+      top: 100, right: 180, bottom: 144, left: 136, width: 44, height: 44, x: 136, y: 100, toJSON: () => ({})
+    } as DOMRect)
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(320)
+    await trigger.trigger('click')
+    const menu = document.querySelector<HTMLElement>('[data-test="auto-refresh-menu"]')
+    expect(menu).not.toBeNull()
+    expect(menu!.style.left).toBe('16px')
+    expect(menu!.style.width).toBe('224px')
+    menu!.querySelector('button')!.click()
+    await flushPromises()
+    expect(document.querySelector('[data-test="auto-refresh-menu"]')).not.toBeNull()
+    document.body.click()
+    await flushPromises()
+    expect(document.querySelector('[data-test="auto-refresh-menu"]')).toBeNull()
+    wrapper.unmount()
   })
 
 
