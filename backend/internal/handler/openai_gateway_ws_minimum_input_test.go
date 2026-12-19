@@ -33,3 +33,16 @@ func TestMinimumInputWebSocketLaterTurnDoesNotReachUpstream(t *testing.T) {
 		})
 	}
 }
+
+func TestMaximumInputWebSocketLaterTurnDoesNotReachUpstream(t *testing.T) {
+	for _, mode := range []string{service.OpenAIWSIngressModePassthrough, service.OpenAIWSIngressModeDedicated} {
+		t.Run(mode, func(t *testing.T) {
+			runOpenAIResponsesWebSocketUsageLogCase(t, openAIResponsesWSUsageLogCase{
+				firstPayload:  `{"type":"response.create","model":"gpt-5.4","input":"hi"}`,
+				secondPayload: `{"type":"response.create","model":"gpt-5.4","input":"` + strings.Repeat("word ", 150) + `"}`,
+				ingressMode:   mode, accountMaximumInput: 100, secondTurnCloseExpected: true,
+				closeReason: "input above account maximum",
+			})
+		})
+	}
+}

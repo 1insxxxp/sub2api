@@ -1106,3 +1106,19 @@ func TestBatchImagePublicExclusionsPreserveOwnedStatusAndCancel(t *testing.T) {
 	require.Equal(t, 1, gemini.cancelCount)
 	require.Len(t, gemini.submits, 1, "blocking new generation must preserve cancellation of existing upstream jobs")
 }
+
+func TestMaximumInputBatchImageUsesLongestItem(t *testing.T) {
+	svc, repo, _, _, _ := newTestBatchImagePublicService(true)
+	a := testBatchImageAccount(101, AccountTypeAPIKey)
+	b := testBatchImageAccount(202, AccountTypeAPIKey)
+	a.Priority, b.Priority = 1, 2
+	a.Extra = map[string]any{"max_input_tokens": 100}
+	svc.AccountRepo = &publicBatchImageAccountRepo{accounts: []Account{a, b}}
+	svc.Config.BatchImage.MaxPromptCharsPerItem = 1000
+	req := validBatchImageSubmitRequest()
+	req.Items[0].Prompt = strings.Repeat("word ", 150)
+	req.Items[1].Prompt = "short"
+	got, err := svc.Submit(context.Background(), testBatchImageOwner(), req, "")
+	require.NoError(t, err)
+	require.Equal(t, int64(202), *repo.jobs[got.ID].AccountID)
+}

@@ -1202,6 +1202,17 @@ func (s *adminServiceImpl) UpdateAccountExtra(ctx context.Context, id int64, upd
 		loadedAccount = account
 		return loadedAccount, nil
 	}
+	_, hasMinInput := updates["min_input_tokens"]
+	_, hasMaxInput := updates["max_input_tokens"]
+	if hasMinInput || hasMaxInput {
+		account, err := loadAccount()
+		if err != nil {
+			return err
+		}
+		if err := validateAccountInputLimitUpdate(account.Extra, updates); err != nil {
+			return err
+		}
+	}
 	if _, exists := updates[openAILongContextBillingEnabledKey]; exists {
 		account, err := loadAccount()
 		if err != nil {
@@ -1326,6 +1337,17 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 	for _, account := range cachedTargets {
 		if account != nil {
 			targetsByID[account.ID] = account
+		}
+	}
+	_, hasMinInput := input.Extra["min_input_tokens"]
+	_, hasMaxInput := input.Extra["max_input_tokens"]
+	if hasMinInput || hasMaxInput {
+		for _, account := range cachedTargets {
+			if account != nil {
+				if err := validateAccountInputLimitUpdate(account.Extra, input.Extra); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
 	if openAISettings.any() {
