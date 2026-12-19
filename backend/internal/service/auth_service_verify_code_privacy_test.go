@@ -9,22 +9,29 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAuthService_SendVerifyCodeAsync_UniformRegisteredResponse(t *testing.T) {
+func TestAuthService_SendVerifyCodeAsync_RejectsRegisteredEmails(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		repo       *userRepoStub
 		wantQueued int
+		wantExists bool
 	}{
 		{name: "new email", repo: &userRepoStub{}, wantQueued: 1},
-		{name: "registered email", repo: &userRepoStub{exists: true}},
-		{name: "registered alias", repo: &userRepoStub{aliasExists: true}},
-		{name: "deleted identity", repo: &userRepoStub{deletedIdentityExists: true}},
+		{name: "registered email", repo: &userRepoStub{exists: true}, wantExists: true},
+		{name: "registered alias", repo: &userRepoStub{aliasExists: true}, wantExists: true},
+		{name: "deleted identity", repo: &userRepoStub{deletedIdentityExists: true}, wantExists: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			svc := newAuthService(tc.repo, map[string]string{SettingKeyRegistrationEnabled: "true"}, nil, nil)
 			// A buffered queue without workers records delivery attempts without sending mail.
 			svc.emailQueueService = &EmailQueueService{taskChan: make(chan EmailTask, 1)}
 			result, err := svc.SendVerifyCodeAsync(context.Background(), "person@example.com", "zh-CN")
+			if tc.wantExists {
+				require.ErrorIs(t, err, ErrEmailExists)
+				require.Nil(t, result)
+				require.Empty(t, svc.emailQueueService.taskChan)
+				return
+			}
 			require.NoError(t, err)
 			require.Equal(t, &SendVerifyCodeResult{Countdown: 60}, result)
 			require.Len(t, svc.emailQueueService.taskChan, tc.wantQueued)
@@ -71,13 +78,35 @@ func TestAuthService_SendVerifyCodeAsync_DomainQuotaDoesNotRevealRegistration(t 
 	}
 }
 
-func TestAuthService_SendVerifyCodeAsync_QueueFailureDoesNotRevealRegistration(t *testing.T) {
+func TestAuthService_SendVerifyCodeAsync_QueueFailurePreservesRegistrationChecks(t *testing.T) {
 	for _, registered := range []bool{false, true} {
 		svc := newAuthService(&userRepoStub{exists: registered}, map[string]string{SettingKeyRegistrationEnabled: "true"}, nil, nil)
 		// A queue without capacity simulates saturation without sending any mail.
 		svc.emailQueueService = &EmailQueueService{taskChan: make(chan EmailTask)}
 		result, err := svc.SendVerifyCodeAsync(context.Background(), "person@example.com")
+		if registered {
+			require.ErrorIs(t, err, ErrEmailExists)
+			require.Nil(t, result)
+			continue
+		}
 		require.NoError(t, err)
 		require.Equal(t, &SendVerifyCodeResult{Countdown: 60}, result)
+	}
+}
+
+func TestAuthService_SendVerifyCodeAsync_RejectsInvalidQQBeforeDelivery(t *testing.T) {
+	for _, email := range []string{"alias@qq.com", "123abc@QQ.COM", "123+tag@qq.com", "１２３@qq.com", "user@example.com"} {
+		t.Run(email, func(t *testing.T) {
+			svc := newAuthService(&userRepoStub{}, map[string]string{
+				SettingKeyRegistrationEnabled:              "true",
+				SettingKeyRegistrationQQNumericOnly:        "true",
+				SettingKeyRegistrationEmailSuffixWhitelist: `["@qq.com"]`,
+			}, nil, nil)
+			svc.emailQueueService = &EmailQueueService{taskChan: make(chan EmailTask, 1)}
+			result, err := svc.SendVerifyCodeAsync(context.Background(), email)
+			require.Error(t, err)
+			require.Nil(t, result)
+			require.Empty(t, svc.emailQueueService.taskChan)
+		})
 	}
 }

@@ -135,6 +135,48 @@ describe('EmailVerifyView', () => {
     setTokenMock.mockResolvedValue({})
   })
 
+  it.each([60_000, 0, -60_000])('does not auto-send again after continue, even on refresh (remaining %s ms)', async (remaining) => {
+    sessionStorage.setItem('register_data', JSON.stringify({
+      email: '123456789@qq.com', password: 'secret-123',
+      verification_code_expires_at: Date.now() + remaining
+    }))
+    for (let visit = 0; visit < 2; visit++) {
+      const wrapper = mount(EmailVerifyView, {
+        global: { stubs: {
+          AuthLayout: { template: '<div><slot /></div>' },
+          Icon: true,
+          TurnstileWidget: true
+        } }
+      })
+      await flushPromises()
+      expect(sendVerifyCodeMock).not.toHaveBeenCalled()
+      expect(sendPendingOAuthVerifyCodeMock).not.toHaveBeenCalled()
+      wrapper.unmount()
+    }
+  })
+
+  it('preserves the new resend countdown when the page is refreshed', async () => {
+    sessionStorage.setItem('register_data', JSON.stringify({
+      email: '123456789@qq.com', password: 'secret-123',
+      verification_code_expires_at: Date.now() - 60_000
+    }))
+    const options = { global: { stubs: {
+      AuthLayout: { template: '<div><slot /></div>' }, Icon: true, TurnstileWidget: true
+    } } }
+    const wrapper = mount(EmailVerifyView, options)
+    await flushPromises()
+    const resend = wrapper.findAll('button').find((button) => button.text().includes('auth.resendCode'))!
+    await resend.trigger('click')
+    await flushPromises()
+    expect(sendVerifyCodeMock).toHaveBeenCalledOnce()
+    expect(JSON.parse(sessionStorage.getItem('register_data')!).verification_code_expires_at).toBeGreaterThan(Date.now())
+    wrapper.unmount()
+    const refreshed = mount(EmailVerifyView, options)
+    await flushPromises()
+    expect(sendVerifyCodeMock).toHaveBeenCalledOnce()
+    refreshed.unmount()
+  })
+
   it('shows a newly required widget on a failed send without losing the registration draft', async () => {
     getPublicSettingsMock.mockResolvedValueOnce({ turnstile_enabled: false })
       .mockResolvedValueOnce({ turnstile_enabled: true, turnstile_site_key: 'site' })
@@ -943,6 +985,7 @@ describe('EmailVerifyView', () => {
     expect(JSON.parse(sessionStorage.getItem('register_data') || '{}')).toEqual({
       email: 'normal@example.com',
       password: 'secret-456',
+      verification_code_expires_at: expect.any(Number),
     })
 
     await wrapper.get('#code').setValue('654321')

@@ -403,6 +403,7 @@ import {
   getPublicSettings,
   isWeChatWebOAuthEnabled,
   resolveAffiliateReferral,
+  sendVerifyCode,
   startOAuthLogin,
   type OAuthLoginStart,
   validatePromoCode,
@@ -1165,20 +1166,28 @@ async function handleRegister(): Promise<void> {
 
     // If email verification is enabled, redirect to verification page
     if (emailVerifyEnabled.value) {
+      sessionStorage.removeItem('register_data')
+      const registrationData = {
+        email: formData.email.trim(),
+        password: formData.password,
+        promo_code: formData.promo_code || undefined,
+        invitation_code: formData.invitation_code || undefined,
+        affiliate_referral_locked: affiliateReferralLocked.value,
+        ...(affCode ? { aff_code: affCode } : {})
+      }
+      const verification = await sendVerifyCode({
+        email: registrationData.email,
+        turnstile_token:
+          turnstileEnabled.value || aliyunCaptchaEnabled.value ? turnstileToken.value : undefined,
+        tencent_captcha_ticket: tencentCaptchaEnabled.value ? turnstileToken.value : undefined,
+        tencent_captcha_randstr: tencentCaptchaEnabled.value ? tencentCaptchaRandstr.value : undefined
+      })
       // Store registration data in sessionStorage
       sessionStorage.setItem(
         'register_data',
         JSON.stringify({
-          email: formData.email,
-          password: formData.password,
-          turnstile_token:
-            turnstileEnabled.value || aliyunCaptchaEnabled.value ? turnstileToken.value : undefined,
-          tencent_captcha_ticket: tencentCaptchaEnabled.value ? turnstileToken.value : undefined,
-          tencent_captcha_randstr: tencentCaptchaEnabled.value ? tencentCaptchaRandstr.value : undefined,
-          promo_code: formData.promo_code || undefined,
-          invitation_code: formData.invitation_code || undefined,
-          affiliate_referral_locked: affiliateReferralLocked.value,
-          ...(affCode ? { aff_code: affCode } : {})
+          ...registrationData,
+          verification_code_expires_at: Date.now() + verification.countdown * 1000
         })
       )
 
@@ -1223,6 +1232,12 @@ async function handleRegister(): Promise<void> {
 
 function buildRegistrationErrorMessage(error: unknown, fallback: string): string {
   const code = extractApiErrorCode(error)
+  if (code === 'EMAIL_EXISTS') {
+    return t('auth.emailAlreadyRegistered')
+  }
+  if (code === 'QQ_EMAIL_NUMERIC_REQUIRED') {
+    return t('auth.qqEmailNumericRequired')
+  }
   if (code === 'REGISTRATION_NOT_ALLOWED' || code === 'REGISTRATION_COOLDOWN' || code === 'REGISTRATION_CAPTCHA_REQUIRED' || code === 'REGISTRATION_CAPTCHA_UNAVAILABLE') {
     return t(`auth.errors.${code}`)
   }
