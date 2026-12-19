@@ -28,21 +28,17 @@
         <button v-if="running" type="button" data-test="client-probe-stop" class="btn btn-secondary min-h-11 gap-2 sm:min-h-9" @click="stopProbes">
           <Icon name="x" size="sm" />{{ t('modelProbes.stop') }}
         </button>
-        <button v-else type="button" data-test="client-probe-all" class="btn btn-primary min-h-11 gap-2 sm:min-h-9" :disabled="!filteredModels.length || loading || !!error" @click="confirmBatch = true">
+        <button v-else type="button" data-test="client-probe-all" class="btn btn-primary min-h-11 gap-2 sm:min-h-9" :disabled="!filteredModels.length || loading || !!error" @click="startProbes(filteredModels)">
           <Icon name="play" size="sm" />{{ t('admin.accounts.clientModels.probeAll') }}
         </button>
       </div>
-      <div v-if="confirmBatch" class="client-probe-confirm" role="alert">
-        <p>{{ t('admin.accounts.clientModels.confirmCost', { count: filteredModels.length }) }}</p>
-        <div class="flex shrink-0 gap-2">
-          <button type="button" class="btn btn-secondary min-h-11 sm:min-h-9" @click="confirmBatch = false">{{ t('common.cancel') }}</button>
-          <button type="button" data-test="client-probe-confirm" class="btn btn-primary min-h-11 sm:min-h-9" :disabled="running || !filteredModels.length" @click="startProbes(filteredModels)">{{ t('common.confirm') }}</button>
-        </div>
-      </div>
       <div v-if="progress.total" class="space-y-2">
-        <div class="flex flex-wrap justify-between gap-2 text-xs text-gray-500 dark:text-dark-400" role="status" aria-live="polite">
+        <div data-test="client-probe-summary" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300" role="status" aria-live="polite">
+          <span class="font-semibold text-slate-800 dark:text-slate-100">{{ t('admin.accounts.batchTotalCount', { count: progress.total }) }}</span>
+          <span class="text-green-600 dark:text-green-400">{{ t('admin.accounts.batchSuccessCount', { count: successCount }) }}</span>
+          <span class="text-red-600 dark:text-red-400">{{ t('admin.accounts.batchFailedCount', { count: failedCount }) }}</span>
+          <span v-if="cancelledCount" class="text-slate-500 dark:text-slate-400">{{ t('admin.accounts.batchCancelledCount', { count: cancelledCount }) }}</span>
           <span>{{ t('admin.accounts.clientModels.progress', progress) }}</span>
-          <span>{{ t('admin.accounts.clientModels.successCount', { count: successCount }) }}</span>
         </div>
         <div class="client-probe-track" role="progressbar" :aria-label="t('modelProbes.progress')" :aria-valuenow="progress.completed" :aria-valuemin="0" :aria-valuemax="progress.total"><span :style="{ width: `${progress.completed / progress.total * 100}%` }" /></div>
       </div>
@@ -52,8 +48,8 @@
         <div v-else-if="!availableGroups.length" class="client-models-state">{{ t('admin.accounts.clientModels.noGroups') }}</div>
         <div v-else-if="!selectedGroupId" class="client-models-state">{{ t('admin.accounts.clientModels.selectGroup') }}</div>
         <div v-else-if="!filteredModels.length" class="client-models-state">{{ t(search ? 'admin.accounts.clientModels.noMatches' : 'admin.accounts.clientModels.empty') }}</div>
-        <ul v-else class="divide-y divide-gray-100 dark:divide-dark-700" :aria-label="t('admin.accounts.clientModels.title')">
-          <li v-for="model in filteredModels" :key="model" class="flex min-w-0 items-start gap-2 px-3 py-2">
+        <ul v-else class="space-y-1.5 py-1" :aria-label="t('admin.accounts.clientModels.title')">
+          <li v-for="model in filteredModels" :key="model" class="flex min-w-0 items-start gap-2 rounded-md border border-slate-200/80 bg-white/70 px-3 py-2 dark:border-slate-700/80 dark:bg-slate-950/40">
             <div class="min-w-0 flex-1">
               <code class="block whitespace-pre-wrap break-words text-sm leading-6 text-gray-800 [overflow-wrap:anywhere] dark:text-dark-100">{{ model }}</code>
               <div v-if="probes[model]" class="mt-1 space-y-1 text-xs leading-5">
@@ -70,10 +66,10 @@
                   <dd class="font-mono">{{ probes[model].result!.source!.upstream_model || t('admin.accounts.clientModels.unknownModel') }}</dd>
                 </dl>
                 <p v-else-if="isFinished(probes[model].status)" class="text-gray-500 dark:text-dark-400">{{ t('admin.accounts.clientModels.noSource') }}</p>
-                <p v-if="['failed', 'timeout', 'unsupported'].includes(probes[model].status)" class="text-gray-500 dark:text-dark-400">{{ t(`modelProbes.reasons.${probes[model].status}`) }}</p>
+                <p v-if="['failed', 'timeout', 'unsupported'].includes(probes[model].status)" data-test="client-probe-error" class="max-h-24 overflow-y-auto rounded-md border border-red-100/80 bg-red-50/70 px-2.5 py-1.5 text-red-600 [overflow-wrap:anywhere] dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400">{{ t(`modelProbes.reasons.${probes[model].status}`) }}</p>
               </div>
             </div>
-            <button type="button" class="client-probe-action" :disabled="running || confirmBatch" :title="`${t('admin.accounts.clientModels.probe')} ${model}`" :aria-label="`${t('admin.accounts.clientModels.probe')} ${model}`" @click="startProbes([model])">
+            <button type="button" class="client-probe-action" :disabled="running" :title="`${t('admin.accounts.clientModels.probe')} ${model}`" :aria-label="`${t('admin.accounts.clientModels.probe')} ${model}`" @click="startProbes([model])">
               <Icon :name="probes[model]?.status === 'testing' ? 'refresh' : 'play'" size="sm" :class="{ 'motion-safe:animate-spin': probes[model]?.status === 'testing' }" />
             </button>
             <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-dark-700 dark:hover:text-primary-400 sm:h-8 sm:w-8" :title="t('common.copy')" :aria-label="`${t('common.copy')} ${model}`" @click="copyToClipboard(model)">
@@ -119,10 +115,11 @@ let controller: AbortController | undefined
 type ProbeState = ClientModelProbeResult['status'] | 'pending' | 'testing'
 const probes = ref<Record<string, { status: ProbeState; result?: ClientModelProbeResult }>>(Object.create(null))
 const running = ref(false)
-const confirmBatch = ref(false)
 const progress = ref({ completed: 0, total: 0 })
 const runModels = ref<string[]>([])
 const successCount = computed(() => runModels.value.filter(model => probes.value[model]?.status === 'success').length)
+const failedCount = computed(() => runModels.value.filter(model => ['failed', 'timeout', 'unsupported'].includes(probes.value[model]?.status)).length)
+const cancelledCount = computed(() => runModels.value.filter(model => probes.value[model]?.status === 'cancelled').length)
 let probeVersion = 0
 let probeController: AbortController | undefined
 
@@ -138,7 +135,6 @@ function stopProbes() {
   probeVersion++
   probeController?.abort()
   running.value = false
-  confirmBatch.value = false
   for (const row of Object.values(probes.value)) {
     if (!isFinished(row.status)) row.status = 'cancelled'
   }
@@ -154,7 +150,6 @@ async function startProbes(targets: string[]) {
   const abort = new AbortController()
   probeController = abort
   running.value = true
-  confirmBatch.value = false
   progress.value = { completed: 0, total: queue.length }
   runModels.value = queue
   for (const model of queue) probes.value[model] = { status: 'pending' }
@@ -244,18 +239,6 @@ onBeforeUnmount(() => { requestVersion++; controller?.abort(); stopProbes() })
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
-.client-probe-confirm {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding-block: 10px;
-  border-block: 1px solid var(--workspace-rule, rgb(148 163 184 / 18%));
-  font-size: 12px;
-  line-height: 1.6;
-}
-.client-probe-confirm p { flex: 1 1 240px; }
 .client-probe-track { height: 3px; overflow: hidden; background: rgb(148 163 184 / 16%); }
 .client-probe-track span { display: block; height: 100%; background: rgb(var(--brand-rgb)); }
 .client-probe-source { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; }
