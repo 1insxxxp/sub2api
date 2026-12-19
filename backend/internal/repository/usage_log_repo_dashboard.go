@@ -399,31 +399,32 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 	// 非计费记录仍参与总量；平台明细只包含既有成功口径的记录。
 	// 先按平台聚合，再在少量分组上求总量，避免二次扫描历史明细。
 	platformExpr := "CASE WHEN " + usageLogSuccessFilterUL + " THEN " + usageLogEffectivePlatformExpr + " ELSE NULL END"
+	parts := dashboardUsageQueryParts("user_id", r.useDashboardRollups)
 	usageStatsQuery := `
-		WITH platform_usage AS (
+		WITH ` + parts.userSourceCTE + `platform_usage AS (
 			SELECT
 				` + platformExpr + ` AS platform,
-				COUNT(*) AS requests,
+				` + parts.requests + ` AS requests,
 				COALESCE(SUM(ul.input_tokens), 0) AS input_tokens,
 				COALESCE(SUM(ul.output_tokens), 0) AS output_tokens,
 				COALESCE(SUM(ul.cache_creation_tokens), 0) AS cache_creation_tokens,
 				COALESCE(SUM(ul.cache_read_tokens), 0) AS cache_read_tokens,
 				COALESCE(SUM(ul.total_cost), 0) AS total_cost,
 				COALESCE(SUM(ul.actual_cost), 0) AS actual_cost,
-				COALESCE(SUM(GREATEST(ul.actual_cost - ul.compensated_cost, 0)), 0) AS net_actual_cost,
-				COALESCE(SUM(ul.duration_ms), 0) AS duration_ms,
-				COUNT(ul.duration_ms) AS duration_count,
-				COUNT(*) FILTER (WHERE ul.created_at >= $2) AS today_requests,
+				COALESCE(SUM(` + parts.netCost + `), 0) AS net_actual_cost,
+				COALESCE(SUM(ul.` + parts.durationColumn + `), 0) AS duration_ms,
+				` + parts.durationCount + ` AS duration_count,
+				COALESCE(` + parts.requests + ` FILTER (WHERE ul.created_at >= $2), 0) AS today_requests,
 				COALESCE(SUM(ul.input_tokens) FILTER (WHERE ul.created_at >= $2), 0) AS today_input_tokens,
 				COALESCE(SUM(ul.output_tokens) FILTER (WHERE ul.created_at >= $2), 0) AS today_output_tokens,
 				COALESCE(SUM(ul.cache_creation_tokens) FILTER (WHERE ul.created_at >= $2), 0) AS today_cache_creation_tokens,
 				COALESCE(SUM(ul.cache_read_tokens) FILTER (WHERE ul.created_at >= $2), 0) AS today_cache_read_tokens,
 				COALESCE(SUM(ul.total_cost) FILTER (WHERE ul.created_at >= $2), 0) AS today_cost,
 				COALESCE(SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $2), 0) AS today_actual_cost,
-				COALESCE(SUM(GREATEST(ul.actual_cost - ul.compensated_cost, 0)) FILTER (WHERE ul.created_at >= $2), 0) AS today_net_actual_cost,
-				COUNT(*) FILTER (WHERE ul.created_at >= $3) AS recent_requests,
+				COALESCE(SUM(` + parts.netCost + `) FILTER (WHERE ul.created_at >= $2), 0) AS today_net_actual_cost,
+				COALESCE(` + parts.requests + ` FILTER (WHERE ul.created_at >= $3), 0) AS recent_requests,
 				COALESCE(SUM(ul.input_tokens + ul.output_tokens) FILTER (WHERE ul.created_at >= $3), 0) AS recent_tokens
-			FROM usage_logs ul
+			FROM ` + parts.table + ` ul
 			LEFT JOIN groups g ON g.id = ul.group_id
 			LEFT JOIN accounts a ON a.id = ul.account_id
 			WHERE ul.user_id = $1
@@ -448,7 +449,7 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 		FROM platform_usage
 		ORDER BY actual_cost DESC
 	`
-	rows, err := r.sql.QueryContext(ctx, usageStatsQuery, userID, today, fiveMinutesAgo)
+	rows, err := r.sql.QueryContext(ctx, usageStatsQuery, dashboardQueryArgs(userID, today, fiveMinutesAgo, r.useDashboardRollups)...)
 	if err != nil {
 		return nil, err
 	}
@@ -518,26 +519,28 @@ func (r *usageLogRepository) GetAPIKeyDashboardStats(ctx context.Context, apiKey
 	stats.ActiveAPIKeys = 1
 
 	// API Key 的近五分钟 TPM 沿用包含缓存 Token 的口径。
+	parts := dashboardUsageQueryParts("api_key_id", r.useDashboardRollups)
 	usageStatsQuery := `
+		` + parts.keySourceCTE + `
 		SELECT
-			COUNT(*) as total_requests,
+			COALESCE(` + parts.requests + `, 0) as total_requests,
 			COALESCE(SUM(input_tokens), 0) as total_input_tokens,
 			COALESCE(SUM(output_tokens), 0) as total_output_tokens,
 			COALESCE(SUM(cache_creation_tokens), 0) as total_cache_creation_tokens,
 			COALESCE(SUM(cache_read_tokens), 0) as total_cache_read_tokens,
 			COALESCE(SUM(total_cost), 0) as total_cost,
 			COALESCE(SUM(actual_cost), 0) as total_actual_cost,
-			COALESCE(AVG(duration_ms), 0) as avg_duration_ms,
-			COUNT(*) FILTER (WHERE created_at >= $2) as today_requests,
+			` + parts.durationAverage + ` as avg_duration_ms,
+			COALESCE(` + parts.requests + ` FILTER (WHERE created_at >= $2), 0) as today_requests,
 			COALESCE(SUM(input_tokens) FILTER (WHERE created_at >= $2), 0) as today_input_tokens,
 			COALESCE(SUM(output_tokens) FILTER (WHERE created_at >= $2), 0) as today_output_tokens,
 			COALESCE(SUM(cache_creation_tokens) FILTER (WHERE created_at >= $2), 0) as today_cache_creation_tokens,
 			COALESCE(SUM(cache_read_tokens) FILTER (WHERE created_at >= $2), 0) as today_cache_read_tokens,
 			COALESCE(SUM(total_cost) FILTER (WHERE created_at >= $2), 0) as today_cost,
 			COALESCE(SUM(actual_cost) FILTER (WHERE created_at >= $2), 0) as today_actual_cost,
-			COUNT(*) FILTER (WHERE created_at >= $3) as recent_requests,
+			COALESCE(` + parts.requests + ` FILTER (WHERE created_at >= $3), 0) as recent_requests,
 			COALESCE(SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) FILTER (WHERE created_at >= $3), 0) as recent_tokens
-		FROM usage_logs
+		FROM ` + parts.table + ` ul
 		WHERE api_key_id = $1
 	`
 	var recentRequests, recentTokens int64
@@ -545,7 +548,7 @@ func (r *usageLogRepository) GetAPIKeyDashboardStats(ctx context.Context, apiKey
 		ctx,
 		r.sql,
 		usageStatsQuery,
-		[]any{apiKeyID, today, fiveMinutesAgo},
+		dashboardQueryArgs(apiKeyID, today, fiveMinutesAgo, r.useDashboardRollups),
 		&stats.TotalRequests,
 		&stats.TotalInputTokens,
 		&stats.TotalOutputTokens,

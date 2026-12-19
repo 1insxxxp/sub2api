@@ -110,6 +110,10 @@ func (s *DashboardAggregationService) Start() {
 	if interval <= 0 {
 		interval = time.Minute
 	}
+	if s.cfg.UserUsageRollupsEnabled {
+		s.timingWheel.ScheduleRecurring("dashboard:user-usage-rollups", interval, s.runUserDashboardRollups)
+		go s.runUserDashboardRollups()
+	}
 
 	if s.cfg.RecomputeDays > 0 {
 		go s.recomputeRecentDays()

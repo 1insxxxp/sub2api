@@ -631,6 +631,12 @@ func (r *dashboardAggregationRepository) dropUsageLogsPartition(ctx context.Cont
 		if _, err := q.ExecContext(ctx, fmt.Sprintf("DROP TABLE IF EXISTS %s", pq.QuoteIdentifier(name))); err != nil {
 			return err
 		}
+		// Partition DDL bypasses DML capture. Invalidate in the same transaction
+		// as DROP so readers cannot observe aggregates for a removed partition.
+		if _, err := q.ExecContext(ctx, `UPDATE usage_dashboard_rollup_state
+			SET ready = FALSE, updated_at = NOW() WHERE id = 1 AND enabled AND ready`); err != nil {
+			return err
+		}
 		if earliestRetained.Valid {
 			return invalidateGroupUsageRollupsAt(ctx, q, earliestRetained.Time)
 		}
