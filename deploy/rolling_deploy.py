@@ -184,7 +184,7 @@ def docker_healthy(container):
     return state['Running'] and not state['OOMKilled'] and state.get('Health', {}).get('Status') == 'healthy'
 
 
-def clone_config(old, image_id, commit):
+def clone_config(old, image_id, commit, *, allow_dynamic_network_addresses=False):
     body = copy.deepcopy(old['Config'])
     body.update(Hostname='', Image=image_id)
     body['Labels'] = {**(body.get('Labels') or {}), 'passion.release.commit': commit}
@@ -192,13 +192,21 @@ def clone_config(old, image_id, commit):
     require(set(body['HostConfig']['PortBindings']) == {PORT}, 'unexpected additional port bindings')
     body['HostConfig']['PortBindings'] = {PORT: [{'HostIp': '127.0.0.1', 'HostPort': ''}]}
     networks = old['NetworkSettings']['Networks']
-    require(networks and not any(
-        any((net.get('IPAMConfig') or {}).values())
-        or net.get('Links') or net.get('DriverOpts') or net.get('Aliases')
-        for net in networks.values()),
-            'unsupported custom Docker network configuration')
+    require(networks, 'missing Docker networks')
+    for net in networks.values():
+        ipam = net.get('IPAMConfig') or {}
+        require(not net.get('Links') and not net.get('DriverOpts') and not net.get('Aliases')
+                and not any(value for key, value in ipam.items()
+                            if key not in ('IPv4Address', 'IPv6Address')),
+                'unsupported custom Docker network configuration')
+        require(allow_dynamic_network_addresses or not any(ipam.values()),
+                'unsupported custom Docker network configuration; '
+                'use --allow-dynamic-network-addresses to allocate fresh candidate addresses')
     # The old and new containers coexist. Do not advertise the old instance aliases.
-    body['NetworkingConfig'] = {'EndpointsConfig': {key: {} for key in networks}}
+    body['NetworkingConfig'] = {'EndpointsConfig': {
+        key: {'GwPriority': net['GwPriority']} if net.get('GwPriority') else {}
+        for key, net in networks.items()
+    }}
     return body
 
 
@@ -382,7 +390,8 @@ def preflight(args, attempt):
         candidate = f'sub2api-{role}-{args.version}-{args.commit[:9]}'
         gateways.append(Gateway(role, path, host, route, old, old_asset,
                                 asset_digest(local, old_asset), candidate + '-' + attempt))
-        clone_config(old, args.image, args.commit)
+        clone_config(old, args.image, args.commit,
+                     allow_dynamic_network_addresses=getattr(args, 'allow_dynamic_network_addresses', False))
         route.switch(1, args.old_rev)
     status_path = SITES / f'{STATUS_HOST}.conf'
     status_before = status_path.read_text()
@@ -395,7 +404,9 @@ def preflight(args, attempt):
 
 def start_candidates(gateways, image_id, args, created):
     with ThreadPoolExecutor(max_workers=len(gateways)) as pool:
-        pending = [pool.submit(gateway.start, clone_config(gateway.old, image_id, args.commit),
+        pending = [pool.submit(gateway.start, clone_config(
+            gateway.old, image_id, args.commit,
+            allow_dynamic_network_addresses=getattr(args, 'allow_dynamic_network_addresses', False)),
                                args.commit, args.version, created) for gateway in gateways]
         for future in pending:
             future.result()
@@ -481,6 +492,8 @@ def main():
     parser.add_argument('--old-rev', required=True)
     parser.add_argument('--old-version', default='0.2.25')
     parser.add_argument('--check', action='store_true', help='validate active routes and containers only')
+    parser.add_argument('--allow-dynamic-network-addresses', action='store_true',
+                        help='allocate fresh candidate IP addresses in the existing Docker networks')
     args = parser.parse_args()
     for value, pattern in ((args.commit, r'[0-9a-f]{40}'), (args.old_rev, r'[0-9a-f]{9}'),
                            (args.version, r'[0-9]+\.[0-9]+\.[0-9]+'),

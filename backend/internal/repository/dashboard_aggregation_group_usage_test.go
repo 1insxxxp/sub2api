@@ -529,6 +529,8 @@ func TestDashboardAggregationRepositoryCleanupUsageLogsPartitionedInvalidatesRet
 		WillReturnRows(sqlmock.NewRows([]string{"min"}).AddRow(nil))
 	mock.ExpectExec(`DROP TABLE IF EXISTS "usage_logs_202604"`).
 		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec(`(?s)UPDATE usage_dashboard_rollup_state.*WHERE id = 1 AND enabled AND ready`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectCommit()
 	// 6 月分区含保留下界之后的记录：删除后按其中最早时刻失效。
 	mock.ExpectBegin()
@@ -541,6 +543,8 @@ func TestDashboardAggregationRepositoryCleanupUsageLogsPartitionedInvalidatesRet
 		WithArgs(cutoff).
 		WillReturnRows(sqlmock.NewRows([]string{"min"}).AddRow(retainedInJunePartition))
 	mock.ExpectExec(`DROP TABLE IF EXISTS "usage_logs_202606"`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec(`(?s)UPDATE usage_dashboard_rollup_state.*WHERE id = 1 AND enabled AND ready`).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(groupRollupInvalidateSQL).
 		WithArgs(retainedInJunePartition, "UTC").

@@ -190,7 +190,7 @@ func WithAccountInputRequestContentType(ctx context.Context, body []byte, conten
 					prompt = string(value)
 				}
 			}
-			part.Close()
+			_ = part.Close()
 		}
 		// The callback retains only the prompt, never a copy of uploaded files.
 		body = nil

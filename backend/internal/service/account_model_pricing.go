@@ -541,9 +541,7 @@ func (s *adminServiceImpl) applyAccountModelPricing(ctx context.Context, preview
 			return infraerrors.Conflict("ACCOUNT_PRICING_CHANGED", "Channel pricing changed; refresh the pricing dialog")
 		}
 		if len(target.UnassignedGroupIDs) > 0 {
-			for _, id := range target.UnassignedGroupIDs {
-				channel.GroupIDs = append(channel.GroupIDs, id)
-			}
+			channel.GroupIDs = append(channel.GroupIDs, target.UnassignedGroupIDs...)
 			if err = s.pricingChannels.SetGroupIDs(ctx, channel.ID, channel.GroupIDs); err != nil {
 				return err
 			}

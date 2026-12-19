@@ -48,11 +48,14 @@ func TestMinimumInputExhaustionAndEquality(t *testing.T) {
 
 func TestMinimumInputRequestEstimate(t *testing.T) {
 	short := WithAccountInputRequest(context.Background(), []byte(`{"contents":[{"role":"user","parts":[{"text":"Reply with exact word: PONG"}]}]}`))
-	estimator := short.Value(accountInputEstimateKey{}).(func(string) int)
+	estimator, ok := short.Value(accountInputEstimateKey{}).(func(string) int)
+	require.True(t, ok)
 	require.Greater(t, estimator("gemini-4-argon"), 0)
 	require.Less(t, estimator("gemini-4-argon"), 100)
 	long := WithAccountInputRequest(context.Background(), []byte(`{"messages":[{"role":"user","content":"`+strings.Repeat("word ", 150)+`"}]}`))
-	require.Greater(t, long.Value(accountInputEstimateKey{}).(func(string) int)("gemini-4-argon"), 100)
+	longEstimator, ok := long.Value(accountInputEstimateKey{}).(func(string) int)
+	require.True(t, ok)
+	require.Greater(t, longEstimator("gemini-4-argon"), 100)
 }
 
 func TestValidateAccountMinimumInput(t *testing.T) {
@@ -74,7 +77,9 @@ func TestMinimumInputMultipartCountsPromptNotFile(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, writer.Close())
 	ctx := WithAccountInputRequestContentType(context.Background(), body.Bytes(), writer.FormDataContentType())
-	count := ctx.Value(accountInputEstimateKey{}).(func(string) int)("gpt-image-2")
+	estimator, ok := ctx.Value(accountInputEstimateKey{}).(func(string) int)
+	require.True(t, ok)
+	count := estimator("gpt-image-2")
 	require.Greater(t, count, 100)
 	require.Less(t, count, 500)
 }
@@ -91,8 +96,12 @@ func TestMinimumInputOpenAIAdvancedCandidateFilter(t *testing.T) {
 func TestMinimumInputPromptAndToolsBothCount(t *testing.T) {
 	plain := WithAccountInputRequest(context.Background(), []byte(`{"prompt":"hello world"}`))
 	withTool := WithAccountInputRequest(context.Background(), []byte(`{"prompt":"hello world", "tools":[]}`))
-	plainCount := plain.Value(accountInputEstimateKey{}).(func(string) int)("gpt-image-2")
-	combined := withTool.Value(accountInputEstimateKey{}).(func(string) int)("gpt-image-2")
+	plainEstimator, ok := plain.Value(accountInputEstimateKey{}).(func(string) int)
+	require.True(t, ok)
+	toolEstimator, ok := withTool.Value(accountInputEstimateKey{}).(func(string) int)
+	require.True(t, ok)
+	plainCount := plainEstimator("gpt-image-2")
+	combined := toolEstimator("gpt-image-2")
 	require.Greater(t, plainCount, 0)
 	require.Greater(t, combined, plainCount)
 }

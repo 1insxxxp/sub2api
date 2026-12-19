@@ -73,6 +73,37 @@ class RollingDeployTest(unittest.TestCase):
         with self.assertRaisesRegex(deploy.DeployError, 'custom Docker network configuration'):
             deploy.clone_config(old, 'sha256:image', 'a' * 40)
 
+    def test_allocates_fresh_network_addresses_only_when_explicitly_enabled(self):
+        old = {
+            'Config': {},
+            'HostConfig': {'PortBindings': {deploy.PORT: [{'HostPort': '32901'}]},
+                           'NetworkMode': 'deploy_sub2api-network'},
+            'NetworkSettings': {'Networks': {
+                'deploy_sub2api-network': {'IPAMConfig': {'IPv4Address': '172.19.0.18'}},
+                'migration-ingress': {'IPAMConfig': {'IPv4Address': '172.30.250.18',
+                                                    'IPv6Address': 'fd00::18'}, 'GwPriority': 10},
+            }},
+        }
+        candidate = deploy.clone_config(old, 'sha256:image', 'a' * 40,
+                                        allow_dynamic_network_addresses=True)
+        self.assertEqual(candidate['NetworkingConfig'], {'EndpointsConfig': {
+            'deploy_sub2api-network': {}, 'migration-ingress': {'GwPriority': 10},
+        }})
+        self.assertEqual(candidate['HostConfig']['NetworkMode'], 'deploy_sub2api-network')
+        self.assertEqual(old['NetworkSettings']['Networks']['deploy_sub2api-network']['IPAMConfig'],
+                         {'IPv4Address': '172.19.0.18'})
+
+    def test_dynamic_addresses_keep_rejecting_custom_network_options(self):
+        for options in ({'Aliases': ['api']}, {'Links': ['database']},
+                        {'DriverOpts': {'custom': 'value'}},
+                        {'IPAMConfig': {'LinkLocalIPs': ['169.254.1.2']}}):
+            with self.subTest(options=options):
+                old = {'Config': {}, 'HostConfig': {'PortBindings': {deploy.PORT: []}},
+                       'NetworkSettings': {'Networks': {'migration-ingress': options}}}
+                with self.assertRaisesRegex(deploy.DeployError, 'custom Docker network configuration'):
+                    deploy.clone_config(old, 'sha256:image', 'a' * 40,
+                                        allow_dynamic_network_addresses=True)
+
     def test_successive_releases_keep_static_fallback(self):
         first = deploy.GatewayRoute.parse(GATEWAY)
         self.assertEqual(first.port, 18484)

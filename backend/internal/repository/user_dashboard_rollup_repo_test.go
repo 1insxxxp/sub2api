@@ -13,10 +13,13 @@ func TestUserDashboardRollupReadRequiresEnabledWorker(t *testing.T) {
 		{false, false, false}, {false, true, false}, {true, false, false}, {true, true, true},
 	} {
 		cfg := &config.Config{DashboardAgg: config.DashboardAggregationConfig{Enabled: test.aggregation, UserUsageRollupsEnabled: test.rollups}}
-		r := NewConfiguredUsageLogRepository(nil, nil, cfg).(*usageLogRepository)
+		r, ok := NewConfiguredUsageLogRepository(nil, nil, cfg).(*usageLogRepository)
+		require.True(t, ok)
 		require.Equal(t, test.want, r.useDashboardRollups)
 	}
-	require.False(t, NewConfiguredUsageLogRepository(nil, nil, nil).(*usageLogRepository).useDashboardRollups)
+	r, ok := NewConfiguredUsageLogRepository(nil, nil, nil).(*usageLogRepository)
+	require.True(t, ok)
+	require.False(t, r.useDashboardRollups)
 	require.NotContains(t, dashboardUsageSource("user_id", false), "rollup")
 	require.Panics(t, func() { dashboardUsageSource("unsafe", true) })
 }
@@ -29,7 +32,8 @@ func TestUserDashboardRollupBoundaryPreservesMidnightAndFractionalOffsets(t *tes
 		recent := today.Add(-3 * time.Minute)
 		args := dashboardQueryArgs(1, today, recent, true)
 		require.Len(t, args, 4)
-		boundary := args[3].(time.Time)
+		boundary, ok := args[3].(time.Time)
+		require.True(t, ok)
 		require.False(t, boundary.After(today))
 		require.False(t, boundary.After(recent))
 		require.Equal(t, boundary, boundary.UTC().Truncate(time.Hour))

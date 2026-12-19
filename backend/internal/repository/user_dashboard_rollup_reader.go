@@ -82,7 +82,7 @@ func (r *usageLogRepository) withDashboardUsageSnapshot(ctx context.Context, loa
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	stats, err := read(tx)
 	if err != nil {
 		return nil, err
@@ -96,7 +96,7 @@ func (r *usageLogRepository) withDashboardUsageSnapshot(ctx context.Context, loa
 func dashboardSnapshotQueryArgs(id int64, today, recent time.Time, projected bool, snapshot *dashboardRollupReadSnapshot) []any {
 	args := dashboardQueryArgs(id, today, recent, projected)
 	if projected && snapshot != nil {
-		if snapshot.boundary.Before(args[3].(time.Time)) {
+		if boundary, ok := args[3].(time.Time); ok && snapshot.boundary.Before(boundary) {
 			args[3] = snapshot.boundary
 		}
 		if len(snapshot.dirty) > 0 {

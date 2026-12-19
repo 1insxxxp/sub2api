@@ -157,7 +157,7 @@ func TestAccountPricingConfirmOrOverrideInheritedPrice(t *testing.T) {
 		t.Run(map[bool]string{false: "keep default", true: "custom alias price"}[custom], func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
 			ids := []int64{1}
 			base := ChannelModelPricing{ID: 20, Platform: PlatformOpenAI, Models: []string{"gpt-5.6-sol"}, InputPrice: coveragePrice(0.000005), OutputPrice: coveragePrice(0.000030)}
@@ -309,7 +309,7 @@ func TestAccountPricingAccountAndPriceSaveShareTransaction(t *testing.T) {
 		t.Run(map[bool]string{true: "rollback", false: "commit"}[fail], func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
 			ids := []int64{1}
 			channel := &Channel{ID: 10, Name: "pricing", Status: StatusActive, GroupIDs: ids}

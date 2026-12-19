@@ -29,7 +29,7 @@ func (h *SettingHandler) getPublicLogo(c *gin.Context) {
 		// An open page may still refer to the previous branding version.
 		// Redirect without caching instead of serving new bytes under its old hash.
 		target, parseErr := url.Parse(logo.URL)
-		if parseErr != nil || !(target.Scheme == "https" || target.Scheme == "http" || (target.Scheme == "" && strings.HasPrefix(logo.URL, "/"))) {
+		if parseErr != nil || (target.Scheme != "https" && target.Scheme != "http" && (target.Scheme != "" || !strings.HasPrefix(logo.URL, "/"))) {
 			response.NotFound(c, "Site logo not found")
 			return
 		}

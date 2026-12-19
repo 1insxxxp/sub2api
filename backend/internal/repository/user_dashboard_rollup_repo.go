@@ -29,7 +29,7 @@ func (r *dashboardAggregationRepository) SyncUserDashboardRollups(ctx context.Co
 	if err != nil {
 		return err
 	}
-	defer activation.Rollback()
+	defer func() { _ = activation.Rollback() }()
 	if _, err = activation.ExecContext(ctx, `SET LOCAL lock_timeout = '100ms'; SELECT enable_dashboard_usage_rollups()`); err != nil {
 		return fmt.Errorf("activate dashboard rollups: %w", err)
 	}
@@ -40,7 +40,7 @@ func (r *dashboardAggregationRepository) SyncUserDashboardRollups(ctx context.Co
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err = tx.ExecContext(ctx, `SET LOCAL max_parallel_workers_per_gather = 0; SET LOCAL lock_timeout = '100ms'`); err != nil {
 		return err
 	}
