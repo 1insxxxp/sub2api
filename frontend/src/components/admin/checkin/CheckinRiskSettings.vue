@@ -18,10 +18,22 @@
         <span class="input-label">{{ tr(field.key) }}</span>
         <input v-model.number="settings[field.key]" :name="field.key" required type="number" min="1" :max="field.max" step="1" class="input" />
       </label>
+      <label>
+        <span class="input-label">{{ tr('association_threshold') }}</span>
+        <input v-model.number="settings.association_threshold" name="association_threshold" required type="number" min="1" max="3" step="1" class="input" />
+        <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">{{ tr('association_thresholdHint') }}</span>
+      </label>
+      <label class="flex items-start gap-2 pt-7">
+        <input v-model="settings.association_require_browser" name="association_require_browser" type="checkbox" class="checkbox" />
+        <span>
+          <span class="input-label">{{ tr('association_require_browser') }}</span>
+          <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">{{ tr('association_require_browserHint') }}</span>
+        </span>
+      </label>
     </fieldset>
     <p v-if="hits" class="text-sm">{{ tr('hitsToday', hits) }}</p>
-    <p v-if="settings.cooldown_count <= settings.challenge_count" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ tr('thresholdError') }}</p>
-    <button type="submit" class="btn btn-primary" :disabled="saving || settings.cooldown_count <= settings.challenge_count">{{ t('common.save') }}</button>
+    <p v-if="settings.cooldown_count <= settings.challenge_count || (settings.association_require_browser && settings.association_threshold < 2)" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ tr('thresholdError') }}</p>
+    <button type="submit" class="btn btn-primary" :disabled="saving || settings.cooldown_count <= settings.challenge_count || (settings.association_require_browser && settings.association_threshold < 2)">{{ t('common.save') }}</button>
   </form>
 </template>
 
@@ -67,7 +79,7 @@ async function load() {
 }
 
 async function save() {
-  if (!settings.value || saving.value || settings.value.cooldown_count <= settings.value.challenge_count) return
+  if (!settings.value || saving.value || settings.value.cooldown_count <= settings.value.challenge_count || (settings.value.association_require_browser && settings.value.association_threshold < 2)) return
   saving.value = true
   try {
     applyConfig(await checkinRisk.saveConfig({ ...settings.value }))

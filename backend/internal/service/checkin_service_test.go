@@ -39,6 +39,8 @@ func TestCheckinWithBrowserReviewDoesNotCreditBalance(t *testing.T) {
 	svc.SetSettingRepository(repo)
 	configureCheckinCampaignAwardBaseline(t, ctx, svc)
 	repo.values["checkin_browser_risk_mode"] = "enforce"
+	repo.values["account_risk_checkin_association_threshold"] = "1"
+	repo.values["account_risk_checkin_association_require_browser"] = "false"
 	first := createCheckinTestUser(t, ctx, client, "first@example.com", 0)
 	second := createCheckinTestUser(t, ctx, client, "second@example.com", 0)
 	createCheckinUsage(t, ctx, client, first.ID, 5, 5)

@@ -11,6 +11,65 @@ import (
 
 var errCheckinBrowserReviewConflict = infraerrors.Conflict("CHECKIN_BROWSER_REVIEW_CONFLICT", "review status has changed")
 
+// meetsCheckinAssociationThreshold folds the five IP evidence labels into one
+// independent signal. This prevents a shared network from counting as five
+// separate reasons while still allowing browser and invitation evidence to be
+// combined with it.
+func meetsCheckinAssociationThreshold(reasons []string, threshold int, requireBrowser bool) bool {
+	if threshold < 1 {
+		return false
+	}
+	seen := make(map[string]struct{}, 3)
+	for _, reason := range reasons {
+		switch reason {
+		case "registration_ip", "login_ip", "payment_ip", "usage_ip", "checkin_ip":
+			seen["ip"] = struct{}{}
+		case "browser", "invitation":
+			seen[reason] = struct{}{}
+		}
+	}
+	if requireBrowser {
+		if _, ok := seen["browser"]; !ok {
+			return false
+		}
+	}
+	return len(seen) >= threshold
+}
+
+func claimCheckinBrowserWithConfig(ctx context.Context, client *dbent.Client, browserHash, date string, userID int64, enforce bool, cfg AccountRiskConfig) (bool, error) {
+	blocked, err := claimCheckinBrowser(ctx, client, browserHash, date, userID, false)
+	if err != nil || !enforce || blocked {
+		return blocked, err
+	}
+	rows, queryErr := client.QueryContext(ctx, `SELECT COALESCE((SELECT user_id FROM checkin_browser_claims WHERE browser_hash=$1 AND checkin_date=$2 AND user_id<>$3 LIMIT 1),0)`, browserHash, date, userID)
+	if queryErr != nil {
+		return false, nil
+	}
+	var owner int64
+	if err = scanRiskRow(rows, &owner); err != nil || owner == 0 {
+		return false, err
+	}
+	reasons := []string{"browser"}
+	rows, queryErr = client.QueryContext(ctx, `SELECT EXISTS(SELECT 1 FROM account_risk_events mine JOIN account_risk_events peer ON peer.user_id=$2 AND peer.ip_address<>'' AND mine.ip_address=peer.ip_address WHERE mine.user_id=$1 AND mine.ip_address<>''), EXISTS(SELECT 1 FROM user_affiliates WHERE (user_id=$1 AND inviter_id=$2) OR (user_id=$2 AND inviter_id=$1))`, userID, owner)
+	if queryErr == nil {
+		var sharedIP, invitation bool
+		if err = scanRiskRow(rows, &sharedIP, &invitation); err != nil {
+			return false, err
+		}
+		if sharedIP {
+			reasons = append(reasons, "usage_ip")
+		}
+		if invitation {
+			reasons = append(reasons, "invitation")
+		}
+	}
+	if !meetsCheckinAssociationThreshold(reasons, cfg.AssociationThreshold, cfg.AssociationRequireBrowser) {
+		return false, nil
+	}
+	_, err = client.ExecContext(ctx, `UPDATE checkin_browser_reviews SET status='pending' WHERE user_id=$1 AND browser_hash=$2 AND checkin_date=$3 AND status='observed'`, userID, browserHash, date)
+	return true, err
+}
+
 type CheckinBrowserReview struct {
 	UserID      int64     `json:"user_id"`
 	UserEmail   string    `json:"user_email"`

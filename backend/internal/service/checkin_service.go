@@ -532,7 +532,11 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 			return ErrCheckinBrowserCookieRequired
 		}
 		if browser.Hash != "" {
-			reviewRequired, configErr = claimCheckinBrowser(ctx, client, browser.Hash, checkinDate, userID, mode == "enforce")
+			riskCfg, riskErr := ReadAccountRiskConfig(ctx, txRepo)
+			if riskErr != nil {
+				return riskErr
+			}
+			reviewRequired, configErr = claimCheckinBrowserWithConfig(ctx, client, browser.Hash, checkinDate, userID, mode == "enforce", riskCfg)
 			if configErr != nil {
 				return configErr
 			}

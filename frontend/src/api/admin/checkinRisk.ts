@@ -16,6 +16,8 @@ export interface RiskSettings {
   challenge_count: number
   cooldown_count: number
   cooldown_minutes: number
+  association_threshold: number
+  association_require_browser: boolean
 }
 export interface RiskConfig extends RiskSettings {
   registration_hits_today?: { challenge: number; cooldown: number }

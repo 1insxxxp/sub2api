@@ -13,6 +13,28 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+func TestCheckinAssociationEvidenceThreshold(t *testing.T) {
+	tests := []struct {
+		name           string
+		reasons        []string
+		threshold      int
+		requireBrowser bool
+		want           bool
+	}{
+		{name: "ip reasons collapse to one", reasons: []string{"registration_ip", "login_ip", "payment_ip", "usage_ip", "checkin_ip"}, threshold: 2, requireBrowser: true, want: false},
+		{name: "invitation alone", reasons: []string{"invitation"}, threshold: 2, requireBrowser: true, want: false},
+		{name: "ip and invitation without browser", reasons: []string{"usage_ip", "invitation"}, threshold: 2, requireBrowser: true, want: false},
+		{name: "browser and ip", reasons: []string{"browser", "payment_ip"}, threshold: 2, requireBrowser: true, want: true},
+		{name: "browser and invitation", reasons: []string{"browser", "invitation"}, threshold: 2, requireBrowser: true, want: true},
+		{name: "threshold three", reasons: []string{"browser", "payment_ip", "invitation"}, threshold: 3, requireBrowser: true, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, meetsCheckinAssociationThreshold(tt.reasons, tt.threshold, tt.requireBrowser))
+		})
+	}
+}
+
 func TestCheckinBrowserRiskClaimsAndReview(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	require.NoError(t, err)

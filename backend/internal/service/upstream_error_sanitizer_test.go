@@ -61,7 +61,16 @@ func TestUpstreamErrorPrivacyMessageMasksProviderNames(t *testing.T) {
 	require.NotContains(t, strings.ToLower(got), "ai studio")
 	require.NotContains(t, strings.ToLower(got), "vet")
 	require.NotContains(t, strings.ToLower(got), "debin")
-	require.Contains(t, got, "[upstream]")
+	require.Contains(t, got, "error")
+}
+
+func TestUpstreamErrorPrivacyMessageMasksForcedErrorWords(t *testing.T) {
+	message := "antigravity auth missing project_id; auth failed while contacting Vertex"
+
+	got := sanitizeUpstreamErrorMessage(message)
+
+	require.Equal(t, "error error; error failed while contacting error", got)
+	require.Equal(t, got, sanitizeUpstreamErrorMessage(got), "sanitization must be idempotent")
 }
 
 func TestUpstreamErrorPrivacyTruncatedPayload(t *testing.T) {
