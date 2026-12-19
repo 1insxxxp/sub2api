@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/lib/pq"
@@ -22,21 +23,31 @@ func NewChannelRepository(db *sql.DB) service.ChannelRepository {
 }
 
 // runInTx 在事务中执行 fn，成功 commit，失败 rollback。
-func (r *channelRepository) runInTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
+func (r *channelRepository) runInTx(ctx context.Context, fn func(tx dbExec) error) error {
+	if tx := dbent.TxFromContext(ctx); tx != nil {
+		return fn(channelSQL{tx.Client()})
+	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := fn(tx); err != nil {
+	if err := fn(channelSQL{tx}); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
+func (r *channelRepository) executor(ctx context.Context) channelSQL {
+	if tx := dbent.TxFromContext(ctx); tx != nil {
+		return channelSQL{tx.Client()}
+	}
+	return channelSQL{r.db}
+}
+
 func (r *channelRepository) Create(ctx context.Context, channel *service.Channel) error {
-	return r.runInTx(ctx, func(tx *sql.Tx) error {
+	return r.runInTx(ctx, func(tx dbExec) error {
 		modelMappingJSON, err := marshalModelMapping(channel.ModelMapping)
 		if err != nil {
 			return err
@@ -45,7 +56,7 @@ func (r *channelRepository) Create(ctx context.Context, channel *service.Channel
 		if err != nil {
 			return err
 		}
-		err = tx.QueryRowContext(ctx,
+		err = queryChannelRow(ctx, tx,
 			`INSERT INTO channels (name, description, status, model_mapping, billing_model_source, restrict_models, features, features_config, apply_pricing_to_account_stats) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 			 RETURNING id, created_at, updated_at`,
 			channel.Name, channel.Description, channel.Status, modelMappingJSON, channel.BillingModelSource, channel.RestrictModels, channel.Features, featuresConfigJSON, channel.ApplyPricingToAccountStats,
@@ -85,7 +96,7 @@ func (r *channelRepository) Create(ctx context.Context, channel *service.Channel
 func (r *channelRepository) GetByID(ctx context.Context, id int64) (*service.Channel, error) {
 	ch := &service.Channel{}
 	var modelMappingJSON, featuresConfigJSON []byte
-	err := r.db.QueryRowContext(ctx,
+	err := r.executor(ctx).QueryRowContext(ctx,
 		`SELECT id, name, description, status, model_mapping, billing_model_source, restrict_models, features, features_config, apply_pricing_to_account_stats, created_at, updated_at
 		 FROM channels WHERE id = $1`, id,
 	).Scan(&ch.ID, &ch.Name, &ch.Description, &ch.Status, &modelMappingJSON, &ch.BillingModelSource, &ch.RestrictModels, &ch.Features, &featuresConfigJSON, &ch.ApplyPricingToAccountStats, &ch.CreatedAt, &ch.UpdatedAt)
@@ -120,7 +131,7 @@ func (r *channelRepository) GetByID(ctx context.Context, id int64) (*service.Cha
 }
 
 func (r *channelRepository) Update(ctx context.Context, channel *service.Channel) error {
-	return r.runInTx(ctx, func(tx *sql.Tx) error {
+	return r.runInTx(ctx, func(tx dbExec) error {
 		modelMappingJSON, err := marshalModelMapping(channel.ModelMapping)
 		if err != nil {
 			return err
@@ -171,7 +182,7 @@ func (r *channelRepository) Update(ctx context.Context, channel *service.Channel
 }
 
 func (r *channelRepository) Delete(ctx context.Context, id int64) error {
-	result, err := r.db.ExecContext(ctx, `DELETE FROM channels WHERE id = $1`, id)
+	result, err := r.executor(ctx).ExecContext(ctx, `DELETE FROM channels WHERE id = $1`, id)
 	if err != nil {
 		return fmt.Errorf("delete channel: %w", err)
 	}
@@ -203,7 +214,7 @@ func (r *channelRepository) List(ctx context.Context, params pagination.Paginati
 	// 计数
 	var total int64
 	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM channels c WHERE %s", whereClause)
-	if err := r.db.QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
+	if err := r.executor(ctx).QueryRowContext(ctx, countQuery, args...).Scan(&total); err != nil {
 		return nil, nil, fmt.Errorf("count channels: %w", err)
 	}
 
@@ -222,7 +233,7 @@ func (r *channelRepository) List(ctx context.Context, params pagination.Paginati
 	)
 	args = append(args, pageSize, offset)
 
-	rows, err := r.db.QueryContext(ctx, dataQuery, args...)
+	rows, err := r.executor(ctx).QueryContext(ctx, dataQuery, args...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("query channels: %w", err)
 	}
@@ -307,7 +318,7 @@ func channelListOrderBy(params pagination.PaginationParams) string {
 }
 
 func (r *channelRepository) ListAll(ctx context.Context) ([]service.Channel, error) {
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.executor(ctx).QueryContext(ctx,
 		`SELECT id, name, description, status, model_mapping, billing_model_source, restrict_models, features, features_config, apply_pricing_to_account_stats, created_at, updated_at FROM channels ORDER BY id`,
 	)
 	if err != nil {
@@ -367,7 +378,7 @@ func (r *channelRepository) ListAll(ctx context.Context) ([]service.Channel, err
 
 // batchLoadGroupIDs 批量加载多个渠道的分组 ID
 func (r *channelRepository) batchLoadGroupIDs(ctx context.Context, channelIDs []int64) (map[int64][]int64, error) {
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.executor(ctx).QueryContext(ctx,
 		`SELECT channel_id, group_id FROM channel_groups
 		 WHERE channel_id = ANY($1) ORDER BY channel_id, group_id`,
 		pq.Array(channelIDs),
@@ -393,7 +404,7 @@ func (r *channelRepository) batchLoadGroupIDs(ctx context.Context, channelIDs []
 
 func (r *channelRepository) ExistsByName(ctx context.Context, name string) (bool, error) {
 	var exists bool
-	err := r.db.QueryRowContext(ctx,
+	err := r.executor(ctx).QueryRowContext(ctx,
 		`SELECT EXISTS(SELECT 1 FROM channels WHERE name = $1)`, name,
 	).Scan(&exists)
 	return exists, err
@@ -401,7 +412,7 @@ func (r *channelRepository) ExistsByName(ctx context.Context, name string) (bool
 
 func (r *channelRepository) ExistsByNameExcluding(ctx context.Context, name string, excludeID int64) (bool, error) {
 	var exists bool
-	err := r.db.QueryRowContext(ctx,
+	err := r.executor(ctx).QueryRowContext(ctx,
 		`SELECT EXISTS(SELECT 1 FROM channels WHERE name = $1 AND id != $2)`, name, excludeID,
 	).Scan(&exists)
 	return exists, err
@@ -410,7 +421,7 @@ func (r *channelRepository) ExistsByNameExcluding(ctx context.Context, name stri
 // --- 分组关联 ---
 
 func (r *channelRepository) GetGroupIDs(ctx context.Context, channelID int64) ([]int64, error) {
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.executor(ctx).QueryContext(ctx,
 		`SELECT group_id FROM channel_groups WHERE channel_id = $1 ORDER BY group_id`, channelID,
 	)
 	if err != nil {
@@ -433,12 +444,12 @@ func (r *channelRepository) GetGroupIDs(ctx context.Context, channelID int64) ([
 }
 
 func (r *channelRepository) SetGroupIDs(ctx context.Context, channelID int64, groupIDs []int64) error {
-	return setGroupIDsTx(ctx, r.db, channelID, groupIDs)
+	return setGroupIDsTx(ctx, r.executor(ctx), channelID, groupIDs)
 }
 
 func (r *channelRepository) GetChannelIDByGroupID(ctx context.Context, groupID int64) (int64, error) {
 	var channelID int64
-	err := r.db.QueryRowContext(ctx,
+	err := r.executor(ctx).QueryRowContext(ctx,
 		`SELECT channel_id FROM channel_groups WHERE group_id = $1`, groupID,
 	).Scan(&channelID)
 	if err == sql.ErrNoRows {
@@ -451,7 +462,7 @@ func (r *channelRepository) GetGroupsInOtherChannels(ctx context.Context, channe
 	if len(groupIDs) == 0 {
 		return nil, nil
 	}
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.executor(ctx).QueryContext(ctx,
 		`SELECT group_id FROM channel_groups WHERE group_id = ANY($1) AND channel_id != $2`,
 		pq.Array(groupIDs), channelID,
 	)
@@ -526,7 +537,7 @@ func (r *channelRepository) GetGroupPlatforms(ctx context.Context, groupIDs []in
 	if len(groupIDs) == 0 {
 		return make(map[int64]string), nil
 	}
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.executor(ctx).QueryContext(ctx,
 		`SELECT id, platform FROM groups WHERE id = ANY($1)`,
 		pq.Array(groupIDs),
 	)

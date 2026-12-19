@@ -215,48 +215,50 @@ func (h *AccountHandler) walletTokenFillError(c *gin.Context, err error) {
 
 // CreateAccountRequest represents create account request
 type CreateAccountRequest struct {
-	Name                    string            `json:"name" binding:"required"`
-	Notes                   *string           `json:"notes"`
-	Platform                string            `json:"platform" binding:"required"`
-	Type                    string            `json:"type" binding:"required,oneof=oauth setup-token apikey upstream bedrock service_account"`
-	Credentials             map[string]any    `json:"credentials" binding:"required"`
-	Extra                   map[string]any    `json:"extra"`
-	ModelSystemPrompts      map[string]string `json:"model_system_prompts"`
-	ProxyID                 *int64            `json:"proxy_id"`
-	Concurrency             int               `json:"concurrency"`
-	Priority                int               `json:"priority"`
-	RateMultiplier          *float64          `json:"rate_multiplier"`
-	LoadFactor              *int              `json:"load_factor"`
-	GroupIDs                []int64           `json:"group_ids"`
-	ExpiresAt               *int64            `json:"expires_at"`
-	AutoPauseOnExpired      *bool             `json:"auto_pause_on_expired"`
-	GroupSyncEnabled        *bool             `json:"upstream_billing_group_sync_enabled"`
-	ProbeEnabled            *bool             `json:"upstream_billing_probe_enabled"`
-	ConfirmMixedChannelRisk *bool             `json:"confirm_mixed_channel_risk"` // 用户确认混合渠道风险
+	PricingChanges          []service.AccountModelPricingChange `json:"pricing_changes"`
+	Name                    string                              `json:"name" binding:"required"`
+	Notes                   *string                             `json:"notes"`
+	Platform                string                              `json:"platform" binding:"required"`
+	Type                    string                              `json:"type" binding:"required,oneof=oauth setup-token apikey upstream bedrock service_account"`
+	Credentials             map[string]any                      `json:"credentials" binding:"required"`
+	Extra                   map[string]any                      `json:"extra"`
+	ModelSystemPrompts      map[string]string                   `json:"model_system_prompts"`
+	ProxyID                 *int64                              `json:"proxy_id"`
+	Concurrency             int                                 `json:"concurrency"`
+	Priority                int                                 `json:"priority"`
+	RateMultiplier          *float64                            `json:"rate_multiplier"`
+	LoadFactor              *int                                `json:"load_factor"`
+	GroupIDs                []int64                             `json:"group_ids"`
+	ExpiresAt               *int64                              `json:"expires_at"`
+	AutoPauseOnExpired      *bool                               `json:"auto_pause_on_expired"`
+	GroupSyncEnabled        *bool                               `json:"upstream_billing_group_sync_enabled"`
+	ProbeEnabled            *bool                               `json:"upstream_billing_probe_enabled"`
+	ConfirmMixedChannelRisk *bool                               `json:"confirm_mixed_channel_risk"` // 用户确认混合渠道风险
 }
 
 // UpdateAccountRequest represents update account request
 // 使用指针类型来区分"未提供"和"设置为0"
 type UpdateAccountRequest struct {
-	Name                    string             `json:"name"`
-	Notes                   *string            `json:"notes"`
-	Type                    string             `json:"type" binding:"omitempty,oneof=oauth setup-token apikey upstream bedrock service_account"`
-	Credentials             map[string]any     `json:"credentials"`
-	Extra                   map[string]any     `json:"extra"`
-	ModelSystemPrompts      *map[string]string `json:"model_system_prompts"`
-	ProxyID                 *int64             `json:"proxy_id"`
-	Concurrency             *int               `json:"concurrency"`
-	Priority                *int               `json:"priority"`
-	RateMultiplier          *float64           `json:"rate_multiplier"`
-	LoadFactor              *int               `json:"load_factor"`
-	Status                  string             `json:"status" binding:"omitempty,oneof=active inactive error"`
-	GroupIDs                *[]int64           `json:"group_ids"`
-	ExpiresAt               *int64             `json:"expires_at"`
-	AutoPauseOnExpired      *bool              `json:"auto_pause_on_expired"`
-	GroupSyncEnabled        *bool              `json:"upstream_billing_group_sync_enabled"`
-	ProbeEnabled            *bool              `json:"upstream_billing_probe_enabled"`
-	RateSyncEnabled         *bool              `json:"upstream_billing_rate_sync_enabled"`
-	ConfirmMixedChannelRisk *bool              `json:"confirm_mixed_channel_risk"` // 用户确认混合渠道风险
+	PricingChanges          []service.AccountModelPricingChange `json:"pricing_changes"`
+	Name                    string                              `json:"name"`
+	Notes                   *string                             `json:"notes"`
+	Type                    string                              `json:"type" binding:"omitempty,oneof=oauth setup-token apikey upstream bedrock service_account"`
+	Credentials             map[string]any                      `json:"credentials"`
+	Extra                   map[string]any                      `json:"extra"`
+	ModelSystemPrompts      *map[string]string                  `json:"model_system_prompts"`
+	ProxyID                 *int64                              `json:"proxy_id"`
+	Concurrency             *int                                `json:"concurrency"`
+	Priority                *int                                `json:"priority"`
+	RateMultiplier          *float64                            `json:"rate_multiplier"`
+	LoadFactor              *int                                `json:"load_factor"`
+	Status                  string                              `json:"status" binding:"omitempty,oneof=active inactive error"`
+	GroupIDs                *[]int64                            `json:"group_ids"`
+	ExpiresAt               *int64                              `json:"expires_at"`
+	AutoPauseOnExpired      *bool                               `json:"auto_pause_on_expired"`
+	GroupSyncEnabled        *bool                               `json:"upstream_billing_group_sync_enabled"`
+	ProbeEnabled            *bool                               `json:"upstream_billing_probe_enabled"`
+	RateSyncEnabled         *bool                               `json:"upstream_billing_rate_sync_enabled"`
+	ConfirmMixedChannelRisk *bool                               `json:"confirm_mixed_channel_risk"` // 用户确认混合渠道风险
 }
 
 // BulkUpdateAccountsRequest represents the payload for bulk editing accounts
@@ -1168,8 +1170,12 @@ func (h *AccountHandler) Create(c *gin.Context) {
 	// 幂等重放时闭包不会执行 → createdAccount 为 nil → 不重复调度。
 	var createdAccount *service.Account
 
+	if len(req.PricingChanges) > 0 && !h.requireFullAdmin(c) {
+		return
+	}
 	result, err := executeAdminIdempotent(c, "admin.accounts.create", req, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
 		account, execErr := h.adminService.CreateAccount(ctx, &service.CreateAccountInput{
+			PricingChanges:        req.PricingChanges,
 			Name:                  req.Name,
 			Notes:                 req.Notes,
 			Platform:              req.Platform,
@@ -1307,7 +1313,11 @@ func (h *AccountHandler) Update(c *gin.Context) {
 	// 确定是否跳过混合渠道检查
 	skipCheck := req.ConfirmMixedChannelRisk != nil && *req.ConfirmMixedChannelRisk
 
+	if len(req.PricingChanges) > 0 && !h.requireFullAdmin(c) {
+		return
+	}
 	account, err := h.adminService.UpdateAccount(c.Request.Context(), accountID, &service.UpdateAccountInput{
+		PricingChanges:        req.PricingChanges,
 		Name:                  req.Name,
 		Notes:                 req.Notes,
 		Type:                  req.Type,

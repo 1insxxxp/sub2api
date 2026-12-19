@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 
@@ -15,7 +14,7 @@ import (
 // batchLoadAccountStatsPricingRules 批量加载多个渠道的账号统计定价规则（含模型定价）
 func (r *channelRepository) batchLoadAccountStatsPricingRules(ctx context.Context, channelIDs []int64) (map[int64][]service.AccountStatsPricingRule, error) {
 	// 1. 查询规则
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.executor(ctx).QueryContext(ctx,
 		`SELECT id, channel_id, name, group_ids, account_ids, sort_order, created_at, updated_at
 		 FROM channel_account_stats_pricing_rules WHERE channel_id = ANY($1) ORDER BY channel_id, sort_order, id`,
 		pq.Array(channelIDs),
@@ -65,7 +64,7 @@ func (r *channelRepository) batchLoadAccountStatsModelPricing(ctx context.Contex
 		return make(map[int64][]service.ChannelModelPricing), nil
 	}
 
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.executor(ctx).QueryContext(ctx,
 		`SELECT id, rule_id, platform, models, billing_mode, input_price, output_price,
 		        cache_write_price, cache_write_1h_price, cache_write_12h_price, cache_read_price, reasoning_effort_multipliers, image_output_price, per_request_price, created_at, updated_at, price_multiplier
 		 FROM channel_account_stats_model_pricing WHERE rule_id = ANY($1) ORDER BY rule_id, id`,
@@ -137,7 +136,7 @@ func (r *channelRepository) loadAccountStatsPricingRules(ctx context.Context, ch
 }
 
 // replaceAccountStatsPricingRulesTx 在事务中替换渠道的账号统计定价规则（删除旧的 + 插入新的）
-func replaceAccountStatsPricingRulesTx(ctx context.Context, tx *sql.Tx, channelID int64, rules []service.AccountStatsPricingRule) error {
+func replaceAccountStatsPricingRulesTx(ctx context.Context, tx dbExec, channelID int64, rules []service.AccountStatsPricingRule) error {
 	// CASCADE 会自动删除关联的 model_pricing
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM channel_account_stats_pricing_rules WHERE channel_id = $1`, channelID,
@@ -155,8 +154,8 @@ func replaceAccountStatsPricingRulesTx(ctx context.Context, tx *sql.Tx, channelI
 }
 
 // createAccountStatsPricingRuleTx 在事务中创建单条账号统计定价规则及其模型定价
-func createAccountStatsPricingRuleTx(ctx context.Context, tx *sql.Tx, rule *service.AccountStatsPricingRule) error {
-	err := tx.QueryRowContext(ctx,
+func createAccountStatsPricingRuleTx(ctx context.Context, tx dbExec, rule *service.AccountStatsPricingRule) error {
+	err := queryChannelRow(ctx, tx,
 		`INSERT INTO channel_account_stats_pricing_rules (channel_id, name, group_ids, account_ids, sort_order)
 		 VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at, updated_at`,
 		rule.ChannelID, rule.Name, pq.Array(rule.GroupIDs), pq.Array(rule.AccountIDs), rule.SortOrder,
@@ -174,7 +173,7 @@ func createAccountStatsPricingRuleTx(ctx context.Context, tx *sql.Tx, rule *serv
 }
 
 // createAccountStatsModelPricingTx 在事务中创建单条账号统计模型定价
-func createAccountStatsModelPricingTx(ctx context.Context, tx *sql.Tx, ruleID int64, pricing *service.ChannelModelPricing) error {
+func createAccountStatsModelPricingTx(ctx context.Context, tx dbExec, ruleID int64, pricing *service.ChannelModelPricing) error {
 	modelsJSON, err := json.Marshal(pricing.Models)
 	if err != nil {
 		return fmt.Errorf("marshal models: %w", err)
@@ -188,7 +187,7 @@ func createAccountStatsModelPricingTx(ctx context.Context, tx *sql.Tx, ruleID in
 		billingMode = service.BillingModeToken
 	}
 	platform := pricing.Platform
-	err = tx.QueryRowContext(ctx,
+	err = queryChannelRow(ctx, tx,
 		`INSERT INTO channel_account_stats_model_pricing (rule_id, platform, models, billing_mode, input_price, output_price, cache_write_price, cache_write_1h_price, cache_write_12h_price, cache_read_price, reasoning_effort_multipliers, image_output_price, per_request_price, price_multiplier)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id, created_at, updated_at`,
 		ruleID, platform, modelsJSON, billingMode,
@@ -210,8 +209,8 @@ func createAccountStatsModelPricingTx(ctx context.Context, tx *sql.Tx, ruleID in
 }
 
 // createAccountStatsIntervalTx inserts a single interval for an account stats pricing entry.
-func createAccountStatsIntervalTx(ctx context.Context, tx *sql.Tx, iv *service.PricingInterval) error {
-	return tx.QueryRowContext(ctx,
+func createAccountStatsIntervalTx(ctx context.Context, tx dbExec, iv *service.PricingInterval) error {
+	return queryChannelRow(ctx, tx,
 		`INSERT INTO channel_account_stats_pricing_intervals
 		 (pricing_id, min_tokens, max_tokens, tier_label, input_price, output_price, cache_write_price, cache_write_1h_price, cache_write_12h_price, cache_read_price, per_request_price, sort_order)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, created_at, updated_at`,
@@ -226,7 +225,7 @@ func (r *channelRepository) batchLoadAccountStatsIntervals(ctx context.Context, 
 	if len(pricingIDs) == 0 {
 		return nil, nil
 	}
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.executor(ctx).QueryContext(ctx,
 		`SELECT id, pricing_id, min_tokens, max_tokens, tier_label,
 		        input_price, output_price, cache_write_price, cache_write_1h_price, cache_write_12h_price, cache_read_price,
 		        per_request_price, sort_order, created_at, updated_at

@@ -1,5 +1,6 @@
 <template>
   <AppLayout>
+    <AccountModelPricingDialog v-if="authStore.isAdmin" />
     <div class="admin-workbench-page accounts-admin-page w-full min-w-0 space-y-6">
       <TablePageLayout>
       <template #filters>
@@ -614,6 +615,7 @@
 </template>
 
 <script setup lang="ts">
+import AccountModelPricingDialog from '@/components/admin/account/AccountModelPricingDialog.vue'
 import { ref, reactive, computed, onMounted, onUnmounted, toRaw, watch } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'

@@ -432,6 +432,7 @@ type UpdateGroupInput struct {
 }
 
 type CreateAccountInput struct {
+	PricingChanges     []AccountModelPricingChange
 	ProxyMode          string // 受限写入在验权后选择代理。
 	Name               string
 	Notes              *string
@@ -467,6 +468,7 @@ type ShadowOptions struct {
 }
 
 type UpdateAccountInput struct {
+	PricingChanges        []AccountModelPricingChange
 	ProxyMode             string // 受限写入在验权后选择代理。
 	Name                  string
 	Notes                 *string
@@ -760,6 +762,7 @@ type adminServiceImpl struct {
 	compositeResolver       *CompositeRouteResolver
 	groupPricingCoverage    *GroupPricingCoverageService
 	channelRepo             accountModelAliasRenameCascadeRepository
+	pricingChannels         ChannelRepository
 	userCustomGroupRepo     accountModelAliasRenameCascadeRepository
 	systemCustomGroupRepo   accountModelAliasRenameCascadeRepository
 	// B2-③ 保存期无价门禁用：ollama_cloud 账号保存时断言可出站模型名全部可定价。
@@ -864,6 +867,7 @@ func NewAdminService(
 		userPlatformQuotaRepo:   userPlatformQuotaRepo,
 	}
 	service.channelRepo = accountModelAliasRenameCascadeRepositoryFrom(channelRepo)
+	service.pricingChannels = channelRepo
 	service.userCustomGroupRepo = accountModelAliasRenameCascadeRepositoryFrom(userCustomGroupRepo)
 	service.systemCustomGroupRepo = accountModelAliasRenameCascadeRepositoryFrom(systemCustomGroupRepo)
 	if affiliateService != nil {
