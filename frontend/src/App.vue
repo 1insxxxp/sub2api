@@ -5,11 +5,9 @@ import '@/styles/admin-workspace.css'
 import { adminAppearanceKey } from '@/composables/useAdminAppearance'
 import Toast from '@/components/common/Toast.vue'
 import NavigationProgress from '@/components/common/NavigationProgress.vue'
-import AdminComplianceDialog from '@/components/admin/AdminComplianceDialog.vue'
 import { resolveRouteDocumentTitle } from '@/router/title'
 import { standaloneStatusHost } from '@/router'
-import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
-import FloatingSupport from '@/components/support/FloatingSupport.vue'
+import SessionOverlays from '@/components/layout/SessionOverlays.vue'
 import { useAppStore, useAuthStore, useSubscriptionStore, useAnnouncementStore, useAdminComplianceStore, useAdminSettingsStore } from '@/stores'
 import { getSetupStatus } from '@/api/setup'
 import { updateFavicon } from '@/utils/branding'
@@ -179,8 +177,6 @@ onMounted(async () => {
 <template>
   <NavigationProgress />
   <RouterView />
-  <FloatingSupport v-if="authStore.isAuthenticated && !standaloneStatusHost" :onboarding-blocked="!!announcementStore.currentPopup || announcementStore.manualPanelOpen" />
+  <SessionOverlays :standalone="standaloneStatusHost" />
   <Toast />
-  <AnnouncementPopup />
-  <AdminComplianceDialog />
 </template>
