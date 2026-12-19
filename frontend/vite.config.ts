@@ -138,8 +138,8 @@ export default defineConfig(({ mode }) => {
               return 'vendor-ui'
             }
 
-            // 图表库
-            if (id.includes('/chart.js/') || id.includes('/vue-chartjs/')) {
+            // 图表的颜色工具也只随图表加载。
+            if (id.includes('/chart.js/') || id.includes('/vue-chartjs/') || id.includes('/@kurkle/color/')) {
               return 'vendor-chart'
             }
 
@@ -151,6 +151,23 @@ export default defineConfig(({ mode }) => {
             // Stripe 仅在支付流程中按需加载，避免进入首页公共依赖。
             if (id.includes('/@stripe/stripe-js/')) {
               return 'vendor-stripe'
+            }
+
+            // 页面专用依赖不能进入所有入口共用的 vendor-misc。
+            if (id.includes('/@airwallex/')) {
+              return 'vendor-airwallex'
+            }
+            if (id.includes('/qrcode/') || id.includes('/dijkstrajs/')) {
+              return 'vendor-qrcode'
+            }
+            if (id.includes('/vue-draggable-plus/') || id.includes('/sortablejs/')) {
+              return 'vendor-draggable'
+            }
+            if (id.includes('/@tanstack/')) {
+              return 'vendor-virtual'
+            }
+            if (id.includes('/driver.js/')) {
+              return 'vendor-tour'
             }
 
             // 其他小型第三方库合并
