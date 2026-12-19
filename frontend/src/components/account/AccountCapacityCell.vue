@@ -1,7 +1,20 @@
 <template>
   <div class="flex flex-col gap-0.5">
     <!-- 并发槽位 -->
-    <CapacityBadge :color-class="concurrencyClass" :current="currentConcurrency" :max="account.concurrency">
+    <div v-if="mobile" class="mobile-concurrency">
+      <span class="mobile-concurrency-value">{{ currentConcurrency }} / {{ account.concurrency }}</span>
+      <div
+        class="mobile-concurrency-track"
+        role="progressbar"
+        :aria-label="t('admin.accounts.columns.capacity')"
+        :aria-valuenow="Math.min(Math.max(currentConcurrency, 0), Math.max(account.concurrency, 1))"
+        :aria-valuemin="0"
+        :aria-valuemax="Math.max(account.concurrency, 1)"
+      >
+        <div class="mobile-concurrency-fill" :style="{ width: `${concurrencyPercent}%` }" />
+      </div>
+    </div>
+    <CapacityBadge v-else :color-class="concurrencyClass" :current="currentConcurrency" :max="account.concurrency">
       <svg class="h-2.5 w-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
       </svg>
@@ -45,12 +58,16 @@ import QuotaBadge from '@/components/account/QuotaBadge.vue'
 
 const props = defineProps<{
   account: Account
+  mobile?: boolean
 }>()
 
 const { t } = useI18n()
 
 // ====== 并发 ======
 const currentConcurrency = computed(() => props.account.current_concurrency || 0)
+const concurrencyPercent = computed(() => props.account.concurrency > 0
+  ? Math.min(100, Math.max(0, currentConcurrency.value / props.account.concurrency * 100))
+  : 0)
 
 const concurrencyClass = computed(() => {
   const current = currentConcurrency.value
@@ -189,3 +206,10 @@ const showTotalQuota = computed(() =>
   isQuotaEligible.value && props.account.quota_limit != null && props.account.quota_limit > 0
 )
 </script>
+
+<style scoped>
+.mobile-concurrency { display: flex; min-width: 0; align-items: center; gap: 0.5rem; }
+.mobile-concurrency-value { flex: none; color: var(--workspace-ink); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.mobile-concurrency-track { width: 4rem; max-width: 100%; height: 4px; overflow: hidden; border-radius: 4px; background: var(--workspace-rule); }
+.mobile-concurrency-fill { height: 100%; border-radius: inherit; background: rgb(var(--brand-rgb)); }
+</style>

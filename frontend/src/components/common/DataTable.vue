@@ -121,7 +121,7 @@
               </div>
             </div>
           </div>
-          <details v-if="mobileDetailColumns.length" class="admin-record-details" @click.stop>
+          <details v-if="mobileDetailColumns.length" class="admin-record-details" :open="mobileLayout.detailsOpen" @click.stop>
             <summary><span>{{ t('common.details') }}</span><Icon name="chevronDown" size="sm" /></summary>
             <div class="admin-record-detail-grid">
               <div v-for="column in mobileDetailColumns" :key="column.key" :data-field="column.key" class="admin-record-detail">
@@ -567,6 +567,7 @@ interface Props {
     leading?: string
     status?: string
     selection?: string
+    detailsOpen?: boolean
     summary: string[]
   }
 }
