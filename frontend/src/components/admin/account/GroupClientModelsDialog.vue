@@ -111,7 +111,6 @@ const probes = ref<Record<string, { status: ProbeState; result?: ClientModelProb
 const running = ref(false)
 const progress = ref({ completed: 0, total: 0 })
 const runModels = ref<string[]>([])
-const probeConcurrency = 4
 const successCount = computed(() => runModels.value.filter(model => probes.value[model]?.status === 'success').length)
 const failedCount = computed(() => runModels.value.filter(model => ['failed', 'timeout', 'unsupported'].includes(probes.value[model]?.status)).length)
 const cancelledCount = computed(() => runModels.value.filter(model => probes.value[model]?.status === 'cancelled').length)
@@ -149,24 +148,19 @@ async function startProbes(targets: string[]) {
   progress.value = { completed: 0, total: queue.length }
   runModels.value = queue
   for (const model of queue) probes.value[model] = { status: 'pending' }
-  let nextIndex = 0
-  async function runWorker() {
-    while (current() && nextIndex < queue.length) {
-      const model = queue[nextIndex++]
+  try {
+    await Promise.all(queue.map(async model => {
       probes.value[model] = { status: 'testing' }
       try {
         const result = await adminAPI.groups.probeClientModel(targetGroupId, model, abort.signal)
-        if (!current()) break
+        if (!current()) return
         probes.value[model] = { status: result.status, result }
       } catch {
-        if (!current()) break
+        if (!current()) return
         probes.value[model] = { status: 'failed' }
       }
       progress.value.completed++
-    }
-  }
-  try {
-    await Promise.all(Array.from({ length: Math.min(probeConcurrency, queue.length) }, () => runWorker()))
+    }))
   } finally {
     if (current()) running.value = false
   }
