@@ -6,6 +6,18 @@ import type { Account } from '@/types'
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
 describe('acceptance entry permissions', () => {
+  it('only offers the client-visible group catalog when enabled for an administrator', async () => {
+    const account = { id: 7, platform: 'gemini', type: 'apikey', group_ids: [9] } as Account
+    const wrapper = mount(AccountActionMenu, {
+      props: { show: true, account, anchorRect: new DOMRect(), canViewClientModels: false },
+      global: { stubs: { teleport: true, Icon: true } }
+    })
+    expect(wrapper.find('[data-testid="client-models"]').exists()).toBe(false)
+    await wrapper.setProps({ canViewClientModels: true })
+    await wrapper.get('[data-testid="client-models"]').trigger('click')
+    expect(wrapper.emitted('client-models')).toEqual([[account]])
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
   it('only enables the full-admin single account acceptance entry and keeps connection test', async () => {
     const account = { id: 7, platform: 'gemini', type: 'apikey' } as Account
     const wrapper = mount(AccountActionMenu, { props: { show: true, account, anchorRect: new DOMRect(), canAccept: false }, global: { stubs: { teleport: true, Icon: true } } })

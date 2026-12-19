@@ -150,6 +150,15 @@ export async function getModelAllowlistCandidates(
   return data.models || []
 }
 
+/** Read the same public model IDs returned by /v1/models for this group. */
+export async function getClientModels(id: number, signal?: AbortSignal): Promise<string[]> {
+  const { data } = await apiClient.get<{ object: 'list'; data: { id: string }[] }>(
+    `/admin/groups/${id}/client-models`,
+    { signal }
+  )
+  return [...new Set(data.data.map(model => model.id))]
+}
+
 /** Preview effective pricing for models before publishing a group configuration. */
 export async function previewPricingCoverage(
   request: GroupPricingCoverageRequest
@@ -621,6 +630,7 @@ export const groupsAPI = {
   getById,
   getModelsListCandidates: getModelAllowlistCandidates,
   getModelAllowlistCandidates,
+  getClientModels,
   previewPricingCoverage,
   getSystemCustomGroupCandidates,
   createSystemCustomGroup,

@@ -1,5 +1,17 @@
 export default {
     accounts: {
+      clientModels: {
+        title: 'Client-visible models',
+        selectGroup: 'Select a group',
+        search: 'Search model names',
+        copyAll: 'Copy current list',
+        count: '{count} / {total} models',
+        noGroups: 'No associated groups',
+        noMatches: 'No matching models',
+        empty: 'This group returned no models',
+        loadFailed: 'Failed to load client-visible models',
+        scope: 'Full group catalog. Calls still require user access, sufficient balance, and available accounts.'
+      },
       defaultCacheTTL: {
         label: 'Default cache duration',
         upstream: 'Use upstream default',
