@@ -154,6 +154,22 @@ describe('DataTable', () => {
     expect(wrapper.find('details').exists()).toBe(false)
   })
 
+  it('can show mobile details by default while still allowing them to be collapsed', async () => {
+    stubMobileMatchMedia()
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'name', label: 'Name' }, { key: 'notes', label: 'Notes' }],
+        data: [{ id: 1, name: 'Alpha', notes: 'Details' }],
+        mobileLayout: { title: 'name', summary: [], detailsOpen: true }
+      }
+    })
+    const details = wrapper.get('details')
+    expect(details.attributes('open')).toBeDefined()
+    details.element.open = false
+    await wrapper.vm.$nextTick()
+    expect(details.element.open).toBe(false)
+  })
+
   it('preserves legacy slot-based selection in the mobile record header', () => {
     stubMobileMatchMedia()
     const wrapper = mount(DataTable, {

@@ -209,27 +209,27 @@
                 </div>
               </div>
             </div>
-            <AccountBulkActionsBar
-              class="account-bulk-bar"
-              :can-accept="authStore.isAdmin"
-              @acceptance="openAcceptance(selIds)"
-              :selected-ids="selIds"
-              :total-results="pagination.total"
-              :selecting-all="selectingAllResults"
-              :all-results-selected="allResultsSelected"
-              @delete="handleBulkDelete"
-              @reset-status="handleBulkResetStatus"
-              @refresh-token="handleBulkRefreshToken"
-              @probe-upstream-billing="handleBulkProbeUpstreamBilling"
-              @edit-selected="openBulkEditSelected"
-              @edit-filtered="openBulkEditFiltered"
-              @clear="clearSelection"
-              @select-page="selectPage"
-              @select-all-results="handleSelectAllResults"
-              @toggle-schedulable="handleBulkToggleSchedulable"
-            />
           </template>
         </AdminListToolbar>
+        <AccountBulkActionsBar
+          class="account-bulk-bar"
+          :can-accept="authStore.isAdmin"
+          @acceptance="openAcceptance(selIds)"
+          :selected-ids="selIds"
+          :total-results="pagination.total"
+          :selecting-all="selectingAllResults"
+          :all-results-selected="allResultsSelected"
+          @delete="handleBulkDelete"
+          @reset-status="handleBulkResetStatus"
+          @refresh-token="handleBulkRefreshToken"
+          @probe-upstream-billing="handleBulkProbeUpstreamBilling"
+          @edit-selected="openBulkEditSelected"
+          @edit-filtered="openBulkEditFiltered"
+          @clear="clearSelection"
+          @select-page="selectPage"
+          @select-all-results="handleSelectAllResults"
+          @toggle-schedulable="handleBulkToggleSchedulable"
+        />
         <div
           v-if="hasPendingListSync"
           class="mt-2 flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700/40 dark:bg-amber-900/20 dark:text-amber-200"
@@ -330,7 +330,7 @@
             <span v-if="value" :title="value" class="block max-w-xs truncate text-sm text-gray-600 dark:text-gray-300">{{ value }}</span>
             <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
           </template>
-          <template #cell-platform_type="{ row }">
+          <template #cell-platform_type="{ row, mobile }">
             <div class="flex min-w-0 flex-col gap-1">
               <div class="flex flex-wrap items-center gap-1">
                 <PlatformTypeBadge :platform="row.platform" :type="row.type"
@@ -344,6 +344,7 @@
                 >
                   {{ getAntigravityTierLabel(row) }}
                 </span>
+                <span v-if="mobile" class="account-mobile-id">#{{ row.id }}</span>
               </div>
               <div
                 v-if="getOpenAICompactMeta(row)"
@@ -359,7 +360,7 @@
             </div>
           </template>
           <template #cell-capacity="{ row, mobile }">
-            <AccountCapacityCell :account="row" :class="{ 'account-mobile-capacity': mobile }" />
+            <AccountCapacityCell :account="row" :mobile="mobile" :class="{ 'account-mobile-capacity': mobile }" />
           </template>
           <template #cell-status="{ row }">
             <div class="flex items-center gap-1.5">
@@ -697,7 +698,8 @@ const accountMobileLayout = {
   leading: 'platform_type',
   status: 'status',
   selection: 'select',
-  summary: ['capacity', 'today_stats', 'schedulable', 'last_used_at', 'upstream_balance']
+  detailsOpen: true,
+  summary: ['capacity', 'schedulable', 'last_used_at', 'upstream_balance']
 }
 const groupsByID = computed(() => new Map(groups.value.map(group => [group.id, group])))
 const accountGroupsForRow = (account: Pick<AccountListItem, 'group_ids'>): AdminGroup[] => {
@@ -3194,29 +3196,91 @@ onUnmounted(() => {
 }
 
 @media (max-width: 1023px) {
-  .accounts-admin-page :deep(.admin-record) {
-    border-radius: 10px;
-    background: linear-gradient(140deg, var(--workspace-highlight), transparent 62%), var(--workspace-surface);
-    box-shadow: 0 8px 22px rgb(15 23 42 / 7%), inset 0 1px 0 var(--workspace-highlight);
+  :global(.admin-console-theme) .accounts-admin-page :deep(.admin-record) {
+    border-radius: 8px;
+    background: var(--workspace-surface);
+    box-shadow: var(--workspace-shadow);
   }
 
   .accounts-admin-page :deep(.admin-record-header) {
-    padding: 1rem 1rem 0.75rem;
+    display: grid;
+    grid-template-columns: 1.125rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.375rem 0.75rem;
+    padding: 1rem 1rem 0.875rem;
+  }
+
+  .accounts-admin-page :deep(.admin-record-identity),
+  .accounts-admin-page :deep(.admin-record-status) {
+    display: contents;
+  }
+
+  .accounts-admin-page :deep(.admin-record-status > div:has([data-test='account-select-row'])) {
+    grid-area: 1 / 1;
+    padding-top: 0.15rem;
+  }
+
+  .accounts-admin-page :deep(.admin-record-title) {
+    grid-area: 1 / 2;
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+
+  .accounts-admin-page :deep(.admin-record-provider) {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    flex-wrap: wrap;
+  }
+
+  .accounts-admin-page :deep(.admin-record-subtitle) {
+    display: none;
+  }
+
+  .accounts-admin-page :deep(.admin-record-status > [data-field='status']) {
+    grid-area: 1 / 3;
+    justify-self: end;
+  }
+
+  .account-mobile-id {
+    margin-left: 0.375rem;
+    color: var(--workspace-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .account-mobile-id::before {
+    content: '·';
+    margin-right: 0.5rem;
+    color: var(--workspace-rule);
   }
 
   .accounts-admin-page :deep(.admin-record-summary) {
-    gap: 0.625rem;
-    margin-inline: 0.875rem;
-    padding-block: 0.75rem;
+    gap: 0;
+    margin: 0 1rem;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--workspace-rule);
+    border-radius: 8px;
+    background: var(--workspace-control);
   }
 
   .accounts-admin-page :deep(.admin-record-metric) {
-    min-height: 3.75rem;
+    min-height: 3.875rem;
     gap: 0.25rem;
-    padding: 0.625rem 0.6875rem;
-    border: 1px solid var(--workspace-rule);
-    border-radius: 7px;
-    background: linear-gradient(135deg, var(--workspace-control), transparent), var(--workspace-surface);
+    padding: 0.625rem 0.75rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .accounts-admin-page :deep(.admin-record-metric[data-field='capacity']),
+  .accounts-admin-page :deep(.admin-record-metric[data-field='last_used_at']) {
+    border-right: 1px solid var(--workspace-rule);
+  }
+
+  .accounts-admin-page :deep(.admin-record-metric[data-field='last_used_at']),
+  .accounts-admin-page :deep(.admin-record-metric[data-field='upstream_balance']) {
+    border-top: 1px solid var(--workspace-rule);
   }
 
   .accounts-admin-page :deep(.admin-record-metric:last-child:nth-child(odd)) {
@@ -3224,39 +3288,47 @@ onUnmounted(() => {
   }
 
   .accounts-admin-page :deep(.admin-record-label) {
-    font-size: 0.625rem;
-    letter-spacing: 0.01em;
+    font-size: 0.75rem;
+    letter-spacing: 0;
   }
 
   .accounts-admin-page :deep(.admin-record-value) {
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     line-height: 1.4;
   }
 
   .accounts-admin-page :deep(.admin-record-details) {
-    margin-inline: 0.875rem;
+    margin: 1rem 1rem 0;
+    border-top: 0;
   }
 
   .accounts-admin-page :deep(.admin-record-details summary) {
-    min-height: 2.625rem;
+    min-height: 2.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
   }
 
   .accounts-admin-page :deep(.admin-record-detail-grid) {
-    gap: 0.375rem;
-    padding: 0.5rem 0 0.875rem;
+    gap: 0;
+    padding: 0 0 0.5rem;
   }
 
   .accounts-admin-page :deep(.admin-record-detail) {
     grid-template-columns: 5.25rem minmax(0, 1fr);
-    min-height: 2.25rem;
+    min-height: 2.5rem;
     align-items: center;
     gap: 0.625rem;
-    padding: 0.375rem 0.5rem;
-    border-radius: 6px;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--workspace-divider);
+    border-radius: 0;
   }
 
   .accounts-admin-page :deep(.admin-record-detail:nth-child(even)) {
-    background: var(--workspace-control);
+    background: transparent;
+  }
+
+  .accounts-admin-page :deep(.admin-record-detail:last-child) {
+    border-bottom: 0;
   }
 
   .accounts-admin-page :deep(.admin-record-detail .admin-record-value) {
@@ -3272,19 +3344,29 @@ onUnmounted(() => {
   }
 
   .accounts-admin-page :deep(.admin-record-actions) {
-    padding: 0.625rem 0.75rem;
-    background: var(--workspace-control);
+    padding: 0;
+    background: transparent;
   }
 
   .accounts-admin-page :deep(.admin-record-actions > div) {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.375rem;
+    gap: 0;
   }
 
   .accounts-admin-page :deep(.admin-record-actions button) {
     min-height: 2.75rem;
     justify-content: center;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .accounts-admin-page :deep(.admin-record-actions button + button) {
+    border-left: 1px solid var(--workspace-divider);
+  }
+
+  .accounts-admin-page :deep(.admin-record-actions .admin-inline-action-danger) {
+    color: #dc2626;
   }
 }
 
@@ -3295,23 +3377,55 @@ onUnmounted(() => {
 }
 
 @media (max-width: 767px) {
+  :global(.admin-console-theme) .accounts-admin-page :deep(.admin-list-toolbar) {
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid var(--workspace-rule);
+    border-radius: 8px;
+    background: var(--workspace-surface);
+    box-shadow: var(--workspace-shadow);
+  }
+
+  .accounts-admin-page :deep(.admin-list-toolbar-main) {
+    gap: 0.625rem;
+  }
+
+  .accounts-admin-page :deep(.admin-list-search) {
+    flex-basis: 100%;
+  }
+
+  .accounts-admin-page :deep(.admin-list-search .input) {
+    min-height: 2.75rem;
+    border-radius: 7px;
+    background: var(--workspace-control);
+  }
+
   .accounts-admin-page :deep(.admin-list-actions) {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-start;
     align-items: center;
-    gap: 0.375rem;
+    gap: 0;
   }
 
   .accounts-admin-page :deep(.admin-list-filter-toggle) {
     position: relative;
     margin-right: 0;
-    flex: 0 0 2.75rem;
-    width: 2.75rem;
-    min-width: 2.75rem;
+    flex: 0 0 2.25rem;
+    width: 2.25rem;
+    min-width: 2.25rem;
     height: 2.75rem;
     padding: 0;
+    border: 0;
+    border-radius: 7px 0 0 7px;
+    background: var(--workspace-control);
     white-space: nowrap;
+  }
+
+  .accounts-admin-page :deep(.admin-list-filter-toggle.is-active) {
+    color: rgb(var(--brand-rgb));
+    background: var(--workspace-surface);
+    box-shadow: inset 0 0 0 1px var(--workspace-rule);
   }
 
   .accounts-admin-page :deep(.admin-list-filter-toggle > span:first-of-type) {
@@ -3332,6 +3446,22 @@ onUnmounted(() => {
     flex: 0 0 auto;
   }
 
+  .accounts-admin-page :deep(.account-refresh-action),
+  .accounts-admin-page :deep(.account-toolbar-action) {
+    width: 2.25rem;
+    min-width: 2.25rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--workspace-control);
+    box-shadow: none;
+  }
+
+  .accounts-admin-page :deep(.account-table-actions > .relative:last-of-type .account-toolbar-action) {
+    border-radius: 0 7px 7px 0;
+  }
+
   .accounts-admin-page :deep(.account-table-actions .account-create-action) {
     width: auto;
     min-height: 2.75rem;
@@ -3341,9 +3471,26 @@ onUnmounted(() => {
     white-space: nowrap;
   }
 
-  .accounts-admin-page :deep(.account-refresh-action) {
-    width: 2.75rem;
+  .accounts-admin-page :deep(.admin-list-filters) {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .accounts-admin-page :deep(.account-table-filters) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .accounts-admin-page :deep(.account-table-filters > :last-child) {
+    grid-column: 1 / -1;
+  }
+
+  .accounts-admin-page :deep(.account-table-filters .select-trigger) {
     min-height: 2.75rem;
+    border-radius: 7px;
+  }
+
+  .accounts-admin-page :deep(.account-bulk-bar) {
+    margin-top: 0.75rem;
   }
 
   .accounts-admin-page :deep(.account-bulk-bar .btn) {
@@ -3379,7 +3526,14 @@ onUnmounted(() => {
   .account-mobile-sort {
     display: flex;
     min-height: 2.75rem;
-    margin-bottom: 0.5rem;
+    margin: 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--workspace-divider);
+  }
+
+  .account-mobile-sort-trigger {
+    min-height: 2.75rem;
+    border-radius: 7px;
   }
 
   .account-toolbar-action {
