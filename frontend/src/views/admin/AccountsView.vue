@@ -3255,33 +3255,59 @@ onUnmounted(() => {
 
 @media (max-width: 767px) {
   .accounts-admin-page :deep(.admin-list-actions) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: center;
     gap: 0.375rem;
   }
 
   .accounts-admin-page :deep(.admin-list-filter-toggle) {
+    position: relative;
     margin-right: 0;
-    min-width: 0;
+    flex: 0 0 2.75rem;
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
     white-space: nowrap;
   }
 
+  .accounts-admin-page :deep(.admin-list-filter-toggle > span:first-of-type) {
+    display: none;
+  }
+
+  .accounts-admin-page :deep(.admin-list-filter-count) {
+    position: absolute;
+    top: -0.25rem;
+    right: -0.25rem;
+  }
+
   .accounts-admin-page :deep(.account-table-actions) {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(2.5rem, 2.75rem)) minmax(4.5rem, 1fr);
-    align-items: stretch;
-    gap: 0.375rem;
+    display: contents;
   }
 
   .accounts-admin-page :deep(.account-table-actions > *) {
-    min-width: 0;
+    flex: 0 0 auto;
   }
 
   .accounts-admin-page :deep(.account-table-actions .account-create-action) {
-    width: 100%;
+    width: auto;
+    min-height: 2.75rem;
+    margin-left: auto;
     justify-content: center;
-    padding-inline: 0.5rem;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .accounts-admin-page :deep(.account-refresh-action) {
+    width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .accounts-admin-page :deep(.account-bulk-bar .btn) {
+    min-height: 2.75rem;
+    white-space: nowrap;
   }
 
   .accounts-admin-page :deep(.admin-record-status) {
@@ -3313,11 +3339,6 @@ onUnmounted(() => {
     display: flex;
     min-height: 2.75rem;
     margin-bottom: 0.5rem;
-    padding: 0.625rem 0.75rem;
-    border: 1px solid var(--workspace-rule);
-    border-radius: 8px;
-    background: linear-gradient(125deg, var(--workspace-highlight), transparent 68%), var(--workspace-control);
-    box-shadow: var(--workspace-shadow);
   }
 
   .account-toolbar-action {
@@ -3351,19 +3372,4 @@ onUnmounted(() => {
   .account-tools-menu-item { transition: none; }
 }
 
-@media (max-width: 359px) {
-  .accounts-admin-page :deep(.admin-list-filter-toggle) {
-    padding-inline: 0.5rem;
-  }
-
-  .accounts-admin-page :deep(.account-table-actions) {
-    grid-template-columns: repeat(3, minmax(2.25rem, 2.5rem)) minmax(4.25rem, 1fr);
-  }
-
-  .accounts-admin-page :deep(.account-toolbar-action),
-  .accounts-admin-page :deep(.account-refresh-action),
-  .accounts-admin-page :deep(.account-create-action) {
-    min-height: 2.5rem;
-  }
-}
 </style>
