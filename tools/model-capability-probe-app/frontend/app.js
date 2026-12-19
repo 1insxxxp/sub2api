@@ -91,16 +91,41 @@ function restoreConnection() {
   saveConnection();
 }
 let proxyConfiguration;
+async function loadProxyConfiguration() {
+  if (!proxyConfiguration) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    proxyConfiguration = (async () => {
+      try {
+        const response = await fetch('/api/config', { cache: 'no-store', signal: controller.signal });
+        if (!response.ok) throw new Error('Configuration request failed');
+        const configuration = await response.json();
+        if (!Array.isArray(configuration?.proxyHosts) || configuration.proxyHosts.some(host => typeof host !== 'string')) throw new Error('Invalid proxy configuration');
+        return configuration;
+      } catch (_) {
+        throw new ProbeError('network', '无法读取探针服务配置。请确认当前页面地址对应的探针后端正在运行，再重试。此结果无法判断模型能力。');
+      } finally { clearTimeout(timer); }
+    })().catch(error => { proxyConfiguration = undefined; throw error; });
+  }
+  return proxyConfiguration;
+}
 async function probeFetch(url, options = {}) {
-  proxyConfiguration ||= fetch('/api/config', { cache: 'no-store' }).then(response => response.ok ? response.json() : { proxyHosts: [] }).catch(() => ({ proxyHosts: [] }));
-  const configuration = await proxyConfiguration;
-  const proxyHosts = Array.isArray(configuration?.proxyHosts) ? configuration.proxyHosts : [];
+  options.signal?.throwIfAborted();
+  const configuration = await loadProxyConfiguration();
+  options.signal?.throwIfAborted();
+  const proxyHosts = configuration.proxyHosts;
   const target = new URL(url);
   if (!proxyHosts.includes('*') && !proxyHosts.includes(target.hostname.toLowerCase())) return fetch(url, options);
   const headers = new Headers(options.headers || {});
   headers.set('x-probe-target', target.href);
   headers.set('x-probe-method', options.method || 'GET');
-  return fetch('/api/proxy', { method: 'POST', headers, body: options.body, signal: options.signal, credentials: 'omit', redirect: 'error' });
+  try {
+    return await fetch('/api/proxy', { method: 'POST', headers, body: options.body, signal: options.signal, credentials: 'omit', redirect: 'error' });
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    proxyConfiguration = undefined;
+    throw new ProbeError('network', '连接探针后端失败。请确认当前页面地址对应的服务仍在运行，再重试。此结果无法判断模型能力。');
+  }
 }
 function forgetSavedKey() {
   if (busy()) return;
@@ -514,9 +539,11 @@ function mediaPrompt(kind) {
 }
 function protocolCandidates(context) {
   if (context.protocolMode !== 'auto') return [context.protocolMode];
-  return context.sources.includes('gemini') || /gemini/i.test(context.model) ? ['gemini', 'openai'] : ['openai', 'gemini'];
+  if (context.sources.includes('gemini')) return ['gemini', 'openai'];
+  if (context.sources.includes('openai')) return ['openai', 'gemini'];
+  return /gemini/i.test(context.model) ? ['gemini', 'openai'] : ['openai', 'gemini'];
 }
-function nativePath(context) { return '/v1beta/models/' + encodeURIComponent(context.nativeId).replace(/%2F/gi, '/') + ':generateContent'; }
+function nativePath(context) { return '/v1beta/models/' + encodeURIComponent(context.nativeId) + ':generateContent'; }
 async function runMedia(run, protocol, kind, sample) {
   if (protocol === 'openai' && kind === 'audio' && /whisper|transcri|speech-to-text|\bstt\b/i.test(run.context.model)) {
     const form = new FormData(); form.append('model', run.context.openaiId); form.append('response_format', 'json'); form.append('file', new Blob([sample.bytes], { type: 'audio/wav' }), 'random-code.wav');
