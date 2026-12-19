@@ -82,6 +82,53 @@ func TestSettingHandler_GetPublicSettings_ExposesForceEmailOnThirdPartySignup(t 
 	require.True(t, resp.Data.ForceEmailOnThirdPartySignup)
 }
 
+func TestSettingHandler_GetPublicSettings_ExposesQQNumericRegistrationPolicy(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	for _, tc := range []struct {
+		name    string
+		value   string
+		enabled bool
+	}{
+		{name: "enabled", value: "true", enabled: true},
+		{name: "disabled", value: "false"},
+		{name: "unset"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &settingHandlerPublicRepoStub{values: map[string]string{
+				service.SettingKeyRegistrationEmailSuffixWhitelist: `["@qq.com"]`,
+			}}
+			if tc.value != "" {
+				repo.values[service.SettingKeyRegistrationQQNumericOnly] = tc.value
+			}
+			svc := service.NewSettingService(repo, &config.Config{})
+			h := NewSettingHandler(svc, "test-version")
+
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/settings/public", nil)
+			h.GetPublicSettings(c)
+
+			require.Equal(t, http.StatusOK, recorder.Code)
+			var resp struct {
+				Data struct {
+					RegistrationQQNumericOnly        *bool    `json:"registration_qq_numeric_only"`
+					RegistrationEmailSuffixWhitelist []string `json:"registration_email_suffix_whitelist"`
+				} `json:"data"`
+			}
+			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &resp))
+			require.NotNil(t, resp.Data.RegistrationQQNumericOnly)
+			require.Equal(t, tc.enabled, *resp.Data.RegistrationQQNumericOnly)
+			require.Equal(t, []string{"@qq.com"}, resp.Data.RegistrationEmailSuffixWhitelist)
+
+			injected, err := svc.GetPublicSettingsForInjection(context.Background())
+			require.NoError(t, err)
+			payload := injected.(*service.PublicSettingsInjectionPayload)
+			require.Equal(t, payload.RegistrationQQNumericOnly, *resp.Data.RegistrationQQNumericOnly)
+		})
+	}
+}
+
 func TestSettingHandler_GetPublicSettings_ExposesImageStudioEnabled(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
