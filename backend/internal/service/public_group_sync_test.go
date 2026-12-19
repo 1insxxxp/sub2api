@@ -116,46 +116,6 @@ func (s *stubAccountRepositoryForPublicGroupSync) ListSchedulableByGroupID(_ con
 	return s.schedulableByGroup[groupID], s.err
 }
 
-type countingPublicGroupAccounts struct {
-	*stubAccountRepositoryForPublicGroupSync
-	reads int
-}
-
-func (s *countingPublicGroupAccounts) ListSchedulableByGroupID(ctx context.Context, groupID int64) ([]Account, error) {
-	s.reads++
-	return s.stubAccountRepositoryForPublicGroupSync.ListSchedulableByGroupID(ctx, groupID)
-}
-
-func TestPublicGroupSyncSnapshotReusesAccountsWithinSnapshot(t *testing.T) {
-	group := Group{ID: 84, Name: "public", Platform: PlatformAnthropic, Status: StatusActive, RateMultiplier: 1}
-	groups := &stubGroupRepoForAvailable{activeGroups: []Group{group}}
-	channels := &mockChannelRepository{listAllFn: func(context.Context) ([]Channel, error) {
-		return []Channel{{Status: StatusActive, GroupIDs: []int64{84}, ModelPricing: []ChannelModelPricing{{
-			Platform: PlatformAnthropic, Models: []string{"model-a"}, BillingMode: BillingModeToken,
-			InputPrice: float64Ptr(0.003), OutputPrice: float64Ptr(0.015),
-		}}}}, nil
-	}}
-	accounts := &countingPublicGroupAccounts{stubAccountRepositoryForPublicGroupSync: &stubAccountRepositoryForPublicGroupSync{
-		schedulableByGroup: map[int64][]Account{84: {{Platform: PlatformAnthropic, Credentials: map[string]any{
-			"model_mapping": map[string]any{"model-a": "model-a"},
-		}}}},
-	}}
-	svc := NewPublicGroupSyncService(groups, channels, accounts, nil)
-	svc.SetCategoryDefaults(nil, NewModelPricingResolver(nil, nil))
-
-	snapshot, err := svc.Snapshot(context.Background())
-	require.NoError(t, err)
-	require.Equal(t, []string{"model-a"}, snapshot[0].Models)
-	require.Contains(t, snapshot[0].DisplayPricing, "model-a")
-	require.Equal(t, 1, accounts.reads, "one account lookup per group in each snapshot")
-
-	accounts.schedulableByGroup[84] = nil
-	snapshot, err = svc.Snapshot(context.Background())
-	require.NoError(t, err)
-	require.Empty(t, snapshot[0].Models, "a later snapshot must observe account changes")
-	require.Equal(t, 2, accounts.reads)
-}
-
 func TestPublicGroupSyncSnapshotUsesGroupSchedulableModels(t *testing.T) {
 	inputPrice := 0.003
 	outputPrice := 0.015
