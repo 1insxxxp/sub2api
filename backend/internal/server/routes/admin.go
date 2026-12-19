@@ -583,6 +583,7 @@ func registerGroupRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		groups.GET("/:id/model-allowlist-candidates", h.Admin.Group.GetGroupModelAllowlistCandidates)
 		if h.Gateway != nil {
 			groups.GET("/:id/client-models", h.Admin.Group.ClientModels(h.Gateway.Models))
+			groups.POST("/:id/client-models/probe", h.Admin.Group.ProbeClientModel(h.Gateway.ExecuteClientModelProbe))
 		}
 		groups.GET("/:id/account-user-exclusions", h.Admin.Group.ListAccountUserExclusions)
 		groups.POST("/:id/account-user-exclusions", h.Admin.Group.AddAccountUserExclusion)

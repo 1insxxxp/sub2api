@@ -10,7 +10,19 @@ export default {
         noMatches: 'No matching models',
         empty: 'This group returned no models',
         loadFailed: 'Failed to load client-visible models',
-        scope: 'Full group catalog. Calls still require user access, sufficient balance, and available accounts.'
+        scope: 'Full group catalog. Calls still require user access, sufficient balance, and available accounts.',
+        probe: 'Probe',
+        probeAll: 'Probe All',
+        confirmCost: 'Probe the {count} models in the current list? Real upstream requests may incur provider charges.',
+        probeCost: 'Probes may incur provider charges. Customer balances are unchanged. In-flight requests may still incur charges after stopping.',
+        progress: 'Completed {completed} / {total}',
+        successCount: '{count} successful',
+        account: 'Account used',
+        sourceGroup: 'Source group',
+        upstreamModel: 'Upstream model',
+        unnamed: 'Unnamed account',
+        unknownModel: 'Not returned by forwarder',
+        noSource: 'Account source unavailable'
       },
       defaultCacheTTL: {
         label: 'Default cache duration',

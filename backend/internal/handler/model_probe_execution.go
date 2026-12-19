@@ -29,7 +29,9 @@ func (h *GatewayHandler) ExecuteForProbe(ctx context.Context, group *service.Gro
 
 type modelProbeForwardFunc func(*gin.Context, *modelProbeRoute, *service.Account) (*modelProbeForwardResult, error)
 
-func (h *GatewayHandler) executeModelProbe(r *modelProbeRoute, forward modelProbeForwardFunc) (service.ModelProbeExecution, error) {
+func (h *GatewayHandler) executeModelProbe(r *modelProbeRoute, forward modelProbeForwardFunc) (execution service.ModelProbeExecution, err error) {
+	var source *service.ModelProbeSource
+	defer func() { execution.Source = source }()
 	r.sessionHash = "model-probe:" + uuid.NewString()
 	r.ctx = service.WithModelProbeExecution(r.ctx)
 	if !domain.UsesOpenAIGateway(r.platform) {
@@ -97,8 +99,13 @@ func (h *GatewayHandler) executeModelProbe(r *modelProbeRoute, forward modelProb
 				defer release()
 			}
 			defer service.StopModelFirstOutputKeepaliveCommitted(c)
+			source = &service.ModelProbeSource{AccountID: account.ID, AccountName: account.Name,
+				Platform: account.Platform, AccountType: account.Type, GroupID: r.group.ID, GroupName: r.group.Name}
 			return forward(c, r, account)
 		}()
+		if result != nil {
+			source.UpstreamModel = result.UpstreamModel
+		}
 		service.CopyModelFirstOutputRequestState(c, root)
 		if ctx.Err() != nil {
 			return finish()
@@ -237,10 +244,11 @@ type modelProbeResponseWriter struct {
 	body     []byte
 	status   int
 	overflow bool
+	limit    int
 }
 
 func newModelProbeResponseWriter() *modelProbeResponseWriter {
-	return &modelProbeResponseWriter{header: make(http.Header)}
+	return &modelProbeResponseWriter{header: make(http.Header), limit: modelProbeResponseLimit}
 }
 func (w *modelProbeResponseWriter) Header() http.Header { return w.header }
 func (w *modelProbeResponseWriter) WriteHeader(status int) {
@@ -256,7 +264,7 @@ func (w *modelProbeResponseWriter) Write(p []byte) (int, error) {
 	if w.status == 0 {
 		w.status = http.StatusOK
 	}
-	n := min(len(p), modelProbeResponseLimit-len(w.body))
+	n := min(len(p), w.limit-len(w.body))
 	w.body = append(w.body, p[:n]...)
 	w.overflow = w.overflow || n < len(p)
 	return len(p), nil
