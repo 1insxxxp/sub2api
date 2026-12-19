@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '../locales/en'
 import zh from '../locales/zh'
+import { collectPublicAdminReferences } from './publicLocaleKeys'
 
 vi.mock('@/router', () => ({ default: { currentRoute: { value: { name: 'Home', params: {}, meta: {}, path: '/' } } } }))
 vi.mock('@/router/title', () => ({ resolveRouteDocumentTitle: () => 'Passion' }))
@@ -17,6 +18,13 @@ function leaves(messages: Record<string, unknown>, prefix = ''): Array<[string, 
 }
 
 describe('locale loading', () => {
+  const sourceFiles = import.meta.glob('../../**/*.{ts,vue}', {
+    query: '?raw', import: 'default', eager: true,
+  }) as Record<string, string>
+  const publicAdminReferences = collectPublicAdminReferences(Object.fromEntries(
+    Object.entries(sourceFiles).filter(([path]) => !path.includes('/__tests__/') && !/\.(spec|test)\.ts$/.test(path)),
+  ))
+
   beforeEach(() => {
     vi.resetModules()
     localStorage.clear()
@@ -41,6 +49,16 @@ describe('locale loading', () => {
     }
     expect(api.i18n.global.te('admin.accounts.title', locale)).toBe(false)
     expect(document.documentElement.lang).toBe(locale)
+  })
+
+  it.each(['zh', 'en'] as const)('retains shared administrative keys used by public components in %s', async (locale) => {
+    const api = await import('../index')
+    await api.loadLocaleMessages(locale)
+    const available = leaves(api.i18n.global.getLocaleMessage(locale)).map(([key]) => key)
+    expect(publicAdminReferences).toContain('admin.usage.group')
+    expect(publicAdminReferences).toContain('admin.users.roles.')
+    const missing = publicAdminReferences.filter((key) => !available.some((leaf) => leaf === key || leaf.startsWith(key)))
+    expect(missing).toEqual([])
   })
 
   it('loads complete admin translations before navigation and preserves all public values', async () => {

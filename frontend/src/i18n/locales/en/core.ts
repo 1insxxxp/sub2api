@@ -16,18 +16,12 @@ import onsiteSupport from './onsiteSupport'
 import modelProbes from './modelProbes'
 import categoryDefaults from './categoryDefaults'
 import qqModelMonitor from './qqModelMonitor'
+import sharedAdmin from './sharedAdmin'
 
 const { admin: _admin, ...publicFallback } = restored
 
 export default mergeMessages({
-  admin: {
-    users: {
-      today: 'Today',
-      total: 'Last 30d',
-      platformBreakdown: 'Per-platform breakdown',
-      platformOther: 'Other',
-    },
-  },
+  admin: sharedAdmin,
   adminAccessKeys,
   userSupport,
   onsiteSupport,
