@@ -14,32 +14,57 @@ import (
 )
 
 type accountInputEstimateKey struct{}
+type accountInputMaximumEstimateKey struct{}
 
-var ErrInvalidMinimumInput = errors.New("min_input_tokens must be an integer from 0 to 10000000")
+var ErrInvalidMinimumInput = errors.New("input limits must be integers from 0 to 10000000 with minimum no greater than maximum")
 
 func ValidateAccountMinimumInput(extra map[string]any) error {
-	raw, exists := extra["min_input_tokens"]
-	if !exists {
-		return nil
+	var bounds [2]int
+	for i, key := range []string{"min_input_tokens", "max_input_tokens"} {
+		raw, exists := extra[key]
+		if !exists {
+			continue
+		}
+		var v float64
+		switch value := raw.(type) {
+		case float64:
+			v = value
+		case int:
+			v = float64(value)
+		case int64:
+			v = float64(value)
+		default:
+			return ErrInvalidMinimumInput
+		}
+		if v < 0 || v > 10000000 || math.Trunc(v) != v {
+			return ErrInvalidMinimumInput
+		}
+		bounds[i] = int(v)
 	}
-	switch value := raw.(type) {
-	case float64:
-		if value >= 0 && value <= 10000000 && math.Trunc(value) == value {
-			return nil
-		}
-	case int:
-		if value >= 0 && value <= 10000000 {
-			return nil
-		}
-	case int64:
-		if value >= 0 && value <= 10000000 {
-			return nil
-		}
+	if bounds[0] > 0 && bounds[1] > 0 && bounds[0] > bounds[1] {
+		return ErrInvalidMinimumInput
 	}
-	return ErrInvalidMinimumInput
+	return nil
 }
 
-var ErrMinimumInputNoAccount = errors.New("no account satisfies minimum estimated input tokens")
+func validateAccountInputLimitUpdate(existing, updates map[string]any) error {
+	_, hasMin := updates["min_input_tokens"]
+	_, hasMax := updates["max_input_tokens"]
+	if !hasMin && !hasMax {
+		return nil
+	}
+	effective := map[string]any{}
+	for _, key := range []string{"min_input_tokens", "max_input_tokens"} {
+		if value, ok := updates[key]; ok {
+			effective[key] = value
+		} else if value, ok := existing[key]; ok {
+			effective[key] = value
+		}
+	}
+	return ValidateAccountMinimumInput(effective)
+}
+
+var ErrMinimumInputNoAccount = errors.New("no account satisfies estimated input token limits")
 
 // WithAccountInputEstimate installs a request-local estimator. The callback must
 // not retain the request body after the request completes.
@@ -47,11 +72,11 @@ func WithAccountInputEstimate(ctx context.Context, estimate func(string) int) co
 	return context.WithValue(ctx, accountInputEstimateKey{}, estimate)
 }
 
-func accountMinimumInputTokens(account *Account) int {
+func accountInputLimitTokens(account *Account, key string) int {
 	if account == nil {
 		return 0
 	}
-	switch value := account.Extra["min_input_tokens"].(type) {
+	switch value := account.Extra[key].(type) {
 	case float64:
 		if value > 0 && value <= 10000000 && math.Trunc(value) == value {
 			return int(value)
@@ -68,15 +93,38 @@ func accountMinimumInputTokens(account *Account) int {
 	return 0
 }
 
-// AccountMeetsMinimumInput reports whether the request satisfies this account's
-// configured estimated-input threshold.
+// AccountMeetsMinimumInput reports whether the request satisfies the account's
+// configured estimated-input bounds.
 func AccountMeetsMinimumInput(ctx context.Context, account *Account, model string) bool {
-	minimum := accountMinimumInputTokens(account)
-	if minimum == 0 || ctx == nil {
-		return true
+	return accountInputLimitReason(ctx, account, model) == ""
+}
+
+// AccountInputLimitReason identifies which configured bound a request exceeds.
+func AccountInputLimitReason(ctx context.Context, account *Account, model string) string {
+	return accountInputLimitReason(ctx, account, model)
+}
+
+func accountInputLimitReason(ctx context.Context, account *Account, model string) string {
+	minimum := accountInputLimitTokens(account, "min_input_tokens")
+	maximum := accountInputLimitTokens(account, "max_input_tokens")
+	if (minimum == 0 && maximum == 0) || ctx == nil {
+		return ""
 	}
 	estimate, ok := ctx.Value(accountInputEstimateKey{}).(func(string) int)
-	return !ok || estimate(model) >= minimum
+	if !ok {
+		return ""
+	}
+	count := estimate(model)
+	if minimum > 0 && count < minimum {
+		return "minimum_input_tokens"
+	}
+	if maxEstimate, ok := ctx.Value(accountInputMaximumEstimateKey{}).(func(string) int); ok {
+		count = maxEstimate(model)
+	}
+	if maximum > 0 && count > maximum {
+		return "maximum_input_tokens"
+	}
+	return ""
 }
 
 func selectWithMinimumInput(ctx context.Context, model string, excluded map[int64]struct{}, selectAccount func(map[int64]struct{}) (*AccountSelectionResult, error)) (*AccountSelectionResult, error) {

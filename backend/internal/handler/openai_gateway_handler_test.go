@@ -2245,6 +2245,7 @@ type openAIResponsesWSUsageLogCase struct {
 	// accountRateMultiplier 覆盖账号倍率（利润门测试用）。
 	accountRateMultiplier *float64
 	accountMinimumInput   int
+	accountMaximumInput   int
 	// firstFrameCloseExpected：首帧即被拒（连接被 1008 关闭），不期待任何响应帧。
 	firstFrameCloseExpected bool
 	// secondTurnCloseExpected：第二个 turn 被拒（连接被 1008 关闭）。
@@ -3349,6 +3350,9 @@ func runOpenAIResponsesWebSocketUsageLogCase(t *testing.T, tc openAIResponsesWSU
 	}
 	if tc.accountMinimumInput > 0 {
 		account.Extra["min_input_tokens"] = tc.accountMinimumInput
+	}
+	if tc.accountMaximumInput > 0 {
+		account.Extra["max_input_tokens"] = tc.accountMaximumInput
 	}
 	if tc.accountPlatform != "" {
 		account.Platform = tc.accountPlatform
