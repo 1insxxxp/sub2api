@@ -2307,6 +2307,51 @@ func (r *accountRepository) ListSchedulableByGroupIDs(ctx context.Context, group
 	return out, nil
 }
 
+// ListPublicGroupSyncAccounts returns the same fully hydrated accounts as the
+// individual group lookup, while loading their associations only once.
+func (r *accountRepository) ListPublicGroupSyncAccounts(ctx context.Context, groupIDs []int64) ([]service.SystemCustomGroupSchedulableAccount, error) {
+	groupIDs = uniquePositiveInt64s(groupIDs)
+	if len(groupIDs) == 0 {
+		return []service.SystemCustomGroupSchedulableAccount{}, nil
+	}
+	now := time.Now()
+	rows, err := r.client.AccountGroup.Query().
+		Where(dbaccountgroup.GroupIDIn(groupIDs...), dbaccountgroup.HasAccountWith(
+			dbaccount.DeletedAtIsNil(), dbaccount.StatusEQ(service.StatusActive), dbaccount.SchedulableEQ(true),
+			tempUnschedulablePredicate(), notExpiredPredicate(now),
+			dbaccount.Or(dbaccount.OverloadUntilIsNil(), dbaccount.OverloadUntilLTE(now)),
+			dbaccount.Or(dbaccount.RateLimitResetAtIsNil(), dbaccount.RateLimitResetAtLTE(now)),
+		)).
+		Order(dbent.Asc(dbaccountgroup.FieldGroupID), dbaccountgroup.ByPriority(), dbaccountgroup.ByAccountField(dbaccount.FieldPriority)).
+		WithAccount().All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entities := make([]*dbent.Account, 0, len(rows))
+	seen := make(map[int64]bool, len(rows))
+	for _, row := range rows {
+		if row.Edges.Account != nil && !seen[row.AccountID] {
+			seen[row.AccountID] = true
+			entities = append(entities, row.Edges.Account)
+		}
+	}
+	accounts, err := r.accountsToService(ctx, entities)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]service.Account, len(accounts))
+	for _, account := range accounts {
+		byID[account.ID] = account
+	}
+	out := make([]service.SystemCustomGroupSchedulableAccount, 0, len(rows))
+	for _, row := range rows {
+		if account, ok := byID[row.AccountID]; ok {
+			out = append(out, service.SystemCustomGroupSchedulableAccount{GroupID: row.GroupID, Account: account})
+		}
+	}
+	return out, nil
+}
+
 func (r *accountRepository) ListSchedulableCapacityByGroupIDs(ctx context.Context, groupIDs []int64) ([]service.GroupAccountCapacityRow, error) {
 	groupIDs = uniquePositiveInt64s(groupIDs)
 	if len(groupIDs) == 0 {

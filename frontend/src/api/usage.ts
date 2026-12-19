@@ -279,6 +279,17 @@ export async function getDashboardStats(): Promise<UserDashboardStats> {
   return data
 }
 
+export async function getDashboardRecent(params: { start_date: string; end_date: string }): Promise<{ items: UsageLog[] }> {
+  try {
+    const { data } = await apiClient.get<{ items: UsageLog[] }>('/usage/dashboard/recent', { params })
+    return data
+  } catch (error: unknown) {
+    if (typeof error !== 'object' || error === null || !('status' in error) || error.status !== 404) throw error
+    const result = await query({ ...params, page: 1, page_size: 5 })
+    return { items: result.items }
+  }
+}
+
 /**
  * Get user usage trend data
  * @param params - Query parameters for filtering
@@ -430,6 +441,7 @@ export const usageAPI = {
   getById,
   // Dashboard
   getDashboardStats,
+  getDashboardRecent,
   getDashboardTrend,
   getDashboardModels,
   getDashboardActivity,

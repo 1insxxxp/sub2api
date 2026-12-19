@@ -16,6 +16,10 @@ type PublicGroupSyncService struct {
 	pricingResolver  *ModelPricingResolver
 }
 
+type publicGroupSyncBatchAccounts interface {
+	ListPublicGroupSyncAccounts(context.Context, []int64) ([]SystemCustomGroupSchedulableAccount, error)
+}
+
 func (s *PublicGroupSyncService) SetCategoryDefaults(defaults *CategoryDefaultGroupService, resolver *ModelPricingResolver) {
 	s.categoryDefaults = defaults
 	s.pricingResolver = resolver
@@ -50,6 +54,25 @@ func (s *PublicGroupSyncService) Snapshot(ctx context.Context) ([]PublicGroupSyn
 		}
 	}
 	channelCatalog := populateChannelCache(activeChannels, groupPlatforms)
+	var accountsByGroup map[int64][]Account
+	if batch, ok := s.accounts.(publicGroupSyncBatchAccounts); ok {
+		ids := make([]int64, 0, len(groups))
+		for _, g := range groups {
+			if !g.IsExclusive && !g.IsCategoryDefault {
+				ids = append(ids, g.ID)
+			}
+		}
+		if len(ids) > 0 {
+			rows, err := batch.ListPublicGroupSyncAccounts(ctx, ids)
+			if err != nil {
+				return nil, err
+			}
+			accountsByGroup = make(map[int64][]Account, len(ids))
+			for _, row := range rows {
+				accountsByGroup[row.GroupID] = append(accountsByGroup[row.GroupID], row.Account)
+			}
+		}
+	}
 	out := make([]PublicGroupSyncRequest, 0, len(groups))
 	for _, g := range groups {
 		if g.IsExclusive {
@@ -67,7 +90,9 @@ func (s *PublicGroupSyncService) Snapshot(ctx context.Context) ([]PublicGroupSyn
 		// the group's schedulable account mappings to avoid publishing pricing
 		// aliases that the group cannot actually route.
 		var schedulableAccounts []Account
-		if s.accounts != nil {
+		if accountsByGroup != nil {
+			schedulableAccounts = accountsByGroup[g.ID]
+		} else if s.accounts != nil {
 			schedulableAccounts, err = s.accounts.ListSchedulableByGroupID(ctx, g.ID)
 			if err != nil {
 				return nil, err

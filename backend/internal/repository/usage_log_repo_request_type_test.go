@@ -16,6 +16,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestRecentHistorySkipsCountAndKeepsPending(t *testing.T) {
+	db, mock := newSQLMock(t)
+	repo := &usageLogRepository{sql: db}
+	mock.ExpectQuery(`(?s)SELECT .* UNION ALL .*usage_pending_records`).
+		WithArgs(int64(42), 6, 0).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	_, _, err := repo.ListWithFilters(context.Background(), pagination.PaginationParams{Page: 1, PageSize: 5, SortBy: "created_at", SortOrder: "desc"}, usagestats.UsageLogFilters{UserID: 42, IncludePending: true, RecentOnly: true})
+	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestUsageLogRepositoryCreateSyncRequestTypeAndLegacyFields(t *testing.T) {
 	db, mock := newSQLMock(t)
 	repo := &usageLogRepository{sql: db}

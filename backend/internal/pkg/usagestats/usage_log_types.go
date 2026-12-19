@@ -334,6 +334,8 @@ type UsageLogFilters struct {
 	EndTime               *time.Time
 	// ExactTotal requests exact COUNT(*) for pagination. Default false for fast large-table paging.
 	ExactTotal bool
+	// RecentOnly skips the total for the bounded dashboard history query.
+	RecentOnly bool
 	// IncludePending is only used by request-history reads, never by statistics.
 	IncludePending bool
 }

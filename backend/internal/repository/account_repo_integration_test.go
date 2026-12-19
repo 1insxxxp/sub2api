@@ -781,6 +781,30 @@ func (s *AccountRepoSuite) TestListSchedulableByGroupID_TimeBoundaries_And_Statu
 	s.Require().Len(sched2, 2, "expected 2 schedulable accounts after ClearRateLimit")
 }
 
+func (s *AccountRepoSuite) TestPublicGroupSyncBatchMatchesIndividualAccounts() {
+	g1 := mustCreateGroup(s.T(), s.client, &service.Group{Name: "batch-g1"})
+	g2 := mustCreateGroup(s.T(), s.client, &service.Group{Name: "batch-g2"})
+	a := mustCreateAccount(s.T(), s.client, &service.Account{Name: "batch-a", Schedulable: true, Credentials: map[string]any{"model_mapping": map[string]any{"model-a": "target-a"}}})
+	b := mustCreateAccount(s.T(), s.client, &service.Account{Name: "batch-b", Schedulable: true})
+	future := time.Now().Add(time.Hour)
+	blocked := mustCreateAccount(s.T(), s.client, &service.Account{Name: "batch-blocked", Schedulable: true, OverloadUntil: &future})
+	mustBindAccountToGroup(s.T(), s.client, a.ID, g1.ID, 2)
+	mustBindAccountToGroup(s.T(), s.client, b.ID, g1.ID, 1)
+	mustBindAccountToGroup(s.T(), s.client, a.ID, g2.ID, 1)
+	mustBindAccountToGroup(s.T(), s.client, blocked.ID, g2.ID, 2)
+	batch, err := s.repo.ListPublicGroupSyncAccounts(s.ctx, []int64{g1.ID, g2.ID})
+	s.Require().NoError(err)
+	byGroup := map[int64][]service.Account{}
+	for _, row := range batch {
+		byGroup[row.GroupID] = append(byGroup[row.GroupID], row.Account)
+	}
+	for _, id := range []int64{g1.ID, g2.ID} {
+		individual, err := s.repo.ListSchedulableByGroupID(s.ctx, id)
+		s.Require().NoError(err)
+		s.Require().Equal(individual, byGroup[id])
+	}
+}
+
 func (s *AccountRepoSuite) TestListSchedulableByPlatform() {
 	mustCreateAccount(s.T(), s.client, &service.Account{Name: "a1", Platform: service.PlatformAnthropic, Schedulable: true})
 	mustCreateAccount(s.T(), s.client, &service.Account{Name: "a2", Platform: service.PlatformOpenAI, Schedulable: true})

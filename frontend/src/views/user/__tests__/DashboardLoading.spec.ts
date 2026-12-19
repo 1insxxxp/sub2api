@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
 
-const { refreshUser, getDashboardStats, query } = vi.hoisted(() => ({
+const { refreshUser, getDashboardStats, getDashboardRecent } = vi.hoisted(() => ({
   refreshUser: vi.fn(),
   getDashboardStats: vi.fn(),
-  query: vi.fn(),
+  getDashboardRecent: vi.fn(),
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -13,7 +13,7 @@ vi.mock('@/stores/auth', () => ({
 vi.mock('@/api/usage', () => ({
   usageAPI: {
     getDashboardStats,
-    query,
+    getDashboardRecent,
     getDashboardTrend: vi.fn().mockResolvedValue({ trend: [] }),
     getDashboardModels: vi.fn().mockResolvedValue({ models: [] }),
     getDashboardActivity: vi.fn().mockResolvedValue({ days: [] }),
@@ -29,7 +29,7 @@ describe('user dashboard loading', () => {
   beforeEach(() => {
     refreshUser.mockReset().mockResolvedValue({})
     getDashboardStats.mockReset().mockResolvedValue({ total_requests: 1 })
-    query.mockReset().mockResolvedValue({ items: [] })
+    getDashboardRecent.mockReset().mockResolvedValue({ items: [] })
   })
 
   it('starts profile and statistics requests together and loads only five recent records', async () => {
@@ -39,8 +39,8 @@ describe('user dashboard loading', () => {
 
     expect(refreshUser).toHaveBeenCalledOnce()
     expect(getDashboardStats).toHaveBeenCalledOnce()
-    expect(query).toHaveBeenCalledWith(expect.objectContaining({
-      page: 1, page_size: 5, start_date: expect.any(String), end_date: expect.any(String),
+    expect(getDashboardRecent).toHaveBeenCalledWith(expect.objectContaining({
+      start_date: expect.any(String), end_date: expect.any(String),
     }))
     expect(wrapper.findComponent({ name: 'UserDashboardStats' }).exists()).toBe(false)
 

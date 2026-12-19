@@ -121,6 +121,57 @@ type countingPublicGroupAccounts struct {
 	reads int
 }
 
+type batchPublicGroupAccounts struct {
+	*countingPublicGroupAccounts
+	batchReads int
+	err        error
+}
+
+func (s *batchPublicGroupAccounts) ListPublicGroupSyncAccounts(_ context.Context, ids []int64) ([]SystemCustomGroupSchedulableAccount, error) {
+	s.batchReads++
+	if s.err != nil {
+		return nil, s.err
+	}
+	var out []SystemCustomGroupSchedulableAccount
+	for _, id := range ids {
+		for _, account := range s.schedulableByGroup[id] {
+			out = append(out, SystemCustomGroupSchedulableAccount{GroupID: id, Account: account})
+		}
+	}
+	return out, nil
+}
+
+func TestPublicGroupSyncBatchMatchesIndividualQueries(t *testing.T) {
+	groups := &stubGroupRepoForAvailable{activeGroups: []Group{
+		{ID: 10, Name: "one", Platform: PlatformAnthropic, Status: StatusActive, RateMultiplier: 1},
+		{ID: 11, Name: "two", Platform: PlatformAnthropic, Status: StatusActive, RateMultiplier: 1},
+	}}
+	channels := &mockChannelRepository{listAllFn: func(context.Context) ([]Channel, error) { return nil, nil }}
+	base := &stubAccountRepositoryForPublicGroupSync{schedulableByGroup: map[int64][]Account{
+		10: {{ID: 1, Platform: PlatformAnthropic, Credentials: map[string]any{"model_mapping": map[string]any{"model-a": "model-a"}}}},
+		11: {{ID: 1, Platform: PlatformAnthropic, Credentials: map[string]any{"model_mapping": map[string]any{"model-a": "model-a"}}}, {ID: 2, Platform: PlatformAnthropic, Credentials: map[string]any{"model_mapping": map[string]any{"model-b": "model-b"}}}},
+	}}
+	single := NewPublicGroupSyncService(groups, channels, base, nil)
+	batch := &batchPublicGroupAccounts{countingPublicGroupAccounts: &countingPublicGroupAccounts{stubAccountRepositoryForPublicGroupSync: base}}
+	svc := NewPublicGroupSyncService(groups, channels, batch, nil)
+	want, err := single.Snapshot(context.Background())
+	require.NoError(t, err)
+	got, err := svc.Snapshot(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, want, got)
+	require.Equal(t, 1, batch.batchReads)
+	require.Zero(t, batch.reads)
+	base.schedulableByGroup[11] = nil
+	want, err = single.Snapshot(context.Background())
+	require.NoError(t, err)
+	got, err = svc.Snapshot(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, want, got)
+	batch.err = errors.New("batch failed")
+	_, err = svc.Snapshot(context.Background())
+	require.ErrorContains(t, err, "batch failed")
+}
+
 func (s *countingPublicGroupAccounts) ListSchedulableByGroupID(ctx context.Context, groupID int64) ([]Account, error) {
 	s.reads++
 	return s.stubAccountRepositoryForPublicGroupSync.ListSchedulableByGroupID(ctx, groupID)

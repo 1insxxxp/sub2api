@@ -183,6 +183,12 @@ func TestPendingUsageHistoryPaginationFiltersAndLateSettlement(t *testing.T) {
 	require.Len(t, logs, 2)
 	require.Equal(t, firstID, logs[0].ID)
 	require.Equal(t, second.ID, logs[1].ID)
+	fastFilter := filter
+	fastFilter.ExactTotal = false
+	fastFilter.RecentOnly = true
+	fastLogs, _, err := repo.ListWithFilters(ctx, params, fastFilter)
+	require.NoError(t, err)
+	require.Equal(t, logs, fastLogs, "recent history preserves settled/pending ordering and fields")
 	require.Equal(t, service.UsageBillingStatusPendingReview, logs[0].BillingStatus)
 	require.Equal(t, service.UsageTokenSourceUnreported, logs[0].InputTokensSource)
 	require.Zero(t, logs[0].InputTokens)

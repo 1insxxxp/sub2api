@@ -306,6 +306,22 @@ func (h *UsageHandler) List(c *gin.Context) {
 	response.Paginated(c, h.userUsageLogs(c, records), result.Total, page, pageSize)
 }
 
+// DashboardRecent returns the latest history items without calculating a total.
+func (h *UsageHandler) DashboardRecent(c *gin.Context) {
+	parsed, ok := h.parseUserUsageFilters(c, true)
+	if !ok {
+		return
+	}
+	parsed.Filters.RecentOnly = true
+	params := pagination.PaginationParams{Page: 1, PageSize: 5, SortBy: "created_at", SortOrder: "desc"}
+	records, _, err := h.usageService.ListWithFilters(c.Request.Context(), params, parsed.Filters)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"items": h.userUsageLogs(c, records)})
+}
+
 // ListErrors handles listing the current user's failed requests (redacted).
 // GET /api/v1/usage/errors
 func (h *UsageHandler) ListErrors(c *gin.Context) {

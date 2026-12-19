@@ -57,3 +57,20 @@ func TestNormalUsageListIncludesPendingWithForcedOwner(t *testing.T) {
 	require.NotEqualValues(t, 9999, repo.listFilters.UserID)
 	require.Positive(t, repo.listFilters.UserID)
 }
+
+func TestDashboardRecentUsageLimitsAndProtectsOwnership(t *testing.T) {
+	repo := &userUsageRepoCapture{}
+	router := newUserUsageRequestTypeTestRouter(repo)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/usage/dashboard/recent?user_id=9999&page_size=100&start_date=2026-01-01&end_date=2026-01-07", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.EqualValues(t, 42, repo.listFilters.UserID)
+	require.True(t, repo.listFilters.IncludePending)
+	require.Equal(t, 1, repo.listParams.Page)
+	require.Equal(t, 5, repo.listParams.PageSize)
+	require.Equal(t, "created_at", repo.listParams.SortBy)
+	require.Equal(t, "desc", repo.listParams.SortOrder)
+	require.NotNil(t, repo.listFilters.StartTime)
+	require.NotNil(t, repo.listFilters.EndTime)
+	require.NotContains(t, rec.Body.String(), `"total"`)
+}
