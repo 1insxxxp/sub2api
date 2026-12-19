@@ -7542,100 +7542,6 @@
               </div>
               <Toggle v-model="form.available_channels_enabled" />
             </div>
-            <div class="grid gap-4 md:grid-cols-2">
-              <div>
-                <label
-                  for="available-channels-price-cny-multiplier-min"
-                  class="input-label"
-                >
-                  {{ t('admin.settings.features.availableChannels.priceCnyMultiplier') }}
-                </label>
-                <input
-                  id="available-channels-price-cny-multiplier-min"
-                  data-test="available-channels-price-cny-multiplier-min"
-                  aria-describedby="available-channels-price-cny-multiplier-min-hint"
-                  :value="form.available_channels_price_cny_multiplier"
-                  @input="
-                    form.available_channels_price_cny_multiplier =
-                      parseFloat(($event.target as HTMLInputElement).value)
-                  "
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  class="input"
-                  placeholder="0.16"
-                />
-                <p
-                  id="available-channels-price-cny-multiplier-min-hint"
-                  class="mt-1 text-xs text-gray-500 dark:text-gray-400"
-                >
-                  {{ t('admin.settings.features.availableChannels.priceCnyMultiplierHint') }}
-                </p>
-                <p
-                  v-if="availableChannelsPricePreviewValue"
-                  data-test="available-channels-price-preview"
-                  class="mt-1 text-xs font-medium text-primary-600 dark:text-primary-400"
-                >
-                  {{
-                    t('admin.settings.features.availableChannels.priceCnyPreview', {
-                      value: availableChannelsPricePreviewValue,
-                    })
-                  }}
-                </p>
-              </div>
-              <div>
-                <label
-                  for="available-channels-price-cny-multiplier-max"
-                  class="input-label"
-                >
-                  {{ t('admin.settings.features.availableChannels.priceCnyMultiplierMax') }}
-                </label>
-                <input
-                  id="available-channels-price-cny-multiplier-max"
-                  data-test="available-channels-price-cny-multiplier-max"
-                  aria-describedby="available-channels-price-cny-multiplier-max-hint"
-                  :value="form.available_channels_price_cny_multiplier_max"
-                  @input="handleAvailableChannelsPriceMultiplierMaxInput"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  class="input"
-                  placeholder="0.20"
-                />
-                <p
-                  id="available-channels-price-cny-multiplier-max-hint"
-                  class="mt-1 text-xs text-gray-500 dark:text-gray-400"
-                >
-                  {{ t('admin.settings.features.availableChannels.priceCnyMultiplierMaxHint') }}
-                </p>
-              </div>
-            </div>
-            <div>
-              <label
-                for="available-channels-official-usd-to-cny-rate"
-                class="input-label"
-              >
-                {{ t('admin.settings.features.availableChannels.officialUsdToCnyRate') }}
-              </label>
-              <input
-                id="available-channels-official-usd-to-cny-rate"
-                data-test="available-channels-official-usd-to-cny-rate"
-                aria-describedby="available-channels-official-usd-to-cny-rate-hint"
-                :value="form.available_channels_official_usd_to_cny_rate"
-                @input="handleAvailableChannelsOfficialUSDToCNYRateInput"
-                type="number"
-                step="0.01"
-                min="0"
-                class="input"
-                placeholder="7"
-              />
-              <p
-                id="available-channels-official-usd-to-cny-rate-hint"
-                class="mt-1 text-xs text-gray-500 dark:text-gray-400"
-              >
-                {{ t('admin.settings.features.availableChannels.officialUsdToCnyRateHint') }}
-              </p>
-            </div>
           </div>
         </div>
 
@@ -10452,6 +10358,9 @@ type SettingsForm = Omit<
   | "wechat_connect_mp_enabled"
   | "wechat_connect_mobile_enabled"
   | "openai_oauth_scheduling_rate_multiplier"
+  | "available_channels_price_cny_multiplier"
+  | "available_channels_price_cny_multiplier_max"
+  | "available_channels_official_usd_to_cny_rate"
 > & {
   /** Form always binds a concrete boolean (SystemSettings marks this optional). */
   channel_monitor_hide_throughput: boolean;
@@ -10813,9 +10722,6 @@ const form = reactive<SettingsForm>({
   channel_monitor_hide_user_ranking: false,
   // Available Channels feature switch
   available_channels_enabled: false,
-  available_channels_price_cny_multiplier: 0,
-  available_channels_price_cny_multiplier_max: 0.2,
-  available_channels_official_usd_to_cny_rate: 7,
   // Subscription feature switch (user sidebar "My Subscriptions" entry)
   subscription_enabled: true,
   // Model Plaza feature switches + description
@@ -10831,45 +10737,6 @@ const form = reactive<SettingsForm>({
   // Allow user view error requests
   allow_user_view_error_requests: false,
 });
-
-const availableChannelsPriceMultiplierMaxLoaded = ref(false);
-const availableChannelsPriceMultiplierMaxDirty = ref(false);
-const availableChannelsOfficialUSDToCNYRateLoaded = ref(false);
-const availableChannelsOfficialUSDToCNYRateDirty = ref(false);
-
-const availableChannelsPricePreviewValue = computed(() => {
-  const minMultiplier = Number(form.available_channels_price_cny_multiplier);
-  if (!Number.isFinite(minMultiplier) || minMultiplier <= 0) return "";
-
-  const parsedMax = Number(form.available_channels_price_cny_multiplier_max);
-  const maxMultiplier = Math.max(
-    minMultiplier,
-    Number.isFinite(parsedMax) && parsedMax >= 0 ? parsedMax : 0.2,
-  );
-  const minPrice = 10 * minMultiplier;
-  const calculatedMaxPrice = 10 * maxMultiplier;
-  if (!Number.isFinite(minPrice)) return "";
-  const maxPrice = Number.isFinite(calculatedMaxPrice)
-    ? calculatedMaxPrice
-    : minPrice;
-  const minText = minPrice.toFixed(2);
-  const maxText = maxPrice.toFixed(2);
-  return minText === maxText ? minText : `${minText}–¥${maxText}`;
-});
-
-function handleAvailableChannelsPriceMultiplierMaxInput(event: Event): void {
-  form.available_channels_price_cny_multiplier_max = parseFloat(
-    (event.target as HTMLInputElement).value,
-  );
-  availableChannelsPriceMultiplierMaxDirty.value = true;
-}
-
-function handleAvailableChannelsOfficialUSDToCNYRateInput(event: Event): void {
-  form.available_channels_official_usd_to_cny_rate = parseFloat(
-    (event.target as HTMLInputElement).value,
-  );
-  availableChannelsOfficialUSDToCNYRateDirty.value = true;
-}
 
 // 人机验证 UI 状态：单卡片「总开关 + 服务商单选」，落库仍是三个独立
 // enabled 键（与上游一致），由下面的映射保证同一时间至多一家启用。
@@ -11962,18 +11829,6 @@ async function loadSettings() {
         ? loadedPromotion.blacklist_user_ids.filter((id) => Number.isInteger(id) && id > 0)
         : [],
     }, form.payment_balance_recharge_tiers);
-    availableChannelsPriceMultiplierMaxLoaded.value =
-      Object.prototype.hasOwnProperty.call(
-        settings,
-        "available_channels_price_cny_multiplier_max",
-      );
-    availableChannelsOfficialUSDToCNYRateLoaded.value =
-      Object.prototype.hasOwnProperty.call(
-        settings,
-        "available_channels_official_usd_to_cny_rate",
-      );
-    availableChannelsPriceMultiplierMaxDirty.value = false;
-    availableChannelsOfficialUSDToCNYRateDirty.value = false;
     settings.payment_load_balance_strategy =
       settings.payment_load_balance_strategy || "round-robin";
     // Only assign non-null values from backend (null means unconfigured, keep defaults)
@@ -12494,31 +12349,6 @@ async function saveSettings() {
     form.claude_oauth_system_prompt_blocks =
       claudeOAuthSystemPromptBlocksJSON;
 
-    const parsedAvailableChannelsPriceMultiplier = Number(
-      form.available_channels_price_cny_multiplier,
-    );
-    const availableChannelsPriceMultiplier = Number.isFinite(
-      parsedAvailableChannelsPriceMultiplier,
-    )
-      ? Math.max(0, parsedAvailableChannelsPriceMultiplier)
-      : 0;
-    const parsedAvailableChannelsPriceMultiplierMax = Number(
-      form.available_channels_price_cny_multiplier_max,
-    );
-    const availableChannelsPriceMultiplierMax = Math.max(
-      availableChannelsPriceMultiplier,
-      Number.isFinite(parsedAvailableChannelsPriceMultiplierMax)
-        ? Math.max(0, parsedAvailableChannelsPriceMultiplierMax)
-        : 0.2,
-    );
-    const parsedAvailableChannelsOfficialUSDToCNYRate = Number(
-      form.available_channels_official_usd_to_cny_rate,
-    );
-    const availableChannelsOfficialUSDToCNYRate =
-      Number.isFinite(parsedAvailableChannelsOfficialUSDToCNYRate) &&
-      parsedAvailableChannelsOfficialUSDToCNYRate >= 0
-        ? parsedAvailableChannelsOfficialUSDToCNYRate
-        : 7;
     const oauthSchedulingRate = form.openai_oauth_scheduling_rate_multiplier;
     if (
       oauthSchedulingRate !== "" &&
@@ -12876,8 +12706,6 @@ async function saveSettings() {
       channel_monitor_hide_user_ranking: Boolean(form.channel_monitor_hide_user_ranking),
       // Available Channels feature switch
       available_channels_enabled: form.available_channels_enabled,
-      available_channels_price_cny_multiplier:
-        availableChannelsPriceMultiplier,
       // Subscription feature switch
       subscription_enabled: form.subscription_enabled,
       // Model Plaza feature switches + description
@@ -12890,21 +12718,6 @@ async function saveSettings() {
       affiliate_enabled: form.affiliate_enabled,
       allow_user_view_error_requests: form.allow_user_view_error_requests,
     };
-
-    if (
-      availableChannelsPriceMultiplierMaxLoaded.value ||
-      availableChannelsPriceMultiplierMaxDirty.value
-    ) {
-      payload.available_channels_price_cny_multiplier_max =
-        availableChannelsPriceMultiplierMax;
-    }
-    if (
-      availableChannelsOfficialUSDToCNYRateLoaded.value ||
-      availableChannelsOfficialUSDToCNYRateDirty.value
-    ) {
-      payload.available_channels_official_usd_to_cny_rate =
-        availableChannelsOfficialUSDToCNYRate;
-    }
 
     // 仅当 openai_fast_policy_settings 已成功从后端加载时才回写，
     // 否则省略整个字段，让后端保留既有规则（含默认值）。

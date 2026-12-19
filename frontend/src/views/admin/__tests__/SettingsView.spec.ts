@@ -829,349 +829,6 @@ async function openFeaturesTab(wrapper: ReturnType<typeof mountView>) {
   await flushPromises();
 }
 
-describe("admin SettingsView available channels currency benchmark", () => {
-  it("loads and submits the independent official USD to CNY rate", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_official_usd_to_cny_rate: 7.15,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await openFeaturesTab(wrapper);
-
-    const input = wrapper.get('[data-test="available-channels-official-usd-to-cny-rate"]');
-    expect((input.element as HTMLInputElement).value).toBe("7.15");
-
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-
-    expect(updateSettings).toHaveBeenCalled();
-    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
-      available_channels_official_usd_to_cny_rate: 7.15,
-    });
-  });
-});
-
-describe("admin SettingsView available channels price range", () => {
-  it("explains that both range bounds affect display but not actual billing", () => {
-    expect(zhSettings.settings.features.availableChannels.priceCnyMultiplier).toBe(
-      "最低充值比例",
-    );
-    expect(zhSettings.settings.features.availableChannels.priceCnyMultiplierMax).toBe(
-      "最高充值比例",
-    );
-    expect(
-      zhSettings.settings.features.availableChannels.priceCnyMultiplierHint,
-    ).toContain("不影响真实扣费");
-    expect(
-      zhSettings.settings.features.availableChannels.priceCnyMultiplierMaxHint,
-    ).toContain("不影响真实扣费");
-    expect(
-      enSettings.settings.features.availableChannels.priceCnyMultiplierHint,
-    ).toContain("never actual billing");
-    expect(
-      enSettings.settings.features.availableChannels.priceCnyMultiplierMaxHint,
-    ).toContain("never actual billing");
-  });
-
-  it("loads and submits the minimum and maximum display multipliers", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_price_cny_multiplier: 0.16,
-      available_channels_price_cny_multiplier_max: 0.2,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await openFeaturesTab(wrapper);
-
-    const minimumInput = wrapper.get(
-      '[data-test="available-channels-price-cny-multiplier-min"]',
-    );
-    const maximumInput = wrapper.get(
-      '[data-test="available-channels-price-cny-multiplier-max"]',
-    );
-    expect((minimumInput.element as HTMLInputElement).value).toBe("0.16");
-    expect((maximumInput.element as HTMLInputElement).value).toBe("0.2");
-
-    await minimumInput.setValue("0.17");
-    await maximumInput.setValue("0.21");
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-
-    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
-      available_channels_price_cny_multiplier: 0.17,
-      available_channels_price_cny_multiplier_max: 0.21,
-    });
-  });
-
-  it("previews the complete display range and collapses equal endpoints", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_price_cny_multiplier: 0.16,
-      available_channels_price_cny_multiplier_max: 0.2,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await openFeaturesTab(wrapper);
-
-    expect(wrapper.get('[data-test="available-channels-price-preview"]').text()).toContain(
-      "¥1.60–¥2.00",
-    );
-
-    await wrapper
-      .get('[data-test="available-channels-price-cny-multiplier-max"]')
-      .setValue("0.16");
-    expect(wrapper.get('[data-test="available-channels-price-preview"]').text()).toContain(
-      "¥1.60",
-    );
-    expect(wrapper.get('[data-test="available-channels-price-preview"]').text()).not.toContain(
-      "¥1.60–¥1.60",
-    );
-  });
-
-  it("omits new range settings when an old backend did not return them", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_price_cny_multiplier: 0.16,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-
-    const payload = updateSettings.mock.calls.at(-1)?.[0];
-    expect(payload).not.toHaveProperty(
-      "available_channels_price_cny_multiplier_max",
-    );
-    expect(payload).not.toHaveProperty(
-      "available_channels_official_usd_to_cny_rate",
-    );
-  });
-
-  it("submits new range settings when they are explicitly edited after an old-backend load", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_price_cny_multiplier: 0.16,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await openFeaturesTab(wrapper);
-
-    await wrapper
-      .get('[data-test="available-channels-price-cny-multiplier-max"]')
-      .setValue("0.25");
-    await wrapper
-      .get('[data-test="available-channels-official-usd-to-cny-rate"]')
-      .setValue("7.2");
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-
-    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
-      available_channels_price_cny_multiplier: 0.16,
-      available_channels_price_cny_multiplier_max: 0.25,
-      available_channels_official_usd_to_cny_rate: 7.2,
-    });
-  });
-
-  it("associates each range label and hint with its input", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_price_cny_multiplier: 0.16,
-      available_channels_price_cny_multiplier_max: 0.2,
-      available_channels_official_usd_to_cny_rate: 7,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await openFeaturesTab(wrapper);
-
-    for (const id of [
-      "available-channels-price-cny-multiplier-min",
-      "available-channels-price-cny-multiplier-max",
-      "available-channels-official-usd-to-cny-rate",
-    ]) {
-      expect(wrapper.get(`label[for="${id}"]`).exists()).toBe(true);
-      expect(wrapper.get(`#${id}`).attributes("aria-describedby")).toBe(
-        `${id}-hint`,
-      );
-      expect(wrapper.get(`#${id}-hint`).exists()).toBe(true);
-    }
-
-    expect(
-      wrapper.get('label[for="available-channels-price-cny-multiplier-min"]').text(),
-    ).toBe("admin.settings.features.availableChannels.priceCnyMultiplier");
-  });
-
-  it("normalizes the maximum display multiplier to at least the minimum", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_price_cny_multiplier: 0.16,
-      available_channels_price_cny_multiplier_max: 0.2,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await openFeaturesTab(wrapper);
-
-    await wrapper
-      .get('[data-test="available-channels-price-cny-multiplier-min"]')
-      .setValue("0.24");
-    await wrapper
-      .get('[data-test="available-channels-price-cny-multiplier-max"]')
-      .setValue("0.18");
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-
-    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
-      available_channels_price_cny_multiplier: 0.24,
-      available_channels_price_cny_multiplier_max: 0.24,
-    });
-  });
-
-  it("clamps negative display multipliers to zero before submission", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_price_cny_multiplier: 0.16,
-      available_channels_price_cny_multiplier_max: 0.2,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await openFeaturesTab(wrapper);
-
-    await wrapper
-      .get('[data-test="available-channels-price-cny-multiplier-min"]')
-      .setValue("-0.16");
-    await wrapper
-      .get('[data-test="available-channels-price-cny-multiplier-max"]')
-      .setValue("-0.2");
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-
-    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
-      available_channels_price_cny_multiplier: 0,
-      available_channels_price_cny_multiplier_max: 0,
-    });
-  });
-
-  it("falls back to 0.20 when the maximum display multiplier is invalid", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_price_cny_multiplier: 0.16,
-      available_channels_price_cny_multiplier_max: 0.2,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await openFeaturesTab(wrapper);
-
-    await wrapper
-      .get('[data-test="available-channels-price-cny-multiplier-max"]')
-      .setValue("");
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-
-    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
-      available_channels_price_cny_multiplier: 0.16,
-      available_channels_price_cny_multiplier_max: 0.2,
-    });
-  });
-
-  it("preserves an explicit zero maximum instead of replacing it with the default", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_price_cny_multiplier: 0,
-      available_channels_price_cny_multiplier_max: 0,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await openFeaturesTab(wrapper);
-
-    const maximumInput = wrapper.get(
-      '[data-test="available-channels-price-cny-multiplier-max"]',
-    );
-    expect((maximumInput.element as HTMLInputElement).value).toBe("0");
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-
-    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
-      available_channels_price_cny_multiplier: 0,
-      available_channels_price_cny_multiplier_max: 0,
-    });
-  });
-
-  it.each([
-    ["not-a-number", ""],
-    ["negative", "-1"],
-  ])("falls back to rate 7 for an explicitly edited %s official rate", async (_case, value) => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_official_usd_to_cny_rate: 6.9,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await openFeaturesTab(wrapper);
-
-    await wrapper
-      .get('[data-test="available-channels-official-usd-to-cny-rate"]')
-      .setValue(value);
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-
-    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
-      available_channels_official_usd_to_cny_rate: 7,
-    });
-  });
-
-  it("falls back to rate 7 for an infinite official rate", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_official_usd_to_cny_rate: 6.9,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    const setupState = wrapper.vm.$.setupState as {
-      form: { available_channels_official_usd_to_cny_rate: number };
-    };
-    setupState.form.available_channels_official_usd_to_cny_rate = Number.POSITIVE_INFINITY;
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-
-    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
-      available_channels_official_usd_to_cny_rate: 7,
-    });
-  });
-
-  it("preserves an explicitly edited zero official rate", async () => {
-    getSettings.mockResolvedValueOnce({
-      ...baseSettingsResponse,
-      available_channels_official_usd_to_cny_rate: 6.9,
-    });
-
-    const wrapper = mountView();
-    await flushPromises();
-    await openFeaturesTab(wrapper);
-
-    await wrapper
-      .get('[data-test="available-channels-official-usd-to-cny-rate"]')
-      .setValue("0");
-    await wrapper.find("form").trigger("submit.prevent");
-    await flushPromises();
-
-    expect(updateSettings.mock.calls.at(-1)?.[0]).toMatchObject({
-      available_channels_official_usd_to_cny_rate: 0,
-    });
-  });
-});
-
 describe("admin SettingsView email domain quota copy", () => {
   it("documents the email domain quota and empty-whitelist behavior in both locales", () => {
     expect(zhCommon.auth.emailDomainRegistrationLimit).toContain("主流邮箱");
@@ -1290,6 +947,95 @@ describe("admin SettingsView payment visible method controls", () => {
     fetchPublicSettings.mockResolvedValue(undefined);
     adminSettingsFetch.mockResolvedValue(undefined);
     listAffiliateUsers.mockResolvedValue({ items: [], total: 0 });
+  });
+
+  describe("admin SettingsView retired channel display settings", () => {
+    const retiredFields = [
+      "available_channels_price_cny_multiplier",
+      "available_channels_price_cny_multiplier_max",
+      "available_channels_official_usd_to_cny_rate",
+    ];
+
+    it("removes the conversion controls while retaining channel and plaza switches", async () => {
+      getSettings.mockResolvedValueOnce({
+        ...baseSettingsResponse,
+        available_channels_enabled: true,
+        available_channels_price_cny_multiplier: 0.16,
+        available_channels_price_cny_multiplier_max: 0.2,
+        available_channels_official_usd_to_cny_rate: 7.15,
+      });
+
+      const wrapper = mountView();
+      await flushPromises();
+      await openFeaturesTab(wrapper);
+
+      for (const control of [
+        "available-channels-price-cny-multiplier-min",
+        "available-channels-price-cny-multiplier-max",
+        "available-channels-official-usd-to-cny-rate",
+        "available-channels-price-preview",
+      ]) {
+        expect(wrapper.find('[data-test="' + control + '"]').exists()).toBe(false);
+      }
+      expect(wrapper.text()).not.toContain("admin.settings.features.availableChannels.priceCny");
+      expect(wrapper.text()).not.toContain("admin.settings.features.availableChannels.officialUsdToCnyRate");
+
+      const channelsCard = wrapper.findAll(".card").find((card) =>
+        card.find("h2").text() === "admin.settings.features.availableChannels.title",
+      );
+      expect(channelsCard).toBeDefined();
+      expect(channelsCard!.findAll("input")).toHaveLength(1);
+      expect((channelsCard!.get("input").element as HTMLInputElement).checked).toBe(true);
+      expect(channelsCard!.text()).toContain("admin.settings.features.availableChannels.enabled");
+      expect(wrapper.text()).toContain("admin.settings.features.modelPlaza.enabled");
+      wrapper.unmount();
+    });
+
+    it.each([
+      ["existing values", {
+        available_channels_price_cny_multiplier: 0.16,
+        available_channels_price_cny_multiplier_max: 0.2,
+        available_channels_official_usd_to_cny_rate: 7.15,
+      }],
+      ["explicit zeros", {
+        available_channels_price_cny_multiplier: 0,
+        available_channels_price_cny_multiplier_max: 0,
+        available_channels_official_usd_to_cny_rate: 0,
+      }],
+      ["an older response", {}],
+    ])("omits retired fields when saving %s and preserves active settings", async (_case, settings) => {
+      getSettings.mockResolvedValueOnce({
+        ...baseSettingsResponse,
+        ...settings,
+        available_channels_enabled: false,
+        model_plaza_enabled: true,
+        payment_balance_recharge_multiplier: 1.5,
+        payment_subscription_usd_to_cny_rate: 6.8,
+      });
+
+      const wrapper = mountView();
+      await flushPromises();
+      await openFeaturesTab(wrapper);
+      const channelsCard = wrapper.findAll(".card").find((card) =>
+        card.find("h2").text() === "admin.settings.features.availableChannels.title",
+      );
+      await channelsCard!.get("input.toggle-stub").setValue(true);
+      await wrapper.find("form").trigger("submit.prevent");
+      await flushPromises();
+
+      expect(updateSettings).toHaveBeenCalledTimes(1);
+      const payload = updateSettings.mock.calls[0]?.[0];
+      for (const field of retiredFields) {
+        expect(payload).not.toHaveProperty(field);
+      }
+      expect(payload).toMatchObject({
+        available_channels_enabled: true,
+        model_plaza_enabled: true,
+        payment_balance_recharge_multiplier: 1.5,
+        payment_subscription_usd_to_cny_rate: 6.8,
+      });
+      wrapper.unmount();
+    });
   });
 
   it("submits the Codex ticket harvest toggle", async () => {
