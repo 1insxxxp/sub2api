@@ -3317,6 +3317,10 @@ func (s *AccountTestService) testOpenAIImageOAuth(c *gin.Context, ctx context.Co
 }
 
 func (s *AccountTestService) sendEvent(c *gin.Context, event TestEvent) {
+	// Clean only error prose at the UI boundary; keep model output and internal diagnostics intact.
+	if event.Error != "" {
+		event.Error = PublicUpstreamMessage(event.Error)
+	}
 	if event.Type == "test_complete" {
 		if suppress, ok := c.Get(accountTestSuppressCompletionContextKey); ok {
 			if suppressCompletion, _ := suppress.(bool); suppressCompletion {

@@ -132,20 +132,25 @@ func publicGatewayErrorEventWithClassifier(eventName string, payload []byte, cla
 }
 
 // PublicLocalGatewayError formats errors known to arise at the gateway.
-func PublicLocalGatewayError(status int, code, message string) (PublicGatewayError, bool) {
+func PublicLocalGatewayError(status int, code, message string) (output PublicGatewayError, ok bool) {
+	defer func() {
+		if ok {
+			output = safePublicGatewayOutput(output)
+		}
+	}()
 	switch status {
 	case 401:
 		switch strings.ToUpper(code) {
 		case "API_KEY_REQUIRED", "INVALID_API_KEY", "API_KEY_DISABLED", "USER_NOT_FOUND", "USER_INACTIVE":
-			return PublicGatewayError{401, "authentication_error", "身份验证失败，请检查 API Key。"}, true
+			return PublicGatewayError{401, "authentication_error", "authentication failed; please check your key"}, true
 		}
 	case 402, 403:
 		if status == 403 && message == "Seedance requires an OpenAI or composite group" {
-			return PublicGatewayError{403, "permission_denied", "当前分组不支持此接口。"}, true
+			return PublicGatewayError{403, "permission_denied", "endpoint not supported for this group"}, true
 		}
 		switch strings.ToUpper(code) {
 		case "INSUFFICIENT_BALANCE", "INSUFFICIENT_QUOTA":
-			return PublicGatewayError{status, "insufficient_balance", "账户余额或额度不足，请检查后重试。"}, true
+			return PublicGatewayError{status, "insufficient_balance", "insufficient balance or quota; please check and retry"}, true
 		}
 	case 404:
 		switch message {

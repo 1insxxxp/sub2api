@@ -8,14 +8,18 @@ import (
 
 func TestPublicUpstreamWords(t *testing.T) {
 	for input, want := range map[string]string{
-		"星河渠道 XyRelay SiXAi API request timed out":           "error error request timed out",
-		"AI cursor VERTEX auth missing project_id":           "error error error error",
-		"capacity failed max_tokens":                         "capacity failed max_tokens",
-		"上游，错误！":                                             "error",
-		"XyRelay123":                                         "error",
-		"The requested model is unavailable on this account": "The requested model is unavailable on this account",
-		"Model not found; inspect [upstream-url]":            "Model not found; inspect [upstream-url]",
-		"Rate limit reached for gpt-5.4":                     "Rate limit reached for gpt-5.4",
+		"星河渠道 XyRelay SiXAi API request timed out":                         "error error request timed out",
+		"AI cursor VERTEX auth missing project_id":                         "error error error error",
+		"capacity failed max_tokens":                                       "capacity failed max_tokens",
+		"上游，错误！":                                                           "error",
+		"XyRelay123":                                                       "error",
+		"The requested model is unavailable on this account":               "The requested model is unavailable on this account",
+		"Model not found; inspect [upstream-url]":                          "Model not found; inspect [upstream-url]",
+		"Rate limit reached for gpt-5.4":                                   "Rate limit reached for gpt-5.4",
+		"中文🙂🚨👨‍💻❤️ request failed ✅":                                       "request failed",
+		"kiro cursor vertex aistudio vet debin antigravity sixai api ai":   "error error error error error error error error error error",
+		"UnknownBrand.com: invalid thinking.budget_tokens":                 "error: invalid thinking.budget_tokens",
+		"temperature must be between 0 and 2; max_tokens must be positive": "temperature must be between 0 and 2; max_tokens must be positive",
 	} {
 		if got := PublicUpstreamMessage(input); got != want {
 			t.Errorf("%q: got %q, want %q", input, got, want)

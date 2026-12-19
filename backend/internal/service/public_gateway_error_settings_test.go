@@ -23,7 +23,7 @@ func TestPublicGatewayErrorSettingsPriorityAndFallback(t *testing.T) {
 	got := policy.Classify(502, "INCOMPLETE_STREAM vendor=kiro sk-private123456")
 	require.Equal(t, "first", got.RuleID)
 	require.Equal(t, 503, got.Status)
-	require.Equal(t, "生成中断，请重试。", got.Message)
+	require.Equal(t, "stream interrupted", got.Message)
 	settings.Rules[1].Enabled = false
 	policy, err = CompilePublicGatewayErrorSettings(settings)
 	require.NoError(t, err)
@@ -57,10 +57,10 @@ func TestPublicGatewayErrorSettingsUserHistoryAndLocalErrors(t *testing.T) {
 	require.NoError(t, svc.SetPublicGatewayErrorSettings(context.Background(), s))
 	ctx := WithPublicGatewayErrorSettings(context.Background(), svc)
 	provider := &OpsErrorLog{StatusCode: 502, Phase: "upstream", Type: "api_error", Message: "secret"}
-	require.Equal(t, s.Fallback.Message, ToUserErrorRequestContext(ctx, provider).Message)
+	require.Equal(t, "request failed", ToUserErrorRequestContext(ctx, provider).Message)
 	local := &OpsErrorLog{StatusCode: 402, Phase: "request", Type: "INSUFFICIENT_BALANCE", Message: "insufficient balance"}
-	require.Equal(t, "账户余额或额度不足，请检查后重试。", ToUserErrorRequestContext(ctx, local).Message)
-	require.Equal(t, "账户余额或额度不足，请检查后重试。", ToUserErrorRequestDetailContext(ctx, &OpsErrorLogDetail{OpsErrorLog: *local, UpstreamErrorMessage: "previous attempt failed"}).Message)
+	require.Equal(t, "insufficient balance or quota; please check and retry", ToUserErrorRequestContext(ctx, local).Message)
+	require.Equal(t, "insufficient balance or quota; please check and retry", ToUserErrorRequestDetailContext(ctx, &OpsErrorLogDetail{OpsErrorLog: *local, UpstreamErrorMessage: "previous attempt failed"}).Message)
 }
 
 func TestPublicGatewayErrorSettingsValidation(t *testing.T) {
@@ -96,7 +96,7 @@ func TestPublicGatewayErrorSettingsContextAndInstances(t *testing.T) {
 	require.False(t, ok)
 	require.Equal(t, 0, repo.getValueCalls)
 	s := DefaultPublicGatewayErrorSettings()
-	s.Fallback.Message = "服务稍忙，请重试。"
+	s.Fallback.Message = "service busy; please retry"
 	require.NoError(t, first.SetPublicGatewayErrorSettings(context.Background(), s))
 	var wg sync.WaitGroup
 	for range 8 {
@@ -109,11 +109,11 @@ func TestPublicGatewayErrorSettingsContextAndInstances(t *testing.T) {
 	}
 	wg.Wait()
 	require.Equal(t, 1, repo.getValueCalls)
-	s.Fallback.Message = "更新后的提示"
+	s.Fallback.Message = "service unavailable; retry later"
 	require.NoError(t, first.SetPublicGatewayErrorSettings(context.Background(), s))
-	require.Equal(t, "服务稍忙，请重试。", ClassifyPublicGatewayErrorContext(ctx, 502, "unknown").Message)
+	require.Equal(t, "service busy; please retry", ClassifyPublicGatewayErrorContext(ctx, 502, "unknown").Message)
 	next := WithPublicGatewayErrorSettings(context.Background(), second)
-	require.Equal(t, "更新后的提示", ClassifyPublicGatewayErrorContext(next, 502, "unknown").Message)
+	require.Equal(t, "service unavailable; retry later", ClassifyPublicGatewayErrorContext(next, 502, "unknown").Message)
 }
 
 func TestPublicGatewayErrorSettingsInvalidStoreUsesDefaults(t *testing.T) {
@@ -138,7 +138,7 @@ func TestPublicGatewayErrorSettingsProtocolPreview(t *testing.T) {
 			result, err := PreviewPublicGatewayError(s, 502, "incomplete_stream kiro private.invalid", format)
 			require.NoError(t, err)
 			require.Equal(t, "eof", result.RuleID)
-			require.Contains(t, string(result.Payload), "上游返回中断")
+			require.Contains(t, string(result.Payload), "stream interrupted")
 			require.NotContains(t, string(result.Payload), "kiro")
 			require.NotContains(t, string(result.Payload), "private.invalid")
 		})

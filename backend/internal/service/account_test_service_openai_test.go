@@ -244,7 +244,9 @@ func TestAccountTestService_OpenAIStreamEOFBeforeCompletedFails(t *testing.T) {
 
 	err := svc.testOpenAIAccountConnection(ctx, account, "gpt-5.4", "", "")
 	require.Error(t, err)
-	require.Contains(t, recorder.Body.String(), "response.completed")
+	require.Contains(t, err.Error(), "response.completed")
+	_, message := parseTestSSEOutput(recorder.Body.String())
+	require.Equal(t, PublicUpstreamMessage(err.Error()), message)
 	require.NotContains(t, recorder.Body.String(), `"success":true`)
 }
 

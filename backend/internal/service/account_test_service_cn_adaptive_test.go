@@ -271,8 +271,10 @@ func TestAccountTestService_AnthropicProtocolRejectsOpenAICompatBaseURL(t *testi
 	require.Error(t, err)
 	// Fails fast locally: no upstream request with the wrong endpoint shape.
 	require.Empty(t, upstream.requests)
-	require.Contains(t, recorder.Body.String(), "looks like an OpenAI-compatible endpoint")
-	require.Contains(t, recorder.Body.String(), "https://open.bigmodel.cn/api/anthropic")
+	require.Contains(t, err.Error(), "looks like an OpenAI-compatible endpoint")
+	_, message := parseTestSSEOutput(recorder.Body.String())
+	require.Equal(t, PublicUpstreamMessage(err.Error()), message)
+	require.NotContains(t, recorder.Body.String(), "https://open.bigmodel.cn/api/anthropic")
 }
 
 func TestAccountTestService_AnthropicProtocol401MarksAccountError(t *testing.T) {

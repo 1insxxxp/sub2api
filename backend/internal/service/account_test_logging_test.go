@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +16,41 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
+
+func TestAccountTestErrorEventCleaning(t *testing.T) {
+	for _, raw := range []string{
+		"kiro cursor vertex aistudio vet debin antigravity auth missing project_id sixai api ai 中文 😀 UnknownVendor max_tokens must be positive",
+		"只有中文😀",
+	} {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest("POST", "/test", nil)
+		err := (&AccountTestService{}).sendErrorAndEnd(c, raw)
+		require.EqualError(t, err, raw)
+		var event TestEvent
+		require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(rec.Body.String(), "data: "))), &event))
+		require.Equal(t, PublicUpstreamMessage(raw), event.Error)
+		require.Equal(t, "error", event.Type)
+		if strings.Contains(raw, "max_tokens") {
+			require.Contains(t, event.Error, "max_tokens must be positive")
+			for _, forbidden := range []string{"kiro", "cursor", "vertex", "aistudio", "vet", "debin", "antigravity", "auth", "project_id", "sixai", "api", "ai", "中文", "😀", "UnknownVendor", "[error]"} {
+				require.NotContains(t, event.Error, forbidden)
+			}
+		} else {
+			require.Equal(t, "error", event.Error)
+		}
+	}
+}
+
+func TestAccountTestEventPreservesGeneratedContent(t *testing.T) {
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	want := TestEvent{Type: "content", Text: "我是 Gemini，使用 vertex 😀", Model: "gemini-test"}
+	(&AccountTestService{}).sendEvent(c, want)
+	var event TestEvent
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(rec.Body.String(), "data: "))), &event))
+	require.Equal(t, want, event)
+}
 
 type accountTestLoggingRepo struct {
 	AccountRepository
