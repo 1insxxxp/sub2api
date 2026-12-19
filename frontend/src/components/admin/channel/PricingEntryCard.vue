@@ -60,6 +60,7 @@
 
       <!-- Remove button (always visible, stop propagation) -->
       <button
+        v-if="props.removable !== false"
         type="button"
         @click.stop="emit('remove')"
         class="flex-shrink-0 rounded p-1 text-gray-400 hover:text-red-500"
@@ -87,7 +88,8 @@
             <label class="block text-xs font-medium leading-4 text-gray-500 dark:text-gray-400">
               {{ t('admin.channels.form.models') }} <span class="text-red-500">*</span>
             </label>
-            <ModelTagInput
+            <div v-if="props.readonlyModels" class="mt-1 break-all text-sm font-medium">{{ entry.models.join(', ') }}</div>
+            <ModelTagInput v-else
               :models="entry.models"
               :platform="props.platform"
               @update:models="onModelsUpdate($event)"
@@ -427,6 +429,8 @@ const { t } = useI18n()
 
 const props = withDefaults(defineProps<{
   entry: PricingFormEntry
+  removable?: boolean
+  readonlyModels?: boolean
   platform?: string
   hideTokenIntervals?: boolean
   enableTimePricing?: boolean

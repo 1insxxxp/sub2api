@@ -581,6 +581,10 @@ func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]an
 }
 
 func (s *adminServiceImpl) CreateAccount(ctx context.Context, input *CreateAccountInput) (*Account, error) {
+	if s.pricingChannels != nil && !accountPricingWriteInProgress(ctx) {
+		groups := input.GroupIDs
+		return s.saveAccountModelPricing(ctx, AccountModelPricingDraft{Platform: input.Platform, ModelMapping: accountPricingMapping(input.Credentials), GroupIDs: &groups, SkipDefaultGroupBind: input.SkipDefaultGroupBind}, input.PricingChanges, func(txctx context.Context) (*Account, error) { return s.CreateAccount(txctx, input) })
+	}
 	if err := ValidateAccountMinimumInput(input.Extra); err != nil {
 		return nil, err
 	}
@@ -651,7 +655,7 @@ func (s *adminServiceImpl) CreateAccount(ctx context.Context, input *CreateAccou
 		return nil, err
 	}
 	// B2-③ 保存期无价门禁：ollama_cloud 账号的可出站模型名必须全部可定价。
-	if err := validateOllamaCloudAccountModelPricingGate(s.billingService, account); err != nil {
+	if err := validateOllamaCloudAccountModelPricingGate(s.accountPricingLookup(ctx), account); err != nil {
 		return nil, err
 	}
 	if err := s.ValidateAccountGroupBindings(ctx, groupIDs); err != nil {
@@ -700,6 +704,9 @@ func (s *adminServiceImpl) CreateAccount(ctx context.Context, input *CreateAccou
 }
 
 func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *UpdateAccountInput) (*Account, error) {
+	if s.pricingChannels != nil && !accountPricingWriteInProgress(ctx) && (input.Credentials != nil || input.GroupIDs != nil || len(input.PricingChanges) > 0) {
+		return s.saveAccountModelPricing(ctx, AccountModelPricingDraft{AccountID: id, ModelMapping: accountPricingMapping(input.Credentials), GroupIDs: input.GroupIDs}, input.PricingChanges, func(txctx context.Context) (*Account, error) { return s.UpdateAccount(txctx, id, input) })
+	}
 	if err := ValidateAccountMinimumInput(input.Extra); err != nil {
 		return nil, err
 	}
@@ -1075,7 +1082,7 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 	// 更新放行，避免锁死缺 mapping/清单的存量账号（全对象 PUT 编辑会原样带回
 	// credentials/extra，集合未变时不重验）。
 	if ollamaCloudPricingGateRevalidationNeeded(prevPlatform, prevOutboundSet, prevSchedulable, account) {
-		if err := validateOllamaCloudAccountModelPricingGate(s.billingService, account); err != nil {
+		if err := validateOllamaCloudAccountModelPricingGate(s.accountPricingLookup(ctx), account); err != nil {
 			return nil, err
 		}
 	}
@@ -1523,6 +1530,17 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 	}
 
 	// Run bulk update for column/jsonb fields first.
+	if s.pricingChannels != nil && (input.Credentials != nil || input.GroupIDs != nil) {
+		for _, accountID := range input.AccountIDs {
+			preview, err := s.PreviewAccountModelPricing(ctx, AccountModelPricingDraft{AccountID: accountID, ModelMapping: accountPricingMapping(input.Credentials), GroupIDs: input.GroupIDs})
+			if err != nil {
+				return nil, err
+			}
+			if preview.NeedsAccountGroup || len(preview.Targets) > 0 {
+				return nil, infraerrors.BadRequest("ACCOUNT_MODEL_PRICING_REQUIRED", fmt.Sprintf("Account %d requires channel pricing. Edit this account to complete pricing before applying the bulk change", accountID))
+			}
+		}
+	}
 	if _, err := s.accountRepo.BulkUpdate(ctx, input.AccountIDs, repoUpdates); err != nil {
 		return nil, err
 	}

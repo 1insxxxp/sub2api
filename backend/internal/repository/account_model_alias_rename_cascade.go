@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -67,7 +66,7 @@ func (r *channelRepository) CascadeAccountModelAliasRenames(ctx context.Context,
 		return nil, errors.New(accountModelAliasRenameReasonRepositoryNotConfigured)
 	}
 
-	err := r.runInTx(ctx, func(tx *sql.Tx) error {
+	err := r.runInTx(ctx, func(tx dbExec) error {
 		channels, channelIDs, err := loadAccountModelAliasRenameChannels(ctx, tx, groupIDs)
 		if err != nil {
 			return err

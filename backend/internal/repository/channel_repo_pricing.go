@@ -15,7 +15,7 @@ import (
 // --- 模型定价 ---
 
 func (r *channelRepository) ListModelPricing(ctx context.Context, channelID int64) ([]service.ChannelModelPricing, error) {
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.executor(ctx).QueryContext(ctx,
 		`SELECT id, channel_id, platform, models, billing_mode, input_price, output_price, cache_write_price, cache_write_1h_price, cache_write_12h_price, cache_read_price, fast_multiplier, flex_multiplier, ultrafast_multiplier, reasoning_effort_multipliers, image_input_price, image_output_price, per_request_price, time_pricing, created_at, updated_at, price_multiplier
 		 FROM channel_model_pricing WHERE channel_id = $1 ORDER BY id`, channelID,
 	)
@@ -43,7 +43,7 @@ func (r *channelRepository) ListModelPricing(ctx context.Context, channelID int6
 }
 
 func (r *channelRepository) CreateModelPricing(ctx context.Context, pricing *service.ChannelModelPricing) error {
-	return createModelPricingExec(ctx, r.db, pricing)
+	return createModelPricingExec(ctx, r.executor(ctx), pricing)
 }
 
 func (r *channelRepository) UpdateModelPricing(ctx context.Context, pricing *service.ChannelModelPricing) error {
@@ -63,7 +63,7 @@ func (r *channelRepository) UpdateModelPricing(ctx context.Context, pricing *ser
 	if billingMode == "" {
 		billingMode = service.BillingModeToken
 	}
-	result, err := r.db.ExecContext(ctx,
+	result, err := r.executor(ctx).ExecContext(ctx,
 		`UPDATE channel_model_pricing
 		 SET models = $1, billing_mode = $2, input_price = $3, output_price = $4, cache_write_price = $5, cache_write_1h_price = $6, cache_write_12h_price = $7, cache_read_price = $8, fast_multiplier = $9, flex_multiplier = $10, ultrafast_multiplier = $11, reasoning_effort_multipliers = $12, image_input_price = $13, image_output_price = $14, per_request_price = $15, time_pricing = $16, platform = $17, price_multiplier = $19, updated_at = NOW()
 		 WHERE id = $18`,
@@ -82,7 +82,7 @@ func (r *channelRepository) UpdateModelPricing(ctx context.Context, pricing *ser
 }
 
 func (r *channelRepository) DeleteModelPricing(ctx context.Context, id int64) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM channel_model_pricing WHERE id = $1`, id)
+	_, err := r.executor(ctx).ExecContext(ctx, `DELETE FROM channel_model_pricing WHERE id = $1`, id)
 	if err != nil {
 		return fmt.Errorf("delete model pricing: %w", err)
 	}
@@ -90,7 +90,7 @@ func (r *channelRepository) DeleteModelPricing(ctx context.Context, id int64) er
 }
 
 func (r *channelRepository) ReplaceModelPricing(ctx context.Context, channelID int64, pricingList []service.ChannelModelPricing) error {
-	return r.runInTx(ctx, func(tx *sql.Tx) error {
+	return r.runInTx(ctx, func(tx dbExec) error {
 		return replaceModelPricingTx(ctx, tx, channelID, pricingList)
 	})
 }
@@ -99,7 +99,7 @@ func (r *channelRepository) ReplaceModelPricing(ctx context.Context, channelID i
 
 // batchLoadModelPricing 批量加载多个渠道的模型定价（含区间）
 func (r *channelRepository) batchLoadModelPricing(ctx context.Context, channelIDs []int64) (map[int64][]service.ChannelModelPricing, error) {
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.executor(ctx).QueryContext(ctx,
 		`SELECT id, channel_id, platform, models, billing_mode, input_price, output_price, cache_write_price, cache_write_1h_price, cache_write_12h_price, cache_read_price, fast_multiplier, flex_multiplier, ultrafast_multiplier, reasoning_effort_multipliers, image_input_price, image_output_price, per_request_price, time_pricing, created_at, updated_at, price_multiplier
 		 FROM channel_model_pricing WHERE channel_id = ANY($1) ORDER BY channel_id, id`,
 		pq.Array(channelIDs),
@@ -138,7 +138,7 @@ func (r *channelRepository) batchLoadModelPricing(ctx context.Context, channelID
 
 // batchLoadIntervals 批量加载多个定价条目的区间
 func (r *channelRepository) batchLoadIntervals(ctx context.Context, pricingIDs []int64) (map[int64][]service.PricingInterval, error) {
-	rows, err := r.db.QueryContext(ctx,
+	rows, err := r.executor(ctx).QueryContext(ctx,
 		`SELECT id, pricing_id, min_tokens, max_tokens, tier_label,
 		        input_price, output_price, cache_write_price, cache_write_1h_price, cache_write_12h_price, cache_read_price,
 		        input_multiplier, output_multiplier, cache_write_multiplier, cache_read_multiplier,
@@ -219,7 +219,52 @@ func scanModelPricingRows(rows *sql.Rows) ([]service.ChannelModelPricing, []int6
 type dbExec interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+type channelRow interface{ Scan(...any) error }
+
+// Ent transaction clients expose query and exec, without database/sql's Row wrapper.
+type channelSQL struct {
+	interfaceSQL interface {
+		ExecContext(context.Context, string, ...any) (sql.Result, error)
+		QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	}
+}
+
+func (s channelSQL) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	return s.interfaceSQL.ExecContext(ctx, query, args...)
+}
+func (s channelSQL) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return s.interfaceSQL.QueryContext(ctx, query, args...)
+}
+func (s channelSQL) QueryRowContext(ctx context.Context, query string, args ...any) channelRow {
+	return queryChannelRow(ctx, s, query, args...)
+}
+func queryChannelRow(ctx context.Context, exec dbExec, query string, args ...any) channelRow {
+	rows, err := exec.QueryContext(ctx, query, args...)
+	return channelQueryRow{rows, err}
+}
+
+type channelQueryRow struct {
+	rows *sql.Rows
+	err  error
+}
+
+func (r channelQueryRow) Scan(values ...any) error {
+	if r.err != nil {
+		return r.err
+	}
+	defer r.rows.Close()
+	if !r.rows.Next() {
+		if err := r.rows.Err(); err != nil {
+			return err
+		}
+		return sql.ErrNoRows
+	}
+	if err := r.rows.Scan(values...); err != nil {
+		return err
+	}
+	return r.rows.Close()
 }
 
 func setGroupIDsTx(ctx context.Context, exec dbExec, channelID int64, groupIDs []int64) error {
@@ -261,7 +306,7 @@ func createModelPricingExec(ctx context.Context, exec dbExec, pricing *service.C
 	if platform == "" {
 		platform = "anthropic"
 	}
-	err = exec.QueryRowContext(ctx,
+	err = queryChannelRow(ctx, exec,
 		`INSERT INTO channel_model_pricing (channel_id, platform, models, billing_mode, input_price, output_price, cache_write_price, cache_write_1h_price, cache_write_12h_price, cache_read_price, fast_multiplier, flex_multiplier, ultrafast_multiplier, reasoning_effort_multipliers, image_input_price, image_output_price, per_request_price, time_pricing, price_multiplier)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) RETURNING id, created_at, updated_at`,
 		pricing.ChannelID, platform, modelsJSON, billingMode,
@@ -331,7 +376,7 @@ func unmarshalChannelTimePricing(data []byte) (*service.ChannelTimePricing, erro
 }
 
 func createIntervalExec(ctx context.Context, exec dbExec, iv *service.PricingInterval) error {
-	return exec.QueryRowContext(ctx,
+	return queryChannelRow(ctx, exec,
 		`INSERT INTO channel_pricing_intervals
 		 (pricing_id, min_tokens, max_tokens, tier_label, input_price, output_price, cache_write_price, cache_write_1h_price, cache_write_12h_price, cache_read_price, input_multiplier, output_multiplier, cache_write_multiplier, cache_read_multiplier, per_request_price, sort_order)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id, created_at, updated_at`,

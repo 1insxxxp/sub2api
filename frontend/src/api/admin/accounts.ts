@@ -4,6 +4,7 @@
  */
 
 import { apiClient } from '../client'
+import { accountPricingDraft, writeWithAccountPricing } from './accountModelPricing'
 import type { OpenAIReferralRefreshResult, OpenAIReferralSendResult } from '@/types/openaiReferrals'
 import type {
   Account,
@@ -230,8 +231,10 @@ export async function fillWalletAccessToken(id: number, token: string): Promise<
  * @returns Created account
  */
 export async function create(accountData: CreateAccountRequest): Promise<Account> {
-  const { data } = await apiClient.post<Account>('/admin/accounts', accountData)
-  return data
+  return writeWithAccountPricing(accountPricingDraft(undefined, accountData), async pricing_changes => {
+    const { data } = await apiClient.post<Account>('/admin/accounts', { ...accountData, pricing_changes })
+    return data
+  })
 }
 
 /**
@@ -285,8 +288,10 @@ export async function duplicate(id: number): Promise<Account> {
  * @returns Updated account
  */
 export async function update(id: number, updates: UpdateAccountRequest): Promise<Account> {
-  const { data } = await apiClient.put<Account>(`/admin/accounts/${id}`, updates)
-  return data
+  return writeWithAccountPricing(accountPricingDraft(id, updates), async pricing_changes => {
+    const { data } = await apiClient.put<Account>(`/admin/accounts/${id}`, { ...updates, pricing_changes })
+    return data
+  })
 }
 
 export async function getGrokMediaEligibility(id: number): Promise<GrokMediaEligibilityState> {
