@@ -86,7 +86,7 @@ var ProviderSet = wire.NewSet(
 	NewPromoCodeRepository,
 	NewAnnouncementRepository,
 	NewAnnouncementReadRepository,
-	NewUsageLogRepository,
+	NewConfiguredUsageLogRepository,
 	NewEmptyResponseClaimRepository,
 	wire.Bind(new(service.EmptyResponseClaimRepository), new(*emptyResponseClaimRepository)),
 	wire.Bind(new(service.EmptyResponseClaimAdminRepository), new(*emptyResponseClaimRepository)),
