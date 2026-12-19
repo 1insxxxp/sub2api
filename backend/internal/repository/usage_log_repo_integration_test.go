@@ -4,6 +4,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"sync"
 	"testing"
@@ -997,6 +998,60 @@ func (s *UsageLogRepoSuite) TestDashboardStatsWithRange_Fallback() {
 }
 
 // --- GetUserDashboardStats ---
+
+type dashboardQueryCounter struct {
+	sqlExecutor
+	count int
+}
+
+func (c *dashboardQueryCounter) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	c.count++
+	return c.sqlExecutor.QueryContext(ctx, query, args...)
+}
+
+func (s *UsageLogRepoSuite) TestGetUserDashboardStatsBoundaries() {
+	user := mustCreateUser(s.T(), s.client, &service.User{Email: "dashboard-boundary@test.com"})
+	other := mustCreateUser(s.T(), s.client, &service.User{Email: "dashboard-other@test.com"})
+	empty, err := s.repo.GetUserDashboardStats(s.ctx, user.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(&UserDashboardStats{}, empty)
+
+	key := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "dash-active"})
+	mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "dash-disabled", Status: "inactive"})
+	deleted := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "dash-deleted"})
+	s.Require().NoError(s.client.APIKey.UpdateOneID(deleted.ID).SetDeletedAt(time.Now()).Exec(s.ctx))
+	otherKey := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: other.ID, Key: "dash-other"})
+	account := mustCreateAccount(s.T(), s.client, &service.Account{Name: "dash-boundary", Platform: "gemini"})
+	today := timezone.Today()
+	s.createUsageLog(other, otherKey, account, 999, 999, 99, today)
+	yesterday := s.createUsageLog(user, key, account, 10, 20, 2, today.Add(-time.Second))
+	midnight := s.createUsageLog(user, key, account, 3, 4, 1, today)
+	s.createUsageLog(user, key, account, 0, 0, 0, today)
+	_, err = s.tx.ExecContext(s.ctx, "UPDATE usage_logs SET compensated_cost = 2 WHERE id = $1", yesterday.ID)
+	s.Require().NoError(err)
+	_, err = s.tx.ExecContext(s.ctx, "UPDATE usage_logs SET compensated_cost = 0.25, cache_creation_tokens = 2, cache_read_tokens = 5, duration_ms = 42 WHERE id = $1", midnight.ID)
+	s.Require().NoError(err)
+
+	counter := &dashboardQueryCounter{sqlExecutor: s.repo.sql}
+	s.repo.sql = counter
+	stats, err := s.repo.GetUserDashboardStats(s.ctx, user.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(int64(2), stats.TotalAPIKeys)
+	s.Require().Equal(int64(1), stats.ActiveAPIKeys)
+	s.Require().Equal(int64(3), stats.TotalRequests)
+	s.Require().Equal(int64(2), stats.TodayRequests)
+	s.Require().Equal(int64(44), stats.TotalTokens)
+	s.Require().Equal(int64(14), stats.TodayTokens)
+	s.Require().Equal(3.0, stats.TotalActualCost)
+	s.Require().Equal(1.0, stats.TodayActualCost)
+	s.Require().Equal(0.75, stats.TotalNetActualCost)
+	s.Require().Equal(0.75, stats.TodayNetActualCost)
+	s.Require().Equal(42.0, stats.AverageDurationMs)
+	s.Require().Len(stats.ByPlatform, 1)
+	s.Require().Equal(int64(2), stats.ByPlatform[0].TotalRequests)
+	s.Require().Equal(int64(1), stats.ByPlatform[0].TodayRequests)
+	s.Require().LessOrEqual(counter.count, 4)
+}
 
 func (s *UsageLogRepoSuite) TestGetUserDashboardStats() {
 	user := mustCreateUser(s.T(), s.client, &service.User{Email: "userdash@test.com"})

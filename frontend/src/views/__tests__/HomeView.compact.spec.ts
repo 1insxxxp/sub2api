@@ -3,6 +3,16 @@ import { mount, RouterLinkStub } from '@vue/test-utils'
 
 import HomeView from '../HomeView.vue'
 
+const sceneLoaded = vi.hoisted(() => vi.fn())
+vi.mock('@/components/home/DaySkyScene.vue', () => {
+  sceneLoaded('day')
+  return { default: { template: '<div />' } }
+})
+vi.mock('@/components/home/RelayScene.vue', () => {
+  sceneLoaded('night')
+  return { default: { template: '<div />' } }
+})
+
 const { appStore, authStore } = vi.hoisted(() => ({
   appStore: {
     cachedPublicSettings: {} as Record<string, unknown>,
@@ -71,6 +81,14 @@ function modelPlazaDestination(wrapper: ReturnType<typeof mountHome>) {
 }
 
 describe('HomeView compact mode', () => {
+  it('does not load either WebGL scene in compact mode', async () => {
+    const wrapper = mountHome({ compact_home_enabled: true })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="compact-home"]').exists()).toBe(true)
+    expect(sceneLoaded).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   beforeEach(() => {
     authStore.isAuthenticated = false
     authStore.isAdmin = false

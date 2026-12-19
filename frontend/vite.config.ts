@@ -123,8 +123,18 @@ export default defineConfig(({ mode }) => {
               return 'vendor-vue'
             }
 
-            // UI 工具库（较大，单独分离）
-            if (id.includes('/@vueuse/') || id.includes('/xlsx/')) {
+            // 首页场景和管理端导出按需加载，避免随公共依赖进入每个页面。
+            if (id.includes('/three/')) {
+              return 'vendor-three'
+            }
+            if (id.includes('/postprocessing/')) {
+              return 'vendor-postprocessing'
+            }
+            if (id.includes('/xlsx/')) {
+              return 'vendor-xlsx'
+            }
+
+            if (id.includes('/@vueuse/')) {
               return 'vendor-ui'
             }
 
