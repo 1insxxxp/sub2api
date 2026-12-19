@@ -22,6 +22,7 @@ func probeExecutionFixture(t *testing.T, platform string, count int) (*GatewayHa
 	accounts := make([]service.Account, count)
 	for i := range accounts {
 		accounts[i] = probeGatewayAccount(int64(71+i), 7, platform, "public-model", "native-model")
+		accounts[i].Name = fmt.Sprintf("account-%d", accounts[i].ID)
 		accounts[i].Priority = i
 		accounts[i].Credentials["api_key"] = "fixture-only"
 		accounts[i].Credentials["base_url"] = "https://probe.example.invalid"
@@ -56,6 +57,9 @@ func TestModelProbeExecutionSwitchesWithinSelectedGroup(t *testing.T) {
 			require.Equal(t, "success", result.Status)
 			require.Equal(t, []int64{71, 72}, attempted)
 			require.Equal(t, 2, slots.accountReleaseCalls)
+			require.NotNil(t, result.Source)
+			require.Equal(t, int64(72), result.Source.AccountID)
+			require.Equal(t, int64(7), result.Source.GroupID)
 		})
 	}
 }
@@ -328,10 +332,14 @@ func TestModelProbeExecutionProductionSelectionAndForwardFailover(t *testing.T) 
 		resp.Header.Set("Content-Type", "text/event-stream")
 		return resp, nil
 	}
-	h.geminiCompatService = service.NewGeminiMessagesCompatService(nil, nil, nil, nil, nil, nil, u, nil, &config.Config{RunMode: config.RunModeSimple})
-	result, err := h.ExecuteForProbe(r.ctx, r.group, r.publicModel)
+	catalogRepo := &probeGatewayAccounts{byGroup: map[int64][]service.Account{7: {probeGatewayAccount(71, 7, service.PlatformGemini, "public-model", "native-model")}}}
+	h.geminiCompatService = service.NewGeminiMessagesCompatService(catalogRepo, nil, nil, nil, nil, nil, u, nil, &config.Config{RunMode: config.RunModeSimple})
+	result, err := h.ExecuteClientModelProbe(r.ctx, r.group, r.publicModel)
 	require.NoError(t, err)
 	require.Equal(t, "success", result.Status)
+	require.NotNil(t, result.Source)
+	require.Equal(t, int64(72), result.Source.AccountID)
+	require.Equal(t, "native-model", result.Source.UpstreamModel)
 	require.Len(t, u.requests, 2)
 	require.Equal(t, []int64{71, 72}, slots.ids)
 	require.Equal(t, 2, slots.accountReleaseCalls)

@@ -2,8 +2,11 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
@@ -17,6 +20,69 @@ type clientModelsAdminService struct {
 	service.AdminService
 	group *service.Group
 	err   error
+}
+
+func TestGroupClientModelProbe(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	group := &service.Group{ID: 9, Name: "Gemini", Platform: service.PlatformGemini, Status: service.StatusActive, Hydrated: true}
+	for _, test := range []struct {
+		name       string
+		body       string
+		group      *service.Group
+		restricted bool
+		err        error
+		status     int
+	}{
+		{name: "source shown to full admin", body: `{"model":"public/model"}`, group: group, status: 200},
+		{name: "missing model", body: `{}`, group: group, status: 400},
+		{name: "extra fields rejected", body: `{"model":"public/model","account_id":5}`, group: group, status: 400},
+		{name: "invalid model", body: `{"model":"hidden"}`, group: group, err: service.ErrModelProbeInvalid, status: 400},
+		{name: "safe failed result", body: `{"model":"public/model"}`, group: group, err: errors.New("api_key=secret upstream.example"), status: 200},
+		{name: "restricted key", body: `{"model":"public/model"}`, group: group, restricted: true, status: 403},
+		{name: "inactive", body: `{"model":"public/model"}`, group: &service.Group{ID: 9, Status: "inactive"}, status: 409},
+		{name: "missing group", body: `{"model":"public/model"}`, status: 404},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			h := &GroupHandler{adminService: &clientModelsAdminService{group: test.group}}
+			rec := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(rec)
+			c.Request = httptest.NewRequest(http.MethodPost, "/api/v1/admin/groups/9/client-models/probe", strings.NewReader(test.body))
+			c.Request.Header.Set("Content-Type", "application/json")
+			c.Params = gin.Params{{Key: "id", Value: "9"}}
+			if test.restricted {
+				c.Request = c.Request.WithContext(adminaccess.WithPrincipal(c.Request.Context(), &adminaccess.Principal{}))
+			}
+			called := false
+			h.ProbeClientModel(func(ctx context.Context, got *service.Group, model string) (service.ModelProbeExecution, error) {
+				called = true
+				require.Same(t, group, got)
+				require.NotEmpty(t, model)
+				_, ok := ctx.Deadline()
+				require.True(t, ok)
+				return service.ModelProbeExecution{Status: "success", Source: &service.ModelProbeSource{AccountID: 71, AccountName: "source account", GroupID: 9, GroupName: "Gemini", UpstreamModel: "native-model"}}, test.err
+			})(c)
+			require.Equal(t, test.status, rec.Code, rec.Body.String())
+			if test.status == 200 {
+				require.True(t, called)
+				var payload struct {
+					Data struct {
+						Status string                    `json:"status"`
+						Source *service.ModelProbeSource `json:"source"`
+					} `json:"data"`
+				}
+				require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+				if test.err == nil {
+					require.Equal(t, "success", payload.Data.Status)
+					require.NotNil(t, payload.Data.Source)
+					require.Equal(t, int64(71), payload.Data.Source.AccountID)
+				} else {
+					require.Equal(t, "failed", payload.Data.Status)
+					require.NotContains(t, rec.Body.String(), "secret")
+					require.NotContains(t, rec.Body.String(), "upstream.example")
+				}
+			}
+		})
+	}
 }
 
 func (s *clientModelsAdminService) GetGroup(context.Context, int64) (*service.Group, error) {

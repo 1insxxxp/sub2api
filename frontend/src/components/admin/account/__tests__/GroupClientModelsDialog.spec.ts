@@ -4,11 +4,12 @@ import GroupClientModelsDialog from '../GroupClientModelsDialog.vue'
 import Select from '@/components/common/Select.vue'
 import type { AdminGroup } from '@/types'
 
-const { getClientModels, copyToClipboard } = vi.hoisted(() => ({
+const { getClientModels, probeClientModel, copyToClipboard } = vi.hoisted(() => ({
   getClientModels: vi.fn(),
+  probeClientModel: vi.fn(),
   copyToClipboard: vi.fn()
 }))
-vi.mock('@/api/admin', () => ({ adminAPI: { groups: { getClientModels } } }))
+vi.mock('@/api/admin', () => ({ adminAPI: { groups: { getClientModels, probeClientModel } } }))
 vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
@@ -28,6 +29,7 @@ function mountDialog(props: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   getClientModels.mockResolvedValue(['gemini/public-name', 'gpt-custom'])
+  probeClientModel.mockImplementation(async (group_id: number, model: string) => ({ group_id, model, status: 'success', duration_ms: 123, started_at: '2026-12-15T00:00:00Z', source: { account_id: 71, account_name: 'actual account', group_id: 12, group_name: 'source group', upstream_model: 'native-model' } }))
 })
 
 describe('GroupClientModelsDialog', () => {
@@ -47,7 +49,7 @@ describe('GroupClientModelsDialog', () => {
     expect(copyToClipboard).toHaveBeenLastCalledWith('gemini/public-name\ngpt-custom')
     await wrapper.get('input').setValue('GEMINI/')
     expect(wrapper.findAll('li')).toHaveLength(1)
-    await wrapper.get('li button').trigger('click')
+    await wrapper.get('li button[aria-label="common.copy gemini/public-name"]').trigger('click')
     expect(copyToClipboard).toHaveBeenLastCalledWith('gemini/public-name')
     await wrapper.get('button[aria-label="admin.accounts.clientModels.copyAll"]').trigger('click')
     expect(copyToClipboard).toHaveBeenLastCalledWith('gemini/public-name')
@@ -118,5 +120,99 @@ describe('GroupClientModelsDialog', () => {
     const lastSignal = getClientModels.mock.calls[1][1] as AbortSignal
     wrapper.unmount()
     expect(lastSignal.aborted).toBe(true)
+  })
+
+  it('probes a single full model name and shows the actual source account, group, and mapped model', async () => {
+    const wrapper = mountDialog()
+    await flushPromises()
+    await wrapper.get('button[aria-label="admin.accounts.clientModels.probe gemini/public-name"]').trigger('click')
+    await flushPromises()
+    expect(probeClientModel).toHaveBeenCalledTimes(1)
+    expect(probeClientModel).toHaveBeenCalledWith(9, 'gemini/public-name', expect.any(AbortSignal))
+    const row = wrapper.findAll('li')[0]
+    expect(row.text()).toContain('actual account')
+    expect(row.text()).toContain('#71')
+    expect(row.text()).toContain('source group')
+    expect(row.text()).toContain('native-model')
+    expect(row.text()).toContain('123 ms')
+    expect(wrapper.findAll('li')[1].text()).not.toContain('actual account')
+  })
+
+  it('confirms batch requests, runs sequentially, and prevents duplicate starts', async () => {
+    let finish!: (value: unknown) => void
+    probeClientModel.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const wrapper = mountDialog()
+    await flushPromises()
+    await wrapper.get('[data-test="client-probe-all"]').trigger('click')
+    expect(probeClientModel).not.toHaveBeenCalled()
+    await wrapper.get('[data-test="client-probe-confirm"]').trigger('click')
+    expect(probeClientModel).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuemax')).toBe('2')
+    expect(wrapper.get('button[aria-label="admin.accounts.clientModels.probe gpt-custom"]').attributes('disabled')).toBeDefined()
+    finish({ status: 'success', duration_ms: 1 })
+    await flushPromises()
+    expect(probeClientModel).toHaveBeenCalledTimes(2)
+    expect(probeClientModel.mock.calls.map(call => call.slice(0, 2))).toEqual([[9, 'gemini/public-name'], [9, 'gpt-custom']])
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('2')
+  })
+
+  it('probes only the filtered list and reports failures with no invented account source', async () => {
+    const wrapper = mountDialog()
+    await flushPromises()
+    await wrapper.get('input').setValue('gpt')
+    await wrapper.get('[data-test="client-probe-all"]').trigger('click')
+    probeClientModel.mockRejectedValueOnce(new Error('Network failed'))
+    await wrapper.get('[data-test="client-probe-confirm"]').trigger('click')
+    await flushPromises()
+    expect(probeClientModel).toHaveBeenCalledTimes(1)
+    expect(probeClientModel).toHaveBeenCalledWith(9, 'gpt-custom', expect.any(AbortSignal))
+    expect(wrapper.text()).toContain('modelProbes.status.failed')
+    expect(wrapper.text()).toContain('admin.accounts.clientModels.noSource')
+  })
+
+  it('continues a batch after a failed model and allows that model to be retried', async () => {
+    probeClientModel.mockRejectedValueOnce(new Error('Network failed'))
+    const wrapper = mountDialog()
+    await flushPromises()
+    await wrapper.get('[data-test="client-probe-all"]').trigger('click')
+    await wrapper.get('[data-test="client-probe-confirm"]').trigger('click')
+    await flushPromises()
+    expect(probeClientModel).toHaveBeenCalledTimes(2)
+    expect(wrapper.findAll('li')[0].text()).toContain('modelProbes.status.failed')
+    expect(wrapper.findAll('li')[1].text()).toContain('modelProbes.status.success')
+    await wrapper.get('button[aria-label="admin.accounts.clientModels.probe gemini/public-name"]').trigger('click')
+    await flushPromises()
+    expect(probeClientModel).toHaveBeenCalledTimes(3)
+    expect(wrapper.findAll('li')[0].text()).toContain('modelProbes.status.success')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('1')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuemax')).toBe('1')
+  })
+
+  it('stops queued probes and ignores late responses after stop, group switch, and close', async () => {
+    let finish!: (value: unknown) => void
+    probeClientModel.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    const wrapper = mountDialog()
+    await flushPromises()
+    await wrapper.get('[data-test="client-probe-all"]').trigger('click')
+    await wrapper.get('[data-test="client-probe-confirm"]').trigger('click')
+    const signal = probeClientModel.mock.calls[0][2] as AbortSignal
+    await wrapper.get('[data-test="client-probe-stop"]').trigger('click')
+    expect(signal.aborted).toBe(true)
+    finish({ status: 'success', source: { account_name: 'stale account' } })
+    await flushPromises()
+    expect(probeClientModel).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).not.toContain('stale account')
+    await wrapper.get('button[aria-label="admin.accounts.clientModels.probe gpt-custom"]').trigger('click')
+    const switchedSignal = probeClientModel.mock.calls[1][2] as AbortSignal
+    wrapper.getComponent(Select).vm.$emit('update:modelValue', 12)
+    await flushPromises()
+    expect(switchedSignal.aborted).toBe(true)
+    finish({ status: 'success', source: { account_name: 'stale account' } })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('stale account')
+    await wrapper.get('button[aria-label="admin.accounts.clientModels.probe gpt-custom"]').trigger('click')
+    const closedSignal = probeClientModel.mock.calls[2][2] as AbortSignal
+    await wrapper.setProps({ show: false })
+    expect(closedSignal.aborted).toBe(true)
   })
 })

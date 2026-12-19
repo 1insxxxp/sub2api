@@ -35,6 +35,19 @@ type ModelProbeResult struct {
 type ModelProbeExecution struct {
 	Status    string
 	ErrorCode string
+	Source    *ModelProbeSource `json:"-"`
+}
+
+// ModelProbeSource contains allowlisted routing evidence for full administrators.
+// Execution keeps it private so the user-support probe facade stays redacted.
+type ModelProbeSource struct {
+	AccountID     int64  `json:"account_id"`
+	AccountName   string `json:"account_name"`
+	Platform      string `json:"platform"`
+	AccountType   string `json:"account_type"`
+	GroupID       int64  `json:"group_id"`
+	GroupName     string `json:"group_name"`
+	UpstreamModel string `json:"upstream_model,omitempty"`
 }
 
 // ModelProbeSelection is private infrastructure data and must never be serialized.

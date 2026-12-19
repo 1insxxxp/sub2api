@@ -10,7 +10,19 @@ export default {
         noMatches: '没有匹配的模型',
         empty: '当前分组没有返回模型',
         loadFailed: '获取用户可见模型失败',
-        scope: '分组完整目录，调用仍需满足用户权限、余额及账号可用条件。'
+        scope: '分组完整目录，调用仍需满足用户权限、余额及账号可用条件。',
+        probe: '探测',
+        probeAll: '一键探测',
+        confirmCost: '确认探测当前列表中的 {count} 个模型？会实际调用上游并可能产生费用。',
+        probeCost: '探测可能产生上游费用，不扣客户余额。停止后在途请求仍可能产生费用。',
+        progress: '已完成 {completed} / {total}',
+        successCount: '成功 {count}',
+        account: '调用账号',
+        sourceGroup: '来源分组',
+        upstreamModel: '上游模型',
+        unnamed: '未命名账号',
+        unknownModel: '转发器未返回',
+        noSource: '未取得账号来源'
       },
       defaultCacheTTL: {
         label: '默认缓存时长',

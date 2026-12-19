@@ -18,9 +18,10 @@ import (
 )
 
 type modelProbeForwardResult struct {
-	Outcome      *service.ResponseOutcome
-	FirstTokenMs *int
-	MediaSuccess bool
+	Outcome       *service.ResponseOutcome
+	FirstTokenMs  *int
+	MediaSuccess  bool
+	UpstreamModel string
 }
 
 // forwardModelProbe owns only one selected account's production forwarding.
@@ -192,7 +193,7 @@ func (h *GatewayHandler) forwardModelProbeText(c *gin.Context, r *modelProbeRout
 	if result == nil {
 		return nil, err
 	}
-	return &modelProbeForwardResult{Outcome: result.Outcome, FirstTokenMs: result.FirstTokenMs}, err
+	return &modelProbeForwardResult{Outcome: result.Outcome, FirstTokenMs: result.FirstTokenMs, UpstreamModel: result.UpstreamModel}, err
 }
 
 func (h *GatewayHandler) forwardModelProbeClaude(c *gin.Context, r *modelProbeRoute, a *service.Account, endpoint string, body []byte) (*service.ForwardResult, error) {
@@ -253,7 +254,7 @@ func modelProbeOpenAIResult(result *service.OpenAIForwardResult) *modelProbeForw
 	if result == nil {
 		return nil
 	}
-	return &modelProbeForwardResult{Outcome: result.Outcome, FirstTokenMs: result.FirstTokenMs}
+	return &modelProbeForwardResult{Outcome: result.Outcome, FirstTokenMs: result.FirstTokenMs, UpstreamModel: result.UpstreamModel}
 }
 
 func (h *GatewayHandler) forwardModelProbeMedia(c *gin.Context, r *modelProbeRoute, a *service.Account, endpoint, mapped string) (*modelProbeForwardResult, error) {

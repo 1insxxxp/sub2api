@@ -159,6 +159,33 @@ export async function getClientModels(id: number, signal?: AbortSignal): Promise
   return [...new Set(data.data.map(model => model.id))]
 }
 
+export interface ClientModelProbeSource {
+  account_id: number
+  account_name: string
+  platform: string
+  account_type: string
+  group_id: number
+  group_name: string
+  upstream_model?: string
+}
+
+export interface ClientModelProbeResult {
+  group_id: number
+  model: string
+  status: 'success' | 'failed' | 'timeout' | 'cancelled' | 'unsupported'
+  duration_ms: number
+  started_at: string
+  error_code?: string
+  source?: ClientModelProbeSource
+}
+
+export async function probeClientModel(id: number, model: string, signal?: AbortSignal): Promise<ClientModelProbeResult> {
+  const { data } = await apiClient.post<ClientModelProbeResult>(
+    `/admin/groups/${id}/client-models/probe`, { model }, { signal, timeout: 180000 }
+  )
+  return data
+}
+
 /** Preview effective pricing for models before publishing a group configuration. */
 export async function previewPricingCoverage(
   request: GroupPricingCoverageRequest
@@ -631,6 +658,7 @@ export const groupsAPI = {
   getModelsListCandidates: getModelAllowlistCandidates,
   getModelAllowlistCandidates,
   getClientModels,
+  probeClientModel,
   previewPricingCoverage,
   getSystemCustomGroupCandidates,
   createSystemCustomGroup,
