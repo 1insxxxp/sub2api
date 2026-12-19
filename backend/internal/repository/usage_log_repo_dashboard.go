@@ -396,107 +396,101 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 		return nil, err
 	}
 
-	// 今日与近五分钟指标复用累计统计的扫描，时间边界来自同一个时刻。
+	// 非计费记录仍参与总量；平台明细只包含既有成功口径的记录。
+	// 先按平台聚合，再在少量分组上求总量，避免二次扫描历史明细。
+	platformExpr := "CASE WHEN " + usageLogSuccessFilterUL + " THEN " + usageLogEffectivePlatformExpr + " ELSE NULL END"
 	usageStatsQuery := `
+		WITH platform_usage AS (
+			SELECT
+				` + platformExpr + ` AS platform,
+				COUNT(*) AS requests,
+				COALESCE(SUM(ul.input_tokens), 0) AS input_tokens,
+				COALESCE(SUM(ul.output_tokens), 0) AS output_tokens,
+				COALESCE(SUM(ul.cache_creation_tokens), 0) AS cache_creation_tokens,
+				COALESCE(SUM(ul.cache_read_tokens), 0) AS cache_read_tokens,
+				COALESCE(SUM(ul.total_cost), 0) AS total_cost,
+				COALESCE(SUM(ul.actual_cost), 0) AS actual_cost,
+				COALESCE(SUM(GREATEST(ul.actual_cost - ul.compensated_cost, 0)), 0) AS net_actual_cost,
+				COALESCE(SUM(ul.duration_ms), 0) AS duration_ms,
+				COUNT(ul.duration_ms) AS duration_count,
+				COUNT(*) FILTER (WHERE ul.created_at >= $2) AS today_requests,
+				COALESCE(SUM(ul.input_tokens) FILTER (WHERE ul.created_at >= $2), 0) AS today_input_tokens,
+				COALESCE(SUM(ul.output_tokens) FILTER (WHERE ul.created_at >= $2), 0) AS today_output_tokens,
+				COALESCE(SUM(ul.cache_creation_tokens) FILTER (WHERE ul.created_at >= $2), 0) AS today_cache_creation_tokens,
+				COALESCE(SUM(ul.cache_read_tokens) FILTER (WHERE ul.created_at >= $2), 0) AS today_cache_read_tokens,
+				COALESCE(SUM(ul.total_cost) FILTER (WHERE ul.created_at >= $2), 0) AS today_cost,
+				COALESCE(SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $2), 0) AS today_actual_cost,
+				COALESCE(SUM(GREATEST(ul.actual_cost - ul.compensated_cost, 0)) FILTER (WHERE ul.created_at >= $2), 0) AS today_net_actual_cost,
+				COUNT(*) FILTER (WHERE ul.created_at >= $3) AS recent_requests,
+				COALESCE(SUM(ul.input_tokens + ul.output_tokens) FILTER (WHERE ul.created_at >= $3), 0) AS recent_tokens
+			FROM usage_logs ul
+			LEFT JOIN groups g ON g.id = ul.group_id
+			LEFT JOIN accounts a ON a.id = ul.account_id
+			WHERE ul.user_id = $1
+			GROUP BY ` + platformExpr + `
+		)
 		SELECT
-			COUNT(*) as total_requests,
-			COALESCE(SUM(input_tokens), 0) as total_input_tokens,
-			COALESCE(SUM(output_tokens), 0) as total_output_tokens,
-			COALESCE(SUM(cache_creation_tokens), 0) as total_cache_creation_tokens,
-			COALESCE(SUM(cache_read_tokens), 0) as total_cache_read_tokens,
-			COALESCE(SUM(total_cost), 0) as total_cost,
-			COALESCE(SUM(actual_cost), 0) as total_actual_cost,
-			COALESCE(SUM(GREATEST(actual_cost - compensated_cost, 0)), 0) as total_net_actual_cost,
-			COALESCE(AVG(duration_ms), 0) as avg_duration_ms,
-			COUNT(*) FILTER (WHERE created_at >= $2) as today_requests,
-			COALESCE(SUM(input_tokens) FILTER (WHERE created_at >= $2), 0) as today_input_tokens,
-			COALESCE(SUM(output_tokens) FILTER (WHERE created_at >= $2), 0) as today_output_tokens,
-			COALESCE(SUM(cache_creation_tokens) FILTER (WHERE created_at >= $2), 0) as today_cache_creation_tokens,
-			COALESCE(SUM(cache_read_tokens) FILTER (WHERE created_at >= $2), 0) as today_cache_read_tokens,
-			COALESCE(SUM(total_cost) FILTER (WHERE created_at >= $2), 0) as today_cost,
-			COALESCE(SUM(actual_cost) FILTER (WHERE created_at >= $2), 0) as today_actual_cost,
-			COALESCE(SUM(GREATEST(actual_cost - compensated_cost, 0)) FILTER (WHERE created_at >= $2), 0) as today_net_actual_cost,
-			COUNT(*) FILTER (WHERE created_at >= $3) as recent_requests,
-			COALESCE(SUM(input_tokens + output_tokens) FILTER (WHERE created_at >= $3), 0) as recent_tokens
-		FROM usage_logs
-		WHERE user_id = $1
+			platform, requests,
+			input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens,
+			actual_cost, today_requests,
+			today_input_tokens + today_output_tokens + today_cache_creation_tokens + today_cache_read_tokens,
+			today_actual_cost,
+			SUM(requests) OVER (),
+			SUM(input_tokens) OVER (), SUM(output_tokens) OVER (),
+			SUM(cache_creation_tokens) OVER (), SUM(cache_read_tokens) OVER (),
+			SUM(total_cost) OVER (), SUM(actual_cost) OVER (), SUM(net_actual_cost) OVER (),
+			COALESCE(SUM(duration_ms) OVER ()::numeric / NULLIF(SUM(duration_count) OVER (), 0), 0),
+			SUM(today_requests) OVER (),
+			SUM(today_input_tokens) OVER (), SUM(today_output_tokens) OVER (),
+			SUM(today_cache_creation_tokens) OVER (), SUM(today_cache_read_tokens) OVER (),
+			SUM(today_cost) OVER (), SUM(today_actual_cost) OVER (), SUM(today_net_actual_cost) OVER (),
+			SUM(recent_requests) OVER (), SUM(recent_tokens) OVER ()
+		FROM platform_usage
+		ORDER BY actual_cost DESC
 	`
-	var recentRequests, recentTokens int64
-	if err := scanSingleRow(
-		ctx,
-		r.sql,
-		usageStatsQuery,
-		[]any{userID, today, fiveMinutesAgo},
-		&stats.TotalRequests,
-		&stats.TotalInputTokens,
-		&stats.TotalOutputTokens,
-		&stats.TotalCacheCreationTokens,
-		&stats.TotalCacheReadTokens,
-		&stats.TotalCost,
-		&stats.TotalActualCost,
-		&stats.TotalNetActualCost,
-		&stats.AverageDurationMs,
-		&stats.TodayRequests,
-		&stats.TodayInputTokens,
-		&stats.TodayOutputTokens,
-		&stats.TodayCacheCreationTokens,
-		&stats.TodayCacheReadTokens,
-		&stats.TodayCost,
-		&stats.TodayActualCost,
-		&stats.TodayNetActualCost,
-		&recentRequests,
-		&recentTokens,
-	); err != nil {
-		return nil, err
-	}
-	stats.TotalTokens = stats.TotalInputTokens + stats.TotalOutputTokens + stats.TotalCacheCreationTokens + stats.TotalCacheReadTokens
-	stats.TodayTokens = stats.TodayInputTokens + stats.TodayOutputTokens + stats.TodayCacheCreationTokens + stats.TodayCacheReadTokens
-	stats.Rpm = recentRequests / 5
-	stats.Tpm = recentTokens / 5
-
-	// 按"有效平台"维度拆分（group.platform 优先，否则 account.platform）。
-	// 与 ops 路径口径一致；HAVING 过滤掉无法确定平台的行（避免出现空字符串平台）。
-	// 与上面 usageStatsQuery 的总值可能略微差异，原因有二：
-	//   1) 无平台归属的极少数行（group/account 都没 platform）会被 HAVING 排除；
-	//   2) usageLogSuccessFilterUL 会把 actual_cost = 0 的失败 placeholder 行排除，
-	//      而 usageStatsQuery 会把这些行的 request 计数算进去。
-	platformQuery := `
-		SELECT
-			` + usageLogEffectivePlatformExpr + ` as platform,
-			COUNT(*) as total_requests,
-			COALESCE(SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens), 0) as total_tokens,
-			COALESCE(SUM(ul.actual_cost), 0) as total_actual_cost,
-			COUNT(*) FILTER (WHERE ul.created_at >= $2) as today_requests,
-			COALESCE(SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens) FILTER (WHERE ul.created_at >= $2), 0) as today_tokens,
-			COALESCE(SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $2), 0) as today_actual_cost
-		FROM usage_logs ul
-		LEFT JOIN groups g ON g.id = ul.group_id
-		LEFT JOIN accounts a ON a.id = ul.account_id
-		WHERE ul.user_id = $1
-		  AND ` + usageLogSuccessFilterUL + `
-		GROUP BY ` + usageLogEffectivePlatformExpr + `
-		HAVING ` + usageLogEffectivePlatformExpr + ` IS NOT NULL AND ` + usageLogEffectivePlatformExpr + ` <> ''
-		ORDER BY total_actual_cost DESC
-	`
-	rows, err := r.sql.QueryContext(ctx, platformQuery, userID, today)
+	rows, err := r.sql.QueryContext(ctx, usageStatsQuery, userID, today, fiveMinutesAgo)
 	if err != nil {
 		return nil, err
 	}
+	var recentRequests, recentTokens int64
 	for rows.Next() {
 		var p PlatformDashboardStats
+		var platform sql.NullString
 		if err := rows.Scan(
-			&p.Platform,
+			&platform,
 			&p.TotalRequests,
 			&p.TotalTokens,
 			&p.TotalActualCost,
 			&p.TodayRequests,
 			&p.TodayTokens,
 			&p.TodayActualCost,
+			&stats.TotalRequests,
+			&stats.TotalInputTokens,
+			&stats.TotalOutputTokens,
+			&stats.TotalCacheCreationTokens,
+			&stats.TotalCacheReadTokens,
+			&stats.TotalCost,
+			&stats.TotalActualCost,
+			&stats.TotalNetActualCost,
+			&stats.AverageDurationMs,
+			&stats.TodayRequests,
+			&stats.TodayInputTokens,
+			&stats.TodayOutputTokens,
+			&stats.TodayCacheCreationTokens,
+			&stats.TodayCacheReadTokens,
+			&stats.TodayCost,
+			&stats.TodayActualCost,
+			&stats.TodayNetActualCost,
+			&recentRequests,
+			&recentTokens,
 		); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
-		stats.ByPlatform = append(stats.ByPlatform, p)
+		if platform.Valid && platform.String != "" {
+			p.Platform = platform.String
+			stats.ByPlatform = append(stats.ByPlatform, p)
+		}
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -504,6 +498,10 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	stats.TotalTokens = stats.TotalInputTokens + stats.TotalOutputTokens + stats.TotalCacheCreationTokens + stats.TotalCacheReadTokens
+	stats.TodayTokens = stats.TodayInputTokens + stats.TodayOutputTokens + stats.TodayCacheCreationTokens + stats.TodayCacheReadTokens
+	stats.Rpm = recentRequests / 5
+	stats.Tpm = recentTokens / 5
 
 	return stats, nil
 }
