@@ -139,14 +139,14 @@ describe('GroupClientModelsDialog', () => {
     expect(wrapper.findAll('li')[1].text()).not.toContain('actual account')
   })
 
-  it('runs up to four probes concurrently and starts queued requests as slots free up', async () => {
+  it('starts all probes concurrently and updates progress as each finishes', async () => {
     getClientModels.mockResolvedValue(['one', 'two', 'three', 'four', 'five', 'six'])
     const finishes: Array<(value: unknown) => void> = []
     probeClientModel.mockImplementation(() => new Promise(resolve => { finishes.push(resolve) }))
     const wrapper = mountDialog()
     await flushPromises()
     await wrapper.get('[data-test="client-probe-all"]').trigger('click')
-    expect(probeClientModel).toHaveBeenCalledTimes(4)
+    expect(probeClientModel).toHaveBeenCalledTimes(6)
     expect(wrapper.find('[data-test="client-probe-confirm"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="client-probe-summary"]').text()).toContain('admin.accounts.batchTotalCount')
     expect(wrapper.get('[data-test="client-probe-summary"]').text()).toContain('admin.accounts.batchSuccessCount')
@@ -155,7 +155,7 @@ describe('GroupClientModelsDialog', () => {
     expect(wrapper.get('button[aria-label="admin.accounts.clientModels.probe six"]').attributes('disabled')).toBeDefined()
     finishes[2]({ status: 'success', duration_ms: 1 })
     await flushPromises()
-    expect(probeClientModel).toHaveBeenCalledTimes(5)
+    expect(probeClientModel).toHaveBeenCalledTimes(6)
     expect(probeClientModel.mock.calls[4].slice(0, 2)).toEqual([9, 'five'])
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('1')
     finishes[0]({ status: 'success', duration_ms: 1 })
@@ -181,7 +181,7 @@ describe('GroupClientModelsDialog', () => {
     expect(wrapper.findAll('[data-test="client-probe-error"]')).toHaveLength(2)
   })
 
-  it('does not start queued models after stopping concurrent probes', async () => {
+  it('aborts all concurrent probes and ignores responses after stopping', async () => {
     getClientModels.mockResolvedValue(['one', 'two', 'three', 'four', 'five'])
     const finishes: Array<(value: unknown) => void> = []
     probeClientModel.mockImplementation(() => new Promise(resolve => { finishes.push(resolve) }))
@@ -189,10 +189,11 @@ describe('GroupClientModelsDialog', () => {
     await flushPromises()
     await wrapper.get('[data-test="client-probe-all"]').trigger('click')
     await wrapper.get('[data-test="client-probe-stop"]').trigger('click')
-    expect((probeClientModel.mock.calls[0][2] as AbortSignal).aborted).toBe(true)
+    expect(probeClientModel).toHaveBeenCalledTimes(5)
+    expect(probeClientModel.mock.calls.every(call => (call[2] as AbortSignal).aborted)).toBe(true)
     finishes.forEach(finish => finish({ status: 'success', duration_ms: 1 }))
     await flushPromises()
-    expect(probeClientModel).toHaveBeenCalledTimes(4)
+    expect(probeClientModel).toHaveBeenCalledTimes(5)
     expect(wrapper.get('[data-test="client-probe-summary"]').text()).toContain('admin.accounts.batchCancelledCount 5')
   })
 
