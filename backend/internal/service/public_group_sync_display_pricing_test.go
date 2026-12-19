@@ -5,12 +5,36 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/stretchr/testify/require"
 )
+
+func BenchmarkPublicGroupSyncDisplayPricing(b *testing.B) {
+	group := Group{ID: 1, Platform: PlatformOpenAI, RateMultiplier: 1}
+	channel := Channel{ID: 1, Status: StatusActive, GroupIDs: []int64{1}}
+	models := make([]string, 200)
+	for i := range models {
+		models[i] = fmt.Sprintf("test-model-%03d", i)
+		channel.ModelPricing = append(channel.ModelPricing, ChannelModelPricing{
+			Platform: PlatformOpenAI, Models: []string{models[i]}, BillingMode: BillingModeToken,
+			InputPrice: ptrFloat64(0.000001), OutputPrice: ptrFloat64(0.000002),
+		})
+	}
+	catalog := populateChannelCache([]Channel{channel}, map[int64]string{1: PlatformOpenAI})
+	svc := NewPublicGroupSyncService(nil, nil, nil, nil)
+	svc.SetCategoryDefaults(nil, NewModelPricingResolver(nil, nil))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		quotes, err := svc.ordinaryDisplayPricing(context.Background(), &group, models, catalog, nil)
+		if err != nil || len(quotes) != len(models) {
+			b.Fatalf("display pricing returned %d quotes: %v", len(quotes), err)
+		}
+	}
+}
 
 func TestPublicGroupSyncOrdinaryDisplayPricing(t *testing.T) {
 	for _, rate := range []float64{1.5, 0.63, 0} {
@@ -106,7 +130,7 @@ func TestPublicGroupSyncDisplayPricingDoesNotGuessCompositeRoutes(t *testing.T) 
 	group := Group{ID: 1, Platform: PlatformComposite, RateMultiplier: 1}
 	svc := NewPublicGroupSyncService(nil, nil, nil, nil)
 	svc.SetCategoryDefaults(nil, NewModelPricingResolver(nil, NewBillingService(&config.Config{}, &PricingService{})))
-	quotes, err := svc.ordinaryDisplayPricing(context.Background(), &group, []string{"gpt-5.4"}, populateChannelCache(nil, nil))
+	quotes, err := svc.ordinaryDisplayPricing(context.Background(), &group, []string{"gpt-5.4"}, populateChannelCache(nil, nil), nil)
 	require.NoError(t, err)
 	require.Empty(t, quotes, "ordinary composite quotes require explicit route declarations; do not guess a fallback model price")
 }

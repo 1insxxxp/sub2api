@@ -10,7 +10,7 @@ import (
 // model was already enumerated from channel pricing. Reuse the settlement
 // projection so aliases and channel/account billing names follow the same rules
 // as category-default quotes, without scheduling requests or changing billing.
-func (s *PublicGroupSyncService) ordinaryDisplayPricing(ctx context.Context, group *Group, models []string, catalog *channelCache) (map[string]PublicGroupSyncModel, error) {
+func (s *PublicGroupSyncService) ordinaryDisplayPricing(ctx context.Context, group *Group, models []string, catalog *channelCache, accounts []Account) (map[string]PublicGroupSyncModel, error) {
 	if s.pricingResolver == nil || len(models) == 0 {
 		return nil, nil
 	}
@@ -19,14 +19,7 @@ func (s *PublicGroupSyncService) ordinaryDisplayPricing(ctx context.Context, gro
 	if group.Platform == PlatformComposite {
 		return nil, nil
 	}
-	source := CategoryDefaultSourceSnapshot{Group: group, Channel: catalog.channelByGroupID[group.ID]}
-	if s.accounts != nil {
-		accounts, err := s.accounts.ListSchedulableByGroupID(ctx, group.ID)
-		if err != nil {
-			return nil, fmt.Errorf("public group %d display accounts: %w", group.ID, err)
-		}
-		source.Accounts = accounts
-	}
+	source := CategoryDefaultSourceSnapshot{Group: group, Channel: catalog.channelByGroupID[group.ID], Accounts: accounts}
 	quotes := make(map[string]PublicGroupSyncModel, len(models))
 	for _, name := range models {
 		resolved, platform, err := resolvePublicGroupSyncSourcePricing(ctx, s.pricingResolver, source, name)
