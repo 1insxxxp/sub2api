@@ -39,6 +39,7 @@ const publicSettings = {
   turnstile_site_key: 'site-key',
   site_name: 'Sub2API',
   registration_email_suffix_whitelist: [],
+  registration_qq_numeric_only: false,
   linuxdo_oauth_enabled: false,
   wechat_oauth_enabled: false,
   oidc_oauth_enabled: false,
@@ -528,6 +529,49 @@ describe('RegisterView invitation layout', () => {
     expect(registerMock).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'user@allowed.com' })
     )
+    expect(showErrorMock).not.toHaveBeenCalled()
+  })
+
+  it('blocks non-numeric QQ addresses before navigating to email verification', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings,
+      turnstile_enabled: false,
+      email_verify_enabled: true,
+      registration_qq_numeric_only: true
+    })
+
+    const wrapper = mountRegister()
+    await flushPromises()
+    await wrapper.get('#email').setValue('xiapeng8618@qq.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(wrapper.get('#email').classes()).toContain('input-error')
+    expect(showErrorMock).toHaveBeenCalledWith('auth.qqEmailNumericRequired')
+    expect(pushMock).not.toHaveBeenCalled()
+    expect(registerMock).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('register_data')).toBeNull()
+  })
+
+  it('allows numeric QQ addresses to continue to email verification', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings,
+      turnstile_enabled: false,
+      email_verify_enabled: true,
+      registration_qq_numeric_only: true
+    })
+
+    const wrapper = mountRegister()
+    await flushPromises()
+    await wrapper.get('#email').setValue('123456789@qq.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(pushMock).toHaveBeenCalledWith('/email-verify')
     expect(showErrorMock).not.toHaveBeenCalled()
   })
 })

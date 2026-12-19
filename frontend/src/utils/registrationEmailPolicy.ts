@@ -80,6 +80,19 @@ function extractRegistrationEmailDomain(email: string): string {
   return raw.slice(atIndex + 1)
 }
 
+// Keep in sync with backend IsNumericQQRegistrationEmail: only qq.com local
+// parts are restricted, while all other domains pass this policy check.
+export function isNumericQQRegistrationEmail(email: string): boolean {
+  const raw = String(email || '').trim().toLowerCase()
+  const atIndex = raw.indexOf('@')
+  if (atIndex <= 0 || atIndex !== raw.lastIndexOf('@')) {
+    return true
+  }
+  const local = raw.slice(0, atIndex)
+  const domain = raw.slice(atIndex + 1).replace(/\.+$/, '')
+  return domain !== 'qq.com' || /^\d+$/.test(local)
+}
+
 export function isRegistrationEmailSuffixAllowed(
   email: string,
   whitelist: string[] | null | undefined

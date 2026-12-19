@@ -75,6 +75,7 @@ export default {
     contactSupport: '联系客服',
     add: '添加',
     invalidEmail: '请输入有效的邮箱地址',
+    qqEmailNumericRequired: 'QQ 邮箱必须使用纯数字账号，例如 123456789@qq.com',
     optional: '可选',
     selectOption: '请选择',
     searchPlaceholder: '搜索...',

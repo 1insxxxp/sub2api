@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatRegistrationEmailSuffixWhitelistForMessage,
+  isNumericQQRegistrationEmail,
   isRegistrationEmailSuffixAllowed,
   isRegistrationEmailSuffixDomainValid,
   normalizeRegistrationEmailSuffixDomain,
@@ -10,6 +11,14 @@ import {
 } from '@/utils/registrationEmailPolicy'
 
 describe('registrationEmailPolicy utils', () => {
+  it('requires numeric local parts only for qq.com addresses', () => {
+    expect(isNumericQQRegistrationEmail('123456789@qq.com')).toBe(true)
+    expect(isNumericQQRegistrationEmail(' xiapeng8618@qq.com ')).toBe(false)
+    expect(isNumericQQRegistrationEmail('123abc@qq.com')).toBe(false)
+    expect(isNumericQQRegistrationEmail('name@example.com')).toBe(true)
+    expect(isNumericQQRegistrationEmail('123@qq.com.')).toBe(true)
+  })
+
   it('normalizeRegistrationEmailSuffixDomain lowercases, strips @, and ignores invalid chars', () => {
     expect(normalizeRegistrationEmailSuffixDomain(' @Exa!mple.COM ')).toBe('example.com')
     expect(normalizeRegistrationEmailSuffixDomain(' *.EDU!.CN ')).toBe('*.edu.cn')

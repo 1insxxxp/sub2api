@@ -74,6 +74,7 @@ export default {
     contactSupport: 'Contact Support',
     add: 'Add',
     invalidEmail: 'Please enter a valid email address',
+    qqEmailNumericRequired: 'QQ email addresses must use a numeric account, for example 123456789@qq.com.',
     optional: 'optional',
     selectOption: 'Select an option',
     searchPlaceholder: 'Search...',
