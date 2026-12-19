@@ -1050,7 +1050,107 @@ func (s *UsageLogRepoSuite) TestGetUserDashboardStatsBoundaries() {
 	s.Require().Len(stats.ByPlatform, 1)
 	s.Require().Equal(int64(2), stats.ByPlatform[0].TotalRequests)
 	s.Require().Equal(int64(1), stats.ByPlatform[0].TodayRequests)
-	s.Require().LessOrEqual(counter.count, 3)
+	s.Require().LessOrEqual(counter.count, 2)
+}
+
+func (s *UsageLogRepoSuite) TestGetUserDashboardStatsMatchesRawReferenceAcrossPlatforms() {
+	user := mustCreateUser(s.T(), s.client, &service.User{Email: "dashboard-platform-reference@test.com"})
+	key := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "dashboard-platform-reference"})
+	accounts := []*service.Account{
+		mustCreateAccount(s.T(), s.client, &service.Account{Name: "reference-gemini", Platform: service.PlatformGemini}),
+		mustCreateAccount(s.T(), s.client, &service.Account{Name: "reference-anthropic", Platform: service.PlatformAnthropic}),
+		mustCreateAccount(s.T(), s.client, &service.Account{Name: "reference-openai", Platform: service.PlatformOpenAI}),
+		mustCreateAccount(s.T(), s.client, &service.Account{Name: "reference-unknown"}),
+	}
+	_, err := s.tx.ExecContext(s.ctx, "UPDATE accounts SET platform = '' WHERE id = $1", accounts[3].ID)
+	s.Require().NoError(err)
+	composite := mustCreateGroup(s.T(), s.client, &service.Group{Name: "reference-composite", Platform: service.PlatformComposite})
+	gemini := mustCreateGroup(s.T(), s.client, &service.Group{Name: "reference-gemini", Platform: service.PlatformGemini})
+	now := timezone.Now()
+	today := timezone.StartOfDay(now)
+	for i := range 36 {
+		created := now.Add(-time.Hour)
+		if i%3 == 0 {
+			created = today.Add(-time.Second)
+		} else if i%3 == 1 {
+			created = now.Add(-time.Second)
+		}
+		cost := float64(i%7+1) * 0.0000000013
+		if i%5 == 0 {
+			cost = 0
+		}
+		usage := s.createUsageLog(user, key, accounts[i%4], i+1, i*7+1, cost, created)
+		var groupID any
+		if i%4 == 0 {
+			groupID = composite.ID
+		} else if i%4 == 1 {
+			groupID = gemini.ID
+		}
+		var duration any
+		if i%3 != 0 {
+			duration = i * 13
+		}
+		_, err = s.tx.ExecContext(s.ctx, `UPDATE usage_logs SET group_id = $2,
+			cache_creation_tokens = $3, cache_read_tokens = $4, duration_ms = $5,
+			total_cost = actual_cost * 4, compensated_cost = CASE WHEN id % 2 = 0 THEN actual_cost ELSE actual_cost / 2 END
+			WHERE id = $1`, usage.ID, groupID, i%3, i%4, duration)
+		s.Require().NoError(err)
+	}
+
+	want := &UserDashboardStats{TotalAPIKeys: 1, ActiveAPIKeys: 1}
+	var recentRequests, recentTokens int64
+	s.Require().NoError(scanSingleRow(s.ctx, s.repo.sql, `
+		SELECT COUNT(*), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
+			COALESCE(SUM(cache_creation_tokens), 0), COALESCE(SUM(cache_read_tokens), 0),
+			COALESCE(SUM(total_cost), 0), COALESCE(SUM(actual_cost), 0),
+			COALESCE(SUM(GREATEST(actual_cost - compensated_cost, 0)), 0), COALESCE(AVG(duration_ms), 0),
+			COUNT(*) FILTER (WHERE created_at >= $2),
+			COALESCE(SUM(input_tokens) FILTER (WHERE created_at >= $2), 0),
+			COALESCE(SUM(output_tokens) FILTER (WHERE created_at >= $2), 0),
+			COALESCE(SUM(cache_creation_tokens) FILTER (WHERE created_at >= $2), 0),
+			COALESCE(SUM(cache_read_tokens) FILTER (WHERE created_at >= $2), 0),
+			COALESCE(SUM(total_cost) FILTER (WHERE created_at >= $2), 0),
+			COALESCE(SUM(actual_cost) FILTER (WHERE created_at >= $2), 0),
+			COALESCE(SUM(GREATEST(actual_cost - compensated_cost, 0)) FILTER (WHERE created_at >= $2), 0),
+			COUNT(*) FILTER (WHERE created_at >= $3),
+			COALESCE(SUM(input_tokens + output_tokens) FILTER (WHERE created_at >= $3), 0)
+		FROM usage_logs WHERE user_id = $1`, []any{user.ID, today, now.Add(-5 * time.Minute)},
+		&want.TotalRequests, &want.TotalInputTokens, &want.TotalOutputTokens,
+		&want.TotalCacheCreationTokens, &want.TotalCacheReadTokens, &want.TotalCost,
+		&want.TotalActualCost, &want.TotalNetActualCost, &want.AverageDurationMs,
+		&want.TodayRequests, &want.TodayInputTokens, &want.TodayOutputTokens,
+		&want.TodayCacheCreationTokens, &want.TodayCacheReadTokens, &want.TodayCost,
+		&want.TodayActualCost, &want.TodayNetActualCost, &recentRequests, &recentTokens))
+	want.TotalTokens = want.TotalInputTokens + want.TotalOutputTokens + want.TotalCacheCreationTokens + want.TotalCacheReadTokens
+	want.TodayTokens = want.TodayInputTokens + want.TodayOutputTokens + want.TodayCacheCreationTokens + want.TodayCacheReadTokens
+	want.Rpm, want.Tpm = recentRequests/5, recentTokens/5
+
+	rows, err := s.repo.sql.QueryContext(s.ctx, `SELECT `+usageLogEffectivePlatformExpr+`, COUNT(*),
+		COALESCE(SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens), 0),
+		COALESCE(SUM(ul.actual_cost), 0), COUNT(*) FILTER (WHERE ul.created_at >= $2),
+		COALESCE(SUM(ul.input_tokens + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens) FILTER (WHERE ul.created_at >= $2), 0),
+		COALESCE(SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $2), 0)
+		FROM usage_logs ul LEFT JOIN groups g ON g.id = ul.group_id LEFT JOIN accounts a ON a.id = ul.account_id
+		WHERE ul.user_id = $1 AND `+usageLogSuccessFilterUL+` GROUP BY `+usageLogEffectivePlatformExpr+`
+		HAVING `+usageLogEffectivePlatformExpr+` IS NOT NULL AND `+usageLogEffectivePlatformExpr+` <> ''`, user.ID, today)
+	s.Require().NoError(err)
+	var platforms []PlatformDashboardStats
+	for rows.Next() {
+		var p PlatformDashboardStats
+		s.Require().NoError(rows.Scan(&p.Platform, &p.TotalRequests, &p.TotalTokens, &p.TotalActualCost, &p.TodayRequests, &p.TodayTokens, &p.TodayActualCost))
+		platforms = append(platforms, p)
+	}
+	s.Require().NoError(rows.Err())
+	s.Require().NoError(rows.Close())
+
+	got, err := s.repo.GetUserDashboardStats(s.ctx, user.ID)
+	s.Require().NoError(err)
+	s.Require().ElementsMatch(platforms, got.ByPlatform)
+	for i := 1; i < len(got.ByPlatform); i++ {
+		s.Require().GreaterOrEqual(got.ByPlatform[i-1].TotalActualCost, got.ByPlatform[i].TotalActualCost)
+	}
+	got.ByPlatform = nil
+	s.Require().Equal(want, got)
 }
 
 func (s *UsageLogRepoSuite) TestGetAPIKeyDashboardStatsSingleScan() {
@@ -1116,14 +1216,14 @@ func (s *UsageLogRepoSuite) TestDashboardStatsCachedWithRealRepository() {
 		s.Require().Equal(int64(1), stats.TotalRequests)
 		s.Require().Equal(int64(30), stats.TotalTokens)
 	}
-	s.Require().Equal(3, counter.count)
+	s.Require().Equal(2, counter.count)
 	for range 10 {
 		stats, err := svc.GetAPIKeyDashboardStats(s.ctx, key.ID)
 		s.Require().NoError(err)
 		s.Require().Equal(int64(1), stats.TotalRequests)
 		s.Require().Equal(int64(30), stats.TotalTokens)
 	}
-	s.Require().Equal(4, counter.count)
+	s.Require().Equal(3, counter.count)
 }
 
 func (s *UsageLogRepoSuite) TestDashboardStatsTimezonesAndRecentTokens() {
