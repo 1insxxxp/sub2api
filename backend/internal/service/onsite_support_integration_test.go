@@ -91,6 +91,63 @@ func onsiteTestWallet(t *testing.T, db *sql.DB, userID int64, balance, gift floa
 	require.Equal(t, gift, actualGift)
 }
 
+func TestOnsiteTrialPolicyPostgres(t *testing.T) {
+	db, s := newOnsiteSupportPostgres(t)
+	ctx := context.Background()
+	claim := func(id int64) *OnsiteTrialApplication {
+		status, err := s.Claim(ctx, id, CheckinBrowser{Hash: fmt.Sprintf("policy-browser-%d", id)})
+		require.NoError(t, err)
+		return status.Application
+	}
+	pending := claim(1)
+	require.Equal(t, "pending", pending.Status)
+	second := claim(2)
+	rules := TrialReviewRules{"browser_missing": "approve", "numeric_qq_required": "reject"}
+	_, err := s.SaveTrialPolicy(ctx, 101, rules)
+	require.ErrorIs(t, err, ErrUserSupportForbidden)
+	_, err = s.SaveTrialPolicy(ctx, 100, TrialReviewRules{"typo": "approve"})
+	require.ErrorIs(t, err, ErrOnsiteSupportInvalidRequest)
+	_, err = s.SaveTrialPolicy(ctx, 100, rules)
+	require.NoError(t, err)
+	require.Equal(t, "granted", claim(3).Status)
+	require.Equal(t, "granted", claim(3).Status)
+	onsiteTestWallet(t, db, 3, 15, 15)
+	_, err = db.Exec("UPDATE users SET email='other@example.com' WHERE id=4")
+	require.NoError(t, err)
+	require.Equal(t, "rejected", claim(4).Status)
+	onsiteTestWallet(t, db, 4, 0, 0)
+	preview, err := s.TrialBatch(ctx, 100, "", false)
+	require.NoError(t, err)
+	require.Equal(t, 2, preview.Approve)
+	require.Equal(t, 30, preview.Amount)
+	onsiteTestWallet(t, db, 1, 0, 0)
+	rejected, err := s.Review(ctx, 100, second.ID, "reject", "  ")
+	require.NoError(t, err)
+	require.NotEmpty(t, rejected.ReviewReason)
+	_, err = s.TrialBatch(ctx, 100, preview.Token, true)
+	require.ErrorIs(t, err, ErrTrialPreviewChanged)
+	onsiteTestWallet(t, db, 1, 0, 0)
+	preview, err = s.TrialBatch(ctx, 100, "", false)
+	require.NoError(t, err)
+	_, err = s.TrialBatch(ctx, 101, preview.Token, true)
+	require.ErrorIs(t, err, ErrUserSupportForbidden)
+	_, err = s.TrialBatch(ctx, 100, preview.Token, true)
+	require.NoError(t, err)
+	_, err = s.TrialBatch(ctx, 100, preview.Token, true)
+	require.ErrorIs(t, err, ErrTrialPreviewChanged)
+	onsiteTestWallet(t, db, 1, 15, 15)
+	_, err = db.Exec("UPDATE onsite_trial_applications SET created_at='2020-01-01' WHERE user_id=1")
+	require.NoError(t, err)
+	list, err := s.List(ctx, 100, OnsiteTrialFilter{Receipts: true})
+	require.NoError(t, err)
+	require.Equal(t, pending.ID, list.Items[0].ID)
+	require.NotNil(t, list.Items[0].GrantedAt)
+	require.Len(t, list.Items, 3) // two new grants and a historical recipient
+	list, err = s.List(ctx, 100, OnsiteTrialFilter{Receipts: true, To: "2020-12-31", Q: "1@qq.com"})
+	require.NoError(t, err)
+	require.Empty(t, list.Items)
+}
+
 func TestOnsiteSupportPostgresClaimAndReview(t *testing.T) {
 	db, s := newOnsiteSupportPostgres(t)
 	ctx := context.Background()

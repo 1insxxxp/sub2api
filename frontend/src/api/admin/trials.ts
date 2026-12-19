@@ -2,12 +2,40 @@ import { apiClient } from '../client'
 import type { TrialApplication, TrialStatus } from '../support'
 
 export interface TrialQuery {
+  receipts?: boolean
   status: TrialStatus | 'all'
   q?: string
   from?: string
   to?: string
   page: number
   page_size: number
+}
+
+export type TrialRuleAction = 'manual' | 'approve' | 'reject'
+export type TrialRules = Record<string, TrialRuleAction>
+export interface TrialPolicy {
+  causes: string[]
+  rules: TrialRules
+}
+export interface TrialBatchSummary {
+  approve: number
+  reject: number
+  manual: number
+  amount: number
+  token: string
+}
+const policyPath = '/admin/trials/review-policy'
+export async function getTrialPolicy(signal?: AbortSignal): Promise<TrialPolicy> {
+  return (await apiClient.get<TrialPolicy>(policyPath, { signal })).data
+}
+export async function saveTrialPolicy(rules: TrialRules, signal?: AbortSignal): Promise<TrialPolicy> {
+  return (await apiClient.put<TrialPolicy>(policyPath, { rules }, { signal })).data
+}
+export async function previewTrialPolicy(signal?: AbortSignal): Promise<TrialBatchSummary> {
+  return (await apiClient.get<TrialBatchSummary>(policyPath + '/preview', { signal })).data
+}
+export async function applyTrialPolicy(token: string, signal?: AbortSignal): Promise<TrialBatchSummary> {
+  return (await apiClient.post<TrialBatchSummary>(policyPath + '/apply', { token }, { signal })).data
 }
 export interface TrialList {
   items: TrialApplication[]

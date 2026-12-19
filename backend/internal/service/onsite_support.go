@@ -108,6 +108,7 @@ type OnsiteTrialList struct {
 type OnsiteTrialFilter struct {
 	Status, Q, From, To string
 	Page, PageSize      int
+	Receipts            bool
 }
 type OnsiteSupportService struct {
 	db           *sql.DB
@@ -355,6 +356,16 @@ func (s *OnsiteSupportService) Claim(ctx context.Context, userID int64, browser 
 				if _, _, err = grantSupportTrial(ctx, tx, userID, userID, cfg.Amount, true); err != nil {
 					return nil, err
 				}
+			} else {
+				rules, err := readTrialRules(ctx, tx)
+				if err != nil {
+					return nil, err
+				}
+				if action := rules.decision(reasons); action != "manual" {
+					if err := decideTrial(ctx, tx, userID, 0, cfg.Amount, action, "", true); err != nil {
+						return nil, err
+					}
+				}
 			}
 		}
 		app, err = readOnsiteApplication(ctx, tx, "user_id=$1", userID)
@@ -385,7 +396,7 @@ func (s *OnsiteSupportService) Detail(ctx context.Context, actor, id int64) (*On
 }
 func (s *OnsiteSupportService) Review(ctx context.Context, actor, id int64, decision, reason string) (*OnsiteTrialApplication, error) {
 	reason = strings.TrimSpace(reason)
-	if (decision != "approve" && decision != "reject") || utf8.RuneCountInString(reason) > 500 || (decision == "reject" && reason == "") {
+	if (decision != "approve" && decision != "reject") || utf8.RuneCountInString(reason) > 500 {
 		return nil, ErrOnsiteSupportInvalidRequest
 	}
 	if err := s.requireAccess(ctx, s.db, actor, false); err != nil {
@@ -436,13 +447,7 @@ func (s *OnsiteSupportService) Review(ctx context.Context, actor, id int64, deci
 		}
 		return app, nil
 	}
-	if decision == "approve" {
-		if _, _, err = grantSupportTrial(ctx, tx, uid, actor, app.Amount, true); err != nil {
-			return nil, err
-		}
-	}
-	_, err = tx.ExecContext(ctx, `UPDATE onsite_trial_applications SET status=$2,reviewed_by=$3,reviewed_at=NOW(),review_reason=$4,updated_at=NOW() WHERE id=$1`, id, target, actor, reason)
-	if err != nil {
+	if err = decideTrial(ctx, tx, uid, actor, app.Amount, decision, reason, false); err != nil {
 		return nil, err
 	}
 	app, err = readOnsiteApplication(ctx, tx, "id=$1", id)
@@ -504,29 +509,39 @@ func (s *OnsiteSupportService) List(ctx context.Context, actor int64, f OnsiteTr
 	}
 	q := strings.ToLower(strings.TrimSpace(f.Q))
 	q = strings.NewReplacer("\\", "\\\\", "%", "\\%", "_", "\\_").Replace(q)
+	source, date := "onsite_trial_applications", "created_at"
+	if f.Receipts {
+		f.Status = "granted"
+		source = `(SELECT a.id,g.user_id,a.email,'granted'::text AS status,g.amount::integer AS amount,
+			a.created_at,a.updated_at,a.reviewed_at,a.reviewed_by,a.review_reason,g.granted_at,g.legacy,'[]'::jsonb AS risk_reasons
+			FROM support_trial_grants g JOIN onsite_trial_applications a ON a.user_id=g.user_id) receipts`
+		date = "granted_at"
+	}
 	args := []any{f.Status, q, from, to}
 	where := ` WHERE ($1='all' OR status=$1) AND ($2='' OR LOWER(email) LIKE '%'||$2||'%' ESCAPE '\' OR user_id::text=$2)
-        AND ($3::timestamptz IS NULL OR created_at>=$3) AND ($4::timestamptz IS NULL OR created_at<$4)`
+        AND ($3::timestamptz IS NULL OR ` + date + `>=$3) AND ($4::timestamptz IS NULL OR ` + date + `<$4)`
 	result := &OnsiteTrialList{Items: []*OnsiteTrialApplication{}, Page: f.Page, PageSize: f.PageSize}
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM onsite_trial_applications`+where, args...).Scan(&result.Total); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+source+where, args...).Scan(&result.Total); err != nil {
 		return nil, err
 	}
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM onsite_trial_applications WHERE status='pending'`).Scan(&result.PendingCount); err != nil {
 		return nil, err
 	}
 	args = append(args, f.PageSize, (f.Page-1)*f.PageSize)
-	rows, err := s.db.QueryContext(ctx, `SELECT `+onsiteApplicationColumns+` FROM onsite_trial_applications`+where+` ORDER BY created_at DESC,id DESC LIMIT $5 OFFSET $6`, args...)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,user_id,email,status,amount,created_at,updated_at,reviewed_at,reviewed_by,review_reason,granted_at,legacy,risk_reasons FROM `+source+where+` ORDER BY `+date+` DESC,id DESC LIMIT $5 OFFSET $6`, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
-		app, e := scanOnsiteApplication(rows)
-		if e != nil {
+		app := &OnsiteTrialApplication{}
+		var reasons []byte
+		if e := rows.Scan(&app.ID, &app.UserID, &app.Email, &app.Status, &app.Amount, &app.CreatedAt, &app.UpdatedAt, &app.ReviewedAt, &app.ReviewedBy, &app.ReviewReason, &app.GrantedAt, &app.Legacy, &reasons); e != nil {
 			return nil, e
 		}
-		app.RiskReasons = nil
-		app.RelatedAccounts = nil
+		if e := json.Unmarshal(reasons, &app.RiskReasons); e != nil {
+			return nil, e
+		}
 		result.Items = append(result.Items, app)
 	}
 	return result, rows.Err()

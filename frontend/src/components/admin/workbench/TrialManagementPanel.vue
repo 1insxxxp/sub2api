@@ -1,5 +1,13 @@
 <template>
   <div class="trial-management min-w-0 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="trial-tabs" role="group" :aria-label="t('onsiteSupport.admin.title')">
+        <button type="button" :aria-pressed="!receipts" @click="showReviews">{{ t('onsiteSupport.admin.reviews') }}</button>
+        <button type="button" data-test="trial-recipients" :aria-pressed="receipts" @click="receipts = true">{{ t('onsiteSupport.admin.receipts') }}</button>
+      </div>
+      <button v-if="!receipts && !forbidden && auth.user?.role === 'admin'" type="button" class="btn btn-secondary"
+        @click="policyOpen = true">{{ t('onsiteSupport.policy.title') }}</button>
+    </div>
     <AdminListToolbar :active-filters="activeFilters">
       <template #search>
         <form class="relative" @submit.prevent="applySearch">
@@ -34,7 +42,7 @@
         </button>
       </template>
       <template #filters>
-        <label class="trial-filter">
+        <label v-if="!receipts" class="trial-filter">
           {{ t('onsiteSupport.admin.status') }}
           <select
             v-model="filterStatus"
@@ -85,7 +93,7 @@
       :data="items"
       :loading="loading"
       row-key="id"
-      :mobile-layout="{ title: 'account', status: 'status', summary: ['amount', 'created_at'] }"
+      :mobile-layout="{ title: 'account', status: 'status', summary: ['amount', receipts ? 'granted_at' : 'created_at', ...(receipts ? [] : ['risk'])] }"
     >
       <template #cell-account="{ row }">
         <div class="min-w-0">
@@ -107,6 +115,8 @@
       <template #cell-created_at="{ row }">
         {{ formatDateTime(row.created_at) }}
       </template>
+      <template #cell-granted_at="{ row }">{{ row.granted_at ? formatDateTime(row.granted_at) : '–' }}</template>
+      <template #cell-risk="{ row }">{{ row.risk_reasons?.length ? row.risk_reasons.map(riskLabel).join(' · ') : '–' }}</template>
       <template #cell-actions="{ row }">
         <button
           :data-test="`trial-detail-${row.id}`"
@@ -122,7 +132,7 @@
       </template>
       <template #empty>
         <p class="trial-muted py-8 text-center text-sm">
-          {{ t('onsiteSupport.admin.noResults') }}
+          {{ t(receipts ? 'onsiteSupport.admin.noReceipts' : 'onsiteSupport.admin.noResults') }}
         </p>
       </template>
     </DataTable>
@@ -255,6 +265,8 @@
         </template>
       </template>
     </BaseDialog>
+    <TrialPolicyDialog v-if="policyOpen && !forbidden && auth.user?.role === 'admin'"
+      @close="policyOpen = false" @applied="loadList" />
     <BaseDialog
       :show="decision !== null"
       :title="t(decision === 'approve' ? 'onsiteSupport.admin.approveTitle' : 'onsiteSupport.admin.rejectTitle')"
@@ -271,13 +283,15 @@
           amount: selected.amount.toFixed(2),
         }) }}
       </p>
-      <label v-if="decision === 'reject'" class="trial-filter">
-        {{ t('onsiteSupport.admin.rejectReason') }}
+      <label class="trial-filter">
+        {{ t('onsiteSupport.admin.optionalReason') }}
         <textarea
           v-model="reason"
           data-test="trial-review-reason"
           class="input min-h-24 resize-y"
           rows="3"
+          maxlength="500"
+          :placeholder="t(decision === 'approve' ? 'onsiteSupport.admin.defaultApproval' : 'onsiteSupport.admin.defaultRejection')"
           :disabled="reviewing"
         />
       </label>
@@ -319,6 +333,7 @@ import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
+import TrialPolicyDialog from './TrialPolicyDialog.vue'
 import { formatDateTime } from '@/utils/format'
 
 const emit = defineEmits<{
@@ -329,6 +344,8 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const statuses = ['pending', 'granted', 'rejected', 'all'] as const
 const filterStatus = ref<TrialStatus | 'all'>('pending')
+const receipts = ref(false)
+const policyOpen = ref(false)
 const search = ref('')
 const query = ref('')
 const from = ref('')
@@ -351,21 +368,23 @@ const reviewing = ref(false)
 const reviewError = ref(false)
 const invalidDates = computed(() => !!from.value && !!to.value && to.value < from.value)
 const activeFilters = computed(() =>
-  Number(filterStatus.value !== 'pending') + Number(!!from.value) + Number(!!to.value)
+  Number(!receipts.value && filterStatus.value !== 'pending') + Number(!!from.value) + Number(!!to.value)
 )
 const columns = computed(() => [
   { key: 'account', label: t('onsiteSupport.admin.account') },
   { key: 'status', label: t('onsiteSupport.admin.status') },
   { key: 'amount', label: t('onsiteSupport.amount') },
-  { key: 'created_at', label: t('onsiteSupport.createdAt') },
+  ...(receipts.value ? [{ key: 'granted_at', label: t('onsiteSupport.grantedAt') }] : [
+    { key: 'risk', label: t('onsiteSupport.admin.risk') },
+    { key: 'created_at', label: t('onsiteSupport.createdAt') },
+  ]),
   { key: 'actions', label: t('onsiteSupport.admin.detail') },
 ])
 const canReview = computed(() =>
   !!decision.value &&
   selected.value?.status === 'pending' &&
   !reviewing.value &&
-  !forbidden.value &&
-  (decision.value === 'approve' || !!reason.value.trim())
+  !forbidden.value
 )
 const identity = () => `${auth.user?.id}:${auth.user?.role}:${auth.token ?? ''}`
 const actor = identity()
@@ -434,7 +453,8 @@ async function loadList() {
   listError.value = ''
   try {
     const data = await listTrials({
-      status: filterStatus.value,
+      status: receipts.value ? 'granted' : filterStatus.value,
+      receipts: receipts.value || undefined,
       q: query.value || undefined,
       from: from.value || undefined,
       to: to.value || undefined,
@@ -475,7 +495,9 @@ watch(search, () => {
   searchTimer = setTimeout(applySearch, 300)
 })
 
-watch([filterStatus, query, from, to, pageSize], () => {
+watch([receipts, filterStatus, query, from, to, pageSize], () => {
+  items.value = []
+  total.value = 0
   if (page.value !== 1) {
     page.value = 1
   } else {
@@ -489,6 +511,11 @@ watch(page, () => {
 
 function changePageSize(value: number) {
   pageSize.value = value
+}
+
+function showReviews() {
+  receipts.value = false
+  filterStatus.value = 'pending'
 }
 
 async function refreshDetail() {
@@ -632,6 +659,7 @@ function cancelRequests() {
 
 watch(identity, () => {
   disposed = true
+  policyOpen.value = false
   cancelRequests()
   selected.value = null
   items.value = []
@@ -653,6 +681,9 @@ void loadList()
 
 <style scoped>
 .trial-management, .trial-detail { color: var(--workspace-ink); }
+.trial-tabs { display: inline-flex; border-bottom: 1px solid var(--workspace-divider); }
+.trial-tabs button { min-height: 2.75rem; padding: 0 .75rem; border-bottom: 2px solid transparent; color: var(--workspace-muted); font-size: .875rem; }
+.trial-tabs button[aria-pressed=true] { border-color: currentColor; color: var(--workspace-ink); font-weight: 600; }
 .trial-muted { color: var(--workspace-muted); }
 .trial-icon { width: 2.75rem; min-width: 2.75rem; height: 2.75rem; padding: 0; }
 .trial-filter { display: grid; min-width: 0; gap: 0.375rem; font-size: 0.75rem; color: var(--workspace-muted); }
