@@ -11,11 +11,11 @@
         v-for="method in sortedMethods"
         :key="method.id || method.type"
         type="button"
-        :title="[methodLabel(method), method.provider_name].filter(Boolean).join(' · ')"
+        :title="methodLabel(method)"
         :disabled="!method.available"
         :aria-pressed="selected === (method.id || method.type)"
         :class="[
-          'relative flex h-[72px] min-w-0 flex-col items-center justify-center rounded-lg border px-3 transition-all',
+          'relative flex min-h-16 min-w-0 items-center justify-center rounded-lg border px-3 py-2.5 transition-colors',
           !method.available
             ? 'cursor-not-allowed border-gray-200 bg-gray-50 opacity-50 dark:border-dark-700 dark:bg-dark-800/50'
             : selected === (method.id || method.type)
@@ -25,18 +25,12 @@
         @click="method.available && emit('select', method.id || method.type)"
       >
         <span class="flex w-full min-w-0 items-center justify-center gap-2">
-          <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
-          <span class="flex min-w-0 flex-col items-start leading-none">
-            <span data-testid="payment-method-label" class="block w-full truncate text-base font-semibold">
+          <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-6 w-6 shrink-0 object-contain" />
+          <span class="flex min-w-0 flex-col items-start">
+            <span data-testid="payment-method-label" class="block w-full truncate text-sm font-semibold leading-5">
               {{ methodLabel(method) }}
             </span>
-            <span v-if="method.provider_name" class="mt-1 block w-full truncate text-xs font-normal text-gray-500 dark:text-gray-400">
-              {{ method.provider_name }}
-            </span>
-            <span
-              v-if="method.provider_name || method.fee_rate > 0"
-              class="text-[10px] tracking-wide text-gray-500 dark:text-dark-400"
-            >
+            <span class="mt-0.5 whitespace-nowrap text-xs leading-4 text-gray-500 dark:text-gray-400">
               {{ t('payment.fee') }} {{ method.fee_rate }}%
             </span>
           </span>

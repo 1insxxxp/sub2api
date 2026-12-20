@@ -67,23 +67,55 @@ func TestCheckoutPaymentOptionsKeepProviderMethodsAndFees(t *testing.T) {
 	require.Equal(t, "PAYMENT_OPTION_UNAVAILABLE", infraerrors.Reason(err))
 }
 
-func TestCheckoutPaymentOptionsRespectMethodDisableAndLegacyAliases(t *testing.T) {
+func TestCheckoutPaymentOptionsUseProviderStatusWithLegacyVisibilitySettings(t *testing.T) {
 	ctx := context.Background()
 	client := newPaymentConfigServiceTestClient(t)
-	_, err := client.PaymentProviderInstance.Create().SetProviderKey("alipay").SetName("Legacy").
+	inst, err := client.PaymentProviderInstance.Create().SetProviderKey("alipay").SetName("Legacy").
 		SetSupportedTypes("alipay_direct").SetLimits(`{"alipay_direct":{"feeRate":0.5}}`).SetConfig("{}").SetEnabled(true).Save(ctx)
 	require.NoError(t, err)
-	repo := &paymentConfigSettingRepoStub{values: map[string]string{}}
+	repo := &paymentConfigSettingRepoStub{values: map[string]string{
+		SettingPaymentVisibleMethodAlipayEnabled: "false",
+		SettingPaymentVisibleMethodWxpayEnabled:  "false",
+	}}
 	svc := &PaymentConfigService{entClient: client, settingRepo: repo}
 	options, err := svc.GetCheckoutPaymentOptions(ctx, &PaymentConfig{RechargeFeeRate: 3})
 	require.NoError(t, err)
 	require.Len(t, options, 1)
 	require.Equal(t, "alipay", options[0].PaymentType)
 	require.Equal(t, 0.5, options[0].FeeRate)
-	repo.values[SettingPaymentVisibleMethodAlipayEnabled] = "false"
+	_, err = client.PaymentProviderInstance.UpdateOneID(inst.ID).SetEnabled(false).Save(ctx)
+	require.NoError(t, err)
 	options, err = svc.GetCheckoutPaymentOptions(ctx, &PaymentConfig{})
 	require.NoError(t, err)
 	require.Empty(t, options)
+}
+
+func TestCheckoutPaymentOptionsMatchEnabledMethodsWithLegacyVisibilityDisabled(t *testing.T) {
+	ctx := context.Background()
+	client := newPaymentConfigServiceTestClient(t)
+	inst, err := client.PaymentProviderInstance.Create().SetProviderKey("easypay").SetName("EasyPay").
+		SetSupportedTypes("alipay,wxpay").SetConfig("{}").SetEnabled(true).Save(ctx)
+	require.NoError(t, err)
+	svc := &PaymentConfigService{entClient: client, settingRepo: &paymentConfigSettingRepoStub{values: map[string]string{
+		SettingPaymentVisibleMethodAlipayEnabled: "false",
+		SettingPaymentVisibleMethodWxpayEnabled:  "false",
+		SettingPaymentVisibleMethodAlipaySource:  "",
+		SettingPaymentVisibleMethodWxpaySource:   "",
+	}}}
+	limits, err := svc.GetAvailableMethodLimits(ctx)
+	require.NoError(t, err)
+	require.Contains(t, limits.Methods, "alipay")
+	require.Contains(t, limits.Methods, "wxpay")
+	options, err := svc.GetCheckoutPaymentOptions(ctx, &PaymentConfig{})
+	require.NoError(t, err)
+	require.Len(t, options, len(limits.Methods))
+	for _, option := range options {
+		require.Equal(t, inst.ID, option.ProviderInstanceID)
+		require.Contains(t, limits.Methods, option.PaymentType)
+		selected, err := svc.resolveCheckoutPaymentOption(ctx, inst.ID, option.PaymentType, &PaymentConfig{})
+		require.NoError(t, err)
+		require.Equal(t, option.ID, selected.ID)
+	}
 }
 
 func TestCheckoutPaymentOptionSelectionPinsProviderAndFee(t *testing.T) {
@@ -179,6 +211,8 @@ func TestCheckoutOptionCreateOrderUsesProviderFee(t *testing.T) {
 	require.NoError(t, err)
 	cfgSvc := &PaymentConfigService{entClient: client, settingRepo: &paymentConfigSettingRepoStub{values: map[string]string{
 		SettingPaymentEnabled: "true", SettingRechargeFeeRate: "10",
+		SettingPaymentVisibleMethodAlipayEnabled: "false",
+		SettingPaymentVisibleMethodWxpayEnabled:  "false",
 	}}}
 	svc := &PaymentService{
 		entClient: client, configService: cfgSvc,

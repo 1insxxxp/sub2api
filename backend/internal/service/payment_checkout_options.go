@@ -51,13 +51,9 @@ func (s *PaymentConfigService) GetCheckoutPaymentOptions(ctx context.Context, cf
 	if err != nil {
 		return nil, fmt.Errorf("query checkout payment options: %w", err)
 	}
-	settings := map[string]string{}
-	if s.settingRepo != nil {
-		settings, err = s.settingRepo.GetMultiple(ctx, []string{SettingPaymentVisibleMethodAlipayEnabled, SettingPaymentVisibleMethodWxpayEnabled})
-		if err != nil {
-			return nil, err
-		}
-	}
+	// Provider status controls checkout availability, matching method limits and
+	// the admin provider switches. Legacy visibility flags can remain false
+	// even when the provider is enabled.
 	options := make([]CheckoutPaymentOption, 0)
 	for _, inst := range instances {
 		// Group each instance separately so duplicate methods remain distinct.
@@ -73,7 +69,7 @@ func (s *PaymentConfigService) GetCheckoutPaymentOptions(ctx context.Context, cf
 				continue
 			}
 			method := NormalizeVisibleMethod(rawType)
-			if method == "" || seen[method] || settings[visibleMethodEnabledSettingKey(method)] == "false" {
+			if method == "" || seen[method] {
 				continue
 			}
 			seen[method] = true
