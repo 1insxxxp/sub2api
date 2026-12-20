@@ -5656,6 +5656,18 @@ const resetModelAllowlistState = (
   state.items = fresh.items;
 };
 
+const modelCandidateRequests = new Map<string, Promise<string[]>>();
+const getModelCandidates = (groupID: number, platform: GroupPlatform) => {
+  const key = `${groupID}/${platform}`;
+  let request = modelCandidateRequests.get(key);
+  if (!request) {
+    request = adminAPI.groups.getModelAllowlistCandidates(groupID, platform)
+      .finally(() => { modelCandidateRequests.delete(key); });
+    modelCandidateRequests.set(key, request);
+  }
+  return request;
+};
+
 const loadModelAllowlistCandidates = async (
   mode: "create" | "edit",
   groupID: number,
@@ -5668,7 +5680,7 @@ const loadModelAllowlistCandidates = async (
   const loadingRef = mode === "create" ? createModelAllowlistLoading : editModelAllowlistLoading;
   loadingRef.value = true;
   try {
-    const models = await adminAPI.groups.getModelAllowlistCandidates(groupID, platform);
+    const models = await getModelCandidates(groupID, platform);
     if (!modelAllowlistCandidatesTracker.isCurrent(requestID, request)) {
       return;
     }
@@ -5712,7 +5724,7 @@ const loadModelStatusVisibilityCandidates = async (
   loadingRef.value = true;
   errorRef.value = false;
   try {
-    const models = await adminAPI.groups.getModelAllowlistCandidates(groupID, platform);
+    const models = await getModelCandidates(groupID, platform);
     if (!modelStatusVisibilityCandidatesTracker.isCurrent(requestID, request)) return;
     candidatesRef.value = models;
   } catch (error) {
@@ -7769,14 +7781,13 @@ const saveSortOrder = async () => {
 
 onMounted(() => {
   refreshGroupData();
-  if (!authStore.isSimpleMode) {
-    void loadLiveCapability();
-    loadModelAllowlistCandidates("create", 0, createForm.platform);
-  }
   document.addEventListener("click", handleClickOutside);
 });
 
 onUnmounted(() => {
+  abortController?.abort();
+  clearTimeout(searchTimeout);
+  reusableGroupTagsRequest++;
   document.removeEventListener("click", handleClickOutside);
   accountSearchRunner.clearAll();
   clearAllAccountSearchState();

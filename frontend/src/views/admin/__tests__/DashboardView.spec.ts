@@ -144,9 +144,9 @@ describe('admin DashboardView', () => {
       } }
     })
     await flushPromises()
-    expect(getUserUsageTrend).toHaveBeenCalledWith(expect.objectContaining({ metric: 'tokens', limit: 12 }))
+    expect(getUserUsageTrend).toHaveBeenCalledWith(expect.objectContaining({ metric: 'tokens', limit: 12 }), expect.any(Object))
     await wrapper.findAll('button').find(button => button.text() === 'admin.dashboard.actualSpending')!.trigger('click')
-    expect(getUserUsageTrend).toHaveBeenCalledWith(expect.objectContaining({ metric: 'actual_cost', limit: 12 }))
+    expect(getUserUsageTrend).toHaveBeenCalledWith(expect.objectContaining({ metric: 'actual_cost', limit: 12 }), expect.any(Object))
     await flushPromises()
     const chart = wrapper.findComponent({ name: 'Line' })
     expect(chart.props('data').datasets[0].data.reduce((sum: number, n: number) => sum + n, 0)).toBe(5)
@@ -188,11 +188,34 @@ describe('admin DashboardView', () => {
     })
 
     expect(getSnapshotV2).toHaveBeenCalledTimes(1)
-    expect(getSnapshotV2).toHaveBeenCalledWith(expectedRange)
-    expect(getUserUsageTrend).toHaveBeenCalledWith(expectedRange)
-    expect(getUserSpendingRanking).toHaveBeenCalledWith(expectedRange)
+    expect(getSnapshotV2).toHaveBeenCalledWith(expectedRange, expect.any(Object))
+    expect(getUserUsageTrend).toHaveBeenCalledWith(expectedRange, expect.any(Object))
+    expect(getUserSpendingRanking).toHaveBeenCalledWith(expectedRange, expect.any(Object))
 
     vi.useRealTimers()
+  })
+
+  it('cancels pending dashboard queries on exit without starting a deferred ranking', async () => {
+    let finishSnapshot!: (value: any) => void
+    let finishTrend!: (value: any) => void
+    getSnapshotV2.mockImplementationOnce(() => new Promise(resolve => { finishSnapshot = resolve }))
+    getUserUsageTrend.mockImplementationOnce(() => new Promise(resolve => { finishTrend = resolve }))
+    const wrapper = mount(DashboardView, { global: { stubs: {
+      AppLayout: { template: '<div><slot /></div>' }, LoadingSpinner: true,
+      Icon: true, DateRangePicker: true, Select: true, ModelDistributionChart: true,
+      TokenUsageTrend: true
+    } } })
+    await flushPromises()
+    const snapshotSignal = getSnapshotV2.mock.calls[0][1].signal as AbortSignal
+    const trendSignal = getUserUsageTrend.mock.calls[0][1].signal as AbortSignal
+    expect(snapshotSignal.aborted).toBe(false)
+    wrapper.unmount()
+    expect(snapshotSignal.aborted).toBe(true)
+    expect(trendSignal.aborted).toBe(true)
+    finishSnapshot({ stats: createDashboardStats(), trend: [], models: [] })
+    finishTrend({ trend: [] })
+    await flushPromises()
+    expect(getUserSpendingRanking).not.toHaveBeenCalled()
   })
 
   it('renders branded metric cards and dashboard controls without the redundant page hero', async () => {
