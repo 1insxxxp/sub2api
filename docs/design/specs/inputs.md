@@ -202,7 +202,7 @@ inputmode 按允许小数/负数选择，不能因手机键盘没有负号阻止
 ### 接口
 
 ```ts
-type Props = Field & { modelValue: string; placeholder?: string; clearable?: boolean; size?: Size } // clearable=true
+type Props = Field & { modelValue: string; placeholder?: string; clearable?: boolean; clearLabel: string; size?: Size } // clearable=true, size=default
 type Events = {
   'update:modelValue': [value: string]
   search: [detail: { value: string; reason: 'input' | 'enter' | 'clear' }]
@@ -239,12 +239,12 @@ IME 合成不发 search，结束后一次。组件不去抖，父层统一默认
 ### 示例
 
 ```vue
-<PSearchInput v-model="query" label="搜索账号" placeholder="名称或模型" @search="scheduleSearch" />
+<PSearchInput v-model="query" label="搜索账号" clear-label="清空搜索" placeholder="名称或模型" @search="scheduleSearch" />
 ```
 
 ### 兼容
 
-规划组件。现有 SearchInput 已有去抖时只保留一层，不能组件和页面各加 300ms。保留原 query 参数与 URL 同步。
+预览已导出，clearLabel 必传。label 为搜索框的无障碍名称，可见标签交给 PFormField。现有 SearchInput 已有去抖时只保留一层，保留原 query 参数与 URL 同步。
 
 ### 验收
 

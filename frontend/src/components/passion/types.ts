@@ -5,6 +5,16 @@ export type Tone = 'neutral' | 'brand' | 'info' | 'success' | 'warning' | 'dange
 export type ControlSize = 'compact' | 'default' | 'comfortable'
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 export type OptionValue = string | number
+export type IllustrationScene = 'empty' | 'search' | 'offline' | 'complete' | 'locked' | 'missing' | 'workspace'
+export interface ToastMessage {
+  id: string
+  tone?: Tone
+  message: string
+  duration?: number
+  action?: { label: string }
+  dismissLabel: string
+  urgent?: boolean
+}
 export interface Option<T extends OptionValue = OptionValue> {
   value: T
   label: string

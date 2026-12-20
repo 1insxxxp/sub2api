@@ -218,7 +218,7 @@ type Methods = Record<string, never>
 
 ### 兼容
 
-规划组件。DefaultUserAvatar 的品牌角色资源可领域保留，不一律替换为随机颜色头像。
+预览已导出。DefaultUserAvatar 的品牌角色资源仍由原领域组件管理。更换 src 时恢复加载，原地址失败后只回退一次。
 
 ### 验收
 

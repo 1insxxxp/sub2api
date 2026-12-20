@@ -2,7 +2,7 @@
 
 ## 版本与适用范围
 
-本手册描述 `0.2.0 / preview` 的实际代码。`1.0.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。目标示例中的属性、事件和规划组件需要相应代码与测试后才可接入，当前消费者以本手册与源文件为准。
+本手册描述 `0.3.0 / preview` 的实际代码。`1.1.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 31 个组件和独立的 `useToastQueue`。规划中的 26 个组件仍需实现。
 
 ## 接入方式
 
@@ -42,7 +42,13 @@ const name = ref('')
 | `PBadge`、`PStatusBadge` | 前者包裹标签内容，后者必传 label，可传 icon。tone 使用 neutral、brand、success、warning、danger、info。 |
 | `PStat`、`PChartFrame` | 数值由页面格式化。0 与未知分开，传入 loading 表示忙碌。图表框只提供标题、单位、时间范围、错误状态和插槽。图表实例与替代读数表由调用方提供。 |
 | `PTable`、`PRecordCard` | 静态表必传 caption，内容使用原生表格语义。记录按 selection、identity、status、summary、details、actions 组织。二者共享同一数据源。复杂选择、排序和虚拟化仍由原数据表承担。 |
-| `PEmptyState`、`PInlineAlert`、`PProgress` | 空状态接受标题、说明和 action。行内提示支持 tone、title、urgent、actions。进度必传 label，无 value 时为不确定进度。 |
+| `PSearchInput` | 字符串 v-model，必传 clearLabel。label 或外部标签提供名称，清空后回焦。search 事件区分 input、enter、clear，输入法合成期间暂停。去抖由业务层控制。 |
+| `PAvatar` | name 必传，支持 src、fallback 和四档 size，decorative 默认为 true，失败时回退文字并发出 error。 |
+| `PIllustration` | scene 必传，三档尺寸，独立语义用 label，animated 默认为 true。场景见[图像和动效](assets-motion.md)。 |
+| `PEmptyState`、`PErrorState` | 空状态有 title、description、icon、illustration、compact 和 action。错误状态必传 title、message，传 retryable 与 retryLabel 后可监听 retry，retrying 防止重复操作。 |
+| `PInlineAlert`、`PProgress` | 行内提示支持 tone、title、urgent、actions，传 dismissible 与 dismissLabel 后可监听 dismiss。进度必传 label，支持 tone，空值和非法值表示不可测。 |
+| `PSkeleton`、`PSpinner` | 骨架默认静止，支持多行、矩形和圆形。旋转图形必传 label，announce 控制是否播报。文档隐藏暂停，减少动态时静止。 |
+| `PToast` | 必传 id、message、dismissLabel，可选 action 和 duration。useToastQueue 返回 visible、add、update、dismiss，宿主按 id 渲染 visible 并处理 dismiss 与 action。仅挂载的消息计时。 |
 | `PAppShell`、`PPageHeader` | 外壳必传 navigationLabel、closeLabel。navigation 插槽取得 close，在窄屏切换页面后调用。页面头必传 title，actions 只承载该页主操作。 |
 | `PListToolbar`、`PSettingsSection` | 列表工具栏支持 `v-model:filters-open`、`filterLabel`、`activeFilters` 和搜索、筛选、操作插槽。设置段支持 title、description、dirty、saving 和 actions。 |
 
@@ -57,6 +63,7 @@ const name = ref('')
 | 渠道详情 → Esc / 完成 | 长模型名、上游余额、回焦与背景滚动 |
 | 表单与反馈 → 清空名称 → 保存 → 修正 | 字段错误关联、校验、输入保留、按钮状态 |
 | 颜色与排版 → 切主题 → 组件目录 | 色板和样式同源，搜索能区分已实现与规划 |
+| [插画与动效](../../frontend/passion-preview/FeedbackGallery.vue) → 连接中断 → 重新连接 | 逐场景重播、静态缩略图、加载状态、单次重试、通知去重和回焦 |
 
 在 `frontend` 运行 `pnpm exec vitest run src/components/passion`、`pnpm exec vue-tsc --noEmit -p passion-preview/tsconfig.json`、`pnpm typecheck`。根目录运行 `node docs/design/tools/check.mjs` 验证注册、样式生成、颜色、链接和组件契约。浏览器和真机验收须另行核对，尤其关注 iOS 软键盘、旧 WebView 的 dialog 与 Popover 支持、读屏、跨主题浮层及业务权限。
 

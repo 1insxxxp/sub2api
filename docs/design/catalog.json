@@ -1,12 +1,13 @@
 {
   "schemaVersion": 1,
   "status": "preview",
-  "specVersion": "0.2.0",
+  "specVersion": "0.3.0",
   "preview": [
     "PAppShell", "PBadge", "PButton", "PChartFrame", "PCheckbox", "PDialog",
     "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput",
     "PListToolbar", "PPageHeader", "PProgress", "PRecordCard", "PSegmentedControl",
-    "PSelect", "PSettingsSection", "PStat", "PStatusBadge", "PSwitch", "PTable", "PTextarea"
+    "PSelect", "PSettingsSection", "PStat", "PStatusBadge", "PSwitch", "PTable", "PTextarea",
+    "PAvatar", "PErrorState", "PIllustration", "PSearchInput", "PSkeleton", "PSpinner", "PToast"
   ],
   "components": [
     { "name": "PButton", "layer": "controls", "existing": [], "action": "extract" },
@@ -36,6 +37,7 @@
     { "name": "PSkeleton", "layer": "feedback", "existing": ["components/common/Skeleton.vue"], "action": "extend" },
     { "name": "PEmptyState", "layer": "feedback", "existing": ["components/common/EmptyState.vue"], "action": "extend" },
     { "name": "PErrorState", "layer": "feedback", "existing": [], "action": "extract" },
+    { "name": "PIllustration", "layer": "feedback", "existing": [], "action": "extract" },
     { "name": "PBadge", "layer": "data", "existing": [], "action": "extract" },
     { "name": "PStatusBadge", "layer": "data", "existing": ["components/common/StatusBadge.vue"], "action": "extend" },
     { "name": "PStat", "layer": "data", "existing": ["components/common/StatCard.vue"], "action": "adapt" },

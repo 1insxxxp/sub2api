@@ -79,6 +79,9 @@
   --p-motion-overlay-enter: 160ms;
   --p-motion-overlay-exit: 120ms;
   --p-motion-theme: 180ms;
+  --p-motion-illustration: 320ms;
+  --p-motion-spin: 800ms;
+  --p-motion-pulse: 1200ms;
   --p-motion-tooltip-open-delay: 300ms;
   --p-motion-tooltip-close-delay: 80ms;
   --p-motion-popover-open-delay: 0ms;

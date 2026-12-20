@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "status": "specified",
   "date": "2026-12-20",
-  "tokenVersion": "0.2.0",
-  "libraryVersion": "0.2.0",
+  "tokenVersion": "0.3.0",
+  "libraryVersion": "0.3.0",
   "requiredSections": ["接口", "视觉与状态", "交互与可访问性", "响应式与组合", "示例", "兼容", "验收"],
   "requiredStates": ["default", "hover", "focus-visible", "pressed", "selected", "disabled", "readonly", "loading", "invalid"],
   "components": [
@@ -35,6 +35,7 @@
     { "name": "PSkeleton", "document": "specs/feedback.md", "anchor": "pskeleton" },
     { "name": "PEmptyState", "document": "specs/feedback.md", "anchor": "pemptystate" },
     { "name": "PErrorState", "document": "specs/feedback.md", "anchor": "perrorstate" },
+    { "name": "PIllustration", "document": "specs/feedback.md", "anchor": "pillustration" },
     { "name": "PBadge", "document": "specs/data.md", "anchor": "pbadge" },
     { "name": "PStatusBadge", "document": "specs/data.md", "anchor": "pstatusbadge" },
     { "name": "PStat", "document": "specs/data.md", "anchor": "pstat" },

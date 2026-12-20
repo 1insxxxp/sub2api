@@ -28,10 +28,11 @@ Passion UI 是仓库内的 Vue 3 与 TypeScript 组件库。通过统一的 `ind
 frontend/src/
   components/
     passion/
-      controls/       PButton, PInput, PSelect 等
-      feedback/       PInlineAlert, PProgress, PEmptyState
+      controls/       PButton, PInput, PSearchInput, PSelect 等
+      feedback/       PInlineAlert, PProgress, PEmptyState, PErrorState, PIllustration,
+                      PSpinner, PSkeleton, PToast 和 useToastQueue
       overlays/       PDialog
-      data/           PTable, PChartFrame, PRecordCard 等
+      data/           PTable, PChartFrame, PRecordCard, PAvatar 等
       layout/         PAppShell, PListToolbar, PSettingsSection 等
       index.ts        公共入口，导入 tokens.css 和 passion.css
       types.ts        共用类型
