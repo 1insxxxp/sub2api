@@ -5,6 +5,7 @@
 ### Passion UI 全站设计规则（2026-12-20，取代旧视觉基准）
 
 - 后续所有 UI 任务（新建、修改、重构，含用户端、管理员、公开入口、独立状态站和浮层）统一执行 [Passion UI](docs/design/README.md)。先读规则和 [组件登记表](docs/design/catalog.json)，从 [公共入口](frontend/src/components/passion/index.ts) 复用已实现组件。旧页面仅供核对功能、字段和兼容行为。2026-09-19 的密钥页、分组卡片等视觉约定已废止。
+- 实施前阅读 [公共交互](docs/design/interaction.md)、涉及的 [逐组件详细规范](docs/design/specs/README.md) 和 [页面流程](docs/design/patterns.md)，再按 [实际差异](docs/design/implementation-gaps.md) 核对源码能力。详细规范1.0.0为目标，0.2.0预览实现不能冒充全部已落地。按 [测试矩阵](docs/design/test-matrix.md) 与 [交付规则](docs/design/handoff.md) 记录验证和未覆盖项。
 - 采用实色工作面、单线分区、石墨主操作、青绿选中与焦点。使用 `--p-*` 语义变量与公开变体。禁止复制旧页面材质或为同一职责另起一套控件。缺少能力先更新组件契约、实现、样板与测试。规划项不能当成已有导出。例外记录在 [决策表](docs/design/decisions.md)。
 - 按任务范围接入，保留业务字段、权限、计费、接口和提交语义，不批量改动无关页面。交付前执行 `node docs/design/tools/check.mjs` 和相关测试，核对 PC、平板、移动 H5、浅深色、键盘与触控，注明验证范围。组件库和页面迁移分别登记。
 

@@ -1,0 +1,364 @@
+# 浮层详细规范
+
+定位、层级、主题、关闭原因与焦点共同遵守 [公共交互](../interaction.md)，尺寸见 [布局](../layouts.md)。所有组件保留逻辑父层所有权，不以更大的 z-index 解决跨模态问题。
+
+<a id="ptooltip"></a>
+## PTooltip
+
+纯文字辅助解释，不容纳按钮、链接或唯一的重要业务信息。
+
+### 接口
+
+```ts
+type Props = { content: string; placement?: Placement; disabled?: boolean; openDelay?: number; closeDelay?: number } // top,false,300,80
+type Events = { 'update:open': [open: boolean] }
+type Slots = { trigger: Slot<{ describedBy: string | undefined }> }
+type Methods = { dismiss: () => void }
+```
+
+### 视觉与状态
+
+最大宽 280、内边距 6×8、圆角 6，surfaceRaised/text 与 popover 阴影，字号 12/18。锚距 6、视口边距 8。深浅主题均不使用大黑框。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 默认不显示。 |
+| hover | 首次 300ms，同组连续移动立即切换，指针能进入内容。 |
+| focus-visible | 触发器聚焦即可显示，并保留直到离开或 Esc。 |
+| pressed | 不适用，不拦截触发器点击。 |
+| selected | 不适用。 |
+| disabled | 不挂关联说明，不监听显示。 |
+| readonly | 纯文字可读，无交互内容。 |
+| loading | 不适用。 |
+| invalid | 空内容不生成无名称气泡。 |
+
+### 交互与可访问性
+
+触发器 aria-describedby 关联 role=tooltip，不能用 Tooltip 内容替代图标按钮 aria-label。Esc 收起且焦点不动，直到指针离开/重新进入或焦点离开后重新激活，避免马上弹回。内容 hover 可保持，既不自动超时消失，也不阻断原操作。
+
+### 响应式与组合
+
+触屏说明通过字段帮助或显式帮助 Popover，Tooltip 作为增强。滚动时关闭或实时重定位，不能追逐旧锚点。禁用按钮的解释由可聚焦帮助入口承担。
+
+### 示例
+
+```vue
+<PTooltip content="刷新保留当前筛选条件">
+  <template #trigger="tip"><PIconButton icon="refresh" label="刷新" :tooltip="false" :aria-describedby="tip.describedBy" /></template>
+</PTooltip>
+```
+
+### 兼容
+
+规划组件。原 HelpTooltip 含交互内容时归 PPopover，不能只替换外壳。此示例使用目标 PIconButton 的 tooltip=false 关闭内部提示，该属性在当前预览中尚未实现。
+
+### 验收
+
+1. 指针从触发器移进提示不消失，Esc 关闭后不立即重开。
+2. focus 可读说明且不抢焦点，触屏仍有重要信息的替代入口。
+3. 四角锚点、滚动容器和模态内均不被裁切或落在遮罩后。
+
+<a id="ppopover"></a>
+## PPopover
+
+小范围读数或交互内容，默认非模态。复杂流程使用 Dialog。
+
+### 接口
+
+```ts
+type Props = Overlay & {
+  triggerMode?: 'click' | 'hover-focus' | 'manual' // click
+  interactive?: boolean // false
+  label?: string; closeOnOutside?: boolean // true
+  openDelay?: number; closeDelay?: number // 0,80
+}
+type Events = OverlayEvents
+type Slots = { trigger: Slot<{ open: boolean; controls: string; toggle: () => void }>; default: Slot<{ close: () => void }> }
+type Methods = { reposition: () => void }
+```
+
+interactive=true 必须提供 label，triggerMode 必须为 click 或 manual。
+
+### 视觉与状态
+
+最小宽按内容，最大宽 360、视口减 16，内边距 12，圆角 6。状态桶紧凑气泡可以 8px 内边距，surfaceRaised 与 popover 阴影，立即出现，不做跟随缓动。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | open=false 不显示，不占布局。 |
+| hover | hover-focus 的读数在指针进入时显示，进入面板保留。 |
+| focus-visible | 焦点触发同一读数，交互面板焦点进入首个合理控件。 |
+| pressed | click 再点触发器请求关闭。 |
+| selected | open 通过 aria-expanded，不使用 selected。 |
+| disabled | 不支持整层禁用，由触发器禁用控制。 |
+| readonly | interactive=false 的读数可选择文字。 |
+| loading | 内容区域可 busy，面板尺寸保持。 |
+| invalid | 安全错误与重试在内容中，不能被普通气泡截断。 |
+
+### 交互与可访问性
+
+非模态不锁背景。交互面板 role=dialog、label 明确，Tab 正常离开关闭，Esc 回触发器。只读状态气泡不偷焦点，支持 hover、focus、轻触，滚动/pointercancel/拖动即收起。不在触摸移动中打开。内容不能仅凭 pointer 坐标关联错误时间桶。
+
+### 响应式与组合
+
+手机靠近目标定位并受动态视口限制，内容过复杂改用明示 Dialog，不能自动弹全屏遮罩。模型状态只展示时间范围、状态和对应 30 分钟成功率。
+
+### 示例
+
+```vue
+<PPopover v-model:open="readoutOpen" trigger-mode="hover-focus">
+  <template #trigger="p"><button type="button" :aria-expanded="p.open" :aria-controls="p.controls" aria-label="查看该时段状态" @click="p.toggle">12:00</button></template>
+  <template #default>{{ safeBucketReadout }}</template>
+</PPopover>
+```
+
+### 兼容
+
+规划组件。保留状态页 0ms 展示与滚动关闭规则，不恢复成功/失败数量和全部使用记录查询。
+
+### 验收
+
+1. 在气泡上移动不消失，Esc、外部点击和触发器再次点击按模式关闭。
+2. 手机连续下滑不会激活气泡、锁滚动或导致窗口抖动。
+3. 模态内交互面板可 Tab，主题继承，四角长读数无越界。
+
+<a id="pmenu"></a>
+## PMenu
+
+少量快捷命令，导航项保留链接语义，复杂表单放其他容器。
+
+### 接口
+
+```ts
+type MenuItem = { key: Key; label: string; icon?: IconName; disabled?: boolean; tone?: 'neutral' | 'danger'; href?: string; separatorBefore?: boolean }
+type Props = Overlay & { items: MenuItem[]; label: string }
+type Events = OverlayEvents & { select: [key: Key] }
+type Slots = { trigger: Slot<{ open: boolean; controls: string; toggle: () => void }> }
+type Methods = { focusFirst: () => void }
+```
+
+### 视觉与状态
+
+宽按内容 160–280，视口不足缩至可用宽，内边距 4，项高桌面 32/触控 44，左右 8，图文间距 8。无大标题、独立关闭按钮或全屏遮罩。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | open 受控，动作文字明确。 |
+| hover | hover 项，危险项 dangerSoft，不缩放。 |
+| focus-visible | 当前 menuitem 焦点可见。 |
+| pressed | 一次选择一个动作，随后请求关闭。 |
+| selected | 不适用，勾选项另建明确菜单项类型后扩展。 |
+| disabled | aria-disabled，不可选择，保留原因。 |
+| readonly | 不适用。 |
+| loading | 触发器可 busy，菜单内不持有整个业务任务。 |
+| invalid | 无权限动作由父层移除，不猜测。 |
+
+### 交互与可访问性
+
+触发器 aria-haspopup=menu。Enter/Space/ArrowDown 打开首项，ArrowUp 打开末项。菜单 roving focus，方向键循环，Home/End，字符前缀查找，Esc 回触发器。Tab 关闭并继续到触发器之后，Shift+Tab 回之前。禁用项可通过箭头读到但无法激活，普通 Tab 不进入禁用动作。
+
+### 响应式与组合
+
+锚定触发器，空间不足翻转。滚动锚点消失即关闭。手机每项 44，危险命令如需确认由 PConfirmDialog 接续，保留原流程。
+
+### 示例
+
+```vue
+<PMenu v-model:open="menuOpen" :items="accountActions" label="账号操作" @select="runAction">
+  <template #trigger="menu"><PIconButton icon="more" label="更多操作" :expanded="menu.open" :controls="menu.controls" @click="menu.toggle" /></template>
+</PMenu>
+```
+
+### 兼容
+
+规划组件。原菜单中的表单、选择和多级内容不能机械塞入 menuitem，需逐项选择合适模式。图标名按真实 IconName 校验。
+
+### 验收
+
+1. 从触发器键盘打开、遍历、Tab/Shift+Tab/Esc 都有正确焦点去向。
+2. disabled 危险项无法执行，合法动作只发一次 select。
+3. 表格末行与手机右边缘菜单可用，无裁切与遮罩。
+
+<a id="pdialog"></a>
+## PDialog
+
+阻断背景的完整表单或详情任务，优先使用原生模态基础。
+
+### 接口
+
+```ts
+type Props = {
+  open: boolean; title: string; closeLabel: string; description?: string
+  width?: 'narrow' | 'normal' | 'wide' | 'extra-wide' | 'full' // normal
+  dismissible?: boolean; closeOnBackdrop?: boolean // true,false
+  initialFocus?: () => HTMLElement | null; returnFocus?: () => HTMLElement | null
+}
+type Events = OverlayEvents
+type Slots = { default: Slot; footer: Slot }
+type Methods = Record<string, never>
+```
+
+dismissible=false 仅用于确需短暂阻止关闭的流程，必须提供最终退出路径。不在组件内写死提交期间策略。
+
+### 视觉与状态
+
+宽 448/512/896/1152/1280，最大可视宽减 32，两端各留至少 16。圆角 8，header/body/footer 内边距桌面 24、手机 16，标题 16/24。最大高动态视口减 32，header/footer 不滚，body 单一区域滚动。长表单需要手机全高时由流程显式采用 PDrawer，同一份表单内容保留草稿，不在 Dialog 内暗自切换模式。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | open=false 不可见，打开只生成一个模态实例。 |
+| hover | 容器不变色，关闭按钮正常反馈。 |
+| focus-visible | 焦点进入并约束于当前模态及子浮层。 |
+| pressed | 遮罩按下开始和抬起都在遮罩才算 outside。 |
+| selected | 不适用。 |
+| disabled | 不适用，背景 inert 不代表弹窗禁用。 |
+| readonly | 详情仍可复制、滚动、关闭。 |
+| loading | 内容 busy，不全量清空，关闭策略由业务决定。 |
+| invalid | 字段错误保留，标题和底部操作仍可见。 |
+
+### 交互与可访问性
+
+role=dialog/原生 dialog，aria-modal=true，标题关联。长详情初始聚焦标题，短表单聚焦合理字段，危险确认聚焦取消。Tab 首尾循环，Esc 仅最上层，关闭回焦，背景实际 inert。外部按钮控制 open，程序关闭不重复发事件。嵌套模态滚动锁引用计数，子层关闭父层继续锁定。
+
+### 响应式与组合
+
+窄屏保持可用边距，不横屏拉满成横条。软键盘根据可视视口调整 body，关闭和提交可达，安全区域留白。内容重复标题只保留一处，复杂流程可分段但不能隐藏必填错误。
+
+### 示例
+
+```vue
+<PDialog v-model:open="editing" title="编辑账号" close-label="关闭编辑">
+  <AccountForm />
+  <template #footer><PButton @click="editing = false">取消</PButton><PButton variant="primary" :loading="saving" @click="save">保存</PButton></template>
+</PDialog>
+```
+
+### 兼容
+
+预览已导出，部分尺寸及 returnFocus 需核对。预览 `side` 为早期侧栏能力，目标侧栏入口是 PDrawer，迁移保留兼容并登记，不立即删除旧属性。保留 BaseDialog 原关闭/提交语义。
+
+### 验收
+
+1. 首尾 Tab、Shift+Tab、Esc、遮罩拖动、关闭回焦均正确，背景不能操作。
+2. 弹窗内 Select、日期和二级确认不被 inert 或遮罩挡住，关闭子层不解锁父层。
+3. 320px、横屏、200% 字体及软键盘下可关闭/提交，内容不被固定栏遮挡。
+
+<a id="pconfirmdialog"></a>
+## PConfirmDialog
+
+需要明确确认的对象操作，继承 PDialog。
+
+### 接口
+
+```ts
+type Props = {
+  open: boolean; title: string; message: string
+  confirmLabel: string; cancelLabel: string; closeLabel: string
+  tone?: 'neutral' | 'danger'; loading?: boolean // neutral,false
+  dismissible?: boolean // true
+}
+type Events = OverlayEvents & { confirm: []; cancel: [] }
+type Slots = { details: Slot }
+type Methods = Record<string, never>
+```
+
+### 视觉与状态
+
+默认 narrow 448，正文完整说明对象和影响，操作区取消在前、确认在后，危险按钮 danger。不使用夸张大图或红色整屏背景。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 动词明确，如“删除账号”，不用模糊“确定”。 |
+| hover | 按钮反馈，无整体动画。 |
+| focus-visible | 危险确认初始焦点在取消。 |
+| pressed | confirm 每次激活一次。 |
+| selected | 不适用。 |
+| disabled | 不适用，由 loading 防重复。 |
+| readonly | 不适用。 |
+| loading | 按钮固定尺寸，防重复，等待父层结果。 |
+| invalid | 失败保留对象和消息，通过 details 或附近提示说明。 |
+
+### 交互与可访问性
+
+默认 dialog，只有紧急且短小的打断才使用专门 alertdialog 扩展。确认发 confirm 不自动关闭，父层成功后关闭。取消按钮发 cancel 并请求 close(cancel)，Esc 是 escape，不重复 cancel。需要键入名称的特殊确认属于领域表单。
+
+### 响应式与组合
+
+手机操作自然换行，确认/取消均有 44 目标。批量确认显示范围和数量，不能仅列部分对象后暗示全部。
+
+### 示例
+
+```vue
+<PConfirmDialog v-model:open="deleting" title="删除账号" :message="deleteSummary" confirm-label="删除账号" cancel-label="取消" close-label="关闭确认" tone="danger" :loading="saving" @confirm="deleteAccount" />
+```
+
+### 兼容
+
+规划组件。已有不需要确认的模型探测不能因套组件而重新添加确认步骤。原 ConfirmDialog 的成功关闭由适配层保持。
+
+### 验收
+
+1. 连续确认只执行一次，失败保持窗口与对象信息。
+2. 危险操作初始焦点取消，Esc 不执行 confirm。
+3. 批量范围与原选择一致，关闭不宣称第三方在途请求已取消。
+
+<a id="pdrawer"></a>
+## PDrawer
+
+侧向任务容器，支持模态编辑与非模态辅助详情。
+
+### 接口
+
+```ts
+type Props = {
+  open: boolean; title: string; closeLabel: string
+  side?: 'left' | 'right' | 'bottom'; modal?: boolean // right,true
+  width?: 'normal' | 'wide'; dismissible?: boolean // normal,true
+  initialFocus?: () => HTMLElement | null; returnFocus?: () => HTMLElement | null
+}
+type Events = OverlayEvents
+type Slots = { default: Slot; footer: Slot }
+type Methods = Record<string, never>
+```
+
+### 视觉与状态
+
+桌面宽 400/560，最大可视宽减 32，手机全可用宽。bottom 最大高动态视口 85%，不依赖下滑才能关闭。内边距 24/16，圆角 8，固定标题与底部。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 按受控 open 展示。 |
+| hover | 仅动作按钮反馈。 |
+| focus-visible | 模态循环，非模态按正常文档顺序。 |
+| pressed | 不提供未经实现的拖拽手势。 |
+| selected | 不适用。 |
+| disabled | 不适用。 |
+| readonly | 详情可选择复制，关闭可用。 |
+| loading | 保留内容区域与关闭入口。 |
+| invalid | 内容内错误不覆盖退出。 |
+
+### 交互与可访问性
+
+modal=true 复用 PDialog 全部焦点、inert、锁滚和关闭契约。modal=false 不设 aria-modal、不锁背景，使用有名称的 complementary region，焦点进入由显式操作决定。不能仅因缩小屏幕切 modal 却未更新语义。
+
+### 响应式与组合
+
+同一记录详情共享内容，窄屏转模态时保留草稿并有退出。已打开 Select 等子层归属当前抽屉。助手和客服不覆盖底部按钮。
+
+### 示例
+
+```vue
+<PDrawer v-model:open="detailsOpen" title="账号详情" close-label="关闭详情" :modal="isNarrow">
+  <PDescriptionList :items="details" />
+</PDrawer>
+```
+
+### 兼容
+
+规划组件。非模态 PDetailPanel 优先承担固定并列详情，Drawer 负责浮动容器，不重复维护两套焦点逻辑。
+
+### 验收
+
+1. 模态与非模态的背景交互、Tab 与 Esc 各符合自己的语义。
+2. 开启后跨断点切换不丢草稿，不遗留滚动锁。
+3. 手机横屏、软键盘与底部安全区域下操作可达，关闭恢复焦点。

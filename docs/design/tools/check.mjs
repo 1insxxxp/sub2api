@@ -3,12 +3,14 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { styles } from './styles.mjs'
+import { validateSpecification } from './contracts.mjs'
 
 const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const root = resolve(directory, '../..')
 const read = path => readFileSync(path, 'utf8')
 const tokens = JSON.parse(read(join(directory, 'tokens.json')))
 const catalog = JSON.parse(read(join(directory, 'catalog.json')))
+const specification = JSON.parse(read(join(directory, 'specification.json')))
 const failures = []
 const check = (condition, message) => { if (!condition) failures.push(message) }
 const walk = path => readdirSync(path, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
@@ -31,6 +33,10 @@ const library = join(root, 'frontend/src/components/passion')
 const entry = read(join(library, 'index.ts'))
 check(tokens.status === 'preview' && catalog.status === tokens.status, 'Library stage differs')
 check(tokens.specVersion === catalog.specVersion && read(join(directory, 'README.md')).includes(`\`${tokens.specVersion}\``), 'Review spec version across README, tokens and catalog')
+check(specification.schemaVersion === 1 && specification.status === 'specified', 'Review detailed specification metadata')
+check(read(join(directory, 'README.md')).includes(`\`${specification.version}\``), 'Document detailed specification version in README')
+check(specification.tokenVersion === tokens.specVersion && specification.libraryVersion === catalog.specVersion, 'Detailed specification references a different preview baseline')
+failures.push(...validateSpecification({ directory, catalog, specification }))
 check(read(join(library, 'tokens.css')) === styles(tokens), 'Regenerate tokens.css with node docs/design/tools/styles.mjs')
 const css = read(join(library, 'passion.css'))
 const variables = new Set([...styles(tokens).matchAll(/(--p-[\w-]+):/g), ...css.matchAll(/(--p-[\w-]+):/g)].map(match => match[1]))
@@ -91,8 +97,25 @@ for (const component of catalog.components) {
 const common = readdirSync(join(root, 'frontend/src/components/common')).filter(path => path.endsWith('.vue'))
 for (const file of common) check(architecture.includes(`| ${file.replace('.vue', '')} |`), `Missing common disposition ${file}`)
 
-const markdown = [...walk(directory).filter(path => path.endsWith('.md')), join(root, 'docs/plans/2026-12-15-passion-design-system.md')]
+const markdown = [
+  ...walk(directory).filter(path => path.endsWith('.md')),
+  join(root, 'docs/plans/2026-12-15-passion-design-system.md'),
+  join(root, 'docs/plans/2026-12-20-passion-ui-specification.md'),
+]
 let localLinks = 0
+let localAnchors = 0
+const anchors = path => {
+  const text = read(path).replace(/```[^\n]*\n[\s\S]*?```/g, '')
+  const ids = [...text.matchAll(/<a\s+id="([^"]+)"[^>]*>/g)].map(match => match[1])
+  const counts = new Map()
+  for (const [, heading] of text.matchAll(/^#{1,6}\s+(.+)$/gm)) {
+    const base = heading.toLowerCase().replace(/<[^>]*>/g, '').replace(/[^\p{L}\p{N}\p{M}_ -]/gu, '').trim().replace(/ /g, '-')
+    const count = counts.get(base) ?? 0
+    ids.push(count ? `${base}-${count}` : base)
+    counts.set(base, count + 1)
+  }
+  return new Set(ids)
+}
 for (const path of markdown) {
   check(existsSync(path), `Missing document ${path}`)
   if (!existsSync(path)) continue
@@ -102,17 +125,22 @@ for (const path of markdown) {
   // This checks the inline links used by these documents, not arbitrary Markdown.
   for (const match of withoutCode.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/g)) {
     const href = match[1].replace(/^<|>$/g, '')
-    if (/^(https?:|mailto:|#)/.test(href)) continue
-    const target = resolve(dirname(path), decodeURIComponent(href.split('#')[0]))
+    if (/^(https?:|mailto:)/.test(href)) continue
+    const [relative, anchor] = href.split('#')
+    const target = relative ? resolve(dirname(path), decodeURIComponent(relative)) : path
     localLinks += 1
     check(existsSync(target), `Broken link ${href} in ${path}`)
+    if (anchor && existsSync(target) && target.endsWith('.md')) {
+      localAnchors += 1
+      check(anchors(target).has(decodeURIComponent(anchor)), `Broken anchor ${href} in ${path}`)
+    }
   }
 }
 if (failures.length) {
   console.error(failures.join('\n'))
   process.exitCode = 1
 } else {
-  console.log(`Verified ${markdown.length} Markdown files, ${localLinks} local links, ${catalog.components.length} component contracts, ${common.length} common dispositions, ${colorPairs} opaque color pairs`)
-  console.log(`Passion UI ${tokens.specVersion}: ${exports.length} preview exports, ${catalog.components.length - exports.length} planned`)
+  console.log(`Verified ${markdown.length} Markdown files, ${localLinks} local links (${localAnchors} anchors), ${catalog.components.length} detailed contracts, ${common.length} common dispositions, ${colorPairs} opaque color pairs`)
+  console.log(`Specification ${specification.version} / ${specification.status}; preview baseline ${tokens.specVersion}: ${exports.length} preview exports, ${catalog.components.length - exports.length} planned`)
   console.log('Does not verify browser rendering, complete WCAG conformance, network links, or application tests.')
 }

@@ -1,6 +1,6 @@
 # 组件契约
 
-以下是 56 项完整目标契约。当前可用子集、必填参数和与目标的差异见 [组件库手册](library.md)。[组件登记表](catalog.json) 的 `preview` 数组列举实际导出，`existing` 只记录待核对的兼容来源。
+以下为 56 项组件的摘要与选型速查。完整目标接口、默认值、事件、插槽、状态、交互及验收见 [逐组件手册](specs/README.md)，共享类型与事件时序见 [公共交互](interaction.md)。当前可用子集与必填参数见 [组件库手册](library.md)，目标扩展见 [实现差异](implementation-gaps.md)。[组件登记表](catalog.json) 的 `preview` 数组列举实际导出，`existing` 只记录待核对的兼容来源。
 
 ## 通用契约
 
@@ -9,7 +9,7 @@
 | 尺寸 | `size=default`，可选 compact／comfortable，触控目标仍至少 44px |
 | 颜色语义 | `tone=neutral`，可选 brand／success／warning／danger／info，组件按实际职责开放子集 |
 | 表单值 | 受控 `modelValue`，通过 `update:modelValue` 变更，不修改传入对象 |
-| 浮层值 | 受控 `open=false`，通过 `update:open` 请求变更，可附 `close` 事件说明原因 |
+| 浮层值 | `open` 受控必填，调用方初始 false，通过 `update:open` 请求变更，可附 `close` 事件说明原因 |
 | 透传 | `id`、`name`、`autocomplete`、`inputmode`、`aria-*` 落在实际控件，容器 class 单独处理 |
 | 禁用 | 原生 disabled 优先，禁用时不发动作事件，原因在附近说明或可聚焦帮助入口中提供 |
 | 只读 | 可以聚焦、选择和复制，不允许修改值，不能以 disabled 替代 |

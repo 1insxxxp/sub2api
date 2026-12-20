@@ -1,0 +1,403 @@
+# 反馈与加载详细规范
+
+反馈遵守 [公共契约](../interaction.md) 的状态、文案与播报规则。重要业务结果须能在原页面或既有记录查询。
+
+<a id="pinlinealert"></a>
+## PInlineAlert
+
+任务附近的持续说明、警告或错误，避免用户错过下一步。
+
+### 接口
+
+```ts
+type Props = { tone?: Tone; title?: string; dismissible?: boolean; dismissLabel?: string; urgent?: boolean } // info,false,false
+type Events = { dismiss: [] }
+type Slots = { default: Slot; actions: Slot }
+type Methods = Record<string, never>
+```
+
+dismissible=true 必须有 dismissLabel，组件不自行删除状态，父层响应 dismiss。
+
+### 视觉与状态
+
+内边距 12，图文间距 8，圆角 6，语义 Soft 底色和对应文字，图标 18。整块无常驻阴影，说明自然换行。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | title 可选，正文与动作靠近。 |
+| hover | 不适用，内部动作遵守按钮规则。 |
+| focus-visible | 容器不进 Tab，内部操作独立聚焦。 |
+| pressed | 不适用。 |
+| selected | 不适用。 |
+| disabled | 不适用，不弱化关键错误。 |
+| readonly | 不适用。 |
+| loading | 不适用，过程信息使用明确文字。 |
+| invalid | tone=danger 表达业务错误，仍保留完整说明。 |
+
+### 交互与可访问性
+
+普通动态通知 role=status，urgent=true 才用 alert。首屏静态帮助不强制播报。关闭后将焦点放到原任务合理位置，不删除仍必要的恢复入口。
+
+### 响应式与组合
+
+手机动作可换到下一行，正文占满剩余宽度。字段错误不只放此处，页面摘要可链接对应错误字段。
+
+### 示例
+
+```vue
+<PInlineAlert tone="warning" title="微信支付提示无可用账户">
+  请联系站长，或改用支付宝支付。
+</PInlineAlert>
+```
+
+### 兼容
+
+预览已导出，关闭功能需核对。既有支付提示和错误脱敏继续生效，不在 Alert 中再次清洗或改写金额。
+
+### 验收
+
+1. 正常状态只礼貌播报，urgent 错误只播报一次。
+2. 长错误及两个动作在 320px 完整显示，颜色之外有文字。
+3. dismiss 不改变业务状态，不隐藏仅有的恢复操作。
+
+<a id="ptoast"></a>
+## PToast
+
+短暂的辅助结果提示，配套共享队列。字段错误和到账凭据不能仅依赖 Toast。
+
+### 接口
+
+```ts
+type Props = {
+  id: string; tone?: Tone; message: string
+  duration?: number // 中性/成功4000，带操作8000，danger默认0
+  action?: { label: string }; dismissLabel: string
+  urgent?: boolean // false，仅真实紧急安全错误可开启
+}
+type Events = { dismiss: [id: string]; action: [id: string] }
+type Slots = Record<string, never>
+type Methods = Record<string, never>
+type ToastQueue = {
+  add: (notification: Props) => void
+  update: (id: string, patch: Partial<Omit<Props, 'id'>>) => void
+  dismiss: (id: string) => void
+}
+```
+
+duration 单位 ms，0 表示持续。队列 add 使用稳定 id，相同 id 更新原条而不另增。队列 dismiss(id) 清理计时。
+
+### 视觉与状态
+
+最大宽 384，内边距 12，圆角 8，浮层阴影；桌面右下距边 16，手机占可用宽并避安全区域与底栏。最多同时三条，其余排队。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | message、可选动作和关闭入口。 |
+| hover | 暂停计时，移开恢复剩余时长。 |
+| focus-visible | 内部动作有环，焦点在内时暂停计时。 |
+| pressed | 仅动作按钮有反馈。 |
+| selected | 不适用。 |
+| disabled | 不适用。 |
+| readonly | 不适用。 |
+| loading | 不用 Toast 持有唯一任务进度。 |
+| invalid | 错误默认持久并带恢复路径，仍受脱敏规则。 |
+
+### 交互与可访问性
+
+不抢焦点，队列默认 polite live region，urgent=true 的真实紧急安全错误才 alert，不能仅因tone=danger就打断。文档隐藏时暂停倒计时，恢复不一并闪退。关闭/卸载释放计时，Esc 归当前交互浮层处理，不能全局 Esc 清空通知。
+
+### 响应式与组合
+
+手机不覆盖支付、确认和底部批量操作。复杂内容进入原页面的 PInlineAlert，模态内结果优先在模态附近表达。
+
+### 示例
+
+```vue
+<PToast id="saved-settings" tone="success" message="设置已保存" dismiss-label="关闭通知" @dismiss="dismissToast" />
+```
+
+### 兼容
+
+规划组件，现有 Toast 队列保留兼容入口。不能因为更换通知实现丢失原错误或重复播报。
+
+### 验收
+
+1. 连续十条最多显示三条，同 id 更新不重建重复项。
+2. hover、键盘焦点和后台标签暂停后保留剩余时间。
+3. 关闭当前通知后焦点有合理去处，关键错误无倒计时丢失。
+
+<a id="pprogress"></a>
+## PProgress
+
+表达真实任务进展，允许不可测进度。
+
+### 接口
+
+```ts
+type Props = { value?: number; max?: number; label: string; valueText?: string; tone?: Tone } // max=100,tone=brand
+type Events = Record<string, never>
+type Slots = Record<string, never>
+type Methods = Record<string, never>
+```
+
+value 未传代表不可测，0 为真实零进度。max 必须大于 0。
+
+### 视觉与状态
+
+轨道高 4、圆角 4，说明与数值放轨道上方，同一任务布局固定。动画不可用时文字继续表达运行中。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 明确值显示真实比例，无值显示运行中。 |
+| hover | 不适用。 |
+| focus-visible | 不适用，不进入 Tab。 |
+| pressed | 不适用。 |
+| selected | 不适用。 |
+| disabled | 不适用，取消属于业务状态。 |
+| readonly | 静态读数本身只读。 |
+| loading | 不可测进度不设 aria-valuenow，不编造百分比。 |
+| invalid | 非法值开发告警，显示未知进度，不向父层回写钳制结果。 |
+
+### 交互与可访问性
+
+role=progressbar，有 label、min=0、max 与合法 now。高频更新不逐次 live 播报，里程碑由父层节流描述。完成与失败由业务明确状态，100% 不自动代表账务成功。
+
+### 响应式与组合
+
+日志上方可显示完成样本/总样本，手机保持同一行，长标签换行。暂停与取消按钮独立。
+
+### 示例
+
+```vue
+<PProgress :value="completed" :max="total" label="验收进度" :value-text="`${completed}/${total}`" />
+```
+
+### 兼容
+
+预览已导出。保留后端进度口径，调度中、请求在途和已完成不能混为一个估算值。
+
+### 验收
+
+1. value=0 有零进度，undefined 没有假 now。
+2. 完成、失败、取消显示各自任务文字，不自动改写成成功。
+3. 频繁更新和减少动态下不刷屏播报，不挤动按钮。
+
+<a id="pspinner"></a>
+## PSpinner
+
+局部无法量化的加载辅助图形。
+
+### 接口
+
+```ts
+type Props = { size?: 16 | 18 | 20 | 24; label: string; announce?: boolean } // 18,false
+type Events = Record<string, never>
+type Slots = Record<string, never>
+type Methods = Record<string, never>
+```
+
+### 视觉与状态
+
+固定方形，继承 currentColor，旋转周期 800ms linear；不以旋转改变整体按钮占位。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 仅任务确实在途时挂载。 |
+| hover | 不适用。 |
+| focus-visible | 不适用。 |
+| pressed | 不适用。 |
+| selected | 不适用。 |
+| disabled | 不适用。 |
+| readonly | 不适用。 |
+| loading | 旋转或减少动态下静态图形加文字。 |
+| invalid | 不适用。 |
+
+### 交互与可访问性
+
+默认 aria-hidden，由父区域 aria-busy 和状态文字表达。announce=true 才提供 status，嵌入 loading button 时禁用重复播报。任务失败必须移除 spinner 并显示错误。
+
+### 响应式与组合
+
+不在每个单元格挂载重复动画，表格统一区域加载。页面隐藏或卸载停止动画。
+
+### 示例
+
+```vue
+<PSpinner label="正在刷新" :size="18" />
+```
+
+### 兼容
+
+规划独立导出，预览样式中已有 spinner 不代表公共 PSpinner 可导入。迁移 LoadingSpinner 保留 loading 文案。
+
+### 验收
+
+1. 减少动态时无旋转，仍能理解正在加载。
+2. 按钮内不重复朗读，独立 announce 场景只播报一次。
+3. 卸载与页面隐藏不保留活跃动画任务。
+
+<a id="pskeleton"></a>
+## PSkeleton
+
+首次加载时保留目标内容的几何与密度。
+
+### 接口
+
+```ts
+type Props = { width?: string; height?: string; shape?: 'line' | 'rect' | 'circle'; lines?: number; animated?: boolean } // 100%,16px,line,1,false
+type Events = Record<string, never>
+type Slots = Record<string, never>
+type Methods = Record<string, never>
+```
+
+### 视觉与状态
+
+surfaceMuted 实色，无渐变扫光。line/rect 圆角 4，circle 完整圆形，行间距 8。animated 显式开启仅 1200ms 透明度轻变，减少动态取消。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 匹配真实内容宽高，不随机每帧变化。 |
+| hover | 不适用。 |
+| focus-visible | 不适用。 |
+| pressed | 不适用。 |
+| selected | 不适用。 |
+| disabled | 不适用。 |
+| readonly | 不适用。 |
+| loading | 随区域 loading 显示，数据就绪整体替换。 |
+| invalid | 不适用。 |
+
+### 交互与可访问性
+
+aria-hidden，不生成可聚焦假控件。父区域一次 aria-busy 和加载说明。刷新已有内容时保留数据，不把整页替换回 skeleton。
+
+### 响应式与组合
+
+表格/卡片使用各自布局的骨架，文本与图形尺寸稳定，首屏只渲染合理占位数量，不模拟业务记录总数。
+
+### 示例
+
+```vue
+<PSkeleton width="12rem" height="1.5rem" shape="rect" />
+```
+
+### 兼容
+
+规划组件。旧 Skeleton 变体通过映射保留，不能以固定高度裁掉真实多行错误。
+
+### 验收
+
+1. 加载替换后表头、按钮与主体不出现无关布局位移。
+2. 骨架不进入 Tab 或读屏列表，父加载说明只有一次。
+3. animated 默认关闭，减少动态时任何可选动画都停用。
+
+<a id="pemptystate"></a>
+## PEmptyState
+
+真实无数据或筛选无结果的可恢复状态，不能用于接口错误。
+
+### 接口
+
+```ts
+type Props = { title: string; description?: string; icon?: IconName; compact?: boolean } // false
+type Events = Record<string, never>
+type Slots = { action: Slot }
+type Methods = Record<string, never>
+```
+
+### 视觉与状态
+
+无外层卡片，默认垂直内边距 32，compact 16，图标 24，标题 14/22 字重 600。不会把空列表做成半屏营销插画。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 说明无数据原因并提供可用动作。 |
+| hover | 不适用，内部操作继承按钮。 |
+| focus-visible | 容器不进 Tab。 |
+| pressed | 不适用。 |
+| selected | 不适用。 |
+| disabled | 不适用。 |
+| readonly | 不适用。 |
+| loading | 不显示，加载结束确认空后才出现。 |
+| invalid | 不显示，使用 PErrorState。 |
+
+### 交互与可访问性
+
+筛选空保留条件与“清空筛选”，首次空给创建/配置入口。无权限使用权限说明，不能提示创建无权限资源。结果为空可由父区域礼貌播报，不抢焦点。
+
+### 响应式与组合
+
+位于表格/列表原结果区域，保留标题和工具栏。手机宽度内完整换行。
+
+### 示例
+
+```vue
+<PEmptyState title="没有匹配账号" description="调整关键词或筛选条件后重试。">
+  <template #action><PButton @click="resetFilters">清空筛选</PButton></template>
+</PEmptyState>
+```
+
+### 兼容
+
+预览已导出。保留旧 empty 与 filtered-empty 的区别，不用宽松判断把 undefined 当成空数组。
+
+### 验收
+
+1. 网络错误不会显示“暂无数据”，首次加载没有短暂空态闪现。
+2. 清空筛选恢复原查询并保持焦点合理。
+3. 无权限不出现创建入口，长文案在 320px 可读。
+
+<a id="perrorstate"></a>
+## PErrorState
+
+区域级请求或资源失败，提供安全的恢复路径。
+
+### 接口
+
+```ts
+type Props = { title: string; message: string; retryable?: boolean; retryLabel?: string; retrying?: boolean; requestId?: string } // false,false
+type Events = { retry: [] }
+type Slots = { actions: Slot }
+type Methods = Record<string, never>
+```
+
+retryable=true 必须有 retryLabel。requestId 为允许展示的安全追踪标识。
+
+### 视觉与状态
+
+与空状态同布局，danger 图标与标题，正文正常对比，保留原区域尺寸。错误不以巨型红色背景覆盖全页。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 原因、影响范围与下一步可读。 |
+| hover | 仅重试按钮反馈。 |
+| focus-visible | 操作可聚焦，容器不自动抢焦点。 |
+| pressed | 一次触发重试。 |
+| selected | 不适用。 |
+| disabled | 不适用，不能禁用整个错误区域。 |
+| readonly | 不适用。 |
+| loading | retrying 保留错误和输入，防重复重试。 |
+| invalid | message 继承服务端脱敏，不显示堆栈或原始密钥。 |
+
+### 交互与可访问性
+
+重试发意图，父层决定幂等性与请求。支付等可能重复扣款流程不能直接重发创建动作，应查询状态。首次错误由父层控制一次播报，刷新失败优先就近 InlineAlert 保留旧数据。
+
+### 响应式与组合
+
+手机动作可换行，长 Request ID 局部断行或复制，不撑宽。全页错误仍保留返回和导航。
+
+### 示例
+
+```vue
+<PErrorState title="账号列表加载失败" :message="safeMessage" retryable retry-label="重试" :retrying="loading" @retry="reload" />
+```
+
+### 兼容
+
+规划组件。不能通过客户端错误分支更改服务端状态码、余额或调度规则。
+
+### 验收
+
+1. 重试失败保留原输入与错误，成功恢复结果，不重复派发。
+2. 不可重试场景无误导按钮，已付款任务不会重复创建订单。
+3. 敏感响应测试只显示既有脱敏结果，读屏与键盘可执行恢复。

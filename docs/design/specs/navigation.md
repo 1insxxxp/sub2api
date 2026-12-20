@@ -1,0 +1,231 @@
+# 导航与分页详细规范
+
+路由导航采用真实链接。局部面板切换采用 tabs/radio 模式，二者的语义与历史行为分别保留。
+
+<a id="ptabs"></a>
+## PTabs
+
+同一上下文内的内容面板切换，不直接承担路由导航。
+
+### 接口
+
+```ts
+type Tab = { value: Value; label: string; disabled?: boolean; count?: number }
+type Props = { modelValue: Value; items: Tab[]; label: string; activation?: 'manual' | 'automatic'; lazy?: boolean; keepAlive?: boolean } // manual,true,true
+type Events = { 'update:modelValue': [value: Value] }
+type Slots = { panel: Slot<{ value: Value; active: boolean }> }
+type Methods = { focusTab: (value: Value) => void }
+```
+
+automatic 仅允许面板立即可用，不引入明显加载延迟。计数缺失时不显示假 0，接口输入的未知计数先由领域适配为 undefined。
+
+### 视觉与状态
+
+标签 14/22 字重 500，行高最小 40/触控44，项间距 20，选中下线 2。默认无整条胶囊背景，底部一条细分隔。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 当前选中面板可见，其他隐藏。 |
+| hover | 文字加强，无面板自动切换。 |
+| focus-visible | 当前焦点 tab 外环，与选中下线不同。 |
+| pressed | manual 时 Enter/Space 激活。 |
+| selected | aria-selected=true，与面板 ID 关联。 |
+| disabled | 不激活，方向键跳过。 |
+| readonly | 不适用。 |
+| loading | 面板区域加载，不锁整个 tablist。 |
+| invalid | 当前值不存在时显式告警，由父层选择回退，不偷偷切换。 |
+
+### 交互与可访问性
+
+tablist/tab/tabpanel 成对关联，roving tabindex，左右/Home/End 移动，manual 不随焦点发 update。激活后焦点仍在 tab。lazy 首次激活挂载，keepAlive=true 保留已访问状态，关闭 keepAlive 必须说明会失去草稿。
+
+### 响应式与组合
+
+窄屏单行局部横向滚动，当前 tab 滚入可见，页面本身不横溢。路由型页签使用 PLink 和 aria-current，不套 role=tab。
+
+### 示例
+
+```vue
+<PTabs v-model="activeTab" :items="tabs" label="设置分类">
+  <template #panel="tab"><SettingsPanel :section="tab.value" /></template>
+</PTabs>
+```
+
+### 兼容
+
+规划组件。原紧凑管理页签保留名称和权限，隐藏页签不留下可激活的私有面板。
+
+### 验收
+
+1. manual 模式方向键不发查询，Enter 才切换一次。
+2. 回到已访问面板草稿保留，懒加载不会重复挂同一面板。
+3. 手机长标签和键盘可定位当前项，禁用项不被激活。
+
+<a id="psegmentedcontrol"></a>
+## PSegmentedControl
+
+少量互斥模式，如时段或视图，不承担多级导航。
+
+### 接口
+
+```ts
+type Props = { modelValue: Value; options: Choice[]; label: string; disabled?: boolean; size?: Size } // false,default
+type Events = { 'update:modelValue': [value: Value] }
+type Slots = Record<string, never>
+type Methods = FocusMethods
+```
+
+### 视觉与状态
+
+组圆角 6，内边距 2，单项高 32/36/40，触控44。底色 surfaceMuted，选中 surface 和 brand 文字，无阴影滑块或滑动动画。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 当前模式可见，不隐含第一项默认。 |
+| hover | 未选项 hover 反馈。 |
+| focus-visible | 当前 radio 外环。 |
+| pressed | 不挤压整组宽度。 |
+| selected | radio checked 与选中表面。 |
+| disabled | 组或单项禁用。 |
+| readonly | 不适用，使用静态当前模式。 |
+| loading | 不适用，结果区域忙碌。 |
+| invalid | 值不在 options 中由父层处理，不能自动替换。 |
+
+### 交互与可访问性
+
+radiogroup，原生同名 radio 或完整单选模式。方向键移动并选中，Space 激活，Tab 只进入一个可用项。只发值，不自行改时间范围或请求。
+
+### 响应式与组合
+
+以实际文案宽度决定能否并排，空间不足换为单选列表或选择器，使用同一个 model。不能省略文案只留“1/2/3”。
+
+### 示例
+
+```vue
+<PSegmentedControl v-model="hours" :options="hourOptions" label="统计时段" />
+```
+
+### 兼容
+
+预览已导出。保持原值类型，当前尚无公开 size 属性，三档尺寸属于目标扩展，接入前补实现与测试。
+
+### 验收
+
+1. 两项时段切换图表与明细同源，不重复触发选择。
+2. disabled 不激活，当前项重按不发无意义更新。
+3. 英文膨胀和 320px 保持完整文字与44px触控，无滑块遮字。
+
+<a id="pbreadcrumbs"></a>
+## PBreadcrumbs
+
+展示当前对象的层级与返回路径，避免重复主导航。
+
+### 接口
+
+```ts
+type Crumb = { key: Key; label: string; to?: string; href?: string }
+type Props = { items: Crumb[]; label: string; collapseMiddle?: boolean } // true
+type Events = Record<string, never>
+type Slots = Record<string, never>
+type Methods = Record<string, never>
+```
+
+### 视觉与状态
+
+字号13/20，项间隔8，分隔图形16；当前项 text，祖先 textSecondary，hover brand。置于 H1 上方，间距8。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 有序层级，最后一项为当前。 |
+| hover | 链接下划线，不改变当前项。 |
+| focus-visible | 每个链接可聚焦。 |
+| pressed | 原生导航。 |
+| selected | 最后一项 aria-current=page。 |
+| disabled | 不支持假禁用链接，无权限路径不传。 |
+| readonly | 当前项普通文本。 |
+| loading | 不适用，已知上层路径保留。 |
+| invalid | 空 items 不渲染无意义导航。 |
+
+### 交互与可访问性
+
+nav 有 label，ol/li，分隔符 aria-hidden。中间折叠使用明确命名 PMenu，不丢路径。当前项默认不可点击，不添加重复标签名。
+
+### 响应式与组合
+
+手机保留首层和当前层，其余折叠菜单；当前长名最多两行并有完整详情入口。普通一级列表无需硬加面包屑。
+
+### 示例
+
+```vue
+<PBreadcrumbs :items="accountPath" label="当前位置" />
+```
+
+### 兼容
+
+规划组件。保留 URL、返回条件与权限，不能通过面包屑暴露无权访问对象名称。
+
+### 验收
+
+1. 路径顺序和当前位置可读，中键打开祖先链接正常。
+2. 手机折叠项可键盘/触摸访问，长名称无整页溢出。
+3. 空路径不占空间，无权限名称不会进入 DOM。
+
+<a id="ppagination"></a>
+## PPagination
+
+受控服务端/本地分页状态，不负责抓取数据。
+
+### 接口
+
+```ts
+type Props = {
+  page: number; pageSize: number; total: number | null
+  pageSizeOptions?: number[]; loading?: boolean
+  hasNext?: boolean; label: string; previousLabel: string; nextLabel: string
+}
+type Events = { 'update:page': [page: number]; 'update:pageSize': [size: number] }
+type Slots = Record<string, never>
+type Methods = Record<string, never>
+```
+
+一基页码，pageSize>0。total=null 表示未知总数，需要明确 hasNext，不能推断最后页。pageSizeOptions 不传不显示切换器。
+
+### 视觉与状态
+
+桌面左范围/总数、右翻页和页容量，最小高44。手机上下页图标与“第N页”常显，其余按宽度换行，不压成微小数字。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 当前范围、页码和总数不互相矛盾。 |
+| hover | 页按钮 hover。 |
+| focus-visible | 翻页与容量选择独立焦点。 |
+| pressed | 一次请求一个页码。 |
+| selected | 当前页 aria-current=page。 |
+| disabled | 首/末页对应按钮原生禁用。 |
+| readonly | 不适用。 |
+| loading | 保留当前读数，阻止重复同页切换。 |
+| invalid | 非法 page/size 由父层修正，不隐式发网络请求。 |
+
+### 交互与可访问性
+
+nav 有 label，按钮含目标页名称。改容量仅发 update:pageSize，父层同步把 page 重设1并发一次请求。删除最后一行后父层决定合法回退页。页变化后保留合理焦点，不无条件 scrollTo 顶部。
+
+### 响应式与组合
+
+局部分页不固定盖住最后行。保留原服务端容量选项，无新增全量加载。用户已明确要求不分页的分组统计不添加分页。
+
+### 示例
+
+```vue
+<PPagination v-model:page="page" v-model:page-size="pageSize" :total="total" :page-size-options="allowedSizes" label="账号分页" previous-label="上一页" next-label="下一页" />
+```
+
+### 兼容
+
+规划组件。适配旧 Pagination 的零/一基与事件时机，不能双重重设页码产生两次请求。
+
+### 验收
+
+1. total=0、恰好一页和删除末行后的页码均正确。
+2. 容量变更只请求一次，未知总数不显示编造的末页。
+3. 手机44px目标、键盘当前位置和加载防重复都通过。
