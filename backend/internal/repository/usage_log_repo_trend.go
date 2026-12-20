@@ -83,6 +83,13 @@ func (r *usageLogRepository) GetAPIKeyUsageTrend(ctx context.Context, startTime,
 
 // GetUserUsageTrend returns usage trend data grouped by user and date
 func (r *usageLogRepository) GetUserUsageTrend(ctx context.Context, startTime, endTime time.Time, granularity string, limit int, metric string) (results []UserUsageTrendPoint, err error) {
+	// Short windows are cheaper on the existing time index than on hourly metadata.
+	useRollups := r.useDashboardRollups && endTime.Sub(startTime) >= 48*time.Hour
+	if useRollups && r.dashboardReadSnapshot == nil {
+		return withDashboardUsageReadSnapshot(ctx, r, func(reader *usageLogRepository) ([]UserUsageTrendPoint, error) {
+			return reader.GetUserUsageTrend(ctx, startTime, endTime, granularity, limit, metric)
+		})
+	}
 	dateFormat := safeDateFormat(granularity)
 	rankExpr := "SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)"
 	if metric == "actual_cost" {
@@ -123,7 +130,18 @@ func (r *usageLogRepository) GetUserUsageTrend(ctx context.Context, startTime, e
 		ORDER BY date ASC, tokens DESC
 	`, rankExpr, dateFormat)
 
-	rows, err := r.sql.QueryContext(ctx, query, startTime, endTime, limit)
+	args := []any{startTime, endTime, limit}
+	if useRollups && r.dashboardReadSnapshot != nil {
+		var projected string
+		projected, args, err = r.adminUserTrendRollupQuery(ctx, startTime, endTime, dateFormat, limit, metric)
+		if err != nil {
+			return nil, err
+		}
+		if projected != "" {
+			query = projected
+		}
+	}
+	rows, err := r.sql.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
