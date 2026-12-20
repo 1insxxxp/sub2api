@@ -1,6 +1,6 @@
 # 组件契约
 
-以下为 56 项组件的摘要与选型速查。完整目标接口、默认值、事件、插槽、状态、交互及验收见 [逐组件手册](specs/README.md)，共享类型与事件时序见 [公共交互](interaction.md)。当前可用子集与必填参数见 [组件库手册](library.md)，目标扩展见 [实现差异](implementation-gaps.md)。[组件登记表](catalog.json) 的 `preview` 数组列举实际导出，`existing` 只记录待核对的兼容来源。
+以下为 57 项组件的摘要与选型速查。完整目标接口、默认值、事件、插槽、状态、交互及验收见 [逐组件手册](specs/README.md)，共享类型与事件时序见 [公共交互](interaction.md)。当前可用子集与必填参数见 [组件库手册](library.md)，目标扩展见 [实现差异](implementation-gaps.md)。[组件登记表](catalog.json) 的 `preview` 数组列举实际导出，`existing` 只记录待核对的兼容来源。
 
 ## 通用契约
 
@@ -42,7 +42,7 @@
 | `PInput` | `modelValue: string`、type=text、label、help、error、disabled、readonly、原生输入属性，prefix／suffix，input／change／blur／focus | 输入事件不自动 trim、截断或变数值，密码切换按钮有名称 |
 | `PTextarea` | 字符串值、rows=4、resize=vertical，其余字段契约 | 换行保留，默认不无限自动增长，日志和 JSON 不使用此组件模拟只读终端 |
 | `PNumberInput` | `modelValue: number|null`、step、可选 min／max、precision，change | 允许编辑中的空值与负号，失焦或提交时校验，不在每次按键时偷偷钳制数值 |
-| `PSearchInput` | 字符串值、clearable=true，search／clear／update:modelValue | 清空立即发出值变更，IME 完成前不搜索，去抖由单一层负责 |
+| `PSearchInput` | 字符串值、clearLabel、clearable=true，search／clear／update:modelValue | 清空立即发出值变更，IME 完成前不搜索，去抖由单一层负责 |
 | `PCheckbox` | 布尔值、indeterminate=false、label，update:modelValue | 原生 checkbox 语义，Space 切换，部分选择与全选区分 |
 | `PRadioGroup` | 标量值、options、label、orientation=vertical | 单选语义，方向键移动，触控标签整行命中 |
 | `PSwitch` | 布尔值、label、disabled、loading，update:modelValue | 用于立即开启／关闭的二元配置，不能替代多选勾选 |
@@ -76,12 +76,13 @@ H5 短选项使用锚定列表，选项过多或软键盘挤压时可用单个�
 | 组件 | 最小接口 | 规则 |
 | --- | --- | --- |
 | `PInlineAlert` | tone=info、title 可选、dismissible=false，default／actions | 关键错误留在任务附近，只有紧急错误使用 alert，普通状态使用 status |
-| `PToast` | id、tone、message、duration、action 可选，dismiss／action | 普通成功 4 秒，带操作 8 秒，可关闭，悬停或聚焦暂停消失，错误或重要任务结果可持久显示 |
+| `PToast` | id、message、dismissLabel，tone、duration、action 可选，dismiss／action | 普通成功 4 秒，带操作 8 秒，可关闭，悬停或聚焦暂停消失，错误或重要任务结果可持久显示 |
 | `PProgress` | value 可空、max=100、label、valueText | 区分不可测进度与真实百分比，不以动画伪造完成比例 |
 | `PSpinner` | size、label | 仅在确实加载时显示，区域设置 busy，重复 spinner 不重复播报 |
 | `PSkeleton` | width、height、shape | 与目标内容几何一致，aria-hidden，减少动态时静态显示 |
-| `PEmptyState` | title、description 可选，action | 区分无数据、无搜索结果、尚未配置，禁止错误时展示空状态 |
-| `PErrorState` | title、message、retryable=false，retry | 保留可恢复输入，错误含可用操作，不泄露内部来源或凭据 |
+| `PEmptyState` | title、description、icon、compact、illustration，action | 区分无数据、无搜索结果、尚未配置，禁止错误时展示空状态 |
+| `PErrorState` | title、message、illustration、retryable=false、retryLabel，retry | 保留可恢复输入，错误含可用操作，不泄露内部来源或凭据 |
+| `PIllustration` | scene、size、label、animated=true | 六种反馈场景和工作区品牌图共用主题色，小图静止，减少动态时直接展示终态 |
 | `PBadge` | tone=neutral、size、默认插槽 | 只展示标签，不承担点击、选择和按钮职责 |
 | `PStatusBadge` | label、tone、icon 可选 | 由业务传入状态，不在内部推断 HTTP、余额或请求结果 |
 | `PStat` | label、value、unit、trend 可选、loading | 只表达一个指标，趋势方向与好坏由业务说明，0 与未知分开 |

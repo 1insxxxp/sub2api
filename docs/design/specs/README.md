@@ -1,13 +1,13 @@
 # 详细组件手册
 
-规范 `1.0.0`，共56项。每项均含目标API、默认值、九类状态、交互/无障碍、PC/H5规则、Vue组合示例、兼容差异和至少三个验收用例。[共享契约](../interaction.md) 为全部章节的一部分。[实现差异表](../implementation-gaps.md) 单独记录24项预览导出的实际边界。
+规范 `1.1.0`，共57项。每项均含目标API、默认值、九类状态、交互/无障碍、PC/H5规则、Vue组合示例、兼容差异和至少三个验收用例。[共享契约](../interaction.md) 为全部章节的一部分。[实现差异表](../implementation-gaps.md) 单独记录31项预览导出的实际边界。
 
 | 类别 | 逐项规范 |
 | --- | --- |
 | 动作与图标 | [PButton](actions.md#pbutton)、[PIconButton](actions.md#piconbutton)、[PLink](actions.md#plink)、[PCopyButton](actions.md#pcopybutton)、[PIcon](actions.md#picon) |
 | 输入与字段 | [PInput](inputs.md#pinput)、[PTextarea](inputs.md#ptextarea)、[PNumberInput](inputs.md#pnumberinput)、[PSearchInput](inputs.md#psearchinput)、[PCheckbox](inputs.md#pcheckbox)、[PRadioGroup](inputs.md#pradiogroup)、[PSwitch](inputs.md#pswitch)、[PSlider](inputs.md#pslider)、[PFormField](inputs.md#pformfield) |
 | 选择与文件 | [PSelect](selection.md#pselect)、[PCombobox](selection.md#pcombobox)、[PMultiSelect](selection.md#pmultiselect)、[PDateRangePicker](selection.md#pdaterangepicker)、[PFileUpload](selection.md#pfileupload) |
-| 反馈 | [PInlineAlert](feedback.md#pinlinealert)、[PToast](feedback.md#ptoast)、[PProgress](feedback.md#pprogress)、[PSpinner](feedback.md#pspinner)、[PSkeleton](feedback.md#pskeleton)、[PEmptyState](feedback.md#pemptystate)、[PErrorState](feedback.md#perrorstate) |
+| 反馈 | [PInlineAlert](feedback.md#pinlinealert)、[PToast](feedback.md#ptoast)、[PProgress](feedback.md#pprogress)、[PSpinner](feedback.md#pspinner)、[PSkeleton](feedback.md#pskeleton)、[PEmptyState](feedback.md#pemptystate)、[PErrorState](feedback.md#perrorstate)、[PIllustration](feedback.md#pillustration) |
 | 标记与读数 | [PBadge](data.md#pbadge)、[PStatusBadge](data.md#pstatusbadge)、[PStat](data.md#pstat)、[PAvatar](data.md#pavatar)、[PSecretText](data.md#psecrettext)、[PDescriptionList](data.md#pdescriptionlist) |
 | 浮层 | [PTooltip](overlays.md#ptooltip)、[PPopover](overlays.md#ppopover)、[PMenu](overlays.md#pmenu)、[PDialog](overlays.md#pdialog)、[PConfirmDialog](overlays.md#pconfirmdialog)、[PDrawer](overlays.md#pdrawer) |
 | 导航与分页 | [PTabs](navigation.md#ptabs)、[PSegmentedControl](navigation.md#psegmentedcontrol)、[PBreadcrumbs](navigation.md#pbreadcrumbs)、[PPagination](navigation.md#ppagination) |

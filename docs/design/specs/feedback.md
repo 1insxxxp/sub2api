@@ -52,7 +52,7 @@ dismissible=true 必须有 dismissLabel，组件不自行删除状态，父层�
 
 ### 兼容
 
-预览已导出，关闭功能需核对。既有支付提示和错误脱敏继续生效，不在 Alert 中再次清洗或改写金额。
+预览已导出，关闭由父层处理。既有支付提示和错误脱敏继续生效，不在 Alert 中再次清洗或改写金额。
 
 ### 验收
 
@@ -78,13 +78,14 @@ type Events = { dismiss: [id: string]; action: [id: string] }
 type Slots = Record<string, never>
 type Methods = Record<string, never>
 type ToastQueue = {
+  visible: { readonly value: readonly Props[] }
   add: (notification: Props) => void
   update: (id: string, patch: Partial<Omit<Props, 'id'>>) => void
   dismiss: (id: string) => void
 }
 ```
 
-duration 单位 ms，0 表示持续。队列 add 使用稳定 id，相同 id 更新原条而不另增。队列 dismiss(id) 清理计时。
+duration 单位 ms，0 表示持续。`useToastQueue()` 每次创建独立队列，同一宿主使用一个实例。add 按稳定 id 替换，update 合并字段，visible 按入队顺序给出前三条。宿主用 id 作 key，仅挂载 visible，监听 dismiss(id) 移除消息。每条 PToast 自挂载开始计时，卸载时释放计时器。
 
 ### 视觉与状态
 
@@ -118,7 +119,7 @@ duration 单位 ms，0 表示持续。队列 add 使用稳定 id，相同 id 更
 
 ### 兼容
 
-规划组件，现有 Toast 队列保留兼容入口。不能因为更换通知实现丢失原错误或重复播报。
+预览已导出 PToast 与 useToastQueue。宿主负责位置、避让和动作回调，原应用 Toast 队列继续独立运行。相同消息重新入队不延长倒计时，更新文案或时长时重新计时。
 
 ### 验收
 
@@ -134,7 +135,7 @@ duration 单位 ms，0 表示持续。队列 add 使用稳定 id，相同 id 更
 ### 接口
 
 ```ts
-type Props = { value?: number; max?: number; label: string; valueText?: string; tone?: Tone } // max=100,tone=brand
+type Props = { value?: number | null; max?: number; label: string; valueText?: string; tone?: Tone } // max=100,tone=brand
 type Events = Record<string, never>
 type Slots = Record<string, never>
 type Methods = Record<string, never>
@@ -228,7 +229,7 @@ type Methods = Record<string, never>
 
 ### 兼容
 
-规划独立导出，预览样式中已有 spinner 不代表公共 PSpinner 可导入。迁移 LoadingSpinner 保留 loading 文案。
+预览已独立导出，按钮内作为装饰，加载说明由按钮提供。迁移 LoadingSpinner 保留 loading 文案。
 
 ### 验收
 
@@ -282,7 +283,7 @@ aria-hidden，不生成可聚焦假控件。父区域一次 aria-busy 和加载�
 
 ### 兼容
 
-规划组件。旧 Skeleton 变体通过映射保留，不能以固定高度裁掉真实多行错误。
+预览已导出。旧 Skeleton 变体通过映射保留，不能以固定高度裁掉真实多行错误。
 
 ### 验收
 
@@ -298,7 +299,7 @@ aria-hidden，不生成可聚焦假控件。父区域一次 aria-busy 和加载�
 ### 接口
 
 ```ts
-type Props = { title: string; description?: string; icon?: IconName; compact?: boolean } // false
+type Props = { title: string; description?: string; icon?: IconName; compact?: boolean; illustration?: 'empty' | 'search' } // compact=false
 type Events = Record<string, never>
 type Slots = { action: Slot }
 type Methods = Record<string, never>
@@ -306,7 +307,7 @@ type Methods = Record<string, never>
 
 ### 视觉与状态
 
-无外层卡片，默认垂直内边距 32，compact 16，图标 24，标题 14/22 字重 600。不会把空列表做成半屏营销插画。
+无外层卡片，默认垂直内边距 32，compact 16，图标 24，标题 14/22 字重 600。默认无插画，显式传入 illustration 时优先于图标。compact 跳过插画，保留指定的图标和操作。
 
 | 状态 | 规则 |
 | --- | --- |
@@ -354,7 +355,10 @@ type Methods = Record<string, never>
 ### 接口
 
 ```ts
-type Props = { title: string; message: string; retryable?: boolean; retryLabel?: string; retrying?: boolean; requestId?: string } // false,false
+type Props = {
+  title: string; message: string; retryable?: boolean; retryLabel?: string; retrying?: boolean
+  requestId?: string; illustration?: 'offline' | 'missing' | 'locked'
+} // retryable=false, retrying=false
 type Events = { retry: [] }
 type Slots = { actions: Slot }
 type Methods = Record<string, never>
@@ -394,10 +398,68 @@ retryable=true 必须有 retryLabel。requestId 为允许展示的安全追踪�
 
 ### 兼容
 
-规划组件。不能通过客户端错误分支更改服务端状态码、余额或调度规则。
+预览已导出。插画仅替换错误图标，保留标题、说明和操作。不能通过客户端错误分支更改服务端状态码、余额或调度规则。
 
 ### 验收
 
 1. 重试失败保留原输入与错误，成功恢复结果，不重复派发。
 2. 不可重试场景无误导按钮，已付款任务不会重复创建订单。
 3. 敏感响应测试只显示既有脱敏结果，读屏与键盘可执行恢复。
+
+<a id="pillustration"></a>
+## PIllustration
+
+为单个结果区提供主题化状态插画，为工作区欢迎内容提供品牌插画。选图与颜色见[图像和动效](../assets-motion.md)。
+
+### 接口
+
+```ts
+type Props = {
+  scene: IllustrationScene; size?: 'small' | 'default' | 'large'; label?: string; animated?: boolean
+} // size=default, animated=true
+type Events = Record<string, never>
+type Slots = Record<string, never>
+type Methods = Record<string, never>
+```
+
+### 视觉与状态
+
+状态图视图坐标 180 × 128，宽度 90、144、180，对应小、默认、大。品牌图 workspace 视图坐标 480 × 320，宽度 90、288、420。高度按比例确定，描边随图形缩放。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | scene 必传，按当前主题显示，正常尺寸首次进入播放一次。 |
+| hover | 保持静止，不接管指针。 |
+| focus-visible | 图本身跳过 Tab，选择按钮单独显示焦点。 |
+| pressed | 不适用，操作由外部控件处理。 |
+| selected | 不适用，选择状态由外层按钮 aria-pressed 表达。 |
+| disabled | 不适用，关键结果保持可读。 |
+| readonly | 图形仅展示，不修改数据。 |
+| loading | 内联资源无需等待下载，请求未完成时用加载组件。 |
+| invalid | 只接收场景枚举，调用方遇到未知状态时保留文字说明并省略插画。 |
+
+### 交互与可访问性
+
+默认装饰图 aria-hidden，已有标题时省略 label。独立传达信息时传入本地化 label，输出 role=img。缩略图、animated=false 和减少动态设置均静止。切主题和悬停不重播。重播由预览工具显式更换 key 实现。
+
+### 响应式与组合
+
+最大宽度为父容器的 100%，避免裁切。普通空结果用 PEmptyState，网络、权限和路径错误用 PErrorState。触屏操作在外层完成。列表多行不重复播放。
+
+### 示例
+
+```vue
+<PIllustration scene="complete" size="large" label="导出已完成" />
+```
+
+### 兼容
+
+预览已导出。六幅状态图和一幅品牌图均由本地矢量图形构成，保留应用原有图标、头像、品牌角色和媒体附件。
+
+### 验收
+
+1. 六个场景同屏无重复 id，浅深主题下轮廓、主体及识别标记可辨。
+2. 默认图从辅助技术树隐藏，传 label 后有可访问名称，无额外焦点。
+3. 小图与减少动态模式无动画，大图重播不改变布局，320px 下正文与按钮不重叠。
+4. 离线切换所有场景不发出 HTTP 请求，关闭动画仍有完整的完成勾及断线标记。
+5. workspace 按 3:2 等比缩放，两段信号依次播放。静态模式下线缆、端点和网关完整可辨。

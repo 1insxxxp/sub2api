@@ -1,6 +1,6 @@
 # 规范与预览实现差异
 
-2026年12月20日核对。详细规范为1.0.0，当前组件代码仍为0.2.0预览。下表列出所有24项导出的主要接口差异，完整实际接口以源码和library.md为准。本轮只完善文档，未修改这些组件。
+2026年12月20日核对。详细规范为1.1.0，组件代码为0.3.0预览。下表列出31项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
 
 | 组件 | 当前预览 | 规范目标中的扩展或行为核对 |
 | --- | --- | --- |
@@ -21,22 +21,29 @@
 | PChartFrame | title/unit/range/loading/error，图/图例/fallback/actions插槽 | 目标description、retry事件和等价数据契约需落实；图表实例仍由父层提供。 |
 | PTable | caption、默认原生table内容、可聚焦滚动容器 | density、stickyHeader与复杂表头/读屏需补，未提供排序和选择。 |
 | PRecordCard | 六个命名区域插槽，无受控展开状态 | labelledBy、expanded/update与内建详情语义需补，当前details内容由消费者自行提供。 |
-| PEmptyState | title/description/icon、action插槽 | compact变体与不同空原因的组合验收需补。 |
-| PInlineAlert | tone/title/urgent、正文和actions | dismissible/dismissLabel/dismiss事件尚未实现，不能据目标属性期待关闭。 |
-| PProgress | 原生progress，value可number/null、max、valueText | 目标tone尚未开放；null现有不可测语义必须兼容，目标undefined用法有效。 |
+| PSearchInput | 受控输入、IME、清空、回焦、help/error、suffix、focus/select | 无可见标签包装，需由父层处理去抖、取消和真实查询，移动端原生输入法需真机复核。 |
+| PAvatar | 图片加载、名称回退、四档尺寸、装饰或具名 | 资源来源由业务层控制。品牌角色沿用原入口，复杂文字截取按 Unicode 码点。 |
+| PEmptyState | title/description/icon/illustration/compact、action插槽 | 由父层判断初始空和过滤空，保留原查询。 |
+| PErrorState | 安全说明、requestId、受控重试、三种插画 | 接口错误分类、幂等、播报和真实恢复需由业务接入时验收。 |
+| PIllustration | 六种状态图、一幅工作区品牌图、三种尺寸、主题和减少动态 | 真实产品图、摄影和位图素材另行管理。 |
+| PInlineAlert | tone/title/urgent、正文和actions、受控dismiss | 调用方决定关闭后焦点、状态保留和错误文案。 |
+| PProgress | 原生progress，tone、max、valueText，null或undefined不可测，越界回退 | 轨道外观依赖浏览器，任务进度数值及文字由父层提供。 |
+| PSpinner | 可选播报、四种尺寸、隐藏时暂停 | 业务区域仍需提供加载文字及busy状态，多个加载器只播报一次。 |
+| PSkeleton | line/rect/circle、行数、尺寸、可选动效 | 骨架须按目标布局组合，真实页面内容替换后的位移待接入时实测。 |
+| PToast | 寿命、暂停、焦点恢复、可选动作，配套useToastQueue | 宿主渲染前三条并负责位置和避让。尚未接入应用的全局队列或模态层。 |
 | PAppShell | navigationLabel/closeLabel、四插槽、内部移动导航 | sidebar/contentWidth/mobileOpen受控接口和focusMain需补，预览不暴露移动导航状态。 |
 | PPageHeader | title/description、actions | breadcrumbs插槽需补，路由焦点仍由页面管理。 |
 | PListToolbar | filtersOpen v-model、activeFilters/filterLabel、四插槽 | density与PFilterPanel整合需补；现有展开区域不可叠加第二层重复region。 |
 | PSettingsSection | title/description/dirty/saving、默认/actions | id原生透传可用；保存/离页逻辑本就归父层，仍需真实消费者与权限验收。 |
 
-## 尚无导出的32项
+## 尚无导出的26项
 
-PLink、PCopyButton、PNumberInput、PSearchInput、PRadioGroup、PSlider、PFormSection、PCombobox、PMultiSelect、PDateRangePicker、PFileUpload、PToast、PSpinner、PSkeleton、PErrorState、PAvatar、PSecretText、PTooltip、PPopover、PMenu、PConfirmDialog、PDrawer、PTabs、PBreadcrumbs、PPagination、PDataTable、PDescriptionList、PCodeBlock、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
+PLink、PCopyButton、PNumberInput、PRadioGroup、PSlider、PFormSection、PCombobox、PMultiSelect、PDateRangePicker、PFileUpload、PSecretText、PTooltip、PPopover、PMenu、PConfirmDialog、PDrawer、PTabs、PBreadcrumbs、PPagination、PDataTable、PDescriptionList、PCodeBlock、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
 
 这些组件已有详细规则及目标示例，实现任务开始时从规范补代码、测试、预览和公开导出。应用页面继续沿用现有兼容组件，不为匹配文档一次性替换。
 
 ## 实现升级要求
 
-预览示例大量文案由调用方传入，部分占位与状态仍为静态合成文字。完整中英文、通用控件翻译适配、真实辅助技术和全部九类状态尚需按组件补充，不能从56项文档检查通过推导已经完成。
+预览示例大量文案由调用方传入，部分占位与状态仍为静态合成文字。完整中英文、通用控件翻译适配、真实辅助技术和全部九类状态尚需按组件补充，文档检查仅覆盖契约结构和示例。
 
 逐项对照详细契约、用例和test-matrix。新增属性不能悄悄覆盖原生aria透传，删除/改名有兼容记录。实现一项更新catalog.preview、实际手册、差异表、样板与测试，再按真实证据登记。文档结构通过不能将整张差异表自动标为完成。

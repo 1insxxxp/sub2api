@@ -4,22 +4,24 @@ import { useMediaQuery } from '@vueuse/core'
 import {
   PAppShell, PBadge, PButton, PCheckbox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
   PInlineAlert, PInput, PListToolbar, PPageHeader, PProgress, PRecordCard, PSegmentedControl,
-  PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea, type Tone
+  PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea, type Tone
 } from '../src/components/passion'
 import * as library from '../src/components/passion'
 import tokens from '../../docs/design/tokens.json'
 import catalog from '../../docs/design/catalog.json'
 import contracts from '../../docs/design/components.md?raw'
 import TrafficTrend from './TrafficTrend.vue'
+import FeedbackGallery from './FeedbackGallery.vue'
 
 const pages = [
   { title: '调用概览', icon: 'chart', group: '工作区样板' },
   { title: '渠道列表', icon: 'server', group: '工作区样板' },
   { title: '表单与反馈', icon: 'cog', group: '设计系统' },
   { title: '颜色与排版', icon: 'grid', group: '设计系统' },
+  { title: '插画与动效', icon: 'sparkles', group: '设计系统' },
   { title: '组件目录', icon: 'cube', group: '设计系统' }
 ] as const
-const index = ref(0)
+const index = ref(location.hash === '#motion' ? 4 : 0)
 const page = computed(() => pages[index.value])
 const desktop = useMediaQuery('(min-width: 1024px)')
 const theme = ref<'light' | 'dark'>('light')
@@ -51,7 +53,7 @@ const dirty = computed(() => JSON.stringify(saved.value) !== JSON.stringify(form
 const colors = computed(() => tokens.themes[theme.value])
 const palette = ['primary', 'brand', 'surface', 'canvas', 'text', 'textSecondary', 'success', 'warning', 'danger', 'info', 'borderControl', 'focus'] as const
 const tones: Tone[] = ['neutral', 'brand', 'success', 'warning', 'danger', 'info']
-const entries = Object.keys(library)
+const entries = catalog.components.map(item => item.name).filter(name => name in library)
 const query = ref('')
 const sections: Record<string, string> = { controls: '控件', feedback: '反馈', layout: '布局', data: '数据', overlays: '浮层' }
 const descriptions = new Map(contracts.split('\n').flatMap(line => {
@@ -111,12 +113,12 @@ function save() {
         </div>
       </template>
       <PListToolbar v-if="index === 1" v-model:filters-open="filters" filter-label="筛选" :active-filters="Number(status !== '全部状态')">
-        <template #search><PInput v-model="search" type="search" aria-label="搜索渠道" placeholder="搜索渠道或模型"><template #prefix><PIcon name="search" /></template></PInput></template>
+        <template #search><PSearchInput v-model="search" label="搜索渠道" clear-label="清空搜索" placeholder="搜索渠道或模型" /></template>
         <template #actions><PButton v-if="search || status !== '全部状态'" variant="ghost" @click="search = ''; status = '全部状态'">清空条件</PButton></template>
         <template #filters><PSelect v-model="status" label="运行状态" :options="states" /></template>
       </PListToolbar>
       <template v-if="index < 2">
-        <PEmptyState v-if="!records.length" title="没有符合条件的渠道" />
+        <PEmptyState v-if="!records.length" illustration="search" title="没有符合条件的渠道" />
         <PTable v-else-if="desktop" caption="渠道调用统计">
           <thead><tr><th>渠道 / 模型</th><th>状态</th><th data-align="end">请求次数</th><th data-align="end">首字延迟</th><th data-align="end">上游余额</th><th data-align="end">详情</th></tr></thead>
           <tbody><tr v-for="row in records" :key="row.name">
@@ -162,8 +164,9 @@ function save() {
         <PSettingsSection title="语义色"><div class="swatches"><div v-for="key in palette" :key="key"><div :style="{background: colors[key]}" />{{ key }}<code>{{ colors[key] }}</code></div></div></PSettingsSection>
         <PSettingsSection title="文字层级"><template v-for="(item, key) in tokens.type" :key="key"><div v-if="typeof item === 'object'" :style="{font: `var(--p-type-${key === 'bodyLarge' ? 'body-large' : key})`}">{{ key }} · 请求量 {{ item.fontSize }}/{{ item.lineHeight }}</div></template></PSettingsSection>
       </template>
+      <FeedbackGallery v-else-if="index === 4" />
       <template v-else>
-        <PInput v-model="query" type="search" aria-label="搜索组件" placeholder="搜索组件"><template #prefix><PIcon name="search" /></template></PInput>
+        <PSearchInput v-model="query" label="搜索组件" clear-label="清空搜索" placeholder="搜索组件" />
         <div class="section-title"><h2>公共组件</h2><span>{{ entries.length }} / {{ catalog.components.length }} 已实现预览</span></div>
         <details v-for="entry in matches" :key="entry.name" class="catalog-row">
           <summary>
@@ -176,7 +179,7 @@ function save() {
             <template v-if="entries.includes(entry.name)"><dt>预览源码</dt><dd><code>components/passion/{{ entry.layer }}/{{ entry.name }}.vue</code></dd></template>
           </dl>
         </details>
-        <PEmptyState v-if="!matches.length" title="未找到组件" />
+        <PEmptyState v-if="!matches.length" title="未找到组件" illustration="search" />
       </template>
       <template #overlays>
         <PDialog :open="!!current" :title="current?.name ?? ''" close-label="关闭" @update:open="current = undefined">
