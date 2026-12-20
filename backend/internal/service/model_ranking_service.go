@@ -154,10 +154,10 @@ func modelRankingCacheKey(r ModelRankingRange, groupIDs []int64) string {
 	ids := append([]int64(nil), groupIDs...)
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	var key strings.Builder
-	key.WriteString(string(r))
+	_, _ = key.WriteString(string(r))
 	for _, id := range ids {
-		key.WriteByte(',')
-		key.WriteString(strconv.FormatInt(id, 10))
+		_ = key.WriteByte(',')
+		_, _ = key.WriteString(strconv.FormatInt(id, 10))
 	}
 	return key.String()
 }
@@ -281,5 +281,9 @@ func (s *UsageService) GetModelRanking(ctx context.Context, rankingRange ModelRa
 	if err != nil {
 		return nil, err
 	}
-	return append([]ModelRankingItem{}, value.([]ModelRankingItem)...), nil
+	items, ok := value.([]ModelRankingItem)
+	if !ok {
+		return nil, errors.New("unexpected model ranking cache result")
+	}
+	return append([]ModelRankingItem{}, items...), nil
 }

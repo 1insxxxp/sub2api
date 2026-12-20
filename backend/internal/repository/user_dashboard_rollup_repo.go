@@ -52,6 +52,8 @@ func (r *dashboardAggregationRepository) SyncUserDashboardRollups(ctx context.Co
 
 // The caller owns a repeatable-read transaction. Source rows, captured changes,
 // replacement aggregates and the published boundary share one atomic snapshot.
+//
+//nolint:unused // Used by integration tests for the original full-rollup implementation.
 func syncDashboardUsageRollups(ctx context.Context, tx sqlExecutor, cutoff time.Time) (bool, error) {
 	cutoff = cutoff.UTC().Truncate(time.Hour)
 	var acquired bool

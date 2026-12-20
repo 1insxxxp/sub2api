@@ -88,7 +88,7 @@ func (r *usageLogRepository) readModelRollup(ctx context.Context, start, end tim
 	if err != nil {
 		return nil, true, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	result, err := scanModelStatsRows(rows)
 	if err == nil {
 		err = rows.Close()
