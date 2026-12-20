@@ -81,12 +81,14 @@ def check(browser, args, width, mode):
     page.locator('.motion-toggle').click()
     page.wait_for_function(f'window.__sceneDraws > {paused_draws}')
 
-    page.evaluate("Object.defineProperty(document, 'hidden', {configurable:true, value:true}); document.dispatchEvent(new Event('visibilitychange'))")
+    page.evaluate("Object.defineProperty(document, 'hidden', {configurable:true, value:true}); Object.defineProperty(document, 'visibilityState', {configurable:true, value:'hidden'}); document.dispatchEvent(new Event('visibilitychange'))")
+    expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'false')
     page.wait_for_timeout(150)
     hidden_draws = page.evaluate('window.__sceneDraws')
     page.wait_for_timeout(300)
     assert page.evaluate('window.__sceneDraws') == hidden_draws, (width, mode, 'hidden tab still renders')
-    page.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
+    page.evaluate("delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange'))")
+    expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'true')
     page.wait_for_function(f'window.__sceneDraws > {hidden_draws}')
 
     page.locator('#examples').scroll_into_view_if_needed()
@@ -101,12 +103,12 @@ def check(browser, args, width, mode):
     toggle.click()
     next_mode = 'dark' if mode == 'light' else 'light'
     expect(root).to_have_attribute('data-theme', next_mode)
-    page.wait_for_timeout(850)
+    page.wait_for_timeout(1250)
     expect(page.locator('.scene-layer')).to_have_count(1)
     expect(page.locator(f'.scene-layer.{"night" if next_mode == "dark" else "day"}')).to_be_visible()
     toggle.click()
     expect(root).to_have_attribute('data-theme', mode)
-    page.wait_for_timeout(1000)
+    page.wait_for_timeout(1250)
 
     page.emulate_media(reduced_motion='reduce')
     expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'false')
@@ -153,6 +155,22 @@ def check_fallback(browser, args):
     print('WebGL unavailable preserves static sky and usable theme controls', flush=True)
 
 
+def check_context_loss(browser, args, width):
+    context = browser.new_context(viewport={'width': width, 'height': 850}, locale='zh-CN', color_scheme='light')
+    context.route('**/*', lambda route: intercept(route, args.port, {'site_name': 'Passion API'}))
+    page = context.new_page()
+    page.goto(f'http://127.0.0.1:{args.port}/home')
+    canvas = page.locator('.day-sky-canvas.is-ready')
+    expect(canvas).to_be_visible(timeout=25000)
+    canvas.evaluate("canvas => canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
+    expect(page.locator('.day-sky-canvas.is-ready')).to_have_count(0)
+    expect(page.locator('.cloud.near')).to_be_visible()
+    expect(page.locator('.primary')).to_be_visible()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    context.close()
+    print(f'Context loss preserves static sky and primary action at {width}px', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=3000)
@@ -165,6 +183,8 @@ def main():
             for mode in ('light', 'dark'):
                 check(browser, args, width, mode)
         check_fallback(browser, args)
+        for width in (1440, 390):
+            check_context_loss(browser, args, width)
         browser.close()
 
 

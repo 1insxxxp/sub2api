@@ -49,7 +49,7 @@ def check(browser, args, width, mode):
             expect(page.locator('.address code')).to_have_text('https://api.example.invalid/v1')
             if mode == 'light':
                 expect(page.locator('.day-sky-canvas.is-ready')).to_be_visible(timeout=20000)
-                expect(page.locator('.flock span')).to_have_count(3)
+                expect(page.locator('.flock span')).to_have_count(5)
             else:
                 expect(page.locator('.relay-scene-canvas')).to_be_visible(timeout=20000)
             assert page.locator('#preview').bounding_box()['y'] < page.viewport_size['height']
