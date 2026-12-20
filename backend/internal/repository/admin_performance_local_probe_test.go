@@ -6,8 +6,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -42,9 +44,18 @@ func adminPerformanceProbeDB(t *testing.T) *sql.DB {
 	require.NotEmpty(t, name)
 	dsn := url.URL{Scheme: "postgres", Host: "127.0.0.1:55429", Path: "/" + name,
 		User: url.UserPassword(first("DATABASE_USER", "POSTGRES_USER"), first("DATABASE_PASSWORD", "POSTGRES_PASSWORD"))}
+	statementTimeout := 45000
+	if value := os.Getenv("SUB2API_ADMIN_PERFORMANCE_TIMEOUT_MS"); value != "" {
+		var err error
+		statementTimeout, err = strconv.Atoi(value)
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, statementTimeout, 1000)
+		require.LessOrEqual(t, statementTimeout, 180000)
+	}
 	dsn.RawQuery = url.Values{"sslmode": {"disable"}, "connect_timeout": {"3"},
 		"application_name": {"sub2-admin-performance-local-probe"},
-		"options":          {"-c default_transaction_read_only=on -c statement_timeout=45000 -c lock_timeout=100 -c max_parallel_workers_per_gather=0"}}.Encode()
+		"options": {"-c default_transaction_read_only=on -c statement_timeout=" + strconv.Itoa(statementTimeout) +
+			" -c lock_timeout=100 -c max_parallel_workers_per_gather=0"}}.Encode()
 	db, err := sql.Open("postgres", dsn.String())
 	require.NoError(t, err)
 	db.SetMaxOpenConns(2)
@@ -68,6 +79,8 @@ func TestAdminPagesRestoredPerformanceLocal(t *testing.T) {
 	start := end.AddDate(0, 0, -30)
 	if os.Getenv("SUB2API_ADMIN_PERFORMANCE_WINDOW") == "1d" {
 		start = end.Add(-24 * time.Hour)
+	} else if os.Getenv("SUB2API_ADMIN_PERFORMANCE_WINDOW") == "1h" {
+		start = end.Add(-time.Hour)
 	}
 	var userID int64
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT user_id FROM usage_logs
@@ -126,10 +139,44 @@ func TestAdminPagesRestoredPerformanceLocal(t *testing.T) {
 			for round := 0; round < 2; round++ {
 				started := time.Now()
 				err := tc.run()
+				if errors.Is(err, errAdminPerformancePlanOnly) {
+					return
+				}
 				t.Logf("admin_page_probe endpoint=%s round=%d elapsed_ms=%.3f", tc.name, round, float64(time.Since(started).Microseconds())/1000)
 				require.NoError(t, err)
 			}
 		})
+	}
+	if os.Getenv("SUB2API_ADMIN_PERFORMANCE_CASE") == "user_dashboard_activity_compare" {
+		baseline := newUsageLogRepositoryWithSQL(client, &adminPerformanceSQLProbe{
+			sqlExecutor: db, t: t, seen: map[string]bool{}, ungroupedActivity: true,
+		})
+		filters := usagestats.UsageLogFilters{UserID: userID}
+		var want []usagestats.ActivityHeatmapDay
+		for round := range 4 {
+			order := []bool{false, true}
+			if round%2 != 0 {
+				order = []bool{true, false}
+			}
+			for _, grouped := range order {
+				reader := baseline
+				if grouped {
+					reader = usage
+				}
+				started := time.Now()
+				got, err := reader.GetUserActivityHeatmap(ctx, start, end, filters)
+				t.Logf("admin_activity_compare grouped=%t round=%d elapsed_ms=%.3f", grouped, round, float64(time.Since(started).Microseconds())/1000)
+				require.NoError(t, err)
+				if want == nil {
+					want = got
+				} else {
+					require.Equal(t, want, got)
+				}
+			}
+		}
+	}
+	if os.Getenv("SUB2API_ADMIN_PERFORMANCE_PLAN_ONLY") == "1" {
+		return
 	}
 	if os.Getenv("SUB2API_ADMIN_PERFORMANCE_COMPARE") == "1" {
 		now := timezone.Now()
@@ -150,16 +197,39 @@ func TestAdminPagesRestoredPerformanceLocal(t *testing.T) {
 	}
 }
 
+var errAdminPerformancePlanOnly = errors.New("local performance probe plan only")
+
 type adminPerformanceSQLProbe struct {
 	sqlExecutor
-	t    *testing.T
-	seen map[string]bool
+	t                 *testing.T
+	seen              map[string]bool
+	ungroupedActivity bool
 }
 
 func (p *adminPerformanceSQLProbe) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	if os.Getenv("SUB2API_ADMIN_PERFORMANCE_EXPLAIN") == "1" && !p.seen[query] {
+	if p.ungroupedActivity {
+		head, _, ok := strings.Cut(query, "), daily_models AS (")
+		if !ok {
+			return nil, errors.New("activity heatmap comparison requires the grouped query")
+		}
+		query = head + `) SELECT TO_CHAR(date, 'YYYY-MM-DD') AS date,
+				COUNT(*) FILTER (WHERE activity_outcome = 'success') AS success_requests,
+				COUNT(*) FILTER (WHERE activity_outcome = 'failure') AS failed_requests,
+				COALESCE(SUM(input_tokens) FILTER (WHERE activity_outcome = 'success'), 0),
+				COALESCE(SUM(output_tokens) FILTER (WHERE activity_outcome = 'success'), 0),
+				COALESCE(SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) FILTER (WHERE activity_outcome = 'success'), 0),
+				COALESCE(SUM(actual_cost) FILTER (WHERE activity_outcome = 'success'), 0),
+				COUNT(DISTINCT activity_model) FILTER (WHERE activity_outcome = 'success')
+				FROM classified GROUP BY date ORDER BY date`
+	}
+	planOnly := os.Getenv("SUB2API_ADMIN_PERFORMANCE_PLAN_ONLY") == "1"
+	if (planOnly || os.Getenv("SUB2API_ADMIN_PERFORMANCE_EXPLAIN") == "1") && !p.seen[query] {
 		p.seen[query] = true
-		rows, err := p.sqlExecutor.QueryContext(ctx, "EXPLAIN (FORMAT JSON) "+query, args...)
+		prefix := "EXPLAIN (FORMAT JSON) "
+		if planOnly && os.Getenv("SUB2API_ADMIN_PERFORMANCE_ANALYZE") == "1" {
+			prefix = "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "
+		}
+		rows, err := p.sqlExecutor.QueryContext(ctx, prefix+query, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -176,8 +246,11 @@ func (p *adminPerformanceSQLProbe) QueryContext(ctx context.Context, query strin
 			}
 			var walk func(map[string]any)
 			walk = func(node map[string]any) {
-				if node["Relation Name"] != nil || strings.Contains(node["Node Type"].(string), "Join") {
-					p.t.Logf("admin_page_plan type=%v relation=%v index=%v rows=%v", node["Node Type"], node["Relation Name"], node["Index Name"], node["Plan Rows"])
+				p.t.Logf("admin_page_plan type=%v relation=%v index=%v rows=%v cost=%v width=%v", node["Node Type"], node["Relation Name"], node["Index Name"], node["Plan Rows"], node["Total Cost"], node["Plan Width"])
+				if node["Actual Total Time"] != nil {
+					p.t.Logf("admin_page_actual time_ms=%v rows=%v loops=%v hits=%v reads=%v temp_reads=%v temp_writes=%v heap_fetches=%v batches=%v",
+						node["Actual Total Time"], node["Actual Rows"], node["Actual Loops"], node["Shared Hit Blocks"], node["Shared Read Blocks"],
+						node["Temp Read Blocks"], node["Temp Written Blocks"], node["Heap Fetches"], node["Hash Batches"])
 				}
 				if children, ok := node["Plans"].([]any); ok {
 					for _, child := range children {
@@ -196,6 +269,9 @@ func (p *adminPerformanceSQLProbe) QueryContext(ctx context.Context, query strin
 		if err := rows.Close(); err != nil {
 			return nil, err
 		}
+	}
+	if planOnly {
+		return nil, errAdminPerformancePlanOnly
 	}
 	return p.sqlExecutor.QueryContext(ctx, query, args...)
 }

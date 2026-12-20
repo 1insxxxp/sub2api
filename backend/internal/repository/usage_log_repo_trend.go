@@ -325,10 +325,16 @@ func (r *usageLogRepository) GetUserActivityHeatmap(ctx context.Context, startTi
 	}
 	conditions, args = appendUsageLogCompensationWhereConditionWithAlias(conditions, args, filters.CompensationFilter, usageTable)
 
+	// Collapse model/outcome groups before daily totals so DISTINCT does not
+	// sort every response row. Keep combined-token arithmetic success-only.
 	query := `
 		WITH classified AS (
 			SELECT
-				usage_logs.*,
+				(usage_logs.created_at AT TIME ZONE 'Asia/Shanghai')::date AS date,
+				COALESCE(NULLIF(usage_logs.requested_model, ''), NULLIF(usage_logs.model, '')) AS activity_model,
+				usage_logs.input_tokens, usage_logs.output_tokens,
+				usage_logs.cache_creation_tokens, usage_logs.cache_read_tokens,
+				usage_logs.actual_cost,
 				CASE
 					WHEN outcome.disconnect_source = 'client' THEN 'unknown'
 					WHEN outcome.id IS NOT NULL AND outcome.stream_completed
@@ -354,17 +360,27 @@ func (r *usageLogRepository) GetUserActivityHeatmap(ctx context.Context, startTi
 			LEFT JOIN usage_response_outcomes outcome ON outcome.usage_log_id = usage_logs.id AND outcome.collector_version > 0
 			LEFT JOIN empty_response_claims claim ON claim.usage_log_id = usage_logs.id
 			WHERE ` + strings.Join(conditions, " AND ") + `
+		), daily_models AS (
+			SELECT date, activity_outcome, activity_model,
+				COUNT(*) AS requests,
+				SUM(input_tokens) AS input_tokens,
+				SUM(output_tokens) AS output_tokens,
+				SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)
+					FILTER (WHERE activity_outcome = 'success') AS total_tokens,
+				SUM(actual_cost) AS billed_cost
+			FROM classified
+			GROUP BY date, activity_outcome, activity_model
 		)
 		SELECT
-			TO_CHAR(created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD') AS date,
-			COUNT(*) FILTER (WHERE activity_outcome = 'success') AS success_requests,
-			COUNT(*) FILTER (WHERE activity_outcome = 'failure') AS failed_requests,
+			TO_CHAR(date, 'YYYY-MM-DD') AS date,
+			COALESCE(SUM(requests) FILTER (WHERE activity_outcome = 'success'), 0)::bigint AS success_requests,
+			COALESCE(SUM(requests) FILTER (WHERE activity_outcome = 'failure'), 0)::bigint AS failed_requests,
 			COALESCE(SUM(input_tokens) FILTER (WHERE activity_outcome = 'success'), 0) AS input_tokens,
 			COALESCE(SUM(output_tokens) FILTER (WHERE activity_outcome = 'success'), 0) AS output_tokens,
-			COALESCE(SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) FILTER (WHERE activity_outcome = 'success'), 0) AS total_tokens,
-			COALESCE(SUM(actual_cost) FILTER (WHERE activity_outcome = 'success'), 0) AS billed_cost,
-			COUNT(DISTINCT COALESCE(NULLIF(requested_model, ''), NULLIF(model, ''))) FILTER (WHERE activity_outcome = 'success') AS model_count
-		FROM classified
+			COALESCE(SUM(total_tokens) FILTER (WHERE activity_outcome = 'success'), 0) AS total_tokens,
+			COALESCE(SUM(billed_cost) FILTER (WHERE activity_outcome = 'success'), 0) AS billed_cost,
+			COUNT(*) FILTER (WHERE activity_outcome = 'success' AND activity_model IS NOT NULL) AS model_count
+		FROM daily_models
 		GROUP BY date
 		ORDER BY date ASC`
 
