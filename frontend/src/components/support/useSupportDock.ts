@@ -155,6 +155,17 @@ export function useSupportDock(
     walkOffset.value = { x: 0, y: 0, direction: 1, duration: 0 }
     motion.value = 'resting'
   }
+  function parkForReading() {
+    stopTravel()
+    const previous = position.value
+    dockToBottomRight()
+    const parked = position.value
+    return () => {
+      // A manual drag while reading takes precedence over the temporary position.
+      if (position.value === parked) position.value = previous
+      wake()
+    }
+  }
   function start(event: PointerEvent) {
     if (!track.value || !event.isPrimary || event.button !== 0 || grab) return
     const button = event.currentTarget as HTMLButtonElement
@@ -278,5 +289,5 @@ export function useSupportDock(
     window.removeEventListener('resize', onViewportChange)
     window.visualViewport?.removeEventListener('resize', onViewportChange)
   })
-  return { dock, drag, grabbing, visible, motion, ambient, style, start, isActivation, wake, dockToBottomRight }
+  return { dock, drag, grabbing, visible, motion, ambient, style, start, isActivation, wake, dockToBottomRight, parkForReading }
 }

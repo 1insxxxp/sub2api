@@ -178,4 +178,50 @@ describe('custom page open button', () => {
     expect(wrapper.find('iframe').exists()).toBe(false)
     expect(wrapper.get('.markdown-page-content h1').text()).toBe('Guide')
   })
+
+  it('keeps unavailable pages, invalid URLs and empty documents distinct', async () => {
+    appStore.cachedPublicSettings.custom_menu_items = []
+    expect(mountPage().get('.p-empty').text()).toContain('customPage.notFoundTitle')
+    appStore.cachedPublicSettings.custom_menu_items = [{ id: 'docs', url: '' }]
+    expect(mountPage().get('.p-empty').text()).toContain('customPage.notConfiguredTitle')
+    appStore.cachedPublicSettings.custom_menu_items = [{ id: 'docs', url: 'md:guide' }]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, text: async () => '  ' }))
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.get('.p-empty').text()).toContain('customPage.empty')
+    expect(wrapper.find('nav').exists()).toBe(false)
+  })
+
+  it.each([404, 503, 0])('retries failed Markdown status %d and preserves sanitization and local assets', async status => {
+    appStore.cachedPublicSettings.custom_menu_items = [{ id: 'docs', url: 'md:guide' }]
+    const request = vi.fn()
+    if (status) request.mockResolvedValueOnce({ ok: false, status })
+    else request.mockRejectedValueOnce(new Error('offline'))
+    request.mockResolvedValueOnce({ ok: true, text: async () => '# A & B\n\n## A & B\n\n![diagram](./guide/test.png?v=3)\n\n<script>bad()</script>' })
+    vi.stubGlobal('fetch', request)
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain(status === 404 ? 'customPage.notFoundTitle' : 'customPage.loadFailed')
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(request.mock.calls[1]).toEqual(['/api/v1/pages/guide', { headers: { Authorization: 'Bearer test-token' } }])
+    expect(wrapper.get('.markdown-page-content img').attributes('src')).toBe('/api/v1/pages/guide/images/guide/test.png?v=3')
+    expect(wrapper.find('script').exists()).toBe(false)
+    expect(wrapper.findAll('.toc-item').map(item => item.text())).toEqual(['A & B', 'A & B'])
+    expect(wrapper.findAll('.toc-item').map(item => item.attributes('href'))).toEqual(['#a-b-0', '#a-b-1'])
+  })
+
+  it('copies plain preformatted text without the action caption and skips the directory when there are no headings', async () => {
+    appStore.cachedPublicSettings.custom_menu_items = [{ id: 'docs', url: 'md:guide' }]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, text: async () => '<pre>sample text</pre>' }))
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.find('.toc-sidebar').exists()).toBe(false)
+    await wrapper.get('.copy-btn').trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('sample text')
+    expect(wrapper.get('.copy-btn').text()).toBe('customPage.copiedCode')
+  })
 })

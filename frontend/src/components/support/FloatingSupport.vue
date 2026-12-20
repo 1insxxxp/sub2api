@@ -29,25 +29,34 @@ const track = ref<HTMLElement>()
 const hovered = ref(false)
 const keyboardFocused = ref(false)
 const hintFocused = ref(false)
+const readingPage = computed(() => route.path.startsWith('/custom/'))
 const roamingBlocked = ref(!!props.onboardingBlocked || auth.supportBubbleDismissed)
 const pressed = ref(false)
 const pressSequence = ref(0)
 const reactions = ['tilt', 'wave', 'wink', 'nod'] as const
 const reaction = computed(() => reactions[pressSequence.value % reactions.length])
 const paused = computed(() => open.value || hovered.value || keyboardFocused.value)
-const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start, isActivation, wake, dockToBottomRight } = useSupportDock(track, launcher, paused, roamingBlocked)
+const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start, isActivation, wake, dockToBottomRight, parkForReading } = useSupportDock(track, launcher, paused, roamingBlocked)
 const { show: welcomeVisible, status: welcomeStatus, acceptStatus: acceptWelcomeStatus, dismiss: dismissWelcome } = useTrialOnboarding(
   computed(() => !!props.onboardingBlocked || open.value), visible,
 )
-watch([welcomeVisible, () => !!props.onboardingBlocked, hintFocused, () => auth.supportBubbleDismissed], (blocked) => {
+watch([welcomeVisible, () => !!props.onboardingBlocked, hintFocused, () => auth.supportBubbleDismissed, readingPage], (blocked) => {
   roamingBlocked.value = blocked.some(Boolean)
+}, { immediate: true })
+let restoreDock: (() => void) | undefined
+watch(readingPage, reading => {
+  if (reading) restoreDock = parkForReading()
+  else {
+    restoreDock?.()
+    restoreDock = undefined
+  }
 }, { immediate: true })
 if (auth.supportBubbleDismissed) dockToBottomRight()
 const resting = computed(() => motion.value === 'resting' && !paused.value && !grabbing.value)
 const tucked = computed(() => resting.value && dock.value.atEdge && !ambient.value)
 const trialStatus = ref<SupportStatus | null>(null)
 const hintVisible = ref(false)
-const hintReady = computed(() => resting.value && visible.value && !!auth.user?.id && !auth.supportBubbleDismissed && !welcomeVisible.value && !props.onboardingBlocked)
+const hintReady = computed(() => resting.value && visible.value && !!auth.user?.id && !auth.supportBubbleDismissed && !welcomeVisible.value && !props.onboardingBlocked && !readingPage.value)
 const launcherControlsDialog = computed(() => open.value || !auth.supportBubbleDismissed)
 const launcherLabel = computed(() => {
   if (!launcherControlsDialog.value) return t('onsiteSupport.mascot')

@@ -1,5 +1,6 @@
 import './tokens.css'
 import './passion.css'
+import './prose.css'
 
 export type { ButtonVariant, ControlSize, IconName, IllustrationScene, Option, OptionValue, ToastMessage, Tone } from './types'
 export { themeColors, usePassionTheme, type ThemeMode, type ThemePalette } from './theme'
