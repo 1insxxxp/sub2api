@@ -364,6 +364,9 @@ export default {
     orders: {
       title: 'My Orders',
       empty: 'No orders yet',
+      retryLater: 'Try again later. Your status filter will be kept.',
+      loadFailed: 'Could not load orders',
+      noMatches: 'No orders match this status',
       orderId: 'Order ID',
       orderNo: 'Order No.',
       amount: 'Amount',

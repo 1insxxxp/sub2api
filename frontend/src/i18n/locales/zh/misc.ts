@@ -388,6 +388,9 @@ export default {
     orders: {
       title: '我的订单',
       empty: '暂无订单',
+      retryLater: '请稍后重试，已选择的订单状态会保留。',
+      loadFailed: '订单加载失败',
+      noMatches: '没有符合当前状态的订单',
       orderId: '订单 ID',
       orderNo: '订单编号',
       amount: '金额',
