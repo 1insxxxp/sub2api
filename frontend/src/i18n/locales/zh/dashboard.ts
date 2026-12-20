@@ -92,6 +92,25 @@ export default {
   },
 
   // API Keys
+  customGroups: {
+    count: '{count} 个分组', models: '{count} 个模型', selected: '已选 {count}',
+    new: '新建分组', edit: '编辑自定义分组', create: '新建自定义分组', back: '返回分组列表',
+    empty: '还没有自定义分组', unavailable: '暂时无法加载自定义分组和来源',
+    active: '启用', disabled: '停用', name: '名称', example: '例如：酒馆统一模型',
+    enabledState: '已启用', disabledState: '已停用',
+    sources: '选择模型及来源', search: '搜索模型及来源', searchHint: '搜索模型、分组或平台',
+    clear: '清空搜索', none: '未找到匹配的模型或来源', noModels: '该分组未配置可选模型列表。',
+    results: '{groups} 个来源 · {models} 个模型', all: '全选全部', matches: '全选结果',
+    allLabel: '全选全部模型', matchesLabel: '全选搜索结果', expandAll: '全部展开', collapseAll: '全部折叠',
+    allInGroup: '全选本组', matchedInGroup: '全选匹配', selectGroup: '全选 {name} 的模型', selectMatches: '全选 {name} 的匹配模型',
+    model: '真实模型', source: '来源分组', alias: '调用名称',
+    aliasHint: '同一模型的不同线路需要不同的调用名称。转发与计费以真实模型和来源分组为准。',
+    blank: '调用名称不能为空', tooLong: '调用名称不能超过 200 个字符', duplicate: '调用名称不能重复（忽略大小写）',
+    choose: '请选择至少一个可用来源模型', fix: '请先修正调用名称', saved: '自定义分组已保存', saveFailed: '保存失败',
+    delete: '删除自定义分组', confirm: '确定删除“{name}”吗？', affected: '{count} 个 API 密钥', bound: '绑定该分组的 API 密钥',
+    unbind: '该分组仍绑定 {keys}。继续删除会解除这些绑定，密钥将恢复使用原分组。',
+    force: '解除绑定并删除', deleted: '自定义分组已删除', unbound: '自定义分组已删除，已解除 {count} 个密钥绑定', deleteFailed: '删除失败，请重试'
+  },
   keys: {
     title: 'API 密钥',
     description: '管理您的 API 密钥和访问令牌',

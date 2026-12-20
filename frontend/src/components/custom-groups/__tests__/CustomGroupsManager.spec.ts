@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { createI18n } from 'vue-i18n'
+import zh from '@/i18n/locales/zh'
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -20,9 +19,6 @@ vi.mock('@/api/customGroups', () => ({
 
 import CustomGroupsManager from '../CustomGroupsManager.vue'
 import { useAppStore } from '@/stores/app'
-
-const currentDir = dirname(fileURLToPath(import.meta.url))
-const source = readFileSync(resolve(currentDir, '../CustomGroupsManager.vue'), 'utf8')
 
 const candidates = [
   { id: 11, name: 'Claude 满血', platform: 'anthropic', models: ['claude-sonnet-4-6', 'claude-opus-4-6'] },
@@ -48,15 +44,18 @@ const groups = [{
 const groupsWithPausedSource = [{ ...groups[0], suspended_model_ids: [32] }]
 
 const mountManager = async () => {
-  const wrapper = mount(CustomGroupsManager)
+  const i18n = createI18n({ legacy: false, locale: 'zh', messages: { zh } })
+  const wrapper = mount(CustomGroupsManager, { global: { plugins: [i18n] } })
   await flushPromises()
   return wrapper
 }
 
-const deleteButton = (wrapper: Awaited<ReturnType<typeof mountManager>>) => {
-  const button = wrapper.findAll('button').find(candidate => candidate.text() === '删除')
-  if (!button) throw new Error('delete button not found')
-  return button
+const requestDelete = async (wrapper: Awaited<ReturnType<typeof mountManager>>) => {
+  await wrapper.get('[data-test="custom-groups-delete-21"]').trigger('click')
+  expect(apiMocks.delete).not.toHaveBeenCalled()
+  expect(wrapper.get('[role="alert"]').text()).toContain(groups[0].name)
+  await wrapper.get('[data-test="confirm-removal"]').trigger('click')
+  await flushPromises()
 }
 
 describe('CustomGroupsManager', () => {
@@ -67,20 +66,36 @@ describe('CustomGroupsManager', () => {
     apiMocks.candidates.mockResolvedValue(candidates)
   })
 
-  it('uses single-layer list and form modes for responsive modal use', () => {
-    expect(source).toContain("mode === 'list'")
-    expect(source).toContain("mode === 'form'")
-    expect(source).toContain('data-test="custom-groups-back"')
-    expect(source).toContain('min-h-0 flex-1 overflow-y-auto')
-    expect(source).not.toContain('<BaseDialog')
+  it('recovers a failed load and keeps the list on a failed status change', async () => {
+    apiMocks.candidates.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = await mountManager()
+    expect(wrapper.get('[data-test="custom-groups-create"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-test="custom-groups-retry"]').trigger('click')
+    await flushPromises()
+    apiMocks.update.mockRejectedValueOnce(new Error('status error'))
+    await wrapper.get('[data-test="custom-groups-toggle-21"]').trigger('click')
+    await flushPromises()
+    expect(apiMocks.update).toHaveBeenCalledWith(21, { status: 'disabled' })
+    expect(useAppStore().toasts.some(toast => toast.message === 'status error')).toBe(true)
+    expect(wrapper.emitted('changed')).toBeUndefined()
+    expect(wrapper.get('[data-test="custom-groups-toggle-21"]').text()).toBe('停用')
   })
 
-  it('shows editable call names with real model and source metadata in a mobile stack', () => {
-    expect(source).toContain('调用名称')
-    expect(source).toContain('真实模型')
-    expect(source).toContain('来源分组')
-    expect(source).toContain('sourceMappingKey')
-    expect(source).toContain('grid-cols-1')
+  it('reveals an invalid alias even after filtering it out', async () => {
+    const wrapper = await mountManager()
+    await wrapper.get('[data-test="custom-groups-edit-21"]').trigger('click')
+    await wrapper.get('[data-test="custom-group-source-toggle-11"]').trigger('click')
+    const row = wrapper.get('.model-row')
+    expect(row.text()).toContain('真实模型')
+    expect(row.text()).toContain('来源分组')
+    expect(row.text()).toContain('调用名称')
+    await row.get('input.font-mono').setValue(' ')
+    await wrapper.get('input[type="search"]').setValue('gemini')
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('button.alias-error').trigger('click')
+    expect(wrapper.get('input.font-mono').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.text()).toContain('调用名称不能为空')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
   })
 
   it('keeps every source group collapsed by default and expands one group at a time', async () => {
@@ -402,9 +417,6 @@ describe('CustomGroupsManager', () => {
   })
 
   it('confirms the affected API keys before forcing a bound custom group deletion', async () => {
-    const confirm = vi.spyOn(window, 'confirm')
-      .mockReturnValueOnce(true)
-      .mockReturnValueOnce(true)
     apiMocks.delete
       .mockRejectedValueOnce({
         status: 409,
@@ -416,21 +428,19 @@ describe('CustomGroupsManager', () => {
       .mockResolvedValueOnce({ deleted: true, unbound_api_key_count: 2 })
     const wrapper = await mountManager()
 
-    await deleteButton(wrapper).trigger('click')
+    await requestDelete(wrapper)
+    expect(apiMocks.delete).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[role="alert"]').text()).toContain('2 个 API 密钥')
+    expect(wrapper.get('[role="alert"]').text()).toContain('恢复使用原分组')
+    await wrapper.get('[data-test="confirm-removal"]').trigger('click')
     await flushPromises()
 
-    expect(confirm).toHaveBeenCalledTimes(2)
-    expect(confirm.mock.calls[1]?.[0]).toContain('2 个 API 密钥')
-    expect(confirm.mock.calls[1]?.[0]).toContain('恢复使用原分组')
     expect(apiMocks.delete).toHaveBeenNthCalledWith(1, 21)
     expect(apiMocks.delete).toHaveBeenNthCalledWith(2, 21, true)
     expect(wrapper.emitted('changed')).toHaveLength(1)
   })
 
   it('does not force deletion when the affected-key confirmation is cancelled', async () => {
-    vi.spyOn(window, 'confirm')
-      .mockReturnValueOnce(true)
-      .mockReturnValueOnce(false)
     apiMocks.delete.mockRejectedValueOnce({
       status: 409,
       code: 409,
@@ -439,7 +449,9 @@ describe('CustomGroupsManager', () => {
     })
     const wrapper = await mountManager()
 
-    await deleteButton(wrapper).trigger('click')
+    await requestDelete(wrapper)
+    await wrapper.get('[data-test="cancel-removal"]').trigger('click')
+    expect(wrapper.find('[data-test="confirm-removal"]').exists()).toBe(false)
     await flushPromises()
 
     expect(apiMocks.delete).toHaveBeenCalledTimes(1)
@@ -448,7 +460,6 @@ describe('CustomGroupsManager', () => {
   })
 
   it('shows a forced deletion failure instead of reporting success', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     apiMocks.delete
       .mockRejectedValueOnce({
         status: 409,
@@ -459,7 +470,8 @@ describe('CustomGroupsManager', () => {
       .mockRejectedValueOnce({ message: '解绑失败，请重试' })
     const wrapper = await mountManager()
 
-    await deleteButton(wrapper).trigger('click')
+    await requestDelete(wrapper)
+    await wrapper.get('[data-test="confirm-removal"]').trigger('click')
     await flushPromises()
 
     const app = useAppStore()

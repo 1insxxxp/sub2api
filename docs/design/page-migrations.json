@@ -343,7 +343,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/CustomGroupsView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "custom-groups"
     },
     {
       "id": "main:/custom/:id",
@@ -627,6 +628,18 @@
     }
   ],
   "units": [
+    {
+      "id": "custom-groups",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/CustomGroupsView.vue", "styleGuard": true, "publicComponents": [] },
+        { "path": "frontend/src/components/custom-groups/CustomGroupsManager.vue", "styleGuard": true, "publicComponents": ["PButton", "PCheckbox", "PEmptyState", "PIcon", "PIconButton", "PInput", "PSearchInput", "PSpinner", "PStatusBadge"] }
+      ],
+      "regions": ["分组列表、新建、编辑、启停和两阶段删除确认", "来源描述、模型搜索和全选、调用名称校验、加载失败重试"],
+      "compatibility": ["独立页面与密钥页的 BaseDialog 复用一个编辑器。保留暂停来源 ID、搜索范围外的已选模型和别名，绑定密钥时须再次确认才强制解绑。"],
+      "remaining": ["移动真机和读屏验收，密钥页外层弹窗仍保留原有容器。"],
+      "evidence": ["frontend/src/components/custom-groups/__tests__/CustomGroupsManager.spec.ts", "frontend/src/components/custom-groups/__tests__/modelAliases.spec.ts", "frontend/passion-preview/check_custom_groups.py"]
+    },
     {
       "id": "model-plaza",
       "status": "review",
