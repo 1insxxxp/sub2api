@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const root = resolve(directory, '../..')
+const read = path => readFileSync(path, 'utf8')
+const tokens = JSON.parse(read(join(directory, 'tokens.json')))
+const catalog = JSON.parse(read(join(directory, 'catalog.json')))
+const failures = []
+const check = (condition, message) => { if (!condition) failures.push(message) }
+const walk = path => readdirSync(path, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
+  ? walk(join(path, entry.name)) : [join(path, entry.name)])
+const luminance = hex => {
+  assert.match(hex, /^#[0-9a-f]{6}$/i)
+  const [r, g, b] = [1, 3, 5].map(start => {
+    const channel = Number.parseInt(hex.slice(start, start + 2), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (foreground, background) => {
+  const pair = [luminance(foreground), luminance(background)].sort((a, b) => b - a)
+  return (pair[0] + 0.05) / (pair[1] + 0.05)
+}
+assert.equal(contrast('#000000', '#ffffff'), 21)
+assert.equal(contrast('#ffffff', '#ffffff'), 1)
+check(tokens.status === 'specification-only' && catalog.status === 'specification-only', 'Documents must remain specification-only')
+check(tokens.specVersion === '0.1.0', 'Review and update spec version deliberately')
+check(tokens.type.letterSpacing === 0, 'Letter spacing must be zero')
+check(tokens.size.touchTarget >= 44, 'Touch targets must be at least 44px')
+check(tokens.type.mobileInputFontSize >= 16, 'Mobile input font size must be at least 16px')
+check(tokens.radius.surface <= 8 && tokens.radius.control <= 8, 'Surface and control radius must be at most 8px')
+check(tokens.motion.maxTranslate <= 4, 'Default overlay movement must be at most 4px')
+check(JSON.stringify(tokens.breakpoints) === JSON.stringify({ sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536 }), 'Breakpoint contract changed')
+check(tokens.layers.popover < tokens.layers.modalBase && tokens.layers.modalBase + tokens.layers.modalMaxDepth * tokens.layers.modalStep < tokens.layers.toast, 'Overlay layer bands overlap')
+check(new Set(tokens.spacing).size === tokens.spacing.length && tokens.spacing.every((value, index, list) => index === 0 || value > list[index - 1]), 'Spacing scale must be unique and sorted')
+check(JSON.stringify(Object.keys(tokens.themes.light).sort()) === JSON.stringify(Object.keys(tokens.themes.dark).sort()), 'Theme keys differ')
+let colorPairs = 0
+for (const [name, theme] of Object.entries(tokens.themes)) {
+  const pair = (foreground, background, minimum) => {
+    const result = contrast(theme[foreground], theme[background])
+    colorPairs += 1
+    check(result >= minimum, `${name} ${foreground}/${background} is ${result.toFixed(2)}, requires ${minimum}`)
+  }
+  for (const background of ['canvas', 'surface', 'surfaceRaised', 'surfaceMuted', 'hover', 'active', 'brandSoft']) {
+    pair('text', background, 4.5)
+    pair('textSecondary', background, 4.5)
+  }
+  pair('onBrand', 'brand', 4.5)
+  pair('onBrand', 'brandHover', 4.5)
+  for (const foreground of ['success', 'warning', 'danger', 'info']) {
+    pair(foreground, `${foreground}Soft`, 4.5)
+    pair(foreground, 'surface', 4.5)
+  }
+  for (const background of ['canvas', 'surface', 'surfaceRaised']) {
+    pair('borderControl', background, 3)
+    pair('focus', background, 3)
+  }
+  for (let index = 1; index <= 6; index += 1) pair(`chart${index}`, 'surface', 3)
+}
+const contract = read(join(directory, 'components.md'))
+const architecture = read(join(directory, 'architecture.md'))
+check(new Set(catalog.components.map(component => component.name)).size === catalog.components.length, 'Duplicate public component names')
+for (const component of catalog.components) {
+  check(/^P[A-Z][A-Za-z]+$/.test(component.name), `Invalid public name ${component.name}`)
+  check(['controls', 'feedback', 'overlays', 'data', 'layout'].includes(component.layer), `Invalid layer for ${component.name}`)
+  check(['extend', 'extract', 'adapt', 'pattern', 'consolidate'].includes(component.action), `Invalid action for ${component.name}`)
+  check(contract.includes(`\`${component.name}\``), `No written contract for ${component.name}`)
+  for (const source of component.existing) check(existsSync(join(root, 'frontend/src', source)), `Missing source ${source}`)
+}
+const common = readdirSync(join(root, 'frontend/src/components/common')).filter(path => path.endsWith('.vue'))
+for (const file of common) check(architecture.includes(`| ${file.replace('.vue', '')} |`), `Missing common disposition ${file}`)
+
+const markdown = [...walk(directory).filter(path => path.endsWith('.md')), join(root, 'docs/plans/2026-12-15-passion-design-system.md')]
+let localLinks = 0
+for (const path of markdown) {
+  check(existsSync(path), `Missing document ${path}`)
+  if (!existsSync(path)) continue
+  const content = read(path)
+  check(!/\u2014/.test(content), `Use plain punctuation in ${path}`)
+  const withoutCode = content.replace(/```[^\n]*\n[\s\S]*?```/g, '')
+  // This checks the inline links used by these documents, not arbitrary Markdown.
+  for (const match of withoutCode.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/g)) {
+    const href = match[1].replace(/^<|>$/g, '')
+    if (/^(https?:|mailto:|#)/.test(href)) continue
+    const target = resolve(dirname(path), decodeURIComponent(href.split('#')[0]))
+    localLinks += 1
+    check(existsSync(target), `Broken link ${href} in ${path}`)
+  }
+}
+if (failures.length) {
+  console.error(failures.join('\n'))
+  process.exitCode = 1
+} else {
+  console.log(`Verified ${markdown.length} Markdown files, ${localLinks} local links, ${catalog.components.length} component contracts, ${common.length} common dispositions, ${colorPairs} opaque color pairs`)
+  console.log('Does not verify browser rendering, complete WCAG conformance, network links, or application tests.')
+}

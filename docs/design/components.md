@@ -1,0 +1,160 @@
+# 组件契约
+
+以下是目标公开接口。`P` 组件目前均为规划，现有组件及调用方保持不变。组件登记、现有起点和分层以 [组件登记表](catalog.json) 为准。
+
+## 通用契约
+
+| 项目 | 统一规则 |
+| --- | --- |
+| 尺寸 | `size=default`，可选 compact／comfortable，触控目标仍至少 44px |
+| 颜色语义 | `tone=neutral`，可选 brand／success／warning／danger／info，组件按实际职责开放子集 |
+| 表单值 | 受控 `modelValue`，通过 `update:modelValue` 变更，不修改传入对象 |
+| 浮层值 | 受控 `open=false`，通过 `update:open` 请求变更，可附 `close` 事件说明原因 |
+| 透传 | `id`、`name`、`autocomplete`、`inputmode`、`aria-*` 落在实际控件，容器 class 单独处理 |
+| 禁用 | 原生 disabled 优先，禁用时不发动作事件，原因在附近说明或可聚焦帮助入口中提供 |
+| 只读 | 可以聚焦、选择和复制，不允许修改值，不能以 disabled 替代 |
+| 加载 | `loading=false`，保持几何尺寸与名称，阻止重复动作，必要时 `aria-busy` |
+| 错误 | `invalid=false` 与 `error` 文案分别表达状态和内容，关联同一个字段错误 ID |
+| 插槽 | 带类型，明确接收的数据，不通过 DOM 查询反向读取业务值 |
+| 暴露 | 只按需提供 `focus()`、`select()`、`scrollTo...()`，不暴露内部 DOM 树作为 API |
+| 样式 | 公开变体和语义变量优先，页面 class 只用于外部布局，不破坏内部状态 |
+| 兼容 | 迁移适配保留原字段、事件时机、返回类型及默认关闭行为 |
+
+## 动作控件
+
+| 组件 | 最小接口 | 行为 |
+| --- | --- | --- |
+| `PButton` | `variant=secondary`，primary／secondary／ghost／danger，size、disabled、loading，默认插槽、leading／trailing 插槽，click | 默认 button，提交显式 type=submit，加载不重复提交，宽度不跳动 |
+| `PIconButton` | icon、必填 label、variant=ghost、size、disabled、loading，click | 图标居中，label 生成可访问名称与 Tooltip，选中态使用 pressed 或 expanded 语义 |
+| `PLink` | href 或 to 二选一，external=false，默认插槽 | 导航使用链接，支持浏览器打开新页，外链标志与可访问提示一致 |
+| `PCopyButton` | text、label、disabled，copied／error | 仅用户动作触发剪贴板，失败保留文本入口，成功反馈不抢焦点 |
+| `PIcon` | name、size、decorative=true、label | 复用现有图标系统，decorative 时隐藏语义，独立信息图标需 label |
+
+具有熟悉图标的工具操作使用图标按钮，例如刷新、复制、删除和展开。创建、保存、支付等主要命令使用清晰文字，可配图标。不能仅为了整齐把所有操作变成同宽大色块。
+
+## 字段与输入
+
+`PFormField` 负责 label、help、error、required、稳定 ID、标签关联与字段间距。既可包裹控件，也可供 PInput 等组合使用，不能产生重复 label 或重复朗读。默认插槽提供 controlId、describedBy、invalid。未传 ID 时生成实例唯一且稳定的 ID，多实例和 Teleport 不冲突。
+
+| 组件 | 最小接口 | 特定规则 |
+| --- | --- | --- |
+| `PInput` | `modelValue: string`、type=text、label、help、error、disabled、readonly、原生输入属性，prefix／suffix，input／change／blur／focus | 输入事件不自动 trim、截断或变数值，密码切换按钮有名称 |
+| `PTextarea` | 字符串值、rows=4、resize=vertical，其余字段契约 | 换行保留，默认不无限自动增长，日志和 JSON 不使用此组件模拟只读终端 |
+| `PNumberInput` | `modelValue: number|null`、step、可选 min／max、precision，change | 允许编辑中的空值与负号，失焦或提交时校验，不在每次按键时偷偷钳制数值 |
+| `PSearchInput` | 字符串值、clearable=true，search／clear／update:modelValue | 清空立即发出值变更，IME 完成前不搜索，去抖由单一层负责 |
+| `PCheckbox` | 布尔值、indeterminate=false、label，update:modelValue | 原生 checkbox 语义，Space 切换，部分选择与全选区分 |
+| `PRadioGroup` | 标量值、options、label、orientation=vertical | 单选语义，方向键移动，触控标签整行命中 |
+| `PSwitch` | 布尔值、label、disabled、loading，update:modelValue | 用于立即开启／关闭的二元配置，不能替代多选勾选 |
+| `PSlider` | 数值、min、max、step、label、valueText | 提供键盘、数值可读文本及需要精确值时的输入方式 |
+| `PFormSection` | title、可选 description，default／actions | 无外层卡片，按语义 fieldset／legend 或标题组织 |
+
+数值上下限来自实际业务参数，不因组件默认而限制请求上下文、输出 Token、预算或超时。PNumberInput 的 `precision` 只控制合法输入与显示，不替代服务端计费精度。
+
+表单默认在失焦或提交后校验，用户修改已报错字段时可以即时重验。首次打开不满屏报错。提交失败定位并聚焦首个错误，长表单可加一次错误摘要，逐项错误仍就近显示。
+
+多行错误完整换行，不能仅弹 Toast。服务端返回的业务文案沿用现有脱敏与权限策略，控件不另写一套禁词清洗逻辑。
+
+## 选择与日期
+
+| 组件 | 最小接口 | 选型与操作 |
+| --- | --- | --- |
+| `PSelect` | `modelValue: string|number|null`，options 的 value／label／disabled，placeholder、clearable=false | 已知少量选项单选，Enter／Space 打开，方向键、Home／End 移动，Esc 关闭，选择后关闭 |
+| `PCombobox` | 标量值、options、query、loading、error、allowCustom=false，update:query／search | 可搜索长选项，输入与选中值分离，IME、无结果、加载失败均有状态，不隐式接受任意值 |
+| `PMultiSelect` | `modelValue: Array<string|number>`、options、searchable、selectAll=false | 明确全选当前结果／全部可选项的范围，部分选择可见，保留未知已选值的业务处理 |
+| `PDateRangePicker` | 值为 start／end、timezone、presets、可选 min／max，apply／clear | 展示范围与实际查询时区一致，临时选择与已应用值分离，取消不修改筛选 |
+| `PFileUpload` | files、accept、multiple=false、来自业务的限制，select／remove／error | 点击和拖放能力一致，原生文件入口可聚焦，不在通用组件中写死文件业务上限 |
+
+选择器触发器具有展开状态与列表关联，单选使用 listbox／option 模式，可编辑搜索使用 combobox 模式，支持读屏当前选项。焦点管理在 DOM 焦点与 `aria-activedescendant` 中选定一种并保持一致，不能混用造成两处活动项。
+
+H5 短选项使用锚定列表，选项过多或软键盘挤压时可用单个抽屉，共享同一值和键盘契约。简单枚举允许使用原生 select 作为明确的系统选择变体，统一触发器样式并验证两端。颜色、分组、模型、异步搜索和多选使用自有选择器。
+
+自有选择器最多显示八个 44px 触控选项的高度，超出在列表内部滚动并受可视视口限制。选中项滚入可见区域，不重置页面滚动。连续日期与日历的方向键、月份切换和日期禁用另有测试夹具。
+
+## 反馈与状态
+
+| 组件 | 最小接口 | 规则 |
+| --- | --- | --- |
+| `PInlineAlert` | tone=info、title 可选、dismissible=false，default／actions | 关键错误留在任务附近，只有紧急错误使用 alert，普通状态使用 status |
+| `PToast` | id、tone、message、duration、action 可选，dismiss／action | 普通成功 4 秒，带操作 8 秒，可关闭，悬停或聚焦暂停消失，错误或重要任务结果可持久显示 |
+| `PProgress` | value 可空、max=100、label、valueText | 区分不可测进度与真实百分比，不以动画伪造完成比例 |
+| `PSpinner` | size、label | 仅在确实加载时显示，区域设置 busy，重复 spinner 不重复播报 |
+| `PSkeleton` | width、height、shape | 与目标内容几何一致，aria-hidden，减少动态时静态显示 |
+| `PEmptyState` | title、description 可选，action | 区分无数据、无搜索结果、尚未配置，禁止错误时展示空状态 |
+| `PErrorState` | title、message、retryable=false，retry | 保留可恢复输入，错误含可用操作，不泄露内部来源或凭据 |
+| `PBadge` | tone=neutral、size、默认插槽 | 只展示标签，不承担点击、选择和按钮职责 |
+| `PStatusBadge` | label、tone、icon 可选 | 由业务传入状态，不在内部推断 HTTP、余额或请求结果 |
+| `PStat` | label、value、unit、trend 可选、loading | 只表达一个指标，趋势方向与好坏由业务说明，0 与未知分开 |
+| `PAvatar` | src、name、size、fallback | 图片失败回退，旁边已有同名文字时避免重复朗读 |
+| `PSecretText` | value、masked=true、revealable=false、copyable=false | 默认遮罩、按权限显隐，复制原值必须为明确操作，不将明文写入 title／日志 |
+
+Toast 队列屏幕最多显示三条，相同事件可合并计数，其余排队。不可逆操作、支付结果和字段错误不能仅依靠短暂 Toast。组件文案可简短，业务原因必须足够支持用户采取下一步。
+
+## 浮层
+
+| 组件 | 最小接口 | 内容与关闭 |
+| --- | --- | --- |
+| `PTooltip` | content、placement=top，trigger | 纯文字说明，不放输入或按钮，hover／focus 显示，Esc 收起，有焦点时不自动消失 |
+| `PPopover` | open、placement=bottom-start、triggerMode、interactive=false，trigger／default | 读数气泡默认非模态，不锁背景，不偷焦点，可交互内容需点击／键盘入口 |
+| `PMenu` | open、items 或菜单项插槽，trigger，select | Enter／Space／方向键打开，roving focus，Esc 回到触发器，Tab 关闭并继续正常焦点顺序 |
+| `PDialog` | open、title、width=normal、dismissible=true、closeOnBackdrop=false、initialFocus 可选，default／footer | 同时处理焦点约束、背景 inert、滚动锁、模态层级、安全区域和主题 |
+| `PConfirmDialog` | open、title、message、confirmLabel、tone、loading，confirm | 具体动作文字，危险动作初始聚焦取消，关闭不重复提交 |
+| `PDrawer` | open、title、side=right、modal=true，default／footer | 模态时使用 Dialog 同一行为基础，桌面非模态详情面板不声明 aria-modal |
+
+通用关闭原因记录为 trigger、escape、outside、select、cancel、programmatic。关闭请求只发一次，受控值由父层更新。关闭后焦点返回触发器，触发器已删除时转到相邻记录、列表标题或流程指定位置。
+
+模态打开后 Tab／Shift+Tab 在当前模态及其所属浮层内循环。背景不可操作，不能只加 aria-modal。长结构内容初始聚焦标题，常规短表单聚焦首个合理字段，破坏性确认优先取消。关闭按钮、Esc、遮罩路径对同一关闭策略保持一致。
+
+未保存修改的确认与在途请求能否取消由业务负责。提交期间防重复点击，关闭窗体不能被解释为第三方付费请求已经取消。状态气泡优先 hover／focus／轻触显示，滚动或 pointercancel 即关闭，手指滑动不出现晃动或卡住滚动。
+
+轻量更多菜单不加大标题、独立关闭按钮、全屏遮罩或重复说明。点击触发器、外部、Esc、Tab 均能收起。菜单必须在锚点翻转和滚动后仍可使用。
+
+## 导航与分页
+
+| 组件 | 最小接口 | 行为 |
+| --- | --- | --- |
+| `PTabs` | modelValue、items、activation=manual | role=tablist／tab／tabpanel，方向键移动，Enter／Space 激活，面板状态保留方式显式配置 |
+| `PSegmentedControl` | modelValue、options、label | 切换小型互斥模式，使用 radio-group 语义，不当作任意路由菜单 |
+| `PBreadcrumbs` | items、current | 使用导航语义，最后一项标记当前页，手机可折叠中间层但保留访问 |
+| `PPagination` | page、pageSize、total、pageSizeOptions、loading，update:page／update:pageSize | 一基页码，空数据禁止无效翻页，页容量改变由业务统一重置页码，触控目标完整 |
+
+路由型页签继续使用链接和 Router 的当前位置语义，不能直接套用局部内容切换的 ARIA tab 模式。
+
+## 表格与数据展示
+
+| 组件 | 最小接口 | 责任 |
+| --- | --- | --- |
+| `PTable` | caption、default 插槽 | 静态 table 语义与基础单元格，无查询和选择状态 |
+| `PDataTable` | rows、columns、rowKey、loading、selectedKeys、sort、sortMode、mobileLayout、desktopFrom，cell／empty／mobile-row 插槽 | 受控排序和选择，复用同一单元格与格式化，保留现有虚拟化能力 |
+| `PRecordCard` | identity／status／summary／details／actions／selection 插槽 | 组织手机记录结构，不获取业务数据，不再嵌套表面卡片 |
+| `PDescriptionList` | items 或 default 插槽，columns=1 | 键值说明，长值换行，未知值按统一占位 |
+| `PChartFrame` | title、unit、range、loading、error，chart／legend／fallback／actions | 提供标题、数据状态、读数容器和替代展示，图表算法留在业务层 |
+| `PCodeBlock` | code、language=text、wrap=false、copyable=true | 只读文本默认转义，长行局部横向滚动，复制有反馈 |
+| `PLogViewer` | entries、running、follow=true、height，update:follow | 固定高度、向下追加、暂停跟随、批量更新与结束状态 |
+
+列定义至少包含 key、label、align、sortable、formatter、mobileRole。角色为 identity、status、summary、detail、actions 或 hidden，hidden 仅在权限或业务明确不展示时使用。排序由业务决定本地或服务端，不能对当前页做本地排序后声称全量排序。
+
+rowKey 使用稳定业务 ID。选择范围明确为本页、当前筛选或全部，跨页选择必须有已有 API 支持。表头全选具有部分选中状态。排序列有 aria-sort，表格有标题或 caption，操作列有名称。
+
+时间、数值和金额右对齐，标识与描述左对齐。可以横向滚动的桌面表格保留首列或操作列的可见性，但须测试叠层与遮挡。移动端不直接隐藏核心业务字段，其余字段在详情中保留。
+
+虚拟化按实际 DOM 和交互规模测量后启用，不把启用阈值当成最大数据条数。动态高度卡片、展开详情和辅助技术阅读顺序必须单独验证。
+
+日志使用等宽字体与深色终端表面，外层弹窗继续随全站浅深主题。手机固定目标高度 320px，桌面 384px，实际高度受可视视口限制。新行从下方追加，超出后内部滚动。显示指标用途、观测值、分析与结论，但避免重复输出相同元数据。状态消息有时间与级别，颜色之外保留文字，既有敏感词脱敏规则继续适用。
+
+日志按批次短淡入，实时进度直接更新，不等待逐字动画。用户向上查看历史后停止自动跟随，并显示回到底部入口。默认可见 DOM 不超过 500 行，完整结果通过现有报告、按需加载或导出访问，不能静默丢弃业务证据。
+
+## 页面布局组件
+
+| 组件 | 最小接口 | 责任 |
+| --- | --- | --- |
+| `PAppShell` | navigation／header／default／overlays | 按用户、管理员、公开入口组合，不自行判断权限 |
+| `PPageHeader` | title、description 可选，actions | 唯一 H1 与主要动作，不重复业务概览 |
+| `PListToolbar` | activeFilters、filtersOpen，search／actions／filters／secondary | 演进 AdminListToolbar，1024px 断点，H5 支持显式默认展开 |
+| `PFilterPanel` | open、activeCount，default／actions | 筛选呈现与可访问展开，不保存查询、不发请求 |
+| `PBatchBar` | selectedCount、scope、loading，actions，clear | 清楚说明范围，避让底部内容，操作保持现有权限 |
+| `PDetailPanel` | open、title、modal=false，default／actions | 宽屏侧栏与窄屏详情容器共享内容，不绑定业务 API |
+| `PSettingsSection` | title、description 可选、dirty、saving，default／actions | 无外框分区，未保存状态与保存操作由页面控制 |
+
+## 必备交付材料
+
+每个组件实现时提供同目录测试、公开类型、使用示例、状态矩阵和兼容说明。示例覆盖长中文、长英文、未知值、错误、加载、禁用、只读、浅深主题与触控。只有完成 [质量标准](quality.md) 才标记稳定，尚无多个实际消费者的业务组件不包装成空泛的通用组件。
