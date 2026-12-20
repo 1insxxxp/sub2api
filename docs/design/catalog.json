@@ -5,7 +5,7 @@
   "preview": [
     "PAppShell", "PBadge", "PButton", "PChartFrame", "PCheckbox", "PDialog",
     "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput",
-    "PListToolbar", "PPageHeader", "PProgress", "PRecordCard", "PSegmentedControl",
+    "PListToolbar", "PPageHeader", "PPagination", "PProgress", "PRecordCard", "PSegmentedControl",
     "PSelect", "PSettingsSection", "PStat", "PStatusBadge", "PSwitch", "PTable", "PTextarea",
     "PAvatar", "PErrorState", "PIllustration", "PSearchInput", "PSkeleton", "PSpinner", "PToast", "PThemePicker"
   ],

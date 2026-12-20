@@ -1421,6 +1421,7 @@ export default {
 
   // Pagination
   pagination: {
+    navigation: 'Pagination',
     totalCount: '{total} items',
     showing: 'Showing',
     to: 'to',

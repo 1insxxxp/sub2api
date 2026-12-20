@@ -629,7 +629,7 @@
         { "path": "frontend/src/views/admin/affiliates/useAffiliateList.ts" }
       ],
       "regions": ["PT-01 邀请汇总、邀请记录、返利记录和转出记录", "搜索、日期条件和失败重试、状态与汇总跳转"],
-      "compatibility": ["保留 DataTable、Pagination、排序与字段格式、用户详情和线下提现流程"],
+      "compatibility": ["保留 DataTable、排序与字段格式、用户详情和线下提现流程，Pagination 通过 passion 参数接入 PPagination"],
       "remaining": ["明细弹窗与提现表单内部仍沿用兼容组件，真实设备与读屏待验收"],
       "evidence": ["frontend/src/views/admin/affiliates/__tests__/AdminAffiliateRecordsTable.spec.ts", "frontend/passion-preview/check_affiliates.py"]
     },
@@ -643,7 +643,7 @@
         { "path": "frontend/src/components/payment/OrderStatusBadge.vue", "styleGuard": true, "publicComponents": ["PStatusBadge"] }
       ],
       "regions": ["PT-01 订单筛选、实付与到账金额、手机记录", "状态标记、重试、取消与退款确认"],
-      "compatibility": ["保留 DataTable 和 Pagination、订单查询及退款资格规则，管理员继续使用原有表格与状态显示"],
+      "compatibility": ["保留 DataTable、订单查询及退款资格规则，Pagination 通过 passion 参数接入 PPagination，管理员订单继续使用原有表格与状态显示"],
       "remaining": ["真机与读屏验收，真实支付渠道的取消和退款未在界面回归中执行"],
       "evidence": ["frontend/src/views/user/__tests__/UserOrdersView.filters.spec.ts", "frontend/src/components/support/__tests__/FloatingSupport.spec.ts", "frontend/passion-preview/check_orders.py"]
     },

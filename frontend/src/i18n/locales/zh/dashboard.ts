@@ -1425,6 +1425,7 @@ export default {
 
   // Pagination
   pagination: {
+    navigation: '分页导航',
     totalCount: '共 {total} 条',
     showing: '显示',
     to: '至',

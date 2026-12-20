@@ -70,13 +70,10 @@ summary { font: var(--p-type-label); color: var(--p-color-text-secondary); curso
   position: fixed;
   z-index: var(--p-layer-toast);
   inset-inline-end: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  top: calc(var(--p-size-header) + 8px + env(safe-area-inset-top));
   display: grid;
   width: min(384px, calc(100% - 32px));
   gap: 8px;
-}
-@media (max-width: 767px), (max-height: 820px) {
-  .sample-toasts { top: calc(var(--p-size-header) + 8px + env(safe-area-inset-top)); bottom: auto; }
 }
 @media (max-width: 767px) {
   .scene-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }

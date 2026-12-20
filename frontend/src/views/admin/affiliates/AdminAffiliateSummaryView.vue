@@ -87,7 +87,7 @@
       </template>
 
       <template #pagination>
-        <Pagination
+        <Pagination passion :loading="loading"
           v-if="pagination.total > 0 && !errorMessage"
           :page="pagination.page"
           :total="pagination.total"

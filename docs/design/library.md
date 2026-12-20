@@ -2,7 +2,7 @@
 
 ## 版本与适用范围
 
-本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 32 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 26 个组件仍需实现。
+本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 33 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 25 个组件仍需实现。
 
 ## 接入方式
 
@@ -42,6 +42,7 @@ const name = ref('')
 | `PDialog` | 受控 `v-model:open`，必传 `title` 与 `closeLabel`。`initialFocus` 为返回元素的函数。默认 Esc 或关闭按钮请求关闭，`closeOnBackdrop` 显式开启。`side` 供模态侧栏用。关闭原因由 close 事件给出。 |
 | `PBadge`、`PStatusBadge` | 前者包裹标签内容，后者必传 label，可传 icon。tone 使用 neutral、brand、success、warning、danger、info。 |
 | `PStat`、`PChartFrame` | 数值由页面格式化。0 与未知分开，传入 loading 表示忙碌。图表框只提供标题、单位、时间范围、错误状态和插槽。图表实例与替代读数表由调用方提供。 |
+| `PPagination` | 一基受控分页。传入 page、pageSize、total、label、previousLabel、nextLabel。总数未知时传 null 和 hasNext。提供 pageSizeOptions 时显示容量，sizeLabel 和 pageLabel 可提供本地化名称。只响应 update:page 或 update:pageSize，容量变化由调用方重设到第一页。 |
 | `PTable`、`PRecordCard` | 静态表必传 caption，内容使用原生表格语义。记录按 selection、identity、status、summary、details、actions 组织。二者共享同一数据源。复杂选择、排序和虚拟化仍由原数据表承担。 |
 | `PSearchInput` | 字符串 v-model，必传 clearLabel。label 或外部标签提供名称，清空后回焦。search 事件区分 input、enter、clear，输入法合成期间暂停。去抖由业务层控制。 |
 | `PAvatar` | name 必传，支持 src、fallback 和四档 size，decorative 默认为 true，失败时回退文字并发出 error。 |

@@ -66,6 +66,18 @@ def main():
                     page.screenshot(path=str(args.screenshots / f"overview-{width}-{theme}.png"), full_page=True)
 
                 navigate("渠道列表")
+                pager = page.locator('.p-pagination')
+                expect(pager).to_contain_text('1–3 / 5')
+                next_button = pager.get_by_role('button', name='下一页')
+                if width < 768:
+                    assert next_button.bounding_box()['height'] >= 44
+                    next_button.tap()
+                else:
+                    next_button.press('Enter')
+                expect(pager).to_contain_text('4–5 / 5')
+                expect(next_button).to_be_disabled()
+                pager.get_by_role('button', name='上一页').click()
+                expect(pager).to_contain_text('1–3 / 5')
                 page.get_by_role("button", name=re.compile(r"^筛选")).click()
                 select = page.get_by_role("combobox", name="运行状态")
                 select.press("Enter")
@@ -85,6 +97,8 @@ def main():
                 expect(search).to_have_value("")
                 select.click()
                 page.get_by_role("option", name="全部状态", exact=True).click()
+                next_button.click()
+                expect(pager).to_contain_text('4–5 / 5')
                 trigger = page.get_by_role("button", name="查看 Gemini · Relay", exact=True)
                 trigger.click()
                 dialog = page.locator("dialog[open]")

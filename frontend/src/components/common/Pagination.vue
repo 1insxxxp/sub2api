@@ -1,5 +1,10 @@
 <template>
-  <div
+  <PPagination v-if="passion && !showJump" :label="t('pagination.navigation')" :previous-label="t('pagination.previous')"
+    :next-label="t('pagination.next')" :size-label="t('pagination.perPage')" :page-label="n => t('pagination.goToPage', { page: n })"
+    :total="total" :page="page" :page-size="pageSize" :loading="loading"
+    :page-size-options="showPageSizeSelector ? pageSizeOptions : undefined"
+    @update:page="goToPage" @update:page-size="handlePageSizeChange" />
+  <div v-else
     class="pagination-shell flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 dark:border-dark-700 dark:bg-dark-800 sm:px-6"
     :class="{ 'pagination-compact': variant === 'compact' }"
   >
@@ -139,6 +144,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PPagination } from '@/components/passion'
 import Icon from '@/components/icons/Icon.vue'
 import Select from './Select.vue'
 import { useAdminAppearance } from '@/composables/useAdminAppearance'
@@ -154,6 +160,8 @@ interface Props {
   pageSizeOptions?: number[]
   showPageSizeSelector?: boolean
   showJump?: boolean
+  passion?: boolean
+  loading?: boolean
   variant?: 'default' | 'compact'
 }
 

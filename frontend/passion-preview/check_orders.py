@@ -23,7 +23,7 @@ def check(browser, args, width, theme):
     palette = {768: 'teal', 1024: 'coral', 1280: 'graphite'}.get(width, 'blue')
     context = browser.new_context(viewport=dict(width=width, height=850), has_touch=width < 1024,
                                   locale='zh-CN', color_scheme=theme, reduced_motion='reduce', service_workers='block')
-    errors, requests, mutations = [], [], []
+    errors, requests, mutations, pages = [], [], [], []
 
     def respond(route):
         request = route.request
@@ -35,10 +35,12 @@ def check(browser, args, width, theme):
         if request.method == 'GET' and url.path == BASE + 'my':
             status = parse_qs(url.query).get('status', [''])[0]
             requests.append(status)
+            query = parse_qs(url.query)
+            pages.append((query['page'][0], query['page_size'][0]))
             if len(requests) == 1:
                 return route.fulfill(status=503, json=dict(code=503, message='Unavailable'))
             items = [row for row in ROWS if not status or row['status'] == status]
-            return route.fulfill(json=dict(code=0, data=dict(items=items, total=len(items))))
+            return route.fulfill(json=dict(code=0, data=dict(items=items, total=85 if items else 0)))
         if request.method == 'GET' and url.path == BASE + 'refund-eligible-providers':
             return route.fulfill(json=dict(code=0, data=dict(provider_instance_ids=['eligible'])))
         if request.method == 'POST' and url.path in (BASE + '1/cancel', BASE + '2/refund-request'):
@@ -84,7 +86,23 @@ def check(browser, args, width, theme):
     assert root.evaluate('e => e.scrollWidth <= e.clientWidth + 1'), width
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     assert root.evaluate("e => !!getComputedStyle(e).getPropertyValue('--p-color-brand')")
-    select = root.locator('.p-select-trigger')
+    pager = root.locator('.p-pagination')
+    expect(pager).to_contain_text('1–20')
+    assert pager.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+    forward = pager.locator('.p-pager-steps button').last
+    if width < 768:
+        assert forward.bounding_box()['height'] >= 44
+        forward.tap()
+    else:
+        forward.press('Enter')
+    expect(pager).to_contain_text('21–40')
+    expect(root.locator('.order-amount')).to_have_count(4)
+    pager.get_by_role('combobox').click()
+    pager.get_by_role('option', name='50', exact=True).click()
+    expect(pager).to_contain_text('1–50')
+    expect(root.locator('.order-amount')).to_have_count(4)
+    assert pages[2:] == [('2', '20'), ('1', '50')], pages
+    select = root.locator('.p-toolbar .p-select-trigger')
     select.press('Enter')
     page.get_by_role('option').nth(3).click()
     root.locator('.p-empty button').click()
