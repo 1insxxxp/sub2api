@@ -21,6 +21,9 @@ func TestForwardClaude55LegacyThinking(t *testing.T) {
 	for _, tc := range []struct {
 		name, model, fields, wantType, wantEffort, wantDisplay string
 	}{
+		{"fable enabled", "claude-fable-5-2", `"thinking":{"type":"enabled","budget_tokens":4096}`, "adaptive", "medium", ""},
+		{"fable disabled", "claude-fable-5-2", `"thinking":{"type":"disabled"}`, "adaptive", "low", "omitted"},
+		{"fable explicit effort", "claude-fable-5-2", `"thinking":{"type":"enabled","budget_tokens":1024},"output_config":{"effort":"max"}`, "adaptive", "max", ""},
 		{"opus enabled", "claude-opus-5-5", `"thinking":{"type":"enabled","budget_tokens":4096,"display":"summarized"}`, "adaptive", "medium", "summarized"},
 		{"sonnet enabled", "claude-sonnet-5-5", `"thinking":{"type":"enabled","budget_tokens":1024}`, "adaptive", "low", ""},
 		{"explicit effort", "claude-opus-5-5", `"thinking":{"type":"enabled","budget_tokens":1024},"output_config":{"effort":"max"}`, "adaptive", "max", ""},
@@ -79,7 +82,7 @@ func TestForwardClaude55LegacyThinking(t *testing.T) {
 }
 
 func TestClaude55GroupDefaultNeverAddsLegacyThinking(t *testing.T) {
-	for _, model := range []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"} {
+	for _, model := range []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"} {
 		t.Run(model, func(t *testing.T) {
 			body := []byte(fmt.Sprintf(`{"model":%q,"max_tokens":256,"messages":[]}`, model))
 			out, changed := ApplyGroupDefaultReasoningEffort(body, &Group{Platform: PlatformAnthropic, DefaultReasoningEffort: "high"})
@@ -98,6 +101,9 @@ func TestNormalizeClaude55LegacyThinkingBoundaries(t *testing.T) {
 		name, model, fields, wantType, wantEffort string
 		unchanged                                 bool
 	}{
+		{name: "fable provider alias", model: "ccA1/claude-fable-5-2", fields: `"thinking":{"type":"enabled","budget_tokens":8192}`, wantType: "adaptive", wantEffort: "high"},
+		{name: "fable adaptive untouched", model: "claude-fable-5-2", fields: `"thinking":{"type":"adaptive"},"output_config":{"effort":"medium"}`, unchanged: true},
+		{name: "fable malformed budget untouched", model: "claude-fable-5-2", fields: `"thinking":{"type":"enabled","budget_tokens":null}`, unchanged: true},
 		{name: "legacy model untouched", model: "claude-opus-4-6", fields: `"thinking":{"type":"enabled","budget_tokens":4096}`, unchanged: true},
 		{name: "third party untouched", model: "kimi-k3", fields: `"thinking":{"type":"disabled"}`, unchanged: true},
 		{name: "haiku remains strict", model: "claude-haiku-5-5", fields: `"thinking":{"type":"enabled","budget_tokens":4096}`, unchanged: true},
@@ -137,42 +143,44 @@ func TestNormalizeClaude55LegacyThinkingBoundaries(t *testing.T) {
 }
 
 func TestForwardClaude55LegacyThinkingEffortPolicy(t *testing.T) {
-	for _, count := range []bool{false, true} {
-		for _, deny := range []bool{false, true} {
-			t.Run(fmt.Sprintf("count=%t/deny=%t", count, deny), func(t *testing.T) {
-				body := []byte(`{"model":"public-claude","max_tokens":256,"messages":[{"role":"user","content":"hello"}],"thinking":{"type":"enabled","budget_tokens":32768}}`)
-				parsed, err := ParseGatewayRequest(NewRequestBodyRef(body), PlatformAnthropic)
-				require.NoError(t, err)
-				upstream := &anthropicHTTPUpstreamRecorder{resp: nativeAnthropicBufferedResponse()}
-				if count {
-					upstream.resp.Body = io.NopCloser(strings.NewReader(`{"input_tokens":18}`))
-				}
-				svc := newForwardPartialUsageServiceForTest(upstream)
-				group := &Group{ID: 55, Platform: PlatformAnthropic, Status: StatusActive, Hydrated: true, MaxReasoningEffort: "medium"}
-				if deny {
-					group.MaxReasoningEffortOverLimit = ReasoningEffortOverLimitDeny
-				}
-				parsed.GroupID = &group.ID
-				account := newAnthropicAPIKeyAccountForTest()
-				account.Credentials["model_mapping"] = map[string]any{"public-claude": "claude-opus-5-5"}
-				rec := httptest.NewRecorder()
-				c, _ := gin.CreateTestContext(rec)
-				c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
-				ctx := svc.withGroupContext(context.Background(), group)
-				if count {
-					err = svc.ForwardCountTokens(ctx, c, account, parsed)
-				} else {
-					_, err = svc.Forward(ctx, c, account, parsed)
-				}
-				if deny {
-					require.True(t, IsReasoningEffortPolicyDenied(err))
-					require.Equal(t, http.StatusForbidden, rec.Code)
-					require.Nil(t, upstream.lastReq)
-					return
-				}
-				require.NoError(t, err)
-				require.Equal(t, "medium", gjson.GetBytes(upstream.lastBody, "output_config.effort").String())
-			})
+	for _, model := range []string{"claude-opus-5-5", "claude-fable-5-2"} {
+		for _, count := range []bool{false, true} {
+			for _, deny := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/count=%t/deny=%t", model, count, deny), func(t *testing.T) {
+					body := []byte(`{"model":"public-claude","max_tokens":256,"messages":[{"role":"user","content":"hello"}],"thinking":{"type":"enabled","budget_tokens":32768}}`)
+					parsed, err := ParseGatewayRequest(NewRequestBodyRef(body), PlatformAnthropic)
+					require.NoError(t, err)
+					upstream := &anthropicHTTPUpstreamRecorder{resp: nativeAnthropicBufferedResponse()}
+					if count {
+						upstream.resp.Body = io.NopCloser(strings.NewReader(`{"input_tokens":18}`))
+					}
+					svc := newForwardPartialUsageServiceForTest(upstream)
+					group := &Group{ID: 55, Platform: PlatformAnthropic, Status: StatusActive, Hydrated: true, MaxReasoningEffort: "medium"}
+					if deny {
+						group.MaxReasoningEffortOverLimit = ReasoningEffortOverLimitDeny
+					}
+					parsed.GroupID = &group.ID
+					account := newAnthropicAPIKeyAccountForTest()
+					account.Credentials["model_mapping"] = map[string]any{"public-claude": model}
+					rec := httptest.NewRecorder()
+					c, _ := gin.CreateTestContext(rec)
+					c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+					ctx := svc.withGroupContext(context.Background(), group)
+					if count {
+						err = svc.ForwardCountTokens(ctx, c, account, parsed)
+					} else {
+						_, err = svc.Forward(ctx, c, account, parsed)
+					}
+					if deny {
+						require.True(t, IsReasoningEffortPolicyDenied(err))
+						require.Equal(t, http.StatusForbidden, rec.Code)
+						require.Nil(t, upstream.lastReq)
+						return
+					}
+					require.NoError(t, err)
+					require.Equal(t, "medium", gjson.GetBytes(upstream.lastBody, "output_config.effort").String())
+				})
+			}
 		}
 	}
 }
