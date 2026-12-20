@@ -4,7 +4,7 @@ import { nextTick, reactive } from 'vue'
 import SessionOverlays from '../SessionOverlays.vue'
 
 const { actor, announcements } = vi.hoisted(() => ({
-  actor: { isAuthenticated: false, isAdmin: false },
+  actor: { isAuthenticated: false, isAdmin: false, supportBubbleDismissed: false },
   announcements: { currentPopup: null as null | { id: number }, manualPanelOpen: false },
 }))
 vi.mock('@/stores/auth', async () => {
@@ -38,6 +38,7 @@ let view: VueWrapper | undefined
 beforeEach(() => {
   auth.isAuthenticated = false
   auth.isAdmin = false
+  auth.supportBubbleDismissed = false
   announcement.currentPopup = null
   announcement.manualPanelOpen = false
 })
@@ -65,6 +66,36 @@ describe('session overlays', () => {
     auth.isAuthenticated = false
     await nextTick()
     expect(view.findAll('aside')).toHaveLength(0)
+  })
+
+  it('removes the whole mascot for the current login while preserving other overlays', async () => {
+    auth.isAuthenticated = true
+    auth.isAdmin = true
+    view = mount(SessionOverlays)
+    await flushPromises()
+    expect(view.find('[data-testid="support"]').exists()).toBe(true)
+
+    auth.supportBubbleDismissed = true
+    await nextTick()
+    expect(view.find('[data-testid="support"]').exists()).toBe(false)
+    expect(view.find('[data-testid="announcement"]').exists()).toBe(true)
+    expect(view.find('[data-testid="compliance"]').exists()).toBe(true)
+
+    announcement.currentPopup = { id: 1 }
+    await nextTick()
+    expect(view.find('[data-testid="support"]').exists()).toBe(false)
+
+    view.unmount()
+    view = mount(SessionOverlays)
+    await flushPromises()
+    expect(view.find('[data-testid="support"]').exists()).toBe(false)
+
+    auth.isAuthenticated = false
+    await nextTick()
+    auth.supportBubbleDismissed = false
+    auth.isAuthenticated = true
+    await flushPromises()
+    expect(view.find('[data-testid="support"]').exists()).toBe(true)
   })
 
   it('loads the compliance dialog only for a logged-in administrator', async () => {

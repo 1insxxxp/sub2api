@@ -14,7 +14,10 @@ const AdminComplianceDialog = defineAsyncComponent(() => import('@/components/ad
 
 <template>
   <template v-if="authStore.isAuthenticated && !standalone">
-    <FloatingSupport :onboarding-blocked="!!announcementStore.currentPopup || announcementStore.manualPanelOpen" />
+    <FloatingSupport
+      v-if="!authStore.supportBubbleDismissed"
+      :onboarding-blocked="!!announcementStore.currentPopup || announcementStore.manualPanelOpen"
+    />
     <AnnouncementPopup />
     <AdminComplianceDialog v-if="authStore.isAdmin" />
   </template>

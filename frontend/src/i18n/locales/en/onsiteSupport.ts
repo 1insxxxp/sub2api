@@ -32,7 +32,7 @@ export default {
   retry: 'Retry',
   close: 'Close',
   minimize: 'Minimize support',
-  dismissForLogin: 'Hide for this login',
+  dismissForLogin: 'Hide Yolk for this login',
   applicationDetails: 'Application details',
   welcome: {
     title: 'Welcome',

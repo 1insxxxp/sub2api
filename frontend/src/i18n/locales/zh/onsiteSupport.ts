@@ -32,7 +32,7 @@ export default {
   retry: '重试',
   close: '关闭',
   minimize: '收起客服',
-  dismissForLogin: '本次登录不再弹出',
+  dismissForLogin: '本次登录隐藏蛋黄',
   applicationDetails: '申请详情',
   welcome: {
     title: '欢迎加入',
