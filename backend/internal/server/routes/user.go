@@ -149,6 +149,7 @@ func RegisterUserRoutes(
 			usage.GET("/errors/:id", h.Usage.GetErrorDetail)
 			usage.GET("/empty-responses", h.Usage.ListRecentEmptyResponses)
 			usage.POST("/:id/empty-response-claim", h.Usage.SubmitEmptyResponseClaim)
+			usage.GET("/model-ranking", h.Usage.ModelRanking)
 			usage.GET("/:id", h.Usage.GetByID)
 			usage.GET("/stats", h.Usage.Stats)
 			// User dashboard endpoints

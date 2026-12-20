@@ -179,6 +179,7 @@ export default {
     customGroups: 'Custom Groups',
     batchImage: 'Batch Images',
     usage: 'Usage',
+    modelRanking: 'Model Ranking',
     adminUsage: 'Global Usage',
     redeem: 'Redeem',
     lottery: 'Lottery',
@@ -615,6 +616,33 @@ export default {
     invalidResetLinkHint: 'This password reset link is invalid or has expired. Please request a new one.',
     requestNewResetLink: 'Request New Reset Link',
     invalidOrExpiredToken: 'The password reset link is invalid or has expired. Please request a new one.'
+  },
+
+  modelRanking: {
+    eyebrow: 'Usage heat',
+    title: 'Model Ranking',
+    description: 'Models are ranked by recent successful calls across the groups you can access.',
+    refresh: 'Refresh',
+    rangeLabel: 'Time range',
+    range24h: 'Last 24 hours',
+    range7d: 'Last 7 days',
+    range30d: 'Last 30 days',
+    searchPlaceholder: 'Search model or group',
+    rank: 'Rank',
+    model: 'Model',
+    group: 'Group',
+    heat: 'Heat',
+    level: 'Level',
+    heatLevel5: 'Very hot',
+    heatLevel4: 'Hot',
+    heatLevel3: 'Warm',
+    heatLevel2: 'Cool',
+    heatLevel1: 'Cold',
+    empty: 'No model usage to show for this period',
+    noMatch: 'No model or group matches your search',
+    loadFailed: 'Failed to load the ranking. Please try again.',
+    retry: 'Retry',
+    unknownGroup: 'Unnamed group'
   },
 
   // Step-up (sudo) 2FA prompt
