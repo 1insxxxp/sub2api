@@ -80,6 +80,18 @@ describe('Day sky lifecycle', () => {
     expect(state.frames.size).toBe(0)
   })
 
+  it('retains the last displayed cloud time across a day/night switch', async () => {
+    const page = mount(DaySkyScene, { props: { resume: { time: 7, x: 0, y: 0 } }, attachTo: document.body })
+    for (const time of [0, 34, 50]) {
+      const [id, callback] = [...state.frames.entries()][0]
+      state.frames.delete(id)
+      callback(time)
+    }
+    page.unmount()
+    expect(page.emitted('suspend')?.[0]?.[0]).toMatchObject({ time: expect.closeTo(7.034, 5) })
+    expect(state.frames.size).toBe(0)
+  })
+
   it('reveals the static fallback and stops drawing after context loss', async () => {
     const page = render()
     await page.vm.$nextTick()

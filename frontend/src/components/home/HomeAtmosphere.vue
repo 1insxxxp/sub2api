@@ -12,6 +12,7 @@ const RelayScene = defineAsyncComponent(() => import('./RelayScene.vue'))
 const { t } = useI18n()
 const host = ref<HTMLElement>()
 const paused = ref(false)
+const daylight = ref<{ time: number; x: number; y: number }>()
 const inView = ref(true)
 const visibility = useDocumentVisibility()
 const motion = usePreferredReducedMotion()
@@ -31,10 +32,12 @@ useIntersectionObserver(host, ([entry]) => { inView.value = entry?.isIntersectin
         <div v-else key="day" class="scene-layer day" data-testid="home-day-sky">
           <img class="cloud distant" :src="cloudImage" alt="" width="1380" height="920" decoding="async" draggable="false" />
           <img class="cloud near" :src="cloudImage" alt="" width="1380" height="920" decoding="async" draggable="false" />
-          <DaySkyScene v-if="!reduced" :paused="!running" />
-          <div class="flock"><span /><span /><span /><span /><span /></div>
+          <DaySkyScene v-if="!reduced" :paused="!running" :resume="daylight" @suspend="daylight = $event" />
         </div>
       </Transition>
+      <div class="bird-layer" :class="{ 'is-night': dark }">
+        <div class="flock"><span /><span /><span /><span /><span /></div>
+      </div>
     </div>
     <PIconButton v-if="!reduced" class="motion-toggle" :icon="paused ? 'play' : 'pause'"
       :label="t(paused ? 'home.entry.resumeAnimation' : 'home.entry.pauseAnimation')"
@@ -45,6 +48,8 @@ useIntersectionObserver(host, ([entry]) => { inView.value = entry?.isIntersectin
 <style scoped>
 .home-atmosphere, .scenery, .scene-layer { position: absolute; inset: 0; pointer-events: none; }
 .scenery { overflow: hidden; }
+.bird-layer { position: absolute; inset: 0; z-index: 1; transition: opacity 720ms ease; }
+.bird-layer.is-night { opacity: 0; }
 .day { background: linear-gradient(155deg, #e9f6ff 0%, #b5ddff 53%, #6eace6 100%); }
 .day::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(243 250 255 / 90%), rgb(234 247 255 / 65%) 32%, transparent 70%); }
 .night { background: #080d16; }
@@ -62,7 +67,8 @@ useIntersectionObserver(host, ([entry]) => { inView.value = entry?.isIntersectin
 .flock span::before, .flock span::after { position: absolute; top: 1px; width: 52%; height: 65%; border-top: 1.6px solid currentColor; border-radius: 80% 80% 0 0; content: ''; animation: wing var(--wing-period) ease-in-out var(--wing-delay) infinite; }
 .flock span::before { --wing-up: 26deg; --wing-down: -32deg; left: 0; transform-origin: right 58%; }
 .flock span::after { --wing-up: -26deg; --wing-down: 32deg; right: 0; transform-origin: left 58%; }
-.is-paused .flock, .is-paused .flock span, .is-paused .flock span::before, .is-paused .flock span::after { animation-play-state: paused; }
+:is(.is-paused, .is-night) .flock, :is(.is-paused, .is-night) .flock span,
+:is(.is-paused, .is-night) .flock span::before, :is(.is-paused, .is-night) .flock span::after { animation-play-state: paused; }
 .motion-toggle { position: absolute; right: var(--p-gutter); bottom: var(--p-space-16); z-index: 2; pointer-events: auto; background: var(--p-color-surface); border: 1px solid var(--p-color-border-subtle); }
 .transition-cloud { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .atmosphere-enter-active { z-index: 1; transition: opacity 1100ms cubic-bezier(.22, .6, .3, 1); }
@@ -103,7 +109,7 @@ useIntersectionObserver(host, ([entry]) => { inView.value = entry?.isIntersectin
   .flock, .flock span, .flock span::before, .flock span::after { animation: none; }
   .flock span::before { transform: rotate(19deg); }
   .flock span::after { transform: rotate(-19deg); }
-  .atmosphere-enter-active, .atmosphere-leave-active { transition: none; }
+  .bird-layer, .atmosphere-enter-active, .atmosphere-leave-active { transition: none; }
   .night.atmosphere-enter-active .transition-cloud { animation: none; }
 }
 </style>

@@ -45,6 +45,19 @@ describe('Home atmosphere', () => {
     expect(page.find('.day-test').exists()).toBe(true)
   })
 
+  it('keeps the same flock during theme switches and rests it at night', async () => {
+    const page = render()
+    await flushPromises()
+    const flock = page.get('.flock').element
+    await page.setProps({ dark: true })
+    await flushPromises()
+    expect(page.get('.flock').element).toBe(flock)
+    expect(page.get('.bird-layer').classes()).toContain('is-night')
+    await page.setProps({ dark: false })
+    expect(page.get('.flock').element).toBe(flock)
+    expect(page.get('.bird-layer').classes()).not.toContain('is-night')
+  })
+
   it('pauses both scene rendering and wings and resumes through a labeled button', async () => {
     const page = render()
     await flushPromises()
