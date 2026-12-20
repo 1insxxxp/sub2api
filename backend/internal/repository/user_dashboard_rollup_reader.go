@@ -52,10 +52,15 @@ func loadDashboardRollupReadSnapshot(ctx context.Context, q sqlExecutor) (*dashb
 }
 
 func (r *usageLogRepository) withDashboardUsageSnapshot(ctx context.Context, load func(*usageLogRepository) (*UserDashboardStats, error)) (*UserDashboardStats, error) {
-	read := func(q sqlExecutor) (*UserDashboardStats, error) {
+	return withDashboardUsageReadSnapshot(ctx, r, load)
+}
+
+func withDashboardUsageReadSnapshot[T any](ctx context.Context, r *usageLogRepository, load func(*usageLogRepository) (T, error)) (T, error) {
+	var zero T
+	read := func(q sqlExecutor) (T, error) {
 		snapshot, ready, err := loadDashboardRollupReadSnapshot(ctx, q)
 		if err != nil {
-			return nil, err
+			return zero, err
 		}
 		reader := &usageLogRepository{client: r.client, sql: q, useDashboardRollups: ready,
 			dashboardReadSnapshot: snapshot}
@@ -64,7 +69,7 @@ func (r *usageLogRepository) withDashboardUsageSnapshot(ctx context.Context, loa
 	if tx, ok := r.sql.(*sql.Tx); ok {
 		var isolation string
 		if err := scanSingleRow(ctx, tx, `SHOW transaction_isolation`, nil, &isolation); err != nil {
-			return nil, err
+			return zero, err
 		}
 		if isolation == "repeatable read" || isolation == "serializable" {
 			return read(tx)
@@ -80,15 +85,15 @@ func (r *usageLogRepository) withDashboardUsageSnapshot(ctx context.Context, loa
 	}
 	tx, err := beginner.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
-		return nil, err
+		return zero, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	stats, err := read(tx)
 	if err != nil {
-		return nil, err
+		return zero, err
 	}
 	if err := tx.Commit(); err != nil {
-		return nil, err
+		return zero, err
 	}
 	return stats, nil
 }
