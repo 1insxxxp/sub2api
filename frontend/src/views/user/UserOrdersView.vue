@@ -35,7 +35,7 @@
           </template>
         </OrderTable>
       </div>
-      <Pagination v-if="pagination.total > 0 && !loadError" variant="compact"
+      <Pagination passion :loading="loading" v-if="pagination.total > 0 && !loadError" variant="compact"
         :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size"
         @update:page="handlePageChange" @update:page-size="handlePageSizeChange" />
 

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
   PAppShell, PBadge, PButton, PCheckbox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
-  PInlineAlert, PInput, PListToolbar, PPageHeader, PProgress, PRecordCard, PSegmentedControl,
+  PInlineAlert, PInput, PListToolbar, PPagination, PPageHeader, PProgress, PRecordCard, PSegmentedControl,
   PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea,
   PThemePicker, themeColors, usePassionTheme, type Tone
 } from '../src/components/passion'
@@ -45,7 +45,11 @@ const status = ref<string | null>('全部状态')
 const states = ['全部状态', '正常', '限流', '停用'].map(label => ({ label, value: label }))
 const filtered = computed(() => rows.filter(row => (status.value === '全部状态' || status.value === row.status)
   && `${row.name} ${row.model}`.toLowerCase().includes(search.value.trim().toLowerCase())))
-const records = computed(() => index.value === 0 ? rows.slice(0, 3) : filtered.value)
+const currentPage = ref(1)
+const pageSize = ref(3)
+watch([search, status, pageSize], () => { currentPage.value = 1 })
+const records = computed(() => index.value === 0 ? rows.slice(0, 3)
+  : filtered.value.slice((currentPage.value - 1) * pageSize.value, currentPage.value * pageSize.value))
 const current = ref<typeof rows[number]>()
 const form = ref({ name: '研发工作区', notes: '', group: '标准', notify: true, reports: false })
 const saved = ref({ ...form.value })
@@ -143,6 +147,8 @@ function save() {
             <template #actions><span class="model-id">{{ row.model }}</span><PIconButton :label="`查看 ${row.name}`" icon="chevronRight" @click="current = row" /></template>
           </PRecordCard>
         </div>
+        <PPagination v-if="index === 1 && filtered.length" v-model:page="currentPage" v-model:page-size="pageSize"
+          :total="filtered.length" :page-size-options="[3, 5]" label="渠道分页" previous-label="上一页" next-label="下一页" size-label="每页" />
       </template>
       <form v-else-if="index === 2" novalidate @submit.prevent="save">
         <PSettingsSection title="工作区" description="仅在本次预览中保留。" :dirty="dirty">

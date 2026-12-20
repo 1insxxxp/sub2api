@@ -236,6 +236,7 @@ type Props = {
   page: number; pageSize: number; total: number | null
   pageSizeOptions?: number[]; loading?: boolean
   hasNext?: boolean; label: string; previousLabel: string; nextLabel: string
+  sizeLabel?: string; pageLabel?: (page: number) => string
 }
 type Events = { 'update:page': [page: number]; 'update:pageSize': [size: number] }
 type Slots = Record<string, never>
@@ -276,7 +277,7 @@ nav 有 label，按钮含目标页名称。改容量仅发 update:pageSize，父
 
 ### 兼容
 
-规划组件。适配旧 Pagination 的零/一基与事件时机，不能双重重设页码产生两次请求。
+预览已实现。旧 Pagination 传 passion 时接入，保留每页条数偏好。开启 showJump 仍使用旧界面。容量变化只向上发送一次，父层负责重置页码。
 
 ### 验收
 

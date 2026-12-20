@@ -38,7 +38,10 @@ def check(browser, args, width, theme):
             if len(calls) == 1:
                 return route.fulfill(status=503, json=dict(code=503, message='Unavailable'))
             rows = [] if query.get('search') == ['missing'] else [SAMPLE]
-            data = dict(items=rows, total=len(rows), page=1, page_size=20, pages=1)
+            size = int(query['page_size'][0])
+            total = 85 if rows else 0
+            data = dict(items=rows, total=total, page=int(query['page'][0]), page_size=size,
+                        pages=(total + size - 1) // size)
             return route.fulfill(json=dict(code=0, data=data))
         return mock_api(route, args.port)
 
@@ -66,9 +69,25 @@ def check(browser, args, width, theme):
         if args.screenshots:
             page.screenshot(path=args.screenshots / f'{name}-{width}-{theme}.png')
 
+    def check_pager():
+        start = len(calls)
+        pager = page.locator('.p-pagination')
+        expect(pager).to_contain_text('1–20 / 85')
+        forward = pager.locator('.p-pager-steps button').last
+        forward.tap() if width < 1024 else forward.press('Enter')
+        expect(pager).to_contain_text('21–40 / 85')
+        expect(row).to_be_visible()
+        pager.get_by_role('combobox').click()
+        pager.get_by_role('option', name='50', exact=True).click()
+        expect(pager).to_contain_text('1–50 / 85')
+        expect(row).to_be_visible()
+        assert [(q['page'][0], q['page_size'][0]) for _, q in calls[start:]] == [('2', '20'), ('1', '50')], calls
+        assert pager.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+
     page.goto(base + 'summary')
     page.locator('.p-error-state button').click()
     verify('summary')
+    check_pager()
     search = toolbar.locator('input[type=search]')
     search.fill('missing')
     search.press('Enter')
@@ -86,6 +105,8 @@ def check(browser, args, width, theme):
     expect(row).to_be_visible()
     assert calls[-1][1].get('start_at') == ['2026-12-12'], calls
     verify('invites')
+    check_pager()
+    assert calls[-1][1]['search'] == [EMAIL] and calls[-1][1]['start_at'] == ['2026-12-12']
     expect(row.locator('.aff-rates')).to_contain_text('8%')
     expect(row.locator('.aff-rates')).not_to_contain_text('实际返利比例')
     toolbar.locator('.p-filters button').click()

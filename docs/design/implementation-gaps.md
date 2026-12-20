@@ -1,6 +1,6 @@
 # 规范与预览实现差异
 
-2026年12月20日核对。详细规范为1.2.0，组件代码为0.4.0预览。下表列出32项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
+2026年12月20日核对。详细规范为1.2.0，组件代码为0.4.0预览。下表列出33项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
 
 | 组件 | 当前预览 | 规范目标中的扩展或行为核对 |
 | --- | --- | --- |
@@ -20,6 +20,7 @@
 | PStatusBadge | label/tone/icon | 目标显式dot与优先级需要补；业务映射仍外置。 |
 | PStat | label/value/unit/trend/loading，trend为字符串 | 目标结构化trend与方向语义、description、help插槽需补齐，不扩大已验证的数据口径。 |
 | PChartFrame | title/unit/range/loading/error，图/图例/fallback/actions插槽 | 目标description、retry事件和等价数据契约需落实；图表实例仍由父层提供。 |
+| PPagination | 已知与未知总数、容量选项、加载锁定、容器宽度响应 | 数字跳页由旧组件兼容，仍需真机和读屏核对。 |
 | PTable | caption、默认原生table内容、可聚焦滚动容器 | density、stickyHeader与复杂表头/读屏需补，未提供排序和选择。 |
 | PRecordCard | 六个命名区域插槽，无受控展开状态 | labelledBy、expanded/update与内建详情语义需补，当前details内容由消费者自行提供。 |
 | PSearchInput | 受控输入、IME、清空、回焦、help/error、suffix、focus/select | 无可见标签包装，需由父层处理去抖、取消和真实查询，移动端原生输入法需真机复核。 |
@@ -37,9 +38,9 @@
 | PListToolbar | filtersOpen v-model、activeFilters/filterLabel、四插槽 | density与PFilterPanel整合需补；现有展开区域不可叠加第二层重复region。 |
 | PSettingsSection | title/description/dirty/saving、默认/actions | id原生透传可用；保存/离页逻辑本就归父层，仍需真实消费者与权限验收。 |
 
-## 尚无导出的26项
+## 尚无导出的25项
 
-PLink、PCopyButton、PNumberInput、PRadioGroup、PSlider、PFormSection、PCombobox、PMultiSelect、PDateRangePicker、PFileUpload、PSecretText、PTooltip、PPopover、PMenu、PConfirmDialog、PDrawer、PTabs、PBreadcrumbs、PPagination、PDataTable、PDescriptionList、PCodeBlock、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
+PLink、PCopyButton、PNumberInput、PRadioGroup、PSlider、PFormSection、PCombobox、PMultiSelect、PDateRangePicker、PFileUpload、PSecretText、PTooltip、PPopover、PMenu、PConfirmDialog、PDrawer、PTabs、PBreadcrumbs、PDataTable、PDescriptionList、PCodeBlock、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
 
 这些组件已有详细规则及目标示例，实现任务开始时从规范补代码、测试、预览和公开导出。应用页面继续沿用现有兼容组件，不为匹配文档一次性替换。
 
