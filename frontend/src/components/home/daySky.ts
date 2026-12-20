@@ -67,15 +67,21 @@ float density(vec3 p) {
   d = joinCloud(d, puff(q, vec3(1.5, -0.35, -0.2), vec3(1.4, 0.65, 0.85)));
   d = joinCloud(d, puff(q, vec3(-1.9, -0.7, -0.15), vec3(1.1, 0.4, 0.7)));
   d = min(d, puff(p, vec3(-uAspect * 1.9, -2.35, -0.5), vec3(1.9, 0.7, 0.9)));
-  d = min(d, puff(p, vec3(uAspect * 0.09, 1.23, -0.8), vec3(1.13, 0.18, 0.58)));
-  d = min(d, puff(p, vec3(uAspect * 1.79, 1.83, -0.7), vec3(0.92, 0.28, 0.62)));
+  // Wind shears the high banks into uneven, overlapping wisps.
+  vec3 far = p - vec3(uAspect * 0.09, 1.23, -0.8);
+  far.y -= far.x * 0.065;
+  float bank = puff(far, vec3(-0.15, 0.0, 0.0), vec3(1.19, 0.105, 0.42));
+  bank = min(bank, puff(far, vec3(0.26, 0.09, 0.0), vec3(0.42, 0.17, 0.55)));
+  bank = min(bank, puff(p, vec3(uAspect * 1.79, 1.83, -0.7), vec3(1.04, 0.28, 0.62)));
+  d = min(d, bank);
   if (d > 0.25) return 0.0;
   vec3 wind = vec3(0.011, 0.003, 0.001) * uTime * mix(0.48, 1.0, nearLayer);
   float detail = texture(uNoise, p * 0.49 - wind).r * 0.61
     + texture(uNoise, p * 1.55 - wind * 1.5).r * 0.28
     + texture(uNoise, p * 4.0 - wind * 1.8).r * 0.11;
   float edge = 1.0 - smoothstep(0.16, 0.25, d);
-  return edge * smoothstep(0.015, 0.21, -d + (detail - 0.51) * 1.55);
+  float softness = smoothstep(0.72, 1.12, p.y);
+  return edge * mix(1.0, 0.65, softness) * smoothstep(-0.015, 0.22, -d + (detail - 0.51) * mix(1.44, 1.05, softness));
 }
 void main() {
   vec2 screen = (vUv * 2.0 - 1.0 + uPointer * 0.025) * vec2(uAspect * 2.4, 2.4);
@@ -94,7 +100,9 @@ void main() {
       float shadow = density(p + sun * 0.25) * 0.4 + density(p + sun * 0.65) * 0.75
         + density(p + sun * 1.3) * 0.8;
       float light = exp(-shadow * 1.4);
-      vec3 color = mix(vec3(0.38, 0.54, 0.76), vec3(1.04, 1.025, 0.995), light);
+      float skylight = smoothstep(-1.85, 0.65, p.y);
+      vec3 shade = mix(vec3(0.4, 0.58, 0.8), vec3(0.65, 0.78, 0.91), skylight);
+      vec3 color = mix(shade, vec3(1.04, 1.025, 0.995), light);
       color = mix(color, sky, mix(0.16, 0.045, smoothstep(-1.1, 0.55, depth)));
       float alpha = 1.0 - exp(-amount * 0.65);
       cloud.rgb += (1.0 - cloud.a) * color * alpha;

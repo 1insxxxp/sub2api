@@ -52,11 +52,18 @@ onMounted(() => {
   scene.add(new Mesh(geometry, material))
 
   let frame = 0
-  let last = 0
+  const interval = 1 / 30
+  let last: number | undefined
   let pendingTime = 0
+  let sinceDraw = 0
   let failed = false
   let released = false
-  const stop = () => { cancelAnimationFrame(frame); frame = 0; last = 0; pendingTime = 0 }
+  const stop = () => {
+    cancelAnimationFrame(frame)
+    frame = 0
+    last = undefined
+    pendingTime = sinceDraw = 0
+  }
   const draw = () => {
     try {
       renderer.render(scene, camera)
@@ -69,15 +76,18 @@ onMounted(() => {
   }
   const tick = (now: number) => {
     if (props.paused || failed || released) { stop(); return }
-    if (!last) last = now
-    const delta = Math.min((now - last) / 1000, 0.1)
+    const delta = Math.min((now - (last ?? now)) / 1000, 0.1)
     last = now
     pendingTime += delta
+    sinceDraw += delta
     material.uniforms.uTime.value += delta
-    if (pendingTime >= 1 / 30) {
-      pointer.lerp(target, 1 - Math.exp(-pendingTime * 2.8))
+    // Keep the frame grid stable even when rAF timestamps are rounded just below a deadline.
+    const steps = Math.floor((pendingTime + 0.0005) / interval)
+    if (steps > 0) {
+      pendingTime -= steps * interval
+      pointer.lerp(target, 1 - Math.exp(-sinceDraw * 2.8))
+      sinceDraw = 0
       draw()
-      pendingTime %= 1 / 30
     }
     if (!failed) frame = requestAnimationFrame(tick)
   }
@@ -95,9 +105,11 @@ onMounted(() => {
     draw()
   }
   const move = (event: Event) => {
-    if (props.paused) return
+    if (props.paused || failed) return
     const point = event as PointerEvent
+    if (point.pointerType === 'touch') return
     const bounds = hero.getBoundingClientRect()
+    if (!bounds.width || !bounds.height) return
     target.set((point.clientX - bounds.left) / bounds.width * 2 - 1, -((point.clientY - bounds.top) / bounds.height * 2 - 1))
   }
   const reset = () => target.set(0, 0)
