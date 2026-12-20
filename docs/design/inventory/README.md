@@ -1,6 +1,6 @@
 # 源码清单
 
-清单以 [快照元数据](baseline.json) 的源提交和文件哈希为准，覆盖主站 `frontend/src` 中全部 Vue 文件。状态均为 `not-migrated`，表示尚未按本版设计系统完成迁移验收，并不表示组件当前不可用。
+清单以 [快照元数据](baseline.json) 的源提交和文件哈希为准，覆盖 `frontend/src` 中全部 Vue 文件。`passion-ui` 下的组件标记为 `preview`，其余 `not-migrated` 表示尚未完成设计系统迁移验收。独立演示位于 `frontend/passion-preview`，不占生产路由。公共导出依据 [组件登记表](../catalog.json) 的 `preview` 字段核实。
 
 ## 文件
 

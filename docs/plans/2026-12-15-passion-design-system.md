@@ -1,6 +1,6 @@
 # PassionAPI 设计系统实施计划
 
-本计划配套 [全站设计系统](../design/README.md)，当前状态为“待用户另行安排改造”。本轮只交付规则，不执行下列应用代码任务。
+本计划配套 [全站设计系统](../design/README.md)。2026-12-20 修订后，任务 1–5 的独立样板、变量、公共组件已部分实现，先查 [实际导出](../design/library.md) 再补缺口。应用页面接入等待对应任务，示例与技术审计均不构成旧站视觉基准。
 
 目标为建立可逐页接入的 PassionAPI 内部 Vue 组件库，在保持业务能力的前提下统一 PC、平板和移动 H5。技术栈延续 Vue 3、TypeScript、Tailwind、现有图标、Vitest 和现有图表，不在计划阶段新增依赖。
 
@@ -20,7 +20,7 @@
 
 涉及 `frontend/src/styles/workspace-tokens.css`、`user-workspace.css`、`admin-workspace.css` 及必要的 Tailwind 适配。
 
-1. 将 `tokens.json` 中语义值转换为应用变量方案，选择构建生成或手动映射中的一种并测试一致性。
+1. 运行 `node docs/design/tools/styles.mjs` 从 `tokens.json` 生成 CSS，通过规则检查验证一致性。
 2. 先提供旧变量兼容桥，不全站替换 class。
 3. 验证用户页、管理员页和 Teleport 浮层的浅深主题与离开路由后的清理。
 4. 运行变量对比、受影响单测与类型检查，再检查未迁移页面截图。

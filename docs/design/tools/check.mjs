@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { styles } from './styles.mjs'
 
 const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const root = resolve(directory, '../..')
@@ -26,8 +27,21 @@ const contrast = (foreground, background) => {
 }
 assert.equal(contrast('#000000', '#ffffff'), 21)
 assert.equal(contrast('#ffffff', '#ffffff'), 1)
-check(tokens.status === 'specification-only' && catalog.status === 'specification-only', 'Documents must remain specification-only')
-check(tokens.specVersion === '0.1.0', 'Review and update spec version deliberately')
+const library = join(root, 'frontend/src/components/passion')
+const entry = read(join(library, 'index.ts'))
+check(tokens.status === 'preview' && catalog.status === tokens.status, 'Library stage differs')
+check(tokens.specVersion === catalog.specVersion && read(join(directory, 'README.md')).includes(`\`${tokens.specVersion}\``), 'Review spec version across README, tokens and catalog')
+check(read(join(library, 'tokens.css')) === styles(tokens), 'Regenerate tokens.css with node docs/design/tools/styles.mjs')
+const css = read(join(library, 'passion.css'))
+const variables = new Set([...styles(tokens).matchAll(/(--p-[\w-]+):/g), ...css.matchAll(/(--p-[\w-]+):/g)].map(match => match[1]))
+for (const [, name] of css.matchAll(/var\((--p-[\w-]+)/g)) check(variables.has(name), `Undefined variable ${name}`)
+check(!/(?:gradient\(|backdrop-filter|#[\da-f]{3,8}\b|!important)/i.test(css), 'Use tokens and flat surfaces in Passion UI')
+const exports = [...entry.matchAll(/export \{ default as (P\w+) \} from '([^']+)'/g)]
+check(JSON.stringify(exports.map(match => match[1]).sort()) === JSON.stringify([...catalog.preview].sort()), 'Preview registry differs from public exports')
+for (const [, name, source] of exports) {
+  const component = catalog.components.find(item => item.name === name)
+  check(component && source === `./${component.layer}/${name}.vue` && existsSync(join(library, source)), `Invalid export ${name}`)
+}
 check(tokens.type.letterSpacing === 0, 'Letter spacing must be zero')
 check(tokens.size.touchTarget >= 44, 'Touch targets must be at least 44px')
 check(tokens.type.mobileInputFontSize >= 16, 'Mobile input font size must be at least 16px')
@@ -50,6 +64,10 @@ for (const [name, theme] of Object.entries(tokens.themes)) {
   }
   pair('onBrand', 'brand', 4.5)
   pair('onBrand', 'brandHover', 4.5)
+  pair('onDanger', 'danger', 4.5)
+  pair('onPrimary', 'primary', 4.5)
+  pair('onPrimary', 'primaryHover', 4.5)
+  for (const background of ['surface', 'canvas', 'brandSoft', 'surfaceRaised', 'hover']) pair('brand', background, 4.5)
   for (const foreground of ['success', 'warning', 'danger', 'info']) {
     pair(foreground, `${foreground}Soft`, 4.5)
     pair(foreground, 'surface', 4.5)
@@ -67,7 +85,7 @@ for (const component of catalog.components) {
   check(/^P[A-Z][A-Za-z]+$/.test(component.name), `Invalid public name ${component.name}`)
   check(['controls', 'feedback', 'overlays', 'data', 'layout'].includes(component.layer), `Invalid layer for ${component.name}`)
   check(['extend', 'extract', 'adapt', 'pattern', 'consolidate'].includes(component.action), `Invalid action for ${component.name}`)
-  check(contract.includes(`\`${component.name}\``), `No written contract for ${component.name}`)
+  check(contract.split('\n').filter(line => line.startsWith(`| \`${component.name}\` | `) && /^\| `P\w+` \| .+? \| .+? \|$/.test(line)).length === 1, `Expected one contract row for ${component.name}`)
   for (const source of component.existing) check(existsSync(join(root, 'frontend/src', source)), `Missing source ${source}`)
 }
 const common = readdirSync(join(root, 'frontend/src/components/common')).filter(path => path.endsWith('.vue'))
@@ -95,5 +113,6 @@ if (failures.length) {
   process.exitCode = 1
 } else {
   console.log(`Verified ${markdown.length} Markdown files, ${localLinks} local links, ${catalog.components.length} component contracts, ${common.length} common dispositions, ${colorPairs} opaque color pairs`)
+  console.log(`Passion UI ${tokens.specVersion}: ${exports.length} preview exports, ${catalog.components.length - exports.length} planned`)
   console.log('Does not verify browser rendering, complete WCAG conformance, network links, or application tests.')
 }

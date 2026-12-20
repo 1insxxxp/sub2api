@@ -2,7 +2,7 @@
 
 ## 组件库边界
 
-PassionAPI 自有组件库先作为仓库内部 Vue 组件库规划，继续使用 Vue 3、TypeScript、Tailwind 及现有图标、图表与工具能力。暂不发 npm 包、不加入单独打包框架、不更换应用栈。
+Passion UI 是仓库内的 Vue 3 与 TypeScript 组件库。通过统一的 `index.ts` 按需导入，颜色与尺寸由语义 CSS 变量提供。兼容现有 Tailwind 工具链、图标和图表，无新增运行时依赖。
 
 选择此方案的原因是可以保留既有业务实现和上游合并边界，并逐步减少重复。纯样式覆盖无法统一交互契约，整套更换外部框架会扩大改动范围，这两种路径暂不采用。
 
@@ -18,20 +18,21 @@ PassionAPI 自有组件库先作为仓库内部 Vue 组件库规划，继续使�
 
 通用行为例如焦点、浮层定位、滚动锁、受控选择属于公共基础。网络查询、计费计算、自动刷新频率、账户调度与错误脱敏仍由原业务层负责。
 
-## 目标目录
+## 目录和入口
 
-以下目录仅为实施目标，本轮不创建应用目录。
+`passion/` 与已有组件并列。文件的实现程度以 [组件库手册](library.md) 与公共导出为准。
 
 ```text
 frontend/src/
   components/
     passion/
       controls/       PButton, PInput, PSelect 等
-      feedback/       PInlineAlert, PToast, PEmptyState 等
-      overlays/       PDialog, PMenu, PPopover 等
-      data/           PDataTable, PDescriptionList, PLogViewer 等
+      feedback/       PInlineAlert, PProgress, PEmptyState
+      overlays/       PDialog
+      data/           PTable, PChartFrame, PRecordCard 等
       layout/         PAppShell, PListToolbar, PSettingsSection 等
-      index.ts        仅导出已通过验收的公开组件和类型
+      index.ts        公共入口，导入 tokens.css 和 passion.css
+      types.ts        共用类型
     account/          保留账号领域组件
     admin/            保留管理员领域与业务组件
     keys/             保留密钥卡片与业务操作
@@ -44,7 +45,7 @@ frontend/src/
     admin-workspace.css
 ```
 
-未来组件演示与浏览器夹具放在开发专用目录，不加入生产导航或开放未鉴权调试路由。演示方案可先用 Vite 测试入口，确需 Storybook 时另行说明成本与接入范围。
+独立样板位于 `frontend/passion-preview`，以 Vite 单独打包，不进入生产导航、应用构建、公开目录和鉴权流程。演示中的数据、切换、校验和保存均在浏览器内完成。
 
 ## 命名与公开接口
 
@@ -98,7 +99,7 @@ frontend/src/
 | AnnouncementPopup | 公告领域 | 使用浮层基础，保留已读与只显示一次规则 |
 | GroupBadge | 分组领域 | 复用 PBadge，保留业务标签 |
 | GroupCapacityBadge | 分组容量领域 | 只统一展示，保留计算 |
-| GroupOptionItem | 分组选择领域 | 保留为材质与选择布局参照 |
+| GroupOptionItem | 分组选择领域 | 保留分组信息、权限、选中与禁用语义 |
 | GroupSelector | 分组领域 | 使用选择器基础，保留完整权限与数据 |
 | GroupTagBadge | 分组标签领域 | 保留现有标签语义 |
 | PlatformIcon | 厂商图标领域 | 沿用已有品牌入口，统一图形尺寸 |
@@ -120,7 +121,7 @@ frontend/src/
 
 `components/layout` 保留 AppLayout、AppHeader、AppSidebar、AuthLayout、TablePageLayout 和 SessionOverlays 的职责，逐步以 PAppShell 与页面布局组件提供内部共用能力。登录态浮层仍由 SessionOverlays 按需加载，独立状态域名不得引入账号助手、管理导航或登录态重负载。
 
-`AdminListToolbar` 是列表工具栏的直接演进起点，`KeyMobileCard` 是记录卡片模式参照。账号、分组、使用记录、支付、收益、风控、试用、QQ 监控、图像和助手组件留在各自领域。全部 Vue 文件的路径与初步去向见 [源码清单](inventory/README.md)。
+`AdminListToolbar` 和 `KeyMobileCard` 用于核对筛选事件与可见字段。新布局由 `PListToolbar` 和 `PRecordCard` 提供。账号、分组、使用记录、支付、收益、风控、试用、QQ 监控、图像和助手组件留在各自领域。全部 Vue 文件的路径与初步去向见 [源码清单](inventory/README.md)。
 
 仅按目录前缀得出的领域分类属于清点结果，不证明所有内部 API 已适合复用。每个模块开始迁移前仍须核对引用图、运行分支和业务测试。
 

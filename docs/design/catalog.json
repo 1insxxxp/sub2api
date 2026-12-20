@@ -1,6 +1,13 @@
 {
   "schemaVersion": 1,
-  "status": "specification-only",
+  "status": "preview",
+  "specVersion": "0.2.0",
+  "preview": [
+    "PAppShell", "PBadge", "PButton", "PChartFrame", "PCheckbox", "PDialog",
+    "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput",
+    "PListToolbar", "PPageHeader", "PProgress", "PRecordCard", "PSegmentedControl",
+    "PSelect", "PSettingsSection", "PStat", "PStatusBadge", "PSwitch", "PTable", "PTextarea"
+  ],
   "components": [
     { "name": "PButton", "layer": "controls", "existing": [], "action": "extract" },
     { "name": "PIconButton", "layer": "controls", "existing": [], "action": "extract" },

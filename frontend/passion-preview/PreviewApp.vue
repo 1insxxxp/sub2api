@@ -1,0 +1,193 @@
+<script setup lang="ts">
+import { computed, nextTick, ref } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
+import {
+  PAppShell, PBadge, PButton, PCheckbox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
+  PInlineAlert, PInput, PListToolbar, PPageHeader, PProgress, PRecordCard, PSegmentedControl,
+  PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea, type Tone
+} from '../src/components/passion'
+import * as library from '../src/components/passion'
+import tokens from '../../docs/design/tokens.json'
+import catalog from '../../docs/design/catalog.json'
+import contracts from '../../docs/design/components.md?raw'
+import TrafficTrend from './TrafficTrend.vue'
+
+const pages = [
+  { title: '调用概览', icon: 'chart', group: '工作区样板' },
+  { title: '渠道列表', icon: 'server', group: '工作区样板' },
+  { title: '表单与反馈', icon: 'cog', group: '设计系统' },
+  { title: '颜色与排版', icon: 'grid', group: '设计系统' },
+  { title: '组件目录', icon: 'cube', group: '设计系统' }
+] as const
+const index = ref(0)
+const page = computed(() => pages[index.value])
+const desktop = useMediaQuery('(min-width: 1024px)')
+const theme = ref<'light' | 'dark'>('light')
+const hours = ref(24)
+const ranges = [{ value: 12, label: '近 12 小时' }, { value: 24, label: '近 24 小时' }]
+const values = computed(() => [624, 597, 311, 358, 264, 333, 349, 625, 611, 862, 917, 743, 823, 1123, 925, 1072, 954, 1260, 1532, 1218, 1180, 1410, 1186, 1489].slice(-hours.value))
+const labels = computed(() => values.value.map((_, i) => `${String(i + 24 - hours.value).padStart(2, '0')}:00`))
+const total = computed(() => values.value.reduce((sum, n) => sum + n, 0))
+const rows = [
+  { name: 'Gemini · Atlas', model: 'gemini-3.1-pro-preview', status: '正常', tone: 'success', share: .42, balance: '$ 2,174.80', latency: '612 ms' },
+  { name: 'Claude · Orbit', model: 'claude-sonnet-4-5', status: '正常', tone: 'success', share: .29, balance: '$ 968.24', latency: '883 ms' },
+  { name: 'OpenAI · Nova', model: 'gpt-4.1-mini', status: '限流', tone: 'warning', share: .18, balance: '$ 73.16', latency: '1.42 s' },
+  { name: 'Gemini · Relay', model: 'partner/gemini-3.1-flash-lite-preview-extended', status: '正常', tone: 'success', share: .11, balance: '-', latency: '541 ms' },
+  { name: 'Claude · Quartz', model: 'claude-opus-4-5', status: '停用', tone: 'neutral', share: 0, balance: '$ 0.00', latency: '-' }
+] as const
+const search = ref('')
+const filters = ref(false)
+const status = ref<string | null>('全部状态')
+const states = ['全部状态', '正常', '限流', '停用'].map(label => ({ label, value: label }))
+const filtered = computed(() => rows.filter(row => (status.value === '全部状态' || status.value === row.status)
+  && `${row.name} ${row.model}`.toLowerCase().includes(search.value.trim().toLowerCase())))
+const records = computed(() => index.value === 0 ? rows.slice(0, 3) : filtered.value)
+const current = ref<typeof rows[number]>()
+const form = ref({ name: '研发工作区', notes: '', group: '标准', notify: true, reports: false })
+const saved = ref({ ...form.value })
+const invalid = ref(false)
+const submitted = ref(false)
+const dirty = computed(() => JSON.stringify(saved.value) !== JSON.stringify(form.value))
+const colors = computed(() => tokens.themes[theme.value])
+const palette = ['primary', 'brand', 'surface', 'canvas', 'text', 'textSecondary', 'success', 'warning', 'danger', 'info', 'borderControl', 'focus'] as const
+const tones: Tone[] = ['neutral', 'brand', 'success', 'warning', 'danger', 'info']
+const entries = Object.keys(library)
+const query = ref('')
+const sections: Record<string, string> = { controls: '控件', feedback: '反馈', layout: '布局', data: '数据', overlays: '浮层' }
+const descriptions = new Map(contracts.split('\n').flatMap(line => {
+  const match = line.match(/^\| `(P\w+)` \| (.+?) \| (.+?) \|$/)
+  return match ? [[match[1], { api: match[2].replace(/`/g, ''), purpose: match[3].replace(/`/g, '') }] as const] : []
+}))
+const matches = computed(() => catalog.components.filter(c =>
+  [c.name, sections[c.layer], descriptions.get(c.name)?.purpose].some(item => item?.toLowerCase().includes(query.value.trim().toLowerCase()))))
+function navigate(value: number, close?: () => void) {
+  close?.()
+  index.value = value
+  nextTick(() => {
+    window.scrollTo(0, 0)
+    const heading = document.querySelector('h1')
+    if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }) }
+  })
+}
+function save() {
+  invalid.value = !form.value.name.trim()
+  if (invalid.value) return document.getElementById('workspace-name')?.focus()
+  saved.value = { ...form.value }
+  submitted.value = true
+}
+</script>
+
+<template>
+  <div class="passion-ui" :data-theme="theme">
+    <PAppShell navigation-label="导航" close-label="关闭导航">
+      <template #navigation="{ close }">
+        <div class="wordmark"><span aria-hidden="true">P</span>PassionAPI</div>
+        <template v-for="(item, position) in pages" :key="item.title">
+          <div v-if="pages[position - 1]?.group !== item.group" class="nav-title">{{ item.group }}</div>
+          <button type="button" class="nav-item" :aria-current="index === position ? 'page' : undefined" @click="navigate(position, close)">
+            <PIcon :name="item.icon" />{{ item.title }}
+          </button>
+        </template>
+      </template>
+      <template #header>
+        <strong>Passion UI</strong><span class="version">v{{ tokens.specVersion }}</span>
+        <PBadge v-if="index < 3">示例数据</PBadge>
+        <PIconButton class="theme-action" :icon="theme === 'light' ? 'moon' : 'sun'" :label="theme === 'light' ? '切换深色' : '切换浅色'" @click="theme = theme === 'light' ? 'dark' : 'light'" />
+      </template>
+      <PPageHeader :title="page.title">
+        <template v-if="index < 2" #actions><PSegmentedControl v-model="hours" :options="ranges" label="统计范围" /></template>
+      </PPageHeader>
+      <template v-if="index === 0">
+        <section class="metrics">
+          <PStat label="请求总量" :value="total.toLocaleString()" />
+          <PStat label="成功率" :value="hours === 24 ? '99.86' : '99.93'" unit="%" />
+          <PStat label="首字延迟 P50" :value="hours === 24 ? 638 : 591" unit="ms" />
+          <PStat label="余额消耗" :value="hours === 24 ? '$ 184.52' : '$ 123.06'" />
+        </section>
+        <TrafficTrend :theme="theme" :values="values" :labels="labels" />
+        <div class="section-title">
+          <h2>请求量前三渠道</h2>
+          <PButton variant="ghost" @click="navigate(1)">全部渠道<PIcon name="arrowRight" size="small" /></PButton>
+        </div>
+      </template>
+      <PListToolbar v-if="index === 1" v-model:filters-open="filters" filter-label="筛选" :active-filters="Number(status !== '全部状态')">
+        <template #search><PInput v-model="search" type="search" aria-label="搜索渠道" placeholder="搜索渠道或模型"><template #prefix><PIcon name="search" /></template></PInput></template>
+        <template #actions><PButton v-if="search || status !== '全部状态'" variant="ghost" @click="search = ''; status = '全部状态'">清空条件</PButton></template>
+        <template #filters><PSelect v-model="status" label="运行状态" :options="states" /></template>
+      </PListToolbar>
+      <template v-if="index < 2">
+        <PEmptyState v-if="!records.length" title="没有符合条件的渠道" />
+        <PTable v-else-if="desktop" caption="渠道调用统计">
+          <thead><tr><th>渠道 / 模型</th><th>状态</th><th data-align="end">请求次数</th><th data-align="end">首字延迟</th><th data-align="end">上游余额</th><th data-align="end">详情</th></tr></thead>
+          <tbody><tr v-for="row in records" :key="row.name">
+            <td><strong>{{ row.name }}</strong><div class="model-id">{{ row.model }}</div></td>
+            <td><PStatusBadge :tone="row.tone" :label="row.status" /></td>
+            <td data-align="end">{{ Math.round(total * row.share).toLocaleString() }}</td>
+            <td data-align="end">{{ row.latency }}</td><td data-align="end">{{ row.balance }}</td>
+            <td data-align="end"><PIconButton :label="`查看 ${row.name}`" icon="chevronRight" @click="current = row" /></td>
+          </tr></tbody>
+        </PTable>
+        <div v-else class="records">
+          <PRecordCard v-for="row in records" :key="row.name">
+            <template #identity>{{ row.name }}</template>
+            <template #status><PStatusBadge :tone="row.tone" :label="row.status" /></template>
+            <template #summary>
+              <div><div class="p-help">请求次数</div>{{ Math.round(total * row.share).toLocaleString() }}</div>
+              <div><div class="p-help">上游余额</div>{{ row.balance }}</div>
+            </template>
+            <template #actions><span class="model-id">{{ row.model }}</span><PIconButton :label="`查看 ${row.name}`" icon="chevronRight" @click="current = row" /></template>
+          </PRecordCard>
+        </div>
+      </template>
+      <form v-else-if="index === 2" novalidate @submit.prevent="save">
+        <PSettingsSection title="工作区" description="仅在本次预览中保留。" :dirty="dirty">
+          <PFormField id="workspace-name" v-slot="field" label="名称" required :error="invalid ? '请输入工作区名称' : ''">
+            <PInput :id="field.controlId" v-model="form.name" required :aria-invalid="field.invalid" :aria-describedby="field.describedBy" @input="invalid = false" />
+          </PFormField>
+          <PFormField v-slot="field" label="分组">
+            <PSelect :id="field.controlId" v-model="form.group" label="分组" :options="[{value:'标准', label:'标准'}, {value:'按次', label:'按次'}, {value:'内部', label:'内部', disabled:true}]" />
+          </PFormField>
+          <PFormField v-slot="field" label="备注"><PTextarea :id="field.controlId" v-model="form.notes" placeholder="项目说明" /></PFormField>
+          <div class="p-actions"><PSwitch v-model="form.notify" label="用量提醒" /><PCheckbox v-model="form.reports" label="订阅周报" /></div>
+          <PInlineAlert v-if="submitted && !dirty" tone="success">示例设置已保存</PInlineAlert>
+          <template #actions><PButton type="submit" variant="primary">保存设置</PButton><PButton :disabled="!dirty" @click="form = { ...saved }; invalid = false; submitted = false">还原</PButton></template>
+        </PSettingsSection>
+        <PSettingsSection title="状态">
+          <div class="p-actions"><PBadge v-for="tone in tones" :key="tone" :tone="tone">{{ tone }}</PBadge></div>
+          <div class="p-actions"><PButton loading>保存中</PButton><PButton disabled>不可用</PButton><PButton variant="danger" @click="submitted = false; form.notes = ''">清空备注</PButton></div>
+          <PProgress label="任务完成度" :value="68" />
+        </PSettingsSection>
+      </form>
+      <template v-else-if="index === 3">
+        <PSettingsSection title="语义色"><div class="swatches"><div v-for="key in palette" :key="key"><div :style="{background: colors[key]}" />{{ key }}<code>{{ colors[key] }}</code></div></div></PSettingsSection>
+        <PSettingsSection title="文字层级"><template v-for="(item, key) in tokens.type" :key="key"><div v-if="typeof item === 'object'" :style="{font: `var(--p-type-${key === 'bodyLarge' ? 'body-large' : key})`}">{{ key }} · 请求量 {{ item.fontSize }}/{{ item.lineHeight }}</div></template></PSettingsSection>
+      </template>
+      <template v-else>
+        <PInput v-model="query" type="search" aria-label="搜索组件" placeholder="搜索组件"><template #prefix><PIcon name="search" /></template></PInput>
+        <div class="section-title"><h2>公共组件</h2><span>{{ entries.length }} / {{ catalog.components.length }} 已实现预览</span></div>
+        <details v-for="entry in matches" :key="entry.name" class="catalog-row">
+          <summary>
+            <PIcon name="chevronRight" size="small" /><code>{{ entry.name }}</code><span>{{ sections[entry.layer] }}</span>
+            <PStatusBadge :label="entries.includes(entry.name) ? '预览' : '规划'" :tone="entries.includes(entry.name) ? 'brand' : 'neutral'" />
+          </summary>
+          <dl class="detail">
+            <dt>用途</dt><dd>{{ descriptions.get(entry.name)?.purpose }}</dd>
+            <dt>目标接口</dt><dd>{{ descriptions.get(entry.name)?.api }}</dd>
+            <template v-if="entries.includes(entry.name)"><dt>预览源码</dt><dd><code>components/passion/{{ entry.layer }}/{{ entry.name }}.vue</code></dd></template>
+          </dl>
+        </details>
+        <PEmptyState v-if="!matches.length" title="未找到组件" />
+      </template>
+      <template #overlays>
+        <PDialog :open="!!current" :title="current?.name ?? ''" close-label="关闭" @update:open="current = undefined">
+          <dl v-if="current" class="detail">
+            <dt>模型</dt><dd class="model-id">{{ current.model }}</dd>
+            <dt>状态</dt><dd><PStatusBadge :tone="current.tone" :label="current.status" /></dd>
+            <dt>首字延迟</dt><dd>{{ current.latency }}</dd><dt>上游余额</dt><dd>{{ current.balance }}</dd>
+          </dl>
+          <template #footer><PButton variant="primary" @click="current = undefined">完成</PButton></template>
+        </PDialog>
+      </template>
+    </PAppShell>
+  </div>
+</template>

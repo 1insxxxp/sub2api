@@ -1,6 +1,6 @@
 # 组件契约
 
-以下是目标公开接口。`P` 组件目前均为规划，现有组件及调用方保持不变。组件登记、现有起点和分层以 [组件登记表](catalog.json) 为准。
+以下是 56 项完整目标契约。当前可用子集、必填参数和与目标的差异见 [组件库手册](library.md)。[组件登记表](catalog.json) 的 `preview` 数组列举实际导出，`existing` 只记录待核对的兼容来源。
 
 ## 通用契约
 
@@ -38,6 +38,7 @@
 
 | 组件 | 最小接口 | 特定规则 |
 | --- | --- | --- |
+| `PFormField` | label、id、help、error、required，默认插槽提供 controlId、describedBy、invalid | 控件与文字建立唯一关联，错误优先于帮助 |
 | `PInput` | `modelValue: string`、type=text、label、help、error、disabled、readonly、原生输入属性，prefix／suffix，input／change／blur／focus | 输入事件不自动 trim、截断或变数值，密码切换按钮有名称 |
 | `PTextarea` | 字符串值、rows=4、resize=vertical，其余字段契约 | 换行保留，默认不无限自动增长，日志和 JSON 不使用此组件模拟只读终端 |
 | `PNumberInput` | `modelValue: number|null`、step、可选 min／max、precision，change | 允许编辑中的空值与负号，失焦或提交时校验，不在每次按键时偷偷钳制数值 |
@@ -66,7 +67,7 @@
 
 选择器触发器具有展开状态与列表关联，单选使用 listbox／option 模式，可编辑搜索使用 combobox 模式，支持读屏当前选项。焦点管理在 DOM 焦点与 `aria-activedescendant` 中选定一种并保持一致，不能混用造成两处活动项。
 
-H5 短选项使用锚定列表，选项过多或软键盘挤压时可用单个抽屉，共享同一值和键盘契约。简单枚举允许使用原生 select 作为明确的系统选择变体，统一触发器样式并验证两端。颜色、分组、模型、异步搜索和多选使用自有选择器。
+H5 短选项使用锚定列表，选项过多或软键盘挤压时可用单个抽屉，共享同一值和键盘契约。单选优先 `PSelect`，短互斥模式使用 `PSegmentedControl`，业务页不混入裸 select。颜色、分组、模型、异步搜索和多选按其真实职责选择专用组件。
 
 自有选择器最多显示八个 44px 触控选项的高度，超出在列表内部滚动并受可视视口限制。选中项滚入可见区域，不重置页面滚动。连续日期与日历的方向键、月份切换和日期禁用另有测试夹具。
 
@@ -149,7 +150,7 @@ rowKey 使用稳定业务 ID。选择范围明确为本页、当前筛选或全�
 | --- | --- | --- |
 | `PAppShell` | navigation／header／default／overlays | 按用户、管理员、公开入口组合，不自行判断权限 |
 | `PPageHeader` | title、description 可选，actions | 唯一 H1 与主要动作，不重复业务概览 |
-| `PListToolbar` | activeFilters、filtersOpen，search／actions／filters／secondary | 演进 AdminListToolbar，1024px 断点，H5 支持显式默认展开 |
+| `PListToolbar` | activeFilters、filtersOpen、filterLabel，search／actions／filters／secondary | H5 显示筛选数量，支持显式默认展开 |
 | `PFilterPanel` | open、activeCount，default／actions | 筛选呈现与可访问展开，不保存查询、不发请求 |
 | `PBatchBar` | selectedCount、scope、loading，actions，clear | 清楚说明范围，避让底部内容，操作保持现有权限 |
 | `PDetailPanel` | open、title、modal=false，default／actions | 宽屏侧栏与窄屏详情容器共享内容，不绑定业务 API |

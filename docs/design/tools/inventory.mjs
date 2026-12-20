@@ -113,8 +113,10 @@ const rows = walk(join(root, 'frontend/src')).filter(path => path.endsWith('.vue
   const content = read(path)
   const count = content.split('\n').length - Number(content.endsWith('\n'))
   const local = source.replace('frontend/src/', '')
+  const library = local.startsWith('components/passion/')
   const componentTargets = targets.get(source) ?? []
   const kind = routeComponents.has(source) ? 'route'
+    : library ? 'passion-ui'
     : local.startsWith('views/') ? 'page-fragment'
     : local.startsWith('components/common/') ? 'common'
     : local.startsWith('components/layout/') ? 'layout'
@@ -123,10 +125,11 @@ const rows = walk(join(root, 'frontend/src')).filter(path => path.endsWith('.vue
     : local.startsWith('features/') ? 'feature' : 'app'
   const family = local.startsWith('components/') ? dirname(local).replace('components/', '')
     : local.startsWith('views/') ? `views/${scope(source)}` : dirname(local)
-  const action = componentTargets.length ? [...new Set(componentTargets.map(component => component.action))].join('|')
+  const action = library ? 'maintain-library'
+    : componentTargets.length ? [...new Set(componentTargets.map(component => component.action))].join('|')
     : ['domain', 'common', 'feature'].includes(kind) ? 'retain-domain'
     : kind === 'route' || kind === 'page-fragment' ? 'migrate-in-place' : 'retain-adapter'
-  return { path: source, kind, family, lines: count, targets: componentTargets.map(component => component.name).join('|'), action, risk: count > 1000 ? 'high-review' : /Dialog|Modal|Payment|OAuth|Captcha|Risk|Pricing|Settings/.test(source) ? 'behavior-review' : 'standard-review', wave: componentTargets.length && kind !== 'route' ? 1 : wave(source), status: 'not-migrated', routes: routes.filter(route => route.component === source).map(route => `${route.mode}:${route.route}`).join('|'), sha256: hash(content) }
+  return { path: source, kind, family, lines: count, targets: componentTargets.map(component => component.name).join('|'), action, risk: count > 1000 ? 'high-review' : /Dialog|Modal|Payment|OAuth|Captcha|Risk|Pricing|Settings/.test(source) ? 'behavior-review' : 'standard-review', wave: library || (componentTargets.length && kind !== 'route') ? 1 : wave(source), status: library ? 'preview' : 'not-migrated', routes: routes.filter(route => route.component === source).map(route => `${route.mode}:${route.route}`).join('|'), sha256: hash(content) }
 })
 assert.deepEqual([...routeComponents].filter(path => !rows.some(row => row.path === path)), [], 'Missing Vue route source')
 const sourceCsv = csv(['path', 'kind', 'family', 'lines', 'targets', 'action', 'risk', 'wave', 'status', 'routes', 'sha256'], rows)
@@ -138,19 +141,21 @@ const counts = {
   routeBindings: routes.length,
   uniqueRouteComponents: routeComponents.size,
   pageFragments: rows.filter(row => row.kind === 'page-fragment').length,
-  plannedPublicComponents: catalog.components.length
+  publicContracts: catalog.components.length,
+  previewComponents: catalog.preview.length,
+  plannedPublicComponents: catalog.components.length - catalog.preview.length
 }
 const baselinePath = join(directory, 'inventory/baseline.json')
 const old = write ? undefined : JSON.parse(read(baselinePath))
 const date = write ? option('--date') : old.snapshotDate
 assert.match(date ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Writing requires --date YYYY-MM-DD')
 const baseline = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   snapshotDate: date,
   sourceCommit: write ? git('rev-parse', 'HEAD') : old.sourceCommit,
   frontendSourceTree: git('rev-parse', 'HEAD:frontend/src'),
   routerSha256: hash(read(routerPath)),
-  status: 'specification-only',
+  status: 'library-preview',
   counts,
   sourceInventorySha256: hash(sourceCsv),
   routeInventorySha256: hash(routeCsv)

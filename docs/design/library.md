@@ -1,0 +1,65 @@
+# Passion UI 组件库手册
+
+## 接入方式
+
+在已安排接入的区域根元素使用 `.passion-ui`，用 `data-theme="light"` 或 `data-theme="dark"` 传递应用当前主题。样板的主题开关仅在预览生效。业务组件从 [公共入口](../../frontend/src/components/passion/index.ts) 导入。公共层接收本地化文案与显示值，由调用方处理权限、请求、保存、路由和错误。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { PButton, PFormField, PInput } from '@/components/passion'
+
+defineProps<{ theme: 'light' | 'dark'; label: string; error?: string; submitLabel: string; busy: boolean }>()
+const emit = defineEmits<{ submit: [name: string] }>()
+const name = ref('')
+</script>
+
+<template>
+  <form class="passion-ui" :data-theme="theme" @submit.prevent="!busy && emit('submit', name)">
+    <PFormField v-slot="field" :label="label" :error="error" required>
+      <PInput :id="field.controlId" v-model="name" required :aria-invalid="field.invalid" :aria-describedby="field.describedBy" />
+    </PFormField>
+    <PButton variant="primary" type="submit" :loading="busy">{{ submitLabel }}</PButton>
+  </form>
+</template>
+```
+
+## 实际导出
+
+下表为预览版的可用接口。完整目标及将来的扩展点在 [契约](components.md)，未导出的组件继续使用现有兼容入口，随任务补齐实现。预览组件进入真实页面前须核对该页面需要的能力和 [质量标准](quality.md)。
+
+| 入口 | 当前用法与状态 |
+| --- | --- |
+| `PButton`、`PIconButton`、`PIcon` | primary、secondary、ghost、danger，compact、default、comfortable 三档。loading 保留宽度并禁用。图标按钮必传 `icon` 和 `label`，预览以原生 title 提示。PIcon 有 label 才作为信息图形。 |
+| `PFormField`、`PInput`、`PTextarea` | `label`、`help`、`error`、`required` 放在字段层。插槽传递 `controlId`、`describedBy`、`invalid`，由调用方绑定至实际控件。单行输入提供前后插槽和 focus、select。只读与禁用使用原生属性。 |
+| `PCheckbox`、`PSwitch` | 布尔 v-model，必传 label。前者支持 indeterminate、hideLabel，后者支持 loading、disabled。切换只发出值，不写远端。 |
+| `PSelect`、`PSegmentedControl` | `label`、`options`、v-model，选项为 `{ value, label, disabled? }`。前者可空、可设置 placeholder，支持键盘与禁用项。后者为短枚举，使用同组单选语义。暂未提供多选、搜索或清空按钮。 |
+| `PDialog` | 受控 `v-model:open`，必传 `title` 与 `closeLabel`。`initialFocus` 为返回元素的函数。默认 Esc 或关闭按钮请求关闭，`closeOnBackdrop` 显式开启。`side` 供模态侧栏用。关闭原因由 close 事件给出。 |
+| `PBadge`、`PStatusBadge` | 前者包裹标签内容，后者必传 label，可传 icon。tone 使用 neutral、brand、success、warning、danger、info。 |
+| `PStat`、`PChartFrame` | 数值由页面格式化。0 与未知分开，传入 loading 表示忙碌。图表框只提供标题、单位、时间范围、错误状态和插槽。图表实例与替代读数表由调用方提供。 |
+| `PTable`、`PRecordCard` | 静态表必传 caption，内容使用原生表格语义。记录按 selection、identity、status、summary、details、actions 组织。二者共享同一数据源。复杂选择、排序和虚拟化仍由原数据表承担。 |
+| `PEmptyState`、`PInlineAlert`、`PProgress` | 空状态接受标题、说明和 action。行内提示支持 tone、title、urgent、actions。进度必传 label，无 value 时为不确定进度。 |
+| `PAppShell`、`PPageHeader` | 外壳必传 navigationLabel、closeLabel。navigation 插槽取得 close，在窄屏切换页面后调用。页面头必传 title，actions 只承载该页主操作。 |
+| `PListToolbar`、`PSettingsSection` | 列表工具栏支持 `v-model:filters-open`、`filterLabel`、`activeFilters` 和搜索、筛选、操作插槽。设置段支持 title、description、dirty、saving 和 actions。 |
+
+## 实例和验收
+
+运行 `node frontend/passion-preview/build.mjs`，查看本地单文件。实现示例在 [样板](../../frontend/passion-preview/PreviewApp.vue) 与 [趋势图](../../frontend/passion-preview/TrafficTrend.vue)。桌面与移动端分别演示表格和记录卡片。导航按同一组入口切换。独立表单采用中文合成内容，接入真实页面时由调用方提供完整国际化文案。
+
+| 验收路径 | 关注点 |
+| --- | --- |
+| 调用概览 → 时间段 → 逐时读数 | 时间与读数同步，主题变化重绘色板，图表有替代数据 |
+| 渠道列表 → 筛选 → 限流 → 清空条件 | 条件数、键盘选项、无结果、恢复完整列表 |
+| 渠道详情 → Esc / 完成 | 长模型名、上游余额、回焦与背景滚动 |
+| 表单与反馈 → 清空名称 → 保存 → 修正 | 字段错误关联、校验、输入保留、按钮状态 |
+| 颜色与排版 → 切主题 → 组件目录 | 色板和样式同源，搜索能区分已实现与规划 |
+
+在 `frontend` 运行 `pnpm exec vitest run src/components/passion`、`pnpm exec vue-tsc --noEmit -p passion-preview/tsconfig.json`、`pnpm typecheck`。根目录运行 `node docs/design/tools/check.mjs` 验证注册、样式生成、颜色、链接和组件契约。浏览器和真机验收须另行核对，尤其关注 iOS 软键盘、旧 WebView 的 dialog 与 Popover 支持、读屏、跨主题浮层及业务权限。
+
+可复用的浏览器脚本为 `frontend/passion-preview/check.py`。使用本机已有 Python Playwright 与 Chrome，不自动安装依赖。先构建预览，再从根目录运行以下命令。`--chrome` 和 `--html` 可指定已安装浏览器与预览文件，缺少运行环境时记录未执行。
+
+```bash
+python3 frontend/passion-preview/check.py --screenshots /tmp/passion-ui-validation
+```
+
+检查 320、390、768、1024、1440px 下的浅深主题、图表像素、筛选、表单、弹窗焦点循环、目录展开及中文用途搜索。触摸使用浏览器仿真，不能代替真机。脚本只打开本地预览，并检查没有外部 HTTP 请求。[本版验收记录](verification.md) 说明实际执行范围。

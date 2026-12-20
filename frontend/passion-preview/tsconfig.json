@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["./*.ts", "./*.vue", "../src/components/passion/__tests__/*.ts"],
+  "exclude": []
+}
