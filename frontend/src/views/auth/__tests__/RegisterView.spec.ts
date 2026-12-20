@@ -206,7 +206,9 @@ describe('RegisterView invitation layout', () => {
     await flushPromises()
 
     expect(showErrorMock).toHaveBeenCalledWith(error)
-    expect(wrapper.get('#confirmPassword').classes()).toContain('input-error')
+    expect(wrapper.get('#confirmPassword').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('#confirmPassword').attributes('aria-describedby')).toBe('confirmPassword-message')
+    expect(wrapper.get('#confirmPassword-message').attributes('role')).toBe('alert')
     expect(registerMock).not.toHaveBeenCalled()
     expect(verifyActionMock).not.toHaveBeenCalled()
     expect(pushMock).not.toHaveBeenCalled()
@@ -216,7 +218,8 @@ describe('RegisterView invitation layout', () => {
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
-    expect(wrapper.get('#confirmPassword').classes()).not.toContain('input-error')
+    expect(wrapper.get('#confirmPassword').attributes('aria-invalid')).toBe('false')
+    expect(wrapper.find('#confirmPassword-message').exists()).toBe(false)
     expect(verifyActionMock).toHaveBeenCalledOnce()
     expect(registerMock).toHaveBeenCalledWith({
       email: 'user@example.com',
@@ -514,7 +517,8 @@ describe('RegisterView invitation layout', () => {
     expect(registerMock).not.toHaveBeenCalled()
     // 校验失败通过 validationToastMessage watcher 弹 toast
     expect(showErrorMock).toHaveBeenCalledWith('auth.emailSuffixNotAllowedWithAllowed')
-    expect(wrapper.get('#email').classes()).toContain('input-error')
+    expect(wrapper.get('#email').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('#email-message').text()).toContain('auth.emailSuffixNotAllowed')
   })
 
   it('still submits whitelisted email domains when the domain quota switch is disabled', async () => {
@@ -556,7 +560,8 @@ describe('RegisterView invitation layout', () => {
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
-    expect(wrapper.get('#email').classes()).toContain('input-error')
+    expect(wrapper.get('#email').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('#email-message').text()).toBe('auth.qqEmailNumericRequired')
     expect(showErrorMock).toHaveBeenCalledWith('auth.qqEmailNumericRequired')
     expect(pushMock).not.toHaveBeenCalled()
     expect(registerMock).not.toHaveBeenCalled()

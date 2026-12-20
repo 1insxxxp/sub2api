@@ -104,6 +104,21 @@ describe('LoginView registration entry', () => {
     expect(wrapper.text()).toContain('auth.signUp')
   })
 
+  it('reveals only the current password and preserves autofill and reset access', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, password_reset_enabled: true })
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(wrapper.get('#email').attributes('autocomplete')).toBe('email')
+    const password = wrapper.get('#password')
+    expect(password.attributes('autocomplete')).toBe('current-password')
+    const toggle = wrapper.get('button[aria-controls="password"]')
+    expect(toggle.attributes('type')).toBe('button')
+    await toggle.trigger('click')
+    expect(password.attributes('type')).toBe('text')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('a[to="/forgot-password"]').exists()).toBe(true)
+  })
+
   it('hides the registration entry when registration is disabled', async () => {
     getPublicSettingsMock.mockResolvedValueOnce({
       ...publicSettings,

@@ -1,0 +1,180 @@
+"""Exercise the anonymous entry points using local-only fixtures and no auth submissions."""
+
+import argparse
+import json
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def intercept(route, port, settings):
+    request = route.request
+    url = urlsplit(request.url)
+    if url.hostname != '127.0.0.1' or url.port != port or request.method != 'GET':
+        return route.abort()
+    if request.resource_type == 'document':
+        response = route.fetch(max_redirects=0)
+        # Vite injects public settings before the application can issue a browser request.
+        html = response.text().replace('</head>', f'<script>window.__APP_CONFIG__={json.dumps(settings)}</script></head>')
+        return route.fulfill(response=response, body=html)
+    if url.path.startswith('/api/'):
+        data = settings if url.path == '/api/v1/settings/public' else {}
+        return route.fulfill(json={'code': 0, 'data': data})
+    return route.continue_()
+
+
+def check(browser, args, width, mode):
+    settings = dict(site_name='Passion API', api_base_url='https://api.example.invalid',
+                    registration_enabled=True, affiliate_enabled=True, password_reset_enabled=True,
+                    registration_qq_numeric_only=True, registration_email_suffix_whitelist=['@qq.com'],
+                    login_agreement_enabled=True, login_agreement_mode='modal',
+                    login_agreement_documents=[{'id': 'terms', 'title': '用户协议'}, {'id': 'privacy', 'title': '隐私政策'}])
+    context = browser.new_context(viewport={'width': width, 'height': 850 if width < 760 else 960},
+                                  has_touch=width < 1024, locale='zh-CN', color_scheme=mode,
+                                  reduced_motion='reduce' if mode == 'dark' else 'no-preference', service_workers='block')
+    context.route('**/*', lambda route: intercept(route, args.port, settings))
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.set_default_timeout(6000)
+    for path in ('home', 'login', 'register'):
+        page.goto(f'http://127.0.0.1:{args.port}/{path}')
+        root = page.locator('.public-home' if path == 'home' else '.auth-shell')
+        expect(root).to_have_attribute('data-theme', mode, timeout=15000)
+        expect(page.locator('h1')).to_contain_text('Passion API')
+        page.wait_for_function("document.querySelector('.passion-ui img')?.naturalWidth > 0")
+        if path == 'home':
+            expect(page.locator('#preview')).to_be_visible()
+            expect(page.locator('.address code')).to_have_text('https://api.example.invalid/v1')
+            page.wait_for_function('''() => {
+              const c = document.querySelector('.landscape canvas');
+              return c && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0)
+            }''')
+            assert page.locator('#preview').bounding_box()['y'] < page.viewport_size['height']
+            if width < 1024:
+                trigger = page.locator('.nav-trigger')
+                trigger.tap()
+                expect(page.locator('#home-links')).to_be_visible()
+                page.keyboard.press('Escape')
+                expect(trigger).to_be_focused()
+                expect(page.locator('#home-links')).to_be_hidden()
+                trigger.tap()
+            page.locator('.support').click()
+            expect(page.get_by_role('dialog')).to_be_visible()
+            page.wait_for_function("document.querySelector('dialog img')?.naturalWidth > 0")
+            page.keyboard.press('Escape')
+            expect(page.get_by_role('dialog')).not_to_be_visible()
+            if width < 1024:
+                page.keyboard.press('Escape')
+                expect(page.locator('#home-links')).to_be_hidden()
+            page.locator('h1').click()
+        elif path == 'login':
+            dialog = page.get_by_role('dialog')
+            expect(dialog).to_be_visible()
+            expect(page.locator('#email')).to_be_disabled()
+            expect(dialog.get_by_role('link')).to_have_count(2)
+            if args.screenshots:
+                page.screenshot(path=args.screenshots / f'terms-{width}-{mode}.png', animations='disabled')
+            dialog.get_by_role('button').first.click()
+            expect(page.locator('#email')).to_be_disabled()
+            page.locator('.notice button').click()
+            expect(dialog).to_be_visible()
+            dialog.get_by_role('button').last.click()
+            expect(dialog).not_to_be_visible()
+        if path != 'home':
+            expect(page.locator('#email')).to_be_enabled()
+            expect(page.locator('#password')).to_have_attribute('type', 'password')
+            page.locator('button[aria-controls="password"]').click()
+            expect(page.locator('#password')).to_have_attribute('type', 'text')
+            if path == 'register':
+                expect(page.locator('#confirmPassword')).to_have_attribute('type', 'password')
+                expect(page.locator('#affiliate_code')).to_be_visible()
+            page.locator('button[aria-controls="password"]').click()
+            page.locator('h1').click()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, mode, path)
+        if args.screenshots:
+            page.screenshot(path=args.screenshots / f'{path}-{width}-{mode}.png', animations='disabled', full_page=True)
+        if path == 'home':
+            page.locator('#preview .p-segment label').last.click()
+            expect(page.locator('#preview strong')).to_contain_text('$')
+            page.locator('#examples .p-segment label').last.click()
+            expect(page.locator('pre')).to_contain_text('from openai import OpenAI')
+        else:
+            page.locator('#email').fill('fixture@example.invalid')
+        theme_toggle = page.locator('.public-preferences button').last
+        theme_toggle.click()
+        expect(root).to_have_attribute('data-theme', 'dark' if mode == 'light' else 'light')
+        theme_toggle.click()
+        expect(root).to_have_attribute('data-theme', mode)
+        page.locator('.public-preferences button').first.click()
+        expect(page.locator('html')).to_have_attribute('lang', 'en')
+        if path != 'home':
+            expect(page.locator('#email')).to_have_value('fixture@example.invalid')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, mode, path, 'en')
+        page.locator('.public-preferences button').first.click()
+        expect(page.locator('html')).to_have_attribute('lang', 'zh')
+    assert not errors, errors
+    context.close()
+    print(f'home login register {width} {mode} passed', flush=True)
+
+
+def check_options(browser, args, palette, mode):
+    settings = dict(site_name='PassionAPI' * 7, api_base_url='https://api.example.invalid',
+                    registration_enabled=True, invitation_code_enabled=True, promo_code_enabled=True,
+                    github_oauth_enabled=True, google_oauth_enabled=True, linuxdo_oauth_enabled=True,
+                    dingtalk_oauth_enabled=True, oidc_oauth_enabled=True, oidc_oauth_provider_name='Enterprise identity',
+                    passkey_enabled=True, password_reset_enabled=True,
+                    login_agreement_enabled=True, login_agreement_mode='checkbox',
+                    login_agreement_documents=[{'id': 'terms', 'title': '服务协议与个人信息保护政策'}])
+    context = browser.new_context(viewport={'width': 320, 'height': 568}, has_touch=True,
+                                  locale='zh-CN', color_scheme=mode, reduced_motion='reduce', service_workers='block')
+    context.add_init_script(f"localStorage.setItem('passion-ui.appearance.v1', '{json.dumps({'palette': palette, 'mode': mode})}')")
+    context.add_init_script("localStorage.removeItem('sub2api_login_agreement_consent')")
+    context.route('**/*', lambda route: intercept(route, args.port, settings))
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    for path in ('home', 'login', 'register', 'forgot-password'):
+        page.goto(f'http://127.0.0.1:{args.port}/{path}')
+        root = page.locator('.public-home' if path == 'home' else '.auth-shell')
+        expect(root).to_have_attribute('data-palette', palette, timeout=15000)
+        expect(root).to_have_attribute('data-theme', mode)
+        if path in ('login', 'register'):
+            expect(page.locator('.entry-providers')).to_be_visible()
+            expect(page.locator('input[type="checkbox"]')).to_be_visible()
+            expect(page.locator('#email')).to_be_disabled()
+            page.locator('input[type="checkbox"]').check()
+            expect(page.locator('#email')).to_be_enabled()
+            if path == 'register':
+                expect(page.locator('#invitation_code')).to_be_visible()
+                expect(page.locator('#promo_code')).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (palette, mode, path)
+        if args.screenshots:
+            page.screenshot(path=args.screenshots / f'options-{path}-{palette}-{mode}.png', animations='disabled', full_page=True)
+    assert not errors, errors
+    context.close()
+    print(f'optional fields and long brand {palette} {mode} passed', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--port', type=int, default=3000)
+    parser.add_argument('--screenshots', type=Path)
+    parser.add_argument('--chrome', default='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    args = parser.parse_args()
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=args.chrome)
+        for width in (1440, 390, 320, 768, 1024, 1280):
+            for mode in ('light', 'dark'):
+                check(browser, args, width, mode)
+        for palette in ('blue', 'teal', 'coral', 'graphite'):
+            for mode in ('light', 'dark'):
+                check_options(browser, args, palette, mode)
+        browser.close()
+
+
+if __name__ == '__main__':
+    main()
