@@ -312,15 +312,17 @@ func TestForwardSystemOneAccountLevelFailuresFailOver(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		status    int
+		body      string
 		wantError int
 	}{
-		{name: "payment required", status: http.StatusPaymentRequired, wantError: 1},
-		{name: "forbidden", status: http.StatusForbidden, wantError: 1},
+		{name: "payment required", status: http.StatusPaymentRequired, body: `{"detail":"account problem"}`, wantError: 1},
+		{name: "unscoped forbidden", status: http.StatusForbidden, body: `{"detail":"account problem"}`, wantError: 0},
+		{name: "suspended account", status: http.StatusForbidden, body: `{"error":{"message":"account suspended"}}`, wantError: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			account := &Account{ID: 22, Platform: PlatformTypeSafe, Type: AccountTypeAPIKey, Credentials: map[string]any{"base_url": "http://typesafe.test", "api_key": "ts-secret"}}
 			repo := &systemOnePolicyAccountRepo{account: account}
-			svc := newSystemOneTestService(newSystemOneStatusUpstream(tc.status, `{"detail":"account problem"}`))
+			svc := newSystemOneTestService(newSystemOneStatusUpstream(tc.status, tc.body))
 			svc.rateLimitService = NewRateLimitService(repo, nil, &config.Config{}, nil, nil)
 			c := newSystemOneTestContext()
 
