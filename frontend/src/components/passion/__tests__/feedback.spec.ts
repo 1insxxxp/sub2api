@@ -10,6 +10,13 @@ const notification: ToastMessage = { id: 'one', message: 'Saved', dismissLabel: 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
 describe('Passion UI feedback', () => {
+  it('forwards focus options to the search input', () => {
+    const search = mount(PSearchInput, { props: { modelValue: '', clearLabel: 'Reset' } })
+    const focus = vi.spyOn(search.get('input').element, 'focus')
+    search.vm.focus({ preventScroll: true })
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    search.unmount()
+  })
   it('keeps every scene decorative unless named and avoids duplicate SVG ids', async () => {
     for (const scene of ['empty', 'search', 'offline', 'complete', 'locked', 'missing', 'workspace'] as const) {
       const art = mount(PIllustration, { props: { scene } })

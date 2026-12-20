@@ -15,7 +15,7 @@ const root = ref<HTMLFieldSetElement>()
 function select(palette: ThemePalette) {
   if (!props.disabled && palette !== value.value) value.value = palette
 }
-defineExpose({ focus(options?: FocusOptions) {
+defineExpose({ focus(options?: Parameters<HTMLInputElement['focus']>[0]) {
   const input = root.value?.querySelector<HTMLInputElement>('input:checked:not(:disabled)')
     ?? root.value?.querySelector<HTMLInputElement>('input:not(:disabled)')
   input?.focus(options)

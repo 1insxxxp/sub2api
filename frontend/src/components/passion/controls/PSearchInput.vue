@@ -21,7 +21,7 @@ const messageId = computed(() => props.error || props.help ? `${props.id || uid}
 const editable = computed(() => !props.disabled && !props.readonly)
 let composing = false
 let pending: string | undefined
-function focus(options?: FocusOptions) { input.value?.focus(options) }
+function focus(options?: Parameters<HTMLInputElement['focus']>[0]) { input.value?.focus(options) }
 defineExpose({ focus, select: () => input.value?.select() })
 
 function commit(value: string, clear = false) {

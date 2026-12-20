@@ -111,13 +111,15 @@ describe('Passion UI appearance', () => {
     const wrapper = mount(defineComponent({
       components: { PThemePicker: ui.PThemePicker }, setup() {
         const second = ref<InstanceType<typeof ui.PThemePicker>>()
-        return { options, second, focusSecond: () => second.value?.focus() }
+        return { options, second, focusSecond: () => second.value?.focus({ preventScroll: true }) }
       },
       template: '<PThemePicker model-value="blue" label="主题色" :options="options" /><PThemePicker ref="second" model-value="teal" label="主题色" :options="options" />'
     }), { attachTo: document.body })
     const [first, second] = wrapper.findAllComponents(ui.PThemePicker)
     expect(first.get('input').attributes('name')).not.toBe(second.get('input').attributes('name'))
+    const focus = vi.spyOn(second.findAll('input')[1].element as HTMLInputElement, 'focus')
     wrapper.vm.focusSecond()
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
     expect(document.activeElement).toBe(second.findAll('input')[1].element)
     expect(second.emitted('update:modelValue')).toBeUndefined()
     wrapper.unmount()
