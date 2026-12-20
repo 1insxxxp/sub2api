@@ -346,7 +346,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/DashboardView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "user-dashboard"
     },
     {
       "id": "main:/email-verify",
@@ -594,6 +595,23 @@
     }
   ],
   "units": [
+    {
+      "id": "user-dashboard",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/DashboardView.vue", "styleGuard": true, "publicComponents": ["PErrorState", "PSkeleton"] },
+        { "path": "frontend/src/components/user/dashboard/UserDashboardStats.vue", "styleGuard": true, "publicComponents": ["PStat", "PProgress"] },
+        { "path": "frontend/src/components/user/dashboard/UserDashboardCharts.vue", "styleGuard": true, "publicComponents": ["PChartFrame", "PIconButton", "PSegmentedControl", "PTable"] },
+        { "path": "frontend/src/components/user/dashboard/UserDashboardActivityHeatmap.vue", "styleGuard": true, "publicComponents": ["PErrorState", "PSegmentedControl", "PSkeleton"] },
+        { "path": "frontend/src/components/user/dashboard/UserDashboardRecentUsage.vue", "styleGuard": true, "publicComponents": ["PEmptyState", "PErrorState", "PSkeleton"] },
+        { "path": "frontend/src/components/user/dashboard/UserDashboardQuickActions.vue", "styleGuard": true, "publicComponents": ["PIcon"] },
+        { "path": "frontend/src/components/charts/TokenUsageTrend.vue", "styleGuard": true, "publicComponents": ["PChartFrame", "PTable"] }
+      ],
+      "regions": ["余额、实际及标准消费、请求与 Token 读数", "平台用量与三档配额", "趋势、全量模型明细、日历、最近记录与快捷入口"],
+      "compatibility": ["保留原统计接口、初始年度范围、近七天最近五条记录和上海时区", "缓存命中分母仍包含输入、缓存写入和缓存读取，四位消费精度不变", "共用趋势组件仅在 detailed 模式使用新外观，其他调用沿用原行为", "复杂日期选择器继续兼容，默认展开平台配额"],
+      "remaining": ["真实 iOS、Android、读屏与软键盘验收", "日期选择器内部迁移到完整公共契约"],
+      "evidence": ["frontend/src/views/user/__tests__/DashboardLoading.spec.ts", "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts", "frontend/src/components/user/dashboard/__tests__/UserDashboardActivityHeatmap.spec.ts", "frontend/src/components/user/dashboard/__tests__/UserDashboardCharts.spec.ts", "frontend/src/components/charts/__tests__/TokenUsageTrend.spec.ts", "frontend/passion-preview/check_dashboard.py"]
+    },
     {
       "id": "user-shell",
       "status": "review",

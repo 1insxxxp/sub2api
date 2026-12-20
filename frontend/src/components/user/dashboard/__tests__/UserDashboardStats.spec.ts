@@ -82,6 +82,16 @@ function cardPlatforms(w: VueWrapper): string[] {
 }
 
 describe('UserDashboardStats 按平台拆分', () => {
+  it('retains the actual and standard costs and caps over-quota progress at 100%', () => {
+    const w = mountStats(makeStats({ today_actual_cost: 1.2345, today_cost: 2.3456 }), [
+      quota({ platform: 'openai', daily_limit_usd: 10, daily_usage_usd: 12 }),
+    ])
+    expect(w.get('.dashboard-stat-grid').text()).toContain('$1.2345')
+    expect(w.get('.dashboard-stat-grid').text()).toContain('$2.3456')
+    expect(w.get('progress').attributes('value')).toBe('100')
+    expect(w.get('progress').attributes('data-tone')).toBe('danger')
+    expect(w.text()).toContain('$12.00 / $10.00')
+  })
   it('只有用量的平台才产生卡片；三档全空的限额记录不产生卡片', () => {
     const w = mountStats(
       makeStats({ total_actual_cost: 0.03, today_actual_cost: 0.03, by_platform: [usage('grok', 0.03)] }),

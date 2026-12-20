@@ -57,7 +57,7 @@ describe('UserDashboardActivityHeatmap', () => {
     await region.trigger('mouseleave', { relatedTarget: wrapper.get('.activity-heatmap-link').element })
     expect(wrapper.find('.activity-heatmap-popover').exists()).toBe(true)
 
-    await region.trigger('mouseleave', { relatedTarget: wrapper.get('.activity-heatmap-metric').element })
+    await region.trigger('mouseleave', { relatedTarget: wrapper.get('.p-segment input').element })
     expect(wrapper.find('.activity-heatmap-popover').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -115,8 +115,8 @@ describe('UserDashboardActivityHeatmap', () => {
     expect(cells[0].classes()).toContain('activity-heatmap-level-4')
     expect(cells[1].classes()).toContain('activity-heatmap-level-0')
 
-    await wrapper.findAll('.activity-heatmap-metric')[1].trigger('click')
-    expect(wrapper.findAll('.activity-heatmap-metric')[1].attributes('aria-pressed')).toBe('true')
+    await wrapper.findAll('.p-segment input')[1].setValue()
+    expect((wrapper.findAll('.p-segment input')[1].element as HTMLInputElement).checked).toBe(true)
     expect(wrapper.find('.activity-heatmap-cell').classes()).toContain('activity-heatmap-level-4')
   })
 
@@ -183,7 +183,7 @@ describe('UserDashboardActivityHeatmap', () => {
     })
 
     expect(wrapper.find('.activity-heatmap-track').exists()).toBe(true)
-    expect(wrapper.text()).not.toContain('dashboard.activityHeatmap.title')
+    expect(wrapper.text()).toContain('dashboard.activityHeatmap.title')
 
     await wrapper.find('.activity-heatmap-cell[aria-label^="2026-09-23"]').trigger('focus')
     expect(wrapper.find('.activity-heatmap-popover').classes()).toContain('activity-heatmap-popover-above-start')
@@ -210,5 +210,17 @@ describe('UserDashboardActivityHeatmap', () => {
     })
 
     expect(wrapper.findAll('.activity-heatmap-month')).toHaveLength(12)
+  })
+
+  it('offers a single calendar tab stop and touch-accessible exact daily details', async () => {
+    const wrapper = mountPopover()
+    expect(wrapper.findAll('.activity-heatmap-cell[tabindex="0"]')).toHaveLength(1)
+    expect(wrapper.get('.activity-heatmap-cell[tabindex="0"]').attributes('data-date')).toBe('2026-09-21')
+    await wrapper.get('input[type="date"]').setValue('2026-09-20')
+    expect(wrapper.get('.activity-daily').text()).toContain('0.0200')
+    expect(wrapper.get('.activity-heatmap-cell[tabindex="0"]').attributes('data-date')).toBe('2026-09-20')
+    await wrapper.setProps({ endDate: '2026-09-23' })
+    expect(wrapper.get('input[type="date"]').element).toHaveProperty('value', '2026-09-23')
+    wrapper.unmount()
   })
 })

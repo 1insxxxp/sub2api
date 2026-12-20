@@ -28,7 +28,7 @@
 | PErrorState | 安全说明、requestId、受控重试、三种插画 | 接口错误分类、幂等、播报和真实恢复需由业务接入时验收。 |
 | PIllustration | 六种状态图、一幅工作区品牌图、三种尺寸、主题和减少动态 | 真实产品图、摄影和位图素材另行管理。 |
 | PInlineAlert | tone/title/urgent、正文和actions、受控dismiss | 调用方决定关闭后焦点、状态保留和错误文案。 |
-| PProgress | 原生progress，tone、max、valueText，null或undefined不可测，越界回退 | 轨道外观依赖浏览器，任务进度数值及文字由父层提供。 |
+| PProgress | 原生progress，tone、max、valueText，null或undefined不可测，越界回退 | 轨道与填充使用语义变量，覆盖 WebKit 与 Firefox 的原生部件。任务进度数值及文字由父层提供，真实辅助技术与其他浏览器待验收。 |
 | PSpinner | 可选播报、四种尺寸、隐藏时暂停 | 业务区域仍需提供加载文字及busy状态，多个加载器只播报一次。 |
 | PSkeleton | line/rect/circle、行数、尺寸、可选动效 | 骨架须按目标布局组合，真实页面内容替换后的位移待接入时实测。 |
 | PToast | 寿命、暂停、焦点恢复、可选动作，配套useToastQueue | 宿主渲染前三条并负责位置和避让。尚未接入应用的全局队列或模态层。 |

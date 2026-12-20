@@ -1,6 +1,13 @@
 export default {
   dashboard: {
     title: '仪表盘',
+    unavailable: '当前数据暂时无法加载',
+    trendDetails: '趋势明细',
+    cacheWrite: '缓存写入',
+    cacheRead: '缓存读取',
+    hitRate: '缓存命中率',
+    date: '日期',
+    otherModels: '其余模型',
     welcomeMessage: '欢迎回来！这是您账户的概览。',
     balance: '余额',
     apiKeys: 'API 密钥',

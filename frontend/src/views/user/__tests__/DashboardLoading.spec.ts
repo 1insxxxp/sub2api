@@ -22,6 +22,12 @@ vi.mock('@/api/usage', () => ({
 vi.mock('@/api/user', () => ({ getMyPlatformQuotas: vi.fn().mockResolvedValue({ platform_quotas: [] }) }))
 
 import DashboardView from '../DashboardView.vue'
+import { usageAPI } from '@/api/usage'
+
+vi.mock('vue-i18n', async (original) => ({
+  ...await original<typeof import('vue-i18n')>(),
+  useI18n: () => ({ t: (key: string) => key }),
+}))
 
 enableAutoUnmount(afterEach)
 
@@ -30,6 +36,33 @@ describe('user dashboard loading', () => {
     refreshUser.mockReset().mockResolvedValue({})
     getDashboardStats.mockReset().mockResolvedValue({ total_requests: 1 })
     getDashboardRecent.mockReset().mockResolvedValue({ items: [] })
+  })
+
+  it('allows a failed chart request to be retried without refreshing the account', async () => {
+    vi.mocked(usageAPI.getDashboardTrend).mockRejectedValueOnce(new Error('offline'))
+    const wrapper = shallowMount(DashboardView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } } })
+    await flushPromises()
+    const charts = wrapper.getComponent({ name: 'UserDashboardCharts' })
+    expect(charts.props('error')).toBe(true)
+    charts.vm.$emit('retry')
+    await flushPromises()
+    expect(charts.props('error')).toBe(false)
+    expect(refreshUser).toHaveBeenCalledOnce()
+    expect(getDashboardRecent).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the newest trend when a previous range resolves late', async () => {
+    let finish!: (data: Awaited<ReturnType<typeof usageAPI.getDashboardTrend>>) => void
+    vi.mocked(usageAPI.getDashboardTrend).mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = shallowMount(DashboardView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } } })
+    const charts = wrapper.getComponent({ name: 'UserDashboardCharts' })
+    charts.vm.$emit('update:granularity', 'hour')
+    charts.vm.$emit('granularityChange')
+    await flushPromises()
+    expect(usageAPI.getDashboardTrend).toHaveBeenLastCalledWith(expect.objectContaining({ granularity: 'hour' }))
+    finish({ trend: [{ date: '2000-01-01' }] } as Awaited<ReturnType<typeof usageAPI.getDashboardTrend>>)
+    await flushPromises()
+    expect(charts.props('trend')).toEqual([])
   })
 
   it('starts profile and statistics requests together and loads only five recent records', async () => {
