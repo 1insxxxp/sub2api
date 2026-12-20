@@ -112,15 +112,17 @@ describe('Day sky lifecycle', () => {
     expect(state.frames.size).toBe(0)
   })
 
-  it('limits submissions to 30fps and preserves fractional frame time', () => {
+  it.each([60, 90, 120, 144])('keeps an even 30fps cadence at %dHz despite timestamp rounding', hz => {
     render()
-    for (let index = 0; index <= 60; index++) {
+    const draws: number[] = []
+    for (let index = 0; index <= hz; index++) {
       const [id, callback] = [...state.frames.entries()][0]
       state.frames.delete(id)
-      callback(1000 + index * 1000 / 60)
+      const before = state.render.mock.calls.length
+      callback(Math.round(index * 10000 / hz) / 10)
+      if (state.render.mock.calls.length > before) draws.push(index)
     }
-    expect(state.render.mock.calls.length).toBeGreaterThanOrEqual(30)
-    expect(state.render.mock.calls.length).toBeLessThanOrEqual(31)
+    expect(draws).toEqual(Array.from({ length: 30 }, (_, i) => Math.ceil((i + 1) * hz / 30)))
   })
 
   it('disposes the renderer, noise texture, geometry, material and resize observer', () => {

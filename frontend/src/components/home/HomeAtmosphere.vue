@@ -53,7 +53,7 @@ useIntersectionObserver(host, ([entry]) => { inView.value = entry?.isIntersectin
 .distant { top: -5%; right: 17%; width: max(300px, 46%); opacity: .58; }
 .near { top: 19%; right: -9%; width: max(620px, 85%); }
 .day:has(.day-sky-canvas.is-ready) .cloud { opacity: 0; transition: opacity 720ms ease; }
-.flock { --flock-opacity: .82; position: absolute; z-index: 1; top: 24%; left: 70%; width: 112px; height: 54px; color: #2f516d; opacity: var(--flock-opacity); animation: flight 58s linear -12s infinite; will-change: transform; }
+.flock { --flock-opacity: .82; position: absolute; z-index: 1; top: 24%; left: 70%; width: 112px; height: 54px; color: #2f516d; opacity: var(--flock-opacity); animation: flight 58s linear -12s infinite, updraft 29s ease-in-out -12s infinite; will-change: transform; }
 .flock span { --bird-size: 23px; --wing-period: 2.7s; --wing-delay: -.42s; position: absolute; top: 0; left: 77px; width: var(--bird-size); height: 8px; animation: glide calc(3 * var(--wing-period)) ease-in-out calc(4 * var(--wing-delay)) infinite; }
 .flock span:nth-child(2) { --bird-size: 17px; --wing-period: 2.5s; --wing-delay: -.82s; top: 15px; left: 51px; }
 .flock span:nth-child(3) { --bird-size: 13px; --wing-period: 3.1s; --wing-delay: -.13s; top: 25px; left: 29px; }
@@ -82,13 +82,14 @@ useIntersectionObserver(host, ([entry]) => { inView.value = entry?.isIntersectin
   70% { transform: translate(3px, 4px) rotate(-6deg); }
 }
 @keyframes flight {
-  0% { opacity: 0; transform: translate(36vw, 16px) rotate(-4deg); }
-  10% { opacity: var(--flock-opacity); }
-  28% { transform: translate(1vw, -20px) rotate(3deg); }
-  55% { transform: translate(-35vw, 8px) rotate(-2deg); }
-  80% { transform: translate(-68vw, -25px) rotate(2deg); }
-  90% { opacity: var(--flock-opacity); }
-  100% { opacity: 0; transform: translate(-100vw, -18px) rotate(-3deg); }
+  0% { opacity: 0; translate: 36vw; }
+  10%, 90% { opacity: var(--flock-opacity); }
+  100% { opacity: 0; translate: -100vw; }
+}
+@keyframes updraft {
+  0%, 100% { transform: translateY(12px) rotate(-3deg); }
+  45% { transform: translateY(-20px) rotate(3deg); }
+  68% { transform: translateY(-12px) rotate(.5deg); }
 }
 @media (max-width: 759px) {
   .day::after { background: linear-gradient(180deg, rgb(239 249 255 / 42%), rgb(230 244 255 / 72%) 46%, transparent 86%); }
@@ -99,7 +100,7 @@ useIntersectionObserver(host, ([entry]) => { inView.value = entry?.isIntersectin
 }
 @media (prefers-reduced-motion: reduce) {
   .day:has(.day-sky-canvas.is-ready) .cloud { transition: none; }
-  .flock, .flock span::before, .flock span::after { animation: none; }
+  .flock, .flock span, .flock span::before, .flock span::after { animation: none; }
   .flock span::before { transform: rotate(19deg); }
   .flock span::after { transform: rotate(-19deg); }
   .atmosphere-enter-active, .atmosphere-leave-active { transition: none; }
