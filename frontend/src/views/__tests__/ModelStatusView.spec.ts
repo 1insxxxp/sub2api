@@ -59,12 +59,12 @@ function report(): ModelStatusResponse {
 }
 
 const wrappers: VueWrapper[] = []
-function render() {
-  const wrapper = mount(ModelStatusView, { global: { stubs: {
+function render(standalone = false) {
+  const wrapper = mount(ModelStatusView, { props: { standalone }, global: { stubs: {
     AppLayout: { template: '<div data-testid="app-layout"><slot /></div>' },
     PlazaNavBar: { template: '<nav data-testid="public-nav" />' },
     PlatformIcon: true,
-    Select: {
+    PSelect: {
       props: ['modelValue', 'options'],
       emits: ['update:modelValue'],
       template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option></select>',
@@ -244,13 +244,34 @@ describe('ModelStatusView', () => {
     expect(wrapper.find('.bucket-hint-active').exists()).toBe(false)
   })
 
-  it('keeps the full refresh label on mobile and does not render a model search field', async () => {
+  it('keeps the search and refresh controls available on mobile', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
     const wrapper = render()
     await flushPromises()
 
     expect(wrapper.get('[data-testid="refresh-countdown"]').text()).toContain('modelStatus.autoRefreshIn')
     expect(wrapper.find('[data-testid="model-search"]').exists()).toBe(true)
+  })
+
+  it('shares the themed toolbar with the standalone site and keeps the main link outside it', async () => {
+    const wrapper = render(true)
+    await flushPromises()
+    expect(wrapper.get('.status-content').classes()).toContain('passion-ui')
+    expect(wrapper.find('[data-testid="public-nav"]').exists()).toBe(false)
+    expect(wrapper.get('.status-home-link').attributes('href')).toBe('https://api.passionapi.com/')
+    expect(wrapper.find('.status-filters .status-home-link').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="refresh"]').classes()).toContain('p-icon-button')
+    expect(wrapper.get('[data-testid="refresh-countdown"]').attributes('aria-live')).not.toBe('polite')
+    await wrapper.get('[data-testid="model-search"]').setValue('non-existent')
+    await flushPromises()
+    expect(wrapper.get('.p-empty').text()).toContain('modelStatus.noSearchMatches')
+    await wrapper.get('.p-query-clear').trigger('click')
+    expect(wrapper.findAll('.model-row')).toHaveLength(3)
+    await wrapper.get('[data-testid="status-bucket"]').trigger('click')
+    await nextTick()
+    const popover = document.body.querySelector('[data-testid="bucket-popover"]')
+    expect(popover?.classList.contains('passion-ui')).toBe(true)
+    expect(popover?.getAttribute('data-theme')).toBe(wrapper.get('.status-content').attributes('data-theme'))
   })
 
   it('restores and persists the selected public group', async () => {

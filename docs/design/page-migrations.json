@@ -464,7 +464,8 @@
       "mode": "main",
       "component": "frontend/src/views/ModelStatusView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "model-status"
     },
     {
       "id": "main:/monitor",
@@ -620,10 +621,52 @@
       "mode": "standalone-status",
       "component": "frontend/src/views/ModelStatusView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "model-status"
     }
   ],
   "units": [
+    {
+      "id": "model-status",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/ModelStatusView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton",
+            "PInlineAlert",
+            "PSearchInput",
+            "PSelect",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/components/modelPlaza/PlazaNavBar.vue",
+          "styleGuard": true
+        }
+      ],
+      "regions": [
+        "访客、登录工作台与独立站，共用模型状态、分组和 48 格信号图",
+        "手机固定工具栏、回到顶部和当前分组、无结果、刷新失败重试与气泡"
+      ],
+      "compatibility": [
+        "桌面使用 PSelect，移动端保留支持底部面板的 Select。保留自定义分组、抓图模式、旧快照与 30 分钟成功率语义",
+        "访客导航由模型状态与模型广场共享。独立站不显示访客导航，入口跟随标题"
+      ],
+      "remaining": [
+        "手机分组面板内部仍使用兼容组件，待真机与读屏验收"
+      ],
+      "evidence": [
+        "frontend/src/views/__tests__/ModelStatusView.spec.ts",
+        "frontend/src/views/__tests__/modelStatusSearch.spec.ts",
+        "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
+        "frontend/passion-preview/check_model_status.py"
+      ]
+    },
     {
       "id": "affiliate-records",
       "status": "review",
