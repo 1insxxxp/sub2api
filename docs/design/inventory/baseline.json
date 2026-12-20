@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
-  "snapshotDate": "2026-12-20",
-  "sourceCommit": "0b30c729ffa583556b6141b70c95917e9e0da5cc",
-  "frontendSourceTree": "98b46f0534093615d3d626dcf7940342f38fb93c",
+  "snapshotDate": "2026-12-21",
+  "sourceCommit": "a08803e239afac581fb1f267783292b554b469e6",
+  "frontendSourceTree": "8cd5a4e7ae1df6706419ad8c5dc55c750bd7ba12",
   "routerSha256": "ea900f19d5b649994c6facc89ee3cd84cf6ad638b100de89c2121a274a27a7f0",
   "status": "library-preview",
   "counts": {
@@ -16,6 +16,6 @@
     "previewComponents": 32,
     "plannedPublicComponents": 26
   },
-  "sourceInventorySha256": "9e63fed6b230af6fe723f3157f8b70214e3efe3233e63c7e0368fe02540aaf21",
+  "sourceInventorySha256": "aa2ead254e972da6881c8be45fe1380fb6d5409e051a9db927e4ede705e58e1f",
   "routeInventorySha256": "a4a282fa151647f49ce30e498fc57c39af167a5571a1e9b372173fb64420e8c1"
 }
