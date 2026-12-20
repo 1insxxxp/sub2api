@@ -23,6 +23,13 @@ vi.mock('@/stores', () => ({
 }))
 
 describe('AuthLayout', () => {
+  it('accepts one purpose heading and introduction for recovery pages', () => {
+    const wrapper = mount(AuthLayout, { global, props: { title: 'Reset password', description: 'Use your registered email.' } })
+    expect(wrapper.findAll('h1')).toHaveLength(1)
+    expect(wrapper.get('h1').text()).toBe('Reset password')
+    expect(wrapper.text()).toContain('Use your registered email.')
+    wrapper.unmount()
+  })
   it.each(['login', 'register'] as const)('has one branded heading for %s and a home link', appearance => {
     const wrapper = mount(AuthLayout, { global, props: { appearance } })
     expect(wrapper.get('h1').text()).toBe(`home.entry.${appearance} PassionAPI`)

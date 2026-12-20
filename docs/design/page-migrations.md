@@ -10,6 +10,8 @@
 | --- | --- | --- |
 | 公开首页 | `/home` 的导航、品牌、用量示例、接入代码和客服，含紧凑模式 | 待验收 |
 | 登录与注册 | `/login`、`/register` 的单列表单、字段错误、协议和认证公共布局 | 待验收 |
+| 邮箱验证与找回密码 | `/email-verify`、`/forgot-password`、`/reset-password` 的校验、重发、失效、重试和成功反馈 | 待验收 |
+| 404 | 未匹配路由的简笔画、返回、仪表盘入口与站内客服 | 待验收 |
 | 后台公共框架 | 28 个管理路由的导航、顶部栏、画布、间距、公共浮层、四套色盘与浅深主题 | 待验收 |
 | 用户公共框架 | 23 个主站路由直接引用 AppLayout，按实际挂载启用导航、主题、画布与响应式留白 | 待验收 |
 | 账号管理 | 公共工具栏、搜索、筛选展开、创建与刷新入口、PC 列表和 H5 记录布局 | 待验收 |
@@ -57,6 +59,7 @@ python3 passion-preview/check_admin.py --port 3000 --screenshots /tmp/passion-ad
 python3 passion-preview/check_keys.py --port 3000 --screenshots /tmp/passion-keys
 python3 passion-preview/check_public.py --port 3000 --screenshots /tmp/passion-public
 python3 passion-preview/check_sky.py --port 3000 --screenshots /tmp/passion-home-sky
+python3 -B passion-preview/check_recovery.py --port 3000 --screenshots /tmp/passion-recovery
 ```
 
 浏览器脚本要求本地前端已经启动，并使用本机现有 Playwright 与 Chrome。脚本拦截浏览器 API，使用合成数据，阻止外部请求，不登录真实用户，不调用收费模型，不提交真实数据。截图保存在显式指定的本机临时目录，不进入生产静态资源。
@@ -76,6 +79,8 @@ python3 passion-preview/check_sky.py --port 3000 --screenshots /tmp/passion-home
 2026 年 12 月 21 日，用户与管理端框架相关的 24 个测试文件、265 项用例通过。两套浏览器脚本各检查六档宽度及浅深模式，覆盖侧栏与顶部栏对齐、色盘方向键切换、桌面折叠后切换手机、抽屉回焦、密钥页分组按钮触控尺寸，以及管理页到密钥页再到首页的主题清理。截图位于 `/tmp/passion-shell-final-keys` 和 `/tmp/passion-shell-final-admin`。站点标识测试使用本地图片降级，未连接外部站点。
 
 同日，用户仪表盘与相关框架、公共组件的 23 个测试文件、192 项用例通过，完整类型检查、生产构建和改动文件 ESLint 通过。`check_dashboard.py` 在 320、390、768、1024、1280、1440 六档宽度与浅深模式通过 12 组场景，覆盖四套色盘、主题切换后的 canvas 更新、非空像素、完整模型表、趋势明细翻页、日历键盘与日期输入、日期范围打开、空状态、五个区块错误及独立重试、超额与禁用配额颜色。截图保存在 `/tmp/passion-dashboard-verified`。全部 API 使用合成夹具，禁止写请求和外部网络，没有读取客户数据或发出付费调用。真实设备、读屏和完整日期选择器迁移仍待验收。
+
+邮箱验证、密码找回与重设、404 页面按 `AuthLayout` 单列布局接入。找回与重置密码在表单内报告结果，成功后只保留一个登录链接。原验证码挑战、重发倒计时、密码校验、重置参数与 404 登录要求保持不变。认证、布局和组件回归 35 个文件、360 项通过。`check_recovery.py` 覆盖六档宽度、两种明暗模式与四套色盘，共 12 组，含长邮箱换行、验证码输入、倒计时、无效会话、校验、加载禁用、失败重试、成功、返回与客服弹窗。截图在 `/tmp/passion-recovery-verified`。仅使用本地模拟响应，未收发邮件、注册账号或修改真实密码。
 
 ## 后续执行
 

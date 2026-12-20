@@ -9,7 +9,8 @@
       "mode": "main",
       "component": "frontend/src/views/NotFoundView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "missing-page"
     },
     {
       "id": "main:/admin/accounts",
@@ -355,7 +356,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/EmailVerifyView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-recovery"
     },
     {
       "id": "main:/forgot-password",
@@ -363,7 +365,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/ForgotPasswordView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-recovery"
     },
     {
       "id": "main:/home",
@@ -551,7 +554,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/ResetPasswordView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-recovery"
     },
     {
       "id": "main:/settings/mcp",
@@ -595,6 +599,28 @@
     }
   ],
   "units": [
+    {
+      "id": "auth-recovery",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/auth/EmailVerifyView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInput", "PInlineAlert"] },
+        { "path": "frontend/src/views/auth/ForgotPasswordView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInput", "PInlineAlert"] },
+        { "path": "frontend/src/views/auth/ResetPasswordView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInput", "PIconButton", "PInlineAlert"] }
+      ],
+      "regions": ["邮箱验证、重发与失效状态", "找回密码、重置密码及结果反馈"],
+      "compatibility": ["保留验证码挑战、倒计时、邀请、注册策略及绑定流程", "沿用重置链接参数和请求字段，失效链接不显示密码表单"],
+      "remaining": ["真实邮件与验证码服务联调、真机辅助功能验收"],
+      "evidence": ["frontend/src/views/auth/__tests__/EmailVerifyView.spec.ts", "frontend/src/views/auth/__tests__/RecoveryForms.spec.ts", "frontend/src/views/auth/__tests__/TencentCaptchaForgotPassword.spec.ts", "frontend/passion-preview/check_recovery.py"]
+    },
+    {
+      "id": "missing-page",
+      "status": "review",
+      "sources": [{ "path": "frontend/src/views/NotFoundView.vue", "styleGuard": true, "publicComponents": ["PButton", "PIcon", "PIllustration"] }],
+      "regions": ["404 缺失页、返回与客服弹窗"],
+      "compatibility": ["保留路由默认登录要求和返回方式，客服沿用站内二维码弹窗"],
+      "remaining": ["真机与读屏验收"],
+      "evidence": ["frontend/passion-preview/check_recovery.py"]
+    },
     {
       "id": "user-dashboard",
       "status": "review",

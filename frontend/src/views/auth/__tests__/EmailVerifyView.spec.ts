@@ -105,6 +105,27 @@ vi.mock('@/api/client', () => ({
 }))
 
 describe('EmailVerifyView', () => {
+  it('associates the numeric code with the hint and validation error before submission', async () => {
+    sessionStorage.setItem('register_data', JSON.stringify({
+      email: 'fixture@example.invalid', password: 'fixture-pass', verification_code_expires_at: Date.now() + 60000,
+    }))
+    const wrapper = mount(EmailVerifyView, {
+      global: { stubs: { AuthLayout: { template: '<div><slot /></div>' } } },
+    })
+    await flushPromises()
+    const code = wrapper.get('#code')
+    expect(code.attributes()).toMatchObject({
+      autocomplete: 'one-time-code', inputmode: 'numeric', maxlength: '6', 'aria-describedby': 'code-message',
+    })
+    expect(wrapper.get('#code-message').text()).toBe('auth.verificationCodeHint')
+    await code.setValue('123')
+    await wrapper.get('form').trigger('submit')
+    expect(code.attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('#code-message').text()).toBe('auth.invalidCode')
+    expect(registerMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   beforeEach(() => {
     pushMock.mockReset()
     showSuccessMock.mockReset()
