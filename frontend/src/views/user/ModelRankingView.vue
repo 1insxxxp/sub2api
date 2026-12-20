@@ -55,7 +55,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="item in visibleItems" :key="`${item.group_id}:${item.model}`">
+              <tr v-for="item in filteredItems" :key="`${item.group_id}:${item.model}`">
                 <td><div class="model-ranking-model-cell"><span class="model-ranking-rank" :class="rankClass(item.rank)">{{ item.rank }}</span><strong class="model-ranking-model">{{ item.model }}</strong></div></td>
                 <td><span class="model-ranking-group">{{ item.group_name || t('modelRanking.unknownGroup') }}</span></td>
                 <td>
@@ -74,7 +74,7 @@
         </div>
 
         <div class="model-ranking-cards">
-          <article v-for="item in visibleItems" :key="`${item.group_id}:${item.model}`" class="model-ranking-card">
+          <article v-for="item in filteredItems" :key="`${item.group_id}:${item.model}`" class="model-ranking-card">
             <div class="model-ranking-card-top">
               <span class="model-ranking-rank" :class="rankClass(item.rank)">{{ item.rank }}</span>
               <button type="button" class="model-ranking-create" :disabled="creating" @click="createKey(item)">
@@ -88,9 +88,6 @@
             </div>
           </article>
         </div>
-        <button v-if="visibleItems.length < filteredItems.length" type="button" class="model-ranking-more" @click="visibleCount += 30">
-          {{ t('modelRanking.loadMore') }}
-        </button>
       </template>
     </div>
     <BaseDialog :show="!!createdKey" :title="t('modelRanking.createdTitle')" appearance="neutral" @close="createdKey = null">
@@ -138,7 +135,6 @@ import '@/styles/user-workspace.css'
 const { t } = useI18n()
 const selectedRange = ref<ModelRankingRange>('7d')
 const searchQuery = ref('')
-const visibleCount = ref(30)
 let requestSequence = 0
 const items = ref<ModelRankingItem[]>([])
 const loading = ref(false)
@@ -176,8 +172,6 @@ const filteredItems = computed(() => {
   return items.value.filter(item => `${item.model} ${item.group_name}`.toLocaleLowerCase().includes(query))
 })
 
-const visibleItems = computed(() => filteredItems.value.slice(0, visibleCount.value))
-
 function heatClass(level: number): string {
   return `heat-level-${Math.min(Math.max(level, 1), 5)}`
 }
@@ -193,7 +187,6 @@ async function loadRanking(): Promise<void> {
   const request = ++requestSequence
   loading.value = true
   errorMessage.value = ''
-  visibleCount.value = 30
   try {
     const response = await fetchModelRanking(selectedRange.value)
     if (request === requestSequence) items.value = response.items
@@ -205,7 +198,6 @@ async function loadRanking(): Promise<void> {
 }
 
 watch(selectedRange, loadRanking)
-watch(searchQuery, () => { visibleCount.value = 30 })
 onMounted(loadRanking)
 </script>
 
@@ -259,16 +251,15 @@ onMounted(loadRanking)
 .heat-level-2 { background: rgb(220 252 231); color: rgb(22 101 52); }
 .heat-level-1 { background: rgb(219 234 254); color: rgb(30 64 175); }
 .model-ranking-heat-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.model-ranking-create, .model-ranking-created-row button, .model-ranking-manage, .model-ranking-more { flex: none; border: 1px solid rgb(147 197 253 / .6); border-radius: .5rem; padding: .42rem .65rem; color: rgb(37 99 235); background: rgb(239 246 255 / .7); font-size: .75rem; font-weight: 650; }
+.model-ranking-create, .model-ranking-created-row button, .model-ranking-manage { flex: none; border: 1px solid rgb(147 197 253 / .6); border-radius: .5rem; padding: .42rem .65rem; color: rgb(37 99 235); background: rgb(239 246 255 / .7); font-size: .75rem; font-weight: 650; }
 .model-ranking-create:disabled { opacity: .55; cursor: wait; }
-.dark .model-ranking-create, .dark .model-ranking-created-row button, .dark .model-ranking-manage, .dark .model-ranking-more { border-color: rgb(59 130 246 / .35); color: rgb(147 197 253); background: rgb(30 58 138 / .2); }
+.dark .model-ranking-create, .dark .model-ranking-created-row button, .dark .model-ranking-manage { border-color: rgb(59 130 246 / .35); color: rgb(147 197 253); background: rgb(30 58 138 / .2); }
 .model-ranking-created { display: grid; gap: .85rem; font-size: .85rem; }
 .model-ranking-created p { margin: 0; color: rgb(100 116 139); }
 .model-ranking-created-row { display: flex; align-items: center; gap: .7rem; min-width: 0; }
 .model-ranking-created-row > span { flex: none; color: rgb(100 116 139); }
 .model-ranking-created-row strong, .model-ranking-created-row code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .model-ranking-manage { justify-self: start; text-decoration: none; }
-.model-ranking-more { align-self: center; cursor: pointer; }
 .model-ranking-state { border: 1px dashed rgb(203 213 225); border-radius: .8rem; padding: 2.5rem 1rem; color: rgb(100 116 139); text-align: center; font-size: .86rem; }
 .dark .model-ranking-state { border-color: rgb(71 85 105); color: rgb(148 163 184); }
 .model-ranking-error { display: flex; align-items: center; justify-content: center; gap: .75rem; }

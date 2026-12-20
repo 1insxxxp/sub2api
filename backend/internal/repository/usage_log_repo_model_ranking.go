@@ -17,20 +17,25 @@ func (r *usageLogRepository) GetModelRankingUsage(ctx context.Context, startTime
 		return []service.ModelRankingUsage{}, nil
 	}
 	rows, err := r.sql.QueryContext(ctx, `
-		SELECT
-			COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), '')) AS model,
-			ul.group_id,
-			COALESCE(g.name, '') AS group_name,
-			COUNT(*) AS requests
-		FROM usage_logs ul
-		LEFT JOIN groups g ON g.id = ul.group_id
-		WHERE ul.created_at >= $1
-		  AND ul.created_at < $2
-		  AND ul.group_id = ANY($3)
-		  AND ul.actual_cost > 0
-		  AND COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), '')) IS NOT NULL
-		GROUP BY COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), '')), ul.group_id, g.name
-		ORDER BY requests DESC, ul.group_id ASC, model ASC
+		WITH top_models AS MATERIALIZED (
+			SELECT
+				COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), '')) AS model,
+				ul.group_id,
+				COUNT(*) AS requests
+			FROM usage_logs ul
+			WHERE ul.created_at >= $1
+			  AND ul.created_at < $2
+			  AND ul.group_id = ANY($3)
+			  AND ul.actual_cost > 0
+			  AND COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), '')) IS NOT NULL
+			GROUP BY 1, ul.group_id
+			ORDER BY requests DESC, ul.group_id ASC, model ASC
+			LIMIT 30
+		)
+		SELECT top_models.model, top_models.group_id, COALESCE(g.name, ''), top_models.requests
+		FROM top_models
+		LEFT JOIN groups g ON g.id = top_models.group_id
+		ORDER BY top_models.requests DESC, top_models.group_id ASC, top_models.model ASC
 	`, startTime, endTime, pq.Array(groupIDs))
 	if err != nil {
 		return nil, err
