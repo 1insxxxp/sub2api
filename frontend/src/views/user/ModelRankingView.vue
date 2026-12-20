@@ -1,140 +1,128 @@
 <template>
   <AppLayout>
-    <div class="user-workspace model-ranking-page">
-      <header class="model-ranking-header">
-        <div>
-          <p class="model-ranking-eyebrow">{{ t('modelRanking.eyebrow') }}</p>
-          <h1 class="model-ranking-title">{{ t('modelRanking.title') }}</h1>
-          <p class="model-ranking-description">{{ t('modelRanking.description') }}</p>
-        </div>
-        <button type="button" class="model-ranking-refresh" :disabled="loading" @click="loadRanking">
-          <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />
-          <span>{{ t('modelRanking.refresh') }}</span>
-        </button>
-      </header>
+    <div class="model-ranking-page">
+      <PListToolbar :filter-label="t('common.filter')">
+        <template #search>
+          <PSearchInput ref="searchInput" v-model="searchQuery" :label="t('modelRanking.searchPlaceholder')"
+            :placeholder="t('modelRanking.searchPlaceholder')" :clear-label="t('common.clear')" />
+        </template>
+        <template #actions>
+          <PSegmentedControl v-model="selectedRange" :label="t('modelRanking.rangeLabel')" :options="rangeOptions" />
+          <PIconButton icon="refresh" :label="t('modelRanking.refresh')" :loading="loading" @click="loadRanking" />
+        </template>
+      </PListToolbar>
+      <p class="model-ranking-description">{{ t('modelRanking.description') }}</p>
 
-      <section class="workspace-toolbar model-ranking-toolbar" aria-label="model ranking filters">
-        <div class="model-ranking-range" role="group" :aria-label="t('modelRanking.rangeLabel')">
-          <button
-            v-for="option in rangeOptions"
-            :key="option.value"
-            type="button"
-            class="model-ranking-range-button"
-            :class="{ 'is-active': selectedRange === option.value }"
-            :aria-pressed="selectedRange === option.value"
-            @click="selectedRange = option.value"
-          >
-            {{ option.label }}
-          </button>
-        </div>
-        <label class="model-ranking-search">
-          <span class="sr-only">{{ t('modelRanking.searchPlaceholder') }}</span>
-          <Icon name="search" size="sm" class="model-ranking-search-icon" />
-          <input v-model="searchQuery" type="search" :placeholder="t('modelRanking.searchPlaceholder')" />
-        </label>
-      </section>
-
-      <p v-if="errorMessage" class="model-ranking-state model-ranking-error" role="alert">
-        <span>{{ errorMessage }}</span>
-        <button type="button" @click="loadRanking">{{ t('modelRanking.retry') }}</button>
-      </p>
-      <div v-else-if="loading" class="model-ranking-state" role="status">
-        {{ t('common.loading') }}
+      <PErrorState v-if="errorMessage" role="alert" :title="t('common.error')"
+        :message="errorMessage" retryable :retry-label="t('modelRanking.retry')" @retry="loadRanking" />
+      <div v-else-if="loading" class="model-ranking-loading" role="status" :aria-label="t('common.loading')">
+        <PSkeleton v-for="row in 5" :key="row" :lines="2" />
       </div>
-      <div v-else-if="!filteredItems.length" class="model-ranking-state" role="status">
-        {{ searchQuery ? t('modelRanking.noMatch') : t('modelRanking.empty') }}
-      </div>
+      <PEmptyState v-else-if="!filteredItems.length" :title="t(searchQuery ? 'modelRanking.noMatch' : 'modelRanking.empty')"
+        :illustration="searchQuery ? 'search' : 'empty'" />
       <template v-else>
-        <div class="model-ranking-table-wrap">
-          <table class="model-ranking-table">
-            <thead>
-              <tr>
-                <th>{{ t('modelRanking.model') }}</th>
-                <th>{{ t('modelRanking.group') }}</th>
-                <th>{{ t('modelRanking.heat') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="item in filteredItems" :key="`${item.group_id}:${item.model}`">
-                <td><div class="model-ranking-model-cell"><span class="model-ranking-rank" :class="rankClass(item.rank)">{{ item.rank }}</span><strong class="model-ranking-model">{{ item.model }}</strong></div></td>
-                <td><span class="model-ranking-group">{{ item.group_name || t('modelRanking.unknownGroup') }}</span></td>
-                <td>
-                  <div class="model-ranking-heat-actions">
-                    <div class="model-ranking-heatbar" :aria-label="`${item.heat_ratio}%`">
-                      <span :style="{ width: `${item.heat_ratio}%` }" :class="heatClass(item.heat_level)"></span>
-                    </div>
-                    <button type="button" class="model-ranking-create" :disabled="creating" @click="createKey(item)">
-                      {{ creatingItem === item ? t('modelRanking.creating') : t('modelRanking.createKey') }}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <PTable class="model-ranking-desktop" :caption="t('modelRanking.title')">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('modelRanking.model') }}</th>
+              <th scope="col">{{ t('modelRanking.group') }}</th>
+              <th scope="col">{{ t('modelRanking.heat') }}</th>
+              <th scope="col"><span class="p-visually-hidden">{{ t('common.actions') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in filteredItems" :key="`${item.group_id}:${item.model}`">
+              <th scope="row">
+                <div class="model-ranking-identity">
+                  <PBadge :tone="rankTone(item.rank)">{{ item.rank }}</PBadge>
+                  <span class="model-ranking-model">{{ item.model }}</span>
+                </div>
+              </th>
+              <td class="model-ranking-group">{{ item.group_name || t('modelRanking.unknownGroup') }}</td>
+              <td class="model-ranking-heat">
+                <span>{{ t(`modelRanking.heatLevel${item.heat_level}`) }}</span>
+                <PProgress :label="`${t('modelRanking.heat')} ${item.model}`" :value="heatValue(item.heat_ratio)"
+                  :value-text="`${item.heat_ratio}%`" />
+              </td>
+              <td data-align="end">
+                <PButton class="model-ranking-create" :loading="creatingItem === item" :disabled="creating" @click="createKey(item, $event)">
+                  <template #leading><PIcon name="plus" size="small" /></template>
+                  {{ t(creatingItem === item ? 'modelRanking.creating' : 'modelRanking.createKey') }}
+                </PButton>
+              </td>
+            </tr>
+          </tbody>
+        </PTable>
 
-        <div class="model-ranking-cards">
-          <article v-for="item in filteredItems" :key="`${item.group_id}:${item.model}`" class="model-ranking-card">
-            <div class="model-ranking-card-top">
-              <span class="model-ranking-rank" :class="rankClass(item.rank)">{{ item.rank }}</span>
-              <button type="button" class="model-ranking-create" :disabled="creating" @click="createKey(item)">
-                {{ creatingItem === item ? t('modelRanking.creating') : t('modelRanking.createKey') }}
-              </button>
-            </div>
-            <strong class="model-ranking-model">{{ item.model }}</strong>
-            <span class="model-ranking-group">{{ item.group_name || t('modelRanking.unknownGroup') }}</span>
-            <div class="model-ranking-heatbar" :aria-label="`${item.heat_ratio}%`">
-              <span :style="{ width: `${item.heat_ratio}%` }" :class="heatClass(item.heat_level)"></span>
-            </div>
-          </article>
+        <div class="model-ranking-mobile">
+          <PRecordCard v-for="item in filteredItems" :key="`${item.group_id}:${item.model}`">
+            <template #identity>
+              <div class="model-ranking-identity">
+                <PBadge :tone="rankTone(item.rank)">{{ item.rank }}</PBadge>
+                <h2 class="model-ranking-model">{{ item.model }}</h2>
+              </div>
+            </template>
+            <template #summary>
+              <p class="model-ranking-group">{{ item.group_name || t('modelRanking.unknownGroup') }}</p>
+            </template>
+            <template #details>
+              <div class="model-ranking-heat">
+                <span>{{ t(`modelRanking.heatLevel${item.heat_level}`) }}</span>
+                <PProgress :label="`${t('modelRanking.heat')} ${item.model}`" :value="heatValue(item.heat_ratio)"
+                  :value-text="`${item.heat_ratio}%`" />
+              </div>
+            </template>
+            <template #actions>
+              <PButton class="model-ranking-create" :loading="creatingItem === item" :disabled="creating" @click="createKey(item, $event)">
+                <template #leading><PIcon name="plus" size="small" /></template>
+                {{ t(creatingItem === item ? 'modelRanking.creating' : 'modelRanking.createKey') }}
+              </PButton>
+            </template>
+          </PRecordCard>
         </div>
       </template>
+
+      <PDialog :open="!!createdKey" :title="t('modelRanking.createdTitle')" :close-label="t('common.close')" @close="closeKey">
+        <div v-if="createdKey" class="model-ranking-created">
+          <p>{{ t('modelRanking.createdDescription') }}</p>
+          <dl class="model-ranking-created-details">
+            <div><dt>{{ t('modelRanking.model') }}</dt><dd>{{ createdKey.model }}</dd></div>
+            <div><dt>{{ t('modelRanking.group') }}</dt><dd>{{ createdKey.group }}</dd></div>
+          </dl>
+          <div class="model-ranking-copy">
+            <div><span>{{ t('modelRanking.apiUrl') }}</span><code>{{ apiEndpoint }}</code></div>
+            <PIconButton icon="copy" :label="`${t('modelRanking.copy')} ${t('modelRanking.apiUrl')}`" @click="copyToClipboard(apiEndpoint)" />
+          </div>
+          <p class="model-ranking-hint">{{ t('modelRanking.apiUrlHint') }}</p>
+          <div class="model-ranking-copy">
+            <div><span>{{ t('modelRanking.key') }}</span><code aria-hidden="true">****************</code></div>
+            <PIconButton icon="copy" :label="`${t('modelRanking.copy')} ${t('modelRanking.key')}`" @click="copyToClipboard(createdKey.key)" />
+          </div>
+          <p class="model-ranking-hint">{{ t('modelRanking.keyScope') }}</p>
+        </div>
+        <template #footer>
+          <RouterLink :to="{ name: 'Keys' }" class="p-button" data-variant="primary">{{ t('modelRanking.manageKeys') }}</RouterLink>
+        </template>
+      </PDialog>
     </div>
-    <BaseDialog :show="!!createdKey" :title="t('modelRanking.createdTitle')" appearance="neutral" @close="createdKey = null">
-      <div v-if="createdKey" class="model-ranking-created">
-        <p>{{ t('modelRanking.createdDescription') }}</p>
-        <div class="model-ranking-created-row">
-          <span>{{ t('modelRanking.model') }}</span>
-          <strong>{{ createdKey.model }}</strong>
-          <button type="button" @click="copyToClipboard(createdKey.model)">{{ t('modelRanking.copy') }}</button>
-        </div>
-        <div class="model-ranking-created-row">
-          <span>{{ t('modelRanking.group') }}</span>
-          <strong>{{ createdKey.group }}</strong>
-        </div>
-        <div class="model-ranking-created-row">
-          <span>{{ t('modelRanking.apiUrl') }}</span>
-          <code>{{ apiEndpoint }}</code>
-          <button type="button" @click="copyToClipboard(apiEndpoint)">{{ t('modelRanking.copy') }}</button>
-        </div>
-        <p>{{ t('modelRanking.apiUrlHint') }}</p>
-        <div class="model-ranking-created-row">
-          <span>{{ t('modelRanking.key') }}</span>
-          <code aria-hidden="true">••••••••••••••••</code>
-          <button type="button" @click="copyToClipboard(createdKey.key)">{{ t('modelRanking.copy') }}</button>
-        </div>
-        <p>{{ t('modelRanking.keyScope') }}</p>
-        <RouterLink :to="{ name: 'Keys' }" class="model-ranking-manage">{{ t('modelRanking.manageKeys') }}</RouterLink>
-      </div>
-    </BaseDialog>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import Icon from '@/components/icons/Icon.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
+import { PBadge, PButton, PDialog, PEmptyState, PErrorState, PIcon, PIconButton, PListToolbar, PProgress, PRecordCard, PSearchInput, PSegmentedControl, PSkeleton, PTable } from '@/components/passion'
 import { keysAPI } from '@/api/keys'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAppStore } from '@/stores/app'
 import { fetchModelRanking, type ModelRankingItem, type ModelRankingRange } from '@/api/modelRanking'
-import '@/styles/user-workspace.css'
 
 const { t } = useI18n()
 const selectedRange = ref<ModelRankingRange>('7d')
 const searchQuery = ref('')
+const searchInput = ref<InstanceType<typeof PSearchInput>>()
+let keyTrigger: HTMLElement | null = null
 let requestSequence = 0
 const items = ref<ModelRankingItem[]>([])
 const loading = ref(false)
@@ -146,8 +134,17 @@ const { copyToClipboard } = useClipboard()
 const appStore = useAppStore()
 const apiEndpoint = computed(() => appStore.apiBaseUrl?.trim().replace(/\/+$/, '') || window.location.origin)
 
-async function createKey(item: ModelRankingItem): Promise<void> {
+async function closeKey() {
+  createdKey.value = null
+  await nextTick()
+  if (keyTrigger?.getClientRects().length) keyTrigger.focus({ preventScroll: true })
+  else searchInput.value?.focus()
+  keyTrigger = null
+}
+
+async function createKey(item: ModelRankingItem, event: MouseEvent): Promise<void> {
   if (creating.value) return
+  keyTrigger = event.currentTarget as HTMLElement
   creatingItem.value = item
   try {
     // The server limits key names to 100 UTF-8 bytes.
@@ -155,6 +152,7 @@ async function createKey(item: ModelRankingItem): Promise<void> {
     createdKey.value = { key: key.key, model: item.model, group: item.group_name || t('modelRanking.unknownGroup') }
   } catch (error: any) {
     appStore.showError(error?.response?.data?.detail || error?.message || t('modelRanking.createFailed'))
+    keyTrigger = null
   } finally {
     creatingItem.value = null
   }
@@ -163,24 +161,20 @@ async function createKey(item: ModelRankingItem): Promise<void> {
 const rangeOptions = computed(() => [
   { value: '24h' as const, label: t('modelRanking.range24h') },
   { value: '7d' as const, label: t('modelRanking.range7d') },
-  { value: '30d' as const, label: t('modelRanking.range30d') }
+  { value: '30d' as const, label: t('modelRanking.range30d') },
 ])
-
 const filteredItems = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase()
-  if (!query) return items.value
-  return items.value.filter(item => `${item.model} ${item.group_name}`.toLocaleLowerCase().includes(query))
+  return query ? items.value.filter(item => `${item.model} ${item.group_name}`.toLocaleLowerCase().includes(query)) : items.value
 })
 
-function heatClass(level: number): string {
-  return `heat-level-${Math.min(Math.max(level, 1), 5)}`
+function heatValue(value: number): number | undefined {
+  return Number.isFinite(value) ? Math.min(Math.max(value, 0), 100) : undefined
 }
-
-function rankClass(rank: number): string {
-  if (rank === 1) return 'rank-gold'
-  if (rank === 2) return 'rank-silver'
-  if (rank === 3) return 'rank-bronze'
-  return ''
+function rankTone(rank: number): 'warning' | 'neutral' | 'info' {
+  if (rank === 1) return 'warning'
+  if (rank === 3) return 'info'
+  return 'neutral'
 }
 
 async function loadRanking(): Promise<void> {
@@ -196,92 +190,50 @@ async function loadRanking(): Promise<void> {
     if (request === requestSequence) loading.value = false
   }
 }
-
 watch(selectedRange, loadRanking)
 onMounted(loadRanking)
 </script>
 
 <style scoped>
-.model-ranking-page { display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem; }
-.model-ranking-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
-.model-ranking-eyebrow { margin: 0 0 .25rem; color: rgb(37 99 235); font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-.model-ranking-title { margin: 0; color: rgb(15 23 42); font-size: clamp(1.35rem, 2vw, 1.75rem); font-weight: 750; letter-spacing: -.02em; }
-.dark .model-ranking-title { color: rgb(248 250 252); }
-.model-ranking-description { margin: .35rem 0 0; color: rgb(100 116 139); font-size: .86rem; }
-.dark .model-ranking-description { color: rgb(148 163 184); }
-.model-ranking-refresh { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid rgb(203 213 225 / .75); border-radius: .65rem; background: rgb(255 255 255 / .72); padding: .55rem .8rem; color: rgb(51 65 85); font-size: .8rem; transition: opacity .2s, background .2s; }
-.model-ranking-refresh:hover { background: white; }
-.model-ranking-refresh:disabled { cursor: wait; opacity: .55; }
-.dark .model-ranking-refresh { border-color: rgb(71 85 105 / .8); background: rgb(15 23 42 / .64); color: rgb(203 213 225); }
-.model-ranking-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem .75rem; }
-.model-ranking-range { display: inline-flex; gap: .25rem; }
-.model-ranking-range-button { border-radius: .5rem; padding: .45rem .75rem; color: rgb(100 116 139); font-size: .78rem; font-weight: 650; transition: background .2s, color .2s; }
-.model-ranking-range-button:hover { background: rgb(241 245 249); color: rgb(30 41 59); }
-.model-ranking-range-button.is-active { background: rgb(37 99 235); color: white; box-shadow: 0 4px 12px rgb(37 99 235 / .2); }
-.dark .model-ranking-range-button:hover { background: rgb(30 41 59); color: rgb(226 232 240); }
-.model-ranking-search { position: relative; width: min(100%, 18rem); }
-.model-ranking-search input { width: 100%; border: 1px solid rgb(226 232 240); border-radius: .55rem; background: transparent; padding: .5rem .65rem .5rem 2rem; color: inherit; font-size: .8rem; outline: none; }
-.model-ranking-search input:focus { border-color: rgb(96 165 250); box-shadow: 0 0 0 3px rgb(59 130 246 / .12); }
-.dark .model-ranking-search input { border-color: rgb(51 65 85); }
-.model-ranking-search-icon { position: absolute; left: .65rem; top: 50%; transform: translateY(-50%); color: rgb(148 163 184); }
-.model-ranking-table-wrap { overflow: hidden; border: 1px solid rgb(226 232 240 / .8); border-radius: .8rem; background: rgb(255 255 255 / .68); box-shadow: 0 14px 36px rgb(15 23 42 / .05); }
-.dark .model-ranking-table-wrap { border-color: rgb(51 65 85 / .85); background: rgb(15 23 42 / .55); }
-.model-ranking-table { width: 100%; border-collapse: collapse; text-align: left; }
-.model-ranking-table th { border-bottom: 1px solid rgb(226 232 240 / .8); padding: .65rem .85rem; color: rgb(100 116 139); font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.model-ranking-table td { border-bottom: 1px solid rgb(241 245 249 / .85); padding: .72rem .85rem; font-size: .84rem; }
-.dark .model-ranking-table th { border-color: rgb(51 65 85 / .7); color: rgb(148 163 184); }
-.dark .model-ranking-table td { border-color: rgb(30 41 59 / .9); }
-.model-ranking-table tr:last-child td { border-bottom: 0; }
-.model-ranking-rank { display: inline-flex; flex-shrink: 0; min-width: 1.7rem; height: 1.7rem; align-items: center; justify-content: center; border-radius: .5rem; background: rgb(241 245 249); color: rgb(71 85 105); font-size: .72rem; font-weight: 750; }
-.dark .model-ranking-rank { background: rgb(30 41 59); color: rgb(203 213 225); }
-.rank-gold { background: rgb(254 243 199); color: rgb(161 98 7); }
-.rank-silver { background: rgb(226 232 240); color: rgb(71 85 105); }
-.rank-bronze { background: rgb(254 215 170); color: rgb(154 52 18); }
-.model-ranking-model-cell { display: flex; min-width: 0; align-items: center; gap: .65rem; }
-.model-ranking-model { display: block; overflow: hidden; max-width: 28rem; color: rgb(15 23 42); text-overflow: ellipsis; white-space: nowrap; }
-.dark .model-ranking-model { color: rgb(241 245 249); }
-.model-ranking-group { color: rgb(100 116 139); font-size: .78rem; }
-.dark .model-ranking-group { color: rgb(148 163 184); }
-.model-ranking-heatbar { width: min(16rem, 24vw); height: .42rem; overflow: hidden; border-radius: 999px; background: rgb(226 232 240); }
-.dark .model-ranking-heatbar { background: rgb(51 65 85); }
-.model-ranking-heatbar > span { display: block; height: 100%; min-width: .35rem; border-radius: inherit; transition: width .35s ease; }
-.heat-level-5 { background: rgb(254 226 226); color: rgb(185 28 28); }
-.heat-level-4 { background: rgb(255 237 213); color: rgb(194 65 12); }
-.heat-level-3 { background: rgb(254 249 195); color: rgb(161 98 7); }
-.heat-level-2 { background: rgb(220 252 231); color: rgb(22 101 52); }
-.heat-level-1 { background: rgb(219 234 254); color: rgb(30 64 175); }
-.model-ranking-heat-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.model-ranking-create, .model-ranking-created-row button, .model-ranking-manage { flex: none; border: 1px solid rgb(147 197 253 / .6); border-radius: .5rem; padding: .42rem .65rem; color: rgb(37 99 235); background: rgb(239 246 255 / .7); font-size: .75rem; font-weight: 650; }
-.model-ranking-create:disabled { opacity: .55; cursor: wait; }
-.dark .model-ranking-create, .dark .model-ranking-created-row button, .dark .model-ranking-manage { border-color: rgb(59 130 246 / .35); color: rgb(147 197 253); background: rgb(30 58 138 / .2); }
-.model-ranking-created { display: grid; gap: .85rem; font-size: .85rem; }
-.model-ranking-created p { margin: 0; color: rgb(100 116 139); }
-.model-ranking-created-row { display: flex; align-items: center; gap: .7rem; min-width: 0; }
-.model-ranking-created-row > span { flex: none; color: rgb(100 116 139); }
-.model-ranking-created-row strong, .model-ranking-created-row code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.model-ranking-manage { justify-self: start; text-decoration: none; }
-.model-ranking-state { border: 1px dashed rgb(203 213 225); border-radius: .8rem; padding: 2.5rem 1rem; color: rgb(100 116 139); text-align: center; font-size: .86rem; }
-.dark .model-ranking-state { border-color: rgb(71 85 105); color: rgb(148 163 184); }
-.model-ranking-error { display: flex; align-items: center; justify-content: center; gap: .75rem; }
-.model-ranking-error button { color: rgb(37 99 235); font-weight: 700; }
-.model-ranking-cards { display: none; }
+.model-ranking-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); min-width: 0; }
+.model-ranking-description { font: var(--p-type-label); color: var(--p-color-text-secondary); }
+.model-ranking-loading { display: grid; gap: var(--p-space-24); padding-block: var(--p-space-16); }
+.model-ranking-identity { display: flex; align-items: start; gap: var(--p-space-12); min-width: 0; }
+.model-ranking-identity .p-badge { flex: none; min-width: 28px; text-align: center; }
+.model-ranking-model { font: var(--p-type-label); overflow-wrap: anywhere; }
+.model-ranking-desktop :deep(table) { table-layout: fixed; }
+.model-ranking-desktop :deep(th:first-child) { width: 35%; }
+.model-ranking-desktop :deep(th:nth-child(2)) { width: 25%; }
+.model-ranking-desktop :deep(th:nth-child(3)) { width: 20%; }
+.model-ranking-desktop :deep(th:last-child) { width: 140px; }
+.model-ranking-desktop :deep(tbody th) { background: transparent; color: var(--p-color-text); }
+.model-ranking-desktop :deep(td), .model-ranking-desktop :deep(th) { white-space: normal; }
+.model-ranking-group { color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.model-ranking-heat { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.model-ranking-heat .p-progress { display: block; margin-top: var(--p-space-4); }
+.model-ranking-create { min-height: var(--p-size-touch-target); }
+.model-ranking-mobile { display: none; }
+.model-ranking-created { display: grid; gap: var(--p-space-16); }
+.model-ranking-created-details { display: grid; gap: var(--p-space-8); }
+.model-ranking-created-details > div { display: grid; grid-template-columns: minmax(72px, 25%) minmax(0, 1fr); gap: var(--p-space-12); }
+.model-ranking-created-details dt, .model-ranking-copy span, .model-ranking-hint { color: var(--p-color-text-secondary); }
+.model-ranking-created-details dd { overflow-wrap: anywhere; font-weight: 500; }
+.model-ranking-copy { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-12); padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); }
+.model-ranking-copy > div { display: grid; gap: var(--p-space-4); min-width: 0; }
+.model-ranking-copy span, .model-ranking-hint { font: var(--p-type-label); }
+.model-ranking-copy code { font: var(--p-type-code); overflow-wrap: anywhere; }
+.model-ranking-page .p-icon-button, .model-ranking-page .p-dialog .p-button { min-width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
 @media (max-width: 767px) {
-  .model-ranking-page { gap: .75rem; padding: .75rem; }
-  .model-ranking-header { align-items: flex-start; }
-  .model-ranking-description { font-size: .78rem; }
-  .model-ranking-refresh span { display: none; }
-  .model-ranking-refresh { padding: .55rem; }
-  .model-ranking-toolbar { align-items: stretch; flex-direction: column; }
-  .model-ranking-range { display: grid; grid-template-columns: repeat(3, 1fr); }
-  .model-ranking-range-button { padding-inline: .4rem; }
-  .model-ranking-search { width: 100%; }
-  .model-ranking-table-wrap { display: none; }
-  .model-ranking-cards { display: grid; gap: .6rem; }
-  .model-ranking-card { display: grid; gap: .38rem; border: 1px solid rgb(226 232 240 / .8); border-radius: .75rem; background: rgb(255 255 255 / .68); padding: .72rem; }
-  .dark .model-ranking-card { border-color: rgb(51 65 85 / .85); background: rgb(15 23 42 / .55); }
-  .model-ranking-card-top { display: flex; align-items: center; justify-content: space-between; }
-  .model-ranking-card .model-ranking-heatbar { width: 100%; }
-  .model-ranking-error { align-items: flex-start; flex-direction: column; }
+  .model-ranking-desktop { display: none; }
+  .model-ranking-mobile { display: grid; gap: var(--p-space-12); }
+  .model-ranking-mobile :deep(.p-record) { background: var(--p-color-surface); gap: var(--p-space-8); }
+  .model-ranking-mobile :deep(.p-record-summary) { grid-template-columns: minmax(0, 1fr); }
+  .model-ranking-mobile .model-ranking-heat { flex: 1; max-width: 50%; }
+  .model-ranking-page :deep(.p-toolbar .p-controls) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .model-ranking-page :deep(.p-toolbar .p-search) { max-width: none; min-width: 0; }
+  .model-ranking-page :deep(.p-toolbar .p-actions) { display: contents; }
+  .model-ranking-page :deep(.p-toolbar .p-actions > button) { grid-area: 1 / 2; }
+  .model-ranking-page :deep(.p-segment) { grid-column: 1 / -1; }
+  .model-ranking-page :deep(.p-segment span) { padding-inline: var(--p-space-4); text-align: center; }
 }
-@media (prefers-reduced-motion: reduce) { .model-ranking-heatbar > span, .model-ranking-refresh, .model-ranking-range-button { transition: none; } }
 </style>

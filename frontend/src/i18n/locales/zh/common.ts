@@ -630,7 +630,7 @@ export default {
     range24h: '最近 24 小时',
     range7d: '最近 7 天',
     range30d: '最近 30 天',
-    searchPlaceholder: '搜索榜单中的模型或分组',
+    searchPlaceholder: '搜索模型或分组',
     rank: '排名',
     model: '模型',
     group: '分组',
