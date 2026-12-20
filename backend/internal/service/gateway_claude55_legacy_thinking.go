@@ -66,11 +66,11 @@ func (s *GatewayService) normalizeClaude55LegacyRequest(ctx context.Context, par
 // requests still undergo strict validation. It must run on each attempt's body,
 // after resolving account mappings and before validation or OAuth mimicry.
 //
-// Opus 5.5 cannot disable thinking. A legacy disabled request therefore uses
+// Opus 5.5 and Fable 5.2 require adaptive thinking. A legacy disabled request uses
 // low effort and omitted summaries, not a promise of zero thinking or cost.
 // Never increase max_tokens or rewrite signed history/cache breakpoints here.
 func normalizeClaude55LegacyThinking(body []byte, model string) ([]byte, bool) {
-	if !claude.IsOpus55(model) && !claude.IsSonnet55(model) {
+	if !claude.IsOpus55(model) && !claude.IsSonnet55(model) && !claude.IsFable52(model) {
 		return body, false
 	}
 	thinking := gjson.GetBytes(body, "thinking")
