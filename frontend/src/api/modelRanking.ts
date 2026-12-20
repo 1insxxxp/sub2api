@@ -18,7 +18,8 @@ export interface ModelRankingResponse {
 
 export async function fetchModelRanking(range: ModelRankingRange = '7d'): Promise<ModelRankingResponse> {
   const { data } = await apiClient.get<ModelRankingResponse>('/usage/model-ranking', {
-    params: { range }
+    params: { range },
+    timeout: 120000
   })
   return data
 }

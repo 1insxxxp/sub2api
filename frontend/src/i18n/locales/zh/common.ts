@@ -642,6 +642,7 @@ export default {
     noMatch: '没有匹配的模型或分组',
     loadFailed: '排行榜加载失败，请重试',
     retry: '重试',
+    loadMore: '加载更多',
     createKey: '一键使用',
     creating: '创建中…',
     createdTitle: '密钥已创建',

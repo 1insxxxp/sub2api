@@ -642,6 +642,7 @@ export default {
     noMatch: 'No model or group matches your search',
     loadFailed: 'Failed to load the ranking. Please try again.',
     retry: 'Retry',
+    loadMore: 'Load more',
     createKey: 'Quick use',
     creating: 'Creating…',
     createdTitle: 'API key created',
