@@ -403,6 +403,19 @@ func (s *SettingService) GetDefaultSubscriptions(ctx context.Context) []DefaultS
 	return parseDefaultSubscriptions(value)
 }
 
+// GetModelRankingGroupIDs returns the administrator-selected ranking group scope.
+// An empty or unavailable setting means the ranking is limited only by the user's own groups.
+func (s *SettingService) GetModelRankingGroupIDs(ctx context.Context) []int64 {
+	if s == nil || s.settingRepo == nil {
+		return nil
+	}
+	value, err := s.settingRepo.GetValue(ctx, SettingKeyModelRankingGroupIDs)
+	if err != nil {
+		return nil
+	}
+	return parseModelRankingGroupIDs(value)
+}
+
 func (s *SettingService) GetAuthSourceDefaultSettings(ctx context.Context) (*AuthSourceDefaultSettings, error) {
 	keys := []string{
 		SettingKeyAuthSourceDefaultEmailBalance,

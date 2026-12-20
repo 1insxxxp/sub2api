@@ -602,6 +602,24 @@ func (h *UsageHandler) ModelRanking(c *gin.Context) {
 			groupIDs = append(groupIDs, group.ID)
 		}
 	}
+	// The administrator scope can only narrow the groups already available to
+	// this user. An empty scope keeps the user's complete group visibility.
+	if h.settingService != nil {
+		allowed := h.settingService.GetModelRankingGroupIDs(c.Request.Context())
+		if len(allowed) > 0 {
+			allowedSet := make(map[int64]struct{}, len(allowed))
+			for _, id := range allowed {
+				allowedSet[id] = struct{}{}
+			}
+			filtered := make([]int64, 0, len(groupIDs))
+			for _, id := range groupIDs {
+				if _, ok := allowedSet[id]; ok {
+					filtered = append(filtered, id)
+				}
+			}
+			groupIDs = filtered
+		}
+	}
 	items, err := h.usageService.GetModelRanking(c.Request.Context(), subject.UserID, rankingRange, time.Now().UTC(), groupIDs)
 	if err != nil {
 		response.ErrorFrom(c, err)
