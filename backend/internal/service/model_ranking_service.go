@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -69,7 +70,24 @@ type ModelRankingUsageRepository interface {
 	GetModelRankingUsage(ctx context.Context, userID int64, startTime, endTime time.Time, groupIDs []int64) ([]ModelRankingUsage, error)
 }
 
-// BuildModelRanking sorts usage and applies the intentionally coarse heat projection.
+func modelRankingHeatRatio(requests, maxRequests int64) int {
+	if requests <= 0 || maxRequests <= 0 {
+		return 8
+	}
+	ratio := int(math.Round(math.Log1p(float64(requests)) / math.Log1p(float64(maxRequests)) * 100))
+	if ratio < 8 {
+		return 8
+	}
+	if ratio > 100 {
+		return 100
+	}
+	return ratio
+}
+
+// BuildModelRanking sorts usage and applies a privacy-safe, logarithmically scaled
+// recommendation projection. Raw request counts still determine the ranking, while
+// the logarithmic scale keeps models with meaningful usage from collapsing into a
+// nearly empty bar when one model is much more popular than the rest.
 func BuildModelRanking(items []ModelRankingUsage) []ModelRankingItem {
 	if len(items) == 0 {
 		return []ModelRankingItem{}
@@ -88,13 +106,7 @@ func BuildModelRanking(items []ModelRankingUsage) []ModelRankingItem {
 	maxRequests := ordered[0].Requests
 	result := make([]ModelRankingItem, 0, len(ordered))
 	for index, item := range ordered {
-		ratio := 0
-		if maxRequests > 0 {
-			ratio = int((item.Requests*100 + maxRequests/2) / maxRequests)
-		}
-		if ratio < 8 {
-			ratio = 8
-		}
+		ratio := modelRankingHeatRatio(item.Requests, maxRequests)
 		level := 1
 		switch {
 		case ratio >= 80:

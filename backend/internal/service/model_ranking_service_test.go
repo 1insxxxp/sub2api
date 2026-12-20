@@ -17,8 +17,8 @@ func TestBuildModelRankingCalculatesPrivacySafeHeat(t *testing.T) {
 
 	require.Equal(t, []ModelRankingItem{
 		{Rank: 1, Model: "gpt-5", GroupID: 2, GroupName: "旗舰", HeatLevel: 5, HeatRatio: 100},
-		{Rank: 2, Model: "claude-opus", GroupID: 3, GroupName: "Claude", HeatLevel: 3, HeatRatio: 50},
-		{Rank: 3, Model: "gemini", GroupID: 2, GroupName: "旗舰", HeatLevel: 1, HeatRatio: 10},
+		{Rank: 2, Model: "claude-opus", GroupID: 3, GroupName: "Claude", HeatLevel: 4, HeatRatio: 75},
+		{Rank: 3, Model: "gemini", GroupID: 2, GroupName: "旗舰", HeatLevel: 2, HeatRatio: 29},
 	}, got)
 }
 
@@ -48,4 +48,10 @@ func TestBuildModelRankingSortsTiesByGroupAndModel(t *testing.T) {
 	})
 	require.Equal(t, []string{"beta", "alpha", "zeta"}, []string{got[0].Model, got[1].Model, got[2].Model})
 	require.Equal(t, []int{1, 2, 3}, []int{got[0].Rank, got[1].Rank, got[2].Rank})
+}
+
+func TestModelRankingHeatRatioUsesLogarithmicScale(t *testing.T) {
+	require.Equal(t, 100, modelRankingHeatRatio(100, 100))
+	require.Equal(t, 71, modelRankingHeatRatio(25, 100))
+	require.Equal(t, 8, modelRankingHeatRatio(1, 1000000))
 }
