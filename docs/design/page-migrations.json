@@ -27,7 +27,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/affiliates/AdminAffiliateInvitesView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "affiliate-records"
     },
     {
       "id": "main:/admin/affiliates/rebates",
@@ -35,7 +36,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/affiliates/AdminAffiliateRebatesView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "affiliate-records"
     },
     {
       "id": "main:/admin/affiliates/summary",
@@ -43,7 +45,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/affiliates/AdminAffiliateSummaryView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "affiliate-records"
     },
     {
       "id": "main:/admin/affiliates/transfers",
@@ -51,7 +54,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/affiliates/AdminAffiliateTransfersView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "affiliate-records"
     },
     {
       "id": "main:/admin/announcements",
@@ -613,6 +617,22 @@
     }
   ],
   "units": [
+    {
+      "id": "affiliate-records",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/admin/affiliates/AdminAffiliateInvitesView.vue" },
+        { "path": "frontend/src/views/admin/affiliates/AdminAffiliateRebatesView.vue" },
+        { "path": "frontend/src/views/admin/affiliates/AdminAffiliateTransfersView.vue" },
+        { "path": "frontend/src/views/admin/affiliates/AdminAffiliateSummaryView.vue", "styleGuard": true, "publicComponents": ["PButton","PEmptyState","PErrorState","PIconButton","PListToolbar","PSearchInput"] },
+        { "path": "frontend/src/views/admin/affiliates/AdminAffiliateRecordsTable.vue", "styleGuard": true, "publicComponents": ["PButton","PEmptyState","PErrorState","PIconButton","PListToolbar","PSearchInput","PInput","PStatusBadge"] },
+        { "path": "frontend/src/views/admin/affiliates/useAffiliateList.ts" }
+      ],
+      "regions": ["PT-01 邀请汇总、邀请记录、返利记录和转出记录", "搜索、日期条件和失败重试、状态与汇总跳转"],
+      "compatibility": ["保留 DataTable、Pagination、排序与字段格式、用户详情和线下提现流程"],
+      "remaining": ["明细弹窗与提现表单内部仍沿用兼容组件，真实设备与读屏待验收"],
+      "evidence": ["frontend/src/views/admin/affiliates/__tests__/AdminAffiliateRecordsTable.spec.ts", "frontend/passion-preview/check_affiliates.py"]
+    },
     {
       "id": "user-orders",
       "status": "review",

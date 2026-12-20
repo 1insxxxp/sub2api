@@ -1,31 +1,35 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <TablePageLayout class="aff-records">
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="relative w-full md:w-80">
-            <Icon name="search" size="md" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input v-model="filters.search" type="text" class="input pl-10" :placeholder="t('admin.affiliates.records.searchPlaceholder')" @input="debounceLoad" />
-          </div>
-          <input v-model="filters.start_at" type="date" class="input w-full sm:w-44" :title="t('admin.affiliates.records.startAt')" @change="reloadFromFirstPage" />
-          <input v-model="filters.end_at" type="date" class="input w-full sm:w-44" :title="t('admin.affiliates.records.endAt')" @change="reloadFromFirstPage" />
-          <button class="btn btn-secondary px-2 md:px-3" :disabled="loading" :title="t('common.refresh')" @click="loadRecords">
-            <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-          </button>
-          <button
-            v-if="props.type === 'transfers'"
-            type="button"
-            class="btn btn-primary ml-auto"
-            data-test="affiliate-withdraw-open"
-            @click="withdrawDialog = true"
-          >
-            {{ t('admin.affiliates.withdraw.button') }}
-          </button>
-        </div>
+        <PListToolbar class="aff-toolbar" :filter-label="t('common.filter')" :active-filters="activeDates">
+          <template #search>
+            <PSearchInput v-model="filters.search" :clear-label="t('common.clear')"
+              :label="t('admin.affiliates.records.searchPlaceholder')"
+              :placeholder="t('admin.affiliates.records.searchPlaceholder')" @search="search" />
+          </template>
+          <template #actions>
+            <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadRecords" />
+            <PButton v-if="props.type === 'transfers'" variant="primary" data-test="affiliate-withdraw-open" @click="withdrawDialog = true">
+              {{ t('admin.affiliates.withdraw.button') }}
+            </PButton>
+          </template>
+          <template #filters>
+            <label class="aff-date">{{ t('admin.affiliates.records.startAt') }}
+              <PInput v-model="filters.start_at" type="date" @change="reloadFromFirstPage" />
+            </label>
+            <label class="aff-date">{{ t('admin.affiliates.records.endAt') }}
+              <PInput v-model="filters.end_at" type="date" @change="reloadFromFirstPage" />
+            </label>
+            <PButton :disabled="!activeDates" @click="resetDates">{{ t('common.reset') }}</PButton>
+          </template>
+        </PListToolbar>
       </template>
 
       <template #table>
-        <DataTable
+        <PErrorState v-if="errorMessage" role="alert" :title="t('common.error')" :message="errorMessage"
+          retryable :retry-label="t('common.retry')" @retry="loadRecords" />
+        <DataTable v-else
           :columns="columns" :mobile-layout="props.type === 'invites' ? { title: 'invitee', subtitle: 'inviter', summary: ['rate', 'total_rebate', 'created_at'] } : props.type === 'rebates' ? { title: 'order', subtitle: 'invitee', status: 'order_status', summary: ['order_amount', 'rebate_amount', 'created_at'] } : { title: 'user', subtitle: 'action', summary: ['amount', 'balance_after', 'created_at'] }"
           :data="records"
           :loading="loading"
@@ -35,6 +39,13 @@
           :sort-storage-key="sortStorageKey"
           @sort="handleSort"
         >
+          <template #empty>
+            <PEmptyState :title="t('common.noData')" :illustration="filters.search || activeDates ? 'search' : 'empty'">
+              <template v-if="filters.search || activeDates" #action>
+                <PButton @click="resetFilters">{{ t('common.reset') }}</PButton>
+              </template>
+            </PEmptyState>
+          </template>
           <template #cell-inviter="{ row }">
             <div>
               <UserCell
@@ -101,18 +112,12 @@
             </div>
           </template>
           <template #cell-rate="{ row }">
-            <div data-test="invite-rate-details" class="space-y-1 text-xs">
-              <div>
-                <div class="text-gray-500 dark:text-dark-400">{{ t('admin.affiliates.records.customOverride') }}</div>
-                <div data-test="rate-value" class="font-medium text-primary-600 dark:text-primary-400">
+            <div data-test="invite-rate-details" class="aff-rates">
+              <strong data-test="rate-value">{{ formatPercent(row.effective_rebate_rate_percent) }}</strong>
+              <div>{{ t('admin.affiliates.records.customOverride') }}
+                <span data-test="rate-value" class="aff-override">
                   {{ row.custom_rebate_rate_percent == null ? '-' : formatPercent(row.custom_rebate_rate_percent) }}
-                </div>
-              </div>
-              <div>
-                <div class="text-gray-500 dark:text-dark-400">{{ t('admin.affiliates.records.effectiveRate') }}</div>
-                <div data-test="rate-value" class="text-sm font-semibold text-gray-900 dark:text-white">
-                  {{ formatPercent(row.effective_rebate_rate_percent) }}
-                </div>
+                </span>
               </div>
             </div>
           </template>
@@ -128,7 +133,7 @@
             <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
           </template>
           <template #cell-order_status="{ row }">
-            <OrderStatusBadge v-if="row.order_status" :status="row.order_status" />
+            <OrderStatusBadge v-if="row.order_status" :status="row.order_status" passion />
             <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
           </template>
           <template #cell-total_rebate="{ row }">
@@ -143,12 +148,10 @@
           </template>
           <template #cell-rebate_amount="{ row }">
             <AmountText :value="row.rebate_amount" strong />
-            <span v-if="row.rebate_amount < 0" class="ml-1 text-xs text-amber-600 dark:text-amber-400">{{ t('admin.affiliates.records.refundClawback') }}</span>
+            <span v-if="row.rebate_amount < 0" class="aff-clawback">{{ t('admin.affiliates.records.refundClawback') }}</span>
           </template>
           <template #cell-action="{ row }">
-            <span :class="['badge whitespace-nowrap', row.action === 'withdraw' ? 'badge-warning' : 'badge-primary']">
-              {{ outflowTypeLabel(row.action) }}
-            </span>
+            <PStatusBadge :tone="row.action === 'withdraw' ? 'warning' : 'brand'" :label="outflowTypeLabel(row.action)" />
           </template>
           <template #cell-amount="{ row }">
             <AmountText :value="row.amount" strong />
@@ -173,7 +176,7 @@
 
       <template #pagination>
         <Pagination
-          v-if="pagination.total > 0"
+          v-if="pagination.total > 0 && !errorMessage"
           :page="pagination.page"
           :total="pagination.total"
           :page-size="pagination.page_size"
@@ -232,7 +235,8 @@ import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PEmptyState, PErrorState, PIconButton, PListToolbar, PSearchInput, PInput, PStatusBadge } from '@/components/passion'
+import { useAffiliateList } from './useAffiliateList'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import AffiliateOfflineWithdrawDialog from './AffiliateOfflineWithdrawDialog.vue'
 import type { Column } from '@/components/common/types'
@@ -251,8 +255,6 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const loading = ref(false)
-const records = ref<AffiliateRecord[]>([])
 const initialSearch = typeof window === 'undefined'
   ? ''
   : new URLSearchParams(window.location.search).get('search') || ''
@@ -262,7 +264,6 @@ const overviewDialog = ref(false)
 const overviewLoading = ref(false)
 const selectedOverview = ref<AffiliateUserOverview | null>(null)
 const withdrawDialog = ref(false)
-let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
 const columns = computed<Column[]>(() => {
   if (props.type === 'invites') {
@@ -354,27 +355,21 @@ async function fetchRecords(params: ListAffiliateRecordsParams): Promise<Paginat
   return affiliatesAPI.listTransferRecords(params)
 }
 
-async function loadRecords() {
-  loading.value = true
-  try {
-    const res = await fetchRecords(buildParams())
-    records.value = res.items || []
-    pagination.total = res.total || 0
-  } catch (error) {
-    appStore.showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
-  } finally {
-    loading.value = false
-  }
+const { items: records, loading, errorMessage, load: loadRecords, search, reloadFromFirstPage } = useAffiliateList<AffiliateRecord>(
+  () => fetchRecords(buildParams()), pagination,
+)
+
+const activeDates = computed(() => Number(!!filters.start_at) + Number(!!filters.end_at))
+
+function resetDates() {
+  filters.start_at = ''
+  filters.end_at = ''
+  reloadFromFirstPage()
 }
 
-function debounceLoad() {
-  if (debounceTimer) clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => reloadFromFirstPage(), 300)
-}
-
-function reloadFromFirstPage() {
-  pagination.page = 1
-  void loadRecords()
+function resetFilters() {
+  filters.search = ''
+  resetDates()
 }
 
 function handlePageChange(page: number) {
@@ -445,18 +440,22 @@ function formatDateTime(value: string | null | undefined): string {
   return value ? formatDisplayDateTime(value) : '-'
 }
 
+let overviewRequest = 0
 async function openUserOverview(userId: number) {
   if (!userId) return
+  const id = ++overviewRequest
   overviewDialog.value = true
   overviewLoading.value = true
   selectedOverview.value = null
   try {
-    selectedOverview.value = await affiliatesAPI.getUserOverview(userId)
+    const overview = await affiliatesAPI.getUserOverview(userId)
+    if (id === overviewRequest) selectedOverview.value = overview
   } catch (error) {
+    if (id !== overviewRequest) return
     overviewDialog.value = false
     appStore.showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
   } finally {
-    overviewLoading.value = false
+    if (id === overviewRequest) overviewLoading.value = false
   }
 }
 
@@ -473,7 +472,7 @@ const UserCell = defineComponent({
       h('div', { class: 'font-mono text-sm text-gray-900 dark:text-white' }, `#${cellProps.id}`),
       h(cellProps.clickable ? 'button' : 'div', {
         class: cellProps.clickable
-          ? 'max-w-56 truncate text-left text-sm font-medium text-primary-600 hover:text-primary-700 hover:underline dark:text-primary-400 dark:hover:text-primary-300'
+          ? 'aff-contact'
           : 'max-w-56 truncate text-sm text-gray-700 dark:text-gray-300',
         type: cellProps.clickable ? 'button' : undefined,
         onClick: cellProps.clickable ? () => emit('open', cellProps.id) : undefined,
@@ -490,9 +489,7 @@ const AmountText = defineComponent({
   },
   setup(amountProps) {
     return () => h('span', {
-      class: amountProps.strong
-        ? 'text-sm font-semibold text-emerald-600 dark:text-emerald-400'
-        : 'text-sm text-gray-900 dark:text-white',
+      class: ['aff-amount', { 'aff-highlight': amountProps.strong, 'aff-reversal': amountProps.value < 0 }],
     }, `$${formatAmount(amountProps.value)}`)
   },
 })
@@ -534,3 +531,25 @@ onMounted(() => {
   void loadRecords()
 })
 </script>
+
+<style scoped>
+.aff-toolbar { gap: var(--p-space-8); }
+.aff-date { display: grid; gap: var(--p-space-4); min-width: 0; font: var(--p-type-label); color: var(--p-color-text-secondary); }
+.aff-date :deep(input) { color: var(--p-color-text); width: 100%; }
+.aff-toolbar :deep(.p-filters) { grid-template-columns: repeat(2, minmax(0, 12rem)) auto; justify-content: start; }
+.aff-clawback { color: var(--p-color-warning); margin-inline-start: var(--p-space-4); font: var(--p-type-caption); }
+.aff-rates { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.aff-rates strong { color: var(--p-color-text); font: var(--p-type-body); font-weight: 600; }
+.aff-records :deep(.aff-amount) { font-variant-numeric: tabular-nums; }
+.aff-records :deep(.aff-highlight) { font-weight: 600; color: var(--p-color-success); }
+.aff-records :deep(.aff-reversal) { color: var(--p-color-warning); }
+.aff-records :deep(.aff-contact) { max-width: min(100%, 14rem); text-align: start; font: var(--p-type-body); color: var(--p-color-brand); white-space: normal; overflow-wrap: anywhere; }
+.aff-records :deep(.aff-contact:hover) { text-decoration: underline; }
+@media (pointer: coarse) {
+  .aff-records :deep(.aff-contact) { min-height: var(--p-size-touch-target); }
+}
+.aff-override { font-weight: 500; color: var(--p-color-brand); }
+@media (max-width: 639px) {
+  .aff-toolbar :deep(.p-filters) { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-8); }
+}
+</style>

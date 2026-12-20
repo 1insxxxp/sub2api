@@ -62,6 +62,7 @@
 cd frontend
 pnpm check:ui
 pnpm typecheck
+python3 -B passion-preview/check_affiliates.py --port 3000 --screenshots /tmp/passion-affiliates
 python3 passion-preview/check_admin.py --port 3000 --screenshots /tmp/passion-admin
 python3 passion-preview/check_keys.py --port 3000 --screenshots /tmp/passion-keys
 python3 passion-preview/check_public.py --port 3000 --screenshots /tmp/passion-public
@@ -108,6 +109,8 @@ python3 -B passion-preview/check_ranking.py --port 3000 --screenshots /tmp/passi
 自定义页、协议文档和 MCP 的 `check_documents.py` 在 320、390、768、1024、1280、1440 六档宽度和浅深主题下通过 12 组检查，覆盖四套色盘。验证请求失败重试、文档清洗、键盘与触摸目录定位、复制、局部横滚、嵌入页拖动及蛋黄靠边。相关 14 个文件的 239 项测试、完整类型检查、改动文件 ESLint、设计检查和生产构建通过。截图位于 `/tmp/passion-custom-documents`。外站与接口均使用本地夹具，仍需真机和读屏验收。
 
 用户订单页沿用原订单权限、退款资格判断、币种和提交参数。桌面保留订单表，768 至 1279 像素使用双列记录，手机使用单列。`check_orders.py` 用本地合成数据验证六档宽度、浅深模式、四套色盘、长编号、金额和手续费、异常重试、筛选重置、键盘取消、触控退款、请求参数及助手停靠。测试不提交真实订单。真机与读屏仍待验收。
+
+管理员邀请汇总、邀请记录、返利记录和提取记录共用查询状态和设计系统控件。`check_affiliates.py` 使用合成数据核对搜索回填、日期筛选、重试、退款追回及提取入口，拦截写入请求。用户概览和线下提现表单仍保留兼容实现。
 
 ## 后续执行
 
