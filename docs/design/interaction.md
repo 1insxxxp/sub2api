@@ -1,6 +1,6 @@
 # 公共交互与接口规范
 
-规范 `1.1.0` 的强制规则。本文、各组件详细章节、[页面流程](patterns.md) 一起使用。原有业务行为优先保留，发现不一致时列出兼容差异，不通过视觉改造悄悄改变。接口代码描述目标契约，当前可用能力查 [组件库手册](library.md)。
+规范 `1.2.0` 的强制规则。本文、各组件详细章节、[页面流程](patterns.md) 一起使用。原有业务行为优先保留，发现不一致时列出兼容差异，不通过视觉改造悄悄改变。接口代码描述目标契约，当前可用能力查 [组件库手册](library.md)。
 
 ## 阅读约定
 
@@ -15,6 +15,8 @@
 ```ts
 type Size = 'compact' | 'default' | 'comfortable'
 type Tone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info'
+type ThemePalette = 'blue' | 'teal' | 'coral' | 'graphite'
+type ThemeMode = 'light' | 'dark'
 type IllustrationScene = 'empty' | 'search' | 'offline' | 'complete' | 'locked' | 'missing' | 'workspace'
 type Value = string | number
 type Key = string | number

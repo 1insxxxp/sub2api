@@ -1,0 +1,160 @@
+{
+  "themes": {
+    "light": {
+      "canvas": "#f7f9fc",
+      "surface": "#ffffff",
+      "surfaceRaised": "#ffffff",
+      "surfaceMuted": "#f2f5f9",
+      "text": "#202b3c",
+      "textSecondary": "#546176",
+      "textDisabled": "#748093",
+      "borderSubtle": "#dce3ec",
+      "borderControl": "#8190a6",
+      "primary": "#2459c4",
+      "primaryHover": "#1e45a3",
+      "onPrimary": "#ffffff",
+      "brand": "#2459c4",
+      "brandHover": "#1e45a3",
+      "onBrand": "#ffffff",
+      "brandSoft": "#edf4ff",
+      "hover": "#f2f5fa",
+      "active": "#e7edf5",
+      "focus": "#2459c4",
+      "success": "#236733",
+      "successSoft": "#e8f6e8",
+      "warning": "#874d08",
+      "warningSoft": "#fff3d9",
+      "danger": "#af2e38",
+      "dangerSoft": "#feedef",
+      "onDanger": "#ffffff",
+      "info": "#305e9c",
+      "infoSoft": "#edf4ff",
+      "overlay": "rgb(11 17 17 / 38%)",
+      "shadowPopover": "0 2px 4px rgb(12 22 22 / 5%), 0 8px 24px rgb(12 22 22 / 10%)",
+      "shadowDialog": "0 16px 48px rgb(12 22 22 / 18%)",
+      "chart1": "#2459c4",
+      "chart2": "#5868bd",
+      "chart3": "#b56114",
+      "chart4": "#b53369",
+      "chart5": "#447543",
+      "chart6": "#5c6873"
+    },
+    "dark": {
+      "canvas": "#131619",
+      "surface": "#191d22",
+      "surfaceRaised": "#242a31",
+      "surfaceMuted": "#2a3038",
+      "text": "#eef3fa",
+      "textSecondary": "#b1bdcc",
+      "textDisabled": "#8b98aa",
+      "borderSubtle": "#353e49",
+      "borderControl": "#7e8fa4",
+      "primary": "#8cb8ff",
+      "primaryHover": "#b2d0ff",
+      "onPrimary": "#10213e",
+      "brand": "#8cb8ff",
+      "brandHover": "#b2d0ff",
+      "onBrand": "#10213e",
+      "brandSoft": "#203858",
+      "hover": "#272e37",
+      "active": "#323b47",
+      "focus": "#8cb8ff",
+      "success": "#96de9b",
+      "successSoft": "#203a27",
+      "warning": "#f7c774",
+      "warningSoft": "#412f17",
+      "danger": "#ff9da7",
+      "dangerSoft": "#482329",
+      "onDanger": "#300c10",
+      "info": "#a3c8ff",
+      "infoSoft": "#1c334f",
+      "overlay": "rgb(0 0 0 / 58%)",
+      "shadowPopover": "0 8px 24px rgb(0 0 0 / 28%), 0 1px 3px rgb(0 0 0 / 20%)",
+      "shadowDialog": "0 16px 48px rgb(0 0 0 / 36%)",
+      "chart1": "#8cb8ff",
+      "chart2": "#a2adff",
+      "chart3": "#f8b364",
+      "chart4": "#fa8dbb",
+      "chart5": "#ace185",
+      "chart6": "#b1bdc6"
+    }
+  },
+  "palettes": {
+    "blue": {
+      "light": {},
+      "dark": {}
+    },
+    "teal": {
+      "light": {
+        "primary": "#006c62",
+        "primaryHover": "#00544d",
+        "onPrimary": "#ffffff",
+        "brand": "#006c62",
+        "brandHover": "#00544d",
+        "onBrand": "#ffffff",
+        "brandSoft": "#e7f5f1",
+        "focus": "#00786e",
+        "chart1": "#007d71"
+      },
+      "dark": {
+        "primary": "#63e1c8",
+        "primaryHover": "#9bf1df",
+        "onPrimary": "#08221d",
+        "brand": "#63e1c8",
+        "brandHover": "#9bf1df",
+        "onBrand": "#08221d",
+        "brandSoft": "#163b34",
+        "focus": "#72e9d1",
+        "chart1": "#63e1c8"
+      }
+    },
+    "coral": {
+      "light": {
+        "primary": "#ac3d50",
+        "primaryHover": "#8d2e40",
+        "onPrimary": "#ffffff",
+        "brand": "#ac3d50",
+        "brandHover": "#8d2e40",
+        "onBrand": "#ffffff",
+        "brandSoft": "#fff0f2",
+        "focus": "#ac3d50",
+        "chart1": "#ac3d50"
+      },
+      "dark": {
+        "primary": "#ffa3b1",
+        "primaryHover": "#ffc3cc",
+        "onPrimary": "#36131c",
+        "brand": "#ffa3b1",
+        "brandHover": "#ffc3cc",
+        "onBrand": "#36131c",
+        "brandSoft": "#44242e",
+        "focus": "#ffa3b1",
+        "chart1": "#ffa3b1"
+      }
+    },
+    "graphite": {
+      "light": {
+        "primary": "#434d5c",
+        "primaryHover": "#303947",
+        "onPrimary": "#ffffff",
+        "brand": "#434d5c",
+        "brandHover": "#303947",
+        "onBrand": "#ffffff",
+        "brandSoft": "#edf0f4",
+        "focus": "#434d5c",
+        "chart1": "#526276"
+      },
+      "dark": {
+        "primary": "#c5cdd9",
+        "primaryHover": "#e5eaf0",
+        "onPrimary": "#1b2129",
+        "brand": "#c5cdd9",
+        "brandHover": "#e5eaf0",
+        "onBrand": "#1b2129",
+        "brandSoft": "#323a46",
+        "focus": "#c5cdd9",
+        "chart1": "#c5cdd9"
+      }
+    }
+  }
+}

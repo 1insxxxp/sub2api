@@ -6,6 +6,7 @@ body { margin: 0; }
 .nav-item { width: 100%; font: var(--p-type-label); padding: 8px 12px; min-height: var(--p-target); border-radius: var(--p-radius-control); margin-block: 2px; }
 .nav-item:hover { background: var(--p-color-active); }
 .nav-item[aria-current] { color: var(--p-color-brand); background: var(--p-color-brand-soft); font-weight: 600; }
+.nav-appearance { margin: 24px 4px 8px; padding-block-start: 16px; border-top: 1px solid var(--p-color-border-subtle); }
 .version, .model-id, code { font: var(--p-type-code); color: var(--p-color-text-secondary); }
 .theme-action { margin-inline-start: auto; }
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; padding-block: 16px 24px; }
@@ -91,4 +92,10 @@ summary { font: var(--p-type-label); color: var(--p-color-text-secondary); curso
 }
 @media (max-width: 359px) {
   .version { display: none; }
+}
+@media (max-height: 668px) {
+  .wordmark { height: var(--p-size-control-compact); }
+  .nav-title { margin-block: 8px 4px; }
+  .nav-item { margin-block: 0; }
+  .nav-appearance { margin-block: 8px 0; padding-block-start: 8px; }
 }

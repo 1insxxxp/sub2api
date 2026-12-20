@@ -1,6 +1,6 @@
 # 图像和动效
 
-规范 1.1.0。插画与基础反馈随组件库 0.3.0 提供。预览使用合成内容，入口为 `frontend/.vite/passion-ui.html#motion`。参见[组件契约](specs/feedback.md#pillustration)、[矢量图源](../../frontend/src/components/passion/feedback/PIllustration.vue)与[交互样板](../../frontend/passion-preview/FeedbackGallery.vue)。
+规范 1.2.0。插画与基础反馈随组件库 0.4.0 提供。预览使用合成内容，入口为 `frontend/.vite/passion-ui.html#motion`。参见[组件契约](specs/feedback.md#pillustration)、[矢量图源](../../frontend/src/components/passion/feedback/PIllustration.vue)与[交互样板](../../frontend/passion-preview/FeedbackGallery.vue)。
 
 ## 状态插画
 
@@ -19,14 +19,14 @@
 
 ## 图形语言
 
-- 统一使用 180 × 128 的视图坐标和圆角描边。主要轮廓宽 1.7，辅助短线宽 1.2，视觉底线在 y=104 附近。保持四周留白，使用正面视角和轻微叠放。通过轮廓和关键标记区分场景。
+- 默认白蓝简笔画。统一使用 180 × 128 的视图坐标和圆角描边。主要轮廓宽 1.7，辅助短线宽 1.2，视觉底线在 y=104 附近。保持四周留白，使用正面视角和轻微叠放。通过轮廓和关键标记区分场景，避免大面积填充和多层透视。
 - 纸面、侧面、凹槽和强调面分别使用 `surfaceRaised`、`surfaceMuted`、`brandSoft`、`brand`。轮廓使用 `textSecondary`，断开标记可用 `danger`。对勾、锁孔使用 `onBrand`。暗色直接取同名语义变量。图形中不嵌入文字、远端字体或外部图片。
 - `small` 宽 90，高 64。`default` 宽 144，高 102.4。`large` 宽 180，高 128。父级不足时按比例收窄，先预留位置，再渲染内容。缩略图始终静止。切换场景禁止改变相邻按钮位置。
 - 此组六幅图均为仓库内原创矢量图，由 Vue 内联输出，可离线使用。同页允许多实例，避免全局 SVG id。新场景同时更新 `IllustrationScene`、场景手册、预览及单测，先确认旧场景无法准确表达需求。
 
 ## 品牌插画
 
-`workspace` 表示服务连接。两端设备经过三层网关连接，中心 P 标记沿用预览字标的几何结构。图源为本地原创的[工作区矢量图](../../frontend/src/components/passion/feedback/WorkspaceArtwork.vue)。在欢迎说明、文档导读和工作区介绍中按需放置，操作列表和错误区使用上面的状态图。
+`workspace` 表示服务连接。采用客户端窗口、P 标记网关与服务端面板的平面连接图，圆端描边配少量强调色。图源为本地原创的[工作区矢量图](../../frontend/src/components/passion/feedback/WorkspaceArtwork.vue)。在欢迎说明、文档导读和工作区介绍中按需放置，操作列表和错误区使用上面的状态图。四套主题下结构不变，只替换语义色。
 
 ```vue
 <PIllustration scene="workspace" size="large" label="PassionAPI 网关连接两个服务端点" />
@@ -41,7 +41,7 @@
 | 头像 | `PAvatar` 支持 24、32、40、48，正方形取景，沿用调用方允许的资源地址 | 本地显示姓名缩写或 fallback，更换地址再尝试，不把姓名发送到第三方 |
 | 品牌和厂商 | 现有站点标识、厂商图标、蛋黄形象由原业务模块维护 | 保留可读名称，不重新着色厂商原标识 |
 | 产品与用户媒体 | 原始生成结果、上传参考、产品截图按实际比例展示，预览保留检查原图的路径 | 显示文件名或错误和恢复入口，避免空白占位掩盖失败 |
-| 欢迎与文档配图 | 本版提供 workspace 矢量图。需要额外位图时建议使用浅灰纸面、石墨结构、少量青绿，横向 3:2，四周留出安全区域 | 缺图时保留标题和可用操作，移除纯装饰位 |
+| 欢迎与文档配图 | 本版提供 workspace 矢量图。额外位图遵循白底蓝色线描、平面物件与少量浅蓝，横向 3:2，四周留出安全区域，支持深色对应版本 | 缺图时保留标题和可用操作，移除纯装饰位 |
 
 引入图片时记录来源、允许用途、授权、尺寸、裁切焦点、替代文字和深色适配。明确可复用的公共素材与仅供业务显示的内容。用户上传图片、密钥、真实邮箱及订单截图不得当作示例素材。对首屏以外的位图按需加载，预留宽高。图片承载实际读数时一并提供文字或表格。
 

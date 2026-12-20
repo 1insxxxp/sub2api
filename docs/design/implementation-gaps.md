@@ -1,6 +1,6 @@
 # 规范与预览实现差异
 
-2026年12月20日核对。详细规范为1.1.0，组件代码为0.3.0预览。下表列出31项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
+2026年12月20日核对。详细规范为1.2.0，组件代码为0.4.0预览。下表列出32项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
 
 | 组件 | 当前预览 | 规范目标中的扩展或行为核对 |
 | --- | --- | --- |
@@ -14,6 +14,7 @@
 | PSwitch | 布尔值、label、loading/disabled、原生button语义 | 目标公开focus、name与说明关联需核对；即时保存仍是父层职责。 |
 | PSelect | 单选、占位、禁用、原生popover、活动项键盘 | 尚无目标字段包装、readonly/loading、clear、empty文案、option插槽、前缀定位、公开focus/open事件。 |
 | PSegmentedControl | 标量选择、options/label、组disabled与逐项disabled、原生radio | 目标size、focus和长文案降级需补齐或明确适配。 |
+| PThemePicker | 四个命名预设、原生单选、禁用、focus、浅深色样 | 偏好由独立helper保存当前浏览器，未接入云端、任意HEX、账号隔离或旧业务主题入口。 |
 | PDialog | 五档width、受控open、title、closeLabel、dismissible、backdrop、initialFocus、side | returnFocus、description、统一关闭原因和遮罩拖动取消、嵌套/软键盘仍需补充；side后续转PDrawer并保留兼容。 |
 | PBadge | tone与默认内容 | size变体需补；静态标签不开放click。 |
 | PStatusBadge | label/tone/icon | 目标显式dot与优先级需要补；业务映射仍外置。 |

@@ -1,20 +1,22 @@
 # Passion UI · PassionAPI 全站设计系统
 
-详细规范 `1.1.0`，2026 年 12 月 20 日。语义变量与 Vue 预览为 `0.3.0`。适用于所有新 UI 和后续界面变更。用户端、管理员、认证、公开状态、独立入口使用同一套视觉基础和组件契约。旧页面保留功能与兼容约束，旧视觉基准自此废止。
+详细规范 `1.2.0`，2026 年 12 月 20 日。语义变量与 Vue 预览为 `0.4.0`。适用于所有新 UI 和后续界面变更。用户端、管理员、认证、公开状态、独立入口使用同一套视觉基础和组件契约。旧页面保留功能与兼容约束，旧视觉基准自此废止。
 
 ## 当前状态
 
-本版提供 57 项详细公共契约，每项含类型接口、尺寸、九类状态、交互、响应式、Vue 示例、兼容与至少三个验收用例。另有 13 种页面流程、14 组合成夹具、交付治理与完整性检查。[Vue 公共入口](../../frontend/src/components/passion/index.ts) 已导出 31 个预览组件，其余 26 项为规划。现有 42 个 common 组件各有明确去向。现有页面、应用入口、依赖、接口与业务数据未改动。
+本版提供 58 项详细公共契约，每项含类型接口、尺寸、九类状态、交互、响应式、Vue 示例、兼容与至少三个验收用例。另有 13 种页面流程、14 组合成夹具、交付治理与完整性检查。[Vue 公共入口](../../frontend/src/components/passion/index.ts) 已导出 32 个预览组件，其余 26 项为规划。现有 42 个 common 组件各有明确去向。现有页面、应用入口、依赖、接口与业务数据未改动。
 
 规范状态为 specified，描述可以据此开发和审查的目标。组件代码状态仍为 preview，具体差异见 [实现差异表](implementation-gaps.md)。新业务或新控件超出登记范围时补充相应规范和测试，再按任务接入。文档覆盖完整度、代码完成度和全站页面验收分别跟踪。
 
-Passion UI 把空间留给 API 名称、读数、状态和操作。石墨主按钮表示下一步，青绿标记当前位置与选择。浅色工作面配雾灰导航，深色切换为炭黑导航与亮字。列表用一条水平线分隔，金额沿同一右边线排列。桌面展示比较关系，手机将同一记录整理为身份、状态、核心数据和详情。
+Passion UI 默认采用白蓝色简笔画风格。白色工作面、细线轮廓与少量蓝色填充保持读数清晰，蓝色主按钮表示下一步，选中项配勾选或字重。提供蓝色、青绿、珊瑚、石墨四套色盘，每套均有浅深模式。错误、警告、成功等业务状态保持独立。列表用一条水平线分隔，金额沿同一右边线排列。桌面展示比较关系，手机将同一记录整理为身份、状态、核心数据和详情。
 
 ## 查看和开发
 
 从仓库根目录运行 `node frontend/passion-preview/build.mjs`，浏览器打开输出路径 `frontend/.vite/passion-ui.html`。仅使用示例数据，支持离线查看、主题切换、时段切换、筛选、详情和表单交互。预览不进入生产导航或后端静态目录。
 
 从导航进入“插画与动效”，或打开 `passion-ui.html#motion`。可分别查看六个状态场景和一张品牌插画、重播动画、模拟连接恢复及触发通知。选图规则和已有业务素材范围见[图像和动效](assets-motion.md)。
+
+导航下方的“主题色”提供四个有名称的色盘，顶部图标切换浅深模式，刷新后恢复本地选择。此预览的外观记录独立于现有站点设置。调用方通过 `PThemePicker`、`usePassionTheme` 和根容器的 `data-palette` / `data-theme` 接入，详见[主题规则](themes.md)。
 
 1. 先选 [页面模板](layouts.md) 与 [业务流程模式](patterns.md)，确定优先字段、主命令、页面状态与手机布局。
 2. 阅读 [公共交互](interaction.md) 和 [逐组件手册](specs/README.md)，再查 [组件登记表](catalog.json) 的 `preview`、[实际用法](library.md) 及 [实现差异](implementation-gaps.md)。通过统一入口导入。缺少能力时先补公共组件，再在需求涉及范围内接入。领域逻辑和权限留在原层。
@@ -29,7 +31,8 @@ Passion UI 把空间留给 API 名称、读数、状态和操作。石墨主按�
 | [图像和动效](assets-motion.md) | 六幅状态图、一幅品牌图、图片用途、动画节奏、降级与验收 |
 | [布局与响应式](layouts.md) | PC、平板、H5 布局、页面模板与滚动规则 |
 | [组件架构](architecture.md) | 自有组件库分层、目录、命名、依赖及兼容策略 |
-| [组件契约摘要](components.md) | 57 项组件的选型与最小接口速查 |
+| [主题规则](themes.md) | 白蓝默认、简笔画、四套色盘、偏好保存和状态色保护 |
+| [组件契约摘要](components.md) | 58 项组件的选型与最小接口速查 |
 | [逐组件详细手册](specs/README.md) | 全部接口、默认值、事件、插槽、九类状态、交互与验收 |
 | [公共交互](interaction.md) | 共享类型、事件时序、透传、状态优先级、焦点与浮层 |
 | [页面流程模式](patterns.md) | 13 种 PC/H5 组合方式和必须保留的业务边界 |
@@ -39,9 +42,9 @@ Passion UI 把空间留给 API 名称、读数、状态和操作。石墨主按�
 | [设计交付与维护](handoff.md) | 任务执行、设计标注、资产、例外、版本与交付模板 |
 | [迁移与治理](migration.md) | 各批次边界、多人协作、废弃和回退 |
 | [依据与决策](decisions.md) | 代码证据、外部参考、取舍及验证限制 |
-| [规则变量](tokens.json) | 公共组件样式的唯一取值源，生成限定作用域的 CSS |
+| [规则变量](tokens.json) | 公共组件样式的唯一取值源，生成限定作用域的 CSS 和图表、色样共用的 `theme-colors.json` |
 | [组件库手册](library.md) | 预览版覆盖范围、导入、组合方式和验收边界 |
-| [规范与实现差异](implementation-gaps.md) | 31 个预览实现与目标契约的逐项差异 |
+| [规范与实现差异](implementation-gaps.md) | 32 个预览实现与目标契约的逐项差异 |
 | [结构化规范索引](specification.json) | 规范版本、状态、章节及组件锚点映射 |
 | [本版验收记录](verification.md) | 已执行的检查、浏览器覆盖和未验证范围 |
 | [源码清单](inventory/README.md) | 全部 Vue 文件及路由的分类、快照和迁移去向 |
@@ -68,7 +71,7 @@ Passion UI 把空间留给 API 名称、读数、状态和操作。石墨主按�
 
 ```bash
 node docs/design/tools/check.mjs
-node --test docs/design/tools/contracts.test.mjs docs/design/tools/examples.test.mjs
+node --test docs/design/tools/*.test.mjs
 node docs/design/tools/examples.mjs --dependencies /Users/alien/Documents/sub2/frontend
 node docs/design/tools/inventory.mjs --check --dependencies /Users/alien/Documents/sub2/frontend
 git diff --check

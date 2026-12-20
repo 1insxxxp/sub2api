@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "status": "specified",
   "date": "2026-12-20",
-  "tokenVersion": "0.3.0",
-  "libraryVersion": "0.3.0",
+  "tokenVersion": "0.4.0",
+  "libraryVersion": "0.4.0",
   "requiredSections": ["接口", "视觉与状态", "交互与可访问性", "响应式与组合", "示例", "兼容", "验收"],
   "requiredStates": ["default", "hover", "focus-visible", "pressed", "selected", "disabled", "readonly", "loading", "invalid"],
   "components": [
@@ -49,6 +49,7 @@
     { "name": "PDrawer", "document": "specs/overlays.md", "anchor": "pdrawer" },
     { "name": "PTabs", "document": "specs/navigation.md", "anchor": "ptabs" },
     { "name": "PSegmentedControl", "document": "specs/navigation.md", "anchor": "psegmentedcontrol" },
+    { "name": "PThemePicker", "document": "specs/navigation.md", "anchor": "pthemepicker" },
     { "name": "PBreadcrumbs", "document": "specs/navigation.md", "anchor": "pbreadcrumbs" },
     { "name": "PPagination", "document": "specs/navigation.md", "anchor": "ppagination" },
     { "name": "PTable", "document": "specs/tables.md", "anchor": "ptable" },

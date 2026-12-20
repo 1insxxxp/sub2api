@@ -142,7 +142,7 @@ height未传桌面384、手机320。entry.id稳定且唯一，日志顺序由数
 
 ### 视觉与状态
 
-限定终端内使用dark主题的canvas、text、textSecondary、success、warning、danger、info语义变量，对应#111313、#f1f4f3、#adb8b7、#96de9b、#f7c774、#ff9da7、#a3c8ff。实现引用变量，不能在页面重复写色值。该显式暗色表面是已登记例外，外层弹窗仍随主题。等宽13/20、内边距12、圆角6，长行换行，时间与级别固定前缀，不画重复表头。
+限定终端内使用dark主题的canvas、text、textSecondary、success、warning、danger、info语义变量，实际值从当前tokens读取。实现引用变量，不能在页面重复写色值。该显式暗色表面是已登记例外，外层弹窗仍随主题。等宽13/20、内边距12、圆角6，长行换行，时间与级别固定前缀，不画重复表头。
 
 | 状态 | 规则 |
 | --- | --- |

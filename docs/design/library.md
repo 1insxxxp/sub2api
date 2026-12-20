@@ -2,7 +2,7 @@
 
 ## 版本与适用范围
 
-本手册描述 `0.3.0 / preview` 的实际代码。`1.1.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 31 个组件和独立的 `useToastQueue`。规划中的 26 个组件仍需实现。
+本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 32 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 26 个组件仍需实现。
 
 ## 接入方式
 
@@ -38,6 +38,7 @@ const name = ref('')
 | `PFormField`、`PInput`、`PTextarea` | `label`、`help`、`error`、`required` 放在字段层。插槽传递 `controlId`、`describedBy`、`invalid`，由调用方绑定至实际控件。单行输入提供前后插槽和 focus、select。只读与禁用使用原生属性。 |
 | `PCheckbox`、`PSwitch` | 布尔 v-model，必传 label。前者支持 indeterminate、hideLabel，后者支持 loading、disabled。切换只发出值，不写远端。 |
 | `PSelect`、`PSegmentedControl` | `label`、`options`、v-model，选项为 `{ value, label, disabled? }`。前者可空、可设置 placeholder，支持键盘与禁用项。后者为短枚举，使用同组单选语义。暂未提供多选、搜索或清空按钮。 |
+| `PThemePicker` | 受控主题色盘，必传 label 和 options，mode 默认 light。四个有名称的原生 radio 带勾选，可禁用并通过 focus 定位。只发选择，不写用户接口。根容器通过 data-palette 取色，详见[主题规则](themes.md)。 |
 | `PDialog` | 受控 `v-model:open`，必传 `title` 与 `closeLabel`。`initialFocus` 为返回元素的函数。默认 Esc 或关闭按钮请求关闭，`closeOnBackdrop` 显式开启。`side` 供模态侧栏用。关闭原因由 close 事件给出。 |
 | `PBadge`、`PStatusBadge` | 前者包裹标签内容，后者必传 label，可传 icon。tone 使用 neutral、brand、success、warning、danger、info。 |
 | `PStat`、`PChartFrame` | 数值由页面格式化。0 与未知分开，传入 loading 表示忙碌。图表框只提供标题、单位、时间范围、错误状态和插槽。图表实例与替代读数表由调用方提供。 |

@@ -1,6 +1,6 @@
 # 组件契约
 
-以下为 57 项组件的摘要与选型速查。完整目标接口、默认值、事件、插槽、状态、交互及验收见 [逐组件手册](specs/README.md)，共享类型与事件时序见 [公共交互](interaction.md)。当前可用子集与必填参数见 [组件库手册](library.md)，目标扩展见 [实现差异](implementation-gaps.md)。[组件登记表](catalog.json) 的 `preview` 数组列举实际导出，`existing` 只记录待核对的兼容来源。
+以下为 58 项组件的摘要与选型速查。完整目标接口、默认值、事件、插槽、状态、交互及验收见 [逐组件手册](specs/README.md)，共享类型与事件时序见 [公共交互](interaction.md)。当前可用子集与必填参数见 [组件库手册](library.md)，目标扩展见 [实现差异](implementation-gaps.md)。[组件登记表](catalog.json) 的 `preview` 数组列举实际导出，`existing` 只记录待核对的兼容来源。
 
 ## 通用契约
 
@@ -47,6 +47,7 @@
 | `PRadioGroup` | 标量值、options、label、orientation=vertical | 单选语义，方向键移动，触控标签整行命中 |
 | `PSwitch` | 布尔值、label、disabled、loading，update:modelValue | 用于立即开启／关闭的二元配置，不能替代多选勾选 |
 | `PSlider` | 数值、min、max、step、label、valueText | 提供键盘、数值可读文本及需要精确值时的输入方式 |
+| `PThemePicker` | `modelValue,options,label,mode,disabled` | 有名称与选中标记的预设主题色盘 |
 | `PFormSection` | title、可选 description，default／actions | 无外层卡片，按语义 fieldset／legend 或标题组织 |
 
 数值上下限来自实际业务参数，不因组件默认而限制请求上下文、输出 Token、预算或超时。PNumberInput 的 `precision` 只控制合法输入与显示，不替代服务端计费精度。

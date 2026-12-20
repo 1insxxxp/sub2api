@@ -115,6 +115,60 @@ radiogroup，原生同名 radio 或完整单选模式。方向键移动并选中
 2. disabled 不激活，当前项重按不发无意义更新。
 3. 英文膨胀和 320px 保持完整文字与44px触控，无滑块遮字。
 
+<a id="pthemepicker"></a>
+## PThemePicker
+
+从有名称的预设中选择主题色，浅深模式由外部独立控制。
+
+### 接口
+
+```ts
+type Props = { modelValue: ThemePalette; options: readonly { value: ThemePalette; label: string }[]; label: string; mode?: ThemeMode; disabled?: boolean } // light,false
+type Events = { 'update:modelValue': [value: ThemePalette] }
+type Slots = Record<string, never>
+type Methods = FocusMethods
+```
+
+### 视觉与状态
+
+原生 fieldset 和 legend，四列色盘，每项至少44宽、64高。24px圆色色样，当前项带勾选与文字下划线，色样根据 mode 取对应强调与反色文字。没有可见图标抖动或滑块。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 明确展示传入的当前值，不在控件内读取偏好。 |
+| hover | 只有目标项出现轻微中性底色。 |
+| focus-visible | 色样外显示2px焦点环，与勾选区分。 |
+| pressed | 选中目标，只发一次update。 |
+| selected | 原生radio checked、勾选、文字同时表示。 |
+| disabled | fieldset禁用，方向键与指针均不更改值。 |
+| readonly | 不适用，展示当前主题文字。 |
+| loading | 不适用，主题切换不需要网络。 |
+| invalid | 无效值不伪造选中项，由父层规范化偏好。 |
+
+### 交互与可访问性
+
+同一实例的radio共享useId生成的name，同一应用内不同实例不串组。Tab进入当前项，方向键移动并选择，Space选择。legend为组名，每个选项有完整可访问名称。focus定位当前可用项，没有当前值则定位首个可用项。重复选中不再发事件。
+
+### 响应式与组合
+
+可放在PC侧栏或H5导航抽屉，容器至少182px。320px页面保持44px触控和完整名称，不压缩文字。只控制palette，配合usePassionTheme及根容器两项属性，不改业务请求和表单状态。相关存储边界见[主题规则](../themes.md)。
+
+### 示例
+
+```vue
+<PThemePicker v-model="palette" :mode="mode" :options="palettes" label="主题色" />
+```
+
+### 兼容
+
+0.4.0预览已导出。当前四个合法值固定为blue、teal、coral、graphite。标签由调用方本地化。现有全局主题入口尚未替换，没有自定义HEX输入或云端同步。
+
+### 验收
+
+1. 逐个点击和键盘选择四套色盘，当前项、事件与根变量一致，焦点稳定。
+2. 同应用两实例不串组，disabled不发update，重复激活当前值不发update。
+3. light和dark的色样跟随各自值，320px无溢出，所有选项都有44px触控宽度。
+
 <a id="pbreadcrumbs"></a>
 ## PBreadcrumbs
 

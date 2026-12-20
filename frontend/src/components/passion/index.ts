@@ -2,6 +2,8 @@ import './tokens.css'
 import './passion.css'
 
 export type { ButtonVariant, ControlSize, IconName, IllustrationScene, Option, OptionValue, ToastMessage, Tone } from './types'
+export { themeColors, usePassionTheme, type ThemeMode, type ThemePalette } from './theme'
+export { default as PThemePicker } from './controls/PThemePicker.vue'
 export { useToastQueue } from './feedback/useToastQueue'
 export { default as PSearchInput } from './controls/PSearchInput.vue'
 export { default as PAvatar } from './data/PAvatar.vue'

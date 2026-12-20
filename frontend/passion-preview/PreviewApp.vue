@@ -4,7 +4,8 @@ import { useMediaQuery } from '@vueuse/core'
 import {
   PAppShell, PBadge, PButton, PCheckbox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
   PInlineAlert, PInput, PListToolbar, PPageHeader, PProgress, PRecordCard, PSegmentedControl,
-  PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea, type Tone
+  PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea,
+  PThemePicker, themeColors, usePassionTheme, type Tone
 } from '../src/components/passion'
 import * as library from '../src/components/passion'
 import tokens from '../../docs/design/tokens.json'
@@ -24,7 +25,8 @@ const pages = [
 const index = ref(location.hash === '#motion' ? 4 : 0)
 const page = computed(() => pages[index.value])
 const desktop = useMediaQuery('(min-width: 1024px)')
-const theme = ref<'light' | 'dark'>('light')
+const { mode: theme, palette: selectedPalette } = usePassionTheme()
+const paletteOptions = [{ value: 'blue', label: '蓝色' }, { value: 'teal', label: '青绿' }, { value: 'coral', label: '珊瑚' }, { value: 'graphite', label: '石墨' }] as const
 const hours = ref(24)
 const ranges = [{ value: 12, label: '近 12 小时' }, { value: 24, label: '近 24 小时' }]
 const values = computed(() => [624, 597, 311, 358, 264, 333, 349, 625, 611, 862, 917, 743, 823, 1123, 925, 1072, 954, 1260, 1532, 1218, 1180, 1410, 1186, 1489].slice(-hours.value))
@@ -50,7 +52,7 @@ const saved = ref({ ...form.value })
 const invalid = ref(false)
 const submitted = ref(false)
 const dirty = computed(() => JSON.stringify(saved.value) !== JSON.stringify(form.value))
-const colors = computed(() => tokens.themes[theme.value])
+const colors = computed(() => themeColors(selectedPalette.value, theme.value))
 const palette = ['primary', 'brand', 'surface', 'canvas', 'text', 'textSecondary', 'success', 'warning', 'danger', 'info', 'borderControl', 'focus'] as const
 const tones: Tone[] = ['neutral', 'brand', 'success', 'warning', 'danger', 'info']
 const entries = catalog.components.map(item => item.name).filter(name => name in library)
@@ -80,7 +82,7 @@ function save() {
 </script>
 
 <template>
-  <div class="passion-ui" :data-theme="theme">
+  <div class="passion-ui" :data-theme="theme" :data-palette="selectedPalette">
     <PAppShell navigation-label="导航" close-label="关闭导航">
       <template #navigation="{ close }">
         <div class="wordmark"><span aria-hidden="true">P</span>PassionAPI</div>
@@ -90,6 +92,7 @@ function save() {
             <PIcon :name="item.icon" />{{ item.title }}
           </button>
         </template>
+        <div class="nav-appearance"><PThemePicker v-model="selectedPalette" :mode="theme" label="主题色" :options="paletteOptions" /></div>
       </template>
       <template #header>
         <strong>Passion UI</strong><span class="version">v{{ tokens.specVersion }}</span>
@@ -106,7 +109,7 @@ function save() {
           <PStat label="首字延迟 P50" :value="hours === 24 ? 638 : 591" unit="ms" />
           <PStat label="余额消耗" :value="hours === 24 ? '$ 184.52' : '$ 123.06'" />
         </section>
-        <TrafficTrend :theme="theme" :values="values" :labels="labels" />
+        <TrafficTrend :theme="theme" :palette="selectedPalette" :values="values" :labels="labels" />
         <div class="section-title">
           <h2>请求量前三渠道</h2>
           <PButton variant="ghost" @click="navigate(1)">全部渠道<PIcon name="arrowRight" size="small" /></PButton>

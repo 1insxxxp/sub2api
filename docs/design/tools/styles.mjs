@@ -5,6 +5,10 @@ const source = new URL('../tokens.json', import.meta.url)
 const target = new URL('../../../frontend/src/components/passion/tokens.css', import.meta.url)
 const kebab = name => name.replace(/[A-Z]/g, character => `-${character.toLowerCase()}`)
 
+export function themeData({ themes, palettes }) {
+  return JSON.stringify({ themes, palettes }, null, 2) + '\n'
+}
+
 export function styles(tokens) {
   const base = []
   function group(name, values, unit = '') {
@@ -32,9 +36,19 @@ export function styles(tokens) {
     const selector = theme === 'light' ? '.passion-ui' : `.passion-ui[data-theme="${theme}"]`
     blocks.push(`${selector} {\n  color-scheme: ${theme};\n${fields.join('\n')}\n}`)
   }
+  for (const [name, palette] of Object.entries(tokens.palettes)) {
+    for (const mode of ['light', 'dark']) {
+      const fields = Object.entries(palette[mode]).map(([key, value]) => `  --p-color-${kebab(key)}: ${value};`)
+      if (!fields.length) continue
+      const selector = `.passion-ui[data-palette="${name}"]${mode === 'dark' ? '[data-theme="dark"]' : ''}`
+      blocks.push(`${selector} {\n${fields.join('\n')}\n}`)
+    }
+  }
   return blocks.join('\n\n') + '\n'
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  writeFileSync(target, styles(JSON.parse(readFileSync(source, 'utf8'))))
+  const tokens = JSON.parse(readFileSync(source, 'utf8'))
+  writeFileSync(target, styles(tokens))
+  writeFileSync(new URL('theme-colors.json', target), themeData(tokens))
 }
