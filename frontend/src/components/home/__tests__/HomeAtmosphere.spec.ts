@@ -29,11 +29,11 @@ afterEach(() => {
 })
 
 describe('Home atmosphere', () => {
-  it('restores clouds and three birds, and loads only the active scene', async () => {
+  it('keeps fallback clouds and five birds, and loads only the active scene', async () => {
     const page = render()
     await flushPromises()
     expect(page.findAll('.cloud')).toHaveLength(2)
-    expect(page.findAll('.flock span')).toHaveLength(3)
+    expect(page.findAll('.flock span')).toHaveLength(5)
     expect(page.find('.day-test').exists()).toBe(true)
     expect(page.find('.night-test').exists()).toBe(false)
     await page.setProps({ dark: true })
