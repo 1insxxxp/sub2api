@@ -18,7 +18,6 @@
       </div>
       <nav class="topnav" aria-label="主视图导航">
         <button class="view-tab active" type="button" data-view="detect">🔍 检测 <span id="resultCount" class="nav-count">0</span></button>
-        <button class="view-tab" type="button" data-view="fingerprint">🧬 模型指纹</button>
         <button class="view-tab" type="button" data-view="report">📋 报告</button>
         <button class="view-tab" type="button" data-view="history">🕘 记录</button>
         <button class="view-tab" type="button" data-view="stats">📊 统计</button>
@@ -27,9 +26,10 @@
     </div>
   </header>
   <main class="shell">
-    <section id="configuration" aria-labelledby="configurationTitle">
+    <section id="view-detect" class="detect-layout" aria-label="模型检测工作区">
+    <aside id="configuration" class="connection-column" aria-labelledby="configurationTitle">
       <div class="section-heading">
-        <div class="section-title"><span class="section-number">01</span><h2 id="configurationTitle">连接与模型</h2></div>
+        <div class="section-title"><span class="section-number">01</span><h2 id="configurationTitle">连接模型</h2></div>
         <span class="section-meta">OPENAI / GEMINI</span>
       </div>
       <div class="connection-panel">
@@ -76,11 +76,20 @@
           <div class="source-row" id="sourceRow"><span>OpenAI 兼容与 Gemini 原生清单</span></div>
         </details>
       </div>
-    </section>
-    <section class="tests-section" id="results" aria-labelledby="testsTitle">
+    </aside>
+    <section class="detection-workspace" aria-label="检测项目">
+      <div class="detection-toolbar">
+        <div class="detection-tabs" role="tablist" aria-label="检测项目">
+          <button class="detection-tab active" id="checkTabCapability" type="button" role="tab" data-check-view="capability" aria-selected="true" aria-controls="results"><span class="detection-tab-index">01</span><span>能力检测</span></button>
+          <button class="detection-tab" id="checkTabChannel" type="button" role="tab" data-check-view="channel" aria-selected="false" aria-controls="channel"><span class="detection-tab-index">02</span><span>Gemini 渠道</span></button>
+          <button class="detection-tab" id="checkTabFingerprint" type="button" role="tab" data-check-view="fingerprint" aria-selected="false" aria-controls="view-fingerprint"><span class="detection-tab-index">03</span><span>模型指纹</span></button>
+        </div>
+        <button class="small-btn workspace-cancel" id="cancelBtn" type="button" aria-label="停止所有检测" disabled hidden><svg class="icon" aria-hidden="true"><use href="#icon-square"></use></svg><span>停止</span></button>
+      </div>
+    <section class="tests-section check-panel" id="results" role="tabpanel" aria-labelledby="checkTabCapability">
       <div class="section-heading">
         <div class="section-title"><span class="section-number">02</span><h2 id="testsTitle">能力检测</h2></div>
-        <div class="batch-actions"><button class="small-btn" id="cancelBtn" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-square"></use></svg><span>停止</span></button><button class="primary" id="runAllBtn" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-play"></use></svg><span>开始全部检测</span></button></div>
+        <div class="batch-actions"><button class="primary" id="runAllBtn" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-play"></use></svg><span>开始全部检测</span></button></div>
       </div>
       <div class="test-meta-row"><div class="probe-note" id="lockNotice" role="status"></div><span class="test-count">4 TESTS · 150s / TEST</span></div>
       <div class="overview" id="overview" aria-label="检测结果汇总">
@@ -122,7 +131,7 @@
       <p class="cost-note"><svg class="icon" aria-hidden="true"><use href="#icon-info"></use></svg><span>检测会产生真实 API 请求，可能计费。停止后，已提交的请求仍可能产生费用。</span></p>
     </section>
 
-    <section class="channel-section" id="channel" aria-labelledby="channelTitle">
+    <section class="channel-section check-panel" id="channel" role="tabpanel" aria-labelledby="checkTabChannel" hidden>
       <div class="section-heading">
         <div class="section-title"><span class="section-number">03</span><h2 id="channelTitle">Gemini 渠道检测</h2></div>
         <div class="batch-actions">
@@ -154,7 +163,7 @@
         <details class="channel-disclaimer"><summary>检测方法与判断边界</summary><p>参考 GemiLens 的三阶段方法，采集 modelVersion、token 用量、thoughtSignature 前缀、安全评分、createTime 和 trafficType，再观察非法 topP、安全阈值、labels、seed 与 stop 的行为。输出对照使用同一道法医小说题，比较默认、BLOCK_NONE，深度检测受限时再尝试 OFF。</p><p>签名前缀只做格式匹配，没有密码学验签。字段缺失、网关拒绝或参数被忽略都不能单独证明某种渠道。OpenAI 安全参数透传取决于网关支持。token 数只作原始记录，补长后不适合与固定短提示基线比较。小说拒绝、关键词和推理答案均不用于认证模型身份。</p><p>默认由浏览器直接访问上游。服务端配置允许的域名后，请求会经过本服务转发，密钥随请求经过服务器，不记录或持久化。本地模式通过本机后端转发；检测摘要保存在浏览器，密钥仅保存在当前会话。导出时会脱敏密钥。</p></details>
       </div>
     </section>
-    <section id="view-fingerprint" class="aux-view" hidden aria-labelledby="fingerprintTitle">
+    <section id="view-fingerprint" class="aux-view check-panel" role="tabpanel" aria-labelledby="checkTabFingerprint" hidden>
       <div class="view-heading"><h2 id="fingerprintTitle">模型指纹检测</h2><p>基于 lmfpd 的数字挑战与参考模型库</p></div>
       <div class="channel-panel fingerprint-panel">
         <div class="fingerprint-toolbar"><div><div class="selection-label">当前待测模型</div><div id="fingerprintModel" class="selected-name">请先在上方选择模型</div></div><div class="batch-actions"><button id="fingerprintExport" class="small-btn" type="button" disabled>导出报告</button><button id="fingerprintStop" class="small-btn" type="button" disabled>停止</button><button id="fingerprintStart" class="primary" type="button" disabled>开始指纹检测</button></div></div>
@@ -166,6 +175,8 @@
         <p class="fingerprint-reference" id="fingerprintReference">参考库与 SDK 固定版本随项目安装，本地评分。</p>
         <details class="channel-disclaimer"><summary>检测方法与判断范围</summary><p>使用开源 lmfpd-sdk 生成三组随机数字挑战，并在本地参考模型库内评分。参考库未收录的模型也可能匹配到某个候选。排名分数、参考库内概率和响应中的 model 字段都无法单独确认模型身份。有效样本不足、输出截断或模型不遵循指令时，会标记证据有限或无法评分。</p><p>URL 与密钥发送到本探针后端，由后端直接请求你的模型接口。不会把密钥或模型响应发送到 lm.ikale.io。指纹结果保留在当前页面，可手动导出，刷新后清除。此功能不包含在四项能力检测中。</p><p>基于 MIT 许可的 lmfpd-sdk 与 lmfpd-data。版权与许可见项目 THIRD_PARTY_NOTICES.md。</p></details>
       </div>
+    </section>
+    </section>
     </section>
     <section id="view-report" class="aux-view" hidden><div class="view-heading"><h2>📋 检测报告</h2><p>最近一次渠道检测的结论和证据</p></div><div class="aux-card" id="reportContent">尚无检测结果。完成渠道检测后可在这里查看。</div><button id="copyReport" class="small-btn" type="button">复制摘要</button></section>
     <section id="view-history" class="aux-view" hidden><div class="view-heading"><h2>🕘 本地检测记录</h2><p>只在此浏览器保存摘要，不保存请求正文和 API 密钥</p></div><div id="historyList" class="aux-list"></div><button id="clearHistory" class="small-btn" type="button">清除本地记录</button></section>

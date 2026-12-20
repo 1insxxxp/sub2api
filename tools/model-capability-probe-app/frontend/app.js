@@ -355,6 +355,7 @@ function renderSelected() {
   document.querySelectorAll('.test-run').forEach(button => { button.disabled = state.running.has('channel') || state.running.has('fingerprint') || !available || state.batchBusy || state.running.has(button.dataset.kind) || (button.dataset.kind === 'frames' && state.running.has('video')) || (button.dataset.kind === 'video' && state.running.has('frames')); });
   el('runAllBtn').disabled = !available || locked;
   el('cancelBtn').disabled = state.running.size === 0;
+  el('cancelBtn').hidden = state.running.size === 0;
   el('channelStart').disabled = !available || locked;
   el('channelStop').disabled = !state.running.has('channel');
   el('channelDeep').disabled = locked; el('channelPadding').disabled = locked; el('manualModel').disabled = locked; el('useManualModel').disabled = locked; el('labSystem').disabled = locked; el('labPrompt').disabled = locked;
@@ -1047,10 +1048,19 @@ function renderArchive() {
   }
   showReport(items[0]);
 }
+function switchCheckView(view) {
+  const panels = { capability: 'results', channel: 'channel', fingerprint: 'view-fingerprint' };
+  for (const [name, id] of Object.entries(panels)) el(id).hidden = name !== view;
+  document.querySelectorAll('.detection-tab').forEach(tab => {
+    const active = tab.dataset.checkView === view;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+  });
+}
 function switchView(view) {
-  el('configuration').hidden = !['detect', 'fingerprint'].includes(view);
-  for (const id of ['results', 'channel']) el(id).hidden = view !== 'detect';
-  for (const id of ['fingerprint', 'report', 'history', 'stats', 'guide']) el('view-' + id).hidden = view !== id;
+  el('view-detect').hidden = view !== 'detect';
+  for (const id of ['report', 'history', 'stats', 'guide']) el('view-' + id).hidden = view !== id;
   document.querySelectorAll('.view-tab').forEach(tab => { tab.classList.toggle('active', tab.dataset.view === view); tab.setAttribute('aria-pressed', String(tab.dataset.view === view)); });
 }
 function useManualModel() {
@@ -1092,6 +1102,19 @@ el('modelSearch').addEventListener('input', renderModels);
 el('useManualModel').addEventListener('click', useManualModel);
 el('manualModel').addEventListener('keydown', event => { if (event.key === 'Enter') useManualModel(); });
 document.querySelectorAll('.view-tab').forEach(tab => tab.addEventListener('click', () => switchView(tab.dataset.view)));
+const detectionTabs = [...document.querySelectorAll('.detection-tab')];
+detectionTabs.forEach((tab, index) => {
+  tab.addEventListener('click', () => switchCheckView(tab.dataset.checkView));
+  tab.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? detectionTabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : detectionTabs.length - 1)) % detectionTabs.length;
+    const next = detectionTabs[nextIndex];
+    switchCheckView(next.dataset.checkView);
+    next.focus();
+  });
+});
+switchCheckView('capability');
 el('clearHistory').addEventListener('click', () => { if (confirm('确定清除本浏览器的全部检测摘要？')) { localStorage.removeItem(HISTORY_KEY); renderArchive(); } });
 el('copyReport').addEventListener('click', async () => { try { await navigator.clipboard.writeText(el('reportContent').innerText); el('copyReport').textContent = '已复制'; } catch (_) { el('copyReport').textContent = '复制失败，请手动选择文本'; } });
 renderArchive();

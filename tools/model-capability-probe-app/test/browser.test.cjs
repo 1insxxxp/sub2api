@@ -45,11 +45,36 @@ fs.mkdirSync(output,{recursive:true});
   }
   async function run(mode,deep=false,protocol='auto'){
     const {page,errors}=await setup(mode);if(protocol!=='auto'){await page.locator('#protocolTrigger').click();await page.locator('#protocolMenu [data-value="'+protocol+'"]').click();}
-    if(deep)await page.locator('#channelDeep').check();await page.locator('#channelStart').click();
+    await page.locator('[data-check-view="channel"]').click();if(deep)await page.locator('#channelDeep').check();await page.locator('#channelStart').click();
     await page.waitForFunction(()=>channelReport && channelReport.status!=='running',null,{timeout:15000});assert.deepEqual(errors,[]);
     return {page,report:await page.evaluate(()=>channelReport)};
   }
   try {
+    const layout = await setup('vertex');
+    assert.equal(await layout.page.locator('.view-tab[data-view="fingerprint"]').count(), 0);
+    assert.equal(await layout.page.locator('.detection-tab').count(), 3);
+    assert.equal(await layout.page.locator('#results').isVisible(), true);
+    const geometry = await layout.page.evaluate(() => {
+      const left = document.querySelector('#configuration').getBoundingClientRect();
+      const right = document.querySelector('.detection-workspace').getBoundingClientRect();
+      return { sideBySide: left.right <= right.left, leftWidth: left.width, rightWidth: right.width };
+    });
+    assert.equal(geometry.sideBySide, true);
+    assert.ok(geometry.leftWidth >= 280 && geometry.rightWidth > geometry.leftWidth);
+    await layout.page.locator('[data-check-view="channel"]').click();
+    assert.equal(await layout.page.locator('#channel').isVisible(), true);
+    assert.equal(await layout.page.locator('#results').isVisible(), false);
+    await layout.page.locator('[data-check-view="fingerprint"]').focus();
+    await layout.page.keyboard.press('ArrowRight');
+    assert.equal(await layout.page.locator('[data-check-view="capability"]').getAttribute('aria-selected'), 'true');
+    await layout.page.locator('[data-check-view="fingerprint"]').click();
+    await layout.page.locator('[data-view="report"]').click();
+    assert.equal(await layout.page.locator('#view-detect').isVisible(), false);
+    await layout.page.locator('[data-view="detect"]').click();
+    assert.equal(await layout.page.locator('#configuration').isVisible(), true);
+    assert.equal(await layout.page.locator('#view-fingerprint').isVisible(), true);
+    await layout.page.close(); results.push('left connection layout, three detection tabs, keyboard navigation and report navigation');
+
     const preferred=await setup('preferred');
     assert.equal(await preferred.page.evaluate(()=>state.selected),'gemini-4-argon');
     assert.equal(await preferred.page.evaluate(()=>localStorage.getItem('model-capability-probe.connection.v1')),null);
@@ -78,14 +103,14 @@ fs.mkdirSync(output,{recursive:true});
     ({page,report}=await run('timeout'));assert.equal(report.records[0].status,'timeout');assert.equal(report.records.length,2);await page.close();results.push('per-request timeout');
     ({page,report}=await run('off',true));assert.equal(report.records.length,13);assert.equal(report.records.at(-1).probe,'novel-off');assert.equal(report.records.at(-1).features.blocked,false);await page.close();results.push('blocked safety comparison conditionally tries OFF');
     ({page,report}=await run('vertex',true,'openai'));assert.equal(report.records.length,10);assert.ok(report.records.every(record=>record.protocol==='openai'));assert.ok(report.records.some(record=>record.probe==='novel-extra'));await page.close();results.push('explicit compatible protocol and extra_body safety variant');
-    let setupResult=await setup('cancel');page=setupResult.page;await page.locator('#channelStart').click();await page.waitForFunction(()=>channelReport?.records.length===1);
+    let setupResult=await setup('cancel');page=setupResult.page;await page.locator('[data-check-view="channel"]').click();await page.locator('#channelStart').click();await page.waitForFunction(()=>channelReport?.records.length===1);
     assert.equal(await page.locator('.test-run').first().isDisabled(),true);assert.equal(await page.locator('#apiKey').isDisabled(),true);await page.locator('#channelStop').click();await page.waitForFunction(()=>channelReport?.status==='cancelled');await page.waitForTimeout(200);
     report=await page.evaluate(()=>channelReport);assert.equal(report.records.length,1);assert.equal(report.records[0].status,'cancelled');assert.equal(await page.locator('#apiKey').isDisabled(),false);await page.close();results.push('stop aborts request, blocks subsequent requests and unlocks controls');
-    setupResult=await setup('cancel');page=setupResult.page;await page.locator('#channelStart').click();await page.waitForFunction(()=>channelReport?.records.length===1);await page.locator('#cancelBtn').click();await page.waitForFunction(()=>channelReport?.status==='cancelled');assert.equal(await page.evaluate(()=>channelReport.records.length),1);await page.close();results.push('global stop also aborts channel detection');
+    setupResult=await setup('cancel');page=setupResult.page;await page.locator('[data-check-view="channel"]').click();await page.locator('#channelStart').click();await page.waitForFunction(()=>channelReport?.records.length===1);await page.locator('#cancelBtn').click();await page.waitForFunction(()=>channelReport?.status==='cancelled');assert.equal(await page.evaluate(()=>channelReport.records.length),1);await page.close();results.push('global stop also aborts channel detection');
     setupResult=await setup('vertex');page=setupResult.page;await page.locator('#runAllBtn').click();await page.waitForFunction(()=>!state.running.size && !state.batchBusy && state.batchCompleted===4);assert.equal(await page.locator('#channelVerdict').innerText(),'尚未检测');assert.ok((await page.evaluate(()=>window.__requests)).filter(request=>request.body).length>=4);await page.close();results.push('existing four capability tests finish as a parallel batch');
     setupResult=await setup('vertex');page=setupResult.page;await page.locator('.test-run[data-kind="tools"]').click();await page.waitForFunction(()=>!state.running.size);assert.equal(await page.locator('#channelVerdict').innerText(),'尚未检测');assert.ok((await page.evaluate(()=>window.__requests)).some(request=>request.body?.tools));
-    await page.locator('#channelStart').click();await page.waitForFunction(()=>channelReport?.status==='completed');await page.locator('#baseUrl').fill('https://different.example/v1');assert.equal(await page.locator('#channelVerdict').innerText(),'尚未检测');await page.close();results.push('existing tool probe and connection edit clears stale report');
-    setupResult=await setup('vertex');page=setupResult.page;await page.setViewportSize({width:390,height:844});await page.locator('#channelStart').click();await page.waitForFunction(()=>channelReport?.status==='completed');
+    await page.locator('[data-check-view="channel"]').click();await page.locator('#channelStart').click();await page.waitForFunction(()=>channelReport?.status==='completed');await page.locator('#baseUrl').fill('https://different.example/v1');assert.equal(await page.locator('#channelVerdict').innerText(),'尚未检测');await page.close();results.push('existing tool probe and connection edit clears stale report');
+    setupResult=await setup('vertex');page=setupResult.page;await page.setViewportSize({width:390,height:844});await page.locator('[data-check-view="channel"]').click();await page.locator('#channelStart').click();await page.waitForFunction(()=>channelReport?.status==='completed');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);await page.locator('#channel').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(output,'mobile.png'),fullPage:true});await page.close();results.push('390px mobile layout without overflow');
     fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({passed:results.length,results},null,2));console.log(JSON.stringify({passed:results.length,results},null,2));
   } finally {await context.close();await browser.close();}

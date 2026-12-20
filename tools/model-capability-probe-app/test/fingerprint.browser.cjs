@@ -47,7 +47,7 @@ const { chromium } = require(process.env.PROBE_PLAYWRIGHT_MODULE || 'playwright-
     await page.locator('#apiKey').fill('test-fingerprint-browser-secret');
     await page.locator('#manualModel').fill('vet/gemini-probe');
     await page.locator('#useManualModel').click();
-    await page.locator('[data-view="fingerprint"]').click();
+    await page.locator('[data-check-view="fingerprint"]').click();
     return { page, errors };
   }
   try {
