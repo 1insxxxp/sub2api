@@ -50,13 +50,16 @@ float joinCloud(float a, float b) {
   return min(a, b) - h * h * 0.125;
 }
 float density(vec3 p) {
-  p.x -= sin(uTime * 0.022) * 0.35 + sin(uTime * 0.013 + p.z * 0.5) * 0.1;
-  p.y += sin(uTime * 0.018 + p.x * 0.3) * 0.035;
-  vec3 q = p - vec3(uAspect * 1.55 + sin(uTime * 0.025) * 0.16, -1.0, 0.0);
-  float d = puff(q, vec3(-1.0, -0.15, 0.0), vec3(1.4, 0.65, 0.9));
+  // Two wind layers: distant banks drift more slowly than the sunlit foreground.
+  float nearLayer = 1.0 - smoothstep(0.72, 1.12, p.y);
+  p.x -= mix(0.24 * sin(uTime * 0.019), 0.46 * sin(uTime * 0.032), nearLayer);
+  p.y += 0.045 * sin(uTime * 0.038 + p.x * 0.55);
+  float portrait = 1.0 - smoothstep(0.56, 1.15, uAspect);
+  vec3 q = p - vec3(uAspect * 1.55, -1.12 - portrait * 0.48, 0.0);
+  float d = puff(q, vec3(-1.0, -0.15, 0.0), vec3(1.45, 0.68, 0.9));
   d = joinCloud(d, puff(q, vec3(-0.25, 0.45, -0.1), vec3(0.9, 1.0, 1.0)));
-  d = joinCloud(d, puff(q, vec3(-0.55, 1.05, 0.2), vec3(0.45, 0.55, 0.6)));
-  d = joinCloud(d, puff(q, vec3(0.15, 0.9, 0.4), vec3(0.55, 0.45, 0.6)));
+  d = joinCloud(d, puff(q, vec3(-0.55, 1.05, 0.2), vec3(0.57, 0.76, 0.6)));
+  d = joinCloud(d, puff(q, vec3(0.15, 1.14, 0.4), vec3(0.55, 0.46, 0.6)));
   d = joinCloud(d, puff(q, vec3(0.7, 0.15, 0.15), vec3(1.1, 0.8, 0.95)));
   d = joinCloud(d, puff(q, vec3(0.6, 0.85, 0.55), vec3(0.45, 0.45, 0.55)));
   d = joinCloud(d, puff(q, vec3(-1.1, 0.5, 0.55), vec3(0.55, 0.5, 0.65)));
@@ -64,30 +67,35 @@ float density(vec3 p) {
   d = joinCloud(d, puff(q, vec3(1.5, -0.35, -0.2), vec3(1.4, 0.65, 0.85)));
   d = joinCloud(d, puff(q, vec3(-1.9, -0.7, -0.15), vec3(1.1, 0.4, 0.7)));
   d = min(d, puff(p, vec3(-uAspect * 1.9, -2.35, -0.5), vec3(1.9, 0.7, 0.9)));
-  d = min(d, puff(p, vec3(uAspect * 0.22, 1.25, -0.8), vec3(1.2, 0.23, 0.6)));
-  d = min(d, puff(p, vec3(uAspect * 1.65, 1.8, -0.7), vec3(0.9, 0.25, 0.6)));
+  d = min(d, puff(p, vec3(uAspect * 0.09, 1.23, -0.8), vec3(1.13, 0.18, 0.58)));
+  d = min(d, puff(p, vec3(uAspect * 1.79, 1.83, -0.7), vec3(0.92, 0.28, 0.62)));
   if (d > 0.25) return 0.0;
-  vec3 wind = vec3(uTime * 0.014, uTime * 0.003, 0.0);
-  float detail = texture(uNoise, p * 0.42 - wind).r * 0.7
-    + texture(uNoise, p * 1.4 - wind * 1.4).r * 0.23
-    + texture(uNoise, p * 4.0 - wind * 1.8).r * 0.07;
-  return smoothstep(0.02, 0.25, -d + (detail - 0.51) * 1.35);
+  vec3 wind = vec3(0.011, 0.003, 0.001) * uTime * mix(0.48, 1.0, nearLayer);
+  float detail = texture(uNoise, p * 0.49 - wind).r * 0.61
+    + texture(uNoise, p * 1.55 - wind * 1.5).r * 0.28
+    + texture(uNoise, p * 4.0 - wind * 1.8).r * 0.11;
+  float edge = 1.0 - smoothstep(0.16, 0.25, d);
+  return edge * smoothstep(0.015, 0.21, -d + (detail - 0.51) * 1.55);
 }
 void main() {
   vec2 screen = (vUv * 2.0 - 1.0 + uPointer * 0.025) * vec2(uAspect * 2.4, 2.4);
-  vec3 sky = mix(vec3(0.61, 0.81, 0.94), vec3(0.15, 0.43, 0.75), pow(vUv.y, 0.7));
+  vec3 sky = mix(vec3(0.66, 0.86, 0.99), vec3(0.075, 0.36, 0.79), pow(vUv.y, 0.82));
+  // Thin high-altitude streaks use two noise reads per pixel, outside the volume loop.
+  vec3 high = vec3(screen.x * 0.16 - uTime * 0.0016, screen.y * 1.15 - screen.x * 0.24, 0.33);
+  float cirrus = texture(uNoise, high).r * 0.75 + texture(uNoise, high * 3.1).r * 0.25;
+  sky = mix(sky, vec3(1.0), smoothstep(0.51, 0.73, cirrus) * smoothstep(0.52, 1.0, vUv.y) * 0.22);
   vec4 cloud = vec4(0.0);
   vec3 sun = normalize(vec3(-0.8, 0.9, 0.25));
-  for (int i = 0; i < 32; i++) {
-    float depth = 2.75 - float(i) * 0.17;
+  for (int i = 0; i < 25; i++) {
+    float depth = 1.9 - float(i) * 0.17;
     vec3 p = vec3(screen * (1.0 - depth * 0.025) + uPointer * depth * 0.04, depth);
     float amount = density(p);
     if (amount > 0.001) {
       float shadow = density(p + sun * 0.25) * 0.4 + density(p + sun * 0.65) * 0.75
         + density(p + sun * 1.3) * 0.8;
       float light = exp(-shadow * 1.4);
-      vec3 color = mix(vec3(0.46, 0.62, 0.8), vec3(1.0, 0.995, 0.98), light);
-      color = mix(color, sky, 0.08);
+      vec3 color = mix(vec3(0.38, 0.54, 0.76), vec3(1.04, 1.025, 0.995), light);
+      color = mix(color, sky, mix(0.16, 0.045, smoothstep(-1.1, 0.55, depth)));
       float alpha = 1.0 - exp(-amount * 0.65);
       cloud.rgb += (1.0 - cloud.a) * color * alpha;
       cloud.a += (1.0 - cloud.a) * alpha;

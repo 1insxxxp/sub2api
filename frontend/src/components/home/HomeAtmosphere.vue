@@ -46,23 +46,23 @@ useIntersectionObserver(host, ([entry]) => { inView.value = entry?.isIntersectin
 .home-atmosphere, .scenery, .scene-layer { position: absolute; inset: 0; pointer-events: none; }
 .scenery { overflow: hidden; }
 .day { background: linear-gradient(155deg, #e9f6ff 0%, #b5ddff 53%, #6eace6 100%); }
-.day::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(243 250 255 / 92%), rgb(234 247 255 / 68%) 32%, transparent 72%); }
+.day::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(243 250 255 / 90%), rgb(234 247 255 / 65%) 32%, transparent 70%); }
 .night { background: #080d16; }
 .night :deep(.relay-scene) { mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 35%) 28%, black 56%); }
 .cloud { position: absolute; max-width: none; height: auto; }
 .distant { top: -5%; right: 17%; width: max(300px, 46%); opacity: .58; }
 .near { top: 19%; right: -9%; width: max(620px, 85%); }
 .day:has(.day-sky-canvas.is-ready) .cloud { opacity: 0; transition: opacity 720ms ease; }
-.flock { --flock-opacity: .72; position: absolute; z-index: 1; top: 22%; left: 70%; width: 112px; height: 54px; color: #385c7a; opacity: var(--flock-opacity); animation: flight 58s linear -12s infinite; will-change: transform; }
-.flock span { --bird-size: 21px; --wing-period: 2.7s; --wing-delay: -.42s; position: absolute; top: 0; left: 77px; width: var(--bird-size); height: 8px; border-radius: 50%; background: linear-gradient(currentColor, currentColor) center 3px / 2px 5px no-repeat; }
+.flock { --flock-opacity: .82; position: absolute; z-index: 1; top: 24%; left: 70%; width: 112px; height: 54px; color: #2f516d; opacity: var(--flock-opacity); animation: flight 58s linear -12s infinite; will-change: transform; }
+.flock span { --bird-size: 23px; --wing-period: 2.7s; --wing-delay: -.42s; position: absolute; top: 0; left: 77px; width: var(--bird-size); height: 8px; animation: glide calc(3 * var(--wing-period)) ease-in-out calc(4 * var(--wing-delay)) infinite; }
 .flock span:nth-child(2) { --bird-size: 17px; --wing-period: 2.5s; --wing-delay: -.82s; top: 15px; left: 51px; }
 .flock span:nth-child(3) { --bird-size: 13px; --wing-period: 3.1s; --wing-delay: -.13s; top: 25px; left: 29px; }
 .flock span:nth-child(4) { --bird-size: 15px; --wing-period: 2.9s; --wing-delay: -1.3s; top: 33px; left: 70px; }
 .flock span:nth-child(5) { --bird-size: 11px; --wing-period: 3.3s; --wing-delay: -1.8s; top: 40px; left: 9px; }
-.flock span::before, .flock span::after { position: absolute; top: 0; width: 54%; height: 100%; border-top: 1.4px solid currentColor; border-radius: 70% 65% 0 0; content: ''; animation: wing var(--wing-period) ease-in-out var(--wing-delay) infinite; }
-.flock span::before { --wing-up: 28deg; --wing-down: -37deg; left: 0; transform-origin: right 45%; }
-.flock span::after { --wing-up: -28deg; --wing-down: 37deg; right: 0; transform-origin: left 45%; }
-.is-paused .flock, .is-paused .flock span::before, .is-paused .flock span::after { animation-play-state: paused; }
+.flock span::before, .flock span::after { position: absolute; top: 1px; width: 52%; height: 65%; border-top: 1.6px solid currentColor; border-radius: 80% 80% 0 0; content: ''; animation: wing var(--wing-period) ease-in-out var(--wing-delay) infinite; }
+.flock span::before { --wing-up: 26deg; --wing-down: -32deg; left: 0; transform-origin: right 58%; }
+.flock span::after { --wing-up: -26deg; --wing-down: 32deg; right: 0; transform-origin: left 58%; }
+.is-paused .flock, .is-paused .flock span, .is-paused .flock span::before, .is-paused .flock span::after { animation-play-state: paused; }
 .motion-toggle { position: absolute; right: var(--p-gutter); bottom: var(--p-space-16); z-index: 2; pointer-events: auto; background: var(--p-color-surface); border: 1px solid var(--p-color-border-subtle); }
 .transition-cloud { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .atmosphere-enter-active { z-index: 1; transition: opacity 1100ms cubic-bezier(.22, .6, .3, 1); }
@@ -71,9 +71,15 @@ useIntersectionObserver(host, ([entry]) => { inView.value = entry?.isIntersectin
 .night.atmosphere-enter-active .transition-cloud { animation: cloud-reveal 1100ms ease-out both; }
 @keyframes cloud-reveal { 0% { opacity: .6; } 35% { opacity: .25; } 100% { opacity: 0; transform: translateY(-2%) scale(1.025); } }
 @keyframes wing {
-  0%, 30%, 65%, 100% { transform: rotate(var(--wing-up)); }
-  15%, 45% { transform: rotate(var(--wing-down)) scaleX(.82); }
-  80% { transform: rotate(calc(var(--wing-up) * .65)); }
+  0%, 24%, 48%, 100% { transform: rotate(var(--wing-up)); }
+  10%, 35% { transform: rotate(var(--wing-down)) scaleX(.85); }
+  63% { transform: rotate(calc(var(--wing-up) * .28)) scaleY(.85); }
+  88% { transform: rotate(calc(var(--wing-up) * .36)) scaleY(.9); }
+}
+@keyframes glide {
+  0%, 100% { transform: translate(0, 0) rotate(-3deg); }
+  32% { transform: translate(-4px, -6px) rotate(5deg); }
+  70% { transform: translate(3px, 4px) rotate(-6deg); }
 }
 @keyframes flight {
   0% { opacity: 0; transform: translate(36vw, 16px) rotate(-4deg); }
@@ -85,7 +91,7 @@ useIntersectionObserver(host, ([entry]) => { inView.value = entry?.isIntersectin
   100% { opacity: 0; transform: translate(-100vw, -18px) rotate(-3deg); }
 }
 @media (max-width: 759px) {
-  .day::after { background: linear-gradient(180deg, rgb(239 249 255 / 68%), rgb(230 244 255 / 66%) 48%, transparent 90%); }
+  .day::after { background: linear-gradient(180deg, rgb(239 249 255 / 42%), rgb(230 244 255 / 72%) 46%, transparent 86%); }
   .distant { top: 1%; right: 14%; }
   .near { top: 31%; right: -58%; }
   .flock { --flock-opacity: .8; top: 16%; left: 60%; scale: .85; }

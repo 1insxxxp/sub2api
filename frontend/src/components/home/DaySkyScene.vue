@@ -107,6 +107,13 @@ onMounted(() => {
     ready.value = false
     stop()
   }
+  const restored = () => {
+    if (released) return
+    // Three rebuilds the WebGL state before this listener runs. Reapply the current size and pause preference.
+    failed = false
+    resize()
+    syncPaused?.()
+  }
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches
   const observer = new ResizeObserver(resize)
   dispose = () => {
@@ -117,6 +124,7 @@ onMounted(() => {
     hero.removeEventListener('pointermove', move)
     hero.removeEventListener('pointerleave', reset)
     element.removeEventListener('webglcontextlost', lost)
+    element.removeEventListener('webglcontextrestored', restored)
     geometry.dispose()
     material.dispose()
     noise.dispose()
@@ -124,6 +132,7 @@ onMounted(() => {
     renderer.forceContextLoss()
   }
   element.addEventListener('webglcontextlost', lost)
+  element.addEventListener('webglcontextrestored', restored)
   if (finePointer) {
     hero.addEventListener('pointermove', move, { passive: true })
     hero.addEventListener('pointerleave', reset)

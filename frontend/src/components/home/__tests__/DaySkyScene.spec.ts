@@ -94,6 +94,24 @@ describe('Day sky lifecycle', () => {
     expect(state.frames.size).toBe(0)
   })
 
+  it.each([true, false])('redraws after GPU recovery while preserving paused=%s', async paused => {
+    const page = render(paused)
+    page.element.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+    await page.vm.$nextTick()
+    expect(page.classes()).not.toContain('is-ready')
+    page.element.dispatchEvent(new Event('webglcontextrestored'))
+    await page.vm.$nextTick()
+    expect(state.render).toHaveBeenCalledTimes(2)
+    expect(page.classes()).toContain('is-ready')
+    expect(state.frames.size).toBe(paused ? 0 : 1)
+    const canvas = page.element
+    page.unmount()
+    pages.pop()
+    canvas.dispatchEvent(new Event('webglcontextrestored'))
+    expect(state.render).toHaveBeenCalledTimes(2)
+    expect(state.frames.size).toBe(0)
+  })
+
   it('limits submissions to 30fps and preserves fractional frame time', () => {
     render()
     for (let index = 0; index <= 60; index++) {
