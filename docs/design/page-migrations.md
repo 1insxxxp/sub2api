@@ -20,6 +20,8 @@
 | 账号管理 | 公共工具栏、搜索、筛选展开、创建与刷新入口、PC 列表和 H5 记录布局 | 待验收 |
 | API 密钥 | 公共控件、工具栏、手机记录、状态、进度、空状态、重试和浮层主题 | 待验收 |
 | 用户仪表盘 | 无外框统计、平台配额、趋势明细、模型分布、可操作日历、最近使用与快捷入口 | 待验收 |
+| 模型排行 | 搜索、统计范围、推荐度、桌面表格、手机记录、创建密钥和复制 | 待验收 |
+| 我的订阅 | 状态与倍率、日周月用量、到期时间、续费和失败重试 | 待验收 |
 | 其余页面内部 | 保持业务组件与原功能，分批接入 | 待处理 |
 
 后台采用 216px 展开侧栏、64px 折叠侧栏、52px 顶部栏。手机使用独立抽屉，触控区域至少 44px，关闭后恢复触发点焦点。白蓝为默认，侧栏底部提供蓝色、青绿、珊瑚、石墨四套色盘。浅深模式沿用站点偏好，色盘存于本机浏览器。状态色保持独立。
@@ -64,6 +66,8 @@ python3 passion-preview/check_public.py --port 3000 --screenshots /tmp/passion-p
 python3 passion-preview/check_sky.py --port 3000 --screenshots /tmp/passion-home-sky
 python3 -B passion-preview/check_recovery.py --port 3000 --screenshots /tmp/passion-recovery
 python3 -B passion-preview/check_callbacks.py --port 3000 --screenshots /tmp/passion-callbacks
+python3 -B passion-preview/check_documents.py --port 3000 --screenshots /tmp/passion-documents
+python3 -B passion-preview/check_ranking.py --port 3000 --screenshots /tmp/passion-ranking-subscriptions
 ```
 
 浏览器脚本要求本地前端已经启动，并使用本机现有 Playwright 与 Chrome。脚本拦截浏览器 API，使用合成数据，阻止外部请求，不登录真实用户，不调用收费模型，不提交真实数据。截图保存在显式指定的本机临时目录，不进入生产静态资源。
@@ -93,6 +97,8 @@ python3 -B passion-preview/check_callbacks.py --port 3000 --screenshots /tmp/pas
 协议文档与 MCP 连接页面接入公共组件。文档使用 760px 阅读宽度并保留 DOMPurify、配置文档和更新时间，语言切换立即更新内置合规文本，失败可原地重试。MCP 使用无外框分区、共享字段、权限标记、状态和原生对话框，长名称与客户端 ID 可换行，保留复制地址、独立加载及撤销前确认。撤销期间禁用重复提交与刷新，失效授权继续支持撤销。
 
 本批相关认证、布局、客服、组件与页面的 43 个测试文件、536 项用例通过。完整类型检查、改动文件 ESLint、`pnpm check:ui` 与生产构建通过，构建保留既有 Browserslist、Node 子进程、混合导入及大分块提示。`check_documents.py` 覆盖六档宽度、浅深主题与四套色盘，共 12 组，包含文档清洗、缺失、语言切换、连接加载失败、复制、长字段、撤销失败与重试、Esc 回焦、处理中禁用及空状态。截图在 `/tmp/passion-documents-verified`。全部接口为本地模拟响应，没有读取客户数据、撤销真实授权或发出付费调用。真实设备、读屏及实际 OAuth 客户端仍待验收。
+
+模型排行和我的订阅使用 `check_ranking.py` 在 320、390、768、1024、1280、1440 六档宽度与浅深色下通过 12 组浏览器检查，覆盖四套色盘。模型排行验证长名称、时间切换、搜索清空、键盘创建、提交时禁用、密钥遮罩与复制、Esc 回焦和管理入口。我的订阅验证错误重试和空列表、长名称与状态排版、高峰时区、超额金额、一次性额度、暂停与到期状态，以及键盘和触控续费跳转。截图在 `/tmp/passion-ranking-subscriptions`。使用合成接口响应，未创建真实密钥或支付订单，未验证真机和读屏。
 
 ## 后续执行
 

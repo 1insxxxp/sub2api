@@ -630,7 +630,7 @@ export default {
     range24h: 'Last 24 hours',
     range7d: 'Last 7 days',
     range30d: 'Last 30 days',
-    searchPlaceholder: 'Search models or groups in the ranking',
+    searchPlaceholder: 'Model or group',
     rank: 'Rank',
     model: 'Model',
     group: 'Group',

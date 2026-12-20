@@ -449,7 +449,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/ModelRankingView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "user-ranking"
     },
     {
       "id": "main:/model-status",
@@ -589,7 +590,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/SubscriptionsView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "user-subscriptions"
     },
     {
       "id": "main:/usage",
@@ -609,6 +611,28 @@
     }
   ],
   "units": [
+    {
+      "id": "user-ranking",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/ModelRankingView.vue", "styleGuard": true, "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PErrorState", "PIcon", "PIconButton", "PListToolbar", "PProgress", "PRecordCard", "PSearchInput", "PSegmentedControl", "PSkeleton", "PTable"] }
+      ],
+      "regions": ["本地搜索、统计时间、刷新、排序与推荐度", "桌面表格、手机记录、加载、空状态、重试、创建和复制密钥"],
+      "compatibility": ["保留排行榜请求及过期响应保护、分组和密钥名参数、密钥管理跳转", "密钥仅供复制，界面用掩码显示"],
+      "remaining": ["真实设备与读屏验收"],
+      "evidence": ["frontend/src/views/user/__tests__/ModelRankingView.spec.ts", "frontend/passion-preview/check_ranking.py"]
+    },
+    {
+      "id": "user-subscriptions",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/SubscriptionsView.vue", "styleGuard": true, "publicComponents": ["PBadge", "PButton", "PEmptyState", "PErrorState", "PProgress", "PRecordCard", "PSkeleton", "PStatusBadge"] }
+      ],
+      "regions": ["分组、平台、状态、倍率、用量、重置与到期时间", "续费入口、加载、失败重试、空状态"],
+      "compatibility": ["保留订阅 API、服务器时区、高峰窗口、到期和一次性额度规则", "仅有效订阅可续费，仍按原分组跳转购买页"],
+      "remaining": ["真实设备与读屏验收，购买页另行迁移"],
+      "evidence": ["frontend/src/views/user/__tests__/SubscriptionsView.mobile.spec.ts", "frontend/passion-preview/check_ranking.py"]
+    },
     {
       "id": "legal-documents",
       "status": "review",
