@@ -92,6 +92,25 @@ export default {
   },
 
   // API Keys
+  customGroups: {
+    count: '{count} groups', models: '{count} models', selected: '{count} selected',
+    new: 'New group', edit: 'Edit custom group', create: 'New custom group', back: 'Back to groups',
+    empty: 'No custom groups yet', unavailable: 'Unable to load custom groups and sources',
+    active: 'Enable', disabled: 'Disable', name: 'Name', example: 'Example: Writing models',
+    enabledState: 'Enabled', disabledState: 'Disabled',
+    sources: 'Models and sources', search: 'Search models and sources', searchHint: 'Model or source',
+    clear: 'Clear search', none: 'No matching models or sources', noModels: 'This group has no available models.',
+    results: '{groups} sources · {models} models', all: 'Select all', matches: 'Select results',
+    allLabel: 'Select all models', matchesLabel: 'Select all search results', expandAll: 'Expand all', collapseAll: 'Collapse all',
+    allInGroup: 'Select group', matchedInGroup: 'All matches', selectGroup: 'Select all models in {name}', selectMatches: 'Select matching models in {name}',
+    model: 'Source model', source: 'Source group', alias: 'Request name',
+    aliasHint: 'Each route needs a unique request name. Routing and billing use the source model and group.',
+    blank: 'Enter a request name', tooLong: 'Use up to 200 characters', duplicate: 'Request names must be unique, ignoring case',
+    choose: 'Select at least one source model', fix: 'Check the request names', saved: 'Custom group saved', saveFailed: 'Unable to save group',
+    delete: 'Delete custom group', confirm: 'Delete “{name}”?', affected: '{count} API keys', bound: 'API keys',
+    unbind: 'This group is linked to {keys}. Deleting it will restore their original groups.',
+    force: 'Unlink and delete', deleted: 'Custom group deleted', unbound: 'Custom group deleted and {count} keys unlinked', deleteFailed: 'Unable to delete group. Try again.'
+  },
   keys: {
     title: 'API Keys',
     description: 'Manage your API keys and access tokens',

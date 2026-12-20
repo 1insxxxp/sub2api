@@ -234,7 +234,7 @@ const routes: RouteRecordRaw[] = [
     path: '/custom-groups',
     name: 'CustomGroups',
     component: () => import('@/views/user/CustomGroupsView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: false, title: 'Custom Groups' }
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Custom Groups', titleKey: 'nav.customGroups' }
   },
   {
     path: '/batch-image',

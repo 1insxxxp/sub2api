@@ -1,218 +1,146 @@
 <template>
-  <div class="custom-groups-manager flex min-h-0 flex-1 flex-col" :class="{ 'custom-groups--neutral': appearance === 'neutral', 'is-editing': mode === 'form' }" data-test="custom-groups-manager">
+  <div ref="root" class="passion-ui custom-groups-manager" :class="{ 'is-embedded': appearance === 'neutral' }"
+    v-bind="themeAttrs" data-test="custom-groups-manager">
     <template v-if="mode === 'list'">
-      <div class="custom-groups-toolbar flex flex-col gap-3 border-b border-gray-100 px-1 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-dark-700">
-        <div class="custom-groups-toolbar-meta">
-          <span class="custom-groups-count">{{ groups.length }} 个分组</span>
-          <span class="custom-groups-toolbar-hint">按模型来源组合为一个 API Key</span>
-        </div>
-        <button data-test="custom-groups-create" class="btn btn-primary min-h-10 w-full sm:w-auto" type="button" @click="startCreate">
-          <Icon name="plus" size="sm" class="mr-2" />
-          新建分组
-        </button>
-      </div>
-
-      <div class="custom-groups-list min-h-0 flex-1 overflow-y-auto py-5 pr-1">
-        <div v-if="loading" class="py-14 text-center text-sm text-gray-500">正在加载…</div>
-        <div v-else-if="groups.length === 0" class="custom-groups-empty rounded-2xl border border-dashed border-amber-200 bg-amber-50/50 px-5 py-14 text-center dark:border-amber-900/50 dark:bg-amber-950/10">
-          <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-            <Icon name="grid" size="lg" />
-          </div>
-          <p class="font-medium text-gray-900 dark:text-white">还没有自定义分组</p>
-          <p class="mt-1 text-sm text-gray-500">创建后即可用一个 Key 调用多个来源分组的模型。</p>
-        </div>
-        <div v-else class="custom-groups-grid grid gap-4 lg:grid-cols-2">
-          <article v-for="group in groups" :key="group.id" class="custom-group-card rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-amber-200 hover:shadow-md dark:border-dark-600 dark:bg-dark-800 dark:hover:border-amber-900/60">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <h3 class="truncate font-semibold text-gray-900 dark:text-white">{{ group.name }}</h3>
-                <p class="mt-1 text-xs text-gray-500">{{ group.models.length }} 个模型</p>
+      <header class="group-toolbar">
+        <strong>{{ t('customGroups.count', { count: groups.length }) }}</strong>
+        <PButton data-test="custom-groups-create" variant="primary" :disabled="busy || failed" @click="startCreate">
+          <template #leading><PIcon name="plus" /></template>{{ t('customGroups.new') }}
+        </PButton>
+      </header>
+      <div class="group-scroll" :aria-busy="loading">
+        <div v-if="loading" class="group-loading"><PSpinner announce :label="t('common.loading')" /></div>
+        <PEmptyState v-else-if="failed" :title="t('customGroups.unavailable')" compact>
+          <template #action><PButton data-test="custom-groups-retry" @click="load">{{ t('common.retry') }}</PButton></template>
+        </PEmptyState>
+        <PEmptyState v-else-if="!groups.length" :title="t('customGroups.empty')" illustration="empty" />
+        <div v-else class="group-list">
+          <article v-for="group in groups" :key="group.id" class="group-card">
+            <header>
+              <h3>{{ group.name }}</h3>
+              <PStatusBadge :tone="group.status === 'active' ? 'success' : 'neutral'"
+                :label="t(group.status === 'active' ? 'customGroups.enabledState' : 'customGroups.disabledState')" />
+            </header>
+            <p class="group-caption">{{ t('customGroups.models', { count: group.models.length }) }}</p>
+            <div class="model-tags">
+              <code v-for="model in group.models.slice(0, 3)" :key="model.id" :title="model.source_group?.name">{{ model.public_model }}</code>
+              <span v-if="group.models.length > 3">+{{ group.models.length - 3 }}</span>
+            </div>
+            <div v-if="deletion?.id === group.id" class="confirm-removal" @keydown.esc.stop.prevent="cancelRemoval">
+              <p role="alert">{{ deletion.force ? t('customGroups.unbind', { keys: deletion.count ? t('customGroups.affected', { count: deletion.count }) : t('customGroups.bound') }) : t('customGroups.confirm', { name: group.name }) }}</p>
+              <div class="group-actions">
+                <PButton data-test="cancel-removal" :disabled="busy" @click="cancelRemoval">{{ t('common.cancel') }}</PButton>
+                <PButton :key="String(deletion.force)" data-test="confirm-removal" variant="danger" :loading="saving" @click="remove">
+                  {{ t(deletion.force ? 'customGroups.force' : 'common.delete') }}
+                </PButton>
               </div>
-              <span class="custom-group-status" :class="group.status === 'active' ? 'badge badge-success is-active' : 'badge'">{{ group.status === 'active' ? '启用' : '停用' }}</span>
             </div>
-            <div class="custom-group-models mt-4 flex max-h-24 flex-wrap gap-2 overflow-hidden">
-              <span
-                v-for="model in group.models.slice(0, 3)"
-                :key="model.id"
-                class="max-w-full truncate rounded-lg bg-gray-100 px-2.5 py-1 text-xs text-gray-700 dark:bg-dark-700 dark:text-gray-200"
-                :title="model.source_group?.name"
-              >
-                {{ model.public_model }}
-              </span>
-              <span v-if="group.models.length > 3" class="custom-group-model-count px-2 py-1 text-xs text-gray-500">+{{ group.models.length - 3 }}</span>
-            </div>
-            <div class="custom-group-actions mt-5 flex flex-wrap gap-2">
-              <button :data-test="`custom-groups-edit-${group.id}`" class="btn btn-secondary btn-sm" type="button" @click="startEdit(group)"><Icon name="edit" size="sm" class="mr-1.5" />编辑</button>
-              <button class="btn btn-secondary btn-sm" type="button" @click="toggle(group)"><Icon :name="group.status === 'active' ? 'ban' : 'checkCircle'" size="sm" class="mr-1.5" />{{ group.status === 'active' ? '停用' : '启用' }}</button>
-              <button :data-test="`custom-groups-delete-${group.id}`" class="btn btn-danger btn-sm ml-auto" type="button" @click="remove(group)"><Icon name="trash" size="sm" class="mr-1.5" />删除</button>
+            <div v-else class="group-actions">
+              <PButton :data-test="'custom-groups-edit-' + group.id" :disabled="busy" @click="startEdit(group)">
+                <template #leading><PIcon name="edit" size="small" /></template>{{ t('common.edit') }}
+              </PButton>
+              <PButton :data-test="'custom-groups-toggle-' + group.id" variant="ghost" :disabled="busy" @click="toggle(group)">
+                {{ t(group.status === 'active' ? 'customGroups.disabled' : 'customGroups.active') }}
+              </PButton>
+              <PIconButton :data-test="'custom-groups-delete-' + group.id" class="remove-action" icon="trash"
+                :label="t('customGroups.delete') + ' · ' + group.name" :disabled="busy" @click="requestRemoval(group.id)" />
             </div>
           </article>
         </div>
       </div>
     </template>
-
-    <template v-else-if="mode === 'form'">
-      <div class="custom-group-form-header flex items-center gap-3 border-b border-gray-100 pb-4 dark:border-dark-700">
-        <button data-test="custom-groups-back" class="btn btn-secondary h-11 w-11 shrink-0 p-0" type="button" aria-label="返回分组列表" @click="backToList">
-          <Icon name="arrowLeft" size="md" />
-        </button>
-        <div class="min-w-0">
-          <h3 class="truncate text-lg font-semibold text-gray-900 dark:text-white">{{ editing ? '编辑自定义分组' : '新建自定义分组' }}</h3>
-          <p class="custom-group-form-hint text-xs text-gray-500">同一个真实模型可添加多个来源，请为每条线路设置不同调用名称</p>
+    <form v-else class="group-form" @submit.prevent="save">
+      <header class="editor-heading">
+        <PIconButton data-test="custom-groups-back" icon="arrowLeft" :label="t('customGroups.back')" :disabled="busy" @click="backToList" />
+        <h3>{{ t(editing ? 'customGroups.edit' : 'customGroups.create') }}</h3>
+      </header>
+      <div class="group-scroll">
+        <label class="name-field">{{ t('customGroups.name') }}
+          <PInput v-model="name" maxlength="100" required :placeholder="t('customGroups.example')" :disabled="busy" />
+        </label>
+        <div class="source-toolbar">
+          <strong>{{ t('customGroups.sources') }}</strong>
+          <PSearchInput v-model="searchQuery" :aria-label="t('customGroups.search')" :clear-label="t('customGroups.clear')"
+            :placeholder="t('customGroups.searchHint')" autocomplete="off" @keydown.enter.prevent />
         </div>
-      </div>
-
-      <form id="custom-group-inline-form" class="flex min-h-0 flex-1 flex-col" @submit.prevent="save">
-        <div class="custom-group-form-scroll min-h-0 flex-1 overflow-y-auto py-5 pr-1">
-          <div class="custom-group-name-field mb-5">
-            <label class="input-label">名称</label>
-            <input v-model.trim="name" class="input min-h-11" maxlength="100" required placeholder="例如：酒馆统一模型" />
+        <div class="group-actions selection-tools">
+          <div data-test="custom-group-sources-select-all">
+            <PCheckbox :label="t(isSearching ? 'customGroups.matches' : 'customGroups.all')"
+              :model-value="allSelectableModelsSelected" :indeterminate="someSelectableModelsSelected"
+              :aria-label="t(isSearching ? 'customGroups.matchesLabel' : 'customGroups.allLabel')"
+              :disabled="!totalSelectableModelCount || busy" @update:model-value="toggleAllModels" />
           </div>
-          <div class="custom-group-selection-toolbar mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <label class="input-label mb-0">选择模型及来源</label>
-            <div class="flex flex-wrap items-center gap-2 sm:justify-end">
-              <label
-                data-test="custom-group-sources-select-all"
-                :class="[
-                  'inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 shadow-sm transition sm:min-h-9 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200',
-                  totalSelectableModelCount === 0 ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-blue-200 hover:bg-blue-50 dark:hover:border-blue-800 dark:hover:bg-blue-950/30',
-                ]"
-              >
-                <input
-                  type="checkbox"
-                  class="checkbox h-4 w-4 shrink-0"
-                  :checked="allSelectableModelsSelected"
-                  :indeterminate="someSelectableModelsSelected"
-                  :disabled="totalSelectableModelCount === 0"
-                  :aria-label="isSearching ? '全选搜索结果' : '全选全部模型'"
-                  @change="toggleAllModels"
-                />
-                <span>{{ isSearching ? '全选结果' : '全选全部' }}</span>
+          <PButton data-test="custom-group-sources-toggle-all" variant="ghost" size="compact" :disabled="!filteredCandidates.length"
+            @click="allSourcesExpanded ? collapseAllSources() : expandAllSources()">
+            {{ t(allSourcesExpanded ? 'customGroups.collapseAll' : 'customGroups.expandAll') }}
+          </PButton>
+          <span v-if="isSearching" role="status" class="group-caption">{{ t('customGroups.results', { groups: filteredCandidates.length, models: totalSelectableModelCount }) }}</span>
+        </div>
+        <PEmptyState v-if="!filteredCandidates.length" data-test="custom-group-search-empty" compact
+          :title="t(isSearching ? 'customGroups.none' : 'customGroups.noModels')" />
+        <section v-for="source in filteredCandidates" :key="source.id" class="source-section">
+          <div class="source-heading">
+            <button type="button" class="source-disclosure" :data-test="'custom-group-source-toggle-' + source.id"
+              :aria-expanded="isSourceExpanded(source.id)" :aria-controls="isSourceExpanded(source.id) ? uid + '-' + source.id : undefined"
+              @click="toggleSource(source.id)">
+              <PIcon name="chevronDown" size="small" />
+              <span class="source-title">
+                <strong>{{ source.name }}</strong>
+                <span class="group-caption">{{ source.platform }} · {{ t('customGroups.models', { count: source.models.length }) }}</span>
+                <span v-if="selectedCountForSource(source.id)" class="selection-total">{{ t('customGroups.selected', { count: selectedCountForSource(source.id) }) }}</span>
+              </span>
+            </button>
+            <div :data-test="'custom-group-source-select-all-' + source.id">
+              <PCheckbox :label="t(isSearching ? 'customGroups.matchedInGroup' : 'customGroups.allInGroup')"
+                :aria-label="t(isSearching ? 'customGroups.selectMatches' : 'customGroups.selectGroup', { name: source.name })"
+                :model-value="allModelsForSourceSelected(source)" :indeterminate="someModelsForSourceSelected(source)"
+                :disabled="!source.models.length || busy" @update:model-value="toggleAllModelsForSource(source)" />
+            </div>
+          </div>
+          <p v-if="source.description?.trim()" :data-test="'custom-group-source-description-' + source.id"
+            class="group-caption source-description whitespace-pre-line [overflow-wrap:anywhere]">{{ source.description }}</p>
+          <div v-if="isSourceExpanded(source.id)" :id="uid + '-' + source.id" :data-test="'custom-group-source-models-' + source.id">
+            <p v-if="!source.models.length" class="group-caption model-row">{{ t('customGroups.noModels') }}</p>
+            <article v-for="(model, index) in source.models" :key="sourceMappingKey(source.id, model)" class="model-row"
+              :class="{ 'is-selected': isSelected(source.id, model) }">
+              <div class="model-name">
+                <span v-if="isSelected(source.id, model)" class="group-caption">{{ t('customGroups.model') }} · {{ t('customGroups.source') }} {{ source.name }}</span>
+                <PCheckbox :model-value="isSelected(source.id, model)" :label="model" :disabled="busy"
+                  @update:model-value="selectModel(source.id, model, source.name)" />
+              </div>
+              <label v-if="isSelected(source.id, model)" class="alias-field">
+                {{ t('customGroups.alias') }}
+                <PInput :model-value="selectedItem(source.id, model)?.public_model ?? ''" class="font-mono" :disabled="busy"
+                  :aria-label="t('customGroups.alias') + ' · ' + source.name + ' · ' + model"
+                  :aria-invalid="aliasErrors.has(sourceMappingKey(source.id, model))"
+                  :aria-describedby="aliasErrors.has(sourceMappingKey(source.id, model)) ? uid + '-error-' + source.id + '-' + index : undefined"
+                  @update:model-value="updateCallName(source.id, model, $event)" />
+                <span v-if="aliasErrors.has(sourceMappingKey(source.id, model))" :id="uid + '-error-' + source.id + '-' + index" class="alias-error">
+                  {{ aliasErrors.get(sourceMappingKey(source.id, model)) }}
+                </span>
               </label>
-              <button data-test="custom-group-sources-toggle-all" class="btn btn-secondary min-h-11 px-3 text-xs sm:min-h-9" type="button" :disabled="filteredCandidates.length === 0" @click="allSourcesExpanded ? collapseAllSources() : expandAllSources()">
-                {{ allSourcesExpanded ? '全部折叠' : '全部展开' }}
-              </button>
-              <span class="custom-group-selection-count shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">已选 {{ selected.size }}</span>
-            </div>
+            </article>
           </div>
-          <div class="custom-group-search mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-            <div class="relative min-w-0 flex-1">
-              <Icon name="search" size="md" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                ref="searchInput"
-                v-model="searchQuery"
-                type="search"
-                class="input min-h-11 w-full pl-10 pr-11 [&::-webkit-search-cancel-button]:appearance-none"
-                placeholder="搜索模型、来源分组或平台"
-                aria-label="搜索模型及来源"
-                autocomplete="off"
-                @keydown.enter.prevent
-              />
-              <button
-                v-if="searchQuery"
-                type="button"
-                class="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:text-gray-200"
-                aria-label="清空搜索"
-                title="清空搜索"
-                @click="clearSearch"
-              >
-                <Icon name="x" size="sm" />
-              </button>
-            </div>
-            <span v-if="isSearching" class="shrink-0 text-xs text-gray-500 dark:text-gray-400" role="status">
-              {{ filteredCandidates.length }} 个来源 · {{ totalSelectableModelCount }} 个模型
-            </span>
-          </div>
-          <div v-if="isSearching && filteredCandidates.length === 0" data-test="custom-group-search-empty" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400" role="status">
-            未找到匹配的模型或来源
-          </div>
-          <div class="custom-group-source-list space-y-4">
-            <section v-for="source in filteredCandidates" :key="source.id" class="custom-group-source overflow-hidden rounded-2xl border border-gray-200 bg-white transition-colors dark:border-dark-600 dark:bg-dark-800">
-              <div class="custom-group-source-header flex min-h-12 items-center gap-2 px-4 py-3 transition hover:bg-gray-50 dark:hover:bg-dark-700/60">
-                <label
-                  :data-test="`custom-group-source-select-all-${source.id}`"
-                  :class="[
-                    'inline-flex min-h-8 shrink-0 items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-semibold text-gray-700 shadow-sm transition dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200',
-                    source.models.length === 0 ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-blue-200 hover:bg-blue-50 dark:hover:border-blue-800 dark:hover:bg-blue-950/30',
-                  ]"
-                  @click.stop
-                >
-                  <input
-                    type="checkbox"
-                    class="checkbox h-4 w-4 shrink-0"
-                    :checked="allModelsForSourceSelected(source)"
-                    :indeterminate="someModelsForSourceSelected(source)"
-                    :disabled="source.models.length === 0"
-                    :aria-label="`全选 ${source.name} 的${isSearching ? '匹配' : ''}模型`"
-                    @change="toggleAllModelsForSource(source)"
-                  />
-                  <span>{{ isSearching ? '全选匹配' : '全选本组' }}</span>
-                </label>
-                <button
-                  :data-test="`custom-group-source-toggle-${source.id}`"
-                  class="flex w-full min-w-0 flex-1 items-start justify-between gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:items-center"
-                  type="button"
-                  :aria-expanded="isSourceExpanded(source.id)"
-                  :aria-controls="`custom-group-source-models-${source.id}`"
-                  @click="toggleSource(source.id)"
-                >
-                  <span class="flex min-w-0 flex-1 flex-col gap-1">
-                    <span class="flex min-w-0 flex-wrap items-center gap-2">
-                      <strong class="min-w-0 break-words text-sm text-gray-900 dark:text-white">{{ source.name }}</strong>
-                      <span class="badge">{{ source.platform }}</span>
-                      <span class="text-xs text-gray-500 dark:text-gray-400">{{ source.models.length }} 个模型</span>
-                      <span v-if="selectedCountForSource(source.id) > 0" class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">已选 {{ selectedCountForSource(source.id) }}</span>
-                    </span>
-                    <span
-                      v-if="source.description?.trim()"
-                      :data-test="`custom-group-source-description-${source.id}`"
-                      class="whitespace-pre-line break-words text-xs leading-relaxed text-gray-500 [overflow-wrap:anywhere] dark:text-gray-400"
-                    >{{ source.description }}</span>
-                  </span>
-                  <Icon name="chevronDown" size="sm" :class="['shrink-0 text-gray-400 transition-transform duration-200', isSourceExpanded(source.id) ? 'rotate-180' : '']" />
-                </button>
-              </div>
-              <div
-                v-if="isSourceExpanded(source.id)"
-                :id="`custom-group-source-models-${source.id}`"
-                :data-test="`custom-group-source-models-${source.id}`"
-                class="border-t border-gray-100 p-4 dark:border-dark-700"
-              >
-                <div v-if="source.models.length > 0" class="grid grid-cols-1 gap-2 xl:grid-cols-2">
-                  <article v-for="model in source.models" :key="sourceMappingKey(source.id, model)" :class="['custom-group-source-model rounded-xl border p-3 transition', isSelected(source.id, model) ? 'border-blue-300 bg-blue-50/60 dark:border-blue-800 dark:bg-blue-950/20' : 'border-gray-100 hover:border-amber-200 dark:border-dark-700 dark:hover:border-amber-900/60']">
-                    <label class="flex min-h-8 cursor-pointer items-start gap-3 text-sm">
-                      <input type="checkbox" class="checkbox mt-0.5 shrink-0" :checked="isSelected(source.id, model)" @change="selectModel(source.id, model, source.name)" />
-                      <span class="min-w-0">
-                        <span class="block text-[11px] font-medium text-gray-400">真实模型</span>
-                        <span class="block break-all font-medium text-gray-800 dark:text-gray-100">{{ model }}</span>
-                        <span class="mt-1 block text-xs text-gray-500">来源分组 · {{ source.name }}</span>
-                      </span>
-                    </label>
-                    <div v-if="isSelected(source.id, model)" class="mt-3 border-t border-blue-100 pt-3 dark:border-blue-900/50">
-                      <label class="mb-1.5 block text-xs font-semibold text-gray-600 dark:text-gray-300">调用名称</label>
-                      <input :value="selectedItem(source.id, model)?.public_model" class="input min-h-11 w-full font-mono text-sm" maxlength="200" autocomplete="off" :aria-invalid="Boolean(aliasErrors.get(sourceMappingKey(source.id, model)))" @input="updateCallName(source.id, model, ($event.target as HTMLInputElement).value)" />
-                      <p v-if="aliasErrors.get(sourceMappingKey(source.id, model))" class="mt-1.5 text-xs text-red-600">{{ aliasErrors.get(sourceMappingKey(source.id, model)) }}</p>
-                      <p v-else class="mt-1.5 text-xs text-gray-400">请求时使用该名称，实际转发与计费仍按上面的真实模型和来源分组。</p>
-                    </div>
-                  </article>
-                </div>
-                <p v-else class="text-sm text-amber-600">该分组未配置可选模型列表。</p>
-              </div>
-            </section>
-          </div>
-        </div>
-        <div class="custom-group-form-footer flex shrink-0 gap-3 border-t border-gray-100 bg-white pt-4 sm:justify-end dark:border-dark-700 dark:bg-dark-900">
-          <button class="btn btn-secondary min-h-11 w-full sm:w-auto" type="button" @click="backToList">取消</button>
-          <button class="btn btn-primary min-h-11 w-full sm:w-auto" type="submit" :disabled="saving || (!canSaveEmpty && selected.size === 0) || aliasErrors.size > 0">{{ saving ? '保存中…' : '保存' }}</button>
-        </div>
-      </form>
-    </template>
+        </section>
+        <p class="group-caption alias-hint">{{ t('customGroups.aliasHint') }}</p>
+      </div>
+      <footer class="group-actions editor-actions">
+        <span class="selection-total" role="status">{{ t('customGroups.selected', { count: selected.size }) }}</span>
+        <PButton v-if="aliasErrors.size" class="alias-error" variant="ghost" @click="revealError">{{ t('customGroups.fix') }}</PButton>
+        <PButton :disabled="busy" @click="backToList">{{ t('common.cancel') }}</PButton>
+        <PButton type="submit" variant="primary" :loading="saving" :disabled="!name.trim() || (!canSaveEmpty && !selected.size) || !!aliasErrors.size">
+          {{ t('common.save') }}
+        </PButton>
+      </footer>
+    </form>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import Icon from '@/components/icons/Icon.vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { PButton, PCheckbox, PEmptyState, PIcon, PIconButton, PInput, PSearchInput, PSpinner, PStatusBadge } from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { customGroupsAPI, type CustomGroupModelInput } from '@/api/customGroups'
 import type { CustomGroupCandidate, UserCustomGroup } from '@/types'
 import { useAppStore } from '@/stores/app'
@@ -222,6 +150,12 @@ const props = withDefaults(defineProps<{ appearance?: 'default' | 'neutral' }>()
 const appearance = computed(() => props.appearance)
 const emit = defineEmits<{ (e: 'changed'): void }>()
 const app = useAppStore()
+const { t } = useI18n()
+const themeAttrs = usePassionAppearance()
+const uid = useId()
+const root = ref<HTMLElement>()
+const failed = ref(false)
+const deletion = ref<{ id: number; force: boolean; count: number } | null>(null)
 const mode = ref<'list' | 'form'>('list')
 const groups = ref<UserCustomGroup[]>([])
 const candidates = ref<CustomGroupCandidate[]>([])
@@ -229,7 +163,7 @@ const loading = ref(true)
 const saving = ref(false)
 const editing = ref<UserCustomGroup | null>(null)
 const name = ref('')
-const searchInput = ref<HTMLInputElement | null>(null)
+const busy = computed(() => loading.value || saving.value)
 const searchQuery = ref('')
 const searchTokens = computed(() => searchQuery.value.trim().toLowerCase().split(/\s+/).filter(Boolean))
 const isSearching = computed(() => searchTokens.value.length > 0)
@@ -254,7 +188,10 @@ watch(filteredCandidates, sources => {
 })
 const canSaveEmpty = computed(() => !!editing.value && (editing.value.models.length === 0 || !!editing.value.suspended_model_ids?.length))
 const selectedEntries = computed(() => [...selected.value.entries()])
-const aliasErrors = computed(() => validateCallNames(selectedEntries.value.map(([key, item]) => ({ key, callName: item.public_model }))))
+const aliasErrors = computed(() => validateCallNames(
+  selectedEntries.value.map(([key, item]) => ({ key, callName: item.public_model })),
+  { blank: t('customGroups.blank'), duplicate: t('customGroups.duplicate'), tooLong: t('customGroups.tooLong') }
+))
 const allSourcesExpanded = computed(() => filteredCandidates.value.length > 0 && filteredCandidates.value.every(source => visibleExpandedSourceIds.value.has(source.id)))
 const selectableModelEntries = computed(() => filteredCandidates.value.flatMap(source =>
   source.models.map(model => ({ key: sourceMappingKey(source.id, model), sourceId: source.id, sourceName: source.name, model }))
@@ -266,6 +203,7 @@ const someSelectableModelsSelected = computed(() => selectedSelectableModelCount
 
 const load = async () => {
   loading.value = true
+  failed.value = false
   try {
     const [loadedGroups, loadedCandidates] = await Promise.all([customGroupsAPI.list(), customGroupsAPI.candidates()])
     groups.value = loadedGroups
@@ -273,6 +211,8 @@ const load = async () => {
       ...source,
       models: Array.isArray(source.models) ? source.models : [],
     }))
+  } catch {
+    failed.value = true
   } finally {
     loading.value = false
   }
@@ -292,11 +232,16 @@ const startEdit = (group: UserCustomGroup) => {
   mode.value = 'form'
 }
 const backToList = () => { mode.value = 'list' }
-const clearSearch = () => {
+const revealError = async () => {
+  const first = selected.value.get(aliasErrors.value.keys().next().value ?? '')
+  if (!first) return
   searchQuery.value = ''
-  searchInput.value?.focus()
+  expandedSourceIds.value.add(first.source_group_id)
+  await nextTick()
+  root.value?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus()
 }
 const resetExpandedSources = () => {
+  deletion.value = null
   searchQuery.value = ''
   expandedSourceIds.value = new Set()
 }
@@ -374,13 +319,14 @@ const updateCallName = (sourceId: number, model: string, publicModel: string) =>
   selected.value = next
 }
 const save = async () => {
+  if (busy.value || !name.value.trim()) return
   const models = [...selected.value.values()]
   if (!canSaveEmpty.value && models.length === 0) {
-    app.showError('请选择至少一个可用来源模型')
+    app.showError(t('customGroups.choose'))
     return
   }
   if (aliasErrors.value.size > 0) {
-    app.showError('请先修正调用名称')
+    app.showError(t('customGroups.fix'))
     return
   }
   saving.value = true
@@ -388,56 +334,72 @@ const save = async () => {
     if (editing.value) {
       const suspended = editing.value.suspended_model_ids
       await customGroupsAPI.update(editing.value.id, {
-        name: name.value, models,
+        name: name.value.trim(), models,
         ...(suspended?.length ? { preserve_model_ids: suspended } : {}),
       })
     } else {
-      await customGroupsAPI.create(name.value, models)
+      await customGroupsAPI.create(name.value.trim(), models)
     }
     await load()
     mode.value = 'list'
     emit('changed')
-    app.showSuccess('自定义分组已保存')
-  } catch (error: any) {
-    app.showError(error?.message || '保存失败')
+    app.showSuccess(t('customGroups.saved'))
+  } catch (error: unknown) {
+    app.showError((error as { message?: string })?.message || t('customGroups.saveFailed'))
   } finally {
     saving.value = false
   }
 }
 const toggle = async (group: UserCustomGroup) => {
-  await customGroupsAPI.update(group.id, { status: group.status === 'active' ? 'disabled' : 'active' })
-  await load()
-  emit('changed')
-}
-const remove = async (group: UserCustomGroup) => {
-  if (!window.confirm(`确定删除“${group.name}”吗？`)) return
+  if (busy.value) return
+  deletion.value = null
+  saving.value = true
   try {
-    await customGroupsAPI.delete(group.id)
+    await customGroupsAPI.update(group.id, { status: group.status === 'active' ? 'disabled' : 'active' })
     await load()
     emit('changed')
-    app.showSuccess('自定义分组已删除')
-  } catch (error: any) {
-    if (error?.reason !== 'CUSTOM_GROUP_IN_USE') {
-      app.showError(error?.message || '删除失败')
-      return
+  } catch (error: unknown) {
+    app.showError((error as { message?: string })?.message || t('customGroups.saveFailed'))
+  } finally {
+    saving.value = false
+  }
+}
+const focusAction = async (action: string) => {
+  await nextTick()
+  root.value?.querySelector<HTMLButtonElement>('[data-test="' + action + '"]')?.focus()
+}
+const requestRemoval = (id: number) => {
+  deletion.value = { id, force: false, count: 0 }
+  void focusAction('cancel-removal')
+}
+const cancelRemoval = () => {
+  if (!deletion.value || busy.value) return
+  const id = deletion.value.id
+  deletion.value = null
+  void focusAction('custom-groups-delete-' + id)
+}
+const remove = async () => {
+  if (busy.value || !deletion.value) return
+  const { id, force, count } = deletion.value
+  saving.value = true
+  try {
+    const result = force ? await customGroupsAPI.delete(id, true) : await customGroupsAPI.delete(id)
+    deletion.value = null
+    await load()
+    emit('changed')
+    const unbound = Number(result?.unbound_api_key_count) || count
+    app.showSuccess(unbound ? t('customGroups.unbound', { count: unbound }) : t('customGroups.deleted'))
+  } catch (error: unknown) {
+    const failure = error as { reason?: string; metadata?: { bound_api_key_count?: string }; message?: string }
+    if (!force && failure?.reason === 'CUSTOM_GROUP_IN_USE') {
+      const affected = Number(failure.metadata?.bound_api_key_count)
+      deletion.value = { id, force: true, count: Number.isSafeInteger(affected) && affected > 0 ? affected : 0 }
+    } else {
+      app.showError(failure?.message || t('customGroups.deleteFailed'))
     }
-
-    const rawCount = error?.metadata?.bound_api_key_count
-    const parsedCount = Number.parseInt(String(rawCount ?? ''), 10)
-    const affectedLabel = Number.isFinite(parsedCount) && parsedCount > 0
-      ? `${parsedCount} 个 API 密钥`
-      : '绑定该分组的 API 密钥'
-    if (!window.confirm(`该分组仍绑定 ${affectedLabel}。继续删除会解除这些绑定，密钥将恢复使用原分组。确定继续吗？`)) return
-
-    try {
-      const result = await customGroupsAPI.delete(group.id, true)
-      await load()
-      emit('changed')
-      const unboundCount = Number(result?.unbound_api_key_count) || parsedCount || 0
-      app.showSuccess(unboundCount > 0 ? `自定义分组已删除，已解除 ${unboundCount} 个密钥绑定` : '自定义分组已删除')
-    } catch (forceError: any) {
-      app.showError(forceError?.message || '删除失败，请重试')
-    }
+  } finally {
+    saving.value = false
+    void focusAction(deletion.value ? 'cancel-removal' : 'custom-groups-create')
   }
 }
 
@@ -445,148 +407,91 @@ onMounted(load)
 </script>
 
 <style scoped>
-.custom-groups-toolbar-meta {
+.custom-groups-manager, .group-form {
   display: flex;
+  flex-direction: column;
+  min-height: 0;
   min-width: 0;
-  align-items: baseline;
-  gap: 0.625rem;
+  flex: 1;
+  color: var(--p-color-text);
+  font: var(--p-type-body);
+  overflow-wrap: anywhere;
 }
-.custom-groups-count { flex-shrink: 0; color: #374151; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.custom-groups-toolbar-hint {
-  overflow: hidden;
-  color: #9ca3af;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dark .custom-groups-count { color: #e5e7eb; }
-.custom-groups-manager .custom-groups-list { padding-top: 0.875rem; }
-.custom-groups-manager .custom-groups-grid { gap: 0.75rem; }
-.custom-groups-manager .custom-group-card {
-  border-radius: 8px;
-  border-color: rgb(100 116 139 / 18%);
-  background: linear-gradient(125deg, rgb(255 255 255 / 90%), rgb(248 249 251 / 70%));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 2px 5px rgb(15 23 42 / 4%);
-}
-.dark .custom-groups-manager .custom-group-card {
-  border-color: rgb(255 255 255 / 10%);
-  background: linear-gradient(125deg, rgb(255 255 255 / 4%), transparent), #27292e;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 2px 5px rgb(0 0 0 / 12%);
-}
-.custom-groups-manager .custom-group-card h3 { font-size: 14px; }
-.custom-groups-manager .custom-group-models { max-height: 3.25rem; margin-top: 0.75rem; gap: 0.375rem; overflow: hidden; }
-.custom-groups-manager .custom-group-models > span { border-radius: 4px; padding: 0.125rem 0.375rem; font-size: 11px; }
-.custom-groups-manager .custom-group-actions { margin-top: 0.75rem; padding-top: 0.375rem; border-top: 1px solid rgb(100 116 139 / 14%); }
-.dark .custom-groups-manager .custom-group-actions { border-color: rgb(255 255 255 / 8%); }
-.custom-groups-manager .custom-group-form-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.custom-groups-manager .custom-group-form-header { padding-bottom: 0.75rem; }
-.custom-groups-manager .custom-group-form-header > button { width: 2.25rem; height: 2.25rem; border-radius: 6px; }
-.custom-groups-manager .custom-group-status {
-  display: inline-flex;
-  flex-shrink: 0;
+.custom-groups-manager { container: custom-groups / inline-size; }
+.custom-groups-manager:not(.is-embedded) { background: transparent; }
+.group-scroll { min-width: 0; padding: 4px 2px 12px; }
+.is-embedded .group-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.group-toolbar, .group-card header, .editor-heading, .source-heading, .source-toolbar, .group-actions, .source-title, .model-tags {
+  display: flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #6b7280;
-  font-size: 11px;
-  box-shadow: none;
+  gap: var(--p-space-8);
+  flex-wrap: wrap;
 }
-.custom-groups-manager .custom-group-status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.custom-groups-manager .custom-group-status.is-active { color: #059669; }
-.dark .custom-groups-manager .custom-group-status.is-active { color: #6ee7b7; }
-.custom-groups-manager .custom-group-selection-toolbar > label,
-.custom-groups-manager .custom-group-selection-toolbar > button {
-  min-height: 2.25rem;
-  border-radius: 6px;
-  box-shadow: none;
-}
-.custom-groups-manager .custom-group-selection-toolbar > label { padding: 0 0.625rem; }
-.custom-groups-manager .custom-group-selection-toolbar > button { padding: 0.375rem 0.625rem; }
-.custom-groups-manager .custom-group-search .input { min-height: 2.5rem; }
-.custom-groups-manager .custom-group-source-header > label { min-height: 2.25rem; padding: 0 0.5rem; }
-.custom-groups-manager .custom-group-source-header > button { min-height: 2.25rem; align-items: center; }
-.custom-groups-manager .custom-group-source-list { gap: 0.625rem; }
-.custom-groups-manager .custom-group-form-footer { flex-direction: row; justify-content: flex-end; gap: 0.5rem; border-color: rgb(100 116 139 / 14%); background: transparent; }
-.custom-groups-manager .custom-group-form-footer > button { width: auto; min-width: 4.5rem; }
-.dark .custom-groups-manager .custom-group-form-footer { border-color: rgb(255 255 255 / 8%); }
-.custom-groups-manager .custom-group-source { border-radius: 8px; border-color: rgb(100 116 139 / 18%); }
-.custom-groups-manager .custom-group-source-model { border-radius: 6px; }
-.custom-groups-manager .custom-group-form-footer { padding-top: 0.75rem; }
-.custom-groups-manager .custom-group-form-footer > button { min-height: 2.5rem; }
-.custom-groups--neutral { max-height: inherit; }
-.custom-groups--neutral.is-editing {
-  /* Older WebKit ignores this height when the flex basis is zero. */
-  flex-basis: auto;
-  height: min(72dvh, 42rem);
-}
-.custom-groups--neutral .custom-groups-toolbar {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0 0 0.875rem;
-  border-color: var(--dialog-rule);
-}
-.custom-groups--neutral .custom-groups-toolbar > button { width: auto; flex-shrink: 0; }
-.custom-groups--neutral .custom-groups-list { padding: 0.875rem 0.125rem 0.125rem; overscroll-behavior: contain; }
-.custom-groups--neutral .custom-groups-grid { gap: 0.75rem; }
-.custom-groups--neutral .custom-group-card {
+.group-toolbar, .group-card header, .source-heading, .source-toolbar { justify-content: space-between; }
+.group-toolbar, .editor-heading { padding-bottom: var(--p-space-12); }
+.group-toolbar strong, h3 { font: var(--p-type-section); }
+.group-loading { display: grid; place-items: center; min-height: 160px; }
+.group-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--p-space-12); }
+.group-card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--p-space-16);
+  border-radius: var(--p-radius-surface);
+  border: 1px solid var(--p-color-border-subtle);
+  background: var(--p-color-surface);
   min-width: 0;
-  padding: 0.875rem 0.875rem 0.375rem;
-  border-color: var(--dialog-rule);
-  border-radius: 8px;
-  background: linear-gradient(125deg, rgb(255 255 255 / 90%), rgb(248 249 251 / 70%));
-  box-shadow: inset 0 1px 0 var(--dialog-highlight), 0 2px 4px rgb(0 0 0 / 3%);
-  transition: border-color 160ms ease;
 }
-.dark .custom-groups--neutral .custom-group-card { background: linear-gradient(125deg, rgb(255 255 255 / 4%), transparent), #27292e; }
-.custom-groups--neutral .custom-group-card h3 { font-size: 14px; }
-.custom-groups--neutral .custom-group-status {
-  display: inline-flex;
-  flex-shrink: 0;
+.group-card h3 { flex: 1; min-width: 0; }
+.group-caption, .model-tags, .alias-field { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.model-tags { margin: 12px 0 16px; flex: 1; align-content: start; }
+.model-tags code { font: var(--p-type-code); padding: 2px 6px; background: var(--p-color-surface-muted); border-radius: var(--p-radius-small); }
+.group-card .group-actions, .editor-actions { padding-top: 12px; border-top: 1px solid var(--p-color-border-subtle); }
+.group-card .remove-action { margin-inline-start: auto; color: var(--p-color-danger); }
+.confirm-removal p { color: var(--p-color-danger); margin-bottom: 12px; }
+.confirm-removal .group-actions, .editor-actions { justify-content: end; }
+.group-form { width: 100%; max-width: var(--p-layout-dialog-wide); margin-inline: auto; }
+.name-field, .alias-field { display: grid; gap: 4px; min-width: 0; }
+.name-field { font: var(--p-type-label); margin-bottom: 20px; }
+.source-toolbar > :last-child { flex: 1 1 var(--p-layout-search-min); min-width: 0; max-width: var(--p-layout-search-max); }
+.selection-tools { margin-block: 8px; }
+.selection-tools .group-caption { margin-inline-start: auto; }
+.source-section { border-top: 1px solid var(--p-color-border-subtle); padding-block: 6px; }
+.source-heading { flex-wrap: nowrap; }
+.source-disclosure {
+  display: flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  color: #6b7280;
-  background: none;
-  font-size: 11px;
-  box-shadow: none;
+  min-height: var(--p-size-touch-target);
+  flex: 1;
+  min-width: 0;
+  gap: var(--p-space-8);
+  padding: 4px;
+  border-radius: var(--p-radius-control);
+  text-align: start;
 }
-.custom-groups--neutral .custom-group-status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-.custom-groups--neutral .custom-group-status.is-active { color: #059669; }
-.dark .custom-groups--neutral .custom-group-status.is-active { color: #6ee7b7; }
-.custom-groups--neutral .custom-group-models { max-height: none; margin-top: 0.75rem; gap: 0.375rem; }
-.custom-groups--neutral .custom-group-models > span { border-radius: 4px; padding: 0.125rem 0.375rem; font-size: 11px; }
-.custom-groups--neutral .custom-group-model-count { align-self: center; }
-.custom-groups--neutral .custom-group-actions { gap: 0.25rem; margin-top: 0.75rem; padding-top: 0.375rem; border-top: 1px solid var(--dialog-rule); }
-.custom-groups--neutral .custom-group-actions > button {
-  min-height: 2.5rem;
-  padding: 0.375rem 0.5rem;
-  border: 0;
-  color: #6b7280;
-  background: transparent;
-  box-shadow: none;
-  font-size: 12px;
-  transform: none;
-}
-.custom-groups--neutral .custom-group-actions > button:hover { background: rgb(148 163 184 / 10%); }
-.custom-groups--neutral .custom-group-actions > .btn-danger:hover { color: #dc2626; background: rgb(239 68 68 / 7%); }
-.dark .custom-groups--neutral .custom-group-actions > button { color: #9ca3af; }
-.custom-groups--neutral .custom-groups-empty { border: 0; background: transparent; }
-.custom-groups--neutral .custom-groups-empty > div:first-child { border-radius: 8px; color: #6b7280; background: rgb(148 163 184 / 10%); }
-.custom-groups--neutral .custom-group-form-header { padding-bottom: 0.75rem; border-color: var(--dialog-rule); }
-.custom-groups--neutral .custom-group-form-header h3 { font-size: 14px; }
-.custom-groups--neutral .custom-group-selection-count { padding: 0; border-radius: 0; color: #6b7280; background: transparent; }
-.dark .custom-groups--neutral .custom-group-selection-count { color: #9ca3af; }
-.custom-groups--neutral .custom-group-source { border-color: var(--dialog-rule); border-radius: 6px; background: transparent; }
-.custom-groups--neutral .custom-group-source-model { border-radius: 4px; box-shadow: none; }
-.custom-groups--neutral .custom-group-form-footer { flex-direction: row; justify-content: flex-end; padding-top: 0.75rem; gap: 0.5rem; border-color: var(--dialog-rule); background: transparent; }
-.custom-groups--neutral .custom-group-form-footer > button { width: auto; min-width: 4.5rem; }
-@media (prefers-reduced-motion: reduce) {
-  .custom-groups--neutral .custom-group-card { transition: none; }
+.source-disclosure:hover { background: var(--p-color-hover); }
+.source-disclosure:focus-visible { outline: 2px solid var(--p-color-focus); }
+.source-disclosure[aria-expanded="false"] > :first-child { transform: rotate(-90deg); }
+.source-title { min-width: 0; row-gap: 2px; }
+.source-description { margin: 0 4px 8px 28px; }
+.model-row { padding: 4px 12px; border-top: 1px solid var(--p-color-border-subtle); display: grid; align-items: start; gap: 8px; scroll-margin-block: 80px; }
+.model-row.is-selected { padding-block: 10px; background: var(--p-color-brand-soft); grid-template-columns: 1fr 1fr; }
+.model-name { min-width: 0; display: grid; gap: 4px; }
+.model-name :deep(.p-check) { font: var(--p-type-code); min-width: 0; white-space: normal; justify-content: flex-start; }
+.model-name :deep(.p-check input) { flex: none; }
+.model-name :deep(.p-check span) { min-width: 0; overflow-wrap: anywhere; }
+.alias-field :deep(input) { font-family: var(--p-font-mono); }
+.alias-hint { padding: 12px 0; }
+.selection-total { font: var(--p-type-label); color: var(--p-color-brand); }
+.editor-actions { background: var(--p-color-canvas); padding-block: 8px; position: sticky; bottom: 0; z-index: var(--p-layer-sticky); }
+.is-embedded .editor-actions { background: var(--p-color-surface); position: static; }
+.editor-actions .selection-total { margin-inline-end: auto; }
+.editor-actions .alias-error, .alias-error { color: var(--p-color-danger); }
+@container custom-groups (max-width: 560px) {
+  .model-row.is-selected { grid-template-columns: minmax(0, 1fr); }
+  .source-toolbar { align-items: stretch; flex-direction: column; }
+  .source-toolbar > :last-child { flex: auto; max-width: none; }
+  .source-title { display: grid; }
+  .editor-actions .alias-error { order: -1; width: 100%; }
+  .group-card { padding: 12px; }
 }
 </style>
