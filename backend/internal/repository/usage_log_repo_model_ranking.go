@@ -30,7 +30,7 @@ func (r *usageLogRepository) GetModelRankingUsage(ctx context.Context, userID in
 		  AND ul.group_id = ANY($4)
 		  AND ul.actual_cost > 0
 		  AND COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), '')) IS NOT NULL
-		GROUP BY model, ul.group_id, g.name
+		GROUP BY COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), '')), ul.group_id, g.name
 		ORDER BY requests DESC, ul.group_id ASC, model ASC
 	`, userID, startTime, endTime, pq.Array(groupIDs))
 	if err != nil {
