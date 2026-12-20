@@ -26,6 +26,49 @@ const entry: PricingFormEntry = {
 }
 
 describe('PricingEntryCard', () => {
+  it.each([
+    { name: 'omitted', props: {}, visible: true },
+    { name: 'enabled', props: { removable: true }, visible: true },
+    { name: 'disabled', props: { removable: false }, visible: false },
+  ])('handles deletion with removable $name', async ({ props, visible }) => {
+    const wrapper = mount(PricingEntryCard, {
+      props: { entry, platform: 'openai', ...props },
+      global: {
+        stubs: {
+          Icon: true,
+          Select: true,
+          ModelTagInput: true,
+          IntervalRow: true,
+        },
+      },
+    })
+
+    const header = wrapper.get('.flex.cursor-pointer')
+    expect(header.find('button').exists()).toBe(visible)
+
+    if (visible) {
+      await header.get('button').trigger('click')
+      expect(wrapper.emitted('remove')).toEqual([[]])
+      expect(wrapper.get('.collapsible-content').classes()).toContain(
+        'collapsible-content--collapsed'
+      )
+    }
+
+    await header.trigger('click')
+    expect(header.find('button').exists()).toBe(visible)
+    expect(wrapper.get('.collapsible-content').classes()).not.toContain(
+      'collapsible-content--collapsed'
+    )
+
+    if (visible) {
+      await header.get('button').trigger('click')
+      expect(wrapper.emitted('remove')).toEqual([[], []])
+      expect(wrapper.get('.collapsible-content').classes()).not.toContain(
+        'collapsible-content--collapsed'
+      )
+    }
+  })
+
   it('explains successful-request charging and token fallback for per-request models', async () => {
     const wrapper = mount(PricingEntryCard, {
       props: { entry, platform: 'openai' },

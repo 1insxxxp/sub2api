@@ -437,6 +437,7 @@ const props = withDefaults(defineProps<{
   enableTierMultipliers?: boolean
   requiredModels?: string[]
 }>(), {
+  removable: true,
   hideTokenIntervals: false,
   enableTimePricing: false,
   enableTierMultipliers: false,
