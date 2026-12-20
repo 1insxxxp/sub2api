@@ -74,3 +74,9 @@ type UserPlatformQuotaRepository interface {
 	// BatchSnapshotUsage 绝对值覆盖写入整批 usage 快照到既有活跃行；行不存在或已软删的 (user,platform) 跳过。
 	BatchSnapshotUsage(ctx context.Context, snapshots []UserPlatformQuotaSnapshot, now time.Time) error
 }
+
+// UserPlatformQuotaBatchReader is an optional read path for the admin list.
+// Billing writers continue to use UserPlatformQuotaRepository unchanged.
+type UserPlatformQuotaBatchReader interface {
+	ListByUsers(ctx context.Context, userIDs []int64) ([]UserPlatformQuotaRecord, error)
+}

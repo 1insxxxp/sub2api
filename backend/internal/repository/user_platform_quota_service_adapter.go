@@ -15,6 +15,20 @@ type userPlatformQuotaServiceAdapter struct {
 	inner *userPlatformQuotaRepository
 }
 
+var _ service.UserPlatformQuotaBatchReader = (*userPlatformQuotaServiceAdapter)(nil)
+
+func (a *userPlatformQuotaServiceAdapter) ListByUsers(ctx context.Context, userIDs []int64) ([]service.UserPlatformQuotaRecord, error) {
+	rows, err := a.inner.ListByUsers(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]service.UserPlatformQuotaRecord, 0, len(rows))
+	for i := range rows {
+		out = append(out, *toServiceRecord(&rows[i]))
+	}
+	return out, nil
+}
+
 // NewUserPlatformQuotaServiceAdapter 将 UserPlatformQuotaRepository 实现包装为
 // 满足 service.UserPlatformQuotaRepository 接口的适配器。
 func NewUserPlatformQuotaServiceAdapter(repo UserPlatformQuotaRepository) service.UserPlatformQuotaRepository {

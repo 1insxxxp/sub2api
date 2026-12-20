@@ -578,22 +578,10 @@ func (r *usageLogRepository) GetBatchUserUsageStats(ctx context.Context, userIDs
 		result[id] = &BatchUserUsageStats{UserID: id}
 	}
 
-	// GROUP BY (user_id, effective_platform) 一次查询同时得到总值与按平台拆分。
-	// 应用层把同一 user_id 的多行累加为总值，并把非空 platform 行收集到 ByPlatform。
-	query := `
-		SELECT
-			ul.user_id,
-			` + usageLogEffectivePlatformExpr + ` as platform,
-			COALESCE(SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $2 AND ul.created_at < $3), 0) as total_cost,
-			COALESCE(SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $4), 0) as today_cost
-		FROM usage_logs ul
-		LEFT JOIN groups g ON g.id = ul.group_id
-		LEFT JOIN accounts a ON a.id = ul.account_id
-		WHERE ul.user_id = ANY($1)
-		  AND ul.created_at >= LEAST($2, $4)
-		  AND ` + usageLogSuccessFilterUL + `
-		GROUP BY ul.user_id, ` + usageLogEffectivePlatformExpr + `
-	`
+	// Aggregate usage before resolving the current group/account platform. This
+	// preserves platform attribution while joining once per combination instead
+	// of once per request in the selected 30-day history.
+	query := batchUserUsageStatsQuery
 	today := timezone.Today()
 	rows, err := r.sql.QueryContext(ctx, query, pq.Array(normalizedUserIDs), startTime, endTime, today)
 	if err != nil {
@@ -631,6 +619,32 @@ func (r *usageLogRepository) GetBatchUserUsageStats(ctx context.Context, userIDs
 
 	return result, nil
 }
+
+const batchUserUsageStatsQuery = `
+		WITH user_usage AS MATERIALIZED (
+			SELECT target.user_id, summary.*
+			FROM unnest($1::bigint[]) AS target(user_id)
+			CROSS JOIN LATERAL (
+				SELECT ul.group_id, ul.account_id,
+					COALESCE(SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $2 AND ul.created_at < $3), 0) AS total_cost,
+					COALESCE(SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= $4), 0) AS today_cost
+				FROM usage_logs ul
+				WHERE ul.user_id = target.user_id
+					AND ul.created_at >= LEAST($2, $4)
+					AND ` + usageLogSuccessFilterUL + `
+				GROUP BY ul.group_id, ul.account_id
+			) AS summary
+		)
+		SELECT
+			ul.user_id,
+			` + usageLogEffectivePlatformExpr + ` as platform,
+			SUM(ul.total_cost) as total_cost,
+			SUM(ul.today_cost) as today_cost
+		FROM user_usage ul
+		LEFT JOIN groups g ON g.id = ul.group_id
+		LEFT JOIN accounts a ON a.id = ul.account_id
+		GROUP BY ul.user_id, ` + usageLogEffectivePlatformExpr + `
+	`
 
 // BatchAPIKeyUsageStats represents usage stats for a single API key
 type BatchAPIKeyUsageStats = usagestats.BatchAPIKeyUsageStats

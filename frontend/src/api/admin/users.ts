@@ -434,6 +434,18 @@ export interface PlatformQuotasResponse {
   platform_quotas: PlatformQuotaItem[]
 }
 
+export async function getBatchPlatformQuotas(
+  userIds: number[],
+  options?: { signal?: AbortSignal }
+): Promise<{ platform_quotas: Record<string, PlatformQuotaItem[]> }> {
+  const { data } = await apiClient.post<{ platform_quotas: Record<string, PlatformQuotaItem[]> }>(
+    '/admin/users/platform-quotas/batch',
+    { user_ids: userIds },
+    options
+  )
+  return data
+}
+
 /**
  * Get user's platform quotas
  */
@@ -492,6 +504,7 @@ export const usersAPI = {
   replaceGroup,
   bindUserAuthIdentity,
   getPlatformQuotas,
+  getBatchPlatformQuotas,
   updatePlatformQuotas,
   resetPlatformQuotaWindow,
 }

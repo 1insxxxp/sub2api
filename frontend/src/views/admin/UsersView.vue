@@ -1464,21 +1464,24 @@ const closePlatformQuotaModal = () => {
 }
 let abortController: AbortController | null = null
 let secondaryDataSeq = 0
+let attributeDataSeq = -1
+let viewDisposed = false
 
 const loadUsersSecondaryData = async (
   userIds: number[],
   signal?: AbortSignal,
-  expectedSeq?: number
+  expectedSeq?: number,
+  onlyAttributes = false
 ) => {
-  if (userIds.length === 0) return
+  if (userIds.length === 0 || signal?.aborted || viewDisposed) return
 
   const tasks: Promise<void>[] = []
 
-  if (hasVisibleUsageColumn.value) {
+  if (!onlyAttributes && hasVisibleUsageColumn.value) {
     tasks.push(
       (async () => {
         try {
-          const usageResponse = await adminAPI.dashboard.getBatchUsersUsage(userIds)
+          const usageResponse = await adminAPI.dashboard.getBatchUsersUsage(userIds, { signal })
           if (signal?.aborted) return
           if (typeof expectedSeq === 'number' && expectedSeq !== secondaryDataSeq) return
           usageStats.value = usageResponse.stats
@@ -1490,11 +1493,12 @@ const loadUsersSecondaryData = async (
     )
   }
 
-  if (attributeDefinitions.value.length > 0 && hasVisibleAttributeColumns.value) {
+  if (attributeDefinitions.value.length > 0 && hasVisibleAttributeColumns.value && expectedSeq !== attributeDataSeq) {
+    if (typeof expectedSeq === 'number') attributeDataSeq = expectedSeq
     tasks.push(
       (async () => {
         try {
-          const attrResponse = await adminAPI.userAttributes.getBatchUserAttributes(userIds)
+          const attrResponse = await adminAPI.userAttributes.getBatchUserAttributes(userIds, { signal })
           if (signal?.aborted) return
           if (typeof expectedSeq === 'number' && expectedSeq !== secondaryDataSeq) return
           userAttributeValues.value = attrResponse.attributes
@@ -1506,29 +1510,14 @@ const loadUsersSecondaryData = async (
     )
   }
 
-  if (hasVisiblePlatformQuotaColumn.value) {
+  if (!onlyAttributes && hasVisiblePlatformQuotaColumn.value) {
     tasks.push(
       (async () => {
         try {
-          // 无批量端点：对当前页用户逐个拉取，分块并发（每批 6），批间检查中止条件，避免大 pageSize 时请求洪峰
-          const CHUNK = 6
-          for (let i = 0; i < userIds.length; i += CHUNK) {
-            if (signal?.aborted) return
-            if (typeof expectedSeq === 'number' && expectedSeq !== secondaryDataSeq) return
-            const chunk = userIds.slice(i, i + CHUNK)
-            const results = await Promise.allSettled(
-              chunk.map((id) => adminAPI.users.getPlatformQuotas(id))
-            )
-            if (signal?.aborted) return
-            if (typeof expectedSeq === 'number' && expectedSeq !== secondaryDataSeq) return
-            const merged = { ...platformQuotaStats.value }
-            results.forEach((r, idx) => {
-              if (r.status === 'fulfilled') {
-                merged[chunk[idx]] = r.value.platform_quotas || []
-              }
-            })
-            platformQuotaStats.value = merged
-          }
+          const response = await adminAPI.users.getBatchPlatformQuotas(userIds, { signal })
+          if (signal?.aborted) return
+          if (typeof expectedSeq === 'number' && expectedSeq !== secondaryDataSeq) return
+          platformQuotaStats.value = response.platform_quotas
         } catch (e) {
           if (signal?.aborted) return
           console.error('Failed to load platform quotas:', e)
@@ -1546,7 +1535,7 @@ const refreshCurrentPageSecondaryData = () => {
   const userIds = users.value.map((u) => u.id)
   if (userIds.length === 0) return
   const seq = ++secondaryDataSeq
-  void loadUsersSecondaryData(userIds, undefined, seq)
+  void loadUsersSecondaryData(userIds, abortController?.signal, seq)
 }
 
 // Action Menu State
@@ -1672,7 +1661,8 @@ const getDaysRemaining = (expiresAt: string): number => {
 
 const loadAttributeDefinitions = async () => {
   try {
-    attributeDefinitions.value = await adminAPI.userAttributes.listEnabledDefinitions()
+    const definitions = await adminAPI.userAttributes.listEnabledDefinitions()
+    if (!viewDisposed) attributeDefinitions.value = definitions
   } catch (e) {
     console.error('Failed to load attribute definitions:', e)
   }
@@ -2003,11 +1993,15 @@ const handleScroll = () => {
   closeActionMenu()
 }
 
-onMounted(async () => {
-  await loadAttributeDefinitions()
+onMounted(() => {
   loadSavedFilters()
   loadSavedColumns()
-  loadUsers()
+  void loadUsers()
+  void loadAttributeDefinitions().then(() => {
+    if (!viewDisposed && hasVisibleAttributeColumns.value) {
+      void loadUsersSecondaryData(users.value.map((user) => user.id), abortController?.signal, secondaryDataSeq, true)
+    }
+  })
   if (hasVisibleGroupsColumn.value || visibleFilters.has('group')) {
     loadAllGroups()
   }
@@ -2019,6 +2013,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  viewDisposed = true
   document.removeEventListener('click', handleClickOutside)
   window.removeEventListener('scroll', handleScroll, true)
   clearTimeout(searchTimeout)

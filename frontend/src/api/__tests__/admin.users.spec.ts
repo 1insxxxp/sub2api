@@ -16,6 +16,7 @@ import {
   batchUpdateLimits,
   bindUserAuthIdentity,
   create,
+  getBatchPlatformQuotas,
   update,
   type AdminBindAuthIdentityRequest,
   type AdminBoundAuthIdentity,
@@ -89,6 +90,16 @@ describe('admin users api auth identity binding', () => {
   beforeEach(() => {
     post.mockReset()
     put.mockReset()
+  })
+
+  it('loads platform quotas in one cancellable batch', async () => {
+    const controller = new AbortController()
+    const response = { platform_quotas: { '7': [], '8': [] } }
+    post.mockResolvedValue({ data: response })
+
+    expect(await getBatchPlatformQuotas([7, 8], { signal: controller.signal })).toEqual(response)
+    expect(post).toHaveBeenCalledWith('/admin/users/platform-quotas/batch',
+      { user_ids: [7, 8] }, { signal: controller.signal })
   })
 
   it('posts the backend-compatible auth identity bind payload and returns the backend response shape', async () => {

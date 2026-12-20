@@ -19,7 +19,9 @@ const {
   getAllGroups,
   getBatchUsersUsage,
   listEnabledDefinitions,
-  getBatchUserAttributes
+  getBatchUserAttributes,
+  getBatchPlatformQuotas,
+  getPlatformQuotas
 } = vi.hoisted(() => ({
   listUsers: vi.fn(),
   toggleStatus: vi.fn(),
@@ -29,7 +31,9 @@ const {
   getAllGroups: vi.fn(),
   getBatchUsersUsage: vi.fn(),
   listEnabledDefinitions: vi.fn(),
-  getBatchUserAttributes: vi.fn()
+  getBatchUserAttributes: vi.fn(),
+  getBatchPlatformQuotas: vi.fn(),
+  getPlatformQuotas: vi.fn()
 }))
 
 vi.mock('@/api/admin', () => ({
@@ -38,7 +42,8 @@ vi.mock('@/api/admin', () => ({
       list: listUsers,
       toggleStatus,
       delete: deleteUser,
-      getPlatformQuotas: vi.fn().mockResolvedValue({ platform_quotas: [] })
+      getPlatformQuotas,
+      getBatchPlatformQuotas
     },
     groups: {
       getAll: getAllGroups,
@@ -213,6 +218,8 @@ describe('admin UsersView', () => {
     getBatchUsersUsage.mockReset()
     listEnabledDefinitions.mockReset()
     getBatchUserAttributes.mockReset()
+    getBatchPlatformQuotas.mockReset()
+    getPlatformQuotas.mockReset()
 
     listUsers.mockResolvedValue({
       items: [createAdminUser()],
@@ -225,10 +232,106 @@ describe('admin UsersView', () => {
     getBatchUsersUsage.mockResolvedValue({ stats: {} })
     listEnabledDefinitions.mockResolvedValue([])
     getBatchUserAttributes.mockResolvedValue({ attributes: {} })
+    getBatchPlatformQuotas.mockResolvedValue({ platform_quotas: {} })
+    getPlatformQuotas.mockResolvedValue({ platform_quotas: [] })
   })
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('starts the filtered user list while attribute definitions are still loading', async () => {
+    let resolveDefinitions!: (value: unknown[]) => void
+    listEnabledDefinitions.mockImplementation(() => new Promise((resolve) => {
+      resolveDefinitions = resolve
+    }))
+    localStorage.setItem('user-filter-values', JSON.stringify({
+      role: 'user', attributes: { 7: 'North' }
+    }))
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+
+    expect(listUsers).toHaveBeenCalledTimes(1)
+    expect(listUsers.mock.calls[0][2]).toMatchObject({ role: 'user', attributes: { 7: 'North' } })
+    expect(wrapper.get('[data-test="row-order"]').text()).toContain('scoped@example.com')
+    resolveDefinitions([])
+    await flushPromises()
+    expect(listUsers).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('loads late attribute definitions once without repeating usage requests', async () => {
+    vi.useFakeTimers()
+    localStorage.setItem('user-hidden-columns', '[]')
+    localStorage.setItem('user-column-settings-version', '4')
+    let resolveDefinitions!: (value: unknown[]) => void
+    listEnabledDefinitions.mockImplementation(() => new Promise((resolve) => {
+      resolveDefinitions = resolve
+    }))
+    getBatchUserAttributes.mockResolvedValue({ attributes: { 42: { 7: 'North' } } })
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(getBatchUsersUsage).toHaveBeenCalledTimes(1)
+    expect(getBatchUserAttributes).not.toHaveBeenCalled()
+
+    resolveDefinitions([{ id: 7, name: 'Region', enabled: true, type: 'text', options: [] }])
+    await flushPromises()
+    expect(getBatchUserAttributes).toHaveBeenCalledTimes(1)
+    expect(getBatchUserAttributes).toHaveBeenCalledWith([42], { signal: expect.any(AbortSignal) })
+    expect(getBatchUsersUsage).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-test="attribute-cell"]').text()).toBe('North')
+    wrapper.unmount()
+  })
+
+  it('does not start late attribute requests after leaving the page', async () => {
+    let resolveDefinitions!: (value: unknown[]) => void
+    listEnabledDefinitions.mockImplementation(() => new Promise((resolve) => {
+      resolveDefinitions = resolve
+    }))
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+    wrapper.unmount()
+    resolveDefinitions([{ id: 7, name: 'Region', enabled: true, type: 'text', options: [] }])
+    await flushPromises()
+    expect(getBatchUserAttributes).not.toHaveBeenCalled()
+  })
+
+  it('loads all visible platform quotas in a single cancellable request', async () => {
+    vi.useFakeTimers()
+    localStorage.setItem('user-hidden-columns', JSON.stringify([
+      'usage', 'usage_anthropic', 'usage_openai', 'usage_gemini', 'usage_antigravity'
+    ]))
+    localStorage.setItem('user-column-settings-version', '4')
+    listUsers.mockResolvedValue({
+      items: [createAdminUser(), createAdminUser({ id: 43 })],
+      total: 2, page: 1, page_size: 20, pages: 1
+    })
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(60)
+
+    expect(getBatchPlatformQuotas).toHaveBeenCalledTimes(1)
+    expect(getBatchPlatformQuotas).toHaveBeenCalledWith([42, 43], { signal: expect.any(AbortSignal) })
+    expect(getPlatformQuotas).not.toHaveBeenCalled()
+    const signal = getBatchPlatformQuotas.mock.calls[0][1].signal as AbortSignal
+    wrapper.unmount()
+    expect(signal.aborted).toBe(true)
+  })
+
+  it('cancels an in-flight usage request when the user changes pages', async () => {
+    vi.useFakeTimers()
+    localStorage.setItem('user-hidden-columns', '[]')
+    localStorage.setItem('user-column-settings-version', '4')
+    getBatchUsersUsage.mockImplementation(() => new Promise(() => {}))
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(60)
+    const options = getBatchUsersUsage.mock.calls[0][1]
+    expect(options?.signal).toBeInstanceOf(AbortSignal)
+    await wrapper.get('[data-test="next-page"]').trigger('click')
+    expect(options.signal.aborted).toBe(true)
+    wrapper.unmount()
   })
 
   it('keeps the admin workspace toolbar surface and touch sized actions contract', () => {

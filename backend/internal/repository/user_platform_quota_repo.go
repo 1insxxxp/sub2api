@@ -8,6 +8,7 @@ import (
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
+	dbuser "github.com/Wei-Shaw/sub2api/ent/user"
 	"github.com/Wei-Shaw/sub2api/ent/userplatformquota"
 	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
@@ -168,6 +169,24 @@ func (r *userPlatformQuotaRepository) ListByUser(ctx context.Context, userID int
 	out := make([]UserPlatformQuotaRecord, 0, len(rows))
 	for _, e := range rows {
 		out = append(out, *entQuotaToRecord(e))
+	}
+	return out, nil
+}
+
+func (r *userPlatformQuotaRepository) ListByUsers(ctx context.Context, userIDs []int64) ([]UserPlatformQuotaRecord, error) {
+	ids := normalizePositiveInt64IDs(userIDs)
+	if len(ids) == 0 {
+		return []UserPlatformQuotaRecord{}, nil
+	}
+	rows, err := clientFromContext(ctx, r.client).UserPlatformQuota.Query().
+		Where(userplatformquota.UserIDIn(ids...), userplatformquota.DeletedAtIsNil(),
+			userplatformquota.HasUserWith(dbuser.DeletedAtIsNil())).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]UserPlatformQuotaRecord, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, *entQuotaToRecord(row))
 	}
 	return out, nil
 }

@@ -743,7 +743,11 @@ func userListOrder(params pagination.PaginationParams) []func(*entsql.Selector) 
 	sortOrder := params.NormalizedSortOrder(pagination.SortOrderDesc)
 
 	if sortBy == "last_used_at" {
-		return userLastUsedAtOrder(sortOrder)
+		order := userLastUsedAtOrder(sortOrder)
+		if sortOrder == pagination.SortOrderDesc && params.Offset()+params.Limit() <= recentUserUsageWindow {
+			order = append([]func(*entsql.Selector){userRecentUsageCandidates(params.Offset() + params.Limit())}, order...)
+		}
+		return order
 	}
 	if platform, metric, ok := parseUserUsageSort(sortBy); ok {
 		return userUsageOrder(platform, metric, sortOrder, time.Now())
@@ -804,6 +808,33 @@ func userListOrder(params pagination.PaginationParams) []func(*entsql.Selector) 
 		}
 	}
 	return []func(*entsql.Selector){dbent.Desc(field), dbent.Desc(dbuser.FieldID)}
+}
+
+const recentUserUsageWindow = 4096
+
+// A strict boundary proves that unseen older rows cannot change this page.
+// If too few eligible users are found (including timestamp ties), the predicate
+// retains every user and the original exact ordering remains in effect.
+func userRecentUsageCandidates(required int) func(*entsql.Selector) {
+	return func(s *entsql.Selector) {
+		eligible := s.Clone().Select(s.C(dbuser.FieldID)).ClearOrder()
+		s.Prefix(entsql.ExprFunc(func(b *entsql.Builder) {
+			b.WriteString(`WITH recent_usage AS MATERIALIZED (
+				SELECT user_id, created_at FROM usage_logs ORDER BY created_at DESC LIMIT `).
+				Arg(recentUserUsageWindow).
+				WriteString(`), recent_user_usage AS MATERIALIZED (
+				SELECT recent.user_id, MAX(recent.created_at) AS last_used_at
+				FROM recent_usage recent JOIN (`).Join(eligible).
+				WriteString(`) eligible ON eligible.id = recent.user_id GROUP BY recent.user_id
+			)`)
+		}))
+		s.Where(entsql.P(func(b *entsql.Builder) {
+			b.WriteString(`((SELECT COUNT(*) FROM recent_user_usage
+				WHERE last_used_at > (SELECT MIN(created_at) FROM recent_usage)) < `).
+				Arg(required).WriteString(` OR `).Ident(s.C(dbuser.FieldID)).
+				WriteString(` IN (SELECT user_id FROM recent_user_usage))`)
+		}))
+	}
 }
 
 // Only known usage columns may select an aggregate; arbitrary sort keys retain
