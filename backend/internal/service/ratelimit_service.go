@@ -589,7 +589,7 @@ func (s *RateLimitService) HandleUpstreamError(ctx context.Context, account *Acc
 			upstreamMsg,
 			truncateForLog(responseBody, 1024),
 		)
-		shouldDisable = s.handle403(ctx, account, upstreamMsg, responseBody)
+		shouldDisable = s.handle403(ctx, account, upstreamMsg, responseBody, requestedModel...)
 	case 429:
 		s.handle429(ctx, account, headers, responseBody)
 		shouldDisable = false
@@ -1021,7 +1021,7 @@ func buildForbiddenErrorMessage(prefix string, upstreamMsg string, responseBody 
 
 // handle403 处理 403 Forbidden 错误。Cloudflare 1010 是请求/边缘级拦截，
 // 不应将其视为账号级故障；其他真实 403 继续按平台策略处理。
-func (s *RateLimitService) handle403(ctx context.Context, account *Account, upstreamMsg string, responseBody []byte) (shouldDisable bool) {
+func (s *RateLimitService) handle403(ctx context.Context, account *Account, upstreamMsg string, responseBody []byte, requestedModel ...string) (shouldDisable bool) {
 	if isCloudflareBotBlockResponse(responseBody) {
 		slog.Warn(
 			"403_cloudflare_bot_block_skips_account_penalty",
@@ -1032,9 +1032,6 @@ func (s *RateLimitService) handle403(ctx context.Context, account *Account, upst
 		return false
 	}
 
-	if account.Platform == PlatformAntigravity {
-		return s.handleAntigravity403(ctx, account, upstreamMsg, responseBody)
-	}
 	// Kimi reports its transient per-account concurrency/business limit as a 403.
 	// Keep the normal 403 failover signal (true), but never feed this exact message
 	// into the escalating 403 counter that can permanently mark the account error.
@@ -1049,6 +1046,22 @@ func (s *RateLimitService) handle403(ctx context.Context, account *Account, upst
 	if isCNProviderQuotaExhausted403(account, responseBody, upstreamMsg) {
 		s.handleCNProviderQuotaExhausted403(ctx, account, upstreamMsg)
 		return true
+	}
+	// A 403 from an API key may be scoped to a model, endpoint or request.
+	// Preserve explicit administrator rules and confirmed credential failures.
+	if isUnscopedAPIKey403(account, http.StatusForbidden, responseBody) {
+		if isHTMLResponse(responseBody) {
+			return false
+		}
+		if len(requestedModel) > 0 {
+			modelKey := modelRateLimitKeyForUpstreamModelNotFound(ctx, account, requestedModel[0])
+			s.cooldownAPIKeyPermissionModel(ctx, account, modelKey, responseBody)
+		}
+		return true
+	}
+
+	if account.Platform == PlatformAntigravity {
+		return s.handleAntigravity403(ctx, account, upstreamMsg, responseBody)
 	}
 	// 国产供应商与 openai 同口径:HTML 403(CDN/代理拦截页)不构成账号失效证据,
 	// 且 403 在 failover 状态集里会被逐账号重放——直接 SetError 会让一个坏请求/

@@ -1384,7 +1384,7 @@ func (s *AntigravityGatewayService) handleUpstreamError(
 	if statusCode == http.StatusNotFound && !isUpstreamModelNotFoundError(statusCode, body) {
 		return nil
 	}
-	shouldDisable := s.rateLimitService.HandleUpstreamError(ctx, account, statusCode, headers, body)
+	shouldDisable := s.rateLimitService.HandleUpstreamError(ctx, account, statusCode, headers, body, requestedModel)
 	if shouldDisable {
 		logger.LegacyPrintf("service.antigravity_gateway", "%s status=%d marked_error", prefix, statusCode)
 	}

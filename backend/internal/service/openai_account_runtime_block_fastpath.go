@@ -194,6 +194,12 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 	tempModel := tempUnschedulableModel(stateCtx, nil)
 	modelTempMatched := tempModel != "" && tempUnschedRulesApply(account, statusCode, responseBody, tempModel) &&
 		len(matchTempUnschedulableRules(account, statusCode, responseBody)) > 0
+	if shouldDisable && isUnscopedAPIKey403(account, statusCode, responseBody) {
+		// This path receives the already mapped scheduling model. Keep failover
+		// for the current request without blocking the account for other models.
+		s.rateLimitService.cooldownAPIKeyPermissionModel(stateCtx, account, firstRequestedModel(canonicalModel), responseBody)
+		return true
+	}
 	if shouldDisable && !modelTempMatched {
 		s.BlockAccountScheduling(account, time.Time{}, "upstream_disable")
 	}
