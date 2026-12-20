@@ -31,7 +31,7 @@ const views: VueWrapper[] = []
 async function render(path = '/dashboard') {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['/dashboard', '/keys', '/custom/:id', '/orders', '/redeem', '/balance-transfer', '/model-status', '/payment/:view'].map(path => ({ path, component: { template: '<main />' } })),
+    routes: ['/dashboard', '/keys', '/custom/:id', '/orders', '/redeem', '/balance-transfer', '/model-status', '/model-plaza', '/payment/:view'].map(path => ({ path, component: { template: '<main />' } })),
   })
   await router.push(path)
   const view = mount(FloatingSupport, {
@@ -68,7 +68,7 @@ afterEach(() => {
 })
 
 describe('floating support', () => {
-  it.each(['/custom/guide', '/orders', '/redeem', '/balance-transfer', '/model-status', '/payment/qrcode', '/payment/result'])('parks on %s and restores position without changing the saved preference', async path => {
+  it.each(['/custom/guide', '/orders', '/redeem', '/balance-transfer', '/model-status', '/model-plaza', '/payment/qrcode', '/payment/result'])('parks on %s and restores position without changing the saved preference', async path => {
     const saved = JSON.stringify({ x: .35, y: .62 })
     localStorage.setItem('onsite-support:position:v2', saved)
     const { view, router } = await render(path)

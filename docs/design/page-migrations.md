@@ -76,6 +76,7 @@ python3 -B passion-preview/check_callbacks.py --port 3000 --screenshots /tmp/pas
 python3 -B passion-preview/check_documents.py --port 3000 --screenshots /tmp/passion-documents
 python3 -B passion-preview/check_orders.py --port 3000 --screenshots /tmp/passion-orders
 python3 -B passion-preview/check_ranking.py --port 3000 --screenshots /tmp/passion-ranking-subscriptions
+python3 -B passion-preview/check_plaza.py --port 3000 --screenshots /tmp/passion-plaza-review
 ```
 
 浏览器脚本要求本地前端已经启动，并使用本机现有 Playwright 与 Chrome。脚本拦截浏览器 API，使用合成数据，阻止外部请求，不登录真实用户，不调用收费模型，不提交真实数据。截图保存在显式指定的本机临时目录，不进入生产静态资源。
@@ -139,3 +140,5 @@ python3 -B passion-preview/check_ranking.py --port 3000 --screenshots /tmp/passi
 5. 前端源码提交后更新源码快照，检查差异，再合入本地 `dev`。推送和部署另按用户指令执行。
 
 模型状态页在本地通过 180 项相关用例、类型检查、改动文件 ESLint、设计检查和生产构建。`check_model_status.py` 使用合成数据，覆盖主站访客、登录工作台和本地模拟的独立域名，16 组浅深主题场景验证筛选、重试、悬停、触控和滚动。截图位于 `/tmp/passion-status-review`。独立站未连接生产环境，手机使用桌面浏览器仿真。
+
+模型广场的独立与内嵌入口使用同一份价目表。可用宽度不超过 960px 时，每个模型按实付和官方价左右对照，按次价格单列计价单位。`check_plaza.py` 使用合成数据覆盖五种宽度、四种色盘和浅深主题，检查访客回退、内嵌布局、失败重试、筛选、键盘与触控复制、长名称溢出和价格。截图目录为 `/tmp/passion-plaza-review`。移动端使用桌面浏览器仿真，真机和读屏待验收。

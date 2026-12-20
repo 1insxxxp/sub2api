@@ -659,6 +659,23 @@ describe('PlazaModelPricingTable 长上下文阶梯', () => {
     expect(cells[2].findAll('.leading-5')).toHaveLength(2)
   })
 
+  it('preserves both price headings, units, field and context labels when rows stack', () => {
+    const wrapper = mountTable([ladderModel()], 0.5)
+    const row = wrapper.get('tbody tr')
+    expect(row.attributes('data-paid')).toBe('modelPlaza.table.paidPrice')
+    expect(row.attributes('data-official')).toBe('modelPlaza.table.officialPrice')
+    expect(row.attributes('data-unit')).toBe('modelPlaza.table.unitPerMillion')
+    for (const side of ['paid', 'official']) {
+      expect(row.findAll(`td.${side}`).map(cell => cell.attributes('data-label')))
+        .toEqual(['input', 'output', 'cache'].map(field => `modelPlaza.table.${field}`))
+      for (const field of ['output', 'cache']) {
+        expect(row.findAll(`td.${side}[data-field="${field}"] [data-tier]`).map(label => label.attributes('data-tier')))
+          .toEqual(['≤272K', '>272K'])
+      }
+    }
+    wrapper.unmount()
+  })
+
   it('官方三列按 official_pricing.intervals 分档且不乘倍率,不内联 1h', () => {
     const wrapper = mountTable([ladderModel()], 0.5)
     const cells = wrapper.findAll('tbody td')
