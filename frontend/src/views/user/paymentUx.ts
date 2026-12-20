@@ -56,6 +56,10 @@ export function describePaymentScenarioError(
       : String(error || ''))
   const normalizedMessage = message.toLowerCase()
 
+  if (code === 'PAYMENT_OPTION_CHANGED' || code === 'PAYMENT_OPTION_UNAVAILABLE') {
+    return { messageKey: `payment.errors.${code}` }
+  }
+
   if (method === 'wxpay') {
     if (code === 'WECHAT_H5_NOT_AUTHORIZED') {
       return {

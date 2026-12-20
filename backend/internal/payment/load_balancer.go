@@ -24,9 +24,10 @@ const (
 
 // ChannelLimits holds limits for a single payment channel within a provider instance.
 type ChannelLimits struct {
-	DailyLimit float64 `json:"dailyLimit,omitempty"`
-	SingleMin  float64 `json:"singleMin,omitempty"`
-	SingleMax  float64 `json:"singleMax,omitempty"`
+	FeeRate    *float64 `json:"feeRate,omitempty"`
+	DailyLimit float64  `json:"dailyLimit,omitempty"`
+	SingleMin  float64  `json:"singleMin,omitempty"`
+	SingleMax  float64  `json:"singleMax,omitempty"`
 }
 
 // InstanceLimits holds per-channel limits for a provider instance (JSON).
@@ -46,6 +47,17 @@ type DefaultLoadBalancer struct {
 }
 
 type contextKey string
+
+const selectedProviderInstanceContextKey contextKey = "payment.provider_instance_id"
+
+func WithProviderInstanceID(ctx context.Context, id int64) context.Context {
+	return context.WithValue(ctx, selectedProviderInstanceContextKey, id)
+}
+
+func ProviderInstanceIDFromContext(ctx context.Context) int64 {
+	id, _ := ctx.Value(selectedProviderInstanceContextKey).(int64)
+	return id
+}
 
 const wxpayJSAPIAppIDContextKey contextKey = "payment.wxpay.jsapi_app_id"
 
@@ -103,6 +115,9 @@ func (lb *DefaultLoadBalancer) SelectInstance(
 	// Step 3: filter by limits.
 	available := filterByLimits(candidates, paymentType, orderAmount)
 	if len(available) == 0 {
+		if ProviderInstanceIDFromContext(ctx) > 0 {
+			return nil, fmt.Errorf("selected payment option has insufficient capacity")
+		}
 		slog.Warn("all instances exceeded limits, using full candidate list",
 			"provider", providerKey, "payment_type", paymentType,
 			"order_amount", orderAmount, "count", len(candidates))
@@ -111,7 +126,11 @@ func (lb *DefaultLoadBalancer) SelectInstance(
 
 	// Step 4: pick by strategy.
 	selected := lb.pickByStrategy(available, strategy)
-	return lb.buildSelection(selected.inst)
+	selection, err := lb.buildSelection(selected.inst)
+	if err == nil {
+		selection.FeeRate = getInstanceChannelLimits(selected.inst, paymentType).FeeRate
+	}
+	return selection, err
 }
 
 // queryEnabledInstances returns enabled instances that support paymentType.
@@ -125,6 +144,9 @@ func (lb *DefaultLoadBalancer) queryEnabledInstances(
 ) ([]*dbent.PaymentProviderInstance, error) {
 	query := lb.db.PaymentProviderInstance.Query().
 		Where(paymentproviderinstance.Enabled(true))
+	if id := ProviderInstanceIDFromContext(ctx); id > 0 {
+		query = query.Where(paymentproviderinstance.IDEQ(id))
+	}
 	if providerKey != "" {
 		query = query.Where(paymentproviderinstance.ProviderKey(providerKey))
 	}

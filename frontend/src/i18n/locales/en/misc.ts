@@ -420,6 +420,7 @@ export default {
     rechargePromotionOngoing: 'While available',
     rechargePromotionOriginalPrice: 'Regular price',
     rechargePromotionSave: 'Save {amount}',
+    paymentOptionChanged: 'The payment option or fee changed. Please review the updated total and try again.',
     rechargeRateChanged: 'The recharge promotion rate changed. Please review the updated credit and try again.',
     refundReason: 'Refund Reason',
     refundReasonPlaceholder: 'Please describe your refund reason',
@@ -445,6 +446,8 @@ export default {
       alipayMobileUnavailable: 'This page could not hand off to Alipay.',
       alipayMobileOpenHint: 'Allow the current page to open the Alipay app, or retry from the system browser.',
       // Structured error codes (reason strings from backend ApplicationError)
+      PAYMENT_OPTION_UNAVAILABLE: 'The selected payment option is unavailable. Refresh and select an option again.',
+      PAYMENT_OPTION_CHANGED: 'The payment option or fee changed. Review the total and try again.',
       PAYMENT_DISABLED: 'Payment system is disabled.',
       USER_INACTIVE: 'Your account is disabled.',
       BALANCE_PAYMENT_DISABLED: 'Balance recharge has been disabled.',

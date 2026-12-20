@@ -59,8 +59,22 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 		s.notificationEmailService.RememberRecipientLocale(ctx, req.UserID, user.Email, req.Locale)
 	}
 	feeRate := cfg.RechargeFeeRate
+	var selectedOption *CheckoutPaymentOption
+	if req.ProviderInstanceID != 0 {
+		selectedOption, err = s.configService.resolveCheckoutPaymentOption(ctx, req.ProviderInstanceID, req.PaymentType, cfg)
+		if err != nil {
+			return nil, err
+		}
+		if (req.ExpectedFeeRate != nil && *req.ExpectedFeeRate != selectedOption.FeeRate) ||
+			(req.ExpectedCurrency != "" && !strings.EqualFold(req.ExpectedCurrency, selectedOption.Currency)) {
+			return nil, infraerrors.BadRequest("PAYMENT_OPTION_CHANGED", "payment option pricing changed, please refresh and retry")
+		}
+		feeRate = selectedOption.FeeRate
+	}
 	methodCurrency := payment.DefaultPaymentCurrency
-	if s.configService != nil {
+	if selectedOption != nil {
+		methodCurrency = selectedOption.Currency
+	} else if s.configService != nil {
 		methodCurrency, err = s.configService.ValidateMethodCurrencyConsistency(ctx, req.PaymentType)
 		if err != nil {
 			return nil, err
@@ -96,10 +110,30 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	if sel != nil {
 		selectedCurrency = paymentProviderConfigCurrency(sel.ProviderKey, sel.Config)
 	}
-	if selectedCurrency != methodCurrency {
+	selectedFeeRate := cfg.RechargeFeeRate
+	if sel != nil && sel.FeeRate != nil {
+		selectedFeeRate = *sel.FeeRate
+	}
+	if selectedOption != nil && (selectedFeeRate != feeRate || selectedCurrency != methodCurrency) {
+		return nil, infraerrors.BadRequest("PAYMENT_OPTION_CHANGED", "payment option pricing changed, please refresh and retry")
+	}
+	if selectedCurrency != methodCurrency || selectedFeeRate != feeRate {
+		feeRate = selectedFeeRate
 		payAmountStr, payAmount, err = calculateCreateOrderPayAmountForOrderType(limitAmount, feeRate, selectedCurrency, req.OrderType, cfg.SubscriptionUSDToCNYRate)
 		if err != nil {
 			return nil, err
+		}
+		// Older callers may omit the option. Recheck the chosen instance against
+		// its effective fee without allowing a switch to another provider.
+		if selectedOption == nil && sel != nil {
+			selectedReq := req
+			selectedReq.ProviderInstanceID, err = strconv.ParseInt(sel.InstanceID, 10, 64)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := s.selectCreateOrderInstance(ctx, selectedReq, cfg, payAmount); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := validateSelectedCreateOrderAmountCurrency(payAmountStr, sel); err != nil {
@@ -389,6 +423,7 @@ func buildPaymentOrderProviderSnapshot(sel *payment.InstanceSelection, req Creat
 		}
 	}
 	if providerKey == payment.TypeStripe {
+		snapshot["stripe_publishable_key"] = strings.TrimSpace(sel.Config[payment.ConfigKeyPublishableKey])
 		snapshot["currency"] = paymentProviderConfigCurrency(providerKey, sel.Config)
 	}
 	if providerKey == payment.TypeAirwallex {
@@ -439,6 +474,9 @@ func (s *PaymentService) checkDailyLimit(ctx context.Context, tx *dbent.Tx, user
 }
 
 func (s *PaymentService) selectCreateOrderInstance(ctx context.Context, req CreateOrderRequest, cfg *PaymentConfig, payAmount float64) (*payment.InstanceSelection, error) {
+	if req.ProviderInstanceID > 0 {
+		ctx = payment.WithProviderInstanceID(ctx, req.ProviderInstanceID)
+	}
 	selectCtx, err := s.prepareCreateOrderSelectionContext(ctx, req)
 	if err != nil {
 		return nil, err
@@ -447,6 +485,9 @@ func (s *PaymentService) selectCreateOrderInstance(ctx context.Context, req Crea
 	if err != nil {
 		return nil, infraerrors.ServiceUnavailable("PAYMENT_GATEWAY_ERROR", "method_not_configured").
 			WithMetadata(map[string]string{"payment_type": req.PaymentType})
+	}
+	if req.ProviderInstanceID > 0 && sel != nil && sel.InstanceID != strconv.FormatInt(req.ProviderInstanceID, 10) {
+		return nil, infraerrors.ServiceUnavailable("PAYMENT_OPTION_UNAVAILABLE", "selected payment option is unavailable")
 	}
 	if sel == nil {
 		return nil, infraerrors.TooManyRequests("NO_AVAILABLE_INSTANCE", "no_available_instance")
@@ -458,7 +499,15 @@ func (s *PaymentService) prepareCreateOrderSelectionContext(ctx context.Context,
 	if !requestNeedsWeChatJSAPICompatibility(req) {
 		return ctx, nil
 	}
-	if !s.usesOfficialWxpayVisibleMethod(ctx) {
+	usesOfficial := s.usesOfficialWxpayVisibleMethod(ctx)
+	if req.ProviderInstanceID > 0 {
+		inst, err := s.configService.entClient.PaymentProviderInstance.Get(ctx, req.ProviderInstanceID)
+		if err != nil {
+			return nil, err
+		}
+		usesOfficial = inst.ProviderKey == payment.TypeWxpay
+	}
+	if !usesOfficial {
 		return ctx, nil
 	}
 	expectedAppID, _, err := s.getWeChatPaymentOAuthCredential(ctx)
@@ -673,6 +722,9 @@ func (s *PaymentService) maybeBuildWeChatOAuthRequiredResponseForSelection(ctx c
 	if strings.TrimSpace(req.OpenID) != "" || !req.IsWeChatBrowser || payment.GetBasePaymentType(req.PaymentType) != payment.TypeWxpay {
 		return nil, nil
 	}
+	if sel != nil && req.ProviderInstanceID == 0 {
+		req.ProviderInstanceID, _ = strconv.ParseInt(sel.InstanceID, 10, 64)
+	}
 	return s.buildWeChatOAuthRequiredResponse(ctx, req, amount, payAmount, feeRate)
 }
 
@@ -856,6 +908,15 @@ func buildWeChatPaymentOAuthStartURL(req CreateOrderRequest, scope string) (stri
 	}
 	q := u.Query()
 	q.Set("payment_type", strings.TrimSpace(req.PaymentType))
+	if req.ProviderInstanceID > 0 {
+		q.Set("provider_instance_id", strconv.FormatInt(req.ProviderInstanceID, 10))
+	}
+	if req.ExpectedFeeRate != nil {
+		q.Set("expected_fee_rate", strconv.FormatFloat(*req.ExpectedFeeRate, 'f', -1, 64))
+	}
+	if req.ExpectedCurrency != "" {
+		q.Set("expected_currency", req.ExpectedCurrency)
+	}
 	if req.Amount > 0 {
 		q.Set("amount", strconv.FormatFloat(req.Amount, 'f', -1, 64))
 	}

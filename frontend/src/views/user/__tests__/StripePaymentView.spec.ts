@@ -262,4 +262,15 @@ describe('StripePaymentView', () => {
     expect(loadStripe).toHaveBeenCalledWith('pk_test')
     expect(wrapper.text()).toContain(formatPaymentAmount(103, 'HKD', 'zh-CN'))
   })
+
+  it('loads the public key pinned to the selected provider order', async () => {
+    getOrder.mockResolvedValue({ data: orderFactory({ stripe_publishable_key: 'pk_selected_provider' }) })
+    const wrapper = mountView()
+    await flushPromises()
+    await flushPromises()
+    expect(loadStripe).toHaveBeenCalledWith('pk_selected_provider')
+    expect(paymentStore.fetchConfig).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
 })

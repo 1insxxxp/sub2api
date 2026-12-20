@@ -382,7 +382,7 @@ import {
   clearPaymentRecoverySnapshot,
   decidePaymentLaunch,
   getPaymentRecoveryStorageKey,
-  getVisibleMethods,
+  getCheckoutMethods,
   normalizeVisibleMethod,
   readPaymentRecoverySnapshot,
   type PaymentRecoverySnapshot,
@@ -564,6 +564,8 @@ function buildWechatOAuthAuthorizeUrl(
     const paymentType = normalizeVisibleMethod(context.paymentType) || context.paymentType.trim() || 'wxpay'
 
     redirectUrl.searchParams.set('payment_type', paymentType)
+    const providerId = targetUrl.searchParams.get('provider_instance_id')
+    if (providerId) redirectUrl.searchParams.set('provider_instance_id', providerId)
     redirectUrl.searchParams.set('order_type', context.orderType)
 
     if (context.planId) {
@@ -708,7 +710,7 @@ watch(tabs, (available) => {
   if (leavingSubscription) selectedPlan.value = null
 })
 
-const visibleMethods = computed(() => getVisibleMethods(checkout.value.methods))
+const visibleMethods = computed(() => getCheckoutMethods(checkout.value))
 const enabledMethods = computed(() => Object.keys(visibleMethods.value))
 const validAmount = computed(() => amount.value ?? 0)
 const balanceRechargeMultiplier = computed(() => resolveRechargeMultiplier(
@@ -800,9 +802,9 @@ const planGridClass = computed(() => {
 
 // Check if an amount fits a method's [min, max]. 0 = no limit.
 function amountFitsMethod(amt: number, methodType: string): boolean {
-  if (amt <= 0) return true
   const ml = visibleMethods.value[methodType]
   if (!ml) return false
+  if (amt <= 0) return true
   if (ml.single_min > 0 && amt < ml.single_min) return false
   if (ml.single_max > 0 && amt > ml.single_max) return false
   return true
@@ -824,11 +826,14 @@ const globalMaxAmount = computed(() => {
 
 // Selected method's limits (for validation and error messages)
 const selectedLimit = computed(() => visibleMethods.value[selectedMethod.value])
+const selectedPaymentType = computed(() => selectedLimit.value?.payment_type || selectedMethod.value)
+const mobilePrecreateDeepLink = computed(() => selectedLimit.value?.alipay_mobile_precreate_deep_link
+  ?? checkout.value.alipay_mobile_precreate_deep_link === true)
 const showPaymentHelp = computed(() => !selectedPlan.value && Boolean(checkout.value.help_text || checkout.value.help_image_url))
 const showWechatUnavailableHint = computed(() =>
   Boolean(selectedLimit.value)
   && (activeTab.value === 'recharge' || Boolean(selectedPlan.value))
-  && isBuiltInWxpayMethod(selectedMethod.value),
+  && isBuiltInWxpayMethod(selectedPaymentType.value),
 )
 const selectedCurrency = computed(() => normalizePaymentCurrency(selectedLimit.value?.currency))
 const localeCode = computed(() => {
@@ -907,27 +912,41 @@ const discountAmount = computed(() => roundPaymentAmount(validAmount.value - pay
 const creditedAmount = computed(() => bonusQuote.value.credited)
 const showBonusRow = computed(() => bonusQuote.value.mode !== 'discount' && bonusQuote.value.bonus > 0)
 
+function rechargeTotalForMethod(key: string): number {
+  const method = visibleMethods.value[key]
+  const currency = normalizePaymentCurrency(method?.currency)
+  const quote = quoteRechargeBonus(rechargeBonusTiers.value, validAmount.value, {
+    multiplier: balanceRechargeMultiplier.value,
+    mode: rechargeBonusMode.value,
+    currencyDigits: currencyFractionDigits(currency),
+  })
+  const rate = method?.fee_rate ?? 0
+  return roundPaymentAmount(quote.payBase + ceilPaymentAmount(quote.payBase * rate / 100, currency), currency)
+}
+
 const methodOptions = computed<PaymentMethodOption[]>(() =>
   enabledMethods.value.map((type) => {
     const ml = visibleMethods.value[type]
     return {
-      type,
+      id: type,
+      type: ml?.payment_type || type,
+      provider_name: ml?.provider_name,
       display_name: ml?.display_name,
       fee_rate: ml?.fee_rate ?? 0,
-      available: ml?.available !== false && amountFitsMethod(payBaseAmount.value, type),
+      available: ml?.available !== false && amountFitsMethod(rechargeTotalForMethod(type), type),
     }
   })
 )
 
-const feeRate = computed(() => checkout.value?.recharge_fee_rate ?? 0)
+const feeRate = computed(() => selectedLimit.value?.fee_rate ?? checkout.value.recharge_fee_rate ?? 0)
 const feeAmount = computed(() =>
   feeRate.value > 0 && payBaseAmount.value > 0
-    ? Math.ceil(((payBaseAmount.value * feeRate.value) / 100) * 100) / 100
+    ? ceilPaymentAmount((payBaseAmount.value * feeRate.value) / 100, selectedCurrency.value)
     : 0
 )
 const totalAmount = computed(() =>
   feeRate.value > 0 && payBaseAmount.value > 0
-    ? Math.round((payBaseAmount.value + feeAmount.value) * 100) / 100
+    ? roundPaymentAmount(payBaseAmount.value + feeAmount.value, selectedCurrency.value)
     : payBaseAmount.value
 )
 const showActualPay = computed(() => feeRate.value > 0 || discountAmount.value > 0)
@@ -935,21 +954,21 @@ const showActualPay = computed(() => feeRate.value > 0 || discountAmount.value >
 const amountError = computed(() => {
   if (validAmount.value <= 0) return ''
   // No method can handle this amount
-  if (!enabledMethods.value.some((m) => amountFitsMethod(payBaseAmount.value, m))) {
+  if (!enabledMethods.value.some((m) => amountFitsMethod(rechargeTotalForMethod(m), m))) {
     return t('payment.amountNoMethod')
   }
   // Selected method can't handle this amount (but others can)
   const ml = selectedLimit.value
   if (ml) {
-    if (ml.single_min > 0 && payBaseAmount.value < ml.single_min) return t('payment.amountTooLow', { min: formatSelectedPaymentAmount(ml.single_min) })
-    if (ml.single_max > 0 && payBaseAmount.value > ml.single_max) return t('payment.amountTooHigh', { max: formatSelectedPaymentAmount(ml.single_max) })
+    if (ml.single_min > 0 && totalAmount.value < ml.single_min) return t('payment.amountTooLow', { min: formatSelectedPaymentAmount(ml.single_min) })
+    if (ml.single_max > 0 && totalAmount.value > ml.single_max) return t('payment.amountTooHigh', { max: formatSelectedPaymentAmount(ml.single_max) })
   }
   return ''
 })
 
 const canSubmit = computed(() =>
   validAmount.value > 0
-    && amountFitsMethod(payBaseAmount.value, selectedMethod.value)
+    && amountFitsMethod(totalAmount.value, selectedMethod.value)
     && selectedLimit.value?.available !== false
 )
 
@@ -968,10 +987,10 @@ const subTotalAmount = computed(() => {
   return roundPaymentAmount(subPaymentAmount.value + subFeeAmount.value, selectedCurrency.value)
 })
 
-function subscriptionTotalAmountForCurrency(value: number, currency: string): number {
+function subscriptionTotalAmountForCurrency(value: number, currency: string, rate = feeRate.value): number {
   const paymentAmount = subscriptionPaymentAmountForCurrency(value, currency)
-  if (feeRate.value <= 0 || paymentAmount <= 0) return paymentAmount
-  const fee = ceilPaymentAmount((paymentAmount * feeRate.value) / 100, currency)
+  if (rate <= 0 || paymentAmount <= 0) return paymentAmount
+  const fee = ceilPaymentAmount((paymentAmount * rate) / 100, currency)
   return roundPaymentAmount(paymentAmount + fee, currency)
 }
 
@@ -982,10 +1001,12 @@ const subMethodOptions = computed<PaymentMethodOption[]>(() => {
     const ml = visibleMethods.value[type]
     const currency = normalizePaymentCurrency(ml?.currency)
     return {
-      type,
+      id: type,
+      type: ml?.payment_type || type,
+      provider_name: ml?.provider_name,
       display_name: ml?.display_name,
       fee_rate: ml?.fee_rate ?? 0,
-      available: ml?.available !== false && amountFitsMethod(subscriptionTotalAmountForCurrency(price, currency), type),
+      available: ml?.available !== false && amountFitsMethod(subscriptionTotalAmountForCurrency(price, currency, ml?.fee_rate ?? 0), type),
     }
   })
 })
@@ -996,16 +1017,16 @@ const canSubmitSubscription = computed(() =>
     && selectedLimit.value?.available !== false
 )
 
-// Auto-switch to first available method when current selection can't handle the amount
-watch(() => [payBaseAmount.value, selectedMethod.value] as const, ([amt, method]) => {
-  if (amt <= 0 || amountFitsMethod(amt, method)) return
-  const available = enabledMethods.value.find((m) => amountFitsMethod(amt, m))
+// Keep the selection stable unless its actual payable amount exceeds the limits.
+watch(() => [validAmount.value, selectedMethod.value] as const, ([amt, method]) => {
+  if (amt <= 0 || amountFitsMethod(rechargeTotalForMethod(method), method)) return
+  const available = enabledMethods.value.find((key) => amountFitsMethod(rechargeTotalForMethod(key), key))
   if (available) selectedMethod.value = available
 })
 
 // Payment button class: follows selected payment method color
 const paymentButtonClass = computed(() => {
-  const m = selectedMethod.value
+  const m = selectedPaymentType.value
   if (!m) return 'btn-primary'
   if (isBuiltInAlipayMethod(m)) return 'btn-alipay'
   if (isBuiltInWxpayMethod(m)) return 'btn-wxpay'
@@ -1059,7 +1080,15 @@ function closeRenewalModal() {
 async function handleSubmitRecharge() {
   if (!canSubmit.value || submitting.value) return
   const previewMultiplier = balanceRechargeMultiplier.value
+  const previewOption = selectedMethod.value
+  const previewFee = feeRate.value
+  const previewCurrency = selectedCurrency.value
   await refreshCheckoutInfo()
+  if (!canSubmit.value || previewOption !== selectedMethod.value || previewFee !== feeRate.value || previewCurrency !== selectedCurrency.value) {
+    errorMessage.value = t('payment.paymentOptionChanged')
+    appStore.showWarning(errorMessage.value)
+    return
+  }
   const refreshedMultiplier = balanceRechargeMultiplier.value
   if (Math.abs(refreshedMultiplier - previewMultiplier) > 0.0000001) {
     errorMessage.value = t('payment.rechargeRateChanged')
@@ -1071,7 +1100,16 @@ async function handleSubmitRecharge() {
 }
 
 async function confirmSubscribe() {
-  if (!selectedPlan.value || submitting.value) return
+  if (!selectedPlan.value || !canSubmitSubscription.value || submitting.value) return
+  const previewOption = selectedMethod.value
+  const previewFee = feeRate.value
+  const previewCurrency = selectedCurrency.value
+  await refreshCheckoutInfo()
+  if (!canSubmitSubscription.value || previewOption !== selectedMethod.value || previewFee !== feeRate.value || previewCurrency !== selectedCurrency.value) {
+    errorMessage.value = t('payment.paymentOptionChanged')
+    appStore.showWarning(errorMessage.value)
+    return
+  }
   await createOrder(selectedPlan.value.price, 'subscription', selectedPlan.value.id)
 }
 
@@ -1079,7 +1117,7 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
   submitting.value = true
   errorMessage.value = ''
   errorHintMessage.value = ''
-  const requestType = normalizeVisibleMethod(options.paymentType || selectedMethod.value) || options.paymentType || selectedMethod.value
+  const requestType = normalizeVisibleMethod(options.paymentType || selectedPaymentType.value) || options.paymentType || selectedPaymentType.value
   try {
     const payload = buildCreateOrderPayload({
       amount: orderAmount,
@@ -1090,8 +1128,15 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
       isMobile: isMobileDevice(),
       isWechatBrowser: typeof window !== 'undefined' && /MicroMessenger/i.test(window.navigator.userAgent),
       forceQRCode: !!(checkout.value.alipay_force_qrcode && normalizeVisibleMethod(requestType) === 'alipay'),
-      mobilePrecreateDeepLink: checkout.value.alipay_mobile_precreate_deep_link === true,
+      mobilePrecreateDeepLink: mobilePrecreateDeepLink.value,
     })
+    if (!options.wechatResumeToken) {
+      payload.provider_instance_id = selectedLimit.value?.provider_instance_id
+      if (payload.provider_instance_id) {
+        payload.expected_fee_rate = feeRate.value
+        payload.expected_currency = selectedCurrency.value
+      }
+    }
     if (options.openid) {
       payload.openid = options.openid
     }
@@ -1138,7 +1183,7 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
       isMobile: isMobileDevice(),
       isWechatBrowser: typeof window !== 'undefined' && /MicroMessenger/i.test(window.navigator.userAgent),
       forceQRCode: !!(checkout.value.alipay_force_qrcode && visibleMethod === 'alipay'),
-      mobilePrecreateDeepLink: checkout.value.alipay_mobile_precreate_deep_link === true,
+      mobilePrecreateDeepLink: mobilePrecreateDeepLink.value,
       stripePopupUrl: stripeRouteUrl,
       stripeRouteUrl,
       airwallexRouteUrl,
@@ -1244,7 +1289,7 @@ async function createOrder(orderAmount: number, orderType: OrderType, planId?: n
     } else {
       const handled = applyScenarioError(
         err,
-        normalizeVisibleMethod(options.paymentType || selectedMethod.value) || selectedMethod.value,
+        normalizeVisibleMethod(options.paymentType || selectedPaymentType.value) || selectedPaymentType.value,
       )
       if (!handled) {
         errorMessage.value = extractI18nErrorMessage(err, t, 'payment.errors', extractApiErrorMessage(err, t('payment.result.failed')))
@@ -1377,7 +1422,11 @@ async function resumeWechatPaymentFromQuery() {
     return
   }
 
-  selectedMethod.value = resume.paymentType
+  selectedMethod.value = enabledMethods.value.find(key => {
+    const method = visibleMethods.value[key]
+    return method.payment_type === resume.paymentType
+      && (!resume.providerInstanceId || method.provider_instance_id === resume.providerInstanceId)
+  }) || resume.paymentType
   if (resume.orderType === 'balance' && resume.orderAmount > 0) {
     amount.value = resume.orderAmount
   }
@@ -1415,13 +1464,12 @@ onMounted(async () => {
     checkoutNow.value = Date.now()
     schedulePromotionExpiryRefresh()
     if (enabledMethods.value.length) {
-      const order: readonly string[] = METHOD_ORDER
-      const sorted = [...enabledMethods.value].sort((a, b) => {
-        const ai = order.indexOf(a)
-        const bi = order.indexOf(b)
-        return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi)
-      })
-      selectedMethod.value = sorted[0]
+      const methods = [...enabledMethods.value]
+      if (checkout.value.payment_options === undefined) {
+        const order: readonly string[] = METHOD_ORDER
+        methods.sort((a, b) => (order.indexOf(a) < 0 ? 999 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 999 : order.indexOf(b)))
+      }
+      selectedMethod.value = methods[0]
     }
     if (typeof window !== 'undefined') {
       if (hasWechatResumeQuery(route.query)) {
@@ -1442,7 +1490,7 @@ onMounted(async () => {
         const restoredMethod = normalizeVisibleMethod(restored.paymentType)
           || (visibleMethods.value[restored.paymentType] ? restored.paymentType : '')
         if (restoredMethod) {
-          selectedMethod.value = restoredMethod
+          selectedMethod.value = enabledMethods.value.find(key => visibleMethods.value[key].payment_type === restoredMethod) || restoredMethod
         }
       } else {
         removeRecoverySnapshot()

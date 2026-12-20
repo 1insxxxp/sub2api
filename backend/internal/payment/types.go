@@ -217,6 +217,7 @@ type RefundResponse struct {
 
 // InstanceSelection holds the selected provider instance and its decrypted config.
 type InstanceSelection struct {
+	FeeRate        *float64 // nil inherits the global recharge fee
 	InstanceID     string
 	ProviderKey    string // Provider key of the selected instance (e.g. "alipay", "easypay")
 	Config         map[string]string

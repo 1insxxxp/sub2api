@@ -444,6 +444,7 @@ export default {
     rechargePromotionOngoing: '活动进行中',
     rechargePromotionOriginalPrice: '原价',
     rechargePromotionSave: '省 {amount}',
+    paymentOptionChanged: '支付方式或手续费已变化，请确认更新后的实付金额后重试。',
     rechargeRateChanged: '充值活动倍率已变化，请查看更新后的到账金额后重试。',
     refundReason: '退款原因',
     refundReasonPlaceholder: '请描述您的退款原因',
@@ -469,6 +470,8 @@ export default {
       alipayMobileUnavailable: '当前页面未成功跳转到支付宝。',
       alipayMobileOpenHint: '请允许当前页面打开支付宝 App，或改用系统浏览器重新发起支付。',
       // Structured error codes (reason strings from backend ApplicationError)
+      PAYMENT_OPTION_UNAVAILABLE: '所选支付方式暂不可用，请刷新后重新选择。',
+      PAYMENT_OPTION_CHANGED: '支付方式或手续费已变化，请确认实付金额后重试。',
       PAYMENT_DISABLED: '支付系统已关闭',
       USER_INACTIVE: '账号已被禁用',
       BALANCE_PAYMENT_DISABLED: '余额充值功能已关闭',

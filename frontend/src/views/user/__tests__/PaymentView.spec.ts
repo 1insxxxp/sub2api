@@ -1214,3 +1214,71 @@ describe('PaymentView subscription feature flag', () => {
     wrapper.unmount()
   })
 })
+
+it('uses the selected provider fee in the preview and binds the order to that provider', async () => {
+  routeState.path = '/purchase'
+  routeState.query = {}
+  createOrder.mockReset().mockResolvedValue({ order_id: 123, amount: 100, pay_amount: 100, fee_rate: 0, qr_code: 'qr', expires_at: '2099-01-01T00:00:00Z' })
+  const base = checkoutInfoFixture().data.methods.wxpay
+  getCheckoutInfo.mockResolvedValue(checkoutInfoFixture({
+    recharge_fee_rate: 10,
+    balance_recharge_tiers: [{ amount: 100, multiplier: 1 }],
+    payment_options: [
+      { ...base, id: '1:alipay', provider_instance_id: 1, provider_name: 'Provider A', payment_type: 'alipay', fee_rate: 2 },
+      { ...base, id: '2:alipay', provider_instance_id: 2, provider_name: 'Provider B', payment_type: 'alipay', fee_rate: 0 },
+    ],
+  }))
+  const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+  await flushPromises()
+  wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 100)
+  await flushPromises()
+  const selector = wrapper.getComponent({ name: 'PaymentMethodSelector' })
+  expect(selector.props('methods')).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: '1:alipay', type: 'alipay', fee_rate: 2 }),
+    expect.objectContaining({ id: '2:alipay', type: 'alipay', fee_rate: 0 }),
+  ]))
+  expect(wrapper.text()).toContain('2%')
+  expect(wrapper.text()).toContain('102.00')
+  selector.vm.$emit('select', '2:alipay')
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('2%')
+  await wrapper.get('button.btn-alipay').trigger('click')
+  await flushPromises()
+  expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ amount: 100, payment_type: 'alipay', provider_instance_id: 2 }))
+  wrapper.unmount()
+})
+
+it('uses each provider fee when showing subscription payment options', async () => {
+  const wrapper = await mountSubscriptionConfirm({ checkout: { payment_options: [
+    { ...checkoutInfoFixture().data.methods.wxpay, id: '1:wxpay', provider_instance_id: 1, provider_name: 'Provider A', payment_type: 'wxpay', fee_rate: 2 },
+    { ...checkoutInfoFixture().data.methods.wxpay, id: '2:wxpay', provider_instance_id: 2, provider_name: 'Provider B', payment_type: 'wxpay', fee_rate: 0 },
+  ] }, plan: { price: 100 } })
+  const selector = wrapper.getComponent({ name: 'PaymentMethodSelector' })
+  expect(wrapper.text()).toContain('102.00')
+  selector.vm.$emit('select', '2:wxpay')
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('2%')
+  expect(wrapper.text()).toContain('100.00')
+  wrapper.unmount()
+})
+
+it('requires another confirmation when the selected provider fee changes before checkout', async () => {
+  routeState.path = '/purchase'
+  routeState.query = {}
+  createOrder.mockReset()
+  showWarning.mockReset()
+  const base = checkoutInfoFixture().data.methods.wxpay
+  const option = { ...base, id: '1:alipay', provider_instance_id: 1, provider_name: 'Provider A', payment_type: 'alipay', fee_rate: 1 }
+  const initial = checkoutInfoFixture({ payment_options: [option] })
+  const refreshed = checkoutInfoFixture({ payment_options: [{ ...option, fee_rate: 2 }] })
+  getCheckoutInfo.mockReset().mockResolvedValueOnce(initial).mockResolvedValue(refreshed)
+  const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+  await flushPromises()
+  wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 100)
+  await flushPromises()
+  await wrapper.get('button.btn-alipay').trigger('click')
+  await flushPromises()
+  expect(createOrder).not.toHaveBeenCalled()
+  expect(showWarning).toHaveBeenCalledWith('payment.paymentOptionChanged')
+  wrapper.unmount()
+})

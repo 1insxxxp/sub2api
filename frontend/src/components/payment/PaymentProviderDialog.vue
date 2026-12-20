@@ -247,7 +247,7 @@
       <div v-if="limitableTypes.length" class="border-t border-gray-200 pt-4 dark:border-dark-700">
         <button type="button" @click="limitsExpanded = !limitsExpanded" class="flex w-full items-center justify-between">
           <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
-            {{ t('admin.settings.payment.limitsTitle') }}
+            {{ t('admin.settings.payment.methodFeesAndLimitsTitle') }}
           </h4>
           <svg :class="['h-4 w-4 text-gray-400 transition-transform', limitsExpanded && 'rotate-180']" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
         </button>
@@ -258,7 +258,18 @@
             class="rounded-lg border border-gray-100 p-3 dark:border-dark-700"
           >
             <p class="mb-2 text-xs font-medium text-gray-700 dark:text-gray-300">{{ lt.label }}</p>
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div>
+                <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.methodFeeRate') }}</label>
+                <input
+                  type="number"
+                  :data-testid="`method-fee-${lt.value}`"
+                  :value="getLimitVal(lt.value, 'feeRate')"
+                  @input="setLimitVal(lt.value, 'feeRate', ($event.target as HTMLInputElement).value)"
+                  class="input mt-0.5" min="0" max="100" step="0.01"
+                  :placeholder="t('admin.settings.payment.limitsUseGlobal')"
+                />
+              </div>
               <div>
                 <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitSingleMin') }}</label>
                 <input
@@ -288,7 +299,8 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-400 dark:text-gray-500">{{ t('admin.settings.payment.limitsHint') }}</p>
+          <p class="text-xs text-gray-400 dark:text-gray-500">{{ t('admin.settings.payment.methodFeeRateHint') }}
+            {{ t('admin.settings.payment.limitsHint') }}</p>
         </div>
       </div>
     </form>
@@ -613,7 +625,7 @@ function applyDefaults() {
 
 function getLimitVal(paymentType: string, field: string): string {
   const val = limits[paymentType]?.[field]
-  return val && val > 0 ? String(val) : ''
+  return val != null && (val > 0 || field === 'feeRate') ? String(val) : ''
 }
 
 /** Returns true if any limit field for this payment type has a value */
@@ -638,7 +650,7 @@ function setLimitVal(paymentType: string, field: string, val: string) {
     delete limits[paymentType][field]
     return
   }
-  if (num <= 0) return
+  if (field === 'feeRate' ? num < 0 || num > 100 : num <= 0) return
   limits[paymentType][field] = num
 }
 
@@ -647,7 +659,7 @@ function serializeLimits(): string {
   for (const [pt, fields] of Object.entries(limits)) {
     const clean: Record<string, number> = {}
     for (const [k, v] of Object.entries(fields)) {
-      if (v > 0) clean[k] = v
+      if (v > 0 || (k === 'feeRate' && v === 0)) clean[k] = v
     }
     if (Object.keys(clean).length > 0) result[pt] = clean
   }
