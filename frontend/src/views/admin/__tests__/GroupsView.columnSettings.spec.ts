@@ -55,6 +55,7 @@ vi.mock('@/api/admin', () => ({
     groups: {
       list: listGroups,
       getAll: getAllGroups,
+      getAllIncludingInactive: getAllGroups,
       getModelAllowlistCandidates,
       getUsageSummary,
       getCapacitySummary,
@@ -301,6 +302,26 @@ describe('admin GroupsView column settings', () => {
 
   afterEach(() => {
     localStorage.clear()
+  })
+
+  it('loads form-only model and live metadata only when needed', async () => {
+    const wrapper = await mountView()
+    expect(getModelAllowlistCandidates).not.toHaveBeenCalled()
+    expect(getLiveCapability).not.toHaveBeenCalled()
+    const createButton = wrapper.findAll('button').find(button => button.text().includes('admin.groups.createGroup'))
+    expect(createButton).toBeTruthy()
+    await createButton!.trigger('click')
+    await flushPromises()
+    expect(getModelAllowlistCandidates).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('aborts the list request when leaving the page', async () => {
+    const wrapper = await mountView()
+    const signal = listGroups.mock.calls.at(-1)![3].signal as AbortSignal
+    expect(signal.aborted).toBe(false)
+    wrapper.unmount()
+    expect(signal.aborted).toBe(true)
   })
 
   it('separates filters from search and keeps list tools, create actions and totals accessible', async () => {

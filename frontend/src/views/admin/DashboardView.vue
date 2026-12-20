@@ -316,7 +316,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -666,7 +666,15 @@ const onDateRangeChange = (range: {
 }
 
 // Load data
+let dashboardDisposed = false
+let snapshotController: AbortController | undefined
+let trendController: AbortController | undefined
+let rankingController: AbortController | undefined
+let dashboardLoadSeq = 0
 const loadDashboardSnapshot = async (includeStats: boolean, range: DashboardRangeParams) => {
+  snapshotController?.abort()
+  const controller = new AbortController()
+  snapshotController = controller
   const currentSeq = ++chartLoadSeq
   if (includeStats && !stats.value) {
     loading.value = true
@@ -680,15 +688,15 @@ const loadDashboardSnapshot = async (includeStats: boolean, range: DashboardRang
       include_model_stats: true,
       include_group_stats: false,
       include_users_trend: false
-    })
-    if (currentSeq !== chartLoadSeq) return
+    }, { signal: controller.signal })
+    if (controller.signal.aborted || currentSeq !== chartLoadSeq) return
     if (includeStats && response.stats) {
       stats.value = response.stats
     }
     trendData.value = response.trend || []
     modelStats.value = response.models || []
   } catch (error) {
-    if (currentSeq !== chartLoadSeq) return
+    if (controller.signal.aborted || currentSeq !== chartLoadSeq) return
     appStore.showError(t('admin.dashboard.failedToLoad'))
     console.error('Error loading dashboard snapshot:', error)
   } finally {
@@ -707,6 +715,9 @@ const setUserTrendMetric = (metric: 'tokens' | 'actual_cost') => {
 }
 
 const loadUsersTrend = async (range: DashboardRangeParams) => {
+  trendController?.abort()
+  const controller = new AbortController()
+  trendController = controller
   const currentSeq = ++usersTrendLoadSeq
   userTrendLoading.value = true
   try {
@@ -714,11 +725,11 @@ const loadUsersTrend = async (range: DashboardRangeParams) => {
       ...range,
       limit: 12,
       metric: userTrendMetric.value
-    })
-    if (currentSeq !== usersTrendLoadSeq) return
+    }, { signal: controller.signal })
+    if (controller.signal.aborted || currentSeq !== usersTrendLoadSeq) return
     userTrend.value = response.trend || []
   } catch (error) {
-    if (currentSeq !== usersTrendLoadSeq) return
+    if (controller.signal.aborted || currentSeq !== usersTrendLoadSeq) return
     console.error('Error loading users trend:', error)
     userTrend.value = []
   } finally {
@@ -729,6 +740,9 @@ const loadUsersTrend = async (range: DashboardRangeParams) => {
 }
 
 const loadUserSpendingRanking = async (range: DashboardRangeParams) => {
+  rankingController?.abort()
+  const controller = new AbortController()
+  rankingController = controller
   const currentSeq = ++rankingLoadSeq
   rankingLoading.value = true
   rankingError.value = false
@@ -736,14 +750,14 @@ const loadUserSpendingRanking = async (range: DashboardRangeParams) => {
     const response = await adminAPI.dashboard.getUserSpendingRanking({
       ...range,
       limit: rankingLimit
-    })
-    if (currentSeq !== rankingLoadSeq) return
+    }, { signal: controller.signal })
+    if (controller.signal.aborted || currentSeq !== rankingLoadSeq) return
     rankingItems.value = response.ranking || []
     rankingTotalActualCost.value = response.total_actual_cost || 0
     rankingTotalRequests.value = response.total_requests || 0
     rankingTotalTokens.value = response.total_tokens || 0
   } catch (error) {
-    if (currentSeq !== rankingLoadSeq) return
+    if (controller.signal.aborted || currentSeq !== rankingLoadSeq) return
     console.error('Error loading user spending ranking:', error)
     rankingItems.value = []
     rankingTotalActualCost.value = 0
@@ -758,11 +772,15 @@ const loadUserSpendingRanking = async (range: DashboardRangeParams) => {
 }
 
 const loadDashboardStats = async () => {
+  const seq = ++dashboardLoadSeq
+  rankingController?.abort()
+  rankingLoadSeq++
   const range = createDashboardRangeParams()
   await Promise.all([
     loadDashboardSnapshot(true, range),
     loadUsersTrend(range)
   ])
+  if (dashboardDisposed || seq !== dashboardLoadSeq) return
   // 排行统计可能扫描大量 usage_logs，不阻塞首屏核心指标和趋势。
   void loadUserSpendingRanking(range)
 }
@@ -783,18 +801,32 @@ const autoRefreshIntervalSeconds = autoRefresh.intervalSeconds
 const autoRefreshCountdown = autoRefresh.countdown
 
 const loadChartData = async () => {
+  const seq = ++dashboardLoadSeq
+  rankingController?.abort()
+  rankingLoadSeq++
   const range = createDashboardRangeParams()
   await Promise.all([
-    loadDashboardSnapshot(false, range),
+    loadDashboardSnapshot(!stats.value, range),
     loadUsersTrend(range)
   ])
+  if (dashboardDisposed || seq !== dashboardLoadSeq) return
   void loadUserSpendingRanking(range)
 }
 
 onMounted(async () => {
   void refreshBatchImageAccess()
   await loadDashboardStats()
-  if (autoRefresh.enabled.value) autoRefresh.start()
+  if (!dashboardDisposed && autoRefresh.enabled.value) autoRefresh.start()
+})
+
+onUnmounted(() => {
+  dashboardDisposed = true
+  chartLoadSeq++
+  usersTrendLoadSeq++
+  rankingLoadSeq++
+  snapshotController?.abort()
+  trendController?.abort()
+  rankingController?.abort()
 })
 </script>
 

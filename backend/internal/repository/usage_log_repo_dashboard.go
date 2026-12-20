@@ -401,14 +401,14 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 		return nil, err
 	}
 
-	// 非计费记录仍参与总量；平台明细只包含既有成功口径的记录。
-	// 先按平台聚合，再在少量分组上求总量，避免二次扫描历史明细。
-	platformExpr := "CASE WHEN " + usageLogSuccessFilterUL + " THEN " + usageLogEffectivePlatformExpr + " ELSE NULL END"
+	// Resolve mutable platform ownership after aggregating usage dimensions.
+	// Non-billable rows remain in totals without entering platform breakdowns.
+	platformExpr := "CASE WHEN ul.billable THEN " + usageLogEffectivePlatformExpr + " ELSE NULL END"
 	parts := dashboardUsageQueryParts("user_id", r.useDashboardRollups, r.dashboardReadSnapshot)
 	usageStatsQuery := `
-		WITH ` + parts.userSourceCTE + `platform_usage AS (
+		WITH ` + parts.userSourceCTE + `dimension_usage AS (
 			SELECT
-				` + platformExpr + ` AS platform,
+				ul.group_id, ul.account_id, ul.actual_cost > 0 AS billable,
 				` + parts.requests + ` AS requests,
 				COALESCE(SUM(ul.input_tokens), 0) AS input_tokens,
 				COALESCE(SUM(ul.output_tokens), 0) AS output_tokens,
@@ -430,9 +430,26 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 				COALESCE(` + parts.requests + ` FILTER (WHERE ul.created_at >= $3), 0) AS recent_requests,
 				COALESCE(SUM(ul.input_tokens + ul.output_tokens) FILTER (WHERE ul.created_at >= $3), 0) AS recent_tokens
 			FROM ` + parts.table + ` ul
+			WHERE ul.user_id = $1
+			GROUP BY ul.group_id, ul.account_id, ul.actual_cost > 0
+		), platform_usage AS (
+			SELECT ` + platformExpr + ` AS platform,
+				SUM(requests) AS requests,
+				SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
+				SUM(cache_creation_tokens) AS cache_creation_tokens, SUM(cache_read_tokens) AS cache_read_tokens,
+				SUM(total_cost) AS total_cost, SUM(actual_cost) AS actual_cost,
+				SUM(net_actual_cost) AS net_actual_cost,
+				SUM(duration_ms) AS duration_ms, SUM(duration_count) AS duration_count,
+				SUM(today_requests) AS today_requests,
+				SUM(today_input_tokens) AS today_input_tokens, SUM(today_output_tokens) AS today_output_tokens,
+				SUM(today_cache_creation_tokens) AS today_cache_creation_tokens,
+				SUM(today_cache_read_tokens) AS today_cache_read_tokens,
+				SUM(today_cost) AS today_cost, SUM(today_actual_cost) AS today_actual_cost,
+				SUM(today_net_actual_cost) AS today_net_actual_cost,
+				SUM(recent_requests) AS recent_requests, SUM(recent_tokens) AS recent_tokens
+			FROM dimension_usage ul
 			LEFT JOIN groups g ON g.id = ul.group_id
 			LEFT JOIN accounts a ON a.id = ul.account_id
-			WHERE ul.user_id = $1
 			GROUP BY ` + platformExpr + `
 		)
 		SELECT

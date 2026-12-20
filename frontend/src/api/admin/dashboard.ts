@@ -222,9 +222,10 @@ export async function getRechargeRanking(params: RechargeRankingParams): Promise
 /**
  * Get dashboard snapshot v2 (aggregated response for heavy admin pages).
  */
-export async function getSnapshotV2(params?: DashboardSnapshotV2Params): Promise<DashboardSnapshotV2Response> {
+export async function getSnapshotV2(params?: DashboardSnapshotV2Params, options?: { signal?: AbortSignal }): Promise<DashboardSnapshotV2Response> {
   const { data } = await apiClient.get<DashboardSnapshotV2Response>('/admin/dashboard/snapshot-v2', {
-    params
+    params,
+    signal: options?.signal
   })
   return data
 }
@@ -285,9 +286,10 @@ export interface UserSpendingRankingParams
  * @param params - Query parameters for filtering
  * @returns User usage trend data
  */
-export async function getUserUsageTrend(params?: UserTrendParams): Promise<UserTrendResponse> {
+export async function getUserUsageTrend(params?: UserTrendParams, options?: { signal?: AbortSignal }): Promise<UserTrendResponse> {
   const { data } = await apiClient.get<UserTrendResponse>('/admin/dashboard/users-trend', {
-    params
+    params,
+    signal: options?.signal
   })
   return data
 }
@@ -298,10 +300,12 @@ export async function getUserUsageTrend(params?: UserTrendParams): Promise<UserT
  * @returns User spending ranking data
  */
 export async function getUserSpendingRanking(
-  params?: UserSpendingRankingParams
+  params?: UserSpendingRankingParams,
+  options?: { signal?: AbortSignal }
 ): Promise<UserSpendingRankingResponse> {
   const { data } = await apiClient.get<UserSpendingRankingResponse>('/admin/dashboard/users-ranking', {
-    params
+    params,
+    signal: options?.signal
   })
   return data
 }
