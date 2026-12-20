@@ -574,6 +574,42 @@ func (h *UsageHandler) DashboardActivity(c *gin.Context) {
 	})
 }
 
+// ModelRanking returns a privacy-safe ranking of the current user's successful model usage.
+// GET /api/v1/usage/model-ranking
+func (h *UsageHandler) ModelRanking(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	if h.apiKeyService == nil || h.usageService == nil {
+		response.InternalError(c, "Usage service is not configured")
+		return
+	}
+	rankingRange, err := service.ParseModelRankingRange(c.Query("range"))
+	if err != nil {
+		response.BadRequest(c, "range must be one of 24h, 7d, or 30d")
+		return
+	}
+	groups, err := h.apiKeyService.GetAvailableGroups(c.Request.Context(), subject.UserID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	groupIDs := make([]int64, 0, len(groups))
+	for _, group := range groups {
+		if group.ID > 0 {
+			groupIDs = append(groupIDs, group.ID)
+		}
+	}
+	items, err := h.usageService.GetModelRanking(c.Request.Context(), subject.UserID, rankingRange, time.Now().UTC(), groupIDs)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"range": rankingRange, "items": items})
+}
+
 // DashboardModels handles getting user model usage statistics
 // GET /api/v1/usage/dashboard/models
 func (h *UsageHandler) DashboardModels(c *gin.Context) {

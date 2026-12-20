@@ -262,6 +262,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/model-ranking',
+    name: 'ModelRanking',
+    component: () => import('@/views/user/ModelRankingView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Model Ranking',
+      titleKey: 'modelRanking.title',
+      descriptionKey: 'modelRanking.description'
+    }
+  },
+  {
     path: '/images',
     name: 'ImageStudio',
     component: () => import('@/views/user/ImageStudioView.vue'),

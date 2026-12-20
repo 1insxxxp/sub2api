@@ -180,6 +180,7 @@ export default {
     customGroups: '自定义分组',
     batchImage: '批量生图',
     usage: '使用记录',
+    modelRanking: '模型排行',
     adminUsage: '全站用量',
     redeem: '兑换',
     lottery: '幸运抽奖',
@@ -615,6 +616,33 @@ export default {
     invalidResetLinkHint: '此密码重置链接无效或已过期。请重新请求一个新链接。',
     requestNewResetLink: '请求新的重置链接',
     invalidOrExpiredToken: '密码重置链接无效或已过期。请重新请求一个新链接。'
+  },
+
+  modelRanking: {
+    eyebrow: '使用热度',
+    title: '模型排行榜',
+    description: '根据最近成功调用整理模型热度，展示你当前可以使用的模型。',
+    refresh: '刷新',
+    rangeLabel: '统计范围',
+    range24h: '最近 24 小时',
+    range7d: '最近 7 天',
+    range30d: '最近 30 天',
+    searchPlaceholder: '搜索模型或分组',
+    rank: '排名',
+    model: '模型',
+    group: '分组',
+    heat: '热度',
+    level: '等级',
+    heatLevel5: '极热',
+    heatLevel4: '热门',
+    heatLevel3: '温热',
+    heatLevel2: '较冷',
+    heatLevel1: '冷门',
+    empty: '最近没有可展示的模型使用记录',
+    noMatch: '没有匹配的模型或分组',
+    loadFailed: '排行榜加载失败，请重试',
+    retry: '重试',
+    unknownGroup: '未命名分组'
   },
 
   // Step-up（敏感操作二次验证）
