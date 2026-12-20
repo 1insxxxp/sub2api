@@ -5,6 +5,7 @@ import {
   PAvatar, PButton, PErrorState, PIcon, PIconButton, PIllustration, PSegmentedControl, PSkeleton, PSpinner,
   PToast, useToastQueue, type IllustrationScene
 } from '../src/components/passion'
+import MotionLab from './MotionLab.vue'
 
 const scenes = [
   { scene: 'empty', name: '空列表', title: '还没有创建密钥', detail: '创建第一枚密钥后，即可调用模型。' },
@@ -46,6 +47,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
+  <MotionLab />
   <div class="art-tools">
     <PSegmentedControl v-model="mode" :options="modes" label="图库" :disabled="retrying" />
     <span class="version">{{ reduced ? '静态' : mode === 'states' ? '320 ms' : '640 ms' }}</span>
