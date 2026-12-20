@@ -36,7 +36,7 @@ export function validateTarget(raw, allowedHosts) {
   if (target.protocol !== 'https:' || target.username || target.password || target.hash || target.port && target.port !== '443') throw new Error('上游地址必须使用标准 HTTPS，且不能包含认证信息');
   if ((!allowedHosts.includes('*') && !allowedHosts.includes(target.hostname.toLowerCase())) || net.isIP(target.hostname.replace(/^\[|\]$/g, ''))) throw new Error('上游域名不在允许列表中');
   for (const key of target.searchParams.keys()) if (/key|token|auth|secret|password/i.test(key)) throw new Error('地址中不能包含密钥');
-  if (!/^\/(?:[^/]+\/)*(?:v1|v1beta)\/(?:models(?:\/[^/]+(?::generateContent)?)?|chat\/completions|audio\/transcriptions)\/?$/.test(target.pathname)) throw new Error('不支持的上游接口');
+  if (!/^\/(?:[^/]+\/)*(?:v1|v1beta)\/(?:models(?:\/[^/]+(?::generateContent)?)?|chat\/completions|responses|messages|audio\/transcriptions)\/?$/.test(target.pathname)) throw new Error('不支持的上游接口');
   return target;
 }
 
@@ -72,6 +72,10 @@ async function proxy(req, res, allowedHosts) {
   if (req.destroyed) return;
   const headers = { accept: 'application/json' };
   for (const name of ['content-type', 'authorization', 'x-goog-api-key']) if (req.headers[name]) headers[name] = req.headers[name];
+  if (req.headers['x-probe-native-query-key'] === '1') {
+    if (!/\/models\/[^/]+:generateContent$/.test(target.pathname) || !/^Bearer \S+$/.test(headers.authorization || '')) return json(res, 400, { error: '原生查询认证参数无效' });
+    target.searchParams.set('key', headers.authorization.slice(7));
+  }
   const upstream = https.request(target, {
     method, headers, servername: target.hostname,
     lookup: pinnedLookup(addresses),
@@ -106,7 +110,7 @@ export function createApp({ allowedHosts = [], fingerprintDependencies = {} } = 
     if (req.url === '/api/proxy' && req.method === 'POST') return proxy(req, res, allowedHosts);
     if (req.url?.startsWith('/api/')) return json(res, 404, { error: '接口不存在' });
     if (!['GET', 'HEAD'].includes(req.method)) return json(res, 405, { error: '不支持的请求方法' });
-    const files = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/fingerprint.js': ['fingerprint.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'] };
+    const files = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/channel-reference.js': ['channel-reference.js', 'text/javascript; charset=utf-8'], '/channel-runner.js': ['channel-runner.js', 'text/javascript; charset=utf-8'], '/fingerprint.js': ['fingerprint.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'] };
     const file = files[new URL(req.url, 'http://localhost').pathname];
     if (!file) return json(res, 404, { error: '页面不存在' });
     try {

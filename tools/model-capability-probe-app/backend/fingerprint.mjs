@@ -1,11 +1,19 @@
 import https from 'node:https';
+import { createHash } from 'node:crypto';
 import dns from 'node:dns/promises';
 import path from 'node:path';
-import os from 'node:os';
 import fs from 'node:fs/promises';
 import { decompress } from 'fzstd';
 import { createRequire } from 'node:module';
-import { buildRequest, generateChallenges, loadDetector, parseNumbers } from 'lmfpd-sdk';
+import { decodeDetector } from '../vendor/dubias/detector-codec.mjs';
+import { analyzeSharedOutputs } from '../vendor/dubias/shared-detector.mjs';
+import { generateChallenges } from '../vendor/dubias/challenge-browser.mjs';
+import { parseNumbers } from '../vendor/dubias/fingerprint-core.mjs';
+import { complete, endpoint } from '../vendor/dubias/detection.mjs';
+import { completionBody, completionHeaders, isOpenCodeUrl, openCodeSessionId } from '../vendor/dubias/completion-request.mjs';
+import { probeTokenizer } from '../vendor/dubias/tokenizer-probe.mjs';
+import { promptRenderer } from '../vendor/dubias/prompt-image.mjs';
+import { safeUpstream } from './upstream.mjs';
 
 const require = createRequire(import.meta.url);
 let detectorPromise;
@@ -16,12 +24,11 @@ export function localDetector() {
     const bundle = await fs.readFile(path.join(directory, 'bundle.json'));
     const metadata = JSON.parse(bundle);
     const chunks = await Promise.all(metadata.files['shared_detector.bin'].parts.map(part => fs.readFile(path.join(directory, 'chunks', part))));
-    const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'model-probe-lmfpd-'));
-    try {
-      await Promise.all([fs.writeFile(path.join(temporary, 'unified_bank.json'), bundle),
-        fs.writeFile(path.join(temporary, 'shared_detector.bin'), decompress(Buffer.concat(chunks)))]);
-      return await loadDetector({ source: temporary });
-    } finally { await fs.rm(temporary, { recursive: true, force: true }); }
+    const compressed = Buffer.concat(chunks);
+    const digest = createHash('sha256').update(compressed).digest('hex');
+    if (digest !== '615713c4b480d8a03a1325d5c2ec279ff98c93389224fae3b1ffb3b8dc44faa7') throw new Error('模型指纹参考库完整性校验失败');
+    const detector = decodeDetector(decompress(compressed));
+    return { builtAt: metadata.built_at, analyze: outputs => analyzeSharedOutputs(outputs, metadata, detector, { allowPartial: true }) };
   })().catch(error => { detectorPromise = undefined; throw error; });
   return detectorPromise;
 }
@@ -34,92 +41,118 @@ async function withAbort(promise, signal) {
 }
 const redact = (value, key) => String(value ?? '').split(key).join('[密钥已隐藏]').slice(0, 2000);
 
-export function fingerprintRequest(config, challenge) {
-  const api = config.protocol === 'gemini' ? 'gemini' : 'chat_completions';
-  const request = buildRequest({ baseUrl: config.root + (api === 'gemini' ? '/v1beta' : '/v1'), apiKey: config.key,
-    model: api === 'gemini' ? 'gemini-probe' : config.model, api, stream: true }, challenge.prompt);
-  if (request.error) throw new Error(request.error);
-  // Gemini gateways often expose model IDs containing a provider prefix.
-  if (api === 'gemini') request.url = config.root + '/v1beta/models/' + encodeURIComponent(config.model.replace(/^models\//, '')) + ':streamGenerateContent?alt=sse';
-  return request;
+export function fingerprintConfig(config) {
+  return { baseUrl: config.root + (config.protocol === 'gemini' ? '/v1beta' : '/v1'), apiKey: config.key,
+    model: config.model, format: config.protocol, effort: config.effort || '', serviceTier: config.serviceTier || 'default',
+    stream: config.stream !== false, parallel: config.parallel !== false, relaxed: config.relaxed !== false };
 }
-
-function reply(data, protocol) {
-  if (protocol === 'gemini') {
-    const candidate = data?.candidates?.[0];
-    return { text: (candidate?.content?.parts || []).filter(part => !part.thought && typeof part.text === 'string').map(part => part.text).join(''),
-      truncated: candidate?.finishReason === 'MAX_TOKENS', model: data?.modelVersion || null, usage: data?.usageMetadata || null };
+function requestUrl(api) {
+  // Preserve the existing gateway alias extension. Ordinary model IDs use the reference URL builder unchanged.
+  if (api.format === 'gemini' && api.model.replace(/^models\//, '').includes('/')) {
+    return api.baseUrl + '/models/' + encodeURIComponent(api.model.replace(/^models\//, '')) + (api.stream ? ':streamGenerateContent?alt=sse' : ':generateContent');
   }
-  const choice = data?.choices?.[0], content = choice?.message?.content;
-  return { text: typeof content === 'string' ? content : Array.isArray(content) ? content.filter(part => part.type === 'text').map(part => part.text || '').join('') : '',
-    truncated: choice?.finish_reason === 'length', model: data?.model || null, usage: data?.usage || null };
+  return endpoint(api);
+}
+export function fingerprintHeaders(api, url) {
+  const headers = completionHeaders(api, api.apiKey, api.stream);
+  if (api.format === 'responses' && url === 'https://openrouter.ai/api/v1/responses') headers['X-OpenRouter-Metadata'] = 'enabled';
+  if (isOpenCodeUrl(url)) headers['x-opencode-session'] = openCodeSessionId();
+  if (api.format === 'anthropic') headers['anthropic-dangerous-direct-browser-access'] = 'true';
+  return headers;
+}
+function browserBody(api, body) {
+  const result = { ...body };
+  if (api.format === 'openai') delete result.max_tokens;
+  if (api.format === 'responses') delete result.max_output_tokens;
+  return result;
+}
+export function fingerprintRequest(config, challenge) {
+  const api = fingerprintConfig(config), body = completionBody(api, challenge.prompt);
+  if (api.format === 'openai' && api.stream) body.stream_options = { include_usage: true };
+  return { url: requestUrl(api), headers: fingerprintHeaders(api, requestUrl(api)), body: browserBody(api, body) };
+}
+let imageRendererPromise;
+async function imageRenderer() {
+  imageRendererPromise ||= fs.readFile(new URL('../vendor/dubias/prompt-font.otf', import.meta.url))
+    .then(bytes => promptRenderer(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)))
+    .catch(error => { imageRendererPromise = undefined; throw error; });
+  return imageRendererPromise;
 }
 
 export async function collectFingerprint(config, { detector, challenges = generateChallenges(3), send, emit, signal }) {
   signal.throwIfAborted();
+  const api = fingerprintConfig(config);
   const samples = challenges.map(challenge => ({ state: 'queued', expected_count: challenge.expected_count, count: 0 }));
   const started = challenges.map(() => performance.now());
-  samples.forEach((sample, index) => emit({ type: 'sample', index, ...sample }));
-
-  const heartbeat = setInterval(() => {
-    samples.forEach((sample, index) => {
-      if (sample.state !== 'waiting' && sample.state !== 'receiving') return;
-      sample.milliseconds = Math.round(performance.now() - started[index]);
-      emit({ type: 'sample', index, ...sample });
-    });
-  }, 1000);
-
+  const update = (index, patch) => {
+    Object.assign(samples[index], patch);
+    const safe = JSON.parse(JSON.stringify(samples[index], (_name, value) => typeof value === 'string' ? value.split(config.key).join('[密钥已隐藏]') : value));
+    emit({ type: 'sample', index, ...safe });
+  };
+  samples.forEach((sample, index) => update(index, sample));
+  const heartbeat = setInterval(() => samples.forEach((sample, index) => {
+    if (['waiting', 'receiving'].includes(sample.state)) update(index, { milliseconds: Math.round(performance.now() - started[index]) });
+  }), 1000);
+  const outputs = challenges.map(challenge => ({ text: '', expected_count: challenge.expected_count }));
+  const transportFor = challenge => async (url, requestConfig, body, combined) => {
+    const request = { url: api.format === 'gemini' ? requestUrl(api) : url,
+      headers: fingerprintHeaders(requestConfig, api.format === 'gemini' ? requestUrl(api) : url), body: browserBody(requestConfig, body) };
+    // The only networking implementation is injected here. The reference website is never a relay.
+    const index = challenges.indexOf(challenge);
+    const response = await send(request, { challenge, protocol: api.format, signal: combined,
+      onHeaders: () => update(index, { state: 'receiving' }),
+      onProgress: progress => update(index, { state: 'receiving', count: progress.count, milliseconds: progress.milliseconds }) });
+    return response instanceof Response ? response : new Response(JSON.stringify(response.data), { status: response.status || 200, headers: { 'content-type': 'application/json' } });
+  };
+  let tokenizer = null;
+  const tokenizerTask = config.tokenizerProbe ? (async () => {
+    const bank = JSON.parse(await fs.readFile(new URL('../vendor/dubias/tokenizer_bank.json', import.meta.url)));
+    const run = await probeTokenizer(api, bank, { url: requestUrl(api), signal, concurrency: api.parallel ? 4 : 1,
+      transport: async (url, requestConfig, body, combined) => {
+        const response = await send({ url, headers: fingerprintHeaders(requestConfig,url), body: browserBody(requestConfig, body) }, { signal: combined, protocol: api.format });
+        return response instanceof Response ? response : new Response(JSON.stringify(response.data), { status: response.status || 200, headers: { 'content-type': 'application/json' } });
+      }, onUpdate: run => emit({ type: 'tokenizer', run }) });
+    tokenizer = run;
+  })().catch(error => { tokenizer = { error: redact(error.message, config.key) }; }) : Promise.resolve();
+  const run = async (challenge, index) => {
+    started[index] = performance.now(); update(index, { state: 'waiting' });
+    try {
+      signal.throwIfAborted();
+      const prompt = config.image ? await (await imageRenderer())(challenge.prompt) : challenge.prompt;
+      // Alias models are encoded for the upstream while complete() validates a normal reference-compatible ID.
+      const requestConfig = api.format === 'gemini' && api.model.includes('/') ? { ...api, model: 'gemini-probe' } : api;
+      const output = await complete(requestConfig, prompt, '', signal, text => update(index,
+        { state: 'receiving', text: text.slice(0, 20000), count: parseNumbers(text).length }), transportFor(challenge), api.relaxed ? challenge.expected_count : undefined);
+      const count = parseNumbers(output.text).length;
+      if (count < Math.max(80, Math.ceil(challenge.expected_count * .55))) throw new Error('有效数字不足');
+      outputs[index] = { text: output.text, expected_count: challenge.expected_count };
+      update(index, { state: output.capped || output.completion === 'truncated' ? 'truncated' : 'complete', count,
+        text: output.text.slice(0, 20000), responseModel: output.responseModel, usage: output.usage, throughput: output.throughput,
+        milliseconds: Math.round(performance.now() - started[index]) });
+    } catch (error) {
+      update(index, { state: signal.aborted ? 'cancelled' : 'failed', error: redact(error.message, config.key), status: error.httpStatus || error.status || null,
+        milliseconds: Math.round(performance.now() - started[index]) });
+    }
+  };
+  let accepted = 0, analysis = null;
+  const buildResult = () => ({ version: 2, method: 'dubias-web', engine: '9db0f219503bbad738f98d26624992486e47108a', referenceBuiltAt: detector.builtAt,
+    referenceCommit: '9db0f219503bbad738f98d26624992486e47108a', model: config.model, root: config.root, protocol: config.protocol,
+    options: { stream: api.stream, parallel: api.parallel, relaxed: api.relaxed, effort: api.effort, serviceTier: api.serviceTier, tokenizerProbe: !!config.tokenizerProbe, image: !!config.image },
+    completedAt: new Date().toISOString(), samples, analysis, tokenizer,
+    error: accepted ? null : '没有有效数字样本，无法给出匹配排名。请查看每组请求状态。',
+    disclaimer: '这是参考模型库内的统计匹配，无法据此确认模型身份。概率只适用于参考库内的候选模型。' });
   try {
-    await Promise.all(challenges.map(async (challenge, index) => {
-      const update = patch => {
-        Object.assign(samples[index], patch);
-        emit({ type: 'sample', index, ...samples[index] });
-      };
-      try {
-        signal.throwIfAborted();
-        update({ state: 'waiting' });
-        const response = await send(fingerprintRequest(config, challenge), {
-          challenge,
-          protocol: config.protocol,
-          signal,
-          onHeaders: () => update({ state: 'receiving' }),
-          onProgress: progress => update({
-            state: 'receiving',
-            count: Math.min(progress.count, challenge.expected_count),
-            milliseconds: progress.milliseconds
-          })
-        });
-        signal.throwIfAborted();
-        const output = reply(response.data, config.protocol), numbers = parseNumbers(output.text);
-        update({
-          state: output.truncated ? 'truncated' : numbers.length >= challenge.expected_count ? 'complete' : 'incomplete',
-          count: Math.min(numbers.length, challenge.expected_count),
-          text: output.text.slice(0, 20000),
-          status: response.status,
-          milliseconds: response.milliseconds,
-          responseModel: output.model,
-          usage: output.usage
-        });
-      } catch (error) {
-        update({
-          state: signal.aborted ? 'cancelled' : 'failed',
-          error: redact(error.message, config.key),
-          status: error.status || null,
-          milliseconds: Math.round(performance.now() - started[index])
-        });
-      }
-    }));
-  } finally {
-    clearInterval(heartbeat);
-  }
+    if (api.parallel) await Promise.all(challenges.map(run));
+    else for (const [index, challenge] of challenges.entries()) { signal.throwIfAborted(); await run(challenge, index); }
+    signal.throwIfAborted();
+    accepted = outputs.filter(output => output.text).length;
+    analysis = accepted ? detector.analyze(outputs) : null;
+    if (config.tokenizerProbe) emit({ type: 'ranking', result: buildResult() });
+    await tokenizerTask;
+    signal.throwIfAborted();
+    return buildResult();
+  } finally { clearInterval(heartbeat); }
 
-  signal.throwIfAborted();
-  const outputs = samples.filter(sample => sample.state === 'complete').map(sample => ({ text: sample.text, expected_count: sample.expected_count }));
-  const analysis = outputs.length ? detector.analyze(outputs) : null;
-  return { version: 1, method: 'lmfpd-sdk', sdkVersion: '0.4.0', referenceBuiltAt: detector.builtAt, model: config.model,
-    root: config.root, protocol: config.protocol, completedAt: new Date().toISOString(), samples, analysis,
-    error: outputs.length ? null : '没有完整的有效数字样本，无法给出匹配排名。请查看每组请求状态。',
-    disclaimer: '这是参考模型库内的统计匹配，无法据此确认模型身份。概率只适用于参考库内的候选模型。' };
 }
 
 export function safeFingerprintSend({ allowedHosts, validateTarget, isPublicAddress, pinnedLookup, resolve = dns.lookup, connect = https.request, timeoutMs = 150000 }) {
@@ -241,7 +274,7 @@ export function safeFingerprintSend({ allowedHosts, validateTarget, isPublicAddr
 }
 
 export function createFingerprintHandler(options) {
-  const { allowedHosts, validateTarget, load = localDetector, send = safeFingerprintSend(options) } = options;
+  const { allowedHosts, validateTarget, load = localDetector, send = safeUpstream({ ...options, timeoutMs: 250000 }) } = options;
   let running = false;
   return async (req, res) => {
     const json = (status, error) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ error })); };
@@ -256,13 +289,15 @@ export function createFingerprintHandler(options) {
       let size = 0; const chunks = [];
       for await (const chunk of req) { size += chunk.length; if (size > 16384) throw new Error('请求过大'); chunks.push(chunk); }
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      if (!['openai', 'gemini'].includes(body.protocol) || typeof body.key !== 'string' || !body.key.trim() || body.key.length > 4096
+      if (!['openai', 'gemini', 'responses', 'anthropic'].includes(body.protocol) || typeof body.key !== 'string' || !body.key.trim() || body.key.length > 4096
         || typeof body.model !== 'string' || !body.model.trim() || body.model.length > 512 || typeof body.root !== 'string') throw new Error('地址、密钥、模型或协议无效');
-      config = { root: body.root.replace(/\/+$/, '').replace(/\/v1(?:beta)?$/, ''), key: body.key.trim(), model: body.model.trim(), protocol: body.protocol };
+      config = { root: body.root.replace(/\/+$/, '').replace(/\/v1(?:beta)?$/, ''), key: body.key.trim(), model: body.model.trim(), protocol: body.protocol, stream: body.stream !== false, parallel: body.parallel !== false, relaxed: body.relaxed !== false,
+        effort: typeof body.effort === 'string' ? body.effort.slice(0, 30) : '', serviceTier: ['default', 'fast', 'flex', 'ultrafast'].includes(body.serviceTier) ? body.serviceTier : 'default',
+        tokenizerProbe: body.tokenizerProbe === true, image: body.image === true };
       validateTarget(fingerprintRequest(config, { prompt: 'validation' }).url, allowedHosts);
     } catch (error) { return json(400, '无法开始检测 · ' + (error instanceof SyntaxError ? '请求 JSON 无效' : error.message)); }
     running = true;
-    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(new Error('指纹检测已超过总时限')), 180000);
+    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(new Error('指纹检测已超过总时限')), 900000);
     req.on('aborted', () => controller.abort());
     res.on('close', () => { if (!res.writableFinished) controller.abort(); });
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'X-Content-Type-Options': 'nosniff' });

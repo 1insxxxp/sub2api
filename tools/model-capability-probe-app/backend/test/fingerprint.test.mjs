@@ -19,7 +19,7 @@ test('builds compatible and encoded Gemini challenges without putting credential
   assert.equal(validateTarget(gemini.url, ['api.example.com']).pathname.endsWith(':streamGenerateContent'), true);
 });
 
-test('collects three concurrent samples and only scores complete, valid outputs', async () => {
+test('collects three concurrent samples with the reference request shape', async () => {
   const events = []; let active = 0, peak = 0;
   const challenges = [0, 1, 2].map(i => ({ prompt: 'numbers', expected_count: 300 + i }));
   const detector = { builtAt: 'test-bank', analyze(outputs) { assert.equal(outputs.length, 3); return { decision: 'scored', prediction_name: 'Reference model', results: [] }; } };
@@ -38,21 +38,21 @@ test('emits elapsed progress while an upstream request is still waiting for its 
   const events = [];
   const result = await collectFingerprint(config, {
     detector: { builtAt: 'test', analyze() { return { decision: 'scored', results: [] }; } },
-    challenges: [{ prompt: 'numbers', expected_count: 3 }],
+    challenges: [{ prompt: 'numbers', expected_count: 100 }],
     emit: event => events.push(event), signal: new AbortController().signal,
     send: async (_request, { signal }) => {
       await new Promise((resolve, reject) => {
         const timer = setTimeout(resolve, 1150);
         signal.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
       });
-      return { status: 200, milliseconds: 1150, data: { choices: [{ message: { content: numbers(3) }, finish_reason: 'stop' }] } };
+      return { status: 200, milliseconds: 1150, data: { choices: [{ message: { content: numbers(100) }, finish_reason: 'stop' }] } };
     }
   });
   assert.ok(events.some(event => event.type === 'sample' && event.state === 'waiting' && event.milliseconds >= 900));
   assert.equal(result.samples[0].state, 'complete');
 });
 
-test('failed and truncated samples remain visible and secrets are redacted', async () => {
+test('unfinished JSON samples remain visible and secrets are redacted', async () => {
   let call = 0; const events = [];
   const result = await collectFingerprint(config, {
     detector: { builtAt: 'test', analyze() { return { decision: 'partial', results: [] }; } },
@@ -64,7 +64,7 @@ test('failed and truncated samples remain visible and secrets are redacted', asy
       return { status: 200, milliseconds: 1, data: { choices: [{ message: { content: numbers(300) }, finish_reason: i === 1 ? 'length' : 'stop' }] } };
     }
   });
-  assert.deepEqual(result.samples.map(s => s.state), ['failed', 'truncated', 'complete']);
+  assert.deepEqual(result.samples.map(s => s.state), ['failed', 'failed', 'complete']);
   assert.ok(!JSON.stringify(events).includes(config.key));
   assert.equal(result.analysis.decision, 'partial');
 });
@@ -113,7 +113,8 @@ test('pinned reference package loads and scores locally without downloading data
   const detector = await localDetector();
   assert.ok(detector.builtAt);
   const analysis = detector.analyze([0, 1, 2].map(i => ({ text: numbers(300 + i), expected_count: 300 + i })));
-  assert.ok(['scored', 'partial', 'not_model', 'unscorable'].includes(analysis.decision));
+  assert.ok(analysis.decision === undefined || ['partial', 'not_model', 'unscorable'].includes(analysis.decision));
+  assert.ok(analysis.results.length > 0);
   assert.equal(typeof analysis.method, 'string');
 });
 

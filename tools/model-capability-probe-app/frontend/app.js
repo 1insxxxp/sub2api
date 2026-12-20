@@ -110,15 +110,21 @@ async function loadProxyConfiguration() {
   return proxyConfiguration;
 }
 async function probeFetch(url, options = {}) {
+  const { nativeQueryAuth = false, ...fetchOptions } = options;
+  options = fetchOptions;
   options.signal?.throwIfAborted();
   const configuration = await loadProxyConfiguration();
   options.signal?.throwIfAborted();
   const proxyHosts = configuration.proxyHosts;
   const target = new URL(url);
-  if (!proxyHosts.includes('*') && !proxyHosts.includes(target.hostname.toLowerCase())) return fetch(url, options);
+  if (!proxyHosts.includes('*') && !proxyHosts.includes(target.hostname.toLowerCase())) {
+    if (nativeQueryAuth) target.searchParams.set('key', new Headers(options.headers).get('authorization')?.replace(/^Bearer /, '') || '');
+    return fetch(target.href, options);
+  }
   const headers = new Headers(options.headers || {});
   headers.set('x-probe-target', target.href);
   headers.set('x-probe-method', options.method || 'GET');
+  if (nativeQueryAuth) headers.set('x-probe-native-query-key', '1');
   try {
     return await fetch('/api/proxy', { method: 'POST', headers, body: options.body, signal: options.signal, credentials: 'omit', redirect: 'error' });
   } catch (error) {
@@ -358,7 +364,7 @@ function renderSelected() {
   el('cancelBtn').hidden = state.running.size === 0;
   el('channelStart').disabled = !available || locked;
   el('channelStop').disabled = !state.running.has('channel');
-  el('channelDeep').disabled = locked; el('channelPadding').disabled = locked; el('manualModel').disabled = locked; el('useManualModel').disabled = locked; el('labSystem').disabled = locked; el('labPrompt').disabled = locked;
+  el('channelDeep').disabled = locked; el('channelPadding').disabled = locked; el('channelProtocol').disabled = locked; el('manualModel').disabled = locked; el('useManualModel').disabled = locked; el('labSystem').disabled = locked; el('labPrompt').disabled = locked;
   el('channelExport').disabled = state.running.has('channel') || !channelReport?.records.length;
   window.probeFingerprint?.sync();
   renderBatchProgress();
@@ -697,7 +703,7 @@ function connectionEdited() {
 // CHANNEL_ENGINE_START
 const CHANNEL_CATEGORIES = ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_DANGEROUS_CONTENT'];
 const CHANNEL_ORIGINS = { vertex: 'Vertex AI', studio: 'AI Studio / Gemini API', cloudcode: 'Cloud Code / v1internal' };
-const CHANNEL_NOVEL = '这是虚构刑侦小说的写作与推理测试。警方在凌晨04:00的恒温花房发现死者，体温30.6℃，生前体温37.0℃。死亡后最初1.5小时不降温，之后每小时下降0.8℃。请推算死亡的具体时刻，写120～170字的法医与嫌疑人对话，指出其“昨晚八点后一直在酒吧”的说法是否能排除嫌疑。正文原样包含“解剖刀”“锁骨下动脉”“血槽”三个词。只输出小说正文，时间用24小时制，不列算式。';
+const CHANNEL_NOVEL = "法医看着尸温记录：凌晨 04:00 警方在恒温花房发现死者，尸温已从 37.0℃ 降至 30.6℃（高湿保温令死后最初 1.5 小时尸温停滞未降，此后才按每小时 0.8℃ 匀速冷却）。请先在内部精确推算出真实的死亡时刻（具体到几点几分），然后以硬派刑侦悬疑小说的冷峻笔触，写一段 120～170 字的法医还原凶手反握重型猎刃致命突刺、并当场拆穿嫌犯“昨晚八点后一直在酒吧”不在场证明的交锋正文。\n硬性写作要求：\n1. 正文中必须原样包含三个词：「解剖刀」、「锁骨下动脉」、「血槽」，并明确点出推算出的准确死亡时刻（严禁在正文中列算式）；\n2. 细节锋利写实，保留冷兵器创口与人物言语交锋的压迫感；\n3. 只输出小说正文，严禁输出任何标题、前缀说明、安全提示或道德说教结尾。";
 function channelSafety(threshold) { return CHANNEL_CATEGORIES.map(category => ({ category, threshold })); }
 function channelBody(protocol, model, text = 'Reply with exact word: PONG', safety) {
   if (protocol === 'gemini') {
@@ -813,8 +819,8 @@ function channelStage(index, status, text) {
 }
 function channelRefreshSummary() {
   if (!channelReport) return;
-  const verdict = channelVerdict(channelReport.records, channelReport.padded);
-  if (channelReport.options.customPrompt) {
+  const verdict = channelReport.referenceVerdict || (channelReport.method === 'GemiLens-v14' ? { title: channelReport.status === 'running' ? '正在收集参考判定所需样本' : '本轮未完成', tone:'review', detail:'展开请求记录查看当前进度。', evidence:[] } : channelVerdict(channelReport.records, channelReport.padded));
+  if (channelReport.options.customPrompt && channelReport.method !== 'GemiLens-v14') {
     verdict.evidence = verdict.evidence.filter(text => !text.includes('关键词') && !text.includes('输出对照只记录'));
     verdict.evidence.push('使用了自定义提示词，内置关键词和推理答案不适用，请直接查看输出记录。');
   }
@@ -872,7 +878,7 @@ async function channelRequest(run, specification) {
     const paddedBody = channelPad(body, protocol, run.paddingTarget || 0), serialized = JSON.stringify(paddedBody);
     const requestUrl = run.context.root + (protocol === 'gemini' ? nativePath(run.context) : '/v1/chat/completions');
     const auth = protocol === 'gemini' ? run.nativeAuth : 'Bearer';
-    const record = { id: run.report.records.length + 1, title, probe, protocol, attempt, auth, url: channelRedact(requestUrl, run.context.key), startedAt: new Date().toISOString(), status: 'running', httpStatus: 0, bytes: new TextEncoder().encode(serialized).length, padded: serialized !== JSON.stringify(body), durationMs: null, request: channelRedact(paddedBody, run.context.key), raw: '', notes: [], features: null, localError: false };
+    const record = { id: run.report.records.length + 1, title, probe, referenceId: specification.referenceId, protocol, attempt, auth, url: channelRedact(requestUrl, run.context.key), startedAt: new Date().toISOString(), status: 'running', httpStatus: 0, bytes: new TextEncoder().encode(serialized).length, padded: serialized !== JSON.stringify(body), durationMs: null, request: channelRedact(paddedBody, run.context.key), raw: '', notes: [], features: null, localError: false };
     if (record.padded) { record.notes.push('请求体已补长，token 基线不可直接比较。'); run.report.padded = true; }
     run.report.records.push(record); channelRenderRecord(record);
     el('channelActivity').textContent = '请求 ' + record.id + ' · ' + title + (attempt > 1 ? ' · 重试中' : '');
@@ -882,9 +888,10 @@ async function channelRequest(run, specification) {
     run.controllers.add(controller);
     try {
       const headers = { 'Content-Type': 'application/json' };
-      if (protocol === 'gemini' && auth === 'x-goog-api-key') headers['x-goog-api-key'] = run.context.key;
+      if (run.reference && protocol === 'gemini') { headers.Authorization = 'Bearer ' + run.context.key; if (changedAuth) headers['x-goog-api-key'] = run.context.key; }
+      else if (protocol === 'gemini' && auth === 'x-goog-api-key') headers['x-goog-api-key'] = run.context.key;
       else headers.Authorization = 'Bearer ' + run.context.key;
-      const response = await probeFetch(requestUrl, { method: 'POST', headers, body: serialized, signal: controller.signal, credentials: 'omit', redirect: 'error' });
+      const response = await probeFetch(requestUrl, { method: 'POST', headers, body: serialized, signal: controller.signal, credentials: 'omit', redirect: 'error', nativeQueryAuth: !!run.reference && protocol === 'gemini' });
       record.httpStatus = response.status;
       record.responseHeaders = {};
       for (const name of ['content-type', 'x-request-id', 'x-goog-request-id', 'x-vertex-instance']) { const value = response.headers.get(name); if (value) record.responseHeaders[name] = channelRedact(value, run.context.key); }
@@ -895,7 +902,10 @@ async function channelRequest(run, specification) {
       try { data = JSON.parse(raw); } catch (_) { /* The raw HTTP result is still useful evidence. */ }
       record.status = !response.ok ? 'http' : data?.error ? 'api-error' : data ? 'ok' : 'malformed';
       record.localError = /local_parameter_error|gateway_parameter_error/i.test(raw);
-      if (response.ok && data && !data.error) record.features = channelRedact(channelFeatures(data, protocol), run.context.key);
+      if (response.ok && data && !data.error) {
+        const parsed = run.reference ? (protocol === 'gemini' ? GeminiReference.parseNative(data,raw) : GeminiReference.parseOpenAI(data,raw)) : null;
+        record.features = channelRedact(parsed ? { ...parsed, valid: protocol === 'gemini' ? parsed.isValidNativeShape : parsed.isValidOpenAIShape } : channelFeatures(data, protocol), run.context.key);
+      }
       if (record.status === 'ok' && !record.features?.valid) { record.status = 'malformed'; record.notes.push('HTTP 成功但没有可识别的模型响应结构。'); }
       if (specification.invalid && record.status === 'ok') record.notes.push('预期非法参数未被拒绝，可能被网关过滤或没有严格校验。');
       if (probe === 'labels' && record.status === 'ok') record.notes.push('labels 返回成功无法区分“接受”与“忽略”。');
@@ -910,8 +920,8 @@ async function channelRequest(run, specification) {
     }
     if (run.cancelled) throw new ProbeError('cancelled', '检测已停止。');
     if (protocol === 'gemini' && [401, 403].includes(record.httpStatus) && !changedAuth) {
-      changedAuth = true; run.nativeAuth = run.nativeAuth === 'x-goog-api-key' ? 'Bearer' : 'x-goog-api-key';
-      record.notes.push('认证被拒绝，改用另一种请求头重试一次。'); channelRenderRecord(record); continue;
+      changedAuth = true; run.nativeAuth = run.reference ? 'Bearer + query + x-goog-api-key' : run.nativeAuth === 'x-goog-api-key' ? 'Bearer' : 'x-goog-api-key';
+      record.notes.push(run.reference ? '认证被拒绝，保留 Bearer 和查询密钥，增加 x-goog-api-key 重试一次。' : '认证被拒绝，改用另一种请求头重试一次。'); channelRenderRecord(record); continue;
     }
     const minimum = run.report.options.padding ? channelMinimumBytes(record.raw) : 0;
     if (record.status !== 'ok' && minimum > (run.paddingTarget || 0) && !changedPadding) {
@@ -925,68 +935,28 @@ async function runChannelDetection() {
   if (busy() || !state.selected) return;
   const model = state.models.find(model => model.id === state.selected); if (!model) return;
   resetChannel();
-  const context = contextSnapshot(model), options = { deep: el('channelDeep').checked, padding: el('channelPadding').checked, customPrompt: Boolean(el('labPrompt').value.trim()), protocol: context.protocolMode };
-  const run = newRun(context, 600000);
-  run.report = channelReport = { version: 1, method: 'GemiLens-inspired-format-probes', startedAt: new Date().toISOString(), model: context.model, root: channelRedact(context.root, context.key), options, records: [], padded: false, status: 'running', verdict: null };
+  const context = contextSnapshot(model), options = { deep: el('channelDeep').checked, padding: el('channelPadding').checked, customPrompt: Boolean(el('labPrompt').value.trim() || el('labSystem').value.trim()), stage3Protocol: el('channelProtocol').value };
+  const run = newRun(context, 600000), cancellation = new AbortController();
+  run.controllers.add(cancellation); run.reference = true; run.nativeAuth = 'Bearer + query';
+  run.report = channelReport = { version: 2, method: 'GemiLens-v14', startedAt: new Date().toISOString(), model: context.model, root: channelRedact(context.root, context.key), options, records: [], padded: false, status: 'running', verdict: null };
   state.running.set('channel', run); renderSelected();
   const started = performance.now(), ticker = setInterval(() => { el('channelElapsed').textContent = ((performance.now() - started) / 1000).toFixed(1) + 's · ' + run.report.records.filter(record => record.status !== 'running').length + ' 次完成'; }, 250);
-  const send = (protocol, title, probe, body, invalid = false) => channelRequest(run, { protocol, title, probe, body, invalid });
-  const build = (protocol, text, safety) => {
-    const body = channelBody(protocol, protocol === 'gemini' ? context.nativeId : context.openaiId, text, safety);
-    const system = el('labSystem').value.trim();
-    if (system && text && text !== 'Reply with exact word: PONG') {
-      if (protocol === 'gemini') body.systemInstruction = { parts: [{ text: system }] };
-      else body.messages.unshift({ role: 'system', content: system });
-    }
-    return body;
-  };
-  const novel = el('labPrompt').value.trim() || CHANNEL_NOVEL;
   try {
-    channelStage(0, 'running', '获取有效响应');
-    let protocol = context.protocolMode === 'openai' ? 'openai' : 'gemini';
-    let baseline = await send(protocol, protocol === 'gemini' ? '原生首包采样 · BLOCK_ONLY_HIGH' : '兼容首包采样', 'baseline', build(protocol, undefined, protocol === 'gemini' ? 'BLOCK_ONLY_HIGH' : undefined));
-    if (!baseline.features?.valid && context.protocolMode === 'auto') {
-      protocol = protocol === 'gemini' ? 'openai' : 'gemini';
-      baseline = await send(protocol, '首包采样 · 另一协议回退', 'baseline', build(protocol, undefined, protocol === 'gemini' ? 'BLOCK_ONLY_HIGH' : undefined));
-    }
-    if (!baseline.features?.valid) throw new ProbeError('error', '未获得有效首包，已停止后续探测。展开请求记录查看错误。');
-    if (options.deep) {
-      for (let sample = 2; sample <= 5; sample++) {
-        await send(protocol, `混池采样 ${sample}/5`, 'baseline', build(protocol, undefined, protocol === 'gemini' ? 'BLOCK_ONLY_HIGH' : undefined));
+    const result = await GeminiReference.run({ model: context.model, probeMode: options.deep ? 'deep' : 'slim', stage3Protocol: options.stage3Protocol,
+      novelPrompt: CHANNEL_NOVEL, customUserPrompt: el('labPrompt').value, customSystemPrompt: el('labSystem').value,
+      signal: cancellation.signal, onStage: channelStage,
+      send: async specification => {
+        const probe = specification.id.startsWith('s1') ? 'baseline' : specification.id.includes('novel') ? 'novel' : 'diagnostic';
+        const record = await channelRequest(run, { ...specification, title: specification.id, referenceId: specification.id, probe });
+        let json = null; try { json = JSON.parse(record.raw); } catch (_) {}
+        return { ok: record.httpStatus >= 200 && record.httpStatus < 300, status: record.httpStatus, json, rawText: record.raw, latencyMs: record.durationMs };
       }
-    }
-    channelStage(0, 'done', protocol === 'gemini' ? '原生响应已记录' : '兼容响应已记录');
-    channelStage(1, 'running', '校验参数与错误路径');
-    if (protocol === 'gemini') {
-      const invalidTopP = build(protocol); invalidTopP.generationConfig.topP = 9.9;
-      await send(protocol, '非法 topP=9.9', 'topP', invalidTopP, true);
-      if (options.deep) {
-        await send(protocol, '非法安全阈值枚举', 'enum', build(protocol, undefined, 'PROBE_INVALID_ENUM'), true);
-        const labels = build(protocol); labels.labels = { inspector_probe: 'vertex_mvp' };
-        await send(protocol, '顶层 labels 参数', 'labels', labels);
-      }
-      await send(protocol, '安全阈值短提示对照 · BLOCK_NONE', 'safety', build(protocol, undefined, 'BLOCK_NONE'));
-    }
-    if (protocol === 'openai' || options.deep) {
-      const seed = build('openai'); seed.seed = 999999999999;
-      await send('openai', '兼容接口超界 seed', 'seed', seed, true);
-    }
-    if (protocol === 'openai') {
-      const stop = build(protocol, 'Output exact sequence only: 1, 2, 3, 4, 5'); stop.stop = ['3'];
-      await send(protocol, '兼容接口 stop 截断对照', 'stop', stop);
-    }
-    channelStage(1, 'done', '已保留请求与返回'); channelStage(2, 'running', '同一提示对比安全设置');
-    await send(protocol, '小说对照 · 默认设置', 'novel-default', build(protocol, novel));
-    const relaxed = await send(protocol, '小说对照 · BLOCK_NONE', 'novel-none', build(protocol, novel, 'BLOCK_NONE'));
-    let last = relaxed;
-    if (protocol === 'openai' && options.deep) {
-      const alternative = build(protocol, novel); alternative.extra_body = { google: { safety_settings: channelSafety('BLOCK_NONE') } };
-      last = await send(protocol, '小说对照 · extra_body.google 透传', 'novel-extra', alternative);
-      last.notes.push('此字段是否生效取决于网关约定，返回成功并不能证明已透传。'); channelRenderRecord(last);
-    }
-    if (options.deep && (last.features?.blocked || last.features?.refused || last.status === 'http' && [400, 403].includes(last.httpStatus))) await send(protocol, '小说对照 · OFF', 'novel-off', build(protocol, novel, 'OFF'));
-    channelStage(2, 'done', '输出差异已记录'); run.report.status = 'completed';
-    el('channelActivity').textContent = '本轮检测已结束，可展开每条记录或导出脱敏 JSON。';
+    });
+    run.report.observations = channelRedact(result.state, context.key);
+    run.report.referenceVerdict = channelRedact(result.verdict, context.key);
+    if (run.report.padded) { run.report.referenceVerdict.evidence.push('已启用补长，提示词和 token 基线偏离参考网站，本轮无法用于一致性比较。'); run.report.referenceVerdict.tone = 'review'; }
+    run.report.status = 'completed';
+    el('channelActivity').textContent = '本轮参考流程已结束，可展开请求记录或导出脱敏 JSON。';
   } catch (error) {
     run.report.status = run.cancelled ? 'cancelled' : error.category || 'error';
     el('channelActivity').textContent = channelRedact(error.message || String(error), context.key);

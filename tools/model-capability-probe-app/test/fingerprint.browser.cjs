@@ -24,7 +24,18 @@ const { chromium } = require(process.env.PROBE_PLAYWRIGHT_MODULE || 'playwright-
         }
         for (let i = 0; i < 3; i++) events.push({ type: 'sample', index: i, state: mode === 'failed' ? 'failed' : 'complete', expected_count: 300, count: mode === 'failed' ? 0 : 300, status: mode === 'failed' ? 429 : 200, text: mode === 'failed' ? '' : '17, 200', error: mode === 'failed' ? 'rate limited' : null });
         events.push({ type: 'result', result: { model: body.model, protocol: body.protocol, referenceBuiltAt: 'test-reference', samples: [], error: mode === 'failed' ? '没有完整样本' : null,
-          analysis: mode === 'failed' ? null : { decision: mode === 'partial' ? 'partial' : 'scored', used_outputs: mode === 'partial' ? 1 : 3, probability_status: 'reference_calibrated', prediction_name: 'Test reference', results: [{ display_name: 'Test reference', probability: .8, score: 1.23 }, { display_name: '<img src=x onerror=window.__pwned=true>', probability: .2, score: .8 }] } } });
+          analysis: mode === 'failed' ? null : { ...(mode === 'partial' ? {decision:'partial'} : {}), evidence:{insufficient:true}, used_outputs: mode === 'partial' ? 1 : 3, probability_status: 'reference_calibrated', prediction_name: 'Test reference', results: [{ display_name: 'Test reference', probability: .8, score: 1.23 }, { display_name: '<img src=x onerror=window.__pwned=true>', probability: .2, score: .8 }] } } });
+        if (mode === 'tokenizer') {
+          const result = events.pop();
+          events.push({ type: 'ranking', result: result.result });
+          return new Response(new ReadableStream({ start(controller) {
+            controller.enqueue(new TextEncoder().encode(events.map(event => JSON.stringify(event) + '\n').join('')));
+            setTimeout(() => {
+              controller.enqueue(new TextEncoder().encode(JSON.stringify({ type: 'tokenizer', run: { status: 'complete' } }) + '\n' + JSON.stringify(result) + '\n'));
+              controller.close();
+            }, 1500);
+          } }), { headers: { 'content-type': 'application/x-ndjson' } });
+        }
         return new Response(new ReadableStream({ start(controller) {
           const first = events.slice(0, 5).map(e => JSON.stringify(e) + '\n').join(''); controller.enqueue(new TextEncoder().encode(first));
           setTimeout(() => {
@@ -75,6 +86,32 @@ const { chromium } = require(process.env.PROBE_PLAYWRIGHT_MODULE || 'playwright-
     assert.match(await page.locator('#fingerprintVerdict').innerText(), /尚未检测/);
     assert.equal(await page.locator('#fingerprintExport').isDisabled(), true);
     await page.close(); results.push('stream progress, input locking, candidates, safe rendering, export and stale result reset');
+
+    ({ page } = await setup());
+    await page.locator('#fingerprintProtocol').selectOption('responses');
+    await page.locator('#fingerprintEffort').fill('high');
+    await page.locator('#fingerprintTier').selectOption('fast');
+    await page.locator('#fingerprintStream').uncheck(); await page.locator('#fingerprintParallel').uncheck();
+    await page.locator('#fingerprintRelaxed').uncheck(); await page.locator('#fingerprintTokenizer').check(); await page.locator('#fingerprintImage').check();
+    await page.locator('#fingerprintStart').click(); await page.waitForFunction(() => !state.running.size);
+    const options = await page.evaluate(() => window.__fingerprintRequests[0]);
+    assert.equal(options.protocol,'responses'); assert.equal(options.effort,'high'); assert.equal(options.serviceTier,'fast');
+    for (const key of ['stream','parallel','relaxed']) assert.equal(options[key],false);
+    for (const key of ['tokenizerProbe','image']) assert.equal(options[key],true);
+    await page.close(); results.push('protocol, effort, tier and collection options are forwarded');
+
+    ({ page } = await setup('tokenizer'));
+    await page.locator('#fingerprintTokenizer').check();
+    await page.locator('#fingerprintStart').click();
+    await page.waitForFunction(() => document.querySelectorAll('.fingerprint-candidate').length === 2);
+    assert.equal(await page.evaluate(() => state.running.has('fingerprint')), true);
+    await page.waitForFunction(() => document.querySelector('#fingerprintActivity').textContent.includes('分词探测'));
+    assert.match(await page.locator('#fingerprintActivity').innerText(), /分词探测/);
+    assert.match(await page.locator('#fingerprintVerdict').innerText(), /已生成模型指纹排名/);
+    await page.waitForFunction(() => !state.running.size);
+    assert.equal(await page.locator('.fingerprint-candidate').count(), 2);
+    assert.equal(await page.locator('#fingerprintTokenizerResult').isVisible(), true);
+    await page.close(); results.push('rankings appear before optional tokenizer completion without duplicate candidates');
 
     ({ page } = await setup('partial'));
     await page.locator('#fingerprintStart').click(); await page.waitForFunction(() => !state.running.size);

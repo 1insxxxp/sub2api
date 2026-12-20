@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "gemilens": {
+    "url": "https://gemilens.pages.dev/",
+    "bundle": "https://gemilens.pages.dev/assets/index-COrWB0U1.js",
+    "sha256": "2d73a75b2631658db8240fb1e555880cf5d15208c9feba4d4847c4ddd01b4a19",
+    "classifierVersion": 14,
+    "implementation": "Independent implementation of observable request workflow and classifier decisions",
+    "defaultProbeMode": "slim",
+    "defaultStage3Protocol": "openai_compat",
+    "recordedWorkflowCases": 92,
+    "recordedClassifierCases": 1000,
+    "recordedParserCases": 98,
+    "recordedPacketClassifierCases": 270
+  },
+  "dubias": {
+    "url": "https://lm.ikale.io/#/?mode=api",
+    "bundle": "https://lm.ikale.io/assets/index-f94246c1.js",
+    "bundleSha256": "f721aca64f16b3c59b4665f5f4c45dd5d954cba1100b2c20cf8aa8652f459ea9",
+    "repository": "https://github.com/Ikaleio/dubias",
+    "commit": "9db0f219503bbad738f98d26624992486e47108a",
+    "license": "MIT",
+    "dataPackage": "lmfpd-data@0.0.1797620023779",
+    "dataBuiltAt": "2026-12-18T17:45:14.810Z",
+    "compressedDetectorSha256": "615713c4b480d8a03a1325d5c2ec279ff98c93389224fae3b1ffb3b8dc44faa7",
+    "decodedDetectorSha256": "fcb574e118f6ed1a5d60594284125d9fa9c69ff1dc286b7b94fd7bf162646fd2",
+    "provenance": "vendor/dubias/provenance.json"
+  },
+  "extensions": [
+    "Gemini gateway model aliases containing slash are encoded as a single URL segment",
+    "Channel request padding is optional and disabled by default. Enabling it changes the reference prompt and token baseline",
+    "Requests use this local backend with public HTTPS destination checks, pinned DNS and response size limits",
+    "Channel runs have a ten minute total limit. Fingerprint runs have a fifteen minute total limit",
+    "Diagnostic prose, page organization and local history remain specific to this application"
+  ],
+  "comparisonBoundary": "Identical recorded responses are used to compare methods. Separate live runs can produce different samples, routes and verdicts. Future reference site updates are not applied automatically."
+}
