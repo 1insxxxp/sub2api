@@ -2,7 +2,6 @@
   <BaseDialog :show="Boolean(pending)" title="确认模型价格" width="extra-wide" :z-index="90" @close="cancel">
     <div class="space-y-4">
       <p class="text-sm text-gray-600 dark:text-gray-300">请确认新增模型是否使用默认价格，也可以单独填写价格。</p>
-      <p v-if="error" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
       <section v-for="(target, ti) in targets" :key="target.key" class="border-t border-gray-200 pt-3 dark:border-gray-700">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h4 class="text-sm font-medium">{{ target.channel_name || '选择定价渠道' }}</h4>
@@ -48,13 +47,19 @@
       </section>
     </div>
     <template #footer>
-      <button class="btn btn-secondary" :disabled="busy" @click="cancel">取消</button>
-      <button class="btn btn-primary" :disabled="busy || !targets.length" @click="confirm">{{ busy ? '检查中…' : '保存定价并继续' }}</button>
+      <div class="w-full space-y-3">
+        <PInlineAlert v-if="error" tone="danger">{{ error }}</PInlineAlert>
+        <div class="flex flex-wrap justify-end gap-2">
+          <button class="btn btn-secondary" :disabled="busy" @click="cancel">取消</button>
+          <button class="btn btn-primary" :disabled="busy || !targets.length" @click="confirm">{{ busy ? '检查中…' : '保存定价并继续' }}</button>
+        </div>
+      </div>
     </template>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
+import { PInlineAlert } from '@/components/passion'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
@@ -126,11 +131,19 @@ function loadPreview(preview: AccountPricingPreview) {
 }
 
 onMounted(() => {
-  unregister = registerAccountPricingPrompt((draft, preview) => new Promise((resolve, reject) => {
-    assignments.value = {}
-    targets.value = []
-    channels.value = []
-    error.value = ''
+  unregister = registerAccountPricingPrompt((draft, preview, retryReason) => new Promise((resolve, reject) => {
+    if (!retryReason) {
+      assignments.value = {}
+      targets.value = []
+      channels.value = []
+    } else {
+      assignments.value = Object.fromEntries(preview.targets.flatMap(target =>
+        target.unassigned_group_ids.map(id => [id, target.channel_id])
+      ))
+    }
+    error.value = retryReason === 'ACCOUNT_PRICING_CHANGED'
+      ? '定价配置已发生变化，请核对后重新保存。'
+      : retryReason ? '保存失败，部分模型仍需要渠道定价，请核对后重新保存。' : ''
     busy.value = false
     pending.value = { draft, resolve, reject }
     loadPreview(preview)
@@ -156,7 +169,7 @@ async function selectChannel(target: TargetForm, value: string | number | boolea
     const preview = await previewAccountModelPricing({ ...pending.value.draft, assignments: Object.entries(assignments.value).map(([id, channel_id]) => ({ group_id: Number(id), channel_id })) })
     if (version === requestVersion && pending.value) loadPreview(preview)
   } catch (e) {
-    if (version === requestVersion) { assignments.value = before; error.value = e instanceof Error ? e.message : '无法检查该渠道定价' }
+    if (version === requestVersion) { assignments.value = before; error.value = (e as { message?: string })?.message || '无法检查该渠道定价' }
   } finally { if (version === requestVersion) busy.value = false }
 }
 

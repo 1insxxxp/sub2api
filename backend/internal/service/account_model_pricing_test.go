@@ -20,6 +20,15 @@ type accountPricingChannelsStub struct {
 	txWrites *[]bool
 }
 
+func (r accountPricingChannelsStub) Create(_ context.Context, channel *Channel) error {
+	channel.ID = 10
+	r.channels[channel.ID] = channel.Clone()
+	for _, groupID := range channel.GroupIDs {
+		r.bindings[groupID] = channel.ID
+	}
+	return nil
+}
+
 func (r accountPricingChannelsStub) CreateModelPricing(ctx context.Context, price *ChannelModelPricing) error {
 	if r.txWrites != nil {
 		*r.txWrites = append(*r.txWrites, dbent.TxFromContext(ctx) != nil)
@@ -389,5 +398,73 @@ func TestAccountPricingOllamaAcceptsProvedChannelPrice(t *testing.T) {
 	require.NoError(t, err)
 	account := &Account{Platform: PlatformOllamaCloud, Credentials: map[string]any{"model_mapping": map[string]any{model: model}}}
 	require.Error(t, validateOllamaCloudAccountModelPricingGate(svc.billingService, account))
+	require.NoError(t, validateOllamaCloudAccountModelPricingGate(svc.accountPricingLookup(ctx), account))
+}
+
+func TestAccountPricingNewChannelSaveForAccountPlatform(t *testing.T) {
+	for _, groupPlatform := range []string{PlatformAnthropic, PlatformComposite} {
+		t.Run(groupPlatform, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			require.NoError(t, err)
+			defer func() { _ = db.Close() }()
+			client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
+			ids := []int64{1}
+			channels := accountPricingChannelsStub{channels: map[int64]*Channel{}, bindings: map[int64]int64{}}
+			svc := &adminServiceImpl{entClient: client, pricingChannels: channels, groupRepo: accountPricingGroupsStub{groups: map[int64]*Group{1: {ID: 1, Platform: groupPlatform}}}}
+			draft := AccountModelPricingDraft{Platform: PlatformAnthropic, GroupIDs: &ids, ModelMapping: map[string]string{"claude-opus-4-6": "claude-opus-4-6", "claude-opus-5-5": "claude-opus-5-5"}}
+			preview, err := svc.PreviewAccountModelPricing(context.Background(), draft)
+			require.NoError(t, err)
+			require.Len(t, preview.Targets, 1)
+			prices := []ChannelModelPricing{}
+			for _, model := range preview.Targets[0].Models {
+				require.Equal(t, PlatformAnthropic, model.Platform)
+				prices = append(prices, ChannelModelPricing{Platform: model.Platform, Models: []string{model.Model}, InputPrice: coveragePrice(1), OutputPrice: coveragePrice(2)})
+			}
+			mock.ExpectBegin()
+			mock.ExpectExec("SELECT id FROM groups").WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectCommit()
+			_, err = svc.saveAccountModelPricing(context.Background(), draft, []AccountModelPricingChange{{NewChannelName: "new channel", GroupIDs: ids, Revision: preview.Targets[0].Revision, Pricing: prices}}, func(context.Context) (*Account, error) { return &Account{ID: 41}, nil })
+			require.NoError(t, err)
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
+func TestAccountPricingCompositeUsesAccountPlatformForLookup(t *testing.T) {
+	ids := []int64{1}
+	channel := &Channel{ID: 10, Status: StatusActive, GroupIDs: ids, ModelPricing: []ChannelModelPricing{
+		{Platform: PlatformOpenAI, Models: []string{"shared-model"}, InputPrice: coveragePrice(3), OutputPrice: coveragePrice(4)},
+	}}
+	svc := &adminServiceImpl{
+		pricingChannels: accountPricingChannelsStub{channels: map[int64]*Channel{10: channel}, bindings: map[int64]int64{1: 10}},
+		groupRepo:       accountPricingGroupsStub{groups: map[int64]*Group{1: {ID: 1, Platform: PlatformComposite}}},
+	}
+	draft := AccountModelPricingDraft{Platform: PlatformAnthropic, GroupIDs: &ids, ModelMapping: map[string]string{"shared-model": "shared-model"}}
+	preview, err := svc.PreviewAccountModelPricing(context.Background(), draft)
+	require.NoError(t, err)
+	require.Len(t, preview.Targets, 1)
+	require.Equal(t, PlatformAnthropic, preview.Targets[0].Models[0].Platform)
+	require.False(t, preview.Targets[0].Models[0].HasChannelPrice)
+
+	channel.ModelPricing = append(channel.ModelPricing, ChannelModelPricing{Platform: PlatformAnthropic, Models: []string{"shared-model"}, InputPrice: coveragePrice(1), OutputPrice: coveragePrice(2)})
+	preview, err = svc.PreviewAccountModelPricing(context.Background(), draft)
+	require.NoError(t, err)
+	require.True(t, preview.Targets[0].Models[0].HasChannelPrice)
+	require.Equal(t, 1.0, *preview.Targets[0].Models[0].DefaultPricing.InputPrice)
+}
+
+func TestAccountPricingOllamaCompositeUsesOnlyOllamaPrice(t *testing.T) {
+	ids := []int64{1}
+	model := "custom-ollama-model-with-no-global-default"
+	channel := &Channel{ID: 10, Status: StatusActive, GroupIDs: ids, ModelPricing: []ChannelModelPricing{{Platform: PlatformOpenAI, Models: []string{model}, InputPrice: coveragePrice(0), OutputPrice: coveragePrice(0)}}}
+	svc := &adminServiceImpl{billingService: NewBillingService(nil, nil), pricingChannels: accountPricingChannelsStub{channels: map[int64]*Channel{10: channel}, bindings: map[int64]int64{1: 10}}, groupRepo: accountPricingGroupsStub{groups: map[int64]*Group{1: {ID: 1, Platform: PlatformComposite}}}}
+	draft := AccountModelPricingDraft{Platform: PlatformOllamaCloud, GroupIDs: &ids, ModelMapping: map[string]string{model: model}}
+	account := &Account{Platform: PlatformOllamaCloud, Credentials: map[string]any{"model_mapping": map[string]any{model: model}}}
+	ctx, err := svc.accountPricingOllamaContext(context.Background(), draft)
+	require.NoError(t, err)
+	require.Error(t, validateOllamaCloudAccountModelPricingGate(svc.accountPricingLookup(ctx), account))
+	channel.ModelPricing = append(channel.ModelPricing, ChannelModelPricing{Platform: PlatformOllamaCloud, Models: []string{model}, InputPrice: coveragePrice(0), OutputPrice: coveragePrice(0)})
+	ctx, err = svc.accountPricingOllamaContext(context.Background(), draft)
+	require.NoError(t, err)
 	require.NoError(t, validateOllamaCloudAccountModelPricingGate(svc.accountPricingLookup(ctx), account))
 }
