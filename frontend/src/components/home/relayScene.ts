@@ -256,9 +256,11 @@ function addLights(scene: THREE.Scene, palette: RelayPalette) {
 function setupEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
   const pmrem = new THREE.PMREMGenerator(renderer)
   const room = new RoomEnvironment()
-  scene.environment = pmrem.fromScene(room, 0.04).texture
+  const environment = pmrem.fromScene(room, 0.04)
+  scene.environment = environment.texture
   room.dispose()
   pmrem.dispose()
+  return environment
 }
 function buildComposer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
   const composer = new EffectComposer(renderer, { multisampling: 4 })
@@ -276,7 +278,7 @@ function buildComposer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera
 export function createRelayScene(
   host: HTMLElement,
   canvas: HTMLCanvasElement,
-  options: { dark: boolean },
+  options: { dark: boolean; paused?: boolean },
 ): RelaySceneHandle {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' })
   const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
@@ -288,7 +290,7 @@ export function createRelayScene(
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100)
   camera.position.set(0, 0.6, CAMERA_START_Z)
 
-  setupEnvironment(renderer, scene)
+  const environment = setupEnvironment(renderer, scene)
   const initialPalette = options.dark ? COSMIC_PALETTE : SOLAR_PALETTE
   const lights = addLights(scene, initialPalette)
 
@@ -303,12 +305,16 @@ export function createRelayScene(
 
   const composer = buildComposer(renderer, scene, camera)
   const pointer = new THREE.Vector2(0, 0)
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  let reduceMotion = motion.matches
   const clock = new THREE.Clock()
   const startedAt = performance.now()
   let frame = 0
   let visible = true
-  let paused = false
+  let paused = options.paused ?? false
+  let disposed = false
+  let lastFrame = 0
+  let elapsed = 0
   let dark = options.dark
   let themeMix = options.dark ? 1 : 0
   let themeTarget = themeMix
@@ -322,7 +328,7 @@ export function createRelayScene(
   const mixedAmbient = new THREE.Color()
 
   function updateTheme(delta: number) {
-    themeMix = reduceMotion
+    themeMix = reduceMotion || paused
       ? themeTarget
       : THREE.MathUtils.damp(themeMix, themeTarget, 5.8, delta)
     const mixColor = (target: THREE.Color, solar: THREE.Color, cosmic: THREE.Color) =>
@@ -372,20 +378,21 @@ export function createRelayScene(
       camera.clearViewOffset()
     }
     camera.updateProjectionMatrix()
+    if (!disposed) renderFrame(true)
   }
 
   function setDark(next: boolean) {
     dark = next
     themeTarget = next ? 1 : 0
-    if (reduceMotion) updateTheme(0)
+    if (reduceMotion || paused) renderFrame(true)
   }
 
-  function renderFrame() {
-    const delta = Math.min(clock.getDelta(), 0.1)
-    const elapsed = clock.elapsedTime
+  function renderFrame(still = false) {
+    const delta = still ? 0 : Math.min(clock.getDelta(), 0.1)
+    elapsed += delta
     for (const uniforms of bag.timed) uniforms.uTime.value = elapsed
     updateTheme(delta)
-    const intro = easeOutExpo(Math.min((performance.now() - startedAt) / 1000 / INTRO_SECONDS, 1))
+    const intro = still ? 1 : easeOutExpo(Math.min((performance.now() - startedAt) / 1000 / INTRO_SECONDS, 1))
     const restZ = CAMERA_REST_Z + (dark ? 0 : 0.4)
     camera.position.z = CAMERA_START_Z + (restZ - CAMERA_START_Z) * intro
     camera.position.x += (pointer.x * 1.1 - camera.position.x) * PARALLAX_DAMPING
@@ -402,12 +409,34 @@ export function createRelayScene(
     composer.render()
   }
 
-  function loop() {
+  function loop(now: number) {
     frame = requestAnimationFrame(loop)
-    if (visible && !paused) renderFrame()
+    if (now - lastFrame < 32) return
+    lastFrame = now
+    renderFrame()
+  }
+
+  function syncAnimation() {
+    cancelAnimationFrame(frame)
+    frame = 0
+    clock.stop()
+    if (disposed || !visible || document.hidden) return
+    if (reduceMotion || paused) renderFrame(true)
+    else {
+      clock.start()
+      lastFrame = 0
+      frame = requestAnimationFrame(loop)
+    }
+  }
+
+  function syncMotion() {
+    reduceMotion = motion.matches
+    pointer.set(0, 0)
+    syncAnimation()
   }
 
   function onPointerMove(event: PointerEvent) {
+    if (paused || reduceMotion || document.hidden || event.pointerType !== 'mouse') return
     pointer.set((event.clientX / window.innerWidth) * 2 - 1, -((event.clientY / window.innerHeight) * 2 - 1))
   }
 
@@ -416,36 +445,38 @@ export function createRelayScene(
   // Pause rendering while the hero is scrolled off screen to save GPU.
   const visibilityObserver = new IntersectionObserver(([entry]) => {
     visible = entry?.isIntersecting ?? true
+    syncAnimation()
   })
   visibilityObserver.observe(host)
 
   resize()
   setDark(options.dark)
-  if (reduceMotion) {
-    renderFrame()
-  } else {
-    window.addEventListener('pointermove', onPointerMove, { passive: true })
-    loop()
-  }
+  window.addEventListener('pointermove', onPointerMove, { passive: true })
+  document.addEventListener('visibilitychange', syncAnimation)
+  motion.addEventListener('change', syncMotion)
+  syncAnimation()
 
   return {
     setDark,
     setPaused(next: boolean) {
       paused = next
-      if (!paused && !reduceMotion && visible) {
-        clock.start()
-      }
+      syncAnimation()
     },
     dispose() {
+      disposed = true
       cancelAnimationFrame(frame)
+      clock.stop()
       window.removeEventListener('pointermove', onPointerMove)
+      document.removeEventListener('visibilitychange', syncAnimation)
+      motion.removeEventListener('change', syncMotion)
       resizeObserver.disconnect()
       visibilityObserver.disconnect()
       bag.geometries.forEach((geometry) => geometry.dispose())
       bag.materials.forEach((material) => material.dispose())
-      scene.environment?.dispose()
+      environment.dispose()
       composer.dispose()
       renderer.dispose()
+      renderer.forceContextLoss()
     },
   }
 }

@@ -1,0 +1,86 @@
+import { mount, flushPromises } from '@vue/test-utils'
+import { nextTick, ref } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import HomeAtmosphere from '../HomeAtmosphere.vue'
+
+const state = vi.hoisted(() => ({ intersect: undefined as undefined | ((entries: { isIntersecting: boolean }[]) => void) }))
+const visibility = ref('visible')
+const motion = ref('no-preference')
+vi.mock('@vueuse/core', () => ({
+  useDocumentVisibility: () => visibility,
+  usePreferredReducedMotion: () => motion,
+  useIntersectionObserver: (_target: unknown, callback: typeof state.intersect) => { state.intersect = callback }
+}))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('../DaySkyScene.vue', () => ({ __esModule: true, default: { props: ['paused'], template: '<canvas class="day-test" :data-paused="paused" />' } }))
+vi.mock('../RelayScene.vue', () => ({ __esModule: true, default: { props: ['paused'], template: '<canvas class="night-test" :data-paused="paused" />' } }))
+
+const pages: ReturnType<typeof mount>[] = []
+function render(dark = false) {
+  const page = mount(HomeAtmosphere, { props: { dark }, global: { stubs: { transition: true } } })
+  pages.push(page)
+  return page
+}
+
+afterEach(() => {
+  pages.splice(0).forEach(page => page.unmount())
+  visibility.value = 'visible'
+  motion.value = 'no-preference'
+})
+
+describe('Home atmosphere', () => {
+  it('restores clouds and three birds, and loads only the active scene', async () => {
+    const page = render()
+    await flushPromises()
+    expect(page.findAll('.cloud')).toHaveLength(2)
+    expect(page.findAll('.flock span')).toHaveLength(3)
+    expect(page.find('.day-test').exists()).toBe(true)
+    expect(page.find('.night-test').exists()).toBe(false)
+    await page.setProps({ dark: true })
+    await flushPromises()
+    expect(page.find('.day-test').exists()).toBe(false)
+    expect(page.find('.night-test').exists()).toBe(true)
+    await page.setProps({ dark: false })
+    await flushPromises()
+    expect(page.find('.day-test').exists()).toBe(true)
+  })
+
+  it('pauses both scene rendering and wings and resumes through a labeled button', async () => {
+    const page = render()
+    await flushPromises()
+    await page.get('button').trigger('click')
+    expect(page.get('button').attributes('aria-pressed')).toBe('true')
+    expect(page.get('button').attributes('aria-label')).toBe('home.entry.resumeAnimation')
+    expect(page.classes()).toContain('is-paused')
+    expect(page.get('.day-test').attributes('data-paused')).toBe('true')
+    await page.setProps({ dark: true })
+    await flushPromises()
+    expect(page.get('.night-test').attributes('data-paused')).toBe('true')
+    await page.get('button').trigger('click')
+    expect(page.attributes('data-running')).toBe('true')
+  })
+
+  it('stops when hidden or offscreen and respects live reduced-motion preferences', async () => {
+    const page = render()
+    await flushPromises()
+    visibility.value = 'hidden'
+    await nextTick()
+    expect(page.attributes('data-running')).toBe('false')
+    visibility.value = 'visible'
+    state.intersect?.([{ isIntersecting: false }])
+    await nextTick()
+    expect(page.attributes('data-running')).toBe('false')
+    state.intersect?.([{ isIntersecting: true }])
+    await nextTick()
+    expect(page.attributes('data-running')).toBe('true')
+    motion.value = 'reduce'
+    await nextTick()
+    expect(page.find('.day-test').exists()).toBe(false)
+    expect(page.find('button').exists()).toBe(false)
+    expect(page.findAll('.cloud')).toHaveLength(2)
+    expect(page.attributes('data-running')).toBe('false')
+    motion.value = 'no-preference'
+    await flushPromises()
+    expect(page.find('.day-test').exists()).toBe(true)
+  })
+})

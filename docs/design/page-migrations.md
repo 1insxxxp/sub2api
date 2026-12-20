@@ -22,7 +22,7 @@
 ## 兼容边界
 
 - 公开页面沿用站点名称、主题 Logo 与文档设置。管理员配置的 HTML 或外部 URL 优先于紧凑首页和默认首页。首页的登录、控制台、模型广场与注册入口遵循原身份和配置。访客从导航打开微信客服，手机放在菜单内。
-- 首页参考 Linear 的导航、左对齐首屏和产品预览节奏。`SignalLandscape` 为项目原创的 Canvas 曲线，尺寸或色盘变化时重绘，减少动态效果时取消位移。Logo、模型图标与客服二维码使用项目已有资源。控制台预览仅使用组件内的合成数据，示例代码读取站点 Base URL，保留环境变量和模型占位符，不发起生成请求。
+- 首页保留 Linear 参考的导航、左对齐首屏和产品预览节奏。按用户确认恢复 `HomeAtmosphere` 的全幅蓝天、白云、振翅飞鸟和夜间宇宙场景，分别按需加载 `DaySkyScene` 与 `RelayScene`。自然场景颜色为已登记的首页例外，其余控件继续使用主题变量。减少动态时白天使用静态云图，夜间保留静态渲染。暂停、页面隐藏和离屏停止循环，组件卸载释放 WebGL 资源。Logo、云层、模型图标与客服二维码使用项目已有资源。控制台预览仅使用组件内的合成数据，示例代码读取站点 Base URL，保留环境变量和模型占位符，不发起生成请求。
 - 认证页使用 `AuthLayout`、`PFormField`、`PInput` 和 `PDialog`。其他共用 `AuthLayout` 的路由仅继承外层布局。验证码、OAuth、通行密钥、两步验证、邀请锁定和注册限制继续使用原有业务逻辑。真实第三方授权与真机辅助功能待验收。
 - `AppLayout`、`AppHeader`、`AppSidebar` 保留原导航、身份、余额和事件。框架外观由 `admin-passion.css` 桥接，未复制第二套导航逻辑。
 - `DataTable`、`Pagination`、`BaseDialog` 和复杂领域弹窗继续保留。账号页的五个可搜索 `Select` 维持现有能力，公共 `PSelect` 目前没有等价搜索接口。
@@ -53,6 +53,7 @@ pnpm typecheck
 python3 passion-preview/check_admin.py --port 3000 --screenshots /tmp/passion-admin
 python3 passion-preview/check_keys.py --port 3000 --screenshots /tmp/passion-keys
 python3 passion-preview/check_public.py --port 3000 --screenshots /tmp/passion-public
+python3 passion-preview/check_sky.py --port 3000 --screenshots /tmp/passion-home-sky
 ```
 
 浏览器脚本要求本地前端已经启动，并使用本机现有 Playwright 与 Chrome。脚本拦截浏览器 API，使用合成数据，阻止外部请求，不登录真实用户，不调用收费模型，不提交真实数据。截图保存在显式指定的本机临时目录，不进入生产静态资源。
@@ -60,6 +61,8 @@ python3 passion-preview/check_public.py --port 3000 --screenshots /tmp/passion-p
 公开页脚本以六档宽度和浅深模式覆盖三页，检查中英文、主题切换、画布像素、Logo、手机菜单、客服、协议拒绝与重新确认、密码显隐、表单保留和示例切换。另在 320px、568px 高度下覆盖四套色盘及浅深模式，检查长站点名称、邀请码、优惠码、第三方登录入口、勾选协议和找回密码。合计 68 个路由场景。脚本覆盖本地 Vite 注入的公开配置，以免受站点设置变化影响。
 
 2026 年 12 月 20 日，本批首页与认证相关的 25 个测试文件、257 项用例通过，涵盖原有邀请、验证码、OAuth 回调、邮箱验证和两步验证组件。完整类型检查、生产构建、改动文件 ESLint 与 `pnpm check:ui` 通过。浏览器使用本机 Chrome，截图保存在 `/tmp/passion-public-final`，认证提交和外部网络被脚本阻止。构建仍有既有 Browserslist 数据过期、Node 子进程弃用和分包体积提醒。
+
+同日恢复首页动画后，相关 6 个测试文件、33 项用例通过，覆盖场景按需切换、暂停、离屏、减少动态、初始暂停与卸载释放。重新执行公开页 68 个场景，截图保存在 `/tmp/passion-sky-public`。另以 `check_sky.py` 验证 1440、768、390、320 四档宽度的浅深场景和一次 WebGL 不可用降级，共 9 组。通过画布截图差异确认云层与夜景运动，读取鸟翼变换确认振翅，记录 WebGL 绘制次数确认暂停、离屏、隐藏事件和减少动态后不继续绘制。覆盖主题往返、首屏尺寸、横向溢出与无 GPU 时主要操作可用。截图在 `/tmp/passion-home-sky-final`；隐藏标签页使用浏览器事件模拟，仍需真机验收。
 
 尚未执行真实邮件发送、第三方授权、验证码挑战、真实设备软键盘和读屏验收。共享 `AuthLayout` 的其他认证页仅验证外层兼容，不据此标记内部迁移完成。本批未改动后端、认证接口、安全策略和生产配置，图表示例不读取用户用量。
 

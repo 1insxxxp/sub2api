@@ -17,7 +17,7 @@ let handle: RelaySceneHandle | null = null
 onMounted(() => {
   if (!host.value || !canvas.value) return
   try {
-    handle = createRelayScene(host.value, canvas.value, { dark: props.dark })
+    handle = createRelayScene(host.value, canvas.value, { dark: props.dark, paused: props.paused })
   } catch (error) {
     // WebGL unavailable (old device, disabled GPU): keep the CSS fallback visible.
     console.warn('Relay scene disabled', error)

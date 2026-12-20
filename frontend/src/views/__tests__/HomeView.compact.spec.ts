@@ -60,6 +60,7 @@ function mountHome(settings: Record<string, unknown> = {}) {
   return mount(HomeView, {
     global: {
       stubs: {
+        HomeAtmosphere: true,
         DaySkyScene: true,
         RouterLink: RouterLinkStub,
         LocaleSwitcher: { template: '<div data-testid="locale-switcher" />' },

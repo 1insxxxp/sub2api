@@ -1,0 +1,172 @@
+"""Verify restored home scenes with synthetic settings and screenshot pixel evidence."""
+
+import argparse
+import io
+import json
+from pathlib import Path
+
+from PIL import Image, ImageChops
+from playwright.sync_api import expect, sync_playwright
+
+from check_public import intercept
+
+
+def pixels(locator):
+    return Image.open(io.BytesIO(locator.screenshot())).convert('RGB')
+
+
+def changed(first, second):
+    difference = ImageChops.difference(first, second)
+    histogram = difference.convert('L').histogram()
+    return sum(histogram[4:])
+
+
+def check(browser, args, width, mode):
+    height = 850 if width < 760 else 960
+    context = browser.new_context(viewport={'width': width, 'height': height}, has_touch=width < 1024,
+                                  locale='zh-CN', color_scheme=mode, service_workers='block')
+    settings = dict(site_name='Passion API', api_base_url='https://api.example.invalid', registration_enabled=True)
+    context.route('**/*', lambda route: intercept(route, args.port, settings))
+    # Count actual renderer submissions to verify that paused/offscreen scenes stop drawing.
+    context.add_init_script('''
+      window.__sceneDraws = 0;
+      for (const key of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+        const original = WebGL2RenderingContext.prototype[key];
+        WebGL2RenderingContext.prototype[key] = function(...args) {
+          window.__sceneDraws++;
+          return original.apply(this, args);
+        };
+      }
+    ''')
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(f'http://127.0.0.1:{args.port}/home')
+    root = page.locator('.public-home')
+    expect(root).to_have_attribute('data-theme', mode)
+    canvas = page.locator('.day-sky-canvas.is-ready' if mode == 'light' else '.relay-scene-canvas')
+    expect(canvas).to_be_visible(timeout=25000)
+    page.wait_for_function('window.__sceneDraws > 10')
+    page.wait_for_timeout(2800)
+    frame_a = pixels(canvas)
+    page.wait_for_timeout(900)
+    frame_b = pixels(canvas)
+    # A blank canvas is one uniform color, regardless of CSS fallback underneath it.
+    assert len(frame_b.resize((80, 80)).getcolors(6401)) > 5, (width, mode, 'blank canvas')
+    motion_pixels = changed(frame_a, frame_b)
+    assert motion_pixels > 20, (width, mode, 'static canvas', motion_pixels)
+    hero = page.locator('.entry-hero').bounding_box()
+    assert hero['y'] == 0 and hero['width'] == width and hero['height'] >= height - 48
+    assert page.locator('#preview').bounding_box()['y'] < height
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+    if mode == 'light':
+        bird = page.locator('.flock span').first
+        bounds = bird.bounding_box()
+        assert 0 <= bounds['x'] < width and 0 <= bounds['y'] < height
+        wing_a = bird.evaluate("el => getComputedStyle(el, '::before').transform")
+        page.wait_for_timeout(210)
+        wing_b = bird.evaluate("el => getComputedStyle(el, '::before').transform")
+        assert wing_a != wing_b, (width, 'stationary wings')
+
+    page.locator('.motion-toggle').click()
+    expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'false')
+    page.wait_for_timeout(150)
+    paused_draws = page.evaluate('window.__sceneDraws')
+    pause_a = pixels(canvas)
+    page.wait_for_timeout(400)
+    pause_b = pixels(canvas)
+    assert changed(pause_a, pause_b) == 0, (width, mode, 'pause changes pixels')
+    assert page.evaluate('window.__sceneDraws') == paused_draws, (width, mode, 'pause still renders')
+    page.locator('.motion-toggle').click()
+    page.wait_for_function(f'window.__sceneDraws > {paused_draws}')
+
+    page.evaluate("Object.defineProperty(document, 'hidden', {configurable:true, value:true}); document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_timeout(150)
+    hidden_draws = page.evaluate('window.__sceneDraws')
+    page.wait_for_timeout(300)
+    assert page.evaluate('window.__sceneDraws') == hidden_draws, (width, mode, 'hidden tab still renders')
+    page.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function(f'window.__sceneDraws > {hidden_draws}')
+
+    page.locator('#examples').scroll_into_view_if_needed()
+    page.wait_for_timeout(200)
+    offscreen_draws = page.evaluate('window.__sceneDraws')
+    page.wait_for_timeout(400)
+    assert page.evaluate('window.__sceneDraws') == offscreen_draws, (width, mode, 'offscreen still renders')
+    page.evaluate('scrollTo(0, 0)')
+    page.wait_for_function(f'window.__sceneDraws > {offscreen_draws}')
+
+    toggle = page.locator('.public-preferences button').last
+    toggle.click()
+    next_mode = 'dark' if mode == 'light' else 'light'
+    expect(root).to_have_attribute('data-theme', next_mode)
+    page.wait_for_timeout(850)
+    expect(page.locator('.scene-layer')).to_have_count(1)
+    expect(page.locator(f'.scene-layer.{"night" if next_mode == "dark" else "day"}')).to_be_visible()
+    toggle.click()
+    expect(root).to_have_attribute('data-theme', mode)
+    page.wait_for_timeout(1000)
+
+    page.emulate_media(reduced_motion='reduce')
+    expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'false')
+    expect(page.locator('.motion-toggle')).to_have_count(0)
+    page.wait_for_timeout(250)
+    reduced_draws = page.evaluate('window.__sceneDraws')
+    page.wait_for_timeout(400)
+    assert page.evaluate('window.__sceneDraws') == reduced_draws
+    if mode == 'light':
+        expect(page.locator('.day-sky-canvas')).to_have_count(0)
+        expect(page.locator('.cloud.near')).to_be_visible()
+    page.screenshot(path=args.screenshots / f'reduced-{width}-{mode}.png')
+    page.emulate_media(reduced_motion='no-preference')
+    expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'true')
+    page.wait_for_function(f'window.__sceneDraws > {reduced_draws}')
+    page.wait_for_timeout(400)
+    page.screenshot(path=args.screenshots / f'home-{width}-{mode}.png')
+    assert not errors, errors
+    context.close()
+    print(json.dumps({'width': width, 'mode': mode, 'movingPixels': motion_pixels, 'pause': True,
+                      'offscreen': True, 'hiddenTabEvent': True, 'reducedMotion': True, 'themeSwitch': True}), flush=True)
+
+
+def check_fallback(browser, args):
+    context = browser.new_context(viewport={'width': 390, 'height': 850}, locale='zh-CN', color_scheme='light')
+    context.route('**/*', lambda route: intercept(route, args.port, {'site_name': 'Passion API'}))
+    context.add_init_script('''
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+        return kind.startsWith('webgl') ? null : original.call(this, kind, ...args);
+      };
+    ''')
+    page = context.new_page()
+    page.goto(f'http://127.0.0.1:{args.port}/home')
+    expect(page.locator('.day')).to_be_visible()
+    expect(page.locator('.cloud.near')).to_be_visible()
+    expect(page.locator('.primary')).to_be_visible()
+    page.locator('.public-preferences button').last.click()
+    expect(page.locator('.relay-scene-unavailable')).to_be_attached(timeout=15000)
+    expect(page.locator('.night')).to_be_visible()
+    expect(page.locator('h1')).to_be_visible()
+    expect(page.locator('.primary')).to_be_visible()
+    context.close()
+    print('WebGL unavailable preserves static sky and usable theme controls', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--port', type=int, default=3000)
+    parser.add_argument('--screenshots', type=Path, default=Path('/tmp/passion-home-sky'))
+    args = parser.parse_args()
+    args.screenshots.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+        for width in (1440, 390, 320, 768):
+            for mode in ('light', 'dark'):
+                check(browser, args, width, mode)
+        check_fallback(browser, args)
+        browser.close()
+
+
+if __name__ == '__main__':
+    main()
