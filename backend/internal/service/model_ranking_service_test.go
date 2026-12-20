@@ -1,6 +1,9 @@
 package service
 
 import (
+	"context"
+	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -72,5 +75,85 @@ func TestModelRankingCacheSeparatesScopesAndCopiesResults(t *testing.T) {
 	require.Equal(t, "model-a", items[0].Model)
 	cache.entries[key] = modelRankingCacheEntry{expiresAt: time.Now().Add(-time.Second)}
 	_, ok = cache.get(key)
+	require.False(t, ok)
+}
+
+type modelRankingTestRepository struct {
+	UsageLogRepository
+	load func(context.Context, time.Time, time.Time, []int64) ([]ModelRankingUsage, error)
+}
+
+func (r *modelRankingTestRepository) GetModelRankingUsage(ctx context.Context, start, end time.Time, groups []int64) ([]ModelRankingUsage, error) {
+	return r.load(ctx, start, end, groups)
+}
+
+func TestModelRankingStaleResponseRefreshAndRetry(t *testing.T) {
+	started := make(chan struct{}, 2)
+	finish := make(chan struct{})
+	var calls atomic.Int32
+	repo := &modelRankingTestRepository{load: func(ctx context.Context, _, _ time.Time, _ []int64) ([]ModelRankingUsage, error) {
+		calls.Add(1)
+		started <- struct{}{}
+		select {
+		case <-finish:
+			return []ModelRankingUsage{{Model: "updated", GroupID: 1, Requests: 2}}, nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}}
+	svc := &UsageService{usageRepo: repo}
+	key := modelRankingCacheKey(ModelRankingRange7d, []int64{1})
+	svc.modelRankingCache.entries = map[string]modelRankingCacheEntry{key: {items: []ModelRankingItem{{Model: "old"}}, expiresAt: time.Now().Add(-time.Second)}}
+	got, err := svc.GetModelRanking(context.Background(), ModelRankingRange7d, time.Now(), []int64{1})
+	require.NoError(t, err)
+	require.Equal(t, "old", got[0].Model)
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("refresh did not start")
+	}
+	for i := 0; i < 10; i++ {
+		got, err = svc.GetModelRanking(context.Background(), ModelRankingRange7d, time.Now(), []int64{1})
+		require.NoError(t, err)
+		require.Equal(t, "old", got[0].Model)
+	}
+	require.EqualValues(t, 1, calls.Load())
+	close(finish)
+	require.Eventually(t, func() bool {
+		items, ok := svc.modelRankingCache.get(key)
+		return ok && len(items) == 1 && items[0].Model == "updated"
+	}, time.Second, time.Millisecond)
+}
+
+func TestModelRankingRefreshBackoffAndCapacity(t *testing.T) {
+	cache := &modelRankingCache{entries: make(map[string]modelRankingCacheEntry)}
+	for i := 0; i < 128; i++ {
+		cache.set(strconv.Itoa(i), []ModelRankingItem{{Model: "old"}})
+	}
+	cache.set("0", []ModelRankingItem{{Model: "updated"}})
+	items, ok := cache.get("0")
+	require.True(t, ok)
+	require.Equal(t, "updated", items[0].Model)
+	done := make(chan struct{})
+	cache.tryRefresh("0", func() { close(done) })
+	<-done
+	require.Eventually(t, func() bool {
+		cache.mu.Lock()
+		defer cache.mu.Unlock()
+		return !cache.refreshing["0"]
+	}, time.Second, time.Millisecond)
+	called := make(chan struct{}, 1)
+	cache.tryRefresh("0", func() { called <- struct{}{} })
+	select {
+	case <-called:
+		t.Fatal("failed refresh retried before backoff elapsed")
+	case <-time.After(20 * time.Millisecond):
+	}
+	cache.mu.Lock()
+	entry := cache.entries["0"]
+	entry.expiresAt = time.Now().Add(-11 * time.Minute)
+	cache.entries["0"] = entry
+	cache.mu.Unlock()
+	_, ok = cache.getStale("0")
 	require.False(t, ok)
 }
