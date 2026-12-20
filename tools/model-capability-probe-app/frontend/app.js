@@ -352,13 +352,14 @@ function renderSelected() {
   for (const id of ['baseUrl', 'apiKey', 'connectBtn', 'reloadBtn', 'protocolTrigger', 'modelSearch', 'forgetKey']) el(id).disabled = locked;
   el('lockNotice').textContent = state.loading ? '正在读取模型清单…' : locked ? BUSY_MESSAGE : '单项最长 150 秒 · 自动协议可能回退重试 · 连续帧按需单独检测';
   document.querySelectorAll('.model-row').forEach(row => { row.setAttribute('aria-disabled', String(locked)); row.tabIndex = locked ? -1 : 0; });
-  document.querySelectorAll('.test-run').forEach(button => { button.disabled = state.running.has('channel') || !available || state.batchBusy || state.running.has(button.dataset.kind) || (button.dataset.kind === 'frames' && state.running.has('video')) || (button.dataset.kind === 'video' && state.running.has('frames')); });
+  document.querySelectorAll('.test-run').forEach(button => { button.disabled = state.running.has('channel') || state.running.has('fingerprint') || !available || state.batchBusy || state.running.has(button.dataset.kind) || (button.dataset.kind === 'frames' && state.running.has('video')) || (button.dataset.kind === 'video' && state.running.has('frames')); });
   el('runAllBtn').disabled = !available || locked;
   el('cancelBtn').disabled = state.running.size === 0;
   el('channelStart').disabled = !available || locked;
   el('channelStop').disabled = !state.running.has('channel');
   el('channelDeep').disabled = locked; el('channelPadding').disabled = locked; el('manualModel').disabled = locked; el('useManualModel').disabled = locked; el('labSystem').disabled = locked; el('labPrompt').disabled = locked;
   el('channelExport').disabled = state.running.has('channel') || !channelReport?.records.length;
+  window.probeFingerprint?.sync();
   renderBatchProgress();
 }
 function renderBatchProgress() {
@@ -1047,8 +1048,9 @@ function renderArchive() {
   showReport(items[0]);
 }
 function switchView(view) {
-  for (const id of ['configuration', 'results', 'channel']) el(id).hidden = view !== 'detect';
-  for (const id of ['report', 'history', 'stats', 'guide']) el('view-' + id).hidden = view !== id;
+  el('configuration').hidden = !['detect', 'fingerprint'].includes(view);
+  for (const id of ['results', 'channel']) el(id).hidden = view !== 'detect';
+  for (const id of ['fingerprint', 'report', 'history', 'stats', 'guide']) el('view-' + id).hidden = view !== id;
   document.querySelectorAll('.view-tab').forEach(tab => { tab.classList.toggle('active', tab.dataset.view === view); tab.setAttribute('aria-pressed', String(tab.dataset.view === view)); });
 }
 function useManualModel() {
