@@ -237,12 +237,33 @@ func (r *usageLogRepository) GetUserSpendingRanking(ctx context.Context, startTi
 
 // GetUserUsageTrendByUserID 获取指定用户的使用趋势
 func (r *usageLogRepository) GetUserUsageTrendByUserID(ctx context.Context, userID int64, startTime, endTime time.Time, granularity string) (results []TrendDataPoint, err error) {
+	if r.useDashboardRollups && r.dashboardReadSnapshot == nil {
+		return withDashboardUsageReadSnapshot(ctx, r, func(reader *usageLogRepository) ([]TrendDataPoint, error) {
+			return reader.GetUserUsageTrendByUserID(ctx, userID, startTime, endTime, granularity)
+		})
+	}
 	dateFormat := safeDateFormat(granularity)
+	prefix, table := "", "usage_logs"
+	where := "WHERE user_id = $1 AND created_at >= $2 AND created_at < $3"
+	requests, netCost := "COUNT(*)", "GREATEST(actual_cost - compensated_cost, 0)"
+	args := []any{userID, startTime, endTime}
+	if r.useDashboardRollups && r.dashboardReadSnapshot != nil {
+		var source string
+		source, args, err = r.userTrendRollupSource(ctx, userID, startTime, endTime, dateFormat)
+		if err != nil {
+			return nil, err
+		}
+		if source != "" {
+			prefix, table, where = "WITH dashboard_trend_usage AS ("+source+")", "dashboard_trend_usage", ""
+			requests, netCost = "SUM(requests)", "net_actual_cost"
+		}
+	}
 
 	query := fmt.Sprintf(`
+		%s
 		SELECT
 			TO_CHAR(created_at, '%s') as date,
-			COUNT(*) as requests,
+			%s as requests,
 			COALESCE(SUM(input_tokens), 0) as input_tokens,
 			COALESCE(SUM(output_tokens), 0) as output_tokens,
 			COALESCE(SUM(cache_creation_tokens), 0) as cache_creation_tokens,
@@ -250,14 +271,14 @@ func (r *usageLogRepository) GetUserUsageTrendByUserID(ctx context.Context, user
 			COALESCE(SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens), 0) as total_tokens,
 			COALESCE(SUM(total_cost), 0) as cost,
 			COALESCE(SUM(actual_cost), 0) as actual_cost,
-			COALESCE(SUM(GREATEST(actual_cost - compensated_cost, 0)), 0) as net_actual_cost
-		FROM usage_logs
-		WHERE user_id = $1 AND created_at >= $2 AND created_at < $3
+			COALESCE(SUM(%s), 0) as net_actual_cost
+		FROM %s
+		%s
 		GROUP BY date
 		ORDER BY date ASC
-	`, dateFormat)
+	`, prefix, dateFormat, requests, netCost, table, where)
 
-	rows, err := r.sql.QueryContext(ctx, query, userID, startTime, endTime)
+	rows, err := r.sql.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

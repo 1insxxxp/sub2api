@@ -201,6 +201,7 @@ func TestUserDashboardRollupRestoredData(t *testing.T) {
 				}
 				expected[scope] = baseline
 			}
+			probeRestoredUserTrend(t, ctx, tx, userID, latest, rounds)
 			_, err = tx.ExecContext(ctx, `INSERT INTO pg_temp.usage_dashboard_rollup_changes
 				SELECT 1, MIN(bucket_start) FROM pg_temp.usage_dashboard_hourly_rollups HAVING COUNT(*) > 0`)
 			require.NoError(t, err)
@@ -226,6 +227,51 @@ func TestUserDashboardRollupRestoredData(t *testing.T) {
 		})
 	}
 	require.Equal(t, before, state(), "persistent rollup activation must remain unchanged")
+}
+
+func probeRestoredUserTrend(t *testing.T, ctx context.Context, tx *sql.Tx, userID int64, latest time.Time, rounds int) {
+	t.Helper()
+	_, err := tx.ExecContext(ctx, `SELECT set_config('TimeZone','Asia/Shanghai',true)`)
+	require.NoError(t, err)
+	for _, days := range []int{1, 30} {
+		end := latest.Add(time.Microsecond)
+		start := end.AddDate(0, 0, -days)
+		values := map[bool][]float64{false: {}, true: {}}
+		var baseline []TrendDataPoint
+		for round := range rounds {
+			order := []bool{false, true}
+			if round%2 == 1 {
+				order = []bool{true, false}
+			}
+			for _, projected := range order {
+				if !projected && round >= 2 {
+					continue
+				}
+				repo := newUsageLogRepositoryWithSQL(nil, tx)
+				repo.useDashboardRollups = projected
+				started := time.Now()
+				got, err := repo.GetUserUsageTrendByUserID(ctx, userID, start, end, "day")
+				require.NoError(t, err)
+				elapsed := float64(time.Since(started).Microseconds()) / 1000
+				t.Logf("restored_trend_sample days=%d projected=%t round=%d elapsed_ms=%.3f", days, projected, round, elapsed)
+				values[projected] = append(values[projected], elapsed)
+				if baseline == nil {
+					baseline = got
+				}
+				require.Equal(t, baseline, got, "every trend metric and date must agree")
+			}
+		}
+		for _, projected := range []bool{false, true} {
+			sort.Float64s(values[projected])
+			middle := len(values[projected]) / 2
+			median := values[projected][middle]
+			if len(values[projected])%2 == 0 {
+				median = (median + values[projected][middle-1]) / 2
+			}
+			t.Logf("restored_trend days=%d projected=%t samples=%d median_ms=%.3f max_ms=%.3f buckets=%d",
+				days, projected, len(values[projected]), median, values[projected][len(values[projected])-1], len(baseline))
+		}
+	}
 }
 
 type restoredRollupPlanProbe struct {
