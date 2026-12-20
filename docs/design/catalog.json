@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "status": "preview",
-  "specVersion": "0.3.0",
+  "specVersion": "0.4.0",
   "preview": [
     "PAppShell", "PBadge", "PButton", "PChartFrame", "PCheckbox", "PDialog",
     "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput",
     "PListToolbar", "PPageHeader", "PProgress", "PRecordCard", "PSegmentedControl",
     "PSelect", "PSettingsSection", "PStat", "PStatusBadge", "PSwitch", "PTable", "PTextarea",
-    "PAvatar", "PErrorState", "PIllustration", "PSearchInput", "PSkeleton", "PSpinner", "PToast"
+    "PAvatar", "PErrorState", "PIllustration", "PSearchInput", "PSkeleton", "PSpinner", "PToast", "PThemePicker"
   ],
   "components": [
     { "name": "PButton", "layer": "controls", "existing": [], "action": "extract" },
@@ -51,6 +51,7 @@
     { "name": "PDrawer", "layer": "overlays", "existing": [], "action": "extract" },
     { "name": "PTabs", "layer": "controls", "existing": [], "action": "extract" },
     { "name": "PSegmentedControl", "layer": "controls", "existing": [], "action": "extract" },
+    { "name": "PThemePicker", "layer": "controls", "existing": [], "action": "extract" },
     { "name": "PBreadcrumbs", "layer": "layout", "existing": [], "action": "extract" },
     { "name": "PPagination", "layer": "data", "existing": ["components/common/Pagination.vue"], "action": "extend" },
     { "name": "PTable", "layer": "data", "existing": [], "action": "extract" },

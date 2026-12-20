@@ -30,7 +30,7 @@
 .passion-ui :where(button) { background: none; padding: 0; border: 0; text-align: inherit; cursor: pointer; }
 .passion-ui :where(button:disabled, input:disabled, textarea:disabled) { cursor: not-allowed; opacity: .55; }
 .passion-ui :focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
-.passion-ui .p-visually-hidden, .p-segment input {
+.passion-ui .p-visually-hidden, .p-segment input, .p-theme-option input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -41,6 +41,15 @@
 .p-icon { flex: none; width: var(--p-icon); height: var(--p-icon); --p-icon: var(--p-size-icon-default); }
 .p-icon[data-size="small"] { --p-icon: var(--p-size-icon-small); }
 .p-icon[data-size="large"] { --p-icon: var(--p-size-icon-large); }
+.p-theme-picker { margin: 0; padding: 0; border: 0; min-width: 0; font: var(--p-type-label); }
+.p-theme-picker legend { padding: 0; margin-bottom: var(--p-space-8); color: var(--p-color-text-secondary); }
+.p-theme-options { display: grid; grid-template-columns: repeat(4, minmax(var(--p-size-touch-target), 1fr)); gap: var(--p-space-2); }
+.p-theme-option { position: relative; display: grid; justify-items: center; align-content: center; gap: var(--p-space-4); min-height: 64px; cursor: pointer; border-radius: var(--p-radius-control); }
+.p-theme-picker:enabled .p-theme-option:hover { background: var(--p-color-hover); }
+.p-theme-chip { display: grid; place-items: center; width: 24px; height: 24px; background: var(--p-color-brand); color: var(--p-color-on-brand); border-radius: var(--p-radius-round); }
+.p-theme-option input:focus-visible + .p-theme-chip { outline: 2px solid var(--p-color-focus); outline-offset: 3px; }
+.p-theme-option input:checked ~ span:last-child { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.p-theme-picker:disabled .p-theme-option { cursor: not-allowed; color: var(--p-color-text-disabled); background: var(--p-color-surface-muted); }
 
 /* Controls */
 .p-button, .p-input, .p-textarea, .p-select-trigger {

@@ -30,7 +30,7 @@ type Methods = FocusMethods
 
 | 状态 | 规则 |
 | --- | --- |
-| default | variant 对应石墨实心、边框、透明或危险实心。 |
+| default | variant 对应当前色盘的实心主操作、边框、透明或独立危险实心。 |
 | hover | 主按钮 primaryHover/onPrimary，中性按钮 hover/text，危险按钮保持 danger/onDanger。 |
 | focus-visible | 独立外环，不改变宽度。 |
 | pressed | 中性使用 active/text，主按钮 primaryHover/onPrimary，危险按钮保持 danger/onDanger 并加内侧轮廓。不缩放或移动。 |

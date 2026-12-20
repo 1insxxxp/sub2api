@@ -2,12 +2,11 @@
 import { computed } from 'vue'
 import { Line } from 'vue-chartjs'
 import { Chart, CategoryScale, LinearScale, LineElement, PointElement, Filler, Tooltip } from 'chart.js'
-import { PChartFrame, PTable } from '../src/components/passion'
-import tokens from '../../docs/design/tokens.json'
+import { PChartFrame, PTable, themeColors, type ThemeMode, type ThemePalette } from '../src/components/passion'
 
 Chart.register(CategoryScale, LinearScale, LineElement, PointElement, Filler, Tooltip)
-const props = defineProps<{ theme: 'light' | 'dark'; values: number[]; labels: string[] }>()
-const colors = computed(() => tokens.themes[props.theme])
+const props = defineProps<{ theme: ThemeMode; palette: ThemePalette; values: number[]; labels: string[] }>()
+const colors = computed(() => themeColors(props.palette, props.theme))
 const data = computed(() => ({
   labels: props.labels,
   datasets: [{

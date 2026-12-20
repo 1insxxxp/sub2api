@@ -19,8 +19,12 @@ def main():
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
     results = []
+    palette_results = []
     errors = []
     requests = []
+    root = Path(__file__).resolve().parents[2]
+    catalog = json.loads((root / 'docs/design/catalog.json').read_text())
+    tokens = json.loads((root / 'docs/design/tokens.json').read_text())
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=args.chrome, headless=True)
         for width in [320, 390, 768, 1024, 1440]:
@@ -44,7 +48,9 @@ def main():
 
             for theme in ["light", "dark"]:
                 page.goto(args.html.resolve().as_uri())
-                if theme == "dark":
+                if theme == 'light':
+                    expect(page.locator('.passion-ui')).to_have_attribute('data-palette', 'blue')
+                if page.locator('.passion-ui').get_attribute('data-theme') != theme:
                     page.get_by_role("button", name="切换深色").click()
                 expect(page.locator(".passion-ui")).to_have_attribute("data-theme", theme)
                 navigate("调用概览")
@@ -115,8 +121,8 @@ def main():
                 layout()
 
                 navigate("组件目录")
-                expect(page.locator(".catalog-row")).to_have_count(57)
-                expect(page.get_by_text("31 / 57 已实现预览", exact=True)).to_be_visible()
+                expect(page.locator(".catalog-row")).to_have_count(len(catalog['components']))
+                expect(page.get_by_text(f"{len(catalog['preview'])} / {len(catalog['components'])} 已实现预览", exact=True)).to_be_visible()
                 query = page.get_by_role("searchbox", name="搜索组件")
                 query.fill("PButton")
                 expect(page.locator(".catalog-row")).to_have_count(1)
@@ -190,7 +196,7 @@ def main():
                     const box = svg.getBoundingClientRect()
                     const paths = [...svg.querySelectorAll('.p-art-signal')]
                     return Math.abs(box.width / box.height - 1.5) < .01 && box.width > 240 &&
-                        paths.length === 2 && paths.every(p => p.getTotalLength() > 200) &&
+                        paths.length === 2 && paths.every(p => p.getTotalLength() > 60) &&
                         paths.every(p => getComputedStyle(p).animationName === 'p-art-transfer') &&
                         getComputedStyle(paths[1]).animationDelay === '0.32s'
                 }''')
@@ -208,11 +214,63 @@ def main():
             assert page.locator('main').evaluate('el => !el.getAnimations({subtree:true}).length')
             navigate("表单与反馈")
             assert page.locator(".p-spinner").evaluate("element => getComputedStyle(element).animationName") == "none"
+            page.emulate_media(reduced_motion='no-preference')
+            navigate('调用概览')
+            page.get_by_text('近 12 小时', exact=True).click()
+            for palette, label in [('blue', '蓝色'), ('teal', '青绿'), ('coral', '珊瑚'), ('graphite', '石墨')]:
+                if width < 1024:
+                    page.get_by_role('button', name='导航', exact=True).click()
+                choice = page.get_by_role('radio', name=label, exact=True)
+                choice.locator('..').click()
+                expect(choice).to_be_checked()
+                box = choice.locator('..').bounding_box()
+                assert box['width'] >= 44 and box['height'] >= 44
+                if palette == 'blue':
+                    choice.focus()
+                    choice.press('ArrowRight')
+                    expect(page.get_by_role('radio', name='青绿', exact=True)).to_be_checked()
+                    page.keyboard.press('ArrowLeft')
+                    expect(choice).to_be_checked()
+                if width < 1024:
+                    page.get_by_role('button', name='关闭导航', exact=True).click()
+                for mode in ['light', 'dark']:
+                    if page.locator('.passion-ui').get_attribute('data-theme') != mode:
+                        page.get_by_role('button', name='切换浅色' if mode == 'light' else '切换深色').click()
+                    expected = {**tokens['themes'][mode], **tokens['palettes'][palette][mode]}
+                    actual = page.locator('.passion-ui').evaluate('''el => {
+                        const styles = getComputedStyle(el)
+                        return Object.fromEntries(['brand', 'primary', 'surface', 'danger', 'success', 'warning'].map(key =>
+                            [key, styles.getPropertyValue('--p-color-' + key).trim()]))
+                    }''')
+                    assert all(value == expected[key] for key, value in actual.items()), (palette, mode, actual)
+                    expect(page.locator('.passion-ui')).to_have_attribute('data-palette', palette)
+                    expect(page.get_by_role('radio', name='近 12 小时')).to_be_checked()
+                    layout()
+                    if args.screenshots and width in [390, 1440]:
+                        page.screenshot(path=str(args.screenshots / f'palette-{palette}-{width}-{mode}.png'), full_page=True, animations='disabled')
+                    palette_results.append({'width': width, 'palette': palette, 'mode': mode})
+            page.reload()
+            expect(page.locator('.passion-ui')).to_have_attribute('data-palette', 'graphite')
+            expect(page.locator('.passion-ui')).to_have_attribute('data-theme', 'dark')
+            page.evaluate("localStorage.setItem('passion-ui.appearance.v1', 'invalid-json')")
+            page.reload()
+            expect(page.locator('.passion-ui')).to_have_attribute('data-palette', 'blue')
+            expect(page.locator('.passion-ui')).to_have_attribute('data-theme', 'light')
+            if width == 320:
+                page.set_viewport_size({'width': width, 'height': 568})
+                page.get_by_role('button', name='导航', exact=True).tap()
+                picker = page.locator('.p-theme-picker')
+                expect(picker).to_be_in_viewport(ratio=1)
+                assert picker.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+                if args.screenshots:
+                    page.screenshot(path=str(args.screenshots / 'picker-320x568.png'), animations='disabled')
+                page.get_by_role('radio', name='青绿', exact=True).locator('..').tap()
+                expect(page.locator('.passion-ui')).to_have_attribute('data-palette', 'teal')
             context.close()
         browser.close()
     assert not errors, errors
     assert not requests, requests
-    print(json.dumps({"passed": results, "pageErrors": errors, "externalRequests": requests}, ensure_ascii=False, indent=2))
+    print(json.dumps({"passed": results, 'palettes': palette_results, "pageErrors": errors, "externalRequests": requests}, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

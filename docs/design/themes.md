@@ -1,0 +1,59 @@
+# 主题与色盘
+
+详细规范 1.2.0，预览实现 0.4.0。默认采用白色工作面、蓝色主操作和简笔画插画。此规则覆盖公共组件和隔离样板，现有业务页面仍按任务逐页接入。
+
+## 视觉方向
+
+插画使用圆端细线、平面物件与少量强调填充，六个状态场景保留各自可识别的标记。品牌图采用客户端、网关与服务端的正面连接示意。文字、金额、表格、表单使用已有字体和对齐规则。静态工作区保持实色表面、细边框和单线分区，菜单与模态保留必要投影。
+
+## 预设
+
+| 标识 | 名称 | 浅色强调 | 深色强调 |
+| --- | --- | --- | --- |
+| blue | 蓝色，默认 | #2459c4 | #8cb8ff |
+| teal | 青绿 | #006c62 | #63e1c8 |
+| coral | 珊瑚 | #ac3d50 | #ffa3b1 |
+| graphite | 石墨 | #434d5c | #c5cdd9 |
+
+每套色盘都有 light / dark。没有偏好时使用 blue / light，明确选过后恢复该选择。当前提供经过对比度检查的四套预设，未开放任意 HEX 输入。后续新增自定义颜色需一并推导悬停、浅底、焦点、反色文字和深色值，通过同样的对比度检查。
+
+## 变量与作用域
+
+`tokens.themes` 是蓝色默认的完整变量，`tokens.palettes` 是其余色盘的有限覆盖。仅允许覆盖 primary、primaryHover、onPrimary、brand、brandHover、onBrand、brandSoft、focus、chart1。success、warning、danger、info、正文和工作面保持独立，珊瑚色盘的危险操作仍带明确文案及图标。厂商原标识、用户内容和已授权角色不重着色。
+
+生成 CSS 只作用于 `.passion-ui`。根容器的 `data-theme` 控制浅深，`data-palette` 控制预设，不挂到整个 body 或覆盖旧变量。省略或无效 palette 使用蓝色，省略或无效 theme 使用浅色。浮层放在相应根容器下继承变量，跨容器传送须携带两项属性。多个独立容器可使用不同外观。
+
+```vue
+<script setup lang="ts">
+import { PThemePicker, usePassionTheme } from '@/components/passion'
+const { palette, mode } = usePassionTheme({ key: 'passion-ui.appearance.v1' })
+const options = [
+  { value: 'blue', label: '蓝色' }, { value: 'teal', label: '青绿' },
+  { value: 'coral', label: '珊瑚' }, { value: 'graphite', label: '石墨' }
+] as const
+</script>
+
+<template>
+  <div class="passion-ui" :data-theme="mode" :data-palette="palette">
+    <PThemePicker v-model="palette" :mode="mode" label="主题色" :options="options" />
+  </div>
+</template>
+```
+
+`themeColors(palette, mode)` 返回同一来源的完整语义色，用于 Canvas 图表。切换只更新颜色，不重置筛选、草稿、图表范围或正在执行的任务，不重新播放插画。减少动态下取消颜色缓动，其他情况下仅允许变量手册规定的局部过渡。
+
+## 偏好与降级
+
+`usePassionTheme` 在初始化时读取 localStorage，可显式注入兼容 storage 和独立 key。返回 palette、mode 两个 ref。无记录、损坏 JSON、未知枚举、存储受限或非浏览器环境均可正常渲染，非法字段各自回到默认值。首次初始化不写入，之后变更只保存两项外观字段。组件本身不调用用户设置接口，不含身份、凭据或业务数据。
+
+偏好作用于当前浏览器，当前未提供云端同步或跨标签页实时广播。真实站点接入时应明确访客、不同账号和公开状态站的存储策略，保留既有站点主题设置兼容边界。隔离预览无需数据库和网络。
+
+## 验收
+
+1. 首次打开为白蓝浅色，四套预设在五种屏宽、浅深模式下保持布局与功能，选中项同时有勾选和文字。
+2. 按 Tab 进入当前色盘，方向键选择，Space 激活，选择后不丢焦点，原生单选组名称在同一应用中互不冲突。
+3. 刷新恢复外观，存储损坏和拒绝写入时仍可切换。原有筛选与图表范围在颜色切换后保留。
+4. 8 种组合分别检查正文 4.5、必要图形和焦点 3 的规定对比，检查状态色没有被预设覆盖。
+5. 品牌图与状态图跟随强调色，尺寸不跳变，减少动态时显示完整终态。检查离线和外部资源请求。
+
+逐组件契约见 [PThemePicker](specs/navigation.md#pthemepicker)，当前实现边界见[差异表](implementation-gaps.md)。

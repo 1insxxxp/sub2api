@@ -1,6 +1,6 @@
 # 详细组件手册
 
-规范 `1.1.0`，共57项。每项均含目标API、默认值、九类状态、交互/无障碍、PC/H5规则、Vue组合示例、兼容差异和至少三个验收用例。[共享契约](../interaction.md) 为全部章节的一部分。[实现差异表](../implementation-gaps.md) 单独记录31项预览导出的实际边界。
+规范 `1.2.0`，共58项。每项均含目标API、默认值、九类状态、交互/无障碍、PC/H5规则、Vue组合示例、兼容差异和至少三个验收用例。[共享契约](../interaction.md) 为全部章节的一部分。[实现差异表](../implementation-gaps.md) 单独记录32项预览导出的实际边界。
 
 | 类别 | 逐项规范 |
 | --- | --- |
@@ -10,7 +10,7 @@
 | 反馈 | [PInlineAlert](feedback.md#pinlinealert)、[PToast](feedback.md#ptoast)、[PProgress](feedback.md#pprogress)、[PSpinner](feedback.md#pspinner)、[PSkeleton](feedback.md#pskeleton)、[PEmptyState](feedback.md#pemptystate)、[PErrorState](feedback.md#perrorstate)、[PIllustration](feedback.md#pillustration) |
 | 标记与读数 | [PBadge](data.md#pbadge)、[PStatusBadge](data.md#pstatusbadge)、[PStat](data.md#pstat)、[PAvatar](data.md#pavatar)、[PSecretText](data.md#psecrettext)、[PDescriptionList](data.md#pdescriptionlist) |
 | 浮层 | [PTooltip](overlays.md#ptooltip)、[PPopover](overlays.md#ppopover)、[PMenu](overlays.md#pmenu)、[PDialog](overlays.md#pdialog)、[PConfirmDialog](overlays.md#pconfirmdialog)、[PDrawer](overlays.md#pdrawer) |
-| 导航与分页 | [PTabs](navigation.md#ptabs)、[PSegmentedControl](navigation.md#psegmentedcontrol)、[PBreadcrumbs](navigation.md#pbreadcrumbs)、[PPagination](navigation.md#ppagination) |
+| 导航与分页 | [PTabs](navigation.md#ptabs)、[PSegmentedControl](navigation.md#psegmentedcontrol)、[PThemePicker](navigation.md#pthemepicker)、[PBreadcrumbs](navigation.md#pbreadcrumbs)、[PPagination](navigation.md#ppagination) |
 | 表格与记录 | [PTable](tables.md#ptable)、[PDataTable](tables.md#pdatatable)、[PRecordCard](tables.md#precordcard) |
 | 图表与日志 | [PChartFrame](analytics.md#pchartframe)、[PCodeBlock](analytics.md#pcodeblock)、[PLogViewer](analytics.md#plogviewer) |
 | 工作区与分区 | [PFormSection](layout.md#pformsection)、[PAppShell](layout.md#pappshell)、[PPageHeader](layout.md#ppageheader)、[PListToolbar](layout.md#plisttoolbar)、[PFilterPanel](layout.md#pfilterpanel)、[PBatchBar](layout.md#pbatchbar)、[PDetailPanel](layout.md#pdetailpanel)、[PSettingsSection](layout.md#psettingssection) |

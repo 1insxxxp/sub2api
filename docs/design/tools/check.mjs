@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { styles } from './styles.mjs'
+import { styles, themeData } from './styles.mjs'
 import { validateSpecification } from './contracts.mjs'
 
 const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -38,6 +38,7 @@ check(read(join(directory, 'README.md')).includes(`\`${specification.version}\``
 check(specification.tokenVersion === tokens.specVersion && specification.libraryVersion === catalog.specVersion, 'Detailed specification references a different preview baseline')
 failures.push(...validateSpecification({ directory, catalog, specification }))
 check(read(join(library, 'tokens.css')) === styles(tokens), 'Regenerate tokens.css with node docs/design/tools/styles.mjs')
+check(read(join(library, 'theme-colors.json')) === themeData(tokens), 'Regenerate theme-colors.json with node docs/design/tools/styles.mjs')
 const css = read(join(library, 'passion.css'))
 const variables = new Set([...styles(tokens).matchAll(/(--p-[\w-]+):/g), ...css.matchAll(/(--p-[\w-]+):/g)].map(match => match[1]))
 for (const [, name] of css.matchAll(/var\((--p-[\w-]+)/g)) check(variables.has(name), `Undefined variable ${name}`)
@@ -57,8 +58,19 @@ check(JSON.stringify(tokens.breakpoints) === JSON.stringify({ sm: 640, md: 768, 
 check(tokens.layers.popover < tokens.layers.modalBase && tokens.layers.modalBase + tokens.layers.modalMaxDepth * tokens.layers.modalStep < tokens.layers.toast, 'Overlay layer bands overlap')
 check(new Set(tokens.spacing).size === tokens.spacing.length && tokens.spacing.every((value, index, list) => index === 0 || value > list[index - 1]), 'Spacing scale must be unique and sorted')
 check(JSON.stringify(Object.keys(tokens.themes.light).sort()) === JSON.stringify(Object.keys(tokens.themes.dark).sort()), 'Theme keys differ')
+check(tokens.defaultPalette === 'blue' && tokens.palettes?.blue, 'Default palette must be white and blue')
+const paletteKeys = ['primary', 'primaryHover', 'onPrimary', 'brand', 'brandHover', 'onBrand', 'brandSoft', 'focus', 'chart1']
+for (const [name, palette] of Object.entries(tokens.palettes)) {
+  check(/^[a-z]+$/.test(name), `Invalid palette id ${name}`)
+  check(JSON.stringify(Object.keys(palette.light).sort()) === JSON.stringify(Object.keys(palette.dark).sort()), `Palette keys differ for ${name}`)
+  for (const mode of ['light', 'dark']) {
+    check(Object.keys(palette[mode]).every(key => paletteKeys.includes(key)), `Palette ${name}/${mode} overrides protected semantic colors`)
+  }
+}
+const variants = Object.entries(tokens.palettes).flatMap(([palette, modes]) =>
+  Object.entries(tokens.themes).map(([mode, base]) => [`${palette}/${mode}`, { ...base, ...modes[mode] }]))
 let colorPairs = 0
-for (const [name, theme] of Object.entries(tokens.themes)) {
+for (const [name, theme] of variants) {
   const pair = (foreground, background, minimum) => {
     const result = contrast(theme[foreground], theme[background])
     colorPairs += 1
