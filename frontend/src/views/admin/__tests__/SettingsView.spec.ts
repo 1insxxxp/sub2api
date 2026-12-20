@@ -10,6 +10,7 @@ import enCommon from "@/i18n/locales/en/common";
 import enSettings from "@/i18n/locales/en/admin/settings";
 import zhCommon from "@/i18n/locales/zh/common";
 import zhSettings from "@/i18n/locales/zh/admin/settings";
+import type { ProviderInstance } from "@/types/payment";
 import SettingsView from "../SettingsView.vue";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -738,6 +739,16 @@ const baseSettingsResponse = {
   },
 };
 
+const PaymentProviderDialogStub = defineComponent({
+  name: "PaymentProviderDialog",
+  props: ["show", "editing", "saving"],
+  emits: ["save", "close"],
+  setup(_props, { expose }) {
+    expose({ reset: vi.fn(), loadProvider: vi.fn() });
+    return () => h("div");
+  },
+});
+
 function mountView() {
   return mount(SettingsView, {
     global: {
@@ -748,7 +759,7 @@ function mountView() {
         Icon: true,
         ConfirmDialog: true,
         PaymentProviderList: true,
-        PaymentProviderDialog: true,
+        PaymentProviderDialog: PaymentProviderDialogStub,
         GroupBadge: true,
         GroupOptionItem: true,
         ProxySelector: true,
@@ -769,7 +780,7 @@ function mountViewWithRealImageUpload() {
         Icon: true,
         ConfirmDialog: true,
         PaymentProviderList: true,
-        PaymentProviderDialog: true,
+        PaymentProviderDialog: PaymentProviderDialogStub,
         GroupBadge: true,
         GroupOptionItem: true,
         ProxySelector: true,
@@ -947,6 +958,146 @@ describe("admin SettingsView payment visible method controls", () => {
     fetchPublicSettings.mockResolvedValue(undefined);
     adminSettingsFetch.mockResolvedValue(undefined);
     listAffiliateUsers.mockResolvedValue({ items: [], total: 0 });
+  });
+
+  describe("multiple payment providers", () => {
+    function provider(overrides: Partial<ProviderInstance> = {}): ProviderInstance {
+      return {
+        id: 1,
+        provider_key: "easypay",
+        name: "Existing gateway",
+        config: {},
+        supported_types: ["alipay", "wxpay"],
+        enabled: true,
+        payment_mode: "qrcode",
+        refund_enabled: false,
+        allow_user_refund: false,
+        limits: "",
+        sort_order: 0,
+        ...overrides,
+      };
+    }
+
+    async function mountProviders(instances: ProviderInstance[]) {
+      getSettings.mockResolvedValue({
+        ...baseSettingsResponse,
+        payment_enabled_types: ["easypay", "alipay", "wxpay"],
+      });
+      getProviders.mockResolvedValue({ data: instances });
+      const wrapper = mountView();
+      await flushPromises();
+      await openPaymentTab(wrapper);
+      // Isolate provider actions from notifications from unrelated settings panels.
+      showError.mockClear();
+      return wrapper;
+    }
+
+    const overlappingMethods = [
+      { providerKey: "easypay", types: ["alipay", "wxpay"] },
+      { providerKey: "alipay", types: ["alipay"] },
+      { providerKey: "wxpay", types: ["wxpay"] },
+    ];
+
+    it.each(overlappingMethods)("creates an enabled $providerKey instance with overlapping payment methods", async ({ providerKey, types }) => {
+      const existing = provider();
+      const wrapper = await mountProviders([existing]);
+      const { id: _id, ...payload } = provider({ id: 2, name: "New gateway", provider_key: providerKey, supported_types: types });
+      wrapper.getComponent(PaymentProviderDialogStub).vm.$emit("save", payload);
+      await flushPromises();
+
+      expect(createProvider).toHaveBeenCalledTimes(1);
+      expect(createProvider).toHaveBeenCalledWith(payload);
+      expect(updateProvider).not.toHaveBeenCalled();
+      expect(updateSettings).toHaveBeenCalledOnce();
+      expect(showError).not.toHaveBeenCalled();
+      expect(existing.enabled).toBe(true);
+      expect(existing.supported_types).toEqual(["alipay", "wxpay"]);
+      wrapper.unmount();
+    });
+
+    it("saves edits to an enabled instance without disabling another gateway", async () => {
+      const editing = provider({ id: 2, name: "Second gateway" });
+      const wrapper = await mountProviders([provider(), editing]);
+      wrapper.getComponent({ name: "PaymentProviderList" }).vm.$emit("edit", editing);
+      await flushPromises();
+      const payload = { name: "Renamed gateway", enabled: true, supported_types: ["alipay", "wxpay"] };
+      wrapper.getComponent(PaymentProviderDialogStub).vm.$emit("save", payload);
+      await flushPromises();
+
+      expect(updateProvider).toHaveBeenCalledTimes(1);
+      expect(updateProvider).toHaveBeenCalledWith(editing.id, payload);
+      expect(createProvider).not.toHaveBeenCalled();
+      expect(showError).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it.each(overlappingMethods)("enables a $providerKey instance with overlapping payment methods", async ({ providerKey, types }) => {
+      const disabled = provider({ id: 2, enabled: false, provider_key: providerKey, supported_types: types });
+      const wrapper = await mountProviders([provider(), disabled]);
+      wrapper.getComponent({ name: "PaymentProviderList" }).vm.$emit("toggle-field", disabled, "enabled");
+      await flushPromises();
+
+      expect(updateProvider).toHaveBeenCalledTimes(1);
+      expect(updateProvider).toHaveBeenCalledWith(disabled.id, { enabled: true });
+      expect(getProviders).toHaveBeenCalledTimes(2);
+      expect(showError).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it.each(["alipay", "wxpay"])("adds %s to an enabled gateway when another instance already supports it", async (type) => {
+      const editing = provider({ id: 2, supported_types: type === "alipay" ? ["wxpay"] : ["alipay"] });
+      const wrapper = await mountProviders([provider(), editing]);
+      wrapper.getComponent({ name: "PaymentProviderList" }).vm.$emit("toggle-type", editing, type);
+      await flushPromises();
+
+      expect(updateProvider).toHaveBeenCalledTimes(1);
+      expect(updateProvider).toHaveBeenCalledWith(editing.id, {
+        supported_types: [...editing.supported_types, type],
+      });
+      expect(showError).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it("still removes a payment method from only the selected instance", async () => {
+      const existing = provider();
+      const editing = provider({ id: 2 });
+      const wrapper = await mountProviders([existing, editing]);
+      wrapper.getComponent({ name: "PaymentProviderList" }).vm.$emit("toggle-type", editing, "wxpay");
+      await flushPromises();
+
+      expect(updateProvider).toHaveBeenCalledTimes(1);
+      expect(updateProvider).toHaveBeenCalledWith(editing.id, { supported_types: ["alipay"] });
+      expect(existing.supported_types).toEqual(["alipay", "wxpay"]);
+      wrapper.unmount();
+    });
+
+    it("preserves the user refund cascade when turning off provider refunds", async () => {
+      const editing = provider({ id: 2, refund_enabled: true, allow_user_refund: true });
+      const wrapper = await mountProviders([provider(), editing]);
+      wrapper.getComponent({ name: "PaymentProviderList" }).vm.$emit("toggle-field", editing, "refund_enabled");
+      await flushPromises();
+
+      expect(updateProvider).toHaveBeenCalledTimes(1);
+      expect(updateProvider).toHaveBeenCalledWith(editing.id, { refund_enabled: false, allow_user_refund: false });
+      expect(showError).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it("preserves API error handling when enabling an overlapping instance", async () => {
+      const editing = provider({ id: 2, enabled: false });
+      const wrapper = await mountProviders([provider(), editing]);
+      updateProvider.mockRejectedValueOnce({ message: "Invalid merchant configuration" });
+      wrapper.getComponent({ name: "PaymentProviderList" }).vm.$emit("toggle-field", editing, "enabled");
+      await flushPromises();
+
+      expect(updateProvider).toHaveBeenCalledTimes(1);
+      expect(updateProvider).toHaveBeenCalledWith(editing.id, { enabled: true });
+      // The page suite mocks the shared API error formatter as "error".
+      expect(showError).toHaveBeenCalledTimes(1);
+      expect(showError).toHaveBeenCalledWith("error");
+      expect(getProviders).toHaveBeenCalledOnce();
+      wrapper.unmount();
+    });
   });
 
   describe("admin SettingsView retired channel display settings", () => {
@@ -1964,7 +2115,7 @@ describe("admin SettingsView payment visible method controls", () => {
           Icon: true,
           ConfirmDialog: true,
           PaymentProviderList: PaymentProviderListStub,
-          PaymentProviderDialog: true,
+          PaymentProviderDialog: PaymentProviderDialogStub,
           GroupBadge: true,
           GroupOptionItem: true,
           ProxySelector: true,
@@ -2310,7 +2461,7 @@ describe("admin SettingsView payment visible method controls", () => {
           Icon: true,
           ConfirmDialog: true,
           PaymentProviderList: PaymentProviderListCapture,
-          PaymentProviderDialog: true,
+          PaymentProviderDialog: PaymentProviderDialogStub,
           GroupBadge: true,
           GroupOptionItem: true,
           ProxySelector: true,
