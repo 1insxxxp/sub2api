@@ -41,12 +41,26 @@ describe('account model pricing save flow', () => {
   })
 
   it('refreshes requirements when channel configuration changes during a save', async () => {
-    post.mockResolvedValue({ data: { targets: [{}], needs_account_group: false } })
-    const prompt = vi.fn().mockResolvedValue([])
+    post.mockResolvedValue({ data: { targets: [{ unassigned_group_ids: [] }], needs_account_group: false } })
+    const prompt = vi.fn().mockResolvedValue([{ channel_id: 2, revision: 'v1', group_ids: [1], pricing: [] }])
     const cleanup = registerAccountPricingPrompt(prompt)
     const write = vi.fn().mockRejectedValueOnce({ reason: 'ACCOUNT_PRICING_CHANGED' }).mockResolvedValueOnce('saved')
     await expect(writeWithAccountPricing(draft, write)).resolves.toBe('saved')
     expect(prompt).toHaveBeenCalledTimes(2)
+    expect(prompt.mock.calls[1]?.[2]).toBe('ACCOUNT_PRICING_CHANGED')
+    cleanup()
+  })
+
+  it('rechecks a previously selected channel when an unassigned group must be confirmed again', async () => {
+    const initial = { targets: [{ channel_id: 0, unassigned_group_ids: [1] }], needs_account_group: false }
+    const selected = { targets: [{ channel_id: 2, unassigned_group_ids: [1] }], needs_account_group: false }
+    post.mockResolvedValueOnce({ data: initial }).mockResolvedValueOnce({ data: initial }).mockResolvedValueOnce({ data: selected })
+    const prompt = vi.fn().mockResolvedValue([{ channel_id: 2, revision: 'v1', group_ids: [1], pricing: [] }])
+    const cleanup = registerAccountPricingPrompt(prompt)
+    const write = vi.fn().mockRejectedValueOnce({ reason: 'ACCOUNT_MODEL_PRICING_REQUIRED' }).mockResolvedValueOnce('saved')
+    await expect(writeWithAccountPricing(draft, write)).resolves.toBe('saved')
+    expect(post.mock.calls[2]?.[1]).toEqual({ ...draft, assignments: [{ group_id: 1, channel_id: 2 }] })
+    expect(prompt.mock.calls[1]?.[1]).toEqual(selected)
     cleanup()
   })
 

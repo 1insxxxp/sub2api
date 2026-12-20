@@ -51,7 +51,11 @@ func (s *adminServiceImpl) accountPricingOllamaContext(ctx context.Context, draf
 			if err != nil {
 				return ctx, err
 			}
-			if _, valid := accountPricingChannelModel(ctx, channel, group, requested, draft.ModelMapping, s.billingService); !valid || !channel.IsActive() {
+			lookupCtx := ctx
+			if group.Platform == PlatformComposite {
+				lookupCtx = WithResolvedTargetPlatform(ctx, PlatformOllamaCloud)
+			}
+			if _, valid := accountPricingChannelModel(lookupCtx, channel, group, requested, draft.ModelMapping, s.billingService); !valid || !channel.IsActive() {
 				covered = false
 				break
 			}

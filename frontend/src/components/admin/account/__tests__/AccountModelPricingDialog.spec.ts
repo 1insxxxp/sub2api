@@ -91,7 +91,7 @@ describe('account pricing dialog', () => {
     await flushPromises()
     const confirm = wrapper.findAll('button').find(button => button.text().includes('保存定价'))!
     await confirm.trigger('click')
-    expect(wrapper.get('[role="alert"]').text()).toContain('填写输入和输出单价')
+    expect(wrapper.get('[role="status"]').text()).toContain('填写输入和输出单价')
     expect(write).not.toHaveBeenCalled()
     const card = wrapper.findComponent({ name: 'PricingEntryCard' })
     card.vm.$emit('update', { ...card.props('entry'), input_price: 0, output_price: 2 })
@@ -123,8 +123,54 @@ describe('account pricing dialog', () => {
     const result = writeWithAccountPricing(draft, vi.fn()).catch(error => error)
     await flushPromises()
     await wrapper.findAll('button').find(button => button.text().includes('保存定价'))!.trigger('click')
-    expect(wrapper.get('[role="alert"]').text()).toContain('渠道名称')
+    expect(wrapper.get('[role="status"]').text()).toContain('渠道名称')
     wrapper.unmount()
     await result
   })
+  it('keeps the channel name and custom price visible after a pricing rejection', async () => {
+    const data = pricedPreview(false)
+    data.targets[0]!.channel_id = 0
+    data.targets[0]!.channel_name = ''
+    data.targets[0]!.unassigned_group_ids = [1]
+    post.mockResolvedValue({ data })
+    const wrapper = setup()
+    const write = vi.fn().mockRejectedValueOnce({ reason: 'ACCOUNT_MODEL_PRICING_REQUIRED' }).mockResolvedValueOnce('saved')
+    const result = writeWithAccountPricing(draft, write).catch(error => error)
+    await flushPromises()
+    await wrapper.get('input[placeholder="请输入渠道名称"]').setValue('渠道 A')
+    await wrapper.get('input[value="custom"]').setValue(true)
+    const card = wrapper.findComponent({ name: 'PricingEntryCard' })
+    card.vm.$emit('update', { ...card.props('entry'), input_price: 7, output_price: 40 })
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text().includes('保存定价'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toContain('保存失败')
+    expect((wrapper.get('input[placeholder="请输入渠道名称"]').element as HTMLInputElement).value).toBe('渠道 A')
+    expect(wrapper.findComponent({ name: 'PricingEntryCard' }).props('entry')).toMatchObject({ input_price: 7, output_price: 40 })
+    await wrapper.findAll('button').find(button => button.text().includes('保存定价'))!.trigger('click')
+    await expect(result).resolves.toBe('saved')
+    expect(write.mock.calls[1]![0][0]).toMatchObject({ new_channel_name: '渠道 A', pricing: [{ input_price: 0.000007, output_price: 0.00004 }] })
+  })
+
+  it('does not reuse entered prices when the channel revision changes', async () => {
+    const initial = pricedPreview(false)
+    const changed = pricedPreview(false)
+    changed.targets[0]!.revision = 'v2'
+    post.mockResolvedValueOnce({ data: initial }).mockResolvedValueOnce({ data: changed })
+    const wrapper = setup()
+    const write = vi.fn().mockRejectedValueOnce({ reason: 'ACCOUNT_PRICING_CHANGED' })
+    const result = writeWithAccountPricing(draft, write).catch(error => error)
+    await flushPromises()
+    await wrapper.get('input[value="custom"]').setValue(true)
+    const card = wrapper.findComponent({ name: 'PricingEntryCard' })
+    card.vm.$emit('update', { ...card.props('entry'), input_price: 7, output_price: 40 })
+    await flushPromises()
+    await wrapper.findAll('button').find(button => button.text().includes('保存定价'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toContain('定价配置已发生变化')
+    expect(wrapper.findComponent({ name: 'PricingEntryCard' }).exists()).toBe(false)
+    await wrapper.findAll('button').find(button => button.text() === '取消')!.trigger('click')
+    await result
+  })
+
 })

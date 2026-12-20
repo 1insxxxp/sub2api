@@ -39,7 +39,7 @@ export interface AccountPricingChange {
   pricing: ChannelModelPricing[]
 }
 
-type PricingPrompt = (draft: AccountPricingDraft, preview: AccountPricingPreview) => Promise<AccountPricingChange[]>
+type PricingPrompt = (draft: AccountPricingDraft, preview: AccountPricingPreview, retryReason?: string) => Promise<AccountPricingChange[]>
 let prompt: PricingPrompt | undefined
 
 export function registerAccountPricingPrompt(handler: PricingPrompt): () => void {
@@ -72,17 +72,28 @@ export function writeWithAccountPricing<T>(draft: AccountPricingDraft, write: (c
   const run = async () => {
     const handler = prompt
     if (!handler || (!draft.model_mapping && !draft.group_ids)) return write()
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const preview = await previewAccountModelPricing(draft)
+    let retryReason: string | undefined
+    let previousChanges: AccountPricingChange[] | undefined
+    while (true) {
+      let preview = await previewAccountModelPricing(draft)
       if (preview.needs_account_group) throw new Error('请先选择账号分组，再为新增模型定价。账号草稿已保留。')
       if (prompt !== handler) throw new Error('页面已关闭，账号草稿未提交。')
-      const changes = preview.targets.length ? await handler(draft, preview) : undefined
+      if (retryReason && previousChanges) {
+        const unassigned = new Set(preview.targets.flatMap(target => target.unassigned_group_ids))
+        const assignments = previousChanges.flatMap(change => change.channel_id
+          ? change.group_ids.filter(id => unassigned.has(id)).map(group_id => ({ group_id, channel_id: change.channel_id }))
+          : [])
+        if (assignments.length) preview = await previewAccountModelPricing({ ...draft, assignments })
+      }
+      if (prompt !== handler) throw new Error('页面已关闭，账号草稿未提交。')
+      const changes = preview.targets.length ? await handler(draft, preview, retryReason) : undefined
       try { return await write(changes) } catch (error) {
         const reason = (error as { reason?: string }).reason
-        if (attempt === 2 || !['ACCOUNT_PRICING_CHANGED', 'ACCOUNT_MODEL_PRICING_REQUIRED'].includes(reason || '')) throw error
+        if (!['ACCOUNT_PRICING_CHANGED', 'ACCOUNT_MODEL_PRICING_REQUIRED'].includes(reason || '') || !changes?.length) throw error
+        retryReason = reason
+        previousChanges = changes
       }
     }
-    throw new Error('定价配置发生变化，请重新保存。账号草稿已保留。')
   }
   const result = queue.then(run, run)
   queue = result.catch(() => undefined)
