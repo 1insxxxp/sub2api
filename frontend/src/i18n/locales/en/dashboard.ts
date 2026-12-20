@@ -1,6 +1,13 @@
 export default {
   dashboard: {
     title: 'Dashboard',
+    unavailable: 'Data is temporarily unavailable',
+    trendDetails: 'Trend details',
+    cacheWrite: 'Cache write',
+    cacheRead: 'Cache read',
+    hitRate: 'Cache hit rate',
+    date: 'Date',
+    otherModels: 'Other models',
     welcomeMessage: "Welcome back! Here's an overview of your account.",
     balance: 'Balance',
     apiKeys: 'API Keys',

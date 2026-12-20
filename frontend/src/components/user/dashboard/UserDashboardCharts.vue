@@ -1,104 +1,122 @@
 <template>
-  <div class="dashboard-charts space-y-4">
-    <!-- Date Range Filter -->
-    <div class="workspace-toolbar">
-      <div class="workspace-toolbar-row">
-        <div class="dashboard-date-control flex min-w-0 items-center gap-2">
-          <span class="sr-only">{{ t('dashboard.timeRange') }}</span>
-          <DateRangePicker :start-date="startDate" :end-date="endDate" @update:startDate="$emit('update:startDate', $event)" @update:endDate="$emit('update:endDate', $event)" @change="$emit('dateRangeChange', $event)" />
-        </div>
-        <button @click="$emit('refresh')" :disabled="loading" class="btn btn-secondary workspace-icon-button" :title="t('common.refresh')" :aria-label="t('common.refresh')">
-          <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />
-        </button>
-        <div class="dashboard-granularity ml-auto flex items-center gap-2">
-          <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('dashboard.granularity') }}:</span>
-          <div class="w-28">
-            <Select :model-value="granularity" :options="[{value:'day', label:t('dashboard.day')}, {value:'hour', label:t('dashboard.hour')}]" @update:model-value="$emit('update:granularity', $event)" @change="$emit('granularityChange')" />
-          </div>
-        </div>
-      </div>
+  <section class="dashboard-charts">
+    <div class="chart-controls">
+      <DateRangePicker :start-date="startDate" :end-date="endDate" @update:startDate="emit('update:startDate', $event)"
+        @update:endDate="emit('update:endDate', $event)" @change="emit('dateRangeChange', $event)" />
+      <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="emit('refresh')" />
+      <PSegmentedControl :model-value="granularity" :label="t('dashboard.granularity')"
+        :options="[{ value: 'day', label: t('dashboard.day') }, { value: 'hour', label: t('dashboard.hour') }]"
+        @update:model-value="changeGranularity" />
     </div>
-
-    <!-- Charts Grid -->
-    <div class="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
-      <!-- Model Distribution Chart -->
-      <div class="workspace-chart relative overflow-hidden">
-        <div v-if="loading" class="absolute inset-0 z-10 flex items-center justify-center bg-white/50 backdrop-blur-sm dark:bg-dark-800/50">
-          <LoadingSpinner size="md" />
-        </div>
-        <h3 class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{{ t('dashboard.modelDistribution') }}</h3>
-        <div class="dashboard-model-content flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-          <div class="h-40 w-40 shrink-0">
-            <Doughnut v-if="modelData" :data="modelData" :options="doughnutOptions" />
-            <div v-else class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400">{{ t('dashboard.noDataAvailable') }}</div>
-          </div>
-          <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
-            <table class="w-full text-xs">
-              <thead>
-                <tr class="text-gray-500 dark:text-gray-400">
-                  <th class="pb-2 text-left">{{ t('dashboard.model') }}</th>
-                  <th class="pb-2 text-right">{{ t('dashboard.requests') }}</th>
-                  <th class="pb-2 text-right">{{ t('dashboard.tokens') }}</th>
-                  <th class="pb-2 text-right">{{ t('dashboard.actual') }}</th>
-                  <th class="pb-2 text-right">{{ t('dashboard.standard') }}</th>
-                </tr>
-              </thead>
+    <PErrorState v-if="error" :title="t('dashboard.unavailable')" :message="t('common.tryAgain')"
+      retryable :retry-label="t('common.retry')" @retry="emit('retry')" />
+    <div v-else class="chart-grid">
+      <TokenUsageTrend :trend-data="trend" :loading="loading" detailed />
+      <PChartFrame :title="t('dashboard.modelDistribution')" :loading="loading">
+        <template #chart>
+          <PSkeleton v-if="loading && !models.length" :lines="5" animated />
+          <PEmptyState v-else-if="!models.length" compact :title="t('dashboard.noDataAvailable')" />
+          <template v-else>
+            <div v-if="segments.length" class="model-breakdown">
+              <div class="model-chart" aria-hidden="true"><Doughnut :data="modelData" :options="doughnutOptions" /></div>
+              <ul>
+                <li v-for="(slice, index) in segments" :key="index">
+                  <i :style="{ backgroundColor: colors[index] }" /><span :title="slice.name">{{ slice.name }}</span>
+                  <strong>{{ formatTokens(slice.value) }}</strong>
+                </li>
+              </ul>
+            </div>
+            <PTable class="model-table" :caption="t('dashboard.modelDistribution')">
+              <thead><tr>
+                <th scope="col">{{ t('dashboard.model') }}</th>
+                <th v-for="column in ['requests', 'tokens', 'actual', 'standard']" :key="column" scope="col" data-align="end">{{ t(`dashboard.${column}`) }}</th>
+              </tr></thead>
               <tbody>
-                <tr v-for="model in models" :key="model.model" class="border-t border-gray-100 dark:border-dark-700">
-                  <td class="max-w-[100px] truncate py-1.5 font-medium text-gray-900 dark:text-white" :title="model.model">{{ model.model }}</td>
-                  <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">{{ formatNumber(model.requests) }}</td>
-                  <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">{{ formatTokens(model.total_tokens) }}</td>
-                  <td class="py-1.5 text-right text-green-600 dark:text-green-400">${{ formatCost(model.actual_cost) }}</td>
-                  <td class="py-1.5 text-right text-gray-400 dark:text-gray-500">${{ formatCost(model.cost) }}</td>
+                <tr v-for="model in models" :key="model.model">
+                  <th scope="row">{{ model.model }}</th>
+                  <td data-align="end">{{ formatNumber(model.requests) }}</td>
+                  <td data-align="end" :title="formatNumber(model.total_tokens)">{{ formatTokens(model.total_tokens) }}</td>
+                  <td data-align="end">${{ formatCost(model.actual_cost) }}</td>
+                  <td data-align="end">${{ formatCost(model.cost) }}</td>
                 </tr>
               </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- Token Usage Trend Chart -->
-      <TokenUsageTrend class="workspace-chart" :trend-data="trend" :loading="loading" />
+            </PTable>
+          </template>
+        </template>
+      </PChartFrame>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import Icon from '@/components/icons/Icon.vue'
-import DateRangePicker from '@/components/common/DateRangePicker.vue'
-import Select from '@/components/common/Select.vue'
 import { Doughnut } from 'vue-chartjs'
+import { Chart as ChartJS, ArcElement, Tooltip, type ChartOptions } from 'chart.js'
+import { PChartFrame, PEmptyState, PErrorState, PIconButton, PSegmentedControl, PSkeleton, PTable } from '@/components/passion'
+import { usePassionColors } from '@/composables/usePassionAppearance'
+import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import type { TrendDataPoint, ModelStat } from '@/types'
 import { formatCostFixed as formatCost, formatNumberLocaleString as formatNumber, formatTokensK as formatTokens } from '@/utils/format'
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Title, Tooltip, Legend, Filler } from 'chart.js'
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ArcElement, Title, Tooltip, Legend, Filler)
 
-const props = defineProps<{ loading: boolean, startDate: string, endDate: string, granularity: string, trend: TrendDataPoint[], models: ModelStat[] }>()
-defineEmits(['update:startDate', 'update:endDate', 'update:granularity', 'dateRangeChange', 'granularityChange', 'refresh'])
+ChartJS.register(ArcElement, Tooltip)
+const props = defineProps<{
+  loading: boolean; error?: boolean; startDate: string; endDate: string
+  granularity: 'day' | 'hour'; trend: TrendDataPoint[]; models: ModelStat[]
+}>()
+const emit = defineEmits(['update:startDate', 'update:endDate', 'update:granularity', 'dateRangeChange', 'granularityChange', 'refresh', 'retry'])
 const { t } = useI18n()
-
-const modelData = computed(() => !props.models?.length ? null : {
-  labels: props.models.map((m: ModelStat) => m.model),
-  datasets: [{
-    data: props.models.map((m: ModelStat) => m.total_tokens),
-    backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16']
-  }]
+const theme = usePassionColors()
+const colors = computed(() => {
+  const c = theme.value
+  return [c.chart1, c.chart5, c.chart3, c.chart4, c.chart2, c.chart6]
 })
 
-const doughnutOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { display: false },
-    tooltip: {
-      callbacks: {
-        label: (context: any) => `${context.label}: ${formatTokens(context.parsed)} tokens`
-      }
-    }
-  }
+function changeGranularity(value: string) {
+  emit('update:granularity', value)
+  emit('granularityChange')
+}
+
+// Keep the table exhaustive and in API order, even when the legend groups the long tail.
+const segments = computed(() => {
+  const ordered = props.models.filter(row => row.total_tokens > 0)
+    .map(row => ({ name: row.model, value: row.total_tokens })).sort((a, b) => b.value - a.value)
+  if (ordered.length <= colors.value.length) return ordered
+  return [...ordered.slice(0, 5), { name: t('dashboard.otherModels'), value: ordered.slice(5).reduce((sum, row) => sum + row.value, 0) }]
+})
+const modelData = computed(() => ({
+  labels: segments.value.map(row => row.name),
+  datasets: [{ data: segments.value.map(row => row.value), backgroundColor: colors.value, borderColor: theme.value.surface }],
+}))
+const doughnutOptions: ChartOptions<'doughnut'> = {
+  responsive: true, maintainAspectRatio: false, animation: false, cutout: '72%',
+  plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => `${context.label}: ${formatNumber(context.parsed)} tokens` } } },
 }
 </script>
+
+<style scoped>
+.dashboard-charts { container: charts / inline-size; min-width: 0; }
+.chart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--p-space-8); margin-bottom: var(--p-space-20); }
+.chart-controls > :first-child { min-width: 0; max-width: 100%; }
+.chart-controls :deep(.date-picker-trigger) { background: var(--p-color-surface); border: 1px solid var(--p-color-border-control); border-radius: var(--p-radius-control); color: var(--p-color-text); min-height: var(--p-target); box-shadow: none; }
+.chart-controls .p-segment { margin-inline-start: auto; }
+.chart-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--p-space-32); }
+.chart-grid > * { min-width: 0; }
+.model-breakdown { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: var(--p-space-20); margin-bottom: var(--p-space-16); }
+.model-chart { position: relative; height: 124px; }
+li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--p-space-8); min-height: 24px; font: var(--p-type-label); }
+li i { width: var(--p-space-8); height: var(--p-space-8); border-radius: var(--p-radius-small); }
+li span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.model-table { max-height: 196px; font: var(--p-type-caption); }
+.model-table :is(th, td) { padding-inline: var(--p-space-8); height: var(--p-size-table-row-compact); white-space: nowrap; }
+.model-table thead th { position: sticky; top: 0; }
+.model-table tbody th { min-width: 100px; max-width: 240px; overflow-wrap: anywhere; white-space: normal; background: transparent; color: var(--p-color-text); }
+@container charts (max-width: 960px) { .chart-grid { grid-template-columns: minmax(0, 1fr); } }
+@container charts (max-width: 479px) {
+  .chart-controls > :first-child { flex: 1 1 calc(100% - 56px); }
+  .chart-controls :deep(.date-picker-trigger), .chart-controls .p-segment { width: 100%; }
+  .model-breakdown { grid-template-columns: 88px minmax(0, 1fr); gap: var(--p-space-12); }
+  .model-chart { height: 88px; }
+}
+</style>

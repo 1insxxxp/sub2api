@@ -1,59 +1,45 @@
 <template>
   <section class="dashboard-recent">
-    <div class="workspace-section-heading">
-      <h2>{{ t('dashboard.recentUsage') }}</h2>
-      <span>{{ t('dashboard.last7Days') }}</span>
-    </div>
-    <div>
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <LoadingSpinner size="lg" />
-      </div>
-      <div v-else-if="data.length === 0" class="py-8">
-        <EmptyState :title="t('dashboard.noUsageRecords')" :description="t('dashboard.startUsingApi')" />
-      </div>
-      <div v-else>
-        <div v-for="log in data" :key="log.id" class="dashboard-recent-row">
-          <div class="flex min-w-0 items-center gap-3">
-            <div class="dashboard-recent-icon">
-              <PlatformIcon :platform="log.group?.platform" size="sm" :class="platformIconClass(log.group?.platform || '')" />
-            </div>
-            <div class="min-w-0">
-              <p class="truncate text-sm font-medium text-gray-900 dark:text-white" :title="log.model">{{ log.model }}</p>
-              <p class="text-xs text-gray-500 dark:text-dark-400">{{ formatDateTime(log.created_at) }}</p>
-            </div>
-          </div>
-          <div class="dashboard-recent-cost shrink-0 text-right tabular-nums">
-            <p class="text-sm font-semibold">
-              <span class="text-green-600 dark:text-green-400" :title="t('dashboard.actual')">${{ formatCost(log.actual_cost) }}</span>
-              <span class="font-normal text-gray-400 dark:text-gray-500" :title="t('dashboard.standard')"> / ${{ formatCost(log.total_cost) }}</span>
-            </p>
-            <p class="text-xs text-gray-500 dark:text-dark-400">{{ (log.input_tokens + log.output_tokens).toLocaleString() }} tokens</p>
-          </div>
+    <header><h2>{{ t('dashboard.recentUsage') }}</h2><span>{{ t('dashboard.last7Days') }}</span>
+      <RouterLink to="/usage">{{ t('dashboard.viewAllUsage') }} <PIcon name="arrowRight" size="small" /></RouterLink>
+    </header>
+    <PSkeleton v-if="loading" :lines="5" animated />
+    <PErrorState v-else-if="error" :title="t('dashboard.unavailable')" :message="t('common.tryAgain')"
+      retryable :retry-label="t('common.retry')" @retry="$emit('retry')" />
+    <PEmptyState v-else-if="!data.length" illustration="empty" :title="t('dashboard.noUsageRecords')" />
+    <ul v-else>
+      <li v-for="log in data" :key="log.id" class="dashboard-recent-row">
+        <PlatformIcon :platform="log.group?.platform" size="sm" :class="platformIconClass(log.group?.platform || '')" />
+        <div><p>{{ log.model }}</p><time :datetime="log.created_at">{{ formatDateTime(log.created_at) }}</time></div>
+        <div class="dashboard-recent-cost">
+          <strong :title="t('dashboard.actual')">${{ log.actual_cost.toFixed(4) }}</strong>
+          <span :title="t('dashboard.standard')"> / ${{ log.total_cost.toFixed(4) }}</span>
+          <p>{{ (log.input_tokens + log.output_tokens).toLocaleString() }} tokens</p>
         </div>
-
-        <router-link to="/usage" class="flex items-center justify-center gap-2 py-3 text-sm font-medium text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300">
-          {{ t('dashboard.viewAllUsage') }}
-          <Icon name="arrowRight" size="sm" />
-        </router-link>
-      </div>
-    </div>
+      </li>
+    </ul>
   </section>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PEmptyState, PErrorState, PIcon, PSkeleton } from '@/components/passion'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformIconClass } from '@/utils/platformColors'
 import { formatDateTime } from '@/utils/format'
 import type { UsageLog } from '@/types'
 
-defineProps<{
-  data: UsageLog[]
-  loading: boolean
-}>()
+defineProps<{ data: UsageLog[]; loading: boolean; error?: boolean }>()
+defineEmits<{ retry: [] }>()
 const { t } = useI18n()
-const formatCost = (c: number) => c.toFixed(4)
 </script>
+
+<style scoped>
+header, a { display: flex; align-items: center; gap: var(--p-space-8); }
+a { color: var(--p-color-brand); margin-inline-start: auto; min-height: var(--p-size-touch-target); }
+.dashboard-recent-row { display: grid; grid-template-columns: auto minmax(0, 1fr) fit-content(48%); align-items: center; gap: var(--p-space-12); padding-block: var(--p-space-12); border-bottom: 1px solid var(--p-color-border-subtle); }
+header span, time, .dashboard-recent-cost { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.dashboard-recent-cost { text-align: end; font-variant-numeric: tabular-nums; }
+strong { color: var(--p-color-text); font-size: 0.875rem; }
+@media (max-width: 479px) { header { flex-wrap: wrap; } .dashboard-recent-cost span { display: block; } }
+</style>

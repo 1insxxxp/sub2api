@@ -1,32 +1,14 @@
 <template>
-  <section class="workspace-surface activity-heatmap" data-testid="activity-heatmap">
+  <section class="activity-heatmap" data-testid="activity-heatmap" :aria-busy="loading" @keydown.esc="activeDate = null">
     <div class="activity-heatmap-header">
-      <div class="activity-heatmap-metrics" role="group" :aria-label="t('dashboard.activityHeatmap.metricLabel')">
-        <button
-          v-for="option in metricOptions"
-          :key="option.value"
-          type="button"
-          class="activity-heatmap-metric"
-          :class="{ 'activity-heatmap-metric-active': metric === option.value }"
-          :aria-pressed="metric === option.value"
-          @click="metric = option.value"
-        >
-          {{ t(option.label) }}
-        </button>
-      </div>
+      <h2>{{ t('dashboard.activityHeatmap.title') }}</h2>
+      <PSegmentedControl v-model="metric" :label="t('dashboard.activityHeatmap.metricLabel')" :options="metricOptions" />
     </div>
-
-    <div v-if="loading" class="activity-heatmap-state" aria-live="polite">
-      <LoadingSpinner size="sm" />
-      <span>{{ t('common.loading') }}</span>
-    </div>
-    <div v-else-if="error" class="activity-heatmap-state activity-heatmap-error" role="alert">
-      <span>{{ t('dashboard.activityHeatmap.failedToLoad') }}</span>
-      <button type="button" class="activity-heatmap-retry" @click="$emit('retry')">
-        {{ t('common.retry') }}
-      </button>
-    </div>
-    <div v-else class="activity-heatmap-scroll">
+    <PSkeleton v-if="loading && !days.length" :lines="4" animated />
+    <PErrorState v-else-if="error" :title="t('dashboard.activityHeatmap.failedToLoad')" :message="t('common.tryAgain')"
+      retryable :retry-label="t('common.retry')" @retry="$emit('retry')" />
+    <template v-else>
+    <div ref="scroller" class="activity-heatmap-scroll">
       <div class="activity-heatmap-track">
         <div class="activity-heatmap-canvas" :style="{ '--activity-week-count': weekCount }">
           <div class="activity-heatmap-months" aria-hidden="true">
@@ -47,7 +29,7 @@
             </div>
             <div class="activity-heatmap-grid" :style="{ gridTemplateColumns: `repeat(${weekCount}, var(--activity-cell-size))` }">
               <div
-                v-for="cell in cells"
+                v-for="(cell, index) in cells"
                 :key="cell.date"
                 class="activity-heatmap-cell-wrap"
                 :style="{ gridColumn: cell.weekIndex + 1, gridRow: cell.weekday + 1 }"
@@ -60,9 +42,12 @@
                   class="activity-heatmap-cell"
                   :class="`activity-heatmap-level-${cellLevel(cell)}`"
                   :aria-label="cellLabel(cell)"
+                  :tabindex="cell.date === focusDate ? 0 : -1"
+                  :data-date="cell.date"
+                  @keydown="navigate($event, index)"
                   @mouseenter="activeDate = cell.date"
-                  @focus="activeDate = cell.date"
-                  @click="activeDate = cell.date"
+                  @focus="selectDay(cell.date)"
+                  @click="selectDay(cell.date)"
                 />
                 <div
                   v-if="activeDate === cell.date"
@@ -99,15 +84,29 @@
         </div>
       </div>
     </div>
+    <div v-if="selected" class="activity-daily">
+      <input type="date" :aria-label="t('dashboard.date')" :min="startDate" :max="endDate" :value="selected.date"
+        @change="goToDate(($event.target as HTMLInputElement).value)" />
+      <dl aria-live="polite">
+        <div v-for="field in dailyFields" :key="field.key">
+          <dt>{{ t(`dashboard.activityHeatmap.${field.key}`) }}</dt><dd>{{ field.value }}</dd>
+        </div>
+      </dl>
+      <router-link v-if="hasRetainedRecords(selected.date)" class="activity-heatmap-link"
+        :to="{ path: '/usage', query: { start_date: selected.date, end_date: selected.date } }">
+        {{ t('dashboard.activityHeatmap.viewDay') }}
+      </router-link>
+    </div>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { PErrorState, PSegmentedControl, PSkeleton } from '@/components/passion'
 import { formatCostFixed, formatNumberLocaleString, formatTokenCount } from '@/utils/format'
-import { buildActivityHeatmapCells, getActivityHeatmapLevel, type ActivityHeatmapCell, type ActivityHeatmapDay } from './activityHeatmap'
+import { buildActivityHeatmapCells, type ActivityHeatmapCell, type ActivityHeatmapDay } from './activityHeatmap'
 
 type ActivityMetric = 'requests' | 'tokens' | 'cost'
 
@@ -135,14 +134,48 @@ function closeOnLeave(event: MouseEvent | FocusEvent, date: string) {
   activeDate.value = null
 }
 
-const metricOptions: Array<{ value: ActivityMetric; label: string }> = [
-  { value: 'requests', label: 'dashboard.activityHeatmap.metricRequests' },
-  { value: 'tokens', label: 'dashboard.activityHeatmap.metricTokens' },
-  { value: 'cost', label: 'dashboard.activityHeatmap.metricCost' },
-]
+const metricOptions = computed(() => [
+  { value: 'requests', label: t('dashboard.activityHeatmap.metricRequests') },
+  { value: 'tokens', label: t('dashboard.activityHeatmap.metricTokens') },
+  { value: 'cost', label: t('dashboard.activityHeatmap.metricCost') },
+] as const)
 
 const cells = computed(() => buildActivityHeatmapCells(props.startDate, props.endDate, props.days))
 const weekCount = computed(() => Math.max(1, ...cells.value.map((cell) => cell.weekIndex + 1)))
+const scroller = ref<HTMLElement>()
+const focusDate = ref(props.endDate)
+const selected = computed(() => cells.value.find(cell => cell.date === focusDate.value))
+watch([() => props.startDate, () => props.endDate], () => {
+  focusDate.value = props.endDate
+  activeDate.value = null
+  if (scroller.value) scroller.value.scrollLeft = scroller.value.scrollWidth
+}, { flush: 'post' })
+watch(scroller, element => {
+  if (element) element.scrollLeft = element.scrollWidth
+}, { flush: 'post' })
+
+function selectDay(date: string) {
+  focusDate.value = date
+  activeDate.value = date
+}
+
+function goToDate(date: string) {
+  const target = cells.value.find(cell => cell.date === date)
+  if (!target) return
+  focusDate.value = target.date
+  scroller.value?.querySelector(`[data-date="${target.date}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+}
+
+function navigate(event: KeyboardEvent, index: number) {
+  const positions: Record<string, number> = {
+    ArrowLeft: index - 7, ArrowRight: index + 7, ArrowUp: index - 1, ArrowDown: index + 1,
+    Home: 0, End: cells.value.length - 1,
+  }
+  if (!Object.prototype.hasOwnProperty.call(positions, event.key)) return
+  event.preventDefault()
+  const cell = cells.value[positions[event.key]]
+  if (cell) scroller.value?.querySelector<HTMLButtonElement>(`[data-date="${cell.date}"]`)?.focus()
+}
 
 const valueForMetric = (cell: ActivityHeatmapDay) => {
   if (metric.value === 'tokens') return cell.total_tokens
@@ -150,11 +183,16 @@ const valueForMetric = (cell: ActivityHeatmapDay) => {
   return cell.success_requests
 }
 
-const nonZeroValues = computed(() => cells.value.map(valueForMetric).filter((value) => value > 0))
-const cellLevel = (cell: ActivityHeatmapDay) => getActivityHeatmapLevel(valueForMetric(cell), nonZeroValues.value)
+const levels = computed(() => {
+  const values = cells.value.map(valueForMetric).filter(value => value > 0).sort((a, b) => a - b)
+  const result = new Map<number, number>()
+  values.forEach((value, i) => result.set(value, Math.ceil(4 * (i + 1) / values.length)))
+  return result
+})
+const cellLevel = (cell: ActivityHeatmapDay) => levels.value.get(valueForMetric(cell)) ?? 0
 
 const popoverPlacement = (cell: ActivityHeatmapCell) => {
-  const edgeColumnCount = Math.min(3, Math.max(1, Math.floor(weekCount.value / 2)))
+  const edgeColumnCount = Math.min(8, Math.max(1, Math.floor(weekCount.value / 2)))
   const horizontal = cell.weekIndex < edgeColumnCount
     ? 'start'
     : cell.weekIndex >= weekCount.value - edgeColumnCount
@@ -195,39 +233,47 @@ const weekdayLabels = computed(() => [
 const formatNumber = (value: number) => formatNumberLocaleString(value)
 const formatTokens = (value: number) => formatTokenCount(value)
 const formatCost = (value: number) => formatCostFixed(value)
-const cellLabel = (cell: ActivityHeatmapDay) => `${cell.date}: ${formatNumber(cell.success_requests)} ${t('dashboard.activityHeatmap.successRequests')}`
+const cellLabel = (cell: ActivityHeatmapDay) => `${cell.date}: ${metricOptions.value.find(option => option.value === metric.value)?.label} ${metric.value === 'cost' ? '$' + formatCost(cell.billed_cost) : formatNumber(valueForMetric(cell))}`
+const dailyFields = computed(() => {
+  const day = selected.value
+  if (!day) return []
+  return [
+    { key: 'successRequests', value: formatNumber(day.success_requests) },
+    { key: 'failedRequests', value: formatNumber(day.failed_requests) },
+    { key: 'inputTokens', value: formatNumber(day.input_tokens) },
+    { key: 'outputTokens', value: formatNumber(day.output_tokens) },
+    { key: 'totalTokens', value: formatNumber(day.total_tokens) },
+    { key: 'billedCost', value: '$' + formatCost(day.billed_cost) },
+    { key: 'models', value: formatNumber(day.model_count) },
+  ]
+})
 </script>
 
 <style scoped>
-.activity-heatmap { --activity-cell-size: 0.78rem; --activity-cell-gap: 0.22rem; --activity-primary: #2563eb; --activity-primary-soft: rgb(37 99 235 / 12%); padding: 1rem; }
-.dark .activity-heatmap { --activity-primary: #60a5fa; --activity-primary-soft: rgb(96 165 250 / 15%); }
+.activity-heatmap { --activity-cell-size: 12px; --activity-cell-gap: 4px; --activity-primary: var(--p-color-brand); --activity-primary-soft: var(--p-color-brand-soft); min-width: 0; }
+.activity-heatmap h2 { font: var(--p-type-section); }
 .activity-heatmap-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-.activity-heatmap-metrics { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; }
-.activity-heatmap-metric { border: 1px solid var(--workspace-rule); border-radius: 6px; background: var(--workspace-surface); padding: 0.35rem 0.55rem; color: var(--workspace-muted); font-size: 0.6875rem; transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease; }
-.activity-heatmap-metric:hover, .activity-heatmap-metric-active { border-color: var(--activity-primary); background: var(--activity-primary-soft); color: var(--activity-primary); }
-.activity-heatmap-state { display: flex; min-height: 8rem; align-items: center; justify-content: center; gap: 0.5rem; color: var(--workspace-muted); font-size: 0.75rem; }
-.activity-heatmap-error { flex-direction: column; }
-.activity-heatmap-retry, .activity-heatmap-link { color: var(--activity-primary); font-size: 0.75rem; font-weight: 600; }
-.activity-heatmap-scroll { overflow: visible; padding: 0.75rem 0 0.25rem; }
+.activity-heatmap-link { color: var(--activity-primary); font: var(--p-type-label); }
+.activity-heatmap-scroll { overflow: visible; padding: var(--p-space-16) 0 var(--p-space-4); }
 .activity-heatmap-track { width: max-content; margin: 0 auto; }
 .activity-heatmap-canvas { width: max-content; min-width: calc(3rem + var(--activity-week-count) * (var(--activity-cell-size) + var(--activity-cell-gap))); }
 .activity-heatmap-months, .activity-heatmap-grid { display: grid; column-gap: var(--activity-cell-gap); }
 .activity-heatmap-months { margin-left: 2rem; grid-template-columns: repeat(var(--activity-week-count), var(--activity-cell-size)); min-height: 1.25rem; }
-.activity-heatmap-month { overflow: hidden; color: var(--workspace-muted); font-size: 0.6875rem; white-space: nowrap; }
+.activity-heatmap-month { overflow: hidden; color: var(--p-color-text-secondary); font: var(--p-type-caption); white-space: nowrap; }
 .activity-heatmap-body { display: flex; gap: 0.45rem; }
-.activity-heatmap-weekdays { display: grid; grid-template-rows: repeat(7, var(--activity-cell-size)); row-gap: var(--activity-cell-gap); width: 1.55rem; color: var(--workspace-muted); font-size: 0.625rem; line-height: var(--activity-cell-size); text-align: right; }
+.activity-heatmap-weekdays { display: grid; grid-template-rows: repeat(7, var(--activity-cell-size)); row-gap: var(--activity-cell-gap); width: 1.55rem; color: var(--p-color-text-secondary); font-size: 0.625rem; line-height: var(--activity-cell-size); text-align: right; }
 .activity-heatmap-weekday-hidden { visibility: hidden; }
 .activity-heatmap-grid { grid-template-rows: repeat(7, var(--activity-cell-size)); grid-auto-flow: column; row-gap: var(--activity-cell-gap); position: relative; }
 .activity-heatmap-cell-wrap { position: relative; width: var(--activity-cell-size); height: var(--activity-cell-size); }
-.activity-heatmap-cell, .activity-heatmap-legend-cell { display: block; width: var(--activity-cell-size); height: var(--activity-cell-size); border: 1px solid transparent; border-radius: 3px; background: var(--workspace-hover); }
+.activity-heatmap-cell, .activity-heatmap-legend-cell { display: block; width: var(--activity-cell-size); height: var(--activity-cell-size); border: 1px solid transparent; border-radius: var(--p-radius-small); background: var(--p-color-surface-muted); }
 .activity-heatmap-cell { cursor: pointer; }
-.activity-heatmap-cell:hover, .activity-heatmap-cell:focus-visible { border-color: var(--workspace-ink); outline: none; }
-.activity-heatmap-level-0 { background: color-mix(in srgb, var(--workspace-hover) 84%, var(--activity-primary)); }
+.activity-heatmap-cell:hover, .activity-heatmap-cell:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 1px; }
+.activity-heatmap-level-0 { background: var(--p-color-surface-muted); border-color: var(--p-color-border-subtle); }
 .activity-heatmap-level-1 { background: color-mix(in srgb, var(--activity-primary-soft) 55%, var(--activity-primary)); }
 .activity-heatmap-level-2 { background: color-mix(in srgb, var(--activity-primary-soft) 25%, var(--activity-primary)); }
-.activity-heatmap-level-3 { background: color-mix(in srgb, var(--activity-primary) 72%, #0f3b78); }
-.activity-heatmap-level-4 { background: color-mix(in srgb, var(--activity-primary) 58%, #062957); }
-.activity-heatmap-popover { position: absolute; z-index: 20; top: calc(100% + 0.45rem); left: 50%; width: 12rem; transform: translateX(-50%); border: 1px solid var(--workspace-rule); border-radius: 7px; background: var(--workspace-surface); padding: 0.75rem; box-shadow: var(--workspace-shadow); color: var(--workspace-ink); }
+.activity-heatmap-level-3 { background: var(--activity-primary); }
+.activity-heatmap-level-4 { background: var(--p-color-brand-hover); }
+.activity-heatmap-popover { position: absolute; z-index: var(--p-layer-popover); top: calc(100% + 0.45rem); left: 50%; width: 12rem; transform: translateX(-50%); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface-raised); padding: var(--p-space-12); box-shadow: var(--p-color-shadow-popover); color: var(--p-color-text); }
 .activity-heatmap-popover-above-start { top: auto; right: auto; bottom: calc(100% + 0.45rem); left: 0; transform: none; }
 .activity-heatmap-popover-above-center { top: auto; right: auto; bottom: calc(100% + 0.45rem); left: 50%; transform: translateX(-50%); }
 .activity-heatmap-popover-above-end { top: auto; right: 0; bottom: calc(100% + 0.45rem); left: auto; transform: none; }
@@ -241,17 +287,21 @@ const cellLabel = (cell: ActivityHeatmapDay) => `${cell.date}: ${formatNumber(ce
 .activity-heatmap-popover-date { margin-bottom: 0.45rem; font-size: 0.75rem; font-weight: 600; }
 .activity-heatmap-popover dl { display: grid; gap: 0.25rem; margin: 0 0 0.55rem; font-size: 0.6875rem; }
 .activity-heatmap-popover dl div { display: flex; justify-content: space-between; gap: 0.5rem; }
-.activity-heatmap-popover dt { color: var(--workspace-muted); }
+.activity-heatmap-popover dt { color: var(--p-color-text-secondary); }
 .activity-heatmap-popover dd { margin: 0; font-variant-numeric: tabular-nums; }
-.activity-heatmap-link { display: inline-block; border-top: 1px solid var(--workspace-divider); padding-top: 0.45rem; }
-.activity-heatmap-legend { display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; padding-top: 0.5rem; color: var(--workspace-muted); font-size: 0.625rem; }
-@media (max-width: 639px) {
-  .activity-heatmap { padding: 0.875rem; }
+.activity-heatmap-link { display: inline-flex; align-items: center; min-height: var(--p-size-touch-target); }
+.activity-heatmap-legend { display: flex; align-items: center; justify-content: flex-end; gap: var(--p-space-4); padding-top: var(--p-space-8); color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.activity-daily { display: none; }
+@media (max-width: 1279px) {
   .activity-heatmap-header { flex-direction: column; }
-  .activity-heatmap-metrics { width: 100%; }
-  .activity-heatmap-metric { flex: 1; }
+  .activity-heatmap-header .p-segment { width: 100%; }
   .activity-heatmap-track { margin: 0; }
   .activity-heatmap-scroll { overflow-x: auto; overflow-y: hidden; }
+  .activity-heatmap-popover { display: none; }
+  .activity-daily { display: grid; gap: var(--p-space-12); margin-top: var(--p-space-16); }
+  .activity-daily input { color-scheme: normal; min-height: var(--p-size-touch-target); padding-inline: var(--p-space-12); border: 1px solid var(--p-color-border-control); border-radius: var(--p-radius-control); background: var(--p-color-surface); color: var(--p-color-text); font: var(--p-type-body-large); width: 100%; min-width: 0; }
+  .activity-daily dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-8) var(--p-space-20); font: var(--p-type-label); }
+  .activity-daily dt { color: var(--p-color-text-secondary); }
+  .activity-daily dd { font-variant-numeric: tabular-nums; }
 }
-@media (prefers-reduced-motion: reduce) { .activity-heatmap-metric { transition: none; } }
 </style>
