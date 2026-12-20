@@ -642,6 +642,17 @@ func (r *usageLogRepository) GetModelStatsWithUsageFiltersBySource(ctx context.C
 }
 
 func (r *usageLogRepository) getModelStatsWithFiltersBySource(ctx context.Context, startTime, endTime time.Time, userID, apiKeyID, accountID, groupID int64, model string, requestType *int16, stream *bool, billingType *int8, source string, billingMode string, upstreamModelMismatch *bool, nativeCompactionV2 *bool) (results []ModelStat, err error) {
+	filters := UsageLogFilters{UserID: userID, APIKeyID: apiKeyID, AccountID: accountID, GroupID: groupID, Model: model, RequestType: requestType, Stream: stream, BillingType: billingType, BillingMode: billingMode, UpstreamModelMismatch: upstreamModelMismatch, NativeCompactionV2: nativeCompactionV2}
+	if r.useDashboardRollups && endTime.Sub(startTime) >= 48*time.Hour && modelRollupSupported(filters) {
+		if r.dashboardReadSnapshot == nil {
+			return withDashboardUsageReadSnapshot(ctx, r, func(reader *usageLogRepository) ([]ModelStat, error) {
+				return reader.getModelStatsWithFiltersBySource(ctx, startTime, endTime, userID, apiKeyID, accountID, groupID, model, requestType, stream, billingType, source, billingMode, upstreamModelMismatch, nativeCompactionV2)
+			})
+		}
+		if values, handled, readErr := r.readModelRollup(ctx, startTime, endTime, filters, source); handled {
+			return values, readErr
+		}
+	}
 	actualCostExpr := "COALESCE(SUM(actual_cost), 0) as actual_cost"
 	netActualCostExpr := fmt.Sprintf("COALESCE(SUM(%s), 0) as net_actual_cost", usageLogNetActualCostExpr)
 	// Account filtering does not change customer charges: account cost has
@@ -697,7 +708,7 @@ func (r *usageLogRepository) getModelStatsWithFiltersBySource(ctx context.Contex
 	if upstreamModelMismatch != nil {
 		query += " AND " + upstreamModelMismatchCondition("upstream_model_mismatch", *upstreamModelMismatch)
 	}
-	query += fmt.Sprintf(" GROUP BY %s ORDER BY total_tokens DESC", modelExpr)
+	query += fmt.Sprintf(" GROUP BY %s ORDER BY total_tokens DESC, model ASC", modelExpr)
 
 	rows, err := r.sql.QueryContext(ctx, query, args...)
 	if err != nil {
