@@ -38,6 +38,23 @@ vi.mock('@/stores', () => ({
 }))
 
 describe('PendingOAuthCreateAccountForm', () => {
+  it('labels every field and preserves the code helper for third-party registrations', async () => {
+    getPublicSettings.mockResolvedValueOnce({ invitation_code_enabled: true })
+    const wrapper = mount(PendingOAuthCreateAccountForm, {
+      props: { testIdPrefix: 'oidc', initialEmail: 'user@example.com', isSubmitting: false },
+    })
+    await flushPromises()
+    expect(wrapper.get('button[type=submit]').attributes('data-testid')).toBe('oidc-create-account-submit')
+    expect(wrapper.findAll('input')).toHaveLength(4)
+    for (const input of wrapper.findAll('input')) {
+      expect(wrapper.get(`label[for="${input.attributes('id')}"]`).text()).toBeTruthy()
+    }
+    const code = wrapper.get('input[inputmode="numeric"]')
+    expect(code.attributes('autocomplete')).toBe('one-time-code')
+    expect(wrapper.get(`#${code.attributes('aria-describedby')}`).text()).toBe('auth.verificationCodeHint')
+    wrapper.unmount()
+  })
+
   beforeEach(() => {
     sendVerifyCode.mockReset()
     sendPendingOAuthVerifyCode.mockReset()
@@ -127,7 +144,7 @@ describe('PendingOAuthCreateAccountForm', () => {
     await wrapper.get('[data-testid="oidc-create-account-verify-code"]').setValue('246810')
     await wrapper.get('[data-testid="oidc-create-account-send-code"]').trigger('click')
     await flushPromises()
-    await wrapper.get('[data-testid="oidc-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(verifyAction).toHaveBeenCalledTimes(2)
@@ -419,7 +436,7 @@ describe('PendingOAuthCreateAccountForm', () => {
 
     expect(wrapper.get('[data-testid="linuxdo-create-account-submit"]').attributes('disabled')).toBeUndefined()
 
-    await wrapper.get('[data-testid="linuxdo-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
 
     expect(wrapper.emitted('submit')).toEqual([
       [
@@ -472,7 +489,7 @@ describe('PendingOAuthCreateAccountForm', () => {
 
     // 新票据回调后恢复可提交，且带上新票据
     await wrapper.get('[data-testid="turnstile-verify"]').trigger('click')
-    await wrapper.get('[data-testid="linuxdo-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
 
     expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({
       turnstileToken: 'turnstile-token'

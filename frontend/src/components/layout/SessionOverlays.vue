@@ -3,7 +3,7 @@ import { defineAsyncComponent } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAnnouncementStore } from '@/stores/announcements'
 
-defineProps<{ standalone?: boolean }>()
+defineProps<{ standalone?: boolean; hideSupport?: boolean }>()
 
 const authStore = useAuthStore()
 const announcementStore = useAnnouncementStore()
@@ -15,7 +15,7 @@ const AdminComplianceDialog = defineAsyncComponent(() => import('@/components/ad
 <template>
   <template v-if="authStore.isAuthenticated && !standalone">
     <FloatingSupport
-      v-if="!authStore.supportBubbleDismissed"
+      v-if="!hideSupport && !authStore.supportBubbleDismissed"
       :onboarding-blocked="!!announcementStore.currentPopup || announcementStore.manualPanelOpen"
     />
     <AnnouncementPopup />

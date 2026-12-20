@@ -474,7 +474,7 @@ describe('OidcCallbackView', () => {
     await wrapper.get('[data-testid="oidc-create-account-password"]').setValue('secret-123')
     await wrapper.get('[data-testid="oidc-create-account-verify-code"]').setValue('246810')
     await wrapper.get('[data-testid="oidc-create-account-invitation-code"]').setValue(' INVITE123 ')
-    await wrapper.get('[data-testid="oidc-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(apiClientPost).toHaveBeenCalledWith('/auth/oauth/pending/create-account', {
@@ -517,7 +517,7 @@ describe('OidcCallbackView', () => {
     await flushPromises()
     await wrapper.get('[data-testid="oidc-create-account-email"]').setValue('existing@example.com')
     await wrapper.get('[data-testid="oidc-create-account-password"]').setValue('secret-123')
-    await wrapper.get('[data-testid="oidc-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect((wrapper.get('[data-testid="oidc-bind-login-email"]').element as HTMLInputElement).value).toBe(
@@ -546,7 +546,7 @@ describe('OidcCallbackView', () => {
     await flushPromises()
     await wrapper.get('[data-testid="oidc-create-account-email"]').setValue('new@example.com')
     await wrapper.get('[data-testid="oidc-create-account-password"]').setValue('secret-123')
-    await wrapper.get('[data-testid="oidc-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(showError).toHaveBeenCalledWith('create failed')

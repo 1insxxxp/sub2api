@@ -45,6 +45,19 @@ beforeEach(() => {
 afterEach(() => { view?.unmount() })
 
 describe('session overlays', () => {
+  it('keeps consent unobstructed without dismissing support or suppressing compliance', async () => {
+    auth.isAdmin = auth.isAuthenticated = true
+    view = mount(SessionOverlays, { props: { hideSupport: true } })
+    await flushPromises()
+    expect(view.find('[data-testid="support"]').exists()).toBe(false)
+    expect(view.find('[data-testid="announcement"]').exists()).toBe(true)
+    expect(view.find('[data-testid="compliance"]').exists()).toBe(true)
+    await view.setProps({ hideSupport: false })
+    await flushPromises()
+    expect(view.find('[data-testid="support"]').exists()).toBe(true)
+    expect(auth.supportBubbleDismissed).toBe(false)
+  })
+
   it('keeps session components absent before login and on the status site', async () => {
     view = mount(SessionOverlays)
     await flushPromises()

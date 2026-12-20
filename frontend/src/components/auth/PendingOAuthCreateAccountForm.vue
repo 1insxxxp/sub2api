@@ -1,22 +1,14 @@
 <template>
-  <form class="space-y-3" @submit.prevent="handleSubmit">
-    <input
-      v-model="email"
-      :data-testid="`${testIdPrefix}-create-account-email`"
-      type="email"
-      class="input w-full"
-      :placeholder="t('auth.emailPlaceholder')"
-      :disabled="isSubmitting || isSendingCode"
-    />
-    <input
-      v-model="password"
-      :data-testid="`${testIdPrefix}-create-account-password`"
-      type="password"
-      class="input w-full"
-      :placeholder="t('auth.passwordPlaceholder')"
-      :disabled="isSubmitting"
-    />
-    <div v-if="captchaEnabled" class="space-y-2">
+  <form class="entry-form" :aria-busy="isSubmitting" @submit.prevent="handleSubmit">
+    <PFormField v-slot="field" :label="t('auth.emailLabel')">
+      <PInput :id="field.controlId" v-model="email" :data-testid="`${testIdPrefix}-create-account-email`"
+        type="email" autocomplete="email" :placeholder="t('auth.emailPlaceholder')" :disabled="isSubmitting || isSendingCode" />
+    </PFormField>
+    <PFormField v-slot="field" :label="t('auth.passwordLabel')">
+      <PInput :id="field.controlId" v-model="password" :data-testid="`${testIdPrefix}-create-account-password`"
+        type="password" autocomplete="new-password" :placeholder="t('auth.passwordPlaceholder')" :disabled="isSubmitting" />
+    </PFormField>
+    <div v-if="captchaEnabled">
       <TurnstileWidget
         ref="turnstileRef"
         :site-key="turnstileSiteKey"
@@ -39,21 +31,13 @@
       全局 email_verify_enabled 开关，防止把他人邮箱绑进新账号），发码端点同样不看该开关。
       因此这里不能按全局开关隐藏发码入口，否则关闭邮箱验证后用户无法完成建号。
     -->
-    <div class="flex gap-3">
-      <input
-        v-model="verifyCode"
-        :data-testid="`${testIdPrefix}-create-account-verify-code`"
-        type="text"
-        inputmode="numeric"
-        maxlength="6"
-        class="input min-w-0 flex-1"
-        placeholder="123456"
-        :disabled="isSubmitting"
-      />
-      <button
+    <PFormField v-slot="field" :label="t('auth.verificationCode')" :help="sendCodeSuccess ? undefined : t('auth.verificationCodeHint')">
+      <PInput :id="field.controlId" v-model="verifyCode" :data-testid="`${testIdPrefix}-create-account-verify-code`"
+        type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"
+        :disabled="isSubmitting" :aria-describedby="field.describedBy" />
+      <PButton
         :data-testid="`${testIdPrefix}-create-account-send-code`"
-        type="button"
-        class="btn btn-secondary shrink-0"
+        :loading="isSendingCode"
         :disabled="isSubmitting || isSendingCode || countdown > 0 || !email.trim() || (turnstileEnabled && !turnstileToken)"
         @click="handleSendCode"
       >
@@ -64,44 +48,26 @@
               ? t('auth.resendCountdown', { countdown })
               : t('auth.sendCode')
         }}
-      </button>
-    </div>
-    <p v-if="sendCodeSuccess" class="text-sm text-green-600 dark:text-green-400">
-      {{ t('auth.codeSentSuccess') }}
-    </p>
-    <p v-else class="text-xs text-gray-500 dark:text-dark-400">
-      {{ t('auth.verificationCodeHint') }}
-    </p>
-    <input
-      v-if="invitationCodeEnabled"
-      v-model="invitationCode"
-      :data-testid="`${testIdPrefix}-create-account-invitation-code`"
-      type="text"
-      class="input w-full"
-      :placeholder="t('auth.invitationCodePlaceholder')"
-      :disabled="isSubmitting"
-    />
-    <button
+      </PButton>
+    </PFormField>
+    <PInlineAlert v-if="sendCodeSuccess" tone="success">{{ t('auth.codeSentSuccess') }}</PInlineAlert>
+    <PFormField v-if="invitationCodeEnabled" v-slot="field" :label="t('auth.invitationCodeLabel')">
+      <PInput :id="field.controlId" v-model="invitationCode" :data-testid="`${testIdPrefix}-create-account-invitation-code`"
+        type="text" :placeholder="t('auth.invitationCodePlaceholder')" :disabled="isSubmitting" />
+    </PFormField>
+    <PButton
       :data-testid="`${testIdPrefix}-create-account-submit`"
-      type="button"
-      class="btn btn-primary w-full"
+      type="submit" variant="primary" class="entry-submit" :loading="isSubmitting"
       :disabled="isSubmitting || !email.trim() || password.length < 6 || (invitationCodeEnabled && !invitationCode.trim()) || (turnstileEnabled && !turnstileToken)"
-      @click="handleSubmit"
     >
       {{ isSubmitting ? t('common.processing') : t('auth.createAccount') }}
-    </button>
-    <button
-      type="button"
-      class="btn btn-secondary w-full"
-      :disabled="isSubmitting"
-      @click="emitSwitchToBind"
-    >
-      {{ t('auth.alreadyHaveAccount') }}
-    </button>
+    </PButton>
+    <PButton variant="ghost" :disabled="isSubmitting" @click="emitSwitchToBind">{{ t('auth.alreadyHaveAccount') }}</PButton>
   </form>
 </template>
 
 <script setup lang="ts">
+import { PButton, PFormField, PInlineAlert, PInput } from '@/components/passion'
 import { useRegistrationCaptcha } from '@/composables/useRegistrationCaptcha'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -292,7 +258,7 @@ async function handleSendCode() {
 
 async function handleSubmit() {
   const trimmedEmail = email.value.trim()
-  if (!trimmedEmail || password.value.length < 6) {
+  if (props.isSubmitting || !trimmedEmail || password.value.length < 6 || (invitationCodeEnabled.value && !invitationCode.value.trim())) {
     return
   }
 
@@ -359,16 +325,3 @@ onUnmounted(() => {
   clearCountdown()
 })
 </script>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-</style>

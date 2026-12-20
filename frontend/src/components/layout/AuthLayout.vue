@@ -45,7 +45,8 @@ header { display: flex; justify-content: flex-end; align-items: center; min-heig
 main { width: min(100%, 356px); margin: auto; padding-block: var(--p-space-24); }
 .auth-logo { display: block; width: fit-content; margin: auto; border-radius: var(--p-radius-control); }
 .auth-logo img { width: auto; height: 44px; max-width: 160px; object-fit: contain; }
-h1 { margin: var(--p-space-16) auto var(--p-space-32); text-align: center; font: var(--p-type-page); text-wrap: balance; }
+h1 { margin: var(--p-space-16) auto var(--p-space-32); text-align: center; font: var(--p-type-page); text-wrap: balance; overflow-wrap: anywhere; }
+main :deep(.waiting) { display: flex; gap: var(--p-space-8); align-items: center; justify-content: center; color: var(--p-color-text-secondary); }
 h1.has-description { margin-bottom: var(--p-space-8); }
 .auth-description { color: var(--p-color-text-secondary); text-align: center; margin-bottom: var(--p-space-24); font: var(--p-type-body); overflow-wrap: anywhere; }
 main :deep(.entry-link) { display: inline-flex; gap: var(--p-space-8); align-items: center; justify-content: center; min-height: var(--p-size-touch-target); color: var(--p-color-brand); }

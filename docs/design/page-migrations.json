@@ -251,7 +251,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/OAuthCallbackView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-callbacks"
     },
     {
       "id": "main:/auth/dingtalk/callback",
@@ -259,7 +260,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/DingTalkCallbackView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-callbacks"
     },
     {
       "id": "main:/auth/dingtalk/email-completion",
@@ -267,7 +269,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/DingTalkEmailCompletionView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-callbacks"
     },
     {
       "id": "main:/auth/linuxdo/callback",
@@ -275,7 +278,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/LinuxDoCallbackView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-callbacks"
     },
     {
       "id": "main:/auth/oidc/callback",
@@ -283,7 +287,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/OidcCallbackView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-callbacks"
     },
     {
       "id": "main:/auth/wechat/callback",
@@ -291,7 +296,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/WechatCallbackView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-callbacks"
     },
     {
       "id": "main:/auth/wechat/payment/callback",
@@ -299,7 +305,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/WechatPaymentCallbackView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-callbacks"
     },
     {
       "id": "main:/available-channels",
@@ -465,7 +472,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/MCPOAuthAuthorizeView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-callbacks"
     },
     {
       "id": "main:/orders",
@@ -599,6 +607,30 @@
     }
   ],
   "units": [
+    {
+      "id": "auth-callbacks",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/components/auth/OAuthCallbackPanel.vue", "styleGuard": true, "publicComponents": ["PAvatar", "PButton", "PCheckbox", "PFormField", "PIcon", "PInput", "PSpinner"] },
+        { "path": "frontend/src/components/auth/PendingOAuthCreateAccountForm.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInlineAlert", "PInput"] },
+        { "path": "frontend/src/components/auth/TotpChallengeDialog.vue", "styleGuard": true, "publicComponents": ["PButton", "PDialog", "PFormField", "PInput", "PSpinner"] },
+        { "path": "frontend/src/components/auth/TotpLoginModal.vue", "styleGuard": true },
+        { "path": "frontend/src/components/auth/TotpStepUpDialog.vue", "styleGuard": true },
+        { "path": "frontend/src/components/layout/SessionOverlays.vue", "styleGuard": true },
+        { "path": "frontend/src/views/auth/DingTalkCallbackView.vue", "styleGuard": true },
+        { "path": "frontend/src/views/auth/DingTalkEmailCompletionView.vue", "styleGuard": true },
+        { "path": "frontend/src/views/auth/LinuxDoCallbackView.vue", "styleGuard": true },
+        { "path": "frontend/src/views/auth/OidcCallbackView.vue", "styleGuard": true },
+        { "path": "frontend/src/views/auth/WechatCallbackView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInput"] },
+        { "path": "frontend/src/views/auth/WechatPaymentCallbackView.vue", "styleGuard": true, "publicComponents": ["PButton", "PInlineAlert", "PSpinner"] },
+        { "path": "frontend/src/views/auth/OAuthCallbackView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PIconButton", "PInput", "PInlineAlert", "PSpinner"] },
+        { "path": "frontend/src/views/auth/MCPOAuthAuthorizeView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInlineAlert", "PSelect", "PSpinner"] }
+      ],
+      "regions": ["第三方登录回调、资料选择、邀请码、补邮箱、建号、绑定与二次验证", "授权码复制、微信支付恢复、MCP 权限确认及验证弹窗"],
+      "compatibility": ["保留各渠道的状态顺序、验证码挑战、登录令牌、跳转校验和接口字段", "回调与 MCP 授权时隐藏浮动客服，保留公告和合规弹窗"],
+      "remaining": ["真实第三方授权、支付恢复、验证码联调和真机自动填充与读屏验收"],
+      "evidence": ["frontend/src/components/auth/__tests__/OAuthCallbackPanel.spec.ts", "frontend/src/components/auth/__tests__/TotpLoginModal.spec.ts", "frontend/src/components/layout/__tests__/SessionOverlays.spec.ts", "frontend/src/views/auth/__tests__/MCPOAuthAuthorizeView.spec.ts", "frontend/src/views/auth/__tests__/WechatPaymentCallbackView.spec.ts", "frontend/passion-preview/check_callbacks.py"]
+    },
     {
       "id": "auth-recovery",
       "status": "review",

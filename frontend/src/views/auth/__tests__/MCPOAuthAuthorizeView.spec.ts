@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MCPOAuthAuthorizeView from '../MCPOAuthAuthorizeView.vue'
 import type { MCPAuthorization, MCPConsent } from '@/api/mcp'
 
+vi.mock('@/components/layout/AuthLayout.vue', () => ({ default: { template: '<main><slot /></main>' } }))
+
 const { auth, previewAuthorization, authorize, routeState, assign } = vi.hoisted(() => ({
   auth: { isAdmin: false, user: { email: 'user@example.com' } },
   previewAuthorization: vi.fn(), authorize: vi.fn(), assign: vi.fn(),
@@ -36,25 +38,21 @@ function render() {
   mounted.push(wrapper)
   return wrapper
 }
-// The scope/permission pickers are common Select instances; their panels teleport to body.
-// Closed panels linger in the DOM until their leave transition ends (two rAF frames in jsdom),
-// so close any open panel first, wait it out, and expect exactly one portal afterwards.
 async function openDropdown(wrapper: VueWrapper, id: string) {
-  for (const trigger of wrapper.findAll('button[aria-haspopup="true"]')) {
+  for (const trigger of wrapper.findAll('button[role="combobox"]')) {
     if (trigger.attributes('aria-expanded') === 'true') await trigger.trigger('click')
   }
-  await nextTick()
-  await new Promise(resolve => setTimeout(resolve, 50))
   await wrapper.get(`#${id}`).trigger('click')
   await nextTick()
-  const portals = document.body.querySelectorAll<HTMLElement>('.select-dropdown-portal')
-  expect(portals.length, `expected exactly one open dropdown portal for #${id}, got ${portals.length}`).toBe(1)
-  return portals[0]
+  const panels = wrapper.findAll('[role="listbox"][data-open="true"]')
+  expect(panels).toHaveLength(1)
+  expect(panels[0].attributes('id')).toBe(wrapper.get(`#${id}`).attributes('aria-controls'))
+  return panels[0].element
 }
 
 async function pickOption(wrapper: VueWrapper, id: string, label: string) {
   const dropdown = await openDropdown(wrapper, id)
-  const option = [...dropdown.querySelectorAll('.select-option')].find((el) => el.textContent?.includes(label))
+  const option = [...dropdown.querySelectorAll('[role="option"]')].find((el) => el.textContent?.includes(label))
   expect(option, `option containing "${label}" not found`).toBeDefined()
   ;(option as HTMLElement).click()
   await nextTick()
@@ -84,7 +82,7 @@ describe('MCP OAuth consent', () => {
     expect(wrapper.text()).toContain('mcp.untrustedApplicationHint')
     expect(authorize).not.toHaveBeenCalled()
     expect(assign).not.toHaveBeenCalled()
-    const scopeLabels = [...(await openDropdown(wrapper, 'mcp-consent-scope')).querySelectorAll('.select-option-label')].map((el) => el.textContent?.trim())
+    const scopeLabels = [...(await openDropdown(wrapper, 'mcp-consent-scope')).querySelectorAll('[role="option"]')].map((el) => el.textContent?.trim())
     expect(scopeLabels).toEqual(['mcp.userScope'])
     await wrapper.get('#mcp-consent-scope').trigger('click')
     await nextTick()
@@ -97,9 +95,9 @@ describe('MCP OAuth consent', () => {
   it('renders the scope and permission pickers as themed custom dropdown panels', async () => {
     const wrapper = render()
     await flushPromises()
-    const permissionsLabels = [...(await openDropdown(wrapper, 'mcp-consent-permissions')).querySelectorAll('.select-option-label')].map((el) => el.textContent?.trim())
+    const permissionsLabels = [...(await openDropdown(wrapper, 'mcp-consent-permissions')).querySelectorAll('[role="option"]')].map((el) => el.textContent?.trim())
     expect(permissionsLabels).toEqual(['mcp.readOnly', 'mcp.readWrite'])
-    const scopeLabels = [...(await openDropdown(wrapper, 'mcp-consent-scope')).querySelectorAll('.select-option-label')].map((el) => el.textContent?.trim())
+    const scopeLabels = [...(await openDropdown(wrapper, 'mcp-consent-scope')).querySelectorAll('[role="option"]')].map((el) => el.textContent?.trim())
     expect(scopeLabels).toEqual(['mcp.userScope'])
   })
 

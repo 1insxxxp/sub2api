@@ -694,7 +694,7 @@ describe('WechatCallbackView', () => {
     await wrapper.get('[data-testid="wechat-create-account-password"]').setValue('secret-123')
     await wrapper.get('[data-testid="wechat-create-account-verify-code"]').setValue('246810')
     await wrapper.get('[data-testid="wechat-create-account-invitation-code"]').setValue(' INVITE123 ')
-    await wrapper.get('[data-testid="wechat-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(apiClientPostMock).toHaveBeenCalledWith('/auth/oauth/pending/create-account', {
@@ -764,7 +764,7 @@ describe('WechatCallbackView', () => {
     await flushPromises()
     await wrapper.get('[data-testid="wechat-create-account-email"]').setValue('existing@example.com')
     await wrapper.get('[data-testid="wechat-create-account-password"]').setValue('secret-123')
-    await wrapper.get('[data-testid="wechat-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect((wrapper.get('[data-testid="wechat-bind-login-email"]').element as HTMLInputElement).value).toBe(
@@ -793,7 +793,7 @@ describe('WechatCallbackView', () => {
     await flushPromises()
     await wrapper.get('[data-testid="wechat-create-account-email"]').setValue('new@example.com')
     await wrapper.get('[data-testid="wechat-create-account-password"]').setValue('secret-123')
-    await wrapper.get('[data-testid="wechat-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(showErrorMock).toHaveBeenCalledWith('create failed')
@@ -902,7 +902,7 @@ describe('WechatCallbackView', () => {
 
     await flushPromises()
 
-    await wrapper.get('button.btn-secondary').trigger('click')
+    await wrapper.get('[data-testid="wechat-return-to-create"]').trigger('click')
     await flushPromises()
 
     const createAccountEmail = wrapper.get('[data-testid="wechat-create-account-email"]')

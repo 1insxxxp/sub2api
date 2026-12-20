@@ -539,6 +539,7 @@ export default {
       profileDetailsDescription: '选择是否将 {providerName} 的昵称或头像应用到当前账户。',
       useDisplayName: '使用昵称',
       useAvatar: '使用头像',
+      avatarAddress: '头像地址',
       avatarAlt: '{providerName} 头像',
       reviewProfileBeforeContinue: '请先确认 {providerName} 资料后再继续。',
       chooseHowToContinue: '选择后续操作',
@@ -574,6 +575,7 @@ export default {
     wechatPaymentCallbackPageTitle: '微信支付回调',
     wechatPayment: {
       callbackTitle: '正在恢复微信支付',
+      callbackFailed: '未能恢复微信支付',
       callbackProcessing: '正在恢复微信支付...',
       backToPayment: '返回支付页',
       callbackMissingResumeToken: '微信支付回调缺少恢复令牌。'
