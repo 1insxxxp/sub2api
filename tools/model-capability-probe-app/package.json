@@ -3,10 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node backend/server.mjs",
     "test": "node --test backend/test/*.test.mjs test/channel.test.cjs test/connection.test.cjs",
-    "test:browser": "node test/browser.test.cjs"
+    "test:browser": "node test/browser.test.cjs",
+    "test:fingerprint:browser": "node test/fingerprint.browser.cjs"
+  },
+  "dependencies": {
+    "fzstd": "0.1.1",
+    "lmfpd-data": "0.0.1797620023779",
+    "lmfpd-sdk": "0.4.0"
   }
 }

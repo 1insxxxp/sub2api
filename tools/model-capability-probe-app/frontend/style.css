@@ -365,3 +365,31 @@ main.shell { padding-top:24px; }
  .manual-row { align-items:stretch; flex-direction:column; }
  .view-heading { align-items:flex-start; flex-direction:column; gap:4px; }
 }
+
+.fingerprint-panel { padding:20px; }
+.fingerprint-toolbar { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.fingerprint-note, .fingerprint-reference { color:var(--muted); font-size:12px; line-height:1.8; margin:16px 0; }
+.fingerprint-samples { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:16px 0; }
+.fingerprint-sample { background:var(--surface, #151a20); border:1px solid var(--line); border-radius:7px; padding:14px; min-width:0; }
+.fingerprint-sample h3 { font-size:12px; margin:0 0 12px; }
+.fingerprint-sample-state { font-size:13px; color:var(--muted); }
+.fingerprint-sample-meta { font:11px/1.8 var(--mono); color:var(--muted); margin:8px 0; }
+.fingerprint-sample details { font-size:11px; color:var(--muted); }
+.fingerprint-sample summary { cursor:pointer; }
+.fingerprint-sample pre { max-height:180px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:11px/1.7 var(--mono); }
+.fingerprint-sample[data-state="waiting"], .fingerprint-sample[data-state="receiving"] { border-color:#355e52; }
+.fingerprint-sample[data-state="waiting"] .fingerprint-sample-state, .fingerprint-sample[data-state="receiving"] .fingerprint-sample-state { color:var(--accent); }
+.fingerprint-sample[data-state="complete"] .fingerprint-sample-state { color:var(--green); }
+.fingerprint-sample[data-state="failed"] .fingerprint-sample-state, .fingerprint-sample[data-state="cancelled"] .fingerprint-sample-state { color:var(--red); }
+.fingerprint-sample[data-state="incomplete"] .fingerprint-sample-state, .fingerprint-sample[data-state="truncated"] .fingerprint-sample-state { color:var(--amber); }
+.fingerprint-candidate { display:grid; grid-template-columns:28px minmax(0,1fr) auto; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); font-size:13px; overflow-wrap:anywhere; }
+.fingerprint-rank { color:var(--accent); font:12px var(--mono); }
+.fingerprint-score { color:var(--muted); font:11px var(--mono); }
+@media (max-width:650px) {
+  .fingerprint-panel { padding:14px; }
+  .fingerprint-toolbar { align-items:flex-start; flex-direction:column; }
+  .fingerprint-toolbar .batch-actions { width:100%; flex-wrap:wrap; }
+  .fingerprint-samples { grid-template-columns:1fr; }
+  .fingerprint-candidate { grid-template-columns:22px minmax(0,1fr); gap:8px; }
+  .fingerprint-score { grid-column:2; }
+}

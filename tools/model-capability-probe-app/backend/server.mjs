@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createFingerprintHandler } from './fingerprint.mjs';
 import https from 'node:https';
 import dns from 'node:dns/promises';
 import net from 'node:net';
@@ -94,16 +95,18 @@ async function proxy(req, res, allowedHosts) {
   req.pipe(upstream);
 }
 
-export function createApp({ allowedHosts = [] } = {}) {
+export function createApp({ allowedHosts = [], fingerprintDependencies = {} } = {}) {
+  const fingerprint = createFingerprintHandler({ allowedHosts, validateTarget, isPublicAddress, pinnedLookup, ...fingerprintDependencies });
   return http.createServer(async (req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
     if (req.url === '/api/health' && req.method === 'GET') return json(res, 200, { status: 'ok' });
     if (req.url === '/api/config' && req.method === 'GET') return json(res, 200, { proxyHosts: allowedHosts });
+    if (req.url === '/api/fingerprint' && req.method === 'POST') return fingerprint(req, res);
     if (req.url === '/api/proxy' && req.method === 'POST') return proxy(req, res, allowedHosts);
     if (req.url?.startsWith('/api/')) return json(res, 404, { error: '接口不存在' });
     if (!['GET', 'HEAD'].includes(req.method)) return json(res, 405, { error: '不支持的请求方法' });
-    const files = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'] };
+    const files = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/fingerprint.js': ['fingerprint.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'] };
     const file = files[new URL(req.url, 'http://localhost').pathname];
     if (!file) return json(res, 404, { error: '页面不存在' });
     try {

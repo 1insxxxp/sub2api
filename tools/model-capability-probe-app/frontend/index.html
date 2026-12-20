@@ -18,6 +18,7 @@
       </div>
       <nav class="topnav" aria-label="主视图导航">
         <button class="view-tab active" type="button" data-view="detect">🔍 检测 <span id="resultCount" class="nav-count">0</span></button>
+        <button class="view-tab" type="button" data-view="fingerprint">🧬 模型指纹</button>
         <button class="view-tab" type="button" data-view="report">📋 报告</button>
         <button class="view-tab" type="button" data-view="history">🕘 记录</button>
         <button class="view-tab" type="button" data-view="stats">📊 统计</button>
@@ -153,6 +154,19 @@
         <details class="channel-disclaimer"><summary>检测方法与判断边界</summary><p>参考 GemiLens 的三阶段方法，采集 modelVersion、token 用量、thoughtSignature 前缀、安全评分、createTime 和 trafficType，再观察非法 topP、安全阈值、labels、seed 与 stop 的行为。输出对照使用同一道法医小说题，比较默认、BLOCK_NONE，深度检测受限时再尝试 OFF。</p><p>签名前缀只做格式匹配，没有密码学验签。字段缺失、网关拒绝或参数被忽略都不能单独证明某种渠道。OpenAI 安全参数透传取决于网关支持。token 数只作原始记录，补长后不适合与固定短提示基线比较。小说拒绝、关键词和推理答案均不用于认证模型身份。</p><p>默认由浏览器直接访问上游。服务端配置允许的域名后，请求会经过本服务转发，密钥随请求经过服务器，不记录或持久化。本地模式通过本机后端转发；检测摘要保存在浏览器，密钥仅保存在当前会话。导出时会脱敏密钥。</p></details>
       </div>
     </section>
+    <section id="view-fingerprint" class="aux-view" hidden aria-labelledby="fingerprintTitle">
+      <div class="view-heading"><h2 id="fingerprintTitle">模型指纹检测</h2><p>基于 lmfpd 的数字挑战与参考模型库</p></div>
+      <div class="channel-panel fingerprint-panel">
+        <div class="fingerprint-toolbar"><div><div class="selection-label">当前待测模型</div><div id="fingerprintModel" class="selected-name">请先在上方选择模型</div></div><div class="batch-actions"><button id="fingerprintExport" class="small-btn" type="button" disabled>导出报告</button><button id="fingerprintStop" class="small-btn" type="button" disabled>停止</button><button id="fingerprintStart" class="primary" type="button" disabled>开始指纹检测</button></div></div>
+        <p class="fingerprint-note">独立发送 3 组并发挑战，每组要求约 300 个数字，会消耗所填接口的额度。沿用上方协议选择，自动模式优先使用读取模型清单成功的协议。</p>
+        <div class="channel-activity" role="status" aria-live="polite"><span id="fingerprintActivity">等待开始</span></div>
+        <div class="fingerprint-samples" id="fingerprintSamples"></div>
+        <div class="channel-summary" id="fingerprintSummary" data-tone="idle" role="status" aria-live="polite"><h3 class="channel-verdict" id="fingerprintVerdict">尚未检测</h3><p id="fingerprintConclusion">检测比较数字分布与参考模型，提供相近候选排名。</p></div>
+        <div class="fingerprint-candidates" id="fingerprintCandidates"></div>
+        <p class="fingerprint-reference" id="fingerprintReference">参考库与 SDK 固定版本随项目安装，本地评分。</p>
+        <details class="channel-disclaimer"><summary>检测方法与判断范围</summary><p>使用开源 lmfpd-sdk 生成三组随机数字挑战，并在本地参考模型库内评分。参考库未收录的模型也可能匹配到某个候选。排名分数、参考库内概率和响应中的 model 字段都无法单独确认模型身份。有效样本不足、输出截断或模型不遵循指令时，会标记证据有限或无法评分。</p><p>URL 与密钥发送到本探针后端，由后端直接请求你的模型接口。不会把密钥或模型响应发送到 lm.ikale.io。指纹结果保留在当前页面，可手动导出，刷新后清除。此功能不包含在四项能力检测中。</p><p>基于 MIT 许可的 lmfpd-sdk 与 lmfpd-data。版权与许可见项目 THIRD_PARTY_NOTICES.md。</p></details>
+      </div>
+    </section>
     <section id="view-report" class="aux-view" hidden><div class="view-heading"><h2>📋 检测报告</h2><p>最近一次渠道检测的结论和证据</p></div><div class="aux-card" id="reportContent">尚无检测结果。完成渠道检测后可在这里查看。</div><button id="copyReport" class="small-btn" type="button">复制摘要</button></section>
     <section id="view-history" class="aux-view" hidden><div class="view-heading"><h2>🕘 本地检测记录</h2><p>只在此浏览器保存摘要，不保存请求正文和 API 密钥</p></div><div id="historyList" class="aux-list"></div><button id="clearHistory" class="small-btn" type="button">清除本地记录</button></section>
     <section id="view-stats" class="aux-view" hidden><div class="view-heading"><h2>📊 本地检测统计</h2><p>统计当前浏览器中的检测记录，样本有限时不能推断整体渠道质量</p></div><div id="statsContent" class="aux-card"></div></section>
@@ -161,5 +175,6 @@
   </main>
 
   <script src="/app.js" defer></script>
+  <script src="/fingerprint.js" defer></script>
 </body>
 </html>
