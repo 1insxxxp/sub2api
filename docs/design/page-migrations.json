@@ -484,7 +484,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/UserOrdersView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "user-orders"
     },
     {
       "id": "main:/payment/airwallex",
@@ -612,6 +613,20 @@
     }
   ],
   "units": [
+    {
+      "id": "user-orders",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/UserOrdersView.vue", "styleGuard": true, "publicComponents": ["PButton","PDialog","PEmptyState","PErrorState","PIconButton","PListToolbar","PSelect","PSkeleton","PTextarea"] },
+        { "path": "frontend/src/components/payment/OrderTable.vue", "styleGuard": true, "publicComponents": ["PRecordCard"] },
+        { "path": "frontend/src/components/payment/OrderPaymentAmount.vue", "styleGuard": true },
+        { "path": "frontend/src/components/payment/OrderStatusBadge.vue", "styleGuard": true, "publicComponents": ["PStatusBadge"] }
+      ],
+      "regions": ["PT-01 订单筛选、实付与到账金额、手机记录", "状态标记、重试、取消与退款确认"],
+      "compatibility": ["保留 DataTable 和 Pagination、订单查询及退款资格规则，管理员继续使用原有表格与状态显示"],
+      "remaining": ["真机与读屏验收，真实支付渠道的取消和退款未在界面回归中执行"],
+      "evidence": ["frontend/src/views/user/__tests__/UserOrdersView.filters.spec.ts", "frontend/src/components/support/__tests__/FloatingSupport.spec.ts", "frontend/passion-preview/check_orders.py"]
+    },
     {
       "id": "custom-documents",
       "status": "review",

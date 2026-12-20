@@ -31,7 +31,7 @@ const views: VueWrapper[] = []
 async function render(path = '/dashboard') {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['/dashboard', '/keys', '/custom/:id'].map(path => ({ path, component: { template: '<main />' } })),
+    routes: ['/dashboard', '/keys', '/custom/:id', '/orders'].map(path => ({ path, component: { template: '<main />' } })),
   })
   await router.push(path)
   const view = mount(FloatingSupport, {
@@ -68,10 +68,10 @@ afterEach(() => {
 })
 
 describe('floating support', () => {
-  it('parks while reading a custom page and restores the previous position without changing the saved preference', async () => {
+  it.each(['/custom/guide', '/orders'])('parks on %s and restores position without changing the saved preference', async path => {
     const saved = JSON.stringify({ x: .35, y: .62 })
     localStorage.setItem('onsite-support:position:v2', saved)
-    const { view, router } = await render('/custom/guide')
+    const { view, router } = await render(path)
     const dock = view.get('.floating-support').element as HTMLElement
     expect(dock.style.getPropertyValue('--support-dock-x')).toBe('100%')
     expect(dock.style.getPropertyValue('--support-dock-y')).toBe('100%')

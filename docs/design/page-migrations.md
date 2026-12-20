@@ -69,6 +69,7 @@ python3 passion-preview/check_sky.py --port 3000 --screenshots /tmp/passion-home
 python3 -B passion-preview/check_recovery.py --port 3000 --screenshots /tmp/passion-recovery
 python3 -B passion-preview/check_callbacks.py --port 3000 --screenshots /tmp/passion-callbacks
 python3 -B passion-preview/check_documents.py --port 3000 --screenshots /tmp/passion-documents
+python3 -B passion-preview/check_orders.py --port 3000 --screenshots /tmp/passion-orders
 python3 -B passion-preview/check_ranking.py --port 3000 --screenshots /tmp/passion-ranking-subscriptions
 ```
 
@@ -105,6 +106,8 @@ python3 -B passion-preview/check_ranking.py --port 3000 --screenshots /tmp/passi
 首页第二轮动效调整增加高空薄云、近远风速差、竖屏构图和鸟群独立滑翔。首页相关 6 个文件的 40 项用例、改动文件 ESLint、完整类型检查和生产构建通过。`check_sky.py` 在四档宽度的浅深主题下验证动态像素、暂停、离屏、隐藏事件、主题往返与减少动态，另验证无 WebGL 降级、1440px 上下文恢复续播和 390px 上下文恢复维持手动暂停，共 11 组。截图在 `/tmp/passion-sky-depth-verified`。设备尺寸由本机 Chrome 仿真，仍需真机确认流畅度。
 
 自定义页、协议文档和 MCP 的 `check_documents.py` 在 320、390、768、1024、1280、1440 六档宽度和浅深主题下通过 12 组检查，覆盖四套色盘。验证请求失败重试、文档清洗、键盘与触摸目录定位、复制、局部横滚、嵌入页拖动及蛋黄靠边。相关 14 个文件的 239 项测试、完整类型检查、改动文件 ESLint、设计检查和生产构建通过。截图位于 `/tmp/passion-custom-documents`。外站与接口均使用本地夹具，仍需真机和读屏验收。
+
+用户订单页沿用原订单权限、退款资格判断、币种和提交参数。桌面保留订单表，768 至 1279 像素使用双列记录，手机使用单列。`check_orders.py` 用本地合成数据验证六档宽度、浅深模式、四套色盘、长编号、金额和手续费、异常重试、筛选重置、键盘取消、触控退款、请求参数及助手停靠。测试不提交真实订单。真机与读屏仍待验收。
 
 ## 后续执行
 

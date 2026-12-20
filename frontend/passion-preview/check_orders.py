@@ -1,0 +1,135 @@
+"""Use local fixtures to check order browsing and both confirmation flows."""
+
+import argparse
+import json
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+from check_public import intercept
+
+
+USER = dict(id=23, role='user', username='Fixture', email='fixture@example.invalid', status='active')
+SETTINGS = dict(site_name='Passion API', payment_enabled=True, registration_enabled=True)
+BASE = '/api/v1/payment/orders/'
+ROWS = [dict(id=index, status=status, out_trade_no='DEMO' + str(index).zfill(26), currency='CNY',
+             pay_amount=76.25, amount=12, fee_rate=2, bonus_amount=2, payment_type='alipay',
+             provider_instance_id='eligible' if index == 2 else 'other', created_at='2026-12-14T11:03:00Z')
+        for index, status in enumerate(['PENDING', 'COMPLETED', 'COMPLETED', 'REFUNDED'], start=1)]
+
+
+def check(browser, args, width, theme):
+    palette = {768: 'teal', 1024: 'coral', 1280: 'graphite'}.get(width, 'blue')
+    context = browser.new_context(viewport=dict(width=width, height=850), has_touch=width < 1024,
+                                  locale='zh-CN', color_scheme=theme, reduced_motion='reduce', service_workers='block')
+    errors, requests, mutations = [], [], []
+
+    def respond(route):
+        request = route.request
+        url = urlsplit(request.url)
+        if url.hostname != '127.0.0.1' or url.port != args.port:
+            return route.abort()
+        if request.method == 'GET' and url.path == '/api/v1/auth/me':
+            return route.fulfill(json=dict(code=0, data=USER))
+        if request.method == 'GET' and url.path == BASE + 'my':
+            status = parse_qs(url.query).get('status', [''])[0]
+            requests.append(status)
+            if len(requests) == 1:
+                return route.fulfill(status=503, json=dict(code=503, message='Unavailable'))
+            items = [row for row in ROWS if not status or row['status'] == status]
+            return route.fulfill(json=dict(code=0, data=dict(items=items, total=len(items))))
+        if request.method == 'GET' and url.path == BASE + 'refund-eligible-providers':
+            return route.fulfill(json=dict(code=0, data=dict(provider_instance_ids=['eligible'])))
+        if request.method == 'POST' and url.path in (BASE + '1/cancel', BASE + '2/refund-request'):
+            mutations.append((url.path, request.post_data_json if request.post_data else None))
+            return route.fulfill(json=dict(code=0, data={}))
+        if request.method == 'GET' and url.path == '/api/v1/subscriptions/active':
+            return route.fulfill(json=dict(code=0, data=[]))
+        if request.method != 'GET':
+            errors.append(f'Unexpected request {request.method} {url.path}')
+            return route.abort()
+        return intercept(route, args.port, SETTINGS)
+
+    context.route('**/*', respond)
+    context.add_init_script(f"""
+      localStorage.setItem('theme', '{theme}');
+      localStorage.setItem('passion-ui.appearance.v1', '{json.dumps(dict(palette=palette))}');
+      localStorage.setItem('auth_token', 'fixture-only');
+      localStorage.setItem('auth_user', '{json.dumps(USER)}');
+      localStorage.setItem('user_guide_23_user_v4_interactive', 'true');
+    """)
+    page = context.new_page()
+    page.set_default_timeout(7000)
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(f'http://127.0.0.1:{args.port}/orders')
+    root = page.locator('.user-orders')
+    root.locator('.p-error-state button').click()
+    expect(root.locator('.order-amount')).to_have_count(4)
+    expect(root.locator('.order-amount').first).to_contain_text('¥76.25')
+    expect(root.locator('.order-amount').first).to_contain_text('$12.00')
+    expect(root.locator('.order-amount').first).to_contain_text('$2.00')
+    expect(root.locator('.order-amount').first).to_contain_text('2%')
+    expect(root.locator('.order-card')).to_have_count(4 if width < 1280 else 0)
+    expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
+    assert root.evaluate("e => e.closest('.passion-ui').dataset.palette") == palette
+    assert root.evaluate("e => e.closest('.passion-ui').dataset.theme") == theme
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'orders-{width}-{theme}.png')
+    if width >= 1280:
+        assert root.locator('.table-wrapper').evaluate('e => e.scrollWidth <= e.clientWidth + 1'), width
+    elif width >= 768:
+        cards = root.locator('.order-card')
+        assert cards.nth(0).bounding_box()['y'] == cards.nth(1).bounding_box()['y']
+    assert root.evaluate('e => e.scrollWidth <= e.clientWidth + 1'), width
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    assert root.evaluate("e => !!getComputedStyle(e).getPropertyValue('--p-color-brand')")
+    select = root.locator('.p-select-trigger')
+    select.press('Enter')
+    page.get_by_role('option').nth(3).click()
+    root.locator('.p-empty button').click()
+    expect(root.locator('.order-amount')).to_have_count(4)
+    assert requests[-2:] == ['FAILED', ''], requests
+    cancel = root.get_by_role('button', name='取消订单', exact=True)
+    refund = root.get_by_role('button', name='申请退款', exact=True)
+    expect(refund).to_have_count(1)
+    dialog = page.get_by_role('dialog')
+    cancel.press('Enter')
+    expect(dialog).to_contain_text('#1')
+    page.keyboard.press('Escape')
+    expect(dialog).to_have_count(0)
+    assert not mutations
+    if width < 1024:
+        refund.tap()
+    else:
+        refund.click()
+    expect(dialog).to_contain_text('#2')
+    submit = dialog.locator('footer button').last
+    dialog.locator('textarea').fill('   ')
+    expect(submit).to_be_disabled()
+    dialog.locator('textarea').fill('  fixture  ')
+    submit.click()
+    expect(dialog).to_have_count(0)
+    cancel.click()
+    submit.click()
+    expect(dialog).to_have_count(0)
+    assert mutations == [(BASE + '2/refund-request', {'reason': 'fixture'}), (BASE + '1/cancel', None)], mutations
+    assert not errors, errors
+    context.close()
+    print(f'orders {width} {theme} {palette} passed', flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--port', type=int, default=3000)
+    parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
+    parser.add_argument('--screenshots', type=Path)
+    options = parser.parse_args()
+    if options.screenshots:
+        options.screenshots.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as playwright:
+        chrome = playwright.chromium.launch(executable_path='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+        for size in options.widths:
+            for mode in ('light', 'dark'):
+                check(chrome, options, size, mode)
+        chrome.close()

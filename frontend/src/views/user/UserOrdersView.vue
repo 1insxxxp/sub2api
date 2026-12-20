@@ -1,82 +1,72 @@
 <template>
   <AppLayout>
-    <div class="space-y-4">
-      <!-- Filters -->
-      <div class="card p-4">
-        <div class="flex flex-wrap items-center gap-3">
-          <Select v-model="currentFilter" :options="statusFilters" class="w-36" @change="handlePageChange(1)" />
-          <div class="flex flex-1 items-center justify-end gap-2">
-            <button @click="fetchOrders" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')">
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-            </button>
-            <button class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Table -->
-      <OrderTable :orders="orders" :loading="loading">
-        <template #actions="{ row }">
-          <div class="flex items-center gap-2">
-            <button v-if="row.status === 'PENDING'" @click="handleCancel(row.id)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-yellow-600 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-900/20">
-              <Icon name="x" size="sm" />
-              <span>{{ t('payment.orders.cancel') }}</span>
-            </button>
-            <button v-if="canRequestRefund(row)" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20">
-              <Icon name="dollar" size="sm" />
-              <span>{{ t('payment.orders.requestRefund') }}</span>
-            </button>
-          </div>
+    <section class="user-orders" :aria-label="t('payment.orders.title')">
+      <PListToolbar :filter-label="t('common.filter')">
+        <template #search>
+          <PSelect :model-value="currentFilter" :label="t('payment.orders.status')"
+            :options="statusFilters" @update:model-value="setStatus" />
         </template>
-      </OrderTable>
+        <template #actions>
+          <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="fetchOrders" />
+          <PButton variant="primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</PButton>
+        </template>
+      </PListToolbar>
 
-      <!-- Pagination -->
-      <Pagination
-        v-if="pagination.total > 0"
-        :page="pagination.page"
-        :total="pagination.total"
-        :page-size="pagination.page_size"
-        @update:page="handlePageChange"
-        @update:pageSize="handlePageSizeChange"
-      />
-    </div>
-
-    <!-- Cancel Confirm Dialog -->
-    <BaseDialog :show="!!cancelTargetId" :title="t('payment.orders.cancel')" width="narrow" @close="cancelTargetId = null">
-      <p class="text-sm text-gray-600 dark:text-gray-300">{{ t('payment.confirmCancel') }}</p>
-      <template #footer>
-        <div class="flex justify-end gap-3">
-          <button class="btn btn-secondary" @click="cancelTargetId = null">{{ t('common.cancel') }}</button>
-          <button class="btn btn-danger" :disabled="actionLoading" @click="confirmCancel">{{ actionLoading ? t('common.processing') : t('payment.orders.cancel') }}</button>
-        </div>
-      </template>
-    </BaseDialog>
-
-    <!-- Refund Dialog -->
-    <BaseDialog :show="!!refundTarget" :title="t('payment.orders.requestRefund')" @close="refundTarget = null">
-      <div v-if="refundTarget" class="space-y-4">
-        <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-800">
-          <div class="flex justify-between text-sm">
-            <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderId') }}</span>
-            <span class="font-mono text-gray-900 dark:text-white">#{{ refundTarget.id }}</span>
-          </div>
-          <div class="mt-2 flex justify-between text-sm">
-            <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.amount') }}</span>
-            <span class="text-gray-900 dark:text-white">${{ refundTarget.amount.toFixed(2) }}</span>
-          </div>
-        </div>
-        <div>
-          <label class="input-label">{{ t('payment.refundReason') }}</label>
-          <textarea v-model="refundReason" rows="3" class="input mt-1 w-full" :placeholder="t('payment.refundReasonPlaceholder')" />
-        </div>
+      <div v-if="loading" role="status" :aria-label="t('common.loading')">
+        <PSkeleton :lines="5" height="44px" />
       </div>
-      <template #footer>
-        <div class="flex justify-end gap-3">
-          <button class="btn btn-secondary" @click="refundTarget = null">{{ t('common.cancel') }}</button>
-          <button class="btn btn-primary" :disabled="actionLoading || !refundReason.trim()" @click="confirmRefund">{{ actionLoading ? t('common.processing') : t('payment.orders.requestRefund') }}</button>
+      <PErrorState v-else-if="loadError" role="alert" :title="t('payment.orders.loadFailed')"
+        :message="loadError" retryable :retry-label="t('common.retry')" @retry="fetchOrders" />
+      <PEmptyState v-else-if="!orders.length" :illustration="currentFilter ? 'search' : 'empty'"
+        :title="t(currentFilter ? 'payment.orders.noMatches' : 'payment.orders.empty')">
+        <template v-if="currentFilter" #action>
+          <PButton @click="setStatus('')">{{ t('common.reset') }}</PButton>
+        </template>
+      </PEmptyState>
+      <div v-else class="order-results">
+        <OrderTable :orders="orders" :loading="loading" passion>
+          <template #actions="{ row }">
+            <PButton v-if="row.status === 'PENDING'" size="compact" @click="handleCancel(row.id)">
+              {{ t('payment.orders.cancel') }}
+            </PButton>
+            <PButton v-else-if="canRequestRefund(row)" size="compact" @click="openRefundDialog(row)">
+              {{ t('payment.orders.requestRefund') }}
+            </PButton>
+          </template>
+        </OrderTable>
+      </div>
+      <Pagination v-if="pagination.total > 0 && !loadError" variant="compact"
+        :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size"
+        @update:page="handlePageChange" @update:page-size="handlePageSizeChange" />
+
+      <PDialog :open="cancelTargetId !== null" :title="t('payment.orders.cancel')" width="narrow"
+        :close-label="t('common.close')" :dismissible="!actionLoading" @close="cancelTargetId = null">
+        <p>{{ t('payment.confirmCancel') }}</p>
+        <p class="order-reference">{{ t('payment.orders.orderId') }} <code>#{{ cancelTargetId }}</code></p>
+        <template #footer>
+          <PButton :disabled="actionLoading" @click="cancelTargetId = null">{{ t('common.cancel') }}</PButton>
+          <PButton variant="danger" :loading="actionLoading" @click="confirmCancel">{{ t('payment.orders.cancel') }}</PButton>
+        </template>
+      </PDialog>
+      <PDialog :open="!!refundTarget" :title="t('payment.orders.requestRefund')" :close-label="t('common.close')"
+        :dismissible="!actionLoading" @close="refundTarget = null">
+        <div v-if="refundTarget" class="refund-form">
+          <dl>
+            <dt>{{ t('payment.orders.orderId') }}</dt><dd><code>#{{ refundTarget.id }}</code></dd>
+            <dt>{{ t('payment.orders.amount') }}</dt><dd>${{ refundTarget.amount.toFixed(2) }}</dd>
+          </dl>
+          <label for="order-refund-reason">{{ t('payment.refundReason') }}</label>
+          <PTextarea id="order-refund-reason" v-model="refundReason" :rows="3" :disabled="actionLoading"
+            :placeholder="t('payment.refundReasonPlaceholder')" />
         </div>
-      </template>
-    </BaseDialog>
+        <template #footer>
+          <PButton :disabled="actionLoading" @click="refundTarget = null">{{ t('common.cancel') }}</PButton>
+          <PButton variant="primary" :loading="actionLoading" :disabled="!refundReason.trim()" @click="confirmRefund">
+            {{ t('payment.orders.requestRefund') }}
+          </PButton>
+        </template>
+      </PDialog>
+    </section>
   </AppLayout>
 </template>
 
@@ -90,9 +80,7 @@ import { extractI18nErrorMessage } from '@/utils/apiError'
 import type { PaymentOrder } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import Select from '@/components/common/Select.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PDialog, PEmptyState, PErrorState, PIconButton, PListToolbar, PSelect, PSkeleton, PTextarea } from '@/components/passion'
 import OrderTable from '@/components/payment/OrderTable.vue'
 
 const { t } = useI18n()
@@ -100,6 +88,8 @@ const router = useRouter()
 const appStore = useAppStore()
 
 const loading = ref(false)
+const loadError = ref('')
+let latestRequest = 0
 const actionLoading = ref(false)
 const orders = ref<PaymentOrder[]>([])
 const refundEligibleProviders = ref<Set<string>>(new Set())
@@ -117,7 +107,14 @@ const statusFilters = computed(() => [
   { value: 'REFUNDED', label: t('payment.status.refunded') },
 ])
 
+function setStatus(status: string | null) {
+  currentFilter.value = status ?? ''
+  handlePageChange(1)
+}
+
 async function fetchOrders() {
+  const request = ++latestRequest
+  loadError.value = ''
   loading.value = true
   try {
     const res = await paymentAPI.getMyOrders({
@@ -125,12 +122,14 @@ async function fetchOrders() {
       page_size: pagination.page_size,
       status: currentFilter.value || undefined,
     })
+    if (request !== latestRequest) return
     orders.value = res.data.items || []
     pagination.total = res.data.total || 0
   } catch (err: unknown) {
-    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+    if (request !== latestRequest) return
+    loadError.value = extractI18nErrorMessage(err, t, 'payment.errors', t('payment.orders.retryLater'))
   } finally {
-    loading.value = false
+    if (request === latestRequest) loading.value = false
   }
 }
 
@@ -140,7 +139,7 @@ function handlePageSizeChange(size: number) { pagination.page_size = size; pagin
 function handleCancel(orderId: number) { cancelTargetId.value = orderId }
 
 async function confirmCancel() {
-  if (!cancelTargetId.value) return
+  if (actionLoading.value || !cancelTargetId.value) return
   actionLoading.value = true
   try {
     await paymentAPI.cancelOrder(cancelTargetId.value)
@@ -157,7 +156,7 @@ async function confirmCancel() {
 function openRefundDialog(order: PaymentOrder) { refundTarget.value = order; refundReason.value = '' }
 
 async function confirmRefund() {
-  if (!refundTarget.value || !refundReason.value.trim()) return
+  if (actionLoading.value || !refundTarget.value || !refundReason.value.trim()) return
   actionLoading.value = true
   try {
     await paymentAPI.requestRefund(refundTarget.value.id, { reason: refundReason.value.trim() })
@@ -187,3 +186,24 @@ async function loadRefundEligibility() {
 
 onMounted(() => { fetchOrders(); loadRefundEligibility() })
 </script>
+
+<style scoped>
+.user-orders { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); }
+.user-orders :deep(.p-search) { flex: 0 1 12rem; min-width: 0; }
+.order-reference { margin-block-start: var(--p-space-12); color: var(--p-color-text-secondary); }
+.refund-form { display: grid; gap: var(--p-space-8); }
+.refund-form dl { display: grid; grid-template-columns: 1fr auto; gap: var(--p-space-8); padding-block-end: var(--p-space-16); margin-block-end: var(--p-space-8); border-block-end: 1px solid var(--p-color-border-subtle); }
+.refund-form dt { color: var(--p-color-text-secondary); }
+.refund-form dd { text-align: end; font-variant-numeric: tabular-nums; }
+.order-results { min-width: 0; }
+.order-results :deep(.table-wrapper) { border-radius: var(--p-radius-surface); }
+@media (min-width: 768px) and (max-width: 1279px) {
+  .order-results :deep(> div) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-12); }
+  .order-results :deep([data-mobile-table-row]) { margin-block: 0; }
+  .order-results :deep(.order-card) { height: 100%; grid-template-rows: auto 1fr auto; }
+}
+@media (max-width: 639px) {
+  .user-orders :deep(.p-search) { flex: 1 1 6rem; }
+  .user-orders :deep(.p-button) { min-height: var(--p-size-touch-target); }
+}
+</style>

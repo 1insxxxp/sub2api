@@ -29,7 +29,7 @@ const track = ref<HTMLElement>()
 const hovered = ref(false)
 const keyboardFocused = ref(false)
 const hintFocused = ref(false)
-const readingPage = computed(() => route.path.startsWith('/custom/'))
+const parkSupport = computed(() => route.path.startsWith('/custom/') || route.path === '/orders')
 const roamingBlocked = ref(!!props.onboardingBlocked || auth.supportBubbleDismissed)
 const pressed = ref(false)
 const pressSequence = ref(0)
@@ -40,11 +40,11 @@ const { dock, drag, grabbing, visible, motion, ambient, style: dockStyle, start,
 const { show: welcomeVisible, status: welcomeStatus, acceptStatus: acceptWelcomeStatus, dismiss: dismissWelcome } = useTrialOnboarding(
   computed(() => !!props.onboardingBlocked || open.value), visible,
 )
-watch([welcomeVisible, () => !!props.onboardingBlocked, hintFocused, () => auth.supportBubbleDismissed, readingPage], (blocked) => {
+watch([welcomeVisible, () => !!props.onboardingBlocked, hintFocused, () => auth.supportBubbleDismissed, parkSupport], (blocked) => {
   roamingBlocked.value = blocked.some(Boolean)
 }, { immediate: true })
 let restoreDock: (() => void) | undefined
-watch(readingPage, reading => {
+watch(parkSupport, reading => {
   if (reading) restoreDock = parkForReading()
   else {
     restoreDock?.()
@@ -56,7 +56,7 @@ const resting = computed(() => motion.value === 'resting' && !paused.value && !g
 const tucked = computed(() => resting.value && dock.value.atEdge && !ambient.value)
 const trialStatus = ref<SupportStatus | null>(null)
 const hintVisible = ref(false)
-const hintReady = computed(() => resting.value && visible.value && !!auth.user?.id && !auth.supportBubbleDismissed && !welcomeVisible.value && !props.onboardingBlocked && !readingPage.value)
+const hintReady = computed(() => resting.value && visible.value && !!auth.user?.id && !auth.supportBubbleDismissed && !welcomeVisible.value && !props.onboardingBlocked && !parkSupport.value)
 const launcherControlsDialog = computed(() => open.value || !auth.supportBubbleDismissed)
 const launcherLabel = computed(() => {
   if (!launcherControlsDialog.value) return t('onsiteSupport.mascot')
