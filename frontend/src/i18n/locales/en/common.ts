@@ -646,6 +646,8 @@ export default {
     creating: 'Creating…',
     createdTitle: 'API key created',
     createdDescription: 'Use this model name and API key to make requests.',
+    apiUrl: 'API URL',
+    apiUrlHint: 'This is the API base address. Add the path required by your client and protocol.',
     key: 'API key',
     copy: 'Copy',
     keyScope: 'This key is bound to the group and can use models allowed by that group.',

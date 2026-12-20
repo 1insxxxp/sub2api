@@ -103,6 +103,12 @@
           <strong>{{ createdKey.group }}</strong>
         </div>
         <div class="model-ranking-created-row">
+          <span>{{ t('modelRanking.apiUrl') }}</span>
+          <code>{{ apiEndpoint }}</code>
+          <button type="button" @click="copyToClipboard(apiEndpoint)">{{ t('modelRanking.copy') }}</button>
+        </div>
+        <p>{{ t('modelRanking.apiUrlHint') }}</p>
+        <div class="model-ranking-created-row">
           <span>{{ t('modelRanking.key') }}</span>
           <code>{{ createdKey.key }}</code>
           <button type="button" @click="copyToClipboard(createdKey.key)">{{ t('modelRanking.copy') }}</button>
@@ -137,6 +143,7 @@ const creating = computed(() => creatingItem.value !== null)
 const createdKey = ref<{ key: string; model: string; group: string } | null>(null)
 const { copyToClipboard } = useClipboard()
 const appStore = useAppStore()
+const apiEndpoint = computed(() => appStore.apiBaseUrl?.trim().replace(/\/+$/, '') || window.location.origin)
 
 async function createKey(item: ModelRankingItem): Promise<void> {
   if (creating.value) return

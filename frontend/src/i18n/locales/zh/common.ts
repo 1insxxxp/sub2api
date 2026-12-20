@@ -646,6 +646,8 @@ export default {
     creating: '创建中…',
     createdTitle: '密钥已创建',
     createdDescription: '使用以下模型名和密钥发起请求。',
+    apiUrl: '接口地址',
+    apiUrlHint: '这是接口基础地址，使用时请按客户端和协议要求填写路径。',
     key: '密钥',
     copy: '复制',
     keyScope: '密钥绑定该分组，可使用该分组允许的模型。',
