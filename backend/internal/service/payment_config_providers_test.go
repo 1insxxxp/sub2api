@@ -439,6 +439,94 @@ func TestUpdateProviderInstancePersistsEnabledAndSupportedTypes(t *testing.T) {
 	require.Equal(t, "alipay,wxpay", saved.SupportedTypes)
 }
 
+func TestUpdateProviderInstanceAllowsRemovingWxpayWhilePendingOrders(t *testing.T) {
+	t.Parallel()
+
+	for _, paymentType := range []string{payment.TypeAlipay, payment.TypeWxpay} {
+		for _, status := range pendingOrderStatuses {
+			t.Run(paymentType+"/"+status, func(t *testing.T) {
+				t.Parallel()
+
+				ctx := context.Background()
+				client := newPaymentConfigServiceTestClient(t)
+				svc := &PaymentConfigService{entClient: client}
+				config := validEasyPayProviderConfig(t)
+				instance, err := svc.CreateProviderInstance(ctx, CreateProviderInstanceRequest{
+					ProviderKey:    payment.TypeEasyPay,
+					Name:           "EasyPay",
+					Config:         config,
+					SupportedTypes: []string{payment.TypeAlipay, payment.TypeWxpay},
+					Enabled:        true,
+				})
+				require.NoError(t, err)
+
+				createPendingProviderConfigOrder(t, ctx, client, instance)
+				order, err := client.PaymentOrder.Query().Only(ctx)
+				require.NoError(t, err)
+				snapshot := buildPaymentOrderProviderSnapshot(&payment.InstanceSelection{
+					InstanceID:  strconv.FormatInt(instance.ID, 10),
+					ProviderKey: payment.TypeEasyPay,
+					Config:      config,
+				}, CreateOrderRequest{})
+				order, err = order.Update().SetPaymentType(paymentType).SetStatus(status).SetProviderSnapshot(snapshot).Save(ctx)
+				require.NoError(t, err)
+
+				// The edit dialog submits the full form and leaves the stored secret blank.
+				submittedConfig := validEasyPayProviderConfig(t)
+				submittedConfig["pkey"] = ""
+				updated, err := svc.UpdateProviderInstance(ctx, instance.ID, UpdateProviderInstanceRequest{
+					Config:         submittedConfig,
+					SupportedTypes: []string{payment.TypeAlipay},
+					Enabled:        boolPtrValue(true),
+				})
+				require.NoError(t, err)
+				require.True(t, updated.Enabled)
+				require.Equal(t, payment.TypeAlipay, updated.SupportedTypes)
+				savedConfig, err := svc.decryptConfig(updated.Config)
+				require.NoError(t, err)
+				require.Equal(t, config, savedConfig)
+
+				limits, err := svc.GetAvailableMethodLimits(ctx)
+				require.NoError(t, err)
+				require.Contains(t, limits.Methods, payment.TypeAlipay)
+				require.NotContains(t, limits.Methods, payment.TypeWxpay)
+
+				loadBalancer := payment.NewDefaultLoadBalancer(client, nil)
+				_, err = loadBalancer.SelectInstance(ctx, payment.TypeEasyPay, payment.TypeWxpay, payment.StrategyRoundRobin, 1)
+				require.ErrorContains(t, err, "no enabled instance")
+				selection, err := loadBalancer.SelectInstance(ctx, payment.TypeEasyPay, payment.TypeAlipay, payment.StrategyRoundRobin, 1)
+				require.NoError(t, err)
+				require.Equal(t, strconv.FormatInt(instance.ID, 10), selection.InstanceID)
+
+				payments := &PaymentService{entClient: client, loadBalancer: loadBalancer}
+				webhookProvider, err := payments.GetWebhookProvider(ctx, payment.TypeEasyPay, order.OutTradeNo)
+				require.NoError(t, err)
+				require.Equal(t, payment.TypeEasyPay, webhookProvider.ProviderKey())
+				require.Equal(t, "EasyPay", webhookProvider.Name())
+				metadataProvider, ok := webhookProvider.(payment.MerchantIdentityProvider)
+				require.True(t, ok)
+				require.Equal(t, config["pid"], metadataProvider.MerchantIdentityMetadata()["pid"])
+				refundInstance, err := payments.getRefundOrderProviderInstance(ctx, order)
+				require.NoError(t, err)
+				require.Equal(t, instance.ID, refundInstance.ID)
+
+				_, err = svc.UpdateProviderInstance(ctx, instance.ID, UpdateProviderInstanceRequest{Enabled: boolPtrValue(false)})
+				require.Equal(t, "PENDING_ORDERS", infraerrors.Reason(err))
+				err = svc.DeleteProviderInstance(ctx, instance.ID)
+				require.Equal(t, "PENDING_ORDERS", infraerrors.Reason(err))
+
+				savedOrder, err := client.PaymentOrder.Get(ctx, order.ID)
+				require.NoError(t, err)
+				require.Equal(t, status, savedOrder.Status)
+				require.Equal(t, order.PaymentType, savedOrder.PaymentType)
+				require.Equal(t, order.Amount, savedOrder.Amount)
+				require.Equal(t, order.ProviderInstanceID, savedOrder.ProviderInstanceID)
+				require.Equal(t, order.ProviderSnapshot, savedOrder.ProviderSnapshot)
+			})
+		}
+	}
+}
+
 func TestUpdateProviderInstanceRejectsProtectedConfigChangesWhilePendingOrders(t *testing.T) {
 	t.Parallel()
 

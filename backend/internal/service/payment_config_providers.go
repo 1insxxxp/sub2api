@@ -383,33 +383,7 @@ func (s *PaymentConfigService) UpdateProviderInstance(ctx context.Context, id in
 		u.SetConfig(enc)
 	}
 	if req.SupportedTypes != nil {
-		// Check pending orders before removing payment types
-		count, err := getPendingOrderCount()
-		if err != nil {
-			return nil, err
-		}
-		if count > 0 {
-			// Load current instance to compare types
-			oldTypes := strings.Split(current.SupportedTypes, ",")
-			newTypes := req.SupportedTypes
-			for _, ot := range oldTypes {
-				ot = strings.TrimSpace(ot)
-				if ot == "" {
-					continue
-				}
-				found := false
-				for _, nt := range newTypes {
-					if strings.TrimSpace(nt) == ot {
-						found = true
-						break
-					}
-				}
-				if !found {
-					return nil, infraerrors.Conflict("PENDING_ORDERS", "cannot remove payment types while instance has pending orders").
-						WithMetadata(map[string]string{"count": strconv.Itoa(count)})
-				}
-			}
-		}
+		// Supported types control new orders. Existing orders keep their provider binding.
 		u.SetSupportedTypes(joinTypes(req.SupportedTypes))
 	}
 	if req.Enabled != nil {
