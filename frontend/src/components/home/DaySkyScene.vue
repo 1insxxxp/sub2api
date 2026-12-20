@@ -10,7 +10,9 @@ import {
 } from 'three'
 import { cloudNoise, skyFragmentShader, skyResolution, skyVertexShader } from './daySky'
 
-const props = defineProps<{ paused?: boolean }>()
+type DayFrame = { time: number; x: number; y: number }
+const props = defineProps<{ paused?: boolean; resume?: DayFrame }>()
+const emit = defineEmits<{ suspend: [frame: DayFrame] }>()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const ready = ref(false)
 let dispose: (() => void) | undefined
@@ -40,10 +42,10 @@ onMounted(() => {
   noise.wrapS = noise.wrapT = noise.wrapR = MirroredRepeatWrapping
   noise.unpackAlignment = 1
   noise.needsUpdate = true
-  const pointer = new Vector2()
+  const pointer = new Vector2(props.resume?.x, props.resume?.y)
   const target = new Vector2()
   const material = new ShaderMaterial({
-    uniforms: { uNoise: { value: noise }, uTime: { value: 0 }, uAspect: { value: 1 }, uPointer: { value: pointer } },
+    uniforms: { uNoise: { value: noise }, uTime: { value: props.resume?.time ?? 0 }, uAspect: { value: 1 }, uPointer: { value: pointer } },
     vertexShader: skyVertexShader,
     fragmentShader: skyFragmentShader,
     depthTest: false,
@@ -80,11 +82,12 @@ onMounted(() => {
     last = now
     pendingTime += delta
     sinceDraw += delta
-    material.uniforms.uTime.value += delta
+
     // Keep the frame grid stable even when rAF timestamps are rounded just below a deadline.
     const steps = Math.floor((pendingTime + 0.0005) / interval)
     if (steps > 0) {
       pendingTime -= steps * interval
+      material.uniforms.uTime.value += sinceDraw
       pointer.lerp(target, 1 - Math.exp(-sinceDraw * 2.8))
       sinceDraw = 0
       draw()
@@ -129,6 +132,8 @@ onMounted(() => {
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches
   const observer = new ResizeObserver(resize)
   dispose = () => {
+    // Preserve only the displayed frame, never the GPU resources or time spent at night.
+    emit('suspend', { time: material.uniforms.uTime.value, x: pointer.x, y: pointer.y })
     released = true
     stop()
     syncPaused = undefined

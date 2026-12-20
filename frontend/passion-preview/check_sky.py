@@ -103,6 +103,15 @@ def check(browser, args, width, mode):
     page.evaluate('scrollTo(0, 0)')
     page.wait_for_function(f'window.__sceneDraws > {offscreen_draws}')
 
+    # Hold the daylight frame so re-creating the WebGL canvas cannot hide a restart.
+    if mode == 'light':
+        page.locator('.motion-toggle').click()
+        expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'false')
+        # Locator screenshots also include overlapping controls. Match their hover state.
+        page.mouse.move(0, 0)
+        page.wait_for_timeout(300)
+        before_flight = bird.bounding_box()
+        before_sky = pixels(canvas)
     toggle = page.locator('.public-preferences button').last
     toggle.click()
     next_mode = 'dark' if mode == 'light' else 'light'
@@ -113,6 +122,17 @@ def check(browser, args, width, mode):
     toggle.click()
     expect(root).to_have_attribute('data-theme', mode)
     page.wait_for_timeout(1250)
+
+    if mode == 'light':
+        expect(canvas).to_be_visible(timeout=15000)
+        page.wait_for_function("getComputedStyle(document.querySelector('.day-sky-canvas')).opacity === '1'")
+        page.mouse.move(0, 0)
+        page.wait_for_timeout(300)
+        after_flight = bird.bounding_box()
+        assert abs(after_flight['x'] - before_flight['x']) < 1, (width, 'flight restarted')
+        assert abs(after_flight['y'] - before_flight['y']) < 1, (width, 'glide restarted')
+        assert changed(before_sky, pixels(canvas)) < width, (width, 'clouds restarted')
+        page.locator('.motion-toggle').click()
 
     page.emulate_media(reduced_motion='reduce')
     expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'false')

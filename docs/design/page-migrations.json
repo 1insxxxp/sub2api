@@ -819,7 +819,7 @@
         { "path": "frontend/src/components/home/IntegrationExample.vue", "styleGuard": true, "publicComponents": ["PIconButton", "PSegmentedControl"] }
       ],
       "regions": ["响应式导航和客服入口", "品牌与全幅蓝天白云振翅飞鸟、夜间宇宙动画", "合成数据预览、接入地址和示例复制"],
-      "compatibility": ["保留管理员自定义首页、紧凑模式、模型广场开关、文档和登录身份分流", "HomeAtmosphere 为首页自然场景特例，保留原场景色，不参与普通界面硬编码色检查；体积云、五鸟振翅与主题交叉淡化；暂停、减少动态、离屏和隐藏标签页停止循环"],
+      "compatibility": ["保留管理员自定义首页、紧凑模式、模型广场开关、文档和登录身份分流", "HomeAtmosphere 为首页自然场景特例，保留原场景色，不参与普通界面硬编码色检查；体积云、五鸟振翅与主题交叉淡化，昼夜切换保留白天飞行位置、云层时间和视差；暂停、减少动态、离屏和隐藏标签页停止循环"],
       "remaining": ["真机与辅助技术验收、站点定制内容复核"],
       "evidence": ["frontend/src/views/__tests__/HomeView.spec.ts", "frontend/src/views/__tests__/HomeView.compact.spec.ts", "frontend/src/components/home/__tests__/HomeAtmosphere.spec.ts", "frontend/src/components/home/__tests__/RelayScene.spec.ts", "frontend/src/components/home/__tests__/DaySkyScene.spec.ts", "frontend/src/components/home/__tests__/daySky.spec.ts", "frontend/passion-preview/check_public.py", "frontend/passion-preview/check_sky.py"]
     },
