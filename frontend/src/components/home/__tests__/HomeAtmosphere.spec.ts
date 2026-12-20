@@ -33,7 +33,11 @@ describe('Home atmosphere', () => {
     const page = render()
     await flushPromises()
     expect(page.findAll('.cloud')).toHaveLength(2)
-    expect(page.findAll('.flock span')).toHaveLength(5)
+    const birds = page.findAll('.flock span')
+    expect(birds).toHaveLength(5)
+    for (const bird of birds) {
+      expect(bird.findAll('.wing .tip')).toHaveLength(2)
+    }
     expect(page.find('.day-test').exists()).toBe(true)
     expect(page.find('.night-test').exists()).toBe(false)
     await page.setProps({ dark: true })

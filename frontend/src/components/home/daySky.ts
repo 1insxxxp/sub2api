@@ -52,8 +52,11 @@ float joinCloud(float a, float b) {
 float density(vec3 p) {
   // Two wind layers: distant banks drift more slowly than the sunlit foreground.
   float nearLayer = 1.0 - smoothstep(0.72, 1.12, p.y);
-  p.x -= mix(0.24 * sin(uTime * 0.019), 0.46 * sin(uTime * 0.032), nearLayer);
-  p.y += 0.045 * sin(uTime * 0.038 + p.x * 0.55);
+  // The front edge rises ahead of the body. Keep the drift bounded on narrow screens.
+  float gust = sin(uTime * 0.092 + p.x * 0.72 + p.z * 0.39);
+  float drift = mix(0.24 * sin(uTime * 0.019), 0.42 * sin(uTime * 0.032), nearLayer);
+  p.x -= drift + gust * (0.028 + 0.023 * nearLayer);
+  p.y += 0.045 * sin(uTime * 0.038 + p.x * 0.55) - 0.057 * gust * nearLayer;
   float portrait = 1.0 - smoothstep(0.56, 1.15, uAspect);
   vec3 q = p - vec3(uAspect * 1.55, -1.12 - portrait * 0.48, 0.0);
   float d = puff(q, vec3(-1.0, -0.15, 0.0), vec3(1.45, 0.68, 0.9));
@@ -75,10 +78,10 @@ float density(vec3 p) {
   bank = min(bank, puff(p, vec3(uAspect * 1.79, 1.83, -0.7), vec3(1.04, 0.28, 0.62)));
   d = min(d, bank);
   if (d > 0.25) return 0.0;
-  vec3 wind = vec3(0.011, 0.003, 0.001) * uTime * mix(0.48, 1.0, nearLayer);
+  vec3 wind = vec3(0.008, 0.002, 0.001) * uTime * mix(0.48, 1.0, nearLayer);
   float detail = texture(uNoise, p * 0.49 - wind).r * 0.61
-    + texture(uNoise, p * 1.55 - wind * 1.5).r * 0.28
-    + texture(uNoise, p * 4.0 - wind * 1.8).r * 0.11;
+    + texture(uNoise, p * 1.55 - wind * 2.35).r * 0.28
+    + texture(uNoise, p * 4.0 - wind * 4.3).r * 0.11;
   float edge = 1.0 - smoothstep(0.16, 0.25, d);
   float softness = smoothstep(0.72, 1.12, p.y);
   return edge * mix(1.0, 0.65, softness) * smoothstep(-0.015, 0.22, -d + (detail - 0.51) * mix(1.44, 1.05, softness));
@@ -103,7 +106,7 @@ void main() {
       float skylight = smoothstep(-1.85, 0.65, p.y);
       vec3 shade = mix(vec3(0.4, 0.58, 0.8), vec3(0.65, 0.78, 0.91), skylight);
       vec3 color = mix(shade, vec3(1.04, 1.025, 0.995), light);
-      color = mix(color, sky, mix(0.16, 0.045, smoothstep(-1.1, 0.55, depth)));
+      color = mix(color, sky, mix(0.24, 0.045, smoothstep(-1.1, 0.55, depth)));
       float alpha = 1.0 - exp(-amount * 0.65);
       cloud.rgb += (1.0 - cloud.a) * color * alpha;
       cloud.a += (1.0 - cloud.a) * alpha;
