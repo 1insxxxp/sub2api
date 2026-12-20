@@ -167,11 +167,16 @@ def check_page(browser, args, width, mode):
             expect(page).to_have_url(f'http://127.0.0.1:{args.port}{path}')
             expect(page.locator('.passion-admin-shell')).to_be_visible()
             expect(root).to_have_attribute('data-palette', 'teal')
-    # Client-side navigation proves the document-wide theme does not leak to user routes.
+    # Keep the workspace palette when leaving admin. The public page owns its own scope.
     page.evaluate("document.querySelector('#app-sidebar a[href=\"/keys\"]').click()")
     expect(page.locator('.keys-surface')).to_be_visible()
-    expect(root).not_to_have_class('passion-ui admin-console-theme')
-    assert not page.evaluate("document.documentElement.classList.contains('passion-ui')")
+    expect(page.locator('html.workspace-console-theme.passion-ui:not(.admin-console-theme)')).to_have_count(1)
+    expect(root).to_have_attribute('data-palette', 'teal')
+    expect(page.locator('.keys-surface')).to_have_attribute('data-palette', 'teal')
+    page.evaluate("() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/home')")
+    expect(page.locator('.public-home')).to_be_visible()
+    expect(page.locator('html.workspace-console-theme, html.admin-console-theme, html.passion-ui')).to_have_count(0)
+    expect(page.locator('.public-home')).to_have_attribute('data-palette', 'teal')
     assert not errors, errors
     context.close()
     print(f'admin {width} {mode} passed', flush=True)
@@ -186,11 +191,11 @@ def main():
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=args.chrome)
         for width in (390, 1440, 320, 768, 1024, 1280):
+            browser = playwright.chromium.launch(executable_path=args.chrome)
             for mode in ('light', 'dark'):
                 check_page(browser, args, width, mode)
-        browser.close()
+            browser.close()
 
 
 if __name__ == '__main__':

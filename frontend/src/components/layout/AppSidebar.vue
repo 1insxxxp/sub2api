@@ -19,12 +19,11 @@
       <!-- Custom Logo or Default Logo -->
       <router-link
         :to="homePath"
-        class="sidebar-logo flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-[linear-gradient(135deg,#2563eb,#3b82f6,#06b6d4)] p-0.5 shadow-[0_10px_26px_rgba(37,99,235,0.14)] ring-1 ring-blue-300/50 transition-opacity hover:opacity-80"
+        class="sidebar-logo flex items-center justify-center overflow-hidden transition-opacity hover:opacity-80"
+        :aria-label="siteName || t('nav.dashboard')"
         @click="handleMenuItemClick(homePath)"
       >
-        <div class="flex h-full w-full items-center justify-center overflow-hidden rounded-[0.42rem] bg-white/95 dark:bg-dark-950/90">
-          <img v-if="settingsLoaded" :src="siteLogo || '/logo-passion-api-mark.png'" alt="Logo" class="h-full w-full object-contain" />
-        </div>
+        <PublicLogo class="h-full w-full object-contain" />
       </router-link>
       <div class="sidebar-brand" :class="{ 'sidebar-brand-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">
         <router-link
@@ -205,7 +204,7 @@
 
     <!-- Bottom Section -->
     <div class="sidebar-footer-shell mt-auto border-t border-gray-100 p-3 dark:border-dark-800">
-      <PThemePicker v-if="adminDesign && !sidebarCollapsed" v-model="palette" class="admin-palette-picker" :label="t('common.appearance.palette')" :options="paletteOptions" :mode="appearance['data-theme']" />
+      <PThemePicker v-if="!sidebarCollapsed" v-model="palette" class="workspace-palette-picker admin-palette-picker" :label="t('common.appearance.palette')" :options="paletteOptions" :mode="appearance['data-theme']" />
       <div v-if="!sidebarCollapsed" class="relative mb-2">
         <button
           type="button"
@@ -283,8 +282,7 @@ import { PThemePicker } from '@/components/passion'
 import { usePassionAppearance, usePassionPreferences } from '@/composables/usePassionAppearance'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
-import { sanitizeUrl } from '@/utils/url'
-import { revealTheme } from '@/utils/themeTransition'
+import PublicLogo from './PublicLogo.vue'
 import { resolveCustomMenuNavigation } from '@/utils/custom-menu-navigation'
 import { orderSidebarItems } from '@/utils/sidebar-order'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
@@ -332,7 +330,6 @@ function applyFeatureFlags(items: NavItem[]): NavItem[] {
 const { t } = useI18n()
 
 const route = useRoute()
-const adminDesign = computed(() => route.path.startsWith('/admin/'))
 const { palette } = usePassionPreferences()
 const appearance = usePassionAppearance()
 const paletteOptions = computed(() => (['blue', 'teal', 'coral', 'graphite'] as const).map(value => ({ value, label: t(`common.appearance.${value}`) })))
@@ -345,7 +342,7 @@ const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 
 const mobileOpen = computed(() => appStore.mobileOpen)
 const isMobileViewport = useMediaQuery('(max-width: 1023px)')
-const sidebarCollapsed = computed(() => appStore.sidebarCollapsed && !(adminDesign.value && isMobileViewport.value))
+const sidebarCollapsed = computed(() => appStore.sidebarCollapsed && !isMobileViewport.value)
 const mobileDrawerOpen = computed(() => isMobileViewport.value && mobileOpen.value)
 const sidebarRef = ref<HTMLElement | null>(null)
 let drawerTrigger: HTMLElement | null = null
@@ -370,9 +367,7 @@ const groupExpandOverrides = ref<Map<string, boolean>>(new Map())
 
 // Site settings from appStore (cached, no flicker)
 const siteName = computed(() => appStore.siteName)
-const siteLogo = computed(() => sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
 const siteVersion = computed(() => appStore.siteVersion)
-const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 
 // SVG Icon Components
 const DashboardIcon = {
@@ -1113,19 +1108,14 @@ function toggleSidebar() {
   appStore.toggleSidebar()
 }
 
-function toggleTheme(event: MouseEvent) {
-  const button = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
-  const apply = () => {
-    isDark.value = !isDark.value
-    document.documentElement.classList.toggle('dark', isDark.value)
-    try {
-      localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
-    } catch {
-      // Theme switching remains available when browser storage is blocked.
-    }
+function toggleTheme() {
+  isDark.value = !isDark.value
+  document.documentElement.classList.toggle('dark', isDark.value)
+  try {
+    localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
+  } catch {
+    // Theme switching remains available when browser storage is blocked.
   }
-  if (adminDesign.value) apply()
-  else void revealTheme(button, apply)
 }
 
 function closeMobile() {

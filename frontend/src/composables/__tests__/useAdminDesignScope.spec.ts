@@ -21,6 +21,7 @@ describe('admin design scope', () => {
     enabled.value = true
     await nextTick()
     expect(root.classList.contains('passion-ui')).toBe(true)
+    expect(root.classList.contains('workspace-console-theme')).toBe(true)
     expect(root.dataset.theme).toBe('light')
     root.classList.add('dark')
     await nextTick()
@@ -33,6 +34,7 @@ describe('admin design scope', () => {
     enabled.value = false
     await nextTick()
     expect(root.classList.contains('passion-ui')).toBe(false)
+    expect(root.classList.contains('workspace-console-theme')).toBe(false)
     expect(root.dataset.theme).toBeUndefined()
     expect(root.dataset.palette).toBeUndefined()
     expect(root.classList.contains('dark')).toBe(true)
@@ -43,6 +45,7 @@ describe('admin design scope', () => {
   it('preserves pre-existing document attributes when the app unmounts', () => {
     const root = document.documentElement
     root.classList.add('passion-ui')
+    root.classList.add('workspace-console-theme')
     root.dataset.theme = 'custom'
     root.dataset.palette = 'custom'
     const view = mount(defineComponent({
@@ -52,5 +55,6 @@ describe('admin design scope', () => {
     expect(root.dataset.theme).toBe('custom')
     expect(root.dataset.palette).toBe('custom')
     expect(root.classList.contains('passion-ui')).toBe(true)
+    expect(root.classList.contains('workspace-console-theme')).toBe(true)
   })
 })

@@ -2,8 +2,8 @@
 import { RouterView, useRouter, useRoute } from 'vue-router'
 import { computed, onMounted, onBeforeUnmount, provide, watch } from 'vue'
 import '@/styles/admin-workspace.css'
+import '@/styles/workspace-shell.css'
 import '@/styles/admin-passion.css'
-import { useAdminDesignScope } from '@/composables/useAdminDesignScope'
 import { adminAppearanceKey } from '@/composables/useAdminAppearance'
 import Toast from '@/components/common/Toast.vue'
 import NavigationProgress from '@/components/common/NavigationProgress.vue'
@@ -20,7 +20,6 @@ const router = useRouter()
 const route = useRoute()
 const adminAppearance = computed(() => route.path.startsWith('/admin/'))
 provide(adminAppearanceKey, adminAppearance)
-useAdminDesignScope(adminAppearance)
 watch(adminAppearance, (enabled) => {
   document.documentElement.classList.toggle('admin-console-theme', enabled)
 }, { immediate: true })

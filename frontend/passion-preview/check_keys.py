@@ -40,6 +40,53 @@ def mock_api(route, port):
     route.fulfill(json=dict(code=0, message='ok', data=data))
 
 
+def check_sidebar(page, args, surface, width, mode, palette):
+    root = page.locator('html.workspace-console-theme.passion-ui:not(.admin-console-theme)')
+    expect(root).to_have_attribute('data-theme', mode)
+    expect(root).to_have_attribute('data-palette', palette)
+    assert root.evaluate('el => getComputedStyle(el).fontSize') == '16px'
+    sidebar = page.locator('#app-sidebar')
+    page.wait_for_function('document.querySelector(".sidebar-logo img")?.naturalWidth > 0')
+    assert page.locator('.app-header-shell').bounding_box()['height'] == sidebar.locator('.sidebar-header').bounding_box()['height'] == 52
+    picker = sidebar.locator('.workspace-palette-picker')
+    menu = page.get_by_role('button', name='Toggle Menu', exact=True)
+    if width < 1024:
+        menu.tap()
+        expect(sidebar).to_have_attribute('aria-modal', 'true')
+        expect(page.locator('.app-shell-main')).to_have_attribute('inert', '')
+        assert sidebar.bounding_box()['width'] <= width - 48
+    else:
+        assert round(sidebar.bounding_box()['width']) == 216
+    expect(picker).to_be_visible()
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'sidebar-{width}-{mode}.png', animations='disabled')
+    radio = picker.locator('input:checked')
+    radio.focus()
+    page.keyboard.press('ArrowRight')
+    next_palette = {'blue': 'teal', 'teal': 'coral', 'coral': 'graphite', 'graphite': 'blue'}[palette]
+    expect(root).to_have_attribute('data-palette', next_palette)
+    expect(surface).to_have_attribute('data-palette', next_palette)
+    page.keyboard.press('ArrowLeft')
+    expect(root).to_have_attribute('data-palette', palette)
+    if width < 1024:
+        page.keyboard.press('Escape')
+        expect(menu).to_be_focused()
+        expect(page.locator('.app-shell-main')).not_to_have_attribute('inert', '')
+    elif width == 1440:
+        sidebar.get_by_role('button', name='收起', exact=True).click()
+        expect(picker).to_be_hidden()
+        assert round(sidebar.bounding_box()['width']) == 64
+        page.set_viewport_size({'width': 390, 'height': 700})
+        menu.click()
+        expect(picker).to_be_visible()
+        expect(sidebar.locator('.sidebar-brand')).to_be_visible()
+        page.keyboard.press('Escape')
+        page.set_viewport_size({'width': width, 'height': 900})
+        expect(picker).to_be_hidden()
+        sidebar.get_by_title('展开', exact=True).click()
+        expect(picker).to_be_visible()
+
+
 def check_page(browser, args, width, mode):
     context = browser.new_context(viewport={'width': width, 'height': 900}, has_touch=width < 1280,
                                   locale='zh-CN', reduced_motion='reduce', service_workers='block')
@@ -84,6 +131,7 @@ def check_page(browser, args, width, mode):
     assert 'private-fixture' not in workspace.inner_html()
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'keys-{width}-{mode}.png', animations='disabled')
+    check_sidebar(page, args, surface, width, mode, palette)
     if width < 1280:
         rows.first.locator('.key-card-details-toggle').tap()
         expect(rows.first.locator('.key-card-details')).to_be_visible()
@@ -153,11 +201,11 @@ def main():
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=args.chrome)
         for width in (390, 1440, 320, 768, 1024, 1280):
+            browser = playwright.chromium.launch(executable_path=args.chrome)
             for mode in ('light', 'dark'):
                 check_page(browser, args, width, mode)
-        browser.close()
+            browser.close()
 
 
 if __name__ == '__main__':

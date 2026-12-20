@@ -55,10 +55,12 @@ afterEach(() => {
 })
 
 describe('AppLayout mobile sidebar isolation', () => {
-  it('only enables the flat admin shell on admin routes', async () => {
+  it('shares the flat workspace shell while preserving the admin route marker', async () => {
     const view = await mountLayout()
     expect(view.find('.passion-admin-shell').exists()).toBe(false)
-    expect(view.findAll('.pointer-events-none')).toHaveLength(3)
+    expect(view.find('.passion-workspace-shell').exists()).toBe(true)
+    expect(document.documentElement.classList.contains('workspace-console-theme')).toBe(true)
+    expect(view.findAll('.pointer-events-none')).toHaveLength(0)
     route.path = '/admin/accounts'
     await flushPromises()
     expect(view.find('.passion-admin-shell').exists()).toBe(true)
@@ -78,6 +80,7 @@ describe('AppLayout mobile sidebar isolation', () => {
     await flushPromises()
     expect(view.get('.app-shell-main').attributes('inert')).toBeUndefined()
     expect(document.documentElement.classList.contains('mobile-sidebar-open')).toBe(false)
+    expect(document.documentElement.classList.contains('workspace-console-theme')).toBe(true)
   })
 
   it('releases the background when switching to desktop and does not reopen on returning to mobile', async () => {
@@ -100,6 +103,7 @@ describe('AppLayout mobile sidebar isolation', () => {
     wrapper = undefined
     expect(appStore.mobileOpen).toBe(false)
     expect(document.documentElement.classList.contains('mobile-sidebar-open')).toBe(false)
+    expect(document.documentElement.classList.contains('workspace-console-theme')).toBe(false)
   })
 
   it('does not remove another dialog scroll lock', async () => {

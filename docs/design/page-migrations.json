@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "designVersion": "1.2.0",
-  "updated": "2026-12-20",
+  "updated": "2026-12-21",
   "pages": [
     {
       "id": "main:/:pathMatch(.*)*",
@@ -241,7 +241,7 @@
       "route": "/affiliate",
       "mode": "main",
       "component": "frontend/src/views/user/AffiliateView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -305,7 +305,7 @@
       "route": "/available-channels",
       "mode": "main",
       "component": "frontend/src/views/user/AvailableChannelsView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -313,7 +313,7 @@
       "route": "/balance-transfer",
       "mode": "main",
       "component": "frontend/src/views/user/BalanceTransferView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -321,7 +321,7 @@
       "route": "/batch-image",
       "mode": "main",
       "component": "frontend/src/views/user/BatchImageGuideView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -329,7 +329,7 @@
       "route": "/custom-groups",
       "mode": "main",
       "component": "frontend/src/views/user/CustomGroupsView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -337,7 +337,7 @@
       "route": "/custom/:id",
       "mode": "main",
       "component": "frontend/src/views/user/CustomPageView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -345,7 +345,7 @@
       "route": "/dashboard",
       "mode": "main",
       "component": "frontend/src/views/user/DashboardView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -378,7 +378,7 @@
       "route": "/images",
       "mode": "main",
       "component": "frontend/src/views/user/ImageStudioView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -394,7 +394,7 @@
       "route": "/keys",
       "mode": "main",
       "component": "frontend/src/views/user/KeysView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "review",
       "unit": "keys"
     },
@@ -420,7 +420,7 @@
       "route": "/lottery",
       "mode": "main",
       "component": "frontend/src/views/user/LotteryView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -428,7 +428,7 @@
       "route": "/model-plaza",
       "mode": "main",
       "component": "frontend/src/views/ModelPlazaView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -436,7 +436,7 @@
       "route": "/model-ranking",
       "mode": "main",
       "component": "frontend/src/views/user/ModelRankingView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -444,7 +444,7 @@
       "route": "/model-status",
       "mode": "main",
       "component": "frontend/src/views/ModelStatusView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -468,7 +468,7 @@
       "route": "/orders",
       "mode": "main",
       "component": "frontend/src/views/user/UserOrdersView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -476,7 +476,7 @@
       "route": "/payment/airwallex",
       "mode": "main",
       "component": "frontend/src/views/user/AirwallexPaymentView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -484,7 +484,7 @@
       "route": "/payment/qrcode",
       "mode": "main",
       "component": "frontend/src/views/user/PaymentQRCodeView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -500,7 +500,7 @@
       "route": "/payment/stripe",
       "mode": "main",
       "component": "frontend/src/views/user/StripePaymentView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -516,7 +516,7 @@
       "route": "/profile",
       "mode": "main",
       "component": "frontend/src/views/user/ProfileView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -524,7 +524,7 @@
       "route": "/purchase",
       "mode": "main",
       "component": "frontend/src/views/user/PaymentView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -532,7 +532,7 @@
       "route": "/redeem",
       "mode": "main",
       "component": "frontend/src/views/user/RedeemView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -557,7 +557,7 @@
       "route": "/settings/mcp",
       "mode": "main",
       "component": "frontend/src/views/user/MCPView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -573,7 +573,7 @@
       "route": "/subscriptions",
       "mode": "main",
       "component": "frontend/src/views/user/SubscriptionsView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -581,7 +581,7 @@
       "route": "/usage",
       "mode": "main",
       "component": "frontend/src/views/user/UsageView.vue",
-      "shell": "legacy",
+      "shell": "passion-user",
       "status": "pending"
     },
     {
@@ -594,6 +594,21 @@
     }
   ],
   "units": [
+    {
+      "id": "user-shell",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/styles/workspace-shell.css", "styleGuard": true, "scope": ".workspace-console-theme.passion-ui", "important": 1 },
+        { "path": "frontend/src/components/layout/AppLayout.vue", "styleGuard": true },
+        { "path": "frontend/src/components/layout/AppSidebar.vue", "publicComponents": ["PThemePicker"] },
+        { "path": "frontend/src/components/layout/AppHeader.vue" },
+        { "path": "frontend/src/composables/useWorkspaceDesignScope.ts" }
+      ],
+      "regions": ["用户和管理员共用导航及顶部栏外观", "用户页画布与响应式留白", "四套色盘、浅深主题和手机抽屉"],
+      "compatibility": ["保留现有导航权限、菜单开关、余额与订阅数据、引导和退出登录行为", "用户页内部保持原业务组件，单独状态站和公开入口不继承工作台样式", "模型广场与模型状态只在实际渲染 AppLayout 时启用框架"],
+      "remaining": ["其他页面内部及业务弹窗逐项迁移", "真实设备和辅助技术验收"],
+      "evidence": ["frontend/src/components/layout/__tests__/AppLayoutMobileSidebar.spec.ts", "frontend/src/composables/__tests__/useAdminDesignScope.spec.ts", "frontend/passion-preview/check_keys.py", "frontend/passion-preview/check_admin.py"]
+    },
     {
       "id": "public-home",
       "status": "review",
@@ -634,8 +649,7 @@
         {
           "path": "frontend/src/styles/admin-passion.css",
           "styleGuard": true,
-          "scope": ".admin-console-theme.passion-ui",
-          "important": 1
+          "scope": ".admin-console-theme.passion-ui"
         },
         {
           "path": "frontend/src/App.vue"
@@ -764,7 +778,7 @@
       "compatibility": [
         "DataTable、Pagination、BaseDialog和复杂分组Select继续保留",
         "API密钥业务、权限、数据字段及提交结构不变",
-        "用户端共享AppLayout框架仍等待迁移"
+        "AppLayout 提供公共外观，页面及传送菜单仍独立接收色盘与主题"
       ],
       "remaining": [
         "复杂表单及兼容组件的完整迁移",

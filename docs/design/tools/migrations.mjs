@@ -55,7 +55,7 @@ export function validateLedger(ledger, routes) {
     const route = routes.find(route => route.id === row.id)
     check(route && route.component === row.component && route.route === row.route && route.mode === row.mode, `Unknown or changed route ${row.id}`)
     check(statuses.has(row.status), `Invalid status ${row.id}`)
-    check(row.shell === (row.route.startsWith('/admin/') ? 'passion-admin' : 'legacy'), `Incorrect shell scope ${row.id}`)
+    check(row.shell === (route?.shell ?? (row.route.startsWith('/admin/') ? 'passion-admin' : 'legacy')), `Incorrect shell scope ${row.id}`)
     if (row.status !== 'pending') check(ledger.units?.some(unit => unit.id === row.unit), `Missing migration unit ${row.id}`)
   }
   for (const route of routes) check(ids.has(route.id), `Unregistered route ${route.id}`)
@@ -69,6 +69,16 @@ export function validateLedger(ledger, routes) {
     if (unit.status === 'migrated') check(unit.remaining?.length === 0 && unit.accepted === true, `Unaccepted migration ${unit.id}`)
   }
   return failures
+}
+
+export function workspaceShell(route, text) {
+  if (route.mode === 'standalone-status') return 'legacy'
+  if (route.route.startsWith('/admin/')) return 'passion-admin'
+  const { descriptor } = parse(text)
+  const script = ts.createSourceFile('page.ts', [descriptor.script?.content, descriptor.scriptSetup?.content].filter(Boolean).join('\n'), ts.ScriptTarget.Latest, true)
+  const shared = script.statements.some(node => ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)
+    && !node.importClause?.isTypeOnly && node.moduleSpecifier.text === '@/components/layout/AppLayout.vue')
+  return shared ? 'passion-user' : 'legacy'
 }
 
 export function validateStyles(css, variables, { scope, important = 0 } = {}) {
@@ -91,7 +101,9 @@ export function validateStyles(css, variables, { scope, important = 0 } = {}) {
 
 export function checkMigrations(directory = root) {
   const ledger = JSON.parse(read(join(directory, 'docs/design/page-migrations.json')))
-  const routes = collectRoutes(read(join(directory, 'frontend/src/router/index.ts')))
+  const routes = collectRoutes(read(join(directory, 'frontend/src/router/index.ts'))).map(route => ({
+    ...route, shell: workspaceShell(route, read(join(directory, route.component))),
+  }))
   const failures = validateLedger(ledger, routes)
   const tokens = read(join(directory, 'frontend/src/components/passion/tokens.css')) + read(join(directory, 'frontend/src/components/passion/passion.css'))
   const variables = new Set([...tokens.matchAll(/(--p-[\w-]+):/g)].map(match => match[1]))
