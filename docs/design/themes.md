@@ -23,7 +23,7 @@
 
 生成 CSS 只作用于 `.passion-ui`。根容器的 `data-theme` 控制浅深，`data-palette` 控制预设。通常使用页面内根容器，浮层放在相应容器下继承变量，跨容器传送须携带两项属性。多个独立容器可使用不同外观。省略或无效 palette 使用蓝色，省略或无效 theme 使用浅色。
 
-首批后台框架按本次明确授权在管理路由期间将 `.passion-ui` 和外观属性挂到 html，以覆盖现有传送到 body 的菜单和弹窗。离开路由恢复原属性。`admin-passion.css` 仅在 `html.admin-console-theme.passion-ui` 下将旧工作区变量桥接至语义变量，保留业务状态色，未迁移页面内部继续逐页处理。用户页不继承后台桥接，密钥样板单独限定。范围见[页面迁移台账](page-migrations.md)。
+用户与管理员共用 `AppLayout`。挂载期间 `useWorkspaceDesignScope` 在 html 上启用 `.workspace-console-theme.passion-ui` 和外观属性，以覆盖传送到 body 的菜单和弹窗。卸载后恢复原属性。`workspace-shell.css` 保留浏览器根字号，单独为框架设置正文字号，以免缩小旧控件的 rem 尺寸。`admin-passion.css` 只在 `html.admin-console-theme.passion-ui` 下适配管理端旧控件，保留业务状态色。独立状态站和首页不启用工作台作用域。范围见[页面迁移台账](page-migrations.md)。
 
 ```vue
 <script setup lang="ts">

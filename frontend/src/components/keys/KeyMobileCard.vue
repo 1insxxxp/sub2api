@@ -108,7 +108,7 @@ const Cell = ({ field }: { field: string }) => {
 .key-card-group :deep(.keys-group-selector) {
   width: 100%;
   margin: 0;
-  min-height: 2.75rem;
+  min-height: var(--p-size-touch-target);
   padding: 0.25rem 0;
   flex-wrap: nowrap;
   text-align: left;

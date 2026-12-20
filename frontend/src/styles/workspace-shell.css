@@ -1,0 +1,203 @@
+/* Shared user and admin shell. Page-specific legacy adapters remain separately scoped. */
+
+html.workspace-console-theme.passion-ui {
+  --workspace-surface: var(--p-color-surface);
+  --workspace-solid: var(--p-color-surface);
+  --workspace-control: var(--p-color-surface);
+  --workspace-highlight: transparent;
+  --workspace-rule: var(--p-color-border-subtle);
+  --workspace-divider: var(--p-color-border-subtle);
+  --workspace-ink: var(--p-color-text);
+  --workspace-muted: var(--p-color-text-secondary);
+  --workspace-hover: var(--p-color-hover);
+  --workspace-focus: var(--p-color-focus);
+  --workspace-shadow: none;
+  --brand-600: var(--p-color-brand);
+  --brand-700: var(--p-color-brand-hover);
+  --brand-800: var(--p-color-brand);
+  /* Preserve rem sizing for existing controls. The shell sets its own body font. */
+  font-size: 100%;
+  background: var(--p-color-canvas);
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell {
+  background: var(--p-color-canvas);
+  color: var(--p-color-text);
+  font: var(--p-type-body);
+  letter-spacing: var(--p-type-letter-spacing);
+}
+
+html.workspace-console-theme.passion-ui .app-shell-content {
+  --app-content-padding-y: var(--p-space-24);
+  --app-content-padding-x: var(--p-layout-page-padding-desktop);
+  max-width: var(--p-layout-content-max);
+  margin-inline: auto;
+}
+
+html.workspace-console-theme.passion-ui .sidebar {
+  width: var(--p-size-sidebar-expanded);
+  background: var(--p-color-surface);
+  color: var(--p-color-text-secondary);
+  border-color: var(--p-color-border-subtle);
+  box-shadow: none;
+  backdrop-filter: none;
+  transition-duration: var(--p-motion-control);
+}
+
+html.workspace-console-theme.passion-ui .sidebar.w-\[72px\] { width: var(--p-size-sidebar-collapsed); }
+
+html.workspace-console-theme.passion-ui .sidebar-header {
+  height: var(--p-size-header);
+  flex-shrink: 0;
+  gap: var(--p-space-8);
+  padding-inline: var(--p-space-16);
+  border-color: var(--p-color-border-subtle);
+}
+
+html.workspace-console-theme.passion-ui .sidebar-header-collapsed { padding-inline: var(--p-space-16); }
+
+html.workspace-console-theme.passion-ui .sidebar-logo {
+  flex-basis: 32px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--p-radius-control);
+  background: transparent;
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .sidebar-brand-title { color: var(--p-color-text); font: var(--p-type-section); }
+
+html.workspace-console-theme.passion-ui .sidebar-nav { padding: var(--p-space-12) var(--p-space-8); }
+
+html.workspace-console-theme.passion-ui .sidebar-section { margin-bottom: var(--p-space-20); }
+
+html.workspace-console-theme.passion-ui .sidebar-section-title { color: var(--p-color-text-secondary); }
+
+html.workspace-console-theme.passion-ui .sidebar-link {
+  min-height: var(--p-size-control-comfortable);
+  margin-bottom: var(--p-space-2);
+  padding: var(--p-space-8) var(--p-space-12);
+  border-radius: var(--p-radius-control);
+  background: transparent;
+  color: var(--p-color-text-secondary);
+  font-weight: 400;
+  box-shadow: none;
+  transition: background-color var(--p-motion-feedback), color var(--p-motion-feedback);
+}
+
+html.workspace-console-theme.passion-ui .sidebar-link:hover { background: var(--p-color-hover); color: var(--p-color-text); }
+
+html.workspace-console-theme.passion-ui .sidebar-link-active,
+html.workspace-console-theme.passion-ui .sidebar-link-active:hover {
+  background: var(--p-color-brand-soft);
+  color: var(--p-color-brand);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .sidebar-link-active::before { content: none; }
+
+html.workspace-console-theme.passion-ui .sidebar-link:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: -2px; }
+
+html.workspace-console-theme.passion-ui .sidebar-footer-shell {
+  padding: var(--p-space-8);
+  background: var(--p-color-surface);
+  border-color: var(--p-color-border-subtle);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .workspace-palette-picker { padding: var(--p-space-8) var(--p-space-4); }
+
+html.workspace-console-theme.passion-ui .workspace-palette-picker legend { margin-bottom: var(--p-space-4); padding-left: var(--p-space-8); }
+
+html.workspace-console-theme.passion-ui .workspace-palette-picker .p-theme-option { min-height: 56px; font: var(--p-type-caption); }
+
+html.workspace-console-theme.passion-ui .app-header-shell {
+  --header-ink: var(--p-color-text-secondary);
+  --header-accent: var(--p-color-brand);
+  --header-active-ink: var(--p-color-brand);
+  --header-soft: var(--p-color-surface);
+  --header-hover: var(--p-color-hover);
+  --header-active-rule: var(--p-color-brand);
+  --header-rule: var(--p-color-border-subtle);
+  --header-control-shadow: none;
+  min-height: var(--p-size-header);
+  border-bottom: 1px solid var(--p-color-border-subtle);
+  /* Legacy dark-mode header declares its background important. */
+  background: var(--p-color-surface) !important;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+html.workspace-console-theme.passion-ui .app-header-ambient { display: none; }
+
+html.workspace-console-theme.passion-ui .app-header-toolbar {
+  height: calc(var(--p-size-header) - 1px);
+  padding: 0 var(--p-layout-page-padding-desktop);
+}
+
+html.workspace-console-theme.passion-ui .app-header-page-title h1 { color: var(--p-color-text); font: var(--p-type-page); }
+
+html.workspace-console-theme.passion-ui .app-header-page-title p { display: none; }
+
+html.workspace-console-theme.passion-ui .app-header-actions { gap: var(--p-space-4); }
+
+html.workspace-console-theme.passion-ui .app-header-user-trigger { border-radius: var(--p-radius-control); box-shadow: none; }
+
+html.workspace-console-theme.passion-ui .app-header-user-trigger:hover { background: var(--p-color-hover); border-color: var(--p-color-border-subtle); box-shadow: none; }
+
+html.workspace-console-theme.passion-ui :is(.app-header-user-avatar, .profile-menu-avatar, .app-header-shell .default-user-avatar) {
+  border-radius: var(--p-radius-control);
+  border-color: var(--p-color-border-subtle);
+  background: var(--p-color-brand-soft);
+  color: var(--p-color-brand);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .app-header-shell .default-user-avatar__glow { display: none; }
+
+html.workspace-console-theme.passion-ui .app-header-shell .default-user-avatar__icon { filter: none; }
+
+html.workspace-console-theme.passion-ui .app-header-shell .profile-menu {
+  border-color: var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface-raised);
+  box-shadow: var(--p-color-shadow-popover);
+  backdrop-filter: none;
+}
+
+html.workspace-console-theme.passion-ui .app-header-balance-pill,
+html.workspace-console-theme.passion-ui .app-header-shell .subscription-progress-trigger {
+  border-color: var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface-muted);
+  box-shadow: none;
+}
+
+@media (min-width: 1024px) {
+  html.workspace-console-theme.passion-ui .app-shell-main { margin-left: var(--p-size-sidebar-expanded); }
+  html.workspace-console-theme.passion-ui .app-shell-main-collapsed { margin-left: var(--p-size-sidebar-collapsed); }
+}
+
+@media (max-width: 1023px) {
+  html.workspace-console-theme.passion-ui .app-shell-content { --app-content-padding-x: var(--p-layout-page-padding-tablet); --app-content-padding-y: var(--p-space-20); }
+  html.workspace-console-theme.passion-ui .app-header-toolbar { padding-inline: var(--p-layout-page-padding-tablet); }
+  html.workspace-console-theme.passion-ui .sidebar-link { min-height: var(--p-size-touch-target); }
+  html.workspace-console-theme.passion-ui .sidebar { width: min(280px, calc(100vw - 48px)); }
+  html.workspace-console-theme.passion-ui .sidebar.w-\[72px\] { width: min(280px, calc(100vw - 48px)); }
+}
+
+@media (max-width: 639px) {
+  html.workspace-console-theme.passion-ui .app-shell-content { --app-content-padding-x: var(--p-layout-page-padding-phone); --app-content-padding-y: var(--p-space-16); }
+  html.workspace-console-theme.passion-ui .app-header-toolbar { padding-inline: var(--p-space-8); }
+  html.workspace-console-theme.passion-ui .app-header-page-title h1 { font: var(--p-type-section); }
+  html.workspace-console-theme.passion-ui .app-header-shell .app-header-mobile-action { min-width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.sidebar, .sidebar-link, .app-shell-main, .app-shell-content) { transition: none; }
+}

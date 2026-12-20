@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { collectRoutes, validateLedger, validateStyles } from './migrations.mjs'
+import { collectRoutes, validateLedger, validateStyles, workspaceShell } from './migrations.mjs'
 
 const router = `const modelStatusRoute = {path: '/model-status', component: () => import('@/views/Status.vue')};
 const routes = [{path: '/keys', component: () => import('@/views/Keys.vue')}];
@@ -26,6 +26,18 @@ test('rejects invented status and premature acceptance', () => {
   assert.match(validateLedger(invalid, routes).join('\n'), /Invalid status/)
   invalid.units.push({ id: 'demo', status: 'migrated', sources: ['a'], regions: ['a'], evidence: ['a'], compatibility: [], remaining: ['business test'] })
   assert.match(validateLedger(invalid, routes).join('\n'), /Unaccepted migration/)
+})
+test('derives the user shell from actual layout imports and keeps standalone status separate', () => {
+  const source = '<script setup>import AppLayout from "@/components/layout/AppLayout.vue"</script><template><AppLayout /></template>'
+  assert.equal(workspaceShell({ mode: 'main', route: '/keys' }, source), 'passion-user')
+  assert.equal(workspaceShell({ mode: 'main', route: '/report' }, source.replaceAll('AppLayout', 'TablePageLayout')), 'legacy')
+  assert.equal(workspaceShell({ mode: 'main', route: '/home' }, '<template><main /></template>'), 'legacy')
+  assert.equal(workspaceShell({ mode: 'standalone-status', route: '/' }, source), 'legacy')
+  const current = ledger()
+  const expected = routes.map(row => ({ ...row, shell: row.route === '/keys' ? 'passion-user' : 'legacy' }))
+  assert.match(validateLedger(current, expected).join('\n'), /Incorrect shell scope/)
+  current.pages.find(row => row.route === '/keys').shell = 'passion-user'
+  assert.deepEqual(validateLedger(current, expected), [])
 })
 test('rejects undefined tokens, raw decoration and leaking admin selectors', () => {
   const known = new Set(['--p-color-surface'])
