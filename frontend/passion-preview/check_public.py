@@ -16,7 +16,8 @@ def intercept(route, port, settings):
     if request.resource_type == 'document':
         response = route.fetch(max_redirects=0)
         # Vite injects public settings before the application can issue a browser request.
-        html = response.text().replace('</head>', f'<script>window.__APP_CONFIG__={json.dumps(settings)}</script></head>')
+        serialized = json.dumps(settings).replace('<', '\\u003c')
+        html = response.text().replace('</head>', f'<script>window.__APP_CONFIG__={serialized}</script></head>')
         return route.fulfill(response=response, body=html)
     if url.path.startswith('/api/'):
         data = settings if url.path == '/api/v1/settings/public' else {}
