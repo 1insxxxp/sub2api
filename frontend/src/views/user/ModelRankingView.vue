@@ -49,24 +49,20 @@
           <table class="model-ranking-table">
             <thead>
               <tr>
-                <th>{{ t('modelRanking.rank') }}</th>
                 <th>{{ t('modelRanking.model') }}</th>
                 <th>{{ t('modelRanking.group') }}</th>
                 <th>{{ t('modelRanking.heat') }}</th>
-                <th class="model-ranking-heat-column">{{ t('modelRanking.level') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="item in filteredItems" :key="`${item.group_id}:${item.model}`">
-                <td><span class="model-ranking-rank" :class="rankClass(item.rank)">{{ item.rank }}</span></td>
-                <td><strong class="model-ranking-model">{{ item.model }}</strong></td>
+                <td><div class="model-ranking-model-cell"><span class="model-ranking-rank" :class="rankClass(item.rank)">{{ item.rank }}</span><strong class="model-ranking-model">{{ item.model }}</strong></div></td>
                 <td><span class="model-ranking-group">{{ item.group_name || t('modelRanking.unknownGroup') }}</span></td>
                 <td>
                   <div class="model-ranking-heatbar" :aria-label="`${item.heat_ratio}%`">
                     <span :style="{ width: `${item.heat_ratio}%` }" :class="heatClass(item.heat_level)"></span>
                   </div>
                 </td>
-                <td class="model-ranking-heat-column"><span class="model-ranking-level" :class="heatClass(item.heat_level)">{{ heatLabel(item.heat_level) }}</span></td>
               </tr>
             </tbody>
           </table>
@@ -76,7 +72,6 @@
           <article v-for="item in filteredItems" :key="`${item.group_id}:${item.model}`" class="model-ranking-card">
             <div class="model-ranking-card-top">
               <span class="model-ranking-rank" :class="rankClass(item.rank)">{{ item.rank }}</span>
-              <span class="model-ranking-level" :class="heatClass(item.heat_level)">{{ heatLabel(item.heat_level) }}</span>
             </div>
             <strong class="model-ranking-model">{{ item.model }}</strong>
             <span class="model-ranking-group">{{ item.group_name || t('modelRanking.unknownGroup') }}</span>
@@ -119,10 +114,6 @@ const filteredItems = computed(() => {
 
 function heatClass(level: number): string {
   return `heat-level-${Math.min(Math.max(level, 1), 5)}`
-}
-
-function heatLabel(level: number): string {
-  return t(`modelRanking.heatLevel${Math.min(Math.max(level, 1), 5)}`)
 }
 
 function rankClass(rank: number): string {
@@ -185,6 +176,7 @@ onMounted(loadRanking)
 .rank-gold { background: rgb(254 243 199); color: rgb(161 98 7); }
 .rank-silver { background: rgb(226 232 240); color: rgb(71 85 105); }
 .rank-bronze { background: rgb(254 215 170); color: rgb(154 52 18); }
+.model-ranking-model-cell { display: flex; min-width: 0; align-items: center; gap: .65rem; }
 .model-ranking-model { display: block; overflow: hidden; max-width: 28rem; color: rgb(15 23 42); text-overflow: ellipsis; white-space: nowrap; }
 .dark .model-ranking-model { color: rgb(241 245 249); }
 .model-ranking-group { color: rgb(100 116 139); font-size: .78rem; }
@@ -192,7 +184,6 @@ onMounted(loadRanking)
 .model-ranking-heatbar { width: min(16rem, 24vw); height: .42rem; overflow: hidden; border-radius: 999px; background: rgb(226 232 240); }
 .dark .model-ranking-heatbar { background: rgb(51 65 85); }
 .model-ranking-heatbar > span { display: block; height: 100%; min-width: .35rem; border-radius: inherit; transition: width .35s ease; }
-.model-ranking-level { display: inline-flex; border-radius: .4rem; padding: .23rem .45rem; font-size: .68rem; font-weight: 700; }
 .heat-level-5 { background: rgb(254 226 226); color: rgb(185 28 28); }
 .heat-level-4 { background: rgb(255 237 213); color: rgb(194 65 12); }
 .heat-level-3 { background: rgb(254 249 195); color: rgb(161 98 7); }

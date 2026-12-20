@@ -40,6 +40,9 @@ describe('ModelRankingView', () => {
     await flushPromises()
     expect(fetchModelRanking).toHaveBeenCalledWith('7d')
     expect(wrapper.text()).toContain('gpt-5')
+    expect(wrapper.findAll('thead th').map(header => header.text())).toEqual(['Model', 'Group', 'Heat'])
+    expect(wrapper.find('.model-ranking-model-cell').text()).toContain('1')
+    expect(wrapper.text()).not.toContain('Very hot')
 
     await wrapper.find('input[type="search"]').setValue('claude')
     expect(wrapper.text()).toContain('claude-opus')
