@@ -55,3 +55,9 @@ describe('stripWechatResumeQuery', () => {
     })
   })
 })
+
+it('retains the selected provider through WeChat OAuth resume', () => {
+  expect(parseWechatResumeRoute({ wechat_resume_token: 'token', provider_instance_id: '37' }, [], 0))
+    .toEqual(expect.objectContaining({ providerInstanceId: 37, wechatResumeToken: 'token' }))
+  expect(stripWechatResumeQuery({ keep: 'yes', provider_instance_id: '37' })).toEqual({ keep: 'yes' })
+})

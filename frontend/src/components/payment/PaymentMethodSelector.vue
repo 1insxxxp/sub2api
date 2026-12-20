@@ -9,19 +9,20 @@
     >
       <button
         v-for="method in sortedMethods"
-        :key="method.type"
+        :key="method.id || method.type"
         type="button"
-        :title="methodLabel(method)"
+        :title="[methodLabel(method), method.provider_name].filter(Boolean).join(' · ')"
         :disabled="!method.available"
+        :aria-pressed="selected === (method.id || method.type)"
         :class="[
-          'relative flex h-[60px] min-w-0 flex-col items-center justify-center rounded-lg border px-3 transition-all',
+          'relative flex h-[72px] min-w-0 flex-col items-center justify-center rounded-lg border px-3 transition-all',
           !method.available
             ? 'cursor-not-allowed border-gray-200 bg-gray-50 opacity-50 dark:border-dark-700 dark:bg-dark-800/50'
-            : selected === method.type
+            : selected === (method.id || method.type)
               ? methodSelectedClass(method.type)
               : 'border-gray-300 bg-white text-gray-700 hover:border-primary-300 hover:bg-primary-50/40 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200 dark:hover:border-primary-500/40 dark:hover:bg-primary-500/10',
         ]"
-        @click="method.available && emit('select', method.type)"
+        @click="method.available && emit('select', method.id || method.type)"
       >
         <span class="flex w-full min-w-0 items-center justify-center gap-2">
           <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-7 w-7 shrink-0 object-contain" />
@@ -29,8 +30,11 @@
             <span data-testid="payment-method-label" class="block w-full truncate text-base font-semibold">
               {{ methodLabel(method) }}
             </span>
+            <span v-if="method.provider_name" class="mt-1 block w-full truncate text-xs font-normal text-gray-500 dark:text-gray-400">
+              {{ method.provider_name }}
+            </span>
             <span
-              v-if="method.fee_rate > 0"
+              v-if="method.provider_name || method.fee_rate > 0"
               class="text-[10px] tracking-wide text-gray-500 dark:text-dark-400"
             >
               {{ t('payment.fee') }} {{ method.fee_rate }}%
@@ -53,6 +57,8 @@ import airwallexIcon from '@/assets/icons/airwallex.svg'
 import paymentIcon from '@/assets/icons/payment.svg'
 
 export interface PaymentMethodOption {
+  id?: string
+  provider_name?: string
   type: string
   display_name?: string
   fee_rate: number
@@ -79,6 +85,7 @@ const METHOD_ICONS: Record<string, string> = {
 }
 
 const sortedMethods = computed(() => {
+  if (props.methods.some(method => method.id)) return props.methods
   const order: readonly string[] = METHOD_ORDER
   return [...props.methods].sort((a, b) => {
     const ai = order.indexOf(a.type)

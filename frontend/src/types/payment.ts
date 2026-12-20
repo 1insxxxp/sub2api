@@ -79,6 +79,14 @@ export interface MethodLimit {
   available: boolean
 }
 
+export interface CheckoutPaymentOption extends MethodLimit {
+  id: string
+  payment_type: string
+  provider_instance_id: number
+  provider_name: string
+  alipay_mobile_precreate_deep_link?: boolean
+}
+
 /** Response from /payment/limits API */
 export interface MethodLimitsResponse {
   methods: Record<string, MethodLimit>
@@ -88,6 +96,7 @@ export interface MethodLimitsResponse {
 
 /** Response from /payment/checkout-info API — single call for the payment page */
 export interface CheckoutInfoResponse {
+  payment_options?: CheckoutPaymentOption[]
   methods: Record<string, MethodLimit>
   global_min: number
   global_max: number
@@ -117,6 +126,7 @@ export interface CheckoutInfoResponse {
 // ==================== Orders ====================
 
 export interface PaymentOrder {
+  stripe_publishable_key?: string
   id: number
   user_id: number
   amount: number
@@ -203,6 +213,9 @@ export interface ProviderInstance {
 // ==================== Request / Response ====================
 
 export interface CreateOrderRequest {
+  provider_instance_id?: number
+  expected_fee_rate?: number
+  expected_currency?: string
   amount: number
   payment_type: string
   order_type: string

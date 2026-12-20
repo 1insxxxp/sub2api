@@ -235,3 +235,11 @@ func providerMerchantIdentityMetadata(prov payment.Provider) map[string]string {
 	}
 	return reporter.MerchantIdentityMetadata()
 }
+
+// PaymentOrderStripePublishableKey returns the public client key pinned at checkout.
+func PaymentOrderStripePublishableKey(order *dbent.PaymentOrder) string {
+	if order == nil {
+		return ""
+	}
+	return psSnapshotStringValue(order.ProviderSnapshot["stripe_publishable_key"])
+}

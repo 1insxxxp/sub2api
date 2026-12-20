@@ -306,3 +306,27 @@ describe('PaymentProviderDialog payment guide', () => {
     expect(wrapper.emitted('save')).toBeUndefined()
   })
 })
+
+it('saves independent fees including explicit zero and clears overrides with blank input', async () => {
+  const provider = providerFactory({
+    provider_key: 'easypay', name: 'Provider A', supported_types: ['alipay', 'wxpay'],
+    config: { pid: 'pid-1', apiBase: 'https://pay.example.com' },
+    limits: '{"alipay":{"feeRate":2,"singleMax":200},"wxpay":{"feeRate":0}}',
+  })
+  const wrapper = mountDialog({ editing: provider })
+  ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
+  await nextTick()
+  const alipayFee = wrapper.get('[data-testid="method-fee-alipay"]')
+  const wxpayFee = wrapper.get('[data-testid="method-fee-wxpay"]')
+  expect((alipayFee.element as HTMLInputElement).value).toBe('2')
+  expect((wxpayFee.element as HTMLInputElement).value).toBe('0')
+  await alipayFee.setValue('1.25')
+  await wrapper.find('form').trigger('submit.prevent')
+  const first = wrapper.emitted('save')?.[0]?.[0] as { limits: string }
+  expect(JSON.parse(first.limits)).toEqual({ alipay: { feeRate: 1.25, singleMax: 200 }, wxpay: { feeRate: 0 } })
+  await wxpayFee.setValue('')
+  await wrapper.find('form').trigger('submit.prevent')
+  const second = wrapper.emitted('save')?.[1]?.[0] as { limits: string }
+  expect(JSON.parse(second.limits)).toEqual({ alipay: { feeRate: 1.25, singleMax: 200 } })
+  wrapper.unmount()
+})

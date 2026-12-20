@@ -6,6 +6,7 @@ export interface ParsedWechatResumeRoute {
   orderAmount: number
   orderType: 'balance' | 'subscription'
   paymentType: string
+  providerInstanceId?: number
   planId?: number
   openid?: string
   wechatResumeToken?: string
@@ -38,6 +39,8 @@ export function parseWechatResumeRoute(
 
   const wechatResumeToken = readQueryString(query, 'wechat_resume_token')
   const paymentType = normalizeVisibleMethod(readQueryString(query, 'payment_type')) || 'wxpay'
+  const providerId = Number(readQueryString(query, 'provider_instance_id'))
+  const providerInstanceId = Number.isSafeInteger(providerId) && providerId > 0 ? providerId : undefined
   const planId = Number.parseInt(readQueryString(query, 'plan_id'), 10)
   const hasPlanId = Number.isFinite(planId) && planId > 0
   const orderType = readQueryString(query, 'order_type') === 'subscription' || hasPlanId
@@ -48,6 +51,7 @@ export function parseWechatResumeRoute(
     return {
       wechatResumeToken,
       paymentType,
+      ...(providerInstanceId ? { providerInstanceId } : {}),
       orderType,
       orderAmount: 0,
       planId: hasPlanId ? planId : undefined,
@@ -69,6 +73,7 @@ export function parseWechatResumeRoute(
   return {
     openid,
     paymentType,
+    ...(providerInstanceId ? { providerInstanceId } : {}),
     orderType,
     orderAmount,
     planId: hasPlanId ? planId : undefined,
@@ -85,6 +90,7 @@ export function stripWechatResumeQuery(query: LocationQuery): LocationQueryRaw {
   delete nextQuery.payment_type
   delete nextQuery.amount
   delete nextQuery.order_type
+  delete nextQuery.provider_instance_id
   delete nextQuery.plan_id
   return nextQuery
 }

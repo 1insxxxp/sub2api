@@ -1,4 +1,6 @@
 import type {
+  CheckoutInfoResponse,
+  CheckoutPaymentOption,
   CreateOrderRequest,
   CreateOrderResult,
   MethodLimit,
@@ -125,6 +127,17 @@ export function getVisibleMethods(methods: Record<string, MethodLimit>): Record<
   })
 
   return visible
+}
+
+export function getCheckoutMethods(checkout: CheckoutInfoResponse): Record<string, MethodLimit & Partial<CheckoutPaymentOption>> {
+  if (checkout.payment_options !== undefined) {
+    return Object.fromEntries(checkout.payment_options.map(option => [option.id, option]))
+  }
+  return Object.fromEntries(Object.entries(getVisibleMethods(checkout.methods)).map(([type, method]) => [type, {
+    ...method,
+    payment_type: type,
+    fee_rate: checkout.recharge_fee_rate ?? 0,
+  }]))
 }
 
 export function buildCreateOrderPayload(input: BuildCreateOrderPayloadInput): CreateOrderRequest {

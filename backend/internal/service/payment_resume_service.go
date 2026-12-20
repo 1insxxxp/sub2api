@@ -55,16 +55,19 @@ type ResumeTokenClaims struct {
 }
 
 type WeChatPaymentResumeClaims struct {
-	TokenType   string `json:"tk,omitempty"`
-	OpenID      string `json:"openid"`
-	PaymentType string `json:"pt,omitempty"`
-	Amount      string `json:"amt,omitempty"`
-	OrderType   string `json:"ot,omitempty"`
-	PlanID      int64  `json:"pid,omitempty"`
-	RedirectTo  string `json:"rd,omitempty"`
-	Scope       string `json:"scp,omitempty"`
-	IssuedAt    int64  `json:"iat"`
-	ExpiresAt   int64  `json:"exp,omitempty"`
+	ExpectedFeeRate    *float64 `json:"fr,omitempty"`
+	ExpectedCurrency   string   `json:"cur,omitempty"`
+	ProviderInstanceID int64    `json:"pi,omitempty"`
+	TokenType          string   `json:"tk,omitempty"`
+	OpenID             string   `json:"openid"`
+	PaymentType        string   `json:"pt,omitempty"`
+	Amount             string   `json:"amt,omitempty"`
+	OrderType          string   `json:"ot,omitempty"`
+	PlanID             int64    `json:"pid,omitempty"`
+	RedirectTo         string   `json:"rd,omitempty"`
+	Scope              string   `json:"scp,omitempty"`
+	IssuedAt           int64    `json:"iat"`
+	ExpiresAt          int64    `json:"exp,omitempty"`
 }
 
 type PaymentResumeService struct {
@@ -196,7 +199,7 @@ func (lb *visibleMethodLoadBalancer) GetInstanceConfig(ctx context.Context, inst
 
 func (lb *visibleMethodLoadBalancer) SelectInstance(ctx context.Context, providerKey string, paymentType payment.PaymentType, strategy payment.Strategy, orderAmount float64) (*payment.InstanceSelection, error) {
 	visibleMethod := NormalizeVisibleMethod(paymentType)
-	if providerKey != "" || (visibleMethod != payment.TypeAlipay && visibleMethod != payment.TypeWxpay) {
+	if payment.ProviderInstanceIDFromContext(ctx) > 0 || providerKey != "" || (visibleMethod != payment.TypeAlipay && visibleMethod != payment.TypeWxpay) {
 		return lb.inner.SelectInstance(ctx, providerKey, paymentType, strategy, orderAmount)
 	}
 

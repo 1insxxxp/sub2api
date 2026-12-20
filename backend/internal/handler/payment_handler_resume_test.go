@@ -370,3 +370,16 @@ func TestVerifyOrderPublicRejectsBlankOutTradeNo(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, resp.Code)
 	require.Equal(t, "INVALID_OUT_TRADE_NO", resp.Reason)
 }
+
+func TestApplyWeChatPaymentResumeClaimsPinsProvider(t *testing.T) {
+	req := CreateOrderRequest{PaymentType: "wxpay"}
+	fee := 0.0
+	claims := &service.WeChatPaymentResumeClaims{ProviderInstanceID: 37, OpenID: "openid", PaymentType: "wxpay", ExpectedFeeRate: &fee, ExpectedCurrency: "CNY"}
+	require.NoError(t, applyWeChatPaymentResumeClaims(&req, claims))
+	require.EqualValues(t, 37, req.ProviderInstanceID)
+	require.NotNil(t, req.ExpectedFeeRate)
+	require.Zero(t, *req.ExpectedFeeRate)
+	require.Equal(t, "CNY", req.ExpectedCurrency)
+	req.ProviderInstanceID = 38
+	require.Error(t, applyWeChatPaymentResumeClaims(&req, claims))
+}

@@ -61,3 +61,23 @@ describe('PaymentMethodSelector', () => {
     expect(button.classes()).not.toContain('border-[#02A9F1]')
   })
 })
+
+it('selects duplicate payment methods independently by provider option ID', async () => {
+  const wrapper = mount(PaymentMethodSelector, {
+    props: {
+      selected: '2:alipay',
+      methods: [
+        { id: '1:alipay', type: 'alipay', provider_name: 'Provider A', fee_rate: 2, available: true },
+        { id: '2:alipay', type: 'alipay', provider_name: 'Provider B', fee_rate: 0, available: true },
+      ],
+    },
+  })
+  const buttons = wrapper.findAll('button')
+  expect(buttons).toHaveLength(2)
+  expect(buttons[0].attributes('aria-pressed')).toBe('false')
+  expect(buttons[1].attributes('aria-pressed')).toBe('true')
+  expect(buttons[0].text()).toContain('Provider A')
+  expect(buttons[1].text()).toContain('0%')
+  await buttons[0].trigger('click')
+  expect(wrapper.emitted('select')).toEqual([['1:alipay']])
+})
