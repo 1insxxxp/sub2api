@@ -3,21 +3,24 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene,
   SRGBColorSpace, TextureLoader, WebGLRenderer,
 } from 'three'
 import cloudImage from '@/assets/home-cumulus.webp'
 
+const props = defineProps<{ paused?: boolean }>()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const ready = ref(false)
 let dispose: (() => void) | undefined
+let syncPaused: (() => void) | undefined
+watch(() => props.paused, () => syncPaused?.())
 
 onMounted(() => {
   const element = canvas.value
   const host = element?.parentElement
-  const hero = host?.parentElement
+  const hero = host?.closest('section') ?? host?.parentElement
   if (!element || !host || !hero) return
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -80,10 +83,10 @@ onMounted(() => {
     pointerY = 0
   }
 
-  function paint(now: number) {
+  function paint(now: number, single = false) {
     frame = 0
     if (disposed || !inView || document.hidden || motion.matches || !textureReady || !width || !height) return
-    frame = requestAnimationFrame(paint)
+    if (!single) frame = requestAnimationFrame(now => paint(now))
     if (lastFrame && now - lastFrame < 32) return
     if (lastFrame) seconds += Math.min((now - lastFrame) / 1000, 0.1)
     lastFrame = now
@@ -115,9 +118,11 @@ onMounted(() => {
     lastFrame = 0
     if (motion.matches) ready.value = false
     if (!disposed && textureReady && inView && !motion.matches && !document.hidden && width && height) {
-      frame = requestAnimationFrame(paint)
+      if (props.paused) paint(performance.now(), true)
+      else frame = requestAnimationFrame(now => paint(now))
     }
   }
+  syncPaused = syncAnimation
 
   function handleResize() {
     resize()

@@ -23,6 +23,7 @@ function render(settings = {}) {
   app.cachedPublicSettings = settings
   return mount(HomeView, { global: { stubs: {
     RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+    HomeAtmosphere: true,
     WechatServiceButton: { template: '<div id="wechat" />' }
   } } })
 }

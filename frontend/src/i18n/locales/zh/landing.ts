@@ -6,6 +6,8 @@ export default {
   // Home Page
   home: {
     entry: {
+      pauseAnimation: '暂停背景动画',
+      resumeAnimation: '播放背景动画',
       menu: '导航菜单',
       support: '联系客服',
       scan: '微信扫码添加客服',

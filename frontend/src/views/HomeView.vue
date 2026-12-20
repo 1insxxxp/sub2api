@@ -7,7 +7,7 @@ import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { PIcon, PIconButton } from '@/components/passion'
 import PublicPreferences from '@/components/layout/PublicPreferences.vue'
 import PublicLogo from '@/components/layout/PublicLogo.vue'
-import SignalLandscape from '@/components/home/SignalLandscape.vue'
+import HomeAtmosphere from '@/components/home/HomeAtmosphere.vue'
 import UsagePreview from '@/components/home/UsagePreview.vue'
 import IntegrationExample from '@/components/home/IntegrationExample.vue'
 import WechatServiceButton from '@/components/common/WechatServiceButton.vue'
@@ -86,7 +86,7 @@ onMounted(() => {
     </header>
     <main id="start">
       <section class="entry-hero">
-        <SignalLandscape v-if="!compact" />
+        <HomeAtmosphere v-if="!compact" :dark="appearance['data-theme'] === 'dark'" />
         <div class="limit hero-content">
           <PublicLogo v-if="compact" width="60" height="60" />
           <h1>{{ siteName }}</h1>
@@ -114,7 +114,8 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.public-home { min-height: 100svh; display: flex; flex-direction: column; }
+.public-home { position: relative; min-height: 100svh; display: flex; flex-direction: column; }
+.public-home:not(.compact) header { position: absolute; inset: 0 0 auto; }
 .limit { width: min(1120px, 100% - 2 * var(--p-gutter)); margin-inline: auto; }
 header { border-bottom: 1px solid var(--p-color-border-subtle); position: relative; z-index: var(--p-layer-navigation); }
 nav, .brand, .actions, .links, .cta, footer > div, a { display: flex; align-items: center; }
@@ -131,6 +132,9 @@ a { min-height: var(--p-target); gap: var(--p-space-6); font-weight: 500; border
 .signup { background: var(--p-color-text); color: var(--p-color-surface); min-height: max(34px, var(--p-target)); }
 .signup:hover { background: var(--p-color-text-secondary); }
 .entry-hero { position: relative; }
+.public-home:not(.compact) .entry-hero { min-height: calc(100svh - 48px); display: grid; align-items: center; }
+.public-home:not(.compact) .hero-content { padding-block: 132px 112px; }
+.public-home[data-theme="dark"] .entry-hero { color: var(--p-color-text); }
 .hero-content { position: relative; padding-block: clamp(72px, 11svh, 132px) clamp(84px, 12svh, 144px); }
 h1 { font-size: 4.75rem; line-height: 1.06; font-weight: 650; max-width: 70%; }
 .subtitle { font-size: 2rem; font-weight: 500; line-height: 1.4; max-width: 60%; text-wrap: balance; margin-top: var(--p-space-16); white-space: pre-line; }

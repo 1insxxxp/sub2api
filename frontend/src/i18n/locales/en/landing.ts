@@ -6,6 +6,8 @@ export default {
   // Home Page
   home: {
     entry: {
+      pauseAnimation: 'Pause background animation',
+      resumeAnimation: 'Play background animation',
       menu: 'Navigation menu',
       support: 'Support',
       scan: 'Scan with WeChat to contact support',
