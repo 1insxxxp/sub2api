@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import './nativeDialog'
 import RedeemView from '../RedeemView.vue'
 import Pagination from '@/components/common/Pagination.vue'
 
@@ -122,6 +123,23 @@ describe('RedeemView refresh after redemption', () => {
     wrapper.unmount()
   })
 
+  it('retries the failed page without resubmitting the filled code', async () => {
+    getHistory.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mount(RedeemView, {
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } },
+    })
+    await flushPromises()
+    await wrapper.get('#code').setValue('KEEP-ME')
+    expect(wrapper.find('.p-empty').exists()).toBe(false)
+    await wrapper.get('.p-error-state button').trigger('click')
+    await flushPromises()
+    expect(getHistory).toHaveBeenNthCalledWith(2, { page: 1, page_size: 10 })
+    expect(wrapper.find('.p-error-state').exists()).toBe(false)
+    expect((wrapper.get('#code').element as HTMLInputElement).value).toBe('KEEP-ME')
+    expect(redeem).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('restores the loaded size and keeps rows and navigation usable after a size request fails', async () => {
     const item = { id: 1, code: 'OLD-ROWS', type: 'balance', value: 20, used_at: '2026-03-08T00:00:00Z' }
     getHistory.mockResolvedValue({ items: [item], total: 61 })
@@ -145,7 +163,8 @@ describe('RedeemView refresh after redemption', () => {
     expect(wrapper.text()).toContain('61')
     expect(pagination().props('page')).toBe(2)
     expect(wrapper.get('fieldset').attributes('disabled')).toBeUndefined()
-    expect(showError).toHaveBeenCalledWith('redeem.historyLoadFailed')
+    expect(wrapper.get('.p-error-state').text()).toContain('redeem.historyLoadFailed')
+    expect(showError).not.toHaveBeenCalled()
     pagination().vm.$emit('update:page', 3)
     await flushPromises()
     expect(getHistory).toHaveBeenLastCalledWith({ page: 3, page_size: 10 })

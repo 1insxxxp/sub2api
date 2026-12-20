@@ -1,539 +1,109 @@
 <template>
   <AppLayout>
-    <div
-      class="redeem-shell mx-auto w-full max-w-4xl space-y-5 sm:space-y-6"
-      data-redeem-build="assets-404-hotfix-20260823"
-    >
-      <!-- Current Balance Card -->
-      <section class="redeem-balance-card">
-        <div class="redeem-balance-orbit"></div>
-        <div class="redeem-balance-content">
-          <div class="redeem-balance-main">
-            <div class="redeem-balance-icon">
-              <Icon name="creditCard" size="lg" class="text-white" />
+    <div class="redeem-shell" data-redeem-build="assets-404-hotfix-20260823">
+      <div class="redeem-overview">
+        <PStat :label="t('redeem.currentBalance')" :value="'$' + (user?.balance?.toFixed(2) || '0.00')" />
+        <PStat :label="t('redeem.concurrency')" :value="user?.concurrency || 0" :unit="t('redeem.requests')" />
+      </div>
+      <section class="redeem-entry">
+        <form class="redeem-form" @submit.prevent="handleRedeem">
+          <PFormField id="code" v-slot="{ controlId, describedBy }" :label="t('redeem.redeemCodeLabel')"
+            :help="t('redeem.redeemCodeHint')" required>
+            <div class="redeem-controls">
+              <PInput :id="controlId" v-model="redeemCode" :aria-describedby="describedBy" type="text"
+                autocomplete="off" autocapitalize="none" :spellcheck="false" required
+                :placeholder="t('redeem.redeemCodePlaceholder')" :disabled="submitting" />
+              <PButton type="submit" variant="primary" :disabled="!redeemCode.trim()" :loading="submitting">
+                {{ submitting ? t('redeem.redeeming') : t('redeem.redeemButton') }}
+              </PButton>
             </div>
-            <div class="min-w-0">
-              <p class="redeem-eyebrow">{{ t('redeem.currentBalance') }}</p>
-              <p class="redeem-balance-value">
-                ${{ user?.balance?.toFixed(2) || '0.00' }}
-              </p>
-            </div>
-          </div>
-          <div class="redeem-concurrency-metric">
-            <div class="redeem-concurrency-icon">
-              <Icon name="bolt" size="md" class="text-white" />
-            </div>
-            <div class="min-w-0">
-              <p class="redeem-concurrency-label">{{ t('redeem.concurrency') }}</p>
-              <div class="redeem-concurrency-row">
-                <strong class="redeem-concurrency-value">{{ user?.concurrency || 0 }}</strong>
-                <span class="redeem-concurrency-unit">{{ t('redeem.requests') }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
+          </PFormField>
+        </form>
+        <PInlineAlert v-if="redeemResult" tone="success" :title="t('redeem.redeemSuccess')">
+          <p>{{ redeemResult.message }}</p>
+          <p v-if="redeemResult.type === 'balance'">{{ t('redeem.added') }}: ${{ redeemResult.value.toFixed(2) }}</p>
+          <p v-else-if="redeemResult.type === 'concurrency'">{{ t('redeem.added') }}: {{ redeemResult.value }} {{ t('redeem.concurrentRequests') }}</p>
+          <p v-else-if="redeemResult.type === 'subscription'">
+            {{ t('redeem.subscriptionAssigned') }}
+            <span v-if="redeemResult.group_name"> - {{ redeemResult.group_name }}</span>
+            <span v-if="redeemResult.validity_days"> ({{ t('redeem.subscriptionDays', { days: redeemResult.validity_days }) }})</span>
+          </p>
+          <p v-if="redeemResult.new_balance !== undefined">{{ t('redeem.newBalance') }}: ${{ redeemResult.new_balance.toFixed(2) }}</p>
+          <p v-if="redeemResult.new_concurrency !== undefined">{{ t('redeem.newConcurrency') }}: {{ redeemResult.new_concurrency }} {{ t('redeem.requests') }}</p>
+        </PInlineAlert>
+        <PInlineAlert v-if="errorMessage" tone="danger" urgent :title="t('redeem.redeemFailed')">{{ errorMessage }}</PInlineAlert>
+        <details>
+          <summary>{{ t('redeem.aboutCodes') }}</summary>
+          <ul>
+            <li>{{ t('redeem.codeRule1') }}</li>
+            <li>{{ t('redeem.codeRule2') }}</li>
+            <li>{{ t('redeem.codeRule3') }} <span v-if="contactInfo">{{ contactInfo }}</span></li>
+            <li>{{ t('redeem.codeRule4') }}</li>
+          </ul>
+        </details>
       </section>
 
-      <!-- Redeem Form -->
-      <section class="brand-surface redeem-code-panel">
-        <div class="p-5 sm:p-6">
-          <form @submit.prevent="handleRedeem" class="redeem-form">
-            <div class="redeem-panel-header">
-              <div class="brand-floating-icon redeem-panel-icon">
-                <Icon name="gift" size="md" />
-              </div>
-              <div class="min-w-0">
-                <h2 class="text-base font-semibold text-slate-950 dark:text-white">
-                  {{ t('redeem.redeemCodeLabel') }}
-                </h2>
-                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  {{ t('redeem.redeemCodeHint') }}
-                </p>
-              </div>
+      <section v-if="!loadingLotteryHistory && lotteryBalanceHistory.length" data-test="lottery-balance-history">
+        <h2>{{ t('redeem.lotteryBalanceHistory') }}</h2>
+        <ul>
+          <li v-for="item in lotteryBalanceHistory" :key="item.id" class="activity-row">
+            <div><strong>{{ item.prize_name }}</strong><time :datetime="item.created_at">{{ formatDateTime(item.created_at) }}</time></div>
+            <div><strong class="credit">+${{ Number(item.balance_amount || 0).toFixed(2) }}</strong><p>{{ t('redeem.lotteryBalanceHistoryDetail') }}</p></div>
+          </li>
+        </ul>
+      </section>
+      <section class="redeem-history" :aria-busy="loadingHistory">
+        <h2>{{ t('redeem.recentActivity') }}</h2>
+        <PSkeleton v-if="loadingHistory" :lines="3" height="44px" />
+        <PErrorState v-else-if="historyError" role="alert" :title="t('common.error')" :message="t('redeem.historyLoadFailed')"
+          retryable :retry-label="t('common.retry')" @retry="fetchHistory(historyError.page, historyError.size)" />
+        <ul v-if="!loadingHistory && history.length">
+          <li v-for="item in history" :key="item.id" class="activity-row">
+            <div>
+              <strong>{{ getHistoryItemTitle(item) }}</strong>
+              <time :datetime="item.used_at">{{ formatDateTime(item.used_at) }}</time>
             </div>
             <div>
-              <label for="code" class="sr-only">
-                {{ t('redeem.redeemCodeLabel') }}
-              </label>
-              <div class="redeem-input-wrap">
-                <div class="redeem-input-icon">
-                  <Icon name="gift" size="md" />
-                </div>
-                <input
-                  id="code"
-                  v-model="redeemCode"
-                  type="text"
-                  required
-                  :placeholder="t('redeem.redeemCodePlaceholder')"
-                  :disabled="submitting"
-                  class="redeem-input"
-                />
-              </div>
+              <strong :class="{ credit: item.value > 0, 'p-danger': item.value < 0 }">{{ formatHistoryValue(item) }}</strong>
+              <p :class="{ 'history-code': shouldShowHistoryCode(item) }">{{ getHistoryItemDetail(item) }}</p>
             </div>
-
-            <button
-              type="submit"
-              :disabled="!redeemCode || submitting"
-              class="btn btn-primary redeem-submit w-full"
-            >
-              <svg
-                v-if="submitting"
-                class="-ml-1 mr-2 h-5 w-5 animate-spin"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  class="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  stroke-width="4"
-                ></circle>
-                <path
-                  class="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
-              <Icon v-else name="checkCircle" size="md" class="mr-2" />
-              {{ submitting ? t('redeem.redeeming') : t('redeem.redeemButton') }}
-            </button>
-          </form>
-        </div>
+            <p v-if="item.notes" class="history-note" :title="item.notes">{{ item.notes }}</p>
+          </li>
+        </ul>
+        <PEmptyState v-else-if="!historyError && !loadingHistory" compact icon="clock" :title="t('redeem.historyWillAppear')" />
+        <fieldset v-if="historyPagination.total > 0" :disabled="loadingHistory || submitting">
+          <Pagination passion :page="historyPagination.page" :total="historyPagination.total"
+            :page-size="historyPagination.page_size" :page-size-options="redeemPageSizeOptions"
+            @update:page="handleHistoryPageChange" @update:pageSize="handleHistoryPageSizeChange" />
+        </fieldset>
       </section>
 
-      <transition name="fade">
-        <div
-          v-if="showSubscriptionRedeemGuide"
-          data-test="subscription-redeem-guide"
-          class="redeem-subscription-guide-backdrop"
-        >
-          <div
-            class="redeem-subscription-guide-modal"
-            role="dialog"
-            aria-modal="true"
-            :aria-label="t('redeem.subscriptionGuide.title')"
-          >
-            <div class="redeem-subscription-guide-header">
-              <div class="redeem-subscription-guide-hero">
-                <div class="redeem-subscription-guide-icon">
-                  <img
-                    v-if="showSubscriptionGuideLogo"
-                    :src="subscriptionGuideLogoSrc"
-                    alt=""
-                    aria-hidden="true"
-                    class="redeem-subscription-guide-logo"
-                    @error="handleSubscriptionGuideLogoError"
-                  />
-                  <Icon v-else name="badge" size="lg" :stroke-width="2" />
-                </div>
-                <div class="min-w-0">
-                  <p class="redeem-subscription-guide-eyebrow">
-                    {{ t('redeem.subscriptionGuide.eyebrow') }}
-                  </p>
-                  <h2 class="redeem-subscription-guide-title">
-                    {{ t('redeem.subscriptionGuide.title') }}
-                  </h2>
-                  <p class="redeem-subscription-guide-subtitle">
-                    {{
-                      t('redeem.subscriptionGuide.subtitle', {
-                        group: subscriptionGuideGroupName
-                      })
-                    }}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                data-test="subscription-guide-close"
-                class="redeem-subscription-guide-close"
-                :aria-label="t('common.close')"
-                @click="closeSubscriptionRedeemGuide"
-              >
-                <Icon name="x" size="md" />
-              </button>
-            </div>
-
-            <div class="redeem-subscription-guide-body">
-              <div class="redeem-subscription-guide-summary">
-                <div v-if="subscriptionGuideGroupName" class="redeem-subscription-guide-chip">
-                  <span>{{ t('redeem.subscriptionGuide.groupLabel') }}</span>
-                  <strong>{{ subscriptionGuideGroupName }}</strong>
-                </div>
-                <div v-if="subscriptionGuideValidityDays" class="redeem-subscription-guide-chip">
-                  <span>{{ t('redeem.subscriptionGuide.daysLabel') }}</span>
-                  <strong>{{ subscriptionGuideValidityDays }}{{ t('redeem.days') }}</strong>
-                </div>
-              </div>
-
-              <ol class="redeem-subscription-guide-steps">
-                <li>
-                  <span class="redeem-subscription-guide-step-icon">
-                    <Icon name="key" size="sm" />
-                  </span>
-                  <span>
-                    <strong>{{ t('redeem.subscriptionGuide.stepApiKeyTitle') }}</strong>
-                    <small>{{ t('redeem.subscriptionGuide.stepApiKeyDesc') }}</small>
-                  </span>
-                </li>
-                <li>
-                  <span class="redeem-subscription-guide-step-icon">
-                    <Icon name="clock" size="sm" />
-                  </span>
-                  <span>
-                    <strong>{{ t('redeem.subscriptionGuide.stepQuotaTitle') }}</strong>
-                    <small>{{ t('redeem.subscriptionGuide.stepQuotaDesc') }}</small>
-                  </span>
-                </li>
-                <li>
-                  <span class="redeem-subscription-guide-step-icon">
-                    <Icon name="terminal" size="sm" />
-                  </span>
-                  <span>
-                    <strong>{{ t('redeem.subscriptionGuide.stepUsageTitle') }}</strong>
-                    <small>{{ t('redeem.subscriptionGuide.stepUsageDesc') }}</small>
-                  </span>
-                </li>
-              </ol>
-            </div>
-
-            <div class="redeem-subscription-guide-footer">
-              <button
-                type="button"
-                data-test="subscription-guide-dismiss"
-                class="btn btn-secondary"
-                @click="closeSubscriptionRedeemGuide"
-              >
-                {{ t('redeem.subscriptionGuide.acknowledge') }}
-              </button>
-              <button
-                type="button"
-                data-test="subscription-guide-go-keys"
-                class="btn btn-primary"
-                @click="goToApiKeysFromSubscriptionGuide"
-              >
-                <Icon name="key" size="sm" class="mr-2" />
-                {{ t('redeem.subscriptionGuide.goToKeys') }}
-              </button>
-            </div>
+      <PDialog v-if="showSubscriptionRedeemGuide" open data-test="subscription-redeem-guide"
+        :title="t('redeem.subscriptionGuide.title')" :close-label="t('common.close')" @close="closeSubscriptionRedeemGuide">
+        <div class="guide-intro">
+          <img v-if="showSubscriptionGuideLogo" :src="subscriptionGuideLogoSrc" width="32" height="32" alt="" @error="handleSubscriptionGuideLogoError" />
+          <PIcon v-else name="badge" size="large" />
+          <div>
+            <strong>{{ t('redeem.subscriptionGuide.eyebrow') }}</strong>
+            <p>{{ t('redeem.subscriptionGuide.subtitle', { group: subscriptionGuideGroupName }) }}</p>
           </div>
         </div>
-      </transition>
-
-      <!-- Success Message -->
-      <transition name="fade">
-        <div
-          v-if="redeemResult"
-          class="brand-surface redeem-feedback-panel redeem-feedback-success"
-        >
-          <div class="p-6">
-            <div class="flex items-start gap-4">
-              <div
-                class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/30"
-              >
-                <Icon name="checkCircle" size="md" class="text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <div class="flex-1">
-                <h3 class="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-                  {{ t('redeem.redeemSuccess') }}
-                </h3>
-                <div class="mt-2 text-sm text-emerald-700 dark:text-emerald-400">
-                  <p>{{ redeemResult.message }}</p>
-                  <div class="mt-3 space-y-1">
-                    <p v-if="redeemResult.type === 'balance'" class="font-medium">
-                      {{ t('redeem.added') }}: ${{ redeemResult.value.toFixed(2) }}
-                    </p>
-                    <p v-else-if="redeemResult.type === 'concurrency'" class="font-medium">
-                      {{ t('redeem.added') }}: {{ redeemResult.value }}
-                      {{ t('redeem.concurrentRequests') }}
-                    </p>
-                    <p v-else-if="redeemResult.type === 'subscription'" class="font-medium">
-                      {{ t('redeem.subscriptionAssigned') }}
-                      <span v-if="redeemResult.group_name"> - {{ redeemResult.group_name }}</span>
-                      <span v-if="redeemResult.validity_days">
-                        ({{
-                          t('redeem.subscriptionDays', { days: redeemResult.validity_days })
-                        }})</span
-                      >
-                    </p>
-                    <p v-if="redeemResult.new_balance !== undefined">
-                      {{ t('redeem.newBalance') }}:
-                      <span class="font-semibold">${{ redeemResult.new_balance.toFixed(2) }}</span>
-                    </p>
-                    <p v-if="redeemResult.new_concurrency !== undefined">
-                      {{ t('redeem.newConcurrency') }}:
-                      <span class="font-semibold"
-                        >{{ redeemResult.new_concurrency }} {{ t('redeem.requests') }}</span
-                      >
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+        <div class="guide-meta">
+          <span v-if="subscriptionGuideGroupName">{{ t('redeem.subscriptionGuide.groupLabel') }} {{ subscriptionGuideGroupName }}</span>
+          <span v-if="subscriptionGuideValidityDays">{{ t('redeem.subscriptionGuide.daysLabel') }} {{ subscriptionGuideValidityDays }}{{ t('redeem.days') }}</span>
         </div>
-      </transition>
-
-      <!-- Error Message -->
-      <transition name="fade">
-        <div
-          v-if="errorMessage"
-          class="brand-surface redeem-feedback-panel redeem-feedback-error"
-        >
-          <div class="p-6">
-            <div class="flex items-start gap-4">
-              <div
-                class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/30"
-              >
-                <Icon
-                  name="exclamationCircle"
-                  size="md"
-                  class="text-red-600 dark:text-red-400"
-                />
-              </div>
-              <div class="flex-1">
-                <h3 class="text-sm font-semibold text-red-800 dark:text-red-300">
-                  {{ t('redeem.redeemFailed') }}
-                </h3>
-                <p class="mt-2 text-sm text-red-700 dark:text-red-400">
-                  {{ errorMessage }}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </transition>
-
-      <!-- Information Card -->
-      <section class="brand-surface brand-rail redeem-info-panel">
-        <div class="p-5 pl-7 sm:p-6 sm:pl-8">
-          <div class="flex items-start gap-4">
-            <div class="redeem-info-icon">
-              <Icon name="infoCircle" size="md" class="text-primary-600 dark:text-primary-400" />
-            </div>
-            <div class="flex-1">
-              <h3 class="text-sm font-semibold text-primary-800 dark:text-primary-300">
-                {{ t('redeem.aboutCodes') }}
-              </h3>
-              <ul
-                class="mt-2 list-inside list-disc space-y-1 text-sm text-primary-700 dark:text-primary-400"
-              >
-                <li>{{ t('redeem.codeRule1') }}</li>
-                <li>{{ t('redeem.codeRule2') }}</li>
-                <li>
-                  {{ t('redeem.codeRule3') }}
-                  <span
-                    v-if="contactInfo"
-                    class="ml-1.5 inline-flex items-center rounded-md bg-primary-200/50 px-2 py-0.5 text-xs font-medium text-primary-800 dark:bg-primary-800/40 dark:text-primary-200"
-                  >
-                    {{ contactInfo }}
-                  </span>
-                </li>
-                <li>{{ t('redeem.codeRule4') }}</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Lottery balance rewards -->
-      <section
-        v-if="!loadingLotteryHistory && lotteryBalanceHistory.length > 0"
-        data-test="lottery-balance-history"
-        class="brand-surface redeem-history-panel"
-      >
-        <div class="redeem-history-header">
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-            {{ t('redeem.lotteryBalanceHistory') }}
-          </h2>
-        </div>
-        <div class="space-y-3 p-6">
-          <div
-            v-for="item in lotteryBalanceHistory"
-            :key="`lottery-${item.id}`"
-            class="redeem-history-row"
-          >
-            <div class="redeem-history-card">
-              <div class="flex items-center gap-4">
-                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/30">
-                  <Icon name="dollar" size="md" class="text-emerald-600 dark:text-emerald-400" />
-                </div>
-                <div>
-                  <p class="text-sm font-medium text-gray-900 dark:text-white">
-                    {{ item.prize_name }}
-                  </p>
-                  <p class="text-xs text-gray-500 dark:text-dark-400">
-                    {{ formatDateTime(item.created_at) }}
-                  </p>
-                </div>
-              </div>
-              <div class="text-right">
-                <p class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                  +${{ Number(item.balance_amount || 0).toFixed(2) }}
-                </p>
-                <p class="text-xs text-gray-400 dark:text-dark-500">
-                  {{ t('redeem.lotteryBalanceHistoryDetail') }}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Recent Activity -->
-      <section class="brand-surface redeem-history-panel">
-        <div class="redeem-history-header">
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-            {{ t('redeem.recentActivity') }}
-          </h2>
-        </div>
-        <div class="p-6">
-          <!-- Loading State -->
-          <div v-if="loadingHistory" class="flex items-center justify-center py-8">
-            <svg class="h-6 w-6 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
-          </div>
-
-          <!-- History List -->
-          <div v-else-if="history.length > 0" class="space-y-3">
-            <div
-              v-for="item in history"
-              :key="item.id"
-              class="redeem-history-row"
-            >
-              <div class="redeem-history-card">
-                <div class="flex items-center gap-4">
-                  <div
-                    :class="[
-                      'flex h-10 w-10 items-center justify-center rounded-xl',
-                      isBalanceType(item.type)
-                        ? item.value >= 0
-                          ? 'bg-emerald-100 dark:bg-emerald-900/30'
-                          : 'bg-red-100 dark:bg-red-900/30'
-                        : isSubscriptionType(item.type)
-                          ? 'bg-purple-100 dark:bg-purple-900/30'
-                          : item.value >= 0
-                            ? 'bg-blue-100 dark:bg-blue-900/30'
-                            : 'bg-orange-100 dark:bg-orange-900/30'
-                    ]"
-                  >
-                  <!-- 余额类型图标 -->
-                  <Icon
-                    v-if="isBalanceType(item.type)"
-                    name="dollar"
-                    size="md"
-                    :class="
-                      item.value >= 0
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-red-600 dark:text-red-400'
-                    "
-                  />
-                  <!-- 订阅类型图标 -->
-                  <Icon
-                    v-else-if="isSubscriptionType(item.type)"
-                    name="badge"
-                    size="md"
-                    class="text-purple-600 dark:text-purple-400"
-                  />
-                  <!-- 并发类型图标 -->
-                  <Icon
-                    v-else
-                    name="bolt"
-                    size="md"
-                    :class="
-                      item.value >= 0
-                        ? 'text-blue-600 dark:text-blue-400'
-                        : 'text-orange-600 dark:text-orange-400'
-                    "
-                  />
-                  </div>
-                  <div>
-                    <p class="text-sm font-medium text-gray-900 dark:text-white">
-                      {{ getHistoryItemTitle(item) }}
-                    </p>
-                    <p class="text-xs text-gray-500 dark:text-dark-400">
-                      {{ formatDateTime(item.used_at) }}
-                    </p>
-                  </div>
-                </div>
-                <div class="text-right">
-                  <p
-                    :class="[
-                      'text-sm font-semibold',
-                      isBalanceType(item.type)
-                        ? item.value >= 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-red-600 dark:text-red-400'
-                        : isSubscriptionType(item.type)
-                          ? 'text-purple-600 dark:text-purple-400'
-                          : item.value >= 0
-                            ? 'text-blue-600 dark:text-blue-400'
-                            : 'text-orange-600 dark:text-orange-400'
-                    ]"
-                  >
-                    {{ formatHistoryValue(item) }}
-                  </p>
-                  <p v-if="shouldShowHistoryCode(item)" class="font-mono text-xs text-gray-400 dark:text-dark-500">
-                    {{ item.code.slice(0, 8) }}...
-                  </p>
-                  <p v-else class="text-xs text-gray-400 dark:text-dark-500">
-                    {{ getHistoryItemDetail(item) }}
-                  </p>
-                  <!-- Display notes for admin adjustments -->
-                  <p
-                    v-if="item.notes"
-                    class="mt-1 text-xs text-gray-500 dark:text-dark-400 italic max-w-[200px] truncate"
-                    :title="item.notes"
-                  >
-                    {{ item.notes }}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Empty State -->
-          <div v-else class="empty-state py-8">
-            <div
-              class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-100 dark:bg-dark-800"
-            >
-              <Icon name="clock" size="xl" class="text-gray-400 dark:text-dark-500" />
-            </div>
-            <p class="text-sm text-gray-500 dark:text-dark-400">
-              {{ t('redeem.historyWillAppear') }}
-            </p>
-          </div>
-
-          <fieldset
-            v-if="historyPagination.total > 0"
-            :disabled="loadingHistory || submitting"
-          >
-            <Pagination
-              class="mt-4 overflow-hidden rounded-lg border border-slate-200 dark:border-dark-700"
-              :page="historyPagination.page"
-              :total="historyPagination.total"
-              :page-size="historyPagination.page_size"
-              :page-size-options="redeemPageSizeOptions"
-              @update:page="handleHistoryPageChange"
-              @update:pageSize="handleHistoryPageSizeChange"
-            />
-          </fieldset>
-        </div>
-      </section>
+        <ol>
+          <li><strong>{{ t('redeem.subscriptionGuide.stepApiKeyTitle') }}</strong><p>{{ t('redeem.subscriptionGuide.stepApiKeyDesc') }}</p></li>
+          <li><strong>{{ t('redeem.subscriptionGuide.stepQuotaTitle') }}</strong><p>{{ t('redeem.subscriptionGuide.stepQuotaDesc') }}</p></li>
+          <li><strong>{{ t('redeem.subscriptionGuide.stepUsageTitle') }}</strong><p>{{ t('redeem.subscriptionGuide.stepUsageDesc') }}</p></li>
+        </ol>
+        <template #footer>
+          <PButton data-test="subscription-guide-dismiss" @click="closeSubscriptionRedeemGuide">{{ t('redeem.subscriptionGuide.acknowledge') }}</PButton>
+          <PButton variant="primary" data-test="subscription-guide-go-keys" @click="goToApiKeysFromSubscriptionGuide">
+            <template #leading><PIcon name="key" /></template>{{ t('redeem.subscriptionGuide.goToKeys') }}
+          </PButton>
+        </template>
+      </PDialog>
     </div>
   </AppLayout>
 </template>
@@ -549,7 +119,7 @@ import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
 import { lotteryAPI, type LotteryDraw } from '@/api/lottery'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PDialog, PEmptyState, PErrorState, PFormField, PIcon, PInlineAlert, PInput, PSkeleton, PStat } from '@/components/passion'
 import { formatDateTime } from '@/utils/format'
 import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
 import { sanitizeUrl } from '@/utils/url'
@@ -604,6 +174,7 @@ watch(subscriptionGuideLogoSrc, () => {
 // History data
 const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
+const historyError = ref<{ page: number; size: number } | null>(null)
 const lotteryBalanceHistory = ref<LotteryDraw[]>([])
 const loadingLotteryHistory = ref(false)
 let historyRequest = 0
@@ -695,6 +266,7 @@ const fetchHistory = async (page = historyPagination.page, pageSize = historyPag
       page_size: pageSize
     })
     if (request !== historyRequest) return
+    historyError.value = null
     if (Array.isArray(response)) {
       history.value = response
       historyPagination.total = response.length
@@ -708,7 +280,8 @@ const fetchHistory = async (page = historyPagination.page, pageSize = historyPag
     }
   } catch (error) {
     if (request !== historyRequest) return
-    appStore.showError(t('redeem.historyLoadFailed'))
+    historyError.value = { page, size: pageSize }
+
     console.error('Failed to fetch history:', error)
   } finally {
     if (request === historyRequest) loadingHistory.value = false
@@ -787,6 +360,7 @@ const handleSubscriptionGuideLogoError = () => {
 }
 
 const handleRedeem = async () => {
+  if (submitting.value) return
   if (!redeemCode.value.trim()) {
     appStore.showError(t('redeem.pleaseEnterCode'))
     return
@@ -854,787 +428,29 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.redeem-shell {
-  padding-bottom: 2rem;
-}
-
-.redeem-balance-card {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1.5rem;
-  padding: 1.65rem 1.75rem;
-  color: white;
-  background:
-    radial-gradient(circle at 14% 8%, rgba(255, 255, 255, 0.24), transparent 28%),
-    radial-gradient(circle at 90% 0%, rgba(6, 182, 212, 0.42), transparent 32%),
-    radial-gradient(circle at 72% 86%, rgba(255, 255, 255, 0.13), transparent 26%),
-    linear-gradient(135deg, var(--brand-700), var(--brand-500) 54%, var(--brand-cyan));
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.32) inset,
-    0 24px 58px rgba(37, 99, 235, 0.24);
-}
-
-.redeem-balance-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(115deg, rgba(255, 255, 255, 0.2), transparent 34%),
-    linear-gradient(90deg, transparent 64%, rgba(255, 255, 255, 0.09)),
-    linear-gradient(180deg, transparent, rgba(15, 23, 42, 0.12));
-}
-
-.redeem-balance-orbit {
-  position: absolute;
-  right: -5rem;
-  top: -5.5rem;
-  width: 15rem;
-  height: 15rem;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.redeem-balance-content {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2rem;
-  min-height: 8.35rem;
-}
-
-.redeem-balance-main {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 1.35rem;
-}
-
-.redeem-balance-icon {
-  position: relative;
-  display: inline-flex;
-  height: 4.65rem;
-  width: 4.65rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 1.35rem;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.17);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.26) inset,
-    0 16px 34px rgba(15, 23, 42, 0.12);
-  backdrop-filter: blur(12px);
-}
-
-.redeem-eyebrow {
-  position: relative;
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.redeem-balance-value {
-  position: relative;
-  margin-top: 0.35rem;
-  font-size: clamp(2.7rem, 5.8vw, 4.45rem);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: 0;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 16px 34px rgba(15, 23, 42, 0.12);
-}
-
-.redeem-concurrency-metric {
-  position: relative;
-  display: flex;
-  min-width: 11.5rem;
-  align-items: center;
-  gap: 0.85rem;
-  padding-left: 1.9rem;
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.redeem-concurrency-metric::before {
-  content: '';
-  position: absolute;
-  bottom: 0.15rem;
-  left: 0;
-  top: 0.15rem;
-  width: 1px;
-  background: linear-gradient(
-    180deg,
-    transparent,
-    rgba(255, 255, 255, 0.34),
-    transparent
-  );
-}
-
-.redeem-concurrency-icon {
-  position: relative;
-  display: flex;
-  height: 3rem;
-  width: 3rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.16);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.24) inset,
-    0 14px 28px rgba(15, 23, 42, 0.1);
-  backdrop-filter: blur(10px);
-}
-
-.redeem-concurrency-label,
-.redeem-concurrency-row {
-  position: relative;
-  z-index: 1;
-}
-
-.redeem-concurrency-label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.redeem-concurrency-row {
-  margin-top: 0.18rem;
-  display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
-}
-
-.redeem-concurrency-value {
-  color: white;
-  font-size: 2.25rem;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.redeem-concurrency-unit {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.redeem-code-panel,
-.redeem-info-panel,
-.redeem-history-panel,
-.redeem-feedback-panel {
-  border-radius: 1.25rem;
-}
-
-.redeem-form {
-  display: grid;
-  gap: 1.25rem;
-}
-
-.redeem-panel-header {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.redeem-panel-icon {
-  height: 2.75rem;
-  width: 2.75rem;
-  flex-shrink: 0;
-}
-
-.redeem-input-wrap {
-  position: relative;
-}
-
-.redeem-input-icon {
-  pointer-events: none;
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  top: 0;
-  display: flex;
-  align-items: center;
-  padding-left: 1rem;
-  color: var(--brand-500);
-}
-
-.redeem-input {
-  width: 100%;
-  border-radius: 1rem;
-  border: 1px solid rgba(191, 219, 254, 0.88);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(239, 246, 255, 0.74)),
-    white;
-  padding: 0.95rem 1rem 0.95rem 3rem;
-  font-size: 1rem;
-  font-weight: 600;
-  color: rgb(15, 23, 42);
-  outline: none;
-  transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    background-color 180ms ease;
-}
-
-.redeem-input::placeholder {
-  color: rgb(148, 163, 184);
-  font-weight: 500;
-}
-
-.redeem-input:focus {
-  border-color: rgba(var(--brand-rgb), 0.58);
-  box-shadow:
-    0 0 0 3px rgba(var(--brand-rgb), 0.12),
-    0 14px 34px rgba(37, 99, 235, 0.1);
-}
-
-.redeem-input:disabled {
-  cursor: not-allowed;
-  opacity: 0.72;
-}
-
-.redeem-submit {
-  min-height: 3.15rem;
-  border-radius: 1rem;
-}
-
-.redeem-subscription-guide-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(15, 23, 42, 0.46);
-  padding: 1rem;
-  backdrop-filter: blur(10px);
-}
-
-.redeem-subscription-guide-close {
-  display: flex;
-  height: 2.75rem;
-  width: 2.75rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 1rem;
-  border: 1px solid rgba(191, 219, 254, 0.72);
-  background: rgba(255, 255, 255, 0.82);
-  color: rgb(71, 85, 105);
-}
-
-.redeem-subscription-guide-modal {
-  width: min(100%, 34rem);
-  max-height: calc(100vh - 2rem);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid rgba(125, 211, 252, 0.8);
-  border-radius: 1.25rem;
-  background:
-    radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.13), transparent 32%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.99), rgba(240, 249, 255, 0.96)),
-    white;
-  box-shadow:
-    0 30px 70px rgba(15, 23, 42, 0.22),
-    0 1px 0 rgba(255, 255, 255, 0.9) inset;
-}
-
-.redeem-subscription-guide-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid rgba(191, 219, 254, 0.66);
-  padding: 1.15rem;
-}
-
-.redeem-subscription-guide-hero {
-  display: flex;
-  min-width: 0;
-  align-items: flex-start;
-  gap: 0.95rem;
-}
-
-.redeem-subscription-guide-icon {
-  display: flex;
-  height: 3.2rem;
-  width: 3.2rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 1.05rem;
-  color: white;
-  border: 1px solid rgba(147, 197, 253, 0.7);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(239, 246, 255, 0.88)),
-    linear-gradient(135deg, var(--brand-600, #2563eb), var(--brand-cyan-500, #06b6d4));
-  box-shadow: 0 14px 30px rgba(37, 99, 235, 0.2);
-}
-
-.redeem-subscription-guide-icon > svg {
-  color: rgb(37, 99, 235);
-}
-
-.redeem-subscription-guide-logo {
-  height: 100%;
-  width: 100%;
-  object-fit: contain;
-  padding: 0.32rem;
-}
-
-.redeem-subscription-guide-eyebrow {
-  font-size: 0.76rem;
-  font-weight: 800;
-  letter-spacing: 0;
-  color: rgb(37, 99, 235);
-}
-
-.redeem-subscription-guide-title {
-  margin-top: 0.1rem;
-  font-size: 1.1rem;
-  font-weight: 800;
-  line-height: 1.25;
-  color: rgb(15, 23, 42);
-}
-
-.redeem-subscription-guide-subtitle {
-  margin-top: 0.35rem;
-  font-size: 0.88rem;
-  line-height: 1.55;
-  color: rgb(71, 85, 105);
-}
-
-.redeem-subscription-guide-body {
-  min-height: 0;
-  overflow-y: auto;
-  padding: 1rem 1.15rem 1.15rem;
-}
-
-.redeem-subscription-guide-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  margin-bottom: 1rem;
-}
-
-.redeem-subscription-guide-chip {
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  border-radius: 0.8rem;
-  border: 1px solid rgba(191, 219, 254, 0.82);
-  background: rgba(255, 255, 255, 0.78);
-  padding: 0.55rem 0.7rem;
-  font-size: 0.8rem;
-  color: rgb(71, 85, 105);
-}
-
-.redeem-subscription-guide-chip strong {
-  min-width: 0;
-  word-break: break-word;
-  color: rgb(15, 23, 42);
-}
-
-.redeem-subscription-guide-steps {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.redeem-subscription-guide-steps li {
-  display: flex;
-  min-width: 0;
-  align-items: flex-start;
-  gap: 0.8rem;
-  border-radius: 1rem;
-  border: 1px solid rgba(191, 219, 254, 0.78);
-  background: rgba(255, 255, 255, 0.82);
-  padding: 0.85rem;
-}
-
-.redeem-subscription-guide-step-icon {
-  display: flex;
-  height: 2.15rem;
-  width: 2.15rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.75rem;
-  color: rgb(37, 99, 235);
-  background: rgba(219, 234, 254, 0.84);
-}
-
-.redeem-subscription-guide-steps strong,
-.redeem-subscription-guide-steps small {
-  display: block;
-  min-width: 0;
-  word-break: break-word;
-}
-
-.redeem-subscription-guide-steps strong {
-  font-size: 0.9rem;
-  font-weight: 800;
-  color: rgb(30, 41, 59);
-}
-
-.redeem-subscription-guide-steps small {
-  margin-top: 0.25rem;
-  font-size: 0.82rem;
-  line-height: 1.55;
-  color: rgb(71, 85, 105);
-}
-
-.redeem-subscription-guide-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  border-top: 1px solid rgba(191, 219, 254, 0.66);
-  padding: 1rem 1.15rem;
-}
-
-.redeem-info-icon {
-  display: flex;
-  height: 2.75rem;
-  width: 2.75rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 1rem;
-  border: 1px solid rgba(191, 219, 254, 0.74);
-  background: rgba(239, 246, 255, 0.86);
-}
-
-.redeem-history-header {
-  border-bottom: 1px solid rgba(191, 219, 254, 0.48);
-  padding: 1rem 1.5rem;
-  background: linear-gradient(135deg, rgba(239, 246, 255, 0.72), rgba(236, 254, 255, 0.5));
-}
-
-.redeem-history-row {
-  display: block;
-  border: 0 !important;
-  outline: 0;
-  outline-offset: 0;
-  background: transparent;
-  box-shadow: none !important;
-}
-
-.redeem-history-row:hover,
-.redeem-history-row:focus,
-.redeem-history-row:focus-within,
-.redeem-history-row:focus-visible,
-.redeem-history-row:active {
-  border: 0 !important;
-  outline: 0 !important;
-  box-shadow: none !important;
-}
-
-.redeem-history-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border: 1px solid rgba(191, 219, 254, 0.88);
-  border-radius: 1rem;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.88)),
-    white;
-  padding: 0.75rem 1rem;
-  outline: 0;
-  box-shadow:
-    0 10px 24px rgba(37, 99, 235, 0.04),
-    0 1px 0 rgba(255, 255, 255, 0.9) inset;
-  transition:
-    background-color 180ms ease,
-    background 180ms ease,
-    border-color 180ms ease,
-    transform 180ms ease,
-    box-shadow 180ms ease;
-}
-
-.redeem-history-row:hover .redeem-history-card,
-.redeem-history-row:focus-within .redeem-history-card,
-.redeem-history-card:hover,
-.redeem-history-card:focus-within,
-.redeem-history-card:active {
-  transform: translateY(-1px);
-  border-color: rgba(var(--brand-rgb), 0.52);
-  outline: 0;
-  background:
-    linear-gradient(135deg, rgba(var(--brand-rgb), 0.06), rgba(var(--brand-cyan-rgb), 0.16)),
-    rgba(255, 255, 255, 0.96);
-  box-shadow:
-    inset 0 0 0 1px rgba(var(--brand-rgb), 0.32),
-    0 0 0 3px rgba(var(--brand-cyan-rgb), 0.16),
-    0 12px 28px rgba(37, 99, 235, 0.1);
-}
-
-.redeem-feedback-success {
-  border-color: rgba(16, 185, 129, 0.3);
-  background:
-    radial-gradient(circle at 0% 0%, rgba(16, 185, 129, 0.1), transparent 34%),
-    linear-gradient(180deg, rgba(240, 253, 244, 0.98), rgba(255, 255, 255, 0.96));
-}
-
-.redeem-feedback-error {
-  border-color: rgba(239, 68, 68, 0.28);
-  background:
-    radial-gradient(circle at 0% 0%, rgba(239, 68, 68, 0.1), transparent 34%),
-    linear-gradient(180deg, rgba(254, 242, 242, 0.98), rgba(255, 255, 255, 0.96));
-}
-
-.dark .redeem-input {
-  border-color: rgba(96, 165, 250, 0.22);
-  background:
-    linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(8, 13, 28, 0.9)),
-    rgba(15, 23, 42, 0.86);
-  color: white;
-}
-
-.dark .redeem-input::placeholder {
-  color: rgb(100, 116, 139);
-}
-
-.dark .redeem-subscription-guide-close {
-  border-color: rgba(96, 165, 250, 0.22);
-  background: rgba(15, 23, 42, 0.72);
-  color: rgb(203, 213, 225);
-}
-
-.dark .redeem-subscription-guide-modal {
-  border-color: rgba(96, 165, 250, 0.24);
-  background:
-    radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.18), transparent 32%),
-    linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(8, 13, 28, 0.96)),
-    rgb(15, 23, 42);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.44);
-}
-
-.dark .redeem-subscription-guide-header,
-.dark .redeem-subscription-guide-footer {
-  border-color: rgba(96, 165, 250, 0.16);
-}
-
-.dark .redeem-subscription-guide-eyebrow {
-  color: rgb(125, 211, 252);
-}
-
-.dark .redeem-subscription-guide-title {
-  color: white;
-}
-
-.dark .redeem-subscription-guide-subtitle,
-.dark .redeem-subscription-guide-chip,
-.dark .redeem-subscription-guide-steps small {
-  color: rgb(148, 163, 184);
-}
-
-.dark .redeem-subscription-guide-chip,
-.dark .redeem-subscription-guide-steps li {
-  border-color: rgba(96, 165, 250, 0.22);
-  background: rgba(15, 23, 42, 0.72);
-}
-
-.dark .redeem-subscription-guide-chip strong,
-.dark .redeem-subscription-guide-steps strong {
-  color: rgb(226, 232, 240);
-}
-
-.dark .redeem-subscription-guide-step-icon {
-  color: rgb(147, 197, 253);
-  background: rgba(37, 99, 235, 0.18);
-}
-
-.dark .redeem-info-icon {
-  border-color: rgba(96, 165, 250, 0.18);
-  background: rgba(37, 99, 235, 0.16);
-}
-
-.dark .redeem-history-header {
-  border-color: rgba(96, 165, 250, 0.16);
-  background: linear-gradient(135deg, rgba(30, 64, 175, 0.16), rgba(8, 145, 178, 0.08));
-}
-
-.dark .redeem-history-row {
-  background: transparent;
-  box-shadow: none !important;
-}
-
-.dark .redeem-history-card {
-  border-color: rgba(96, 165, 250, 0.22);
-  background:
-    linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(8, 13, 28, 0.84)),
-    rgba(15, 23, 42, 0.86);
-  box-shadow:
-    0 12px 28px rgba(0, 0, 0, 0.16),
-    0 1px 0 rgba(255, 255, 255, 0.04) inset;
-}
-
-.dark .redeem-history-row:hover .redeem-history-card,
-.dark .redeem-history-row:focus-within .redeem-history-card,
-.dark .redeem-history-card:hover,
-.dark .redeem-history-card:focus-within,
-.dark .redeem-history-card:active {
-  border-color: rgba(96, 165, 250, 0.5);
-  background:
-    linear-gradient(135deg, rgba(var(--brand-rgb), 0.2), rgba(var(--brand-cyan-rgb), 0.12)),
-    rgba(15, 23, 42, 0.82);
-  box-shadow:
-    inset 0 0 0 1px rgba(96, 165, 250, 0.34),
-    0 0 0 3px rgba(6, 182, 212, 0.12),
-    0 14px 30px rgba(0, 0, 0, 0.22);
-}
-
-.dark .redeem-feedback-success {
-  border-color: rgba(52, 211, 153, 0.24);
-  background:
-    radial-gradient(circle at 0% 0%, rgba(16, 185, 129, 0.16), transparent 34%),
-    linear-gradient(180deg, rgba(6, 78, 59, 0.2), rgba(2, 6, 23, 0.9));
-}
-
-.dark .redeem-feedback-error {
-  border-color: rgba(248, 113, 113, 0.24);
-  background:
-    radial-gradient(circle at 0% 0%, rgba(239, 68, 68, 0.16), transparent 34%),
-    linear-gradient(180deg, rgba(127, 29, 29, 0.2), rgba(2, 6, 23, 0.9));
-}
-
-@media (max-width: 640px) {
-  .redeem-balance-card {
-    border-radius: 1.25rem;
-    padding: 1.35rem;
-  }
-
-  .redeem-balance-content {
-    grid-template-columns: 1fr;
-    gap: 1.35rem;
-    min-height: 0;
-  }
-
-  .redeem-balance-main {
-    align-items: flex-start;
-    gap: 1rem;
-  }
-
-  .redeem-balance-icon {
-    height: 3.75rem;
-    width: 3.75rem;
-    border-radius: 1.1rem;
-  }
-
-  .redeem-concurrency-metric {
-    width: 100%;
-    min-width: 0;
-    padding-left: 0;
-    padding-top: 1rem;
-  }
-
-  .redeem-concurrency-metric::before {
-    bottom: auto;
-    right: 0;
-    top: 0;
-    width: auto;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.42),
-      rgba(255, 255, 255, 0.08),
-      transparent
-    );
-  }
-
-  .redeem-history-row {
-    align-items: flex-start;
-  }
-
-  .redeem-history-card {
-    align-items: flex-start;
-  }
-
-  .redeem-subscription-guide-modal {
-    width: 100%;
-    max-height: calc(100vh - 1.5rem);
-    border-radius: 1.1rem;
-  }
-
-  .redeem-subscription-guide-header {
-    padding: 1rem;
-  }
-
-  .redeem-subscription-guide-hero {
-    gap: 0.75rem;
-  }
-
-  .redeem-subscription-guide-icon {
-    height: 2.75rem;
-    width: 2.75rem;
-    border-radius: 0.9rem;
-  }
-
-  .redeem-subscription-guide-title {
-    font-size: 1rem;
-  }
-
-  .redeem-subscription-guide-body {
-    padding: 0.9rem 1rem 1rem;
-  }
-
-  .redeem-subscription-guide-summary {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-
-  .redeem-subscription-guide-chip {
-    justify-content: space-between;
-    align-items: flex-start;
-  }
-
-  .redeem-subscription-guide-steps li {
-    gap: 0.7rem;
-    padding: 0.8rem;
-  }
-
-  .redeem-subscription-guide-footer {
-    flex-direction: column-reverse;
-    padding: 0.9rem 1rem 1rem;
-  }
-
-  .redeem-subscription-guide-footer .btn {
-    width: 100%;
-    justify-content: center;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .redeem-history-card,
-  .redeem-input {
-    transition: none;
-  }
-
-  .redeem-history-row:hover .redeem-history-card,
-  .redeem-history-row:focus-within .redeem-history-card,
-  .redeem-history-card:hover,
-  .redeem-history-card:focus-within,
-  .redeem-history-card:active {
-    transform: none;
-  }
-}
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
+.redeem-shell { max-width: 880px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); font: var(--p-type-body); color: var(--p-color-text); overflow-wrap: anywhere; }
+.redeem-overview, .activity-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-16); font-variant-numeric: tabular-nums; }
+.redeem-entry { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-8); border-block: 1px solid var(--p-color-border-subtle); padding-block: var(--p-space-20) var(--p-space-8); }
+.redeem-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-12); }
+summary { cursor: pointer; color: var(--p-color-brand); min-height: var(--p-size-touch-target); line-height: var(--p-size-touch-target); }
+details ul, ol { padding-inline-start: var(--p-space-20); display: grid; gap: var(--p-space-8); }
+details ul { list-style: disc; padding-bottom: var(--p-space-12); }
+ol { list-style: decimal; }
+h2 { font: var(--p-type-section); margin-bottom: var(--p-space-12); }
+.activity-row { border-top: 1px solid var(--p-color-border-subtle); padding-block: var(--p-space-12); row-gap: var(--p-space-4); }
+.activity-row > div + div { text-align: end; }
+.activity-row strong { font-weight: 500; }
+time, .activity-row p, details ul, ol p, .guide-intro p { display: block; color: var(--p-color-text-secondary); }
+time, .activity-row p, .guide-meta { font: var(--p-type-caption); }
+.activity-row .history-code { font: var(--p-type-code); }
+.history-note { grid-column: 1 / -1; white-space: pre-wrap; }
+.credit { color: var(--p-color-success); }
+fieldset { min-width: 0; }
+.guide-intro, .guide-meta { display: flex; align-items: center; gap: var(--p-space-12); margin-bottom: var(--p-space-16); }
+.guide-intro img { flex: none; object-fit: contain; }
+.guide-meta { flex-wrap: wrap; color: var(--p-color-text-secondary); }
+@media (max-width: 639px) {
+  .redeem-controls { grid-template-columns: minmax(0, 1fr); }
+  .redeem-shell { gap: var(--p-space-16); }
 }
 </style>

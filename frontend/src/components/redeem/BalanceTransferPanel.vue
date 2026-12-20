@@ -1,346 +1,121 @@
 <template>
-  <div class="balance-transfer-panel min-w-0 space-y-4 sm:space-y-6">
-    <section v-if="canGenerate" class="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-      <form
-        ref="transferFormRef"
-        data-test="workbench-transfer-form"
-        class="workbench-tool min-w-0 p-4 sm:p-5"
-        @submit.prevent="handleGenerate"
-      >
-        <div class="workbench-tool-heading mb-5 pb-4">
-          <h2 class="text-base font-semibold text-gray-950 dark:text-white">
-            {{ t('adminWorkbench.balanceTransfer.title') }}
-          </h2>
-          <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-dark-400">
-            {{ t('adminWorkbench.balanceTransfer.subtitle') }}
-          </p>
+  <div class="balance-transfer-panel">
+    <section v-if="canGenerate" class="transfer-tools">
+      <form ref="transferFormRef" class="transfer-form" data-test="workbench-transfer-form" @submit.prevent="handleGenerate">
+        <header>
+          <h2 v-if="scope === 'workbench'">{{ t('adminWorkbench.balanceTransfer.title') }}</h2>
+          <p>{{ t('adminWorkbench.balanceTransfer.subtitle') }}</p>
+        </header>
+        <div class="transfer-fields">
+          <PFormField v-slot="{ controlId }" :label="t('adminWorkbench.balanceTransfer.amount')">
+            <PInput :id="controlId" :model-value="form.amount" @update:model-value="form.amount = String($event)" data-test="workbench-transfer-amount" type="number" min="0.01" step="0.01"
+              inputmode="decimal" :placeholder="t('adminWorkbench.balanceTransfer.amountPlaceholder')" />
+          </PFormField>
+          <PFormField v-slot="{ controlId }" :label="t('adminWorkbench.balanceTransfer.count')">
+            <PInput :id="controlId" :model-value="form.count" @update:model-value="form.count = String($event)" data-test="workbench-transfer-count" type="number" min="1" max="100" step="1" inputmode="numeric" />
+          </PFormField>
+          <PFormField v-slot="{ controlId }" :label="t('adminWorkbench.balanceTransfer.expiresInDays')">
+            <PInput :id="controlId" :model-value="form.expires_in_days" @update:model-value="form.expires_in_days = String($event)" data-test="workbench-transfer-expiry" type="number" min="1" max="3650" step="1" inputmode="numeric" />
+          </PFormField>
         </div>
-
-        <div class="grid gap-4 sm:grid-cols-2">
-          <label class="block">
-            <span class="input-label">{{ t('adminWorkbench.balanceTransfer.amount') }}</span>
-            <input
-              v-model="form.amount"
-              data-test="workbench-transfer-amount"
-              type="number"
-              min="0.01"
-              step="0.01"
-              class="input"
-              :placeholder="t('adminWorkbench.balanceTransfer.amountPlaceholder')"
-            />
-          </label>
-          <label class="block">
-            <span class="input-label">{{ t('adminWorkbench.balanceTransfer.count') }}</span>
-            <input
-              v-model.number="form.count"
-              data-test="workbench-transfer-count"
-              type="number"
-              min="1"
-              max="100"
-              step="1"
-              class="input"
-            />
-          </label>
-          <label class="block">
-            <span class="input-label">{{ t('adminWorkbench.balanceTransfer.expiresInDays') }}</span>
-            <input
-              v-model.number="form.expires_in_days"
-              data-test="workbench-transfer-expiry"
-              type="number"
-              min="1"
-              max="3650"
-              step="1"
-              class="input"
-            />
-          </label>
-          <div class="min-w-0 self-end py-1">
-            <p class="text-xs text-gray-500 dark:text-dark-400">
-              {{ t('adminWorkbench.balanceTransfer.totalValue') }}
-            </p>
-            <p class="mt-1 text-lg font-semibold tabular-nums text-gray-950 dark:text-white">
-              ${{ totalValue.toFixed(2) }}
-            </p>
-          </div>
+        <PFormField v-slot="{ controlId }" :label="t('adminWorkbench.balanceTransfer.notes')">
+          <PTextarea :id="controlId" v-model="form.notes" data-test="workbench-transfer-notes" :rows="3" :placeholder="t('adminWorkbench.balanceTransfer.notesPlaceholder')" />
+        </PFormField>
+        <div class="transfer-option">
+          <PCheckbox v-model="form.single_use_per_user" data-test="workbench-transfer-single-use" :label="t('adminWorkbench.balanceTransfer.singleUsePerUser')" :aria-describedby="singleHint" />
+          <p :id="singleHint">{{ t('adminWorkbench.balanceTransfer.singleUsePerUserHint') }}</p>
         </div>
-
-        <label class="mt-4 block">
-          <span class="input-label">{{ t('adminWorkbench.balanceTransfer.notes') }}</span>
-          <textarea
-            v-model="form.notes"
-            data-test="workbench-transfer-notes"
-            rows="3"
-            class="input resize-y"
-            :placeholder="t('adminWorkbench.balanceTransfer.notesPlaceholder')"
-          ></textarea>
-        </label>
-
-        <label class="mt-4 flex min-w-0 cursor-pointer items-start gap-3">
-          <input
-            v-model="form.single_use_per_user"
-            data-test="workbench-transfer-single-use"
-            type="checkbox"
-            class="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-          <span class="min-w-0 break-words">
-            <span class="block text-sm font-medium text-gray-900 dark:text-white">
-              {{ t('adminWorkbench.balanceTransfer.singleUsePerUser') }}
-            </span>
-            <span class="mt-1 block text-xs leading-5 text-gray-500 dark:text-dark-400">
-              {{ t('adminWorkbench.balanceTransfer.singleUsePerUserHint') }}
-            </span>
-          </span>
-        </label>
-
-        <label
-          data-test="workbench-transfer-threshold-exempt-option"
-          class="mt-3 flex w-full min-w-0 cursor-pointer items-start gap-3"
-        >
-          <input
-            v-model="form.threshold_exempt"
-            data-test="workbench-transfer-threshold-exempt"
-            type="checkbox"
-            class="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-          <span data-test="workbench-transfer-threshold-exempt-copy" class="min-w-0 flex-1">
-            <span class="block break-words text-sm font-medium leading-5 text-gray-900 dark:text-white">
-              {{ t('adminWorkbench.balanceTransfer.giftCredit') }}
-            </span>
-            <span class="mt-1 block break-words text-xs leading-5 text-gray-500 dark:text-dark-400">
-              {{ t('adminWorkbench.balanceTransfer.giftCreditHint') }}
-            </span>
-          </span>
-        </label>
-
-        <p v-if="errorMessage" class="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
-          {{ errorMessage }}
-        </p>
-
-        <button
-          type="submit"
-          class="btn btn-primary mt-5 w-full justify-center"
-          :disabled="generating"
-        >
-          <Icon v-if="generating" name="refresh" size="sm" class="animate-spin" />
-          <span>{{ generating ? t('adminWorkbench.balanceTransfer.generating') : t('adminWorkbench.balanceTransfer.generate') }}</span>
-        </button>
+        <div class="transfer-option w-full min-w-0" data-test="workbench-transfer-threshold-exempt-option">
+          <PCheckbox v-model="form.threshold_exempt" data-test="workbench-transfer-threshold-exempt" :label="t('adminWorkbench.balanceTransfer.giftCredit')" :aria-describedby="giftHint" />
+          <p :id="giftHint" data-test="workbench-transfer-threshold-exempt-copy" class="min-w-0">{{ t('adminWorkbench.balanceTransfer.giftCreditHint') }}</p>
+        </div>
+        <PInlineAlert v-if="errorMessage" tone="danger" urgent>{{ errorMessage }}</PInlineAlert>
+        <div class="transfer-bar">
+          <PStat :label="t('adminWorkbench.balanceTransfer.totalValue')" :value="'$' + totalValue.toFixed(2)" />
+          <PButton type="submit" variant="primary" :loading="generating">
+            {{ generating ? t('adminWorkbench.balanceTransfer.generating') : t('adminWorkbench.balanceTransfer.generate') }}
+          </PButton>
+        </div>
       </form>
-
-      <section
-        data-test="workbench-generated-now-card"
-        class="admin-workbench-generated-now workbench-tool flex min-h-0 min-w-0 flex-col overflow-hidden p-4 sm:p-5"
-        :style="generatedNowPanelStyle"
-      >
-        <div class="workbench-tool-heading mb-4 flex shrink-0 flex-col items-stretch justify-between gap-3 pb-4 min-[360px]:flex-row min-[360px]:items-center">
-          <div class="min-w-0">
-            <h2 class="text-base font-semibold text-gray-950 dark:text-white">
-              {{ t('adminWorkbench.balanceTransfer.generatedNow') }}
-            </h2>
-          </div>
-          <button
-            type="button"
-            class="btn btn-secondary min-h-11 w-full justify-center min-[360px]:w-auto"
-            :disabled="generatedResults.length === 0"
-            @click="copyGeneratedResults"
-          >
-            <Icon name="copy" size="sm" />
-            <span>{{ t('common.copy') }}</span>
-          </button>
+      <section class="admin-workbench-generated-now overflow-hidden" data-test="workbench-generated-now-card" :style="generatedNowPanelStyle">
+        <div class="transfer-bar">
+          <h2>{{ t('adminWorkbench.balanceTransfer.generatedNow') }}</h2>
+          <PIconButton icon="copy" :label="t('common.copy')" :disabled="!generatedResults.length" @click="copyGeneratedResults" />
         </div>
-
-        <div v-if="generatedResults.length === 0" class="flex min-h-28 flex-1 items-center justify-center py-6 text-sm text-gray-500 dark:text-dark-400 lg:min-h-44">
-          {{ t('adminWorkbench.balanceTransfer.noGeneratedNow') }}
-        </div>
-        <div v-else data-test="workbench-generated-results" class="admin-workbench-generated-results max-h-72 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 lg:max-h-none">
-          <div
-            v-for="item in generatedResults"
-            :key="item.id"
-            data-test="workbench-generated-code"
-            class="workbench-generated-code min-w-0 py-2 text-sm"
-          >
-            <div class="flex min-w-0 flex-wrap items-center gap-2">
-              <span class="min-w-0 break-all font-mono">{{ item.code }}</span>
-              <span
-                v-if="item.threshold_exempt"
-                :data-test="`generated-now-gift-badge-${item.id}`"
-                class="inline-flex shrink-0 rounded bg-teal-100 px-1.5 py-0.5 text-[11px] font-medium text-teal-800 dark:bg-teal-500/15 dark:text-teal-200"
-              >
-                {{ t('adminWorkbench.balanceTransfer.giftBadge') }}
-              </span>
-            </div>
-            <p v-if="item.notes" class="mt-1 break-words text-xs leading-5 text-gray-500 dark:text-dark-400">
-              {{ t('adminWorkbench.balanceTransfer.notes') }}: {{ item.notes }}
-            </p>
-          </div>
-        </div>
+        <PEmptyState v-if="!generatedResults.length" compact icon="key" :title="t('adminWorkbench.balanceTransfer.noGeneratedNow')" />
+        <ul v-else data-test="workbench-generated-results" tabindex="0" :aria-label="t('adminWorkbench.balanceTransfer.generatedNow')"
+          class="admin-workbench-generated-results min-h-0 flex-1 overflow-y-auto">
+          <li v-for="item in generatedResults" :key="item.id" data-test="workbench-generated-code">
+            <code>{{ item.code }}</code>
+            <PBadge v-if="item.threshold_exempt" :data-test="'generated-now-gift-badge-' + item.id" tone="brand">{{ t('adminWorkbench.balanceTransfer.giftBadge') }}</PBadge>
+            <p v-if="item.notes">{{ t('adminWorkbench.balanceTransfer.notes') }}: {{ item.notes }}</p>
+          </li>
+        </ul>
       </section>
     </section>
-
-    <p v-else data-test="balance-transfer-permission-notice" role="status" class="text-sm leading-6 text-gray-500 dark:text-dark-400">
-      {{ t('adminWorkbench.balanceTransfer.generationNotEnabled') }}
-    </p>
-
-    <section data-test="workbench-generated-history" class="min-w-0">
-      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 class="text-base font-semibold text-gray-950 dark:text-white">
-            {{ t('adminWorkbench.balanceTransfer.generatedList') }}
-          </h2>
-          <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-dark-400">
-            {{ t('adminWorkbench.balanceTransfer.generatedListHint') }}
-          </p>
-          <p v-if="selectedGeneratedCodeIds.length > 0" class="mt-1 text-xs text-gray-500 dark:text-dark-400">
-            {{ t('adminWorkbench.balanceTransfer.selectedCount', { count: selectedGeneratedCodeIds.length }) }}
-          </p>
-        </div>
-        <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-          <label
-            v-if="deletableGeneratedCodes.length > 0"
-            class="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg border border-gray-200 px-3 text-sm text-gray-700 dark:border-dark-700 dark:text-dark-300"
-          >
-            <input
-              data-test="select-all-generated-codes"
-              type="checkbox"
-              class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-              :checked="allDeletableGeneratedCodesSelected"
-              :disabled="batchDeletingGeneratedCodes"
-              @change="handleSelectAllGeneratedCodes"
-            />
-            <span>{{ t('adminWorkbench.balanceTransfer.selectAll') }}</span>
-          </label>
-          <button
-            type="button"
-            data-test="delete-selected-generated-codes"
-            class="btn btn-secondary w-full justify-center text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 sm:w-auto"
-            :disabled="selectedGeneratedCodeIds.length === 0 || batchDeletingGeneratedCodes"
-            @click="handleDeleteSelectedGeneratedCodes"
-          >
-            <Icon
-              :name="batchDeletingGeneratedCodes ? 'refresh' : 'trash'"
-              size="sm"
-              :class="{ 'animate-spin': batchDeletingGeneratedCodes }"
-            />
-            <span>{{ t('adminWorkbench.balanceTransfer.batchDelete') }}</span>
-          </button>
-          <button
-            type="button"
-            data-test="copy-selected-generated-codes"
-            class="btn btn-secondary w-full justify-center sm:w-auto"
-            :disabled="selectedGeneratedCodeIds.length === 0 || batchDeletingGeneratedCodes"
-            @click="copySelectedGeneratedCodes"
-          >
-            <Icon name="copy" size="sm" />
-            <span>{{ t('adminWorkbench.balanceTransfer.copySelected') }}</span>
-          </button>
-          <button type="button" class="btn btn-secondary w-full justify-center sm:w-auto" :disabled="loadingGenerated" @click="fetchGeneratedCodes">
-            <Icon name="refresh" size="sm" :class="{ 'animate-spin': loadingGenerated }" />
-            <span>{{ t('common.refresh') }}</span>
-          </button>
+    <PInlineAlert v-else data-test="balance-transfer-permission-notice">{{ t('adminWorkbench.balanceTransfer.generationNotEnabled') }}</PInlineAlert>
+    <section data-test="workbench-generated-history" class="transfer-history" :aria-busy="loadingGenerated">
+      <div class="transfer-bar">
+        <header>
+          <h2>{{ t('adminWorkbench.balanceTransfer.generatedList') }}</h2>
+          <p>{{ t('adminWorkbench.balanceTransfer.generatedListHint') }}</p>
+        </header>
+        <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loadingGenerated" @click="fetchGeneratedCodes" />
+      </div>
+      <div class="transfer-bar transfer-batch">
+        <PCheckbox v-if="deletableGeneratedCodes.length" data-test="select-all-generated-codes" :model-value="allDeletableGeneratedCodesSelected"
+          :label="t('adminWorkbench.balanceTransfer.selectAll')" :disabled="batchDeletingGeneratedCodes"
+          :indeterminate="selectedGeneratedCodeIds.length > 0 && !allDeletableGeneratedCodesSelected" @update:model-value="handleSelectAllGeneratedCodes" />
+        <p v-if="selectedGeneratedCodeIds.length" role="status">{{ t('adminWorkbench.balanceTransfer.selectedCount', { count: selectedGeneratedCodeIds.length }) }}</p>
+        <div class="p-actions">
+          <PIconButton icon="copy" :label="t('adminWorkbench.balanceTransfer.copySelected')" data-test="copy-selected-generated-codes"
+            :disabled="!selectedGeneratedCodeIds.length || batchDeletingGeneratedCodes" @click="copySelectedGeneratedCodes" />
+          <PIconButton icon="trash" class="p-danger" :label="t('adminWorkbench.balanceTransfer.batchDelete')" data-test="delete-selected-generated-codes"
+            :disabled="!selectedGeneratedCodeIds.length" :loading="batchDeletingGeneratedCodes" @click="handleDeleteSelectedGeneratedCodes" />
         </div>
       </div>
-
-      <div v-if="loadingGenerated" class="py-12 text-center text-sm text-gray-500 dark:text-dark-400">
-        {{ t('common.loading') }}
-      </div>
-      <div v-else-if="generatedCodes.length === 0" class="py-12 text-center text-sm text-gray-500 dark:text-dark-400">
-        {{ t('adminWorkbench.balanceTransfer.empty') }}
-      </div>
-      <div v-else class="space-y-3">
-        <article
-          v-for="item in generatedCodes"
-          :key="item.id"
-          class="workbench-history-record flex min-w-0 flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4"
-        >
-          <div class="flex min-w-0 flex-1 gap-3">
-            <label v-if="canDeleteGeneratedCode(item)" class="mt-1 shrink-0">
-              <input
-                v-model="selectedGeneratedCodeIds"
-                type="checkbox"
-                class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                :value="item.id"
-                :data-test="`select-generated-code-${item.id}`"
-                :disabled="deletingIds.includes(item.id) || batchDeletingGeneratedCodes"
-              />
-            </label>
-            <span v-else class="mt-1 h-4 w-4 shrink-0" aria-hidden="true"></span>
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="break-all font-mono text-sm font-semibold text-gray-950 dark:text-white">{{ item.code }}</span>
-                <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-                  ${{ item.value.toFixed(2) }}
-                </span>
-                <span :class="getGeneratedStatusClass(item.status)">
-                  {{ getGeneratedStatusLabel(item.status) }}
-                </span>
-                <span v-if="item.single_use_per_user" class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
-                  {{ t('adminWorkbench.balanceTransfer.singleUseBadge') }}
-                </span>
-                <span
-                  v-if="item.threshold_exempt"
-                  :data-test="`generated-gift-badge-${item.id}`"
-                  class="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700 dark:bg-teal-500/10 dark:text-teal-300"
-                >
-                  {{ t('adminWorkbench.balanceTransfer.giftBadge') }}
-                </span>
-              </div>
-              <p class="mt-1 break-words text-xs leading-5 text-gray-500 dark:text-dark-400">
-                {{ formatDateTime(item.created_at) }}
-                <span v-if="item.expires_at"> · {{ t('adminWorkbench.balanceTransfer.expiresAt') }} {{ formatDateTime(item.expires_at) }}</span>
-                <span v-if="item.used_at"> · {{ t('adminWorkbench.balanceTransfer.usedAt') }} {{ formatDateTime(item.used_at) }}</span>
-              </p>
-              <p v-if="item.notes" class="mt-2 break-words text-xs leading-5 text-gray-600 dark:text-dark-300">
-                {{ t('adminWorkbench.balanceTransfer.notes') }}: {{ item.notes }}
-              </p>
-            </div>
+      <PSkeleton v-if="loadingGenerated" :lines="3" height="44px" />
+      <PEmptyState v-else-if="!generatedCodes.length" compact :title="t('adminWorkbench.balanceTransfer.empty')" />
+      <article v-for="item in loadingGenerated ? [] : generatedCodes" :key="item.id" class="transfer-row">
+        <PCheckbox v-if="canDeleteGeneratedCode(item)" :model-value="selectedGeneratedCodeIds.includes(item.id)" :label="item.code" hide-label
+          :data-test="'select-generated-code-' + item.id" :disabled="deletingIds.includes(item.id) || batchDeletingGeneratedCodes"
+          @update:model-value="selectGeneratedCode(item.id, $event)" />
+        <span v-else aria-hidden="true" />
+        <div class="transfer-meta">
+          <code>{{ item.code }}</code>
+          <div class="transfer-tags">
+            <strong>${{ item.value.toFixed(2) }}</strong>
+            <PStatusBadge :label="getGeneratedStatusLabel(item.status)" :tone="generatedTone(item.status)" />
+            <PBadge v-if="item.single_use_per_user" tone="warning">{{ t('adminWorkbench.balanceTransfer.singleUseBadge') }}</PBadge>
+            <PBadge v-if="item.threshold_exempt" :data-test="'generated-gift-badge-' + item.id" tone="brand">{{ t('adminWorkbench.balanceTransfer.giftBadge') }}</PBadge>
           </div>
-          <div class="workbench-history-actions flex shrink-0 items-center justify-end gap-2 self-end sm:self-center">
-            <button
-              type="button"
-              :data-test="`generated-code-copy-${item.id}`"
-              class="btn btn-secondary justify-center"
-              :aria-label="t('common.copy')"
-              :title="t('common.copy')"
-              @click="copyCode(item.code)"
-            >
-              <Icon name="copy" size="sm" />
-            </button>
-            <button
-              v-if="canDeleteGeneratedCode(item)"
-              type="button"
-              :data-test="`generated-code-delete-${item.id}`"
-              class="btn btn-danger justify-center"
-              :aria-label="t('common.delete')"
-              :title="t('common.delete')"
-              :disabled="deletingIds.includes(item.id)"
-              @click="handleDeleteGeneratedCode(item)"
-            >
-              <Icon name="trash" size="sm" />
-            </button>
-          </div>
-        </article>
-      </div>
-
-      <Pagination
-        v-if="generatedPagination.total > generatedPagination.page_size"
-        class="mt-5"
-        :page="generatedPagination.page"
-        :page-size="generatedPagination.page_size"
-        :total="generatedPagination.total"
-        :page-size-options="[10, 20, 50]"
-        @update:page="handleGeneratedPageChange"
-        @update:page-size="handleGeneratedPageSizeChange"
-      />
+          <p>{{ formatDateTime(item.created_at) }}
+            <span v-if="item.expires_at"> · {{ t('adminWorkbench.balanceTransfer.expiresAt') }} {{ formatDateTime(item.expires_at) }}</span>
+            <span v-if="item.used_at"> · {{ t('adminWorkbench.balanceTransfer.usedAt') }} {{ formatDateTime(item.used_at) }}</span>
+          </p>
+          <p v-if="item.notes">{{ t('adminWorkbench.balanceTransfer.notes') }}: {{ item.notes }}</p>
+        </div>
+        <div class="workbench-history-actions">
+          <PIconButton icon="copy" :label="t('common.copy')" :data-test="'generated-code-copy-' + item.id" @click="copyCode(item.code)" />
+          <PIconButton v-if="canDeleteGeneratedCode(item)" icon="trash" class="p-danger" :label="t('common.delete')"
+            :data-test="'generated-code-delete-' + item.id" :loading="deletingIds.includes(item.id)" :disabled="batchDeletingGeneratedCodes" @click="handleDeleteGeneratedCode(item)" />
+        </div>
+      </article>
+      <Pagination v-if="generatedPagination.total > generatedPagination.page_size" passion :loading="loadingGenerated"
+        :page="generatedPagination.page" :page-size="generatedPagination.page_size" :total="generatedPagination.total" :page-size-options="[10, 20, 50]"
+        @update:page="handleGeneratedPageChange" @update:page-size="handleGeneratedPageSizeChange" />
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { redeemAPI, type GeneratedRedeemCode } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import Pagination from '@/components/common/Pagination.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PBadge, PButton, PCheckbox, PEmptyState, PFormField, PIconButton, PInlineAlert, PInput, PSkeleton, PStat, PStatusBadge, PTextarea, type Tone } from '@/components/passion'
 import { formatDateTime } from '@/utils/format'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -369,10 +144,12 @@ const transferApi = computed(() => props.scope === 'user' ? {
   removeBatch: redeemAPI.deleteGeneratedBatch
 })
 
+const singleHint = useId()
+const giftHint = useId()
 const form = reactive({
   amount: '',
-  count: 1,
-  expires_in_days: 30,
+  count: '1',
+  expires_in_days: '30',
   notes: '',
   single_use_per_user: false,
   threshold_exempt: false
@@ -522,18 +299,11 @@ function getGeneratedStatusLabel(status: GeneratedRedeemCode['status'] | string)
   return labels[status] || status
 }
 
-function getGeneratedStatusClass(status: GeneratedRedeemCode['status'] | string): string {
-  const base = 'rounded-full px-2 py-0.5 text-xs font-medium'
-  if (status === 'unused' || status === 'active') {
-    return `${base} bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300`
-  }
-  if (status === 'used') {
-    return `${base} bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300`
-  }
-  if (status === 'expired') {
-    return `${base} bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300`
-  }
-  return `${base} bg-gray-100 text-gray-600 dark:bg-dark-800 dark:text-dark-300`
+function generatedTone(status: string): Tone {
+  if (status === 'unused' || status === 'active') return 'success'
+  if (status === 'used') return 'info'
+  if (status === 'expired') return 'warning'
+  return 'neutral'
 }
 
 async function copyText(text: string) {
@@ -586,8 +356,14 @@ async function handleDeleteGeneratedCode(item: GeneratedRedeemCode) {
   }
 }
 
-function handleSelectAllGeneratedCodes(event: Event) {
-  const checked = (event.target as HTMLInputElement).checked
+function selectGeneratedCode(id: number, selected: boolean) {
+  const ids = new Set(selectedGeneratedCodeIds.value)
+  if (selected) ids.add(id)
+  else ids.delete(id)
+  selectedGeneratedCodeIds.value = [...ids]
+}
+
+function handleSelectAllGeneratedCodes(checked: boolean) {
   selectedGeneratedCodeIds.value = checked ? deletableGeneratedCodes.value.map((item) => item.id) : []
 }
 
@@ -683,26 +459,36 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.balance-transfer-panel .workbench-tool-heading {
-  border-bottom: 1px solid var(--workspace-divider);
+.balance-transfer-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); font: var(--p-type-body); color: var(--p-color-text); overflow-wrap: anywhere; }
+.transfer-tools, .transfer-form, .transfer-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); }
+.transfer-tools { align-items: start; gap: var(--p-space-24); }
+.transfer-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--p-space-12); align-items: end; }
+h2 { font: var(--p-type-section); }
+header p, .transfer-option p, .transfer-meta p, li p, .transfer-batch p { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.transfer-option p { padding-inline-start: var(--p-space-24); }
+.transfer-bar, .transfer-tags, .workbench-history-actions { display: flex; align-items: center; gap: var(--p-space-8); }
+.transfer-bar { justify-content: space-between; }
+.transfer-bar header { min-width: 0; }
+.transfer-form .transfer-bar, .transfer-batch, .transfer-tags { flex-wrap: wrap; }
+.transfer-batch { justify-content: start; margin-block: var(--p-space-8); }
+.transfer-batch .p-actions { margin-inline-start: auto; }
+.admin-workbench-generated-now { display: flex; flex-direction: column; gap: var(--p-space-12); }
+.admin-workbench-generated-results { max-height: 18rem; overscroll-behavior: contain; }
+.transfer-row, .admin-workbench-generated-results li { border-top: 1px solid var(--p-color-border-subtle); padding-block: var(--p-space-12); }
+.transfer-row { display: grid; grid-template-columns: var(--p-size-touch-target) minmax(0, 1fr) auto; align-items: start; gap: var(--p-space-8); }
+.transfer-meta { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-4); }
+code { font: var(--p-type-code); user-select: all; white-space: normal; }
+strong { font-variant-numeric: tabular-nums; }
+@media (min-width: 1024px) {
+  .transfer-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-workbench-generated-now { border-inline-start: 1px solid var(--p-color-border-subtle); padding-inline-start: var(--p-space-24); }
+  .admin-workbench-generated-results { max-height: none; }
 }
-.balance-transfer-panel :is(.workbench-tool, .workbench-history-record) {
-  border: 1px solid var(--workspace-rule);
-  border-radius: 8px;
-  background: linear-gradient(125deg, var(--workspace-highlight) 15%, transparent 70%), var(--workspace-surface);
-  box-shadow: var(--workspace-shadow);
+@media (max-width: 767px) {
+  .transfer-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .transfer-fields > :first-child { grid-column: 1 / -1; }
+  .transfer-row { grid-template-columns: var(--p-size-touch-target) minmax(0, 1fr); }
+  .workbench-history-actions { grid-column: 2; justify-content: flex-end; }
+  .workbench-history-actions :deep(button) { width: var(--p-size-touch-target); height: var(--p-size-touch-target); }
 }
-.balance-transfer-panel .workbench-generated-code {
-  border-bottom: 1px solid var(--workspace-divider);
-  color: var(--workspace-ink);
-}
-.balance-transfer-panel .workbench-generated-code:last-child { border-bottom: 0; }
-.balance-transfer-panel .workbench-history-actions .btn {
-  width: 2.75rem;
-  min-width: 2.75rem;
-  height: 2.75rem;
-  flex: 0 0 2.75rem;
-  padding: 0;
-}
-
 </style>
