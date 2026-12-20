@@ -13,14 +13,15 @@ import (
 
 func TestUserUsageTrendRollupCorrectnessLocal(t *testing.T) {
 	db := adminPerformanceProbeDB(t)
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	conn, err := db.Conn(ctx)
 	require.NoError(t, err)
 	defer conn.Close()
 	_, err = conn.ExecContext(ctx, `SET default_transaction_read_only = off`)
 	require.NoError(t, err)
-	_, err = conn.ExecContext(ctx, `CREATE TEMP TABLE usage_dashboard_rollup_state (LIKE public.usage_dashboard_rollup_state INCLUDING INDEXES);
+	_, err = conn.ExecContext(ctx, `CREATE TEMP TABLE users (id BIGINT PRIMARY KEY, email TEXT, username TEXT);
+		CREATE TEMP TABLE usage_dashboard_rollup_state (LIKE public.usage_dashboard_rollup_state INCLUDING INDEXES);
 		CREATE TEMP TABLE usage_dashboard_hourly_rollups (LIKE public.usage_dashboard_hourly_rollups INCLUDING INDEXES);
 		CREATE TEMP TABLE usage_dashboard_rollup_changes (id BIGINT, bucket_start TIMESTAMPTZ);
 		CREATE TEMP TABLE usage_logs (id BIGINT PRIMARY KEY, user_id BIGINT, api_key_id BIGINT,
@@ -30,7 +31,7 @@ func TestUserUsageTrendRollupCorrectnessLocal(t *testing.T) {
 	require.NoError(t, err)
 	_, err = conn.ExecContext(ctx, `SET default_transaction_read_only = on`)
 	require.NoError(t, err)
-	for _, date := range []string{"2026-01-31", "2026-03-07", "2026-04-04", "2026-10-03", "2026-10-31", "2025-12-31"} {
+	for _, date := range []string{"2026-01-31", "2026-03-07", "2026-04-04", "2026-10-03", "2026-10-31", "2025-12-31", "2009-10-31"} {
 		t.Run(date, func(t *testing.T) {
 			origin, err := time.Parse("2006-01-02", date)
 			require.NoError(t, err)
@@ -43,6 +44,8 @@ func TestUserUsageTrendRollupCorrectnessLocal(t *testing.T) {
 			require.NoError(t, tx.QueryRowContext(ctx, `SHOW transaction_isolation`).Scan(&isolation))
 			require.Equal(t, "on", readOnly)
 			require.Equal(t, "repeatable read", isolation)
+			_, err = tx.ExecContext(ctx, `INSERT INTO pg_temp.users VALUES (1,'a@test.invalid','a'),(2,NULL,'b'),(11,'c@test.invalid',NULL)`)
+			require.NoError(t, err)
 			_, err = tx.ExecContext(ctx, `INSERT INTO pg_temp.usage_logs
 				SELECT i, 1+i%2, 1+i%3, 1+i%4, CASE WHEN i%5=0 THEN NULL ELSE 1+i%2 END,
 					$1::timestamptz + i*INTERVAL '10 minutes', i*3, i*7, i%13, i%17,
@@ -54,6 +57,13 @@ func TestUserUsageTrendRollupCorrectnessLocal(t *testing.T) {
 			_, err = tx.ExecContext(ctx, `INSERT INTO pg_temp.usage_logs
 				SELECT 600+i,1,1,1,NULL,$1::timestamptz+i*INTERVAL '1 hour'-INTERVAL '1 microsecond',
 					1,2,3,4,0.01,0.005,0,0 FROM unnest(ARRAY[1,60,61]) i`, origin)
+			require.NoError(t, err)
+			// User 3 leads token usage but has no charge. Users 10/11 tie on
+			// every ranking measure so the boundary must prefer the lower ID.
+			_, err = tx.ExecContext(ctx, `INSERT INTO pg_temp.usage_logs
+				SELECT 2000+u, u,1,1,NULL,$1::timestamptz+INTERVAL '10 hours 30 minutes',
+					CASE WHEN u=3 THEN 1000000 ELSE 20 END,0,0,0,0,0,0,NULL
+				FROM unnest(ARRAY[3,10,11]) u`, origin)
 			require.NoError(t, err)
 			_, err = tx.ExecContext(ctx, `INSERT INTO pg_temp.usage_dashboard_hourly_rollups
 				SELECT date_bin(INTERVAL '1 hour', created_at, TIMESTAMPTZ 'epoch'),
@@ -78,7 +88,7 @@ func TestUserUsageTrendRollupCorrectnessLocal(t *testing.T) {
 			_, err = tx.ExecContext(ctx, `INSERT INTO pg_temp.usage_dashboard_rollup_changes
 				SELECT i, $1::timestamptz+i*INTERVAL '1 hour' FROM unnest(ARRAY[-1,2,2,4,6,8,60,100]) i`, origin)
 			require.NoError(t, err)
-			for _, zone := range []string{"UTC", "Asia/Shanghai", "Asia/Kathmandu", "America/New_York", "Australia/Lord_Howe"} {
+			for _, zone := range []string{"UTC", "Asia/Shanghai", "Asia/Kathmandu", "America/New_York", "Australia/Lord_Howe", "America/St_Johns"} {
 				t.Run(zone, func(t *testing.T) {
 					_, err := tx.ExecContext(ctx, `SELECT set_config('TimeZone',$1,true)`, zone)
 					require.NoError(t, err)
@@ -109,12 +119,32 @@ func TestUserUsageTrendRollupCorrectnessLocal(t *testing.T) {
 								require.NoError(t, err)
 								require.Equal(t, want, got, "user=%d granularity=%s window=%s", id, granularity, window.name)
 							}
+							for _, metric := range []string{"tokens", "actual_cost"} {
+								for _, limit := range []int{1, 4, 12} {
+									want := rawUserTrendReferenceLocal(t, ctx, tx, window.start, window.end, granularity, limit, metric)
+									projected := newUsageLogRepositoryWithSQL(nil, tx)
+									projected.useDashboardRollups, projected.dashboardReadSnapshot = true, snapshot
+									got, err := projected.GetUserUsageTrend(ctx, window.start, window.end, granularity, limit, metric)
+									require.NoError(t, err)
+									require.ElementsMatch(t, want, got, "metric=%s limit=%d granularity=%s window=%s", metric, limit, granularity, window.name)
+									for i := 1; i < len(got); i++ {
+										require.LessOrEqual(t, got[i-1].Date, got[i].Date)
+										if got[i-1].Date == got[i].Date {
+											require.GreaterOrEqual(t, got[i-1].Tokens, got[i].Tokens)
+										}
+									}
+								}
+							}
 						}
 						if zone == "UTC" || granularity != "hour" {
 							source, _, err := (&usageLogRepository{sql: tx, dashboardReadSnapshot: snapshot}).
 								userTrendRollupSource(ctx, 1, origin, boundary, safeDateFormat(granularity))
 							require.NoError(t, err)
 							require.NotEmpty(t, source, "compatible hours must actually use the projection")
+							query, _, err := (&usageLogRepository{sql: tx, dashboardReadSnapshot: snapshot}).
+								adminUserTrendRollupQuery(ctx, origin, boundary, safeDateFormat(granularity), 12, "tokens")
+							require.NoError(t, err)
+							require.NotEmpty(t, query, "compatible admin trends must actually use the projection")
 						}
 					}
 				})
