@@ -622,16 +622,16 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 		userCtx = mixins.SkipSoftDelete(ctx)
 	}
 
-	q := r.client.User.Query()
+	var userFilters []predicate.User
 
 	if filters.Status != "" {
-		q = q.Where(dbuser.StatusEQ(filters.Status))
+		userFilters = append(userFilters, dbuser.StatusEQ(filters.Status))
 	}
 	if filters.Role != "" {
-		q = q.Where(dbuser.RoleEQ(filters.Role))
+		userFilters = append(userFilters, dbuser.RoleEQ(filters.Role))
 	}
 	if filters.Search != "" {
-		q = q.Where(
+		userFilters = append(userFilters,
 			dbuser.Or(
 				dbuser.EmailContainsFold(filters.Search),
 				dbuser.UsernameContainsFold(filters.Search),
@@ -642,7 +642,7 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 	}
 
 	if filters.GroupName != "" {
-		q = q.Where(dbuser.HasAllowedGroupsWith(
+		userFilters = append(userFilters, dbuser.HasAllowedGroupsWith(
 			dbgroup.NameContainsFold(filters.GroupName),
 		))
 	}
@@ -652,7 +652,7 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 		// 绑定到该分组即命中（EXISTS 语义）。
 		// 注意：SoftDeleteMixin 的拦截器不会自动下沉到 HasAPIKeysWith 子查询，
 		// 必须显式加 apikey.DeletedAtIsNil()，否则已软删除的 key 会污染过滤结果。
-		q = q.Where(dbuser.HasAPIKeysWith(
+		userFilters = append(userFilters, dbuser.HasAPIKeysWith(
 			apikey.GroupIDEQ(filters.APIKeyGroupID),
 			apikey.DeletedAtIsNil(),
 		))
@@ -670,9 +670,10 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 			// No users match the attribute filters
 			return []service.User{}, paginationResultFromTotal(0, params), nil
 		}
-		q = q.Where(dbuser.IDIn(allowedUserIDs...))
+		userFilters = append(userFilters, dbuser.IDIn(allowedUserIDs...))
 	}
 
+	q := r.client.User.Query().Where(userFilters...)
 	total, err := q.Clone().Count(userCtx)
 	if err != nil {
 		return nil, nil, err
@@ -681,7 +682,11 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 	usersQuery := q.
 		Offset(params.Offset()).
 		Limit(params.Limit())
-	for _, order := range userListOrder(params) {
+	candidateFilters := append([]predicate.User(nil), userFilters...)
+	if !filters.IncludeDeleted {
+		candidateFilters = append(candidateFilters, dbuser.DeletedAtIsNil())
+	}
+	for _, order := range userListOrder(params, candidateFilters...) {
 		usersQuery = usersQuery.Order(order)
 	}
 
@@ -738,14 +743,14 @@ func (r *userRepository) ListWithFilters(ctx context.Context, params pagination.
 	return outUsers, paginationResultFromTotal(int64(total), params), nil
 }
 
-func userListOrder(params pagination.PaginationParams) []func(*entsql.Selector) {
+func userListOrder(params pagination.PaginationParams, candidateFilters ...predicate.User) []func(*entsql.Selector) {
 	sortBy := strings.ToLower(strings.TrimSpace(params.SortBy))
 	sortOrder := params.NormalizedSortOrder(pagination.SortOrderDesc)
 
 	if sortBy == "last_used_at" {
 		order := userLastUsedAtOrder(sortOrder)
 		if sortOrder == pagination.SortOrderDesc && params.Offset()+params.Limit() <= recentUserUsageWindow {
-			order = append([]func(*entsql.Selector){userRecentUsageCandidates(params.Offset() + params.Limit())}, order...)
+			order = append([]func(*entsql.Selector){userRecentUsageCandidates(params.Offset()+params.Limit(), candidateFilters...)}, order...)
 		}
 		return order
 	}
@@ -815,9 +820,14 @@ const recentUserUsageWindow = 4096
 // A strict boundary proves that unseen older rows cannot change this page.
 // If too few eligible users are found (including timestamp ties), the predicate
 // retains every user and the original exact ordering remains in effect.
-func userRecentUsageCandidates(required int) func(*entsql.Selector) {
+func userRecentUsageCandidates(required int, candidateFilters ...predicate.User) func(*entsql.Selector) {
 	return func(s *entsql.Selector) {
 		eligible := s.Clone().Select(s.C(dbuser.FieldID)).ClearOrder()
+		// Ent applies ordering before predicates in All, so the selector alone
+		// does not yet contain the search, access or soft-delete filters.
+		for _, filter := range candidateFilters {
+			filter(eligible)
+		}
 		s.Prefix(entsql.ExprFunc(func(b *entsql.Builder) {
 			b.WriteString(`WITH recent_usage AS MATERIALIZED (
 				SELECT user_id, created_at FROM usage_logs ORDER BY created_at DESC LIMIT `).
