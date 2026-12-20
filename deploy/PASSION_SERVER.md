@@ -98,4 +98,15 @@ PostgreSQL 的上述目录挂载到容器 `/var/lib/postgresql/data`，Redis 挂
 - 后续部署默认连接 `passion-dmit`。`passion-new` 用于旧机过渡维护，不向其发布或恢复旧库写入。
 - 新机已有迁移后的新增数据，回退前需处理数据一致性，不能只切回旧 IP 或启动旧库。
 - 迁移时运行版本为 `0.2.30`、提交 `ea5fd687f`。这是一条迁移快照，后续发布以实际容器版本及发布结果为准。
+
+## 2026-12-20 重启故障恢复
+
+- 本次恢复继续运行 `0.2.30`、提交 `d1376a65aac90b08429316245060f81331ed09e4`。主站容器为 `sub2api-api-0.2.30-d1376a65a-c5cf8a`，直连为 `sub2api-direct-0.2.30-d1376a65a-c5cf8a`，恢复时回环端口分别为 `32771`、`32769`。端口以实际 Docker 状态为准，发布记录中的端口是当时快照。
+- 重启后动态端口变化使 Nginx 转到了其他版本，固定内网地址也被动态分配的应用占用，导致 Redis、New API、卡站和模型截图服务启动失败。保留容器及挂载，调整了冲突的网络地址并恢复路由。
+- Sub2 Redis 在应用网络中调整为 `172.19.0.50`。New API、卡站、截图服务在 `migration-ingress` 分别调整为 `172.30.250.50`、`.51`、`.52`，截图服务在应用网络中为 `172.19.0.51`。应用继续通过容器名连接数据服务。
+- 三套 Redis 的配置保存了 `loadmodule`，而当前镜像入口也自动添加这些模块，重复加载会导致启动退出。本次仅从三份 `redis.conf` 去掉重复指令，保留镜像自动加载、密码和持久化配置，未删除数据或重建数据容器。后续执行 Redis `CONFIG REWRITE` 或更换镜像入口时需重新核对模块配置。
+- Nginx 启动前核对脚本为 `deploy/reconcile_gateway_ports.py`，服务器安装到 `/usr/local/lib/passion/reconcile_gateway_ports.py`，对应 drop-in 为 `/etc/systemd/system/nginx.service.d/20-passion-gateway-ports.conf`。脚本按最新成功发布记录验证容器名、提交、健康状态及实际回环端口，原子更新三个入口的转发配置并执行 `nginx -t`。脚本复用发布锁，不会启动或停止容器，也不会重载正在运行的 Nginx。未完成发布记录存在时拒绝自动修改，超时失败保留原配置并允许 Nginx 继续启动，避免阻断同机其他站点。
+- 手工只读核对可执行 `ssh passion-dmit 'python3 /usr/local/lib/passion/reconcile_gateway_ports.py --check'`。脚本修复配置后若需让已运行的 Nginx 生效，应先 `nginx -t` 再平滑重载。不要为验证启动保护再次重启生产服务器。
+- 恢复前的容器参数和 Nginx 配置位于 `/opt/backups/passion-incident-20261220T142614Z`，Redis 配置位于 `/opt/backups/passion-redis-startup-20261220T142921Z`。备份包含敏感数据，仅保留在服务器。
+- 重启前整机失联的起因仍需继续调查。此前内核日志未检出 OOM 或磁盘错误，不能由本次启动故障断言之前发生了内存耗尽。历史应用容器本次继续保留，未实施清理或数据库回退。
 - 本机开发仍使用 `/Users/alien/Documents/sub2` 的 `dev`、外接卷上的本地数据库和专用端口，不将开发连接改为生产数据库。
