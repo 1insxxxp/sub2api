@@ -108,7 +108,7 @@ func TestHandleUpstreamError_KimiConcurrencyLimit403StillUsesConcurrencyPath(t *
 	require.WithinDuration(t, time.Now().Add(5*time.Second), repo.lastRateLimitedAt, time.Second)
 }
 
-func TestHandleUpstreamError_KimiGeneric403StillEscalates(t *testing.T) {
+func TestHandleUpstreamError_KimiGeneric403DoesNotDisableAccount(t *testing.T) {
 	repo := &rateLimitAccountRepoStub{}
 	counter := &openAI403CounterCacheStub{counts: []int64{3}}
 	service := NewRateLimitService(repo, nil, &config.Config{}, nil, nil)
@@ -118,11 +118,11 @@ func TestHandleUpstreamError_KimiGeneric403StillEscalates(t *testing.T) {
 	shouldDisable := runKimi403(service, account, `{"error":{"message":"policy rejected this request"}}`)
 
 	require.True(t, shouldDisable)
-	require.Equal(t, 1, repo.setErrorCalls, "non-quota 403 keeps the generic escalation path")
+	require.Zero(t, repo.setErrorCalls)
 	require.Equal(t, 0, repo.rateLimitedCalls)
 }
 
-func TestHandleUpstreamError_KimiNonCodingPlanQuotaMessageUsesGeneric403(t *testing.T) {
+func TestHandleUpstreamError_KimiNonCodingPlanQuotaMessageDoesNotDisableAccount(t *testing.T) {
 	repo := &rateLimitAccountRepoStub{}
 	counter := &openAI403CounterCacheStub{counts: []int64{3}}
 	service := NewRateLimitService(repo, nil, &config.Config{}, nil, nil)
@@ -133,7 +133,7 @@ func TestHandleUpstreamError_KimiNonCodingPlanQuotaMessageUsesGeneric403(t *test
 	shouldDisable := runKimi403(service, account, kimiWeeklyQuotaExhaustedBody)
 
 	require.True(t, shouldDisable)
-	require.Equal(t, 1, repo.setErrorCalls, "non-coding-plan account must keep the generic 403 escalation")
+	require.Zero(t, repo.setErrorCalls)
 	require.Equal(t, 0, repo.rateLimitedCalls)
 	require.Equal(t, 0, repo.tempCalls)
 }

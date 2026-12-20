@@ -4094,7 +4094,7 @@ func (s *GeminiMessagesCompatService) handleGeminiUpstreamErrorForModel(ctx cont
 		return
 	}
 	if s.rateLimitService != nil && (statusCode == 401 || statusCode == 403 || statusCode == 529) {
-		s.rateLimitService.HandleUpstreamError(ctx, account, statusCode, headers, body)
+		s.rateLimitService.HandleUpstreamError(ctx, account, statusCode, headers, body, requestedModel)
 		return
 	}
 	if statusCode != 429 {

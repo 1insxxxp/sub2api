@@ -247,7 +247,7 @@ func TestHandle403_CNProviderHTMLBodySkipsAccountPenalty(t *testing.T) {
 	}
 }
 
-func TestHandle403_CNProviderStructured403TempUnschedulableFirstHit(t *testing.T) {
+func TestHandle403_CNProviderUnknown403DoesNotDisableAccount(t *testing.T) {
 	repo := &rateLimitAccountRepoStub{}
 	counter := &openAI403CounterCacheStub{counts: []int64{1}}
 	service := NewRateLimitService(repo, nil, &config.Config{}, nil, nil)
@@ -263,9 +263,8 @@ func TestHandle403_CNProviderStructured403TempUnschedulableFirstHit(t *testing.T
 	)
 
 	require.True(t, shouldDisable)
-	require.Equal(t, 0, repo.setErrorCalls, "首次结构化 403 应临时停调而非永久禁用")
-	require.Equal(t, 1, repo.tempCalls)
-	require.Contains(t, repo.lastTempReason, "(1/3)")
+	require.Zero(t, repo.setErrorCalls)
+	require.Zero(t, repo.tempCalls)
 }
 
 func TestIsCNProviderConcurrencyLimit403_ExactClassification(t *testing.T) {
@@ -291,7 +290,7 @@ func TestIsCNProviderConcurrencyLimit403_ExactClassification(t *testing.T) {
 	}
 }
 
-func TestHandle403_OtherCNProviderWithKimiConcurrencyMessageUsesNormalPolicy(t *testing.T) {
+func TestHandle403_OtherCNProviderWithKimiConcurrencyMessageDoesNotDisableAccount(t *testing.T) {
 	repo := &rateLimitAccountRepoStub{}
 	counter := &openAI403CounterCacheStub{counts: []int64{openAI403DisableThreshold}}
 	blocker := &runtimeBlockRecorder{}
@@ -306,11 +305,11 @@ func TestHandle403_OtherCNProviderWithKimiConcurrencyMessageUsesNormalPolicy(t *
 	)
 
 	require.True(t, shouldDisable)
-	require.Equal(t, 1, repo.setErrorCalls, "non-Kimi CN provider must retain the normal permanent-error policy")
-	require.Equal(t, 0, repo.tempCalls)
+	require.Zero(t, repo.setErrorCalls)
+	require.Zero(t, repo.tempCalls)
 	require.Zero(t, repo.rateLimitedCalls)
-	require.Empty(t, counter.counts, "normal CN 403 policy must consume the counter result")
-	require.Equal(t, []string{"auth_error"}, blocker.reasons, "the Kimi-specific runtime block must not apply")
+	require.Equal(t, []int64{openAI403DisableThreshold}, counter.counts)
+	require.Empty(t, blocker.reasons)
 }
 
 func TestHandle403_CNProviderConcurrencyLimitAlwaysUsesTemporaryCooldown(t *testing.T) {
@@ -362,7 +361,7 @@ func TestHandle403_KimiConcurrencyLimitRepositoryFailureKeepsRuntimeBlock(t *tes
 	require.True(t, blocker.until[0].After(time.Now()))
 }
 
-func TestHandle403_CNProviderNearMatchRetainsNormalPermanentErrorPolicy(t *testing.T) {
+func TestHandle403_CNProviderNearMatchDoesNotDisableAccount(t *testing.T) {
 	repo := &rateLimitAccountRepoStub{}
 	counter := &openAI403CounterCacheStub{counts: []int64{openAI403DisableThreshold}}
 	service := NewRateLimitService(repo, nil, &config.Config{}, nil, nil)
@@ -375,7 +374,7 @@ func TestHandle403_CNProviderNearMatchRetainsNormalPermanentErrorPolicy(t *testi
 	)
 
 	require.True(t, shouldDisable)
-	require.Equal(t, 1, repo.setErrorCalls, "non-exact 403 must retain existing permission/auth protection")
+	require.Zero(t, repo.setErrorCalls)
 	require.Equal(t, 0, repo.tempCalls)
 	require.Zero(t, repo.rateLimitedCalls)
 }

@@ -707,8 +707,8 @@ func (s *AccountTestService) testClaudeAccountConnection(c *gin.Context, account
 		body, _ := io.ReadAll(resp.Body)
 		errMsg := formatAccountTestUpstreamError(resp.StatusCode, body)
 
-		// 403 表示账号被上游封禁，标记为 error 状态
-		if resp.StatusCode == http.StatusForbidden {
+		// API Key 的 403 需要有明确的凭据或账号失效证据才标记错误。
+		if resp.StatusCode == http.StatusForbidden && (account.Type != AccountTypeAPIKey || account.IsCustomErrorCodesEnabled() && account.ShouldHandleErrorCode(resp.StatusCode) || accountForbiddenEvidence(body)) {
 			_ = s.accountRepo.SetError(ctx, account.ID, errMsg)
 		}
 

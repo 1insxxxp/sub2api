@@ -222,8 +222,8 @@ func TestHandleUpstreamError_OpenAIStructured403StillPenalizes(t *testing.T) {
 	})
 }
 
-// 作用域守卫：放行只针对 OpenAI 平台。其他平台的 403 处理不受影响。
-func TestHandleUpstreamError_HTML403OnOtherPlatformsUnchanged(t *testing.T) {
+// HTML 403 不构成 API Key 账号失效的证据。
+func TestHandleUpstreamError_HTML403OnOtherPlatformsDoesNotPenalize(t *testing.T) {
 	for _, platform := range []string{PlatformAnthropic, PlatformGemini} {
 		t.Run(platform, func(t *testing.T) {
 			repo := &rateLimitAccountRepoStub{}
@@ -234,8 +234,8 @@ func TestHandleUpstreamError_HTML403OnOtherPlatformsUnchanged(t *testing.T) {
 				context.Background(), account, http.StatusForbidden, http.Header{}, []byte(openAI403HTMLBody),
 			)
 
-			require.True(t, shouldDisable)
-			require.Equal(t, 1, repo.setErrorCalls, "其他平台保持原有 SetError 行为")
+			require.False(t, shouldDisable)
+			require.Zero(t, repo.setErrorCalls)
 		})
 	}
 }
