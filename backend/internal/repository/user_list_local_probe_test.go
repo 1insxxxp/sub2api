@@ -15,8 +15,10 @@ import (
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
+	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 )
@@ -125,6 +127,50 @@ func TestUserListRecentWindowCorrectnessLocal(t *testing.T) {
 					require.Equal(t, want, got, "scenario=%s filter=%s page=%d", scenario, filter, page)
 				}
 			}
+		})
+	}
+}
+
+func TestUserListFilteredRecentCandidatesEntLocal(t *testing.T) {
+	db := userListProbeDB(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	// Shadow real tables with synthetic fixtures on this connection only.
+	_, err := db.ExecContext(ctx, `
+		CREATE TEMP TABLE users (LIKE public.users INCLUDING DEFAULTS);
+		CREATE TEMP TABLE api_keys (LIKE public.api_keys INCLUDING DEFAULTS);
+		CREATE TEMP TABLE user_allowed_groups (LIKE public.user_allowed_groups INCLUDING DEFAULTS);
+		CREATE TEMP TABLE usage_logs (user_id BIGINT, created_at TIMESTAMPTZ);
+		INSERT INTO pg_temp.users (id, email, username, password_hash, role, status)
+		SELECT -id, 'fixture-user-' || id || '@example.com', 'fixture-user-' || id,
+			'hash', 'user', CASE WHEN id = 200 THEN 'disabled' ELSE 'active' END
+		FROM generate_series(1, 201) id;
+		INSERT INTO pg_temp.usage_logs
+		SELECT -(1 + (id - 1) % 100), NOW() - id * INTERVAL '1 second' FROM generate_series(1, 6000) id;
+		INSERT INTO pg_temp.usage_logs VALUES (-200, NOW() - INTERVAL '30 days');
+		SET default_transaction_read_only = on`)
+	require.NoError(t, err)
+	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
+	repo := newUserRepositoryWithSQL(client, db)
+	includeSubscriptions := false
+	for _, tt := range []struct {
+		name    string
+		filters service.UserListFilters
+		id      int64
+	}{
+		{name: "email with older usage", filters: service.UserListFilters{Search: "fixture-user-200@example.com"}, id: -200},
+		{name: "email without usage", filters: service.UserListFilters{Search: "fixture-user-201@example.com"}, id: -201},
+		{name: "status with older usage", filters: service.UserListFilters{Status: "disabled"}, id: -200},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.filters.IncludeSubscriptions = &includeSubscriptions
+			users, result, err := repo.ListWithFilters(ctx, pagination.PaginationParams{
+				Page: 1, PageSize: 50, SortBy: "last_used_at", SortOrder: "desc",
+			}, tt.filters)
+			require.NoError(t, err)
+			require.EqualValues(t, 1, result.Total)
+			require.Len(t, users, 1, "a counted user must remain visible outside the recent usage window")
+			require.Equal(t, tt.id, users[0].ID)
 		})
 	}
 }

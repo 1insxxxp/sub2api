@@ -9,10 +9,61 @@ import (
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/DATA-DOG/go-sqlmock"
+	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 )
+
+func TestUserListRecentCandidatesRetainFiltersInEntQuery(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		filters    service.UserListFilters
+		predicates []string
+		absent     []string
+	}{
+		{name: "email search", filters: service.UserListFilters{Search: "fixture-user@example.com"}, predicates: []string{`"users"."email"`, `"users"."username"`, `"users"."notes"`, `"api_keys"`}},
+		{name: "status", filters: service.UserListFilters{Status: "active"}, predicates: []string{`"users"."status"`}},
+		{name: "role", filters: service.UserListFilters{Role: "user"}, predicates: []string{`"users"."role"`}},
+		{name: "allowed group", filters: service.UserListFilters{GroupName: "Gemini"}, predicates: []string{`"groups"`, `"name"`}},
+		{name: "API key group", filters: service.UserListFilters{APIKeyGroupID: 7}, predicates: []string{`"api_keys"`, `"group_id"`}},
+		{name: "attributes", filters: service.UserListFilters{Attributes: map[int64]string{7: "North"}}, predicates: []string{`"users"."id" IN`}},
+		{name: "soft deletion", predicates: []string{`"users"."deleted_at" IS NULL`}},
+		{name: "include deleted", filters: service.UserListFilters{IncludeDeleted: true}, absent: []string{`"users"."deleted_at" IS NULL`}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var capturedSQL string
+			db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(captureEntQueryMatcher{actual: &capturedSQL}))
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+			client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
+			t.Cleanup(func() { _ = client.Close() })
+			repo := newUserRepositoryWithSQL(client, db)
+			if len(tt.filters.Attributes) > 0 {
+				mock.ExpectQuery("matching attributes").WillReturnRows(sqlmock.NewRows([]string{"user_id"}).AddRow(7))
+			}
+			mock.ExpectQuery("count matching users").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+			mock.ExpectQuery("list matching users").WillReturnRows(sqlmock.NewRows([]string{"id"}))
+
+			_, result, err := repo.ListWithFilters(context.Background(), pagination.PaginationParams{
+				Page: 1, PageSize: 50, SortBy: "last_used_at", SortOrder: "desc",
+			}, tt.filters)
+			require.NoError(t, err)
+			require.EqualValues(t, 1, result.Total)
+			require.NoError(t, mock.ExpectationsWereMet())
+
+			candidates, _, ok := strings.Cut(capturedSQL, ") eligible ON")
+			require.True(t, ok, "recent candidate CTE must be present")
+			for _, predicate := range tt.predicates {
+				require.Contains(t, candidates, predicate, "candidate scope must match the user count and outer list")
+			}
+			for _, predicate := range tt.absent {
+				require.NotContains(t, candidates, predicate)
+			}
+		})
+	}
+}
 
 func TestUserListLastUsedOrderBoundsRecentCandidates(t *testing.T) {
 	users := entsql.Table("users")
