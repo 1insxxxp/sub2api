@@ -247,15 +247,24 @@ func (s *adminServiceImpl) PreviewAccountModelPricing(ctx context.Context, draft
 			channel.GroupIDs = append(channel.GroupIDs, groupID)
 		}
 		options := []AccountModelPricingModel{}
-		lookup := accountPricingChannelLookup(ctx, channel, group, draft.ModelMapping, s.billingService)
+		pricingPlatform := group.Platform
+		lookupCtx := ctx
+		if group.Platform == PlatformComposite {
+			if !isConcreteRequestPlatform(draft.Platform) {
+				return nil, infraerrors.BadRequest("INVALID_ACCOUNT_PLATFORM", "A concrete account platform is required for composite group pricing")
+			}
+			pricingPlatform = draft.Platform
+			lookupCtx = WithResolvedTargetPlatform(ctx, pricingPlatform)
+		}
+		lookup := accountPricingChannelLookup(lookupCtx, channel, group, draft.ModelMapping, s.billingService)
 		for _, requested := range models {
 			model, price, covered := lookup(requested)
 			covered = covered && channel.IsActive()
-			defaults := s.accountPricingDefault(model, group.Platform)
+			defaults := s.accountPricingDefault(model, pricingPlatform)
 			if covered {
 				defaults = price
 			}
-			options = append(options, AccountModelPricingModel{Model: model, Platform: group.Platform, DefaultPricing: defaults, HasChannelPrice: covered, GroupOverride: matchGroupModelPricing(group, requested) != nil || matchGroupModelPricing(group, model) != nil})
+			options = append(options, AccountModelPricingModel{Model: model, Platform: pricingPlatform, DefaultPricing: defaults, HasChannelPrice: covered, GroupOverride: matchGroupModelPricing(group, requested) != nil || matchGroupModelPricing(group, model) != nil})
 		}
 		// An unassigned group needs its own destination selection.
 		key := channelID
