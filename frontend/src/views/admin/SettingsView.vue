@@ -3889,6 +3889,25 @@
               </div>
 
               <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
+                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t("admin.settings.defaults.modelRankingGroups") }}
+                </label>
+                <select
+                  v-model="form.model_ranking_group_ids"
+                  multiple
+                  class="input min-h-28"
+                  :aria-label="t('admin.settings.defaults.modelRankingGroups')"
+                >
+                  <option v-for="group in rankingGroups" :key="group.id" :value="group.id">
+                    {{ group.name }} ({{ group.platform }})
+                  </option>
+                </select>
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t("admin.settings.defaults.modelRankingGroupsHint") }}
+                </p>
+              </div>
+
+              <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
                 <div class="mb-3 flex items-center justify-between">
                   <div>
                     <label class="font-medium text-gray-900 dark:text-white">
@@ -9824,6 +9843,7 @@ const adminApiKeyMasked = ref("");
 const adminApiKeyOperating = ref(false);
 const newAdminApiKey = ref("");
 const subscriptionGroups = ref<AdminGroup[]>([]);
+const rankingGroups = ref<AdminGroup[]>([]);
 
 // Upstream billing probe state
 const upstreamBillingProbeLoading = ref(true);
@@ -10460,6 +10480,7 @@ const form = reactive<SettingsForm>({
   affiliate_admin_recharge_enabled: false,
   default_concurrency: 1,
   default_subscriptions: [],
+  model_ranking_group_ids: [],
   force_email_on_third_party_signup: false,
   default_user_rpm_limit: 0,
   site_name: "Sub2API",
@@ -11905,6 +11926,9 @@ async function loadSettings() {
     form.default_subscriptions = normalizeDefaultSubscriptionSettings(
       settings.default_subscriptions,
     );
+    form.model_ranking_group_ids = Array.isArray(settings.model_ranking_group_ids)
+      ? settings.model_ranking_group_ids.filter((id) => Number.isInteger(id) && id > 0)
+      : [];
     form.registration_qq_numeric_only = settings.registration_qq_numeric_only === true;
     registrationEmailSuffixWhitelistTags.value =
       normalizeRegistrationEmailSuffixDomains(
@@ -12021,9 +12045,9 @@ async function loadSettings() {
 async function loadSubscriptionGroups() {
   try {
     const groups = await adminAPI.groups.getAll();
-    subscriptionGroups.value = groups.filter(
-      (group) =>
-        group.subscription_type === "subscription" && group.status === "active",
+    rankingGroups.value = groups.filter((group) => group.status === "active");
+    subscriptionGroups.value = rankingGroups.value.filter(
+      (group) => group.subscription_type === "subscription",
     );
   } catch (_error: unknown) {
     subscriptionGroups.value = [];
@@ -12405,6 +12429,9 @@ async function saveSettings() {
       affiliate_admin_recharge_enabled: form.affiliate_admin_recharge_enabled,
       default_concurrency: form.default_concurrency,
       default_subscriptions: normalizedDefaultSubscriptions,
+      model_ranking_group_ids: Array.from(new Set(
+        form.model_ranking_group_ids.filter((id) => Number.isInteger(id) && id > 0),
+      )),
       force_email_on_third_party_signup: form.force_email_on_third_party_signup,
       default_user_rpm_limit: form.default_user_rpm_limit,
       site_name: form.site_name,

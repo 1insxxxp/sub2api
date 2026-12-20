@@ -1014,3 +1014,19 @@ func TestSettingService_StalePasskeyTrueWithoutConfigReportsDisabled(t *testing.
 	require.NoError(t, err)
 	require.False(t, settings.PasskeyEnabled)
 }
+
+func TestParseModelRankingGroupIDs_NormalizesValues(t *testing.T) {
+	got := parseModelRankingGroupIDs(`[12, 0, 3, 12, -5, 7]`)
+	require.Equal(t, []int64{3, 7, 12}, got)
+}
+
+func TestSettingService_UpdateSettings_PersistsModelRankingGroupIDs(t *testing.T) {
+	repo := &settingUpdateRepoStub{}
+	svc := NewSettingService(repo, &config.Config{})
+
+	err := svc.UpdateSettings(context.Background(), &SystemSettings{
+		ModelRankingGroupIDs: []int64{12, 3, 12, 0, -1, 7},
+	})
+	require.NoError(t, err)
+	require.Equal(t, `[3,7,12]`, repo.updates[SettingKeyModelRankingGroupIDs])
+}
