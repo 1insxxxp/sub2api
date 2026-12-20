@@ -7,8 +7,28 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/usagestats"
 	"github.com/stretchr/testify/require"
 )
+
+func TestUserActivityHeatmapAggregatesOutcomeAndModelBeforeDailyTotals(t *testing.T) {
+	db, mock := newSQLMock(t)
+	repo := newUsageLogRepositoryWithSQL(nil, db)
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	end := start.AddDate(0, 0, 30)
+	// Keep COUNT(DISTINCT) from sorting every joined usage row and evaluate
+	// response classification once per grouping key, not once per metric.
+	mock.ExpectQuery(`(?s)WITH classified AS.*daily_models AS.*GROUP BY date, activity_outcome, activity_model.*FROM daily_models.*GROUP BY date`).
+		WithArgs(start, end, int64(1)).
+		WillReturnRows(sqlmock.NewRows([]string{"date", "success_requests", "failed_requests", "input_tokens", "output_tokens", "total_tokens", "billed_cost", "model_count"}).
+			AddRow("2026-12-01", 2, 1, 10, 20, 35, 0.25, 1))
+	rows, err := repo.GetUserActivityHeatmap(context.Background(), start, end, usagestats.UsageLogFilters{UserID: 1})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.EqualValues(t, 2, rows[0].SuccessRequests)
+	require.EqualValues(t, 35, rows[0].TotalTokens)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
 
 func TestUserUsageTrendAggregatesSelectedUsersBeforeResolvingNames(t *testing.T) {
 	for _, metric := range []string{"tokens", "actual_cost"} {
