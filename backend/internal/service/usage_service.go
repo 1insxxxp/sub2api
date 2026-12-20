@@ -63,6 +63,7 @@ type UsageService struct {
 	entClient            *dbent.Client
 	authCacheInvalidator APIKeyAuthCacheInvalidator
 	dashboardCache       usageDashboardCache
+	modelRankingCache    modelRankingCache
 }
 
 // NewUsageService 创建使用统计服务实例

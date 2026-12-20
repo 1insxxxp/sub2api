@@ -5,8 +5,12 @@ import (
 	"errors"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 )
 
 // ModelRankingRange is the supported time window for the user model ranking.
@@ -67,7 +71,7 @@ type ModelRankingItem struct {
 // It remains separate from UsageLogRepository so existing lightweight test
 // doubles do not need to grow for this read-only feature.
 type ModelRankingUsageRepository interface {
-	GetModelRankingUsage(ctx context.Context, userID int64, startTime, endTime time.Time, groupIDs []int64) ([]ModelRankingUsage, error)
+	GetModelRankingUsage(ctx context.Context, startTime, endTime time.Time, groupIDs []int64) ([]ModelRankingUsage, error)
 }
 
 func modelRankingHeatRatio(requests, maxRequests int64) int {
@@ -130,18 +134,90 @@ func BuildModelRanking(items []ModelRankingUsage) []ModelRankingItem {
 	return result
 }
 
-func (s *UsageService) GetModelRanking(ctx context.Context, userID int64, rankingRange ModelRankingRange, now time.Time, groupIDs []int64) ([]ModelRankingItem, error) {
+// modelRankingCache limits repeated global aggregations for the same authorized group scope.
+// A cached value is never shared between different group sets or time ranges.
+type modelRankingCache struct {
+	mu      sync.Mutex
+	entries map[string]modelRankingCacheEntry
+	flight  singleflight.Group
+}
+
+type modelRankingCacheEntry struct {
+	items     []ModelRankingItem
+	expiresAt time.Time
+}
+
+func modelRankingCacheKey(r ModelRankingRange, groupIDs []int64) string {
+	ids := append([]int64(nil), groupIDs...)
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	var key strings.Builder
+	key.WriteString(string(r))
+	for _, id := range ids {
+		key.WriteByte(',')
+		key.WriteString(strconv.FormatInt(id, 10))
+	}
+	return key.String()
+}
+
+func (c *modelRankingCache) get(key string) ([]ModelRankingItem, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry, ok := c.entries[key]
+	if !ok || !time.Now().Before(entry.expiresAt) {
+		return nil, false
+	}
+	return append([]ModelRankingItem{}, entry.items...), true
+}
+
+func (c *modelRankingCache) set(key string, items []ModelRankingItem) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.entries == nil {
+		c.entries = make(map[string]modelRankingCacheEntry)
+	}
+	if len(c.entries) >= 128 {
+		for k, entry := range c.entries {
+			if !time.Now().Before(entry.expiresAt) {
+				delete(c.entries, k)
+			}
+		}
+		if len(c.entries) >= 128 {
+			return
+		}
+	}
+	c.entries[key] = modelRankingCacheEntry{items: append([]ModelRankingItem{}, items...), expiresAt: time.Now().Add(time.Minute)}
+}
+
+func (s *UsageService) GetModelRanking(ctx context.Context, rankingRange ModelRankingRange, now time.Time, groupIDs []int64) ([]ModelRankingItem, error) {
 	parsed, err := ParseModelRankingRange(string(rankingRange))
 	if err != nil {
 		return nil, err
+	}
+	if len(groupIDs) == 0 {
+		return []ModelRankingItem{}, nil
 	}
 	repo, ok := s.usageRepo.(ModelRankingUsageRepository)
 	if !ok {
 		return nil, errors.New("model ranking repository is not available")
 	}
-	items, err := repo.GetModelRankingUsage(ctx, userID, now.Add(-parsed.Duration()), now, groupIDs)
+	key := modelRankingCacheKey(parsed, groupIDs)
+	if items, ok := s.modelRankingCache.get(key); ok {
+		return items, nil
+	}
+	value, err, _ := s.modelRankingCache.flight.Do(key, func() (any, error) {
+		if items, ok := s.modelRankingCache.get(key); ok {
+			return items, nil
+		}
+		items, err := repo.GetModelRankingUsage(ctx, now.Add(-parsed.Duration()), now, groupIDs)
+		if err != nil {
+			return nil, err
+		}
+		result := BuildModelRanking(items)
+		s.modelRankingCache.set(key, result)
+		return result, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	return BuildModelRanking(items), nil
+	return append([]ModelRankingItem{}, value.([]ModelRankingItem)...), nil
 }

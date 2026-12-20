@@ -574,7 +574,7 @@ func (h *UsageHandler) DashboardActivity(c *gin.Context) {
 	})
 }
 
-// ModelRanking returns a privacy-safe ranking of the current user's successful model usage.
+// ModelRanking returns a privacy-safe ranking for groups available to the current user.
 // GET /api/v1/usage/model-ranking
 func (h *UsageHandler) ModelRanking(c *gin.Context) {
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
@@ -620,7 +620,7 @@ func (h *UsageHandler) ModelRanking(c *gin.Context) {
 			groupIDs = filtered
 		}
 	}
-	items, err := h.usageService.GetModelRanking(c.Request.Context(), subject.UserID, rankingRange, time.Now().UTC(), groupIDs)
+	items, err := h.usageService.GetModelRanking(c.Request.Context(), rankingRange, time.Now().UTC(), groupIDs)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

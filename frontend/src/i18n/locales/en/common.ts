@@ -642,6 +642,15 @@ export default {
     noMatch: 'No model or group matches your search',
     loadFailed: 'Failed to load the ranking. Please try again.',
     retry: 'Retry',
+    createKey: 'Create key',
+    creating: 'Creating…',
+    createdTitle: 'API key created',
+    createdDescription: 'Use this model name and API key to make requests.',
+    key: 'API key',
+    copy: 'Copy',
+    keyScope: 'This key is bound to the group and can use models allowed by that group.',
+    manageKeys: 'Manage API keys',
+    createFailed: 'Could not create the key. Please try again.',
     unknownGroup: 'Unnamed group'
   },
 

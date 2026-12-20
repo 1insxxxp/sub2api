@@ -2,6 +2,7 @@ package service
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -54,4 +55,22 @@ func TestModelRankingHeatRatioUsesLogarithmicScale(t *testing.T) {
 	require.Equal(t, 100, modelRankingHeatRatio(100, 100))
 	require.Equal(t, 71, modelRankingHeatRatio(25, 100))
 	require.Equal(t, 8, modelRankingHeatRatio(1, 1000000))
+}
+
+func TestModelRankingCacheSeparatesScopesAndCopiesResults(t *testing.T) {
+	cache := &modelRankingCache{}
+	key := modelRankingCacheKey(ModelRankingRange7d, []int64{2, 1})
+	require.Equal(t, key, modelRankingCacheKey(ModelRankingRange7d, []int64{1, 2}))
+	require.NotEqual(t, key, modelRankingCacheKey(ModelRankingRange7d, []int64{1}))
+	require.NotEqual(t, key, modelRankingCacheKey(ModelRankingRange24h, []int64{1, 2}))
+	cache.set(key, []ModelRankingItem{{Model: "model-a"}})
+	items, ok := cache.get(key)
+	require.True(t, ok)
+	items[0].Model = "changed"
+	items, ok = cache.get(key)
+	require.True(t, ok)
+	require.Equal(t, "model-a", items[0].Model)
+	cache.entries[key] = modelRankingCacheEntry{expiresAt: time.Now().Add(-time.Second)}
+	_, ok = cache.get(key)
+	require.False(t, ok)
 }

@@ -3,10 +3,16 @@ import { createI18n } from 'vue-i18n'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import ModelRankingView from './ModelRankingView.vue'
 import { fetchModelRanking } from '@/api/modelRanking'
+import { keysAPI } from '@/api/keys'
 
 vi.mock('@/api/modelRanking', () => ({
   fetchModelRanking: vi.fn()
 }))
+
+vi.mock('@/api/keys', () => ({ keysAPI: { create: vi.fn() } }))
+vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard: vi.fn() }) }))
+const { showError } = vi.hoisted(() => ({ showError: vi.fn() }))
+vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError }) }))
 
 const messages = {
   en: {
@@ -15,7 +21,7 @@ const messages = {
       eyebrow: 'Usage heat', title: 'Model Ranking', description: 'Description', refresh: 'Refresh', rangeLabel: 'Range',
       range24h: '24h', range7d: '7d', range30d: '30d', searchPlaceholder: 'Search', rank: 'Rank', model: 'Model',
       group: 'Group', heat: 'Heat', level: 'Level', heatLevel5: 'Very hot', heatLevel4: 'Hot', heatLevel3: 'Warm',
-      heatLevel2: 'Cool', heatLevel1: 'Cold', empty: 'Empty', noMatch: 'No match', loadFailed: 'Failed', retry: 'Retry', unknownGroup: 'Unknown'
+      heatLevel2: 'Cool', heatLevel1: 'Cold', createKey: 'Create key', creating: 'Creating', createdTitle: 'Created', createdDescription: 'Description', key: 'Key', copy: 'Copy', keyScope: 'Group scope', manageKeys: 'Manage', createFailed: 'Failed', empty: 'Empty', noMatch: 'No match', loadFailed: 'Failed', retry: 'Retry', unknownGroup: 'Unknown'
     }
   }
 }
@@ -34,7 +40,7 @@ describe('ModelRankingView', () => {
     const wrapper = mount(ModelRankingView, {
       global: {
         plugins: [createI18n({ legacy: false, locale: 'en', messages })],
-        stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true }
+        stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }, RouterLink: { template: '<a><slot /></a>' } }
       }
     })
     await flushPromises()
@@ -48,4 +54,48 @@ describe('ModelRankingView', () => {
     expect(wrapper.text()).toContain('claude-opus')
     expect(wrapper.text()).not.toContain('gpt-5')
   })
+
+  it('creates a key bound to the selected model group and displays the result', async () => {
+    vi.mocked(fetchModelRanking).mockResolvedValue({ range: '7d', items: [
+      { rank: 1, model: 'gpt-5', group_id: 7, group_name: 'Primary', heat_level: 5, heat_ratio: 100 }
+    ] })
+    vi.mocked(keysAPI.create).mockResolvedValue({ key: 'generated-key' } as never)
+    const wrapper = mount(ModelRankingView, {
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'en', messages })],
+        stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }, RouterLink: { template: '<a><slot /></a>' } }
+      }
+    })
+    await flushPromises()
+    await wrapper.find('.model-ranking-create').trigger('click')
+    await flushPromises()
+    expect(keysAPI.create).toHaveBeenCalledWith('gpt-5', 7)
+    expect(wrapper.text()).toContain('generated-key')
+    expect(wrapper.text()).toContain('Group scope')
+  })
+
+  it('prevents repeated requests while creating and reports an error', async () => {
+    vi.mocked(fetchModelRanking).mockResolvedValue({ range: '7d', items: [
+      { rank: 1, model: 'gpt-5', group_id: 7, group_name: 'Primary', heat_level: 5, heat_ratio: 100 }
+    ] })
+    let rejectCreate!: (error: Error) => void
+    vi.mocked(keysAPI.create).mockImplementation(() => new Promise((_, reject) => { rejectCreate = reject }))
+    const wrapper = mount(ModelRankingView, {
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'en', messages })],
+        stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }, RouterLink: { template: '<a><slot /></a>' } }
+      }
+    })
+    await flushPromises()
+    const buttons = wrapper.findAll('.model-ranking-create')
+    await buttons[0].trigger('click')
+    expect(buttons.every(button => button.attributes('disabled') !== undefined)).toBe(true)
+    await buttons[1].trigger('click')
+    expect(keysAPI.create).toHaveBeenCalledTimes(1)
+    rejectCreate(new Error('Unable to create key'))
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('Unable to create key')
+    expect(buttons[0].attributes('disabled')).toBeUndefined()
+  })
+
 })

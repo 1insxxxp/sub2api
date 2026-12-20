@@ -59,8 +59,13 @@
                 <td><div class="model-ranking-model-cell"><span class="model-ranking-rank" :class="rankClass(item.rank)">{{ item.rank }}</span><strong class="model-ranking-model">{{ item.model }}</strong></div></td>
                 <td><span class="model-ranking-group">{{ item.group_name || t('modelRanking.unknownGroup') }}</span></td>
                 <td>
-                  <div class="model-ranking-heatbar" :aria-label="`${item.heat_ratio}%`">
-                    <span :style="{ width: `${item.heat_ratio}%` }" :class="heatClass(item.heat_level)"></span>
+                  <div class="model-ranking-heat-actions">
+                    <div class="model-ranking-heatbar" :aria-label="`${item.heat_ratio}%`">
+                      <span :style="{ width: `${item.heat_ratio}%` }" :class="heatClass(item.heat_level)"></span>
+                    </div>
+                    <button type="button" class="model-ranking-create" :disabled="creating" @click="createKey(item)">
+                      {{ creatingItem === item ? t('modelRanking.creating') : t('modelRanking.createKey') }}
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -72,6 +77,9 @@
           <article v-for="item in filteredItems" :key="`${item.group_id}:${item.model}`" class="model-ranking-card">
             <div class="model-ranking-card-top">
               <span class="model-ranking-rank" :class="rankClass(item.rank)">{{ item.rank }}</span>
+              <button type="button" class="model-ranking-create" :disabled="creating" @click="createKey(item)">
+                {{ creatingItem === item ? t('modelRanking.creating') : t('modelRanking.createKey') }}
+              </button>
             </div>
             <strong class="model-ranking-model">{{ item.model }}</strong>
             <span class="model-ranking-group">{{ item.group_name || t('modelRanking.unknownGroup') }}</span>
@@ -82,6 +90,27 @@
         </div>
       </template>
     </div>
+    <BaseDialog :show="!!createdKey" :title="t('modelRanking.createdTitle')" appearance="neutral" @close="createdKey = null">
+      <div v-if="createdKey" class="model-ranking-created">
+        <p>{{ t('modelRanking.createdDescription') }}</p>
+        <div class="model-ranking-created-row">
+          <span>{{ t('modelRanking.model') }}</span>
+          <strong>{{ createdKey.model }}</strong>
+          <button type="button" @click="copyToClipboard(createdKey.model)">{{ t('modelRanking.copy') }}</button>
+        </div>
+        <div class="model-ranking-created-row">
+          <span>{{ t('modelRanking.group') }}</span>
+          <strong>{{ createdKey.group }}</strong>
+        </div>
+        <div class="model-ranking-created-row">
+          <span>{{ t('modelRanking.key') }}</span>
+          <code>{{ createdKey.key }}</code>
+          <button type="button" @click="copyToClipboard(createdKey.key)">{{ t('modelRanking.copy') }}</button>
+        </div>
+        <p>{{ t('modelRanking.keyScope') }}</p>
+        <RouterLink :to="{ name: 'Keys' }" class="model-ranking-manage">{{ t('modelRanking.manageKeys') }}</RouterLink>
+      </div>
+    </BaseDialog>
   </AppLayout>
 </template>
 
@@ -90,6 +119,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import { keysAPI } from '@/api/keys'
+import { useClipboard } from '@/composables/useClipboard'
+import { useAppStore } from '@/stores/app'
 import { fetchModelRanking, type ModelRankingItem, type ModelRankingRange } from '@/api/modelRanking'
 import '@/styles/user-workspace.css'
 
@@ -99,6 +132,25 @@ const searchQuery = ref('')
 const items = ref<ModelRankingItem[]>([])
 const loading = ref(false)
 const errorMessage = ref('')
+const creatingItem = ref<ModelRankingItem | null>(null)
+const creating = computed(() => creatingItem.value !== null)
+const createdKey = ref<{ key: string; model: string; group: string } | null>(null)
+const { copyToClipboard } = useClipboard()
+const appStore = useAppStore()
+
+async function createKey(item: ModelRankingItem): Promise<void> {
+  if (creating.value) return
+  creatingItem.value = item
+  try {
+    // The server limits key names to 100 UTF-8 bytes.
+    const key = await keysAPI.create(Array.from(item.model).slice(0, 25).join(''), item.group_id)
+    createdKey.value = { key: key.key, model: item.model, group: item.group_name || t('modelRanking.unknownGroup') }
+  } catch (error: any) {
+    appStore.showError(error?.response?.data?.detail || error?.message || t('modelRanking.createFailed'))
+  } finally {
+    creatingItem.value = null
+  }
+}
 
 const rangeOptions = computed(() => [
   { value: '24h' as const, label: t('modelRanking.range24h') },
@@ -171,7 +223,7 @@ onMounted(loadRanking)
 .dark .model-ranking-table th { border-color: rgb(51 65 85 / .7); color: rgb(148 163 184); }
 .dark .model-ranking-table td { border-color: rgb(30 41 59 / .9); }
 .model-ranking-table tr:last-child td { border-bottom: 0; }
-.model-ranking-rank { display: inline-flex; min-width: 1.7rem; height: 1.7rem; align-items: center; justify-content: center; border-radius: .5rem; background: rgb(241 245 249); color: rgb(71 85 105); font-size: .72rem; font-weight: 750; }
+.model-ranking-rank { display: inline-flex; flex-shrink: 0; min-width: 1.7rem; height: 1.7rem; align-items: center; justify-content: center; border-radius: .5rem; background: rgb(241 245 249); color: rgb(71 85 105); font-size: .72rem; font-weight: 750; }
 .dark .model-ranking-rank { background: rgb(30 41 59); color: rgb(203 213 225); }
 .rank-gold { background: rgb(254 243 199); color: rgb(161 98 7); }
 .rank-silver { background: rgb(226 232 240); color: rgb(71 85 105); }
@@ -189,6 +241,16 @@ onMounted(loadRanking)
 .heat-level-3 { background: rgb(254 249 195); color: rgb(161 98 7); }
 .heat-level-2 { background: rgb(220 252 231); color: rgb(22 101 52); }
 .heat-level-1 { background: rgb(219 234 254); color: rgb(30 64 175); }
+.model-ranking-heat-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.model-ranking-create, .model-ranking-created-row button, .model-ranking-manage { flex: none; border: 1px solid rgb(147 197 253 / .6); border-radius: .5rem; padding: .42rem .65rem; color: rgb(37 99 235); background: rgb(239 246 255 / .7); font-size: .75rem; font-weight: 650; }
+.model-ranking-create:disabled { opacity: .55; cursor: wait; }
+.dark .model-ranking-create, .dark .model-ranking-created-row button, .dark .model-ranking-manage { border-color: rgb(59 130 246 / .35); color: rgb(147 197 253); background: rgb(30 58 138 / .2); }
+.model-ranking-created { display: grid; gap: .85rem; font-size: .85rem; }
+.model-ranking-created p { margin: 0; color: rgb(100 116 139); }
+.model-ranking-created-row { display: flex; align-items: center; gap: .7rem; min-width: 0; }
+.model-ranking-created-row > span { flex: none; color: rgb(100 116 139); }
+.model-ranking-created-row strong, .model-ranking-created-row code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.model-ranking-manage { justify-self: start; text-decoration: none; }
 .model-ranking-state { border: 1px dashed rgb(203 213 225); border-radius: .8rem; padding: 2.5rem 1rem; color: rgb(100 116 139); text-align: center; font-size: .86rem; }
 .dark .model-ranking-state { border-color: rgb(71 85 105); color: rgb(148 163 184); }
 .model-ranking-error { display: flex; align-items: center; justify-content: center; gap: .75rem; }
