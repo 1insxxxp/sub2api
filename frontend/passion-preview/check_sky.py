@@ -64,11 +64,12 @@ def check(browser, args, width, mode):
         bird = page.locator('.flock span').first
         bounds = bird.bounding_box()
         assert 0 <= bounds['x'] < width and 0 <= bounds['y'] < height
-        wing_a = bird.evaluate("el => getComputedStyle(el, '::before').transform")
+        wing_a = bird.evaluate("el => [...el.querySelectorAll('.wing, .tip')].map(n => getComputedStyle(n).transform)")
         glide_a = bird.evaluate('el => getComputedStyle(el).transform')
         page.wait_for_timeout(210)
-        wing_b = bird.evaluate("el => getComputedStyle(el, '::before').transform")
-        assert wing_a != wing_b, (width, 'stationary wings')
+        wing_b = bird.evaluate("el => [...el.querySelectorAll('.wing, .tip')].map(n => getComputedStyle(n).transform)")
+        assert len(wing_a) == 4 and all(a != b for a, b in zip(wing_a, wing_b)), (width, 'stationary wings')
+        assert wing_a[0] != wing_a[1], (width, 'rigid wing tips')
         assert bird.evaluate('el => getComputedStyle(el).transform') != glide_a, (width, 'stationary flight')
 
     page.locator('.motion-toggle').click()
