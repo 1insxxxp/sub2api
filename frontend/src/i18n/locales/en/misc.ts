@@ -392,6 +392,8 @@ export default {
       subscriptionSuccess: 'Subscription Successful',
       processing: 'Payment Processing',
       processingHint: 'Payment confirmation is still pending. This page will refresh automatically.',
+      unconfirmed: 'Payment not yet confirmed',
+      unconfirmedHint: 'The payment status is unavailable. If you have paid, check your orders before paying again.',
       failed: 'Payment Failed',
       backToRecharge: 'Back to Recharge',
       viewOrders: 'View Orders',

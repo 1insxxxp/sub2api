@@ -70,6 +70,8 @@ function mountView() {
   return shallowMount(AirwallexPaymentView, {
     global: {
       stubs: {
+        CheckoutLayout: false,
+        PErrorState: false,
         AppLayout: { template: '<div><slot /></div>' },
         Icon: true,
       },

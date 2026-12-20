@@ -115,6 +115,30 @@ describe('PaymentResultView', () => {
     vi.useRealTimers()
   })
 
+  it('distinguishes an unavailable lookup from a failed payment and keeps the orders action', async () => {
+    routeState.query = { order_id: '42', status: 'success' }
+    pollOrderStatus.mockResolvedValueOnce(null)
+    const wrapper = mount(PaymentResultView)
+    await flushPromises()
+    expect(wrapper.get('h1').text()).toBe('payment.result.unconfirmed')
+    expect(wrapper.text()).not.toContain('payment.result.success')
+    expect(wrapper.text()).not.toContain('payment.result.failed')
+    await wrapper.get('button[data-variant="primary"]').trigger('click')
+    expect(routerPush).toHaveBeenCalledWith('/orders')
+  })
+
+  it('keeps reference, payment and credit details readable in a completed receipt', async () => {
+    routeState.query = { order_id: '42' }
+    pollOrderStatus.mockResolvedValueOnce({ ...orderFactory('COMPLETED'), bonus_amount: 2, amount: 90 })
+    const wrapper = mount(PaymentResultView, { global: { stubs: { OrderStatusBadge: true } } })
+    await flushPromises()
+    expect(wrapper.get('h1').text()).toBe('payment.result.success')
+    expect(wrapper.get('dl').text()).toContain('#42')
+    expect(wrapper.get('dl').text()).toContain('+$2.00')
+    expect(wrapper.get('dl').text()).toContain('$90.00')
+    expect(wrapper.get('dl').text()).toContain('payment.orders.payAmount')
+  })
+
   it('renders a pending state instead of a failure state when the restored order is still pending', async () => {
     routeState.query = {
       resume_token: 'resume-42',

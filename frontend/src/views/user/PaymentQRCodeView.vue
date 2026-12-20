@@ -1,42 +1,45 @@
 <template>
   <AppLayout>
-    <div class="mx-auto flex max-w-md flex-col items-center space-y-6 py-8">
-      <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
-        {{ qrUrl ? scanTitle : t('payment.qr.payInNewWindow') }}
-      </h2>
-      <div v-if="qrUrl" class="rounded-2xl bg-white p-6 shadow-lg dark:bg-dark-800">
-        <canvas ref="qrCanvas" class="mx-auto"></canvas>
-      </div>
-      <!-- Scan prompt for QR code -->
-      <p v-if="qrUrl && !expired && scanHint" class="text-center text-sm text-gray-500 dark:text-gray-400">
-        {{ scanHint }}
-      </p>
-      <div v-if="expired" class="text-center">
-        <p class="text-lg font-medium text-red-500">{{ t('payment.qr.expired') }}</p>
-        <button class="btn btn-primary mt-4" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
-      </div>
-      <div v-else class="text-center">
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ qrUrl ? t('payment.qr.expiresIn') : t('payment.qr.payInNewWindowHint') }}</p>
-        <p class="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{{ countdownDisplay }}</p>
-        <p class="mt-2 text-sm text-gray-400 dark:text-gray-500">{{ t('payment.qr.waitingPayment') }}</p>
-      </div>
-      <a v-if="payUrl && !qrUrl && !expired" :href="payUrl" target="_blank" rel="noopener noreferrer"
-        class="btn btn-primary w-full py-3">
-        {{ t('payment.qr.openPayWindow') }}
-      </a>
-      <!-- Cancel button -->
-      <button v-if="!expired && orderId" class="btn btn-secondary w-full" :disabled="cancelling" @click="handleCancel">
-        {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
-      </button>
-    </div>
+    <CheckoutLayout>
+      <template v-if="expired">
+        <PInlineAlert tone="warning">{{ t('payment.qr.expired') }}</PInlineAlert>
+        <div class="checkout-actions">
+          <PButton @click="router.push('/orders')">{{ t('payment.result.viewOrders') }}</PButton>
+          <PButton variant="primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</PButton>
+        </div>
+      </template>
+      <template v-else>
+        <header class="checkout-status">
+          <h1>{{ qrUrl ? scanTitle : t('payment.qr.payInNewWindow') }}</h1>
+          <p v-if="qrUrl && scanHint">{{ scanHint }}</p>
+          <p v-if="!qrUrl">{{ t('payment.qr.payInNewWindowHint') }}</p>
+        </header>
+        <canvas v-if="qrUrl" ref="qrCanvas" width="256" height="256" class="checkout-code" role="img" :aria-label="scanTitle" />
+        <div class="checkout-status">
+          <p v-if="qrUrl">{{ t('payment.qr.expiresIn') }}</p>
+          <strong role="timer" :aria-label="t('payment.qr.expiresIn')">{{ countdownDisplay }}</strong>
+          <p role="status">{{ t('payment.qr.waitingPayment') }}</p>
+        </div>
+        <div class="checkout-actions">
+          <a v-if="payUrl && !qrUrl" :href="payUrl" target="_blank" rel="noopener noreferrer" class="p-button" data-variant="primary">
+            {{ t('payment.qr.openPayWindow') }}
+          </a>
+          <PButton v-if="orderId" :loading="cancelling" @click="handleCancel">
+            {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
+          </PButton>
+        </div>
+      </template>
+    </CheckoutLayout>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import CheckoutLayout from '@/components/payment/CheckoutLayout.vue'
+import { PButton, PInlineAlert } from '@/components/passion'
 import { usePaymentStore } from '@/stores/payment'
 import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
@@ -108,6 +111,9 @@ async function renderQR() {
     errorCorrectionLevel: logoSrc ? 'M' : 'L',
   })
 
+  // Let the layout shrink the square on narrow screens after QRCode writes inline dimensions.
+  if (!qrCanvas.value) return
+  qrCanvas.value.style.removeProperty('height')
   if (!logoSrc) return
 
   // Draw logo in center of QR code
@@ -221,8 +227,6 @@ function cleanup() {
   if (pollTimer) { clearTimeout(pollTimer); pollTimer = null }
   if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null }
 }
-
-watch(qrUrl, () => renderQR())
 
 onMounted(() => {
   orderId.value = Number(route.query.order_id) || 0

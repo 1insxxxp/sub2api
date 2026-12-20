@@ -40,6 +40,27 @@ vi.mock('@/stores', () => ({
 import PaymentQRCodeView from '../PaymentQRCodeView.vue'
 
 describe('PaymentQRCodeView', () => {
+  it('keeps a single cancel action pending, with an accessible external payment link', async () => {
+    routeState.query = { order_id: '42', pay_url: 'https://pay.example.invalid/checkout' }
+    let finish!: () => void
+    cancelOrder.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
+    const wrapper = mount(PaymentQRCodeView, {
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } },
+    })
+    await flushPromises()
+    expect(wrapper.get('a').attributes('rel')).toContain('noopener')
+    expect(wrapper.get('[role="timer"]').text()).toMatch(/\d{2}:\d{2}/)
+    const cancel = wrapper.get('button')
+    await cancel.trigger('click')
+    expect(cancel.attributes('disabled')).toBeDefined()
+    await cancel.trigger('click')
+    expect(cancelOrder).toHaveBeenCalledTimes(1)
+    finish()
+    await flushPromises()
+    expect(routerPush).toHaveBeenCalledWith('/purchase')
+    wrapper.unmount()
+  })
+
   beforeEach(() => {
     vi.useFakeTimers()
     routeState.query = {}
