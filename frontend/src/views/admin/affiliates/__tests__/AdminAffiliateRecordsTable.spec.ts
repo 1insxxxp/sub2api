@@ -77,8 +77,36 @@ function page<T>(items: T[]) {
 
 describe('AdminAffiliateRecordsTable', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     localStorage.clear()
+  })
+
+  it('retries the current query without showing an empty record list as the error', async () => {
+    listInviteRecords.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(page([]))
+    const wrapper = mountTable('invites')
+    await flushPromises()
+    expect(wrapper.find('.p-empty').exists()).toBe(false)
+    await wrapper.get('.p-error-state button').trigger('click')
+    await flushPromises()
+    expect(listInviteRecords).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('.p-error-state').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('does not replace the latest result with an earlier response', async () => {
+    let finish!: (value: unknown) => void
+    listTransferRecords.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      .mockResolvedValueOnce(page([{ user_id: 3, email: 'recent@example.invalid', amount: 25 }]))
+    const wrapper = mountTable('transfers')
+    const input = wrapper.get('input[type="search"]')
+    await input.setValue('recent')
+    await input.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    finish(page([]))
+    await flushPromises()
+    expect(wrapper.get('[data-test="cell-amount"]').text()).toContain('25.00')
+    expect(listTransferRecords).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'recent', page: 1 }))
+    wrapper.unmount()
   })
 
   it('identifies rebate clawbacks in the order rebate records', async () => {

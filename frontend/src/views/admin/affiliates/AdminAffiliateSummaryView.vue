@@ -2,33 +2,23 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="relative w-full md:w-80">
-            <Icon name="search" size="md" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              v-model="filters.search"
-              type="text"
-              class="input pl-10"
-              :placeholder="t('admin.affiliates.summary.searchPlaceholder')"
-              @input="debounceLoad"
-            />
-          </div>
-          <button
-            class="btn btn-secondary px-2 md:px-3"
-            :disabled="loading"
-            :title="t('common.refresh')"
-            @click="loadSummaries"
-          >
-            <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-          </button>
-          <span class="text-xs text-gray-500 dark:text-dark-400">
-            {{ t('admin.affiliates.summary.sortHint') }}
-          </span>
-        </div>
+        <PListToolbar class="aff-toolbar" :filter-label="t('common.filter')">
+          <template #search>
+            <PSearchInput v-model="filters.search" :clear-label="t('common.clear')"
+              :label="t('admin.affiliates.summary.searchPlaceholder')"
+              :placeholder="t('admin.affiliates.summary.searchPlaceholder')" @search="search" />
+          </template>
+          <template #actions>
+            <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadSummaries" />
+          </template>
+          <template #secondary><p class="aff-sort">{{ t('admin.affiliates.summary.sortHint') }}</p></template>
+        </PListToolbar>
       </template>
 
       <template #table>
-        <DataTable
+        <PErrorState v-if="errorMessage" role="alert" :title="t('common.error')" :message="errorMessage"
+          retryable :retry-label="t('common.retry')" @retry="loadSummaries" />
+        <DataTable v-else
           :columns="columns" :mobile-layout="{ title: 'inviter', summary: ['invited_count', 'qualified_invitee_count', 'total_rebate', 'available_quota'] }"
           :data="summaries"
           :loading="loading"
@@ -38,6 +28,13 @@
           :sort-storage-key="sortStorageKey"
           @sort="handleSort"
         >
+          <template #empty>
+            <PEmptyState :title="t('common.noData')" :illustration="filters.search ? 'search' : 'empty'">
+              <template v-if="filters.search" #action>
+                <PButton @click="resetFilters">{{ t('common.reset') }}</PButton>
+              </template>
+            </PEmptyState>
+          </template>
           <template #cell-inviter="{ row }">
             <div class="min-w-0 space-y-0.5 text-left">
               <div class="font-mono text-xs text-gray-500 dark:text-dark-400">#{{ row.inviter_id }}</div>
@@ -50,10 +47,10 @@
             </div>
           </template>
           <template #cell-invited_count="{ row }">
-            <strong class="text-base text-primary-700 dark:text-primary-300">{{ row.invited_count }}</strong>
+            <strong class="aff-total">{{ row.invited_count }}</strong>
           </template>
           <template #cell-qualified_invitee_count="{ row }">
-            <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ row.qualified_invitee_count }}</span>
+            <span class="aff-qualified">{{ row.qualified_invitee_count }}</span>
           </template>
           <template #cell-total_rebate="{ row }">
             <AmountText :value="row.total_rebate" strong />
@@ -71,23 +68,19 @@
             <span class="text-sm text-gray-600 dark:text-dark-300">{{ formatDateTime(row.last_invited_at) }}</span>
           </template>
           <template #cell-actions="{ row }">
-            <div class="flex flex-wrap justify-end gap-2 md:justify-start">
-              <button
-                type="button"
-                class="btn btn-secondary btn-sm"
+            <div class="aff-actions">
+              <PButton size="compact"
                 data-test="view-invite-records"
                 @click="openRecords('invites', row.inviter_email)"
               >
                 {{ t('admin.affiliates.summary.viewInvites') }}
-              </button>
-              <button
-                type="button"
-                class="btn btn-secondary btn-sm"
+              </PButton>
+              <PButton size="compact"
                 data-test="view-rebate-records"
                 @click="openRecords('rebates', row.inviter_email)"
               >
                 {{ t('admin.affiliates.summary.viewRebates') }}
-              </button>
+              </PButton>
             </div>
           </template>
         </DataTable>
@@ -95,7 +88,7 @@
 
       <template #pagination>
         <Pagination
-          v-if="pagination.total > 0"
+          v-if="pagination.total > 0 && !errorMessage"
           :page="pagination.page"
           :total="pagination.total"
           :page-size="pagination.page_size"
@@ -108,25 +101,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, onMounted, reactive, ref } from 'vue'
+import { computed, defineComponent, h, onMounted, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PEmptyState, PErrorState, PIconButton, PListToolbar, PSearchInput } from '@/components/passion'
+import { useAffiliateList } from './useAffiliateList'
 import type { Column } from '@/components/common/types'
 import { affiliatesAPI, type AffiliateInviterSummary, type ListAffiliateRecordsParams } from '@/api/admin/affiliates'
-import { useAppStore } from '@/stores/app'
-import { extractI18nErrorMessage } from '@/utils/apiError'
 import { formatDateTime as formatDisplayDateTime } from '@/utils/format'
 
 const { t } = useI18n()
 const router = useRouter()
-const appStore = useAppStore()
-const loading = ref(false)
-const summaries = ref<AffiliateInviterSummary[]>([])
 const filters = reactive({ search: '' })
 const pagination = reactive({ page: 1, page_size: 20, total: 0 })
 const sortStorageKey = 'admin-affiliate-summary-table-sort'
@@ -159,7 +148,6 @@ function loadInitialSortState(): { sort_by: string; sort_order: 'asc' | 'desc' }
 }
 
 const sortState = reactive(loadInitialSortState())
-let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
 const columns = computed<Column[]>(() => [
   { key: 'inviter', label: t('admin.affiliates.summary.inviter'), sortable: true },
@@ -183,27 +171,13 @@ function buildParams(): ListAffiliateRecordsParams {
   }
 }
 
-async function loadSummaries() {
-  loading.value = true
-  try {
-    const response = await affiliatesAPI.listInviterSummaries(buildParams())
-    summaries.value = response.items || []
-    pagination.total = response.total || 0
-  } catch (error) {
-    appStore.showError(extractI18nErrorMessage(error, t, 'admin.affiliates.errors', t('common.error')))
-  } finally {
-    loading.value = false
-  }
-}
+const { items: summaries, loading, errorMessage, load: loadSummaries, search, reloadFromFirstPage } = useAffiliateList<AffiliateInviterSummary>(
+  () => affiliatesAPI.listInviterSummaries(buildParams()), pagination,
+)
 
-function debounceLoad() {
-  if (debounceTimer) clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => reloadFromFirstPage(), 300)
-}
-
-function reloadFromFirstPage() {
-  pagination.page = 1
-  void loadSummaries()
+function resetFilters() {
+  filters.search = ''
+  reloadFromFirstPage()
 }
 
 function handleSort(key: string, order: 'asc' | 'desc') {
@@ -255,3 +229,15 @@ onMounted(() => {
   void loadSummaries()
 })
 </script>
+
+<style scoped>
+.aff-toolbar { gap: var(--p-space-8); }
+.aff-toolbar :deep(.p-search) { flex: 1 1 10rem; min-width: 0; }
+.aff-sort { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.aff-actions { display: flex; gap: var(--p-space-8); flex-wrap: wrap; }
+@media (pointer: coarse) {
+  .aff-actions .p-button { min-height: var(--p-size-touch-target); }
+}
+.aff-total { font: var(--p-type-section); color: var(--p-color-brand); }
+.aff-qualified { font-weight: 600; color: var(--p-color-success); }
+</style>
