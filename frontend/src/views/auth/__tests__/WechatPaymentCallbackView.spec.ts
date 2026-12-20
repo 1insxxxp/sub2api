@@ -2,6 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import WechatPaymentCallbackView from '@/views/auth/WechatPaymentCallbackView.vue'
 
+vi.mock('@/components/layout/AuthLayout.vue', () => ({ default: { template: '<main><slot /></main>' } }))
+
 const { replaceMock, routeState, locationState, showErrorMock } = vi.hoisted(() => ({
   replaceMock: vi.fn(),
   routeState: {
@@ -109,8 +111,8 @@ describe('WechatPaymentCallbackView', () => {
     await flushPromises()
 
     expect(replaceMock).not.toHaveBeenCalled()
-    expect(showErrorMock).toHaveBeenCalledWith('微信支付回调缺少恢复令牌。')
-    expect(wrapper.text()).toContain('微信支付回调缺少恢复令牌。')
+    expect(showErrorMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"]').text()).toBe('微信支付回调缺少恢复令牌。')
     expect(wrapper.find('.bg-red-50').exists()).toBe(false)
   })
 })

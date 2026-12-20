@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | 公开首页 | `/home` 的导航、品牌、用量示例、接入代码和客服，含紧凑模式 | 待验收 |
 | 登录与注册 | `/login`、`/register` 的单列表单、字段错误、协议和认证公共布局 | 待验收 |
+| 第三方回调与授权 | 7 条 `/auth/` 路由与 `/oauth/mcp/authorize`，共用资料选择、账号绑定、建号和二次验证 | 待验收 |
 | 邮箱验证与找回密码 | `/email-verify`、`/forgot-password`、`/reset-password` 的校验、重发、失效、重试和成功反馈 | 待验收 |
 | 404 | 未匹配路由的简笔画、返回、仪表盘入口与站内客服 | 待验收 |
 | 后台公共框架 | 28 个管理路由的导航、顶部栏、画布、间距、公共浮层、四套色盘与浅深主题 | 待验收 |
@@ -60,6 +61,7 @@ python3 passion-preview/check_keys.py --port 3000 --screenshots /tmp/passion-key
 python3 passion-preview/check_public.py --port 3000 --screenshots /tmp/passion-public
 python3 passion-preview/check_sky.py --port 3000 --screenshots /tmp/passion-home-sky
 python3 -B passion-preview/check_recovery.py --port 3000 --screenshots /tmp/passion-recovery
+python3 -B passion-preview/check_callbacks.py --port 3000 --screenshots /tmp/passion-callbacks
 ```
 
 浏览器脚本要求本地前端已经启动，并使用本机现有 Playwright 与 Chrome。脚本拦截浏览器 API，使用合成数据，阻止外部请求，不登录真实用户，不调用收费模型，不提交真实数据。截图保存在显式指定的本机临时目录，不进入生产静态资源。
@@ -81,6 +83,10 @@ python3 -B passion-preview/check_recovery.py --port 3000 --screenshots /tmp/pass
 同日，用户仪表盘与相关框架、公共组件的 23 个测试文件、192 项用例通过，完整类型检查、生产构建和改动文件 ESLint 通过。`check_dashboard.py` 在 320、390、768、1024、1280、1440 六档宽度与浅深模式通过 12 组场景，覆盖四套色盘、主题切换后的 canvas 更新、非空像素、完整模型表、趋势明细翻页、日历键盘与日期输入、日期范围打开、空状态、五个区块错误及独立重试、超额与禁用配额颜色。截图保存在 `/tmp/passion-dashboard-verified`。全部 API 使用合成夹具，禁止写请求和外部网络，没有读取客户数据或发出付费调用。真实设备、读屏和完整日期选择器迁移仍待验收。
 
 邮箱验证、密码找回与重设、404 页面按 `AuthLayout` 单列布局接入。找回与重置密码在表单内报告结果，成功后只保留一个登录链接。原验证码挑战、重发倒计时、密码校验、重置参数与 404 登录要求保持不变。认证、布局和组件回归 35 个文件、360 项通过。`check_recovery.py` 覆盖六档宽度、两种明暗模式与四套色盘，共 12 组，含长邮箱换行、验证码输入、倒计时、无效会话、校验、加载禁用、失败重试、成功、返回与客服弹窗。截图在 `/tmp/passion-recovery-verified`。仅使用本地模拟响应，未收发邮件、注册账号或修改真实密码。
+
+第三方回调与授权接入 `AuthLayout`。四个渠道共用 `OAuthCallbackPanel`，保留各自的状态处理与跳转校验。登录和敏感操作使用单输入框 `TotpChallengeDialog`，支持整段粘贴、自动填充、失败清空和回焦。授权与回调页面暂时隐藏浮动客服，保留公告与合规弹窗。微信支付回调失败在页面内显示一次，保留返回支付页入口。
+
+本批 57 个测试文件共 665 项通过，另通过类型检查、改动文件 ESLint 及生产构建。`check_callbacks.py` 覆盖六档宽度的浅深主题与四套色盘共 12 组，包含长昵称、头像地址、原生提交、验证码倒计时、微信已有账户、钉钉补邮箱、MCP 管理权限、拒绝授权与二次验证失败。截图在 `/tmp/passion-callbacks-verified`。浏览器使用本机模拟响应，未进行真实授权、发送邮件、恢复支付或验证真机辅助功能。
 
 ## 后续执行
 

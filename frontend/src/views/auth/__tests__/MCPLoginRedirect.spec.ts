@@ -97,7 +97,7 @@ describe('MCP authorization through existing sign-in flows', () => {
     route.path = '/auth/oauth/callback'
     route.query = {}
     exchangeCompletion.mockResolvedValue({ access_token: 'test-session', redirect: authorizationPath })
-    const wrapper = mount(OAuthCallbackView)
+    const wrapper = mount(OAuthCallbackView, { global: { stubs: { RouterLink: true } } })
     mounted.push(wrapper)
     await flushPromises()
     expect(replace).toHaveBeenCalledWith(authorizationPath)

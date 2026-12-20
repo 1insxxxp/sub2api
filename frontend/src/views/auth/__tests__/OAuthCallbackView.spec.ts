@@ -2,6 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import OAuthCallbackView from '@/views/auth/OAuthCallbackView.vue'
 
+vi.mock('@/components/layout/AuthLayout.vue', () => ({
+  default: { props: ['title', 'description'], template: '<main><h1>{{title}}</h1><p>{{description}}</p><slot /></main>' },
+}))
+
 const {
   routeState,
   locationState,
@@ -99,7 +103,7 @@ describe('OAuthCallbackView', () => {
     window.sessionStorage.clear()
   })
 
-  it('renders localized callback copy actions', () => {
+  it('renders localized callback copy actions', async () => {
     routeState.query = {
       code: 'oauth-code',
       state: 'oauth-state',
@@ -109,9 +113,10 @@ describe('OAuthCallbackView', () => {
 
     expect(wrapper.text()).toContain('auth.oauth.callbackTitle')
     expect(wrapper.text()).toContain('auth.oauth.callbackHint')
-    expect(wrapper.text()).toContain('common.copy')
-    expect(wrapper.find('input[value="oauth-code"]').exists()).toBe(true)
-    expect(wrapper.find('input[value="oauth-state"]').exists()).toBe(true)
+    const fields = wrapper.findAll('input[readonly]')
+    expect(fields.map(field => field.element.value)).toEqual(['oauth-code', 'oauth-state', locationState.current.href])
+    await wrapper.get('button[aria-label="common.copy auth.oauth.code"]').trigger('click')
+    expect(copyToClipboardMock).toHaveBeenCalledWith('oauth-code')
   })
 
   it('sends callback errors to toast instead of rendering inline red text', () => {
@@ -240,12 +245,12 @@ describe('OAuthCallbackView', () => {
     const fields = wrapper.findAll('input[type="password"]')
     await fields[0].setValue('secret-123')
     await fields[1].setValue('secret-123')
-    await wrapper.get('.btn-primary').trigger('click')
+    await wrapper.get('.entry-submit').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('Verify first')
     expect((fields[0].element as HTMLInputElement).value).toBe('secret-123')
     await wrapper.get('[data-test="verify"]').trigger('click')
-    await wrapper.get('.btn-primary').trigger('click')
+    await wrapper.get('.entry-submit').trigger('click')
     await flushPromises()
     expect(apiPostMock).toHaveBeenLastCalledWith('/auth/oauth/google/complete-registration', {
       password: 'secret-123', turnstile_token: 'solved'

@@ -524,7 +524,7 @@ describe('LinuxDoCallbackView', () => {
     await wrapper.get('[data-testid="linuxdo-create-account-password"]').setValue('secret-123')
     await wrapper.get('[data-testid="linuxdo-create-account-verify-code"]').setValue('246810')
     await wrapper.get('[data-testid="linuxdo-create-account-invitation-code"]').setValue(' INVITE123 ')
-    await wrapper.get('[data-testid="linuxdo-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(apiClientPost).toHaveBeenCalledWith('/auth/oauth/pending/create-account', {
@@ -567,7 +567,7 @@ describe('LinuxDoCallbackView', () => {
     await flushPromises()
     await wrapper.get('[data-testid="linuxdo-create-account-email"]').setValue('existing@example.com')
     await wrapper.get('[data-testid="linuxdo-create-account-password"]').setValue('secret-123')
-    await wrapper.get('[data-testid="linuxdo-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect((wrapper.get('[data-testid="linuxdo-bind-login-email"]').element as HTMLInputElement).value).toBe(
@@ -596,7 +596,7 @@ describe('LinuxDoCallbackView', () => {
     await flushPromises()
     await wrapper.get('[data-testid="linuxdo-create-account-email"]').setValue('new@example.com')
     await wrapper.get('[data-testid="linuxdo-create-account-password"]').setValue('secret-123')
-    await wrapper.get('[data-testid="linuxdo-create-account-submit"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(showError).toHaveBeenCalledWith('create failed')

@@ -540,6 +540,7 @@ export default {
       profileDetailsDescription: 'Choose whether to apply the nickname or avatar from {providerName} to this account.',
       useDisplayName: 'Use display name',
       useAvatar: 'Use avatar',
+      avatarAddress: 'Avatar URL',
       avatarAlt: '{providerName} avatar',
       reviewProfileBeforeContinue: 'Review the {providerName} profile details before continuing.',
       chooseHowToContinue: 'Choose how to continue',
@@ -575,6 +576,7 @@ export default {
     wechatPaymentCallbackPageTitle: 'WeChat Payment Callback',
     wechatPayment: {
       callbackTitle: 'Resuming WeChat payment',
+      callbackFailed: 'Unable to resume WeChat payment',
       callbackProcessing: 'Resuming WeChat payment...',
       backToPayment: 'Back to payment',
       callbackMissingResumeToken: 'The WeChat payment callback is missing the resume token.'
