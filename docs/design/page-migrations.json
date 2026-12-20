@@ -326,7 +326,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/BalanceTransferView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "user-redeem"
     },
     {
       "id": "main:/batch-image",
@@ -558,7 +559,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/RedeemView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "user-redeem"
     },
     {
       "id": "main:/register",
@@ -653,6 +655,19 @@
       "compatibility": ["保留订单恢复、轮询和支付组件挂载契约，结果仅根据订单信息判断，保留支付渠道二维码原色"],
       "remaining": ["真实支付渠道与 SDK、真机和读屏验收"],
       "evidence": ["frontend/src/views/user/__tests__/PaymentQRCodeView.spec.ts", "frontend/src/views/user/__tests__/PaymentResultView.spec.ts", "frontend/src/views/user/__tests__/StripePaymentView.spec.ts", "frontend/src/views/user/__tests__/AirwallexPaymentView.spec.ts", "frontend/src/views/user/__tests__/AirwallexPaymentView.lifecycle.spec.ts", "frontend/src/components/support/__tests__/FloatingSupport.spec.ts", "frontend/passion-preview/check_payments.py"]
+    },
+    {
+      "id": "user-redeem",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/RedeemView.vue", "styleGuard": true, "publicComponents": ["PButton","PDialog","PEmptyState","PErrorState","PFormField","PIcon","PInlineAlert","PInput","PSkeleton","PStat"] },
+        { "path": "frontend/src/views/user/BalanceTransferView.vue", "styleGuard": true },
+        { "path": "frontend/src/components/redeem/BalanceTransferPanel.vue", "styleGuard": true, "publicComponents": ["PBadge","PButton","PCheckbox","PEmptyState","PFormField","PIconButton","PInlineAlert","PInput","PSkeleton","PStat","PStatusBadge","PTextarea"] }
+      ],
+      "regions": ["兑换、订阅引导、奖励与历史重试","余额转赠、本批结果、筛选可删除记录与批量操作"],
+      "compatibility": ["保留用户与工作台各自的权限、接口及转赠校验。分页经 Pagination 显式接入 PPagination，删除仍需原确认。"],
+      "remaining": ["真实兑换、真实转赠、真机和读屏待验收"],
+      "evidence": ["frontend/src/views/user/__tests__/RedeemView.spec.ts","frontend/src/views/user/__tests__/RedeemView.subscriptionGuide.spec.ts","frontend/src/views/user/__tests__/RedeemViewLayout.spec.ts","frontend/src/views/user/__tests__/BalanceTransferView.spec.ts","frontend/src/views/admin/__tests__/AdminWorkbenchView.spec.ts","frontend/src/views/admin/__tests__/AdminWorkbenchView.mobile.spec.ts","frontend/src/components/support/__tests__/FloatingSupport.spec.ts","frontend/passion-preview/check_redeem.py"]
     },
     {
       "id": "user-orders",
