@@ -18,13 +18,27 @@ const { chromium } = require(process.env.PROBE_PLAYWRIGHT_MODULE || 'playwright-
         if (mode === 'cancel') return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
         const events = [{ type: 'loading', message: 'loading reference' }, { type: 'ready', referenceBuiltAt: 'test-reference' }];
         for (let i = 0; i < 3; i++) events.push({ type: 'sample', index: i, state: 'waiting', expected_count: 300, count: 0 });
+        if (mode !== 'failed') {
+          events.push({ type: 'sample', index: 0, state: 'waiting', expected_count: 300, count: 0, milliseconds: 1500 });
+          for (let i = 0; i < 3; i++) events.push({ type: 'sample', index: i, state: 'receiving', expected_count: 300, count: 17, milliseconds: 1800 });
+        }
         for (let i = 0; i < 3; i++) events.push({ type: 'sample', index: i, state: mode === 'failed' ? 'failed' : 'complete', expected_count: 300, count: mode === 'failed' ? 0 : 300, status: mode === 'failed' ? 429 : 200, text: mode === 'failed' ? '' : '17, 200', error: mode === 'failed' ? 'rate limited' : null });
         events.push({ type: 'result', result: { model: body.model, protocol: body.protocol, referenceBuiltAt: 'test-reference', samples: [], error: mode === 'failed' ? '没有完整样本' : null,
           analysis: mode === 'failed' ? null : { decision: mode === 'partial' ? 'partial' : 'scored', used_outputs: mode === 'partial' ? 1 : 3, probability_status: 'reference_calibrated', prediction_name: 'Test reference', results: [{ display_name: 'Test reference', probability: .8, score: 1.23 }, { display_name: '<img src=x onerror=window.__pwned=true>', probability: .2, score: .8 }] } } });
         return new Response(new ReadableStream({ start(controller) {
           const first = events.slice(0, 5).map(e => JSON.stringify(e) + '\n').join(''); controller.enqueue(new TextEncoder().encode(first));
-          setTimeout(() => { const bytes = new TextEncoder().encode(events.slice(5).map(e => JSON.stringify(e) + '\n').join(''));
-            controller.enqueue(bytes.slice(0, 33)); controller.enqueue(bytes.slice(33)); controller.close(); }, 120);
+          setTimeout(() => {
+            if (mode === 'failed') {
+              controller.enqueue(new TextEncoder().encode(events.slice(5).map(e => JSON.stringify(e) + '\n').join('')));
+              controller.close(); return;
+            }
+            controller.enqueue(new TextEncoder().encode(JSON.stringify(events[5]) + '\n'));
+            setTimeout(() => {
+              controller.enqueue(new TextEncoder().encode(events.slice(6, 9).map(e => JSON.stringify(e) + '\n').join('')));
+              setTimeout(() => { const bytes = new TextEncoder().encode(events.slice(9).map(e => JSON.stringify(e) + '\n').join(''));
+                controller.enqueue(bytes.slice(0, 33)); controller.enqueue(bytes.slice(33)); controller.close(); }, 140);
+            }, 120);
+          }, 120);
         } }), { headers: { 'content-type': 'application/x-ndjson' } });
       };
     }, { mode });
@@ -42,6 +56,11 @@ const { chromium } = require(process.env.PROBE_PLAYWRIGHT_MODULE || 'playwright-
     await page.waitForFunction(() => state.running.has('fingerprint'));
     assert.equal(await page.locator('#baseUrl').isDisabled(), true);
     assert.equal(await page.locator('#imageBtn').isDisabled(), true);
+    await page.waitForFunction(() => document.querySelector('.fingerprint-sample-state')?.innerText.includes('等待首字节 1.5s'));
+    assert.match(await page.locator('.fingerprint-sample-state').first().innerText(), /等待首字节 1.5s/);
+    await page.waitForFunction(() => document.querySelector('.fingerprint-sample-state')?.innerText.includes('已解析 17 / 300'));
+    assert.match(await page.locator('.fingerprint-sample-state').first().innerText(), /正在接收，已解析 17 \/ 300/);
+    assert.match(await page.locator('.fingerprint-sample-meta').first().innerText(), /1.8s/);
     await page.waitForFunction(() => !state.running.size);
     assert.match(await page.locator('#fingerprintVerdict').innerText(), /已生成模型指纹排名/);
     assert.equal(await page.locator('.fingerprint-candidate').count(), 2);

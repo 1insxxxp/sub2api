@@ -37,10 +37,10 @@ const redact = (value, key) => String(value ?? '').split(key).join('[密钥已�
 export function fingerprintRequest(config, challenge) {
   const api = config.protocol === 'gemini' ? 'gemini' : 'chat_completions';
   const request = buildRequest({ baseUrl: config.root + (api === 'gemini' ? '/v1beta' : '/v1'), apiKey: config.key,
-    model: api === 'gemini' ? 'gemini-probe' : config.model, api, stream: false }, challenge.prompt);
+    model: api === 'gemini' ? 'gemini-probe' : config.model, api, stream: true }, challenge.prompt);
   if (request.error) throw new Error(request.error);
   // Gemini gateways often expose model IDs containing a provider prefix.
-  if (api === 'gemini') request.url = config.root + '/v1beta/models/' + encodeURIComponent(config.model.replace(/^models\//, '')) + ':generateContent';
+  if (api === 'gemini') request.url = config.root + '/v1beta/models/' + encodeURIComponent(config.model.replace(/^models\//, '')) + ':streamGenerateContent?alt=sse';
   return request;
 }
 
@@ -58,23 +58,61 @@ function reply(data, protocol) {
 export async function collectFingerprint(config, { detector, challenges = generateChallenges(3), send, emit, signal }) {
   signal.throwIfAborted();
   const samples = challenges.map(challenge => ({ state: 'queued', expected_count: challenge.expected_count, count: 0 }));
+  const started = challenges.map(() => performance.now());
   samples.forEach((sample, index) => emit({ type: 'sample', index, ...sample }));
-  await Promise.all(challenges.map(async (challenge, index) => {
-    const started = performance.now();
-    const update = patch => { Object.assign(samples[index], patch); emit({ type: 'sample', index, ...samples[index] }); };
-    try {
-      signal.throwIfAborted();
-      update({ state: 'waiting' });
-      const response = await send(fingerprintRequest(config, challenge), { challenge, signal, onHeaders: () => update({ state: 'receiving' }) });
-      signal.throwIfAborted();
-      const output = reply(response.data, config.protocol), numbers = parseNumbers(output.text);
-      update({ state: output.truncated ? 'truncated' : numbers.length >= challenge.expected_count ? 'complete' : 'incomplete',
-        count: Math.min(numbers.length, challenge.expected_count), text: output.text.slice(0, 20000), status: response.status,
-        milliseconds: response.milliseconds, responseModel: output.model, usage: output.usage });
-    } catch (error) {
-      update({ state: signal.aborted ? 'cancelled' : 'failed', error: redact(error.message, config.key), status: error.status || null, milliseconds: Math.round(performance.now() - started) });
-    }
-  }));
+
+  const heartbeat = setInterval(() => {
+    samples.forEach((sample, index) => {
+      if (sample.state !== 'waiting' && sample.state !== 'receiving') return;
+      sample.milliseconds = Math.round(performance.now() - started[index]);
+      emit({ type: 'sample', index, ...sample });
+    });
+  }, 1000);
+
+  try {
+    await Promise.all(challenges.map(async (challenge, index) => {
+      const update = patch => {
+        Object.assign(samples[index], patch);
+        emit({ type: 'sample', index, ...samples[index] });
+      };
+      try {
+        signal.throwIfAborted();
+        update({ state: 'waiting' });
+        const response = await send(fingerprintRequest(config, challenge), {
+          challenge,
+          protocol: config.protocol,
+          signal,
+          onHeaders: () => update({ state: 'receiving' }),
+          onProgress: progress => update({
+            state: 'receiving',
+            count: Math.min(progress.count, challenge.expected_count),
+            milliseconds: progress.milliseconds
+          })
+        });
+        signal.throwIfAborted();
+        const output = reply(response.data, config.protocol), numbers = parseNumbers(output.text);
+        update({
+          state: output.truncated ? 'truncated' : numbers.length >= challenge.expected_count ? 'complete' : 'incomplete',
+          count: Math.min(numbers.length, challenge.expected_count),
+          text: output.text.slice(0, 20000),
+          status: response.status,
+          milliseconds: response.milliseconds,
+          responseModel: output.model,
+          usage: output.usage
+        });
+      } catch (error) {
+        update({
+          state: signal.aborted ? 'cancelled' : 'failed',
+          error: redact(error.message, config.key),
+          status: error.status || null,
+          milliseconds: Math.round(performance.now() - started[index])
+        });
+      }
+    }));
+  } finally {
+    clearInterval(heartbeat);
+  }
+
   signal.throwIfAborted();
   const outputs = samples.filter(sample => sample.state === 'complete').map(sample => ({ text: sample.text, expected_count: sample.expected_count }));
   const analysis = outputs.length ? detector.analyze(outputs) : null;
@@ -85,7 +123,7 @@ export async function collectFingerprint(config, { detector, challenges = genera
 }
 
 export function safeFingerprintSend({ allowedHosts, validateTarget, isPublicAddress, pinnedLookup, resolve = dns.lookup, connect = https.request, timeoutMs = 150000 }) {
-  return async (request, { signal, onHeaders }) => {
+  return async (request, { signal, onHeaders, onProgress, protocol = 'openai' }) => {
     const target = validateTarget(request.url, allowedHosts), started = performance.now();
     const deadline = AbortSignal.timeout(timeoutMs), combined = AbortSignal.any([signal, deadline]);
     const addresses = await withAbort(resolve(target.hostname, { all: true, verbatim: true }), combined);
@@ -95,31 +133,108 @@ export function safeFingerprintSend({ allowedHosts, validateTarget, isPublicAddr
       const upstream = connect(target, { method: 'POST', headers: request.headers, servername: target.hostname,
         lookup: pinnedLookup(addresses), signal: combined }, response => {
         onHeaders?.();
-        const chunks = []; let bytes = 0, errorTimer;
-        if (response.statusCode < 200 || response.statusCode >= 300) errorTimer = setTimeout(() => {
+        const chunks = []; let bytes = 0, errorTimer, isSSE = false, sseBuffer = '', text = '', finishReason = '', model = null, usage = null, sawSSEEvent = false;
+        const decoder = new TextDecoder();
+        let settled = false, lastProgressAt = -Infinity;
+        const fail = error => { if (settled) return; settled = true; reject(error); };
+        const succeed = value => { if (settled) return; settled = true; resolve(value); };
+        const errorStatus = response.statusCode < 200 || response.statusCode >= 300;
+        if (errorStatus) errorTimer = setTimeout(() => {
           const error = new Error(`上游返回 HTTP ${response.statusCode}，错误响应未及时结束`); error.status = response.statusCode;
-          reject(error); upstream.destroy();
+          fail(error); upstream.destroy();
         }, 500);
+        isSSE = !errorStatus && /text\/event-stream/i.test(String(response.headers['content-type'] || ''));
+        const reportProgress = force => {
+          const count = parseNumbers(text.replace(/\d+$/, '')).length;
+          const now = performance.now();
+          if (force || now - lastProgressAt >= 300) {
+            lastProgressAt = now;
+            onProgress?.({ count, milliseconds: Math.round(now - started) });
+          }
+        };
+        const acceptFrame = frame => {
+          const payload = frame.split(/\r\n|\r|\n/).filter(line => line.startsWith('data:'))
+            .map(line => line.slice(5).replace(/^ /, '')).join('\n');
+          if (!payload) return;
+          sawSSEEvent = true;
+          if (payload.trim() === '[DONE]') { finishReason ||= 'stop'; return; }
+          let data;
+          try { data = JSON.parse(payload); }
+          catch { throw new Error('上游 SSE 响应包含无效 JSON'); }
+          if (data?.error || data?.type === 'error') {
+            const error = new Error(String(data.error?.message || data.message || data.error || '上游流式请求失败').slice(0, 1200));
+            error.status = response.statusCode; throw error;
+          }
+          if (typeof data?.model === 'string') model = data.model;
+          if (data?.usage) usage = data.usage;
+          if (protocol === 'gemini') {
+            if (typeof data?.modelVersion === 'string') model = data.modelVersion;
+            if (data?.usageMetadata) usage = data.usageMetadata;
+            const candidate = data?.candidates?.find(item => item?.index === 0) || data?.candidates?.[0];
+            const parts = candidate?.content?.parts || [];
+            const piece = parts.filter(part => !part.thought && typeof part.text === 'string').map(part => part.text).join('');
+            if (piece) text = (text + piece).slice(0, 20000);
+            if (candidate?.finishReason) finishReason = candidate.finishReason;
+          } else {
+            const choice = data?.choices?.find(item => item?.index === 0) || data?.choices?.[0];
+            const delta = choice?.delta?.content;
+            const piece = typeof delta === 'string' ? delta : Array.isArray(delta) ? delta.filter(part => part?.type === 'text').map(part => part.text || '').join('') : '';
+            if (piece) text = (text + piece).slice(0, 20000);
+            if (choice?.finish_reason) finishReason = choice.finish_reason;
+          }
+          reportProgress(false);
+        };
+        const readSSE = chunk => {
+          sseBuffer += decoder.decode(chunk, { stream: true });
+          let boundary;
+          while ((boundary = /\r\n\r\n|\n\n|\r\r/.exec(sseBuffer))) {
+            const frame = sseBuffer.slice(0, boundary.index);
+            sseBuffer = sseBuffer.slice(boundary.index + boundary[0].length);
+            acceptFrame(frame);
+          }
+        };
         response.on('data', chunk => {
+          if (settled) return;
           bytes += chunk.length;
-          if (bytes > 1024 * 1024) { reject(new Error('上游响应超过 1 MiB 限制')); upstream.destroy(); }
-          else chunks.push(chunk);
+          if (bytes > 1024 * 1024) { fail(new Error('上游响应超过 1 MiB 限制')); upstream.destroy(); return; }
+          if (isSSE) {
+            try { readSSE(chunk); } catch (error) { fail(error); upstream.destroy(); }
+          } else chunks.push(chunk);
         });
         response.on('close', () => clearTimeout(errorTimer));
-        response.on('error', reject);
+        response.on('error', fail);
         response.on('end', () => {
           clearTimeout(errorTimer);
+          if (settled) return;
+          if (errorStatus) {
+            let data;
+            try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { data = null; }
+            const error = new Error(`上游返回 HTTP ${response.statusCode} · ${String(data?.error?.message || data?.error || '请求被拒绝').slice(0, 1200)}`);
+            error.status = response.statusCode; return fail(error);
+          }
+          if (isSSE) {
+            try {
+              sseBuffer += decoder.decode();
+              if (sseBuffer.trim()) acceptFrame(sseBuffer);
+            } catch (error) { return fail(error); }
+            if (!sawSSEEvent) return fail(new Error('上游 SSE 响应没有采样数据'));
+            if (!finishReason) return fail(new Error('上游 SSE 流在生成完成前结束'));
+            reportProgress(true);
+            const data = protocol === 'gemini'
+              ? { candidates: [{ content: { parts: [{ text }] }, finishReason }], modelVersion: model, usageMetadata: usage }
+              : { choices: [{ message: { content: text }, finish_reason: finishReason }], model, usage };
+            return succeed({ data, status: response.statusCode, milliseconds: Math.round(performance.now() - started) });
+          }
           let data;
           try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-          catch { const error = new Error(`上游返回 HTTP ${response.statusCode}，响应不是有效 JSON`); error.status = response.statusCode; return reject(error); }
-          if (response.statusCode < 200 || response.statusCode >= 300) {
-            const error = new Error(`上游返回 HTTP ${response.statusCode} · ${String(data?.error?.message || data?.error || '请求被拒绝').slice(0, 1200)}`);
-            error.status = response.statusCode; return reject(error);
-          }
-          resolve({ data, status: response.statusCode, milliseconds: Math.round(performance.now() - started) });
+          catch { const error = new Error(`上游返回 HTTP ${response.statusCode}，响应不是有效 JSON`); error.status = response.statusCode; return fail(error); }
+          succeed({ data, status: response.statusCode, milliseconds: Math.round(performance.now() - started) });
         });
       });
-      upstream.on('error', error => reject(deadline.aborted ? new Error('单组请求超过 150 秒时限') : error));
+      upstream.on('error', error => {
+        if (deadline.aborted) { const timeout = new Error('单组请求超过 150 秒时限'); return reject(timeout); }
+        reject(error);
+      });
       upstream.end(JSON.stringify(request.body));
     });
   };

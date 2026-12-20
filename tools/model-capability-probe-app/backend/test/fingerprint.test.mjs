@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp } from '../server.mjs';
+import { createApp, validateTarget } from '../server.mjs';
 import { fingerprintRequest, collectFingerprint, localDetector, safeFingerprintSend } from '../fingerprint.mjs';
 
 const config = { root: 'https://api.example.com/proxy', key: 'test-fingerprint-secret', model: 'vet/gemini-probe', protocol: 'openai' };
@@ -11,11 +11,12 @@ test('builds compatible and encoded Gemini challenges without putting credential
   const chat = fingerprintRequest(config, challenge);
   assert.equal(chat.url, 'https://api.example.com/proxy/v1/chat/completions');
   assert.equal(chat.body.messages[0].content, challenge.prompt);
-  assert.equal(chat.body.stream, false);
+  assert.equal(chat.body.stream, true);
   const gemini = fingerprintRequest({ ...config, protocol: 'gemini' }, challenge);
-  assert.equal(gemini.url, 'https://api.example.com/proxy/v1beta/models/vet%2Fgemini-probe:generateContent');
+  assert.equal(gemini.url, 'https://api.example.com/proxy/v1beta/models/vet%2Fgemini-probe:streamGenerateContent?alt=sse');
   assert.equal(gemini.headers['x-goog-api-key'], config.key);
   assert.ok(!gemini.url.includes(config.key));
+  assert.equal(validateTarget(gemini.url, ['api.example.com']).pathname.endsWith(':streamGenerateContent'), true);
 });
 
 test('collects three concurrent samples and only scores complete, valid outputs', async () => {
@@ -24,12 +25,31 @@ test('collects three concurrent samples and only scores complete, valid outputs'
   const detector = { builtAt: 'test-bank', analyze(outputs) { assert.equal(outputs.length, 3); return { decision: 'scored', prediction_name: 'Reference model', results: [] }; } };
   const result = await collectFingerprint(config, {
     detector, challenges, emit: e => events.push(e), signal: new AbortController().signal,
-    send: async (_request, { challenge }) => { active++; peak = Math.max(peak, active); await new Promise(r => setTimeout(r, 5)); active--; return { data: { choices: [{ message: { content: numbers(challenge.expected_count) }, finish_reason: 'stop' }] }, status: 200, milliseconds: 10 }; }
+    send: async (_request, { challenge, onProgress }) => { active++; peak = Math.max(peak, active); onProgress({ count: 42, milliseconds: 4 }); await new Promise(r => setTimeout(r, 5)); active--; return { data: { choices: [{ message: { content: numbers(challenge.expected_count) }, finish_reason: 'stop' }] }, status: 200, milliseconds: 10 }; }
   });
   assert.equal(peak, 3);
   assert.equal(events.filter(e => e.type === 'sample' && e.state === 'complete').length, 3);
+  assert.equal(events.filter(e => e.type === 'sample' && e.count === 42).length, 3);
   assert.equal(result.analysis.decision, 'scored');
   assert.equal(result.referenceBuiltAt, 'test-bank');
+});
+
+test('emits elapsed progress while an upstream request is still waiting for its first byte', async () => {
+  const events = [];
+  const result = await collectFingerprint(config, {
+    detector: { builtAt: 'test', analyze() { return { decision: 'scored', results: [] }; } },
+    challenges: [{ prompt: 'numbers', expected_count: 3 }],
+    emit: event => events.push(event), signal: new AbortController().signal,
+    send: async (_request, { signal }) => {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, 1150);
+        signal.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
+      });
+      return { status: 200, milliseconds: 1150, data: { choices: [{ message: { content: numbers(3) }, finish_reason: 'stop' }] } };
+    }
+  });
+  assert.ok(events.some(event => event.type === 'sample' && event.state === 'waiting' && event.milliseconds >= 900));
+  assert.equal(result.samples[0].state, 'complete');
 });
 
 test('failed and truncated samples remain visible and secrets are redacted', async () => {
@@ -159,6 +179,17 @@ test('transport reports early HTTP errors, caps responses, and cancels stalled u
   const http = await import('node:http');
   const upstream = http.createServer((req, res) => {
     if (req.url === '/error') { res.writeHead(522, { 'content-type': 'application/json' }); res.write('{'); return; }
+    if (req.url === '/stream' || req.url === '/gemini-stream') {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      if (req.url === '/gemini-stream') {
+        res.write('data: ' + JSON.stringify({ modelVersion: 'gemini-test', candidates: [{ content: { parts: [{ text: '12, 34' }] } }] }) + '\n\n');
+        setTimeout(() => res.end('data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: ', 56' }] }, finishReason: 'STOP' }], usageMetadata: { totalTokenCount: 20 } }) + '\n\n'), 15);
+      } else {
+        res.write('data: ' + JSON.stringify({ model: 'test-model', choices: [{ delta: { content: '12, 34' } }] }) + '\n\n');
+        setTimeout(() => res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: ', 56' }, finish_reason: 'stop' }] }) + '\n\ndata: [DONE]\n\n'), 15);
+      }
+      return;
+    }
     if (req.url === '/large') { res.writeHead(200); res.end('x'.repeat(1024 * 1024 + 1)); return; }
     if (req.url === '/redirect') { res.writeHead(302, { location: 'https://127.0.0.1/private' }); res.end('{}'); return; }
     res.writeHead(200); res.flushHeaders();
@@ -169,13 +200,22 @@ test('transport reports early HTTP errors, caps responses, and cancels stalled u
     resolve: async () => [{ address: '8.8.8.8', family: 4 }], pinnedLookup: () => {},
     connect: (url, config, callback) => http.request(`http://127.0.0.1:${upstream.address().port}${url.pathname}`, { method: 'POST', signal: config.signal }, callback)
   };
-  const request = endpoint => ({ url: 'https://example.com/' + endpoint, headers: {}, body: {} });
+  const request = endpoint => ({ url: 'https://example.com/' + endpoint, headers: {}, body: { stream: true } });
   try {
     const send = safeFingerprintSend(options);
     const started = performance.now();
     await assert.rejects(send(request('error'), { signal: new AbortController().signal }), error => error.status === 522);
     assert.ok(performance.now() - started < 3000);
     await assert.rejects(send(request('large'), { signal: new AbortController().signal }), /1 MiB/);
+    const progress = [];
+    const streamed = await send(request('stream'), { signal: new AbortController().signal, protocol: 'openai', onProgress: event => progress.push(event) });
+    assert.equal(streamed.data.choices[0].message.content, '12, 34, 56');
+    assert.equal(streamed.data.model, 'test-model');
+    assert.ok(progress.some(event => event.count >= 1));
+    const gemini = await send(request('gemini-stream'), { signal: new AbortController().signal, protocol: 'gemini' });
+    assert.equal(gemini.data.candidates[0].content.parts[0].text, '12, 34, 56');
+    assert.equal(gemini.data.modelVersion, 'gemini-test');
+    assert.deepEqual(gemini.data.usageMetadata, { totalTokenCount: 20 });
     await assert.rejects(send(request('redirect'), { signal: new AbortController().signal }), error => error.status === 302);
     const controller = new AbortController();
     const stalled = send(request('stall'), { signal: controller.signal, onHeaders: () => controller.abort() });

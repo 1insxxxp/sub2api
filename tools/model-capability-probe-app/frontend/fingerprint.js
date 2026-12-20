@@ -1,7 +1,7 @@
 'use strict';
 (() => {
   let report = null, connection = '';
-  const labels = { queued: '排队中', waiting: '等待上游响应', receiving: '正在接收响应', complete: '采样完成', incomplete: '数字数量不足', truncated: '输出被截断', failed: '请求失败', cancelled: '已停止' };
+  const labels = { queued: '排队中', waiting: '已提交，等待首字节', receiving: '正在接收上游内容', complete: '采样完成', incomplete: '数字数量不足', truncated: '输出被截断', failed: '请求失败', cancelled: '已停止' };
   const summary = (title, message, tone = 'idle') => {
     el('fingerprintVerdict').textContent = title;
     el('fingerprintConclusion').textContent = message;
@@ -38,10 +38,15 @@
     if (!Number.isInteger(event.index) || event.index < 0 || event.index > 2) return;
     const card = el('fingerprintSamples').children[event.index];
     card.dataset.state = event.state;
-    card.querySelector('.fingerprint-sample-state').textContent = labels[event.state] || '处理中';
+    const elapsed = Number.isFinite(event.milliseconds) ? (event.milliseconds / 1000).toFixed(1) + 's' : '';
+    const stateLabel = labels[event.state] || '处理中';
+    card.querySelector('.fingerprint-sample-state').textContent = event.state === 'waiting' && elapsed
+      ? `已提交，等待首字节 ${elapsed}`
+      : event.state === 'receiving' && event.count > 0
+        ? `正在接收，已解析 ${event.count} / ${event.expected_count} 个数字` : stateLabel;
     const pieces = [`${event.count || 0} / ${event.expected_count || '—'} 个数字`];
     if (event.status) pieces.push(`HTTP ${event.status}`);
-    if (Number.isFinite(event.milliseconds)) pieces.push((event.milliseconds / 1000).toFixed(1) + 's');
+    if (elapsed) pieces.push(elapsed);
     card.querySelector('.fingerprint-sample-meta').textContent = pieces.join(' · ');
     if (event.text || event.error || event.usage) {
       card.querySelector('details').hidden = false;
