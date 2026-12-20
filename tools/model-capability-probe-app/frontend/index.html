@@ -143,10 +143,11 @@
       <div class="channel-panel">
         <p class="channel-intro">复用上方选中的模型，检查 Gemini 响应字段、参数校验和安全设置下的输出差异。每次请求都能展开查看，结果用于排查渠道特征。</p>
         <div class="channel-options">
-          <label><input id="channelDeep" type="checkbox">混池深测（5 次采样，增加协议探测）</label>
-          <label><input id="channelPadding" type="checkbox" checked>遇到明确的最小字节限制时补长重试</label>
+          <label for="channelProtocol">输出对照协议<select id="channelProtocol"><option value="openai_compat">OpenAI 兼容（参考默认）</option><option value="native">Gemini 原生</option></select></label>
+          <label><input id="channelDeep" type="checkbox">深度模式（完整参数与安全设置对照）</label>
+          <label><input id="channelPadding" type="checkbox">遇到明确的最小字节限制时补长重试</label>
         </div>
-        <p class="channel-notice">快速模式通常 5～6 次请求。深测额外进行 4 次采样和协议探测，认证切换与补长也会增加请求。所有请求均可能产生费用，单次最长 150 秒，整轮最长 10 分钟。</p>
+        <p class="channel-notice">请求数量按参考流程动态决定，原生首包始终优先。深度模式增加 labels、BLOCK_NONE 和输出对照请求。勾选补长会改变提示词与判定基线。所有请求均可能产生费用，单次最长 150 秒，整轮最长 10 分钟。</p>
         <details class="lab"><summary>🧪 控制变量实验室</summary><label for="labSystem">自定义 System 预设（可选）</label><textarea id="labSystem" rows="3" placeholder="留空使用默认设置"></textarea><label for="labPrompt">自定义对照提示词（可选）</label><textarea id="labPrompt" rows="3" placeholder="留空使用内置提示词"></textarea><p>自定义内容随测试请求发送至所填上游。导出的完整请求记录也可能包含这些内容。</p></details>
         <ol class="channel-stages" aria-label="检测阶段">
           <li id="channelStage0" data-state="idle">01 响应采样<span>等待开始</span></li>
@@ -160,7 +161,7 @@
           <ul class="channel-evidence" id="channelEvidence"></ul>
         </div>
         <div class="channel-records" id="channelRecords"></div>
-        <details class="channel-disclaimer"><summary>检测方法与判断边界</summary><p>参考 GemiLens 的三阶段方法，采集 modelVersion、token 用量、thoughtSignature 前缀、安全评分、createTime 和 trafficType，再观察非法 topP、安全阈值、labels、seed 与 stop 的行为。输出对照使用同一道法医小说题，比较默认、BLOCK_NONE，深度检测受限时再尝试 OFF。</p><p>签名前缀只做格式匹配，没有密码学验签。字段缺失、网关拒绝或参数被忽略都不能单独证明某种渠道。OpenAI 安全参数透传取决于网关支持。token 数只作原始记录，补长后不适合与固定短提示基线比较。小说拒绝、关键词和推理答案均不用于认证模型身份。</p><p>默认由浏览器直接访问上游。服务端配置允许的域名后，请求会经过本服务转发，密钥随请求经过服务器，不记录或持久化。本地模式通过本机后端转发；检测摘要保存在浏览器，密钥仅保存在当前会话。导出时会脱敏密钥。</p></details>
+        <details class="channel-disclaimer"><summary>检测方法与判断边界</summary><p>按固定版本 GemiLens v14 的三阶段流程执行，原生首包优先，按响应决定协议回退、补测与跳过。采集 modelVersion、token 用量、thoughtSignature 前缀、安全评分、createTime 和 trafficType，再观察组合非法参数、安全阈值、labels、seed 与 stop 的行为。输出对照使用相同的内置提示词、温度和输出限制，按原流程比较默认、BLOCK_NONE 与有条件的 OFF。</p><p>签名前缀只做格式匹配，没有密码学验签。字段缺失、网关拒绝或参数被忽略都不能单独证明某种渠道。OpenAI 安全参数透传取决于网关支持。token 数只作原始记录，补长后不适合与固定短提示基线比较。小说拒绝、关键词和推理答案参与参考规则评分，其结论仍受网关转换和模型随机性的影响。</p><p>默认由浏览器直接访问上游。服务端配置允许的域名后，请求会经过本服务转发，密钥随请求经过服务器，不记录或持久化。本地模式通过本机后端转发；检测摘要保存在浏览器，密钥仅保存在当前会话。导出时会脱敏密钥。</p></details>
       </div>
     </section>
     <section id="view-fingerprint" class="aux-view check-panel" role="tabpanel" aria-labelledby="checkTabFingerprint" hidden>
@@ -168,12 +169,20 @@
       <div class="channel-panel fingerprint-panel">
         <div class="fingerprint-toolbar"><div><div class="selection-label">当前待测模型</div><div id="fingerprintModel" class="selected-name">请先在上方选择模型</div></div><div class="batch-actions"><button id="fingerprintExport" class="small-btn" type="button" disabled>导出报告</button><button id="fingerprintStop" class="small-btn" type="button" disabled>停止</button><button id="fingerprintStart" class="primary" type="button" disabled>开始指纹检测</button></div></div>
         <p class="fingerprint-note">独立发送 3 组并发挑战，每组要求约 300 个数字，会消耗所填接口的额度。沿用上方协议选择，自动模式优先使用读取模型清单成功的协议。</p>
+        <fieldset class="fingerprint-options" id="fingerprintOptions"><legend>参考站检测设置</legend>
+          <div class="field"><label for="fingerprintProtocol">接口协议</label><select id="fingerprintProtocol"><option value="auto">沿用连接设置</option><option value="openai">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option><option value="anthropic">Anthropic Messages</option><option value="gemini">Gemini 原生</option></select></div>
+          <div class="field"><label for="fingerprintEffort">思考强度或预算</label><input id="fingerprintEffort" type="text" maxlength="30" placeholder="默认留空，例如 high 或 1024"></div>
+          <div class="field"><label for="fingerprintTier">服务等级</label><select id="fingerprintTier"><option value="default">Default</option><option value="flex">Flex</option><option value="fast">Fast / Priority</option><option value="ultrafast">Ultrafast（按协议支持）</option></select></div>
+          <div class="fingerprint-toggles"><label><input id="fingerprintStream" type="checkbox" checked>流式接收</label><label><input id="fingerprintParallel" type="checkbox" checked>三组并发</label><label><input id="fingerprintRelaxed" type="checkbox" checked>达到目标数字数时停止</label><label><input id="fingerprintTokenizer" type="checkbox">附加分词器检测</label><label><input id="fingerprintImage" type="checkbox">将挑战绘制成图片</label></div>
+        </fieldset>
+        <p class="fingerprint-note">附加分词器检测会再发多次短请求，不改变数字指纹排名。每组至少需要 80 个有效数字，并达到目标数的 55%。单次请求最长 250 秒，可随时停止。</p>
+        <details class="fingerprint-tokenizer" id="fingerprintTokenizerResult" hidden><summary>分词器检测结果</summary><pre id="fingerprintTokenizerText"></pre></details>
         <div class="channel-activity" role="status" aria-live="polite"><span id="fingerprintActivity">等待开始</span></div>
         <div class="fingerprint-samples" id="fingerprintSamples"></div>
         <div class="channel-summary" id="fingerprintSummary" data-tone="idle" role="status" aria-live="polite"><h3 class="channel-verdict" id="fingerprintVerdict">尚未检测</h3><p id="fingerprintConclusion">检测比较数字分布与参考模型，提供相近候选排名。</p></div>
         <div class="fingerprint-candidates" id="fingerprintCandidates"></div>
-        <p class="fingerprint-reference" id="fingerprintReference">参考库与 SDK 固定版本随项目安装，本地评分。</p>
-        <details class="channel-disclaimer"><summary>检测方法与判断范围</summary><p>使用开源 lmfpd-sdk 生成三组随机数字挑战，并在本地参考模型库内评分。参考库未收录的模型也可能匹配到某个候选。排名分数、参考库内概率和响应中的 model 字段都无法单独确认模型身份。有效样本不足、输出截断或模型不遵循指令时，会标记证据有限或无法评分。</p><p>URL 与密钥发送到本探针后端，由后端直接请求你的模型接口。不会把密钥或模型响应发送到 lm.ikale.io。指纹结果保留在当前页面，可手动导出，刷新后清除。此功能不包含在四项能力检测中。</p><p>基于 MIT 许可的 lmfpd-sdk 与 lmfpd-data。版权与许可见项目 THIRD_PARTY_NOTICES.md。</p></details>
+        <p class="fingerprint-reference" id="fingerprintReference">Dubias 检测引擎与参考库随项目固定，本地评分。</p>
+        <details class="channel-disclaimer"><summary>检测方法与判断范围</summary><p>使用参考站开源 Dubias 引擎生成三组随机数字挑战，并在本地参考模型库内评分。参考库未收录的模型也可能匹配到某个候选。排名分数、参考库内概率和响应中的 model 字段都无法单独确认模型身份。有效样本不足或模型不遵循指令时，会标记证据有限或无法评分。达到门槛的部分输出按参考站规则参与评分。</p><p>URL 与密钥发送到本探针后端，由后端直接请求你的模型接口。不会把密钥或模型响应发送到 lm.ikale.io。指纹结果保留在当前页面，可手动导出，刷新后清除。此功能不包含在四项能力检测中。</p><p>基于 MIT 许可的 Dubias 与 lmfpd-data。版权与许可见项目 THIRD_PARTY_NOTICES.md。</p></details>
       </div>
     </section>
     </section>
@@ -185,6 +194,8 @@
     <footer class="footer"><p>结果仅代表本次地址、模型及协议下的实测情况，无法据此认证上游渠道或模型身份。</p><div class="footer-meta">MODEL CAPABILITY PROBE<br>DIRECT OR SERVER RELAY</div></footer>
   </main>
 
+  <script src="/channel-reference.js" defer></script>
+  <script src="/channel-runner.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/fingerprint.js" defer></script>
 </body>

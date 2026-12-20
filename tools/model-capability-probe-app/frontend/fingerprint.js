@@ -1,7 +1,7 @@
 'use strict';
 (() => {
   let report = null, connection = '';
-  const labels = { queued: '排队中', waiting: '已提交，等待首字节', receiving: '正在接收上游内容', complete: '采样完成', incomplete: '数字数量不足', truncated: '输出被截断', failed: '请求失败', cancelled: '已停止' };
+  const labels = { queued: '排队中', waiting: '已提交，等待首字节', receiving: '正在接收上游内容', complete: '采样完成', incomplete: '数字数量不足', truncated: '有效样本（已截断）', failed: '请求失败', cancelled: '已停止' };
   const summary = (title, message, tone = 'idle') => {
     el('fingerprintVerdict').textContent = title;
     el('fingerprintConclusion').textContent = message;
@@ -14,15 +14,17 @@
       connection = current; report = null; resetSamples();
       summary('尚未检测', '检测比较数字分布与参考模型，提供相近候选排名。');
       el('fingerprintActivity').textContent = '等待开始';
-      el('fingerprintReference').textContent = '参考库与 SDK 固定版本随项目安装，本地评分。';
+      el('fingerprintReference').textContent = 'Dubias 检测引擎与参考库随项目固定，本地评分。';
     }
     el('fingerprintStart').disabled = busy() || !state.selected;
     el('fingerprintStop').disabled = !running;
+    el('fingerprintOptions').disabled = busy();
     el('fingerprintExport').disabled = running || !report;
     el('fingerprintModel').textContent = state.selected || '请先在上方选择模型';
   }
   function resetSamples() {
     el('fingerprintCandidates').replaceChildren();
+    el('fingerprintTokenizerResult').hidden = true; el('fingerprintTokenizerText').textContent = '';
     el('fingerprintSamples').replaceChildren();
     for (let index = 0; index < 3; index++) {
       const card = document.createElement('article'); card.className = 'fingerprint-sample'; card.dataset.state = 'queued';
@@ -55,12 +57,14 @@
   }
   function showResult(result) {
     report = result;
+    if (result.tokenizer) { el('fingerprintTokenizerResult').hidden = false; el('fingerprintTokenizerText').textContent = safeMessage(JSON.stringify(result.tokenizer, null, 2)); }
+    el('fingerprintCandidates').replaceChildren();
     const analysis = result.analysis;
-    if (!analysis || !['scored', 'partial'].includes(analysis.decision) || !analysis.results?.length) {
+    if (!analysis || ['not_model', 'unscorable'].includes(analysis.decision) || !analysis.results?.length) {
       summary('本次无法给出可靠排名', result.error || analysis?.evidence?.reason || '返回内容未满足评分要求，请查看采样响应。', 'review');
       return;
     }
-    const partial = analysis.decision === 'partial' || analysis.used_outputs !== 3 || analysis.evidence?.insufficient;
+    const partial = analysis.decision === 'partial' || analysis.used_outputs !== 3;
     summary(partial ? '已生成参考排名 · 证据有限' : '已生成模型指纹排名',
       `${analysis.prediction_name || analysis.prediction} 与本次数字样本最相近。${partial ? '有效样本不足或区分度有限，请谨慎解读。' : ''}排名无法确认模型身份。`, partial ? 'review' : 'success');
     const calibrated = analysis.probability_status === 'reference_calibrated' && analysis.used_outputs === 3;
@@ -78,31 +82,35 @@
   async function start() {
     if (busy() || !state.selected) return;
     const model = state.models.find(item => item.id === state.selected); if (!model) return;
-    const context = contextSnapshot(model), protocol = protocolCandidates(context)[0];
-    const run = newRun(context, 180000), controller = new AbortController();
+    const context = contextSnapshot(model), protocol = el('fingerprintProtocol').value === 'auto' ? protocolCandidates(context)[0] : el('fingerprintProtocol').value;
+    const options = { stream: el('fingerprintStream').checked, parallel: el('fingerprintParallel').checked, relaxed: el('fingerprintRelaxed').checked,
+      effort: el('fingerprintEffort').value.trim(), serviceTier: el('fingerprintTier').value, tokenizerProbe: el('fingerprintTokenizer').checked, image: el('fingerprintImage').checked };
+    const run = newRun(context, 900000), controller = new AbortController();
     run.controllers.add(controller); state.running.set('fingerprint', run); report = null;
     resetSamples(); renderSelected();
-    summary('正在开始检测', '正在连接本地后端。三组挑战并发发送，单组最长 150 秒。', 'running');
+    summary('正在开始检测', '正在连接本地后端。按所选设置发送三组挑战，单组最长 250 秒。', 'running');
     el('fingerprintReference').textContent = '参考库等待加载';
     const started = performance.now(); let phase = '准备采样', received = false;
     const ticker = setInterval(() => { el('fingerprintActivity').textContent = phase + ' · ' + ((performance.now() - started) / 1000).toFixed(1) + 's'; }, 200);
-    const timer = setTimeout(() => controller.abort(), 180000);
+    const timer = setTimeout(() => controller.abort(), 900000);
     const accept = event => {
       if (event.type === 'loading') { phase = '加载本地参考库'; summary('正在加载参考库', event.message, 'running'); }
       if (event.type === 'ready') {
-        phase = '并发采样中';
-        el('fingerprintReference').textContent = `参考库构建时间 ${event.referenceBuiltAt || '未知'} · SDK 0.4.0`;
+        phase = options.parallel ? '并发采样中' : '依次采样中';
+        el('fingerprintReference').textContent = `参考库构建时间 ${event.referenceBuiltAt || '未知'} · Dubias 9db0f21`;
         summary('三组挑战采样中', '完成后将与本地参考模型库比较。错误和截断会单独显示。', 'running');
       }
       if (event.type === 'sample') sampleEvent(event);
+      if (event.type === 'tokenizer') { el('fingerprintTokenizerResult').hidden = false; el('fingerprintTokenizerText').textContent = safeMessage(JSON.stringify(event.run, null, 2)); }
       if (event.type === 'error') throw new Error(safeMessage(event.error));
+      if (event.type === 'ranking') { showResult(event.result); phase = '指纹评分已完成，继续分词探测'; }
       if (event.type === 'result') { received = true; showResult(event.result); phase = '检测结束'; }
     };
     try {
       await loadProxyConfiguration();
       controller.signal.throwIfAborted();
       const response = await fetch('/api/fingerprint', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: controller.signal,
-        body: JSON.stringify({ root: context.root, key: context.key, model: protocol === 'gemini' ? context.nativeId : context.openaiId, protocol }) });
+        body: JSON.stringify({ root: context.root, key: context.key, model: protocol === 'gemini' ? context.nativeId : context.openaiId, protocol, ...options }) });
       if (!response.ok) {
         const text = await readResponseText(response, controller); let detail;
         try { detail = JSON.parse(text).error; } catch (_) {}
@@ -127,7 +135,7 @@
       if (!received) throw new Error('检测连接提前断开，未收到评分结果，请确认本地后端仍在运行。');
     } catch (error) {
       const stopped = run.cancelled;
-      summary(stopped ? '检测已停止' : '本次检测未完成', stopped ? '已取消本地请求。已发送的请求可能仍由上游计费。' : controller.signal.aborted ? '检测已超过 180 秒总时限。已发送的请求可能仍由上游计费。' : error instanceof TypeError ? '连接指纹检测后端失败，请确认本地服务仍在运行后重试。' : safeMessage(error.message || error), 'error');
+      summary(stopped ? '检测已停止' : '本次检测未完成', stopped ? '已取消本地请求。已发送的请求可能仍由上游计费。' : controller.signal.aborted ? '检测已超过 15 分钟总时限。已发送的请求可能仍由上游计费。' : error instanceof TypeError ? '连接指纹检测后端失败，请确认本地服务仍在运行后重试。' : safeMessage(error.message || error), 'error');
       phase = stopped ? '已停止' : '检测未完成';
       for (const card of el('fingerprintSamples').children) if (['queued', 'waiting', 'receiving'].includes(card.dataset.state)) {
         card.dataset.state = 'cancelled'; card.querySelector('.fingerprint-sample-state').textContent = stopped ? '已停止' : '未完成';
