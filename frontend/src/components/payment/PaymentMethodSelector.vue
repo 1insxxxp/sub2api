@@ -15,7 +15,7 @@
         :disabled="!method.available"
         :aria-pressed="selected === (method.id || method.type)"
         :class="[
-          'relative flex min-h-14 min-w-0 items-center justify-center rounded-lg border px-2 py-2.5 transition-colors sm:px-3',
+          'relative flex min-h-14 min-w-0 items-center justify-center rounded-lg border px-1.5 py-2.5 transition-colors sm:px-3',
           !method.available
             ? 'cursor-not-allowed border-gray-200 bg-gray-50 opacity-50 dark:border-dark-700 dark:bg-dark-800/50'
             : selected === (method.id || method.type)
@@ -26,8 +26,8 @@
       >
         <span class="flex w-full min-w-0 items-center justify-center gap-1 sm:gap-2">
           <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-5 w-5 shrink-0 object-contain sm:h-6 sm:w-6" />
-          <span class="flex min-w-0 items-baseline gap-1 sm:gap-1.5">
-            <span data-testid="payment-method-label" class="block min-w-0 truncate text-[13px] font-semibold leading-5 sm:text-sm">
+          <span class="flex min-w-0 items-baseline gap-0.5 sm:gap-1.5">
+            <span data-testid="payment-method-label" class="block min-w-0 truncate text-xs font-semibold leading-5 sm:text-sm">
               {{ methodLabel(method) }}
             </span>
             <span class="shrink-0 whitespace-nowrap text-[10px] leading-4 text-gray-500 dark:text-gray-400 sm:text-[11px]">
