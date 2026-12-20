@@ -1,229 +1,105 @@
 <template>
   <AuthLayout appearance="login">
-    <div class="auth-login-content space-y-5 sm:space-y-6">
-      <!-- Title -->
-      <div class="auth-login-heading text-center">
-        <span class="auth-login-kicker">{{ t('auth.signInToAccount') }}</span>
-        <h2 class="mt-2 text-2xl font-bold text-slate-950 dark:text-white">
-          {{ t('auth.welcomeBack') }}
-        </h2>
-      </div>
-      <!-- Login Form -->
-      <form
-        @submit.prevent="handleLogin"
-        class="auth-login-form space-y-4 sm:space-y-5"
-        :aria-busy="isLoading"
-      >
-        <!-- Email Input -->
-        <div class="auth-form-field">
-          <label for="email" class="input-label">
-            {{ t('auth.emailLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="mail" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
-            <input
-              id="email"
-              v-model="formData.email"
-              type="email"
-              required
-              autocomplete="email"
-              :disabled="authActionDisabled"
-              class="input pl-11"
-              :class="{ 'input-error': errors.email }"
-              :placeholder="t('auth.emailPlaceholder')"
-            />
-          </div>
-        </div>
-
-        <!-- Password Input -->
-        <div class="auth-form-field">
-          <label for="password" class="input-label">
-            {{ t('auth.passwordLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="lock" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
-            <input
-              id="password"
-              v-model="formData.password"
-              :type="showPassword ? 'text' : 'password'"
-              required
-              autocomplete="current-password"
-              :disabled="authActionDisabled"
-              class="input pl-11 pr-11"
-              :class="{ 'input-error': errors.password }"
-              :placeholder="t('auth.passwordPlaceholder')"
-            />
-            <button
-              type="button"
-              @click="showPassword = !showPassword"
-              :disabled="authActionDisabled"
-              class="auth-password-toggle absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-dark-300"
-              aria-controls="password"
-              :aria-label="showPassword ? t('auth.hidePassword') : t('auth.showPassword')"
-              :aria-pressed="showPassword"
-            >
-              <Icon v-if="showPassword" name="eyeOff" size="md" />
-              <Icon v-else name="eye" size="md" />
-            </button>
-          </div>
-          <div class="mt-1 flex items-center justify-between">
-            <span></span>
-            <router-link
-              v-if="passwordResetEnabled && !backendModeEnabled"
-              to="/forgot-password"
-              class="text-sm font-semibold text-blue-600 transition-colors hover:text-blue-500 dark:text-blue-300 dark:hover:text-cyan-200"
-            >
-              {{ t('auth.forgotPassword') }}
-            </router-link>
-          </div>
-        </div>
-
-        <!-- Turnstile Widget -->
-        <div v-if="captchaEnabled">
-          <TurnstileWidget
-            ref="turnstileRef"
-            :turnstile-enabled="turnstileEnabled"
-            :turnstile-site-key="turnstileSiteKey"
-            :tencent-enabled="tencentCaptchaEnabled"
-            :tencent-app-id="tencentCaptchaAppId"
-            :tencent-region="tencentCaptchaRegion"
-            :aliyun-enabled="aliyunCaptchaEnabled"
-            :aliyun-scene-id="aliyunCaptchaSceneId"
-            :aliyun-prefix="aliyunCaptchaPrefix"
-            :aliyun-region="aliyunCaptchaRegion"
-            @verify="onTurnstileVerify"
-            @expire="onTurnstileExpire"
-            @error="onTurnstileError"
-          />
-        </div>
-
-        <!-- Submit Button -->
-        <button
-          type="submit"
-          :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)"
-          class="auth-login-submit btn btn-primary w-full"
-        >
-          <svg
-            v-if="isLoading"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin text-white"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              class="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="4"
-            ></circle>
-            <path
-              class="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            ></path>
-          </svg>
-          <Icon v-else name="login" size="md" class="mr-2" />
-          {{ isLoading ? t('auth.signingIn') : t('auth.signIn') }}
-        </button>
-
-        <LoginAgreementPrompt
-          v-if="loginAgreementEnabled"
-          :accepted="agreementAccepted"
-          :documents="loginAgreementDocuments"
-          :mode="loginAgreementMode"
-          :updated-at="loginAgreementUpdatedAt"
-          :visible="showAgreementModal"
-          @accept="acceptLoginAgreement"
-          @reject="rejectLoginAgreement"
-          @open="showAgreementModal = true"
+    <form class="entry-form" :aria-busy="isLoading" @submit.prevent="handleLogin">
+      <PFormField id="email" v-slot="field" :label="t('auth.emailLabel')" :error="errors.email">
+        <PInput v-model="formData.email" :id="field.controlId" type="email" required autocomplete="email"
+          :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
+          :placeholder="t('auth.emailPlaceholder')" :disabled="authActionDisabled" />
+      </PFormField>
+      <PFormField id="password" v-slot="field" :label="t('auth.passwordLabel')" :error="errors.password">
+        <PInput v-model="formData.password" :id="field.controlId" :type="showPassword ? 'text' : 'password'"
+          required autocomplete="current-password" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
+          :placeholder="t('auth.passwordPlaceholder')" :disabled="authActionDisabled">
+          <template #suffix>
+            <PIconButton :icon="showPassword ? 'eyeOff' : 'eye'" :label="t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')"
+              :aria-pressed="showPassword" aria-controls="password" :disabled="authActionDisabled" @click="showPassword = !showPassword" />
+          </template>
+        </PInput>
+      </PFormField>
+      <RouterLink v-if="passwordResetEnabled && !backendModeEnabled" to="/forgot-password" class="forgot-link">
+        {{ t('auth.forgotPassword') }}
+      </RouterLink>
+      <div v-if="captchaEnabled">
+        <TurnstileWidget
+          ref="turnstileRef"
+          :turnstile-enabled="turnstileEnabled"
+          :turnstile-site-key="turnstileSiteKey"
+          :tencent-enabled="tencentCaptchaEnabled"
+          :tencent-app-id="tencentCaptchaAppId"
+          :tencent-region="tencentCaptchaRegion"
+          :aliyun-enabled="aliyunCaptchaEnabled"
+          :aliyun-scene-id="aliyunCaptchaSceneId"
+          :aliyun-prefix="aliyunCaptchaPrefix"
+          :aliyun-region="aliyunCaptchaRegion"
+          @verify="onTurnstileVerify"
+          @expire="onTurnstileExpire"
+          @error="onTurnstileError"
         />
+      </div>
+      <LoginAgreementPrompt
+        v-if="loginAgreementEnabled"
+        :accepted="agreementAccepted"
+        :documents="loginAgreementDocuments"
+        :mode="loginAgreementMode"
+        :updated-at="loginAgreementUpdatedAt"
+        :visible="showAgreementModal"
+        @accept="acceptLoginAgreement"
+        @reject="rejectLoginAgreement"
+        @open="showAgreementModal = true"
+      />
+      <PInlineAlert v-if="errors.turnstile || errorMessage" tone="danger" urgent>{{ errors.turnstile || errorMessage }}</PInlineAlert>
+      <PButton type="submit" variant="primary" class="entry-submit" :loading="isLoading"
+        :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)">
+        {{ t(isLoading ? 'auth.signingIn' : 'auth.signIn') }}
+      </PButton>
+    </form>
+    <div v-if="showPasskeyLogin || showOAuthLogin" class="entry-providers">
+      <p>{{ t('auth.oauthOrContinue') }}</p>
+      <PButton v-if="showPasskeyLogin" data-testid="passkey-login" :loading="passkeyLoading" :disabled="authActionDisabled" @click="handlePasskeyLogin">
+        <template #leading><PIcon name="key" /></template>
+        {{ t(passkeyLoading ? 'auth.passkeySigningIn' : 'auth.passkeySignIn') }}
+      </PButton>
+      <EmailOAuthButtons
+        :disabled="authActionDisabled"
+        :github-enabled="githubOAuthEnabled"
+        :google-enabled="googleOAuthEnabled"
+        :show-divider="false"
+        @start="handleOAuthStart"
+      />
 
-        <div v-if="showPasskeyLogin || showOAuthLogin" class="space-y-3 pt-1">
-          <div class="flex items-center gap-3">
-            <div class="h-px flex-1 bg-blue-100 dark:bg-blue-400/15"></div>
-            <span class="text-xs font-medium text-slate-500 dark:text-dark-300">
-              {{ t('auth.oauthOrContinue') }}
-            </span>
-            <div class="h-px flex-1 bg-blue-100 dark:bg-blue-400/15"></div>
-          </div>
-
-          <button
-            v-if="showPasskeyLogin"
-            type="button"
-            class="btn btn-secondary w-full"
-            :disabled="authActionDisabled"
-            @click="handlePasskeyLogin"
-          >
-            <Icon name="key" size="md" class="mr-2" />
-            {{ passkeyLoading ? t('auth.passkeySigningIn') : t('auth.passkeySignIn') }}
-          </button>
-
-          <EmailOAuthButtons
-            :disabled="authActionDisabled"
-            :github-enabled="githubOAuthEnabled"
-            :google-enabled="googleOAuthEnabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-
-          <LinuxDoOAuthSection
-            v-if="linuxdoOAuthEnabled"
-            :disabled="authActionDisabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-          <DingTalkOAuthSection
-            v-if="dingtalkOAuthEnabled"
-            :disabled="authActionDisabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-          <WechatOAuthSection
-            v-if="wechatOAuthEnabled"
-            :disabled="authActionDisabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-          <OidcOAuthSection
-            v-if="oidcOAuthEnabled"
-            :disabled="authActionDisabled"
-            :provider-name="oidcOAuthProviderName"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-        </div>
-      </form>
+      <LinuxDoOAuthSection
+        v-if="linuxdoOAuthEnabled"
+        :disabled="authActionDisabled"
+        :show-divider="false"
+        @start="handleOAuthStart"
+      />
+      <DingTalkOAuthSection
+        v-if="dingtalkOAuthEnabled"
+        :disabled="authActionDisabled"
+        :show-divider="false"
+        @start="handleOAuthStart"
+      />
+      <WechatOAuthSection
+        v-if="wechatOAuthEnabled"
+        :disabled="authActionDisabled"
+        :show-divider="false"
+        @start="handleOAuthStart"
+      />
+      <OidcOAuthSection
+        v-if="oidcOAuthEnabled"
+        :disabled="authActionDisabled"
+        :provider-name="oidcOAuthProviderName"
+        :show-divider="false"
+        @start="handleOAuthStart"
+      />
     </div>
-
-    <!-- Footer -->
     <template v-if="!backendModeEnabled && registrationEnabled" #footer>
-      <p class="text-slate-500 dark:text-dark-300">
-        {{ t('auth.dontHaveAccount') }}
-        <router-link
-          to="/register"
-          class="font-semibold text-blue-600 transition-colors hover:text-blue-500 dark:text-blue-300 dark:hover:text-cyan-200"
-        >
-          {{ t('auth.signUp') }}
-        </router-link>
-      </p>
+      {{ t('auth.dontHaveAccount') }} <RouterLink to="/register">{{ t('auth.signUp') }}</RouterLink>
     </template>
   </AuthLayout>
-
-  <!-- 2FA Modal -->
   <Transition name="overlay">
-    <TotpLoginModal
-      v-if="show2FAModal"
-      ref="totpModalRef"
-      :temp-token="totpTempToken"
-      :user-email-masked="totpUserEmailMasked"
-      @verify="handle2FAVerify"
-      @cancel="handle2FACancel"
-    />
+    <TotpLoginModal v-if="show2FAModal" ref="totpModalRef" :temp-token="totpTempToken"
+      :user-email-masked="totpUserEmailMasked" @verify="handle2FAVerify" @cancel="handle2FACancel" />
   </Transition>
 </template>
 
@@ -239,7 +115,7 @@ import WechatOAuthSection from '@/components/auth/WechatOAuthSection.vue'
 import EmailOAuthButtons from '@/components/auth/EmailOAuthButtons.vue'
 import LoginAgreementPrompt from '@/components/auth/LoginAgreementPrompt.vue'
 import TotpLoginModal from '@/components/auth/TotpLoginModal.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PFormField, PIcon, PIconButton, PInlineAlert, PInput } from '@/components/passion'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
@@ -743,145 +619,5 @@ function handle2FACancel(): void {
 </script>
 
 <style scoped>
-.auth-login-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: #2563eb;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.auth-login-kicker::before {
-  width: 1.25rem;
-  height: 2px;
-  content: '';
-  border-radius: 9999px;
-  background: linear-gradient(90deg, #2563eb, #06b6d4);
-}
-
-.auth-login-heading h2 {
-  letter-spacing: -0.035em;
-}
-
-.auth-login-form {
-  position: relative;
-}
-
-.auth-login-form::before {
-  content: '';
-  position: absolute;
-  top: -0.65rem;
-  left: 50%;
-  width: 5rem;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(6, 182, 212, 0.7), transparent);
-  transform: translateX(-50%);
-}
-
-.auth-form-field {
-  animation: login-field-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.auth-form-field:nth-child(1) {
-  animation-delay: 260ms;
-}
-
-.auth-form-field:nth-child(2) {
-  animation-delay: 320ms;
-}
-
-.auth-login-form :deep(.input) {
-  min-height: 3rem;
-  border-radius: 0.75rem;
-  background: rgba(248, 250, 252, 0.76);
-  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
-}
-
-.auth-login-form :deep(.input:focus) {
-  background: #fff;
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12), 0 10px 24px rgba(37, 99, 235, 0.08);
-}
-
-.auth-password-toggle {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  justify-content: center;
-  border-radius: 0.65rem;
-  transition: color 180ms ease, background-color 180ms ease;
-}
-
-.auth-password-toggle:hover,
-.auth-password-toggle:focus-visible {
-  background: rgba(59, 130, 246, 0.08);
-}
-
-.auth-login-submit {
-  min-height: 3rem;
-  border-radius: 0.75rem;
-  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
-}
-
-.auth-login-submit:not(:disabled) {
-  background-image: linear-gradient(110deg, #2563eb, #3b82f6 50%, #06b6d4);
-  box-shadow: 0 12px 26px rgba(37, 99, 235, 0.2);
-}
-
-.auth-login-submit:hover:not(:disabled) {
-  filter: saturate(1.08);
-  transform: translateY(-1px);
-  box-shadow: 0 14px 28px rgba(37, 99, 235, 0.2);
-}
-
-.auth-login-submit:active:not(:disabled) {
-  transform: translateY(0) scale(0.99);
-}
-
-@keyframes login-field-rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-
-@media (max-width: 480px) {
-  .auth-login-kicker {
-    font-size: 0.65rem;
-  }
-
-  .auth-login-form :deep(.input) {
-    font-size: 1rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-form-field,
-  .auth-login-submit {
-    animation: none;
-    transition: none;
-  }
-
-  .auth-login-submit:hover:not(:disabled),
-  .auth-login-submit:active:not(:disabled) {
-    transform: none;
-  }
-}
+.forgot-link { justify-self: end; font: var(--p-type-label); margin-block: -10px -6px; }
 </style>

@@ -2,6 +2,12 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
 
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-i18n')>(),
+  useI18n: () => ({ t: (key: string, args?: { site: string }) => args ? `${key} ${args.site}` : key })
+}))
+const global = { stubs: { PublicPreferences: true, RouterLink: { template: '<a><slot /></a>' } } }
+
 const appStore = {
   siteName: 'PassionAPI',
   siteLogo: '',
@@ -17,20 +23,18 @@ vi.mock('@/stores', () => ({
 }))
 
 describe('AuthLayout', () => {
-  it('only enables the refreshed presentation for the login appearance', () => {
-    const standard = mount(AuthLayout)
-    const login = mount(AuthLayout, { props: { appearance: 'login' } })
-
-    expect(standard.classes()).not.toContain('auth-shell--login')
-    expect(standard.find('.auth-scanline').exists()).toBe(false)
-    expect(login.classes()).toContain('auth-shell--login')
-    expect(login.find('.auth-scanline').exists()).toBe(true)
-    standard.unmount()
-    login.unmount()
+  it.each(['login', 'register'] as const)('has one branded heading for %s and a home link', appearance => {
+    const wrapper = mount(AuthLayout, { global, props: { appearance } })
+    expect(wrapper.get('h1').text()).toBe(`home.entry.${appearance} PassionAPI`)
+    expect(wrapper.get('a').attributes('to')).toBe('/home')
+    expect(wrapper.get('img').attributes('src')).toBe('/logo-passion-api-mark.png')
+    expect(wrapper.find('.auth-card').exists()).toBe(false)
+    wrapper.unmount()
   })
 
-  it('renders the blue-cyan branded auth shell with slots', () => {
+  it('preserves default content and footer slots for other auth views', () => {
     const wrapper = mount(AuthLayout, {
+      global,
       slots: {
         default: '<form data-test="auth-form">Form content</form>',
         footer: '<a href="/login">Footer link</a>',
@@ -38,9 +42,7 @@ describe('AuthLayout', () => {
     })
 
     expect(wrapper.find('.auth-shell').exists()).toBe(true)
-    expect(wrapper.find('.auth-grid-bg').exists()).toBe(true)
-    expect(wrapper.find('.auth-logo-frame').exists()).toBe(true)
-    expect(wrapper.find('.auth-card').exists()).toBe(true)
+    expect(wrapper.classes()).toContain('passion-ui')
     expect(wrapper.find('[data-test="auth-form"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Footer link')
     expect(wrapper.text()).toContain('PassionAPI')

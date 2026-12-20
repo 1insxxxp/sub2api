@@ -370,7 +370,8 @@
       "mode": "main",
       "component": "frontend/src/views/HomeView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "public-home"
     },
     {
       "id": "main:/images",
@@ -411,7 +412,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/LoginView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-entry"
     },
     {
       "id": "main:/lottery",
@@ -539,7 +541,8 @@
       "mode": "main",
       "component": "frontend/src/views/auth/RegisterView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "auth-entry"
     },
     {
       "id": "main:/reset-password",
@@ -591,6 +594,37 @@
     }
   ],
   "units": [
+    {
+      "id": "public-home",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/HomeView.vue", "styleGuard": true, "publicComponents": ["PIcon", "PIconButton"] },
+        { "path": "frontend/src/components/layout/PublicPreferences.vue", "styleGuard": true, "publicComponents": ["PIconButton"] },
+        { "path": "frontend/src/components/layout/PublicLogo.vue", "styleGuard": true },
+        { "path": "frontend/src/components/common/WechatServiceButton.vue", "styleGuard": true, "publicComponents": ["PButton", "PDialog"] },
+        { "path": "frontend/src/components/home/SignalLandscape.vue", "styleGuard": true },
+        { "path": "frontend/src/components/home/UsagePreview.vue", "styleGuard": true, "publicComponents": ["PBadge", "PChartFrame", "PIcon", "PSegmentedControl"] },
+        { "path": "frontend/src/components/home/IntegrationExample.vue", "styleGuard": true, "publicComponents": ["PIconButton", "PSegmentedControl"] }
+      ],
+      "regions": ["响应式导航和客服入口", "品牌与原创 Canvas 线稿", "合成数据预览、接入地址和示例复制"],
+      "compatibility": ["保留管理员自定义首页、紧凑模式、模型广场开关、文档和登录身份分流"],
+      "remaining": ["真机与辅助技术验收、站点定制内容复核"],
+      "evidence": ["frontend/src/views/__tests__/HomeView.spec.ts", "frontend/src/views/__tests__/HomeView.compact.spec.ts", "frontend/passion-preview/check_public.py"]
+    },
+    {
+      "id": "auth-entry",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/components/layout/AuthLayout.vue", "styleGuard": true },
+        { "path": "frontend/src/components/auth/LoginAgreementPrompt.vue", "styleGuard": true, "publicComponents": ["PButton", "PCheckbox", "PDialog", "PIcon"] },
+        { "path": "frontend/src/views/auth/LoginView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput"] },
+        { "path": "frontend/src/views/auth/RegisterView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput", "PSpinner"] }
+      ],
+      "regions": ["认证公共框架和站点偏好", "登录、注册、协议确认与逐字段反馈"],
+      "compatibility": ["保留验证码、第三方登录、通行密钥、两步验证与邀请业务组件及请求语义", "其他复用 AuthLayout 的路由仅继承外层布局"],
+      "remaining": ["真机与辅助技术验收、真实身份提供商及验证码联调"],
+      "evidence": ["frontend/src/components/layout/__tests__/AuthLayout.spec.ts", "frontend/src/components/auth/__tests__/LoginAgreementPrompt.spec.ts", "frontend/src/views/auth/__tests__/LoginView.spec.ts", "frontend/src/views/auth/__tests__/RegisterView.spec.ts", "frontend/src/views/auth/__tests__/TencentCaptchaActionGate.spec.ts", "frontend/passion-preview/check_public.py"]
+    },
     {
       "id": "admin-shell",
       "status": "review",
