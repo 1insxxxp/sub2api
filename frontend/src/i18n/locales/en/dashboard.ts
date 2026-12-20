@@ -89,6 +89,7 @@ export default {
     title: 'API Keys',
     description: 'Manage your API keys and access tokens',
     searchPlaceholder: 'Search name or key...',
+    searchShort: 'Search keys',
     endpoints: {
       title: 'API Endpoints',
       routes: 'Endpoints',
@@ -164,6 +165,8 @@ export default {
     selectStatus: 'Select status',
     saving: 'Saving...',
     noKeysYet: 'No API keys yet',
+    noMatches: 'No matching keys',
+    resetQuery: 'Clear search and filters',
     createFirstKey: 'Create your first API key to get started with the API.',
     keyCreatedSuccess: 'API key created successfully',
     keyUpdatedSuccess: 'API key updated successfully',

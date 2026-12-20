@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import SearchInput from '@/components/common/SearchInput.vue'
+import { PListToolbar, PSearchInput } from '@/components/passion'
 import AccountBulkActionsBar from '@/components/admin/account/AccountBulkActionsBar.vue'
 import AccountActionMenu from '@/components/admin/account/AccountActionMenu.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -110,16 +110,6 @@ const DataTableStub = {
   template: '<div data-test="data-table"></div>'
 }
 
-const AdminListToolbarStub = {
-  props: ['activeFilters', 'filterId'],
-  template: `<div data-test="account-toolbar">
-    <div data-test="toolbar-search"><slot name="search" /></div>
-    <div data-test="toolbar-actions"><slot name="actions" /></div>
-    <div data-test="toolbar-filters"><slot name="filters" /></div>
-    <div data-test="toolbar-secondary"><slot name="secondary" /></div>
-  </div>`
-}
-
 function resetApiMocks() {
   listAccounts.mockReset()
   listWithEtag.mockReset()
@@ -156,7 +146,6 @@ function mountView(realTable = false) {
           template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
         },
         DataTable: realTable ? false : DataTableStub,
-        AdminListToolbar: AdminListToolbarStub,
         Pagination: true,
         ConfirmDialog: true,
         AccountTableFilters: AccountTableFiltersStub,
@@ -237,7 +226,7 @@ describe('admin AccountsView filter persistence', () => {
     await flushPromises()
 
     await wrapper.get('[data-test="apply-account-filters"]').trigger('click')
-    await wrapper.getComponent(SearchInput).get('input').setValue('prod api')
+    await wrapper.getComponent(PSearchInput).get('input').setValue('prod api')
     await flushPromises()
 
     expect(JSON.parse(localStorage.getItem(ACCOUNT_FILTERS_STORAGE_KEY) || '{}')).toEqual({
@@ -253,14 +242,14 @@ describe('admin AccountsView filter persistence', () => {
   it('keeps search and actions above filters and counts only active select filters', async () => {
     const wrapper = mountView()
     await flushPromises()
-    const toolbar = wrapper.getComponent(AdminListToolbarStub)
+    const toolbar = wrapper.getComponent(PListToolbar)
     expect(toolbar.props('activeFilters')).toBe(0)
-    expect(wrapper.get('[data-test="toolbar-search"]').findComponent(SearchInput).exists()).toBe(true)
-    expect(wrapper.get('[data-test="toolbar-filters"]').findComponent(AccountTableFiltersStub).exists()).toBe(true)
-    expect(wrapper.get('[data-test="toolbar-secondary"]').find('account-bulk-actions-bar-stub').exists()).toBe(false)
+    expect(wrapper.get('.p-search').findComponent(PSearchInput).exists()).toBe(true)
+    expect(wrapper.get('.p-filters').findComponent(AccountTableFiltersStub).exists()).toBe(true)
+    expect(toolbar.find('account-bulk-actions-bar-stub').exists()).toBe(false)
     expect(wrapper.find('account-bulk-actions-bar-stub').exists()).toBe(true)
 
-    await wrapper.getComponent(SearchInput).get('input').setValue('prod api')
+    await wrapper.getComponent(PSearchInput).get('input').setValue('prod api')
     expect(toolbar.props('activeFilters')).toBe(0)
     await wrapper.get('[data-test="apply-account-filters"]').trigger('click')
     expect(toolbar.props('activeFilters')).toBe(5)

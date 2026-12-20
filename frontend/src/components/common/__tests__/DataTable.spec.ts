@@ -344,7 +344,7 @@ describe('DataTable', () => {
       }
     })
 
-    expect(wrapper.get('.key-card-header').text()).toContain('Work keyStatus: active')
+    expect(wrapper.get('.key-card header').text()).toContain('Work keyStatus: active')
     expect(wrapper.get('[data-field="usage"]').text()).toBe('Usage for 42')
     expect(wrapper.get('[data-field="created_at"]').text()).toContain('2026-09-17')
     expect(wrapper.get('[data-field="created_at"]').isVisible()).toBe(false)

@@ -19,7 +19,7 @@ const stylesheet = postcss.parse(result.code)
 function mobileRule(target: string): Rule {
   const rules: Rule[] = []
   stylesheet.walkRules(rule => {
-    if (rule.selector === `.accounts-admin-page[data-v-accounts-test] ${target}`) rules.push(rule)
+    if (rule.selector === `.accounts-admin-page[data-v-accounts-test] ${target}` && (rule.parent as AtRule).params === '(max-width: 1023px)') rules.push(rule)
   })
   expect(rules, `Missing account-scoped rule for ${target}`).toHaveLength(1)
   const rule = rules[0]
@@ -42,16 +42,16 @@ describe('AccountsView compiled mobile styles', () => {
       if (rule.selector === '.admin-console-theme') globalRules.push(rule.selector)
     })
     expect(globalRules).toEqual([])
-    expect(declarations(mobileRule('.admin-record')).background).toBe('var(--workspace-solid)')
+    expect(declarations(mobileRule('.admin-record')).background).toBe('var(--p-color-surface)')
   })
 
-  it('uses an opaque toolbar card throughout the mobile card breakpoint', () => {
-    expect(declarations(mobileRule('.admin-list-toolbar'))).toMatchObject({
-      padding: '0.75rem',
-      border: '1px solid var(--workspace-rule)',
-      background: 'var(--workspace-solid)'
+  it('lets the public toolbar wrap its controls without another enclosing card', () => {
+    expect(declarations(mobileRule('.accounts-toolbar .p-controls'))).toMatchObject({
+      display: 'grid',
+      'grid-template-columns': 'minmax(0, 1fr) var(--p-size-touch-target)',
+      gap: 'var(--p-space-8)'
     })
-    expect(declarations(mobileRule('.admin-list-actions'))).toMatchObject({ flex: '1 1 100%' })
+    expect(declarations(mobileRule('.accounts-toolbar .p-search'))).toMatchObject({ flex: '1 1 100%', 'max-width': 'none' })
   })
 
   it('aligns detail components at the right edge while retaining the label column', () => {

@@ -1,56 +1,38 @@
 <template>
-  <article class="key-card" :class="{ 'is-selected': selected }" :style="{ '--key-accent': accentColor }">
-    <header class="key-card-header">
+  <PRecordCard class="key-card" :class="{ 'is-selected': selected }">
+    <template #identity>
       <div class="key-card-name" :title="row.name"><Cell field="name" /></div>
-      <div v-if="visible('status')" class="key-card-status"><Cell field="status" /></div>
+    </template>
+    <template #status>
+      <Cell v-if="visible('status')" field="status" />
       <label v-if="selectable" class="key-card-select" @click.stop>
-        <input
-          type="checkbox"
-          class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-800"
-          :checked="selected"
-          :aria-label="selectionLabel"
-          data-test="select-row"
-          @change="emit('select', ($event.target as HTMLInputElement).checked)"
-        />
+        <input type="checkbox" :checked="selected" :aria-label="selectionLabel" data-test="select-row"
+          @change="emit('select', ($event.target as HTMLInputElement).checked)" />
       </label>
-    </header>
-
-    <div v-if="visible('key')" class="key-card-secret" data-field="key">
-      <Cell field="key" />
-    </div>
-    <div v-if="visible('group')" class="key-card-group" data-field="group">
-      <Cell field="group" />
-    </div>
-
-    <div v-if="visible('usage')" class="key-card-usage" data-field="usage">
-      <Cell field="usage" />
-    </div>
-
-    <dl v-if="details.length" v-show="detailsOpen" :id="detailsId" class="key-card-details">
-      <div v-for="column in details" :key="column.key" :data-field="column.key">
-        <dt>{{ column.label }}</dt>
-        <dd><Cell :field="column.key" /></dd>
+    </template>
+    <template #summary>
+      <div v-if="visible('key')" class="key-card-secret" data-field="key"><Cell field="key" /></div>
+      <div v-if="visible('group')" class="key-card-group" data-field="group"><Cell field="group" /></div>
+      <div v-if="visible('usage')" class="key-card-usage" data-field="usage"><Cell field="usage" /></div>
+      <dl v-if="details.length" v-show="detailsOpen" :id="detailsId" class="key-card-details">
+        <div v-if="row.name.length > 24"><dt>{{ t('common.name') }}</dt><dd>{{ row.name }}</dd></div>
+        <div v-for="column in details" :key="column.key" :data-field="column.key">
+          <dt>{{ column.label }}</dt>
+          <dd><Cell :field="column.key" /></dd>
+        </div>
+      </dl>
+    </template>
+    <template v-if="visible('actions') || details.length" #actions>
+      <div class="key-card-actions">
+        <div v-if="visible('actions')" class="key-card-primary-actions" data-field="actions">
+          <Cell field="actions" />
+        </div>
+        <PIconButton v-if="details.length" icon="chevronDown" class="key-card-details-toggle"
+          :aria-expanded="detailsOpen" :aria-controls="detailsId" :label="detailsToggleLabel"
+          @click="detailsOpen = !detailsOpen" />
       </div>
-    </dl>
-
-    <div v-if="visible('actions') || details.length" class="key-card-actions">
-      <div v-if="visible('actions')" class="key-card-primary-actions" data-field="actions">
-        <Cell field="actions" />
-      </div>
-      <button
-        v-if="details.length"
-        type="button"
-        class="key-card-details-toggle"
-        :aria-expanded="detailsOpen"
-        :aria-controls="detailsId"
-        :aria-label="detailsToggleLabel"
-        :title="detailsToggleLabel"
-        @click="detailsOpen = !detailsOpen"
-      >
-        <Icon name="chevronDown" size="sm" :stroke-width="1.75" aria-hidden="true" />
-      </button>
-    </div>
-  </article>
+    </template>
+  </PRecordCard>
 </template>
 
 <script setup lang="ts">
@@ -59,8 +41,7 @@ import { useI18n } from 'vue-i18n'
 import { useMediaQuery } from '@vueuse/core'
 import type { ApiKey } from '@/types'
 import type { Column } from '@/components/common/types'
-import Icon from '@/components/icons/Icon.vue'
-import { platformAccentColor } from '@/utils/platformColors'
+import { PIconButton, PRecordCard } from '@/components/passion'
 
 const props = defineProps<{
   row: ApiKey
@@ -77,11 +58,6 @@ const detailsOpen = ref(false)
 const useMobileActions = useMediaQuery('(max-width: 767px)')
 const detailsToggleLabel = computed(() => detailsOpen.value ? t('common.collapse') : t('common.details'))
 const detailsId = computed(() => `key-details-${props.row.id}`)
-const accentColor = computed(() => {
-  if (props.row.group?.platform) return platformAccentColor(props.row.group.platform)
-  if (props.row.custom_group) return platformAccentColor('composite')
-  return '#94A3B8'
-})
 const primaryFields = new Set(['name', 'status', 'key', 'group', 'usage', 'actions'])
 const visible = (field: string) => props.columns.some(column => column.key === field)
 const details = computed(() => props.columns.filter(column => !primaryFields.has(column.key)))
@@ -98,126 +74,37 @@ const Cell = ({ field }: { field: string }) => {
 
 <style scoped>
 .key-card {
-  --card-rule: rgb(148 163 184 / 12%);
-  --card-muted: #677282;
-  position: relative;
+  height: 100%;
   min-width: 0;
-  padding: 1rem 1rem 0.375rem;
-  border: 1px solid rgb(148 163 184 / 24%);
-  border-radius: 8px;
-  background-color: rgb(255 255 255 / 96%);
-  background-image: linear-gradient(125deg, rgb(255 255 255 / 82%) 15%, transparent 65%, color-mix(in srgb, var(--key-accent) 5%, transparent));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 2px 4px rgb(15 23 42 / 4%);
-  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
-  animation: key-card-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  padding: var(--p-space-8) var(--p-space-16) var(--p-space-4);
+  gap: 0;
+  background: var(--p-color-surface);
 }
-
-[data-mobile-table-row]:nth-child(2) .key-card { animation-delay: 25ms; }
-[data-mobile-table-row]:nth-child(3) .key-card { animation-delay: 50ms; }
-[data-mobile-table-row]:nth-child(4) .key-card { animation-delay: 75ms; }
-
-.dark .key-card {
-  --card-rule: rgb(255 255 255 / 7%);
-  --card-muted: #a0a9b7;
-  border-color: rgb(255 255 255 / 11%);
-  background-color: #27292e;
-  background-image: linear-gradient(125deg, rgb(255 255 255 / 4%), transparent 65%, color-mix(in srgb, var(--key-accent) 5%, transparent));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 2px 5px rgb(0 0 0 / 12%);
+.key-card.is-selected { border-color: var(--p-color-brand); background: var(--p-color-brand-soft); }
+.key-card :deep(.p-record-summary) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  align-content: start;
 }
-
-.key-card.is-selected {
-  border-color: rgb(var(--brand-rgb) / 0.65);
-  background-color: rgb(var(--brand-rgb) / 0.06);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 95%), 0 0 0 1px rgb(var(--brand-rgb) / 0.06), 0 2px 5px rgb(var(--brand-rgb) / 0.08);
-}
-
-.dark .key-card.is-selected {
-  background-color: #262e3a;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 0 0 1px rgb(var(--brand-rgb) / 0.08), 0 2px 5px rgb(0 0 0 / 14%);
-}
-
-.key-card-header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 1.75rem;
-  margin-bottom: 0;
-}
-
-.key-card-name {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.9375rem;
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.key-card-name :deep(.keys-name > span) {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 600;
-}
-.key-card-name :deep(svg),
-.key-card-header :deep(.badge) { flex-shrink: 0; }
-
-.key-card-status { display: flex; align-items: center; flex-shrink: 0; }
-.key-card-status :deep(.badge) {
-  gap: 0.375rem;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  white-space: nowrap;
-}
-.key-card-status :deep(.badge::before) {
-  content: '';
-  width: 0.3125rem;
-  height: 0.3125rem;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.65;
-}
+.key-card :deep(.p-status) { flex: none; }
 .key-card-select {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 2rem;
-  min-height: 2rem;
-  margin: 0 -0.5rem 0 0;
+  display: grid;
+  place-items: center;
+  width: var(--p-size-touch-target);
+  height: var(--p-size-touch-target);
+  margin-inline-end: calc(-1 * var(--p-space-12));
   cursor: pointer;
 }
-
-.key-card-secret {
-  margin-right: -0.5rem;
-}
-
+.key-card-name { font: var(--p-type-section); overflow-wrap: anywhere; }
+.key-card-name :deep(.keys-name > span) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .key-card-secret :deep(.keys-key-value) { justify-content: space-between; }
-.key-card-secret :deep(code) {
-  min-width: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--card-muted);
-  font-size: 0.8125rem;
-  overflow-wrap: anywhere;
+.key-card-secret :deep(.p-icon-button) {
+  min-width: var(--p-size-touch-target);
+  min-height: var(--p-size-touch-target);
+  margin-inline-end: calc(-1 * var(--p-space-12));
 }
-.key-card-secret :deep(button) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 2.75rem;
-  height: 2.75rem;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  box-shadow: none;
-}
-
-.key-card-group { margin-top: 0; }
 .key-card-group :deep(.keys-group-selector) {
   width: 100%;
   margin: 0;
@@ -242,7 +129,7 @@ const Cell = ({ field }: { field: string }) => {
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--card-muted);
+  color: var(--p-color-text-secondary);
   font-size: 0.75rem;
   font-weight: 500;
 }
@@ -255,9 +142,8 @@ const Cell = ({ field }: { field: string }) => {
 .key-card-group :deep([data-test="group-badge-name"]) {
   white-space: normal;
   overflow-wrap: anywhere;
-  color: #202731;
+  color: var(--p-color-text);
 }
-.dark .key-card-group :deep([data-test="group-badge-name"]) { color: #e8ecf2; }
 
 .key-card-usage {
   container: key-usage / inline-size;
@@ -306,7 +192,8 @@ const Cell = ({ field }: { field: string }) => {
   margin-top: 0.75rem;
   font-size: 0.75rem;
   line-height: 1.25rem;
-  color: var(--card-muted);
+  color: var(--p-color-text-secondary);
+  padding-bottom: var(--p-space-12);
 }
 .key-card-details > div {
   display: flex;
@@ -332,72 +219,16 @@ const Cell = ({ field }: { field: string }) => {
 
 .key-card-actions {
   display: flex;
-  align-items: stretch;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0.25rem 0 0;
-  border-top: 1px solid var(--card-rule);
+  width: 100%;
+  gap: var(--p-space-4);
+  border-top: 1px solid var(--p-color-border-subtle);
+  padding-top: var(--p-space-4);
+  color: var(--p-color-text-secondary);
 }
 .key-card-primary-actions { flex: 1; min-width: 0; }
-.key-card-details-toggle {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 2.75rem;
-  width: 2.75rem;
-  margin-left: auto;
-  color: var(--card-muted);
-}
-.key-card-details-toggle svg { transition: transform 180ms ease; }
-.key-card-details-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.key-card-actions :deep(.keys-row-actions) {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.25rem;
-}
-.key-card-actions :deep(button) {
-  flex-direction: row;
-  justify-content: center;
-  min-width: 0;
-  min-height: 2.75rem;
-  padding: 0.375rem 0.125rem;
-  gap: 0.25rem;
-  border-radius: 6px;
-  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
-}
-.dark .key-card-actions :deep(button) { color: #b5bdc9; }
-.key-card-actions :deep(button > svg) { flex-shrink: 0; }
-.key-card-actions :deep(button > span) { overflow-wrap: anywhere; font-size: 0.75rem; }
-.key-card-actions :deep(button:active) { transform: scale(0.96); }
-.key-card-secret :deep(button) { transition: background-color 160ms ease, transform 160ms ease; }
-.key-card-secret :deep(button:active) { transform: scale(0.94); }
-
-.key-card :deep(button:focus-visible) {
-  outline: 2px solid rgb(var(--brand-rgb) / 0.7);
-  outline-offset: 2px;
-}
-
-@media (hover: hover) {
-  .key-card-details-toggle:hover { color: rgb(var(--brand-rgb)); }
-  .key-card:hover:not(.is-selected) {
-    border-color: color-mix(in srgb, var(--key-accent) 25%, #d1d5db);
-    box-shadow: inset 0 1px 0 #fff, 0 4px 10px rgb(15 23 42 / 6%);
-  }
-  .dark .key-card:hover:not(.is-selected) {
-    border-color: color-mix(in srgb, var(--key-accent) 25%, #52525b);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 4px 10px rgb(0 0 0 / 16%);
-  }
-}
-
-@keyframes key-card-enter {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .key-card,
-  .key-card-details-toggle svg,
-  .key-card :deep(button) { animation: none; transition: none; }
-  .key-card :deep(button:active) { transform: none; }
+.key-card-actions .key-card-details-toggle { min-width: var(--p-size-touch-target); margin-left: auto; }
+.key-card-details-toggle[aria-expanded="true"] :deep(svg) { transform: rotate(180deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .key-card-details-toggle :deep(svg) { transition: transform var(--p-motion-control) var(--p-motion-easing); }
 }
 </style>

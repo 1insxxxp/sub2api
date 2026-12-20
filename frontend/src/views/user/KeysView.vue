@@ -1,136 +1,53 @@
 <template>
   <AppLayout>
+    <div class="passion-ui keys-surface" v-bind="appearance">
     <TablePageLayout class="keys-workspace">
       <template #filters>
-        <div class="keys-toolbar flex flex-col gap-3" data-test="keys-toolbar">
-          <div class="keys-toolbar-main flex flex-wrap items-center justify-between gap-3">
-            <div class="keys-filter-controls flex flex-1 flex-wrap items-center gap-3">
-              <SearchInput
-                v-model="filterSearch"
-                :placeholder="t('keys.searchPlaceholder')"
-                class="keys-search w-full sm:w-64"
-                @search="onFilterChange"
-              />
-              <div
-                id="keys-filter-panel"
-                class="keys-filter-selects flex flex-wrap items-center gap-2.5"
-                :class="{ 'is-open': showMobileFilters }"
-                role="group"
-                :aria-label="t('common.filter')"
-              >
-                <Select
-                  :model-value="filterGroupId"
-                  class="w-40"
-                  :aria-label="t('keys.group')"
-                  :options="groupFilterOptions"
-                  @update:model-value="onGroupFilterChange"
-                />
-                <Select
-                  :model-value="filterStatus"
-                  class="w-40"
-                  :aria-label="t('common.status')"
-                  :options="statusFilterOptions"
-                  @update:model-value="onStatusFilterChange"
-                />
-                <button
-                  v-if="activeFilterCount"
-                  type="button"
-                  class="keys-clear-filters sm:hidden"
-                  data-test="keys-clear-filters"
-                  @click="clearMobileFilters"
-                >
-                  <Icon name="x" size="xs" />
-                  {{ t('common.clear') }}
-                </button>
-              </div>
-            </div>
-            <div
-              class="keys-toolbar-actions flex w-full items-center gap-2 sm:w-auto sm:justify-end sm:gap-3"
-              data-test="keys-toolbar-actions"
-            >
-              <button
-                @click="loadApiKeys"
-                :disabled="loading"
-                data-test="keys-refresh-entry"
-                class="keys-refresh-entry btn btn-secondary h-11 w-11 p-0 sm:h-auto sm:w-auto sm:px-4 sm:py-2.5"
-                :title="t('common.refresh')"
-                :aria-label="t('common.refresh')"
-              >
-                <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-              </button>
-              <div class="keys-desktop-action relative h-11 w-11 sm:h-auto sm:w-auto" ref="columnDropdownRef">
-                <button
-                  @click="toggleColumnSelector"
-                  class="btn btn-secondary h-11 w-11 p-0 sm:h-auto sm:w-auto sm:px-2 sm:py-2.5 md:px-3"
-                  :title="t('keys.columnSettings')"
-                  :aria-label="t('keys.columnSettings')"
-                >
-                  <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z" />
-                  </svg>
-                  <span class="hidden md:inline">{{ t('keys.columnSettings') }}</span>
-                </button>
-                <div
-                  v-if="showColumnDropdown && !isMobileColumnSelector"
-                  class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
-                >
-                  <button
-                    v-for="col in toggleableColumns"
-                    :key="col.key"
-                    @click="toggleColumn(col.key)"
-                    class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-                  >
-                    <span>{{ col.label }}</span>
-                    <Icon
-                      v-if="isColumnVisible(col.key)"
-                      name="check"
-                      size="sm"
-                      class="text-primary-500"
-                      :stroke-width="2"
-                    />
+        <PListToolbar
+          v-model:filters-open="showFilters"
+          class="keys-toolbar"
+          data-test="keys-toolbar"
+          :filter-label="t('common.filter')"
+          :active-filters="activeFilterCount"
+        >
+          <template #search>
+            <PSearchInput
+              v-model="filterSearch"
+              :label="t('keys.searchPlaceholder')"
+              :placeholder="t('keys.searchShort')"
+              :clear-label="t('common.clear')"
+              @search="onSearch"
+            />
+          </template>
+          <template #actions>
+            <div class="keys-toolbar-actions" data-test="keys-toolbar-actions">
+              <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading"
+                data-test="keys-refresh-entry" @click="loadApiKeys" />
+              <div ref="columnDropdownRef" class="keys-desktop-action relative" @keydown.esc="closeColumnSelector">
+                <PIconButton icon="cog" :label="t('keys.columnSettings')" :aria-expanded="showColumnDropdown"
+                  @click="toggleColumnSelector" />
+                <div v-if="showColumnDropdown && !isMobileColumnSelector" class="keys-columns">
+                  <button v-for="col in toggleableColumns" :key="col.key" type="button"
+                    :aria-pressed="isColumnVisible(col.key)" @click="toggleColumn(col.key)">
+                    {{ col.label }}
+                    <PIcon v-if="isColumnVisible(col.key)" name="check" size="small" />
                   </button>
                 </div>
               </div>
-              <button
-                type="button"
-                class="keys-desktop-action btn btn-secondary keys-mobile-secondary-action h-11 min-w-0 gap-1.5 whitespace-nowrap px-2 text-xs sm:h-auto sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
-                data-test="custom-groups-entry"
-                @click="showCustomGroupsModal = true"
-              >
-                <Icon name="grid" size="sm" class="shrink-0 max-[359px]:hidden" />
+              <PButton class="keys-desktop-action" data-test="custom-groups-entry" @click="showCustomGroupsModal = true">
+                <template #leading><PIcon name="grid" size="small" /></template>
                 {{ t('nav.customGroups') }}
-              </button>
-              <button
-                @click="showCreateModal = true"
-                data-test="keys-create-entry"
-                class="btn btn-primary h-11 min-w-0 gap-1.5 whitespace-nowrap px-2 text-xs sm:h-auto sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm"
-                data-tour="keys-create-btn"
-              >
-                <Icon name="plus" size="sm" class="shrink-0 max-[359px]:hidden" />
+              </PButton>
+              <PButton variant="primary" data-test="keys-create-entry" data-tour="keys-create-btn" @click="showCreateModal = true">
+                <template #leading><PIcon name="plus" size="small" /></template>
                 {{ t('keys.createKey') }}
-              </button>
+              </PButton>
             </div>
             <div class="keys-mobile-utilities">
-              <button
-                type="button"
-                class="keys-filter-toggle"
-                data-test="keys-filter-toggle"
-                :class="{ 'is-active': activeFilterCount > 0 }"
-                :aria-label="t('common.filter')"
-                :title="t('common.filter')"
-                :aria-expanded="showMobileFilters"
-                aria-controls="keys-filter-panel"
-                @click="showMobileFilters = !showMobileFilters"
-              >
-                <Icon name="filter" size="sm" />
-                <span class="keys-utility-label">{{ t('common.filter') }}</span>
-                <span v-if="activeFilterCount" data-test="keys-filter-count" class="keys-filter-count">{{ activeFilterCount }}</span>
-              </button>
               <button
                 v-if="endpointCount"
                 ref="mobileEndpointsTriggerRef"
                 type="button"
-                class="keys-endpoints-toggle"
                 data-test="keys-endpoints-toggle"
                 :aria-label="t('keys.endpoints.routes')"
                 :title="t('keys.endpoints.routes')"
@@ -140,37 +57,27 @@
                 @click="toggleMobileEndpoints"
                 @keydown.down.prevent="openMobileEndpoints"
               >
-                <Icon name="globe" size="sm" />
-                <span class="keys-utility-label">{{ t('keys.endpoints.routesCompact') }}</span>
+                <PIcon name="globe" />
               </button>
-              <button
-                type="button"
-                class="keys-custom-groups-entry"
-                data-test="keys-mobile-custom-groups"
-                aria-haspopup="dialog"
-                @click="showCustomGroupsModal = true"
-              >
-                <Icon name="grid" size="sm" />
+              <PButton variant="ghost" data-test="keys-mobile-custom-groups" aria-haspopup="dialog" @click="showCustomGroupsModal = true">
                 {{ t('nav.customGroups') }}
-              </button>
+              </PButton>
               <label class="keys-toolbar-selection" :title="t('common.selectAll')">
                 <input
                   type="checkbox"
                   data-test="keys-select-all-toolbar"
-                  class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-800"
                   :aria-label="t('common.selectAll')"
                   :checked="allVisibleKeysSelected"
                   :indeterminate="selectedApiKeys.length > 0 && !allVisibleKeysSelected"
                   :disabled="loading || apiKeys.length === 0"
                   @change="handleSelectionChange(($event.target as HTMLInputElement).checked ? apiKeys.map(key => key.id) : [])"
                 />
-                <span class="hidden min-[360px]:inline">{{ t('common.selectAll') }}</span>
+                <span>{{ t('common.selectAll') }}</span>
               </label>
               <button
                 id="keys-more-trigger"
                 ref="mobileToolsTriggerRef"
                 type="button"
-                class="keys-more-toggle"
                 data-test="keys-more-toggle"
                 :aria-label="t('common.more')"
                 :title="t('common.more')"
@@ -181,33 +88,38 @@
                 @keydown.down.prevent="openMobileTools"
                 @keydown.up.prevent="openMobileTools"
               >
-                <Icon name="more" size="md" />
+                <PIcon name="more" />
               </button>
             </div>
-          </div>
-          <EndpointPopover
-            v-if="endpointCount"
-            class="keys-inline-endpoints"
-            :api-base-url="publicSettings?.api_base_url || ''"
-            :custom-endpoints="publicSettings?.custom_endpoints || []"
-          />
-          <div v-if="selectedIds.length" class="hidden flex-wrap items-center gap-3 text-sm md:flex">
-            <span class="text-gray-600 dark:text-gray-300">
-              {{ t('keys.bulkEdit.selectedCount', { count: selectedIds.length }) }}
-            </span>
-            <button
-              class="btn btn-primary btn-sm"
-              :disabled="loading"
-              data-test="bulk-edit-keys"
-              @click="showBulkEditModal = true"
-            >
-              {{ t('keys.bulkEdit.title') }}
-            </button>
-            <button class="btn btn-secondary btn-sm" @click="selectedIds = []">
-              {{ t('keys.bulkEdit.clearSelection') }}
-            </button>
-          </div>
-        </div>
+          </template>
+          <template #filters>
+            <PSelect :model-value="filterGroupId" :label="t('keys.group')" :options="groupFilterOptions"
+              @update:model-value="onGroupFilterChange" />
+            <PSelect :model-value="filterStatus" :label="t('common.status')" :options="statusFilterOptions"
+              @update:model-value="onStatusFilterChange" />
+            <PButton v-if="activeFilterCount" variant="ghost" data-test="keys-clear-filters" @click="clearFilters">
+              {{ t('common.clear') }}
+            </PButton>
+          </template>
+          <template #secondary>
+            <EndpointPopover
+              v-if="endpointCount"
+              class="keys-inline-endpoints"
+              :api-base-url="publicSettings?.api_base_url || ''"
+              :custom-endpoints="publicSettings?.custom_endpoints || []"
+            />
+            <div v-if="selectedIds.length" class="keys-batch keys-desktop-batch">
+              <span>{{ t('keys.bulkEdit.selectedCount', { count: selectedIds.length }) }}</span>
+              <PButton variant="primary" size="compact" :disabled="loading" data-test="bulk-edit-keys" @click="showBulkEditModal = true">
+                {{ t('keys.bulkEdit.title') }}
+              </PButton>
+              <PButton variant="ghost" size="compact" @click="selectedIds = []">{{ t('keys.bulkEdit.clearSelection') }}</PButton>
+            </div>
+            <PInlineAlert v-if="loadFailed && apiKeys.length" tone="danger" :title="t('keys.failedToLoad')">
+              <template #actions><PButton size="compact" @click="loadApiKeys">{{ t('common.retry') }}</PButton></template>
+            </PInlineAlert>
+          </template>
+        </PListToolbar>
       </template>
       <template #table>
         <div class="keys-table" :class="{ 'has-selection': selectedIds.length > 0 }">
@@ -227,26 +139,16 @@
             @sort="handleSort"
           >
           <template #mobile-selection-actions>
-            <div v-if="selectedIds.length" class="keys-mobile-selection-actions">
-              <span class="text-gray-600 dark:text-gray-300" :title="t('keys.bulkEdit.selectedCount', { count: selectedIds.length })">
+            <div v-if="selectedIds.length" class="keys-batch">
+              <span :title="t('keys.bulkEdit.selectedCount', { count: selectedIds.length })">
                 {{ t('keys.bulkEdit.selectedCountCompact', { count: selectedIds.length }) }}
               </span>
-              <button
-                class="btn btn-primary btn-sm"
-                :disabled="loading"
-                data-test="bulk-edit-keys-mobile"
-                @click="showBulkEditModal = true"
-              >
+              <PButton variant="primary" size="compact" :disabled="loading" data-test="bulk-edit-keys-mobile" @click="showBulkEditModal = true">
                 {{ t('keys.bulkEdit.title') }}
-              </button>
-              <button
-                class="btn btn-secondary btn-sm"
-                :title="t('keys.bulkEdit.clearSelection')"
-                :aria-label="t('keys.bulkEdit.clearSelection')"
-                @click="selectedIds = []"
-              >
+              </PButton>
+              <PButton variant="ghost" size="compact" :aria-label="t('keys.bulkEdit.clearSelection')" @click="selectedIds = []">
                 {{ t('common.cancel') }}
-              </button>
+              </PButton>
             </div>
           </template>
           <template #mobile-row="{ row, columns: mobileColumns, cells, selectable, selected, selectionLabel, select }">
@@ -266,33 +168,17 @@
 
           <template #cell-key="{ value, row }">
             <div class="keys-key-value flex items-center gap-2">
-              <code class="code text-xs">
-                {{ maskApiKey(value) }}
-              </code>
-              <button
-                @click="copyToClipboard(value, row.id)"
-                class="rounded-lg p-1 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
-                :class="
-                  copiedKeyId === row.id
-                    ? 'text-green-500'
-                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                "
-                :title="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')"
-              >
-                <Icon
-                  v-if="copiedKeyId === row.id"
-                  name="check"
-                  size="sm"
-                  :stroke-width="2"
-                />
-                <Icon v-else name="clipboard" size="sm" />
-              </button>
+              <code>{{ maskApiKey(value) }}</code>
+              <PIconButton size="compact" :icon="copiedKeyId === row.id ? 'check' : 'clipboard'"
+                :class="{ 'is-copied': copiedKeyId === row.id }"
+                :label="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')"
+                @click="copyToClipboard(value, row.id)" />
             </div>
           </template>
 
           <template #cell-name="{ value, row }">
             <div class="keys-name flex items-center gap-1.5">
-              <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+              <span :title="value">{{ value }}</span>
               <Icon
                 v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
                 name="shield"
@@ -403,26 +289,12 @@
               <div v-if="row.quota > 0" class="keys-quota mt-1.5">
                 <div class="flex items-center gap-1.5">
                   <span class="text-gray-500 dark:text-gray-400">{{ t('keys.quota') }}:</span>
-                  <span :class="[
-                    'font-medium',
-                    row.quota_used >= row.quota ? 'text-red-500' :
-                    row.quota_used >= row.quota * 0.8 ? 'text-yellow-500' :
-                    'text-gray-900 dark:text-white'
-                  ]">
+                  <span :data-tone="quotaTone(row)">
                     ${{ row.quota_used?.toFixed(2) || '0.00' }} / ${{ row.quota?.toFixed(2) }}
                   </span>
                 </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      row.quota_used >= row.quota ? 'bg-red-500' :
-                      row.quota_used >= row.quota * 0.8 ? 'bg-yellow-500' :
-                      'bg-primary-500'
-                    ]"
-                    :style="{ width: Math.min((row.quota_used / row.quota) * 100, 100) + '%' }"
-                  />
-                </div>
+                <PProgress :label="t('keys.quota')" :max="row.quota" :value="Math.min(row.quota_used ?? 0, row.quota)"
+                  :tone="quotaTone(row)" />
               </div>
             </div>
           </template>
@@ -538,15 +410,8 @@
           </template>
 
           <template #cell-status="{ value }">
-            <span :class="[
-              'badge',
-              value === 'active' ? 'badge-success' :
-              value === 'quota_exhausted' ? 'badge-warning' :
-              value === 'expired' ? 'badge-danger' :
-              'badge-gray'
-            ]">
-              {{ t('keys.status.' + value) }}
-            </span>
+            <PStatusBadge :label="t('keys.status.' + value)"
+              :tone="value === 'active' ? 'success' : value === 'quota_exhausted' ? 'warning' : value === 'expired' ? 'danger' : 'neutral'" />
           </template>
 
           <template #cell-last_used_at="{ value }">
@@ -564,80 +429,40 @@
           </template>
 
           <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
+            <span class="keys-created">{{ formatDateTime(value) }}</span>
           </template>
 
           <template #cell-actions="{ row, mobile }">
-            <div class="keys-row-actions flex items-center gap-1">
-              <!-- Use Key Button -->
-              <button
-                v-if="!mobile"
-                @click="openUseKeyModal(row)"
-                :title="t('keys.useKey')"
-                :aria-label="t('keys.useKey')"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
-              >
-                <Icon name="terminal" size="sm" />
-                <span class="text-xs">{{ t('keys.useKey') }}</span>
-              </button>
-              <!-- Import to CC Switch Button -->
-              <button
-                v-if="!mobile && !publicSettings?.hide_ccs_import_button"
-                @click="importToCcswitch(row)"
-                :title="t('keys.importToCcSwitch')"
-                :aria-label="t('keys.importToCcSwitch')"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-              >
-                <Icon name="upload" size="sm" />
-                <span class="text-xs md:hidden">{{ t('common.import') }}</span>
-                <span class="hidden text-xs md:inline">{{ t('keys.importToCcSwitch') }}</span>
-              </button>
-              <!-- Toggle Status Button -->
-              <button
-                @click="toggleKeyStatus(row)"
-                :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
-                :aria-label="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
-                :class="[
-                  'flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors',
-                  row.status === 'active'
-                    ? 'text-gray-500 hover:bg-yellow-50 hover:text-yellow-600 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400'
-                    : 'text-gray-500 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
-                ]"
-              >
-                <Icon v-if="row.status === 'active'" name="ban" size="sm" />
-                <Icon v-else name="checkCircle" size="sm" />
-                <span class="text-xs">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
-              </button>
-              <!-- Edit Button -->
-              <button
-                @click="editKey(row)"
-                :title="t('common.edit')"
-                :aria-label="t('common.edit')"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
-              >
-                <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t('common.edit') }}</span>
-              </button>
-              <!-- Delete Button -->
-              <button
-                @click="confirmDelete(row)"
-                :title="t('common.delete')"
-                :aria-label="t('common.delete')"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              >
-                <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t('common.delete') }}</span>
-              </button>
+            <div class="keys-row-actions">
+              <PIconButton v-if="!mobile" size="compact" icon="terminal" :label="t('keys.useKey')" @click="openUseKeyModal(row)" />
+              <PIconButton v-if="!mobile && !publicSettings?.hide_ccs_import_button" size="compact" icon="upload"
+                :label="t('keys.importToCcSwitch')" @click="importToCcswitch(row)" />
+              <PButton variant="ghost" size="compact" :title="row.status === 'active' ? t('keys.disable') : t('keys.enable')"
+                :aria-label="row.status === 'active' ? t('keys.disable') : t('keys.enable')" @click="toggleKeyStatus(row)">
+                <PIcon :name="row.status === 'active' ? 'ban' : 'checkCircle'" size="small" />
+                <span>{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
+              </PButton>
+              <PButton variant="ghost" size="compact" :title="t('common.edit')" :aria-label="t('common.edit')" @click="editKey(row)">
+                <PIcon name="edit" size="small" /><span>{{ t('common.edit') }}</span>
+              </PButton>
+              <PButton variant="ghost" size="compact" class="keys-delete" :title="t('common.delete')" :aria-label="t('common.delete')" @click="confirmDelete(row)">
+                <PIcon name="trash" size="small" /><span>{{ t('common.delete') }}</span>
+              </PButton>
             </div>
           </template>
-
           <template #empty>
-            <EmptyState
-              :title="t('keys.noKeysYet')"
-              :description="t('keys.createFirstKey')"
-              :action-text="t('keys.createKey')"
-              @action="showCreateModal = true"
-            />
+            <PErrorState v-if="loadFailed" :title="t('keys.failedToLoad')" :message="t('common.tryAgain')"
+              retryable :retry-label="t('common.retry')" @retry="loadApiKeys" />
+            <PEmptyState v-else-if="filterSearch || activeFilterCount" illustration="search" :title="t('keys.noMatches')">
+              <template #action>
+                <PButton @click="resetQuery">{{ t('keys.resetQuery') }}</PButton>
+              </template>
+            </PEmptyState>
+            <PEmptyState v-else illustration="empty" :title="t('keys.noKeysYet')" :description="t('keys.createFirstKey')">
+              <template #action>
+                <PButton variant="primary" @click="showCreateModal = true">{{ t('keys.createKey') }}</PButton>
+              </template>
+            </PEmptyState>
           </template>
           </DataTable>
         </div>
@@ -655,6 +480,7 @@
         />
       </template>
     </TablePageLayout>
+    </div>
 
     <Teleport to="body">
       <Transition name="keys-menu">
@@ -662,7 +488,8 @@
           v-if="showMobileEndpoints"
           id="keys-endpoint-popover"
           ref="mobileEndpointsPanelRef"
-          class="keys-mobile-tools keys-mobile-endpoints"
+          v-bind="appearance"
+          class="passion-ui keys-mobile-tools keys-mobile-endpoints"
           :style="mobileEndpointsPosition"
           data-test="keys-endpoint-popover"
           role="dialog"
@@ -684,7 +511,8 @@
           v-if="showMobileTools"
           id="keys-tools-menu"
           ref="mobileToolsMenuRef"
-          class="keys-mobile-tools"
+          v-bind="appearance"
+          class="passion-ui keys-mobile-tools"
           :style="mobileToolsPosition"
           data-test="keys-tools-menu"
           role="menu"
@@ -723,7 +551,7 @@
       appearance="neutral"
       @close="closeModals"
     >
-      <form id="key-form" @submit.prevent="handleSubmit" class="keys-key-form space-y-4">
+      <form id="key-form" v-bind="appearance" @submit.prevent="handleSubmit" class="passion-ui keys-key-form space-y-4">
         <div>
           <label class="input-label">{{ t('keys.nameLabel') }}</label>
           <input
@@ -857,27 +685,7 @@
 
         <!-- Custom Key Section (only for create) -->
         <div v-if="!showEditModal" class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.customKeyLabel') }}</label>
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="formData.use_custom_key"
-              :aria-label="t('keys.customKeyLabel')"
-              @click="formData.use_custom_key = !formData.use_custom_key"
-              :class="[
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                formData.use_custom_key ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  formData.use_custom_key ? 'translate-x-4' : 'translate-x-0'
-                ]"
-              />
-            </button>
-          </div>
+          <PSwitch v-model="formData.use_custom_key" :label="t('keys.customKeyLabel')" />
           <div v-if="formData.use_custom_key">
             <input
               v-model="formData.custom_key"
@@ -902,28 +710,7 @@
 
         <!-- IP Restriction Section -->
         <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.ipRestriction') }}</label>
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="formData.enable_ip_restriction"
-              :aria-label="t('keys.ipRestriction')"
-              @click="formData.enable_ip_restriction = !formData.enable_ip_restriction"
-              :class="[
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                formData.enable_ip_restriction ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  formData.enable_ip_restriction ? 'translate-x-4' : 'translate-x-0'
-                ]"
-              />
-            </button>
-          </div>
-
+          <PSwitch v-model="formData.enable_ip_restriction" :label="t('keys.ipRestriction')" />
           <div v-if="formData.enable_ip_restriction" class="space-y-4 pt-2">
             <div>
               <label class="input-label">{{ t('keys.ipWhitelist') }}</label>
@@ -1017,28 +804,7 @@
 
         <!-- Rate Limit Section -->
         <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.rateLimitSection') }}</label>
-            <button
-              type="button"
-              @click="formData.enable_rate_limit = !formData.enable_rate_limit"
-              role="switch"
-              :aria-checked="formData.enable_rate_limit"
-              :aria-label="t('keys.rateLimitSection')"
-              :class="[
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                formData.enable_rate_limit ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  formData.enable_rate_limit ? 'translate-x-4' : 'translate-x-0'
-                ]"
-              />
-            </button>
-          </div>
-
+          <PSwitch v-model="formData.enable_rate_limit" :label="t('keys.rateLimitSection')" />
           <div v-if="formData.enable_rate_limit" class="space-y-4 pt-2">
             <p class="input-hint -mt-2">{{ t('keys.rateLimitHint') }}</p>
             <!-- 5-Hour Limit -->
@@ -1194,28 +960,7 @@
 
         <!-- Expiration Section -->
         <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.expiration') }}</label>
-            <button
-              type="button"
-              @click="formData.enable_expiration = !formData.enable_expiration"
-              role="switch"
-              :aria-checked="formData.enable_expiration"
-              :aria-label="t('keys.expiration')"
-              :class="[
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                formData.enable_expiration ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  formData.enable_expiration ? 'translate-x-4' : 'translate-x-0'
-                ]"
-              />
-            </button>
-          </div>
-
+          <PSwitch v-model="formData.enable_expiration" :label="t('keys.expiration')" />
           <div v-if="formData.enable_expiration" class="space-y-4 pt-2">
             <!-- Quick select buttons (for both create and edit mode) -->
             <div class="flex flex-wrap gap-2">
@@ -1269,45 +1014,11 @@
         </div>
       </form>
       <template #footer>
-        <div class="flex justify-end gap-3">
-          <button @click="closeModals" type="button" class="btn btn-secondary">
-            {{ t('common.cancel') }}
-          </button>
-          <button
-            form="key-form"
-            type="submit"
-            :disabled="submitting"
-            class="btn btn-primary"
-            data-tour="key-form-submit"
-          >
-            <svg
-              v-if="submitting"
-              class="-ml-1 mr-2 h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
-            {{
-              submitting
-                ? t('keys.saving')
-                : showEditModal
-                  ? t('common.update')
-                  : t('common.create')
-            }}
-          </button>
+        <div class="passion-ui keys-form-actions" v-bind="appearance">
+          <PButton @click="closeModals">{{ t('common.cancel') }}</PButton>
+          <PButton form="key-form" type="submit" variant="primary" :loading="submitting" data-tour="key-form-submit">
+            {{ showEditModal ? t('common.update') : t('common.create') }}
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -1422,7 +1133,9 @@
         aria-modal="true"
         :aria-label="t('keys.columnSettings')"
         data-test="column-selector-sheet"
-        class="animate-in fade-in slide-in-from-bottom-2 fixed inset-x-2 bottom-2 z-[100000020] max-h-[calc(100dvh-16px)] overflow-hidden rounded-2xl border border-white/70 bg-white/95 shadow-2xl shadow-slate-950/20 backdrop-blur-xl duration-200 dark:border-white/10 dark:bg-dark-800/95"
+        v-bind="appearance"
+        class="passion-ui keys-sheet fixed inset-x-2 bottom-2 z-[100000020] max-h-[calc(100dvh-16px)] overflow-auto"
+        @keydown.esc="closeColumnSelector"
       >
         <header class="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-dark-700">
           <div>
@@ -1447,13 +1160,13 @@
             v-for="col in toggleableColumns"
             :key="col.key"
             type="button"
-            class="flex min-h-12 w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-primary-50/70 dark:text-dark-200 dark:hover:bg-primary-500/10"
+            :aria-pressed="isColumnVisible(col.key)"
+            class="keys-sheet-item"
             @click="toggleColumn(col.key)"
           >
             <span class="min-w-0 pr-4">{{ col.label }}</span>
             <span
-              class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-colors"
-              :class="isColumnVisible(col.key) ? 'bg-primary-500 text-white shadow-sm shadow-primary-500/25' : 'bg-slate-100 text-transparent dark:bg-dark-700'"
+              v-if="isColumnVisible(col.key)"
             >
               <Icon name="check" size="xs" :stroke-width="2.5" />
             </span>
@@ -1473,14 +1186,16 @@
         v-if="groupSelectorKeyId !== null && dropdownPosition"
         ref="dropdownRef"
         role="dialog"
+        :aria-label="t('keys.selectGroup')"
+        v-bind="appearance"
+        @keydown.esc="closeGroupSelector"
         :aria-modal="isMobileGroupSelector ? 'true' : undefined"
         :class="[
-          'keys-group-dropdown animate-in fade-in fixed z-[100000020] flex flex-col overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 dark:bg-dark-800 dark:ring-white/10',
+          'passion-ui keys-sheet keys-group-dropdown fixed z-[100000020] flex flex-col overflow-hidden',
           isMobileGroupSelector
             ? 'inset-x-2 bottom-2 max-h-[calc(100dvh-16px)] w-auto slide-in-from-bottom-2'
             : 'w-[480px] slide-in-from-top-2'
         ]"
-        style="pointer-events: auto !important;"
         :style="isMobileGroupSelector ? undefined : {
           top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
           bottom: dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
@@ -1581,9 +1296,12 @@ import KeyMobileCard from '@/components/keys/KeyMobileCard.vue'
 	import Pagination from '@/components/common/Pagination.vue'
 	import BaseDialog from '@/components/common/BaseDialog.vue'
 	import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-	import EmptyState from '@/components/common/EmptyState.vue'
+import {
+  PButton, PEmptyState, PErrorState, PIcon, PIconButton, PInlineAlert, PListToolbar,
+  PProgress, PSearchInput, PSelect, PStatusBadge, PSwitch
+} from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 	import Select from '@/components/common/Select.vue'
-	import SearchInput from '@/components/common/SearchInput.vue'
 	import Icon from '@/components/icons/Icon.vue'
 	import UseKeyModal from '@/components/keys/UseKeyModal.vue'
 	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
@@ -1631,6 +1349,8 @@ interface GroupOption {
 }
 
 const appStore = useAppStore()
+const appearance = usePassionAppearance()
+const quotaTone = (key: ApiKey) => key.quota_used >= key.quota ? 'danger' : key.quota_used >= key.quota * 0.8 ? 'warning' : 'brand'
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
@@ -1748,6 +1468,7 @@ const handleBulkUpdated = (succeededIds: number[]) => {
 const groups = ref<Group[]>([])
 const customGroups = ref<UserCustomGroup[]>([])
 const loading = ref(false)
+const loadFailed = ref(false)
 const submitting = ref(false)
 const now = ref(new Date())
 let resetTimer: ReturnType<typeof setInterval> | null = null
@@ -1770,7 +1491,7 @@ const sortState = ref({
 const filterSearch = ref('')
 const filterStatus = ref('')
 const filterGroupId = ref<string | number>('')
-const showMobileFilters = ref(false)
+const showFilters = ref(false)
 const showMobileEndpoints = ref(false)
 const mobileEndpointsTriggerRef = ref<HTMLButtonElement | null>(null)
 const mobileEndpointsPanelRef = ref<HTMLElement | null>(null)
@@ -1878,10 +1599,15 @@ const toggleMobileTools = () => {
   else void openMobileTools()
 }
 
-const clearMobileFilters = () => {
+const clearFilters = () => {
   filterGroupId.value = ''
   filterStatus.value = ''
   onFilterChange()
+}
+
+const resetQuery = () => {
+  filterSearch.value = ''
+  clearFilters()
 }
 
 const runMobileTool = async (action: () => void) => {
@@ -2015,6 +1741,13 @@ const statusFilterOptions = computed(() => [
   { value: 'expired', label: t('keys.status.expired') }
 ])
 
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+const onSearch = ({ reason }: { reason: 'input' | 'enter' | 'clear' }) => {
+  clearTimeout(searchTimer)
+  if (reason === 'input') searchTimer = setTimeout(onFilterChange, 300)
+  else onFilterChange()
+}
+
 const onFilterChange = () => {
   selectedIds.value = []
   pagination.value.page = 1
@@ -2134,6 +1867,8 @@ const isAbortError = (error: unknown) => {
 }
 
 const loadApiKeys = async () => {
+  clearTimeout(searchTimer)
+  loadFailed.value = false
   abortController?.abort()
   const controller = new AbortController()
   abortController = controller
@@ -2171,10 +1906,10 @@ const loadApiKeys = async () => {
       void loadUsageStats(response.items.map((k) => k.id), signal)
     }
   } catch (error) {
-    if (isAbortError(error)) {
+    if (signal.aborted || isAbortError(error)) {
       return
     }
-    appStore.showError(t('keys.failedToLoad'))
+    loadFailed.value = true
   } finally {
     if (abortController === controller) {
       loading.value = false
@@ -2694,6 +2429,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clearTimeout(searchTimer)
+  abortController?.abort()
   document.removeEventListener('click', handleDocumentClick)
   window.removeEventListener('resize', closeGroupSelector)
   window.removeEventListener('resize', closeColumnSelector)
@@ -2715,36 +2452,16 @@ onUnmounted(() => {
 }
 .keys-group-provider-filter {
   flex: none;
-  min-height: 2.75rem;
-  padding: 0.375rem 0.625rem;
-  border: 1px solid transparent;
-  border-radius: 0.375rem;
-  color: #64748b;
-  font-size: 0.75rem;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  min-height: var(--p-size-touch-target);
+  padding-inline: var(--p-space-12);
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-label);
 }
-.keys-group-provider-filter:hover { background: rgb(148 163 184 / 8%); }
+.keys-group-provider-filter:hover { background: var(--p-color-hover); }
 .keys-group-provider-filter[aria-pressed='true'] {
-  border-color: rgb(var(--brand-rgb) / 18%);
-  background: rgb(var(--brand-rgb) / 7%);
-  color: rgb(var(--brand-rgb));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%);
-}
-.keys-group-provider-filter:focus-visible {
-  outline: 2px solid rgb(var(--brand-rgb) / 55%);
-  outline-offset: -2px;
-}
-.dark .keys-group-provider-filter { color: #94a3b8; }
-.dark .keys-group-provider-filter[aria-pressed='true'] {
-  border-color: rgb(var(--brand-rgb) / 30%);
-  background: rgb(var(--brand-rgb) / 14%);
-  color: #93c5fd;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
-}
-@media (prefers-reduced-motion: reduce) {
-  .keys-group-provider-filter { transition: none; }
+  background: var(--p-color-brand-soft);
+  color: var(--p-color-brand);
 }
 .keys-groups-content {
   display: flex;
@@ -2755,182 +2472,110 @@ onUnmounted(() => {
 .keys-provider-option {
   min-height: 2.75rem;
   padding-right: 1.625rem;
-  background: var(--dialog-control);
-  box-shadow: inset 0 1px 0 var(--dialog-highlight);
+  background: var(--p-color-surface);
 }
 .keys-provider-icons > span + span { margin-left: -0.5rem; }
 .keys-provider-label { min-width: 0; overflow-wrap: anywhere; }
 .keys-provider-options input:checked + .keys-provider-option {
-  background: rgb(var(--brand-rgb) / 5%);
-  box-shadow: inset 0 1px 0 var(--dialog-highlight);
+  background: var(--p-color-brand-soft);
+  border-color: var(--p-color-brand);
 }
+.keys-key-form.passion-ui { background: transparent; }
 .keys-key-form > .space-y-3 { margin-top: 0.75rem; }
-.keys-key-form > .space-y-3 > .flex:first-child { min-height: 2rem; }
-.keys-key-form [role="switch"] { position: relative; }
-.keys-key-form [role="switch"]::before { content: ''; position: absolute; inset: -0.625rem -0.25rem; }
-.keys-key-form [role="switch"]:focus-visible { outline: 2px solid rgb(var(--brand-rgb) / 50%); outline-offset: 3px; }
-.keys-workspace {
-  --keys-rule: rgb(148 163 184 / 24%);
-  --keys-control: rgb(255 255 255 / 92%);
-  gap: 1rem;
+.keys-key-form .p-switch {
+  width: 100%;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  font: var(--p-type-label);
+}
+.keys-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--p-space-8);
+  background: transparent;
 }
 
-.keys-workspace :deep(.admin-toolbar-surface) {
+.passion-ui.keys-surface {
+  max-width: none;
+  margin: calc(-1 * var(--app-content-padding-y)) calc(-1 * var(--app-content-padding-x));
+  padding: var(--app-content-padding-y) var(--app-content-padding-x);
+  min-height: calc(100dvh - 64px);
+  background: var(--p-color-canvas);
+}
+.keys-surface .keys-workspace {
+  gap: var(--p-space-12);
+  max-width: var(--p-layout-content-max);
+  margin: auto;
+  background: transparent;
+}
+.keys-workspace :deep(.admin-toolbar-surface),
+.keys-workspace :deep(.admin-pagination-surface) {
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
-
-.keys-toolbar { gap: 1rem; }
-.keys-workspace :deep(.admin-pagination-surface) {
-  padding: 0.25rem 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
+.keys-toolbar { gap: var(--p-space-12); }
+.keys-toolbar :deep(.p-search) { min-width: 0; }
+.keys-toolbar :deep(input:placeholder-shown ~ .p-query-clear) { display: none; }
+.keys-toolbar :deep(.p-filters) {
+  grid-template-columns: repeat(2, minmax(0, 15rem)) auto;
+  justify-content: start;
+  gap: var(--p-space-8);
 }
-.keys-toolbar-main { gap: 0.625rem; }
-.keys-filter-controls { gap: 0.625rem; }
+.keys-toolbar :deep(.p-select) { min-width: 0; }
+.keys-toolbar :deep(.p-controls > .p-button .p-button-content > span) {
+  background: var(--p-color-brand-soft);
+  color: var(--p-color-brand);
+  border-radius: var(--p-radius-small);
+  padding-inline: var(--p-space-4);
+}
+.keys-toolbar-actions, .keys-batch, .keys-row-actions {
+  display: flex;
+  gap: var(--p-space-8);
+  align-items: center;
+}
 .keys-mobile-utilities { display: none; }
-
-.keys-mobile-tools {
-  position: fixed;
-  z-index: 50;
-  width: 11.5rem;
-  max-width: calc(100vw - 1rem);
-  padding: 0.375rem;
-  border: 1px solid rgb(100 116 139 / 16%);
-  border-radius: 8px;
-  background: rgb(255 255 255 / 94%);
-  box-shadow: 0 12px 32px rgb(15 23 42 / 10%), 0 2px 6px rgb(15 23 42 / 4%), inset 0 1px 0 rgb(255 255 255 / 90%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  transform-origin: top right;
-}
-.dark .keys-mobile-tools {
-  border-color: rgb(255 255 255 / 12%);
-  background: rgb(28 31 36 / 96%);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 24%), inset 0 1px 0 rgb(255 255 255 / 4%);
-}
-.keys-mobile-endpoints {
-  width: 22rem;
-  padding: 0.25rem;
-  overflow-y: auto;
+.keys-columns, .keys-mobile-tools, .keys-sheet {
+  background: var(--p-color-surface-raised);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  box-shadow: var(--p-color-shadow-popover);
   overscroll-behavior: contain;
-  transform-origin: top left;
 }
-.keys-mobile-tools > button {
+.keys-columns, .keys-mobile-tools {
+  width: 12rem;
+  max-width: calc(100vw - 1rem);
+  padding: var(--p-space-4);
+  overflow-y: auto;
+  z-index: var(--p-layer-popover);
+}
+.keys-columns {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--p-layout-popover-gap));
+  max-height: min(55dvh, 24rem);
+}
+.keys-mobile-tools { position: fixed; }
+.keys-mobile-endpoints { width: 22rem; }
+.keys-columns > button, .keys-mobile-tools > button, .keys-sheet .keys-sheet-item {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: var(--p-space-8);
   width: 100%;
-  min-height: 2.75rem;
-  padding: 0.625rem;
-  border-radius: 6px;
-  color: #374151;
-  text-align: left;
-  font-size: 0.875rem;
-  transition: background-color 140ms ease;
+  min-height: max(var(--p-target), var(--p-size-control-default));
+  padding-inline: var(--p-space-12);
+  border-radius: var(--p-radius-control);
+  font: var(--p-type-label);
 }
-.keys-mobile-tools > button > svg { flex-shrink: 0; color: #7b8492; }
-.keys-mobile-tools > button:hover { background: rgb(148 163 184 / 10%); }
-.keys-mobile-tools > button:active { background: rgb(148 163 184 / 16%); }
-.dark .keys-mobile-tools > button { color: #e2e8f0; }
-.keys-mobile-tools > button:focus-visible {
-  outline: 2px solid rgb(var(--brand-rgb) / 0.5);
-  outline-offset: -2px;
-  background: rgb(148 163 184 / 10%);
-}
-.keys-menu-enter-active { transition: opacity 160ms ease-out, transform 160ms ease-out; }
-.keys-menu-leave-active { transition: opacity 110ms ease-in, transform 110ms ease-in; pointer-events: none; }
-.keys-menu-enter-from,
-.keys-menu-leave-to { opacity: 0; transform: translateY(-4px) scale(0.98); }
-@media (prefers-reduced-motion: reduce) {
-  .keys-menu-enter-active,
-  .keys-menu-leave-active { transition: none; }
-  .keys-menu-enter-from,
-  .keys-menu-leave-to { transform: none; }
-}
-
-.keys-filter-controls :deep(.input),
-.keys-filter-controls :deep(.select-trigger),
-.keys-toolbar-actions .btn {
-  min-height: 2.75rem;
-  border: 1px solid var(--keys-rule);
-  border-radius: 8px;
-  background: linear-gradient(135deg, rgb(255 255 255 / 70%), transparent), var(--keys-control);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 2px 4px rgb(15 23 42 / 3%);
-  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
-}
-
-.keys-filter-controls :deep(.input:focus),
-.keys-filter-controls :deep(.select-trigger-open) {
-  border-color: rgb(var(--brand-rgb) / 0.5);
-  box-shadow: inset 0 1px 0 #fff, 0 0 0 3px rgb(var(--brand-rgb) / 0.08);
-}
-
-.keys-toolbar-actions .keys-mobile-secondary-action {
-  color: #334155;
-  background-color: rgb(248 250 252 / 95%);
-}
-
-.keys-custom-group-icon {
-  --group-node-primary: #2563eb;
-  --group-node-secondary: #0891b2;
-  color: #38bdf8;
-}
-
-.keys-custom-group-icon :deep(circle) {
-  fill: var(--group-node-secondary);
-  stroke: none;
-}
-
-.keys-custom-group-icon :deep(circle:first-of-type) {
-  fill: var(--group-node-primary);
-}
-
-.dark .keys-custom-group-icon {
-  --group-node-primary: #60a5fa;
-  --group-node-secondary: #22d3ee;
-}
-
-.keys-toolbar-actions .btn-primary {
-  border-color: rgb(var(--brand-rgb) / 0.3);
-  color: #fff;
-  background: linear-gradient(135deg, rgb(255 255 255 / 14%), transparent), rgb(var(--brand-rgb));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 2px 5px rgb(var(--brand-rgb) / 0.16);
-}
-
-.keys-toolbar-actions .btn:focus-visible {
-  outline: 2px solid rgb(var(--brand-rgb) / 0.5);
-  outline-offset: 2px;
-}
-
-.dark .keys-workspace {
-  --keys-rule: rgb(255 255 255 / 12%);
-  --keys-control: #27292e;
-}
-
-.dark .keys-filter-controls :deep(.input),
-.dark .keys-filter-controls :deep(.select-trigger),
-.dark .keys-toolbar-actions .btn-secondary {
-  background: linear-gradient(135deg, rgb(255 255 255 / 4%), transparent), var(--keys-control);
-  color: #e2e8f0;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), 0 2px 4px rgb(0 0 0 / 10%);
-}
-
-@media (hover: hover) {
-  .keys-toolbar-actions .btn:hover:not(:disabled),
-  .keys-filter-controls :deep(.select-trigger:hover) { border-color: rgb(var(--brand-rgb) / 0.4); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .keys-filter-controls :deep(.input),
-  .keys-filter-controls :deep(.select-trigger),
-  .keys-toolbar-actions .btn { transition: none; }
+.keys-columns > button, .keys-sheet-item { justify-content: space-between; }
+.keys-columns [aria-pressed=true] svg, .keys-sheet-item svg { color: var(--p-color-brand); }
+.keys-columns > button:hover, .keys-mobile-tools > button:hover, .keys-sheet-item:hover { background: var(--p-color-hover); }
+.keys-columns > button:focus-visible, .keys-mobile-tools > button:focus-visible { outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .keys-menu-enter-active { transition: opacity var(--p-motion-overlay-enter) var(--p-motion-easing); }
+  .keys-menu-leave-active { transition: opacity var(--p-motion-overlay-exit) var(--p-motion-easing); pointer-events: none; }
+  .keys-menu-enter-from, .keys-menu-leave-to { opacity: 0; }
 }
 
 .keys-table {
@@ -2940,201 +2585,138 @@ onUnmounted(() => {
   flex: 1;
   flex-direction: column;
 }
-
-.keys-mobile-selection-actions {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 0.5rem;
-  font-size: 0.75rem;
+.keys-workspace :deep(.table-scroll-container) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.keys-table :deep(.table-wrapper) { background: var(--p-color-surface); border-radius: var(--p-radius-surface); }
+.keys-table :deep(.table-wrapper table) { min-width: 100%; }
+.keys-table :deep(.table-wrapper thead), .keys-table :deep(.table-wrapper th) {
+  height: var(--p-size-table-header);
+  background: var(--p-color-surface-muted);
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-label);
   white-space: nowrap;
+  letter-spacing: 0;
+  text-transform: none;
 }
-
-.keys-mobile-selection-actions .btn {
-  flex-shrink: 0;
-  min-height: 2.5rem;
-  padding: 0.375rem 0.5rem;
-  font-size: 0.75rem;
+.keys-table :deep(.table-wrapper :is(th, td)) {
+  padding: var(--p-space-8) var(--p-space-6);
+  border-bottom: 1px solid var(--p-color-border-subtle);
 }
-
-.keys-table :deep(.table-mobile-selection > label) {
-  min-height: 2.5rem;
-  gap: 0.375rem;
-  font-size: 0.75rem;
-  white-space: nowrap;
+.keys-table :deep(.table-wrapper tr[data-row-id] td) {
+  height: var(--p-size-table-row-default);
+  background: var(--p-color-surface);
+  color: var(--p-color-text);
 }
+.keys-table :deep(.table-wrapper tr[data-row-id]:hover td) { background: var(--p-color-hover); }
+.keys-table :deep(.table-wrapper tr[data-row-id]:has(input:checked) td) { background: var(--p-color-brand-soft); }
+.keys-table :deep(.sticky-col-left::after), .keys-table :deep(.sticky-col-right::before) {
+  width: 1px;
+  background: var(--p-color-border-subtle);
+}
+.keys-name { font-weight: 600; }
+.keys-created { display: block; max-width: 5.5rem; white-space: normal; font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.keys-name > span { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.keys-name svg { flex: none; color: var(--p-color-brand); }
+.keys-key-value { gap: var(--p-space-2); color: var(--p-color-text-secondary); }
+.keys-key-value code { font: var(--p-type-code); }
+.keys-key-value .is-copied { color: var(--p-color-success); }
+.keys-group-selector { min-height: var(--p-target); }
+.keys-group-hint { display: none; }
+.keys-custom-group-icon { color: var(--p-color-brand); }
+.keys-usage { font: var(--p-type-label); }
+.keys-usage-period > span:first-child { color: var(--p-color-text-secondary); }
+.keys-usage-period > span:last-child { color: var(--p-color-text); font-weight: 600; }
+.keys-quota .p-progress { display: block; margin-top: var(--p-space-4); appearance: none; border: 0; background: var(--p-color-border-subtle); }
+.keys-quota .p-progress::-webkit-progress-bar { background: var(--p-color-border-subtle); }
+.keys-quota .p-progress::-webkit-progress-value { background: currentColor; }
+.keys-quota .p-progress::-moz-progress-bar { background: currentColor; }
+.keys-batch { flex-wrap: wrap; color: var(--p-color-brand); font: var(--p-type-label); }
+.keys-table :deep(.table-mobile-selection > label) { min-height: var(--p-size-touch-target); }
+.keys-row-actions { gap: var(--p-space-2); color: var(--p-color-text-secondary); }
+.keys-row-actions .p-button { padding-inline: 0; min-width: var(--p-target); }
+.keys-row-actions .p-button:hover { color: var(--p-color-brand); }
+.keys-row-actions .keys-delete:hover { color: var(--p-color-danger); background: var(--p-color-danger-soft); }
+.keys-workspace :deep(input[type=checkbox]) { width: 16px; height: 16px; cursor: pointer; }
 
 @media (min-width: 1280px) {
-  .keys-workspace {
-    height: max(42rem, calc(100dvh - 64px - var(--app-content-padding-total-y, 4rem)));
-  }
+  .keys-workspace { height: max(34rem, calc(100dvh - 64px - var(--app-content-padding-total-y, 4rem))); }
+  .keys-name { min-width: 6rem; max-width: 10rem; }
+  .keys-name > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .keys-group-selector { max-width: 12rem; flex-wrap: nowrap; }
+  .keys-group-selector :deep(.group-badge-wrap) { min-width: 0; }
+  .keys-row-actions :deep(.p-button-content > span) { display: none; }
 }
-
+@media (min-width: 1280px) and (max-width: 1399px) {
+  .keys-table :deep(.table-wrapper :is(th,td)) { padding-inline: var(--p-space-4); }
+  .keys-table :deep(.table-wrapper .sticky-col-right) { right: auto; }
+  .keys-name { min-width: 5rem; max-width: 8rem; }
+  .keys-group-selector { max-width: 10rem; }
+}
 @media (max-width: 1279px) {
-  .keys-workspace {
-    height: auto;
-    min-height: 0;
-  }
-
-  .keys-workspace :deep(.layout-section-scrollable) {
-    min-height: auto;
-    flex: none;
-  }
-
-  .keys-workspace :deep(.table-scroll-container) {
-    height: auto;
-    overflow: visible;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .keys-table {
-    flex: none;
-  }
+  .keys-workspace { height: auto; min-height: 0; }
+  .keys-workspace :deep(.layout-section-scrollable) { min-height: auto; flex: none; }
+  .keys-workspace :deep(.table-scroll-container) { height: auto; overflow: visible; }
+  .keys-table { flex: none; }
+  .keys-desktop-batch { display: none; }
+  .keys-row-actions { justify-content: space-between; }
+  .keys-row-actions .p-button { flex: 1; min-height: var(--p-size-touch-target); }
 }
-
-@media (max-width: 639px) {
-  .keys-toolbar { gap: 0; }
-
-  .keys-table :deep(.table-mobile-selection) { display: none; }
-  .keys-table.has-selection :deep(.table-mobile-selection) { display: flex; }
-  .keys-table :deep(.table-mobile-selection > label) { display: none; }
-  .keys-table:not(.has-selection) :deep(.table-mobile-selection + [data-mobile-table-row]) { margin-top: 0; }
-
-  .keys-toolbar-main {
+@media (min-width: 768px) and (max-width: 1279px) {
+  .keys-table :deep(.space-y-3:has(> [data-mobile-table-row])) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 2.75rem auto;
-    align-items: stretch;
-    gap: 0.375rem 0.5rem;
-  }
-
-  .keys-filter-controls,
-  .keys-toolbar-actions { display: contents; }
-
-  .keys-desktop-action,
-  .keys-inline-endpoints { display: none; }
-
-  .keys-search {
-    grid-column: 1;
-    grid-row: 1;
-    min-width: 0;
-  }
-
-  .keys-toolbar-actions [data-test="keys-create-entry"] {
-    grid-column: 3;
-    grid-row: 1;
-    padding-inline: 0.75rem;
-  }
-
-  .keys-refresh-entry {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .keys-filter-selects { display: none; }
-  .keys-filter-selects.is-open {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-row: 3;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    padding: 0.25rem 0 0.5rem;
+    gap: var(--p-space-12);
   }
-
-  .keys-filter-selects > * {
-    width: 100% !important;
-    min-width: 0;
-  }
-
-  .keys-clear-filters {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.25rem;
-    min-height: 2.75rem;
-    color: #677282;
-    font-size: 0.75rem;
-  }
-
-  .keys-mobile-utilities {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-
-  .keys-toolbar-selection {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    margin-left: auto;
-    color: #677282;
-    font-size: 0.75rem;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .keys-mobile-utilities > button {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    border-radius: 6px;
-    color: #677282;
-    font-size: 0.75rem;
-    white-space: nowrap;
-    transition: color 160ms ease;
-  }
-
-  .keys-mobile-utilities > button svg { flex-shrink: 0; }
-  .keys-mobile-utilities > .keys-custom-groups-entry {
-    justify-content: flex-start;
-    margin-left: auto;
-    color: #334155;
-    font-weight: 600;
-  }
-  .keys-utility-label { display: none; }
-  .dark .keys-mobile-utilities > .keys-custom-groups-entry { color: #e2e8f0; }
-  .keys-mobile-utilities > .keys-more-toggle { width: 2.75rem; flex-shrink: 0; }
-  .keys-mobile-utilities > .keys-more-toggle[aria-expanded="true"] { background: rgb(148 163 184 / 12%); }
-  .dark .keys-mobile-utilities > button,
-  .dark .keys-toolbar-selection,
-  .dark .keys-clear-filters { color: #a0a9b7; }
-  .keys-mobile-utilities > button:hover,
-  .keys-mobile-utilities > button.is-active { color: rgb(var(--brand-rgb)); }
-  .keys-mobile-utilities > button:focus-visible,
-  .keys-clear-filters:focus-visible {
-    outline: 2px solid rgb(var(--brand-rgb) / 0.5);
-    outline-offset: 2px;
-  }
-
-  .keys-filter-count {
-    position: absolute;
-    right: 0;
-    top: 0.125rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 1rem;
-    height: 1rem;
-    border-radius: 4px;
-    background: rgb(var(--brand-rgb) / 0.1);
-    font-size: 0.625rem;
-    font-weight: 600;
-  }
+  .keys-table :deep([data-mobile-table-row]) { margin-top: 0; }
+  .keys-table :deep(.table-mobile-selection) { grid-column: 1 / -1; }
+  .keys-row-actions :deep(.p-button-content > span) { display: none; }
 }
-
-@media (min-width: 360px) and (max-width: 639px) {
-  .keys-utility-label { display: inline; }
-  .keys-filter-count { right: -0.25rem; }
+@media (max-width: 639px) {
+  .keys-toolbar { gap: var(--p-space-8); }
+  .keys-toolbar :deep(.p-controls) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--p-space-4);
+  }
+  .keys-toolbar :deep(.p-controls > .p-actions) { display: contents; }
+  .keys-toolbar :deep(.p-controls > .p-button) { grid-row: 2; grid-column: 1; padding-inline: var(--p-space-8); }
+  .keys-toolbar :deep(.p-search) { grid-column: 1 / 3; }
+  .keys-toolbar :deep(.p-query input) { width: 0; }
+  .keys-toolbar-actions { grid-column: 3; gap: var(--p-space-4); }
+  .keys-toolbar-actions .keys-desktop-action, .keys-toolbar .keys-inline-endpoints { display: none; }
+  .keys-mobile-utilities {
+    grid-column: 2 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--p-color-text-secondary);
+  }
+  .keys-mobile-utilities > button, .keys-toolbar-selection {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: var(--p-size-touch-target);
+    min-width: var(--p-size-touch-target);
+    padding: 0;
+    gap: var(--p-space-4);
+    border-radius: var(--p-radius-control);
+    cursor: pointer;
+    font: var(--p-type-label);
+  }
+  .keys-mobile-utilities > .p-button { flex: 1; }
+  .keys-mobile-utilities > button[aria-expanded=true] { background: var(--p-color-brand-soft); color: var(--p-color-brand); }
+  .keys-toolbar :deep(.p-filters) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .keys-toolbar :deep(.p-filters > .p-button) { grid-column: 1 / -1; }
+  .keys-table :deep(.table-mobile-selection), .keys-table :deep(.table-mobile-selection > label) { display: none; }
+  .keys-table.has-selection :deep(.table-mobile-selection) { display: flex; justify-content: start; }
+  .keys-table:not(.has-selection) :deep(.table-mobile-selection + [data-mobile-table-row]) { margin-top: 0; }
+}
+@media (max-width: 374px) {
+  .keys-toolbar-selection span, .keys-toolbar-actions [data-test="keys-create-entry"] :deep(.p-icon) { display: none; }
+  .keys-toolbar-actions .p-button { padding-inline: var(--p-space-6); }
 }
 </style>

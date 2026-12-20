@@ -55,6 +55,18 @@ afterEach(() => {
 })
 
 describe('AppLayout mobile sidebar isolation', () => {
+  it('only enables the flat admin shell on admin routes', async () => {
+    const view = await mountLayout()
+    expect(view.find('.passion-admin-shell').exists()).toBe(false)
+    expect(view.findAll('.pointer-events-none')).toHaveLength(3)
+    route.path = '/admin/accounts'
+    await flushPromises()
+    expect(view.find('.passion-admin-shell').exists()).toBe(true)
+    expect(view.findAll('.pointer-events-none')).toHaveLength(0)
+    route.path = '/keys'
+    await flushPromises()
+    expect(view.find('.passion-admin-shell').exists()).toBe(false)
+  })
   it('blocks header and main interaction and locks page scrolling until the drawer closes', async () => {
     const view = await mountLayout()
     appStore.mobileOpen = true

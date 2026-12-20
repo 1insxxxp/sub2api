@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-本版提供 58 项详细公共契约，每项含类型接口、尺寸、九类状态、交互、响应式、Vue 示例、兼容与至少三个验收用例。另有 13 种页面流程、14 组合成夹具、交付治理与完整性检查。[Vue 公共入口](../../frontend/src/components/passion/index.ts) 已导出 32 个预览组件，其余 26 项为规划。现有 42 个 common 组件各有明确去向。现有页面、应用入口、依赖、接口与业务数据未改动。
+本版提供 58 项详细公共契约，每项含类型接口、尺寸、九类状态、交互、响应式、Vue 示例、兼容与至少三个验收用例。另有 13 种页面流程、14 组合成夹具、交付治理与完整性检查。[Vue 公共入口](../../frontend/src/components/passion/index.ts) 已导出 32 个预览组件，其余 26 项为规划。现有 42 个 common 组件各有明确去向。已开始后台公共框架、账号管理和 API 密钥样板接入，范围与保留的兼容组件见[页面迁移台账](page-migrations.md)。运行时依赖、接口与业务数据未改动。
 
 规范状态为 specified，描述可以据此开发和审查的目标。组件代码状态仍为 preview，具体差异见 [实现差异表](implementation-gaps.md)。新业务或新控件超出登记范围时补充相应规范和测试，再按任务接入。文档覆盖完整度、代码完成度和全站页面验收分别跟踪。
 
@@ -41,6 +41,7 @@ Passion UI 默认采用白蓝色简笔画风格。白色工作面、细线轮廓
 | [测试矩阵](test-matrix.md) | 按能力选用例、14 组夹具、失败证据与验证边界 |
 | [设计交付与维护](handoff.md) | 任务执行、设计标注、资产、例外、版本与交付模板 |
 | [迁移与治理](migration.md) | 各批次边界、多人协作、废弃和回退 |
+| [页面迁移台账](page-migrations.md) | 后台公共框架、样板页面、73 条路由绑定及自动检查的实际边界 |
 | [依据与决策](decisions.md) | 代码证据、外部参考、取舍及验证限制 |
 | [规则变量](tokens.json) | 公共组件样式的唯一取值源，生成限定作用域的 CSS 和图表、色样共用的 `theme-colors.json` |
 | [组件库手册](library.md) | 预览版覆盖范围、导入、组合方式和验收边界 |
@@ -71,10 +72,11 @@ Passion UI 默认采用白蓝色简笔画风格。白色工作面、细线轮廓
 
 ```bash
 node docs/design/tools/check.mjs
+node docs/design/tools/migrations.mjs
 node --test docs/design/tools/*.test.mjs
 node docs/design/tools/examples.mjs --dependencies /Users/alien/Documents/sub2/frontend
 node docs/design/tools/inventory.mjs --check --dependencies /Users/alien/Documents/sub2/frontend
 git diff --check
 ```
 
-规则检查核对链接及锚点、变量、规定色对比、组件登记、详细章节与状态覆盖。Node 测试验证检查器能拒绝缺项。示例检查使用现有 TypeScript 与 Vue 编译器，验证目标接口及示例语法，示例使用的调用方变量和规划组件不会由此获得运行能力。源码检查核对快照和路由覆盖。以上检查均不能替代浏览器、辅助技术和业务验收。
+`frontend` 中的 `pnpm check:ui` 汇总规范检查、迁移登记和检查器测试。规则检查核对链接及锚点、变量、规定色对比、组件登记、详细章节与状态覆盖。迁移检查核对路由、单元、指定样式和公共导入。Node 测试验证检查器能拒绝缺项。示例检查使用现有 TypeScript 与 Vue 编译器，验证目标接口及示例语法，示例使用的调用方变量和规划组件不会由此获得运行能力。源码检查核对快照和路由覆盖。以上检查均不能替代浏览器、辅助技术和业务验收。

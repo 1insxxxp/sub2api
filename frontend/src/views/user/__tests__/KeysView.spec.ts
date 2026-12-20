@@ -194,7 +194,7 @@ const DataTableStub = {
           <slot name="cell-last_used_ip" :value="row.last_used_ip" :row="row" />
         </div>
       </div>
-      <slot name="empty" />
+      <slot v-if="!loading && !data.length" name="empty" />
     </div>
   `,
 }
@@ -204,13 +204,6 @@ const SelectStub = {
   props: ['modelValue', 'options'],
   emits: ['update:modelValue'],
   template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"></select>',
-}
-
-const SearchInputStub = {
-  name: 'SearchInput',
-  props: ['modelValue'],
-  emits: ['update:modelValue', 'search'],
-  template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
 }
 
 const PaginationStub = {
@@ -244,9 +237,7 @@ const mountView = async () => {
           template: '<div v-if="show" role="dialog"><button data-test="close-dialog" @click="$emit(\'close\')">Close</button><slot /><slot name="footer" /></div>',
         },
         ConfirmDialog: true,
-        EmptyState: true,
         Select: SelectStub,
-        SearchInput: SearchInputStub,
         Icon: IconStub,
         UseKeyModal: true,
         BulkEditKeysModal: true,
@@ -270,7 +261,7 @@ const visibleColumnMeta = (wrapper: VueWrapper): Array<{ key: string; sortable: 
   JSON.parse(wrapper.get('[data-test="columns-meta"]').text())
 
 const getButtonByText = (wrapper: VueWrapper, text: string) => {
-  const button = wrapper.findAll('button').find((item) => item.text().includes(text))
+  const button = wrapper.findAll('button').find((item) => item.text().includes(text) || item.attributes('aria-label') === text)
   if (!button) {
     throw new Error(`Button not found: ${text}`)
   }
@@ -308,21 +299,77 @@ describe('user KeysView column settings', () => {
     isCurrentStep.mockReturnValue(false)
   })
 
+  it('keeps search, filter and create commands in one toolbar', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.findAll('.p-toolbar')).toHaveLength(1)
+    const toolbar = wrapper.get('.p-toolbar')
+    expect(toolbar.find('input[type="search"]').exists()).toBe(true)
+    expect(toolbar.find('button[aria-controls]').exists()).toBe(true)
+    expect(toolbar.get('[data-test="keys-create-entry"]').attributes('data-variant')).toBe('primary')
+    wrapper.unmount()
+  })
+
+  it('distinguishes a failed load, a first key and a filtered empty result', async () => {
+    const empty = { items: [], total: 0, page: 1, page_size: 20, pages: 0 }
+    listKeys.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(empty).mockResolvedValueOnce(empty)
+    const wrapper = await mountView()
+    expect(wrapper.find('.p-empty').exists()).toBe(false)
+    await wrapper.get('.p-error-state button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.p-empty').text()).toContain('keys.noKeysYet')
+    const search = wrapper.get('input[type="search"]')
+    await search.setValue('missing')
+    await search.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(wrapper.get('.p-empty').text()).toContain('keys.noMatches')
+    await wrapper.get('.p-empty button').trigger('click')
+    await flushPromises()
+    expect(listKeys.mock.lastCall?.[2]).not.toHaveProperty('search')
+    expect(wrapper.find('.p-empty').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('combines rapid typing into one search and ignores a late failure after clearing', async () => {
+    const wrapper = await mountView()
+    let reject!: (error: Error) => void
+    listKeys.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail }))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const search = wrapper.get('input[type="search"]')
+      await search.setValue('one')
+      await search.setValue('two')
+      vi.advanceTimersByTime(299)
+      expect(listKeys).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(1)
+      expect(listKeys.mock.lastCall?.[2]).toMatchObject({ search: 'two' })
+      await wrapper.get('.p-query-clear').trigger('click')
+      reject(new Error('late'))
+      await flushPromises()
+      vi.advanceTimersByTime(300)
+      expect(listKeys).toHaveBeenCalledTimes(3)
+      expect(wrapper.find('.p-alert').exists()).toBe(false)
+      expect(wrapper.find('.p-error-state').exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+      wrapper.unmount()
+    }
+  })
+
   it('keeps collapsed filters active and clears them without losing the search', async () => {
     const wrapper = await mountView()
-    const toggle = wrapper.get('[data-test="keys-filter-toggle"]')
+    const toggle = wrapper.get('.p-controls > button[aria-controls]')
     expect(toggle.attributes('aria-expanded')).toBe('false')
     await toggle.trigger('click')
     expect(toggle.attributes('aria-expanded')).toBe('true')
 
-    wrapper.findComponent({ name: 'SearchInput' }).vm.$emit('update:modelValue', 'target')
-    const selects = wrapper.findAllComponents({ name: 'Select' })
+    await wrapper.get('input[type="search"]').setValue('target')
+    const selects = wrapper.findAllComponents({ name: 'PSelect' })
     selects[0].vm.$emit('update:modelValue', 0)
     selects[1].vm.$emit('update:modelValue', 'inactive')
     await flushPromises()
     await toggle.trigger('click')
     expect(toggle.attributes('aria-expanded')).toBe('false')
-    expect(wrapper.get('[data-test="keys-filter-count"]').text()).toBe('2')
+    expect(toggle.text()).toContain('2')
     expect(listKeys).toHaveBeenLastCalledWith(1, expect.any(Number), expect.objectContaining({
       search: 'target', group_id: 0, status: 'inactive',
     }), expect.any(Object))
@@ -330,7 +377,7 @@ describe('user KeysView column settings', () => {
     await toggle.trigger('click')
     await wrapper.get('[data-test="keys-clear-filters"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-test="keys-filter-count"]').exists()).toBe(false)
+    expect(toggle.text()).not.toContain('2')
     expect(listKeys.mock.lastCall?.[2]).toMatchObject({ search: 'target' })
     expect(listKeys.mock.lastCall?.[2]).not.toHaveProperty('group_id')
     expect(listKeys.mock.lastCall?.[2]).not.toHaveProperty('status')
@@ -617,7 +664,7 @@ describe('user KeysView column settings', () => {
     table.vm.$emit('update:selectedKeys', [1])
     await nextTick()
     if (change === 'filter') {
-      wrapper.findComponent({ name: 'SearchInput' }).vm.$emit('search')
+      await wrapper.get('input[type="search"]').trigger('keydown', { key: 'Enter' })
     } else if (change === 'page size') {
       await wrapper.get('[data-test="page-size-50"]').trigger('click')
     } else {
@@ -780,7 +827,7 @@ describe('user KeysView column settings', () => {
     expect(wrapper.get('.fixed.z-\\[100000020\\]').classes()).toContain('inset-x-2')
     expect(wrapper.get('.fixed.z-\\[100000020\\]').classes()).toContain('bottom-2')
     expect(wrapper.get('[data-test="group-selector-backdrop"]')).toBeTruthy()
-    expect(wrapper.get('.fixed.z-\\[100000020\\]').attributes('style')).not.toContain('left:')
+    expect(wrapper.get('.fixed.z-\\[100000020\\]').attributes('style') ?? '').not.toContain('left:')
     wrapper.unmount()
   })
 
@@ -827,11 +874,11 @@ describe('user KeysView column settings', () => {
     await wrapper.get('[data-test="page-size-50"]').trigger('click')
     await flushPromises()
 
-    await wrapper.findComponent({ name: 'SearchInput' }).vm.$emit('update:modelValue', 'target')
-    await wrapper.findComponent({ name: 'SearchInput' }).vm.$emit('search')
+    await wrapper.get('input[type="search"]').setValue('target')
+    await wrapper.get('input[type="search"]').trigger('keydown', { key: 'Enter' })
     await flushPromises()
 
-    const selects = wrapper.findAllComponents({ name: 'Select' })
+    const selects = wrapper.findAllComponents({ name: 'PSelect' })
     await selects[0].vm.$emit('update:modelValue', 42)
     await flushPromises()
     await selects[1].vm.$emit('update:modelValue', 'active')
@@ -1071,7 +1118,7 @@ describe('user KeysView column settings', () => {
       expect(optionIds(wrapper)).toEqual([13, 14])
       await chooseProvider(wrapper, 'other')
       expect(optionIds(wrapper)).toEqual([9, 10, 11, 12])
-      expect(wrapper.findAllComponents({ name: 'Select' })[0].props('options')).toHaveLength(16)
+      expect(wrapper.findAllComponents({ name: 'PSelect' })[0].props('options')).toHaveLength(16)
     })
 
     it('enables explicit categories, filters their groups, and creates with the original group ID', async () => {

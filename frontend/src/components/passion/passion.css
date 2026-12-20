@@ -93,7 +93,7 @@
 .p-danger { color: var(--p-color-danger); }
 .p-input, .p-textarea, .p-select-trigger { width: 100%; font: var(--p-input-font); }
 .p-input input { min-width: 0; flex: 1; background: transparent; padding: 0; border: 0; }
-.p-query { display: grid; min-width: 0; gap: var(--p-space-6); }
+.p-query { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--p-space-6); }
 .p-query .p-input[data-size="compact"] { --p-height: var(--p-size-control-compact); }
 .p-query .p-input[data-size="comfortable"] { --p-height: var(--p-size-control-comfortable); }
 .p-query .p-input:has(.p-query-clear) { padding-inline-end: 2px; }

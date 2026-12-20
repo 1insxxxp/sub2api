@@ -1,0 +1,227 @@
+/* Route-scoped bridge for legacy controls. Page migrations replace these adapters incrementally. */
+html.admin-console-theme.passion-ui {
+  --workspace-surface: var(--p-color-surface);
+  --workspace-solid: var(--p-color-surface);
+  --workspace-control: var(--p-color-surface);
+  --workspace-highlight: transparent;
+  --workspace-rule: var(--p-color-border-subtle);
+  --workspace-divider: var(--p-color-border-subtle);
+  --workspace-ink: var(--p-color-text);
+  --workspace-muted: var(--p-color-text-secondary);
+  --workspace-hover: var(--p-color-hover);
+  --workspace-focus: var(--p-color-focus);
+  --workspace-shadow: none;
+  --brand-600: var(--p-color-brand);
+  --brand-700: var(--p-color-brand-hover);
+  --brand-800: var(--p-color-brand);
+  background: var(--p-color-canvas);
+  color: var(--p-color-text);
+}
+
+html.admin-console-theme.passion-ui .passion-admin-shell {
+  background: var(--p-color-canvas);
+  color: var(--p-color-text);
+  font: var(--p-type-body);
+  letter-spacing: var(--p-type-letter-spacing);
+}
+
+html.admin-console-theme.passion-ui .app-shell-content {
+  --app-content-padding-y: var(--p-space-24);
+  --app-content-padding-x: var(--p-layout-page-padding-desktop);
+  max-width: var(--p-layout-content-max);
+  margin-inline: auto;
+}
+
+html.admin-console-theme.passion-ui .app-shell-content:has(.accounts-admin-page, .usage-admin-page, .channels-admin-page) {
+  max-width: none;
+}
+
+html.admin-console-theme.passion-ui .sidebar {
+  width: var(--p-size-sidebar-expanded);
+  background: var(--p-color-surface);
+  color: var(--p-color-text-secondary);
+  border-color: var(--p-color-border-subtle);
+  box-shadow: none;
+  backdrop-filter: none;
+  transition-duration: var(--p-motion-control);
+}
+
+html.admin-console-theme.passion-ui .sidebar.w-\[72px\] { width: var(--p-size-sidebar-collapsed); }
+html.admin-console-theme.passion-ui .sidebar-header {
+  height: var(--p-size-header);
+  flex-shrink: 0;
+  gap: var(--p-space-8);
+  padding-inline: var(--p-space-16);
+  border-color: var(--p-color-border-subtle);
+}
+html.admin-console-theme.passion-ui .sidebar-header-collapsed { padding-inline: var(--p-space-16); }
+html.admin-console-theme.passion-ui .sidebar-logo {
+  flex-basis: 32px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--p-radius-control);
+  background: transparent;
+  box-shadow: none;
+}
+html.admin-console-theme.passion-ui .sidebar-logo > div { background: var(--p-color-surface); border-radius: inherit; }
+html.admin-console-theme.passion-ui .sidebar-brand-title { color: var(--p-color-text); font: var(--p-type-section); }
+html.admin-console-theme.passion-ui .sidebar-nav { padding: var(--p-space-12) var(--p-space-8); }
+html.admin-console-theme.passion-ui .sidebar-section { margin-bottom: var(--p-space-20); }
+html.admin-console-theme.passion-ui .sidebar-section-title { color: var(--p-color-text-secondary); }
+html.admin-console-theme.passion-ui .sidebar-link {
+  min-height: var(--p-size-control-comfortable);
+  margin-bottom: var(--p-space-2);
+  padding: var(--p-space-8) var(--p-space-12);
+  border-radius: var(--p-radius-control);
+  background: transparent;
+  color: var(--p-color-text-secondary);
+  font-weight: 400;
+  box-shadow: none;
+  transition: background-color var(--p-motion-feedback), color var(--p-motion-feedback);
+}
+html.admin-console-theme.passion-ui .sidebar-link:hover { background: var(--p-color-hover); color: var(--p-color-text); }
+html.admin-console-theme.passion-ui .sidebar-link-active,
+html.admin-console-theme.passion-ui .sidebar-link-active:hover {
+  background: var(--p-color-brand-soft);
+  color: var(--p-color-brand);
+  font-weight: 600;
+  box-shadow: none;
+}
+html.admin-console-theme.passion-ui .sidebar-link-active::before { content: none; }
+html.admin-console-theme.passion-ui .sidebar-link:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: -2px; }
+html.admin-console-theme.passion-ui .sidebar-footer-shell {
+  padding: var(--p-space-8);
+  background: var(--p-color-surface);
+  border-color: var(--p-color-border-subtle);
+  box-shadow: none;
+}
+html.admin-console-theme.passion-ui .admin-palette-picker { padding: var(--p-space-8) var(--p-space-4); }
+html.admin-console-theme.passion-ui .admin-palette-picker legend { margin-bottom: var(--p-space-4); padding-left: var(--p-space-8); }
+html.admin-console-theme.passion-ui .admin-palette-picker .p-theme-option { min-height: 56px; font: var(--p-type-caption); }
+
+html.admin-console-theme.passion-ui .app-header-shell {
+  --header-ink: var(--p-color-text-secondary);
+  --header-accent: var(--p-color-brand);
+  --header-active-ink: var(--p-color-brand);
+  --header-soft: var(--p-color-surface);
+  --header-hover: var(--p-color-hover);
+  --header-active-rule: var(--p-color-brand);
+  --header-rule: var(--p-color-border-subtle);
+  --header-control-shadow: none;
+  min-height: var(--p-size-header);
+  border-bottom: 1px solid var(--p-color-border-subtle);
+  /* Legacy dark-mode header declares its background important. */
+  background: var(--p-color-surface) !important;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+html.admin-console-theme.passion-ui .app-header-ambient { display: none; }
+html.admin-console-theme.passion-ui .app-header-toolbar {
+  min-height: var(--p-size-header);
+  padding: var(--p-space-4) var(--p-layout-page-padding-desktop);
+}
+html.admin-console-theme.passion-ui .app-header-page-title h1 { color: var(--p-color-text); font: var(--p-type-page); }
+html.admin-console-theme.passion-ui .app-header-page-title p { display: none; }
+html.admin-console-theme.passion-ui .app-header-actions { gap: var(--p-space-4); }
+html.admin-console-theme.passion-ui .app-header-user-trigger { border-radius: var(--p-radius-control); box-shadow: none; }
+html.admin-console-theme.passion-ui .app-header-user-trigger:hover { background: var(--p-color-hover); border-color: var(--p-color-border-subtle); box-shadow: none; }
+html.admin-console-theme.passion-ui :is(.app-header-user-avatar, .profile-menu-avatar, .app-header-shell .default-user-avatar) {
+  border-radius: var(--p-radius-control);
+  border-color: var(--p-color-border-subtle);
+  background: var(--p-color-brand-soft);
+  color: var(--p-color-brand);
+  box-shadow: none;
+}
+html.admin-console-theme.passion-ui .app-header-shell .default-user-avatar__glow { display: none; }
+html.admin-console-theme.passion-ui .app-header-shell .default-user-avatar__icon { filter: none; }
+html.admin-console-theme.passion-ui .app-header-shell .profile-menu {
+  border-color: var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface-raised);
+  box-shadow: var(--p-color-shadow-popover);
+  backdrop-filter: none;
+}
+html.admin-console-theme.passion-ui .app-header-balance-pill,
+html.admin-console-theme.passion-ui .app-header-shell .subscription-progress-trigger {
+  border-color: var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface-muted);
+  box-shadow: none;
+}
+
+/* Shared legacy surfaces retain their layout, state colors and event handlers. */
+html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(.card, .admin-surface, .admin-table-stage, .admin-list-surface, .admin-record) {
+  background: var(--p-color-surface);
+  border-color: var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  box-shadow: none;
+}
+html.admin-console-theme.passion-ui .app-shell-content :is(.admin-toolbar-surface, .admin-pagination-surface) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(.input, .select-trigger, .date-picker-trigger, .btn-secondary) {
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface);
+  color: var(--p-color-text);
+  box-shadow: none;
+}
+html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(.input, .select-trigger, .date-picker-trigger):not(.input-error, .select-trigger-error, [aria-invalid='true']) {
+  border-color: var(--p-color-border-control);
+}
+html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) .btn-primary {
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-brand);
+  color: var(--p-color-on-brand);
+  box-shadow: none;
+}
+html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) .btn-primary:hover:not(:disabled) { background: var(--p-color-brand-hover); }
+html.admin-console-theme.passion-ui :is(.admin-action-menu, .dropdown, .select-dropdown-portal, .date-picker-dropdown, .date-picker-mobile-sheet) {
+  border-color: var(--p-color-border-subtle);
+  background: var(--p-color-surface-raised);
+  color: var(--p-color-text);
+  border-radius: var(--p-radius-surface);
+  box-shadow: var(--p-color-shadow-popover);
+  backdrop-filter: none;
+}
+html.admin-console-theme.passion-ui .select-option-selected { color: var(--p-color-brand); background: var(--p-color-brand-soft); }
+html.admin-console-theme.passion-ui .select-option-focused { background: var(--p-color-hover); }
+html.admin-console-theme.passion-ui .modal-overlay {
+  --dialog-surface: var(--p-color-surface-raised);
+  --dialog-control: var(--p-color-surface);
+  --dialog-rule: var(--p-color-border-subtle);
+  --dialog-highlight: transparent;
+  background: var(--p-color-overlay);
+  backdrop-filter: none;
+}
+html.admin-console-theme.passion-ui .modal-overlay .modal-content { background: var(--p-color-surface-raised); box-shadow: var(--p-color-shadow-dialog); }
+html.admin-console-theme.passion-ui .table-mobile-selection { background: var(--p-color-surface); box-shadow: none; }
+html.admin-console-theme.passion-ui .app-shell-content :is(.admin-table-body, tbody .sticky-col) { background: var(--p-color-surface); }
+html.admin-console-theme.passion-ui .app-shell-content tbody tr:hover .sticky-col { background: var(--p-color-hover); }
+html.admin-console-theme.passion-ui :is(.text-primary-500, .text-primary-600, .text-primary-700, .dark\:text-primary-300, .dark\:text-primary-400) { color: var(--p-color-brand); }
+html.admin-console-theme.passion-ui input[type='checkbox'] { accent-color: var(--p-color-brand); }
+
+@media (min-width: 1024px) {
+  html.admin-console-theme.passion-ui .app-shell-main { margin-left: var(--p-size-sidebar-expanded); }
+  html.admin-console-theme.passion-ui .app-shell-main-collapsed { margin-left: var(--p-size-sidebar-collapsed); }
+}
+@media (max-width: 1023px) {
+  html.admin-console-theme.passion-ui .app-shell-content { --app-content-padding-x: var(--p-layout-page-padding-tablet); --app-content-padding-y: var(--p-space-20); }
+  html.admin-console-theme.passion-ui .app-header-toolbar { padding-inline: var(--p-layout-page-padding-tablet); }
+  html.admin-console-theme.passion-ui .sidebar-link { min-height: var(--p-size-touch-target); }
+  html.admin-console-theme.passion-ui .sidebar { width: min(280px, calc(100vw - 48px)); }
+  html.admin-console-theme.passion-ui .sidebar.w-\[72px\] { width: min(280px, calc(100vw - 48px)); }
+}
+@media (max-width: 639px) {
+  html.admin-console-theme.passion-ui .app-shell-content { --app-content-padding-x: var(--p-layout-page-padding-phone); --app-content-padding-y: var(--p-space-16); }
+  html.admin-console-theme.passion-ui .app-header-toolbar { padding-inline: var(--p-space-8); }
+  html.admin-console-theme.passion-ui .app-header-page-title h1 { font: var(--p-type-section); }
+  html.admin-console-theme.passion-ui .app-header-shell .app-header-mobile-action { min-width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.admin-console-theme.passion-ui .passion-admin-shell :is(.sidebar, .sidebar-link, .app-shell-main, .app-shell-content) { transition: none; }
+}
