@@ -65,14 +65,18 @@ def check(browser, args, width, mode):
         bounds = bird.bounding_box()
         assert 0 <= bounds['x'] < width and 0 <= bounds['y'] < height
         wing_a = bird.evaluate("el => getComputedStyle(el, '::before').transform")
+        glide_a = bird.evaluate('el => getComputedStyle(el).transform')
         page.wait_for_timeout(210)
         wing_b = bird.evaluate("el => getComputedStyle(el, '::before').transform")
         assert wing_a != wing_b, (width, 'stationary wings')
+        assert bird.evaluate('el => getComputedStyle(el).transform') != glide_a, (width, 'stationary flight')
 
     page.locator('.motion-toggle').click()
     expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'false')
     page.wait_for_timeout(150)
     paused_draws = page.evaluate('window.__sceneDraws')
+    if mode == 'light':
+        assert bird.evaluate('el => [el, el.parentElement].every(n => n.getAnimations({subtree:true}).every(a => a.playState === "paused"))')
     pause_a = pixels(canvas)
     page.wait_for_timeout(400)
     pause_b = pixels(canvas)
@@ -124,7 +128,7 @@ def check(browser, args, width, mode):
     page.emulate_media(reduced_motion='no-preference')
     expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'true')
     page.wait_for_function(f'window.__sceneDraws > {reduced_draws}')
-    page.wait_for_timeout(400)
+    page.wait_for_timeout(900)
     page.screenshot(path=args.screenshots / f'home-{width}-{mode}.png')
     assert not errors, errors
     context.close()
@@ -162,13 +166,27 @@ def check_context_loss(browser, args, width):
     page.goto(f'http://127.0.0.1:{args.port}/home')
     canvas = page.locator('.day-sky-canvas.is-ready')
     expect(canvas).to_be_visible(timeout=25000)
-    canvas.evaluate("canvas => canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()")
+    if width == 390:
+        page.locator('.motion-toggle').click()
+    canvas.evaluate('''canvas => {
+      window.contextControl = canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
+      window.contextControl.loseContext();
+    }''')
     expect(page.locator('.day-sky-canvas.is-ready')).to_have_count(0)
     expect(page.locator('.cloud.near')).to_be_visible()
     expect(page.locator('.primary')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.evaluate('window.contextControl.restoreContext()')
+    expect(canvas).to_be_visible(timeout=15000)
+    expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'false' if width == 390 else 'true')
+    page.wait_for_timeout(900)
+    frame_a = pixels(canvas)
+    assert len(frame_a.resize((80, 80)).getcolors(6401)) > 5, (width, 'blank restored canvas')
+    page.wait_for_timeout(600)
+    motion_pixels = changed(frame_a, pixels(canvas))
+    assert (motion_pixels == 0 if width == 390 else motion_pixels > 20), (width, 'restored motion', motion_pixels)
     context.close()
-    print(f'Context loss preserves static sky and primary action at {width}px', flush=True)
+    print(f'Context loss and recovery preserve fallback, controls and motion state at {width}px', flush=True)
 
 
 def main():
