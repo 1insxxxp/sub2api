@@ -497,7 +497,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/AirwallexPaymentView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "payment-checkout"
     },
     {
       "id": "main:/payment/qrcode",
@@ -505,7 +506,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/PaymentQRCodeView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "payment-checkout"
     },
     {
       "id": "main:/payment/result",
@@ -513,7 +515,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/PaymentResultView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "payment-checkout"
     },
     {
       "id": "main:/payment/stripe",
@@ -521,7 +524,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/StripePaymentView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "payment-checkout"
     },
     {
       "id": "main:/payment/stripe-popup",
@@ -529,7 +533,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/StripePopupView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "payment-checkout"
     },
     {
       "id": "main:/profile",
@@ -632,6 +637,22 @@
       "compatibility": ["保留 DataTable、排序与字段格式、用户详情和线下提现流程，Pagination 通过 passion 参数接入 PPagination"],
       "remaining": ["明细弹窗与提现表单内部仍沿用兼容组件，真实设备与读屏待验收"],
       "evidence": ["frontend/src/views/admin/affiliates/__tests__/AdminAffiliateRecordsTable.spec.ts", "frontend/passion-preview/check_affiliates.py"]
+    },
+    {
+      "id": "payment-checkout",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/AirwallexPaymentView.vue", "styleGuard": true, "publicComponents": ["PButton","PErrorState","PSpinner"] },
+        { "path": "frontend/src/views/user/PaymentQRCodeView.vue", "styleGuard": true, "publicComponents": ["PButton","PInlineAlert"] },
+        { "path": "frontend/src/views/user/PaymentResultView.vue", "styleGuard": true, "publicComponents": ["PButton","PIcon","PIllustration","PSpinner"] },
+        { "path": "frontend/src/views/user/StripePaymentView.vue", "styleGuard": true, "publicComponents": ["PButton","PErrorState","PIllustration","PInlineAlert","PSpinner"] },
+        { "path": "frontend/src/views/user/StripePopupView.vue", "styleGuard": true, "publicComponents": ["PButton","PIllustration","PInlineAlert","PSpinner"] },
+        { "path": "frontend/src/components/payment/CheckoutLayout.vue", "styleGuard": true, "publicComponents": ["PSpinner"] }
+      ],
+      "regions": ["独立支付结果与弹窗，工作台内的扫码、支付挂载、错误和返回操作", "倒计时与过期状态、长订单号与金额明细"],
+      "compatibility": ["保留订单恢复、轮询和支付组件挂载契约，结果仅根据订单信息判断，保留支付渠道二维码原色"],
+      "remaining": ["真实支付渠道与 SDK、真机和读屏验收"],
+      "evidence": ["frontend/src/views/user/__tests__/PaymentQRCodeView.spec.ts", "frontend/src/views/user/__tests__/PaymentResultView.spec.ts", "frontend/src/views/user/__tests__/StripePaymentView.spec.ts", "frontend/src/views/user/__tests__/AirwallexPaymentView.spec.ts", "frontend/src/views/user/__tests__/AirwallexPaymentView.lifecycle.spec.ts", "frontend/src/components/support/__tests__/FloatingSupport.spec.ts", "frontend/passion-preview/check_payments.py"]
     },
     {
       "id": "user-orders",

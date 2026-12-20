@@ -416,6 +416,8 @@ export default {
       subscriptionSuccess: '订阅成功',
       processing: '支付处理中',
       processingHint: '支付结果仍在确认中，页面会自动刷新。',
+      unconfirmed: '支付结果待确认',
+      unconfirmedHint: '暂时无法查询支付结果。如果已付款，请先查看订单，避免重复支付。',
       failed: '支付失败',
       backToRecharge: '返回充值',
       viewOrders: '查看订单',

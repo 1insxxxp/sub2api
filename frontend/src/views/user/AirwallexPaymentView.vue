@@ -1,26 +1,15 @@
 <template>
   <AppLayout>
-    <div class="mx-auto max-w-lg space-y-6 py-8">
-      <div v-if="loading" class="flex items-center justify-center py-20">
-        <div class="h-8 w-8 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent"></div>
+    <CheckoutLayout :loading="loading">
+      <PErrorState v-if="errorMessage" role="alert" :title="t('payment.airwallexLoadFailed')" :message="errorMessage">
+        <template #actions>
+          <PButton variant="primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</PButton>
+        </template>
+      </PErrorState>
+      <div v-else class="checkout-wait" role="status">
+        <PSpinner :size="20" :label="t('common.loading')" />{{ t('payment.qr.payInNewWindowHint') }}
       </div>
-
-      <div v-else-if="errorMessage" class="card p-8 text-center">
-        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-          <Icon name="exclamationCircle" size="xl" class="text-red-500" />
-        </div>
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('payment.airwallexLoadFailed') }}</h3>
-        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ errorMessage }}</p>
-        <button class="btn btn-primary mt-6" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
-      </div>
-
-      <div v-else class="card p-6">
-        <div class="flex flex-col items-center space-y-4 py-4">
-          <div class="h-10 w-10 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent"></div>
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.payInNewWindowHint') }}</p>
-        </div>
-      </div>
-    </div>
+    </CheckoutLayout>
   </AppLayout>
 </template>
 
@@ -30,7 +19,8 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import Icon from '@/components/icons/Icon.vue'
+import CheckoutLayout from '@/components/payment/CheckoutLayout.vue'
+import { PButton, PErrorState, PSpinner } from '@/components/passion'
 import {
   getPaymentRecoveryStorageKey,
   readPaymentRecoverySnapshot,
