@@ -10,9 +10,9 @@ vi.mock('@/api/modelRanking', () => ({
 }))
 
 vi.mock('@/api/keys', () => ({ keysAPI: { create: vi.fn() } }))
-vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard: vi.fn() }) }))
-const { showError } = vi.hoisted(() => ({ showError: vi.fn() }))
-vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError }) }))
+const { showError, copyToClipboard, appStore } = vi.hoisted(() => ({ showError: vi.fn(), copyToClipboard: vi.fn(), appStore: { apiBaseUrl: '' } }))
+vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard }) }))
+vi.mock('@/stores/app', () => ({ useAppStore: () => ({ ...appStore, showError }) }))
 
 const messages = {
   en: {
@@ -21,13 +21,13 @@ const messages = {
       eyebrow: 'Usage heat', title: 'Model Ranking', description: 'Description', refresh: 'Refresh', rangeLabel: 'Range',
       range24h: '24h', range7d: '7d', range30d: '30d', searchPlaceholder: 'Search', rank: 'Rank', model: 'Model',
       group: 'Group', heat: 'Heat', level: 'Level', heatLevel5: 'Very hot', heatLevel4: 'Hot', heatLevel3: 'Warm',
-      heatLevel2: 'Cool', heatLevel1: 'Cold', createKey: 'Create key', creating: 'Creating', createdTitle: 'Created', createdDescription: 'Description', key: 'Key', copy: 'Copy', keyScope: 'Group scope', manageKeys: 'Manage', createFailed: 'Failed', empty: 'Empty', noMatch: 'No match', loadFailed: 'Failed', retry: 'Retry', unknownGroup: 'Unknown'
+      heatLevel2: 'Cool', heatLevel1: 'Cold', createKey: 'Create key', creating: 'Creating', createdTitle: 'Created', createdDescription: 'Description', apiUrl: 'API URL', apiUrlHint: 'Use the path for your protocol', key: 'Key', copy: 'Copy', keyScope: 'Group scope', manageKeys: 'Manage', createFailed: 'Failed', empty: 'Empty', noMatch: 'No match', loadFailed: 'Failed', retry: 'Retry', unknownGroup: 'Unknown'
     }
   }
 }
 
 describe('ModelRankingView', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => { vi.clearAllMocks(); appStore.apiBaseUrl = '' })
 
   it('loads the default range and filters by model or group', async () => {
     vi.mocked(fetchModelRanking).mockResolvedValue({
@@ -56,6 +56,7 @@ describe('ModelRankingView', () => {
   })
 
   it('creates a key bound to the selected model group and displays the result', async () => {
+    appStore.apiBaseUrl = 'https://api.example.com/root/'
     vi.mocked(fetchModelRanking).mockResolvedValue({ range: '7d', items: [
       { rank: 1, model: 'gpt-5', group_id: 7, group_name: 'Primary', heat_level: 5, heat_ratio: 100 }
     ] })
@@ -72,6 +73,10 @@ describe('ModelRankingView', () => {
     expect(keysAPI.create).toHaveBeenCalledWith('gpt-5', 7)
     expect(wrapper.text()).toContain('generated-key')
     expect(wrapper.text()).toContain('Group scope')
+    const apiRow = wrapper.findAll('.model-ranking-created-row').find(row => row.text().includes('API URL'))!
+    expect(apiRow.text()).toContain('https://api.example.com/root')
+    await apiRow.find('button').trigger('click')
+    expect(copyToClipboard).toHaveBeenCalledWith('https://api.example.com/root')
   })
 
   it('prevents repeated requests while creating and reports an error', async () => {
@@ -96,6 +101,26 @@ describe('ModelRankingView', () => {
     await flushPromises()
     expect(showError).toHaveBeenCalledWith('Unable to create key')
     expect(buttons[0].attributes('disabled')).toBeUndefined()
+  })
+
+  it('uses the current origin when no public API address is configured', async () => {
+    vi.mocked(fetchModelRanking).mockResolvedValue({ range: '7d', items: [
+      { rank: 1, model: 'gpt-5', group_id: 7, group_name: 'Primary', heat_level: 5, heat_ratio: 100 }
+    ] })
+    vi.mocked(keysAPI.create).mockResolvedValue({ key: 'generated-key' } as never)
+    const wrapper = mount(ModelRankingView, {
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'en', messages })],
+        stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }, RouterLink: { template: '<a><slot /></a>' } }
+      }
+    })
+    await flushPromises()
+    await wrapper.find('.model-ranking-create').trigger('click')
+    await flushPromises()
+    const apiRow = wrapper.findAll('.model-ranking-created-row').find(row => row.text().includes('API URL'))!
+    expect(apiRow.text()).toContain(window.location.origin)
+    await apiRow.find('button').trigger('click')
+    expect(copyToClipboard).toHaveBeenCalledWith(window.location.origin)
   })
 
 })

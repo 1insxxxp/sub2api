@@ -41,10 +41,10 @@ func (r *dashboardAggregationRepository) SyncUserDashboardRollups(ctx context.Co
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err = tx.ExecContext(ctx, `SET LOCAL max_parallel_workers_per_gather = 0; SET LOCAL lock_timeout = '100ms'`); err != nil {
+	if _, err = tx.ExecContext(ctx, `SET LOCAL max_parallel_workers_per_gather = 0; SET LOCAL lock_timeout = '100ms'; SET LOCAL statement_timeout = '30s'; SET LOCAL work_mem = '16MB'`); err != nil {
 		return err
 	}
-	if _, err = syncDashboardUsageRollups(ctx, tx, cutoff); err != nil {
+	if _, err = syncDashboardUsageRollupBatch(ctx, tx, cutoff); err != nil {
 		return err
 	}
 	return tx.Commit()

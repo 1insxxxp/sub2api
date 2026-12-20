@@ -137,14 +137,17 @@ func BuildModelRanking(items []ModelRankingUsage) []ModelRankingItem {
 // modelRankingCache limits repeated global aggregations for the same authorized group scope.
 // A cached value is never shared between different group sets or time ranges.
 type modelRankingCache struct {
-	mu      sync.Mutex
-	entries map[string]modelRankingCacheEntry
-	flight  singleflight.Group
+	mu           sync.Mutex
+	entries      map[string]modelRankingCacheEntry
+	refreshing   map[string]bool
+	refreshCount int
+	flight       singleflight.Group
 }
 
 type modelRankingCacheEntry struct {
-	items     []ModelRankingItem
-	expiresAt time.Time
+	items      []ModelRankingItem
+	expiresAt  time.Time
+	retryAfter time.Time
 }
 
 func modelRankingCacheKey(r ModelRankingRange, groupIDs []int64) string {
@@ -169,15 +172,53 @@ func (c *modelRankingCache) get(key string) ([]ModelRankingItem, bool) {
 	return append([]ModelRankingItem{}, entry.items...), true
 }
 
+// getStale returns the last successful result for a bounded period after expiry.
+func (c *modelRankingCache) getStale(key string) ([]ModelRankingItem, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	entry, ok := c.entries[key]
+	if !ok || !time.Now().Before(entry.expiresAt.Add(10*time.Minute)) {
+		return nil, false
+	}
+	return append([]ModelRankingItem{}, entry.items...), true
+}
+
+// tryRefresh bounds concurrent background scans and deduplicates each scope.
+func (c *modelRankingCache) tryRefresh(key string, load func()) {
+	c.mu.Lock()
+	if c.refreshing == nil {
+		c.refreshing = make(map[string]bool)
+	}
+	entry, exists := c.entries[key]
+	if !exists || time.Now().Before(entry.retryAfter) || c.refreshing[key] || c.refreshCount >= 2 {
+		c.mu.Unlock()
+		return
+	}
+	entry.retryAfter = time.Now().Add(30 * time.Second)
+	c.entries[key] = entry
+	c.refreshing[key] = true
+	c.refreshCount++
+	c.mu.Unlock()
+	go func() {
+		defer func() {
+			c.mu.Lock()
+			delete(c.refreshing, key)
+			c.refreshCount--
+			c.mu.Unlock()
+		}()
+		load()
+	}()
+}
+
 func (c *modelRankingCache) set(key string, items []ModelRankingItem) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.entries == nil {
 		c.entries = make(map[string]modelRankingCacheEntry)
 	}
-	if len(c.entries) >= 128 {
+	if _, exists := c.entries[key]; !exists && len(c.entries) >= 128 {
 		for k, entry := range c.entries {
-			if !time.Now().Before(entry.expiresAt) {
+			if !time.Now().Before(entry.expiresAt.Add(10 * time.Minute)) {
 				delete(c.entries, k)
 			}
 		}
@@ -202,6 +243,27 @@ func (s *UsageService) GetModelRanking(ctx context.Context, rankingRange ModelRa
 	}
 	key := modelRankingCacheKey(parsed, groupIDs)
 	if items, ok := s.modelRankingCache.get(key); ok {
+		return items, nil
+	}
+	if items, ok := s.modelRankingCache.getStale(key); ok {
+		ids := append([]int64(nil), groupIDs...)
+		s.modelRankingCache.tryRefresh(key, func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer cancel()
+			_, _, _ = s.modelRankingCache.flight.Do(key, func() (any, error) {
+				if fresh, ok := s.modelRankingCache.get(key); ok {
+					return fresh, nil
+				}
+				end := time.Now().UTC()
+				usage, err := repo.GetModelRankingUsage(ctx, end.Add(-parsed.Duration()), end, ids)
+				if err != nil {
+					return nil, err
+				}
+				result := BuildModelRanking(usage)
+				s.modelRankingCache.set(key, result)
+				return result, nil
+			})
+		})
 		return items, nil
 	}
 	value, err, _ := s.modelRankingCache.flight.Do(key, func() (any, error) {
