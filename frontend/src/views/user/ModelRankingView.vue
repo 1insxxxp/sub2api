@@ -110,7 +110,7 @@
         <p>{{ t('modelRanking.apiUrlHint') }}</p>
         <div class="model-ranking-created-row">
           <span>{{ t('modelRanking.key') }}</span>
-          <code>{{ createdKey.key }}</code>
+          <code aria-hidden="true">••••••••••••••••</code>
           <button type="button" @click="copyToClipboard(createdKey.key)">{{ t('modelRanking.copy') }}</button>
         </div>
         <p>{{ t('modelRanking.keyScope') }}</p>

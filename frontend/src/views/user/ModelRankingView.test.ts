@@ -21,7 +21,7 @@ const messages = {
       eyebrow: 'Usage heat', title: 'Model Ranking', description: 'Description', refresh: 'Refresh', rangeLabel: 'Range',
       range24h: '24h', range7d: '7d', range30d: '30d', searchPlaceholder: 'Search', rank: 'Rank', model: 'Model',
       group: 'Group', heat: 'Heat', level: 'Level', heatLevel5: 'Very hot', heatLevel4: 'Hot', heatLevel3: 'Warm',
-      heatLevel2: 'Cool', heatLevel1: 'Cold', createKey: 'Create key', creating: 'Creating', createdTitle: 'Created', createdDescription: 'Description', apiUrl: 'API URL', apiUrlHint: 'Use the path for your protocol', key: 'Key', copy: 'Copy', keyScope: 'Group scope', manageKeys: 'Manage', createFailed: 'Failed', empty: 'Empty', noMatch: 'No match', loadFailed: 'Failed', retry: 'Retry', unknownGroup: 'Unknown'
+      heatLevel2: 'Cool', heatLevel1: 'Cold', createKey: 'Quick use', creating: 'Creating', createdTitle: 'Created', createdDescription: 'Description', apiUrl: 'API URL', apiUrlHint: 'Use the path for your protocol', key: 'Key', copy: 'Copy', keyScope: 'Group scope', manageKeys: 'Manage', createFailed: 'Failed', empty: 'Empty', noMatch: 'No match', loadFailed: 'Failed', retry: 'Retry', unknownGroup: 'Unknown'
     }
   }
 }
@@ -68,10 +68,15 @@ describe('ModelRankingView', () => {
       }
     })
     await flushPromises()
+    expect(wrapper.find('.model-ranking-create').text()).toBe('Quick use')
     await wrapper.find('.model-ranking-create').trigger('click')
     await flushPromises()
     expect(keysAPI.create).toHaveBeenCalledWith('gpt-5', 7)
-    expect(wrapper.text()).toContain('generated-key')
+    expect(wrapper.text()).not.toContain('generated-key')
+    const keyRow = wrapper.findAll('.model-ranking-created-row').find(row => row.text().startsWith('Key'))!
+    expect(keyRow.text()).toContain('••••••••••••••••')
+    await keyRow.find('button').trigger('click')
+    expect(copyToClipboard).toHaveBeenCalledWith('generated-key')
     expect(wrapper.text()).toContain('Group scope')
     const apiRow = wrapper.findAll('.model-ranking-created-row').find(row => row.text().includes('API URL'))!
     expect(apiRow.text()).toContain('https://api.example.com/root')
