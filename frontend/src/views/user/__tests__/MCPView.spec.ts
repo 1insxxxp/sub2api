@@ -23,9 +23,9 @@ function render() {
   const wrapper = mount(MCPView, {
     global: {
       stubs: {
-        BaseDialog: {
-          props: ['show', 'title'], emits: ['close'],
-          template: '<section v-if="show" role="dialog" :aria-label="title"><slot /><slot name="footer" /></section>'
+        PDialog: {
+          props: { open: Boolean, title: String, dismissible: Boolean }, emits: ['close'],
+          template: '<section v-if="open" role="dialog" :aria-label="title" :data-dismissible="dismissible"><slot /><slot name="footer" /></section>'
         },
         Icon: true
       }
@@ -102,7 +102,7 @@ describe('MCP OAuth connections', () => {
     listGrants.mockRejectedValueOnce({ message: 'Service unavailable' }).mockResolvedValueOnce([item])
     const wrapper = render()
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toBe('Service unavailable')
+    expect(wrapper.get('[role="alert"] p').text()).toBe('Service unavailable')
     await wrapper.get('[data-testid="refresh-grants"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
@@ -146,5 +146,25 @@ describe('MCP OAuth connections', () => {
     expect(wrapper.get('[data-grant-id="grant-1"]').text()).toContain('mcp.invalidated')
     expect(wrapper.get('[data-grant-id="grant-2"]').text()).toContain('mcp.expired')
     expect(wrapper.find('[data-grant-id="grant-1"] button').exists()).toBe(true)
+  })
+
+  it('blocks duplicate revoke and refresh requests while a confirmed revocation is pending', async () => {
+    listGrants.mockResolvedValue([item])
+    let resolveRevoke!: () => void
+    revokeGrant.mockReturnValueOnce(new Promise<void>(resolve => { resolveRevoke = resolve }))
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('[data-grant-id="grant-1"] button').trigger('click')
+    await wrapper.get('[data-testid="confirm-revoke"]').trigger('click')
+    expect(wrapper.get('[role="dialog"]').attributes('data-dismissible')).toBe('false')
+    expect(wrapper.get('[data-testid="confirm-revoke"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="refresh-grants"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-testid="confirm-revoke"]').trigger('click')
+    expect(revokeGrant).toHaveBeenCalledTimes(1)
+    expect(listGrants).toHaveBeenCalledTimes(1)
+    resolveRevoke()
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="refresh-grants"]').attributes('disabled')).toBeUndefined()
   })
 })

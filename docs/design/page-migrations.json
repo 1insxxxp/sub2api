@@ -415,7 +415,8 @@
       "mode": "main",
       "component": "frontend/src/views/public/LegalDocumentView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "legal-documents"
     },
     {
       "id": "main:/login",
@@ -571,7 +572,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/MCPView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "mcp-connections"
     },
     {
       "id": "main:/setup",
@@ -607,6 +609,28 @@
     }
   ],
   "units": [
+    {
+      "id": "legal-documents",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/public/LegalDocumentView.vue", "styleGuard": true, "publicComponents": ["PEmptyState", "PErrorState", "PIcon", "PSkeleton"] }
+      ],
+      "regions": ["公开文档导航、760px 阅读区域、主题和语言切换", "Markdown 排版、加载、缺失、空内容和失败重试"],
+      "compatibility": ["保留配置文档、路由 ID、更新时间、DOMPurify 清洗及内置合规文本", "仅修正语言切换后的合规文本响应，不修改协议内容"],
+      "remaining": ["真实设备与读屏验收"],
+      "evidence": ["frontend/src/views/public/__tests__/LegalDocumentView.spec.ts", "frontend/passion-preview/check_documents.py"]
+    },
+    {
+      "id": "mcp-connections",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/MCPView.vue", "styleGuard": true, "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PErrorState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput", "PSkeleton", "PStatusBadge"] }
+      ],
+      "regions": ["无外框的服务地址、连接步骤、应用权限与状态", "长名称和客户端 ID 换行、独立加载、失败重试、复制及撤销确认"],
+      "compatibility": ["保留 MCP 接口、权限、时间与撤销参数", "保留请求期间重复提交防护，失效应用仍可撤销，已撤销应用隐藏操作"],
+      "remaining": ["真实 OAuth 客户端撤销、真实设备与读屏验收"],
+      "evidence": ["frontend/src/views/user/__tests__/MCPView.spec.ts", "frontend/passion-preview/check_documents.py"]
+    },
     {
       "id": "auth-callbacks",
       "status": "review",
