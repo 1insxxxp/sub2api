@@ -1,0 +1,22 @@
+.passion-ui .p-prose { font: var(--p-type-body-large); overflow-wrap: anywhere; }
+.passion-ui .p-prose h1 { font: var(--p-type-page); }
+.passion-ui .p-prose h2 { font: var(--p-type-section); }
+.passion-ui .p-prose :is(h3, h4, h5, h6) { font-weight: 600; }
+.passion-ui .p-prose :is(h1, h2, h3, h4, h5, h6) { margin-block: var(--p-space-32) var(--p-space-12); }
+.passion-ui .p-prose p { margin-block-end: var(--p-space-16); }
+.passion-ui .p-prose a { color: var(--p-color-brand); text-decoration: underline; text-underline-offset: 3px; }
+.passion-ui .p-prose :is(ul, ol) { margin-block-end: var(--p-space-16); padding-inline-start: var(--p-space-24); }
+.passion-ui .p-prose ul { list-style: disc; }
+.passion-ui .p-prose ol { list-style: decimal; }
+.passion-ui .p-prose li { margin-block-end: var(--p-space-6); }
+.passion-ui .p-prose blockquote { margin-block: var(--p-space-24); border-inline-start: 2px solid var(--p-color-border-control); padding-inline-start: var(--p-space-16); color: var(--p-color-text-secondary); }
+.passion-ui .p-prose code { background: var(--p-color-surface-muted); border-radius: var(--p-radius-small); padding: 2px var(--p-space-4); font: var(--p-type-code); }
+.passion-ui .p-prose pre { max-width: 100%; overflow: auto; margin-block: var(--p-space-24); padding: var(--p-space-16); background: var(--p-color-surface-muted); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); }
+.passion-ui .p-prose pre code { padding: 0; background: transparent; }
+.passion-ui .p-prose table { display: block; max-width: 100%; overflow-x: auto; margin-block: var(--p-space-24); border-collapse: collapse; }
+.passion-ui .p-prose :is(th, td) { padding: var(--p-space-8) var(--p-space-12); border: 1px solid var(--p-color-border-subtle); text-align: start; }
+.passion-ui .p-prose th { background: var(--p-color-surface-muted); font-weight: 600; }
+.passion-ui .p-prose img { max-width: 100%; height: auto; margin-block: var(--p-space-24); border-radius: var(--p-radius-small); }
+.passion-ui .p-prose hr { margin-block: var(--p-space-32); border-color: var(--p-color-border-subtle); }
+.passion-ui .p-prose :is(iframe, video, audio, svg) { max-width: 100%; }
+.passion-ui .p-prose > :first-child { margin-block-start: 0; }

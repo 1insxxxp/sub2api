@@ -31,7 +31,7 @@ const views: VueWrapper[] = []
 async function render(path = '/dashboard') {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['/dashboard', '/keys'].map(path => ({ path, component: { template: '<main />' } })),
+    routes: ['/dashboard', '/keys', '/custom/:id'].map(path => ({ path, component: { template: '<main />' } })),
   })
   await router.push(path)
   const view = mount(FloatingSupport, {
@@ -68,6 +68,21 @@ afterEach(() => {
 })
 
 describe('floating support', () => {
+  it('parks while reading a custom page and restores the previous position without changing the saved preference', async () => {
+    const saved = JSON.stringify({ x: .35, y: .62 })
+    localStorage.setItem('onsite-support:position:v2', saved)
+    const { view, router } = await render('/custom/guide')
+    const dock = view.get('.floating-support').element as HTMLElement
+    expect(dock.style.getPropertyValue('--support-dock-x')).toBe('100%')
+    expect(dock.style.getPropertyValue('--support-dock-y')).toBe('100%')
+    expect(dock.dataset.tucked).toBe('true')
+    await router.push('/keys')
+    await flushPromises()
+    expect(dock.style.getPropertyValue('--support-dock-x')).toBe('35%')
+    expect(dock.style.getPropertyValue('--support-dock-y')).toBe('62%')
+    expect(localStorage.getItem('onsite-support:position:v2')).toBe(saved)
+  })
+
   it('renders the classic yolk face with two eyes inside the accessible launcher', async () => {
     const { view } = await render()
     const button = view.get('[data-test="support-launcher"]')

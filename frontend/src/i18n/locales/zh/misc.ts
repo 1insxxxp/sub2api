@@ -80,6 +80,9 @@ export default {
     notConfiguredTitle: '页面链接未配置',
     notConfiguredDesc: '该自定义页面的 URL 未正确配置。',
     tableOfContents: '目录',
+    empty: '暂无页面内容',
+    loadFailed: '页面加载失败',
+    retryLater: '暂时无法获取页面内容，请稍后重试。',
     copyCode: '复制',
     copiedCode: '已复制',
     copyCodeFailed: '失败'

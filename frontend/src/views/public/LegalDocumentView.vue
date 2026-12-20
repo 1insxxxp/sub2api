@@ -29,7 +29,7 @@
           <h1>{{ currentDocument.title }}</h1>
           <p v-if="updatedAt" class="legal-updated">{{ t('legal.updatedAt', { date: updatedAt }) }}</p>
         </header>
-        <div v-if="hasContent" class="legal-document-content" v-html="renderedHtml"></div>
+        <div v-if="hasContent" class="legal-document-content p-prose" v-html="renderedHtml"></div>
         <PEmptyState v-else :title="t('legal.empty')" icon="document" compact />
       </article>
     </main>
@@ -122,26 +122,6 @@ onMounted(() => { void loadSettings() })
 .legal-title > p { display: flex; align-items: center; gap: var(--p-space-8); color: var(--p-color-brand); font: var(--p-type-label); }
 .legal-title h1 { margin-block-start: var(--p-space-12); overflow-wrap: anywhere; }
 .legal-title .legal-updated { margin-block-start: var(--p-space-12); color: var(--p-color-text-secondary); }
-.legal-document-content { line-height: 1.85; overflow-wrap: anywhere; }
-.legal-document-content :deep(h1) { font: var(--p-type-page); }
-.legal-document-content :deep(h2) { font: var(--p-type-section); }
-.legal-document-content :deep(h3), .legal-document-content :deep(h4), .legal-document-content :deep(h5), .legal-document-content :deep(h6) { font-weight: 600; }
-.legal-document-content :deep(:is(h1, h2, h3, h4, h5, h6)) { margin-block: var(--p-space-32) var(--p-space-12); }
-.legal-document-content :deep(p) { margin-block-end: var(--p-space-16); }
-.legal-document-content :deep(a) { color: var(--p-color-brand); text-decoration: underline; text-underline-offset: 3px; }
-.legal-document-content :deep(:is(ul, ol)) { margin-block-end: var(--p-space-16); padding-inline-start: var(--p-space-24); }
-.legal-document-content :deep(ul) { list-style: disc; }
-.legal-document-content :deep(ol) { list-style: decimal; }
-.legal-document-content :deep(li) { margin-block-end: var(--p-space-6); }
-.legal-document-content :deep(blockquote) { margin-block: var(--p-space-24); border-inline-start: 2px solid var(--p-color-border-control); padding-inline-start: var(--p-space-16); color: var(--p-color-text-secondary); }
-.legal-document-content :deep(code) { background: var(--p-color-surface-muted); border-radius: var(--p-radius-small); padding: 2px var(--p-space-4); font: var(--p-type-code); }
-.legal-document-content :deep(pre) { max-width: 100%; overflow: auto; margin-block: var(--p-space-24); padding: var(--p-space-16); background: var(--p-color-surface-muted); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); }
-.legal-document-content :deep(pre code) { padding: 0; background: transparent; }
-.legal-document-content :deep(table) { display: block; max-width: 100%; overflow-x: auto; margin-block: var(--p-space-24); border-collapse: collapse; }
-.legal-document-content :deep(:is(th, td)) { padding: var(--p-space-8) var(--p-space-12); border: 1px solid var(--p-color-border-subtle); text-align: start; }
-.legal-document-content :deep(th) { background: var(--p-color-surface-muted); font-weight: 600; }
-.legal-document-content :deep(img) { max-width: 100%; height: auto; margin-block: var(--p-space-24); border-radius: var(--p-radius-small); }
-.legal-document-content :deep(hr) { margin-block: var(--p-space-32); border-color: var(--p-color-border-subtle); }
 @media (max-width: 639px) {
   .legal-navigation { flex-wrap: wrap; padding: var(--p-space-12) var(--p-space-16); }
   .legal-reading { padding: var(--p-space-24) var(--p-space-16) var(--p-space-40); }
