@@ -1,23 +1,21 @@
 <template>
   <div class="account-table-actions">
     <slot name="before"></slot>
-    <button type="button" @click="$emit('refresh')" :disabled="loading" class="btn btn-secondary account-refresh-action" :aria-label="t('common.refresh')" :title="t('common.refresh')">
-      <Icon name="refresh" size="sm" :class="[loading ? 'animate-spin' : '']" />
-    </button>
     <slot name="after"></slot>
     <slot name="beforeCreate"></slot>
-    <button type="button" @click="$emit('create')" class="btn btn-primary account-create-action" :aria-label="t('admin.accounts.createAccount')" :title="t('admin.accounts.createAccount')">
-      <Icon name="plus" size="sm" />
+    <PButton @click="$emit('create')" variant="primary" class="account-create-action" :aria-label="t('admin.accounts.createAccount')" :title="t('admin.accounts.createAccount')">
+      <template #leading><PIcon name="plus" /></template>
       <span class="sm:hidden">{{ t('common.create') }}</span>
       <span class="hidden sm:inline">{{ t('admin.accounts.createAccount') }}</span>
-    </button>
+    </PButton>
     <slot name="afterCreate"></slot>
+    <PIconButton @click="$emit('refresh')" :disabled="loading" :loading="loading" variant="secondary" class="account-refresh-action" icon="refresh" :label="t('common.refresh')" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PIcon, PIconButton } from '@/components/passion'
 
 defineProps<{ loading?: boolean }>()
 defineEmits(['refresh', 'create'])
@@ -30,18 +28,18 @@ const { t } = useI18n()
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--p-space-8);
   min-width: 0;
 }
 
 .account-refresh-action,
 .account-create-action {
-  min-height: 2.25rem;
-  border-radius: 6px;
+  min-height: var(--p-size-control-default);
+  border-radius: var(--p-radius-control);
 }
 
 .account-refresh-action {
-  width: 2.25rem;
+  width: var(--p-size-control-default);
   padding: 0;
 }
 

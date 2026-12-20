@@ -88,7 +88,8 @@ export default {
   keys: {
     title: 'API 密钥',
     description: '管理您的 API 密钥和访问令牌',
-    searchPlaceholder: '搜索名称或Key...',
+    searchPlaceholder: '搜索名称或密钥',
+    searchShort: '搜索密钥',
     endpoints: {
       title: 'API 端点',
       routes: '接入线路',
@@ -164,6 +165,8 @@ export default {
     selectStatus: '选择状态',
     saving: '保存中...',
     noKeysYet: '暂无 API 密钥',
+    noMatches: '没有符合条件的密钥',
+    resetQuery: '清空搜索和筛选',
     createFirstKey: '创建您的第一个 API 密钥以开始使用 API。',
     keyCreatedSuccess: 'API 密钥创建成功',
     keyUpdatedSuccess: 'API 密钥更新成功',

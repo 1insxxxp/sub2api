@@ -81,6 +81,8 @@ describe('Passion UI preview contracts', () => {
     const wrapper = mount(PListToolbar, { props: { filterLabel: 'Filters', activeFilters: 2 }, slots: { filters: '<input />' } })
     const trigger = wrapper.get('button')
     expect(trigger.text()).toContain('2')
+    expect(trigger.attributes('aria-label')).toBe('Filters')
+    expect(trigger.attributes('title')).toBe('Filters')
     await trigger.trigger('click')
     expect(wrapper.emitted('update:filtersOpen')).toEqual([[true]])
     await wrapper.get('input').setValue('value')

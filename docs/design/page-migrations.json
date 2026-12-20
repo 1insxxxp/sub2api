@@ -1,0 +1,745 @@
+{
+  "schemaVersion": 1,
+  "designVersion": "1.2.0",
+  "updated": "2026-12-20",
+  "pages": [
+    {
+      "id": "main:/:pathMatch(.*)*",
+      "route": "/:pathMatch(.*)*",
+      "mode": "main",
+      "component": "frontend/src/views/NotFoundView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/accounts",
+      "route": "/admin/accounts",
+      "mode": "main",
+      "component": "frontend/src/views/admin/AccountsView.vue",
+      "shell": "passion-admin",
+      "status": "review",
+      "unit": "accounts"
+    },
+    {
+      "id": "main:/admin/affiliates/invites",
+      "route": "/admin/affiliates/invites",
+      "mode": "main",
+      "component": "frontend/src/views/admin/affiliates/AdminAffiliateInvitesView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/affiliates/rebates",
+      "route": "/admin/affiliates/rebates",
+      "mode": "main",
+      "component": "frontend/src/views/admin/affiliates/AdminAffiliateRebatesView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/affiliates/summary",
+      "route": "/admin/affiliates/summary",
+      "mode": "main",
+      "component": "frontend/src/views/admin/affiliates/AdminAffiliateSummaryView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/affiliates/transfers",
+      "route": "/admin/affiliates/transfers",
+      "mode": "main",
+      "component": "frontend/src/views/admin/affiliates/AdminAffiliateTransfersView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/announcements",
+      "route": "/admin/announcements",
+      "mode": "main",
+      "component": "frontend/src/views/admin/AnnouncementsView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/audit-logs",
+      "route": "/admin/audit-logs",
+      "mode": "main",
+      "component": "frontend/src/views/admin/AuditLogView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/channels/monitor",
+      "route": "/admin/channels/monitor",
+      "mode": "main",
+      "component": "frontend/src/views/admin/ChannelMonitorView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/channels/pricing",
+      "route": "/admin/channels/pricing",
+      "mode": "main",
+      "component": "frontend/src/views/admin/ChannelsView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/checkins",
+      "route": "/admin/checkins",
+      "mode": "main",
+      "component": "frontend/src/views/admin/CheckinsView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/dashboard",
+      "route": "/admin/dashboard",
+      "mode": "main",
+      "component": "frontend/src/views/admin/DashboardView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/groups",
+      "route": "/admin/groups",
+      "mode": "main",
+      "component": "frontend/src/views/admin/GroupsView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/lottery",
+      "route": "/admin/lottery",
+      "mode": "main",
+      "component": "frontend/src/views/admin/LotteryView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/ops",
+      "route": "/admin/ops",
+      "mode": "main",
+      "component": "frontend/src/views/admin/ops/OpsDashboard.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/orders",
+      "route": "/admin/orders",
+      "mode": "main",
+      "component": "frontend/src/views/admin/orders/AdminOrdersView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/orders/dashboard",
+      "route": "/admin/orders/dashboard",
+      "mode": "main",
+      "component": "frontend/src/views/admin/orders/AdminPaymentDashboardView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/orders/plans",
+      "route": "/admin/orders/plans",
+      "mode": "main",
+      "component": "frontend/src/views/admin/orders/AdminPaymentPlansView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/plugins",
+      "route": "/admin/plugins",
+      "mode": "main",
+      "component": "frontend/src/views/admin/PluginsView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/promo-codes",
+      "route": "/admin/promo-codes",
+      "mode": "main",
+      "component": "frontend/src/views/admin/PromoCodesView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/prompt-audit",
+      "route": "/admin/prompt-audit",
+      "mode": "main",
+      "component": "frontend/src/features/prompt-audit/PromptAuditView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/proxies",
+      "route": "/admin/proxies",
+      "mode": "main",
+      "component": "frontend/src/views/admin/ProxiesView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/redeem",
+      "route": "/admin/redeem",
+      "mode": "main",
+      "component": "frontend/src/views/admin/RedeemView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/risk-control",
+      "route": "/admin/risk-control",
+      "mode": "main",
+      "component": "frontend/src/views/admin/RiskControlView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/settings",
+      "route": "/admin/settings",
+      "mode": "main",
+      "component": "frontend/src/views/admin/SettingsView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/subscriptions",
+      "route": "/admin/subscriptions",
+      "mode": "main",
+      "component": "frontend/src/views/admin/SubscriptionsView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/usage",
+      "route": "/admin/usage",
+      "mode": "main",
+      "component": "frontend/src/views/admin/UsageView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/users",
+      "route": "/admin/users",
+      "mode": "main",
+      "component": "frontend/src/views/admin/UsersView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/admin/workbench",
+      "route": "/admin/workbench",
+      "mode": "main",
+      "component": "frontend/src/views/admin/AdminWorkbenchView.vue",
+      "shell": "passion-admin",
+      "status": "pending"
+    },
+    {
+      "id": "main:/affiliate",
+      "route": "/affiliate",
+      "mode": "main",
+      "component": "frontend/src/views/user/AffiliateView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/auth/callback",
+      "route": "/auth/callback",
+      "mode": "main",
+      "component": "frontend/src/views/auth/OAuthCallbackView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/auth/dingtalk/callback",
+      "route": "/auth/dingtalk/callback",
+      "mode": "main",
+      "component": "frontend/src/views/auth/DingTalkCallbackView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/auth/dingtalk/email-completion",
+      "route": "/auth/dingtalk/email-completion",
+      "mode": "main",
+      "component": "frontend/src/views/auth/DingTalkEmailCompletionView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/auth/linuxdo/callback",
+      "route": "/auth/linuxdo/callback",
+      "mode": "main",
+      "component": "frontend/src/views/auth/LinuxDoCallbackView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/auth/oidc/callback",
+      "route": "/auth/oidc/callback",
+      "mode": "main",
+      "component": "frontend/src/views/auth/OidcCallbackView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/auth/wechat/callback",
+      "route": "/auth/wechat/callback",
+      "mode": "main",
+      "component": "frontend/src/views/auth/WechatCallbackView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/auth/wechat/payment/callback",
+      "route": "/auth/wechat/payment/callback",
+      "mode": "main",
+      "component": "frontend/src/views/auth/WechatPaymentCallbackView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/available-channels",
+      "route": "/available-channels",
+      "mode": "main",
+      "component": "frontend/src/views/user/AvailableChannelsView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/balance-transfer",
+      "route": "/balance-transfer",
+      "mode": "main",
+      "component": "frontend/src/views/user/BalanceTransferView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/batch-image",
+      "route": "/batch-image",
+      "mode": "main",
+      "component": "frontend/src/views/user/BatchImageGuideView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/custom-groups",
+      "route": "/custom-groups",
+      "mode": "main",
+      "component": "frontend/src/views/user/CustomGroupsView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/custom/:id",
+      "route": "/custom/:id",
+      "mode": "main",
+      "component": "frontend/src/views/user/CustomPageView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/dashboard",
+      "route": "/dashboard",
+      "mode": "main",
+      "component": "frontend/src/views/user/DashboardView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/email-verify",
+      "route": "/email-verify",
+      "mode": "main",
+      "component": "frontend/src/views/auth/EmailVerifyView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/forgot-password",
+      "route": "/forgot-password",
+      "mode": "main",
+      "component": "frontend/src/views/auth/ForgotPasswordView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/home",
+      "route": "/home",
+      "mode": "main",
+      "component": "frontend/src/views/HomeView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/images",
+      "route": "/images",
+      "mode": "main",
+      "component": "frontend/src/views/user/ImageStudioView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/key-usage",
+      "route": "/key-usage",
+      "mode": "main",
+      "component": "frontend/src/views/KeyUsageView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/keys",
+      "route": "/keys",
+      "mode": "main",
+      "component": "frontend/src/views/user/KeysView.vue",
+      "shell": "legacy",
+      "status": "review",
+      "unit": "keys"
+    },
+    {
+      "id": "main:/legal/:documentId",
+      "route": "/legal/:documentId",
+      "mode": "main",
+      "component": "frontend/src/views/public/LegalDocumentView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/login",
+      "route": "/login",
+      "mode": "main",
+      "component": "frontend/src/views/auth/LoginView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/lottery",
+      "route": "/lottery",
+      "mode": "main",
+      "component": "frontend/src/views/user/LotteryView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/model-plaza",
+      "route": "/model-plaza",
+      "mode": "main",
+      "component": "frontend/src/views/ModelPlazaView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/model-ranking",
+      "route": "/model-ranking",
+      "mode": "main",
+      "component": "frontend/src/views/user/ModelRankingView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/model-status",
+      "route": "/model-status",
+      "mode": "main",
+      "component": "frontend/src/views/ModelStatusView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/monitor",
+      "route": "/monitor",
+      "mode": "main",
+      "component": "frontend/src/views/user/ChannelStatusView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/oauth/mcp/authorize",
+      "route": "/oauth/mcp/authorize",
+      "mode": "main",
+      "component": "frontend/src/views/auth/MCPOAuthAuthorizeView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/orders",
+      "route": "/orders",
+      "mode": "main",
+      "component": "frontend/src/views/user/UserOrdersView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/payment/airwallex",
+      "route": "/payment/airwallex",
+      "mode": "main",
+      "component": "frontend/src/views/user/AirwallexPaymentView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/payment/qrcode",
+      "route": "/payment/qrcode",
+      "mode": "main",
+      "component": "frontend/src/views/user/PaymentQRCodeView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/payment/result",
+      "route": "/payment/result",
+      "mode": "main",
+      "component": "frontend/src/views/user/PaymentResultView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/payment/stripe",
+      "route": "/payment/stripe",
+      "mode": "main",
+      "component": "frontend/src/views/user/StripePaymentView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/payment/stripe-popup",
+      "route": "/payment/stripe-popup",
+      "mode": "main",
+      "component": "frontend/src/views/user/StripePopupView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/profile",
+      "route": "/profile",
+      "mode": "main",
+      "component": "frontend/src/views/user/ProfileView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/purchase",
+      "route": "/purchase",
+      "mode": "main",
+      "component": "frontend/src/views/user/PaymentView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/redeem",
+      "route": "/redeem",
+      "mode": "main",
+      "component": "frontend/src/views/user/RedeemView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/register",
+      "route": "/register",
+      "mode": "main",
+      "component": "frontend/src/views/auth/RegisterView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/reset-password",
+      "route": "/reset-password",
+      "mode": "main",
+      "component": "frontend/src/views/auth/ResetPasswordView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/settings/mcp",
+      "route": "/settings/mcp",
+      "mode": "main",
+      "component": "frontend/src/views/user/MCPView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/setup",
+      "route": "/setup",
+      "mode": "main",
+      "component": "frontend/src/views/setup/SetupWizardView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/subscriptions",
+      "route": "/subscriptions",
+      "mode": "main",
+      "component": "frontend/src/views/user/SubscriptionsView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "main:/usage",
+      "route": "/usage",
+      "mode": "main",
+      "component": "frontend/src/views/user/UsageView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    },
+    {
+      "id": "standalone-status:/",
+      "route": "/",
+      "mode": "standalone-status",
+      "component": "frontend/src/views/ModelStatusView.vue",
+      "shell": "legacy",
+      "status": "pending"
+    }
+  ],
+  "units": [
+    {
+      "id": "admin-shell",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/styles/admin-passion.css",
+          "styleGuard": true,
+          "scope": ".admin-console-theme.passion-ui",
+          "important": 1
+        },
+        {
+          "path": "frontend/src/App.vue"
+        },
+        {
+          "path": "frontend/src/components/layout/AppLayout.vue"
+        },
+        {
+          "path": "frontend/src/components/layout/AppSidebar.vue",
+          "publicComponents": [
+            "PThemePicker"
+          ]
+        },
+        {
+          "path": "frontend/src/composables/useAdminDesignScope.ts"
+        },
+        {
+          "path": "frontend/src/composables/usePassionAppearance.ts"
+        }
+      ],
+      "regions": [
+        "28个管理员路由共享侧栏、顶部栏、页面画布与间距",
+        "四色盘及浅深主题，同步已存在的主题偏好",
+        "原有公共表面、控件、菜单与对话框兼容桥接",
+        "H5抽屉、44px导航触控区及路由离开时作用域恢复"
+      ],
+      "compatibility": [
+        "AppLayout/AppHeader/AppSidebar保留导航、权限、余额及现有事件",
+        "未迁移的页面仍使用原业务组件和旧工具类",
+        "既有BaseDialog、Select与DataTable继续负责业务与交互"
+      ],
+      "remaining": [
+        "其余管理员页面内部逐页迁移与完整业务回归",
+        "真实权限、原生移动设备与辅助技术验收"
+      ],
+      "evidence": [
+        "frontend/src/composables/__tests__/useAdminDesignScope.spec.ts",
+        "frontend/src/components/layout/__tests__/AppLayoutMobileSidebar.spec.ts",
+        "frontend/passion-preview/check_admin.py"
+      ]
+    },
+    {
+      "id": "accounts",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/admin/AccountsView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PListToolbar",
+            "PSearchInput",
+            "PSwitch"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/account/AccountTableActions.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PIcon",
+            "PIconButton"
+          ]
+        }
+      ],
+      "regions": [
+        "搜索、筛选展开、创建和刷新操作区",
+        "PC高密度列表及长账号名",
+        "1024px以下H5记录、选择、余额和详情层级"
+      ],
+      "compatibility": [
+        "五个可搜索Select继续保留，PSelect尚不支持其搜索能力",
+        "DataTable、Pagination、状态指示器及领域弹窗保留",
+        "原账号API、筛选持久化、调度、批量、探测与计费语义不变"
+      ],
+      "remaining": [
+        "领域表单和对话框内部控件迁移",
+        "真实数据的探测、导入导出、定价及编辑保存端到端验收"
+      ],
+      "evidence": [
+        "frontend/src/views/admin/__tests__/AccountsView.filtersPersistence.spec.ts",
+        "frontend/src/views/admin/__tests__/AccountsView.mobileStyles.spec.ts",
+        "frontend/passion-preview/check_admin.py"
+      ]
+    },
+    {
+      "id": "keys",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/user/KeysView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PErrorState",
+            "PIcon",
+            "PIconButton",
+            "PInlineAlert",
+            "PListToolbar",
+            "PProgress",
+            "PSearchInput",
+            "PSelect",
+            "PStatusBadge",
+            "PSwitch"
+          ]
+        },
+        {
+          "path": "frontend/src/components/keys/KeyMobileCard.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIconButton",
+            "PRecordCard"
+          ]
+        },
+        {
+          "path": "frontend/src/components/keys/EndpointPopover.vue",
+          "styleGuard": true
+        }
+      ],
+      "regions": [
+        "页面内隔离主题与Teleport色盘传递",
+        "列表工具栏、空状态、失败重试、状态和进度",
+        "手机记录、44px操作和详情展开",
+        "创建及编辑开关、轻量菜单与分组选择外观"
+      ],
+      "compatibility": [
+        "DataTable、Pagination、BaseDialog和复杂分组Select继续保留",
+        "API密钥业务、权限、数据字段及提交结构不变",
+        "用户端共享AppLayout框架仍等待迁移"
+      ],
+      "remaining": [
+        "复杂表单及兼容组件的完整迁移",
+        "真实后端的创建、编辑、批量保存及授权场景端到端验收"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/KeysView.spec.ts",
+        "frontend/src/views/user/__tests__/KeysViewLayout.spec.ts",
+        "frontend/src/components/common/__tests__/DataTable.spec.ts",
+        "frontend/passion-preview/check_keys.py"
+      ]
+    }
+  ]
+}

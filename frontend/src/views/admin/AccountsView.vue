@@ -4,13 +4,14 @@
     <div class="admin-workbench-page accounts-admin-page w-full min-w-0 space-y-6">
       <TablePageLayout>
       <template #filters>
-        <AdminListToolbar :active-filters="activeFilterCount" filter-id="account-list-filters" filter-state-key="admin-accounts-filters-expanded">
+        <PListToolbar v-model:filters-open="filtersOpen" class="accounts-toolbar" :active-filters="activeFilterCount" :filter-label="t('common.filter')">
           <template #search>
-            <SearchInput
+            <PSearchInput
               v-model="params.search"
+              :label="t('admin.accounts.searchAccounts')"
+              :clear-label="t('common.clear')"
               :placeholder="t('admin.accounts.searchAccounts')"
               @search="debouncedReload"
-              @update:model-value="debouncedReload"
             />
           </template>
           <template #actions>
@@ -210,7 +211,7 @@
               </div>
             </div>
           </template>
-        </AdminListToolbar>
+        </PListToolbar>
         <AccountBulkActionsBar
           class="account-bulk-bar"
           :can-accept="authStore.isAdmin"
@@ -250,6 +251,7 @@
           :columns="cols"
           :data="accounts"
           :mobile-layout="accountMobileLayout"
+          :desktop-breakpoint="1024"
           :loading="loading && accounts.length === 0"
           row-key="id"
           :server-side-sort="true"
@@ -262,16 +264,17 @@
           :virtualize-threshold="50"
         >
           <template #header-select>
-            <input
+            <label class="account-select-target"><input
               type="checkbox"
               class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               :checked="allVisibleSelected"
+              :aria-label="t('common.selectAll')"
               @click.stop
               @change="toggleSelectAllVisible($event)"
-            />
+            /></label>
           </template>
           <template #cell-select="{ row }">
-            <input
+            <label class="account-select-target"><input
               type="checkbox"
               :checked="isSelected(row.id)"
               :aria-label="`${t('common.selectOption')} ${row.name}`"
@@ -279,13 +282,13 @@
               @click.stop
               @change="toggleSel(row.id)"
               class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-            />
+            /></label>
           </template>
           <template #cell-id="{ value }">
             <span class="font-mono text-xs text-gray-500 dark:text-gray-400">#{{ value }}</span>
           </template>
           <template #cell-name="{ row, value }">
-            <div class="flex flex-col">
+            <div class="account-identity flex flex-col">
               <div class="flex items-center gap-1">
                 <HelpTooltip
                   v-if="accountHomepageUrl(row)"
@@ -304,7 +307,7 @@
                     </a>
                   </template>
                 </HelpTooltip>
-                <span v-else class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+                <span v-else :title="value" class="account-name font-medium text-gray-900 dark:text-white">{{ value }}</span>
                 <button
                   v-if="row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream')"
                   type="button"
@@ -368,9 +371,11 @@
             </div>
           </template>
           <template #cell-schedulable="{ row }">
-            <button @click="handleToggleSchedulable(row)" :disabled="togglingSchedulable === row.id" class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-dark-800" :class="[row.schedulable ? 'bg-primary-500 hover:bg-primary-600' : 'bg-gray-200 hover:bg-gray-300 dark:bg-dark-600 dark:hover:bg-dark-500']" :title="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')">
-              <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out" :class="[row.schedulable ? 'translate-x-4' : 'translate-x-0']" />
-            </button>
+            <PSwitch :model-value="row.schedulable" :loading="togglingSchedulable === row.id"
+              class="account-schedule-switch"
+              :label="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')"
+              :title="row.schedulable ? t('admin.accounts.schedulableEnabled') : t('admin.accounts.schedulableDisabled')"
+              @update:model-value="handleToggleSchedulable(row)" />
           </template>
           <template #cell-today_stats="{ row }">
             <AccountTodayStatsCell
@@ -451,7 +456,7 @@
               <span>{{ column.label }}</span>
               <button
                 type="button"
-                class="inline-flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-[var(--workspace-hover)] hover:text-primary-600 disabled:opacity-50 dark:text-gray-400 dark:hover:text-primary-300"
+                class="inline-flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-[var(--p-color-hover)] hover:text-primary-600 disabled:opacity-50 dark:text-gray-400 dark:hover:text-primary-300"
                 :title="t('admin.accounts.upstreamBalance.refresh')"
                 :aria-label="t('admin.accounts.upstreamBalance.refresh')"
                 :disabled="upstreamBalanceRefreshing || accounts.length === 0"
@@ -477,7 +482,7 @@
                 <button
                   v-if="canRefreshUpstreamBalance(row)"
                   type="button"
-                  class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-gray-500 hover:bg-[var(--workspace-hover)] hover:text-primary-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 disabled:opacity-50 dark:text-gray-400 dark:hover:text-primary-300 lg:h-6 lg:w-6"
+                  class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-gray-500 hover:bg-[var(--p-color-hover)] hover:text-primary-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 disabled:opacity-50 dark:text-gray-400 dark:hover:text-primary-300 lg:h-6 lg:w-6"
                   :title="t('admin.accounts.upstreamBalance.refresh')"
                   :aria-label="t('admin.accounts.upstreamBalance.refreshAccount', { name: row.name })"
                   :aria-busy="upstreamBalanceRowRequests.has(row.id)"
@@ -626,7 +631,7 @@
 <script setup lang="ts">
 import AccountModelPricingDialog from '@/components/admin/account/AccountModelPricingDialog.vue'
 import { ref, reactive, computed, onMounted, onUnmounted, toRaw, watch } from 'vue'
-import { useIntervalFn } from '@vueuse/core'
+import { useIntervalFn, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -638,9 +643,8 @@ import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
+import { PListToolbar, PSearchInput, PSwitch } from '@/components/passion'
 import DataTable from '@/components/common/DataTable.vue'
-import SearchInput from '@/components/common/SearchInput.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -861,6 +865,18 @@ const HIDDEN_COLUMNS_CURRENT_VERSION = 'scheduler-score-hidden-by-default'
 // Sorting settings
 const ACCOUNT_SORT_STORAGE_KEY = 'account-table-sort'
 const ACCOUNT_FILTERS_STORAGE_KEY = 'account-list-filters'
+const desktopToolbar = useMediaQuery('(min-width: 1024px)')
+const FILTERS_EXPANDED_KEY = 'admin-accounts-filters-expanded'
+const filtersOpen = ref((() => {
+  try {
+    const saved = localStorage.getItem(FILTERS_EXPANDED_KEY)
+    return saved === null ? desktopToolbar.value : saved === 'true'
+  } catch { return desktopToolbar.value }
+})())
+watch(filtersOpen, value => {
+  try { localStorage.setItem(FILTERS_EXPANDED_KEY, String(value)) }
+  catch { /* Filtering remains available without browser storage. */ }
+})
 type AccountSortOrder = 'asc' | 'desc'
 type AccountSortState = {
   sort_by: string
@@ -2220,13 +2236,13 @@ function getOpenAICompactMeta(row: any): { label: string; className: string; dot
       return {
         label: t('admin.accounts.openai.compactSupported'),
         className: 'text-emerald-600 dark:text-emerald-300',
-        dotClass: 'bg-emerald-500 shadow-[0_0_0_2px_rgba(16,185,129,0.14)]'
+        dotClass: 'bg-emerald-500'
       }
     case 'blocked':
       return {
         label: t('admin.accounts.openai.compactUnsupported'),
         className: 'text-rose-600 dark:text-rose-300',
-        dotClass: 'bg-rose-500 shadow-[0_0_0_2px_rgba(244,63,94,0.14)]'
+        dotClass: 'bg-rose-500'
       }
     case 'auto':
       return {
@@ -3106,6 +3122,23 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.accounts-admin-page :deep(.accounts-toolbar) {
+  gap: var(--p-space-12);
+  padding-bottom: var(--p-space-12);
+  border-bottom: 1px solid var(--p-color-border-subtle);
+}
+.accounts-admin-page :deep(.accounts-toolbar .p-controls) { gap: var(--p-space-8); }
+.accounts-admin-page :deep(.accounts-toolbar .p-filters) { display: block; }
+.accounts-admin-page :deep(.account-table-actions) { gap: var(--p-space-8); }
+.accounts-admin-page :deep(.admin-table-stage) { box-shadow: none; }
+.accounts-admin-page :deep(.admin-table-header-cell) { white-space: nowrap; }
+.account-select-target { display: inline-grid; place-items: center; cursor: pointer; }
+.account-schedule-switch { font-size: 0; gap: 0; }
+@media (min-width: 1024px) {
+  .account-identity { max-width: 16rem; }
+  .account-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+}
+
 .account-toolbar-action {
   width: 2.25rem;
   min-height: 2.25rem;
@@ -3120,7 +3153,7 @@ onUnmounted(() => {
   margin: 0;
   padding: 0.5rem 0 0;
   border: 0;
-  border-top: 1px solid var(--workspace-divider);
+  border-top: 1px solid var(--p-color-border-subtle);
   border-radius: 0;
   background: transparent;
 }
@@ -3132,7 +3165,7 @@ onUnmounted(() => {
 }
 
 .accounts-admin-page :deep(.account-bulk-bar > div > span) {
-  color: var(--workspace-muted);
+  color: var(--p-color-text-secondary);
   font-size: 0.75rem;
 }
 
@@ -3149,7 +3182,7 @@ onUnmounted(() => {
   align-items: center;
   min-width: 0;
   gap: 0.5rem;
-  color: var(--workspace-muted);
+  color: var(--p-color-text-secondary);
   font-size: 0.75rem;
 }
 
@@ -3167,10 +3200,10 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.375rem 0.625rem;
-  border: 1px solid var(--workspace-rule);
+  border: 1px solid var(--p-color-border-subtle);
   border-radius: 6px;
-  color: var(--workspace-ink);
-  background: var(--workspace-control);
+  color: var(--p-color-text);
+  background: var(--p-color-surface);
   font-size: 0.75rem;
   text-align: left;
 }
@@ -3198,13 +3231,13 @@ onUnmounted(() => {
 @media (max-width: 1023px) {
   .accounts-admin-page :deep(.admin-record) {
     border-radius: 8px;
-    background: var(--workspace-solid);
-    box-shadow: var(--workspace-shadow);
+    background: var(--p-color-surface);
+    box-shadow: none;
   }
 
   .accounts-admin-page :deep(.admin-record-header) {
     display: grid;
-    grid-template-columns: 1.125rem minmax(0, 1fr) auto;
+    grid-template-columns: var(--p-size-touch-target) minmax(0, 1fr) auto;
     align-items: start;
     gap: 0.375rem 0.75rem;
     padding: 1rem 1rem 0.875rem;
@@ -3243,7 +3276,7 @@ onUnmounted(() => {
 
   .account-mobile-id {
     margin-left: 0.375rem;
-    color: var(--workspace-muted);
+    color: var(--p-color-text-secondary);
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
   }
@@ -3251,7 +3284,7 @@ onUnmounted(() => {
   .account-mobile-id::before {
     content: '·';
     margin-right: 0.5rem;
-    color: var(--workspace-rule);
+    color: var(--p-color-border-subtle);
   }
 
   .accounts-admin-page :deep(.admin-record-summary) {
@@ -3259,9 +3292,10 @@ onUnmounted(() => {
     margin: 0 1rem;
     padding: 0;
     overflow: hidden;
-    border: 1px solid var(--workspace-rule);
-    border-radius: 8px;
-    background: var(--workspace-control);
+    border: 0;
+    border-block: 1px solid var(--p-color-border-subtle);
+    border-radius: 0;
+    background: transparent;
   }
 
   .accounts-admin-page :deep(.admin-record-metric) {
@@ -3275,12 +3309,12 @@ onUnmounted(() => {
 
   .accounts-admin-page :deep(.admin-record-metric[data-field='capacity']),
   .accounts-admin-page :deep(.admin-record-metric[data-field='last_used_at']) {
-    border-right: 1px solid var(--workspace-rule);
+    border-right: 1px solid var(--p-color-border-subtle);
   }
 
   .accounts-admin-page :deep(.admin-record-metric[data-field='last_used_at']),
   .accounts-admin-page :deep(.admin-record-metric[data-field='upstream_balance']) {
-    border-top: 1px solid var(--workspace-rule);
+    border-top: 1px solid var(--p-color-border-subtle);
   }
 
   .accounts-admin-page :deep(.admin-record-metric:last-child:nth-child(odd)) {
@@ -3319,7 +3353,7 @@ onUnmounted(() => {
     align-items: center;
     gap: 0.625rem;
     padding: 0.5rem 0;
-    border-bottom: 1px solid var(--workspace-divider);
+    border-bottom: 1px solid var(--p-color-border-subtle);
     border-radius: 0;
   }
 
@@ -3389,11 +3423,11 @@ onUnmounted(() => {
   }
 
   .accounts-admin-page :deep(.admin-record-actions button + button) {
-    border-left: 1px solid var(--workspace-divider);
+    border-left: 1px solid var(--p-color-border-subtle);
   }
 
   .accounts-admin-page :deep(.admin-record-actions .admin-inline-action-danger) {
-    color: #dc2626;
+    color: var(--p-color-danger);
   }
 }
 
@@ -3404,126 +3438,50 @@ onUnmounted(() => {
 }
 
 @media (max-width: 1023px) {
-  .accounts-admin-page :deep(.admin-list-toolbar) {
-    gap: 0.75rem;
-    padding: 0.75rem;
-    border: 1px solid var(--workspace-rule);
-    border-radius: 8px;
-    background: var(--workspace-solid);
-    box-shadow: var(--workspace-shadow);
+  .accounts-admin-page :deep(.accounts-toolbar .p-controls) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--p-size-touch-target);
+    gap: var(--p-space-8);
   }
-
-  .accounts-admin-page :deep(.admin-list-toolbar-main) {
-    gap: 0.625rem;
-  }
-
-  .accounts-admin-page :deep(.admin-list-search) {
+  .accounts-admin-page :deep(.accounts-toolbar .p-search) {
     flex: 1 1 100%;
+    max-width: none;
   }
-
-  .accounts-admin-page :deep(.admin-list-search .input) {
-    min-height: 2.75rem;
-    border-radius: 7px;
-    background: var(--workspace-control);
-  }
-
-  .accounts-admin-page :deep(.admin-list-actions) {
-    display: flex;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    align-items: center;
-    gap: 0;
-  }
-
-  .accounts-admin-page :deep(.admin-list-filter-toggle) {
-    position: relative;
-    margin-right: 0;
-    flex: 0 0 var(--account-toolbar-tool-width, 2.25rem);
-    width: var(--account-toolbar-tool-width, 2.25rem);
-    min-width: var(--account-toolbar-tool-width, 2.25rem);
-    height: 2.75rem;
-    padding: 0;
-    border: 0;
-    border-radius: 7px 0 0 7px;
-    background: var(--workspace-hover);
-    white-space: nowrap;
-  }
-
-  .accounts-admin-page :deep(.admin-list-filter-toggle.is-active) {
-    color: rgb(var(--brand-rgb));
-    background: var(--workspace-surface);
-    box-shadow: inset 0 0 0 1px var(--workspace-rule);
-  }
-
-  .accounts-admin-page :deep(.admin-list-filter-toggle > span:first-of-type) {
-    display: none;
-  }
-
-  .accounts-admin-page :deep(.admin-list-filter-count) {
-    position: absolute;
-    top: -0.25rem;
-    right: -0.25rem;
-  }
-
-  .accounts-admin-page :deep(.account-table-actions) {
-    display: contents;
-  }
-
-  .accounts-admin-page :deep(.account-table-actions > *) {
-    flex: 0 0 auto;
-  }
-
-  .accounts-admin-page :deep(.admin-list-actions .account-refresh-action),
-  .accounts-admin-page :deep(.admin-list-actions .account-toolbar-action) {
-    width: var(--account-toolbar-tool-width, 2.25rem);
-    min-width: var(--account-toolbar-tool-width, 2.25rem);
-    min-height: 2.75rem;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: var(--workspace-hover);
-    box-shadow: none;
-  }
-
-  .accounts-admin-page :deep(.account-table-actions > .relative:last-of-type .account-toolbar-action) {
-    border-radius: 0 7px 7px 0;
-  }
-
-  .accounts-admin-page :deep(.account-table-actions .account-create-action) {
-    width: auto;
-    min-height: 2.75rem;
-    margin-left: auto;
-    justify-content: center;
-    padding-inline: 0.75rem;
-    white-space: nowrap;
-  }
-
-  .accounts-admin-page :deep(.admin-list-filters) {
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  .accounts-admin-page :deep(.account-table-filters) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .accounts-admin-page :deep(.account-table-filters > :last-child) {
+  .accounts-admin-page :deep(.accounts-toolbar .p-actions) {
     grid-column: 1 / -1;
+    min-width: 0;
+    width: 100%;
   }
-
+  .accounts-admin-page :deep(.account-table-actions) {
+    display: grid;
+    grid-template-columns: repeat(3, var(--p-size-touch-target)) minmax(0, 1fr) var(--p-size-touch-target);
+    width: 100%;
+  }
+  .accounts-admin-page :deep(.accounts-toolbar .p-controls > .p-button) { width: var(--p-size-touch-target); padding: 0; }
+  .accounts-admin-page :deep(.accounts-toolbar .p-controls > .p-button .p-button-content) { font-size: 0; gap: 0; }
+  .accounts-admin-page :deep(.accounts-toolbar .p-controls > .p-button .p-button-content > span) { font: var(--p-type-label); }
+  .account-select-target { width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
+  .accounts-admin-page :deep(.account-table-actions .p-button),
+  .accounts-admin-page :deep(.accounts-toolbar .p-controls > .p-button),
+  .accounts-admin-page :deep(.account-toolbar-action) {
+    min-height: var(--p-size-touch-target);
+  }
+  .accounts-admin-page :deep(.account-table-actions .p-icon-button),
+  .accounts-admin-page :deep(.account-toolbar-action) {
+    width: var(--p-size-touch-target);
+    min-width: var(--p-size-touch-target);
+  }
+  .accounts-admin-page :deep(.accounts-toolbar .p-input) {
+    min-height: var(--p-size-touch-target);
+  }
+  .accounts-admin-page :deep(.accounts-toolbar .p-input input) {
+    font-size: var(--p-type-mobile-input-font-size);
+  }
   .accounts-admin-page :deep(.account-table-filters .select-trigger) {
-    min-height: 2.75rem;
-    border-radius: 7px;
+    min-height: var(--p-size-touch-target);
   }
-
-  .accounts-admin-page :deep(.account-bulk-bar) {
-    margin-top: 0.75rem;
-  }
-
   .accounts-admin-page :deep(.account-bulk-bar .btn) {
-    min-height: 2.75rem;
-    white-space: nowrap;
+    min-height: var(--p-size-touch-target);
   }
 
   .accounts-admin-page :deep(.admin-record-status) {
@@ -3556,7 +3514,7 @@ onUnmounted(() => {
     min-height: 2.75rem;
     margin: 0;
     padding-top: 0.75rem;
-    border-top: 1px solid var(--workspace-divider);
+    border-top: 1px solid var(--p-color-border-subtle);
   }
 
   .account-mobile-sort-trigger {
@@ -3570,24 +3528,18 @@ onUnmounted(() => {
   }
 }
 
-@media (max-width: 359px) {
-  .accounts-admin-page {
-    --account-toolbar-tool-width: 2rem;
-  }
-}
-
 .account-tools-menu-item {
   @apply flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium;
-  color: var(--workspace-ink);
+  color: var(--p-color-text);
   transition: background-color 120ms ease;
 }
 
-.account-tools-menu-item:hover { background: var(--workspace-hover); }
+.account-tools-menu-item:hover { background: var(--p-color-hover); }
 
 .account-tools-menu-icon {
   @apply inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded;
-  background: var(--workspace-hover);
-  color: var(--workspace-muted);
+  background: var(--p-color-hover);
+  color: var(--p-color-text-secondary);
 }
 
 @media (min-width: 1280px) {

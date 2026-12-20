@@ -12,7 +12,7 @@ const id = useId()
   <div class="p-toolbar">
     <div class="p-controls">
       <div v-if="$slots.search" class="p-search"><slot name="search" /></div>
-      <PButton v-if="$slots.filters" :aria-controls="id" :aria-expanded="expanded" @click="expanded = !expanded">
+      <PButton v-if="$slots.filters" :aria-label="filterLabel" :title="filterLabel" :aria-controls="id" :aria-expanded="expanded" @click="expanded = !expanded">
         <template #leading><PIcon name="filter" size="small" /></template>
         {{ filterLabel }}<span v-if="activeFilters">{{ activeFilters }}</span>
       </PButton>

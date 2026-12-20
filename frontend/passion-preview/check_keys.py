@@ -1,0 +1,164 @@
+"""Exercise the local /keys route with synthetic API responses in a clean browser."""
+
+import argparse
+import json
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+
+USER = dict(id=19, role='user', username='Demo', email='demo@example.invalid', balance=12, status='active')
+GROUP = dict(id=12, name='Gemini Pro', platform='gemini', rate_multiplier=1, status='active')
+KEYS = [dict(id=i, name=name, status=status, key=f'demo-{i}-private-fixture-{i:04}',
+             group_id=12, group=GROUP, quota=100 if i == 1 else 0, quota_used=85,
+             current_concurrency=i - 1, created_at='2026-12-01T10:00:00Z')
+        for i, (name, status) in enumerate([('写作助手', 'active'), ('开发环境', 'inactive'),
+                                          ('Studio-' + 'long_project_' * 6, 'expired')], 1)]
+
+
+def mock_api(route, port):
+    url = urlsplit(route.request.url)
+    if url.hostname != '127.0.0.1' or url.port != port:
+        return route.abort()
+    if not url.path.startswith('/api/'):
+        return route.continue_()
+    path = url.path.removeprefix('/api/v1')
+    data = {
+        '/auth/me': USER,
+        '/settings/public': dict(site_name='PassionAPI', api_base_url='https://api.example.invalid',
+                                 custom_endpoints=[], registration_enabled=True),
+        '/groups/available': [GROUP], '/groups/rates': {}, '/custom-groups': [],
+        '/usage/dashboard/api-keys-usage': dict(stats={str(i): dict(today_actual_cost=1.2345, total_actual_cost=86.7)
+                                                       for i in range(1, 4)}),
+    }.get(path, [])
+    if path == '/keys':
+        query = parse_qs(url.query)
+        search = query.get('search', [''])[0]
+        rows = [row for row in KEYS if search in row['name'] and row['status'] in query.get('status', [row['status']])]
+        data = dict(items=rows, total=len(rows), page=1, page_size=20, pages=1)
+    route.fulfill(json=dict(code=0, message='ok', data=data))
+
+
+def check_page(browser, args, width, mode):
+    context = browser.new_context(viewport={'width': width, 'height': 900}, has_touch=width < 1280,
+                                  locale='zh-CN', reduced_motion='reduce', service_workers='block')
+    context.route('**/*', lambda route: mock_api(route, args.port))
+    palette = {768: 'teal', 1024: 'coral', 1280: 'graphite'}.get(width, 'blue')
+    context.add_init_script(f"""
+        localStorage.setItem('auth_token', 'fixture-only');
+        localStorage.setItem('auth_user', JSON.stringify({json.dumps(USER)}));
+        localStorage.setItem('theme', '{mode}');
+        localStorage.setItem('passion-ui.appearance.v1', JSON.stringify({{palette: '{palette}'}}));
+        localStorage.setItem('user_guide_19_user_v4_interactive', 'true');
+    """)
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.set_default_timeout(6000)
+    page.goto(f'http://127.0.0.1:{args.port}/keys')
+    workspace = page.locator('.keys-workspace')
+    expect(workspace.locator('.keys-usage').first).to_contain_text('1.2345', timeout=15000)
+    rows = workspace.locator('.key-card' if width < 1280 else 'tbody tr[data-row-id]')
+    expect(rows).to_have_count(3)
+    surface = page.locator('.keys-surface')
+    expect(surface).to_have_attribute('data-theme', mode)
+    expect(surface).to_have_attribute('data-palette', palette)
+    assert workspace.evaluate('(el) => el.scrollWidth <= el.clientWidth + 1')
+    assert surface.evaluate('(el) => Math.abs(el.getBoundingClientRect().right - innerWidth) <= 1')
+    toolbar = workspace.locator('.p-toolbar')
+    assert toolbar.evaluate('''el => {
+        const nodes = [...el.querySelectorAll('.p-controls button, .p-input, .keys-toolbar-selection')]
+          .filter(n => !n.closest('.p-input button') && n.getClientRects().length);
+        const rects = nodes.map(n => n.getBoundingClientRect());
+        return rects.every((a, i) => a.right <= innerWidth && a.left >= 0 && rects.slice(i+1).every(b =>
+          a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1));
+    }'''), f'Overlapping controls at {width}'
+    if width >= 1280:
+        assert workspace.locator('thead').bounding_box()['height'] <= 48
+        assert rows.last.bounding_box()['height'] <= 100
+    else:
+        assert rows.first.locator('button, .key-card-select').evaluate_all('''nodes => nodes.every(node => {
+            const r = node.getBoundingClientRect(); return r.width >= 44 && r.height >= 44;
+        })'''), f'Touch target at {width}'
+    assert 'private-fixture' not in workspace.inner_html()
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'keys-{width}-{mode}.png', animations='disabled')
+    if width < 1280:
+        rows.first.locator('.key-card-details-toggle').tap()
+        expect(rows.first.locator('.key-card-details')).to_be_visible()
+        rows.first.locator('.key-card-select').tap()
+        expect(rows.first).to_have_class('p-record key-card is-selected')
+        batch = workspace.locator('[data-test="bulk-edit-keys-mobile"]')
+    else:
+        rows.first.locator('input[type="checkbox"]').check()
+        batch = workspace.locator('[data-test="bulk-edit-keys"]')
+    expect(batch).to_be_visible()
+    toggle = toolbar.locator('.p-controls > button[aria-controls]')
+    toggle.click()
+    status = toolbar.get_by_role('combobox').last
+    status.press('Enter')
+    status.press('ArrowDown')
+    status.press('Enter')
+    expect(rows).to_have_count(1)
+    expect(batch).to_be_hidden()
+    toolbar.locator('[data-test="keys-clear-filters"]').click()
+    expect(rows).to_have_count(3)
+    query = toolbar.get_by_role('searchbox')
+    query.fill('missing')
+    query.press('Enter')
+    expect(workspace.locator('.p-empty')).to_be_visible()
+    workspace.locator('.p-empty button').click()
+    expect(rows).to_have_count(3)
+    toggle.click()
+    if width < 640:
+        more = toolbar.locator('[data-test="keys-more-toggle"]')
+        more.tap()
+        menu = page.locator('#keys-tools-menu')
+        expect(menu).to_have_attribute('data-theme', mode)
+        page.keyboard.press('Escape')
+        expect(menu).to_be_hidden()
+        expect(more).to_be_focused()
+    rows.first.locator('[data-test="group-selector-trigger"]').click()
+    panel = page.locator('.keys-group-dropdown')
+    expect(panel).to_have_attribute('data-palette', palette)
+    panel.locator('[data-test="group-selector-search"]').press('Escape')
+    expect(panel).to_be_hidden()
+    toolbar.locator('[data-test="keys-create-entry"]').click()
+    expect(page.locator('#key-form')).to_be_visible()
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'create-{width}-{mode}.png', animations='disabled')
+    switches = page.locator('#key-form [role="switch"]')
+    expect(switches).to_have_count(4)
+    for switch in switches.all():
+        switch.click()
+        expect(switch).to_have_attribute('aria-checked', 'true')
+        switch.click()
+        expect(switch).to_have_attribute('aria-checked', 'false')
+    page.keyboard.press('Escape')
+    expect(page.locator('#key-form')).to_be_hidden()
+    page.evaluate("document.documentElement.classList.toggle('dark')")
+    expect(surface).to_have_attribute('data-theme', 'dark' if mode == 'light' else 'light')
+    assert not errors, errors
+    context.close()
+    print(f'{width} {mode} passed', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--port', type=int, default=3000)
+    parser.add_argument('--screenshots', type=Path)
+    parser.add_argument('--chrome', default='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    args = parser.parse_args()
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=args.chrome)
+        for width in (390, 1440, 320, 768, 1024, 1280):
+            for mode in ('light', 'dark'):
+                check_page(browser, args, width, mode)
+        browser.close()
+
+
+if __name__ == '__main__':
+    main()

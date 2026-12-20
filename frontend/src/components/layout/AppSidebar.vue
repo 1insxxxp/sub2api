@@ -205,6 +205,7 @@
 
     <!-- Bottom Section -->
     <div class="sidebar-footer-shell mt-auto border-t border-gray-100 p-3 dark:border-dark-800">
+      <PThemePicker v-if="adminDesign && !sidebarCollapsed" v-model="palette" class="admin-palette-picker" :label="t('common.appearance.palette')" :options="paletteOptions" :mode="appearance['data-theme']" />
       <div v-if="!sidebarCollapsed" class="relative mb-2">
         <button
           type="button"
@@ -278,6 +279,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import VersionBadge from '@/components/common/VersionBadge.vue'
+import { PThemePicker } from '@/components/passion'
+import { usePassionAppearance, usePassionPreferences } from '@/composables/usePassionAppearance'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
@@ -329,6 +332,10 @@ function applyFeatureFlags(items: NavItem[]): NavItem[] {
 const { t } = useI18n()
 
 const route = useRoute()
+const adminDesign = computed(() => route.path.startsWith('/admin/'))
+const { palette } = usePassionPreferences()
+const appearance = usePassionAppearance()
+const paletteOptions = computed(() => (['blue', 'teal', 'coral', 'graphite'] as const).map(value => ({ value, label: t(`common.appearance.${value}`) })))
 const router = useRouter()
 const appStore = useAppStore()
 const authStore = useAuthStore()
@@ -336,9 +343,9 @@ const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 
-const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
 const mobileOpen = computed(() => appStore.mobileOpen)
 const isMobileViewport = useMediaQuery('(max-width: 1023px)')
+const sidebarCollapsed = computed(() => appStore.sidebarCollapsed && !(adminDesign.value && isMobileViewport.value))
 const mobileDrawerOpen = computed(() => isMobileViewport.value && mobileOpen.value)
 const sidebarRef = ref<HTMLElement | null>(null)
 let drawerTrigger: HTMLElement | null = null
@@ -1108,7 +1115,7 @@ function toggleSidebar() {
 
 function toggleTheme(event: MouseEvent) {
   const button = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
-  void revealTheme(button, () => {
+  const apply = () => {
     isDark.value = !isDark.value
     document.documentElement.classList.toggle('dark', isDark.value)
     try {
@@ -1116,7 +1123,9 @@ function toggleTheme(event: MouseEvent) {
     } catch {
       // Theme switching remains available when browser storage is blocked.
     }
-  })
+  }
+  if (adminDesign.value) apply()
+  else void revealTheme(button, apply)
 }
 
 function closeMobile() {
@@ -1130,7 +1139,7 @@ function handleDrawerKeydown(event: KeyboardEvent) {
     closeMobile()
   } else if (event.key === 'Tab') {
     const focusable = Array.from(sidebarRef.value?.querySelectorAll<HTMLElement>(
-      'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])'
+      'a[href], button:not(:disabled), input:not(:disabled):not([type="radio"]), input[type="radio"]:checked:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
     ) ?? []).filter(element => element.getClientRects().length > 0)
     const first = focusable[0]
     const last = focusable[focusable.length - 1]

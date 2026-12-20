@@ -21,7 +21,9 @@
 
 `tokens.themes` 是蓝色默认的完整变量，`tokens.palettes` 是其余色盘的有限覆盖。仅允许覆盖 primary、primaryHover、onPrimary、brand、brandHover、onBrand、brandSoft、focus、chart1。success、warning、danger、info、正文和工作面保持独立，珊瑚色盘的危险操作仍带明确文案及图标。厂商原标识、用户内容和已授权角色不重着色。
 
-生成 CSS 只作用于 `.passion-ui`。根容器的 `data-theme` 控制浅深，`data-palette` 控制预设，不挂到整个 body 或覆盖旧变量。省略或无效 palette 使用蓝色，省略或无效 theme 使用浅色。浮层放在相应根容器下继承变量，跨容器传送须携带两项属性。多个独立容器可使用不同外观。
+生成 CSS 只作用于 `.passion-ui`。根容器的 `data-theme` 控制浅深，`data-palette` 控制预设。通常使用页面内根容器，浮层放在相应容器下继承变量，跨容器传送须携带两项属性。多个独立容器可使用不同外观。省略或无效 palette 使用蓝色，省略或无效 theme 使用浅色。
+
+首批后台框架按本次明确授权在管理路由期间将 `.passion-ui` 和外观属性挂到 html，以覆盖现有传送到 body 的菜单和弹窗。离开路由恢复原属性。`admin-passion.css` 仅在 `html.admin-console-theme.passion-ui` 下将旧工作区变量桥接至语义变量，保留业务状态色，未迁移页面内部继续逐页处理。用户页不继承后台桥接，密钥样板单独限定。范围见[页面迁移台账](page-migrations.md)。
 
 ```vue
 <script setup lang="ts">
@@ -47,6 +49,8 @@ const options = [
 `usePassionTheme` 在初始化时读取 localStorage，可显式注入兼容 storage 和独立 key。返回 palette、mode 两个 ref。无记录、损坏 JSON、未知枚举、存储受限或非浏览器环境均可正常渲染，非法字段各自回到默认值。首次初始化不写入，之后变更只保存两项外观字段。组件本身不调用用户设置接口，不含身份、凭据或业务数据。
 
 偏好作用于当前浏览器，当前未提供云端同步或跨标签页实时广播。真实站点接入时应明确访客、不同账号和公开状态站的存储策略，保留既有站点主题设置兼容边界。隔离预览无需数据库和网络。
+
+当前后台及密钥样板共享浏览器中的色盘偏好，不按账号切换。浅深模式继续以站点既有 `theme` 与 html `.dark` 为准，由 `usePassionAppearance` 传给公共组件，避免与原主题开关产生两个生效模式。独立预览仍使用其自身的 mode。此策略只保存外观，不包含身份或业务数据。
 
 ## 验收
 

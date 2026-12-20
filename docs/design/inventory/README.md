@@ -2,6 +2,8 @@
 
 清单以 [快照元数据](baseline.json) 的源提交和文件哈希为准，覆盖 `frontend/src` 中全部 Vue 文件。`passion-ui` 下的组件标记为 `preview`，其余 `not-migrated` 表示尚未完成设计系统迁移验收。独立演示位于 `frontend/passion-preview`，不占生产路由。公共导出依据 [组件登记表](../catalog.json) 的 `preview` 字段核实。
 
+进行中的后台公共框架、账号和密钥样板，以及其余路由状态，读取[页面迁移台账](../page-migrations.md)。本目录不以文件已改动代替整页验收。
+
 ## 文件
 
 | 文件 | 内容 |

@@ -9,7 +9,7 @@ const keysViewSource = readFileSync(resolve(currentDir, '../KeysView.vue'), 'utf
 
 describe('KeysView toolbar layout', () => {
   it('keeps filters and primary actions in one toolbar surface', () => {
-    expect(keysViewSource).not.toContain('<template #actions>')
+    expect(keysViewSource).toMatch(/<TablePageLayout[^>]*>\s*<template #filters>\s*<PListToolbar/)
     expect(keysViewSource).toContain('data-test="keys-toolbar"')
     expect(keysViewSource).toContain('data-test="keys-toolbar-actions"')
     expect(keysViewSource).toContain('data-test="custom-groups-entry"')
@@ -17,16 +17,16 @@ describe('KeysView toolbar layout', () => {
     expect(keysViewSource).toContain('@click="showCustomGroupsModal = true"')
     expect(keysViewSource).toContain('data-test="custom-groups-dialog"')
     expect(keysViewSource).toContain('width="full"')
-    expect(keysViewSource).toMatch(/class="[^"]*keys-mobile-secondary-action[^"]*whitespace-nowrap[^"]*"\s+data-test="custom-groups-entry"/)
+    expect(keysViewSource).toContain('<PListToolbar')
   })
 
   it('keeps search and creation visible while secondary mobile actions remain reachable', () => {
-    expect(keysViewSource).toContain('data-test="keys-filter-toggle"')
+    expect(keysViewSource).toContain('v-model:filters-open="showFilters"')
     expect(keysViewSource).toContain('data-test="keys-endpoints-toggle"')
     expect(keysViewSource).toContain('data-test="keys-more-toggle"')
     expect(keysViewSource).toContain('data-test="keys-create-entry"')
-    expect(keysViewSource).toMatch(/data-test="keys-create-entry"[^>]*class="[^"]*btn-primary[^"]*whitespace-nowrap/)
-    expect(keysViewSource).toContain('max-[359px]:hidden')
+    expect(keysViewSource).toMatch(/<PButton variant="primary" data-test="keys-create-entry"/)
+    expect(keysViewSource).toContain('<PSearchInput')
   })
 
   it('uses the compact key cards on small desktop screens', () => {

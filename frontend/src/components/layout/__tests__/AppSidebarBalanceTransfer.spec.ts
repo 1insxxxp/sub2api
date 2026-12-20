@@ -35,7 +35,10 @@ vi.mock('@/utils/featureFlags', async () => ({
 vi.mock('@/composables/useBatchImageAccess', () => ({
   useBatchImageAccess: () => ({ canUseBatchImage: ref(false), refreshBatchImageAccess: vi.fn() }),
 }))
-vi.mock('@vueuse/core', () => ({ useMediaQuery: () => ref(false) }))
+vi.mock('@vueuse/core', async () => ({
+  ...await vi.importActual<typeof import('@vueuse/core')>('@vueuse/core'),
+  useMediaQuery: () => ref(false),
+}))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/dashboard' }),
   useRouter: () => ({ push: vi.fn() }),
