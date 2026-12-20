@@ -1,12 +1,7 @@
 <template>
-  <section
-    class="relative overflow-hidden rounded-2xl border bg-white shadow-card dark:bg-dark-800/50"
-    :class="[platformBorderStrongClass(group.platform)]"
-  >
-    <!-- 分组头部:名称/平台/倍率徽章/专属/订阅徽章 + 描述 -->
-    <GroupTagBadge :tag="group.tag" :color="group.tag_color" class="!absolute right-0 top-0 z-10" />
-    <header class="relative border-b border-gray-100 px-5 py-4 dark:border-dark-700/60" :class="group.tag ? 'pr-32' : 'pr-5'">
-      <div class="flex flex-wrap items-center gap-2">
+  <section class="plaza-group" :aria-labelledby="`plaza-group-${group.id}`">
+    <header>
+      <h2 :id="`plaza-group-${group.id}`">
         <GroupBadge
           :name="group.name"
           :platform="group.platform as GroupPlatform"
@@ -18,44 +13,19 @@
           :peak-end="group.peak_end"
           :peak-rate-multiplier="group.peak_rate_multiplier"
           always-show-rate
+          wrap-name
         />
-        <span
-          v-if="group.is_exclusive"
-          class="inline-flex items-center gap-1 rounded-md bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-600 dark:bg-purple-900/20 dark:text-purple-400"
-        >
-          <Icon name="shield" size="xs" class="h-3 w-3" />
-          {{ t('modelPlaza.badges.exclusive') }}
-        </span>
-        <span
-          v-if="group.subscription_type === 'subscription'"
-          class="inline-flex items-center rounded-md bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-600 dark:bg-violet-900/20 dark:text-violet-400"
-        >
-          {{ t('modelPlaza.badges.subscription') }}
-        </span>
-      </div>
-      <p v-if="group.description" class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-        {{ group.description }}
-      </p>
-      <p
-        v-if="peakNote"
-        class="mt-1.5 inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400"
-      >
-        <Icon name="clock" size="xs" class="h-3 w-3" />
-        {{ peakNote }}
-      </p>
-      <p
-        v-if="longContextNote"
-        class="mt-1.5 flex items-center gap-1 text-xs text-gray-500 dark:text-dark-400"
-      >
-        <Icon name="infoCircle" size="xs" class="h-3 w-3" />
-        {{ longContextNote }}
-      </p>
+        <PBadge v-if="group.is_exclusive" tone="brand">{{ t('modelPlaza.badges.exclusive') }}</PBadge>
+        <PBadge v-if="group.subscription_type === 'subscription'">{{ t('modelPlaza.badges.subscription') }}</PBadge>
+        <GroupTagBadge :tag="group.tag" :color="group.tag_color" />
+      </h2>
+      <p v-if="group.description">{{ group.description }}</p>
+      <p v-if="peakNote" class="peak"><PIcon name="clock" size="small" />{{ peakNote }}</p>
+      <p v-if="longContextNote"><PIcon name="infoCircle" size="small" />{{ longContextNote }}</p>
     </header>
-
-    <!-- 模型价格表:整行(含 hover 底色/分区底色)顶到卡片边缘,左右留白由表格首列/末列的 padding 提供 -->
-    <div>
       <PlazaModelPricingTable
         v-if="group.models.length > 0"
+        :caption="group.name"
         :models="group.models"
         :platform="group.platform"
         :rate-multiplier="group.rate_multiplier"
@@ -67,23 +37,19 @@
         :peak-window="peakWindow"
         :peak-rate-multiplier="group.peak_rate_multiplier"
       />
-      <p v-else class="px-5 py-4 text-center text-sm text-gray-400 dark:text-dark-500">
-        {{ t('modelPlaza.detail.noModels') }}
-      </p>
-    </div>
+      <PEmptyState v-else compact :title="t('modelPlaza.detail.noModels')" />
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/icons/Icon.vue'
+import { PBadge, PEmptyState, PIcon } from '@/components/passion'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupTagBadge from '@/components/common/GroupTagBadge.vue'
 import PlazaModelPricingTable from './PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import type { GroupPlatform, SubscriptionType } from '@/types'
-import { platformBorderStrongClass } from '@/utils/platformColors'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { useAppStore } from '@/stores/app'
 
@@ -123,3 +89,15 @@ const longContextNote = computed(() => {
   return hasOfficialLadder ? t('modelPlaza.detail.longContextDisabledNote') : ''
 })
 </script>
+
+<style scoped>
+.plaza-group { min-width: 0; }
+header { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); margin-bottom: var(--p-space-12); }
+h2, p { display: flex; align-items: center; gap: var(--p-space-8); }
+h2 { flex-wrap: wrap; }
+h2 :deep(.group-badge-wrap) { background: transparent; padding: 0; font: var(--p-type-section); color: var(--p-color-text); }
+h2 :deep([data-test="group-badge-name"]) { white-space: normal; overflow-wrap: anywhere; }
+h2 :deep(.group-tag-badge) { animation: none; border-radius: var(--p-radius-small); box-shadow: none; }
+p { color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.peak { color: var(--p-color-warning); }
+</style>

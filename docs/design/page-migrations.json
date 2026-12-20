@@ -447,7 +447,8 @@
       "mode": "main",
       "component": "frontend/src/views/ModelPlazaView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "model-plaza"
     },
     {
       "id": "main:/model-ranking",
@@ -626,6 +627,21 @@
     }
   ],
   "units": [
+    {
+      "id": "model-plaza",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/ModelPlazaView.vue", "styleGuard": true, "publicComponents": ["PSpinner"] },
+        { "path": "frontend/src/components/modelPlaza/ModelPlazaContent.vue", "styleGuard": true, "publicComponents": ["PPageHeader", "PButton", "PEmptyState", "PErrorState", "PIcon", "PSpinner"] },
+        { "path": "frontend/src/components/modelPlaza/PlazaFilterBar.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PListToolbar", "PSearchInput", "PSelect"] },
+        { "path": "frontend/src/components/modelPlaza/PlazaGroupSection.vue", "styleGuard": true, "publicComponents": ["PBadge", "PEmptyState", "PIcon"] },
+        { "path": "frontend/src/components/modelPlaza/PlazaModelPricingTable.vue", "styleGuard": true, "publicComponents": ["PBadge", "PIconButton", "PTable"] }
+      ],
+      "regions": ["独立与内嵌布局、分组说明、模型名检索及平台、分组、倍率联动筛选", "实付与官方价格对照、上下文与时段、缓存时长、按次及媒体价格、复制模型 ID、失败重试"],
+      "compatibility": ["分组名称与标签保留 GroupBadge 和 GroupTagBadge 的动态倍率、平台及自定义颜色。沿用 Markdown 清理与原计价规则。"],
+      "remaining": ["移动真机及读屏验收，分组徽章内部待统一。"],
+      "evidence": ["frontend/src/components/modelPlaza/__tests__/ModelPlazaContent.spec.ts", "frontend/src/components/modelPlaza/__tests__/PlazaGroupSection.spec.ts", "frontend/src/components/modelPlaza/__tests__/PlazaModelPricingTable.spec.ts", "frontend/passion-preview/check_plaza.py"]
+    },
     {
       "id": "model-status",
       "status": "review",

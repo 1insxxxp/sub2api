@@ -6,7 +6,7 @@
       class="model-plaza-frame-page model-plaza-frame-page--embedded"
     >
       <div v-if="!iframeLoaded" class="model-plaza-frame-loading">
-        <div class="h-8 w-8 animate-spin rounded-full border-2 border-primary-600/25 border-t-primary-600 dark:border-primary-400/25 dark:border-t-primary-400"></div>
+        <PSpinner :label="t('modelPlaza.loading')" announce />
       </div>
       <iframe
         class="model-plaza-frame"
@@ -28,18 +28,19 @@
       :loading="loading"
       :error="loadFailed"
       embedded
+      @retry="loadPlaza"
     />
   </AppLayout>
 
   <!-- 独立形态:自带导航条(logo/站名 + 登录/回后台) -->
-  <div v-else class="min-h-screen min-w-0 overflow-x-clip bg-gray-50 dark:bg-dark-950">
+  <div v-else v-bind="appearance" class="passion-ui plaza-public">
     <PlazaNavBar />
     <main
       v-if="useExternalModelSquare"
       class="model-plaza-frame-page model-plaza-frame-page--standalone"
     >
       <div v-if="!iframeLoaded" class="model-plaza-frame-loading">
-        <div class="h-8 w-8 animate-spin rounded-full border-2 border-primary-600/25 border-t-primary-600 dark:border-primary-400/25 dark:border-t-primary-400"></div>
+        <PSpinner :label="t('modelPlaza.loading')" announce />
       </div>
       <iframe
         class="model-plaza-frame"
@@ -55,8 +56,8 @@
         <RouterLink :to="internalModelPlazaRoute">{{ t('modelPlaza.title') }}</RouterLink>
       </div>
     </main>
-    <main v-else class="mx-auto min-w-0 max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" />
+    <main v-else class="p-main">
+      <ModelPlazaContent :response="data" :loading="loading" :error="loadFailed" @retry="loadPlaza" />
     </main>
   </div>
 </template>
@@ -66,6 +67,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import { PSpinner } from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import ModelPlazaContent from '@/components/modelPlaza/ModelPlazaContent.vue'
 import PlazaNavBar from '@/components/modelPlaza/PlazaNavBar.vue'
 import { getModelPlaza, type ModelPlazaResponse } from '@/api/modelPlaza'
@@ -74,6 +77,7 @@ import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
+const appearance = usePassionAppearance()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const { t } = useI18n()
@@ -118,20 +122,30 @@ function startIframeTimeout() {
   }, MODEL_PLAZA_IFRAME_TIMEOUT_MS)
 }
 
-onMounted(async () => {
-  startIframeTimeout()
-  // 独立形态导航条需要站点名/Logo;有 __APP_CONFIG__ 注入时同步命中缓存。
-  void appStore.fetchPublicSettings()
+let request: AbortController | undefined
+async function loadPlaza() {
+  if (request) return
+  request = new AbortController()
+  loading.value = true
+  loadFailed.value = false
   try {
-    data.value = await getModelPlaza()
+    data.value = await getModelPlaza({ signal: request.signal })
   } catch {
-    loadFailed.value = true
+    if (!request.signal.aborted) loadFailed.value = true
   } finally {
+    request = undefined
     loading.value = false
   }
+}
+
+onMounted(() => {
+  startIframeTimeout()
+  void appStore.fetchPublicSettings()
+  void loadPlaza()
 })
 
 onBeforeUnmount(() => {
+  request?.abort()
   if (iframeTimeout !== undefined && typeof window !== 'undefined') {
     window.clearTimeout(iframeTimeout)
   }
@@ -139,6 +153,9 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.plaza-public { min-height: 100dvh; min-width: 0; }
+.plaza-public .p-main { padding-bottom: calc(var(--p-space-64) + env(safe-area-inset-bottom)); }
+
 .model-plaza-frame-page {
   position: relative;
   min-height: 720px;
@@ -158,8 +175,8 @@ onBeforeUnmount(() => {
   height: 100%;
   width: 100%;
   border: 0;
-  border-radius: 0.75rem;
-  background: #fff;
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
 }
 
 .model-plaza-frame-loading {
@@ -169,8 +186,8 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.75rem;
-  background: rgb(249 250 251 / 0.92);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-canvas);
 }
 
 .model-plaza-frame-error {
@@ -185,37 +202,20 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  border-radius: 0.75rem;
-  border: 1px solid rgb(254 202 202);
-  background: rgb(254 242 242);
+  border-radius: var(--p-radius-surface);
+  border: 1px solid var(--p-color-danger);
+  background: var(--p-color-danger-soft);
   padding: 1rem 1.25rem;
   text-align: center;
   font-size: 0.875rem;
-  color: rgb(220 38 38);
+  color: var(--p-color-danger);
 }
 
 .model-plaza-frame-error a {
   font-weight: 700;
-  color: rgb(37 99 235);
+  color: var(--p-color-brand);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-:global(.dark) .model-plaza-frame {
-  background: #020617;
-}
-
-:global(.dark) .model-plaza-frame-loading {
-  background: rgb(2 6 23 / 0.9);
-}
-
-:global(.dark) .model-plaza-frame-error {
-  border-color: rgb(127 29 29 / 0.6);
-  background: rgb(127 29 29 / 0.28);
-  color: rgb(252 165 165);
-}
-
-:global(.dark) .model-plaza-frame-error a {
-  color: rgb(147 197 253);
-}
 </style>
