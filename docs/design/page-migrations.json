@@ -420,7 +420,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/ImageStudioView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "image-studio"
     },
     {
       "id": "main:/key-usage",
@@ -2260,6 +2261,48 @@
         "frontend/src/components/admin/usage/__tests__/UsageCleanupPreview.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsErrorDetailModal.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsErrorLogTable.spec.ts"
+      ]
+    },
+    {
+      "id": "image-studio",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/user/ImageStudioView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PCombobox",
+            "PDialog",
+            "PEmptyState",
+            "PFormField",
+            "PIconButton",
+            "PIllustration",
+            "PInlineAlert",
+            "PPageHeader",
+            "PSegmentedControl",
+            "PSelect",
+            "PSkeleton",
+            "PSpinner",
+            "PTextarea"
+          ]
+        }
+      ],
+      "regions": [
+        "PT-12 生图参数、结果画布、近期图片与参考图",
+        "图片预览、多图切换、继续编辑、删除确认及失败重试"
+      ],
+      "compatibility": [
+        "保留 API 密钥、模型能力与计价、GIF 规则、1–4 张输出、原任务轮询与恢复、参考图大小限制及下载接口。图片按原比例展示。"
+      ],
+      "remaining": [
+        "真实生图和删除接口未调用；移动真机与读屏待验收"
+      ],
+      "evidence": [
+        "frontend/passion-preview/check_image_studio.py",
+        "frontend/src/views/user/__tests__/ImageStudioView.spec.ts",
+        "frontend/src/components/support/__tests__/FloatingSupport.spec.ts"
       ]
     }
   ]
