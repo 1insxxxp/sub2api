@@ -370,8 +370,8 @@ describe('AffiliateView promotion tiers', () => {
     }))
 
     const console = wrapper.get('[data-testid="affiliate-promotion-console"]')
-    expect(console.text()).toContain('Growth console')
-    expect(console.text()).toContain('Invite friends, unlock higher rebates')
+    expect(console.get('h1').text()).toBe('Progress center')
+    expect(console.text()).toContain('Pulse')
     expect(console.text()).toContain('3 more qualified invitees to unlock Orbit')
 
     const steps = wrapper.findAll('[data-testid="affiliate-reward-step"]')
@@ -385,7 +385,7 @@ describe('AffiliateView promotion tiers', () => {
     const tools = wrapper.get('[data-testid="affiliate-invite-tools"]')
     expect(tools.text()).toContain('AFF123')
     expect(tools.text()).toContain('/register?aff=AFF123')
-    expect(tools.text()).toContain('Copy pitch')
+    expect(tools.find('button[aria-label="Copy pitch"]').exists()).toBe(true)
     expect(tools.text()).toContain('GPT, Claude, Gemini')
 
     const progress = wrapper.get('[data-testid="affiliate-progress-center"]')
@@ -524,7 +524,7 @@ describe('AffiliateView promotion tiers', () => {
     expect(stats.filter((stat) => stat.attributes('data-featured') === 'true')).toHaveLength(1)
     expect(stats.filter((stat) => stat.find('.sr-only').exists())).toHaveLength(1)
 
-    const progressbar = wrapper.find('[role="progressbar"]')
+    const progressbar = wrapper.find('progress')
     if (progressTarget) {
       expect(progressbar.exists()).toBe(true)
       expect(progressbar.attributes('aria-label')).toBe(progressTarget)
@@ -564,7 +564,7 @@ describe('AffiliateView promotion tiers', () => {
     }))
 
     const acquisition = wrapper.get('[data-stat="acquisition"]')
-    expect(acquisition.findAll('[data-acquisition="primary"] p')[1].text()).toBe('0')
+    expect(acquisition.get('[data-acquisition="primary"] dd').text()).toBe('0')
     expect(acquisition.get('[data-acquisition="secondary"] strong').text()).toBe('0')
     expect(acquisition.text()).not.toMatch(/NaN|Infinity|-[0-9]/)
   })
@@ -577,7 +577,7 @@ describe('AffiliateView promotion tiers', () => {
     }))
 
     const acquisition = wrapper.get('[data-stat="acquisition"]')
-    expect(acquisition.findAll('[data-acquisition="primary"] p')[1].text()).toBe('7')
+    expect(acquisition.get('[data-acquisition="primary"] dd').text()).toBe('7')
     expect(acquisition.get('[data-acquisition="secondary"] strong').text()).toBe('12')
   })
 
@@ -593,7 +593,7 @@ describe('AffiliateView promotion tiers', () => {
 
     expect(wrapper.get('[data-testid="tier-summary"]').text()).toContain('Highest level reached')
     expect(wrapper.get('[data-testid="tier-summary"]').attributes('data-tier-theme')).toBe('core')
-    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
+    expect(wrapper.find('progress').exists()).toBe(false)
     expect(wrapper.get('[data-testid="tier-rule"][data-current="true"]').text()).toContain('Core')
   })
 
@@ -649,8 +649,5 @@ describe('AffiliateView promotion tiers', () => {
     expect(mobile.findAll('.break-all').length).toBeGreaterThan(0)
   })
 
-  // Vitest currently runs this file in jsdom, where layout metrics are always zero.
-  // Keep these requirements pending until Task 8 provides the project's browser runner.
-  it.todo('at a 320px browser viewport keeps the page and promotion content scrollWidth within clientWidth')
-  it.todo('at a 390px browser viewport keeps the page and promotion content scrollWidth within clientWidth')
+  // Actual 320px and 390px layout checks run in passion-preview/check_affiliate_user.py.
 })

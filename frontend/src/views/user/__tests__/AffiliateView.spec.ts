@@ -4,15 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AffiliateView from '../AffiliateView.vue'
 import { formatDateTime } from '@/utils/format'
 
-const { copyToClipboard, getAffiliateDetail } = vi.hoisted(() => ({
+const { copyToClipboard, getAffiliateDetail, transferAffiliateQuota, refreshUser } = vi.hoisted(() => ({
   copyToClipboard: vi.fn(),
   getAffiliateDetail: vi.fn(),
+  transferAffiliateQuota: vi.fn(),
+  refreshUser: vi.fn(),
 }))
 
 vi.mock('@/api/user', () => ({
   default: {
     getAffiliateDetail,
-    transferAffiliateQuota: vi.fn(),
+    transferAffiliateQuota,
   },
 }))
 
@@ -25,7 +27,7 @@ vi.mock('@/stores/app', () => ({
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({
-    refreshUser: vi.fn(),
+    refreshUser,
   }),
 }))
 
@@ -128,7 +130,7 @@ describe('AffiliateView', () => {
     expect(transfer?.attributes('disabled')).toBeUndefined()
   })
 
-  it('stacks long values and copy controls on mobile while retaining desktop rows', async () => {
+  it('retains long values and gives copy tools distinct accessible names', async () => {
     const wrapper = mount(AffiliateView, {
       global: {
         stubs: {
@@ -142,32 +144,9 @@ describe('AffiliateView', () => {
 
     const values = wrapper.findAll('code')
     expect(values).toHaveLength(2)
-    for (const value of values) {
-      expect(value.classes()).toEqual(expect.arrayContaining([
-        'min-w-0',
-        'break-all',
-        'sm:flex-1',
-        'sm:truncate',
-      ]))
-      expect(Array.from(value.element.parentElement?.classList ?? [])).toEqual(expect.arrayContaining([
-        'flex-col',
-        'items-stretch',
-        'sm:flex-row',
-        'sm:items-center',
-      ]))
-    }
-
-    const copyButtons = wrapper.findAll('button').filter((button) =>
-      ['affiliate.copyCode', 'affiliate.copyLink'].includes(button.text()),
-    )
-    expect(copyButtons).toHaveLength(2)
-    for (const button of copyButtons) {
-      expect(button.classes()).toEqual(expect.arrayContaining([
-        'w-full',
-        'sm:w-auto',
-        'sm:shrink-0',
-      ]))
-    }
+    expect(values[0].text()).toBe(affiliateCode)
+    expect(values[1].text()).toContain(`/register?aff=${affiliateCode}`)
+    const copyButtons = ['affiliate.copyCode', 'affiliate.copyLink'].map(label => wrapper.get(`button[aria-label="${label}"]`))
 
     await copyButtons[0].trigger('click')
     await copyButtons[1].trigger('click')
@@ -179,5 +158,29 @@ describe('AffiliateView', () => {
       `${window.location.origin}/register?aff=${encodeURIComponent(affiliateCode)}`,
       'affiliate.linkCopied',
     )
+  })
+
+  it('retries reads, never replays transfers and blocks stale transfers while reloading', async () => {
+    const available = { aff_code: 'TEST', aff_quota: 12, invitees: [], tiers: [] }
+    getAffiliateDetail.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(available)
+      .mockRejectedValueOnce(new Error('reload failed')).mockResolvedValueOnce({ ...available, aff_quota: 0 })
+    transferAffiliateQuota.mockResolvedValue({ transferred_quota: 12 })
+    refreshUser.mockResolvedValue(undefined)
+    const wrapper = mount(AffiliateView, { global: { stubs: { AppLayout: { template: '<main><slot /></main>' } } } })
+    await flushPromises()
+    await wrapper.get('.p-error-state button').trigger('click')
+    await flushPromises()
+    const transfer = wrapper.get('[data-test="affiliate-transfer"]')
+    await Promise.all([transfer.trigger('click'), transfer.trigger('click')])
+    await flushPromises()
+    expect(refreshUser).toHaveBeenCalledTimes(1)
+    expect(transfer.attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-stat="available"]').text()).toContain('$12.00')
+    await wrapper.get('.p-alert button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-stat="available"]').text()).toContain('$0.00')
+    expect(transfer.attributes('disabled')).toBeDefined()
+    expect(transferAffiliateQuota).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 })
