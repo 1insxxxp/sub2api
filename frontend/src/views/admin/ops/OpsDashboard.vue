@@ -529,7 +529,7 @@ function handleOpenRequestDetails(preset?: OpsRequestDetailsPreset) {
 
   requestDetailsPreset.value = { ...basePreset, ...(preset ?? {}) }
   if (!requestDetailsPreset.value.title) requestDetailsPreset.value.title = basePreset.title
-  // Ensure only one modal visible at a time.
+  // Ensure only one source list is visible at a time.
   showErrorDetails.value = false
   showErrorModal.value = false
   showUpstreamSummary.value = false
@@ -651,11 +651,9 @@ function openError(id: number) {
   selectedErrorId.value = id
   // 记录来源列表，便于详情页"返回列表"。
   detailReturnTarget.value = showRequestDetails.value ? 'requestList' : showErrorDetails.value ? 'errorList' : null
-  // Ensure only one modal visible at a time.
-  showErrorDetails.value = false
+  // Keep the source list mounted so native dialog closing restores row focus.
   showUpstreamSummary.value = false
   showSlaSummary.value = false
-  showRequestDetails.value = false
   showErrorModal.value = true
 }
 

@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
-  PAppShell, PBadge, PButton, PCheckbox, PCombobox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
+  PAppShell, PBadge, PButton, PCheckbox, PCodeBlock, PCombobox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
   PInlineAlert, PInput, PListToolbar, PPagination, PPageHeader, PProgress, PRecordCard, PSegmentedControl,
   PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea,
   PTabs, PThemePicker, themeColors, usePassionTheme, type Tone
@@ -29,6 +29,8 @@ const { mode: theme, palette: selectedPalette } = usePassionTheme()
 const paletteOptions = [{ value: 'blue', label: '蓝色' }, { value: 'teal', label: '青绿' }, { value: 'coral', label: '珊瑚' }, { value: 'graphite', label: '石墨' }] as const
 const hours = ref(24)
 const tabExample = ref('general')
+const codeCopyState = ref('')
+const sampleCode = '{\n  "model": "demo-model",\n  "message": "Literal <script> text",\n  "output_tokens": 0\n}\n'
 const tabItems = [{ value: 'general', label: '基本设置', count: 0 }, { value: 'notifications', label: '通知与偏好设置' }, { value: 'disabled', label: '已停用', disabled: true }, { value: 'access', label: '团队访问和权限设置' }]
 const ranges = [{ value: 12, label: '近 12 小时' }, { value: 24, label: '近 24 小时' }]
 const values = computed(() => [624, 597, 311, 358, 264, 333, 349, 625, 611, 862, 917, 743, 823, 1123, 925, 1072, 954, 1260, 1532, 1218, 1180, 1410, 1186, 1489].slice(-hours.value))
@@ -185,6 +187,11 @@ function save() {
               <label class="p-field">{{ tab.value }}<span class="p-input"><input :aria-label="`${tab.value}备注`" /></span></label>
             </template>
           </PTabs>
+        </PSettingsSection>
+        <PSettingsSection title="代码与响应">
+          <PCodeBlock :code="sampleCode" label="合成响应" language="json" copy-label="复制响应" line-numbers :max-height="240"
+            @copied="codeCopyState = '已复制'" @error="codeCopyState = '复制失败'" />
+          <p v-if="codeCopyState" role="status">{{ codeCopyState }}</p>
         </PSettingsSection>
       </form>
       <template v-else-if="index === 3">

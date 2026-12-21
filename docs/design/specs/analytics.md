@@ -67,13 +67,13 @@ type Methods = Record<string, never>
 ### 接口
 
 ```ts
-type Props = { code: string; language?: string; wrap?: boolean; copyable?: boolean; label: string; copyLabel?: string; lineNumbers?: boolean } // text,false,true,false
+type Props = { code: string; language?: string; wrap?: boolean; copyable?: boolean; label: string; copyLabel?: string; lineNumbers?: boolean; maxHeight?: number } // text,false,true,false
 type Events = { copied: []; error: [error: Error] }
 type Slots = Record<string, never>
 type Methods = { selectAll: () => void }
 ```
 
-copyable=true时必传copyLabel。语言名仅用于已登记高亮，不动态从未知地址加载脚本。
+copyable=true时必传copyLabel。语言名仅用于已登记高亮，不动态从未知地址加载脚本。maxHeight为正数时设置代码滚动区的像素上限，不限制内容量。
 
 ### 视觉与状态
 
@@ -107,7 +107,7 @@ label说明代码用途，行号aria-hidden且不进入复制结果。复制原c
 
 ### 兼容
 
-规划组件。现有命令示例中的换行与shell转义完整保留，不把换行格式化成不可执行内容。
+已有预览实现，默认纯文本，不启用高亮。复制使用 Clipboard API，失败事件交给调用方处理。现有命令示例中的换行与shell转义完整保留，不把换行格式化成不可执行内容。
 
 ### 验收
 

@@ -97,8 +97,19 @@ FIXTURES = {
     '/admin/ops/request-errors/27': dict(id=27, created_at=STAMP, phase='upstream',
         error_owner='provider', status_code=429, upstream_status_code=429,
         request_id='fixture-request-error-27', message='Rate limit exceeded',
-        model='fixture-model', account_id=6, account_name='Fixture channel', upstream_errors='[]'),
-    '/admin/ops/request-errors/27/upstream-errors': paged(),
+        model='fixture-model', requested_model='fixture-client-model-' * 4, upstream_model='fixture-provider-model-' * 4,
+        account_id=6, account_name='Fixture channel with a longer account name',
+        user_id=4, user_email='fixture-with-a-long-email@example.invalid',
+        group_id=12, group_name='Fixture group with a longer group name', request_type=2,
+        inbound_endpoint='/v1/chat/completions', upstream_endpoint='/v1beta/models/fixture:streamGenerateContent',
+        error_body=json.dumps(dict(error=dict(message='Literal <script>window.injected=true</script> text', code=429))),
+        upstream_error_message='Synthetic upstream rate limit explanation',
+        upstream_errors=json.dumps([dict(account_id=6, account_name='Fixture channel',
+            reported_headers={'x-gateway-user-id': 'fixture-user-4'})])),
+    '/admin/ops/request-errors/27/upstream-errors': dict(items=[dict(id=39, created_at=STAMP,
+        phase='upstream', status_code=429, request_id='fixture-correlated-request-39',
+        account_id=6, account_name='Fixture upstream account', type='rate_limit',
+        message='Synthetic correlated rate limit', error_body='{"error":"synthetic response"}')], total=1),
     '/admin/accounts': paged(dict(id=6, name='Fixture channel')),
     '/admin/groups/all': [dict(id=12, name='Gemini primary', platform='gemini')],
 }
@@ -219,7 +230,7 @@ def check_requests(page, panel, width, mode, shots, requests, failures):
     if shots:
         dialog.screenshot(path=shots / f'ops-requests-{width}-{mode}.png', animations='disabled')
     dialog.get_by_role('button', name='查看错误', exact=True).click()
-    detail = page.get_by_role('dialog')
+    detail = page.get_by_role('dialog', name='错误 #27', exact=True)
     expect(detail).to_contain_text('fixture-request-error-27')
     count = sum(path == '/admin/ops/requests' for path, _ in requests)
     detail.get_by_test_id('error-detail-back-to-list').click()
@@ -267,7 +278,7 @@ def check_error_lists(page, panel, width, mode, shots, requests, failures):
         if shots:
             dialog.screenshot(path=shots / f'ops-errors-{path.split("/")[-1]}-{width}-{mode}.png', animations='disabled')
         dialog.get_by_role('button', name='详情', exact=True).click()
-        detail = page.get_by_role('dialog')
+        detail = page.get_by_role('dialog', name='错误 #27', exact=True)
         expect(detail).to_contain_text('fixture-request-error-27')
         count = sum(endpoint == path for endpoint, _ in requests)
         detail.get_by_test_id('error-detail-back-to-list').click()
@@ -279,6 +290,61 @@ def check_error_lists(page, panel, width, mode, shots, requests, failures):
         dialog.get_by_role('button', name='关闭', exact=True).click()
         expect(opener).to_be_focused()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+
+
+def check_error_detail(page, panel, width, mode, shots, requests, failures):
+    list_opener = panel.locator('.ops-chart-actions').get_by_role('button', name='请求错误', exact=True)
+    list_opener.click()
+    listing = page.get_by_role('dialog', name='请求错误', exact=True)
+    expect(listing).to_contain_text('fixture error page 1')
+    failures.update(['/admin/ops/request-errors/27', '/admin/ops/request-errors/27/upstream-errors'])
+    opener = listing.get_by_role('button', name='详情', exact=True)
+    opener.click()
+    detail = page.get_by_role('dialog', name='错误 #27', exact=True)
+    expect(detail.get_by_test_id('error-detail-load-error')).to_be_visible()
+    detail.locator('[data-action="retry-detail"]').click()
+    expect(detail).to_contain_text('fixture-request-error-27')
+    expect(detail).to_contain_text('fixture-with-a-long-email@example.invalid')
+    expect(detail).to_contain_text('Synthetic upstream rate limit explanation')
+    expect(detail.get_by_test_id('error-correlated-load-error')).to_be_visible()
+    previous = sum(endpoint == '/admin/ops/request-errors/27' for endpoint, _ in requests)
+    detail.locator('[data-action="retry-correlated"]').click()
+    expect(detail).to_contain_text('fixture-correlated-request-39')
+    assert sum(endpoint == '/admin/ops/request-errors/27' for endpoint, _ in requests) == previous
+    assert detail.locator('.error-detail').evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
+    assert detail.locator('.error-detail-fields').evaluate('''el => [...el.children].every(child => {
+      const a=child.getBoundingClientRect(), b=el.getBoundingClientRect();
+      return a.left>=b.left-1 && a.right<=b.right+1 && child.scrollWidth<=child.clientWidth+1;
+    })'''), width
+    assert page.evaluate('typeof window.injected') == 'undefined'
+    page.evaluate("""window.__copiedDetail = ''; Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: {writeText: async value => {window.__copiedDetail = value}}});""")
+    headers = detail.get_by_test_id('error-detail-reported-headers')
+    headers.get_by_role('button', name='复制 x-gateway-user-id', exact=True).click()
+    page.wait_for_function("window.__copiedDetail === 'x-gateway-user-id: fixture-user-4'")
+    code = detail.locator('.p-code-block').first
+    code.get_by_role('button', name='复制', exact=True).click()
+    page.wait_for_function("window.__copiedDetail.includes('<script>window.injected=true</script>')")
+    expect(code.locator('script')).to_have_count(0)
+    code.locator('pre').focus()
+    expect(code.locator('pre')).to_be_focused()
+    if shots:
+        detail.locator('.p-dialog-body').evaluate('el => el.scrollTop = 0')
+        detail.screenshot(path=shots / f'ops-error-detail-top-{width}-{mode}.png', animations='disabled')
+    toggle = detail.locator('.error-detail-event button[aria-expanded]')
+    toggle.focus()
+    toggle.press('Enter')
+    expect(toggle).to_have_attribute('aria-expanded', 'true')
+    expect(detail.locator('.error-detail-event .p-code-block')).to_contain_text('synthetic response')
+    if shots:
+        detail.locator('.error-detail-event').scroll_into_view_if_needed()
+        detail.screenshot(path=shots / f'ops-error-detail-payload-{width}-{mode}.png', animations='disabled')
+    detail.get_by_test_id('error-detail-back-to-list').click()
+    expect(listing).to_contain_text('fixture error page 1')
+    expect(opener).to_be_focused()
+    listing.get_by_role('button', name='关闭', exact=True).click()
+    expect(list_opener).to_be_focused()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
 
 
 def check_settings(page, panel, width, mode, shots, failures, writes):
@@ -680,8 +746,8 @@ def check(browser, port, width, mode, shots, section='all'):
     page.goto(f'http://127.0.0.1:{port}/admin/ops')
     panel = page.locator('.ops-dashboard')
     expect(panel.locator('.ops-health-score')).to_contain_text('96')
-    if section in ['requests', 'errors', 'summaries']:
-        check_section = {'requests': check_requests, 'errors': check_error_lists, 'summaries': check_summaries}[section]
+    if section in ['requests', 'errors', 'summaries', 'detail']:
+        check_section = {'requests': check_requests, 'errors': check_error_lists, 'summaries': check_summaries, 'detail': check_error_detail}[section]
         check_section(page, panel, width, mode, shots, requests, failures)
         assert not errors, errors
         assert not writes, writes
@@ -760,6 +826,7 @@ def check(browser, port, width, mode, shots, section='all'):
     assert not writes, writes
     check_requests(page, panel, width, mode, shots, requests, failures)
     check_error_lists(page, panel, width, mode, shots, requests, failures)
+    check_error_detail(page, panel, width, mode, shots, requests, failures)
     check_summaries(page, panel, width, mode, shots, requests, failures)
     check_tokens(page, panel, width, mode, shots, requests, failures)
     check_logs(page, panel, width, mode, shots, requests, failures, writes)
@@ -780,7 +847,7 @@ if __name__ == '__main__':
     parser.add_argument('--screenshots', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
     parser.add_argument('--themes', nargs='+', default=['light', 'dark'])
-    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries'], default='all')
+    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail'], default='all')
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)

@@ -135,3 +135,27 @@ describe('OpsErrorLogTable interrupted streams', () => {
     wrapper.unmount()
   })
 })
+
+describe('OpsErrorLogTable interactions', () => {
+  it('opens the user without also opening the error, then opens the selected record explicitly', async () => {
+    const wrapper = mountTable({ user_id: 8, user_email: 'fixture@example.test' })
+    await wrapper.setProps({ userClickable: true })
+    await wrapper.get('.ops-error-user').trigger('click')
+    expect(wrapper.emitted('userClick')).toEqual([[8, 'fixture@example.test']])
+    expect(wrapper.emitted('openErrorDetail')).toBeUndefined()
+    await wrapper.get('button[aria-label="admin.ops.errorLog.details"]').trigger('click')
+    expect(wrapper.emitted('openErrorDetail')).toEqual([[1]])
+    wrapper.unmount()
+  })
+
+  it('keeps distinct mapped models, status sorting and semantic badges', async () => {
+    const wrapper = mountTable({ requested_model: 'client-model', upstream_model: 'provider-model', status_code: 429, severity: 'P1' })
+    expect(wrapper.text()).toContain('client-model')
+    expect(wrapper.text()).toContain('provider-model')
+    expect(wrapper.get('[data-testid="error-downstream-status"]').attributes('data-tone')).toBe('warning')
+    const statusHeader = wrapper.findAll('thead th').find(header => header.text() === 'admin.ops.errorLog.status')!
+    await statusHeader.trigger('click')
+    expect(wrapper.emitted('sort')).toEqual([['status_code', 'asc']])
+    wrapper.unmount()
+  })
+})

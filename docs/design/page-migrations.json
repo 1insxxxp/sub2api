@@ -2206,9 +2206,15 @@
           "path": "frontend/src/views/admin/ops/components/OpsErrorDetailModal.vue",
           "styleGuard": true,
           "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PCodeBlock",
             "PDialog",
+            "PEmptyState",
+            "PIcon",
             "PIconButton",
-            "PSpinner"
+            "PInlineAlert",
+            "PSkeleton"
           ]
         },
         {
@@ -2217,6 +2223,7 @@
           "publicComponents": [
             "PBadge",
             "PEmptyState",
+            "PIcon",
             "PIconButton",
             "PPagination"
           ]
@@ -2382,7 +2389,8 @@
         "运维设置的采集、通知、阈值和高级配置，包含校验、加载重试与部分保存失败状态",
         "请求详情的桌面表格、手机记录、分页、复制、首 Token 延迟及错误详情返回",
         "请求与上游错误列表的搜索、状态、阶段、责任方、记录范围、分页和重试",
-        "上游与 SLA 错误汇总的分组、账号折叠、桌面表格、手机记录、分页与详情往返"
+        "上游与 SLA 错误汇总的分组、账号折叠、桌面表格、手机记录、分页与详情往返",
+        "单条错误的结果、请求信息、身份请求头、诊断代码块和关联上游记录"
       ],
       "compatibility": [
         "保留原 API、指标口径、阈值、URL 条件、全屏模式与刷新周期",
@@ -2392,10 +2400,11 @@
         "告警保留原接口、规则字段、历史范围与操作参数，写入失败保留原对象以便重试",
         "设置保留四个独立 API、未展示字段、配额百分比换算和无收件人自动关闭规则",
         "请求详情保留查询参数、计时字段和账号名称缓存，过期响应隔离，同条件刷新失败保留记录",
-        "错误列表继续复用已登记的 OpsErrorLogTable，保留列字段、排序和 IP 查询工具；本次只迁移筛选与加载控制"
+        "错误列表继续复用已登记的 OpsErrorLogTable，保留列字段、排序、用户点击与 IP 查询工具；内部标签与文本使用语义变量",
+        "详情保留模型映射、请求者身份、取消状态、上游证据与载荷去重，失败可单独重试，旧响应隔离；原列表留在详情下层以恢复焦点"
       ],
       "remaining": [
-        "单条错误详情的内部控件和信息结构仍待迁移，错误表格内部保留兼容实现",
+        "复杂通用表格与 IP 查询工具内部实现仍保留兼容层",
         "真实设备、读屏、跨浏览器和真实业务验收"
       ],
       "evidence": [
@@ -2409,6 +2418,7 @@
         "frontend/src/views/admin/ops/components/__tests__/OpsSettingsDialog.loading.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsRequestDetailsModal.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsErrorDetailsModal.spec.ts",
+        "frontend/src/views/admin/ops/components/__tests__/OpsErrorDetailModal.behavior.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsErrorSummary.behavior.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsSlaErrorSummaryModal.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsUpstreamErrorSummaryModal.spec.ts",

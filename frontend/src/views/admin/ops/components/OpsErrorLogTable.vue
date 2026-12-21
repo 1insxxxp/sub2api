@@ -1,6 +1,6 @@
 <template>
-  <div class="ops-error-records flex h-full min-h-0 flex-col">
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden" >
+  <div class="ops-error-records">
+    <div class="ops-error-records-body">
       <IpGeoBatchToolbar passion :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
 
       <DataTable passion
@@ -16,7 +16,7 @@
       >
         <template #cell-created_at="{ row }">
           <span
-            class="text-sm text-gray-600 dark:text-gray-400"
+            class="ops-error-secondary"
             :title="row.request_id || row.client_request_id"
           >{{ formatDateTime(row.created_at) }}</span>
         </template>
@@ -26,127 +26,123 @@
         </template>
 
         <template #cell-endpoint="{ row }">
-          <div class="max-w-[320px] space-y-1 text-xs">
-            <div class="break-all text-gray-700 dark:text-gray-300">
-              <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.inbound') }}:</span>
-              <span class="ml-1">{{ row.inbound_endpoint?.trim() || '-' }}</span>
+          <div class="ops-error-endpoints">
+            <div>
+              <span class="ops-error-secondary">{{ t('usage.inbound') }}</span>
+              <span>{{ row.inbound_endpoint?.trim() || '-' }}</span>
             </div>
-            <div v-if="row.upstream_endpoint" class="break-all text-gray-700 dark:text-gray-300">
-              <span class="font-medium text-gray-500 dark:text-gray-400">{{ t('usage.upstream') }}:</span>
-              <span class="ml-1">{{ row.upstream_endpoint?.trim() || '-' }}</span>
+            <div v-if="row.upstream_endpoint">
+              <span class="ops-error-secondary">{{ t('usage.upstream') }}</span>
+              <span>{{ row.upstream_endpoint?.trim() || '-' }}</span>
             </div>
           </div>
         </template>
 
         <template #cell-platform="{ row }">
-          <span class="text-sm text-gray-900 dark:text-white">{{ row.platform || '-' }}</span>
+          <span>{{ row.platform || '-' }}</span>
         </template>
 
         <template #cell-model="{ row }">
-          <div v-if="hasModelMapping(row)" class="space-y-0.5 text-xs">
-            <div class="break-all font-medium text-gray-900 dark:text-white">{{ row.requested_model }}</div>
-            <div class="break-all text-gray-500 dark:text-gray-400"><span class="mr-0.5">↳</span>{{ row.upstream_model }}</div>
+          <div v-if="hasModelMapping(row)" class="ops-error-model" dir="auto">
+            <div>{{ row.requested_model }}</div>
+            <div class="ops-error-secondary"><PIcon name="arrowRight" size="small" />{{ row.upstream_model }}</div>
           </div>
-          <span v-else-if="displayModel(row)" class="text-sm font-medium text-gray-900 dark:text-white">{{ displayModel(row) }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-else-if="displayModel(row)" class="ops-error-model" dir="auto">{{ displayModel(row) }}</span>
+          <span v-else class="ops-error-secondary">-</span>
         </template>
 
         <template #cell-group="{ row }">
-          <span
+          <PBadge
             v-if="row.group_id"
-            class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200"
             :title="t('admin.ops.errorLog.id') + ' ' + row.group_id"
           >
             {{ row.group_name || '#' + row.group_id }}
-          </span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          </PBadge>
+          <span v-else class="ops-error-secondary">-</span>
         </template>
 
         <template #cell-user="{ row }">
-          <div v-if="row.user_id" class="text-sm">
+          <div v-if="row.user_id" class="ops-error-identity" dir="auto">
             <button
               v-if="userClickable && row.user_email"
-              class="font-medium text-primary-600 underline decoration-dashed underline-offset-2 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+              type="button"
+              class="ops-error-user"
               :title="t('admin.usage.clickToViewBalance')"
               @click.stop="emit('userClick', row.user_id, row.user_email)"
             >
               {{ row.user_email }}
             </button>
-            <span v-else class="font-medium text-gray-900 dark:text-white">{{ row.user_email || '-' }}</span>
-            <span class="ml-1 text-gray-500 dark:text-gray-400">#{{ row.user_id }}</span>
+            <span v-else>{{ row.user_email || '-' }}</span>
+            <span class="ops-error-secondary">#{{ row.user_id }}</span>
           </div>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-else class="ops-error-secondary">-</span>
         </template>
 
         <template #cell-api_key="{ row }">
-          <div v-if="row.api_key_id || row.api_key_name" class="text-sm">
-            <span class="text-gray-900 dark:text-white">{{ row.api_key_name || '#' + row.api_key_id }}</span>
-            <span
-              v-if="row.api_key_deleted"
-              class="ml-1 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30"
-            >{{ t('admin.ops.errorLog.keyDeletedBadge') }}</span>
+          <div v-if="row.api_key_id || row.api_key_name" class="ops-error-identity" dir="auto">
+            <span>{{ row.api_key_name || '#' + row.api_key_id }}</span>
+            <PBadge v-if="row.api_key_deleted" tone="danger">{{ t('admin.ops.errorLog.keyDeletedBadge') }}</PBadge>
           </div>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-else class="ops-error-secondary">-</span>
         </template>
 
         <template #cell-account="{ row }">
           <span
             v-if="row.account_id"
-            class="text-sm text-gray-900 dark:text-white"
+            class="ops-error-name" dir="auto"
             :title="t('admin.ops.errorLog.accountId') + ' ' + row.account_id"
           >{{ row.account_name || '#' + row.account_id }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-else class="ops-error-secondary">-</span>
         </template>
 
         <template #cell-category="{ row }">
-          <span class="text-sm text-gray-900 dark:text-white">
+          <span>
             {{ t('usage.errors.categories.' + mapErrorCategory(row.phase, row.type, row.client_canceled)) }}
           </span>
         </template>
 
         <template #cell-status="{ row }">
-          <div class="flex items-center gap-1.5">
-            <span data-testid="error-downstream-status" :title="row.client_canceled ? t('usage.errors.downstreamStatus') : undefined" class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="getStatusClass(errorDisplayStatus(row))">
+          <div class="ops-error-statuses">
+            <PBadge data-testid="error-downstream-status" :title="row.client_canceled ? t('usage.errors.downstreamStatus') : undefined" :tone="statusTone(errorDisplayStatus(row))">
               {{ errorDisplayStatus(row) || '—' }}
-            </span>
-            <span v-if="row.client_canceled" data-testid="error-client-canceled" :title="t('usage.errors.clientCanceledHint')" class="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">{{ t('usage.errors.categories.client_cancel') }}</span>
-            <span
+            </PBadge>
+            <PBadge v-if="row.client_canceled" data-testid="error-client-canceled" :title="t('usage.errors.clientCanceledHint')" tone="warning">{{ t('usage.errors.categories.client_cancel') }}</PBadge>
+            <PBadge
               v-if="row.severity && !row.client_canceled"
-              :class="['rounded px-1.5 py-0.5 text-[10px] font-medium', getSeverityClass(row.severity)]"
-            >{{ row.severity }}</span>
-            <span
+              :tone="severityTone(row.severity)"
+            >{{ row.severity }}</PBadge>
+            <PBadge
               v-if="row.request_type != null && row.request_type > 0"
-              class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-800 dark:bg-dark-700 dark:text-gray-200"
-            >{{ formatRequestType(row.request_type) }}</span>
+            >{{ formatRequestType(row.request_type) }}</PBadge>
           </div>
         </template>
 
         <template #cell-message="{ row }">
-          <span v-if="row.client_canceled" class="block max-w-[280px] truncate text-sm text-gray-600 dark:text-gray-400" :title="t('usage.errors.clientCanceledHint')">{{ t('usage.errors.clientCanceledHint') }}</span>
+          <span v-if="row.client_canceled" class="ops-error-message" :title="t('usage.errors.clientCanceledHint')">{{ t('usage.errors.clientCanceledHint') }}</span>
           <span
             v-else-if="row.message"
-            class="block max-w-[280px] truncate text-sm text-gray-600 dark:text-gray-400"
+            class="ops-error-message" dir="auto"
             :title="row.message"
           >{{ formatSmartMessage(row.message) || '-' }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-else class="ops-error-secondary">-</span>
         </template>
 
         <template #cell-user_agent="{ row }">
           <span
             v-if="row.user_agent"
-            class="block max-w-[320px] truncate text-sm text-gray-600 dark:text-gray-400"
+            class="ops-error-agent"
             :title="row.user_agent"
           >{{ row.user_agent }}</span>
-          <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+          <span v-else class="ops-error-secondary">-</span>
         </template>
 
         <template #cell-client_ip="{ row }">
           <div @click.stop>
             <div v-if="row.client_ip">
-              <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ row.client_ip }}</span>
+              <span class="ops-error-ip">{{ row.client_ip }}</span>
               <IpGeoCell :ip="row.client_ip" />
             </div>
-            <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
+            <span v-else class="ops-error-secondary">-</span>
           </div>
         </template>
 
@@ -158,7 +154,7 @@
       </DataTable>
     </div>
 
-    <div class="flex-shrink-0">
+    <div class="ops-error-pagination">
       <PPagination :label="t('nav.adminUsage')" :previous-label="t('pagination.previous')" :next-label="t('pagination.next')" :size-label="t('pagination.perPage')" :page-size-options="[10, 20, 50, 100]" :loading="loading"
         v-if="total > 0"
         :total="total"
@@ -175,14 +171,14 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DataTable from '@/components/common/DataTable.vue'
-import { PBadge, PEmptyState, PIconButton, PPagination, type Tone } from '@/components/passion'
+import { PBadge, PEmptyState, PIcon, PIconButton, PPagination, type Tone } from '@/components/passion'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import type { OpsErrorLog } from '@/api/admin/ops'
 import type { Column } from '@/components/common/types'
-import { getSeverityClass, formatDateTime } from '../utils/opsFormatters'
+import { formatDateTime } from '../utils/opsFormatters'
 import { mapErrorCategory } from '@/utils/errorCategory'
-import { errorDisplayStatus, mapErrorSortKey, statusCodeBadgeClass } from '@/utils/errorBadges'
+import { errorDisplayStatus, mapErrorSortKey } from '@/utils/errorBadges'
 
 const { t } = useI18n()
 
@@ -249,7 +245,6 @@ function formatRequestType(type: number | null | undefined): string {
   }
 }
 
-// 徽章配色对齐用量明细(UsageTable)的 bg-X-100/text-X-800 体系
 function getTypeBadge(log: OpsErrorLog): { label: string; tone: Tone } {
   const phase = String(log.phase || '').toLowerCase()
   const owner = String(log.error_owner || '').toLowerCase()
@@ -309,7 +304,12 @@ function onSort(key: string, order: 'asc' | 'desc') {
   emit('sort', mapErrorSortKey(key), order)
 }
 
-const getStatusClass = statusCodeBadgeClass
+function statusTone(code: number): Tone {
+  return code >= 500 ? 'danger' : code >= 400 ? 'warning' : 'neutral'
+}
+function severityTone(severity: string): Tone {
+  return severity === 'P0' ? 'danger' : severity === 'P1' || severity === 'P2' ? 'warning' : 'info'
+}
 
 function formatSmartMessage(msg: string): string {
   if (!msg) return ''
@@ -335,9 +335,23 @@ function formatSmartMessage(msg: string): string {
 </script>
 
 <style scoped>
-.ops-error-records { gap: var(--p-space-12); color: var(--p-color-text); }
-.ops-error-records :deep(.text-gray-900), .ops-error-records :deep(.text-gray-800), .ops-error-records :deep(.text-gray-700) { color: var(--p-color-text); }
-.ops-error-records :deep(.text-gray-600), .ops-error-records :deep(.text-gray-500), .ops-error-records :deep(.text-gray-400) { color: var(--p-color-text-secondary); }
-.ops-error-records :deep(.admin-data-table), .ops-error-records :deep(.admin-table-body) { background: var(--p-color-surface); border-color: var(--p-color-border-subtle); }
-.ops-error-records :deep(.sticky-header-cell) { background: var(--p-color-surface-muted); border-color: var(--p-color-border-subtle); }
+.ops-error-records { display: flex; flex-direction: column; min-block-size: 0; block-size: 100%; gap: var(--p-space-12); color: var(--p-color-text); font: var(--p-type-body); }
+.ops-error-records-body { display: flex; flex: 1; flex-direction: column; min-block-size: 0; overflow: hidden; }
+.ops-error-secondary, .ops-error-message, .ops-error-agent, .ops-error-ip { color: var(--p-color-text-secondary); }
+.ops-error-statuses, .ops-error-identity { display: flex; align-items: center; flex-wrap: wrap; gap: var(--p-space-4); }
+.ops-error-identity, .ops-error-name, .ops-error-model { min-inline-size: 0; overflow-wrap: anywhere; }
+.ops-error-model { font: var(--p-type-code); }
+.ops-error-model svg { display: inline-block; margin-inline-end: var(--p-space-4); vertical-align: middle; }
+.ops-error-user { min-block-size: var(--p-size-control-compact); color: var(--p-color-primary); text-align: start; overflow-wrap: anywhere; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+.ops-error-user:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.ops-error-endpoints { display: grid; max-inline-size: 320px; gap: var(--p-space-4); font: var(--p-type-caption); overflow-wrap: anywhere; }
+.ops-error-endpoints > div { display: flex; flex-wrap: wrap; column-gap: var(--p-space-4); }
+.ops-error-message, .ops-error-agent { display: block; max-inline-size: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ops-error-agent { max-inline-size: 320px; }
+.ops-error-ip { font: var(--p-type-code); }
+.ops-error-pagination { flex-shrink: 0; }
+@media (max-width: 767px) {
+  .ops-error-user { min-block-size: var(--p-size-touch-target); }
+  .ops-error-message, .ops-error-agent { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
 </style>

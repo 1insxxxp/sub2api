@@ -396,6 +396,8 @@ export default {
         title: '错误详情',
         titleWithId: '错误 #{id}',
         noErrorSelected: '未选择错误。',
+        correlatedLoadError: '关联上游记录加载失败',
+        correlatedLimit: '显示 {shown} 条，共 {total} 条关联记录',
         backToList: '返回列表',
         resolution: '已解决：',
         failedToUpdateResolvedStatus: '更新解决状态失败',
@@ -421,8 +423,8 @@ export default {
           requestId: '请求ID'
         },
         responsePreview: {
-          expand: '响应内容（点击展开）',
-          collapse: '响应内容（点击收起）'
+          expand: '查看响应',
+          collapse: '收起响应'
         },
         attemptedKeyPrefix: '尝试使用的 API Key 前缀',
         deletedKeyOwner: '已删除 Key 所属用户',

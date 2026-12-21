@@ -396,6 +396,8 @@ export default {
         title: 'Error Detail',
         titleWithId: 'Error #{id}',
         noErrorSelected: 'No error selected.',
+        correlatedLoadError: 'Failed to load related upstream records',
+        correlatedLimit: 'Showing {shown} of {total} related records',
         backToList: 'Back to List',
         resolution: 'Resolved:',
         failedToUpdateResolvedStatus: 'Failed to update resolved status',
@@ -421,8 +423,8 @@ export default {
           requestId: 'Request ID'
         },
         responsePreview: {
-          expand: 'Response (click to expand)',
-          collapse: 'Response (click to collapse)'
+          expand: 'View response',
+          collapse: 'Hide response'
         },
         attemptedKeyPrefix: 'Attempted API key prefix',
         deletedKeyOwner: 'Deleted key owner',

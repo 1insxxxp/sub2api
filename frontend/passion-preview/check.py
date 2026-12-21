@@ -184,6 +184,21 @@ def main():
                 if args.screenshots and width in [390, 1440]:
                     tabs.screenshot(path=str(args.screenshots / f'tabs-{width}-{theme}.png'), animations='disabled')
 
+                code = page.locator('.p-code-block')
+                expect(code.locator('code')).to_contain_text('Literal <script> text')
+                expect(code.locator('script')).to_have_count(0)
+                assert code.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+                code.locator('pre').focus()
+                expect(code.locator('pre')).to_be_focused()
+                page.evaluate("""Object.defineProperty(navigator, 'clipboard', { configurable: true,
+                  value: { writeText: async value => { window.__copiedCode = value } } });""")
+                code.get_by_role('button', name='复制响应', exact=True).click()
+                page.wait_for_function("window.__copiedCode.endsWith('}\\n') && window.__copiedCode.startsWith('{\\n')")
+                expect(page.get_by_text('已复制', exact=True)).to_be_visible()
+                layout()
+                if args.screenshots and width in [390, 1440]:
+                    code.screenshot(path=str(args.screenshots / f'code-{width}-{theme}.png'), animations='disabled')
+
                 navigate("组件目录")
                 expect(page.locator(".catalog-row")).to_have_count(len(catalog['components']))
                 expect(page.get_by_text(f"{len(catalog['preview'])} / {len(catalog['components'])} 已实现预览", exact=True)).to_be_visible()
