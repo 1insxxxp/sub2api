@@ -73,6 +73,21 @@ describe('ModelDistributionChart', () => {
     },
   ]
 
+  it('uses shared segmented views, focusable ranking actions and retry events in Passion mode', async () => {
+    const item = { user_id: 1, email: 'fixture@example.invalid', username: 'fixture', actual_cost: 3, requests: 5, tokens: 1400 }
+    const wrapper = mount(ModelDistributionChart, { props: { passion: true, modelStats, enableRankingView: true, rankingItems: [item] } })
+    const switcher = wrapper.get('[role=radiogroup]')
+    await switcher.get('input[value=spending_ranking]').setValue(true)
+    expect(wrapper.get('[role=region]').attributes('tabindex')).toBe('0')
+    await wrapper.get('tbody button').trigger('click')
+    expect(wrapper.emitted('ranking-click')).toEqual([[item]])
+    expect((wrapper.vm as any).$?.setupState.rankingDoughnutOptions.animation).toBe(false)
+    await wrapper.setProps({ rankingError: true })
+    await wrapper.get('.p-error-state button').trigger('click')
+    expect(wrapper.emitted('ranking-retry')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   it('stacks the chart title and controls on mobile', () => {
     const wrapper = mount(ModelDistributionChart, {
       props: {

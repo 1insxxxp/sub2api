@@ -108,7 +108,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/DashboardView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-dashboard"
     },
     {
       "id": "main:/admin/groups",
@@ -1642,6 +1643,60 @@
         "frontend/src/views/admin/__tests__/AdminPaymentSurfaces.spec.ts",
         "frontend/passion-preview/check_admin_payment.py",
         "frontend/passion-preview/check_orders.py"
+      ]
+    },
+    {
+      "id": "admin-dashboard",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/admin/DashboardView.vue",
+          "publicComponents": [
+            "PButton",
+            "PChartFrame",
+            "PEmptyState",
+            "PErrorState",
+            "PIconButton",
+            "PInlineAlert",
+            "PSegmentedControl",
+            "PSkeleton",
+            "PStat",
+            "PTable"
+          ],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/charts/ModelDistributionChart.vue",
+          "publicComponents": [
+            "PErrorState",
+            "PIcon",
+            "PSegmentedControl",
+            "PSpinner"
+          ],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/support/FloatingSupport.vue"
+        }
+      ],
+      "regions": [
+        "系统概览、用量、性能与三种费用标签",
+        "日期、粒度、刷新与模型分布和用户排行",
+        "用户趋势、等价明细表格、加载和失败恢复"
+      ],
+      "compatibility": [
+        "保留滚动24小时的25个小时桶、今日24个小时桶、Top12与统计参数",
+        "保留请求取消、序号校验、延迟排行和自动刷新策略；共享图表样式随组件加载"
+      ],
+      "remaining": [
+        "真机与读屏复核",
+        "生产数据权限组合与长时间自动刷新尚需验收"
+      ],
+      "evidence": [
+        "frontend/src/views/admin/__tests__/DashboardView.spec.ts",
+        "frontend/src/components/charts/__tests__/ModelDistributionChart.spec.ts",
+        "frontend/src/components/charts/__tests__/TokenUsageTrend.spec.ts",
+        "frontend/passion-preview/check_admin_dashboard.py"
       ]
     }
   ]

@@ -1,6 +1,14 @@
 export default {
     // Dashboard
     dashboard: {
+      coreMetrics: '系统概览',
+      usageMetrics: '用量与性能',
+      actualCostLabel: '实际消费',
+      accountCostLabel: '账号成本',
+      standardCostLabel: '标准费用',
+      distributionView: '分布视图',
+      userTrendDetails: '用户趋势明细',
+      previousData: '当前展示上次成功加载的数据。',
       title: '管理控制台',
       description: '系统概览与统计数据',
       apiKeys: 'API 密钥',

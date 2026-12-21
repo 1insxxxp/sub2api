@@ -1,6 +1,7 @@
 // Shared administrative labels used by public pages and their component dependencies.
 export default {
   "dashboard": {
+    "distributionView": "分布视图",
     "actual": "实际",
     "standard": "标准",
     "accountCost": "成本",

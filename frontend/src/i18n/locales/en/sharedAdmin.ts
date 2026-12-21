@@ -1,6 +1,7 @@
 // Shared administrative labels used by public pages and their component dependencies.
 export default {
   "dashboard": {
+    "distributionView": "Distribution view",
     "timeRange": "Time Range",
     "granularity": "Granularity",
     "day": "Day",

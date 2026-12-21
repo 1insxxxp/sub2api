@@ -1,322 +1,113 @@
 <template>
   <AppLayout>
-    <div class="admin-workbench-page dashboard-workbench">
+    <div class="passion-ui admin-dashboard" v-bind="appearance">
       <nav class="dashboard-shortcuts" :aria-label="t('admin.dashboard.quickActions')">
-        <button type="button" @click="router.push('/admin/accounts')"><Icon name="server" size="sm" />{{ t('admin.dashboard.manageAccounts') }}</button>
-        <button type="button" @click="router.push('/admin/users')"><Icon name="users" size="sm" />{{ t('admin.dashboard.manageUsers') }}</button>
-        <button type="button" @click="router.push('/admin/groups')"><Icon name="grid" size="sm" />{{ t('admin.dashboard.groupPricing') }}</button>
-        <button v-if="canUseBatchImage" type="button" @click="router.push('/batch-image')"><Icon name="sparkles" size="sm" />{{ t('admin.dashboard.batchImage') }}</button>
+        <PButton variant="ghost" @click="router.push('/admin/accounts')"><template #leading><Icon name="server" size="sm" /></template>{{ t('admin.dashboard.manageAccounts') }}</PButton>
+        <PButton variant="ghost" @click="router.push('/admin/users')"><template #leading><Icon name="users" size="sm" /></template>{{ t('admin.dashboard.manageUsers') }}</PButton>
+        <PButton variant="ghost" @click="router.push('/admin/groups')"><template #leading><Icon name="grid" size="sm" /></template>{{ t('admin.dashboard.groupPricing') }}</PButton>
+        <PButton v-if="canUseBatchImage" variant="ghost" @click="router.push('/batch-image')"><template #leading><Icon name="sparkles" size="sm" /></template>{{ t('admin.dashboard.batchImage') }}</PButton>
       </nav>
-      <!-- Loading State -->
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <LoadingSpinner />
+      <div v-if="loading && !stats" class="dashboard-metrics" :aria-label="t('common.loading')" aria-busy="true">
+        <PSkeleton v-for="item in 8" :key="item" :lines="3" animated />
       </div>
-
+      <PErrorState v-else-if="!stats && dashboardError" :title="t('admin.dashboard.failedToLoad')" :message="t('common.tryAgain')"
+        retryable :retry-label="t('common.retry')" :retrying="loading" @retry="loadDashboardStats" />
       <template v-else-if="stats">
-        <!-- Row 1: Core Stats -->
-        <div data-test="dashboard-core-metrics" data-mobile-layout="single-column-at-320" class="dashboard-core-metrics">
-          <!-- Total API Keys -->
-          <div class="stat-card">
-            <div class="stat-icon dashboard-stat-icon-neutral">
-              <Icon name="key" size="md" class="text-current" :stroke-width="2" />
-              <span class="dashboard-stat-icon-accent dashboard-stat-icon-accent-primary" data-accent="primary" aria-hidden="true" />
-            </div>
-            <div>
-              <p class="stat-label">
-                {{ t('admin.dashboard.apiKeys') }}
-              </p>
-              <p class="stat-value">
-                {{ stats.total_api_keys }}
-              </p>
-              <p class="stat-trend stat-trend-up">
-                {{ stats.active_api_keys }} {{ t('common.active') }}
-              </p>
-            </div>
+        <section data-test="dashboard-core-metrics" class="dashboard-metrics" :aria-label="t('admin.dashboard.coreMetrics')">
+          <div class="dashboard-metric"><PStat :label="t('admin.dashboard.apiKeys')" :value="formatNumber(stats.total_api_keys)"
+            :trend="formatNumber(stats.active_api_keys) + ' ' + t('common.active')" /></div>
+          <div class="dashboard-metric"><PStat :label="t('admin.dashboard.accounts')" :value="formatNumber(stats.total_accounts)" />
+            <p class="dashboard-metric-detail"><span>{{ formatNumber(stats.normal_accounts) }} {{ t('common.active') }}</span>
+              <span v-if="stats.error_accounts > 0" class="dashboard-metric-error">{{ formatNumber(stats.error_accounts) }} {{ t('common.error') }}</span></p>
           </div>
-
-          <!-- Service Accounts -->
-          <div class="stat-card">
-            <div class="stat-icon dashboard-stat-icon-neutral">
-              <Icon name="server" size="md" class="text-current" :stroke-width="2" />
-              <span class="dashboard-stat-icon-accent dashboard-stat-icon-accent-slate" data-accent="slate" aria-hidden="true" />
-            </div>
-            <div>
-              <p class="stat-label">
-                {{ t('admin.dashboard.accounts') }}
-              </p>
-              <p class="stat-value">
-                {{ stats.total_accounts }}
-              </p>
-              <p class="text-xs">
-                <span class="text-green-600 dark:text-green-400"
-                  >{{ stats.normal_accounts }} {{ t('common.active') }}</span
-                >
-                <span v-if="stats.error_accounts > 0" class="ml-1 text-red-500"
-                  >{{ stats.error_accounts }} {{ t('common.error') }}</span
-                >
-              </p>
-            </div>
+          <div class="dashboard-metric"><PStat :label="t('admin.dashboard.todayRequests')" :value="formatNumber(stats.today_requests)"
+            :trend="t('common.total') + ' ' + formatNumber(stats.total_requests)" /></div>
+          <div class="dashboard-metric"><PStat :label="t('admin.dashboard.newUsersToday')" :value="'+' + formatNumber(stats.today_new_users)"
+            :trend="t('common.total') + ' ' + formatNumber(stats.total_users)" /></div>
+        </section>
+        <section data-test="dashboard-secondary-metrics" class="dashboard-metrics dashboard-secondary" :aria-label="t('admin.dashboard.usageMetrics')">
+          <div class="dashboard-metric"><PStat :label="t('admin.dashboard.todayTokens')" :value="formatTokens(stats.today_tokens)" />
+            <dl class="dashboard-costs" data-test="today-costs">
+              <div><dt>{{ t('admin.dashboard.actualCostLabel') }}</dt><dd>${{ formatCost(stats.today_actual_cost) }}</dd></div>
+              <div><dt>{{ t('admin.dashboard.accountCostLabel') }}</dt><dd>${{ formatCost(stats.today_account_cost) }}</dd></div>
+              <div><dt>{{ t('admin.dashboard.standardCostLabel') }}</dt><dd>${{ formatCost(stats.today_cost) }}</dd></div>
+            </dl>
           </div>
-
-          <!-- Today Requests -->
-          <div class="stat-card">
-            <div class="stat-icon dashboard-stat-icon-neutral">
-              <Icon name="chart" size="md" class="text-current" :stroke-width="2" />
-              <span class="dashboard-stat-icon-accent dashboard-stat-icon-accent-cyan" data-accent="cyan" aria-hidden="true" />
-            </div>
-            <div>
-              <p class="stat-label">
-                {{ t('admin.dashboard.todayRequests') }}
-              </p>
-              <p class="stat-value">
-                {{ stats.today_requests }}
-              </p>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
-                {{ t('common.total') }}: {{ formatNumber(stats.total_requests) }}
-              </p>
-            </div>
+          <div class="dashboard-metric"><PStat :label="t('admin.dashboard.totalTokens')" :value="formatTokens(stats.total_tokens)" />
+            <dl class="dashboard-costs" data-test="total-costs">
+              <div><dt>{{ t('admin.dashboard.actualCostLabel') }}</dt><dd>${{ formatCost(stats.total_actual_cost) }}</dd></div>
+              <div><dt>{{ t('admin.dashboard.accountCostLabel') }}</dt><dd>${{ formatCost(stats.total_account_cost) }}</dd></div>
+              <div><dt>{{ t('admin.dashboard.standardCostLabel') }}</dt><dd>${{ formatCost(stats.total_cost) }}</dd></div>
+            </dl>
           </div>
-
-          <!-- New Users Today -->
-          <div class="stat-card">
-            <div class="stat-icon dashboard-stat-icon-neutral">
-              <Icon name="userPlus" size="md" class="text-current" :stroke-width="2" />
-              <span class="dashboard-stat-icon-accent dashboard-stat-icon-accent-primary" data-accent="primary" aria-hidden="true" />
-            </div>
-            <div>
-              <p class="stat-label">
-                {{ t('admin.dashboard.users') }}
-              </p>
-              <p class="stat-value text-primary-600 dark:text-primary-400">
-                +{{ stats.today_new_users }}
-              </p>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
-                {{ t('common.total') }}: {{ formatNumber(stats.total_users) }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Row 2: Token Stats -->
-        <div data-test="dashboard-secondary-metrics" data-mobile-layout="single-column-at-320" class="dashboard-secondary-metrics">
-          <!-- Today Tokens -->
-          <div class="stat-card">
-            <div class="stat-icon dashboard-stat-icon-neutral">
-              <Icon name="cube" size="md" class="text-current" :stroke-width="2" />
-              <span class="dashboard-stat-icon-accent dashboard-stat-icon-accent-cyan" data-accent="cyan" aria-hidden="true" />
-            </div>
-            <div>
-              <p class="stat-label">
-                {{ t('admin.dashboard.todayTokens') }}
-              </p>
-              <p class="stat-value">
-                {{ formatTokens(stats.today_tokens) }}
-              </p>
-              <p class="text-xs">
-                <span
-                  class="text-green-600 dark:text-green-400"
-                  :title="t('admin.dashboard.actual')"
-                  >${{ formatCost(stats.today_actual_cost) }}</span
-                >
-                <span class="text-gray-400 dark:text-gray-500"> / </span>
-                <span
-                  class="text-orange-500 dark:text-orange-400"
-                  :title="t('admin.dashboard.accountCost')"
-                  >${{ formatCost(stats.today_account_cost) }}</span
-                >
-                <span class="text-gray-400 dark:text-gray-500"> / </span>
-                <span
-                  class="text-gray-400 dark:text-gray-500"
-                  :title="t('admin.dashboard.standard')"
-                  >${{ formatCost(stats.today_cost) }}</span
-                >
-              </p>
-            </div>
-          </div>
-
-          <!-- Total Tokens -->
-          <div class="stat-card">
-            <div class="stat-icon dashboard-stat-icon-neutral">
-              <Icon name="database" size="md" class="text-current" :stroke-width="2" />
-              <span class="dashboard-stat-icon-accent dashboard-stat-icon-accent-slate" data-accent="slate" aria-hidden="true" />
-            </div>
-            <div>
-              <p class="stat-label">
-                {{ t('admin.dashboard.totalTokens') }}
-              </p>
-              <p class="stat-value">
-                {{ formatTokens(stats.total_tokens) }}
-              </p>
-              <p class="text-xs">
-                <span
-                  class="text-green-600 dark:text-green-400"
-                  :title="t('admin.dashboard.actual')"
-                  >${{ formatCost(stats.total_actual_cost) }}</span
-                >
-                <span class="text-gray-400 dark:text-gray-500"> / </span>
-                <span
-                  class="text-orange-500 dark:text-orange-400"
-                  :title="t('admin.dashboard.accountCost')"
-                  >${{ formatCost(stats.total_account_cost) }}</span
-                >
-                <span class="text-gray-400 dark:text-gray-500"> / </span>
-                <span
-                  class="text-gray-400 dark:text-gray-500"
-                  :title="t('admin.dashboard.standard')"
-                  >${{ formatCost(stats.total_cost) }}</span
-                >
-              </p>
-            </div>
-          </div>
-
-          <!-- Performance (RPM/TPM) -->
-          <div class="stat-card">
-            <div class="stat-icon dashboard-stat-icon-neutral">
-              <Icon name="bolt" size="md" class="text-current" :stroke-width="2" />
-              <span class="dashboard-stat-icon-accent dashboard-stat-icon-accent-primary" data-accent="primary" aria-hidden="true" />
-            </div>
-            <div class="flex-1">
-              <p class="stat-label">
-                {{ t('admin.dashboard.performance') }}
-              </p>
-              <div class="flex items-baseline gap-2">
-                <p class="stat-value">
-                  {{ formatTokens(stats.rpm) }}
-                </p>
-                <span class="text-xs text-gray-500 dark:text-gray-400">RPM</span>
-              </div>
-              <div class="flex items-baseline gap-2">
-                <p class="text-sm font-semibold text-primary-600 dark:text-primary-400">
-                  {{ formatTokens(stats.tpm) }}
-                </p>
-                <span class="text-xs text-gray-500 dark:text-gray-400">TPM</span>
+          <div class="dashboard-metric"><PStat :label="t('admin.dashboard.performance')" :value="formatTokens(stats.rpm)" unit="RPM"
+            :trend="formatTokens(stats.tpm) + ' TPM'" /></div>
+          <div class="dashboard-metric"><PStat :label="t('admin.dashboard.avgResponse')" :value="formatDuration(stats.average_duration_ms)"
+            :trend="formatNumber(stats.active_users) + ' ' + t('admin.dashboard.activeUsers')" /></div>
+        </section>
+        <section class="dashboard-analysis" :aria-label="t('admin.dashboard.recentUsage')">
+          <div data-test="dashboard-workbench-controls" class="dashboard-analysis-controls">
+            <div data-test="dashboard-filter-row" class="dashboard-filter-row">
+              <div class="dashboard-date-controls"><DateRangePicker passion v-model:start-date="startDate" v-model:end-date="endDate" @change="onDateRangeChange" /></div>
+              <div data-test="dashboard-chart-actions" class="dashboard-chart-actions">
+                <PSegmentedControl :model-value="granularity" :label="t('admin.dashboard.granularity')" :options="granularityOptions" @update:model-value="setGranularity" />
+                <AutoRefreshButton data-test="dashboard-auto-refresh" variant="admin" :enabled="autoRefreshEnabled" :interval-seconds="autoRefreshIntervalSeconds"
+                  :countdown="autoRefreshCountdown" :intervals="autoRefresh.intervals" @update:enabled="autoRefresh.setEnabled" @update:interval="autoRefresh.setInterval" />
+                <PIconButton data-test="dashboard-refresh" icon="refresh" :label="t('common.refresh')" :loading="chartsLoading" @click="loadDashboardStats" />
               </div>
             </div>
           </div>
-
-          <!-- Avg Response Time -->
-          <div class="stat-card">
-            <div class="stat-icon dashboard-stat-icon-neutral">
-              <Icon name="clock" size="md" class="text-current" :stroke-width="2" />
-              <span class="dashboard-stat-icon-accent dashboard-stat-icon-accent-slate" data-accent="slate" aria-hidden="true" />
-            </div>
-            <div>
-              <p class="stat-label">
-                {{ t('admin.dashboard.avgResponse') }}
-              </p>
-              <p class="stat-value">
-                {{ formatDuration(stats.average_duration_ms) }}
-              </p>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
-                {{ stats.active_users }} {{ t('admin.dashboard.activeUsers') }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Charts Section -->
-        <div class="dashboard-analysis">
-          <!-- Date Range Filter -->
-          <div data-test="dashboard-workbench-controls" class="admin-toolbar-surface dashboard-analysis-controls">
-            <div class="admin-toolbar">
-              <div data-test="dashboard-filter-row" class="dashboard-filter-row">
-                <div class="dashboard-date-controls">
-                  <DateRangePicker
-                    v-model:start-date="startDate"
-                    v-model:end-date="endDate"
-                    @change="onDateRangeChange"
-                  />
-                </div>
-                <div data-test="dashboard-chart-actions" class="dashboard-chart-actions dashboard-chart-actions-row">
-                  <div class="dashboard-granularity" role="group" :aria-label="t('admin.dashboard.granularity')">
-                    <button v-for="option in granularityOptions" :key="option.value" type="button"
-                      :aria-pressed="granularity === option.value"
-                      @click="granularity = option.value; loadChartData()">{{ option.label }}</button>
-                  </div>
-                  <AutoRefreshButton
-                    data-test="dashboard-auto-refresh"
-                    variant="admin"
-                    :enabled="autoRefreshEnabled"
-                    :interval-seconds="autoRefreshIntervalSeconds"
-                    :countdown="autoRefreshCountdown"
-                    :intervals="autoRefresh.intervals"
-                    @update:enabled="autoRefresh.setEnabled"
-                    @update:interval="autoRefresh.setInterval"
-                  />
-                  <button type="button" data-test="dashboard-refresh" @click="loadDashboardStats" :disabled="chartsLoading"
-                    class="btn btn-secondary btn-icon" :title="t('common.refresh')" :aria-label="t('common.refresh')">
-                    <Icon name="refresh" size="sm" :class="{ 'animate-spin': chartsLoading }" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Charts Grid -->
+          <PInlineAlert v-if="dashboardError" tone="danger" :title="t('admin.dashboard.failedToLoad')">
+            {{ t('admin.dashboard.previousData') }}
+            <template #actions><PButton @click="loadDashboardStats">{{ t('common.retry') }}</PButton></template>
+          </PInlineAlert>
           <div class="dashboard-charts-grid">
-            <ModelDistributionChart
-              :model-stats="modelStats"
-              :enable-ranking-view="true"
-              :ranking-items="rankingItems"
-              :ranking-total-actual-cost="rankingTotalActualCost"
-              :ranking-total-requests="rankingTotalRequests"
-              :ranking-total-tokens="rankingTotalTokens"
-              :loading="chartsLoading"
-              :ranking-loading="rankingLoading"
-              :ranking-error="rankingError"
-              :start-date="startDate"
-              :end-date="endDate"
-              @ranking-click="goToUserUsage"
-            />
-            <TokenUsageTrend
-              :trend-data="trendData"
-              :loading="chartsLoading"
-              :latest-hours="latestHourlyBucketCount"
-            />
+            <TokenUsageTrend detailed :trend-data="trendData" :loading="chartsLoading" :latest-hours="latestHourlyBucketCount" />
+            <ModelDistributionChart passion :model-stats="modelStats" :enable-ranking-view="true" :ranking-items="rankingItems"
+              :ranking-total-actual-cost="rankingTotalActualCost" :ranking-total-requests="rankingTotalRequests" :ranking-total-tokens="rankingTotalTokens"
+              :loading="chartsLoading" :ranking-loading="rankingLoading" :ranking-error="rankingError" :start-date="startDate" :end-date="endDate"
+              @ranking-click="goToUserUsage" @ranking-retry="loadUserSpendingRanking(createDashboardRangeParams())" />
           </div>
-
-          <!-- User Usage Trend (Full Width) -->
-          <div data-test="dashboard-user-trend-surface" class="admin-surface dashboard-user-trend">
-            <div data-test="dashboard-user-trend-header" class="admin-panel-header">
-              <div>
-                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-                  {{ t('admin.dashboard.userUsageTrend') }}
-                </h3>
-                <p class="text-sm text-gray-500 dark:text-gray-400">
-                  {{ startDate }} - {{ endDate }}
-                </p>
-              </div>
-              <div class="flex gap-1" role="group" :aria-label="t('admin.dashboard.recentUsage')">
-                <button v-for="metric in (['tokens', 'actual_cost'] as const)" :key="metric" type="button"
-                  class="rounded px-2 py-1 text-xs" :class="userTrendMetric === metric ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-gray-300'"
-                  :aria-pressed="userTrendMetric === metric" @click="setUserTrendMetric(metric)">
-                  {{ t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending') }}
-                </button>
-              </div>
-            </div>
-            <div class="p-4 sm:p-5">
-              <div class="h-64">
-              <div v-if="userTrendLoading" class="flex h-full items-center justify-center">
-                <LoadingSpinner size="md" />
-              </div>
-              <Line v-else-if="userTrendChartData" :data="userTrendChartData" :options="lineOptions" />
-              <div
-                v-else
-                class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-              >
-                {{ t('admin.dashboard.noDataAvailable') }}
-              </div>
-            </div>
-          </div>
-          </div>
-        </div>
+          <PChartFrame data-test="dashboard-user-trend-surface" :title="t('admin.dashboard.userUsageTrend')" :range="startDate + ' – ' + endDate"
+            :loading="userTrendLoading" class="dashboard-user-trend">
+            <template #actions><PSegmentedControl :model-value="userTrendMetric" :label="t('admin.dashboard.userUsageTrend')"
+              :options="userTrendOptions" @update:model-value="setUserTrendMetric" /></template>
+            <template #chart>
+              <PSkeleton v-if="userTrendLoading" :lines="6" animated />
+              <PErrorState v-else-if="userTrendError" :title="t('admin.dashboard.failedToLoad')" :message="t('common.tryAgain')"
+                retryable :retry-label="t('common.retry')" @retry="loadUsersTrend(createDashboardRangeParams())" />
+              <template v-else-if="userTrendChartData">
+                <div class="dashboard-user-plot" aria-hidden="true"><Line :data="userTrendChartData" :options="lineOptions" /></div>
+                <details class="dashboard-user-details" @toggle="userDetailsOpen = ($event.target as HTMLDetailsElement).open">
+                  <summary>{{ t('admin.dashboard.userTrendDetails') }}</summary>
+                  <template v-if="userDetailsOpen">
+                    <PTable :caption="t('admin.dashboard.userUsageTrend')" :key="userDetailsPage">
+                      <thead><tr><th scope="col">{{ t('dashboard.date') }}</th>
+                        <th v-for="(series, index) in userTrendChartData.datasets" :key="index" scope="col" data-align="end">{{ series.label }}</th>
+                      </tr></thead>
+                      <tbody><tr v-for="row in userDetailsRows" :key="row.date"><th scope="row">{{ row.date }}</th>
+                        <td v-for="(value, index) in row.values" :key="index" data-align="end">{{ formatUserTrendValue(value) }}</td>
+                      </tr></tbody>
+                    </PTable>
+                    <div v-if="userDetailsPages > 1" class="dashboard-user-pages">
+                      <PIconButton icon="chevronLeft" :label="t('pagination.previous')" :disabled="userDetailsPage === 1" @click="userDetailsPage--" />
+                      <span aria-live="polite">{{ userDetailsPage }} / {{ userDetailsPages }}</span>
+                      <PIconButton icon="chevronRight" :label="t('pagination.next')" :disabled="userDetailsPage === userDetailsPages" @click="userDetailsPage++" />
+                    </div>
+                  </template>
+                </details>
+              </template>
+              <PEmptyState v-else compact :title="t('admin.dashboard.noDataAvailable')" />
+            </template>
+          </PChartFrame>
+        </section>
       </template>
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -331,7 +122,8 @@ import type {
   UserSpendingRankingItem
 } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { PButton, PChartFrame, PEmptyState, PErrorState, PIconButton, PInlineAlert, PSegmentedControl, PSkeleton, PStat, PTable } from '@/components/passion'
+import { usePassionAppearance, usePassionColors } from '@/composables/usePassionAppearance'
 import AutoRefreshButton from '@/components/common/AutoRefreshButton.vue'
 import Icon from '@/components/icons/Icon.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
@@ -350,7 +142,7 @@ import {
   LineElement,
   Tooltip,
   Legend,
-  Filler
+  Filler, type ChartOptions
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 
@@ -374,6 +166,13 @@ const chartsLoading = ref(false)
 const userTrendLoading = ref(false)
 const rankingLoading = ref(false)
 const rankingError = ref(false)
+const dashboardError = ref(false)
+const userTrendError = ref(false)
+const appearance = usePassionAppearance()
+const theme = usePassionColors()
+const userDetailsOpen = ref(false)
+const userDetailsPage = ref(1)
+const userDetailsPageSize = 31
 
 // Chart data
 const trendData = ref<TrendDataPoint[]>([])
@@ -464,74 +263,42 @@ const granularityOptions = computed(() => [
   { value: 'hour' as const, label: t('admin.dashboard.hour') }
 ])
 
-// Dark mode detection
-const isDarkMode = computed(() => {
-  return document.documentElement.classList.contains('dark')
-})
+const userTrendOptions = computed(() => [
+  { value: 'tokens' as const, label: t('admin.dashboard.tokens') },
+  { value: 'actual_cost' as const, label: t('admin.dashboard.actualSpending') }
+])
 
-// Chart colors
-const chartColors = computed(() => ({
-  text: isDarkMode.value ? '#e5e7eb' : '#374151',
-  grid: isDarkMode.value ? '#374151' : '#e5e7eb'
-}))
+const setGranularity = (value: 'day' | 'hour') => {
+  if (granularity.value === value) return
+  granularity.value = value
+  void loadChartData()
+}
 
-// Line chart options (for user trend chart)
-const lineOptions = computed(() => ({
+const lineOptions = computed<ChartOptions<'line'>>(() => ({
   responsive: true,
   maintainAspectRatio: false,
-  interaction: {
-    intersect: false,
-    mode: 'index' as const
-  },
+  animation: false,
+  interaction: { intersect: false, mode: 'index' },
   plugins: {
     legend: {
-      position: 'top' as const,
-      labels: {
-        color: chartColors.value.text,
-        usePointStyle: true,
-        pointStyle: 'circle',
-        padding: 15,
-        font: {
-          size: 11
-        }
-      }
+      position: 'bottom',
+      labels: { color: theme.value.textSecondary, usePointStyle: true, boxWidth: 8, padding: 16, font: { size: 11 } }
     },
     tooltip: {
-      itemSort: (a: any, b: any) => {
-        const aValue = typeof a?.raw === 'number' ? a.raw : Number(a?.parsed?.y ?? 0)
-        const bValue = typeof b?.raw === 'number' ? b.raw : Number(b?.parsed?.y ?? 0)
-        return bValue - aValue
-      },
-      callbacks: {
-        label: (context: any) => {
-          return `${context.dataset.label}: ${formatUserTrendValue(Number(context.raw))}`
-        }
-      }
+      itemSort: (a, b) => Number(b.parsed.y ?? 0) - Number(a.parsed.y ?? 0),
+      callbacks: { label: context => context.dataset.label + ': ' + formatUserTrendValue(Number(context.raw)) }
     }
   },
   scales: {
     x: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        }
-      }
+      grid: { display: false },
+      ticks: { color: theme.value.textSecondary, maxTicksLimit: 8, maxRotation: 0, font: { size: 11 } }
     },
     y: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => formatUserTrendValue(Number(value))
-      }
+      beginAtZero: true,
+      border: { display: false },
+      grid: { color: theme.value.borderSubtle },
+      ticks: { color: theme.value.textSecondary, font: { size: 11 }, callback: value => formatUserTrendValue(Number(value)) }
     }
   }
 }))
@@ -570,16 +337,7 @@ const userTrendChartData = computed(() => {
   const sortedDates = latestHourlyBucketCount.value
     ? getLatestHourlyBuckets(latestHourlyBucketCount.value)
     : Array.from(allDates).sort()
-  const colors = [
-    '#2563eb',
-    '#0891b2',
-    '#475569',
-    '#60a5fa',
-    '#0e7490',
-    '#94a3b8',
-    '#f59e0b',
-    '#ef4444'
-  ]
+  const colors = [theme.value.chart1, theme.value.chart2, theme.value.chart3, theme.value.chart4, theme.value.chart5, theme.value.chart6]
 
   const datasets = Array.from(userGroups.values()).map((group, idx) => ({
     label: group.name,
@@ -587,7 +345,11 @@ const userTrendChartData = computed(() => {
     borderColor: colors[idx % colors.length],
     backgroundColor: `${colors[idx % colors.length]}20`,
     fill: false,
-    tension: 0.3
+    borderWidth: 2,
+    borderDash: idx >= colors.length ? [5, 3] : undefined,
+    pointStyle: idx >= colors.length ? 'rect' as const : 'circle' as const,
+    pointRadius: sortedDates.length > 32 ? 0 : 2,
+    tension: 0
   }))
 
   return {
@@ -595,6 +357,17 @@ const userTrendChartData = computed(() => {
     datasets
   }
 })
+
+const userDetailsPages = computed(() => Math.ceil((userTrendChartData.value?.labels.length ?? 0) / userDetailsPageSize))
+const userDetailsRows = computed(() => {
+  const data = userTrendChartData.value
+  if (!data) return []
+  const offset = (userDetailsPage.value - 1) * userDetailsPageSize
+  return data.labels.slice(offset, offset + userDetailsPageSize).map((date, index) => ({
+    date, values: data.datasets.map(series => series.data[offset + index])
+  }))
+})
+watch([userTrend, userTrendMetric, startDate, endDate], () => { userDetailsPage.value = 1 })
 
 // Format helpers
 const formatUserTrendValue = (value: number): string =>
@@ -680,6 +453,7 @@ const loadDashboardSnapshot = async (includeStats: boolean, range: DashboardRang
     loading.value = true
   }
   chartsLoading.value = true
+  dashboardError.value = false
   try {
     const response = await adminAPI.dashboard.getSnapshotV2({
       ...range,
@@ -697,6 +471,7 @@ const loadDashboardSnapshot = async (includeStats: boolean, range: DashboardRang
     modelStats.value = response.models || []
   } catch (error) {
     if (controller.signal.aborted || currentSeq !== chartLoadSeq) return
+    dashboardError.value = true
     appStore.showError(t('admin.dashboard.failedToLoad'))
     console.error('Error loading dashboard snapshot:', error)
   } finally {
@@ -720,6 +495,7 @@ const loadUsersTrend = async (range: DashboardRangeParams) => {
   trendController = controller
   const currentSeq = ++usersTrendLoadSeq
   userTrendLoading.value = true
+  userTrendError.value = false
   try {
     const response = await adminAPI.dashboard.getUserUsageTrend({
       ...range,
@@ -730,6 +506,7 @@ const loadUsersTrend = async (range: DashboardRangeParams) => {
     userTrend.value = response.trend || []
   } catch (error) {
     if (controller.signal.aborted || currentSeq !== usersTrendLoadSeq) return
+    userTrendError.value = true
     console.error('Error loading users trend:', error)
     userTrend.value = []
   } finally {
@@ -831,77 +608,64 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.dashboard-workbench { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
-.dashboard-shortcuts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 1.25rem; }
-.dashboard-shortcuts button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2rem; color: var(--workspace-muted); font-size: 0.8125rem; font-weight: 500; transition: color 150ms ease; }
-.dashboard-shortcuts button:hover { color: rgb(var(--brand-rgb)); }
-.dashboard-shortcuts button:focus-visible { outline: 2px solid rgb(var(--brand-rgb) / 50%); outline-offset: 4px; border-radius: 4px; }
-.dashboard-core-metrics,
-.dashboard-secondary-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-.dashboard-workbench .stat-card { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0.875rem; min-width: 0; min-height: 8.75rem; padding: 1.25rem; border: 1px solid var(--workspace-rule); border-radius: 8px; background: linear-gradient(125deg, var(--workspace-highlight) 15%, transparent 70%), var(--workspace-surface); box-shadow: var(--workspace-shadow); }
-.dashboard-workbench .stat-card::before { content: none; }
-.dashboard-workbench .stat-icon { position: absolute; top: 1.125rem; right: 1.125rem; width: 1.875rem; height: 1.875rem; border-radius: 7px; }
-.dashboard-workbench .stat-icon :deep(svg) { width: 1rem; height: 1rem; }
-.dashboard-workbench .dashboard-stat-icon-neutral { color: var(--workspace-muted); }
-.dashboard-workbench .dashboard-stat-icon-accent { position: absolute; right: 0.25rem; bottom: 0.25rem; width: 0.375rem; height: 0.375rem; border-radius: 999px; }
-.dashboard-workbench .dashboard-stat-icon-accent-primary { background: rgb(var(--brand-rgb)); }
-.dashboard-workbench .dashboard-stat-icon-accent-cyan { background: rgb(6 182 212); }
-.dashboard-workbench .dashboard-stat-icon-accent-slate { background: rgb(100 116 139); }
-.dashboard-workbench .stat-label { max-width: calc(100% - 2.25rem); min-height: 1.875rem; padding-top: 0.25rem; font-size: 0.8125rem; }
-.dashboard-workbench .stat-value { margin: 0.625rem 0; font-size: 1.75rem; font-weight: 600; line-height: 1.15; letter-spacing: 0; white-space: normal; overflow: visible; text-overflow: clip; }
-.dashboard-analysis { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
-.dashboard-analysis-controls .admin-toolbar { flex-direction: row; flex-wrap: nowrap; gap: 0.625rem; justify-content: space-between; align-items: center; }
-.dashboard-filter-row { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; gap: 0.625rem; min-width: 0; }
-.dashboard-date-controls { flex: 1 1 auto; min-width: 0; }
-.dashboard-date-controls :deep(.date-picker-trigger) { width: 100%; min-width: 0; }
-.dashboard-date-controls :deep(.date-picker-value) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dashboard-chart-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 0.5rem; }
-.dashboard-granularity { display: inline-flex; gap: 0.25rem; padding: 0.25rem; border: 1px solid var(--workspace-rule); border-radius: 7px; background: var(--workspace-hover); }
-.dashboard-granularity button { min-width: 3.5rem; min-height: 1.875rem; padding: 0.25rem 0.625rem; border: 1px solid transparent; border-radius: 4px; color: var(--workspace-muted); font-size: 0.75rem; font-weight: 500; white-space: nowrap; }
-.dashboard-granularity button[aria-pressed='true'] { border-color: var(--workspace-rule); background: var(--workspace-control); color: var(--workspace-ink); box-shadow: var(--workspace-shadow); }
-.dashboard-granularity button:focus-visible { outline: 2px solid rgb(var(--brand-rgb) / 50%); outline-offset: 1px; }
-.dashboard-charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
-.dashboard-charts-grid :deep(.card),
-.dashboard-workbench .dashboard-user-trend { min-width: 0; border: 1px solid var(--workspace-rule); border-radius: 8px; background: linear-gradient(125deg, var(--workspace-highlight) 15%, transparent 70%), var(--workspace-surface); box-shadow: var(--workspace-shadow); }
-.dashboard-charts-grid :deep(.card) { padding: 1rem; }
-.dashboard-charts-grid :deep(.card::before) { content: none; }
-.dashboard-charts-grid :deep(.rounded-2xl) { border-radius: 7px; border-color: var(--workspace-rule); background: var(--workspace-control); box-shadow: none; }
-.dashboard-charts-grid :deep(.rounded-xl) { border-radius: 4px; }
-.dashboard-user-trend .admin-panel-header { padding: 1rem; border-bottom: 1px solid var(--workspace-divider); }
-.dashboard-user-trend .admin-panel-header p { margin-top: 0.25rem; color: var(--workspace-muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
-.dashboard-user-trend > .p-4 { padding: 1rem; }
+.admin-dashboard { display: grid; min-width: 0; gap: 24px; color: var(--p-color-text); }
+.dashboard-shortcuts { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.dashboard-shortcuts :deep(.p-button) { color: var(--p-color-text-secondary); }
+.dashboard-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-width: 0; }
+.dashboard-metric { min-width: 0; padding: 16px 24px; border-inline-start: 1px solid var(--p-color-border-subtle); }
+.dashboard-metric:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.dashboard-metric:last-child { padding-inline-end: 0; }
+.dashboard-metric :deep(.p-stat dd) { overflow-wrap: anywhere; }
+.dashboard-metric :deep(.p-help), .dashboard-metric-detail { margin-block-start: 8px; }
+.dashboard-secondary { padding-block-start: 8px; border-block-start: 1px solid var(--p-color-border-subtle); }
+.dashboard-metric-detail { display: flex; flex-wrap: wrap; gap: 8px; color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.dashboard-metric-error { color: var(--p-color-danger); }
+.dashboard-costs { display: grid; gap: 6px; margin-block-start: 12px; font: var(--p-type-label); }
+.dashboard-costs > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.dashboard-costs dt { color: var(--p-color-text-secondary); }
+.dashboard-costs dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dashboard-analysis { display: grid; min-width: 0; gap: 24px; }
+.dashboard-filter-row, .dashboard-chart-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dashboard-filter-row { justify-content: space-between; }
+.dashboard-date-controls { min-width: 0; }
+.dashboard-charts-grid { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 24px; }
+.dashboard-charts-grid > :deep(*), .dashboard-user-trend { min-width: 0; padding-block-start: 16px; border-block-start: 1px solid var(--p-color-border-subtle); }
+.dashboard-user-trend :deep(figcaption) { align-items: center; }
+.dashboard-user-trend :deep(figcaption > .p-segment) { margin-inline-start: auto; }
+.dashboard-user-plot { height: 288px; min-width: 0; }
+.dashboard-user-details { min-width: 0; margin-block-start: 16px; }
+.dashboard-user-details summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--p-color-brand); font: var(--p-type-label); }
+.dashboard-user-details summary::before { content: '+'; margin-inline-end: 8px; }
+.dashboard-user-details[open] summary::before { content: '-'; }
+.dashboard-user-details :deep(th) { min-width: 96px; max-width: 200px; overflow-wrap: anywhere; }
+.dashboard-user-pages { display: flex; justify-content: end; align-items: center; gap: 8px; margin-block-start: 8px; font: var(--p-type-label); }
+.dashboard-chart-actions :deep(.dashboard-auto-refresh-action) { min-height: max(var(--p-target), 36px); background: var(--p-color-surface); color: var(--p-color-text-secondary); border-color: var(--p-color-border-control); border-radius: var(--p-radius-control); box-shadow: none; }
+@media (min-width: 1440px) {
+  .dashboard-charts-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+}
 @media (max-width: 1023px) {
-  .dashboard-core-metrics,
-  .dashboard-secondary-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
-  .dashboard-charts-grid { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 0; }
+  .dashboard-metric { padding: 8px 16px; }
+  .dashboard-metric:nth-child(odd) { padding-inline-start: 0; border-inline-start: 0; }
+  .dashboard-metric:nth-child(even) { padding-inline-end: 0; }
 }
 @media (max-width: 639px) {
-  .dashboard-workbench { gap: 1.125rem; }
-  .dashboard-shortcuts { gap: 0.375rem 1rem; }
-  .dashboard-shortcuts button { font-size: 0.75rem; }
-  .dashboard-workbench .stat-card { min-height: 7.75rem; padding: 0.875rem; }
-  .dashboard-workbench .stat-icon { top: 0.75rem; right: 0.75rem; width: 1.5rem; height: 1.5rem; }
-  .dashboard-workbench .stat-label { min-height: 1.5rem; padding-top: 0; font-size: 0.75rem; }
-  .dashboard-workbench .stat-value { font-size: 1.5rem; margin: 0.375rem 0; }
-  .dashboard-charts-grid { gap: 1.125rem; }
-  .dashboard-charts-grid :deep(.card),
-  .dashboard-user-trend .admin-panel-header,
-  .dashboard-user-trend > .p-4 { padding: 0.875rem; }
-  .dashboard-analysis-controls .admin-toolbar { align-items: center; }
-  .dashboard-filter-row { width: 100%; gap: 0.5rem; }
-  .dashboard-date-controls :deep(.date-picker-trigger) { gap: 0.375rem; padding-inline: 0.625rem; }
-  .dashboard-chart-actions-row { justify-content: flex-end; gap: 0.375rem; }
+  .admin-dashboard { gap: 20px; }
+  .dashboard-shortcuts { gap: 4px; }
+  .dashboard-shortcuts :deep(.p-button) { padding-inline: 8px; }
+  .dashboard-filter-row { align-items: stretch; }
+  .dashboard-date-controls { width: 100%; }
+  .dashboard-date-controls :deep(.passion-date-picker), .dashboard-date-controls :deep(.date-picker-trigger) { width: 100%; }
+  .dashboard-chart-actions { width: 100%; justify-content: space-between; gap: 8px; }
+  .dashboard-chart-actions :deep(.dashboard-auto-refresh-action) { padding-inline: 8px; }
+  .dashboard-user-trend :deep(figcaption > .p-segment) { margin-inline-start: 0; }
+  .dashboard-user-plot { height: 256px; }
 }
 @media (max-width: 359px) {
-  .dashboard-core-metrics,
-  .dashboard-secondary-metrics { grid-template-columns: minmax(0, 1fr); }
-  .dashboard-workbench .stat-card { min-width: 0; }
-  .dashboard-workbench .stat-value { overflow-wrap: anywhere; }
-  .dashboard-granularity button { min-width: 2.875rem; padding-inline: 0.375rem; }
-  .dashboard-chart-actions-row > :deep(.btn-icon) { min-width: 2.25rem; min-height: 2.25rem; padding: 0.5rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dashboard-shortcuts button { transition: none; }
-  .dashboard-chart-actions .animate-spin { animation: none; }
+  .dashboard-metrics { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .dashboard-metric { padding: 0; border-inline-start: 0; }
+  .dashboard-costs > div { flex-wrap: nowrap; }
+  .dashboard-chart-actions { justify-content: start; }
+  .dashboard-chart-actions > :last-child { margin-inline-start: auto; }
 }
 </style>

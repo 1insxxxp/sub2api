@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { h } from 'vue'
@@ -100,7 +100,14 @@ const createDashboardStats = (): DashboardStats => ({
   tpm: 0
 })
 
+const mountDashboard = () => mount(DashboardView, { global: { stubs: {
+  AppLayout: { template: '<div><slot /></div>' }, Icon: true, DateRangePicker: true,
+  ModelDistributionChart: true, TokenUsageTrend: true
+} } })
+
 describe('admin DashboardView', () => {
+  afterEach(() => { vi.useRealTimers() })
+
   beforeEach(() => {
     setActivePinia(createPinia())
 
@@ -130,6 +137,49 @@ describe('admin DashboardView', () => {
     })
   })
 
+  it('recovers from an initial snapshot failure using the shared error state', async () => {
+    getSnapshotV2.mockRejectedValueOnce(new Error('fixture'))
+    const wrapper = mountDashboard()
+    await flushPromises()
+    expect(wrapper.findAll('.dashboard-metric')).toHaveLength(0)
+    await wrapper.get('.p-error-state button').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.dashboard-metric')).toHaveLength(8)
+    expect(wrapper.find('.p-error-state').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('retains metrics and shows a retryable stale-data notice after refresh failure', async () => {
+    const wrapper = mountDashboard()
+    await flushPromises()
+    getSnapshotV2.mockRejectedValueOnce(new Error('fixture'))
+    await wrapper.get('[data-test="dashboard-refresh"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.dashboard-metric')).toHaveLength(8)
+    expect(wrapper.find('.p-alert').text()).toContain('admin.dashboard.previousData')
+    wrapper.unmount()
+  })
+
+  it('retries a failed user trend and exposes the same values in an equivalent data table', async () => {
+    getUserUsageTrend.mockRejectedValueOnce(new Error('fixture'))
+    const wrapper = mountDashboard()
+    await flushPromises()
+    const section = wrapper.get('[data-test="dashboard-user-trend-surface"]')
+    expect(section.find('.p-error-state').exists()).toBe(true)
+    getUserUsageTrend.mockResolvedValueOnce({ trend: [{ date: '2026-12-21', user_id: 1, username: 'fixture-user', email: '', requests: 1, tokens: 1400, cost: 3, actual_cost: 2 }] })
+    await section.get('.p-error-state button').trigger('click')
+    await flushPromises()
+    expect(section.find('.p-error-state').exists()).toBe(false)
+    const details = section.get('details')
+    ;(details.element as HTMLDetailsElement).open = true
+    await details.trigger('toggle')
+    expect(section.findAll('tbody tr')).toHaveLength(25)
+    expect(section.get('thead').text()).toContain('fixture-user')
+    expect(section.get('.p-table-scroll').attributes('tabindex')).toBe('0')
+    expect(lineCapture.props.options.animation).toBe(false)
+    wrapper.unmount()
+  })
+
   it('switches metrics and ignores a stale tokens response', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 0, 2, 1, 30))
@@ -145,7 +195,7 @@ describe('admin DashboardView', () => {
     })
     await flushPromises()
     expect(getUserUsageTrend).toHaveBeenCalledWith(expect.objectContaining({ metric: 'tokens', limit: 12 }), expect.any(Object))
-    await wrapper.findAll('button').find(button => button.text() === 'admin.dashboard.actualSpending')!.trigger('click')
+    await wrapper.get('input[type=radio][value=actual_cost]').setValue(true)
     expect(getUserUsageTrend).toHaveBeenCalledWith(expect.objectContaining({ metric: 'actual_cost', limit: 12 }), expect.any(Object))
     await flushPromises()
     const chart = wrapper.findComponent({ name: 'Line' })
@@ -218,7 +268,7 @@ describe('admin DashboardView', () => {
     expect(getUserSpendingRanking).not.toHaveBeenCalled()
   })
 
-  it('renders branded metric cards and dashboard controls without the redundant page hero', async () => {
+  it('renders flat shared metrics and dashboard controls without the redundant page hero', async () => {
     const wrapper = mount(DashboardView, {
       global: {
         stubs: {
@@ -236,17 +286,17 @@ describe('admin DashboardView', () => {
 
     await flushPromises()
 
-    expect(wrapper.findAll('.stat-card')).toHaveLength(8)
-    expect(wrapper.findAll('[data-test="dashboard-core-metrics"] .stat-card')).toHaveLength(4)
-    expect(wrapper.findAll('[data-test="dashboard-secondary-metrics"] .stat-card')).toHaveLength(4)
+    expect(wrapper.findAll('.dashboard-metric')).toHaveLength(8)
+    expect(wrapper.findAll('[data-test="dashboard-core-metrics"] .dashboard-metric')).toHaveLength(4)
+    expect(wrapper.findAll('[data-test="dashboard-secondary-metrics"] .dashboard-metric')).toHaveLength(4)
     expect(wrapper.get('[data-test="dashboard-workbench-controls"]').findComponent({ name: 'DateRangePicker' }).exists()).toBe(true)
     expect(wrapper.get('[data-test="dashboard-refresh"]').attributes('title')).toBe('common.refresh')
-    expect(wrapper.findAll('.admin-toolbar-surface').length).toBeGreaterThan(0)
-    expect(wrapper.find('.admin-toolbar').exists()).toBe(true)
+    expect(wrapper.find('.admin-dashboard.passion-ui').exists()).toBe(true)
+    expect(wrapper.getComponent({ name: 'TokenUsageTrend' }).props('detailed')).toBe(true)
+    expect(wrapper.getComponent({ name: 'ModelDistributionChart' }).props('passion')).toBe(true)
     expect(wrapper.find('[data-test="admin-page-hero"]').exists()).toBe(false)
     expect(wrapper.find('.admin-page-hero').exists()).toBe(false)
-    expect(wrapper.find('[data-test="dashboard-user-trend-surface"]').classes()).toContain('admin-surface')
-    expect(wrapper.find('[data-test="dashboard-user-trend-header"]').classes()).toContain('admin-panel-header')
+    expect(wrapper.find('[data-test="dashboard-user-trend-surface"]').classes()).toContain('p-chart')
     expect(wrapper.text()).toContain('admin.dashboard.userUsageTrend')
     expect(wrapper.text()).not.toContain('admin.dashboard.recentUsage')
   })
@@ -309,7 +359,7 @@ describe('admin DashboardView', () => {
     vi.useRealTimers()
   })
 
-  it('keeps metric icons neutral with a separate vendor accent and exposes narrow layout hooks', async () => {
+  it('labels all cost layers directly and exposes responsive metric groups', async () => {
     const wrapper = mount(DashboardView, {
       global: {
         stubs: {
@@ -329,21 +379,20 @@ describe('admin DashboardView', () => {
 
     const metricGroups = wrapper.findAll('[data-test="dashboard-core-metrics"], [data-test="dashboard-secondary-metrics"]')
     expect(metricGroups).toHaveLength(2)
-    metricGroups.forEach(group => {
-      expect(group.attributes('data-mobile-layout')).toBe('single-column-at-320')
-    })
+    metricGroups.forEach(group => expect(group.classes()).toContain('dashboard-metrics'))
 
-    const cards = wrapper.findAll('.stat-card')
+    const cards = wrapper.findAll('.dashboard-metric')
     expect(cards).toHaveLength(8)
-    cards.forEach(card => {
-      const icon = card.get('.dashboard-stat-icon-neutral')
-      expect(icon.get('.dashboard-stat-icon-accent').attributes('data-accent')).toBeTruthy()
-      expect(icon.classes()).toContain('stat-icon')
-    })
+    cards.forEach(card => expect(card.find('.p-stat').exists()).toBe(true))
+    for (const name of ['today-costs', 'total-costs']) {
+      expect(wrapper.get('[data-test="' + name + '"]').findAll('dt').map(label => label.text())).toEqual([
+        'admin.dashboard.actualCostLabel', 'admin.dashboard.accountCostLabel', 'admin.dashboard.standardCostLabel'
+      ])
+    }
 
     expect(wrapper.get('[data-test="dashboard-filter-row"]').find('.dashboard-date-controls').exists()).toBe(true)
     expect(wrapper.get('[data-test="dashboard-filter-row"]').find('[data-test="dashboard-chart-actions"]').exists()).toBe(true)
-    expect(wrapper.get('[data-test="dashboard-chart-actions"]').classes()).toContain('dashboard-chart-actions-row')
+    expect(wrapper.get('[data-test="dashboard-chart-actions"]').find('[role=radiogroup]').exists()).toBe(true)
   })
 
   it('covers a rolling 24-hour range with both partial-hour boundary buckets', async () => {
