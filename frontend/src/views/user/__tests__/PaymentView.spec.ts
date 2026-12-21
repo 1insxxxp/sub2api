@@ -10,6 +10,12 @@ import AmountInput from '@/components/payment/AmountInput.vue'
 import SubscriptionPlanCard from '@/components/payment/SubscriptionPlanCard.vue'
 import type { CheckoutInfoResponse, MethodLimit, SubscriptionPlan } from '@/types/payment'
 
+const purchaseControls = {
+  PButton: false, PSegmentedControl: false, PInlineAlert: false, PEmptyState: false, AmountInput: false,
+  PDialog: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+  SubscriptionPlanCard: { name: 'SubscriptionPlanCard', props: ['plan', 'priceLabel', 'originalLabel'], template: '<article>{{ priceLabel }} {{ originalLabel }}</article>' },
+}
+
 const routeState = vi.hoisted(() => ({
   path: '/purchase',
   query: {} as Record<string, unknown>,
@@ -245,7 +251,7 @@ async function mountSubscriptionConfirm(options: Parameters<typeof checkoutInfoW
 
   const wrapper = shallowMount(PaymentView, {
     global: {
-      stubs: {
+      stubs: { ...purchaseControls,
         AppLayout: {
           template: '<div><slot /></div>',
         },
@@ -285,7 +291,7 @@ async function mountSubscriptionPlanList(planCount: number) {
 
   const wrapper = shallowMount(PaymentView, {
     global: {
-      stubs: {
+      stubs: { ...purchaseControls,
         AppLayout: {
           template: '<div><slot /></div>',
         },
@@ -314,7 +320,7 @@ describe('PaymentView help text', () => {
     getCheckoutInfo.mockReset().mockResolvedValue(checkout)
     const wrapper = shallowMount(PaymentView, {
       global: {
-        stubs: {
+        stubs: { ...purchaseControls,
           AppLayout: { template: '<div><slot /></div>' },
           Teleport: true,
           Transition: false,
@@ -335,7 +341,7 @@ describe('PaymentView help text', () => {
     const hint = wrapper.get('[data-testid="wechat-payment-hint"]')
     expect(hint.element.parentElement).toBe(selector.element.parentElement)
     expect(wrapper.findAll('[data-testid="wechat-payment-hint"]')).toHaveLength(1)
-    expect(hint.classes()).toContain('bg-amber-50')
+    expect(hint.attributes('data-tone')).toBe('warning')
     selector.vm.$emit('select', 'alipay')
     await flushPromises()
     expect(wrapper.text()).not.toContain('payment.wechatUnavailableHint')
@@ -343,7 +349,7 @@ describe('PaymentView help text', () => {
 
   it('renders headings, emphasis, links, and lists in payment help without starting checkout', async () => {
     const wrapper = await mountHelp('## Recharge help\n\n**Read first**\n\n- [Contact support](https://example.com/help)')
-    const help = wrapper.get('.markdown-body')
+    const help = wrapper.get('.p-prose')
     expect(help.get('h2').text()).toBe('Recharge help')
     expect(help.get('strong').text()).toBe('Read first')
     expect(help.get('li a').attributes('href')).toBe('https://example.com/help')
@@ -357,7 +363,7 @@ describe('PaymentView help text', () => {
       '[Unsafe](javascript:alert%281%29)',
       '[Support](https://example.com/help)',
     ].join('\n\n'))
-    const help = wrapper.get('.markdown-body')
+    const help = wrapper.get('.p-prose')
     expect(help.find('script').exists()).toBe(false)
     expect(help.get('img').attributes('onerror')).toBeUndefined()
     expect(help.findAll('a').map(link => link.attributes('href'))).toEqual([undefined, 'https://example.com/help'])
@@ -365,7 +371,7 @@ describe('PaymentView help text', () => {
 
   it('keeps plain-text soft line breaks and the separate help image preview', async () => {
     const wrapper = await mountHelp('First line\nSecond line', 'https://example.com/help.png')
-    const help = wrapper.get('.markdown-body')
+    const help = wrapper.get('.p-prose')
     expect(help.get('p').text()).toBe('First line\nSecond line')
     expect(help.find('br').exists()).toBe(false)
     await wrapper.get('img').trigger('click')
@@ -375,7 +381,7 @@ describe('PaymentView help text', () => {
 
   it('keeps image-only help without an empty Markdown container', async () => {
     const wrapper = await mountHelp('', 'https://example.com/help.png')
-    expect(wrapper.find('.markdown-body').exists()).toBe(false)
+    expect(wrapper.find('.p-prose').exists()).toBe(false)
     expect(wrapper.get('img').attributes('src')).toBe('https://example.com/help.png')
   })
 })
@@ -386,12 +392,7 @@ describe('PaymentView subscription plan grid', () => {
     const cards = wrapper.findAllComponents(SubscriptionPlanCard)
 
     expect(cards).toHaveLength(planCount)
-    expect([...(cards[0].element.parentElement?.classList ?? [])]).toEqual(expect.arrayContaining([
-      'grid',
-      'grid-cols-1',
-      'sm:grid-cols-2',
-      'lg:grid-cols-3',
-    ]))
+    expect(cards.every(card => card.element.parentElement?.classList.contains('plans'))).toBe(true)
   })
 })
 
@@ -405,7 +406,7 @@ describe('PaymentView recharge rate preview', () => {
         { amount: 10, multiplier: 5 }, { amount: 18, multiplier: 5.5555 }, { amount: 80, multiplier: 6.25 },
       ],
     }))
-    const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+    const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
     await flushPromises()
 
     const rows = wrapper.findAll('[data-testid="recharge-rule-row"]')
@@ -430,7 +431,7 @@ describe('PaymentView recharge rate preview', () => {
         { amount: 10, multiplier: 2 }, { amount: 18, multiplier: 3 }, { amount: 80, multiplier: 4 },
       ],
     }))
-    const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+    const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
     await flushPromises()
 
     const overview = wrapper.get('[data-testid="recharge-rule-overview"]')
@@ -450,13 +451,30 @@ describe('PaymentView recharge rate preview', () => {
       balance_recharge_multiplier: 1,
       balance_recharge_tiers: [{ amount: 10, multiplier: 1 }],
     }))
-    const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+    const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
     await flushPromises()
     wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 10)
     await flushPromises()
 
     expect(wrapper.text()).not.toContain('payment.rechargeRatePreview')
     expect(wrapper.text()).toContain('payment.creditedBalance')
+  })
+
+  it('quotes each tier with its own multiplier even after selecting a different amount', async () => {
+    routeState.query = {}
+    getCheckoutInfo.mockReset().mockResolvedValue(checkoutInfoFixture({
+      balance_recharge_tiers: [{ amount: 10, multiplier: 2 }, { amount: 20, multiplier: 4 }],
+      recharge_bonus_tiers: [{ min_amount: 10, bonus_percent: 10 }],
+    }))
+    const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' } } } })
+    await flushPromises()
+    for (const [amount, total] of [[10, '$22.00'], [20, '$88.00']] as const) {
+      await wrapper.get(`[data-testid="quick-amount-${amount}"]`).trigger('click')
+      expect(wrapper.get('[data-testid="recharge-credited-row"]').text()).toContain(total)
+      expect(wrapper.get('[data-testid="quick-amount-10"]').text()).toContain('$22.00')
+      expect(wrapper.get('[data-testid="quick-amount-20"]').text()).toContain('$88.00')
+    }
+    wrapper.unmount()
   })
 
   it('lists credited balances at tier boundaries', async () => {
@@ -468,7 +486,7 @@ describe('PaymentView recharge rate preview', () => {
         { amount: 10, multiplier: 2 }, { amount: 18, multiplier: 3 }, { amount: 80, multiplier: 4 },
       ],
     }))
-    const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+    const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
     await flushPromises()
     const rows = wrapper.findAll('[data-testid="recharge-rule-row"]')
     expect(rows).toHaveLength(3)
@@ -495,7 +513,7 @@ describe('PaymentView recharge rate preview', () => {
         end_at: '2099-09-26T12:00:00.000Z',
       },
     }))
-    const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+    const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
     await flushPromises()
 
     expect(wrapper.get('[data-testid="recharge-promotion-banner"]').text()).toContain('周年活动')
@@ -519,7 +537,7 @@ describe('PaymentView recharge rate preview', () => {
         end_at: '2099-09-26T12:00:00.000Z',
       },
     }))
-    const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+    const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
     await flushPromises()
 
     expect(wrapper.getComponent(AmountInput).props('amounts')).toEqual([8])
@@ -542,7 +560,7 @@ describe('PaymentView recharge rate preview', () => {
         end_at: '2099-09-26T12:00:00.000Z',
       },
     }))
-    const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+    const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
     await flushPromises()
 
     const row = wrapper.get('[data-testid="recharge-rule-row"]')
@@ -571,7 +589,7 @@ describe('PaymentView recharge rate preview', () => {
         end_at: '2020-01-01T00:00:00.000Z',
       },
     }))
-    const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+    const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
     await flushPromises()
 
     expect(wrapper.find('[data-testid="recharge-promotion-banner"]').exists()).toBe(false)
@@ -592,7 +610,7 @@ describe('PaymentView recharge rate preview', () => {
 
     const wrapper = shallowMount(PaymentView, {
       global: {
-        stubs: {
+        stubs: { ...purchaseControls,
           AppLayout: { template: '<div><slot /></div>' },
           Teleport: true,
           Transition: false,
@@ -624,7 +642,7 @@ describe('PaymentView recharge rate preview', () => {
     })
     getCheckoutInfo.mockReset().mockResolvedValueOnce(initial).mockResolvedValueOnce(refreshed)
     createOrder.mockReset()
-    const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+    const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
     await flushPromises()
     wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 8)
     await flushPromises()
@@ -786,7 +804,7 @@ describe('PaymentView payment recovery', () => {
 
     const wrapper = shallowMount(PaymentView, {
       global: {
-        stubs: {
+        stubs: { ...purchaseControls,
           AppLayout: {
             template: '<div><slot /></div>',
           },
@@ -835,7 +853,7 @@ describe('PaymentView payment recovery', () => {
 
     const wrapper = shallowMount(PaymentView, {
       global: {
-        stubs: {
+        stubs: { ...purchaseControls,
           AppLayout: { template: '<div><slot /></div>' },
           PaymentStatusPanel: {
             template: '<button data-test="payment-success" @click="$emit(\'settled\', \'success\'); $emit(\'success\')" />',
@@ -884,7 +902,7 @@ describe('PaymentView payment recovery', () => {
 
     const wrapper = shallowMount(PaymentView, {
       global: {
-        stubs: {
+        stubs: { ...purchaseControls,
           AppLayout: {
             template: '<div><slot /></div>',
           },
@@ -939,7 +957,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
 
     shallowMount(PaymentView, {
       global: {
-        stubs: {
+        stubs: { ...purchaseControls,
           Teleport: true,
           Transition: false,
         },
@@ -971,7 +989,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
 
     shallowMount(PaymentView, {
       global: {
-        stubs: {
+        stubs: { ...purchaseControls,
           Teleport: true,
           Transition: false,
         },
@@ -992,7 +1010,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
 
     const wrapper = shallowMount(PaymentView, {
       global: {
-        stubs: {
+        stubs: { ...purchaseControls,
           Teleport: true,
           Transition: false,
         },
@@ -1036,7 +1054,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
 
     shallowMount(PaymentView, {
       global: {
-        stubs: {
+        stubs: { ...purchaseControls,
           Teleport: true,
           Transition: false,
         },
@@ -1074,7 +1092,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
 
     shallowMount(PaymentView, {
       global: {
-        stubs: {
+        stubs: { ...purchaseControls,
           Teleport: true,
           Transition: false,
         },
@@ -1122,7 +1140,7 @@ describe('PaymentView WeChat JSAPI flow', () => {
 
     shallowMount(PaymentView, {
       global: {
-        stubs: {
+        stubs: { ...purchaseControls,
           Teleport: true,
           Transition: false,
         },
@@ -1154,7 +1172,7 @@ describe('PaymentView subscription feature flag', () => {
 
   function tabLabels(wrapper: Awaited<ReturnType<typeof mountSubscriptionPlanList>>) {
     return wrapper
-      .findAll('button')
+      .findAll('[role="radiogroup"] label')
       .map((button) => button.text())
       .filter((text) => text === 'payment.tabTopUp' || text === 'payment.tabSubscribe')
   }
@@ -1228,7 +1246,7 @@ it('uses the selected provider fee in the preview and binds the order to that pr
       { ...base, id: '2:alipay', provider_instance_id: 2, provider_name: 'Provider B', payment_type: 'alipay', fee_rate: 0 },
     ],
   }))
-  const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+  const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
   await flushPromises()
   wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 100)
   await flushPromises()
@@ -1242,7 +1260,7 @@ it('uses the selected provider fee in the preview and binds the order to that pr
   selector.vm.$emit('select', '2:alipay')
   await flushPromises()
   expect(wrapper.text()).not.toContain('2%')
-  await wrapper.get('button.btn-alipay').trigger('click')
+  await wrapper.get('[data-testid="confirm-purchase"]').trigger('click')
   await flushPromises()
   expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ amount: 100, payment_type: 'alipay', provider_instance_id: 2 }))
   wrapper.unmount()
@@ -1272,11 +1290,11 @@ it('requires another confirmation when the selected provider fee changes before 
   const initial = checkoutInfoFixture({ payment_options: [option] })
   const refreshed = checkoutInfoFixture({ payment_options: [{ ...option, fee_rate: 2 }] })
   getCheckoutInfo.mockReset().mockResolvedValueOnce(initial).mockResolvedValue(refreshed)
-  const wrapper = shallowMount(PaymentView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
+  const wrapper = shallowMount(PaymentView, { global: { stubs: { ...purchaseControls, AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } } })
   await flushPromises()
   wrapper.getComponent(AmountInput).vm.$emit('update:modelValue', 100)
   await flushPromises()
-  await wrapper.get('button.btn-alipay').trigger('click')
+  await wrapper.get('[data-testid="confirm-purchase"]').trigger('click')
   await flushPromises()
   expect(createOrder).not.toHaveBeenCalled()
   expect(showWarning).toHaveBeenCalledWith('payment.paymentOptionChanged')

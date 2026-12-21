@@ -580,7 +580,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/PaymentView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "purchase"
     },
     {
       "id": "main:/redeem",
@@ -959,6 +960,21 @@
       "compatibility": ["保留 DataTable、排序与字段格式、用户详情和线下提现流程，Pagination 通过 passion 参数接入 PPagination"],
       "remaining": ["明细弹窗与提现表单内部仍沿用兼容组件，真实设备与读屏待验收"],
       "evidence": ["frontend/src/views/admin/affiliates/__tests__/AdminAffiliateRecordsTable.spec.ts", "frontend/passion-preview/check_affiliates.py"]
+    },
+    {
+      "id": "purchase",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/PaymentView.vue", "styleGuard": true, "publicComponents": ["PBadge","PButton","PDialog","PEmptyState","PInlineAlert","PSegmentedControl","PSpinner"] },
+        { "path": "frontend/src/components/payment/AmountInput.vue", "styleGuard": true, "publicComponents": ["PBadge","PInput"] },
+        { "path": "frontend/src/components/payment/PaymentMethodSelector.vue", "styleGuard": true },
+        { "path": "frontend/src/components/payment/SubscriptionPlanCard.vue", "styleGuard": true, "publicComponents": ["PBadge","PButton","PIcon"] },
+        { "path": "frontend/src/components/payment/PaymentStatusPanel.vue", "styleGuard": true, "publicComponents": ["PButton","PIcon","PSpinner"] }
+      ],
+      "regions": ["充值与订阅选择、分档到账与优惠、支付方式、确认明细、帮助图片、续费选择和恢复订单"],
+      "compatibility": ["保留金额、方式、订阅折算、提交与支付恢复逻辑。档位与支付方式使用可按下的原生按钮，支持复合价格、图标和费用。已支付待处理与已完成使用不同提示。"],
+      "remaining": ["真实支付、真机跳转、读屏和业务验收待完成"],
+      "evidence": ["frontend/passion-preview/check_purchase.py","frontend/src/views/user/__tests__/PaymentView.spec.ts","frontend/src/components/payment/__tests__/AmountInput.spec.ts","frontend/src/components/payment/__tests__/PaymentMethodSelector.spec.ts","frontend/src/components/payment/__tests__/SubscriptionPlanCard.spec.ts","frontend/src/components/payment/__tests__/PaymentStatusPanel.spec.ts","frontend/src/components/support/__tests__/FloatingSupport.spec.ts"]
     },
     {
       "id": "payment-checkout",
