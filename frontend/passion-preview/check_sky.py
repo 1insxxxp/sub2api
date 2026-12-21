@@ -69,7 +69,7 @@ def check(browser, args, width, mode):
             time: el.getAnimations()[0]?.effect.getTiming().duration,
             transform: getComputedStyle(el).transform
         }))''')
-        assert len(cloud_state) == 2 and all(c['loaded'] and c['alpha'] > 0.1 and c['playing'] for c in cloud_state), cloud_state
+        assert len(cloud_state) == 4 and all(c['loaded'] and c['alpha'] > 0.1 and c['playing'] for c in cloud_state), cloud_state
         assert cloud_state[0]['time'] != cloud_state[1]['time']
         bird = page.locator('.flock span').first
         bounds = bird.bounding_box()
