@@ -10,10 +10,8 @@ export interface CloudDrift {
 }
 
 export const cloudDrifts: CloudDrift[] = [
-  { duration: 132_000, delay: -38_000, phase: 0.22, horizontal: 4.6, vertical: 2.8, scale: 0.016, opacity: 0.07, baseOpacity: 0.43 },
-  { duration: 176_000, delay: -71_000, phase: 1.86, horizontal: 4.2, vertical: 2.4, scale: 0.018, opacity: 0.06, baseOpacity: 0.82 },
-  { duration: 92_000, delay: -19_000, phase: 0.84, horizontal: 7.8, vertical: 1.4, scale: 0.022, opacity: 0.025, baseOpacity: 0.18 },
-  { duration: 218_000, delay: -102_000, phase: 2.42, horizontal: 3.1, vertical: 1.6, scale: 0.011, opacity: 0.045, baseOpacity: 0.34 },
+  { duration: 108_000, delay: -31_000, phase: 0.22, horizontal: 9.2, vertical: 4.6, scale: 0.023, opacity: 0.06, baseOpacity: 0.43 },
+  { duration: 154_000, delay: -62_000, phase: 1.86, horizontal: 7.4, vertical: 3.8, scale: 0.019, opacity: 0.045, baseOpacity: 0.82 },
 ]
 
 export function cloudDriftFrames(drift: CloudDrift, steps = 180): Keyframe[] {

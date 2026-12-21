@@ -61,7 +61,7 @@ function layoutFlight() {
 }
 function syncDayMotion() {
   if (reduced.value) return stopDayMotion()
-  const cloudLayers = host.value?.querySelectorAll<HTMLElement>('.cloud')
+  const cloudLayers = host.value?.querySelectorAll<HTMLElement>('.distant, .near')
   if (!props.dark && !clouds.length && cloudLayers?.length === cloudDrifts.length
     && [...cloudLayers].every(cloud => typeof cloud.animate === 'function')) {
     cloudLayers.forEach((cloud, index) => {
@@ -98,8 +98,6 @@ onBeforeUnmount(stopDayMotion)
           <DaySkyScene v-if="dayMounted && !reduced" :paused="!running || dark" :resume="daylight" @suspend="daylight = $event" />
           <img class="cloud distant" :src="cloudImage" alt="" width="1380" height="920" decoding="async" draggable="false" />
           <img class="cloud near" :src="cloudImage" alt="" width="1380" height="920" decoding="async" draggable="false" />
-          <img class="cloud high" :src="cloudImage" alt="" width="1380" height="920" decoding="async" draggable="false" />
-          <img class="cloud horizon" :src="cloudImage" alt="" width="1380" height="920" decoding="async" draggable="false" />
           <div class="solar-wash" />
         </div>
       </Transition>
@@ -141,8 +139,6 @@ onBeforeUnmount(stopDayMotion)
 .cloud { position: absolute; z-index: 1; max-width: none; height: auto; user-select: none; pointer-events: none; will-change: transform, opacity; }
 .distant { top: 30%; right: 24%; width: 46%; opacity: .43; scale: -1 .72; filter: blur(.15px); }
 .near { top: 23%; right: -13%; width: max(87%, 128cqh); z-index: 3; }
-.high { top: 12%; left: -24%; width: 62%; opacity: .18; scale: -1 .44; filter: blur(3px); }
-.horizon { bottom: -22%; left: -18%; width: 116%; opacity: .34; scale: 1 .64; filter: blur(4px); z-index: 2; }
 .solar-wash {
   position: absolute;
   inset: -20%;
@@ -207,15 +203,11 @@ onBeforeUnmount(stopDayMotion)
 @media (min-width: 760px) and (max-aspect-ratio: 1/1) {
   .near { top: 36%; right: -32%; width: 138%; }
   .distant { top: 33%; right: 3%; width: 58%; }
-  .high { top: 16%; left: -32%; width: 72%; }
-  .horizon { bottom: -18%; left: -28%; width: 138%; }
 }
 @media (max-width: 759px) {
   .day::after { background: linear-gradient(180deg, rgb(239 249 255 / 24%), rgb(230 244 255 / 79%) 46%, rgb(230 244 255 / 52%) 58%, transparent 80%); }
   .distant { top: 17%; right: 39%; width: 82%; }
   .near { top: 52%; right: -36%; width: max(156%, 83cqh); }
-  .high { top: 10%; left: -48%; width: 128%; }
-  .horizon { bottom: -9%; left: -38%; width: 160%; }
   .flock span { transform: translate(calc(50vw + var(--rest-x)), calc(15svh + var(--rest-y))) scale(.75); }
   .night :deep(.relay-scene) { mask-image: linear-gradient(180deg, transparent 12%, rgb(0 0 0 / 12%) 40%, black 85%); }
 }

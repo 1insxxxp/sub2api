@@ -49,15 +49,15 @@ describe('Home atmosphere', () => {
     const page = render()
     const cloudCalls = animate.mock.calls.filter(([frames]) => Array.isArray(frames) && frames.length === 181)
 
-    expect(cloudCalls).toHaveLength(4)
-    expect(cloudCalls.map(([, timing]) => (timing as KeyframeAnimationOptions).duration)).toEqual([132_000, 176_000, 92_000, 218_000])
+    expect(cloudCalls).toHaveLength(2)
+    expect(cloudCalls.map(([, timing]) => (timing as KeyframeAnimationOptions).duration)).toEqual([108_000, 154_000])
     expect(cloudCalls[0][0]).not.toEqual(cloudCalls[1][0])
 
     await page.setProps({ dark: true })
-    expect(animation.pause).toHaveBeenCalledTimes(4)
+    expect(animation.pause).toHaveBeenCalledTimes(2)
     page.unmount()
     pages.pop()
-    expect(animation.cancel).toHaveBeenCalledTimes(4)
+    expect(animation.cancel).toHaveBeenCalledTimes(2)
   })
 
   it('updates independent paths in place on resize and disposes them on reduced motion and exit', async () => {
@@ -97,7 +97,7 @@ describe('Home atmosphere', () => {
   it('freezes the outgoing canvas until the crossfade ends, then releases its resources', async () => {
     const page = render()
     await flushPromises()
-    expect(page.findAll('.cloud')).toHaveLength(4)
+    expect(page.findAll('.cloud')).toHaveLength(2)
     const birds = page.findAll('.flock span')
     expect(birds).toHaveLength(5)
     for (const bird of birds) {
@@ -196,7 +196,7 @@ describe('Home atmosphere', () => {
     await nextTick()
     expect(page.find('.day-test').exists()).toBe(false)
     expect(page.find('button').exists()).toBe(false)
-    expect(page.findAll('.cloud')).toHaveLength(4)
+    expect(page.findAll('.cloud')).toHaveLength(2)
     expect(page.attributes('data-running')).toBe('false')
     motion.value = 'no-preference'
     await flushPromises()

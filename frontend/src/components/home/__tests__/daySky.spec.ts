@@ -3,7 +3,7 @@ import { cloudDriftFrames, cloudDrifts } from '../cloudMotion'
 import { cloudNoise, skyResolution } from '../daySky'
 
 describe('Home cloud drift', () => {
-  it('keeps separate cloud layers on slow, continuous wind paths', () => {
+  it('keeps cloud layers on distinct, continuous wind paths', () => {
     const paths = cloudDrifts.map(drift => cloudDriftFrames(drift))
 
     expect(cloudDrifts[0].duration).not.toBe(cloudDrifts[1].duration)
@@ -12,6 +12,8 @@ describe('Home cloud drift', () => {
       expect(path[0].transform).toBe(path.at(-1)?.transform)
       expect(path[0].opacity).toBe(path.at(-1)?.opacity)
       expect(new Set(path.map(frame => frame.transform)).size).toBeGreaterThan(150)
+      expect(path[1].transform).not.toBe(path[0].transform)
+      expect(path.at(-2)?.transform).not.toBe(path.at(-1)?.transform)
     })
     expect(paths[0][36].transform).not.toBe(paths[1][36].transform)
   })

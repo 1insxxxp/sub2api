@@ -21,6 +21,11 @@ def changed(first, second):
     return sum(histogram[4:])
 
 
+def mean_difference(first, second):
+    histogram = ImageChops.difference(first, second).convert('L').histogram()
+    return sum(value * count for value, count in enumerate(histogram)) / max(first.width * first.height, 1)
+
+
 def check(browser, args, width, mode):
     height = 850 if width < 760 else 960
     context = browser.new_context(viewport={'width': width, 'height': height}, has_touch=width < 1024,
@@ -69,7 +74,7 @@ def check(browser, args, width, mode):
             time: el.getAnimations()[0]?.effect.getTiming().duration,
             transform: getComputedStyle(el).transform
         }))''')
-        assert len(cloud_state) == 4 and all(c['loaded'] and c['alpha'] > 0.1 and c['playing'] for c in cloud_state), cloud_state
+        assert len(cloud_state) == 2 and all(c['loaded'] and c['alpha'] > 0.1 and c['playing'] for c in cloud_state), cloud_state
         assert cloud_state[0]['time'] != cloud_state[1]['time']
         bird = page.locator('.flock span').first
         bounds = bird.bounding_box()
@@ -153,7 +158,8 @@ def check(browser, args, width, mode):
         after_flight = bird.bounding_box()
         assert abs(after_flight['x'] - before_flight['x']) < 1, (width, 'flight restarted')
         assert abs(after_flight['y'] - before_flight['y']) < 1, (width, 'glide restarted')
-        assert changed(before_sky, pixels(canvas)) < width, (width, 'clouds restarted')
+        resumed_difference = mean_difference(before_sky, pixels(canvas))
+        assert resumed_difference < 1.0, (width, 'clouds restarted', resumed_difference)
         page.locator('.motion-toggle').click()
 
     page.emulate_media(reduced_motion='reduce')

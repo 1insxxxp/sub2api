@@ -216,7 +216,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/RiskControlView.vue",
       "shell": "passion-admin",
-      "status": "review"
+      "status": "review",
+      "unit": "admin-risk"
     },
     {
       "id": "main:/admin/settings",
@@ -224,7 +225,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/SettingsView.vue",
       "shell": "passion-admin",
-      "status": "review"
+      "status": "review",
+      "unit": "admin-settings"
     },
     {
       "id": "main:/admin/subscriptions",
@@ -660,6 +662,44 @@
     }
   ],
   "units": [
+    {
+      "id": "admin-settings",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/admin/SettingsView.vue",
+          "styleGuard": true,
+          "publicComponents": ["PButton", "PErrorState", "PFormField", "PInput", "PSelect", "PSettingsSection", "PSkeleton", "PSwitch", "PTabs"]
+        },
+        { "path": "frontend/src/components/admin/settings/AdminWorkbenchSettings.vue" }
+      ],
+      "regions": ["设置页签、分区、保存栏、加载与重试、工作台设置"],
+      "compatibility": ["保留各设置项权限、独立表单和原有提交范围"],
+      "remaining": ["领域编辑器内部仍使用兼容控件，真机、读屏、实际配置保存待验收"],
+      "evidence": [
+        "frontend/passion-preview/check_settings.py",
+        "frontend/src/views/admin/__tests__/SettingsView.spec.ts",
+        "frontend/src/components/admin/settings/__tests__/AdminWorkbenchSettings.spec.ts"
+      ]
+    },
+    {
+      "id": "admin-risk",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/admin/RiskControlView.vue",
+          "styleGuard": true,
+          "publicComponents": ["PBadge", "PButton", "PCombobox", "PDialog", "PEmptyState", "PErrorState", "PIconButton", "PInlineAlert", "PInput", "PNumberInput", "PProgress", "PRecordCard", "PSearchInput", "PSelect", "PSettingsSection", "PSkeleton", "PStat", "PSwitch", "PTable", "PTabs"]
+        }
+      ],
+      "regions": ["风控页签、筛选、事件列表、移动记录、详情和配置"],
+      "compatibility": ["保留规则、命中结果、搜索参数及权限，不改变风险判断"],
+      "remaining": ["复杂选择器、分页内部保留兼容，真机、读屏及线上策略联调待验收"],
+      "evidence": [
+        "frontend/passion-preview/check_risk.py",
+        "frontend/src/views/admin/__tests__/RiskControlView.spec.ts"
+      ]
+    },
     {
       "id": "user-profile",
       "status": "review",
