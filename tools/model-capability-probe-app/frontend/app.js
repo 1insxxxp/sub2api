@@ -303,6 +303,7 @@ async function loadModels() {
   });
   state.models = [...merged.values()].sort((a, b) => a.id.localeCompare(b.id));
   state.selected = chooseDefaultModel(state.models); state.loading = false;
+  el('modelChooser').open = state.models.length > 0;
   el('modelCount').textContent = state.models.length + ' MODELS';
   el('sourceRow').replaceChildren();
   for (const item of summaries) {
@@ -809,6 +810,8 @@ function resetChannel() {
   channelReport = null;
   el('channelRecords').replaceChildren(); el('channelEvidence').replaceChildren();
   el('channelDiagnostics').replaceChildren(); el('channelDiagnostics').hidden = true; el('channelRecordsHeading').hidden = true;
+  el('channelSummaryGrade').textContent = '—'; el('channelSummaryGrade').dataset.grade = '—'; el('channelResultModel').textContent = state.selected || '尚未选择模型';
+  el('channelResultHost').textContent = '等待检测'; el('channelResultMeta').replaceChildren();
   el('channelVerdict').textContent = '尚未检测'; el('channelConclusion').textContent = '渠道特征可以被网关转换或仿造，检测无法认证真实供应商。';
   el('channelSummary').dataset.tone = 'idle'; el('channelElapsed').textContent = '';
   el('channelActivity').textContent = '选好模型后单独运行，不包含在四项能力测试中。';
@@ -907,12 +910,9 @@ function channelRenderDiagnostics(report) {
   const validRecords = report.records.filter(record => record.status === 'ok' && record.features?.valid);
   const heading = document.createElement('div'); heading.className = 'channel-detail-heading';
   const intro = document.createElement('div');
-  const title = document.createElement('h3'); title.textContent = 'GemiLens 三阶段检测结果';
+  const title = document.createElement('h3'); title.textContent = '三阶段检测证据';
   const description = document.createElement('p'); description.textContent = `共完成 ${report.records.length} 次请求，其中 ${validRecords.length} 次返回可解析响应。逐阶段结论由本轮采样字段整理。`;
-  intro.append(title, description); heading.append(intro);
-  const grade = document.createElement('span'); grade.className = 'channel-grade'; grade.dataset.tone = verdict.tone || 'review';
-  grade.textContent = verdict.modelIdentity?.state === 'ECHO_ONLY_UNVERIFIED' ? `身份证据不足 · ${verdict.grade || '—'}级` : verdict.grade ? `${verdict.grade} 级` : '已完成';
-  heading.append(grade); root.append(heading);
+  intro.append(title, description); heading.append(intro); root.append(heading);
   const classification = document.createElement('dl'); classification.className = 'channel-classification-grid';
   const values = [
     ['渠道特征', verdict.channelName || verdict.channelType || '未分类'],
@@ -1004,6 +1004,21 @@ function channelRefreshSummary() {
   }
   channelReport.verdict = verdict;
   el('channelSummary').dataset.tone = verdict.tone; el('channelVerdict').textContent = verdict.title; el('channelConclusion').textContent = verdict.detail;
+  const grade = verdict.grade || (channelReport.status === 'running' ? '…' : '—');
+  el('channelSummaryGrade').textContent = grade; el('channelSummaryGrade').dataset.grade = grade;
+  el('channelSummaryGrade').setAttribute('aria-label', '检测等级 ' + grade);
+  el('channelResultModel').textContent = channelReport.model || '未记录模型';
+  try { el('channelResultHost').textContent = new URL(channelReport.root).hostname.replace(/^www\./, ''); }
+  catch (_) { el('channelResultHost').textContent = channelReport.root || '接口地址未记录'; }
+  const meta = [];
+  if (verdict.channelName) meta.push(verdict.channelName);
+  else if (verdict.channelType) meta.push(verdict.channelType);
+  const thoughtTokens = channelReport.observations?.stage3ThoughtsTokens ?? channelReport.observations?.pongPackets?.map(packet => packet.thoughtsTokens).find(Number.isFinite);
+  if (Number.isFinite(thoughtTokens)) meta.push('🧠 ' + thoughtTokens + ' 思考 token');
+  if (channelReport.options) meta.push(channelReport.options.deep ? '深测' : '快测');
+  const reportDate = channelReport.finishedAt || channelReport.startedAt;
+  if (reportDate) meta.push(new Date(reportDate).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+  el('channelResultMeta').replaceChildren(...meta.map((text, index) => { const item = document.createElement('span'); item.className = 'channel-result-chip' + (index === 0 ? ' channel-result-source' : ''); item.textContent = text; return item; }));
   el('channelEvidence').replaceChildren(...verdict.evidence.map(text => { const item = document.createElement('li'); item.textContent = text; return item; }));
   channelRenderDiagnostics(channelReport);
   el('channelRecordsHeading').hidden = channelReport.records.length === 0;
@@ -1165,6 +1180,9 @@ function saveLocalReport(report) {
     id: crypto.randomUUID(), date: report.finishedAt, model: channelRedact(report.model, state.key),
     site: channelRedact(report.root, state.key), status: report.status, durationMs: report.durationMs,
     title: report.verdict?.title || '证据不足', detail: report.verdict?.detail || '',
+    grade: report.verdict?.grade || '', channelName: report.verdict?.channelName || report.verdict?.channelType || '',
+    filterTier: report.verdict?.filterTier || '',
+    thoughtTokens: report.observations?.stage3ThoughtsTokens ?? report.observations?.pongPackets?.map(packet => packet.thoughtsTokens).find(Number.isFinite) ?? null,
     evidence: (report.verdict?.evidence || []).map(item => channelRedact(item, state.key)),
     samples: report.records.filter(record => record.probe === 'baseline' && record.features?.valid).length,
     requests: report.records.length, deep: Boolean(report.options.deep)
@@ -1184,9 +1202,24 @@ function renderArchive() {
   const items = readHistory(), list = el('historyList'); list.replaceChildren();
   if (!items.length) list.append(textNode('div', '暂无本地检测记录。', 'aux-card'));
   for (const item of items) {
-    const card = document.createElement('button'); card.type = 'button'; card.className = 'archive-item';
-    card.append(textNode('strong', item.model), textNode('span', `${item.title} · ${item.samples} 次采样 · ${new Date(item.date).toLocaleString()}`), textNode('small', item.site));
-    card.addEventListener('click', () => { showReport(item); switchView('report'); }); list.append(card);
+    const card = document.createElement('article'); card.className = 'archive-item'; card.dataset.grade = item.grade || '—';
+    const grade = textNode('span', item.grade || '—', 'archive-grade'); grade.setAttribute('aria-label', '检测等级 ' + (item.grade || '未知'));
+    const open = document.createElement('button'); open.type = 'button'; open.className = 'archive-open';
+    const titleLine = document.createElement('span'); titleLine.className = 'archive-title-line';
+    titleLine.append(textNode('strong', item.model || '未知模型'), textNode('small', (() => { try { return new URL(item.site).hostname.replace(/^www\./, ''); } catch (_) { return item.site || '接口地址未知'; } })()));
+    const meta = document.createElement('span'); meta.className = 'archive-meta';
+    if (item.channelName || item.title) meta.append(textNode('span', item.channelName || item.title, 'archive-channel'));
+    if (Number.isFinite(item.thoughtTokens)) meta.append(textNode('span', `🧠 ${item.thoughtTokens} 思考 token`, 'archive-chip'));
+    if (item.filterTier) meta.append(textNode('span', item.filterTier, 'archive-chip'));
+    meta.append(textNode('span', item.deep ? '深测' : '快测', 'archive-chip'));
+    const date = new Date(item.date);
+    meta.append(textNode('time', Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })));
+    const subtitle = textNode('span', `${item.title || '检测完成'} · ${item.samples || 0} 次有效采样 · ${item.requests || 0} 次请求`, 'archive-detail');
+    open.append(titleLine, meta, subtitle);
+    open.addEventListener('click', () => { showReport(item); switchView('report'); });
+    const remove = textNode('button', '×', 'archive-remove'); remove.type = 'button'; remove.title = '删除此条本地记录'; remove.setAttribute('aria-label', '删除 ' + (item.model || '未知模型') + ' 的检测记录');
+    remove.addEventListener('click', () => { localStorage.setItem(HISTORY_KEY, JSON.stringify(readHistory().filter(entry => entry.id !== item.id))); renderArchive(); });
+    card.append(grade, open, remove); list.append(card);
   }
   const stats = el('statsContent'); stats.replaceChildren();
   stats.append(textNode('h3', `共 ${items.length} 条本地记录`));

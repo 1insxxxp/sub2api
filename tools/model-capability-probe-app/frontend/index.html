@@ -156,9 +156,14 @@
         </ol>
         <div class="channel-activity" role="status" aria-live="polite"><span id="channelActivity">选好模型后单独运行，不包含在四项能力测试中。</span><time id="channelElapsed"></time></div>
         <div class="channel-summary" id="channelSummary" data-tone="idle" role="status" aria-live="polite">
-          <h3 class="channel-verdict" id="channelVerdict">尚未检测</h3>
-          <p id="channelConclusion">渠道特征可以被网关转换或仿造，检测无法认证真实供应商。</p>
-          <ul class="channel-evidence" id="channelEvidence"></ul>
+          <span class="channel-result-grade" id="channelSummaryGrade" data-grade="—" aria-label="检测等级">—</span>
+          <div class="channel-result-copy">
+            <div class="channel-result-name-line"><strong id="channelResultModel">尚未选择模型</strong><span id="channelResultHost">等待检测</span></div>
+            <h3 class="channel-verdict" id="channelVerdict">尚未检测</h3>
+            <div class="channel-result-meta" id="channelResultMeta"></div>
+            <p id="channelConclusion">渠道特征可以被网关转换或仿造，检测无法认证真实供应商。</p>
+            <ul class="channel-evidence" id="channelEvidence"></ul>
+          </div>
         </div>
         <section class="channel-diagnostics" id="channelDiagnostics" aria-label="三阶段检测详情" hidden></section>
         <div class="channel-records-heading" id="channelRecordsHeading" hidden><h3>逐包请求与响应</h3><p>按阶段记录每次探测；可展开查看请求体、响应正文、用量和解析字段。</p></div>

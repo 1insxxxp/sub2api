@@ -33,6 +33,20 @@ const fixtures = JSON.parse(fs.readFileSync(path.join(__dirname,'../backend/test
     return {page,fixture,errors};
   }
   try {
+    const listPage = await browser.newPage({viewport:{width:1280,height:1040}}), listErrors=[];
+    listPage.on('pageerror',error=>listErrors.push(error.message));
+    await listPage.addInitScript(()=>{
+      const json=data=>new Response(JSON.stringify(data),{status:200,headers:{'content-type':'application/json'}});
+      window.fetch=async url=>{
+        if(String(url)==='/api/config')return json({proxyHosts:[]});
+        if(String(url).includes('/v1beta/'))return json({models:[{name:'models/gemini-4-argon'},{name:'models/gemini-vision'}]});
+        return json({data:[{id:'gpt-test'},{id:'gemini-4-argon'}]});
+      };
+    });
+    await listPage.goto(base);await listPage.locator('#baseUrl').fill('https://fixture.example/v1');await listPage.locator('#apiKey').fill('sk-browser-test-secret');
+    await listPage.locator('#connectBtn').click();await listPage.waitForFunction(()=>document.querySelector('#modelCount').textContent==='3 MODELS');
+    assert.equal(await listPage.locator('#modelChooser').evaluate(node=>node.open),true,'successful model-list load expands the available-model list');
+    assert.equal(await listPage.locator('.model-row').count(),3);assert.deepEqual(listErrors,[]);await listPage.close();results.push('successful model-list load expands available models');
     for(const name of ['vertex-slim-openai_compat','studio-deep-native','cloud-slim-openai_compat','openai-deep-openai_compat','mixed-slim-native','offFallback-deep-native','shortRoute-slim-openai_compat']){
       const {page,fixture,errors}=await setup(name);
       assert.equal(await page.locator('#channelPadding').isChecked(),false);
@@ -41,6 +55,9 @@ const fixtures = JSON.parse(fs.readFileSync(path.join(__dirname,'../backend/test
       assert.deepEqual(errors,[]);assert.equal(report.status,'completed');assert.equal(requests.length,fixture.exchanges.length);
       for(let i=0;i<requests.length;i++)assert.deepEqual(requests[i].body,fixture.exchanges[i].body);
       for(const key of ['grade','channelType','filterTier','isTrueVertex','isTrueBlockNone'])assert.equal(report.verdict[key],fixture.expected.verdict[key],name+' '+key);
+      assert.equal(await page.locator('#channelSummaryGrade').innerText(),report.verdict.grade,name+' result card grade');
+      assert.equal(await page.locator('#channelResultModel').innerText(),fixture.options.model,name+' result card model');
+      assert.ok((await page.locator('#channelResultHost').innerText()).includes('fixture.example'),name+' result card endpoint');
       assert.equal(await page.locator('#channelDiagnostics').isVisible(),true,name+' detailed result visible');
       assert.equal(await page.locator('.channel-stage-card').count(),3,name+' three reference-style stages');
       assert.equal(await page.locator('#channelRecordsHeading').isVisible(),true,name+' packet evidence heading');
@@ -53,6 +70,9 @@ const fixtures = JSON.parse(fs.readFileSync(path.join(__dirname,'../backend/test
         assert.ok(!fs.readFileSync(await download.path(),'utf8').includes('sk-browser-test-secret'));
         await page.locator('#channel-record-1 > summary').click();await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
         await page.locator('[data-view="history"]').click();assert.equal(await page.locator('.archive-item').count(),1);
+        assert.equal(await page.locator('.archive-grade').innerText(),report.verdict.grade);assert.equal(await page.locator('.archive-remove').count(),1);
+        await page.screenshot({path:path.join(output,'history.png'),fullPage:true});
+        await page.locator('.archive-remove').click();assert.equal(await page.locator('.archive-item').count(),0,'history card remove action deletes only its local summary');
         await page.reload();assert.equal(await page.locator('#apiKey').inputValue(),'sk-browser-test-secret');
         assert.equal(await page.locator('#channelVerdict').innerText(),'尚未检测');
       }
