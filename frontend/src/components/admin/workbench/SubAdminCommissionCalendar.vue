@@ -8,23 +8,25 @@
     <header class="revenue-toolbar">
       <div class="revenue-title">
         <h2>{{ t('adminWorkbench.commission.overview') }}</h2>
-        <button v-if="selectedGroup" type="button" data-test="commission-all-groups" class="scope-toggle" :title="t('adminWorkbench.commission.backToAllGroups')" :aria-label="t('adminWorkbench.commission.backToAllGroups')" @click="selectGroup(null)">
-          {{ selectedGroup.group_name }} <Icon name="x" size="xs" />
-        </button>
+        <PButton v-if="selectedGroup" data-test="commission-all-groups" class="scope-toggle" variant="ghost" size="compact"
+          :title="t('adminWorkbench.commission.backToAllGroups')" :aria-label="selectedGroup.group_name + ' · ' + t('adminWorkbench.commission.backToAllGroups')" @click="selectGroup(null)">
+          {{ selectedGroup.group_name }} <PIcon name="x" size="small" />
+        </PButton>
         <span v-else class="scope-label">{{ t('adminWorkbench.commission.allGroups') }}</span>
       </div>
       <div class="revenue-tools">
         <div ref="calendarControl" class="calendar-control" @keydown.esc.stop.prevent="closeCalendar" @focusout="handleCalendarFocusOut">
-          <button ref="calendarToggle" type="button" data-test="commission-calendar-toggle" class="calendar-toggle" :aria-label="t('adminWorkbench.commission.earningsCalendar')" :title="t('adminWorkbench.commission.earningsCalendar')" :aria-expanded="calendarOpen" :aria-controls="calendarId" @click="calendarOpen = !calendarOpen">
-            <Icon name="calendar" size="sm" />
-          </button>
-          <section v-show="calendarOpen" :id="calendarId" data-test="commission-calendar-popover" class="date-popover" :aria-label="t('adminWorkbench.commission.earningsCalendar')">
+          <PButton data-test="commission-calendar-toggle" :aria-label="calendarLabel + ' ' + month" :title="calendarLabel"
+            :aria-expanded="calendarOpen" :aria-controls="calendarId" @click="calendarOpen = !calendarOpen">
+            <PIcon name="calendar" size="small" />{{ month }}
+          </PButton>
+          <section v-show="calendarOpen" :id="calendarId" data-test="commission-calendar-popover" class="date-popover" :aria-label="calendarLabel">
             <header class="rail-heading">
-              <h3>{{ t(metric === 'actual' ? 'adminWorkbench.commission.calendar' : 'adminWorkbench.commission.earningsCalendar') }}</h3>
+              <h3>{{ calendarLabel }}</h3>
               <span>{{ month }}</span>
             </header>
             <div v-if="loading" class="rail-message" role="status">{{ t('common.loading') }}</div>
-            <div v-else-if="errorMessage" class="rail-message text-red-600 dark:text-red-300" role="alert">{{ errorMessage }}</div>
+            <PInlineAlert v-else-if="errorMessage" tone="danger" urgent>{{ errorMessage }}</PInlineAlert>
             <template v-else>
               <div class="calendar-week grid grid-cols-7" aria-hidden="true">
                 <span v-for="day in weekdays" :key="day">{{ day }}</span>
@@ -66,7 +68,7 @@
             :data-test="`commission-metric-${option.value}`" :aria-pressed="metric === option.value"
             class="month-instrument" :class="option.value" @click="metric = option.value"
           >
-            <span class="instrument-label"><i aria-hidden="true" />{{ option.label }}</span>
+            <span class="instrument-label">{{ option.label }}</span>
             <strong :aria-busy="loading">{{ loading || errorMessage ? '—' : formatCurrency(option.value === 'commission' ? monthCommissionTotal : monthActualTotal) }}</strong>
           </button>
         </div>
@@ -75,7 +77,10 @@
           :preview-date="previewDate" @inspect="chartDate = $event"
         />
     </div>
-    <p v-if="errorMessage" class="report-error" role="alert">{{ errorMessage }}</p>
+    <PInlineAlert v-if="errorMessage" tone="danger" urgent>
+      {{ errorMessage }}
+      <template #actions><PButton @click="fetchCalendar">{{ t('common.refresh') }}</PButton></template>
+    </PInlineAlert>
 
     <SubAdminCommissionGroupStats
       :groups="groups" :total-commission="allMonthCommissionTotal"
@@ -84,7 +89,7 @@
   </section>
 </template>
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
@@ -92,7 +97,7 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import type { SubAdminCommissionCalendarDay, SubAdminCommissionMonthlyGroup } from '@/api/admin'
 import SubAdminCommissionTrendChart from './SubAdminCommissionTrendChart.vue'
 import SubAdminCommissionGroupStats from './SubAdminCommissionGroupStats.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PIcon, PInlineAlert } from '@/components/passion'
 
 const props = withDefaults(defineProps<{ refreshKey?: number }>(), { refreshKey: 0 })
 
@@ -101,17 +106,16 @@ const emit = defineEmits<{
   (event: 'scope-change'): void
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const overview = ref<HTMLElement | null>(null)
 const calendarControl = ref<HTMLElement | null>(null)
-const calendarToggle = ref<HTMLButtonElement | null>(null)
 const calendarOpen = ref(false)
 const calendarId = `revenue-calendar-${useId()}`
 onClickOutside(calendarControl, () => { calendarOpen.value = false })
 function closeCalendar() {
   calendarOpen.value = false
-  calendarToggle.value?.focus()
+  calendarControl.value?.querySelector('button')?.focus()
 }
 function handleCalendarFocusOut(event: FocusEvent) {
   if (event.relatedTarget instanceof Node && !calendarControl.value?.contains(event.relatedTarget)) {
@@ -134,7 +138,8 @@ const errorMessage = ref('')
 const selectedMobileDate = ref('')
 let calendarRequestId = 0
 
-const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+const calendarLabel = computed(() => t(metric.value === 'actual' ? 'adminWorkbench.commission.calendar' : 'adminWorkbench.commission.earningsCalendar'))
+const weekdays = computed(() => locale?.value === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['日', '一', '二', '三', '四', '五', '六'])
 
 function formatLocalMonth(value: Date) {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}`
@@ -250,15 +255,18 @@ function selectDay(date: string) {
   emit('select-day', date, day, selectedGroupId.value)
 }
 
-function selectGroup(groupId: number | null) {
+async function selectGroup(groupId: number | null) {
   if (groupId === selectedGroupId.value) return
   selectedGroupId.value = groupId
   selectedMobileDate.value = ''
   calendarOpen.value = false
   emit('scope-change')
+  // A longer group name can change the toolbar height and trigger scroll anchoring.
+  await nextTick()
+  if (groupId !== selectedGroupId.value) return
   if (groupId !== null && typeof overview.value?.scrollIntoView === 'function') {
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    overview.value.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' })
+    overview.value.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'instant' : 'smooth' })
   }
 }
 
@@ -309,81 +317,53 @@ watch(visibleDayRows, (rows) => {
 
 <style scoped>
 .revenue-console {
-  --earnings: #087f7b;
-  --consumption: #a66520;
-  --monitor-surface: #fff;
-  --monitor-rule: #d5e5e4;
-  --chart-stage: #f2f6f4;
-  --chart-grid: rgb(14 90 78 / 5%);
-  --metric: var(--earnings);
-  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --metric: var(--p-color-chart1);
   container-type: inline-size;
-  scroll-margin-top: 5rem;
-  color: var(--workspace-ink);
+  scroll-margin-top: calc(var(--p-size-header) + var(--p-space-16));
+  color: var(--p-color-text);
+  font-variant-numeric: tabular-nums;
 }
-.dark .revenue-console { --earnings: #4ddbd1; --consumption: #deb675; --monitor-surface: #1e2426; --monitor-rule: #354345; --chart-stage: #141d1c; --chart-grid: rgb(170 209 196 / 6%); }
-.revenue-console.is-actual { --metric: var(--consumption); }
-.revenue-toolbar, .revenue-tools, .revenue-title, .scope-toggle, .rail-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .65rem;
+.revenue-console.is-actual { --metric: var(--p-color-chart3); }
+.revenue-toolbar, .revenue-tools, .revenue-title, .rail-heading { display: flex; align-items: center; gap: var(--p-space-12); }
+.revenue-toolbar { position: relative; justify-content: space-between; margin-bottom: var(--p-space-16); }
+.revenue-title { min-width: 0; flex-wrap: wrap; gap: var(--p-space-8); }
+.revenue-tools { flex: none; }
+.scope-label { color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.scope-toggle { color: var(--p-color-brand); max-width: 100%; }
+.scope-toggle :deep(.p-button-content) { white-space: normal; text-align: start; overflow-wrap: anywhere; }
+.month-instruments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block: 1px solid var(--p-color-border-subtle); }
+.month-instrument { display: grid; min-width: 0; gap: var(--p-space-4); padding: var(--p-space-12) var(--p-space-16); text-align: start; }
+.month-instrument + .month-instrument { border-inline-start: 1px solid var(--p-color-border-subtle); }
+.month-instrument:hover { background: var(--p-color-hover); }
+.month-instrument[aria-pressed=true] { background: var(--p-color-surface); box-shadow: inset 0 -2px var(--metric); }
+.instrument-label { color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.month-instrument strong { font: var(--p-type-metric); overflow-wrap: anywhere; }
+.month-instrument[aria-pressed=true] .instrument-label { color: var(--metric); }
+.date-popover {
+  position: absolute; z-index: 20; top: calc(100% + var(--p-space-8)); inset-inline-end: 0;
+  width: min(360px, 100%); max-height: min(65dvh, 32rem); overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--p-space-12); background: var(--p-color-surface-raised); border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface); box-shadow: var(--p-color-shadow-popover);
 }
-.revenue-toolbar { justify-content: space-between; padding: .25rem 0 1rem; }
-.revenue-title { gap: .75rem; min-width: 0; }
-.revenue-title h2 { font-size: 1.3rem; font-weight: 650; }
-.scope-label, .scope-toggle { border-left: 1px solid var(--workspace-rule); padding-left: .75rem; font-size: .76rem; color: var(--workspace-muted); overflow-wrap: anywhere; }
-.scope-toggle { color: var(--consumption); min-height: 32px; }
-.revenue-tools :deep(.btn) { min-height: 40px; }
-.trend-band { min-width: 0; padding: 0 1.25rem .55rem; border: 1px solid var(--monitor-rule); border-radius: 6px; background: var(--monitor-surface); }
-.month-instruments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--workspace-divider); }
-.month-instrument { position: relative; display: flex; min-width: 0; width: 100%; align-items: center; justify-content: space-between; gap: .75rem; text-align: start; padding: .65rem .85rem; color: var(--workspace-muted); }
-.month-instrument + .month-instrument { border-inline-start: 1px solid var(--workspace-divider); }
-.month-instrument.commission { --series: var(--earnings); }
-.month-instrument.actual { --series: var(--consumption); }
-.month-instrument[aria-pressed=true] { color: var(--workspace-ink); }
-.month-instrument[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--series); }
-.instrument-label { display: flex; min-width: 0; align-items: center; gap: .45rem; font-size: .75rem; }
-.instrument-label i { width: .5rem; height: .5rem; border: 1.5px solid var(--series); border-radius: 50%; }
-[aria-pressed=true] .instrument-label i { background: var(--series); }
-.month-instrument strong { display: block; flex: none; font: 550 1.25rem/1.2 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.month-instrument[aria-pressed=true] strong { color: var(--series); }
-.calendar-control { position: relative; }
-.calendar-toggle { display: flex; width: 40px; height: 40px; align-items: center; justify-content: center; border: 1px solid var(--workspace-rule); border-radius: 6px; color: var(--workspace-muted); background: var(--workspace-control); }
-.calendar-toggle:hover, .calendar-toggle[aria-expanded=true] { color: var(--earnings); border-color: var(--earnings); }
-.date-popover { position: absolute; z-index: 20; top: calc(100% + .5rem); right: 0; width: min(348px, calc(100vw - 2rem)); padding: 1rem; background: var(--workspace-solid); border: 1px solid var(--workspace-rule); border-radius: 6px; box-shadow: 0 12px 32px rgb(0 0 0 / 14%); }
-.rail-heading { justify-content: space-between; margin-bottom: 1rem; }
-.rail-heading h3 { font-size: .9rem; font-weight: 650; }
-.rail-heading span { font: .75rem var(--mono); color: var(--workspace-muted); }
-.calendar-week, .date-grid { gap: 3px; text-align: center; }
-.calendar-week { margin-bottom: .45rem; color: var(--workspace-muted); font-size: .68rem; }
-.calendar-cell { border-radius: 4px; min-width: 0; height: 34px; font: 500 .76rem var(--mono); background: color-mix(in srgb, var(--metric) var(--heat, 0%), transparent); }
+.rail-heading { justify-content: space-between; margin-bottom: var(--p-space-12); font: var(--p-type-label); }
+.rail-heading span, .calendar-week, .day-snapshot dt, .rail-message { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.calendar-week, .date-grid { gap: var(--p-space-2); text-align: center; }
+.calendar-week { margin-bottom: var(--p-space-6); }
+.calendar-cell { border-radius: var(--p-radius-small); min-width: 0; min-height: max(var(--p-target), 36px); font: var(--p-type-label); text-align: center; background: color-mix(in srgb, var(--metric) var(--heat, 0%), transparent); }
 .calendar-cell[data-level="1"] { --heat: 7%; }
-.calendar-cell[data-level="2"] { --heat: 14%; }
-.calendar-cell[data-level="3"] { --heat: 23%; }
-.calendar-cell[data-level="4"] { --heat: 33%; }
+.calendar-cell[data-level="2"] { --heat: 13%; }
+.calendar-cell[data-level="3"] { --heat: 20%; }
+.calendar-cell[data-level="4"] { --heat: 28%; }
 .calendar-cell[data-inspected=true] { box-shadow: inset 0 0 0 1.5px var(--metric); }
-.calendar-cell:disabled { color: var(--workspace-muted); opacity: .6; }
-.revenue-console button:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 1px; }
-.day-snapshot { border-top: 1px solid var(--workspace-rule); margin-top: 1rem; padding-top: .75rem; }
-.day-snapshot time { font: .74rem var(--mono); }
-.day-snapshot dl { margin-top: .4rem; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
-.day-snapshot dt { font-size: .7rem; color: var(--workspace-muted); }
-.day-snapshot dd { font: 550 .9rem var(--mono); margin-top: .15rem; overflow-wrap: anywhere; }
-.rail-message { padding-block: 1.5rem; font-size: .8rem; }
-.report-error { padding-block: 1rem; color: #b91c1c; font-size: .8rem; }
-.dark .report-error { color: #fca5a5; }
+.calendar-cell:disabled { color: var(--p-color-text-secondary); }
+.day-snapshot { border-top: 1px solid var(--p-color-border-subtle); margin-top: var(--p-space-12); padding-top: var(--p-space-12); }
+.day-snapshot time { font: var(--p-type-label); }
+.day-snapshot dl { margin-top: var(--p-space-6); display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--p-space-8); }
+.day-snapshot dd { font: var(--p-type-section); overflow-wrap: anywhere; }
+.rail-message { padding-block: var(--p-space-16); }
 @container (max-width: 520px) {
-  .trend-band { padding-inline: .55rem; }
-  .month-instrument { flex: 1; }
-  .month-instrument { gap: .4rem; padding-inline: .55rem; }
-  .instrument-label { gap: .3rem; font-size: .66rem; }
-  .month-instrument strong { font-size: clamp(.82rem, 4.2vw, 1.05rem); }
-  .calendar-cell { height: 44px; }
-  .revenue-tools { position: relative; gap: .375rem; width: 100%; }
-  .calendar-control { position: static; }
-  .calendar-toggle { width: 44px; height: 44px; }
-  .date-popover { left: 0; right: auto; max-width: 100%; }
-  .revenue-tools :deep(.btn) { min-height: 44px; }
+  .month-instrument { padding-inline: var(--p-space-8); }
+  .month-instrument strong { font-size: 1.125rem; }
+  .revenue-title { display: grid; gap: var(--p-space-2); }
 }
 </style>

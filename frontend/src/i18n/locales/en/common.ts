@@ -307,7 +307,7 @@ export default {
       previousPage: 'Previous',
       nextPage: 'Next',
       chartMetric: 'Trend metric',
-      inspectTrend: 'Daily trend. Use arrow keys to select a date and Enter to open details.',
+      inspectTrend: 'Daily trend. Use arrow keys to select a date.',
       previousDay: 'Previous day',
       nextDay: 'Next day',
       dailyConsumptionTitle: 'Daily balance consumption',

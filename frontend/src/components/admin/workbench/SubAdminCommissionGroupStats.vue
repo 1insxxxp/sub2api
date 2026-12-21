@@ -1,11 +1,11 @@
 <template>
-  <section class="commission-groups min-w-0 pt-5" :aria-label="t('adminWorkbench.commission.groupStats')">
+  <section class="commission-groups" :aria-label="t('adminWorkbench.commission.groupStats')">
     <header class="group-overview-heading">
       <h3 data-test="commission-group-overview-title">{{ t('adminWorkbench.commission.groupStats') }}</h3>
     </header>
-    <p v-if="loading" class="py-10 text-center text-sm text-gray-500 dark:text-dark-400" role="status">{{ t('common.loading') }}</p>
-    <p v-else-if="error" class="py-6 text-center text-sm text-gray-500 dark:text-dark-400" role="status">{{ t('adminWorkbench.commission.groupsUnavailable') }}</p>
-    <p v-else-if="groups.length === 0" data-test="commission-groups-empty" class="py-10 text-center text-sm text-gray-500 dark:text-dark-400">{{ t('adminWorkbench.commission.groupsEmpty') }}</p>
+    <p v-if="loading" class="group-message" role="status">{{ t('common.loading') }}</p>
+    <PInlineAlert v-else-if="error" tone="warning">{{ t('adminWorkbench.commission.groupsUnavailable') }}</PInlineAlert>
+    <PEmptyState v-else-if="!groups.length" data-test="commission-groups-empty" compact :title="t('adminWorkbench.commission.groupsEmpty')" />
     <ol v-else data-test="commission-group-list" class="group-list">
       <li v-for="group in rankedGroups" :key="group.group_id" class="group-row-wrap" :class="{ selected: selectedGroupId === group.group_id }">
         <button
@@ -17,7 +17,7 @@
           <span class="group-row-heading">
             <span class="group-rank" aria-hidden="true">{{ String(group.rank).padStart(2, '0') }}</span>
             <strong>{{ group.group_name }}</strong>
-            <Icon name="chevronRight" size="sm" />
+            <PIcon :name="selectedGroupId === group.group_id ? 'check' : 'chevronRight'" size="small" />
           </span>
           <span class="group-readings">
             <span class="group-reading primary-reading">
@@ -33,17 +33,9 @@
                 <small>{{ t('adminWorkbench.commission.earningsShare') }}</small>
                 <b :data-test="`commission-group-${group.group_id}-share`">{{ formatShare(group.commission) }}</b>
               </span>
-              <span
-                class="share-track"
-                role="progressbar"
-                :aria-label="`${t('adminWorkbench.commission.earningsShare')} ${group.group_name}`"
-                aria-valuemin="0"
-                aria-valuemax="100"
-                :aria-valuenow="shareProgress(group.commission)"
-                :data-test="`commission-group-${group.group_id}-share-bar`"
-              >
-                <span class="share-fill" :style="{ width: `${shareProgress(group.commission)}%` }" />
-              </span>
+              <PProgress :label="t('adminWorkbench.commission.earningsShare') + ' ' + group.group_name"
+                :value="shareProgress(group.commission)" :value-text="formatShare(group.commission)"
+                :data-test="'commission-group-' + group.group_id + '-share-bar'" />
             </span>
           </span>
         </button>
@@ -56,7 +48,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { SubAdminCommissionMonthlyGroup } from '@/api/admin'
-import Icon from '@/components/icons/Icon.vue'
+import { PEmptyState, PIcon, PInlineAlert, PProgress } from '@/components/passion'
 
 const props = withDefaults(defineProps<{
   groups: SubAdminCommissionMonthlyGroup[]
@@ -91,38 +83,23 @@ function shareProgress(value: number) { return Math.max(0, Math.min(sharePercent
 </script>
 
 <style scoped>
-.commission-groups { container-type: inline-size; }
-.group-overview-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: .55rem; }
-.group-overview-heading h3 { border-inline-start: 2px solid var(--metric); padding-inline-start: .65rem; font-size: .94rem; font-weight: 650; }
-.group-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; margin: 0; padding: 0; list-style: none; }
-@container (min-width: 740px) { .group-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.group-row-wrap { min-width: 0; overflow: hidden; border: 1px solid var(--workspace-divider); border-radius: 6px; background: var(--monitor-surface); }
-.group-row-wrap.selected { border-color: color-mix(in srgb, var(--metric) 62%, var(--workspace-divider)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metric) 24%, transparent); }
-.group-row { display: grid; width: 100%; min-width: 0; gap: .55rem; padding: .58rem .72rem; text-align: start; }
-.group-row:hover { background: var(--workspace-hover); }
-.group-row:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--workspace-focus); outline-offset: -2px; }
-.group-row-heading { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr) auto; align-items: center; gap: .45rem; min-width: 0; }
-.group-rank { color: var(--metric); font: 600 .72rem var(--mono); font-variant-numeric: tabular-nums; }
-.group-row-heading strong { min-width: 0; overflow: hidden; font-size: .86rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.group-row-heading svg { color: var(--workspace-muted); }
-.group-readings { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr) minmax(5.6rem, .78fr); align-items: end; gap: .45rem .7rem; min-width: 0; }
-.group-reading { display: block; min-width: 0; }
-.group-reading small { display: block; overflow: hidden; color: var(--workspace-muted); font-size: .67rem; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-.group-reading b { display: block; margin-top: .16rem; overflow: hidden; color: var(--workspace-ink); font: 500 .81rem var(--mono); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.primary-reading b { color: var(--metric); font-size: .94rem; font-weight: 600; }
-.share-reading { display: grid; gap: .3rem; }
-.share-label { display: flex; align-items: baseline; justify-content: space-between; gap: .25rem; min-width: 0; }
-.share-label small { min-width: 0; }
-.share-label b { flex: none; margin: 0; font-size: .75rem; }
-.share-track { display: block; height: 3px; overflow: hidden; border-radius: 1px; background: color-mix(in srgb, var(--workspace-muted) 16%, transparent); }
-.share-fill { display: block; height: 100%; background: var(--metric); }
-@container (max-width: 420px) {
-  .group-readings { grid-template-columns: minmax(0, 1fr) minmax(5.6rem, .72fr); gap: .38rem .65rem; }
-  .secondary-reading { grid-column: 1; }
-  .share-reading { grid-column: 2; grid-row: 1 / span 2; align-self: end; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .group-row-wrap { transition: border-color 140ms ease, box-shadow 140ms ease; }
-  .share-fill { transition: width 180ms ease; }
-}
+.commission-groups { container-type: inline-size; min-width: 0; margin-top: var(--p-space-24); }
+.group-overview-heading h3 { margin-bottom: var(--p-space-12); font: var(--p-type-section); }
+.group-message { color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.group-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--p-space-12); margin: 0; padding: 0; list-style: none; }
+.group-row-wrap { min-width: 0; border-radius: var(--p-radius-surface); border: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); }
+.group-row-wrap:hover { border-color: var(--p-color-border-control); }
+.group-row-wrap.selected { border-color: var(--p-color-brand); }
+.group-row { display: grid; height: 100%; width: 100%; gap: var(--p-space-12); padding: var(--p-space-16); text-align: start; border-radius: inherit; }
+.group-row-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--p-space-8); min-width: 0; }
+.group-rank, .group-row-heading svg { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.selected .group-row-heading svg { color: var(--p-color-brand); }
+.group-row-heading strong { overflow-wrap: anywhere; font: var(--p-type-label); }
+.group-readings { display: grid; align-self: end; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-12); }
+.group-reading { min-width: 0; }
+.group-reading small, .share-label b { display: block; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.group-reading > b { display: block; margin-top: var(--p-space-2); font: var(--p-type-section); overflow-wrap: anywhere; }
+.secondary-reading > b { font-weight: 500; color: var(--p-color-text-secondary); }
+.share-reading { display: grid; grid-column: 1 / -1; gap: var(--p-space-6); }
+.share-label { display: flex; justify-content: space-between; gap: var(--p-space-8); }
 </style>

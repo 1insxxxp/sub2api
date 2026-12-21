@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import SubAdminCommissionDayDrawer from '../SubAdminCommissionDayDrawer.vue'
+import '@/views/user/__tests__/nativeDialog'
 const { getWorkbenchDayGroups, getWorkbenchDayGroupLogs } = vi.hoisted(() => ({ getWorkbenchDayGroups: vi.fn(), getWorkbenchDayGroupLogs: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { subAdminCommission: { getWorkbenchDayGroups, getWorkbenchDayGroupLogs } } }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -19,6 +20,16 @@ function deferred<T>() {
 }
 afterEach(() => { wrappers.splice(0).forEach((wrapper) => wrapper.unmount()); vi.clearAllMocks() })
 describe('commission day summary', () => {
+  it('retries only the selected day after an unavailable response', async () => {
+    getWorkbenchDayGroups.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce([group(7)])
+    const wrapper = create()
+    await flushPromises()
+    await wrapper.get('dialog[open] [role=alert] button').trigger('click')
+    await flushPromises()
+    expect(getWorkbenchDayGroups).toHaveBeenLastCalledWith('2026-10-18')
+    expect(wrapper.get('[data-test="commission-day-group-7-amounts"]').text()).toContain('$1.44')
+    expect(getWorkbenchDayGroupLogs).not.toHaveBeenCalled()
+  })
   it('limits date details to the selected group without loading request logs', async () => {
     getWorkbenchDayGroups.mockResolvedValueOnce([group(3), group(4)])
     const wrapper = create()
