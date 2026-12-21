@@ -34,6 +34,7 @@ def check(browser, args, width, mode):
         const original = WebGL2RenderingContext.prototype[key];
         WebGL2RenderingContext.prototype[key] = function(...args) {
           window.__sceneDraws++;
+          this.canvas.dataset.sceneDraws = String(Number(this.canvas.dataset.sceneDraws || 0) + 1);
           return original.apply(this, args);
         };
       }
@@ -114,15 +115,23 @@ def check(browser, args, width, mode):
         before_flight = bird.bounding_box()
         before_sky = pixels(canvas)
     toggle = page.locator('.public-preferences button').last
+    outgoing = canvas.element_handle()
     toggle.click()
     next_mode = 'dark' if mode == 'light' else 'light'
     expect(root).to_have_attribute('data-theme', next_mode)
-    page.wait_for_timeout(1250)
-    expect(page.locator('.scene-layer')).to_have_count(1)
+    page.wait_for_timeout(200)
+    # Outgoing GPU resources must survive the visual overlap, with their frame frozen.
+    assert outgoing.evaluate('el => el.isConnected && !el.getContext("webgl2").isContextLost()'), (width, mode, 'canvas released during fade')
+    frozen_draws = outgoing.get_attribute('data-scene-draws')
+    page.wait_for_timeout(250)
+    assert outgoing.get_attribute('data-scene-draws') == frozen_draws, (width, mode, 'outgoing scene still renders')
+    page.wait_for_timeout(1100)
+    assert not outgoing.evaluate('el => el.isConnected'), (width, mode, 'outgoing canvas retained after fade')
+    expect(page.locator('.scene-layer:visible')).to_have_count(1)
     expect(page.locator(f'.scene-layer.{"night" if next_mode == "dark" else "day"}')).to_be_visible()
     toggle.click()
     expect(root).to_have_attribute('data-theme', mode)
-    page.wait_for_timeout(1250)
+    page.wait_for_timeout(1500)
 
     if mode == 'light':
         expect(canvas).to_be_visible(timeout=15000)
@@ -171,13 +180,60 @@ def check_fallback(browser, args):
     expect(page.locator('.day')).to_be_visible()
     expect(page.locator('.cloud.near')).to_be_visible()
     expect(page.locator('.primary')).to_be_visible()
+    cloud = page.locator('.cloud.near')
+    assert cloud.evaluate('el => el.getAnimations().some(a => a.playState === "running")')
+    page.locator('.motion-toggle').click()
+    assert cloud.evaluate('el => el.getAnimations().every(a => a.playState === "paused")')
+    page.emulate_media(reduced_motion='reduce')
+    assert cloud.evaluate('el => el.getAnimations().length === 0')
+    page.emulate_media(reduced_motion='no-preference')
     page.locator('.public-preferences button').last.click()
     expect(page.locator('.relay-scene-unavailable')).to_be_attached(timeout=15000)
     expect(page.locator('.night')).to_be_visible()
     expect(page.locator('h1')).to_be_visible()
     expect(page.locator('.primary')).to_be_visible()
     context.close()
-    print('WebGL unavailable preserves static sky and usable theme controls', flush=True)
+    print('WebGL unavailable preserves drifting fallback, pause, reduced motion and usable theme controls', flush=True)
+
+
+def check_rapid_switch(browser, args, width):
+    context = browser.new_context(viewport={'width': width, 'height': 850}, has_touch=width < 1024,
+                                  locale='zh-CN', color_scheme='light', service_workers='block')
+    context.route('**/*', lambda route: intercept(route, args.port, {'site_name': 'Passion API'}))
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(f'http://127.0.0.1:{args.port}/home')
+    canvas = page.locator('.day-sky-canvas.is-ready')
+    expect(canvas).to_be_visible(timeout=25000)
+    page.locator('.motion-toggle').click()
+    page.mouse.move(0, 0)
+    page.wait_for_timeout(800)
+    original = canvas.element_handle()
+    before = pixels(canvas)
+    toggle = page.locator('.public-preferences button').last
+    for _ in range(3):
+        toggle.click()
+        page.wait_for_timeout(140)
+        assert original.evaluate('el => el.isConnected && !el.getContext("webgl2").isContextLost()')
+        toggle.click()
+        page.wait_for_timeout(140)
+    page.mouse.move(0, 0)
+    page.wait_for_timeout(1500)
+    assert original.evaluate('el => el === document.querySelector(".day-sky-canvas")'), (width, 'rapid switch recreated day canvas')
+    expect(page.locator('.relay-scene-canvas')).to_have_count(0)
+    expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'false')
+    after = pixels(canvas)
+    # The locator screenshot includes the header. Compare the scene below its text rasterization.
+    scene_bounds = (0, 72, before.width, before.height)
+    difference = changed(before.crop(scene_bounds), after.crop(scene_bounds))
+    before.save(args.screenshots / f'rapid-before-{width}.png')
+    after.save(args.screenshots / f'rapid-after-{width}.png')
+    assert difference == 0, (width, 'rapid switch changed paused frame', difference)
+    page.screenshot(path=args.screenshots / f'rapid-switch-{width}.png')
+    assert not errors, errors
+    context.close()
+    print(f'Rapid repeated theme switches preserve the same paused canvas at {width}px', flush=True)
 
 
 def check_context_loss(browser, args, width):
@@ -224,6 +280,7 @@ def main():
         check_fallback(browser, args)
         for width in (1440, 390):
             check_context_loss(browser, args, width)
+            check_rapid_switch(browser, args, width)
         browser.close()
 
 
