@@ -1,71 +1,59 @@
 <template>
   <AppLayout>
-    <div class="space-y-4">
-      <!-- Filters -->
-      <div class="admin-toolbar-surface">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex-1 sm:max-w-64">
-            <input v-model="orderSearch" type="text" :placeholder="t('payment.admin.searchOrders')" class="input" @input="debounceLoadOrders" />
-          </div>
-          <Select v-model="orderFilters.status" :options="statusFilterOptions" class="w-36" @change="loadOrders" />
-          <Select v-model="orderFilters.payment_type" :options="paymentTypeFilterOptions" class="w-40" @change="loadOrders" />
-          <Select v-model="orderFilters.order_type" :options="orderTypeFilterOptions" class="w-36" @change="loadOrders" />
-          <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
-            <button @click="loadOrders" :disabled="ordersLoading" class="btn btn-secondary" :title="t('common.refresh')">
-              <Icon name="refresh" size="md" :class="ordersLoading ? 'animate-spin' : ''" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Table -->
-      <OrderTable :orders="orders" :loading="ordersLoading" show-user>
-        <template #actions="{ row }">
-          <div class="flex items-center gap-1">
-            <button @click="showOrderDetail(row)" class="admin-inline-action !min-h-8 !min-w-0 !flex-row !gap-1 !rounded-lg !px-2 !py-1">
-              <Icon name="eye" size="sm" />
-              {{ t('common.view') }}
-            </button>
-            <button v-if="row.status === 'PENDING'" @click="handleCancelOrder(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-yellow-600 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-900/20">
-              <Icon name="x" size="sm" />
-              {{ t('payment.orders.cancel') }}
-            </button>
-            <button v-if="row.status === 'FAILED'" @click="handleRetryOrder(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20">
-              <Icon name="refresh" size="sm" />
-              {{ t('payment.admin.retry') }}
-            </button>
-            <template v-if="row.status === 'REFUND_REQUESTED'">
-              <span v-if="row.refund_amount" class="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{{ creditedAmountSymbol }}{{ row.refund_amount.toFixed(2) }}</span>
-              <button @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20">
-                <Icon name="check" size="sm" />
-                {{ t('payment.admin.approveRefund') }}
-              </button>
-            </template>
-            <button v-else-if="row.status === 'REFUND_FAILED'" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20">
-              <Icon name="refresh" size="sm" />
-              {{ t('payment.admin.retryRefund') }}
-            </button>
-            <button v-else-if="row.status === 'REFUND_PENDING'" :disabled="refundQueryingIds.has(row.id)" @click="handleQueryRefund(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-orange-600 hover:bg-orange-50 disabled:opacity-60 dark:text-orange-400 dark:hover:bg-orange-900/20">
-              <Icon name="refresh" size="sm" :class="refundQueryingIds.has(row.id) ? 'animate-spin' : ''" />
-              {{ t('payment.admin.queryRefundStatus') }}
-            </button>
-            <button v-else-if="row.status === 'COMPLETED' || row.status === 'PARTIALLY_REFUNDED'" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20">
-              <Icon name="dollar" size="sm" />
-              {{ t('payment.admin.refund') }}
-            </button>
-          </div>
+    <div class="admin-operations admin-orders">
+      <PListToolbar v-model:filters-open="filtersOpen" :filter-label="t('common.filter')" :active-filters="filterCount">
+        <template #search>
+          <PSearchInput v-model="orderSearch" :label="t('payment.admin.searchOrders')" :placeholder="t('payment.admin.searchOrders')"
+            :clear-label="t('common.clear')" @search="debounceLoadOrders" />
         </template>
-      </OrderTable>
-      <Pagination v-if="orderPagination.total > 0" :page="orderPagination.page" :total="orderPagination.total" :page-size="orderPagination.page_size" @update:page="handleOrderPageChange" @update:pageSize="handleOrderPageSizeChange" />
+        <template #actions>
+          <PIconButton icon="refresh" :label="t('common.refresh')" :loading="ordersLoading" @click="loadOrders" />
+        </template>
+        <template #filters>
+          <PSelect :model-value="orderFilters.status" :options="statusFilterOptions" :label="t('payment.orders.status')"
+            @update:model-value="setFilter('status', $event)" />
+          <PSelect :model-value="orderFilters.payment_type" :options="paymentTypeFilterOptions" :label="t('payment.orders.paymentMethod')"
+            @update:model-value="setFilter('payment_type', $event)" />
+          <PSelect :model-value="orderFilters.order_type" :options="orderTypeFilterOptions" :label="t('payment.admin.orderType')"
+            @update:model-value="setFilter('order_type', $event)" />
+        </template>
+      </PListToolbar>
+      <PErrorState v-if="loadError" role="alert" :title="t('payment.orders.loadFailed')" :message="loadError"
+        retryable :retry-label="t('common.retry')" @retry="loadOrders" />
+      <PEmptyState v-else-if="!ordersLoading && !orders.length" :title="t('payment.orders.empty')"
+        :illustration="filterCount || orderSearch ? 'search' : 'empty'" />
+      <div v-else class="order-results">
+        <OrderTable :orders="orders" :loading="ordersLoading" show-user passion>
+          <template #actions="{ row }">
+            <div class="order-actions">
+              <PButton size="compact" variant="ghost" @click="showOrderDetail(row)">
+                <template #leading><PIcon name="eye" size="small" /></template>{{ t('common.view') }}
+              </PButton>
+              <PButton v-if="row.status === 'PENDING'" size="compact" @click="handleCancelOrder(row)">{{ t('payment.orders.cancel') }}</PButton>
+              <PButton v-if="row.status === 'FAILED'" size="compact" @click="handleRetryOrder(row)">{{ t('payment.admin.retry') }}</PButton>
+              <template v-if="row.status === 'REFUND_REQUESTED'">
+                <PBadge v-if="row.refund_amount" tone="warning">{{ creditedAmountSymbol }}{{ row.refund_amount.toFixed(2) }}</PBadge>
+                <PButton size="compact" @click="openRefundDialog(row)">{{ t('payment.admin.approveRefund') }}</PButton>
+              </template>
+              <PButton v-else-if="row.status === 'REFUND_FAILED'" size="compact" @click="openRefundDialog(row)">{{ t('payment.admin.retryRefund') }}</PButton>
+              <PButton v-else-if="row.status === 'REFUND_PENDING'" size="compact" :loading="refundQueryingIds.has(row.id)"
+                @click="handleQueryRefund(row)">{{ t('payment.admin.queryRefundStatus') }}</PButton>
+              <PButton v-else-if="row.status === 'COMPLETED' || row.status === 'PARTIALLY_REFUNDED'" size="compact"
+                @click="openRefundDialog(row)">{{ t('payment.admin.refund') }}</PButton>
+            </div>
+          </template>
+        </OrderTable>
+      </div>
+      <Pagination passion :loading="ordersLoading" v-if="orderPagination.total > 0 && !loadError" :page="orderPagination.page" :total="orderPagination.total" :page-size="orderPagination.page_size" @update:page="handleOrderPageChange" @update:pageSize="handleOrderPageSizeChange" />
     </div>
 
     <!-- Order Detail Dialog -->
     <BaseDialog :show="showDetailDialog" :title="t('payment.admin.orderDetail')" width="wide" @close="showDetailDialog = false">
-      <div v-if="selectedOrder" class="space-y-4">
+      <div v-if="selectedOrder" class="order-detail space-y-4">
         <div class="grid grid-cols-2 gap-4">
           <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderId') }}</p><p class="font-mono text-sm font-medium text-gray-900 dark:text-white">#{{ selectedOrder.id }}</p></div>
           <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderNo') }}</p><p class="text-sm font-medium text-gray-900 dark:text-white">{{ selectedOrder.out_trade_no }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.status') }}</p><OrderStatusBadge :status="selectedOrder.status" /></div>
+          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.status') }}</p><OrderStatusBadge passion :status="selectedOrder.status" /></div>
           <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.amount') }}</p><p class="text-sm font-medium text-gray-900 dark:text-white">{{ creditedAmountSymbol }}{{ selectedOrder.amount.toFixed(2) }}</p></div>
           <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</p><p class="text-sm font-medium text-gray-900 dark:text-white">{{ paymentAmountSymbol(selectedOrder) }}{{ selectedOrder.pay_amount.toFixed(2) }}</p></div>
           <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.paymentMethod') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.methods.' + selectedOrder.payment_type, selectedOrder.payment_type) }}</p></div>
@@ -116,7 +104,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminPaymentAPI } from '@/api/admin/payment'
@@ -126,8 +114,7 @@ import type { PaymentOrder } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Select from '@/components/common/Select.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PBadge, PButton, PEmptyState, PErrorState, PIcon, PIconButton, PListToolbar, PSearchInput, PSelect } from '@/components/passion'
 import AdminRefundDialog from '@/components/admin/payment/AdminRefundDialog.vue'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import OrderTable from '@/components/payment/OrderTable.vue'
@@ -144,10 +131,13 @@ interface AuditLog {
 const { t } = useI18n()
 const appStore = useAppStore()
 
+const filtersOpen = ref(window.innerWidth >= 768)
+const loadError = ref('')
 const ordersLoading = ref(false)
 const orders = ref<PaymentOrder[]>([])
 const orderSearch = ref('')
 const orderFilters = reactive({ status: '', payment_type: '', order_type: '' })
+const filterCount = computed(() => Object.values(orderFilters).filter(Boolean).length)
 const orderPagination = reactive({ page: 1, page_size: 20, total: 0 })
 const selectedOrder = ref<PaymentOrder | null>(null)
 const showDetailDialog = ref(false)
@@ -164,24 +154,34 @@ function paymentAmountSymbol(order: PaymentOrder | null | undefined): string {
 }
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
+let listRequest = 0
+let detailRequest = 0
+function setFilter(key: keyof typeof orderFilters, value: string | null) {
+  orderFilters[key] = value ?? ''
+  handleOrderPageChange(1)
+}
 function debounceLoadOrders() {
   if (debounceTimer) clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => loadOrders(), 300)
+  debounceTimer = setTimeout(() => handleOrderPageChange(1), 300)
 }
 
 async function loadOrders() {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  const current = ++listRequest
   ordersLoading.value = true
+  loadError.value = ''
   try {
     const res = await adminPaymentAPI.getOrders({
       page: orderPagination.page, page_size: orderPagination.page_size,
       keyword: orderSearch.value || undefined, status: orderFilters.status || undefined,
       payment_type: orderFilters.payment_type || undefined, order_type: orderFilters.order_type || undefined,
     })
+    if (current !== listRequest) return
     orders.value = res.data.items || []
     orderPagination.total = res.data.total || 0
   } catch (err: unknown) {
-    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
-  } finally { ordersLoading.value = false }
+    if (current === listRequest) loadError.value = extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))
+  } finally { if (current === listRequest) ordersLoading.value = false }
 }
 
 function handleOrderPageChange(page: number) { orderPagination.page = page; loadOrders() }
@@ -217,10 +217,12 @@ const orderTypeFilterOptions = computed(() => [
 
 async function showOrderDetail(order: PaymentOrder) {
   selectedOrder.value = order
+  const current = ++detailRequest
   orderAuditLogs.value = []
   showDetailDialog.value = true
   try {
     const res = await adminPaymentAPI.getOrder(order.id)
+    if (current !== detailRequest || !showDetailDialog.value) return
     const data = res.data as unknown as Record<string, unknown>
     if (data.order) selectedOrder.value = data.order as PaymentOrder
     orderAuditLogs.value = ((data.auditLogs || data.audit_logs || []) as unknown) as AuditLog[]
@@ -238,6 +240,7 @@ async function handleRetryOrder(order: PaymentOrder) {
 }
 
 function openRefundDialog(order: PaymentOrder) {
+  detailRequest++
   selectedOrder.value = order
   refundRequireForce.value = false
   refundWarning.value = ''
@@ -307,5 +310,30 @@ async function handleQueryRefund(order: PaymentOrder) {
 
 function formatDateTime(dateStr: string): string { return formatOrderDateTime(dateStr) }
 
-onMounted(() => loadOrders())
+onMounted(loadOrders)
+onBeforeUnmount(() => {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  listRequest++
+  detailRequest++
+})
 </script>
+
+<style scoped>
+.admin-orders { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); }
+.admin-orders :deep(.p-search) { flex: 1 1 12rem; max-width: 26rem; min-width: 0; }
+.order-results, .order-detail { min-width: 0; overflow-wrap: anywhere; }
+.order-actions { display: flex; align-items: center; gap: var(--p-space-8); flex-wrap: wrap; }
+.order-actions .p-button { white-space: normal; }
+.admin-orders .order-results :deep([data-mobile-table-row]) { padding: 0; }
+.order-results :deep(.order-card header > div) { min-width: 0; }
+@media (min-width: 768px) and (max-width: 1279px) {
+  .order-results :deep(> div) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-12); }
+  .order-results :deep([data-mobile-table-row]) { margin-block: 0; }
+  .order-results :deep(.order-card) { height: 100%; grid-template-rows: auto 1fr auto; }
+}
+@media (max-width: 767px) {
+  .admin-orders :deep(.p-search) { flex-basis: 100%; max-width: none; }
+  .admin-orders :deep(.p-toolbar) { gap: var(--p-space-8); }
+  .order-actions .p-button { min-height: 44px; }
+}
+</style>

@@ -1,111 +1,66 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <!-- Header with Day Switcher -->
-      <div class="flex items-center justify-end">
-        <div class="flex items-center gap-2">
-          <div class="admin-list-surface flex !rounded-xl">
-            <button
-              v-for="d in DAYS_OPTIONS"
-              :key="d"
-              type="button"
-              class="admin-choice-card rounded-none border-0 px-3 py-1.5 text-xs first:rounded-l-xl last:rounded-r-xl"
-              :class="days === d
-                ? 'admin-choice-card-active'
-                : ''"
-              @click="days = d"
-            >
-              {{ d }}{{ t('payment.admin.daySuffix') }}
-            </button>
-          </div>
-          <button @click="loadDashboard" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')">
-            <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-          </button>
-        </div>
-      </div>
-
-      <!-- Dashboard Content -->
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <LoadingSpinner />
-      </div>
+    <section class="payment-overview" :aria-busy="loading">
+      <header>
+        <PSegmentedControl v-model="days" :label="t('payment.admin.dashboardPeriod')" :options="periods" />
+        <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadDashboard" />
+      </header>
+      <PSkeleton v-if="loading" :lines="5" height="48px" />
+      <PErrorState v-else-if="loadError" role="alert" :title="t('payment.admin.dashboardFailed')"
+        :message="loadError" retryable :retry-label="t('common.retry')" @retry="loadDashboard" />
       <template v-else-if="stats">
         <OrderStatsCards :stats="stats" />
-        <DailyRevenueChart :data="stats.daily_series || []" :loading="loading" />
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div class="admin-surface p-4">
-            <h3 class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{{ t('payment.admin.paymentDistribution') }}</h3>
-            <div v-if="!stats.payment_methods?.length" class="flex h-32 items-center justify-center text-sm text-gray-500 dark:text-gray-400">{{ t('payment.admin.noData') }}</div>
-            <div v-else class="space-y-3">
-              <div v-for="method in stats.payment_methods" :key="method.type" class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <span :class="['inline-block h-3 w-3 rounded-full', methodColor(method.type)]"></span>
-                  <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.methods.' + method.type, method.type) }}</span>
-                </div>
-                <div class="space-y-1 text-right">
-                  <span v-for="[currency, amount] in sortedAmounts(method.amount)" :key="currency" class="block text-sm font-medium text-gray-900 dark:text-white">{{ formatMoney(currency, amount) }}</span>
-                  <span class="ml-2 text-xs text-gray-500 dark:text-gray-400">({{ method.count }})</span>
-                </div>
+        <DailyRevenueChart :data="stats.daily_series || []" />
+        <div class="payment-breakdown">
+          <section>
+            <h2>{{ t('payment.admin.paymentDistribution') }}</h2>
+            <p v-if="!stats.payment_methods?.length" class="p-help">{{ t('payment.admin.noData') }}</p>
+            <dl v-else>
+              <div v-for="method in stats.payment_methods" :key="method.type" class="payment-row">
+                <dt>{{ t('payment.methods.' + method.type, method.type) }} <span class="p-help">({{ method.count }})</span></dt>
+                <dd><span v-for="[currency, amount] in sortedAmounts(method.amount)" :key="currency">{{ formatMoney(currency, amount) }}</span></dd>
               </div>
-            </div>
-          </div>
-          <div class="admin-surface p-4">
-            <h3 class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">{{ t('payment.admin.topUsers') }}</h3>
-            <div v-if="!hasTopUsers(stats.top_users)" class="flex h-32 items-center justify-center text-sm text-gray-500 dark:text-gray-400">{{ t('payment.admin.noData') }}</div>
-            <div v-else class="space-y-2">
-              <div v-for="[currency, users] in sortedTopUsers(stats.top_users)" :key="currency" class="space-y-2">
-                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400">{{ currency }}</p>
-                <div v-for="(user, idx) in users" :key="user.user_id" class="admin-list-row flex items-center justify-between rounded-xl px-3 py-2">
-                  <div class="flex items-center gap-3">
-                    <span :class="['flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold', rankClass(idx)]">{{ idx + 1 }}</span>
-                    <span class="text-sm text-gray-700 dark:text-gray-300">{{ user.email }}</span>
-                  </div>
-                  <span class="text-sm font-medium text-gray-900 dark:text-white">{{ formatMoney(currency, user.amount) }}</span>
-                </div>
+            </dl>
+          </section>
+          <section>
+            <h2>{{ t('payment.admin.topUsers') }}</h2>
+            <p v-if="!hasTopUsers(stats.top_users)" class="p-help">{{ t('payment.admin.noData') }}</p>
+            <template v-else>
+              <div v-for="[currency, users] in sortedTopUsers(stats.top_users)" :key="currency">
+                <h3 class="p-help">{{ currency }}</h3>
+                <ol>
+                  <li v-for="(user, idx) in users" :key="user.user_id" class="payment-row">
+                    <div><span class="rank">{{ idx + 1 }}</span>{{ user.email }}</div>
+                    <strong>{{ formatMoney(currency, user.amount) }}</strong>
+                  </li>
+                </ol>
               </div>
-            </div>
-          </div>
+            </template>
+          </section>
         </div>
       </template>
-    </div>
+    </section>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { computed, ref, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useAppStore } from '@/stores/app'
 import { adminPaymentAPI } from '@/api/admin/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import type { CurrencyAmounts, DashboardStats, TopUserPaymentStats } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PErrorState, PIconButton, PSegmentedControl, PSkeleton } from '@/components/passion'
 import OrderStatsCards from '@/components/admin/payment/OrderStatsCards.vue'
 import DailyRevenueChart from '@/components/admin/payment/DailyRevenueChart.vue'
 
 const { t } = useI18n()
-const appStore = useAppStore()
-
-const DAYS_OPTIONS = [7, 30, 90] as const
-const days = ref<number>(30)
+const periods = computed(() => [7, 30, 90].map(value => ({ value, label: value + t('payment.admin.daySuffix') })))
+const days = ref(30)
 const loading = ref(false)
+const loadError = ref('')
 const stats = ref<DashboardStats | null>(null)
-
-function methodColor(type: string): string {
-  const c: Record<string, string> = {
-    alipay: 'bg-blue-500', wxpay: 'bg-green-500',
-    alipay_direct: 'bg-blue-400', wxpay_direct: 'bg-green-400',
-    stripe: 'bg-purple-500',
-  }
-  return c[type] || 'bg-gray-400'
-}
-
-function rankClass(idx: number): string {
-  if (idx === 0) return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
-  if (idx === 1) return 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
-  if (idx === 2) return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-  return 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-gray-400'
-}
+let requestId = 0
 
 function sortedAmounts(amounts: CurrencyAmounts): [string, number][] {
   return Object.entries(amounts).sort(([left], [right]) => left.localeCompare(right))
@@ -124,17 +79,32 @@ function formatMoney(currency: string, amount: number): string {
 }
 
 async function loadDashboard() {
+  const current = ++requestId
   loading.value = true
+  loadError.value = ''
   try {
     const res = await adminPaymentAPI.getDashboard(days.value)
-    stats.value = res.data
+    if (current === requestId) stats.value = res.data
   } catch (err: unknown) {
-    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+    if (current === requestId) loadError.value = extractI18nErrorMessage(err, t, 'payment.errors', t('common.error'))
   } finally {
-    loading.value = false
+    if (current === requestId) loading.value = false
   }
 }
 
-watch(days, () => loadDashboard())
-onMounted(() => loadDashboard())
+watch(days, loadDashboard)
+onMounted(loadDashboard)
 </script>
+
+<style scoped>
+.payment-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); font: var(--p-type-body); color: var(--p-color-text); }
+.payment-overview header { display: flex; justify-content: space-between; align-items: center; gap: var(--p-space-8); }
+.payment-breakdown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-32); border-block-start: 1px solid var(--p-color-border-subtle); padding-block-start: var(--p-space-20); }
+.payment-breakdown h2 { font-weight: 600; margin-block-end: var(--p-space-12); }
+.payment-breakdown h3 { margin-block-start: var(--p-space-12); }
+.payment-row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(52%); gap: var(--p-space-12); padding-block: var(--p-space-12); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.payment-row + .payment-row { border-block-start: 1px solid var(--p-color-border-subtle); }
+.payment-row dd, .payment-row strong { display: grid; text-align: end; font-weight: 500; }
+.rank { color: var(--p-color-text-secondary); margin-inline-end: var(--p-space-12); }
+@media (max-width: 959px) { .payment-breakdown { grid-template-columns: minmax(0, 1fr); } }
+</style>
