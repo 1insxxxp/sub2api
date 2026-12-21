@@ -59,7 +59,7 @@ describe('support H5 content and touch interaction', () => {
       expect(metric.isVisible()).toBe(true); expect(metric.get('dt').text()).toBe(locale === 'zh' ? zhLabel : enLabel)
       for (const value of values) expect(metric.get('dd').text()).toContain(value)
     }
-    await view.get('[data-test="support-tab-errors"]').trigger('click')
+    await view.get('[role="tab"][data-value="errors"]').trigger('click')
     const error = view.get('[data-test="support-error-row"]')
     expect(error.get('[data-test="support-error-status"]').text()).toBe(locale === 'zh' ? 'HTTP 502｜服务端异常' : 'HTTP 502｜Server error')
     expect(error.get('[data-test="support-error-original"] .support-label').text()).toBe(locale === 'zh' ? '原始报错：' : 'Original error：')
@@ -68,7 +68,7 @@ describe('support H5 content and touch interaction', () => {
     // Unknown suffixes must not be silently discarded or fed to a model.
     expect(error.get('[data-test="support-error-chinese"]').text()).toContain(locale === 'zh' ? '暂未提供此报错的中文翻译，请查看原始报错。' : 'No Chinese translation is available for this error. Please refer to the original error.')
     expect(error.find('img').exists()).toBe(false)
-    expect(view.get('[data-test="support-tab-errors"]').attributes('aria-selected')).toBe('true')
+    expect(view.get('[role="tab"][data-value="errors"]').attributes('aria-selected')).toBe('true')
   })
   it.each([null, undefined, 0, -1, NaN, Infinity])('shows no rate when output TPS is unavailable or invalid: %s', async output_tps => {
     lookup.mockResolvedValue({
@@ -99,7 +99,7 @@ describe('support H5 content and touch interaction', () => {
     await flushPromises()
     await view.get('[data-test="support-account"]').setValue('5262')
     await view.get('form').trigger('submit'); await flushPromises()
-    await view.get('[data-test="support-tab-errors"]').trigger('click')
+    await view.get('[role="tab"][data-value="errors"]').trigger('click')
     const error = view.get('[data-test="support-error-row"]')
     expect(error.get('[data-test="support-error-original"]').text()).toContain(original)
     expect(error.get('[data-test="support-error-chinese"]').text()).toBe(`中文说明：${chinese}`)

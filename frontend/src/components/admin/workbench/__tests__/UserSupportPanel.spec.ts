@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { computed, reactive, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import Select from '@/components/common/Select.vue'
+import { PCombobox } from '@/components/passion'
 import UserSupportPanel from '../UserSupportPanel.vue'
 
 const { lookup, search, grant, refresh, revoke, auth, permission } = vi.hoisted(() => ({
@@ -24,7 +24,7 @@ function deferred<T>() { let resolve!: (value: T) => void; const promise = new P
 const views: VueWrapper[] = []
 function createView() { const view = mount(UserSupportPanel, { attachTo: document.body, global: { stubs: { Icon: true } } }); views.push(view); return view }
 async function query(view: VueWrapper, value = '7147') { await flushPromises(); await view.get('[data-test="support-account"]').setValue(value); await view.get('form').trigger('submit'); await flushPromises() }
-async function showErrors(view: VueWrapper) { await view.get('[data-test="support-tab-errors"]').trigger('click') }
+async function showErrors(view: VueWrapper) { await view.get('[role="tab"][data-value="errors"]').trigger('click') }
 beforeEach(() => {
   vi.resetAllMocks(); Object.assign(reactive(auth), { user: { id: 5, role: 'sub_admin' }, token: 'first-session' }); reactive(permission).enabled = true
   refresh.mockResolvedValue(true); search.mockResolvedValue({ items: [{ id: 7147, email: 'customer@example.com' }, { id: 81, email: 'second@example.com' }] }); lookup.mockResolvedValue(result())
@@ -46,7 +46,7 @@ describe('support query and explicit credit grant', () => {
     await input.setValue('old'); await vi.advanceTimersByTimeAsync(250); await input.setValue('new'); await vi.advanceTimersByTimeAsync(250)
     pending.resolve({ items: [{ id: 999, email: 'stale@example.com' }] }); await flushPromises(); expect(view.text()).not.toContain('stale@example.com')
     await view.get('[role="option"]').trigger('click'); await flushPromises(); expect(lookup).toHaveBeenCalledWith('7147'); expect(grant).not.toHaveBeenCalled()
-    expect(view.find('[role="listbox"]').exists()).toBe(false); await vi.advanceTimersByTimeAsync(500); expect(search).toHaveBeenCalledTimes(2)
+    expect(view.find('#support-suggestions').exists()).toBe(false); await vi.advanceTimersByTimeAsync(500); expect(search).toHaveBeenCalledTimes(2)
   })
   it('keeps a clicked non-first suggestion email visible while looking up its exact ID', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -208,7 +208,7 @@ describe('support request records', () => {
     lookup.mockResolvedValueOnce(result())
     const view = createView()
     await query(view)
-    const select = view.getComponent(Select)
+    const select = view.getComponent(PCombobox)
     expect(select.props('options')).toEqual([{ label: 'userSupport.allModels', value: '' }])
     expect(view.get('[data-test="support-usage-row"] h3').text()).toBe('gemini-4-argon')
     expect(select.props('disabled')).toBe(true)
@@ -229,7 +229,7 @@ describe('support request records', () => {
     lookup.mockResolvedValueOnce({ ...result(), models: [] })
     const view = createView()
     await query(view)
-    expect(view.getComponent(Select).props('disabled')).toBe(true)
+    expect(view.getComponent(PCombobox).props('disabled')).toBe(true)
     expect(view.find('[data-test="support-retry-models"]').exists()).toBe(false)
     expect(view.findAll('[data-test="support-usage-row"]')).toHaveLength(10)
   })
@@ -239,7 +239,7 @@ describe('support request records', () => {
     const view = createView()
     await query(view)
     await showErrors(view)
-    const select = view.getComponent(Select)
+    const select = view.getComponent(PCombobox)
     expect(select.props('options')).toContainEqual({ label: model, value: model })
     const pending = deferred<ReturnType<typeof result>>()
     lookup.mockReturnValueOnce(pending.promise)
@@ -252,7 +252,7 @@ describe('support request records', () => {
     filtered.errors.items = filtered.errors.items.slice(0, 10).map(row => ({ ...row, model }))
     pending.resolve(filtered)
     await flushPromises()
-    expect(view.get('[data-test="support-tab-errors"]').attributes('aria-selected')).toBe('true')
+    expect(view.get('[role="tab"][data-value="errors"]').attributes('aria-selected')).toBe('true')
     expect(view.findAll('[data-test="support-error-row"]')).toHaveLength(10)
     expect(view.get('[data-test="support-errors"] h3').text()).toBe(model)
     expect(view.get('[data-test="support-usage"]').text()).toContain('userSupport.noUsage')
@@ -268,12 +268,12 @@ describe('support request records', () => {
     lookup.mockResolvedValue({ ...result(), models: [model] })
     const view = createView()
     await query(view, 'customer@example.com')
-    view.getComponent(Select).vm.$emit('update:modelValue', model)
+    view.getComponent(PCombobox).vm.$emit('update:modelValue', model)
     await flushPromises()
     await view.get('form').trigger('submit')
     await flushPromises()
     expect(lookup).toHaveBeenLastCalledWith('7147', model)
-    expect(view.getComponent(Select).props('modelValue')).toBe(model)
+    expect(view.getComponent(PCombobox).props('modelValue')).toBe(model)
   })
   it('discards stale responses when another customer is queried during a model filter', async () => {
     lookup.mockResolvedValueOnce({ ...result(), models: ['first/model'] })
@@ -281,14 +281,14 @@ describe('support request records', () => {
     await query(view)
     const pending = deferred<ReturnType<typeof result>>()
     lookup.mockReturnValueOnce(pending.promise)
-    view.getComponent(Select).vm.$emit('update:modelValue', 'first/model')
+    view.getComponent(PCombobox).vm.$emit('update:modelValue', 'first/model')
     const next = { ...result(), user: { id: 81, email: 'second@example.com', balance: 2 }, models: ['second/model'] }
     lookup.mockResolvedValueOnce(next)
     await query(view, '81')
     pending.resolve(result())
     await flushPromises()
-    expect(view.getComponent(Select).props('modelValue')).toBe('')
-    expect(view.getComponent(Select).props('options')).not.toContainEqual({ label: 'first/model', value: 'first/model' })
+    expect(view.getComponent(PCombobox).props('modelValue')).toBe('')
+    expect(view.getComponent(PCombobox).props('options')).not.toContainEqual({ label: 'first/model', value: 'first/model' })
     expect(view.text()).toContain('second@example.com')
     expect(view.text()).not.toContain('customer@example.com')
   })
@@ -296,7 +296,7 @@ describe('support request records', () => {
     lookup.mockResolvedValueOnce({ ...result(), models: ['a/model'] }).mockRejectedValueOnce({ status: 503 })
     const view = createView()
     await query(view)
-    view.getComponent(Select).vm.$emit('update:modelValue', 'a/model')
+    view.getComponent(PCombobox).vm.$emit('update:modelValue', 'a/model')
     await flushPromises()
     expect(view.find('[data-test="support-usage-row"]').exists()).toBe(false)
     expect(view.get('[data-test="support-grant"]').exists()).toBe(true)
@@ -305,7 +305,7 @@ describe('support request records', () => {
     expect(grant).not.toHaveBeenCalled()
   })
   it('defaults to usage, preserves all fields and supports keyboard tabs', async () => {
-    const view = createView(); await query(view); const usageTab = view.get('[data-test="support-tab-usage"]'); const errorsTab = view.get('[data-test="support-tab-errors"]')
+    const view = createView(); await query(view); const usageTab = view.get('[role="tab"][data-value="usage"]'); const errorsTab = view.get('[role="tab"][data-value="errors"]')
     expect(usageTab.attributes('aria-selected')).toBe('true'); expect(errorsTab.attributes('tabindex')).toBe('-1'); const row = view.findAll('[data-test="support-usage-row"]')[0]
     for (const tab of [usageTab, errorsTab]) expect(view.find(`#${tab.attributes('aria-controls')}`).exists()).toBe(true)
     expect(row.get('h3').text()).toBe('gemini-4-argon'); expect(row.text()).toContain('Gemini <VIP>'); expect(row.find('vip').exists()).toBe(false)

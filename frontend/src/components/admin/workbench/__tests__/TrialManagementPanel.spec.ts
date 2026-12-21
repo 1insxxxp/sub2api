@@ -19,8 +19,8 @@ const application = () => ({ id: 9, user_id: 5, email: '123456@qq.com', status: 
 const views: VueWrapper[] = []
 function render(locale: 'zh' | 'en' = 'zh') {
   const view = mount(TrialManagementPanel, { attachTo: document.body, global: { plugins: [createI18n({ legacy: false, locale, messages: {
-    zh: { onsiteSupport, admin: { checkinRisk }, common: { cancel: '取消', confirm: '确认', filter: '筛选' } },
-    en: { onsiteSupport: onsiteSupportEn, admin: { checkinRisk: checkinRiskEn }, common: { cancel: 'Cancel', confirm: 'Confirm', filter: 'Filter' } },
+    zh: { onsiteSupport, admin: { checkinRisk }, common: { cancel: '取消', confirm: '确认', filter: '筛选', clear: '清除' } },
+    en: { onsiteSupport: onsiteSupportEn, admin: { checkinRisk: checkinRiskEn }, common: { cancel: 'Cancel', confirm: 'Confirm', filter: 'Filter', clear: 'Clear' } },
   } })], stubs: { Icon: true, Pagination: true, transition: true } } })
   views.push(view)
   return view
@@ -28,6 +28,8 @@ function render(locale: 'zh' | 'en' = 'zh') {
 async function detail(view: VueWrapper) { await flushPromises(); await view.get('[data-test="trial-detail-9"]').trigger('click'); await flushPromises() }
 beforeEach(() => {
   vi.resetAllMocks(); reactive(actor).user = { id: 1, role: 'sub_admin' }
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false }
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
   listTrials.mockResolvedValue({ items: [application()], total: 1, pending_count: 3, page: 1, page_size: 20 })
   getTrial.mockResolvedValue(application())
@@ -50,7 +52,7 @@ describe('trial review panel', () => {
     }
     await flushPromises()
     await click('自动审批设置')
-    document.querySelector<HTMLInputElement>('input[aria-label="浏览器身份缺失 · 自动同意"]')!.click()
+    await view.get('[role="radiogroup"][aria-label="浏览器身份缺失"] input[value="approve"]').setValue()
     await flushPromises()
     await click('保存')
     expect(saveTrialPolicy).toHaveBeenCalledWith({ browser_missing: 'approve' }, expect.anything())
@@ -61,6 +63,37 @@ describe('trial review panel', () => {
     await click('确认应用到待审核申请')
     expect(applyTrialPolicy).toHaveBeenCalledWith('preview', expect.anything())
     expect(view.emitted('pending-count')).toBeDefined()
+  })
+  it('locks manual rules and invalidates a preview after changing a cause', async () => {
+    reactive(actor).user.role = 'admin'
+    const locked = ['browser', 'registration_ip_24h', 'registration_burst', 'usage_ip_association'] as const
+    getTrialPolicy.mockResolvedValue({ causes: [...locked, 'browser_missing'], rules: {} })
+    previewTrialPolicy.mockResolvedValue({ approve: 1, reject: 0, amount: 15, manual: 1, token: 'old' })
+    const view = render(); await flushPromises()
+    await view.get('[data-test="trial-policy"]').trigger('click'); await flushPromises()
+    for (const cause of locked) {
+      const group = view.get(`[role="radiogroup"][aria-label="${onsiteSupport.risk[cause]}"]`)
+      expect(group.findAll('input:disabled')).toHaveLength(2)
+      expect(group.get('input:checked').attributes('value')).toBe('manual')
+    }
+    await view.get('[data-test="trial-preview"]').trigger('click'); await flushPromises()
+    expect(view.find('[data-test="trial-apply"]').exists()).toBe(true)
+    await view.get('[role="radiogroup"][aria-label="浏览器身份缺失"] input[value="reject"]').setValue()
+    expect(view.find('[data-test="trial-apply"]').exists()).toBe(false)
+    expect(view.find('[data-test="trial-preview"]').exists()).toBe(false)
+    expect(applyTrialPolicy).not.toHaveBeenCalled()
+  })
+  it('keeps a single modal through confirmation and Escape, without submitting', async () => {
+    const view = render(); await detail(view)
+    expect(view.find('[data-test="trial-policy"]').exists()).toBe(false)
+    await view.get('[data-test="trial-reject"]').trigger('click')
+    expect(view.findAll('dialog[open]')).toHaveLength(1)
+    expect(view.get('dialog[open]').text()).toContain(application().email)
+    await view.get('dialog[open]').trigger('cancel')
+    expect(view.get('dialog[open]').text()).toContain('相同浏览器')
+    await view.get('dialog[open]').trigger('cancel')
+    expect(view.find('dialog[open]').exists()).toBe(false)
+    expect(reviewTrial).not.toHaveBeenCalled()
   })
   it('uses the saved rules and propagates the original check-in evidence', async () => {
     getTrial.mockResolvedValueOnce({
@@ -196,7 +229,7 @@ describe('trial review panel', () => {
     vi.setSystemTime(new Date('2026-12-08T18:30:00Z'))
     const view = render()
     await flushPromises()
-    await view.get('[data-test="trial-recipients"]').trigger('click')
+    await view.get('input[value="receipts"]').setValue()
     expect(listTrials).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'granted', receipts: true, from: '2026-12-09', to: '2026-12-09' }), expect.anything())
     expect(view.find('[data-test="trial-from"]').exists()).toBe(true)
     expect(view.find('[data-test="trial-to"]').exists()).toBe(true)
@@ -206,7 +239,7 @@ describe('trial review panel', () => {
     vi.setSystemTime(new Date('2026-12-08T18:30:00Z'))
     const view = render()
     await flushPromises()
-    await view.get('[data-test="trial-recipients"]').trigger('click')
+    await view.get('input[value="receipts"]').setValue()
     await view.get('[data-test="trial-search"]').setValue('123456@qq.com')
     await vi.advanceTimersByTimeAsync(300)
     expect(listTrials).toHaveBeenLastCalledWith(expect.objectContaining({ receipts: true, q: '123456@qq.com', from: undefined, to: undefined }), expect.anything())
@@ -227,7 +260,7 @@ describe('trial review panel', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const view = render(); await flushPromises()
     await vi.advanceTimersByTimeAsync(60000); expect(listTrials).toHaveBeenCalledTimes(1)
-    await view.get('[data-test="trial-recipients"]').trigger('click'); await flushPromises()
+    await view.get('input[value="receipts"]').setValue(); await flushPromises()
     await vi.advanceTimersByTimeAsync(60000); expect(listTrials).toHaveBeenCalledTimes(2)
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }); document.dispatchEvent(new Event('visibilitychange'))
     await vi.advanceTimersByTimeAsync(60000); expect(listTrials).toHaveBeenCalledTimes(2)
@@ -243,7 +276,8 @@ describe('trial review panel', () => {
     const view = render()
     await view.get('[data-test="trial-search"]').setValue('123456@qq.com')
     await vi.advanceTimersByTimeAsync(300)
-    await view.get('[data-test="trial-status-filter"]').setValue('all')
+    await view.get('[data-test="trial-status-filter"]').trigger('click')
+    await view.get('[role="listbox"] [role="option"]:last-child').trigger('click')
     await view.get('[data-test="trial-from"]').setValue('2026-12-01')
     await view.get('[data-test="trial-to"]').setValue('2026-12-02')
     await flushPromises()
@@ -276,7 +310,7 @@ describe('trial review panel', () => {
     getTrial.mockRejectedValueOnce({ status: 403, message: 'private evidence' })
     const retry = Array.from(document.querySelectorAll('button')).find(button => button.textContent === '重试')
     expect(retry).toBeUndefined()
-    document.querySelector<HTMLButtonElement>('[aria-label="Close modal"]')!.click(); await flushPromises()
+    await view.get('dialog[open] [aria-label="关闭"]').trigger('click'); await flushPromises()
     await view.get('[data-test="trial-detail-9"]').trigger('click'); await flushPromises()
     expect(view.emitted('access-denied')).toHaveLength(1)
     expect(document.body.textContent).not.toContain('654321@qq.com')

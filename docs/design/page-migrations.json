@@ -1918,12 +1918,41 @@
           "path": "frontend/src/components/admin/workbench/ModelProbePanel.vue",
           "publicComponents": ["PButton", "PCombobox", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PProgress", "PRecordCard", "PSkeleton", "PStatusBadge"],
           "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/workbench/UserSupportPanel.vue",
+          "publicComponents": ["PButton", "PCombobox", "PEmptyState", "PFormField", "PIcon", "PInlineAlert", "PInput", "PRecordCard", "PSkeleton", "PStat", "PStatusBadge", "PTabs"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/workbench/TrialManagementPanel.vue",
+          "publicComponents": ["PButton", "PDialog", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput", "PListToolbar", "PRecordCard", "PSearchInput", "PSegmentedControl", "PSelect", "PStatusBadge", "PTable", "PTextarea"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/workbench/TrialPolicyDialog.vue",
+          "publicComponents": ["PButton", "PDialog", "PInlineAlert", "PSegmentedControl"],
+          "styleGuard": true
         }
       ],
-      "regions": ["权限页签、待审核计数和转赠草稿", "邀请排行榜、QQ群监控配置、分组模型探测"],
-      "compatibility": ["保留转赠面板及其历史记录，权限变化销毁不可访问的页签", "保留群内登记、轮询与配置版本冲突保护；探测沿用原并发、取消和重试规则"],
-      "remaining": ["收益管理、用户支持、试吃管理及其详情和设置弹窗", "移动真机、辅助阅读、跨浏览器与实际业务联调"],
-      "evidence": ["frontend/passion-preview/check_workbench.py", "frontend/src/views/admin/__tests__/AdminWorkbenchView.userSupport.spec.ts", "frontend/src/components/admin/workbench/__tests__/AdminAffiliateLeaderboardPanel.spec.ts", "frontend/src/components/admin/workbench/__tests__/QQModelMonitorPanel.spec.ts", "frontend/src/components/admin/workbench/__tests__/ModelProbePanel.spec.ts"]
+      "regions": ["权限页签、待审核计数和转赠草稿", "邀请排行榜、QQ群监控配置、分组模型探测", "支持查号、用量与报错、试吃审核和领取、申请详情与自动审批设置"],
+      "compatibility": [
+        "保留转赠面板及其历史记录，权限变化销毁不可访问的页签",
+        "保留群内登记、轮询与配置版本冲突保护；探测沿用原并发、取消和重试规则",
+        "账号允许精确输入；模型仅从可选项中筛选。缓存读写及缺失值分开，保留报错原文与本地中文说明",
+        "领取默认上海时区当天，沿用原生日期、RiskEvidenceDetails 和 Pagination 的 Passion 模式；保存规则与预览后批量应用分开"
+      ],
+      "remaining": ["收益管理、趋势、分组统计和单日详情", "移动真机、辅助阅读、跨浏览器与实际业务联调"],
+      "evidence": [
+        "frontend/passion-preview/check_workbench.py",
+        "frontend/src/views/admin/__tests__/AdminWorkbenchView.userSupport.spec.ts",
+        "frontend/src/components/admin/workbench/__tests__/AdminAffiliateLeaderboardPanel.spec.ts",
+        "frontend/src/components/admin/workbench/__tests__/QQModelMonitorPanel.spec.ts",
+        "frontend/src/components/admin/workbench/__tests__/ModelProbePanel.spec.ts",
+        "frontend/src/components/admin/workbench/__tests__/UserSupportPanel.spec.ts",
+        "frontend/src/components/admin/workbench/__tests__/UserSupportPanel.mobile.spec.ts",
+        "frontend/src/components/admin/workbench/__tests__/TrialManagementPanel.spec.ts"
+      ]
     }
   ]
 }

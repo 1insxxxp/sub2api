@@ -15,7 +15,7 @@ export default {
   recentUsage: '最近 10 条使用记录',
   recentErrors: '最近 10 条报错记录',
   recentModels: '近 7 天调用模型', modelsUnavailable: '模型列表暂时无法读取。',
-  allModels: '全部模型', searchModels: '搜索调用模型',
+  allModels: '全部模型', searchModels: '搜索调用模型', noMatchingModels: '没有匹配的模型',
   loadingRecords: '正在读取记录…', recordLoadFailed: '记录读取失败。', retryRecords: '重试',
   newestFirst: '按时间从新到旧',
   recordsUnavailable: '记录暂时无法读取，请重新查询。',
