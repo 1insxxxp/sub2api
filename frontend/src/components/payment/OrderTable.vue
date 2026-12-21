@@ -1,9 +1,13 @@
 <template>
-  <DataTable :columns="columns" :data="orders" :loading="loading" :desktop-breakpoint="passion ? 1280 : undefined">
+  <DataTable :passion="passion" :columns="columns" :data="orders" :loading="loading" :desktop-breakpoint="passion ? 1280 : undefined">
     <template v-if="passion" #mobile-row="{ row }">
       <PRecordCard class="order-card">
         <template #identity>
           <span>#{{ row.id }}</span>
+          <span v-if="showUser" class="order-user">
+            {{ row.user_email || row.user_name || '#' + row.user_id }}
+            <small v-if="row.user_notes">({{ row.user_notes }})</small>
+          </span>
           <time :datetime="row.created_at">{{ formatDate(row.created_at) }}</time>
         </template>
         <template #status><OrderStatusBadge :status="row.status" passion /></template>
@@ -30,11 +34,11 @@
       <span class="font-mono text-sm">#{{ value }}</span>
     </template>
     <template #cell-out_trade_no="{ value }">
-      <span :class="passion ? 'order-number' : 'text-sm text-gray-900 dark:text-white'">{{ value }}</span>
+      <span :class="passion ? (showUser ? 'order-number order-reference' : 'order-number') : 'text-sm text-gray-900 dark:text-white'">{{ value }}</span>
     </template>
     <template v-if="showUser" #cell-user_email="{ value, row }">
-      <div class="text-sm">
-        <span class="text-gray-900 dark:text-white">{{ value || row.user_name || '#' + row.user_id }}</span>
+      <div :class="passion ? 'order-user' : 'text-sm'">
+        <span>{{ value || row.user_name || '#' + row.user_id }}</span>
         <span v-if="row.user_notes" class="ml-1 text-xs text-gray-400">({{ row.user_notes }})</span>
       </div>
     </template>
@@ -116,6 +120,9 @@ const columns = computed((): Column[] => {
 </script>
 
 <style scoped>
+.order-reference { max-width: 11rem; }
+.order-user { display: block; max-width: 13rem; white-space: normal; overflow-wrap: anywhere; }
+.order-user small { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
 .order-card { background: var(--p-color-surface); overflow-wrap: anywhere; }
 .order-card time, .order-caption { display: block; font: var(--p-type-caption); color: var(--p-color-text-secondary); }
 .order-number { display: block; min-width: 0; overflow-wrap: anywhere; white-space: normal; font: var(--p-type-code); }

@@ -141,7 +141,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/orders/AdminOrdersView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-payment"
     },
     {
       "id": "main:/admin/orders/dashboard",
@@ -149,7 +150,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/orders/AdminPaymentDashboardView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-payment"
     },
     {
       "id": "main:/admin/orders/plans",
@@ -1553,6 +1555,93 @@
         "frontend/src/views/admin/__tests__/ProxiesView.filters.spec.ts",
         "frontend/src/features/channel-monitor-v2/__tests__/MonitorSettingsPanel.spec.ts",
         "frontend/passion-preview/check_operations.py"
+      ]
+    },
+    {
+      "id": "admin-payment",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/admin/orders/AdminOrdersView.vue",
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PEmptyState",
+            "PErrorState",
+            "PIcon",
+            "PIconButton",
+            "PListToolbar",
+            "PSearchInput",
+            "PSelect"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/orders/AdminPaymentDashboardView.vue",
+          "publicComponents": [
+            "PErrorState",
+            "PIconButton",
+            "PSegmentedControl",
+            "PSkeleton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/payment/OrderStatsCards.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PStat"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/payment/DailyRevenueChart.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PChartFrame",
+            "PEmptyState",
+            "PSpinner",
+            "PTable"
+          ]
+        },
+        {
+          "path": "frontend/src/components/payment/OrderTable.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PRecordCard"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/payment/AdminRefundDialog.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PCheckbox",
+            "PInlineAlert",
+            "PTextarea"
+          ]
+        },
+        {
+          "path": "frontend/src/components/support/FloatingSupport.vue",
+          "styleGuard": false,
+          "publicComponents": []
+        }
+      ],
+      "regions": [
+        "订单检索、状态和类型筛选、手机记录、订单详情与退款确认",
+        "支付总览、分币种统计、收入和订单数双轴图、每日明细、支付方式与消费排行"
+      ],
+      "compatibility": [
+        "不修改实付币种、美元余额与赠金、手续费、余额扣减和强制退款流程",
+        "详情和筛选忽略已过时的异步结果，客服入口暂时靠边"
+      ],
+      "remaining": [
+        "真机与读屏复核",
+        "真实支付和退款写入未执行"
+      ],
+      "evidence": [
+        "frontend/src/components/admin/payment/__tests__/orderCurrencyDisplay.spec.ts",
+        "frontend/src/components/admin/payment/__tests__/AdminRefundDialog.balance.spec.ts",
+        "frontend/src/views/admin/__tests__/AdminPaymentSurfaces.spec.ts",
+        "frontend/passion-preview/check_admin_payment.py",
+        "frontend/passion-preview/check_orders.py"
       ]
     }
   ]

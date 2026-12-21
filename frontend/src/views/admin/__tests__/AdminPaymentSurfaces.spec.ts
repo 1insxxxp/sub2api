@@ -10,11 +10,18 @@ const paymentSurfaceFiles = [
   '../SubscriptionsView.vue',
   '../orders/PlanEditDialog.vue',
   '../orders/AdminOrdersView.vue',
-  '../orders/AdminPaymentDashboardView.vue',
   '../affiliates/AdminAffiliateRecordsTable.vue',
 ] as const
 
 describe('admin payment and subscription surfaces', () => {
+  it('uses shared date, refresh, error and loading controls in the payment overview', () => {
+    const source = readFileSync(resolve(currentDir, '../orders/AdminPaymentDashboardView.vue'), 'utf8')
+    for (const tag of ['PSegmentedControl', 'PIconButton', 'PErrorState', 'PSkeleton']) {
+      expect(source).toContain('<' + tag)
+    }
+    expect(source).not.toContain('admin-choice-card')
+  })
+
   it.each(paymentSurfaceFiles)('%s keeps dense payment forms on shared admin surfaces', (relativeFile) => {
     const source = readFileSync(resolve(currentDir, relativeFile), 'utf8')
 
