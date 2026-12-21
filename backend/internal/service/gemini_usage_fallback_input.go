@@ -148,7 +148,7 @@ func (s *GatewayService) CountGeminiInputFallback(ctx context.Context, input *Re
 	fallback.Input.CountRequest = nil // Release on success, failure, and every skip.
 	account := input.Account
 	if prepared == nil || account == nil || account.Platform != PlatformGemini || account.Type != AccountTypeAPIKey ||
-		account.ID != prepared.AccountID || fallback.UsageFields&1 != 0 {
+		account.ID != prepared.AccountID || input.Result.InputTokensSource == UsageTokenSourceUpstream {
 		return 0, false, nil
 	}
 	apiKey := account.GetCredential("api_key")

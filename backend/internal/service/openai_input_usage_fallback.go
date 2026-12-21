@@ -39,6 +39,27 @@ func ApplyMissingOpenAIResponsesInputEstimate(result *OpenAIForwardResult, body 
 	result.InputTokensSource = UsageTokenSourceEstimated
 }
 
+// applyMissingOpenAIInputEstimateFromProtection uses the immutable estimate
+// captured from the customer's original request when an OpenAI-compatible
+// protocol reports no input/cache usage despite generated output. The capture
+// is marked pending whenever the request contains context we cannot count.
+func applyMissingOpenAIInputEstimateFromProtection(result *OpenAIForwardResult, protection *InputTokenProtection) {
+	if result == nil || len(result.ContinuationResults) > 0 || result.ImageEndpoint || result.ImageCount > 0 ||
+		result.Usage.ImageOutputTokens > 0 || protection == nil || protection.Pending || protection.Limit <= 0 ||
+		!openAIInputUsageMissing(result.Usage) || !openAIResultHasGenerationEvidence(result) {
+		return
+	}
+	result.Usage.InputTokens = protection.Limit
+	result.InputTokensSource = UsageTokenSourceEstimated
+}
+
+func openAIInputUsageMissing(usage OpenAIUsage) bool {
+	return usage.InputTokens == 0 && usage.ImageInputTokens == 0 && usage.ImageCacheReadTokens == 0 &&
+		usage.CacheReadInputTokens == 0 && usage.CacheCreationInputTokens == 0 &&
+		usage.CacheCreation5mTokens == 0 && usage.CacheCreation1hTokens == 0 &&
+		usage.CacheCreation30mInputTokens == 0 && usage.CacheCreation12hInputTokens == 0
+}
+
 func openAIResponsesBridgeEndpoint(endpoint string) bool {
 	endpoint = strings.TrimRight(strings.TrimSpace(endpoint), "/")
 	return endpoint == "/v1/responses" || strings.HasSuffix(endpoint, "/v1/responses")
@@ -49,6 +70,9 @@ func openAIResultHasGenerationEvidence(result *OpenAIForwardResult) bool {
 		return false
 	}
 	if result.Usage.OutputTokens > 0 || (result.DeliveredOutputTokens != nil && *result.DeliveredOutputTokens > 0) {
+		return true
+	}
+	if result.OpenAIWSMode && (result.UpstreamTerminalEvent == "response.completed" || result.UpstreamTerminalEvent == "response.done") {
 		return true
 	}
 	return result.Outcome != nil && result.Outcome.HasEffectiveOutput()

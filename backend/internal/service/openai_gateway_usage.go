@@ -291,6 +291,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	settlementInput := *input
 	settlementInput.Account = billingAccount
 	s.FinalizeOpenAIChatUsage(ctx, &settlementInput)
+	applyMissingOpenAIInputEstimateFromProtection(result, result.InputTokenProtection)
 	if err := validateOpenAIChatUsageAggregate(result); err != nil {
 		logger.L().Warn("billing.openai_chat_usage_out_of_range", zap.String("request_id", result.RequestID))
 		return err

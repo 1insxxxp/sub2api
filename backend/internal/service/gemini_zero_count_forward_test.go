@@ -16,7 +16,7 @@ func TestGeminiZeroCountForwardUsesLocalInputAtSettlement(t *testing.T) {
 	testGeminiZeroCountForwardSettlement(t, false)
 }
 
-func TestGeminiZeroCountForwardPreservesExplicitGenerationZero(t *testing.T) {
+func TestGeminiZeroCountForwardEstimatesExplicitZeroWhenSemanticInputExists(t *testing.T) {
 	testGeminiZeroCountForwardSettlement(t, true)
 }
 
@@ -59,7 +59,7 @@ func testGeminiZeroCountForwardSettlement(t *testing.T, reportedZero bool) {
 
 				wantInput, wantSource, wantCountCalls := localInput, UsageTokenSourceEstimated, 1
 				if reportedZero {
-					wantInput, wantSource, wantCountCalls = 0, UsageTokenSourceUpstream, 0
+					wantCountCalls = 0
 					require.True(t, result.MeasuredUsageComplete)
 					require.Equal(t, UsageTokenSourceUpstream, result.InputTokensSource)
 				} else {
@@ -81,7 +81,7 @@ func testGeminiZeroCountForwardSettlement(t *testing.T, reportedZero bool) {
 				require.Equal(t, wantSource, result.InputTokensSource)
 				require.Equal(t, 71, result.Usage.OutputTokens, "input recovery cannot rewrite measured output")
 				require.Equal(t, UsageTokenSourceUpstream, result.OutputTokensSource)
-				require.Equal(t, reportedZero, result.MeasuredUsageComplete, "local fallback must not become measured usage")
+				require.False(t, result.MeasuredUsageComplete, "local fallback must not become measured usage")
 				require.True(t, result.GeminiUsageFinalized)
 				require.False(t, NeedsUsageMeasurementReview(result))
 				require.Nil(t, result.GeminiUsageFallback.Input.CountRequest)
@@ -114,7 +114,7 @@ func testGeminiZeroCountForwardSettlement(t *testing.T, reportedZero bool) {
 					}
 				}
 				require.Equal(t, 1, inferenceCalls, "settlement cannot repeat inference")
-				require.Equal(t, wantCountCalls, countCalls, "reported generation zero must not trigger a count request")
+				require.Equal(t, wantCountCalls, countCalls)
 			})
 		}
 	}

@@ -79,6 +79,23 @@ func TestGeminiFallbackSettlementNeverReplacesCompleteProviderUsage(t *testing.T
 	require.Empty(t, upstream.requests)
 }
 
+func TestGeminiFallbackSettlementPreservesExplicitZeroWithoutSemanticInput(t *testing.T) {
+	billing, _, _ := newGeminiInputUsageRegressionBilling()
+	result := &ForwardResult{
+		Model: geminiInputUsageRegressionModel, RequireMeasuredUsage: true, MeasuredUsageComplete: true,
+		InputTokensSource: UsageTokenSourceUpstream, OutputTokensSource: UsageTokenSourceUpstream,
+		Usage: ClaudeUsage{InputTokens: 0, OutputTokens: 7},
+		GeminiUsageFallback: &GeminiUsageFallback{
+			Input: &GeminiInputUsageFallback{Known: true}, UpstreamAccepted: true,
+		},
+	}
+	billing.FinalizeGeminiUsageFallback(context.Background(), &RecordUsageInput{Result: result})
+
+	require.Zero(t, result.Usage.InputTokens)
+	require.Equal(t, UsageTokenSourceUpstream, result.InputTokensSource)
+	require.True(t, result.MeasuredUsageComplete)
+}
+
 func TestGeminiFallbackSettlementExplicitCacheLocalEstimateIsAlreadyUncached(t *testing.T) {
 	billing, _, _ := newGeminiInputUsageRegressionBilling()
 	result := &ForwardResult{RequireMeasuredUsage: true, Model: geminiInputUsageRegressionModel,

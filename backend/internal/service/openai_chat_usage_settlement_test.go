@@ -32,7 +32,7 @@ func TestOpenAIChatSettlementFillsOnlyMissingFields(t *testing.T) {
 	}{
 		{"missing all", false, false, true, 0, 0, 21916, 4055},
 		{"prompt only", true, false, true, 17005, 0, 17005, 4055},
-		{"explicit zero prompt", true, false, true, 0, 0, 0, 4055},
+		{"explicit zero prompt with semantic input", true, false, true, 0, 0, 21916, 4055},
 		{"completion only", false, true, true, 0, 679, 21916, 679},
 		{"explicit zero completion", false, true, true, 0, 0, 21916, 0},
 		{"complete usage", true, true, true, 17, 9, 17, 9},
@@ -43,7 +43,7 @@ func TestOpenAIChatSettlementFillsOnlyMissingFields(t *testing.T) {
 			round := &OpenAIChatUsageRound{AccountID: 301, UpstreamModel: "gpt-5.1", UpstreamAccepted: tc.accepted,
 				Usage:         OpenAIUsage{InputTokens: tc.input, OutputTokens: tc.output},
 				InputReported: tc.inputReported, OutputReported: tc.outputReported,
-				InputFallback: &GeminiInputUsageFallback{Tokens: 21916, Known: true}, ReceivedOutputTokens: 4055}
+				InputFallback: &GeminiInputUsageFallback{Tokens: 21916, Known: true, HasSemanticInput: true}, ReceivedOutputTokens: 4055}
 			input := openAIChatSettlementFixture(round)
 			oldDelivered := 1
 			input.Result.DeliveredOutputTokens = &oldDelivered
@@ -54,13 +54,32 @@ func TestOpenAIChatSettlementFillsOnlyMissingFields(t *testing.T) {
 			require.Equal(t, tc.wantOutput, input.Result.Usage.OutputTokens)
 			require.Equal(t, tc.wantOutput, recordedOpenAIOutputTokens(input.Result), "disconnect may not replace finalized usage with delivered estimate")
 			if tc.inputReported {
-				require.Equal(t, UsageTokenSourceUpstream, round.InputTokensSource)
+				wantSource := UsageTokenSourceUpstream
+				if tc.input == 0 && tc.accepted && tc.wantInput > 0 {
+					wantSource = UsageTokenSourceEstimated
+				}
+				require.Equal(t, wantSource, round.InputTokensSource)
 			}
 			if tc.outputReported {
 				require.Equal(t, UsageTokenSourceUpstream, round.OutputTokensSource)
 			}
 		})
 	}
+}
+
+func TestOpenAIChatSettlementPreservesExplicitZeroWithoutSemanticInput(t *testing.T) {
+	round := &OpenAIChatUsageRound{
+		UpstreamAccepted: true,
+		InputReported:    true,
+		OutputReported:   true,
+		Usage:            OpenAIUsage{InputTokens: 0, OutputTokens: 7},
+		InputFallback:    &GeminiInputUsageFallback{Tokens: 0, Known: true},
+	}
+	input := openAIChatSettlementFixture(round)
+	(&OpenAIGatewayService{}).FinalizeOpenAIChatUsage(context.Background(), input)
+
+	require.Zero(t, input.Result.Usage.InputTokens)
+	require.Equal(t, UsageTokenSourceUpstream, input.Result.InputTokensSource)
 }
 
 func TestOpenAIChatSettlementExactLedgerPreservesReportedZeroAndCache(t *testing.T) {
@@ -81,6 +100,24 @@ func TestOpenAIChatSettlementExactLedgerPreservesReportedZeroAndCache(t *testing
 	require.Equal(t, "https://ledger.example.com/api/log/token", upstream.lastReq.URL.String())
 	require.True(t, HTTPUpstreamRedirectsDisabled(upstream.lastReq.Context()))
 	require.Equal(t, http.MethodGet, upstream.lastReq.Method)
+}
+
+func TestOpenAIChatSettlementUsesExactLedgerForSuspiciousReportedZero(t *testing.T) {
+	round := &OpenAIChatUsageRound{
+		AccountID: 301, UpstreamModel: "gpt-5.1", UpstreamRequestID: "exact-zero-round", UpstreamAccepted: true,
+		InputReported: true, OutputReported: true, Usage: OpenAIUsage{InputTokens: 0, OutputTokens: 7},
+		InputFallback: &GeminiInputUsageFallback{Tokens: 90000, Known: true, HasSemanticInput: true},
+	}
+	input := openAIChatSettlementFixture(round)
+	round.IdentityHash = GeminiUsageLedgerIdentity(input.Account.GetCredential("base_url"), input.Account.GetCredential("api_key"))
+	upstream := &httpUpstreamRecorder{resp: geminiUsageRecoveryResponse(200, `{"success":true,"data":[{"type":2,"request_id":"exact-zero-round","model_name":"gpt-5.1","prompt_tokens":1000,"completion_tokens":7,"other":"{\"cache_tokens\":200,\"cache_input_includes_cache\":true}"}]}`)}
+	svc := &OpenAIGatewayService{cfg: &config.Config{}, httpUpstream: upstream}
+
+	svc.FinalizeOpenAIChatUsage(context.Background(), input)
+
+	require.Equal(t, 1000, input.Result.Usage.InputTokens)
+	require.Equal(t, UsageTokenSourceUpstream, input.Result.InputTokensSource)
+	require.Len(t, upstream.requests, 1)
 }
 
 func TestOpenAIChatSettlementEachRoundHasIndependentLedgerIdentity(t *testing.T) {

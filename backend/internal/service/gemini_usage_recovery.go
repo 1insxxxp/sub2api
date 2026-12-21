@@ -170,7 +170,7 @@ func (s *GatewayService) RecoverGeminiUsage(ctx context.Context, input *RecordUs
 		cacheReported := result.Usage.CacheReadInputTokens > 0 ||
 			(result.GeminiUsageFallback != nil && result.GeminiUsageFallback.UsageFields&8 != 0)
 		grossPrompt := result.Usage.InputTokens + result.Usage.CacheReadInputTokens
-		if result.InputTokensSource != UsageTokenSourceUpstream {
+		if result.InputTokensSource != UsageTokenSourceUpstream || geminiReportedZeroInputNeedsFallback(result) {
 			grossPrompt = usage.InputTokens + usage.CacheReadInputTokens
 		}
 		if !cacheReported && usage.CacheReadInputTokens <= grossPrompt {

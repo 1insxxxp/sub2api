@@ -458,6 +458,7 @@ func prepareOpenAIChatInputUsageFallback(req *http.Request, accountID int64, mod
 	}
 	fallback.Tokens = max(counter.tokens, 0)
 	fallback.Known = true
+	fallback.HasSemanticInput = counter.runes > 0
 	// A Chat path alone does not prove support for a native countTokens endpoint.
 	// Keep CountRequest nil rather than guessing a second provider protocol.
 	if counter.textOnly && len(body["cachedContent"]) == 0 && len(body["cached_content"]) == 0 && accountID > 0 {
