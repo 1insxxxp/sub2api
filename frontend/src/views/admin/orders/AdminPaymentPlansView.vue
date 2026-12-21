@@ -1,16 +1,14 @@
 <template>
   <AppLayout>
-    <div class="space-y-4">
+    <div class="admin-operations space-y-4">
       <!-- Actions -->
       <div class="flex items-center justify-end gap-2">
-        <button @click="loadPlans" :disabled="plansLoading" class="btn btn-secondary" :title="t('common.refresh')">
-          <Icon name="refresh" size="md" :class="plansLoading ? 'animate-spin' : ''" />
-        </button>
-        <button @click="openPlanEdit(null)" class="btn btn-primary">{{ t('payment.admin.createPlan') }}</button>
+        <PIconButton icon="refresh" :label="t('common.refresh')" :loading="plansLoading" @click="loadPlans" />
+        <PButton @click="openPlanEdit(null)" variant="primary">{{ t('payment.admin.createPlan') }}</PButton>
       </div>
 
       <!-- Plans Table -->
-      <DataTable :columns="planColumns" :mobile-layout="{ title: 'name', status: 'for_sale', summary: ['price', 'validity_days', 'group_id'] }" :data="plans" :loading="plansLoading">
+      <DataTable passion :desktop-breakpoint="1024" :columns="planColumns" :mobile-layout="{ title: 'name', status: 'for_sale', summary: ['price', 'validity_days', 'group_id'] }" :data="plans" :loading="plansLoading">
         <template #cell-name="{ value, row }">
           <span class="text-sm font-medium" :class="getPlanNameClass(row.group_id)">{{ value }}</span>
         </template>
@@ -75,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import { PButton, PIconButton } from '@/components/passion'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

@@ -1,5 +1,5 @@
 <template>
-  <div class="table-page-layout admin-workspace" :class="{ 'mobile-mode': isMobile }">
+  <div class="table-page-layout admin-workspace" :class="{ 'mobile-mode': isMobile, 'admin-operations operations-list': passion }">
     <div v-if="$slots.actions" class="layout-section-fixed admin-toolbar-surface">
       <slot name="actions" />
     </div>
@@ -9,7 +9,7 @@
     </div>
 
     <div class="layout-section-scrollable">
-      <div class="card table-scroll-container admin-table-stage">
+      <div class="table-scroll-container admin-table-stage" :class="{ card: !passion }">
         <slot name="table" />
       </div>
     </div>
@@ -23,6 +23,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 
+defineProps<{ passion?: boolean }>()
 const isMobile = ref(false)
 
 const checkMobile = () => {

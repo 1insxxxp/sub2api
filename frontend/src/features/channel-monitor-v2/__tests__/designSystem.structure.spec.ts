@@ -1,6 +1,5 @@
 /**
- * Migrated user surfaces use Passion controls. Legacy admin settings retain
- * their existing contracts until their own migration batch.
+ * Both monitor surfaces use Passion controls and preserve monitor behavior.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -90,19 +89,20 @@ describe('channel-monitor-v2 design system structure', () => {
     expect(src).not.toContain('100000020')
   })
 
-  it('MonitorSettingsPanel uses page-header, card, btn-primary, tabs', () => {
+  it('uses shared controls and flat sections for monitor settings', () => {
     const src = read('features/channel-monitor-v2/MonitorSettingsPanel.vue')
-    expect(src).toContain('page-header')
-    expect(src).toContain('btn btn-primary')
-    expect(src).toContain('class="card')
-    expect(src).toContain('tab-active')
+    expect(src).toContain('<PButton')
+    expect(src).toContain('<PSwitch')
+    expect(src).toContain('<PSegmentedControl')
+    expect(src).toContain('monitor-settings-section')
+    expect(src).not.toContain('!rounded-3xl')
     expect(src).toMatch(/max-h-\[min\(40vh/)
   })
 
   it('admin ChannelMonitorView V2 tab chrome uses project tabs', () => {
     const src = read('views/admin/ChannelMonitorView.vue')
-    expect(src).toContain('page-header')
-    expect(src).toContain('page-title')
+    expect(src).toContain('admin-monitor-header')
+    expect(src).toContain('role="tablist"')
     expect(src).toContain('class="tabs')
     expect(src).toContain('tab-active')
     expect(src).toContain('MonitorSettingsPanel')

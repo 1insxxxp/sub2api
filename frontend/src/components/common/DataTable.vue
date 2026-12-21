@@ -19,7 +19,8 @@
     <template v-else-if="!data || data.length === 0">
       <div class="admin-table-empty admin-empty-state">
         <slot name="empty">
-          <div class="flex flex-col items-center">
+          <PEmptyState v-if="passion" :title="t('empty.noData')" illustration="empty" />
+          <div v-else class="flex flex-col items-center">
             <Icon
               name="inbox"
               size="xl"
@@ -276,7 +277,8 @@
           >
             <div class="admin-empty-state">
               <slot name="empty">
-                <div class="flex flex-col items-center">
+                <PEmptyState v-if="passion" :title="t('empty.noData')" illustration="empty" />
+                <div v-else class="flex flex-col items-center">
                   <Icon
                     name="inbox"
                     size="xl"
@@ -360,6 +362,7 @@ import { useVirtualizer, observeElementRect as observeElementRectDefault } from 
 import { useI18n } from 'vue-i18n'
 import type { Column } from './types'
 import Icon from '@/components/icons/Icon.vue'
+import { PEmptyState } from '@/components/passion'
 
 const { t } = useI18n()
 
@@ -517,6 +520,7 @@ onUnmounted(() => {
 })
 
 interface Props {
+  passion?: boolean
   columns: Column[]
   data: any[]
   loading?: boolean

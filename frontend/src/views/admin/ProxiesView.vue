@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <TablePageLayout>
+    <div class="admin-operations space-y-6">
+      <TablePageLayout passion>
       <template #filters>
         <div class="admin-toolbar">
           <!-- Left: Search + Filters -->
@@ -22,7 +22,7 @@
             </div>
 
             <div class="w-full sm:w-40">
-              <Select
+              <Select passion :aria-label="t('admin.proxies.allProtocols')"
                 v-model="filters.protocol"
                 :options="protocolOptions"
                 :placeholder="t('admin.proxies.allProtocols')"
@@ -30,7 +30,7 @@
               />
             </div>
             <div class="w-full sm:w-36">
-              <Select
+              <Select passion :aria-label="t('admin.proxies.allStatus')"
                 v-model="filters.status"
                 :options="statusOptions"
                 :placeholder="t('admin.proxies.allStatus')"
@@ -41,32 +41,23 @@
 
           <!-- Right: All action buttons -->
           <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
-            <button
-              @click="loadProxies"
-              :disabled="loading"
-              class="btn btn-secondary"
-              :title="t('common.refresh')"
-            >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-            </button>
-            <button
+            <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadProxies" />
+            <PButton
               @click="handleBatchTest"
               :disabled="batchTesting || loading"
-              class="btn btn-secondary"
               :title="t('admin.proxies.testConnection')"
             >
               <Icon name="play" size="md" class="mr-2" />
               {{ t('admin.proxies.testConnection') }}
-            </button>
-            <button
+            </PButton>
+            <PButton
               @click="handleBatchQualityCheck"
               :disabled="batchQualityChecking || loading"
-              class="btn btn-secondary"
               :title="t('admin.proxies.batchQualityCheck')"
             >
               <Icon name="shield" size="md" class="mr-2" :class="batchQualityChecking ? 'animate-pulse' : ''" />
               {{ t('admin.proxies.batchQualityCheck') }}
-            </button>
+            </PButton>
             <button
               @click="openBatchDelete"
               :disabled="selectedCount === 0"
@@ -76,23 +67,23 @@
               <Icon name="trash" size="md" class="mr-2" />
               {{ t('admin.proxies.batchDeleteAction') }}
             </button>
-            <button @click="showImportData = true" class="btn btn-secondary">
+            <PButton @click="showImportData = true">
               {{ t('admin.proxies.dataImport') }}
-            </button>
-            <button @click="showExportDataDialog = true" class="btn btn-secondary">
-              {{ selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}
-            </button>
-            <button @click="showCreateModal = true" class="btn btn-primary">
+            </PButton>
+            <PButton @click="showExportDataDialog = true">
+              {{ selectedCount> 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}
+            </PButton>
+            <PButton @click="showCreateModal = true" variant="primary">
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.proxies.createProxy') }}
-            </button>
+            </PButton>
           </div>
         </div>
       </template>
 
       <template #table>
         <div ref="proxyTableRef" class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <DataTable
+        <DataTable passion :desktop-breakpoint="1024"
           :columns="columns" :mobile-layout="{ title: 'name', status: 'status', selection: 'select', summary: ['address', 'latency', 'account_count', 'expiry'] }"
           :data="proxies"
           :loading="loading"
@@ -356,19 +347,20 @@
           </template>
 
           <template #empty>
-            <EmptyState
-              :title="t('admin.proxies.noProxiesYet')"
-              :description="t('admin.proxies.createFirstProxy')"
-              :action-text="t('admin.proxies.createProxy')"
-              @action="showCreateModal = true"
-            />
+            <PEmptyState illustration="empty" :title="t('admin.proxies.noProxiesYet')" :description="t('admin.proxies.createFirstProxy')">
+              <template #action>
+                <PButton variant="primary" @click="showCreateModal = true">
+                  <template #leading><PIcon name="plus" /></template>{{ t('admin.proxies.createProxy') }}
+                </PButton>
+              </template>
+            </PEmptyState>
           </template>
         </DataTable>
         </div>
       </template>
 
       <template #pagination>
-        <Pagination
+        <Pagination passion
           v-if="pagination.total > 0"
           :page="pagination.page"
           :total="pagination.total"
@@ -453,7 +445,7 @@
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.protocol') }}</label>
-          <Select v-model="createForm.protocol" :options="protocolSelectOptions" />
+          <Select passion v-model="createForm.protocol" :options="protocolSelectOptions" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
@@ -531,7 +523,7 @@
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
-          <Select v-model="createForm.fallback_mode" :options="[
+          <Select passion v-model="createForm.fallback_mode" :options="[
             { label: t('admin.proxies.fallbackNone'), value: 'none' },
             { label: t('admin.proxies.fallbackProxy'), value: 'proxy' },
             { label: t('admin.proxies.fallbackDirect'), value: 'direct' },
@@ -539,7 +531,7 @@
         </div>
         <div v-if="createForm.fallback_mode === 'proxy'">
           <label class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
-          <Select v-model="createForm.backup_proxy_id" :options="backupProxyOptions()" />
+          <Select passion v-model="createForm.backup_proxy_id" :options="backupProxyOptions()" />
         </div>
 
       </form>
@@ -605,15 +597,15 @@
 
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button @click="closeCreateModal" type="button" class="btn btn-secondary">
+          <PButton @click="closeCreateModal" type="button">
             {{ t('common.cancel') }}
-          </button>
-          <button
+          </PButton>
+          <PButton
             v-if="createMode === 'standard'"
             type="submit"
             form="create-proxy-form"
             :disabled="submitting"
-            class="btn btn-primary"
+            variant="primary"
           >
             <svg
               v-if="submitting"
@@ -636,13 +628,13 @@
               ></path>
             </svg>
             {{ submitting ? t('admin.proxies.creating') : t('common.create') }}
-          </button>
-          <button
+          </PButton>
+          <PButton
             v-else
             @click="handleBatchCreate"
             type="button"
             :disabled="submitting || batchParseResult.valid === 0"
-            class="btn btn-primary"
+            variant="primary"
           >
             <svg
               v-if="submitting"
@@ -669,7 +661,7 @@
                 ? t('admin.proxies.importing')
                 : t('admin.proxies.importProxies', { count: batchParseResult.valid })
             }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -693,7 +685,7 @@
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.protocol') }}</label>
-          <Select v-model="editForm.protocol" :options="protocolSelectOptions" />
+          <Select passion v-model="editForm.protocol" :options="protocolSelectOptions" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
@@ -737,7 +729,7 @@
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.status') }}</label>
-          <Select v-model="editForm.status" :options="editStatusOptions" />
+          <Select passion v-model="editForm.status" :options="editStatusOptions" />
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.expiresAt') }}</label>
@@ -764,7 +756,7 @@
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
-          <Select v-model="editForm.fallback_mode" :options="[
+          <Select passion v-model="editForm.fallback_mode" :options="[
             { label: t('admin.proxies.fallbackNone'), value: 'none' },
             { label: t('admin.proxies.fallbackProxy'), value: 'proxy' },
             { label: t('admin.proxies.fallbackDirect'), value: 'direct' },
@@ -772,22 +764,22 @@
         </div>
         <div v-if="editForm.fallback_mode === 'proxy'">
           <label class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
-          <Select v-model="editForm.backup_proxy_id" :options="backupProxyOptions(editingProxy?.id)" />
+          <Select passion v-model="editForm.backup_proxy_id" :options="backupProxyOptions(editingProxy?.id)" />
         </div>
 
       </form>
 
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button @click="closeEditModal" type="button" class="btn btn-secondary">
+          <PButton @click="closeEditModal" type="button">
             {{ t('common.cancel') }}
-          </button>
-          <button
+          </PButton>
+          <PButton
             v-if="editingProxy"
             type="submit"
             form="edit-proxy-form"
             :disabled="submitting"
-            class="btn btn-primary"
+            variant="primary"
           >
             <svg
               v-if="submitting"
@@ -810,7 +802,7 @@
               ></path>
             </svg>
             {{ submitting ? t('admin.proxies.updating') : t('common.update') }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -923,9 +915,9 @@
       </div>
       <template #footer>
         <div class="flex justify-end">
-          <button @click="closeQualityReportDialog" class="btn btn-secondary">
+          <PButton @click="closeQualityReportDialog">
             {{ t('common.close') }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -968,9 +960,9 @@
       </div>
       <template #footer>
         <div class="flex justify-end">
-          <button @click="closeAccountsModal" class="btn btn-secondary">
+          <PButton @click="closeAccountsModal">
             {{ t('common.close') }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -978,6 +970,7 @@
 </template>
 
 <script setup lang="ts">
+import { PButton, PEmptyState, PIcon, PIconButton } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -990,7 +983,6 @@ import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
 import ImportDataModal from '@/components/admin/proxy/ImportDataModal.vue'
 import Select from '@/components/common/Select.vue'
 import ProxyAdBanner from '@/components/common/ProxyAdBanner.vue'

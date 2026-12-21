@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <TablePageLayout passion>
       <!-- Filters -->
       <template #filters>
         <div class="card p-4 sm:p-6">
@@ -42,22 +42,22 @@
 
               <div class="w-full sm:w-auto sm:min-w-[140px]">
                 <label class="input-label">{{ t('admin.audit.filters.method') }}</label>
-                <Select v-model="filters.method" :options="methodOptions" @change="search" />
+                <Select passion v-model="filters.method" :options="methodOptions" @change="search" />
               </div>
 
               <div class="w-full sm:w-auto sm:min-w-[170px]">
                 <label class="input-label">{{ t('admin.audit.filters.authMethod') }}</label>
-                <Select v-model="filters.auth_method" :options="authMethodOptions" @change="search" />
+                <Select passion v-model="filters.auth_method" :options="authMethodOptions" @change="search" />
               </div>
 
               <div class="w-full sm:w-auto sm:min-w-[140px]">
                 <label class="input-label">{{ t('admin.audit.filters.result') }}</label>
-                <Select v-model="filters.success" :options="resultOptions" @change="search" />
+                <Select passion v-model="filters.success" :options="resultOptions" @change="search" />
               </div>
 
               <div class="w-full sm:w-auto sm:min-w-[170px]">
                 <label class="input-label">{{ t('admin.dashboard.timeRange') }}</label>
-                <Select
+                <Select passion
                   :model-value="timeRange"
                   :options="timeRangeOptions"
                   @update:model-value="handleTimeRangeChange"
@@ -67,12 +67,12 @@
 
             <!-- Right: actions -->
             <div class="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
-              <button type="button" class="btn btn-primary" :disabled="loading" @click="search">
+              <PButton type="button" variant="primary" :disabled="loading" @click="search">
                 {{ t('common.search') }}
-              </button>
-              <button type="button" class="btn btn-secondary" :disabled="loading" @click="resetFilters">
+              </PButton>
+              <PButton type="button"  :disabled="loading" @click="resetFilters">
                 {{ t('common.reset') }}
-              </button>
+              </PButton>
               <button type="button" class="btn btn-danger" @click="openClearDialog">
                 <Icon name="trash" size="sm" class="mr-1.5" />
                 {{ t('admin.audit.clearAll') }}
@@ -84,7 +84,7 @@
 
       <!-- Table -->
       <template #table>
-        <DataTable :columns="columns" :mobile-layout="{ title: 'actor', status: 'status_code', summary: ['action', 'created_at'] }" :data="logs" :loading="loading" row-key="id">
+        <DataTable passion :desktop-breakpoint="1024" :columns="columns" :mobile-layout="{ title: 'actor', status: 'status_code', summary: ['action', 'created_at'] }" :data="logs" :loading="loading" row-key="id">
           <template #cell-created_at="{ value }">
             <span class="whitespace-nowrap text-gray-600 dark:text-gray-300">{{ formatTime(value) }}</span>
           </template>
@@ -148,7 +148,7 @@
 
       <!-- Pagination -->
       <template #pagination>
-        <Pagination
+        <Pagination passion
           v-if="total > 0"
           :total="total"
           :page="page"
@@ -287,17 +287,17 @@
         </div>
       </div>
       <template #footer>
-        <button type="button" class="btn btn-secondary" @click="handleCustomTimeRangeCancel">
+        <PButton type="button"  @click="handleCustomTimeRangeCancel">
           {{ t('common.cancel') }}
-        </button>
-        <button
+        </PButton>
+        <PButton
           type="button"
-          class="btn btn-primary"
+          variant="primary"
           :disabled="!customStartTimeInput || !customEndTimeInput"
           @click="handleCustomTimeRangeConfirm"
         >
           {{ t('common.confirm') }}
-        </button>
+        </PButton>
       </template>
     </BaseDialog>
 
@@ -335,9 +335,9 @@
         />
       </div>
       <template #footer>
-        <button type="button" class="btn btn-secondary" :disabled="clearing" @click="cancelClearTotp">
+        <PButton type="button"  :disabled="clearing" @click="cancelClearTotp">
           {{ t('common.cancel') }}
-        </button>
+        </PButton>
         <button
           type="button"
           class="btn btn-danger"
@@ -352,6 +352,7 @@
 </template>
 
 <script setup lang="ts">
+import { PButton } from '@/components/passion'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI, type AuditLog } from '@/api/admin'

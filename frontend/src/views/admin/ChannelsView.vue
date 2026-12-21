@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
-    <div class="admin-workspace-page min-w-0">
-      <TablePageLayout>
+    <div class="admin-operations admin-workspace-page min-w-0">
+      <TablePageLayout passion>
       <template #filters>
         <div class="admin-toolbar">
           <!-- Left: Search + Filters -->
@@ -21,7 +21,7 @@
               />
             </div>
 
-            <Select
+            <Select passion :aria-label="t('admin.channels.allStatus', 'All Status')"
               v-model="filters.status"
               :options="statusFilterOptions"
               :placeholder="t('admin.channels.allStatus', 'All Status')"
@@ -32,24 +32,17 @@
 
           <!-- Right: Actions -->
           <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
-            <button
-              @click="loadChannels"
-              :disabled="loading"
-              class="btn btn-secondary"
-              :title="t('common.refresh', 'Refresh')"
-            >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-            </button>
-            <button @click="openCreateDialog" class="btn btn-primary">
+            <PIconButton icon="refresh" :label="t('common.refresh', 'Refresh')" :loading="loading" @click="loadChannels" />
+            <PButton @click="openCreateDialog" variant="primary">
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.channels.createChannel', 'Create Channel') }}
-            </button>
+            </PButton>
           </div>
         </div>
       </template>
 
       <template #table>
-        <DataTable
+        <DataTable passion :desktop-breakpoint="1024"
           :columns="columns"
           :data="channels"
           :loading="loading"
@@ -118,18 +111,19 @@
           </template>
 
           <template #empty>
-            <EmptyState
-              :title="t('admin.channels.noChannelsYet', 'No Channels Yet')"
-              :description="t('admin.channels.createFirstChannel', 'Create your first channel to manage model pricing')"
-              :action-text="t('admin.channels.createChannel', 'Create Channel')"
-              @action="openCreateDialog"
-            />
+            <PEmptyState illustration="empty" :title="t('admin.channels.noChannelsYet', 'No Channels Yet')" :description="t('admin.channels.createFirstChannel', 'Create your first channel to manage model pricing')">
+              <template #action>
+                <PButton variant="primary" @click="openCreateDialog">
+                  <template #leading><PIcon name="plus" /></template>{{ t('admin.channels.createChannel', 'Create Channel') }}
+                </PButton>
+              </template>
+            </PEmptyState>
           </template>
         </DataTable>
       </template>
 
       <template #pagination>
-        <Pagination
+        <Pagination passion
           v-if="pagination.total > 0"
           :page="pagination.page"
           :total="pagination.total"
@@ -204,7 +198,7 @@
             <!-- Status (edit only) -->
             <div v-if="editingChannel">
               <label class="input-label">{{ t('admin.channels.form.status', 'Status') }}</label>
-              <Select v-model="form.status" :options="statusEditOptions" />
+              <Select passion v-model="form.status" :options="statusEditOptions" />
             </div>
 
             <!-- Model Restriction -->
@@ -241,7 +235,7 @@
             <!-- Billing Basis -->
             <div>
               <label class="input-label">{{ t('admin.channels.form.billingModelSource', 'Billing Basis') }}</label>
-              <Select v-model="form.billing_model_source" :options="billingModelSourceOptions" />
+              <Select passion v-model="form.billing_model_source" :options="billingModelSourceOptions" />
               <p class="mt-1 text-xs text-gray-400">
                 {{ t('admin.channels.form.billingModelSourceHint', 'Controls which model name is used for pricing lookup') }}
               </p>
@@ -392,7 +386,7 @@
                   </p>
                 </div>
                 <div class="w-36 flex-shrink-0">
-                  <Select
+                  <Select passion
                     v-model="section.codex_video_read_bridge"
                     data-testid="channel-codex-video-read-bridge-select"
                     :options="codexVideoReadBridgeOptions"
@@ -648,14 +642,14 @@
 
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button @click="closeDialog" type="button" class="btn btn-secondary">
+          <PButton @click="closeDialog" type="button">
             {{ t('common.cancel', 'Cancel') }}
-          </button>
-          <button
+          </PButton>
+          <PButton
             type="submit"
             form="channel-form"
             :disabled="submitting"
-            class="btn btn-primary"
+            variant="primary"
           >
             {{ submitting
               ? t('common.submitting', 'Submitting...')
@@ -663,7 +657,7 @@
                 ? t('common.update', 'Update')
                 : t('common.create', 'Create')
             }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -683,6 +677,7 @@
 </template>
 
 <script setup lang="ts">
+import { PButton, PEmptyState, PIcon, PIconButton } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -701,7 +696,6 @@ import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
