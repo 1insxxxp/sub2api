@@ -1,6 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick, ref } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HomeAtmosphere from '../HomeAtmosphere.vue'
 
 const state = vi.hoisted(() => ({
@@ -32,9 +32,34 @@ afterEach(() => {
   visibility.value = 'visible'
   motion.value = 'no-preference'
   vi.restoreAllMocks()
+  Reflect.deleteProperty(HTMLElement.prototype, 'animate')
+})
+
+beforeEach(() => {
+  Object.defineProperty(HTMLElement.prototype, 'animate', {
+    configurable: true,
+    value: vi.fn(() => ({ play: vi.fn(), pause: vi.fn(), cancel: vi.fn() })),
+  })
 })
 
 describe('Home atmosphere', () => {
+  it('drifts each cloud on its own continuous path and pauses it with the scene', async () => {
+    const animation = { play: vi.fn(), pause: vi.fn(), cancel: vi.fn() } as unknown as Animation
+    const animate = vi.spyOn(HTMLElement.prototype, 'animate').mockReturnValue(animation)
+    const page = render()
+    const cloudCalls = animate.mock.calls.filter(([frames]) => Array.isArray(frames) && frames.length === 181)
+
+    expect(cloudCalls).toHaveLength(2)
+    expect(cloudCalls.map(([, timing]) => (timing as KeyframeAnimationOptions).duration)).toEqual([132_000, 176_000])
+    expect(cloudCalls[0][0]).not.toEqual(cloudCalls[1][0])
+
+    await page.setProps({ dark: true })
+    expect(animation.pause).toHaveBeenCalledTimes(2)
+    page.unmount()
+    pages.pop()
+    expect(animation.cancel).toHaveBeenCalledTimes(2)
+  })
+
   it('updates independent paths in place on resize and disposes them on reduced motion and exit', async () => {
     const page = render()
     const layer = page.get('.flock').element

@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest'
+import { cloudDriftFrames, cloudDrifts } from '../cloudMotion'
 import { cloudNoise, skyResolution } from '../daySky'
+
+describe('Home cloud drift', () => {
+  it('keeps separate cloud layers on slow, continuous wind paths', () => {
+    const paths = cloudDrifts.map(drift => cloudDriftFrames(drift))
+
+    expect(cloudDrifts[0].duration).not.toBe(cloudDrifts[1].duration)
+    expect(paths.every(path => path.length === 181)).toBe(true)
+    paths.forEach(path => {
+      expect(path[0].transform).toBe(path.at(-1)?.transform)
+      expect(path[0].opacity).toBe(path.at(-1)?.opacity)
+      expect(new Set(path.map(frame => frame.transform)).size).toBeGreaterThan(150)
+    })
+    expect(paths[0][36].transform).not.toBe(paths[1][36].transform)
+  })
+})
 
 describe('Home sky volume', () => {
   it('builds a repeatable three-dimensional density texture without network assets', () => {

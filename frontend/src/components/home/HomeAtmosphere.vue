@@ -4,6 +4,7 @@ import { useDocumentVisibility, useIntersectionObserver, usePreferredReducedMoti
 import { useI18n } from 'vue-i18n'
 import { PIconButton } from '@/components/passion'
 import cloudImage from '@/assets/home-cumulus.webp'
+import { cloudDriftFrames, cloudDrifts } from './cloudMotion'
 import { flightFrames, flock } from './skyFlight'
 
 const props = defineProps<{ dark: boolean }>()
@@ -32,10 +33,10 @@ useIntersectionObserver(host, ([entry]) => { inView.value = entry?.isIntersectin
 
 const flightLayer = ref<HTMLDivElement>()
 const tracks: Animation[] = []
-const winds: Animation[] = []
+const clouds: Animation[] = []
 function stopDayMotion() {
   tracks.splice(0).forEach(track => track.cancel())
-  winds.splice(0).forEach(wind => wind.cancel())
+  clouds.splice(0).forEach(cloud => cloud.cancel())
 }
 function layoutFlight() {
   const layer = flightLayer.value
@@ -60,20 +61,20 @@ function layoutFlight() {
 }
 function syncDayMotion() {
   if (reduced.value) return stopDayMotion()
-  const near = host.value?.querySelector<HTMLElement>('.near')
-  const distant = host.value?.querySelector<HTMLElement>('.distant')
-  // Scripted animations retain their clock while v-show hides the day layer.
-  if (!props.dark && !winds.length && near?.animate && distant?.animate) {
-    const wind = { direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' } as const
-    winds.push(
-      distant.animate({ transform: ['translate3d(-8%,0,0)', 'translate3d(14%,3%,0)'] },
-        { ...wind, duration: 76000, delay: -30000 }),
-      near.animate({ transform: ['translate3d(7%,3%,0)', 'translate3d(-10%,-2%,0)'] },
-        { ...wind, duration: 53000, delay: -19000 }),
-    )
+  const cloudLayers = host.value?.querySelectorAll<HTMLElement>('.distant, .near')
+  if (!props.dark && !clouds.length && cloudLayers?.length === cloudDrifts.length
+    && [...cloudLayers].every(cloud => typeof cloud.animate === 'function')) {
+    cloudLayers.forEach((cloud, index) => {
+      clouds.push(cloud.animate(cloudDriftFrames(cloudDrifts[index]), {
+        duration: cloudDrifts[index].duration,
+        delay: cloudDrifts[index].delay,
+        iterations: Infinity,
+        easing: 'linear',
+      }))
+    })
   }
   if (!tracks.length) layoutFlight()
-  for (const track of [...tracks, ...winds]) {
+  for (const track of [...tracks, ...clouds]) {
     if (running.value && !props.dark) track.play()
     else track.pause()
   }
