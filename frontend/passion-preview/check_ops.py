@@ -1,4 +1,4 @@
-"""Verify Ops overview against isolated, synthetic API fixtures."""
+"""Verify Ops overview and logging against isolated, synthetic API fixtures."""
 
 import argparse
 import json
@@ -50,6 +50,11 @@ AVAILABILITY = dict(enabled=True, platform=dict(gemini=AVAIL),
         group_name='Gemini primary', status='active', is_available=False, is_rate_limited=True,
         rate_limit_remaining_sec=90, is_overloaded=False, has_error=False)})
 FIXTURES = {
+    '/admin/ops/runtime/logging': dict(level='info', persist_access_logs=False, enable_sampling=False,
+        sampling_initial=100, sampling_thereafter=100, caller=True, stacktrace_level='error',
+        retention_days=30, request_retention_days=90),
+    '/admin/ops/system-logs/health': dict(queue_depth=0, queue_capacity=5000, dropped_count=0,
+        write_failed_count=0, written_count=1400, avg_write_delay_ms=2),
     '/admin/ops/dashboard/snapshot-v2': dict(generated_at=STAMP, overview=OVERVIEW,
         throughput_trend=TREND, error_trend=dict(bucket='5m', points=POINTS)),
     '/admin/ops/dashboard/overview': OVERVIEW,
@@ -67,18 +72,114 @@ FIXTURES = {
     '/admin/ops/realtime-traffic': dict(enabled=True, summary=dict(window='1min', start_time=STAMP,
         end_time=STAMP, platform='', group_id=None, qps=dict(current=4, peak=12, avg=7),
         tps=dict(current=240, peak=480, avg=320))),
-    '/admin/ops/advanced-settings': dict(display_alert_events=False, display_openai_token_stats=False,
+    '/admin/ops/advanced-settings': dict(display_alert_events=False, display_openai_token_stats=True,
         auto_refresh_enabled=False, auto_refresh_interval_seconds=60),
     '/admin/ops/settings/metric-thresholds': dict(sla_percent_min=99, ttft_p99_ms_max=3000,
         request_error_rate_percent_max=3, upstream_error_rate_percent_max=2),
-    '/admin/ops/system-logs': paged(),
-    '/admin/ops/system-logs/health': dict(queue_depth=0, queue_capacity=256, dropped_count=0,
-        write_failed_count=0, written_count=1500, avg_write_delay_ms=12),
-    '/admin/ops/runtime/logging': dict(level='info', caller=True, stacktrace_level='error', enable_sampling=False,
-        sampling_initial=100, sampling_thereafter=100, retention_days=30, request_retention_days=90),
     '/admin/ops/requests': paged(), '/admin/ops/request-errors': paged(),
     '/admin/groups/all': [dict(id=12, name='Gemini primary', platform='gemini')],
 }
+
+
+def check_tokens(page, panel, width, mode, shots, requests, failures):
+    stats = panel.locator('.ops-token-stats')
+    expect(stats).to_contain_text('token page 1')
+    expect(stats).to_contain_text('22.50')
+    expect(stats).to_contain_text('123.45')
+    stats.locator('.p-segment label').filter(has_text='分页').click()
+    expect(stats.get_by_role('radio', name='分页', exact=True)).to_be_checked()
+    expect(stats.locator('.p-pagination')).to_be_visible()
+    stats.get_by_role('button', name='下一页', exact=True).click()
+    expect(stats).to_contain_text('token page 2')
+    stats.get_by_role('combobox', name='每页模型数', exact=True).click()
+    page.get_by_role('option', name='50', exact=True).click()
+    expect(stats).to_contain_text('token page 1')
+    stats.get_by_role('combobox', name='时间范围', exact=True).click()
+    page.get_by_role('option', name='近1小时', exact=True).click()
+    expect(stats.get_by_role('combobox', name='时间范围', exact=True)).to_contain_text('近1小时')
+    failures.add('/admin/ops/dashboard/openai-token-stats')
+    stats.get_by_role('button', name='刷新', exact=True).click()
+    expect(stats.locator('.p-alert')).to_be_visible()
+    expect(stats).to_contain_text('token page 1')
+    stats.get_by_role('button', name='重试', exact=True).click()
+    expect(stats.locator('.p-alert')).to_have_count(0)
+    assert any(path.endswith('/openai-token-stats') and query.get('time_range') == ['1h'] and query.get('page_size') == ['50'] for path, query in requests)
+    assert stats.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
+    if shots:
+        stats.screenshot(path=shots / f'ops-tokens-{width}-{mode}.png', animations='disabled')
+
+
+def check_logs(page, panel, width, mode, shots, requests, failures, writes):
+    logs = panel.locator('.ops-logs')
+    expect(logs).to_contain_text('fixture log page 1')
+    expect(logs.locator('.ops-log-metrics')).to_contain_text('1400')
+    expect(logs.locator('#ops-log-filters')).to_have_count(0)
+    logs.locator('button[aria-controls="ops-log-filters"]').click()
+    logs.get_by_label('Host', exact=True).fill('fixture-node-2')
+    logs.get_by_role('button', name='搜索', exact=True).click()
+    expect(logs.locator('.ops-log-table, .ops-log-records')).to_contain_text('fixture-node-2')
+    assert any(path.endswith('/system-logs') and query.get('host') == ['fixture-node-2'] for path, query in requests)
+    logs.locator('.p-pagination').get_by_role('button', name='下一步', exact=True).click()
+    expect(logs).to_contain_text('fixture log page 2')
+    failures.add('/admin/ops/system-logs')
+    logs.locator('.ops-logs-heading').first.get_by_role('button', name='刷新', exact=True).click()
+    expect(logs).to_contain_text('加载系统日志失败')
+    expect(logs).to_contain_text('fixture log page 2')
+    logs.get_by_role('button', name='重试', exact=True).click()
+    expect(logs.get_by_role('button', name='重试', exact=True)).to_have_count(0)
+
+    logs.get_by_role('button', name='清理当前筛选结果', exact=True).click()
+    dialog = page.get_by_role('dialog')
+    expect(dialog).to_contain_text('此操作不可撤销')
+    assert dialog.evaluate('el => {const r=el.getBoundingClientRect(); return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight}'), width
+    dialog.get_by_role('button', name='取消', exact=True).click()
+    expect(logs.get_by_role('button', name='清理当前筛选结果', exact=True)).to_be_focused()
+    assert not writes
+    logs.get_by_role('button', name='清理当前筛选结果', exact=True).click()
+    failures.add('/admin/ops/system-logs/cleanup')
+    dialog.get_by_role('button', name='确认', exact=True).click()
+    expect(dialog.locator('.p-alert')).to_be_visible()
+    dialog.get_by_role('button', name='确认', exact=True).click()
+    expect(dialog).to_have_count(0)
+    expect(logs).to_contain_text('fixture log page 1')
+    assert writes[-1][1]['host'] == 'fixture-node-2'
+
+    runtime = logs.locator('.ops-log-runtime')
+    runtime.locator('summary').press('Enter')
+    expect(runtime.get_by_role('switch', name='将访问日志写入数据库')).to_have_attribute('aria-checked', 'false')
+    runtime.get_by_role('combobox', name='运维日志保留天数', exact=True).click()
+    page.get_by_role('option', name='7 天', exact=True).click()
+    runtime.get_by_role('combobox', name='请求日志保留天数', exact=True).click()
+    page.get_by_role('option', name='永久保留', exact=True).click()
+    runtime.get_by_role('button', name='保存并应用', exact=True).click()
+    assert writes[-1][1]['retention_days'] == 7
+    assert writes[-1][1]['request_retention_days'] == 0
+    runtime.get_by_role('button', name='重置默认值', exact=True).click()
+    failures.add('/admin/ops/runtime/logging/reset')
+    dialog.get_by_role('button', name='确认', exact=True).click()
+    expect(dialog.locator('.p-alert')).to_be_visible()
+    dialog.get_by_role('button', name='确认', exact=True).click()
+    expect(dialog).to_have_count(0)
+    expect(runtime.get_by_role('button', name='重置默认值', exact=True)).to_be_focused()
+    expect(runtime.get_by_role('combobox', name='运维日志保留天数', exact=True)).to_contain_text('30 天')
+    expect(runtime.get_by_role('combobox', name='请求日志保留天数', exact=True)).to_contain_text('90 天')
+    runtime.get_by_role('combobox', name='运维日志保留天数', exact=True).click()
+    page.get_by_role('option', name='自定义天数', exact=True).click()
+    runtime.get_by_label('运维日志保留天数 · 自定义天数', exact=True).fill('42')
+    runtime.get_by_role('button', name='保存并应用', exact=True).click()
+    assert writes[-1][1]['retention_days'] == 42
+    expect(logs).not_to_contain_text('admin.ops.')
+    assert logs.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+    for close in page.locator('.toast-close').all():
+        close.click()
+    expect(page.locator('.toast-panel')).to_have_count(0)
+    logs.locator('button[aria-controls="ops-log-filters"]').click()
+    if shots:
+        runtime.screenshot(path=shots / f'ops-log-settings-{width}-{mode}.png', animations='disabled')
+    runtime.locator('summary').press('Enter')
+    if shots:
+        logs.screenshot(path=shots / f'ops-logs-{width}-{mode}.png', animations='disabled')
 
 
 def check(browser, port, width, mode, shots):
@@ -99,12 +200,35 @@ def check(browser, port, width, mode, shots):
             return route.continue_()
         path = url.path.removeprefix('/api/v1')
         requests.append((path, parse_qs(url.query)))
-        if request.method != 'GET':
-            writes.append(path)
-            return route.abort()
         if path in failures:
             failures.remove(path)
             return route.fulfill(status=400, json=dict(code=400, message='fixture temporarily unavailable'))
+        if request.method != 'GET':
+            payload = request.post_data_json
+            writes.append((path, payload))
+            if path == '/admin/ops/system-logs/cleanup':
+                return route.fulfill(json=dict(code=0, data=dict(deleted=1)))
+            if path == '/admin/ops/runtime/logging':
+                return route.fulfill(json=dict(code=0, data=payload))
+            if path == '/admin/ops/runtime/logging/reset':
+                return route.fulfill(json=dict(code=0, data=FIXTURES['/admin/ops/runtime/logging']))
+            return route.abort()
+        if path == '/admin/ops/system-logs':
+            query = parse_qs(url.query)
+            current = query.get('page', ['1'])[0]
+            host = query.get('host', ['fixture-node-1'])[0]
+            row = dict(id=1, created_at=STAMP, host=host, level='warn', component='http.access',
+                message=f'fixture log page {current}', request_id='fixture-request',
+                extra=dict(status_code=429, latency_ms=950, method='POST', path='/v1/messages'))
+            return route.fulfill(json=dict(code=0, data=dict(items=[row], total=42, page=int(current), page_size=20)))
+        if path == '/admin/ops/dashboard/openai-token-stats':
+            query = parse_qs(url.query)
+            current = int(query.get('page', ['1'])[0])
+            item = dict(model=f'token page {current}', request_count=12, avg_tokens_per_sec=22.5,
+                avg_first_token_ms=123.45, total_output_tokens=1234, avg_duration_ms=321, requests_with_first_token=10)
+            return route.fulfill(json=dict(code=0, data=dict(items=[item], total=60, page=current,
+                page_size=int(query.get('page_size', ['20'])[0]), time_range=query.get('time_range', ['30d'])[0],
+                start_time=STAMP, end_time=STAMP)))
         if path in FIXTURES:
             return route.fulfill(json=dict(code=0, data=FIXTURES[path]))
         if path in MOCKS:
@@ -195,8 +319,12 @@ def check(browser, port, width, mode, shots):
         page.screenshot(path=shots / f'ops-{width}-{mode}.png', full_page=True, animations='disabled')
     assert not errors, errors
     assert not writes, writes
+    check_tokens(page, panel, width, mode, shots, requests, failures)
+    check_logs(page, panel, width, mode, shots, requests, failures, writes)
+    assert not errors, errors
+    assert all(path in ['/admin/ops/system-logs/cleanup', '/admin/ops/runtime/logging', '/admin/ops/runtime/logging/reset'] for path, _ in writes)
     context.close()
-    print('ops overview', width, mode, 'passed', flush=True)
+    print('ops overview and logging', width, mode, 'passed', flush=True)
 
 
 if __name__ == '__main__':

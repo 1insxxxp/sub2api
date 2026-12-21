@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import OpsSystemLogTable from '../OpsSystemLogTable.vue'
 import LogRetentionSelect from '../LogRetentionSelect.vue'
+import { PDialog, PPagination, PSelect } from '@/components/passion'
 import enLocale from '@/i18n/locales/en'
 import zhLocale from '@/i18n/locales/zh'
 
@@ -11,6 +12,7 @@ const mockCleanupSystemLogs = vi.fn()
 const mockGetSystemLogSinkHealth = vi.fn()
 const mockGetRuntimeLogConfig = vi.fn()
 const mockUpdateRuntimeLogConfig = vi.fn()
+const mockResetRuntimeLogConfig = vi.fn()
 const mockShowError = vi.fn()
 
 vi.mock('@/api/admin/ops', () => ({
@@ -20,6 +22,7 @@ vi.mock('@/api/admin/ops', () => ({
     getSystemLogSinkHealth: (...args: any[]) => mockGetSystemLogSinkHealth(...args),
     getRuntimeLogConfig: (...args: any[]) => mockGetRuntimeLogConfig(...args),
     updateRuntimeLogConfig: (...args: any[]) => mockUpdateRuntimeLogConfig(...args),
+    resetRuntimeLogConfig: (...args: any[]) => mockResetRuntimeLogConfig(...args),
   },
 }))
 
@@ -38,22 +41,19 @@ vi.mock('vue-i18n', async (importOriginal) => {
   }
 })
 
-const SelectStub = defineComponent({
-  name: 'SelectControlStub',
-  props: {
-    modelValue: {
-      type: [String, Number],
-      default: '',
-    },
-  },
-  emits: ['update:modelValue'],
-  template: '<div class="select-stub" />',
+const DialogStub = defineComponent({
+  props: { open: Boolean, dismissible: Boolean },
+  emits: ['update:open'],
+  template: '<section v-if="open" role="dialog"><slot /></section>'
 })
-
-const PaginationStub = defineComponent({
-  name: 'PaginationStub',
-  template: '<div class="pagination-stub" />',
-})
+const wrappers: ReturnType<typeof mount>[] = []
+const mountTable = () => {
+  const wrapper = mount(OpsSystemLogTable, { global: { stubs: { PDialog: DialogStub } } })
+  wrappers.push(wrapper)
+  return wrapper
+}
+const button = (wrapper: ReturnType<typeof mount>, key: string) => wrapper.findAll('button').find(item => item.text() === key)!
+afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()) })
 
 const runtimeConfig = {
   level: 'info',
@@ -79,7 +79,6 @@ const sinkHealth = {
 describe('OpsSystemLogTable host support', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     mockListSystemLogs.mockResolvedValue({
       items: [
         {
@@ -99,54 +98,45 @@ describe('OpsSystemLogTable host support', () => {
     mockGetSystemLogSinkHealth.mockResolvedValue(sinkHealth)
     mockGetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
     mockUpdateRuntimeLogConfig.mockImplementation(async config => config)
+    mockResetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
   })
 
   it('renders the host and sends it with list and cleanup filters', async () => {
-    const wrapper = mount(OpsSystemLogTable, {
-      global: {
-        stubs: {
-          Select: SelectStub,
-          Pagination: PaginationStub,
-        },
-      },
-    })
+    const wrapper = mountTable()
     await flushPromises()
 
     expect(wrapper.text()).toContain('api-node-1')
 
-    const hostLabel = wrapper.findAll('label').find((label) => label.text().includes('admin.ops.systemLogs.host'))
-    expect(hostLabel).toBeDefined()
-    await hostLabel!.find('input').setValue(' api-node-2 ')
+    expect(wrapper.find('#ops-log-filters').exists()).toBe(false)
+    await wrapper.get('button[aria-controls="ops-log-filters"]').trigger('click')
+    await wrapper.get('#ops-log-host').setValue(' api-node-2 ')
 
     const searchButton = wrapper.findAll('button').find((button) => button.text() === 'admin.ops.systemLogs.search')
     expect(searchButton).toBeDefined()
-    await searchButton!.trigger('click')
+    await wrapper.get('.ops-log-toolbar').trigger('submit')
     await flushPromises()
 
     expect(mockListSystemLogs).toHaveBeenLastCalledWith(expect.objectContaining({ host: 'api-node-2' }))
 
-    const cleanupButton = wrapper.findAll('button').find((button) => button.text() === 'admin.ops.systemLogs.cleanCurrentFilters')
-    expect(cleanupButton).toBeDefined()
-    await cleanupButton!.trigger('click')
+    const cleanupButton = wrapper.get('button[aria-label="admin.ops.systemLogs.cleanCurrentFilters"]')
+    await cleanupButton.trigger('click')
+    expect(mockCleanupSystemLogs).not.toHaveBeenCalled()
+    await button(wrapper, 'common.cancel').trigger('click')
+    expect(mockCleanupSystemLogs).not.toHaveBeenCalled()
+    await cleanupButton.trigger('click')
+    await button(wrapper, 'common.confirm').trigger('click')
     await flushPromises()
 
     expect(mockCleanupSystemLogs).toHaveBeenCalledWith(expect.objectContaining({ host: 'api-node-2' }))
   })
 
   it('keeps database access-log persistence opt-in', async () => {
-    const wrapper = mount(OpsSystemLogTable, {
-      global: {
-        stubs: {
-          Select: SelectStub,
-          Pagination: PaginationStub,
-        },
-      },
-    })
+    const wrapper = mountTable()
     await flushPromises()
 
-    const label = wrapper.findAll('label').find((item) => item.text().includes('admin.ops.systemLogs.persistAccessLogs'))
+    const label = wrapper.findAll('[role="switch"]').find((item) => item.text().includes('admin.ops.systemLogs.persistAccessLogs'))
     expect(label).toBeDefined()
-    expect((label!.find('input').element as HTMLInputElement).checked).toBe(false)
+    expect(label!.attributes('aria-checked')).toBe('false')
   })
 
   it.each([
@@ -154,15 +144,14 @@ describe('OpsSystemLogTable host support', () => {
     ['en', enLocale],
   ])('defines the Host translation for %s', (_name, locale) => {
     expect(locale.admin.ops.systemLogs.host).toBe('Host')
+    expect(locale.admin.ops.systemLogs.healthLoadFailed).toBeTruthy()
+    expect(locale.admin.ops.systemLogs.pageSize).toBeTruthy()
   })
 })
 
 
 describe('rolling log retention settings', () => {
-  const mountTable = () => mount(OpsSystemLogTable, {
-    global: { stubs: { Select: SelectStub, Pagination: PaginationStub } }
-  })
-  const saveButton = (wrapper: ReturnType<typeof mountTable>) => wrapper.findAll('button').find(button => button.text() === 'admin.ops.systemLogs.saveAndApply')!
+  const saveButton = (wrapper: ReturnType<typeof mountTable>) => button(wrapper, 'admin.ops.systemLogs.saveAndApply')
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -170,6 +159,7 @@ describe('rolling log retention settings', () => {
     mockGetSystemLogSinkHealth.mockResolvedValue(sinkHealth)
     mockGetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
     mockUpdateRuntimeLogConfig.mockImplementation(async config => config)
+    mockResetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
   })
 
   it('loads and saves separate operations and request retention windows', async () => {
@@ -179,10 +169,9 @@ describe('rolling log retention settings', () => {
     expect(fields.map(field => field.props('modelValue'))).toEqual([30, 90])
     fields[0]!.vm.$emit('update:modelValue', 7)
     fields[1]!.vm.$emit('update:modelValue', 180)
-    await saveButton(wrapper).trigger('click')
+    await wrapper.get('.ops-log-runtime-form').trigger('submit')
     await flushPromises()
     expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledWith(expect.objectContaining({ retention_days: 7, request_retention_days: 180 }))
-    wrapper.unmount()
   })
 
   it('supports forever and rejects fractional or empty custom days', async () => {
@@ -190,17 +179,16 @@ describe('rolling log retention settings', () => {
     await flushPromises()
     const requestField = wrapper.findAllComponents(LogRetentionSelect)[1]!
     requestField.vm.$emit('update:modelValue', 0)
-    await saveButton(wrapper).trigger('click')
+    await wrapper.get('.ops-log-runtime-form').trigger('submit')
     await flushPromises()
     expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledWith(expect.objectContaining({ request_retention_days: 0 }))
     mockUpdateRuntimeLogConfig.mockClear()
     for (const value of [1.5, Number.NaN, -1, 3651]) {
       requestField.vm.$emit('update:modelValue', value)
-      await saveButton(wrapper).trigger('click')
+      await wrapper.get('.ops-log-runtime-form').trigger('submit')
     }
     expect(mockUpdateRuntimeLogConfig).not.toHaveBeenCalled()
     expect(mockShowError).toHaveBeenCalledWith('admin.ops.systemLogs.retentionDaysInvalid')
-    wrapper.unmount()
   })
 
   it('does not overwrite saved retention with defaults after a load failure', async () => {
@@ -208,8 +196,138 @@ describe('rolling log retention settings', () => {
     const wrapper = mountTable()
     await flushPromises()
     expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
-    await saveButton(wrapper).trigger('click')
+    await wrapper.get('.ops-log-runtime-form').trigger('submit')
     expect(mockUpdateRuntimeLogConfig).not.toHaveBeenCalled()
-    wrapper.unmount()
+    mockGetRuntimeLogConfig.mockResolvedValueOnce(runtimeConfig)
+    await button(wrapper, 'common.retry').trigger('click')
+    await flushPromises()
+    await wrapper.get('.ops-log-runtime-form').trigger('submit')
+    await flushPromises()
+    expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledTimes(1)
+  })
+
+  it('retains settings on save failure and reset confirmation on reset failure', async () => {
+    const wrapper = mountTable()
+    await flushPromises()
+    mockUpdateRuntimeLogConfig.mockRejectedValueOnce(new Error('offline'))
+    wrapper.findAllComponents(LogRetentionSelect)[0]!.vm.$emit('update:modelValue', 7)
+    await wrapper.get('.ops-log-runtime-form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('admin.ops.systemLogs.runtimeConfigSaveFailed')
+    expect(wrapper.findAllComponents(LogRetentionSelect)[0]!.props('modelValue')).toBe(7)
+    mockResetRuntimeLogConfig.mockRejectedValueOnce(new Error('offline'))
+    await button(wrapper, 'admin.ops.systemLogs.resetDefaults').trigger('click')
+    expect(mockResetRuntimeLogConfig).not.toHaveBeenCalled()
+    await button(wrapper, 'common.confirm').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="dialog"]').text()).toContain('admin.ops.systemLogs.runtimeConfigResetFailed')
+    await button(wrapper, 'common.confirm').trigger('click')
+    await flushPromises()
+    expect(mockResetRuntimeLogConfig).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('uses the public retention selector for custom days and forever', async () => {
+    const wrapper = mount(LogRetentionSelect, { props: { modelValue: 90, label: 'retention', allowForever: true } })
+    wrappers.push(wrapper)
+    wrapper.getComponent(PSelect).vm.$emit('update:modelValue', 'custom')
+    await flushPromises()
+    await wrapper.get('input').setValue('42')
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([42])
+    await wrapper.get('input').setValue('')
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([Number.NaN])
+    wrapper.getComponent(PSelect).vm.$emit('update:modelValue', 0)
+    await flushPromises()
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([0])
+  })
+})
+
+describe('operations log loading and actions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockListSystemLogs.mockResolvedValue({ items: [{ id: 1, created_at: '', level: 'info', message: 'initial result' }], total: 1 })
+    mockGetSystemLogSinkHealth.mockResolvedValue(sinkHealth)
+    mockGetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
+    mockCleanupSystemLogs.mockResolvedValue({ deleted: 1 })
+  })
+
+  it('retains matching results during a refresh failure and supports retry', async () => {
+    const wrapper = mountTable()
+    await flushPromises()
+    mockListSystemLogs.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.get('button[aria-label="common.refresh"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('initial result')
+    expect(wrapper.text()).toContain('admin.ops.systemLogs.loadFailed')
+    await button(wrapper, 'common.retry').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('admin.ops.systemLogs.loadFailed')
+  })
+
+  it('clears mismatched rows and ignores a query that finishes late', async () => {
+    const wrapper = mountTable()
+    await flushPromises()
+    let resolveOld!: (value: unknown) => void
+    mockListSystemLogs.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve }))
+    await wrapper.get('.ops-log-toolbar input').setValue('old')
+    await wrapper.get('.ops-log-toolbar').trigger('submit')
+    expect(wrapper.text()).not.toContain('initial result')
+    mockListSystemLogs.mockResolvedValueOnce({ items: [{ id: 2, level: 'info', message: 'new result' }], total: 1 })
+    await wrapper.get('.ops-log-toolbar input').setValue('new')
+    await wrapper.get('.ops-log-toolbar').trigger('submit')
+    await flushPromises()
+    resolveOld({ items: [{ id: 3, message: 'old result' }], total: 1 })
+    await flushPromises()
+    expect(wrapper.text()).toContain('new result')
+    expect(wrapper.text()).not.toContain('old result')
+  })
+
+  it('preserves filter types, pagination, and paging size', async () => {
+    const wrapper = mountTable()
+    await flushPromises()
+    await wrapper.get('button[aria-controls="ops-log-filters"]').trigger('click')
+    for (const [key, value] of Object.entries({ component: 'http.access', request_id: 'request-a', client_request_id: 'client-a', user_id: '12', api_key_id: '13', account_id: '14', platform: 'gemini', model: 'model-a' })) {
+      await wrapper.get(`#ops-log-${key}`).setValue(value)
+    }
+    await wrapper.get('.ops-log-toolbar').trigger('submit')
+    await flushPromises()
+    expect(mockListSystemLogs).toHaveBeenLastCalledWith(expect.objectContaining({ component: 'http.access', request_id: 'request-a', client_request_id: 'client-a', user_id: 12, api_key_id: 13, account_id: 14, platform: 'gemini', model: 'model-a' }))
+    wrapper.getComponent(PPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(mockListSystemLogs).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, page_size: 20 }))
+    wrapper.getComponent(PPagination).vm.$emit('update:pageSize', 50)
+    await flushPromises()
+    expect(mockListSystemLogs).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, page_size: 50 }))
+  })
+
+  it('does not show missing health readings as zero and preserves the latest error', async () => {
+    mockGetSystemLogSinkHealth.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mountTable()
+    await flushPromises()
+    expect(wrapper.findAll('.ops-log-metrics dd').map(item => item.text())).toEqual(['-', '-', '-', '-'])
+    mockGetSystemLogSinkHealth.mockResolvedValueOnce({ ...sinkHealth, last_error: 'fixture write failure' })
+    await button(wrapper, 'common.retry').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('fixture write failure')
+    expect(wrapper.findAll('.ops-log-metrics dd')[1]!.text()).toBe('1')
+  })
+
+  it('keeps failed cleanup open and locks duplicate writes while retrying', async () => {
+    const wrapper = mountTable()
+    await flushPromises()
+    mockCleanupSystemLogs.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.get('button[aria-label="admin.ops.systemLogs.cleanCurrentFilters"]').trigger('click')
+    await button(wrapper, 'common.confirm').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="dialog"]').text()).toContain('offline')
+    let finish!: (value: { deleted: number }) => void
+    mockCleanupSystemLogs.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    await button(wrapper, 'common.confirm').trigger('click')
+    expect(wrapper.getComponent(PDialog).props('dismissible')).toBe(false)
+    expect(button(wrapper, 'common.confirm').attributes('disabled')).toBeDefined()
+    finish({ deleted: 1 })
+    await flushPromises()
+    expect(mockCleanupSystemLogs).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
   })
 })

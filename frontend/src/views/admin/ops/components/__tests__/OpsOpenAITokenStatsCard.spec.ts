@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import OpsOpenAITokenStatsCard from '../OpsOpenAITokenStatsCard.vue'
+import { PPagination, PSegmentedControl } from '@/components/passion'
 
 const mockGetOpenAITokenStats = vi.fn()
 
@@ -24,6 +25,73 @@ vi.mock('vue-i18n', async (importOriginal) => {
       },
     }),
   }
+})
+
+describe('Token statistics refresh and query consistency', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetOpenAITokenStats.mockResolvedValue(sampleResponse)
+  })
+
+  it('ignores an older response after switching platform', async () => {
+    let finish!: (value: typeof sampleResponse) => void
+    mockGetOpenAITokenStats.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    mockGetOpenAITokenStats.mockResolvedValueOnce({ ...sampleResponse, items: [{ ...sampleResponse.items[0], model: 'current-model' }] })
+    const wrapper = mount(OpsOpenAITokenStatsCard, { props: { refreshToken: 0 } })
+    await wrapper.setProps({ platformFilter: 'gemini' })
+    await flushPromises()
+    expect(wrapper.text()).toContain('current-model')
+    finish(sampleResponse)
+    await flushPromises()
+    expect(wrapper.text()).toContain('current-model')
+    expect(wrapper.text()).not.toContain('gpt-4o-mini')
+    wrapper.unmount()
+  })
+
+  it('preserves current rows on refresh failure and offers inline retry', async () => {
+    const wrapper = mount(OpsOpenAITokenStatsCard, { props: { refreshToken: 0 } })
+    await flushPromises()
+    mockGetOpenAITokenStats.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.setProps({ refreshToken: 1 })
+    await flushPromises()
+    expect(wrapper.text()).toContain('gpt-4o-mini')
+    expect(wrapper.get('.p-alert').text()).toContain('offline')
+    await wrapper.get('.p-alert button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.p-alert').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('requests the new final page once when a refreshed total shrinks', async () => {
+    const wrapper = mount(OpsOpenAITokenStatsCard, { props: { refreshToken: 0 } })
+    await flushPromises()
+    wrapper.getComponent(PSegmentedControl).vm.$emit('update:modelValue', 'pagination')
+    await flushPromises()
+    wrapper.getComponent(PPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    mockGetOpenAITokenStats.mockClear()
+    mockGetOpenAITokenStats.mockResolvedValue({ ...sampleResponse, total: 1 })
+    await wrapper.setProps({ refreshToken: 1 })
+    await flushPromises()
+    expect(mockGetOpenAITokenStats.mock.calls.map(([params]) => params.page)).toEqual([2, 1])
+    expect(wrapper.getComponent(PPagination).props('page')).toBe(1)
+    wrapper.unmount()
+  })
+
+  it('resets pagination once when page size changes', async () => {
+    const wrapper = mount(OpsOpenAITokenStatsCard, { props: { refreshToken: 0 } })
+    await flushPromises()
+    wrapper.getComponent(PSegmentedControl).vm.$emit('update:modelValue', 'pagination')
+    await flushPromises()
+    wrapper.getComponent(PPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    mockGetOpenAITokenStats.mockClear()
+    wrapper.getComponent(PPagination).vm.$emit('update:pageSize', 50)
+    await flushPromises()
+    expect(mockGetOpenAITokenStats).toHaveBeenCalledTimes(1)
+    expect(mockGetOpenAITokenStats).toHaveBeenCalledWith(expect.objectContaining({ page: 1, page_size: 50 }))
+    wrapper.unmount()
+  })
 })
 
 const SelectStub = defineComponent({
@@ -89,8 +157,9 @@ describe('OpsOpenAITokenStatsCard', () => {
       props: { refreshToken: 0 },
       global: {
         stubs: {
-          Select: SelectStub,
-          EmptyState: EmptyStateStub,
+          PSelect: SelectStub,
+          PSegmentedControl: SelectStub,
+          PEmptyState: EmptyStateStub,
         },
       },
     })
@@ -126,15 +195,16 @@ describe('OpsOpenAITokenStatsCard', () => {
       props: { platformFilter: 'openai', groupIdFilter: 7, refreshToken: 0 },
       global: {
         stubs: {
-          Select: SelectStub,
-          EmptyState: EmptyStateStub,
+          PSelect: SelectStub,
+          PSegmentedControl: SelectStub,
+          PEmptyState: EmptyStateStub,
         },
       },
     })
     await flushPromises()
     await wrapper.findAllComponents(SelectStub)[1].vm.$emit('update:modelValue', 'pagination')
     await flushPromises()
-    await wrapper.findAll('button')[1].trigger('click')
+    await wrapper.get('button[aria-label="admin.ops.openaiTokenStats.nextPage"]').trigger('click')
     await flushPromises()
     expect(mockGetOpenAITokenStats).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
 
@@ -165,8 +235,9 @@ describe('OpsOpenAITokenStatsCard', () => {
       },
       global: {
         stubs: {
-          Select: SelectStub,
-          EmptyState: EmptyStateStub,
+          PSelect: SelectStub,
+          PSegmentedControl: SelectStub,
+          PEmptyState: EmptyStateStub,
         },
       },
     })
@@ -210,8 +281,9 @@ describe('OpsOpenAITokenStatsCard', () => {
       },
       global: {
         stubs: {
-          Select: SelectStub,
-          EmptyState: EmptyStateStub,
+          PSelect: SelectStub,
+          PSegmentedControl: SelectStub,
+          PEmptyState: EmptyStateStub,
         },
       },
     })
@@ -230,7 +302,7 @@ describe('OpsOpenAITokenStatsCard', () => {
 
     const buttons = wrapper.findAll('button')
     expect(buttons.length).toBeGreaterThanOrEqual(2)
-    await buttons[1].trigger('click')
+    await wrapper.get('button[aria-label="admin.ops.openaiTokenStats.nextPage"]').trigger('click')
     await flushPromises()
 
     expect(mockGetOpenAITokenStats).toHaveBeenCalledWith(
@@ -265,8 +337,9 @@ describe('OpsOpenAITokenStatsCard', () => {
       props: { refreshToken: 0 },
       global: {
         stubs: {
-          Select: SelectStub,
-          EmptyState: EmptyStateStub,
+          PSelect: SelectStub,
+          PSegmentedControl: SelectStub,
+          PEmptyState: EmptyStateStub,
         },
       },
     })
@@ -282,14 +355,15 @@ describe('OpsOpenAITokenStatsCard', () => {
       props: { refreshToken: 0 },
       global: {
         stubs: {
-          Select: SelectStub,
-          EmptyState: EmptyStateStub,
+          PSelect: SelectStub,
+          PSegmentedControl: SelectStub,
+          PEmptyState: EmptyStateStub,
         },
       },
     })
     await flushPromises()
 
-    expect(wrapper.find('.max-h-\\[420px\\]').exists()).toBe(true)
+    expect(wrapper.find('.ops-token-scroll').exists()).toBe(true)
   })
 
   it('接口异常时显示错误提示', async () => {
@@ -299,8 +373,9 @@ describe('OpsOpenAITokenStatsCard', () => {
       props: { refreshToken: 0 },
       global: {
         stubs: {
-          Select: SelectStub,
-          EmptyState: EmptyStateStub,
+          PSelect: SelectStub,
+          PSegmentedControl: SelectStub,
+          PEmptyState: EmptyStateStub,
         },
       },
     })

@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import LogRetentionSelect from './LogRetentionSelect.vue'
 import { opsAPI, type OpsRuntimeLogConfig, type OpsSystemLog, type OpsSystemLogSinkHealth } from '@/api/admin/ops'
-import Pagination from '@/components/common/Pagination.vue'
-import Select from '@/components/common/Select.vue'
+import { PBadge, PButton, PDialog, PEmptyState, PFormField, PIconButton, PInlineAlert, PInput, PPagination, PSelect, PSkeleton, PSwitch, PTable } from '@/components/passion'
+import type { Tone } from '@/components/passion'
 import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -24,6 +24,19 @@ const props = withDefaults(defineProps<{
 })
 
 const loading = ref(false)
+const logsError = ref('')
+const healthError = ref(false)
+const healthLoaded = ref(false)
+const runtimeError = ref(false)
+const showFilters = ref(false)
+const confirmation = ref<'cleanup' | 'reset' | null>(null)
+const cleanupBusy = ref(false)
+const actionError = ref('')
+const runtimeSaveError = ref('')
+const confirmationOpen = computed({
+  get: () => confirmation.value !== null,
+  set: (value: boolean) => { if (!value) confirmation.value = null }
+})
 const logs = ref<OpsSystemLog[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -101,13 +114,24 @@ const filterLevelOptions = computed(() => [
   { value: 'error', label: 'error' }
 ])
 
-const levelBadgeClass = (level: string) => {
+const levelTone = (level: string): Tone => {
   const v = String(level || '').toLowerCase()
-  if (v === 'error' || v === 'fatal') return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-  if (v === 'warn' || v === 'warning') return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-  if (v === 'debug') return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-  return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+  if (v === 'error' || v === 'fatal') return 'danger'
+  if (v === 'warn' || v === 'warning') return 'warning'
+  if (v === 'debug') return 'neutral'
+  return 'info'
 }
+
+const filterFields = computed(() => [
+  { key: 'host', label: t('admin.ops.systemLogs.host') },
+  { key: 'component', label: t('admin.ops.systemLogs.component'), placeholder: t('admin.ops.systemLogs.componentPlaceholder') },
+  { key: 'request_id', label: 'request_id' }, { key: 'client_request_id', label: 'client_request_id' },
+  { key: 'user_id', label: 'user_id' }, { key: 'api_key_id', label: t('admin.ops.systemLogs.keyId') },
+  { key: 'account_id', label: 'account_id' }, { key: 'platform', label: t('admin.ops.systemLogs.platform') },
+  { key: 'model', label: t('admin.ops.systemLogs.model') }
+] as const)
+const activeFilters = computed(() => Object.entries(filters).filter(([key, value]) =>
+  key !== 'time_range' && key !== 'q' && !!value).length)
 
 const formatTime = (value: string) => {
   if (!value) return '-'
@@ -208,33 +232,57 @@ const buildQuery = () => {
   return query
 }
 
+let logsSequence = 0
+let healthSequence = 0
+let runtimeSequence = 0
+let logsQuery = ''
+onBeforeUnmount(() => { logsSequence++; healthSequence++; runtimeSequence++ })
 const fetchLogs = async () => {
+  const sequence = ++logsSequence
+  const query = buildQuery()
+  const queryKey = JSON.stringify(query)
+  if (queryKey !== logsQuery) {
+    logs.value = []
+    total.value = 0
+    logsQuery = queryKey
+  }
   loading.value = true
+  logsError.value = ''
   try {
-    const res = await opsAPI.listSystemLogs(buildQuery())
+    const res = await opsAPI.listSystemLogs(query)
+    if (sequence !== logsSequence) return
     logs.value = res.items || []
     total.value = res.total || 0
   } catch (err: any) {
-    console.error('[OpsSystemLogTable] Failed to fetch logs', err)
-    appStore.showError(err?.response?.data?.detail || t('admin.ops.systemLogs.loadFailed'))
+    if (sequence !== logsSequence) return
+    logsError.value = err?.response?.data?.detail || t('admin.ops.systemLogs.loadFailed')
   } finally {
-    loading.value = false
+    if (sequence === logsSequence) loading.value = false
   }
 }
 
 const fetchHealth = async () => {
+  const sequence = ++healthSequence
   try {
-    health.value = await opsAPI.getSystemLogSinkHealth()
+    const result = await opsAPI.getSystemLogSinkHealth()
+    if (sequence !== healthSequence) return
+    health.value = result
+    healthLoaded.value = true
+    healthError.value = false
   } catch {
-    // 忽略健康数据读取失败，不影响主流程。
+    if (sequence === healthSequence) healthError.value = true
   }
 }
 
 const loadRuntimeConfig = async () => {
+  if (runtimeLoading.value || runtimeSaving.value) return
+  const sequence = ++runtimeSequence
   runtimeLoading.value = true
+  runtimeError.value = false
   runtimeConfigLoaded.value = false
   try {
     const cfg = await opsAPI.getRuntimeLogConfig()
+    if (sequence !== runtimeSequence) return
     runtimeConfig.level = cfg.level
     runtimeConfig.persist_access_logs = cfg.persist_access_logs
     runtimeConfig.enable_sampling = cfg.enable_sampling
@@ -245,19 +293,20 @@ const loadRuntimeConfig = async () => {
     runtimeConfig.retention_days = cfg.retention_days
     runtimeConfig.request_retention_days = cfg.request_retention_days ?? 90
     runtimeConfigLoaded.value = true
-  } catch (err: any) {
-    console.error('[OpsSystemLogTable] Failed to load runtime log config', err)
-    appStore.showError(t('admin.ops.systemLogs.runtimeConfigLoadFailed'))
+  } catch {
+    if (sequence === runtimeSequence) runtimeError.value = true
   } finally {
-    runtimeLoading.value = false
+    if (sequence === runtimeSequence) runtimeLoading.value = false
   }
 }
 
 const saveRuntimeConfig = async () => {
-  if (!runtimeConfigLoaded.value || runtimeLoading.value) return
+  if (!runtimeConfigLoaded.value || runtimeLoading.value || runtimeSaving.value) return
+  runtimeSaveError.value = ''
   if (!Number.isInteger(runtimeConfig.retention_days) || runtimeConfig.retention_days < 1 || runtimeConfig.retention_days > 3650 ||
       !Number.isInteger(runtimeConfig.request_retention_days) || runtimeConfig.request_retention_days < 0 || runtimeConfig.request_retention_days > 3650) {
     appStore.showError(t('admin.ops.systemLogs.retentionDaysInvalid'))
+    runtimeSaveError.value = t('admin.ops.systemLogs.retentionDaysInvalid')
     return
   }
   runtimeSaving.value = true
@@ -276,15 +325,14 @@ const saveRuntimeConfig = async () => {
   } catch (err: any) {
     console.error('[OpsSystemLogTable] Failed to save runtime log config', err)
     appStore.showError(err?.response?.data?.detail || t('admin.ops.systemLogs.runtimeConfigSaveFailed'))
+    runtimeSaveError.value = err?.response?.data?.detail || t('admin.ops.systemLogs.runtimeConfigSaveFailed')
   } finally {
     runtimeSaving.value = false
   }
 }
 
 const resetRuntimeConfig = async () => {
-  const ok = window.confirm(t('admin.ops.systemLogs.resetRuntimeConfigConfirm'))
-  if (!ok) return
-
+  if (runtimeSaving.value || runtimeLoading.value) return false
   runtimeSaving.value = true
   try {
     const saved = await opsAPI.resetRuntimeLogConfig()
@@ -297,19 +345,25 @@ const resetRuntimeConfig = async () => {
     runtimeConfig.stacktrace_level = saved.stacktrace_level
     runtimeConfig.retention_days = saved.retention_days
     runtimeConfig.request_retention_days = saved.request_retention_days ?? 90
+    runtimeConfigLoaded.value = true
+    runtimeError.value = false
+    runtimeSaveError.value = ''
     appStore.showSuccess(t('admin.ops.systemLogs.runtimeConfigReset'))
     await fetchHealth()
+    return true
   } catch (err: any) {
     console.error('[OpsSystemLogTable] Failed to reset runtime log config', err)
     appStore.showError(err?.response?.data?.detail || t('admin.ops.systemLogs.runtimeConfigResetFailed'))
+    actionError.value = err?.response?.data?.detail || t('admin.ops.systemLogs.runtimeConfigResetFailed')
+    return false
   } finally {
     runtimeSaving.value = false
   }
 }
 
 const cleanupCurrentFilter = async () => {
-  const ok = window.confirm(t('admin.ops.systemLogs.cleanupConfirm'))
-  if (!ok) return
+  if (cleanupBusy.value) return
+  cleanupBusy.value = true
   try {
     const payload = {
       start_time: toRFC3339(filters.start_time),
@@ -337,6 +391,33 @@ const cleanupCurrentFilter = async () => {
         OPS_SYSTEM_LOG_CLEANUP_FILTER_REQUIRED: t('admin.ops.systemLogs.cleanupFilterRequired')
       })
     )
+    actionError.value = extractApiErrorMessage(err, t('admin.ops.systemLogs.cleanupFailed'), {
+      OPS_SYSTEM_LOG_CLEANUP_FILTER_REQUIRED: t('admin.ops.systemLogs.cleanupFilterRequired')
+    })
+    throw err
+  } finally {
+    cleanupBusy.value = false
+  }
+}
+
+function openConfirmation(kind: 'cleanup' | 'reset') {
+  if (cleanupBusy.value || runtimeSaving.value || runtimeLoading.value) return
+  actionError.value = ''
+  confirmation.value = kind
+}
+
+async function confirmAction() {
+  if (cleanupBusy.value || runtimeSaving.value) return
+  actionError.value = ''
+  if (confirmation.value === 'reset') {
+    if (await resetRuntimeConfig()) confirmation.value = null
+  } else if (confirmation.value === 'cleanup') {
+    try {
+      await cleanupCurrentFilter()
+      confirmation.value = null
+    } catch {
+      // Keep the confirmation open so its inline failure and retry remain available.
+    }
   }
 }
 
@@ -389,6 +470,7 @@ const applyFilters = () => {
 }
 
 const hasData = computed(() => logs.value.length > 0)
+const healthAvailable = computed(() => healthLoaded.value && !healthError.value)
 
 onMounted(async () => {
   if (props.platformFilter) {
@@ -399,203 +481,118 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="admin-surface p-4">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.systemLogs.title') }}</h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.description') }}</p>
+  <section class="ops-logs" :aria-busy="loading">
+    <header class="ops-logs-heading">
+      <h2>{{ t('admin.ops.systemLogs.title') }}</h2>
+      <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="fetchLogs(); fetchHealth()" />
+    </header>
+    <dl class="ops-log-metrics">
+      <div><dt>{{ t('admin.ops.systemLogs.queue') }}</dt><dd>{{ healthAvailable ? `${health.queue_depth} / ${health.queue_capacity}` : '-' }}</dd></div>
+      <div><dt>{{ t('admin.ops.systemLogs.written') }}</dt><dd>{{ healthAvailable ? health.written_count : '-' }}</dd></div>
+      <div><dt>{{ t('admin.ops.systemLogs.dropped') }}</dt><dd><PBadge :tone="healthAvailable && health.dropped_count ? 'warning' : 'neutral'">{{ healthAvailable ? health.dropped_count : '-' }}</PBadge></dd></div>
+      <div><dt>{{ t('admin.ops.systemLogs.failed') }}</dt><dd><PBadge :tone="healthAvailable && health.write_failed_count ? 'danger' : 'neutral'">{{ healthAvailable ? health.write_failed_count : '-' }}</PBadge></dd></div>
+    </dl>
+    <PInlineAlert v-if="healthError" tone="warning" :title="t('admin.ops.systemLogs.healthLoadFailed')"><template #actions><PButton variant="ghost" @click="fetchHealth">{{ t('common.retry') }}</PButton></template></PInlineAlert>
+    <PInlineAlert v-if="healthAvailable && health.last_error" tone="danger" :title="t('admin.ops.systemLogs.latestWriteError')">{{ health.last_error }}</PInlineAlert>
+    <form class="ops-log-toolbar" @submit.prevent="applyFilters">
+      <PSelect v-model="filters.time_range" :options="timeRangeOptions" :label="t('admin.ops.systemLogs.timeRange')" />
+      <PInput v-model="filters.q" type="search" :aria-label="t('admin.ops.systemLogs.keyword')" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" />
+      <div class="ops-log-actions">
+        <PButton type="submit" variant="primary">{{ t('admin.ops.systemLogs.search') }}</PButton>
+        <PButton variant="secondary" :aria-expanded="showFilters" aria-controls="ops-log-filters" @click="showFilters = !showFilters">{{ t('common.filter') }}{{ activeFilters ? ' (' + activeFilters + ')' : '' }}</PButton>
+        <PIconButton icon="trash" :label="t('admin.ops.systemLogs.cleanCurrentFilters')" :disabled="cleanupBusy" @click="openConfirmation('cleanup')" />
       </div>
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span class="rounded-md bg-gray-100 px-2 py-1 text-gray-700 dark:bg-dark-700 dark:text-gray-200">{{ t('admin.ops.systemLogs.queue') }} {{ health.queue_depth }}/{{ health.queue_capacity }}</span>
-        <span class="rounded-md bg-gray-100 px-2 py-1 text-gray-700 dark:bg-dark-700 dark:text-gray-200">{{ t('admin.ops.systemLogs.written') }} {{ health.written_count }}</span>
-        <span class="rounded-md bg-amber-100 px-2 py-1 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{{ t('admin.ops.systemLogs.dropped') }} {{ health.dropped_count }}</span>
-        <span class="rounded-md bg-red-100 px-2 py-1 text-red-700 dark:bg-red-900/30 dark:text-red-300">{{ t('admin.ops.systemLogs.failed') }} {{ health.write_failed_count }}</span>
+    </form>
+    <div v-if="showFilters" id="ops-log-filters" class="ops-log-filter-panel">
+      <div class="ops-log-fields">
+        <PFormField v-slot="field" id="ops-log-start" :label="t('admin.ops.systemLogs.startTime')"><PInput :id="field.controlId" v-model="filters.start_time" type="datetime-local" /></PFormField>
+        <PFormField v-slot="field" id="ops-log-end" :label="t('admin.ops.systemLogs.endTime')"><PInput :id="field.controlId" v-model="filters.end_time" type="datetime-local" /></PFormField>
+        <PSelect v-model="filters.level" :options="filterLevelOptions" :label="t('admin.ops.systemLogs.level')" />
+        <PFormField v-for="field in filterFields" :id="'ops-log-' + field.key" :key="field.key" :label="field.label"><PInput :id="'ops-log-' + field.key" v-model="filters[field.key]" :placeholder="'placeholder' in field ? field.placeholder : undefined" /></PFormField>
       </div>
+      <PButton variant="ghost" @click="resetFilters">{{ t('common.reset') }}</PButton>
     </div>
-
-    <div class="admin-form-section mb-4 !space-y-3 !rounded-xl !p-3">
-      <div class="mb-2 flex items-center justify-between">
-        <div class="text-xs font-semibold text-gray-700 dark:text-gray-200">{{ t('admin.ops.systemLogs.runtimeConfig') }}</div>
-        <span v-if="runtimeLoading" class="text-xs text-gray-500">{{ t('common.loading') }}</span>
-      </div>
-      <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.level') }}
-          <Select v-model="runtimeConfig.level" class="mt-1" :options="runtimeLevelOptions" />
-        </label>
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.stacktraceThreshold') }}
-          <Select v-model="runtimeConfig.stacktrace_level" class="mt-1" :options="stacktraceLevelOptions" />
-        </label>
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.samplingInitial') }}
-          <input v-model.number="runtimeConfig.sampling_initial" type="number" min="1" class="input mt-1" />
-        </label>
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.samplingThereafter') }}
-          <input v-model.number="runtimeConfig.sampling_thereafter" type="number" min="1" class="input mt-1" />
-        </label>
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.retentionDays') }}
-          <LogRetentionSelect v-model="runtimeConfig.retention_days" :label="t('admin.ops.systemLogs.retentionDays')" class="mt-1" />
-          <span class="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.retentionDaysHint') }}</span>
-        </label>
-        <label class="text-xs text-gray-600 dark:text-gray-300">
-          {{ t('admin.ops.systemLogs.requestRetentionDays') }}
-          <LogRetentionSelect v-model="runtimeConfig.request_retention_days" :label="t('admin.ops.systemLogs.requestRetentionDays')" allow-forever class="mt-1" />
-          <span class="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.requestRetentionDaysHint') }}</span>
-        </label>
-        <div class="md:col-span-2 xl:col-span-6">
-          <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                <input v-model="runtimeConfig.caller" type="checkbox" />
-                {{ t('admin.ops.systemLogs.caller') }}
-              </label>
-              <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                <input v-model="runtimeConfig.enable_sampling" type="checkbox" />
-                {{ t('admin.ops.systemLogs.sampling') }}
-              </label>
-              <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                <input v-model="runtimeConfig.persist_access_logs" type="checkbox" />
-                {{ t('admin.ops.systemLogs.persistAccessLogs') }}
-              </label>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 lg:justify-end">
-              <button type="button" class="btn btn-primary btn-sm" :disabled="runtimeSaving || runtimeLoading || !runtimeConfigLoaded" @click="saveRuntimeConfig">
-                {{ runtimeSaving ? t('common.saving') : t('admin.ops.systemLogs.saveAndApply') }}
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" :disabled="runtimeSaving" @click="resetRuntimeConfig">
-                {{ t('admin.ops.systemLogs.resetDefaults') }}
-              </button>
-            </div>
-          </div>
+    <PInlineAlert v-if="logsError" tone="danger" :title="logsError"><template #actions><PButton variant="ghost" @click="fetchLogs">{{ t('common.retry') }}</PButton></template></PInlineAlert>
+    <PSkeleton v-if="loading && !hasData" height="160px" />
+    <PEmptyState v-else-if="!hasData && !logsError" :title="t('admin.ops.systemLogs.empty')" />
+    <div v-else-if="hasData && !isDesktopViewport" class="ops-log-records">
+      <article v-for="row in logs" :key="row.id">
+        <div class="ops-logs-heading"><PBadge :tone="levelTone(row.level)">{{ row.level }}</PBadge><time>{{ formatTime(row.created_at) }}</time></div>
+        <p v-if="row.host" class="ops-log-host">{{ row.host }}</p>
+        <p class="ops-log-message">{{ formatSystemLogDetail(row) }}</p>
+      </article>
+    </div>
+    <PTable v-else-if="hasData" :caption="t('admin.ops.systemLogs.title')" class="ops-log-table">
+      <thead><tr><th>{{ t('admin.ops.systemLogs.time') }}</th><th>{{ t('admin.ops.systemLogs.host') }}</th><th>{{ t('admin.ops.systemLogs.level') }}</th><th>{{ t('admin.ops.systemLogs.logDetails') }}</th></tr></thead>
+      <tbody><tr v-for="row in logs" :key="row.id">
+        <td><time>{{ formatTime(row.created_at) }}</time></td><td class="ops-log-host">{{ row.host || '-' }}</td><td><PBadge :tone="levelTone(row.level)">{{ row.level }}</PBadge></td><td class="ops-log-message">{{ formatSystemLogDetail(row) }}</td>
+      </tr></tbody>
+    </PTable>
+    <PPagination :page="page" :page-size="pageSize" :total="total" :page-size-options="[10, 20, 50, 100]" :loading="loading" :label="t('admin.ops.systemLogs.title')" :previous-label="t('common.back')" :next-label="t('common.next')" :size-label="t('admin.ops.systemLogs.pageSize')" @update:page="onPageChange" @update:page-size="onPageSizeChange" />
+    <details class="ops-log-runtime">
+      <summary>{{ t('admin.ops.systemLogs.runtimeConfig') }}</summary>
+      <PInlineAlert v-if="runtimeError" tone="danger" :title="t('admin.ops.systemLogs.runtimeConfigLoadFailed')"><template #actions><PButton variant="ghost" @click="loadRuntimeConfig">{{ t('common.retry') }}</PButton></template></PInlineAlert>
+      <form class="ops-log-runtime-form" @submit.prevent="saveRuntimeConfig">
+        <fieldset :disabled="runtimeLoading || runtimeSaving || !runtimeConfigLoaded" class="ops-log-fields">
+          <PFormField v-slot="field" :label="t('admin.ops.systemLogs.level')"><PSelect :id="field.controlId" v-model="runtimeConfig.level" :options="runtimeLevelOptions" :label="t('admin.ops.systemLogs.level')" :disabled="runtimeLoading || runtimeSaving || !runtimeConfigLoaded" /></PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.systemLogs.stacktraceThreshold')"><PSelect :id="field.controlId" v-model="runtimeConfig.stacktrace_level" :options="stacktraceLevelOptions" :label="t('admin.ops.systemLogs.stacktraceThreshold')" :disabled="runtimeLoading || runtimeSaving || !runtimeConfigLoaded" /></PFormField>
+          <PFormField v-slot="field" id="ops-sampling-initial" :label="t('admin.ops.systemLogs.samplingInitial')"><PInput :id="field.controlId" :model-value="String(runtimeConfig.sampling_initial)" type="number" min="1" step="1" @update:model-value="runtimeConfig.sampling_initial = $event === '' ? NaN : Number($event)" /></PFormField>
+          <PFormField v-slot="field" id="ops-sampling-thereafter" :label="t('admin.ops.systemLogs.samplingThereafter')"><PInput :id="field.controlId" :model-value="String(runtimeConfig.sampling_thereafter)" type="number" min="1" step="1" @update:model-value="runtimeConfig.sampling_thereafter = $event === '' ? NaN : Number($event)" /></PFormField>
+          <LogRetentionSelect v-model="runtimeConfig.retention_days" :label="t('admin.ops.systemLogs.retentionDays')" />
+          <LogRetentionSelect v-model="runtimeConfig.request_retention_days" :label="t('admin.ops.systemLogs.requestRetentionDays')" allow-forever />
+        </fieldset>
+        <div class="ops-log-switches">
+          <PSwitch v-model="runtimeConfig.caller" :label="t('admin.ops.systemLogs.caller')" :disabled="runtimeLoading || runtimeSaving || !runtimeConfigLoaded" />
+          <PSwitch v-model="runtimeConfig.enable_sampling" :label="t('admin.ops.systemLogs.sampling')" :disabled="runtimeLoading || runtimeSaving || !runtimeConfigLoaded" />
+          <PSwitch v-model="runtimeConfig.persist_access_logs" :label="t('admin.ops.systemLogs.persistAccessLogs')" :disabled="runtimeLoading || runtimeSaving || !runtimeConfigLoaded" />
         </div>
-      </div>
-      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.persistAccessLogsHint') }}</p>
-      <p v-if="health.last_error" class="mt-2 text-xs text-red-600 dark:text-red-400">{{ t('admin.ops.systemLogs.latestWriteError') }} {{ health.last_error }}</p>
-    </div>
-
-    <div class="admin-toolbar-surface mb-4 grid grid-cols-1 gap-3 md:grid-cols-5">
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.timeRange') }}
-        <Select v-model="filters.time_range" class="mt-1" :options="timeRangeOptions" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.startTime') }}
-        <input v-model="filters.start_time" type="datetime-local" class="input mt-1" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.endTime') }}
-        <input v-model="filters.end_time" type="datetime-local" class="input mt-1" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.level') }}
-        <Select v-model="filters.level" class="mt-1" :options="filterLevelOptions" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.component') }}
-        <input v-model="filters.component" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.componentPlaceholder')" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.host') }}
-        <input v-model="filters.host" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        request_id
-        <input v-model="filters.request_id" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        client_request_id
-        <input v-model="filters.client_request_id" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        user_id
-        <input v-model="filters.user_id" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.keyId') }}
-        <input v-model="filters.api_key_id" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        account_id
-        <input v-model="filters.account_id" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.platform') }}
-        <input v-model="filters.platform" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.model') }}
-        <input v-model="filters.model" type="text" class="input mt-1" />
-      </label>
-      <label class="text-xs text-gray-600 dark:text-gray-300">
-        {{ t('admin.ops.systemLogs.keyword') }}
-        <input v-model="filters.q" type="text" class="input mt-1" :placeholder="t('admin.ops.systemLogs.keywordPlaceholder')" />
-      </label>
-    </div>
-
-    <div class="mb-3 flex flex-wrap gap-2">
-      <button type="button" class="btn btn-primary btn-sm" @click="applyFilters">{{ t('admin.ops.systemLogs.search') }}</button>
-      <button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">{{ t('common.reset') }}</button>
-      <button type="button" class="btn btn-danger btn-sm" @click="cleanupCurrentFilter">{{ t('admin.ops.systemLogs.cleanCurrentFilters') }}</button>
-      <button type="button" class="btn btn-secondary btn-sm" @click="fetchHealth">{{ t('admin.ops.systemLogs.refreshHealth') }}</button>
-    </div>
-
-    <div class="admin-list-surface">
-      <div v-if="loading" class="px-4 py-8 text-center text-sm text-gray-500">{{ t('common.loading') }}</div>
-      <div v-else-if="!hasData" class="px-4 py-8 text-center text-sm text-gray-500">{{ t('admin.ops.systemLogs.empty') }}</div>
-      <div v-else-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
-        <div v-for="row in logs" :key="row.id" class="space-y-1.5 p-3">
-          <div class="flex items-center justify-between gap-2">
-            <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-semibold" :class="levelBadgeClass(row.level)">
-              {{ row.level }}
-            </span>
-            <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatTime(row.created_at) }}</span>
-          </div>
-          <div v-if="row.host" class="truncate text-xs text-gray-500 dark:text-gray-400" :title="row.host">
-            {{ row.host }}
-          </div>
-          <div class="whitespace-normal break-all text-xs text-gray-700 dark:text-gray-300">
-            {{ formatSystemLogDetail(row) }}
-          </div>
+        <p class="ops-log-hint">{{ t('admin.ops.systemLogs.persistAccessLogsHint') }}</p>
+        <p class="ops-log-hint">{{ t('admin.ops.systemLogs.requestRetentionDaysHint') }}</p>
+        <PInlineAlert v-if="runtimeSaveError" tone="danger">{{ runtimeSaveError }}</PInlineAlert>
+        <div class="ops-log-actions">
+          <PButton type="submit" variant="primary" :loading="runtimeSaving" :disabled="runtimeLoading || !runtimeConfigLoaded">{{ t('admin.ops.systemLogs.saveAndApply') }}</PButton>
+          <PButton variant="secondary" :disabled="runtimeSaving || runtimeLoading" @click="openConfirmation('reset')">{{ t('admin.ops.systemLogs.resetDefaults') }}</PButton>
         </div>
+      </form>
+    </details>
+    <PDialog v-model:open="confirmationOpen" width="narrow" :title="t(confirmation === 'cleanup' ? 'admin.ops.systemLogs.cleanCurrentFilters' : 'admin.ops.systemLogs.resetDefaults')" :close-label="t('common.close')" :dismissible="!cleanupBusy && !runtimeSaving" :close-on-backdrop="!cleanupBusy && !runtimeSaving">
+      <p>{{ t(confirmation === 'cleanup' ? 'admin.ops.systemLogs.cleanupConfirm' : 'admin.ops.systemLogs.resetRuntimeConfigConfirm') }}</p>
+      <PInlineAlert v-if="actionError" tone="danger">{{ actionError }}</PInlineAlert>
+      <div class="ops-log-actions ops-log-confirm">
+        <PButton variant="secondary" :disabled="cleanupBusy || runtimeSaving" @click="confirmationOpen = false">{{ t('common.cancel') }}</PButton>
+        <PButton :variant="confirmation === 'cleanup' ? 'danger' : 'primary'" :loading="cleanupBusy || runtimeSaving" @click="confirmAction">{{ t('common.confirm') }}</PButton>
       </div>
-      <div v-else class="overflow-auto">
-        <table class="min-w-full table-fixed divide-y divide-gray-200 dark:divide-dark-700">
-          <thead class="bg-gray-50 dark:bg-dark-900">
-            <tr>
-              <th class="w-[170px] px-3 py-2 text-left text-[11px] font-semibold text-gray-500">{{ t('admin.ops.systemLogs.time') }}</th>
-              <th class="w-[160px] px-3 py-2 text-left text-[11px] font-semibold text-gray-500">{{ t('admin.ops.systemLogs.host') }}</th>
-              <th class="w-[80px] px-3 py-2 text-left text-[11px] font-semibold text-gray-500">{{ t('admin.ops.systemLogs.level') }}</th>
-              <th class="px-3 py-2 text-left text-[11px] font-semibold text-gray-500">{{ t('admin.ops.systemLogs.logDetails') }}</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100 dark:divide-dark-800">
-            <tr v-for="row in logs" :key="row.id" class="admin-list-row align-top">
-              <td class="px-3 py-2 text-xs text-gray-700 dark:text-gray-300">{{ formatTime(row.created_at) }}</td>
-              <td class="px-3 py-2 text-xs text-gray-700 dark:text-gray-300">
-                <span class="block truncate" :title="row.host || '-'">{{ row.host || '-' }}</span>
-              </td>
-              <td class="px-3 py-2 text-xs">
-                <span class="inline-flex rounded-full px-2 py-0.5 font-semibold" :class="levelBadgeClass(row.level)">
-                  {{ row.level }}
-                </span>
-              </td>
-              <td class="px-3 py-2 text-xs text-gray-700 dark:text-gray-300 whitespace-normal break-all">
-                {{ formatSystemLogDetail(row) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <Pagination
-        :total="total"
-        :page="page"
-        :page-size="pageSize"
-        @update:page="onPageChange"
-        @update:page-size="onPageSizeChange"
-      />
-    </div>
+    </PDialog>
   </section>
 </template>
+
+<style scoped>
+.ops-logs { display: grid; gap: 16px; min-width: 0; border-top: 1px solid var(--p-color-border-subtle); padding-top: 24px; color: var(--p-color-text); }
+.ops-logs-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ops-logs-heading h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.ops-log-metrics { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 0; font-size: 12px; }
+.ops-log-metrics > div { display: flex; align-items: center; gap: 8px; }
+.ops-log-metrics dt { color: var(--p-color-text-secondary); }.ops-log-metrics dd { margin: 0; font-variant-numeric: tabular-nums; }
+.ops-log-toolbar { display: grid; grid-template-columns: minmax(100px, 140px) minmax(160px, 1fr) auto; align-items: center; gap: 8px; }
+.ops-log-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ops-log-filter-panel { display: grid; justify-items: start; gap: 12px; }
+.ops-log-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; border: 0; padding: 0; min-width: 0; width: 100%; align-items: start; }
+.ops-log-fields > * { min-width: 0; }
+.ops-log-records article { display: grid; gap: 8px; padding-block: 12px; border-bottom: 1px solid var(--p-color-border-subtle); }
+.ops-log-records time, .ops-log-host { color: var(--p-color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.ops-log-records p { margin: 0; }
+.ops-log-message { font-family: var(--p-font-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ops-log-table :deep(table) { table-layout: fixed; width: 100%; }
+.ops-log-table :deep(th:first-child) { width: 170px; }.ops-log-table :deep(th:nth-child(2)) { width: 140px; }.ops-log-table :deep(th:nth-child(3)) { width: 80px; }
+.ops-log-table :deep(td) { vertical-align: top; }
+.ops-log-runtime { border-top: 1px solid var(--p-color-border-subtle); padding-top: 8px; }
+.ops-log-runtime summary { cursor: pointer; padding-block: 12px; font-size: 13px; }
+.ops-log-runtime summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.ops-log-runtime-form { display: grid; gap: 16px; padding-top: 8px; }
+.ops-log-switches { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.ops-log-hint { margin: 0; font-size: 12px; color: var(--p-color-text-secondary); }
+.ops-log-confirm { justify-content: end; margin-top: 16px; }
+@container (max-width: 700px) { .ops-log-toolbar { grid-template-columns: minmax(90px, 120px) minmax(0, 1fr); }.ops-log-toolbar .ops-log-actions { grid-column: 1 / -1; }.ops-log-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 400px) { .ops-log-fields { grid-template-columns: minmax(0, 1fr); } }
+@media (pointer: coarse) { .ops-log-runtime summary { min-height: 44px; } }
+</style>
