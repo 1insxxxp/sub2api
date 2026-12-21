@@ -621,7 +621,8 @@
       "mode": "main",
       "component": "frontend/src/views/setup/SetupWizardView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "setup-wizard"
     },
     {
       "id": "main:/subscriptions",
@@ -1874,6 +1875,24 @@
         "frontend/src/components/affiliate/__tests__/AffiliateTierIdentity.spec.ts",
         "frontend/passion-preview/check_affiliate_user.py"
       ]
+    },
+    {
+      "id": "setup-wizard",
+      "status": "review",
+      "sources": [{
+        "path": "frontend/src/views/setup/SetupWizardView.vue",
+        "publicComponents": ["PBadge", "PButton", "PFormField", "PIcon", "PInlineAlert", "PInput", "PPageHeader", "PSelect", "PSpinner", "PSwitch"],
+        "styleGuard": true
+      }],
+      "regions": ["独立安装页、主题导航、四步配置、原生数字输入、SSL与TLS、连接测试及安装复核", "状态轮询、重试及安装完成跳转"],
+      "compatibility": [
+        "保留安装接口、字段结构、监听参数默认值、连接前置验证和显式提交",
+        "按测试时的配置快照确认连接，参数修改后重新测试；Redis TLS仅在Redis步骤设置",
+        "保留60次服务就绪轮询与完成后的登录跳转，离页取消轮询和定时任务",
+        "本地Vite仅代理/setup/接口，/setup页面不再误入后端代理"
+      ],
+      "remaining": ["真实首次安装与服务重启未执行", "移动真机、读屏与跨浏览器验收"],
+      "evidence": ["frontend/src/views/setup/__tests__/SetupWizardView.spec.ts", "frontend/src/__tests__/vite-cache.spec.ts", "frontend/passion-preview/check_setup.py"]
     }
   ]
 }

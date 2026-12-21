@@ -88,11 +88,11 @@
 .p-spinner { border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; }
 @keyframes p-spin { to { transform: rotate(1turn); } }
 .p-fields, .p-field, .p-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); }
-.p-field { gap: var(--p-space-6); font: var(--p-type-label); }
+.p-field { align-content: start; gap: var(--p-space-6); font: var(--p-type-label); }
 .p-help, .p-stat dt, .p-chart figcaption > span, .p-page-header p, .p-settings p { color: var(--p-color-text-secondary); font: var(--p-type-label); }
 .p-danger { color: var(--p-color-danger); }
 .p-input, .p-textarea, .p-select-trigger { width: 100%; font: var(--p-input-font); }
-.p-input input { min-width: 0; flex: 1; background: transparent; padding: 0; border: 0; }
+.p-input input { min-width: 0; min-height: calc(max(var(--p-target), var(--p-height)) - 2px); align-self: stretch; flex: 1; background: transparent; padding: 0; border: 0; }
 .p-query { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--p-space-6); }
 .p-query .p-input[data-size="compact"] { --p-height: var(--p-size-control-compact); }
 .p-query .p-input[data-size="comfortable"] { --p-height: var(--p-size-control-comfortable); }

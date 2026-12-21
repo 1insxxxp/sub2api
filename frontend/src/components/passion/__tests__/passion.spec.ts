@@ -41,6 +41,21 @@ describe('Passion UI preview contracts', () => {
     expect(second.element.value).toBe('  0  ')
   })
 
+  it('focuses the input from its padding without stealing focus from a suffix control', async () => {
+    const wrapper = mount(PInput, {
+      props: { modelValue: '' },
+      slots: { suffix: '<button type="button">Show</button>' },
+      attachTo: document.body
+    })
+    const focus = vi.spyOn(wrapper.get('input').element, 'focus')
+    await wrapper.trigger('click')
+    expect(focus).toHaveBeenCalledOnce()
+    focus.mockClear()
+    await wrapper.get('button').trigger('click')
+    expect(focus).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('skips disabled options, keeps numeric zero and closes without changing on Escape', async () => {
     const wrapper = mount(PSelect, { props: {
       modelValue: null, label: 'Group', options: [

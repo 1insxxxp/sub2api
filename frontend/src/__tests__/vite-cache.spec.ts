@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfigFromFile } from 'vite'
 
@@ -8,6 +9,24 @@ afterEach(() => {
 })
 
 describe('development dependency cache', () => {
+  it('does not emit a JavaScript config that could shadow the TypeScript source', () => {
+    const config = JSON.parse(readFileSync(resolve(__dirname, '../../tsconfig.node.json'), 'utf8'))
+    expect(config.compilerOptions.emitDeclarationOnly).toBe(true)
+  })
+
+  it('proxies setup APIs without capturing the setup page route', async () => {
+    vi.stubEnv('VITE_DEV_SKIP_TYPECHECKER', 'true')
+    const directory = resolve(__dirname, '../..')
+    const loaded = await loadConfigFromFile({ command: 'serve', mode: 'development' }, resolve(directory, 'vite.config.ts'), directory)
+    const proxy = loaded?.config.server?.proxy ?? {}
+    const matches = (path: string) => Object.keys(proxy).some(prefix => path.startsWith(prefix))
+    expect(matches('/setup')).toBe(false)
+    expect(matches('/setup/status')).toBe(true)
+    expect(matches('/setup/test-db')).toBe(true)
+    expect(matches('/setup/test-redis')).toBe(true)
+    expect(matches('/setup/install')).toBe(true)
+  })
+
   it('keeps the cache inside this checkout when node_modules is shared', async () => {
     vi.stubEnv('VITE_DEV_SKIP_TYPECHECKER', 'true')
     const frontendDirectory = resolve(__dirname, '../..')
