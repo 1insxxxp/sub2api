@@ -1,36 +1,36 @@
 <template>
-  <div class="mt-5 grid grid-cols-2 gap-2">
+  <div class="metric-pair">
     <div
-      class="rounded-xl p-3 bg-gray-50/80 dark:bg-dark-900/40 border border-gray-100 dark:border-dark-700/50"
+      class="metric-value"
     >
       <div
-        class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400"
+        class="metric-label"
       >
-        <Icon :name="primaryIcon" size="xs" />
+        <PIcon :name="primaryIcon" size="small" />
         <span>{{ primaryLabel }}</span>
       </div>
-      <div class="mt-1.5 text-lg font-bold font-mono tabular-nums text-gray-900 dark:text-gray-100">
-        {{ primaryValue }}<span class="text-xs font-normal text-gray-400 ml-0.5">{{ primaryUnit }}</span>
+      <div class="metric-reading">
+        {{ primaryValue }}<span>{{ primaryUnit }}</span>
       </div>
     </div>
     <div
-      class="rounded-xl p-3 bg-gray-50/80 dark:bg-dark-900/40 border border-gray-100 dark:border-dark-700/50"
+      class="metric-value"
     >
       <div
-        class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400"
+        class="metric-label"
       >
-        <Icon :name="secondaryIcon" size="xs" />
+        <PIcon :name="secondaryIcon" size="small" />
         <span>{{ secondaryLabel }}</span>
       </div>
-      <div class="mt-1.5 text-lg font-bold font-mono tabular-nums text-gray-900 dark:text-gray-100">
-        {{ secondaryValue }}<span class="text-xs font-normal text-gray-400 ml-0.5">{{ secondaryUnit }}</span>
+      <div class="metric-reading">
+        {{ secondaryValue }}<span>{{ secondaryUnit }}</span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import Icon from '@/components/icons/Icon.vue'
+import { PIcon } from '@/components/passion'
 
 defineProps<{
   primaryLabel: string
@@ -43,3 +43,11 @@ defineProps<{
   secondaryIcon: 'bolt' | 'globe' | 'clock' | 'link'
 }>()
 </script>
+
+<style scoped>
+.metric-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 16px; }
+.metric-value { min-width: 0; }
+.metric-label { display: flex; align-items: center; gap: 4px; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.metric-reading { margin-top: 4px; color: var(--p-color-text); font: var(--p-type-section); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metric-reading span { margin-left: 2px; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+</style>

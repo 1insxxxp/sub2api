@@ -24,6 +24,19 @@ beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); list.mockReset().mo
 afterEach(() => { wrapper?.unmount(); vi.useRealTimers(); localStorage.clear() })
 
 describe('channel monitor refresh interval', () => {
+  it('preserves records after refresh failure and allows retry from the inline error', async () => {
+    const item = { id: 1, name: 'Fixture' }
+    list.mockResolvedValueOnce({ items: [item] }).mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce({ items: [] })
+    wrapper = mountView(); await flushPromises()
+    await wrapper.get('.refresh').trigger('click'); await flushPromises()
+    expect(wrapper.findComponent({ name: 'MonitorCardGrid' }).props('items')).toEqual([item])
+    const error = wrapper.findComponent({ name: 'PErrorState' })
+    expect(error.props('message')).toBe('unavailable')
+    error.vm.$emit('retry'); await flushPromises()
+    expect(wrapper.findComponent({ name: 'PErrorState' }).exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'MonitorCardGrid' }).props('items')).toEqual([])
+  })
+
   it('keeps automatic refresh disabled after reopening the page', async () => {
     wrapper = mountView(); await flushPromises()
     await wrapper.get('.disable').trigger('click')

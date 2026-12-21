@@ -1,6 +1,6 @@
 /**
- * Structure contracts: channel-monitor-v2 + studio shells must use project
- * design-system utility classes rather than isolated flat RGB skins.
+ * Migrated user surfaces use Passion controls. Legacy admin settings retain
+ * their existing contracts until their own migration batch.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -13,16 +13,14 @@ function read(rel: string) {
 }
 
 describe('channel-monitor-v2 design system structure', () => {
-  it('user ChannelStatus V2 shell uses page-header, card, btn, tabs utilities', () => {
+  it('user ChannelStatus V2 shell uses public controls and semantic sections', () => {
     // Route wrapper may switch V1/V2; design chrome lives on the V2 implementation.
     const src = read('views/user/ChannelStatusV2View.vue')
-    expect(src).toContain('page-header')
-    expect(src).toContain('page-title')
-    expect(src).toContain('class="card')
-    expect(src).toContain('btn btn-secondary')
-    expect(src).toContain('class="tab')
-    expect(src).toContain('tab-active')
-    expect(src).toContain('badge badge-warning')
+    expect(src).toContain('PSegmentedControl')
+    expect(src).toContain('PIconButton')
+    expect(src).toContain('PBadge')
+    expect(src).toContain('PSelect')
+    expect(src).toContain('monitor-health.css')
     // Compact single-row toolbar
     expect(src).toContain('monitor-toolbar')
     expect(src).toContain('clearFilters')
@@ -30,9 +28,8 @@ describe('channel-monitor-v2 design system structure', () => {
     expect(src).toContain("'cache'")
     expect(src).toContain("t('channelMonitorV2.ranges.15m')")
     expect(src).toContain("['15m', '90m', '24h', '7d', '30d']")
-    // Ops elevation: rounded-3xl + ring surfaces
-    expect(src).toContain('rounded-3xl')
-    expect(src).toContain('ring-1 ring-gray-900/5')
+    expect(src).not.toContain('rounded-3xl')
+    expect(src).toContain('var(--p-color-text)')
     // Overview-first KPI strip before primary viz
     expect(src.indexOf('summaryAria')).toBeLessThan(src.indexOf('MonitorTrendChart'))
     // No page-level fixed min-width that forces viewport horizontal scroll
@@ -47,11 +44,11 @@ describe('channel-monitor-v2 design system structure', () => {
     expect(src).toContain('MonitorTrendChart')
   })
 
-  it('RelayPulseMatrix uses card chrome, matrix scroll, and hover tooltips (no click modal)', () => {
+  it('RelayPulseMatrix uses semantic sections, bounded scrolling and instant tooltips', () => {
     const src = read('features/channel-monitor-v2/RelayPulseMatrix.vue')
-    expect(src).toContain('class="card')
-    expect(src).toContain('card-header')
-    expect(src).toContain('card-body')
+    expect(src).toContain('class="monitor-matrix-card passion-monitor"')
+    expect(src).toContain('PBadge')
+    expect(src).toContain('PIconButton')
     expect(src).toContain('matrix-scroll')
     expect(src).toMatch(/max-h-\[min\(42vh/)
     expect(src).toContain('overflow-auto')
@@ -61,34 +58,36 @@ describe('channel-monitor-v2 design system structure', () => {
     expect(src).toContain('pulse-track-shell')
     expect(src).toContain('overflow-wrap: anywhere')
     expect(src).toContain('grid-column: 1 / -1')
-    expect(src).toContain('rounded-3xl')
-    expect(src).toContain('ring-1 ring-gray-900/5')
+    expect(src).not.toContain('rounded-3xl')
+    expect(src).toContain('@scroll.capture="hideTooltip"')
+    expect(src).toContain('@pointerup="onTouchCell($event, slot)"')
+    expect(src).toContain('var(--p-layer-popover)')
     expect(src).not.toContain('modal-overlay')
     expect(src).not.toContain('modal-content')
   })
 
-  it('MetricCell uses stat-card utility', () => {
+  it('MetricCell exposes health state through semantic styling', () => {
     const src = read('features/channel-monitor-v2/MetricCell.vue')
-    expect(src).toContain('stat-card')
-    expect(src).toContain('stat-label')
-    expect(src).toContain('stat-value')
-    expect(src).toContain('rounded-3xl')
+    expect(src).toContain('monitor-metric')
+    expect(src).toContain(':data-state=')
+    expect(src).toContain('var(--p-color-danger)')
   })
 
-  it('MonitorTrendChart uses Ops chart shell tokens', () => {
+  it('MonitorTrendChart uses reactive chart colors and public feedback controls', () => {
     const src = read('features/channel-monitor-v2/MonitorTrendChart.vue')
-    expect(src).toContain('class="card')
-    expect(src).toContain('rounded-3xl')
-    expect(src).toContain('ring-1 ring-gray-900/5')
-    expect(src).toContain('EmptyState')
-    expect(src).toContain('min-h-[360px]')
+    expect(src).toContain('class="monitor-chart"')
+    expect(src).toContain('usePassionColors')
+    expect(src).toContain('PEmptyState')
+    expect(src).toContain('PSkeleton')
+    expect(src).toContain('min-height: 360px')
   })
 
-  it('FilterMultiSelect uses rounded-xl input chrome and dropdown utility', () => {
+  it('FilterMultiSelect uses owned native popover and public checkbox controls', () => {
     const src = read('features/channel-monitor-v2/FilterMultiSelect.vue')
-    expect(src).toContain('rounded-xl')
-    expect(src).toContain('dropdown')
-    expect(src).toContain('dropdown-item')
+    expect(src).toContain('popover="manual"')
+    expect(src).toContain('PCheckbox')
+    expect(src).toContain('var(--p-layer-popover)')
+    expect(src).not.toContain('100000020')
   })
 
   it('MonitorSettingsPanel uses page-header, card, btn-primary, tabs', () => {

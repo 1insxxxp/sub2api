@@ -1,43 +1,38 @@
 <template>
   <section
-    class="monitor-matrix-card card flex min-h-[360px] flex-col overflow-visible !rounded-3xl !border-0 !p-6 shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700"
+    class="monitor-matrix-card passion-monitor"
   >
-    <div class="card-header mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3 !border-0 !p-0">
+    <div class="matrix-heading">
       <div class="min-w-0">
-        <h2 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-          <span class="inline-flex h-4 w-4 text-emerald-500" aria-hidden="true">
-            <Icon name="grid" size="sm" />
-          </span>
+        <h2>
+          <PIcon name="grid" size="small" />
           {{ t('channelMonitorV2.matrix.title') }}
         </h2>
-        <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
+        <p>
           {{ t('channelMonitorV2.matrix.description') }}
         </p>
       </div>
-      <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 text-xs text-gray-500 dark:text-gray-400 sm:w-auto">
-        <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
-        <span class="hidden text-[11px] text-gray-400 dark:text-dark-400 sm:inline">{{ t('channelMonitorV2.matrix.wheelZoomX') }}</span>
-        <button
-          type="button"
-          class="inline-flex shrink-0 items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
+      <div class="matrix-tools">
+        <PBadge>{{ bucketLabel }}</PBadge>
+        <PIconButton icon="refresh" :label="t('channelMonitorV2.matrix.resetZoom')"
           :disabled="!zoomed"
           @click="resetMatrixZoom"
-        >
-          {{ t('channelMonitorV2.matrix.resetZoom') }}
-        </button>
+        />
       </div>
     </div>
 
-    <div class="card-body min-h-0 flex-1 !p-0">
+    <div class="min-h-0 flex-1">
       <div
         v-if="rows.length"
         ref="scrollRef"
-        class="matrix-scroll max-h-[min(42vh,420px)] max-w-full overflow-auto rounded-2xl bg-gray-50/60 p-2 dark:bg-dark-900/30"
+        class="matrix-scroll max-h-[min(42vh,420px)] max-w-full overflow-auto"
         @wheel="onMatrixWheel"
+        @scroll.capture="hideTooltip"
+        @pointercancel="hideTooltip"
       >
         <div class="matrix-table w-full" :style="tableStyle">
           <div
-            class="matrix-header matrix-row sticky top-0 z-[3] bg-gray-50 text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:bg-dark-900 dark:text-gray-400"
+            class="matrix-header matrix-row"
             :class="showThroughput ? 'matrix-row--with-tps' : ''"
           >
             <span>{{ t('channelMonitorV2.matrix.dimension') }}</span>
@@ -53,21 +48,21 @@
           <div
             v-for="entry in alignedRows"
             :key="rowKey(entry.row)"
-            class="matrix-row border-b border-gray-100/80 dark:border-dark-700/60"
+            class="matrix-row"
             :class="showThroughput ? 'matrix-row--with-tps' : ''"
           >
-            <div class="dimension-cell flex min-w-0 items-center gap-2 bg-white dark:bg-dark-800" :title="rowLabel(entry.row)">
+            <div class="dimension-cell flex min-w-0 items-center gap-2" :title="rowLabel(entry.row)">
               <span :class="['status-dot', cellClass(entry.row.health, entry.row.metrics.request_count)]"></span>
-              <strong class="dimension-label truncate text-xs font-semibold text-gray-800 dark:text-gray-100">{{ rowLabel(entry.row) }}</strong>
+              <strong class="dimension-label truncate text-xs font-semibold">{{ rowLabel(entry.row) }}</strong>
             </div>
             <strong
-              class="summary-value bg-white text-xs font-medium tabular-nums text-gray-600 dark:bg-dark-800 dark:text-gray-300"
+              class="summary-value"
               :data-mobile-label="t('channelMonitorV2.metrics.successRate')"
             >
               {{ successRate(entry.row.metrics) }}
             </strong>
             <strong
-              class="summary-value bg-white text-xs font-medium tabular-nums text-gray-600 dark:bg-dark-800 dark:text-gray-300"
+              class="summary-value"
               :data-mobile-label="t('channelMonitorV2.metrics.ttft')"
               :title="latencyPrivacy(entry.row.metrics.ttft)"
             >
@@ -75,14 +70,14 @@
             </strong>
             <strong
               v-if="showThroughput"
-              class="summary-value bg-white text-xs font-medium tabular-nums text-gray-600 dark:bg-dark-800 dark:text-gray-300"
+              class="summary-value"
               :data-mobile-label="t('channelMonitorV2.metrics.tps')"
               :title="exactTps(entry.row.metrics.tpm)"
             >
               {{ formatTps(entry.row.metrics.tpm) }}
             </strong>
             <strong
-              class="summary-value bg-white text-xs font-medium tabular-nums text-gray-600 dark:bg-dark-800 dark:text-gray-300"
+              class="summary-value"
               :data-mobile-label="t('channelMonitorV2.metrics.cacheRate')"
             >
               {{ formatPercent(entry.row.metrics.cache_rate) }}
@@ -103,11 +98,11 @@
                   ]"
                   tabindex="0"
                   role="img"
-                  :title="slot.bucket ? bucketTooltip(slot.bucket) : t('channelMonitorV2.matrix.noTrafficAt', { time: formatBucketRange(slot.start) })"
                   :aria-label="slot.bucket ? bucketTooltip(slot.bucket) : t('channelMonitorV2.matrix.noTrafficAt', { time: formatBucketRange(slot.start) })"
-                  @mouseenter="showTooltip($event, slot)"
-                  @mousemove="moveTooltip($event)"
-                  @mouseleave="hideTooltip"
+                  @pointerenter="onPointerEnter($event, slot)"
+                  @pointermove="moveTooltip"
+                  @pointerleave="onPointerLeave"
+                  @pointerup="onTouchCell($event, slot)"
                   @focus="showTooltip($event, slot)"
                   @blur="hideTooltip"
                 >
@@ -138,19 +133,21 @@
         </div>
       </div>
       <div v-else class="flex min-h-[200px] items-center justify-center py-8">
-        <EmptyState
+        <PEmptyState
           :title="t('channelMonitorV2.matrix.emptyTitle')"
           :description="t('channelMonitorV2.empty.description')"
         />
       </div>
 
       <div class="mt-4 flex flex-col gap-2" :aria-label="t('channelMonitorV2.matrix.legendAria')">
-        <div class="flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+        <div class="matrix-legend flex items-center gap-2">
           <span class="shrink-0">{{ t('channelMonitorV2.matrix.bad') }}</span>
-          <div class="score-legend h-2.5 flex-1 overflow-hidden rounded-full"></div>
+          <div class="score-legend h-2.5 flex-1 overflow-hidden rounded-full" aria-hidden="true">
+            <i v-for="level in 11" :key="level" :class="`health-score${level - 1}`"></i>
+          </div>
           <span class="shrink-0">{{ t('channelMonitorV2.matrix.good') }}</span>
         </div>
-        <div class="flex flex-wrap gap-4 text-[11px] text-gray-500 dark:text-gray-400">
+        <div class="matrix-legend flex flex-wrap gap-4">
           <span class="inline-flex items-center gap-1.5"><i class="status-dot health-score10"></i>{{ t('channelMonitorV2.matrix.healthyLegend') }}</span>
           <span class="inline-flex items-center gap-1.5"><i class="status-dot health-score6"></i>{{ t('channelMonitorV2.matrix.warningLegend') }}</span>
           <span class="inline-flex items-center gap-1.5"><i class="status-dot health-score2"></i>{{ t('channelMonitorV2.matrix.criticalLegend') }}</span>
@@ -163,7 +160,9 @@
     <Teleport to="body">
       <div
         v-if="floatingTooltip.visible"
-        class="matrix-floating-tooltip"
+        ref="tooltip"
+        v-bind="appearance"
+        class="matrix-floating-tooltip passion-ui"
         :style="{ left: `${floatingTooltip.x}px`, top: `${floatingTooltip.y}px` }"
         role="tooltip"
       >
@@ -182,7 +181,8 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import type {
   LatencyMetric,
   MonitorCoverage,
@@ -191,8 +191,9 @@ import type {
   MonitorMatrixRow,
   MonitorMetric,
 } from '@/api/channelMonitorV2'
-import EmptyState from '@/components/common/EmptyState.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PBadge, PEmptyState, PIcon, PIconButton } from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
+import './monitor-health.css'
 import {
   formatLatencyPrivacy,
   formatMonitorMs,
@@ -215,6 +216,10 @@ import {
 
 type HealthMode = 'overall' | 'success' | 'ttft' | 'cache'
 const { t, locale } = useI18n()
+const appearance = usePassionAppearance()
+const tooltip = ref<HTMLElement>()
+let tooltipAnchor: HTMLElement | null = null
+let touchStart: { x: number; y: number; moved: boolean } | undefined
 
 const props = withDefaults(
   defineProps<{
@@ -264,7 +269,7 @@ const allBucketStarts = computed(() => {
 const bucketStarts = computed(() => sliceByZoom(allBucketStarts.value, zoom.value))
 const tableStyle = computed(() => ({
   '--bucket-count': String(Math.max(1, bucketStarts.value.length)),
-  minWidth: zoomed.value ? `calc(260px + ${pulseMinWidth.value})` : '0',
+  '--matrix-min-width': zoomed.value ? `calc(260px + ${pulseMinWidth.value})` : '0',
 }))
 const pulseMinWidth = computed(() => {
   const count = Math.max(1, bucketStarts.value.length)
@@ -290,7 +295,7 @@ const pulseStyle = computed(() => {
   }
 })
 const axisStart = computed(() =>
-  bucketStarts.value.length ? formatAxisTime(bucketStarts.value[0]) : '时间脉冲'
+  bucketStarts.value.length ? formatAxisTime(bucketStarts.value[0]) : ''
 )
 const axisEnd = computed(() =>
   bucketStarts.value.length ? formatAxisTime(bucketStarts.value[bucketStarts.value.length - 1]) : ''
@@ -424,32 +429,61 @@ function emptyTooltipLines(start: string): string[] {
 }
 
 function showTooltip(event: MouseEvent | FocusEvent, slot: AlignedSlot) {
+  if (touchStart) return
+  tooltipAnchor = event.currentTarget as HTMLElement | null
   floatingTooltip.lines = slot.bucket ? bucketTooltipLines(slot.bucket) : emptyTooltipLines(slot.start)
   floatingTooltip.visible = true
-  positionTooltip(event)
+  void nextTick(positionTooltip)
 }
 
-function moveTooltip(event: MouseEvent) {
-  if (!floatingTooltip.visible) return
-  positionTooltip(event)
+function onPointerEnter(event: PointerEvent, slot: AlignedSlot) {
+  if (event.pointerType !== 'touch') showTooltip(event, slot)
+}
+
+function onPointerLeave(event: PointerEvent) {
+  if (event.pointerType !== 'touch') hideTooltip()
+}
+
+function moveTooltip() {
+  if (floatingTooltip.visible) positionTooltip()
 }
 
 function hideTooltip() {
   floatingTooltip.visible = false
 }
 
-function positionTooltip(event: MouseEvent | FocusEvent) {
-  if ('clientX' in event) {
-    floatingTooltip.x = Math.min(window.innerWidth - 12, Math.max(12, event.clientX))
-    floatingTooltip.y = Math.min(window.innerHeight - 12, Math.max(12, event.clientY)) - 12
-    return
-  }
-  const target = event.target as HTMLElement | null
-  const rect = target?.getBoundingClientRect()
-  if (!rect) return
-  floatingTooltip.x = rect.left + rect.width / 2
-  floatingTooltip.y = rect.top - 10
+function positionTooltip() {
+  const rect = tooltipAnchor?.getBoundingClientRect()
+  const tip = tooltip.value
+  if (!rect || !tip) return
+  floatingTooltip.x = Math.max(8, Math.min(rect.left + rect.width / 2 - tip.offsetWidth / 2, window.innerWidth - tip.offsetWidth - 8))
+  floatingTooltip.y = rect.top - tip.offsetHeight - 8 >= 8
+    ? rect.top - tip.offsetHeight - 8
+    : Math.min(rect.bottom + 8, window.innerHeight - tip.offsetHeight - 8)
 }
+
+function onTouchCell(event: PointerEvent, slot: AlignedSlot) {
+  if (event.pointerType !== 'touch') return
+  const moved = touchStart && (touchStart.moved || Math.hypot(event.clientX - touchStart.x, event.clientY - touchStart.y) > 8)
+  touchStart = undefined
+  if (moved) return hideTooltip()
+  if (floatingTooltip.visible && tooltipAnchor === event.currentTarget) return hideTooltip()
+  showTooltip(event, slot)
+}
+useEventListener(document, 'pointerdown', event => {
+  if (event.pointerType === 'touch') touchStart = { x: event.clientX, y: event.clientY, moved: false }
+  if (!(event.target as HTMLElement).closest('.pulse-cell')) hideTooltip()
+})
+useEventListener(document, 'pointercancel', () => { touchStart = undefined; hideTooltip() })
+useEventListener(document, 'pointerup', () => { touchStart = undefined })
+useEventListener(document, 'pointermove', event => {
+  if (touchStart && Math.hypot(event.clientX - touchStart.x, event.clientY - touchStart.y) > 8) {
+    touchStart.moved = true
+    hideTooltip()
+  }
+})
+useEventListener(document, 'keydown', event => { if (event.key === 'Escape') hideTooltip() })
+useEventListener(window, ['scroll', 'resize'], hideTooltip, true)
 
 function latencyPrivacy(metric: LatencyMetric) {
   return formatLatencyPrivacy(metric.p50_ms, metric.p90_ms, metric.avg_ms, metric.p95_ms)
@@ -493,308 +527,44 @@ function formatBucketRange(value: string) {
 </script>
 
 <style scoped>
-/* dimension | success | ttft | cache | pulse */
-.matrix-row {
-  display: grid;
-  grid-template-columns:
-    minmax(120px, 1.2fr)
-    minmax(52px, 0.34fr)
-    minmax(58px, 0.36fr)
-    minmax(52px, 0.34fr)
-    minmax(120px, 2.8fr);
-  align-items: center;
-  gap: 0.5rem clamp(0.25rem, 0.8vw, 0.625rem);
-  min-height: 2.25rem;
-}
-/* + tokens/s column when throughput visible */
-.matrix-row--with-tps {
-  grid-template-columns:
-    minmax(110px, 1.15fr)
-    minmax(48px, 0.3fr)
-    minmax(54px, 0.32fr)
-    minmax(58px, 0.36fr)
-    minmax(48px, 0.3fr)
-    minmax(120px, 2.6fr);
-}
-.matrix-table,
-.pulse-track {
-  min-width: 0;
-}
-.pulse-track-shell {
-  min-width: 0;
-}
-.mobile-pulse-axis {
-  display: none;
-}
-.status-dot {
-  display: inline-block;
-  height: 0.5rem;
-  width: 0.5rem;
-  flex: none;
-  border-radius: 9999px;
-}
-
-/* Multi-stop green → yellow → red (score10 best … score0 worst) */
-.health-score10 { background: #16a34a; }
-.health-score9  { background: #22c55e; }
-.health-score8  { background: #4ade80; }
-.health-score7  { background: #a3e635; }
-.health-score6  { background: #facc15; }
-.health-score5  { background: #fbbf24; }
-.health-score4  { background: #f59e0b; }
-.health-score3  { background: #f97316; }
-.health-score2  { background: #fb7185; }
-.health-score1  { background: #f87171; }
-.health-score0  { background: rgb(239, 67, 67); }
-/* Coarse fallbacks (older payloads without score) */
-.health-healthy  { background: #22c55e; }
-.health-warning  { background: #f59e0b; }
-.health-critical { background: #ef4444; }
-.health-unknown  { background: #9ca3af; }
-.health-insufficient { background: #94a3b8; }
-.health-no-traffic { background: #d1d5db; }
-
-.score-legend {
-  background: linear-gradient(
-    90deg,
-    rgb(239, 67, 67) 0%,
-    #f87171 15%,
-    #f97316 30%,
-    #f59e0b 45%,
-    #facc15 55%,
-    #a3e635 70%,
-    #22c55e 85%,
-    #16a34a 100%
-  );
-}
-
-.pulse-cell {
-  position: relative;
-  min-width: 0;
-}
-.pulse-cell.has-data {
-  cursor: help;
-}
-.pulse-cell.is-empty {
-  opacity: 0.55;
-  cursor: default;
-}
-.pulse-cell.has-data:hover,
-.pulse-cell.has-data:focus-visible {
-  outline: 2px solid rgb(var(--color-primary-500, 99 102 241) / 0.55);
-  outline-offset: 1px;
-  z-index: 5;
-}
-
-/* CSS-only hover tooltip — no click modal, no absolute request counts.
-   Native title is also provided so dense/scrolling layouts can always show the
-   full content even when a browser clips transformed children. */
-.pulse-tooltip {
-  pointer-events: none;
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  z-index: 40;
-  min-width: 11.5rem;
-  max-width: 16rem;
-  transform: translateX(-50%) translateY(4px);
-  border-radius: 0.75rem;
-  border: 1px solid rgb(229 231 235);
-  background: rgb(255 255 255);
-  padding: 0.5rem 0.625rem;
-  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.15);
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
-  white-space: nowrap;
-}
-:global(.dark) .pulse-tooltip {
-  border-color: rgb(55 65 81);
-  background: rgb(17 24 39);
-  color: rgb(229 231 235);
-}
-.pulse-tooltip-line {
-  display: block;
-  font-size: 11px;
-  line-height: 1.45;
-  color: rgb(75 85 99);
-}
-:global(.dark) .pulse-tooltip-line {
-  color: rgb(209 213 219);
-}
-.pulse-tooltip-title {
-  margin-bottom: 0.2rem;
-  font-weight: 600;
-  color: rgb(17 24 39);
-}
-.pulse-tooltip-note {
-  color: #b45309;
-  font-weight: 600;
-}
-:global(.dark) .pulse-tooltip-title {
-  color: rgb(243 244 246);
-}
-.pulse-cell:hover .pulse-tooltip,
-.pulse-cell:focus-visible .pulse-tooltip {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
-}
-/* Keep semantic/test text in-cell, but render the visible tooltip through body
-   Teleport so it cannot be clipped by the matrix viewport. */
-.pulse-tooltip {
-  display: none;
-}
-.matrix-floating-tooltip {
-  pointer-events: none;
-  position: fixed;
-  z-index: 9999;
-  min-width: 11.5rem;
-  max-width: min(18rem, calc(100vw - 1.5rem));
-  transform: translate(-50%, -100%);
-  border-radius: 0.75rem;
-  border: 1px solid rgb(229 231 235);
-  background: rgb(255 255 255);
-  padding: 0.5rem 0.625rem;
-  box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.28);
-  white-space: nowrap;
-}
-:global(.dark) .matrix-floating-tooltip {
-  border-color: rgb(55 65 81);
-  background: rgb(17 24 39);
-  color: rgb(229 231 235);
-}
-.matrix-floating-tooltip-line {
-  display: block;
-  font-size: 11px;
-  line-height: 1.45;
-  color: rgb(75 85 99);
-}
-:global(.dark) .matrix-floating-tooltip-line {
-  color: rgb(209 213 219);
-}
-.matrix-floating-tooltip-title {
-  margin-bottom: 0.2rem;
-  font-weight: 600;
-  color: rgb(17 24 39);
-}
-:global(.dark) .matrix-floating-tooltip-title {
-  color: rgb(243 244 246);
-}
-
-@media (max-width: 640px) {
-  .monitor-matrix-card {
-    padding: 1rem !important;
-  }
-
-  .matrix-scroll {
-    overflow-x: hidden;
-    padding: 0.25rem;
-    background: transparent;
-  }
-
-  .matrix-table {
-    min-width: 0 !important;
-  }
-
-  .matrix-header {
-    display: none;
-  }
-
-  .matrix-row:not(.matrix-header),
-  .matrix-row--with-tps:not(.matrix-header) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    min-height: 0;
-    margin-bottom: 0.75rem;
-    padding: 0.75rem;
-    border: 1px solid rgb(229 231 235 / 0.9);
-    border-radius: 0.875rem;
-    background: rgb(255 255 255 / 0.92);
-    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
-  }
-
-  :global(.dark) .matrix-row:not(.matrix-header),
-  :global(.dark) .matrix-row--with-tps:not(.matrix-header) {
-    border-color: rgb(55 65 81 / 0.85);
-    background: rgb(31 41 55 / 0.72);
-  }
-
-  .dimension-cell,
-  .mobile-pulse-axis,
-  .pulse-track-shell {
-    grid-column: 1 / -1;
-  }
-
-  .dimension-cell {
-    align-items: flex-start;
-    padding-bottom: 0.125rem;
-    background: transparent;
-  }
-
-  .dimension-label {
-    min-width: 0;
-    overflow: visible;
-    white-space: normal;
-    text-overflow: clip;
-    overflow-wrap: anywhere;
-    line-height: 1.45;
-  }
-
-  .summary-value {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 0.125rem;
-    padding: 0.5rem 0.625rem;
-    border: 1px solid rgb(229 231 235 / 0.8);
-    border-radius: 0.625rem;
-    background: rgb(249 250 251 / 0.9);
-    color: rgb(31 41 55);
-  }
-
-  .summary-value::before {
-    content: attr(data-mobile-label);
-    overflow: hidden;
-    color: rgb(107 114 128);
-    font-size: 0.625rem;
-    font-weight: 500;
-    line-height: 1rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  :global(.dark) .summary-value {
-    border-color: rgb(55 65 81 / 0.85);
-    background: rgb(17 24 39 / 0.58);
-    color: rgb(229 231 235);
-  }
-
-  :global(.dark) .summary-value::before {
-    color: rgb(156 163 175);
-  }
-
-  .mobile-pulse-axis {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-top: 0.125rem;
-    color: rgb(107 114 128);
-    font-size: 0.625rem;
-    line-height: 1rem;
-  }
-
-  .pulse-track-shell {
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding-bottom: 0.25rem;
-    overscroll-behavior-inline: contain;
-    scrollbar-width: thin;
-  }
-
-  .pulse-track {
-    width: 100%;
-  }
+.monitor-matrix-card { display: flex; min-width: 0; min-height: 360px; flex-direction: column; color: var(--p-color-text); }
+.matrix-heading, .matrix-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.matrix-heading { align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+.matrix-heading h2 { display: flex; align-items: center; gap: 8px; font: var(--p-type-section); }
+.matrix-heading p { margin-top: 4px; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.matrix-scroll { min-width: 0; overscroll-behavior: contain; }
+.matrix-row { display: grid; grid-template-columns: minmax(120px,1.2fr) minmax(52px,.34fr) minmax(58px,.36fr) minmax(52px,.34fr) minmax(120px,2.8fr); align-items: center; gap: 8px; min-height: 44px; border-bottom: 1px solid var(--p-color-border-subtle); }
+.matrix-row--with-tps { grid-template-columns: minmax(110px,1.15fr) minmax(48px,.3fr) minmax(54px,.32fr) minmax(58px,.36fr) minmax(48px,.3fr) minmax(120px,2.6fr); }
+.matrix-header { position: sticky; top: 0; z-index: 1; font: var(--p-type-caption); background: var(--p-color-surface-muted); color: var(--p-color-text-secondary); }
+.matrix-table, .pulse-track, .pulse-track-shell { min-width: 0; }
+.matrix-table { min-width: var(--matrix-min-width); }
+.summary-value { font: var(--p-type-caption); font-weight: 500; font-variant-numeric: tabular-nums; }
+.mobile-pulse-axis { display: none; }
+.status-dot { display: inline-block; height: 8px; width: 8px; flex: none; border-radius: 50%; }
+.matrix-legend { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.score-legend { display: flex; }
+.score-legend i { flex: 1; }
+.pulse-cell { position: relative; min-width: 0; }
+.pulse-cell.has-data { cursor: help; }
+.pulse-cell.is-empty { cursor: default; }
+.pulse-cell:hover, .pulse-cell:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 1px; z-index: 2; }
+/* The visible tooltip uses a portal to stay outside the scrolling viewport. */
+.pulse-tooltip { display: none; }
+.matrix-floating-tooltip { pointer-events: none; position: fixed; z-index: var(--p-layer-popover); width: max-content; max-width: min(288px, calc(100vw - 16px)); border-radius: var(--p-radius-control); border: 1px solid var(--p-color-border-control); background: var(--p-color-surface); padding: 8px 12px; box-shadow: var(--p-color-shadow-popover); overflow-wrap: anywhere; }
+.matrix-floating-tooltip-line { display: block; font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.matrix-floating-tooltip-title { margin-bottom: 4px; font-weight: 600; color: var(--p-color-text); }
+@media (max-width: 767px) {
+  .matrix-scroll { overflow-x: hidden; }
+  .matrix-table { min-width: 0; }
+  .matrix-header { display: none; }
+  .matrix-row:not(.matrix-header) { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 16px; min-height: 0; padding-block: 12px; }
+  .dimension-cell, .mobile-pulse-axis, .pulse-track-shell { grid-column: 1 / -1; }
+  .dimension-cell { align-items: flex-start; }
+  .dimension-label { min-width: 0; overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.5; }
+  .summary-value { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+  .summary-value::before { content: attr(data-mobile-label); color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+  .mobile-pulse-axis { display: flex; justify-content: space-between; gap: 12px; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+  .pulse-track-shell { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-block: 4px; overscroll-behavior-inline: contain; scrollbar-width: thin; }
+  .pulse-track { width: 100%; }
 }
 </style>

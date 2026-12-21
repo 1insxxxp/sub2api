@@ -48,6 +48,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
 })
 
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { describe, expect, it } from 'vitest'
 import RelayPulseMatrix from '../RelayPulseMatrix.vue'
 import type { MonitorHealth, MonitorMetric } from '@/api/channelMonitorV2'
@@ -270,5 +271,91 @@ describe('RelayPulseMatrix axis range', () => {
     })
     // 5 minutes @ 60s buckets → 5 cells spanning the selected range
     expect(wrapper.findAll('.pulse-cell')).toHaveLength(5)
+  })
+})
+
+function interactiveMatrix() {
+  return mount(RelayPulseMatrix, {
+    attachTo: document.body,
+    props: {
+      rows: [{
+        platform: 'openai', group_id: 7, group_name: '默认组', metrics: metrics(10), health,
+        buckets: [{ bucket_start: '2026-08-01T00:00:00Z', metrics: metrics(10), health }],
+      }],
+      coverage: {
+        requested_start: '2026-08-01T00:00:00Z', requested_end: '2026-08-01T00:01:00Z',
+        coverage_start: '2026-08-01T00:00:00Z', data_through: '2026-08-01T00:01:00Z',
+        computed_at: '2026-08-01T00:01:00Z', aggregation_lag_seconds: 0,
+        coverage_complete: true, bucket_seconds: 60,
+      },
+      healthMode: 'overall',
+    },
+  })
+}
+
+function touch(target: EventTarget, type: string, x = 20, y = 20) {
+  const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y })
+  Object.defineProperty(event, 'pointerType', { value: 'touch' })
+  target.dispatchEvent(event)
+}
+
+describe('RelayPulseMatrix tooltip interaction', () => {
+  it('opens immediately on hover and keyboard focus and closes on Escape and scroll', async () => {
+    const wrapper = interactiveMatrix()
+    try {
+      const cell = wrapper.find('.pulse-cell')
+      await cell.trigger('pointerenter', { pointerType: 'mouse' })
+      expect(document.querySelector('.matrix-floating-tooltip')?.textContent).toContain('90.0%')
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      await nextTick()
+      expect(document.querySelector('.matrix-floating-tooltip')).toBeNull()
+      await cell.trigger('focus')
+      expect(document.querySelector('.matrix-floating-tooltip')).not.toBeNull()
+      window.dispatchEvent(new Event('scroll'))
+      await nextTick()
+      expect(document.querySelector('.matrix-floating-tooltip')).toBeNull()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('toggles on taps and suppresses focus during touch gestures', async () => {
+    const wrapper = interactiveMatrix()
+    try {
+      const cell = wrapper.find('.pulse-cell')
+      touch(cell.element, 'pointerdown')
+      await cell.trigger('focus')
+      expect(document.querySelector('.matrix-floating-tooltip')).toBeNull()
+      touch(cell.element, 'pointerup')
+      await nextTick()
+      expect(document.querySelector('.matrix-floating-tooltip')).not.toBeNull()
+      touch(cell.element, 'pointerleave')
+      await cell.trigger('mouseleave')
+      expect(document.querySelector('.matrix-floating-tooltip')).not.toBeNull()
+      touch(cell.element, 'pointerdown')
+      touch(cell.element, 'pointerup')
+      await nextTick()
+      expect(document.querySelector('.matrix-floating-tooltip')).toBeNull()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('keeps a drag dismissed even when the finger returns to the start', async () => {
+    const wrapper = interactiveMatrix()
+    try {
+      const cell = wrapper.find('.pulse-cell')
+      touch(cell.element, 'pointerdown')
+      touch(cell.element, 'pointermove', 20, 100)
+      touch(cell.element, 'pointerup')
+      await nextTick()
+      expect(document.querySelector('.matrix-floating-tooltip')).toBeNull()
+      touch(cell.element, 'pointerdown')
+      touch(document, 'pointercancel')
+      await cell.trigger('focus')
+      expect(document.querySelector('.matrix-floating-tooltip')).not.toBeNull()
+    } finally {
+      wrapper.unmount()
+    }
   })
 })
