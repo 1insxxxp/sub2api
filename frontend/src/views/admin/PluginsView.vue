@@ -1,266 +1,152 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <section
-        class="flex flex-col gap-4 border-b border-gray-200 pb-5 dark:border-dark-700 sm:flex-row sm:items-end sm:justify-between"
-      >
-        <div class="min-w-0">
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-            {{ t("admin.plugins.title") }}
-          </h2>
-          <p class="mt-1 max-w-3xl text-sm text-gray-500 dark:text-gray-400">
-            {{ t("admin.plugins.description") }}
-          </p>
-          <div
-            class="mt-3 flex flex-wrap gap-2 text-xs text-gray-600 dark:text-gray-300"
-          >
-            <span class="rounded bg-gray-100 px-2 py-1 dark:bg-dark-700">{{
-              t("admin.plugins.onlyOpenAI")
-            }}</span>
-            <span class="rounded bg-gray-100 px-2 py-1 dark:bg-dark-700">{{
-              t("admin.plugins.noAccountCoupling")
-            }}</span>
-          </div>
-        </div>
-
-        <div class="flex flex-shrink-0 items-center gap-2">
+    <div class="plugins-page passion-ui" v-bind="appearance">
+      <PPageHeader :title="t('admin.plugins.title')" :description="t('admin.plugins.description')">
+        <template #actions>
           <input
             ref="fileInput"
-            class="hidden"
+            hidden
             type="file"
             accept=".s2plugin,application/zip"
+            :aria-label="t('admin.plugins.upload')"
             @change="handleFileSelected"
           />
-          <button
-            type="button"
-            class="btn btn-primary"
-            :disabled="uploading"
+          <PButton
+            data-test="plugin-upload"
+            variant="primary"
+            :loading="uploading"
             @click="fileInput?.click()"
           >
-            <Icon name="upload" size="sm" />
+            <template #leading><PIcon name="upload" size="small" /></template>
             {{ uploading ? t("common.processing") : t("admin.plugins.upload") }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            :disabled="loading"
-            :title="t('common.refresh')"
+          </PButton>
+          <PIconButton
+            data-test="plugin-refresh"
+            icon="refresh"
+            :label="t('common.refresh')"
+            :loading="loading"
             @click="loadPlugins"
-          >
-            <Icon name="refresh" size="sm" />
-            <span class="sr-only">{{ t("common.refresh") }}</span>
-          </button>
-        </div>
-      </section>
+          />
+        </template>
+      </PPageHeader>
 
-      <p class="text-xs text-gray-500 dark:text-gray-400">
-        {{ t("admin.plugins.uploadHint") }}
-      </p>
+      <details class="plugin-notes">
+        <summary>{{ t('admin.plugins.operatingNotes') }}</summary>
+        <ul>
+          <li>{{ t('admin.plugins.onlyOpenAI') }}</li>
+          <li>{{ t('admin.plugins.noAccountCoupling') }}</li>
+          <li>{{ t('admin.plugins.uploadHint') }}</li>
+          <li>{{ t('admin.plugins.runtimeNotice') }}</li>
+          <li>{{ t('admin.plugins.menuNotice') }}</li>
+        </ul>
+      </details>
 
-      <div
-        class="border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200"
-      >
-        <p>{{ t("admin.plugins.runtimeNotice") }}</p>
-        <p class="mt-1">{{ t("admin.plugins.menuNotice") }}</p>
+      <PErrorState
+        v-if="loadError"
+        data-test="plugin-list-error"
+        :title="t('admin.plugins.loadFailed')"
+        :message="loadError"
+        retryable
+        :retry-label="t('common.retry')"
+        :retrying="loading"
+        @retry="loadPlugins"
+      />
+      <div v-if="loading && plugins.length === 0" class="plugin-loading" role="status" :aria-label="t('common.loading')">
+        <PSkeleton v-for="row in 2" :key="row" height="200px" shape="rect" />
+        <span class="sr-only">{{ t('common.loading') }}</span>
       </div>
-
-      <div
-        v-if="loading"
-        class="flex min-h-48 items-center justify-center text-sm text-gray-500"
+      <PEmptyState
+        v-else-if="!loadError && plugins.length === 0"
+        icon="cube"
+        :title="t('admin.plugins.empty')"
+        :description="t('admin.plugins.emptyHint')"
       >
-        {{ t("common.loading") }}
-      </div>
+        <template #action><PButton :loading="uploading" @click="fileInput?.click()"><template #leading><PIcon name="upload" size="small" /></template>{{ t('admin.plugins.upload') }}</PButton></template>
+      </PEmptyState>
 
-      <div
-        v-else-if="plugins.length === 0"
-        class="flex min-h-56 flex-col items-center justify-center border border-dashed border-gray-300 px-6 text-center dark:border-dark-600"
-      >
-        <Icon name="cube" size="xl" class="text-gray-400" />
-        <p class="mt-3 font-medium text-gray-800 dark:text-gray-200">
-          {{ t("admin.plugins.empty") }}
-        </p>
-        <p class="mt-1 max-w-lg text-sm text-gray-500 dark:text-gray-400">
-          {{ t("admin.plugins.emptyHint") }}
-        </p>
-      </div>
-
-      <div v-else class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div v-if="plugins.length" class="plugin-grid" :aria-busy="loading">
         <article
           v-for="plugin in plugins"
           :key="plugin.id"
-          class="card overflow-hidden border border-gray-200 dark:border-dark-700"
+          class="plugin-card"
+          :aria-labelledby="`plugin-title-${plugin.id}`"
+          :data-plugin-id="plugin.id"
         >
-          <div
-            class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 p-5 dark:border-dark-700"
-          >
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <h3
-                  class="truncate text-base font-semibold text-gray-900 dark:text-white"
-                >
-                  {{ plugin.name }}
-                </h3>
-                <span class="font-mono text-xs text-gray-500"
-                  >v{{ plugin.version }}</span
-                >
-                <span
-                  class="rounded px-2 py-0.5 text-xs font-medium"
-                  :class="stateClass(plugin.state)"
-                >
-                  {{ t(`admin.plugins.${plugin.state}`) }}
-                </span>
+          <header class="plugin-card-header">
+            <div class="plugin-identity">
+              <div class="plugin-title-row">
+                <h2 :id="`plugin-title-${plugin.id}`" dir="auto">{{ plugin.name }}</h2>
+                <span class="plugin-version" dir="auto">v{{ plugin.version }}</span>
               </div>
-              <p class="mt-1 text-xs text-gray-500">
-                {{ plugin.plugin_key
-                }}<span v-if="plugin.author"> · {{ plugin.author }}</span>
-              </p>
-              <p
-                v-if="plugin.description"
-                class="mt-2 text-sm text-gray-600 dark:text-gray-300"
-              >
-                {{ plugin.description }}
-              </p>
+              <p class="plugin-key" dir="auto">{{ plugin.plugin_key }}<span v-if="plugin.author"> · {{ plugin.author }}</span></p>
             </div>
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm"
+            <PIconButton
+              data-test="plugin-configure"
+              icon="cog"
+              :label="t('admin.plugins.configTitle', { name: plugin.name })"
               @click="openConfiguration(plugin)"
-            >
-              <Icon name="cog" size="sm" />
-              {{ t("admin.plugins.configure") }}
-            </button>
-          </div>
+            />
+          </header>
+          <p v-if="plugin.description" class="plugin-description" dir="auto">{{ plugin.description }}</p>
+          <div class="plugin-state"><PBadge :tone="stateTone(plugin.state)">{{ t(`admin.plugins.${plugin.state}`) }}</PBadge><PBadge :tone="plugin.signature_status === 'trusted' ? 'neutral' : 'warning'">{{ t('admin.plugins.signature') }} · {{ t(`admin.plugins.${plugin.signature_status}`) }}</PBadge></div>
 
-          <div class="grid grid-cols-1 gap-x-6 gap-y-4 p-5 md:grid-cols-2">
-            <div>
-              <p class="text-xs font-medium uppercase text-gray-500">
-                {{ t("admin.plugins.compatibility") }}
-              </p>
-              <div class="mt-2 flex items-center gap-2">
-                <span
-                  class="rounded px-2 py-0.5 text-xs font-medium"
-                  :class="compatibilityClass(plugin.compatibility.status)"
-                >
-                  {{ t(`admin.plugins.${plugin.compatibility.status}`) }}
-                </span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{
-                  plugin.compatibility.message
-                }}</span>
-              </div>
-              <dl
-                class="mt-3 grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-xs"
-              >
-                <dt class="text-gray-500">
-                  {{ t("admin.plugins.currentVersion") }}
-                </dt>
-                <dd class="font-mono text-gray-800 dark:text-gray-200">
-                  {{ plugin.compatibility.current_sub2api_version }}
-                </dd>
-                <dt class="text-gray-500">
-                  {{ t("admin.plugins.requiredVersion") }}
-                </dt>
-                <dd class="font-mono text-gray-800 dark:text-gray-200">
-                  {{ plugin.compatibility.required_sub2api_version }}
-                </dd>
-                <dt class="text-gray-500">
-                  {{ t("admin.plugins.recommendedVersion") }}
-                </dt>
-                <dd class="font-mono text-gray-800 dark:text-gray-200">
-                  {{ plugin.compatibility.recommended_sub2api_version || "-" }}
-                </dd>
+          <div class="plugin-card-status">
+            <section class="plugin-compatibility" :aria-labelledby="`plugin-compatibility-${plugin.id}`">
+              <h3 :id="`plugin-compatibility-${plugin.id}`">{{ t('admin.plugins.compatibility') }}</h3>
+              <PBadge :tone="compatibilityTone(plugin.compatibility.status)">{{ t(`admin.plugins.${plugin.compatibility.status}`) }}</PBadge>
+              <p v-if="plugin.compatibility.message" class="plugin-message" dir="auto">{{ plugin.compatibility.message }}</p>
+              <dl class="plugin-versions">
+                <dt>{{ t('admin.plugins.currentVersion') }}</dt><dd dir="auto">{{ plugin.compatibility.current_sub2api_version }}</dd>
+                <dt>{{ t('admin.plugins.requiredVersion') }}</dt><dd dir="auto">{{ plugin.compatibility.required_sub2api_version }}</dd>
+                <dt>{{ t('admin.plugins.recommendedVersion') }}</dt><dd dir="auto">{{ plugin.compatibility.recommended_sub2api_version || '—' }}</dd>
               </dl>
-            </div>
+            </section>
 
-            <div>
-              <p class="text-xs font-medium uppercase text-gray-500">
-                {{ t("admin.plugins.runtime") }}
-              </p>
-              <div class="mt-2 flex flex-wrap gap-2 text-xs">
-                <span
-                  class="rounded px-2 py-0.5"
-                  :class="
-                    plugin.runtime_healthy
-                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                      : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'
-                  "
-                >
-                  {{
-                    plugin.runtime_healthy
-                      ? t("admin.plugins.healthy")
-                      : t("admin.plugins.unhealthy")
-                  }}
-                </span>
-                <span
-                  class="rounded bg-gray-100 px-2 py-0.5 text-gray-600 dark:bg-dark-700 dark:text-gray-300"
-                >
-                  {{ t("admin.plugins.signature") }}:
-                  {{ t(`admin.plugins.${plugin.signature_status}`) }}
-                </span>
-              </div>
-              <p
-                v-if="plugin.last_error"
-                class="mt-3 break-words text-xs text-red-600 dark:text-red-400"
-              >
-                {{ plugin.last_error }}
-              </p>
-              <p
-                v-else-if="plugin.runtime_message"
-                class="mt-3 break-words text-xs text-gray-500"
-              >
-                {{ plugin.runtime_message }}
-              </p>
-            </div>
-
-            <div class="md:col-span-2">
-              <label
-                class="flex items-center justify-between gap-4 text-xs font-medium text-gray-600 dark:text-gray-300"
-              >
-                <span>{{ t("admin.plugins.rollout") }}</span>
-                <span class="w-11 text-right font-mono"
-                  >{{
-                    rolloutValues[plugin.id] ?? currentRollout(plugin)
-                  }}%</span
-                >
-              </label>
-              <input
-                :value="rolloutValues[plugin.id] ?? currentRollout(plugin)"
-                type="range"
-                min="1"
-                max="100"
-                step="1"
-                class="mt-2 w-full accent-primary-600"
-                :disabled="hasEnabledBinding(plugin)"
-                @input="setRollout(plugin.id, $event)"
-              />
-            </div>
+            <section class="plugin-runtime" :aria-labelledby="`plugin-runtime-${plugin.id}`">
+              <h3 :id="`plugin-runtime-${plugin.id}`">{{ t('admin.plugins.runtime') }}</h3>
+              <PBadge :tone="plugin.runtime_healthy ? 'success' : 'neutral'">{{ t(plugin.runtime_healthy ? 'admin.plugins.healthy' : 'admin.plugins.unhealthy') }}</PBadge>
+              <p v-if="plugin.last_error" class="plugin-message p-danger" dir="auto">{{ plugin.last_error }}</p>
+              <p v-else-if="plugin.runtime_message" class="plugin-message" dir="auto">{{ plugin.runtime_message }}</p>
+            </section>
           </div>
 
-          <div
-            class="flex flex-wrap justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-dark-700"
-          >
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm"
+          <div class="plugin-rollout">
+            <div class="plugin-rollout-heading"><label :for="`plugin-rollout-${plugin.id}`">{{ t('admin.plugins.rollout') }}</label><output :for="`plugin-rollout-${plugin.id}`">{{ rolloutValues[plugin.id] ?? currentRollout(plugin) }}%</output></div>
+            <input
+              :id="`plugin-rollout-${plugin.id}`"
+              :value="rolloutValues[plugin.id] ?? currentRollout(plugin)"
+              type="range"
+              min="1"
+              max="100"
+              step="1"
+              :aria-valuetext="`${rolloutValues[plugin.id] ?? currentRollout(plugin)}%`"
+              :disabled="hasEnabledBinding(plugin)"
+              @input="setRollout(plugin.id, $event)"
+            />
+          </div>
+
+          <footer class="plugin-actions">
+            <PButton
+              data-test="plugin-test"
               :disabled="busyID === plugin.id"
               @click="testPlugin(plugin)"
             >
-              <Icon name="beaker" size="sm" />
+              <template #leading><PIcon name="beaker" size="small" /></template>
               {{ t("admin.plugins.test") }}
-            </button>
-            <button
+            </PButton>
+            <PButton
               v-if="hasEnabledBinding(plugin)"
-              type="button"
-              class="btn btn-secondary btn-sm"
+              data-test="plugin-disable"
               :disabled="busyID === plugin.id"
               @click="disablePlugin(plugin)"
             >
-              <Icon name="ban" size="sm" />
+              <template #leading><PIcon name="ban" size="small" /></template>
               {{ t("admin.plugins.disable") }}
-            </button>
-            <button
+            </PButton>
+            <PButton
               v-else
-              type="button"
-              class="btn btn-primary btn-sm"
+              data-test="plugin-enable"
+              variant="primary"
               :disabled="
                 busyID === plugin.id ||
                 plugin.state === 'starting' ||
@@ -268,64 +154,51 @@
               "
               @click="enablePlugin(plugin)"
             >
-              <Icon name="play" size="sm" />
+              <template #leading><PIcon name="play" size="small" /></template>
               {{ t("admin.plugins.enable") }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-danger btn-sm"
+            </PButton>
+            <PIconButton
+              data-test="plugin-uninstall"
+              icon="trash"
+              variant="danger"
+              :label="t('admin.plugins.uninstall')"
               :disabled="busyID === plugin.id || hasEnabledBinding(plugin)"
               @click="uninstallPlugin(plugin)"
-            >
-              <Icon name="trash" size="sm" />
-              {{ t("admin.plugins.uninstall") }}
-            </button>
-          </div>
+            />
+          </footer>
         </article>
       </div>
 
-      <BaseDialog
-        :show="configPlugin !== null"
+      <PDialog
+        :open="configPlugin !== null"
         :title="
           t('admin.plugins.configTitle', { name: configPlugin?.name || '' })
         "
+        :close-label="t('common.close')"
         width="full"
         @close="closeConfiguration"
       >
         <div
-          class="relative min-h-[520px] overflow-hidden bg-gray-50 dark:bg-dark-900"
+          class="plugin-ui-container"
           :style="{ height: `${iframeHeight}px` }"
+          :aria-busy="uiLoading"
         >
-          <div
-            v-if="uiLoading"
-            class="absolute inset-0 z-10 flex items-center justify-center text-sm text-gray-500"
-          >
-            {{ t("admin.plugins.loadingUI") }}
-          </div>
-          <div
-            v-if="uiError"
-            class="absolute inset-0 z-20 flex flex-col items-center justify-center p-8 text-center"
-          >
-            <Icon name="exclamationTriangle" size="xl" class="text-amber-500" />
-            <p class="mt-3 font-medium text-gray-800 dark:text-gray-200">
-              {{ t("admin.plugins.uiUnavailable") }}
-            </p>
-            <p class="mt-1 max-w-xl text-sm text-gray-500">{{ uiError }}</p>
-          </div>
+          <div v-if="uiLoading" class="plugin-ui-status"><PSpinner :label="t('admin.plugins.loadingUI')" /><span>{{ t('admin.plugins.loadingUI') }}</span></div>
+          <PErrorState v-if="uiError" class="plugin-ui-status" :title="t('admin.plugins.uiUnavailable')" :message="uiError" retryable :retry-label="t('common.retry')" @retry="configPlugin && openConfiguration(configPlugin)" />
           <iframe
             v-if="uiSession"
             ref="pluginFrame"
             :src="uiSession.url"
             sandbox="allow-scripts"
             referrerpolicy="no-referrer"
-            class="h-full w-full border-0 bg-white dark:bg-dark-900"
+            class="plugin-ui-frame"
             :title="
               t('admin.plugins.configTitle', { name: configPlugin?.name || '' })
             "
             @load="handlePluginFrameLoad"
           />
         </div>
-      </BaseDialog>
+      </PDialog>
 
       <TotpStepUpDialog :controller="pluginStepUp" />
     </div>
@@ -342,8 +215,20 @@ import {
 } from "@/api/admin";
 import { useAppStore } from "@/stores";
 import AppLayout from "@/components/layout/AppLayout.vue";
-import BaseDialog from "@/components/common/BaseDialog.vue";
-import Icon from "@/components/icons/Icon.vue";
+import {
+  PBadge,
+  PButton,
+  PDialog,
+  PEmptyState,
+  PErrorState,
+  PIcon,
+  PIconButton,
+  PPageHeader,
+  PSkeleton,
+  PSpinner,
+  type Tone,
+} from "@/components/passion";
+import { usePassionAppearance } from "@/composables/usePassionAppearance";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import {
   isStepUpBlocked,
@@ -364,10 +249,12 @@ interface PluginBridgeMessage {
 }
 
 const { t } = useI18n();
+const appearance = usePassionAppearance();
 const appStore = useAppStore();
 const pluginStepUp = useStepUp();
 const plugins = ref<PluginInstallation[]>([]);
 const loading = ref(false);
+const loadError = ref("");
 const uploading = ref(false);
 const busyID = ref<number | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -379,8 +266,9 @@ const uiLoading = ref(false);
 const uiError = ref("");
 const iframeHeight = ref(640);
 const pluginFrameLoaded = ref(false);
-const pendingBridgeRequests = new Map<string, number>();
+const pendingBridgeRequests = new Map<string, { timeout: number; request: PluginBridgeMessage }>();
 let uiSessionVersion = 0;
+let listRequestVersion = 0;
 
 function errorMessage(error: unknown): string {
   if (typeof error === "object" && error !== null && "message" in error) {
@@ -405,16 +293,20 @@ function reportSensitiveActionError(error: unknown): void {
 }
 
 async function loadPlugins(): Promise<void> {
+  const version = ++listRequestVersion;
   loading.value = true;
+  loadError.value = "";
   try {
-    plugins.value = await adminAPI.plugins.list();
+    const result = await adminAPI.plugins.list();
+    if (version !== listRequestVersion) return;
+    plugins.value = result;
     for (const plugin of plugins.value) {
       rolloutValues.value[plugin.id] = currentRollout(plugin);
     }
   } catch (error: unknown) {
-    appStore.showError(errorMessage(error));
+    if (version === listRequestVersion) loadError.value = errorMessage(error);
   } finally {
-    loading.value = false;
+    if (version === listRequestVersion) loading.value = false;
   }
 }
 
@@ -554,7 +446,7 @@ function closeConfiguration(): void {
 }
 
 function clearPendingBridgeRequests(): void {
-  for (const timeout of pendingBridgeRequests.values()) window.clearTimeout(timeout);
+  for (const pending of pendingBridgeRequests.values()) window.clearTimeout(pending.timeout);
   pendingBridgeRequests.clear();
 }
 
@@ -566,11 +458,11 @@ function handlePluginFrameLoad(): void {
   uiLoading.value = false;
 }
 
-function registerBridgeRequest(requestID: string): void {
+function registerBridgeRequest(requestID: string, request: PluginBridgeMessage): void {
   const timeout = window.setTimeout(() => {
     pendingBridgeRequests.delete(requestID);
   }, 30_000);
-  pendingBridgeRequests.set(requestID, timeout);
+  pendingBridgeRequests.set(requestID, { timeout, request });
 }
 
 function postBridgeResult(
@@ -579,9 +471,10 @@ function postBridgeResult(
 ): void {
   if (!pluginFrame.value?.contentWindow || !uiSession.value) return;
   const requestID = typeof request.request_id === "string" ? request.request_id.trim() : "";
-  const timeout = pendingBridgeRequests.get(requestID);
-  if (!requestID || timeout === undefined) return;
-  window.clearTimeout(timeout);
+  const pending = pendingBridgeRequests.get(requestID);
+  // A new frame session may reuse the same id while an older request is resolving.
+  if (!requestID || pending?.request !== request) return;
+  window.clearTimeout(pending.timeout);
   pendingBridgeRequests.delete(requestID);
   pluginFrame.value.contentWindow.postMessage(
     {
@@ -613,6 +506,7 @@ async function handleBridgeMessage(event: MessageEvent): Promise<void> {
   )
     return;
 
+  const pluginID = configPlugin.value.id;
   const requestID = typeof message.request_id === "string" ? message.request_id.trim() : "";
   const expectsResponse =
     message.type === "config.load" ||
@@ -621,7 +515,7 @@ async function handleBridgeMessage(event: MessageEvent): Promise<void> {
     message.type === "plugin.status";
   if (expectsResponse) {
     if (!requestID || pendingBridgeRequests.has(requestID)) return;
-    registerBridgeRequest(requestID);
+    registerBridgeRequest(requestID, message);
   }
 
   try {
@@ -630,7 +524,7 @@ async function handleBridgeMessage(event: MessageEvent): Promise<void> {
         uiLoading.value = false;
         break;
       case "config.load": {
-        const config = await adminAPI.plugins.getConfig(configPlugin.value.id);
+        const config = await adminAPI.plugins.getConfig(pluginID);
         postBridgeResult(message, { ok: true, config });
         break;
       }
@@ -644,7 +538,7 @@ async function handleBridgeMessage(event: MessageEvent): Promise<void> {
         }
         const config = await pluginStepUp.run(() =>
           adminAPI.plugins.saveConfig(
-            configPlugin.value!.id,
+            pluginID,
             message.config as Record<string, unknown>,
           ),
         );
@@ -654,7 +548,7 @@ async function handleBridgeMessage(event: MessageEvent): Promise<void> {
       }
       case "config.test": {
         const result = await pluginStepUp.run(() =>
-          adminAPI.plugins.test(configPlugin.value!.id),
+          adminAPI.plugins.test(pluginID),
         );
         postBridgeResult(message, { ok: result.success, result });
         // A successful result is delivered back to the plugin UI, which owns how it
@@ -671,7 +565,7 @@ async function handleBridgeMessage(event: MessageEvent): Promise<void> {
         // effects, so it is intentionally NOT step-up gated and never raises a host
         // toast — the plugin UI renders it however it likes. This is the generic
         // channel for any plugin to surface live state without abusing config.test.
-        const result = await adminAPI.plugins.status(configPlugin.value!.id);
+        const result = await adminAPI.plugins.status(pluginID);
         postBridgeResult(message, { ok: true, result });
         break;
       }
@@ -702,24 +596,19 @@ async function handleBridgeMessage(event: MessageEvent): Promise<void> {
   }
 }
 
-function stateClass(state: PluginInstallation["state"]): string {
-  if (state === "enabled")
-    return "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300";
-  if (state === "error" || state === "incompatible")
-    return "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300";
-  if (state === "starting")
-    return "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300";
-  return "bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300";
+function stateTone(state: PluginInstallation["state"]): Tone {
+  if (state === "enabled") return "success";
+  if (state === "error" || state === "incompatible") return "danger";
+  if (state === "starting") return "warning";
+  return "neutral";
 }
 
-function compatibilityClass(
+function compatibilityTone(
   status: PluginInstallation["compatibility"]["status"],
-): string {
-  if (status === "compatible")
-    return "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300";
-  if (status === "untested")
-    return "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300";
-  return "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300";
+): Tone {
+  if (status === "compatible") return "success";
+  if (status === "untested") return "warning";
+  return "danger";
 }
 
 onMounted(() => {
@@ -728,7 +617,51 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  listRequestVersion++;
   window.removeEventListener("message", handleBridgeMessage);
   closeConfiguration();
 });
 </script>
+
+<style scoped>
+.plugins-page { min-width: 0; color: var(--p-color-text); }
+.plugin-notes { margin-block-end: var(--p-space-24); padding-block-end: var(--p-space-16); border-block-end: 1px solid var(--p-color-border-subtle); color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.plugin-notes summary { width: fit-content; min-height: var(--p-size-touch-target); padding-block: var(--p-space-8); cursor: pointer; color: var(--p-color-text); }
+.plugin-notes summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; border-radius: var(--p-radius-small); }
+.plugin-notes ul { display: grid; gap: var(--p-space-8); padding-inline-start: var(--p-space-20); margin-block-start: var(--p-space-8); list-style: disc; max-width: 96ch; }
+.plugin-grid, .plugin-loading { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: var(--p-space-16); }
+.plugin-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); padding: var(--p-space-20); }
+.plugin-card-header, .plugin-title-row, .plugin-state, .plugin-actions, .plugin-rollout-heading { display: flex; align-items: center; gap: var(--p-space-8); }
+.plugin-card-header { align-items: flex-start; justify-content: space-between; }
+.plugin-identity { min-width: 0; }
+.plugin-title-row, .plugin-state { flex-wrap: wrap; }
+.plugin-title-row h2 { font: var(--p-type-section); overflow-wrap: anywhere; }
+.plugin-version { font: var(--p-type-code); color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.plugin-key { margin-block-start: var(--p-space-4); font: var(--p-type-code); color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.plugin-card-header > .p-icon-button { flex: none; }
+.plugin-description { margin-block-start: var(--p-space-12); font: var(--p-type-body); color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.plugin-state { margin-block-start: var(--p-space-16); }
+.plugin-card-status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-20); margin-block: var(--p-space-20); padding-block: var(--p-space-16); border-block: 1px solid var(--p-color-border-subtle); }
+.plugin-card-status section { min-width: 0; }
+.plugin-card-status h3 { margin-block-end: var(--p-space-8); color: var(--p-color-text-secondary); font: var(--p-type-label); font-weight: 500; }
+.plugin-message { margin-block-start: var(--p-space-12); font: var(--p-type-label); color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.plugin-message.p-danger { color: var(--p-color-danger); }
+.plugin-versions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--p-space-8); margin-block-start: var(--p-space-12); font: var(--p-type-label); }
+.plugin-versions dt { color: var(--p-color-text-secondary); }
+.plugin-versions dd { font: var(--p-type-code); overflow-wrap: anywhere; }
+.plugin-rollout { margin-block-start: auto; }
+.plugin-rollout-heading { justify-content: space-between; font: var(--p-type-label); }
+.plugin-rollout-heading output { min-width: 4ch; text-align: end; font: var(--p-type-code); }
+.plugin-rollout input { display: block; width: 100%; min-height: var(--p-size-touch-target); margin: 0; accent-color: var(--p-color-primary); }
+.plugin-rollout input:disabled { cursor: not-allowed; }
+.plugin-rollout input:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.plugin-actions { justify-content: flex-end; flex-wrap: wrap; margin-block-start: var(--p-space-16); padding-block-start: var(--p-space-16); border-block-start: 1px solid var(--p-color-border-subtle); }
+.plugin-ui-container { position: relative; min-height: 520px; background: var(--p-color-surface-muted); }
+.plugin-ui-status { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; gap: var(--p-space-12); padding: var(--p-space-20); color: var(--p-color-text-secondary); font: var(--p-type-body); background: var(--p-color-surface); }
+.plugin-ui-status.p-error-state { flex-direction: column; }
+.plugin-ui-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--p-color-surface); }
+@media (max-width: 600px) {
+  .plugin-card { padding: var(--p-space-16); }
+  .plugin-card-status { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); }
+}
+</style>

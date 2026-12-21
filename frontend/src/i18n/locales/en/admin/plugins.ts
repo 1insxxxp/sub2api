@@ -1,6 +1,8 @@
 export default {
   plugins: {
     title: 'Plugin Management',
+    operatingNotes: 'Operating notes',
+    loadFailed: 'Unable to load plugins',
     description: 'Install and manage isolated OAuth outbound transport plugins. API Key flows are unchanged.',
     upload: 'Install plugin',
     uploadHint: 'Only .s2plugin packages are accepted; trusted publisher signatures are required by default.',

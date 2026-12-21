@@ -170,7 +170,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/PluginsView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "plugins"
     },
     {
       "id": "main:/admin/promo-codes",
@@ -1777,6 +1778,38 @@
         "frontend/src/views/admin/__tests__/LotteryView.spec.ts",
         "frontend/src/components/lottery/__tests__/LotterySlotMachine.spec.ts",
         "frontend/passion-preview/check_lottery.py"
+      ]
+    },
+    {
+      "id": "plugins",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/admin/PluginsView.vue",
+          "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PErrorState", "PIcon", "PIconButton", "PPageHeader", "PSkeleton", "PSpinner"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/support/FloatingSupport.vue"
+        }
+      ],
+      "regions": [
+        "插件目录、版本兼容性、运行和签名状态、OAuth流量比例与操作",
+        "本机安装包选择、配置界面加载重试和原生模态"
+      ],
+      "compatibility": [
+        "保留.s2plugin限制、二次验证、未测试版本和停用卸载确认、启用绑定后的比例与卸载限制",
+        "保留allow-scripts沙箱、no-referrer、消息窗口来源和令牌校验、30秒在途请求跟踪与高度限制",
+        "刷新失败保留插件列表，过期列表和跨配置会话的迟到结果不覆盖当前内容，延后验证的配置写入固定原插件",
+        "插件iframe内部内容由插件提供，宿主仅统一外层布局"
+      ],
+      "remaining": [
+        "真实iOS、Android、读屏和软键盘验收",
+        "真实插件进程、可信安装包及生产二次验证联调未执行"
+      ],
+      "evidence": [
+        "frontend/src/views/admin/__tests__/PluginsView.spec.ts",
+        "frontend/passion-preview/check_plugins.py"
       ]
     }
   ]
