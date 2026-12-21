@@ -357,7 +357,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/BatchImageGuideView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "batch-image"
     },
     {
       "id": "main:/custom-groups",
@@ -960,6 +961,17 @@
       "compatibility": ["保留 DataTable、排序与字段格式、用户详情和线下提现流程，Pagination 通过 passion 参数接入 PPagination"],
       "remaining": ["明细弹窗与提现表单内部仍沿用兼容组件，真实设备与读屏待验收"],
       "evidence": ["frontend/src/views/admin/affiliates/__tests__/AdminAffiliateRecordsTable.spec.ts", "frontend/passion-preview/check_affiliates.py"]
+    },
+    {
+      "id": "batch-image",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/BatchImageGuideView.vue", "styleGuard": true, "publicComponents": ["PBadge","PButton","PCheckbox","PCombobox","PDialog","PEmptyState","PFormField","PIconButton","PInlineAlert","PInput","PListToolbar","PRecordCard","PSearchInput","PSelect","PSkeleton","PSpinner","PTable","PTextarea"] }
+      ],
+      "regions": ["PT-01 任务、子任务、筛选与批量操作", "PT-12 创建任务、参考图、提示词、结果缩略图、使用说明、取消与删除确认"],
+      "compatibility": ["保留按密钥查询、游标与 has_more 翻页、原生文件选择、图片限制、压缩缓存、ZIP 与原有计费接口。提示词和操作浮层保留业务定位逻辑。"],
+      "remaining": ["真机与读屏待验收，未调用真实生图、下载或删除接口"],
+      "evidence": ["frontend/passion-preview/check_batch_image.py","frontend/src/views/user/__tests__/BatchImageGuideMobileLayout.spec.ts","frontend/src/composables/__tests__/useBatchImageAccess.retry.spec.ts","frontend/src/components/support/__tests__/FloatingSupport.spec.ts"]
     },
     {
       "id": "purchase",
