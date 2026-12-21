@@ -1,71 +1,19 @@
 <template>
   <AppLayout>
-    <div class="mx-auto max-w-[1600px]" :class="activeTab === 'config' && draft ? 'pb-28' : 'pb-8'">
-      <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-400">{{ t('nav.securityAudit') }}</p>
-          <h1 class="mt-1 text-2xl font-semibold tracking-tight text-gray-950 dark:text-white">{{ t('admin.promptAudit.title') }}</h1>
-          <p class="mt-2 max-w-3xl text-sm text-gray-500 dark:text-dark-300">{{ t('admin.promptAudit.description') }}</p>
-        </div>
-        <div v-if="draft" class="text-right text-xs text-gray-500 dark:text-dark-400">
-          <p>{{ t('admin.promptAudit.configVersion', { version: draft.config_version }) }}</p>
-          <p v-if="draft.updated_at" class="mt-1">{{ formatDate(draft.updated_at) }}</p>
-        </div>
-      </header>
-
-      <div v-if="loadErrors.config && !draft" role="alert" class="rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-900 dark:bg-red-950/30">
-        <p class="text-sm text-red-700 dark:text-red-300">{{ loadErrors.config }}</p>
-        <button type="button" class="btn btn-secondary btn-sm mt-3" @click="loadConfig">{{ t('admin.promptAudit.actions.retry') }}</button>
-      </div>
-
-      <template v-else>
-        <div class="mb-4" role="tablist" :aria-label="t('admin.promptAudit.title')">
-          <div class="tabs inline-flex">
-            <button
-              v-for="tab in pageTabs"
-              :key="tab.id"
-              type="button"
-              role="tab"
-              class="tab"
-              :class="{ 'tab-active': activeTab === tab.id }"
-              :aria-selected="activeTab === tab.id"
-              :data-test="`tab-${tab.id}`"
-              @click="activeTab = tab.id"
-            >
-              {{ tab.label }}
-            </button>
-          </div>
-        </div>
-
-        <main class="card px-4 sm:px-6 lg:px-8">
-          <div v-show="activeTab === 'config'" data-test="tab-panel-config">
-            <RuntimeOverview :runtime="runtime" :loading="loading.runtime" :error="loadErrors.runtime" @refresh="loadRuntime" />
-
-            <template v-if="draft">
-              <EndpointPool
-                :endpoints="draft.endpoints"
-                :probe-results="probeResults"
-                :probing-ids="probingIds"
-                @update:endpoints="updateEndpoints"
-                @probe="runProbe"
-              />
-              <div v-if="loadErrors.groups" role="alert" class="mt-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">{{ loadErrors.groups }}</div>
-              <PolicyPanel :draft="draft" :groups="groups" @update:draft="replaceDraft" />
-            </template>
-          </div>
-
-          <div v-show="activeTab === 'events'" data-test="tab-panel-events">
-            <div
-              v-if="draft?.enabled && !draft.store_pass_events"
-              data-test="pass-events-disabled-notice"
-              role="status"
-              class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200"
-            >
-              <span>{{ t('admin.promptAudit.events.passEventsDisabled') }}</span>
-              <button type="button" class="btn btn-secondary btn-sm" @click="activeTab = 'config'">
-                {{ t('admin.promptAudit.events.openConfiguration') }}
-              </button>
-            </div>
+    <div class="audit-page">
+      <PInlineAlert v-if="loadErrors.config && !draft" urgent tone="danger">
+        {{ loadErrors.config }}
+        <template #actions><PButton size="compact" @click="loadConfig">{{ t('admin.promptAudit.actions.retry') }}</PButton></template>
+      </PInlineAlert>
+      <PTabs v-else v-model="activeTab" :label="t('admin.promptAudit.title')" :items="pageTabs" :lazy="false">
+        <template #panel="{ value }">
+          <div v-if="value === 'events'" class="audit-section" data-test="tab-panel-events">
+            <PInlineAlert v-if="draft?.enabled && !draft.store_pass_events" data-test="pass-events-disabled-notice" tone="warning">
+              {{ t('admin.promptAudit.events.passEventsDisabled') }}
+              <template #actions>
+                <PButton variant="ghost" size="compact" @click="activeTab = 'config'">{{ t('admin.promptAudit.events.openConfiguration') }}</PButton>
+              </template>
+            </PInlineAlert>
             <EventWorkspace
               :events="events.items"
               :total="events.total"
@@ -86,48 +34,54 @@
               @preview-delete="requestFilterDeletePreview"
             />
           </div>
-        </main>
-      </template>
-    </div>
-
-    <div v-if="draft && activeTab === 'config'" class="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 px-4 py-3 shadow-[0_-12px_35px_rgba(15,23,42,0.08)] backdrop-blur dark:border-dark-700/80 dark:bg-dark-900/95 dark:shadow-[0_-12px_35px_rgba(0,0,0,0.35)] lg:left-64">
-      <div class="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <SaveToggle :label="t('admin.promptAudit.saveBar.enabled')" :model-value="draft.enabled" data-test="enabled-toggle" @update:model-value="setEnabled" />
-          <SaveToggle :label="t('admin.promptAudit.saveBar.blocking')" :model-value="draft.blocking_enabled" :disabled="!draft.enabled" data-test="blocking-toggle" @update:model-value="setBlocking" />
-          <SaveToggle :label="t('admin.promptAudit.saveBar.blockingLatestTurnOnly')" :model-value="draft.blocking_latest_turn_only" :disabled="!draft.enabled || !draft.blocking_enabled" data-test="blocking-latest-turn-only-toggle" @update:model-value="replaceDraft({ ...draft!, blocking_latest_turn_only: $event })" />
-          <SaveToggle :label="t('admin.promptAudit.saveBar.storePass')" :model-value="draft.store_pass_events" data-test="store-pass-toggle" @update:model-value="replaceDraft({ ...draft!, store_pass_events: $event })" />
-        </div>
-        <div class="flex items-center gap-3">
-          <span class="text-sm" :class="dirty ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-dark-400'">
-            {{ dirty ? t('admin.promptAudit.saveBar.dirty') : t('admin.promptAudit.saveBar.synced') }}
-          </span>
-          <button type="button" class="btn btn-secondary" :disabled="!dirty || loading.saving" @click="resetDraft">{{ t('common.reset') }}</button>
-          <button type="button" class="btn btn-primary" :disabled="!dirty || loading.saving" data-test="save-config" @click="saveConfig">
-            {{ loading.saving ? t('common.saving') : t('common.save') }}
-          </button>
-        </div>
+          <div v-else class="audit-config" data-test="tab-panel-config">
+            <section v-if="draft" class="audit-section">
+              <div class="audit-heading">
+                <p>{{ t('admin.promptAudit.description') }}</p>
+                <small>{{ t('admin.promptAudit.configVersion', { version: draft.config_version }) }}
+                  <time v-if="draft.updated_at" :datetime="draft.updated_at"> · {{ formatDate(draft.updated_at) }}</time>
+                </small>
+              </div>
+              <div class="audit-switches">
+                <PSwitch :label="t('admin.promptAudit.saveBar.enabled')" :aria-label="t('admin.promptAudit.saveBar.enabled')" :model-value="draft.enabled" data-test="enabled-toggle" @update:model-value="setEnabled" />
+                <PSwitch :label="t('admin.promptAudit.saveBar.blocking')" :aria-label="t('admin.promptAudit.saveBar.blocking')" :model-value="draft.blocking_enabled" :disabled="!draft.enabled" data-test="blocking-toggle" @update:model-value="setBlocking" />
+                <PSwitch :label="t('admin.promptAudit.saveBar.blockingLatestTurnOnly')" :aria-label="t('admin.promptAudit.saveBar.blockingLatestTurnOnly')" :model-value="draft.blocking_latest_turn_only" :disabled="!draft.enabled || !draft.blocking_enabled" data-test="blocking-latest-turn-only-toggle" @update:model-value="replaceDraft({ ...draft!, blocking_latest_turn_only: $event })" />
+                <PSwitch :label="t('admin.promptAudit.saveBar.storePass')" :aria-label="t('admin.promptAudit.saveBar.storePass')" :model-value="draft.store_pass_events" data-test="store-pass-toggle" @update:model-value="replaceDraft({ ...draft!, store_pass_events: $event })" />
+              </div>
+            </section>
+            <RuntimeOverview :runtime="runtime" :loading="loading.runtime" :error="loadErrors.runtime" @refresh="loadRuntime" />
+            <template v-if="draft">
+              <EndpointPool :endpoints="draft.endpoints" :probe-results="probeResults" :probing-ids="probingIds"
+                @update:endpoints="updateEndpoints" @probe="runProbe" />
+              <PInlineAlert v-if="loadErrors.groups" tone="warning" urgent>{{ loadErrors.groups }}</PInlineAlert>
+              <PolicyPanel :draft="draft" :groups="groups" @update:draft="replaceDraft" />
+            </template>
+          </div>
+        </template>
+      </PTabs>
+      <div v-if="draft && activeTab === 'config'" class="audit-save">
+        <span role="status" :class="{ changed: dirty }">{{ dirty ? t('admin.promptAudit.saveBar.dirty') : t('admin.promptAudit.saveBar.synced') }}</span>
+        <PButton :disabled="!dirty || loading.saving" @click="resetDraft">{{ t('common.reset') }}</PButton>
+        <PButton variant="primary" :disabled="!dirty" :loading="loading.saving" data-test="save-config" @click="saveConfig">
+          {{ loading.saving ? t('common.saving') : t('common.save') }}
+        </PButton>
       </div>
     </div>
-
-    <ConfirmDialog
-      :show="showBlockingConfirmation"
-      :title="t('admin.promptAudit.blockingConfirm.title')"
-      :message="t('admin.promptAudit.blockingConfirm.message')"
-      :confirm-text="t('admin.promptAudit.blockingConfirm.confirm')"
-      danger
-      @confirm="confirmBlocking"
-      @cancel="showBlockingConfirmation = false"
-    />
-    <ConfirmDialog
-      :show="deleteRequest.mode !== ''"
-      :title="t('admin.promptAudit.events.deleteConfirmTitle')"
-      :message="t('admin.promptAudit.events.deleteConfirmMessage', { count: deleteRequest.ids.length })"
-      :confirm-text="t('common.delete')"
-      danger
-      @confirm="confirmIDDelete"
-      @cancel="clearDeleteRequest"
-    />
+    <PDialog :open="showBlockingConfirmation" :title="t('admin.promptAudit.blockingConfirm.title')" :close-label="t('common.close')"
+      @close="showBlockingConfirmation = false">
+      {{ t('admin.promptAudit.blockingConfirm.message') }}
+      <template #footer>
+        <PButton @click="showBlockingConfirmation = false">{{ t('common.cancel') }}</PButton>
+        <PButton variant="danger" data-test="confirm-action" @click="confirmBlocking">{{ t('admin.promptAudit.blockingConfirm.confirm') }}</PButton>
+      </template>
+    </PDialog>
+    <PDialog :open="!!deleteRequest.mode" :title="t('admin.promptAudit.events.deleteConfirmTitle')" :close-label="t('common.close')" @close="clearDeleteRequest">
+      {{ t('admin.promptAudit.events.deleteConfirmMessage', { count: deleteRequest.ids.length }) }}
+      <template #footer>
+        <PButton @click="clearDeleteRequest">{{ t('common.cancel') }}</PButton>
+        <PButton variant="danger" data-test="confirm-action" @click="confirmIDDelete">{{ t('common.delete') }}</PButton>
+      </template>
+    </PDialog>
     <FilterDeleteDialog
       :show="showFilterDelete"
       :initial-filters="filters"
@@ -144,10 +98,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import { PButton, PDialog, PInlineAlert, PSwitch, PTabs } from '@/components/passion'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
 import RuntimeOverview from './components/RuntimeOverview.vue'
@@ -176,8 +130,8 @@ const appStore = useAppStore()
 type PromptAuditPageTab = 'config' | 'events'
 const activeTab = ref<PromptAuditPageTab>('events')
 const pageTabs = computed(() => [
-  { id: 'events' as const, label: t('admin.promptAudit.tabs.events') },
-  { id: 'config' as const, label: t('admin.promptAudit.tabs.config') },
+  { value: 'events' as const, label: t('admin.promptAudit.tabs.events') },
+  { value: 'config' as const, label: t('admin.promptAudit.tabs.config') },
 ])
 const serverConfig = ref<PromptAuditDraft | null>(null)
 const draft = ref<PromptAuditDraft | null>(null)
@@ -194,46 +148,12 @@ const probingIds = ref<string[]>([])
 const showFilterDelete = ref(false)
 const deletePreview = ref<PromptDeletePreview | null>(null)
 const deletePreviewFilters = ref<PromptEventFilters | null>(null)
+let previewRevision = 0
 const showBlockingConfirmation = ref(false)
 const deleteRequest = reactive<{ mode: '' | 'single' | 'batch'; ids: number[] }>({ mode: '', ids: [] })
 const loading = reactive({ config: false, runtime: false, groups: false, events: false, saving: false, detail: false, deleting: false, previewing: false })
 const loadErrors = reactive<PromptLoadErrors>({ config: '', runtime: '', groups: '', events: '' })
 const dirty = computed(() => draftFingerprint(draft.value) !== draftFingerprint(serverConfig.value))
-
-const SaveToggle = defineComponent({
-  inheritAttrs: false,
-  props: { label: { type: String, required: true }, modelValue: { type: Boolean, required: true }, disabled: { type: Boolean, default: false } },
-  emits: ['update:modelValue'],
-  setup(props, { emit, attrs }) {
-    return () => h('label', { class: ['flex items-center gap-2.5 text-sm', props.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'] }, [
-      h('button', {
-        ...attrs,
-        type: 'button',
-        role: 'switch',
-        'aria-checked': props.modelValue,
-        'aria-label': props.label,
-        disabled: props.disabled,
-        class: [
-          'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2',
-          props.modelValue ? 'bg-primary-600' : 'bg-gray-300 dark:bg-dark-600',
-          props.disabled ? 'cursor-not-allowed' : 'cursor-pointer',
-        ],
-        onClick: (event: MouseEvent) => {
-          event.preventDefault()
-          if (!props.disabled) emit('update:modelValue', !props.modelValue)
-        },
-      }, [
-        h('span', {
-          class: [
-            'pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ease-in-out',
-            props.modelValue ? 'translate-x-5' : 'translate-x-0',
-          ],
-        }),
-      ]),
-      h('span', { class: 'select-none text-gray-700 dark:text-dark-200' }, props.label),
-    ])
-  },
-})
 
 function errorMessage(error: unknown, fallbackKey: string): string {
   const code = extractApiErrorCode(error)
@@ -380,6 +300,8 @@ async function confirmIDDelete() {
   finally { loading.deleting = false }
 }
 function clearDeletePreview() {
+  previewRevision++
+  loading.previewing = false
   deletePreview.value = null
   deletePreviewFilters.value = null
 }
@@ -392,14 +314,20 @@ function closeFilterDelete() {
   clearDeletePreview()
 }
 async function runFilterDeletePreview(value: PromptEventFilters) {
+  const revision = ++previewRevision
   loading.previewing = true
   try {
-    deletePreview.value = await promptAuditAPI.previewDelete(value)
+    const result = await promptAuditAPI.previewDelete(value)
+    if (revision !== previewRevision) return
+    deletePreview.value = result
     deletePreviewFilters.value = cloneData(value)
   } catch (error) {
+    if (revision !== previewRevision) return
     clearDeletePreview()
     appStore.showError(errorMessage(error, 'admin.promptAudit.errors.previewDelete'))
-  } finally { loading.previewing = false }
+  } finally {
+    if (revision === previewRevision) loading.previewing = false
+  }
 }
 async function confirmFilterDelete(filters?: PromptEventFilters) {
   if (loading.deleting) return
@@ -430,3 +358,23 @@ function formatDate(value: string): string {
 
 onMounted(loadInitial)
 </script>
+
+<style scoped>
+.audit-page { container-type: inline-size; color: var(--p-color-text); font: var(--p-type-body); overflow-wrap: anywhere; }
+.audit-config { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-20); }
+.audit-config > section + section { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-20); }
+.audit-page :deep(.audit-section) { display: grid; gap: var(--p-space-16); grid-template-columns: minmax(0, 1fr); }
+.audit-page :deep(.audit-heading) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--p-space-8); }
+.audit-page :deep(.audit-heading h2) { font: var(--p-type-section); }
+.audit-page :deep([data-test="pass-events-disabled-notice"] .p-message) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.audit-page :deep(.audit-heading p), .audit-page small { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.audit-switches { display: flex; flex-wrap: wrap; gap: var(--p-space-8) var(--p-space-24); }
+.audit-switches :deep(.p-switch) { text-align: start; justify-content: start; font: var(--p-type-label); }
+.audit-save { display: flex; align-items: center; flex-wrap: wrap; gap: var(--p-space-8); position: sticky; bottom: 0; z-index: 2; margin-top: var(--p-space-20); padding: var(--p-space-12) 0 calc(var(--p-space-12) + env(safe-area-inset-bottom)); background: var(--p-color-canvas); border-top: 1px solid var(--p-color-border-subtle); }
+.audit-save span { margin-inline-end: auto; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.audit-save .changed { color: var(--p-color-warning); }
+@container (max-width: 480px) {
+  .audit-switches { display: grid; gap: 0; }
+  .audit-save { justify-content: end; }
+}
+</style>
