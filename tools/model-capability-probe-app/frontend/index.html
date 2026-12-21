@@ -160,6 +160,8 @@
           <p id="channelConclusion">渠道特征可以被网关转换或仿造，检测无法认证真实供应商。</p>
           <ul class="channel-evidence" id="channelEvidence"></ul>
         </div>
+        <section class="channel-diagnostics" id="channelDiagnostics" aria-label="三阶段检测详情" hidden></section>
+        <div class="channel-records-heading" id="channelRecordsHeading" hidden><h3>逐包请求与响应</h3><p>按阶段记录每次探测；可展开查看请求体、响应正文、用量和解析字段。</p></div>
         <div class="channel-records" id="channelRecords"></div>
         <details class="channel-disclaimer"><summary>检测方法与判断边界</summary><p>按固定版本 GemiLens v14 的三阶段流程执行，原生首包优先，按响应决定协议回退、补测与跳过。采集 modelVersion、token 用量、thoughtSignature 前缀、安全评分、createTime 和 trafficType，再观察组合非法参数、安全阈值、labels、seed 与 stop 的行为。输出对照使用相同的内置提示词、温度和输出限制，按原流程比较默认、BLOCK_NONE 与有条件的 OFF。</p><p>签名前缀只做格式匹配，没有密码学验签。字段缺失、网关拒绝或参数被忽略都不能单独证明某种渠道。OpenAI 安全参数透传取决于网关支持。token 数只作原始记录，补长后不适合与固定短提示基线比较。小说拒绝、关键词和推理答案参与参考规则评分，其结论仍受网关转换和模型随机性的影响。</p><p>默认由浏览器直接访问上游。服务端配置允许的域名后，请求会经过本服务转发，密钥随请求经过服务器，不记录或持久化。本地模式通过本机后端转发；检测摘要保存在浏览器，密钥仅保存在当前会话。导出时会脱敏密钥。</p></details>
       </div>

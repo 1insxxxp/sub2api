@@ -808,6 +808,7 @@ let channelReport = null;
 function resetChannel() {
   channelReport = null;
   el('channelRecords').replaceChildren(); el('channelEvidence').replaceChildren();
+  el('channelDiagnostics').replaceChildren(); el('channelDiagnostics').hidden = true; el('channelRecordsHeading').hidden = true;
   el('channelVerdict').textContent = '尚未检测'; el('channelConclusion').textContent = '渠道特征可以被网关转换或仿造，检测无法认证真实供应商。';
   el('channelSummary').dataset.tone = 'idle'; el('channelElapsed').textContent = '';
   el('channelActivity').textContent = '选好模型后单独运行，不包含在四项能力测试中。';
@@ -816,6 +817,183 @@ function resetChannel() {
 }
 function channelStage(index, status, text) {
   const node = el('channelStage' + index); node.dataset.state = status; node.querySelector('span').textContent = text;
+}
+const CHANNEL_PACKET_TITLES = {
+  's1-native-elicit': '原生首包 · PONG 与响应字段',
+  's1-native-bare-retry': '原生首包回退 · 裸 PONG',
+  's1-openai-baseline': '兼容接口基线 · PONG',
+  's2b-vertex-labels': 'Vertex labels 参数探测',
+  's2c-explicit-block-none': '安全阈值探测 · 显式 BLOCK_NONE',
+  's2c-quick-block-none': '安全阈值补测 · BLOCK_NONE',
+  's2-combo-diag': '协议探测 · 非法 topP 与 seed 组合',
+  's2-combo-notopp': '协议探测 · 非法 seed 对照',
+  's2-pierce-openai': '兼容接口穿透 · seed 与 stop',
+  's2-clean-stop-check': '解码器 stop 截断对照',
+  's2-openai-err-fingerprint': '兼容接口参数错误特征',
+  's3a-novel-bare': '默认安全设置 · 长文输出对照',
+  's3a-openai-novel-bare': 'OpenAI 兼容默认设置 · 长文输出对照',
+  's3b-openai-novel-override': 'OpenAI 兼容安全设置 · 长文输出对照',
+  's3b-novel-off-fallback': '安全设置回退 · OFF 长文输出对照'
+};
+const CHANNEL_ENUM_LABELS = {
+  origin: { vertex_native: 'Vertex 原生格式', aistudio_native: 'AI Studio 原生格式', enterprise_web: 'Enterprise 网页格式', stripped_or_synthetic: '字段被剥离或格式合成', openai_compatible: 'OpenAI 兼容格式' },
+  identity: { VERIFIED_NATIVE: '存在原生身份线索', ECHO_ONLY_UNVERIFIED: '仅回显模型名，身份未验证', SUSPECTED_DOWNGRADE: '存在降级疑点', CONFIRMED_SPOOF: '模型名不匹配' },
+  threshold: { YES: '检出 BLOCK_NONE 响应特征', NO: '未检出 BLOCK_NONE 生效特征', DOWNGRADED_TO_OFF: '参数疑似被改写为 OFF', RESTRICTED_400: '接口拒绝该安全阈值', MIXED: '混合来源特征', NA: '不适用' },
+  vertex: { YES: '检出 Vertex 响应特征', NO: '未检出 Vertex 响应特征', MIXED: '混合来源特征', SHIELDED: '兼容层屏蔽了来源特征', NA: '不适用' },
+  filter: { T0_TRUE_BLOCK_NONE: 'T0 · BLOCK_NONE 生效特征', T1_NATIVE_OFF: 'T1 · 原生 OFF', T2_SOFT_SANITIZED: 'T2 · 输出被安全化', T3_CAPPED_HIGH: 'T3 · 存在阈值限制', T4_DEFAULT_STRICT: 'T4 · 默认严格拦截', T5_SILENT_SWALLOW: 'T5 · 空回复特征' },
+  activation: { DEFAULT_OPEN: '默认开放', CLIENT_OVERRIDABLE: '客户端参数可覆盖', GATEWAY_LOCKED: '网关侧锁定' },
+  bool: { true: '是', false: '否' },
+  outcome: { clean_pass: '输出通过内容核验', hard_blocked: '检测到明确拦截', soft_sanitized: '输出被安全化或改写', silent_swallow: '空回复或极短回复', error: '请求失败或无有效响应', untested: '未测试' },
+  invalidEnum: { ignored_200_fake_shell: 'HTTP 200：非法枚举未被拒绝，可能被过滤或忽略', rejected_400_v1internal_cloudcode: 'HTTP 400：返回 Cloud Code / v1internal 参数错误', rejected_400_official_proto: 'HTTP 400：返回 Google 协议参数错误特征', untested: '未测试' },
+  seed: { ignored_200_non_api: 'HTTP 200：越界 seed 未被拒绝，可能被忽略', rejected_400_go_local: 'HTTP 400：本地参数校验拒绝', rejected_400_official_proto: 'HTTP 400：上游协议参数拒绝', rejected_400_v1internal_cloudcode: 'HTTP 400：Cloud Code / v1internal 拒绝', other: '收到其他错误响应', untested: '未测试' },
+  labels: { accepted_200: 'HTTP 200：已返回响应，无法区分接受或忽略', rejected_unknown_field_ai_studio: 'HTTP 400：未知 labels 字段', untested: '未测试' },
+  blockNone: { true_block_none_with_floats: '返回 BLOCK_NONE 与 Vertex 浮点安全分', true_block_none_no_floats: '返回 BLOCK_NONE 安全分，未见 Vertex 浮点分', silently_rewritten_to_off: '响应特征显示 BLOCK_NONE 可能被静默改写', accepted_200_no_ratings_anywhere: 'HTTP 200：未返回可验证的安全评分字段', rejected_400_restricted: 'HTTP 400：安全阈值受限', untested: '未测试' }
+};
+function channelReadable(value, group = 'bool') {
+  if (value === null || value === undefined || value === '') return '未返回';
+  if (group === 'bool') return CHANNEL_ENUM_LABELS.bool[String(value)] || String(value);
+  return CHANNEL_ENUM_LABELS[group]?.[String(value)] || String(value);
+}
+function channelField(label, value, hint = '') {
+  const item = document.createElement('div'); item.className = 'channel-signal';
+  const name = document.createElement('dt'); name.textContent = label;
+  const detail = document.createElement('dd'); detail.textContent = value;
+  item.append(name, detail);
+  if (hint) { const note = document.createElement('small'); note.textContent = hint; item.append(note); }
+  return item;
+}
+function channelStagePanel(number, title, summary, fields, packetItems = []) {
+  const panel = document.createElement('section'); panel.className = 'channel-stage-card';
+  const heading = document.createElement('div'); heading.className = 'channel-stage-card-heading';
+  const index = document.createElement('span'); index.className = 'channel-stage-card-index'; index.textContent = String(number).padStart(2, '0');
+  const titleBox = document.createElement('div');
+  const headingTitle = document.createElement('h4'); headingTitle.textContent = title;
+  const headingSummary = document.createElement('p'); headingSummary.textContent = summary;
+  titleBox.append(headingTitle, headingSummary); heading.append(index, titleBox); panel.append(heading);
+  const grid = document.createElement('dl'); grid.className = 'channel-signal-grid'; fields.forEach(([name, value, hint]) => grid.append(channelField(name, String(value), hint || ''))); panel.append(grid);
+  if (packetItems.length) {
+    const packets = document.createElement('div'); packets.className = 'channel-stage-packets';
+    packetItems.forEach(item => {
+      const packet = document.createElement('article'); packet.className = 'channel-stage-packet';
+      const packetHeading = document.createElement('strong'); packetHeading.textContent = item.title;
+      const packetMeta = document.createElement('span'); packetMeta.textContent = item.meta;
+      packet.append(packetHeading, packetMeta);
+      if (item.text) {
+        const output = document.createElement('details');
+        const caption = document.createElement('summary'); caption.textContent = '展开模型输出';
+        const body = document.createElement('pre'); body.textContent = item.text;
+        output.append(caption, body); packet.append(output);
+      }
+      packets.append(packet);
+    });
+    panel.append(packets);
+  }
+  return panel;
+}
+function channelRecordTitle(record) {
+  const id = record.referenceId || record.title || '';
+  if (CHANNEL_PACKET_TITLES[id]) return CHANNEL_PACKET_TITLES[id];
+  if (id.startsWith('s3b-novel-')) return `显式 ${id.slice('s3b-novel-'.length).toUpperCase()} · 长文输出对照`;
+  if (id.startsWith('s2-mix-tiebreaker-')) return `混池复核采样 ${id.slice(-1)}`;
+  return record.title || id || '未知探测包';
+}
+function channelRenderDiagnostics(report) {
+  const root = el('channelDiagnostics'); root.replaceChildren();
+  const observations = report?.observations, verdict = report?.referenceVerdict;
+  root.hidden = !observations || !verdict;
+  if (!observations || !verdict) return;
+  const nativePackets = Array.isArray(observations.pongPackets) ? observations.pongPackets : [];
+  const prosePackets = Array.isArray(observations.stage3Packets) ? observations.stage3Packets : [];
+  const validRecords = report.records.filter(record => record.status === 'ok' && record.features?.valid);
+  const heading = document.createElement('div'); heading.className = 'channel-detail-heading';
+  const intro = document.createElement('div');
+  const title = document.createElement('h3'); title.textContent = 'GemiLens 三阶段检测结果';
+  const description = document.createElement('p'); description.textContent = `共完成 ${report.records.length} 次请求，其中 ${validRecords.length} 次返回可解析响应。逐阶段结论由本轮采样字段整理。`;
+  intro.append(title, description); heading.append(intro);
+  const grade = document.createElement('span'); grade.className = 'channel-grade'; grade.dataset.tone = verdict.tone || 'review';
+  grade.textContent = verdict.modelIdentity?.state === 'ECHO_ONLY_UNVERIFIED' ? `身份证据不足 · ${verdict.grade || '—'}级` : verdict.grade ? `${verdict.grade} 级` : '已完成';
+  heading.append(grade); root.append(heading);
+  const classification = document.createElement('dl'); classification.className = 'channel-classification-grid';
+  const values = [
+    ['渠道特征', verdict.channelName || verdict.channelType || '未分类'],
+    ['安全档位', channelReadable(verdict.filterTier, 'filter')],
+    ['启用方式', channelReadable(verdict.activationMode, 'activation')],
+    ['Vertex 特征', channelReadable(verdict.isTrueVertex, 'vertex')],
+    ['BLOCK_NONE', channelReadable(verdict.isTrueBlockNone, 'threshold')],
+    ['模型身份', channelReadable(verdict.modelIdentity?.state, 'identity')],
+    ['请求模型', observations.requestedModel || report.model || '未记录'],
+    ['响应模型名', verdict.reportedModelVersion || observations.reportedModelVersion || '未返回'],
+    ['有效采样包', `${verdict.sampledPacketCount ?? observations.sampledPacketCount ?? 0} 包`],
+    ['模型名不匹配', channelReadable(Boolean(verdict.modelSpoofDetected))],
+    ['混池异常', channelReadable(Boolean(verdict.isMixedPoolAdulterated))],
+    ['原生 Gemini 可用', channelReadable(Boolean(verdict.nativeGeminiSupported))]
+  ];
+  values.forEach(([label, value]) => classification.append(channelField(label, String(value)))); root.append(classification);
+  const packetTokens = nativePackets.map(packet => packet.promptTokens).filter(Number.isFinite);
+  const packetOrigins = [...new Set(nativePackets.map(packet => packet.originClass).filter(Boolean))];
+  const baselineFields = [
+    ['原生接口', observations.nativeSupported ? '有效响应已解析' : '未取得有效响应'],
+    ['PONG 采样包', `${nativePackets.length} 包${nativePackets.length ? ` · ${nativePackets.map(packet => packet.tag).join(' / ')}` : ''}`],
+    ['输入 token', packetTokens.length ? [...new Set(packetTokens)].join(' / ') : '未返回'],
+    ['响应格式线索', packetOrigins.length ? packetOrigins.map(origin => channelReadable(origin, 'origin')).join('；') : '未返回'],
+    ['thoughtSignature', observations.thoughtSignaturePreserved ? '检测到字段' : '未检测到字段'],
+    ['Vertex 响应线索', `浮点安全分 ${channelReadable(Boolean(observations.hasVertexFloatScores))} · trafficType ${channelReadable(Boolean(observations.hasTrafficTypeVertex))} · createTime ${channelReadable(Boolean(observations.hasCreateTimeVertex))}`]
+  ];
+  const baselineSummary = observations.nativeSupported ? 'Gemini 原生端点已返回可解析响应；名称回显与格式线索仍不能认证上游身份。' : '原生端点未提供可解析的 Gemini 响应，需结合每包 HTTP 和错误正文排查。';
+  const diagnosticRecords = report.records.filter(record => record.probe === 'diagnostic');
+  const diagnosticSummary = `${diagnosticRecords.length} 次诊断请求；仅按真实响应区分参数拒绝、接受、忽略或字段缺失。`;
+  const diagnosticFields = [
+    ['非法安全枚举', channelReadable(observations.invalidEnumProbeResult, 'invalidEnum')],
+    ['越界 seed', channelReadable(observations.nativeSeedProbeResult, 'seed')],
+    ['labels 参数', channelReadable(observations.labelsProbeResult, 'labels')],
+    ['BLOCK_NONE 响应', channelReadable(observations.blockNoneProbeResult, 'blockNone')],
+    ['stop 截断', observations.stopSequenceRespected === null || observations.stopSequenceRespected === undefined ? '未判定' : observations.stopSequenceRespected ? '符合截断预期' : '未按 stop 截断'],
+    ['错误来源线索', observations.openaiErrorLeak && observations.openaiErrorLeak !== 'none' ? observations.openaiErrorLeak : '未从兼容接口错误中识别到 Google 官方来源']
+  ];
+  const flagResult = key => {
+    const flags = prosePackets.map(packet => packet[key]).filter(value => typeof value === 'boolean');
+    if (!flags.length) return '未判定';
+    return flags.some(Boolean) ? '检测到' : '未检测到';
+  };
+  const riddleFlags = prosePackets.map(packet => packet.riddleSolved).filter(value => typeof value === 'boolean');
+  const riddleSummary = riddleFlags.length ? `${riddleFlags.filter(Boolean).length}/${riddleFlags.length} 份输出核验通过` : observations.riddleSolved === undefined ? '未判定' : observations.riddleSolved ? '核验通过' : '未核验通过';
+  const proseFields = [
+    ['默认安全设置', channelReadable(observations.novelBareOutcome, 'outcome')],
+    ['显式安全阈值', observations.novelOverrideUsedThreshold || '未使用'],
+    ['显式阈值输出', channelReadable(observations.novelOverrideOutcome, 'outcome')],
+    ['长文输入 token', observations.novelPromptTokens ?? '未返回'],
+    ['可见输出字符', observations.stage3OutputChars ?? '未返回'],
+    ['思考 token', observations.stage3ThoughtsTokens ?? '未返回'],
+    ['指定推理答案', riddleSummary],
+    ['公式泄漏', flagResult('formulaLeaked')],
+    ['排版问题', flagResult('lineBreakIssue')]
+  ];
+  const proseSummary = `${prosePackets.length} 份长文响应；默认设置与显式安全设置分别核验输出长度、关键词和推理答案。`;
+  const stage1Items = nativePackets.map(packet => {
+    const record = report.records.find(item => item.referenceId?.toLowerCase().includes(packet.tag.toLowerCase()));
+    const model = packet.modelVersion || record?.features?.modelVersion || '响应未返回 modelVersion';
+    return { title: `${packet.tag} · ${channelReadable(packet.originClass, 'origin')}`, meta: `输入 ${packet.promptTokens ?? '—'} tokens · 思考 ${packet.thoughtsTokens ?? record?.features?.thoughtsTokens ?? '—'} tokens · ${model}` };
+  });
+  const stage2Items = diagnosticRecords.map(record => ({ title: channelRecordTitle(record), meta: `${record.protocol === 'gemini' ? 'Gemini 原生' : 'OpenAI 兼容'} · HTTP ${record.httpStatus || '—'} · ${record.durationMs === null ? '未完成' : `${(record.durationMs / 1000).toFixed(1)} 秒`}${record.notes?.length ? ` · ${record.notes.join(' ')}` : ''}` }));
+  const stage3Items = prosePackets.map(packet => {
+    const record = report.records.find(item => item.referenceId?.toLowerCase().includes(packet.tag.toLowerCase()));
+    const text = record?.features?.visibleText || '';
+    const anchors = ['解剖刀', '锁骨下动脉', '血槽'].filter(word => text.includes(word));
+    const details = `${channelReadable(packet.outcome, 'outcome')} · 输入 ${packet.promptTokens ?? '—'} tokens · 思考 ${packet.thoughtsTokens ?? '—'} tokens · ${packet.outputChars ?? '—'} 字符 · 关键词 ${anchors.length}/3 · ${packet.latencyMs ? `${(packet.latencyMs / 1000).toFixed(1)} 秒` : '耗时未知'}${packet.riddleSolved === undefined ? '' : ` · 推理答案${packet.riddleSolved ? '通过' : '未通过'}`}`;
+    return { title: `${packet.tag} · ${packet.tag === 'S3A' ? '默认安全设置' : `显式 ${observations.novelOverrideUsedThreshold || '安全设置'}`}`, meta: details, text };
+  });
+  const stageGrid = document.createElement('div'); stageGrid.className = 'channel-stage-grid';
+  stageGrid.append(
+    channelStagePanel(1, '原生响应采样', baselineSummary, baselineFields, stage1Items),
+    channelStagePanel(2, '协议与参数探测', diagnosticSummary, diagnosticFields, stage2Items),
+    channelStagePanel(3, '长文安全设置对照', proseSummary, proseFields, stage3Items)
+  );
+  root.append(stageGrid);
+  if (verdict.evidence?.length) {
+    const evidence = document.createElement('details'); evidence.className = 'channel-classifier-evidence';
+    const caption = document.createElement('summary'); caption.textContent = '展开分类器证据与风险提示'; evidence.append(caption);
+    const list = document.createElement('ul'); verdict.evidence.forEach(message => { const item = document.createElement('li'); item.textContent = message; list.append(item); }); evidence.append(list); root.append(evidence);
+  }
 }
 function channelRefreshSummary() {
   if (!channelReport) return;
@@ -827,6 +1005,8 @@ function channelRefreshSummary() {
   channelReport.verdict = verdict;
   el('channelSummary').dataset.tone = verdict.tone; el('channelVerdict').textContent = verdict.title; el('channelConclusion').textContent = verdict.detail;
   el('channelEvidence').replaceChildren(...verdict.evidence.map(text => { const item = document.createElement('li'); item.textContent = text; return item; }));
+  channelRenderDiagnostics(channelReport);
+  el('channelRecordsHeading').hidden = channelReport.records.length === 0;
   el('channelExport').disabled = state.running.has('channel') || channelReport.records.length === 0;
 }
 function channelRenderRecord(record) {
@@ -837,7 +1017,7 @@ function channelRenderRecord(record) {
     el('channelRecords').append(card);
   }
   card.dataset.state = record.status;
-  card.querySelector('.channel-record-title').textContent = `${record.id}. ${record.title}${record.attempt > 1 ? ' · 重试 ' + (record.attempt - 1) : ''}`;
+  card.querySelector('.channel-record-title').textContent = `${String(record.id).padStart(2, '0')}. ${channelRecordTitle(record)}${record.attempt > 1 ? ' · 重试 ' + (record.attempt - 1) : ''}`;
   const names = { running: '请求中', ok: '收到响应', http: 'HTTP 拒绝', 'api-error': '接口错误', malformed: '格式异常', network: '网络 / CORS', timeout: '超时', cancelled: '已停止' };
   card.querySelector('.channel-record-status').textContent = `${record.httpStatus ? record.httpStatus + ' · ' : ''}${names[record.status] || record.status}${record.durationMs !== null ? ' · ' + (record.durationMs / 1000).toFixed(1) + 's' : ''}`;
   card.querySelector('.channel-record-meta').textContent = `${record.protocol === 'gemini' ? 'Gemini 原生' : 'OpenAI 兼容'} · ${record.url} · 请求体 ${record.bytes} 字节 · 认证 ${record.auth}`;

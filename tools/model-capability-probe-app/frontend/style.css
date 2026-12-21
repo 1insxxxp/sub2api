@@ -291,6 +291,40 @@
     .channel-evidence li + li { margin-top: 4px; }
     .channel-activity { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--accent); font-size: 11px; min-height: 32px; margin-top: 9px; }
     .channel-activity time { flex-shrink: 0; color: var(--muted); font: 10px var(--mono); }
+    .channel-diagnostics { display: grid; gap: 12px; margin-top: 18px; }
+    .channel-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 15px 16px; border: 1px solid var(--line); border-radius: 7px; background: linear-gradient(115deg, rgba(56,214,165,.08), rgba(16,26,41,.78) 38%, rgba(18,28,42,.96)); }
+    .channel-detail-heading h3 { margin: 0; color: var(--text); font-size: 14px; }
+    .channel-detail-heading p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .channel-grade { flex: 0 0 auto; padding: 5px 9px; border: 1px solid var(--line); border-radius: 4px; color: var(--text); background: var(--input); font: 11px var(--mono); }
+    .channel-grade[data-tone="review"] { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, var(--line)); }
+    .channel-grade[data-tone="error"] { color: #ff8e8e; border-color: #68383b; }
+    .channel-classification-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin: 0; }
+    .channel-signal { min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--input); }
+    .channel-signal dt { color: var(--dim); font-size: 10px; }
+    .channel-signal dd { margin: 4px 0 0; color: var(--text); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+    .channel-signal small { display: block; margin-top: 3px; color: var(--dim); font-size: 10px; line-height: 1.5; }
+    .channel-stage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 9px; }
+    .channel-stage-card { min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: 7px; background: rgba(8,16,28,.72); }
+    .channel-stage-card-heading { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 10px; }
+    .channel-stage-card-index { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border: 1px solid #285b4c; border-radius: 4px; color: var(--accent); background: var(--accent-wash); font: 10px var(--mono); }
+    .channel-stage-card-heading h4 { margin: 0; color: var(--text); font-size: 12px; }
+    .channel-stage-card-heading p { margin: 4px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+    .channel-signal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; }
+    .channel-stage-packets { display: grid; gap: 6px; margin-top: 9px; }
+    .channel-stage-packet { min-width: 0; padding: 8px 9px; border: 1px solid var(--line); border-radius: 4px; background: rgba(6,14,27,.75); }
+    .channel-stage-packet strong, .channel-stage-packet > span { display: block; overflow-wrap: anywhere; }
+    .channel-stage-packet strong { color: #d6e2ef; font-size: 10px; font-weight: 550; }
+    .channel-stage-packet > span { margin-top: 3px; color: var(--muted); font: 10px/1.55 var(--mono); }
+    .channel-stage-packet details { margin-top: 6px; color: var(--accent); font-size: 10px; }
+    .channel-stage-packet details summary, .channel-classifier-evidence summary { cursor: pointer; }
+    .channel-stage-packet pre { max-height: 190px; margin: 6px 0 0; padding: 8px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 4px; color: var(--text); background: var(--input); font: 10px/1.6 var(--mono); }
+    .channel-classifier-evidence { padding: 11px 13px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); background: rgba(8,16,28,.55); font-size: 10px; }
+    .channel-classifier-evidence summary { color: var(--text); }
+    .channel-classifier-evidence ul { padding-left: 18px; margin: 9px 0 0; }
+    .channel-classifier-evidence li + li { margin-top: 4px; }
+    .channel-records-heading { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .channel-records-heading h3 { margin: 0; color: var(--text); font-size: 13px; }
+    .channel-records-heading p { margin: 5px 0 0; color: var(--dim); font-size: 10px; }
     .channel-records { display: grid; gap: 8px; margin-top: 8px; }
     .channel-record { min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: #111419; }
     .channel-record > summary { display: flex; gap: 8px; align-items: center; padding: 11px 12px; cursor: pointer; list-style: none; }
@@ -306,6 +340,9 @@
     .channel-disclaimer { margin-top: 15px; color: var(--dim); font-size: 10px; line-height: 1.8; }
     .channel-disclaimer summary { cursor: pointer; color: var(--muted); }
     .channel-disclaimer p { margin: 7px 0 0; }
+    @media (max-width: 1050px) {
+      .channel-stage-grid { grid-template-columns: 1fr; }
+    }
     @media (max-width: 600px) {
       .topbar-inner { flex-wrap: wrap; padding-block: 14px; gap: 12px; }
       .topnav { width: 100%; }
@@ -316,6 +353,9 @@
       .channel-section .batch-actions .primary { flex: 1; }
       .channel-stages { gap: 5px; }
       .channel-stages li { padding: 8px 6px; font-size: 10px; }
+      .channel-classification-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .channel-stage-card { padding: 10px; }
+      .channel-detail-heading { padding: 12px; }
     }
 
 /* Reference-inspired dark inspection workspace */

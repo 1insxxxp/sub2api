@@ -41,6 +41,11 @@ const fixtures = JSON.parse(fs.readFileSync(path.join(__dirname,'../backend/test
       assert.deepEqual(errors,[]);assert.equal(report.status,'completed');assert.equal(requests.length,fixture.exchanges.length);
       for(let i=0;i<requests.length;i++)assert.deepEqual(requests[i].body,fixture.exchanges[i].body);
       for(const key of ['grade','channelType','filterTier','isTrueVertex','isTrueBlockNone'])assert.equal(report.verdict[key],fixture.expected.verdict[key],name+' '+key);
+      assert.equal(await page.locator('#channelDiagnostics').isVisible(),true,name+' detailed result visible');
+      assert.equal(await page.locator('.channel-stage-card').count(),3,name+' three reference-style stages');
+      assert.equal(await page.locator('#channelRecordsHeading').isVisible(),true,name+' packet evidence heading');
+      const details=await page.locator('#channelDiagnostics').innerText();
+      for(const label of ['原生响应采样','协议与参数探测','长文安全设置对照','模型身份','Vertex 响应线索','默认安全设置','指定推理答案'])assert.ok(details.includes(label),name+' missing '+label);
       assert.ok(!JSON.stringify(report).includes('sk-browser-test-secret'));
       if(name==='vertex-slim-openai_compat'){
         const geometry=await page.evaluate(()=>({left:document.querySelector('#configuration').getBoundingClientRect().right,right:document.querySelector('.detection-workspace').getBoundingClientRect().left}));assert.ok(geometry.left<=geometry.right);
