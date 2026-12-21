@@ -17,7 +17,7 @@ function deferred<T>() {
 import OpsAlertEventsCard from '../OpsAlertEventsCard.vue'
 import { ref } from 'vue'
 const { listAlertEvents, showError } = vi.hoisted(() => ({ listAlertEvents: vi.fn(), showError: vi.fn() }))
-vi.mock('@vueuse/core', () => ({ useMediaQuery: () => ref(true) }))
+vi.mock('@vueuse/core', async (importOriginal) => ({ ...await importOriginal<typeof import('@vueuse/core')>(), useMediaQuery: () => ref(true) }))
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { listAlertEvents } }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError }) }))
 const rows = (first: number, count = 10) => Array.from({ length: count }, (_, i) => ({

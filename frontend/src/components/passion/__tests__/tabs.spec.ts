@@ -9,9 +9,9 @@ const items = [
   { value: 'last', label: 'Last' },
 ]
 
-function mountTabs(extra = {}) {
+function mountTabs(extra = {}, slots = {}) {
   return mount(PTabs, { props: { modelValue: 'first', items, label: 'Settings', ...extra },
-    slots: { panel: '<input :aria-label="params.value" />' }, attachTo: document.body })
+    slots: { panel: '<input :aria-label="params.value" />', ...slots }, attachTo: document.body })
 }
 
 describe('PTabs', () => {
@@ -49,6 +49,15 @@ describe('PTabs', () => {
     expect(document.activeElement).toBe(tabs[2].element)
     await tabs[2].trigger('keydown', { key: 'Home' })
     expect(document.activeElement).toBe(tabs[0].element)
+    wrapper.unmount()
+  })
+
+  it('places a shared toolbar outside the tablist and before all panels', () => {
+    const wrapper = mountTabs({}, { toolbar: '<button data-test="shared-filter">Filter</button>' })
+    const toolbar = wrapper.get('[data-test=shared-filter]')
+    expect(toolbar.element.closest('[role=tablist]')).toBeNull()
+    expect(toolbar.element.closest('[role=tabpanel]')).toBeNull()
+    expect(Boolean(toolbar.element.compareDocumentPosition(wrapper.get('[role=tabpanel]').element) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
     wrapper.unmount()
   })
 

@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{
   keepAlive?: boolean
 }>(), { activation: 'manual', lazy: true, keepAlive: true })
 const value = defineModel<T>({ required: true })
-defineSlots<{ panel(props: { value: T; active: boolean }): unknown; invalid?(): unknown }>()
+defineSlots<{ toolbar?(): unknown; panel(props: { value: T; active: boolean }): unknown; invalid?(): unknown }>()
 const id = useId()
 const strip = ref<HTMLElement>()
 const buttons = new Map<T, HTMLButtonElement>()
@@ -96,6 +96,7 @@ defineExpose({ focusTab })
         </template>
       </button>
     </div>
+    <slot name="toolbar" />
     <slot v-if="!valid" name="invalid" />
     <template v-for="item in items" :key="item.value">
       <section v-if="rendered(item.value)" :id="panelId(item.value)" class="p-tab-panel" role="tabpanel"

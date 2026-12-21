@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import type { AdminUsageQueryParams } from '@/api/admin/usage'
+import { PCombobox } from '@/components/passion'
 import UsageCleanupDialog from '../UsageCleanupDialog.vue'
 
 const { createCleanupTask } = vi.hoisted(() => ({ createCleanupTask: vi.fn() }))
@@ -22,21 +23,21 @@ it('shows the active cleanup scope on open, after edits and on confirmation', as
       show: false, startDate: '2026-09-01', endDate: '2026-09-02',
       filters: { model: 'first-model', user_id: 11, api_key_id: 22, account_id: 33, group_id: 44 }
     },
-    global: { stubs: { teleport: true } }
+    global: { stubs: { PDialog: { props: ['open'], template: '<div v-if="open" role="dialog"><slot /><slot name="footer" /></div>' } } }
   })
   await wrapper.setProps({ show: true })
-  const model = wrapper.get('.select-trigger')
-  expect(model.text()).toBe('first-model')
+  const model = wrapper.findAllComponents(PCombobox).find(control => control.props('label') === 'usage.model')!
+  expect(model.props('modelValue')).toBe('"first-model"')
   for (const id of ['#11', '#22', '#33', '#44']) expect(wrapper.text()).toContain(id)
 
   await wrapper.setProps({ modelOptions: ['second-model'] })
-  expect(model.text()).toBe('first-model')
-  await model.trigger('click')
-  await wrapper.findAll('[role="option"]').find(option => option.text() === 'second-model')!.trigger('click')
-  await wrapper.get('[aria-label="Clear user filter"]').trigger('click')
+  expect(model.props('modelValue')).toBe('"first-model"')
+  model.vm.$emit('update:modelValue', '"second-model"')
+  await wrapper.vm.$nextTick()
+  await wrapper.get('[aria-label="common.clear"]').trigger('click')
   expect(wrapper.text()).toContain('Asia/Tokyo')
   zone.mockReturnValue({ ...options, timeZone: 'Europe/Paris' })
-  await wrapper.get('button.btn-danger').trigger('click')
+  await wrapper.get('button[data-variant=danger]').trigger('click')
   const confirmation = wrapper.findAll('[role="dialog"]')[1]
   for (const value of ['2026-09-01', '2026-09-02', 'Asia/Tokyo', 'second-model', '#33', '#44']) {
     expect(confirmation.text()).toContain(value)
@@ -53,9 +54,9 @@ it('shows the active cleanup scope on open, after edits and on confirmation', as
     show: true, startDate: '2026-08-31', endDate: '2026-09-03',
     filters: { user_id: 55, api_key_id: 66, account_id: 0, model: 'second-model' }
   })
-  await wrapper.get('.select-trigger').trigger('click')
-  await wrapper.findAll('[role="option"]').find(option => option.text() === 'admin.usage.allModels')!.trigger('click')
-  await wrapper.get('button.btn-danger').trigger('click')
+  wrapper.findAllComponents(PCombobox).find(control => control.props('label') === 'usage.model')!.vm.$emit('update:modelValue', 'null')
+  await wrapper.vm.$nextTick()
+  await wrapper.get('button[data-variant=danger]').trigger('click')
   const reopened = wrapper.findAll('[role="dialog"]')[1]
   for (const value of ['2026-08-31', '2026-09-03', 'Europe/Paris', 'admin.usage.allModels', '#55', '#66']) {
     expect(reopened.text()).toContain(value)
@@ -87,15 +88,15 @@ it.each<[AdminUsageQueryParams, string, boolean?]>([
   const filters = { model: 'test-model', user_id: 11, group_id: 44, ...types }
   const wrapper = mount(UsageCleanupDialog, {
     props: { show: false, startDate: '2026-09-01', endDate: '2026-09-02', filters },
-    global: { stubs: { teleport: true } }
+    global: { stubs: { PDialog: { props: ['open'], template: '<div v-if="open" role="dialog"><slot /><slot name="footer" /></div>' } } }
   })
   await wrapper.setProps({ show: true })
   const scope = `admin.usage.cleanup.range: 2026-09-01 – 2026-09-02 (${timezone})` +
     ' · usage.model: test-model · admin.usage.userFilter #11 · admin.usage.group #44' + suffix
-  await wrapper.get('button.btn-danger').trigger('click')
+  await wrapper.get('button[data-variant=danger]').trigger('click')
   const confirmation = wrapper.findAll('[role="dialog"]')[1]
-  expect(confirmation.get('p.break-words').text()).toBe(scope)
-  expect(wrapper.get('p.break-words').text()).toBe(scope)
+  expect(confirmation.get('p.cleanup-scope').text()).toBe(scope)
+  expect(wrapper.get('p.cleanup-scope').text()).toBe(scope)
   await confirmation.findAll('button').find(button => button.text() === 'admin.usage.cleanup.confirmSubmit')!.trigger('click')
   expect(createCleanupTask).toHaveBeenLastCalledWith({
     start_date: '2026-09-01', end_date: '2026-09-02', timezone, ...filters,

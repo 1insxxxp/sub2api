@@ -68,7 +68,7 @@ describe('OpsErrorDetailModal', () => {
       props: { show: true, errorId: 1, errorType: 'request' },
       global: {
         stubs: {
-          BaseDialog: { template: '<div><slot /></div>' },
+          PDialog: { template: '<div><slot /></div>' }, PIconButton: { template: `<button @click="$emit('click')" />` },
           Icon: true
         }
       }
@@ -104,7 +104,7 @@ describe('OpsErrorDetailModal', () => {
 
     const wrapper = shallowMount(OpsErrorDetailModal, {
       props: { show: true, errorId: 2, errorType: 'request' },
-      global: { stubs: { BaseDialog: { template: '<div><slot /></div>' }, Icon: true } }
+      global: { stubs: { PDialog: { template: '<div><slot /></div>' }, PIconButton: { template: `<button @click="$emit('click')" />` }, Icon: true } }
     })
     await flushPromises()
 
@@ -137,7 +137,7 @@ describe('OpsErrorDetailModal', () => {
       props: { show: true, errorId: 2, errorType: 'request' },
       global: {
         stubs: {
-          BaseDialog: { template: '<div><slot /></div>' },
+          PDialog: { template: '<div><slot /></div>' }, PIconButton: { template: `<button @click="$emit('click')" />` },
           Icon: true
         }
       }
@@ -158,7 +158,7 @@ it('shows cancellation as the final outcome while preserving upstream diagnostic
   })
   const wrapper = shallowMount(OpsErrorDetailModal, {
     props: { show: true, errorId: 2, errorType: 'request' },
-    global: { stubs: { BaseDialog: { template: '<div><slot /></div>' }, Icon: true } },
+    global: { stubs: { PDialog: { template: '<div><slot /></div>' }, PIconButton: { template: `<button @click="$emit('click')" />` }, Icon: true } },
   })
   await flushPromises()
   expect(wrapper.get('[data-testid="error-downstream-status"]').text()).toBe('200')

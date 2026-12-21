@@ -1,204 +1,46 @@
 <template>
-  <section class="space-y-4 p-3 sm:p-5">
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <article class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-dark-600 dark:bg-dark-800">
-        <p class="text-xs text-slate-500 dark:text-slate-400">{{ t('admin.usage.emptyResponseClaims.rate') }}</p>
-        <p class="mt-1 text-2xl font-semibold text-slate-950 dark:text-white">{{ formatPercent(metrics?.empty_response_rate ?? 0) }}</p>
-      </article>
-      <article class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-dark-600 dark:bg-dark-800">
-        <p class="text-xs text-slate-500 dark:text-slate-400">{{ t('admin.usage.emptyResponseClaims.claims') }}</p>
-        <p class="mt-1 text-2xl font-semibold text-slate-950 dark:text-white">{{ metrics?.total_claims ?? 0 }}</p>
-      </article>
-      <article class="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10">
-        <p class="text-xs text-emerald-700 dark:text-emerald-300">{{ t('admin.usage.emptyResponseClaims.refunded') }}</p>
-        <p class="mt-1 font-mono text-xl font-semibold text-emerald-700 dark:text-emerald-300">${{ (metrics?.total_refund_amount ?? 0).toFixed(4) }}</p>
-      </article>
-      <article class="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-500/20 dark:bg-amber-500/10">
-        <p class="text-xs text-amber-700 dark:text-amber-300">{{ t('admin.usage.emptyResponseClaims.pending') }}</p>
-        <p class="mt-1 text-2xl font-semibold text-amber-700 dark:text-amber-300">{{ metrics?.manual_review_claims ?? 0 }}</p>
-      </article>
+  <section class="claims-panel">
+    <div class="claim-stats">
+      <PStat :label="t('admin.usage.emptyResponseClaims.rate')" :value="formatPercent(metrics?.empty_response_rate ?? 0)" />
+      <PStat :label="t('admin.usage.emptyResponseClaims.claims')" :value="String(metrics?.total_claims ?? 0)" />
+      <PStat :label="t('admin.usage.emptyResponseClaims.refunded')" :value="'$' + (metrics?.total_refund_amount ?? 0).toFixed(4)" />
+      <PStat :label="t('admin.usage.emptyResponseClaims.pending')" :value="String(metrics?.manual_review_claims ?? 0)" />
     </div>
-
-    <div v-if="rateWarning" class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
-      {{ t('admin.usage.emptyResponseClaims.warning', { rate: formatPercent(metrics?.empty_response_rate ?? 0) }) }}
+    <PInlineAlert v-if="rateWarning" tone="warning">{{ t('admin.usage.emptyResponseClaims.warning', { rate: formatPercent(metrics?.empty_response_rate ?? 0) }) }}</PInlineAlert>
+    <div v-if="hasRankings" class="claim-rankings"><section v-for="ranking in rankings" :key="ranking.key"><h3>{{ ranking.label }}</h3><ol><li v-for="(item, index) in ranking.items.slice(0, 6)" :key="`${ranking.key}-${item.id}-${item.name}`"><span>{{ index + 1 }}</span><span class="claim-ranking-name" :title="item.name">{{ item.name }}</span><span :class="{ 'claim-warning': item.empty_response_rate >= warningThreshold }">{{ formatPercent(item.empty_response_rate) }} · {{ item.claims }} · {{ '$' + item.refund_amount.toFixed(4) }}</span></li></ol></section></div>
+    <div class="claim-toolbar">
+      <PSelect :model-value="status" :options="statusOptions" :label="t('admin.usage.emptyResponseClaims.statusLabel')" data-testid="claim-status-filter" @update:model-value="setStatus" />
+      <PIconButton icon="refresh" :label="t('common.refresh')" :disabled="loading" @click="reload" />
+      <PCheckbox :model-value="allPageSelected" :indeterminate="somePageSelected" :disabled="!selectableClaims.length" data-testid="select-page-claims-mobile" :label="t('admin.usage.emptyResponseClaims.selectPage')" @update:model-value="togglePageSelection" />
+      <span v-if="selectedIDs.length">{{ t('admin.usage.emptyResponseClaims.selectedCount', { count: selectedIDs.length }) }}</span>
+      <div v-if="selectedIDs.length" class="claim-batch-actions"><PButton data-testid="batch-reject-claims" @click="openBatch('reject')">{{ t('admin.usage.emptyResponseClaims.batchReject') }}</PButton><PButton data-testid="batch-approve-claims" variant="primary" @click="openBatch('approve')">{{ t('admin.usage.emptyResponseClaims.batchApprove') }}</PButton></div>
     </div>
-
-    <div v-if="hasRankings" class="grid gap-3 lg:grid-cols-3">
-      <article
-        v-for="ranking in rankings"
-        :key="ranking.key"
-        class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-dark-600 dark:bg-dark-900/40"
-      >
-        <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-200">{{ ranking.label }}</h3>
-        <ol class="mt-3 space-y-2">
-          <li v-for="(item, index) in ranking.items.slice(0, 6)" :key="`${ranking.key}-${item.id}-${item.name}`" class="flex items-center gap-3 text-xs">
-            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white font-semibold text-slate-400 shadow-sm dark:bg-dark-700">{{ index + 1 }}</span>
-            <span class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300" :title="item.name">{{ item.name }}</span>
-            <span
-              class="shrink-0"
-              :class="item.empty_response_rate >= warningThreshold ? 'font-semibold text-amber-600 dark:text-amber-300' : 'text-slate-500'"
-            >
-              {{ formatPercent(item.empty_response_rate) }} · {{ item.claims }} · ${{ item.refund_amount.toFixed(4) }}
-            </span>
-          </li>
-        </ol>
-      </article>
+    <div v-if="batchResult" data-testid="batch-result" class="claim-batch-result" role="status"><p>{{ t('admin.usage.emptyResponseClaims.batchResult', { succeeded: batchResult.succeeded.length, failed: Object.keys(batchResult.failed).length }) }}</p><ul v-if="Object.keys(batchResult.failed).length"><li v-for="(reason, id) in batchResult.failed" :key="id">#{{ id }} · {{ reason }}</li></ul></div>
+    <PSpinner v-if="loading && !claims.length" :label="t('common.loading')" />
+    <PEmptyState v-else-if="!loading && !claims.length" :title="t('admin.usage.emptyResponseClaims.empty')" illustration="empty" />
+    <div data-testid="claim-mobile-cards" class="claim-mobile">
+      <PRecordCard v-for="claim in claims" :key="claim.id">
+        <template #selection><PCheckbox :data-testid="`select-claim-${claim.id}-mobile`" :model-value="selected.has(claim.id)" :disabled="!canReview(claim)" hide-label :label="t('common.selectOption') + ' #' + claim.id" @update:model-value="toggleSelected(claim.id)" /></template>
+        <template #identity><strong>{{ claim.model }}</strong><p>{{ claim.user_email }}</p></template>
+        <template #status><PBadge :tone="statusTone(claim.status)">{{ t(`admin.usage.emptyResponseClaims.status.${claim.status}`) }}</PBadge></template>
+        <template #summary><p>{{ claim.group_name }} · {{ claim.account_name }}</p><p>{{ evidenceSummary(claim) }}</p><p>{{ usageSummary(claim) }}</p><p>{{ reasonSummary(claim) }}</p><strong>{{ '$' + claim.estimated_refund.toFixed(6) }}</strong></template>
+        <template #actions><div class="claim-actions"><PIconButton :data-testid="`view-claim-${claim.id}`" icon="eye" :label="t('admin.usage.emptyResponseClaims.viewDetails')" @click="openDetail(claim)" /><template v-if="canReview(claim)"><PIconButton :data-testid="`reject-claim-${claim.id}`" icon="x" :label="t('admin.usage.emptyResponseClaims.reject')" @click="openReview(claim, 'reject')" /><PIconButton :data-testid="`approve-claim-${claim.id}`" icon="check" :label="t('admin.usage.emptyResponseClaims.approve')" @click="openReview(claim, 'approve')" /></template></div></template>
+      </PRecordCard>
     </div>
-
-    <div class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-800">
-      <select data-testid="claim-status-filter" v-model="status" class="input min-w-44" @change="reload">
-        <option value="">{{ t('admin.usage.emptyResponseClaims.allStatuses') }}</option>
-        <option value="evaluating">{{ t('admin.usage.emptyResponseClaims.status.evaluating') }}</option>
-        <option value="manual_review">{{ t('admin.usage.emptyResponseClaims.status.manual_review') }}</option>
-        <option value="approved">{{ t('admin.usage.emptyResponseClaims.status.approved') }}</option>
-        <option value="compensated">{{ t('admin.usage.emptyResponseClaims.status.compensated') }}</option>
-        <option value="rejected">{{ t('admin.usage.emptyResponseClaims.status.rejected') }}</option>
-      </select>
-      <button type="button" class="btn btn-secondary" :disabled="loading" @click="reload">{{ t('common.refresh') }}</button>
-      <div class="flex w-full items-center gap-2 md:hidden">
-        <button
-          data-testid="select-page-claims-mobile"
-          type="button"
-          class="btn btn-secondary btn-sm"
-          :disabled="selectableClaims.length === 0"
-          @click="togglePageSelection"
-        >
-          {{ t(allPageSelected ? 'admin.usage.emptyResponseClaims.clearPageSelection' : 'admin.usage.emptyResponseClaims.selectPage') }}
-        </button>
-        <span v-if="selectedIDs.length" class="ml-auto text-xs font-medium text-primary-600 dark:text-primary-300">
-          {{ t('admin.usage.emptyResponseClaims.selectedCount', { count: selectedIDs.length }) }}
-        </span>
-      </div>
-      <div class="ml-auto flex gap-2" v-if="selectedIDs.length">
-        <button data-testid="batch-approve-claims" type="button" class="btn btn-primary btn-sm" @click="openBatch('approve')">{{ t('admin.usage.emptyResponseClaims.batchApprove') }}</button>
-        <button data-testid="batch-reject-claims" type="button" class="btn btn-secondary btn-sm text-rose-600" @click="openBatch('reject')">{{ t('admin.usage.emptyResponseClaims.batchReject') }}</button>
-      </div>
-    </div>
-
-    <div v-if="batchResult" data-testid="batch-result" class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-dark-600 dark:bg-dark-900/50">
-      <p class="font-medium text-slate-800 dark:text-slate-200">{{ t('admin.usage.emptyResponseClaims.batchResult', { succeeded: batchResult.succeeded.length, failed: Object.keys(batchResult.failed).length }) }}</p>
-      <ul v-if="Object.keys(batchResult.failed).length" class="mt-2 space-y-1 text-rose-600 dark:text-rose-300">
-        <li v-for="(reason, id) in batchResult.failed" :key="id">#{{ id }}: {{ reason }}</li>
-      </ul>
-    </div>
-
-    <div data-testid="claim-mobile-cards" class="space-y-3 md:hidden">
-      <article v-for="claim in claims" :key="claim.id" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-dark-600 dark:bg-dark-800">
-        <div class="flex items-start gap-3">
-          <input
-            type="checkbox"
-            :data-testid="`select-claim-${claim.id}-mobile`"
-            :checked="selected.has(claim.id)"
-            :disabled="!canReview(claim)"
-            class="mt-1 disabled:cursor-not-allowed disabled:opacity-40"
-            @change="toggleSelected(claim.id)"
-          />
-          <div class="min-w-0 flex-1">
-            <div class="flex items-start justify-between gap-3">
-              <p class="break-all font-mono text-sm font-semibold text-slate-900 dark:text-white">{{ claim.model }}</p>
-              <span :class="statusClass(claim.status)" class="shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold">{{ t(`admin.usage.emptyResponseClaims.status.${claim.status}`) }}</span>
-            </div>
-            <p class="mt-2 text-xs text-slate-500">{{ claim.user_email }} · {{ claim.group_name }} · {{ claim.account_name }}</p>
-            <p class="mt-2 text-xs text-slate-600 dark:text-slate-300">{{ evidenceSummary(claim) }}</p>
-            <p class="mt-1 break-all text-xs text-slate-500 dark:text-slate-400">{{ usageSummary(claim) }}</p>
-            <p class="mt-1 text-xs text-slate-500">{{ reasonSummary(claim) }}</p>
-            <div class="mt-3 flex items-center justify-between gap-3">
-              <span class="font-mono text-sm font-semibold text-emerald-600">${{ claim.estimated_refund.toFixed(6) }}</span>
-              <div class="flex flex-wrap justify-end gap-2">
-                <button :data-testid="`view-claim-${claim.id}`" class="btn btn-secondary btn-sm" @click="openDetail(claim)">{{ t('admin.usage.emptyResponseClaims.viewDetails') }}</button>
-                <template v-if="canReview(claim)">
-                  <button :data-testid="`reject-claim-${claim.id}`" class="btn btn-secondary btn-sm text-rose-600" @click="openReview(claim, 'reject')">{{ t('admin.usage.emptyResponseClaims.reject') }}</button>
-                  <button :data-testid="`approve-claim-${claim.id}`" class="btn btn-primary btn-sm" @click="openReview(claim, 'approve')">{{ t('admin.usage.emptyResponseClaims.approve') }}</button>
-                </template>
-              </div>
-            </div>
-          </div>
-        </div>
-      </article>
-    </div>
-
-    <div data-testid="claim-desktop-table" class="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white md:block dark:border-dark-600 dark:bg-dark-800">
-      <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-dark-600">
-        <thead class="bg-slate-50 text-left text-xs text-slate-500 dark:bg-dark-900/50 dark:text-slate-400">
-          <tr>
-            <th class="px-4 py-3">
-              <input
-                data-testid="select-page-claims"
-                type="checkbox"
-                :checked="allPageSelected"
-                :indeterminate="somePageSelected"
-                :disabled="selectableClaims.length === 0"
-                :aria-label="t(allPageSelected ? 'admin.usage.emptyResponseClaims.clearPageSelection' : 'admin.usage.emptyResponseClaims.selectPage')"
-                class="disabled:cursor-not-allowed disabled:opacity-40"
-                @change="togglePageSelection"
-              />
-            </th>
-            <th class="px-4 py-3">{{ t('admin.usage.emptyResponseClaims.identity') }}</th><th class="px-4 py-3">{{ t('usage.model') }}</th><th class="px-4 py-3">{{ t('admin.usage.emptyResponseClaims.evidence') }}</th><th class="px-4 py-3">{{ t('admin.usage.emptyResponseClaims.refund') }}</th><th class="px-4 py-3">{{ t('admin.usage.emptyResponseClaims.statusLabel') }}</th><th class="px-4 py-3 text-right">{{ t('common.actions') }}</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100 dark:divide-dark-700">
-          <tr v-for="claim in claims" :key="claim.id">
-            <td class="px-4 py-3">
-              <input
-                type="checkbox"
-                :data-testid="`select-claim-${claim.id}-desktop`"
-                :checked="selected.has(claim.id)"
-                :disabled="!canReview(claim)"
-                class="disabled:cursor-not-allowed disabled:opacity-40"
-                @change="toggleSelected(claim.id)"
-              />
-            </td>
-            <td class="px-4 py-3"><p class="text-slate-900 dark:text-white">{{ claim.user_email }}</p><p class="text-xs text-slate-500">{{ claim.group_name }} · {{ claim.account_name }}</p></td>
-            <td class="max-w-56 break-all px-4 py-3 font-mono text-xs">{{ claim.model }}</td>
-            <td class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300"><p>{{ evidenceSummary(claim) }}</p><p class="mt-1 break-all text-slate-500">{{ usageSummary(claim) }}</p><p class="mt-1 text-slate-500">{{ reasonSummary(claim) }}</p></td>
-            <td class="px-4 py-3 font-mono text-emerald-600">${{ claim.estimated_refund.toFixed(6) }}</td>
-            <td class="px-4 py-3"><span :class="statusClass(claim.status)" class="rounded-full px-2 py-1 text-xs font-semibold">{{ t(`admin.usage.emptyResponseClaims.status.${claim.status}`) }}</span></td>
-            <td class="px-4 py-3 text-right">
-              <div class="flex justify-end gap-2">
-                <button :data-testid="`view-claim-${claim.id}`" class="btn btn-secondary btn-sm" @click="openDetail(claim)">{{ t('admin.usage.emptyResponseClaims.viewDetails') }}</button>
-                <template v-if="canReview(claim)">
-                  <button :data-testid="`reject-claim-${claim.id}`" class="btn btn-secondary btn-sm text-rose-600" @click="openReview(claim, 'reject')">{{ t('admin.usage.emptyResponseClaims.reject') }}</button>
-                  <button :data-testid="`approve-claim-${claim.id}`" class="btn btn-primary btn-sm" @click="openReview(claim, 'approve')">{{ t('admin.usage.emptyResponseClaims.approve') }}</button>
-                </template>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <p v-if="!loading && claims.length === 0" class="py-12 text-center text-sm text-slate-500">{{ t('admin.usage.emptyResponseClaims.empty') }}</p>
-
-    <Pagination
-      v-if="total > pageSize"
-      :page="page"
-      :total="total"
-      :page-size="pageSize"
-      :show-page-size-selector="false"
-      @update:page="changePage"
-    />
-
-    <EmptyResponseClaimReviewDialog
-      :show="Boolean(reviewClaim)"
-      :claim="reviewClaim"
-      :claims="batchMode ? selectedClaims : undefined"
-      :action="reviewAction"
-      :submitting="submitting"
-      :batch-count="batchMode ? selectedIDs.length : 1"
-      :batch-estimated-refund="batchMode ? selectedEstimatedRefund : reviewClaim?.estimated_refund"
-      @close="reviewClaim = null"
-      @submit="submitReview"
-    />
+    <PTable v-if="claims.length" class="claim-desktop" data-testid="claim-desktop-table" :caption="t('admin.usage.emptyResponseClaims.tab')">
+      <thead><tr><th scope="col"><PCheckbox data-testid="select-page-claims" :model-value="allPageSelected" :indeterminate="somePageSelected" :disabled="!selectableClaims.length" hide-label :label="t('admin.usage.emptyResponseClaims.selectPage')" @update:model-value="togglePageSelection" /></th><th scope="col">{{ t('admin.usage.emptyResponseClaims.identity') }}</th><th scope="col">{{ t('usage.model') }}</th><th scope="col">{{ t('admin.usage.emptyResponseClaims.evidence') }}</th><th scope="col">{{ t('admin.usage.emptyResponseClaims.refund') }}</th><th scope="col">{{ t('admin.usage.emptyResponseClaims.statusLabel') }}</th><th scope="col">{{ t('common.actions') }}</th></tr></thead>
+      <tbody><tr v-for="claim in claims" :key="claim.id"><td><PCheckbox :data-testid="`select-claim-${claim.id}-desktop`" :model-value="selected.has(claim.id)" :disabled="!canReview(claim)" hide-label :label="t('common.selectOption') + ' #' + claim.id" @update:model-value="toggleSelected(claim.id)" /></td><td><p>{{ claim.user_email }}</p><small>{{ claim.group_name }} · {{ claim.account_name }}</small></td><td>{{ claim.model }}</td><td><p>{{ evidenceSummary(claim) }}</p><small>{{ usageSummary(claim) }}</small><p>{{ reasonSummary(claim) }}</p></td><td>{{ '$' + claim.estimated_refund.toFixed(6) }}</td><td><PBadge :tone="statusTone(claim.status)">{{ t(`admin.usage.emptyResponseClaims.status.${claim.status}`) }}</PBadge></td><td><div class="claim-actions"><PIconButton :data-testid="`view-claim-${claim.id}`" icon="eye" :label="t('admin.usage.emptyResponseClaims.viewDetails')" @click="openDetail(claim)" /><template v-if="canReview(claim)"><PIconButton :data-testid="`reject-claim-${claim.id}`" icon="x" :label="t('admin.usage.emptyResponseClaims.reject')" @click="openReview(claim, 'reject')" /><PIconButton :data-testid="`approve-claim-${claim.id}`" icon="check" :label="t('admin.usage.emptyResponseClaims.approve')" @click="openReview(claim, 'approve')" /></template></div></td></tr></tbody>
+    </PTable>
+    <PPagination v-if="total > pageSize" :page="page" :total="total" :page-size="pageSize" :label="t('admin.usage.emptyResponseClaims.tab')" :previous-label="t('pagination.previous')" :next-label="t('pagination.next')" @update:page="changePage" />
+    <EmptyResponseClaimReviewDialog :show="Boolean(reviewClaim)" :claim="reviewClaim" :claims="batchMode ? selectedClaims : undefined" :action="reviewAction" :submitting="submitting" :batch-count="batchMode ? selectedIDs.length : 1" :batch-estimated-refund="batchMode ? selectedEstimatedRefund : reviewClaim?.estimated_refund" @close="reviewClaim = null" @submit="submitReview" />
   </section>
-</template>
-
-<script setup lang="ts">
+</template><script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminUsageAPI } from '@/api/admin/usage'
 import type { AdminEmptyResponseClaim, EmptyResponseClaimMetrics } from '@/api/admin/usage'
 import { useAppStore } from '@/stores/app'
-import Pagination from '@/components/common/Pagination.vue'
+import { PBadge, PButton, PCheckbox, PEmptyState, PIconButton, PInlineAlert, PPagination, PRecordCard, PSelect, PSpinner, PStat, PTable, type Tone } from '@/components/passion'
 import EmptyResponseClaimReviewDialog from './EmptyResponseClaimReviewDialog.vue'
 
 const props = defineProps<{ startDate: string; endDate: string }>()
@@ -303,11 +145,9 @@ const evidenceSummary = (claim: AdminEmptyResponseClaim) => {
 }
 const reasonSummary = (claim: AdminEmptyResponseClaim) => t(`usage.emptyResponse.reasonCode.${claim.reason_code}`)
 const usageSummary = (claim: AdminEmptyResponseClaim) => `${claim.request_id || '—'} · ${claim.input_tokens}/${claim.output_tokens} tokens · ${claim.inbound_endpoint || '—'}`
-const statusClass = (value: string) => value === 'compensated'
-  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-  : value === 'rejected'
-    ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-    : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+const statusTone = (value: string): Tone => value === 'compensated' ? 'success' : value === 'rejected' ? 'danger' : 'warning'
+const statusOptions = computed(() => [{ value: '', label: t('admin.usage.emptyResponseClaims.allStatuses') }, ...['evaluating', 'manual_review', 'approved', 'compensated', 'rejected'].map(value => ({ value, label: t('admin.usage.emptyResponseClaims.status.' + value) }))])
+const setStatus = (value: string | null) => { status.value = value || ''; reload() }
 const openDetail = (claim: AdminEmptyResponseClaim) => {
   reviewClaim.value = claim
   reviewAction.value = 'view'
@@ -365,3 +205,29 @@ watch(() => [props.startDate, props.endDate], reload)
 onMounted(reload)
 defineExpose({ reload })
 </script>
+
+<style scoped>
+.claims-panel { display: grid; gap: var(--p-space-20); min-width: 0; padding-block: var(--p-space-16); }
+.claim-stats, .claim-rankings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--p-space-20); }
+.claim-stats :deep(dd) { font-size: 22px; overflow-wrap: anywhere; }
+.claim-rankings { grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--p-color-border-subtle); padding-block: var(--p-space-16); }
+.claim-rankings section { min-width: 0; }
+.claim-rankings h3 { font: var(--p-type-label); font-weight: 600; }
+.claim-rankings ol { margin-top: 12px; display: grid; gap: 10px; }
+.claim-rankings li { display: flex; gap: 8px; font: var(--p-type-caption); align-items: baseline; }
+.claim-ranking-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.claim-warning { color: var(--p-color-warning); }
+.claim-toolbar, .claim-batch-actions, .claim-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--p-space-8); }
+.claim-toolbar > .p-select { width: 180px; }
+.claim-toolbar > span { font: var(--p-type-label); color: var(--p-color-text-secondary); }
+.claim-batch-actions { margin-inline-start: auto; }
+.claim-batch-result { padding-block: var(--p-space-12); border-block: 1px solid var(--p-color-border-subtle); font: var(--p-type-label); }
+.claim-batch-result ul { color: var(--p-color-danger); }
+.claim-desktop :deep(table) { min-width: 1000px; }
+.claim-desktop small { color: var(--p-color-text-secondary); }
+.claim-mobile { display: none; }
+.claim-mobile p { margin-block: 4px; color: var(--p-color-text-secondary); font: var(--p-type-caption); overflow-wrap: anywhere; }
+.claim-mobile strong { font: var(--p-type-label); font-weight: 600; overflow-wrap: anywhere; }
+@media(max-width: 1023px) { .claim-desktop { display: none; } .claim-mobile { display: grid; gap: var(--p-space-12); } .claim-rankings { grid-template-columns: minmax(0, 1fr); } }
+@media(max-width: 639px) { .claim-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .claim-batch-actions { width: 100%; margin: 0; } }
+</style>

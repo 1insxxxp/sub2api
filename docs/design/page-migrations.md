@@ -30,6 +30,7 @@
 | 兑换与转赠 | 余额、兑换、引导、奖励、批量生成与历史记录，复用工作台转赠面板 | 待验收 |
 | 模型状态 | 主站和独立站的搜索、分组、信号图、成功率气泡、异常重试和手机固定工具栏 | 待验收 |
 | 个人资料 | 身份概览、头像、资料绑定、密码、双重验证、通行密钥、余额通知与注销确认 | 待验收 |
+| 管理员使用记录 | 六个页签、展开筛选、错误明细、消耗与充值排行、补偿审核、清理任务和统计概览 | 待验收 |
 | 使用记录 | 统计、缓存读写、日期筛选、分布图、Token 趋势、错误详情、空回记录和补偿 | 待验收 |
 | 管理端业务列表 | 用户、分组、公告、审计、签到、渠道监控、渠道定价、套餐、优惠码、代理、兑换码和订阅，含手机详情与监控设置 | 待验收 |
 | 订单管理和支付总览 | 订单身份与明细、筛选、退款确认、分币种统计、每日收入、支付方式和消费排行 | 待验收 |
@@ -77,6 +78,7 @@
 cd frontend
 pnpm check:ui
 pnpm typecheck
+python3 -B passion-preview/check_admin_usage.py --port 3000 --screenshots /tmp/passion-admin-usage
 python3 -B passion-preview/check_admin_dashboard.py --port 3000 --screenshots /tmp/passion-admin-dashboard
 python3 -B passion-preview/check_affiliates.py --port 3000 --screenshots /tmp/passion-affiliates
 python3 passion-preview/check_admin.py --port 3000 --screenshots /tmp/passion-admin
