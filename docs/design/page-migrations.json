@@ -2341,6 +2341,11 @@
           "path": "frontend/src/views/admin/ops/components/OpsAlertRulesCard.vue",
           "styleGuard": true,
           "publicComponents": ["PBadge", "PButton", "PCombobox", "PDialog", "PEmptyState", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PRecordCard", "PSelect", "PSkeleton", "PSwitch", "PTable"]
+        },
+        {
+          "path": "frontend/src/views/admin/ops/components/OpsSettingsDialog.vue",
+          "styleGuard": true,
+          "publicComponents": ["PButton", "PDialog", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PSelect", "PSettingsSection", "PSkeleton", "PSwitch"]
         }
       ],
       "regions": [
@@ -2350,17 +2355,19 @@
         "系统日志列表、筛选、分页、写入健康状态、运行配置及清理与重置确认",
         "Token 请求统计的 TopN、分页、六项读数、筛选与重试",
         "告警事件的筛选、游标追加、详情、历史、静默和手动解决",
-        "告警规则的列表、新建、编辑、分组选择、校验与删除确认"
+        "告警规则的列表、新建、编辑、分组选择、校验与删除确认",
+        "运维设置的采集、通知、阈值和高级配置，包含校验、加载重试与部分保存失败状态"
       ],
       "compatibility": [
         "保留原 API、指标口径、阈值、URL 条件、全屏模式与刷新周期",
         "筛选切换清除上一条件的实时值，延迟响应不覆盖当前条件，同条件刷新失败保留可用值",
         "后台任务和自定义时段使用公共弹窗；不触发真实写入或上游调用",
         "日志清理保留原过滤语义，运行配置保留全部字段与校验；仅使用合成响应验证写入",
-        "告警保留原接口、规则字段、历史范围与操作参数，写入失败保留原对象以便重试"
+        "告警保留原接口、规则字段、历史范围与操作参数，写入失败保留原对象以便重试",
+        "设置保留四个独立 API、未展示字段、配额百分比换算和无收件人自动关闭规则"
       ],
       "remaining": [
-        "运维设置及其余详情弹窗内部待迁移",
+        "其余请求详情与错误详情弹窗内部待迁移",
         "真实设备、读屏、跨浏览器和真实业务验收"
       ],
       "evidence": [
@@ -2371,6 +2378,7 @@
         "frontend/src/views/admin/ops/components/__tests__/OpsAlertEventsCard.pagination.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsAlertRulesCard.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsAlertRulesCard.duration.spec.ts",
+        "frontend/src/views/admin/ops/components/__tests__/OpsSettingsDialog.loading.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsConcurrencyCard.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsDashboardHeader.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsDashboardHeader.timezone.spec.ts",

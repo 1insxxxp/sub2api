@@ -1,234 +1,215 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { opsAPI } from '@/api/admin/ops'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import Select from '@/components/common/Select.vue'
-import Toggle from '@/components/common/Toggle.vue'
-import type { OpsAlertRuntimeSettings, EmailNotificationConfig, AlertSeverity, OpsAdvancedSettings, OpsMetricThresholds } from '../types'
+import { PButton, PDialog, PFormField, PIconButton, PInlineAlert, PInput, PSelect, PSettingsSection, PSkeleton, PSwitch } from '@/components/passion'
+import { extractApiErrorMessage } from '@/utils/apiError'
+import type { OpsAlertRuntimeSettings, EmailNotificationConfig, OpsAdvancedSettings, OpsMetricThresholds } from '../types'
 
 const { t } = useI18n()
 const appStore = useAppStore()
-
-const props = defineProps<{
-  show: boolean
-}>()
-
-const emit = defineEmits<{
-  close: []
-  saved: []
-}>()
-
+const props = defineProps<{ show: boolean }>()
+const emit = defineEmits<{ close: []; saved: [] }>()
 const loading = ref(false)
 const settingsLoaded = ref(false)
 const saving = ref(false)
-
-// 运行时设置
+const loadError = ref('')
+const saveError = ref('')
+const saveDetails = ref('')
+const saveFeedback = ref<HTMLElement>()
 const runtimeSettings = ref<OpsAlertRuntimeSettings | null>(null)
-// 邮件通知配置
 const emailConfig = ref<EmailNotificationConfig | null>(null)
-// 高级设置
 const advancedSettings = ref<OpsAdvancedSettings | null>(null)
-// 指标阈值配置
-const metricThresholds = ref<OpsMetricThresholds>({
-  sla_percent_min: 99.5,
-  ttft_p99_ms_max: 500,
-  request_error_rate_percent_max: 5,
-  upstream_error_rate_percent_max: 5
-})
+const metricThresholds = ref<OpsMetricThresholds>({})
+const recipientInputs = ref({ alert: '', report: '' })
+const recipientErrors = ref({ alert: '', report: '' })
+let requestId = 0
+onBeforeUnmount(() => { requestId++ })
 
-// 加载所有配置
 async function loadAllSettings() {
+  if (!props.show || saving.value) return
+  const current = ++requestId
   settingsLoaded.value = false
   loading.value = true
+  loadError.value = ''
   try {
     const [runtime, email, advanced, thresholds] = await Promise.all([
-      opsAPI.getAlertRuntimeSettings(),
-      opsAPI.getEmailNotificationConfig(),
-      opsAPI.getAdvancedSettings(),
-      opsAPI.getMetricThresholds()
+      opsAPI.getAlertRuntimeSettings(), opsAPI.getEmailNotificationConfig(),
+      opsAPI.getAdvancedSettings(), opsAPI.getMetricThresholds()
     ])
+    if (current !== requestId) return
     runtimeSettings.value = runtime
     emailConfig.value = email
-    advancedSettings.value = advanced
-    // 兼容旧 payload：后端未返回该字段时补默认值，保证表单可绑定
-    if (advancedSettings.value && !advancedSettings.value.openai_account_quota_auto_pause) {
-      advancedSettings.value.openai_account_quota_auto_pause = { default_threshold_5h: 0, default_threshold_7d: 0 }
+    advancedSettings.value = {
+      ...advanced,
+      openai_account_quota_auto_pause: advanced.openai_account_quota_auto_pause ?? {
+        default_threshold_5h: 0, default_threshold_7d: 0
+      }
     }
-    // 如果后端返回了阈值，使用后端的值；否则保持默认值
-    if (thresholds && Object.keys(thresholds).length > 0) {
-        metricThresholds.value = {
-          sla_percent_min: thresholds.sla_percent_min ?? 99.5,
-          ttft_p99_ms_max: thresholds.ttft_p99_ms_max ?? 500,
-          request_error_rate_percent_max: thresholds.request_error_rate_percent_max ?? 5,
-          upstream_error_rate_percent_max: thresholds.upstream_error_rate_percent_max ?? 5
-        }
+    metricThresholds.value = {
+      sla_percent_min: thresholds?.sla_percent_min ?? 99.5,
+      ttft_p99_ms_max: thresholds?.ttft_p99_ms_max ?? 500,
+      request_error_rate_percent_max: thresholds?.request_error_rate_percent_max ?? 5,
+      upstream_error_rate_percent_max: thresholds?.upstream_error_rate_percent_max ?? 5
     }
     settingsLoaded.value = true
-  } catch (err: any) {
-    console.error('[OpsSettingsDialog] Failed to load settings', err)
-    appStore.showError(err?.response?.data?.detail || t('admin.ops.settings.loadFailed'))
+  } catch (error) {
+    if (current === requestId) loadError.value = extractApiErrorMessage(error, t('admin.ops.settings.loadFailed'))
   } finally {
-    loading.value = false
+    if (current === requestId) loading.value = false
   }
 }
 
-// 监听弹窗打开
-watch(() => props.show, (show) => {
+watch(() => props.show, show => {
+  requestId++
   if (show) {
-    loadAllSettings()
+    saveError.value = ''
+    saveDetails.value = ''
+    recipientInputs.value = { alert: '', report: '' }
+    recipientErrors.value = { alert: '', report: '' }
+    void loadAllSettings()
+  } else {
+    loading.value = false
+    settingsLoaded.value = false
   }
-})
+}, { immediate: true })
 
-// 邮件输入
-const alertRecipientInput = ref('')
-const reportRecipientInput = ref('')
+function close() {
+  if (!saving.value) emit('close')
+}
 
-// 严重级别选项
-const severityOptions: Array<{ value: AlertSeverity | ''; label: string }> = [
+type RecipientTarget = 'alert' | 'report'
+const recipientSections = computed(() => [
+  { target: 'alert' as const, title: t('admin.ops.settings.alertConfig'), enabled: t('admin.ops.settings.enableAlert'), label: t('admin.ops.settings.alertRecipients') },
+  { target: 'report' as const, title: t('admin.ops.settings.reportConfig'), enabled: t('admin.ops.settings.enableReport'), label: t('admin.ops.settings.reportRecipients') }
+])
+const severityOptions = computed(() => [
   { value: '', label: t('admin.ops.email.minSeverityAll') },
   { value: 'critical', label: t('common.critical') },
   { value: 'warning', label: t('common.warning') },
   { value: 'info', label: t('common.info') }
-]
+])
+const refreshOptions = computed(() => [15, 30, 60].map(value => ({ value, label: t(`admin.ops.settings.refreshInterval${value}s`) })))
 
-// 验证邮箱
-function isValidEmailAddress(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-}
-
-// 添加收件人
-function addRecipient(target: 'alert' | 'report') {
-  if (!emailConfig.value) return
-  const raw = (target === 'alert' ? alertRecipientInput.value : reportRecipientInput.value).trim()
-  if (!raw) return
-
-  if (!isValidEmailAddress(raw)) {
-    appStore.showError(t('common.invalidEmail'))
+function addRecipient(target: RecipientTarget) {
+  if (!emailConfig.value || saving.value) return
+  const email = recipientInputs.value[target].trim().toLowerCase()
+  recipientErrors.value[target] = ''
+  if (!email) return
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    recipientErrors.value[target] = t('common.invalidEmail')
     return
   }
-
-  const normalized = raw.toLowerCase()
-  const list = target === 'alert' ? emailConfig.value.alert.recipients : emailConfig.value.report.recipients
-  if (!list.includes(normalized)) {
-    list.push(normalized)
-  }
-  if (target === 'alert') alertRecipientInput.value = ''
-  else reportRecipientInput.value = ''
+  const recipients = emailConfig.value[target].recipients
+  if (!recipients.includes(email)) recipients.push(email)
+  recipientInputs.value[target] = ''
 }
 
-// 移除收件人
-function removeRecipient(target: 'alert' | 'report', email: string) {
-  if (!emailConfig.value) return
-  const list = target === 'alert' ? emailConfig.value.alert.recipients : emailConfig.value.report.recipients
-  const idx = list.indexOf(email)
-  if (idx >= 0) list.splice(idx, 1)
+function removeRecipient(target: RecipientTarget, email: string) {
+  if (!emailConfig.value || saving.value) return
+  emailConfig.value[target].recipients = emailConfig.value[target].recipients.filter(value => value !== email)
 }
 
-// OpenAI 账号配额自动暂停：后端按 0~1 分数存储，UI 按百分比(0~100)展示
-const quotaAutoPause5hPercent = computed<number | null>({
-  get() {
-    const v = advancedSettings.value?.openai_account_quota_auto_pause?.default_threshold_5h
-    return v && v > 0 ? Math.round(v * 1000) / 10 : null
-  },
-  set(val) {
-    if (!advancedSettings.value?.openai_account_quota_auto_pause) return
-    advancedSettings.value.openai_account_quota_auto_pause.default_threshold_5h = val != null && val > 0 ? val / 100 : 0
-  }
+// Vue number inputs can emit strings or numbers. Preserve blank optional values.
+function numberModel(read: () => number | null | undefined, write: (value: number | null) => void, optional = false) {
+  return computed({
+    get: () => { const value = read(); return value == null || Number.isNaN(value) ? '' : String(value) },
+    set: (value: string | number) => write(String(value).trim() === '' ? (optional ? null : Number.NaN) : Number(value))
+  })
+}
+const evaluationInterval = numberModel(() => runtimeSettings.value?.evaluation_interval_seconds, value => {
+  if (runtimeSettings.value) runtimeSettings.value.evaluation_interval_seconds = Number(value)
 })
-const quotaAutoPause7dPercent = computed<number | null>({
-  get() {
-    const v = advancedSettings.value?.openai_account_quota_auto_pause?.default_threshold_7d
-    return v && v > 0 ? Math.round(v * 1000) / 10 : null
-  },
-  set(val) {
-    if (!advancedSettings.value?.openai_account_quota_auto_pause) return
-    advancedSettings.value.openai_account_quota_auto_pause.default_threshold_7d = val != null && val > 0 ? val / 100 : 0
-  }
-})
+const thresholdFields = [
+  { key: 'sla_percent_min', label: 'slaMinPercent', help: 'slaMinPercentHint', max: 100, step: 0.1 },
+  { key: 'ttft_p99_ms_max', label: 'ttftP99MaxMs', help: 'ttftP99MaxMsHint', max: undefined, step: 50 },
+  { key: 'request_error_rate_percent_max', label: 'requestErrorRateMaxPercent', help: 'requestErrorRateMaxPercentHint', max: 100, step: 0.1 },
+  { key: 'upstream_error_rate_percent_max', label: 'upstreamErrorRateMaxPercent', help: 'upstreamErrorRateMaxPercentHint', max: 100, step: 0.1 }
+] as const
+const thresholdModels = Object.fromEntries(thresholdFields.map(field => [field.key,
+  numberModel(() => metricThresholds.value[field.key], value => { metricThresholds.value[field.key] = value }, true)
+]))
+const retentionFields = [
+  { key: 'error_log_retention_days', label: 'errorLogRetentionDays' },
+  { key: 'minute_metrics_retention_days', label: 'minuteMetricsRetentionDays' },
+  { key: 'hourly_metrics_retention_days', label: 'hourlyMetricsRetentionDays' }
+] as const
+const retentionModels = Object.fromEntries(retentionFields.map(field => [field.key,
+  numberModel(() => advancedSettings.value?.data_retention[field.key], value => {
+    if (advancedSettings.value) advancedSettings.value.data_retention[field.key] = Number(value)
+  })
+]))
+const quotaFields = [
+  { key: 'default_threshold_5h', label: 'openaiQuotaAutoPauseDefault5h', testId: 'ops-quota-auto-pause-5h' },
+  { key: 'default_threshold_7d', label: 'openaiQuotaAutoPauseDefault7d', testId: 'ops-quota-auto-pause-7d' }
+] as const
+const quotaModels = Object.fromEntries(quotaFields.map(field => [field.key, numberModel(() => {
+  const value = advancedSettings.value?.openai_account_quota_auto_pause[field.key]
+  return value != null && value !== 0 ? Math.round(value * 1000) / 10 : null
+}, value => {
+  if (advancedSettings.value) advancedSettings.value.openai_account_quota_auto_pause[field.key] = value == null ? 0 : value / 100
+}, true)]))
 
-// 验证
 const validation = computed(() => {
   const errors: string[] = []
-
-  // 验证运行时设置
-  if (runtimeSettings.value) {
-    const evalSeconds = runtimeSettings.value.evaluation_interval_seconds
-    if (!Number.isFinite(evalSeconds) || evalSeconds < 1 || evalSeconds > 86400) {
-      errors.push(t('admin.ops.runtime.validation.evalIntervalRange'))
-    }
+  const inRange = (value: number, min: number, max = Infinity) => Number.isFinite(value) && value >= min && value <= max
+  if (runtimeSettings.value && !inRange(runtimeSettings.value.evaluation_interval_seconds, 1, 86400)) {
+    errors.push(t('admin.ops.runtime.validation.evalIntervalRange'))
   }
-
-  // 邮件配置: 启用但无收件人时不阻断保存, 保存时会自动禁用
-
-  // 验证高级设置
   if (advancedSettings.value) {
-    const { error_log_retention_days, minute_metrics_retention_days, hourly_metrics_retention_days } = advancedSettings.value.data_retention
-    if (error_log_retention_days < 0 || error_log_retention_days > 365) {
+    if (retentionFields.some(field => !inRange(advancedSettings.value!.data_retention[field.key], 0, 365))) {
       errors.push(t('admin.ops.settings.validation.retentionDaysRange'))
     }
-    if (minute_metrics_retention_days < 0 || minute_metrics_retention_days > 365) {
-      errors.push(t('admin.ops.settings.validation.retentionDaysRange'))
-    }
-    if (hourly_metrics_retention_days < 0 || hourly_metrics_retention_days > 365) {
-      errors.push(t('admin.ops.settings.validation.retentionDaysRange'))
-    }
-
-    const { default_threshold_5h, default_threshold_7d } = advancedSettings.value.openai_account_quota_auto_pause
-    if (default_threshold_5h < 0 || default_threshold_5h > 1 || default_threshold_7d < 0 || default_threshold_7d > 1) {
+    if (quotaFields.some(field => !inRange(advancedSettings.value!.openai_account_quota_auto_pause[field.key], 0, 1))) {
       errors.push(t('admin.ops.settings.validation.openaiQuotaAutoPauseRange'))
     }
   }
-
-  // 验证指标阈值
-  if (metricThresholds.value.sla_percent_min != null && (metricThresholds.value.sla_percent_min < 0 || metricThresholds.value.sla_percent_min > 100)) {
-    errors.push(t('admin.ops.settings.validation.slaMinPercentRange'))
-  }
-  if (metricThresholds.value.ttft_p99_ms_max != null && metricThresholds.value.ttft_p99_ms_max < 0) {
-    errors.push(t('admin.ops.settings.validation.ttftP99MaxRange'))
-  }
-  if (metricThresholds.value.request_error_rate_percent_max != null && (metricThresholds.value.request_error_rate_percent_max < 0 || metricThresholds.value.request_error_rate_percent_max > 100)) {
-    errors.push(t('admin.ops.settings.validation.requestErrorRateMaxRange'))
-  }
-  if (metricThresholds.value.upstream_error_rate_percent_max != null && (metricThresholds.value.upstream_error_rate_percent_max < 0 || metricThresholds.value.upstream_error_rate_percent_max > 100)) {
-    errors.push(t('admin.ops.settings.validation.upstreamErrorRateMaxRange'))
-  }
-
+  const thresholdErrors = ['slaMinPercentRange', 'ttftP99MaxRange', 'requestErrorRateMaxRange', 'upstreamErrorRateMaxRange']
+  thresholdFields.forEach((field, index) => {
+    const value = metricThresholds.value[field.key]
+    if (value != null && !inRange(value, 0, field.max)) errors.push(t(`admin.ops.settings.validation.${thresholdErrors[index]}`))
+  })
   return { valid: errors.length === 0, errors }
 })
 
-// 保存所有配置
 async function saveAllSettings() {
-  if (loading.value || !settingsLoaded.value || saving.value) return
-  if (!validation.value.valid) {
-    appStore.showError(validation.value.errors[0])
-    return
-  }
-
+  if (loading.value || !settingsLoaded.value || saving.value || !validation.value.valid
+    || !runtimeSettings.value || !emailConfig.value || !advancedSettings.value) return
   saving.value = true
+  saveError.value = ''
+  saveDetails.value = ''
+  const email = {
+    ...emailConfig.value,
+    alert: { ...emailConfig.value.alert, recipients: [...emailConfig.value.alert.recipients] },
+    report: { ...emailConfig.value.report, recipients: [...emailConfig.value.report.recipients] }
+  }
+  if (!email.alert.recipients.length) email.alert.enabled = false
+  if (!email.report.recipients.length) email.report.enabled = false
+  const operations: Array<{ label: string; run: () => Promise<unknown> }> = [
+    { label: t('admin.ops.settings.dataCollection'), run: () => opsAPI.updateAlertRuntimeSettings(runtimeSettings.value!) },
+    { label: t('admin.ops.settings.emailSettings'), run: () => opsAPI.updateEmailNotificationConfig(email) },
+    { label: t('admin.ops.settings.advancedSettings'), run: () => opsAPI.updateAdvancedSettings(advancedSettings.value!) },
+    { label: t('admin.ops.settings.metricThresholds'), run: () => opsAPI.updateMetricThresholds(metricThresholds.value) }
+  ]
   try {
-    // 无收件人时自动禁用邮件通知
-    if (emailConfig.value) {
-      if (emailConfig.value.alert.enabled && emailConfig.value.alert.recipients.length === 0) {
-        emailConfig.value.alert.enabled = false
-      }
-      if (emailConfig.value.report.enabled && emailConfig.value.report.recipients.length === 0) {
-        emailConfig.value.report.enabled = false
-      }
+    // All four independent writes must settle before the form can be edited or retried.
+    const results = await Promise.allSettled(operations.map(operation => Promise.resolve().then(operation.run)))
+    const failed = results.flatMap((result, index) => result.status === 'rejected' ? [operations[index].label] : [])
+    if (failed.length) {
+      saveDetails.value = results.flatMap((result, index) => result.status === 'rejected'
+        ? [`${operations[index].label} - ${extractApiErrorMessage(result.reason, t('admin.ops.settings.saveFailed'))}`] : []).join('\n')
+      saveError.value = failed.length === operations.length
+        ? t('admin.ops.settings.saveFailed')
+        : t('admin.ops.settings.partialSaveFailed', { sections: failed.join(', ') })
+      await nextTick()
+      saveFeedback.value?.focus()
+      return
     }
-    await Promise.all([
-      runtimeSettings.value ? opsAPI.updateAlertRuntimeSettings(runtimeSettings.value) : Promise.resolve(),
-      emailConfig.value ? opsAPI.updateEmailNotificationConfig(emailConfig.value) : Promise.resolve(),
-      advancedSettings.value ? opsAPI.updateAdvancedSettings(advancedSettings.value) : Promise.resolve(),
-      opsAPI.updateMetricThresholds(metricThresholds.value)
-    ])
+    emailConfig.value = email
     appStore.showSuccess(t('admin.ops.settings.saveSuccess'))
     emit('saved')
     emit('close')
-  } catch (err: any) {
-    console.error('[OpsSettingsDialog] Failed to save settings', err)
-    appStore.showError(err?.response?.data?.message || err?.response?.data?.detail || t('admin.ops.settings.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -236,403 +217,140 @@ async function saveAllSettings() {
 </script>
 
 <template>
-  <BaseDialog :show="show" :title="t('admin.ops.settings.title')" width="extra-wide" @close="emit('close')">
-    <div v-if="loading" class="py-10 text-center text-sm text-gray-500">
-      {{ t('common.loading') }}
+  <PDialog :open="show" :title="t('admin.ops.settings.title')" :close-label="t('common.close')"
+    width="extra-wide" :dismissible="!saving" @close="close">
+    <div v-if="loading" class="ops-settings-loading" role="status" :aria-label="t('common.loading')">
+      <PSkeleton v-for="row in 6" :key="row" height="40px" />
     </div>
-
-    <div v-else-if="runtimeSettings && emailConfig && advancedSettings" class="space-y-6">
-      <!-- 验证错误 -->
-      <div v-if="!validation.valid" class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200">
-        <div class="font-bold">{{ t('admin.ops.settings.validation.title') }}</div>
-        <ul class="mt-1 list-disc space-y-1 pl-4">
-          <li v-for="msg in validation.errors" :key="msg">{{ msg }}</li>
-        </ul>
+    <PInlineAlert v-else-if="loadError" tone="danger" :title="t('admin.ops.settings.loadFailed')">
+      <p v-if="loadError !== t('admin.ops.settings.loadFailed')">{{ loadError }}</p>
+      <template #actions><PButton @click="loadAllSettings">{{ t('common.retry') }}</PButton></template>
+    </PInlineAlert>
+    <form v-else-if="settingsLoaded && runtimeSettings && emailConfig && advancedSettings" id="ops-settings-form"
+      class="ops-settings-form" novalidate :aria-busy="saving" @submit.prevent="saveAllSettings">
+      <div v-if="saveError" ref="saveFeedback" class="ops-settings-feedback" tabindex="-1">
+        <PInlineAlert tone="danger" :title="saveError"><p class="ops-settings-errors">{{ saveDetails }}</p></PInlineAlert>
       </div>
-
-      <!-- 数据采集频率 -->
-      <div class="admin-form-section !space-y-3 !p-4">
-        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.ops.settings.dataCollection') }}</h4>
-        <div>
-          <label class="input-label">{{ t('admin.ops.settings.evaluationInterval') }}</label>
-          <input
-            v-model.number="runtimeSettings.evaluation_interval_seconds"
-            type="number"
-            min="1"
-            max="86400"
-            class="input"
-          />
-          <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.evaluationIntervalHint') }}</p>
-        </div>
-      </div>
-
-      <!-- 预警配置 -->
-      <div class="admin-form-section !space-y-4 !p-4">
-        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.ops.settings.alertConfig') }}</h4>
-
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <label class="font-medium text-gray-900 dark:text-white">{{ t('admin.ops.settings.enableAlert') }}</label>
-            </div>
-            <Toggle v-model="emailConfig.alert.enabled" />
-          </div>
-
-          <div v-if="emailConfig.alert.enabled">
-            <label class="input-label">{{ t('admin.ops.settings.alertRecipients') }}</label>
-            <div class="flex gap-2">
-              <input
-                v-model="alertRecipientInput"
-                type="email"
-                class="input"
-                :placeholder="t('admin.ops.settings.emailPlaceholder')"
-                @keydown.enter.prevent="addRecipient('alert')"
-              />
-              <button class="btn btn-secondary whitespace-nowrap" type="button" @click="addRecipient('alert')">
-                {{ t('common.add') }}
-              </button>
-            </div>
-            <div class="mt-2 flex flex-wrap gap-2">
-              <span
-                v-for="email in emailConfig.alert.recipients"
-                :key="email"
-                class="inline-flex items-center gap-2 rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-              >
-                {{ email }}
-                <button type="button" class="text-blue-700/80 hover:text-blue-900" @click="removeRecipient('alert', email)">×</button>
-              </span>
-            </div>
-            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.ops.settings.recipientsHint') }}
-            </p>
-          </div>
-
-          <div v-if="emailConfig.alert.enabled">
-            <label class="input-label">{{ t('admin.ops.settings.minSeverity') }}</label>
-            <Select v-model="emailConfig.alert.min_severity" :options="severityOptions" />
-          </div>
-        </div>
-      </div>
-
-      <!-- 评估报告配置 -->
-      <div class="admin-form-section !space-y-4 !p-4">
-        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.ops.settings.reportConfig') }}</h4>
-
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <label class="font-medium text-gray-900 dark:text-white">{{ t('admin.ops.settings.enableReport') }}</label>
-            </div>
-            <Toggle v-model="emailConfig.report.enabled" />
-          </div>
-
-          <div v-if="emailConfig.report.enabled">
-            <label class="input-label">{{ t('admin.ops.settings.reportRecipients') }}</label>
-            <div class="flex gap-2">
-              <input
-                v-model="reportRecipientInput"
-                type="email"
-                class="input"
-                :placeholder="t('admin.ops.settings.emailPlaceholder')"
-                @keydown.enter.prevent="addRecipient('report')"
-              />
-              <button class="btn btn-secondary whitespace-nowrap" type="button" @click="addRecipient('report')">
-                {{ t('common.add') }}
-              </button>
-            </div>
-            <div class="mt-2 flex flex-wrap gap-2">
-              <span
-                v-for="email in emailConfig.report.recipients"
-                :key="email"
-                class="inline-flex items-center gap-2 rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-              >
-                {{ email }}
-                <button type="button" class="text-blue-700/80 hover:text-blue-900" @click="removeRecipient('report', email)">×</button>
-              </span>
-            </div>
-            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.ops.settings.recipientsHint') }}
-            </p>
-          </div>
-
-          <div v-if="emailConfig.report.enabled" class="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div class="flex items-center justify-between">
-              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.dailySummary') }}</label>
-              <Toggle v-model="emailConfig.report.daily_summary_enabled" />
-            </div>
-            <div v-if="emailConfig.report.daily_summary_enabled">
-              <input v-model="emailConfig.report.daily_summary_schedule" type="text" class="input" placeholder="0 9 * * *" />
-            </div>
-            <div class="flex items-center justify-between">
-              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.weeklySummary') }}</label>
-              <Toggle v-model="emailConfig.report.weekly_summary_enabled" />
-            </div>
-            <div v-if="emailConfig.report.weekly_summary_enabled">
-              <input v-model="emailConfig.report.weekly_summary_schedule" type="text" class="input" placeholder="0 9 * * 1" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 指标阈值配置 -->
-      <div class="admin-form-section !space-y-4 !p-4">
-        <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.ops.settings.metricThresholds') }}</h4>
-        <p class="mb-4 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.settings.metricThresholdsHint') }}</p>
-
-        <div class="space-y-4">
-          <div>
-            <label class="input-label">{{ t('admin.ops.settings.slaMinPercent') }}</label>
-            <input
-              v-model.number="metricThresholds.sla_percent_min"
-              type="number"
-              min="0"
-              max="100"
-              step="0.1"
-              class="input"
-            />
-            <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.slaMinPercentHint') }}</p>
-          </div>
-
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.settings.ttftP99MaxMs') }}</label>
-            <input
-              v-model.number="metricThresholds.ttft_p99_ms_max"
-              type="number"
-              min="0"
-              step="50"
-              class="input"
-            />
-            <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.ttftP99MaxMsHint') }}</p>
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.settings.requestErrorRateMaxPercent') }}</label>
-            <input
-              v-model.number="metricThresholds.request_error_rate_percent_max"
-              type="number"
-              min="0"
-              max="100"
-              step="0.1"
-              class="input"
-            />
-            <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.requestErrorRateMaxPercentHint') }}</p>
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.settings.upstreamErrorRateMaxPercent') }}</label>
-            <input
-              v-model.number="metricThresholds.upstream_error_rate_percent_max"
-              type="number"
-              min="0"
-              max="100"
-              step="0.1"
-              class="input"
-            />
-            <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.upstreamErrorRateMaxPercentHint') }}</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- 高级设置 -->
-      <details class="admin-form-section !space-y-0 !p-0">
-        <summary class="cursor-pointer p-4 text-sm font-semibold text-gray-900 dark:text-white">
-          {{ t('admin.ops.settings.advancedSettings') }}
-        </summary>
-        <div class="space-y-4 px-4 pb-4">
-          <!-- 数据保留策略 -->
-          <div class="space-y-3">
-            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.dataRetention') }}</h5>
-
-            <div class="flex items-center justify-between">
-              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.enableCleanup') }}</label>
-              <Toggle v-model="advancedSettings.data_retention.cleanup_enabled" />
-            </div>
-
-            <div v-if="advancedSettings.data_retention.cleanup_enabled">
-              <label class="input-label">{{ t('admin.ops.settings.cleanupSchedule') }}</label>
-              <input
-                v-model="advancedSettings.data_retention.cleanup_schedule"
-                type="text"
-                class="input"
-                placeholder="0 2 * * *"
-              />
-              <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.cleanupScheduleHint') }}</p>
-            </div>
-
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div>
-                <label class="input-label">{{ t('admin.ops.settings.errorLogRetentionDays') }}</label>
-                <input
-                  v-model.number="advancedSettings.data_retention.error_log_retention_days"
-                  type="number"
-                  min="0"
-                  max="365"
-                  class="input"
-                />
+      <PInlineAlert v-if="!validation.valid" tone="warning" :title="t('admin.ops.settings.validation.title')">
+        <ul><li v-for="error in validation.errors" :key="error">{{ error }}</li></ul>
+      </PInlineAlert>
+      <fieldset :disabled="saving" class="ops-settings-fields">
+        <PSettingsSection :title="t('admin.ops.settings.dataCollection')">
+          <PFormField v-slot="field" :label="t('admin.ops.settings.evaluationInterval')" :help="t('admin.ops.settings.evaluationIntervalHint')">
+            <PInput :id="field.controlId" v-model="evaluationInterval" type="number" min="1" max="86400" :aria-describedby="field.describedBy" />
+          </PFormField>
+        </PSettingsSection>
+        <PSettingsSection v-for="section in recipientSections" :key="section.target" :title="section.title">
+          <PSwitch v-model="emailConfig[section.target].enabled" :label="section.enabled" />
+          <template v-if="emailConfig[section.target].enabled">
+            <PFormField v-slot="field" :label="section.label" :help="t('admin.ops.settings.recipientsHint')" :error="recipientErrors[section.target]">
+              <div class="ops-recipient-input">
+                <PInput :id="field.controlId" v-model="recipientInputs[section.target]" type="email"
+                  :placeholder="t('admin.ops.settings.emailPlaceholder')" :aria-describedby="field.describedBy" :aria-invalid="field.invalid"
+                  @input="recipientErrors[section.target] = ''" @keydown.enter.prevent="addRecipient(section.target)" />
+                <PIconButton icon="plus" variant="secondary" :label="t('admin.ops.settings.addRecipient')" @click="addRecipient(section.target)" />
               </div>
-              <div>
-                <label class="input-label">{{ t('admin.ops.settings.minuteMetricsRetentionDays') }}</label>
-                <input
-                  v-model.number="advancedSettings.data_retention.minute_metrics_retention_days"
-                  type="number"
-                  min="0"
-                  max="365"
-                  class="input"
-                />
-              </div>
-              <div>
-                <label class="input-label">{{ t('admin.ops.settings.hourlyMetricsRetentionDays') }}</label>
-                <input
-                  v-model.number="advancedSettings.data_retention.hourly_metrics_retention_days"
-                  type="number"
-                  min="0"
-                  max="365"
-                  class="input"
-                />
-              </div>
-            </div>
-            <p class="text-xs text-gray-500">{{ t('admin.ops.settings.retentionDaysHint') }}</p>
+            </PFormField>
+            <ul v-if="emailConfig[section.target].recipients.length" class="ops-recipients" :aria-label="section.label">
+              <li v-for="email in emailConfig[section.target].recipients" :key="email">
+                <span>{{ email }}</span>
+                <PIconButton icon="x" :label="t('admin.ops.settings.removeRecipient', { email })" @click="removeRecipient(section.target, email)" />
+              </li>
+            </ul>
+            <PFormField v-if="section.target === 'alert'" v-slot="field" :label="t('admin.ops.settings.minSeverity')">
+              <PSelect :id="field.controlId" :model-value="emailConfig.alert.min_severity" :label="t('admin.ops.settings.minSeverity')"
+                :options="severityOptions" :disabled="saving" @update:model-value="emailConfig.alert.min_severity = ($event ?? '') as EmailNotificationConfig['alert']['min_severity']" />
+            </PFormField>
+            <template v-else>
+              <PSwitch v-model="emailConfig.report.daily_summary_enabled" :label="t('admin.ops.settings.dailySummary')" />
+              <PFormField v-if="emailConfig.report.daily_summary_enabled" v-slot="field" :label="t('admin.ops.settings.dailySchedule')">
+                <PInput :id="field.controlId" v-model="emailConfig.report.daily_summary_schedule" placeholder="0 9 * * *" />
+              </PFormField>
+              <PSwitch v-model="emailConfig.report.weekly_summary_enabled" :label="t('admin.ops.settings.weeklySummary')" />
+              <PFormField v-if="emailConfig.report.weekly_summary_enabled" v-slot="field" :label="t('admin.ops.settings.weeklySchedule')">
+                <PInput :id="field.controlId" v-model="emailConfig.report.weekly_summary_schedule" placeholder="0 9 * * 1" />
+              </PFormField>
+            </template>
+          </template>
+        </PSettingsSection>
+        <PSettingsSection :title="t('admin.ops.settings.metricThresholds')" :description="t('admin.ops.settings.metricThresholdsHint')">
+          <div class="ops-settings-grid">
+            <PFormField v-for="setting in thresholdFields" :key="setting.key" v-slot="field"
+              :label="t(`admin.ops.settings.${setting.label}`)" :help="t(`admin.ops.settings.${setting.help}`)">
+              <PInput :id="field.controlId" v-model="thresholdModels[setting.key].value" type="number" min="0" :max="setting.max" :step="setting.step" :aria-describedby="field.describedBy" />
+            </PFormField>
           </div>
-
-          <!-- 预聚合任务 -->
-          <div class="space-y-3">
-            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.aggregation') }}</h5>
-
-            <div class="flex items-center justify-between">
-              <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.enableAggregation') }}</label>
-                <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.aggregationHint') }}</p>
-              </div>
-              <Toggle v-model="advancedSettings.aggregation.aggregation_enabled" />
+        </PSettingsSection>
+        <details class="ops-settings-advanced">
+          <summary>{{ t('admin.ops.settings.advancedSettings') }}</summary>
+          <PSettingsSection :title="t('admin.ops.settings.dataRetention')" :description="t('admin.ops.settings.retentionDaysHint')">
+            <PSwitch v-model="advancedSettings.data_retention.cleanup_enabled" :label="t('admin.ops.settings.enableCleanup')" />
+            <PFormField v-slot="field" :label="t('admin.ops.settings.cleanupSchedule')" :help="t('admin.ops.settings.cleanupScheduleHint')">
+              <PInput :id="field.controlId" v-model="advancedSettings.data_retention.cleanup_schedule" placeholder="0 2 * * *" :aria-describedby="field.describedBy" />
+            </PFormField>
+            <div class="ops-settings-grid">
+              <PFormField v-for="setting in retentionFields" :key="setting.key" v-slot="field" :label="t(`admin.ops.settings.${setting.label}`)">
+                <PInput :id="field.controlId" v-model="retentionModels[setting.key].value" type="number" min="0" max="365" />
+              </PFormField>
             </div>
-          </div>
-
-          <!-- OpenAI 账号配额自动暂停（全局默认阈值） -->
-          <div class="space-y-3">
-            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.openaiQuotaAutoPause') }}</h5>
-            <p class="text-xs text-gray-500">{{ t('admin.ops.settings.openaiQuotaAutoPauseHint') }}</p>
-
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div>
-                <label class="input-label">{{ t('admin.ops.settings.openaiQuotaAutoPauseDefault5h') }}</label>
-                <input
-                  v-model.number="quotaAutoPause5hPercent"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.1"
-                  class="input"
-                  data-testid="ops-quota-auto-pause-5h"
-                />
-              </div>
-              <div>
-                <label class="input-label">{{ t('admin.ops.settings.openaiQuotaAutoPauseDefault7d') }}</label>
-                <input
-                  v-model.number="quotaAutoPause7dPercent"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.1"
-                  class="input"
-                  data-testid="ops-quota-auto-pause-7d"
-                />
-              </div>
+          </PSettingsSection>
+          <PSettingsSection :title="t('admin.ops.settings.aggregation')" :description="t('admin.ops.settings.aggregationHint')">
+            <PSwitch v-model="advancedSettings.aggregation.aggregation_enabled" :label="t('admin.ops.settings.enableAggregation')" />
+          </PSettingsSection>
+          <PSettingsSection :title="t('admin.ops.settings.openaiQuotaAutoPause')" :description="t('admin.ops.settings.openaiQuotaAutoPauseHint')">
+            <div class="ops-settings-grid">
+              <PFormField v-for="setting in quotaFields" :key="setting.key" v-slot="field" :label="t(`admin.ops.settings.${setting.label}`)" :help="t('admin.ops.settings.openaiQuotaAutoPauseThresholdHint')">
+                <PInput :id="field.controlId" v-model="quotaModels[setting.key].value" type="number" min="0" max="100" step="0.1" :data-testid="setting.testId" :aria-describedby="field.describedBy" />
+              </PFormField>
             </div>
-            <p class="text-xs text-gray-500">{{ t('admin.ops.settings.openaiQuotaAutoPauseThresholdHint') }}</p>
-          </div>
-
-          <!-- Error Filtering -->
-          <div class="space-y-3">
-            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.errorFiltering') }}</h5>
-
-            <div class="flex items-center justify-between">
-              <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreCountTokensErrors') }}</label>
-                <p class="mt-1 text-xs text-gray-500">
-                  {{ t('admin.ops.settings.ignoreCountTokensErrorsHint') }}
-                </p>
-              </div>
-              <Toggle v-model="advancedSettings.ignore_count_tokens_errors" />
-            </div>
-
-            <div class="flex items-center justify-between">
-              <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreContextCanceled') }}</label>
-                <p class="mt-1 text-xs text-gray-500">
-                  {{ t('admin.ops.settings.ignoreContextCanceledHint') }}
-                </p>
-              </div>
-              <Toggle v-model="advancedSettings.ignore_context_canceled" />
-            </div>
-
-
-
-
-          </div>
-
-          <!-- Auto Refresh -->
-          <div class="space-y-3">
-            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.autoRefresh') }}</h5>
-
-            <div class="flex items-center justify-between">
-              <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.enableAutoRefresh') }}</label>
-                <p class="mt-1 text-xs text-gray-500">
-                  {{ t('admin.ops.settings.enableAutoRefreshHint') }}
-                </p>
-              </div>
-              <Toggle v-model="advancedSettings.auto_refresh_enabled" />
-            </div>
-
-            <div v-if="advancedSettings.auto_refresh_enabled">
-              <label class="input-label">{{ t('admin.ops.settings.refreshInterval') }}</label>
-              <Select
-                v-model="advancedSettings.auto_refresh_interval_seconds"
-                :options="[
-                  { value: 15, label: t('admin.ops.settings.refreshInterval15s') },
-                  { value: 30, label: t('admin.ops.settings.refreshInterval30s') },
-                  { value: 60, label: t('admin.ops.settings.refreshInterval60s') }
-                ]"
-              />
-            </div>
-          </div>
-
-          <!-- Dashboard Cards -->
-          <div class="space-y-3">
-            <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.dashboardCards') }}</h5>
-
-            <div class="flex items-center justify-between">
-              <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.displayAlertEvents') }}</label>
-                <p class="mt-1 text-xs text-gray-500">
-                  {{ t('admin.ops.settings.displayAlertEventsHint') }}
-                </p>
-              </div>
-              <Toggle v-model="advancedSettings.display_alert_events" />
-            </div>
-
-            <div class="flex items-center justify-between">
-              <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.displayOpenAITokenStats') }}</label>
-                <p class="mt-1 text-xs text-gray-500">
-                  {{ t('admin.ops.settings.displayOpenAITokenStatsHint') }}
-                </p>
-              </div>
-              <Toggle v-model="advancedSettings.display_openai_token_stats" />
-            </div>
-          </div>
-        </div>
-      </details>
-    </div>
-
+          </PSettingsSection>
+          <PSettingsSection :title="t('admin.ops.settings.errorFiltering')">
+            <PSwitch v-model="advancedSettings.ignore_count_tokens_errors" :label="t('admin.ops.settings.ignoreCountTokensErrors')" aria-describedby="ops-ignore-count-help" />
+            <p id="ops-ignore-count-help" class="p-help">{{ t('admin.ops.settings.ignoreCountTokensErrorsHint') }}</p>
+            <PSwitch v-model="advancedSettings.ignore_context_canceled" :label="t('admin.ops.settings.ignoreContextCanceled')" aria-describedby="ops-ignore-canceled-help" />
+            <p id="ops-ignore-canceled-help" class="p-help">{{ t('admin.ops.settings.ignoreContextCanceledHint') }}</p>
+          </PSettingsSection>
+          <PSettingsSection :title="t('admin.ops.settings.autoRefresh')" :description="t('admin.ops.settings.enableAutoRefreshHint')">
+            <PSwitch v-model="advancedSettings.auto_refresh_enabled" :label="t('admin.ops.settings.enableAutoRefresh')" />
+            <PFormField v-if="advancedSettings.auto_refresh_enabled" v-slot="field" :label="t('admin.ops.settings.refreshInterval')">
+              <PSelect :id="field.controlId" :model-value="advancedSettings.auto_refresh_interval_seconds" :label="t('admin.ops.settings.refreshInterval')"
+                :options="refreshOptions" :disabled="saving" @update:model-value="advancedSettings.auto_refresh_interval_seconds = $event ?? advancedSettings.auto_refresh_interval_seconds" />
+            </PFormField>
+          </PSettingsSection>
+          <PSettingsSection :title="t('admin.ops.settings.dashboardCards')">
+            <PSwitch v-model="advancedSettings.display_alert_events" :label="t('admin.ops.settings.displayAlertEvents')" aria-describedby="ops-alert-events-help" />
+            <p id="ops-alert-events-help" class="p-help">{{ t('admin.ops.settings.displayAlertEventsHint') }}</p>
+            <PSwitch v-model="advancedSettings.display_openai_token_stats" :label="t('admin.ops.settings.displayOpenAITokenStats')" aria-describedby="ops-token-stats-help" />
+            <p id="ops-token-stats-help" class="p-help">{{ t('admin.ops.settings.displayOpenAITokenStatsHint') }}</p>
+          </PSettingsSection>
+        </details>
+      </fieldset>
+    </form>
     <template #footer>
-      <div class="flex justify-end gap-2">
-        <button class="btn btn-secondary" @click="emit('close')">{{ t('common.cancel') }}</button>
-        <button class="btn btn-primary" :disabled="loading || !settingsLoaded || saving || !validation.valid" @click="saveAllSettings">
-          {{ saving ? t('common.saving') : t('common.save') }}
-        </button>
-      </div>
+      <PButton :disabled="saving" @click="close">{{ t('common.cancel') }}</PButton>
+      <PButton form="ops-settings-form" type="submit" variant="primary" :loading="saving"
+        :disabled="loading || !settingsLoaded || !validation.valid">{{ t('common.save') }}</PButton>
     </template>
-  </BaseDialog>
+  </PDialog>
 </template>
+
+<style scoped>
+.ops-settings-loading { display: grid; gap: 16px; padding-block: 16px; }
+.ops-settings-form { display: grid; gap: 16px; }
+.ops-settings-errors { white-space: pre-line; overflow-wrap: anywhere; }
+.ops-settings-fields { min-width: 0; border: 0; margin: 0; padding: 0; }
+.ops-settings-fields > .p-settings:first-child { border-top: 0; padding-top: 0; }
+.ops-settings-fields :deep(.p-switch) { justify-self: start; justify-content: flex-start; text-align: start; }
+.ops-settings-fields :deep(.p-switch > span) { flex: none; }
+.ops-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ops-recipient-input { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ops-recipient-input > .p-input { flex: 1; min-width: 0; }
+.ops-recipients { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ops-recipients li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; border-bottom: 1px solid var(--p-color-border-subtle); }
+.ops-recipients li > span { min-width: 0; overflow-wrap: anywhere; }
+.ops-recipients .p-icon-button { flex: none; }
+.ops-settings-advanced { border-top: 1px solid var(--p-color-border-subtle); }
+.ops-settings-advanced > summary { padding-block: 16px; cursor: pointer; font-weight: 600; }
+.ops-settings-form ul:not(.ops-recipients) { margin: 0; padding-inline-start: 20px; }
+@media (max-width: 767px) { .ops-settings-grid { grid-template-columns: minmax(0, 1fr); } }
+</style>

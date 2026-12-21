@@ -1,6 +1,7 @@
-"""Verify Ops overview and logging against isolated, synthetic API fixtures."""
+"""Verify Ops overview, logging, alerts and settings with synthetic API fixtures."""
 
 import argparse
+from copy import deepcopy
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -73,7 +74,23 @@ FIXTURES = {
         end_time=STAMP, platform='', group_id=None, qps=dict(current=4, peak=12, avg=7),
         tps=dict(current=240, peak=480, avg=320))),
     '/admin/ops/advanced-settings': dict(display_alert_events=True, display_openai_token_stats=True,
-        auto_refresh_enabled=False, auto_refresh_interval_seconds=60),
+        auto_refresh_enabled=False, auto_refresh_interval_seconds=60,
+        data_retention=dict(cleanup_enabled=True, cleanup_schedule='0 2 * * *', error_log_retention_days=30,
+            minute_metrics_retention_days=7, hourly_metrics_retention_days=90),
+        aggregation=dict(aggregation_enabled=True),
+        openai_account_quota_auto_pause=dict(default_threshold_5h=0.825, default_threshold_7d=0),
+        ignore_count_tokens_errors=False, ignore_context_canceled=True, ignore_no_available_accounts=False,
+        ignore_invalid_api_key_errors=False, ignore_insufficient_balance_errors=False),
+    '/admin/ops/runtime/alert': dict(evaluation_interval_seconds=30,
+        distributed_lock=dict(enabled=True, key='fixture-lock', ttl_seconds=30),
+        silencing=dict(enabled=False, global_until_rfc3339='', global_reason='', entries=[]), thresholds={}),
+    '/admin/ops/email-notification/config': dict(
+        alert=dict(enabled=True, recipients=['admin@example.invalid'], min_severity='warning',
+            rate_limit_per_hour=20, batching_window_seconds=30, include_resolved_alerts=True),
+        report=dict(enabled=True, recipients=[], daily_summary_enabled=True, daily_summary_schedule='0 9 * * *',
+            weekly_summary_enabled=False, weekly_summary_schedule='0 9 * * 1', error_digest_enabled=True,
+            error_digest_schedule='0 * * * *', error_digest_min_count=5, account_health_enabled=True,
+            account_health_schedule='0 8 * * *', account_health_error_rate_threshold=10)),
     '/admin/ops/settings/metric-thresholds': dict(sla_percent_min=99, ttft_p99_ms_max=3000,
         request_error_rate_percent_max=3, upstream_error_rate_percent_max=2),
     '/admin/ops/requests': paged(), '/admin/ops/request-errors': paged(),
@@ -87,6 +104,66 @@ ALERT_ROWS = [dict(id=i, rule_id=42, severity='P1', status='firing', title=f'Fix
 ALERT_RULE = dict(id=42, name='Fixture existing rule', description='Synthetic error threshold', enabled=True,
     metric_type='error_rate', operator='>', threshold=1, window_minutes=1, sustained_minutes=2,
     severity='P1', cooldown_minutes=10, notify_email=True, filters=dict(platform='gemini', group_id=12), updated_at=STAMP)
+SETTINGS_PATHS = ['/admin/ops/runtime/alert', '/admin/ops/email-notification/config',
+                  '/admin/ops/advanced-settings', '/admin/ops/settings/metric-thresholds']
+
+
+def check_settings(page, panel, width, mode, shots, failures, writes):
+    opener = panel.get_by_role('button', name='运维监控设置', exact=True)
+    failures.add('/admin/ops/runtime/alert')
+    opener.click()
+    dialog = page.get_by_role('dialog', name='运维监控设置', exact=True)
+    expect(dialog.locator('.p-alert')).to_be_visible()
+    expect(dialog.get_by_role('button', name='保存', exact=True)).to_be_disabled()
+    dialog.get_by_role('button', name='重试', exact=True).click()
+    dialog.get_by_label('评估间隔（秒）', exact=True).fill('45')
+    recipient = dialog.get_by_role('textbox', name='预警接收邮箱', exact=True)
+    recipient.fill('invalid')
+    recipient.press('Enter')
+    expect(recipient).to_have_attribute('aria-invalid', 'true')
+    recipient.fill('SECOND@EXAMPLE.INVALID')
+    recipient.press('Enter')
+    expect(dialog.locator('.ops-recipients')).to_contain_text('second@example.invalid')
+    dialog.get_by_role('combobox', name='最低级别', exact=True).click()
+    page.get_by_role('option', name='严重', exact=True).click()
+    if shots:
+        dialog.locator('.p-dialog-body').evaluate('el => el.scrollTop = 0')
+        dialog.screenshot(path=shots / f'ops-settings-{width}-{mode}.png', animations='disabled')
+    dialog.locator('summary').press('Enter')
+    quota = dialog.get_by_label('默认 5h 用量阈值 (%)', exact=True)
+    expect(quota).to_have_value('82.5')
+    quota.fill('65.5')
+    dialog.get_by_label('默认 7d 用量阈值 (%)', exact=True).fill('')
+    dialog.get_by_label('错误日志保留天数', exact=True).fill('')
+    expect(dialog.get_by_role('button', name='保存', exact=True)).to_be_disabled()
+    dialog.get_by_label('错误日志保留天数', exact=True).fill('42')
+    assert dialog.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
+    assert dialog.locator('form').evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
+    if shots:
+        quota.scroll_into_view_if_needed()
+        dialog.screenshot(path=shots / f'ops-settings-advanced-{width}-{mode}.png', animations='disabled')
+    failures.add('/admin/ops/runtime/alert')
+    dialog.get_by_role('button', name='保存', exact=True).click()
+    expect(dialog.locator('.p-alert[data-tone="danger"]')).to_contain_text('部分设置未保存')
+    expect(dialog.locator('.ops-settings-errors')).to_contain_text('fixture temporarily unavailable')
+    expect(dialog.locator('.ops-settings-feedback')).to_be_focused()
+    expect(quota).to_have_value('65.5')
+    dialog.get_by_role('button', name='保存', exact=True).click()
+    expect(dialog).to_have_count(0)
+    expect(opener).to_be_focused()
+    saved = {path: payload for path, payload in writes if path in SETTINGS_PATHS}
+    assert saved['/admin/ops/runtime/alert']['evaluation_interval_seconds'] == 45
+    assert saved['/admin/ops/advanced-settings']['openai_account_quota_auto_pause'] == dict(
+        default_threshold_5h=0.655, default_threshold_7d=0)
+    assert saved['/admin/ops/advanced-settings']['data_retention']['error_log_retention_days'] == 42
+    assert saved['/admin/ops/email-notification/config']['alert']['min_severity'] == 'critical'
+    assert saved['/admin/ops/email-notification/config']['report']['enabled'] is False
+    assert saved['/admin/ops/email-notification/config']['report']['error_digest_enabled'] is True
+    opener.click()
+    dialog.locator('summary').press('Enter')
+    expect(dialog.get_by_label('默认 5h 用量阈值 (%)', exact=True)).to_have_value('65.5')
+    page.keyboard.press('Escape')
+    expect(opener).to_be_focused()
 
 
 def check_rules(page, panel, width, mode, shots, failures, writes):
@@ -310,6 +387,7 @@ def check(browser, port, width, mode, shots):
     failures = set()
     resolved_alerts = set()
     alert_rules = [dict(ALERT_RULE)]
+    settings = {path: deepcopy(FIXTURES[path]) for path in SETTINGS_PATHS}
 
     def respond(route):
         request = route.request
@@ -328,6 +406,9 @@ def check(browser, port, width, mode, shots):
         if request.method != 'GET':
             payload = request.post_data_json
             writes.append((path, payload))
+            if path in SETTINGS_PATHS:
+                settings[path] = payload
+                return route.fulfill(json=dict(code=0, data=payload))
             if path == '/admin/ops/system-logs/cleanup':
                 return route.fulfill(json=dict(code=0, data=dict(deleted=1)))
             if path == '/admin/ops/runtime/logging':
@@ -352,6 +433,8 @@ def check(browser, port, width, mode, shots):
                 alert_rules[:] = [row if item['id'] == rule_id else item for item in alert_rules]
                 return route.fulfill(json=dict(code=0, data=row))
             return route.abort()
+        if path in SETTINGS_PATHS:
+            return route.fulfill(json=dict(code=0, data=settings[path]))
         if path == '/admin/ops/alert-rules':
             return route.fulfill(json=dict(code=0, data=alert_rules))
         if path == '/admin/ops/alert-events':
@@ -473,12 +556,13 @@ def check(browser, port, width, mode, shots):
     check_logs(page, panel, width, mode, shots, requests, failures, writes)
     check_alerts(page, panel, width, mode, shots, requests, failures, writes)
     check_rules(page, panel, width, mode, shots, failures, writes)
+    check_settings(page, panel, width, mode, shots, failures, writes)
     assert not errors, errors
     assert all(path in ['/admin/ops/system-logs/cleanup', '/admin/ops/runtime/logging', '/admin/ops/runtime/logging/reset',
         '/admin/ops/alert-silences', '/admin/ops/alert-events/1/status', '/admin/ops/alert-rules',
-        '/admin/ops/alert-rules/42', '/admin/ops/alert-rules/43'] for path, _ in writes)
+        '/admin/ops/alert-rules/42', '/admin/ops/alert-rules/43', *SETTINGS_PATHS] for path, _ in writes)
     context.close()
-    print('ops overview, logging and alerts', width, mode, 'passed', flush=True)
+    print('ops overview, logging, alerts and settings', width, mode, 'passed', flush=True)
 
 
 if __name__ == '__main__':
