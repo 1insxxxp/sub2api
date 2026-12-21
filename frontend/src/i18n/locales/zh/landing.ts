@@ -6,6 +6,23 @@ export default {
   // Home Page
   home: {
     entry: {
+      gateway: '多模型网关',
+      guide: '指南',
+      announcement: '用现有 SDK 接入多个 AI 模型',
+      read: '查看示例',
+      protocols: '兼容 OpenAI、Claude 和 Gemini 协议',
+      metering: '按模型查看用量与费用',
+      families: '模型系列示例',
+      usageTitle: '每个模型用了多少，\n花了多少，一目了然。',
+      usageDetail: '切换请求次数、Token 用量和费用，对比不同模型的消耗。',
+      usageLink: '查看用量',
+      integrationTitle: '接入现有应用，\n从第一次调用开始。',
+      apiAddress: 'API 地址',
+      start: '开始接入',
+      platform: '平台',
+      resources: '开发资源',
+      account: '账号',
+      backToTop: '返回顶部',
       pauseAnimation: '暂停背景动画',
       resumeAnimation: '播放背景动画',
       menu: '导航菜单',

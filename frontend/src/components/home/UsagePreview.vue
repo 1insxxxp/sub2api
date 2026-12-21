@@ -33,7 +33,7 @@ const format = (value: number) => metric.value === 'cost' ? `$${value.toFixed(2)
 </script>
 
 <template>
-  <section id="preview" class="preview" :aria-label="t('home.entry.preview')">
+  <section class="preview" :aria-label="t('home.entry.preview')">
     <header>
       <PIcon name="chartBar" />
       <span>{{ t('home.entry.preview') }}</span>
@@ -56,7 +56,7 @@ const format = (value: number) => metric.value === 'cost' ? `$${value.toFixed(2)
         </template>
       </PChartFrame>
       <div class="breakdown">
-        <h2>{{ t('home.entry.models') }}</h2>
+        <h3>{{ t('home.entry.models') }}</h3>
         <div v-for="row in data" :key="row.model" class="model-row">
           <ModelIcon :model="row.model.toLowerCase()" size="20px" aria-hidden="true" />
           <span>{{ row.model }}</span><b>{{ format(row.total) }}</b>
@@ -69,22 +69,23 @@ const format = (value: number) => metric.value === 'cost' ? `$${value.toFixed(2)
 
 <style scoped>
 .preview {
-  --series-a: var(--p-color-chart1);
-  --series-b: color-mix(in srgb, var(--p-color-chart3) 76%, var(--p-color-surface));
-  --series-c: color-mix(in srgb, var(--p-color-chart2) 56%, var(--p-color-surface));
+  --series-a: var(--p-color-text);
+  --series-b: var(--p-color-brand);
+  --series-c: color-mix(in srgb, var(--p-color-brand) 40%, var(--p-color-surface));
   position: relative;
+  min-width: 0;
+  container-type: inline-size;
   background: var(--p-color-surface);
   border: 1px solid var(--p-color-border-subtle);
   border-radius: var(--p-radius-surface);
   overflow: hidden;
 }
 header { display: flex; align-items: center; gap: var(--p-space-8); padding: var(--p-space-12) var(--p-space-24); border-bottom: 1px solid var(--p-color-border-subtle); font-weight: 600; }
-header :deep(.p-icon) { color: var(--p-color-brand); }
 header :deep(.p-segment) { margin-inline-start: auto; }
 .sample-body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); }
 .sample-body > * { min-width: 0; padding: var(--p-space-24); }
 .sample-body :deep(figcaption) { justify-content: space-between; }
-.sample-body :deep(h2) { font: var(--p-type-body); font-weight: 500; }
+.sample-body :deep(h2), h3 { font: var(--p-type-body); font-weight: 500; }
 strong { display: block; font: var(--p-type-metric); margin-block: 4px 20px; }
 .plot { position: relative; display: flex; gap: 2%; height: 136px; margin: 0 0 var(--p-space-24); border-block: 1px dashed var(--p-color-border-subtle); }
 .plot::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1px dashed var(--p-color-border-subtle); }
@@ -99,7 +100,7 @@ i { display: block; background: var(--series-a); }
 .model-row:first-of-type :deep(path) { fill: var(--p-color-text); }
 .track { grid-column: 1/-1; background: var(--p-color-surface-muted); border-radius: var(--p-radius-small); overflow: hidden; }
 .track i { height: 6px; }
-@media (max-width: 759px) {
+@container (max-width: 680px) {
   header { flex-wrap: wrap; padding: var(--p-space-16); gap: var(--p-space-12); }
   header :deep(.p-segment) { width: 100%; }
   header :deep(.p-segment span) { padding-inline: 2px; text-align: center; font: var(--p-type-caption); }

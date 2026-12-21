@@ -1213,22 +1213,17 @@
       "id": "public-home",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/HomeView.vue", "styleGuard": true, "publicComponents": ["PIcon", "PIconButton"] },
+        { "path": "frontend/src/views/HomeView.vue", "styleGuard": true, "publicComponents": ["PBadge", "PIcon", "PIconButton"] },
         { "path": "frontend/src/components/layout/PublicPreferences.vue", "styleGuard": true, "publicComponents": ["PIconButton"] },
         { "path": "frontend/src/components/layout/PublicLogo.vue", "styleGuard": true },
         { "path": "frontend/src/components/common/WechatServiceButton.vue", "styleGuard": true, "publicComponents": ["PButton", "PDialog"] },
-        { "path": "frontend/src/components/home/HomeAtmosphere.vue", "styleGuard": false },
-        { "path": "frontend/src/components/home/DaySkyScene.vue", "styleGuard": true },
-        { "path": "frontend/src/components/home/daySky.ts" },
-        { "path": "frontend/src/components/home/skyFlight.ts" },
-        { "path": "frontend/src/components/home/RelayScene.vue", "styleGuard": true },
         { "path": "frontend/src/components/home/UsagePreview.vue", "styleGuard": true, "publicComponents": ["PBadge", "PChartFrame", "PIcon", "PSegmentedControl"] },
         { "path": "frontend/src/components/home/IntegrationExample.vue", "styleGuard": true, "publicComponents": ["PIconButton", "PSegmentedControl"] }
       ],
-      "regions": ["响应式导航和客服入口", "品牌与全幅日间体积云、远近积云、五条响应式飞行路线和夜间宇宙动画", "合成数据预览、接入地址和示例复制"],
-      "compatibility": ["保留管理员自定义首页、紧凑模式、模型广场开关、文档和登录身份分流", "HomeAtmosphere 为首页自然场景特例，保留原场景色，不参与普通界面硬编码色检查；分层密度风场、五鸟分段振翅与主题叠化，昼夜切换保留白天飞行位置、云层时间和视差；退出场景立即停止绘制，叠化完成后释放画布；暂停、减少动态、离屏和隐藏标签页停止循环"],
+      "regions": ["响应式导航、公告、左标题/中间自有品牌视觉/右能力清单及双操作", "可滚动模型家族带、交替用量图与代码接入展示、多列页尾", "本地合成数据、真实配置的API地址/文档/客服及权限入口"],
+      "compatibility": ["保留管理员自定义首页优先于默认首页、紧凑模式、模型广场授权、模型状态、文档、客服、品牌和登录身份分流", "默认营销首页不加载旧白天和夜间动画；保留四套色盘、浅深主题和减少动态设置，主要图形使用本站静态 Logo，不复用 Vercel 代码、品牌或客户资源", "移动导航支持点击外部、Escape回焦和触控；产品区仍只显示合成示例，复制当前规范化API地址与代码不发出生成请求"],
       "remaining": ["真机与辅助技术验收、站点定制内容复核"],
-      "evidence": ["frontend/src/views/__tests__/HomeView.spec.ts", "frontend/src/views/__tests__/HomeView.compact.spec.ts", "frontend/src/components/home/__tests__/HomeAtmosphere.spec.ts", "frontend/src/components/home/__tests__/RelayScene.spec.ts", "frontend/src/components/home/__tests__/DaySkyScene.spec.ts", "frontend/src/components/home/__tests__/daySky.spec.ts", "frontend/passion-preview/check_public.py", "frontend/passion-preview/check_sky.py"]
+      "evidence": ["docs/design/marketing-home.md", "frontend/src/views/__tests__/HomeView.spec.ts", "frontend/src/views/__tests__/HomeView.compact.spec.ts", "frontend/src/i18n/__tests__/homeLocales.spec.ts", "frontend/passion-preview/check_public.py"]
     },
     {
       "id": "auth-entry",

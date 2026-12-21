@@ -83,7 +83,7 @@ function modelPlazaDestination(wrapper: ReturnType<typeof mountHome>) {
 }
 
 describe('HomeView compact mode', () => {
-  it('does not load either WebGL scene in compact mode', async () => {
+  it('does not load promotional media in compact mode', async () => {
     const wrapper = mountHome({ compact_home_enabled: true })
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="compact-home"]').exists()).toBe(true)

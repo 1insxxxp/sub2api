@@ -29,9 +29,10 @@ print(response.choices[0].message.content)`
 
 <template>
   <section id="examples" aria-labelledby="examples-heading">
-    <div>
-      <h2 id="examples-heading">{{ t('home.entry.integrate') }}</h2>
+    <h2 id="examples-heading">{{ t('home.entry.integrationTitle') }}</h2>
+    <div class="detail">
       <p>{{ t('home.entry.directions') }}</p>
+      <span>{{ t('home.entry.apiAddress') }}</span>
       <div class="address">
         <code>{{ endpoint }}</code>
         <PIconButton icon="copy" :label="t('home.entry.copyUrl')" @click="copyToClipboard(endpoint)" />
@@ -48,18 +49,14 @@ print(response.choices[0].message.content)`
 </template>
 
 <style scoped>
-section { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--p-space-64); padding-block: 104px; align-items: center; }
-h2 { font-size: 2rem; line-height: 1.35; text-wrap: balance; }
-p { margin-block: var(--p-space-16) var(--p-space-24); color: var(--p-color-text-secondary); font: var(--p-type-body-large); }
+.detail > span { color: var(--p-color-text-secondary); }
 .tools, .address { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-8); }
-.address { width: fit-content; max-width: 100%; color: var(--p-color-brand); }
-.example { border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); }
+.address { width: fit-content; max-width: 100%; }
+.example { min-width: 0; background: var(--p-color-surface); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); }
 .tools { padding: var(--p-space-8) var(--p-space-12); border-bottom: 1px solid var(--p-color-border-subtle); }
 pre, code { font: var(--p-type-code); white-space: pre-wrap; overflow-wrap: anywhere; }
 pre { padding: var(--p-space-20); min-height: 280px; }
-@media (max-width: 860px) {
-  section { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-20); padding-block: var(--p-space-64); }
-  h2 { font-size: 1.625rem; }
+@media (max-width: 759px) {
   pre { padding: var(--p-space-12); }
 }
 </style>

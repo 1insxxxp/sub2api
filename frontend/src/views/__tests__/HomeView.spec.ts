@@ -23,7 +23,6 @@ function render(settings = {}) {
   app.cachedPublicSettings = settings
   return mount(HomeView, { global: { stubs: {
     RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
-    HomeAtmosphere: true,
     WechatServiceButton: { template: '<div id="wechat" />' }
   } } })
 }
@@ -39,7 +38,7 @@ describe('Public home', () => {
   it('keeps the configured identity, documentation, theme action and signed-out support', async () => {
     app.effectiveSiteLogo = '/mark.png'
     const page = render({ site_name: 'Custom', site_subtitle: 'Gateway', doc_url: 'https://docs.example.org', registration_enabled: true })
-    expect(page.get('h1').text()).toBe('Custom')
+    expect(page.get('h1').text()).toContain('Custom')
     expect(page.get('.subtitle').text()).toBe('Gateway')
     expect(page.get('.brand img').attributes('src')).toBe('/mark.png')
     await page.get('.brand img').trigger('error')
@@ -51,6 +50,34 @@ describe('Public home', () => {
     expect(app.fetchPublicSettings).toHaveBeenCalledOnce()
     await page.get('[aria-label="home.switchToDark"]').trigger('click')
     expect(app.setTheme).toHaveBeenCalledWith(true)
+  })
+
+  it('presents the gateway and model families with working in-page destinations, without the sky', () => {
+    const page = render()
+    expect(page.get('h1').text()).toContain('home.entry.gateway')
+    expect(page.findAll('.capabilities li')).toHaveLength(3)
+    expect(page.get('.hero-mark img').attributes('src')).toBe('/logo-passion-api-mark.png')
+    expect(page.findAll('.families li')).toHaveLength(6)
+    expect(page.find('canvas').exists()).toBe(false)
+    expect(page.get('.announcement').attributes('href')).toBe('#examples')
+    for (const link of page.findAll('a[href^="#"]')) {
+      expect(page.find(link.attributes('href')!).exists()).toBe(true)
+    }
+  })
+
+  it('keeps a compact entry free of promotional content and links to absent sections', () => {
+    const page = render({ compact_home_enabled: true, registration_enabled: true, backend_mode_enabled: true })
+    expect(page.find('.hero-mark, .announcement, .families, #preview, #examples, a[href="/register"]').exists()).toBe(false)
+    expect(page.find('a[href="#examples"], a[href="#preview"]').exists()).toBe(false)
+  })
+
+  it('announces configured identity and preserves the administrator brand override', () => {
+    app.effectiveSiteLogo = '/brand-light.svg'
+    const page = render({ site_name: 'Gateway', site_subtitle: 'Custom subtitle', home_content: '' })
+    expect(page.get('.brand').attributes('aria-label')).toBe('Gateway')
+    expect(page.get('.brand img').attributes('src')).toBe('/brand-light.svg')
+    expect(page.find('.announcement').exists()).toBe(true)
+    expect(page.find('.custom-home').exists()).toBe(false)
   })
 
   it('hides unavailable signup and unsafe documentation links', () => {
@@ -81,6 +108,8 @@ describe('Public home', () => {
 
   it.each(['', '/api', '/v1/'])('normalizes %s and copies the selected sample', async suffix => {
     const page = render({ api_base_url: `https://gateway.example.org${suffix}` })
+    await page.get('[aria-label="home.entry.copyUrl"]').trigger('click')
+    expect(copy).toHaveBeenCalledWith('https://gateway.example.org/v1')
     expect(page.get('pre').text()).toContain('https://gateway.example.org/v1/chat/completions')
     await page.get('#examples input[value="Python"]').setValue()
     expect(page.get('pre').text()).toContain('OpenAI(base_url="https://gateway.example.org/v1")')

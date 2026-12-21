@@ -6,6 +6,23 @@ export default {
   // Home Page
   home: {
     entry: {
+      gateway: 'AI Gateway',
+      guide: 'Guide',
+      announcement: 'Use multiple AI models with your SDK',
+      read: 'View examples',
+      protocols: 'OpenAI, Claude and Gemini APIs',
+      metering: 'Track usage and costs by model',
+      families: 'Example model families',
+      usageTitle: 'See usage and spending\nfor every model.',
+      usageDetail: 'Compare requests, tokens and costs across models over time.',
+      usageLink: 'View usage',
+      integrationTitle: 'Make your first request\nfrom your existing app.',
+      apiAddress: 'API base URL',
+      start: 'Get started',
+      platform: 'Platform',
+      resources: 'Developers',
+      account: 'Account',
+      backToTop: 'Back to top',
       pauseAnimation: 'Pause background animation',
       resumeAnimation: 'Play background animation',
       menu: 'Navigation menu',

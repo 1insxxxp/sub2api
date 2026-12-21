@@ -48,12 +48,23 @@ def check(browser, args, width, mode):
         if path == 'home':
             expect(page.locator('#preview')).to_be_visible()
             expect(page.locator('.address code')).to_have_text('https://api.example.invalid/v1')
-            if mode == 'light':
-                expect(page.locator('.day-sky-canvas.is-ready')).to_be_visible(timeout=20000)
-                expect(page.locator('.flock span')).to_have_count(5)
+            page.wait_for_function("document.querySelector('.hero-mark img')?.naturalWidth > 0")
+            expect(page.locator('.entry-hero canvas')).to_have_count(0)
+            expect(page.locator('.families li')).to_have_count(6)
+            mark = page.locator('.hero-mark img').bounding_box()
+            title = page.locator('h1').bounding_box()
+            buttons = page.locator('.cta a').all()
+            assert abs(mark['x'] + mark['width'] / 2 - width / 2) < 16
+            if width < 760:
+                assert mark['y'] + mark['height'] <= title['y']
+                assert buttons[0].bounding_box()['y'] < buttons[1].bounding_box()['y']
             else:
-                expect(page.locator('.relay-scene-canvas')).to_be_visible(timeout=20000)
-            assert page.locator('#preview').bounding_box()['y'] < page.viewport_size['height']
+                assert title['x'] + title['width'] <= mark['x'] + 16
+                assert mark['x'] + mark['width'] <= page.locator('.capabilities').bounding_box()['x'] + 16
+            family_row = page.locator('.families').bounding_box()
+            assert family_row['y'] < page.viewport_size['height']
+            if mode == 'dark':
+                assert page.locator('.hero-mark').evaluate('el => !el.getAnimations().length')
             if width < 1024:
                 trigger = page.locator('.nav-trigger')
                 trigger.tap()
@@ -98,10 +109,14 @@ def check(browser, args, width, mode):
         if args.screenshots:
             page.screenshot(path=args.screenshots / f'{path}-{width}-{mode}.png', animations='disabled', full_page=True)
         if path == 'home':
+            page.locator('.announcement').click()
+            expect(page.locator('#examples-heading')).to_be_in_viewport()
             page.locator('#preview .p-segment label').last.click()
             expect(page.locator('#preview strong')).to_contain_text('$')
             page.locator('#examples .p-segment label').last.click()
             expect(page.locator('pre')).to_contain_text('from openai import OpenAI')
+            if width < 1024:
+                page.locator('.nav-trigger').tap()
         else:
             page.locator('#email').fill('fixture@example.invalid')
         theme_toggle = page.locator('.public-preferences button').last
