@@ -173,7 +173,10 @@ onMounted(() => {
   background: var(--paper);
   color: var(--ink);
 }
-.public-home[data-theme="dark"] { --ink: var(--p-color-text); }
+.public-home[data-theme="dark"] {
+  --paper: color-mix(in srgb, var(--p-color-canvas) 18%, black);
+  --ink: var(--p-color-text);
+}
 .limit { width: min(1600px, 100% - 2 * var(--gutter)); margin-inline: auto; }
 header { position: sticky; top: 0; z-index: var(--p-layer-navigation); background: var(--paper); }
 header.scrolled { box-shadow: 0 1px var(--rule); }
@@ -222,14 +225,30 @@ h1 { grid-area: title; font-size: 3.875rem; line-height: 1.08; font-weight: 500;
 h1 span { display: block; }
 .hero-mark {
   grid-area: mark;
+  position: relative;
+  isolation: isolate;
   width: 256px;
   aspect-ratio: 1;
   display: grid;
   align-content: center;
   filter: drop-shadow(0 6px 5px color-mix(in srgb, var(--ink) 25%, transparent)) drop-shadow(0 12px 18px color-mix(in srgb, var(--ink) 13%, transparent));
 }
-.hero-mark img { display: block; width: 100%; height: auto; filter: brightness(0); transform: translateX(-4%); }
-[data-theme="dark"] .hero-mark img { filter: brightness(0) invert(1); }
+.hero-mark::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 18%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.hero-mark img { position: relative; z-index: 1; display: block; width: 100%; height: auto; filter: brightness(0); transform: translateX(-4%); }
+.public-home[data-theme="dark"] .hero-mark { filter: none; }
+.public-home[data-theme="dark"] .hero-mark::before {
+  box-shadow:
+    0 0 56px 40px color-mix(in srgb, var(--p-color-text) 11%, transparent),
+    0 0 112px 72px color-mix(in srgb, var(--p-color-text) 5%, transparent);
+}
+.public-home[data-theme="dark"] .hero-mark img { filter: brightness(0); }
 .capabilities { grid-area: list; justify-self: end; width: min(100%, 356px); font: var(--p-type-body-large); line-height: 2; }
 .subtitle { white-space: pre-line; }
 .cta { grid-area: buttons; gap: var(--p-space-12); margin-top: var(--p-space-32); flex-wrap: wrap; }
