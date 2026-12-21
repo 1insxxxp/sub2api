@@ -1,7 +1,9 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, enableAutoUnmount, type VueWrapper } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+
+import './nativeDialog'
 
 import ImageStudioView from '../ImageStudioView.vue'
 
@@ -183,16 +185,26 @@ function vueSource(): string {
   return readFileSync('src/views/user/ImageStudioView.vue', 'utf-8')
 }
 
-function surfaceSource(): string {
-  return readFileSync('src/styles/image-studio-surfaces.css', 'utf-8')
-}
-
 function cssRulesFor(selector: string): string[] {
   const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const matches = vueSource().matchAll(new RegExp(`${escapedSelector}\\s*\\{([^}]*)\\}`, 'g'))
   return Array.from(matches, (match) => match[1] ?? '')
 }
 
+function choice(wrapper: VueWrapper, group: string, value: string | number) {
+  return wrapper.get('.image-studio-' + group + '-picker input[value="' + value + '"]')
+}
+function findChoice(wrapper: VueWrapper, group: string, value: string | number) {
+  return wrapper.find('.image-studio-' + group + '-picker input[value="' + value + '"]')
+}
+function choiceLabel(wrapper: VueWrapper, group: string, value: string | number) {
+  return choice(wrapper, group, value).element.closest('label')?.textContent ?? ''
+}
+async function selectRatio(wrapper: VueWrapper, ratio: string) {
+  await wrapper.get('.image-studio-ratio-picker').trigger('click')
+  const option = wrapper.findAll('.p-select [role="option"]').find(item => item.text().startsWith(ratio + ' '))!
+  await option.trigger('click')
+}
 function pricedImageModel(model: string, cost: number) {
   const qualities = ['1K', '2K', '4K'].map((quality) => ({
     quality,
@@ -214,6 +226,8 @@ function pricedImageModel(model: string, cost: number) {
     }))),
   }
 }
+
+enableAutoUnmount(afterEach)
 
 describe('ImageStudioView', () => {
   afterEach(() => {
@@ -321,7 +335,7 @@ describe('ImageStudioView', () => {
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
     expect(wrapper.get('[data-testid="image-studio-generate-button"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[data-testid="image-studio-model-select"]').text()).not.toContain('gpt-image')
+    expect((wrapper.get('[data-testid="image-studio-model-select"]').element as HTMLInputElement).value).not.toContain('gpt-image')
     wrapper.unmount()
   })
 
@@ -337,16 +351,16 @@ describe('ImageStudioView', () => {
       [1, nai5, ['$0.25', '$0.50', '$1.00']],
     ] as const) {
       await wrapper.get('[data-testid="image-studio-model-select"]').trigger('click')
-      await wrapper.findAll('[data-testid="image-studio-model-menu"] button')[modelIndex].trigger('click')
+      await wrapper.findAll('.image-studio-foundation-row .p-field:last-child .p-combobox [role="option"]')[modelIndex].trigger('click')
       for (const quality of ['1K', '2K', '4K']) {
-        expect(wrapper.get(`[data-testid="image-studio-quality-${quality}"] small`).text()).toBe(expectedCosts[0])
-        await wrapper.get(`[data-testid="image-studio-quality-${quality}"]`).trigger('click')
+        expect(choiceLabel(wrapper, 'quality', quality)).toContain(expectedCosts[0])
+        await choice(wrapper, 'quality', quality).setValue(true)
         for (const [count, cost] of [[1, expectedCosts[0]], [2, expectedCosts[1]], [4, expectedCosts[2]]] as const) {
-          await wrapper.get(`[data-testid="image-studio-output-count-${count}"]`).trigger('click')
+          await choice(wrapper, 'count', count).setValue(true)
           expect(wrapper.get('.image-studio-cost-preview strong').text()).toBe(cost)
         }
-        await wrapper.get('[data-testid="image-studio-ratio-16:9"]').trigger('click')
-        expect(wrapper.get('[data-testid="image-studio-ratio-16:9"] small').text()).toContain(`${model.model}-16:9-${quality}`)
+        await selectRatio(wrapper, '16:9')
+        expect(wrapper.get('.image-studio-ratio-picker').text()).toContain(`${model.model}-16:9-${quality}`)
         expect(wrapper.get('.image-studio-cost-preview small').text()).toContain(`${model.model}-16:9-${quality}`)
       }
     }
@@ -363,18 +377,18 @@ describe('ImageStudioView', () => {
     listKeys.mockResolvedValueOnce({ ...apiKeys, items: [...apiKeys.items, { ...apiKeys.items[0], id: 16, name: 'Legacy key', group_id: 10 }] })
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
-    expect(wrapper.get('.image-studio-cost-preview strong').text()).toBe('$0.06')
+    expect(wrapper.get('.image-studio-cost-preview strong').text()).toContain('$0.06')
     await wrapper.get('[data-testid="image-studio-api-key-select"]').trigger('click')
-    await wrapper.findAll('[data-testid="image-studio-api-key-menu"] button')[1].trigger('click')
-    expect(wrapper.get('[data-testid="image-studio-quality-1K"] small').text()).toBe('$0.03')
-    expect(wrapper.get('.image-studio-cost-preview strong').text()).toBe('$0.03')
-    await wrapper.get('[data-testid="image-studio-quality-4K"]').trigger('click')
-    await wrapper.get('[data-testid="image-studio-ratio-16:9"]').trigger('click')
-    expect(wrapper.get('.image-studio-cost-preview strong').text()).toBe('$0.16')
-    expect(wrapper.get('[data-testid="image-studio-ratio-16:9"] small').text()).toBe('3840x2160 / 4K')
+    await wrapper.findAll('.image-studio-foundation-row .p-field:first-child .p-combobox [role="option"]')[1].trigger('click')
+    expect(choiceLabel(wrapper, 'quality', '1K')).toContain('$0.03')
+    expect(wrapper.get('.image-studio-cost-preview strong').text()).toContain('$0.03')
+    await choice(wrapper, 'quality', '4K').setValue(true)
+    await selectRatio(wrapper, '16:9')
+    expect(wrapper.get('.image-studio-cost-preview strong').text()).toContain('$0.16')
+    expect(wrapper.get('.image-studio-ratio-picker').text()).toContain('3840x2160 / 4K')
     await wrapper.get('[data-testid="image-studio-api-key-select"]').trigger('click')
-    await wrapper.findAll('[data-testid="image-studio-api-key-menu"] button')[0].trigger('click')
-    expect(wrapper.get('.image-studio-cost-preview strong').text()).toBe('$0.06')
+    await wrapper.findAll('.image-studio-foundation-row .p-field:first-child .p-combobox [role="option"]')[0].trigger('click')
+    expect(wrapper.get('.image-studio-cost-preview strong').text()).toContain('$0.06')
     wrapper.unmount()
   })
 
@@ -383,10 +397,10 @@ describe('ImageStudioView', () => {
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
     for (const quality of ['1K', '2K', '4K']) {
-      expect(wrapper.get(`[data-testid="image-studio-quality-${quality}"] small`).text()).toBe('$0.00')
-      await wrapper.get(`[data-testid="image-studio-quality-${quality}"]`).trigger('click')
-      await wrapper.get('[data-testid="image-studio-output-count-4"]').trigger('click')
-      expect(wrapper.get('.image-studio-cost-preview strong').text()).toBe('$0.00')
+      expect(choiceLabel(wrapper, 'quality', quality)).toContain('$0.00')
+      await choice(wrapper, 'quality', quality).setValue(true)
+      await choice(wrapper, 'count', '4').setValue(true)
+      expect(wrapper.get('.image-studio-cost-preview strong').text()).toContain('$0.00')
     }
     wrapper.unmount()
   })
@@ -396,10 +410,10 @@ describe('ImageStudioView', () => {
     getOptions.mockResolvedValueOnce({ ...options, groups: [{ ...options.groups[0], models: [nai] }] })
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
-    await wrapper.get('[data-testid="image-studio-quality-4K"]').trigger('click')
-    await wrapper.get('[data-testid="image-studio-ratio-16:9"]').trigger('click')
-    expect(wrapper.get('.image-studio-cost-preview strong').text()).toBe('$0.06')
-    expect(wrapper.get('[data-testid="image-studio-ratio-16:9"] small').text()).not.toContain('3840x2160')
+    await choice(wrapper, 'quality', '4K').setValue(true)
+    await selectRatio(wrapper, '16:9')
+    expect(wrapper.get('.image-studio-cost-preview strong').text()).toContain('$0.06')
+    expect(wrapper.get('.image-studio-ratio-picker').text()).not.toContain('3840x2160')
     wrapper.unmount()
   })
 
@@ -415,7 +429,7 @@ describe('ImageStudioView', () => {
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
     expect(wrapper.get('.image-studio-cost-preview strong').text()).toBe('-')
-    expect(wrapper.findAll('.image-studio-quality-picker small').map((item) => item.text())).not.toContain('$0.00')
+    expect(wrapper.get('.image-studio-quality-picker').text()).not.toContain('$0.00')
     expect(wrapper.findAll('.image-studio-quality-picker small').map((item) => item.text())).not.toContain('$0.03')
     wrapper.unmount()
   })
@@ -430,13 +444,13 @@ describe('ImageStudioView', () => {
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
     await wrapper.get('[data-testid="image-studio-model-select"]').trigger('click')
-    await wrapper.findAll('[data-testid="image-studio-model-menu"] button')[1].trigger('click')
+    await wrapper.findAll('.image-studio-foundation-row .p-field:last-child .p-combobox [role="option"]')[1].trigger('click')
     await wrapper.get('[data-testid="image-studio-api-key-select"]').trigger('click')
-    await wrapper.findAll('[data-testid="image-studio-api-key-menu"] button')[1].trigger('click')
-    expect(wrapper.get('[data-testid="image-studio-model-select"]').text()).toContain('gpt-image-new')
+    await wrapper.findAll('.image-studio-foundation-row .p-field:first-child .p-combobox [role="option"]')[1].trigger('click')
+    expect((wrapper.get('[data-testid="image-studio-model-select"]').element as HTMLInputElement).value).toContain('gpt-image-new')
     await wrapper.get('[data-testid="image-studio-api-key-select"]').trigger('click')
-    await wrapper.findAll('[data-testid="image-studio-api-key-menu"] button')[0].trigger('click')
-    expect(wrapper.get('[data-testid="image-studio-model-select"]').text()).toContain('gpt-image-new')
+    await wrapper.findAll('.image-studio-foundation-row .p-field:first-child .p-combobox [role="option"]')[0].trigger('click')
+    expect((wrapper.get('[data-testid="image-studio-model-select"]').element as HTMLInputElement).value).toContain('gpt-image-new')
     wrapper.unmount()
   })
 
@@ -448,10 +462,10 @@ describe('ImageStudioView', () => {
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
     await wrapper.get('[data-testid="image-studio-model-select"]').trigger('click')
-    expect(wrapper.get('[data-testid="image-studio-model-menu"]').text()).not.toContain('edit-only')
-    await wrapper.findAll('.image-studio-mode-switch button')[1].trigger('click')
+    expect(wrapper.get('.image-studio-foundation-row .p-field:last-child [role="listbox"]').text()).not.toContain('edit-only')
+    await wrapper.findAll('.image-studio-mode-switch input')[1].setValue(true)
     await flushPromises()
-    expect(wrapper.get('[data-testid="image-studio-model-select"]').text()).toContain('edit-only')
+    expect((wrapper.get('[data-testid="image-studio-model-select"]').element as HTMLInputElement).value).toContain('edit-only')
     wrapper.unmount()
   })
 
@@ -476,13 +490,13 @@ describe('ImageStudioView', () => {
     ] })
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
-    expect(wrapper.get('[data-testid="image-studio-model-select"]').text()).toContain('gpt-image-2')
+    expect((wrapper.get('[data-testid="image-studio-model-select"]').element as HTMLInputElement).value).toContain('gpt-image-2')
     await wrapper.get('[data-testid="image-studio-api-key-select"]').trigger('click')
-    await wrapper.findAll('[data-testid="image-studio-api-key-menu"] button')[1].trigger('click')
+    await wrapper.findAll('.image-studio-foundation-row .p-field:first-child .p-combobox [role="option"]')[1].trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="image-studio-model-select"]').text()).toContain('grok-imagine-image')
+    expect((wrapper.get('[data-testid="image-studio-model-select"]').element as HTMLInputElement).value).toContain('grok-imagine-image')
     await wrapper.get('[data-testid="image-studio-model-select"]').trigger('click')
-    expect(wrapper.get('[data-testid="image-studio-model-menu"]').text()).not.toContain('gpt-image')
+    expect(wrapper.get('.image-studio-foundation-row .p-field:last-child [role="listbox"]').text()).not.toContain('gpt-image')
     wrapper.unmount()
   })
 
@@ -500,15 +514,15 @@ describe('ImageStudioView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('gpt-image-2')
-    expect(wrapper.text()).toContain('Image Key')
+    expect((wrapper.get('[data-testid="image-studio-api-key-select"]').element as HTMLInputElement).value).toBe('Image Key')
     expect(wrapper.text()).toContain('Image Pro')
     expect(wrapper.text()).toContain('4K')
     expect(wrapper.text()).toContain('imageStudio.quality4KRisk')
     expect(wrapper.text()).toContain('1:1')
     expect(wrapper.text()).toContain('16:9')
 
-    await wrapper.get('[data-testid="image-studio-quality-4K"]').trigger('click')
-    await wrapper.get('[data-testid="image-studio-ratio-16:9"]').trigger('click')
+    await choice(wrapper, 'quality', '4K').setValue(true)
+    await selectRatio(wrapper, '16:9')
     expect(wrapper.text()).toContain('imageStudio.quality4KInlineHint')
     await wrapper.get('[data-testid="image-studio-prompt"]').setValue('blue gateway')
     await wrapper.get('[data-testid="image-studio-submit"]').trigger('submit')
@@ -617,7 +631,7 @@ describe('ImageStudioView', () => {
     await continueButton!.trigger('click')
 
     expect(wrapper.find('[data-testid="image-studio-reference-pending"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('common.loading')
+    expect(wrapper.get('[data-testid="image-studio-reference-pending"]').text()).toContain('common.loading')
     expect(wrapper.find('[data-testid="image-studio-reference-preview"]').exists()).toBe(false)
 
     resolveDownload!({
@@ -638,9 +652,9 @@ describe('ImageStudioView', () => {
     }] }] })
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
-    await wrapper.get('[data-testid="image-studio-output-format-gif"]').trigger('click')
-    expect(wrapper.find('[data-testid="image-studio-quality-4K"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="image-studio-ratio-16:9"]').exists()).toBe(false)
+    await choice(wrapper, 'format', 'gif').setValue(true)
+    expect(findChoice(wrapper, 'quality', '4K').exists()).toBe(false)
+    expect(wrapper.find('.image-studio-ratio-picker').exists()).toBe(false)
     expect(wrapper.text()).toContain('imageStudio.gifHint')
     await wrapper.get('[data-testid="image-studio-prompt"]').setValue('looping lantern')
     await wrapper.get('[data-testid="image-studio-submit"]').trigger('submit')
@@ -656,10 +670,10 @@ describe('ImageStudioView', () => {
     }] }] })
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
-    await wrapper.get('[data-testid="image-studio-output-format-gif"]').trigger('click')
-    await wrapper.findAll('.image-studio-mode-switch button')[1].trigger('click')
-    expect(wrapper.get('[data-testid="image-studio-output-format-gif"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[data-testid="image-studio-output-format-png"]').classes()).toContain('active')
+    await choice(wrapper, 'format', 'gif').setValue(true)
+    await wrapper.findAll('.image-studio-mode-switch input')[1].setValue(true)
+    expect(choice(wrapper, 'format', 'gif').attributes('disabled')).toBeDefined()
+    expect((choice(wrapper, 'format', 'png').element as HTMLInputElement).checked).toBe(true)
     wrapper.unmount()
   })
 
@@ -690,12 +704,12 @@ describe('ImageStudioView', () => {
       edit.mockImplementationOnce(realEdit)
       const wrapper = mountStudio()
       await flushPromises()
-      await wrapper.get('[data-testid="image-studio-quality-4K"]').trigger('click')
-      await wrapper.get('[data-testid="image-studio-ratio-16:9"]').trigger('click')
-      await wrapper.findAll('.image-studio-mode-switch button')[1].trigger('click')
-      const gifButton = wrapper.get('[data-testid="image-studio-output-format-gif"]')
+      await choice(wrapper, 'quality', '4K').setValue(true)
+      await selectRatio(wrapper, '16:9')
+      await wrapper.findAll('.image-studio-mode-switch input')[1].setValue(true)
+      const gifButton = choice(wrapper, 'format', 'gif')
       expect(gifButton.attributes('disabled')).toBeUndefined()
-      await gifButton.trigger('click')
+      await gifButton.setValue(true)
       await wrapper.get('[data-testid="image-studio-prompt"]').setValue('Animate the reference')
       expect(wrapper.get('[data-testid="image-studio-generate-button"]').attributes('disabled')).toBeDefined()
 
@@ -706,10 +720,10 @@ describe('ImageStudioView', () => {
       const input = wrapper.get('input[type="file"]')
       Object.defineProperty(input.element, 'files', { value: files, configurable: true })
       await input.trigger('change')
-      expect(gifButton.classes()).toContain('active')
+      expect((gifButton.element as HTMLInputElement).checked).toBe(true)
       expect(wrapper.findAll('[data-testid="image-studio-reference-preview"]')).toHaveLength(2)
-      expect(wrapper.find('[data-testid="image-studio-quality-4K"]').exists()).toBe(false)
-      expect(wrapper.find('[data-testid="image-studio-ratio-16:9"]').exists()).toBe(false)
+      expect(findChoice(wrapper, 'quality', '4K').exists()).toBe(false)
+      expect(wrapper.find('.image-studio-ratio-picker').exists()).toBe(false)
       expect(wrapper.get('[data-testid="image-studio-generate-button"]').attributes('disabled')).toBeUndefined()
       await wrapper.get('[data-testid="image-studio-submit"]').trigger('submit')
       await flushPromises()
@@ -742,16 +756,16 @@ describe('ImageStudioView', () => {
       }] }] })
       const wrapper = mountStudio()
       await flushPromises()
-      const generationGIF = wrapper.find('[data-testid="image-studio-output-format-gif"]')
+      const generationGIF = findChoice(wrapper, 'format', 'gif')
       if (generationGIF.exists()) expect(generationGIF.attributes('disabled')).toBeDefined()
-      await wrapper.findAll('.image-studio-mode-switch button')[1].trigger('click')
-      const gifButton = wrapper.find('[data-testid="image-studio-output-format-gif"]')
+      await wrapper.findAll('.image-studio-mode-switch input')[1].setValue(true)
+      const gifButton = findChoice(wrapper, 'format', 'gif')
       expect(gifButton.exists()).toBe(true)
       expect(gifButton.attributes('disabled')).toBeUndefined()
-      await gifButton.trigger('click')
-      expect(gifButton.classes()).toContain('active')
-      await wrapper.findAll('.image-studio-mode-switch button')[0].trigger('click')
-      expect(wrapper.get('[data-testid="image-studio-output-format-png"]').classes()).toContain('active')
+      await gifButton.setValue(true)
+      expect((gifButton.element as HTMLInputElement).checked).toBe(true)
+      await wrapper.findAll('.image-studio-mode-switch input')[0].setValue(true)
+      expect((choice(wrapper, 'format', 'png').element as HTMLInputElement).checked).toBe(true)
       wrapper.unmount()
     })
 
@@ -764,15 +778,15 @@ describe('ImageStudioView', () => {
       downloadImageFile.mockReturnValueOnce(new Promise((resolve) => { finishDownload = resolve }))
       const wrapper = mountStudio()
       await flushPromises()
-      await wrapper.get('[data-testid="image-studio-output-format-gif"]').trigger('click')
+      await choice(wrapper, 'format', 'gif').setValue(true)
       const useReference = wrapper.findAll('button').find((button) => button.text().includes('imageStudio.useAsReference'))!
       await useReference.trigger('click')
       expect(wrapper.find('[data-testid="image-studio-reference-pending"]').exists()).toBe(true)
       const selectedFormat = supportsGIFEdit ? 'gif' : 'png'
-      expect(wrapper.get(`[data-testid="image-studio-output-format-${selectedFormat}"]`).classes()).toContain('active')
+      expect((choice(wrapper, 'format', selectedFormat).element as HTMLInputElement).checked).toBe(true)
       finishDownload({ blob: new Blob(['GIF89a-original-frames'], { type: 'image/gif' }), filename: 'loop.gif' })
       await flushPromises()
-      expect(wrapper.get(`[data-testid="image-studio-output-format-${selectedFormat}"]`).classes()).toContain('active')
+      expect((choice(wrapper, 'format', selectedFormat).element as HTMLInputElement).checked).toBe(true)
       expect(wrapper.get('[data-testid="image-studio-reference-preview"]').attributes('src')).toBe('blob:passion-api-image-13.gif')
       await wrapper.get('[data-testid="image-studio-submit"]').trigger('submit')
       await flushPromises()
@@ -791,20 +805,20 @@ describe('ImageStudioView', () => {
       }] }] })
       const wrapper = mountStudio()
       await flushPromises()
-      await wrapper.findAll('.image-studio-mode-switch button')[1].trigger('click')
-      await wrapper.get('[data-testid="image-studio-output-format-gif"]').trigger('click')
-      expect(wrapper.get('[data-testid="image-studio-output-format-gif"]').classes()).toContain('active')
+      await wrapper.findAll('.image-studio-mode-switch input')[1].setValue(true)
+      await choice(wrapper, 'format', 'gif').setValue(true)
+      expect((choice(wrapper, 'format', 'gif').element as HTMLInputElement).checked).toBe(true)
       await wrapper.get('[data-testid="image-studio-model-select"]').trigger('click')
-      await wrapper.findAll('[data-testid="image-studio-model-menu"] button')[1].trigger('click')
-      expect(wrapper.get('[data-testid="image-studio-output-format-png"]').classes()).toContain('active')
-      expect(wrapper.get('[data-testid="image-studio-output-format-gif"]').attributes('disabled')).toBeDefined()
+      await wrapper.findAll('.image-studio-foundation-row .p-field:last-child .p-combobox [role="option"]')[1].trigger('click')
+      expect((choice(wrapper, 'format', 'png').element as HTMLInputElement).checked).toBe(true)
+      expect(choice(wrapper, 'format', 'gif').attributes('disabled')).toBeDefined()
       wrapper.unmount()
     })
 
     it('resets a transparent background to auto and rejects transparency for GIF editing', async () => {
       const wrapper = mountStudio()
       await flushPromises()
-      await wrapper.findAll('.image-studio-mode-switch button')[1].trigger('click')
+      await wrapper.findAll('.image-studio-mode-switch input')[1].setValue(true)
       // Background controls are intentionally hidden; exercise the preserved state guard.
       const state = wrapper.vm as unknown as {
         outputBackground: string
@@ -814,8 +828,8 @@ describe('ImageStudioView', () => {
       state.chooseOutputBackground('transparent')
       await nextTick()
       expect(state.outputBackground).toBe('transparent')
-      await wrapper.get('[data-testid="image-studio-output-format-gif"]').trigger('click')
-      expect(wrapper.get('[data-testid="image-studio-output-format-gif"]').classes()).toContain('active')
+      await choice(wrapper, 'format', 'gif').setValue(true)
+      expect((choice(wrapper, 'format', 'gif').element as HTMLInputElement).checked).toBe(true)
       expect(state.outputBackground).toBe('auto')
       expect(state.isOutputBackgroundDisabled('transparent')).toBe(true)
       state.chooseOutputBackground('transparent')
@@ -853,7 +867,7 @@ describe('ImageStudioView', () => {
     }] }] })
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
-    expect(wrapper.find('[data-testid="image-studio-output-format-gif"]').exists()).toBe(false)
+    expect(findChoice(wrapper, 'format', 'gif').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -876,7 +890,7 @@ describe('ImageStudioView', () => {
     const append = vi.spyOn(document.body, 'appendChild')
     const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
-    expect(wrapper.get('[data-testid="image-studio-output-format-gif"]').classes()).toContain('active')
+    expect((choice(wrapper, 'format', 'gif').element as HTMLInputElement).checked).toBe(true)
     await vi.advanceTimersByTimeAsync(1300)
     await flushPromises()
     expect(wrapper.find('img[src="https://assets.example.com/loop.gif"]').exists()).toBe(true)
@@ -1007,10 +1021,10 @@ describe('ImageStudioView', () => {
 
     await flushPromises()
 
-    await wrapper.get('[data-testid="image-studio-quality-2K"]').trigger('click')
-    await wrapper.get('[data-testid="image-studio-ratio-16:9"]').trigger('click')
-    await wrapper.get('[data-testid="image-studio-output-count-2"]').trigger('click')
-    await wrapper.get('[data-testid="image-studio-output-format-webp"]').trigger('click')
+    await choice(wrapper, 'quality', '2K').setValue(true)
+    await selectRatio(wrapper, '16:9')
+    await choice(wrapper, 'count', '2').setValue(true)
+    await choice(wrapper, 'format', 'webp').setValue(true)
     expect(wrapper.find('[data-testid="image-studio-output-background-auto"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="image-studio-output-background-opaque"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="image-studio-output-background-transparent"]').exists()).toBe(false)
@@ -1190,9 +1204,9 @@ describe('ImageStudioView', () => {
 
     await flushPromises()
 
-    await wrapper.get('[data-testid="image-studio-quality-2K"]').trigger('click')
-    await wrapper.get('[data-testid="image-studio-ratio-16:9"]').trigger('click')
-    await wrapper.get('[data-testid="image-studio-output-count-4"]').trigger('click')
+    await choice(wrapper, 'quality', '2K').setValue(true)
+    await selectRatio(wrapper, '16:9')
+    await choice(wrapper, 'count', '4').setValue(true)
     await wrapper.get('[data-testid="image-studio-prompt"]').setValue('four blue portals')
     await wrapper.get('[data-testid="image-studio-submit"]').trigger('submit')
     await vi.advanceTimersByTimeAsync(2600)
@@ -1243,7 +1257,7 @@ describe('ImageStudioView', () => {
 
     await flushPromises()
 
-    await wrapper.get('[data-testid="image-studio-output-format-jpeg"]').trigger('click')
+    await choice(wrapper, 'format', 'jpeg').setValue(true)
 
     expect(wrapper.find('[data-testid="image-studio-output-background-auto"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="image-studio-output-background-transparent"]').exists()).toBe(false)
@@ -1376,8 +1390,8 @@ describe('ImageStudioView', () => {
 
     await flushPromises()
 
-    await wrapper.get('[data-testid="image-studio-quality-4K"]').trigger('click')
-    await wrapper.get('[data-testid="image-studio-ratio-16:9"]').trigger('click')
+    await choice(wrapper, 'quality', '4K').setValue(true)
+    await selectRatio(wrapper, '16:9')
     await wrapper.get('[data-testid="image-studio-prompt"]').setValue('blue gateway')
     await wrapper.get('[data-testid="image-studio-submit"]').trigger('submit')
     await vi.advanceTimersByTimeAsync(1300)
@@ -1779,464 +1793,37 @@ describe('ImageStudioView', () => {
     expect(wrapper.find('[data-testid="image-studio-generating-overlay"]').exists()).toBe(true)
   })
 
-  it('uses a compact adaptive layout without hero or balance summary cards', async () => {
-    const wrapper = mount(ImageStudioView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          Icon: true,
-        },
-      },
-    })
-
+  it('uses public controls and separates the parameters, canvas and history', async () => {
+    const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
     await flushPromises()
-
-    expect(wrapper.find('.image-studio-hero').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="image-studio-status-strip"]').exists()).toBe(false)
-    expect(wrapper.find('.image-studio-shell').classes()).not.toContain('max-w-7xl')
-  })
-
-  it('organizes generation settings in a streamlined command surface', async () => {
-    const wrapper = mount(ImageStudioView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-
-    expect(wrapper.find('.image-studio-command-surface').exists()).toBe(true)
-    expect(wrapper.find('.image-studio-prompt-section').exists()).toBe(true)
-    expect(wrapper.find('.image-studio-foundation-row').exists()).toBe(true)
-    expect(wrapper.find('.image-studio-output-row').exists()).toBe(true)
-    expect(wrapper.find('.image-studio-control-dock').exists()).toBe(true)
-    expect(wrapper.find('.image-studio-action-bar').exists()).toBe(true)
-    expect(wrapper.find('.image-studio-stage-panel').exists()).toBe(true)
-    expect(wrapper.find('.image-studio-gallery-rail').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="image-studio-gallery-retention"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="image-studio-gallery-retention"]').attributes('title')).toContain('imageStudio.galleryRetentionPolicy')
-    expect(wrapper.get('[data-testid="image-studio-gallery-retention"]').text()).toContain('imageStudio.galleryRetentionMax')
-    expect(wrapper.get('[data-testid="image-studio-gallery-retention"]').text()).toContain('imageStudio.galleryRetentionDays')
-    expect(wrapper.findAll('.image-studio-gallery-retention-token')).toHaveLength(2)
-    expect(wrapper.find('.image-studio-settings-panel').exists()).toBe(false)
-    expect(wrapper.find('.image-studio-choice-picker').exists()).toBe(true)
-    expect(wrapper.find('.image-studio-quality-picker').exists()).toBe(true)
-    expect(wrapper.find('.image-studio-ratio-picker').exists()).toBe(true)
-    expect(wrapper.find('select').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="image-studio-workbench"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="image-studio-control-console"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="image-studio-canvas-stage"]').exists()).toBe(true)
+    expect(wrapper.findAll('.p-combobox')).toHaveLength(2)
+    expect(wrapper.find('.image-studio-mode-switch[role="radiogroup"]').exists()).toBe(true)
     expect(wrapper.find('.image-studio-workbench > .image-studio-gallery-rail').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="image-studio-canvas-stage"] .image-studio-gallery-rail').exists()).toBe(false)
-
-    const apiKeySelect = wrapper.get('[data-testid="image-studio-api-key-select"]')
-    expect(apiKeySelect.text()).toContain('Image Key')
-
-    const modelSelect = wrapper.get('[data-testid="image-studio-model-select"]')
-    expect(modelSelect.classes()).toContain('image-studio-select-trigger')
-    expect(vueSource()).not.toContain('selectedGroup?.platform')
-
-    const selectTriggerRule = cssRulesFor('.image-studio-select-trigger')[0] ?? ''
-    const selectTriggerBeforeRule = cssRulesFor('.image-studio-select-trigger::before')[0] ?? ''
-    const selectTriggerIconRule = cssRulesFor('.image-studio-select-trigger svg')[0] ?? ''
-    const selectOpenRule =
-      vueSource().match(
-        /\.image-studio-select-trigger:hover:not\(:disabled\),\s*\.image-studio-select-trigger:focus-visible,\s*\.image-studio-select\.is-open \.image-studio-select-trigger\s*\{([^}]*)\}/,
-      )?.[1] ?? ''
-    const selectMenuRule = cssRulesFor('.image-studio-select-menu')[0] ?? ''
-
-    expect(selectTriggerRule).toMatch(/position:\s*relative/)
-    expect(selectTriggerRule).toMatch(/overflow:\s*hidden/)
-    expect(selectTriggerRule).toMatch(/border:\s*1px solid rgba\(37,\s*99,\s*235,\s*0\.18\)/)
-    expect(selectTriggerRule).toMatch(/linear-gradient\(135deg,\s*rgba\(255,\s*255,\s*255,\s*0\.94\)/)
-    expect(selectTriggerRule).toMatch(/padding:\s*0\.72rem 0\.76rem 0\.72rem 0\.9rem/)
-    expect(selectTriggerBeforeRule).toMatch(/width:\s*3px/)
-    expect(selectTriggerBeforeRule).toMatch(/linear-gradient\(180deg,\s*var\(--brand-600\),\s*var\(--brand-cyan\)\)/)
-    expect(selectTriggerIconRule).toMatch(/border-radius:\s*999px/)
-    expect(selectTriggerIconRule).toMatch(/background:\s*rgba\(239,\s*246,\s*255,\s*0\.88\)/)
-    expect(selectOpenRule).toMatch(/border-color:\s*rgba\(37,\s*99,\s*235,\s*0\.48\)/)
-    expect(selectOpenRule).toMatch(/background:\s*linear-gradient\(135deg,\s*rgba\(239,\s*246,\s*255,\s*0\.9\)/)
-    expect(selectMenuRule).toMatch(/border:\s*1px solid rgba\(37,\s*99,\s*235,\s*0\.18\)/)
-    expect(selectMenuRule).toMatch(/backdrop-filter:\s*blur\(14px\)/)
-
-    await modelSelect.trigger('click')
-
-    expect(wrapper.find('[data-testid="image-studio-model-menu"]').exists()).toBe(true)
-    expect(wrapper.find('.image-studio-select-option.is-selected').text()).toContain('gpt-image-2')
-  })
-
-  it('keeps a single section divider without doubling it in edit mode', async () => {
-    const wrapper = mount(ImageStudioView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-
-    const controlDockRule = cssRulesFor('.image-studio-control-dock')[0] ?? ''
-    const outputRowRule = cssRulesFor('.image-studio-output-row')[0] ?? ''
-    const foundationRowRule = cssRulesFor('.image-studio-foundation-row')[0] ?? ''
-    const editOutputRowRule = cssRulesFor('.image-studio-control-dock.is-edit-mode .image-studio-output-row')[0] ?? ''
-
-    expect(wrapper.find('.image-studio-upload-panel').exists()).toBe(false)
-    expect(wrapper.get('.image-studio-control-dock').classes()).not.toContain('is-edit-mode')
-    expect(controlDockRule).toMatch(/border-top:\s*2px solid transparent/)
-    expect(controlDockRule).toMatch(/linear-gradient\(90deg,\s*transparent,\s*rgba\(37,\s*99,\s*235,\s*0\.34\)/)
-    expect(controlDockRule).toMatch(/background-origin:\s*border-box/)
-    expect(controlDockRule).toMatch(/padding-top:\s*1rem/)
-    expect(outputRowRule).not.toMatch(/border-top:/)
-    expect(foundationRowRule).not.toMatch(/border-top:\s*2px solid transparent/)
-    expect(foundationRowRule).toMatch(/padding-top:\s*0\.95rem/)
-    expect(editOutputRowRule).toMatch(/border-top:/)
-
-    await wrapper.findAll('.image-studio-mode-switch button')[1].trigger('click')
-
-    expect(wrapper.get('.image-studio-control-dock').classes()).toContain('is-edit-mode')
-    expect(wrapper.find('.image-studio-upload-panel').exists()).toBe(true)
-  })
-
-  it('uses clean lightweight option groups for image settings', () => {
-    const pickerRule = cssRulesFor('.image-studio-choice-picker')[0] ?? ''
-    const buttonRule = cssRulesFor('.image-studio-choice-picker button')[0] ?? ''
-    const activeRule = cssRulesFor('.image-studio-choice-picker button.active')[0] ?? ''
-    const hoverRule =
-      vueSource().match(
-        /\.image-studio-choice-picker button:hover,\s*\.image-studio-choice-picker button:focus-visible\s*\{([^}]*)\}/,
-      )?.[1] ?? ''
-
-    expect(pickerRule).toMatch(/background:\s*transparent/)
-    expect(pickerRule).not.toMatch(/box-shadow:\s*inset/)
-    expect(pickerRule).toMatch(/gap:\s*0\.42rem/)
-    expect(buttonRule).toMatch(/min-height:\s*2\.72rem/)
-    expect(buttonRule).toMatch(/border:\s*1px solid rgba\(203,\s*213,\s*225,\s*0\.64\)/)
-    expect(buttonRule).toMatch(/background:\s*rgba\(255,\s*255,\s*255,\s*0\.68\)/)
-    expect(hoverRule).toMatch(/background:\s*rgba\(239,\s*246,\s*255,\s*0\.72\)/)
-    expect(activeRule).toMatch(/border-color:\s*rgba\(37,\s*99,\s*235,\s*0\.54\)/)
-    expect(activeRule).toMatch(/background:\s*rgba\(239,\s*246,\s*255,\s*0\.78\)/)
-    expect(activeRule).not.toMatch(/0 10px 22px/)
-    expect(activeRule).not.toMatch(/linear-gradient\(180deg/)
-  })
-
-  it('uses a vertically resizable prompt textarea without internal scrolling', async () => {
-    const wrapper = mount(ImageStudioView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-
-    const textarea = wrapper.get('[data-testid="image-studio-prompt"]')
-    const textareaBaseRule = cssRulesFor('.image-studio-field textarea').find((rule) => rule.includes('width: 100%')) ?? ''
-    const textareaSizingRule = cssRulesFor('.image-studio-field textarea').find((rule) => rule.includes('resize')) ?? ''
-    const textareaFocusRule = cssRulesFor('.image-studio-field textarea:focus')[0] ?? ''
-    const textareaFocusVisibleRule = cssRulesFor('.image-studio-field textarea:focus-visible')[0] ?? ''
-    const textareaResizerRule = cssRulesFor('.image-studio-field textarea::-webkit-resizer')[0] ?? ''
-    const promptFieldRule = cssRulesFor('.image-studio-prompt-field')[0] ?? ''
-
-    expect(textarea.attributes('rows')).toBe('5')
-    expect(textareaBaseRule).toMatch(/width:\s*100%/)
-    expect(textareaBaseRule).toMatch(/max-width:\s*100%/)
-    expect(textareaBaseRule).toMatch(/border:\s*1px solid rgba\(37,\s*99,\s*235,\s*0\.24\)/)
-    expect(textareaSizingRule).toMatch(/height:\s*auto/)
-    expect(textareaSizingRule).toMatch(/min-height:\s*clamp\(8rem,\s*18dvh,\s*12rem\)/)
-    expect(textareaSizingRule).toMatch(/resize:\s*vertical/)
-    expect(textareaSizingRule).toMatch(/overflow-y:\s*hidden/)
-    expect(textareaSizingRule).not.toMatch(/height:\s*100%/)
-    expect(textareaSizingRule).not.toMatch(/resize:\s*none/)
-    expect(textareaFocusRule).toMatch(/border-color:\s*rgba\(37,\s*99,\s*235,\s*0\.72\)/)
-    expect(textareaFocusRule).toMatch(/box-shadow:/)
-    expect(textareaFocusVisibleRule).toMatch(/outline:\s*none/)
-    expect(textareaFocusVisibleRule).toMatch(/border-color:\s*rgba\(37,\s*99,\s*235,\s*0\.72\)/)
-    expect(textareaResizerRule).toMatch(/background:/)
-    expect(textareaResizerRule).toMatch(/rgba\(37,\s*99,\s*235,\s*0\.38\)/)
-    expect(promptFieldRule).not.toMatch(/grid-template-rows:\s*auto minmax\(0,\s*1fr\)/)
-
-    const element = textarea.element as HTMLTextAreaElement
-    Object.defineProperty(element, 'scrollHeight', {
-      configurable: true,
-      value: 320,
-    })
-
-    await textarea.setValue('line 1\nline 2\nline 3')
-
-    expect(element.style.height).toBe('320px')
-  })
-
-  it('renumbers command steps by mode without skipping the reference step', async () => {
-    const wrapper = mount(ImageStudioView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-
-    const generationSteps = wrapper.findAll('.image-studio-step-heading').map((heading) => ({
-      number: heading.find('span').text(),
-      label: heading.find('strong').text(),
-    }))
-
-    expect(generationSteps).toEqual([
-      { number: '00', label: 'imageStudio.stepPrompt' },
-      { number: '01', label: 'imageStudio.stepConnection' },
-      { number: '02', label: 'imageStudio.stepOutput' },
-    ])
-
-    await wrapper.findAll('.image-studio-mode-switch button')[1].trigger('click')
-
-    const editSteps = wrapper.findAll('.image-studio-step-heading').map((heading) => ({
-      number: heading.find('span').text(),
-      label: heading.find('strong').text(),
-    }))
-
-    expect(editSteps).toEqual([
-      { number: '00', label: 'imageStudio.stepPrompt' },
-      { number: '01', label: 'imageStudio.stepReference' },
-      { number: '02', label: 'imageStudio.stepConnection' },
-      { number: '03', label: 'imageStudio.stepOutput' },
-    ])
-  })
-
-  it('lets select menus open upward when the lower viewport is cramped', async () => {
-    const wrapper = mount(ImageStudioView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-
-    const modelSelect = wrapper.get('[data-testid="image-studio-model-select"]').element as HTMLElement
-    vi.spyOn(modelSelect, 'getBoundingClientRect').mockReturnValue({
-      x: 0,
-      y: 680,
-      width: 360,
-      height: 44,
-      top: 680,
-      right: 360,
-      bottom: 724,
-      left: 0,
-      toJSON: () => ({}),
-    } as DOMRect)
-    vi.stubGlobal('innerHeight', 760)
-
-    await wrapper.get('[data-testid="image-studio-model-select"]').trigger('click')
-
-    expect(wrapper.get('[data-testid="image-studio-model-select-root"]').classes()).toContain('is-drop-up')
-    const dropUpRule = cssRulesFor('.image-studio-select.is-drop-up .image-studio-select-menu')[0] ?? ''
-    expect(dropUpRule).toMatch(/top:\s*auto/)
-    expect(dropUpRule).toMatch(/bottom:\s*calc\(100%\s*\+\s*0\.45rem\)/)
-  })
-
-  it('uses a three-column workstation with history isolated from the canvas height', async () => {
-    const wrapper = mount(ImageStudioView, {
-      global: {
-        stubs: {
-          AppLayout: { template: '<div><slot /></div>' },
-          Icon: true,
-        },
-      },
-    })
-
-    await flushPromises()
-
-    const shellRule = cssRulesFor('.image-studio-shell').find((rule) => rule.includes('--studio-viewport-height')) ?? ''
-    const workbenchRule = cssRulesFor('.image-studio-workbench').find((rule) => rule.includes('height: 100%')) ?? ''
-    const workspaceRule = cssRulesFor('.image-studio-workspace').find((rule) => rule.includes('grid-template-rows')) ?? ''
-    const commandSurfaceRule = cssRulesFor('.image-studio-command-surface').find((rule) => rule.includes('overflow-y')) ?? ''
-    const canvasRule = cssRulesFor('.image-studio-canvas-stage').find((rule) => rule.includes('height: 100%')) ?? ''
-    const previewRule = cssRulesFor('.image-studio-preview-panel').find((rule) => rule.includes('grid-template-rows')) ?? ''
-    const previewOpenRule =
-      cssRulesFor('.image-studio-stage-panel .image-studio-preview-open').find((rule) => rule.includes('height: 100%')) ?? ''
-    const currentActionsRule = cssRulesFor('.image-studio-current-actions').find((rule) => rule.includes('margin-top')) ?? ''
-    const stagePreviewImageRule = cssRulesFor('.image-studio-stage-panel .image-studio-preview-open img')[0] ?? ''
-    const stagePreviewHoverRule =
-      vueSource().match(
-        /\.image-studio-stage-panel \.image-studio-preview-open:hover img,\s*\.image-studio-stage-panel \.image-studio-preview-open:focus-visible img\s*\{([^}]*)\}/,
-      )?.[1] ?? ''
-    const galleryRule = cssRulesFor('.image-studio-gallery').find((rule) => rule.includes('height: 100%')) ?? ''
-    const galleryRailRule = cssRulesFor('.image-studio-gallery-rail')[0] ?? ''
-    const galleryRailHeaderRule = cssRulesFor('.image-studio-gallery-rail .image-studio-panel-header')[0] ?? ''
-    const galleryRailHeaderContentRule = cssRulesFor('.image-studio-gallery-rail .image-studio-panel-header > div')[0] ?? ''
-    const galleryRailRetentionRule = cssRulesFor('.image-studio-gallery-retention')[0] ?? ''
-    const galleryRailRetentionIconRule = cssRulesFor('.image-studio-gallery-retention svg')[0] ?? ''
-    const galleryRailTitleRule = cssRulesFor('.image-studio-gallery-rail .image-studio-panel-header h2')[0] ?? ''
-    const galleryRailLabelRule = cssRulesFor('.image-studio-gallery-rail .image-studio-section-label')[0] ?? ''
-    const galleryRailCountRule = cssRulesFor('.image-studio-gallery-rail .image-studio-gallery-count')[0] ?? ''
-    const galleryRailEmptyRule = cssRulesFor('.image-studio-gallery-rail .image-studio-empty-gallery')[0] ?? ''
-    const galleryRailEmptyIconRule = cssRulesFor('.image-studio-gallery-rail .image-studio-empty-gallery svg')[0] ?? ''
-    const galleryRailEmptyTitleRule = cssRulesFor('.image-studio-gallery-rail .image-studio-empty-gallery strong')[0] ?? ''
-    const galleryRailEmptyHintRule = cssRulesFor('.image-studio-gallery-rail .image-studio-empty-gallery span')[0] ?? ''
-    const galleryRailThumbRule = cssRulesFor('.image-studio-gallery-rail .image-studio-image-thumb')[0] ?? ''
-    const galleryRailThumbImageRule = cssRulesFor('.image-studio-gallery-rail .image-studio-image-thumb img')[0] ?? ''
-    const galleryRailCardRule = cssRulesFor('.image-studio-gallery-rail .image-studio-image-card')[0] ?? ''
-    const galleryRailBodyHiddenRule =
-      cssRulesFor('.image-studio-gallery-rail .image-studio-image-card-body').find((rule) => rule.includes('display: none')) ?? ''
-    const galleryRailPreviewLabelRule =
-      cssRulesFor('.image-studio-gallery-rail .image-studio-image-thumb > span')[0] ?? ''
-    const galleryRailPreviewHoverRule =
-      vueSource().match(
-        /\.image-studio-gallery-rail \.image-studio-image-thumb:hover > span,\s*\.image-studio-gallery-rail \.image-studio-image-thumb:focus-visible > span\s*\{([^}]*)\}/,
-      )?.[1] ?? ''
-    const galleryGridRule =
-      vueSource().match(/\.image-studio-gallery-grid,\s*\.image-studio-gallery-loading\s*\{([^}]*)\}/)?.[1] ?? ''
-
-    expect(shellRule).toMatch(/height:\s*var\(--studio-viewport-height\)/)
-    expect(shellRule).toMatch(/overflow:\s*hidden/)
-    expect(workbenchRule).toMatch(/align-items:\s*stretch/)
-    expect(workbenchRule).toMatch(
-      /grid-template-columns:\s*minmax\(19rem,\s*0\.58fr\) minmax\(42rem,\s*1\.74fr\) minmax\(8\.5rem,\s*0\.3fr\)/,
-    )
-    expect(workspaceRule).toMatch(/height:\s*100%/)
-    expect(workspaceRule).toMatch(/grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto/)
-    expect(commandSurfaceRule).toMatch(/height:\s*100%/)
-    expect(commandSurfaceRule).toMatch(/overflow-y:\s*auto/)
-    expect(canvasRule).toMatch(/height:\s*100%/)
-    expect(canvasRule).not.toMatch(/grid-template-rows:\s*minmax\(0,\s*1fr\) auto/)
-    expect(previewRule).toMatch(/height:\s*100%/)
-    expect(previewRule).toMatch(/grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto/)
-    expect(previewOpenRule).toMatch(/height:\s*100%/)
-    expect(previewOpenRule).toMatch(/width:\s*100%/)
-    expect(previewOpenRule).toMatch(/max-height:\s*100%/)
-    expect(previewOpenRule).toMatch(/max-width:\s*100%/)
-    expect(previewOpenRule).toMatch(/display:\s*flex/)
-    expect(previewOpenRule).toMatch(/align-items:\s*center/)
-    expect(previewOpenRule).toMatch(/justify-content:\s*center/)
-    expect(currentActionsRule).toMatch(/margin-top:\s*clamp\(1\.35rem,\s*2vh,\s*1\.8rem\)/)
-    expect(stagePreviewImageRule).toMatch(/height:\s*auto/)
-    expect(stagePreviewImageRule).toMatch(/width:\s*auto/)
-    expect(stagePreviewImageRule).toMatch(/max-height:\s*min\(100%,\s*clamp\(20rem,\s*54dvh,\s*36rem\)\)/)
-    expect(stagePreviewImageRule).toMatch(/max-width:\s*min\(100%,\s*clamp\(26rem,\s*56vw,\s*56rem\)\)/)
-    expect(stagePreviewImageRule).toMatch(/object-fit:\s*contain/)
-    expect(stagePreviewHoverRule).toMatch(/transform:\s*none/)
-    expect(galleryRule).toMatch(/height:\s*100%/)
-    expect(galleryRule).toMatch(/padding:\s*clamp\(0\.55rem,\s*0\.72vw,\s*0\.7rem\)/)
-    expect(galleryRule).not.toMatch(/max-height:\s*clamp\(11rem,\s*22dvh,\s*15rem\)/)
-    expect(galleryRailRule).toMatch(/gap:\s*0\.58rem/)
-    expect(galleryRailRule).toMatch(/padding:\s*clamp\(0\.62rem,\s*0\.76vw,\s*0\.78rem\)/)
-    expect(galleryRailHeaderRule).toMatch(/display:\s*grid/)
-    expect(galleryRailHeaderRule).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\) auto/)
-    expect(galleryRailHeaderRule).toMatch(/align-items:\s*start/)
-    expect(galleryRailHeaderRule).toMatch(/gap:\s*0\.16rem 0\.36rem/)
-    expect(galleryRailHeaderContentRule).toMatch(/display:\s*grid/)
-    expect(galleryRailHeaderContentRule).toMatch(/gap:\s*0\.18rem/)
-    expect(galleryRailRetentionRule).toMatch(/display:\s*flex/)
-    expect(galleryRailRetentionRule).toMatch(/flex-wrap:\s*wrap/)
-    expect(galleryRailRetentionRule).not.toMatch(/overflow:\s*hidden/)
-    expect(galleryRailRetentionRule).not.toMatch(/text-overflow:\s*ellipsis/)
-    expect(galleryRailRetentionIconRule).toMatch(/flex:\s*0 0 auto/)
-    expect(galleryRailTitleRule).not.toMatch(/grid-column:\s*1 \/ -1/)
-    expect(galleryRailTitleRule).toMatch(/white-space:\s*nowrap/)
-    expect(galleryRailTitleRule).toMatch(/text-overflow:\s*ellipsis/)
-    expect(galleryRailLabelRule).toMatch(/white-space:\s*nowrap/)
-    expect(galleryRailCountRule).toMatch(/white-space:\s*nowrap/)
-    expect(galleryRailCountRule).not.toMatch(/grid-column:\s*2/)
-    expect(galleryRailEmptyRule).toMatch(/height:\s*100%/)
-    expect(galleryRailEmptyRule).toMatch(/align-content:\s*center/)
-    expect(galleryRailEmptyRule).toMatch(/grid-auto-rows:\s*max-content/)
-    expect(galleryRailEmptyRule).toMatch(/padding:\s*0\.9rem 0\.62rem/)
-    expect(galleryRailEmptyIconRule).toMatch(/width:\s*2\.15rem/)
-    expect(galleryRailEmptyIconRule).toMatch(/border-radius:\s*0\.68rem/)
-    expect(galleryRailEmptyTitleRule).toMatch(/max-width:\s*7rem/)
-    expect(galleryRailEmptyHintRule).toMatch(/display:\s*-webkit-box/)
-    expect(galleryRailEmptyHintRule).toMatch(/-webkit-line-clamp:\s*3/)
-    expect(galleryRailCardRule).not.toMatch(/height:\s*100%/)
-    expect(galleryRailCardRule).toMatch(/aspect-ratio:\s*16 \/ 10/)
-    expect(galleryRailCardRule).toMatch(/background:\s*transparent/)
-    expect(galleryRailCardRule).toMatch(/box-shadow:\s*none/)
-    expect(galleryRailThumbRule).toMatch(/height:\s*100%/)
-    expect(galleryRailThumbRule).toMatch(/aspect-ratio:\s*inherit/)
-    expect(galleryRailThumbRule).toMatch(/overflow:\s*hidden/)
-    expect(galleryRailThumbRule).toMatch(/isolation:\s*isolate/)
-    expect(galleryRailThumbImageRule).toMatch(/position:\s*absolute/)
-    expect(galleryRailThumbImageRule).toMatch(/inset:\s*0/)
-    expect(galleryRailThumbImageRule).toMatch(/width:\s*100%/)
-    expect(galleryRailThumbImageRule).toMatch(/height:\s*100%/)
-    expect(galleryRailThumbImageRule).toMatch(/aspect-ratio:\s*auto/)
-    expect(galleryRailThumbImageRule).toMatch(/object-fit:\s*cover/)
-    expect(galleryRailThumbImageRule).toMatch(/object-position:\s*center/)
-    expect(galleryRailBodyHiddenRule).toMatch(/display:\s*none/)
-    expect(galleryRailPreviewLabelRule).toMatch(/top:\s*50%/)
-    expect(galleryRailPreviewLabelRule).toMatch(/left:\s*50%/)
-    expect(galleryRailPreviewLabelRule).toMatch(/max-width:\s*calc\(100% - 1rem\)/)
-    expect(galleryRailPreviewLabelRule).toMatch(/padding:\s*0\.34rem 0\.5rem/)
-    expect(galleryRailPreviewLabelRule).toMatch(/transform:\s*translate\(-50%,\s*-50%\) scale\(0\.96\)/)
-    expect(galleryRailPreviewHoverRule).toMatch(/transform:\s*translate\(-50%,\s*-50%\) scale\(1\)/)
-    expect(galleryGridRule).toMatch(/grid-template-columns:\s*1fr/)
-    expect(galleryGridRule).toMatch(/align-content:\s*start/)
-    expect(galleryGridRule).toMatch(/grid-auto-rows:\s*max-content/)
-    expect(galleryGridRule).toMatch(/gap:\s*0\.42rem/)
-    expect(galleryGridRule).toMatch(/overflow-y:\s*auto/)
-    expect(galleryGridRule).not.toMatch(/grid-auto-flow:\s*column/)
+    expect(wrapper.find('.image-studio-canvas-stage .image-studio-gallery-rail').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="image-studio-gallery-retention"]').text()).toContain('imageStudio.galleryRetentionDays')
     expect(wrapper.find('.image-studio-workspace > .image-studio-action-bar').exists()).toBe(true)
-    expect(wrapper.find('.image-studio-command-surface .image-studio-action-bar').exists()).toBe(false)
+    expect(vueSource()).not.toContain('image-studio-surfaces.css')
+    expect(vueSource()).not.toContain('image-studio-mobile.css')
+    expect(vueSource()).not.toContain('linear-gradient(')
   })
 
-  it('stacks the workstation when its available content width is too narrow', () => {
-    const source = vueSource()
-    const containerQueryStart = source.indexOf('@container image-studio-workspace (max-width: 72rem)')
-    const nextMediaStart = source.indexOf('@media', containerQueryStart)
-
-    expect(containerQueryStart).toBeGreaterThan(-1)
-    expect(nextMediaStart).toBeGreaterThan(containerQueryStart)
-
-    const adaptiveRules = source.slice(containerQueryStart, nextMediaStart)
-    expect(adaptiveRules).toMatch(/\.image-studio-shell\s*\{[^}]*height:\s*auto[^}]*overflow:\s*visible/s)
-    expect(adaptiveRules).toMatch(/\.image-studio-grid\s*\{[^}]*grid-template-columns:\s*1fr/s)
-    expect(adaptiveRules).toMatch(/\.image-studio-command-surface\s*\{[^}]*overflow:\s*visible/s)
-    expect(source).not.toContain('@media (max-width: 1100px)')
+  it('uses content-width breakpoints and contained images', () => {
+    expect(vueSource()).toContain('@container image-studio-workspace (min-width: 1120px)')
+    expect(vueSource()).toContain('@container image-studio-workspace (max-width: 760px)')
+    expect(cssRulesFor('.image-studio-result-tile-preview img')[0]).toMatch(/object-fit:\s*contain/)
+    expect(cssRulesFor('.image-studio-image-thumb img')[0]).toMatch(/object-fit:\s*contain/)
+    expect(cssRulesFor('.image-studio-result-index')[0]).toContain('var(--p-color-surface)')
+    expect(cssRulesFor('.image-studio-action-bar')[0]).not.toMatch(/position:\s*(sticky|fixed)/)
   })
 
-  it('keeps batch index badges readable over light generated images', () => {
-    const indexRule = cssRulesFor('.image-studio-result-index')[0] ?? ''
-
-    expect(indexRule).toMatch(/background:\s*linear-gradient\(135deg,\s*rgba\(15,\s*23,\s*42,\s*0\.94\)/)
-    expect(indexRule).toMatch(/color:\s*white/)
-    expect(indexRule).toMatch(/text-shadow:/)
-    expect(indexRule).toMatch(/box-shadow:/)
-  })
-
-  it('centers the empty result message within the preview canvas', () => {
-    const emptyPreviewRule = cssRulesFor('.image-studio-empty-preview')[0] ?? ''
-
-    expect(emptyPreviewRule).toMatch(/place-self:\s*center/)
-  })
-
-  it('keeps preview state content on a single canvas surface', () => {
-    const source = surfaceSource()
-
-    expect(source).toMatch(/\.image-studio-preview-frame > \.image-studio-preview-body > :is\(\.image-studio-empty-preview, \.image-studio-failure-state, \.image-studio-preview-open\)/)
-    expect(source).toMatch(/border:\s*0;[\s\S]*background:\s*transparent;[\s\S]*box-shadow:\s*none;/)
-    expect(source).toMatch(/\.image-studio-preview-frame > \.image-studio-preview-body > \.image-studio-result-batch[\s\S]*background:\s*transparent;/)
-  })
-
-  it('keeps the cost and generate action panel in normal flow with an opaque surface', () => {
-    const actionBarRule = cssRulesFor('.image-studio-action-bar').find((rule) => rule.includes('display: grid')) ?? ''
-    const darkActionBarRule = cssRulesFor('.dark .image-studio-action-bar').find((rule) => rule.includes('background')) ?? ''
-
-    expect(actionBarRule).not.toMatch(/position:\s*sticky/)
-    expect(actionBarRule).not.toMatch(/bottom:\s*0/)
-    expect(actionBarRule).toMatch(/box-shadow:/)
-    expect(actionBarRule).toMatch(/margin-top:\s*1\.15rem/)
-    expect(actionBarRule).toMatch(/rgba\(255,\s*255,\s*255,\s*0\.9[5-9]\)/)
-    expect(darkActionBarRule).toMatch(/rgba\(15,\s*23,\s*42,\s*0\.9[5-9]\)/)
+  it('keeps history available when refresh fails and offers an inline retry', async () => {
+    list.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mount(ImageStudioView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } } })
+    await flushPromises()
+    expect(wrapper.get('.image-studio-gallery [role="alert"]').text()).toContain('offline')
+    await wrapper.get('.image-studio-gallery [role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.image-studio-gallery [role="alert"]').exists()).toBe(false)
   })
 
   it('attaches the current generated image when continuing edit mode', async () => {
@@ -2283,7 +1870,7 @@ describe('ImageStudioView', () => {
     await flushPromises()
 
     expect(downloadMock).toHaveBeenCalledWith(9)
-    expect(wrapper.text()).not.toContain('passion-api-image-9.png')
+    expect(wrapper.get('.image-studio-reference-item').text()).toContain('passion-api-image-9.png')
     const referencePreview = wrapper.get('[data-testid="image-studio-reference-preview"]')
     expect(referencePreview.attributes('src')).toBe('blob:passion-api-image-9.png')
     expect(wrapper.get('.image-studio-reference-item').text()).toContain('9 Bytes')
@@ -2304,16 +1891,9 @@ describe('ImageStudioView', () => {
     )
   })
 
-  it('renders uploaded reference images as compact thumbnails with bottom breathing room', () => {
-    const referenceListRule = cssRulesFor('.image-studio-reference-list')[0] ?? ''
-    const referenceItemRule = cssRulesFor('.image-studio-reference-item')[0] ?? ''
-    const referenceThumbRule = cssRulesFor('.image-studio-reference-thumb')[0] ?? ''
-
-    expect(referenceListRule).toMatch(/margin-bottom:\s*1rem/)
-    expect(referenceItemRule).toMatch(/grid-template-columns:\s*auto minmax\(0,\s*1fr\) auto/)
-    expect(referenceThumbRule).toMatch(/width:\s*3\.25rem/)
-    expect(referenceThumbRule).toMatch(/height:\s*3\.25rem/)
-    expect(referenceThumbRule).toMatch(/object-fit:\s*cover/)
+  it('keeps reference images compact and fully visible', () => {
+    expect(cssRulesFor('.image-studio-reference-thumb')[0]).toMatch(/object-fit:\s*contain/)
+    expect(cssRulesFor('.image-studio-reference-item > span')[0]).toContain('min-width: 0')
   })
 
   it('opens an image preview dialog from the latest result and closes it with escape', async () => {
@@ -2352,7 +1932,7 @@ describe('ImageStudioView', () => {
     await flushPromises()
 
     const dialog = wrapper.get('[data-testid="image-studio-image-preview-dialog"]')
-    expect(dialog.attributes('role')).toBe('dialog')
+    expect(dialog.element.tagName).toBe('DIALOG')
     expect(dialog.text()).toContain('gpt-image-2')
     expect(dialog.text()).toContain('16:9')
     expect(dialog.find('img').attributes('src')).toBe(generatedImage.image_url)
@@ -2363,7 +1943,7 @@ describe('ImageStudioView', () => {
     expect(wrapper.find('.image-studio-gallery-rail .image-studio-image-card-actions').exists()).toBe(true)
     expect(wrapper.findAll('.image-studio-gallery-rail .image-studio-image-card-actions button')).toHaveLength(3)
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await dialog.trigger('cancel')
     await flushPromises()
 
     expect(wrapper.find('[data-testid="image-studio-image-preview-dialog"]').exists()).toBe(false)
@@ -2470,25 +2050,11 @@ describe('ImageStudioView', () => {
     expect(wrapper.get('[data-testid="image-studio-preview-next"]').attributes('disabled')).toBeDefined()
   })
 
-  it('keeps preview actions reachable when the prompt is long', () => {
-    const dialogRule = cssRulesFor('.image-studio-preview-dialog')[0] ?? ''
-    const detailsRule = cssRulesFor('.image-studio-preview-details')[0] ?? ''
-    const promptRule = cssRulesFor('.image-studio-preview-details strong')[0] ?? ''
-    const actionsRule = cssRulesFor('.image-studio-preview-actions')[0] ?? ''
-
-    expect(dialogRule).toMatch(/grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto auto/)
-    expect(dialogRule).toMatch(/height:\s*min\(92dvh,\s*58rem\)/)
-    expect(dialogRule).toMatch(/max-height:\s*calc\(100dvh - 1\.5rem\)/)
-    expect(dialogRule).toMatch(/min-height:\s*0/)
-    expect(detailsRule).toMatch(/min-height:\s*0/)
-    expect(cssRulesFor('.image-studio-preview-canvas')[0] ?? '').toMatch(/min-height:\s*0/)
-    expect(cssRulesFor('.image-studio-preview-canvas img')[0] ?? '').toMatch(/max-height:\s*100%/)
-    expect(detailsRule).toMatch(/max-height:\s*clamp\(6\.5rem,\s*18vh,\s*11rem\)/)
-    expect(detailsRule).toMatch(/overflow-y:\s*auto/)
-    expect(detailsRule).toMatch(/overscroll-behavior:\s*contain/)
-    expect(promptRule).toMatch(/overflow-wrap:\s*anywhere/)
-    expect(actionsRule).toMatch(/position:\s*relative/)
-    expect(actionsRule).toMatch(/z-index:\s*1/)
+  it('keeps preview prompts collapsed and bounds expanded text separately from actions', () => {
+    expect(vueSource()).toContain('<details class="image-studio-preview-details">')
+    expect(cssRulesFor('.image-studio-preview-details p')[0]).toContain('max-height: 160px')
+    expect(cssRulesFor('.image-studio-preview-details p')[0]).toContain('overflow: auto')
+    expect(vueSource()).toContain('<template #footer>')
   })
 
   it('uses a themed confirmation dialog before deleting a generated image', async () => {
@@ -2531,9 +2097,12 @@ describe('ImageStudioView', () => {
 
     expect(deleteImage).not.toHaveBeenCalled()
     const dialog = wrapper.get('[data-testid="image-studio-delete-dialog"]')
-    expect(dialog.attributes('role')).toBe('dialog')
+    expect(dialog.element.tagName).toBe('DIALOG')
     expect(dialog.text()).toContain('imageStudio.deleteTitle')
     expect(dialog.text()).toContain('blue gateway')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
+    await nextTick()
+    expect(wrapper.find('[data-testid="image-studio-delete-dialog"]').exists()).toBe(true)
 
     await wrapper.get('[data-testid="image-studio-delete-confirm"]').trigger('click')
     await flushPromises()
@@ -2579,7 +2148,7 @@ describe('ImageStudioView', () => {
     const promptSection = wrapper.get('.image-studio-prompt-section')
 
     expect(commandSurface.element.contains(unavailableNotice.element)).toBe(true)
-    expect(unavailableNotice.element.nextElementSibling).toBe(promptSection.element)
+    expect(unavailableNotice.element.compareDocumentPosition(promptSection.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(wrapper.text()).toContain('imageStudio.noGroupsTitle')
   })
 
