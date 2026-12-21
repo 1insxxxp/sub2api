@@ -1,6 +1,14 @@
 export default {
     // Dashboard
     dashboard: {
+      coreMetrics: 'System overview',
+      usageMetrics: 'Usage and performance',
+      actualCostLabel: 'Actual spend',
+      accountCostLabel: 'Account cost',
+      standardCostLabel: 'Standard cost',
+      distributionView: 'Distribution view',
+      userTrendDetails: 'User trend details',
+      previousData: 'Showing the last successfully loaded data.',
       title: 'Admin Dashboard',
       description: 'System overview and real-time statistics',
       apiKeys: 'API Keys',

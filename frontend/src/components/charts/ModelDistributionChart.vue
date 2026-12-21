@@ -70,8 +70,10 @@
             {{ t('admin.dashboard.metricActualCost') }}
           </button>
         </div>
+        <PSegmentedControl v-if="passion && enableRankingView" v-model="activeView" :label="t('admin.dashboard.distributionView')"
+          :options="[{ value: 'model_distribution', label: t('admin.dashboard.viewModelDistribution') }, { value: 'spending_ranking', label: t('admin.dashboard.viewSpendingRanking') }]" />
         <div
-          v-if="enableRankingView"
+          v-else-if="enableRankingView"
           class="inline-flex rounded-2xl border border-primary-200/80 bg-white/80 p-1 shadow-sm shadow-primary-500/5 dark:border-primary-500/20 dark:bg-white/5"
         >
           <button
@@ -103,7 +105,7 @@
     </div>
 
     <div v-if="activeView === 'model_distribution' && loading" class="flex h-48 items-center justify-center">
-      <LoadingSpinner />
+      <PSpinner v-if="passion" :label="t('common.loading')" /><LoadingSpinner v-else />
     </div>
     <div
       v-else-if="activeView === 'model_distribution' && displayModelStats.length > 0 && chartData"
@@ -113,16 +115,16 @@
       <div :class="passion ? 'usage-chart-ring' : 'mx-auto h-44 w-44 shrink-0 sm:h-48 sm:w-48'">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
-      <div class="max-h-48 min-w-0 w-full flex-1 overflow-x-auto overflow-y-auto">
+      <div class="max-h-48 min-w-0 w-full flex-1 overflow-x-auto overflow-y-auto" :tabindex="passion ? 0 : undefined" :role="passion ? 'region' : undefined" :aria-label="passion ? t('admin.dashboard.modelDistribution') : undefined">
         <table class="w-full text-xs">
           <thead>
             <tr class="text-gray-500 dark:text-gray-400">
-              <th class="pb-2 text-left">{{ t('admin.dashboard.model') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
+              <th scope="col" class="pb-2 text-left">{{ t('admin.dashboard.model') }}</th>
+              <th scope="col" class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
+              <th scope="col" class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
+              <th scope="col" class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
               <th v-if="showAccountCost" class="pb-2 text-right">{{ t('admin.dashboard.accountCost') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
+              <th scope="col" class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -137,7 +139,10 @@
                   :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'"
                   :title="model.model"
                 >
-                  <span class="inline-flex items-center gap-1">
+                  <button v-if="passion && enableBreakdown" type="button" class="distribution-name-button" :aria-expanded="expandedKey === 'model-' + model.model" @click.stop="toggleBreakdown('model', model.model)">
+                    <PIcon :name="expandedKey === 'model-' + model.model ? 'chevronDown' : 'chevronRight'" size="small" />{{ model.model }}
+                  </button>
+                  <span v-else class="inline-flex items-center gap-1">
                     <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                     {{ model.model }}
@@ -181,8 +186,10 @@
     </div>
 
     <div v-else-if="rankingLoading" class="flex h-48 items-center justify-center">
-      <LoadingSpinner />
+      <PSpinner v-if="passion" :label="t('common.loading')" /><LoadingSpinner v-else />
     </div>
+    <PErrorState v-else-if="passion && rankingError" :title="t('admin.dashboard.failedToLoad')" :message="t('common.tryAgain')"
+      retryable :retry-label="t('common.retry')" @retry="emit('ranking-retry')" />
     <div
       v-else-if="rankingError"
       class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
@@ -193,14 +200,14 @@
       <div :class="passion ? 'usage-chart-ring' : 'mx-auto h-44 w-44 shrink-0 sm:h-48 sm:w-48'">
         <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" />
       </div>
-      <div class="max-h-48 min-w-0 w-full flex-1 overflow-x-auto overflow-y-auto">
+      <div class="max-h-48 min-w-0 w-full flex-1 overflow-x-auto overflow-y-auto" :tabindex="passion ? 0 : undefined" :role="passion ? 'region' : undefined" :aria-label="passion ? t('admin.dashboard.spendingRankingTitle') : undefined">
         <table class="w-full text-xs">
           <thead>
             <tr class="text-gray-500 dark:text-gray-400">
-              <th class="pb-2 text-left">{{ t('admin.dashboard.spendingRankingUser') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.spendingRankingRequests') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.spendingRankingTokens') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.spendingRankingSpend') }}</th>
+              <th scope="col" class="pb-2 text-left">{{ t('admin.dashboard.spendingRankingUser') }}</th>
+              <th scope="col" class="pb-2 text-right">{{ t('admin.dashboard.spendingRankingRequests') }}</th>
+              <th scope="col" class="pb-2 text-right">{{ t('admin.dashboard.spendingRankingTokens') }}</th>
+              <th scope="col" class="pb-2 text-right">{{ t('admin.dashboard.spendingRankingSpend') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -218,7 +225,8 @@
                   <span class="shrink-0 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                     {{ item.isOther ? 'Σ' : `#${index + 1}` }}
                   </span>
-                  <span
+                  <button v-if="passion && !item.isOther" type="button" class="distribution-name-button max-w-[140px] truncate" :title="getRankingRowLabel(item)" @click.stop="emit('ranking-click', item)">{{ getRankingRowLabel(item) }}</button>
+                  <span v-else
                     class="block max-w-[140px] truncate font-medium text-gray-900 dark:text-white"
                     :title="getRankingRowLabel(item)"
                   >
@@ -259,7 +267,7 @@ import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { ModelStat, UserSpendingRankingItem, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
 import { formatCompactNumber, formatTokenCount } from '@/utils/format'
-import { PSegmentedControl } from '@/components/passion'
+import { PErrorState, PIcon, PSegmentedControl, PSpinner } from '@/components/passion'
 import { usePassionColors } from '@/composables/usePassionAppearance'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
@@ -342,6 +350,7 @@ const toggleBreakdown = async (type: string, id: string) => {
 const emit = defineEmits<{
   'update:metric': [value: DistributionMetric]
   'update:source': [value: ModelSource]
+  'ranking-retry': []
   'ranking-click': [item: UserSpendingRankingItem]
 }>()
 
@@ -405,7 +414,7 @@ const rankingChartData = computed(() => {
   if (otherRankingItem.value) {
     labels.push(t('admin.dashboard.spendingRankingOther'))
     data.push(otherRankingItem.value.actual_cost)
-    backgroundColor.push('#94a3b8')
+    backgroundColor.push(props.passion ? theme.value.chart6 : '#94a3b8')
   }
 
   return {
@@ -476,6 +485,7 @@ const doughnutOptions = computed(() => ({
 }))
 
 const rankingDoughnutOptions = computed(() => ({
+  ...(props.passion ? { animation: false as const, cutout: '76%' } : {}),
   responsive: true,
   maintainAspectRatio: false,
   plugins: {
@@ -537,3 +547,24 @@ const formatCost = (value: number | null | undefined): string => {
   return safeValue.toFixed(4)
 }
 </script>
+
+<style scoped>
+.usage-distribution { min-width: 0; padding-block: 16px; border-block-start: 1px solid var(--p-color-border-subtle); }
+.usage-distribution > div:first-child { align-items: start; }
+.usage-chart-ring { position: relative; width: 132px; height: 132px; flex: 0 0 132px; margin-inline: auto; }
+.usage-distribution h3 { color: var(--p-color-text); font: var(--p-type-section); }
+.usage-distribution :is(table, th, td) { border-color: var(--p-color-border-subtle); }
+.usage-distribution :is(th, td) { padding: 8px; white-space: nowrap; font: var(--p-type-label); }
+.usage-distribution th { color: var(--p-color-text-secondary); font-weight: 500; }
+.usage-distribution td { color: var(--p-color-text); }
+.usage-distribution :is(td:first-child, th:first-child) { padding-inline-start: 0; }
+.usage-distribution :is(td:last-child, th:last-child) { padding-inline-end: 0; }
+.usage-distribution .text-green-600 { color: var(--p-color-success); }
+.usage-distribution > div:last-child { color: var(--p-color-text-secondary); }
+
+.usage-distribution .distribution-name-button { min-height: 32px; color: var(--p-color-brand); font-weight: 500; text-align: start; }
+.usage-distribution .distribution-name-button .p-icon { display: inline-block; margin-inline-end: 4px; vertical-align: middle; }
+.usage-distribution .distribution-name-button:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; border-radius: var(--p-radius-small); }
+.usage-distribution [role='region']:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+@media (pointer: coarse) { .usage-distribution .distribution-name-button { min-height: 44px; } }
+</style>
