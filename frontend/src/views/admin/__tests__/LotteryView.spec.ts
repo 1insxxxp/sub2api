@@ -1,9 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 
 import LotteryView from '../LotteryView.vue'
+import '../../user/__tests__/nativeDialog'
 
-const { getConfig, listDraws, listAttemptBalances, grantAttempts, previewAttemptGrant, listUsers, saveActivity, createPrize, showSuccess, showError } = vi.hoisted(() => ({
+enableAutoUnmount(afterEach)
+
+async function chooseOption(wrapper: ReturnType<typeof mount>, selector: string, label: string) {
+  const select = wrapper.get(selector).element.closest('.p-select')!
+  await wrapper.get(selector).trigger('click')
+  const option = Array.from(select.querySelectorAll<HTMLElement>('[role=option]')).find(item => item.textContent?.includes(label))!
+  option.click()
+  await flushPromises()
+}
+
+const { getConfig, listDraws, listAttemptBalances, grantAttempts, previewAttemptGrant, listUsers, saveActivity, createPrize, listPrizeItems, showSuccess, showError } = vi.hoisted(() => ({
   getConfig: vi.fn(),
   listDraws: vi.fn(),
   listAttemptBalances: vi.fn(),
@@ -12,6 +23,7 @@ const { getConfig, listDraws, listAttemptBalances, grantAttempts, previewAttempt
   listUsers: vi.fn(),
   saveActivity: vi.fn(),
   createPrize: vi.fn(),
+  listPrizeItems: vi.fn(),
   showSuccess: vi.fn(),
   showError: vi.fn(),
 }))
@@ -25,6 +37,7 @@ vi.mock('@/api/admin/lottery', () => ({
     previewAttemptGrant,
     saveActivity,
     createPrize,
+    listPrizeItems,
   },
   default: {
     getConfig,
@@ -60,6 +73,7 @@ describe('Admin LotteryView', () => {
     listUsers.mockReset()
     saveActivity.mockReset()
     createPrize.mockReset()
+    listPrizeItems.mockReset()
     showSuccess.mockReset()
     showError.mockReset()
     getConfig.mockResolvedValue({
@@ -156,13 +170,13 @@ describe('Admin LotteryView', () => {
     })
 
     await flushPromises()
-    await wrapper.get('[data-test="lottery-draw-winners-only"]').trigger('click')
+    await wrapper.get('.lottery-record-mode input[value="winners"]').setValue(true)
     await flushPromises()
     expect(listDraws).toHaveBeenLastCalledWith({ page: 1, page_size: 10, winners_only: true })
 
     await wrapper.get('[data-test="lottery-draw-user-filter"]').setValue('11')
-    await wrapper.get('[data-test="lottery-draw-prize-filter"]').setValue('product')
-    await wrapper.get('[data-test="lottery-draw-source-filter"]').setValue('wallet')
+    await chooseOption(wrapper, '[data-test="lottery-draw-prize-filter"]', 'lottery.admin.productType')
+    await chooseOption(wrapper, '[data-test="lottery-draw-source-filter"]', 'lottery.admin.walletSource')
     await wrapper.get('[data-test="lottery-draw-apply-filters"]').trigger('click')
     await flushPromises()
 
@@ -187,7 +201,7 @@ describe('Admin LotteryView', () => {
     })
 
     await flushPromises()
-    await wrapper.get('[data-test="lottery-draw-winners-only"]').trigger('click')
+    await wrapper.get('.lottery-record-mode input[value="winners"]').setValue(true)
     await flushPromises()
 
     expect(wrapper.get('[data-test="lottery-draw-filtered-empty"]').text()).toContain('lottery.admin.recordsFilteredEmpty')
@@ -270,7 +284,7 @@ describe('Admin LotteryView', () => {
     })
 
     await flushPromises()
-    await wrapper.get('[data-test="lottery-grant-all"]').setValue(true)
+    await wrapper.get('.lottery-grant-target input[value="all"]').setValue(true)
     await wrapper.get('[data-test="lottery-grant-amount"]').setValue('2')
     await wrapper.get('[data-test="lottery-grant-submit"]').trigger('click')
     await flushPromises()
@@ -290,14 +304,14 @@ describe('Admin LotteryView', () => {
     })
 
     await flushPromises()
-    await wrapper.get('[data-test="lottery-grant-active"]').setValue(true)
+    await wrapper.get('.lottery-grant-target input[value="active"]').setValue(true)
     await flushPromises()
 
     expect(previewAttemptGrant).toHaveBeenLastCalledWith({ target: 'active', active_days: 7 })
     expect(wrapper.get('[data-test="lottery-grant-active-days"]').exists()).toBe(true)
     expect(wrapper.get('[data-test="lottery-grant-preview"]').text()).toContain('12')
 
-    await wrapper.get('[data-test="lottery-grant-active-days"]').setValue('30')
+    await chooseOption(wrapper, '[data-test="lottery-grant-active-days"]', 'lottery.admin.grantActive30Days')
     await flushPromises()
     expect(previewAttemptGrant).toHaveBeenLastCalledWith({ target: 'active', active_days: 30 })
 
@@ -319,7 +333,7 @@ describe('Admin LotteryView', () => {
     })
 
     await flushPromises()
-    await wrapper.get('[data-test="lottery-grant-active"]').setValue(true)
+    await wrapper.get('.lottery-grant-target input[value="active"]').setValue(true)
     await flushPromises()
 
     expect(wrapper.get('[data-test="lottery-grant-submit"]').attributes('disabled')).toBeDefined()
@@ -350,4 +364,33 @@ describe('Admin LotteryView', () => {
     expect(createPrize).not.toHaveBeenCalled()
     expect(showError).toHaveBeenCalledWith('lottery.admin.prizeBalanceAmountInvalid')
   })
+  it('blocks activity editing after configuration loading fails and offers retry', async () => {
+    getConfig.mockRejectedValueOnce(new Error('config unavailable'))
+    const wrapper = mount(LotteryView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } } })
+    await flushPromises()
+    expect(wrapper.find('[data-test="save-lottery-activity"]').exists()).toBe(false)
+    await wrapper.get('.p-error-state button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="save-lottery-activity"]').exists()).toBe(true)
+  })
+
+  it('ignores an inventory response from a previously selected prize', async () => {
+    const product = { activity_id: 1, name: 'Fixture product', description: '', type: 'product', weight: 1, enabled: true, sort_order: 0, available_item_count: 1 }
+    getConfig.mockResolvedValueOnce({ activity: { id: 1, name: 'Fixture', status: 'active' }, prizes: [{ ...product, id: 1 }, { ...product, id: 2 }] })
+    let resolveFirst!: (items: unknown[]) => void
+    listPrizeItems.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
+    listPrizeItems.mockResolvedValueOnce([{ id: 22, prize_id: 2, content: 'second-prize-only', status: 'available' }])
+    const wrapper = mount(LotteryView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } } })
+    await flushPromises()
+    const prizes = wrapper.findAll('.lottery-admin-prize')
+    await prizes[0].get('.lottery-prize-actions button').trigger('click')
+    expect(prizes[0].find('.lottery-inventory .p-spinner').exists()).toBe(true)
+    await prizes[1].get('.lottery-prize-actions button').trigger('click')
+    await flushPromises()
+    resolveFirst([{ id: 11, prize_id: 1, content: 'stale-first-prize', status: 'available' }])
+    await flushPromises()
+    expect(prizes[1].get('.lottery-inventory').text()).toContain('second-prize-only')
+    expect(wrapper.text()).not.toContain('stale-first-prize')
+  })
+
 })

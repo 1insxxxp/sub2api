@@ -1,7 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 
 import LotteryView from '../LotteryView.vue'
+import './nativeDialog'
+
+enableAutoUnmount(afterEach)
 
 const { getState, history, draw, refreshUser, showError, showSuccess } = vi.hoisted(() => ({
   getState: vi.fn(),
@@ -193,4 +196,46 @@ describe('User LotteryView', () => {
     expect(card.text()).toContain('$1.00')
     expect(card.text()).not.toContain('lottery.weight')
   })
+  it('retries a failed state request and does not leave an unhandled history rejection', async () => {
+    getState.mockRejectedValueOnce(new Error('state unavailable'))
+    const wrapper = mount(LotteryView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, LotterySlotMachine: true } } })
+    await flushPromises()
+    expect(wrapper.get('.p-error-state').text()).toContain('state unavailable')
+    await wrapper.get('.p-error-state button').trigger('click')
+    await flushPromises()
+    expect(getState).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('.lottery-overview').exists()).toBe(true)
+    history.mockRejectedValueOnce(new Error('history unavailable'))
+    history.mockResolvedValueOnce({ items: [], total: 0, page: 1, page_size: 10, pages: 0 })
+    await (wrapper.vm as any).changeHistoryPage(1)
+    await flushPromises()
+    expect(wrapper.get('.lottery-history-section .p-error-state').text()).toContain('history unavailable')
+    await wrapper.get('.lottery-history-section .p-error-state button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.lottery-history-section .p-error-state').exists()).toBe(false)
+  })
+
+  it('shows only the server result after the reels settle and prevents another draw', async () => {
+    const prize = { id: 9, activity_id: 1, name: 'Fixture reward', description: '', type: 'product', weight: 1, enabled: true, sort_order: 0, available_item_count: 2 }
+    getState.mockResolvedValueOnce({ activity: { id: 1, name: 'Fixture', status: 'active' }, prizes: [prize], attempts_used: 0, attempts_remaining: 1, reward_attempts_remaining: 1 })
+    draw.mockResolvedValueOnce({ draw: { id: 7, prize_id: 9, prize_name: prize.name, prize_type: 'product', product_content: 'fixture-code', created_at: '2026-12-21T00:00:00Z' }, attempts_used: 1, attempts_remaining: 0 })
+    refreshUser.mockRejectedValueOnce(new Error('balance refresh unavailable'))
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapper = mount(LotteryView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, LotterySlotMachine: true } } })
+    await flushPromises()
+    await wrapper.get('.lottery-draw-button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    expect(wrapper.get('.lottery-draw-button').attributes('disabled')).toBeDefined()
+    wrapper.getComponent({ name: 'LotterySlotMachine' }).vm.$emit('settled')
+    await flushPromises()
+    expect(wrapper.get('dialog[open]').text()).toContain('fixture-code')
+    expect(wrapper.get('.lottery-overview').text()).toContain('0')
+    await wrapper.get('.lottery-draw-button').trigger('click')
+    expect(draw).toHaveBeenCalledTimes(1)
+    await wrapper.get('dialog').trigger('cancel')
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    logged.mockRestore()
+  })
+
 })

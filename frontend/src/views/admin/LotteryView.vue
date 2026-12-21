@@ -1,291 +1,106 @@
 <template>
   <AppLayout>
-    <div class="admin-lottery-page mx-auto w-full max-w-7xl space-y-6">
-      <div class="admin-toolbar-surface">
-        <div class="admin-toolbar">
-          <div class="admin-toolbar-group min-w-0 flex-1">
-            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-900/25 dark:text-blue-300"><Icon name="gift" size="sm" /></div>
-            <div class="min-w-0">
-              <h1 class="truncate text-base font-semibold text-slate-950 dark:text-white">{{ t('lottery.admin.title') }}</h1>
-              <p class="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{{ t('lottery.admin.description') }}</p>
-            </div>
+    <div class="admin-lottery-page passion-ui" v-bind="appearance">
+      <PPageHeader :title="t('lottery.admin.title')" :description="t('lottery.admin.description')">
+        <template #actions>
+          <a href="#lottery-draw-records" data-test="lottery-draw-records-shortcut" class="p-button" data-variant="secondary"><PIcon name="clock" size="small" />{{ t('lottery.admin.drawRecords') }}</a>
+          <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading || recordsLoading || attemptBalancesLoading" @click="refreshAll" />
+        </template>
+      </PPageHeader>
+      <PErrorState v-if="loadError" :title="t('lottery.admin.loadFailed')" :message="loadError" retryable :retry-label="t('common.retry')" @retry="loadConfig" />
+      <div v-else-if="loading" class="lottery-loading"><PSpinner :label="t('common.loading')" /></div>
+      <template v-else>
+        <PSettingsSection :title="t('lottery.admin.activity')" :description="t('lottery.admin.activityHint')" :saving="savingActivity">
+          <div class="lottery-form-grid">
+            <PFormField v-slot="field" class="lottery-wide" :label="t('lottery.admin.name')" required><PInput :id="field.controlId" v-model="activityForm.name" :placeholder="t('lottery.admin.namePlaceholder')" /></PFormField>
+            <PFormField v-slot="field" class="lottery-wide" :label="t('lottery.admin.descriptionLabel')"><PTextarea :id="field.controlId" v-model="activityForm.description" :placeholder="t('lottery.admin.descriptionPlaceholder')" :rows="3" /></PFormField>
+            <PFormField v-slot="field" class="lottery-wide" :label="t('lottery.admin.status')"><PSelect :id="field.controlId" :model-value="activityForm.status" :options="activityStatusOptions" :label="t('lottery.admin.status')" @update:model-value="$event && (activityForm.status = $event)" /></PFormField>
+            <PFormField v-slot="field" :label="t('lottery.admin.startsAt')"><PInput :id="field.controlId" v-model="activityForm.starts_at" type="datetime-local" /></PFormField>
+            <PFormField v-slot="field" :label="t('lottery.admin.endsAt')"><PInput :id="field.controlId" v-model="activityForm.ends_at" type="datetime-local" /></PFormField>
           </div>
-          <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
-            <a href="#lottery-draw-records" data-test="lottery-draw-records-shortcut" class="btn btn-secondary inline-flex items-center gap-2"><Icon name="clock" size="sm" />{{ t('lottery.admin.drawRecords') }}</a>
-            <button type="button" class="btn btn-secondary inline-flex items-center gap-2" :disabled="loading || recordsLoading || attemptBalancesLoading" @click="refreshAll"><Icon name="refresh" size="sm" :class="loading || recordsLoading || attemptBalancesLoading ? 'animate-spin' : ''" />{{ t('common.refresh') }}</button>
-            <button type="button" data-test="save-lottery-activity" class="btn btn-primary inline-flex items-center gap-2" :disabled="savingActivity" @click="saveActivityForm"><Icon name="check" size="sm" />{{ savingActivity ? t('common.saving') : t('lottery.admin.saveActivity') }}</button>
+          <template #actions><PButton data-test="save-lottery-activity" variant="primary" :loading="savingActivity" @click="saveActivityForm"><template #leading><PIcon name="check" size="small" /></template>{{ t('lottery.admin.saveActivity') }}</PButton></template>
+        </PSettingsSection>
+        <PSettingsSection :title="t('lottery.admin.grantAttempts')" :description="t('lottery.admin.grantAttemptsHint')" data-test="lottery-attempt-grant">
+          <PSegmentedControl v-model="grantTarget" class="lottery-grant-target" :label="t('lottery.admin.grantAttempts')" :options="grantTargetOptions" :disabled="grantSaving" />
+          <div v-if="grantTarget === 'selected'" class="lottery-grant-users">
+            <ul v-if="selectedGrantUsers.length" class="lottery-selected-users"><li v-for="user in selectedGrantUsers" :key="user.id"><span>{{ user.email || user.username || '#' + user.id }}</span><PIconButton icon="x" :label="t('lottery.admin.removeGrantUser')" :disabled="grantSaving" @click="removeGrantUser(user.id)" /></li></ul>
+            <div class="lottery-search-row"><PInput v-model="grantUserSearch" data-test="lottery-grant-user-search" :aria-label="t('lottery.admin.grantUserSearchPlaceholder')" :placeholder="t('lottery.admin.grantUserSearchPlaceholder')" :disabled="grantSaving" @keyup.enter="searchGrantUsers" /><PButton data-test="lottery-grant-search" :loading="grantSearching" :disabled="grantSaving" @click="searchGrantUsers"><template #leading><PIcon name="search" size="small" /></template>{{ t('common.search') }}</PButton></div>
+            <ul v-if="grantUserResults.length" class="lottery-search-results"><li v-for="user in grantUserResults" :key="user.id"><PButton :data-test="'lottery-grant-user-result-' + user.id" variant="ghost" :disabled="grantSaving" @click="selectGrantUser(user)"><span>{{ user.email || user.username || '#' + user.id }}</span><small>#{{ user.id }}</small></PButton></li></ul>
           </div>
-        </div>
-      </div>
-
-      <div v-if="loadError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300">{{ loadError }}</div>
-
-      <section class="admin-surface p-5 sm:p-6">
-        <div class="mb-5 flex items-start gap-3">
-          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-900/25 dark:text-blue-300"><Icon name="calendar" size="sm" /></div>
-          <div>
-            <h2 class="text-base font-semibold text-slate-950 dark:text-white">{{ t('lottery.admin.activity') }}</h2>
-            <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ t('lottery.admin.activityHint') }}</p>
+          <div v-if="grantTarget === 'active'" class="lottery-active-preview">
+            <PFormField v-slot="field" :label="t('lottery.admin.grantActiveWindow')"><PSelect :id="field.controlId" :model-value="activeDays" data-test="lottery-grant-active-days" :label="t('lottery.admin.grantActiveWindow')" :options="activeDayOptions" :disabled="grantSaving" @update:model-value="$event && (activeDays = $event)" /></PFormField>
+            <p v-if="grantPreviewLoading" data-test="lottery-grant-preview" class="p-help" role="status">{{ t('lottery.admin.grantPreviewLoading') }}</p>
+            <PInlineAlert v-else-if="grantPreviewError" tone="danger" data-test="lottery-grant-preview">{{ grantPreviewError }}<template #actions><PButton size="compact" @click="loadGrantPreview">{{ t('common.retry') }}</PButton></template></PInlineAlert>
+            <p v-else-if="grantPreviewCount !== null" data-test="lottery-grant-preview" class="p-help" role="status">{{ t('lottery.admin.grantPreviewCount', { count: grantPreviewCount }) }}</p>
           </div>
-        </div>
-        <div class="grid gap-4 md:grid-cols-2">
-          <div class="md:col-span-2"><label class="input-label">{{ t('lottery.admin.name') }}</label><input v-model="activityForm.name" class="input" :placeholder="t('lottery.admin.namePlaceholder')" /></div>
-          <div class="md:col-span-2"><label class="input-label">{{ t('lottery.admin.descriptionLabel') }}</label><textarea v-model="activityForm.description" class="input min-h-24 resize-y" :placeholder="t('lottery.admin.descriptionPlaceholder')"></textarea></div>
-          <div><label class="input-label">{{ t('lottery.admin.status') }}</label><select v-model="activityForm.status" class="input"><option value="draft">{{ t('lottery.admin.draft') }}</option><option value="active">{{ t('lottery.admin.active') }}</option><option value="disabled">{{ t('lottery.admin.disabledStatus') }}</option><option value="ended">{{ t('lottery.admin.ended') }}</option></select></div>
-          <div><label class="input-label">{{ t('lottery.admin.startsAt') }}</label><input v-model="activityForm.starts_at" class="input" type="datetime-local" /></div>
-          <div><label class="input-label">{{ t('lottery.admin.endsAt') }}</label><input v-model="activityForm.ends_at" class="input" type="datetime-local" /></div>
-        </div>
-      </section>
-
-      <section class="admin-surface p-5 sm:p-6" data-test="lottery-attempt-grant">
-        <div class="mb-5 flex items-start gap-3">
-          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-900/25 dark:text-emerald-300"><Icon name="gift" size="sm" /></div>
-          <div>
-            <h2 class="text-base font-semibold text-slate-950 dark:text-white">{{ t('lottery.admin.grantAttempts') }}</h2>
-            <p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ t('lottery.admin.grantAttemptsHint') }}</p>
+          <div class="lottery-form-grid">
+            <PFormField v-slot="field" :label="t('lottery.admin.grantAmount')" required><div class="p-input"><input :id="field.controlId" v-model.number="grantAmount" data-test="lottery-grant-amount" type="number" min="1" step="1" :disabled="grantSaving" /></div></PFormField>
+            <PFormField v-slot="field" :label="t('lottery.admin.grantDescription')"><PInput :id="field.controlId" v-model="grantDescription" data-test="lottery-grant-description" :placeholder="t('lottery.admin.grantDescriptionPlaceholder')" :disabled="grantSaving" /></PFormField>
           </div>
-        </div>
-
-        <div class="grid gap-4 md:grid-cols-2">
-          <div class="md:col-span-2 flex flex-wrap gap-4 text-sm font-medium text-slate-700 dark:text-slate-200">
-            <label class="inline-flex cursor-pointer items-center gap-2"><input v-model="grantTarget" data-test="lottery-grant-selected" type="radio" value="selected" class="h-4 w-4 text-emerald-600 focus:ring-emerald-500" />{{ t('lottery.admin.grantSelectedUsers') }}</label>
-            <label class="inline-flex cursor-pointer items-center gap-2"><input v-model="grantTarget" data-test="lottery-grant-all" type="radio" value="all" class="h-4 w-4 text-emerald-600 focus:ring-emerald-500" />{{ t('lottery.admin.grantAllUsers') }}</label>
-            <label class="inline-flex cursor-pointer items-center gap-2"><input v-model="grantTarget" data-test="lottery-grant-active" type="radio" value="active" class="h-4 w-4 text-emerald-600 focus:ring-emerald-500" />{{ t('lottery.admin.grantActiveUsers') }}</label>
-          </div>
-
-          <div v-if="grantTarget === 'selected'" class="md:col-span-2">
-            <div v-if="selectedGrantUsers.length" class="mb-2 flex flex-wrap gap-2">
-              <span v-for="user in selectedGrantUsers" :key="user.id" class="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">
-                <span class="max-w-64 truncate">{{ user.email || user.username || `#${user.id}` }}</span>
-                <button type="button" class="text-emerald-600 hover:text-red-600 dark:text-emerald-300" :aria-label="t('lottery.admin.removeGrantUser')" @click="removeGrantUser(user.id)">×</button>
-              </span>
-            </div>
-            <div class="flex flex-col gap-2 sm:flex-row">
-              <input v-model="grantUserSearch" data-test="lottery-grant-user-search" class="input flex-1" :placeholder="t('lottery.admin.grantUserSearchPlaceholder')" @keyup.enter="searchGrantUsers" />
-              <button type="button" data-test="lottery-grant-search" class="btn btn-secondary" :disabled="grantSearching" @click="searchGrantUsers">{{ grantSearching ? t('common.loading') : t('common.search') }}</button>
-            </div>
-            <div v-if="grantUserResults.length" class="mt-2 max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-dark-700">
-              <button v-for="user in grantUserResults" :key="user.id" type="button" :data-test="`lottery-grant-user-result-${user.id}`" class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-dark-800" @click="selectGrantUser(user)">
-                <span class="min-w-0 truncate text-slate-800 dark:text-slate-100">{{ user.email || user.username || `#${user.id}` }}</span><span class="shrink-0 text-xs text-slate-400">#{{ user.id }}</span>
-              </button>
-            </div>
-          </div>
-
-          <div v-if="grantTarget === 'active'" class="md:col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/20">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <label class="input-label">{{ t('lottery.admin.grantActiveWindow') }}</label>
-                <select v-model.number="activeDays" data-test="lottery-grant-active-days" class="input sm:max-w-xs">
-                  <option :value="7">{{ t('lottery.admin.grantActive7Days') }}</option>
-                  <option :value="30">{{ t('lottery.admin.grantActive30Days') }}</option>
-                </select>
+          <PInlineAlert v-if="grantResult" data-test="lottery-grant-result" tone="success">{{ t('lottery.admin.grantSuccess') }} · {{ grantResult.affected }} {{ t('lottery.admin.grantUsersAffected') }} · {{ grantResult.total_granted }} {{ t('lottery.admin.grantAttemptsIssued') }}</PInlineAlert>
+          <template #actions><PButton data-test="lottery-grant-submit" variant="primary" :loading="grantSaving" :disabled="grantTarget === 'active' && (grantPreviewLoading || !!grantPreviewError || grantPreviewCount === null || grantPreviewCount === 0)" @click="submitGrantAttempts"><template #leading><PIcon name="gift" size="small" /></template>{{ t('lottery.admin.grantSubmit') }}</PButton></template>
+        </PSettingsSection>
+        <section class="lottery-section" data-test="lottery-attempt-balances">
+          <div class="lottery-section-heading"><div><h2>{{ t('lottery.admin.attemptBalances') }}</h2><p>{{ t('lottery.admin.attemptBalancesHint') }}</p></div><span class="p-help">{{ t('lottery.admin.attemptBalanceCount', { count: attemptBalancePagination.total }) }}</span></div>
+          <div class="lottery-search-row"><PInput v-model="attemptBalanceSearch" data-test="lottery-attempt-balance-search" :aria-label="t('lottery.admin.attemptBalanceSearchPlaceholder')" :placeholder="t('lottery.admin.attemptBalanceSearchPlaceholder')" @keyup.enter="searchAttemptBalances" /><PButton data-test="lottery-attempt-balance-search-submit" :loading="attemptBalancesLoading" @click="searchAttemptBalances"><template #leading><PIcon name="search" size="small" /></template>{{ t('common.search') }}</PButton></div>
+          <PErrorState v-if="attemptBalancesError" :title="t('lottery.admin.attemptBalancesLoadFailed')" :message="attemptBalancesError" retryable :retry-label="t('common.retry')" @retry="loadAttemptBalances()" />
+          <div v-else-if="attemptBalancesLoading" class="lottery-loading"><PSpinner :label="t('lottery.admin.attemptBalancesLoading')" /></div>
+          <template v-else-if="attemptBalances.length">
+            <PTable class="lottery-desktop-table" :caption="t('lottery.admin.attemptBalances')"><thead><tr><th scope="col">{{ t('lottery.admin.attemptBalanceUser') }}</th><th scope="col">{{ t('lottery.admin.attemptBalanceStatus') }}</th><th scope="col">{{ t('lottery.admin.totalAttemptsRemaining') }}</th></tr></thead><tbody><tr v-for="balance in attemptBalances" :key="balance.user_id" :data-test="'lottery-attempt-balance-row-' + balance.user_id"><td><strong>{{ balance.user_email || balance.user_name || '#' + balance.user_id }}</strong><small v-if="balance.user_name && balance.user_email">{{ balance.user_name }}</small><small>ID {{ balance.user_id }}</small></td><td><PBadge :tone="balance.user_status === 'active' ? 'success' : 'neutral'">{{ formatUserStatus(balance.user_status) }}</PBadge></td><td class="lottery-numeric">{{ balance.total_remaining }}</td></tr></tbody></PTable>
+            <div class="lottery-mobile-records"><PRecordCard v-for="balance in attemptBalances" :key="balance.user_id"><template #identity><strong>{{ balance.user_email || balance.user_name || '#' + balance.user_id }}</strong><small>ID {{ balance.user_id }}</small></template><template #status><PBadge :tone="balance.user_status === 'active' ? 'success' : 'neutral'">{{ formatUserStatus(balance.user_status) }}</PBadge></template><template #summary><span>{{ t('lottery.admin.totalAttemptsRemaining') }}</span><strong>{{ balance.total_remaining }}</strong></template></PRecordCard></div>
+          </template>
+          <PEmptyState v-else :title="t('lottery.admin.attemptBalancesEmpty')" icon="users" compact />
+          <Pagination v-if="attemptBalancePagination.total > 0" passion :page="attemptBalancePagination.page" :total="attemptBalancePagination.total" :page-size="attemptBalancePagination.page_size" :loading="attemptBalancesLoading" @update:page="handleAttemptBalancePageChange" @update:pageSize="handleAttemptBalancePageSizeChange" />
+        </section>
+        <section class="lottery-section">
+          <div class="lottery-section-heading"><div><h2>{{ t('lottery.admin.prizes') }}</h2><p>{{ t('lottery.admin.prizesHint') }}</p></div><PButton :disabled="!activityId" @click="startNewPrize"><template #leading><PIcon name="plus" size="small" /></template>{{ t('lottery.admin.addPrize') }}</PButton></div>
+          <div v-if="prizes.length" class="lottery-admin-prizes">
+            <article v-for="prize in prizes" :key="prize.id" class="lottery-admin-prize">
+              <div class="lottery-prize-heading"><PIcon :name="prize.type === 'balance' ? 'creditCard' : 'gift'" /><div><h3>{{ prize.name }}</h3><p v-if="prize.description">{{ prize.description }}</p></div><PBadge :tone="prize.enabled ? 'success' : 'neutral'">{{ prize.enabled ? t('lottery.admin.enabled') : t('lottery.admin.disabledStatus') }}</PBadge></div>
+              <dl class="lottery-prize-metrics"><div><dt>{{ t('lottery.admin.prizeType') }}</dt><dd>{{ formatPrizeType(prize.type) }}</dd></div><div><dt>{{ prize.type === 'balance' ? t('lottery.admin.balanceAmount') : t('lottery.admin.inventory') }}</dt><dd>{{ prize.type === 'balance' ? formatAmount(prize.balance_amount) : t('lottery.admin.available', { count: prize.available_item_count }) }}</dd></div><div><dt>{{ t('lottery.admin.weight') }}</dt><dd>{{ prize.weight }}</dd></div><div><dt>{{ t('lottery.admin.sortOrder') }}</dt><dd>{{ prize.sort_order }}</dd></div></dl>
+              <div class="lottery-prize-actions"><PButton v-if="prize.type === 'product'" :aria-expanded="inventoryOpen === prize.id" @click="toggleInventory(prize.id)"><template #leading><PIcon name="gift" size="small" /></template>{{ t('lottery.admin.inventory') }}</PButton><PIconButton icon="edit" :label="t('lottery.admin.editPrize')" @click="editPrize(prize)" /><PIconButton icon="trash" :label="t('lottery.admin.deletePrize')" @click="removePrize(prize)" /></div>
+              <div v-if="inventoryOpen === prize.id" class="lottery-inventory">
+                <div v-if="inventoryLoading" class="lottery-loading"><PSpinner :label="t('common.loading')" /></div>
+                <PErrorState v-else-if="inventoryError" :title="t('lottery.admin.loadFailed')" :message="inventoryError" retryable :retry-label="t('common.retry')" @retry="loadInventory(prize.id)" />
+                <template v-else>
+                  <div class="lottery-section-heading"><h4>{{ t('lottery.admin.inventory') }}</h4><span class="p-help">{{ t('lottery.admin.available', { count: inventoryItems.filter(item => item.status === 'available').length }) }}</span></div>
+                  <ul v-if="inventoryItems.length" class="lottery-inventory-list"><li v-for="item in inventoryItems" :key="item.id"><label v-if="item.status === 'available'" class="p-check"><input v-model="selectedItemIds" type="checkbox" :value="item.id" :aria-label="t('lottery.admin.deleteAvailable') + ' #' + item.id" /><code>{{ item.content }}</code></label><code v-else class="lottery-claimed">{{ item.content }}</code><PBadge>{{ item.status }}</PBadge></li></ul>
+                  <PEmptyState v-else :title="t('lottery.admin.noInventory')" icon="gift" compact />
+                  <PButton v-if="selectedItemIds.length" variant="danger" @click="deleteSelectedItems(prize.id)">{{ t('lottery.admin.deleteAvailable') }} ({{ selectedItemIds.length }})</PButton>
+                  <PFormField v-slot="field" :label="t('lottery.admin.appendInventory')" :help="t('lottery.admin.inventoryHint')"><PTextarea :id="field.controlId" v-model="inventoryText" :aria-describedby="field.describedBy" :rows="4" :placeholder="t('lottery.admin.inventoryPlaceholder')" /></PFormField>
+                  <PButton variant="primary" :disabled="!inventoryText.trim()" :loading="inventorySaving" @click="appendInventory(prize.id)"><template #leading><PIcon name="upload" size="small" /></template>{{ t('lottery.admin.appendInventory') }}</PButton>
+                </template>
               </div>
-              <p v-if="grantPreviewLoading" data-test="lottery-grant-preview" class="text-sm text-emerald-700 dark:text-emerald-300">{{ t('lottery.admin.grantPreviewLoading') }}</p>
-              <p v-else-if="grantPreviewError" data-test="lottery-grant-preview" class="text-sm text-red-700 dark:text-red-300">{{ grantPreviewError }}</p>
-              <p v-else-if="grantPreviewCount !== null" data-test="lottery-grant-preview" class="text-sm font-medium text-emerald-700 dark:text-emerald-300">{{ t('lottery.admin.grantPreviewCount', { count: grantPreviewCount }) }}</p>
-            </div>
+            </article>
           </div>
-
-          <div><label class="input-label">{{ t('lottery.admin.grantAmount') }}</label><input v-model.number="grantAmount" data-test="lottery-grant-amount" class="input" type="number" min="1" step="1" /></div>
-          <div><label class="input-label">{{ t('lottery.admin.grantDescription') }}</label><input v-model="grantDescription" data-test="lottery-grant-description" class="input" :placeholder="t('lottery.admin.grantDescriptionPlaceholder')" /></div>
-        </div>
-
-        <div class="mt-4 flex items-center justify-between gap-3">
-          <p v-if="grantResult" data-test="lottery-grant-result" class="text-sm text-emerald-700 dark:text-emerald-300">{{ t('lottery.admin.grantSuccess') }}: {{ grantResult.affected }} {{ t('lottery.admin.grantUsersAffected') }}, {{ grantResult.total_granted }} {{ t('lottery.admin.grantAttemptsIssued') }}</p>
-          <span v-else></span>
-          <button type="button" data-test="lottery-grant-submit" class="btn btn-primary" :disabled="grantSaving || (grantTarget === 'active' && (grantPreviewLoading || !!grantPreviewError || grantPreviewCount === null || grantPreviewCount === 0))" @click="submitGrantAttempts"><Icon name="gift" size="sm" />{{ grantSaving ? t('common.saving') : t('lottery.admin.grantSubmit') }}</button>
-        </div>
+          <PEmptyState v-else :title="t('lottery.noPrizes')" icon="gift" compact />
+        </section>
+      </template>
+      <section id="lottery-draw-records" class="lottery-section" data-test="lottery-draw-records">
+        <div class="lottery-section-heading"><div><h2>{{ t('lottery.admin.drawRecords') }}</h2><p>{{ t('lottery.admin.drawRecordsHint') }}</p></div><div class="lottery-row-actions"><span class="p-help">{{ t('lottery.admin.drawRecordCount', { count: recordsPagination.total }) }}</span><PIconButton icon="refresh" :label="t('common.refresh')" :loading="recordsLoading" @click="loadDraws(1)" /></div></div>
+        <PSegmentedControl class="lottery-record-mode" :model-value="recordMode" :options="recordModeOptions" :label="t('lottery.admin.drawResultFilter')" @update:model-value="setRecordMode" />
+        <div class="lottery-record-filters"><PInput v-model="recordFilters.user_id" data-test="lottery-draw-user-filter" inputmode="numeric" :aria-label="t('lottery.admin.drawUserFilterPlaceholder')" :placeholder="t('lottery.admin.drawUserFilterPlaceholder')" @keyup.enter="applyRecordFilters" /><PSelect v-model="recordFilters.prize_type" data-test="lottery-draw-prize-filter" :options="recordPrizeOptions" :label="t('lottery.admin.prizeType')" /><PSelect v-model="recordFilters.attempt_source" data-test="lottery-draw-source-filter" :options="recordSourceOptions" :label="t('lottery.admin.drawSource')" /><div class="lottery-row-actions"><PButton data-test="lottery-draw-apply-filters" variant="primary" @click="applyRecordFilters"><template #leading><PIcon name="search" size="small" /></template>{{ t('common.search') }}</PButton><PButton v-if="hasRecordFilters" data-test="lottery-draw-reset-filters" @click="resetRecordFilters">{{ t('common.reset') }}</PButton></div></div>
+        <PErrorState v-if="recordsError" :title="t('lottery.admin.recordsLoadFailed')" :message="recordsError" retryable :retry-label="t('common.retry')" @retry="loadDraws()" />
+        <div v-else-if="recordsLoading" class="lottery-loading"><PSpinner :label="t('lottery.admin.recordsLoading')" /></div>
+        <template v-else-if="records.length">
+          <PTable class="lottery-desktop-table" :caption="t('lottery.admin.drawRecords')"><thead><tr><th scope="col">{{ t('lottery.admin.drawUser') }}</th><th scope="col">{{ t('lottery.admin.drawPrize') }}</th><th scope="col">{{ t('lottery.admin.drawReward') }}</th><th scope="col">{{ t('lottery.admin.drawSource') }}</th><th scope="col">{{ t('lottery.admin.drawTime') }}</th></tr></thead><tbody><tr v-for="record in records" :key="record.id" :data-test="'lottery-draw-record-' + record.id"><td><strong>{{ formatDrawUser(record) }}</strong><small>ID {{ record.user_id }}</small></td><td><strong :data-test="'lottery-draw-prize-' + record.id">{{ record.prize_name }}</strong><small>{{ formatPrizeType(record.prize_type) }}</small></td><td><code v-if="record.prize_type === 'product'">{{ record.product_content || '—' }}</code><span v-else>{{ formatDrawReward(record) }}</span></td><td>{{ formatAttemptSource(record.attempt_source) }}</td><td>{{ formatDateTime(record.created_at) }}</td></tr></tbody></PTable>
+          <div class="lottery-mobile-records"><PRecordCard v-for="record in records" :key="record.id" :data-test="'lottery-draw-mobile-record-' + record.id"><template #identity><strong>{{ formatDrawUser(record) }}</strong><small>ID {{ record.user_id }}</small></template><template #status><PBadge>{{ formatPrizeType(record.prize_type) }}</PBadge></template><template #summary><strong>{{ record.prize_name }}</strong><code>{{ formatDrawReward(record) }}</code></template><template #details><div class="lottery-record-meta"><span>{{ formatAttemptSource(record.attempt_source) }}</span><time :datetime="record.created_at">{{ formatDateTime(record.created_at) }}</time></div></template></PRecordCard></div>
+        </template>
+        <PEmptyState v-else :data-test="hasRecordFilters ? 'lottery-draw-filtered-empty' : 'lottery-draw-empty'" :title="hasRecordFilters ? t('lottery.admin.recordsFilteredEmpty') : t('lottery.admin.recordsEmpty')" icon="clock" compact />
+        <Pagination v-if="recordsPagination.total > 0" passion :page="recordsPagination.page" :total="recordsPagination.total" :page-size="recordsPagination.page_size" :loading="recordsLoading" @update:page="handleRecordsPageChange" @update:pageSize="handleRecordsPageSizeChange" />
       </section>
-
-      <section class="admin-surface p-5 sm:p-6" data-test="lottery-attempt-balances">
-        <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div class="flex items-start gap-3">
-            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600 dark:bg-cyan-900/25 dark:text-cyan-300"><Icon name="users" size="sm" /></div>
-            <div><h2 class="text-base font-semibold text-slate-950 dark:text-white">{{ t('lottery.admin.attemptBalances') }}</h2><p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ t('lottery.admin.attemptBalancesHint') }}</p></div>
-          </div>
-          <span class="text-xs text-slate-500 dark:text-slate-400">{{ t('lottery.admin.attemptBalanceCount', { count: attemptBalancePagination.total }) }}</span>
+      <PDialog :open="!!editing" :title="editing?.id ? t('lottery.admin.editPrize') : t('lottery.admin.newPrize')" :close-label="t('lottery.close')" :dismissible="!savingPrize" @update:open="!$event && (editing = null)">
+        <div v-if="editing" class="lottery-form-grid">
+          <PFormField v-slot="field" class="lottery-wide" :label="t('lottery.admin.prizeName')" required><PInput :id="field.controlId" v-model="editing.name" data-test="lottery-prize-name" maxlength="120" /></PFormField>
+          <PFormField v-slot="field" class="lottery-wide" :label="t('lottery.admin.prizeType')"><PSelect :id="field.controlId" :model-value="editing.type" data-test="lottery-prize-type" :label="t('lottery.admin.prizeType')" :options="prizeTypeOptions" @update:model-value="$event && editing && (editing.type = $event)" /></PFormField>
+          <PFormField v-slot="field" class="lottery-wide" :label="t('lottery.admin.prizeDescription')"><PInput :id="field.controlId" v-model="editing.description" /></PFormField>
+          <PFormField v-if="editing.type === 'balance'" v-slot="field" :label="t('lottery.admin.balanceAmount')" required><div class="p-input"><input :id="field.controlId" v-model.number="editing.balance_amount" data-test="lottery-prize-balance-amount" type="number" min="0.01" step="0.01" /></div></PFormField>
+          <PFormField v-slot="field" :label="t('lottery.admin.weight')"><div class="p-input"><input :id="field.controlId" v-model.number="editing.weight" data-test="lottery-prize-weight" type="number" min="1" step="1" /></div></PFormField>
+          <PFormField v-slot="field" :label="t('lottery.admin.sortOrder')"><div class="p-input"><input :id="field.controlId" v-model.number="editing.sort_order" data-test="lottery-prize-sort-order" type="number" step="1" /></div></PFormField>
+          <PCheckbox v-model="editing.enabled" :label="t('lottery.admin.enabled')" />
         </div>
-
-        <div class="mb-4 flex flex-col gap-2 sm:flex-row">
-          <input v-model="attemptBalanceSearch" data-test="lottery-attempt-balance-search" class="input flex-1" :placeholder="t('lottery.admin.attemptBalanceSearchPlaceholder')" @keyup.enter="searchAttemptBalances" />
-          <button type="button" data-test="lottery-attempt-balance-search-submit" class="btn btn-secondary" :disabled="attemptBalancesLoading" @click="searchAttemptBalances">{{ attemptBalancesLoading ? t('common.loading') : t('common.search') }}</button>
-        </div>
-
-        <div v-if="attemptBalancesError" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300">{{ attemptBalancesError }}</div>
-        <div v-if="attemptBalancesLoading" class="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{{ t('lottery.admin.attemptBalancesLoading') }}</div>
-        <div v-else-if="attemptBalances.length" class="overflow-x-auto rounded-xl border border-slate-200 dark:border-dark-700">
-          <table class="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-dark-700">
-            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-dark-900/60 dark:text-slate-400">
-              <tr>
-                <th class="px-4 py-3 font-semibold">{{ t('lottery.admin.attemptBalanceUser') }}</th>
-                <th class="px-4 py-3 font-semibold">{{ t('lottery.admin.attemptBalanceStatus') }}</th>
-                <th class="px-4 py-3 font-semibold">{{ t('lottery.admin.totalAttemptsRemaining') }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-200 bg-white dark:divide-dark-700 dark:bg-dark-950/20">
-              <tr v-for="balance in attemptBalances" :key="balance.user_id" :data-test="`lottery-attempt-balance-row-${balance.user_id}`">
-                <td class="whitespace-nowrap px-4 py-3">
-                  <div class="font-medium text-slate-900 dark:text-white">{{ balance.user_email || balance.user_name || `#${balance.user_id}` }}</div>
-                  <div v-if="balance.user_name && balance.user_email" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ balance.user_name }}</div>
-                  <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">ID {{ balance.user_id }}</div>
-                </td>
-                <td class="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">{{ formatUserStatus(balance.user_status) }}</td>
-                <td class="whitespace-nowrap px-4 py-3 font-semibold text-cyan-700 dark:text-cyan-300">{{ balance.total_remaining }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p v-else class="rounded-xl border border-dashed border-slate-300 px-5 py-10 text-center text-sm text-slate-500 dark:border-dark-600 dark:text-slate-400">{{ t('lottery.admin.attemptBalancesEmpty') }}</p>
-
-        <Pagination
-          v-if="attemptBalancePagination.total > 0"
-          :page="attemptBalancePagination.page"
-          :total="attemptBalancePagination.total"
-          :page-size="attemptBalancePagination.page_size"
-          @update:page="handleAttemptBalancePageChange"
-          @update:pageSize="handleAttemptBalancePageSizeChange"
-        />
-      </section>
-
-      <section class="admin-surface p-5 sm:p-6">
-        <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div class="flex items-start gap-3">
-            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-900/25 dark:text-amber-300"><Icon name="trophy" size="sm" /></div>
-            <div><h2 class="text-base font-semibold text-slate-950 dark:text-white">{{ t('lottery.admin.prizes') }}</h2><p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ t('lottery.admin.prizesHint') }}</p></div>
-          </div>
-          <button type="button" class="btn btn-secondary inline-flex items-center gap-2 self-start" @click="startNewPrize"><Icon name="plus" size="sm" />{{ t('lottery.admin.addPrize') }}</button>
-        </div>
-
-        <div v-if="editing" class="mb-6 rounded-xl border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-900/60 dark:bg-blue-950/20">
-          <div class="mb-4 flex items-center justify-between gap-3"><h3 class="text-sm font-semibold text-slate-950 dark:text-white">{{ editing.id ? t('lottery.admin.editPrize') : t('lottery.admin.newPrize') }}</h3><button type="button" class="icon-button" :title="t('lottery.close')" @click="editing = null"><Icon name="x" size="sm" /></button></div>
-          <div class="grid gap-4 md:grid-cols-2">
-            <div><label class="input-label">{{ t('lottery.admin.prizeName') }}</label><input v-model="editing.name" data-test="lottery-prize-name" class="input" /></div>
-            <div><label class="input-label">{{ t('lottery.admin.prizeType') }}</label><select v-model="editing.type" data-test="lottery-prize-type" class="input"><option value="balance">{{ t('lottery.admin.balanceType') }}</option><option value="product">{{ t('lottery.admin.productType') }}</option></select></div>
-            <div class="md:col-span-2"><label class="input-label">{{ t('lottery.admin.prizeDescription') }}</label><input v-model="editing.description" class="input" /></div>
-            <div v-if="editing.type === 'balance'"><label class="input-label">{{ t('lottery.admin.balanceAmount') }}</label><input v-model.number="editing.balance_amount" data-test="lottery-prize-balance-amount" class="input" type="number" min="0.01" step="0.01" /></div>
-            <div><label class="input-label">{{ t('lottery.admin.weight') }}</label><input v-model.number="editing.weight" data-test="lottery-prize-weight" class="input" type="number" min="1" step="1" /></div>
-            <div><label class="input-label">{{ t('lottery.admin.sortOrder') }}</label><input v-model.number="editing.sort_order" data-test="lottery-prize-sort-order" class="input" type="number" step="1" /></div>
-            <label class="flex cursor-pointer items-center gap-3 self-end pb-2 text-sm font-medium text-slate-700 dark:text-slate-200"><input v-model="editing.enabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />{{ t('lottery.admin.enabled') }}</label>
-          </div>
-          <div class="mt-4 flex justify-end gap-2"><button type="button" class="btn btn-secondary" @click="editing = null">{{ t('lottery.close') }}</button><button type="button" data-test="lottery-save-prize" class="btn btn-primary" :disabled="savingPrize" @click="savePrize"><Icon name="check" size="sm" />{{ savingPrize ? t('common.saving') : t('lottery.admin.savePrize') }}</button></div>
-        </div>
-
-        <div v-if="prizes.length" class="space-y-4">
-          <article v-for="prize in prizes" :key="prize.id" class="rounded-xl border border-slate-200 dark:border-dark-700">
-            <div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="break-words text-sm font-semibold text-slate-950 dark:text-white">{{ prize.name }}</h3><span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-dark-700 dark:text-slate-300">{{ prize.type === 'balance' ? t('lottery.admin.balanceType') : t('lottery.admin.productType') }}</span><span v-if="!prize.enabled" class="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-dark-700 dark:text-slate-300">{{ t('lottery.admin.disabledStatus') }}</span></div><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ prize.type === 'balance' ? `${t('lottery.admin.balanceAmount')}: ${formatAmount(prize.balance_amount)}` : `${t('lottery.admin.available', { count: prize.available_item_count })}` }} · {{ t('lottery.admin.weight') }} {{ prize.weight }}</p></div>
-              <div class="flex flex-wrap items-center gap-2"><button v-if="prize.type === 'product'" type="button" class="btn btn-secondary btn-sm" @click="toggleInventory(prize.id)"><Icon name="database" size="sm" />{{ t('lottery.admin.inventory') }}</button><button type="button" class="btn btn-secondary btn-sm" @click="editPrize(prize)"><Icon name="edit" size="sm" />{{ t('lottery.admin.editPrize') }}</button><button type="button" class="btn btn-secondary btn-sm text-red-600 hover:text-red-700" @click="removePrize(prize)"><Icon name="trash" size="sm" /></button></div>
-            </div>
-            <div v-if="prize.type === 'product' && inventoryOpen === prize.id" class="border-t border-slate-200 bg-slate-50/70 p-4 dark:border-dark-700 dark:bg-dark-950/40">
-              <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
-                <div><div class="mb-2 flex items-center justify-between gap-2"><p class="text-xs font-semibold text-slate-700 dark:text-slate-200">{{ t('lottery.admin.inventory') }}</p><span class="text-xs text-slate-500 dark:text-slate-400">{{ t('lottery.admin.available', { count: inventoryItems.length ? inventoryItems.filter(item => item.status === 'available').length : prize.available_item_count }) }}</span></div><div v-if="inventoryItems.length" class="max-h-56 space-y-2 overflow-y-auto"> <label v-for="item in inventoryItems" :key="item.id" class="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-2 text-xs dark:border-dark-700 dark:bg-dark-900"><input v-if="item.status === 'available'" v-model="selectedItemIds" :value="item.id" type="checkbox" class="mt-0.5 rounded border-slate-300 text-blue-600" /><code class="min-w-0 flex-1 break-all" :class="item.status === 'claimed' ? 'text-slate-400 line-through' : 'text-slate-700 dark:text-slate-200'">{{ item.content }}</code><span class="shrink-0 text-[10px] text-slate-400">{{ item.status }}</span></label></div><p v-else class="py-5 text-center text-xs text-slate-500 dark:text-slate-400">{{ t('lottery.admin.noInventory') }}</p><button v-if="selectedItemIds.length" type="button" class="btn btn-secondary btn-sm mt-3 text-red-600" @click="deleteSelectedItems(prize.id)">{{ t('lottery.admin.deleteAvailable') }} ({{ selectedItemIds.length }})</button></div>
-                <div><label class="input-label">{{ t('lottery.admin.appendInventory') }}</label><p class="mb-2 text-xs text-slate-500 dark:text-slate-400">{{ t('lottery.admin.inventoryHint') }}</p><textarea v-model="inventoryText" class="input min-h-32 resize-y font-mono text-xs" :placeholder="t('lottery.admin.inventoryPlaceholder')"></textarea><button type="button" class="btn btn-primary mt-3 w-full justify-center" :disabled="!inventoryText.trim() || inventorySaving" @click="appendInventory(prize.id)"><Icon name="upload" size="sm" />{{ inventorySaving ? t('common.saving') : t('lottery.admin.appendInventory') }}</button></div>
-              </div>
-            </div>
-          </article>
-        </div>
-        <p v-else class="rounded-xl border border-dashed border-slate-300 px-5 py-10 text-center text-sm text-slate-500 dark:border-dark-600 dark:text-slate-400">{{ t('lottery.noPrizes') }}</p>
-      </section>
-
-      <section id="lottery-draw-records" class="admin-surface scroll-mt-20 p-5 sm:p-6" data-test="lottery-draw-records">
-        <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div class="flex items-start gap-3">
-            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-900/25 dark:text-violet-300"><Icon name="clock" size="sm" /></div>
-            <div><h2 class="text-base font-semibold text-slate-950 dark:text-white">{{ t('lottery.admin.drawRecords') }}</h2><p class="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{{ t('lottery.admin.drawRecordsHint') }}</p></div>
-          </div>
-          <div class="flex items-center gap-3">
-            <span class="text-xs text-slate-500 dark:text-slate-400">{{ t('lottery.admin.drawRecordCount', { count: recordsPagination.total }) }}</span>
-            <button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-2" :disabled="recordsLoading" @click="loadDraws(1)"><Icon name="refresh" size="sm" :class="recordsLoading ? 'animate-spin' : ''" />{{ t('common.refresh') }}</button>
-          </div>
-        </div>
-
-        <div class="mb-4 border-b border-slate-200 pb-4 dark:border-dark-700">
-          <div class="mb-3 inline-flex rounded-lg bg-slate-100 p-1 dark:bg-dark-800" role="group" :aria-label="t('lottery.admin.drawResultFilter')">
-            <button type="button" data-test="lottery-draw-all" class="h-8 rounded-md px-3 text-xs font-medium transition" :class="recordMode === 'all' ? 'bg-white text-slate-950 shadow-sm dark:bg-dark-700 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'" @click="setRecordMode('all')">{{ t('lottery.admin.allDraws') }}</button>
-            <button type="button" data-test="lottery-draw-winners-only" class="h-8 rounded-md px-3 text-xs font-medium transition" :class="recordMode === 'winners' ? 'bg-white text-slate-950 shadow-sm dark:bg-dark-700 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'" @click="setRecordMode('winners')">{{ t('lottery.admin.winnersOnly') }}</button>
-          </div>
-          <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(150px,1fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto]">
-            <input v-model="recordFilters.user_id" data-test="lottery-draw-user-filter" class="input" inputmode="numeric" :placeholder="t('lottery.admin.drawUserFilterPlaceholder')" @keyup.enter="applyRecordFilters" />
-            <select v-model="recordFilters.prize_type" data-test="lottery-draw-prize-filter" class="input">
-              <option value="">{{ t('lottery.admin.allPrizeTypes') }}</option>
-              <option value="balance">{{ t('lottery.admin.balanceType') }}</option>
-              <option value="product">{{ t('lottery.admin.productType') }}</option>
-              <option value="none">{{ t('lottery.admin.noPrizeType') }}</option>
-            </select>
-            <select v-model="recordFilters.attempt_source" data-test="lottery-draw-source-filter" class="input">
-              <option value="">{{ t('lottery.admin.allAttemptSources') }}</option>
-              <option value="wallet">{{ t('lottery.admin.walletSource') }}</option>
-              <option value="activity">{{ t('lottery.admin.activitySource') }}</option>
-            </select>
-            <div class="flex gap-2">
-              <button type="button" data-test="lottery-draw-apply-filters" class="btn btn-primary flex-1 justify-center lg:flex-none" @click="applyRecordFilters"><Icon name="search" size="sm" />{{ t('common.search') }}</button>
-              <button v-if="hasRecordFilters" type="button" data-test="lottery-draw-reset-filters" class="btn btn-secondary flex-1 justify-center lg:flex-none" @click="resetRecordFilters">{{ t('common.reset') }}</button>
-            </div>
-          </div>
-        </div>
-
-        <div v-if="recordsError" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300">{{ recordsError }}</div>
-        <div v-if="recordsLoading" class="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{{ t('lottery.admin.recordsLoading') }}</div>
-        <div v-else-if="records.length" class="hidden overflow-x-auto rounded-lg border border-slate-200 dark:border-dark-700 md:block">
-          <table class="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-dark-700">
-            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-dark-900/60 dark:text-slate-400">
-              <tr>
-                <th class="px-4 py-3 font-semibold">{{ t('lottery.admin.drawUser') }}</th>
-                <th class="px-4 py-3 font-semibold">{{ t('lottery.admin.drawPrize') }}</th>
-                <th class="px-4 py-3 font-semibold">{{ t('lottery.admin.drawReward') }}</th>
-                <th class="px-4 py-3 font-semibold">{{ t('lottery.admin.drawSource') }}</th>
-                <th class="px-4 py-3 font-semibold">{{ t('lottery.admin.drawTime') }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-200 bg-white dark:divide-dark-700 dark:bg-dark-950/20">
-              <tr v-for="record in records" :key="record.id" :data-test="`lottery-draw-record-${record.id}`" class="align-top">
-                <td class="whitespace-nowrap px-4 py-3">
-                  <div class="font-medium text-slate-900 dark:text-white">{{ record.user_deleted ? t('lottery.admin.deletedUser') : (record.user_email || record.user_name || `#${record.user_id}`) }}</div>
-                  <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">ID {{ record.user_id }}</div>
-                </td>
-                <td class="whitespace-nowrap px-4 py-3">
-                  <div :data-test="`lottery-draw-prize-${record.id}`" class="font-medium text-slate-900 dark:text-white">{{ record.prize_name }}</div>
-                  <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ formatPrizeType(record.prize_type) }}</div>
-                </td>
-                <td class="max-w-sm px-4 py-3 text-slate-700 dark:text-slate-200">
-                  <span v-if="record.prize_type === 'balance'">{{ formatAmount(record.balance_amount) }}</span>
-                  <code v-else-if="record.prize_type === 'product'" class="break-all text-xs">{{ record.product_content || '—' }}</code>
-                  <span v-else>—</span>
-                </td>
-                <td class="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">{{ formatAttemptSource(record.attempt_source) }}</td>
-                <td class="whitespace-nowrap px-4 py-3 text-slate-500 dark:text-slate-400">{{ formatDateTime(record.created_at) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div v-if="!recordsLoading && records.length" class="space-y-3 md:hidden">
-          <article v-for="record in records" :key="`mobile-${record.id}`" :data-test="`lottery-draw-mobile-record-${record.id}`" class="rounded-lg border border-slate-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900/40">
-            <div class="flex min-w-0 items-start justify-between gap-3">
-              <div class="min-w-0">
-                <p class="truncate text-sm font-semibold text-slate-950 dark:text-white">{{ record.user_deleted ? t('lottery.admin.deletedUser') : (record.user_email || record.user_name || `#${record.user_id}`) }}</p>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">ID {{ record.user_id }}</p>
-              </div>
-              <span class="shrink-0 rounded-md px-2 py-1 text-xs font-medium" :class="record.prize_type === 'balance' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-300' : record.prize_type === 'product' ? 'bg-violet-50 text-violet-700 dark:bg-violet-900/25 dark:text-violet-300' : 'bg-slate-100 text-slate-600 dark:bg-dark-700 dark:text-slate-300'">{{ formatPrizeType(record.prize_type) }}</span>
-            </div>
-            <div class="mt-4 grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
-              <span class="text-slate-500 dark:text-slate-400">{{ t('lottery.admin.drawPrize') }}</span><span class="min-w-0 break-words font-medium text-slate-900 dark:text-white">{{ record.prize_name || '—' }}</span>
-              <span class="text-slate-500 dark:text-slate-400">{{ t('lottery.admin.drawReward') }}</span><span class="min-w-0 break-all text-slate-700 dark:text-slate-200">{{ formatDrawReward(record) }}</span>
-              <span class="text-slate-500 dark:text-slate-400">{{ t('lottery.admin.drawSource') }}</span><span class="text-slate-700 dark:text-slate-200">{{ formatAttemptSource(record.attempt_source) }}</span>
-              <span class="text-slate-500 dark:text-slate-400">{{ t('lottery.admin.drawTime') }}</span><span class="text-slate-700 dark:text-slate-200">{{ formatDateTime(record.created_at) }}</span>
-            </div>
-          </article>
-        </div>
-        <p v-else-if="!recordsLoading" :data-test="hasRecordFilters ? 'lottery-draw-filtered-empty' : 'lottery-draw-empty'" class="rounded-lg border border-dashed border-slate-300 px-5 py-10 text-center text-sm text-slate-500 dark:border-dark-600 dark:text-slate-400">{{ hasRecordFilters ? t('lottery.admin.recordsFilteredEmpty') : t('lottery.admin.recordsEmpty') }}</p>
-
-        <Pagination
-          v-if="recordsPagination.total > 0"
-          :page="recordsPagination.page"
-          :total="recordsPagination.total"
-          :page-size="recordsPagination.page_size"
-          @update:page="handleRecordsPageChange"
-          @update:pageSize="handleRecordsPageSizeChange"
-        />
-      </section>
+        <template #footer><PButton :disabled="savingPrize" @click="editing = null">{{ t('lottery.close') }}</PButton><PButton data-test="lottery-save-prize" variant="primary" :loading="savingPrize" @click="savePrize"><template #leading><PIcon name="check" size="small" /></template>{{ t('lottery.admin.savePrize') }}</PButton></template>
+      </PDialog>
     </div>
   </AppLayout>
 </template>
@@ -294,7 +109,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PBadge, PButton, PCheckbox, PDialog, PEmptyState, PErrorState, PFormField, PIcon, PIconButton, PInlineAlert, PInput, PPageHeader, PRecordCard, PSegmentedControl, PSelect, PSettingsSection, PSpinner, PTable, PTextarea } from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import Pagination from '@/components/common/Pagination.vue'
 import { adminAPI } from '@/api/admin'
 import { lotteryAdminAPI, type LotteryAdminAttemptBalance, type LotteryAdminDraw, type LotteryPrizeItem } from '@/api/admin/lottery'
@@ -303,6 +119,7 @@ import type { AdminUser } from '@/types'
 import { useAppStore } from '@/stores/app'
 
 const { t } = useI18n()
+const appearance = usePassionAppearance()
 const appStore = useAppStore()
 const loading = ref(true)
 const loadError = ref('')
@@ -313,6 +130,9 @@ const activityId = ref(0)
 const prizes = ref<LotteryPrize[]>([])
 const editing = ref<PrizeDraft | null>(null)
 const inventoryOpen = ref(0)
+const inventoryLoading = ref(false)
+const inventoryError = ref('')
+let inventoryRequestID = 0
 const inventoryText = ref('')
 const inventoryItems = ref<LotteryPrizeItem[]>([])
 const selectedItemIds = ref<number[]>([])
@@ -356,10 +176,23 @@ const formatAmount = (value?: number | null) => `$${Number(value || 0).toFixed(2
 const formatDateTime = (value?: string | null) => value ? new Date(value).toLocaleString() : '—'
 const formatPrizeType = (type: LotteryAdminDraw['prize_type']) => type === 'balance' ? t('lottery.admin.balanceType') : type === 'product' ? t('lottery.admin.productType') : t('lottery.admin.noPrizeType')
 const formatAttemptSource = (source?: LotteryAdminDraw['attempt_source']) => source === 'wallet' ? t('lottery.admin.walletSource') : source === 'activity' ? t('lottery.admin.activitySource') : '—'
+const formatDrawUser = (record: LotteryAdminDraw) => record.user_deleted ? t('lottery.admin.deletedUser') : (record.user_email || record.user_name || '#' + record.user_id)
 const formatDrawReward = (record: LotteryAdminDraw) => record.prize_type === 'balance' ? formatAmount(record.balance_amount) : record.prize_type === 'product' ? (record.product_content || '—') : '—'
 const formatUserStatus = (status: string) => status === 'active' ? t('lottery.admin.active') : status === 'disabled' ? t('lottery.admin.disabledStatus') : status
 const toDateTimeLocal = (value?: string | null) => value ? new Date(value).toISOString().slice(0, 16) : ''
 const toISOStringOrNull = (value: string) => value ? new Date(value).toISOString() : null
+
+const activityStatusOptions = computed(() => ['draft', 'active', 'disabled', 'ended'].map(value => ({ value, label: t('lottery.admin.' + (value === 'disabled' ? 'disabledStatus' : value)) })))
+const grantTargetOptions = computed(() => [
+  { value: 'selected', label: t('lottery.admin.grantSelectedUsers') },
+  { value: 'all', label: t('lottery.admin.grantAllUsers') },
+  { value: 'active', label: t('lottery.admin.grantActiveUsers') },
+] as const)
+const activeDayOptions = computed(() => [{ value: 7, label: t('lottery.admin.grantActive7Days') }, { value: 30, label: t('lottery.admin.grantActive30Days') }] as const)
+const prizeTypeOptions = computed(() => [{ value: 'balance', label: t('lottery.admin.balanceType') }, { value: 'product', label: t('lottery.admin.productType') }] as const)
+const recordModeOptions = computed(() => [{ value: 'all', label: t('lottery.admin.allDraws') }, { value: 'winners', label: t('lottery.admin.winnersOnly') }] as const)
+const recordPrizeOptions = computed(() => [{ value: '', label: t('lottery.admin.allPrizeTypes') }, ...prizeTypeOptions.value, { value: 'none', label: t('lottery.admin.noPrizeType') }])
+const recordSourceOptions = computed(() => [{ value: '', label: t('lottery.admin.allAttemptSources') }, { value: 'wallet', label: t('lottery.admin.walletSource') }, { value: 'activity', label: t('lottery.admin.activitySource') }])
 
 function applyActivity(activity?: LotteryActivity | null) {
   activityId.value = activity?.id || 0
@@ -621,10 +454,27 @@ async function removePrize(prize: LotteryPrize) {
   try { await lotteryAdminAPI.deletePrize(prize.id); prizes.value = prizes.value.filter(item => item.id !== prize.id); if (inventoryOpen.value === prize.id) inventoryOpen.value = 0; appStore.showSuccess(t('lottery.admin.prizeDeleted')) } catch (error: any) { appStore.showError(error?.message || t('lottery.admin.saveFailed')) }
 }
 
+async function loadInventory(prizeId: number) {
+  const requestID = ++inventoryRequestID
+  inventoryLoading.value = true
+  inventoryError.value = ''
+  inventoryItems.value = []
+  selectedItemIds.value = []
+  try {
+    const items = await lotteryAdminAPI.listPrizeItems(prizeId)
+    if (requestID === inventoryRequestID && inventoryOpen.value === prizeId) inventoryItems.value = items
+  } catch (error: any) {
+    if (requestID === inventoryRequestID) inventoryError.value = error?.message || t('lottery.admin.loadFailed')
+  } finally {
+    if (requestID === inventoryRequestID) inventoryLoading.value = false
+  }
+}
+
 async function toggleInventory(prizeId: number) {
-  if (inventoryOpen.value === prizeId) { inventoryOpen.value = 0; return }
-  inventoryOpen.value = prizeId; inventoryText.value = ''; selectedItemIds.value = []
-  try { inventoryItems.value = await lotteryAdminAPI.listPrizeItems(prizeId) } catch (error: any) { appStore.showError(error?.message || t('lottery.admin.loadFailed')) }
+  if (inventoryOpen.value === prizeId) { inventoryOpen.value = 0; ++inventoryRequestID; return }
+  inventoryOpen.value = prizeId
+  inventoryText.value = ''
+  await loadInventory(prizeId)
 }
 
 async function appendInventory(prizeId: number) {
@@ -647,5 +497,70 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.admin-lottery-page { padding-bottom: 2rem; }
+.admin-lottery-page { display: grid; gap: 24px; width: 100%; max-width: 1280px; margin-inline: auto; padding-bottom: 32px; color: var(--p-color-text); }
+.lottery-section { display: grid; gap: 20px; min-width: 0; padding-block: 24px; border-top: 1px solid var(--p-color-border-subtle); scroll-margin-top: 80px; }
+.lottery-section-heading { display: flex; align-items: flex-start; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+.lottery-section-heading h2 { font: var(--p-type-section); }
+.lottery-section-heading p { margin-top: 4px; font: var(--p-type-label); color: var(--p-color-text-secondary); }
+.lottery-section-heading > .p-help { white-space: nowrap; }
+.lottery-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lottery-wide { grid-column: 1 / -1; }
+.lottery-search-row { display: flex; align-items: stretch; gap: 8px; }
+.lottery-search-row > .p-input { flex: 1; min-width: 0; }
+.lottery-search-row > .p-button { flex-shrink: 0; }
+.lottery-search-results { list-style: none; padding: 0; max-height: 240px; overflow-y: auto; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); }
+.lottery-search-results .p-button { width: 100%; justify-content: flex-start; }
+.lottery-search-results :deep(.p-button-content) { justify-content: space-between; width: 100%; }
+.lottery-search-results span { min-width: 0; overflow-wrap: anywhere; text-align: start; }
+.lottery-search-results small { flex-shrink: 0; }
+.lottery-grant-users, .lottery-active-preview { display: grid; gap: 12px; min-width: 0; }
+.lottery-selected-users { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
+.lottery-selected-users li { display: flex; align-items: center; gap: 4px; max-width: 100%; padding-inline-start: 12px; background: var(--p-color-surface-muted); border-radius: var(--p-radius-control); font: var(--p-type-label); }
+.lottery-selected-users span { min-width: 0; overflow-wrap: anywhere; }
+.lottery-selected-users .p-icon-button { flex-shrink: 0; }
+.lottery-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.lottery-loading { display: grid; min-height: 160px; place-items: center; }
+.lottery-admin-prizes { display: grid; gap: 12px; }
+.lottery-admin-prize { display: grid; gap: 16px; padding: 20px; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
+.lottery-prize-heading { display: flex; align-items: flex-start; gap: 12px; }
+.lottery-prize-heading > .p-icon { flex-shrink: 0; margin-top: 2px; color: var(--p-color-brand); }
+.lottery-prize-heading > div { flex: 1; min-width: 0; }
+.lottery-prize-heading h3 { font: var(--p-type-section); overflow-wrap: anywhere; }
+.lottery-prize-heading p { margin-top: 4px; font: var(--p-type-label); color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.lottery-prize-metrics { display: grid; grid-template-columns: 1fr 2fr 1fr 1fr; gap: 16px; }
+.lottery-prize-metrics dt { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.lottery-prize-metrics dd { margin-top: 4px; font: var(--p-type-label); font-variant-numeric: tabular-nums; }
+.lottery-prize-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.lottery-inventory { display: grid; gap: 16px; min-width: 0; padding-top: 20px; border-top: 1px solid var(--p-color-border-subtle); }
+.lottery-inventory-list { list-style: none; padding: 0; max-height: 240px; overflow: auto; }
+.lottery-inventory-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--p-color-border-subtle); padding-block: 8px; }
+.lottery-inventory-list .p-check { min-width: 0; align-items: flex-start; }
+.lottery-inventory-list code { overflow-wrap: anywhere; font: var(--p-type-code); }
+.lottery-claimed { text-decoration: line-through; color: var(--p-color-text-secondary); }
+.lottery-record-filters { display: grid; grid-template-columns: minmax(100px, 1fr) repeat(2, minmax(140px, 1fr)) auto; gap: 8px; }
+.lottery-mobile-records { display: none; }
+.lottery-desktop-table :deep(table) { table-layout: fixed; width: 100%; }
+.lottery-desktop-table :deep(th), .lottery-desktop-table :deep(td) { padding-block: 12px; vertical-align: top; overflow-wrap: anywhere; }
+.lottery-desktop-table strong, .lottery-mobile-records strong { font: var(--p-type-label); font-weight: 600; }
+.lottery-desktop-table small, .lottery-mobile-records small { display: block; margin-top: 4px; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.lottery-desktop-table code, .lottery-mobile-records code { font: var(--p-type-code); overflow-wrap: anywhere; }
+.lottery-numeric { font-variant-numeric: tabular-nums; }
+.lottery-record-meta { display: grid; gap: 4px; font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+@media (max-width: 1100px) { .lottery-record-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .lottery-desktop-table { display: none; }
+  .lottery-mobile-records { display: grid; gap: 12px; }
+  .lottery-mobile-records :deep(.p-record-summary) { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .lottery-mobile-records strong { overflow-wrap: anywhere; }
+  .lottery-mobile-records code { max-width: 60%; }
+  .lottery-prize-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 540px) {
+  .admin-lottery-page { gap: 20px; }
+  .lottery-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .lottery-record-filters { grid-template-columns: minmax(0, 1fr); }
+  .lottery-admin-prize { padding: 16px; }
+  .lottery-prize-heading { flex-wrap: wrap; }
+  .lottery-section-heading > .p-button { width: 100%; }
+}
 </style>
