@@ -3,12 +3,16 @@ import { nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import HomeAtmosphere from '../HomeAtmosphere.vue'
 
-const state = vi.hoisted(() => ({ intersect: undefined as undefined | ((entries: { isIntersecting: boolean }[]) => void) }))
+const state = vi.hoisted(() => ({
+  intersect: undefined as undefined | ((entries: { isIntersecting: boolean }[]) => void),
+  resize: undefined as undefined | (() => void),
+}))
 const visibility = ref('visible')
 const motion = ref('no-preference')
 vi.mock('@vueuse/core', () => ({
   useDocumentVisibility: () => visibility,
   usePreferredReducedMotion: () => motion,
+  useResizeObserver: (_target: unknown, callback: typeof state.resize) => { state.resize = callback },
   useIntersectionObserver: (_target: unknown, callback: typeof state.intersect) => { state.intersect = callback }
 }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -27,9 +31,44 @@ afterEach(() => {
   pages.splice(0).forEach(page => page.unmount())
   visibility.value = 'visible'
   motion.value = 'no-preference'
+  vi.restoreAllMocks()
 })
 
 describe('Home atmosphere', () => {
+  it('updates independent paths in place on resize and disposes them on reduced motion and exit', async () => {
+    const page = render()
+    const layer = page.get('.flock').element
+    const bounds = vi.spyOn(layer, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1440, 912))
+    const tracks = page.findAll('.flock span').map(({ element }) => {
+      const track = { play: vi.fn(), pause: vi.fn(), cancel: vi.fn(), effect: { setKeyframes: vi.fn() } }
+      const animate = vi.fn((_frames: Keyframe[]) => track)
+      Object.defineProperty(element, 'animate', { value: animate })
+      return { track, animate }
+    })
+    Object.defineProperty(layer, 'animate', { value: vi.fn() })
+    state.resize?.()
+    expect(new Set(tracks.map(({ animate }) => animate.mock.calls[0][0][30].transform)).size).toBe(5)
+    await page.setProps({ dark: true })
+    bounds.mockReturnValue(new DOMRect(0, 0, 390, 802))
+    state.resize?.()
+    for (const { track, animate } of tracks) {
+      expect(track.pause).toHaveBeenCalledOnce()
+      expect(animate).toHaveBeenCalledOnce()
+      expect(track.effect.setKeyframes).toHaveBeenCalledOnce()
+      expect(track.effect.setKeyframes.mock.calls[0][0]).not.toEqual(animate.mock.calls[0][0])
+    }
+    await page.setProps({ dark: false })
+    expect(tracks[0].track.play).toHaveBeenCalledOnce()
+    motion.value = 'reduce'
+    await nextTick()
+    expect(tracks.every(({ track }) => track.cancel.mock.calls.length === 1)).toBe(true)
+    motion.value = 'no-preference'
+    await nextTick()
+    page.unmount()
+    pages.pop()
+    expect(tracks.every(({ track }) => track.cancel.mock.calls.length === 2)).toBe(true)
+  })
+
   it('freezes the outgoing canvas until the crossfade ends, then releases its resources', async () => {
     const page = render()
     await flushPromises()

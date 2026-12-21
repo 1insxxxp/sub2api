@@ -62,6 +62,15 @@ def check(browser, args, width, mode):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
 
     if mode == 'light':
+        # Inspect actual cloud layers independently of the overlapping text and birds.
+        cloud_state = page.locator('.day .cloud').evaluate_all('''nodes => nodes.map(el => ({
+            alpha: Number(getComputedStyle(el).opacity), loaded: el.naturalWidth > 0,
+            playing: el.getAnimations().some(animation => animation.playState === 'running'),
+            time: el.getAnimations()[0]?.effect.getTiming().duration,
+            transform: getComputedStyle(el).transform
+        }))''')
+        assert len(cloud_state) == 2 and all(c['loaded'] and c['alpha'] > 0.1 and c['playing'] for c in cloud_state), cloud_state
+        assert cloud_state[0]['time'] != cloud_state[1]['time']
         bird = page.locator('.flock span').first
         bounds = bird.bounding_box()
         assert 0 <= bounds['x'] < width and 0 <= bounds['y'] < height
@@ -72,6 +81,8 @@ def check(browser, args, width, mode):
         assert len(wing_a) == 4 and all(a != b for a, b in zip(wing_a, wing_b)), (width, 'stationary wings')
         assert wing_a[0] != wing_a[1], (width, 'rigid wing tips')
         assert bird.evaluate('el => getComputedStyle(el).transform') != glide_a, (width, 'stationary flight')
+        assert all(page.locator('.day .cloud').evaluate_all('''(nodes, previous) =>
+          nodes.map((el, i) => getComputedStyle(el).transform !== previous[i].transform)''', cloud_state))
 
     page.locator('.motion-toggle').click()
     expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'false')
@@ -79,6 +90,7 @@ def check(browser, args, width, mode):
     paused_draws = page.evaluate('window.__sceneDraws')
     if mode == 'light':
         assert bird.evaluate('el => [el, el.parentElement].every(n => n.getAnimations({subtree:true}).every(a => a.playState === "paused"))')
+        assert page.locator('.day .cloud').evaluate_all('nodes => nodes.every(el => el.getAnimations().every(a => a.playState === "paused"))')
     pause_a = pixels(canvas)
     page.wait_for_timeout(400)
     pause_b = pixels(canvas)
@@ -154,6 +166,7 @@ def check(browser, args, width, mode):
     if mode == 'light':
         expect(page.locator('.day-sky-canvas')).to_have_count(0)
         expect(page.locator('.cloud.near')).to_be_visible()
+        assert page.locator('.flock').evaluate('el => el.getAnimations({subtree:true}).length === 0')
     page.screenshot(path=args.screenshots / f'reduced-{width}-{mode}.png')
     page.emulate_media(reduced_motion='no-preference')
     expect(page.locator('.home-atmosphere')).to_have_attribute('data-running', 'true')
@@ -185,8 +198,11 @@ def check_fallback(browser, args):
     page.locator('.motion-toggle').click()
     assert cloud.evaluate('el => el.getAnimations().every(a => a.playState === "paused")')
     page.emulate_media(reduced_motion='reduce')
+    expect(page.locator('.motion-toggle')).to_have_count(0)
     assert cloud.evaluate('el => el.getAnimations().length === 0')
     page.emulate_media(reduced_motion='no-preference')
+    expect(page.locator('.motion-toggle')).to_have_attribute('aria-pressed', 'true')
+    assert cloud.evaluate('el => el.getAnimations()[0].playState === "paused"')
     page.locator('.public-preferences button').last.click()
     expect(page.locator('.relay-scene-unavailable')).to_be_attached(timeout=15000)
     expect(page.locator('.night')).to_be_visible()
@@ -266,6 +282,45 @@ def check_context_loss(browser, args, width):
     print(f'Context loss and recovery preserve fallback, controls and motion state at {width}px', flush=True)
 
 
+def check_flight_resize(browser, args):
+    context = browser.new_context(viewport={'width': 1440, 'height': 960}, locale='zh-CN', color_scheme='light')
+    context.route('**/*', lambda route: intercept(route, args.port, {'site_name': 'Passion API'}))
+    page = context.new_page()
+    page.goto(f'http://127.0.0.1:{args.port}/home')
+    expect(page.locator('.day-sky-canvas.is-ready')).to_be_visible(timeout=25000)
+    page.locator('.motion-toggle').click()
+    page.evaluate('''async () => {
+      window.paths = [...document.querySelectorAll('.flock span')].map(el => el.getAnimations()[0]);
+      await Promise.all(paths.map(animation => animation.ready));
+      window.clocks = paths.map(animation => animation.currentTime);
+    }''')
+    for width, height in [(320, 568), (844, 390), (390, 844), (768, 1024), (1440, 960)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+        assert page.locator('.flock span').evaluate_all('''nodes => nodes.length === 5 && nodes.every((bird, i) => {
+            const track = bird.getAnimations()[0];
+            return track === paths[i] && track.currentTime === clocks[i] && track.playState === 'paused';
+        })'''), (width, 'resize lost flight phase')
+        page.screenshot(path=args.screenshots / f'resize-{width}.png')
+        # Sample a full pass. Do not rely on one frame to prove clearance from text.
+        assert page.evaluate('''() => {
+            const top = document.querySelector('header').getBoundingClientRect().bottom;
+            const bottom = document.querySelector('h1').getBoundingClientRect().top;
+            for (const [i, track] of paths.entries()) {
+                const bird = track.effect.target;
+                for (let ms = 0; ms < 48000; ms += 400) {
+                    track.currentTime = ms;
+                    const rect = bird.getBoundingClientRect();
+                    if (rect.left < innerWidth && rect.right > 0 && (rect.top < top || rect.bottom > bottom)) return false;
+                }
+                track.currentTime = clocks[i];
+            }
+            return document.documentElement.scrollWidth <= innerWidth;
+        }'''), (width, 'flight crosses navigation or title')
+    context.close()
+    print('Flight paths stay clear of navigation and title and retain their clocks through resize', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=3000)
@@ -274,10 +329,11 @@ def main():
     args.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+        check_flight_resize(browser, args)
+        check_fallback(browser, args)
         for width in (1440, 390, 320, 768):
             for mode in ('light', 'dark'):
                 check(browser, args, width, mode)
-        check_fallback(browser, args)
         for width in (1440, 390):
             check_context_loss(browser, args, width)
             check_rapid_switch(browser, args, width)

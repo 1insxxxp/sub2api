@@ -56,7 +56,7 @@ float cloudShape(vec3 p) {
   float breeze = sin(uTime * 0.017) * mix(0.36, 0.88, nearLayer);
   p.x += breeze + sin(p.y * 1.7 + p.z * 0.8 + uTime * 0.075) * 0.08;
   p.y -= sin(p.x * 1.35 - p.z * 0.6 + uTime * 0.045) * 0.065;
-  vec3 q = p - vec3(uAspect * 1.44, -1.36 - portrait * 0.45, 0.0);
+  vec3 q = p - vec3(uAspect * 1.78, -1.82 - portrait * 0.55, 0.0);
   float d = ellipsoid(q, vec3(-1.0, -0.18, -0.15), vec3(1.65, 0.67, 1.0));
   d = mergeCloud(d, ellipsoid(q, vec3(-0.45, 0.45, 0.1), vec3(1.03, 0.98, 1.05)));
   d = mergeCloud(d, ellipsoid(q, vec3(0.44, 0.13, -0.1), vec3(1.42, 0.76, 0.95)));
@@ -84,15 +84,17 @@ float density(vec3 p, bool detailed) {
 }
 float highClouds(vec2 screen) {
   // Distant streaks stretch along the wind. They never share the foreground outline.
-  vec3 q = vec3(screen.x * 0.13 + uTime * 0.0014, screen.y * 1.05 - screen.x * 0.11, 0.43);
-  float streaks = texture(uNoise, q).r * 0.72 + texture(uNoise, q * 2.7).r * 0.28;
-  float band = exp(-pow((screen.y - 1.3 - screen.x * 0.055) * 1.9, 2.0));
-  return smoothstep(0.49, 0.7, streaks) * band;
+  float drift = screen.x + uTime * 0.014;
+  float curl = 0.11 * sin(drift * 1.35 + screen.y * 2.1);
+  vec3 q = vec3(drift * 0.16, screen.y * 0.84 - drift * 0.09 + curl, 0.43 + uTime * 0.002);
+  float streaks = texture(uNoise, q).r * 0.66 + texture(uNoise, q * 2.7).r * 0.34;
+  float altitude = (screen.y - 1.26 - screen.x * 0.055) * 1.7;
+  return smoothstep(0.47, 0.71, streaks) * exp(-altitude * altitude);
 }
 void main() {
   vec2 screen = (vUv * 2.0 - 1.0) * vec2(uAspect * 2.4, 2.4);
-  vec3 sky = mix(vec3(0.72, 0.88, 0.98), vec3(0.095, 0.4, 0.79), pow(vUv.y, 0.9));
-  sky = mix(sky, vec3(0.96, 0.985, 1.0), highClouds(screen + uPointer * 0.025) * 0.46);
+  vec3 sky = mix(vec3(0.74, 0.91, 1.0), vec3(0.064, 0.385, 0.88), pow(vUv.y, 0.78));
+  sky = mix(sky, vec3(0.96, 0.985, 1.0), highClouds(screen + uPointer * 0.025) * 0.38);
   vec4 cloud = vec4(0.0);
   vec3 sun = normalize(vec3(-0.65, 1.0, 0.7));
   for (int i = 0; i < 28; i++) {
