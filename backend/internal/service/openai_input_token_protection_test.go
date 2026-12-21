@@ -349,12 +349,13 @@ func TestOpenAIInputProtectionFreeFastRetainsVolumeDiscount(t *testing.T) {
 func TestOpenAIInputProtectionPassthroughMissingAndZero(t *testing.T) {
 	for _, tc := range []struct {
 		name, usage string
-		measured    bool
+		input       int
+		inputSource UsageTokenSource
 	}{
-		{"output only", `"output_tokens":7`, false},
-		{"invalid input", `"input_tokens":"0","output_tokens":7`, false},
-		{"cache details without gross", `"cache_read_input_tokens":12,"output_tokens":7`, false},
-		{"explicit zero", `"input_tokens":0,"output_tokens":7`, true},
+		{"output only", `"output_tokens":7`, 2, UsageTokenSourceEstimated},
+		{"invalid input", `"input_tokens":"0","output_tokens":7`, 2, UsageTokenSourceEstimated},
+		{"cache details without gross", `"cache_read_input_tokens":12,"output_tokens":7`, 0, UsageTokenSourceUnreported},
+		{"explicit zero", `"input_tokens":0,"output_tokens":7`, 2, UsageTokenSourceEstimated},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			upstream := newStagedPassthroughConn()
@@ -391,11 +392,8 @@ func TestOpenAIInputProtectionPassthroughMissingAndZero(t *testing.T) {
 			require.NoError(t, svc.RecordUsage(context.Background(), &OpenAIRecordUsageInput{
 				Result: r, User: &User{ID: 1}, APIKey: &APIKey{ID: 2, GroupID: &group.ID, Group: group}, Account: &Account{ID: 3, Platform: PlatformOpenAI},
 			}))
-			source := UsageTokenSourceUnreported
-			if tc.measured {
-				source = UsageTokenSourceUpstream
-			}
-			require.Equal(t, source, r.InputTokensSource)
+			require.Equal(t, tc.input, r.Usage.InputTokens)
+			require.Equal(t, tc.inputSource, r.InputTokensSource)
 			require.Equal(t, 1, ledger.calls)
 			require.Equal(t, 7, repo.lastLog.OutputTokens)
 			require.Nil(t, repo.lastLog.PendingEvidence)

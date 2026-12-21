@@ -132,10 +132,17 @@ func TestRawChatEvidenceConflictingUsageFields(t *testing.T) {
 				result, _, err := rawChatEvidenceForward(t, body, io.NopCloser(strings.NewReader(response)), false)
 				require.NoError(t, err)
 				require.NotNil(t, result)
+				require.Equal(t, tc.input, result.Usage.InputTokens, "raw parser precedence before settlement")
 				(&OpenAIGatewayService{}).FinalizeOpenAIChatUsage(context.Background(), &OpenAIRecordUsageInput{Result: result})
-				require.Equal(t, tc.input, result.Usage.InputTokens)
+				wantInput := tc.input
+				wantInputSource := UsageTokenSourceUpstream
+				if tc.name == "explicit_openai_zero" {
+					wantInput = 7
+					wantInputSource = UsageTokenSourceEstimated
+				}
+				require.Equal(t, wantInput, result.Usage.InputTokens)
 				require.Equal(t, tc.output, result.Usage.OutputTokens)
-				require.Equal(t, UsageTokenSourceUpstream, result.InputTokensSource)
+				require.Equal(t, wantInputSource, result.InputTokensSource)
 				require.Equal(t, UsageTokenSourceUpstream, result.OutputTokensSource)
 			})
 		}
