@@ -2356,6 +2356,19 @@
           "path": "frontend/src/views/admin/ops/components/OpsErrorDetailsModal.vue",
           "styleGuard": true,
           "publicComponents": ["PButton", "PDialog", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PSelect"]
+        },
+        {
+          "path": "frontend/src/views/admin/ops/components/OpsErrorSummaryModal.vue",
+          "styleGuard": true,
+          "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PIcon", "PIconButton", "PInlineAlert", "PPagination", "PRecordCard", "PSkeleton", "PStat", "PTable"]
+        },
+        {
+          "path": "frontend/src/views/admin/ops/components/OpsUpstreamErrorSummaryModal.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/views/admin/ops/components/OpsSlaErrorSummaryModal.vue",
+          "styleGuard": true
         }
       ],
       "regions": [
@@ -2368,7 +2381,8 @@
         "告警规则的列表、新建、编辑、分组选择、校验与删除确认",
         "运维设置的采集、通知、阈值和高级配置，包含校验、加载重试与部分保存失败状态",
         "请求详情的桌面表格、手机记录、分页、复制、首 Token 延迟及错误详情返回",
-        "请求与上游错误列表的搜索、状态、阶段、责任方、记录范围、分页和重试"
+        "请求与上游错误列表的搜索、状态、阶段、责任方、记录范围、分页和重试",
+        "上游与 SLA 错误汇总的分组、账号折叠、桌面表格、手机记录、分页与详情往返"
       ],
       "compatibility": [
         "保留原 API、指标口径、阈值、URL 条件、全屏模式与刷新周期",
@@ -2381,7 +2395,7 @@
         "错误列表继续复用已登记的 OpsErrorLogTable，保留列字段、排序和 IP 查询工具；本次只迁移筛选与加载控制"
       ],
       "remaining": [
-        "错误汇总与单条错误详情的内部控件和信息结构仍待迁移，错误表格内部保留兼容实现",
+        "单条错误详情的内部控件和信息结构仍待迁移，错误表格内部保留兼容实现",
         "真实设备、读屏、跨浏览器和真实业务验收"
       ],
       "evidence": [
@@ -2395,6 +2409,9 @@
         "frontend/src/views/admin/ops/components/__tests__/OpsSettingsDialog.loading.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsRequestDetailsModal.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsErrorDetailsModal.spec.ts",
+        "frontend/src/views/admin/ops/components/__tests__/OpsErrorSummary.behavior.spec.ts",
+        "frontend/src/views/admin/ops/components/__tests__/OpsSlaErrorSummaryModal.spec.ts",
+        "frontend/src/views/admin/ops/components/__tests__/OpsUpstreamErrorSummaryModal.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsConcurrencyCard.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsDashboardHeader.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsDashboardHeader.timezone.spec.ts",

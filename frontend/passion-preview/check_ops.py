@@ -112,6 +112,66 @@ ALERT_RULE = dict(id=42, name='Fixture existing rule', description='Synthetic er
     severity='P1', cooldown_minutes=10, notify_email=True, filters=dict(platform='gemini', group_id=12), updated_at=STAMP)
 SETTINGS_PATHS = ['/admin/ops/runtime/alert', '/admin/ops/email-notification/config',
                   '/admin/ops/advanced-settings', '/admin/ops/settings/metric-thresholds']
+SUMMARY = dict(total_errors=22, group_count=1, latest_at=STAMP, groups_truncated=False, groups=[
+    dict(group_id=12, group_name='Gemini primary with a longer group name', error_count=22,
+         model_count=1, account_count=1, latest_at=STAMP, total_models=1, models_truncated=False,
+         models=[dict(model='fixture-model-with-a-long-name-' * 2, error_count=22, latest_at=STAMP,
+            status_codes={'502': 22}, total_accounts=1, accounts_truncated=False,
+            accounts=[dict(account_id=6, account_name='Fixture upstream account with a long display name',
+                error_count=22, latest_at=STAMP, latest_status_code=502, total_reasons=11, reasons_truncated=False,
+                reasons=[dict(message=f'fixture summary reason {i} with a readable explanation', error_type='upstream',
+                    status_code=502, count=2, latest_at=(NOW + timedelta(minutes=i)).isoformat(),
+                    representative_error_id=27+i, user_id=4,
+                    user_email='fixture-with-a-long-email@example.invalid') for i in range(11)])])])])
+
+
+def check_summaries(page, panel, width, mode, shots, requests, failures):
+    variants = [('SLA 错误分组定位', '/admin/ops/request-errors/summary', 'ops-sla-summary', 0),
+                ('上游错误分组定位', '/admin/ops/upstream-errors/summary', 'ops-summary', 1)]
+    for title, path, prefix, position in variants:
+        opener = panel.get_by_role('button', name='分组定位', exact=True).nth(position)
+        opener.click()
+        dialog = page.get_by_role('dialog', name=title, exact=True)
+        expect(dialog).to_contain_text('Gemini primary with a longer group name')
+        rows = dialog.locator(f'[data-testid^="{prefix}-row-"]')
+        expect(rows).to_have_count(0)
+        toggle = dialog.locator('button[aria-expanded="false"]')
+        assert toggle.bounding_box()['height'] >= 44
+        toggle.focus()
+        toggle.press('Space')
+        expect(rows).to_have_count(10)
+        expect(dialog).to_contain_text('fixture summary reason 10')
+        initial_calls = sum(endpoint == path for endpoint, _ in requests)
+        dialog.locator('.p-pagination').get_by_role('button', name='下一页', exact=True).click()
+        expect(rows).to_have_count(1)
+        expect(dialog).to_contain_text('fixture summary reason 0')
+        assert sum(endpoint == path for endpoint, _ in requests) == initial_calls
+        failures.add(path)
+        dialog.get_by_role('button', name='刷新', exact=True).click()
+        expect(dialog.locator('.p-alert[data-tone="danger"]')).to_be_visible()
+        expect(rows).to_have_count(1)
+        dialog.get_by_role('button', name='重试', exact=True).click()
+        expect(dialog.locator('.p-alert')).to_have_count(0)
+        expect(rows).to_have_count(1)
+        if width < 768:
+            expect(dialog.locator('table')).to_have_count(0)
+            expect(dialog.locator('.p-record')).to_have_count(1)
+        else:
+            expect(dialog.locator('tbody tr')).to_have_count(1)
+        assert dialog.locator('.ops-summary').evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
+        if shots:
+            dialog.screenshot(path=shots / f'{prefix}-{width}-{mode}.png', animations='disabled')
+        row_action = rows.get_by_role('button', name='查看明细', exact=True)
+        row_action.click()
+        expect(page.get_by_test_id('error-detail-back-to-list')).to_be_visible()
+        current_calls = sum(endpoint == path for endpoint, _ in requests)
+        page.get_by_test_id('error-detail-back-to-list').click()
+        expect(rows).to_have_count(1)
+        expect(row_action).to_be_focused()
+        assert sum(endpoint == path for endpoint, _ in requests) == current_calls
+        dialog.get_by_role('button', name='关闭', exact=True).click()
+        expect(opener).to_be_focused()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
 
 
 def check_requests(page, panel, width, mode, shots, requests, failures):
@@ -552,6 +612,8 @@ def check(browser, port, width, mode, shots, section='all'):
             return route.abort()
         if path in SETTINGS_PATHS:
             return route.fulfill(json=dict(code=0, data=settings[path]))
+        if path in ['/admin/ops/request-errors/summary', '/admin/ops/upstream-errors/summary']:
+            return route.fulfill(json=dict(code=0, data=SUMMARY))
         if path in ['/admin/ops/request-errors', '/admin/ops/upstream-errors']:
             current = int(parse_qs(url.query).get('page', ['1'])[0])
             row = dict(FIXTURES['/admin/ops/request-errors/27'], message=f'fixture error page {current}',
@@ -618,8 +680,8 @@ def check(browser, port, width, mode, shots, section='all'):
     page.goto(f'http://127.0.0.1:{port}/admin/ops')
     panel = page.locator('.ops-dashboard')
     expect(panel.locator('.ops-health-score')).to_contain_text('96')
-    if section in ['requests', 'errors']:
-        check_section = check_requests if section == 'requests' else check_error_lists
+    if section in ['requests', 'errors', 'summaries']:
+        check_section = {'requests': check_requests, 'errors': check_error_lists, 'summaries': check_summaries}[section]
         check_section(page, panel, width, mode, shots, requests, failures)
         assert not errors, errors
         assert not writes, writes
@@ -698,6 +760,7 @@ def check(browser, port, width, mode, shots, section='all'):
     assert not writes, writes
     check_requests(page, panel, width, mode, shots, requests, failures)
     check_error_lists(page, panel, width, mode, shots, requests, failures)
+    check_summaries(page, panel, width, mode, shots, requests, failures)
     check_tokens(page, panel, width, mode, shots, requests, failures)
     check_logs(page, panel, width, mode, shots, requests, failures, writes)
     check_alerts(page, panel, width, mode, shots, requests, failures, writes)
@@ -717,7 +780,7 @@ if __name__ == '__main__':
     parser.add_argument('--screenshots', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
     parser.add_argument('--themes', nargs='+', default=['light', 'dark'])
-    parser.add_argument('--section', choices=['all', 'requests', 'errors'], default='all')
+    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries'], default='all')
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
