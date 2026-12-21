@@ -514,6 +514,7 @@ export default {
       },
       alertEvents: {
         title: 'Alert Events',
+        loadMore: 'Load more',
         description: 'Recent alert firing/resolution records (email-only)',
         loading: 'Loading...',
         empty: 'No alert events',
@@ -543,7 +544,8 @@ export default {
           historyTitle: 'History',
           historyHint: 'Recent events with same rule + dimensions',
           historyLoading: 'Loading history...',
-          historyEmpty: 'No history'
+          historyEmpty: 'No history',
+          historyFailed: 'Failed to load alert history'
         },
         table: {
           time: 'Time',
@@ -562,6 +564,7 @@ export default {
       },
       alertRules: {
         title: 'Alert Rules',
+        groupsLoadFailed: 'Failed to load groups',
         description: 'Create and manage threshold-based system alerts (email-only)',
         loading: 'Loading...',
         empty: 'No alert rules',

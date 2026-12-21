@@ -109,7 +109,7 @@
       <template v-if="!isFullscreen">
         <OpsSettingsDialog :show="showSettingsDialog" @close="showSettingsDialog = false" @saved="onSettingsSaved" />
 
-        <PDialog v-model:open="showAlertRulesCard" :title="t('admin.ops.alertRules.title')" :close-label="t('common.close')" size="wide">
+        <PDialog v-model:open="showAlertRulesCard" :title="t('admin.ops.alertRules.title')" :close-label="t('common.close')" width="wide">
           <OpsAlertRulesCard />
         </PDialog>
 

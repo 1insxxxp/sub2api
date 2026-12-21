@@ -3,9 +3,8 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
-import Select from '@/components/common/Select.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PBadge, PButton, PDialog, PEmptyState, PIconButton, PInlineAlert, PRecordCard, PSelect, PSkeleton, PTable, type Tone } from '@/components/passion'
+import { extractApiErrorMessage } from '@/utils/apiError'
 import { opsAPI, type AlertEventsQuery } from '@/api/admin/ops'
 import type { AlertEvent } from '../types'
 import { formatDateTime } from '../utils/opsFormatters'
@@ -25,8 +24,18 @@ const loading = ref(false)
 const loadingMore = ref(false)
 const events = ref<AlertEvent[]>([])
 const hasMore = ref(true)
+const listError = ref('')
+const moreError = ref('')
 let listRequestId = 0
-onBeforeUnmount(() => { listRequestId++ })
+let detailRequestId = 0
+let historyRequestId = 0
+let disposed = false
+onBeforeUnmount(() => {
+  disposed = true
+  listRequestId++
+  detailRequestId++
+  historyRequestId++
+})
 
 // Detail modal
 const showDetail = ref(false)
@@ -35,6 +44,11 @@ const detailLoading = ref(false)
 const detailActionLoading = ref(false)
 const historyLoading = ref(false)
 const history = ref<AlertEvent[]>([])
+const detailError = ref('')
+const historyError = ref('')
+const actionError = ref('')
+const actionSuccess = ref('')
+let loadedHistoryQuery = ''
 const historyRange = ref('7d')
 const historyRangeOptions = computed(() => [
   { value: '7d', label: t('admin.ops.timeRange.7d') },
@@ -100,6 +114,8 @@ async function loadFirstPage() {
   const requestId = ++listRequestId
   loadingMore.value = false
   loading.value = true
+  listError.value = ''
+  moreError.value = ''
   try {
     const data = await opsAPI.listAlertEvents(buildQuery())
     if (requestId !== listRequestId) return
@@ -108,9 +124,7 @@ async function loadFirstPage() {
   } catch (err: any) {
     if (requestId !== listRequestId) return
     console.error('[OpsAlertEventsCard] Failed to load alert events', err)
-    appStore.showError(err?.response?.data?.detail || t('admin.ops.alertEvents.loadFailed'))
-    events.value = []
-    hasMore.value = false
+    listError.value = extractApiErrorMessage(err, t('admin.ops.alertEvents.loadFailed'))
   } finally {
     if (requestId === listRequestId) loading.value = false
   }
@@ -124,6 +138,7 @@ async function loadMore() {
 
   const requestId = listRequestId
   loadingMore.value = true
+  moreError.value = ''
   try {
     const data = await opsAPI.listAlertEvents(
       buildQuery({ before_fired_at: last.fired_at || last.created_at, before_id: last.id })
@@ -133,12 +148,13 @@ async function loadMore() {
       hasMore.value = false
       return
     }
-    events.value = [...events.value, ...data]
+    const existing = new Set(events.value.map(event => event.id))
+    events.value = [...events.value, ...data.filter(event => !existing.has(event.id))]
     if (data.length < PAGE_SIZE) hasMore.value = false
   } catch (err: any) {
     if (requestId !== listRequestId) return
     console.error('[OpsAlertEventsCard] Failed to load more alert events', err)
-    hasMore.value = false
+    moreError.value = extractApiErrorMessage(err, t('admin.ops.alertEvents.loadFailed'))
   } finally {
     if (requestId === listRequestId) loadingMore.value = false
   }
@@ -148,7 +164,7 @@ function onScroll(e: Event) {
   const el = e.target as HTMLElement | null
   if (!el) return
   const nearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 120
-  if (nearBottom) loadMore()
+  if (nearBottom && !moreError.value && !listError.value) void loadMore()
 }
 
 function getDimensionString(event: AlertEvent | null | undefined, key: string): string {
@@ -205,67 +221,78 @@ function formatDimensionsSummary(event: AlertEvent): string {
 }
 
 function closeDetail() {
+  if (detailActionLoading.value) return
   showDetail.value = false
+  detailRequestId++
+  historyRequestId++
   selected.value = null
   history.value = []
+  loadedHistoryQuery = ''
 }
 
-async function openDetail(row: AlertEvent) {
+function openDetail(row: AlertEvent) {
+  if (detailActionLoading.value) return
   showDetail.value = true
   selected.value = row
+  historyRequestId++
+  history.value = []
+  historyError.value = ''
+  actionError.value = ''
+  actionSuccess.value = ''
+  loadedHistoryQuery = ''
+  void loadDetail()
+}
+
+async function loadDetail() {
+  const eventId = selected.value?.id
+  if (eventId == null || !showDetail.value) return
+  const requestId = ++detailRequestId
   detailLoading.value = true
-  historyLoading.value = true
-
+  detailError.value = ''
   try {
-    const detail = await opsAPI.getAlertEvent(row.id)
+    const detail = await opsAPI.getAlertEvent(eventId)
+    if (requestId !== detailRequestId) return
     selected.value = detail
-  } catch (err: any) {
-    console.error('[OpsAlertEventsCard] Failed to load alert detail', err)
-    appStore.showError(err?.response?.data?.detail || t('admin.ops.alertEvents.detail.loadFailed'))
+  } catch (err) {
+    if (requestId !== detailRequestId) return
+    detailError.value = extractApiErrorMessage(err, t('admin.ops.alertEvents.detail.loadFailed'))
   } finally {
-    detailLoading.value = false
+    if (requestId === detailRequestId) detailLoading.value = false
   }
-
-  await loadHistory()
+  if (requestId === detailRequestId) await loadHistory()
 }
 
 async function loadHistory() {
   const ev = selected.value
-  if (!ev) {
-    history.value = []
-    historyLoading.value = false
-    return
-  }
-
+  if (!ev || !showDetail.value) return
+  const requestId = ++historyRequestId
+  const range = historyRange.value
+  const query = JSON.stringify([ev.id, range])
+  if (query !== loadedHistoryQuery) history.value = []
   historyLoading.value = true
+  historyError.value = ''
   try {
     const platform = getDimensionString(ev, 'platform')
     const groupIdRaw = ev.dimensions?.group_id
     const groupId = typeof groupIdRaw === 'number' ? groupIdRaw : undefined
-
     const items = await opsAPI.listAlertEvents({
       limit: 20,
-      time_range: historyRange.value,
+      time_range: range,
       platform: platform || undefined,
       group_id: groupId,
       status: ''
     })
-
-    // Best-effort: narrow to same rule_id + dimensions
-    history.value = items.filter((it) => {
-      if (it.rule_id !== ev.rule_id) return false
-      const p1 = getDimensionString(it, 'platform')
-      const p2 = getDimensionString(ev, 'platform')
-      if ((p1 || '') !== (p2 || '')) return false
-      const g1 = it.dimensions?.group_id
-      const g2 = ev.dimensions?.group_id
-      return (g1 ?? null) === (g2 ?? null)
-    })
-  } catch (err: any) {
-    console.error('[OpsAlertEventsCard] Failed to load alert history', err)
-    history.value = []
+    if (requestId !== historyRequestId) return
+    // Preserve the existing same-rule, platform and group history scope.
+    history.value = items.filter(it => it.rule_id === ev.rule_id
+      && getDimensionString(it, 'platform') === getDimensionString(ev, 'platform')
+      && (it.dimensions?.group_id ?? null) === (ev.dimensions?.group_id ?? null))
+    loadedHistoryQuery = query
+  } catch (err) {
+    if (requestId !== historyRequestId) return
+    historyError.value = extractApiErrorMessage(err, t('admin.ops.alertEvents.detail.historyFailed'))
   } finally {
-    historyLoading.value = false
+    if (requestId === historyRequestId) historyLoading.value = false
   }
 }
 
@@ -282,6 +309,8 @@ async function silenceAlert() {
   if (!ev) return
   if (detailActionLoading.value) return
   detailActionLoading.value = true
+  actionError.value = ''
+  actionSuccess.value = ''
   try {
     const platform = getDimensionString(ev, 'platform')
     const groupIdRaw = ev.dimensions?.group_id
@@ -297,31 +326,32 @@ async function silenceAlert() {
       reason: `silence from UI (${silenceDuration.value})`
     })
 
-    appStore.showSuccess(t('admin.ops.alertEvents.detail.silenceSuccess'))
+    if (disposed) return
+    actionSuccess.value = t('admin.ops.alertEvents.detail.silenceSuccess')
+    appStore.showSuccess(actionSuccess.value)
   } catch (err: any) {
     console.error('[OpsAlertEventsCard] Failed to silence alert', err)
-    appStore.showError(err?.response?.data?.detail || t('admin.ops.alertEvents.detail.silenceFailed'))
+    if (!disposed) actionError.value = extractApiErrorMessage(err, t('admin.ops.alertEvents.detail.silenceFailed'))
   } finally {
     detailActionLoading.value = false
   }
 }
 
 async function manualResolve() {
-  if (!selected.value) return
-  if (detailActionLoading.value) return
+  const ev = selected.value
+  if (!ev || detailActionLoading.value) return
   detailActionLoading.value = true
+  actionError.value = ''
+  actionSuccess.value = ''
   try {
-    await opsAPI.updateAlertEventStatus(selected.value.id, 'manual_resolved')
-    appStore.showSuccess(t('admin.ops.alertEvents.detail.manualResolvedSuccess'))
-
-    // Refresh detail + first page to reflect new status
-    const detail = await opsAPI.getAlertEvent(selected.value.id)
-    selected.value = detail
-    await loadFirstPage()
-    await loadHistory()
-  } catch (err: any) {
-    console.error('[OpsAlertEventsCard] Failed to resolve alert', err)
-    appStore.showError(err?.response?.data?.detail || t('admin.ops.alertEvents.detail.manualResolvedFailed'))
+    await opsAPI.updateAlertEventStatus(ev.id, 'manual_resolved')
+    if (disposed) return
+    actionSuccess.value = t('admin.ops.alertEvents.detail.manualResolvedSuccess')
+    appStore.showSuccess(actionSuccess.value)
+    // The write has succeeded even if the independent detail refresh fails.
+    await Promise.all([loadDetail(), loadFirstPage()])
+  } catch (err) {
+    if (!disposed) actionError.value = extractApiErrorMessage(err, t('admin.ops.alertEvents.detail.manualResolvedFailed'))
   } finally {
     detailActionLoading.value = false
   }
@@ -337,31 +367,24 @@ watch([timeRange, severity, status, emailSent], () => {
   void loadFirstPage()
 })
 
-watch(() => props.refreshToken, () => {
-  events.value = []
-  hasMore.value = true
-  void loadFirstPage()
-})
+watch(() => props.refreshToken, () => { void loadFirstPage() })
 
 watch(historyRange, () => {
-  if (showDetail.value) loadHistory()
+  if (showDetail.value && !detailLoading.value) void loadHistory()
 })
 
-function severityBadgeClass(severity: string | undefined): string {
-  const s = String(severity || '').trim().toLowerCase()
-  if (s === 'p0' || s === 'critical') return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-  if (s === 'p1' || s === 'warning') return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-  if (s === 'p2' || s === 'info') return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-  if (s === 'p3') return 'bg-gray-100 text-gray-700 dark:bg-dark-700 dark:text-gray-300'
-  return 'bg-gray-100 text-gray-700 dark:bg-dark-700 dark:text-gray-300'
+function severityTone(value: string | undefined): Tone {
+  const severity = String(value || '').trim().toLowerCase()
+  if (severity === 'p0' || severity === 'critical') return 'danger'
+  if (severity === 'p1' || severity === 'warning') return 'warning'
+  if (severity === 'p2' || severity === 'info') return 'info'
+  return 'neutral'
 }
 
-function statusBadgeClass(status: string | undefined): string {
-  const s = String(status || '').trim().toLowerCase()
-  if (s === 'firing') return 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-900/30 dark:text-red-300 dark:ring-red-500/30'
-  if (s === 'resolved') return 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-900/30 dark:text-green-300 dark:ring-green-500/30'
-  if (s === 'manual_resolved') return 'bg-slate-50 text-slate-700 ring-slate-600/20 dark:bg-slate-900/30 dark:text-slate-300 dark:ring-slate-500/30'
-  return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/30 dark:text-gray-300 dark:ring-gray-500/30'
+function statusTone(value: string | undefined): Tone {
+  if (value === 'firing') return 'danger'
+  if (value === 'resolved') return 'success'
+  return 'neutral'
 }
 
 function formatStatusLabel(status: string | undefined): string {
@@ -373,340 +396,148 @@ function formatStatusLabel(status: string | undefined): string {
   return s.toUpperCase()
 }
 
-const empty = computed(() => events.value.length === 0 && !loading.value)
+const empty = computed(() => events.value.length === 0 && !loading.value && !listError.value)
+const historyMetric = (event: AlertEvent) => typeof event.metric_value === 'number' && typeof event.threshold_value === 'number'
+  ? event.metric_value.toFixed(2) + ' / ' + event.threshold_value.toFixed(2) : '-'
 </script>
 
 <template>
-  <div class="admin-surface p-6">
-    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-      <div>
-        <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.alertEvents.title') }}</h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.alertEvents.description') }}</p>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2">
-        <Select :model-value="timeRange" :options="timeRangeOptions" class="w-[120px]" @change="timeRange = String($event || '24h')" />
-        <Select :model-value="severity" :options="severityOptions" class="w-[88px]" @change="severity = String($event || '')" />
-        <Select :model-value="status" :options="statusOptions" class="w-[110px]" @change="status = String($event || '')" />
-        <Select :model-value="emailSent" :options="emailSentOptions" class="w-[110px]" @change="emailSent = String($event || '')" />
-        <button
-          class="admin-inline-action !min-h-9 !min-w-0 !flex-row !gap-1.5 !rounded-lg !px-3 !py-1.5 !font-bold disabled:cursor-not-allowed disabled:opacity-50"
-          :disabled="loading"
-          @click="loadFirstPage"
-        >
-          <svg class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          {{ t('common.refresh') }}
-        </button>
-      </div>
+  <section class="ops-alert-events" aria-labelledby="ops-alert-events-heading" :aria-busy="loading">
+    <header class="ops-alert-heading">
+      <h2 id="ops-alert-events-heading">{{ t('admin.ops.alertEvents.title') }}</h2>
+      <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadFirstPage" />
+    </header>
+    <div class="ops-alert-filters">
+      <PSelect v-model="timeRange" :options="timeRangeOptions" :label="t('admin.ops.systemLogs.timeRange')" />
+      <PSelect v-model="severity" :options="severityOptions" :label="t('admin.ops.alertEvents.table.severity')" />
+      <PSelect v-model="status" :options="statusOptions" :label="t('admin.ops.alertEvents.table.status')" />
+      <PSelect v-model="emailSent" :options="emailSentOptions" :label="t('admin.ops.alertEvents.table.email')" />
     </div>
-
-    <div v-if="loading" class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-      <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-      </svg>
-      {{ t('admin.ops.alertEvents.loading') }}
+    <PInlineAlert v-if="listError" tone="danger" :title="listError">
+      <template #actions><PButton variant="ghost" :loading="loading" @click="loadFirstPage">{{ t('common.retry') }}</PButton></template>
+    </PInlineAlert>
+    <PSkeleton v-if="loading && !events.length" height="260px" />
+    <PEmptyState v-else-if="empty" :title="t('admin.ops.alertEvents.empty')" />
+    <div v-else-if="events.length" class="ops-alert-scroll" @scroll="onScroll">
+      <div v-if="!isDesktopViewport" class="ops-alert-records">
+        <PRecordCard v-for="row in events" :key="row.id">
+          <template #identity><h3><button type="button" class="ops-alert-link" @click="openDetail(row)">{{ row.title || '-' }}</button></h3></template>
+          <template #status><PBadge :tone="statusTone(row.status)">{{ formatStatusLabel(row.status) }}</PBadge></template>
+          <template #summary>
+            <div class="ops-alert-meta"><PBadge :tone="severityTone(row.severity)">{{ row.severity || '-' }}</PBadge><time>{{ formatDateTime(row.fired_at || row.created_at) }}</time></div>
+            <p v-if="row.description" class="ops-alert-description">{{ row.description }}</p>
+            <dl class="ops-alert-values">
+              <div><dt>{{ t('admin.ops.alertEvents.table.ruleId') }}</dt><dd>#{{ row.rule_id }}</dd></div>
+              <div><dt>{{ t('admin.ops.alertEvents.table.duration') }}</dt><dd>{{ formatDurationLabel(row) }}</dd></div>
+              <div><dt>{{ t('admin.ops.alertEvents.table.platform') }}</dt><dd>{{ getDimensionString(row, 'platform') || '-' }}</dd></div>
+              <div><dt>{{ t('admin.ops.alertEvents.table.email') }}</dt><dd>{{ row.email_sent ? t('admin.ops.alertEvents.table.emailSent') : t('admin.ops.alertEvents.table.emailIgnored') }}</dd></div>
+            </dl>
+            <p class="ops-alert-dimensions">{{ formatDimensionsSummary(row) }}</p>
+          </template>
+          <template #actions><PButton variant="ghost" @click="openDetail(row)">{{ t('common.details') }}</PButton></template>
+        </PRecordCard>
+      </div>
+      <PTable v-else :caption="t('admin.ops.alertEvents.title')">
+        <thead><tr>
+          <th scope="col">{{ t('admin.ops.alertEvents.table.time') }}</th>
+          <th scope="col">{{ t('admin.ops.alertEvents.table.severity') }}</th>
+          <th scope="col">{{ t('admin.ops.alertEvents.table.platform') }}</th>
+          <th scope="col">{{ t('admin.ops.alertEvents.table.ruleId') }}</th>
+          <th scope="col">{{ t('admin.ops.alertEvents.table.title') }}</th>
+          <th scope="col">{{ t('admin.ops.alertEvents.table.duration') }}</th>
+          <th scope="col">{{ t('admin.ops.alertEvents.table.dimensions') }}</th>
+          <th scope="col">{{ t('admin.ops.alertEvents.table.email') }}</th>
+        </tr></thead>
+        <tbody><tr v-for="row in events" :key="row.id">
+          <td class="ops-alert-nowrap">{{ formatDateTime(row.fired_at || row.created_at) }}</td>
+          <td><div class="ops-alert-badges"><PBadge :tone="severityTone(row.severity)">{{ row.severity || '-' }}</PBadge><PBadge :tone="statusTone(row.status)">{{ formatStatusLabel(row.status) }}</PBadge></div></td>
+          <td>{{ getDimensionString(row, 'platform') || '-' }}</td><td>#{{ row.rule_id }}</td>
+          <th scope="row" class="ops-alert-title-cell"><button type="button" class="ops-alert-link" @click="openDetail(row)">{{ row.title || '-' }}</button><p v-if="row.description" class="ops-alert-description">{{ row.description }}</p></th>
+          <td>{{ formatDurationLabel(row) }}</td><td class="ops-alert-dimensions">{{ formatDimensionsSummary(row) }}</td>
+          <td>{{ row.email_sent ? t('admin.ops.alertEvents.table.emailSent') : t('admin.ops.alertEvents.table.emailIgnored') }}</td>
+        </tr></tbody>
+      </PTable>
+      <PInlineAlert v-if="moreError" tone="danger" :title="moreError">
+        <template #actions><PButton variant="ghost" :loading="loadingMore" @click="loadMore">{{ t('common.retry') }}</PButton></template>
+      </PInlineAlert>
+      <div v-else-if="hasMore" class="ops-alert-more"><PButton variant="ghost" :loading="loadingMore" :disabled="loading" @click="loadMore">{{ t('admin.ops.alertEvents.loadMore') }}</PButton></div>
     </div>
-
-    <div v-else-if="empty" class="admin-empty-state border-dashed p-8 text-sm text-gray-500 dark:text-gray-400">
-      {{ t('admin.ops.alertEvents.empty') }}
-    </div>
-
-    <div v-else class="admin-list-surface">
-      <div class="max-h-[600px] overflow-y-auto" @scroll="onScroll">
-        <div v-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
-          <div
-            v-for="row in events"
-            :key="row.id"
-            class="admin-list-row cursor-pointer space-y-2 p-4"
-            @click="openDetail(row)"
-          >
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full px-2 py-1 text-[10px] font-bold" :class="severityBadgeClass(String(row.severity || ''))">
-                {{ row.severity || '-' }}
-              </span>
-              <span class="inline-flex items-center rounded-full px-2 py-1 text-[10px] font-bold ring-1 ring-inset" :class="statusBadgeClass(row.status)">
-                {{ formatStatusLabel(row.status) }}
-              </span>
-              <span class="ml-auto text-[11px] text-gray-500 dark:text-gray-400">
-                {{ formatDateTime(row.fired_at || row.created_at) }}
-              </span>
-            </div>
-            <div class="text-xs font-semibold text-gray-900 dark:text-white">{{ row.title || '-' }}</div>
-            <div v-if="row.description" class="line-clamp-2 text-[11px] text-gray-500 dark:text-gray-400">
-              {{ row.description }}
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
-              <span><span class="font-mono">#{{ row.rule_id }}</span> · {{ formatDurationLabel(row) }}</span>
-              <span class="inline-flex items-center gap-1">
-                <Icon
-                  v-if="row.email_sent"
-                  name="checkCircle"
-                  size="xs"
-                  class="text-green-600 dark:text-green-400"
-                />
-                <Icon
-                  v-else
-                  name="ban"
-                  size="xs"
-                  class="text-gray-400 dark:text-gray-500"
-                />
-                {{ row.email_sent ? t('admin.ops.alertEvents.table.emailSent') : t('admin.ops.alertEvents.table.emailIgnored') }}
-              </span>
-            </div>
-            <div class="text-[11px] text-gray-400 dark:text-gray-500">{{ formatDimensionsSummary(row) }}</div>
+    <PDialog :open="showDetail" :title="t('admin.ops.alertEvents.detail.title')" :close-label="t('common.close')" width="wide"
+      :dismissible="!detailActionLoading" :close-on-backdrop="true" @update:open="!$event && closeDetail()">
+      <div class="ops-alert-detail" :aria-busy="detailLoading || detailActionLoading">
+        <PInlineAlert v-if="detailError" tone="danger" :title="detailError">
+          <template #actions><PButton variant="ghost" :loading="detailLoading" @click="loadDetail">{{ t('common.retry') }}</PButton></template>
+        </PInlineAlert>
+        <PSkeleton v-if="detailLoading" height="220px" />
+        <template v-else-if="selected">
+          <div class="ops-alert-badges"><PBadge :tone="severityTone(selected.severity)">{{ selected.severity || '-' }}</PBadge><PBadge :tone="statusTone(selected.status)">{{ formatStatusLabel(selected.status) }}</PBadge></div>
+          <div><h3>{{ selected.title || '-' }}</h3><p v-if="selected.description" class="ops-alert-description">{{ selected.description }}</p></div>
+          <dl class="ops-alert-values">
+            <div><dt>{{ t('admin.ops.alertEvents.detail.firedAt') }}</dt><dd>{{ formatDateTime(selected.fired_at || selected.created_at) }}</dd></div>
+            <div><dt>{{ t('admin.ops.alertEvents.detail.resolvedAt') }}</dt><dd>{{ selected.resolved_at ? formatDateTime(selected.resolved_at) : '-' }}</dd></div>
+            <div><dt>{{ t('admin.ops.alertEvents.detail.ruleId') }}</dt><dd>#{{ selected.rule_id }}</dd></div>
+            <div><dt>{{ t('admin.ops.alertEvents.detail.dimensions') }}</dt><dd>{{ formatDimensionsSummary(selected) }}</dd></div>
+          </dl>
+          <nav class="ops-alert-links" :aria-label="t('admin.ops.alertEvents.detail.title')">
+            <a class="ops-alert-link" :href="'/admin/ops?open_alert_rules=1&alert_rule_id=' + selected.rule_id">{{ t('admin.ops.alertEvents.detail.viewRule') }}</a>
+            <a class="ops-alert-link" :href="'/admin/ops?platform=' + encodeURIComponent(getDimensionString(selected, 'platform')) + '&group_id=' + (selected.dimensions?.group_id || '') + '&error_type=request&open_error_details=1'">{{ t('admin.ops.alertEvents.detail.viewLogs') }}</a>
+          </nav>
+          <PInlineAlert v-if="actionError" tone="danger" :title="actionError" />
+          <PInlineAlert v-if="actionSuccess" tone="success" :title="actionSuccess" />
+          <div class="ops-alert-actions">
+            <PSelect v-model="silenceDuration" :options="silenceDurationOptions" :label="t('admin.ops.alertEvents.detail.silence')" :disabled="detailActionLoading" />
+            <PButton variant="secondary" :disabled="detailActionLoading" @click="silenceAlert">{{ t('admin.ops.alertEvents.detail.silence') }}</PButton>
+            <PButton variant="secondary" :disabled="detailActionLoading" @click="manualResolve">{{ t('admin.ops.alertEvents.detail.manualResolve') }}</PButton>
           </div>
-        </div>
-        <table v-else class="min-w-full divide-y divide-gray-200 dark:divide-dark-700">
-          <thead class="sticky top-0 z-10 bg-gray-50 dark:bg-dark-900">
-            <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertEvents.table.time') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertEvents.table.severity') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertEvents.table.platform') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertEvents.table.ruleId') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertEvents.table.title') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertEvents.table.duration') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertEvents.table.dimensions') }}
-              </th>
-              <th class="px-4 py-3 text-right text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertEvents.table.email') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-800">
-            <tr
-              v-for="row in events"
-              :key="row.id"
-              class="admin-list-row cursor-pointer"
-              @click="openDetail(row)"
-              :title="row.title || ''"
-            >
-              <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-300">
-                {{ formatDateTime(row.fired_at || row.created_at) }}
-              </td>
-              <td class="whitespace-nowrap px-4 py-3">
-                <div class="flex items-center gap-2">
-                  <span class="rounded-full px-2 py-1 text-[10px] font-bold" :class="severityBadgeClass(String(row.severity || ''))">
-                    {{ row.severity || '-' }}
-                  </span>
-                  <span class="inline-flex items-center rounded-full px-2 py-1 text-[10px] font-bold ring-1 ring-inset" :class="statusBadgeClass(row.status)">
-                    {{ formatStatusLabel(row.status) }}
-                  </span>
-                </div>
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-300">
-                {{ getDimensionString(row, 'platform') || '-' }}
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-300">
-                <span class="font-mono">#{{ row.rule_id }}</span>
-              </td>
-              <td class="min-w-[260px] px-4 py-3 text-xs text-gray-700 dark:text-gray-200">
-                <div class="font-semibold truncate max-w-[360px]">{{ row.title || '-' }}</div>
-                <div v-if="row.description" class="mt-0.5 line-clamp-2 text-[11px] text-gray-500 dark:text-gray-400">
-                  {{ row.description }}
-                </div>
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-300">
-                {{ formatDurationLabel(row) }}
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-[11px] text-gray-500 dark:text-gray-400">
-                {{ formatDimensionsSummary(row) }}
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-right text-xs">
-                <span
-                  class="inline-flex items-center justify-end gap-1.5"
-                  :title="row.email_sent ? t('admin.ops.alertEvents.table.emailSent') : t('admin.ops.alertEvents.table.emailIgnored')"
-                >
-                  <Icon
-                    v-if="row.email_sent"
-                    name="checkCircle"
-                    size="sm"
-                    class="text-green-600 dark:text-green-400"
-                  />
-                  <Icon
-                    v-else
-                    name="ban"
-                    size="sm"
-                    class="text-gray-400 dark:text-gray-500"
-                  />
-                  <span class="text-[11px] font-bold text-gray-600 dark:text-gray-300">
-                    {{ row.email_sent ? t('admin.ops.alertEvents.table.emailSent') : t('admin.ops.alertEvents.table.emailIgnored') }}
-                  </span>
-                </span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <div v-if="loadingMore" class="flex items-center justify-center gap-2 py-3 text-xs text-gray-500 dark:text-gray-400">
-          <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          {{ t('admin.ops.alertEvents.loading') }}
-        </div>
-        <div v-else-if="!hasMore && events.length > 0" class="py-3 text-center text-xs text-gray-400">
-          -
-        </div>
+          <section class="ops-alert-history" :aria-busy="historyLoading" aria-labelledby="ops-alert-history-heading">
+            <header class="ops-alert-heading"><h3 id="ops-alert-history-heading">{{ t('admin.ops.alertEvents.detail.historyTitle') }}</h3><PSelect v-model="historyRange" :options="historyRangeOptions" :label="t('admin.ops.systemLogs.timeRange')" /></header>
+            <p class="ops-alert-description">{{ t('admin.ops.alertEvents.detail.historyHint') }}</p>
+            <PInlineAlert v-if="historyError" tone="danger" :title="historyError"><template #actions><PButton variant="ghost" :loading="historyLoading" @click="loadHistory">{{ t('common.retry') }}</PButton></template></PInlineAlert>
+            <PSkeleton v-if="historyLoading && !history.length" height="140px" />
+            <PEmptyState v-else-if="!history.length && !historyError" :title="t('admin.ops.alertEvents.detail.historyEmpty')" />
+            <PTable v-else-if="history.length" :caption="t('admin.ops.alertEvents.detail.historyTitle')">
+              <thead><tr><th scope="col">{{ t('admin.ops.alertEvents.table.time') }}</th><th scope="col">{{ t('admin.ops.alertEvents.table.status') }}</th><th scope="col">{{ t('admin.ops.alertEvents.table.metric') }}</th></tr></thead>
+              <tbody><tr v-for="event in history" :key="event.id"><th scope="row">{{ formatDateTime(event.fired_at || event.created_at) }}</th><td><PBadge :tone="statusTone(event.status)">{{ formatStatusLabel(event.status) }}</PBadge></td><td>{{ historyMetric(event) }}</td></tr></tbody>
+            </PTable>
+          </section>
+        </template>
       </div>
-    </div>
-
-    <BaseDialog
-      :show="showDetail"
-      :title="t('admin.ops.alertEvents.detail.title')"
-      width="wide"
-      :close-on-click-outside="true"
-      @close="closeDetail"
-    >
-      <div v-if="detailLoading" class="flex items-center justify-center py-10 text-sm text-gray-500 dark:text-gray-400">
-        {{ t('admin.ops.alertEvents.detail.loading') }}
-      </div>
-
-      <div v-else-if="!selected" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
-        {{ t('admin.ops.alertEvents.detail.empty') }}
-      </div>
-
-      <div v-else class="space-y-5">
-        <div class="admin-form-section !space-y-3 !p-4">
-          <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex items-center rounded-full px-2 py-1 text-[10px] font-bold" :class="severityBadgeClass(String(selected.severity || ''))">
-                  {{ selected.severity || '-' }}
-                </span>
-                <span class="inline-flex items-center rounded-full px-2 py-1 text-[10px] font-bold ring-1 ring-inset" :class="statusBadgeClass(selected.status)">
-                  {{ formatStatusLabel(selected.status) }}
-                </span>
-              </div>
-              <div class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">
-                {{ selected.title || '-' }}
-              </div>
-              <div v-if="selected.description" class="mt-1 whitespace-pre-wrap text-xs text-gray-600 dark:text-gray-300">
-                {{ selected.description }}
-              </div>
-            </div>
-
-            <div class="flex flex-wrap gap-2">
-              <div class="admin-toolbar-surface flex items-center gap-2 !rounded-xl !px-2 !py-1">
-                <span class="text-[11px] font-bold text-gray-600 dark:text-gray-300">{{ t('admin.ops.alertEvents.detail.silence') }}</span>
-                <Select
-                  :model-value="silenceDuration"
-                  :options="silenceDurationOptions"
-                  class="w-[110px]"
-                  @change="silenceDuration = String($event || '1h')"
-                />
-                <button type="button" class="btn btn-secondary btn-sm" :disabled="detailActionLoading" @click="silenceAlert">
-                  <Icon name="ban" size="sm" />
-                  {{ t('common.apply') }}
-                </button>
-              </div>
-
-              <button type="button" class="btn btn-secondary btn-sm" :disabled="detailActionLoading" @click="manualResolve">
-                <Icon name="checkCircle" size="sm" />
-                {{ t('admin.ops.alertEvents.detail.manualResolve') }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="admin-form-section !space-y-1 !p-4">
-              <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.alertEvents.detail.firedAt') }}</div>
-              <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">{{ formatDateTime(selected.fired_at || selected.created_at) }}</div>
-            </div>
-            <div class="admin-form-section !space-y-1 !p-4">
-              <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.alertEvents.detail.resolvedAt') }}</div>
-              <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">{{ selected.resolved_at ? formatDateTime(selected.resolved_at) : '-' }}</div>
-            </div>
-            <div class="admin-form-section !space-y-2 !p-4">
-              <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.alertEvents.detail.ruleId') }}</div>
-              <div class="mt-1 flex flex-wrap items-center gap-2">
-                <div class="font-mono text-sm font-bold text-gray-900 dark:text-white">#{{ selected.rule_id }}</div>
-                <a
-                  class="admin-inline-action !min-h-7 !min-w-0 !flex-row !gap-1 !rounded-md !px-2 !py-1 !text-[11px] !font-bold"
-                  :href="`/admin/ops?open_alert_rules=1&alert_rule_id=${selected.rule_id}`"
-                >
-                  <Icon name="externalLink" size="xs" />
-                  {{ t('admin.ops.alertEvents.detail.viewRule') }}
-                </a>
-                <a
-                  class="admin-inline-action !min-h-7 !min-w-0 !flex-row !gap-1 !rounded-md !px-2 !py-1 !text-[11px] !font-bold"
-                  :href="`/admin/ops?platform=${encodeURIComponent(getDimensionString(selected,'platform')||'')}&group_id=${selected.dimensions?.group_id || ''}&error_type=request&open_error_details=1`"
-                >
-                  <Icon name="externalLink" size="xs" />
-                  {{ t('admin.ops.alertEvents.detail.viewLogs') }}
-                </a>
-              </div>
-            </div>
-            <div class="admin-form-section !space-y-1 !p-4">
-              <div class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.alertEvents.detail.dimensions') }}</div>
-              <div class="mt-1 text-sm text-gray-900 dark:text-white">
-                <div v-if="getDimensionString(selected, 'platform')">platform={{ getDimensionString(selected, 'platform') }}</div>
-                <div v-if="selected.dimensions?.group_id">group_id={{ selected.dimensions.group_id }}</div>
-                <div v-if="getDimensionString(selected, 'region')">region={{ getDimensionString(selected, 'region') }}</div>
-              </div>
-            </div>
-          </div>
-
-
-        <div class="admin-list-surface p-4">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.alertEvents.detail.historyTitle') }}</div>
-              <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.alertEvents.detail.historyHint') }}</div>
-            </div>
-            <Select :model-value="historyRange" :options="historyRangeOptions" class="w-[140px]" @change="historyRange = String($event || '7d')" />
-          </div>
-
-          <div v-if="historyLoading" class="py-6 text-center text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.ops.alertEvents.detail.historyLoading') }}
-          </div>
-          <div v-else-if="history.length === 0" class="py-6 text-center text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.ops.alertEvents.detail.historyEmpty') }}
-          </div>
-          <div v-else class="admin-list-surface !rounded-xl">
-            <table class="min-w-full divide-y divide-gray-100 dark:divide-dark-700">
-              <thead class="bg-gray-50 dark:bg-dark-900">
-                <tr>
-                  <th class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.ops.alertEvents.table.time') }}</th>
-                  <th class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.ops.alertEvents.table.status') }}</th>
-                  <th class="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ t('admin.ops.alertEvents.table.metric') }}</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-gray-100 dark:divide-dark-700">
-                <tr v-for="it in history" :key="it.id" class="admin-list-row">
-                  <td class="px-3 py-2 text-xs text-gray-600 dark:text-gray-300">{{ formatDateTime(it.fired_at || it.created_at) }}</td>
-                  <td class="px-3 py-2 text-xs">
-                    <span class="inline-flex items-center rounded-full px-2 py-1 text-[10px] font-bold ring-1 ring-inset" :class="statusBadgeClass(it.status)">
-                      {{ formatStatusLabel(it.status) }}
-                    </span>
-                  </td>
-                  <td class="px-3 py-2 text-xs text-gray-600 dark:text-gray-300">
-                    <span v-if="typeof it.metric_value === 'number' && typeof it.threshold_value === 'number'">
-                      {{ it.metric_value.toFixed(2) }} / {{ it.threshold_value.toFixed(2) }}
-                    </span>
-                    <span v-else>-</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </BaseDialog>
-  </div>
+    </PDialog>
+  </section>
 </template>
+
+<style scoped>
+.ops-alert-events { display: grid; gap: 16px; min-width: 0; padding-top: 24px; border-top: 1px solid var(--p-color-border-subtle); color: var(--p-color-text); }
+.ops-alert-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.ops-alert-heading h2, .ops-alert-heading h3, .ops-alert-detail h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.ops-alert-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ops-alert-filters > .p-select { width: 140px; }
+.ops-alert-scroll { max-height: 600px; overflow: auto; min-width: 0; }
+.ops-alert-scroll :deep(.p-table-scroll) { overflow: visible; }
+.ops-alert-scroll :deep(thead) { position: sticky; top: 0; z-index: 1; background: var(--p-color-surface); }
+.ops-alert-scroll :deep(thead th) { min-width: 80px; }
+.ops-alert-title-cell { min-width: 240px; max-width: 360px; text-align: start; font-weight: 500; background: inherit; color: var(--p-color-text); }
+.ops-alert-link { display: inline; border: 0; padding: 0; background: none; color: var(--p-color-primary); font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.ops-alert-link:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 3px; border-radius: 2px; }
+.ops-alert-badges, .ops-alert-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ops-alert-nowrap { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ops-alert-description { margin: 6px 0 0; font-size: 12px; font-weight: 400; line-height: 1.6; color: var(--p-color-text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ops-alert-dimensions { margin: 8px 0 0; font-size: 12px; color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.ops-alert-more { display: flex; justify-content: center; padding: 12px; }
+.ops-alert-records { display: grid; gap: 12px; }
+.ops-alert-records h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.ops-alert-meta time { margin-inline-start: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--p-color-text-secondary); }
+.ops-alert-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin: 16px 0 0; }
+.ops-alert-values > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.ops-alert-values dt { font-size: 12px; color: var(--p-color-text-secondary); }
+.ops-alert-values dd { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ops-alert-detail { display: grid; gap: 16px; }
+.ops-alert-links, .ops-alert-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ops-alert-actions { padding-block: 16px; border-block: 1px solid var(--p-color-border-subtle); }
+.ops-alert-actions > .p-select { width: 120px; }
+.ops-alert-history { display: grid; gap: 12px; min-width: 0; }
+.ops-alert-history > .ops-alert-description { margin: 0; }
+.ops-alert-history :deep(tbody th) { text-align: start; font-size: 12px; font-weight: 400; background: inherit; color: var(--p-color-text); }
+.ops-alert-history :deep(td:last-child) { text-align: end; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .ops-alert-values { gap: 12px; } .ops-alert-filters > .p-select { flex: 1 1 calc(50% - 8px); min-width: 0; } }
+</style>

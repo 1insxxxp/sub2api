@@ -952,7 +952,7 @@ function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'cri
       <summary>{{ t('admin.ops.metricDefinitions') }}</summary>
       <dl class="ops-submetrics"><div v-for="key in ['totalRequests', 'qps', 'sla', 'latency', 'ttft', 'errors', 'upstreamErrors', 'outputTps', 'cpu', 'memory', 'db', 'redis', 'goroutines', 'jobs']" :key="key"><dd>{{ t('admin.ops.tooltips.' + key) }}</dd></div></dl>
     </details>
-    <PDialog v-model:open="showJobsDetails" :title="t('admin.ops.jobs')" :close-label="t('common.close')" size="wide">
+    <PDialog v-model:open="showJobsDetails" :title="t('admin.ops.jobs')" :close-label="t('common.close')" width="wide">
       <p v-if="!jobHeartbeats.length">{{ t('admin.ops.noData') }}</p>
       <div v-for="hb in jobHeartbeats" :key="hb.job_name" class="ops-job">
         <div class="ops-section-heading"><h3>{{ hb.job_name }}</h3><span>{{ hb.last_duration_ms == null ? '-' : hb.last_duration_ms + ' ms' }}</span></div>

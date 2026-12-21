@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import Select, { type SelectOption } from '@/components/common/Select.vue'
+import { PBadge, PButton, PCombobox, PDialog, PEmptyState, PFormField, PIconButton, PInlineAlert, PInput, PRecordCard, PSelect, PSkeleton, PSwitch, PTable, type Option, type Tone } from '@/components/passion'
+import { extractApiErrorMessage } from '@/utils/apiError'
 import { adminAPI } from '@/api'
 import { opsAPI } from '@/api/admin/ops'
 import type { AlertRule, MetricType, Operator } from '../types'
@@ -20,17 +19,32 @@ const isDesktopViewport = useMediaQuery('(min-width: 768px)')
 
 const loading = ref(false)
 const rules = ref<AlertRule[]>([])
+const loadError = ref('')
+const groupError = ref('')
+const groupLoading = ref(false)
+const saveError = ref('')
+const deleteError = ref('')
+const deleting = ref(false)
+const deleteCancel = ref<InstanceType<typeof PButton>>()
+const heading = ref<HTMLElement>()
+const groupSearch = ref('')
+let requestId = 0
+let groupRequestId = 0
+let disposed = false
+onBeforeUnmount(() => { disposed = true; requestId++; groupRequestId++ })
 
 async function load() {
+  const current = ++requestId
   loading.value = true
+  loadError.value = ''
   try {
-    rules.value = await opsAPI.listAlertRules()
+    const data = await opsAPI.listAlertRules()
+    if (current === requestId) rules.value = data
   } catch (err: any) {
     console.error('[OpsAlertRulesCard] Failed to load rules', err)
-    appStore.showError(err?.response?.data?.detail || t('admin.ops.alertRules.loadFailed'))
-    rules.value = []
+    if (current === requestId) loadError.value = extractApiErrorMessage(err, t('admin.ops.alertRules.loadFailed'))
   } finally {
-    loading.value = false
+    if (current === requestId) loading.value = false
   }
 }
 
@@ -73,15 +87,21 @@ function parsePositiveInt(value: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
-const groupOptionsBase = ref<SelectOption[]>([])
+const groupOptionsBase = ref<Option<number>[]>([])
 
 async function loadGroups() {
+  const current = ++groupRequestId
+  groupLoading.value = true
+  groupError.value = ''
   try {
     const list = await adminAPI.groups.getAll()
+    if (current !== groupRequestId) return
     groupOptionsBase.value = list.map((g) => ({ value: g.id, label: g.name }))
   } catch (err) {
     console.error('[OpsAlertRulesCard] Failed to load groups', err)
-    groupOptionsBase.value = []
+    if (current === groupRequestId) groupError.value = extractApiErrorMessage(err, t('admin.ops.alertRules.groupsLoadFailed'))
+  } finally {
+    if (current === groupRequestId) groupLoading.value = false
   }
 }
 
@@ -92,11 +112,11 @@ const isGroupMetricSelected = computed(() => {
 
 const draftGroupId = computed<number | null>({
   get() {
-    return parsePositiveInt(draft.value?.filters?.group_id)
+    return parsePositiveInt(draft.value?.filters?.group_id) ?? (isGroupMetricSelected.value ? null : 0)
   },
   set(value) {
     if (!draft.value) return
-    if (value == null) {
+    if (value == null || value === 0) {
       if (!draft.value.filters) return
       delete draft.value.filters.group_id
       if (Object.keys(draft.value.filters).length === 0) {
@@ -109,9 +129,9 @@ const draftGroupId = computed<number | null>({
   }
 })
 
-const groupOptions = computed<SelectOption[]>(() => {
+const groupOptions = computed<Option<number>[]>(() => {
   if (isGroupMetricSelected.value) return groupOptionsBase.value
-  return [{ value: null, label: t('admin.ops.alertRules.form.allGroups') }, ...groupOptionsBase.value]
+  return [{ value: 0, label: t('admin.ops.alertRules.form.allGroups') }, ...groupOptionsBase.value]
 })
 
 const metricDefinitions = computed(() => {
@@ -251,7 +271,7 @@ const selectedMetricDefinition = computed(() => {
 })
 
 const metricOptions = computed(() => {
-  const buildGroup = (group: MetricGroup): SelectOption[] => {
+  const buildGroup = (group: MetricGroup): Option<string>[] => {
     const items = metricDefinitions.value.filter((m) => m.group === group)
     if (items.length === 0) return []
     const headerValue = `__group__${group}`
@@ -259,8 +279,7 @@ const metricOptions = computed(() => {
       {
         value: headerValue,
         label: t(`admin.ops.alertRules.metricGroups.${group}`),
-        disabled: true,
-        kind: 'group'
+        disabled: true
       },
       ...items.map((m) => ({ value: m.type, label: m.label }))
     ]
@@ -301,12 +320,18 @@ function newRuleDraft(): AlertRule {
 }
 
 function openCreate() {
+  if (saving.value) return
+  saveError.value = ''
+  groupSearch.value = ''
   editingId.value = null
   draft.value = newRuleDraft()
   showEditor.value = true
 }
 
 function openEdit(rule: AlertRule) {
+  if (saving.value) return
+  saveError.value = ''
+  groupSearch.value = ''
   editingId.value = rule.id ?? null
   draft.value = JSON.parse(JSON.stringify(rule))
   showEditor.value = true
@@ -337,26 +362,28 @@ const editorValidation = computed(() => {
 })
 
 async function save() {
-  if (!draft.value) return
+  if (!draft.value || saving.value) return
   if (!editorValidation.value.valid) {
-    appStore.showError(editorValidation.value.errors[0] || t('admin.ops.alertRules.validation.invalid'))
+    saveError.value = editorValidation.value.errors[0] || t('admin.ops.alertRules.validation.invalid')
     return
   }
   saving.value = true
+  saveError.value = ''
   try {
     if (editingId.value) {
       await opsAPI.updateAlertRule(editingId.value, draft.value)
     } else {
       await opsAPI.createAlertRule(draft.value)
     }
+    if (disposed) return
     showEditor.value = false
     draft.value = null
     editingId.value = null
     await load()
-    appStore.showSuccess(t('admin.ops.alertRules.saveSuccess'))
+    if (!disposed) appStore.showSuccess(t('admin.ops.alertRules.saveSuccess'))
   } catch (err: any) {
     console.error('[OpsAlertRulesCard] Failed to save rule', err)
-    appStore.showError(err?.response?.data?.detail || t('admin.ops.alertRules.saveFailed'))
+    if (!disposed) saveError.value = extractApiErrorMessage(err, t('admin.ops.alertRules.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -366,268 +393,130 @@ const showDeleteConfirm = ref(false)
 const pendingDelete = ref<AlertRule | null>(null)
 
 function requestDelete(rule: AlertRule) {
+  if (deleting.value) return
+  deleteError.value = ''
   pendingDelete.value = rule
   showDeleteConfirm.value = true
 }
 
 async function confirmDelete() {
-  if (!pendingDelete.value?.id) return
+  if (!pendingDelete.value?.id || deleting.value) return
+  deleting.value = true
+  deleteError.value = ''
   try {
     await opsAPI.deleteAlertRule(pendingDelete.value.id)
+    if (disposed) return
     showDeleteConfirm.value = false
     pendingDelete.value = null
     await load()
-    appStore.showSuccess(t('admin.ops.alertRules.deleteSuccess'))
+    if (!disposed) {
+      appStore.showSuccess(t('admin.ops.alertRules.deleteSuccess'))
+      await nextTick()
+      heading.value?.focus({ preventScroll: true })
+    }
   } catch (err: any) {
     console.error('[OpsAlertRulesCard] Failed to delete rule', err)
-    appStore.showError(err?.response?.data?.detail || t('admin.ops.alertRules.deleteFailed'))
+    if (!disposed) deleteError.value = extractApiErrorMessage(err, t('admin.ops.alertRules.deleteFailed'))
+  } finally {
+    deleting.value = false
   }
 }
 
 function cancelDelete() {
+  if (deleting.value) return
   showDeleteConfirm.value = false
   pendingDelete.value = null
+}
+function closeEditor() {
+  if (!saving.value) showEditor.value = false
+}
+
+function numericValue(value: string | number): number {
+  return typeof value === 'string' && value.trim() === '' ? NaN : Number(value)
+}
+function severityTone(value: string): Tone {
+  if (value === 'P0') return 'danger'
+  if (value === 'P1') return 'warning'
+  if (value === 'P2') return 'info'
+  return 'neutral'
 }
 </script>
 
 <template>
-  <div class="admin-surface p-6">
-    <div class="mb-4 flex flex-wrap items-start justify-between gap-3 sm:gap-4">
-      <div>
-        <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.alertRules.title') }}</h3>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.ops.alertRules.description') }}</p>
+  <section class="ops-alert-rules" :aria-busy="loading" aria-labelledby="ops-alert-rules-heading">
+    <header class="ops-rules-heading">
+      <h3 id="ops-alert-rules-heading" ref="heading" class="p-visually-hidden" tabindex="-1">{{ t('admin.ops.alertRules.title') }}</h3>
+      <div class="ops-rules-actions"><PButton icon="plus" :disabled="loading" @click="openCreate">{{ t('admin.ops.alertRules.create') }}</PButton><PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="load" /></div>
+    </header>
+    <PInlineAlert v-if="loadError" tone="danger" :title="loadError"><template #actions><PButton variant="ghost" :loading="loading" @click="load">{{ t('common.retry') }}</PButton></template></PInlineAlert>
+    <PSkeleton v-if="loading && !rules.length" height="220px" />
+    <PEmptyState v-else-if="!rules.length && !loadError" :title="t('admin.ops.alertRules.empty')" />
+    <div v-else-if="rules.length" class="ops-rules-scroll">
+      <div v-if="!isDesktopViewport" class="ops-rules-records">
+        <PRecordCard v-for="row in sortedRules" :key="row.id">
+          <template #identity><h4>{{ row.name }}</h4></template>
+          <template #status><PBadge :tone="severityTone(row.severity)">{{ row.severity }}</PBadge></template>
+          <template #summary><p v-if="row.description" class="ops-rules-description">{{ row.description }}</p><p class="ops-rules-metric">{{ row.metric_type }} {{ row.operator }} {{ row.threshold }}</p><PBadge :tone="row.enabled ? 'success' : 'neutral'">{{ row.enabled ? t('common.enabled') : t('common.disabled') }}</PBadge><p v-if="row.updated_at" class="ops-rules-description">{{ formatDateTime(row.updated_at) }}</p></template>
+          <template #actions><PIconButton icon="edit" :label="t('common.edit') + ' ' + row.name" @click="openEdit(row)" /><PIconButton icon="trash" :label="t('common.delete') + ' ' + row.name" @click="requestDelete(row)" /></template>
+        </PRecordCard>
       </div>
-
-      <div class="flex items-center gap-2">
-        <button class="btn btn-sm btn-primary" :disabled="loading" @click="openCreate">
-          {{ t('admin.ops.alertRules.create') }}
-        </button>
-        <button
-          class="admin-inline-action !min-h-9 !min-w-0 !flex-row !gap-1.5 !rounded-lg !px-3 !py-1.5 !font-bold disabled:cursor-not-allowed disabled:opacity-50"
-          :disabled="loading"
-          @click="load"
-        >
-          <svg class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          {{ t('common.refresh') }}
-        </button>
-      </div>
+      <PTable v-else :caption="t('admin.ops.alertRules.title')">
+        <thead><tr><th scope="col">{{ t('admin.ops.alertRules.table.name') }}</th><th scope="col">{{ t('admin.ops.alertRules.table.metric') }}</th><th scope="col">{{ t('admin.ops.alertRules.table.severity') }}</th><th scope="col">{{ t('admin.ops.alertRules.table.enabled') }}</th><th scope="col">{{ t('admin.ops.alertRules.table.actions') }}</th></tr></thead>
+        <tbody><tr v-for="row in sortedRules" :key="row.id">
+          <th scope="row"><span>{{ row.name }}</span><p v-if="row.description" class="ops-rules-description">{{ row.description }}</p><p v-if="row.updated_at" class="ops-rules-description">{{ formatDateTime(row.updated_at) }}</p></th>
+          <td class="ops-rules-metric">{{ row.metric_type }} {{ row.operator }} {{ row.threshold }}</td><td><PBadge :tone="severityTone(row.severity)">{{ row.severity }}</PBadge></td><td><PBadge :tone="row.enabled ? 'success' : 'neutral'">{{ row.enabled ? t('common.enabled') : t('common.disabled') }}</PBadge></td>
+          <td><div class="ops-rules-actions"><PIconButton icon="edit" :label="t('common.edit') + ' ' + row.name" @click="openEdit(row)" /><PIconButton icon="trash" :label="t('common.delete') + ' ' + row.name" @click="requestDelete(row)" /></div></td>
+        </tr></tbody>
+      </PTable>
     </div>
-
-    <div v-if="loading" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
-      {{ t('admin.ops.alertRules.loading') }}
-    </div>
-
-    <div v-else-if="sortedRules.length === 0" class="admin-empty-state border-dashed p-8 text-sm text-gray-500 dark:text-gray-400">
-      {{ t('admin.ops.alertRules.empty') }}
-    </div>
-
-    <div v-else class="admin-list-surface max-h-[520px]">
-      <div class="max-h-[520px] overflow-y-auto">
-        <div v-if="!isDesktopViewport" class="divide-y divide-gray-100 dark:divide-dark-800">
-          <div v-for="row in sortedRules" :key="row.id" class="space-y-2 p-4">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-gray-900 dark:text-white">{{ row.name }}</div>
-                <div v-if="row.description" class="mt-0.5 line-clamp-2 text-[11px] text-gray-500 dark:text-gray-400">
-                  {{ row.description }}
-                </div>
-              </div>
-              <span class="shrink-0 text-xs font-bold text-gray-700 dark:text-gray-200">{{ row.severity }}</span>
-            </div>
-            <div class="text-xs text-gray-700 dark:text-gray-200">
-              <span class="font-mono">{{ row.metric_type }}</span>
-              <span class="mx-1 text-gray-400">{{ row.operator }}</span>
-              <span class="font-mono">{{ row.threshold }}</span>
-            </div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs text-gray-700 dark:text-gray-200">
-                {{ row.enabled ? t('common.enabled') : t('common.disabled') }}
-              </span>
-              <div class="flex items-center gap-2">
-                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{ t('common.edit') }}</button>
-                <button class="btn btn-sm btn-danger" @click="requestDelete(row)">{{ t('common.delete') }}</button>
-              </div>
-            </div>
-            <div v-if="row.updated_at" class="text-[10px] text-gray-400">
-              {{ formatDateTime(row.updated_at) }}
-            </div>
-          </div>
+    <PDialog :open="showEditor" :title="editingId ? t('admin.ops.alertRules.editTitle') : t('admin.ops.alertRules.createTitle')" :close-label="t('common.close')" width="wide" :dismissible="!saving" @update:open="!$event && closeEditor()">
+      <form v-if="draft" id="ops-alert-rule-form" class="ops-rule-form" novalidate @submit.prevent="save">
+        <PInlineAlert v-if="saveError" tone="danger" :title="saveError" />
+        <PInlineAlert v-if="!editorValidation.valid" tone="warning" :title="t('admin.ops.alertRules.validation.title')"><ul><li v-for="error in editorValidation.errors" :key="error">{{ error }}</li></ul></PInlineAlert>
+        <div class="ops-rule-fields">
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.name')" required class="ops-rule-wide"><PInput :id="field.controlId" v-model="draft.name" :disabled="saving" required /></PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.description')" class="ops-rule-wide"><PInput :id="field.controlId" :model-value="draft.description || ''" :disabled="saving" @update:model-value="draft.description = $event" /></PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.metric')" :help="selectedMetricDefinition?.description"><PSelect :id="field.controlId" v-model="draft.metric_type" :label="t('admin.ops.alertRules.form.metric')" :options="metricOptions" :disabled="saving" :aria-describedby="field.describedBy" /></PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.operator')"><PSelect :id="field.controlId" v-model="draft.operator" :label="t('admin.ops.alertRules.form.operator')" :options="operatorOptions" :disabled="saving" /></PFormField>
+          <p v-if="selectedMetricDefinition" class="ops-rule-wide ops-rules-description">{{ t('admin.ops.alertRules.hints.recommended', { operator: selectedMetricDefinition.recommendedOperator, threshold: selectedMetricDefinition.recommendedThreshold, unit: selectedMetricDefinition.unit || '' }) }}</p>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.groupId')" :required="isGroupMetricSelected" :help="isGroupMetricSelected ? t('admin.ops.alertRules.hints.groupRequired') : t('admin.ops.alertRules.hints.groupOptional')" class="ops-rule-wide">
+            <PCombobox :id="field.controlId" v-model="draftGroupId" v-model:query="groupSearch" :label="t('admin.ops.alertRules.form.groupId')" :options="groupOptions" :loading="groupLoading" :query-error="groupError" :retry-label="t('common.retry')" :loading-label="t('common.loading')" :empty-label="t('common.noData')" :placeholder="t('admin.ops.alertRules.form.groupPlaceholder')" :disabled="saving" :aria-describedby="field.describedBy" :aria-invalid="isGroupMetricSelected && !draftGroupId" @retry="loadGroups" />
+          </PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.threshold')"><PInput :id="field.controlId" :model-value="Number.isFinite(draft.threshold) ? String(draft.threshold) : ''" type="number" step="any" :disabled="saving" @update:model-value="draft.threshold = numericValue($event)" /></PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.severity')"><PSelect :id="field.controlId" v-model="draft.severity" :label="t('admin.ops.alertRules.form.severity')" :options="severityOptions" :disabled="saving" /></PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.window')"><PSelect :id="field.controlId" v-model="draft.window_minutes" :label="t('admin.ops.alertRules.form.window')" :options="windowOptions" :disabled="saving" /></PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.sustained')"><PInput :id="field.controlId" :model-value="Number.isFinite(draft.sustained_minutes) ? String(draft.sustained_minutes) : ''" type="number" min="1" max="1440" step="1" :disabled="saving" @update:model-value="draft.sustained_minutes = numericValue($event)" /></PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.cooldown')"><PInput :id="field.controlId" :model-value="Number.isFinite(draft.cooldown_minutes) ? String(draft.cooldown_minutes) : ''" type="number" min="0" max="1440" step="1" :disabled="saving" @update:model-value="draft.cooldown_minutes = numericValue($event)" /></PFormField>
         </div>
-        <table v-else class="min-w-full divide-y divide-gray-200 dark:divide-dark-700">
-          <thead class="sticky top-0 z-10 bg-gray-50 dark:bg-dark-900">
-            <tr>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertRules.table.name') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertRules.table.metric') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertRules.table.severity') }}
-              </th>
-              <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertRules.table.enabled') }}
-              </th>
-              <th class="px-4 py-3 text-right text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {{ t('admin.ops.alertRules.table.actions') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-800">
-            <tr v-for="row in sortedRules" :key="row.id" class="admin-list-row">
-              <td class="px-4 py-3">
-                <div class="text-xs font-bold text-gray-900 dark:text-white">{{ row.name }}</div>
-                <div v-if="row.description" class="mt-0.5 line-clamp-2 text-[11px] text-gray-500 dark:text-gray-400">
-                  {{ row.description }}
-                </div>
-                <div v-if="row.updated_at" class="mt-1 text-[10px] text-gray-400">
-                  {{ formatDateTime(row.updated_at) }}
-                </div>
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-700 dark:text-gray-200">
-                <span class="font-mono">{{ row.metric_type }}</span>
-                <span class="mx-1 text-gray-400">{{ row.operator }}</span>
-                <span class="font-mono">{{ row.threshold }}</span>
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-200">
-                {{ row.severity }}
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-xs text-gray-700 dark:text-gray-200">
-                {{ row.enabled ? t('common.enabled') : t('common.disabled') }}
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-right text-xs">
-                <button class="btn btn-sm btn-secondary" @click="openEdit(row)">{{ t('common.edit') }}</button>
-                <button class="ml-2 btn btn-sm btn-danger" @click="requestDelete(row)">{{ t('common.delete') }}</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <BaseDialog
-      :show="showEditor"
-      :title="editingId ? t('admin.ops.alertRules.editTitle') : t('admin.ops.alertRules.createTitle')"
-      width="wide"
-      @close="showEditor = false"
-    >
-      <div class="space-y-4">
-        <div v-if="!editorValidation.valid" class="rounded-xl bg-red-50 p-4 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
-          <div class="font-bold">{{ t('admin.ops.alertRules.validation.title') }}</div>
-          <ul class="mt-1 list-disc pl-5">
-            <li v-for="e in editorValidation.errors" :key="e">{{ e }}</li>
-          </ul>
-        </div>
-
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div class="md:col-span-2">
-            <label class="input-label">{{ t('admin.ops.alertRules.form.name') }}</label>
-            <input v-model="draft!.name" class="input" type="text" />
-          </div>
-
-          <div class="md:col-span-2">
-            <label class="input-label">{{ t('admin.ops.alertRules.form.description') }}</label>
-            <input v-model="draft!.description" class="input" type="text" />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.metric') }}</label>
-            <Select v-model="draft!.metric_type" :options="metricOptions" />
-            <div v-if="selectedMetricDefinition" class="mt-1 space-y-0.5 text-xs text-gray-500 dark:text-gray-400">
-              <p>{{ selectedMetricDefinition.description }}</p>
-              <p>
-                {{
-                  t('admin.ops.alertRules.hints.recommended', {
-                    operator: selectedMetricDefinition.recommendedOperator,
-                    threshold: selectedMetricDefinition.recommendedThreshold,
-                    unit: selectedMetricDefinition.unit || ''
-                  })
-                }}
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.operator') }}</label>
-            <Select v-model="draft!.operator" :options="operatorOptions" />
-          </div>
-
-          <div class="md:col-span-2">
-            <label class="input-label">
-              {{ t('admin.ops.alertRules.form.groupId') }}
-              <span v-if="isGroupMetricSelected" class="ml-1 text-red-500">*</span>
-            </label>
-            <Select
-              v-model="draftGroupId"
-              :options="groupOptions"
-              searchable
-              :placeholder="t('admin.ops.alertRules.form.groupPlaceholder')"
-              :error="isGroupMetricSelected && !draftGroupId"
-            />
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ isGroupMetricSelected ? t('admin.ops.alertRules.hints.groupRequired') : t('admin.ops.alertRules.hints.groupOptional') }}
-            </p>
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.threshold') }}</label>
-            <input v-model.number="draft!.threshold" class="input" type="number" />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.severity') }}</label>
-            <Select v-model="draft!.severity" :options="severityOptions" />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.window') }}</label>
-            <Select v-model="draft!.window_minutes" :options="windowOptions" />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.sustained') }}</label>
-            <input v-model.number="draft!.sustained_minutes" class="input" type="number" min="1" max="1440" />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('admin.ops.alertRules.form.cooldown') }}</label>
-            <input v-model.number="draft!.cooldown_minutes" class="input" type="number" min="0" max="1440" />
-          </div>
-
-          <div class="admin-form-section flex items-center justify-between !space-y-0 !p-4 md:col-span-2">
-            <span class="text-xs font-bold text-gray-700 dark:text-gray-200">{{ t('admin.ops.alertRules.form.enabled') }}</span>
-            <input v-model="draft!.enabled" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-          </div>
-
-          <div class="admin-form-section flex items-center justify-between !space-y-0 !p-4 md:col-span-2">
-            <span class="text-xs font-bold text-gray-700 dark:text-gray-200">{{ t('admin.ops.alertRules.form.notifyEmail') }}</span>
-            <input v-model="draft!.notify_email" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-          </div>
-        </div>
-      </div>
-
-      <template #footer>
-        <div class="flex items-center justify-end gap-2">
-          <button class="btn btn-secondary" :disabled="saving" @click="showEditor = false">
-            {{ t('common.cancel') }}
-          </button>
-          <button class="btn btn-primary" :disabled="saving" @click="save">
-            {{ saving ? t('common.saving') : t('common.save') }}
-          </button>
-        </div>
-      </template>
-    </BaseDialog>
-
-    <ConfirmDialog
-      :show="showDeleteConfirm"
-      :title="t('admin.ops.alertRules.deleteConfirmTitle')"
-      :message="t('admin.ops.alertRules.deleteConfirmMessage')"
-      :confirmText="t('common.delete')"
-      :cancelText="t('common.cancel')"
-      @confirm="confirmDelete"
-      @cancel="cancelDelete"
-    />
-  </div>
+        <div class="ops-rule-toggles"><PSwitch v-model="draft.enabled" :label="t('admin.ops.alertRules.form.enabled')" :disabled="saving" /><PSwitch v-model="draft.notify_email" :label="t('admin.ops.alertRules.form.notifyEmail')" :disabled="saving" /></div>
+      </form>
+      <template #footer><PButton variant="secondary" :disabled="saving" @click="closeEditor">{{ t('common.cancel') }}</PButton><PButton form="ops-alert-rule-form" type="submit" :loading="saving">{{ t('common.save') }}</PButton></template>
+    </PDialog>
+    <PDialog :open="showDeleteConfirm" :title="t('admin.ops.alertRules.deleteConfirmTitle')" :close-label="t('common.close')" width="narrow" :dismissible="!deleting" :initial-focus="() => deleteCancel?.$el" @update:open="!$event && cancelDelete()">
+      <div class="ops-rule-delete"><PInlineAlert v-if="deleteError" tone="danger" :title="deleteError" /><strong>{{ pendingDelete?.name }}</strong><p>{{ t('admin.ops.alertRules.deleteConfirmMessage') }}</p></div>
+      <template #footer><PButton ref="deleteCancel" variant="secondary" :disabled="deleting" @click="cancelDelete">{{ t('common.cancel') }}</PButton><PButton variant="danger" :loading="deleting" @click="confirmDelete">{{ t('common.delete') }}</PButton></template>
+    </PDialog>
+  </section>
 </template>
+
+<style scoped>
+.ops-alert-rules { display: grid; gap: 16px; min-width: 0; color: var(--p-color-text); }
+.ops-rules-heading { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; }
+.ops-rules-heading h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.ops-rules-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.ops-rules-scroll { max-height: 520px; overflow: auto; }
+.ops-rules-scroll :deep(.p-table-scroll) { overflow: visible; }
+.ops-rules-scroll :deep(tbody th) { min-width: 170px; max-width: 290px; background: inherit; color: var(--p-color-text); text-align: start; font-weight: 500; overflow-wrap: anywhere; }
+.ops-rules-description { margin: 6px 0 0; font-size: 12px; line-height: 1.6; font-weight: 400; color: var(--p-color-text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ops-rules-metric { font-family: var(--p-font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.ops-rules-records { display: grid; gap: 12px; }
+.ops-rules-records h4 { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.ops-rule-form { display: grid; gap: 16px; }
+.ops-rule-form ul { margin: 6px 0 0; padding-inline-start: 20px; }
+.ops-rule-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.ops-rule-wide { grid-column: 1 / -1; }
+.ops-rule-toggles { display: flex; flex-wrap: wrap; gap: 16px 24px; border-top: 1px solid var(--p-color-border-subtle); padding-top: 16px; }
+.ops-rule-delete { display: grid; gap: 12px; overflow-wrap: anywhere; }
+.ops-rule-delete p { margin: 0; font-size: 14px; line-height: 1.6; }
+@media (max-width: 540px) { .ops-rule-fields { grid-template-columns: minmax(0, 1fr); } }
+</style>

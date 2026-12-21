@@ -514,6 +514,7 @@ export default {
       },
       alertEvents: {
         title: '告警事件',
+        loadMore: '加载更多',
         description: '最近的告警触发/恢复记录（仅邮件通知）',
         loading: '加载中...',
         empty: '暂无告警事件',
@@ -543,7 +544,8 @@ export default {
           historyTitle: '历史记录',
           historyHint: '同一规则 + 相同维度的最近事件',
           historyLoading: '加载历史中...',
-          historyEmpty: '暂无历史记录'
+          historyEmpty: '暂无历史记录',
+          historyFailed: '加载告警历史失败'
         },
         table: {
           time: '时间',
@@ -562,6 +564,7 @@ export default {
       },
       alertRules: {
         title: '告警规则',
+        groupsLoadFailed: '加载分组失败',
         description: '创建与管理系统阈值告警（仅邮件通知）',
         loading: '加载中...',
         empty: '暂无告警规则',

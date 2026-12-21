@@ -72,13 +72,133 @@ FIXTURES = {
     '/admin/ops/realtime-traffic': dict(enabled=True, summary=dict(window='1min', start_time=STAMP,
         end_time=STAMP, platform='', group_id=None, qps=dict(current=4, peak=12, avg=7),
         tps=dict(current=240, peak=480, avg=320))),
-    '/admin/ops/advanced-settings': dict(display_alert_events=False, display_openai_token_stats=True,
+    '/admin/ops/advanced-settings': dict(display_alert_events=True, display_openai_token_stats=True,
         auto_refresh_enabled=False, auto_refresh_interval_seconds=60),
     '/admin/ops/settings/metric-thresholds': dict(sla_percent_min=99, ttft_p99_ms_max=3000,
         request_error_rate_percent_max=3, upstream_error_rate_percent_max=2),
     '/admin/ops/requests': paged(), '/admin/ops/request-errors': paged(),
     '/admin/groups/all': [dict(id=12, name='Gemini primary', platform='gemini')],
 }
+
+ALERT_ROWS = [dict(id=i, rule_id=42, severity='P1', status='firing', title=f'Fixture alert {i}',
+    description='Synthetic availability threshold event', created_at=STAMP, fired_at=STAMP,
+    resolved_at=None, email_sent=True, metric_value=0, threshold_value=99,
+    dimensions=dict(platform='gemini', group_id=12, region='local')) for i in range(1, 13)]
+ALERT_RULE = dict(id=42, name='Fixture existing rule', description='Synthetic error threshold', enabled=True,
+    metric_type='error_rate', operator='>', threshold=1, window_minutes=1, sustained_minutes=2,
+    severity='P1', cooldown_minutes=10, notify_email=True, filters=dict(platform='gemini', group_id=12), updated_at=STAMP)
+
+
+def check_rules(page, panel, width, mode, shots, failures, writes):
+    failures.add('/admin/ops/alert-rules')
+    panel.get_by_role('button', name='告警规则', exact=True).click()
+    rules = page.get_by_role('dialog', name='告警规则', exact=True)
+    expect(rules.locator('.p-alert')).to_be_visible()
+    rules.get_by_role('button', name='重试', exact=True).click()
+    expect(rules).to_contain_text('Fixture existing rule')
+    rules.get_by_role('button', name='新建规则', exact=True).click()
+    editor = page.get_by_role('dialog', name='新建告警规则', exact=True)
+    editor.get_by_role('textbox', name='名称', exact=True).fill('Fixture created rule')
+    editor.get_by_label('描述', exact=True).fill('Synthetic availability rule')
+    editor.get_by_role('combobox', name='指标', exact=True).click()
+    page.get_by_role('option', name='分组可用账号数', exact=True).click()
+    editor.get_by_role('combobox', name='分组（group_id）', exact=True).fill('Gemini')
+    page.get_by_role('option', name='Gemini primary', exact=True).click()
+    editor.get_by_label('阈值', exact=True).fill('1.25')
+    editor.get_by_label('连续样本数（每分钟）', exact=True).fill('1.5')
+    count = len(writes)
+    editor.get_by_role('button', name='保存', exact=True).click()
+    expect(editor).to_contain_text('连续样本数必须在 1 到 1440 之间')
+    assert len(writes) == count
+    editor.get_by_label('连续样本数（每分钟）', exact=True).fill('2')
+    editor.get_by_role('switch', name='发送邮件通知', exact=True).click()
+    failures.add('/admin/ops/alert-rules')
+    editor.get_by_role('button', name='保存', exact=True).click()
+    expect(editor.locator('.p-alert[data-tone="danger"]')).to_be_visible()
+    expect(editor.get_by_role('textbox', name='名称', exact=True)).to_have_value('Fixture created rule')
+    if shots:
+        editor.screenshot(path=shots / f'ops-rule-editor-{width}-{mode}.png', animations='disabled')
+    editor.get_by_role('button', name='保存', exact=True).click()
+    expect(editor).to_have_count(0)
+    expect(rules).to_contain_text('Fixture created rule')
+    assert any(path == '/admin/ops/alert-rules' and data['threshold'] == 1.25 and data['filters'] == dict(group_id=12)
+        and data['notify_email'] is False for path, data in writes)
+    rules.get_by_role('button', name='编辑 Fixture existing rule', exact=True).click()
+    editor = page.get_by_role('dialog', name='编辑告警规则', exact=True)
+    editor.get_by_label('阈值', exact=True).fill('2.5')
+    editor.get_by_role('button', name='保存', exact=True).click()
+    expect(editor).to_have_count(0)
+    assert any(path == '/admin/ops/alert-rules/42' and data['threshold'] == 2.5 and data['filters']['platform'] == 'gemini' for path, data in writes)
+    rules.get_by_role('button', name='删除 Fixture created rule', exact=True).click()
+    confirmation = page.get_by_role('dialog', name='确认删除该规则？', exact=True)
+    expect(confirmation.get_by_role('button', name='取消', exact=True)).to_be_focused()
+    failures.add('/admin/ops/alert-rules/43')
+    confirmation.get_by_role('button', name='删除', exact=True).click()
+    expect(confirmation.locator('.p-alert')).to_be_visible()
+    confirmation.get_by_role('button', name='删除', exact=True).click()
+    expect(confirmation).to_have_count(0)
+    expect(rules).not_to_contain_text('Fixture created rule')
+    expect(rules.locator('#ops-alert-rules-heading')).to_be_focused()
+    expect(rules).not_to_contain_text('admin.ops.')
+    if shots:
+        rules.screenshot(path=shots / f'ops-rules-{width}-{mode}.png', animations='disabled')
+    rules.get_by_role('button', name='关闭', exact=True).click()
+    expect(rules).to_have_count(0)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+
+
+def check_alerts(page, panel, width, mode, shots, requests, failures, writes):
+    events = panel.locator('.ops-alert-events')
+    expect(events).to_contain_text('Fixture alert 1')
+    expect(events).not_to_contain_text('admin.ops.')
+    events.get_by_role('combobox', name='级别', exact=True).click()
+    page.get_by_role('option', name='P1', exact=True).click()
+    expect(events.get_by_role('combobox', name='级别', exact=True)).to_contain_text('P1')
+    events.locator('.ops-alert-more').get_by_role('button', name='加载更多', exact=True).click()
+    expect(events).to_contain_text('Fixture alert 12')
+    assert any(path.endswith('/alert-events') and query.get('severity') == ['P1'] for path, query in requests)
+    assert any(path.endswith('/alert-events') and query.get('before_id') == ['10'] for path, query in requests)
+    failures.add('/admin/ops/alert-events')
+    events.locator('.ops-alert-heading').first.get_by_role('button', name='刷新', exact=True).click()
+    expect(events.locator(':scope > .p-alert')).to_be_visible()
+    expect(events).to_contain_text('Fixture alert 1')
+    events.locator(':scope > .p-alert').get_by_role('button', name='重试', exact=True).click()
+    expect(events.locator(':scope > .p-alert')).to_have_count(0)
+    events.get_by_role('button', name='Fixture alert 1', exact=True).click()
+    dialog = page.get_by_role('dialog')
+    expect(dialog).to_contain_text('0.00 / 99.00')
+    assert dialog.get_by_role('link', name='查看规则').get_attribute('href') == '/admin/ops?open_alert_rules=1&alert_rule_id=42'
+    failures.add('/admin/ops/alert-events')
+    dialog.get_by_role('combobox', name='时间范围', exact=True).click()
+    page.get_by_role('option', name='近30天', exact=True).click()
+    expect(dialog.locator('.ops-alert-history .p-alert')).to_be_visible()
+    dialog.locator('.ops-alert-history').get_by_role('button', name='重试', exact=True).click()
+    expect(dialog.locator('.ops-alert-history .p-alert')).to_have_count(0)
+    expect(dialog).to_contain_text('0.00 / 99.00')
+    dialog.get_by_role('combobox', name='忽略此告警', exact=True).click()
+    page.get_by_role('option', name='近24小时', exact=True).click()
+    dialog.get_by_role('button', name='忽略此告警', exact=True).click()
+    expect(dialog).to_contain_text('已静默该告警')
+    assert any(path == '/admin/ops/alert-silences' and data['rule_id'] == 42 and data['platform'] == 'gemini'
+        and data['group_id'] == 12 and data['region'] == 'local' for path, data in writes)
+    failures.add('/admin/ops/alert-events/1/status')
+    dialog.get_by_role('button', name='标记为已解决', exact=True).click()
+    expect(dialog.locator('.p-alert[data-tone="danger"]')).to_be_visible()
+    dialog.get_by_role('button', name='标记为已解决', exact=True).click()
+    expect(dialog).to_contain_text('已标记为手动解决')
+    expect(dialog.locator('.ops-alert-badges')).to_contain_text('手动已解决')
+    assert any(path == '/admin/ops/alert-events/1/status' and data == dict(status='manual_resolved') for path, data in writes)
+    bounds = dialog.bounding_box()
+    assert bounds['x'] >= 0 and bounds['x'] + bounds['width'] <= width + 1, bounds
+    expect(dialog).not_to_contain_text('admin.ops.')
+    if shots:
+        dialog.screenshot(path=shots / f'ops-alert-detail-{width}-{mode}.png', animations='disabled')
+    dialog.get_by_role('button', name='关闭', exact=True).click()
+    expect(dialog).to_have_count(0)
+    expect(events.get_by_role('button', name='Fixture alert 1', exact=True)).to_be_focused()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+    if shots:
+        events.screenshot(path=shots / f'ops-alerts-{width}-{mode}.png', animations='disabled')
 
 
 def check_tokens(page, panel, width, mode, shots, requests, failures):
@@ -188,6 +308,8 @@ def check(browser, port, width, mode, shots):
         locale='zh-CN', color_scheme=mode, reduced_motion='reduce', service_workers='block')
     errors, writes, requests = [], [], []
     failures = set()
+    resolved_alerts = set()
+    alert_rules = [dict(ALERT_RULE)]
 
     def respond(route):
         request = route.request
@@ -212,7 +334,35 @@ def check(browser, port, width, mode, shots):
                 return route.fulfill(json=dict(code=0, data=payload))
             if path == '/admin/ops/runtime/logging/reset':
                 return route.fulfill(json=dict(code=0, data=FIXTURES['/admin/ops/runtime/logging']))
+            if path == '/admin/ops/alert-silences':
+                return route.fulfill(json=dict(code=0, data=None))
+            if path.startswith('/admin/ops/alert-events/') and path.endswith('/status'):
+                resolved_alerts.add(int(path.split('/')[-2]))
+                return route.fulfill(json=dict(code=0, data=None))
+            if path == '/admin/ops/alert-rules':
+                row = dict(payload, id=43, updated_at=STAMP)
+                alert_rules.append(row)
+                return route.fulfill(json=dict(code=0, data=row))
+            if path.startswith('/admin/ops/alert-rules/'):
+                rule_id = int(path.split('/')[-1])
+                if request.method == 'DELETE':
+                    alert_rules[:] = [row for row in alert_rules if row['id'] != rule_id]
+                    return route.fulfill(json=dict(code=0, data=None))
+                row = dict(payload, id=rule_id, updated_at=STAMP)
+                alert_rules[:] = [row if item['id'] == rule_id else item for item in alert_rules]
+                return route.fulfill(json=dict(code=0, data=row))
             return route.abort()
+        if path == '/admin/ops/alert-rules':
+            return route.fulfill(json=dict(code=0, data=alert_rules))
+        if path == '/admin/ops/alert-events':
+            query = parse_qs(url.query)
+            result = ALERT_ROWS[:3] if query.get('limit') == ['20'] else ALERT_ROWS[10:] if 'before_id' in query else ALERT_ROWS[:10]
+            result = [dict(row, status='manual_resolved', resolved_at=STAMP) if row['id'] in resolved_alerts else row for row in result]
+            return route.fulfill(json=dict(code=0, data=result))
+        if path.startswith('/admin/ops/alert-events/'):
+            row = ALERT_ROWS[int(path.split('/')[-1]) - 1]
+            result = dict(row, status='manual_resolved', resolved_at=STAMP) if row['id'] in resolved_alerts else row
+            return route.fulfill(json=dict(code=0, data=result))
         if path == '/admin/ops/system-logs':
             query = parse_qs(url.query)
             current = query.get('page', ['1'])[0]
@@ -321,10 +471,14 @@ def check(browser, port, width, mode, shots):
     assert not writes, writes
     check_tokens(page, panel, width, mode, shots, requests, failures)
     check_logs(page, panel, width, mode, shots, requests, failures, writes)
+    check_alerts(page, panel, width, mode, shots, requests, failures, writes)
+    check_rules(page, panel, width, mode, shots, failures, writes)
     assert not errors, errors
-    assert all(path in ['/admin/ops/system-logs/cleanup', '/admin/ops/runtime/logging', '/admin/ops/runtime/logging/reset'] for path, _ in writes)
+    assert all(path in ['/admin/ops/system-logs/cleanup', '/admin/ops/runtime/logging', '/admin/ops/runtime/logging/reset',
+        '/admin/ops/alert-silences', '/admin/ops/alert-events/1/status', '/admin/ops/alert-rules',
+        '/admin/ops/alert-rules/42', '/admin/ops/alert-rules/43'] for path, _ in writes)
     context.close()
-    print('ops overview and logging', width, mode, 'passed', flush=True)
+    print('ops overview, logging and alerts', width, mode, 'passed', flush=True)
 
 
 if __name__ == '__main__':
