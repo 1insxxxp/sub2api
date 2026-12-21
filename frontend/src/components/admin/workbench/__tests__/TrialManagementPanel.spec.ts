@@ -7,6 +7,7 @@ import onsiteSupportEn from '@/i18n/locales/en/onsiteSupport'
 import checkinRisk from '@/i18n/locales/zh/admin/checkinRisk'
 import checkinRiskEn from '@/i18n/locales/en/admin/checkinRisk'
 import TrialManagementPanel from '../TrialManagementPanel.vue'
+import '@/views/user/__tests__/nativeDialog'
 
 const { listTrials, getTrial, reviewTrial, getTrialPolicy, saveTrialPolicy, previewTrialPolicy, applyTrialPolicy, actor } = vi.hoisted(() => ({
   listTrials: vi.fn(), getTrial: vi.fn(), reviewTrial: vi.fn(),
@@ -28,8 +29,6 @@ function render(locale: 'zh' | 'en' = 'zh') {
 async function detail(view: VueWrapper) { await flushPromises(); await view.get('[data-test="trial-detail-9"]').trigger('click'); await flushPromises() }
 beforeEach(() => {
   vi.resetAllMocks(); reactive(actor).user = { id: 1, role: 'sub_admin' }
-  HTMLDialogElement.prototype.showModal = function () { this.open = true }
-  HTMLDialogElement.prototype.close = function () { this.open = false }
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
   listTrials.mockResolvedValue({ items: [application()], total: 1, pending_count: 3, page: 1, page_size: 20 })
   getTrial.mockResolvedValue(application())

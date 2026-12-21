@@ -12,6 +12,106 @@ from check_operations import MOCKS
 from check_public import intercept
 
 
+MONTHLY_REPORT = '/admin/workbench/commission/monthly-report'
+DAY_GROUPS = '/admin/workbench/commission/days/'
+
+
+def monthly_report(month):
+    names = ['Gemini 标准', 'Claude 按量', '通用推理', '多模态', '低延迟', '长上下文', 'example-' + 'group-' * 12]
+    amounts = [93, 105, 109, 87, 112, 136, 124, 157, 151, 103, 112, 135, 146, 143, 183, 173, 137, 154, 177, 197, 169]
+    days = [dict(date=f'{month}-{i:02}', actual_cost=v * 5, commission_amount=v, enabled=True)
+            for i, v in enumerate(amounts, 1)]
+    groups = [dict(group_id=i, group_name=name, days=[dict(day, actual_cost=day['actual_cost'] * share / 100,
+                   commission_amount=day['commission_amount'] * share / 100) for day in days])
+              for i, (name, share) in enumerate(zip(names, [34, 26, 17, 11, 8, 4, 0]), 1)]
+    return dict(days=days, groups=groups)
+
+
+def check_revenue(page, root, reads, args, width, theme):
+    root.locator('[role=tab][data-value=commission]').click()
+    panel = root.locator('[data-test=sub-admin-commission-panel]')
+    expect(panel.locator('.group-row')).to_have_count(7)
+    expect(panel.locator('[data-test=commission-group-1-share]')).to_have_text('34.0%')
+    expect(panel.locator('[data-test=commission-group-7-share-bar]')).to_have_attribute('value', '0')
+    assert panel.locator('.group-row').evaluate_all('rows=>rows.every(r=>r.scrollWidth<=r.clientWidth+1)')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    canvas = panel.locator('canvas')
+    expect(canvas).to_be_visible()
+    assert canvas.evaluate('''el => {
+      const r = el.getBoundingClientRect(), parent = el.parentElement.getBoundingClientRect();
+      return Math.abs(r.width - parent.width) <= 1 && Math.abs(r.height - parent.height) <= 1;
+    }''')
+
+    def has_series(token):
+        page.wait_for_function('''token => {
+          const el = document.querySelector('[data-test=commission-daily-chart] canvas');
+          if (!el || el.width < 200 || el.height < 150) return false;
+          const color = getComputedStyle(el).getPropertyValue('--p-color-' + token).trim();
+          const rgb = parseInt(color.slice(1), 16);
+          const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+          let matching = 0;
+          for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i+3] > 230 && ((pixels[i]<<16) | (pixels[i+1]<<8) | pixels[i+2]) === rgb) matching++;
+          }
+          return matching > 50;
+        }''', arg=token)
+
+    has_series('chart1')
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'revenue-{width}-{theme}.png', animations='disabled')
+    inspector = panel.locator('[data-test=commission-trend-inspector]')
+    readout = panel.locator('[data-test=commission-trend-readout]')
+    inspector.press('Home')
+    expect(readout).to_contain_text('$93.00')
+    panel.get_by_role('button', name='后一天').click()
+    expect(readout).to_contain_text('$105.00')
+    panel.locator('[data-test=commission-metric-actual]').click()
+    has_series('chart3')
+    expect(readout).to_contain_text('$525.00')
+    assert not any(path.startswith(DAY_GROUPS) for path in reads)
+    panel.locator('[data-test=commission-group-1]').click()
+    expect(panel.locator('[data-test=commission-group-1]')).to_have_attribute('aria-pressed', 'true')
+    trigger = panel.locator('[data-test=commission-calendar-toggle]')
+    trigger.click()
+    calendar = panel.locator('[data-test=commission-calendar-popover]')
+    expect(calendar).to_be_visible()
+    assert calendar.evaluate('el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().left>=0')
+    calendar.locator('[data-test$="-02"]').focus()
+    expect(calendar.locator('.day-snapshot')).to_contain_text('$178.50')
+    assert trigger.evaluate('''async button => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const header = document.querySelector('.app-header-shell').getBoundingClientRect();
+      return button.getBoundingClientRect().top >= header.bottom;
+    }''')
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'calendar-{width}-{theme}.png', animations='disabled')
+    page.keyboard.press('Enter')
+    dialog = panel.get_by_role('dialog')
+    expect(dialog.get_by_role('heading', level=2)).to_be_focused()
+    expect(dialog.locator('li')).to_have_count(1)
+    expect(dialog.locator('li')).to_contain_text('Gemini 标准')
+    expect(dialog.locator('li')).to_contain_text('$178.50')
+    assert page.evaluate('getComputedStyle(document.documentElement).overflowY === "hidden"')
+    page.keyboard.press('Tab')
+    expect(dialog.locator('header button')).to_be_focused()
+    page.keyboard.press('Shift+Tab')
+    expect(dialog.locator('header button')).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(trigger).to_be_focused()
+    assert page.evaluate('getComputedStyle(document.documentElement).overflowY !== "hidden"')
+    panel.locator('[data-test=commission-all-groups]').click()
+    trigger.click()
+    calendar.locator('[data-test$="-01"]').click()
+    expect(dialog.locator('li')).to_have_count(7)
+    assert dialog.locator('.p-dialog-body').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'day-{width}-{theme}.png', animations='disabled')
+    dialog.locator('header button').click()
+    expect(trigger).to_be_focused()
+    assert reads.count(MONTHLY_REPORT) == 1
+    assert len([p for p in reads if p.startswith(DAY_GROUPS)]) == 2
+
+
 def check(browser, args, width, theme):
     palette = {320: 'teal', 768: 'coral', 1024: 'graphite'}.get(width, 'blue')
     context = browser.new_context(viewport=dict(width=width, height=900), has_touch=width < 1024,
@@ -86,6 +186,16 @@ def check(browser, args, width, theme):
             errors.append(f'Unexpected mutation {request.method} {path}')
             return route.abort()
         reads.append(path)
+        if path == MONTHLY_REPORT:
+            return route.fulfill(json=dict(code=0, data=monthly_report(parse_qs(url.query)['month'][0])))
+        if path.startswith(DAY_GROUPS) and path.endswith('/groups'):
+            date = path.split('/')[-2]
+            groups = monthly_report(date[:7])['groups']
+            return route.fulfill(json=dict(code=0, data=[dict(group_id=row['group_id'], group_name=row['group_name'],
+                **row['days'][int(date[-2:]) - 1]) for row in groups]))
+        if path.startswith('/admin/workbench/commission/'):
+            errors.append('Unexpected commission query: ' + path)
+            return route.abort()
         if path == '/admin/trials':
             params = parse_qs(url.query)
             trial_queries.append(params)
@@ -197,6 +307,7 @@ def check(browser, args, width, theme):
     expect(form.locator('input[type=number]').first).to_have_value('2.5')
     assert reads.count('/admin/workbench/redeem/generated') == count
 
+    check_revenue(page, root, reads, args, width, theme)
     root.locator('[role=tab][data-value=user-support]').click()
     support = root.locator('.support-panel')
     support.locator('[data-test=support-account]').fill('support')

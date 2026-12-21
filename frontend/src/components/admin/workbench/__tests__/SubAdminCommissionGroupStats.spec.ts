@@ -39,7 +39,7 @@ describe('SubAdminCommissionGroupStats', () => {
     expect(wrapper.get('[data-test="commission-group-4-primary"]').attributes('title')).toBe('$7.00')
     expect(wrapper.get('[data-test="commission-group-4-secondary"]').text()).toBe('$10.00')
     expect(wrapper.get('[data-test="commission-group-4-share"]').text()).toBe('35.0%')
-    expect(wrapper.get('[data-test="commission-group-4-share-bar"]').attributes('aria-valuenow')).toBe('35')
+    expect(wrapper.get('progress[data-test="commission-group-4-share-bar"]').attributes('value')).toBe('35')
     expect(wrapper.findAll('.group-chart')).toHaveLength(0)
   })
 

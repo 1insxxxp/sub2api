@@ -308,7 +308,7 @@ export default {
       previousPage: '上一页',
       nextPage: '下一页',
       chartMetric: '趋势指标',
-      inspectTrend: '每日趋势，左右方向键选择日期，回车查看明细',
+      inspectTrend: '每日趋势，左右方向键选择日期',
       previousDay: '前一天',
       nextDay: '后一天',
       dailyConsumptionTitle: '每日余额消耗趋势',

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import AdminWorkbenchView from '../AdminWorkbenchView.vue'
+import '../../user/__tests__/nativeDialog'
 vi.mock('@/api/admin/userSupport', () => ({ getWorkbenchAccess: vi.fn().mockResolvedValue({ commission: true, affiliate_leaderboard: true, user_support: false, balance_transfer: true }) }))
 vi.mock('vue-router', async original => ({ ...(await original<typeof import('vue-router')>()), useRoute: () => ({ query: {} }), useRouter: () => ({ replace: vi.fn() }) }))
 import type { GeneratedRedeemCode } from '@/api/redeem'
@@ -750,8 +751,7 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     await flushPromises()
 
     expect(getWorkbenchCommissionDayGroups).toHaveBeenCalledWith('2026-08-22')
-    expect(wrapper.get('[data-test="commission-day-dialog"]').attributes('role')).toBe('dialog')
-    expect(wrapper.get('[data-test="commission-day-dialog"]').attributes('aria-modal')).toBe('true')
+    expect(wrapper.get('dialog[open][data-test="commission-day-dialog"]').attributes('aria-labelledby')).toBeTruthy()
     expect(wrapper.text()).toContain('Claude 特价')
 
     expect(wrapper.find('[data-test="commission-day-group-3-toggle"]').exists()).toBe(false)
@@ -829,19 +829,14 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     await flushPromises()
 
     const dialog = wrapper.get('[data-test="commission-day-dialog"]')
-    expect(dialog.classes()).toEqual(expect.arrayContaining(['items-center', 'justify-center']))
-    expect(dialog.get('[data-test="commission-day-dialog-close"]').attributes('aria-label')).toBe('common.close')
+    expect(dialog.classes()).toContain('p-dialog')
+    expect(dialog.get('header button').attributes('aria-label')).toBe('common.close')
 
-    await dialog.get('[data-test="commission-day-dialog-close"]').trigger('click')
+    await dialog.get('header button').trigger('click')
     expect(wrapper.find('[data-test="commission-day-dialog"]').exists()).toBe(false)
   })
 
-  it('moves focus into the day dialog and restores it after closing', async () => {
-    const opener = document.createElement('button')
-    opener.type = 'button'
-    document.body.appendChild(opener)
-    opener.focus()
-
+  it('focuses the native dialog heading and traps Tab on its only control', async () => {
     const wrapper = mount(AdminWorkbenchView, {
       attachTo: document.body,
       global: {
@@ -865,44 +860,30 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     await wrapper.get('[data-test="commission-calendar-day-2026-08-22"]').trigger('click')
     await flushPromises()
 
-    const closeButton = wrapper.get('[data-test="commission-day-dialog-close"]')
-    const lastDialogControl = closeButton
+    const dialog = wrapper.get('dialog[open][data-test="commission-day-dialog"]')
+    const closeButton = dialog.get('header button')
+    const heading = dialog.get('h2')
+    expect(document.activeElement).toBe(heading.element)
+    vi.spyOn(closeButton.element, 'getClientRects').mockReturnValue([mockRect(36)] as unknown as DOMRectList)
+    await heading.trigger('keydown', { key: 'Tab', shiftKey: true })
     expect(document.activeElement).toBe(closeButton.element)
-
-    document.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'Tab',
-      shiftKey: true,
-      bubbles: true,
-      cancelable: true
-    }))
-    expect(document.activeElement).toBe(lastDialogControl.element)
-
-    document.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'Tab',
-      bubbles: true,
-      cancelable: true
-    }))
+    await closeButton.trigger('keydown', { key: 'Tab' })
     expect(document.activeElement).toBe(closeButton.element)
-
     await closeButton.trigger('click')
     await flushPromises()
-    expect(document.activeElement).toBe(opener)
-
-    opener.remove()
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
   })
 
-  it('closes the commission day dialog with Escape and restores body scrolling', async () => {
+  it('closes the commission day dialog on native cancel', async () => {
     const wrapper = mountWorkbench()
     await openCommissionTab(wrapper)
     await wrapper.get('[data-test="commission-calendar-day-2026-08-22"]').trigger('click')
     await flushPromises()
 
-    expect(document.body.style.overflow).toBe('hidden')
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await wrapper.get('dialog[open][data-test="commission-day-dialog"]').trigger('cancel')
     await flushPromises()
 
     expect(wrapper.find('[data-test="commission-day-dialog"]').exists()).toBe(false)
-    expect(document.body.style.overflow).toBe('')
   })
 
   it('uses a responsive dialog and stable day-detail card regions', async () => {
@@ -925,16 +906,14 @@ describe('AdminWorkbenchView balance transfer codes', () => {
 
     expect(layout.classes()).toContain('commission-calendar-layout')
     expect(layout.classes()).not.toContain('xl:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)]')
-    expect(wrapper.get('[data-test="commission-day-dialog"] > section').classes()).toContain('max-w-3xl')
+    expect(wrapper.get('[data-test="commission-day-dialog"]').attributes('data-width')).toBe('wide')
     const groupCard = wrapper.get('[data-test="commission-day-group-3"]')
-    expect(groupCard.classes()).toContain('commission-day-group-card')
+    expect(groupCard.classes()).toContain('commission-day-group')
     expect(groupCard.get('[data-test="commission-day-group-3-name"]').text()).toContain('Claude 特价')
     expect(groupCard.find('[data-test="commission-day-group-3-metrics"]').exists()).toBe(false)
     expect(groupCard.get('[data-test="commission-day-group-3-amounts"]').text()).toContain('$12.00')
     expect(groupCard.get('[data-test="commission-day-group-3-amounts"]').text()).toContain('$1.44')
-    expect(groupCard.get('[data-test="commission-day-group-3-amounts"]').classes()).toEqual(
-      expect.arrayContaining(['grid-cols-1', 'min-[360px]:grid-cols-2'])
-    )
+    expect(groupCard.findAll('[data-test="commission-day-group-3-amounts"] dd')).toHaveLength(2)
     expect(groupCard.find('[data-test="commission-day-group-3-toggle"]').exists()).toBe(false)
   })
 

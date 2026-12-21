@@ -317,7 +317,7 @@ describe('SubAdminCommissionCalendar group scope', () => {
     await flushPromises()
     expect(wrapper.get('[data-test="commission-group-1"]').text()).toContain('0.0%')
     expect(wrapper.text()).not.toMatch(/NaN|Infinity/)
-    expect(wrapper.find('[data-test="commission-group-1-share-bar"]').attributes('aria-valuenow')).toBe('0')
+    expect(wrapper.get('progress[data-test="commission-group-1-share-bar"]').attributes('value')).toBe('0')
     await wrapper.setProps({ refreshKey: 1 })
     await flushPromises()
     expect(wrapper.get('[data-test="commission-groups-empty"]').text()).toContain('adminWorkbench.commission.groupsEmpty')
@@ -348,7 +348,7 @@ describe('SubAdminCommissionCalendar group scope', () => {
       mountedWrappers.push(wrapper)
       await flushPromises()
       await wrapper.get('[data-test="commission-group-1"]').trigger('click')
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' })
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' })
     } finally {
       Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: originalScroll })
       Object.defineProperty(window, 'matchMedia', { configurable: true, value: originalMatchMedia })

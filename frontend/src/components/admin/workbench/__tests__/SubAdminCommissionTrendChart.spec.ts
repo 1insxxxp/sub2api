@@ -4,6 +4,8 @@ import { nextTick } from 'vue'
 
 import type { SubAdminCommissionCalendarDay } from '@/api/admin/subAdminCommission'
 import SubAdminCommissionTrendChart from '../SubAdminCommissionTrendChart.vue'
+import { themeColors } from '@/components/passion'
+import { usePassionPreferences } from '@/composables/usePassionAppearance'
 
 vi.mock('chart.js', () => ({
   Chart: { register: vi.fn() },
@@ -255,8 +257,22 @@ describe('SubAdminCommissionTrendChart', () => {
     await nextTick()
 
     const darkOptions = line.props('options') as { plugins: { legend: { labels: { color: string } } } }
-    expect(lightOptions.plugins.legend.labels.color).toBe('#4b5563')
-    expect(darkOptions.plugins.legend.labels.color).toBe('#d1d5db')
+    expect(lightOptions.plugins.legend.labels.color).toBe(themeColors('blue', 'light').textSecondary)
+    expect(darkOptions.plugins.legend.labels.color).toBe(themeColors('blue', 'dark').textSecondary)
+  })
+
+  it('updates the canvas series on a palette change without resetting the inspected day', async () => {
+    const wrapper = mountChart({ days: createDays() })
+    const { palette } = usePassionPreferences()
+    const original = palette.value
+    try {
+      await wrapper.get('[data-test="commission-trend-inspector"]').trigger('keydown', { key: 'Home' })
+      palette.value = 'teal'
+      await nextTick()
+      const data = wrapper.getComponent({ name: 'LineChartStub' }).props('data')
+      expect(data.datasets[0].borderColor).toBe(themeColors('teal', 'light').chart1)
+      expect(wrapper.get('[data-test="commission-trend-readout"]').text()).toContain('2026-08-01')
+    } finally { palette.value = original }
   })
 
   it('uses a short chart transition when reduced-motion detection is unavailable', () => {
