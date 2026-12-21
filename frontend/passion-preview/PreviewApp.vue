@@ -2,10 +2,10 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
-  PAppShell, PBadge, PButton, PCheckbox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
+  PAppShell, PBadge, PButton, PCheckbox, PCombobox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
   PInlineAlert, PInput, PListToolbar, PPagination, PPageHeader, PProgress, PRecordCard, PSegmentedControl,
   PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea,
-  PThemePicker, themeColors, usePassionTheme, type Tone
+  PTabs, PThemePicker, themeColors, usePassionTheme, type Tone
 } from '../src/components/passion'
 import * as library from '../src/components/passion'
 import tokens from '../../docs/design/tokens.json'
@@ -28,6 +28,8 @@ const desktop = useMediaQuery('(min-width: 1024px)')
 const { mode: theme, palette: selectedPalette } = usePassionTheme()
 const paletteOptions = [{ value: 'blue', label: '蓝色' }, { value: 'teal', label: '青绿' }, { value: 'coral', label: '珊瑚' }, { value: 'graphite', label: '石墨' }] as const
 const hours = ref(24)
+const tabExample = ref('general')
+const tabItems = [{ value: 'general', label: '基本设置', count: 0 }, { value: 'notifications', label: '通知与偏好设置' }, { value: 'disabled', label: '已停用', disabled: true }, { value: 'access', label: '团队访问和权限设置' }]
 const ranges = [{ value: 12, label: '近 12 小时' }, { value: 24, label: '近 24 小时' }]
 const values = computed(() => [624, 597, 311, 358, 264, 333, 349, 625, 611, 862, 917, 743, 823, 1123, 925, 1072, 954, 1260, 1532, 1218, 1180, 1410, 1186, 1489].slice(-hours.value))
 const labels = computed(() => values.value.map((_, i) => `${String(i + 24 - hours.value).padStart(2, '0')}:00`))
@@ -40,6 +42,9 @@ const rows = [
   { name: 'Claude · Quartz', model: 'claude-opus-4-5', status: '停用', tone: 'neutral', share: 0, balance: '$ 0.00', latency: '-' }
 ] as const
 const search = ref('')
+const modelQuery = ref('')
+const modelId = ref<number | null>(null)
+const modelOptions = rows.map((row, value) => ({ value, label: row.model, disabled: row.tone === 'neutral' }))
 const filters = ref(false)
 const status = ref<string | null>('全部状态')
 const states = ['全部状态', '正常', '限流', '停用'].map(label => ({ label, value: label }))
@@ -167,6 +172,19 @@ function save() {
           <div class="p-actions"><PBadge v-for="tone in tones" :key="tone" :tone="tone">{{ tone }}</PBadge></div>
           <div class="p-actions"><PButton loading>保存中</PButton><PButton disabled>不可用</PButton><PButton variant="danger" @click="submitted = false; form.notes = ''">清空备注</PButton></div>
           <PProgress label="任务完成度" :value="68" />
+        </PSettingsSection>
+        <PSettingsSection title="模型目录">
+          <PFormField v-slot="field" label="查找模型">
+            <PCombobox :id="field.controlId" v-model="modelId" v-model:query="modelQuery" label="查找模型"
+              :options="modelOptions" placeholder="搜索模型名称" empty-label="没有匹配模型" loading-label="正在查询" />
+          </PFormField>
+        </PSettingsSection>
+        <PSettingsSection title="页签与草稿">
+          <PTabs v-model="tabExample" :items="tabItems" label="设置分类" data-test="tabs-preview">
+            <template #panel="tab">
+              <label class="p-field">{{ tab.value }}<span class="p-input"><input :aria-label="`${tab.value}备注`" /></span></label>
+            </template>
+          </PTabs>
         </PSettingsSection>
       </form>
       <template v-else-if="index === 3">

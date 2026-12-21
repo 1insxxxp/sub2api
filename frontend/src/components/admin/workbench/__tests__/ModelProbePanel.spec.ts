@@ -12,11 +12,15 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => { const s = reactive(state
 vi.mock('@/composables/useUserSupportAccess', () => ({ useUserSupportAccess: () => ({ canAccess: computed(() => reactive(state).allowed), refresh, revoke }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key, locale: ref('zh') }) }))
 const views: VueWrapper[] = []
-const SelectStub = { props: ['modelValue', 'options', 'searchable'], emits: ['update:modelValue'], template: '<select :value="modelValue ?? \'\'" @change="$emit(\'update:modelValue\', Number($event.target.value))"><option value="">Choose</option><option v-for="item in options" :key="item.value" :value="item.value">{{ item.label }}</option></select>' }
-function create() { const v = mount(ModelProbePanel, { global: { stubs: { Select: SelectStub, Icon: true } } }); views.push(v); return v }
+function create() { const v = mount(ModelProbePanel); views.push(v); return v }
 function deferred<T>() { let resolve!: (v: T) => void; let reject!: (e: unknown) => void; const promise = new Promise<T>((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
 function success(model = 'model-1') { return { group_id: 1, model, status: 'success', duration_ms: 240, started_at: '2026-11-02T00:00:00Z' } }
-async function select(v: VueWrapper, id = 1) { await flushPromises(); await v.get('[data-test="probe-group"]').setValue(String(id)); await flushPromises() }
+async function select(v: VueWrapper, id = 1) {
+  await flushPromises()
+  await v.get('[data-test="probe-group"]').trigger('click')
+  await v.findAll('[role=option]')[id - 1].trigger('click')
+  await flushPromises()
+}
 beforeEach(() => {
   vi.resetAllMocks(); Object.assign(reactive(state), { id: 7, role: 'sub_admin', token: 'session-one', allowed: true })
   refresh.mockResolvedValue(true); listGroups.mockResolvedValue({ items: [{ id: 1, name: 'Public Gemini', platform: 'gemini' }, { id: 2, name: 'Other group', platform: 'openai' }] })
@@ -37,7 +41,11 @@ describe('group model probes', () => {
   })
   it('checks support permission and offers searchable groups before any probe', async () => {
     const v = create(); await flushPromises(); expect(refresh).toHaveBeenCalled(); expect(listGroups).toHaveBeenCalledTimes(1)
-    expect(v.getComponent(SelectStub).props('searchable')).toBe(true); expect(runProbe).not.toHaveBeenCalled(); expect(listModels).not.toHaveBeenCalled()
+    const input = v.get('[role=combobox]')
+    await input.setValue('gem')
+    expect(v.findAll('[role=option]')).toHaveLength(1)
+    await input.trigger('keydown', { key: 'Escape' })
+    expect(runProbe).not.toHaveBeenCalled(); expect(listModels).not.toHaveBeenCalled()
     await select(v); expect(listModels.mock.calls[0][0]).toBe(1); expect(v.findAll('[data-test="probe-row"]')).toHaveLength(5)
   })
   it('rejects ordinary users and denied support capability without loading groups', async () => {

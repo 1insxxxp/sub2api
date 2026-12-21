@@ -1,0 +1,106 @@
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { afterEach, describe, expect, it } from 'vitest'
+import { PCombobox } from '..'
+
+const options = [{ value: 0, label: 'Zero' }, { value: 1, label: 'Blocked', disabled: true }, { value: 2, label: '测试 Two' }]
+const cleanup: Array<() => void> = []
+function render(extra = {}) {
+  const wrapper = mount(PCombobox, { attachTo: document.body, props: {
+    label: 'Group', modelValue: 0, query: '', options, emptyLabel: 'No matches', loadingLabel: 'Loading',
+    'onUpdate:query': (query: string) => { void wrapper.setProps({ query }) },
+    ...extra,
+  } })
+  cleanup.push(() => wrapper.unmount())
+  const input = wrapper.get<HTMLInputElement>('[role=combobox]')
+  const key = (key: string) => input.trigger('keydown', { key })
+  return { wrapper, input, key }
+}
+afterEach(() => cleanup.splice(0).forEach(fn => fn()))
+
+describe('PCombobox', () => {
+  it('filters without changing the selected value and restores its label on Escape', async () => {
+    const { wrapper, input, key } = render()
+    expect(input.element.value).toBe('Zero')
+    await input.trigger('click')
+    await input.setValue('TWo')
+    expect(wrapper.findAll('[role=option]').map(option => option.text())).toEqual(['测试 Two'])
+    expect(wrapper.emitted('search')).toBeUndefined()
+    await key('Escape')
+    expect(input.element.value).toBe('Zero')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(wrapper.emitted('update:open')).toEqual([[true], [false]])
+  })
+
+  it('skips disabled items and commits a number only after an explicit choice', async () => {
+    const { wrapper, input, key } = render()
+    await key('ArrowDown')
+    const list = wrapper.get('[role=listbox]')
+    expect(input.attributes('aria-controls')).toBe(list.attributes('id'))
+    await list.findAll('[role=option]')[1].trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    await key('ArrowDown')
+    expect(input.attributes('aria-activedescendant')).toBe(list.findAll('[role=option]')[2].attributes('id'))
+    await key('Enter')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[2]])
+    expect(input.attributes('aria-expanded')).toBe('false')
+  })
+
+  it('does not accept arbitrary text, even on enter or blur', async () => {
+    const { wrapper, input, key } = render()
+    await input.setValue('Unknown')
+    expect(wrapper.get('[role=status]').text()).toBe('No matches')
+    await key('Enter')
+    document.body.dispatchEvent(new Event('pointerdown'))
+    await nextTick()
+    expect(input.element.value).toBe('Zero')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('waits for IME composition and only emits confirmed remote queries once', async () => {
+    const { wrapper, input, key } = render({ filterMode: 'remote' })
+    await input.trigger('click')
+    await input.trigger('compositionstart')
+    // setValue also sends change, which commits native v-model composition.
+    input.element.value = '测试'
+    await input.trigger('input', { isComposing: true })
+    await key('Enter')
+    expect(wrapper.emitted('search')).toBeUndefined()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    await input.trigger('compositionend')
+    await input.trigger('input')
+    expect(wrapper.emitted('search')).toEqual([['测试']])
+    expect(wrapper.findAll('[role=option]')).toHaveLength(3)
+  })
+
+  it('keeps results while loading, handles failure and retries without submitting a value', async () => {
+    const { wrapper, input } = render({ filterMode: 'remote', loading: true, retryLabel: 'Retry' })
+    await input.trigger('click')
+    expect(wrapper.get('[role=status]').text()).toBe('Loading')
+    expect(wrapper.findAll('[role=option]')).toHaveLength(3)
+    await wrapper.setProps({ loading: false, options: [], queryError: 'Offline' })
+    expect(wrapper.get('[role=alert]').text()).toContain('Offline')
+    await wrapper.get('[role=alert] button').trigger('click')
+    expect(wrapper.emitted('retry')).toHaveLength(1)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it.each(['disabled', 'readonly'])('does not open or change a %s field', async property => {
+    const { wrapper, input, key } = render({ [property]: true })
+    await input.trigger('click')
+    await key('ArrowDown')
+    expect(input.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.emitted('update:query')).toBeUndefined()
+  })
+
+  it('exposes the entire catalog and clears pending input when access changes', async () => {
+    const { wrapper, input } = render({ options: Array.from({ length: 1000 }, (_, value) => ({ value, label: `Group ${value}` })) })
+    await input.trigger('click')
+    expect(wrapper.findAll('[role=option]')).toHaveLength(1000)
+    await input.setValue('999')
+    expect(wrapper.get('[role=option]').text()).toBe('Group 999')
+    await wrapper.setProps({ disabled: true, modelValue: null })
+    expect(input.attributes('aria-expanded')).toBe('false')
+    expect(input.element.value).toBe('')
+  })
+})

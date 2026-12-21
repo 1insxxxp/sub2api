@@ -16,12 +16,13 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => { const current = reactive
 vi.mock('@/composables/useUserSupportAccess', () => ({ useUserSupportAccess: () => ({ canAccess: computed(() => state.role === 'admin' || (state.role === 'sub_admin' && state.enabled)), refresh }) }))
 vi.mock('vue-router', async original => ({ ...(await original<typeof import('vue-router')>()), useRoute: () => reactive(route), useRouter: () => ({ replace }) }))
 vi.mock('vue-i18n', async original => ({ ...(await original<typeof import('vue-i18n')>()), useI18n: () => ({ t: (key: string) => key }) }))
-const createView = () => mount(AdminWorkbenchView, { global: { stubs: {
+const createView = () => mount(AdminWorkbenchView, { attachTo: document.body, global: { stubs: {
   AppLayout: { template: '<main data-test="layout"><slot /></main>' }, Icon: true,
   SubAdminCommissionPanel: { template: '<div data-test="commission" />' },
   BalanceTransferPanel: { setup() { const user = useAuthStore().user; const owner = `REDEEM-CODE-${user?.id}-${user?.role}`; balanceMounted(); return () => h('div', [h('span', { 'data-test': 'cached-balance-owner' }, owner)]) } }, AdminAffiliateLeaderboardPanel: true,
   UserSupportPanel: { template: '<div data-test="support-panel" />' },
   ModelProbePanel: { name: 'ModelProbePanel', template: '<div data-test="probe-panel" />' },
+  QQModelMonitorPanel: { name: 'QQModelMonitorPanel', template: '<div data-test="qq-monitor-panel" />' },
   TrialManagementPanel: { name: 'TrialManagementPanel', template: '<div data-test="trial-panel" />' },
 } } })
 beforeEach(() => { state.id = 7; state.token = 'session-one'; state.role = 'sub_admin'; state.enabled = false; route.query = {}; route.fullPath = '/admin/workbench'; vi.clearAllMocks(); refresh.mockResolvedValue(false); listTrials.mockResolvedValue({ items: [], total: 0, pending_count: 3, page: 1, page_size: 1 }); getWorkbenchAccess.mockImplementation(async () => ({ commission: state.role === 'admin', affiliate_leaderboard: state.role === 'admin', user_support: state.role === 'admin' || state.enabled, balance_transfer: true })) })
@@ -30,9 +31,9 @@ describe('User Support inside admin workbench', () => {
   it('shows the support tab to the primary admin without another layout or page title', async () => {
     state.role = 'admin'
     const view = createView(); await flushPromises()
-    expect(view.find('[data-test="workbench-tab-user-support"]').exists()).toBe(true)
-    expect(view.find('[data-test="workbench-tab-qq-model-monitor"]').exists()).toBe(true)
-    await view.get('[data-test="workbench-tab-user-support"]').trigger('click')
+    expect(view.find('[role="tab"][data-value="user-support"]').exists()).toBe(true)
+    expect(view.find('[role="tab"][data-value="qq-model-monitor"]').exists()).toBe(true)
+    await view.get('[role="tab"][data-value="user-support"]').trigger('click')
     expect(view.find('[data-test="support-panel"]').exists()).toBe(true)
     expect(view.findAll('[data-test="layout"]')).toHaveLength(1)
     expect(view.find('h1').exists()).toBe(false)
@@ -58,21 +59,22 @@ describe('User Support inside admin workbench', () => {
     let resolveAccess!: (access: WorkbenchAccess) => void
     getWorkbenchAccess.mockImplementationOnce(() => new Promise<WorkbenchAccess>(resolve => { resolveAccess = resolve }))
 
-    await view.get(`[data-test="workbench-tab-${tab}"]`).trigger('click')
-    const panel = view.get(`[aria-labelledby="workbench-tab-${tab}"]`).element
+    await view.get(`[role="tab"][data-value="${tab}"]`).trigger('click')
+    const panelId = view.get(`[role="tab"][data-value="${tab}"]`).attributes('aria-controls')
+    const panel = view.get(`[id="${panelId}"]`).element
     const currentRoute = reactive(route)
     currentRoute.query = { tab }
     currentRoute.fullPath = `/admin/workbench?tab=${tab}`
     await flushPromises()
 
     expect(view.findAll('[role="tab"]')).toHaveLength(7)
-    expect(view.get(`[data-test="workbench-tab-${tab}"]`).attributes('aria-selected')).toBe('true')
-    expect(view.get(`[aria-labelledby="workbench-tab-${tab}"]`).element).toBe(panel)
+    expect(view.get(`[role="tab"][data-value="${tab}"]`).attributes('aria-selected')).toBe('true')
+    expect(view.get(`[id="${panelId}"]`).element).toBe(panel)
     expect(listTrials).toHaveBeenCalledTimes(badgeRequests)
 
     resolveAccess({ commission: true, affiliate_leaderboard: true, user_support: true, balance_transfer: true })
     await flushPromises()
-    expect(view.get(`[aria-labelledby="workbench-tab-${tab}"]`).element).toBe(panel)
+    expect(view.get(`[id="${panelId}"]`).element).toBe(panel)
   })
 
   it('removes tabs when a route permission refresh fails', async () => {
@@ -104,11 +106,11 @@ describe('User Support inside admin workbench', () => {
     reactive(route).fullPath = '/admin/workbench?tab=user-support&refresh=1'
     await flushPromises()
     expect(view.find('[data-test="support-panel"]').exists()).toBe(false)
-    expect(view.get('[data-test="workbench-tab-balance-transfer"]').attributes('aria-selected')).toBe('true')
+    expect(view.get('[role="tab"][data-value="balance-transfer"]').attributes('aria-selected')).toBe('true')
 
     resolveStaleAccess({ commission: false, affiliate_leaderboard: false, user_support: true, balance_transfer: true })
     await flushPromises()
-    expect(view.find('[data-test="workbench-tab-user-support"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="user-support"]').exists()).toBe(false)
   })
 
   it('clears the previous actor permissions until the new session is checked', async () => {
@@ -126,14 +128,14 @@ describe('User Support inside admin workbench', () => {
 
     resolveAccess({ commission: false, affiliate_leaderboard: false, user_support: false, balance_transfer: true })
     await flushPromises()
-    expect(view.find('[data-test="workbench-tab-user-support"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="user-support"]').exists()).toBe(false)
     expect(view.find('[data-test="cached-balance-owner"]').exists()).toBe(true)
   })
   it('requires explicit permission for sub-admins', async () => {
     const denied = createView(); await flushPromises()
-    expect(denied.find('[data-test="workbench-tab-user-support"]').exists()).toBe(false)
-    expect(denied.find('[data-test="workbench-tab-commission"]').exists()).toBe(false)
-    expect(denied.find('[data-test="workbench-tab-affiliate-leaderboard"]').exists()).toBe(false)
+    expect(denied.find('[role="tab"][data-value="user-support"]').exists()).toBe(false)
+    expect(denied.find('[role="tab"][data-value="commission"]').exists()).toBe(false)
+    expect(denied.find('[role="tab"][data-value="affiliate-leaderboard"]').exists()).toBe(false)
     denied.unmount()
     state.enabled = true; route.query = { tab: 'user-support' }
     const allowed = createView(); await flushPromises()
@@ -145,11 +147,15 @@ describe('User Support inside admin workbench', () => {
   it('keeps support-only staff out of earnings and ranking panels', async () => {
     state.enabled = true
     const view = createView(); await flushPromises()
-    expect(view.findAll('[role="tab"]').map(tab => tab.attributes('data-test'))).toEqual(['workbench-tab-balance-transfer', 'workbench-tab-user-support', 'workbench-tab-trials', 'workbench-tab-model-probes'])
+    expect(view.findAll('[role="tab"]').map(tab => tab.attributes('data-value'))).toEqual(['balance-transfer', 'user-support', 'trials', 'model-probes'])
     expect(view.find('[data-test="commission"]').exists()).toBe(false)
-    await view.get('[data-test="workbench-tab-balance-transfer"]').trigger('keydown', { key: 'End' })
+    const balance = view.get('[role="tab"][data-value="balance-transfer"]')
+    ;(balance.element as HTMLButtonElement).focus()
+    await balance.trigger('keydown', { key: 'End' })
+    expect(view.get('[role="tab"][data-value="balance-transfer"]').attributes('aria-selected')).toBe('true')
+    await view.get('[role="tab"][data-value="model-probes"]').trigger('keydown', { key: 'Enter' })
     await flushPromises()
-    expect(view.get('[data-test="workbench-tab-model-probes"]').attributes('aria-selected')).toBe('true')
+    expect(view.get('[role="tab"][data-value="model-probes"]').attributes('aria-selected')).toBe('true')
     view.unmount()
   })
 
@@ -181,8 +187,8 @@ describe('User Support inside admin workbench', () => {
   it('rejects ordinary users even with an enabled response or a support query', async () => {
     state.role = 'user'; state.enabled = true; route.query = { tab: 'user-support' }; refresh.mockResolvedValue(true)
     const view = createView(); await flushPromises()
-    expect(view.find('[data-test="workbench-tab-user-support"]').exists()).toBe(false)
-    expect(view.find('[data-test="workbench-tab-trials"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="user-support"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="trials"]').exists()).toBe(false)
     expect(view.find('[data-test="support-panel"]').exists()).toBe(false)
     view.unmount()
   })
@@ -192,16 +198,16 @@ describe('Trial management shares user support capability', () => {
   it('shows the pending badge and updates it from the active panel', async () => {
     state.enabled = true
     const view = createView(); await flushPromises()
-    expect(view.get('[data-test="trial-pending-badge"]').text()).toBe('3')
+    expect(view.get('[data-value="trials"] .p-tab-count').text()).toBe('3')
     expect(listTrials).toHaveBeenCalledWith({ status: 'pending', page: 1, page_size: 1 }, expect.anything())
-    await view.get('[data-test="workbench-tab-trials"]').trigger('click')
+    await view.get('[role="tab"][data-value="trials"]').trigger('click')
     expect(view.find('[data-test="trial-panel"]').exists()).toBe(true)
     view.getComponent({ name: 'TrialManagementPanel' }).vm.$emit('pending-count', 2)
     await flushPromises()
-    expect(view.get('[data-test="trial-pending-badge"]').text()).toBe('2')
+    expect(view.get('[data-value="trials"] .p-tab-count').text()).toBe('2')
     view.getComponent({ name: 'TrialManagementPanel' }).vm.$emit('access-denied')
     await flushPromises()
-    expect(view.find('[data-test="workbench-tab-trials"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="trials"]').exists()).toBe(false)
     expect(view.find('[data-test="trial-panel"]').exists()).toBe(false)
     view.unmount()
   })
@@ -234,14 +240,14 @@ describe('Model probes share user support capability', () => {
 
     view.getComponent({ name: 'ModelProbePanel' }).vm.$emit('access-denied')
     await flushPromises()
-    expect(view.find('[data-test="workbench-tab-model-probes"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="model-probes"]').exists()).toBe(false)
 
     resolveAccess({ commission: false, affiliate_leaderboard: false, user_support: true, balance_transfer: false })
     await flushPromises()
-    expect(view.find('[data-test="workbench-tab-model-probes"]').exists()).toBe(false)
-    expect(view.find('[data-test="workbench-tab-user-support"]').exists()).toBe(false)
-    expect(view.find('[data-test="workbench-tab-trials"]').exists()).toBe(false)
-    expect(view.find('[data-test="workbench-tab-balance-transfer"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="model-probes"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="user-support"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="trials"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="balance-transfer"]').exists()).toBe(false)
   })
 
   it('still fails closed when a pending refresh rejects after a panel reports access denied', async () => {
@@ -268,16 +274,16 @@ describe('Model probes share user support capability', () => {
     const view = createView(); await flushPromises()
     view.getComponent({ name: 'ModelProbePanel' }).vm.$emit('access-denied')
     await flushPromises()
-    expect(view.find('[data-test="workbench-tab-model-probes"]').exists()).toBe(false)
-    expect(view.find('[data-test="workbench-tab-user-support"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="model-probes"]').exists()).toBe(false)
+    expect(view.find('[role="tab"][data-value="user-support"]').exists()).toBe(false)
     expect(view.find('[data-test="probe-panel"]').exists()).toBe(false)
     view.unmount()
   })
   it('opens the model probe tab only with the existing support grant', async () => {
     route.query = { tab: 'model-probes' }
-    const denied = createView(); await flushPromises(); expect(denied.find('[data-test="workbench-tab-model-probes"]').exists()).toBe(false); denied.unmount()
+    const denied = createView(); await flushPromises(); expect(denied.find('[role="tab"][data-value="model-probes"]').exists()).toBe(false); denied.unmount()
     state.enabled = true
     const allowed = createView(); await flushPromises(); expect(allowed.find('[data-test="probe-panel"]').exists()).toBe(true)
-    expect(allowed.get('[data-test="workbench-tab-model-probes"]').attributes('aria-selected')).toBe('true'); allowed.unmount()
+    expect(allowed.get('[role="tab"][data-value="model-probes"]').attributes('aria-selected')).toBe('true'); allowed.unmount()
   })
 })

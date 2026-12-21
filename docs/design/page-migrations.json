@@ -256,7 +256,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/AdminWorkbenchView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "in-progress",
+      "unit": "admin-workbench"
     },
     {
       "id": "main:/affiliate",
@@ -1893,6 +1894,36 @@
       ],
       "remaining": ["真实首次安装与服务重启未执行", "移动真机、读屏与跨浏览器验收"],
       "evidence": ["frontend/src/views/setup/__tests__/SetupWizardView.spec.ts", "frontend/src/__tests__/vite-cache.spec.ts", "frontend/passion-preview/check_setup.py"]
+    },
+    {
+      "id": "admin-workbench",
+      "status": "in-progress",
+      "sources": [
+        {
+          "path": "frontend/src/views/admin/AdminWorkbenchView.vue",
+          "publicComponents": ["PTabs", "PButton", "PInlineAlert"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/workbench/AdminAffiliateLeaderboardPanel.vue",
+          "publicComponents": ["PAvatar", "PEmptyState", "PErrorState", "PRecordCard", "PSkeleton", "PTable"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/workbench/QQModelMonitorPanel.vue",
+          "publicComponents": ["PButton", "PEmptyState", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PSkeleton", "PStatusBadge", "PSwitch", "PTextarea"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/workbench/ModelProbePanel.vue",
+          "publicComponents": ["PButton", "PCombobox", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PProgress", "PRecordCard", "PSkeleton", "PStatusBadge"],
+          "styleGuard": true
+        }
+      ],
+      "regions": ["权限页签、待审核计数和转赠草稿", "邀请排行榜、QQ群监控配置、分组模型探测"],
+      "compatibility": ["保留转赠面板及其历史记录，权限变化销毁不可访问的页签", "保留群内登记、轮询与配置版本冲突保护；探测沿用原并发、取消和重试规则"],
+      "remaining": ["收益管理、用户支持、试吃管理及其详情和设置弹窗", "移动真机、辅助阅读、跨浏览器与实际业务联调"],
+      "evidence": ["frontend/passion-preview/check_workbench.py", "frontend/src/views/admin/__tests__/AdminWorkbenchView.userSupport.spec.ts", "frontend/src/components/admin/workbench/__tests__/AdminAffiliateLeaderboardPanel.spec.ts", "frontend/src/components/admin/workbench/__tests__/QQModelMonitorPanel.spec.ts", "frontend/src/components/admin/workbench/__tests__/ModelProbePanel.spec.ts"]
     }
   ]
 }

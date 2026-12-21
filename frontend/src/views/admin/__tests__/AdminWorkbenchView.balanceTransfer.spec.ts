@@ -85,7 +85,7 @@ const mountWorkbench = () =>
 
 const openBalanceTab = async (wrapper: ReturnType<typeof mountWorkbench>) => {
   await flushPromises()
-  await wrapper.get('[data-test="workbench-tab-balance-transfer"]').trigger('click')
+  await wrapper.get('[role="tab"][data-value="balance-transfer"]').trigger('click')
   await flushPromises()
 }
 
