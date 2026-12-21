@@ -1,44 +1,19 @@
 <template>
-  <div :class="props.embedded ? 'space-y-4' : 'card'">
-    <div
-      v-if="!props.embedded"
-      class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-    >
-      <h2 class="text-lg font-medium text-gray-900 dark:text-white">
-        {{ t('profile.editProfile') }}
-      </h2>
-    </div>
-    <div :class="props.embedded ? '' : 'px-6 py-6'">
-      <form @submit.prevent="handleUpdateProfile" class="space-y-4">
-        <div v-if="props.embedded">
-          <p class="text-sm font-semibold text-gray-900 dark:text-white">
-            {{ t('profile.editProfile') }}
-          </p>
-        </div>
-        <div>
-          <label for="username" class="input-label">
-            {{ t('profile.username') }}
-          </label>
-          <input
-            id="username"
-            v-model="username"
-            type="text"
-            class="input"
-            :placeholder="t('profile.enterUsername')"
-          />
-        </div>
-
-        <div class="flex justify-end pt-4">
-          <button type="submit" :disabled="loading" class="btn btn-primary">
-            {{ loading ? t('profile.updating') : t('profile.updateProfile') }}
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <component :is="props.embedded ? 'div' : PSettingsSection" :title="props.embedded ? undefined : t('profile.editProfile')">
+    <form class="profile-form" @submit.prevent="handleUpdateProfile">
+      <PFormField id="username" :label="t('profile.username')" v-slot="field">
+        <PInput v-model="username" :id="field.controlId" :aria-describedby="field.describedBy" autocomplete="nickname"
+          :placeholder="t('profile.enterUsername')" />
+      </PFormField>
+      <div class="profile-actions">
+        <PButton type="submit" variant="primary" :loading="loading">{{ loading ? t('profile.updating') : t('profile.updateProfile') }}</PButton>
+      </div>
+    </form>
+  </component>
 </template>
 
 <script setup lang="ts">
+import { PButton, PFormField, PInput, PSettingsSection } from '@/components/passion'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'

@@ -186,7 +186,7 @@ describe('ProfileInfoCard', () => {
     expect(wrapper.text()).not.toContain('legacy-user@wechat-connect.invalid')
   })
 
-  it('renders the approved overview hero and two-column content shell', () => {
+  it('renders compact overview metrics and flat settings sections', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {
         user: createUser()
@@ -200,16 +200,25 @@ describe('ProfileInfoCard', () => {
 
     const overviewHero = wrapper.get('[data-testid="profile-overview-hero"]')
     expect(overviewHero.classes()).toContain('profile-overview-card')
-    expect(overviewHero.classes()).toContain('brand-surface')
+    expect(wrapper.find('.brand-surface').exists()).toBe(false)
     expect(overviewHero.text()).toContain('alice@example.com')
     expect(wrapper.get('[data-testid="profile-overview-metric-balance"]').text()).toContain('Account Balance')
     expect(wrapper.get('[data-testid="profile-overview-metric-concurrency"]').text()).toContain('Concurrency Limit')
     expect(wrapper.get('[data-testid="profile-overview-metric-member-since"]').text()).toContain('Member Since')
     expect(wrapper.find('[data-testid="profile-info-summary-grid"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="profile-main-column"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="profile-side-column"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="profile-basics-panel"]').classes()).toContain('brand-surface')
-    expect(wrapper.get('[data-testid="profile-auth-bindings-panel"]').classes()).toContain('brand-surface')
+    expect(wrapper.get('[data-testid="profile-basics-panel"]').classes()).toContain('p-settings')
+    expect(wrapper.get('[data-testid="profile-auth-bindings-panel"]').classes()).toContain('p-settings')
+  })
+
+  it('shows each third-party source once without a duplicate sidebar', () => {
+    const wrapper = mount(ProfileInfoCard, {
+      props: { user: createUser({ avatar_source: 'linuxdo', username_source: 'linuxdo' }) }
+    })
+    expect(wrapper.findAll('.profile-sources p').map(item => item.text())).toEqual([
+      'Avatar synced from LinuxDo', 'Username synced from LinuxDo'
+    ])
+    expect(wrapper.text().split('Avatar synced from LinuxDo')).toHaveLength(2)
+    expect(wrapper.find('[data-testid="profile-side-column"]').exists()).toBe(false)
   })
 
   it('uses the shared default avatar instead of an initial when no avatar is uploaded', () => {

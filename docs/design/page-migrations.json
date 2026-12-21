@@ -548,7 +548,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/ProfileView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "user-profile"
     },
     {
       "id": "main:/purchase",
@@ -630,6 +631,184 @@
     }
   ],
   "units": [
+    {
+      "id": "user-profile",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/user/ProfileView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PPageHeader",
+            "PSettingsSection"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/profile/ProfileAvatarCard.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PIcon",
+            "PIconButton",
+            "PSettingsSection"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/profile/ProfileBalanceNotifyCard.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PIconButton",
+            "PInput",
+            "PSettingsSection",
+            "PStatusBadge",
+            "PSwitch"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/profile/ProfileDangerZoneCard.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PInlineAlert",
+            "PInput",
+            "PSettingsSection"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/profile/ProfileEditForm.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PInput",
+            "PSettingsSection"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/profile/ProfileIdentityBindingsSection.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PIcon",
+            "PInput",
+            "PSettingsSection",
+            "PStatusBadge"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/profile/ProfileInfoCard.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIcon",
+            "PSettingsSection",
+            "PStat",
+            "PStatusBadge"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/profile/ProfilePasskeyCard.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PErrorState",
+            "PFormField",
+            "PIcon",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PSettingsSection",
+            "PSpinner",
+            "PStatusBadge"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/profile/ProfilePasswordForm.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PInput",
+            "PSettingsSection"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/profile/ProfileTotpCard.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PErrorState",
+            "PInlineAlert",
+            "PSettingsSection",
+            "PSpinner",
+            "PStatusBadge"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/profile/TotpDisableDialog.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PFormField",
+            "PInlineAlert",
+            "PInput",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/profile/TotpSetupModal.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PFormField",
+            "PIconButton",
+            "PInput",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/styles/profile-settings.css",
+          "styleGuard": true
+        }
+      ],
+      "regions": [
+        "资料概览、头像与昵称编辑及单次来源提示",
+        "第三方身份、替换邮箱与草稿保护",
+        "密码、双因素认证和通行密钥的设置、加载与重试",
+        "通知邮箱及阈值、注销确认和客服信息"
+      ],
+      "compatibility": [
+        "保留原身份能力、校验、API 载荷、定时器清理与管理员注销限制",
+        "头像继续使用原压缩策略及默认头像组件",
+        "通知金额保留原生 number 语义，二维码保持黑白以便识别"
+      ],
+      "remaining": [
+        "移动真机、读屏与真实认证提供商验收",
+        "真实头像上传和密码、TOTP、Passkey、通知邮件及注销业务联调"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/ProfileView.spec.ts",
+        "frontend/src/components/user/profile/__tests__/ProfileAvatarCard.spec.ts",
+        "frontend/src/components/user/profile/__tests__/ProfileBalanceNotifyCard.spec.ts",
+        "frontend/src/components/user/profile/__tests__/ProfileDangerZoneCard.spec.ts",
+        "frontend/src/components/user/profile/__tests__/ProfileEditForm.spec.ts",
+        "frontend/src/components/user/profile/__tests__/ProfileIdentityBindingsSection.spec.ts",
+        "frontend/src/components/user/profile/__tests__/ProfileInfoCard.spec.ts",
+        "frontend/src/components/user/profile/__tests__/ProfilePasskeyCard.spec.ts",
+        "frontend/src/components/user/profile/__tests__/ProfilePasswordForm.spec.ts",
+        "frontend/src/components/user/profile/__tests__/ProfileTotpCard.spec.ts",
+        "frontend/src/components/user/profile/__tests__/TotpSetupModal.inputs.spec.ts",
+        "frontend/src/components/user/profile/__tests__/Totp.errors.spec.ts",
+        "frontend/src/components/user/profile/__tests__/totp-timer-cleanup.spec.ts",
+        "frontend/passion-preview/check_profile.py"
+      ]
+    },
     {
       "id": "channel-monitor",
       "status": "review",

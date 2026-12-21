@@ -1,186 +1,75 @@
 <template>
-  <div class="card">
-    <div class="flex items-start justify-between border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-      <div>
-        <h2 class="text-lg font-medium text-gray-900 dark:text-white">
-          {{ t('profile.passkey.title') }}
-        </h2>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {{ t('profile.passkey.description') }}
-        </p>
+  <PSettingsSection :title="t('profile.passkey.title')" :description="t('profile.passkey.description')">
+    <p v-if="!enabled" class="profile-muted">{{ t('profile.passkey.featureDisabled') }}</p>
+    <PInlineAlert v-else-if="!supported" tone="warning">{{ t('profile.passkey.unsupported') }}</PInlineAlert>
+    <PButton v-if="enabled && supported && !showAddForm" class="profile-start-action" variant="primary" :disabled="busy" @click="showAddForm = true">
+      <template #leading><PIcon name="plus" /></template>{{ t('profile.passkey.add') }}
+    </PButton>
+    <form v-if="enabled && supported && showAddForm" class="profile-form profile-inset" @submit.prevent="addPasskey">
+      <PFormField id="passkey-name" :label="t('profile.passkey.name')" v-slot="field">
+        <PInput v-model="newName" :id="field.controlId" maxlength="100" :placeholder="t('profile.passkey.namePlaceholder')" autofocus />
+      </PFormField>
+      <PFormField id="passkey-add-password" :label="t('profile.currentPassword')" v-slot="field">
+        <PInput v-model="newPassword" :id="field.controlId" type="password" autocomplete="current-password" :placeholder="t('profile.passkey.passwordPlaceholder')" />
+      </PFormField>
+      <div class="profile-actions">
+        <PButton :disabled="busy" @click="cancelAdd">{{ t('common.cancel') }}</PButton>
+        <PButton type="submit" variant="primary" :loading="busy" :disabled="!newPassword.length">{{ t('profile.passkey.continue') }}</PButton>
       </div>
-      <button
-        v-if="enabled && supported && !showAddForm"
-        type="button"
-        class="btn btn-primary"
-        :disabled="busy"
-        @click="showAddForm = true"
-      >
-        {{ t('profile.passkey.add') }}
-      </button>
-    </div>
-
-    <div class="px-6 py-6">
-      <div v-if="!enabled" class="mb-5 text-sm text-gray-500 dark:text-gray-400">
-        {{ t('profile.passkey.featureDisabled') }}
-      </div>
-      <div v-if="enabled && !supported" class="mb-5 text-sm text-amber-600 dark:text-amber-400">
-        {{ t('profile.passkey.unsupported') }}
-      </div>
-      <div>
-        <form
-          v-if="enabled && supported && showAddForm"
-          class="mb-5 flex flex-col gap-3 rounded-lg border border-gray-200 p-4 dark:border-dark-700"
-          @submit.prevent="addPasskey"
-        >
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label for="passkey-name" class="input-label">{{ t('profile.passkey.name') }}</label>
-              <input
-                id="passkey-name"
-                v-model="newName"
-                class="input"
-                maxlength="100"
-                :placeholder="t('profile.passkey.namePlaceholder')"
-                autofocus
-              />
+    </form>
+    <PSpinner v-if="loading" :label="t('common.loading')" />
+    <PErrorState v-else-if="loadFailed" :title="t('common.error')" :message="t('profile.passkey.loadFailed')"
+      retryable :retry-label="t('common.retry')" @retry="loadCredentials" />
+    <template v-else-if="enabled">
+      <p v-if="!credentials.length" class="profile-muted">{{ t('profile.passkey.empty') }}</p>
+      <div v-else class="profile-records">
+        <div v-for="credential in credentials" :key="credential.id" class="profile-row profile-passkey-row">
+          <div class="profile-record-copy">
+            <div class="profile-inline"><PIcon name="key" /><strong>{{ credential.name }}</strong>
+              <PStatusBadge v-if="credential.backup" tone="success" :label="t('profile.passkey.synced')" />
             </div>
-            <div>
-              <label for="passkey-add-password" class="input-label">{{
-                t('profile.currentPassword')
-              }}</label>
-              <input
-                id="passkey-add-password"
-                v-model="newPassword"
-                type="password"
-                autocomplete="current-password"
-                class="input"
-                :placeholder="t('profile.passkey.passwordPlaceholder')"
-              />
-            </div>
+            <p class="profile-muted">{{ t('profile.passkey.createdAt', { date: formatDate(credential.created_at) }) }}
+              <template v-if="credential.last_used_at"> · {{ t('profile.passkey.lastUsed', { date: formatDate(credential.last_used_at) }) }}</template>
+            </p>
           </div>
-          <div class="flex justify-end gap-2">
-            <button type="button" class="btn btn-secondary" :disabled="busy" @click="cancelAdd">
-              {{ t('common.cancel') }}
-            </button>
-            <button type="submit" class="btn btn-primary" :disabled="busy || newPassword.length === 0">
-              {{ busy ? t('common.processing') : t('profile.passkey.continue') }}
-            </button>
-          </div>
-        </form>
-
-        <div v-if="loading" class="flex justify-center py-6">
-          <div class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-500"></div>
-        </div>
-
-        <div
-          v-else-if="credentials.length === 0"
-          class="rounded-lg border border-dashed border-gray-200 px-4 py-8 text-center text-sm text-gray-500 dark:border-dark-700 dark:text-gray-400"
-        >
-          {{ t('profile.passkey.empty') }}
-        </div>
-
-        <div v-else class="divide-y divide-gray-100 dark:divide-dark-700">
-          <div
-            v-for="credential in credentials"
-            :key="credential.id"
-            class="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
-          >
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <Icon name="key" size="md" class="shrink-0 text-primary-500" />
-                <p class="truncate font-medium text-gray-900 dark:text-white">
-                  {{ credential.name }}
-                </p>
-                <span
-                  v-if="credential.backup"
-                  class="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700 dark:bg-green-900/30 dark:text-green-300"
-                >
-                  {{ t('profile.passkey.synced') }}
-                </span>
-              </div>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {{ t('profile.passkey.createdAt', { date: formatDate(credential.created_at) }) }}
-                <template v-if="credential.last_used_at">
-                  · {{ t('profile.passkey.lastUsed', { date: formatDate(credential.last_used_at) }) }}
-                </template>
-              </p>
-            </div>
-            <div class="flex shrink-0 gap-2">
-              <button
-                type="button"
-                class="btn btn-secondary btn-sm"
-                :disabled="busy"
-                @click="renamePasskey(credential)"
-              >
-                {{ t('common.edit') }}
-              </button>
-              <button
-                type="button"
-                class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30"
-                :disabled="busy"
-                @click="deletePasskey(credential)"
-              >
-                {{ t('common.delete') }}
-              </button>
-            </div>
+          <div class="profile-inline">
+            <PIconButton icon="edit" :label="t('common.edit')" :disabled="busy" @click="renamePasskey(credential)" />
+            <PIconButton icon="trash" :label="t('common.delete')" :disabled="busy" @click="deletePasskey(credential)" />
           </div>
         </div>
       </div>
-    </div>
-
-    <!-- 删除确认：吊销凭据需验证当前密码，防止被窃会话静默移除 Passkey -->
-    <div v-if="deleteTarget" class="fixed inset-0 z-50 overflow-y-auto">
-      <div class="flex min-h-full items-center justify-center p-4">
-        <div class="fixed inset-0 bg-black/50 transition-opacity" @click="closeDeleteDialog"></div>
-        <div
-          class="relative w-full max-w-md transform rounded-xl bg-white p-6 shadow-xl transition-all dark:bg-dark-800"
-        >
-          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
-            {{ t('profile.passkey.deleteTitle') }}
-          </h3>
-          <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-            {{ t('profile.passkey.deleteConfirm', { name: deleteTarget.name }) }}
-          </p>
-          <form class="mt-4 space-y-4" @submit.prevent="confirmDelete">
-            <div>
-              <label for="passkey-delete-password" class="input-label">{{
-                t('profile.currentPassword')
-              }}</label>
-              <input
-                id="passkey-delete-password"
-                v-model="deletePassword"
-                type="password"
-                autocomplete="current-password"
-                class="input"
-                :placeholder="t('profile.passkey.passwordPlaceholder')"
-                autofocus
-              />
-            </div>
-            <div class="flex justify-end gap-3">
-              <button type="button" class="btn btn-secondary" :disabled="busy" @click="closeDeleteDialog">
-                {{ t('common.cancel') }}
-              </button>
-              <button
-                type="submit"
-                class="btn btn-danger"
-                :disabled="busy || deletePassword.length === 0"
-              >
-                {{ busy ? t('common.processing') : t('common.delete') }}
-              </button>
-            </div>
-          </form>
+    </template>
+    <PDialog :open="!!renameTarget" :title="t('profile.passkey.renamePrompt')" :close-label="t('common.close')" :dismissible="!busy" width="narrow" @close="closeRenameDialog">
+      <form class="profile-form" @submit.prevent="confirmRename">
+        <PFormField id="passkey-rename-name" :label="t('profile.passkey.name')" v-slot="field">
+          <PInput v-model="renameName" :id="field.controlId" maxlength="100" autofocus />
+        </PFormField>
+        <div class="profile-actions">
+          <PButton :disabled="busy" @click="closeRenameDialog">{{ t('common.cancel') }}</PButton>
+          <PButton type="submit" variant="primary" :loading="busy" :disabled="!renameName.trim()">{{ t('common.save') }}</PButton>
         </div>
-      </div>
-    </div>
-  </div>
+      </form>
+    </PDialog>
+    <PDialog :open="!!deleteTarget" :title="t('profile.passkey.deleteTitle')" :close-label="t('common.close')" :dismissible="!busy" width="narrow" @close="closeDeleteDialog">
+      <form class="profile-form" @submit.prevent="confirmDelete">
+        <PInlineAlert tone="warning">{{ t('profile.passkey.deleteConfirm', { name: deleteTarget?.name || '' }) }}</PInlineAlert>
+        <PFormField id="passkey-delete-password" :label="t('profile.currentPassword')" v-slot="field">
+          <PInput v-model="deletePassword" :id="field.controlId" type="password" autocomplete="current-password" :placeholder="t('profile.passkey.passwordPlaceholder')" autofocus />
+        </PFormField>
+        <div class="profile-actions">
+          <PButton :disabled="busy" @click="closeDeleteDialog">{{ t('common.cancel') }}</PButton>
+          <PButton type="submit" variant="danger" :loading="busy" :disabled="!deletePassword.length">{{ t('common.delete') }}</PButton>
+        </div>
+      </form>
+    </PDialog>
+  </PSettingsSection>
 </template>
 
 <script setup lang="ts">
+import { PButton, PDialog, PErrorState, PFormField, PIcon, PIconButton, PInlineAlert, PInput, PSettingsSection, PSpinner, PStatusBadge } from '@/components/passion'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { passkeyAPI, type PasskeyCredentialSummary } from '@/api'
-import { Icon } from '@/components/icons'
 import { useAppStore } from '@/stores/app'
 
 const props = defineProps<{ enabled: boolean }>()
@@ -189,6 +78,9 @@ const { t } = useI18n()
 const appStore = useAppStore()
 const supported = passkeyAPI.isSupported()
 const loading = ref(false)
+const loadFailed = ref(false)
+const renameTarget = ref<PasskeyCredentialSummary | null>(null)
+const renameName = ref('')
 const busy = ref(false)
 const showAddForm = ref(false)
 const newName = ref('')
@@ -210,6 +102,7 @@ async function loadCredentials(): Promise<void> {
     return
   }
   loading.value = true
+  loadFailed.value = false
   try {
     credentials.value = await passkeyAPI.list()
   } catch (error) {
@@ -217,6 +110,7 @@ async function loadCredentials(): Promise<void> {
     // 设置变更竞态下后端仍可能返回 PASSKEY_DISABLED，静默处理
     const reason = (error as { reason?: string }).reason
     if (reason !== 'PASSKEY_DISABLED') {
+      loadFailed.value = true
       appStore.showError(t('profile.passkey.loadFailed'))
     }
   } finally {
@@ -247,13 +141,31 @@ function cancelAdd(): void {
   newPassword.value = ''
 }
 
-async function renamePasskey(credential: PasskeyCredentialSummary): Promise<void> {
-  const name = window.prompt(t('profile.passkey.renamePrompt'), credential.name)?.trim()
-  if (!name || name === credential.name) return
+function renamePasskey(credential: PasskeyCredentialSummary): void {
+  renameTarget.value = credential
+  renameName.value = credential.name
+}
+
+function closeRenameDialog(): void {
+  if (busy.value) return
+  renameTarget.value = null
+  renameName.value = ''
+}
+
+async function confirmRename(): Promise<void> {
+  const credential = renameTarget.value
+  const name = renameName.value.trim()
+  if (!credential || !name) return
+  if (name === credential.name) {
+    closeRenameDialog()
+    return
+  }
   busy.value = true
   try {
     await passkeyAPI.rename(credential.id, name)
     credential.name = name
+    renameTarget.value = null
+    renameName.value = ''
     appStore.showSuccess(t('profile.passkey.renamed'))
   } catch {
     appStore.showError(t('profile.passkey.renameFailed'))

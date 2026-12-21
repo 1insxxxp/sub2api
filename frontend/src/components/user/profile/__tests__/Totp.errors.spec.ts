@@ -1,3 +1,4 @@
+import '@/views/user/__tests__/nativeDialog'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import TotpSetupModal from '../TotpSetupModal.vue'
@@ -52,7 +53,7 @@ describe.each([
     const wrapper = mount(component)
     await flushPromises()
     await wrapper.get('input[type="password"]').setValue('incorrect-password')
-    if (name === 'setup') await wrapper.get('.btn-primary').trigger('click')
+    if (name === 'setup') await wrapper.get('[data-variant="primary"]').trigger('click')
     else await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(mocks.showError).toHaveBeenCalledWith(expected)
@@ -66,9 +67,9 @@ it('shows the reason a TOTP code was rejected', async () => {
   const wrapper = mount(TotpSetupModal)
   await flushPromises()
   await wrapper.get('input[type="password"]').setValue('password')
-  await wrapper.get('.btn-primary').trigger('click')
+  await wrapper.get('[data-variant="primary"]').trigger('click')
   await flushPromises()
-  await wrapper.get('.btn-primary').trigger('click')
+  await wrapper.get('[data-variant="primary"]').trigger('click')
   for (const input of wrapper.findAll('input[maxlength="1"]')) await input.setValue('1')
   await wrapper.get('form').trigger('submit')
   await flushPromises()

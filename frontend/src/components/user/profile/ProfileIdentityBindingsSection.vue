@@ -1,201 +1,65 @@
 <template>
-  <div :class="props.embedded ? 'space-y-4' : 'card overflow-hidden'">
-    <div
-      v-if="!props.embedded"
-      class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-    >
-      <h2 class="text-lg font-medium text-gray-900 dark:text-white">
-        {{ t('profile.authBindings.title') }}
-      </h2>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-        {{ t('profile.authBindings.description') }}
-      </p>
-    </div>
-
-    <div :class="props.embedded ? 'space-y-4' : 'divide-y divide-gray-100 dark:divide-dark-700'">
-      <div v-if="props.embedded">
-        <p class="text-sm font-semibold text-gray-900 dark:text-white">
-          {{ t('profile.authBindings.title') }}
-        </p>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {{ t('profile.authBindings.description') }}
-        </p>
-      </div>
-
-      <div
-        v-for="item in providerItems"
-        :key="item.provider"
-        :class="rowClass"
-      >
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div class="flex min-w-0 flex-1 items-start gap-4">
-            <div
-              :class="providerIconClass(item.provider)"
-              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-semibold"
-            >
-              <Icon
-                v-if="item.provider === 'email'"
-                name="mail"
-                size="sm"
-                class="text-current"
-              />
-              <span v-else>{{ providerInitial(item.provider) }}</span>
+  <component :is="props.embedded ? 'div' : PSettingsSection" :title="props.embedded ? undefined : t('profile.authBindings.title')"
+    :description="props.embedded ? undefined : t('profile.authBindings.description')" class="profile-bindings">
+    <div v-if="props.embedded" class="profile-binding-heading"><h3>{{ t('profile.authBindings.title') }}</h3><p class="profile-muted">{{ t('profile.authBindings.description') }}</p></div>
+    <div class="profile-records">
+      <div v-for="item in providerItems" :key="item.provider" class="profile-binding-row">
+        <div class="profile-row">
+          <div class="profile-binding-identity">
+            <div class="profile-provider-icon">
+              <PIcon v-if="item.provider === 'email'" name="mail" /><span v-else>{{ providerInitial(item.provider) }}</span>
             </div>
-
-            <div class="min-w-0 flex-1 space-y-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="font-medium text-gray-900 dark:text-white">
-                  {{ item.label }}
-                </h3>
-                <span
-                  :data-testid="`profile-binding-${item.provider}-status`"
-                  :class="['badge', item.bound ? 'badge-success' : 'badge-gray']"
-                >
-                  {{
-                    item.bound
-                      ? t('profile.authBindings.status.bound')
-                      : t('profile.authBindings.status.notBound')
-                  }}
-                </span>
+            <div class="profile-record-copy">
+              <div class="profile-inline"><h3>{{ item.label }}</h3>
+                <PStatusBadge :data-testid="'profile-binding-' + item.provider + '-status'" :tone="item.bound ? 'success' : 'neutral'"
+                  :label="item.bound ? t('profile.authBindings.status.bound') : t('profile.authBindings.status.notBound')" />
               </div>
-
-              <p
-                v-if="providerSummary(item.provider)"
-                class="text-sm text-gray-600 dark:text-gray-300"
-              >
-                {{ providerSummary(item.provider) }}
-              </p>
-
-              <div
-                v-if="hasBindingDetails(item.provider, item.details)"
-                class="grid gap-1 text-sm text-gray-500 dark:text-gray-400"
-              >
-                <p
-                  v-if="item.provider !== 'email' && item.details?.display_name"
-                  class="font-medium text-gray-700 dark:text-gray-200"
-                >
-                  {{ item.details.display_name }}
-                </p>
-                <p v-if="item.provider !== 'email' && item.details?.subject_hint">
-                  {{ item.details.subject_hint }}
-                </p>
-                <p v-if="bindingCountLabel(item.details)">
-                  {{ bindingCountLabel(item.details) }}
-                </p>
-                <p v-if="bindingNote(item.details)">
-                  {{ bindingNote(item.details) }}
-                </p>
-              </div>
-
-              <div
-                v-if="item.provider === 'email' && showEmailForm"
-                data-testid="profile-binding-email-form"
-                class="grid gap-2 sm:grid-cols-[minmax(0,1.4fr)_auto]"
-              >
-                <input
-                  v-model.trim="emailBindingForm.email"
-                  data-testid="profile-binding-email-input"
-                  type="email"
-                  class="input"
-                  :placeholder="t('profile.authBindings.emailPlaceholder')"
-                  :disabled="isSendingEmailCode || isBindingEmail"
-                  @input="isEmailBindingFormDirty = true"
-                />
-                <button
-                  data-testid="profile-binding-email-send-code"
-                  type="button"
-                  class="btn btn-secondary btn-sm"
-                  :disabled="isSendingEmailCode || isBindingEmail"
-                  @click="sendEmailCode"
-                >
-                  {{
-                    isSendingEmailCode
-                      ? t('common.loading')
-                      : t('profile.authBindings.sendCodeAction')
-                  }}
-                </button>
-                <input
-                  v-model.trim="emailBindingForm.verifyCode"
-                  data-testid="profile-binding-email-code-input"
-                  type="text"
-                  inputmode="numeric"
-                  maxlength="6"
-                  class="input"
-                  :placeholder="t('profile.authBindings.codePlaceholder')"
-                  :disabled="isBindingEmail"
-                  @input="isEmailBindingFormDirty = true"
-                />
-                <input
-                  v-model="emailBindingForm.password"
-                  data-testid="profile-binding-email-password-input"
-                  type="password"
-                  class="input"
-                  :placeholder="emailPasswordPlaceholder"
-                  :disabled="isBindingEmail"
-                  @input="isEmailBindingFormDirty = true"
-                />
-                <button
-                  data-testid="profile-binding-email-submit"
-                  type="button"
-                  class="btn btn-primary btn-sm sm:col-span-2"
-                  :disabled="isBindingEmail"
-                  @click="bindEmail"
-                >
-                  {{
-                    isBindingEmail
-                      ? t('common.loading')
-                      : emailSubmitActionLabel
-                  }}
-                </button>
+              <p v-if="providerSummary(item.provider)" class="profile-muted">{{ providerSummary(item.provider) }}</p>
+              <div v-if="hasBindingDetails(item.provider, item.details)" class="profile-binding-details profile-muted">
+                <p v-if="item.provider !== 'email' && item.details?.display_name">{{ item.details.display_name }}</p>
+                <p v-if="item.provider !== 'email' && item.details?.subject_hint">{{ item.details.subject_hint }}</p>
+                <p v-if="bindingCountLabel(item.details)">{{ bindingCountLabel(item.details) }}</p>
+                <p v-if="bindingNote(item.details)">{{ bindingNote(item.details) }}</p>
               </div>
             </div>
           </div>
-
-          <div class="flex shrink-0 flex-wrap items-center gap-3">
-            <button
-              v-if="item.provider === 'email' && compact"
-              data-testid="profile-binding-email-toggle"
-              type="button"
-              class="btn btn-secondary btn-sm"
-              @click="toggleEmailForm"
-            >
-              {{
-                showEmailForm
-                  ? t('profile.authBindings.hideEmailFormAction')
-                  : t('profile.authBindings.manageEmailAction')
-              }}
-            </button>
-            <button
-              v-if="item.canBind"
-              :data-testid="`profile-binding-${item.provider}-action`"
-              type="button"
-              class="btn btn-primary btn-sm"
-              @click="startBinding(item.provider)"
-            >
+          <div class="profile-inline profile-binding-actions">
+            <PButton v-if="item.provider === 'email' && compact" data-testid="profile-binding-email-toggle" :aria-expanded="showEmailForm" aria-controls="profile-email-form" @click="toggleEmailForm">
+              {{ showEmailForm ? t('profile.authBindings.hideEmailFormAction') : t('profile.authBindings.manageEmailAction') }}
+            </PButton>
+            <PButton v-if="item.canBind" :data-testid="'profile-binding-' + item.provider + '-action'" variant="primary" @click="startBinding(item.provider)">
               {{ t('profile.authBindings.bindAction', { providerName: item.label }) }}
-            </button>
-            <button
-              v-if="item.canUnbind"
-              :data-testid="`profile-binding-${item.provider}-unbind`"
-              type="button"
-              class="btn btn-secondary btn-sm"
-              :disabled="unbindingProvider === item.provider"
-              @click="handleUnbindForItem(item.provider, item.label)"
-            >
-              {{
-                unbindingProvider === item.provider
-                  ? t('common.loading')
-                  : t('profile.authBindings.unbindAction')
-              }}
-            </button>
+            </PButton>
+            <PButton v-if="item.canUnbind" :data-testid="'profile-binding-' + item.provider + '-unbind'" :loading="unbindingProvider === item.provider" @click="handleUnbindForItem(item.provider, item.label)">
+              {{ t('profile.authBindings.unbindAction') }}
+            </PButton>
           </div>
         </div>
+        <form v-if="item.provider === 'email' && showEmailForm" id="profile-email-form" data-testid="profile-binding-email-form" class="profile-form profile-inset" @submit.prevent="bindEmail">
+          <PFormField id="profile-binding-email" :label="t('profile.authBindings.providers.email')" v-slot="field">
+            <div class="profile-input-action">
+              <PInput v-model.trim="emailBindingForm.email" :id="field.controlId" data-testid="profile-binding-email-input" type="email" autocomplete="email"
+                :placeholder="t('profile.authBindings.emailPlaceholder')" :disabled="isSendingEmailCode || isBindingEmail" @input="isEmailBindingFormDirty = true" />
+              <PButton data-testid="profile-binding-email-send-code" :loading="isSendingEmailCode" :disabled="isBindingEmail" @click="sendEmailCode">{{ t('profile.authBindings.sendCodeAction') }}</PButton>
+            </div>
+          </PFormField>
+          <PFormField id="profile-binding-code" :label="t('profile.authBindings.codePlaceholder')" v-slot="field">
+            <PInput v-model.trim="emailBindingForm.verifyCode" :id="field.controlId" data-testid="profile-binding-email-code-input" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
+              :placeholder="t('profile.authBindings.codePlaceholder')" :disabled="isBindingEmail" @input="isEmailBindingFormDirty = true" />
+          </PFormField>
+          <PFormField id="profile-binding-password" :label="t('profile.currentPassword')" v-slot="field">
+            <PInput v-model="emailBindingForm.password" :id="field.controlId" data-testid="profile-binding-email-password-input" type="password" autocomplete="current-password"
+              :placeholder="emailPasswordPlaceholder" :disabled="isBindingEmail" @input="isEmailBindingFormDirty = true" />
+          </PFormField>
+          <div class="profile-actions"><PButton data-testid="profile-binding-email-submit" type="submit" variant="primary" :loading="isBindingEmail">{{ emailSubmitActionLabel }}</PButton></div>
+        </form>
       </div>
     </div>
-  </div>
+  </component>
 </template>
 
 <script setup lang="ts">
+import { PButton, PFormField, PIcon, PInput, PSettingsSection, PStatusBadge } from '@/components/passion'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -210,7 +74,6 @@ import {
   startOAuthBinding,
   unbindAuthIdentity,
 } from '@/api/user'
-import Icon from '@/components/icons/Icon.vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import type { User, UserAuthBindingStatus, UserAuthProvider } from '@/types'
 
@@ -291,11 +154,6 @@ watch(
 
 const currentUser = computed(() => localUser.value ?? props.user)
 const compact = computed(() => props.compact)
-const rowClass = computed(() =>
-  props.embedded
-    ? 'brand-floating-card profile-binding-row'
-    : 'px-6 py-5'
-)
 const emailBound = computed(() => getBindingStatus('email'))
 const showEmailForm = computed(() => !compact.value || isEmailFormExpanded.value)
 const emailPasswordPlaceholder = computed(() =>
@@ -496,22 +354,6 @@ function providerInitial(provider: UserAuthProvider): string {
   return 'E'
 }
 
-function providerIconClass(provider: UserAuthProvider): string {
-  if (provider === 'linuxdo') {
-    return 'bg-orange-100 text-orange-600 dark:bg-orange-900/20 dark:text-orange-300'
-  }
-  if (provider === 'dingtalk') {
-    return 'bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-300'
-  }
-  if (provider === 'wechat') {
-    return 'bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-300'
-  }
-  if (provider === 'oidc') {
-    return 'bg-sky-100 text-sky-600 dark:bg-sky-900/20 dark:text-sky-300'
-  }
-  return 'bg-primary-100 text-primary-600 dark:bg-primary-900/20 dark:text-primary-300'
-}
-
 function providerSummary(provider: UserAuthProvider): string {
   if (provider === 'email') {
     return getDisplayableEmail(currentUser.value)
@@ -667,29 +509,3 @@ async function bindEmail(): Promise<void> {
   }
 }
 </script>
-
-<style scoped>
-.profile-binding-row {
-  padding: 1rem;
-  transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    transform 180ms ease;
-}
-
-.profile-binding-row:hover {
-  border-color: rgba(var(--brand-rgb), 0.34);
-  box-shadow: 0 12px 28px rgba(37, 99, 235, 0.08);
-  transform: translateY(-1px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .profile-binding-row {
-    transition: none;
-  }
-
-  .profile-binding-row:hover {
-    transform: none;
-  }
-}
-</style>
