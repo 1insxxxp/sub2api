@@ -1,46 +1,39 @@
 <template>
   <button
     type="button"
-    class="group text-left p-5 rounded-2xl min-h-[280px] w-full bg-white/70 backdrop-blur-xl border border-gray-200/80 shadow-card dark:bg-dark-800/60 dark:border-dark-700/70 hover:-translate-y-1 hover:border-primary-300/80 hover:shadow-card-hover dark:hover:border-primary-500/40 transition-all duration-300 ease-out flex flex-col"
+    class="monitor-card flex w-full min-w-0 flex-col text-left"
     @click="emit('click')"
   >
     <!-- Header: icon + name/model + status chip -->
     <div class="flex items-start gap-3">
       <span
-        class="w-9 h-9 rounded-xl ring-1 ring-black/5 dark:ring-white/10 grid place-items-center flex-shrink-0"
-        :class="[providerGradient(item.provider), providerTintClass]"
+        class="provider-icon"
       >
         <ProviderIcon :provider="item.provider" :size="20" />
       </span>
       <div class="flex-1 min-w-0">
-        <div class="text-base font-semibold truncate text-gray-900 dark:text-gray-100">
+        <div class="text-base font-semibold [overflow-wrap:anywhere]">
           {{ item.name }}
         </div>
-        <div class="mt-0.5 flex items-center gap-1.5 min-w-0">
-          <span
-            class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium flex-shrink-0"
-            :class="providerBadgeClass(item.provider)"
-          >
+        <div class="mt-0.5 flex flex-wrap items-center gap-1.5 min-w-0">
+          <PBadge>
             {{ providerLabel(item.provider) }}
-          </span>
+          </PBadge>
           <!-- 纯配额模式主模型是占位符 "quota"，展示层替换为本地化「配额」标签 -->
-          <span class="font-mono text-xs truncate text-gray-500 dark:text-gray-400">
+          <span class="font-mono text-xs [overflow-wrap:anywhere] monitor-muted">
             {{ formatMonitorModel(item.primary_model) }}
           </span>
           <span
             v-if="item.group_name"
-            class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300 flex-shrink-0"
+            class="monitor-group"
           >
             {{ item.group_name }}
           </span>
         </div>
       </div>
-      <span
-        class="px-2.5 py-1 rounded-full text-xs font-semibold flex-shrink-0"
-        :class="statusBadgeClass(item.primary_status)"
-      >
+      <PBadge :tone="statusTone" class="shrink-0">
         {{ statusLabel(item.primary_status) }}
-      </span>
+      </PBadge>
     </div>
 
     <!-- Metrics -->
@@ -59,7 +52,7 @@
     <MonitorQuotaView v-if="quotaVisible" :snapshot="item.latest_quota" class="mt-2" />
 
     <!-- Divider -->
-    <div class="mt-4 border-t border-gray-100 dark:border-dark-700/60"></div>
+    <div class="monitor-divider"></div>
 
     <!-- Availability row -->
     <MonitorAvailabilityRow
@@ -80,30 +73,14 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { UserMonitorView } from '@/api/channelMonitor'
-import {
-  useChannelMonitorFormat,
-  providerGradient,
-} from '@/composables/useChannelMonitorFormat'
+import { PBadge, type Tone } from '@/components/passion'
+import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
 import { isChannelMonitorQuotaVisible } from '@/utils/featureFlags'
 import ProviderIcon from './ProviderIcon.vue'
 import MonitorMetricPair from './MonitorMetricPair.vue'
 import MonitorAvailabilityRow from './MonitorAvailabilityRow.vue'
 import MonitorTimeline from './MonitorTimeline.vue'
 import MonitorQuotaView from '@/components/common/MonitorQuotaView.vue'
-
-// 图标配色与 utils/platformColors.ts 的平台色对齐（新 4 家 + ollama_cloud）。
-const PROVIDER_TINT: Record<string, string> = {
-  openai: 'text-emerald-600 dark:text-emerald-300',
-  anthropic: 'text-orange-600 dark:text-orange-300',
-  gemini: 'text-sky-600 dark:text-sky-300',
-  grok: 'text-zinc-700 dark:text-zinc-200',
-  antigravity: 'text-purple-600 dark:text-purple-300',
-  kimi: 'text-pink-600 dark:text-pink-300',
-  zhipu: 'text-indigo-600 dark:text-indigo-300',
-  deepseek: 'text-teal-600 dark:text-teal-300',
-  opencode_go: 'text-amber-700 dark:text-amber-300',
-  ollama_cloud: 'text-stone-600 dark:text-stone-300',
-}
 
 const props = defineProps<{
   item: UserMonitorView
@@ -119,16 +96,10 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const {
   statusLabel,
-  statusBadgeClass,
   providerLabel,
-  providerBadgeClass,
   formatLatency,
   formatMonitorModel,
 } = useChannelMonitorFormat()
-
-const providerTintClass = computed(() =>
-  PROVIDER_TINT[props.item.provider] ?? 'text-gray-500 dark:text-gray-300'
-)
 
 const quotaVisible = computed(
   () => isChannelMonitorQuotaVisible() && !!props.item.latest_quota
@@ -144,4 +115,15 @@ const extraModelsCountLabel = computed(() => {
   if (count === 0) return undefined
   return t('monitorCommon.extraModelsCount', { n: count })
 })
+const statusTone = computed<Tone>(() => ({ operational: 'success', degraded: 'warning', failed: 'danger', error: 'neutral' }[props.item.primary_status] as Tone | undefined) ?? 'neutral')
 </script>
+
+<style scoped>
+.monitor-card { color: var(--p-color-text); background: var(--p-color-surface); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); padding: var(--p-space-16); }
+.monitor-card:hover { border-color: var(--p-color-brand); }
+.monitor-card:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.provider-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); color: var(--p-color-text); }
+.monitor-muted { color: var(--p-color-text-secondary); }
+.monitor-divider { margin-top: 16px; border-top: 1px solid var(--p-color-border-subtle); }
+.monitor-group { padding: 2px 6px; border-radius: var(--p-radius-small); background: var(--p-color-surface-muted); color: var(--p-color-text-secondary); font: var(--p-type-caption); overflow-wrap: anywhere; }
+</style>

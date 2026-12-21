@@ -1,35 +1,11 @@
 <template>
-  <div
-    class="stat-card !min-h-[6.5rem] !rounded-3xl !border-0 !p-4 shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700"
-    :title="title || undefined"
-  >
-    <div
-      v-if="resolvedState"
-      class="mt-1 h-2 w-2 shrink-0 rounded-full"
-      :class="dotClass"
-      aria-hidden="true"
-    ></div>
-    <div class="min-w-0 flex-1">
-      <span class="stat-label text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ label }}</span>
-      <strong
-        class="stat-value mt-1 block overflow-visible text-xl tabular-nums leading-tight !text-clip !whitespace-normal"
-        :class="stateClass"
-      >{{ value }}</strong>
-      <div
-        v-if="detailParts.length > 1"
-        class="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] leading-snug text-gray-400 dark:text-dark-400"
-      >
-        <span
-          v-for="(part, index) in detailParts"
-          :key="`${index}:${part}`"
-          class="whitespace-nowrap tabular-nums"
-        >{{ part }}</span>
-      </div>
-      <small
-        v-else-if="detail"
-        class="mt-1.5 block text-[11px] leading-snug text-gray-400 dark:text-dark-400"
-      >{{ detail }}</small>
+  <div class="monitor-metric" :title="title || undefined" :data-state="resolvedState ?? (missingValue ? 'unknown' : 'neutral')">
+    <span>{{ label }}</span>
+    <strong>{{ value }}</strong>
+    <div v-if="detailParts.length > 1" class="metric-detail">
+      <span v-for="(part, index) in detailParts" :key="index" class="whitespace-nowrap">{{ part }}</span>
     </div>
+    <small v-else-if="detail">{{ detail }}</small>
   </div>
 </template>
 
@@ -62,19 +38,16 @@ const missingValue = computed(() => {
 })
 
 const resolvedState = computed(() => (missingValue.value ? undefined : props.state))
-
-const stateClass = computed(() => {
-  if (!resolvedState.value) return missingValue.value ? 'text-gray-500 dark:text-dark-400' : 'text-gray-900 dark:text-white'
-  if (resolvedState.value === 'healthy') return 'text-emerald-600 dark:text-emerald-400'
-  if (resolvedState.value === 'warning') return 'text-amber-600 dark:text-amber-400'
-  if (resolvedState.value === 'critical') return 'text-red-600 dark:text-red-400'
-  return 'text-gray-500 dark:text-dark-400'
-})
-
-const dotClass = computed(() => {
-  if (resolvedState.value === 'healthy') return 'bg-emerald-500'
-  if (resolvedState.value === 'warning') return 'bg-amber-500'
-  if (resolvedState.value === 'critical') return 'bg-red-500'
-  return 'bg-gray-300 dark:bg-dark-600'
-})
 </script>
+
+<style scoped>
+.monitor-metric { min-width: 0; padding: 8px 12px; font: var(--p-type-caption); color: var(--p-color-text-secondary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.monitor-metric strong { display: block; margin-block: 4px; font: var(--p-type-metric); color: var(--p-color-text); }
+.monitor-metric[data-state="healthy"] strong { color: var(--p-color-success); }
+.monitor-metric[data-state="warning"] strong { color: var(--p-color-warning); }
+.monitor-metric[data-state="critical"] strong { color: var(--p-color-danger); }
+.monitor-metric[data-state="unknown"] strong { color: var(--p-color-text-secondary); }
+.metric-detail { display: flex; flex-wrap: wrap; column-gap: 8px; }
+.monitor-metric small { font: inherit; }
+@media (max-width: 639px) { .monitor-metric { padding: 6px; } .monitor-metric strong { font: var(--p-type-section); } }
+</style>

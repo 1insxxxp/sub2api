@@ -1,0 +1,13 @@
+.passion-monitor .health-score10, .passion-monitor .health-healthy { background: var(--p-color-success); }
+.passion-monitor .health-score9 { background: color-mix(in srgb, var(--p-color-success) 88%, var(--p-color-success-soft)); }
+.passion-monitor .health-score8 { background: color-mix(in srgb, var(--p-color-success) 78%, var(--p-color-warning)); }
+.passion-monitor .health-score7 { background: color-mix(in srgb, var(--p-color-success) 55%, var(--p-color-warning)); }
+.passion-monitor .health-score6 { background: color-mix(in srgb, var(--p-color-success) 25%, var(--p-color-warning)); }
+.passion-monitor .health-score5, .passion-monitor .health-warning { background: var(--p-color-warning); }
+.passion-monitor .health-score4 { background: color-mix(in srgb, var(--p-color-warning) 78%, var(--p-color-danger)); }
+.passion-monitor .health-score3 { background: color-mix(in srgb, var(--p-color-warning) 55%, var(--p-color-danger)); }
+.passion-monitor .health-score2 { background: color-mix(in srgb, var(--p-color-warning) 25%, var(--p-color-danger)); }
+.passion-monitor .health-score1 { background: color-mix(in srgb, var(--p-color-danger) 88%, var(--p-color-danger-soft)); }
+.passion-monitor .health-score0, .passion-monitor .health-critical { background: var(--p-color-danger); }
+.passion-monitor .health-unknown, .passion-monitor .health-insufficient { background: var(--p-color-text-disabled); }
+.passion-monitor .health-no-traffic { background: var(--p-color-border-subtle); }

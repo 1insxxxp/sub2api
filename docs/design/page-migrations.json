@@ -476,7 +476,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/ChannelStatusView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "channel-monitor"
     },
     {
       "id": "main:/oauth/mcp/authorize",
@@ -629,6 +630,32 @@
     }
   ],
   "units": [
+    {
+      "id": "channel-monitor",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/ChannelStatusView.vue" },
+        { "path": "frontend/src/views/user/ChannelStatusV1View.vue", "publicComponents": ["PErrorState"] },
+        { "path": "frontend/src/views/user/ChannelStatusV2View.vue", "styleGuard": true, "publicComponents": ["PBadge", "PButton", "PEmptyState", "PErrorState", "PIconButton", "PInlineAlert", "PSegmentedControl", "PSelect", "PSkeleton"] },
+        { "path": "frontend/src/components/user/monitor/MonitorHero.vue", "styleGuard": true, "publicComponents": ["PIconButton", "PSegmentedControl", "PSelect", "PStatusBadge", "PSwitch"] },
+        { "path": "frontend/src/components/user/monitor/MonitorCardGrid.vue", "styleGuard": true, "publicComponents": ["PEmptyState", "PSkeleton"] },
+        { "path": "frontend/src/components/user/monitor/MonitorCard.vue", "styleGuard": true, "publicComponents": ["PBadge"] },
+        { "path": "frontend/src/components/user/monitor/MonitorMetricPair.vue", "styleGuard": true, "publicComponents": ["PIcon"] },
+        { "path": "frontend/src/components/user/monitor/MonitorAvailabilityRow.vue", "styleGuard": true },
+        { "path": "frontend/src/components/user/monitor/MonitorTimeline.vue", "styleGuard": true },
+        { "path": "frontend/src/components/user/MonitorDetailDialog.vue", "styleGuard": true, "publicComponents": ["PButton", "PDialog", "PErrorState", "PSpinner", "PStatusBadge", "PTable"] },
+        { "path": "frontend/src/components/common/MonitorQuotaView.vue", "styleGuard": true, "publicComponents": ["PBadge"] },
+        { "path": "frontend/src/features/channel-monitor-v2/FilterMultiSelect.vue", "styleGuard": true, "publicComponents": ["PButton", "PCheckbox", "PEmptyState", "PIcon", "PIconButton"] },
+        { "path": "frontend/src/features/channel-monitor-v2/MetricCell.vue", "styleGuard": true },
+        { "path": "frontend/src/features/channel-monitor-v2/MonitorTrendChart.vue", "styleGuard": true, "publicComponents": ["PBadge", "PEmptyState", "PIcon", "PIconButton", "PSkeleton"] },
+        { "path": "frontend/src/features/channel-monitor-v2/RelayPulseMatrix.vue", "styleGuard": true, "publicComponents": ["PBadge", "PEmptyState", "PIcon", "PIconButton"] },
+        { "path": "frontend/src/features/channel-monitor-v2/monitor-health.css", "styleGuard": true }
+      ],
+      "regions": ["V1 状态卡片、时间窗口、自动刷新、额度和模型详情", "V2 时间及维度筛选、分组与隐私选项、矩阵、趋势图、模型和错误及用户明细、刷新失败重试"],
+      "compatibility": ["沿用 V1/V2 入口选择、请求参数、自动刷新与查询同步、排名和管理员错误明细权限。保留健康评分、稀疏样本、无流量与隐藏吞吐口径。", "额度内部沿用 UsageProgressBar 的阈值和重置倒计时。前三名保留现有奖杯素材。"],
+      "remaining": ["真实 iOS、Android 和读屏验收。额度条内部与奖杯素材仍为兼容实现，随公共组件迁移继续核对。"],
+      "evidence": ["frontend/src/features/channel-monitor-v2/__tests__/designSystem.structure.spec.ts", "frontend/src/features/channel-monitor-v2/__tests__/FilterMultiSelect.spec.ts", "frontend/src/features/channel-monitor-v2/__tests__/RelayPulseMatrix.spec.ts", "frontend/src/views/user/__tests__/ChannelStatusV1View.refresh.spec.ts", "frontend/src/views/user/__tests__/ChannelStatusV1View.details.spec.ts", "frontend/src/components/user/__tests__/MonitorDetailDialog.spec.ts", "frontend/src/components/common/__tests__/MonitorQuotaView.spec.ts", "frontend/passion-preview/check_monitor.py"]
+    },
     {
       "id": "available-channels",
       "status": "review",

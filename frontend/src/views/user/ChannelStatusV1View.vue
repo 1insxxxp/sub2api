@@ -10,7 +10,10 @@
       @refresh="refresh()"
     />
 
+    <PErrorState v-if="loadError" :title="t('channelStatus.loadError')" :message="loadError" retryable
+      :retry-label="t('common.retry')" :retrying="loading" @retry="refresh()" />
     <MonitorCardGrid
+      v-if="items.length || !loadError"
       :items="items"
       :window="currentWindow"
       :countdown-seconds="countdown"
@@ -40,6 +43,7 @@ import {
   type UserMonitorDetail,
 } from '@/api/channelMonitor'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import { PErrorState } from '@/components/passion'
 import MonitorHero, {
   type MonitorWindow,
   type OverallStatus,
@@ -55,6 +59,7 @@ const appStore = useAppStore()
 // ── State ──
 const items = ref<UserMonitorView[]>([])
 const loading = ref(false)
+const loadError = ref('')
 const currentWindow = ref<MonitorWindow>('7d')
 const detailCache = reactive<Record<number, UserMonitorDetail>>({})
 const showDetail = ref(false)
@@ -96,10 +101,12 @@ async function reload(silent = false) {
     const res = await listChannelMonitorViews({ signal: ctrl.signal })
     if (ctrl.signal.aborted || abortController !== ctrl) return
     items.value = res.items || []
+    loadError.value = ''
   } catch (err: unknown) {
     const e = err as { name?: string; code?: string }
     if (e?.name === 'AbortError' || e?.code === 'ERR_CANCELED') return
-    appStore.showError(extractApiErrorMessage(err, t('channelStatus.loadError')))
+    loadError.value = extractApiErrorMessage(err, t('channelStatus.loadError'))
+    appStore.showError(loadError.value)
   } finally {
     if (abortController === ctrl) {
       if (!silent) loading.value = false

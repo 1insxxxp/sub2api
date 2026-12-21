@@ -1,6 +1,6 @@
 <template>
   <div class="mt-3 flex items-end justify-between">
-    <div class="text-[11px] uppercase tracking-widest text-gray-400">
+    <div class="availability-label">
       {{ windowLabel }}
     </div>
     <div class="flex items-baseline gap-0.5">
@@ -18,7 +18,7 @@
   </div>
   <div
     v-if="samplesLabel"
-    class="mt-1 text-[11px] text-gray-400 text-right"
+    class="mt-1 availability-label text-right"
   >
     {{ samplesLabel }}
   </div>
@@ -27,7 +27,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { hslForPct } from '@/composables/useChannelMonitorFormat'
 
 const props = defineProps<{
   windowLabel: string
@@ -43,7 +42,15 @@ const displayValue = computed(() => {
 })
 
 const colorStyle = computed(() => {
-  const colour = hslForPct(props.value)
-  return colour ? { color: colour } : { color: 'rgb(156 163 175)' }
+  const value = props.value
+  if (value == null || !Number.isFinite(value)) return { color: 'var(--p-color-text-secondary)' }
+  const percent = Math.max(0, Math.min(100, value))
+  return { color: percent > 50
+    ? `color-mix(in srgb, var(--p-color-success) ${(percent - 50) * 2}%, var(--p-color-warning))`
+    : `color-mix(in srgb, var(--p-color-warning) ${percent * 2}%, var(--p-color-danger))` }
 })
 </script>
+
+<style scoped>
+.availability-label { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+</style>

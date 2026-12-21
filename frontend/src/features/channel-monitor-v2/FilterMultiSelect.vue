@@ -1,325 +1,134 @@
 <template>
-  <div
-    ref="containerRef"
-    class="filter-menu relative"
-    :class="compact ? 'min-w-[6.5rem] sm:min-w-[7.25rem]' : 'min-w-[150px] sm:min-w-[160px]'"
-  >
-    <button
-      ref="triggerRef"
-      type="button"
-      class="select-trigger flex cursor-pointer list-none items-center justify-between gap-1.5 text-left"
-      :class="[
-        isOpen ? 'select-trigger-open' : '',
-        compact ? 'h-8 rounded-lg !px-2 !py-1 text-xs' : 'h-[42px]',
-      ]"
-      :aria-expanded="isOpen"
-      aria-haspopup="listbox"
-      :aria-label="label"
-      @click="toggleOpen"
-    >
-      <span
-        class="select-value min-w-0 truncate"
-        :class="compact ? 'max-w-[5.5rem] sm:max-w-[6.5rem]' : 'max-w-[11rem]'"
-      >
-        {{ t('channelMonitorV2.filters.labelValue', { label, value: selectionLabel }) }}
-      </span>
-      <span class="select-icon shrink-0 text-gray-400 transition-transform" :class="isOpen ? 'rotate-180' : ''">
-        <Icon name="chevronDown" size="sm" />
-      </span>
+  <div class="filter-menu">
+    <button ref="trigger" type="button" :aria-expanded="isOpen" :aria-controls="panelId"
+      :aria-label="label" class="filter-trigger" @click="isOpen ? close() : open()" @keydown.down.prevent="open()">
+      <span>{{ t('channelMonitorV2.filters.labelValue', { label, value: selectionLabel }) }}</span>
+      <PIcon name="chevronDown" size="small" />
     </button>
-
-    <Teleport to="body">
-      <button
-        v-if="isOpen"
-        type="button"
-        class="filter-dropdown-backdrop"
-        :aria-label="t('common.close')"
-        @click="close"
-      />
-    </Teleport>
-
-    <Teleport to="body">
-      <Transition name="select-dropdown">
-        <div
-          v-if="isOpen"
-          ref="dropdownRef"
-          class="select-dropdown-portal dropdown filter-dropdown"
-          :class="[instanceId]"
-          :style="dropdownStyle"
-          role="listbox"
-          aria-multiselectable="true"
-          @click.stop
-          @mousedown.stop
-        >
-          <button
-            type="button"
-            class="dropdown-item select-option select-option-group flex w-full items-center justify-between border-b border-gray-100 px-4 py-2 text-left text-sm font-semibold text-gray-700 hover:bg-gray-100 dark:border-dark-700 dark:text-gray-300 dark:hover:bg-dark-700"
-            @click="clear"
-          >
-            <span>{{ allLabel }}</span>
-            <Icon v-if="modelValue.length === 0" name="check" size="sm" class="text-primary-500" />
-          </button>
-
-          <button
-            v-for="option in options"
-            :key="option.value"
-            type="button"
-            role="option"
-            class="dropdown-item select-option flex w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-            :class="modelValue.includes(option.value) ? 'select-option-selected' : ''"
-            :aria-selected="modelValue.includes(option.value)"
-            @click="toggle(option.value)"
-          >
-            <span class="flex min-w-0 flex-1 items-center gap-2">
-              <span
-                class="checkbox flex h-4 w-4 items-center justify-center rounded border border-gray-300 bg-white text-primary-500 dark:border-dark-600 dark:bg-dark-900"
-                :class="modelValue.includes(option.value) ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30' : ''"
-              >
-                <Icon v-if="modelValue.includes(option.value)" name="check" size="sm" class="text-primary-500" />
-              </span>
-              <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
-            </span>
-            <small v-if="option.count != null" class="text-xs text-gray-400">{{ formatCount(option.count) }}</small>
-          </button>
-          <p v-if="options.length === 0" class="px-4 py-3 text-center text-xs text-gray-400">{{ t('channelMonitorV2.filters.empty') }}</p>
+    <div :id="panelId" ref="panel" class="filter-dropdown" popover="manual" :data-open="isOpen"
+      role="group" :aria-label="label" @keydown.esc.stop.prevent="close(true)">
+      <header>
+        <strong>{{ label }}</strong>
+        <PIconButton icon="x" :label="t('common.close')" @click="close(true)" />
+      </header>
+      <div class="filter-options">
+        <PButton variant="ghost" class="filter-all" @click="emit('update:modelValue', [])">
+          {{ allLabel }}<PIcon v-if="modelValue.length === 0" name="check" size="small" />
+        </PButton>
+        <div v-for="option in options" :key="option.value" class="filter-option">
+          <PCheckbox :label="option.label" :model-value="modelValue.includes(option.value)" @update:model-value="toggle(option.value)" />
+          <small v-if="option.count != null">{{ formatCount(option.count) }}</small>
         </div>
-      </Transition>
-    </Teleport>
+        <PEmptyState v-if="!options.length" compact :title="t('channelMonitorV2.filters.empty')" />
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { CSSProperties } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import Icon from '@/components/icons/Icon.vue'
-import { monitorIntlLocale } from '@/features/channel-monitor-v2/monitorFormat'
+import { PButton, PCheckbox, PEmptyState, PIcon, PIconButton } from '@/components/passion'
+import { monitorIntlLocale } from './monitorFormat'
 
-interface FilterOption {
-  value: string
+interface FilterOption { value: string; label: string; count?: number }
+const props = defineProps<{
   label: string
-  count?: number
-}
-
-const props = withDefaults(
-  defineProps<{
-    label: string
-    allLabel: string
-    modelValue: string[]
-    /** Options for this picker (parent may cascade by platform). */
-    options: FilterOption[]
-    /** Compact trigger for single-row toolbars. */
-    compact?: boolean
-  }>(),
-  { compact: false },
-)
+  allLabel: string
+  modelValue: string[]
+  options: FilterOption[]
+  compact?: boolean
+}>()
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>()
 const { t, locale } = useI18n()
-
-const containerRef = ref<HTMLElement | null>(null)
-const triggerRef = ref<HTMLButtonElement | null>(null)
-const dropdownRef = ref<HTMLElement | null>(null)
+const trigger = ref<HTMLButtonElement>()
+const panel = ref<HTMLElement>()
+const panelId = useId()
 const isOpen = ref(false)
-const instanceId = `filter-select-${Math.random().toString(36).slice(2, 9)}`
-
+const mobile = useMediaQuery('(max-width: 767px)')
 const selectionLabel = computed(() => {
-  if (props.modelValue.length === 0) return props.allLabel
-  if (props.modelValue.length === 1) {
-    return props.options.find((item) => item.value === props.modelValue[0])?.label || props.modelValue[0]
-  }
+  if (!props.modelValue.length) return props.allLabel
+  if (props.modelValue.length === 1) return props.options.find(item => item.value === props.modelValue[0])?.label ?? props.modelValue[0]
   return t('channelMonitorV2.filters.selectedCount', { count: props.modelValue.length })
 })
-
-const dropdownStyle = computed<CSSProperties>(() => {
-  const trigger = triggerRef.value
-  if (!trigger) return {}
-  const rect = trigger.getBoundingClientRect()
-  const padding = 8
-  const viewportRight = Math.max(padding, window.innerWidth - padding)
-  const left = Math.min(Math.max(padding, rect.left), viewportRight)
-  const availableWidth = Math.max(0, viewportRight - left)
-  const preferredMinWidth = Math.max(200, rect.width)
-  const minWidth = Math.min(preferredMinWidth, availableWidth)
-  return {
-    position: 'fixed' as const,
-    left: `${left}px`,
-    top: `${rect.bottom + 4}px`,
-    minWidth: `${minWidth}px`,
-    maxWidth: `${availableWidth}px`,
-    zIndex: '100000020',
+function position() {
+  const rect = trigger.value?.getBoundingClientRect()
+  if (!rect || !panel.value) return
+  const viewport = window.visualViewport
+  const left = viewport?.offsetLeft ?? 0
+  const top = viewport?.offsetTop ?? 0
+  const width = viewport?.width ?? window.innerWidth
+  const height = viewport?.height ?? window.innerHeight
+  if (mobile.value) {
+    Object.assign(panel.value.style, { left: `${left + 8}px`, top: `${top + height - 8}px`, width: `${width - 16}px`, maxHeight: `${height * .65}px`, transform: 'translateY(-100%)' })
+    return
   }
-})
-
-function clear() {
-  emit('update:modelValue', [])
-  // Stay open so users can re-select without reopening.
+  const panelWidth = Math.min(Math.max(240, rect.width), width - 16)
+  const below = top + height - rect.bottom - 14
+  const above = rect.top - top - 14
+  const flip = below < Math.min(panel.value.scrollHeight, 360) && above > below
+  Object.assign(panel.value.style, {
+    left: `${Math.max(left + 8, Math.min(rect.left, left + width - panelWidth - 8))}px`,
+    top: `${flip ? rect.top - 6 : rect.bottom + 6}px`, width: `${panelWidth}px`,
+    maxHeight: `${Math.min(420, Math.max(0, flip ? above : below))}px`, transform: flip ? 'translateY(-100%)' : 'none',
+  })
 }
-
+async function open() {
+  if (isOpen.value) return
+  isOpen.value = true
+  await nextTick()
+  panel.value?.showPopover?.()
+  position()
+  panel.value?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+}
+function close(restoreFocus = false) {
+  isOpen.value = false
+  panel.value?.hidePopover?.()
+  if (restoreFocus) trigger.value?.focus({ preventScroll: true })
+}
 function toggle(value: string) {
   const selected = new Set(props.modelValue)
   if (selected.has(value)) selected.delete(value)
   else selected.add(value)
   emit('update:modelValue', [...selected])
-  // Stay open on toggle (multi-select).
 }
-
-function toggleOpen() {
-  isOpen.value ? close() : open()
-}
-
-function open() {
-  isOpen.value = true
-  void nextTick(() => positionDropdown())
-}
-
-function close() {
-  isOpen.value = false
-}
-
-function positionDropdown() {
-  const trigger = triggerRef.value
-  const dropdown = dropdownRef.value
-  if (!trigger || !dropdown) return
-  const rect = trigger.getBoundingClientRect()
-  const padding = 8
-  const viewportRight = Math.max(padding, window.innerWidth - padding)
-  const left = Math.min(Math.max(padding, rect.left), viewportRight)
-  const availableWidth = Math.max(0, viewportRight - left)
-  const preferredMinWidth = Math.max(200, rect.width)
-  const minWidth = Math.min(preferredMinWidth, availableWidth)
-  dropdown.style.left = `${left}px`
-  dropdown.style.top = `${rect.bottom + 4}px`
-  dropdown.style.minWidth = `${minWidth}px`
-  dropdown.style.maxWidth = `${availableWidth}px`
-}
-
 function formatCount(value: number) {
-  return Intl.NumberFormat(locale.value || monitorIntlLocale(), {
-    notation: value >= 10000 ? 'compact' : 'standard',
-  }).format(value)
+  return Intl.NumberFormat(locale.value || monitorIntlLocale(), { notation: value >= 10000 ? 'compact' : 'standard' }).format(value)
 }
-
-function onDocumentMouseDown(event: MouseEvent) {
-  if (!isOpen.value) return
-  const target = event.target as Node | null
-  if (!target) return
-  if (containerRef.value?.contains(target)) return
-  if (dropdownRef.value?.contains(target)) return
-  close()
-}
-
-function onDocumentKeyDown(event: KeyboardEvent) {
-  if (event.key === 'Escape') close()
-}
-
-function onWindowChange() {
-  if (isOpen.value) positionDropdown()
-}
-
-watch(isOpen, async (open) => {
-  if (open) {
-    await nextTick()
-    positionDropdown()
-    document.addEventListener('mousedown', onDocumentMouseDown)
-    document.addEventListener('keydown', onDocumentKeyDown)
-    window.addEventListener('resize', onWindowChange)
-    window.addEventListener('scroll', onWindowChange, true)
-  } else {
-    document.removeEventListener('mousedown', onDocumentMouseDown)
-    document.removeEventListener('keydown', onDocumentKeyDown)
-    window.removeEventListener('resize', onWindowChange)
-    window.removeEventListener('scroll', onWindowChange, true)
+watch(isOpen, (shown, _, cleanup) => {
+  if (!shown) return
+  const outside = (event: Event) => {
+    const node = event.target as Node
+    if (!trigger.value?.contains(node) && !panel.value?.contains(node)) close()
   }
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('mousedown', onDocumentMouseDown)
-  document.removeEventListener('keydown', onDocumentKeyDown)
-  window.removeEventListener('resize', onWindowChange)
-  window.removeEventListener('scroll', onWindowChange, true)
-})
+  const stops = [
+    useEventListener(document, ['pointerdown', 'focusin'], outside, true),
+    useEventListener(window, 'resize', position),
+    useEventListener(document, 'scroll', event => { if (!panel.value?.contains(event.target as Node)) position() }, true),
+  ]
+  if (window.visualViewport) stops.push(useEventListener(window.visualViewport, ['resize', 'scroll'], position))
+  cleanup(() => stops.forEach(stop => stop()))
+}, { flush: 'sync' })
+watch(mobile, position)
+onBeforeUnmount(() => panel.value?.hidePopover?.())
 </script>
 
 <style scoped>
-.select-trigger {
-  @apply flex w-full items-center justify-between gap-2;
-  @apply rounded-xl px-4 py-2.5 text-sm;
-  @apply bg-white dark:bg-dark-800;
-  @apply border border-gray-200 dark:border-dark-600;
-  @apply text-gray-900 dark:text-gray-100;
-  @apply transition-all duration-200;
-  @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
-  @apply hover:border-gray-300 dark:hover:border-dark-500;
-  @apply cursor-pointer;
-}
-
-.select-trigger-open {
-  @apply border-primary-500 ring-2 ring-primary-500/30;
-}
-
-.filter-menu summary::-webkit-details-marker {
-  display: none;
-}
-
-.filter-dropdown {
-  @apply w-max min-w-[200px] max-h-[min(50vh,360px)] overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800;
-}
-
-.dropdown-item {
-  @apply cursor-pointer;
-}
-
-.checkbox {
-  flex: none;
-}
-
-.filter-dropdown-backdrop {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .filter-menu {
-    min-width: 100%;
-  }
-
-  .filter-dropdown-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 100000019;
-    border: 0;
-    background: rgb(15 23 42 / 42%);
-  }
-
-  .filter-dropdown {
-    position: fixed !important;
-    inset: auto 0 0 !important;
-    z-index: 100000020;
-    width: 100vw;
-    min-width: 0 !important;
-    max-width: none !important;
-    max-height: min(78dvh, 42rem);
-    padding: 0.75rem 0 max(0.75rem, env(safe-area-inset-bottom));
-    overflow-y: auto;
-    border: 0;
-    border-radius: 1.25rem 1.25rem 0 0;
-    box-shadow: 0 -10px 34px rgb(15 23 42 / 18%);
-  }
-
-  .filter-dropdown::before {
-    content: '';
-    display: block;
-    width: 2.5rem;
-    height: 0.25rem;
-    margin: 0 auto 0.5rem;
-    border-radius: 999px;
-    background: rgb(148 163 184 / 65%);
-  }
-
-  .filter-dropdown .select-option {
-    min-height: 2.75rem;
-    margin-inline: 0.75rem;
-    border-radius: 0.7rem;
-  }
-}
+.filter-menu { min-width: 0; }
+.filter-trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-height: max(var(--p-target), var(--p-size-control-default)); padding: 6px 12px; border: 1px solid var(--p-color-border-control); border-radius: var(--p-radius-control); background: var(--p-color-surface); color: var(--p-color-text); font: var(--p-type-label); justify-content: space-between; text-align: start; }
+.filter-trigger:hover { background: var(--p-color-hover); }
+.filter-trigger[aria-expanded="true"] { color: var(--p-color-brand); border-color: currentColor; }
+.filter-trigger:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.filter-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-dropdown { display: none; position: fixed; inset: auto; margin: 0; padding: 0; z-index: var(--p-layer-popover); border: 1px solid var(--p-color-border-control); border-radius: var(--p-radius-surface); background: var(--p-color-surface); color: var(--p-color-text); box-shadow: var(--p-color-shadow-popover); overflow: auto; overscroll-behavior: contain; }
+.filter-dropdown[data-open="true"] { display: block; }
+.filter-dropdown header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); font: var(--p-type-label); z-index: 1; }
+.filter-options { padding: 4px; }
+.filter-all { width: 100%; justify-content: flex-start; }
+.filter-option { display: flex; align-items: center; gap: 8px; padding-inline: 8px; border-radius: var(--p-radius-small); }
+.filter-option:hover { background: var(--p-color-hover); }
+.filter-option :deep(.p-check) { flex: 1; justify-content: flex-start; gap: 8px; min-width: 0; padding-block: 4px; }
+.filter-option :deep(.p-check span) { overflow-wrap: anywhere; font: var(--p-type-label); }
+.filter-option small { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
 </style>

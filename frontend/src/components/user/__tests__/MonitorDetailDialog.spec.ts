@@ -16,7 +16,7 @@ function deferred() {
 const detail = (model: string) => ({ models: [{ model, latest_status: 'operational' }] })
 function open() {
   return mount(MonitorDetailDialog, { props: { show: true, monitorId: 1, title: 'Monitor' },
-    global: { stubs: { BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' } } } })
+    global: { stubs: { PDialog: { props: ['open'], template: '<div v-if="open"><slot /></div>' } } } })
 }
 describe('monitor detail request ownership', () => {
   it('keeps the new monitor response when the old response arrives last', async () => {
@@ -39,5 +39,13 @@ describe('monitor detail request ownership', () => {
     const w = open(); await flushPromises()
     expect(mocks.showError).toHaveBeenCalledWith('current failure')
     expect(w.text()).toContain('channelStatus.detailLoadError')
+  })
+  it('retries the current monitor from the shared error state', async () => {
+    mocks.status.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce(detail('retried-model'))
+    const w = open(); await flushPromises()
+    await w.get('.p-error-state button').trigger('click'); await flushPromises()
+    expect(mocks.status).toHaveBeenNthCalledWith(2, 1)
+    expect(w.text()).toContain('retried-model')
+    expect(w.find('.p-error-state').exists()).toBe(false)
   })
 })
