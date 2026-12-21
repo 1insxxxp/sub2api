@@ -163,3 +163,50 @@ func TestGeminiFallbackSettlementZeroCountPreservesCacheBoundaries(t *testing.T)
 		})
 	}
 }
+
+func TestGeminiInterruptedPartialZeroInputUsesKnownSemanticEstimate(t *testing.T) {
+	result := &ForwardResult{
+		RequestID:        "interrupted-zero-input",
+		Model:            geminiInputUsageRegressionModel,
+		Stream:           true,
+		ClientDisconnect: true,
+		Usage:            ClaudeUsage{},
+		GeminiUsageFallback: &GeminiUsageFallback{
+			Input: &GeminiInputUsageFallback{
+				Tokens:           21916,
+				Known:            true,
+				HasSemanticInput: true,
+			},
+			CandidateTokens:  71,
+			UsageFields:      1,
+			UpstreamAccepted: true,
+		},
+	}
+	applyGeminiMeasuredUsageEvidence(result, 1)
+	require.True(t, NeedsUsageMeasurementReview(result), "the output count is still missing after the upstream reported a zero prompt count")
+	require.Equal(t, UsageTokenSourceUpstream, result.InputTokensSource)
+	require.Zero(t, result.Usage.InputTokens)
+
+	billing, logs, commands := newGeminiInputUsageRegressionBilling()
+	billing.cfg.Default.RateMultiplier = 1
+	input := &RecordUsageInput{
+		Result:        result,
+		APIKey:        &APIKey{ID: 501, Quota: 100},
+		User:          &User{ID: 601},
+		Account:       &Account{ID: 701, Platform: PlatformGemini, Type: AccountTypeAPIKey},
+		APIKeyService: &openAIRecordUsageAPIKeyQuotaStub{},
+	}
+	billing.FinalizeGeminiUsageFallback(context.Background(), input)
+
+	require.True(t, result.GeminiUsageFinalized)
+	require.False(t, result.MeasuredUsageComplete, "the local estimate must not be labeled as provider measurement")
+	require.Equal(t, 21916, result.Usage.InputTokens)
+	require.Equal(t, UsageTokenSourceEstimated, result.InputTokensSource)
+	require.Equal(t, 71, result.Usage.OutputTokens)
+	require.Equal(t, UsageTokenSourceEstimated, result.OutputTokensSource)
+	require.NoError(t, billing.RecordUsage(context.Background(), input))
+	require.Equal(t, 1, commands.calls)
+	require.NotNil(t, logs.lastLog)
+	require.Equal(t, 21916, logs.lastLog.InputTokens)
+	require.Equal(t, UsageTokenSourceEstimated, logs.lastLog.InputTokensSource)
+}

@@ -6,7 +6,9 @@ import (
 )
 
 // FinalizeGeminiUsageFallback runs after the exact-ledger recovery attempt. It
-// never changes a reported zero or labels an estimate as a provider measurement.
+// preserves complete reported zeros and never labels an estimate as a provider
+// measurement. An incomplete interrupted stream may treat a zero prompt count as
+// unreported when the original request proves it contained semantic input.
 // Financial effects remain exclusively in RecordUsage and its original dedup.
 func (s *GatewayService) FinalizeGeminiUsageFallback(ctx context.Context, input *RecordUsageInput) {
 	// Synthetic acceptance samples must not train production calibration or
@@ -50,6 +52,16 @@ func (s *GatewayService) FinalizeGeminiUsageFallback(ctx context.Context, input 
 	}
 	inputMethod, outputMethod := "provider_usage", "provider_usage"
 	accepted := evidence != nil && evidence.UpstreamAccepted
+	interruptedZeroInput := result.Stream && result.ClientDisconnect && !result.MeasuredUsageComplete &&
+		result.InputTokensSource == UsageTokenSourceUpstream && result.Usage.InputTokens == 0 &&
+		result.Usage.CacheReadInputTokens == 0 && evidence != nil && evidence.Input != nil &&
+		evidence.Input.Known && evidence.Input.HasSemanticInput && evidence.Input.Tokens > 0
+	if interruptedZeroInput {
+		// Some interrupted streams expose an interim promptTokenCount=0 before
+		// the final usage event. It is not a complete measurement for a request
+		// whose captured body contains semantic input.
+		result.InputTokensSource = UsageTokenSourceUnreported
+	}
 	if result.InputTokensSource != UsageTokenSourceUpstream {
 		gross, inputMethodValue := 0, "no_upstream_acceptance"
 		includesCache := true
