@@ -42,7 +42,7 @@ describe('Public home', () => {
     expect(page.get('.subtitle').text()).toBe('Gateway')
     expect(page.get('.brand img').attributes('src')).toBe('/mark.png')
     await page.get('.brand img').trigger('error')
-    expect(page.get('.brand img').attributes('src')).toBe('/logo-passion-api-mark.png')
+    expect(page.get('.brand .gateway-mark').exists()).toBe(true)
     expect(page.get('.cta a[target="_blank"]').attributes('href')).toBe('https://docs.example.org/')
     expect(page.get('.primary').attributes('href')).toBe('/login')
     expect(page.find('a[href="/register"]').exists()).toBe(true)
@@ -56,9 +56,11 @@ describe('Public home', () => {
     const page = render()
     expect(page.get('h1').text()).toContain('home.entry.gateway')
     expect(page.findAll('.capabilities li')).toHaveLength(3)
-    expect(page.get('.hero-mark img').attributes('src')).toBe('/logo-passion-api-mark.png')
+    expect(page.get('.hero-mark').attributes('aria-hidden')).toBe('true')
+    expect(page.get('.brand .gateway-mark path').attributes('d')).toBe(page.get('.signature .gateway-mark path').attributes('d'))
     expect(page.findAll('.families li')).toHaveLength(6)
-    expect(page.find('canvas').exists()).toBe(false)
+    expect(page.findAll('canvas')).toHaveLength(1)
+    expect(page.get('.hero-mark canvas').exists()).toBe(true)
     expect(page.get('.announcement').attributes('href')).toBe('#examples')
     for (const link of page.findAll('a[href^="#"]')) {
       expect(page.find(link.attributes('href')!).exists()).toBe(true)
@@ -84,7 +86,7 @@ describe('Public home', () => {
     const page = render({ registration_enabled: false, doc_url: 'javascript:noop()' })
     expect(page.find('a[href="/register"]').exists()).toBe(false)
     expect(page.find('a[target="_blank"]').exists()).toBe(false)
-    expect(page.get('.brand img').attributes('src')).toBe('/logo-passion-api-mark.png')
+    expect(page.get('.brand .gateway-mark').exists()).toBe(true)
   })
 
   it.each([true, false])('keeps the signed-in destination and avoids duplicate support controls, admin=%s', isAdmin => {
