@@ -1,4 +1,4 @@
-"""Verify Ops overview, logging, alerts and settings with synthetic API fixtures."""
+"""Verify Ops panels and request details with synthetic API fixtures."""
 
 import argparse
 from copy import deepcopy
@@ -93,7 +93,13 @@ FIXTURES = {
             account_health_schedule='0 8 * * *', account_health_error_rate_threshold=10)),
     '/admin/ops/settings/metric-thresholds': dict(sla_percent_min=99, ttft_p99_ms_max=3000,
         request_error_rate_percent_max=3, upstream_error_rate_percent_max=2),
-    '/admin/ops/requests': paged(), '/admin/ops/request-errors': paged(),
+    '/admin/ops/request-errors': paged(),
+    '/admin/ops/request-errors/27': dict(id=27, created_at=STAMP, phase='upstream',
+        error_owner='provider', status_code=429, upstream_status_code=429,
+        request_id='fixture-request-error-27', message='Rate limit exceeded',
+        model='fixture-model', account_id=6, account_name='Fixture channel', upstream_errors='[]'),
+    '/admin/ops/request-errors/27/upstream-errors': paged(),
+    '/admin/accounts': paged(dict(id=6, name='Fixture channel')),
     '/admin/groups/all': [dict(id=12, name='Gemini primary', platform='gemini')],
 }
 
@@ -106,6 +112,113 @@ ALERT_RULE = dict(id=42, name='Fixture existing rule', description='Synthetic er
     severity='P1', cooldown_minutes=10, notify_email=True, filters=dict(platform='gemini', group_id=12), updated_at=STAMP)
 SETTINGS_PATHS = ['/admin/ops/runtime/alert', '/admin/ops/email-notification/config',
                   '/admin/ops/advanced-settings', '/admin/ops/settings/metric-thresholds']
+
+
+def check_requests(page, panel, width, mode, shots, requests, failures):
+    header = panel.locator('.ops-overview')
+    opener = header.get_by_role('button', name='首 Token 延迟（毫秒）', exact=True)
+    opener.click()
+    dialog = page.get_by_role('dialog', name='首 Token 延迟（毫秒）', exact=True)
+    expect(dialog).to_contain_text('fixture request page 1')
+    expect(dialog).to_contain_text('321 ms')
+    expect(dialog).to_contain_text('0 ms')
+    expect(dialog).not_to_contain_text('9876 ms')
+    assert any(path == '/admin/ops/requests' and query.get('kind') == ['success']
+        and query.get('sort') == ['ttft_desc'] for path, query in requests)
+    failures.add('/admin/ops/requests')
+    dialog.get_by_role('button', name='刷新', exact=True).click()
+    expect(dialog.locator('.p-alert[data-tone="danger"]')).to_be_visible()
+    expect(dialog).to_contain_text('fixture request page 1')
+    dialog.get_by_role('button', name='重试', exact=True).click()
+    expect(dialog.locator('.p-alert')).to_have_count(0)
+    page.evaluate("""window.__copiedRequest = ''; Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: {writeText: async value => {window.__copiedRequest = value}}});""")
+    dialog.get_by_role('button', name='复制', exact=True).first.click()
+    page.wait_for_function("window.__copiedRequest === 'fixture-request-1-1'")
+    if shots:
+        dialog.screenshot(path=shots / f'ops-requests-ttft-{width}-{mode}.png', animations='disabled')
+    dialog.get_by_role('button', name='关闭', exact=True).click()
+    expect(opener).to_be_focused()
+
+    list_opener = header.get_by_role('button', name='请求明细', exact=True).first
+    list_opener.click()
+    dialog = page.get_by_role('dialog', name='请求明细', exact=True)
+    expect(dialog).to_contain_text('9876 ms')
+    dialog.locator('.p-pagination').get_by_role('button', name='下一页', exact=True).click()
+    expect(dialog).to_contain_text('fixture request page 2')
+    expect(dialog).to_contain_text('Fixture channel')
+    assert dialog.locator('.ops-request-details').evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
+    if width < 768:
+        expect(dialog.locator('.p-record')).to_have_count(3)
+        assert dialog.locator('dt').evaluate_all('''nodes => nodes.every(el => {
+          const range = document.createRange(); range.selectNodeContents(el);
+          return range.getClientRects().length === 1;
+        })'''), 'Mobile field labels must remain on one line'
+    else:
+        expect(dialog.locator('tbody tr')).to_have_count(3)
+    if shots:
+        dialog.screenshot(path=shots / f'ops-requests-{width}-{mode}.png', animations='disabled')
+    dialog.get_by_role('button', name='查看错误', exact=True).click()
+    detail = page.get_by_role('dialog')
+    expect(detail).to_contain_text('fixture-request-error-27')
+    count = sum(path == '/admin/ops/requests' for path, _ in requests)
+    detail.get_by_test_id('error-detail-back-to-list').click()
+    expect(dialog).to_contain_text('fixture request page 2')
+    assert sum(path == '/admin/ops/requests' for path, _ in requests) == count
+    dialog.get_by_role('button', name='关闭', exact=True).click()
+    expect(list_opener).to_be_focused()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+
+
+def check_error_lists(page, panel, width, mode, shots, requests, failures):
+    for title, path in [('请求错误', '/admin/ops/request-errors'), ('上游错误', '/admin/ops/upstream-errors')]:
+        opener = panel.locator('.ops-chart-actions').get_by_role('button', name=title, exact=True)
+        opener.click()
+        dialog = page.get_by_role('dialog', name=title, exact=True)
+        expect(dialog).to_contain_text('fixture error page 1')
+        search = dialog.get_by_role('searchbox')
+        search.fill('  fixture search  ')
+        dialog.get_by_role('combobox', name='状态码', exact=True).click()
+        page.get_by_role('option', name='其他', exact=True).click()
+        dialog.get_by_role('combobox', name='错误阶段', exact=True).click()
+        page.get_by_role('option', name='认证', exact=True).click()
+        dialog.get_by_role('combobox', name='责任方', exact=True).click()
+        page.get_by_role('option', name='客户端', exact=True).click()
+        dialog.get_by_role('combobox', name='记录范围', exact=True).click()
+        page.get_by_role('option', name='排除项', exact=True).click()
+        dialog.locator('.p-pagination').get_by_role('button', name='下一页', exact=True).click()
+        expect(dialog).to_contain_text('fixture error page 2')
+        assert any(endpoint == path and query.get('q') == ['fixture search']
+            and query.get('status_codes_other') == ['1'] and query.get('phase') == ['auth']
+            and query.get('error_owner') == ['client'] and query.get('view') == ['excluded']
+            and query.get('page') == ['2'] for endpoint, query in requests)
+        failures.add(path)
+        dialog.get_by_role('button', name='刷新', exact=True).click()
+        expect(dialog.locator('.p-alert')).to_be_visible()
+        expect(dialog).to_contain_text('fixture error page 2')
+        dialog.get_by_role('button', name='重试', exact=True).click()
+        expect(dialog.locator('.p-alert')).to_have_count(0)
+        assert dialog.locator('.ops-error-list').evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
+        assert dialog.locator('.ops-error-filters').evaluate('''el => {
+          const rects = [...el.children].map(x => x.getBoundingClientRect());
+          return rects.every((a, i) => a.left >= 0 && a.right <= innerWidth && rects.slice(i+1).every(b =>
+            a.right <= b.left+1 || b.right <= a.left+1 || a.bottom <= b.top+1 || b.bottom <= a.top+1));
+        }'''), width
+        if shots:
+            dialog.screenshot(path=shots / f'ops-errors-{path.split("/")[-1]}-{width}-{mode}.png', animations='disabled')
+        dialog.get_by_role('button', name='详情', exact=True).click()
+        detail = page.get_by_role('dialog')
+        expect(detail).to_contain_text('fixture-request-error-27')
+        count = sum(endpoint == path for endpoint, _ in requests)
+        detail.get_by_test_id('error-detail-back-to-list').click()
+        expect(dialog).to_contain_text('fixture error page 2')
+        assert sum(endpoint == path for endpoint, _ in requests) == count
+        dialog.get_by_role('button', name='重置', exact=True).click()
+        expect(search).to_have_value('')
+        expect(dialog).to_contain_text('fixture error page 1')
+        dialog.get_by_role('button', name='关闭', exact=True).click()
+        expect(opener).to_be_focused()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
 
 
 def check_settings(page, panel, width, mode, shots, failures, writes):
@@ -348,7 +461,9 @@ def check_logs(page, panel, width, mode, shots, requests, failures, writes):
     page.get_by_role('option', name='7 天', exact=True).click()
     runtime.get_by_role('combobox', name='请求日志保留天数', exact=True).click()
     page.get_by_role('option', name='永久保留', exact=True).click()
-    runtime.get_by_role('button', name='保存并应用', exact=True).click()
+    with page.expect_response(lambda response: urlsplit(response.url).path == '/api/v1/admin/ops/runtime/logging'
+                              and response.request.method != 'GET'):
+        runtime.get_by_role('button', name='保存并应用', exact=True).click()
     assert writes[-1][1]['retention_days'] == 7
     assert writes[-1][1]['request_retention_days'] == 0
     runtime.get_by_role('button', name='重置默认值', exact=True).click()
@@ -363,7 +478,9 @@ def check_logs(page, panel, width, mode, shots, requests, failures, writes):
     runtime.get_by_role('combobox', name='运维日志保留天数', exact=True).click()
     page.get_by_role('option', name='自定义天数', exact=True).click()
     runtime.get_by_label('运维日志保留天数 · 自定义天数', exact=True).fill('42')
-    runtime.get_by_role('button', name='保存并应用', exact=True).click()
+    with page.expect_response(lambda response: urlsplit(response.url).path == '/api/v1/admin/ops/runtime/logging'
+                              and response.request.method != 'GET'):
+        runtime.get_by_role('button', name='保存并应用', exact=True).click()
     assert writes[-1][1]['retention_days'] == 42
     expect(logs).not_to_contain_text('admin.ops.')
     assert logs.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
@@ -379,7 +496,7 @@ def check_logs(page, panel, width, mode, shots, requests, failures, writes):
         logs.screenshot(path=shots / f'ops-logs-{width}-{mode}.png', animations='disabled')
 
 
-def check(browser, port, width, mode, shots):
+def check(browser, port, width, mode, shots, section='all'):
     palette = {320: 'teal', 768: 'coral', 1024: 'graphite'}.get(width, 'blue')
     context = browser.new_context(viewport=dict(width=width, height=960), has_touch=width < 1024,
         locale='zh-CN', color_scheme=mode, reduced_motion='reduce', service_workers='block')
@@ -435,6 +552,25 @@ def check(browser, port, width, mode, shots):
             return route.abort()
         if path in SETTINGS_PATHS:
             return route.fulfill(json=dict(code=0, data=settings[path]))
+        if path in ['/admin/ops/request-errors', '/admin/ops/upstream-errors']:
+            current = int(parse_qs(url.query).get('page', ['1'])[0])
+            row = dict(FIXTURES['/admin/ops/request-errors/27'], message=f'fixture error page {current}',
+                group_id=12, group_name='Gemini primary', platform='gemini', user_id=4,
+                user_email='fixture@example.invalid')
+            return route.fulfill(json=dict(code=0, data=dict(items=[row], total=40, page=current, page_size=10)))
+        if path == '/admin/ops/upstream-errors/27':
+            return route.fulfill(json=dict(code=0, data=FIXTURES['/admin/ops/request-errors/27']))
+        if path == '/admin/ops/requests':
+            query = parse_qs(url.query)
+            current = int(query.get('page', ['1'])[0])
+            kind = query.get('kind', ['all'])[0]
+            rows = [dict(kind='error' if kind != 'success' and i == 3 else 'success',
+                created_at=STAMP, request_id=f'fixture-request-{current}-{i}' + ('-long-identifier' * 6 if i == 2 else ''), platform='gemini',
+                model=f'fixture request page {current}', account_id=6,
+                duration_ms=9876, first_token_ms=[321, 0, None][i-1],
+                status_code=429 if i == 3 and kind != 'success' else 200,
+                error_id=27 if i == 3 and kind != 'success' else None) for i in range(1, 4)]
+            return route.fulfill(json=dict(code=0, data=dict(items=rows, total=23)))
         if path == '/admin/ops/alert-rules':
             return route.fulfill(json=dict(code=0, data=alert_rules))
         if path == '/admin/ops/alert-events':
@@ -482,6 +618,14 @@ def check(browser, port, width, mode, shots):
     page.goto(f'http://127.0.0.1:{port}/admin/ops')
     panel = page.locator('.ops-dashboard')
     expect(panel.locator('.ops-health-score')).to_contain_text('96')
+    if section in ['requests', 'errors']:
+        check_section = check_requests if section == 'requests' else check_error_lists
+        check_section(page, panel, width, mode, shots, requests, failures)
+        assert not errors, errors
+        assert not writes, writes
+        context.close()
+        print('ops', section, width, mode, 'passed', flush=True)
+        return
     expect(panel).not_to_contain_text('admin.ops.')
     expect(panel.locator('.ops-chart canvas')).to_have_count(5)
     expect(page.locator('html')).to_have_attribute('data-theme', mode)
@@ -552,6 +696,8 @@ def check(browser, port, width, mode, shots):
         page.screenshot(path=shots / f'ops-{width}-{mode}.png', full_page=True, animations='disabled')
     assert not errors, errors
     assert not writes, writes
+    check_requests(page, panel, width, mode, shots, requests, failures)
+    check_error_lists(page, panel, width, mode, shots, requests, failures)
     check_tokens(page, panel, width, mode, shots, requests, failures)
     check_logs(page, panel, width, mode, shots, requests, failures, writes)
     check_alerts(page, panel, width, mode, shots, requests, failures, writes)
@@ -571,6 +717,7 @@ if __name__ == '__main__':
     parser.add_argument('--screenshots', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
     parser.add_argument('--themes', nargs='+', default=['light', 'dark'])
+    parser.add_argument('--section', choices=['all', 'requests', 'errors'], default='all')
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
@@ -578,5 +725,5 @@ if __name__ == '__main__':
         chrome = playwright.chromium.launch(executable_path='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
         for width in args.widths:
             for mode in args.themes:
-                check(chrome, args.port, width, mode, args.screenshots)
+                check(chrome, args.port, width, mode, args.screenshots, args.section)
         chrome.close()

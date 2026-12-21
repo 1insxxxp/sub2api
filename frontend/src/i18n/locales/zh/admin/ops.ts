@@ -308,6 +308,11 @@ export default {
       },
       // Error Details Modal
       errorDetails: {
+        statusFilter: '状态码',
+        phaseFilter: '错误阶段',
+        ownerFilter: '责任方',
+        viewFilter: '记录范围',
+        failedToLoad: '加载错误记录失败',
         upstreamErrors: '上游错误',
         requestErrors: '请求错误',
         unresolved: '未解决',
@@ -492,6 +497,7 @@ export default {
         empty: '该窗口内暂无请求。',
         emptyHint: '可尝试调整时间范围或取消部分筛选。',
         failedToLoad: '加载请求明细失败',
+        accountNamesFailed: '账号名称暂不可用，已显示账号 ID',
         requestIdCopied: '请求ID已复制',
         copyFailed: '复制失败',
         copy: '复制',

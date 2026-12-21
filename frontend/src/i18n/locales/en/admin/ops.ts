@@ -308,6 +308,11 @@ export default {
       },
       // Error Details Modal
       errorDetails: {
+        statusFilter: 'Status code',
+        phaseFilter: 'Error phase',
+        ownerFilter: 'Responsible party',
+        viewFilter: 'Record scope',
+        failedToLoad: 'Failed to load error records',
         upstreamErrors: 'Upstream Errors',
         requestErrors: 'Request Errors',
         unresolved: 'Unresolved',
@@ -492,6 +497,7 @@ export default {
         empty: 'No requests in this window.',
         emptyHint: 'Try a different time range or remove filters.',
         failedToLoad: 'Failed to load request details',
+        accountNamesFailed: 'Account names are unavailable. Account IDs are shown.',
         requestIdCopied: 'Request ID copied',
         copyFailed: 'Copy failed',
         copy: 'Copy',

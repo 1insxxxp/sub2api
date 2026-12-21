@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import Select from '@/components/common/Select.vue'
+import { PButton, PDialog, PFormField, PIconButton, PInlineAlert, PInput, PSelect, type Option } from '@/components/passion'
 import OpsErrorLogTable from './OpsErrorLogTable.vue'
-import { opsAPI, type OpsErrorLog } from '@/api/admin/ops'
+import { opsAPI, type OpsErrorListQueryParams, type OpsErrorLog } from '@/api/admin/ops'
+import { extractApiErrorMessage } from '@/utils/apiError'
 import { buildOpsErrorTimeParams } from '../utils/opsErrorParams'
 
 interface Props {
@@ -28,6 +28,7 @@ const { t } = useI18n()
 
 
 const loading = ref(false)
+const loadError = ref('')
 const rows = ref<OpsErrorLog[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -44,10 +45,10 @@ const modalTitle = computed(() => {
   return props.errorType === 'upstream' ? t('admin.ops.errorDetails.upstreamErrors') : t('admin.ops.errorDetails.requestErrors')
 })
 
-const statusCodeSelectOptions = computed(() => {
+const statusCodeSelectOptions = computed<Option<number | '' | 'other'>[]>(() => {
   const codes = [400, 401, 403, 404, 409, 422, 429, 500, 502, 503, 504, 529]
   return [
-    { value: null, label: t('common.all') },
+    { value: '', label: t('common.all') },
     ...codes.map((c) => ({ value: c, label: String(c) })),
     { value: 'other', label: t('admin.ops.errorDetails.statusCodeOther') || 'Other' }
   ]
@@ -87,215 +88,190 @@ const phaseSelectOptions = computed(() => {
 
 function close() {
   emit('update:show', false)
+  void nextTick(() => { if (opener?.isConnected) opener.focus({ preventScroll: true }) })
 }
 
 const sortBy = ref('created_at')
 const sortOrder = ref<'asc' | 'desc'>('desc')
+let requestId = 0
+let loadedQuery = ''
+let hasLoaded = false
+let searchTimeout: ReturnType<typeof setTimeout> | undefined
+let opener: HTMLElement | null = null
+
+function clearSearch() {
+  clearTimeout(searchTimeout)
+  searchTimeout = undefined
+}
+
+onBeforeUnmount(() => {
+  requestId++
+  clearSearch()
+})
 
 function onSort(nextSortBy: string, nextSortOrder: 'asc' | 'desc') {
   sortBy.value = nextSortBy
   sortOrder.value = nextSortOrder
-  page.value = 1
-  void fetchErrorLogs()
+  applyFilters()
+}
+
+function buildParams(): OpsErrorListQueryParams {
+  const params: OpsErrorListQueryParams = {
+    page: page.value,
+    page_size: pageSize.value,
+    view: viewMode.value,
+    sort_by: sortBy.value,
+    sort_order: sortOrder.value,
+    ...buildOpsErrorTimeParams(props.timeRange, props.customStartTime, props.customEndTime)
+  }
+  const platform = String(props.platform || '').trim()
+  if (platform) params.platform = platform
+  if (typeof props.groupId === 'number' && props.groupId > 0) params.group_id = props.groupId
+  if (q.value.trim()) params.q = q.value.trim()
+  if (statusCode.value === 'other') params.status_codes_other = '1'
+  else if (typeof statusCode.value === 'number') params.status_codes = String(statusCode.value)
+  if (phase.value.trim()) params.phase = phase.value.trim()
+  if (errorOwner.value.trim()) params.error_owner = errorOwner.value.trim()
+  return params
+}
+
+function queryKey() {
+  return JSON.stringify([props.errorType, buildParams()])
 }
 
 async function fetchErrorLogs() {
   if (!props.show) return
-
+  clearSearch()
+  const current = ++requestId
+  const query = queryKey()
+  if (query !== loadedQuery) {
+    rows.value = []
+    total.value = 0
+  }
   loading.value = true
+  loadError.value = ''
   try {
-    const params: Record<string, any> = {
-      page: page.value,
-      page_size: pageSize.value,
-      view: viewMode.value,
-      sort_by: sortBy.value,
-      sort_order: sortOrder.value
-    }
-    Object.assign(params, buildOpsErrorTimeParams(props.timeRange, props.customStartTime, props.customEndTime))
-
-    if (props.timeRange === 'custom') {
-      if (props.customStartTime && props.customEndTime) {
-        params.start_time = props.customStartTime
-        params.end_time = props.customEndTime
-        delete params.time_range
-      } else {
-        // Safety fallback: avoid sending time_range=custom (backend doesn't support it)
-        params.time_range = '1h'
-      }
-    }
-
-    const platform = String(props.platform || '').trim()
-    if (platform) params.platform = platform
-    if (typeof props.groupId === 'number' && props.groupId > 0) params.group_id = props.groupId
-
-    if (q.value.trim()) params.q = q.value.trim()
-    if (statusCode.value === 'other') params.status_codes_other = '1'
-    else if (typeof statusCode.value === 'number') params.status_codes = String(statusCode.value)
-
-    const phaseVal = String(phase.value || '').trim()
-    if (phaseVal) params.phase = phaseVal
-
-    const ownerVal = String(errorOwner.value || '').trim()
-    if (ownerVal) params.error_owner = ownerVal
-
-
+    const params = buildParams()
     const res = props.errorType === 'upstream'
       ? await opsAPI.listUpstreamErrors(params)
       : await opsAPI.listRequestErrors(params)
+    if (current !== requestId) return
     rows.value = res.items || []
     total.value = res.total || 0
+    loadedQuery = query
+    hasLoaded = true
   } catch (err) {
-    console.error('[OpsErrorDetailsModal] Failed to fetch error logs', err)
-    rows.value = []
-    total.value = 0
+    if (current === requestId) loadError.value = extractApiErrorMessage(err, t('admin.ops.errorDetails.failedToLoad'))
   } finally {
-    loading.value = false
+    if (current === requestId) loading.value = false
   }
 }
 
-  function resetFilters() {
-    q.value = ''
-    statusCode.value = null
-    phase.value = props.errorType === 'upstream' ? 'upstream' : ''
-    errorOwner.value = ''
-    viewMode.value = 'errors'
-    page.value = 1
-    fetchErrorLogs()
+function applyFilters() {
+  page.value = 1
+  void fetchErrorLogs()
+}
+function resetFilters() {
+  q.value = ''
+  statusCode.value = null
+  phase.value = props.errorType === 'upstream' ? 'upstream' : ''
+  errorOwner.value = ''
+  viewMode.value = 'errors'
+  applyFilters()
+}
+function onSearch(value: string) {
+  q.value = value
+  clearSearch()
+  requestId++
+  loading.value = props.show
+  loadError.value = ''
+  rows.value = []
+  total.value = 0
+  if (props.show) searchTimeout = setTimeout(applyFilters, 350)
+}
+function onStatus(value: string | number | null) {
+  statusCode.value = value === 'other' ? 'other' : typeof value === 'number' ? value : null
+  applyFilters()
+}
+function onPhase(value: string | null) { phase.value = value || ''; applyFilters() }
+function onOwner(value: string | null) { errorOwner.value = value || ''; applyFilters() }
+function onView(value: string | null) {
+  if (value !== 'all' && value !== 'errors' && value !== 'excluded') return
+  viewMode.value = value
+  applyFilters()
+}
+function onPage(value: number) { page.value = value; void fetchErrorLogs() }
+function onPageSize(value: number) { pageSize.value = value; applyFilters() }
+
+watch(() => [props.show, props.errorType, props.timeRange, props.customStartTime,
+  props.customEndTime, props.platform, props.groupId] as const, (current, previous) => {
+  if (!props.show) {
+    requestId++
+    loading.value = false
+    clearSearch()
+    return
   }
-
-
-watch(
-  () => props.show,
-  (open) => {
-    if (!open) return
-    if (props.resumeState) return
-    page.value = 1
+  const opening = !previous?.[0]
+  if (opening && !props.resumeState) {
+    const active = document.activeElement
+    opener = active instanceof HTMLElement && !active.closest('dialog') ? active : null
+  }
+  if (opening && props.resumeState && hasLoaded && queryKey() === loadedQuery) return
+  if (opening || current[1] !== previous?.[1]) {
     pageSize.value = 10
     resetFilters()
+  } else {
+    applyFilters()
   }
-)
-
-watch(
-  () => [props.timeRange, props.customStartTime, props.customEndTime, props.platform, props.groupId] as const,
-  () => {
-    if (!props.show) return
-    page.value = 1
-    fetchErrorLogs()
-  }
-)
-
-watch(
-  () => [page.value, pageSize.value] as const,
-  () => {
-    if (!props.show) return
-    fetchErrorLogs()
-  }
-)
-
-let searchTimeout: number | null = null
-watch(
-  () => q.value,
-  () => {
-    if (!props.show) return
-    if (searchTimeout) window.clearTimeout(searchTimeout)
-    searchTimeout = window.setTimeout(() => {
-      page.value = 1
-      fetchErrorLogs()
-    }, 350)
-  }
-)
-
-watch(
-  () => [statusCode.value, phase.value, errorOwner.value, viewMode.value] as const,
-  () => {
-    if (!props.show) return
-    page.value = 1
-    fetchErrorLogs()
-  }
-)
+}, { immediate: true })
 </script>
 
 <template>
-  <BaseDialog :show="show" :title="modalTitle" width="full" @close="close">
-    <div class="flex h-full min-h-0 flex-col">
-      <!-- Filters -->
-      <div class="mb-4 flex-shrink-0 border-b border-gray-200 pb-4 dark:border-dark-700">
-        <div class="grid grid-cols-2 gap-2 md:grid-cols-8">
-          <div class="col-span-2 compact-select">
-            <div class="relative group">
-              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                <svg
-                  class="h-3.5 w-3.5 text-gray-400 transition-colors group-focus-within:text-blue-500"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </div>
-              <input
-                v-model="q"
-                type="text"
-                class="w-full rounded-lg border-gray-200 bg-gray-50/50 py-1.5 pl-9 pr-3 text-xs font-medium text-gray-700 transition-all focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/10 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:focus:bg-dark-800"
-                :placeholder="t('admin.ops.errorDetails.searchPlaceholder')"
-              />
-            </div>
-          </div>
-
-          <div class="compact-select">
-            <Select :model-value="statusCode" :options="statusCodeSelectOptions" @update:model-value="statusCode = $event as any" />
-          </div>
-
-          <div class="compact-select">
-            <Select :model-value="phase" :options="phaseSelectOptions" @update:model-value="phase = String($event ?? '')" />
-          </div>
-
-          <div class="compact-select">
-            <Select :model-value="errorOwner" :options="ownerSelectOptions" @update:model-value="errorOwner = String($event ?? '')" />
-          </div>
-
-
-
-          <div class="compact-select">
-            <Select :model-value="viewMode" :options="viewModeSelectOptions" @update:model-value="viewMode = $event as any" />
-          </div>
-
-          <div class="flex items-center justify-end gap-2">
-            <button type="button" class="admin-inline-action !min-h-9 !min-w-0 !flex-row !rounded-lg !px-3 !py-1.5 !text-xs !font-semibold" @click="resetFilters">
-              {{ t('common.reset') }}
-            </button>
-          </div>
-        </div>
+  <PDialog :open="show" :title="modalTitle" :close-label="t('common.close')" width="full" @close="close">
+    <section class="ops-error-list" :aria-busy="loading">
+      <div class="ops-error-filters">
+        <PFormField v-slot="field" class="ops-error-search" :label="t('common.search')">
+          <PInput :id="field.controlId" :model-value="q" type="search"
+            :aria-label="t('admin.ops.errorDetails.searchPlaceholder')"
+            :placeholder="t('admin.ops.errorDetails.searchPlaceholder')" @update:model-value="onSearch" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.ops.errorDetails.statusFilter')">
+          <PSelect :id="field.controlId" :label="t('admin.ops.errorDetails.statusFilter')" :model-value="statusCode ?? ''" :options="statusCodeSelectOptions" @update:model-value="onStatus" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.ops.errorDetails.phaseFilter')">
+          <PSelect :id="field.controlId" :label="t('admin.ops.errorDetails.phaseFilter')" :model-value="phase" :options="phaseSelectOptions" @update:model-value="onPhase" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.ops.errorDetails.ownerFilter')">
+          <PSelect :id="field.controlId" :label="t('admin.ops.errorDetails.ownerFilter')" :model-value="errorOwner" :options="ownerSelectOptions" @update:model-value="onOwner" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.ops.errorDetails.viewFilter')">
+          <PSelect :id="field.controlId" :label="t('admin.ops.errorDetails.viewFilter')" :model-value="viewMode" :options="viewModeSelectOptions" @update:model-value="onView" />
+        </PFormField>
+        <PButton data-action="reset-filters" @click="resetFilters">{{ t('common.reset') }}</PButton>
+        <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="fetchErrorLogs" />
       </div>
-
-      <!-- Body -->
-      <div class="flex min-h-0 flex-1 flex-col">
-        <div class="mb-2 flex-shrink-0 text-xs text-gray-500 dark:text-gray-400">
-          {{ t('admin.ops.errorDetails.total') }} {{ total }}
-        </div>
-
-          <OpsErrorLogTable
-            class="min-h-0 flex-1"
-            summary-first
-            :rows="rows"
-            :total="total"
-            :loading="loading"
-            :page="page"
-            :page-size="pageSize"
-            @openErrorDetail="emit('openErrorDetail', $event)"
-            @sort="onSort"
-
-            @update:page="page = $event"
-            @update:pageSize="pageSize = $event"
-          />
-
-      </div>
-    </div>
-  </BaseDialog>
+      <PInlineAlert v-if="loadError" tone="danger" :title="loadError">
+        <template #actions><PButton @click="fetchErrorLogs">{{ t('common.retry') }}</PButton></template>
+      </PInlineAlert>
+      <div class="ops-error-total" role="status">{{ t('admin.ops.errorDetails.total') }} {{ total }}</div>
+      <OpsErrorLogTable summary-first :rows="rows" :total="total" :loading="loading" :page="page" :page-size="pageSize"
+        @openErrorDetail="emit('openErrorDetail', $event)" @sort="onSort"
+        @update:page="onPage" @update:pageSize="onPageSize" />
+    </section>
+  </PDialog>
 </template>
 
-<style>
-.compact-select .select-trigger {
-  @apply py-1.5 px-3 text-xs rounded-lg;
+<style scoped>
+.ops-error-list { display: grid; gap: var(--p-space-16); min-width: 0; }
+.ops-error-list > * { min-width: 0; }
+.ops-error-filters { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(100px, 1fr)) auto auto; align-items: end; gap: var(--p-space-8); }
+.ops-error-total { color: var(--p-color-text-secondary); font: var(--p-type-label); font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) {
+  .ops-error-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ops-error-search { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .ops-error-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-error-filters > .p-icon-button { justify-self: end; }
 }
 </style>
