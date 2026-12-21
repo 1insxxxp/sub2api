@@ -3,7 +3,7 @@
 import argparse
 import json
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -32,6 +32,22 @@ def check(browser, args, width, theme):
     probe_models = [dict(id=f'fixture/model-{i}') for i in range(8)]
     probe_models[0].update(display_name='测试模型', id='fixture/' + 'long-name-' * 8)
     probes = []
+    account = dict(id=1093, email='support.' + 'sample'*12 + '@example.test', balance=15.521)
+    model_names = ['demo/chat', 'demo/long-model-' + 'version-'*6, 'demo/older']
+    usage = [dict(id=i, created_at='2026-12-19T12:40:22Z', model=model_names[i % 2], group_name='样本组',
+                  input_tokens=20150, output_tokens=310, cache_read_tokens=0, cache_creation_tokens=256 if i == 0 else None,
+                  charged_amount=0.00321, duration_ms=12100, first_token_ms=1202, output_tps=25.62, stream=i % 2 == 0,
+                  status=['completed', 'interrupted', 'failed', 'empty', 'unknown'][i % 5]) for i in range(10)]
+    support_error = dict(id=1, model=model_names[-1], created_at='2026-12-19T12:40:22Z', group_name='归档组',
+                         status_code=429, original_message='RESOURCE_EXHAUSTED: Quota exceeded for project=*; retry after 30 seconds.',
+                         error_kind='upstream', category='rate_limit')
+    lookups = []
+    causes = ['browser', 'registration_ip_24h', 'registration_burst', 'usage_ip_association', 'browser_missing', 'invitation']
+    trials = [dict(id=i, user_id=i+100, email=f'reviewer-{i}@example.test', amount=15, status='pending',
+                   created_at='2026-12-19T10:30:00Z', legacy=False, risk_reasons=causes[i-1:i+1]) for i in range(1, 4)]
+    trials[0]['email'] = 'trial.' + 'sample'*12 + '@example.test'
+    receipt = dict(trials[1], id=4, granted_at='2026-12-20T10:45:00Z', status='granted', legacy=True)
+    trial_queries = []
     monitor_status = dict(group_id=monitor_group['group_id'], last_status='partial', last_run_at='2026-12-04T01:00:00Z',
                           model_results=[dict(model=m, status=s, duration_ms=1300) for m, s in zip(
                               monitor_group['models'], ['success', 'error', 'timeout'])])
@@ -48,6 +64,16 @@ def check(browser, args, width, theme):
         if not url.path.startswith('/api/'):
             return route.continue_()
         path = url.path.removeprefix('/api/v1')
+        if path == '/admin/user-support/search' and request.method == 'POST':
+            return route.fulfill(json=dict(code=0, data=dict(items=[account])))
+        if path == '/admin/user-support/lookup' and request.method == 'POST':
+            payload = request.post_data_json
+            lookups.append(payload)
+            model = payload.get('model')
+            data = dict(user=account, trial=dict(status='eligible', amount=15, legacy=False, granted_at=''),
+                        models=model_names, errors=dict(status='ok', items=[support_error]),
+                        usage=dict(status='ok', items=[row for row in usage if not model or row['model'] == model]))
+            return route.fulfill(json=dict(code=0, data=data))
         if path == '/admin/model-probes/run' and request.method == 'POST':
             payload = request.post_data_json
             assert payload['group_id'] == 77 and payload['model'] in [item['id'] for item in probe_models]
@@ -60,6 +86,12 @@ def check(browser, args, width, theme):
             errors.append(f'Unexpected mutation {request.method} {path}')
             return route.abort()
         reads.append(path)
+        if path == '/admin/trials':
+            params = parse_qs(url.query)
+            trial_queries.append(params)
+            rows = [receipt] if params.get('receipts') == ['true'] else trials
+            return route.fulfill(json=dict(code=0, data=dict(items=rows[:int(params['page_size'][0])],
+                total=len(rows), pending_count=3, page=1, page_size=int(params['page_size'][0]))))
         if path == leaderboard:
             if reads.count(path) == 1:
                 return route.fulfill(status=503, json=dict(code=503, message='Synthetic unavailable'))
@@ -73,8 +105,10 @@ def check(browser, args, width, theme):
             '/auth/me': user,
             '/admin/workbench/redeem/generated': dict(items=[], total=0, page=1, page_size=10, pages=0),
             '/admin/user-support/access': dict(enabled=True),
-            '/admin/trials': dict(items=[], total=0, pending_count=3, page=1, page_size=20),
-            '/admin/trials/review-policy': dict(causes=[], rules={}),
+            '/admin/trials/1': trials[0],
+            '/admin/trials/4': receipt,
+            '/admin/trials/review-policy': dict(causes=causes, rules=dict(invitation='reject')),
+            '/admin/trials/review-policy/preview': dict(approve=1, reject=1, amount=15, manual=1, token='synthetic'),
             '/admin/model-probes/groups': dict(items=[probe_group, dict(id=78, name='其他', platform='openai')]),
             '/admin/model-probes/groups/77/models': dict(group=probe_group, items=probe_models),
             '/admin/qq-model-monitor/config': dict(version='fixture', groups=[monitor_group,
@@ -163,7 +197,87 @@ def check(browser, args, width, theme):
     expect(form.locator('input[type=number]').first).to_have_value('2.5')
     assert reads.count('/admin/workbench/redeem/generated') == count
 
-    for name in ('user-support', 'trials', 'qq-model-monitor', 'balance-transfer'):
+    root.locator('[role=tab][data-value=user-support]').click()
+    support = root.locator('.support-panel')
+    support.locator('[data-test=support-account]').fill('support')
+    support.get_by_role('option').click()
+    expect(support.locator('[data-test=support-usage-row]')).to_have_count(10)
+    assert lookups == [dict(account='1093')]
+    expect(support.locator('[data-test=support-grant]')).to_be_enabled()
+    expect(support.locator('[data-field=cache-read] dd').first).to_have_text('0')
+    expect(support.locator('[data-field=cache-write] dd').first).to_have_text('256')
+    expect(support.locator('[data-field=cache-write] dd').nth(1)).to_have_text('—')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'support-{width}-{theme}.png', animations='disabled')
+    support.locator('[role=tab][data-value=usage]').focus()
+    page.keyboard.press('ArrowRight')
+    expect(support.locator('[role=tab][data-value=errors]')).to_be_focused()
+    expect(support.locator('[data-test=support-error-status]')).to_contain_text('HTTP 429')
+    expect(support.locator('[data-test=support-error-original]')).to_contain_text(support_error['original_message'])
+    expect(support.locator('[data-test=support-error-chinese]')).to_contain_text('配额')
+    support.locator('#support-model').click()
+    support.locator('#support-model').fill('older')
+    support.get_by_role('option', name='demo/older').click()
+    expect(support.locator('[role=tab][data-value=errors]')).to_have_attribute('aria-selected', 'true')
+    expect(support.locator('[data-test=support-usage]')).to_contain_text('暂无使用记录')
+    assert lookups[-1] == dict(account='1093', model='demo/older')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'support-error-{width}-{theme}.png', full_page=True, animations='disabled')
+    root.locator('[role=tab][data-value=trials]').click()
+    trial = root.locator('.trial-management')
+    entries = trial.locator('tbody tr:visible, article:visible')
+    expect(entries).to_have_count(3)
+    expect(entries.first).to_contain_text(trials[0]['email'])
+    expect(entries.first).to_contain_text('$15.00')
+    expect(entries.first).to_contain_text('相同浏览器')
+    expect(trial.get_by_role('button', name='筛选')).to_have_attribute('aria-expanded', str(width >= 1024).lower())
+    if width >= 1280:
+        expect(trial.get_by_role('table')).to_be_visible()
+    if width < 768:
+        expect(trial.locator('article')).to_have_count(3)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'trial-{width}-{theme}.png', animations='disabled')
+    detail = trial.locator('[data-test=trial-detail-1]')
+    detail.click()
+    modal = trial.get_by_role('dialog')
+    expect(modal).to_contain_text('相同浏览器')
+    expect(modal.locator('h2')).to_be_focused()
+    modal.locator('[data-test=trial-approve]').click()
+    expect(modal).to_have_accessible_name('确认发放试吃')
+    expect(modal).to_contain_text(trials[0]['email'])
+    modal.locator('textarea').fill('Synthetic note')
+    page.keyboard.press('Escape')
+    expect(modal).to_have_accessible_name('申请详情')
+    page.keyboard.press('Escape')
+    expect(detail).to_be_focused()
+    policy = trial.locator('[data-test=trial-policy]')
+    policy.click()
+    expect(modal.locator('input:disabled')).to_have_count(8)
+    modal.locator('[data-test=trial-preview]').click()
+    expect(modal).to_contain_text('$15.00')
+    expect(modal.locator('[data-test=trial-apply]')).to_be_enabled()
+    assert modal.locator('.p-dialog-body').evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'policy-{width}-{theme}.png', animations='disabled')
+    modal.get_by_role('radiogroup', name='浏览器身份缺失').get_by_text('自动拒绝').click()
+    expect(modal.locator('[data-test=trial-apply]')).to_have_count(0)
+    page.keyboard.press('Escape')
+    expect(policy).to_be_focused()
+    trial.get_by_text('领取列表', exact=True).first.click()
+    expect(entries).to_have_count(1)
+    expect(entries.first).to_contain_text('历史领取记录')
+    assert trial_queries[-1]['from'] == trial_queries[-1]['to'] and trial_queries[-1]['status'] == ['granted']
+    trial.locator('[data-test=trial-detail-4]').click()
+    expect(modal).to_contain_text('已到账')
+    expect(modal.locator('[data-test=trial-approve]')).to_have_count(0)
+    page.keyboard.press('Escape')
+    trial.get_by_text('审核列表', exact=True).first.click()
+    expect(entries).to_have_count(3)
+    assert trial_queries[-1]['status'] == ['pending']
+    for name in ('qq-model-monitor', 'balance-transfer'):
         root.locator(f'[role=tab][data-value={name}]').click()
         expect(root.locator(f'[role=tab][data-value={name}]')).to_have_attribute('aria-selected', 'true')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), name

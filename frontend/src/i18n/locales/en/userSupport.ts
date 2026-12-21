@@ -15,7 +15,7 @@ export default {
   recentUsage: 'Last 10 usage records',
   recentErrors: 'Last 10 errors',
   recentModels: 'Models called in the last 7 days', modelsUnavailable: 'The model list is temporarily unavailable.',
-  allModels: 'All models', searchModels: 'Search requested models',
+  allModels: 'All models', searchModels: 'Search requested models', noMatchingModels: 'No matching models',
   loadingRecords: 'Loading records…', recordLoadFailed: 'Could not load the records.', retryRecords: 'Retry',
   newestFirst: 'Newest first',
   recordsUnavailable: 'Records are temporarily unavailable. Please look up the user again.',

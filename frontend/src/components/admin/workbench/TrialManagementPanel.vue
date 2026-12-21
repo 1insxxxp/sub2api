@@ -1,170 +1,119 @@
 <template>
-  <div class="trial-management min-w-0 space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="trial-tabs" role="group" :aria-label="t('onsiteSupport.admin.title')">
-        <button type="button" :aria-pressed="!receipts" @click="showReviews">{{ t('onsiteSupport.admin.reviews') }}</button>
-        <button type="button" data-test="trial-recipients" :aria-pressed="receipts" @click="receipts = true">{{ t('onsiteSupport.admin.receipts') }}</button>
-      </div>
-      <button v-if="!receipts && !forbidden && auth.user?.role === 'admin'" type="button" class="btn btn-secondary"
-        @click="policyOpen = true">{{ t('onsiteSupport.policy.title') }}</button>
+  <div ref="panel" class="trial-management">
+    <div class="trial-heading">
+      <PSegmentedControl :model-value="receipts ? 'receipts' : 'reviews'" :label="t('onsiteSupport.admin.title')"
+        :options="modes" @update:model-value="switchList" />
+      <PButton v-if="!receipts && !forbidden && auth.user?.role === 'admin'" data-test="trial-policy" @click="policyOpen = true">
+        <template #leading><PIcon name="cog" size="small" /></template>
+        {{ t('onsiteSupport.policy.title') }}
+      </PButton>
     </div>
-    <AdminListToolbar :active-filters="activeFilters">
+    <PListToolbar v-model:filters-open="filtersOpen" :active-filters="activeFilters" :filter-label="t('common.filter')">
       <template #search>
-        <form class="relative" @submit.prevent="applySearch">
-          <Icon
-            name="search"
-            size="sm"
-            class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-          />
-          <input
-            v-model="search"
-            data-test="trial-search"
-            type="search"
-            class="input min-h-11 pl-9 text-sm"
-            :placeholder="t('onsiteSupport.admin.search')"
-            :aria-label="t('onsiteSupport.admin.search')"
-          />
-        </form>
+        <PSearchInput v-model="search" data-test="trial-search" :label="t('onsiteSupport.admin.search')"
+          :placeholder="t('onsiteSupport.admin.search')" :clear-label="t('common.clear')"
+          @search="$event.reason === 'enter' && applySearch()" />
       </template>
       <template #actions>
-        <span class="trial-muted text-xs" aria-live="polite">
-          {{ t('onsiteSupport.admin.pendingCount', { count: pendingCount }) }}
-        </span>
-        <button
-          type="button"
-          class="btn btn-secondary trial-icon"
-          :disabled="loading || forbidden"
-          :title="t('onsiteSupport.refresh')"
-          :aria-label="t('onsiteSupport.refresh')"
-          @click="loadList"
-        >
-          <Icon name="refresh" size="sm" />
-        </button>
+        <span class="trial-muted" aria-live="polite">{{ t('onsiteSupport.admin.pendingCount', { count: pendingCount }) }}</span>
+        <PIconButton icon="refresh" :label="t('onsiteSupport.refresh')" :loading="loading" :disabled="forbidden || invalidDates" @click="loadList" />
       </template>
       <template #filters>
-        <label v-if="!receipts" class="trial-filter">
-          {{ t('onsiteSupport.admin.status') }}
-          <select
-            v-model="filterStatus"
-            data-test="trial-status-filter"
-            class="input min-h-11"
-          >
-            <option v-for="value in statuses" :key="value" :value="value">
-              {{ t(`onsiteSupport.status.${value}`) }}
-            </option>
-          </select>
-        </label>
-        <label class="trial-filter">
-          {{ t('onsiteSupport.admin.from') }}
-          <input v-model="from" data-test="trial-from" type="date" class="input min-h-11" />
-        </label>
-        <label class="trial-filter">
-          {{ t('onsiteSupport.admin.to') }}
-          <input v-model="to" data-test="trial-to" type="date" class="input min-h-11" />
-        </label>
+        <PFormField v-if="!receipts" v-slot="{ controlId }" :label="t('onsiteSupport.admin.status')">
+          <PSelect :id="controlId" data-test="trial-status-filter" :model-value="filterStatus" :options="statusOptions"
+            :label="t('onsiteSupport.admin.status')" @update:model-value="filterStatus = $event ?? 'pending'" />
+        </PFormField>
+        <PFormField v-slot="{ controlId }" :label="t('onsiteSupport.admin.from')">
+          <PInput :id="controlId" v-model="from" data-test="trial-from" type="date" />
+        </PFormField>
+        <PFormField v-slot="{ controlId }" :label="t('onsiteSupport.admin.to')">
+          <PInput :id="controlId" v-model="to" data-test="trial-to" type="date" :aria-invalid="invalidDates" />
+        </PFormField>
       </template>
-    </AdminListToolbar>
-    <p v-if="invalidDates" role="alert" class="trial-error">
-      {{ t('onsiteSupport.errors.dateRange') }}
-    </p>
-    <p v-if="listError" role="alert" class="trial-error">
+    </PListToolbar>
+    <PInlineAlert v-if="invalidDates" tone="danger" urgent>{{ t('onsiteSupport.errors.dateRange') }}</PInlineAlert>
+    <PInlineAlert v-else-if="listError" tone="danger" urgent>
       {{ t(listError) }}
-      <button
-        v-if="!forbidden"
-        type="button"
-        class="min-h-11 px-2 underline"
-        @click="loadList"
-      >
-        {{ t('onsiteSupport.retry') }}
-      </button>
-    </p>
-    <DataTable
-      :columns="columns"
-      :data="items"
-      :loading="loading"
-      row-key="id"
-      :mobile-layout="{ title: 'account', status: 'status', summary: ['amount', receipts ? 'granted_at' : 'created_at', ...(receipts ? [] : ['risk'])] }"
-    >
-      <template #cell-account="{ row }">
-        <div class="min-w-0">
-          <p class="break-all text-sm">{{ row.email }}</p>
-          <p class="trial-muted text-xs">ID {{ row.user_id }}</p>
-        </div>
-      </template>
-      <template #cell-status="{ row }">
-        <span class="trial-state" :class="`trial-state-${row.status}`">
-          {{ t(`onsiteSupport.status.${row.status}`) }}
-        </span>
-        <span v-if="row.legacy" class="trial-muted block text-xs">
-          {{ t('onsiteSupport.legacy') }}
-        </span>
-      </template>
-      <template #cell-amount="{ row }">
-        <span class="tabular-nums">${{ row.amount.toFixed(2) }}</span>
-      </template>
-      <template #cell-created_at="{ row }">
-        {{ formatDateTime(row.created_at) }}
-      </template>
-      <template #cell-granted_at="{ row }">{{ row.granted_at ? formatDateTime(row.granted_at) : '–' }}</template>
-      <template #cell-risk="{ row }">{{ row.risk_reasons?.length ? row.risk_reasons.map(riskLabel).join(' · ') : '–' }}</template>
-      <template #cell-actions="{ row }">
-        <button
-          :data-test="`trial-detail-${row.id}`"
-          type="button"
-          class="btn btn-secondary trial-icon"
-          :disabled="forbidden"
-          :title="t('onsiteSupport.admin.detail')"
-          :aria-label="`${t('onsiteSupport.admin.detail')} ${row.email}`"
-          @click="openDetail(row.id)"
-        >
-          <Icon name="eye" size="sm" />
-        </button>
-      </template>
-      <template #empty>
-        <p class="trial-muted py-8 text-center text-sm">
-          {{ t(receipts ? 'onsiteSupport.admin.noReceipts' : 'onsiteSupport.admin.noResults') }}
-        </p>
-      </template>
-    </DataTable>
-    <Pagination
-      :total="total"
-      :page="page"
-      :page-size="pageSize"
-      variant="compact"
-      @update:page="page = $event"
-      @update:page-size="changePageSize"
-    />
-
-    <BaseDialog
-      :show="detailId !== null && !decision"
-      :title="t('onsiteSupport.admin.detail')"
-      width="wide"
-      appearance="neutral"
-      @close="closeDetail"
-    >
-      <p v-if="detailLoading" role="status" class="trial-muted text-sm">
-        {{ t('onsiteSupport.loading') }}
-      </p>
-      <p v-if="detailError" role="alert" class="trial-error">
-        {{ t(detailError) }}
-        <button
-          type="button"
-          class="min-h-11 px-2 underline"
-          :disabled="detailLoading || forbidden"
-          @click="refreshDetail"
-        >
-          {{ t('onsiteSupport.retry') }}
-        </button>
-      </p>
-      <div v-if="selected" class="trial-detail">
-        <div class="flex min-w-0 flex-wrap items-center justify-between gap-3">
-          <div class="min-w-0">
-            <p class="break-all font-medium">{{ selected.email }}</p>
-            <p class="trial-muted text-xs">ID {{ selected.user_id }}</p>
+      <template #actions><PButton v-if="!forbidden" @click="loadList">{{ t('onsiteSupport.retry') }}</PButton></template>
+    </PInlineAlert>
+    <p v-if="loading && !items.length" role="status" class="trial-muted">{{ t('onsiteSupport.loading') }}</p>
+    <PEmptyState v-else-if="!items.length && !invalidDates && !listError" compact icon="search"
+      :title="t(receipts ? 'onsiteSupport.admin.noReceipts' : 'onsiteSupport.admin.noResults')" />
+    <PTable v-else-if="items.length && width >= 820" :caption="t(receipts ? 'onsiteSupport.admin.receipts' : 'onsiteSupport.admin.reviews')">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('onsiteSupport.admin.account') }}</th>
+          <th scope="col">{{ t('onsiteSupport.admin.status') }}</th>
+          <th scope="col" data-align="end">{{ t('onsiteSupport.amount') }}</th>
+          <th v-if="!receipts" scope="col">{{ t('onsiteSupport.admin.risk') }}</th>
+          <th scope="col">{{ dateLabel }}</th>
+          <th scope="col" data-align="end">{{ t('onsiteSupport.admin.detail') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="row in items" :key="row.id">
+          <td class="trial-account">{{ row.email }}<small>ID {{ row.user_id }}</small></td>
+          <td>
+            <PStatusBadge :tone="tones[row.status]" :label="t('onsiteSupport.status.' + row.status)" />
+            <small v-if="row.legacy">{{ t('onsiteSupport.legacy') }}</small>
+          </td>
+          <td data-align="end">${{ row.amount.toFixed(2) }}</td>
+          <td v-if="!receipts" class="trial-risk">{{ risks(row) }}</td>
+          <td>{{ recordDate(row) }}</td>
+          <td data-align="end">
+            <PIconButton :data-test="'trial-detail-' + row.id" icon="eye" :label="t('onsiteSupport.admin.detail') + ' ' + row.email"
+              :disabled="forbidden" @click="openDetail(row.id)" />
+          </td>
+        </tr>
+      </tbody>
+    </PTable>
+    <div v-else-if="items.length" class="trial-records">
+      <PRecordCard v-for="row in items" :key="row.id">
+        <template #identity>{{ row.email }}<small>ID {{ row.user_id }}</small></template>
+        <template #status>
+          <PIconButton :data-test="'trial-detail-' + row.id" icon="eye" :label="t('onsiteSupport.admin.detail') + ' ' + row.email"
+            :disabled="forbidden" @click="openDetail(row.id)" />
+        </template>
+        <template #summary>
+          <div class="trial-line">
+            <PStatusBadge :tone="tones[row.status]" :label="t('onsiteSupport.status.' + row.status)" />
+            <strong>${{ row.amount.toFixed(2) }}</strong>
           </div>
-          <span class="trial-state" :class="`trial-state-${selected.status}`">
-            {{ t(`onsiteSupport.status.${selected.status}`) }}
-          </span>
+          <div v-if="!receipts"><small>{{ t('onsiteSupport.admin.risk') }}</small>{{ risks(row) }}</div>
+          <div class="trial-line"><small>{{ dateLabel }}</small>{{ recordDate(row) }}</div>
+          <small v-if="row.legacy">{{ t('onsiteSupport.legacy') }}</small>
+        </template>
+      </PRecordCard>
+    </div>
+    <Pagination v-if="total > 0" v-model:page="page" v-model:page-size="pageSize" passion :total="total" :loading="loading" />
+
+    <TrialPolicyDialog v-if="policyOpen && !forbidden && auth.user?.role === 'admin'" @close="policyOpen = false" @applied="loadList" />
+    <PDialog :open="detailId !== null" :title="dialogTitle" :width="decision ? 'normal' : 'wide'"
+      :close-label="t('onsiteSupport.close')" :dismissible="!reviewing" @close="decision ? cancelReview() : closeDetail()">
+      <p v-if="detailLoading" role="status" class="trial-muted">{{ t('onsiteSupport.loading') }}</p>
+      <PInlineAlert v-if="detailError" tone="danger" urgent>
+        {{ t(detailError) }}
+        <template #actions>
+          <PButton :disabled="detailLoading || forbidden" @click="refreshDetail">{{ t('onsiteSupport.retry') }}</PButton>
+        </template>
+      </PInlineAlert>
+      <div v-if="selected && decision" class="trial-detail">
+        <p ref="step" tabindex="-1">
+          {{ decision === 'approve' ? t('onsiteSupport.admin.approveMessage', {
+            email: selected.email, id: selected.user_id, amount: selected.amount.toFixed(2),
+          }) : selected.email + ' · ID ' + selected.user_id }}
+        </p>
+        <PFormField v-slot="{ controlId }" :label="t('onsiteSupport.admin.optionalReason')">
+          <PTextarea :id="controlId" v-model="reason" data-test="trial-review-reason" :rows="3" maxlength="500"
+            :placeholder="t(decision === 'approve' ? 'onsiteSupport.admin.defaultApproval' : 'onsiteSupport.admin.defaultRejection')"
+            :disabled="reviewing" />
+        </PFormField>
+        <PInlineAlert v-if="reviewError" tone="danger" urgent>{{ t('onsiteSupport.errors.review') }}</PInlineAlert>
+      </div>
+      <div v-else-if="selected" class="trial-detail">
+        <div ref="step" class="trial-line" tabindex="-1">
+          <div>{{ selected.email }}<small>ID {{ selected.user_id }}</small></div>
+          <PStatusBadge :tone="tones[selected.status]" :label="t('onsiteSupport.status.' + selected.status)" />
         </div>
         <dl class="trial-facts">
           <div>
@@ -207,7 +156,7 @@
           <h3>{{ t('onsiteSupport.admin.related') }}</h3>
           <ul
             v-if="selected.related_accounts?.length"
-            class="divide-y divide-gray-200/50 dark:divide-gray-700/50"
+            class="trial-peers"
           >
             <li
               v-for="peer in selected.related_accounts"
@@ -230,84 +179,24 @@
         </section>
       </div>
       <template #footer>
-        <button type="button" class="btn btn-secondary min-h-11" @click="closeDetail">
-          {{ t('onsiteSupport.close') }}
-        </button>
-        <template v-if="selected?.status === 'pending'">
-          <button
-            data-test="trial-reject"
-            type="button"
-            class="btn btn-secondary min-h-11"
-            :disabled="detailLoading || forbidden"
-            @click="startReview('reject')"
-          >
-            {{ t('onsiteSupport.admin.reject') }}
-          </button>
-          <button
-            data-test="trial-approve"
-            type="button"
-            class="btn btn-primary min-h-11"
-            :disabled="detailLoading || forbidden"
-            @click="startReview('approve')"
-          >
-            {{ t('onsiteSupport.admin.approve') }}
-          </button>
+        <template v-if="decision">
+          <PButton :disabled="reviewing" @click="cancelReview">{{ t('common.cancel') }}</PButton>
+          <PButton data-test="trial-review-confirm" :variant="decision === 'approve' ? 'primary' : 'danger'"
+            :loading="reviewing" :disabled="!canReview" @click="submitReview">
+            {{ t(reviewing ? 'onsiteSupport.admin.submitting' : 'onsiteSupport.admin.confirm') }}
+          </PButton>
         </template>
+        <template v-else-if="selected?.status === 'pending'">
+          <PButton data-test="trial-reject" :disabled="detailLoading || forbidden" @click="startReview('reject')">
+            {{ t('onsiteSupport.admin.reject') }}
+          </PButton>
+          <PButton data-test="trial-approve" variant="primary" :disabled="detailLoading || forbidden" @click="startReview('approve')">
+            {{ t('onsiteSupport.admin.approve') }}
+          </PButton>
+        </template>
+        <PButton v-else @click="closeDetail">{{ t('onsiteSupport.close') }}</PButton>
       </template>
-    </BaseDialog>
-    <TrialPolicyDialog v-if="policyOpen && !forbidden && auth.user?.role === 'admin'"
-      @close="policyOpen = false" @applied="loadList" />
-    <BaseDialog
-      :show="decision !== null"
-      :title="t(decision === 'approve' ? 'onsiteSupport.admin.approveTitle' : 'onsiteSupport.admin.rejectTitle')"
-      width="normal"
-      appearance="neutral"
-      :close-on-escape="!reviewing"
-      :show-close-button="!reviewing"
-      @close="cancelReview"
-    >
-      <p v-if="selected && decision === 'approve'" class="break-words text-sm">
-        {{ t('onsiteSupport.admin.approveMessage', {
-          email: selected.email,
-          id: selected.user_id,
-          amount: selected.amount.toFixed(2),
-        }) }}
-      </p>
-      <label class="trial-filter">
-        {{ t('onsiteSupport.admin.optionalReason') }}
-        <textarea
-          v-model="reason"
-          data-test="trial-review-reason"
-          class="input min-h-24 resize-y"
-          rows="3"
-          maxlength="500"
-          :placeholder="t(decision === 'approve' ? 'onsiteSupport.admin.defaultApproval' : 'onsiteSupport.admin.defaultRejection')"
-          :disabled="reviewing"
-        />
-      </label>
-      <p v-if="reviewError" role="alert" class="trial-error">
-        {{ t('onsiteSupport.errors.review') }}
-      </p>
-      <template #footer>
-        <button
-          type="button"
-          class="btn btn-secondary min-h-11"
-          :disabled="reviewing"
-          @click="cancelReview"
-        >
-          {{ t('common.cancel') }}
-        </button>
-        <button
-          data-test="trial-review-confirm"
-          type="button"
-          class="btn btn-primary min-h-11"
-          :disabled="!canReview"
-          @click="submitReview"
-        >
-          {{ t(reviewing ? 'onsiteSupport.admin.submitting' : 'onsiteSupport.admin.confirm') }}
-        </button>
-      </template>
-    </BaseDialog>
+    </PDialog>
   </div>
 </template>
 
@@ -317,12 +206,13 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { listTrials, getTrial, reviewTrial } from '@/api/admin/trials'
 import type { TrialApplication, TrialStatus } from '@/api/support'
-import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
+import { useElementSize, useMediaQuery } from '@vueuse/core'
+import {
+  PButton, PDialog, PEmptyState, PFormField, PIcon, PIconButton, PInlineAlert, PInput, PListToolbar,
+  PRecordCard, PSearchInput, PSegmentedControl, PSelect, PStatusBadge, PTable, PTextarea, type Tone,
+} from '@/components/passion'
 import RiskEvidenceDetails from '@/components/admin/RiskEvidenceDetails.vue'
-import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
 import TrialPolicyDialog from './TrialPolicyDialog.vue'
 import { formatDateTime } from '@/utils/format'
 
@@ -360,16 +250,29 @@ const invalidDates = computed(() => !!from.value && !!to.value && to.value < fro
 const activeFilters = computed(() =>
   Number(!receipts.value && filterStatus.value !== 'pending') + Number(!!from.value) + Number(!!to.value)
 )
-const columns = computed(() => [
-  { key: 'account', label: t('onsiteSupport.admin.account') },
-  { key: 'status', label: t('onsiteSupport.admin.status') },
-  { key: 'amount', label: t('onsiteSupport.amount') },
-  ...(receipts.value ? [{ key: 'granted_at', label: t('onsiteSupport.grantedAt') }] : [
-    { key: 'risk', label: t('onsiteSupport.admin.risk') },
-    { key: 'created_at', label: t('onsiteSupport.createdAt') },
-  ]),
-  { key: 'actions', label: t('onsiteSupport.admin.detail') },
-])
+const panel = ref<HTMLElement>()
+const step = ref<HTMLElement>()
+const { width } = useElementSize(panel)
+const desktop = useMediaQuery('(min-width: 1024px)')
+const filtersOpen = ref(desktop.value)
+watch(desktop, value => { filtersOpen.value = value })
+watch(decision, () => step.value?.focus(), { flush: 'post' })
+const modes = computed(() => ([
+  { value: 'reviews', label: t('onsiteSupport.admin.reviews') },
+  { value: 'receipts', label: t('onsiteSupport.admin.receipts') },
+] as const))
+const statusOptions = computed(() => statuses.map(value => ({ value, label: t('onsiteSupport.status.' + value) })))
+const tones: Record<TrialStatus, Tone> = { pending: 'warning', granted: 'success', rejected: 'danger' }
+const dateLabel = computed(() => t(receipts.value ? 'onsiteSupport.grantedAt' : 'onsiteSupport.createdAt'))
+const dialogTitle = computed(() => t(!decision.value ? 'onsiteSupport.admin.detail'
+  : decision.value === 'approve' ? 'onsiteSupport.admin.approveTitle' : 'onsiteSupport.admin.rejectTitle'))
+function recordDate(row: TrialApplication) {
+  const date = receipts.value ? row.granted_at : row.created_at
+  return date ? formatDateTime(date) : '–'
+}
+function risks(row: TrialApplication) {
+  return row.risk_reasons?.map(riskLabel).join(' · ') || '–'
+}
 const canReview = computed(() =>
   !!decision.value &&
   selected.value?.status === 'pending' &&
@@ -481,13 +384,9 @@ watch(page, () => {
   void loadList()
 })
 
-function changePageSize(value: number) {
-  pageSize.value = value
-}
-
-function showReviews() {
-  receipts.value = false
-  filterStatus.value = 'pending'
+function switchList(mode: 'reviews' | 'receipts') {
+  receipts.value = mode === 'receipts'
+  if (!receipts.value) filterStatus.value = 'pending'
 }
 
 async function refreshDetail() {
@@ -640,27 +539,24 @@ void loadList()
 </script>
 
 <style scoped>
-.trial-management, .trial-detail { color: var(--workspace-ink); }
-.trial-tabs { display: inline-flex; border-bottom: 1px solid var(--workspace-divider); }
-.trial-tabs button { min-height: 2.75rem; padding: 0 .75rem; border-bottom: 2px solid transparent; color: var(--workspace-muted); font-size: .875rem; }
-.trial-tabs button[aria-pressed=true] { border-color: currentColor; color: var(--workspace-ink); font-weight: 600; }
-.trial-muted { color: var(--workspace-muted); }
-.trial-icon { width: 2.75rem; min-width: 2.75rem; height: 2.75rem; padding: 0; }
-.trial-filter { display: grid; min-width: 0; gap: 0.375rem; font-size: 0.75rem; color: var(--workspace-muted); }
-.trial-filter .input { min-width: 0; width: 100%; font-size: 0.8125rem; color: var(--workspace-ink); }
-.trial-error { color: #b91c1c; font-size: 0.8125rem; overflow-wrap: anywhere; }
-.trial-state { font-size: 0.75rem; font-weight: 600; }
-.trial-state-pending { color: #a16207; }
-.trial-state-granted { color: #15803d; }
-.trial-state-rejected { color: #b91c1c; }
-.dark .trial-error, .dark .trial-state-rejected { color: #fca5a5; }
-.dark .trial-state-pending { color: #fcd34d; }
-.dark .trial-state-granted { color: #86efac; }
-.trial-detail { display: grid; gap: 1rem; font-size: 0.8125rem; }
-.trial-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.trial-facts dt { margin-bottom: 0.25rem; font-size: 0.75rem; color: var(--workspace-muted); }
-.trial-facts dd { overflow-wrap: anywhere; }
-.trial-detail-section { border-top: 1px solid var(--workspace-divider); padding-top: 0.875rem; }
-.trial-detail-section h3 { margin-bottom: 0.625rem; font-weight: 600; }
-@media (max-width: 479px) { .trial-facts { grid-template-columns: minmax(0, 1fr); } }
+.trial-management, .trial-detail, .trial-records, .trial-facts { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--p-space-16); }
+.trial-management { container-type: inline-size; color: var(--p-color-text); font: var(--p-type-body); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.trial-heading, .trial-line { display: flex; flex-wrap: wrap; gap: var(--p-space-8); align-items: center; justify-content: space-between; }
+.trial-muted, .trial-facts dt, .trial-management small { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.trial-management small { display: block; }
+.trial-management :deep(.p-filters) { max-width: 46rem; }
+.trial-management :deep(.p-table) { font: var(--p-type-label); }
+.trial-account { width: 26%; }
+.trial-risk { width: 29%; }
+.trial-records { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--p-space-12); }
+.trial-records :deep(.p-record) { align-content: start; background: var(--p-color-surface); }
+.trial-records :deep(.p-record-summary) { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-8); font: var(--p-type-label); }
+.trial-detail { --workspace-muted: var(--p-color-text-secondary); }
+.trial-facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.trial-detail-section, .trial-peers li + li { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
+.trial-detail-section h3 { margin-bottom: var(--p-space-8); font: var(--p-type-label); }
+@container (max-width: 440px) {
+  .trial-heading > * { flex: 1 0 100%; }
+  .trial-management :deep(.p-segment span) { text-align: center; }
+}
 </style>
