@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import Select from '@/components/common/Select.vue'
+import { PSelect } from '@/components/passion'
 import enDashboard from '@/i18n/locales/en/dashboard'
 import zhDashboard from '@/i18n/locales/zh/dashboard'
 
@@ -56,7 +56,7 @@ describe('AvailableChannelsToolbar', () => {
     const wrapper = await mountToolbar()
 
     await wrapper.get('[data-testid="channel-search"]').setValue('claude')
-    const platformFilter = wrapper.getComponent(Select)
+    const platformFilter = wrapper.getComponent(PSelect)
     expect(platformFilter.props('modelValue')).toBe('')
     await platformFilter.vm.$emit('update:modelValue', 'anthropic')
 
@@ -85,7 +85,7 @@ describe('AvailableChannelsToolbar', () => {
     const wrapper = await mountToolbar()
     const refresh = wrapper.get('[data-testid="channel-refresh"]')
 
-    expect(refresh.classes()).toEqual(expect.arrayContaining(['h-11', 'w-11']))
+    expect(refresh.attributes('aria-label')).toBe('刷新')
     await refresh.trigger('click')
     expect(wrapper.emitted('refresh')).toHaveLength(1)
   })
@@ -100,27 +100,17 @@ describe('AvailableChannelsToolbar', () => {
 
   it('uses the shared select with deterministic responsive rows and platform options', async () => {
     const wrapper = await mountToolbar()
-    const platformFilter = wrapper.getComponent(Select)
-    const source = await import('../AvailableChannelsToolbar.vue?raw').then(module => module.default)
-
-    expect(wrapper.get('[data-testid="channel-filter-row"]').classes()).toEqual(expect.arrayContaining([
-      'grid-cols-[minmax(0,1fr)_auto]',
-      'sm:grid-cols-[minmax(0,1fr)_minmax(10rem,13rem)_auto]',
-    ]))
-    expect(wrapper.get('[data-testid="channel-search-shell"]').classes()).toEqual(expect.arrayContaining(['col-span-2', 'sm:col-span-1']))
-    expect(wrapper.get('[data-testid="channel-search"]').classes()).toEqual(expect.arrayContaining(['h-11', 'w-full', 'min-w-0']))
-    expect(wrapper.find('select[data-testid="platform-filter"]').exists()).toBe(false)
-    expect(platformFilter.props('searchable')).toBe(false)
-    expect(platformFilter.props('ariaLabel')).toBe('平台筛选')
+    const platformFilter = wrapper.getComponent(PSelect)
+    expect(wrapper.get('[data-testid="channel-filter-row"]').classes()).toContain('channel-filters')
+    expect(wrapper.get('[data-testid="channel-search-shell"] input').attributes('type')).toBe('search')
+    expect(wrapper.get('[data-testid="platform-filter"]').attributes('role')).toBe('combobox')
+    expect(platformFilter.props('label')).toBe('平台筛选')
     expect(platformFilter.props('options')).toEqual([
       { value: '', label: '全部平台' },
       { value: 'anthropic', label: 'anthropic' },
       { value: 'openai', label: 'openai' },
     ])
-    expect(wrapper.get('[data-testid="platform-filter"]').classes()).toEqual(expect.arrayContaining(['platform-filter', 'min-w-0']))
-    expect(source).not.toContain('<select')
-    expect(source).toContain('.platform-filter :deep(.select-trigger)')
-    expect(source).toContain('@apply h-11')
+    expect(wrapper.get('[data-testid="platform-filter"]').attributes('aria-expanded')).toBe('false')
   })
 
   it('exposes project-native search and focus affordances', async () => {
@@ -133,11 +123,8 @@ describe('AvailableChannelsToolbar', () => {
       name: 'available-channel-search',
       autocomplete: 'off',
     })
-    expect(search.classes()).toEqual(expect.arrayContaining([
-      'focus-visible:ring-2',
-      'focus-visible:ring-primary-500/20',
-    ]))
-    expect(refresh.classes()).toContain('focus-visible:ring-offset-2')
+    expect(search.attributes('type')).toBe('search')
+    expect(refresh.classes()).toContain('p-icon-button')
     expect(zhDashboard.availableChannels.searchPlaceholder).toBe('搜索渠道或模型…')
     expect(enDashboard.availableChannels.searchPlaceholder).toBe('Search channels or models…')
   })

@@ -48,16 +48,16 @@ describe('AvailableChannelPicker', () => {
   it('shows a mobile-only 44px trigger with selected metadata', async () => {
     const wrapper = await mountPicker(); const trigger = wrapper.get('[data-testid="channel-picker-trigger"]')
     expect(trigger.element.tagName).toBe('BUTTON'); expect(trigger.classes()).toContain('min-h-11'); expect(trigger.classes()).toContain('xl:hidden')
-    expect(trigger.classes()).toEqual(expect.arrayContaining(['hover:border-primary-200', 'focus-visible:ring-2', 'focus-visible:ring-offset-2']))
+    expect(trigger.classes()).toContain('picker-trigger')
     expect(trigger.text()).toContain('Alpha route'); expect(trigger.text()).toContain('openai'); expect(trigger.text()).toContain('2 个分组'); expect(trigger.text()).toContain('7 个模型')
     expect(trigger.findAll('[data-platform-badge]')).toHaveLength(2)
   })
   it('opens a teleported modal sheet with local search and mobile-safe scrolling', async () => {
     const wrapper = await mountPicker(); await wrapper.get('[data-testid="channel-picker-trigger"]').trigger('click'); await flushPromises()
     const dialog = document.body.querySelector<HTMLElement>('[data-testid="channel-picker-dialog"]')!
-    expect(dialog.parentElement).toBe(document.body); expect(dialog.getAttribute('role')).toBe('dialog'); expect(dialog.getAttribute('aria-modal')).toBe('true'); expect(dialog.className).toContain('z-[70]')
+    expect(dialog.parentElement).toBe(document.body); expect(dialog.getAttribute('role')).toBe('dialog'); expect(dialog.getAttribute('aria-modal')).toBe('true'); expect(dialog.className).toContain('picker-overlay')
     const panel = dialog.querySelector<HTMLElement>('[data-testid="channel-picker-panel"]')!
-    expect(panel.className).toContain('max-h-[calc(100dvh-3rem)]'); expect(panel.className).toContain('rounded-t-3xl'); expect(panel.className).toContain('pb-[max(1rem,env(safe-area-inset-bottom))]'); expect(panel.className).toContain('overscroll-contain')
+    expect(panel.className).toContain('max-h-[calc(100dvh-3rem)]'); expect(panel.className).toContain('picker-panel'); expect(panel.className).toContain('pb-[max(1rem,env(safe-area-inset-bottom))]'); expect(panel.className).toContain('overscroll-contain')
     expect(dialog.querySelector('[data-testid="channel-picker-header"]')!.className).toContain('sticky'); expect(dialog.querySelector('[data-testid="channel-picker-options"]')!.className).toContain('overflow-y-auto'); expect(dialog.querySelector('[data-testid="channel-picker-options"]')!.className).toContain('overscroll-contain')
     const search = dialog.querySelector<HTMLInputElement>('[data-testid="channel-picker-search"]')!; expect(document.activeElement).toBe(search)
     expect(search.getAttribute('aria-label')).toBe('搜索渠道名称或平台…')
@@ -66,8 +66,7 @@ describe('AvailableChannelPicker', () => {
     expect(zhDashboard.availableChannels.catalog.channelPickerSearch).toBe('搜索渠道名称或平台…')
     expect(enDashboard.availableChannels.catalog.channelPickerSearch).toBe('Search channels or platforms…')
     const option = dialog.querySelector<HTMLElement>('[data-testid="channel-picker-option"]')!
-    expect(option.className).toContain('hover:border-primary-200')
-    expect(option.className).toContain('focus-visible:ring-2')
+    expect(option.className).toContain('picker-option')
     search.value = 'gemini'; search.dispatchEvent(new Event('input')); await flushPromises()
     expect(dialog.textContent).toContain('Beta Gemini'); expect(dialog.textContent).not.toContain('Alpha route'); expect(wrapper.props('modelValue')).toBe('alpha')
     expect(dialog.querySelectorAll('[data-platform-badge]')).toHaveLength(1)
@@ -91,7 +90,7 @@ describe('AvailableChannelPicker', () => {
   it('unlocks on unmount and contains no API or price calculation', async () => {
     const wrapper = await mountPicker(); await wrapper.get('[data-testid="channel-picker-trigger"]').trigger('click'); await flushPromises(); wrapper.unmount(); expect(document.body.style.overflow).toBe('')
     const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../AvailableChannelPicker.vue'), 'utf8')
-    expect(source).not.toMatch(/@\/api|fetch\(|axios|priceCnyMultiplier|buildAvailableChannelCatalog/); expect(source).toContain('motion-reduce:transition-none')
+    expect(source).not.toMatch(/@\/api|fetch\(|axios|priceCnyMultiplier|buildAvailableChannelCatalog/); expect(source).toContain('var(--p-layer-modal-base)'); expect(source).toContain('prefers-reduced-motion: reduce')
     expect(source).not.toContain("platforms.join(' · ')")
   })
 })
