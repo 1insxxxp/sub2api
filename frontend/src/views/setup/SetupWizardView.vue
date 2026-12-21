@@ -1,519 +1,143 @@
 <template>
-  <div
-    class="flex min-h-screen items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 p-4 dark:from-dark-900 dark:to-dark-800"
-  >
-    <div class="w-full max-w-2xl">
-      <!-- Logo & Title -->
-      <div class="mb-8 text-center">
-        <div
-          class="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-600 shadow-lg"
-        >
-          <Icon name="cog" size="xl" class="text-white" />
-        </div>
-        <h1 class="text-3xl font-bold text-gray-900 dark:text-white">{{ t('setup.title') }}</h1>
-        <p class="mt-2 text-gray-500 dark:text-dark-400">{{ t('setup.description') }}</p>
-      </div>
-
-      <!-- Progress Steps -->
-      <div class="mb-8">
-        <div class="flex items-center justify-center">
-          <template v-for="(step, index) in steps" :key="step.id">
-            <div class="flex items-center">
-              <div
-                :class="[
-                  'flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold transition-all',
-                  currentStep > index
-                    ? 'bg-primary-500 text-white'
-                    : currentStep === index
-                      ? 'bg-primary-500 text-white ring-4 ring-primary-100 dark:ring-primary-900'
-                      : 'bg-gray-200 text-gray-500 dark:bg-dark-700 dark:text-dark-400'
-                ]"
-              >
-                <Icon
-                  v-if="currentStep > index"
-                  name="check"
-                  size="md"
-                  :stroke-width="2"
-                />
-                <span v-else>{{ index + 1 }}</span>
-              </div>
-              <span
-                class="ml-2 hidden text-sm font-medium sm:inline"
-                :class="
-                  currentStep >= index
-                    ? 'text-gray-900 dark:text-white'
-                    : 'text-gray-400 dark:text-dark-500'
-                "
-              >
-                {{ step.title }}
-              </span>
+  <div class="passion-ui setup-page" v-bind="appearance">
+    <header class="setup-header"><PublicLogo width="32" height="32" /><strong>PassionAPI</strong><PublicPreferences /></header>
+    <main>
+      <PPageHeader :title="t('setup.title')" :description="t('setup.description')" />
+      <ol class="setup-steps" :aria-label="t('setup.title')">
+        <li v-for="(step, index) in steps" :key="step.id" :aria-current="currentStep === index ? 'step' : undefined" :data-complete="index < currentStep">
+          <span class="step-index" aria-hidden="true"><PIcon v-if="index < currentStep" name="check" size="small" /><template v-else>{{ index + 1 }}</template></span>
+          <span>{{ step.title }}</span>
+        </li>
+      </ol>
+      <form class="setup-form" @submit.prevent="currentStep < 3 ? nextStep() : performInstall()">
+        <h2 ref="stepHeading" tabindex="-1">{{ steps[currentStep].title }}</h2>
+        <p class="p-help">{{ t(`setup.${steps[currentStep].id}.description`) }}</p>
+        <fieldset :disabled="installing || installSuccess">
+          <template v-if="currentStep === 0">
+            <PFormField id="database-host" v-slot="field" :label="t('setup.database.host')" required>
+              <PInput :id="field.controlId" v-model="formData.database.host" placeholder="localhost" autocomplete="off" spellcheck="false" required />
+            </PFormField>
+            <PFormField id="database-port" v-slot="field" :label="t('setup.database.port')" required>
+              <div class="p-input"><input :id="field.controlId" v-model.number="formData.database.port" type="number" min="1" max="65535" step="1" required /></div>
+            </PFormField>
+            <PFormField id="database-user" v-slot="field" :label="t('setup.database.username')" required>
+              <PInput :id="field.controlId" v-model="formData.database.user" autocomplete="off" spellcheck="false" required />
+            </PFormField>
+            <PFormField id="database-password" v-slot="field" :label="t('setup.database.password')">
+              <PInput :id="field.controlId" v-model="formData.database.password" type="password" autocomplete="new-password" />
+            </PFormField>
+            <PFormField id="database-name" v-slot="field" :label="t('setup.database.databaseName')" required>
+              <PInput :id="field.controlId" v-model="formData.database.dbname" autocomplete="off" spellcheck="false" required />
+            </PFormField>
+            <PFormField id="database-ssl" v-slot="field" :label="t('setup.database.sslMode')">
+              <PSelect :id="field.controlId" v-model="formData.database.sslmode" :label="t('setup.database.sslMode')" :options="sslOptions" />
+            </PFormField>
+            <div class="connection-result">
+              <PButton data-test="setup-test-db" :loading="testingDb" :disabled="!validDatabase" @click="testDatabaseConnection">
+                <template #leading><PIcon :name="dbConnected ? 'check' : 'refresh'" size="small" /></template>
+                {{ t(testingDb ? 'setup.status.testing' : 'setup.status.testConnection') }}
+              </PButton>
+              <PBadge v-if="dbConnected" tone="success" role="status">{{ t('setup.status.success') }}</PBadge>
             </div>
-            <div
-              v-if="index < steps.length - 1"
-              class="mx-2 h-0.5 w-6 sm:mx-3 sm:w-12"
-              :class="currentStep > index ? 'bg-primary-500' : 'bg-gray-200 dark:bg-dark-700'"
-            ></div>
           </template>
-        </div>
-      </div>
-
-      <!-- Step Content -->
-      <div class="rounded-2xl bg-white p-8 shadow-xl dark:bg-dark-800">
-        <!-- Step 1: Database -->
-        <div v-if="currentStep === 0" class="space-y-6">
-          <div class="mb-6 text-center">
-            <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
-              {{ t('setup.database.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">
-              {{ t('setup.database.description') }}
-            </p>
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label class="input-label">{{ t('setup.database.host') }}</label>
-              <input
-                v-model="formData.database.host"
-                type="text"
-                class="input"
-                placeholder="localhost"
-              />
+          <template v-else-if="currentStep === 1">
+            <PFormField id="redis-host" v-slot="field" :label="t('setup.redis.host')" required>
+              <PInput :id="field.controlId" v-model="formData.redis.host" placeholder="localhost" autocomplete="off" spellcheck="false" required />
+            </PFormField>
+            <PFormField id="redis-port" v-slot="field" :label="t('setup.redis.port')" required>
+              <div class="p-input"><input :id="field.controlId" v-model.number="formData.redis.port" type="number" min="1" max="65535" step="1" required /></div>
+            </PFormField>
+            <PFormField id="redis-user" v-slot="field" :label="t('setup.redis.username')">
+              <PInput :id="field.controlId" v-model="formData.redis.username" autocomplete="off" spellcheck="false" :placeholder="t('setup.redis.usernamePlaceholder')" />
+            </PFormField>
+            <PFormField id="redis-password" v-slot="field" :label="t('setup.redis.password')">
+              <PInput :id="field.controlId" v-model="formData.redis.password" type="password" autocomplete="new-password" />
+            </PFormField>
+            <PFormField id="redis-db" v-slot="field" :label="t('setup.redis.database')" required>
+              <div class="p-input"><input :id="field.controlId" v-model.number="formData.redis.db" type="number" min="0" step="1" required /></div>
+            </PFormField>
+            <div class="setup-tls">
+              <PSwitch v-model="formData.redis.enable_tls" :label="t('setup.redis.enableTls')" aria-describedby="tls-help" />
+              <p id="tls-help" class="p-help">{{ t('setup.redis.enableTlsHint') }}</p>
             </div>
-            <div>
-              <label class="input-label">{{ t('setup.database.port') }}</label>
-              <input
-                v-model.number="formData.database.port"
-                type="number"
-                class="input"
-                placeholder="5432"
-              />
+            <div class="connection-result">
+              <PButton data-test="setup-test-redis" :loading="testingRedis" :disabled="!validRedis" @click="testRedisConnection">
+                <template #leading><PIcon :name="redisConnected ? 'check' : 'refresh'" size="small" /></template>
+                {{ t(testingRedis ? 'setup.status.testing' : 'setup.status.testConnection') }}
+              </PButton>
+              <PBadge v-if="redisConnected" tone="success" role="status">{{ t('setup.status.success') }}</PBadge>
             </div>
+          </template>
+          <template v-else-if="currentStep === 2">
+            <PFormField id="admin-email" v-slot="field" class="setup-full" :label="t('setup.admin.email')" required>
+              <PInput :id="field.controlId" v-model="formData.admin.email" type="email" autocomplete="username" spellcheck="false" required />
+            </PFormField>
+            <PFormField id="admin-password" v-slot="field" :label="t('setup.admin.password')" :help="t('setup.admin.passwordPlaceholder')" required>
+              <PInput :id="field.controlId" v-model="formData.admin.password" type="password" autocomplete="new-password" minlength="8" :aria-describedby="field.describedBy" required />
+            </PFormField>
+            <PFormField id="admin-confirm" v-slot="field" :label="t('setup.admin.confirmPassword')"
+              :error="confirmPassword && confirmPassword !== formData.admin.password ? t('setup.admin.passwordMismatch') : ''" required>
+              <PInput :id="field.controlId" v-model="confirmPassword" type="password" autocomplete="new-password" :aria-describedby="field.describedBy" :aria-invalid="field.invalid" required />
+            </PFormField>
+          </template>
+          <dl v-else class="setup-review setup-full">
+            <div><dt>{{ t('setup.ready.database') }}</dt><dd>{{ formData.database.user }}@{{ formData.database.host }}:{{ formData.database.port }}/{{ formData.database.dbname }}</dd></div>
+            <div><dt>{{ t('setup.database.sslMode') }}</dt><dd>{{ sslOptions.find(option => option.value === formData.database.sslmode)?.label }}</dd></div>
+            <div><dt>{{ t('setup.ready.redis') }}</dt><dd>{{ formData.redis.host }}:{{ formData.redis.port }} / {{ formData.redis.db }}</dd></div>
+            <div><dt>{{ t('setup.redis.enableTls') }}</dt><dd>{{ t(formData.redis.enable_tls ? 'common.enabled' : 'common.disabled') }}</dd></div>
+            <div><dt>{{ t('setup.ready.adminEmail') }}</dt><dd>{{ formData.admin.email }}</dd></div>
+          </dl>
+        </fieldset>
+        <PInlineAlert v-if="errorMessage" tone="danger" urgent>{{ errorMessage }}</PInlineAlert>
+        <PInlineAlert v-if="installSuccess" :tone="serviceReady ? 'success' : 'info'" :title="t('setup.status.completed')">
+          <div class="setup-status"><PSpinner v-if="waiting" :label="t('setup.status.restarting')" />
+            <span>{{ t(serviceReady ? 'setup.status.redirecting' : 'setup.status.restarting') }}</span>
           </div>
-
-          <div class="flex items-center justify-between rounded-xl border border-gray-200 p-3 dark:border-dark-700">
-            <div>
-              <p class="text-sm font-medium text-gray-900 dark:text-white">
-                {{ t("setup.redis.enableTls") }}
-              </p>
-              <p class="text-xs text-gray-500 dark:text-dark-400">
-                {{ t("setup.redis.enableTlsHint") }}
-              </p>
-            </div>
-            <Toggle v-model="formData.redis.enable_tls" />
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label class="input-label">{{ t('setup.database.username') }}</label>
-              <input
-                v-model="formData.database.user"
-                type="text"
-                class="input"
-                placeholder="postgres"
-              />
-            </div>
-            <div>
-              <label class="input-label">{{ t('setup.database.password') }}</label>
-              <input
-                v-model="formData.database.password"
-                type="password"
-                class="input"
-                :placeholder="t('setup.database.passwordPlaceholder')"
-              />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label class="input-label">{{ t('setup.database.databaseName') }}</label>
-              <input
-                v-model="formData.database.dbname"
-                type="text"
-                class="input"
-                placeholder="sub2api"
-              />
-            </div>
-            <div>
-              <label class="input-label">{{ t('setup.database.sslMode') }}</label>
-              <Select
-                v-model="formData.database.sslmode"
-                :options="[
-                  { value: 'disable', label: t('setup.database.ssl.disable') },
-                  { value: 'require', label: t('setup.database.ssl.require') },
-                  { value: 'verify-ca', label: t('setup.database.ssl.verifyCa') },
-                  { value: 'verify-full', label: t('setup.database.ssl.verifyFull') }
-                ]"
-              />
-            </div>
-          </div>
-
-          <button
-            @click="testDatabaseConnection"
-            :disabled="testingDb"
-            class="btn btn-secondary w-full"
-          >
-            <svg
-              v-if="testingDb"
-              class="-ml-1 mr-2 h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
-            <Icon v-else-if="dbConnected" name="check" size="md" class="mr-2 text-green-500" :stroke-width="2" />
-            {{
-              testingDb
-                ? t('setup.status.testing')
-                : dbConnected
-                  ? t('setup.status.success')
-                  : t('setup.status.testConnection')
-            }}
-          </button>
-        </div>
-
-        <!-- Step 2: Redis -->
-        <div v-if="currentStep === 1" class="space-y-6">
-          <div class="mb-6 text-center">
-            <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
-              {{ t('setup.redis.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">
-              {{ t('setup.redis.description') }}
-            </p>
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label class="input-label">{{ t('setup.redis.host') }}</label>
-              <input
-                v-model="formData.redis.host"
-                type="text"
-                class="input"
-                placeholder="localhost"
-              />
-            </div>
-            <div>
-              <label class="input-label">{{ t('setup.redis.port') }}</label>
-              <input
-                v-model.number="formData.redis.port"
-                type="number"
-                class="input"
-                placeholder="6379"
-              />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label class="input-label">{{ t('setup.redis.username') }}</label>
-              <input
-                v-model="formData.redis.username"
-                type="text"
-                class="input"
-                :placeholder="t('setup.redis.usernamePlaceholder')"
-              />
-            </div>
-            <div>
-              <label class="input-label">{{ t('setup.redis.password') }}</label>
-              <input
-                v-model="formData.redis.password"
-                type="password"
-                class="input"
-                :placeholder="t('setup.redis.passwordPlaceholder')"
-              />
-            </div>
-            <div>
-              <label class="input-label">{{ t('setup.redis.database') }}</label>
-              <input
-                v-model.number="formData.redis.db"
-                type="number"
-                class="input"
-                placeholder="0"
-              />
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between rounded-xl border border-gray-200 p-3 dark:border-dark-700">
-            <div>
-              <p class="text-sm font-medium text-gray-900 dark:text-white">
-                {{ t("setup.redis.enableTls") }}
-              </p>
-              <p class="text-xs text-gray-500 dark:text-dark-400">
-                {{ t("setup.redis.enableTlsHint") }}
-              </p>
-            </div>
-            <Toggle v-model="formData.redis.enable_tls" />
-          </div>
-
-          <button
-            @click="testRedisConnection"
-            :disabled="testingRedis"
-            class="btn btn-secondary w-full"
-          >
-            <svg
-              v-if="testingRedis"
-              class="-ml-1 mr-2 h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
-            <Icon
-              v-else-if="redisConnected"
-              name="check"
-              size="md"
-              class="mr-2 text-green-500"
-              :stroke-width="2"
-            />
-            {{
-              testingRedis
-                ? t('setup.status.testing')
-                : redisConnected
-                  ? t('setup.status.success')
-                  : t('setup.status.testConnection')
-            }}
-          </button>
-        </div>
-
-        <!-- Step 3: Admin -->
-        <div v-if="currentStep === 2" class="space-y-6">
-          <div class="mb-6 text-center">
-            <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
-              {{ t('setup.admin.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">
-              {{ t('setup.admin.description') }}
-            </p>
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('setup.admin.email') }}</label>
-            <input
-              v-model="formData.admin.email"
-              type="email"
-              class="input"
-              placeholder="admin@example.com"
-            />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('setup.admin.password') }}</label>
-            <input
-              v-model="formData.admin.password"
-              type="password"
-              class="input"
-              :placeholder="t('setup.admin.passwordPlaceholder')"
-            />
-          </div>
-
-          <div>
-            <label class="input-label">{{ t('setup.admin.confirmPassword') }}</label>
-            <input
-              v-model="confirmPassword"
-              type="password"
-              class="input"
-              :placeholder="t('setup.admin.confirmPasswordPlaceholder')"
-            />
-            <p
-              v-if="confirmPassword && formData.admin.password !== confirmPassword"
-              class="input-error-text"
-            >
-              {{ t('setup.admin.passwordMismatch') }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Step 4: Complete -->
-        <div v-if="currentStep === 3" class="space-y-6">
-          <div class="mb-6 text-center">
-            <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
-              {{ t('setup.ready.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">
-              {{ t('setup.ready.description') }}
-            </p>
-          </div>
-
-          <div class="space-y-4">
-            <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-700">
-              <h3 class="mb-2 text-sm font-medium text-gray-500 dark:text-dark-400">
-                {{ t('setup.ready.database') }}
-              </h3>
-              <p class="text-gray-900 dark:text-white">
-                {{ formData.database.user }}@{{ formData.database.host }}:{{
-                  formData.database.port
-                }}/{{ formData.database.dbname }}
-              </p>
-            </div>
-
-            <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-700">
-              <h3 class="mb-2 text-sm font-medium text-gray-500 dark:text-dark-400">
-                {{ t('setup.ready.redis') }}
-              </h3>
-              <p class="text-gray-900 dark:text-white">
-                {{ formData.redis.host }}:{{ formData.redis.port }}
-              </p>
-            </div>
-
-            <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-700">
-              <h3 class="mb-2 text-sm font-medium text-gray-500 dark:text-dark-400">
-                {{ t('setup.ready.adminEmail') }}
-              </h3>
-              <p class="text-gray-900 dark:text-white">{{ formData.admin.email }}</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Error Message -->
-        <div
-          v-if="errorMessage"
-          class="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-800/50 dark:bg-red-900/20"
-        >
-          <div class="flex items-start gap-3">
-            <Icon name="exclamationCircle" size="md" class="flex-shrink-0 text-red-500" />
-            <p class="text-sm text-red-700 dark:text-red-400">{{ errorMessage }}</p>
-          </div>
-        </div>
-
-        <!-- Success Message -->
-        <div
-          v-if="installSuccess"
-          class="mt-6 rounded-xl border border-green-200 bg-green-50 p-4 dark:border-green-800/50 dark:bg-green-900/20"
-        >
-          <div class="flex items-start gap-3">
-            <svg
-              v-if="!serviceReady"
-              class="h-5 w-5 flex-shrink-0 animate-spin text-green-500"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
-            <Icon v-else name="checkCircle" size="md" class="flex-shrink-0 text-green-500" />
-            <div>
-              <p class="text-sm font-medium text-green-700 dark:text-green-400">
-                {{ t('setup.status.completed') }}
-              </p>
-              <p class="mt-1 text-sm text-green-600 dark:text-green-500">
-                {{
-                  serviceReady
-                    ? t('setup.status.redirecting')
-                    : t('setup.status.restarting')
-                }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Navigation Buttons -->
-        <div class="mt-8 flex justify-between">
-          <button
-            v-if="currentStep > 0 && !installSuccess"
-            @click="currentStep--"
-            class="btn btn-secondary"
-          >
-            <Icon name="chevronLeft" size="sm" class="mr-2" :stroke-width="2" />
-            {{ t('common.back') }}
-          </button>
-          <div v-else></div>
-
-          <button
-            v-if="currentStep < 3"
-            @click="nextStep"
-            :disabled="!canProceed"
-            class="btn btn-primary"
-          >
-            {{ t('common.next') }}
-            <Icon name="chevronRight" size="sm" class="ml-2" :stroke-width="2" />
-          </button>
-
-          <button
-            v-else-if="!installSuccess"
-            @click="performInstall"
-            :disabled="installing"
-            class="btn btn-primary"
-          >
-            <svg
-              v-if="installing"
-              class="-ml-1 mr-2 h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
-            {{ installing ? t('setup.status.installing') : t('setup.status.completeInstallation') }}
-          </button>
-        </div>
-      </div>
-    </div>
+          <template v-if="!waiting && !serviceReady" #actions>
+            <PButton data-test="setup-recheck" @click="waitForServiceRestart">{{ t('common.retry') }}</PButton>
+          </template>
+        </PInlineAlert>
+        <footer v-if="!installSuccess" class="setup-actions">
+          <PButton v-if="currentStep > 0" data-test="setup-back" :disabled="installing" @click="backStep">
+            <template #leading><PIcon name="chevronLeft" size="small" /></template>{{ t('common.back') }}
+          </PButton>
+          <PButton v-if="currentStep < 3" data-test="setup-next" type="submit" variant="primary" :disabled="!canProceed">
+            {{ t('common.next') }}<template #trailing><PIcon name="chevronRight" size="small" /></template>
+          </PButton>
+          <PButton v-else data-test="setup-install" type="submit" variant="primary" :disabled="!readyToInstall" :loading="installing">
+            {{ t(installing ? 'setup.status.installing' : 'setup.status.completeInstallation') }}
+          </PButton>
+        </footer>
+      </form>
+    </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, nextTick, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { testDatabase, testRedis, install, type InstallRequest } from '@/api/setup'
 import { buildGatewayUrl } from '@/api/client'
-import Select from '@/components/common/Select.vue'
-import Toggle from '@/components/common/Toggle.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PBadge, PButton, PFormField, PIcon, PInlineAlert, PInput, PPageHeader, PSelect, PSpinner, PSwitch } from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
+import PublicLogo from '@/components/layout/PublicLogo.vue'
+import PublicPreferences from '@/components/layout/PublicPreferences.vue'
 
 const { t } = useI18n()
+const appearance = usePassionAppearance()
+const stepHeading = ref<HTMLElement>()
+const sslOptions = computed(() => [
+  { value: 'disable', label: t('setup.database.ssl.disable') },
+  { value: 'require', label: t('setup.database.ssl.require') },
+  { value: 'verify-ca', label: t('setup.database.ssl.verifyCa') },
+  { value: 'verify-full', label: t('setup.database.ssl.verifyFull') }
+])
 
 const steps = computed(() => [
   { id: 'database', title: t('setup.database.title') },
   { id: 'redis', title: t('setup.redis.title') },
   { id: 'admin', title: t('setup.admin.title') },
-  { id: 'complete', title: t('setup.ready.title') }
+  { id: 'ready', title: t('setup.ready.title') }
 ])
 
 const currentStep = ref(0)
@@ -523,11 +147,16 @@ const installSuccess = ref(false)
 // Connection test states
 const testingDb = ref(false)
 const testingRedis = ref(false)
-const dbConnected = ref(false)
-const redisConnected = ref(false)
+const testedDatabase = ref('')
+const testedRedis = ref('')
 const installing = ref(false)
 const confirmPassword = ref('')
 const serviceReady = ref(false)
+const waiting = ref(false)
+const readyController = new AbortController()
+let disposed = false
+let timer: ReturnType<typeof setTimeout> | undefined
+let resumeDelay: ((value: boolean) => void) | undefined
 
 // Default server port
 const getCurrentPort = (): number => {
@@ -567,31 +196,39 @@ const formData = reactive<InstallRequest>({
   }
 })
 
+const databaseFingerprint = computed(() => JSON.stringify(formData.database))
+const redisFingerprint = computed(() => JSON.stringify(formData.redis))
+const validPort = (port: number) => Number.isInteger(port) && port >= 1 && port <= 65535
+const validDatabase = computed(() => !!formData.database.host.trim() && !!formData.database.user.trim() && !!formData.database.dbname.trim() && validPort(formData.database.port))
+const validRedis = computed(() => !!formData.redis.host.trim() && validPort(formData.redis.port) && Number.isInteger(formData.redis.db) && formData.redis.db >= 0)
+const dbConnected = computed(() => validDatabase.value && testedDatabase.value === databaseFingerprint.value)
+const redisConnected = computed(() => validRedis.value && testedRedis.value === redisFingerprint.value)
+const validAdmin = computed(() => !!formData.admin.email.trim() && formData.admin.password.length >= 8 && formData.admin.password === confirmPassword.value)
+const readyToInstall = computed(() => dbConnected.value && redisConnected.value && validAdmin.value)
+
 const canProceed = computed(() => {
   switch (currentStep.value) {
     case 0:
-      return dbConnected.value
+      return dbConnected.value && !testingDb.value
     case 1:
-      return redisConnected.value
+      return redisConnected.value && !testingRedis.value
     case 2:
-      return (
-        formData.admin.email &&
-        formData.admin.password.length >= 8 &&
-        formData.admin.password === confirmPassword.value
-      )
+      return validAdmin.value
     default:
       return true
   }
 })
 
 async function testDatabaseConnection() {
+  if (testingDb.value || !validDatabase.value) return
   testingDb.value = true
   errorMessage.value = ''
-  dbConnected.value = false
+  testedDatabase.value = ''
+  const snapshot = { ...formData.database }
 
   try {
-    await testDatabase(formData.database)
-    dbConnected.value = true
+    await testDatabase(snapshot)
+    if (!disposed) testedDatabase.value = JSON.stringify(snapshot)
   } catch (error: unknown) {
     const err = error as { response?: { data?: { detail?: string; message?: string } }; message?: string }
     errorMessage.value =
@@ -602,13 +239,15 @@ async function testDatabaseConnection() {
 }
 
 async function testRedisConnection() {
+  if (testingRedis.value || !validRedis.value) return
   testingRedis.value = true
   errorMessage.value = ''
-  redisConnected.value = false
+  testedRedis.value = ''
+  const snapshot = { ...formData.redis }
 
   try {
-    await testRedis(formData.redis)
-    redisConnected.value = true
+    await testRedis(snapshot)
+    if (!disposed) testedRedis.value = JSON.stringify(snapshot)
   } catch (error: unknown) {
     const err = error as { response?: { data?: { detail?: string; message?: string } }; message?: string }
     errorMessage.value =
@@ -619,21 +258,32 @@ async function testRedisConnection() {
 }
 
 function nextStep() {
-  if (canProceed.value) {
+  if (canProceed.value && currentStep.value < 3) {
     errorMessage.value = ''
     currentStep.value++
+    focusStep()
   }
 }
 
+function focusStep() { void nextTick(() => stepHeading.value?.focus()) }
+function backStep() {
+  if (installing.value || installSuccess.value) return
+  currentStep.value = Math.max(0, currentStep.value - 1)
+  errorMessage.value = ''
+  focusStep()
+}
+
 async function performInstall() {
+  if (installing.value || installSuccess.value || !readyToInstall.value || currentStep.value !== 3) return
   installing.value = true
   errorMessage.value = ''
 
   try {
-    await install(formData)
+    await install({ database: { ...formData.database }, redis: { ...formData.redis }, admin: { ...formData.admin }, server: { ...formData.server } })
+    if (disposed) return
     installSuccess.value = true
     // Start polling for service restart
-    waitForServiceRestart()
+    void waitForServiceRestart()
   } catch (error: unknown) {
     const err = error as { response?: { data?: { detail?: string; message?: string } }; message?: string }
     errorMessage.value =
@@ -645,11 +295,14 @@ async function performInstall() {
 
 // Wait for service to restart and become available
 async function waitForServiceRestart() {
+  if (waiting.value || disposed || !installSuccess.value) return
+  waiting.value = true
+  errorMessage.value = ''
   const maxAttempts = 60 // Increase to 60 attempts, ~60 seconds max
   const interval = 1000 // 1 second between attempts
 
   // Wait a moment for the service to start restarting
-  await new Promise((resolve) => setTimeout(resolve, 3000))
+  if (!await delay(3000)) return
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
@@ -657,18 +310,17 @@ async function waitForServiceRestart() {
       // Service might return 404 or connection refused while restarting
       const response = await fetch(buildGatewayUrl('/setup/status'), {
         method: 'GET',
-        cache: 'no-store'
+        cache: 'no-store',
+        signal: readyController.signal
       })
 
       if (response.ok) {
         const data = await response.json()
         // If needs_setup is false, service has restarted in normal mode
-        if (data.data && !data.data.needs_setup) {
+        if (data.data?.needs_setup === false && !disposed) {
           serviceReady.value = true
-          // Redirect to login page after a short delay
-          setTimeout(() => {
-            window.location.href = '/login'
-          }, 1500)
+          waiting.value = false
+          if (await delay(1500)) window.location.href = '/login'
           return
         }
       }
@@ -676,11 +328,58 @@ async function waitForServiceRestart() {
       // Service not ready or network error during restart, continue polling
     }
 
-    await new Promise((resolve) => setTimeout(resolve, interval))
+    if (!await delay(interval)) return
   }
 
   // If we reach here, service didn't restart in time
   // Show a message to refresh manually
   errorMessage.value = t('setup.status.timeout')
+  waiting.value = false
 }
+
+function delay(milliseconds: number): Promise<boolean> {
+  if (disposed) return Promise.resolve(false)
+  return new Promise(resolve => {
+    resumeDelay = resolve
+    timer = setTimeout(() => { resumeDelay = undefined; resolve(!disposed) }, milliseconds)
+  })
+}
+
+onBeforeUnmount(() => {
+  disposed = true
+  readyController.abort()
+  clearTimeout(timer)
+  resumeDelay?.(false)
+})
 </script>
+
+<style scoped>
+.setup-page { min-height: 100svh; padding-inline: var(--p-gutter); }
+.setup-header, .setup-steps li, .connection-result, .setup-actions, .setup-status { display: flex; align-items: center; gap: var(--p-space-8); }
+.setup-header { max-width: var(--p-layout-content-max); min-height: var(--p-size-header); margin-inline: auto; }
+.setup-header .public-preferences { margin-inline-start: auto; }
+main { max-width: var(--p-layout-form-max); margin-inline: auto; padding-block: var(--p-space-40); }
+.setup-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; padding: 0; margin: var(--p-space-24) 0; }
+.setup-steps li { padding-block: var(--p-space-12); border-block-end: 2px solid var(--p-color-border-subtle); color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.setup-steps li[aria-current] { border-color: var(--p-color-brand); color: var(--p-color-brand); font-weight: 600; }
+.setup-steps li[data-complete=true] { border-color: var(--p-color-success); }
+.step-index { width: var(--p-space-24); height: var(--p-space-24); display: grid; place-items: center; flex: none; }
+.setup-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); }
+.setup-form fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-20) var(--p-space-16); min-width: 0; margin: var(--p-space-12) 0 0; padding: 0; border: 0; }
+.setup-full, .connection-result { grid-column: 1 / -1; }
+.setup-tls { display: grid; align-content: center; gap: var(--p-space-4); }
+.setup-review { margin: 0; }
+.setup-review > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--p-space-24); padding-block: var(--p-space-12); border-block-end: 1px solid var(--p-color-border-subtle); }
+.setup-review dt { color: var(--p-color-text-secondary); }
+.setup-review dd { font: var(--p-type-code); text-align: end; }
+.setup-actions { padding-block: var(--p-space-16); border-block-start: 1px solid var(--p-color-border-subtle); }
+.setup-actions > :last-child { margin-inline-start: auto; }
+.setup-form :deep(.p-message .p-button) { margin-block-start: var(--p-space-12); }
+@media (max-width: 639px) {
+  main { padding-block: var(--p-space-24); }
+  .setup-steps li { flex-direction: column; align-items: start; padding-inline-end: var(--p-space-4); gap: var(--p-space-4); }
+  .setup-form fieldset { grid-template-columns: minmax(0, 1fr); }
+  .setup-review > div { display: grid; gap: var(--p-space-4); }
+  .setup-review dd { text-align: start; }
+}
+</style>
