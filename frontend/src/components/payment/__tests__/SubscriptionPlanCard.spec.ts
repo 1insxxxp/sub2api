@@ -97,13 +97,7 @@ describe("SubscriptionPlanCard", () => {
 
     expect(title.text()).toBe(name);
     expect(title.attributes("title")).toBe(name);
-    expect(title.classes()).toEqual(expect.arrayContaining([
-      "min-w-0",
-      "h-12",
-      "break-words",
-      "line-clamp-2",
-      "[overflow-wrap:anywhere]",
-    ]));
+    expect(title.element.closest('.plan header')).not.toBeNull();
     expect(title.classes()).not.toContain("truncate");
   });
 
@@ -118,17 +112,9 @@ describe("SubscriptionPlanCard", () => {
     const badge = wrapper.findAll("span").find((node) => node.text() === "OpenAI");
     const price = wrapper.findAll("span").find((node) => node.text() === "123.45");
 
-    expect(title.element.parentElement?.classList).toContain("min-w-0");
-    expect(title.element.parentElement?.classList).toContain("flex-1");
-    expect(badge?.classes()).toContain("shrink-0");
-    expect([...(badge?.element.parentElement?.classList ?? [])]).toEqual(expect.arrayContaining([
-      "flex",
-      "items-center",
-      "justify-end",
-    ]));
-    expect(badge?.element.parentElement?.textContent).toContain("/ 30days");
-    expect(badge?.element.parentElement?.parentElement?.classList).toContain("shrink-0");
-    expect(price?.element.parentElement?.parentElement?.classList).toContain("shrink-0");
+    expect(title.element.parentElement?.tagName).toBe('HEADER');
+    expect(badge?.element.closest('.plan-meta')?.textContent).toContain('/ 30days');
+    expect(price?.element.closest('.price')?.textContent).toContain('123.45USD');
     expect(wrapper.get("p").text()).toBe("Includes advanced models and priority support.");
     expect(wrapper.get("button").text()).toBe("Subscribe now");
   });
@@ -140,12 +126,7 @@ describe("SubscriptionPlanCard", () => {
 
     expect(title.text()).toBe("Pro");
     expect(title.attributes("title")).toBe("Pro");
-    expect(title.classes()).toEqual(expect.arrayContaining(["text-base", "font-bold", "h-12"]));
-    expect([...(badge?.element.parentElement?.classList ?? [])]).toEqual(expect.arrayContaining([
-      "flex",
-      "items-center",
-      "justify-end",
-    ]));
+    expect(wrapper.find('p').exists()).toBe(false);
     expect(badge?.element.parentElement?.textContent).toContain("/ 30days");
   });
 });

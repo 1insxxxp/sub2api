@@ -1,43 +1,18 @@
 <template>
-  <div>
-    <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-      {{ t('payment.paymentMethod') }}
-    </label>
-    <div
-      data-testid="payment-method-grid"
-      class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
-    >
-      <button
-        v-for="method in sortedMethods"
-        :key="method.id || method.type"
-        type="button"
-        :title="methodLabel(method)"
-        :disabled="!method.available"
-        :aria-pressed="selected === (method.id || method.type)"
-        :class="[
-          'relative flex min-h-14 min-w-0 items-center justify-center rounded-lg border px-1.5 py-2.5 transition-colors sm:px-3',
-          !method.available
-            ? 'cursor-not-allowed border-gray-200 bg-gray-50 opacity-50 dark:border-dark-700 dark:bg-dark-800/50'
-            : selected === (method.id || method.type)
-              ? methodSelectedClass(method.type)
-              : 'border-gray-300 bg-white text-gray-700 hover:border-primary-300 hover:bg-primary-50/40 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200 dark:hover:border-primary-500/40 dark:hover:bg-primary-500/10',
-        ]"
-        @click="method.available && emit('select', method.id || method.type)"
-      >
-        <span class="flex w-full min-w-0 items-center justify-center gap-1 sm:gap-2">
-          <img :src="methodIcon(method.type)" :alt="methodLabel(method)" class="h-5 w-5 shrink-0 object-contain sm:h-6 sm:w-6" />
-          <span class="flex min-w-0 items-baseline gap-0.5 sm:gap-1.5">
-            <span data-testid="payment-method-label" class="block min-w-0 truncate text-xs font-semibold leading-5 sm:text-sm">
-              {{ methodLabel(method) }}
-            </span>
-            <span class="shrink-0 whitespace-nowrap text-[10px] leading-4 text-gray-500 dark:text-gray-400 sm:text-[11px]">
-              {{ t('payment.fee') }} {{ method.fee_rate }}%
-            </span>
-          </span>
+  <fieldset>
+    <legend>{{ t('payment.paymentMethod') }}</legend>
+    <div data-testid="payment-method-grid" class="methods">
+      <button v-for="method in sortedMethods" :key="method.id || method.type" type="button"
+        :title="methodLabel(method)" :disabled="!method.available" :aria-pressed="selected === (method.id || method.type)"
+        @click="method.available && emit('select', method.id || method.type)">
+        <img :src="methodIcon(method.type)" alt="" width="24" height="24" />
+        <span>
+          <strong data-testid="payment-method-label">{{ methodLabel(method) }}</strong>
+          <small>{{ t('payment.fee') }} {{ method.fee_rate }}%</small>
         </span>
       </button>
     </div>
-  </div>
+  </fieldset>
 </template>
 
 <script setup lang="ts">
@@ -98,12 +73,19 @@ function methodIcon(type: string): string {
 function methodLabel(method: PaymentMethodOption): string {
   return method.display_name || t(`payment.methods.${method.type}`, method.type)
 }
-
-function methodSelectedClass(type: string): string {
-  if (isBuiltInAlipayMethod(type)) return 'border-[#02A9F1] bg-blue-50 text-gray-900 shadow-sm dark:bg-blue-950 dark:text-gray-100'
-  if (isBuiltInWxpayMethod(type)) return 'border-[#09BB07] bg-green-50 text-gray-900 shadow-sm dark:bg-green-950 dark:text-gray-100'
-  if (type === 'stripe') return 'border-[#676BE5] bg-indigo-50 text-gray-900 shadow-sm dark:bg-indigo-950 dark:text-gray-100'
-  if (type === 'airwallex') return 'border-[#FF6B3D] bg-orange-50 text-gray-900 shadow-sm dark:border-[#FF8E3C] dark:bg-orange-950 dark:text-gray-100'
-  return 'border-primary-500 bg-primary-50 text-gray-900 shadow-sm dark:bg-primary-950 dark:text-gray-100'
-}
 </script>
+
+<style scoped>
+fieldset { min-inline-size: 0; }
+legend { font: var(--p-type-section); margin-bottom: var(--p-space-12); }
+.methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); gap: var(--p-space-8); }
+button { display: flex; min-width: 0; align-items: center; gap: var(--p-space-8); text-align: start; padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); transition: border-color var(--p-motion-feedback), background var(--p-motion-feedback); }
+button:hover:enabled { border-color: var(--p-color-border-control); }
+button[aria-pressed="true"]:enabled { border-color: var(--p-color-brand); background: var(--p-color-brand-soft); box-shadow: inset 0 0 0 1px var(--p-color-brand); }
+button:disabled { background: var(--p-color-surface-muted); color: var(--p-color-text-disabled); cursor: not-allowed; }
+img { width: 24px; height: 24px; flex: none; object-fit: contain; }
+span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+strong { font: var(--p-type-body); font-weight: 600; }
+small { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+@media (max-width: 480px) { .methods { grid-template-columns: repeat(2, minmax(0, 1fr)); } button { padding: var(--p-space-8); } }
+</style>

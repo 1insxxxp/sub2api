@@ -25,14 +25,12 @@ describe('PaymentMethodSelector', () => {
     })
 
     const grid = wrapper.get('[data-testid="payment-method-grid"]')
-    expect(grid.classes()).toEqual(expect.arrayContaining(['grid', 'sm:grid-cols-3', 'lg:grid-cols-4']))
-    expect(grid.classes()).not.toContain('sm:flex')
+    expect(grid.classes()).toContain('methods')
 
     const buttons = wrapper.findAll('button')
     expect(buttons).toHaveLength(methods.length)
-    expect(buttons.every(button => button.classes().includes('min-w-0'))).toBe(true)
     expect(buttons.every((button, index) => button.attributes('title') === methods[index].display_name)).toBe(true)
-    expect(wrapper.findAll('[data-testid="payment-method-label"]').every(label => label.classes().includes('truncate'))).toBe(true)
+    expect(wrapper.findAll('[data-testid="payment-method-label"]').map(label => label.text())).toEqual(methods.map(method => method.display_name))
   })
 
   it('shows the configured display name for custom EasyPay methods', () => {
@@ -57,8 +55,8 @@ describe('PaymentMethodSelector', () => {
     })
 
     const button = wrapper.get('button')
-    expect(button.classes()).toContain('border-primary-500')
-    expect(button.classes()).not.toContain('border-[#02A9F1]')
+    expect(button.attributes('aria-pressed')).toBe('true')
+    expect(button.get('img').attributes('src')).not.toContain('alipay')
   })
 })
 

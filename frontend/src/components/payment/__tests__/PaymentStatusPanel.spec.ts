@@ -73,8 +73,8 @@ describe('PaymentStatusPanel', () => {
     vi.useRealTimers()
   })
 
-  it('treats RECHARGING as a successful terminal state', async () => {
-    pollOrderStatus.mockResolvedValue(orderFactory('RECHARGING'))
+  it.each(['RECHARGING', 'PAID'])('signals successful payment but does not promise fulfillment for %s', async (status) => {
+    pollOrderStatus.mockResolvedValue(orderFactory(status))
 
     const wrapper = mount(PaymentStatusPanel, {
       props: {
@@ -96,7 +96,10 @@ describe('PaymentStatusPanel', () => {
     await flushPromises()
 
     expect(pollOrderStatus).toHaveBeenCalledWith(42)
-    expect(wrapper.text()).toContain('payment.result.success')
+    expect(wrapper.text()).toContain('payment.paidProcessing')
+    expect(wrapper.text()).not.toContain('payment.result.success')
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('orders')).toHaveLength(1)
     expect(wrapper.emitted('success')).toHaveLength(1)
   })
 
@@ -155,7 +158,7 @@ describe('PaymentStatusPanel', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('payment.qr.openPayWindow')
 
-    await wrapper.get('button.btn.btn-secondary.text-sm').trigger('click')
+    await wrapper.get('[data-test="reopen-popup"]').trigger('click')
     expect(openSpy).toHaveBeenCalledWith(
       'https://pay.example.com/session/42',
       'paymentPopup',

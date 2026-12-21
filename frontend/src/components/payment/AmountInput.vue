@@ -1,77 +1,35 @@
 <template>
-  <div class="space-y-4">
-    <!-- Quick Amount Buttons -->
-    <div>
-      <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-        {{ t('payment.quickAmounts') }}
-      </label>
-      <div class="grid grid-cols-3 gap-x-4 gap-y-4 pt-2">
-        <button
-          v-for="amt in filteredAmounts"
-          :key="amt"
-          type="button"
-          :class="[
-            'min-h-[58px] rounded-lg border-2 px-4 py-2 text-center font-medium transition-colors',
-            modelValue === amt
-              ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/40 dark:text-primary-300'
-              : 'border-gray-200 bg-white text-gray-700 hover:border-primary-300 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-200 dark:hover:border-primary-500/40',
-          ]"
-          :aria-label="getAmountAriaLabel(amt)"
-          :data-testid="`quick-amount-${amt}`"
-          @click="selectAmount(amt)"
-        >
-          <!-- 促销价签（单行）：仅命中档位的金额显示；红底白字、内圈点线、右侧圆孔、整体旋转 -->
-          <span
-            v-if="quoteFor(amt).percent > 0"
-            class="pointer-events-none absolute -right-2 -top-3 z-10 rotate-12"
-            data-testid="quick-amount-bonus-badge"
-          >
-            <span
-              class="relative flex items-center gap-1 whitespace-nowrap rounded bg-red-600 py-0.5 pl-1.5 pr-1 text-[11px] font-extrabold leading-tight tracking-tight text-white shadow-md ring-2 ring-white before:pointer-events-none before:absolute before:inset-[2px] before:rounded-sm before:border before:border-dotted before:border-white/70 dark:bg-red-500 dark:ring-dark-800"
-            >
-              <span>{{ badgeText(amt) }}</span>
-              <span class="h-1 w-1 shrink-0 rounded-full bg-white"></span>
+  <div class="amount-picker">
+    <fieldset>
+      <legend>{{ t('payment.quickAmounts') }}</legend>
+      <div class="amount-grid">
+        <button v-for="amt in filteredAmounts" :key="amt" type="button" :aria-pressed="modelValue === amt"
+          :aria-label="$slots.credit ? undefined : getAmountAriaLabel(amt)" :data-testid="`quick-amount-${amt}`" @click="selectAmount(amt)">
+          <span data-testid="recharge-rule-row" class="tier">
+            <span class="price">
+              <s v-if="getAmountDisplay(amt)?.original"><span class="p-visually-hidden">{{ t('payment.rechargePromotionOriginalPrice') }}</span>{{ getAmountDisplay(amt)?.original }}</s>
+              <strong>{{ getAmountDisplay(amt)?.current ?? (currency ? formatPaymentAmount(amt, currency) : amt) }}</strong>
+              <PBadge v-if="quoteFor(amt).percent > 0" tone="success" data-testid="quick-amount-bonus-badge">{{ badgeText(amt) }}</PBadge>
             </span>
+            <span v-if="getAmountDisplay(amt)?.savings" class="saving" data-testid="recharge-promotion-savings">{{ getAmountDisplay(amt)?.savings }}</span>
+            <slot name="credit" :amount="amt">
+              <span v-if="showSecondLine" data-testid="quick-amount-credited">{{ secondLine(amt) }}</span>
+            </slot>
           </span>
-          <template v-if="getAmountDisplay(amt)?.original">
-            <span class="block text-xs font-normal text-gray-400 line-through dark:text-dark-500">
-              <span class="sr-only">{{ t('payment.rechargePromotionOriginalPrice') }}</span>
-              {{ getAmountDisplay(amt)?.original }}
-            </span>
-            <span class="block text-base font-semibold leading-5">{{ getAmountDisplay(amt)?.current ?? amt }}</span>
-            <span v-if="getAmountDisplay(amt)?.savings" class="mt-0.5 block text-[11px] font-medium leading-4 text-green-600 dark:text-green-400">
-              {{ getAmountDisplay(amt)?.savings }}
-            </span>
-          </template>
-          <template v-else>{{ getAmountDisplay(amt)?.current ?? amt }}</template>
-          <span v-if="showSecondLine" class="mt-0.5 block text-[11px] font-normal leading-tight" data-testid="quick-amount-credited">{{ secondLine(amt) }}</span>
         </button>
       </div>
-    </div>
-
-    <!-- Custom Amount Input -->
-    <div v-if="props.allowCustom">
-      <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-        {{ t('payment.customAmount') }}
-      </label>
-      <div class="relative">
-        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-dark-500">
-          $
-        </span>
-        <input
-          type="text"
-          inputmode="decimal"
-          :value="customText"
-          :placeholder="placeholderText"
-          class="input w-full py-3 pl-8 pr-4"
-          @input="handleInput"
-        />
-      </div>
-    </div>
+    </fieldset>
+    <label v-if="allowCustom" class="custom">
+      {{ t('payment.customAmount') }}
+      <PInput v-model="customText" type="text" inputmode="decimal" :placeholder="placeholderText" @input.capture="handleInput">
+        <template #prefix>$</template>
+      </PInput>
+    </label>
   </div>
 </template>
 
 <script setup lang="ts">
+import { PBadge, PInput } from '@/components/passion'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RechargeBonusTier } from '@/types/payment'
@@ -204,3 +162,19 @@ watch(() => props.modelValue, (v) => {
   }
 }, { immediate: true })
 </script>
+
+<style scoped>
+.amount-picker, .custom { display: grid; gap: var(--p-space-12); min-width: 0; }
+fieldset { min-inline-size: 0; }
+legend { font: var(--p-type-section); margin-bottom: var(--p-space-12); }
+.amount-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); gap: var(--p-space-8); }
+button { display: grid; align-content: center; text-align: start; min-height: 76px; padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); transition: border-color var(--p-motion-feedback), background var(--p-motion-feedback); }
+button:hover { border-color: var(--p-color-border-control); }
+button[aria-pressed="true"] { background: var(--p-color-brand-soft); border-color: var(--p-color-brand); box-shadow: inset 0 0 0 1px var(--p-color-brand); }
+button[aria-pressed="true"] strong { color: var(--p-color-brand); }
+.tier { display: grid; gap: var(--p-space-4); font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.price { display: flex; gap: var(--p-space-6); align-items: center; flex-wrap: wrap; }
+strong { font: var(--p-type-section); color: var(--p-color-text); }
+.saving { color: var(--p-color-success); }
+@media (max-width: 480px) { .amount-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } button { padding: var(--p-space-8); } }
+</style>
