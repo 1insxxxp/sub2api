@@ -36,15 +36,15 @@ describe('OpsThroughputTrendChart', () => {
       },
     })
 
-    const header = wrapper.get('[data-testid="throughput-chart-header"]')
-    expect(header.classes()).toEqual(expect.arrayContaining(['flex-col', 'sm:flex-row']))
+    const header = wrapper.get('figcaption')
+    expect(header.text()).toContain('admin.ops.throughputTrend')
 
     const toolbar = wrapper.get('[data-testid="throughput-chart-toolbar"]')
-    expect(toolbar.classes()).toEqual(expect.arrayContaining(['w-full', 'flex-wrap', 'sm:w-auto']))
+    expect(toolbar.classes()).toContain('ops-chart-actions')
     expect(toolbar.findAll('button')).toHaveLength(3)
     toolbar.findAll('button').forEach((button) => {
-      expect(button.classes()).toContain('shrink-0')
-      expect(button.classes()).not.toContain('ml-2')
+      expect(button.attributes('aria-label')).toBeTruthy()
+      expect(button.attributes('disabled')).toBeDefined()
     })
   })
 })

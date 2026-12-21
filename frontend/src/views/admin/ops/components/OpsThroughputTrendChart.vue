@@ -7,8 +7,9 @@ import type { ChartComponentRef } from 'vue-chartjs'
 import type { OpsThroughputGroupBreakdownItem, OpsThroughputPlatformBreakdownItem, OpsThroughputTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
+import { PButton, PChartFrame, PEmptyState, PIconButton, PSkeleton, PTable } from '@/components/passion'
+import { useOpsChartTheme } from '../utils/useOpsChartTheme'
+import './ops-chart.css'
 import { formatNumber } from '@/utils/format'
 
 ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
@@ -31,27 +32,9 @@ const emit = defineEmits<{
 }>()
 
 const throughputChartRef = ref<ChartComponentRef | null>(null)
-watch(
-  () => props.timeRange,
-  () => {
-    setTimeout(() => {
-      const chart: any = throughputChartRef.value?.chart
-      if (chart && typeof chart.resetZoom === 'function') {
-        chart.resetZoom()
-      }
-    }, 100)
-  }
-)
+watch(() => props.timeRange, resetZoom, { flush: 'post' })
 
-const isDarkMode = computed(() => document.documentElement.classList.contains('dark'))
-const colors = computed(() => ({
-  blue: '#3b82f6',
-  blueAlpha: '#3b82f620',
-  green: '#10b981',
-  greenAlpha: '#10b98120',
-  grid: isDarkMode.value ? '#374151' : '#f3f4f6',
-  text: isDarkMode.value ? '#9ca3af' : '#6b7280'
-}))
+const { colors, tooltip, animation } = useOpsChartTheme()
 
 const totalRequests = computed(() => sumNumbers(props.points.map((p) => p.request_count)))
 
@@ -66,7 +49,7 @@ const chartData = computed(() => {
         borderColor: colors.value.blue,
         backgroundColor: colors.value.blueAlpha,
         fill: true,
-        tension: 0.4,
+        tension: 0.15,
         pointRadius: 0,
         pointHitRadius: 10
       },
@@ -76,7 +59,7 @@ const chartData = computed(() => {
         borderColor: colors.value.green,
         backgroundColor: colors.value.greenAlpha,
         fill: true,
-        tension: 0.4,
+        tension: 0.15,
         pointRadius: 0,
         pointHitRadius: 10,
         yAxisID: 'y1'
@@ -95,6 +78,7 @@ const options = computed(() => {
   const c = colors.value
   return {
     responsive: true,
+    animation: animation.value,
     maintainAspectRatio: false,
     interaction: { intersect: false, mode: 'index' as const },
     plugins: {
@@ -104,9 +88,7 @@ const options = computed(() => {
         labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 10 } }
       },
       tooltip: {
-        backgroundColor: isDarkMode.value ? '#1f2937' : '#ffffff',
-        titleColor: isDarkMode.value ? '#f3f4f6' : '#111827',
-        bodyColor: isDarkMode.value ? '#d1d5db' : '#4b5563',
+        ...tooltip.value,
         borderColor: c.grid,
         borderWidth: 1,
         padding: 10,
@@ -173,89 +155,21 @@ function downloadChart() {
 </script>
 
 <template>
-  <div class="admin-surface flex h-full min-w-0 flex-col p-6">
-    <div
-      data-testid="throughput-chart-header"
-      class="mb-4 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <h3 class="flex min-w-0 items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        <svg class="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-        </svg>
-        {{ t('admin.ops.throughputTrend') }}
-        <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.throughputTrend')" />
-      </h3>
-      <div
-        data-testid="throughput-chart-toolbar"
-        class="flex w-full min-w-0 flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400 sm:w-auto sm:justify-end"
-      >
-        <span class="flex shrink-0 items-center gap-1"><span class="h-2 w-2 rounded-full bg-blue-500"></span>QPS</span>
-        <span class="flex shrink-0 items-center gap-1"><span class="h-2 w-2 rounded-full bg-green-500"></span>{{ t('admin.ops.tpsK') }}</span>
-        <template v-if="!props.fullscreen">
-          <button
-            type="button"
-            class="admin-inline-action shrink-0 !min-h-8 !min-w-0 !flex-row !rounded-lg !px-2 !py-1 !text-[11px] !font-semibold disabled:opacity-50"
-            :disabled="state !== 'ready'"
-            :title="t('admin.ops.requestDetails.title')"
-            @click="emit('openDetails')"
-          >
-            {{ t('admin.ops.requestDetails.details') }}
-          </button>
-          <button
-            type="button"
-            class="admin-inline-action shrink-0 !min-h-8 !min-w-0 !flex-row !rounded-lg !px-2 !py-1 !text-[11px] !font-semibold disabled:opacity-50"
-            :disabled="state !== 'ready'"
-            :title="t('admin.ops.charts.resetZoomHint')"
-            @click="resetZoom"
-          >
-            {{ t('admin.ops.charts.resetZoom') }}
-          </button>
-          <button
-            type="button"
-            class="admin-inline-action shrink-0 !min-h-8 !min-w-0 !flex-row !rounded-lg !px-2 !py-1 !text-[11px] !font-semibold disabled:opacity-50"
-            :disabled="state !== 'ready'"
-            :title="t('admin.ops.charts.downloadChartHint')"
-            @click="downloadChart"
-          >
-            {{ t('admin.ops.charts.downloadChart') }}
-          </button>
-        </template>
+  <PChartFrame class="ops-chart" :title="t('admin.ops.throughputTrend')" :loading="loading">
+    <template #actions><div class="ops-chart-actions" data-testid="throughput-chart-toolbar"><template v-if="!fullscreen"><PIconButton icon="arrowRight" :label="t('admin.ops.requestDetails.title')" :disabled="state !== 'ready'" @click="emit('openDetails')" /><PIconButton icon="refresh" :label="t('admin.ops.charts.resetZoom')" :disabled="state !== 'ready'" @click="resetZoom" /><PIconButton icon="download" :label="t('admin.ops.charts.downloadChart')" :disabled="state !== 'ready'" @click="downloadChart" /></template></div></template>
+
+    <template #chart>
+      <div v-if="(topGroups?.length ?? 0) > 0" class="ops-chart-filter"><PButton v-for="g in topGroups" :key="g.group_id" variant="ghost" @click="emit('selectGroup', g.group_id)"><span>{{ g.group_name || '#' + g.group_id }} · {{ formatNumber(g.request_count) }}</span></PButton></div><div v-else-if="(byPlatform?.length ?? 0) > 0" class="ops-chart-filter"><PButton v-for="p in byPlatform" :key="p.platform" variant="ghost" @click="emit('selectPlatform', p.platform)"><span>{{ p.platform }} · {{ formatNumber(p.request_count) }}</span></PButton></div>
+      <div class="ops-chart-plot">
+        <Line v-if="state === 'ready' && chartData" ref="throughputChartRef" :data="chartData" :options="options" aria-hidden="true" />
+        <PSkeleton v-else-if="state === 'loading'" />
+        <PEmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
       </div>
-    </div>
-
-    <!-- Drilldown chips (baseline interaction: click to set global filter) -->
-    <div v-if="(props.topGroups?.length ?? 0) > 0" class="mb-3 flex flex-wrap gap-2">
-      <button
-        v-for="g in props.topGroups"
-        :key="g.group_id"
-        type="button"
-        class="admin-choice-card inline-flex items-center gap-2 rounded-full !px-3 !py-1 text-[11px] font-semibold"
-        @click="emit('selectGroup', g.group_id)"
-      >
-        <span class="max-w-[180px] truncate">{{ g.group_name || `#${g.group_id}` }}</span>
-        <span class="text-gray-400 dark:text-gray-500">{{ formatNumber(g.request_count) }}</span>
-      </button>
-    </div>
-
-    <div v-else-if="(props.byPlatform?.length ?? 0) > 0" class="mb-3 flex flex-wrap gap-2">
-      <button
-        v-for="p in props.byPlatform"
-        :key="p.platform"
-        type="button"
-        class="admin-choice-card inline-flex items-center gap-2 rounded-full !px-3 !py-1 text-[11px] font-semibold"
-        @click="emit('selectPlatform', p.platform)"
-      >
-        <span class="uppercase">{{ p.platform }}</span>
-        <span class="text-gray-400 dark:text-gray-500">{{ formatNumber(p.request_count) }}</span>
-      </button>
-    </div>
-
-    <div class="min-h-0 min-w-0 flex-1">
-      <Line v-if="state === 'ready' && chartData" ref="throughputChartRef" :data="chartData" :options="options" />
-      <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
-      </div>
-    </div>
-  </div>
+    </template>
+    <template #fallback>
+      <details v-if="state === 'ready'" class="ops-chart-data"><summary>{{ t('admin.ops.requestDetails.details') }}</summary>
+        <PTable :caption="t('admin.ops.throughputTrend')"><thead><tr><th>{{ t('admin.ops.time') }}</th><th data-align="end">QPS</th><th data-align="end">{{ t('admin.ops.tpsK') }}</th><th data-align="end">{{ t('admin.ops.requests') }}</th></tr></thead><tbody><tr v-for="point in points" :key="point.bucket_start"><td>{{ formatHistoryLabel(point.bucket_start, timeRange) }}</td><td data-align="end">{{ (point.qps ?? 0).toFixed(1) }}</td><td data-align="end">{{ ((point.tps ?? 0) / 1000).toFixed(1) }}</td><td data-align="end">{{ point.request_count }}</td></tr></tbody></PTable>
+      </details>
+    </template>
+  </PChartFrame>
 </template>

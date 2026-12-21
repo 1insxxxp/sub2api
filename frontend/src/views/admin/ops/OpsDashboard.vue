@@ -1,14 +1,9 @@
 <template>
-  <component :is="isFullscreen ? 'div' : AppLayout" :class="isFullscreen ? 'flex min-h-screen flex-col justify-center bg-gray-50 dark:bg-dark-950' : ''">
-    <div :class="[isFullscreen ? 'p-4 md:p-6' : '', 'space-y-6 pb-12']">
-      <div
-        v-if="errorMessage"
-        class="rounded-2xl bg-red-50 p-4 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400"
-      >
-        {{ errorMessage }}
-      </div>
+  <component :is="isFullscreen ? 'div' : AppLayout" v-bind="isFullscreen ? appearance : {}" :class="isFullscreen ? 'passion-ui ops-fullscreen' : ''">
+    <div class="ops-dashboard">
+      <PInlineAlert v-if="errorMessage" tone="danger" :title="errorMessage"><template #actions><PButton variant="ghost" :loading="loading" @click="fetchData">{{ t('common.retry') }}</PButton></template></PInlineAlert>
 
-      <OpsDashboardSkeleton v-if="loading && !hasLoadedOnce" :fullscreen="isFullscreen" />
+      <OpsDashboardSkeleton v-if="opsEnabled && loading && !hasLoadedOnce" :fullscreen="isFullscreen" />
 
       <OpsDashboardHeader
         v-else-if="opsEnabled"
@@ -41,12 +36,14 @@
         @exit-fullscreen="exitFullscreen"
       />
 
+      <PEmptyState v-if="!opsEnabled" :title="t('admin.ops.monitoringDisabled')" :description="t('admin.ops.monitoringDisabledHint')" />
+
       <!-- Row: Concurrency + Throughput -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-6 lg:grid-cols-4">
-        <div class="lg:col-span-1 min-h-[360px]">
+      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="ops-traffic-grid">
+        <div class="ops-concurrency-panel">
           <OpsConcurrencyCard :platform-filter="platform" :group-id-filter="groupId" :refresh-token="dashboardRefreshToken" />
         </div>
-        <div class="lg:col-span-1 h-[360px]">
+        <div class="ops-switch-panel">
           <OpsSwitchRateTrendChart
             :points="switchTrend?.points ?? []"
             :loading="loadingSwitchTrend"
@@ -54,7 +51,7 @@
             :fullscreen="isFullscreen"
           />
         </div>
-        <div class="lg:col-span-2 h-[360px]">
+        <div class="ops-throughput-panel">
           <OpsThroughputTrendChart
             :points="throughputTrend?.points ?? []"
             :by-platform="throughputTrend?.by_platform ?? []"
@@ -70,7 +67,7 @@
       </div>
 
       <!-- Row: Visual Analysis (baseline 3-up grid) -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-6 md:grid-cols-3">
+      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="ops-analysis-grid">
         <OpsLatencyChart :latency-data="latencyHistogram" :loading="loadingLatency" />
         <OpsErrorDistributionChart
           :data="errorDistribution"
@@ -87,7 +84,7 @@
       </div>
 
       <!-- Row: Token Stats -->
-      <div v-if="opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-6">
+      <div v-if="opsEnabled && showOpenAITokenStats && !(loading && !hasLoadedOnce)" class="ops-token-section">
         <OpsOpenAITokenStatsCard
           :platform-filter="platform"
           :group-id-filter="groupId"
@@ -112,9 +109,9 @@
       <template v-if="!isFullscreen">
         <OpsSettingsDialog :show="showSettingsDialog" @close="showSettingsDialog = false" @saved="onSettingsSaved" />
 
-        <BaseDialog :show="showAlertRulesCard" :title="t('admin.ops.alertRules.title')" width="extra-wide" @close="showAlertRulesCard = false">
+        <PDialog v-model:open="showAlertRulesCard" :title="t('admin.ops.alertRules.title')" :close-label="t('common.close')" size="wide">
           <OpsAlertRulesCard />
-        </BaseDialog>
+        </PDialog>
 
         <OpsErrorDetailsModal
           :show="showErrorDetails"
@@ -175,7 +172,8 @@ import { useDebounceFn, useIntervalFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
+import { PButton, PDialog, PEmptyState, PInlineAlert } from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import {
   opsAPI,
   type OpsDashboardOverview,
@@ -212,6 +210,7 @@ import {
   type OpsTimeRangeSnapshot
 } from './utils/opsTimeRangePersistence'
 
+const appearance = usePassionAppearance()
 const route = useRoute()
 const router = useRouter()
 const appStore = useAppStore()
@@ -1026,3 +1025,17 @@ watch(showSettingsDialog, async (show) => {
   }
 })
 </script>
+
+<style scoped>
+.ops-dashboard { display: grid; gap: 24px; min-width: 0; padding-bottom: 32px; container-type: inline-size; }
+.ops-fullscreen { min-height: 100dvh; padding: 24px; background: var(--p-color-canvas); color: var(--p-color-text); }
+.ops-traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.ops-traffic-grid > * { min-width: 0; }
+.ops-throughput-panel { grid-column: 1 / -1; }
+.ops-analysis-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.ops-analysis-grid > * { min-width: 0; }
+@container (min-width: 1320px) { .ops-traffic-grid { grid-template-columns: 1fr 1fr 2fr; } .ops-throughput-panel { grid-column: auto; } }
+@container (max-width: 1050px) { .ops-analysis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ops-analysis-grid > :last-child { grid-column: 1 / -1; } }
+@container (max-width: 650px) { .ops-traffic-grid, .ops-analysis-grid { grid-template-columns: minmax(0, 1fr); } .ops-analysis-grid > :last-child { grid-column: auto; } }
+@media (max-width: 640px) { .ops-fullscreen { padding: 16px; } }
+</style>

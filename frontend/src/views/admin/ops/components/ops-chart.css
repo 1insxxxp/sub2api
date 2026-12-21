@@ -1,0 +1,20 @@
+.ops-chart { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; color: var(--p-color-text); }
+.ops-chart > figcaption { align-items: start; flex-wrap: wrap; gap: 12px; }
+.ops-chart > figcaption h2 { font-size: 14px; }
+.ops-chart-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: auto; }
+.ops-chart-plot { position: relative; min-width: 0; height: 240px; flex-shrink: 0; }
+.ops-chart-plot > .p-empty, .ops-chart-plot > .p-skeleton { height: 100%; }
+.ops-chart-data { min-width: 0; font-size: 12px; }
+.ops-chart-data summary { padding-block: 8px; cursor: pointer; color: var(--p-color-text-secondary); }
+.ops-chart-data summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.ops-chart-data .p-table-scroll { max-height: 280px; }
+.ops-chart-data td { font-variant-numeric: tabular-nums; }
+.ops-chart-data th, .ops-chart-data td { white-space: nowrap; }
+.ops-chart-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--p-color-text-secondary); }
+.ops-chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ops-chart-legend i { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; }
+.ops-chart-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ops-chart-filter .p-button { max-width: 100%; font-size: 12px; }
+.ops-chart-filter .p-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ops-chart-note { margin: 0; color: var(--p-color-text-secondary); font-size: 12px; }
+@media (pointer: coarse) { .ops-chart-data summary { min-height: 44px; } }

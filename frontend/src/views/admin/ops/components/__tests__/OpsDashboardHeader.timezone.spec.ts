@@ -20,12 +20,12 @@ async function openCustomRange(now: Date) {
   const wrapper = mount(OpsDashboardHeader, {
     props: { platform: '', groupId: null, timeRange: '1h', queryMode: 'auto', loading: false, lastUpdated: null },
     global: { stubs: {
-      Select: true, HelpTooltip: true, Icon: true,
-      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }
+      PSelect: true,
+      PDialog: { props: ['open'], template: '<div v-if="open"><slot /></div>' }
     } }
   })
   await flushPromises()
-  const selector = wrapper.findAllComponents({ name: 'Select' }).find(select =>
+  const selector = wrapper.findAllComponents({ name: 'PSelect' }).find(select =>
     select.props('options').some((option: { value: unknown }) => option.value === 'custom')
   )!
   selector.vm.$emit('update:modelValue', 'custom')
@@ -46,7 +46,7 @@ describe('ops custom time range timezone', () => {
   it('submits the previous real hour without applying the timezone offset twice', async () => {
     const now = new Date(2026, 9, 9, 14, 23)
     const wrapper = await openCustomRange(now)
-    await wrapper.findAll('button').find(button => button.text() === 'common.confirm')!.trigger('click')
+    await wrapper.get('form').trigger('submit')
     expect(wrapper.emitted('update:customTimeRange')).toEqual([
       [new Date(now.getTime() - 3600000).toISOString(), now.toISOString()]
     ])

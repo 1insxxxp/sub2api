@@ -16,8 +16,9 @@ import { Line } from 'vue-chartjs'
 import type { OpsErrorTrendPoint } from '@/api/admin/ops'
 import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
+import { PButton, PChartFrame, PEmptyState, PSkeleton, PTable } from '@/components/passion'
+import { useOpsChartTheme } from '../utils/useOpsChartTheme'
+import './ops-chart.css'
 
 ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
 
@@ -34,16 +35,7 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 
-const isDarkMode = computed(() => document.documentElement.classList.contains('dark'))
-const colors = computed(() => ({
-  red: '#ef4444',
-  redAlpha: '#ef444420',
-  purple: '#8b5cf6',
-  purpleAlpha: '#8b5cf620',
-  gray: '#9ca3af',
-  grid: isDarkMode.value ? '#374151' : '#f3f4f6',
-  text: isDarkMode.value ? '#9ca3af' : '#6b7280'
-}))
+const { colors, tooltip, animation } = useOpsChartTheme()
 
 const totalRequestErrors = computed(() => sumNumbers(props.points.map((p) => p.error_count_sla ?? 0)))
 
@@ -71,7 +63,7 @@ const chartData = computed(() => {
         borderColor: colors.value.red,
         backgroundColor: colors.value.redAlpha,
         fill: true,
-        tension: 0.35,
+        tension: 0.15,
         pointRadius: 0,
         pointHitRadius: 10
       },
@@ -81,7 +73,7 @@ const chartData = computed(() => {
         borderColor: colors.value.purple,
         backgroundColor: colors.value.purpleAlpha,
         fill: true,
-        tension: 0.35,
+        tension: 0.15,
         pointRadius: 0,
         pointHitRadius: 10
       },
@@ -92,7 +84,7 @@ const chartData = computed(() => {
         backgroundColor: 'transparent',
         borderDash: [6, 6],
         fill: false,
-        tension: 0.35,
+        tension: 0.15,
         pointRadius: 0,
         pointHitRadius: 10
       }
@@ -110,6 +102,7 @@ const options = computed(() => {
   const c = colors.value
   return {
     responsive: true,
+    animation: animation.value,
     maintainAspectRatio: false,
     interaction: { intersect: false, mode: 'index' as const },
     plugins: {
@@ -119,9 +112,7 @@ const options = computed(() => {
         labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 10 } }
       },
       tooltip: {
-        backgroundColor: isDarkMode.value ? '#1f2937' : '#ffffff',
-        titleColor: isDarkMode.value ? '#f3f4f6' : '#111827',
-        bodyColor: isDarkMode.value ? '#d1d5db' : '#4b5563',
+        ...tooltip.value,
         borderColor: c.grid,
         borderWidth: 1,
         padding: 10,
@@ -153,46 +144,21 @@ const options = computed(() => {
 </script>
 
 <template>
-  <div class="admin-surface flex h-full flex-col p-6">
-    <div class="mb-4 flex shrink-0 items-center justify-between">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        <svg class="h-4 w-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"
-          />
-        </svg>
-        {{ t('admin.ops.errorTrend') }}
-        <HelpTooltip :content="t('admin.ops.tooltips.errorTrend')" />
-      </h3>
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          class="admin-inline-action !min-h-8 !min-w-0 !flex-row !rounded-lg !px-2 !py-1 !text-[11px] !font-semibold disabled:opacity-50"
-          :disabled="!hasRequestErrors"
-          @click="emit('openRequestErrors')"
-        >
-          {{ t('admin.ops.errorDetails.requestErrors') }}
-        </button>
-        <button
-          type="button"
-          class="admin-inline-action !min-h-8 !min-w-0 !flex-row !rounded-lg !px-2 !py-1 !text-[11px] !font-semibold disabled:opacity-50"
-          :disabled="!hasUpstreamErrors"
-          @click="emit('openUpstreamErrors')"
-        >
-          {{ t('admin.ops.errorDetails.upstreamErrors') }}
-        </button>
-      </div>
-    </div>
+  <PChartFrame class="ops-chart" :title="t('admin.ops.errorTrend')" :loading="loading">
+    <template #actions><div class="ops-chart-actions" ><PButton variant="ghost" :disabled="!hasRequestErrors" @click="emit('openRequestErrors')">{{ t('admin.ops.errorDetails.requestErrors') }}</PButton><PButton variant="ghost" :disabled="!hasUpstreamErrors" @click="emit('openUpstreamErrors')">{{ t('admin.ops.errorDetails.upstreamErrors') }}</PButton></div></template>
 
-    <div class="min-h-0 flex-1">
-      <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
-      <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
+    <template #chart>
+
+      <div class="ops-chart-plot">
+        <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" aria-hidden="true" />
+        <PSkeleton v-else-if="state === 'loading'" />
+        <PEmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
       </div>
-    </div>
-  </div>
+    </template>
+    <template #fallback>
+      <details v-if="state === 'ready'" class="ops-chart-data"><summary>{{ t('admin.ops.requestDetails.details') }}</summary>
+        <PTable :caption="t('admin.ops.errorTrend')"><thead><tr><th>{{ t('admin.ops.time') }}</th><th>{{ t('admin.ops.errorsSla') }}</th><th>{{ t('admin.ops.upstreamExcl429529') }}</th><th>{{ t('admin.ops.businessLimited') }}</th></tr></thead><tbody><tr v-for="point in points" :key="point.bucket_start"><td>{{ formatHistoryLabel(point.bucket_start, timeRange) }}</td><td>{{ point.error_count_sla ?? 0 }}</td><td>{{ point.upstream_error_count_excl_429_529 ?? 0 }}</td><td>{{ point.business_limited_count ?? 0 }}</td></tr></tbody></PTable>
+      </details>
+    </template>
+  </PChartFrame>
 </template>
