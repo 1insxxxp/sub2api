@@ -39,7 +39,7 @@ func (s *GatewayService) FinalizeGeminiUsageFallback(ctx context.Context, input 
 	if result.GeminiUsageFinalized {
 		return
 	}
-	if result.MeasuredUsageComplete {
+	if result.MeasuredUsageComplete && !geminiReportedZeroInputNeedsFallback(result) {
 		if evidence != nil && evidence.Input != nil && result.InputTokensSource == UsageTokenSourceUpstream {
 			geminiObserveInputCalibration(evidence.Input.CalibrationKey, evidence.Input.Tokens,
 				result.Usage.InputTokens+result.Usage.CacheReadInputTokens)
@@ -52,15 +52,12 @@ func (s *GatewayService) FinalizeGeminiUsageFallback(ctx context.Context, input 
 	}
 	inputMethod, outputMethod := "provider_usage", "provider_usage"
 	accepted := evidence != nil && evidence.UpstreamAccepted
-	interruptedZeroInput := result.Stream && result.ClientDisconnect && !result.MeasuredUsageComplete &&
-		result.InputTokensSource == UsageTokenSourceUpstream && result.Usage.InputTokens == 0 &&
-		result.Usage.CacheReadInputTokens == 0 && evidence != nil && evidence.Input != nil &&
-		evidence.Input.Known && evidence.Input.HasSemanticInput && evidence.Input.Tokens > 0
-	if interruptedZeroInput {
-		// Some interrupted streams expose an interim promptTokenCount=0 before
-		// the final usage event. It is not a complete measurement for a request
-		// whose captured body contains semantic input.
+	if geminiReportedZeroInputNeedsFallback(result) {
+		// A zero prompt count cannot describe an accepted request that carries
+		// semantic input and generated output, even when the response has a
+		// terminal usage object. Recheck the exact ledger, then fall back locally.
 		result.InputTokensSource = UsageTokenSourceUnreported
+		result.MeasuredUsageComplete = false
 	}
 	if result.InputTokensSource != UsageTokenSourceUpstream {
 		gross, inputMethodValue := 0, "no_upstream_acceptance"
@@ -72,7 +69,7 @@ func (s *GatewayService) FinalizeGeminiUsageFallback(ctx context.Context, input 
 				// credentials must never enter settlement diagnostics.
 				slog.DebugContext(ctx, "billing.gemini_count_fallback_unavailable", "error", err)
 			}
-			if ok {
+			if ok && (count > 0 || evidence.Input == nil || !evidence.Input.HasSemanticInput) {
 				gross, inputMethodValue = count, "provider_count"
 			} else if evidence.Input.Known {
 				gross, inputMethodValue = evidence.Input.Tokens, "semantic_tokenizer"

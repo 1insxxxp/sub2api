@@ -126,7 +126,7 @@ func openAIChatRoundHasUsageEvidence(round *OpenAIChatUsageRound) bool {
 
 func finalizeOpenAIChatRound(round *OpenAIChatUsageRound) {
 	fallback := round.InputFallback
-	if round.InputReported {
+	if round.InputReported && !openAIChatRoundHasSuspiciousZeroInput(round) {
 		round.InputTokensSource = UsageTokenSourceUpstream
 		if fallback != nil && fallback.Known && !fallback.LocalTokensExcludeCachedContent {
 			geminiObserveInputCalibration(fallback.CalibrationKey, fallback.Tokens, round.Usage.InputTokens)
@@ -166,6 +166,21 @@ func finalizeOpenAIChatRound(round *OpenAIChatUsageRound) {
 	}
 }
 
+// A reported zero is suspicious only when the upstream accepted a request whose
+// captured body contains semantic input and there is evidence of generation.
+// This keeps an explicit zero for empty prompts and for unaccepted requests.
+func openAIChatRoundHasSuspiciousZeroInput(round *OpenAIChatUsageRound) bool {
+	if round == nil || !round.InputReported || round.Usage.InputTokens != 0 ||
+		round.Usage.CacheReadInputTokens != 0 || round.Usage.CacheCreationInputTokens != 0 ||
+		round.Usage.CacheCreation30mInputTokens != 0 || round.Usage.CacheCreation12hInputTokens != 0 ||
+		!round.UpstreamAccepted || round.InputFallback == nil || !round.InputFallback.Known ||
+		!round.InputFallback.HasSemanticInput || round.InputFallback.Tokens <= 0 {
+		return false
+	}
+	return round.Usage.OutputTokens > 0 || round.ReceivedOutputTokens > 0 || round.ReceivedReasoningTokens > 0 ||
+		(round.Outcome.HasEffectiveOutput())
+}
+
 func (s *OpenAIGatewayService) recoverOpenAIChatLedger(ctx context.Context, account *Account, rounds []*OpenAIChatUsageRound) error {
 	if s == nil || s.httpUpstream == nil || account == nil || account.Type != AccountTypeAPIKey {
 		return nil
@@ -181,7 +196,7 @@ func (s *OpenAIGatewayService) recoverOpenAIChatLedger(ctx context.Context, acco
 	}
 	pending := make([]*OpenAIChatUsageRound, 0, len(rounds))
 	for _, round := range rounds {
-		if round == nil || (round.InputReported && round.OutputReported) || round.AccountID != account.ID ||
+		if round == nil || (round.InputReported && round.OutputReported && !openAIChatRoundHasSuspiciousZeroInput(round)) || round.AccountID != account.ID ||
 			round.IdentityHash != identity || round.UpstreamRequestID == "" || len(round.UpstreamRequestID) > maxUsageUpstreamRequestIDLen ||
 			strings.ContainsAny(round.UpstreamRequestID, "\r\n\t") || strings.TrimSpace(round.UpstreamModel) == "" {
 			continue
@@ -259,7 +274,8 @@ func applyOpenAIChatLedgerUsage(round *OpenAIChatUsageRound, usage *ClaudeUsage)
 	// The parser returns mutually exclusive input/cache buckets; OpenAIUsage
 	// expects gross input and separates cache exactly once during RecordUsage.
 	gross := usage.InputTokens + usage.CacheReadInputTokens
-	if !round.InputReported && round.Usage.CacheCreationInputTokens == 0 {
+	inputNeedsRecovery := !round.InputReported || openAIChatRoundHasSuspiciousZeroInput(round)
+	if inputNeedsRecovery && round.Usage.CacheCreationInputTokens == 0 && (gross > 0 || !openAIChatRoundHasSuspiciousZeroInput(round)) {
 		round.Usage.InputTokens, round.InputReported = gross, true
 	}
 	if !round.OutputReported {

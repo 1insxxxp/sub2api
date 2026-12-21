@@ -64,6 +64,28 @@ func TestGeminiUsageRecovery_ExactLedgerUsageSurvivesCanceledContextWithoutBilli
 	require.Empty(t, upstream.lastReq.URL.RawQuery, "credential/request ID must never enter the URL")
 }
 
+func TestGeminiUsageRecovery_RechecksExplicitZeroForSemanticInput(t *testing.T) {
+	input, upstream := newGeminiUsageRecoveryFixture()
+	input.Result.MeasuredUsageComplete = true
+	input.Result.InputTokensSource, input.Result.OutputTokensSource = UsageTokenSourceUpstream, UsageTokenSourceUpstream
+	input.Result.Usage = ClaudeUsage{InputTokens: 0, OutputTokens: 7}
+	input.Result.GeminiUsageFallback = &GeminiUsageFallback{
+		Input:            &GeminiInputUsageFallback{Tokens: 90000, Known: true, HasSemanticInput: true},
+		UpstreamAccepted: true,
+	}
+	svc := &GatewayService{httpUpstream: upstream, cfg: &config.Config{}}
+
+	recovered, err := svc.RecoverGeminiUsage(context.Background(), input)
+
+	require.NoError(t, err)
+	require.True(t, recovered)
+	require.Equal(t, 21916, input.Result.Usage.InputTokens)
+	require.Equal(t, 7, input.Result.Usage.OutputTokens)
+	require.Equal(t, UsageTokenSourceUpstream, input.Result.InputTokensSource)
+	require.True(t, input.Result.MeasuredUsageComplete)
+	require.Len(t, upstream.requests, 1)
+}
+
 func TestGeminiUsageRecovery_IneligibleOrChangedIdentityNeverFetches(t *testing.T) {
 	for _, tc := range []struct {
 		name string

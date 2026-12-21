@@ -77,6 +77,31 @@ func TestOpenAIInputProtectionSettlement(t *testing.T) {
 	}
 }
 
+func TestOpenAIInputProtectionRepairsReportedZeroInputAfterGeneration(t *testing.T) {
+	repo := &openAIRecordUsageLogRepoStub{inserted: true}
+	ledger := &openAIRecordUsageBillingRepoStub{}
+	svc := newOpenAIRecordUsageServiceWithBillingRepoForTest(repo, ledger, &openAIRecordUsageUserRepoStub{}, &openAIRecordUsageSubRepoStub{}, nil)
+	group := &Group{ID: 4, RateMultiplier: 1, Platform: PlatformOpenAI}
+	result := &OpenAIForwardResult{
+		RequestID:            "openai-zero-input",
+		Model:                "gpt-5.1",
+		Usage:                OpenAIUsage{InputTokens: 0, OutputTokens: 8},
+		InputTokensSource:    UsageTokenSourceUpstream,
+		InputTokenProtection: &InputTokenProtection{Limit: 23},
+	}
+	input := &OpenAIRecordUsageInput{
+		Result:  result,
+		User:    &User{ID: 1},
+		APIKey:  &APIKey{ID: 2, UserID: 1, GroupID: &group.ID, Group: group, Quota: 100},
+		Account: &Account{ID: 3, Platform: PlatformOpenAI, Type: AccountTypeAPIKey},
+	}
+
+	require.NoError(t, svc.RecordUsage(context.Background(), input))
+	require.NotNil(t, repo.lastLog)
+	require.Equal(t, 23, repo.lastLog.InputTokens)
+	require.Equal(t, UsageTokenSourceEstimated, repo.lastLog.InputTokensSource)
+}
+
 func TestOpenAIInputProtectionProjectsTurnBuckets(t *testing.T) {
 	turns := []OpenAIUsage{
 		{InputTokens: 1000, OutputTokens: 5, ObservedServiceTier: "priority", HasTurnServiceTier: true, BillingServiceTier: "priority", HasBillingServiceTier: true},

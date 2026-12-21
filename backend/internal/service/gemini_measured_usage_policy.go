@@ -27,7 +27,27 @@ func NeedsUsageMeasurementReview(result *ForwardResult) bool {
 		}
 		return false
 	}
-	return result != nil && result.RequireMeasuredUsage && !result.MeasuredUsageComplete && !result.GeminiUsageFinalized
+	return result != nil && result.RequireMeasuredUsage && !result.GeminiUsageFinalized &&
+		(!result.MeasuredUsageComplete || geminiReportedZeroInputNeedsFallback(result))
+}
+
+// A provider-reported zero prompt count is incomplete when the accepted request
+// contains semantic input and the provider also returned generated output. Keep
+// explicit zeroes for empty requests and for requests without generation evidence.
+func geminiReportedZeroInputNeedsFallback(result *ForwardResult) bool {
+	if result == nil || !result.RequireMeasuredUsage || result.InputTokensSource != UsageTokenSourceUpstream ||
+		result.Usage.InputTokens != 0 || result.Usage.CacheReadInputTokens != 0 ||
+		result.Usage.CacheCreationInputTokens != 0 || result.Usage.CacheCreation5mTokens != 0 ||
+		result.Usage.CacheCreation1hTokens != 0 {
+		return false
+	}
+	evidence := result.GeminiUsageFallback
+	if evidence == nil || !evidence.UpstreamAccepted || evidence.Input == nil || !evidence.Input.Known ||
+		!evidence.Input.HasSemanticInput || evidence.Input.Tokens <= 0 {
+		return false
+	}
+	return result.Usage.OutputTokens > 0 || evidence.CandidateTokens > 0 || evidence.MeasuredThoughts > 0 ||
+		evidence.ThoughtTokens > 0 || (result.Outcome != nil && result.Outcome.HasEffectiveOutput())
 }
 
 func applyGeminiMeasuredUsageEvidence(result *ForwardResult, fields uint8) {
