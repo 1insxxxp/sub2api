@@ -54,6 +54,7 @@ export default {
         stacktraceThreshold: '堆栈阈值',
         samplingInitial: '采样初始条数',
         samplingThereafter: '后续采样间隔',
+        samplingInvalid: '采样初始条数和后续采样间隔须填写不小于 1 的整数。',
         retentionDays: '运维日志保留天数',
         requestRetentionDays: '请求日志保留天数',
         requestRetentionDaysHint: '请求使用明细每 6 小时滚动清理一次，保存后在下次清理生效。永久保留会持续占用存储空间。',

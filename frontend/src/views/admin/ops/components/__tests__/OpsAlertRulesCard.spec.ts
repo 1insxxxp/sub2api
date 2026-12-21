@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpsAlertRulesCard from '../OpsAlertRulesCard.vue'
+import { PNumberInput } from '@/components/passion'
 import type { AlertRule } from '@/api/admin/ops'
 
 const api = vi.hoisted(() => ({ listAlertRules: vi.fn(), createAlertRule: vi.fn(), updateAlertRule: vi.fn(), deleteAlertRule: vi.fn() }))
@@ -46,6 +47,39 @@ beforeEach(() => {
 })
 
 describe('operations alert rules', () => {
+  it.each([
+    ['threshold', 0, '1.25', 1.25],
+    ['sustained_minutes', 1, '3', 3],
+    ['cooldown_minutes', 2, '0', 0],
+  ] as const)('does not submit a stale %s while the numeric buffer is invalid', async (key, index, text, value) => {
+    const { wrapper, vm } = mountCard()
+    await flushPromises()
+    vm.openEdit(rule())
+    await flushPromises()
+    const input = wrapper.findAllComponents(PNumberInput)[index]!.get('input')
+    await input.setValue('-')
+    expect(input.element.value).toBe('-')
+    await vm.save()
+    expect(api.updateAlertRule).not.toHaveBeenCalled()
+    await input.setValue(text)
+    await vm.save()
+    expect(api.updateAlertRule).toHaveBeenCalledWith(1, expect.objectContaining({ [key]: value }))
+  })
+
+  it('clears invalid buffered text when the same rule is reopened', async () => {
+    const { wrapper, vm } = mountCard()
+    await flushPromises()
+    vm.openEdit(rule())
+    await flushPromises()
+    await wrapper.getComponent(PNumberInput).get('input').setValue('-')
+    vm.closeEditor()
+    vm.openEdit(rule())
+    await flushPromises()
+    expect(wrapper.getComponent(PNumberInput).get('input').element.value).toBe('1')
+    await vm.save()
+    expect(api.updateAlertRule).toHaveBeenCalledWith(1, expect.objectContaining({ threshold: 1 }))
+  })
+
   it('keeps usable rows on refresh failure and ignores stale list responses', async () => {
     const { vm } = mountCard()
     await flushPromises()

@@ -54,6 +54,7 @@ export default {
         stacktraceThreshold: 'Stacktrace threshold',
         samplingInitial: 'Sampling initial',
         samplingThereafter: 'Sampling thereafter',
+        samplingInvalid: 'Initial sample count and sampling interval must be whole numbers of at least 1.',
         retentionDays: 'Operations log retention days',
         requestRetentionDays: 'Request log retention days',
         requestRetentionDaysHint: 'Request usage records are pruned every 6 hours. Changes apply on the next cleanup. Keeping records forever uses increasing storage.',

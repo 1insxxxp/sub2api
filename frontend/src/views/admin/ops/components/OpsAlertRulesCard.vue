@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
-import { PBadge, PButton, PCombobox, PDialog, PEmptyState, PFormField, PIconButton, PInlineAlert, PInput, PRecordCard, PSelect, PSkeleton, PSwitch, PTable, type Option, type Tone } from '@/components/passion'
+import { PBadge, PButton, PCombobox, PDialog, PEmptyState, PFormField, PIconButton, PInlineAlert, PInput, PNumberInput, PRecordCard, PSelect, PSkeleton, PSwitch, PTable, type Option, type Tone } from '@/components/passion'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { adminAPI } from '@/api'
 import { opsAPI } from '@/api/admin/ops'
@@ -61,6 +61,8 @@ const showEditor = ref(false)
 const saving = ref(false)
 const editingId = ref<number | null>(null)
 const draft = ref<AlertRule | null>(null)
+const numberValidity = ref<Record<string, boolean>>({})
+const editorVersion = ref(0)
 
 type MetricGroup = 'system' | 'group' | 'account'
 
@@ -325,6 +327,8 @@ function openCreate() {
   groupSearch.value = ''
   editingId.value = null
   draft.value = newRuleDraft()
+  numberValidity.value = {}
+  editorVersion.value++
   showEditor.value = true
 }
 
@@ -334,6 +338,8 @@ function openEdit(rule: AlertRule) {
   groupSearch.value = ''
   editingId.value = rule.id ?? null
   draft.value = JSON.parse(JSON.stringify(rule))
+  numberValidity.value = {}
+  editorVersion.value++
   showEditor.value = true
 }
 
@@ -347,15 +353,15 @@ const editorValidation = computed(() => {
     errors.push(t('admin.ops.alertRules.validation.groupIdRequired'))
   }
   if (!r.operator) errors.push(t('admin.ops.alertRules.validation.operatorRequired'))
-  if (!(typeof r.threshold === 'number' && Number.isFinite(r.threshold)))
+  if (numberValidity.value.threshold === false || !(typeof r.threshold === 'number' && Number.isFinite(r.threshold)))
     errors.push(t('admin.ops.alertRules.validation.thresholdRequired'))
   if (!(typeof r.window_minutes === 'number' && Number.isFinite(r.window_minutes) && [1, 5, 60].includes(r.window_minutes))) {
     errors.push(t('admin.ops.alertRules.validation.windowRange'))
   }
-  if (!(typeof r.sustained_minutes === 'number' && Number.isInteger(r.sustained_minutes) && r.sustained_minutes >= 1 && r.sustained_minutes <= 1440)) {
+  if (numberValidity.value.sustained === false || !(typeof r.sustained_minutes === 'number' && Number.isInteger(r.sustained_minutes) && r.sustained_minutes >= 1 && r.sustained_minutes <= 1440)) {
     errors.push(t('admin.ops.alertRules.validation.sustainedRange'))
   }
-  if (!(typeof r.cooldown_minutes === 'number' && Number.isInteger(r.cooldown_minutes) && r.cooldown_minutes >= 0 && r.cooldown_minutes <= 1440)) {
+  if (numberValidity.value.cooldown === false || !(typeof r.cooldown_minutes === 'number' && Number.isInteger(r.cooldown_minutes) && r.cooldown_minutes >= 0 && r.cooldown_minutes <= 1440)) {
     errors.push(t('admin.ops.alertRules.validation.cooldownRange'))
   }
   return { valid: errors.length === 0, errors }
@@ -431,9 +437,6 @@ function closeEditor() {
   if (!saving.value) showEditor.value = false
 }
 
-function numericValue(value: string | number): number {
-  return typeof value === 'string' && value.trim() === '' ? NaN : Number(value)
-}
 function severityTone(value: string): Tone {
   if (value === 'P0') return 'danger'
   if (value === 'P1') return 'warning'
@@ -470,7 +473,7 @@ function severityTone(value: string): Tone {
       </PTable>
     </div>
     <PDialog :open="showEditor" :title="editingId ? t('admin.ops.alertRules.editTitle') : t('admin.ops.alertRules.createTitle')" :close-label="t('common.close')" width="wide" :dismissible="!saving" @update:open="!$event && closeEditor()">
-      <form v-if="draft" id="ops-alert-rule-form" class="ops-rule-form" novalidate @submit.prevent="save">
+      <form v-if="draft" id="ops-alert-rule-form" :key="editorVersion" class="ops-rule-form" novalidate @submit.prevent="save">
         <PInlineAlert v-if="saveError" tone="danger" :title="saveError" />
         <PInlineAlert v-if="!editorValidation.valid" tone="warning" :title="t('admin.ops.alertRules.validation.title')"><ul><li v-for="error in editorValidation.errors" :key="error">{{ error }}</li></ul></PInlineAlert>
         <div class="ops-rule-fields">
@@ -482,11 +485,11 @@ function severityTone(value: string): Tone {
           <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.groupId')" :required="isGroupMetricSelected" :help="isGroupMetricSelected ? t('admin.ops.alertRules.hints.groupRequired') : t('admin.ops.alertRules.hints.groupOptional')" class="ops-rule-wide">
             <PCombobox :id="field.controlId" v-model="draftGroupId" v-model:query="groupSearch" :label="t('admin.ops.alertRules.form.groupId')" :options="groupOptions" :loading="groupLoading" :query-error="groupError" :retry-label="t('common.retry')" :loading-label="t('common.loading')" :empty-label="t('common.noData')" :placeholder="t('admin.ops.alertRules.form.groupPlaceholder')" :disabled="saving" :aria-describedby="field.describedBy" :aria-invalid="isGroupMetricSelected && !draftGroupId" @retry="loadGroups" />
           </PFormField>
-          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.threshold')"><PInput :id="field.controlId" :model-value="Number.isFinite(draft.threshold) ? String(draft.threshold) : ''" type="number" step="any" :disabled="saving" @update:model-value="draft.threshold = numericValue($event)" /></PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.threshold')"><PNumberInput :id="field.controlId" :model-value="Number.isFinite(draft.threshold) ? draft.threshold : null" :disabled="saving" required @update:model-value="draft.threshold = $event ?? Number.NaN" @validity-change="numberValidity.threshold = $event.valid" /></PFormField>
           <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.severity')"><PSelect :id="field.controlId" v-model="draft.severity" :label="t('admin.ops.alertRules.form.severity')" :options="severityOptions" :disabled="saving" /></PFormField>
           <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.window')"><PSelect :id="field.controlId" v-model="draft.window_minutes" :label="t('admin.ops.alertRules.form.window')" :options="windowOptions" :disabled="saving" /></PFormField>
-          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.sustained')"><PInput :id="field.controlId" :model-value="Number.isFinite(draft.sustained_minutes) ? String(draft.sustained_minutes) : ''" type="number" min="1" max="1440" step="1" :disabled="saving" @update:model-value="draft.sustained_minutes = numericValue($event)" /></PFormField>
-          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.cooldown')"><PInput :id="field.controlId" :model-value="Number.isFinite(draft.cooldown_minutes) ? String(draft.cooldown_minutes) : ''" type="number" min="0" max="1440" step="1" :disabled="saving" @update:model-value="draft.cooldown_minutes = numericValue($event)" /></PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.sustained')"><PNumberInput :id="field.controlId" :model-value="Number.isFinite(draft.sustained_minutes) ? draft.sustained_minutes : null" :min="1" :max="1440" :precision="0" :disabled="saving" required @update:model-value="draft.sustained_minutes = $event ?? Number.NaN" @validity-change="numberValidity.sustained = $event.valid" /></PFormField>
+          <PFormField v-slot="field" :label="t('admin.ops.alertRules.form.cooldown')"><PNumberInput :id="field.controlId" :model-value="Number.isFinite(draft.cooldown_minutes) ? draft.cooldown_minutes : null" :min="0" :max="1440" :precision="0" :disabled="saving" required @update:model-value="draft.cooldown_minutes = $event ?? Number.NaN" @validity-change="numberValidity.cooldown = $event.valid" /></PFormField>
         </div>
         <div class="ops-rule-toggles"><PSwitch v-model="draft.enabled" :label="t('admin.ops.alertRules.form.enabled')" :disabled="saving" /><PSwitch v-model="draft.notify_email" :label="t('admin.ops.alertRules.form.notifyEmail')" :disabled="saving" /></div>
       </form>

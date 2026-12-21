@@ -466,7 +466,13 @@ def check_rules(page, panel, width, mode, shots, failures, writes):
     page.get_by_role('option', name='分组可用账号数', exact=True).click()
     editor.get_by_role('combobox', name='分组（group_id）', exact=True).fill('Gemini')
     page.get_by_role('option', name='Gemini primary', exact=True).click()
-    editor.get_by_label('阈值', exact=True).fill('1.25')
+    threshold = editor.get_by_label('阈值', exact=True)
+    threshold.fill('-')
+    count = len(writes)
+    editor.get_by_role('button', name='保存', exact=True).click()
+    expect(threshold).to_have_value('-')
+    assert len(writes) == count
+    threshold.fill('1.25')
     editor.get_by_label('连续样本数（每分钟）', exact=True).fill('1.5')
     count = len(writes)
     editor.get_by_role('button', name='保存', exact=True).click()
@@ -629,6 +635,15 @@ def check_logs(page, panel, width, mode, shots, requests, failures, writes):
     runtime = logs.locator('.ops-log-runtime')
     runtime.locator('summary').press('Enter')
     expect(runtime.get_by_role('switch', name='将访问日志写入数据库')).to_have_attribute('aria-checked', 'false')
+    sample = runtime.get_by_label('采样初始条数', exact=True)
+    count = len(writes)
+    sample.fill('-')
+    expect(sample).to_have_value('-')
+    expect(runtime.get_by_role('button', name='保存并应用', exact=True)).to_be_disabled()
+    sample.fill('1.5')
+    expect(runtime.get_by_role('button', name='保存并应用', exact=True)).to_be_disabled()
+    assert len(writes) == count
+    sample.fill('100')
     runtime.get_by_role('combobox', name='运维日志保留天数', exact=True).click()
     page.get_by_role('option', name='7 天', exact=True).click()
     runtime.get_by_role('combobox', name='请求日志保留天数', exact=True).click()
@@ -649,7 +664,11 @@ def check_logs(page, panel, width, mode, shots, requests, failures, writes):
     expect(runtime.get_by_role('combobox', name='请求日志保留天数', exact=True)).to_contain_text('90 天')
     runtime.get_by_role('combobox', name='运维日志保留天数', exact=True).click()
     page.get_by_role('option', name='自定义天数', exact=True).click()
-    runtime.get_by_label('运维日志保留天数 · 自定义天数', exact=True).fill('42')
+    retention = runtime.get_by_label('运维日志保留天数 · 自定义天数', exact=True)
+    retention.fill('-')
+    expect(retention).to_have_value('-')
+    expect(runtime.get_by_role('button', name='保存并应用', exact=True)).to_be_disabled()
+    retention.fill('42')
     with page.expect_response(lambda response: urlsplit(response.url).path == '/api/v1/admin/ops/runtime/logging'
                               and response.request.method != 'GET'):
         runtime.get_by_role('button', name='保存并应用', exact=True).click()
@@ -800,6 +819,13 @@ def check(browser, port, width, mode, shots, section='all'):
     page.goto(f'http://127.0.0.1:{port}/admin/ops')
     panel = page.locator('.ops-dashboard')
     expect(panel.locator('.ops-health-score')).to_contain_text('96')
+    if section == 'numeric':
+        check_logs(page, panel, width, mode, shots, requests, failures, writes)
+        check_rules(page, panel, width, mode, shots, failures, writes)
+        assert not errors, errors
+        context.close()
+        print('ops', section, width, mode, 'passed', flush=True)
+        return
     if section == 'settings':
         check_settings(page, panel, width, mode, shots, failures, writes)
         assert not errors, errors
@@ -909,7 +935,7 @@ if __name__ == '__main__':
     parser.add_argument('--screenshots', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
     parser.add_argument('--themes', nargs='+', default=['light', 'dark'])
-    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail', 'ip', 'settings'], default='all')
+    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail', 'ip', 'settings', 'numeric'], default='all')
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)

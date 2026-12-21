@@ -2336,12 +2336,12 @@
         {
           "path": "frontend/src/views/admin/ops/components/OpsSystemLogTable.vue",
           "styleGuard": true,
-          "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PPagination", "PSelect", "PSkeleton", "PSwitch", "PTable"]
+          "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PNumberInput", "PPagination", "PSelect", "PSkeleton", "PSwitch", "PTable"]
         },
         {
           "path": "frontend/src/views/admin/ops/components/LogRetentionSelect.vue",
           "styleGuard": true,
-          "publicComponents": ["PFormField", "PInput", "PSelect"]
+          "publicComponents": ["PFormField", "PNumberInput", "PSelect"]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsOpenAITokenStatsCard.vue",
@@ -2356,7 +2356,7 @@
         {
           "path": "frontend/src/views/admin/ops/components/OpsAlertRulesCard.vue",
           "styleGuard": true,
-          "publicComponents": ["PBadge", "PButton", "PCombobox", "PDialog", "PEmptyState", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PRecordCard", "PSelect", "PSkeleton", "PSwitch", "PTable"]
+          "publicComponents": ["PBadge", "PButton", "PCombobox", "PDialog", "PEmptyState", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PNumberInput", "PRecordCard", "PSelect", "PSkeleton", "PSwitch", "PTable"]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsSettingsDialog.vue",

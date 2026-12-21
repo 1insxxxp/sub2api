@@ -3,7 +3,7 @@ import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import OpsSystemLogTable from '../OpsSystemLogTable.vue'
 import LogRetentionSelect from '../LogRetentionSelect.vue'
-import { PDialog, PPagination, PSelect } from '@/components/passion'
+import { PDialog, PNumberInput, PPagination, PSelect } from '@/components/passion'
 import enLocale from '@/i18n/locales/en'
 import zhLocale from '@/i18n/locales/zh'
 
@@ -160,6 +160,54 @@ describe('rolling log retention settings', () => {
     mockGetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
     mockUpdateRuntimeLogConfig.mockImplementation(async config => config)
     mockResetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
+  })
+
+  it.each(['sampling_initial', 'sampling_thereafter'])('preserves invalid %s text and blocks stale settings', async key => {
+    const wrapper = mountTable()
+    await flushPromises()
+    const id = key === 'sampling_initial' ? 'ops-sampling-initial' : 'ops-sampling-thereafter'
+    const input = wrapper.get(`#${id}`)
+    for (const value of ['-', '1.5', '0']) {
+      await input.setValue(value)
+      expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+      await wrapper.get('.ops-log-runtime-form').trigger('submit')
+      expect(mockUpdateRuntimeLogConfig).not.toHaveBeenCalled()
+    }
+    expect(wrapper.findAllComponents(PNumberInput)).toHaveLength(2)
+    await input.setValue('12')
+    await wrapper.get('.ops-log-runtime-form').trigger('submit')
+    await flushPromises()
+    expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledWith(expect.objectContaining({ [key]: 12 }))
+  })
+
+  it('blocks invalid custom retention buffers and restores validity with a preset', async () => {
+    const wrapper = mountTable()
+    await flushPromises()
+    const retention = wrapper.findAllComponents(LogRetentionSelect)[0]!
+    retention.getComponent(PSelect).vm.$emit('update:modelValue', 'custom')
+    await flushPromises()
+    await retention.get('input').setValue('-')
+    expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+    await wrapper.get('.ops-log-runtime-form').trigger('submit')
+    expect(mockUpdateRuntimeLogConfig).not.toHaveBeenCalled()
+    retention.getComponent(PSelect).vm.$emit('update:modelValue', 7)
+    await flushPromises()
+    expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+    await wrapper.get('.ops-log-runtime-form').trigger('submit')
+    await flushPromises()
+    expect(mockUpdateRuntimeLogConfig).toHaveBeenCalledWith(expect.objectContaining({ retention_days: 7 }))
+  })
+
+  it('clears an invalid sampling buffer when defaults restore the same value', async () => {
+    const wrapper = mountTable()
+    await flushPromises()
+    await wrapper.get('#ops-sampling-initial').setValue('-')
+    expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
+    await button(wrapper, 'admin.ops.systemLogs.resetDefaults').trigger('click')
+    await button(wrapper, 'common.confirm').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('#ops-sampling-initial').element).toHaveProperty('value', '100')
+    expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
   })
 
   it('loads and saves separate operations and request retention windows', async () => {

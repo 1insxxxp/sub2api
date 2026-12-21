@@ -25,11 +25,15 @@ async function openRule() {
   await wrapper.get('form input').setValue('Error rate')
   return wrapper
 }
+function numericField(wrapper: Awaited<ReturnType<typeof openRule>>, key: string) {
+  const label = wrapper.findAll('label').find(item => item.text() === `admin.ops.alertRules.form.${key}`)!
+  return wrapper.get(`input[id="${label.attributes('for')}"]`)
+}
 describe('alert rule integer durations', () => {
   beforeEach(() => { vi.clearAllMocks() })
   it.each(['1.5', '0.5'])('rejects fractional duration %s before submitting', async value => {
     const wrapper = await openRule()
-    const input = wrapper.find(value === '1.5' ? 'input[min="1"][max="1440"]' : 'input[min="0"][max="1440"]')
+    const input = numericField(wrapper, value === '1.5' ? 'sustained' : 'cooldown')
     await input.setValue(value)
     expect(wrapper.text()).toContain(value === '1.5' ? 'admin.ops.alertRules.validation.sustainedRange' : 'admin.ops.alertRules.validation.cooldownRange')
     await wrapper.get('form').trigger('submit')
@@ -37,9 +41,9 @@ describe('alert rule integer durations', () => {
   })
   it('allows whole-minute boundaries and a fractional metric threshold', async () => {
     const wrapper = await openRule()
-    await wrapper.get('input[min="1"][max="1440"]').setValue('1440')
-    await wrapper.get('input[min="0"][max="1440"]').setValue('0')
-    await wrapper.get('input[type="number"]:not([min])').setValue('1.25')
+    await numericField(wrapper, 'sustained').setValue('1440')
+    await numericField(wrapper, 'cooldown').setValue('0')
+    await numericField(wrapper, 'threshold').setValue('1.25')
     const save = wrapper.findAll('button').find(b => b.text() === 'common.save')!
     expect(save.attributes('disabled')).toBeUndefined()
     await wrapper.get('form').trigger('submit')
@@ -48,7 +52,7 @@ describe('alert rule integer durations', () => {
   })
   it('does not turn a cleared threshold into zero', async () => {
     const wrapper = await openRule()
-    await wrapper.get('input[type="number"]:not([min])').setValue('')
+    await numericField(wrapper, 'threshold').setValue('')
     await wrapper.get('form').trigger('submit')
     expect(wrapper.text()).toContain('admin.ops.alertRules.validation.thresholdRequired')
     expect(createAlertRule).not.toHaveBeenCalled()

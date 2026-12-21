@@ -4,7 +4,7 @@ import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import LogRetentionSelect from './LogRetentionSelect.vue'
 import { opsAPI, type OpsRuntimeLogConfig, type OpsSystemLog, type OpsSystemLogSinkHealth } from '@/api/admin/ops'
-import { PBadge, PButton, PDialog, PEmptyState, PFormField, PIconButton, PInlineAlert, PInput, PPagination, PSelect, PSkeleton, PSwitch, PTable } from '@/components/passion'
+import { PBadge, PButton, PDialog, PEmptyState, PFormField, PIconButton, PInlineAlert, PInput, PNumberInput, PPagination, PSelect, PSkeleton, PSwitch, PTable } from '@/components/passion'
 import type { Tone } from '@/components/passion'
 import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -54,6 +54,8 @@ const health = ref<OpsSystemLogSinkHealth>({
 const runtimeLoading = ref(false)
 const runtimeConfigLoaded = ref(false)
 const runtimeSaving = ref(false)
+const runtimeEditorVersion = ref(0)
+const runtimeNumberValidity = ref<Record<string, boolean>>({})
 const runtimeConfig = reactive<OpsRuntimeLogConfig>({
   level: 'info',
   persist_access_logs: false,
@@ -64,6 +66,18 @@ const runtimeConfig = reactive<OpsRuntimeLogConfig>({
   stacktrace_level: 'error',
   retention_days: 30,
   request_retention_days: 90
+})
+const runtimeValidation = computed(() => {
+  if ((['sampling_initial', 'sampling_thereafter'] as const).some(key => runtimeNumberValidity.value[key] === false ||
+      !Number.isInteger(runtimeConfig[key]) || runtimeConfig[key] < 1)) {
+    return t('admin.ops.systemLogs.samplingInvalid')
+  }
+  if (runtimeNumberValidity.value.retention_days === false || runtimeNumberValidity.value.request_retention_days === false ||
+      !Number.isInteger(runtimeConfig.retention_days) || runtimeConfig.retention_days < 1 || runtimeConfig.retention_days > 3650 ||
+      !Number.isInteger(runtimeConfig.request_retention_days) || runtimeConfig.request_retention_days < 0 || runtimeConfig.request_retention_days > 3650) {
+    return t('admin.ops.systemLogs.retentionDaysInvalid')
+  }
+  return ''
 })
 
 const filters = reactive({
@@ -292,6 +306,8 @@ const loadRuntimeConfig = async () => {
     runtimeConfig.stacktrace_level = cfg.stacktrace_level
     runtimeConfig.retention_days = cfg.retention_days
     runtimeConfig.request_retention_days = cfg.request_retention_days ?? 90
+    runtimeNumberValidity.value = {}
+    runtimeEditorVersion.value++
     runtimeConfigLoaded.value = true
   } catch {
     if (sequence === runtimeSequence) runtimeError.value = true
@@ -303,10 +319,9 @@ const loadRuntimeConfig = async () => {
 const saveRuntimeConfig = async () => {
   if (!runtimeConfigLoaded.value || runtimeLoading.value || runtimeSaving.value) return
   runtimeSaveError.value = ''
-  if (!Number.isInteger(runtimeConfig.retention_days) || runtimeConfig.retention_days < 1 || runtimeConfig.retention_days > 3650 ||
-      !Number.isInteger(runtimeConfig.request_retention_days) || runtimeConfig.request_retention_days < 0 || runtimeConfig.request_retention_days > 3650) {
-    appStore.showError(t('admin.ops.systemLogs.retentionDaysInvalid'))
-    runtimeSaveError.value = t('admin.ops.systemLogs.retentionDaysInvalid')
+  if (runtimeValidation.value) {
+    appStore.showError(runtimeValidation.value)
+    runtimeSaveError.value = runtimeValidation.value
     return
   }
   runtimeSaving.value = true
@@ -346,6 +361,8 @@ const resetRuntimeConfig = async () => {
     runtimeConfig.retention_days = saved.retention_days
     runtimeConfig.request_retention_days = saved.request_retention_days ?? 90
     runtimeConfigLoaded.value = true
+    runtimeNumberValidity.value = {}
+    runtimeEditorVersion.value++
     runtimeError.value = false
     runtimeSaveError.value = ''
     appStore.showSuccess(t('admin.ops.systemLogs.runtimeConfigReset'))
@@ -533,13 +550,13 @@ onMounted(async () => {
       <summary>{{ t('admin.ops.systemLogs.runtimeConfig') }}</summary>
       <PInlineAlert v-if="runtimeError" tone="danger" :title="t('admin.ops.systemLogs.runtimeConfigLoadFailed')"><template #actions><PButton variant="ghost" @click="loadRuntimeConfig">{{ t('common.retry') }}</PButton></template></PInlineAlert>
       <form class="ops-log-runtime-form" @submit.prevent="saveRuntimeConfig">
-        <fieldset :disabled="runtimeLoading || runtimeSaving || !runtimeConfigLoaded" class="ops-log-fields">
+        <fieldset :key="runtimeEditorVersion" :disabled="runtimeLoading || runtimeSaving || !runtimeConfigLoaded" class="ops-log-fields">
           <PFormField v-slot="field" :label="t('admin.ops.systemLogs.level')"><PSelect :id="field.controlId" v-model="runtimeConfig.level" :options="runtimeLevelOptions" :label="t('admin.ops.systemLogs.level')" :disabled="runtimeLoading || runtimeSaving || !runtimeConfigLoaded" /></PFormField>
           <PFormField v-slot="field" :label="t('admin.ops.systemLogs.stacktraceThreshold')"><PSelect :id="field.controlId" v-model="runtimeConfig.stacktrace_level" :options="stacktraceLevelOptions" :label="t('admin.ops.systemLogs.stacktraceThreshold')" :disabled="runtimeLoading || runtimeSaving || !runtimeConfigLoaded" /></PFormField>
-          <PFormField v-slot="field" id="ops-sampling-initial" :label="t('admin.ops.systemLogs.samplingInitial')"><PInput :id="field.controlId" :model-value="String(runtimeConfig.sampling_initial)" type="number" min="1" step="1" @update:model-value="runtimeConfig.sampling_initial = $event === '' ? NaN : Number($event)" /></PFormField>
-          <PFormField v-slot="field" id="ops-sampling-thereafter" :label="t('admin.ops.systemLogs.samplingThereafter')"><PInput :id="field.controlId" :model-value="String(runtimeConfig.sampling_thereafter)" type="number" min="1" step="1" @update:model-value="runtimeConfig.sampling_thereafter = $event === '' ? NaN : Number($event)" /></PFormField>
-          <LogRetentionSelect v-model="runtimeConfig.retention_days" :label="t('admin.ops.systemLogs.retentionDays')" />
-          <LogRetentionSelect v-model="runtimeConfig.request_retention_days" :label="t('admin.ops.systemLogs.requestRetentionDays')" allow-forever />
+          <PFormField v-slot="field" id="ops-sampling-initial" :label="t('admin.ops.systemLogs.samplingInitial')"><PNumberInput :id="field.controlId" :model-value="Number.isFinite(runtimeConfig.sampling_initial) ? runtimeConfig.sampling_initial : null" :min="1" :precision="0" required @update:model-value="runtimeConfig.sampling_initial = $event ?? Number.NaN" @validity-change="runtimeNumberValidity.sampling_initial = $event.valid" /></PFormField>
+          <PFormField v-slot="field" id="ops-sampling-thereafter" :label="t('admin.ops.systemLogs.samplingThereafter')"><PNumberInput :id="field.controlId" :model-value="Number.isFinite(runtimeConfig.sampling_thereafter) ? runtimeConfig.sampling_thereafter : null" :min="1" :precision="0" required @update:model-value="runtimeConfig.sampling_thereafter = $event ?? Number.NaN" @validity-change="runtimeNumberValidity.sampling_thereafter = $event.valid" /></PFormField>
+          <LogRetentionSelect v-model="runtimeConfig.retention_days" :label="t('admin.ops.systemLogs.retentionDays')" @validity-change="runtimeNumberValidity.retention_days = $event.valid" />
+          <LogRetentionSelect v-model="runtimeConfig.request_retention_days" :label="t('admin.ops.systemLogs.requestRetentionDays')" allow-forever @validity-change="runtimeNumberValidity.request_retention_days = $event.valid" />
         </fieldset>
         <div class="ops-log-switches">
           <PSwitch v-model="runtimeConfig.caller" :label="t('admin.ops.systemLogs.caller')" :disabled="runtimeLoading || runtimeSaving || !runtimeConfigLoaded" />
@@ -548,9 +565,9 @@ onMounted(async () => {
         </div>
         <p class="ops-log-hint">{{ t('admin.ops.systemLogs.persistAccessLogsHint') }}</p>
         <p class="ops-log-hint">{{ t('admin.ops.systemLogs.requestRetentionDaysHint') }}</p>
-        <PInlineAlert v-if="runtimeSaveError" tone="danger">{{ runtimeSaveError }}</PInlineAlert>
+        <PInlineAlert v-if="runtimeSaveError || (runtimeConfigLoaded && runtimeValidation)" :tone="runtimeSaveError ? 'danger' : 'warning'">{{ runtimeSaveError || runtimeValidation }}</PInlineAlert>
         <div class="ops-log-actions">
-          <PButton type="submit" variant="primary" :loading="runtimeSaving" :disabled="runtimeLoading || !runtimeConfigLoaded">{{ t('admin.ops.systemLogs.saveAndApply') }}</PButton>
+          <PButton type="submit" variant="primary" :loading="runtimeSaving" :disabled="runtimeLoading || !runtimeConfigLoaded || !!runtimeValidation">{{ t('admin.ops.systemLogs.saveAndApply') }}</PButton>
           <PButton variant="secondary" :disabled="runtimeSaving || runtimeLoading" @click="openConfirmation('reset')">{{ t('admin.ops.systemLogs.resetDefaults') }}</PButton>
         </div>
       </form>
