@@ -1,50 +1,17 @@
 <template>
   <AppLayout>
-    <div class="settings-admin-page w-full min-w-0 space-y-6">
-      <!-- Loading State -->
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <div
-          class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"
-        ></div>
+    <div ref="settingsRoot" class="settings-admin-page w-full min-w-0">
+      <div v-if="loading" role="status" :aria-label="t('common.loading')">
+        <PSkeleton :lines="5" height="40px" />
       </div>
-
-      <!-- Settings Form -->
-      <form v-else @submit.prevent="saveSettings" class="space-y-6" novalidate>
-        <!-- Tab Navigation -->
-        <div class="settings-tabs-shell settings-tabs-brand-shell admin-toolbar-surface">
-          <div class="settings-tabs-brand-glow" aria-hidden="true"></div>
-          <nav
-            class="settings-tabs-scroll"
-            role="tablist"
-            :aria-label="t('admin.settings.title')"
-          >
-            <div class="settings-tabs">
-              <button
-                v-for="tab in settingsTabs"
-                :key="tab.key"
-                :id="`settings-tab-${tab.key}`"
-                type="button"
-                role="tab"
-                :aria-selected="activeTab === tab.key"
-                :tabindex="activeTab === tab.key ? 0 : -1"
-                :class="[
-                  'settings-tab',
-                  activeTab === tab.key && 'settings-tab-active',
-                ]"
-                @click="selectSettingsTab(tab.key)"
-                @keydown="handleSettingsTabKeydown($event, tab.key)"
-              >
-                <span class="settings-tab-icon">
-                  <Icon :name="tab.icon" size="sm" />
-                </span>
-                <span class="settings-tab-label">{{
-                  t(`admin.settings.tabs.${tab.key}`)
-                }}</span>
-              </button>
-            </div>
-          </nav>
-        </div>
-
+      <PErrorState v-else-if="loadFailed" :title="t('admin.settings.title')"
+        :message="t('admin.settings.failedToLoad')" retryable :retry-label="t('common.retry')" @retry="loadSettings" />
+      <PTabs v-else v-model="activeTab" class="settings-tabs" :items="settingsTabs"
+        :label="t('admin.settings.title')" activation="automatic">
+        <template #panels="{ panelAttrs }">
+          <!-- Keep a single mounted form so switching tabs preserves all unsaved edits. -->
+          <section v-bind="panelAttrs(activeTab)" class="settings-panel">
+            <form v-show="activeTab !== 'management'" @submit.prevent="saveSettings" class="settings-form" novalidate>
         <!-- Tab: Security — Admin API Key -->
         <div v-show="activeTab === 'security'" class="space-y-6">
           <AdminAccessKeysSettings />
@@ -6459,87 +6426,26 @@
         <!-- Tab: General -->
         <div v-show="activeTab === 'general'" class="space-y-6">
           <!-- Site Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.site.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.site.description") }}
-              </p>
-            </div>
-            <div class="space-y-6 p-6">
+          <PSettingsSection :title="t('admin.settings.site.title')" :description="t('admin.settings.site.description')" class="site-settings">
+            <div class="space-y-6">
               <!-- Backend Mode -->
-              <div
-                class="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20"
-              >
-                <div>
-                  <h3 class="text-sm font-medium text-gray-900 dark:text-white">
-                    {{ t("admin.settings.site.backendMode") }}
-                  </h3>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    {{ t("admin.settings.site.backendModeDescription") }}
-                  </p>
-	                </div>
-	                <Toggle v-model="form.backend_mode_enabled" />
-	              </div>
-
-	              <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-                <div>
-                  <label
-                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >
-                    {{ t("admin.settings.site.siteName") }}
-                  </label>
-                  <input
-                    v-model="form.site_name"
-                    type="text"
-                    class="input"
-                    :placeholder="t('admin.settings.site.siteNamePlaceholder')"
-                  />
-                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                    {{ t("admin.settings.site.siteNameHint") }}
-                  </p>
-                </div>
-                <div>
-                  <label
-                    class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >
-                    {{ t("admin.settings.site.siteSubtitle") }}
-                  </label>
-                  <input
-                    v-model="form.site_subtitle"
-                    type="text"
-                    class="input"
-                    :placeholder="
-                      t('admin.settings.site.siteSubtitlePlaceholder')
-                    "
-                  />
-                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                    {{ t("admin.settings.site.siteSubtitleHint") }}
-                  </p>
-                </div>
+              <div>
+                <PSwitch v-model="form.backend_mode_enabled" :label="t('admin.settings.site.backendMode')" aria-describedby="backend-mode-help" />
+                <p id="backend-mode-help" class="p-help">{{ t('admin.settings.site.backendModeDescription') }}</p>
+              </div>
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <PFormField id="settings-site-name" v-slot="field" :label="t('admin.settings.site.siteName')" :help="t('admin.settings.site.siteNameHint')">
+                  <PInput :id="field.controlId" v-model="form.site_name" :aria-describedby="field.describedBy" :placeholder="t('admin.settings.site.siteNamePlaceholder')" />
+                </PFormField>
+                <PFormField v-slot="field" :label="t('admin.settings.site.siteSubtitle')" :help="t('admin.settings.site.siteSubtitleHint')">
+                  <PInput :id="field.controlId" v-model="form.site_subtitle" :aria-describedby="field.describedBy" :placeholder="t('admin.settings.site.siteSubtitlePlaceholder')" />
+                </PFormField>
               </div>
 
               <!-- API Base URL -->
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{ t("admin.settings.site.apiBaseUrl") }}
-                </label>
-                <input
-                  v-model="form.api_base_url"
-                  type="text"
-                  class="input font-mono text-sm"
-                  :placeholder="t('admin.settings.site.apiBaseUrlPlaceholder')"
-                />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.site.apiBaseUrlHint") }}
-                </p>
-              </div>
+              <PFormField v-slot="field" :label="t('admin.settings.site.apiBaseUrl')" :help="t('admin.settings.site.apiBaseUrlHint')">
+                <PInput :id="field.controlId" v-model="form.api_base_url" :aria-describedby="field.describedBy" inputmode="url" class="font-mono" :placeholder="t('admin.settings.site.apiBaseUrlPlaceholder')" />
+              </PFormField>
 
               <!-- Global Table Preferences -->
               <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
@@ -6768,7 +6674,7 @@
                     {{ t("admin.settings.site.themeLogoHint") }}
                   </p>
                 </div>
-                <div class="grid gap-4 md:grid-cols-3">
+                <div class="settings-logo-grid">
                   <div class="admin-form-section !space-y-3 p-3">
                     <p class="mb-2 text-xs font-semibold text-gray-700 dark:text-gray-200">
                       {{ t("admin.settings.site.defaultLogo") }}
@@ -6861,7 +6767,7 @@
                 <Toggle v-model="form.hide_ccs_import_button" />
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Custom Menu Items -->
           <div class="card">
@@ -8839,94 +8745,27 @@
                       class="w-40"
                     />
                   </div>
-                  <div>
-                    <label class="input-label">{{
-                      t("admin.settings.payment.cancelRateLimit")
-                    }}</label>
-                    <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        :class="[
-                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'bg-primary-500'
-                            : 'bg-gray-300 dark:bg-dark-600',
-                        ]"
-                        @click="
-                          form.payment_cancel_rate_limit_enabled =
-                            !form.payment_cancel_rate_limit_enabled
-                        "
-                      >
-                        <span
-                          :class="[
-                            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                            form.payment_cancel_rate_limit_enabled
-                              ? 'translate-x-5'
-                              : 'translate-x-0',
-                          ]"
-                        />
-                      </button>
-                      <Select
-                        v-model="form.payment_cancel_rate_limit_window_mode"
-                        :options="cancelRateLimitModeOptions"
-                        class="w-24"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <span
-                        :class="[
-                          'text-sm whitespace-nowrap',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'text-gray-700 dark:text-gray-300'
-                            : 'text-gray-400 dark:text-gray-600',
-                        ]"
-                        >{{
-                          t("admin.settings.payment.cancelRateLimitEvery")
-                        }}</span
-                      >
-                      <input
-                        v-model.number="form.payment_cancel_rate_limit_window"
-                        type="number"
-                        min="1"
-                        required
-                        class="input w-14 text-center"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <Select
-                        v-model="form.payment_cancel_rate_limit_unit"
-                        :options="cancelRateLimitUnitOptions"
-                        class="w-28"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <span
-                        :class="[
-                          'text-sm whitespace-nowrap',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'text-gray-700 dark:text-gray-300'
-                            : 'text-gray-400 dark:text-gray-600',
-                        ]"
-                        >{{
-                          t("admin.settings.payment.cancelRateLimitAllowMax")
-                        }}</span
-                      >
-                      <input
-                        v-model.number="form.payment_cancel_rate_limit_max"
-                        type="number"
-                        min="1"
-                        required
-                        class="input w-14 text-center"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <span
-                        :class="[
-                          'text-sm whitespace-nowrap',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'text-gray-700 dark:text-gray-300'
-                            : 'text-gray-400 dark:text-gray-600',
-                        ]"
-                        >{{
-                          t("admin.settings.payment.cancelRateLimitTimes")
-                        }}</span
-                      >
+                  <div class="cancel-limit">
+                    <PSwitch v-model="form.payment_cancel_rate_limit_enabled" :label="t('admin.settings.payment.cancelRateLimit')" />
+                    <div class="cancel-limit-fields">
+                      <PFormField v-slot="field" :label="t('admin.settings.payment.cancelRateLimitWindowMode')">
+                        <PSelect v-model="form.payment_cancel_rate_limit_window_mode" :id="field.controlId"
+                          :label="t('admin.settings.payment.cancelRateLimitWindowMode')" :options="cancelRateLimitModeOptions"
+                          :disabled="!form.payment_cancel_rate_limit_enabled" />
+                      </PFormField>
+                      <PFormField v-slot="field" :label="t('admin.settings.payment.cancelRateLimitWindow')">
+                        <input v-model.number="form.payment_cancel_rate_limit_window" :id="field.controlId" type="number"
+                          min="1" required class="input" :disabled="!form.payment_cancel_rate_limit_enabled" />
+                      </PFormField>
+                      <PFormField v-slot="field" :label="t('admin.settings.payment.cancelRateLimitUnit')">
+                        <PSelect v-model="form.payment_cancel_rate_limit_unit" :id="field.controlId"
+                          :label="t('admin.settings.payment.cancelRateLimitUnit')" :options="cancelRateLimitUnitOptions"
+                          :disabled="!form.payment_cancel_rate_limit_enabled" />
+                      </PFormField>
+                      <PFormField v-slot="field" :label="t('admin.settings.payment.cancelRateLimitMax')">
+                        <input v-model.number="form.payment_cancel_rate_limit_max" :id="field.controlId" type="number"
+                          min="1" required class="input" :disabled="!form.payment_cancel_rate_limit_enabled" />
+                      </PFormField>
                     </div>
                   </div>
                   <div>
@@ -9531,43 +9370,16 @@
           <BackupSettings />
         </div>
 
-        <!-- Save dock — sticky so long tabs never require scrolling to the end -->
-        <div v-show="activeTab !== 'backup' && activeTab !== 'imageStudio' && activeTab !== 'management'" class="settings-save-dock">
-          <button
-            type="submit"
-            :disabled="saving || loadFailed"
-            class="btn btn-primary"
-          >
-            <svg
-              v-if="saving"
-              class="h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
-            {{
-              saving
-                ? t("admin.settings.saving")
-                : t("admin.settings.saveSettings")
-            }}
-          </button>
-        </div>
-      </form>
-
-      <AdminWorkbenchSettings v-if="!loading && activeTab === 'management' && auth.user?.role === 'admin'" />
+              <div v-show="!independentSave" class="settings-save-dock">
+                <PButton type="submit" variant="primary" :loading="saving" :disabled="loadFailed">
+                  {{ saving ? t('admin.settings.saving') : t('admin.settings.saveSettings') }}
+                </PButton>
+              </div>
+            </form>
+            <AdminWorkbenchSettings v-if="activeTab === 'management' && auth.user?.role === 'admin'" />
+          </section>
+        </template>
+      </PTabs>
 
       <!-- Provider dialogs placed outside the settings form to prevent form submission bubbling -->
       <PaymentProviderDialog
@@ -9608,6 +9420,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from "vue";
+import { PButton, PErrorState, PFormField, PInput, PSelect, PSettingsSection, PSkeleton, PSwitch, PTabs } from "@/components/passion";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api";
@@ -9753,73 +9566,26 @@ type SettingsTab =
   | "management"
   | "backup";
 const activeTab = ref<SettingsTab>("general");
-const settingsTabs = computed(() => [
-  { key: "general" as SettingsTab, icon: "home" as const },
-  { key: "agreement" as SettingsTab, icon: "document" as const },
-  { key: "features" as SettingsTab, icon: "bolt" as const },
-  { key: "security" as SettingsTab, icon: "shield" as const },
-  { key: "users" as SettingsTab, icon: "user" as const },
-  { key: "gateway" as SettingsTab, icon: "server" as const },
-  { key: "payment" as SettingsTab, icon: "creditCard" as const },
-  { key: "email" as SettingsTab, icon: "mail" as const },
-  { key: "imageStudio" as SettingsTab, icon: "sparkles" as const },
-  { key: "management" as SettingsTab, icon: "cog" as const },
-  { key: "backup" as SettingsTab, icon: "database" as const },
-].filter((tab) => tab.key !== "management" || auth.user?.role === "admin"));
+const settingsRoot = ref<HTMLElement>();
+const tabOrder: SettingsTab[] = [
+  "general", "agreement", "features", "security", "users", "gateway",
+  "payment", "email", "imageStudio", "management", "backup",
+];
+const settingsTabs = computed(() => tabOrder
+  .filter((value) => value !== "management" || auth.user?.role === "admin")
+  .map((value) => ({ value, label: t(`admin.settings.tabs.${value}`) })));
+const independentSave = computed(() => ["backup", "imageStudio", "management"].includes(activeTab.value));
 
 watch(() => auth.user?.role, (role) => {
   if (role !== "admin" && activeTab.value === "management") activeTab.value = "general";
 });
 
-const settingsTabKeyboardActions = {
-  ArrowLeft: -1,
-  ArrowUp: -1,
-  ArrowRight: 1,
-  ArrowDown: 1,
-  Home: "first",
-  End: "last",
-} as const;
-
-function selectSettingsTab(tab: SettingsTab): void {
-  activeTab.value = tab;
-}
-
-function focusSettingsTab(tab: SettingsTab): void {
-  window.requestAnimationFrame(() => {
-    document.getElementById(`settings-tab-${tab}`)?.focus();
-  });
-}
-
-function handleSettingsTabKeydown(event: KeyboardEvent, tab: SettingsTab): void {
-  const action =
-    settingsTabKeyboardActions[
-      event.key as keyof typeof settingsTabKeyboardActions
-    ];
-  if (action === undefined) {
-    return;
+watch(activeTab, () => {
+  const panel = settingsRoot.value;
+  if (panel && window.scrollY > 0) {
+    panel.scrollIntoView({ block: "start", behavior: "instant" });
   }
-
-  event.preventDefault();
-  const currentIndex = settingsTabs.value.findIndex((item) => item.key === tab);
-  let nextIndex = currentIndex < 0 ? 0 : currentIndex;
-
-  if (action === "first") {
-    nextIndex = 0;
-  } else if (action === "last") {
-    nextIndex = settingsTabs.value.length - 1;
-  } else {
-    nextIndex =
-      (nextIndex + action + settingsTabs.value.length) % settingsTabs.value.length;
-  }
-
-  const nextTab = settingsTabs.value[nextIndex]?.key;
-  if (!nextTab) {
-    return;
-  }
-
-  selectSettingsTab(nextTab);
-  focusSettingsTab(nextTab);
-}
+}, { flush: "post" });
 
 const { copyToClipboard } = useClipboard();
 
@@ -14289,240 +14055,80 @@ watch(
   @apply h-[42px];
 }
 
-/* ============ 系统设置 Tab 导航 ============ */
-.settings-tabs-shell {
-  @apply sticky z-20 -mx-1 overflow-hidden rounded-2xl border p-1.5 backdrop-blur-xl;
-  top: 4.75rem;
+.settings-admin-page {
+  color: var(--p-color-text);
+  font: var(--p-type-body);
+  overflow-wrap: anywhere;
+  scroll-margin-block-start: var(--p-size-header);
 }
-
-.settings-tabs-brand-shell {
-  border-color: transparent;
-  background:
-    radial-gradient(circle at 7% 0%, rgba(var(--brand-rgb), 0.12), transparent 36%),
-    radial-gradient(circle at 94% 0%, rgba(var(--brand-cyan-rgb), 0.14), transparent 34%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(239, 246, 255, 0.82));
-  box-shadow:
-    0 18px 42px rgba(37, 99, 235, 0.12),
-    0 1px 0 rgba(255, 255, 255, 0.92) inset;
+.settings-tabs > :deep(.p-tab-list) {
+  position: sticky;
+  inset-block-start: var(--p-size-header);
+  z-index: 20;
+  background: var(--p-color-canvas);
 }
-
-.settings-tabs-brand-glow {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(var(--brand-rgb), 0.1), transparent 22%, transparent 78%, rgba(var(--brand-cyan-rgb), 0.1)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.64), transparent 48%);
+.settings-panel, .settings-form { min-width: 0; }
+.settings-form .site-settings { border-block-start: none; }
+.settings-logo-grid {
+  display: grid;
+  gap: var(--p-space-16);
+  grid-template-columns: repeat(auto-fit, minmax(min(216px, 100%), 1fr));
 }
-
-.settings-tabs-scroll {
-  @apply relative z-10 overflow-x-auto;
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+.settings-logo-grid > div {
+  min-width: 0;
+  padding: var(--p-space-12);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
 }
-
-.settings-tabs-scroll::-webkit-scrollbar {
-  display: none;
+.settings-logo-grid :deep(.flex) { flex-wrap: wrap; }
+.settings-logo-grid :deep(.flex-1) { flex-basis: 100px; min-width: 0; }
+.settings-admin-page .settings-panel .settings-form :deep(.card) {
+  min-width: 0;
+  overflow: visible;
+  border: none;
+  border-block-start: 1px solid var(--p-color-border-subtle);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
-
-.settings-tabs {
-  @apply flex min-w-max items-center gap-1.5;
+.settings-form :deep(.card > .border-b) {
+  padding: var(--p-space-20) 0 var(--p-space-8);
+  border: none;
+  background: transparent;
 }
-
-.settings-tab {
-  @apply relative isolate flex h-11 min-w-[6.75rem] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent px-3 text-sm font-semibold text-slate-600 outline-none transition-all duration-200 ease-out dark:text-slate-300;
+.settings-form :deep(.card > .p-6) { padding: var(--p-space-16) 0; }
+.settings-form :deep(.card h2) { color: var(--p-color-text); font: var(--p-type-section); }
+.settings-form :deep(.card > .border-b p) { color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.settings-panel :deep(:is(input, button, textarea, [tabindex])) {
+  scroll-margin-block: calc(var(--p-size-header) + 60px) 80px;
 }
-
-@media (min-width: 768px) {
-  .settings-tabs {
-    @apply min-w-full;
-  }
-
-  .settings-tab {
-    @apply min-w-0 flex-1 basis-0 overflow-hidden px-2 text-[13px];
-  }
-
-  .settings-tab-icon {
-    @apply h-6 w-6;
-  }
+.settings-form > div:not(.settings-save-dock) { margin: 0; }
+.settings-form :deep(.grid > *) { min-width: 0; }
+.settings-form :deep(button[role=switch]:not(.p-switch)) { background-color: var(--p-color-border-control); }
+.settings-form :deep(button[role=switch][aria-checked=true]:not(.p-switch)) { background-color: var(--p-color-brand); }
+.cancel-limit { flex: 1 1 440px; min-width: 0; }
+.cancel-limit-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(108px, 100%), 1fr));
+  gap: var(--p-space-12);
+  align-items: end;
 }
-
-.settings-tab::before {
-  @apply absolute inset-0 -z-10 rounded-xl opacity-0 transition-opacity duration-200;
-  content: "";
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(219, 234, 254, 0.5)),
-    rgba(var(--brand-rgb), 0.045);
-}
-
-.settings-tab:hover::before,
-.settings-tab:focus-visible::before {
-  opacity: 1;
-}
-
-.settings-tab:focus-visible {
-  @apply ring-2 ring-blue-500/35 ring-offset-2 ring-offset-white dark:ring-offset-dark-900;
-}
-
-.settings-tab-active {
-  border-color: rgba(255, 255, 255, 0.72);
-  color: var(--brand-700);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(236, 254, 255, 0.9)),
-    rgba(var(--brand-rgb), 0.08);
-  box-shadow:
-    0 12px 26px rgba(37, 99, 235, 0.14),
-    0 1px 0 rgba(255, 255, 255, 0.96) inset;
-}
-
-.settings-tab-active::before {
-  opacity: 0;
-}
-
-.settings-tab-active::after {
-  position: absolute;
-  right: 0.75rem;
-  bottom: 0.28rem;
-  left: 0.75rem;
-  height: 2px;
-  border-radius: 9999px;
-  content: "";
-  background: linear-gradient(90deg, var(--brand-600), var(--brand-500), var(--brand-cyan));
-  box-shadow: 0 0 12px rgba(var(--brand-cyan-rgb), 0.34);
-}
-
-.settings-tab-icon {
-  @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-all duration-200 dark:text-slate-400;
-}
-
-.settings-tab:hover .settings-tab-icon,
-.settings-tab:focus-visible .settings-tab-icon {
-  color: var(--brand-600);
-}
-
-.settings-tab-active .settings-tab-icon {
-  color: var(--brand-600);
-  background:
-    linear-gradient(135deg, rgba(var(--brand-rgb), 0.12), rgba(var(--brand-cyan-rgb), 0.12)),
-    rgba(255, 255, 255, 0.68);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset;
-}
-
-.settings-tab-label {
-  @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap leading-none;
-}
-
-.settings-admin-page :deep(.card) {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1.25rem;
-  border-color: rgba(191, 219, 254, 0.4);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.985), rgba(248, 250, 252, 0.96)),
-    rgba(255, 255, 255, 0.96);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.9) inset,
-    0 18px 42px rgba(15, 23, 42, 0.055);
-}
-
-.settings-admin-page :deep(.card)::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(37, 99, 235, 0.9), rgba(59, 130, 246, 0.42), rgba(34, 211, 238, 0.34));
-  pointer-events: none;
-}
-
-.settings-admin-page :deep(.card > .border-b) {
-  border-bottom-color: rgba(191, 219, 254, 0.24);
-  background:
-    linear-gradient(180deg, rgba(248, 250, 252, 0.78), rgba(248, 250, 252, 0.32)),
-    transparent;
-}
-
-.settings-admin-page :deep(.card .rounded-lg.border) {
-  border-radius: 1rem;
-}
-
-/* ============ 系统设置 保存浮标 ============ */
+.cancel-limit-fields > * { min-width: 0; }
 .settings-save-dock {
-  @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center rounded-lg border border-white/80 bg-white/90 p-1.5 backdrop-blur-xl;
-  box-shadow:
-    0 10px 26px rgb(15 23 42 / 0.12),
-    0 1px 0 rgb(255 255 255 / 0.9) inset;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 15;
+  padding-block: var(--p-space-12) calc(var(--p-space-12) + env(safe-area-inset-bottom));
+  padding-inline-end: 64px;
+  border-block-start: 1px solid var(--p-color-border-subtle);
+  background: var(--p-color-canvas);
 }
-</style>
-
-<style>
-/* Dark-mode overrides for the settings tabs shell. Kept in an UNSCOPED block
-   because Vue's scoped-CSS compiler was dropping the `:global(.dark) ...`
-   rules in the production build, leaving inactive tabs unreadable on dark. */
-.dark .settings-tabs-shell {
-  border-color: transparent;
-  background:
-    radial-gradient(circle at 8% 0%, rgba(37, 99, 235, 0.24), transparent 34%),
-    radial-gradient(circle at 92% 0%, rgba(6, 182, 212, 0.2), transparent 36%),
-    linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(8, 13, 28, 0.88));
-  box-shadow:
-    0 18px 44px rgba(0, 0, 0, 0.28),
-    0 1px 0 rgba(255, 255, 255, 0.08) inset;
-}
-
-.dark .settings-tab::before {
-  background:
-    linear-gradient(135deg, rgba(30, 64, 175, 0.22), rgba(8, 145, 178, 0.14)),
-    rgba(255, 255, 255, 0.04);
-}
-
-.dark .settings-tab:hover .settings-tab-icon,
-.dark .settings-tab:focus-visible .settings-tab-icon {
-  color: rgb(125, 211, 252);
-}
-
-.dark .settings-tab-active {
-  border-color: rgba(125, 211, 252, 0.24);
-  color: rgb(219, 234, 254);
-  background:
-    linear-gradient(135deg, rgba(37, 99, 235, 0.28), rgba(8, 145, 178, 0.18)),
-    rgba(15, 23, 42, 0.82);
-}
-
-.dark .settings-tab-active {
-  box-shadow:
-    0 12px 28px rgba(0, 0, 0, 0.26),
-    0 1px 0 rgba(255, 255, 255, 0.08) inset;
-}
-
-.dark .settings-tab-active .settings-tab-icon {
-  color: rgb(125, 211, 252);
-  background:
-    linear-gradient(135deg, rgba(37, 99, 235, 0.22), rgba(6, 182, 212, 0.14)),
-    rgba(255, 255, 255, 0.06);
-}
-
-.dark .settings-admin-page .card {
-  border-color: rgba(96, 165, 250, 0.18);
-  background:
-    linear-gradient(180deg, rgba(15, 23, 42, 0.97), rgba(15, 23, 42, 0.93)),
-    rgba(15, 23, 42, 0.95);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.05) inset,
-    0 22px 48px rgb(0 0 0 / 0.24);
-}
-
-.dark .settings-admin-page .card > .border-b {
-  border-bottom-color: rgba(96, 165, 250, 0.14);
-  background:
-    linear-gradient(180deg, rgba(30, 41, 59, 0.44), rgba(15, 23, 42, 0.12)),
-    transparent;
-}
-
-.dark .settings-save-dock {
-  border-color: rgb(51 65 85 / 0.65);
-  background: rgb(15 23 42 / 0.86);
-  box-shadow:
-    0 14px 32px rgb(0 0 0 / 0.34),
-    0 1px 0 rgb(255 255 255 / 0.06) inset;
+@media (max-width: 767px) {
+  .settings-save-dock > :deep(button) { width: 100%; }
+  .settings-form :deep(.input) { min-width: 0; max-width: 100%; font-size: 1rem; }
 }
 </style>

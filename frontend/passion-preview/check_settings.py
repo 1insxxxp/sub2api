@@ -1,0 +1,155 @@
+"""Exercise the settings form without forwarding any API request to the backend."""
+import argparse
+import json
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+from check_admin import ADMIN, mock_api
+from check_operations import MOCKS
+from check_public import intercept
+
+
+def check(browser, args, width, theme):
+    palette = {320: 'teal', 768: 'coral', 1024: 'graphite'}.get(width, 'blue')
+    ctx = browser.new_context(viewport=dict(width=width, height=860), has_touch=width < 1024,
+                              locale='zh-CN', reduced_motion='reduce', service_workers='block')
+    public = MOCKS['/settings/public']
+    fixtures = {
+        '/settings/public': public,
+        '/admin/settings': dict(site_name='PassionAPI', site_subtitle='Demo', backend_mode_enabled=False,
+                                api_base_url='https://example.invalid/v1', email_verify_enabled=True,
+                                registration_enabled=True, payment_enabled=True, custom_menu_items=[],
+                                default_subscriptions=[], registration_email_suffix_whitelist=[]),
+        '/admin/settings/admin-api-key': dict(exists=False),
+        '/admin/settings/beta-policy': dict(rules=[]),
+        '/admin/settings/email-templates': dict(events=[], locales=[]),
+        '/admin/settings/image-studio': dict(enabled=False, aspect_ratios=[], storage_driver='local'),
+        '/admin/affiliates/rewards': [],
+        '/admin/backups/image-storage': dict(config={}, secret_configured=False),
+        '/admin/backups': dict(items=[]),
+        '/admin/settings/web-search-emulation': dict(enabled=False, providers=[]),
+        '/admin/settings/panel-rate-limit': dict(enabled=True, user_rpm=240, heavy_rpm=60, public_ip_rpm=300),
+        '/admin/settings/registration-email-blacklist': dict(emails=[], max=20000),
+        '/admin/payment/providers': [],
+    }
+    errors = []
+    fail_first = width == 320 and theme == 'light'
+
+    def respond(route):
+        req, url = route.request, urlsplit(route.request.url)
+        if url.hostname != '127.0.0.1' or url.port != args.port:
+            return route.abort()
+        if req.resource_type == 'document':
+            return intercept(route, args.port, public)
+        if req.method != 'GET':
+            errors.append((url.path, req.method))
+            return route.abort()
+        path = url.path.removeprefix('/api/v1')
+        if fail_first and path == '/admin/settings':
+            return route.fulfill(status=500, json=dict(code=500, message='Fixture failure'))
+        if path in fixtures:
+            return route.fulfill(json=dict(code=0, data=fixtures[path]))
+        return mock_api(route, args.port)
+
+    ctx.route('**/*', respond)
+    ctx.add_init_script(f"""
+      localStorage.setItem('auth_token', 'fixture-only');
+      localStorage.setItem('auth_user', JSON.stringify({json.dumps(ADMIN)}));
+      localStorage.setItem('theme', '{theme}');
+      localStorage.setItem('passion-ui.appearance.v1', '{json.dumps(dict(palette=palette))}');
+      localStorage.setItem('admin_guide_19_admin_v4_interactive', 'true');
+    """)
+    page = ctx.new_page()
+    page.set_default_timeout(10000)
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(f'http://127.0.0.1:{args.port}/admin/settings')
+    root = page.locator('.settings-admin-page')
+    if fail_first:
+        expect(root.locator('.p-error-state')).to_be_visible()
+        fail_first = False
+        root.locator('.p-error-state button').click()
+    tabs = root.locator('.settings-tabs > [role=tablist] > [role=tab]')
+    expect(tabs).to_have_count(11)
+    expect(page.locator('html')).to_have_attribute('data-theme', theme)
+    expect(page.locator('html')).to_have_attribute('data-palette', palette)
+    name = root.locator('#settings-site-name')
+    expect(name).to_have_value('PassionAPI')
+    name.fill('Editing')
+    save = root.locator('.settings-save-dock button')
+
+    def inspect(tab):
+        expect(tab).to_have_attribute('aria-selected', 'true')
+        key = tab.get_attribute('data-value')
+        expect(root.locator('.settings-panel')).to_have_attribute('id', tab.get_attribute('aria-controls'))
+        if key in ('imageStudio', 'management', 'backup'):
+            expect(save).to_be_hidden()
+        else:
+            expect(save).to_be_in_viewport(ratio=0.98)
+            assert save.evaluate('''el => {const r=el.getBoundingClientRect();
+                return el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2))}'''), (width, key, 'covered')
+        if key == 'management':
+            expect(root.locator('[data-test="trial-settings"]')).to_be_visible()
+            assert not root.locator('[data-test="workbench-settings"]').evaluate('el => !!el.closest("form")')
+        if key == 'payment':
+            group = root.locator('.cancel-limit')
+            expect(group.locator('input').first).to_be_disabled()
+            group.get_by_role('switch').click()
+            expect(group.locator('input').first).to_be_enabled()
+            group.get_by_role('combobox').first.click()
+            page.get_by_role('option').last.click()
+            group.get_by_role('switch').click()
+            page.evaluate('scrollTo(0, 0)')
+        if args.screenshots and width in (320, 390, 1440):
+            page.screenshot(path=args.screenshots / f'{key}-{width}-{theme}.png')
+        overflow = root.evaluate('''root => {
+          const right = root.getBoundingClientRect().right;
+          return [...root.querySelectorAll('.settings-panel *')].filter(el => {
+            if (el.getBoundingClientRect().right <= right+2 || !el.getClientRects().length) return false;
+            for (let p=el.parentElement; p && p!==root; p=p.parentElement)
+              if (['auto','hidden','scroll','clip'].includes(getComputedStyle(p).overflowX)) return false;
+            return true
+          }).slice(0,6).map(el=>[el.tagName,el.className,el.parentElement.className,el.getBoundingClientRect().right])
+        }''')
+        assert not overflow, (width, key, overflow)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (width, key)
+
+    expect(page.get_by_text('Cannot read properties', exact=False)).to_have_count(0)
+    if width == 320 and theme == 'light':
+        expect(page.get_by_text('Fixture failure')).to_have_count(0, timeout=12000)
+    inspect(tabs.first)
+    page.evaluate('scrollTo(0, 800)')
+    expect(tabs.first).to_be_in_viewport()
+    expect(save).to_be_in_viewport()
+    for index in range(1, 11):
+        tab = tabs.nth(index)
+        if width < 1024:
+            tab.tap()
+        else:
+            tab.click()
+        inspect(tab)
+    tabs.last.press('Home')
+    expect(tabs.first).to_be_focused()
+    expect(name).to_have_value('Editing')
+    inspect(tabs.first)
+    assert not errors, errors
+    ctx.close()
+    print(f'settings {width} {theme} {palette} passed', flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--port', type=int, default=3000)
+    parser.add_argument('--screenshots', type=Path)
+    parser.add_argument('--width', type=int)
+    parser.add_argument('--chrome', default='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    args = parser.parse_args()
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=args.chrome)
+        for width in ([args.width] if args.width else (320, 1440, 390, 768, 1024, 1280)):
+            for theme in ('light', 'dark'):
+                check(browser, args, width, theme)
+        browser.close()

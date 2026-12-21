@@ -45,11 +45,12 @@ beforeEach(() => {
 afterEach(() => { views.splice(0).forEach(view => view.unmount()) })
 
 describe('workbench system settings', () => {
-  it('shows all four entries without loading their settings before opening', async () => {
+  it('shows all five actions without loading their settings before opening', async () => {
     const view = create()
     await flushPromises()
-    for (const action of ['commission-settings-open', 'commission-exclusions-open', 'trial-settings', 'probe-configure']) {
+    for (const action of ['commission-settings-open', 'commission-exclusions-open', 'commission-inclusions-open', 'trial-settings', 'probe-configure']) {
       expect(view.get(`[data-test="${action}"]`).attributes('type')).toBe('button')
+      expect(view.get(`[data-test="${action}"]`).classes()).toContain('p-button')
     }
     expect(view.findComponent({ name: 'TrialConfigDialog' }).exists()).toBe(false)
     expect(view.findComponent({ name: 'ModelProbeConfigDialog' }).exists()).toBe(false)

@@ -15,6 +15,25 @@ function mountTabs(extra = {}, slots = {}) {
 }
 
 describe('PTabs', () => {
+  it('associates externally grouped panels while preserving the shared form and independent actions', async () => {
+    const wrapper = mountTabs({ items: [items[0], items[2]] }, {
+      panels: `<template #panels="{ panelAttrs }">
+        <form><section v-bind="panelAttrs('first')"><input /></section></form>
+        <section v-bind="panelAttrs('last')"><button type="button">Action</button></section>
+      </template>`,
+    })
+    const input = wrapper.get('form input')
+    await input.setValue('unsaved')
+    await wrapper.setProps({ modelValue: 'last' })
+    expect(wrapper.get('form section').attributes('hidden')).toBeDefined()
+    const panel = wrapper.get('section:not([hidden])')
+    expect(panel.attributes('id')).toBe(wrapper.get('[aria-selected=true]').attributes('aria-controls'))
+    expect(panel.get('button').element.closest('form')).toBeNull()
+    await wrapper.setProps({ modelValue: 'first' })
+    expect(wrapper.get<HTMLInputElement>('form input').element.value).toBe('unsaved')
+    wrapper.unmount()
+  })
+
   it('pairs each tab and panel and retains an explicit zero count', () => {
     const wrapper = mountTabs()
     const tab = wrapper.get('[role=tab][aria-selected=true]')
