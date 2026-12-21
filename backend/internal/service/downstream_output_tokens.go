@@ -527,6 +527,13 @@ func ApplyDeliveredOpenAIOutputTokens(result *OpenAIForwardResult, collector *Do
 	}
 	delivered := collector.TokenCount()
 	result.DeliveredOutputTokens = &delivered
+	// A missing/incomplete upstream usage frame is replaced for customer
+	// billing by the tokens that were actually written downstream. Keep the
+	// provider counter untouched in Usage for audit, but mark the stored output
+	// source as estimated.
+	if delivered > 0 && (result.Usage.OutputTokens <= 0 || !upstreamUsageComplete(result.Outcome)) {
+		result.OutputTokensSource = UsageTokenSourceEstimated
+	}
 }
 
 func recordedOutputTokens(result *ForwardResult) int {
