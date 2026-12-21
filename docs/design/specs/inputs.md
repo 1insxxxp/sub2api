@@ -141,11 +141,13 @@ type Props = Field & {
   min?: number; max?: number; step?: number // 1
   precision?: number; controls?: boolean // false
   locale?: string; placeholder?: string
+  incrementLabel?: string; decrementLabel?: string // controls=true 时必传
 }
 type Events = {
   'update:modelValue': [value: number | null]
   change: [value: number | null]
   invalid: [detail: { input: string; reason: 'syntax' | 'range' | 'precision' }]
+  validityChange: [detail: { valid: boolean; reason?: 'syntax' | 'range' | 'precision' }]
   focus: [event: FocusEvent]; blur: [event: FocusEvent]
 }
 type Slots = { prefix: Slot; suffix: Slot }
@@ -172,7 +174,9 @@ type Methods = FocusMethods & { select: () => void }
 
 ### 交互与可访问性
 
-编辑缓冲允许空、负号、小数点。合法数发 update，清空发 null，无效暂态不把旧值变成 0。失焦/提交发 change 或 invalid，一次提交不重复。显式步进支持方向键，滚轮不改变未主动操作的值。spinbutton 仅在实现完整数值键盘模式时使用，否则保留文本输入和明确标签。
+编辑缓冲允许空、负号、小数点。合法数发 update，清空发 null，无效暂态不把旧值变成 0。失焦/Enter 发 change 或 invalid，一次提交不重复。初始化和编辑有效性变化发 validityChange，自定义保存流程据此禁用提交。无效的非空编辑值也参与原生表单校验，避免带着旧的合法值提交。父层拒绝 update 后恢复真实值，父层外部换值清除旧错误。显式步进需要两个可访问名称，支持上下方向键，滚轮不改变值。spinbutton 仅在实现完整数值键盘模式时使用，否则保留文本输入和明确标签。
+
+不传 locale 使用 ASCII 小数点。显式 locale 使用对应的数字、小数点和负号，输入不接受千位分组符。科学记数法可用，precision 校验展开后的有效小数位，不进行舍入。步进从当前有效值增减一个 step，超出范围的方向禁用；空值从对应 min/max 开始，没有该边界时从 0 开始。不合法的 step、precision 或上下界禁止步进。缺少步进名称时保留纯文本输入，不生成无名称按钮。
 
 ### 响应式与组合
 
@@ -186,7 +190,7 @@ inputmode 按允许小数/负数选择，不能因手机键盘没有负号阻止
 
 ### 兼容
 
-规划组件。迁移核对旧 string/number 值类型和空值处理，高精度金额必须保留现有精确类型，不因为统一 UI 改为浮点计算。
+预览已导出。迁移核对旧 string/number 值类型和空值处理，高精度金额必须保留现有精确类型，不因为统一 UI 改为浮点计算。字段允许清空时，业务层须决定 null 的提交规则；组件不把 null 变成 0。只读和禁用不提交修改，附加验证与保存状态仍由页面管理。
 
 ### 验收
 

@@ -2361,7 +2361,7 @@
         {
           "path": "frontend/src/views/admin/ops/components/OpsSettingsDialog.vue",
           "styleGuard": true,
-          "publicComponents": ["PButton", "PDialog", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PSelect", "PSettingsSection", "PSkeleton", "PSwitch"]
+          "publicComponents": ["PButton", "PDialog", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PNumberInput", "PSelect", "PSettingsSection", "PSkeleton", "PSwitch"]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsRequestDetailsModal.vue",

@@ -1,6 +1,6 @@
 # 规范与预览实现差异
 
-2026年12月21日核对。详细规范为1.2.0，组件代码为0.4.0预览。下表列出36项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
+2026年12月21日核对。详细规范为1.2.0，组件代码为0.4.0预览。下表列出37项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
 
 | 组件 | 当前预览 | 规范目标中的扩展或行为核对 |
 | --- | --- | --- |
@@ -40,10 +40,11 @@
 | PSettingsSection | title/description/dirty/saving、默认/actions | id原生透传可用；保存/离页逻辑本就归父层，仍需真实消费者与权限验收。 |
 | PTabs | 字符串和数字值、关联语义、手动或自动激活、懒挂载及状态保留、禁用跳过、移除面板卸载、横向滚动与焦点方法 | 非法值由父层修复并在 invalid 插槽提供说明。移动真机、读屏和复杂嵌套面板仍需逐页验收。 |
 | PCombobox | 受控查询和选中值、本地筛选与远端搜索事件、禁用与只读、中文输入、加载与失败重试、焦点方法，共用选择器浮层定位 | 不支持自由添加和清空按钮。远端请求去抖和过期响应由父层管理，千条目录暂未虚拟化；移动真机软键盘待验收。 |
+| PNumberInput | 数值与空值、编辑缓冲、范围与精度校验、输入法、受控更新、原生表单有效性、locale 记号、可选命名步进按钮、focus/select | 采用 JS number，不能处理账务高精度字符串。locale 不接受分组符，缺少步进按钮名称时保留纯文本输入。移动真机软键盘、跨浏览器和读屏待验收。 |
 
-## 尚无导出的22项
+## 尚无导出的21项
 
-PLink、PCopyButton、PNumberInput、PRadioGroup、PSlider、PFormSection、PMultiSelect、PDateRangePicker、PFileUpload、PSecretText、PTooltip、PPopover、PMenu、PConfirmDialog、PDrawer、PBreadcrumbs、PDataTable、PDescriptionList、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
+PLink、PCopyButton、PRadioGroup、PSlider、PFormSection、PMultiSelect、PDateRangePicker、PFileUpload、PSecretText、PTooltip、PPopover、PMenu、PConfirmDialog、PDrawer、PBreadcrumbs、PDataTable、PDescriptionList、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
 
 这些组件已有详细规则及目标示例，实现任务开始时从规范补代码、测试、预览和公开导出。应用页面继续沿用现有兼容组件，不为匹配文档一次性替换。
 

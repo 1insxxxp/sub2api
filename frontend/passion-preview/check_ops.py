@@ -396,7 +396,10 @@ def check_settings(page, panel, width, mode, shots, failures, writes):
     expect(dialog.locator('.p-alert')).to_be_visible()
     expect(dialog.get_by_role('button', name='保存', exact=True)).to_be_disabled()
     dialog.get_by_role('button', name='重试', exact=True).click()
-    dialog.get_by_label('评估间隔（秒）', exact=True).fill('45')
+    evaluation = dialog.get_by_label('评估间隔（秒）', exact=True)
+    evaluation.fill('-')
+    expect(dialog.get_by_role('button', name='保存', exact=True)).to_be_disabled()
+    evaluation.fill('45')
     recipient = dialog.get_by_role('textbox', name='预警接收邮箱', exact=True)
     recipient.fill('invalid')
     recipient.press('Enter')
@@ -412,6 +415,8 @@ def check_settings(page, panel, width, mode, shots, failures, writes):
     dialog.locator('summary').press('Enter')
     quota = dialog.get_by_label('默认 5h 用量阈值 (%)', exact=True)
     expect(quota).to_have_value('82.5')
+    quota.fill('100.1')
+    expect(dialog.get_by_role('button', name='保存', exact=True)).to_be_disabled()
     quota.fill('65.5')
     dialog.get_by_label('默认 7d 用量阈值 (%)', exact=True).fill('')
     dialog.get_by_label('错误日志保留天数', exact=True).fill('')
@@ -795,6 +800,13 @@ def check(browser, port, width, mode, shots, section='all'):
     page.goto(f'http://127.0.0.1:{port}/admin/ops')
     panel = page.locator('.ops-dashboard')
     expect(panel.locator('.ops-health-score')).to_contain_text('96')
+    if section == 'settings':
+        check_settings(page, panel, width, mode, shots, failures, writes)
+        assert not errors, errors
+        assert all(path in SETTINGS_PATHS for path, _ in writes), writes
+        context.close()
+        print('ops', section, width, mode, 'passed', flush=True)
+        return
     if section in ['requests', 'errors', 'summaries', 'detail', 'ip']:
         check_section = {'requests': check_requests, 'errors': check_error_lists, 'summaries': check_summaries,
             'detail': check_error_detail, 'ip': check_ip_lookup}[section]
@@ -897,7 +909,7 @@ if __name__ == '__main__':
     parser.add_argument('--screenshots', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
     parser.add_argument('--themes', nargs='+', default=['light', 'dark'])
-    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail', 'ip'], default='all')
+    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail', 'ip', 'settings'], default='all')
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)

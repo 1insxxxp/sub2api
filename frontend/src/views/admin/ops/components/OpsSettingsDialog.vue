@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { opsAPI } from '@/api/admin/ops'
-import { PButton, PDialog, PFormField, PIconButton, PInlineAlert, PInput, PSelect, PSettingsSection, PSkeleton, PSwitch } from '@/components/passion'
+import { PButton, PDialog, PFormField, PIconButton, PInlineAlert, PInput, PNumberInput, PSelect, PSettingsSection, PSkeleton, PSwitch } from '@/components/passion'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import type { OpsAlertRuntimeSettings, EmailNotificationConfig, OpsAdvancedSettings, OpsMetricThresholds } from '../types'
 
@@ -24,6 +24,7 @@ const advancedSettings = ref<OpsAdvancedSettings | null>(null)
 const metricThresholds = ref<OpsMetricThresholds>({})
 const recipientInputs = ref({ alert: '', report: '' })
 const recipientErrors = ref({ alert: '', report: '' })
+const numberValidity = ref<Record<string, boolean>>({})
 let requestId = 0
 onBeforeUnmount(() => { requestId++ })
 
@@ -68,6 +69,7 @@ watch(() => props.show, show => {
     saveDetails.value = ''
     recipientInputs.value = { alert: '', report: '' }
     recipientErrors.value = { alert: '', report: '' }
+    numberValidity.value = {}
     void loadAllSettings()
   } else {
     loading.value = false
@@ -111,11 +113,11 @@ function removeRecipient(target: RecipientTarget, email: string) {
   emailConfig.value[target].recipients = emailConfig.value[target].recipients.filter(value => value !== email)
 }
 
-// Vue number inputs can emit strings or numbers. Preserve blank optional values.
+// Required empty fields remain invalid; optional fields preserve null.
 function numberModel(read: () => number | null | undefined, write: (value: number | null) => void, optional = false) {
   return computed({
-    get: () => { const value = read(); return value == null || Number.isNaN(value) ? '' : String(value) },
-    set: (value: string | number) => write(String(value).trim() === '' ? (optional ? null : Number.NaN) : Number(value))
+    get: () => { const value = read(); return value == null || !Number.isFinite(value) ? null : value },
+    set: (value: number | null) => write(value === null && !optional ? Number.NaN : value)
   })
 }
 const evaluationInterval = numberModel(() => runtimeSettings.value?.evaluation_interval_seconds, value => {
@@ -154,21 +156,21 @@ const quotaModels = Object.fromEntries(quotaFields.map(field => [field.key, numb
 const validation = computed(() => {
   const errors: string[] = []
   const inRange = (value: number, min: number, max = Infinity) => Number.isFinite(value) && value >= min && value <= max
-  if (runtimeSettings.value && !inRange(runtimeSettings.value.evaluation_interval_seconds, 1, 86400)) {
+  if (numberValidity.value.evaluation === false || runtimeSettings.value && !inRange(runtimeSettings.value.evaluation_interval_seconds, 1, 86400)) {
     errors.push(t('admin.ops.runtime.validation.evalIntervalRange'))
   }
   if (advancedSettings.value) {
-    if (retentionFields.some(field => !inRange(advancedSettings.value!.data_retention[field.key], 0, 365))) {
+    if (retentionFields.some(field => numberValidity.value[field.key] === false || !inRange(advancedSettings.value!.data_retention[field.key], 0, 365))) {
       errors.push(t('admin.ops.settings.validation.retentionDaysRange'))
     }
-    if (quotaFields.some(field => !inRange(advancedSettings.value!.openai_account_quota_auto_pause[field.key], 0, 1))) {
+    if (quotaFields.some(field => numberValidity.value[field.key] === false || !inRange(advancedSettings.value!.openai_account_quota_auto_pause[field.key], 0, 1))) {
       errors.push(t('admin.ops.settings.validation.openaiQuotaAutoPauseRange'))
     }
   }
   const thresholdErrors = ['slaMinPercentRange', 'ttftP99MaxRange', 'requestErrorRateMaxRange', 'upstreamErrorRateMaxRange']
   thresholdFields.forEach((field, index) => {
     const value = metricThresholds.value[field.key]
-    if (value != null && !inRange(value, 0, field.max)) errors.push(t(`admin.ops.settings.validation.${thresholdErrors[index]}`))
+    if (numberValidity.value[field.key] === false || value != null && !inRange(value, 0, field.max)) errors.push(t(`admin.ops.settings.validation.${thresholdErrors[index]}`))
   })
   return { valid: errors.length === 0, errors }
 })
@@ -237,7 +239,8 @@ async function saveAllSettings() {
       <fieldset :disabled="saving" class="ops-settings-fields">
         <PSettingsSection :title="t('admin.ops.settings.dataCollection')">
           <PFormField v-slot="field" :label="t('admin.ops.settings.evaluationInterval')" :help="t('admin.ops.settings.evaluationIntervalHint')">
-            <PInput :id="field.controlId" v-model="evaluationInterval" type="number" min="1" max="86400" :aria-describedby="field.describedBy" />
+            <PNumberInput :id="field.controlId" v-model="evaluationInterval" :min="1" :max="86400" :aria-describedby="field.describedBy"
+              @validity-change="numberValidity.evaluation = $event.valid" />
           </PFormField>
         </PSettingsSection>
         <PSettingsSection v-for="section in recipientSections" :key="section.target" :title="section.title">
@@ -277,7 +280,8 @@ async function saveAllSettings() {
           <div class="ops-settings-grid">
             <PFormField v-for="setting in thresholdFields" :key="setting.key" v-slot="field"
               :label="t(`admin.ops.settings.${setting.label}`)" :help="t(`admin.ops.settings.${setting.help}`)">
-              <PInput :id="field.controlId" v-model="thresholdModels[setting.key].value" type="number" min="0" :max="setting.max" :step="setting.step" :aria-describedby="field.describedBy" />
+              <PNumberInput :id="field.controlId" v-model="thresholdModels[setting.key].value" :min="0" :max="setting.max" :step="setting.step" :aria-describedby="field.describedBy"
+                @validity-change="numberValidity[setting.key] = $event.valid" />
             </PFormField>
           </div>
         </PSettingsSection>
@@ -290,7 +294,8 @@ async function saveAllSettings() {
             </PFormField>
             <div class="ops-settings-grid">
               <PFormField v-for="setting in retentionFields" :key="setting.key" v-slot="field" :label="t(`admin.ops.settings.${setting.label}`)">
-                <PInput :id="field.controlId" v-model="retentionModels[setting.key].value" type="number" min="0" max="365" />
+                <PNumberInput :id="field.controlId" v-model="retentionModels[setting.key].value" :min="0" :max="365"
+                  @validity-change="numberValidity[setting.key] = $event.valid" />
               </PFormField>
             </div>
           </PSettingsSection>
@@ -300,7 +305,8 @@ async function saveAllSettings() {
           <PSettingsSection :title="t('admin.ops.settings.openaiQuotaAutoPause')" :description="t('admin.ops.settings.openaiQuotaAutoPauseHint')">
             <div class="ops-settings-grid">
               <PFormField v-for="setting in quotaFields" :key="setting.key" v-slot="field" :label="t(`admin.ops.settings.${setting.label}`)" :help="t('admin.ops.settings.openaiQuotaAutoPauseThresholdHint')">
-                <PInput :id="field.controlId" v-model="quotaModels[setting.key].value" type="number" min="0" max="100" step="0.1" :data-testid="setting.testId" :aria-describedby="field.describedBy" />
+                <PNumberInput :id="field.controlId" v-model="quotaModels[setting.key].value" :min="0" :max="100" :step="0.1" :data-testid="setting.testId" :aria-describedby="field.describedBy"
+                  @validity-change="numberValidity[setting.key] = $event.valid" />
               </PFormField>
             </div>
           </PSettingsSection>

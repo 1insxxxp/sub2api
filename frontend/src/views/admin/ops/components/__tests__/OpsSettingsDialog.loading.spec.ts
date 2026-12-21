@@ -182,6 +182,21 @@ describe('ops settings load guard', () => {
     expect(opsAPI.updateMetricThresholds).toHaveBeenCalledWith(expect.objectContaining({ sla_percent_min: null, ttft_p99_ms_max: 0 }))
   })
 
+  it('does not submit the previous valid value while a numeric field contains incomplete text', async () => {
+    const wrapper = await openDialog()
+    await flushPromises()
+    const input = field(wrapper, 'evaluationInterval')
+    await input.setValue('-')
+    expect(input.element).toHaveProperty('value', '-')
+    expect(wrapper.get('button[data-variant="primary"]').attributes('disabled')).toBeDefined()
+    await (wrapper.vm as unknown as View).saveAllSettings()
+    expect(opsAPI.updateAlertRuntimeSettings).not.toHaveBeenCalled()
+    await input.setValue('30')
+    expect(wrapper.get('button[data-variant="primary"]').attributes('disabled')).toBeUndefined()
+    await (wrapper.vm as unknown as View).saveAllSettings()
+    expect(opsAPI.updateAlertRuntimeSettings).toHaveBeenCalledWith(expect.objectContaining({ evaluation_interval_seconds: 30 }))
+  })
+
   it('validates, normalizes and deduplicates recipient addresses', async () => {
     const wrapper = await openDialog()
     await flushPromises()

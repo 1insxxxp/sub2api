@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
   PAppShell, PBadge, PButton, PCheckbox, PCodeBlock, PCombobox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
-  PInlineAlert, PInput, PListToolbar, PPagination, PPageHeader, PProgress, PRecordCard, PSegmentedControl,
+  PInlineAlert, PInput, PListToolbar, PNumberInput, PPagination, PPageHeader, PProgress, PRecordCard, PSegmentedControl,
   PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea,
   PTabs, PThemePicker, themeColors, usePassionTheme, type Tone
 } from '../src/components/passion'
@@ -30,6 +30,9 @@ const paletteOptions = [{ value: 'blue', label: '蓝色' }, { value: 'teal', lab
 const hours = ref(24)
 const tabExample = ref('general')
 const codeCopyState = ref('')
+const numberExample = ref<number | null>(1.2)
+const numberError = ref('')
+const numberErrors = { syntax: '请输入有效数值', range: '数值需在 0 到 10 之间', precision: '最多保留两位小数' }
 const sampleCode = '{\n  "model": "demo-model",\n  "message": "Literal <script> text",\n  "output_tokens": 0\n}\n'
 const tabItems = [{ value: 'general', label: '基本设置', count: 0 }, { value: 'notifications', label: '通知与偏好设置' }, { value: 'disabled', label: '已停用', disabled: true }, { value: 'access', label: '团队访问和权限设置' }]
 const ranges = [{ value: 12, label: '近 12 小时' }, { value: 24, label: '近 24 小时' }]
@@ -180,6 +183,16 @@ function save() {
             <PCombobox :id="field.controlId" v-model="modelId" v-model:query="modelQuery" label="查找模型"
               :options="modelOptions" placeholder="搜索模型名称" empty-label="没有匹配模型" loading-label="正在查询" />
           </PFormField>
+        </PSettingsSection>
+        <PSettingsSection title="数值设置" data-test="number-settings">
+          <PNumberInput v-model="numberExample" label="数值倍率" :min="0" :max="10" :step="0.1" :precision="2"
+            controls increment-label="增加倍率" decrement-label="减少倍率" :error="numberError"
+            @update:model-value="numberError = ''" @change="numberError = ''" @invalid="numberError = numberErrors[$event.reason]">
+            <template #suffix><span aria-hidden="true">×</span></template>
+          </PNumberInput>
+          <p data-test="number-value">当前数值 {{ numberExample === null ? '未设置' : numberExample }}</p>
+          <PNumberInput :model-value="0" label="只读数值" readonly />
+          <PNumberInput :model-value="2.5" label="禁用数值" disabled />
         </PSettingsSection>
         <PSettingsSection title="页签与草稿">
           <PTabs v-model="tabExample" :items="tabItems" label="设置分类" data-test="tabs-preview">
