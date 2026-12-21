@@ -140,7 +140,7 @@
           <div @click.stop>
             <div v-if="row.client_ip">
               <span class="ops-error-ip">{{ row.client_ip }}</span>
-              <IpGeoCell :ip="row.client_ip" />
+              <IpGeoCell passion :ip="row.client_ip" />
             </div>
             <span v-else class="ops-error-secondary">-</span>
           </div>

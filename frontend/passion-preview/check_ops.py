@@ -347,6 +347,47 @@ def check_error_detail(page, panel, width, mode, shots, requests, failures):
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
 
 
+def check_ip_lookup(page, panel, width, mode, shots, requests, failures):
+    opener = panel.locator('.ops-chart-actions').get_by_role('button', name='请求错误', exact=True)
+    opener.click()
+    dialog = page.get_by_role('dialog', name='请求错误', exact=True)
+    expect(dialog).to_contain_text('fixture error page 1')
+    if width < 768:
+        dialog.locator('.admin-record-details > summary').click()
+    cell = dialog.locator('.ip-geo-cell')
+    fetch = cell.get_by_role('button', name='获取地区', exact=True)
+    expect(fetch).to_be_visible()
+    if width < 1024:
+        assert fetch.bounding_box()['height'] >= 44
+    failures.add('/user/ip-geo')
+    dialog.locator('.ip-geo-toolbar').get_by_role('button', name='批量获取地区', exact=True).click()
+    expect(cell.get_by_role('button', name='获取失败', exact=True)).to_be_visible()
+    expect(page.get_by_role('dialog')).to_have_count(1)
+    cell.get_by_role('button', name='获取失败', exact=True).click()
+    toggle = cell.get_by_role('button', name='ZZ · Fixture region · Synthetic city', exact=True)
+    expect(toggle).to_be_visible()
+    toggle.press('Enter')
+    expect(toggle).to_have_attribute('aria-expanded', 'true')
+    expect(cell.locator('.ip-geo-details')).to_contain_text('Etc/UTC')
+    expect(cell.locator('.ip-geo-attribution')).to_have_attribute('referrerpolicy', 'no-referrer')
+    assert '192.0.2.27' not in cell.locator('a').get_attribute('href')
+    expect(page.get_by_role('dialog')).to_have_count(1)
+    previous = sum(path == '/user/ip-geo' for path, _ in requests)
+    refresh = cell.get_by_role('button', name='刷新地区信息', exact=True)
+    refresh.click()
+    expect(toggle).to_be_visible()
+    assert sum(path == '/user/ip-geo' for path, _ in requests) == previous + 1
+    expect(page.get_by_role('dialog')).to_have_count(1)
+    assert cell.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
+    if shots:
+        cell.scroll_into_view_if_needed()
+        if width >= 768:
+            dialog.locator('.table-wrapper').evaluate('el => el.scrollLeft = el.scrollWidth')
+        dialog.screenshot(path=shots / f'ops-ip-lookup-{width}-{mode}.png', animations='disabled')
+    dialog.get_by_role('button', name='关闭', exact=True).click()
+    expect(opener).to_be_focused()
+
+
 def check_settings(page, panel, width, mode, shots, failures, writes):
     opener = panel.get_by_role('button', name='运维监控设置', exact=True)
     failures.add('/admin/ops/runtime/alert')
@@ -649,6 +690,12 @@ def check(browser, port, width, mode, shots, section='all'):
         if request.method != 'GET':
             payload = request.post_data_json
             writes.append((path, payload))
+            if path == '/user/ip-geo':
+                assert not url.query
+                assert payload == {'ips': ['192.0.2.27']}
+                return route.fulfill(json=dict(code=0, data=[dict(ip='192.0.2.27', country_code='ZZ',
+                    region='Fixture region', city='Synthetic city', organization='Fixture organization',
+                    timezone='Etc/UTC', accuracy=0, latitude='0', longitude='0', source='dbip')]))
             if path in SETTINGS_PATHS:
                 settings[path] = payload
                 return route.fulfill(json=dict(code=0, data=payload))
@@ -685,6 +732,8 @@ def check(browser, port, width, mode, shots, section='all'):
             row = dict(FIXTURES['/admin/ops/request-errors/27'], message=f'fixture error page {current}',
                 group_id=12, group_name='Gemini primary', platform='gemini', user_id=4,
                 user_email='fixture@example.invalid')
+            if section == 'ip':
+                row['client_ip'] = '192.0.2.27'
             return route.fulfill(json=dict(code=0, data=dict(items=[row], total=40, page=current, page_size=10)))
         if path == '/admin/ops/upstream-errors/27':
             return route.fulfill(json=dict(code=0, data=FIXTURES['/admin/ops/request-errors/27']))
@@ -746,11 +795,12 @@ def check(browser, port, width, mode, shots, section='all'):
     page.goto(f'http://127.0.0.1:{port}/admin/ops')
     panel = page.locator('.ops-dashboard')
     expect(panel.locator('.ops-health-score')).to_contain_text('96')
-    if section in ['requests', 'errors', 'summaries', 'detail']:
-        check_section = {'requests': check_requests, 'errors': check_error_lists, 'summaries': check_summaries, 'detail': check_error_detail}[section]
+    if section in ['requests', 'errors', 'summaries', 'detail', 'ip']:
+        check_section = {'requests': check_requests, 'errors': check_error_lists, 'summaries': check_summaries,
+            'detail': check_error_detail, 'ip': check_ip_lookup}[section]
         check_section(page, panel, width, mode, shots, requests, failures)
         assert not errors, errors
-        assert not writes, writes
+        assert all(path == '/user/ip-geo' for path, _ in writes) if section == 'ip' else not writes, writes
         context.close()
         print('ops', section, width, mode, 'passed', flush=True)
         return
@@ -847,7 +897,7 @@ if __name__ == '__main__':
     parser.add_argument('--screenshots', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
     parser.add_argument('--themes', nargs='+', default=['light', 'dark'])
-    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail'], default='all')
+    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail', 'ip'], default='all')
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,7 @@
 <template>
   <div class="flex min-h-0 flex-1 flex-col" :class="{ 'passion-error-table': passion }">
     <div :class="passion ? 'usage-error-records' : 'card flex min-h-0 flex-1 flex-col overflow-hidden'">
-      <IpGeoBatchToolbar :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
+      <IpGeoBatchToolbar :passion="passion" :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
 
       <DataTable
         :columns="columns"
@@ -81,7 +81,7 @@
           <div @click.stop>
             <div v-if="row.client_ip">
               <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ row.client_ip }}</span>
-              <IpGeoCell :ip="row.client_ip" />
+              <IpGeoCell :passion="passion" :ip="row.client_ip" />
             </div>
             <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
           </div>

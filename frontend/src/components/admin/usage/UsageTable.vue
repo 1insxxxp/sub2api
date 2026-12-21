@@ -1,7 +1,8 @@
 <template>
   <div :class="[flat ? '' : 'card overflow-hidden', { 'usage-mobile-cards': compactMobile, 'passion-usage-table': passion }]">
+    <IpGeoBatchToolbar v-if="passion && showIpGeoToolbar" passion :ips="currentPageIps" @failed="emit('ipGeoBatchFailed')" />
     <div
-      v-if="showIpGeoToolbar"
+      v-else-if="showIpGeoToolbar"
       class="flex items-center justify-end gap-2 border-b border-gray-200 px-4 py-2 dark:border-dark-700"
     >
       <span v-if="pendingIpCount > 0" class="text-xs text-gray-500 dark:text-gray-400">
@@ -358,7 +359,7 @@
         <template #cell-ip_address="{ row }">
           <div v-if="row.ip_address">
             <span class="text-sm font-mono text-gray-600 dark:text-gray-400">{{ row.ip_address }}</span>
-            <IpGeoCell :ip="row.ip_address" />
+            <IpGeoCell :passion="passion" :ip="row.ip_address" />
           </div>
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
@@ -672,6 +673,7 @@ function accountBilled(row: { total_cost?: number | null; account_stats_cost?: n
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
+import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
 import type { AdminUsageLog } from '@/types'

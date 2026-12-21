@@ -2236,6 +2236,15 @@
           ]
         },
         {
+          "path": "frontend/src/components/common/IpGeoCell.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PIconButton",
+            "PSpinner"
+          ]
+        },
+        {
           "path": "frontend/src/styles/usage-records.css",
           "styleGuard": true
         }
@@ -2251,7 +2260,7 @@
         "保留原 API、字段、费用精度、筛选值类型、URL 查询条件和导出格式",
         "继续复用 UsageTable、DataTable、DateRangePicker、UserBalanceHistoryModal 和图表的领域格式化逻辑；公共样式限于当前作用域",
         "清理与审核保留确认、拒绝备注及任务请求序号，未执行真实清理或补偿",
-        "IP 批量工具新增可选 Passion 外观，其他调用方维持原样式"
+        "IP 单条与批量查询提供显式 Passion 外观，已迁移的用量和错误列表共用，未接入时保留原样式"
       ],
       "remaining": [
         "移动真机、读屏、跨浏览器和真实业务验收",
@@ -2404,7 +2413,7 @@
         "详情保留模型映射、请求者身份、取消状态、上游证据与载荷去重，失败可单独重试，旧响应隔离；原列表留在详情下层以恢复焦点"
       ],
       "remaining": [
-        "复杂通用表格与 IP 查询工具内部实现仍保留兼容层",
+        "复杂通用表格内部实现仍保留兼容层，IP 查询使用显式公共控件外观",
         "真实设备、读屏、跨浏览器和真实业务验收"
       ],
       "evidence": [

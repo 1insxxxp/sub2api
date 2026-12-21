@@ -1,5 +1,8 @@
 <template>
-  <div v-if="passion && uniqueIps.length" class="ip-geo-toolbar"><span v-if="pendingCount">{{ t('usage.ipGeo.pending', { count: pendingCount }) }}</span><PButton :loading="loading" :disabled="loading || !pendingCount" @click="run">{{ t('usage.ipGeo.batchFetch') }}</PButton></div>
+  <div v-if="passion && uniqueIps.length" class="ip-geo-toolbar" :aria-busy="loading">
+    <span v-if="pendingCount">{{ t('usage.ipGeo.pending', { count: pendingCount }) }}</span>
+    <PButton :loading="loading" :disabled="!pendingCount" @click="run">{{ t(loading ? 'usage.ipGeo.batchFetching' : 'usage.ipGeo.batchFetch') }}</PButton>
+  </div>
   <div
     v-else-if="uniqueIps.length > 0"
     class="flex flex-shrink-0 items-center justify-end gap-2 border-b border-gray-200 px-4 py-2 dark:border-dark-700"
@@ -19,7 +22,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { PButton } from '@/components/passion'
 import { useI18n } from 'vue-i18n'
 import { fetchBatch, getEntry } from '@/utils/ipGeoLookup'
@@ -49,18 +52,24 @@ const pendingCount = computed(() =>
 )
 
 const loading = ref(false)
+let active = true
+onBeforeUnmount(() => { active = false })
 
 const run = async () => {
+  if (loading.value || !pendingCount.value) return
   loading.value = true
   try {
     const ok = await fetchBatch(uniqueIps.value)
-    if (!ok) emit('failed')
+    if (!ok && active) emit('failed')
+  } catch {
+    if (active) emit('failed')
   } finally {
-    loading.value = false
+    if (active) loading.value = false
   }
 }
 </script>
 
 <style scoped>
-.ip-geo-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: var(--p-space-12); padding-block: var(--p-space-8); color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.ip-geo-toolbar { display: flex; min-inline-size: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--p-space-12); padding-block: var(--p-space-8); color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.ip-geo-toolbar > span { overflow-wrap: anywhere; }
 </style>

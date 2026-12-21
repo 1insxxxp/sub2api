@@ -1,5 +1,26 @@
 <template>
-  <div v-if="entry.status === 'idle'" class="mt-0.5 text-xs">
+  <div v-if="passion" class="ip-geo-cell" :aria-busy="entry.status === 'loading'" @click.stop>
+    <PButton v-if="entry.status === 'idle' || entry.status === 'error'" variant="ghost" size="compact" @click="handleFetch">
+      {{ t(entry.status === 'error' ? 'usage.ipGeo.failed' : 'usage.ipGeo.fetch') }}
+    </PButton>
+    <span v-else-if="entry.status === 'loading'" class="ip-geo-loading" role="status">
+      <PSpinner :size="16" label="" />{{ t('usage.ipGeo.fetching') }}
+    </span>
+    <template v-else-if="entry.status === 'success'">
+      <div class="ip-geo-controls">
+        <PButton class="ip-geo-region" variant="ghost" size="compact" :title="tooltipText"
+          :aria-expanded="detailsOpen" :aria-controls="detailId" @click="detailsOpen = !detailsOpen">
+          <span class="ip-geo-label">{{ entry.label }}</span>
+        </PButton>
+        <PIconButton icon="refresh" size="compact" :label="t('usage.ipGeo.refreshTitle')" @click="handleRefresh" />
+      </div>
+      <p v-if="detailsOpen" :id="detailId" class="ip-geo-details">{{ tooltipText || t('usage.ipGeo.offlineHint') }}</p>
+      <a v-if="provider" class="ip-geo-attribution" :href="provider.url" target="_blank"
+        rel="noopener noreferrer" referrerpolicy="no-referrer">{{ provider.label }}</a>
+    </template>
+    <span v-else>{{ t('usage.ipGeo.private') }}</span>
+  </div>
+  <div v-else-if="entry.status === 'idle'" class="mt-0.5 text-xs">
     <button
       type="button"
       class="text-primary-600 underline decoration-dashed underline-offset-2 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
@@ -71,13 +92,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PButton, PIconButton, PSpinner } from '@/components/passion'
 import Icon from '@/components/icons/Icon.vue'
 import { fetchOne, getEntry } from '@/utils/ipGeoLookup'
 
-const props = defineProps<{ ip: string }>()
+const props = defineProps<{ ip: string; passion?: boolean }>()
 const { t } = useI18n()
+const detailId = useId()
 
 const entry = computed(() => getEntry(props.ip))
 const detailsOpen = ref(false)
@@ -113,3 +136,20 @@ const handleRefresh = () => {
 }
 
 </script>
+
+<style scoped>
+.ip-geo-cell { display: grid; min-inline-size: 0; max-inline-size: min(100%, 280px); gap: var(--p-space-4); color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.ip-geo-cell > .p-button { justify-self: start; }
+.ip-geo-controls { display: flex; min-inline-size: 0; align-items: center; gap: var(--p-space-4); }
+.ip-geo-region { min-inline-size: 0; block-size: auto; text-align: start; }
+.ip-geo-region :deep(.p-button-content) { min-inline-size: 0; max-inline-size: 100%; }
+.ip-geo-label { min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; }
+.ip-geo-loading { display: flex; align-items: center; gap: var(--p-space-4); min-block-size: var(--p-size-control-compact); }
+.ip-geo-details { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.ip-geo-attribution { display: inline-flex; justify-self: start; align-items: center; min-block-size: var(--p-size-control-compact); color: var(--p-color-text-secondary); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.ip-geo-attribution:hover { color: var(--p-color-primary); }
+.ip-geo-attribution:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+@media (max-width: 1023px) {
+  .ip-geo-attribution { min-block-size: var(--p-size-touch-target); }
+}
+</style>

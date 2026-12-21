@@ -19,6 +19,8 @@ import { nextTick } from 'vue'
 import en from '@/i18n/locales/en/admin/resources'
 import zh from '@/i18n/locales/zh/admin/resources'
 import UsageTable from '../UsageTable.vue'
+import IpGeoCell from '@/components/common/IpGeoCell.vue'
+import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 
 let locale: 'en' | 'zh' = 'en'
 const localizedMessages: Record<'en' | 'zh', Record<string, string>> = {
@@ -1039,6 +1041,25 @@ describe('admin UsageTable IP geolocation batch toolbar', () => {
     })
     expect(wrapper.text()).toContain('121.35.47.43')
     expect(wrapper.text()).toContain('CN · Guangdong · Shenzhen')
+  })
+
+  it('reuses the Passion lookup controls when the table opts in', async () => {
+    ipGeoMocks.fetchBatch.mockResolvedValue(false)
+    const wrapper = mount(UsageTable, {
+      props: {
+        data: [{ request_id: 'r1', ip_address: '192.0.2.1' }],
+        loading: false,
+        columns: [{ key: 'ip_address', label: 'IP' }],
+        passion: true,
+      },
+      global: { stubs: { DataTable: DataTableStubWithIp, EmptyState: true, Teleport: true } },
+    })
+    expect(wrapper.getComponent(IpGeoCell).props('passion')).toBe(true)
+    const toolbar = wrapper.getComponent(IpGeoBatchToolbar)
+    expect(toolbar.props('passion')).toBe(true)
+    toolbar.vm.$emit('failed')
+    expect(wrapper.emitted('ipGeoBatchFailed')).toHaveLength(1)
+    wrapper.unmount()
   })
 })
 

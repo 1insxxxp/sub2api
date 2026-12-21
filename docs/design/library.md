@@ -57,6 +57,12 @@ const name = ref('')
 | `PAppShell`、`PPageHeader` | 外壳必传 navigationLabel、closeLabel。navigation 插槽取得 close，在窄屏切换页面后调用。页面头必传 title，actions 只承载该页主操作。 |
 | `PListToolbar`、`PSettingsSection` | 列表工具栏支持 `v-model:filters-open`、`filterLabel`、`activeFilters` 和搜索、筛选、操作插槽。设置段支持 title、description、dirty、saving 和 actions。 |
 
+## 领域适配控件
+
+`IpGeoCell` 与 `IpGeoBatchToolbar` 保留在原有 `common` 目录，属于带业务数据的适配控件，不增加公共基础组件数量。传入 `passion` 后使用公共按钮、图标按钮、加载状态与语义变量，未传时保留原外观。用量记录、用户错误列表和运维错误列表按当前页面的外观选择显式传入。
+
+单条查询保留加载、失败重试、地区详情和数据来源，展开按钮通过 `aria-controls` 关联详情。地区文字允许换行，PC 限定单元格宽度，H5 保留至少 44px 操作目标。操作不会触发父记录的详情入口。批量查询对地址去重，查询中和没有待查地址时不再次派发，失败交给页面提示，卸载后不发出迟到的反馈。地址仍仅发往现有鉴权查询接口的请求体，不拼入外部链接或持久化到浏览器。
+
 ## 实例和验收
 
 运行 `node frontend/passion-preview/build.mjs`，查看本地单文件。实现示例在 [样板](../../frontend/passion-preview/PreviewApp.vue) 与 [趋势图](../../frontend/passion-preview/TrafficTrend.vue)。桌面与移动端分别演示表格和记录卡片。导航按同一组入口切换。独立表单采用中文合成内容，接入真实页面时由调用方提供完整国际化文案。
