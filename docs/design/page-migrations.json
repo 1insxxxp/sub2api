@@ -264,7 +264,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/AffiliateView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "affiliate-user"
     },
     {
       "id": "main:/auth/callback",
@@ -1843,6 +1844,35 @@
         "frontend/src/views/__tests__/KeyUsageView.spec.ts",
         "frontend/src/components/layout/__tests__/siteLogoSanitization.spec.ts",
         "frontend/passion-preview/check_key_usage.py"
+      ]
+    },
+    {
+      "id": "affiliate-user",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/user/AffiliateView.vue",
+          "publicComponents": ["PBadge", "PButton", "PEmptyState", "PErrorState", "PIcon", "PIconButton", "PInlineAlert", "PPageHeader", "PRecordCard", "PSkeleton", "PStat", "PTable"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/affiliate/AffiliateTierIdentity.vue",
+          "publicComponents": ["PBadge", "PProgress"],
+          "styleGuard": true
+        }
+      ],
+      "regions": ["返利概览、转入余额、邀请链接与推广文案、阶梯奖励", "等级进度、规则说明、邀请记录与手机操作"],
+      "compatibility": [
+        "保留自动等级与专属比例、阶段指标、返利规则、负额度拦截与服务端时间校准",
+        "领取与转入由服务端确认，转入后同步账户，刷新失败时禁用陈旧操作，重试仅读取",
+        "沿用等级徽章素材，受邀记录仅展示脱敏邮箱、邀请状态及注册时间"
+      ],
+      "remaining": ["移动真机、读屏和跨浏览器验收", "真实返利、领取及转账未执行"],
+      "evidence": [
+        "frontend/src/views/user/__tests__/AffiliateView.spec.ts",
+        "frontend/src/views/user/__tests__/AffiliateView.tiers.spec.ts",
+        "frontend/src/components/affiliate/__tests__/AffiliateTierIdentity.spec.ts",
+        "frontend/passion-preview/check_affiliate_user.py"
       ]
     }
   ]

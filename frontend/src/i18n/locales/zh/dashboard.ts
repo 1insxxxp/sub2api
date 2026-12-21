@@ -976,6 +976,7 @@ export default {
     codeCopied: '邀请码已复制',
     linkCopied: '邀请链接已复制',
     loadFailed: '加载邀请返利数据失败',
+    refreshFailed: '返利数据未更新，请刷新后再操作。',
     transferFailed: '转入余额失败',
     campaign: {
       eyebrow: '推广控制台',
@@ -993,9 +994,10 @@ export default {
       toolsTitle: '邀请工具',
       toolsDescription: '把社群推广常用的邀请码、链接和话术放在这里，复制更顺手。',
       copyPitch: '复制推广文案',
+      pitch: '推广文案',
       pitchCopied: '推广文案已复制',
       pitchTemplate: '这个 AI 站注册即送体验额度，支持 GPT、Claude、Gemini 全模型，每天还可以签到领免费额度：{link}',
-      progressTitle: '当前完成度',
+      progressTitle: '返利概览',
       progressDescription: '合格邀请人数越多，推广等级和返利比例越高，达标后永久保留。',
       qualifiedRatio: '合格率',
       mobileCta: '复制邀请链接'
@@ -1075,6 +1077,9 @@ export default {
       claiming: '领取中...',
       claimSuccess: '已领取兑换码：{code}',
       claimFailed: '领取阶梯奖励失败',
+      claimed: '已领取',
+      claimable: '可领取',
+      locked: '未达标',
       copyCode: '复制兑换码',
       codeCopied: '兑换码已复制'
     },

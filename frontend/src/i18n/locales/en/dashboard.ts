@@ -968,6 +968,7 @@ export default {
     yourCode: 'Your Affiliate Code',
     inviteLink: 'Invite Link',
     copyCode: 'Copy Code',
+    refreshFailed: 'Rebate data is out of date. Refresh before continuing.',
     copyLink: 'Copy Link',
     codeCopied: 'Affiliate code copied',
     linkCopied: 'Invite link copied',
@@ -989,9 +990,10 @@ export default {
       toolsTitle: 'Invite toolkit',
       toolsDescription: 'Keep the code, link, and pitch users need for group sharing in one place.',
       copyPitch: 'Copy pitch',
+      pitch: 'Invitation message',
       pitchCopied: 'Pitch copied',
       pitchTemplate: 'Sign up for trial credits, access GPT, Claude, Gemini, and other models, and check in daily for free credits: {link}',
-      progressTitle: 'Progress center',
+      progressTitle: 'Rebate overview',
       progressDescription: 'More qualified invitees unlock higher permanent promotion tiers and rebate rates.',
       qualifiedRatio: 'Qualified ratio',
       mobileCta: 'Copy invite link'
@@ -1072,6 +1074,9 @@ export default {
       claimSuccess: 'Redeem code claimed: {code}',
       claimFailed: 'Failed to claim milestone reward',
       copyCode: 'Copy code',
+      claimed: 'Claimed',
+      claimable: 'Ready to claim',
+      locked: 'Not qualified',
       codeCopied: 'Redeem code copied'
     },
     transfer: {
