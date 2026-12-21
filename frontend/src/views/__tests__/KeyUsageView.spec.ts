@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
 import KeyUsageView from '../KeyUsageView.vue'
+import { PProgress, PTable, PRecordCard } from '@/components/passion'
 
 const { showInfo, showSuccess, showError, fetchPublicSettings } = vi.hoisted(() => ({
   showInfo: vi.fn(),
@@ -108,6 +109,12 @@ vi.mock('@/stores', () => ({
 }))
 
 describe('KeyUsageView daily detail', () => {
+  function renderView() {
+    return mount(KeyUsageView, {
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, PublicPreferences: true, Icon: true } },
+    })
+  }
+
   beforeEach(() => {
     showInfo.mockReset()
     showSuccess.mockReset()
@@ -278,6 +285,162 @@ describe('KeyUsageView daily detail', () => {
     expect(requestUrl).toContain('start_date=2026-07-13')
     expect(requestUrl).toContain('end_date=2026-07-13')
 
+    wrapper.unmount()
+  })
+
+  it('uses a labeled masked input, validates empty values, and never puts the key into a URL', async () => {
+    const wrapper = renderView()
+    const key = wrapper.get('#usage-api-key')
+    expect(key.attributes('type')).toBe('password')
+    expect(key.attributes('autocomplete')).toBe('off')
+    expect(wrapper.get('label[for="usage-api-key"]').text()).toContain('keyUsage.keyLabel')
+    await wrapper.get('button[aria-controls="usage-api-key"]').trigger('click')
+    expect(key.attributes('type')).toBe('text')
+    await key.trigger('keydown.enter')
+    expect(key.attributes('aria-invalid')).toBe('true')
+    expect(fetch).not.toHaveBeenCalled()
+    await key.setValue('  fixture-key  ')
+    await key.trigger('keydown.enter')
+    await flushPromises()
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(String(url)).not.toContain('fixture-key')
+    expect(init?.headers).toEqual({ Authorization: 'Bearer fixture-key' })
+    expect(JSON.stringify(localStorage)).not.toContain('fixture-key')
+    await key.setValue('another-key')
+    expect(wrapper.find('.key-results').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('separates daily write and model creation tokens, and prefers an explicit zero actual cost', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({
+      mode: 'unrestricted', balance: 0, remaining: 0,
+      usage: { average_duration_ms: 0, rpm: 0, tpm: 0 },
+      daily_usage: [{ date: '2026-12-20', cache_write_tokens: 123, cache_read_tokens: 456, cost: 2.5, actual_cost: 0 }],
+      model_stats: [{ model: 'fixture-model', cache_creation_tokens: 789, cache_read_tokens: 321, cost: 1.5, actual_cost: null }],
+    }) } as Response)
+    const wrapper = renderView()
+    await wrapper.get('#usage-api-key').setValue('fixture-key')
+    await wrapper.get('#usage-api-key').trigger('keydown.enter')
+    await flushPromises()
+    const tables = wrapper.findAllComponents(PTable)
+    const cards = wrapper.findAllComponents(PRecordCard)
+    expect(tables).toHaveLength(2)
+    expect(cards).toHaveLength(2)
+    for (const records of [tables, cards]) {
+      expect(records[0].text()).toContain('123')
+      expect(records[0].text()).toContain('456')
+      expect(records[0].text()).toContain('$0.00')
+      expect(records[0].text()).not.toContain('$2.50')
+      expect(records[1].text()).toContain('789')
+      expect(records[1].text()).toContain('321')
+      expect(records[1].text()).toContain('$1.50')
+    }
+    expect(wrapper.get('.key-stats').text()).toContain('0 ms')
+    expect(wrapper.get('.key-stats').text()).toContain('0 / 0')
+    expect(wrapper.findComponent(PProgress).exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('preserves daily days when selecting a separate custom model range', async () => {
+    const wrapper = renderView()
+    await wrapper.get('#usage-api-key').setValue('fixture-key')
+    await wrapper.get('#usage-api-key').trigger('keydown.enter')
+    await flushPromises()
+    await wrapper.findAll('[data-test="usage-days"] input')[2].setValue(true)
+    await flushPromises()
+    expect(String(vi.mocked(fetch).mock.calls[1][0])).toContain('days=90')
+    await wrapper.findAll('[data-test="usage-range"] input')[3].setValue(true)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    await wrapper.get('[data-test="usage-start"]').setValue('2026-12-01')
+    await wrapper.get('[data-test="usage-end"]').setValue('2026-12-15')
+    await wrapper.get('.key-custom-range').trigger('submit')
+    await flushPromises()
+    const url = new URL(String(vi.mocked(fetch).mock.calls[2][0]))
+    expect(url.searchParams.get('days')).toBe('90')
+    expect(url.searchParams.get('start_date')).toBe('2026-12-01')
+    expect(url.searchParams.get('end_date')).toBe('2026-12-15')
+    expect(url.searchParams.get('timezone')).toBeTruthy()
+    wrapper.unmount()
+  })
+
+  it('renders final quota values without requesting animation frames for reduced motion', async () => {
+    vi.mocked(window.matchMedia).mockImplementation(query => ({ matches: query.includes('reduced-motion') }) as MediaQueryList)
+    const raf = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', raf)
+    const wrapper = renderView()
+    await wrapper.get('#usage-api-key').setValue('fixture-key')
+    await wrapper.get('#usage-api-key').trigger('keydown.enter')
+    await flushPromises()
+    expect(wrapper.get('.key-quota-caption').text()).toContain('10%')
+    expect(wrapper.getComponent(PProgress).props('value')).toBe(10)
+    expect(raf).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('does not show a previous key after a query failure and masks a reflected input on retry', async () => {
+    const wrapper = renderView()
+    await wrapper.get('#usage-api-key').setValue('first-key')
+    await wrapper.get('#usage-api-key').trigger('keydown.enter')
+    await flushPromises()
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: false, json: async () => ({ error: { message: 'Rejected second-key' } }) } as Response)
+    await wrapper.get('#usage-api-key').setValue('second-key')
+    await wrapper.get('#usage-api-key').trigger('keydown.enter')
+    await flushPromises()
+    expect(wrapper.find('.key-results').exists()).toBe(false)
+    expect(wrapper.get('.p-error-state').text()).toContain('Rejected ***')
+    await wrapper.get('.p-error-state button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.p-error-state').exists()).toBe(false)
+    expect(wrapper.find('.key-results').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('retains a previous successful result with a warning on refresh failure', async () => {
+    const wrapper = renderView()
+    await wrapper.get('#usage-api-key').setValue('fixture-key')
+    await wrapper.get('#usage-api-key').trigger('keydown.enter')
+    await flushPromises()
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'))
+    await wrapper.findAll('[data-test="usage-days"] input')[0].setValue(true)
+    await flushPromises()
+    expect(wrapper.get('.p-alert').text()).toContain('offline')
+    expect(wrapper.get('.key-results').text()).toContain('2026-05-19')
+    await wrapper.get('.p-alert button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.p-alert').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('aborts pending queries on unmount and ignores late successes', async () => {
+    let resolve!: (res: Response) => void
+    vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>(done => { resolve = done }))
+    const wrapper = renderView()
+    await wrapper.get('#usage-api-key').setValue('fixture-key')
+    await wrapper.get('#usage-api-key').trigger('keydown.enter')
+    await wrapper.get('#usage-api-key').trigger('keydown.enter')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const signal = vi.mocked(fetch).mock.calls[0][1]?.signal
+    wrapper.unmount()
+    expect(signal?.aborted).toBe(true)
+    resolve({ ok: true, json: async () => ({ balance: 1 }) } as Response)
+    await flushPromises()
+    expect(showSuccess).not.toHaveBeenCalled()
+  })
+
+  it('preserves subscription limits and expiry, including an over-limit window', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({
+      mode: 'unrestricted', planName: 'Fixture subscription', remaining: 0,
+      subscription: { daily_limit_usd: 5, daily_usage_usd: 6, weekly_limit_usd: 20, weekly_usage_usd: 5,
+        monthly_limit_usd: 0, monthly_usage_usd: 5, expires_at: '2026-12-31T12:00:00Z' },
+    }) } as Response)
+    const wrapper = renderView()
+    await wrapper.get('#usage-api-key').setValue('fixture-key')
+    await wrapper.get('#usage-api-key').trigger('keydown.enter')
+    await flushPromises()
+    expect(wrapper.get('#key-status').text()).toBe('Fixture subscription')
+    expect(wrapper.findAllComponents(PProgress).map(item => item.props('value'))).toEqual([100, 25])
+    expect(wrapper.get('.key-quota-grid').text()).toContain('$6.00 / $5.00')
+    expect(wrapper.get('.key-details').text()).toContain('2026')
     wrapper.unmount()
   })
 })

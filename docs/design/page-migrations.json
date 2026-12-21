@@ -423,7 +423,8 @@
       "mode": "main",
       "component": "frontend/src/views/KeyUsageView.vue",
       "shell": "legacy",
-      "status": "pending"
+      "status": "review",
+      "unit": "key-usage"
     },
     {
       "id": "main:/keys",
@@ -1810,6 +1811,38 @@
       "evidence": [
         "frontend/src/views/admin/__tests__/PluginsView.spec.ts",
         "frontend/passion-preview/check_plugins.py"
+      ]
+    },
+    {
+      "id": "key-usage",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/KeyUsageView.vue",
+          "publicComponents": ["PBadge", "PButton", "PEmptyState", "PErrorState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput", "PPageHeader", "PProgress", "PSegmentedControl", "PSkeleton", "PStat"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/usage/KeyUsageBreakdown.vue",
+          "publicComponents": ["PRecordCard", "PTable"],
+          "styleGuard": true
+        }
+      ],
+      "regions": [
+        "公开页导航、密钥查询、限额进度、订阅与钱包信息、Token统计",
+        "按日与按模型两套范围筛选、桌面表格与移动记录"
+      ],
+      "compatibility": [
+        "保留/v1/usage的Authorization请求头、本地日历日期、timezone、独立days与模型统计起止日期参数",
+        "保留总限额、各窗口用量与重置时间、订阅开关、钱包、有效期及actual_cost优先的费用显示",
+        "按日读取cache_write_tokens，模型读取cache_creation_tokens；保留零值，缺失项不补零",
+        "密钥改变时清除旧结果，同一密钥刷新失败保留结果并提示，卸载时取消请求和动画"
+      ],
+      "remaining": ["移动真机、读屏与软键盘验收", "真实密钥与线上网关联调未执行"],
+      "evidence": [
+        "frontend/src/views/__tests__/KeyUsageView.spec.ts",
+        "frontend/src/components/layout/__tests__/siteLogoSanitization.spec.ts",
+        "frontend/passion-preview/check_key_usage.py"
       ]
     }
   ]
