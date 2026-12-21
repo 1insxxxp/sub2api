@@ -54,7 +54,7 @@ describe('AvailableChannelOfferingCard', () => {
     expect(wrapper.text()).toContain('1.23×')
     expect(wrapper.text()).not.toContain('1.239×')
     expect(wrapper.findAll('[data-testid="offering-price-cell"]')).toHaveLength(3)
-    expect(wrapper.get('[data-testid="offering-price-table"]').classes()).toContain('divide-y')
+    expect(wrapper.get('[data-testid="offering-price-table"]').findAll('section.metric-line').length).toBeGreaterThan(0)
     expect(wrapper.get('[data-testid="offering-price-heading"]').text()).toContain('官方价')
     expect(wrapper.get('[data-testid="offering-price-heading"]').text()).toContain('本站价')
     expect(wrapper.text()).toContain('$10.00')
@@ -92,9 +92,8 @@ describe('AvailableChannelOfferingCard', () => {
 
   it('uses a responsive grid without nested model-price markup', async () => {
     const source = await import('../AvailableChannelOfferingCard.vue?raw').then(module => module.default)
-    expect(source).toContain('sm:grid-cols-[minmax(0,1fr)_auto]')
-    expect(source).toContain('grid-cols-[minmax(0,1fr)_auto_auto]')
-    expect(source).toContain('[overflow-wrap:anywhere]')
+    expect(source).toContain('grid-template-columns: minmax(0, 1fr) minmax(0, .95fr) minmax(0, 1.5fr)')
+    expect(source).toContain('overflow-wrap: anywhere')
     expect(source).not.toContain('AvailableChannelModelPrice')
   })
 })

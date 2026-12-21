@@ -53,67 +53,54 @@ const effectiveRateRange = computed(() => {
     value => `${formatAvailableChannelRate(value)}×`,
   )
 })
+const sections = computed(() => [
+  ...(directMetrics.value.length ? [{ key: 'direct', label: '', metrics: directMetrics.value }] : []),
+  ...tiers.value,
+])
 </script>
 
 <template>
-  <article data-testid="flat-offering-card" class="offering-row min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-dark-600 dark:bg-dark-800">
-    <header class="grid min-w-0 gap-3 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-      <div class="min-w-0 flex-1">
-        <div class="flex min-w-0 flex-wrap items-center gap-2">
-          <h4 class="break-words text-sm font-bold text-gray-900 [overflow-wrap:anywhere] dark:text-white">{{ offering.channelName }}</h4>
-          <AvailableChannelPlatformBadge :platform="offering.platform" />
-        </div>
-        <p class="mt-1 break-words text-xs text-gray-500 [overflow-wrap:anywhere] dark:text-gray-400">{{ offering.groupName }}</p>
-      </div>
-      <div class="grid min-w-0 grid-cols-2 divide-x divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-right dark:divide-dark-500 dark:border-dark-500 dark:bg-dark-700/50">
-        <div class="px-2.5 py-1.5">
-          <span class="block text-[10px] text-slate-500 dark:text-slate-400">{{ t(`${catalogKey}.groupRate`) }}</span>
-          <strong class="font-mono text-sm tabular-nums text-slate-700 dark:text-slate-200">{{ formatAvailableChannelRate(offering.model.normalRate) }}×</strong>
-        </div>
-        <div class="px-2.5 py-1.5">
-          <span class="block text-[10px] text-primary-600 dark:text-primary-300">{{ t(`${catalogKey}.effectiveRate`) }}</span>
-          <strong class="font-mono text-sm tabular-nums text-primary-700 dark:text-primary-200">{{ effectiveRateRange }}</strong>
-        </div>
-      </div>
+  <article data-testid="flat-offering-card" class="offering-row">
+    <header>
+      <div class="offering-heading"><h4>{{ offering.channelName }}</h4><AvailableChannelPlatformBadge :platform="offering.platform" /></div>
+      <p>{{ offering.groupName }}</p>
+      <dl>
+        <div><dt>{{ t(catalogKey + '.groupRate') }}</dt><dd>{{ formatAvailableChannelRate(offering.model.normalRate) }}×</dd></div>
+        <div><dt>{{ t(catalogKey + '.effectiveRate') }}</dt><dd>{{ effectiveRateRange }}</dd></div>
+      </dl>
     </header>
-
-    <div v-if="directMetrics.length" data-testid="offering-price-table" class="divide-y divide-slate-100 border-t border-slate-200 px-3 pb-1 dark:divide-dark-600 dark:border-dark-600">
-      <div data-testid="offering-price-heading" class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] gap-2 py-2 text-[10px] font-medium text-slate-400">
-        <span />
-        <span>{{ t(`${catalogKey}.officialPrice`) }}</span>
-        <span>{{ t(`${catalogKey}.sitePrice`) }}</span>
-      </div>
-      <section v-for="metric in directMetrics" :key="metric.key" data-testid="offering-price-cell" class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-2 py-2">
-        <div class="min-w-0">
-          <h5 class="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{{ metric.label }}</h5>
-          <p class="mt-0.5 break-words text-[10px] text-slate-400 [overflow-wrap:anywhere]">{{ metric.unit }}</p>
+    <div v-for="section in sections" :key="section.key" :data-testid="section.label ? 'pricing-tier-flat' : 'offering-price-table'">
+      <h5 v-if="section.label">{{ section.label }}</h5>
+      <template v-if="section.metrics.length">
+        <div data-testid="offering-price-heading" class="metric-line headings">
+          <span /><span>{{ t(catalogKey + '.officialPrice') }}</span><span>{{ t(catalogKey + '.sitePrice') }}</span>
         </div>
-        <span class="break-words font-mono text-xs font-semibold tabular-nums text-slate-500 [overflow-wrap:anywhere] dark:text-slate-300">{{ officialMoney(metric.value.official, metric.scale) }}</span>
-        <div class="min-w-0 text-right">
-          <strong class="break-words font-mono text-xs tabular-nums text-primary-700 [overflow-wrap:anywhere] dark:text-primary-200">{{ siteMoney(metric.value, metric.scale) }}</strong>
-          <p v-if="hasPeak(metric.value)" class="mt-0.5 break-words text-[10px] text-amber-600 [overflow-wrap:anywhere] dark:text-amber-300">{{ t(`${catalogKey}.peakPrice`) }} {{ peakMoney(metric.value, metric.scale) }}</p>
-        </div>
-      </section>
-    </div>
-
-    <div v-for="tier in tiers" :key="tier.key" data-testid="pricing-tier-flat" class="border-t border-amber-200/70 bg-amber-50/60 px-3 py-3 dark:border-amber-500/20 dark:bg-amber-500/10">
-      <h5 class="text-xs font-bold text-amber-800 dark:text-amber-300">{{ tier.label }}</h5>
-      <div v-if="tier.metrics.length" class="mt-2 divide-y divide-amber-200/60 dark:divide-amber-500/20">
-        <section v-for="metric in tier.metrics" :key="metric.key" data-testid="offering-price-cell" class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-2 py-2">
-          <div class="min-w-0">
-            <p class="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{{ metric.label }}</p>
-            <p class="mt-0.5 text-[10px] text-slate-400">{{ metric.unit }}</p>
-          </div>
-          <span class="font-mono text-[11px] tabular-nums text-slate-500">{{ officialMoney(metric.value.official, metric.scale) }}</span>
-          <div class="min-w-0 text-right">
-            <strong class="break-words font-mono text-[11px] tabular-nums text-primary-700 [overflow-wrap:anywhere] dark:text-primary-200">{{ siteMoney(metric.value, metric.scale) }}</strong>
-            <p v-if="hasPeak(metric.value)" class="mt-0.5 break-words text-[10px] text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300">{{ t(`${catalogKey}.peakPrice`) }} {{ peakMoney(metric.value, metric.scale) }}</p>
+        <section v-for="metric in section.metrics" :key="metric.key" data-testid="offering-price-cell" class="metric-line">
+          <div>{{ metric.label }}<p>{{ metric.unit }}</p></div>
+          <span>{{ officialMoney(metric.value.official, metric.scale) }}</span>
+          <div>
+            <strong>{{ siteMoney(metric.value, metric.scale) }}</strong>
+            <p v-if="hasPeak(metric.value)" class="peak">{{ t(catalogKey + '.peakPrice') }} {{ peakMoney(metric.value, metric.scale) }}</p>
           </div>
         </section>
-      </div>
-      <p v-else class="mt-2 text-xs text-amber-700 dark:text-amber-300">{{ t(`${catalogKey}.unpriced`) }}</p>
+      </template>
+      <p v-else>{{ t(catalogKey + '.unpriced') }}</p>
     </div>
-
-    <div v-if="!hasAnyPrice" data-testid="offering-unpriced" class="border-t border-dashed border-amber-300 bg-amber-50 px-3 py-3 text-center text-sm font-medium text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{{ t(`${catalogKey}.unpriced`) }}</div>
+    <p v-if="!hasAnyPrice && !tiers.length" data-testid="offering-unpriced">{{ t(catalogKey + '.unpriced') }}</p>
   </article>
 </template>
+
+<style scoped>
+.offering-row { padding: 12px 16px; border-top: 1px solid var(--p-color-border-subtle); overflow-wrap: anywhere; background: var(--p-color-surface-muted); font: var(--p-type-caption); }
+h4, h5, dd { color: var(--p-color-text); font: var(--p-type-label); }
+.offering-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+h5 { margin-block: 12px 4px; }
+p, dt, .headings { color: var(--p-color-text-secondary); }
+dl { display: flex; justify-content: space-between; gap: 8px; padding-block: 8px; }
+dl div:last-child { text-align: end; }
+.metric-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .95fr) minmax(0, 1.5fr); align-items: baseline; gap: 6px; padding-block: 6px; text-align: end; }
+.metric-line > :first-child { text-align: start; }
+section.metric-line { border-top: 1px solid var(--p-color-border-subtle); }
+section.metric-line > span, strong, dd { font-family: var(--p-font-mono); }
+.peak { color: var(--p-color-warning); }
+</style>

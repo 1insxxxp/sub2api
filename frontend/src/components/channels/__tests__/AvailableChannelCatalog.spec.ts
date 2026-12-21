@@ -395,11 +395,8 @@ describe('AvailableChannelCatalog', () => {
     expect(navigation.classes()).not.toContain('max-h-[640px]')
     const firstItem = wrapper.get('[data-testid="channel-nav-item"]')
     expect(firstItem.classes()).toContain('w-full')
-    expect(firstItem.classes()).toEqual(expect.arrayContaining([
-      'hover:border-primary-200',
-      'focus-visible:ring-2',
-      'focus-visible:ring-offset-2',
-    ]))
+    expect(firstItem.classes()).toContain('channel-option')
+    expect(firstItem.attributes('role')).toBe('option')
     const platformRow = firstItem.get('[data-testid="channel-nav-platforms"]')
     const countRow = firstItem.get('[data-testid="channel-nav-counts"]')
     expect(platformRow.element.parentElement).toBe(firstItem.element)
@@ -427,7 +424,7 @@ describe('AvailableChannelCatalog', () => {
     const source = readFileSync(catalogPath, 'utf8')
 
     expect(wrapper.element).toBe(host.element)
-    expect(host.classes()).toContain('table-wrapper')
+    expect(host.classes()).toContain('channel-catalog')
     expect(host.classes()).not.toContain('h-full')
     expect(host.classes()).toContain('min-h-0')
     expect(host.classes()).not.toContain('[container-type:size]')

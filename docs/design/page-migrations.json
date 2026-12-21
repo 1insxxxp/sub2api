@@ -318,7 +318,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/AvailableChannelsView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "available-channels"
     },
     {
       "id": "main:/balance-transfer",
@@ -628,6 +629,22 @@
     }
   ],
   "units": [
+    {
+      "id": "available-channels",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/views/user/AvailableChannelsView.vue", "styleGuard": true, "publicComponents": ["PButton", "PEmptyState"] },
+        { "path": "frontend/src/components/channels/AvailableChannelCatalog.vue", "styleGuard": true, "publicComponents": ["PEmptyState", "PInlineAlert", "PSkeleton"] },
+        { "path": "frontend/src/components/channels/AvailableChannelsToolbar.vue", "styleGuard": true, "publicComponents": ["PIconButton", "PSearchInput", "PSelect"] },
+        { "path": "frontend/src/components/channels/AvailableChannelPicker.vue", "styleGuard": true, "publicComponents": ["PIcon", "PIconButton", "PSearchInput"] },
+        { "path": "frontend/src/components/channels/AvailableChannelModelList.vue", "styleGuard": true, "publicComponents": ["PEmptyState", "PIcon"] },
+        { "path": "frontend/src/components/channels/AvailableChannelOfferingCard.vue", "styleGuard": true, "publicComponents": [] }
+      ],
+      "regions": ["桌面渠道导航、移动选择器、平台筛选、搜索、加载与重试", "模型价格对照、倍率区间、分段和高峰时段明细、专属倍率加载失败提示"],
+      "compatibility": ["平台标记保留原有 GroupBadge 和 PlatformIcon。仅迁移当前路由实际使用的模型列表，旧版分组视图与旧表格仍保留。"],
+      "remaining": ["移动真机、读屏及真实渠道数据验收。"],
+      "evidence": ["frontend/src/views/user/__tests__/AvailableChannelsView.spec.ts", "frontend/src/components/channels/__tests__/AvailableChannelCatalog.spec.ts", "frontend/src/components/channels/__tests__/AvailableChannelModelListView.spec.ts", "frontend/passion-preview/check_channels.py"]
+    },
     {
       "id": "custom-groups",
       "status": "review",
