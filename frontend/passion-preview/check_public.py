@@ -51,6 +51,19 @@ def check(browser, args, width, mode):
             page.wait_for_function("document.querySelector('.hero-mark img')?.naturalWidth > 0")
             expect(page.locator('.entry-hero canvas')).to_have_count(0)
             expect(page.locator('.families li')).to_have_count(6)
+            if mode == 'dark':
+                dark_visual = page.locator('.public-home').evaluate("""el => {
+                  const paper = getComputedStyle(el).backgroundColor.match(/[\\d.]+/g).slice(0, 3).map(Number)
+                  const mark = el.querySelector('.hero-mark img')
+                  return {
+                    paper,
+                    filter: getComputedStyle(mark).filter,
+                    glow: getComputedStyle(el.querySelector('.hero-mark'), '::before').boxShadow,
+                  }
+                }""")
+                assert max(dark_visual['paper']) <= 8, dark_visual
+                assert dark_visual['filter'] == 'brightness(0)', dark_visual
+                assert dark_visual['glow'] != 'none', dark_visual
             mark = page.locator('.hero-mark img').bounding_box()
             title = page.locator('h1').bounding_box()
             buttons = page.locator('.cta a').all()
