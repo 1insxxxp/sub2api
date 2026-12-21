@@ -10,11 +10,12 @@ withDefaults(defineProps<{
   size?: ControlSize
   disabled?: boolean
   loading?: boolean
-}>(), { variant: 'ghost' })
+  tooltip?: boolean
+}>(), { variant: 'ghost', tooltip: true })
 </script>
 
 <template>
-  <PButton class="p-icon-button" :aria-label="label" :title="label" :variant="variant"
+  <PButton class="p-icon-button" :aria-label="label" :title="tooltip ? label : undefined" :variant="variant"
     :size="size" :disabled="disabled" :loading="loading">
     <PIcon :name="icon" />
   </PButton>

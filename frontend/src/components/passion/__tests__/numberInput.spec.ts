@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { h, ref } from 'vue'
+import { h, nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { PNumberInput } from '../index'
 
@@ -176,10 +176,12 @@ describe('PNumberInput', () => {
   })
 
   it('forwards changing field attributes while keeping layout classes on the wrapper', async () => {
-    const wrapper = mount(PNumberInput, { props: { modelValue: 1 }, attrs: { autocomplete: 'off', class: 'layout-cell' } })
+    const autocomplete = ref('off')
+    const wrapper = mount({ setup: () => () => h(PNumberInput, { modelValue: 1, autocomplete: autocomplete.value, class: 'layout-cell' }) })
     expect(wrapper.classes()).toContain('layout-cell')
     expect(wrapper.get('input').classes()).not.toContain('layout-cell')
-    await wrapper.setProps({ autocomplete: 'on' })
+    autocomplete.value = 'on'
+    await nextTick()
     expect(wrapper.get('input').attributes('autocomplete')).toBe('on')
     wrapper.unmount()
   })

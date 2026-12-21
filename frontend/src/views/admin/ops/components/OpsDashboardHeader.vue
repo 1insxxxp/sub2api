@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PBadge, PButton, PDialog, PFormField, PIconButton, PInlineAlert, PInput, PPageHeader, PProgress, PSegmentedControl, PSelect, PStat, PStatusBadge } from '@/components/passion'
+import { PBadge, PButton, PDialog, PFormField, PIconButton, PInlineAlert, PInput, PPageHeader, PProgress, PSegmentedControl, PSelect, PStat, PStatusBadge, PTooltip } from '@/components/passion'
 import type { Tone } from '@/components/passion'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import { adminAPI } from '@/api'
@@ -858,10 +858,18 @@ function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'cri
   <section class="ops-overview" :data-fullscreen="!!fullscreen">
     <PPageHeader :title="t('admin.ops.title')">
       <template #actions>
-        <PIconButton v-if="!fullscreen" icon="refresh" :label="t('common.refresh')" :loading="loading" @click="handleToolbarRefresh" />
-        <PIconButton v-if="!fullscreen" icon="bell" :label="t('admin.ops.alertRules.title')" @click="emit('openAlertRules')" />
-        <PIconButton v-if="!fullscreen" icon="cog" :label="t('admin.ops.settings.title')" @click="emit('openSettings')" />
-        <PIconButton :icon="fullscreen ? 'x' : 'externalLink'" :label="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')" @click="fullscreen ? emit('exitFullscreen') : emit('enterFullscreen')" />
+        <PTooltip v-if="!fullscreen" :content="t('common.refresh')">
+          <template #trigger><PIconButton icon="refresh" :label="t('common.refresh')" :tooltip="false" :loading="loading" @click="handleToolbarRefresh" /></template>
+        </PTooltip>
+        <PTooltip v-if="!fullscreen" :content="t('admin.ops.alertRules.title')">
+          <template #trigger><PIconButton icon="bell" :label="t('admin.ops.alertRules.title')" :tooltip="false" @click="emit('openAlertRules')" /></template>
+        </PTooltip>
+        <PTooltip v-if="!fullscreen" :content="t('admin.ops.settings.title')">
+          <template #trigger><PIconButton icon="cog" :label="t('admin.ops.settings.title')" :tooltip="false" @click="emit('openSettings')" /></template>
+        </PTooltip>
+        <PTooltip :content="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')">
+          <template #trigger><PIconButton :icon="fullscreen ? 'x' : 'externalLink'" :label="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')" :tooltip="false" @click="fullscreen ? emit('exitFullscreen') : emit('enterFullscreen')" /></template>
+        </PTooltip>
       </template>
     </PPageHeader>
     <div class="ops-toolbar">

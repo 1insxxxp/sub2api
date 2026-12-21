@@ -36,7 +36,7 @@ summary { font: var(--p-type-label); color: var(--p-color-text-secondary); curso
 .catalog-row summary code { flex: 1; color: var(--p-color-text); }
 .catalog-row summary > span:first-of-type { width: 14%; color: var(--p-color-text-secondary); font: var(--p-type-label); }
 .catalog-row .detail { padding: 4px 12px 20px 26px; }
-.art-tools, .sample-row { display: flex; align-items: center; gap: var(--p-space-12); }
+.art-tools, .sample-row, .tooltip-examples { display: flex; align-items: center; gap: var(--p-space-12); }
 .art-tools .p-segment { margin-inline-end: auto; }
 .art-stage > .p-illustration { justify-self: center; }
 .art-stage {

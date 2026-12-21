@@ -2,7 +2,7 @@
 
 ## 版本与适用范围
 
-本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 37 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 21 个组件仍需实现。
+本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 38 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 20 个组件仍需实现。
 
 ## 接入方式
 
@@ -34,7 +34,8 @@ const name = ref('')
 
 | 入口 | 当前用法与状态 |
 | --- | --- |
-| `PButton`、`PIconButton`、`PIcon` | primary、secondary、ghost、danger，compact、default、comfortable 三档。loading 保留宽度并禁用。图标按钮必传 `icon` 和 `label`，预览以原生 title 提示。PIcon 有 label 才作为信息图形。 |
+| `PButton`、`PIconButton`、`PIcon` | primary、secondary、ghost、danger，compact、default、comfortable 三档。loading 保留宽度并禁用。图标按钮必传 `icon` 和 `label`，默认保留原生 title；传 tooltip=false 后由外部 PTooltip 提供说明。PIcon 有 label 才作为信息图形。 |
+| `PTooltip` | 必传纯文本 content，trigger 插槽放一个单根控件，保留 ref、事件和现有 aria-describedby。默认 top、300ms 首次悬停、80ms 离开，同文档连续切换立即显示，键盘聚焦立即显示。Esc、滚动、外部按下、隐藏页面或禁用时关闭；点击行为不受阻。公开 dismiss 和 update:open。原生 Popover API 缺失时回退 title。 |
 | `PFormField`、`PInput`、`PTextarea` | `label`、`help`、`error`、`required` 放在字段层。插槽传递 `controlId`、`describedBy`、`invalid`，由调用方绑定至实际控件。单行输入提供前后插槽和 focus、select。只读与禁用使用原生属性。 |
 | `PCheckbox`、`PSwitch` | 布尔 v-model，必传 label。前者支持 indeterminate、hideLabel，后者支持 loading、disabled。切换只发出值，不写远端。 |
 | `PSelect`、`PSegmentedControl` | `label`、`options`、v-model，选项为 `{ value, label, disabled? }`。前者可空、可设置 placeholder，支持键盘与禁用项。后者为短枚举，使用同组单选语义。暂未提供多选、搜索或清空按钮。 |
@@ -76,6 +77,7 @@ const name = ref('')
 | 表单与反馈 → 清空名称 → 保存 → 修正 | 字段错误关联、校验、输入保留、按钮状态 |
 | 表单与反馈 → 模型目录与页签 | 中文输入法、空结果、明确选择、取消恢复；键盘移焦、激活和面板草稿保留 |
 | 表单与反馈 → 数值设置 | 空值、零、小数暂态、范围错误、命名步进按钮、只读与禁用、父层更新 |
+| 表单与反馈 → 操作提示 | 悬停延迟、连续切换、焦点、Esc、边缘翻转、滚动关闭、纯文字与主题继承 |
 | 颜色与排版 → 切主题 → 组件目录 | 色板和样式同源，搜索能区分已实现与规划 |
 | [插画与动效](../../frontend/passion-preview/FeedbackGallery.vue) → 连接中断 → 重新连接 | 逐场景重播、静态缩略图、加载状态、单次重试、通知去重和回焦 |
 

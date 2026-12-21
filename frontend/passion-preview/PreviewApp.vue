@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
   PAppShell, PBadge, PButton, PCheckbox, PCodeBlock, PCombobox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
-  PInlineAlert, PInput, PListToolbar, PNumberInput, PPagination, PPageHeader, PProgress, PRecordCard, PSegmentedControl,
+  PInlineAlert, PInput, PListToolbar, PNumberInput, PPagination, PPageHeader, PProgress, PRecordCard, PSegmentedControl, PTooltip,
   PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea,
   PTabs, PThemePicker, themeColors, usePassionTheme, type Tone
 } from '../src/components/passion'
@@ -111,7 +111,9 @@ function save() {
       <template #header>
         <strong>Passion UI</strong><span class="version">v{{ tokens.specVersion }}</span>
         <PBadge v-if="index < 3">示例数据</PBadge>
-        <PIconButton class="theme-action" :icon="theme === 'light' ? 'moon' : 'sun'" :label="theme === 'light' ? '切换深色' : '切换浅色'" @click="theme = theme === 'light' ? 'dark' : 'light'" />
+        <PTooltip :content="theme === 'light' ? '切换深色' : '切换浅色'" placement="bottom-end">
+          <template #trigger><PIconButton class="theme-action" :icon="theme === 'light' ? 'moon' : 'sun'" :label="theme === 'light' ? '切换深色' : '切换浅色'" :tooltip="false" @click="theme = theme === 'light' ? 'dark' : 'light'" /></template>
+        </PTooltip>
       </template>
       <PPageHeader :title="page.title">
         <template v-if="index < 2" #actions><PSegmentedControl v-model="hours" :options="ranges" label="统计范围" /></template>
@@ -193,6 +195,16 @@ function save() {
           <p data-test="number-value">当前数值 {{ numberExample === null ? '未设置' : numberExample }}</p>
           <PNumberInput :model-value="0" label="只读数值" readonly />
           <PNumberInput :model-value="2.5" label="禁用数值" disabled />
+        </PSettingsSection>
+        <PSettingsSection title="操作提示">
+          <div class="tooltip-examples" data-test="tooltip-examples">
+            <PTooltip content="刷新保留当前筛选条件">
+              <template #trigger><PIconButton icon="refresh" label="刷新预览" :tooltip="false" /></template>
+            </PTooltip>
+            <PTooltip content="查看当前所选记录的完整信息，保留原有查询与筛选条件。" placement="right-start">
+              <template #trigger><PIconButton icon="infoCircle" label="查看说明" :tooltip="false" /></template>
+            </PTooltip>
+          </div>
         </PSettingsSection>
         <PSettingsSection title="页签与草稿">
           <PTabs v-model="tabExample" :items="tabItems" label="设置分类" data-test="tabs-preview">

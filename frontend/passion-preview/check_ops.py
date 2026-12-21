@@ -687,6 +687,38 @@ def check_logs(page, panel, width, mode, shots, requests, failures, writes):
         logs.screenshot(path=shots / f'ops-logs-{width}-{mode}.png', animations='disabled')
 
 
+def check_tooltips(page, panel, width, mode, shots):
+    buttons = panel.locator('.p-page-header .p-actions > button')
+    expect(buttons).to_have_count(4)
+    tip = page.get_by_role('tooltip')
+    for button in buttons.all():
+        button.focus()
+        expect(tip).to_be_visible()
+        expect(tip).to_have_text(button.get_attribute('aria-label'))
+        assert button.get_attribute('aria-describedby') == tip.get_attribute('id')
+        button.press('Escape')
+        expect(tip).to_have_count(0)
+        expect(button).to_be_focused()
+    settings = buttons.nth(2)
+    settings.click()
+    dialog = page.get_by_role('dialog', name='运维监控设置', exact=True)
+    expect(dialog).to_be_visible()
+    close = dialog.locator('header > button')
+    close.focus()
+    expect(tip).to_be_visible()
+    assert tip.evaluate("el => el.matches(':popover-open')")
+    if shots and width in [390, 1440]:
+        page.screenshot(path=shots / f'ops-tooltip-dialog-{width}-{mode}.png')
+    close.press('Escape')
+    expect(tip).to_have_count(0)
+    expect(dialog).to_be_visible()
+    expect(close).to_be_focused()
+    close.press('Escape')
+    expect(dialog).to_have_count(0)
+    expect(settings).to_be_focused()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+
+
 def check(browser, port, width, mode, shots, section='all'):
     palette = {320: 'teal', 768: 'coral', 1024: 'graphite'}.get(width, 'blue')
     context = browser.new_context(viewport=dict(width=width, height=960), has_touch=width < 1024,
@@ -819,6 +851,13 @@ def check(browser, port, width, mode, shots, section='all'):
     page.goto(f'http://127.0.0.1:{port}/admin/ops')
     panel = page.locator('.ops-dashboard')
     expect(panel.locator('.ops-health-score')).to_contain_text('96')
+    if section == 'tooltips':
+        check_tooltips(page, panel, width, mode, shots)
+        assert not errors, errors
+        assert not writes, writes
+        context.close()
+        print('ops', section, width, mode, 'passed', flush=True)
+        return
     if section == 'numeric':
         check_logs(page, panel, width, mode, shots, requests, failures, writes)
         check_rules(page, panel, width, mode, shots, failures, writes)
@@ -935,7 +974,7 @@ if __name__ == '__main__':
     parser.add_argument('--screenshots', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
     parser.add_argument('--themes', nargs='+', default=['light', 'dark'])
-    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail', 'ip', 'settings', 'numeric'], default='all')
+    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail', 'ip', 'settings', 'numeric', 'tooltips'], default='all')
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)

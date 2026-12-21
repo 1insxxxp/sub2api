@@ -115,7 +115,7 @@ label 生成 aria-label，规范目标使用 PTooltip 解释，不依赖 title�
 
 ### 兼容
 
-预览已导出，目前使用原生 title。完整 Tooltip 需实现后再登记，当前不能声称键盘说明全部就绪。图标名称以既有 IconName 为准。
+预览已导出，独立使用时默认保留原生 title。需要统一提示外观时，由 PTooltip 的 trigger 插槽包裹并传 tooltip=false，保持按钮单根结构、原有 ref 与事件。显式切换属性与公开 focus 方法仍待补齐，图标名称以既有 IconName 为准。
 
 ### 验收
 

@@ -24,7 +24,7 @@ type Methods = { dismiss: () => void }
 | --- | --- |
 | default | 默认不显示。 |
 | hover | 首次 300ms，同组连续移动立即切换，指针能进入内容。 |
-| focus-visible | 触发器聚焦即可显示，并保留直到离开或 Esc。 |
+| focus-visible | 聚焦立即显示，焦点离开且没有悬停时立即关闭，避免拦截下一个控件的 Esc。指针移入提示的宽限时间仅用于悬停。 |
 | pressed | 不适用，不拦截触发器点击。 |
 | selected | 不适用。 |
 | disabled | 不挂关联说明，不监听显示。 |
@@ -50,7 +50,9 @@ type Methods = { dismiss: () => void }
 
 ### 兼容
 
-规划组件。原 HelpTooltip 含交互内容时归 PPopover，不能只替换外壳。此示例使用目标 PIconButton 的 tooltip=false 关闭内部提示，该属性在当前预览中尚未实现。
+已提供预览实现。trigger 插槽必须只有一个元素或单根组件，原有 ref、事件、属性与按钮布局保留；多个根节点不会注入提示。PIconButton 的 tooltip=false 关闭原生 title，由 PTooltip 提供说明。原 HelpTooltip 含交互内容时归 PPopover，不能只替换外壳。
+
+自定义提示使用原生 Popover API 进入顶层并继承当前主题。缺少该 API 的浏览器回退原生 title，不渲染可能被裁切的固定浮层。回退下的外观、延迟与键盘提示取决于浏览器，尚未承诺相同体验。重要信息始终保留在正文或显式帮助入口中。
 
 ### 验收
 

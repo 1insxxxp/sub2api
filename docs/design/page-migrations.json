@@ -2292,7 +2292,7 @@
         {
           "path": "frontend/src/views/admin/ops/components/OpsDashboardHeader.vue",
           "styleGuard": true,
-          "publicComponents": ["PBadge", "PButton", "PDialog", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PPageHeader", "PProgress", "PSegmentedControl", "PSelect", "PStat", "PStatusBadge"]
+          "publicComponents": ["PBadge", "PButton", "PDialog", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PPageHeader", "PProgress", "PSegmentedControl", "PSelect", "PStat", "PStatusBadge", "PTooltip"]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsDashboardSkeleton.vue",

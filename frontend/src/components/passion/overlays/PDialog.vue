@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import PIconButton from '../controls/PIconButton.vue'
+import PTooltip from './PTooltip.vue'
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -61,7 +62,9 @@ onBeforeUnmount(() => dialog.value?.close())
     <div v-if="open" class="p-dialog-inner">
       <header>
         <h2 :id="titleId" ref="heading" tabindex="-1">{{ title }}</h2>
-        <PIconButton v-if="dismissible" icon="x" :label="closeLabel" @click="requestClose('trigger')" />
+        <PTooltip v-if="dismissible" :content="closeLabel" placement="bottom-end">
+          <template #trigger><PIconButton icon="x" :label="closeLabel" :tooltip="false" @click="requestClose('trigger')" /></template>
+        </PTooltip>
       </header>
       <div class="p-dialog-body"><slot /></div>
       <footer v-if="$slots.footer"><slot name="footer" /></footer>

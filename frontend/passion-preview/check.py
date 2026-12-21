@@ -106,6 +106,16 @@ def main():
                 for _ in range(6):
                     page.keyboard.press("Tab")
                     assert dialog.evaluate("dialog => dialog.contains(document.activeElement)"), "Focus escaped modal"
+                close = dialog.locator('header button')
+                expect(dialog.locator('footer button')).to_be_focused()
+                expect(dialog.get_by_role('tooltip')).to_have_count(0)
+                page.keyboard.press('Shift+Tab')
+                expect(close).to_be_focused()
+                hint = dialog.get_by_role('tooltip')
+                expect(hint).to_be_visible()
+                page.keyboard.press('Escape')
+                expect(hint).to_have_count(0)
+                expect(close).to_be_focused()
                 page.keyboard.press("Escape")
                 expect(dialog).to_have_count(0)
                 expect(trigger).to_be_focused()

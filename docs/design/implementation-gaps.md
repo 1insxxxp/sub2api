@@ -1,11 +1,11 @@
 # 规范与预览实现差异
 
-2026年12月21日核对。详细规范为1.2.0，组件代码为0.4.0预览。下表列出37项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
+2026年12月21日核对。详细规范为1.2.0，组件代码为0.4.0预览。下表列出38项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
 
 | 组件 | 当前预览 | 规范目标中的扩展或行为核对 |
 | --- | --- | --- |
 | PButton | 四种variant、三档size、原生type、disabled/loading、三插槽 | 显式pressed/expanded/controls及公开focus方法需补齐；当前可通过原生aria透传。 |
-| PIconButton | icon/label、size/variant/loading/disabled，原生title | 完整PTooltip、显式切换/展开语义、focus方法需补，当前不要依赖目标tooltip属性。 |
+| PIconButton | icon/label、size/variant/loading/disabled，tooltip=false 可关闭原生title，由外部PTooltip统一提示 | 显式切换/展开语义、focus方法需补；单独使用的现有调用保留原生title。 |
 | PIcon | 使用small/default/large尺寸，按label提供语义 | 目标数值16/18/20/24、decorative显式契约需要适配，不把数值size示例直接用于预览。 |
 | PInput | 字符串v-model、type、前后插槽、focus/select、原生属性 | 组合标签/错误仍使用PFormField；目标独立字段包装、size、显式事件与密码显隐需要核对/补齐。 |
 | PTextarea | 字符串v-model、rows、原生textarea属性 | 当前无独立标签包装/显式focus/select，使用PFormField；resize变体和目标事件需补。 |
@@ -41,10 +41,11 @@
 | PTabs | 字符串和数字值、关联语义、手动或自动激活、懒挂载及状态保留、禁用跳过、移除面板卸载、横向滚动与焦点方法 | 非法值由父层修复并在 invalid 插槽提供说明。移动真机、读屏和复杂嵌套面板仍需逐页验收。 |
 | PCombobox | 受控查询和选中值、本地筛选与远端搜索事件、禁用与只读、中文输入、加载与失败重试、焦点方法，共用选择器浮层定位 | 不支持自由添加和清空按钮。远端请求去抖和过期响应由父层管理，千条目录暂未虚拟化；移动真机软键盘待验收。 |
 | PNumberInput | 数值与空值、编辑缓冲、范围与精度校验、输入法、受控更新、原生表单有效性、locale 记号、可选命名步进按钮、focus/select | 采用 JS number，不能处理账务高精度字符串。locale 不接受分组符，缺少步进按钮名称时保留纯文本输入。移动真机软键盘、跨浏览器和读屏待验收。 |
+| PTooltip | 纯文字、十种定位、悬停与焦点、连续切换、原有ref与事件保留、滚动和Esc关闭、顶层主题继承 | 要求单根触发器。Popover API缺失回退原生title，体验取决于浏览器。触屏只作为增强，重要信息需显式入口。跨浏览器和读屏待验收。 |
 
-## 尚无导出的21项
+## 尚无导出的20项
 
-PLink、PCopyButton、PRadioGroup、PSlider、PFormSection、PMultiSelect、PDateRangePicker、PFileUpload、PSecretText、PTooltip、PPopover、PMenu、PConfirmDialog、PDrawer、PBreadcrumbs、PDataTable、PDescriptionList、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
+PLink、PCopyButton、PRadioGroup、PSlider、PFormSection、PMultiSelect、PDateRangePicker、PFileUpload、PSecretText、PPopover、PMenu、PConfirmDialog、PDrawer、PBreadcrumbs、PDataTable、PDescriptionList、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
 
 这些组件已有详细规则及目标示例，实现任务开始时从规范补代码、测试、预览和公开导出。应用页面继续沿用现有兼容组件，不为匹配文档一次性替换。
 
