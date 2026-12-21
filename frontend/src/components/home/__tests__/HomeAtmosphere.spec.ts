@@ -12,12 +12,13 @@ vi.mock('@vueuse/core', () => ({
   useIntersectionObserver: (_target: unknown, callback: typeof state.intersect) => { state.intersect = callback }
 }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock('../DaySkyScene.vue', () => ({ __esModule: true, default: { props: ['paused'], template: '<canvas class="day-test" :data-paused="paused" />' } }))
+vi.mock('../DaySkyScene.vue', () => ({ __esModule: true, default: { name: 'DaySkyTest', props: ['paused', 'resume'], emits: ['suspend'], template: '<canvas class="day-test" :data-paused="paused" />' } }))
 vi.mock('../RelayScene.vue', () => ({ __esModule: true, default: { props: ['paused'], template: '<canvas class="night-test" :data-paused="paused" />' } }))
 
 const pages: ReturnType<typeof mount>[] = []
+const SceneTransition = { name: 'SceneTransition', props: ['name', 'duration', 'persisted'], emits: ['after-leave'], template: '<slot />' }
 function render(dark = false) {
-  const page = mount(HomeAtmosphere, { props: { dark }, global: { stubs: { transition: true } } })
+  const page = mount(HomeAtmosphere, { props: { dark }, global: { stubs: { transition: SceneTransition } } })
   pages.push(page)
   return page
 }
@@ -29,7 +30,7 @@ afterEach(() => {
 })
 
 describe('Home atmosphere', () => {
-  it('keeps fallback clouds and five birds, and loads only the active scene', async () => {
+  it('freezes the outgoing canvas until the crossfade ends, then releases its resources', async () => {
     const page = render()
     await flushPromises()
     expect(page.findAll('.cloud')).toHaveLength(2)
@@ -42,11 +43,48 @@ describe('Home atmosphere', () => {
     expect(page.find('.night-test').exists()).toBe(false)
     await page.setProps({ dark: true })
     await flushPromises()
+    expect(page.find('.day-test').exists()).toBe(true)
+    expect(page.get('.day-test').attributes('data-paused')).toBe('true')
+    expect(page.get('.night-test').attributes('data-paused')).toBe('false')
+    page.findAllComponents(SceneTransition)[1].vm.$emit('after-leave')
+    await nextTick()
     expect(page.find('.day-test').exists()).toBe(false)
     expect(page.find('.night-test').exists()).toBe(true)
     await page.setProps({ dark: false })
     await flushPromises()
     expect(page.find('.day-test').exists()).toBe(true)
+    expect(page.get('.night-test').attributes('data-paused')).toBe('true')
+    page.findAllComponents(SceneTransition)[0].vm.$emit('after-leave')
+    await nextTick()
+    expect(page.find('.night-test').exists()).toBe(false)
+  })
+
+  it('ignores an obsolete exit event after a rapid theme reversal and preserves the day frame', async () => {
+    const page = render()
+    await flushPromises()
+    const scene = page.findComponent({ name: 'DaySkyTest' })
+    const canvas = page.get('.day-test').element
+    await page.setProps({ dark: true })
+    await page.setProps({ dark: false })
+    page.findAllComponents(SceneTransition)[1].vm.$emit('after-leave')
+    await nextTick()
+    expect(page.get('.day-test').element).toBe(canvas)
+    expect(page.get('.day-test').attributes('data-paused')).toBe('false')
+    // The last displayed frame is supplied to the next day renderer after a completed exit.
+    scene.vm.$emit('suspend', { time: 12.4, x: 0.2, y: -0.1 })
+    await page.setProps({ dark: true })
+    page.findAllComponents(SceneTransition)[1].vm.$emit('after-leave')
+    await nextTick()
+    await page.setProps({ dark: false })
+    await flushPromises()
+    expect(page.findComponent({ name: 'DaySkyTest' }).props('resume')).toEqual({ time: 12.4, x: 0.2, y: -0.1 })
+  })
+
+  it('starts in the night without allocating a day renderer', async () => {
+    const page = render(true)
+    await flushPromises()
+    expect(page.find('.day-test').exists()).toBe(false)
+    expect(page.find('.night-test').exists()).toBe(true)
   })
 
   it('keeps the same flock during theme switches and rests it at night', async () => {
