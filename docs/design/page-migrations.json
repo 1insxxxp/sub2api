@@ -216,7 +216,7 @@
       "mode": "main",
       "component": "frontend/src/views/admin/RiskControlView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review"
     },
     {
       "id": "main:/admin/settings",
@@ -224,7 +224,7 @@
       "mode": "main",
       "component": "frontend/src/views/admin/SettingsView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review"
     },
     {
       "id": "main:/admin/subscriptions",

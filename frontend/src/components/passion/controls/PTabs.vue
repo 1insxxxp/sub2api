@@ -10,7 +10,12 @@ const props = withDefaults(defineProps<{
   keepAlive?: boolean
 }>(), { activation: 'manual', lazy: true, keepAlive: true })
 const value = defineModel<T>({ required: true })
-defineSlots<{ toolbar?(): unknown; panel(props: { value: T; active: boolean }): unknown; invalid?(): unknown }>()
+defineSlots<{
+  toolbar?(): unknown
+  panel?(props: { value: T; active: boolean }): unknown
+  panels?(props: { panelAttrs: typeof panelAttrs }): unknown
+  invalid?(): unknown
+}>()
 const id = useId()
 const strip = ref<HTMLElement>()
 const buttons = new Map<T, HTMLButtonElement>()
@@ -25,6 +30,12 @@ function itemId(item: T) { return `${id}-${typeof item}-${encodeURIComponent(Str
 function tabId(item: T) { return `${itemId(item)}-tab` }
 function panelId(item: T) { return `${itemId(item)}-panel` }
 function active(item: T) { return valid.value && value.value === item }
+function panelAttrs(item: T) {
+  return {
+    id: panelId(item), role: 'tabpanel', 'aria-labelledby': tabId(item),
+    hidden: !active(item), tabindex: active(item) ? 0 : -1,
+  } as const
+}
 function rendered(item: T) { return active(item) || (props.keepAlive && (!props.lazy || visited.value.has(item))) }
 function reveal(item: T) {
   const button = buttons.get(item)
@@ -98,11 +109,12 @@ defineExpose({ focusTab })
     </div>
     <slot name="toolbar" />
     <slot v-if="!valid" name="invalid" />
-    <template v-for="item in items" :key="item.value">
-      <section v-if="rendered(item.value)" :id="panelId(item.value)" class="p-tab-panel" role="tabpanel"
-        :aria-labelledby="tabId(item.value)" :hidden="!active(item.value)" :tabindex="active(item.value) ? 0 : -1">
-        <slot name="panel" :value="item.value" :active="active(item.value)" />
-      </section>
-    </template>
+    <slot name="panels" :panel-attrs="panelAttrs">
+      <template v-for="item in items" :key="item.value">
+        <section v-if="rendered(item.value)" v-bind="panelAttrs(item.value)" class="p-tab-panel">
+          <slot name="panel" :value="item.value" :active="active(item.value)" />
+        </section>
+      </template>
+    </slot>
   </div>
 </template>

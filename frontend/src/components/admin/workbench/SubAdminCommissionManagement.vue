@@ -1,33 +1,31 @@
 <template>
   <div data-test="sub-admin-commission-management" class="flex min-w-0 flex-wrap items-center gap-2">
-    <button
-      type="button"
+    <PButton
       data-test="commission-settings-open"
-      class="btn btn-secondary min-h-11 justify-center gap-2 px-3"
       :title="t('adminWorkbench.commission.settings')"
       :aria-label="t('adminWorkbench.commission.settings')"
       aria-haspopup="dialog"
       :aria-expanded="showSettings"
       @click="openSettings"
     >
-      <Icon name="cog" size="sm" />
+      <template #leading><PIcon name="cog" size="small" /></template>
       <span>{{ t('adminWorkbench.commission.settings') }}</span>
-    </button>
-    <button
-      type="button"
+      <template #trailing><PIcon name="chevronRight" size="small" /></template>
+    </PButton>
+    <PButton
       v-for="list in membershipLists"
       :key="list"
       :data-test="`commission-${list}-open`"
-      class="btn btn-secondary min-h-11 justify-center gap-2 px-3"
       :title="t(`adminWorkbench.commission.${list}`)"
       :aria-label="t(`adminWorkbench.commission.${list}`)"
       aria-haspopup="dialog"
       :aria-expanded="activeList === list"
       @click="activeList = list"
     >
-      <Icon :name="list === 'exclusions' ? 'ban' : 'checkCircle'" size="sm" />
+      <template #leading><PIcon :name="list === 'exclusions' ? 'ban' : 'checkCircle'" size="small" /></template>
       <span>{{ t(`adminWorkbench.commission.${list}`) }}</span>
-    </button>
+      <template #trailing><PIcon name="chevronRight" size="small" /></template>
+    </PButton>
 
     <BaseDialog
       v-if="showSettings"
@@ -149,6 +147,7 @@ import type { SubAdminCommissionGrant } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import Icon from '@/components/icons/Icon.vue'
+import { PButton, PIcon } from '@/components/passion'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import SubAdminCommissionExclusionsDialog from './SubAdminCommissionExclusionsDialog.vue'
 

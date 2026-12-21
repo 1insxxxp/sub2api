@@ -350,14 +350,18 @@ vi.mock("vue-i18n", async () => {
 });
 
 describe("admin SettingsView unified shell", () => {
+  beforeEach(() => {
+    getSettings.mockResolvedValue({ ...baseSettingsResponse });
+  });
+
   it("lazily opens management outside the global settings form with its own saves", async () => {
     const wrapper = mountView();
     await flushPromises();
     expect(wrapper.find('[data-test="workbench-settings"]').exists()).toBe(false);
-    await wrapper.get('#settings-tab-management').trigger('click');
+    await wrapper.get('[role=tab][data-value=management]').trigger('click');
     expect(wrapper.get('[data-test="workbench-settings"]').element.closest('form')).toBeNull();
     expect(wrapper.get('.settings-save-dock').isVisible()).toBe(false);
-    await wrapper.get('#settings-tab-general').trigger('click');
+    await wrapper.get('[role=tab][data-value=general]').trigger('click');
     expect(wrapper.find('[data-test="workbench-settings"]').exists()).toBe(false);
     wrapper.unmount();
   });
@@ -365,36 +369,45 @@ describe("admin SettingsView unified shell", () => {
   it("hides management and closes its content when the full-admin role is revoked", async () => {
     const wrapper = mountView();
     await flushPromises();
-    await wrapper.get('#settings-tab-management').trigger('click');
+    await wrapper.get('[role=tab][data-value=management]').trigger('click');
     reactive(managementAuth).user.role = "sub_admin";
     await flushPromises();
-    expect(wrapper.find('#settings-tab-management').exists()).toBe(false);
+    expect(wrapper.find('[role=tab][data-value=management]').exists()).toBe(false);
     expect(wrapper.find('[data-test="workbench-settings"]').exists()).toBe(false);
-    expect(wrapper.get('#settings-tab-general').attributes('aria-selected')).toBe('true');
+    expect(wrapper.get('[role=tab][data-value=general]').attributes('aria-selected')).toBe('true');
     wrapper.unmount();
   });
 
-  it("renders the elevated tabs shell without the redundant page hero", async () => {
-    const wrapper = mountView();
+  it("keeps a shared draft across tab changes and isolates independent saves", async () => {
+    const wrapper = mountView(document.body);
     await flushPromises();
 
     expect(wrapper.find('[data-test="admin-page-hero"]').exists()).toBe(false);
     expect(wrapper.find(".admin-page-hero").exists()).toBe(false);
-    expect(wrapper.find(".settings-tabs-shell").classes()).toContain("admin-toolbar-surface");
+    const tab = (name: string) => wrapper.get(`.settings-tabs > [role=tablist] [data-value=${name}]`);
+    await wrapper.get('#settings-site-name').setValue('Draft');
+    for (const name of ['backup', 'imageStudio', 'gateway', 'security', 'general']) {
+      await tab(name).trigger('click');
+      const panel = wrapper.get('.settings-panel');
+      expect(tab(name).attributes('aria-controls')).toBe(panel.attributes('id'));
+      expect(panel.attributes('aria-labelledby')).toBe(tab(name).attributes('id'));
+      expect(wrapper.get('.settings-save-dock').isVisible()).toBe(!['backup', 'imageStudio'].includes(name));
+    }
+    expect((wrapper.get('#settings-site-name').element as HTMLInputElement).value).toBe('Draft');
+    expect(wrapper.get('.settings-save-dock .p-button').attributes('type')).toBe('submit');
+    wrapper.unmount();
   });
 
-  it("uses the Passion brand treatment for the settings tab bar", async () => {
+  it("retries the main configuration instead of displaying editable fallback values", async () => {
+    getSettings.mockRejectedValueOnce(new Error('unavailable'));
     const wrapper = mountView();
     await flushPromises();
-
-    const tabsShell = wrapper.find(".settings-tabs-shell");
-    expect(tabsShell.classes()).toContain("settings-tabs-brand-shell");
-    expect(settingsViewSource).toContain("settings-tabs-brand-glow");
-    expect(settingsViewSource).toContain("settings-tab-active");
-    expect(settingsViewSource).toContain("var(--brand-cyan)");
-    expect(settingsViewSource).toMatch(/\.settings-tabs-brand-shell\s*\{[\s\S]*?border-color: transparent;/);
-    expect(settingsViewSource).toMatch(/\.dark \.settings-tabs-shell\s*\{[\s\S]*?border-color: transparent;/);
-    expect(settingsViewSource).not.toContain("background: linear-gradient(90deg, #3b82f6, #8b5cf6)");
+    expect(wrapper.find('form').exists()).toBe(false);
+    await wrapper.get('.p-error-state button').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.p-error-state').exists()).toBe(false);
+    expect(wrapper.find('.settings-save-dock button').exists()).toBe(true);
+    wrapper.unmount();
   });
 
   it("lets the settings module width follow the shared workspace", () => {
@@ -444,7 +457,7 @@ describe("admin SettingsView unified shell", () => {
   it("keeps the Image Studio settings panel reachable from the settings tabs", () => {
     expect(settingsViewSource).toContain("import ImageStudioSettingsPanel");
     expect(settingsViewSource).toContain('| "imageStudio"');
-    expect(settingsViewSource).toContain('{ key: "imageStudio" as SettingsTab');
+    expect(settingsViewSource).toContain('"imageStudio"');
     expect(settingsViewSource).toContain('activeTab === "imageStudio"');
     expect(settingsViewSource).toContain("<ImageStudioSettingsPanel");
   });
@@ -749,8 +762,9 @@ const PaymentProviderDialogStub = defineComponent({
   },
 });
 
-function mountView() {
+function mountView(attachTo?: HTMLElement) {
   return mount(SettingsView, {
+    attachTo,
     global: {
       stubs: {
         AppLayout: AppLayoutStub,

@@ -2,33 +2,29 @@
   <section
     v-if="auth.user?.role === 'admin'"
     data-test="workbench-settings"
-    class="min-w-0"
+    class="management-actions"
   >
-    <div class="flex min-w-0 flex-wrap items-center gap-2">
-      <SubAdminCommissionManagement :key="identity" />
-      <button
-        type="button"
+      <SubAdminCommissionManagement :key="identity" class="commission-actions" />
+      <PButton
         data-test="trial-settings"
-        class="btn btn-secondary min-h-11 justify-center gap-2 px-3"
         aria-haspopup="dialog"
         :aria-expanded="showTrialConfig"
         @click="showTrialConfig = true"
       >
-        <Icon name="cog" size="sm" />
+        <template #leading><PIcon name="gift" size="small" /></template>
         {{ t('onsiteSupport.admin.settings') }}
-      </button>
-      <button
-        type="button"
+        <template #trailing><PIcon name="chevronRight" size="small" /></template>
+      </PButton>
+      <PButton
         data-test="probe-configure"
-        class="btn btn-secondary min-h-11 justify-center gap-2 px-3"
         aria-haspopup="dialog"
         :aria-expanded="showProbeConfig"
         @click="showProbeConfig = true"
       >
-        <Icon name="cog" size="sm" />
+        <template #leading><PIcon name="server" size="small" /></template>
         {{ t('admin.settings.management.modelProbes') }}
-      </button>
-    </div>
+        <template #trailing><PIcon name="chevronRight" size="small" /></template>
+      </PButton>
     <TrialConfigDialog
       v-if="showTrialConfig"
       @close="showTrialConfig = false"
@@ -46,7 +42,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PIcon } from '@/components/passion'
 import SubAdminCommissionManagement from '@/components/admin/workbench/SubAdminCommissionManagement.vue'
 import TrialConfigDialog from '@/components/admin/workbench/TrialConfigDialog.vue'
 import ModelProbeConfigDialog from '@/components/admin/workbench/ModelProbeConfigDialog.vue'
@@ -62,3 +58,22 @@ watch(identity, () => {
   showProbeConfig.value = false
 })
 </script>
+
+<style scoped>
+.management-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: var(--p-layout-form-max);
+  margin-block: var(--p-space-16);
+}
+.management-actions .commission-actions { display: contents; }
+.management-actions > .p-button, .management-actions :deep(.commission-actions > .p-button) {
+  min-height: var(--p-size-touch-target);
+  background: transparent;
+  border: 0;
+  border-block-end: 1px solid var(--p-color-border-subtle);
+  border-radius: 0;
+}
+.management-actions :deep(.p-button-content) { width: 100%; gap: var(--p-space-12); }
+.management-actions :deep(.p-button-content .p-icon:last-child) { margin-inline-start: auto; color: var(--p-color-text-secondary); }
+</style>
