@@ -1,31 +1,30 @@
 <template>
   <AppLayout>
-    <div class="admin-workspace-page w-full min-w-0 space-y-6 pb-8">
-      <header
-        class="admin-monitor-header admin-surface page-header mb-0 p-5 sm:p-6"
-      >
-        <h1 class="page-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-500 dark:bg-blue-900/30 dark:text-blue-400">
-            <Icon name="chart" size="sm" />
-          </span>
-          {{ t('admin.channelMonitor.title') }}
-        </h1>
-        <p class="page-description mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+    <div class="admin-operations admin-workspace-page w-full min-w-0 space-y-6 pb-8">
+      <header class="admin-monitor-header">
+        <p class="text-sm">
           {{
             isV1Mode
               ? t('channelMonitorV2.admin.descriptionV1')
               : t('channelMonitorV2.admin.descriptionV2')
           }}
         </p>
-        <div class="mt-4 border-t border-gray-100 pt-4 dark:border-dark-700">
+        <div class="mt-4">
           <div
             class="tabs inline-flex w-full max-w-xl flex-wrap sm:w-auto"
             role="tablist"
             :aria-label="t('channelMonitorV2.admin.tabAria')"
+            @keydown.left.prevent="focusTab('previous')"
+            @keydown.right.prevent="focusTab('next')"
+            @keydown.home.prevent="focusTab('v2')"
+            @keydown.end.prevent="focusTab('legacy')"
           >
             <button
               type="button"
               role="tab"
+              id="monitor-tab-v2"
+              aria-controls="monitor-panel"
+              :tabindex="adminMonitorTab === 'v2' ? 0 : -1"
               class="tab flex-1 sm:flex-none"
               :class="adminMonitorTab === 'v2' ? 'tab-active' : ''"
               :aria-selected="adminMonitorTab === 'v2'"
@@ -36,6 +35,9 @@
             <button
               type="button"
               role="tab"
+              id="monitor-tab-legacy"
+              aria-controls="monitor-panel"
+              :tabindex="adminMonitorTab === 'legacy' ? 0 : -1"
               class="tab flex-1 sm:flex-none"
               :class="adminMonitorTab === 'legacy' ? 'tab-active' : ''"
               :aria-selected="adminMonitorTab === 'legacy'"
@@ -47,9 +49,10 @@
         </div>
       </header>
 
+      <div id="monitor-panel" role="tabpanel" :aria-labelledby="`monitor-tab-${adminMonitorTab}`">
       <MonitorSettingsPanel v-if="adminMonitorTab === 'v2'" />
 
-      <TablePageLayout v-else>
+      <TablePageLayout passion v-else>
       <template #filters>
         <MonitorFiltersBar
           v-model:search="searchQuery"
@@ -64,7 +67,7 @@
       </template>
 
       <template #table>
-        <DataTable
+        <DataTable passion :desktop-breakpoint="1024"
           :columns="columns"
           :data="monitors"
           :loading="loading"
@@ -102,7 +105,7 @@
           </template>
 
           <template #cell-enabled="{ row }">
-            <Toggle :modelValue="row.enabled" @update:modelValue="toggleEnabled(row)" />
+            <PSwitch label="" :aria-label="row.name" :modelValue="row.enabled" @update:modelValue="toggleEnabled(row)" />
           </template>
 
           <template #cell-actions="{ row }">
@@ -118,18 +121,19 @@
           </template>
 
           <template #empty>
-            <EmptyState
-              :title="t('admin.channelMonitor.noMonitorsYet')"
-              :description="t('admin.channelMonitor.createFirstMonitor')"
-              :action-text="t('admin.channelMonitor.createButton')"
-              @action="openCreateDialog"
-            />
+            <PEmptyState illustration="empty" :title="t('admin.channelMonitor.noMonitorsYet')" :description="t('admin.channelMonitor.createFirstMonitor')">
+              <template #action>
+                <PButton variant="primary" @click="openCreateDialog">
+                  <template #leading><PIcon name="plus" /></template>{{ t('admin.channelMonitor.createButton') }}
+                </PButton>
+              </template>
+            </PEmptyState>
           </template>
         </DataTable>
       </template>
 
       <template #pagination>
-        <Pagination
+        <Pagination passion
           v-if="pagination.total > 0"
           :page="pagination.page"
           :total="pagination.total"
@@ -139,6 +143,7 @@
         />
       </template>
       </TablePageLayout>
+      </div>
     </div>
 
     <MonitorFormDialog
@@ -197,6 +202,7 @@
 </style>
 
 <script setup lang="ts">
+import { PButton, PEmptyState, PIcon, PSwitch } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -214,10 +220,8 @@ import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import Icon from '@/components/icons/Icon.vue'
-import Toggle from '@/components/common/Toggle.vue'
 import MonitorFiltersBar from '@/components/admin/monitor/MonitorFiltersBar.vue'
 import MonitorFormDialog from '@/components/admin/monitor/MonitorFormDialog.vue'
 import MonitorTemplateManagerDialog from '@/components/admin/monitor/MonitorTemplateManagerDialog.vue'
@@ -233,6 +237,12 @@ const { t } = useI18n()
 const appStore = useAppStore()
 const isV1Mode = computed(() => isChannelMonitorV1Mode())
 const adminMonitorTab = ref<'v2' | 'legacy'>(isChannelMonitorV1Mode() ? 'legacy' : 'v2')
+function focusTab(target: 'v2' | 'legacy' | 'previous' | 'next') {
+  adminMonitorTab.value = target === 'previous' || target === 'next'
+    ? (adminMonitorTab.value === 'v2' ? 'legacy' : 'v2')
+    : target
+  document.getElementById(`monitor-tab-${adminMonitorTab.value}`)?.focus()
+}
 const {
   providerLabel,
   providerBadgeClass,

@@ -1,0 +1,67 @@
+/* Keep theme and spacing local to the migrated operational surfaces. */
+html.admin-console-theme.passion-ui .admin-operations { min-width: 0; color: var(--p-color-text); font: var(--p-type-body); }
+html.admin-console-theme.passion-ui .operations-list { min-height: 360px; gap: var(--p-space-16); }
+html.admin-console-theme.passion-ui .operations-list .layout-section-fixed { min-width: 0; padding: 0; }
+html.admin-console-theme.passion-ui .operations-list .layout-section-scrollable { min-width: 0; min-height: 220px; }
+html.admin-console-theme.passion-ui .operations-list .admin-table-stage { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+html.admin-console-theme.passion-ui .operations-list .admin-table-stage :is(.table-wrapper, .admin-data-table) { scrollbar-gutter: auto; border-radius: 0; background: transparent; border-block: 1px solid var(--p-color-border-subtle); }
+html.admin-console-theme.passion-ui .admin-operations :is(.admin-list-toolbar-main, .admin-toolbar, .admin-toolbar-group, .admin-list-actions) { min-width: 0; flex-wrap: wrap; gap: var(--p-space-8); }
+html.admin-console-theme.passion-ui .admin-operations :is(.admin-toolbar-surface, .admin-pagination-surface, .admin-list-filters, .admin-list-secondary) { border-color: var(--p-color-border-subtle); background: transparent; box-shadow: none; }
+html.admin-console-theme.passion-ui .admin-operations .admin-list-filter-toggle { min-height: var(--p-target); border-radius: var(--p-radius-control); border-color: var(--p-color-border-control); color: var(--p-color-text); background: var(--p-color-surface); }
+html.admin-console-theme.passion-ui .admin-operations :is(.admin-list-filter-toggle.is-active, .admin-list-filter-count) { color: var(--p-color-brand); background: var(--p-color-brand-soft); }
+html.admin-console-theme.passion-ui .admin-operations :is(.admin-toolbar, .admin-list-toolbar, .admin-toolbar-surface) :is(.input, .select-trigger) { min-width: 0; min-height: max(36px, var(--p-target)); padding-block: 6px; font: var(--p-input-font); }
+html.admin-console-theme.passion-ui .admin-operations :is(.admin-toolbar, .admin-list-toolbar, .admin-toolbar-surface) .p-button { max-width: 100%; white-space: normal; }
+html.admin-console-theme.passion-ui .admin-operations .p-button-content > svg { margin-inline: 0; flex-shrink: 0; }
+html.admin-console-theme.passion-ui .admin-operations .admin-data-table :is(th, .sticky-header-cell, thead) { border-color: var(--p-color-border-subtle); background: var(--p-color-surface-muted); color: var(--p-color-text-secondary); font: var(--p-type-label); backdrop-filter: none; }
+html.admin-console-theme.passion-ui .admin-operations .admin-data-table :is(th, td) { padding: 10px 12px; border-color: var(--p-color-border-subtle); }
+html.admin-console-theme.passion-ui .admin-operations .admin-data-table td { color: var(--p-color-text); font-variant-numeric: tabular-nums; }
+html.admin-console-theme.passion-ui .admin-operations .admin-data-table :is(tbody tr:hover, tbody tr:hover .sticky-col) { background: var(--p-color-hover); }
+html.admin-console-theme.passion-ui .admin-operations :is(.admin-table-empty, .admin-record-label, .admin-record-subtitle) { color: var(--p-color-text-secondary); }
+html.admin-console-theme.passion-ui .admin-operations .admin-record :is(.admin-record-title, .admin-record-value) { color: var(--p-color-text); overflow-wrap: anywhere; }
+html.admin-console-theme.passion-ui .admin-operations :is(.admin-record, .admin-record-header, .admin-record-summary, .admin-record-actions, .admin-record-details, .admin-record-detail) { border-color: var(--p-color-border-subtle); box-shadow: none; }
+html.admin-console-theme.passion-ui .admin-operations .admin-record-actions { background: transparent; }
+html.admin-console-theme.passion-ui .admin-operations :is(.admin-record-details summary, .admin-record-actions button, .p-button) { min-height: var(--p-target); }
+html.admin-console-theme.passion-ui .admin-operations :is(.admin-record-details summary, .admin-record-actions button):focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+html.admin-console-theme.passion-ui .admin-operations .p-empty { padding-block: var(--p-space-32); }
+html.admin-console-theme.passion-ui .admin-operations .admin-inline-action { border-radius: var(--p-radius-control); color: var(--p-color-text-secondary); }
+html.admin-console-theme.passion-ui .admin-operations .admin-inline-action:hover { background: var(--p-color-hover); color: var(--p-color-text); }
+html.admin-console-theme.passion-ui .admin-operations .admin-inline-action-danger:hover { color: var(--p-color-danger); }
+html.admin-console-theme.passion-ui .admin-operations .groups-row-actions { background: transparent; }
+@media (min-width: 1024px) {
+  html.admin-console-theme.passion-ui .admin-operations .groups-row-actions { gap: var(--p-space-8); }
+  html.admin-console-theme.passion-ui .admin-operations .groups-row-actions button { min-width: 44px; padding-inline: var(--p-space-4); }
+}
+@media (max-width: 1023px) {
+html.admin-console-theme.passion-ui .operations-list.mobile-mode { height: auto; min-height: 0; }
+html.admin-console-theme.passion-ui .operations-list.mobile-mode .admin-table-stage { background: transparent; }
+html.admin-console-theme.passion-ui .admin-operations .admin-record { border: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); }
+html.admin-console-theme.passion-ui .admin-operations .admin-record-header { align-items: flex-start; flex-wrap: wrap; gap: var(--p-space-8); }
+html.admin-console-theme.passion-ui .admin-operations .admin-record-actions :is(button, a) { min-height: 44px; }
+html.admin-console-theme.passion-ui .admin-operations .admin-record-actions > div { gap: var(--p-space-8); }
+html.admin-console-theme.passion-ui .admin-operations :is(.admin-list-toolbar, .admin-toolbar, .admin-toolbar-group, .admin-list-actions) > * { max-width: 100%; }
+html.admin-console-theme.passion-ui .admin-operations .admin-toolbar-group { flex: 1 1 100%; }
+html.admin-console-theme.passion-ui .admin-operations .admin-toolbar-group > :is(.relative, .passion-select) { min-width: 0; flex: 1 1 160px; }
+}
+@media (max-width: 639px) {
+html.admin-console-theme.passion-ui .admin-operations .groups-list-create-actions > .groups-create-button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+html.admin-console-theme.passion-ui .admin-operations.groups-workbench .admin-record-actions > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--p-space-4); }
+html.admin-console-theme.passion-ui .admin-operations.groups-workbench .admin-record-actions > div > button { width: 100%; min-width: 0; white-space: normal; }
+}
+@media (max-height: 560px) {
+html.admin-console-theme.passion-ui .operations-list { height: auto; }
+}
+html.admin-console-theme.passion-ui .admin-operations .monitor-settings-section { border-top: 1px solid var(--p-color-border-subtle); }
+html.admin-console-theme.passion-ui .admin-operations .monitor-settings-section > div { padding-inline: 0; }
+html.admin-console-theme.passion-ui .admin-operations :is(.monitor-section-heading, .admin-monitor-header) p { color: var(--p-color-text-secondary); }
+html.admin-console-theme.passion-ui .admin-operations .admin-monitor-header .tabs { border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); box-shadow: none; }
+html.admin-console-theme.passion-ui .admin-operations .admin-monitor-header .tab { min-height: var(--p-target); padding-inline: var(--p-space-8); justify-content: center; color: var(--p-color-text-secondary); }
+html.admin-console-theme.passion-ui .admin-operations .admin-monitor-header .tab:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+html.admin-console-theme.passion-ui .admin-operations .admin-monitor-header .tab-active { color: var(--p-color-brand); background: var(--p-color-surface); border-radius: var(--p-radius-control); }
+@media (max-width: 639px) {
+html.admin-console-theme.passion-ui .admin-operations.users-workbench .admin-list-actions { grid-template-columns: repeat(5, minmax(44px, 1fr)) minmax(76px, 1.6fr); gap: var(--p-space-4); }
+html.admin-console-theme.passion-ui .admin-operations.users-workbench .admin-list-actions :is(.users-tool-button, .users-create-button) { width: 100%; padding-inline: var(--p-space-4); }
+}
+@media (max-width: 374px) {
+html.admin-console-theme.passion-ui .admin-operations.users-workbench .admin-list-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+html.admin-console-theme.passion-ui .admin-operations.users-workbench .admin-list-actions .users-create-button { grid-column: 1 / -1; }
+}

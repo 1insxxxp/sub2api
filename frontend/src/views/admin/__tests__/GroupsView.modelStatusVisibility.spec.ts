@@ -30,6 +30,7 @@ vi.mock("@/api/admin", () => ({
   adminAPI: {
     groups: {
       list: listGroups,
+      getAllIncludingInactive: vi.fn().mockResolvedValue([]),
       getAll: vi.fn().mockResolvedValue([]),
       previewPricingCoverage: vi.fn(async ({ models }: { models: string[] }) => ({ models: models.map(model => ({ model, status: "priced" })) })),
       getModelAllowlistCandidates,

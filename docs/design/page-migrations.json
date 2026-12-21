@@ -63,7 +63,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/AnnouncementsView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/audit-logs",
@@ -71,7 +72,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/AuditLogView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/channels/monitor",
@@ -79,7 +81,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/ChannelMonitorView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/channels/pricing",
@@ -87,7 +90,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/ChannelsView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/checkins",
@@ -95,7 +99,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/CheckinsView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/dashboard",
@@ -111,7 +116,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/GroupsView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/lottery",
@@ -151,7 +157,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/orders/AdminPaymentPlansView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/plugins",
@@ -167,7 +174,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/PromoCodesView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/prompt-audit",
@@ -183,7 +191,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/ProxiesView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/redeem",
@@ -191,7 +200,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/RedeemView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/risk-control",
@@ -215,7 +225,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/SubscriptionsView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/usage",
@@ -231,7 +242,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/UsersView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-operations"
     },
     {
       "id": "main:/admin/workbench",
@@ -1390,6 +1402,157 @@
         "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
         "frontend/src/components/usage/__tests__/EmptyResponseClaimDialog.spec.ts",
         "frontend/passion-preview/check_usage.py"
+      ]
+    },
+    {
+      "id": "admin-operations",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/admin/AnnouncementsView.vue",
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/AuditLogView.vue",
+          "publicComponents": [
+            "PButton"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/ChannelMonitorView.vue",
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PIcon",
+            "PSwitch"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/ChannelsView.vue",
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/CheckinsView.vue",
+          "publicComponents": [
+            "PButton",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/GroupsView.vue",
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/orders/AdminPaymentPlansView.vue",
+          "publicComponents": [
+            "PButton",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/PromoCodesView.vue",
+          "publicComponents": [
+            "PButton",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/ProxiesView.vue",
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/RedeemView.vue",
+          "publicComponents": [
+            "PButton",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/SubscriptionsView.vue",
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/UsersView.vue",
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/components/common/DataTable.vue",
+          "publicComponents": [
+            "PEmptyState"
+          ]
+        },
+        {
+          "path": "frontend/src/components/layout/TablePageLayout.vue"
+        },
+        {
+          "path": "frontend/src/components/admin/monitor/MonitorFiltersBar.vue",
+          "publicComponents": [
+            "PButton",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/features/channel-monitor-v2/MonitorSettingsPanel.vue",
+          "publicComponents": [
+            "PButton",
+            "PSegmentedControl",
+            "PSpinner",
+            "PSwitch"
+          ]
+        },
+        {
+          "path": "frontend/src/styles/admin-operations.css",
+          "styleGuard": true,
+          "scope": ".admin-console-theme.passion-ui"
+        }
+      ],
+      "regions": [
+        "用户、分组、公告、审计、签到、渠道监控、渠道定价、套餐、优惠码、代理、兑换码和订阅管理列表",
+        "工具栏、空数据、分页、手机展开明细与分组操作区",
+        "渠道监控页签、汇总开关和刷新周期"
+      ],
+      "compatibility": [
+        "保留表格插槽、选择、排序、筛选和表单提交，复杂选择器与对话框继续使用兼容组件",
+        "沿用监控 V1 和 V2 的运行模式与保存接口"
+      ],
+      "remaining": [
+        "真机和读屏验收",
+        "复杂编辑表单、各业务弹窗和权限组合仍需逐项复核"
+      ],
+      "evidence": [
+        "frontend/src/views/admin/__tests__/ChannelsView.spec.ts",
+        "frontend/src/components/common/__tests__/DataTable.spec.ts",
+        "frontend/src/views/admin/__tests__/ProxiesView.filters.spec.ts",
+        "frontend/src/features/channel-monitor-v2/__tests__/MonitorSettingsPanel.spec.ts",
+        "frontend/passion-preview/check_operations.py"
       ]
     }
   ]

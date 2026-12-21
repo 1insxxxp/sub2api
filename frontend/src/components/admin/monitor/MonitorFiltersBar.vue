@@ -17,7 +17,7 @@
         />
       </div>
 
-      <Select
+      <Select passion :aria-label="t('admin.channelMonitor.allProviders')"
         v-model="provider"
         :options="providerFilterOptions"
         :placeholder="t('admin.channelMonitor.allProviders')"
@@ -25,7 +25,7 @@
         @change="$emit('reload')"
       />
 
-      <Select
+      <Select passion :aria-label="t('admin.channelMonitor.enabledFilter')"
         v-model="enabled"
         :options="enabledFilterOptions"
         :placeholder="t('admin.channelMonitor.enabledFilter')"
@@ -36,31 +36,24 @@
 
     <!-- Right: Actions -->
     <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
-      <button
-        @click="$emit('reload')"
-        :disabled="loading"
-        class="btn btn-secondary"
-        :title="t('common.refresh')"
-      >
-        <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-      </button>
-      <button
+      <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="$emit('reload')" />
+      <PButton
         @click="$emit('manage-templates')"
-        class="btn btn-secondary"
         :title="t('admin.channelMonitor.template.manageButton')"
       >
         <Icon name="cog" size="md" class="mr-2" />
         {{ t('admin.channelMonitor.template.manageButton') }}
-      </button>
-      <button @click="$emit('create')" class="btn btn-primary">
+      </PButton>
+      <PButton @click="$emit('create')" variant="primary">
         <Icon name="plus" size="md" class="mr-2" />
         {{ t('admin.channelMonitor.createButton') }}
-      </button>
+      </PButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { PButton, PIconButton } from '@/components/passion'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Provider } from '@/api/admin/channelMonitor'

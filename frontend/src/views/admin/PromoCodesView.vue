@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
-    <div class="space-y-6">
-      <TablePageLayout>
+    <div class="admin-operations space-y-6">
+      <TablePageLayout passion>
       <template #filters>
         <div class="admin-toolbar">
           <!-- Left: Search + Filters -->
@@ -20,7 +20,7 @@
                 @input="handleSearch"
               />
             </div>
-            <Select
+            <Select passion
               v-model="filters.status"
               :options="filterStatusOptions"
               class="w-36"
@@ -30,24 +30,17 @@
 
           <!-- Right: Action buttons -->
           <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
-            <button
-              @click="loadCodes"
-              :disabled="loading"
-              class="btn btn-secondary"
-              :title="t('common.refresh')"
-            >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-            </button>
-            <button @click="showCreateDialog = true" class="btn btn-primary">
+            <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadCodes" />
+            <PButton @click="showCreateDialog = true" variant="primary">
               <Icon name="plus" size="md" class="mr-1" />
               {{ t('admin.promo.createCode') }}
-            </button>
+            </PButton>
           </div>
         </div>
       </template>
 
       <template #table>
-        <DataTable
+        <DataTable passion :desktop-breakpoint="1024"
           :columns="columns" :mobile-layout="{ title: 'code', status: 'status', summary: ['bonus_amount', 'usage'] }"
           :data="codes"
           :loading="loading"
@@ -153,7 +146,7 @@
       </template>
 
       <template #pagination>
-        <Pagination
+        <Pagination passion
           v-if="pagination.total > 0"
           :page="pagination.page"
           :total="pagination.total"
@@ -234,12 +227,12 @@
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button type="button" @click="showCreateDialog = false" class="btn btn-secondary">
+          <PButton type="button" @click="showCreateDialog = false">
             {{ t('common.cancel') }}
-          </button>
-          <button type="submit" form="create-promo-form" :disabled="creating" class="btn btn-primary">
+          </PButton>
+          <PButton type="submit" form="create-promo-form" :disabled="creating" variant="primary">
             {{ creating ? t('common.creating') : t('common.create') }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -285,7 +278,7 @@
         </div>
         <div>
           <label class="input-label">{{ t('admin.promo.status') }}</label>
-          <Select v-model="editForm.status" :options="statusOptions" />
+          <Select passion v-model="editForm.status" :options="statusOptions" />
         </div>
         <div>
           <label class="input-label">
@@ -312,12 +305,12 @@
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button type="button" @click="closeEditDialog" class="btn btn-secondary">
+          <PButton type="button" @click="closeEditDialog">
             {{ t('common.cancel') }}
-          </button>
-          <button type="submit" form="edit-promo-form" :disabled="updating" class="btn btn-primary">
+          </PButton>
+          <PButton type="submit" form="edit-promo-form" :disabled="updating" variant="primary">
             {{ updating ? t('common.saving') : t('common.save') }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -362,7 +355,7 @@
         </div>
         <!-- Usages Pagination -->
         <div v-if="usagesTotal > usagesPageSize" class="mt-4">
-          <Pagination
+          <Pagination passion
             :page="usagesPage"
             :total="usagesTotal"
             :page-size="usagesPageSize"
@@ -373,9 +366,9 @@
       </div>
       <template #footer>
         <div class="flex justify-end">
-          <button type="button" @click="showUsagesDialog = false" class="btn btn-secondary">
+          <PButton type="button" @click="showUsagesDialog = false">
             {{ t('common.close') }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -395,6 +388,7 @@
 </template>
 
 <script setup lang="ts">
+import { PButton, PIconButton } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

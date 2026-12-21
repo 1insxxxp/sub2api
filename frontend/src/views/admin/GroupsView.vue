@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
-    <div class="admin-workbench-page groups-workbench space-y-4">
-      <TablePageLayout>
+    <div class="admin-operations admin-workbench-page groups-workbench space-y-4">
+      <TablePageLayout passion>
         <template #filters>
         <AdminListToolbar
           data-testid="groups-toolbar"
@@ -27,21 +27,21 @@
           </template>
           <template #filters>
             <div class="groups-list-filters admin-toolbar-group">
-            <Select
+            <Select passion :aria-label="t('admin.groups.allPlatforms')"
               v-model="filters.platform"
               :options="platformFilterOptions"
               :placeholder="t('admin.groups.allPlatforms')"
               class="w-full sm:w-44"
               @change="loadGroups"
             />
-            <Select
+            <Select passion :aria-label="t('admin.groups.allStatus')"
               v-model="filters.status"
               :options="statusOptions"
               :placeholder="t('admin.groups.allStatus')"
               class="w-full sm:w-40"
               @change="loadGroups"
             />
-            <Select
+            <Select passion :aria-label="t('admin.groups.allGroups')"
               v-if="!authStore.isSimpleMode"
               v-model="filters.is_exclusive"
               :options="exclusiveOptions"
@@ -57,10 +57,10 @@
             data-testid="groups-toolbar-actions"
             class="groups-list-actions"
           >
-            <button
+            <PButton
               @click="refreshGroupData"
               :disabled="loading"
-              class="btn btn-secondary groups-tool-button"
+              class="groups-tool-button"
               :title="t('common.refresh')"
               :aria-label="t('common.refresh')"
             >
@@ -69,22 +69,22 @@
                 size="md"
                 :class="loading ? 'animate-spin' : ''"
               />
-            </button>
+            </PButton>
             <div
               class="relative"
               ref="columnDropdownRef"
               @keydown="handleColumnDropdownKeydown"
             >
-              <button
+              <PButton
                 @click="showColumnDropdown = !showColumnDropdown"
-                class="btn btn-secondary groups-tool-button"
+                class="groups-tool-button"
                 :title="t('admin.groups.columnSettings')"
                 :aria-label="t('admin.groups.columnSettings')"
                 :aria-expanded="showColumnDropdown"
                 aria-controls="groups-column-settings"
               >
                 <Icon name="grid" size="md" />
-              </button>
+              </PButton>
               <div
                 v-if="showColumnDropdown"
                 id="groups-column-settings"
@@ -107,49 +107,49 @@
                 </button>
               </div>
             </div>
-            <button
+            <PButton
               v-if="!authStore.isSimpleMode"
               @click="openSortModal"
-              class="btn btn-secondary groups-tool-button"
+              class="groups-tool-button"
               :title="t('admin.groups.sortOrder')"
               :aria-label="t('admin.groups.sortOrder')"
             >
               <Icon name="arrowsUpDown" size="md" />
-            </button>
+            </PButton>
             <div
               data-testid="groups-create-actions"
               class="groups-list-create-actions"
             >
-              <button
+              <PButton
                 v-if="authStore.isAdmin && !authStore.isSimpleMode"
                 data-testid="category-default-configure"
                 @click="openCategoryDefault()"
-                class="btn btn-secondary groups-create-button"
+                class="groups-create-button"
                 :title="t('categoryDefaults.manageAction')"
               >
                 <Icon name="grid" size="md" />
                 <span>{{ t('categoryDefaults.manageAction') }}</span>
-              </button>
-              <button
+              </PButton>
+              <PButton
                 data-testid="system-custom-create"
                 @click="openSystemCustomGroup(null)"
-                class="btn btn-secondary groups-create-button"
+                class="groups-create-button"
                 :title="t('admin.groups.systemCustom.createAction')"
                 :aria-label="t('admin.groups.systemCustom.createAction')"
               >
                 <Icon name="grid" size="md" />
                 <span>{{ t("admin.groups.systemCustom.createAction") }}</span>
-              </button>
-              <button
+              </PButton>
+              <PButton
                 @click="openCreateModal"
-                class="btn btn-primary groups-create-button"
+                variant="primary" class="groups-create-button"
                 :title="t('admin.groups.createGroup')"
                 :aria-label="t('admin.groups.createGroup')"
                 data-tour="groups-create-btn"
               >
                 <Icon name="plus" size="md" />
                 <span>{{ t("admin.groups.createGroup") }}</span>
-              </button>
+              </PButton>
             </div>
           </div>
           </template>
@@ -162,7 +162,7 @@
       </template>
 
       <template #table>
-        <DataTable
+        <DataTable passion :desktop-breakpoint="1024"
           :columns="columns"
           :data="groups"
           :loading="loading"
@@ -552,18 +552,19 @@
           </template>
 
           <template #empty>
-            <EmptyState
-              :title="t('admin.groups.noGroupsYet')"
-              :description="t('admin.groups.createFirstGroup')"
-              :action-text="t('admin.groups.createGroup')"
-              @action="openCreateModal"
-            />
+            <PEmptyState illustration="empty" :title="t('admin.groups.noGroupsYet')" :description="t('admin.groups.createFirstGroup')">
+              <template #action>
+                <PButton variant="primary" @click="openCreateModal">
+                  <template #leading><PIcon name="plus" /></template>{{ t('admin.groups.createGroup') }}
+                </PButton>
+              </template>
+            </PEmptyState>
           </template>
         </DataTable>
       </template>
 
       <template #pagination>
-        <Pagination
+        <Pagination passion
           v-if="pagination.total > 0"
           :page="pagination.page"
           :total="pagination.total"
@@ -636,7 +637,7 @@
           <label class="input-label">{{
             t("admin.groups.form.platform")
           }}</label>
-          <Select
+          <Select passion
             v-model="createForm.platform"
             :options="platformOptions"
             data-tour="group-form-platform"
@@ -649,7 +650,7 @@
           <label class="input-label" for="create-group-key-display-category">{{
             t("admin.groups.form.keyDisplayCategory")
           }}</label>
-          <Select
+          <Select passion
             id="create-group-key-display-category"
             v-model="createForm.key_display_category"
             :options="keyDisplayCategoryOptions"
@@ -855,7 +856,7 @@
             <label class="input-label">{{
               t("admin.groups.subscription.type")
             }}</label>
-            <Select
+            <Select passion
               v-model="createForm.subscription_type"
               :options="subscriptionTypeOptions"
             />
@@ -1557,7 +1558,7 @@
             <label class="input-label">{{
               t("admin.groups.claudeCode.fallbackGroup")
             }}</label>
-            <Select
+            <Select passion :aria-label="t('admin.groups.claudeCode.noFallback')"
               v-model="createForm.fallback_group_id"
               :options="fallbackGroupOptions"
               :placeholder="t('admin.groups.claudeCode.noFallback')"
@@ -1570,7 +1571,7 @@
             <label class="input-label">{{
               t("admin.groups.defaultReasoning.title")
             }}</label>
-            <Select
+            <Select passion
               v-model="createForm.default_reasoning_effort"
               :options="defaultReasoningEffortOptions"
             />
@@ -1622,9 +1623,9 @@
               <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t("admin.groups.modelPricing.title") }}</h4>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t("admin.groups.modelPricing.description") }}</p>
             </div>
-            <button type="button" class="btn btn-secondary shrink-0 whitespace-nowrap" @click="addGroupPricing(createForm.model_pricing)">
+            <PButton type="button" class="shrink-0 whitespace-nowrap" @click="addGroupPricing(createForm.model_pricing)">
               <Icon name="plus" size="sm" class="mr-1" />{{ t("admin.groups.modelPricing.add") }}
-            </button>
+            </PButton>
           </div>
           <div
             v-if="coverageModelsFor('create').length > 0"
@@ -2111,7 +2112,7 @@
           <label class="input-label">{{
             t("admin.groups.invalidRequestFallback.title")
           }}</label>
-          <Select
+          <Select passion :aria-label="t('admin.groups.invalidRequestFallback.noFallback')"
             v-model="createForm.fallback_group_id_on_invalid_request"
             :options="invalidRequestFallbackOptions"
             :placeholder="t('admin.groups.invalidRequestFallback.noFallback')"
@@ -2286,18 +2287,17 @@
 
       <template #footer>
         <div class="flex justify-end gap-3 pt-4">
-          <button
+          <PButton
             @click="closeCreateModal"
             type="button"
-            class="btn btn-secondary"
           >
             {{ t("common.cancel") }}
-          </button>
-          <button
+          </PButton>
+          <PButton
             type="submit"
             form="create-group-form"
             :disabled="submitting"
-            class="btn btn-primary"
+            variant="primary"
             data-tour="group-form-submit"
           >
             <svg
@@ -2321,7 +2321,7 @@
               ></path>
             </svg>
             {{ submitting ? t("admin.groups.creating") : t("common.create") }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -2369,7 +2369,7 @@
           <label class="input-label">{{
             t("admin.groups.form.platform")
           }}</label>
-          <Select
+          <Select passion
             v-model="editForm.platform"
             :options="platformOptions"
             :disabled="true"
@@ -2382,7 +2382,7 @@
           <label class="input-label" for="edit-group-key-display-category">{{
             t("admin.groups.form.keyDisplayCategory")
           }}</label>
-          <Select
+          <Select passion
             id="edit-group-key-display-category"
             v-model="editForm.key_display_category"
             :options="keyDisplayCategoryOptions"
@@ -2581,7 +2581,7 @@
         </div>
         <div>
           <label class="input-label">{{ t("admin.groups.form.status") }}</label>
-          <Select v-model="editForm.status" :options="editStatusOptions" />
+          <Select passion v-model="editForm.status" :options="editStatusOptions" />
         </div>
 
         <!-- Subscription Configuration -->
@@ -2590,7 +2590,7 @@
             <label class="input-label">{{
               t("admin.groups.subscription.type")
             }}</label>
-            <Select
+            <Select passion
               v-model="editForm.subscription_type"
               :options="subscriptionTypeOptions"
               :disabled="true"
@@ -3293,7 +3293,7 @@
             <label class="input-label">{{
               t("admin.groups.claudeCode.fallbackGroup")
             }}</label>
-            <Select
+            <Select passion :aria-label="t('admin.groups.claudeCode.noFallback')"
               v-model="editForm.fallback_group_id"
               :options="fallbackGroupOptionsForEdit"
               :placeholder="t('admin.groups.claudeCode.noFallback')"
@@ -3306,7 +3306,7 @@
             <label class="input-label">{{
               t("admin.groups.defaultReasoning.title")
             }}</label>
-            <Select
+            <Select passion
               v-model="editForm.default_reasoning_effort"
               :options="defaultReasoningEffortOptions"
             />
@@ -3368,9 +3368,9 @@
               <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t("admin.groups.modelPricing.title") }}</h4>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t("admin.groups.modelPricing.description") }}</p>
             </div>
-            <button type="button" class="btn btn-secondary shrink-0 whitespace-nowrap" @click="addGroupPricing(editForm.model_pricing)">
+            <PButton type="button" class="shrink-0 whitespace-nowrap" @click="addGroupPricing(editForm.model_pricing)">
               <Icon name="plus" size="sm" class="mr-1" />{{ t("admin.groups.modelPricing.add") }}
-            </button>
+            </PButton>
           </div>
           <div
             v-if="coverageModelsFor('edit').length > 0"
@@ -3856,7 +3856,7 @@
           <label class="input-label">{{
             t("admin.groups.invalidRequestFallback.title")
           }}</label>
-          <Select
+          <Select passion :aria-label="t('admin.groups.invalidRequestFallback.noFallback')"
             v-model="editForm.fallback_group_id_on_invalid_request"
             :options="invalidRequestFallbackOptionsForEdit"
             :placeholder="t('admin.groups.invalidRequestFallback.noFallback')"
@@ -4031,18 +4031,17 @@
 
       <template #footer>
         <div class="flex justify-end gap-3 pt-4">
-          <button
+          <PButton
             @click="closeEditModal"
             type="button"
-            class="btn btn-secondary"
           >
             {{ t("common.cancel") }}
-          </button>
-          <button
+          </PButton>
+          <PButton
             type="submit"
             form="edit-group-form"
             :disabled="submitting"
-            class="btn btn-primary"
+            variant="primary"
             data-tour="group-form-submit"
           >
             <svg
@@ -4066,7 +4065,7 @@
               ></path>
             </svg>
             {{ submitting ? t("admin.groups.updating") : t("common.update") }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -4160,17 +4159,16 @@
 
       <template #footer>
         <div class="flex justify-end gap-3 pt-4">
-          <button
+          <PButton
             @click="closeSortModal"
             type="button"
-            class="btn btn-secondary"
           >
             {{ t("common.cancel") }}
-          </button>
-          <button
+          </PButton>
+          <PButton
             @click="saveSortOrder"
             :disabled="sortSubmitting"
-            class="btn btn-primary"
+            variant="primary"
           >
             <svg
               v-if="sortSubmitting"
@@ -4193,7 +4191,7 @@
               ></path>
             </svg>
             {{ sortSubmitting ? t("common.saving") : t("common.save") }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -4217,9 +4215,9 @@
             <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
               {{ t("admin.groups.compositeRoutes.routes") }}
             </h3>
-            <button
+            <PButton
               type="button"
-              class="btn btn-secondary btn-sm"
+              size="compact"
               :disabled="compositeRoutesLoading"
               @click="loadCompositeRoutes"
             >
@@ -4228,7 +4226,7 @@
                 size="sm"
                 :class="compositeRoutesLoading ? 'animate-spin' : ''"
               />
-            </button>
+            </PButton>
           </div>
 
           <div class="admin-list-surface">
@@ -4367,7 +4365,7 @@
                 <label class="input-label">{{
                   t("admin.groups.compositeRoutes.matchType")
                 }}</label>
-                <Select
+                <Select passion
                   v-model="compositeRouteForm.match_type"
                   :options="compositeRouteMatchOptions"
                 />
@@ -4376,7 +4374,7 @@
                 <label class="input-label">{{
                   t("admin.groups.compositeRoutes.endpoint")
                 }}</label>
-                <Select
+                <Select passion
                   v-model="compositeRouteForm.endpoint"
                   :options="compositeRouteEndpointOptions"
                 />
@@ -4388,7 +4386,7 @@
                 <label class="input-label">{{
                   t("admin.groups.compositeRoutes.targetPlatform")
                 }}</label>
-                <Select
+                <Select passion
                   v-model="compositeRouteForm.target_platform"
                   :options="compositeRoutePlatformOptions"
                 />
@@ -4442,9 +4440,9 @@
                 />
                 {{ t("admin.groups.compositeRoutes.enabled") }}
               </label>
-              <button
+              <PButton
                 type="submit"
-                class="btn btn-primary"
+                variant="primary"
                 :disabled="compositeRouteSaving"
               >
                 <Icon
@@ -4454,7 +4452,7 @@
                   class="mr-2"
                 />
                 {{ compositeRouteEditingId ? t("common.update") : t("common.create") }}
-              </button>
+              </PButton>
             </div>
           </form>
 
@@ -4471,19 +4469,18 @@
                 @keyup.enter="previewCompositeRoute"
               />
               <div class="flex gap-2">
-                <Select
+                <Select passion
                   v-model="compositePreviewEndpoint"
                   :options="compositeRouteEndpointOptions"
                   class="min-w-0 flex-1"
                 />
-                <button
+                <PButton
                   type="button"
-                  class="btn btn-secondary"
                   :disabled="compositePreviewLoading || !compositePreviewModel"
                   @click="previewCompositeRoute"
                 >
                   <Icon name="play" size="sm" />
-                </button>
+                </PButton>
               </div>
 
               <div
@@ -4555,13 +4552,12 @@
 
       <template #footer>
         <div class="flex justify-end pt-4">
-          <button
+          <PButton
             type="button"
-            class="btn btn-secondary"
             @click="closeCompositeRoutesModal"
           >
             {{ t("common.close") }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -4591,6 +4587,7 @@
 </template>
 
 <script setup lang="ts">
+import { PButton, PEmptyState, PIcon } from '@/components/passion'
 import { ref, reactive, computed, nextTick, onMounted, onUnmounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/app";
@@ -4627,7 +4624,6 @@ import Toggle from "@/components/common/Toggle.vue";
 import HelpTooltip from "@/components/common/HelpTooltip.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
-import EmptyState from "@/components/common/EmptyState.vue";
 import Select from "@/components/common/Select.vue";
 import PlatformIcon from "@/components/common/PlatformIcon.vue";
 import { platformLabel } from "@/utils/platformColors";

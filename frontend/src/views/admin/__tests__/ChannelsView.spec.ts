@@ -111,31 +111,6 @@ const DataTableStub = {
   `,
 }
 
-const EmptyStateStub = defineComponent({
-  props: {
-    title: {
-      type: String,
-      default: '',
-    },
-    description: {
-      type: String,
-      default: '',
-    },
-    actionText: {
-      type: String,
-      default: '',
-    },
-  },
-  emits: ['action'],
-  template: `
-    <div data-test="empty-state">
-      <div data-test="empty-title">{{ title }}</div>
-      <div data-test="empty-description">{{ description }}</div>
-      <button data-test="empty-action" @click="$emit('action')">{{ actionText }}</button>
-    </div>
-  `,
-})
-
 const BaseDialogStub = defineComponent({
   props: {
     show: {
@@ -194,7 +169,6 @@ describe('admin ChannelsView', () => {
           AppLayout: AppLayoutStub,
           TablePageLayout: TablePageLayoutStub,
           DataTable: DataTableStub,
-          EmptyState: EmptyStateStub,
           BaseDialog: BaseDialogStub,
           Pagination: true,
           ConfirmDialog: true,
@@ -214,8 +188,8 @@ describe('admin ChannelsView', () => {
     expect(wrapper.get('input[placeholder="Search channels..."]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Create Channel')
     expect(wrapper.get('[data-test="columns"]').text()).toBe('name,description,status,group_count,pricing_count,created_at,actions')
-    expect(wrapper.get('[data-test="empty-title"]').text()).toBe('No Channels Yet')
-    expect(wrapper.get('[data-test="empty-description"]').text()).toBe('Create your first channel to manage model pricing')
+    expect(wrapper.get('.p-empty strong').text()).toBe('No Channels Yet')
+    expect(wrapper.get('.p-empty > span').text()).toBe('Create your first channel to manage model pricing')
   })
 
   it('opens and closes the create dialog from the toolbar', async () => {
@@ -225,7 +199,6 @@ describe('admin ChannelsView', () => {
           AppLayout: AppLayoutStub,
           TablePageLayout: TablePageLayoutStub,
           DataTable: DataTableStub,
-          EmptyState: EmptyStateStub,
           BaseDialog: BaseDialogStub,
           Pagination: true,
           ConfirmDialog: true,
@@ -261,7 +234,6 @@ describe('admin ChannelsView', () => {
           AppLayout: AppLayoutStub,
           TablePageLayout: TablePageLayoutStub,
           DataTable: DataTableStub,
-          EmptyState: EmptyStateStub,
           BaseDialog: BaseDialogStub,
           Pagination: true,
           ConfirmDialog: true,

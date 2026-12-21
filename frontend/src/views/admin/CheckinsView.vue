@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="checkins-admin-page space-y-6">
+    <div class="admin-operations checkins-admin-page space-y-6">
       <div class="admin-toolbar-surface" data-test="checkins-action-toolbar">
         <div class="admin-toolbar">
           <div class="admin-toolbar-group flex-1">
@@ -21,25 +21,24 @@
           </div>
 
           <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
-            <button
+            <PButton
               type="button"
-              class="btn btn-secondary inline-flex items-center gap-2"
               :disabled="configLoading || statsLoading || recordsLoading || blacklistLoading"
               @click="refreshAll"
             >
               <Icon name="refresh" size="sm" :class="(configLoading || statsLoading || recordsLoading || blacklistLoading) ? 'animate-spin' : ''" />
               {{ t('common.refresh') }}
-            </button>
-            <button
+            </PButton>
+            <PButton
               type="button"
               data-test="save-checkin-config"
-              class="btn btn-primary inline-flex items-center gap-2"
+              variant="primary"
               :disabled="configSaving || configLoading"
               @click="handleSaveConfig"
             >
               <Icon name="check" size="sm" />
               {{ configSaving ? t('common.saving') : t('common.save') }}
-            </button>
+            </PButton>
           </div>
         </div>
       </div>
@@ -254,10 +253,10 @@
                     {{ t('admin.checkins.rewardRulesHint') }}
                   </p>
                 </div>
-                <button type="button" class="btn btn-secondary btn-sm" @click="addRewardTier">
+                <PButton type="button" size="compact" @click="addRewardTier">
                   <Icon name="plus" size="sm" />
                   {{ t('admin.checkins.addTier') }}
-                </button>
+                </PButton>
               </div>
 
               <div class="checkins-grid-panel overflow-hidden rounded-lg border border-gray-100 dark:border-dark-700">
@@ -279,15 +278,15 @@
                   </div>
                   <input v-model.number="tier.probability" type="number" min="0.01" step="0.01" class="input h-9" />
                   <div class="flex justify-end">
-                    <button
+                    <PButton
                       type="button"
-                      class="btn btn-secondary btn-sm px-2"
+                      size="compact" class="px-2"
                       :disabled="configForm.tiers.length <= 1"
                       :title="t('common.delete')"
                       @click="removeRewardTier(index)"
                     >
                       <Icon name="trash" size="sm" />
-                    </button>
+                    </PButton>
                   </div>
                 </div>
               </div>
@@ -403,10 +402,10 @@
                     />
                     {{ t('admin.checkins.streakEnabled') }}
                   </label>
-                  <button type="button" class="btn btn-secondary btn-sm" @click="addStreakRule">
+                  <PButton type="button" size="compact" @click="addStreakRule">
                     <Icon name="plus" size="sm" />
                     {{ t('admin.checkins.addStreakRule') }}
-                  </button>
+                  </PButton>
                 </div>
               </div>
 
@@ -498,21 +497,13 @@
                 />
               </div>
               <div class="admin-toolbar-group lg:ml-auto">
-                <button
-                  type="button"
-                  class="btn btn-secondary"
-                  :disabled="recordsLoading"
-                  :title="t('common.refresh')"
-                  @click="loadRecords"
-                >
-                  <Icon name="refresh" size="md" :class="recordsLoading ? 'animate-spin' : ''" />
-                </button>
+                <PIconButton icon="refresh" :label="t('common.refresh')" :loading="recordsLoading" @click="loadRecords" />
               </div>
             </div>
           </div>
         </div>
 
-        <DataTable
+        <DataTable passion :desktop-breakpoint="1024"
           :columns="recordColumns" :mobile-layout="{ title: 'user', subtitle: 'checkin_date', summary: ['streak_day', 'reward_amount'] }"
           :data="records"
           :loading="recordsLoading"
@@ -583,7 +574,7 @@
           </template>
         </DataTable>
 
-        <Pagination
+        <Pagination passion
           v-if="recordsPagination.total > 0"
           :page="recordsPagination.page"
           :total="recordsPagination.total"
@@ -616,15 +607,14 @@
                   :placeholder="t('admin.checkins.userSearchPlaceholder')"
                   @keyup.enter="searchBlacklistUsers"
                 />
-                <button
+                <PButton
                   type="button"
                   data-test="search-blacklist-user"
-                  class="btn btn-secondary"
                   :disabled="userSearchLoading"
                   @click="searchBlacklistUsers"
                 >
                   <Icon name="search" size="sm" />
-                </button>
+                </PButton>
               </div>
             </div>
 
@@ -670,15 +660,15 @@
               ></textarea>
             </div>
 
-            <button
+            <PButton
               type="button"
               data-test="add-blacklist"
-              class="btn btn-primary w-full"
+              variant="primary" class="w-full"
               :disabled="!selectedBlacklistUser || addingBlacklist"
               @click="handleAddBlacklist"
             >
               {{ addingBlacklist ? t('common.saving') : t('admin.checkins.addToBlacklist') }}
-            </button>
+            </PButton>
           </div>
         </div>
 
@@ -709,21 +699,13 @@
                   </div>
                 </div>
                 <div class="admin-toolbar-group lg:ml-auto">
-                  <button
-                    type="button"
-                    class="btn btn-secondary"
-                    :disabled="blacklistLoading"
-                    :title="t('common.refresh')"
-                    @click="loadBlacklist"
-                  >
-                    <Icon name="refresh" size="md" :class="blacklistLoading ? 'animate-spin' : ''" />
-                  </button>
+                  <PIconButton icon="refresh" :label="t('common.refresh')" :loading="blacklistLoading" @click="loadBlacklist" />
                 </div>
               </div>
             </div>
           </div>
 
-          <DataTable
+          <DataTable passion :desktop-breakpoint="1024"
             :columns="blacklistColumns" :mobile-layout="{ title: 'user', summary: ['reason', 'created_at'] }"
             :data="blacklist"
             :loading="blacklistLoading"
@@ -746,18 +728,18 @@
               <span class="text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
             </template>
             <template #cell-actions="{ row }">
-              <button
+              <PButton
                 type="button"
-                class="btn btn-secondary btn-sm"
+                size="compact"
                 :disabled="removingUserId === row.user_id"
                 @click="handleRemoveBlacklist(row.user_id)"
               >
                 {{ t('admin.checkins.removeBlacklist') }}
-              </button>
+              </PButton>
             </template>
           </DataTable>
 
-          <Pagination
+          <Pagination passion
             v-if="blacklistPagination.total > 0"
             :page="blacklistPagination.page"
             :total="blacklistPagination.total"
@@ -772,6 +754,7 @@
 </template>
 
 <script setup lang="ts">
+import { PButton, PIconButton } from '@/components/passion'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'

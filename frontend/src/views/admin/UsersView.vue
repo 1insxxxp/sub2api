@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
-    <div class="admin-workbench-page users-workbench space-y-4">
-      <TablePageLayout>
+    <div class="admin-operations admin-workbench-page users-workbench space-y-4">
+      <TablePageLayout passion>
       <template #filters>
         <AdminListToolbar :active-filters="activeFilterCount" filter-id="users-list-filters" inline-filters>
           <template #search>
@@ -25,7 +25,7 @@
             <div class="users-list-filters admin-toolbar-group">
             <!-- Role Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('role')" class="w-full sm:w-32">
-              <Select
+              <Select passion
                 v-model="filters.role"
                 :options="[
                   { value: '', label: t('admin.users.allRoles') },
@@ -39,7 +39,7 @@
 
             <!-- Status Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('status')" class="w-full sm:w-32">
-              <Select
+              <Select passion
                 v-model="filters.status"
                 :options="[
                   { value: '', label: t('admin.users.allStatus') },
@@ -52,7 +52,7 @@
 
             <!-- Group Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('group')" class="w-full sm:w-44">
-              <Select
+              <Select passion
                 v-model="filters.group"
                 :options="groupFilterOptions"
                 searchable
@@ -65,7 +65,7 @@
 
             <!-- API Key Group Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('apiKeyGroup')" class="w-full sm:w-44">
-              <Select
+              <Select passion
                 v-model="filters.apiKeyGroup"
                 :options="apiKeyGroupFilterOptions"
                 searchable
@@ -102,7 +102,7 @@
                 <!-- Select/Multi-select type -->
                 <template v-else-if="['select', 'multi_select'].includes(getAttributeDefinition(Number(attrId))?.type || '')">
                   <div class="w-full">
-                    <Select
+                    <Select passion
                       :model-value="value"
                       :options="[
                         { value: '', label: getAttributeDefinitionName(Number(attrId)) },
@@ -129,31 +129,31 @@
           <template #actions>
             <div class="users-list-actions">
               <!-- Refresh Button -->
-              <button
+              <PButton
                 @click="loadUsers"
                 :disabled="loading"
-                class="btn btn-secondary users-tool-button"
+                class="users-tool-button"
                 :title="t('common.refresh')"
                 :aria-label="t('common.refresh')"
               >
                 <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-              </button>
+              </PButton>
               <!-- Filter Settings Dropdown -->
               <div
                 class="relative"
                 ref="filterDropdownRef"
                 @keydown="handleToolbarDropdownKeydown('filter', $event)"
               >
-                <button
+                <PButton
                   @click="showFilterDropdown = !showFilterDropdown"
-                  class="btn btn-secondary users-tool-button"
+                  class="users-tool-button"
                   :title="t('admin.users.filterSettings')"
                   :aria-label="t('admin.users.filterSettings')"
                   :aria-expanded="showFilterDropdown"
                   aria-controls="users-filter-settings"
                 >
                   <Icon name="menu" size="sm" />
-                </button>
+                </PButton>
                 <!-- Dropdown menu -->
                 <div
                   v-if="showFilterDropdown"
@@ -205,16 +205,16 @@
                 ref="columnDropdownRef"
                 @keydown="handleToolbarDropdownKeydown('columns', $event)"
               >
-                <button
+                <PButton
                   @click="showColumnDropdown = !showColumnDropdown"
-                  class="btn btn-secondary users-tool-button"
+                  class="users-tool-button"
                   :title="t('admin.users.columnSettings')"
                   :aria-label="t('admin.users.columnSettings')"
                   :aria-expanded="showColumnDropdown"
                   aria-controls="users-column-settings"
                 >
                   <Icon name="grid" size="sm" />
-                </button>
+                </PButton>
                 <!-- Dropdown menu -->
                 <div
                   v-if="showColumnDropdown"
@@ -246,23 +246,23 @@
                 </div>
               </div>
               <!-- Attributes Config Button -->
-              <button
+              <PButton
                 @click="showAttributesModal = true"
-                class="btn btn-secondary users-tool-button"
+                class="users-tool-button"
                 :title="t('admin.users.attributes.configButton')"
                 :aria-label="t('admin.users.attributes.configButton')"
               >
                 <Icon name="cog" size="sm" />
-              </button>
-              <button
+              </PButton>
+              <PButton
                 @click="showCreateModal = true"
-                class="btn btn-primary users-create-button"
+                variant="primary" class="users-create-button"
                 :title="t('admin.users.createUser')"
                 :aria-label="t('admin.users.createUser')"
               >
                 <Icon name="plus" size="md" class="shrink-0" />
                 <span>{{ t('common.create') }}</span>
-              </button>
+              </PButton>
             </div>
           </template>
 
@@ -314,15 +314,15 @@
                   </div>
                 </div>
               </div>
-            <button
-              v-if="selectedCount > 0"
-              class="btn btn-secondary users-batch-button"
+            <PButton
+              v-if="selectedCount> 0"
+              class="users-batch-button"
               data-test="bulk-edit-limits"
               @click="showBulkEditModal = true"
             >
               <Icon name="users" size="sm" />
               {{ t('admin.users.bulkLimits.action', { count: selectedCount }) }}
-            </button>
+            </PButton>
 
             <button
               v-if="selectedCount > 0"
@@ -342,7 +342,7 @@
 
       <!-- Users Table -->
       <template #table>
-        <DataTable
+        <DataTable passion :desktop-breakpoint="1024"
           :columns="columns"
           :data="users"
           :loading="loading"
@@ -738,19 +738,20 @@
           </template>
 
           <template #empty>
-            <EmptyState
-              :title="t('admin.users.noUsersYet')"
-              :description="t('admin.users.createFirstUser')"
-              :action-text="t('admin.users.createUser')"
-              @action="showCreateModal = true"
-            />
+            <PEmptyState illustration="empty" :title="t('admin.users.noUsersYet')" :description="t('admin.users.createFirstUser')">
+              <template #action>
+                <PButton variant="primary" @click="showCreateModal = true">
+                  <template #leading><PIcon name="plus" /></template>{{ t('admin.users.createUser') }}
+                </PButton>
+              </template>
+            </PEmptyState>
           </template>
         </DataTable>
       </template>
 
       <!-- Pagination -->
       <template #pagination>
-      <Pagination
+      <Pagination passion
         v-if="pagination.total > 0"
         :page="pagination.page"
         :total="pagination.total"
@@ -881,6 +882,7 @@
 </template>
 
 <script setup lang="ts">
+import { PButton, PEmptyState, PIcon } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -902,7 +904,6 @@ import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import Select from '@/components/common/Select.vue'
 import { buildApiKeyGroupFilterOptions } from './apiKeyGroupFilterOptions'

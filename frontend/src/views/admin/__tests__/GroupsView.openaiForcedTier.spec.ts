@@ -28,6 +28,7 @@ vi.mock("@/api/admin", () => ({
   adminAPI: {
     groups: {
       list: listGroups,
+      getAllIncludingInactive: vi.fn().mockResolvedValue([]),
       getAll: vi.fn(),
       getModelAllowlistCandidates,
       getUsageSummary,

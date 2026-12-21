@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
-    <div class="announcements-workbench space-y-4">
-      <TablePageLayout>
+    <div class="admin-operations announcements-workbench space-y-4">
+      <TablePageLayout passion>
       <template #filters>
         <AdminListToolbar inline-filters filter-id="announcement-list-filters" :active-filters="filters.status ? 1 : 0">
           <!-- Left: Search + Filters -->
@@ -22,7 +22,7 @@
             </div>
           </template>
           <template #filters>
-            <Select
+            <Select passion
               v-model="filters.status"
               :options="statusFilterOptions"
               class="w-40"
@@ -32,24 +32,17 @@
 
           <!-- Right: Action buttons -->
           <template #actions>
-            <button
-              @click="loadAnnouncements"
-              :disabled="loading"
-              class="btn btn-secondary"
-              :title="t('common.refresh')"
-            >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-            </button>
-            <button @click="openCreateDialog" class="btn btn-primary">
+            <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadAnnouncements" />
+            <PButton @click="openCreateDialog" variant="primary">
               <Icon name="plus" size="md" class="mr-1" />
               {{ t('admin.announcements.createAnnouncement') }}
-            </button>
+            </PButton>
           </template>
         </AdminListToolbar>
       </template>
 
       <template #table>
-        <DataTable
+        <DataTable passion :desktop-breakpoint="1024"
           :columns="columns"
           :mobile-layout="{ title: 'title', status: 'status', summary: ['notify_mode', 'targeting'] }"
           :data="announcements"
@@ -157,18 +150,19 @@
           </template>
 
           <template #empty>
-            <EmptyState
-              :title="t('empty.noData')"
-              :description="t('admin.announcements.createFirstAnnouncement')"
-              :action-text="t('admin.announcements.createAnnouncement')"
-              @action="openCreateDialog"
-            />
+            <PEmptyState illustration="empty" :title="t('empty.noData')" :description="t('admin.announcements.createFirstAnnouncement')">
+              <template #action>
+                <PButton variant="primary" @click="openCreateDialog">
+                  <template #leading><PIcon name="plus" /></template>{{ t('admin.announcements.createAnnouncement') }}
+                </PButton>
+              </template>
+            </PEmptyState>
           </template>
         </DataTable>
       </template>
 
       <template #pagination>
-        <Pagination
+        <Pagination passion
           v-if="pagination.total > 0"
           :page="pagination.page"
           :total="pagination.total"
@@ -201,11 +195,11 @@
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label class="input-label">{{ t('admin.announcements.form.status') }}</label>
-            <Select v-model="form.status" :options="statusOptions" />
+            <Select passion v-model="form.status" :options="statusOptions" />
           </div>
           <div>
             <label class="input-label">{{ t('admin.announcements.form.notifyMode') }}</label>
-            <Select v-model="form.notify_mode" :options="notifyModeOptions" />
+            <Select passion v-model="form.notify_mode" :options="notifyModeOptions" />
             <p class="input-hint">{{ t('admin.announcements.form.notifyModeHint') }}</p>
           </div>
         </div>
@@ -231,12 +225,12 @@
 
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button type="button" @click="closeEdit" class="btn btn-secondary">
+          <PButton type="button" @click="closeEdit">
             {{ t('common.cancel') }}
-          </button>
-          <button type="submit" form="announcement-form" :disabled="saving" class="btn btn-primary">
+          </PButton>
+          <PButton type="submit" form="announcement-form" :disabled="saving" variant="primary">
             {{ saving ? t('common.saving') : t('common.save') }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -269,6 +263,7 @@
 </template>
 
 <script setup lang="ts">
+import { PButton, PEmptyState, PIcon, PIconButton } from '@/components/passion'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -286,7 +281,6 @@ import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
 
 import AnnouncementTargetingEditor from '@/components/admin/announcements/AnnouncementTargetingEditor.vue'

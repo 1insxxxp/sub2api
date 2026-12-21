@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
-    <div class="space-y-6" data-redeem-build="assets-404-hotfix-20260823">
-      <TablePageLayout>
+    <div class="admin-operations space-y-6" data-redeem-build="assets-404-hotfix-20260823">
+      <TablePageLayout passion>
       <template #filters>
         <div class="admin-toolbar">
           <!-- Left: Search + Filters -->
@@ -20,13 +20,13 @@
                 @input="handleSearch"
               />
             </div>
-            <Select
+            <Select passion
               v-model="filters.type"
               :options="filterTypeOptions"
               class="w-36"
               @change="loadCodes"
             />
-            <Select
+            <Select passion
               v-model="filters.status"
               :options="filterStatusOptions"
               class="w-36"
@@ -36,35 +36,27 @@
 
           <!-- Right: Action buttons -->
           <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
-            <button
-              @click="loadCodes"
-              :disabled="loading"
-              class="btn btn-secondary"
-              :title="t('common.refresh')"
-            >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-            </button>
-            <button @click="handleExportCodes" class="btn btn-secondary">
+            <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadCodes" />
+            <PButton @click="handleExportCodes">
               {{ t('admin.redeem.exportCsv') }}
-            </button>
-            <button
+            </PButton>
+            <PButton
               data-test="batch-update-open"
               @click="openBatchUpdateDialog"
               :disabled="selectedCount === 0 || batchUpdating"
-              class="btn btn-secondary"
             >
               <Icon name="edit" size="md" class="mr-2" />
               {{ t('admin.redeem.batchUpdate') }}
-            </button>
-            <button data-test="generate-codes-open" @click="showGenerateDialog = true" class="btn btn-primary">
+            </PButton>
+            <PButton data-test="generate-codes-open" @click="showGenerateDialog = true" variant="primary">
               {{ t('admin.redeem.generateCodes') }}
-            </button>
+            </PButton>
           </div>
         </div>
       </template>
 
       <template #table>
-        <DataTable
+        <DataTable passion :desktop-breakpoint="1024"
           :columns="columns" :mobile-layout="{ title: 'code', status: 'status', summary: ['type', 'value'] }"
           :data="codes"
           :loading="loading"
@@ -228,17 +220,17 @@
             >
               {{ t('admin.redeem.clearSelection') }}
             </button>
-            <button
+            <PButton
               type="button"
-              class="btn btn-primary btn-sm"
+              variant="primary" size="compact"
               @click="openBatchUpdateDialog"
             >
               {{ t('admin.redeem.batchUpdate') }}
-            </button>
+            </PButton>
           </div>
         </div>
 
-        <Pagination
+        <Pagination passion
           v-if="pagination.total > 0"
           :page="pagination.page"
           :total="pagination.total"
@@ -307,7 +299,7 @@
           <form data-test="generate-codes-form" @submit.prevent="handleGenerateCodes" class="max-h-[calc(85vh-9rem)] space-y-4 overflow-y-auto px-6 py-5">
             <div>
               <label class="input-label">{{ t('admin.redeem.codeType') }}</label>
-              <Select data-test="generate-code-type" v-model="generateForm.type" :options="typeOptions" />
+              <Select passion data-test="generate-code-type" v-model="generateForm.type" :options="typeOptions" />
             </div>
             <!-- 余额/并发类型：显示数值输入 -->
             <div v-if="generateForm.type !== 'subscription' && generateForm.type !== 'invitation'">
@@ -337,7 +329,7 @@
             <template v-if="generateForm.type === 'subscription'">
               <div>
                 <label class="input-label">{{ t('admin.redeem.selectGroup') }}</label>
-                <Select
+                <Select passion :aria-label="t('admin.redeem.selectGroupPlaceholder')"
                   v-model="generateForm.group_id"
                   :options="subscriptionGroupOptions"
                   :placeholder="t('admin.redeem.selectGroupPlaceholder')"
@@ -460,12 +452,12 @@
               />
             </div>
             <div class="flex justify-end gap-3 border-t border-blue-100/70 pt-4 dark:border-blue-500/10">
-              <button type="button" @click="showGenerateDialog = false" class="btn btn-secondary">
+              <PButton type="button" @click="showGenerateDialog = false">
                 {{ t('common.cancel') }}
-              </button>
-              <button type="submit" :disabled="generating" class="btn btn-primary">
+              </PButton>
+              <PButton type="submit" :disabled="generating" variant="primary">
                 {{ generating ? t('admin.redeem.generating') : t('admin.redeem.generate') }}
-              </button>
+              </PButton>
             </div>
           </form>
         </div>
@@ -511,7 +503,7 @@
                 />
                 {{ t('admin.redeem.batchFields.status') }}
               </label>
-              <Select
+              <Select passion
                 v-if="batchUpdateForm.update_status"
                 v-model="batchUpdateForm.status"
                 data-test="batch-status-select"
@@ -529,7 +521,7 @@
                 {{ t('admin.redeem.batchFields.expiresAt') }}
               </label>
               <template v-if="batchUpdateForm.update_expires_at">
-                <Select v-model="batchUpdateForm.expires_mode" :options="batchExpiryModeOptions" />
+                <Select passion v-model="batchUpdateForm.expires_mode" :options="batchExpiryModeOptions" />
                 <input
                   v-if="batchUpdateForm.expires_mode === 'custom'"
                   v-model="batchUpdateForm.expires_at_local"
@@ -571,7 +563,7 @@
                 />
                 {{ t('admin.redeem.batchFields.group') }}
               </label>
-              <Select
+              <Select passion :aria-label="t('admin.redeem.selectGroupPlaceholder')"
                 v-if="batchUpdateForm.update_group_id"
                 v-model="batchUpdateForm.group_id"
                 :options="batchGroupOptions"
@@ -580,17 +572,17 @@
             </div>
 
             <div class="flex justify-end gap-3 border-t border-blue-100/70 pt-4 dark:border-blue-500/10">
-              <button type="button" @click="closeBatchUpdateDialog" class="btn btn-secondary">
+              <PButton type="button" @click="closeBatchUpdateDialog">
                 {{ t('common.cancel') }}
-              </button>
-              <button
+              </PButton>
+              <PButton
                 data-test="batch-update-submit"
                 type="submit"
                 :disabled="batchUpdating"
-                class="btn btn-primary"
+                variant="primary"
               >
                 {{ batchUpdating ? t('common.submitting') : t('admin.redeem.batchUpdate') }}
-              </button>
+              </PButton>
             </div>
           </form>
         </div>
@@ -670,10 +662,10 @@
               </svg>
               {{ copiedAll ? t('admin.redeem.copied') : t('admin.redeem.copyAll') }}
             </button>
-            <button @click="downloadGeneratedCodes" class="btn btn-primary flex items-center gap-2">
+            <PButton @click="downloadGeneratedCodes" variant="primary" class="flex">
               <Icon name="download" size="sm" :stroke-width="2" />
               {{ t('admin.redeem.download') }}
-            </button>
+            </PButton>
           </div>
         </div>
         </div>
@@ -683,6 +675,7 @@
 </template>
 
 <script setup lang="ts">
+import { PButton, PIconButton } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

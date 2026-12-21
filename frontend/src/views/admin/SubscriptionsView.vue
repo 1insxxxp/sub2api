@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
-    <div class="subscriptions-admin-page space-y-6">
-      <TablePageLayout>
+    <div class="admin-operations subscriptions-admin-page space-y-6">
+      <TablePageLayout passion>
       <template #filters>
         <!-- Top Toolbar: Left (search + filters) / Right (actions) -->
         <div class="admin-toolbar">
@@ -67,7 +67,7 @@
 
             <!-- Filters -->
             <div class="w-full sm:w-40">
-              <Select
+              <Select passion :aria-label="t('admin.subscriptions.allStatus')"
                 v-model="filters.status"
                 :options="statusOptions"
                 :placeholder="t('admin.subscriptions.allStatus')"
@@ -75,7 +75,7 @@
               />
             </div>
             <div class="w-full sm:w-48">
-              <Select
+              <Select passion :aria-label="t('admin.subscriptions.allGroups')"
                 v-model="filters.group_id"
                 :options="groupOptions"
                 :placeholder="t('admin.subscriptions.allGroups')"
@@ -83,7 +83,7 @@
               />
             </div>
             <div class="w-full sm:w-40">
-              <Select
+              <Select passion :aria-label="t('admin.subscriptions.allPlatforms')"
                 v-model="filters.platform"
                 :options="platformFilterOptions"
                 :placeholder="t('admin.subscriptions.allPlatforms')"
@@ -94,26 +94,19 @@
 
           <!-- Right: Actions -->
           <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
-            <button
-              @click="loadSubscriptions"
-              :disabled="loading"
-              class="btn btn-secondary"
-              :title="t('common.refresh')"
-            >
-              <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-            </button>
+            <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadSubscriptions" />
             <!-- Column Settings Dropdown -->
             <div class="relative" ref="columnDropdownRef">
-              <button
+              <PButton
                 @click="showColumnDropdown = !showColumnDropdown"
-                class="btn btn-secondary px-2 md:px-3"
+                class="px-2 md:px-3"
                 :title="t('admin.users.columnSettings')"
               >
                 <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z" />
                 </svg>
                 <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
-              </button>
+              </PButton>
               <!-- Dropdown menu -->
               <div
                 v-if="showColumnDropdown"
@@ -153,50 +146,48 @@
                 </div>
               </div>
             </div>
-            <button
+            <PButton
               @click="showGuideModal = true"
-              class="btn btn-secondary"
               :title="t('admin.subscriptions.guide.showGuide')"
             >
               <Icon name="questionCircle" size="md" />
-            </button>
-            <button @click="showAssignModal = true" class="btn btn-primary">
+            </PButton>
+            <PButton @click="showAssignModal = true" variant="primary">
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.subscriptions.assignSubscription') }}
-            </button>
+            </PButton>
           </div>
         </div>
         <div v-if="selectedSubscriptionIds.length" class="mt-3 flex flex-wrap items-center gap-2">
           <span class="text-sm text-gray-600 dark:text-gray-300" aria-live="polite">
             {{ t('admin.subscriptions.bulk.selected', { count: selectedSubscriptionIds.length }) }}
           </span>
-          <button
+          <PButton
             v-for="option in bulkActions"
             :key="option.action"
             type="button"
-            class="btn btn-secondary gap-1.5"
+            class="gap-1.5"
             :data-test="`bulk-${option.action}`"
             :disabled="loading || option.targets.length === 0"
             @click="openBulkAction(option.action)"
           >
             <Icon :name="option.icon" size="sm" />
             {{ t(`admin.subscriptions.bulk.${option.action}`) }}
-          </button>
-          <button
+          </PButton>
+          <PButton
             type="button"
-            class="btn btn-secondary"
             :title="t('admin.subscriptions.bulk.clearSelection')"
             :aria-label="t('admin.subscriptions.bulk.clearSelection')"
             @click="selectedSubscriptionIds = []"
           >
             <Icon name="x" size="sm" />
-          </button>
+          </PButton>
         </div>
       </template>
 
       <!-- Subscriptions Table -->
       <template #table>
-        <DataTable
+        <DataTable passion :desktop-breakpoint="1024"
           :columns="columns"
           :data="subscriptions"
           :loading="loading"
@@ -462,19 +453,20 @@
           </template>
 
           <template #empty>
-            <EmptyState
-              :title="t('admin.subscriptions.noSubscriptionsYet')"
-              :description="t('admin.subscriptions.assignFirstSubscription')"
-              :action-text="t('admin.subscriptions.assignSubscription')"
-              @action="showAssignModal = true"
-            />
+            <PEmptyState illustration="empty" :title="t('admin.subscriptions.noSubscriptionsYet')" :description="t('admin.subscriptions.assignFirstSubscription')">
+              <template #action>
+                <PButton variant="primary" @click="showAssignModal = true">
+                  <template #leading><PIcon name="plus" /></template>{{ t('admin.subscriptions.assignSubscription') }}
+                </PButton>
+              </template>
+            </PEmptyState>
           </template>
         </DataTable>
       </template>
 
       <!-- Pagination -->
       <template #pagination>
-      <Pagination
+      <Pagination passion
         v-if="pagination.total > 0"
         :page="pagination.page"
         :total="pagination.total"
@@ -593,7 +585,7 @@
         </div>
         <div>
           <label class="input-label">{{ t('admin.subscriptions.form.group') }}</label>
-          <Select
+          <Select passion :aria-label="t('admin.subscriptions.selectGroup')"
             v-model="assignForm.group_id"
             :disabled="submitting"
             :options="subscriptionGroupOptions"
@@ -643,14 +635,14 @@
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button @click="closeAssignModal" type="button" class="btn btn-secondary" :disabled="submitting">
+          <PButton @click="closeAssignModal" type="button"  :disabled="submitting">
             {{ t('common.cancel') }}
-          </button>
-          <button
+          </PButton>
+          <PButton
             type="submit"
             form="assign-subscription-form"
             :disabled="submitting"
-            class="btn btn-primary"
+            variant="primary"
           >
             <svg
               v-if="submitting"
@@ -673,7 +665,7 @@
               ></path>
             </svg>
             {{ submitting ? t('admin.subscriptions.assigning') : t('admin.subscriptions.assign') }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -731,17 +723,17 @@
       </form>
       <template #footer>
         <div v-if="extendingSubscription" class="flex justify-end gap-3">
-          <button @click="closeExtendModal" type="button" class="btn btn-secondary">
+          <PButton @click="closeExtendModal" type="button">
             {{ t('common.cancel') }}
-          </button>
-          <button
+          </PButton>
+          <PButton
             type="submit"
             form="extend-subscription-form"
             :disabled="submitting"
-            class="btn btn-primary"
+            variant="primary"
           >
             {{ submitting ? t('admin.subscriptions.adjusting') : t('admin.subscriptions.adjust') }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -861,7 +853,7 @@
               </div>
 
               <div class="mt-5 flex justify-end border-t border-blue-100/70 pt-4 dark:border-blue-500/10">
-                <button type="button" class="btn btn-primary btn-sm" @click="showGuideModal = false">{{ t('common.close') }}</button>
+                <PButton type="button" variant="primary" size="compact" @click="showGuideModal = false">{{ t('common.close') }}</PButton>
               </div>
             </div>
           </div>
@@ -872,6 +864,7 @@
 </template>
 
 <script setup lang="ts">
+import { PButton, PEmptyState, PIcon, PIconButton } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -888,7 +881,6 @@ import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
