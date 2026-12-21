@@ -1,5 +1,16 @@
 export default {
     ops: {
+      time: '时间',
+      category: '类别',
+      updatedAt: '更新时间',
+      metricDefinitions: '指标说明',
+      monitoringDisabled: '运维监控未启用',
+      monitoringDisabledHint: '可在系统设置中启用运维监控。',
+      platformFilter: '平台',
+      groupFilter: '分组',
+      timeRangeLabel: '时间范围',
+      groupLoadFailed: '分组加载失败，已保留当前选择。',
+      trafficLoadFailed: '实时流量刷新失败，保留上次可用数据。',
       title: '运维监控',
       description: '运维监控与排障',
       // Dashboard
@@ -182,10 +193,12 @@ export default {
         }
       },
       customTimeRange: {
+        invalidRange: '请输入有效时间，结束时间须晚于开始时间。',
         startTime: '开始时间',
         endTime: '结束时间'
       },
       fullscreen: {
+        exit: '退出全屏',
         enter: '进入全屏'
       },
       diagnosis: {
@@ -831,6 +844,7 @@ export default {
       },
       concurrency: {
         title: '并发 / 排队',
+        load: '负载',
         byPlatform: '按平台',
         byGroup: '按分组',
         byAccount: '按账号',
@@ -862,6 +876,8 @@ export default {
       },
       accountAvailability: {
         available: '可用',
+        rateLimited: '限流',
+        overloaded: '过载',
         unavailable: '不可用',
         accountError: '异常'
       },

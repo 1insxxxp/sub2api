@@ -118,7 +118,7 @@ describe('Ops SLA-scoped error charts', () => {
     })
 
     expect(wrapper.findComponent({ name: 'Doughnut' }).exists()).toBe(false)
-    expect(wrapper.find('.empty-state-stub').exists()).toBe(true)
+    expect(wrapper.find('.p-empty').exists()).toBe(true)
   })
 
   it('错误趋势图的请求错误详情按钮只按 SLA 错误启用', () => {

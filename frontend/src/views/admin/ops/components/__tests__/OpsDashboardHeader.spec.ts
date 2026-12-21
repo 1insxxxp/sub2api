@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import OpsDashboardHeader from '../OpsDashboardHeader.vue'
-import type { OpsDashboardOverview } from '@/api/admin/ops'
+import { opsAPI, type OpsDashboardOverview, type OpsRealtimeTrafficSummaryResponse } from '@/api/admin/ops'
 
 vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: vi.fn().mockResolvedValue([]) } } }))
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { getRealtimeTrafficSummary: vi.fn().mockResolvedValue({ enabled: true, summary: null }) } }))
@@ -12,10 +12,13 @@ vi.mock('vue-i18n', async () => ({
 }))
 
 const overview = { tps: { avg: 242.7 } } as OpsDashboardOverview
+beforeEach(() => {
+  vi.mocked(opsAPI.getRealtimeTrafficSummary).mockReset().mockResolvedValue({ enabled: true, summary: null })
+})
 function mountHeader(value = overview) {
   return mount(OpsDashboardHeader, {
     props: { overview: value, platform: '', groupId: null, timeRange: '1h', queryMode: 'auto', loading: false, lastUpdated: null },
-    global: { stubs: { Select: true, HelpTooltip: true, BaseDialog: true, Icon: true } }
+    global: { stubs: { PDialog: true } }
   })
 }
 
@@ -48,4 +51,69 @@ describe('OpsDashboardHeader output TPS', () => {
     wrapper.unmount()
   })
 
+})
+
+function traffic(value: number): OpsRealtimeTrafficSummaryResponse {
+  return { enabled: true, summary: {
+    window: '1min', start_time: '', end_time: '', platform: '', group_id: null,
+    qps: { current: value, peak: value, avg: value }, tps: { current: value, peak: value, avg: value }
+  } }
+}
+
+describe('OpsDashboardHeader refresh and navigation', () => {
+  it('does not request realtime traffic twice on mount and keeps missing values unavailable', async () => {
+    const wrapper = mountHeader()
+    await flushPromises()
+    expect(opsAPI.getRealtimeTrafficSummary).toHaveBeenCalledTimes(1)
+    expect(wrapper.findAll('.ops-live-metrics dd').map(item => item.text())).toEqual(['-', '-'])
+    wrapper.unmount()
+  })
+
+  it('ignores delayed realtime responses after changing the group', async () => {
+    let resolveFirst!: (response: OpsRealtimeTrafficSummaryResponse) => void
+    vi.mocked(opsAPI.getRealtimeTrafficSummary)
+      .mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
+      .mockResolvedValueOnce(traffic(8))
+    const wrapper = mountHeader()
+    await wrapper.setProps({ groupId: 42 })
+    await flushPromises()
+    expect(wrapper.findAll('.ops-live-metrics dd').map(item => item.text())).toEqual(['8.0', '8.0'])
+    resolveFirst(traffic(2))
+    await flushPromises()
+    expect(wrapper.findAll('.ops-live-metrics dd').map(item => item.text())).toEqual(['8.0', '8.0'])
+    wrapper.unmount()
+  })
+
+  it('preserves available traffic on refresh failure and retries without refreshing the entire page', async () => {
+    vi.mocked(opsAPI.getRealtimeTrafficSummary)
+      .mockResolvedValueOnce(traffic(4))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(traffic(7))
+    const wrapper = mountHeader()
+    await flushPromises()
+    await wrapper.get('button[aria-label="common.refresh"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.ops-traffic .p-alert').text()).toContain('admin.ops.trafficLoadFailed')
+    expect(wrapper.findAll('.ops-live-metrics dd').map(item => item.text())).toEqual(['4.0', '4.0'])
+    await wrapper.get('.ops-traffic .p-alert button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.ops-traffic .p-alert').exists()).toBe(false)
+    expect(wrapper.findAll('.ops-live-metrics dd').map(item => item.text())).toEqual(['7.0', '7.0'])
+    expect(wrapper.emitted('refresh')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('exposes the same settings, alert and fullscreen actions', async () => {
+    const wrapper = mountHeader()
+    await wrapper.get('button[aria-label="admin.ops.settings.title"]').trigger('click')
+    await wrapper.get('button[aria-label="admin.ops.alertRules.title"]').trigger('click')
+    await wrapper.get('button[aria-label="admin.ops.fullscreen.enter"]').trigger('click')
+    expect(wrapper.emitted('openSettings')).toHaveLength(1)
+    expect(wrapper.emitted('openAlertRules')).toHaveLength(1)
+    expect(wrapper.emitted('enterFullscreen')).toHaveLength(1)
+    await wrapper.setProps({ fullscreen: true })
+    await wrapper.get('button[aria-label="admin.ops.fullscreen.exit"]').trigger('click')
+    expect(wrapper.emitted('exitFullscreen')).toHaveLength(1)
+    wrapper.unmount()
+  })
 })

@@ -1,5 +1,16 @@
 export default {
     ops: {
+      time: 'Time',
+      category: 'Category',
+      updatedAt: 'Updated',
+      metricDefinitions: 'Metric definitions',
+      monitoringDisabled: 'Operations monitoring is disabled',
+      monitoringDisabledHint: 'Enable operations monitoring in system settings.',
+      platformFilter: 'Platform',
+      groupFilter: 'Group',
+      timeRangeLabel: 'Time range',
+      groupLoadFailed: 'Failed to load groups. Current selection is preserved.',
+      trafficLoadFailed: 'Failed to refresh traffic. Last available values are shown.',
       title: 'Ops Monitoring',
       description: 'Operational monitoring and troubleshooting',
       // Dashboard
@@ -162,6 +173,7 @@ export default {
         custom: 'Custom Range'
       },
       customTimeRange: {
+        invalidRange: 'Enter valid times with the end after the start.',
         startTime: 'Start Time',
         endTime: 'End Time'
       },
@@ -186,6 +198,7 @@ export default {
         }
       },
       fullscreen: {
+        exit: 'Exit fullscreen',
         enter: 'Enter Fullscreen'
       },
       diagnosis: {
@@ -829,6 +842,7 @@ export default {
         }
       },
       concurrency: {
+        load: 'Load',
         title: 'Concurrency / Queue',
         byPlatform: 'By Platform',
         byGroup: 'By Group',
@@ -860,6 +874,8 @@ export default {
         preagg: 'Preagg'
       },
       accountAvailability: {
+        rateLimited: 'Rate limited',
+        overloaded: 'Overloaded',
         available: 'Available',
         unavailable: 'Unavailable',
         accountError: 'Error'

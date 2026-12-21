@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Select from '@/components/common/Select.vue'
+import { PBadge, PButton, PDialog, PFormField, PIconButton, PInlineAlert, PInput, PPageHeader, PProgress, PSegmentedControl, PSelect, PStat, PStatusBadge } from '@/components/passion'
+import type { Tone } from '@/components/passion'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
 import { adminAPI } from '@/api'
 import { opsAPI, type OpsDashboardOverview, type OpsMetricThresholds, type OpsRealtimeTrafficSummary } from '@/api/admin/ops'
 import type { OpsRequestDetailsPreset } from './OpsRequestDetailsModal.vue'
@@ -83,15 +81,19 @@ watch(
   () => props.timeRange,
   () => {
     // The realtime window must be inside the toolbar window; reset to keep UX predictable.
+    const alreadyDefault = realtimeWindow.value === '1min'
     realtimeWindow.value = '1min'
     // Keep realtime traffic consistent with toolbar changes even when the window is already 1min.
-    loadRealtimeTrafficSummary()
+    if (alreadyDefault) loadRealtimeTrafficSummary()
   }
 )
 
 // --- Filters ---
 
 const showCustomTimeRangeDialog = ref(false)
+const customRangeError = ref('')
+const groupsError = ref(false)
+const groupsLoading = ref(false)
 const customStartTimeInput = ref('')
 const customEndTimeInput = ref('')
 
@@ -130,15 +132,9 @@ const timeRangeOptions = computed(() => [
   }
 ])
 
-const queryModeOptions = computed(() => [
-  { value: 'auto', label: t('admin.ops.queryMode.auto') },
-  { value: 'raw', label: t('admin.ops.queryMode.raw') },
-  { value: 'preagg', label: t('admin.ops.queryMode.preagg') }
-])
-
 const groupOptions = computed(() => {
   const filtered = props.platform ? groups.value.filter((g) => g.platform === props.platform) : groups.value
-  return [{ value: null, label: t('common.all') }, ...filtered.map((g) => ({ value: g.id, label: g.name, platform: g.platform }))]
+  return [{ value: '' as const, label: t('common.all') }, ...filtered.map((g) => ({ value: g.id, label: g.name, platform: g.platform }))]
 })
 
 watch(
@@ -152,15 +148,19 @@ watch(
   }
 )
 
-onMounted(async () => {
+async function loadGroups() {
+  groupsLoading.value = true
+  groupsError.value = false
   try {
     const list = await adminAPI.groups.getAll()
     groups.value = list.map((g) => ({ id: g.id, name: g.name, platform: g.platform }))
-  } catch (e) {
-    console.error('[OpsDashboardHeader] Failed to load groups', e)
-    groups.value = []
+  } catch {
+    groupsError.value = true
+  } finally {
+    groupsLoading.value = false
   }
-})
+}
+onMounted(loadGroups)
 
 function handlePlatformChange(val: string | number | boolean | null) {
   emit('update:platform', String(val || ''))
@@ -178,7 +178,8 @@ function handleGroupChange(val: string | number | boolean | null) {
 function handleTimeRangeChange(val: string | number | boolean | null) {
   const newValue = String(val || '1h')
   if (newValue === 'custom') {
-    // 初始化为最近1小时
+    customRangeError.value = ''
+    // Default to the previous local hour.
     const now = new Date()
     const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000)
     customStartTimeInput.value = formatDateTimeLocalInput(oneHourAgo.getTime() / 1000)
@@ -190,9 +191,15 @@ function handleTimeRangeChange(val: string | number | boolean | null) {
 }
 
 function handleCustomTimeRangeConfirm() {
-  if (!customStartTimeInput.value || !customEndTimeInput.value) return
-  const startTime = new Date(customStartTimeInput.value).toISOString()
-  const endTime = new Date(customEndTimeInput.value).toISOString()
+  const start = new Date(customStartTimeInput.value)
+  const end = new Date(customEndTimeInput.value)
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) {
+    customRangeError.value = t('admin.ops.customTimeRange.invalidRange')
+    return
+  }
+  customRangeError.value = ''
+  const startTime = start.toISOString()
+  const endTime = end.toISOString()
   // Emit custom time range first so the parent can build correct API params
   // when it reacts to timeRange switching to "custom".
   emit('update:customTimeRange', startTime, endTime)
@@ -204,10 +211,6 @@ function handleCustomTimeRangeCancel() {
   showCustomTimeRangeDialog.value = false
   // 如果当前不是 custom，不需要做任何事
   // 如果当前是 custom，保持不变
-}
-
-function handleQueryModeChange(val: string | number | boolean | null) {
-  emit('update:queryMode', String(val || 'auto'))
 }
 
 function openDetails(preset?: OpsRequestDetailsPreset) {
@@ -266,11 +269,11 @@ function getUpstreamErrorRateThresholdLevel(upstreamErrorRatePercent: number | n
 function getThresholdColorClass(level: ThresholdLevel): string {
   switch (level) {
     case 'critical':
-      return 'text-red-600 dark:text-red-400'
+      return 'ops-danger'
     case 'warning':
-      return 'text-yellow-600 dark:text-yellow-400'
+      return 'ops-warning'
     default:
-      return 'text-green-600 dark:text-green-400'
+      return 'ops-success'
   }
 }
 
@@ -295,30 +298,35 @@ function makeZeroRealtimeTrafficSummary(): OpsRealtimeTrafficSummary {
   }
 }
 
+let trafficSequence = 0
+const realtimeTrafficError = ref(false)
+onBeforeUnmount(() => { trafficSequence++ })
 async function loadRealtimeTrafficSummary() {
-  if (realtimeTrafficLoading.value) return
+  const sequence = ++trafficSequence
   if (!adminSettingsStore.opsRealtimeMonitoringEnabled) {
     realtimeTrafficSummary.value = makeZeroRealtimeTrafficSummary()
+    realtimeTrafficLoading.value = false
+    realtimeTrafficError.value = false
     return
   }
   realtimeTrafficLoading.value = true
+  realtimeTrafficError.value = false
   try {
     const res = await opsAPI.getRealtimeTrafficSummary(realtimeWindow.value, props.platform, props.groupId)
-    if (res && res.enabled === false) {
-      adminSettingsStore.setOpsRealtimeMonitoringEnabledLocal(false)
-    }
+    if (sequence !== trafficSequence) return
+    if (res && res.enabled === false) adminSettingsStore.setOpsRealtimeMonitoringEnabledLocal(false)
     realtimeTrafficSummary.value = res?.summary ?? null
-  } catch (err) {
-    console.error('[OpsDashboardHeader] Failed to load realtime traffic summary', err)
-    realtimeTrafficSummary.value = null
+  } catch {
+    if (sequence === trafficSequence) realtimeTrafficError.value = true
   } finally {
-    realtimeTrafficLoading.value = false
+    if (sequence === trafficSequence) realtimeTrafficLoading.value = false
   }
 }
 
 watch(
   () => [realtimeWindow.value, props.platform, props.groupId] as const,
   () => {
+    realtimeTrafficSummary.value = null
     loadRealtimeTrafficSummary()
   },
   { immediate: true }
@@ -328,13 +336,11 @@ watch(
   () => adminSettingsStore.opsRealtimeMonitoringEnabled,
   (enabled) => {
     if (!enabled) {
-      // Keep UI stable when realtime monitoring is turned off.
-      realtimeTrafficSummary.value = makeZeroRealtimeTrafficSummary()
+      loadRealtimeTrafficSummary()
     } else {
       loadRealtimeTrafficSummary()
     }
-  },
-  { immediate: true }
+  }
 )
 
 // Realtime traffic refresh follows the parent (OpsDashboard) refresh cadence.
@@ -354,12 +360,12 @@ watch(
 
 const displayRealTimeQps = computed(() => {
   const v = realtimeTrafficSummary.value?.qps?.current
-  return typeof v === 'number' && Number.isFinite(v) ? v : 0
+  return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(1) : '-'
 })
 
 const displayRealTimeTps = computed(() => {
   const v = realtimeTrafficSummary.value?.tps?.current
-  return typeof v === 'number' && Number.isFinite(v) ? v : 0
+  return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(1) : '-'
 })
 
 const realtimeQpsPeakLabel = computed(() => {
@@ -439,33 +445,13 @@ const healthScoreValue = computed<number | null>(() => {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
 })
 
-const healthScoreColor = computed(() => {
-  if (isSystemIdle.value) return '#9ca3af' // gray-400
-  const score = healthScoreValue.value
-  if (score == null) return '#9ca3af'
-  if (score >= 90) return '#10b981' // green
-  if (score >= 60) return '#f59e0b' // yellow
-  return '#ef4444' // red
-})
-
 const healthScoreClass = computed(() => {
-  if (isSystemIdle.value) return 'text-gray-400'
+  if (isSystemIdle.value) return 'ops-muted'
   const score = healthScoreValue.value
-  if (score == null) return 'text-gray-400'
-  if (score >= 90) return 'text-green-500'
-  if (score >= 60) return 'text-yellow-500'
-  return 'text-red-500'
-})
-
-const circleSize = computed(() => props.fullscreen ? 140 : 100)
-const strokeWidth = computed(() => props.fullscreen ? 10 : 8)
-const radius = computed(() => (circleSize.value - strokeWidth.value) / 2)
-const circumference = computed(() => 2 * Math.PI * radius.value)
-const dashOffset = computed(() => {
-  if (isSystemIdle.value) return 0
-  if (healthScoreValue.value == null) return 0
-  const score = Math.max(0, Math.min(100, healthScoreValue.value))
-  return circumference.value - (score / 100) * circumference.value
+  if (score == null) return 'ops-muted'
+  if (score >= 90) return 'ops-success'
+  if (score >= 60) return 'ops-warning'
+  return 'ops-danger'
 })
 
 interface DiagnosisItem {
@@ -654,10 +640,10 @@ const cpuPercentValue = computed<number | null>(() => {
 
 const cpuPercentClass = computed(() => {
   const v = cpuPercentValue.value
-  if (v == null) return 'text-gray-900 dark:text-white'
-  if (v >= 95) return 'text-rose-600 dark:text-rose-400'
-  if (v >= 80) return 'text-yellow-600 dark:text-yellow-400'
-  return 'text-emerald-600 dark:text-emerald-400'
+  if (v == null) return ''
+  if (v >= 95) return 'ops-danger'
+  if (v >= 80) return 'ops-warning'
+  return 'ops-success'
 })
 
 const memPercentValue = computed<number | null>(() => {
@@ -667,10 +653,10 @@ const memPercentValue = computed<number | null>(() => {
 
 const memPercentClass = computed(() => {
   const v = memPercentValue.value
-  if (v == null) return 'text-gray-900 dark:text-white'
-  if (v >= 95) return 'text-rose-600 dark:text-rose-400'
-  if (v >= 85) return 'text-yellow-600 dark:text-yellow-400'
-  return 'text-emerald-600 dark:text-emerald-400'
+  if (v == null) return ''
+  if (v >= 95) return 'ops-danger'
+  if (v >= 85) return 'ops-warning'
+  return 'ops-success'
 })
 
 const dbConnActiveValue = computed<number | null>(() => {
@@ -711,14 +697,14 @@ const dbMiddleLabel = computed(() => {
 })
 
 const dbMiddleClass = computed(() => {
-  if (systemMetrics.value?.db_ok === false) return 'text-rose-600 dark:text-rose-400'
+  if (systemMetrics.value?.db_ok === false) return 'ops-danger'
   if (dbUsagePercent.value != null) {
-    if (dbUsagePercent.value >= 90) return 'text-rose-600 dark:text-rose-400'
-    if (dbUsagePercent.value >= 70) return 'text-yellow-600 dark:text-yellow-400'
-    return 'text-emerald-600 dark:text-emerald-400'
+    if (dbUsagePercent.value >= 90) return 'ops-danger'
+    if (dbUsagePercent.value >= 70) return 'ops-warning'
+    return 'ops-success'
   }
-  if (systemMetrics.value?.db_ok === true) return 'text-emerald-600 dark:text-emerald-400'
-  return 'text-gray-900 dark:text-white'
+  if (systemMetrics.value?.db_ok === true) return 'ops-success'
+  return ''
 })
 
 const redisConnTotalValue = computed<number | null>(() => {
@@ -754,14 +740,14 @@ const redisMiddleLabel = computed(() => {
 })
 
 const redisMiddleClass = computed(() => {
-  if (systemMetrics.value?.redis_ok === false) return 'text-rose-600 dark:text-rose-400'
+  if (systemMetrics.value?.redis_ok === false) return 'ops-danger'
   if (redisUsagePercent.value != null) {
-    if (redisUsagePercent.value >= 90) return 'text-rose-600 dark:text-rose-400'
-    if (redisUsagePercent.value >= 70) return 'text-yellow-600 dark:text-yellow-400'
-    return 'text-emerald-600 dark:text-emerald-400'
+    if (redisUsagePercent.value >= 90) return 'ops-danger'
+    if (redisUsagePercent.value >= 70) return 'ops-warning'
+    return 'ops-success'
   }
-  if (systemMetrics.value?.redis_ok === true) return 'text-emerald-600 dark:text-emerald-400'
-  return 'text-gray-900 dark:text-white'
+  if (systemMetrics.value?.redis_ok === true) return 'ops-success'
+  return ''
 })
 
 const goroutineCountValue = computed<number | null>(() => {
@@ -796,13 +782,13 @@ const goroutineStatusLabel = computed(() => {
 const goroutineStatusClass = computed(() => {
   switch (goroutineStatus.value) {
     case 'ok':
-      return 'text-emerald-600 dark:text-emerald-400'
+      return 'ops-success'
     case 'warning':
-      return 'text-yellow-600 dark:text-yellow-400'
+      return 'ops-warning'
     case 'critical':
-      return 'text-rose-600 dark:text-rose-400'
+      return 'ops-danger'
     default:
-      return 'text-gray-900 dark:text-white'
+      return ''
   }
 })
 
@@ -841,11 +827,11 @@ const jobsStatusLabel = computed(() => {
 const jobsStatusClass = computed(() => {
   switch (jobsStatus.value) {
     case 'ok':
-      return 'text-emerald-600 dark:text-emerald-400'
+      return 'ops-success'
     case 'warn':
-      return 'text-yellow-600 dark:text-yellow-400'
+      return 'ops-warning'
     default:
-      return 'text-gray-900 dark:text-white'
+      return ''
   }
 })
 
@@ -859,807 +845,172 @@ function handleToolbarRefresh() {
   loadRealtimeTrafficSummary()
   emit('refresh')
 }
+
+const realtimeOptions = computed(() => availableRealtimeWindows.value.map(value => ({ value, label: value })))
+const healthTone = computed<Tone>(() => isSystemIdle.value || healthScoreValue.value == null ? 'neutral' : healthScoreValue.value >= 90 ? 'success' : healthScoreValue.value >= 60 ? 'warning' : 'danger')
+const durationDetails = computed(() => [ ['P95', durationP95Ms.value], ['P90', durationP90Ms.value], ['P50', durationP50Ms.value], ['Avg', durationAvgMs.value], ['Max', durationMaxMs.value] ] as const)
+const ttftDetails = computed(() => [ ['P95', ttftP95Ms.value], ['P90', ttftP90Ms.value], ['P50', ttftP50Ms.value], ['Avg', ttftAvgMs.value], ['Max', ttftMaxMs.value] ] as const)
+function formatMetric(value: number | null | undefined) { return typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : '-' }
+function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'critical' ? 'danger' : type === 'warning' ? 'warning' : 'info' }
 </script>
 
 <template>
-  <div :class="['admin-surface flex flex-col gap-4', props.fullscreen ? 'p-8' : 'p-6']">
-    <!-- Top Toolbar -->
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4 dark:border-dark-700">
-      <div>
-        <h1 class="flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
-          <svg class="h-6 w-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-            />
-          </svg>
-          {{ t('admin.ops.title') }}
-        </h1>
-
-        <div v-if="!props.fullscreen" class="mt-1 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-          <span class="flex items-center gap-1.5" :title="props.loading ? t('admin.ops.loadingText') : t('admin.ops.ready')">
-            <span class="relative flex h-2 w-2">
-              <span class="relative inline-flex h-2 w-2 rounded-full" :class="props.loading ? 'bg-gray-400' : 'bg-green-500'"></span>
-            </span>
-            {{ props.loading ? t('admin.ops.loadingText') : t('admin.ops.ready') }}
-          </span>
-
-          <span>·</span>
-          <span>{{ t('common.refresh') }}: {{ props.lastUpdated ? props.lastUpdated.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(/\//g, '-') : t('common.unknown') }}</span>
-
-          <template v-if="props.autoRefreshEnabled && props.autoRefreshCountdown !== undefined">
-            <span>·</span>
-            <span>{{ t('admin.ops.autoRefreshRemaining', { seconds: props.autoRefreshCountdown }) }}</span>
-          </template>
-        </div>
+  <section class="ops-overview" :data-fullscreen="!!fullscreen">
+    <PPageHeader :title="t('admin.ops.title')">
+      <template #actions>
+        <PIconButton v-if="!fullscreen" icon="refresh" :label="t('common.refresh')" :loading="loading" @click="handleToolbarRefresh" />
+        <PIconButton v-if="!fullscreen" icon="bell" :label="t('admin.ops.alertRules.title')" @click="emit('openAlertRules')" />
+        <PIconButton v-if="!fullscreen" icon="cog" :label="t('admin.ops.settings.title')" @click="emit('openSettings')" />
+        <PIconButton :icon="fullscreen ? 'x' : 'externalLink'" :label="t(fullscreen ? 'admin.ops.fullscreen.exit' : 'admin.ops.fullscreen.enter')" @click="fullscreen ? emit('exitFullscreen') : emit('enterFullscreen')" />
+      </template>
+    </PPageHeader>
+    <div class="ops-toolbar">
+      <div v-if="!fullscreen" class="ops-filters">
+        <PSelect :model-value="platform" :options="platformOptions" :label="t('admin.ops.platformFilter')" @update:model-value="handlePlatformChange" />
+        <PSelect :model-value="groupId ?? ''" :options="groupOptions" :label="t('admin.ops.groupFilter')" :disabled="groupsLoading" @update:model-value="handleGroupChange" />
+        <PSelect :model-value="timeRange" :options="timeRangeOptions" :label="t('admin.ops.timeRangeLabel')" @update:model-value="handleTimeRangeChange" />
       </div>
-
-      <div class="flex flex-wrap items-center gap-3">
-        <template v-if="!props.fullscreen">
-          <Select
-            :model-value="platform"
-            :options="platformOptions"
-            class="w-full sm:w-[140px]"
-            @update:model-value="handlePlatformChange"
-          />
-
-          <Select
-            :model-value="groupId"
-            :options="groupOptions"
-            class="w-full sm:w-[160px]"
-            @update:model-value="handleGroupChange"
-          />
-
-          <div class="mx-1 hidden h-4 w-[1px] bg-gray-200 dark:bg-dark-700 sm:block"></div>
-
-          <Select
-            :model-value="timeRange"
-            :options="timeRangeOptions"
-            class="relative w-full sm:w-[150px]"
-            @update:model-value="handleTimeRangeChange"
-          />
-        </template>
-
-        <Select
-          v-if="false"
-          :model-value="queryMode"
-          :options="queryModeOptions"
-          class="relative w-full sm:w-[170px]"
-          @update:model-value="handleQueryModeChange"
-        />
-
-        <button
-          v-if="!props.fullscreen"
-          type="button"
-          class="admin-inline-action !min-h-8 !min-w-8 !rounded-lg !p-1"
-          :disabled="loading"
-          :title="t('common.refresh')"
-          @click="handleToolbarRefresh"
-        >
-          <svg class="h-4 w-4" :class="{ 'animate-spin': loading }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-            />
-          </svg>
-        </button>
-
-        <div v-if="!props.fullscreen" class="mx-1 hidden h-4 w-[1px] bg-gray-200 dark:bg-dark-700 sm:block"></div>
-
-        <!-- Alert Rules Button (hidden in fullscreen) -->
-        <button
-          v-if="!props.fullscreen"
-          type="button"
-          class="admin-inline-action admin-inline-action-active !min-h-8 !min-w-0 !flex-row !gap-1.5 !rounded-lg !px-3 !py-1 !text-xs !font-bold"
-          :title="t('admin.ops.alertRules.title')"
-          @click="emit('openAlertRules')"
-        >
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-          </svg>
-          <span class="hidden sm:inline">{{ t('admin.ops.alertRules.manage') }}</span>
-        </button>
-
-        <!-- Settings Button (hidden in fullscreen) -->
-        <button
-          v-if="!props.fullscreen"
-          type="button"
-          class="admin-inline-action !min-h-8 !min-w-0 !flex-row !gap-1.5 !rounded-lg !px-3 !py-1 !text-xs !font-bold"
-          :title="t('admin.ops.settings.title')"
-          @click="emit('openSettings')"
-        >
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-          <span class="hidden sm:inline">{{ t('common.settings') }}</span>
-        </button>
-
-        <!-- Enter Fullscreen Button (hidden in fullscreen mode) -->
-        <button
-          v-if="!props.fullscreen"
-          type="button"
-          class="admin-inline-action !min-h-8 !min-w-8 !rounded-lg !p-1"
-          :title="t('admin.ops.fullscreen.enter')"
-          @click="emit('enterFullscreen')"
-        >
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-          </svg>
-        </button>
+      <div class="ops-refresh-state">
+        <PStatusBadge :tone="loading ? 'neutral' : 'success'" :label="t(loading ? 'admin.ops.loadingText' : 'admin.ops.ready')" />
+        <span>{{ t('common.refresh') }} {{ lastUpdated ? lastUpdated.toLocaleString() : t('common.unknown') }}</span>
+        <span v-if="autoRefreshEnabled && autoRefreshCountdown !== undefined">{{ t('admin.ops.autoRefreshRemaining', { seconds: autoRefreshCountdown }) }}</span>
       </div>
     </div>
+    <PInlineAlert v-if="groupsError" tone="warning" :title="t('admin.ops.groupLoadFailed')"><template #actions><PButton variant="ghost" @click="loadGroups">{{ t('common.retry') }}</PButton></template></PInlineAlert>
 
-    <div v-if="overview" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <!-- Left: Health + Realtime -->
-      <div :class="['admin-form-section !space-y-0 lg:col-span-5', props.fullscreen ? 'p-6' : 'p-4']">
-        <div class="grid h-full grid-cols-1 gap-6 md:grid-cols-[200px_1fr] md:items-center">
-          <!-- 1) Health Score -->
-          <div
-            class="group relative flex cursor-pointer flex-col items-center justify-center rounded-xl py-2 transition-all hover:bg-white/60 dark:hover:bg-dark-800/60 md:border-r md:border-gray-200 md:pr-6 dark:md:border-dark-700"
-          >
-            <!-- Diagnosis Popover (hover) -->
-            <div
-              class="pointer-events-none absolute left-1/2 top-full z-50 mt-2 w-72 -translate-x-1/2 opacity-0 transition-opacity duration-200 group-hover:pointer-events-auto group-hover:opacity-100 md:left-full md:top-0 md:ml-2 md:mt-0 md:translate-x-0"
-            >
-              <div class="rounded-xl bg-white p-4 shadow-xl ring-1 ring-black/5 dark:bg-dark-800 dark:ring-white/10">
-                <h4 class="mb-3 border-b border-gray-100 pb-2 text-sm font-bold text-gray-900 dark:border-dark-700 dark:text-white flex items-center gap-2">
-                  <Icon name="brain" size="sm" class="text-blue-500" />
-                  {{ t('admin.ops.diagnosis.title') }}
-                </h4>
-
-                <div class="space-y-3">
-                  <div v-for="(item, idx) in diagnosisReport" :key="idx" class="flex gap-3">
-                    <div class="mt-0.5 shrink-0">
-                      <svg v-if="item.type === 'critical'" class="h-4 w-4 text-red-500" fill="currentColor" viewBox="0 0 20 20">
-                        <path
-                          fill-rule="evenodd"
-                          d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                          clip-rule="evenodd"
-                        />
-                      </svg>
-                      <svg v-else-if="item.type === 'warning'" class="h-4 w-4 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
-                        <path
-                          fill-rule="evenodd"
-                          d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                          clip-rule="evenodd"
-                        />
-                      </svg>
-                      <svg v-else class="h-4 w-4 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
-                        <path
-                          fill-rule="evenodd"
-                          d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 100 2 1 1 0 000-2zm-1 3a1 1 0 012 0v4a1 1 0 11-2 0v-4z"
-                          clip-rule="evenodd"
-                        />
-                      </svg>
-                    </div>
-                    <div class="flex-1">
-                      <div class="text-xs font-semibold text-gray-900 dark:text-white">{{ item.message }}</div>
-                      <div class="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">{{ item.impact }}</div>
-                      <div v-if="item.action" class="mt-1 text-[11px] text-blue-600 dark:text-blue-400 flex items-center gap-1">
-                        <Icon name="lightbulb" size="xs" />
-                        {{ item.action }}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="mt-3 border-t border-gray-100 pt-2 text-[10px] text-gray-400 dark:border-dark-700">
-                  {{ t('admin.ops.diagnosis.footer') }}
-                </div>
-              </div>
+    <template v-if="overview">
+      <div class="ops-health-traffic">
+        <section class="ops-health">
+          <div class="ops-section-heading"><h2>{{ t('admin.ops.health') }}</h2><PBadge :tone="healthTone">{{ isSystemIdle ? t('admin.ops.idleStatus') : healthScoreValue == null ? t('admin.ops.noData') : healthScoreValue >= 90 ? t('admin.ops.healthyStatus') : t('admin.ops.riskyStatus') }}</PBadge></div>
+          <strong class="ops-health-score" :class="healthScoreClass">{{ healthScoreValue == null ? '-' : formatMetric(healthScoreValue) }}<small>/ 100</small></strong>
+          <PProgress v-if="healthScoreValue != null" :value="Math.min(100, Math.max(0, healthScoreValue))" :label="t('admin.ops.health')" :tone="healthTone" />
+          <details class="ops-disclosure">
+            <summary>{{ t('admin.ops.diagnosis.title') }}</summary>
+            <div class="ops-diagnosis">
+              <PInlineAlert v-for="(item, index) in diagnosisReport" :key="index" :title="item.message" :tone="diagnosisTone(item.type)"><p>{{ item.impact }}</p><p v-if="item.action">{{ item.action }}</p></PInlineAlert>
             </div>
-
-            <div class="relative flex items-center justify-center">
-              <svg :width="circleSize" :height="circleSize" class="-rotate-90 transform">
-                <circle
-                  :cx="circleSize / 2"
-                  :cy="circleSize / 2"
-                  :r="radius"
-                  :stroke-width="strokeWidth"
-                  fill="transparent"
-                  class="text-gray-200 dark:text-dark-700"
-                  stroke="currentColor"
-                />
-                <circle
-                  :cx="circleSize / 2"
-                  :cy="circleSize / 2"
-                  :r="radius"
-                  :stroke-width="strokeWidth"
-                  fill="transparent"
-                  :stroke="healthScoreColor"
-                  stroke-linecap="round"
-                  :stroke-dasharray="circumference"
-                  :stroke-dashoffset="dashOffset"
-                  class="transition-all duration-1000 ease-out"
-                />
-              </svg>
-
-              <div class="absolute flex flex-col items-center">
-                <span :class="[props.fullscreen ? 'text-5xl' : 'text-3xl', 'font-black', healthScoreClass]">
-                  {{ isSystemIdle ? t('admin.ops.idleStatus') : (overview.health_score ?? '--') }}
-                </span>
-                <span :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase tracking-wider text-gray-400']">{{ t('admin.ops.health') }}</span>
-              </div>
-            </div>
-
-            <div class="mt-4 text-center" v-if="!props.fullscreen">
-              <div class="flex items-center justify-center gap-1 text-xs font-medium text-gray-500">
-                {{ t('admin.ops.healthCondition') }}
-                <HelpTooltip :content="t('admin.ops.healthHelp')" />
-              </div>
-              <div class="mt-1 text-xs font-bold" :class="healthScoreClass">
-                {{
-                  isSystemIdle
-                    ? t('admin.ops.idleStatus')
-                    : typeof overview.health_score === 'number' && overview.health_score >= 90
-                      ? t('admin.ops.healthyStatus')
-                      : t('admin.ops.riskyStatus')
-                }}
-              </div>
-            </div>
-          </div>
-
-          <!-- 2) Realtime Traffic -->
-          <div class="flex h-full flex-col justify-center py-2">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <div class="relative flex h-3 w-3 shrink-0">
-                  <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75"></span>
-                  <span class="relative inline-flex h-3 w-3 rounded-full bg-blue-500"></span>
-                </div>
-                <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.realtime.title') }}</h3>
-                <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.qps')" />
-              </div>
-
-              <!-- Time Window Selector -->
-              <div class="flex flex-wrap gap-1">
-                <button
-                  v-for="window in availableRealtimeWindows"
-                  :key="window"
-                  type="button"
-                  class="rounded px-1.5 py-0.5 text-[9px] font-bold transition-colors sm:px-2 sm:text-[10px]"
-                  :class="realtimeWindow === window
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-gray-200 text-gray-600 hover:bg-gray-300 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600'"
-                  @click="realtimeWindow = window"
-                >
-                  {{ window }}
-                </button>
-              </div>
-            </div>
-
-            <div :class="props.fullscreen ? 'space-y-4' : 'space-y-3'">
-              <!-- Row 1: Current -->
-              <div>
-                <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.current') }}</div>
-                <div class="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-2">
-                  <div class="flex items-baseline gap-1.5">
-                    <span :class="[props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white']">{{ displayRealTimeQps.toFixed(1) }}</span>
-                    <span :class="[props.fullscreen ? 'text-sm' : 'text-xs', 'font-bold text-gray-500']">QPS</span>
-                  </div>
-                  <div class="flex items-baseline gap-1.5">
-                    <span :class="[props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white']">{{ displayRealTimeTps.toFixed(1) }}</span>
-                    <span :class="[props.fullscreen ? 'text-sm' : 'text-xs', 'font-bold text-gray-500']">{{ t('admin.ops.tps') }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Row 2: Peak + Average -->
-              <div class="grid grid-cols-2 gap-3">
-                <!-- Peak -->
-                <div>
-                  <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.peak') }}</div>
-                  <div :class="[props.fullscreen ? 'text-base' : 'text-sm', 'mt-1 space-y-0.5 font-medium text-gray-600 dark:text-gray-400']">
-                    <div class="flex items-baseline gap-1.5">
-                      <span class="font-black text-gray-900 dark:text-white">{{ realtimeQpsPeakLabel }}</span>
-                      <span class="text-xs">QPS</span>
-                    </div>
-                    <div class="flex items-baseline gap-1.5">
-                      <span class="font-black text-gray-900 dark:text-white">{{ realtimeTpsPeakLabel }}</span>
-                      <span class="text-xs">{{ t('admin.ops.tps') }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Average -->
-                <div>
-                  <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.average') }}</div>
-                  <div :class="[props.fullscreen ? 'text-base' : 'text-sm', 'mt-1 space-y-0.5 font-medium text-gray-600 dark:text-gray-400']">
-                    <div class="flex items-baseline gap-1.5">
-                      <span class="font-black text-gray-900 dark:text-white">{{ realtimeQpsAvgLabel }}</span>
-                      <span class="text-xs">QPS</span>
-                    </div>
-                    <div class="flex items-baseline gap-1.5">
-                      <span class="font-black text-gray-900 dark:text-white">{{ realtimeTpsAvgLabel }}</span>
-                      <span class="text-xs">{{ t('admin.ops.tps') }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Animated Pulse Line (Heart Beat Animation) -->
-              <div class="h-8 w-full overflow-hidden opacity-50">
-                <svg class="h-full w-full" viewBox="0 0 280 32" preserveAspectRatio="none">
-                  <path
-                    d="M0 16 Q 20 16, 40 16 T 80 16 T 120 10 T 160 22 T 200 16 T 240 16 T 280 16"
-                    fill="none"
-                    stroke="#3b82f6"
-                    stroke-width="2"
-                    vector-effect="non-scaling-stroke"
-                  >
-                    <animate
-                      attributeName="d"
-                      dur="2s"
-                      repeatCount="indefinite"
-                      values="M0 16 Q 20 16, 40 16 T 80 16 T 120 10 T 160 22 T 200 16 T 240 16 T 280 16;
-                              M0 16 Q 20 16, 40 16 T 80 16 T 120 16 T 160 16 T 200 10 T 240 22 T 280 16;
-                              M0 16 Q 20 16, 40 16 T 80 16 T 120 16 T 160 16 T 200 16 T 240 16 T 280 16"
-                      keyTimes="0;0.5;1"
-                    />
-                  </path>
-                </svg>
-              </div>
-            </div>
-          </div>
-        </div>
+          </details>
+        </section>
+        <section class="ops-traffic" :aria-busy="realtimeTrafficLoading">
+          <div class="ops-section-heading"><h2>{{ t('admin.ops.realtime.title') }}</h2><PSegmentedControl v-model="realtimeWindow" :options="realtimeOptions" :label="t('admin.ops.timeRangeLabel')" /></div>
+          <PInlineAlert v-if="realtimeTrafficError" tone="warning" :title="t('admin.ops.trafficLoadFailed')"><template #actions><PButton variant="ghost" @click="loadRealtimeTrafficSummary">{{ t('common.retry') }}</PButton></template></PInlineAlert>
+          <div class="ops-live-metrics"><PStat label="QPS" :value="displayRealTimeQps" /><PStat :label="t('admin.ops.tps')" :value="displayRealTimeTps" /></div>
+          <dl class="ops-traffic-summary"><div><dt>{{ t('admin.ops.peak') }} QPS</dt><dd>{{ realtimeQpsPeakLabel }}</dd></div><div><dt>{{ t('admin.ops.average') }} QPS</dt><dd>{{ realtimeQpsAvgLabel }}</dd></div><div><dt>{{ t('admin.ops.peak') }} {{ t('admin.ops.tps') }}</dt><dd>{{ realtimeTpsPeakLabel }}</dd></div><div><dt>{{ t('admin.ops.average') }} {{ t('admin.ops.tps') }}</dt><dd>{{ realtimeTpsAvgLabel }}</dd></div></dl>
+        </section>
       </div>
-
-      <!-- Right: 6 cards (3 cols x 2 rows) -->
-      <div class="grid h-full grid-cols-1 content-center gap-4 sm:grid-cols-2 lg:col-span-7 lg:grid-cols-3">
-        <!-- Card 1: Requests -->
-        <div class="admin-form-section !space-y-3 !p-4" style="order: 1;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.requestsTitle') }}</span>
-              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.totalRequests')" />
-            </div>
-            <button
-              v-if="!props.fullscreen"
-              class="text-[10px] font-bold text-blue-500 hover:underline"
-              type="button"
-              @click="openDetails({ title: t('admin.ops.requestDetails.title') })"
-            >
-              {{ t('admin.ops.requestDetails.details') }}
-            </button>
-          </div>
-          <div class="mt-2 space-y-2 text-xs">
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.requests') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ totalRequestsLabel }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.tokens') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ totalTokensLabel }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.avgQps') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ qpsAvgLabel }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.avgTps') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ tpsAvgLabel }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 2: SLA -->
-        <div class="admin-form-section !space-y-3 !p-4" style="order: 2;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.sla') }}</span>
-              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.sla')" />
-              <span class="h-1.5 w-1.5 rounded-full" :class="getSLAThresholdLevel(slaPercent) === 'critical' ? 'bg-red-500' : getSLAThresholdLevel(slaPercent) === 'warning' ? 'bg-yellow-500' : 'bg-green-500'"></span>
-            </div>
-            <div v-if="!props.fullscreen" class="flex items-center gap-2">
-              <button
-                class="text-[10px] font-bold text-blue-500 hover:underline"
-                type="button"
-                @click="openDetails({ title: t('admin.ops.requestDetails.title'), kind: 'error' })"
-              >
-                {{ t('admin.ops.requestDetails.details') }}
-              </button>
-              <button
-                class="rounded-md bg-primary-50 px-1.5 py-0.5 text-[10px] font-bold text-primary-700 hover:bg-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:hover:bg-primary-500/20"
-                type="button"
-                @click="emit('openSlaSummary')"
-              >
-                {{ t('admin.ops.errorDetails.slaSummaryButton') }}
-              </button>
-            </div>
-          </div>
-          <div class="mt-2 text-3xl font-black" :class="getThresholdColorClass(getSLAThresholdLevel(slaPercent))">
-            {{ slaPercent == null ? '-' : `${slaPercent.toFixed(3)}%` }}
-          </div>
-          <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
-            <div class="h-full transition-all" :class="getSLAThresholdLevel(slaPercent) === 'critical' ? 'bg-red-500' : getSLAThresholdLevel(slaPercent) === 'warning' ? 'bg-yellow-500' : 'bg-green-500'" :style="{ width: `${Math.max((slaPercent ?? 0) - 90, 0) * 10}%` }"></div>
-          </div>
-          <div class="mt-3 text-xs">
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.exceptions') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ formatNumber((overview.request_count_sla ?? 0) - (overview.success_count ?? 0)) }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 4: Request Duration -->
-        <div class="admin-form-section !space-y-3 !p-4" style="order: 4;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.latencyDuration') }}</span>
-              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.latency')" />
-            </div>
-            <button
-              v-if="!props.fullscreen"
-              class="text-[10px] font-bold text-blue-500 hover:underline"
-              type="button"
-              @click="openDetails({ title: t('admin.ops.latencyDuration'), sort: 'duration_desc' })"
-            >
-              {{ t('admin.ops.requestDetails.details') }}
-            </button>
-          </div>
-          <div class="mt-2 flex items-baseline gap-2">
-            <div class="text-3xl font-black text-gray-900 dark:text-white">
-              {{ durationP99Ms ?? '-' }}
-            </div>
-            <span class="text-xs font-bold text-gray-400">ms (P99)</span>
-          </div>
-          <div class="mt-3 grid grid-cols-1 gap-x-3 gap-y-1 text-xs 2xl:grid-cols-2">
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P95:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ durationP95Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P90:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ durationP90Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P50:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ durationP50Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">Avg:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ durationAvgMs ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">Max:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ durationMaxMs ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 5: TTFT -->
-        <div class="admin-form-section !space-y-3 !p-4" style="order: 5;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold uppercase text-gray-400">TTFT</span>
-              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.ttft')" />
-            </div>
-            <button
-              v-if="!props.fullscreen"
-              class="text-[10px] font-bold text-blue-500 hover:underline"
-              type="button"
-              @click="openDetails({ title: t('admin.ops.ttftLabel'), kind: 'success', sort: 'ttft_desc' })"
-            >
-              {{ t('admin.ops.requestDetails.details') }}
-            </button>
-          </div>
-          <div class="mt-2 flex items-baseline gap-2">
-            <div class="text-3xl font-black" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftP99Ms))">
-              {{ ttftP99Ms ?? '-' }}
-            </div>
-            <span class="text-xs font-bold text-gray-400">ms (P99)</span>
-          </div>
-          <div class="mt-3 grid grid-cols-1 gap-x-3 gap-y-1 text-xs 2xl:grid-cols-2">
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P95:</span>
-              <span class="font-bold" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftP95Ms))">{{ ttftP95Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P90:</span>
-              <span class="font-bold" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftP90Ms))">{{ ttftP90Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P50:</span>
-              <span class="font-bold" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftP50Ms))">{{ ttftP50Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">Avg:</span>
-              <span class="font-bold" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftAvgMs))">{{ ttftAvgMs ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">Max:</span>
-              <span class="font-bold" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftMaxMs))">{{ ttftMaxMs ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 3: Request Errors -->
-        <div class="admin-form-section !space-y-3 !p-4" style="order: 3;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.requestErrors') }}</span>
-              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.errors')" />
-            </div>
-            <button v-if="!props.fullscreen" class="text-[10px] font-bold text-blue-500 hover:underline" type="button" @click="openErrorDetails('request')">
-              {{ t('admin.ops.requestDetails.details') }}
-            </button>
-          </div>
-          <div class="mt-2 text-3xl font-black" :class="getThresholdColorClass(getRequestErrorRateThresholdLevel(errorRatePercent))">
-            {{ errorRatePercent == null ? '-' : `${errorRatePercent.toFixed(2)}%` }}
-          </div>
-          <div class="mt-3 space-y-1 text-xs">
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.errorCount') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ formatNumber(overview.error_count_sla ?? 0) }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.businessLimited') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ formatNumber(overview.business_limited_count ?? 0) }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 6: Upstream Errors -->
-        <div class="admin-form-section !space-y-3 !p-4" style="order: 6;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.upstreamErrors') }}</span>
-              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.upstreamErrors')" />
-            </div>
-            <div v-if="!props.fullscreen" class="flex items-center gap-2">
-              <button class="text-[10px] font-bold text-blue-500 hover:underline" type="button" @click="openErrorDetails('upstream')">
-                {{ t('admin.ops.requestDetails.details') }}
-              </button>
-              <button class="rounded-md bg-primary-50 px-1.5 py-0.5 text-[10px] font-bold text-primary-700 hover:bg-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:hover:bg-primary-500/20" type="button" @click="emit('openUpstreamSummary')">
-                {{ t('admin.ops.errorDetails.summaryButton') }}
-              </button>
-            </div>
-          </div>
-          <div class="mt-2 text-3xl font-black" :class="getThresholdColorClass(getUpstreamErrorRateThresholdLevel(upstreamErrorRatePercent))">
-            {{ upstreamErrorRatePercent == null ? '-' : `${upstreamErrorRatePercent.toFixed(2)}%` }}
-          </div>
-          <div class="mt-3 space-y-1 text-xs">
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.errorCountExcl429529') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ formatNumber(overview.upstream_error_count_excl_429_529 ?? 0) }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">429/529:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ formatNumber((overview.upstream_429_count ?? 0) + (overview.upstream_529_count ?? 0)) }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Per-request output speed, separate from system throughput. -->
-        <div class="admin-form-section !space-y-3 !p-4" data-testid="output-tps-card" style="order: 7;">
-          <div class="flex items-center gap-1">
-            <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.outputTps') }}</span>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.outputTps')" />
-          </div>
-          <div class="mt-2 flex flex-wrap items-baseline gap-2">
-            <div class="text-3xl font-black text-gray-900 dark:text-white" data-testid="output-tps-p50">{{ overview.output_tps?.p50?.toFixed(1) ?? '—' }}</div>
-            <span class="text-xs font-bold text-gray-400">tok/s (P50)</span>
-          </div>
-          <div class="mt-3 grid grid-cols-1 gap-x-3 gap-y-1 text-xs 2xl:grid-cols-2">
-            <div v-for="metric in ['p5', 'p10', 'avg'] as const" :key="metric" class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">{{ metric === 'avg' ? 'Avg' : metric.toUpperCase() }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white" :data-testid="`output-tps-${metric}`">{{ overview.output_tps?.[metric]?.toFixed(1) ?? '—' }}</span>
-              <span class="text-gray-400">tok/s</span>
-            </div>
-          </div>
-          <div class="mt-2 text-xs text-gray-500" data-testid="output-tps-samples">
-            {{ t('admin.ops.outputTpsSamples', { count: overview.output_tps == null ? '—' : formatNumber(overview.output_tps.sample_count) }) }}
-          </div>
-        </div>
+      <div class="ops-metric-grid">
+        <section class="ops-metric">
+          <div class="ops-section-heading"><h2>{{ t('admin.ops.requestsTitle') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.requestDetails.title')" @click="openDetails({ title: t('admin.ops.requestDetails.title') })" /></div>
+          <PStat :label="t('admin.ops.requests')" :value="totalRequestsLabel" />
+          <dl class="ops-submetrics"><div><dt>{{ t('admin.ops.tokens') }}</dt><dd>{{ totalTokensLabel }}</dd></div><div><dt>{{ t('admin.ops.avgQps') }}</dt><dd>{{ qpsAvgLabel }}</dd></div><div><dt>{{ t('admin.ops.avgTps') }}</dt><dd>{{ tpsAvgLabel }}</dd></div></dl>
+        </section>
+        <section class="ops-metric">
+          <div class="ops-section-heading"><h2>{{ t('admin.ops.sla') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.requestDetails.title')" @click="openDetails({ title: t('admin.ops.requestDetails.title'), kind: 'error' })" /></div>
+          <strong class="ops-value" :class="getThresholdColorClass(getSLAThresholdLevel(slaPercent))">{{ slaPercent == null ? '-' : slaPercent.toFixed(3) + '%' }}</strong>
+          <dl class="ops-submetrics"><div><dt>{{ t('admin.ops.exceptions') }}</dt><dd>{{ formatNumber((overview.request_count_sla ?? 0) - (overview.success_count ?? 0)) }}</dd></div></dl>
+          <PButton v-if="!fullscreen" variant="ghost" @click="emit('openSlaSummary')">{{ t('admin.ops.errorDetails.slaSummaryButton') }}</PButton>
+        </section>
+        <section class="ops-metric">
+          <div class="ops-section-heading"><h2>{{ t('admin.ops.requestErrors') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.errorDetails.requestErrors')" @click="openErrorDetails('request')" /></div>
+          <strong class="ops-value" :class="getThresholdColorClass(getRequestErrorRateThresholdLevel(errorRatePercent))">{{ errorRatePercent == null ? '-' : errorRatePercent.toFixed(2) + '%' }}</strong>
+          <dl class="ops-submetrics"><div><dt>{{ t('admin.ops.errorCount') }}</dt><dd>{{ formatNumber(overview.error_count_sla ?? 0) }}</dd></div><div><dt>{{ t('admin.ops.businessLimited') }}</dt><dd>{{ formatNumber(overview.business_limited_count ?? 0) }}</dd></div></dl>
+        </section>
+        <section class="ops-metric">
+          <div class="ops-section-heading"><h2>{{ t('admin.ops.upstreamErrors') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.errorDetails.upstreamErrors')" @click="openErrorDetails('upstream')" /></div>
+          <strong class="ops-value" :class="getThresholdColorClass(getUpstreamErrorRateThresholdLevel(upstreamErrorRatePercent))">{{ upstreamErrorRatePercent == null ? '-' : upstreamErrorRatePercent.toFixed(2) + '%' }}</strong>
+          <dl class="ops-submetrics"><div><dt>{{ t('admin.ops.errorCount') }}</dt><dd>{{ formatNumber(overview.upstream_error_count_excl_429_529 ?? 0) }}</dd></div><div><dt>429 / 529</dt><dd>{{ formatNumber(overview.upstream_429_count ?? 0) }} / {{ formatNumber(overview.upstream_529_count ?? 0) }}</dd></div></dl>
+          <PButton v-if="!fullscreen" variant="ghost" @click="emit('openUpstreamSummary')">{{ t('admin.ops.errorDetails.summaryButton') }}</PButton>
+        </section>
+        <section class="ops-metric">
+          <div class="ops-section-heading"><h2>{{ t('admin.ops.latencyDuration') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.latencyDuration')" @click="openDetails({ title: t('admin.ops.latencyDuration'), sort: 'duration_desc' })" /></div>
+          <strong class="ops-value">{{ formatMetric(durationP99Ms) }}<small>ms (P99)</small></strong>
+          <dl class="ops-submetrics"><div v-for="[name, value] in durationDetails" :key="name"><dt>{{ name }}</dt><dd>{{ formatMetric(value) }} ms</dd></div></dl>
+        </section>
+        <section class="ops-metric">
+          <div class="ops-section-heading"><h2>TTFT</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.ttftLabel')" @click="openDetails({ title: t('admin.ops.ttftLabel'), kind: 'success', sort: 'ttft_desc' })" /></div>
+          <strong class="ops-value" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftP99Ms))">{{ formatMetric(ttftP99Ms) }}<small>ms (P99)</small></strong>
+          <dl class="ops-submetrics"><div v-for="[name, value] in ttftDetails" :key="name"><dt>{{ name }}</dt><dd :class="getThresholdColorClass(getTTFTThresholdLevel(value))">{{ formatMetric(value) }} ms</dd></div></dl>
+        </section>
+        <section class="ops-metric" data-testid="output-tps-card">
+          <div class="ops-section-heading"><h2>{{ t('admin.ops.outputTps') }}</h2></div>
+          <div class="ops-value"><strong data-testid="output-tps-p50">{{ overview.output_tps?.p50?.toFixed(1) ?? '—' }}</strong><small>tok/s (P50)</small></div>
+          <dl class="ops-submetrics"><div v-for="metric in ['p5', 'p10', 'avg'] as const" :key="metric"><dt>{{ metric.toUpperCase() }}</dt><dd :data-testid="'output-tps-' + metric">{{ overview.output_tps?.[metric]?.toFixed(1) ?? '—' }}</dd></div></dl>
+          <p class="ops-muted" data-testid="output-tps-samples">{{ t('admin.ops.outputTpsSamples', { count: overview.output_tps == null ? '—' : formatNumber(overview.output_tps.sample_count) }) }}</p>
+        </section>
       </div>
-    </div>
-
-    <!-- Integrated: System health (cards) -->
-    <div v-if="overview" class="mt-2 border-t border-gray-100 pt-4 dark:border-dark-700">
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <!-- CPU -->
-        <div class="admin-form-section !space-y-2 !p-3">
-          <div class="flex items-center gap-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">CPU</div>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.cpu')" />
-          </div>
-          <div class="mt-1 text-lg font-black" :class="cpuPercentClass">
-            {{ cpuPercentValue == null ? '-' : `${cpuPercentValue.toFixed(1)}%` }}
-          </div>
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{ t('common.warning') }} 80% · {{ t('common.critical') }} 95%
-          </div>
-        </div>
-
-        <!-- MEM -->
-        <div class="admin-form-section !space-y-2 !p-3">
-          <div class="flex items-center gap-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.memory') }}</div>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.memory')" />
-          </div>
-          <div class="mt-1 text-lg font-black" :class="memPercentClass">
-            {{ memPercentValue == null ? '-' : `${memPercentValue.toFixed(1)}%` }}
-          </div>
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{
-              systemMetrics?.memory_used_mb == null || systemMetrics?.memory_total_mb == null
-                ? '-'
-                : `${formatMemorySizeMB(systemMetrics.memory_used_mb)} / ${formatMemorySizeMB(systemMetrics.memory_total_mb)}`
-            }}
-          </div>
-        </div>
-
-        <!-- DB -->
-        <div class="admin-form-section !space-y-2 !p-3">
-          <div class="flex items-center gap-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.db') }}</div>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.db')" />
-          </div>
-          <div class="mt-1 text-lg font-black" :class="dbMiddleClass">
-            {{ dbMiddleLabel }}
-          </div>
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{ t('admin.ops.conns') }} {{ dbConnOpenValue ?? '-' }} / {{ dbMaxOpenConnsValue ?? '-' }}
-            · {{ t('admin.ops.active') }} {{ dbConnActiveValue ?? '-' }}
-            · {{ t('admin.ops.idle') }} {{ dbConnIdleValue ?? '-' }}
-            <span v-if="dbConnWaitingValue != null"> · {{ t('admin.ops.waiting') }} {{ dbConnWaitingValue }} </span>
-          </div>
-        </div>
-
-        <!-- Redis -->
-        <div class="admin-form-section !space-y-2 !p-3">
-          <div class="flex items-center gap-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Redis</div>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.redis')" />
-          </div>
-          <div class="mt-1 text-lg font-black" :class="redisMiddleClass">
-            {{ redisMiddleLabel }}
-          </div>
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{ t('admin.ops.conns') }} {{ redisConnTotalValue ?? '-' }} / {{ redisPoolSizeValue ?? '-' }}
-            <span v-if="redisConnActiveValue != null"> · {{ t('admin.ops.active') }} {{ redisConnActiveValue }} </span>
-            <span v-if="redisConnIdleValue != null"> · {{ t('admin.ops.idle') }} {{ redisConnIdleValue }} </span>
-          </div>
-        </div>
-
-        <!-- Goroutines -->
-        <div class="admin-form-section !space-y-2 !p-3">
-          <div class="flex items-center gap-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.goroutines') }}</div>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.goroutines')" />
-          </div>
-          <div class="mt-1 text-lg font-black" :class="goroutineStatusClass">
-            {{ goroutineStatusLabel }}
-          </div>
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{ t('admin.ops.current') }} <span class="font-mono">{{ goroutineCountValue ?? '-' }}</span>
-            · {{ t('common.warning') }} <span class="font-mono">{{ goroutinesWarnThreshold }}</span>
-            · {{ t('common.critical') }} <span class="font-mono">{{ goroutinesCriticalThreshold }}</span>
-            <span v-if="systemMetrics?.concurrency_queue_depth != null">
-              · {{ t('admin.ops.queue') }} <span class="font-mono">{{ systemMetrics.concurrency_queue_depth }}</span>
-            </span>
-          </div>
-        </div>
-
-        <!-- Jobs -->
-        <div class="admin-form-section !space-y-2 !p-3">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.jobs') }}</div>
-              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.jobs')" />
-            </div>
-            <button v-if="!props.fullscreen" class="text-[10px] font-bold text-blue-500 hover:underline" type="button" @click="openJobsDetails">
-              {{ t('admin.ops.requestDetails.details') }}
-            </button>
-          </div>
-
-          <div class="mt-1 text-lg font-black" :class="jobsStatusClass">
-            {{ jobsStatusLabel }}
-          </div>
-
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{ t('common.total') }} <span class="font-mono">{{ jobHeartbeats.length }}</span>
-            · {{ t('common.warning') }} <span class="font-mono">{{ jobsWarnCount }}</span>
-          </div>
-        </div>
+      <div class="ops-resources">
+        <section><h2>CPU</h2><strong :class="cpuPercentClass">{{ cpuPercentValue == null ? '-' : cpuPercentValue.toFixed(1) + '%' }}</strong><p>{{ t('common.warning') }} 80% · {{ t('common.critical') }} 95%</p></section>
+        <section><h2>{{ t('admin.ops.memory') }}</h2><strong :class="memPercentClass">{{ memPercentValue == null ? '-' : memPercentValue.toFixed(1) + '%' }}</strong><p>{{ systemMetrics?.memory_used_mb == null || systemMetrics?.memory_total_mb == null ? '-' : formatMemorySizeMB(systemMetrics.memory_used_mb) + ' / ' + formatMemorySizeMB(systemMetrics.memory_total_mb) }}</p></section>
+        <section><h2>{{ t('admin.ops.db') }}</h2><strong :class="dbMiddleClass">{{ dbMiddleLabel }}</strong><p>{{ t('admin.ops.conns') }} {{ dbConnOpenValue ?? '-' }} / {{ dbMaxOpenConnsValue ?? '-' }}</p><p>{{ t('admin.ops.active') }} {{ dbConnActiveValue ?? '-' }} · {{ t('admin.ops.idle') }} {{ dbConnIdleValue ?? '-' }} · {{ t('admin.ops.waiting') }} {{ dbConnWaitingValue ?? '-' }}</p></section>
+        <section><h2>Redis</h2><strong :class="redisMiddleClass">{{ redisMiddleLabel }}</strong><p>{{ t('admin.ops.conns') }} {{ redisConnTotalValue ?? '-' }} / {{ redisPoolSizeValue ?? '-' }}</p><p>{{ t('admin.ops.active') }} {{ redisConnActiveValue ?? '-' }} · {{ t('admin.ops.idle') }} {{ redisConnIdleValue ?? '-' }}</p></section>
+        <section><h2>{{ t('admin.ops.goroutines') }}</h2><strong :class="goroutineStatusClass">{{ goroutineStatusLabel }}</strong><p>{{ t('admin.ops.current') }} {{ goroutineCountValue ?? '-' }} · {{ t('admin.ops.queue') }} {{ systemMetrics?.concurrency_queue_depth ?? '-' }}</p><p>{{ t('common.warning') }} {{ goroutinesWarnThreshold }} · {{ t('common.critical') }} {{ goroutinesCriticalThreshold }}</p></section>
+        <section><div class="ops-section-heading"><h2>{{ t('admin.ops.jobs') }}</h2><PIconButton v-if="!fullscreen" icon="arrowRight" :label="t('admin.ops.jobs')" @click="openJobsDetails" /></div><strong :class="jobsStatusClass">{{ jobsStatusLabel }}</strong><p>{{ t('common.total') }} {{ jobHeartbeats.length }} · {{ t('common.warning') }} {{ jobsWarnCount }}</p></section>
       </div>
-    </div>
-
-    <BaseDialog :show="showJobsDetails" :title="t('admin.ops.jobs')" width="wide" @close="showJobsDetails = false">
-      <div v-if="!jobHeartbeats.length" class="text-sm text-gray-500 dark:text-gray-400">
-        {{ t('admin.ops.noData') }}
+      <p v-if="systemMetrics?.created_at" class="ops-collected-at">{{ t('admin.ops.collectedAt') }} {{ formatTimeShort(systemMetrics.created_at) }} · {{ t('admin.ops.window') }} {{ systemMetrics.window_minutes }} min</p>
+    </template>
+    <details v-if="overview && !fullscreen" class="ops-definitions ops-disclosure">
+      <summary>{{ t('admin.ops.metricDefinitions') }}</summary>
+      <dl class="ops-submetrics"><div v-for="key in ['totalRequests', 'qps', 'sla', 'latency', 'ttft', 'errors', 'upstreamErrors', 'outputTps', 'cpu', 'memory', 'db', 'redis', 'goroutines', 'jobs']" :key="key"><dd>{{ t('admin.ops.tooltips.' + key) }}</dd></div></dl>
+    </details>
+    <PDialog v-model:open="showJobsDetails" :title="t('admin.ops.jobs')" :close-label="t('common.close')" size="wide">
+      <p v-if="!jobHeartbeats.length">{{ t('admin.ops.noData') }}</p>
+      <div v-for="hb in jobHeartbeats" :key="hb.job_name" class="ops-job">
+        <div class="ops-section-heading"><h3>{{ hb.job_name }}</h3><span>{{ hb.last_duration_ms == null ? '-' : hb.last_duration_ms + ' ms' }}</span></div>
+        <dl class="ops-submetrics"><div><dt>{{ t('admin.ops.updatedAt') }}</dt><dd>{{ formatTimeShort(hb.updated_at) }}</dd></div><div><dt>{{ t('admin.ops.lastRun') }}</dt><dd>{{ formatTimeShort(hb.last_run_at) }}</dd></div><div><dt>{{ t('admin.ops.lastSuccess') }}</dt><dd>{{ formatTimeShort(hb.last_success_at) }}</dd></div><div><dt>{{ t('admin.ops.lastError') }}</dt><dd>{{ formatTimeShort(hb.last_error_at) }}</dd></div><div><dt>{{ t('admin.ops.result') }}</dt><dd>{{ hb.last_result || '-' }}</dd></div></dl>
+        <PInlineAlert v-if="hb.last_error" tone="danger">{{ hb.last_error }}</PInlineAlert>
       </div>
-      <div v-else class="space-y-3">
-        <div
-          v-for="hb in jobHeartbeats"
-          :key="hb.job_name"
-          class="admin-list-row rounded-xl border border-primary-100/60 bg-white/70 p-4 dark:border-primary-400/10 dark:bg-white/[0.03]"
-        >
-          <div class="flex items-center justify-between gap-3">
-            <div class="truncate text-sm font-semibold text-gray-900 dark:text-white">{{ hb.job_name }}</div>
-            <div class="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-              <span v-if="hb.last_duration_ms != null" class="font-mono">{{ hb.last_duration_ms }}ms</span>
-              <span>{{ formatTimeShort(hb.updated_at) }}</span>
-            </div>
-          </div>
-
-          <div class="mt-2 grid grid-cols-1 gap-2 text-xs text-gray-600 dark:text-gray-300 sm:grid-cols-2">
-            <div>
-              {{ t('admin.ops.lastSuccess') }} <span class="font-mono">{{ formatTimeShort(hb.last_success_at) }}</span>
-            </div>
-            <div>
-              {{ t('admin.ops.lastError') }} <span class="font-mono">{{ formatTimeShort(hb.last_error_at) }}</span>
-            </div>
-            <div>
-              {{ t('admin.ops.result') }} <span class="font-mono">{{ hb.last_result || '-' }}</span>
-            </div>
-          </div>
-
-          <div
-            v-if="hb.last_error"
-            class="mt-3 rounded-lg bg-rose-50/80 p-2 text-xs text-rose-700 ring-1 ring-rose-200/60 dark:bg-rose-900/20 dark:text-rose-300 dark:ring-rose-500/20"
-          >
-            {{ hb.last_error }}
-          </div>
-        </div>
-      </div>
-    </BaseDialog>
-
-    <!-- Custom Time Range Dialog -->
-    <BaseDialog :show="showCustomTimeRangeDialog" :title="t('admin.ops.timeRange.custom')" width="narrow" @close="handleCustomTimeRangeCancel">
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            {{ t('admin.ops.customTimeRange.startTime') }}
-          </label>
-          <input
-            v-model="customStartTimeInput"
-            type="datetime-local"
-            class="input"
-          />
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            {{ t('admin.ops.customTimeRange.endTime') }}
-          </label>
-          <input
-            v-model="customEndTimeInput"
-            type="datetime-local"
-            class="input"
-          />
-        </div>
-        <div class="flex justify-end gap-3 pt-2">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            @click="handleCustomTimeRangeCancel"
-          >
-            {{ t('common.cancel') }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary"
-            @click="handleCustomTimeRangeConfirm"
-          >
-            {{ t('common.confirm') }}
-          </button>
-        </div>
-      </div>
-    </BaseDialog>
-  </div>
+    </PDialog>
+    <PDialog v-model:open="showCustomTimeRangeDialog" :title="t('admin.ops.timeRange.custom')" :close-label="t('common.close')">
+      <form class="ops-range-form" @submit.prevent="handleCustomTimeRangeConfirm">
+        <PFormField id="ops-custom-start" :label="t('admin.ops.customTimeRange.startTime')"><PInput id="ops-custom-start" v-model="customStartTimeInput" type="datetime-local" required /></PFormField>
+        <PFormField id="ops-custom-end" :label="t('admin.ops.customTimeRange.endTime')"><PInput id="ops-custom-end" v-model="customEndTimeInput" type="datetime-local" required /></PFormField>
+        <PInlineAlert v-if="customRangeError" tone="danger">{{ customRangeError }}</PInlineAlert>
+        <div class="ops-dialog-actions"><PButton variant="secondary" @click="handleCustomTimeRangeCancel">{{ t('common.cancel') }}</PButton><PButton type="submit">{{ t('common.confirm') }}</PButton></div>
+      </form>
+    </PDialog>
+  </section>
 </template>
+
+<style scoped>
+.ops-overview { display: grid; gap: 20px; min-width: 0; container-type: inline-size; color: var(--p-color-text); }
+.ops-toolbar, .ops-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.ops-filters { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.3fr) minmax(130px, 1fr); gap: 8px; max-width: 100%; }
+.ops-filters > * { min-width: 0; }
+.ops-refresh-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12px; color: var(--p-color-text-secondary); }
+.ops-health-traffic { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); border-block: 1px solid var(--p-color-border-subtle); }
+.ops-health, .ops-traffic { display: grid; align-content: start; gap: 16px; padding: 20px 0; min-width: 0; }
+.ops-traffic { padding-left: 24px; margin-left: 24px; border-left: 1px solid var(--p-color-border-subtle); }
+.ops-section-heading h2, .ops-resources h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.ops-health-score { font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ops-health-score small, .ops-value small { font-size: 12px; font-weight: 400; margin-left: 8px; color: var(--p-color-text-secondary); }
+.ops-live-metrics, .ops-traffic-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.ops-traffic-summary, .ops-submetrics { margin: 0; font-size: 12px; }
+.ops-traffic-summary > div, .ops-submetrics > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.ops-traffic-summary dt, .ops-submetrics dt, .ops-muted { color: var(--p-color-text-secondary); }
+.ops-traffic-summary dd, .ops-submetrics dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ops-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.ops-metric { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; padding-bottom: 16px; border-bottom: 1px solid var(--p-color-border-subtle); }
+.ops-metric .p-button { align-self: start; margin-top: auto; }
+.ops-submetrics { display: grid; gap: 6px; }
+.ops-value { display: block; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ops-value strong { font-weight: inherit; }
+.ops-metric > p { margin: 0; font-size: 12px; }
+.ops-resources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; }
+.ops-resources > section { display: grid; align-content: start; gap: 8px; min-width: 0; border-bottom: 1px solid var(--p-color-border-subtle); padding-block: 8px 16px; }
+.ops-resources strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ops-resources p { margin: 0; font-size: 12px; color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.ops-collected-at { margin: 0; font-size: 12px; color: var(--p-color-text-secondary); }
+.ops-success { color: var(--p-color-success); }.ops-warning { color: var(--p-color-warning); }.ops-danger { color: var(--p-color-danger); }
+.ops-disclosure summary { cursor: pointer; font-size: 13px; padding: 8px 0; }
+.ops-disclosure summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.ops-diagnosis, .ops-range-form { display: grid; gap: 12px; }
+.ops-diagnosis p { margin: 0; }
+.ops-dialog-actions { display: flex; justify-content: end; gap: 8px; }
+.ops-job { display: grid; gap: 12px; border-bottom: 1px solid var(--p-color-border-subtle); padding-block: 16px; }
+.ops-job h3 { font-size: 14px; overflow-wrap: anywhere; }
+.ops-overview[data-fullscreen=true] { padding: 24px; }
+@container (max-width: 1000px) { .ops-metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 720px) { .ops-metric-grid, .ops-resources { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ops-health-traffic { grid-template-columns: 1fr; } .ops-traffic { margin: 0; padding-left: 0; border-left: 0; border-top: 1px solid var(--p-color-border-subtle); } .ops-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; } }
+@container (max-width: 420px) { .ops-filters { grid-template-columns: 1fr; } .ops-metric-grid { gap: 16px; } .ops-traffic .ops-section-heading { display: grid; } .ops-live-metrics { gap: 12px; } }
+@media (pointer: coarse) { .ops-disclosure summary { min-height: 44px; } }
+</style>

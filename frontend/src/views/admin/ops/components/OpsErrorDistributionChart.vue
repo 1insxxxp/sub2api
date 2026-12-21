@@ -5,8 +5,9 @@ import { Chart as ChartJS, ArcElement, Legend, Tooltip } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
 import type { OpsErrorDistributionResponse } from '@/api/admin/ops'
 import type { ChartState } from '../types'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
+import { PChartFrame, PEmptyState, PIconButton, PSkeleton, PTable } from '@/components/passion'
+import { useOpsChartTheme } from '../utils/useOpsChartTheme'
+import './ops-chart.css'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
@@ -21,14 +22,7 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 
-const isDarkMode = computed(() => document.documentElement.classList.contains('dark'))
-const colors = computed(() => ({
-  blue: '#3b82f6',
-  red: '#ef4444',
-  orange: '#f59e0b',
-  gray: '#9ca3af',
-  text: isDarkMode.value ? '#9ca3af' : '#6b7280'
-}))
+const { colors, tooltip, animation } = useOpsChartTheme()
 
 const totalSlaErrors = computed(() =>
   (props.data?.items ?? []).reduce((total, item) => total + Number(item.sla || 0), 0)
@@ -75,11 +69,6 @@ const categories = computed<ErrorCategory[]>(() => {
   return out
 })
 
-const topReason = computed(() => {
-  if (categories.value.length === 0) return null
-  return categories.value.reduce((prev, cur) => (cur.count > prev.count ? cur : prev))
-})
-
 const chartData = computed(() => {
   if (!hasData.value || categories.value.length === 0) return null
   return {
@@ -96,66 +85,33 @@ const chartData = computed(() => {
 
 const options = computed(() => ({
   responsive: true,
+  animation: animation.value,
   maintainAspectRatio: false,
   plugins: {
     legend: { display: false },
     tooltip: {
-      backgroundColor: isDarkMode.value ? '#1f2937' : '#ffffff',
-      titleColor: isDarkMode.value ? '#f3f4f6' : '#111827',
-      bodyColor: isDarkMode.value ? '#d1d5db' : '#4b5563'
+      ...tooltip.value,
     }
   }
 }))
 </script>
 
 <template>
-  <div class="admin-surface flex h-full flex-col p-6">
-    <div class="mb-4 flex items-center justify-between">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        <svg class="h-4 w-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-          />
-        </svg>
-        {{ t('admin.ops.errorDistribution') }}
-        <HelpTooltip :content="t('admin.ops.tooltips.errorDistribution')" />
-      </h3>
-      <button
-        type="button"
-        class="admin-inline-action !min-h-8 !min-w-0 !flex-row !rounded-lg !px-2 !py-1 !text-[11px] !font-semibold disabled:opacity-50"
-        :disabled="state !== 'ready'"
-        :title="t('admin.ops.errorTrend')"
-        @click="emit('openDetails')"
-      >
-        {{ t('admin.ops.requestDetails.details') }}
-      </button>
-    </div>
+  <PChartFrame class="ops-chart" :title="t('admin.ops.errorDistribution')" :loading="loading">
+    <template #actions><div class="ops-chart-actions" ><PIconButton icon="arrowRight" :label="t('admin.ops.requestDetails.details')" :disabled="state !== 'ready'" @click="emit('openDetails')" /></div></template>
+    <template #legend><div class="ops-chart-legend"><span v-for="item in categories" :key="item.label"><i :style="{ backgroundColor: item.color }" aria-hidden="true" />{{ item.label }} {{ item.count }}</span></div></template>
+    <template #chart>
 
-    <div class="relative min-h-0 flex-1">
-      <div v-if="state === 'ready' && chartData" class="flex h-full flex-col">
-        <div class="flex-1">
-          <Doughnut :data="chartData" :options="{ ...options, cutout: '65%' }" />
-        </div>
-        <div class="mt-4 flex flex-col items-center gap-2">
-          <div v-if="topReason" class="text-xs font-bold text-gray-900 dark:text-white">
-            {{ t('admin.ops.top') }}: <span :style="{ color: topReason.color }">{{ topReason.label }}</span>
-          </div>
-          <div class="flex flex-wrap justify-center gap-3">
-            <div v-for="item in categories" :key="item.label" class="flex items-center gap-1.5 text-xs">
-              <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: item.color }"></span>
-              <span class="text-gray-500 dark:text-gray-400">{{ item.label }} {{ item.count }}</span>
-            </div>
-          </div>
-        </div>
+      <div class="ops-chart-plot">
+        <Doughnut v-if="state === 'ready' && chartData" :data="chartData" :options="{ ...options, cutout: '65%' }" aria-hidden="true" />
+        <PSkeleton v-else-if="state === 'loading'" />
+        <PEmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
       </div>
-
-      <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
-      </div>
-    </div>
-  </div>
+    </template>
+    <template #fallback>
+      <details v-if="state === 'ready'" class="ops-chart-data"><summary>{{ t('admin.ops.requestDetails.details') }}</summary>
+        <PTable :caption="t('admin.ops.errorDistribution')"><thead><tr><th>{{ t('admin.ops.category') }}</th><th data-align="end">{{ t('admin.ops.requests') }}</th></tr></thead><tbody><tr v-for="item in categories" :key="item.label"><td>{{ item.label }}</td><td data-align="end">{{ item.count }}</td></tr></tbody></PTable>
+      </details>
+    </template>
+  </PChartFrame>
 </template>

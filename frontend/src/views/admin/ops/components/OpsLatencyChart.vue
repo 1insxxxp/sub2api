@@ -5,8 +5,9 @@ import { Chart as ChartJS, BarElement, CategoryScale, Legend, LinearScale, Toolt
 import { Bar } from 'vue-chartjs'
 import type { OpsLatencyHistogramResponse } from '@/api/admin/ops'
 import type { ChartState } from '../types'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
+import { PChartFrame, PEmptyState, PSkeleton, PTable } from '@/components/passion'
+import { useOpsChartTheme } from '../utils/useOpsChartTheme'
+import './ops-chart.css'
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, Legend)
 
@@ -18,12 +19,7 @@ interface Props {
 const props = defineProps<Props>()
 const { t } = useI18n()
 
-const isDarkMode = computed(() => document.documentElement.classList.contains('dark'))
-const colors = computed(() => ({
-  blue: '#3b82f6',
-  grid: isDarkMode.value ? '#374151' : '#f3f4f6',
-  text: isDarkMode.value ? '#9ca3af' : '#6b7280'
-}))
+const { colors, tooltip, animation } = useOpsChartTheme()
 
 const hasData = computed(() => (props.latencyData?.total_requests ?? 0) > 0)
 
@@ -54,9 +50,11 @@ const options = computed(() => {
   const c = colors.value
   return {
     responsive: true,
+    animation: animation.value,
     maintainAspectRatio: false,
     plugins: {
-      legend: { display: false }
+      legend: { display: false },
+      tooltip: tooltip.value
     },
     scales: {
       x: {
@@ -74,28 +72,21 @@ const options = computed(() => {
 </script>
 
 <template>
-  <div class="admin-surface flex h-full flex-col p-6">
-    <div class="mb-4 flex items-center justify-between">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        <svg class="h-4 w-4 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-        {{ t('admin.ops.latencyHistogram') }}
-        <HelpTooltip :content="t('admin.ops.tooltips.latencyHistogram')" />
-      </h3>
-    </div>
+  <PChartFrame class="ops-chart" :title="t('admin.ops.latencyHistogram')" :loading="loading">
 
-    <div class="min-h-0 flex-1">
-      <Bar v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
-      <div v-else class="flex h-full items-center justify-center">
-        <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
+
+    <template #chart>
+
+      <div class="ops-chart-plot">
+        <Bar v-if="state === 'ready' && chartData" :data="chartData" :options="options" aria-hidden="true" />
+        <PSkeleton v-else-if="state === 'loading'" />
+        <PEmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
       </div>
-    </div>
-  </div>
+    </template>
+    <template #fallback>
+      <details v-if="state === 'ready'" class="ops-chart-data"><summary>{{ t('admin.ops.requestDetails.details') }}</summary>
+        <PTable :caption="t('admin.ops.latencyHistogram')"><thead><tr><th>{{ t('admin.ops.latencyDuration') }}</th><th data-align="end">{{ t('admin.ops.requests') }}</th></tr></thead><tbody><tr v-for="item in latencyData?.buckets" :key="item.range"><td>{{ item.range }}</td><td data-align="end">{{ item.count }}</td></tr></tbody></PTable>
+      </details>
+    </template>
+  </PChartFrame>
 </template>

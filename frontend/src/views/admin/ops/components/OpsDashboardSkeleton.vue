@@ -1,102 +1,21 @@
 <script setup lang="ts">
-interface Props {
-  fullscreen?: boolean
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  fullscreen: false
-})
+import { PSkeleton } from '@/components/passion'
+defineProps<{ fullscreen?: boolean }>()
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Header (matches OpsDashboardHeader + overview blocks) -->
-    <div :class="['admin-surface', props.fullscreen ? 'p-8' : 'p-6']">
-      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4 dark:border-dark-700">
-        <div class="space-y-2">
-          <div class="h-6 w-44 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-3 w-80 max-w-full animate-pulse rounded bg-gray-100 dark:bg-dark-700/70"></div>
-        </div>
-        <div v-if="!props.fullscreen" class="flex flex-wrap items-center gap-3">
-          <div class="h-9 w-[140px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-[160px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-[150px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-9 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-28 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-28 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-9 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-        </div>
-      </div>
-
-      <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div class="admin-form-section !space-y-0 !p-4 lg:col-span-5">
-          <div class="grid h-full grid-cols-1 gap-6 md:grid-cols-[200px_1fr] md:items-center">
-            <div class="h-28 animate-pulse rounded-xl bg-gray-100 dark:bg-dark-700/70"></div>
-            <div class="space-y-4">
-              <div class="h-4 w-32 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-              <div class="grid grid-cols-2 gap-3">
-                <div v-for="i in 4" :key="i" class="h-14 animate-pulse rounded-xl bg-gray-100 dark:bg-dark-700/70"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="lg:col-span-7">
-          <div class="grid h-full grid-cols-1 content-center gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div v-for="i in 7" :key="i" class="admin-form-section h-20 animate-pulse !space-y-0 !p-0"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Row: Concurrency + Throughput (matches OpsDashboard.vue) -->
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-4">
-      <div :class="['admin-surface min-h-[360px] lg:col-span-1', props.fullscreen ? 'p-8' : 'p-6']">
-        <div class="h-4 w-44 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-        <div class="mt-6 h-72 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-700/70"></div>
-      </div>
-      <div :class="['admin-surface min-h-[360px] lg:col-span-1', props.fullscreen ? 'p-8' : 'p-6']">
-        <div class="h-4 w-44 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-        <div class="mt-6 h-72 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-700/70"></div>
-      </div>
-      <div :class="['admin-surface min-h-[360px] lg:col-span-2', props.fullscreen ? 'p-8' : 'p-6']">
-        <div class="h-4 w-56 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-        <div class="mt-6 h-72 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-700/70"></div>
-      </div>
-    </div>
-
-    <!-- Row: Visual Analysis (baseline 3-up grid) -->
-    <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
-      <div
-        v-for="i in 3"
-        :key="i"
-        :class="['admin-surface', props.fullscreen ? 'p-8' : 'p-6']"
-      >
-        <div class="h-4 w-44 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-        <div class="mt-6 h-56 animate-pulse rounded-2xl bg-gray-100 dark:bg-dark-700/70"></div>
-      </div>
-    </div>
-
-    <!-- Alert Events -->
-    <div :class="['admin-surface', props.fullscreen ? 'p-8' : 'p-6']">
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="h-4 w-48 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-        <div v-if="!props.fullscreen" class="flex flex-wrap items-center gap-2">
-          <div class="h-9 w-[140px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-[120px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-          <div class="h-9 w-[120px] animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-        </div>
-      </div>
-
-      <div class="mt-6 space-y-3">
-        <div v-for="i in 7" :key="i" class="admin-list-row flex items-center justify-between gap-4 rounded-2xl border border-primary-100/60 bg-white/70 p-4 dark:border-primary-400/10 dark:bg-white/[0.03]">
-          <div class="flex-1 space-y-2">
-            <div class="h-3 w-56 animate-pulse rounded bg-gray-200 dark:bg-dark-700"></div>
-            <div class="h-3 w-80 max-w-full animate-pulse rounded bg-gray-100 dark:bg-dark-700/70"></div>
-          </div>
-          <div class="h-7 w-20 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700"></div>
-        </div>
-      </div>
-    </div>
+  <div class="ops-skeleton" aria-hidden="true">
+    <div class="ops-skeleton-heading"><PSkeleton width="180px" height="28px" /><PSkeleton width="100%" height="44px" /></div>
+    <div class="ops-skeleton-stats"><PSkeleton v-for="item in 8" :key="item" height="140px" /></div>
+    <div class="ops-skeleton-charts"><PSkeleton v-for="item in 3" :key="item" height="280px" /></div>
   </div>
 </template>
+
+<style scoped>
+.ops-skeleton { display: grid; gap: 24px; min-width: 0; }
+.ops-skeleton-heading { display: grid; gap: 16px; }
+.ops-skeleton-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.ops-skeleton-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+@media (max-width: 800px) { .ops-skeleton-stats, .ops-skeleton-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .ops-skeleton-charts { grid-template-columns: minmax(0, 1fr); } }
+</style>

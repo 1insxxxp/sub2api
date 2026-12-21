@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { PBadge, PButton, PEmptyState, PIconButton, PInlineAlert, PProgress, PSkeleton, PSwitch } from '@/components/passion'
+import type { Tone } from '@/components/passion'
 import { useI18n } from 'vue-i18n'
 import { opsAPI, type OpsAccountAvailabilityStatsResponse, type OpsConcurrencyStatsResponse, type OpsUserConcurrencyStatsResponse } from '@/api/admin/ops'
 
@@ -26,6 +28,7 @@ const userConcurrency = ref<OpsUserConcurrencyStatsResponse | null>(null)
 const showByUser = ref(false)
 
 const realtimeEnabled = computed(() => {
+  if (showByUser.value) return userConcurrency.value?.enabled ?? true
   return (concurrency.value?.enabled ?? true) && (availability.value?.enabled ?? true)
 })
 
@@ -259,13 +262,17 @@ const displayTitle = computed(() => {
   return t('admin.ops.concurrency.byPlatform')
 })
 
+let requestSequence = 0
+onBeforeUnmount(() => { requestSequence++ })
 async function loadData() {
+  const sequence = ++requestSequence
   loading.value = true
   errorMessage.value = ''
   try {
     if (showByUser.value) {
       // 用户视图模式只加载用户并发数据
       const userData = await opsAPI.getUserConcurrencyStats()
+      if (sequence !== requestSequence) return
       userConcurrency.value = userData
     } else {
       // 常规模式加载账号/平台/分组数据
@@ -273,14 +280,15 @@ async function loadData() {
         opsAPI.getConcurrencyStats(props.platformFilter, props.groupIdFilter),
         opsAPI.getAccountAvailabilityStats(props.platformFilter, props.groupIdFilter)
       ])
+      if (sequence !== requestSequence) return
       concurrency.value = concData
       availability.value = availData
     }
   } catch (err: any) {
-    console.error('[OpsConcurrencyCard] Failed to load data', err)
+    if (sequence !== requestSequence) return
     errorMessage.value = err?.response?.data?.detail || t('admin.ops.concurrency.loadFailed')
   } finally {
-    loading.value = false
+    if (sequence === requestSequence) loading.value = false
   }
 }
 
@@ -293,30 +301,22 @@ watch(
   }
 )
 
-// 切换用户视图时重新加载数据
-watch(
-  () => showByUser.value,
-  () => {
-    loadData()
-  }
-)
+watch(() => [showByUser.value, props.platformFilter, props.groupIdFilter], () => {
+  concurrency.value = null
+  availability.value = null
+  userConcurrency.value = null
+  loadData()
+}, { immediate: true })
 
-function getLoadBarClass(loadPct: number): string {
-  if (loadPct >= 90) return 'bg-red-500 dark:bg-red-600'
-  if (loadPct >= 70) return 'bg-orange-500 dark:bg-orange-600'
-  if (loadPct >= 50) return 'bg-yellow-500 dark:bg-yellow-600'
-  return 'bg-green-500 dark:bg-green-600'
+function loadTone(load: number): Tone {
+  return load >= 90 ? 'danger' : load >= 50 ? 'warning' : 'success'
 }
-
-function getLoadBarStyle(loadPct: number): string {
-  return `width: ${Math.min(100, Math.max(0, loadPct))}%`
-}
-
-function getLoadTextClass(loadPct: number): string {
-  if (loadPct >= 90) return 'text-red-600 dark:text-red-400'
-  if (loadPct >= 70) return 'text-orange-600 dark:text-orange-400'
-  if (loadPct >= 50) return 'text-yellow-600 dark:text-yellow-400'
-  return 'text-green-600 dark:text-green-400'
+function accountStatus(row: AccountRow): { label: string; tone: Tone } {
+  if (row.is_available) return { label: t('admin.ops.accountAvailability.available'), tone: 'success' }
+  if (row.is_rate_limited) return { label: t('admin.ops.accountAvailability.rateLimited') + ' ' + formatDuration(row.rate_limit_remaining_sec || 0), tone: 'warning' }
+  if (row.is_overloaded) return { label: t('admin.ops.accountAvailability.overloaded') + ' ' + formatDuration(row.overload_remaining_sec || 0), tone: 'danger' }
+  if (row.has_error) return { label: t('admin.ops.accountAvailability.accountError'), tone: 'danger' }
+  return { label: t('admin.ops.accountAvailability.unavailable'), tone: 'neutral' }
 }
 
 function formatDuration(seconds: number): string {
@@ -329,297 +329,62 @@ function formatDuration(seconds: number): string {
 }
 
 
-
-watch(
-  () => realtimeEnabled.value,
-  async (enabled) => {
-    if (enabled) {
-      await loadData()
-    }
-  },
-  { immediate: true }
-)
 </script>
 
 <template>
-  <div class="admin-surface flex h-full flex-col p-6">
-    <!-- 头部 -->
-    <div class="mb-4 flex shrink-0 items-center justify-between gap-3">
-      <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        <svg class="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-        </svg>
-        {{ t('admin.ops.concurrency.title') }}
-      </h3>
-      <div class="flex items-center gap-2">
-        <!-- 用户视图切换按钮 -->
-        <button
-          class="admin-inline-action !min-h-8 !min-w-8 !rounded-lg !p-1"
-          :class="showByUser
-            ? 'admin-inline-action-active'
-            : 'hover:bg-primary-50 hover:text-primary-700 dark:hover:bg-primary-500/10 dark:hover:text-primary-200'"
-          :title="showByUser ? t('admin.ops.concurrency.switchToPlatform') : t('admin.ops.concurrency.switchToUser')"
-          @click="showByUser = !showByUser"
-        >
-          <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-          </svg>
-        </button>
-        <!-- 刷新按钮 -->
-        <button
-          class="admin-inline-action !min-h-8 !min-w-8 !flex-row !rounded-lg !px-2 !py-1 disabled:cursor-not-allowed disabled:opacity-50"
-          :disabled="loading"
-          :title="t('common.refresh')"
-          @click="loadData"
-        >
-          <svg class="h-3 w-3" :class="{ 'animate-spin': loading }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-        </button>
+  <section class="ops-concurrency" :aria-busy="loading">
+    <header><h2>{{ t('admin.ops.concurrency.title') }}</h2><div class="ops-concurrency-actions"><PSwitch v-model="showByUser" :label="t('admin.ops.concurrency.byUser')" /><PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadData" /></div></header>
+    <PInlineAlert v-if="errorMessage" tone="warning" :title="errorMessage"><template #actions><PButton variant="ghost" @click="loadData">{{ t('common.retry') }}</PButton></template></PInlineAlert>
+    <PEmptyState v-if="!realtimeEnabled" :title="t('admin.ops.concurrency.disabledHint')" />
+    <template v-else>
+      <div class="ops-concurrency-caption"><span>{{ displayTitle }}</span><span>{{ t('admin.ops.concurrency.totalRows', { count: displayRows.length }) }}</span></div>
+      <PSkeleton v-if="loading && !displayRows.length" height="240px" />
+      <PEmptyState v-else-if="!displayRows.length && !errorMessage" :title="t('admin.ops.concurrency.empty')" />
+      <div v-else class="ops-concurrency-list" tabindex="0" :aria-label="displayTitle">
+        <template v-if="displayDimension === 'user'">
+          <article v-for="row in userRows" :key="row.key">
+            <div class="ops-concurrency-name"><h3>{{ row.username || row.user_email }}</h3><strong>{{ row.current_in_use }} / {{ row.max_capacity }}</strong></div>
+            <p v-if="row.username">{{ row.user_email }}</p>
+            <PProgress :value="Math.max(0, Math.min(100, row.load_percentage))" :label="row.username || row.user_email" :value-text="row.load_percentage + '%'" :tone="loadTone(row.load_percentage)" />
+            <dl><div><dt>{{ t('admin.ops.concurrency.load') }}</dt><dd>{{ Math.round(row.load_percentage) }}%</dd></div><div><dt>{{ t('admin.ops.queue') }}</dt><dd>{{ row.waiting_in_queue }}</dd></div></dl>
+          </article>
+        </template>
+        <template v-else-if="displayDimension === 'account'">
+          <article v-for="row in accountRows" :key="row.key">
+            <div class="ops-concurrency-name"><h3>{{ row.name }}</h3><strong>{{ row.current_in_use }} / {{ row.max_capacity }}</strong></div>
+            <p>{{ row.group_name }}</p><PBadge :tone="accountStatus(row).tone">{{ accountStatus(row).label }}</PBadge>
+            <PProgress :value="Math.max(0, Math.min(100, row.load_percentage))" :label="row.name" :tone="loadTone(row.load_percentage)" />
+            <dl><div><dt>{{ t('admin.ops.concurrency.load') }}</dt><dd>{{ Math.round(row.load_percentage) }}%</dd></div><div><dt>{{ t('admin.ops.queue') }}</dt><dd>{{ row.waiting_in_queue }}</dd></div></dl>
+            <p v-if="row.has_error && row.error_message" class="ops-concurrency-error">{{ row.error_message }}</p>
+          </article>
+        </template>
+        <template v-else>
+          <article v-for="row in displayRows as SummaryRow[]" :key="row.key">
+            <div class="ops-concurrency-name"><h3>{{ row.name }}</h3><strong>{{ row.used_concurrency }} / {{ row.total_concurrency }}</strong></div>
+            <p v-if="row.platform">{{ row.platform }}</p>
+            <PProgress :value="Math.max(0, Math.min(100, row.concurrency_percentage))" :label="row.name" :tone="loadTone(row.concurrency_percentage)" />
+            <dl><div><dt>{{ t('admin.ops.concurrency.load') }}</dt><dd>{{ row.concurrency_percentage }}%</dd></div><div><dt>{{ t('admin.ops.accountAvailability.available') }}</dt><dd>{{ row.available_accounts }} / {{ row.total_accounts }} ({{ row.availability_percentage }}%)</dd></div><div><dt>{{ t('admin.ops.accountAvailability.rateLimited') }}</dt><dd>{{ row.rate_limited_accounts }}</dd></div><div><dt>{{ t('admin.ops.accountAvailability.accountError') }}</dt><dd>{{ row.error_accounts }}</dd></div><div><dt>{{ t('admin.ops.queue') }}</dt><dd>{{ row.waiting_in_queue }}</dd></div></dl>
+          </article>
+        </template>
       </div>
-    </div>
-
-    <!-- 错误提示 -->
-    <div v-if="errorMessage" class="mb-3 shrink-0 rounded-xl bg-red-50 p-2.5 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">
-      {{ errorMessage }}
-    </div>
-
-    <!-- 禁用状态 -->
-    <div
-      v-if="!realtimeEnabled"
-      class="admin-empty-state flex-1 border-dashed py-8 text-sm text-gray-500 dark:text-gray-400"
-    >
-      {{ t('admin.ops.concurrency.disabledHint') }}
-    </div>
-
-    <!-- 数据展示区域 -->
-    <div v-else class="admin-list-surface flex min-h-0 flex-1 flex-col">
-      <!-- 维度标题栏 -->
-      <div class="flex shrink-0 items-center justify-between border-b border-primary-100/70 bg-primary-50/50 px-3 py-2 dark:border-primary-500/15 dark:bg-primary-950/10">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-          {{ displayTitle }}
-        </span>
-        <span class="text-[10px] text-gray-500 dark:text-gray-400">
-          {{ t('admin.ops.concurrency.totalRows', { count: displayRows.length }) }}
-        </span>
-      </div>
-
-      <!-- 空状态 -->
-      <div v-if="displayRows.length === 0" class="flex flex-1 items-center justify-center text-sm text-gray-500 dark:text-gray-400">
-        {{ t('admin.ops.concurrency.empty') }}
-      </div>
-
-      <!-- 用户视图 -->
-      <div v-else-if="displayDimension === 'user'" class="custom-scrollbar max-h-[360px] flex-1 space-y-2 overflow-y-auto p-3">
-        <div v-for="row in (displayRows as UserRow[])" :key="row.key" class="admin-list-row rounded-xl border border-primary-100/60 bg-white/70 p-2.5 dark:border-primary-400/10 dark:bg-white/[0.03]">
-          <!-- 用户信息和并发 -->
-          <div class="mb-1.5 flex items-center justify-between gap-2">
-            <div class="flex min-w-0 flex-1 items-center gap-1.5">
-              <span class="truncate text-[11px] font-bold text-gray-900 dark:text-white" :title="row.username || row.user_email">
-                {{ row.username || row.user_email }}
-              </span>
-              <span v-if="row.username" class="shrink-0 truncate text-[10px] text-gray-400 dark:text-gray-500" :title="row.user_email">
-                {{ row.user_email }}
-              </span>
-            </div>
-            <div class="flex shrink-0 items-center gap-2 text-[10px]">
-              <span class="font-mono font-bold text-gray-900 dark:text-white"> {{ row.current_in_use }}/{{ row.max_capacity }} </span>
-              <span :class="['font-bold', getLoadTextClass(row.load_percentage)]"> {{ Math.round(row.load_percentage) }}% </span>
-            </div>
-          </div>
-
-          <!-- 进度条 -->
-          <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
-            <div class="h-full rounded-full transition-all duration-300" :class="getLoadBarClass(row.load_percentage)" :style="getLoadBarStyle(row.load_percentage)"></div>
-          </div>
-
-          <!-- 等待队列 -->
-          <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
-            <span class="rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
-              {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 汇总视图（平台/分组） -->
-      <div v-else-if="displayDimension === 'platform' || displayDimension === 'group'" class="custom-scrollbar max-h-[360px] flex-1 space-y-2 overflow-y-auto p-3">
-        <div v-for="row in (displayRows as SummaryRow[])" :key="row.key" class="admin-list-row rounded-xl border border-primary-100/60 bg-white/70 p-3 dark:border-primary-400/10 dark:bg-white/[0.03]">
-          <!-- 标题行 -->
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <div class="truncate text-[11px] font-bold text-gray-900 dark:text-white" :title="row.name">
-                {{ row.name }}
-              </div>
-              <span v-if="displayDimension === 'group' && row.platform" class="text-[10px] text-gray-400 dark:text-gray-500">
-                {{ row.platform.toUpperCase() }}
-              </span>
-            </div>
-            <div class="flex shrink-0 items-center gap-2 text-[10px]">
-              <span class="font-mono font-bold text-gray-900 dark:text-white"> {{ row.used_concurrency }}/{{ row.total_concurrency }} </span>
-              <span :class="['font-bold', getLoadTextClass(row.concurrency_percentage)]"> {{ row.concurrency_percentage }}% </span>
-            </div>
-          </div>
-
-          <!-- 进度条 -->
-          <div class="mb-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
-            <div
-              class="h-full rounded-full transition-all duration-300"
-              :class="getLoadBarClass(row.concurrency_percentage)"
-              :style="getLoadBarStyle(row.concurrency_percentage)"
-            ></div>
-          </div>
-
-          <!-- 统计信息 -->
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]">
-            <!-- 账号统计 -->
-            <div class="flex items-center gap-1">
-              <svg class="h-3 w-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                />
-              </svg>
-              <span class="text-gray-600 dark:text-gray-300">
-                <span class="font-bold text-green-600 dark:text-green-400">{{ row.available_accounts }}</span
-                >/{{ row.total_accounts }}
-              </span>
-              <span class="text-gray-400 dark:text-gray-500">{{ row.availability_percentage }}%</span>
-            </div>
-
-            <!-- 限流账号 -->
-            <span
-              v-if="row.rate_limited_accounts > 0"
-              class="rounded-full bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-            >
-              {{ t('admin.ops.concurrency.rateLimited', { count: row.rate_limited_accounts }) }}
-            </span>
-
-            <!-- 异常账号 -->
-            <span
-              v-if="row.error_accounts > 0"
-              class="rounded-full bg-red-100 px-1.5 py-0.5 font-semibold text-red-700 dark:bg-red-900/30 dark:text-red-400"
-            >
-              {{ t('admin.ops.concurrency.errorAccounts', { count: row.error_accounts }) }}
-            </span>
-
-            <!-- 等待队列 -->
-            <span
-              v-if="row.waiting_in_queue > 0"
-              class="rounded-full bg-purple-100 px-1.5 py-0.5 font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
-            >
-              {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 账号详细视图 -->
-      <div v-else class="custom-scrollbar max-h-[360px] flex-1 space-y-2 overflow-y-auto p-3">
-        <div v-for="row in (displayRows as AccountRow[])" :key="row.key" class="admin-list-row rounded-xl border border-primary-100/60 bg-white/70 p-2.5 dark:border-primary-400/10 dark:bg-white/[0.03]">
-          <!-- 账号名称和并发 -->
-          <div class="mb-1.5 flex items-center justify-between gap-2">
-            <div class="min-w-0 flex-1">
-              <div class="truncate text-[11px] font-bold text-gray-900 dark:text-white" :title="row.name">
-                {{ row.name }}
-              </div>
-              <div class="mt-0.5 text-[9px] text-gray-400 dark:text-gray-500">
-                {{ row.group_name }}
-              </div>
-            </div>
-            <div class="flex shrink-0 items-center gap-2">
-              <!-- 并发使用 -->
-              <span class="font-mono text-[11px] font-bold text-gray-900 dark:text-white"> {{ row.current_in_use }}/{{ row.max_capacity }} </span>
-              <!-- 状态徽章 -->
-              <span
-                v-if="row.is_available"
-                class="inline-flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400"
-              >
-                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                </svg>
-                {{ t('admin.ops.accountAvailability.available') }}
-              </span>
-              <span
-                v-else-if="row.is_rate_limited"
-                class="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-              >
-                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                {{ formatDuration(row.rate_limit_remaining_sec || 0) }}
-              </span>
-              <span
-                v-else-if="row.is_overloaded"
-                class="inline-flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
-              >
-                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                  />
-                </svg>
-                {{ formatDuration(row.overload_remaining_sec || 0) }}
-              </span>
-              <span
-                v-else-if="row.has_error"
-                class="inline-flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
-              >
-                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-                {{ t('admin.ops.accountAvailability.accountError') }}
-              </span>
-              <span
-                v-else
-                class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50/80 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
-              >
-                {{ t('admin.ops.accountAvailability.unavailable') }}
-              </span>
-            </div>
-          </div>
-
-          <!-- 进度条 -->
-          <div class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
-            <div class="h-full rounded-full transition-all duration-300" :class="getLoadBarClass(row.load_percentage)" :style="getLoadBarStyle(row.load_percentage)"></div>
-          </div>
-
-          <!-- 等待队列 -->
-          <div v-if="row.waiting_in_queue > 0" class="mt-1.5 flex justify-end">
-            <span class="rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
-              {{ t('admin.ops.concurrency.queued', { count: row.waiting_in_queue }) }}
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+    </template>
+  </section>
 </template>
 
 <style scoped>
-.custom-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(156, 163, 175, 0.3) transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(156, 163, 175, 0.3);
-  border-radius: 3px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(156, 163, 175, 0.5);
-}
+.ops-concurrency { display: grid; align-content: start; gap: 12px; min-width: 0; color: var(--p-color-text); }
+.ops-concurrency header, .ops-concurrency-name, .ops-concurrency-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ops-concurrency h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.ops-concurrency-actions { display: flex; align-items: center; gap: 8px; }
+.ops-concurrency-caption { font-size: 12px; color: var(--p-color-text-secondary); }
+.ops-concurrency-list { min-width: 0; max-height: 360px; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.ops-concurrency-list:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.ops-concurrency article { display: grid; gap: 8px; padding-block: 12px; border-bottom: 1px solid var(--p-color-border-subtle); }
+.ops-concurrency h3 { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.ops-concurrency strong { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ops-concurrency p { margin: 0; font-size: 12px; color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.ops-concurrency dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin: 0; font-size: 12px; }
+.ops-concurrency dl > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.ops-concurrency dt { color: var(--p-color-text-secondary); }.ops-concurrency dd { margin: 0; font-variant-numeric: tabular-nums; }
+.ops-concurrency .ops-concurrency-error { color: var(--p-color-danger); }
 </style>
