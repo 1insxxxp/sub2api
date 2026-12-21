@@ -119,7 +119,7 @@ Field.error 表示已选值/字段校验错误，queryError 表示目录查询�
 
 ### 兼容
 
-规划组件。从旧 Select 搜索能力归并时保留 value 类型、远端查询和未知值策略。query 更新本身不保存模型。
+预览已导出。从旧 Select 搜索能力归并时保留 value 类型、远端查询和未知值策略。query 更新本身不保存模型。当前采用明确选项提交，不接受自由值；搜索提示与重试文案可通过 searchPlaceholder、retryLabel 分别提供。字段错误交由 PFormField，远端查询的先后顺序由业务处理。
 
 ### 验收
 

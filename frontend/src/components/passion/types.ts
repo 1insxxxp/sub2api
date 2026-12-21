@@ -20,3 +20,7 @@ export interface Option<T extends OptionValue = OptionValue> {
   label: string
   disabled?: boolean
 }
+export interface Tab<T extends OptionValue = OptionValue> extends Option<T> {
+  count?: number
+  countLabel?: string
+}

@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="T extends string | number">
 import { computed, nextTick, ref, useId, watch } from 'vue'
-import { useEventListener } from '@vueuse/core'
+import { useOptionPopup } from './useOptionPopup'
 import PIcon from './PIcon.vue'
 import type { Option } from '../types'
 
@@ -12,9 +12,7 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 const value = defineModel<T | null>({ required: true })
-const trigger = ref<HTMLButtonElement>()
-const panel = ref<HTMLElement>()
-const open = ref(false)
+const { trigger, panel, open, show: openPopup, close } = useOptionPopup()
 const listId = useId()
 const selected = computed(() => props.options.find(item => item.value === value.value))
 const enabled = computed(() => props.options.filter(item => !item.disabled))
@@ -23,23 +21,6 @@ const active = computed(() => enabled.value[activeIndex.value])
 const optionId = (index: number) => `${listId}-${index}`
 const activeId = computed(() => active.value ? optionId(props.options.indexOf(active.value)) : undefined)
 
-function position() {
-  if (!trigger.value || !panel.value) return
-  const rect = trigger.value.getBoundingClientRect()
-  const viewport = window.visualViewport
-  const width = Math.min(Math.max(rect.width, 160), (viewport?.width ?? window.innerWidth) - 16)
-  const top = viewport?.offsetTop ?? 0
-  const left = viewport?.offsetLeft ?? 0
-  const bottom = top + (viewport?.height ?? window.innerHeight)
-  const below = bottom - rect.bottom - 14
-  const above = rect.top - top - 14
-  const flip = below < Math.min(panel.value.scrollHeight, 352) && above > below
-  Object.assign(panel.value.style, {
-    width: `${width}px`, maxHeight: `${Math.min(352, Math.max(0, flip ? above : below))}px`,
-    left: `${Math.max(left + 8, Math.min(rect.left, left + (viewport?.width ?? window.innerWidth) - width - 8))}px`,
-    top: `${flip ? rect.top - 6 : rect.bottom + 6}px`, transform: flip ? 'translateY(-100%)' : 'none'
-  })
-}
 function move(index: number) {
   if (!enabled.value.length) return
   activeIndex.value = (index + enabled.value.length) % enabled.value.length
@@ -49,14 +30,8 @@ function move(index: number) {
 }
 function show() {
   if (props.disabled || !panel.value) return
-  open.value = true
-  panel.value.showPopover?.()
-  position()
+  openPopup()
   move(Math.max(0, enabled.value.findIndex(item => item.value === value.value)))
-}
-function close() {
-  open.value = false
-  panel.value?.hidePopover?.()
 }
 function choose(item?: Option<T>) {
   if (!item || item.disabled || props.disabled) return
@@ -80,20 +55,6 @@ function onKey(event: KeyboardEvent) {
   move(activeIndex.value + (event.key === 'ArrowDown' ? 1 : -1))
 }
 watch(() => [props.disabled, props.options], close)
-watch(open, (shown, _, cleanup) => {
-  if (!shown) return
-  const outside = (event: Event) => {
-    const node = event.target as Node
-    if (!trigger.value?.contains(node) && !panel.value?.contains(node)) close()
-  }
-  const stops = [
-    useEventListener(document, ['pointerdown', 'focusin'], outside, true),
-    useEventListener(window, 'resize', position),
-    useEventListener(document, 'scroll', event => { if (event.target !== panel.value) position() }, true)
-  ]
-  if (window.visualViewport) stops.push(useEventListener(window.visualViewport, 'resize', position))
-  cleanup(() => stops.forEach(stop => stop()))
-}, { flush: 'sync' })
 </script>
 
 <template>

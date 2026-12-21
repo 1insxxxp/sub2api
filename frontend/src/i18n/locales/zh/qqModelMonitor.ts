@@ -24,7 +24,7 @@ export default {
   modelLimit: '每群最多可监控 {max} 个模型，请减少本次输入或移除已选模型。',
   botStatus: '机器人最近状态：{status} · 最近探测：{time}',
   duration: '耗时 {seconds} 秒',
-  modelStatus: { success: '✅ 正常', error: '❌ 异常', timeout: '⚠️ 超时' },
+  modelStatus: { success: '正常', error: '异常', timeout: '超时' },
   statusUnknown: '等待机器人上报',
   never: '暂无',
   empty: '暂无已登记的 QQ 群。',

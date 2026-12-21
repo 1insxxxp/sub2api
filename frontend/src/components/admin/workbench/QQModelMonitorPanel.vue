@@ -1,94 +1,99 @@
 <template>
-  <div class="space-y-4" data-test="qq-model-monitor-panel">
-    <header class="space-y-1">
-      <h2 id="qq-monitor-title" class="text-lg font-semibold text-slate-900 dark:text-slate-100">{{ t('qqModelMonitor.title') }}</h2>
-      <i18n-t keypath="qqModelMonitor.description" tag="p" scope="global" class="text-sm text-slate-600 dark:text-slate-400">
-        <template #command><code class="select-all font-mono">/设置模型监控</code></template>
+  <div class="qq-monitor" data-test="qq-model-monitor-panel">
+    <header>
+      <h2 id="qq-monitor-title">{{ t('qqModelMonitor.title') }}</h2>
+      <i18n-t keypath="qqModelMonitor.description" tag="p" scope="global" class="p-help">
+        <template #command><code class="command">/设置模型监控</code></template>
       </i18n-t>
     </header>
-
-    <div v-if="!configLoaded && !configError" class="text-sm text-slate-500" role="status">{{ t('qqModelMonitor.loading') }}</div>
-    <div v-if="configError" class="flex flex-wrap items-center gap-3 text-sm text-red-600 dark:text-red-400" role="alert">
-      <span>{{ t('qqModelMonitor.loadError') }}</span>
-      <button v-if="!conflict && !dirty" class="btn btn-secondary min-h-11" type="button" :disabled="reads.has('config')" @click="loadConfig()">{{ t('qqModelMonitor.reload') }}</button>
+    <div v-if="!configLoaded && !configError" role="status">
+      <span class="p-visually-hidden">{{ t('qqModelMonitor.loading') }}</span>
+      <PSkeleton :lines="3" shape="rect" height="var(--p-space-40)" />
     </div>
+    <PInlineAlert v-if="configError" tone="danger" urgent>
+      {{ t('qqModelMonitor.loadError') }}
+      <template v-if="!conflict && !dirty" #actions>
+        <PButton :loading="reads.has('config')" @click="loadConfig()">{{ t('qqModelMonitor.reload') }}</PButton>
+      </template>
+    </PInlineAlert>
 
-    <fieldset v-if="configLoaded" class="min-w-0 space-y-4" :disabled="saving || (conflict && reads.has('config'))" aria-labelledby="qq-monitor-title">
-      <section class="space-y-3" data-test="configured-groups">
-        <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-200">{{ t('qqModelMonitor.groupsHeading') }}</h3>
-        <article v-for="group in groups" :key="group.group_id" :data-test="`group-card-${group.group_id}`" class="monitor-group-card rounded-lg p-3.5 sm:p-4">
-          <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-            <div class="min-w-0 flex-1 basis-48">
-              <h4 class="break-words font-semibold text-slate-900 dark:text-slate-100">{{ groupTitle(group) }}</h4>
-              <details class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                <summary class="w-fit cursor-pointer rounded py-2 focus-visible:outline-primary-500">{{ t('qqModelMonitor.groupDetails') }}</summary>
-                <div class="grid gap-2 pb-2 pt-1">
-                  <p v-if="reportedName(group)" class="break-all">{{ t('qqModelMonitor.reportedName', { name: reportedName(group) }) }}</p>
-                  <p class="break-all">{{ isGroupNumber(group.group_id) ? t('qqModelMonitor.groupNumber') : t('qqModelMonitor.botGroupId') }} <code class="select-all">{{ group.group_id }}</code></p>
-                  <label class="grid max-w-sm gap-1 font-medium">
-                    {{ t('qqModelMonitor.groupRemark') }}
-                    <input v-model.trim="group.group_remark" :data-test="'group-remark-' + group.group_id" maxlength="40" type="text" class="input min-h-11 text-sm" :placeholder="t('qqModelMonitor.remarkPlaceholder')" />
-                  </label>
-                </div>
-              </details>
+    <fieldset v-if="configLoaded" :disabled="saving || (conflict && reads.has('config'))" aria-labelledby="qq-monitor-title">
+      <section class="groups" data-test="configured-groups" aria-labelledby="qq-groups">
+        <h3 id="qq-groups">{{ t('qqModelMonitor.groupsHeading') }}</h3>
+        <PEmptyState v-if="!groups.length" data-test="empty-groups" :title="t('qqModelMonitor.empty')" illustration="empty" />
+        <article v-for="group in groups" :key="group.group_id" :data-test="'group-card-' + group.group_id" :aria-label="groupTitle(group)">
+          <header class="group-heading">
+            <h4>{{ groupTitle(group) }}</h4>
+            <div class="p-actions">
+              <PSwitch v-model="group.enabled" :label="t('qqModelMonitor.enabledLabel')" :aria-label="t('qqModelMonitor.enabled', { group: groupTitle(group) })" />
+              <PIconButton icon="trash" :label="t('qqModelMonitor.removeGroup') + ': ' + groupTitle(group)"
+                :data-test="'remove-group-' + group.group_id" @click="removeGroup(group.group_id)" />
             </div>
-            <div class="flex items-center gap-3">
-              <button type="button" class="btn btn-secondary min-h-11" :data-test="`remove-group-${group.group_id}`" @click="removeGroup(group.group_id)">{{ t('qqModelMonitor.removeGroup') }}</button>
-              <label class="inline-flex min-h-11 items-center gap-2 text-sm">
-                <input v-model="group.enabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500" :aria-label="t('qqModelMonitor.enabled', { group: groupTitle(group) })" />
-                <span>{{ t('qqModelMonitor.enabledLabel') }}</span>
-              </label>
+          </header>
+          <details>
+            <summary>{{ t('qqModelMonitor.groupDetails') }}</summary>
+            <p v-if="reportedName(group)" class="p-help">{{ t('qqModelMonitor.reportedName', { name: reportedName(group) }) }}</p>
+            <p class="p-help">{{ isGroupNumber(group.group_id) ? t('qqModelMonitor.groupNumber') : t('qqModelMonitor.botGroupId') }} <code class="command">{{ group.group_id }}</code></p>
+            <PFormField v-slot="field" :label="t('qqModelMonitor.groupRemark')">
+              <PInput :id="field.controlId" :model-value="group.group_remark ?? ''" :data-test="'group-remark-' + group.group_id"
+                maxlength="40" type="text" :placeholder="t('qqModelMonitor.remarkPlaceholder')" @update:model-value="group.group_remark = $event.trim()" />
+            </PFormField>
+          </details>
+          <div class="editor">
+            <div class="model-heading">
+              <label :for="'models-' + group.group_id">{{ t('qqModelMonitor.modelsLabel') }}</label>
+              <span class="p-help">{{ modelsToSave(group).length }} / {{ maxModels }}</span>
             </div>
-          </div>
-
-          <div class="mt-4 flex items-baseline justify-between gap-3">
-            <label class="text-sm font-medium" :for="`models-${group.group_id}`">{{ t('qqModelMonitor.modelsLabel') }}</label>
-            <span class="text-xs tabular-nums text-slate-500 dark:text-slate-400">{{ group.models.length }} / {{ maxModels }}</span>
-          </div>
-          <div class="monitor-model-editor mt-1.5">
-            <ul v-if="group.models.length" :data-test="`selected-models-${group.group_id}`" class="monitor-model-tags">
-              <li v-for="model in group.models" :key="model" class="monitor-model-tag">
+            <ul v-if="group.models.length" :data-test="'selected-models-' + group.group_id" class="model-tags">
+              <li v-for="model in group.models" :key="model">
                 <code>{{ model }}</code>
-                <button type="button" :aria-label="t('qqModelMonitor.removeModel', { model })" @click="removeModel(group, model)"><Icon name="x" size="xs" /></button>
+                <PIconButton icon="x" size="compact" :label="t('qqModelMonitor.removeModel', { model })" @click="removeModel(group, model)" />
               </li>
             </ul>
-            <div class="flex items-center gap-2 px-2">
-              <textarea :id="`models-${group.group_id}`" v-model="group.modelText" rows="1" class="monitor-model-input" :aria-describedby="`model-hint-${group.group_id}`" :placeholder="t('qqModelMonitor.modelsPlaceholder')" spellcheck="false" @paste="pasteModels(group, $event)" @keydown.enter="onModelEnter(group, $event)" />
-              <button class="monitor-model-add" type="button" :disabled="!group.modelText.trim() || modelsToSave(group).length > maxModels" @click="commitModels(group)">
-                <Icon name="plus" size="xs" />{{ t('qqModelMonitor.addModels') }}
-              </button>
+            <div class="model-entry">
+              <PTextarea :id="'models-' + group.group_id" v-model="group.modelText" :rows="1"
+                :aria-invalid="modelsToSave(group).length > maxModels" :aria-describedby="'model-hint-' + group.group_id"
+                :placeholder="t('qqModelMonitor.modelsPlaceholder')" spellcheck="false"
+                @paste="pasteModels(group, $event)" @keydown.enter="onModelEnter(group, $event)" />
+              <PIconButton icon="plus" variant="secondary" :label="t('qqModelMonitor.addModels')"
+                :disabled="!group.modelText.trim() || modelsToSave(group).length > maxModels" @click="commitModels(group)" />
+            </div>
+            <div :id="'model-hint-' + group.group_id" class="p-help">
+              <p v-if="modelsToSave(group).length > maxModels" role="alert" class="p-danger">{{ t('qqModelMonitor.modelLimit', { max: maxModels }) }}</p>
+              <p v-else>{{ t('qqModelMonitor.modelsHint') }}</p>
             </div>
           </div>
-          <p :id="`model-hint-${group.group_id}`" class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{{ t('qqModelMonitor.modelsHint') }}</p>
-          <p v-if="modelsToSave(group).length > maxModels" role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ t('qqModelMonitor.modelLimit', { max: maxModels }) }}</p>
-          <div v-if="statusByGroup[group.group_id]" class="mt-3 space-y-2 text-xs" :data-test="`bot-status-${group.group_id}`">
-            <p class="text-slate-500">{{ t('qqModelMonitor.botStatus', { status: statusText(statusByGroup[group.group_id]), time: formatDate(statusByGroup[group.group_id].last_run_at) }) }}</p>
-            <ul v-if="statusByGroup[group.group_id].model_results?.length" class="space-y-1">
-              <li v-for="result in statusByGroup[group.group_id].model_results || []" :key="result.model" class="flex flex-wrap items-center gap-x-2 text-slate-600 dark:text-slate-400">
-                <span :class="result.status === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">{{ t(`qqModelMonitor.modelStatus.${result.status}`) }}</span>
+          <div v-if="statusByGroup[group.group_id]" class="bot-status" :data-test="'bot-status-' + group.group_id">
+            <p class="p-help">{{ t('qqModelMonitor.botStatus', { status: statusText(statusByGroup[group.group_id]), time: formatDate(statusByGroup[group.group_id].last_run_at) }) }}</p>
+            <ul v-if="statusByGroup[group.group_id].model_results?.length">
+              <li v-for="result in statusByGroup[group.group_id].model_results" :key="result.model">
+                <PStatusBadge :tone="result.status === 'success' ? 'success' : result.status === 'timeout' ? 'warning' : 'danger'"
+                  :label="t('qqModelMonitor.modelStatus.' + result.status)" />
                 <code>{{ result.model }}</code>
-                <span>{{ t('qqModelMonitor.duration', { seconds: (result.duration_ms / 1000).toFixed(1) }) }}</span>
+                <span class="p-help">{{ t('qqModelMonitor.duration', { seconds: (result.duration_ms / 1000).toFixed(1) }) }}</span>
               </li>
             </ul>
           </div>
         </article>
-        <div v-if="!groups.length" class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700" data-test="empty-groups">{{ t('qqModelMonitor.empty') }}</div>
       </section>
-
-      <div class="flex flex-wrap items-center gap-3">
-        <button type="button" class="btn btn-primary min-h-11" :disabled="saving || conflict || !dirty || hasInvalidGroups" @click="save">
-          {{ saving ? t('qqModelMonitor.saving') : t('qqModelMonitor.save') }}
-        </button>
-        <span v-if="saved && !dirty" class="text-sm text-emerald-600 dark:text-emerald-400" role="status">{{ t('qqModelMonitor.saved') }}</span>
-        <span v-if="hasMissingModels" class="text-sm text-red-600 dark:text-red-400">{{ t('qqModelMonitor.missingModels') }}</span>
-        <span v-if="saveError" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ t('qqModelMonitor.saveError') }}</span>
-        <template v-if="conflict">
-          <span class="text-sm text-red-600 dark:text-red-400" role="alert">{{ t('qqModelMonitor.conflict') }}</span>
-          <button type="button" class="btn btn-secondary min-h-11" data-test="reload-conflict" @click="loadConfig(true)">
-            {{ dirty ? t('qqModelMonitor.discardAndReload') : t('qqModelMonitor.reload') }}
-          </button>
-        </template>
-      </div>
+      <footer>
+        <PInlineAlert v-if="conflict" tone="warning" urgent>
+          {{ t('qqModelMonitor.conflict') }}
+          <template #actions>
+            <PButton data-test="reload-conflict" :loading="reads.has('config')" @click="loadConfig(true)">
+              {{ dirty ? t('qqModelMonitor.discardAndReload') : t('qqModelMonitor.reload') }}
+            </PButton>
+          </template>
+        </PInlineAlert>
+        <PInlineAlert v-if="hasMissingModels" tone="warning" urgent>{{ t('qqModelMonitor.missingModels') }}</PInlineAlert>
+        <PInlineAlert v-if="saveError" tone="danger" urgent>{{ t('qqModelMonitor.saveError') }}</PInlineAlert>
+        <div class="p-actions">
+          <PButton variant="primary" data-test="save-monitor-config" :loading="saving" :disabled="conflict || !dirty || hasInvalidGroups" @click="save">
+            {{ saving ? t('qqModelMonitor.saving') : t('qqModelMonitor.save') }}
+          </PButton>
+          <PStatusBadge v-if="saved && !dirty" role="status" tone="success" :label="t('qqModelMonitor.saved')" />
+        </div>
+      </footer>
     </fieldset>
   </div>
 </template>
@@ -96,7 +101,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PEmptyState, PFormField, PIconButton, PInlineAlert, PInput, PSkeleton, PStatusBadge, PSwitch, PTextarea } from '@/components/passion'
 import {
   getQQModelMonitorConfig,
   getQQModelMonitorStatus,
@@ -295,53 +300,36 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.monitor-group-card {
-  border: 1px solid var(--workspace-rule);
-  background: linear-gradient(135deg, var(--workspace-highlight), transparent 65%), var(--workspace-surface);
-  box-shadow: var(--workspace-shadow);
-}
-.monitor-model-editor {
+.qq-monitor { container: qq-monitor / inline-size; }
+.qq-monitor, fieldset, .groups, footer { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--p-space-16); }
+.groups > :is(h3, .p-empty) { grid-column: 1 / -1; }
+h3, h4 { font: var(--p-type-body); font-weight: 600; }
+.command { user-select: all; color: var(--p-color-text); }
+article {
   min-width: 0;
-  border: 1px solid var(--workspace-rule);
-  border-radius: .5rem;
-  background: linear-gradient(125deg, var(--workspace-highlight), transparent 66%), var(--workspace-control);
-  box-shadow: var(--workspace-shadow);
+  padding: var(--p-space-16);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
 }
-.monitor-model-editor:focus-within { outline: 2px solid var(--workspace-focus); outline-offset: 1px; }
-.monitor-model-tags { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 10rem; overflow-y: auto; padding: .5rem .5rem 0; }
-.monitor-model-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: .125rem;
-  max-width: 100%;
-  padding-inline-start: .45rem;
-  border: 1px solid var(--workspace-rule);
-  border-radius: .375rem;
-  background: var(--workspace-hover);
-  color: var(--workspace-ink);
-  font-size: .75rem;
+.group-heading, .model-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--p-space-8); }
+.group-heading h4 { min-width: 0; flex: 1 1 8rem; }
+summary { cursor: pointer; width: fit-content; align-content: center; min-height: var(--p-target); font: var(--p-type-label); color: var(--p-color-text-secondary); }
+details .p-field { margin-top: var(--p-space-8); }
+.editor, .bot-status { display: grid; gap: var(--p-space-8); margin-top: var(--p-space-12); font: var(--p-type-label); }
+.model-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--p-space-8); }
+.model-tags { display: flex; flex-wrap: wrap; gap: var(--p-space-6); max-height: 12rem; overflow: auto; }
+.model-tags li { display: inline-flex; align-items: center; max-width: 100%; padding-inline-start: var(--p-space-8); background: var(--p-color-surface-muted); border-radius: var(--p-radius-control); }
+.model-tags code, .bot-status code { font-size: inherit; min-width: 0; overflow-wrap: anywhere; }
+.bot-status { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
+.bot-status li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: var(--p-space-8); padding-block: var(--p-space-4); }
+@container qq-monitor (min-width: 960px) {
+  .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
-.monitor-model-tag code { min-width: 0; overflow-wrap: anywhere; }
-.monitor-model-tag button { display: grid; place-items: center; flex: none; width: 1.625rem; min-height: 1.625rem; color: var(--workspace-muted); border-radius: .25rem; }
-.monitor-model-tag button:hover { background: var(--workspace-divider); color: var(--workspace-ink); }
-.monitor-model-input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--workspace-ink);
-  font-size: .875rem;
-  line-height: 1.35rem;
-  outline: none;
-  box-shadow: none;
-}
-.monitor-model-input { resize: none; padding: .6rem .25rem; }
-.monitor-model-add { display: inline-flex; align-items: center; justify-content: center; gap: .25rem; min-height: 2rem; border-radius: .375rem; padding-inline: .625rem; white-space: nowrap; font-size: .75rem; font-weight: 500; }
-.monitor-model-add { color: rgb(var(--brand-rgb)); }
-.monitor-model-add:enabled:hover { background: var(--workspace-hover); }
-.monitor-model-add:disabled { opacity: .5; }
-@media (pointer: coarse) {
-  .monitor-model-tag button { min-width: 2rem; min-height: 2rem; }
-  .monitor-model-add { min-height: 2.75rem; }
+@container qq-monitor (max-width: 360px) {
+  article { padding: var(--p-space-12); }
+  .bot-status li { grid-template-columns: auto 1fr; }
+  .bot-status code { grid-row: 1; grid-column: 1 / -1; }
+  .bot-status .p-help { text-align: end; }
 }
 </style>

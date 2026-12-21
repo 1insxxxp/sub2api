@@ -24,7 +24,7 @@ export default {
   modelLimit: 'Each group supports up to {max} models. Shorten this batch or remove selected models.',
   botStatus: 'Latest bot status: {status} · Last probe: {time}',
   duration: '{seconds}s',
-  modelStatus: { success: '✅ Healthy', error: '❌ Error', timeout: '⚠️ Timeout' },
+  modelStatus: { success: 'Healthy', error: 'Error', timeout: 'Timeout' },
   statusUnknown: 'Waiting for bot report',
   never: 'None yet',
   empty: 'No QQ groups have enrolled yet.',

@@ -56,40 +56,56 @@ describe('AdminAffiliateLeaderboardPanel', () => {
   })
 
   it('renders a read-only top-20 leaderboard for desktop and mobile', async () => {
-    const wrapper = mount(AdminAffiliateLeaderboardPanel, {
-      global: { stubs: { Icon: true } }
-    })
+    const wrapper = mount(AdminAffiliateLeaderboardPanel)
+    expect(wrapper.get('[role=status] .p-skeleton').exists()).toBe(true)
     await flushPromises()
 
     expect(getWorkbenchLeaderboard).toHaveBeenCalledTimes(1)
-    expect(wrapper.get('[data-test="affiliate-leaderboard-desktop"]').text()).toContain('leader@example.com')
-    expect(wrapper.get('[data-test="affiliate-leaderboard-mobile"]').text()).toContain('runner-up@example.com')
-    expect(wrapper.get('[data-test="affiliate-leaderboard-rank-1"]').text()).toBe('1')
-    expect(wrapper.text()).toContain('31')
-    expect(wrapper.text()).toContain('18')
-    expect(wrapper.text()).toContain('$12.34')
-    expect(wrapper.findAll('[data-test="affiliate-leaderboard-avatar-image-42"]')).toHaveLength(2)
-    expect(wrapper.findAll('[data-test="affiliate-leaderboard-avatar-fallback-7"]')).toHaveLength(2)
-    expect(wrapper.get('[data-test="affiliate-leaderboard-avatar-fallback-7"]').text()).toBe('R')
-    expect(wrapper.get('[data-test="affiliate-leaderboard-mobile-identity-42"]').classes()).toContain('break-words')
-    expect(wrapper.get('[data-test="affiliate-leaderboard-mobile-metrics-42"]').classes()).toContain('grid-cols-2')
-    expect(wrapper.get('[data-test="affiliate-leaderboard-mobile-rebate-42"]').classes()).toContain('col-span-2')
+    expect(wrapper.get('table caption').text()).toBe('adminWorkbench.affiliateLeaderboard.title')
+    const rows = wrapper.findAll('tbody tr')
+    const cards = wrapper.findAll('article.p-record')
+    for (const records of [rows, cards]) {
+      expect(records).toHaveLength(2)
+      expect(records[0].text()).toContain('leader@example.com')
+      expect(records[0].text()).toContain('#42')
+      expect(records[0].text()).toContain('31')
+      expect(records[0].text()).toContain('18')
+      expect(records[0].text()).toContain('$12.34')
+      expect(records[0].get('time').attributes('datetime')).toBe('2026-08-29T09:30:00Z')
+      expect(records[1].text()).toContain('runner-up@example.com')
+      expect(records[1].text()).toContain('adminWorkbench.affiliateLeaderboard.noUsername')
+      expect(records[1].get('.p-avatar').text()).toBe('R')
+      expect(records[1].text().endsWith('-')).toBe(true)
+    }
+    expect(rows[0].get('td').text()).toBe('1')
+    expect(cards[0].findAll('.p-record-summary dt')).toHaveLength(3)
+    expect(wrapper.findAll('.p-avatar img')).toHaveLength(2)
     expect(wrapper.findAll('button')).toHaveLength(0)
     expect(wrapper.findAll('a')).toHaveLength(0)
 
-    await wrapper.get('[data-test="affiliate-leaderboard-avatar-image-42"]').trigger('error')
+    await rows[0].get('img').trigger('error')
 
-    expect(wrapper.findAll('[data-test="affiliate-leaderboard-avatar-image-42"]')).toHaveLength(0)
-    expect(wrapper.findAll('[data-test="affiliate-leaderboard-avatar-fallback-42"]')).toHaveLength(2)
-    expect(wrapper.get('[data-test="affiliate-leaderboard-avatar-fallback-42"]').text()).toBe('L')
+    expect(wrapper.findAll('.p-avatar img')).toHaveLength(0)
+    expect(rows[0].get('.p-avatar').text()).toBe('L')
+    expect(cards[0].get('.p-avatar').text()).toBe('L')
+  })
+
+  it('retries a failed lookup without leaving the panel', async () => {
+    getWorkbenchLeaderboard.mockRejectedValueOnce(new Error('Unavailable'))
+    const wrapper = mount(AdminAffiliateLeaderboardPanel)
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain('Unavailable')
+    await wrapper.get('[role=alert] button').trigger('click')
+    await flushPromises()
+    expect(getWorkbenchLeaderboard).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
   })
 
   it('shows a passive empty state when no invite data exists', async () => {
     getWorkbenchLeaderboard.mockResolvedValue({ items: [] })
 
-    const wrapper = mount(AdminAffiliateLeaderboardPanel, {
-      global: { stubs: { Icon: true } }
-    })
+    const wrapper = mount(AdminAffiliateLeaderboardPanel)
     await flushPromises()
 
     expect(wrapper.get('[data-test="affiliate-leaderboard-empty"]').text()).toContain(

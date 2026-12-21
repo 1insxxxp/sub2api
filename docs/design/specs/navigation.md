@@ -10,14 +10,14 @@
 ### 接口
 
 ```ts
-type Tab = { value: Value; label: string; disabled?: boolean; count?: number }
+type Tab = { value: Value; label: string; disabled?: boolean; count?: number; countLabel?: string }
 type Props = { modelValue: Value; items: Tab[]; label: string; activation?: 'manual' | 'automatic'; lazy?: boolean; keepAlive?: boolean } // manual,true,true
 type Events = { 'update:modelValue': [value: Value] }
-type Slots = { panel: Slot<{ value: Value; active: boolean }> }
+type Slots = { panel: Slot<{ value: Value; active: boolean }>; invalid?: Slot }
 type Methods = { focusTab: (value: Value) => void }
 ```
 
-automatic 仅允许面板立即可用，不引入明显加载延迟。计数缺失时不显示假 0，接口输入的未知计数先由领域适配为 undefined。
+automatic 仅允许面板立即可用，不引入明显加载延迟。计数缺失时不显示假 0，接口输入的未知计数先由领域适配为 undefined。业务可用 countLabel 提供含数量的本地化说明，读屏时替代裸数字，避免重复朗读。
 
 ### 视觉与状态
 
@@ -53,7 +53,7 @@ tablist/tab/tabpanel 成对关联，roving tabindex，左右/Home/End 移动，m
 
 ### 兼容
 
-规划组件。原紧凑管理页签保留名称和权限，隐藏页签不留下可激活的私有面板。
+0.4.0 预览已导出。原紧凑管理页签保留名称和权限，移除条目会卸载对应面板。未知或禁用值不自动选择其他项，根节点与 tablist 标注 invalid，由调用方在 invalid 插槽给出本地化说明。keepAlive=false 时仅挂载当前面板，优先于 lazy=false。隐藏页签不留下可激活的私有面板。
 
 ### 验收
 

@@ -2,7 +2,7 @@
 
 ## 版本与适用范围
 
-本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 33 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 25 个组件仍需实现。
+本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 35 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 23 个组件仍需实现。
 
 ## 接入方式
 
@@ -39,6 +39,8 @@ const name = ref('')
 | `PCheckbox`、`PSwitch` | 布尔 v-model，必传 label。前者支持 indeterminate、hideLabel，后者支持 loading、disabled。切换只发出值，不写远端。 |
 | `PSelect`、`PSegmentedControl` | `label`、`options`、v-model，选项为 `{ value, label, disabled? }`。前者可空、可设置 placeholder，支持键盘与禁用项。后者为短枚举，使用同组单选语义。暂未提供多选、搜索或清空按钮。 |
 | `PThemePicker` | 受控主题色盘，必传 label 和 options，mode 默认 light。四个有名称的原生 radio 带勾选，可禁用并通过 focus 定位。只发选择，不写用户接口。根容器通过 data-palette 取色，详见[主题规则](themes.md)。 |
+| `PCombobox` | 必传 v-model、v-model:query、label、options、emptyLabel、loadingLabel。本地按名称筛选；filterMode=remote 时向父层发送 search，父层负责去抖和请求顺序。queryError 配合 retryLabel 发出 retry。选项确认才改变值，Esc 恢复已选名称。只读、禁用和字段属性落在输入上，提供 focus、select 方法。 |
+| `PTabs` | 受控字符串或数字 v-model，必传 items 和 label，panel 插槽接收 value、active。默认 manual、lazy、keepAlive。支持方向键、Home、End、Enter、Space、禁用跳过和 focusTab。可指定 count 和含数量的本地化 countLabel。移除条目会销毁对应面板，非法选中值不自动替换并呈现 invalid 插槽。只管理局部内容，路由跳转仍用链接。 |
 | `PDialog` | 受控 `v-model:open`，必传 `title` 与 `closeLabel`。`initialFocus` 为返回元素的函数。默认 Esc 或关闭按钮请求关闭，`closeOnBackdrop` 显式开启。`side` 供模态侧栏用。关闭原因由 close 事件给出。 |
 | `PBadge`、`PStatusBadge` | 前者包裹标签内容，后者必传 label，可传 icon。tone 使用 neutral、brand、success、warning、danger、info。 |
 | `PStat`、`PChartFrame` | 数值由页面格式化。0 与未知分开，传入 loading 表示忙碌。图表框只提供标题、单位、时间范围、错误状态和插槽。图表实例与替代读数表由调用方提供。 |
@@ -64,6 +66,7 @@ const name = ref('')
 | 渠道列表 → 筛选 → 限流 → 清空条件 | 条件数、键盘选项、无结果、恢复完整列表 |
 | 渠道详情 → Esc / 完成 | 长模型名、上游余额、回焦与背景滚动 |
 | 表单与反馈 → 清空名称 → 保存 → 修正 | 字段错误关联、校验、输入保留、按钮状态 |
+| 表单与反馈 → 模型目录与页签 | 中文输入法、空结果、明确选择、取消恢复；键盘移焦、激活和面板草稿保留 |
 | 颜色与排版 → 切主题 → 组件目录 | 色板和样式同源，搜索能区分已实现与规划 |
 | [插画与动效](../../frontend/passion-preview/FeedbackGallery.vue) → 连接中断 → 重新连接 | 逐场景重播、静态缩略图、加载状态、单次重试、通知去重和回焦 |
 

@@ -93,6 +93,14 @@
 .p-danger { color: var(--p-color-danger); }
 .p-input, .p-textarea, .p-select-trigger { width: 100%; font: var(--p-input-font); }
 .p-input input { min-width: 0; min-height: calc(max(var(--p-target), var(--p-height)) - 2px); align-self: stretch; flex: 1; background: transparent; padding: 0; border: 0; }
+.p-tabs { min-width: 0; }
+.p-tab-list { display: flex; gap: var(--p-space-20); max-width: 100%; overflow-x: auto; border-block-end: 1px solid var(--p-color-border-subtle); scrollbar-width: thin; }
+.p-tab { display: inline-flex; align-items: center; flex: none; gap: var(--p-space-6); min-height: max(var(--p-target), var(--p-space-40)); padding: var(--p-space-8) var(--p-space-2); border-block-end: 2px solid transparent; color: var(--p-color-text-secondary); background: transparent; font: var(--p-type-label); font-weight: 500; white-space: nowrap; }
+.p-tab:enabled:not([aria-selected="true"]):hover { color: var(--p-color-text); }
+.p-tab[aria-selected="true"] { color: var(--p-color-brand); border-block-end-color: currentColor; }
+.passion-ui .p-tab:focus-visible { outline-offset: -3px; }
+.p-tab-count { color: var(--p-color-text-secondary); font-variant-numeric: tabular-nums; }
+.p-tab-panel { min-width: 0; padding-block-start: var(--p-space-20); }
 .p-query { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--p-space-6); }
 .p-query .p-input[data-size="compact"] { --p-height: var(--p-size-control-compact); }
 .p-query .p-input[data-size="comfortable"] { --p-height: var(--p-size-control-comfortable); }
@@ -146,6 +154,10 @@
 .p-options [role=option]:is(:hover, [data-active="true"]) { background: var(--p-color-hover); }
 .p-options [aria-selected="true"] { color: var(--p-color-brand); }
 .p-options [aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.p-combobox { min-width: 0; }
+.p-combobox .p-input { cursor: text; }
+.p-combobox .p-input > svg { flex: none; color: var(--p-color-text-secondary); pointer-events: none; }
+.p-option-message { display: flex; align-items: center; gap: var(--p-space-8); padding-inline: var(--p-space-8); min-height: var(--p-target); font: var(--p-type-label); }
 
 /* Data and feedback */
 .passion-ui [data-tone] { --ink: var(--p-color-text-secondary); --tint: var(--p-color-surface-muted); color: var(--ink); }

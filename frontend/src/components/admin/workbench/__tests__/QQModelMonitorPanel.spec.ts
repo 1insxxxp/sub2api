@@ -20,7 +20,7 @@ const group = { group_id: 'a1', group_name: '群一', origin: 'qq:GroupMessage:a
 const enrolled = { group_id: 'b2', group_name: '群二', origin: 'bot:GroupMessage:b2', enabled: false, models: [] }
 const config = { version: 'v1', groups: [group] }
 const pollInterval = 15_000
-const saveButton = 'button.btn-primary'
+const saveButton = '[data-test="save-monitor-config"]'
 
 function mountPanel(locale = 'en') {
   const i18n = createI18n({ legacy: false, locale, messages: { en: { qqModelMonitor: en }, zh: { qqModelMonitor: zh } } })
@@ -97,9 +97,10 @@ describe('QQModelMonitorPanel', () => {
     getConfig.mockResolvedValue({ version: 'enrolled', groups: [group, enrolled] })
     await vi.advanceTimersByTimeAsync(pollInterval)
     const card = panel.get('[data-test="group-card-b2"]')
-    const enabled = card.get<HTMLInputElement>('input[type="checkbox"]')
-    expect(enabled.element.checked).toBe(false)
-    await enabled.setValue(true)
+    const enabled = card.get('[role="switch"]')
+    expect(enabled.attributes('aria-checked')).toBe('false')
+    await enabled.trigger('click')
+    expect(enabled.attributes('aria-checked')).toBe('true')
     expect(panel.get(saveButton).attributes('disabled')).toBeDefined()
     await card.get('textarea').setValue('new/model')
     await panel.get(saveButton).trigger('click')
@@ -107,6 +108,18 @@ describe('QQModelMonitorPanel', () => {
     expect(saveConfig.mock.calls[0][0]).toEqual({ version: 'enrolled', groups: [group, { ...enrolled, enabled: true, models: ['new/model'] }] })
     expect(card.get('[data-test="selected-models-b2"]').text()).toContain('new/model')
     expect(panel.text()).toContain(en.saved)
+  })
+
+  it('keeps status text and meaning independent of the palette and group switch', async () => {
+    getStatus.mockResolvedValueOnce({ groups: [{ group_id: 'a1', last_status: 'partial', last_run_at: '2026-12-04T01:00:00Z',
+      model_results: ['success', 'error', 'timeout'].map(status => ({ model: 'test/' + status, status, duration_ms: 1000 })) }] })
+    const panel = mountPanel('zh')
+    await flushPromises()
+    const results = panel.findAll('[data-test="bot-status-a1"] .p-status')
+    expect(results.map(item => item.text())).toEqual(['正常', '异常', '超时'])
+    expect(results.map(item => item.attributes('data-tone'))).toEqual(['success', 'danger', 'warning'])
+    expect(panel.get('[role=switch]').attributes('aria-checked')).toBe('true')
+    expect(saveConfig).not.toHaveBeenCalled()
   })
 
   it('keeps existing models, normalizes manual entries, and uses the returned version for the next save', async () => {
@@ -234,6 +247,8 @@ describe('QQModelMonitorPanel', () => {
     await flushPromises()
     await panel.get('textarea').trigger('paste', { clipboardData: { getData: () => 'new/model,another/model' } })
     expect(panel.get('textarea').element.value).toBe('new/model,another/model')
+    expect(panel.get('textarea').attributes('aria-invalid')).toBe('true')
+    expect(panel.get('[role=alert]').text()).toContain('100')
     expect(panel.get('[data-test="selected-models-a1"]').findAll('code')).toHaveLength(99)
     expect(panel.get(saveButton).attributes('disabled')).toBeDefined()
     await panel.get('textarea').setValue('new/model')

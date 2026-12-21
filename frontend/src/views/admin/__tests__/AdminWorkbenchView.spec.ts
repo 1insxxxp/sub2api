@@ -127,6 +127,7 @@ const mountedWorkbenchWrappers: Array<ReturnType<typeof mount>> = []
 
 const mountWorkbench = () => {
   const wrapper = mount(AdminWorkbenchView, {
+    attachTo: document.body,
     global: {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
@@ -149,13 +150,13 @@ const mountWorkbench = () => {
 
 const openCommissionTab = async (wrapper: ReturnType<typeof mountWorkbench>) => {
   await flushPromises()
-  await wrapper.get('[data-test="workbench-tab-commission"]').trigger('click')
+  await wrapper.get('[role="tab"][data-value="commission"]').trigger('click')
   await flushPromises()
 }
 
 const openBalanceTab = async (wrapper: ReturnType<typeof mountWorkbench>) => {
   await flushPromises()
-  await wrapper.get('[data-test="workbench-tab-balance-transfer"]').trigger('click')
+  await wrapper.get('[role="tab"][data-value="balance-transfer"]').trigger('click')
   await flushPromises()
 }
 
@@ -338,19 +339,19 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     const wrapper = mountWorkbench()
     await flushPromises()
 
-    const commissionTab = wrapper.get('[data-test="workbench-tab-commission"]')
-    const balanceTab = wrapper.get('[data-test="workbench-tab-balance-transfer"]')
-    const leaderboardTab = wrapper.get('[data-test="workbench-tab-affiliate-leaderboard"]')
+    const commissionTab = wrapper.get('[role="tab"][data-value="commission"]')
+    const balanceTab = wrapper.get('[role="tab"][data-value="balance-transfer"]')
+    const leaderboardTab = wrapper.get('[role="tab"][data-value="affiliate-leaderboard"]')
     const tabOrder = wrapper
-      .get('[data-test="admin-workbench-tabs"]')
+      .get('[role="tablist"]')
       .findAll('[role="tab"]')
-      .map((tab) => tab.attributes('data-test'))
+      .map((tab) => tab.attributes('data-value'))
 
-    expect(wrapper.get('[data-test="admin-workbench-tabs"]').attributes('role')).toBe('tablist')
+    expect(wrapper.get('[role="tablist"]').attributes('role')).toBe('tablist')
     expect(tabOrder).toEqual([
-      'workbench-tab-commission',
-      'workbench-tab-balance-transfer',
-      'workbench-tab-affiliate-leaderboard'
+      'commission',
+      'balance-transfer',
+      'affiliate-leaderboard'
     ])
     expect(commissionTab.attributes('aria-selected')).toBe('true')
     expect(balanceTab.attributes('aria-selected')).toBe('false')
@@ -391,27 +392,36 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     expect(getWorkbenchCommissionMonthlyReport).toHaveBeenCalledTimes(initialCommissionCalendarCalls + 1)
   })
 
-  it('supports standard keyboard navigation between workbench tabs', async () => {
+  it('moves focus without loading workbench panels until a tab is activated', async () => {
     const wrapper = mountWorkbench()
     await flushPromises()
 
-    const commissionTab = wrapper.get('[data-test="workbench-tab-commission"]')
-    const balanceTab = wrapper.get('[data-test="workbench-tab-balance-transfer"]')
-    const leaderboardTab = wrapper.get('[data-test="workbench-tab-affiliate-leaderboard"]')
+    const commissionTab = wrapper.get('[role="tab"][data-value="commission"]')
+    const balanceTab = wrapper.get('[role="tab"][data-value="balance-transfer"]')
+    const leaderboardTab = wrapper.get('[role="tab"][data-value="affiliate-leaderboard"]')
 
     expect(commissionTab.attributes('tabindex')).toBe('0')
     expect(balanceTab.attributes('tabindex')).toBe('-1')
 
+    ;(commissionTab.element as HTMLButtonElement).focus()
     await commissionTab.trigger('keydown', { key: 'ArrowRight' })
+    await flushPromises()
+    expect(commissionTab.attributes('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(balanceTab.element)
+    await balanceTab.trigger('keydown', { key: 'Enter' })
     await flushPromises()
     expect(balanceTab.attributes('aria-selected')).toBe('true')
     expect(balanceTab.attributes('tabindex')).toBe('0')
 
     await balanceTab.trigger('keydown', { key: 'End' })
+    expect(document.activeElement).toBe(leaderboardTab.element)
+    await leaderboardTab.trigger('keydown', { key: ' ' })
     await flushPromises()
     expect(leaderboardTab.attributes('aria-selected')).toBe('true')
 
     await leaderboardTab.trigger('keydown', { key: 'Home' })
+    expect(document.activeElement).toBe(commissionTab.element)
+    await commissionTab.trigger('keydown', { key: 'Enter' })
     await flushPromises()
     expect(commissionTab.attributes('aria-selected')).toBe('true')
   })
