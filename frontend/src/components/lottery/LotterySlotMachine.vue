@@ -5,15 +5,13 @@
     :aria-label="label || 'Lottery slot machine'"
     :aria-busy="isBusy"
     :data-slot-state="slotState"
+    :data-reduced-motion="useReducedMotion"
   >
     <div class="lottery-slot-heading">
       <span class="lottery-slot-kicker">{{ kicker || 'LUCKY DRAW' }}</span>
-      <span class="lottery-slot-hint">{{ hint || 'Match the winning reward' }}</span>
     </div>
 
     <div class="lottery-slot-frame">
-      <div class="lottery-slot-glow" aria-hidden="true" />
-      <div class="lottery-slot-center-band" aria-hidden="true" />
       <div class="lottery-slot-reels">
         <div
           v-for="(prize, index) in visiblePrizes"
@@ -25,7 +23,7 @@
         >
           <div class="lottery-slot-symbol" :class="prize.type === 'balance' ? 'is-balance' : 'is-product'">
             <span class="lottery-slot-icon" aria-hidden="true">
-              <Icon :name="prize.type === 'balance' ? 'creditCard' : 'gift'" size="lg" />
+              <PIcon :name="prize.type === 'balance' ? 'creditCard' : 'gift'" size="large" />
             </span>
             <span class="lottery-slot-prize-name" :title="prize.name">{{ prize.name }}</span>
             <span class="lottery-slot-prize-type">{{ prize.type === 'balance' ? balanceLabel : productLabel }}</span>
@@ -42,15 +40,15 @@
     >
       {{ winnerAnnouncement || 'Winning reward' }}: {{ winnerPrize.name }}
     </p>
-    <p v-else-if="slotState === 'spinning' || slotState === 'settling'" class="lottery-slot-announcement" aria-live="off">
-      {{ spinningLabel || 'Drawing…' }}
+    <p v-else class="lottery-slot-announcement" aria-live="off">
+      {{ isBusy ? (spinningLabel || 'Drawing…') : hint }}
     </p>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PIcon } from '@/components/passion'
 import type { LotteryPrize } from '@/api/lottery'
 
 type SlotState = 'idle' | 'spinning' | 'settling' | 'settled'
@@ -168,46 +166,29 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.lottery-slot-machine {
-  --slot-blue: #2563eb;
-  --slot-cyan: #22d3ee;
-  --slot-ink: #0f2f71;
-  position: relative;
-  overflow: hidden;
-  border-radius: 1.5rem;
-  border: 1px solid rgba(147, 197, 253, .7);
-  background: linear-gradient(145deg, #eff8ff 0%, #ffffff 47%, #ecfeff 100%);
-  padding: 1.25rem;
-  box-shadow: 0 22px 50px rgba(37, 99, 235, .12), inset 0 1px 0 rgba(255, 255, 255, .9);
+.lottery-slot-machine { min-width: 0; padding: 20px; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
+.lottery-slot-heading { display: flex; align-items: center; justify-content: center; min-height: 24px; margin-bottom: 16px; }
+.lottery-slot-kicker { font: var(--p-type-label); font-weight: 600; color: var(--p-color-text-secondary); }
+.lottery-slot-reels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lottery-slot-reel { display: grid; min-width: 0; height: 168px; place-items: center; overflow: hidden; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); }
+.lottery-slot-symbol { display: grid; width: 100%; min-width: 0; place-items: center; gap: 12px; padding: 16px 8px; text-align: center; color: var(--p-color-text); }
+.lottery-slot-icon { display: grid; width: 44px; height: 44px; place-items: center; color: var(--p-color-brand); }
+.lottery-slot-prize-name { display: -webkit-box; width: 100%; height: 40px; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; font: var(--p-type-label); font-weight: 600; }
+.lottery-slot-prize-type { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.is-spinning .lottery-slot-symbol { animation: lottery-slot-spin 280ms ease-in-out infinite; animation-delay: var(--reel-delay); }
+.is-settling .lottery-slot-symbol { animation: lottery-slot-settle 680ms var(--p-motion-easing) both; animation-delay: var(--reel-delay); }
+.is-settled { border-color: var(--p-color-brand); background: var(--p-color-brand-soft); }
+.lottery-slot-announcement { display: grid; place-items: center; margin-top: 16px; min-height: 40px; font: var(--p-type-caption); color: var(--p-color-text-secondary); text-align: center; }
+[data-slot-state=settled] .lottery-slot-announcement { color: var(--p-color-brand); }
+@keyframes lottery-slot-spin { 0%, 100% { transform: translateY(-8px); opacity: .6; } 50% { transform: translateY(8px); opacity: 1; } }
+@keyframes lottery-slot-settle { 0% { transform: translateY(-12px); opacity: .5; } 70% { transform: translateY(3px); } 100% { transform: translateY(0); opacity: 1; } }
+@media (max-width: 540px) {
+  .lottery-slot-machine { padding: 16px 12px; }
+  .lottery-slot-reels { gap: 6px; }
+  .lottery-slot-reel { height: 156px; }
+  .lottery-slot-symbol { padding-inline: 4px; gap: 8px; }
+  .lottery-slot-prize-name { font: var(--p-type-caption); height: 36px; }
 }
-.dark .lottery-slot-machine { border-color: rgba(30, 64, 175, .8); background: linear-gradient(145deg, #0f2348 0%, #111827 48%, #083344 100%); box-shadow: 0 22px 50px rgba(2, 6, 23, .35), inset 0 1px 0 rgba(147, 197, 253, .12); }
-.lottery-slot-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: .15rem .35rem .9rem; }
-.lottery-slot-kicker { color: var(--slot-blue); font-size: .72rem; font-weight: 800; letter-spacing: .18em; }
-.lottery-slot-hint { color: #64748b; font-size: .75rem; }
-.dark .lottery-slot-hint { color: #94a3b8; }
-.lottery-slot-frame { position: relative; overflow: hidden; border: .7rem solid #bfdbfe; border-radius: 1.25rem; background: linear-gradient(180deg, #dbeafe, #eff6ff 48%, #bfdbfe); padding: .55rem; box-shadow: inset 0 0 0 .18rem #2563eb, inset 0 0 1.2rem rgba(37, 99, 235, .35), 0 12px 25px rgba(37, 99, 235, .14); }
-.dark .lottery-slot-frame { border-color: #1e40af; background: linear-gradient(180deg, #172554, #0f172a 48%, #164e63); box-shadow: inset 0 0 0 .18rem #38bdf8, inset 0 0 1.2rem rgba(56, 189, 248, .25), 0 12px 25px rgba(2, 6, 23, .32); }
-.lottery-slot-glow { position: absolute; inset: 1.1rem 8%; background: radial-gradient(circle, rgba(255, 255, 255, .85), transparent 68%); pointer-events: none; }
-.lottery-slot-center-band { position: absolute; z-index: 2; inset: 20% 0; border-top: 2px solid rgba(56, 189, 248, .75); border-bottom: 2px solid rgba(56, 189, 248, .75); background: rgba(255, 255, 255, .22); pointer-events: none; }
-.lottery-slot-reels { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
-.lottery-slot-reel { display: grid; min-width: 0; min-height: 10rem; place-items: center; overflow: hidden; border-radius: .95rem; background: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(248, 250, 252, .84)); box-shadow: inset 0 0 0 1px rgba(147, 197, 253, .8), 0 3px 8px rgba(15, 23, 42, .08); }
-.dark .lottery-slot-reel { background: linear-gradient(180deg, rgba(30, 41, 59, .96), rgba(15, 23, 42, .94)); box-shadow: inset 0 0 0 1px rgba(96, 165, 250, .35), 0 3px 8px rgba(2, 6, 23, .3); }
-.lottery-slot-symbol { display: grid; width: 100%; min-width: 0; place-items: center; gap: .35rem; padding: 1.1rem .45rem; text-align: center; color: var(--slot-ink); transition: filter 180ms ease, transform 180ms ease; }
-.dark .lottery-slot-symbol { color: #dbeafe; }
-.lottery-slot-icon { display: grid; height: 3.1rem; width: 3.1rem; place-items: center; border-radius: 1rem; background: #e0f2fe; color: #0284c7; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85); }
-.is-product .lottery-slot-icon { background: #ede9fe; color: #7c3aed; }
-.dark .lottery-slot-icon { background: rgba(14, 116, 144, .35); color: #67e8f9; }
-.dark .is-product .lottery-slot-icon { background: rgba(109, 40, 217, .3); color: #c4b5fd; }
-.lottery-slot-prize-name { display: block; width: 100%; overflow: hidden; color: inherit; font-size: .74rem; font-weight: 800; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-.lottery-slot-prize-type { color: #64748b; font-size: .65rem; }
-.dark .lottery-slot-prize-type { color: #94a3b8; }
-.is-spinning .lottery-slot-symbol { animation: lottery-slot-spin 180ms linear infinite; animation-delay: var(--reel-delay); filter: blur(.7px); }
-.is-settling .lottery-slot-symbol { animation: lottery-slot-settle 920ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--reel-delay); }
-.is-settled .lottery-slot-symbol { transform: scale(1.035); }
-.lottery-slot-announcement { margin: .95rem .25rem 0; min-height: 1.2rem; color: #1d4ed8; font-size: .82rem; font-weight: 700; text-align: center; }
-.dark .lottery-slot-announcement { color: #93c5fd; }
-@keyframes lottery-slot-spin { 0% { transform: translateY(-9%); } 50% { transform: translateY(9%); } 100% { transform: translateY(-9%); } }
-@keyframes lottery-slot-settle { 0% { transform: translateY(-12%) scale(.97); filter: blur(1.8px); } 48% { transform: translateY(5%) scale(1.015); filter: blur(.2px); } 100% { transform: translateY(0) scale(1); filter: blur(0); } }
-@media (max-width: 640px) { .lottery-slot-machine { padding: .85rem; } .lottery-slot-frame { border-width: .45rem; padding: .35rem; } .lottery-slot-reel { min-height: 8.5rem; } .lottery-slot-icon { height: 2.5rem; width: 2.5rem; } .lottery-slot-symbol { padding: .8rem .25rem; } .lottery-slot-prize-name { font-size: .65rem; } .lottery-slot-prize-type { font-size: .58rem; } }
-@media (prefers-reduced-motion: reduce) { .lottery-slot-symbol { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+[data-reduced-motion=true] .lottery-slot-symbol { animation: none; }
+@media (prefers-reduced-motion: reduce) { .lottery-slot-symbol { animation: none; } }
 </style>
