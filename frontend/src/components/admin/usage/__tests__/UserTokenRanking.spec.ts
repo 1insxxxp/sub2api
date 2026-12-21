@@ -41,7 +41,7 @@ const mountRanking = (props: Record<string, unknown> = {}) =>
       filters: {},
       ...props,
     },
-    global: { stubs: { Select: true, LoadingSpinner: true, Pagination: PaginationStub } },
+    global: { stubs: { Select: true, LoadingSpinner: true, PPagination: PaginationStub } },
   })
 
 describe('UserTokenRanking', () => {
@@ -50,7 +50,7 @@ describe('UserTokenRanking', () => {
     getUserBreakdown.mockResolvedValue({ users: [item(1, 100), item(2, 50)] })
   })
 
-  it('loads on mount with shared filters and emits select-user with id + email on row click', async () => {
+  it('loads on mount with shared filters and emits select-user with id + email on user button click', async () => {
     const wrapper = mountRanking({ filters: { group_id: 3 }, model: 'claude-fable-5' })
     await flushPromises()
 
@@ -68,7 +68,7 @@ describe('UserTokenRanking', () => {
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(2)
 
-    await rows[0].trigger('click')
+    await rows[0].get('.ranking-user').trigger('click')
     expect(wrapper.emitted('select-user')![0]).toEqual([1, 'u1@test.com'])
   })
 
@@ -84,8 +84,8 @@ describe('UserTokenRanking', () => {
     getUserBreakdown.mockRejectedValueOnce(new Error('offline'))
     const wrapper = mountRanking()
     await flushPromises()
-    expect(wrapper.find('[role=alert]').exists()).toBe(true)
-    await wrapper.get('[data-test=ranking-retry]').trigger('click')
+    expect(wrapper.find('.p-error-state').exists()).toBe(true)
+    await wrapper.get('.p-error-state button').trigger('click')
     await flushPromises()
     expect(getUserBreakdown).toHaveBeenCalledTimes(2)
   })

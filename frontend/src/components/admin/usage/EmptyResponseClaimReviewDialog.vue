@@ -1,93 +1,23 @@
 <template>
-  <Transition name="overlay">
-    <div v-if="show && primaryClaim" class="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/55 sm:items-center sm:p-4" role="dialog" aria-modal="true">
-      <section class="overlay-motion-panel flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-dark-600 dark:bg-dark-800 sm:max-w-4xl sm:rounded-2xl">
-      <header class="flex shrink-0 items-start justify-between border-b border-slate-100 px-5 py-4 dark:border-dark-700">
-        <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-400">
-            {{ isBatch ? t('admin.usage.emptyResponseClaims.batchSelected', { count: batchCount }) : `#${primaryClaim.id}` }}
-          </p>
-          <h3 class="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{{ dialogTitle }}</h3>
-        </div>
-        <button type="button" class="h-9 w-9 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-dark-700" @click="emit('close')">×</button>
-      </header>
-      <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
-        <div v-if="isBatch" data-testid="batch-review-summary" class="rounded-2xl border border-primary-200 bg-primary-50/70 p-4 text-sm text-primary-800 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-200">
-          <p class="font-semibold">{{ t('admin.usage.emptyResponseClaims.batchSelected', { count: batchCount }) }}</p>
-          <p class="mt-1">{{ t('admin.usage.emptyResponseClaims.batchEstimatedRefund', { amount: batchEstimatedRefund.toFixed(6) }) }}</p>
-        </div>
-
-        <div v-if="isBatch" class="space-y-2">
-          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ t('admin.usage.emptyResponseClaims.batchReviewItems') }}</p>
-          <div data-testid="batch-review-list" class="max-h-[58vh] space-y-2 overflow-y-auto overscroll-contain pr-1 sm:max-h-[54vh]">
-            <article
-              v-for="item in reviewClaims"
-              :key="item.id"
-              :data-testid="`batch-review-item-${item.id}`"
-              class="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-dark-600 dark:bg-dark-800"
-            >
-              <button
-                :data-testid="`toggle-batch-review-item-${item.id}`"
-                type="button"
-                class="w-full px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-dark-700/60"
-                :aria-expanded="expandedClaimID === item.id"
-                @click="toggleExpanded(item.id)"
-              >
-                <div class="flex items-start gap-3">
-                  <span class="mt-0.5 flex h-6 min-w-6 items-center justify-center rounded-lg bg-primary-50 px-1.5 font-mono text-[10px] font-semibold text-primary-600 dark:bg-primary-500/10 dark:text-primary-300">#{{ item.id }}</span>
-                  <div class="min-w-0 flex-1">
-                    <div class="flex flex-wrap items-start justify-between gap-2">
-                      <p class="break-all font-mono text-sm font-semibold text-slate-900 dark:text-white">{{ item.model }}</p>
-                      <span class="shrink-0 font-mono text-sm font-semibold text-emerald-600">${{ item.estimated_refund.toFixed(6) }}</span>
-                    </div>
-                    <p class="mt-1 break-all text-xs text-slate-500 dark:text-slate-400">{{ item.user_email }} · {{ item.group_name }} · {{ item.account_name }}</p>
-                    <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                      <span class="rounded-full bg-slate-100 px-2 py-1 dark:bg-dark-700">{{ t(`usage.emptyResponse.reasonCode.${item.reason_code}`) }}</span>
-                      <span>{{ evidenceSummary(item) }}</span>
-                    </div>
-                  </div>
-                  <span class="sr-only">{{ t(expandedClaimID === item.id ? 'admin.usage.emptyResponseClaims.collapseDetails' : 'admin.usage.emptyResponseClaims.expandDetails') }}</span>
-                  <span class="mt-1 text-sm text-slate-400" aria-hidden="true">{{ expandedClaimID === item.id ? '⌃' : '⌄' }}</span>
-                </div>
-              </button>
-              <div v-if="expandedClaimID === item.id" :data-testid="`batch-review-detail-${item.id}`" class="border-t border-slate-100 bg-slate-50/50 p-4 dark:border-dark-700 dark:bg-dark-900/30">
-                <EmptyResponseClaimDetails :claim="item" :show-summary="false" />
-              </div>
-            </article>
-          </div>
-        </div>
-
-        <EmptyResponseClaimDetails v-else data-testid="claim-review-context" :claim="primaryClaim" />
-
-        <label v-if="action !== 'view'" class="block">
-          <span class="mb-2 block text-sm font-medium text-slate-800 dark:text-slate-200">
-            {{ action === 'reject' ? t('admin.usage.emptyResponseClaims.rejectionNote') : t('admin.usage.emptyResponseClaims.reviewNote') }}
-          </span>
-          <textarea v-model="note" rows="4" maxlength="2000" class="input w-full resize-none" />
-        </label>
-      </div>
-      <footer class="flex shrink-0 gap-3 border-t border-slate-100 p-4 dark:border-dark-700">
-        <button v-if="action === 'view'" type="button" class="btn btn-primary w-full" @click="emit('close')">{{ t('admin.usage.emptyResponseClaims.closeDetail') }}</button>
-        <button v-else type="button" class="btn btn-secondary flex-1" :disabled="submitting" @click="emit('close')">{{ t('common.cancel') }}</button>
-        <button
-          v-if="action !== 'view'"
-          data-testid="submit-claim-review"
-          type="button"
-          class="btn flex-[1.4]"
-          :class="action === 'approve' ? 'btn-primary' : 'bg-rose-600 text-white hover:bg-rose-700'"
-          :disabled="submitting || (action === 'reject' && !note.trim())"
-          @click="emit('submit', note.trim())"
-        >
-          {{ submitting ? t('common.processing') : t('common.confirm') }}
-        </button>
-      </footer>
-      </section>
+  <PDialog :open="show && Boolean(primaryClaim)" :title="dialogTitle" :close-label="t('common.close')" width="wide" @close="emit('close')">
+    <div v-if="primaryClaim" class="claim-review">
+      <div v-if="isBatch" data-testid="batch-review-summary"><p>{{ t('admin.usage.emptyResponseClaims.batchSelected', { count: batchCount }) }}</p><p>{{ t('admin.usage.emptyResponseClaims.batchEstimatedRefund', { amount: batchEstimatedRefund.toFixed(6) }) }}</p></div>
+      <section v-if="isBatch"><h3>{{ t('admin.usage.emptyResponseClaims.batchReviewItems') }}</h3><div data-testid="batch-review-list" class="claim-review-list">
+        <article v-for="item in reviewClaims" :key="item.id" :data-testid="`batch-review-item-${item.id}`">
+          <button :data-testid="`toggle-batch-review-item-${item.id}`" type="button" class="claim-review-toggle" :aria-expanded="expandedClaimID === item.id" @click="toggleExpanded(item.id)"><span>#{{ item.id }}</span><span class="claim-review-identity"><strong>{{ item.model }}</strong><small>{{ item.user_email }} · {{ item.group_name }} · {{ item.account_name }}</small><small>{{ t(`usage.emptyResponse.reasonCode.${item.reason_code}`) }} · {{ evidenceSummary(item) }}</small></span><strong>{{ '$' + item.estimated_refund.toFixed(6) }}</strong><PIcon :name="expandedClaimID === item.id ? 'chevronDown' : 'chevronRight'" /></button>
+          <div v-if="expandedClaimID === item.id" :data-testid="`batch-review-detail-${item.id}`" class="claim-review-expanded"><EmptyResponseClaimDetails :claim="item" :show-summary="false" /></div>
+        </article>
+      </div></section>
+      <EmptyResponseClaimDetails v-else data-testid="claim-review-context" :claim="primaryClaim" />
+      <PFormField v-if="action !== 'view'" :label="t(action === 'reject' ? 'admin.usage.emptyResponseClaims.rejectionNote' : 'admin.usage.emptyResponseClaims.reviewNote')" :required="action === 'reject'">
+        <PTextarea v-model="note" :label="t(action === 'reject' ? 'admin.usage.emptyResponseClaims.rejectionNote' : 'admin.usage.emptyResponseClaims.reviewNote')" :rows="4" maxlength="2000" />
+      </PFormField>
     </div>
-  </Transition>
-</template>
-
-<script setup lang="ts">
+    <template #footer><PButton v-if="action === 'view'" variant="primary" @click="emit('close')">{{ t('admin.usage.emptyResponseClaims.closeDetail') }}</PButton><template v-else><PButton :disabled="submitting" @click="emit('close')">{{ t('common.cancel') }}</PButton><PButton data-testid="submit-claim-review" :variant="action === 'approve' ? 'primary' : 'danger'" :loading="submitting" :disabled="submitting || (action === 'reject' && !note.trim())" @click="emit('submit', note.trim())">{{ t('common.confirm') }}</PButton></template></template>
+  </PDialog>
+</template><script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { PButton, PDialog, PFormField, PIcon, PTextarea } from '@/components/passion'
 import { useI18n } from 'vue-i18n'
 import type { AdminEmptyResponseClaim } from '@/api/admin/usage'
 import EmptyResponseClaimDetails from './EmptyResponseClaimDetails.vue'
@@ -133,3 +63,16 @@ watch(() => props.show, (show) => {
   expandedClaimID.value = reviewClaims.value[0]?.id ?? null
 })
 </script>
+
+<style scoped>
+.claim-review { display: grid; gap: var(--p-space-20); }
+.claim-review h3 { font: var(--p-type-label); font-weight: 600; }
+.claim-review-list { max-height: 54dvh; overflow-y: auto; overscroll-behavior: contain; margin-top: 12px; }
+.claim-review-list article { border-bottom: 1px solid var(--p-color-border-subtle); }
+.claim-review-toggle { display: flex; align-items: start; gap: var(--p-space-12); width: 100%; padding-block: var(--p-space-16); text-align: start; font: var(--p-type-label); }
+.claim-review-toggle:hover { background: var(--p-color-hover); }
+.claim-review-toggle:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: -2px; }
+.claim-review-identity { flex: 1; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.claim-review-identity small { color: var(--p-color-text-secondary); }
+.claim-review-expanded { padding-block: var(--p-space-16); border-top: 1px solid var(--p-color-border-subtle); }
+</style>

@@ -1,31 +1,24 @@
 <template>
-  <div class="border-b border-gray-100 bg-slate-50/70 px-4 py-3 dark:border-dark-700/50 dark:bg-dark-900/30" data-test="ranking-time-toolbar">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <div class="ranking-time-toolbar" data-test="ranking-time-toolbar">
+    <div class="ranking-time-row">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <span class="text-sm font-medium text-gray-700 dark:text-gray-200">{{ t('admin.usage.timeRange.label') }}</span>
+        <span class="ranking-time-label">{{ t('admin.usage.timeRange.label') }}</span>
         <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('admin.usage.timeRange.label')">
-          <button
-            v-for="preset in presets"
-            :key="preset.value"
-            type="button"
-            class="rounded-md border px-2.5 py-1 text-xs font-medium transition-colors"
-            :class="isActive(preset.value) ? 'border-primary-500 bg-primary-500 text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-primary-300 hover:text-primary-600 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-300'"
-            :data-test="`ranking-range-${preset.value}`"
-            :aria-pressed="isActive(preset.value)"
-            @click="selectPreset(preset.value)"
-          >{{ t(preset.label) }}</button>
+          <PButton v-for="preset in presets" :key="preset.value" :variant="isActive(preset.value) ? 'primary' : 'secondary'"
+            :data-test="`ranking-range-${preset.value}`" :aria-pressed="isActive(preset.value)" @click="selectPreset(preset.value)">{{ t(preset.label) }}</PButton>
         </div>
       </div>
-      <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-        <DateRangePicker :start-date="startDate" :end-date="endDate" @change="onCustomRange" />
+      <div class="ranking-time-custom">
+        <DateRangePicker passion :start-date="startDate" :end-date="endDate" @change="onCustomRange" />
         <span class="whitespace-nowrap" data-test="ranking-range-value">{{ startDate }} — {{ endDate }}</span>
       </div>
     </div>
-    <p class="mt-2 text-[11px] text-gray-400 dark:text-gray-500">{{ t('admin.usage.timeRange.timezone', { timezone }) }}</p>
+    <p class="ranking-time-zone">{{ t('admin.usage.timeRange.timezone', { timezone }) }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
+import { PButton } from '@/components/passion'
 import { useI18n } from 'vue-i18n'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import { getRankingDateRange, type RankingDatePreset } from '@/utils/rankingDateRange'
@@ -53,3 +46,13 @@ const onCustomRange = (range: { startDate: string; endDate: string; preset: stri
   emit('change', range)
 }
 </script>
+
+<style scoped>
+.ranking-time-toolbar { padding-block: var(--p-space-16); border-bottom: 1px solid var(--p-color-border-subtle); }
+.ranking-time-row, .ranking-time-custom { display: flex; align-items: center; flex-wrap: wrap; gap: var(--p-space-12); }
+.ranking-time-row { justify-content: space-between; }
+.ranking-time-label { color: var(--p-color-text); font: var(--p-type-label); }
+.ranking-time-custom, .ranking-time-zone { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.ranking-time-zone { margin-block: var(--p-space-8) 0; }
+@media(max-width: 639px) { .ranking-time-custom { width: 100%; } }
+</style>

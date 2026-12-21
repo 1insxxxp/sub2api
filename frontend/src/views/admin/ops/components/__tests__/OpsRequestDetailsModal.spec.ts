@@ -12,7 +12,7 @@ const { listRequestDetails, listAccounts, viewport } = vi.hoisted(() => ({
   viewport: { desktop: true },
 }))
 
-vi.mock('@vueuse/core', () => ({ useMediaQuery: () => ref(viewport.desktop) }))
+vi.mock('@vueuse/core', async (importOriginal) => ({ ...await importOriginal<typeof import('@vueuse/core')>(), useMediaQuery: () => ref(viewport.desktop) }))
 vi.mock('@/api/admin/ops', () => ({ opsAPI: { listRequestDetails } }))
 vi.mock('@/api/admin/accounts', () => ({ accountsAPI: { list: listAccounts } }))
 vi.mock('@/api', () => ({ adminAPI: { groups: { getAll: vi.fn().mockResolvedValue([]) } } }))

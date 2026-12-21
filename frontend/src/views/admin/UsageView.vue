@@ -1,24 +1,10 @@
 <template>
   <AppLayout>
-    <div class="usage-workspace">
+    <div class="usage-workspace passion-admin-usage">
       <div ref="workspaceStart" class="usage-workspace-start" aria-hidden="true"></div>
-      <nav ref="workspaceNav" class="usage-workspace-nav" :aria-label="t('nav.adminUsage')">
-        <button
-          v-for="tab in detailTabs"
-          :id="`usage-tab-${tab.key}`"
-          :key="tab.key"
-          type="button"
-          data-testid="usage-detail-tab"
-          class="usage-workspace-tab"
-          :aria-pressed="activeTab === tab.key"
-          :aria-controls="`usage-panel-${tab.key}`"
-          @click="switchTab(tab.key)"
-        >
-          <Icon :name="tab.icon" size="sm" />
-          <span>{{ tab.label }}</span>
-        </button>
-      </nav>
-      <div class="admin-surface usage-workspace-surface" data-test="usage-tabs-surface">
+      <div ref="workspaceNav" class="usage-workspace-surface" data-test="usage-tabs-surface">
+        <PTabs :model-value="activeTab" :items="tabItems" :label="t('nav.adminUsage')" :lazy="false" @update:model-value="switchTab">
+        <template #toolbar>
         <RankingTimeToolbar
           v-if="activeTab === 'ranking' || activeTab === 'recharge' || activeTab === 'claims'"
           :start-date="startDate"
@@ -46,6 +32,7 @@
         >
           <template v-if="activeTab === 'usage' || activeTab === 'errors' || activeTab === 'overview'" #after-filter>
             <DateRangePicker
+              passion
               :start-date="startDate"
               :end-date="endDate"
               @change="onDateRangeChange"
@@ -53,46 +40,24 @@
           </template>
           <template #after-reset>
             <div v-if="activeTab === 'usage' || activeTab === 'errors'" class="relative" ref="columnDropdownRef">
-              <button
-                type="button"
-                data-testid="usage-column-settings"
-                :aria-expanded="showColumnDropdown"
-                @click="showColumnDropdown = !showColumnDropdown"
-                class="btn btn-secondary px-2 md:px-3"
-                :title="t('admin.users.columnSettings')"
-              >
-                <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z" />
-                </svg>
-                <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
-              </button>
+              <PIconButton icon="cog" :label="t('admin.users.columnSettings')" data-testid="usage-column-settings"
+                popovertarget="usage-columns" :aria-expanded="showColumnDropdown" @click="positionColumns" />
               <div
-                v-if="showColumnDropdown"
-                class="admin-action-menu absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto"
+                id="usage-columns" popover="auto" class="usage-columns-popover" :style="columnMenuStyle"
+                @toggle="showColumnDropdown = $event.newState === 'open'"
               >
-                <button
-                  v-for="col in currentToggleableColumns"
-                  :key="col.key"
-                  :data-testid="`usage-column-toggle-${col.key}`"
-                  @click="toggleCurrentColumn(col.key)"
-                  class="admin-action-menu-item justify-between"
-                >
-                  <span>{{ col.label }}</span>
-                  <Icon
-                    v-if="isCurrentColumnVisible(col.key)"
-                    name="check"
-                    size="sm"
-                    class="text-primary-500"
-                    :stroke-width="2"
-                  />
-                </button>
+                <PCheckbox v-for="col in currentToggleableColumns" :key="col.key" :data-testid="`usage-column-toggle-${col.key}`"
+                  :label="col.label" :model-value="isCurrentColumnVisible(col.key)" @update:model-value="toggleCurrentColumn(col.key)" />
               </div>
             </div>
           </template>
         </UsageFilters>
+        </template>
+        <template #panel="{ value: tab, active }">
 
-        <div id="usage-panel-usage" v-show="activeTab === 'usage'" class="usage-workspace-results">
+        <div v-if="tab === 'usage'" class="usage-workspace-results">
           <UsageTable
+            passion
             compact-mobile
             flat
             :data="usageLogs"
@@ -105,9 +70,9 @@
             @userClick="handleUserClick"
             @ipGeoBatchFailed="handleIpGeoBatchFailed"
           />
-          <Pagination v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" />
+          <PPagination :label="t('nav.adminUsage')" :previous-label="t('pagination.previous')" :next-label="t('pagination.next')" :size-label="t('pagination.perPage')" :page-size-options="[10, 20, 50, 100]" :loading="loading" v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" />
         </div>
-        <div id="usage-panel-errors" v-show="activeTab === 'errors'" class="usage-workspace-results">
+        <div v-if="tab === 'errors'" class="usage-workspace-results">
           <OpsErrorLogTable
             flat
             :rows="errRows" :total="errTotal" :loading="errLoading"
@@ -122,7 +87,7 @@
             @ipGeoBatchFailed="handleIpGeoBatchFailed" />
         </div>
         <!-- 懒挂载：首次切到该 tab 才请求排行数据，之后随筛选自动刷新 -->
-        <div id="usage-panel-ranking" v-show="activeTab === 'ranking'" class="usage-workspace-results">
+        <div v-if="tab === 'ranking'" class="usage-workspace-results">
           <UserTokenRanking
             v-if="rankingMounted"
             ref="rankingRef"
@@ -133,10 +98,10 @@
             @select-user="handleRankingSelectUser"
           />
         </div>
-        <div id="usage-panel-recharge" v-show="activeTab === 'recharge'" class="usage-workspace-results">
+        <div v-if="tab === 'recharge'" class="usage-workspace-results">
           <RechargeRanking v-if="rechargeMounted" ref="rechargeRef" :start-date="startDate" :end-date="endDate" :filters="{ user_id: filters.user_id }" @select-user="handleRankingSelectUser" />
         </div>
-        <div id="usage-panel-claims" v-show="activeTab === 'claims'" class="usage-workspace-results">
+        <div v-if="tab === 'claims'" class="usage-workspace-results">
           <EmptyResponseClaimsPanel
             v-if="claimsMounted"
             ref="claimsRef"
@@ -144,17 +109,18 @@
             :end-date="endDate"
           />
         </div>
-        <div id="usage-panel-overview" :hidden="activeTab !== 'overview'">
-          <div v-if="activeTab === 'overview'" class="usage-workspace-overview">
-            <div class="admin-toolbar-surface" data-test="usage-chart-toolbar">
+        <div v-if="tab === 'overview'">
+          <div v-if="active" class="usage-workspace-overview">
+            <div data-test="usage-chart-toolbar">
               <div class="usage-chart-granularity">
                 <span>{{ t('admin.dashboard.granularity') }}</span>
-                <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+                <PSegmentedControl :model-value="granularity" :options="granularityOptions" :label="t('admin.dashboard.granularity')" @update:model-value="setGranularity" />
               </div>
             </div>
-            <UsageStatsCards :stats="usageStats" always-expanded />
+            <UsageStatsCards :stats="usageStats" passion always-expanded />
             <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <ModelDistributionChart
+                passion
                 v-model:source="modelDistributionSource"
                 v-model:metric="modelDistributionMetric"
                 :model-stats="requestedModelStats"
@@ -168,6 +134,7 @@
                 :filters="breakdownFilters"
               />
               <GroupDistributionChart
+                passion
                 v-model:metric="groupDistributionMetric"
                 :group-stats="groupStats"
                 :loading="chartsLoading"
@@ -179,6 +146,7 @@
             </div>
             <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <EndpointDistributionChart
+                passion
                 v-model:source="endpointDistributionSource"
                 v-model:metric="endpointDistributionMetric"
                 :endpoint-stats="inboundEndpointStats"
@@ -196,6 +164,8 @@
             </div>
           </div>
         </div>
+        </template>
+        </PTabs>
       </div>
       <OpsErrorDetailModal v-model:show="showErrorModal" :error-id="selectedErrorId" :error-type="'request'" />
     </div>
@@ -219,6 +189,7 @@
 </template>
 
 <script setup lang="ts">
+import '@/styles/usage-records.css'
 import { exportUsageTokenCount, usageTokenSourceLabel } from '@/utils/usageTokenSource'
 import { isUsageBillingPending, usageBillingStatusLabel } from '@/utils/usageBillingState'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
@@ -229,7 +200,8 @@ import { useAppStore } from '@/stores/app'; import { adminAPI } from '@/api/admi
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
-import AppLayout from '@/components/layout/AppLayout.vue'; import Pagination from '@/components/common/Pagination.vue'; import Select from '@/components/common/Select.vue'; import DateRangePicker from '@/components/common/DateRangePicker.vue'
+import { PCheckbox, PIconButton, PPagination, PSegmentedControl, PTabs } from '@/components/passion'
+import AppLayout from '@/components/layout/AppLayout.vue'; import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'; import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'; import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'
 import UserTokenRanking from '@/components/admin/usage/UserTokenRanking.vue'
@@ -245,7 +217,6 @@ import { listErrorLogs } from '@/api/admin/ops'
 import type { OpsErrorLog } from '@/api/admin/ops'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'; import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'; import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import EndpointDistributionChart from '@/components/charts/EndpointDistributionChart.vue'
-import Icon from '@/components/icons/Icon.vue'
 import type { AdminUsageLog, TrendDataPoint, ModelStat, GroupStat, EndpointStat, AdminUser } from '@/types'; import type { AdminUsageStatsResponse, AdminUsageQueryParams } from '@/api/admin/usage'
 
 const { t } = useI18n()
@@ -849,17 +820,25 @@ const claimsRef = ref<InstanceType<typeof EmptyResponseClaimsPanel> | null>(null
 
 const switchTab = (tab: DetailTab) => {
   const start = workspaceStart.value
-  const nav = workspaceNav.value
+  const nav = workspaceNav.value?.querySelector('[role="tablist"]')
   if (tab !== activeTab.value && start && nav &&
       start.getBoundingClientRect().top < nav.getBoundingClientRect().top) {
     start.scrollIntoView({ block: 'start', behavior: 'instant' })
   }
   showColumnDropdown.value = false
+  document.getElementById('usage-columns')?.hidePopover?.()
   activeTab.value = tab
   if (tab === 'errors' && errRows.value.length === 0) loadAdminErrors()
   if (tab === 'ranking') rankingMounted.value = true
   if (tab === 'recharge') rechargeMounted.value = true
   if (tab === 'claims') claimsMounted.value = true
+}
+
+const tabItems = computed(() => detailTabs.value.map(tab => ({ value: tab.key, label: tab.label })))
+const setGranularity = (value: string) => {
+  if (value !== 'day' && value !== 'hour') return
+  granularity.value = value
+  void loadChartData()
 }
 
 // Error tab state
@@ -920,11 +899,29 @@ const openError = (id: number) => { selectedErrorId.value = id; showErrorModal.v
 
 const showColumnDropdown = ref(false)
 const columnDropdownRef = ref<HTMLElement | null>(null)
+const columnMenuStyle = ref<Record<string, string>>({})
+const positionColumns = (event: MouseEvent) => {
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  const width = Math.min(280, window.innerWidth - 32)
+  const top = Math.min(rect.bottom + 6, Math.max(16, window.innerHeight - 456))
+  columnMenuStyle.value = {
+    left: Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16)) + 'px',
+    top: top + 'px',
+    maxHeight: (window.innerHeight - top - 16) + 'px',
+  }
+}
 
 const handleColumnClickOutside = (event: MouseEvent) => {
   if (columnDropdownRef.value && !columnDropdownRef.value.contains(event.target as HTMLElement)) {
     showColumnDropdown.value = false
+    document.getElementById('usage-columns')?.hidePopover?.()
   }
+}
+const dismissColumnsOnViewportChange = (event: Event) => {
+  const menu = document.getElementById('usage-columns')
+  if (event.type === 'scroll' && event.target instanceof Node && menu?.contains(event.target)) return
+  menu?.hidePopover?.()
+  showColumnDropdown.value = false
 }
 
 onMounted(() => {
@@ -939,8 +936,16 @@ onMounted(() => {
   loadSavedColumns()
   loadSavedErrColumns()
   document.addEventListener('click', handleColumnClickOutside)
+  document.addEventListener('scroll', dismissColumnsOnViewportChange, true)
+  window.addEventListener('resize', dismissColumnsOnViewportChange)
 })
-onUnmounted(() => { abortController?.abort(); exportAbortController?.abort(); document.removeEventListener('click', handleColumnClickOutside) })
+onUnmounted(() => {
+  abortController?.abort()
+  exportAbortController?.abort()
+  document.removeEventListener('click', handleColumnClickOutside)
+  document.removeEventListener('scroll', dismissColumnsOnViewportChange, true)
+  window.removeEventListener('resize', dismissColumnsOnViewportChange)
+})
 
 watch(modelDistributionSource, (source) => {
   void loadModelStats(source)
@@ -950,67 +955,13 @@ defineExpose({ requestedModelStats, refreshData })
 </script>
 
 <style scoped>
-.usage-workspace {
-  --usage-header-offset: calc(4rem + 1px);
-  min-width: 0;
-}
-
+.usage-workspace { --usage-header-offset: calc(4rem + 1px); min-width: 0; color: var(--p-color-text); }
 .usage-workspace-start { scroll-margin-top: var(--usage-header-offset); }
-
-.usage-workspace-nav {
-  position: sticky;
-  top: var(--usage-header-offset);
-  z-index: 20;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border: 1px solid var(--workspace-rule);
-  border-radius: 8px;
-  background: var(--workspace-solid);
-  box-shadow: var(--workspace-shadow);
-}
-
-.usage-workspace-tab {
-  display: flex;
-  min-width: 0;
-  min-height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  padding: 0.25rem 0.375rem;
-  border-radius: 6px;
-  color: var(--workspace-muted);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.25;
-  text-align: center;
-}
-
-.usage-workspace-tab svg { flex-shrink: 0; }
-.usage-workspace-tab:hover { color: var(--workspace-ink); background: var(--workspace-hover); }
-.usage-workspace-tab[aria-pressed='true'] {
-  color: rgb(var(--brand-rgb));
-  background: rgb(var(--brand-rgb) / 10%);
-  box-shadow: inset 0 0 0 1px rgb(var(--brand-rgb) / 22%);
-  font-weight: 600;
-}
-.dark .usage-workspace-tab[aria-pressed='true'] { color: #93c5fd; }
-.usage-workspace-tab:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: -2px; }
-.usage-workspace-surface { margin-top: 0.75rem; }
-.usage-workspace-filters { border-bottom: 1px solid var(--workspace-divider); }
-.usage-workspace-results { overflow: hidden; border-radius: 0 0 8px 8px; }
-.usage-workspace-overview { display: grid; gap: 1rem; padding: 1rem; }
-.usage-chart-granularity { display: flex; align-items: center; gap: 0.625rem; color: var(--workspace-muted); font-size: 0.8125rem; }
-.usage-chart-granularity :deep(.select-container) { width: 7rem; }
-
-@media (max-width: 767px) {
-  .usage-workspace-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .usage-workspace-tab { font-size: 0.75rem; }
-  .usage-workspace-overview { padding: 0.75rem; }
-}
-
-@media (max-width: 359px) {
-  .usage-workspace-tab svg { display: none; }
-}
+.usage-workspace-surface :deep(> .p-tabs > .p-tab-list) { position: sticky; top: var(--usage-header-offset); z-index: 20; background: var(--p-color-surface); }
+.usage-workspace-results { min-width: 0; }
+.usage-workspace-results > .p-pagination { padding-block: var(--p-space-16); }
+.usage-workspace-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); padding-block: var(--p-space-16); }
+.usage-chart-granularity { display: flex; flex-wrap: wrap; align-items: center; gap: var(--p-space-12); color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.usage-columns-popover { position: fixed; inset: auto; margin: 0; width: min(280px, calc(100vw - 32px)); max-height: min(440px, calc(100dvh - 120px)); overflow-y: auto; padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); color: var(--p-color-text); background: var(--p-color-surface); box-shadow: var(--p-color-shadow-popover); }
+.usage-columns-popover:popover-open { display: grid; gap: var(--p-space-4); }
 </style>

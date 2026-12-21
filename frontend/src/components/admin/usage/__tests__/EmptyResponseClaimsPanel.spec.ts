@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount as mountComponent } from '@vue/test-utils'
+
+import { PSelect } from '@/components/passion'
+const mount: typeof mountComponent = (component: any, options: any = {}) => mountComponent(component, {
+  ...options,
+  global: { ...options.global, stubs: { PDialog: { props: ['open'], template: '<div v-if="open"><slot /><slot name="footer" /></div>' }, ...options.global?.stubs } },
+})
 
 import EmptyResponseClaimDetails from '../EmptyResponseClaimDetails.vue'
 import EmptyResponseClaimsPanel from '../EmptyResponseClaimsPanel.vue'
@@ -125,8 +131,8 @@ describe('EmptyResponseClaimsPanel', () => {
     const wrapper = mount(EmptyResponseClaimsPanel, { props: { startDate: '2026-08-01', endDate: '2026-08-07' } })
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="claim-desktop-table"]').classes()).toContain('md:block')
-    expect(wrapper.get('[data-testid="claim-mobile-cards"]').classes()).toContain('md:hidden')
+    expect(wrapper.get('[data-testid="claim-desktop-table"]').classes()).toContain('claim-desktop')
+    expect(wrapper.get('[data-testid="claim-mobile-cards"]').classes()).toContain('claim-mobile')
     expect(wrapper.text()).toContain('claude-opus-4-6')
     expect(wrapper.text()).toContain('HTTP 200')
     expect(wrapper.text()).toContain('4.00%')
@@ -193,7 +199,7 @@ describe('EmptyResponseClaimsPanel', () => {
   it('applies status filter and requires a rejection note', async () => {
     const wrapper = mount(EmptyResponseClaimsPanel, { props: { startDate: '2026-08-01', endDate: '2026-08-07' } })
     await flushPromises()
-    await wrapper.get('[data-testid="claim-status-filter"]').setValue('manual_review')
+    wrapper.findComponent(PSelect).vm.$emit('update:modelValue', 'manual_review')
     await flushPromises()
     expect(listClaims).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'manual_review' }))
 
@@ -211,7 +217,7 @@ describe('EmptyResponseClaimsPanel', () => {
       props: { startDate: '2026-08-01', endDate: '2026-08-07' },
       global: {
         stubs: {
-          Pagination: {
+          PPagination: {
             props: ['page', 'total', 'pageSize'],
             template: '<button data-testid="claim-next-page" @click="$emit(\'update:page\', 2)">next</button>',
           },
@@ -318,7 +324,7 @@ describe('EmptyResponseClaimsPanel', () => {
       props: { startDate: '2026-08-01', endDate: '2026-08-07' },
       global: {
         stubs: {
-          Pagination: {
+          PPagination: {
             props: ['page', 'total', 'pageSize'],
             template: '<button data-testid="claim-next-page" @click="$emit(\'update:page\', 2)">next</button>',
           },
@@ -327,11 +333,11 @@ describe('EmptyResponseClaimsPanel', () => {
     })
     await flushPromises()
 
-    await wrapper.get('[data-testid="select-page-claims-mobile"]').trigger('click')
+    await wrapper.get('[data-testid="select-page-claims-mobile"]').setValue(true)
     await wrapper.get('[data-testid="claim-next-page"]').trigger('click')
     await flushPromises()
-    await wrapper.get('[data-testid="select-page-claims-mobile"]').trigger('click')
-    await wrapper.get('[data-testid="select-page-claims-mobile"]').trigger('click')
+    await wrapper.get('[data-testid="select-page-claims-mobile"]').setValue(true)
+    await wrapper.get('[data-testid="select-page-claims-mobile"]').setValue(false)
 
     await wrapper.get('[data-testid="batch-approve-claims"]').trigger('click')
     await wrapper.get('[data-testid="submit-claim-review"]').trigger('click')

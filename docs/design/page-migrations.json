@@ -240,7 +240,8 @@
       "mode": "main",
       "component": "frontend/src/views/admin/UsageView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-usage"
     },
     {
       "id": "main:/admin/users",
@@ -2038,6 +2039,199 @@
         "frontend/src/components/admin/workbench/__tests__/SubAdminCommissionTrendChart.spec.ts",
         "frontend/src/components/admin/workbench/__tests__/SubAdminCommissionGroupStats.spec.ts",
         "frontend/src/components/admin/workbench/__tests__/SubAdminCommissionDayDrawer.spec.ts"
+      ]
+    },
+    {
+      "id": "admin-usage",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/admin/UsageView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PCheckbox",
+            "PIconButton",
+            "PPagination",
+            "PSegmentedControl",
+            "PTabs"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/usage/UsageFilters.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PCombobox",
+            "PFormField",
+            "PIcon",
+            "PIconButton",
+            "PListToolbar",
+            "PSelect"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/usage/UserTokenRanking.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PEmptyState",
+            "PErrorState",
+            "PIcon",
+            "PIconButton",
+            "PPagination",
+            "PRecordCard",
+            "PSelect",
+            "PSpinner",
+            "PStat",
+            "PTable"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/usage/RechargeRanking.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PEmptyState",
+            "PErrorState",
+            "PIcon",
+            "PIconButton",
+            "PPagination",
+            "PRecordCard",
+            "PSelect",
+            "PSpinner",
+            "PStat",
+            "PTable"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/usage/RankingTimeToolbar.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/usage/UsageCleanupDialog.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PIconButton",
+            "PInlineAlert",
+            "PPagination",
+            "PRecordCard",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/usage/UsageExportProgress.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PProgress"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/usage/EmptyResponseClaimsPanel.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PCheckbox",
+            "PEmptyState",
+            "PIconButton",
+            "PInlineAlert",
+            "PPagination",
+            "PRecordCard",
+            "PSelect",
+            "PSpinner",
+            "PStat",
+            "PTable"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/usage/EmptyResponseClaimReviewDialog.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PFormField",
+            "PIcon",
+            "PTextarea"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/usage/EmptyResponseClaimDetails.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PInlineAlert"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/ops/components/OpsErrorDetailModal.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PDialog",
+            "PIconButton",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/ops/components/OpsErrorLogTable.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PEmptyState",
+            "PIconButton",
+            "PPagination"
+          ]
+        },
+        {
+          "path": "frontend/src/components/common/IpGeoBatchToolbar.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton"
+          ]
+        },
+        {
+          "path": "frontend/src/styles/usage-records.css",
+          "styleGuard": true
+        }
+      ],
+      "regions": [
+        "六个页签、默认展开筛选、用户与账号搜索、列设置和分页",
+        "用量与错误明细、桌面表格和移动记录、错误详情",
+        "用户消耗和充值排行、日期范围、排序与导出",
+        "空回补偿指标、批量选择与审核、清理任务和导出进度",
+        "用量概览、缓存读写、模型与分组分布、趋势"
+      ],
+      "compatibility": [
+        "保留原 API、字段、费用精度、筛选值类型、URL 查询条件和导出格式",
+        "继续复用 UsageTable、DataTable、DateRangePicker、UserBalanceHistoryModal 和图表的领域格式化逻辑；公共样式限于当前作用域",
+        "清理与审核保留确认、拒绝备注及任务请求序号，未执行真实清理或补偿",
+        "IP 批量工具新增可选 Passion 外观，其他调用方维持原样式"
+      ],
+      "remaining": [
+        "移动真机、读屏、跨浏览器和真实业务验收",
+        "复杂通用表格、日期范围选择和余额明细的内部实现继续作为兼容层"
+      ],
+      "evidence": [
+        "frontend/passion-preview/check_admin_usage.py",
+        "frontend/passion-preview/check_usage.py",
+        "frontend/src/views/admin/__tests__/UsageView.spec.ts",
+        "frontend/src/components/admin/usage/__tests__/UsageFilters.spec.ts",
+        "frontend/src/components/admin/usage/__tests__/UserTokenRanking.spec.ts",
+        "frontend/src/components/admin/usage/__tests__/RechargeRanking.spec.ts",
+        "frontend/src/components/admin/usage/__tests__/EmptyResponseClaimsPanel.spec.ts",
+        "frontend/src/components/admin/usage/__tests__/UsageCleanupDialog.spec.ts",
+        "frontend/src/components/admin/usage/__tests__/UsageCleanupPreview.spec.ts",
+        "frontend/src/views/admin/ops/components/__tests__/OpsErrorDetailModal.spec.ts",
+        "frontend/src/views/admin/ops/components/__tests__/OpsErrorLogTable.spec.ts"
       ]
     }
   ]

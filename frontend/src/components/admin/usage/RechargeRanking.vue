@@ -1,207 +1,46 @@
 <template>
-  <div>
-    <div
-      class="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-dark-700/50"
-    >
-      <p
-        class="min-w-0 flex-1 basis-full text-xs text-gray-400 dark:text-gray-500 sm:basis-auto"
-      >
-        {{ t("admin.usage.rechargeRanking.subtitle") }}
-        <span class="ml-1">{{ t("admin.usage.rechargeRanking.countDescription") }}</span>
-      </p>
-      <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-        <select
-          v-model="source"
-          class="input h-9 min-w-0 flex-1 text-xs sm:w-auto sm:flex-none"
-          @change="reloadFirstPage"
-        >
-          <option value="">
-            {{ t("admin.usage.rechargeRanking.allSources") }}
-          </option>
-          <option
-            v-for="option in sourceOptions"
-            :key="option.value"
-            :value="option.value"
-          >
-            {{ t(option.label) }}
-          </option>
-        </select>
-        <select
-          v-model="sortBy"
-          class="input h-9 min-w-0 flex-1 text-xs sm:w-auto sm:flex-none"
-          @change="reloadFirstPage"
-        >
-          <option value="total_amount">
-            {{ t("admin.usage.rechargeRanking.columns.total") }}
-          </option>
-          <option value="recharge_count">
-            {{ t("admin.usage.rechargeRanking.columns.count") }}
-          </option>
-          <option value="last_recharged_at">
-            {{ t("admin.usage.rechargeRanking.columns.last") }}
-          </option>
-        </select>
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm shrink-0"
-          :aria-label="
-            sortOrder === 'desc'
-              ? t('admin.usage.rechargeRanking.sortAsc')
-              : t('admin.usage.rechargeRanking.sortDesc')
-          "
-          @click="toggleSortOrder"
-        >
-          {{ sortOrder === "desc" ? "↓" : "↑" }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm w-full sm:w-auto"
-          @click="exportCsv"
-        >
-          {{ t("admin.usage.rechargeRanking.exportCurrentPage") }}
-        </button>
+  <section class="usage-ranking">
+    <div class="ranking-toolbar">
+      <p>{{ t('admin.usage.rechargeRanking.subtitle') }} {{ t('admin.usage.rechargeRanking.countDescription') }}</p>
+      <div class="ranking-actions">
+        <PSelect :model-value="source" :options="sourceChoices" :label="t('admin.usage.rechargeRanking.allSources')" @update:model-value="changeSource" />
+        <PSelect :model-value="sortBy" :options="sortChoices" :label="t('common.sortBy')" @update:model-value="changeSort" />
+        <PIconButton :icon="sortOrder === 'desc' ? 'arrowDown' : 'arrowUp'" :label="t(sortOrder === 'desc' ? 'admin.usage.rechargeRanking.sortAsc' : 'admin.usage.rechargeRanking.sortDesc')" @click="toggleSortOrder" />
+        <PButton data-test="export-recharge" @click="exportCsv"><template #leading><PIcon name="download" /></template>{{ t('admin.usage.rechargeRanking.exportCurrentPage') }}</PButton>
       </div>
     </div>
-
-    <div v-if="loading" class="py-12 text-center"><LoadingSpinner /></div>
-    <div
-      v-else-if="error"
-      role="alert"
-      class="m-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300"
-    >
-      {{ t("admin.usage.rechargeRanking.loadFailed") }}
-      <button type="button" class="btn btn-secondary btn-sm ml-2" @click="load">
-        {{ t("common.retry") }}
-      </button>
-    </div>
+    <PSpinner v-if="loading" :label="t('common.loading')" />
+    <PErrorState retryable v-else-if="error" :title="t('admin.usage.rechargeRanking.loadFailed')" :message="t('common.tryAgain')" :retry-label="t('common.retry')" @retry="load" />
     <template v-else>
-      <div class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
-        <SummaryCard
-          :label="t('admin.usage.rechargeRanking.summaryUsers')"
-          :value="String(summary.recharge_users || 0)"
-        />
-        <SummaryCard
-          :label="t('admin.usage.rechargeRanking.summaryCount')"
-          :value="String(summary.recharge_count || 0)"
-        />
-        <SummaryCard
-          :label="t('admin.usage.rechargeRanking.summaryTotal')"
-          :value="`$${money(summary.total_amount)}`"
-          tone="green"
-        />
-        <SummaryCard
-          :label="t('admin.usage.rechargeRanking.summaryOnline')"
-          :value="`$${money(summary.online_amount)}`"
-          tone="green"
-        />
+      <div class="ranking-summary">
+        <PStat :label="t('admin.usage.rechargeRanking.summaryUsers')" :value="String(summary.recharge_users || 0)" />
+        <PStat :label="t('admin.usage.rechargeRanking.summaryCount')" :value="String(summary.recharge_count || 0)" />
+        <PStat :label="t('admin.usage.rechargeRanking.summaryTotal')" :value="'$' + money(summary.total_amount)" />
+        <PStat :label="t('admin.usage.rechargeRanking.summaryOnline')" :value="'$' + money(summary.online_amount)" />
       </div>
-      <div class="hidden overflow-x-auto md:block">
-        <table
-          class="w-full min-w-[1100px] divide-y divide-gray-200 dark:divide-dark-700"
-        >
-          <thead class="bg-gray-50 dark:bg-dark-800">
-            <tr>
-              <th
-                v-for="column in tableColumns"
-                :key="column.key"
-                class="px-4 py-3 text-right text-xs text-gray-500 first:text-left"
-              >
-                {{ t(column.label) }}
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200 bg-white dark:divide-dark-900">
-            <tr v-if="!items.length">
-              <td
-                :colspan="tableColumns.length"
-                class="py-12 text-center text-sm text-gray-400"
-              >
-                {{ t("admin.dashboard.noDataAvailable") }}
-              </td>
-            </tr>
-            <tr
-              v-for="(item, index) in items"
-              v-else
-              :key="item.user_id"
-              class="cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40"
-              @click="$emit('select-user', item.user_id, item.email)"
-            >
-              <td class="px-4 py-3 text-sm">
-                {{ (page - 1) * pageSize + index + 1 }}
-              </td>
-              <td class="px-4 py-3 text-sm font-medium">
-                {{ item.email || item.username || `User #${item.user_id}` }}
-              </td>
-              <td class="px-4 py-3 text-sm">
-                {{ inviterLabel(item) }}
-              </td>
-              <td
-                v-for="column in amountColumns"
-                :key="column.key"
-                class="px-4 py-3 text-right text-sm tabular-nums"
-                :class="
-                  column.key === 'total_amount'
-                    ? 'font-semibold text-green-600'
-                    : ''
-                "
-              >
-                ${{ money(item[column.key] as number) }}
-              </td>
-              <td class="px-4 py-3 text-right text-sm tabular-nums">
-                {{ item.recharge_count }}
-              </td>
-              <td class="px-4 py-3 text-right text-xs text-gray-500">
-                {{ item.last_recharged_at || "-" }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="space-y-3 p-4 md:hidden">
-        <div
-          v-if="!items.length"
-          class="py-10 text-center text-sm text-gray-400"
-        >
-          {{ t("admin.dashboard.noDataAvailable") }}
+      <PEmptyState v-if="!items.length" :title="t('admin.dashboard.noDataAvailable')" illustration="empty" />
+      <template v-else>
+        <PTable class="ranking-desktop" :caption="t('usage.tabs.rechargeRanking')">
+          <thead><tr><th v-for="column in tableColumns" :key="column.key" scope="col">{{ t(column.label) }}</th></tr></thead>
+          <tbody><tr v-for="(item, index) in items" :key="item.user_id">
+            <td>{{ (page - 1) * pageSize + index + 1 }}</td><td><button class="ranking-user" @click="$emit('select-user', item.user_id, item.email)">{{ item.email || item.username || '#' + item.user_id }}</button></td>
+            <td>{{ inviterLabel(item) }}</td><td v-for="column in amountColumns" :key="column.key">{{ '$' + money(item[column.key] as number) }}</td><td>{{ item.recharge_count }}</td><td>{{ item.last_recharged_at ? formatDate(item.last_recharged_at) : '-' }}</td>
+          </tr></tbody>
+        </PTable>
+        <div class="ranking-mobile">
+          <PRecordCard v-for="(item, index) in items" :key="item.user_id">
+            <template #identity><button class="ranking-user" @click="$emit('select-user', item.user_id, item.email)">{{ item.email || item.username || '#' + item.user_id }}</button></template>
+            <template #status><PBadge tone="neutral">{{ '#' + ((page - 1) * pageSize + index + 1) }}</PBadge></template>
+            <template #summary><dl class="ranking-detail"><div><dt>{{ t('admin.usage.rechargeRanking.columns.total') }}</dt><dd class="ranking-amount">{{ '$' + money(item.total_amount) }}</dd></div><div><dt>{{ t('admin.usage.rechargeRanking.columns.last') }}</dt><dd>{{ item.last_recharged_at ? formatDate(item.last_recharged_at) : '-' }}</dd></div></dl></template>
+            <template #details><details><summary>{{ t('common.details') }}</summary><dl class="ranking-detail"><div v-for="column in mobileColumns" :key="column.key"><dt>{{ t(column.label) }}</dt><dd>{{ mobileValue(item, column) }}</dd></div></dl></details></template>
+          </PRecordCard>
         </div>
-        <article
-          v-for="(item, index) in items"
-          v-else
-          :key="item.user_id"
-          class="min-w-0 rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-dark-700 dark:bg-dark-900"
-          @click="$emit('select-user', item.user_id, item.email)"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <span class="truncate text-sm font-medium"
-              >#{{ (page - 1) * pageSize + index + 1 }}
-              {{ item.email || item.username }}</span
-            ><strong class="text-green-600"
-              >${{ money(item.total_amount) }}</strong
-            >
-          </div>
-          <dl class="mt-3 grid min-w-0 grid-cols-2 gap-2 text-xs text-gray-500">
-            <template v-for="column in mobileColumns" :key="column.key"
-              ><dt>{{ t(column.label) }}</dt>
-              <dd class="min-w-0 break-words text-right">
-                {{ mobileValue(item, column) }}
-              </dd></template
-            >
-          </dl>
-        </article>
-      </div>
-      <Pagination
-        v-if="total > pageSize"
-        :page="page"
-        :total="total"
-        :page-size="pageSize"
-        @update:page="setPage"
-      />
+      </template>
+      <PPagination v-if="total > 0" :page="page" :total="total" :page-size="pageSize" :label="t('usage.tabs.rechargeRanking')" :previous-label="t('pagination.previous')" :next-label="t('pagination.next')" @update:page="setPage" />
     </template>
-  </div>
-</template>
-
-<script setup lang="ts">
-import { ref, watch, defineComponent, h } from "vue";
+  </section>
+</template><script setup lang="ts">
+import { ref, watch, computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { saveAs } from "file-saver";
 import {
@@ -210,44 +49,14 @@ import {
   type RechargeRankingParams,
   type RechargeRankingSummary,
 } from "@/api/admin/dashboard";
-import LoadingSpinner from "@/components/common/LoadingSpinner.vue";
-import Pagination from "@/components/common/Pagination.vue";
+import { PBadge, PButton, PEmptyState, PErrorState, PIcon, PIconButton, PPagination, PRecordCard, PSelect, PSpinner, PStat, PTable } from '@/components/passion';
+import { formatDateTime as formatDate } from '@/utils/format';
 
 function csvEscape(value: unknown): string {
   const raw = String(value ?? "");
   const safe = /^[\t\r\n ]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replace(/"/g, '""')}"`;
 }
-
-const SummaryCard = defineComponent({
-  props: {
-    label: { type: String, required: true },
-    value: { type: String, required: true },
-    tone: String,
-  },
-  setup(props) {
-    return () =>
-      h(
-        "div",
-        {
-          class: [
-            "rounded-lg p-3",
-            props.tone === "green"
-              ? "bg-green-50 dark:bg-green-500/10"
-              : "bg-blue-50 dark:bg-blue-500/10",
-          ],
-        },
-        [
-          h("p", { class: "text-xs text-gray-500" }, props.label),
-          h(
-            "strong",
-            props.tone === "green" ? { class: "text-green-600" } : {},
-            props.value,
-          ),
-        ],
-      );
-  },
-});
 
 const props = defineProps<{
   startDate: string;
@@ -330,6 +139,10 @@ const mobileColumns: Array<{ key: string; label: string; amount: boolean }> = (
     },
   ] as Array<{ key: string; label: string }>)
   .map((column) => ({ ...column, amount: column.key !== "recharge_count" && column.key !== "inviter" }));
+const sourceChoices = computed(() => [{ value: '', label: t('admin.usage.rechargeRanking.allSources') }, ...sourceOptions.map(option => ({ value: option.value, label: t(option.label) }))]);
+const sortChoices = computed(() => ['total_amount', 'recharge_count', 'last_recharged_at'].map(value => ({ value, label: t('admin.usage.rechargeRanking.columns.' + ({ total_amount: 'total', recharge_count: 'count', last_recharged_at: 'last' }[value])) })));
+const changeSource = (value: string | null) => { source.value = value as typeof source.value || ''; reloadFirstPage(); };
+const changeSort = (value: string | null) => { if (value && sortChoices.value.some(option => option.value === value)) { sortBy.value = value as typeof sortBy.value; reloadFirstPage(); } };
 const money = (value: number | undefined) => Number(value || 0).toFixed(2);
 const mobileValue = (
   item: RechargeRankingItem,
@@ -436,3 +249,31 @@ watch(
 );
 defineExpose({ reload: load });
 </script>
+
+<style scoped>
+.usage-ranking { min-width: 0; }
+.ranking-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--p-space-12); padding-block: var(--p-space-16); }
+.ranking-toolbar p { margin: 0; min-width: 0; flex: 1 1 240px; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.ranking-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--p-space-8); min-width: 0; }
+.ranking-actions > .p-select { min-width: 0; width: 150px; }
+.ranking-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--p-space-16); padding-block: var(--p-space-16) var(--p-space-24); border-bottom: 1px solid var(--p-color-border-subtle); }
+.ranking-summary :deep(dd) { font-size: 22px; overflow-wrap: anywhere; }
+.ranking-user { padding: 0; border: 0; background: none; color: var(--p-color-brand); font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.ranking-user:focus-visible, .ranking-sort:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 3px; }
+.ranking-sort { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 4px 0; color: inherit; font: inherit; cursor: pointer; }
+.ranking-desktop { padding-block: var(--p-space-16); }
+.ranking-desktop :deep(table) { min-width: 900px; }
+.ranking-desktop :deep(th:not(:nth-child(2))), .ranking-desktop :deep(td:not(:nth-child(2))) { text-align: end; }
+.ranking-desktop :deep(th:first-child), .ranking-desktop :deep(td:first-child) { text-align: start; }
+.ranking-mobile { display: none; }
+.ranking-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; margin: 0; width: 100%; }
+.ranking-detail > div { min-width: 0; }
+.ranking-detail dt { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.ranking-detail dd { margin: 4px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ranking-mobile details { width: 100%; }
+.ranking-mobile summary { min-height: var(--p-size-touch-target); display: flex; align-items: center; color: var(--p-color-text-secondary); cursor: pointer; }
+.ranking-amount { font-variant-numeric: tabular-nums; font-weight: 600; }
+.usage-ranking > .p-pagination { padding-block: var(--p-space-16); }
+@media (max-width: 1023px) { .ranking-desktop { display: none; } .ranking-mobile { display: grid; gap: var(--p-space-12); padding-block: var(--p-space-16); } }
+@media (max-width: 639px) { .ranking-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ranking-actions { width: 100%; } .ranking-actions > .p-select { flex: 1; } .ranking-toolbar p { flex-basis: 100%; } }
+</style>

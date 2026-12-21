@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import type { AdminUsageQueryParams } from '@/api/admin/usage'
 import UsageCleanupDialog from '../UsageCleanupDialog.vue'
 import UsageFilters from '../UsageFilters.vue'
-import Pagination from '@/components/common/Pagination.vue'
+import { PPagination } from '@/components/passion'
 
 const { listCleanupTasks, createCleanupTask, showError } = vi.hoisted(() => ({
   listCleanupTasks: vi.fn(),
@@ -24,8 +24,8 @@ async function openDialog(filters: AdminUsageQueryParams = {}) {
     props: { show: false, filters, startDate: '2026-09-01', endDate: '2026-09-02' },
     global: {
       stubs: {
-        BaseDialog: { props: ['show'], template: '<div v-if="show"><slot/><slot name="footer"/></div>' },
-        Pagination: true
+        PDialog: { props: ['open'], template: '<div v-if="open"><slot/><slot name="footer"/></div>' },
+        PPagination: true
       }
     },
   })
@@ -41,7 +41,7 @@ describe('cleanup filters', () => {
     const wrapper = mount(UsageFilters, {
       props: { modelValue: { ...listOnly }, startDate: '2026-09-01', endDate: '2026-09-02', exporting: false }
     })
-    const choices = wrapper.findAll('button[aria-haspopup]').map(button => button.text())
+    const choices = wrapper.findAll('[role=combobox]').map(button => button.text())
     expect(choices).toEqual(expect.arrayContaining([
       'usage.compactionOnly', 'admin.usage.billingModeImage', 'admin.usage.upstreamModelMatchedOnly'
     ]))
@@ -49,12 +49,10 @@ describe('cleanup filters', () => {
 
   it('shows only filters that can constrain cleanup', async () => {
     const wrapper = await openDialog({ ...listOnly, request_type: 'sync', billing_type: 0 })
-    expect(new Set(wrapper.findAll('label').map(label => label.text()))).toEqual(new Set([
-      'admin.usage.userFilter', 'usage.apiKeyFilter', 'usage.model', 'admin.usage.account',
-      'usage.type', 'admin.usage.billingType', 'admin.usage.group'
-    ]))
-    const choices = wrapper.findAll('button[aria-haspopup]').map(button => button.text())
-    expect(choices).toHaveLength(4)
+    const labels = wrapper.findAll('[role=combobox]').map(control => control.attributes('aria-label'))
+    expect(labels).toEqual(expect.arrayContaining(['admin.usage.userFilter', 'usage.apiKeyFilter', 'usage.model', 'admin.usage.account', 'usage.type', 'admin.usage.billingType', 'admin.usage.group']))
+    const choices = wrapper.findAll('[role=combobox]').map(button => button.text())
+    expect(choices).toHaveLength(7)
     expect(choices).toContain('usage.sync')
     expect(choices).toContain('admin.usage.billingTypeBalance')
   })
@@ -65,7 +63,7 @@ describe('cleanup filters', () => {
   ])('submits only supported conditions with $input', async ({ input, expected }) => {
     const supported = { user_id: 1, api_key_id: 2, account_id: 3, group_id: 4, model: 'example', billing_type: 0 }
     const wrapper = await openDialog({ ...supported, ...listOnly, ...input })
-    await wrapper.get('button.btn-danger').trigger('click')
+    await wrapper.get('button[data-variant=danger]').trigger('click')
     const confirm = wrapper.findAll('button').find(button => button.text() === 'admin.usage.cleanup.confirmSubmit')
     await confirm!.trigger('click')
     await flushPromises()
@@ -86,15 +84,15 @@ describe('cleanup task pagination', () => {
     let resolve!: (value: object) => void
     let reject!: (error: Error) => void
     listCleanupTasks.mockImplementationOnce(() => new Promise((res, rej) => { resolve = res; reject = rej }))
-    wrapper.findComponent(Pagination).vm.$emit('update:page', 2)
+    wrapper.findComponent(PPagination).vm.$emit('update:page', 2)
     await flushPromises()
     listCleanupTasks.mockResolvedValueOnce(page(3))
-    wrapper.findComponent(Pagination).vm.$emit('update:page', 3)
+    wrapper.findComponent(PPagination).vm.$emit('update:page', 3)
     await flushPromises()
     if (outcome === 'success') resolve(page(2))
     else reject(new Error('old failure'))
     await flushPromises()
-    expect(wrapper.findComponent(Pagination).props('page')).toBe(3)
+    expect(wrapper.findComponent(PPagination).props('page')).toBe(3)
     expect(wrapper.text()).toContain('#3')
     expect(showError).not.toHaveBeenCalled()
   })
@@ -103,7 +101,7 @@ describe('cleanup task pagination', () => {
     const wrapper = await openDialog()
     let resolve!: (value: object) => void
     listCleanupTasks.mockImplementationOnce(() => new Promise(res => { resolve = res }))
-    wrapper.findComponent(Pagination).vm.$emit('update:page', 2)
+    wrapper.findComponent(PPagination).vm.$emit('update:page', 2)
     await flushPromises()
     await wrapper.setProps({ show: false })
     listCleanupTasks.mockResolvedValueOnce(page(1))
@@ -111,7 +109,7 @@ describe('cleanup task pagination', () => {
     await flushPromises()
     resolve(page(2))
     await flushPromises()
-    expect(wrapper.findComponent(Pagination).props('page')).toBe(1)
+    expect(wrapper.findComponent(PPagination).props('page')).toBe(1)
     expect(wrapper.text()).toContain('#1')
   })
 })

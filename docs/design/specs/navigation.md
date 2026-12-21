@@ -13,7 +13,7 @@
 type Tab = { value: Value; label: string; disabled?: boolean; count?: number; countLabel?: string }
 type Props = { modelValue: Value; items: Tab[]; label: string; activation?: 'manual' | 'automatic'; lazy?: boolean; keepAlive?: boolean } // manual,true,true
 type Events = { 'update:modelValue': [value: Value] }
-type Slots = { panel: Slot<{ value: Value; active: boolean }>; invalid?: Slot }
+type Slots = { panel: Slot<{ value: Value; active: boolean }>; toolbar?: Slot; invalid?: Slot }
 type Methods = { focusTab: (value: Value) => void }
 ```
 
@@ -36,6 +36,8 @@ automatic 仅允许面板立即可用，不引入明显加载延迟。计数缺�
 | invalid | 当前值不存在时显式告警，由父层选择回退，不偷偷切换。 |
 
 ### 交互与可访问性
+
+toolbar 插槽用于多个页签共享的筛选栏，位于 tablist 与内容面板之间，不属于任一 tabpanel；页签切换不会重挂共享筛选栏。
 
 tablist/tab/tabpanel 成对关联，roving tabindex，左右/Home/End 移动，manual 不随焦点发 update。激活后焦点仍在 tab。lazy 首次激活挂载，keepAlive=true 保留已访问状态，关闭 keepAlive 必须说明会失去草稿。
 

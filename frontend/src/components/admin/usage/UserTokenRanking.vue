@@ -1,217 +1,51 @@
 <template>
-  <div>
-    <div
-      class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-dark-700/50 sm:px-6"
-    >
-      <p class="text-xs text-gray-400 dark:text-gray-500">
-        {{ t("admin.usage.tokenRanking.subtitle") }}
-      </p>
-      <div class="flex items-center gap-3">
-        <select v-model="sortBy" class="input h-9 w-auto text-xs md:hidden" aria-label="排序指标" @change="page = 1; load()">
-          <option v-for="column in sortableColumns" :key="column.key" :value="column.key">{{ t(column.label) }}</option>
-        </select>
-        <button class="btn btn-secondary btn-sm md:hidden" type="button" aria-label="切换排序方向" @click="setSort(sortBy)">{{ sortOrder === 'desc' ? '↓' : '↑' }}</button>
-        <span v-if="!loading && total" class="text-xs text-gray-400">{{
-          t("admin.usage.tokenRanking.userCount", { count: total })
-        }}</span>
-        <div class="w-28">
-          <Select
-            v-model="pageSize"
-            :options="limitOptions"
-            @change="(v) => changePageSize(v as number)"
-          />
-        </div>
+  <section class="usage-ranking">
+    <div class="ranking-toolbar">
+      <p>{{ t('admin.usage.tokenRanking.subtitle') }}</p>
+      <div class="ranking-actions">
+        <PSelect :model-value="sortBy" :options="sortOptions" :label="t('common.sortBy')" @update:model-value="changeSort" />
+        <PIconButton :icon="sortOrder === 'desc' ? 'arrowDown' : 'arrowUp'" :label="t(sortOrder === 'desc' ? 'admin.usage.rechargeRanking.sortAsc' : 'admin.usage.rechargeRanking.sortDesc')" @click="setSort(sortBy)" />
       </div>
     </div>
-    <div
-      v-if="error"
-      role="alert"
-      class="m-4 flex items-center justify-between rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300"
-    >
-      <span>{{ t("admin.usage.tokenRanking.loadFailed") }}</span
-      ><button
-        data-test="ranking-retry"
-        class="btn btn-secondary btn-sm"
-        @click="load"
-      >
-        {{ t("common.retry") }}
-      </button>
-    </div>
-    <div v-if="loading" class="py-12 text-center"><LoadingSpinner /></div>
-    <template v-else-if="!error"
-      ><div class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
-        <div class="rounded-lg bg-blue-50 p-3 dark:bg-blue-500/10">
-          <p class="text-xs text-gray-500">
-            {{ t("admin.usage.tokenRanking.summaryUsers") }}
-          </p>
-          <strong>{{ summary.users.toLocaleString() }}</strong>
-        </div>
-        <div class="rounded-lg bg-blue-50 p-3 dark:bg-blue-500/10">
-          <p class="text-xs text-gray-500">
-            {{ t("admin.usage.tokenRanking.summaryRequests") }}
-          </p>
-          <strong>{{ summary.requests.toLocaleString() }}</strong>
-        </div>
-        <div class="rounded-lg bg-blue-50 p-3 dark:bg-blue-500/10">
-          <p class="text-xs text-gray-500">
-            {{ t("admin.usage.tokenRanking.summaryTokens") }}
-          </p>
-          <strong>{{ fmtTokens(summary.total_tokens) }}</strong>
-        </div>
-        <div class="rounded-lg bg-green-50 p-3 dark:bg-green-500/10">
-          <p class="text-xs text-gray-500">
-            {{ t("admin.usage.tokenRanking.summaryCost") }}
-          </p>
-          <strong>${{ fmtCost(summary.balance_deducted) }}</strong>
-        </div>
+    <PErrorState retryable v-if="error" :title="t('admin.usage.tokenRanking.loadFailed')" :message="t('common.tryAgain')" :retry-label="t('common.retry')" @retry="load" />
+    <PSpinner v-else-if="loading" :label="t('common.loading')" />
+    <template v-else>
+      <div class="ranking-summary">
+        <PStat :label="t('admin.usage.tokenRanking.summaryUsers')" :value="summary.users.toLocaleString()" />
+        <PStat :label="t('admin.usage.tokenRanking.summaryRequests')" :value="summary.requests.toLocaleString()" />
+        <PStat :label="t('admin.usage.tokenRanking.summaryTokens')" :value="fmtTokens(summary.total_tokens)" />
+        <PStat :label="t('admin.usage.tokenRanking.summaryCost')" :value="'$' + fmtCost(summary.balance_deducted)" />
       </div>
-      <div class="hidden overflow-x-auto md:block">
-        <table
-          class="w-full min-w-[900px] divide-y divide-gray-200 dark:divide-dark-700"
-        >
-          <thead class="bg-gray-50 dark:bg-dark-800">
-            <tr>
-              <th class="w-16 px-4 py-3 text-left text-xs text-gray-500">#</th>
-              <th class="px-4 py-3 text-left text-xs text-gray-500">
-                {{ t("admin.usage.tokenRanking.columns.user") }}
-              </th>
-              <th
-                v-for="col in sortableColumns"
-                :key="col.key"
-                :data-sort="col.key"
-                class="cursor-pointer whitespace-nowrap px-4 py-3 text-right text-xs text-gray-500 hover:bg-gray-100"
-                :class="sortBy === col.key ? 'text-primary-600' : ''"
-                @click="setSort(col.key)"
-              >
-                {{ t(col.label) }}
-                <span v-if="sortBy === col.key">{{
-                  sortOrder === "asc" ? "↑" : "↓"
-                }}</span>
-              </th>
-              <th class="px-4 py-3 text-right text-xs text-gray-500">
-                {{ t("admin.usage.tokenRanking.columns.balance") }}
-              </th>
-              <th class="px-4 py-3 text-right text-xs text-gray-500">
-                {{ t("admin.usage.tokenRanking.columns.lastRequest") }}
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200 bg-white dark:divide-dark-900">
-            <tr v-if="items.length === 0">
-              <td colspan="12" class="py-12 text-center text-sm text-gray-400">
-                {{ t("admin.dashboard.noDataAvailable") }}
-              </td>
-            </tr>
-            <tr
-              v-for="(item, index) in items"
-              v-else
-              :key="item.user_id"
-              class="cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40"
-              :title="t('admin.usage.tokenRanking.rowHint')"
-              @click="$emit('select-user', item.user_id, item.email)"
-            >
-              <td class="px-4 py-3">
-                <span
-                  :class="
-                    index < 3 ? RANK_BADGE_CLASSES[index] : 'text-gray-400'
-                  "
-                  class="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold"
-                  >{{ (page - 1) * pageSize + index + 1 }}</span
-                >
-              </td>
-              <td
-                class="max-w-[240px] truncate px-4 py-3 text-sm font-medium"
-                :title="item.email"
-              >
-                {{ item.email || `User #${item.user_id}` }}
-                <span class="text-xs text-gray-400">#{{ item.user_id }}</span>
-              </td>
-              <td class="px-4 py-3 text-right text-sm tabular-nums">
-                {{ item.requests.toLocaleString() }}
-              </td>
-              <td class="px-4 py-3 text-right text-sm tabular-nums">
-                {{ fmtTokens(item.input_tokens) }}
-              </td>
-              <td class="px-4 py-3 text-right text-sm tabular-nums">
-                {{ fmtTokens(item.output_tokens) }}
-              </td>
-              <td class="px-4 py-3 text-right text-sm tabular-nums">
-                {{ fmtTokens(item.total_tokens) }}
-              </td>
-              <td
-                class="px-4 py-3 text-right text-sm font-medium text-green-600 tabular-nums"
-              >
-                ${{ fmtCost(item.balance_deducted) }}
-              </td>
-              <td class="px-4 py-3 text-right text-sm tabular-nums">
-                ${{ fmtCost(item.balance ?? 0) }}
-              </td>
-              <td class="px-4 py-3 text-right text-sm text-gray-500">
-                {{ formatDateTime(item.last_request_at) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="space-y-3 p-4 md:hidden">
-        <div
-          v-if="items.length === 0"
-          class="py-10 text-center text-sm text-gray-400"
-        >
-          {{ t("admin.dashboard.noDataAvailable") }}
+      <PEmptyState v-if="!items.length" :title="t('admin.dashboard.noDataAvailable')" illustration="empty" />
+      <template v-else>
+        <PTable class="ranking-desktop" :caption="t('usage.tabs.ranking')">
+          <thead><tr>
+            <th scope="col">#</th><th scope="col">{{ t('admin.usage.tokenRanking.columns.user') }}</th>
+            <th v-for="column in sortableColumns" :key="column.key" scope="col" :aria-sort="sortBy === column.key ? (sortOrder === 'desc' ? 'descending' : 'ascending') : 'none'">
+              <button class="ranking-sort" :data-sort="column.key" @click="setSort(column.key)">{{ t(column.label) }}<PIcon v-if="sortBy === column.key" :name="sortOrder === 'desc' ? 'arrowDown' : 'arrowUp'" size="small" /></button>
+            </th>
+            <th scope="col">{{ t('admin.usage.tokenRanking.columns.balance') }}</th><th scope="col">{{ t('admin.usage.tokenRanking.columns.lastRequest') }}</th>
+          </tr></thead>
+          <tbody><tr v-for="(item, index) in items" :key="item.user_id">
+            <td>{{ (page - 1) * pageSize + index + 1 }}</td>
+            <td><button class="ranking-user" @click="$emit('select-user', item.user_id, item.email)">{{ item.email || '#' + item.user_id }}</button></td>
+            <td>{{ item.requests.toLocaleString() }}</td><td>{{ fmtTokens(item.input_tokens) }}</td><td>{{ fmtTokens(item.output_tokens) }}</td><td>{{ fmtTokens(item.total_tokens) }}</td>
+            <td class="ranking-amount">{{ '$' + fmtCost(item.balance_deducted) }}</td><td>{{ '$' + fmtCost(item.balance) }}</td><td>{{ formatDateTime(item.last_request_at) }}</td>
+          </tr></tbody>
+        </PTable>
+        <div class="ranking-mobile">
+          <PRecordCard v-for="(item, index) in items" :key="item.user_id">
+            <template #identity><button class="ranking-user" @click="$emit('select-user', item.user_id, item.email)">{{ item.email || '#' + item.user_id }}</button></template>
+            <template #status><PBadge tone="neutral">{{ '#' + ((page - 1) * pageSize + index + 1) }}</PBadge></template>
+            <template #summary><dl class="ranking-detail"><div><dt>{{ t('admin.usage.tokenRanking.columns.cost') }}</dt><dd class="ranking-amount">{{ '$' + fmtCost(item.balance_deducted) }}</dd></div><div><dt>{{ t('admin.usage.tokenRanking.columns.totalTokens') }}</dt><dd>{{ fmtTokens(item.total_tokens) }}</dd></div></dl></template>
+            <template #details><details><summary>{{ t('common.details') }}</summary><dl class="ranking-detail"><div v-for="column in sortableColumns.filter(c => c.key !== 'balance_deducted' && c.key !== 'total_tokens')" :key="column.key"><dt>{{ t(column.label) }}</dt><dd>{{ column.key === 'requests' ? item.requests.toLocaleString() : fmtTokens(Number(item[column.key as keyof typeof item])) }}</dd></div><div><dt>{{ t('admin.usage.tokenRanking.columns.balance') }}</dt><dd>{{ '$' + fmtCost(item.balance) }}</dd></div><div><dt>{{ t('admin.usage.tokenRanking.columns.lastRequest') }}</dt><dd>{{ formatDateTime(item.last_request_at) }}</dd></div></dl></details></template>
+          </PRecordCard>
         </div>
-        <article
-          v-for="(item, index) in items"
-          v-else
-          :key="item.user_id"
-          class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-dark-700 dark:bg-dark-900"
-          @click="$emit('select-user', item.user_id, item.email)"
-        >
-          <div class="flex items-center justify-between">
-            <div class="flex min-w-0 items-center gap-2">
-              <span
-                :class="
-                  index < 3
-                    ? RANK_BADGE_CLASSES[index]
-                    : 'bg-gray-100 text-gray-500'
-                "
-                class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                >{{ (page - 1) * pageSize + index + 1 }}</span
-              ><span class="truncate text-sm font-medium">{{
-                item.email || `User #${item.user_id}`
-              }}</span>
-            </div>
-            <span class="font-semibold text-green-600"
-              >${{ fmtCost(item.balance_deducted) }}</span
-            >
-          </div>
-          <div class="mt-3 grid grid-cols-2 gap-2 text-xs text-gray-500">
-            <span
-              >{{ t("admin.usage.tokenRanking.columns.requests") }}
-              {{ item.requests.toLocaleString() }}</span
-            ><span
-              >{{ t("admin.usage.tokenRanking.columns.totalTokens") }}
-              {{ fmtTokens(item.total_tokens) }}</span
-            ><span
-              >{{ t("admin.usage.tokenRanking.columns.balance") }} ${{
-                fmtCost(item.balance ?? 0)
-              }}</span
-            ><span>{{ formatDateTime(item.last_request_at) }}</span>
-          </div>
-        </article>
-      </div>
-      <Pagination
-        v-if="total > pageSize"
-        :page="page"
-        :total="total"
-        :page-size="pageSize"
-        @update:page="setPage"
-        @update:page-size="changePageSize"
-      />
+      </template>
+      <PPagination v-if="total > 0" :page="page" :total="total" :page-size="pageSize" :page-size-options="[20, 50, 100]" :label="t('usage.tabs.ranking')" :previous-label="t('pagination.previous')" :next-label="t('pagination.next')" :size-label="t('pagination.perPage')" @update:page="setPage" @update:page-size="changePageSize" />
     </template>
-  </div>
-</template>
-<script setup lang="ts">
+  </section>
+</template><script setup lang="ts">
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
@@ -225,9 +59,8 @@ import {
   formatDateTime as formatDate,
 } from "@/utils/format";
 import type { UserBreakdownItem } from "@/types";
-import Select from "@/components/common/Select.vue";
-import Pagination from "@/components/common/Pagination.vue";
-import LoadingSpinner from "@/components/common/LoadingSpinner.vue";
+import { PBadge, PEmptyState, PErrorState, PIcon, PIconButton, PPagination, PRecordCard, PSelect, PSpinner, PStat, PTable } from '@/components/passion';
+import { computed } from 'vue';
 const props = defineProps<{
   startDate: string;
   endDate: string;
@@ -253,16 +86,8 @@ const sortableColumns: { key: SortKey; label: string }[] = [
   },
   { key: "balance_deducted", label: "admin.usage.tokenRanking.columns.cost" },
 ];
-const limitOptions = [
-  { value: 20, label: "20" },
-  { value: 50, label: "50" },
-  { value: 100, label: "100" },
-];
-const RANK_BADGE_CLASSES = [
-  "bg-amber-100 text-amber-700",
-  "bg-gray-200 text-gray-600",
-  "bg-orange-100 text-orange-700",
-];
+const sortOptions = computed(() => sortableColumns.map(column => ({ value: column.key, label: t(column.label) })));
+const changeSort = (key: SortKey | null) => { if (key && key !== sortBy.value) setSort(key); };
 const items = ref<UserBreakdownItem[]>([]);
 const loading = ref(false);
 const error = ref(false);
@@ -348,3 +173,31 @@ watch(
 );
 defineExpose({ reload: load });
 </script>
+
+<style scoped>
+.usage-ranking { min-width: 0; }
+.ranking-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--p-space-12); padding-block: var(--p-space-16); }
+.ranking-toolbar p { margin: 0; min-width: 0; flex: 1 1 240px; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.ranking-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--p-space-8); min-width: 0; }
+.ranking-actions > .p-select { min-width: 0; width: 150px; }
+.ranking-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--p-space-16); padding-block: var(--p-space-16) var(--p-space-24); border-bottom: 1px solid var(--p-color-border-subtle); }
+.ranking-summary :deep(dd) { font-size: 22px; overflow-wrap: anywhere; }
+.ranking-user { padding: 0; border: 0; background: none; color: var(--p-color-brand); font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.ranking-user:focus-visible, .ranking-sort:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 3px; }
+.ranking-sort { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 4px 0; color: inherit; font: inherit; cursor: pointer; }
+.ranking-desktop { padding-block: var(--p-space-16); }
+.ranking-desktop :deep(table) { min-width: 900px; }
+.ranking-desktop :deep(th:not(:nth-child(2))), .ranking-desktop :deep(td:not(:nth-child(2))) { text-align: end; }
+.ranking-desktop :deep(th:first-child), .ranking-desktop :deep(td:first-child) { text-align: start; }
+.ranking-mobile { display: none; }
+.ranking-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; margin: 0; width: 100%; }
+.ranking-detail > div { min-width: 0; }
+.ranking-detail dt { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.ranking-detail dd { margin: 4px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ranking-mobile details { width: 100%; }
+.ranking-mobile summary { min-height: var(--p-size-touch-target); display: flex; align-items: center; color: var(--p-color-text-secondary); cursor: pointer; }
+.ranking-amount { font-variant-numeric: tabular-nums; font-weight: 600; }
+.usage-ranking > .p-pagination { padding-block: var(--p-space-16); }
+@media (max-width: 1023px) { .ranking-desktop { display: none; } .ranking-mobile { display: grid; gap: var(--p-space-12); padding-block: var(--p-space-16); } }
+@media (max-width: 639px) { .ranking-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ranking-actions { width: 100%; } .ranking-actions > .p-select { flex: 1; } .ranking-toolbar p { flex-basis: 100%; } }
+</style>

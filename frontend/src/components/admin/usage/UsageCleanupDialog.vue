@@ -1,132 +1,37 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.usage.cleanup.title')" width="wide" @close="handleClose">
-    <div class="space-y-4">
-      <p class="break-words text-sm text-gray-700 dark:text-gray-200">{{ cleanupScope }}</p>
-      <UsageFilters
-        v-model="localFilters"
-        :model-options="cleanupModelOptions"
-        v-model:startDate="localStartDate"
-        v-model:endDate="localEndDate"
-        mode="cleanup"
-        :exporting="false"
-        :show-actions="false"
-        @change="noop"
-      />
-
-      <div class="admin-warning-zone px-4 py-3 text-sm leading-6 text-amber-700 dark:text-amber-200">
-        {{ t('admin.usage.cleanup.warning') }}
-      </div>
-
-      <div class="admin-surface p-4">
-        <div class="flex items-center justify-between">
-          <h4 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
-            {{ t('admin.usage.cleanup.recentTasks') }}
-          </h4>
-          <button type="button" class="btn btn-ghost btn-sm" @click="loadTasks">
-            {{ t('common.refresh') }}
-          </button>
-        </div>
-
-        <div class="mt-3 space-y-2">
-          <div v-if="tasksLoading" class="text-sm text-gray-500 dark:text-gray-400">
-            {{ t('admin.usage.cleanup.loadingTasks') }}
-          </div>
-          <div v-else-if="tasks.length === 0" class="text-sm text-gray-500 dark:text-gray-400">
-            {{ t('admin.usage.cleanup.noTasks') }}
-          </div>
-          <div v-else class="space-y-2">
-            <div
-              v-for="task in tasks"
-              :key="task.id"
-              class="brand-floating-card flex flex-col gap-2 px-3 py-2 text-sm text-slate-600 dark:text-slate-300"
-            >
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span :class="statusClass(task.status)" class="rounded-full px-2 py-0.5 text-xs font-semibold">
-                    {{ statusLabel(task.status) }}
-                  </span>
-                  <span class="text-xs text-gray-400">#{{ task.id }}</span>
-                  <button
-                    v-if="canCancel(task)"
-                    type="button"
-                    class="btn btn-ghost btn-xs text-rose-600 hover:text-rose-700 dark:text-rose-300"
-                    @click="openCancelConfirm(task)"
-                  >
-                    {{ t('admin.usage.cleanup.cancel') }}
-                  </button>
-                </div>
-                <div class="text-xs text-gray-400">
-                  {{ formatDateTime(task.created_at) }}
-                </div>
-              </div>
-              <div class="flex flex-wrap items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
-                <span>{{ t('admin.usage.cleanup.range') }}: {{ formatRange(task) }}</span>
-                <span>{{ t('admin.usage.cleanup.deletedRows') }}: {{ task.deleted_rows.toLocaleString() }}</span>
-              </div>
-              <div v-if="task.error_message" class="text-xs text-rose-500">
-                {{ task.error_message }}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <Pagination
-          v-if="tasksTotal > tasksPageSize"
-          class="mt-4"
-          :total="tasksTotal"
-          :page="tasksPage"
-          :page-size="tasksPageSize"
-          :page-size-options="[5]"
-          :show-page-size-selector="false"
-          :show-jump="true"
-          @update:page="handleTaskPageChange"
-          @update:pageSize="handleTaskPageSizeChange"
-        />
-      </div>
+  <PDialog :open="show" :title="t('admin.usage.cleanup.title')" :close-label="t('common.close')" width="wide" @close="handleClose">
+    <div class="cleanup-body">
+      <p class="cleanup-scope">{{ cleanupScope }}</p>
+      <UsageFilters v-model="localFilters" :model-options="cleanupModelOptions" :start-date="localStartDate" :end-date="localEndDate" mode="cleanup" :exporting="false" :show-actions="false" @change="noop" />
+      <PInlineAlert tone="warning">{{ t('admin.usage.cleanup.warning') }}</PInlineAlert>
+      <section class="cleanup-tasks">
+        <header><h3>{{ t('admin.usage.cleanup.recentTasks') }}</h3><PIconButton icon="refresh" :label="t('common.refresh')" :disabled="tasksLoading" @click="loadTasks" /></header>
+        <PSpinner v-if="tasksLoading && !tasks.length" :label="t('admin.usage.cleanup.loadingTasks')" />
+        <PEmptyState v-else-if="!tasks.length" :title="t('admin.usage.cleanup.noTasks')" illustration="empty" />
+        <PRecordCard v-for="task in tasks" :key="task.id">
+          <template #identity><span>#{{ task.id }}</span> <time>{{ formatDateTime(task.created_at) }}</time></template>
+          <template #status><PBadge :tone="statusTone(task.status)">{{ statusLabel(task.status) }}</PBadge></template>
+          <template #summary><dl><div><dt>{{ t('admin.usage.cleanup.range') }}</dt><dd>{{ formatRange(task) }}</dd></div><div><dt>{{ t('admin.usage.cleanup.deletedRows') }}</dt><dd>{{ task.deleted_rows.toLocaleString() }}</dd></div></dl><PInlineAlert v-if="task.error_message" tone="danger">{{ task.error_message }}</PInlineAlert></template>
+          <template v-if="canCancel(task)" #actions><PButton :disabled="canceling" @click="openCancelConfirm(task)">{{ t('admin.usage.cleanup.cancel') }}</PButton></template>
+        </PRecordCard>
+        <PPagination v-if="tasksTotal > tasksPageSize" :total="tasksTotal" :page="tasksPage" :page-size="tasksPageSize" :label="t('admin.usage.cleanup.recentTasks')" :previous-label="t('pagination.previous')" :next-label="t('pagination.next')" @update:page="handleTaskPageChange" @update:page-size="handleTaskPageSizeChange" />
+      </section>
     </div>
-
-    <template #footer>
-      <div class="flex justify-end gap-3">
-        <button type="button" class="btn btn-secondary" @click="handleClose">
-          {{ t('common.cancel') }}
-        </button>
-        <button type="button" class="btn btn-danger" :disabled="submitting" @click="openConfirm">
-          {{ submitting ? t('admin.usage.cleanup.submitting') : t('admin.usage.cleanup.submit') }}
-        </button>
-      </div>
-    </template>
-  </BaseDialog>
-
-  <ConfirmDialog
-    :show="confirmVisible"
-    :title="t('admin.usage.cleanup.confirmTitle')"
-    :message="t('admin.usage.cleanup.confirmMessage')"
-    :confirm-text="t('admin.usage.cleanup.confirmSubmit')"
-    danger
-    @confirm="submitCleanup"
-    @cancel="confirmVisible = false"
-  >
-    <p class="break-words text-sm text-gray-700 dark:text-gray-200">{{ cleanupScope }}</p>
-  </ConfirmDialog>
-
-  <ConfirmDialog
-    :show="cancelConfirmVisible"
-    :title="t('admin.usage.cleanup.cancelConfirmTitle')"
-    :message="t('admin.usage.cleanup.cancelConfirmMessage')"
-    :confirm-text="t('admin.usage.cleanup.cancelConfirm')"
-    danger
-    @confirm="cancelTask"
-    @cancel="cancelConfirmVisible = false"
-  />
-</template>
-
-<script setup lang="ts">
+    <template #footer><PButton @click="handleClose">{{ t('common.cancel') }}</PButton><PButton variant="danger" :loading="submitting" @click="openConfirm">{{ t('admin.usage.cleanup.submit') }}</PButton></template>
+  </PDialog>
+  <PDialog :open="confirmVisible" :title="t('admin.usage.cleanup.confirmTitle')" :close-label="t('common.close')" width="narrow" @close="confirmVisible = false">
+    <PInlineAlert tone="warning">{{ t('admin.usage.cleanup.confirmMessage') }}</PInlineAlert><p class="cleanup-scope">{{ cleanupScope }}</p>
+    <template #footer><PButton @click="confirmVisible = false">{{ t('common.cancel') }}</PButton><PButton variant="danger" :loading="submitting" @click="submitCleanup">{{ t('admin.usage.cleanup.confirmSubmit') }}</PButton></template>
+  </PDialog>
+  <PDialog :open="cancelConfirmVisible" :title="t('admin.usage.cleanup.cancelConfirmTitle')" :close-label="t('common.close')" width="narrow" @close="cancelConfirmVisible = false">
+    <p>{{ t('admin.usage.cleanup.cancelConfirmMessage') }}</p>
+    <template #footer><PButton @click="cancelConfirmVisible = false">{{ t('common.cancel') }}</PButton><PButton variant="danger" :loading="canceling" @click="cancelTask">{{ t('admin.usage.cleanup.cancelConfirm') }}</PButton></template>
+  </PDialog>
+</template><script setup lang="ts">
 import { computed, ref, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import Pagination from '@/components/common/Pagination.vue'
+import { PBadge, PButton, PDialog, PEmptyState, PIconButton, PInlineAlert, PPagination, PRecordCard, PSpinner, type Tone } from '@/components/passion'
 import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
 import { adminUsageAPI } from '@/api/admin/usage'
 import type { AdminUsageQueryParams, UsageCleanupTask, CreateUsageCleanupTaskRequest } from '@/api/admin/usage'
@@ -226,16 +131,7 @@ const statusLabel = (status: string) => {
   return map[status] || status
 }
 
-const statusClass = (status: string) => {
-  const map: Record<string, string> = {
-    pending: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-200',
-    running: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-200',
-    succeeded: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200',
-    failed: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200',
-    canceled: 'bg-gray-200 text-gray-600 dark:bg-dark-600 dark:text-gray-300'
-  }
-  return map[status] || 'bg-gray-100 text-gray-600'
-}
+const statusTone = (status: string): Tone => ({ pending: 'warning', running: 'info', succeeded: 'success', failed: 'danger', canceled: 'neutral' } as Record<string, Tone>)[status] || 'neutral'
 
 const formatDateTime = (value?: string | null) => {
   if (!value) return '--'
@@ -428,3 +324,14 @@ onUnmounted(() => {
   stopPolling()
 })
 </script>
+
+<style scoped>
+.cleanup-body, .cleanup-tasks { display: grid; gap: var(--p-space-16); min-width: 0; }
+.cleanup-scope { font: var(--p-type-label); color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.cleanup-tasks header { display: flex; justify-content: space-between; align-items: center; gap: var(--p-space-8); }
+.cleanup-tasks h3 { font: var(--p-type-body); font-weight: 600; }
+.cleanup-tasks time { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.cleanup-tasks dl { display: flex; flex-wrap: wrap; gap: var(--p-space-12) var(--p-space-24); margin: 0; }
+.cleanup-tasks dt { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.cleanup-tasks dd { margin: 4px 0 0; font: var(--p-type-label); }
+</style>

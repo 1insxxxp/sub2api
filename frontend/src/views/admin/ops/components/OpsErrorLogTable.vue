@@ -1,9 +1,9 @@
 <template>
-  <div class="flex h-full min-h-0 flex-col">
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden" :class="flat ? '' : 'card'">
-      <IpGeoBatchToolbar :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
+  <div class="ops-error-records flex h-full min-h-0 flex-col">
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden" >
+      <IpGeoBatchToolbar passion :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
 
-      <DataTable
+      <DataTable passion
         :columns="columns" :mobile-layout="{ title: 'model', status: 'status', subtitle: 'user', summary: ['message', 'account', 'created_at'] }"
         :data="rows"
         :loading="loading"
@@ -22,9 +22,7 @@
         </template>
 
         <template #cell-type="{ row }">
-          <span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium" :class="getTypeBadge(row).className">
-            {{ getTypeBadge(row).label }}
-          </span>
+          <PBadge :tone="getTypeBadge(row).tone">{{ getTypeBadge(row).label }}</PBadge>
         </template>
 
         <template #cell-endpoint="{ row }">
@@ -153,22 +151,15 @@
         </template>
 
         <template #cell-actions="{ row }">
-          <button
-            type="button"
-            class="rounded p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-600 dark:hover:text-primary-400"
-            :title="t('admin.ops.errorLog.details')"
-            @click.stop="emit('openErrorDetail', row.id)"
-          >
-            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-          </button>
+          <PIconButton icon="eye" :label="t('admin.ops.errorLog.details')" @click.stop="emit('openErrorDetail', row.id)" />
         </template>
 
-        <template #empty><EmptyState :message="t('admin.ops.errorLog.noErrors')" /></template>
+        <template #empty><PEmptyState :title="t('admin.ops.errorLog.noErrors')" illustration="empty" /></template>
       </DataTable>
     </div>
 
     <div class="flex-shrink-0">
-      <Pagination
+      <PPagination :label="t('nav.adminUsage')" :previous-label="t('pagination.previous')" :next-label="t('pagination.next')" :size-label="t('pagination.perPage')" :page-size-options="[10, 20, 50, 100]" :loading="loading"
         v-if="total > 0"
         :total="total"
         :page="page"
@@ -184,8 +175,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DataTable from '@/components/common/DataTable.vue'
-import EmptyState from '@/components/common/EmptyState.vue'
-import Pagination from '@/components/common/Pagination.vue'
+import { PBadge, PEmptyState, PIconButton, PPagination, type Tone } from '@/components/passion'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import type { OpsErrorLog } from '@/api/admin/ops'
@@ -260,31 +250,31 @@ function formatRequestType(type: number | null | undefined): string {
 }
 
 // 徽章配色对齐用量明细(UsageTable)的 bg-X-100/text-X-800 体系
-function getTypeBadge(log: OpsErrorLog): { label: string; className: string } {
+function getTypeBadge(log: OpsErrorLog): { label: string; tone: Tone } {
   const phase = String(log.phase || '').toLowerCase()
   const owner = String(log.error_owner || '').toLowerCase()
 
   if (isUpstreamRow(log)) {
-    return { label: t('admin.ops.errorLog.typeUpstream'), className: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' }
+    return { label: t('admin.ops.errorLog.typeUpstream'), tone: 'danger' }
   }
   if (phase === 'request' && owner === 'client') {
-    return { label: t('admin.ops.errorLog.typeRequest'), className: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' }
+    return { label: t('admin.ops.errorLog.typeRequest'), tone: 'warning' }
   }
   if (phase === 'auth' && owner === 'client') {
-    return { label: t('admin.ops.errorLog.typeAuth'), className: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' }
+    return { label: t('admin.ops.errorLog.typeAuth'), tone: 'info' }
   }
   if (phase === 'account_auth') {
-    return { label: t('admin.ops.errorLog.typeAccountAuth'), className: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200' }
+    return { label: t('admin.ops.errorLog.typeAccountAuth'), tone: 'warning' }
   }
   if (phase === 'routing' && owner === 'platform') {
-    return { label: t('admin.ops.errorLog.typeRouting'), className: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200' }
+    return { label: t('admin.ops.errorLog.typeRouting'), tone: 'info' }
   }
   if (phase === 'internal' && owner === 'platform') {
-    return { label: t('admin.ops.errorLog.typeInternal'), className: 'bg-gray-100 text-gray-800 dark:bg-dark-700 dark:text-gray-200' }
+    return { label: t('admin.ops.errorLog.typeInternal'), tone: 'neutral' }
   }
 
   const fallback = phase || owner || t('common.unknown')
-  return { label: fallback, className: 'bg-gray-100 text-gray-800 dark:bg-dark-700 dark:text-gray-200' }
+  return { label: fallback, tone: 'neutral' }
 }
 
 interface Props {
@@ -343,3 +333,11 @@ function formatSmartMessage(msg: string): string {
   return msg.length > 200 ? msg.substring(0, 200) + '...' : msg
 }
 </script>
+
+<style scoped>
+.ops-error-records { gap: var(--p-space-12); color: var(--p-color-text); }
+.ops-error-records :deep(.text-gray-900), .ops-error-records :deep(.text-gray-800), .ops-error-records :deep(.text-gray-700) { color: var(--p-color-text); }
+.ops-error-records :deep(.text-gray-600), .ops-error-records :deep(.text-gray-500), .ops-error-records :deep(.text-gray-400) { color: var(--p-color-text-secondary); }
+.ops-error-records :deep(.admin-data-table), .ops-error-records :deep(.admin-table-body) { background: var(--p-color-surface); border-color: var(--p-color-border-subtle); }
+.ops-error-records :deep(.sticky-header-cell) { background: var(--p-color-surface-muted); border-color: var(--p-color-border-subtle); }
+</style>

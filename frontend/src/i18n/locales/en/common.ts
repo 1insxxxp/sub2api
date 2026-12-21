@@ -1,5 +1,7 @@
 export default {
   common: {
+    sortBy: "Sort by",
+    loadFailed: "Unable to load options. Please try again.",
     appearance: { palette: 'Palette', blue: 'Blue', teal: 'Teal', coral: 'Coral', graphite: 'Graphite' },
     groupTags: { label: 'Group tag', none: 'None', chat: 'Chat', image: 'Image', airp: 'AIRP', text: 'Label text', placeholder: 'Custom label, up to 20 characters', color: 'Label color', hexColor: 'Hex color', preview: 'Preview', reusable: 'Saved labels', usage: '{count} groups' },
     loading: 'Loading...',
