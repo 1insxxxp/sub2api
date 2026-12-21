@@ -93,14 +93,14 @@
 
 .passion-ui {
   color-scheme: light;
-  --p-color-canvas: #f7f9fc;
+  --p-color-canvas: #f7f8fa;
   --p-color-surface: #ffffff;
   --p-color-surface-raised: #ffffff;
-  --p-color-surface-muted: #f2f5f9;
-  --p-color-text: #202b3c;
-  --p-color-text-secondary: #546176;
+  --p-color-surface-muted: #f1f2f4;
+  --p-color-text: #22252b;
+  --p-color-text-secondary: #5b606b;
   --p-color-text-disabled: #748093;
-  --p-color-border-subtle: #dce3ec;
+  --p-color-border-subtle: #dfe1e5;
   --p-color-border-control: #8190a6;
   --p-color-primary: #2459c4;
   --p-color-primary-hover: #1e45a3;
@@ -109,8 +109,8 @@
   --p-color-brand-hover: #1e45a3;
   --p-color-on-brand: #ffffff;
   --p-color-brand-soft: #edf4ff;
-  --p-color-hover: #f2f5fa;
-  --p-color-active: #e7edf5;
+  --p-color-hover: #f1f2f4;
+  --p-color-active: #e7e9ed;
   --p-color-focus: #2459c4;
   --p-color-success: #236733;
   --p-color-success-soft: #e8f6e8;
@@ -134,14 +134,14 @@
 
 .passion-ui[data-theme="dark"] {
   color-scheme: dark;
-  --p-color-canvas: #131619;
-  --p-color-surface: #191d22;
-  --p-color-surface-raised: #242a31;
-  --p-color-surface-muted: #2a3038;
-  --p-color-text: #eef3fa;
-  --p-color-text-secondary: #b1bdcc;
+  --p-color-canvas: #101113;
+  --p-color-surface: #191a1d;
+  --p-color-surface-raised: #242529;
+  --p-color-surface-muted: #2b2d32;
+  --p-color-text: #eeeff2;
+  --p-color-text-secondary: #b5b7bf;
   --p-color-text-disabled: #8b98aa;
-  --p-color-border-subtle: #353e49;
+  --p-color-border-subtle: #393b42;
   --p-color-border-control: #7e8fa4;
   --p-color-primary: #8cb8ff;
   --p-color-primary-hover: #b2d0ff;
@@ -150,8 +150,8 @@
   --p-color-brand-hover: #b2d0ff;
   --p-color-on-brand: #10213e;
   --p-color-brand-soft: #203858;
-  --p-color-hover: #272e37;
-  --p-color-active: #323b47;
+  --p-color-hover: #292b30;
+  --p-color-active: #33363d;
   --p-color-focus: #8cb8ff;
   --p-color-success: #96de9b;
   --p-color-success-soft: #203a27;

@@ -1,3 +1,4 @@
+import '@/views/user/__tests__/nativeDialog'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 
@@ -29,8 +30,10 @@ describe('EmptyResponseClaimDialog', () => {
     })
 
     const panel = wrapper.get('[data-testid="empty-response-claim-panel"]')
-    expect(panel.classes()).toContain('max-sm:rounded-b-none')
-    expect(panel.classes()).toContain('max-sm:w-full')
+    expect(panel.element).toBeInstanceOf(HTMLDialogElement)
+    expect(panel.attributes('open')).toBeDefined()
+    expect(panel.get('h2').text()).toBe('usage.emptyResponse.title')
+    expect(panel.get('textarea').attributes('maxlength')).toBe('255')
     expect(wrapper.text()).toContain('claude-opus-4-6')
     expect(wrapper.text()).toContain('$12.500000')
     expect(wrapper.text()).toContain('usage.emptyResponse.outputTokens')

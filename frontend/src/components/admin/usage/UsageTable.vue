@@ -1,5 +1,5 @@
 <template>
-  <div :class="[flat ? '' : 'card overflow-hidden', { 'usage-mobile-cards': compactMobile }]">
+  <div :class="[flat ? '' : 'card overflow-hidden', { 'usage-mobile-cards': compactMobile, 'passion-usage-table': passion }]">
     <div
       v-if="showIpGeoToolbar"
       class="flex items-center justify-end gap-2 border-b border-gray-200 px-4 py-2 dark:border-dark-700"
@@ -19,7 +19,8 @@
     <div class="overflow-auto">
       <DataTable
         :columns="columns"
-        :mobile-layout="compactMobile ? { title: 'user', subtitle: 'model', status: 'stream', summary: ['group', 'tokens', 'cost', 'created_at'] } : undefined"
+        :mobile-layout="compactMobile ? { title: passion ? 'model' : 'user', subtitle: passion ? 'api_key' : 'model', status: 'stream', summary: ['group', 'tokens', 'cost', 'created_at'] } : undefined"
+        :desktop-breakpoint="passion ? 1024 : 768"
         :data="data"
         :loading="loading"
         :server-side-sort="serverSideSort"
@@ -373,6 +374,8 @@
       v-if="tokenTooltipVisible"
       ref="tokenTooltipEl"
       class="fixed z-[9999] pointer-events-none"
+      :class="{ 'passion-ui usage-token-popover': passion }"
+      v-bind="passion ? appearance : {}"
       :style="{
         left: tokenTooltipPosition.x + 'px',
         top: tokenTooltipPosition.y + 'px'
@@ -615,6 +618,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { computed, nextTick, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -689,6 +693,7 @@ interface Props {
   /** 嵌入统一卡片内使用：去掉自身卡片外观 */
   compactMobile?: boolean
   flat?: boolean
+  passion?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -711,6 +716,7 @@ const emit = defineEmits<{
   compensationClaim: [row: AdminUsageLog]
 }>()
 const { t } = useI18n()
+const appearance = usePassionAppearance()
 const appStore = useAppStore()
 const copiedRequestId = ref<string | null>(null)
 const displayUsageTokens = (row: AdminUsageLog, field: 'input' | 'output'): string =>

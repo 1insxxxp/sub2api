@@ -1,12 +1,14 @@
 <template>
-  <div class="flex min-h-0 flex-1 flex-col">
-    <div class="card flex min-h-0 flex-1 flex-col overflow-hidden">
+  <div class="flex min-h-0 flex-1 flex-col" :class="{ 'passion-error-table': passion }">
+    <div :class="passion ? 'usage-error-records' : 'card flex min-h-0 flex-1 flex-col overflow-hidden'">
       <IpGeoBatchToolbar :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
 
       <DataTable
         :columns="columns"
         :data="rows"
         :loading="loading"
+        :desktop-breakpoint="passion ? 1024 : 768"
+        :mobile-layout="passion ? { title: 'model', subtitle: 'key_name', status: 'status', summary: ['category', 'message', 'created_at'] } : undefined"
         clickable-rows
         server-side-sort
         default-sort-key="created_at"
@@ -106,6 +108,8 @@
       <Pagination
         v-if="total > 0"
         variant="compact"
+        :passion="passion"
+        :loading="loading"
         class="mt-4"
         :page="page"
         :page-size="pageSize"
@@ -115,7 +119,7 @@
       />
     </div>
 
-    <UserErrorDetailModal v-model:show="showDetail" :error-id="selectedId" />
+    <UserErrorDetailModal v-model:show="showDetail" :error-id="selectedId" :passion="passion" />
   </div>
 </template>
 
@@ -147,6 +151,7 @@ const props = defineProps<{
   pageSize: number
   /** 列设置:仅显示这些 key 的列;不传则全显(key 须与 allColumns 一致) */
   visibleColumnKeys?: string[]
+  passion?: boolean
 }>()
 
 const emit = defineEmits<{

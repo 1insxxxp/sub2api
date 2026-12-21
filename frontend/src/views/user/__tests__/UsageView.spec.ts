@@ -330,6 +330,20 @@ describe('user UsageView', () => {
     wrapper.unmount()
   })
 
+  it('retries failed records in isolation and keeps the selected summary', async () => {
+    query.mockRejectedValueOnce(new Error('Unavailable'))
+    const wrapper = mountUsageView()
+    await flushPromises()
+    const retry = wrapper.get('.usage-records-section .p-error-state button')
+    expect(wrapper.get('.usage-records-section').text()).toContain('Failed to load')
+    await retry.trigger('click')
+    await flushPromises()
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(getStats).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('.usage-records-section .p-error-state').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('loads logs, stats, model stats, and snapshot on first render', async () => {
     const wrapper = mountUsageView()
     await flushPromises()

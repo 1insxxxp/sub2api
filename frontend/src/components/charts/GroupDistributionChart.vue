@@ -1,11 +1,14 @@
 <template>
-  <div class="card p-4">
+  <div :class="passion ? 'usage-distribution' : 'card p-4'">
     <div class="mb-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
         {{ t('admin.dashboard.groupDistribution') }}
       </h3>
+      <PSegmentedControl v-if="passion && showMetricToggle" :model-value="metric" :label="t('admin.dashboard.groupDistribution')"
+        :options="[{ value: 'tokens', label: t('admin.dashboard.metricTokens') }, { value: 'actual_cost', label: t('admin.dashboard.metricActualCost') }]"
+        @update:model-value="emit('update:metric', $event as DistributionMetric)" />
       <div
-        v-if="showMetricToggle"
+        v-else-if="showMetricToggle"
         class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-700 dark:bg-dark-800"
       >
         <button
@@ -34,7 +37,7 @@
       <LoadingSpinner />
     </div>
     <div v-else-if="displayGroupStats.length > 0 && chartData" class="flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-6">
-      <div class="mx-auto h-44 w-44 shrink-0 sm:h-48 sm:w-48">
+      <div :class="passion ? 'usage-chart-ring' : 'mx-auto h-44 w-44 shrink-0 sm:h-48 sm:w-48'">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
       <div class="max-h-48 min-w-0 w-full flex-1 overflow-x-auto overflow-y-auto">
@@ -117,6 +120,8 @@ import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { GroupStat, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
 import { formatCompactNumber, formatTokenCount } from '@/utils/format'
+import { PSegmentedControl } from '@/components/passion'
+import { usePassionColors } from '@/composables/usePassionAppearance'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
@@ -126,6 +131,7 @@ type DistributionMetric = 'tokens' | 'actual_cost'
 
 const props = withDefaults(defineProps<{
   groupStats: GroupStat[]
+  passion?: boolean
   loading?: boolean
   metric?: DistributionMetric
   showMetricToggle?: boolean
@@ -176,7 +182,10 @@ const toggleBreakdown = async (type: string, id: number | string) => {
   }
 }
 
-const chartColors = [
+const theme = usePassionColors()
+const chartColors = computed(() => props.passion
+  ? [theme.value.chart1, theme.value.chart2, theme.value.chart3, theme.value.chart4, theme.value.chart5, theme.value.chart6]
+  : [
   '#3b82f6',
   '#10b981',
   '#f59e0b',
@@ -187,7 +196,7 @@ const chartColors = [
   '#f97316',
   '#6366f1',
   '#84cc16'
-]
+])
 
 const displayGroupStats = computed(() => {
   if (!props.groupStats?.length) return []
@@ -204,7 +213,7 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayGroupStats.value.map((g) => toFiniteNumber(props.metric === 'actual_cost' ? g.actual_cost : g.total_tokens)),
-        backgroundColor: chartColors.slice(0, displayGroupStats.value.length),
+        backgroundColor: props.passion ? displayGroupStats.value.map((_, i) => chartColors.value[i % chartColors.value.length]) : chartColors.value.slice(0, displayGroupStats.value.length),
         borderWidth: 0
       }
     ]
@@ -212,6 +221,7 @@ const chartData = computed(() => {
 })
 
 const doughnutOptions = computed(() => ({
+  ...(props.passion ? { animation: false as const, cutout: '76%' } : {}),
   responsive: true,
   maintainAspectRatio: false,
   plugins: {

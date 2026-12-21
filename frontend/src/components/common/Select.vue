@@ -1,5 +1,5 @@
 <template>
-  <div class="relative" ref="containerRef">
+  <div class="relative" ref="containerRef" :class="{ 'passion-ui passion-select': passion }" v-bind="passion ? appearance : {}">
     <button
       ref="triggerRef"
       type="button"
@@ -57,6 +57,8 @@
           <div
             ref="dropdownRef"
             class="select-dropdown-portal"
+            :class="{ 'passion-ui passion-select': passion }"
+            v-bind="passion ? appearance : {}"
             :style="dropdownStyle"
             role="listbox"
             tabindex="-1"
@@ -150,13 +152,16 @@
 </template>
 
 <script setup lang="ts">
+import '@/styles/passion-picker-adapters.css'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
 
 const { t } = useI18n()
+const appearance = usePassionAppearance()
 
 // Instance ID for unique click-outside detection
 const instanceId = `select-${Math.random().toString(36).substring(2, 9)}`
@@ -169,6 +174,7 @@ export interface SelectOption {
 }
 
 interface Props {
+  passion?: boolean
   modelValue: string | number | boolean | null | undefined
   options: SelectOption[] | Array<Record<string, unknown>>
   placeholder?: string
