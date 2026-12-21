@@ -1216,14 +1216,15 @@
         { "path": "frontend/src/views/HomeView.vue", "styleGuard": true, "publicComponents": ["PBadge", "PIcon", "PIconButton"] },
         { "path": "frontend/src/components/layout/PublicPreferences.vue", "styleGuard": true, "publicComponents": ["PIconButton"] },
         { "path": "frontend/src/components/layout/PublicLogo.vue", "styleGuard": true },
+        { "path": "frontend/src/components/home/GatewayLight.vue", "styleGuard": true },
         { "path": "frontend/src/components/common/WechatServiceButton.vue", "styleGuard": true, "publicComponents": ["PButton", "PDialog"] },
         { "path": "frontend/src/components/home/UsagePreview.vue", "styleGuard": true, "publicComponents": ["PBadge", "PChartFrame", "PIcon", "PSegmentedControl"] },
         { "path": "frontend/src/components/home/IntegrationExample.vue", "styleGuard": true, "publicComponents": ["PIconButton", "PSegmentedControl"] }
       ],
       "regions": ["响应式导航、公告、左标题/中间自有品牌视觉/右能力清单及双操作", "可滚动模型家族带、交替用量图与代码接入展示、多列页尾", "本地合成数据、真实配置的API地址/文档/客服及权限入口"],
-      "compatibility": ["保留管理员自定义首页优先于默认首页、紧凑模式、模型广场授权、模型状态、文档、客服、品牌和登录身份分流", "默认营销首页不加载旧白天和夜间动画；保留四套色盘、浅深主题和减少动态设置，主要图形使用本站静态 Logo，不复用 Vercel 代码、品牌或客户资源", "移动导航支持点击外部、Escape回焦和触控；产品区仍只显示合成示例，复制当前规范化API地址与代码不发出生成请求"],
+      "compatibility": ["保留管理员自定义首页优先于默认首页、紧凑模式、模型广场授权、模型状态、文档、客服、品牌和登录身份分流", "默认营销首页不加载旧白天和夜间场景；原创网关 P 标识替代内置旧 Logo，准确识别管理员上传的新 Logo 并继续显示；桌面 2D Canvas 光照随鼠标改变，触屏与减少动态使用静态终态", "移动导航支持点击外部、Escape回焦和触控；产品区仍只显示合成示例，复制当前规范化API地址与代码不发出生成请求"],
       "remaining": ["真机与辅助技术验收、站点定制内容复核"],
-      "evidence": ["docs/design/marketing-home.md", "frontend/src/views/__tests__/HomeView.spec.ts", "frontend/src/views/__tests__/HomeView.compact.spec.ts", "frontend/src/i18n/__tests__/homeLocales.spec.ts", "frontend/passion-preview/check_public.py"]
+      "evidence": ["docs/design/marketing-home.md", "frontend/src/views/__tests__/HomeView.spec.ts", "frontend/src/views/__tests__/HomeView.compact.spec.ts", "frontend/src/components/layout/__tests__/PublicLogo.spec.ts", "frontend/src/components/home/__tests__/GatewayLight.spec.ts", "frontend/src/i18n/__tests__/homeLocales.spec.ts", "frontend/passion-preview/check_public.py"]
     },
     {
       "id": "auth-entry",

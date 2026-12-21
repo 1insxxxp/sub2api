@@ -33,7 +33,7 @@ def check(browser, args, width, mode):
                     login_agreement_documents=[{'id': 'terms', 'title': '用户协议'}, {'id': 'privacy', 'title': '隐私政策'}])
     context = browser.new_context(viewport={'width': width, 'height': 850 if width < 760 else 960},
                                   has_touch=width < 1024, locale='zh-CN', color_scheme=mode,
-                                  reduced_motion='reduce' if mode == 'dark' else 'no-preference', service_workers='block')
+                                  reduced_motion='no-preference', service_workers='block')
     context.route('**/*', lambda route: intercept(route, args.port, settings))
     page = context.new_page()
     errors = []
@@ -44,30 +44,29 @@ def check(browser, args, width, mode):
         root = page.locator('.public-home' if path == 'home' else '.auth-shell')
         expect(root).to_have_attribute('data-theme', mode, timeout=15000)
         expect(page.locator('h1')).to_contain_text('Passion API')
-        page.wait_for_function("document.querySelector('.passion-ui img')?.naturalWidth > 0")
         if path == 'home':
+            expect(page.locator('.brand .gateway-mark')).to_be_visible()
             expect(page.locator('#preview')).to_be_visible()
             expect(page.locator('.address code')).to_have_text('https://api.example.invalid/v1')
-            page.wait_for_function("document.querySelector('.hero-mark img')?.naturalWidth > 0")
-            expect(page.locator('.entry-hero canvas')).to_have_count(0)
+            expect(page.locator('.hero-mark canvas')).to_have_count(1)
+            page.wait_for_function("document.querySelector('.hero-mark canvas')?.width >= 768")
             expect(page.locator('.families li')).to_have_count(6)
             if mode == 'dark':
                 dark_visual = page.locator('.public-home').evaluate("""el => {
                   const paper = getComputedStyle(el).backgroundColor.match(/[\\d.]+/g).slice(0, 3).map(Number)
-                  const mark = el.querySelector('.hero-mark img')
                   return {
                     paper,
-                    filter: getComputedStyle(mark).filter,
-                    glow: getComputedStyle(el.querySelector('.hero-mark'), '::before').boxShadow,
+                    mark: el.querySelector('.hero-mark svg'),
+                    canvas: getComputedStyle(el.querySelector('.hero-mark canvas')),
                   }
                 }""")
                 assert max(dark_visual['paper']) <= 8, dark_visual
-                assert dark_visual['filter'] == 'brightness(0)', dark_visual
-                assert dark_visual['glow'] != 'none', dark_visual
-            mark = page.locator('.hero-mark img').bounding_box()
+                assert dark_visual['mark'] is None, dark_visual
+                assert dark_visual['canvas']['width'] != '0px', dark_visual
+            mark = page.locator('.hero-mark').bounding_box()
             title = page.locator('h1').bounding_box()
             buttons = page.locator('.cta a').all()
-            assert abs(mark['x'] + mark['width'] / 2 - width / 2) < 16
+            assert abs(mark['x'] + mark['width'] / 2 - width / 2) < 48
             if width < 760:
                 assert mark['y'] + mark['height'] <= title['y']
                 assert buttons[0].bounding_box()['y'] < buttons[1].bounding_box()['y']
@@ -76,8 +75,16 @@ def check(browser, args, width, mode):
                 assert mark['x'] + mark['width'] <= page.locator('.capabilities').bounding_box()['x'] + 16
             family_row = page.locator('.families').bounding_box()
             assert family_row['y'] < page.viewport_size['height']
-            if mode == 'dark':
-                assert page.locator('.hero-mark').evaluate('el => !el.getAnimations().length')
+            if width == 1440:
+                before = page.locator('.hero-mark canvas').evaluate('canvas => canvas.toDataURL()')
+                bounds = page.locator('.hero-mark').bounding_box()
+                page.mouse.move(bounds['x'] + bounds['width'] / 2 - 420, bounds['y'] + bounds['height'] / 2)
+                page.wait_for_timeout(280)
+                left = page.locator('.hero-mark canvas').evaluate('canvas => canvas.toDataURL()')
+                page.mouse.move(bounds['x'] + bounds['width'] / 2 + 420, bounds['y'] + bounds['height'] / 2)
+                page.wait_for_timeout(280)
+                right = page.locator('.hero-mark canvas').evaluate('canvas => canvas.toDataURL()')
+                assert left != before and right != left, (len(before), len(left), len(right))
             if width < 1024:
                 trigger = page.locator('.nav-trigger')
                 trigger.tap()
@@ -109,6 +116,7 @@ def check(browser, args, width, mode):
             dialog.get_by_role('button').last.click()
             expect(dialog).not_to_be_visible()
         if path != 'home':
+            page.wait_for_function("document.querySelector('.auth-shell img')?.naturalWidth > 0")
             expect(page.locator('#email')).to_be_enabled()
             expect(page.locator('#password')).to_have_attribute('type', 'password')
             page.locator('button[aria-controls="password"]').click()

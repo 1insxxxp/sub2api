@@ -8,6 +8,7 @@ import { PBadge, PIcon, PIconButton } from '@/components/passion'
 import PublicPreferences from '@/components/layout/PublicPreferences.vue'
 import PublicLogo from '@/components/layout/PublicLogo.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
+import GatewayLight from '@/components/home/GatewayLight.vue'
 import UsagePreview from '@/components/home/UsagePreview.vue'
 import IntegrationExample from '@/components/home/IntegrationExample.vue'
 import WechatServiceButton from '@/components/common/WechatServiceButton.vue'
@@ -69,7 +70,7 @@ onMounted(() => {
   <div v-else v-bind="appearance" class="passion-ui public-home" :class="{ compact }" :data-testid="compact ? 'compact-home' : 'default-home'">
     <header :class="{ scrolled: y > 0 }">
       <nav ref="nav" class="limit" :aria-label="t('home.entry.menu')" @keydown.esc="closeMenu" @focusout="handleFocusOut">
-        <a href="#start" class="brand" :aria-label="siteName" @click="open = false"><PublicLogo width="32" height="32" /></a>
+        <a href="#start" class="brand" :aria-label="siteName" @click="open = false"><PublicLogo marketing width="24" height="24" /></a>
         <PIconButton ref="trigger" class="nav-trigger" :icon="open ? 'x' : 'menu'" :label="t(open ? 'common.close' : 'home.entry.menu')"
           :aria-expanded="open" aria-controls="home-links" @click="open = !open" />
         <div id="home-links" class="links" :class="{ open }" @click="closeLinkMenu">
@@ -94,10 +95,8 @@ onMounted(() => {
           <span class="read">{{ t('home.entry.read') }} <PIcon name="chevronRight" size="small" /></span>
         </a>
         <div class="hero-content">
-          <PublicLogo v-if="compact" width="60" height="60" />
-          <div v-else class="hero-mark" aria-hidden="true">
-            <img src="/logo-passion-api-mark.png" width="256" height="256" alt="" fetchpriority="high" />
-          </div>
+          <PublicLogo v-if="compact" marketing width="60" height="60" />
+          <GatewayLight v-else class="hero-mark" :dark="appearance['data-theme'] === 'dark'" />
           <h1 id="home-title"><bdi>{{ siteName }}</bdi><span v-if="!compact">{{ t('home.entry.gateway') }}</span></h1>
           <p v-if="compact" class="subtitle">{{ siteSubtitle }}</p>
           <ul v-else class="capabilities">
@@ -133,7 +132,7 @@ onMounted(() => {
     </main>
     <footer class="limit">
       <div v-if="!compact" class="directory">
-        <a class="signature" href="#start"><PublicLogo width="32" height="32" />{{ siteName }}</a>
+        <a class="signature" href="#start"><PublicLogo marketing width="24" height="24" />{{ siteName }}</a>
         <div>
           <h2>{{ t('home.entry.platform') }}</h2>
           <RouterLink v-if="showPlaza" to="/model-plaza">{{ t('nav.modelPlaza') }}</RouterLink>
@@ -162,26 +161,30 @@ onMounted(() => {
 
 <style scoped>
 .public-home {
-  --paper: color-mix(in srgb, var(--p-color-canvas) 70%, var(--p-color-surface));
-  --ink: color-mix(in srgb, var(--p-color-text) 70%, black);
+  --paper: color-mix(in srgb, var(--p-color-surface) 97.6%, black);
+  --ink: color-mix(in srgb, var(--p-color-text) 65%, black);
+  --control: var(--p-color-surface);
   --rule: color-mix(in srgb, var(--p-color-border-subtle) 72%, var(--p-color-surface));
   --gutter: var(--p-space-24);
-  --rail: 124px;
+  --rail: clamp(124px, 20svh - 60px, 172px);
   min-height: 100svh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
   background: var(--paper);
   color: var(--ink);
 }
 .public-home[data-theme="dark"] {
-  --paper: color-mix(in srgb, var(--p-color-canvas) 18%, black);
+  --paper: black;
   --ink: var(--p-color-text);
+  --control: color-mix(in srgb, var(--p-color-surface) 40%, black);
+  --rule: color-mix(in srgb, var(--ink) 17%, black);
 }
-.limit { width: min(1600px, 100% - 2 * var(--gutter)); margin-inline: auto; }
+.limit { width: min(1400px, 100% - 2 * var(--gutter)); margin-inline: auto; }
 header { position: sticky; top: 0; z-index: var(--p-layer-navigation); background: var(--paper); }
 header.scrolled { box-shadow: 0 1px var(--rule); }
 nav, a, .actions, .links, .cta, .announcement span, .families, .families li, .colophon { display: flex; align-items: center; }
-nav { min-height: var(--p-space-64); gap: var(--p-space-24); }
+nav { min-height: var(--p-space-64); gap: var(--p-space-32); }
 a { min-height: var(--p-target); width: fit-content; gap: var(--p-space-6); }
 .brand img, .signature img { max-width: 88px; width: auto; height: 32px; object-fit: contain; }
 .brand { flex-shrink: 0; }
@@ -195,7 +198,7 @@ a { min-height: var(--p-target); width: fit-content; gap: var(--p-space-6); }
   border-radius: var(--p-radius-control);
   min-height: max(34px, var(--p-target));
   border: 1px solid var(--rule);
-  background: var(--p-color-surface);
+  background: var(--control);
   justify-content: center;
   font-weight: 500;
 }
@@ -215,40 +218,17 @@ main { scroll-margin-top: var(--p-space-64); }
 .capabilities, .families { list-style: none; padding: 0; margin: 0; }
 .hero-content {
   display: grid;
+  isolation: isolate;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: var(--p-space-24);
   grid-template-areas: 'title mark list' 'buttons mark list';
   align-content: center;
   align-items: center;
-  padding-block: var(--p-space-40) var(--p-space-64);
+  padding-block: var(--p-space-40) 72px;
 }
-h1 { grid-area: title; font-size: 3.875rem; line-height: 1.08; font-weight: 500; }
+h1 { grid-area: title; font-size: 3.875rem; line-height: 1.04; font-weight: 500; overflow-wrap: anywhere; }
 h1 span { display: block; }
-.hero-mark {
-  grid-area: mark;
-  position: relative;
-  isolation: isolate;
-  width: 256px;
-  aspect-ratio: 1;
-  display: grid;
-  align-content: center;
-  filter: drop-shadow(0 6px 5px color-mix(in srgb, var(--ink) 25%, transparent)) drop-shadow(0 12px 18px color-mix(in srgb, var(--ink) 13%, transparent));
-}
-.hero-mark::before {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  inset: 18%;
-  border-radius: 50%;
-  pointer-events: none;
-}
-.hero-mark img { position: relative; z-index: 1; display: block; width: 100%; height: auto; filter: brightness(0); transform: translateX(-4%); }
-.public-home[data-theme="dark"] .hero-mark { filter: none; }
-.public-home[data-theme="dark"] .hero-mark::before {
-  box-shadow:
-    0 0 56px 40px color-mix(in srgb, var(--p-color-text) 11%, transparent),
-    0 0 112px 72px color-mix(in srgb, var(--p-color-text) 5%, transparent);
-}
-.public-home[data-theme="dark"] .hero-mark img { filter: brightness(0); }
+.hero-mark { grid-area: mark; width: 192px; z-index: -1; transform: translateY(-8px); }
 .capabilities { grid-area: list; justify-self: end; width: min(100%, 356px); font: var(--p-type-body-large); line-height: 2; }
 .subtitle { white-space: pre-line; }
 .cta { grid-area: buttons; gap: var(--p-space-12); margin-top: var(--p-space-32); flex-wrap: wrap; }
@@ -279,7 +259,7 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
 @media (max-width: 1199px) {
   h1 { font-size: 3.375rem; }
   .capabilities { width: min(100%, 294px); }
-  .hero-mark { width: 216px; }
+  .hero-mark { width: 168px; }
   .links { gap: var(--p-space-16); }
   .actions { gap: var(--p-space-8); }
   .showcase, #examples { column-gap: 6%; }
@@ -297,7 +277,7 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
   .actions { display: grid; width: 100%; grid-template-columns: 1fr 1fr; padding-top: var(--p-space-12); border-top: 1px solid var(--rule); }
   .actions a { width: 100%; }
   h1 { font-size: 2.75rem; }
-  .hero-mark { width: 184px; }
+  .hero-mark { width: 144px; }
   .capabilities { font-size: 0.875rem; width: min(100%, 248px); }
   .cta { gap: var(--p-space-8); }
   .cta a { padding-inline: var(--p-space-16); font-size: 0.875rem; }
@@ -310,7 +290,7 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
   .public-home { --rail: 104px; }
   .announcement { margin-top: 0; flex-direction: column; }
   .hero-content { display: flex; flex-direction: column; justify-content: center; text-align: center; padding-block: var(--p-space-32) var(--p-space-48); }
-  .hero-mark { width: 216px; height: auto; margin-bottom: var(--p-space-20); }
+  .hero-mark { width: 168px; margin-bottom: var(--p-space-48); }
   h1 { font-size: 2.875rem; line-height: 1.18; }
   .capabilities { width: 100%; color: var(--p-color-text-secondary); font-size: 1rem; margin-top: var(--p-space-16); line-height: 1.5; }
   .capabilities li:not(.subtitle) { display: none; }
@@ -327,7 +307,7 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
 @media (max-width: 359px), (max-width: 759px) and (max-height: 740px) {
   .public-home { --gutter: var(--p-space-16); --rail: 72px; }
   .hero-content { padding-block: var(--p-space-12) var(--p-space-24); }
-  .hero-mark { width: 140px; margin-bottom: var(--p-space-8); }
+  .hero-mark { width: 108px; margin-bottom: var(--p-space-16); }
   h1 { font-size: 2.25rem; }
   .capabilities { margin-top: var(--p-space-8); font-size: 0.875rem; }
   .cta { margin-top: var(--p-space-16); gap: var(--p-space-8); }
@@ -335,10 +315,5 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
 }
 @media (prefers-reduced-motion: no-preference) {
   .public-home, header, a, .read { transition: background-color var(--p-motion-theme), color var(--p-motion-theme); }
-  .hero-mark { animation: settle 760ms var(--p-motion-easing); transition: transform var(--p-motion-illustration) var(--p-motion-easing); }
-  @keyframes settle { from { opacity: 0; transform: translateY(12px) scale(.9); } }
-  @media (hover: hover) {
-    .hero-mark:hover { transform: translateY(-6px); }
-  }
 }
 </style>
