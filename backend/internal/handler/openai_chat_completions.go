@@ -97,6 +97,12 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", invalidStreamFieldTypeMessage)
 		return
 	}
+	var deliveredOutputTokens *service.DownstreamOutputTokenCollector
+	if reqStream {
+		var restoreDeliveredOutputTokens func()
+		deliveredOutputTokens, restoreDeliveredOutputTokens = service.AttachDownstreamOutputTokenCollector(c, reqModel)
+		defer restoreDeliveredOutputTokens()
+	}
 	if _, err := service.ValidateOpenAIServiceTierField(body); err != nil {
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
@@ -366,6 +372,11 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 			if res == nil {
 				return
 			}
+			// Responses-compatible upstreams can send visible output without a
+			// terminal usage event. Snapshot what was actually written before the
+			// asynchronous usage task takes ownership of the result.
+			service.ApplyDeliveredOpenAIOutputTokens(res, deliveredOutputTokens)
+			service.ApplyMissingOpenAIResponsesInputEstimate(res, body)
 			stampOpenAIRequestedReasoningEffort(res, c)
 			userAgent := c.GetHeader("User-Agent")
 			clientIP := ip.GetClientIP(c)

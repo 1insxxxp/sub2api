@@ -530,6 +530,7 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 		// 池委派 OpenAI 网关链的结果按 OpenAI 口径入账（见 submitDelegatedOpenAIUsage）。
 		submitDelegatedUsage := func() {
 			service.ApplyDeliveredOpenAIOutputTokens(delegatedResult, deliveredOutputTokens)
+			service.ApplyMissingOpenAIResponsesInputEstimate(delegatedResult, body)
 			quotaPlatform := service.QuotaPlatform(c.Request.Context(), apiKey)
 			if isPoolAttempt {
 				quotaPlatform = service.QuotaPlatform(attemptPolicy.AttemptCtx, apiKey)
