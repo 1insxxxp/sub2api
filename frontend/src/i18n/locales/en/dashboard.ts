@@ -1278,6 +1278,7 @@ export default {
     totp: {
       title: 'Two-Factor Authentication (2FA)',
       description: 'Enhance account security with Google Authenticator or similar apps',
+      loadFailed: 'Unable to load two-factor authentication status. Please retry.',
       enabled: 'Enabled',
       enabledAt: 'Enabled at',
       notEnabled: 'Not Enabled',

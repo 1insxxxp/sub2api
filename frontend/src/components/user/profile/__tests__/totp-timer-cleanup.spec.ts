@@ -1,3 +1,4 @@
+import '@/views/user/__tests__/nativeDialog'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import TotpSetupModal from '@/components/user/profile/TotpSetupModal.vue'
@@ -141,7 +142,7 @@ describe('TOTP 弹窗定时器清理', () => {
     await flushPromises()
 
     await wrapper.get('input[type="password"]').setValue('correct horse battery staple')
-    await wrapper.get('button[type="button"].btn-primary').trigger('click')
+    await wrapper.get('button[type="button"][data-variant="primary"]').trigger('click')
     await flushPromises()
 
     expect(mocks.showError).toHaveBeenCalledWith('setup failed')

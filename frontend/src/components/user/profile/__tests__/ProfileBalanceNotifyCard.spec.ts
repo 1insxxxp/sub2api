@@ -51,7 +51,7 @@ describe('ProfileBalanceNotifyCard', () => {
       props: { enabled: true, threshold: null, extraEmails: [], systemDefaultThreshold: 5, userEmail: '' }
     })
     await wrapper.get('input[type="email"]').setValue('new@example.com')
-    await button(wrapper, 'common.add').trigger('click')
+    await wrapper.get('[data-testid="profile-notify-add-form"]').trigger('submit')
     await button(wrapper, 'profile.balanceNotify.sendCode').trigger('click')
     if (action === 'remove') await button(wrapper, 'profile.balanceNotify.removeEmail').trigger('click')
     else wrapper.unmount()
@@ -87,7 +87,7 @@ describe('ProfileBalanceNotifyCard', () => {
 
     for (const email of emails) {
       await wrapper.get('input[type="email"]').setValue(email)
-      await button(wrapper, 'common.add').trigger('click')
+      await wrapper.get('[data-testid="profile-notify-add-form"]').trigger('submit')
     }
     expect(pendingRows(wrapper)).toHaveLength(3)
     expect(pendingEmails(wrapper)).toEqual(emails)
@@ -101,7 +101,7 @@ describe('ProfileBalanceNotifyCard', () => {
       await row.get('input').setValue('123456')
     }
     for (const row of pendingRows(wrapper).slice(0, 2)) {
-      await row.findAll('button').find(item => item.text() === 'profile.balanceNotify.verify')!.trigger('click')
+      await row.get('form').trigger('submit')
     }
     expect(verifyNotifyEmail.mock.calls).toEqual(emails.slice(0, 2).map(email => [email, '123456']))
 

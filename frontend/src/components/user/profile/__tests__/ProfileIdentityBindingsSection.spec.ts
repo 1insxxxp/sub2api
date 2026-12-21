@@ -336,7 +336,7 @@ describe('ProfileIdentityBindingsSection', () => {
 
     await wrapper.get('[data-testid="profile-binding-email-code-input"]').setValue('123456')
     await wrapper.get('[data-testid="profile-binding-email-password-input"]').setValue('new-password')
-    await wrapper.get('[data-testid="profile-binding-email-submit"]').trigger('click')
+    await wrapper.get('[data-testid="profile-binding-email-form"]').trigger('submit')
 
     expect(userApiMocks.bindEmailIdentity).toHaveBeenCalledWith({
       email: 'bound@example.com',
@@ -498,7 +498,7 @@ describe('ProfileIdentityBindingsSection', () => {
     await wrapper.get('[data-testid="profile-binding-email-password-input"]').setValue(
       'current-password'
     )
-    await wrapper.get('[data-testid="profile-binding-email-submit"]').trigger('click')
+    await wrapper.get('[data-testid="profile-binding-email-form"]').trigger('submit')
 
     expect(userApiMocks.bindEmailIdentity).toHaveBeenCalledWith({
       email: 'new@example.com',
@@ -533,7 +533,7 @@ describe('ProfileIdentityBindingsSection', () => {
       await wrapper.setProps({
         user: createUser({ email: 'updated-elsewhere@example.com', email_bound: emailBound }),
       })
-      await wrapper.get('[data-testid="profile-binding-email-submit"]').trigger('click')
+      await wrapper.get('[data-testid="profile-binding-email-form"]').trigger('submit')
       await flushPromises()
 
       expect(userApiMocks.bindEmailIdentity).toHaveBeenCalledWith({
@@ -630,7 +630,7 @@ describe('ProfileIdentityBindingsSection', () => {
       await wrapper.get('[data-testid="profile-binding-email-input"]').setValue('new@example.com')
       await wrapper.get('[data-testid="profile-binding-email-code-input"]').setValue('123456')
       await wrapper.get('[data-testid="profile-binding-email-password-input"]').setValue('current-password')
-      await wrapper.get('[data-testid="profile-binding-email-submit"]').trigger('click')
+      await wrapper.get('[data-testid="profile-binding-email-form"]').trigger('submit')
       await flushPromises()
       await wrapper.setProps({ user: createUser({ email_bound: true, balance: 20 }) })
 
@@ -648,7 +648,7 @@ describe('ProfileIdentityBindingsSection', () => {
       await wrapper.get('[data-testid="profile-binding-email-input"]').setValue('New@Example.com')
       await wrapper.get('[data-testid="profile-binding-email-code-input"]').setValue('123456')
       await wrapper.get('[data-testid="profile-binding-email-password-input"]').setValue('current-password')
-      await wrapper.get('[data-testid="profile-binding-email-submit"]').trigger('click')
+      await wrapper.get('[data-testid="profile-binding-email-form"]').trigger('submit')
       await flushPromises()
 
       expect(wrapper.get<HTMLInputElement>('[data-testid="profile-binding-email-input"]').element.value).toBe('new@example.com')
