@@ -16,14 +16,27 @@ const host = ref<HTMLElement>()
 const paused = ref(false)
 const daylight = ref<{ time: number; x: number; y: number }>()
 const dayMounted = ref(!props.dark)
+const daySceneReady = ref(false)
 const nightMounted = ref(props.dark)
 watch(() => props.dark, dark => {
   if (dark) nightMounted.value = true
   else dayMounted.value = true
 })
 // Keep the outgoing canvas intact until it is fully covered by the next scene.
-function releaseDay() { if (props.dark) dayMounted.value = false }
+function releaseDay() {
+  if (!props.dark) return
+  dayMounted.value = false
+  daySceneReady.value = false
+}
 function releaseNight() { if (!props.dark) nightMounted.value = false }
+function handleDaySceneReady() {
+  clouds.splice(0).forEach(cloud => cloud.cancel())
+  daySceneReady.value = true
+}
+function handleDaySceneUnavailable() {
+  daySceneReady.value = false
+  syncDayMotion()
+}
 const inView = ref(true)
 const visibility = useDocumentVisibility()
 const motion = usePreferredReducedMotion()
@@ -54,13 +67,20 @@ function layoutFlight() {
       effect.setKeyframes(frames)
       return
     }
-    const motion = node.animate(frames, { duration: 48000, iterations: Infinity, delay: -10500 })
+    const motion = node.animate(frames, {
+      duration: 62_000 + flock[index].phase * 4_000,
+      iterations: Infinity,
+      delay: -6_000 - flock[index].phase * 5_000,
+    })
     if (!running.value || props.dark) motion.pause()
     tracks.push(motion)
   })
 }
 function syncDayMotion() {
-  if (reduced.value) return stopDayMotion()
+  if (reduced.value) {
+    daySceneReady.value = false
+    return stopDayMotion()
+  }
   const cloudLayers = host.value?.querySelectorAll<HTMLElement>('.distant, .near')
   if (!props.dark && !clouds.length && cloudLayers?.length === cloudDrifts.length
     && [...cloudLayers].every(cloud => typeof cloud.animate === 'function')) {
@@ -94,8 +114,9 @@ onBeforeUnmount(stopDayMotion)
         </div>
       </Transition>
       <Transition name="atmosphere" :duration="reduced ? 0 : 1400" @after-leave="releaseDay">
-        <div v-show="!dark" class="scene-layer day" data-testid="home-day-sky">
-          <DaySkyScene v-if="dayMounted && !reduced" :paused="!running || dark" :resume="daylight" @suspend="daylight = $event" />
+        <div v-show="!dark" class="scene-layer day" :class="{ 'is-rendered': daySceneReady }" data-testid="home-day-sky">
+          <DaySkyScene v-if="dayMounted && !reduced" :paused="!running || dark" :resume="daylight"
+            @ready="handleDaySceneReady" @unavailable="handleDaySceneUnavailable" @suspend="daylight = $event" />
           <img class="cloud distant" :src="cloudImage" alt="" width="1380" height="920" decoding="async" draggable="false" />
           <img class="cloud near" :src="cloudImage" alt="" width="1380" height="920" decoding="async" draggable="false" />
           <div class="solar-wash" />
@@ -128,11 +149,13 @@ onBeforeUnmount(stopDayMotion)
 
 <style scoped>
 .home-atmosphere, .scenery, .scene-layer { position: absolute; inset: 0; pointer-events: none; }
+.home-atmosphere { z-index: 0; isolation: isolate; }
 .scenery { overflow: hidden; }
 .scene-layer { overflow: hidden; }
-.bird-layer { position: absolute; inset: 0; z-index: 1; transition: opacity 720ms ease; }
+.bird-layer { position: absolute; inset: 0; z-index: 5; transition: opacity 720ms ease; }
 .bird-layer.is-night { opacity: 0; }
 .day { container-type: size; background: linear-gradient(180deg, #65b5f1, #def2ff 85%); }
+.day.is-rendered .cloud { opacity: 0; transition: opacity 900ms ease; }
 .day::after { content: ''; position: absolute; inset: 0; background: linear-gradient(95deg, rgb(245 251 255 / 94%), rgb(232 246 255 / 74%) 29%, transparent 68%); pointer-events: none; }
 .night { background: #080d16; }
 .night :deep(.relay-scene) { mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 35%) 28%, black 56%); }
@@ -150,7 +173,7 @@ onBeforeUnmount(stopDayMotion)
   animation: solar-breathe 18s ease-in-out infinite;
   will-change: opacity, transform;
 }
-.flock { position: absolute; inset: 0; color: #274865; opacity: .85; }
+.flock { position: absolute; inset: 0; color: #274865; opacity: .8; }
 .flock span {
   position: absolute;
   inset: 0 auto auto 0;
@@ -171,7 +194,7 @@ onBeforeUnmount(stopDayMotion)
 }
 :is(.is-paused, .is-night) .flock :is(svg, .wing, .tip) { animation-play-state: paused; }
 :is(.is-paused) .solar-wash { animation-play-state: paused; }
-.motion-toggle { position: absolute; right: var(--p-gutter); bottom: var(--p-space-16); z-index: 2; pointer-events: auto; background: var(--p-color-surface); border: 1px solid var(--p-color-border-subtle); }
+.motion-toggle { position: absolute; right: var(--p-gutter); bottom: var(--p-space-16); z-index: 6; pointer-events: auto; background: var(--p-color-surface); border: 1px solid var(--p-color-border-subtle); }
 .atmosphere-enter-active { z-index: 1; transition: opacity 1400ms cubic-bezier(.22, .6, .3, 1); }
 .atmosphere-enter-from { opacity: 0; }
 .atmosphere-leave-active { z-index: 0; }
@@ -214,6 +237,6 @@ onBeforeUnmount(stopDayMotion)
 @media (prefers-reduced-motion: reduce) {
   .cloud, .flock svg, .wing, .tip, .solar-wash { animation: none; }
   .wing { transform: rotate(-8deg); }
-  .bird-layer, .atmosphere-enter-active, .atmosphere-leave-active { transition: none; }
+  .cloud, .bird-layer, .atmosphere-enter-active, .atmosphere-leave-active { transition: none; }
 }
 </style>

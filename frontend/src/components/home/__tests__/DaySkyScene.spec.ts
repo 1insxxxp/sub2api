@@ -68,6 +68,13 @@ afterEach(() => {
 })
 
 describe('Day sky lifecycle', () => {
+  it('signals when the first procedural sky frame is ready', async () => {
+    const page = render(true)
+    await page.vm.$nextTick()
+
+    expect(page.emitted('ready')).toHaveLength(1)
+  })
+
   it('renders a static initial frame while paused and cancels rendering on pause', async () => {
     const page = render(true)
     await page.vm.$nextTick()
@@ -100,6 +107,7 @@ describe('Day sky lifecycle', () => {
     await page.vm.$nextTick()
     expect(event.defaultPrevented).toBe(true)
     expect(page.classes()).not.toContain('is-ready')
+    expect(page.emitted('unavailable')).toHaveLength(1)
     expect(state.frames.size).toBe(0)
     await page.setProps({ paused: true })
     await page.setProps({ paused: false })
@@ -115,6 +123,8 @@ describe('Day sky lifecycle', () => {
     await page.vm.$nextTick()
     expect(state.render).toHaveBeenCalledTimes(2)
     expect(page.classes()).toContain('is-ready')
+    expect(page.emitted('ready')).toHaveLength(2)
+    expect(page.emitted('unavailable')).toHaveLength(1)
     expect(state.frames.size).toBe(paused ? 0 : 1)
     const canvas = page.element
     page.unmount()

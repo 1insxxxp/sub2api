@@ -135,7 +135,7 @@ a { min-height: var(--p-target); gap: var(--p-space-6); font-weight: 500; border
 .public-home:not(.compact) .entry-hero { min-height: calc(100svh - 48px); display: grid; align-items: center; }
 .public-home:not(.compact) .hero-content { padding-block: 132px 112px; }
 .public-home[data-theme="dark"] .entry-hero { color: var(--p-color-text); }
-.hero-content { position: relative; padding-block: clamp(72px, 11svh, 132px) clamp(84px, 12svh, 144px); }
+.hero-content { position: relative; z-index: 1; padding-block: clamp(72px, 11svh, 132px) clamp(84px, 12svh, 144px); }
 h1 { font-size: 4.75rem; line-height: 1.06; font-weight: 650; max-width: 70%; }
 .subtitle { font-size: 2rem; font-weight: 500; line-height: 1.4; max-width: 60%; text-wrap: balance; margin-top: var(--p-space-16); white-space: pre-line; }
 .intro { margin-top: var(--p-space-12); max-width: min(48%, 440px); font: var(--p-type-body-large); line-height: 1.75; color: var(--p-color-text-secondary); text-wrap: pretty; }

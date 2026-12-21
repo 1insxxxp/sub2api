@@ -16,7 +16,7 @@ vi.mock('@vueuse/core', () => ({
   useIntersectionObserver: (_target: unknown, callback: typeof state.intersect) => { state.intersect = callback }
 }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock('../DaySkyScene.vue', () => ({ __esModule: true, default: { name: 'DaySkyTest', props: ['paused', 'resume'], emits: ['suspend'], template: '<canvas class="day-test" :data-paused="paused" />' } }))
+vi.mock('../DaySkyScene.vue', () => ({ __esModule: true, default: { name: 'DaySkyTest', props: ['paused', 'resume'], emits: ['ready', 'unavailable', 'suspend'], template: '<canvas class="day-test" :data-paused="paused" />' } }))
 vi.mock('../RelayScene.vue', () => ({ __esModule: true, default: { props: ['paused'], template: '<canvas class="night-test" :data-paused="paused" />' } }))
 
 const pages: ReturnType<typeof mount>[] = []
@@ -58,6 +58,24 @@ describe('Home atmosphere', () => {
     page.unmount()
     pages.pop()
     expect(animation.cancel).toHaveBeenCalledTimes(2)
+  })
+
+  it('fades and retires the static cloud fallback after the procedural sky is ready', async () => {
+    const animation = { play: vi.fn(), pause: vi.fn(), cancel: vi.fn() } as unknown as Animation
+    vi.spyOn(HTMLElement.prototype, 'animate').mockReturnValue(animation)
+    const page = render()
+    await flushPromises()
+
+    page.findComponent({ name: 'DaySkyTest' }).vm.$emit('ready')
+    await nextTick()
+
+    expect(page.get('.day').classes()).toContain('is-rendered')
+    expect(animation.cancel).toHaveBeenCalledTimes(2)
+
+    page.findComponent({ name: 'DaySkyTest' }).vm.$emit('unavailable')
+    await nextTick()
+    expect(page.get('.day').classes()).not.toContain('is-rendered')
+    expect(HTMLElement.prototype.animate).toHaveBeenCalledTimes(4)
   })
 
   it('updates independent paths in place on resize and disposes them on reduced motion and exit', async () => {

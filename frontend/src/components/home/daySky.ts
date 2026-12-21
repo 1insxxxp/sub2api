@@ -53,9 +53,9 @@ float cloudShape(vec3 p) {
   float portrait = 1.0 - smoothstep(0.56, 1.15, uAspect);
   // Slow, bounded advection keeps a cloud bank in frame during long visits.
   float nearLayer = 1.0 - smoothstep(0.25, 1.3, p.y);
-  float breeze = sin(uTime * 0.017) * mix(0.36, 0.88, nearLayer);
-  p.x += breeze + sin(p.y * 1.7 + p.z * 0.8 + uTime * 0.075) * 0.08;
-  p.y -= sin(p.x * 1.35 - p.z * 0.6 + uTime * 0.045) * 0.065;
+  float breeze = sin(uTime * 0.026) * mix(0.42, 0.96, nearLayer);
+  p.x += breeze + sin(p.y * 1.7 + p.z * 0.8 + uTime * 0.055) * 0.11;
+  p.y -= sin(p.x * 1.35 - p.z * 0.6 + uTime * 0.038) * 0.085;
   vec3 q = p - vec3(uAspect * 1.78, -1.82 - portrait * 0.55, 0.0);
   float d = ellipsoid(q, vec3(-1.0, -0.18, -0.15), vec3(1.65, 0.67, 1.0));
   d = mergeCloud(d, ellipsoid(q, vec3(-0.45, 0.45, 0.1), vec3(1.03, 0.98, 1.05)));
@@ -69,32 +69,33 @@ float cloudShape(vec3 p) {
 float density(vec3 p, bool detailed) {
   float shape = cloudShape(p);
   if (shape > 0.4) return 0.0;
-  vec3 wind = vec3(uTime * 0.009, -uTime * 0.003, uTime * 0.002);
+  vec3 wind = vec3(uTime * 0.013, -uTime * 0.0045, uTime * 0.003);
   vec3 q = p * 0.56 + wind;
   float base = texture(uNoise, q).r;
   float billow = texture(uNoise, q * 2.1 + vec3(0.32, -0.14, 0.23) + wind * 0.35).r;
   // Broad billows reshape the silhouette. Fine erosion only affects the outer shell.
-  float field = -shape + (base - 0.49) * 1.65 + (billow - 0.5) * 0.56;
+  float field = -shape + (base - 0.49) * 1.72 + (billow - 0.5) * 0.68;
   if (detailed) {
     float edge = 1.0 - smoothstep(0.0, 0.45, -shape);
     float wisps = texture(uNoise, q * 5.2 + wind * 0.7).r;
-    field -= (1.0 - wisps) * edge * 0.14;
+    field -= (1.0 - wisps) * edge * 0.2;
   }
-  return smoothstep(-0.09, 0.3, field);
+  return smoothstep(-0.07, 0.24, field);
 }
 float highClouds(vec2 screen) {
-  // Distant streaks stretch along the wind. They never share the foreground outline.
-  float drift = screen.x + uTime * 0.014;
-  float curl = 0.11 * sin(drift * 1.35 + screen.y * 2.1);
-  vec3 q = vec3(drift * 0.16, screen.y * 0.84 - drift * 0.09 + curl, 0.43 + uTime * 0.002);
+  // Upper wisps drift more slowly than the foreground bank and gently shear in the wind.
+  float wind = uTime * 0.01;
+  float drift = screen.x + wind + sin(screen.y * 1.1 + wind * 0.8) * 0.065;
+  float curl = 0.075 * sin(drift * 1.15 + screen.y * 1.8 + wind * 0.7);
+  vec3 q = vec3(drift * 0.16, screen.y * 0.84 - drift * 0.09 + curl, 0.43 + wind * 0.18);
   float streaks = texture(uNoise, q).r * 0.66 + texture(uNoise, q * 2.7).r * 0.34;
   float altitude = (screen.y - 1.26 - screen.x * 0.055) * 1.7;
-  return smoothstep(0.47, 0.71, streaks) * exp(-altitude * altitude);
+  return smoothstep(0.38, 0.84, streaks) * exp(-altitude * altitude) * 0.74;
 }
 void main() {
   vec2 screen = (vUv * 2.0 - 1.0) * vec2(uAspect * 2.4, 2.4);
   vec3 sky = mix(vec3(0.74, 0.91, 1.0), vec3(0.064, 0.385, 0.88), pow(vUv.y, 0.78));
-  sky = mix(sky, vec3(0.96, 0.985, 1.0), highClouds(screen + uPointer * 0.025) * 0.38);
+  sky = mix(sky, vec3(0.96, 0.985, 1.0), highClouds(screen + uPointer * 0.025) * 0.26);
   vec4 cloud = vec4(0.0);
   vec3 sun = normalize(vec3(-0.65, 1.0, 0.7));
   for (int i = 0; i < 28; i++) {
@@ -103,13 +104,13 @@ void main() {
     float amount = density(p, true);
     if (amount > 0.001) {
       float shadow = density(p + sun * 0.42, false) * 0.58 + density(p + sun * 1.05, false) * 0.42;
-      float transmission = exp(-shadow * 1.75);
+      float transmission = exp(-shadow * 2.05);
       float ambient = smoothstep(-2.3, 0.9, p.y);
-      vec3 shade = mix(vec3(0.47, 0.64, 0.82), vec3(0.68, 0.79, 0.9), ambient);
+      vec3 shade = mix(vec3(0.4, 0.57, 0.75), vec3(0.64, 0.76, 0.87), ambient);
       // Soft skylight fills the shadows, while thin edges receive more transmitted sunlight.
-      vec3 color = mix(shade, vec3(1.025, 1.015, 0.99), transmission * 0.85 + 0.15);
+      vec3 color = mix(shade, vec3(1.035, 1.02, 0.985), transmission * 0.88 + 0.12);
       color = mix(color, sky, mix(0.22, 0.035, smoothstep(-1.3, 0.7, depth)));
-      float alpha = 1.0 - exp(-amount * 0.52);
+      float alpha = 1.0 - exp(-amount * 0.62);
       cloud.rgb += (1.0 - cloud.a) * color * alpha;
       cloud.a += (1.0 - cloud.a) * alpha;
       if (cloud.a > 0.985) break;

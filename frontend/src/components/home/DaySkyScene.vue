@@ -12,7 +12,7 @@ import { cloudNoise, skyFragmentShader, skyResolution, skyVertexShader } from '.
 
 type DayFrame = { time: number; x: number; y: number }
 const props = defineProps<{ paused?: boolean; resume?: DayFrame }>()
-const emit = defineEmits<{ suspend: [frame: DayFrame] }>()
+const emit = defineEmits<{ ready: []; unavailable: []; suspend: [frame: DayFrame] }>()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const ready = ref(false)
 let dispose: (() => void) | undefined
@@ -69,10 +69,12 @@ onMounted(() => {
   const draw = () => {
     try {
       renderer.render(scene, camera)
+      if (!ready.value) emit('ready')
       ready.value = true
     } catch {
       failed = true
       ready.value = false
+      emit('unavailable')
       stop()
     }
   }
@@ -120,6 +122,7 @@ onMounted(() => {
     event.preventDefault()
     failed = true
     ready.value = false
+    emit('unavailable')
     stop()
   }
   const restored = () => {
@@ -166,6 +169,7 @@ onBeforeUnmount(() => dispose?.())
 .day-sky-canvas {
   position: absolute;
   inset: 0;
+  z-index: 4;
   display: block;
   width: 100%;
   height: 100%;
