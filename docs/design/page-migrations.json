@@ -188,7 +188,8 @@
       "mode": "main",
       "component": "frontend/src/features/prompt-audit/PromptAuditView.vue",
       "shell": "passion-admin",
-      "status": "pending"
+      "status": "review",
+      "unit": "admin-prompt-audit"
     },
     {
       "id": "main:/admin/proxies",
@@ -1894,6 +1895,66 @@
       ],
       "remaining": ["真实首次安装与服务重启未执行", "移动真机、读屏与跨浏览器验收"],
       "evidence": ["frontend/src/views/setup/__tests__/SetupWizardView.spec.ts", "frontend/src/__tests__/vite-cache.spec.ts", "frontend/passion-preview/check_setup.py"]
+    },
+    {
+      "id": "admin-prompt-audit",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/features/prompt-audit/PromptAuditView.vue",
+          "publicComponents": ["PButton", "PDialog", "PInlineAlert", "PSwitch", "PTabs"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/features/prompt-audit/components/AuditFilterFields.vue",
+          "publicComponents": ["PFormField", "PInput", "PSelect"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/features/prompt-audit/components/EventDetailDialog.vue",
+          "publicComponents": ["PDialog", "PTabs"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/features/prompt-audit/components/EventIdentity.vue",
+          "publicComponents": ["PIconButton"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/features/prompt-audit/components/EventWorkspace.vue",
+          "publicComponents": ["PButton", "PCheckbox", "PEmptyState", "PIcon", "PIconButton", "PInlineAlert", "PListToolbar", "PRecordCard", "PSearchInput", "PStatusBadge", "PTable"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/features/prompt-audit/components/FilterDeleteDialog.vue",
+          "publicComponents": ["PButton", "PDialog", "PInlineAlert", "PSegmentedControl"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/features/prompt-audit/components/EndpointPool.vue",
+          "publicComponents": ["PButton", "PCheckbox", "PDialog", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInput", "PStatusBadge", "PSwitch"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/features/prompt-audit/components/PolicyPanel.vue",
+          "publicComponents": ["PCheckbox", "PFormField", "PInlineAlert", "PInput", "PSearchInput", "PSegmentedControl"],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/features/prompt-audit/components/RuntimeOverview.vue",
+          "publicComponents": ["PIconButton", "PInlineAlert", "PStatusBadge"],
+          "styleGuard": true
+        }
+      ],
+      "regions": ["事件列表、筛选、身份字段和详情", "单条、批量和按条件删除", "运行状态、节点编辑、策略和同步阻止确认"],
+      "compatibility": ["保留管理员和风控权限、节点探测与密钥保留规则，切换页签保留草稿", "列表使用脱敏预览，详情保留完整提示词与历史摘要回退；删除预览随条件变化失效", "沿用 Pagination 的 Passion 模式，日期时间沿用原生控件"],
+      "remaining": ["跨浏览器、读屏、真机和实际节点联调"],
+      "evidence": [
+        "frontend/passion-preview/check_prompt_audit.py",
+        "frontend/src/features/prompt-audit/__tests__/PromptAuditView.spec.ts",
+        "frontend/src/features/prompt-audit/__tests__/components.spec.ts",
+        "frontend/src/features/prompt-audit/__tests__/integrationSurface.spec.ts"
+      ]
     },
     {
       "id": "admin-workbench",
