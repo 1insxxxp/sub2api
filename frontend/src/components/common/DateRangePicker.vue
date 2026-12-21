@@ -1,8 +1,10 @@
 <template>
-  <div class="relative" ref="containerRef">
+  <div class="relative" ref="containerRef" :class="{ 'passion-ui passion-date-picker': passion }" v-bind="passion ? appearance : {}">
     <button
       type="button"
       @click="toggle"
+      :aria-label="ariaLabel ? [ariaLabel, startDate, endDate].join(' ') : undefined"
+      :aria-expanded="isOpen"
       :class="['date-picker-trigger', isOpen && 'date-picker-trigger-open']"
     >
       <span class="date-picker-icon">
@@ -38,7 +40,8 @@
         <div
           v-if="isOpen"
           data-test="date-picker-sheet"
-          :class="isMobilePicker ? 'date-picker-mobile-sheet fixed inset-x-2 bottom-2' : 'date-picker-dropdown'"
+          :class="[isMobilePicker ? 'date-picker-mobile-sheet fixed inset-x-2 bottom-2' : 'date-picker-dropdown', passion && 'passion-ui passion-date-picker']"
+          v-bind="passion ? appearance : {}"
           @click.stop
         >
           <div v-if="isMobilePicker" class="date-picker-mobile-header">
@@ -102,7 +105,9 @@
 </template>
 
 <script setup lang="ts">
+import '@/styles/passion-picker-adapters.css'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 
@@ -113,6 +118,8 @@ interface DatePreset {
 }
 
 interface Props {
+  passion?: boolean
+  ariaLabel?: string
   startDate: string
   endDate: string
 }
@@ -127,6 +134,7 @@ const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
 const { t, locale } = useI18n()
+const appearance = usePassionAppearance()
 
 const isOpen = ref(false)
 const isMobilePicker = ref(false)

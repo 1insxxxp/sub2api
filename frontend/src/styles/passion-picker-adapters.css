@@ -1,0 +1,15 @@
+/* Searchable legacy selects and date presets remain compatibility adapters. */
+.passion-ui[data-theme].passion-select .select-trigger, .passion-ui[data-theme].passion-date-picker .date-picker-trigger { min-height: max(var(--p-target), 36px); border: 1px solid var(--p-color-border-control); border-radius: var(--p-radius-control); background: var(--p-color-surface); color: var(--p-color-text); box-shadow: none; font: var(--p-input-font); }
+.passion-ui[data-theme].passion-select :is(.select-value, .select-icon), .passion-ui[data-theme].passion-date-picker :is(.date-picker-value, .date-picker-icon, .date-picker-chevron) { color: inherit; }
+.passion-ui[data-theme].passion-select.select-dropdown-portal, .passion-ui[data-theme].passion-date-picker:is(.date-picker-dropdown, .date-picker-mobile-sheet) { border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface-raised); color: var(--p-color-text); box-shadow: var(--p-color-shadow-popover); }
+.passion-ui[data-theme].passion-select :is(.select-search, .select-sheet-header), .passion-ui[data-theme].passion-date-picker .date-picker-divider { border-color: var(--p-color-border-subtle); background: transparent; }
+.passion-ui[data-theme].passion-select :is(.select-search-input, .select-option, .select-sheet-title), .passion-ui[data-theme].passion-date-picker :is(.date-picker-label, .date-picker-preset) { color: var(--p-color-text); }
+.passion-ui[data-theme].passion-select :is(.select-option-focused, .select-option:hover), .passion-ui[data-theme].passion-date-picker .date-picker-preset:hover { background: var(--p-color-hover); }
+.passion-ui[data-theme].passion-select .select-option-selected, .passion-ui[data-theme].passion-date-picker .date-picker-preset-active { background: var(--p-color-brand-soft); color: var(--p-color-brand); }
+.passion-ui[data-theme].passion-date-picker .date-picker-input { min-height: max(var(--p-target), 36px); border: 1px solid var(--p-color-border-control); border-radius: var(--p-radius-control); background: var(--p-color-surface); color: var(--p-color-text); font: var(--p-input-font); }
+.passion-ui[data-theme].passion-date-picker .date-picker-apply { min-height: max(var(--p-target), 36px); border-radius: var(--p-radius-control); background: var(--p-color-primary); color: var(--p-color-on-primary); }
+
+.passion-ui[data-theme].passion-select .select-trigger:focus-visible, .passion-ui[data-theme].passion-date-picker .date-picker-trigger:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.passion-ui[data-theme].passion-select .select-trigger-open, .passion-ui[data-theme].passion-date-picker .date-picker-trigger-open { border-color: var(--p-color-brand); }
+.passion-ui[data-theme].passion-select .select-trigger-error { border-color: var(--p-color-danger); }
+.passion-ui[data-theme].passion-select .select-option, .passion-ui[data-theme].passion-date-picker .date-picker-preset { min-height: var(--p-target); }

@@ -1,5 +1,6 @@
 <template>
-  <BaseDialog :show="show" :title="t('usage.errors.detail.title')" width="wide" @close="emit('update:show', false)">
+  <component :is="passion ? PDialog : BaseDialog" v-bind="dialogProps" :title="t('usage.errors.detail.title')" width="wide"
+    :class="{ 'passion-ui usage-error-detail': passion }" @close="emit('update:show', false)">
     <!-- Loading -->
     <div v-if="loading" class="flex justify-center py-10">
       <svg class="h-7 w-7 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
@@ -9,9 +10,7 @@
     </div>
 
     <!-- Error state -->
-    <div v-else-if="loadError" class="py-8 text-center text-sm text-red-500">
-      {{ t('usage.errors.detail.loadFailed') }}
-    </div>
+    <PErrorState v-else-if="loadError" :title="t('usage.errors.detail.title')" :message="t('usage.errors.detail.loadFailed')" retryable :retry-label="t('common.retry')" @retry="errorId != null && fetchDetail(errorId)" />
 
     <!-- Detail content -->
     <div v-else-if="detail" class="space-y-4 text-sm">
@@ -59,11 +58,13 @@
       </div>
 
     </div>
-  </BaseDialog>
+  </component>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { PDialog, PErrorState } from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { getMyErrorDetail } from '@/api/usage'
@@ -73,6 +74,7 @@ import type { UserErrorRequestDetail } from '@/types'
 const props = defineProps<{
   show: boolean
   errorId: number | null
+  passion?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -80,6 +82,10 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const appearance = usePassionAppearance()
+const dialogProps = computed(() => props.passion
+  ? { open: props.show, closeLabel: t('common.close'), ...appearance.value }
+  : { show: props.show })
 
 const loading = ref(false)
 const loadError = ref(false)
@@ -92,11 +98,13 @@ watch(
     onCleanup(() => { requestVersion++ })
     if (show && id != null) {
       fetchDetail(id)
-    } else if (!show) {
+    } else {
+      loading.value = false
       detail.value = null
       loadError.value = false
     }
-  }
+  },
+  { immediate: true }
 )
 
 async function fetchDetail(id: number) {

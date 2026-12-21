@@ -618,7 +618,8 @@
       "mode": "main",
       "component": "frontend/src/views/user/UsageView.vue",
       "shell": "passion-user",
-      "status": "pending"
+      "status": "review",
+      "unit": "usage-records"
     },
     {
       "id": "standalone-status:/",
@@ -1295,6 +1296,100 @@
         "frontend/src/views/user/__tests__/KeysViewLayout.spec.ts",
         "frontend/src/components/common/__tests__/DataTable.spec.ts",
         "frontend/passion-preview/check_keys.py"
+      ]
+    },
+    {
+      "id": "usage-records",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/user/UsageView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PErrorState",
+            "PIcon",
+            "PIconButton",
+            "PListToolbar",
+            "PPageHeader",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/styles/usage-records.css",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/usage/EmptyResponseClaimDialog.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PDialog",
+            "PButton",
+            "PTextarea"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/usage/UsageStatsCards.vue",
+          "publicComponents": [
+            "PStat"
+          ]
+        },
+        {
+          "path": "frontend/src/components/charts/EndpointDistributionChart.vue",
+          "publicComponents": [
+            "PSegmentedControl"
+          ]
+        },
+        {
+          "path": "frontend/src/components/charts/ModelDistributionChart.vue",
+          "publicComponents": [
+            "PSegmentedControl"
+          ]
+        },
+        {
+          "path": "frontend/src/components/charts/GroupDistributionChart.vue",
+          "publicComponents": [
+            "PSegmentedControl"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/usage/UsageTable.vue"
+        },
+        {
+          "path": "frontend/src/components/user/UserErrorRequestsTable.vue"
+        },
+        {
+          "path": "frontend/src/components/user/UserErrorDetailModal.vue"
+        },
+        {
+          "path": "frontend/src/components/common/Select.vue"
+        },
+        {
+          "path": "frontend/src/components/common/DateRangePicker.vue"
+        },
+        {
+          "path": "frontend/src/styles/passion-picker-adapters.css",
+          "styleGuard": true
+        }
+      ],
+      "regions": [
+        "统计、分布图、趋势、日期与筛选工具栏",
+        "用量、错误与空回记录，手机明细与分页",
+        "缓存读写、错误详情、补偿和失败重试"
+      ],
+      "compatibility": [
+        "保留搜索、可创建及布尔值选择、日期预设和 DataTable 的原有接口",
+        "保留服务端补偿金额及申请条件、用量列、导出和计费规则"
+      ],
+      "remaining": [
+        "真机触控和读屏验证",
+        "真实后端导出、补偿提交及审核结果验收"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/UsageView.spec.ts",
+        "frontend/src/components/admin/usage/__tests__/UsageTable.spec.ts",
+        "frontend/src/components/usage/__tests__/EmptyResponseClaimDialog.spec.ts",
+        "frontend/passion-preview/check_usage.py"
       ]
     }
   ]

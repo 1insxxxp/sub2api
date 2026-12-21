@@ -1,5 +1,5 @@
 <template>
-  <div class="card p-4">
+  <div :class="passion ? 'usage-distribution' : 'card p-4'">
     <div data-test="distribution-chart-header" class="mb-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
         {{ !enableRankingView || activeView === 'model_distribution'
@@ -42,8 +42,11 @@
             {{ t('usage.mapping') }}
           </button>
         </div>
+        <PSegmentedControl v-if="passion && showMetricToggle" :model-value="metric" :label="t('admin.dashboard.modelDistribution')"
+          :options="[{ value: 'tokens', label: t('admin.dashboard.metricTokens') }, { value: 'actual_cost', label: t('admin.dashboard.metricActualCost') }]"
+          @update:model-value="emit('update:metric', $event as DistributionMetric)" />
         <div
-          v-if="showMetricToggle"
+          v-else-if="showMetricToggle"
           class="inline-flex rounded-2xl border border-primary-200/80 bg-white/80 p-1 shadow-sm shadow-primary-500/5 dark:border-primary-500/20 dark:bg-white/5"
         >
           <button
@@ -107,7 +110,7 @@
       data-test="distribution-chart-content"
       class="flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-6"
     >
-      <div class="mx-auto h-44 w-44 shrink-0 sm:h-48 sm:w-48">
+      <div :class="passion ? 'usage-chart-ring' : 'mx-auto h-44 w-44 shrink-0 sm:h-48 sm:w-48'">
         <Doughnut :data="chartData" :options="doughnutOptions" />
       </div>
       <div class="max-h-48 min-w-0 w-full flex-1 overflow-x-auto overflow-y-auto">
@@ -187,7 +190,7 @@
       {{ t('admin.dashboard.failedToLoad') }}
     </div>
     <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-6">
-      <div class="mx-auto h-44 w-44 shrink-0 sm:h-48 sm:w-48">
+      <div :class="passion ? 'usage-chart-ring' : 'mx-auto h-44 w-44 shrink-0 sm:h-48 sm:w-48'">
         <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" />
       </div>
       <div class="max-h-48 min-w-0 w-full flex-1 overflow-x-auto overflow-y-auto">
@@ -256,6 +259,8 @@ import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { ModelStat, UserSpendingRankingItem, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
 import { formatCompactNumber, formatTokenCount } from '@/utils/format'
+import { PSegmentedControl } from '@/components/passion'
+import { usePassionColors } from '@/composables/usePassionAppearance'
 
 ChartJS.register(ArcElement, Tooltip, Legend)
 
@@ -266,6 +271,7 @@ type ModelSource = 'requested' | 'upstream' | 'mapping'
 type RankingDisplayItem = UserSpendingRankingItem & { isOther?: boolean }
 const props = withDefaults(defineProps<{
   modelStats: ModelStat[]
+  passion?: boolean
   upstreamModelStats?: ModelStat[]
   mappingModelStats?: ModelStat[]
   source?: ModelSource
@@ -344,7 +350,10 @@ const showAccountCost = computed(() => props.showAccountCost)
 const distributionColspan = computed(() => showAccountCost.value ? 6 : 5)
 const activeView = ref<'model_distribution' | 'spending_ranking'>('model_distribution')
 
-const chartColors = [
+const theme = usePassionColors()
+const chartColors = computed(() => props.passion
+  ? [theme.value.chart1, theme.value.chart2, theme.value.chart3, theme.value.chart4, theme.value.chart5, theme.value.chart6]
+  : [
   '#3b82f6',
   '#10b981',
   '#f59e0b',
@@ -357,7 +366,7 @@ const chartColors = [
   '#84cc16',
   '#0ea5e9',
   '#a855f7'
-]
+])
 
 const displayModelStats = computed(() => {
   const sourceStats = props.source === 'upstream'
@@ -379,7 +388,7 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayModelStats.value.map((m) => toFiniteNumber(props.metric === 'actual_cost' ? m.actual_cost : m.total_tokens)),
-        backgroundColor: chartColors.slice(0, displayModelStats.value.length),
+        backgroundColor: props.passion ? displayModelStats.value.map((_, i) => chartColors.value[i % chartColors.value.length]) : chartColors.value.slice(0, displayModelStats.value.length),
         borderWidth: 0
       }
     ]
@@ -391,7 +400,7 @@ const rankingChartData = computed(() => {
 
   const labels = props.rankingItems.map((item, index) => `#${index + 1} ${getRankingUserLabel(item)}`)
   const data = props.rankingItems.map((item) => toFiniteNumber(item.actual_cost))
-  const backgroundColor = chartColors.slice(0, props.rankingItems.length)
+  const backgroundColor = props.passion ? props.rankingItems.map((_, i) => chartColors.value[i % chartColors.value.length]) : chartColors.value.slice(0, props.rankingItems.length)
 
   if (otherRankingItem.value) {
     labels.push(t('admin.dashboard.spendingRankingOther'))
@@ -443,6 +452,7 @@ const rankingDisplayItems = computed<RankingDisplayItem[]>(() => {
 })
 
 const doughnutOptions = computed(() => ({
+  ...(props.passion ? { animation: false as const, cutout: '76%' } : {}),
   responsive: true,
   maintainAspectRatio: false,
   plugins: {

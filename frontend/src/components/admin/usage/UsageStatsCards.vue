@@ -13,7 +13,27 @@
         <Icon name="chevronDown" size="sm" :class="{ 'rotate-180': statsExpanded }" />
       </span>
     </button>
-  <div v-show="alwaysExpanded || statsExpanded" data-test="usage-stats-grid" class="usage-stats-grid grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 lg:grid-cols-4">
+  <div v-if="passion" v-show="alwaysExpanded || statsExpanded" data-test="usage-stats-grid" class="passion-usage-stats">
+    <PStat :label="t('usage.totalRequests')" :value="stats?.total_requests?.toLocaleString() || '0'" :trend="t('usage.inSelectedRange')" />
+    <div>
+      <PStat :label="t('usage.totalTokens')" :value="formatTokens(stats?.total_tokens || 0)" />
+      <p class="usage-summary-detail">{{ t('usage.in') }} {{ formatTokens(stats?.total_input_tokens || 0) }} / {{ t('usage.out') }} {{ formatTokens(stats?.total_output_tokens || 0) }}</p>
+      <details class="usage-cache-detail">
+        <summary>{{ cacheLabel() }} {{ formatTokens(stats?.total_cache_tokens || 0) }}</summary>
+        <dl>
+          <div><dt>{{ t('usage.cacheCreationTokensLabel') }}</dt><dd>{{ formatTokens(stats?.total_cache_creation_tokens || 0) }}</dd></div>
+          <div><dt>{{ t('usage.cacheReadTokensLabel') }}</dt><dd>{{ formatTokens(stats?.total_cache_read_tokens || 0) }}</dd></div>
+        </dl>
+      </details>
+    </div>
+    <div>
+      <PStat :label="t('usage.totalCost')" :value="`$${(stats?.total_actual_cost || 0).toFixed(4)}`" />
+      <p v-if="showAccountCost && totalAccountCost != null" class="usage-summary-detail">{{ t('usage.accountCost') }} ${{ totalAccountCost.toFixed(4) }}</p>
+      <p class="usage-summary-detail">{{ t('usage.standardCost') }} <span :class="{ 'line-through': strikeStandardCost }">${{ (stats?.total_cost || 0).toFixed(4) }}</span></p>
+    </div>
+    <PStat :label="t('usage.avgDuration')" :value="formatDuration(stats?.average_duration_ms || 0)" />
+  </div>
+  <div v-else v-show="alwaysExpanded || statsExpanded" data-test="usage-stats-grid" class="usage-stats-grid grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 lg:grid-cols-4">
     <div class="stat-card !gap-3 !p-4 sm:!gap-4 sm:!p-5">
       <div class="stat-icon shrink-0 bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300">
         <Icon name="document" size="md" />
@@ -114,12 +134,14 @@ import type { UsageStatsResponse } from '@/types'
 import Icon from '@/components/icons/Icon.vue'
 import { formatTokenCount } from '@/utils/format'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import { PStat } from '@/components/passion'
 
 const props = withDefaults(defineProps<{
   stats: (AdminUsageStatsResponse | UsageStatsResponse) | null
   alwaysExpanded?: boolean
   showAccountCost?: boolean
   strikeStandardCost?: boolean
+  passion?: boolean
 }>(), {
   showAccountCost: true,
   strikeStandardCost: false,
@@ -155,7 +177,18 @@ const cacheLabel = () => t('usage.cacheTotal')
 const cacheDetailLabel = () => t('usage.cacheBreakdown')
 </script>
 <style scoped>
+.passion-usage-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; padding-block: 8px 24px; border-bottom: 1px solid var(--p-color-border-subtle); }
+.passion-usage-stats > * { min-width: 0; }
+.passion-usage-stats :deep(.p-stat dd:first-of-type) { font-size: 22px; overflow-wrap: anywhere; }
+.passion-usage-stats :deep(.p-stat dd + dd), .usage-summary-detail, .usage-cache-detail { margin-top: 6px; color: var(--p-color-text-secondary); font: var(--p-type-label); overflow-wrap: anywhere; }
+.usage-cache-detail summary { width: fit-content; min-height: 32px; cursor: pointer; padding-block: 6px; }
+.usage-cache-detail summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.usage-cache-detail dl { display: grid; gap: 8px; }
+.usage-cache-detail dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.usage-cache-detail dd { margin: 0; font-variant-numeric: tabular-nums; }
 .usage-stats-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 0.75rem 0; font-weight: 500; }
+@media (max-width: 1023px) { .passion-usage-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; } }
+@media (max-width: 639px) { .usage-cache-detail summary { min-height: 44px; padding-block: 12px; } .passion-usage-stats :deep(.p-stat dd:first-of-type) { font-size: 20px; } }
 @media (min-width: 640px) {
   .usage-stats-toggle { display: none; }
   .usage-stats-grid { display: grid !important; }
