@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
-  PAppShell, PBadge, PButton, PCheckbox, PCodeBlock, PCombobox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
+  PAppShell, PBadge, PButton, PCheckbox, PCodeBlock, PCombobox, PConfirmDialog, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
   PInlineAlert, PInput, PListToolbar, PNumberInput, PPagination, PPageHeader, PProgress, PRecordCard, PSegmentedControl, PTooltip,
   PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea,
   PTabs, PThemePicker, themeColors, usePassionTheme, type Tone
@@ -61,6 +61,7 @@ watch([search, status, pageSize], () => { currentPage.value = 1 })
 const records = computed(() => index.value === 0 ? rows.slice(0, 3)
   : filtered.value.slice((currentPage.value - 1) * pageSize.value, currentPage.value * pageSize.value))
 const current = ref<typeof rows[number]>()
+const confirmOpen = ref(false)
 const form = ref({ name: '研发工作区', notes: '', group: '标准', notify: true, reports: false })
 const saved = ref({ ...form.value })
 const invalid = ref(false)
@@ -92,6 +93,11 @@ function save() {
   if (invalid.value) return document.getElementById('workspace-name')?.focus()
   saved.value = { ...form.value }
   submitted.value = true
+}
+function confirmDemo() {
+  form.value.notes = ''
+  submitted.value = true
+  confirmOpen.value = false
 }
 </script>
 
@@ -177,7 +183,7 @@ function save() {
         </PSettingsSection>
         <PSettingsSection title="状态">
           <div class="p-actions"><PBadge v-for="tone in tones" :key="tone" :tone="tone">{{ tone }}</PBadge></div>
-          <div class="p-actions"><PButton loading>保存中</PButton><PButton disabled>不可用</PButton><PButton variant="danger" @click="submitted = false; form.notes = ''">清空备注</PButton></div>
+          <div class="p-actions"><PButton loading>保存中</PButton><PButton disabled>不可用</PButton><PButton variant="danger" @click="confirmOpen = true">清空备注</PButton></div>
           <PProgress label="任务完成度" :value="68" />
         </PSettingsSection>
         <PSettingsSection title="模型目录">
@@ -249,6 +255,10 @@ function save() {
           </dl>
           <template #footer><PButton variant="primary" @click="current = undefined">完成</PButton></template>
         </PDialog>
+        <PConfirmDialog :open="confirmOpen" title="清空备注" message="这会清除当前工作区的示例备注。" confirm-label="清空备注" cancel-label="取消" close-label="关闭确认" tone="danger"
+          @update:open="confirmOpen = $event" @confirm="confirmDemo" @cancel="confirmOpen = false">
+          <template #details><p>工作区：研发工作区</p></template>
+        </PConfirmDialog>
       </template>
     </PAppShell>
   </div>

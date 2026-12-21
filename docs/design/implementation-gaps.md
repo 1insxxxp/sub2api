@@ -1,6 +1,6 @@
 # 规范与预览实现差异
 
-2026年12月21日核对。详细规范为1.2.0，组件代码为0.4.0预览。下表列出38项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
+2026年12月21日核对。详细规范为1.2.0，组件代码为0.4.0预览。下表列出39项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
 
 | 组件 | 当前预览 | 规范目标中的扩展或行为核对 |
 | --- | --- | --- |
@@ -16,6 +16,7 @@
 | PSegmentedControl | 标量选择、options/label、组disabled与逐项disabled、原生radio | 目标size、focus和长文案降级需补齐或明确适配。 |
 | PThemePicker | 四个命名预设、原生单选、禁用、focus、浅深色样 | 偏好由独立helper保存当前浏览器，未接入云端、任意HEX、账号隔离或旧业务主题入口。 |
 | PDialog | 五档width、受控open、title、closeLabel、dismissible、backdrop、initialFocus、side | returnFocus、description、统一关闭原因和遮罩拖动取消、嵌套/软键盘仍需补充；side后续转PDrawer并保留兼容。 |
+| PConfirmDialog | 受控打开、危险操作取消初始聚焦、详情槽、loading 防重复和分开的 confirm/cancel/close 事件 | 批量对象摘要由调用方提供；未在业务页面批量迁移。 |
 | PBadge | tone与默认内容 | size变体需补；静态标签不开放click。 |
 | PStatusBadge | label/tone/icon | 目标显式dot与优先级需要补；业务映射仍外置。 |
 | PStat | label/value/unit/trend/loading，trend为字符串 | 目标结构化trend与方向语义、description、help插槽需补齐，不扩大已验证的数据口径。 |
@@ -45,7 +46,7 @@
 
 ## 尚无导出的20项
 
-PLink、PCopyButton、PRadioGroup、PSlider、PFormSection、PMultiSelect、PDateRangePicker、PFileUpload、PSecretText、PPopover、PMenu、PConfirmDialog、PDrawer、PBreadcrumbs、PDataTable、PDescriptionList、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
+PLink、PCopyButton、PRadioGroup、PSlider、PFormSection、PMultiSelect、PDateRangePicker、PFileUpload、PSecretText、PPopover、PMenu、PDrawer、PBreadcrumbs、PDataTable、PDescriptionList、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
 
 这些组件已有详细规则及目标示例，实现任务开始时从规范补代码、测试、预览和公开导出。应用页面继续沿用现有兼容组件，不为匹配文档一次性替换。
 

@@ -2,7 +2,7 @@
 
 ## 版本与适用范围
 
-本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 38 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 20 个组件仍需实现。
+本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 39 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 19 个组件仍需实现。
 
 ## 接入方式
 

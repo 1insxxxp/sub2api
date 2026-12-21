@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import { PButton, PCheckbox, PDialog, PFormField, PIconButton, PInput, PListToolbar, PSelect, PStat, PSwitch } from '..'
+import { PButton, PCheckbox, PConfirmDialog, PDialog, PFormField, PIconButton, PInput, PListToolbar, PSelect, PStat, PSwitch } from '..'
 
 describe('Passion UI preview contracts', () => {
   it('keeps the command accessible and blocks repeat clicks while busy', async () => {
@@ -120,6 +120,50 @@ describe('Passion UI preview contracts', () => {
     expect(element.open).toBe(true)
     await wrapper.setProps({ open: false })
     expect(element.open).toBe(false)
+  })
+
+  it('keeps confirmation controlled, focuses cancel for danger, and blocks cancel while saving', async () => {
+    const wrapper = mount(PConfirmDialog, {
+      attachTo: document.body,
+      props: {
+        open: false, title: 'Delete account', message: 'This action cannot be undone.',
+        confirmLabel: 'Delete account', cancelLabel: 'Cancel', closeLabel: 'Close confirmation', tone: 'danger'
+      },
+      slots: { details: '<p>Account: demo@example.invalid</p>' }
+    })
+    const element = wrapper.get('dialog').element as HTMLDialogElement
+    element.showModal = () => { element.open = true }
+    element.close = () => { element.open = false }
+    await wrapper.setProps({ open: true })
+    const cancel = wrapper.get('[data-confirm-cancel]')
+    expect(document.activeElement).toBe(cancel.element)
+    expect(wrapper.text()).toContain('demo@example.invalid')
+
+    await wrapper.get('[data-variant="danger"]').trigger('click')
+    expect(wrapper.emitted('confirm')).toHaveLength(1)
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+
+    await wrapper.setProps({ loading: true })
+    await cancel.trigger('click')
+    expect(wrapper.emitted('cancel')).toBeUndefined()
+    expect(wrapper.get('[data-variant="danger"]').attributes('aria-busy')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('routes Escape to close without running the confirm action', async () => {
+    const wrapper = mount(PConfirmDialog, {
+      attachTo: document.body,
+      props: { open: false, title: 'Confirm', message: 'Continue?', confirmLabel: 'Continue', cancelLabel: 'Cancel', closeLabel: 'Close' }
+    })
+    const element = wrapper.get('dialog').element as HTMLDialogElement
+    element.showModal = () => { element.open = true }
+    element.close = () => { element.open = false }
+    await wrapper.setProps({ open: true })
+    await wrapper.get('dialog').trigger('cancel')
+    expect(wrapper.emitted('update:open')).toEqual([[false]])
+    expect(wrapper.emitted('close')).toEqual([['escape']])
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    wrapper.unmount()
   })
 
   it('cycles modal focus while excluding disabled and hidden actions', async () => {
