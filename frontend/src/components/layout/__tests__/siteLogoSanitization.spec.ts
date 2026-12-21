@@ -17,14 +17,13 @@ describe('site_logo sanitization', () => {
     expect(publicLogoSource).toContain('sanitizeUrl(app.effectiveSiteLogo')
   })
 
-  it('KeyUsageView applies sanitizeUrl to siteLogo', () => {
-    expect(keyUsageViewSource).toContain('sanitizeUrl(appStore.effectiveSiteLogo')
+  it('KeyUsageView uses the same sanitized public logo as the homepage', () => {
+    expect(keyUsageViewSource).toContain('<PublicLogo')
+    expect(publicLogoSource).toContain('sanitizeUrl(app.effectiveSiteLogo')
   })
 
-  it('both logo sources pass allowRelative and allowDataUrl options', () => {
-    for (const src of [publicLogoSource, keyUsageViewSource]) {
-      expect(src).toContain('allowRelative: true')
-      expect(src).toContain('allowDataUrl: true')
-    }
+  it('shared logo sanitization allows relative paths and data URLs', () => {
+    expect(publicLogoSource).toContain('allowRelative: true')
+    expect(publicLogoSource).toContain('allowDataUrl: true')
   })
 })
