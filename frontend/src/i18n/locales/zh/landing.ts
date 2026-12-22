@@ -7,11 +7,16 @@ export default {
   home: {
     entry: {
       gateway: '多模型网关',
+      gatewayMark: '切换 Passion API 标识的彩色光效',
       guide: '指南',
       announcement: '用现有 SDK 接入多个 AI 模型',
       read: '查看示例',
       protocols: '兼容 OpenAI、Claude 和 Gemini 协议',
       metering: '按模型查看用量与费用',
+      modelsDetail: '在同一个应用里，换个模型名就能试试不同模型的回答。',
+      protocolsDetail: '保留现有 SDK，只需更换接口地址和密钥。',
+      meteringDetail: '从每次请求的输入、输出和缓存用量，了解费用花在哪里。',
+      products: '产品',
       families: '模型系列示例',
       usageTitle: '每个模型用了多少，\n花了多少，一目了然。',
       usageDetail: '切换请求次数、Token 用量和费用，对比不同模型的消耗。',

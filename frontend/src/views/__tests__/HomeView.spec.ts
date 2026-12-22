@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import HomeView from '../HomeView.vue'
 
 const { app, auth, copy } = vi.hoisted(() => ({
@@ -56,15 +57,89 @@ describe('Public home', () => {
     const page = render()
     expect(page.get('h1').text()).toContain('home.entry.gateway')
     expect(page.findAll('.capabilities li')).toHaveLength(3)
-    expect(page.get('.hero-mark').attributes('aria-hidden')).toBe('true')
+    expect(page.get('.hero-mark').element.tagName).toBe('BUTTON')
+    expect(page.get('.hero-mark').attributes('aria-label')).toBe('home.entry.gatewayMark')
     expect(page.get('.brand .gateway-mark path').attributes('d')).toBe(page.get('.signature .gateway-mark path').attributes('d'))
-    expect(page.findAll('.families li')).toHaveLength(6)
+    expect(page.find('.brand .pixel-yolk, .signature .pixel-yolk').exists()).toBe(false)
+    expect(page.findAll('.families:not(.families-clone) li')).toHaveLength(6)
+    expect(page.findAll('.families-clone li')).toHaveLength(6)
     expect(page.findAll('canvas')).toHaveLength(1)
     expect(page.get('.hero-mark canvas').exists()).toBe(true)
     expect(page.get('.announcement').attributes('href')).toBe('#examples')
     for (const link of page.findAll('a[href^="#"]')) {
       expect(page.find(link.attributes('href')!).exists()).toBe(true)
     }
+  })
+
+  it('reveals only the hovered capability and dismisses it on leave or Escape', async () => {
+    const page = render()
+    const [first, second] = page.findAll('.capabilities button')
+    expect(first.attributes('aria-expanded')).toBe('false')
+    await first.trigger('pointerenter', { pointerType: 'mouse' })
+    expect(first.attributes('aria-expanded')).toBe('true')
+    await second.trigger('pointerenter', { pointerType: 'mouse' })
+    expect(first.attributes('aria-expanded')).toBe('false')
+    expect(page.get(`#${second.attributes('aria-controls')}`).attributes('aria-hidden')).toBe('false')
+    await first.trigger('pointerleave', { pointerType: 'mouse' })
+    expect(second.attributes('aria-expanded')).toBe('true')
+    await second.trigger('pointerleave', { pointerType: 'mouse' })
+    expect(second.attributes('aria-expanded')).toBe('false')
+    await second.trigger('click')
+    expect(second.attributes('aria-expanded')).toBe('true')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(second.attributes('aria-expanded')).toBe('false')
+    page.unmount()
+  })
+
+  it('keeps touch expansion under tap control and respects a custom subtitle', async () => {
+    const page = render({ site_subtitle: 'Custom subtitle' })
+    const row = page.get('.capabilities button')
+    expect(row.get('.subtitle').text()).toBe('Custom subtitle')
+    await row.trigger('pointerenter', { pointerType: 'touch' })
+    expect(row.attributes('aria-expanded')).toBe('false')
+    await row.trigger('click')
+    await row.trigger('pointerleave', { pointerType: 'touch' })
+    expect(row.attributes('aria-expanded')).toBe('true')
+    await row.trigger('click')
+    expect(row.attributes('aria-expanded')).toBe('false')
+    page.unmount()
+  })
+
+  it('groups existing destinations into hoverable, keyboard-operable product and resource menus', async () => {
+    const page = render({ doc_url: 'https://docs.example.org' })
+    const products = page.get('[data-menu="products"]')
+    const productsTrigger = products.get('button')
+    expect(productsTrigger.attributes('aria-expanded')).toBe('false')
+    expect(products.find('#home-products-menu').attributes('hidden')).toBeDefined()
+
+    await products.trigger('pointerenter', { pointerType: 'mouse' })
+    expect(productsTrigger.attributes('aria-expanded')).toBe('true')
+    expect(products.find('#home-products-menu a[href="#preview"]').exists()).toBe(true)
+    expect(productsTrigger.get('.nav-chevron').classes()).toContain('nav-chevron')
+
+    const resources = page.get('[data-menu="resources"]')
+    await resources.get('button').trigger('click')
+    expect(productsTrigger.attributes('aria-expanded')).toBe('false')
+    expect(resources.get('button').attributes('aria-expanded')).toBe('true')
+    expect(resources.find('#home-resources-menu a[href="#examples"]').exists()).toBe(true)
+    expect(resources.find('#home-resources-menu a[href="/model-status"]').exists()).toBe(true)
+    expect(resources.find('#home-resources-menu a[target="_blank"]').exists()).toBe(true)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(resources.get('button').attributes('aria-expanded')).toBe('false')
+  })
+
+  it('keeps the first click open when pointer hover fires before the click', async () => {
+    const page = render()
+    const products = page.get('[data-menu="products"]')
+    const productsTrigger = products.get('button')
+    await products.trigger('pointerenter', { pointerType: 'mouse' })
+    await productsTrigger.trigger('click')
+    expect(productsTrigger.attributes('aria-expanded')).toBe('true')
+    await productsTrigger.trigger('click')
+    expect(productsTrigger.attributes('aria-expanded')).toBe('false')
   })
 
   it('keeps a compact entry free of promotional content and links to absent sections', () => {

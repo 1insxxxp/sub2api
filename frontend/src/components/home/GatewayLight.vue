@@ -1,31 +1,52 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { ThemePalette } from '@/components/passion'
 import { createGatewayLight } from './gatewayLight'
 import { gatewayPath } from './gatewayMark'
 
-const props = defineProps<{ dark: boolean }>()
+const props = withDefaults(defineProps<{
+  dark: boolean
+  palette?: ThemePalette
+  label?: string
+}>(), {
+  palette: 'blue',
+  label: 'Toggle multicolor lighting on the Passion API mark',
+})
 const host = ref<HTMLElement>()
 const canvas = ref<HTMLCanvasElement>()
 const ready = ref(false)
+const spectrum = ref(false)
 let stopWatching = () => {}
 
 onMounted(() => {
   const draw = createGatewayLight(canvas.value!)
   if (!draw) return
-  const resting = () => props.dark ? { x: 73, y: 65 } : { x: 0, y: -94 }
+  const resting = () => props.dark ? { x: 73, y: 65 } : { x: -72, y: 63 }
+  const hover = window.matchMedia('(any-hover: hover) and (any-pointer: fine)')
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let light = resting()
   let target = light
+  let color = 0
   let frame = 0
   let previous = 0
   let enabled = false
+  let visible = false
 
   function tick(time: number) {
+    // Let the highlight travel around the edges while the pointer rests over the mark.
+    const drift = enabled && spectrum.value ? Math.max(0, 1 - Math.hypot(target.x, target.y) / 80) : 0
+    if (drift && previous && time - previous < 32 && color === 1) {
+      frame = requestAnimationFrame(tick)
+      return
+    }
     const blend = 1 - Math.exp(-(previous ? time - previous : 16) / 88)
-    const dx = target.x - light.x
-    const dy = target.y - light.y
-    const settled = Math.abs(dx) + Math.abs(dy) < .25
+    const dx = target.x + drift * 90 * Math.cos(time / 1450) - light.x
+    const dy = target.y + drift * 80 * Math.sin(time / 1450) - light.y
+    const dc = Number(spectrum.value) - color
+    color = Math.abs(dc) < .005 ? Number(spectrum.value) : color + dc * blend
+    const settled = !drift && Math.abs(dx) + Math.abs(dy) < .25 && color === Number(spectrum.value)
     light = settled ? target : { x: light.x + dx * blend, y: light.y + dy * blend }
-    draw!(props.dark, light.x, light.y)
+    draw!(props.dark, light.x, light.y, color, props.palette)
     previous = settled ? 0 : time
     frame = settled ? 0 : requestAnimationFrame(tick)
   }
@@ -39,27 +60,36 @@ onMounted(() => {
     const dx = event.clientX - (bounds.x + bounds.width / 2)
     const dy = event.clientY - (bounds.y + bounds.height / 2)
     // A soft limit keeps the brightest edge on the logo even at the viewport edges.
-    const radius = Math.hypot(dx, dy, bounds.width * .33)
+    const radius = Math.hypot(dx, dy, bounds.width * (props.dark ? .33 : .8))
     moveTo({ x: 116 * dx / radius, y: 104 * dy / radius })
   }
   const leave = () => { if (enabled) moveTo(resting()) }
   function reset() {
     cancelAnimationFrame(frame)
     frame = previous = 0
-    target = light = resting()
-    draw!(props.dark, light.x, light.y)
+    if (!enabled) target = resting()
+    light = target
+    color = Number(spectrum.value)
+    draw!(props.dark, light.x, light.y, color, props.palette)
+    if (enabled && spectrum.value) moveTo(target)
   }
-  watch(() => props.dark, reset, { immediate: true })
+  watch([() => props.dark, () => props.palette], reset, { immediate: true })
+  watch(spectrum, () => {
+    if (visible && !motion.matches) moveTo(target)
+    else reset()
+  })
   ready.value = true
-  const hover = window.matchMedia('(any-hover: hover) and (any-pointer: fine)')
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const observer = typeof IntersectionObserver === 'undefined' ? undefined : new IntersectionObserver(([entry]) => sync(entry.isIntersecting))
-  observer?.observe(host.value!)
   let onScreen = !observer
+  observer?.observe(host.value!)
   function sync(isVisible = onScreen) {
     onScreen = isVisible
-    const next = hover.matches && !motion.matches && document.visibilityState === 'visible' && onScreen
-    if (next === enabled) return
+    visible = document.visibilityState === 'visible' && onScreen
+    const next = hover.matches && !motion.matches && visible
+    if (next === enabled) {
+      if (frame && (!visible || motion.matches)) reset()
+      return
+    }
     enabled = next
     if (enabled) {
       window.addEventListener('pointermove', follow, { passive: true })
@@ -93,14 +123,37 @@ onBeforeUnmount(() => stopWatching())
 </script>
 
 <template>
-  <div ref="host" class="gateway-light" aria-hidden="true">
-    <canvas ref="canvas" />
-    <svg v-if="!ready" viewBox="0 0 192 168" fill="currentColor"><path :d="gatewayPath" /></svg>
-  </div>
+  <button
+    ref="host"
+    type="button"
+    class="gateway-light"
+    :data-palette="palette"
+    :disabled="!ready"
+    :aria-pressed="spectrum"
+    :aria-label="label"
+    @click="spectrum = !spectrum"
+  >
+    <canvas ref="canvas" aria-hidden="true" />
+    <svg v-if="!ready" aria-hidden="true" viewBox="0 0 192 168" fill="currentColor"><path :d="gatewayPath" /></svg>
+  </button>
 </template>
 
 <style scoped>
-.gateway-light { position: relative; aspect-ratio: 192 / 168; pointer-events: none; }
-canvas { position: absolute; top: 50%; left: 50%; width: 400%; max-width: none; height: auto; transform: translate(-50%, -50%); }
-svg { display: block; width: 100%; }
+.gateway-light {
+  position: relative;
+  display: block;
+  aspect-ratio: 192 / 168;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--p-radius-surface);
+  background: unset;
+  color: inherit;
+  cursor: pointer;
+  isolation: isolate;
+}
+.gateway-light:disabled { cursor: default; }
+.gateway-light:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 8px; }
+canvas { position: absolute; z-index: 1; top: 50%; left: 50%; width: 400%; max-width: none; height: auto; transform: translate(-50%, -50%); pointer-events: none; }
+svg { position: relative; z-index: 1; display: block; width: 100%; pointer-events: none; }
 </style>

@@ -25,6 +25,46 @@ def intercept(route, port, settings):
     return route.continue_()
 
 
+def check_lighting(page, args, width, mode):
+    button = page.locator('.hero-mark')
+    expect(button).to_have_attribute('aria-pressed', 'false')
+    if width < 1024:
+        button.tap()
+    else:
+        button.click()
+    expect(button).to_have_attribute('aria-pressed', 'true')
+    # Probe the light outside the P, in design coordinates independent of screen density.
+    probe = """active => {
+      const canvas = document.querySelector('.hero-mark canvas')
+      const ctx = canvas.getContext('2d')
+      const pixel = (x, y) => ctx.getImageData((384 + x) * canvas.width / 768, (384 + y) * canvas.height / 768, 1, 1).data
+      const left = pixel(-95, -22), right = pixel(104, -24), bottom = pixel(-4, 90)
+      if (!active) return [left, right, bottom].every(([r,g,b]) => Math.max(r,g,b) - Math.min(r,g,b) < 4)
+      return left[0] > left[2] + 35 && right[2] > right[0] + 35 && bottom[1] > bottom[0] + 25
+        && [left, right, bottom].every(p => p[3] > 10) && pixel(-12,-64)[3] === 255
+    }"""
+    page.wait_for_function(probe, arg=True)
+    # Check persistence beyond the previous one-shot pulse and capture the settled glow.
+    if width in (390, 1440):
+        page.wait_for_timeout(850)
+        expect(button).to_have_attribute('aria-pressed', 'true')
+        assert page.evaluate(probe, True)
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'spectrum-{width}-{mode}.png')
+    if width == 1440:
+        theme = page.locator('.public-preferences button').last
+        theme.click()
+        expect(button).to_have_attribute('aria-pressed', 'true')
+        page.wait_for_function(probe, arg=True)
+        theme.click()
+    if width < 1024:
+        button.tap()
+    else:
+        button.press('Space')
+    expect(button).to_have_attribute('aria-pressed', 'false')
+    page.wait_for_function(probe, arg=False)
+
+
 def check(browser, args, width, mode):
     settings = dict(site_name='Passion API', api_base_url='https://api.example.invalid',
                     registration_enabled=True, affiliate_enabled=True, password_reset_enabled=True,
@@ -50,7 +90,7 @@ def check(browser, args, width, mode):
             expect(page.locator('.address code')).to_have_text('https://api.example.invalid/v1')
             expect(page.locator('.hero-mark canvas')).to_have_count(1)
             page.wait_for_function("document.querySelector('.hero-mark canvas')?.width >= 768")
-            expect(page.locator('.families li')).to_have_count(6)
+            expect(page.locator('.families:not(.families-clone) li')).to_have_count(6)
             if mode == 'dark':
                 dark_visual = page.locator('.public-home').evaluate("""el => {
                   const paper = getComputedStyle(el).backgroundColor.match(/[\\d.]+/g).slice(0, 3).map(Number)
@@ -73,9 +113,16 @@ def check(browser, args, width, mode):
             else:
                 assert title['x'] + title['width'] <= mark['x'] + 16
                 assert mark['x'] + mark['width'] <= page.locator('.capabilities').bounding_box()['x'] + 16
-            family_row = page.locator('.families').bounding_box()
+            family_row = page.locator('.families:not(.families-clone)').bounding_box()
             assert family_row['y'] < page.viewport_size['height']
+            check_lighting(page, args, width, mode)
             if width == 1440:
+                expect(page.locator('.brand .pixel-yolk, .signature .pixel-yolk')).to_have_count(0)
+                capability = page.locator('.capabilities button').nth(1)
+                capability.hover()
+                expect(capability).to_have_attribute('aria-expanded', 'true')
+                page.mouse.move(720, 40)
+                expect(capability).to_have_attribute('aria-expanded', 'false')
                 before = page.locator('.hero-mark canvas').evaluate('canvas => canvas.toDataURL()')
                 bounds = page.locator('.hero-mark').bounding_box()
                 page.mouse.move(bounds['x'] + bounds['width'] / 2 - 420, bounds['y'] + bounds['height'] / 2)
@@ -178,6 +225,8 @@ def check_options(browser, args, palette, mode):
         root = page.locator('.public-home' if path == 'home' else '.auth-shell')
         expect(root).to_have_attribute('data-palette', palette, timeout=15000)
         expect(root).to_have_attribute('data-theme', mode)
+        if path == 'home':
+            check_lighting(page, args, 320, f'{palette}-{mode}-reduced')
         if path in ('login', 'register'):
             expect(page.locator('.entry-providers')).to_be_visible()
             expect(page.locator('input[type="checkbox"]')).to_be_visible()

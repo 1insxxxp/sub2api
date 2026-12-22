@@ -7,11 +7,16 @@ export default {
   home: {
     entry: {
       gateway: 'AI Gateway',
+      gatewayMark: 'Toggle multicolor lighting on the Passion API mark',
       guide: 'Guide',
       announcement: 'Use multiple AI models with your SDK',
       read: 'View examples',
       protocols: 'OpenAI, Claude and Gemini APIs',
       metering: 'Track usage and costs by model',
+      modelsDetail: 'Compare responses in the same app by changing the model name.',
+      protocolsDetail: 'Keep your SDK and update the endpoint and API key.',
+      meteringDetail: 'See input, output and cached tokens for each request.',
+      products: 'Products',
       families: 'Example model families',
       usageTitle: 'See usage and spending\nfor every model.',
       usageDetail: 'Compare requests, tokens and costs across models over time.',
