@@ -51,6 +51,17 @@
       "implementation": ["frontend/src/components/passion/passion.css", "frontend/src/components/passion/tokens.css", "frontend/src/styles/public-brand.css"],
       "status": "adopted",
       "evidence": ["docs/design/tokens.json", "docs/design/specs/actions.md", "docs/design/specs/inputs.md", "docs/design/specs/overlays.md"]
+    },
+    {
+      "id": "vercel-workspace-shell",
+      "source": "https://vercel.com/passion-f6d0",
+      "observed": ["248px desktop sidebar", "52px top bar", "24px content gutter", "compact 32px controls", "mobile navigation drawer"],
+      "passionRule": "Authenticated workspace pages use a stable shell with a compact sidebar and top bar. Desktop keeps the content aligned to a 24px gutter. Mobile preserves the same hierarchy in a touch-sized drawer and 44px controls.",
+      "patterns": ["WorkspaceShell", "SidebarNavigation", "HeaderToolbar"],
+      "components": ["PAppShell", "PIconButton", "PMenu"],
+      "implementation": ["frontend/src/components/layout/AppLayout.vue", "frontend/src/components/layout/AppSidebar.vue", "frontend/src/components/layout/AppHeader.vue", "frontend/src/styles/workspace-shell.css"],
+      "status": "adopted",
+      "evidence": ["docs/design/layouts.md", "docs/design/references/vercel.md", "frontend/src/components/layout/__tests__/workspaceShell.spec.ts"]
     }
   ]
 }

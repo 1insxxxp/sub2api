@@ -80,6 +80,9 @@
     { "name": "AuthLegalFooter", "status": "adopted", "source": ["vercel-login-entry", "vercel-signup-entry"], "components": ["PLink"] },
     { "name": "ControlGroup", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PButton", "PIconButton", "PSegmentedControl"] },
     { "name": "SurfaceField", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PFormField", "PInput"] },
-    { "name": "OverlaySurface", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PTooltip", "PDialog", "PMenu"] }
+    { "name": "OverlaySurface", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PTooltip", "PDialog", "PMenu"] },
+    { "name": "WorkspaceShell", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell"] },
+    { "name": "SidebarNavigation", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell", "PIconButton", "PMenu"] },
+    { "name": "HeaderToolbar", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell", "PIconButton", "PMenu"] }
   ]
 }
