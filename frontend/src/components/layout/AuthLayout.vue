@@ -139,6 +139,14 @@ main :deep(.entry-providers button:enabled:hover) { background: var(--p-color-ho
   font-weight: 400;
   line-height: 24px;
 }
+.public-entry main :deep(.entry-form .p-input input:autofill),
+.public-entry main :deep(.entry-form .p-input input:-webkit-autofill) {
+  background-color: var(--public-input-surface);
+  -webkit-box-shadow: 0 0 0 1000px var(--public-input-surface) inset;
+  box-shadow: 0 0 0 1000px var(--public-input-surface) inset;
+  -webkit-text-fill-color: var(--public-input-text);
+  caret-color: var(--public-input-text);
+}
 .public-entry main :deep(.p-input input::placeholder) { color: var(--public-input-placeholder); opacity: 1; }
 .public-entry main :deep(.p-input .p-icon-button) { min-height: 40px; }
 .public-entry main :deep(.p-input:hover:not(:focus-within):not(:has(input:disabled)):not(:has([aria-invalid='true']))) { box-shadow: var(--public-input-shadow-hover); }
