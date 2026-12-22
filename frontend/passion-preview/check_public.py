@@ -53,6 +53,12 @@ def check_lighting(page, args, width, mode):
             }
             return changed > 100
           }
+          window.edgeContrast = () => {
+            const pixels = window.readGlow()
+            // Two patches just outside the left stem and right bowl, over the real paper.
+            const at = (x, y) => pixels[(y * 96 + x) * 4]
+            return at(27, 51) - at(71, 43)
+          }
           window.initialGlow = window.readGlow()
         }""")
         page.wait_for_function('window.glowChanged()', polling=200)
@@ -216,15 +222,17 @@ def check(browser, args, width, mode):
                     expect(capability).to_have_attribute('aria-expanded', 'true')
                     page.mouse.move(720, 40)
                     expect(capability).to_have_attribute('aria-expanded', 'false')
-                before = page.locator('.hero-mark canvas').evaluate('canvas => canvas.toDataURL()')
-                bounds = page.locator('.hero-mark').bounding_box()
-                page.mouse.move(bounds['x'] + bounds['width'] / 2 - 420, bounds['y'] + bounds['height'] / 2)
-                page.wait_for_timeout(280)
-                left = page.locator('.hero-mark canvas').evaluate('canvas => canvas.toDataURL()')
-                page.mouse.move(bounds['x'] + bounds['width'] / 2 + 420, bounds['y'] + bounds['height'] / 2)
-                page.wait_for_timeout(280)
-                right = page.locator('.hero-mark canvas').evaluate('canvas => canvas.toDataURL()')
-                assert left != before and right != left, (len(before), len(left), len(right))
+                # Idle motion alone changes the bitmap. Require the brighter edge to
+                # follow the cursor and stay on its side after the old idle timeout.
+                cx, cy = mark['x'] + mark['width'] / 2, mark['y'] + mark['height'] / 2
+                threshold = 45 if mode == 'dark' else 6
+                page.mouse.move(cx - 120, cy)
+                page.wait_for_function('limit => window.edgeContrast() > limit', arg=threshold, timeout=1100)
+                page.mouse.move(cx + 120, cy)
+                page.wait_for_function('limit => window.edgeContrast() < -limit', arg=threshold, timeout=1100)
+                page.wait_for_timeout(2300)
+                contrast = page.evaluate('window.edgeContrast()')
+                assert contrast < -threshold, (mode, contrast)
             if width < 880:
                 trigger = page.locator('.nav-trigger')
                 trigger.tap()

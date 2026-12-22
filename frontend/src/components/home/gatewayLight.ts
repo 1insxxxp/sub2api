@@ -5,6 +5,89 @@ const width = 1080
 const height = 720
 const cx = width / 2
 const cy = height / 2
+type Pointer = { x: number; y: number } | null
+
+function smooth(value: number) {
+  const t = Math.min(1, Math.max(0, value))
+  return t * t * (3 - 2 * t)
+}
+
+// Sample the two clockwise strokes once. The outward normals let a nearby
+// pointer light the facing edge without also lighting the back of the P.
+function sampleContour() {
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  path.setAttribute('d', gatewayPath)
+  const length = path.getTotalLength()
+  const points = []
+  for (let s = 5; s < length; s += 10) {
+    const a = path.getPointAtLength(s - 1)
+    const b = path.getPointAtLength(s + 1)
+    const span = Math.hypot(b.x - a.x, b.y - a.y)
+    if (!span || span > 3) continue // Jump between the two strokes.
+    const x = (a.x + b.x) / 2 - 96
+    const y = (a.y + b.y) / 2 - 84
+    points.push({ x, y, nx: (b.y - a.y) / span, ny: (a.x - b.x) / span,
+      angle: Math.atan2(y, x), glow: 0 })
+  }
+  return points
+}
+
+function createContourMask() {
+  const points = sampleContour()
+  const mask = document.createElement('canvas')
+  mask.width = width / 4
+  mask.height = height / 4
+  const ctx = mask.getContext('2d')
+  const brush = document.createElement('canvas')
+  brush.width = brush.height = 64
+  const ink = brush.getContext('2d')
+  if (!ctx || !ink) return
+  const glow = ink.createRadialGradient(32, 32, 0, 32, 32, 32)
+  glow.addColorStop(0, 'white')
+  glow.addColorStop(.36, '#ffffff5c')
+  glow.addColorStop(.7, '#ffffff14')
+  glow.addColorStop(1, 'transparent')
+  ink.fillStyle = glow
+  ink.fillRect(0, 0, 64, 64)
+  ctx.scale(.25, .25)
+
+  let previous = 0
+  let proximity = 0
+  return (time: number, pointer: Pointer, color: number) => {
+    const dt = time - previous
+    previous = time
+    const blend = time ? 1 - Math.exp(-dt / 180) : 1
+    const focus = pointer ? smooth((285 - Math.hypot(pointer.x, pointer.y)) / 155) : 0
+    proximity += (focus - proximity) * blend
+    ctx.globalCompositeOperation = 'copy'
+    ctx.globalAlpha = .075 + .45 * color
+    ctx.fillRect(0, 0, width, height)
+    ctx.globalCompositeOperation = 'lighter'
+    const phase = time / 2100 + .25 * Math.sin(time / 1050)
+    let x = 0, y = 0, total = 0
+    for (const p of points) {
+      let target = 0
+      if (pointer) {
+        const dx = pointer.x - p.x, dy = pointer.y - p.y
+        const distance = Math.hypot(dx, dy)
+        const facing = smooth(.65 + (p.nx * dx + p.ny * dy) / 32)
+        target = facing * (.8 * smooth(1 - distance / 165) + .2 * smooth(1 - distance / 460))
+      }
+      // Ease brightness per edge, so crossing the mark leaves a short, soft fade.
+      p.glow += (target - p.glow) * blend
+      const sweep = smooth(Math.cos(p.angle - phase + 2.1))
+      const echo = smooth(Math.cos(p.angle + time / 3150 - .7))
+      const ambient = sweep * .8 + echo * (.26 + .18 * Math.sin(time / 1250))
+      const level = p.glow + (1 - p.glow) * ambient * (1 - proximity * .78)
+      x += p.x * level
+      y += p.y * level
+      total += level
+      ctx.globalAlpha = level * (.165 - .065 * color)
+      ctx.drawImage(brush, cx + p.x + 26 * p.nx - 102, cy + p.y + 26 * p.ny - 102, 204, 204)
+    }
+    return { mask, x: x / Math.max(1, total), y: y / Math.max(1, total) }
+  }
+}
 
 // Keep the spectrum fixed on the glyph. The moving light changes its brightness only.
 function buildSpectrum(mark: Path2D, rim: HTMLCanvasElement, dark: boolean, palette: ThemePalette, phoneWidth: number) {
@@ -108,7 +191,8 @@ export function createGatewayLight(canvas: HTMLCanvasElement) {
   const mark = new Path2D(gatewayPath)
   const rim = buildLightMap(mark, true)
   const shadow = buildLightMap(mark, false)
-  if (!rim || !shadow) return
+  const illuminate = createContourMask()
+  if (!rim || !shadow || !illuminate) return
   const scale = Math.min(window.devicePixelRatio || 1, 2)
   canvas.width = Math.round(width * scale)
   canvas.height = Math.round(height * scale)
@@ -116,10 +200,11 @@ export function createGatewayLight(canvas: HTMLCanvasElement) {
 
   let spectrum: HTMLCanvasElement | undefined
   let spectrumKey = ''
-  return (dark: boolean, x: number, y: number, progress: number, palette: ThemePalette) => {
+  return (dark: boolean, time: number, pointer: Pointer, progress: number, palette: ThemePalette) => {
     // On paper the shadow lifts first. On black the lit rim picks up color immediately.
     const color = dark ? progress * (2 - progress) : progress * progress * (3 - 2 * progress)
     const shade = Math.max(0, 1 - progress * 3) ** 2
+    const { mask, x, y } = illuminate(time, pointer, color)
     ctx.clearRect(0, 0, width, height)
     ctx.save()
     if (color < 1) {
@@ -139,19 +224,13 @@ export function createGatewayLight(canvas: HTMLCanvasElement) {
       ctx.drawImage(spectrum ?? rim, 0, 0)
     }
     ctx.globalAlpha = 1
-    const light = ctx.createRadialGradient(cx + x, cy + y, 0, cx + x, cy + y, 250 + progress * 200)
-    light.addColorStop(0, 'white')
-    light.addColorStop(.32, dark ? `rgba(255,255,255,${.86 + .1 * color})` : 'white')
-    light.addColorStop(.72, `rgba(255,255,255,${dark ? .28 + .26 * color : .12 + .64 * color})`)
-    light.addColorStop(1, `rgba(255,255,255,${dark ? .085 + .27 * color : .54 * color})`)
     ctx.globalCompositeOperation = 'destination-in'
-    ctx.fillStyle = light
-    ctx.fillRect(0, 0, width, height)
+    ctx.drawImage(mask, 0, 0, width, height)
     if (!dark && shade > 0) {
       // The white rim erases the cast shadow on the side facing the pointer.
       ctx.globalCompositeOperation = 'destination-over'
       ctx.globalAlpha = shade
-      ctx.drawImage(shadow, -x * .10, -y * .12)
+      ctx.drawImage(shadow, -x * .15, -y * .18)
     }
     ctx.restore()
 

@@ -25,19 +25,26 @@ onMounted(() => {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let ambientTime = 0
   let progress = 0
-  let light = ambientLight()
-  let pointer = { x: 0, y: 0 }
-  let pointerActive = false
+  let cursor: { x: number; y: number } | null = null
+  let pointer: { x: number; y: number } | null = null
+  let boundsDirty = false
   let lastMove = -Infinity
   let frame = 0
   let previous = 0
   let enabled = false
   let visible = false
 
-  function ambientLight() {
-    const angle = ambientTime / 4200 - .62 + .22 * Math.sin(ambientTime / 1300)
-    const radius = (props.dark ? 132 : 104) + progress * 66
-    return { x: Math.sin(angle) * radius, y: -Math.cos(angle) * radius * .9 }
+  function paint() {
+    // Map the latest event once per frame, in the same 192 x 168 units as the P.
+    if (cursor && boundsDirty) {
+      const rect = host.value!.getBoundingClientRect()
+      pointer = rect.width && rect.height ? {
+        x: (cursor.x - rect.left) * 192 / rect.width - 96,
+        y: (cursor.y - rect.top) * 168 / rect.height - 84,
+      } : null
+      boundsDirty = false
+    }
+    draw!(props.dark, enabled ? ambientTime : 0, pointer, progress, props.palette)
   }
 
   function tick(time: number) {
@@ -50,23 +57,9 @@ onMounted(() => {
     }
     // A reversible timeline keeps color independent of pointer smoothing and frame rate.
     progress = spectrum.value ? Math.min(1, progress + elapsed / 760) : Math.max(0, progress - elapsed / 560)
-    if (enabled) {
-      // Follow the pointer immediately. When it stays still, hand the light back to
-      // the ambient orbit gradually so the mark remains alive without losing input.
-      ambientTime += elapsed
-      const ambient = ambientLight()
-      const idleWeight = pointerActive
-        ? .24 + Math.min(.56, Math.max(0, stillFor - 650) / 2400)
-        : 1
-      const pointerWeight = pointerActive ? 1 - idleWeight : 0
-      const x = pointer.x * pointerWeight + ambient.x * idleWeight
-      const y = pointer.y * pointerWeight + ambient.y * idleWeight
-      const blend = 1 - Math.exp(-elapsed / 88)
-      light.x += (x - light.x) * blend
-      light.y += (y - light.y) * blend
-    }
+    if (enabled) ambientTime += elapsed
     const settled = !enabled && progress === Number(spectrum.value)
-    draw!(props.dark, light.x, light.y, progress, props.palette)
+    paint()
     previous = settled ? 0 : time
     frame = settled ? 0 : requestAnimationFrame(tick)
   }
@@ -75,26 +68,19 @@ onMounted(() => {
   }
   function follow(event: PointerEvent) {
     if (event.pointerType === 'touch') return
-    const bounds = host.value!.getBoundingClientRect()
-    const dx = event.clientX - (bounds.x + bounds.width / 2)
-    const dy = event.clientY - (bounds.y + bounds.height / 2)
-    // A soft limit keeps the brightest edge on the logo even at the viewport edges.
-    const radius = Math.hypot(dx, dy, bounds.width * (props.dark ? .33 : .8))
-    pointer = { x: 164 * dx / radius, y: 142 * dy / radius }
-    pointerActive = true
+    cursor = { x: event.clientX, y: event.clientY }
+    boundsDirty = true
     lastMove = performance.now()
   }
-  const leave = () => { lastMove = -Infinity; pointerActive = false }
+  const scrolled = () => { boundsDirty = true }
+  const leave = () => { cursor = pointer = null; lastMove = -Infinity }
   function reset() {
     cancelAnimationFrame(frame)
     frame = previous = 0
     progress = Number(spectrum.value)
-    if (!enabled) {
-      leave()
-      light = hover.matches && !motion.matches ? ambientLight()
-        : props.dark ? { x: 54, y: -65 } : { x: 0, y: -92 }
-    }
-    draw!(props.dark, light.x, light.y, progress, props.palette)
+    if (!enabled) leave()
+    boundsDirty = true
+    paint()
     if (enabled) schedule()
   }
   watch([() => props.dark, () => props.palette], reset, { immediate: true })
@@ -117,11 +103,13 @@ onMounted(() => {
     enabled = next
     if (enabled) {
       window.addEventListener('pointermove', follow, { passive: true })
+      window.addEventListener('scroll', scrolled, { passive: true })
       document.documentElement.addEventListener('pointerleave', leave)
       window.addEventListener('blur', leave)
       schedule()
     } else {
       window.removeEventListener('pointermove', follow)
+      window.removeEventListener('scroll', scrolled)
       document.documentElement.removeEventListener('pointerleave', leave)
       window.removeEventListener('blur', leave)
       reset()
@@ -140,6 +128,7 @@ onMounted(() => {
     window.removeEventListener('resize', reset)
     observer?.disconnect()
     window.removeEventListener('pointermove', follow)
+    window.removeEventListener('scroll', scrolled)
     document.documentElement.removeEventListener('pointerleave', leave)
     window.removeEventListener('blur', leave)
     cancelAnimationFrame(frame)

@@ -40,7 +40,7 @@ describe('GatewayLight', () => {
     await button.trigger('click')
     expect(button.attributes('aria-pressed')).toBe('true')
     await page.setProps({ dark: true })
-    expect(draw).toHaveBeenLastCalledWith(true, expect.any(Number), expect.any(Number), 1, palette)
+    expect(draw).toHaveBeenLastCalledWith(true, 0, null, 1, palette)
     expect(button.attributes('aria-pressed')).toBe('true')
     await button.trigger('click')
     expect(button.attributes('aria-pressed')).toBe('false')
@@ -91,11 +91,11 @@ describe('GatewayLight', () => {
     expect(matchMedia).toHaveBeenCalledTimes(2)
     expect(add.mock.calls.some(([name]) => name === 'pointermove')).toBe(false)
     await page.get('button').trigger('click')
-    expect(draw).toHaveBeenLastCalledWith(false, expect.any(Number), expect.any(Number), 1, 'blue')
+    expect(draw).toHaveBeenLastCalledWith(false, 0, null, 1, 'blue')
     await page.setProps({ palette: 'teal' })
-    expect(draw).toHaveBeenLastCalledWith(false, expect.any(Number), expect.any(Number), 1, 'teal')
+    expect(draw).toHaveBeenLastCalledWith(false, 0, null, 1, 'teal')
     await page.get('button').trigger('click')
-    expect(draw).toHaveBeenLastCalledWith(false, expect.any(Number), expect.any(Number), 0, 'teal')
+    expect(draw).toHaveBeenLastCalledWith(false, 0, null, 0, 'teal')
     expect(frame).not.toHaveBeenCalled()
     page.unmount()
     expect(remove.mock.calls.some(([name]) => name === 'pointermove')).toBe(true)
@@ -136,7 +136,7 @@ describe('GatewayLight', () => {
     page.unmount()
   })
 
-  it.each([false, true])('moves the light across the mark before and after pointer input, dark=%s', async dark => {
+  it.each([false, true])('retains pointer distance and position independently of ambient motion, dark=%s', async dark => {
     mockMedia(true, false)
     const draw = vi.fn()
     setupCanvas.mockReturnValue(draw)
@@ -145,47 +145,49 @@ describe('GatewayLight', () => {
     const page = mount(GatewayLight, { props: { dark } })
     await nextTick()
     const button = page.get('button')
-    vi.spyOn(button.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 192, 168))
+    const bounds = vi.spyOn(button.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(500, 200, 192, 168))
     let time = performance.now()
+    vi.spyOn(performance, 'now').mockImplementation(() => time)
+    const move = (clientX: number, clientY: number, pointerType = 'mouse') => {
+      window.dispatchEvent(Object.assign(new Event('pointermove'), { pointerType, clientX, clientY }))
+    }
     const sample = (ms: number) => {
       time += ms
       frames.mock.lastCall![0](time)
-      const [, x, y, color] = draw.mock.lastCall!
-      return { x, y, color }
+      const [, clock, pointer, color] = draw.mock.lastCall!
+      return { clock, pointer, color }
     }
 
-    sample(16)
-    const first = sample(400)
-    const next = sample(4000)
-    expect(Math.hypot(next.x - first.x, next.y - first.y)).toBeGreaterThan(65)
-    expect(next.color).toBe(0)
+    const first = sample(16)
+    expect(first.pointer).toBeNull()
+    expect(sample(400).clock).toBeGreaterThan(first.clock)
 
-    vi.spyOn(performance, 'now').mockImplementation(() => time)
-    window.dispatchEvent(Object.assign(new Event('pointermove'), {
-      pointerType: 'mouse', clientX: -300, clientY: 84,
-    }))
-    const left = sample(300)
-    expect(left.x).toBeLessThan(-90)
+    move(476, 284)
+    expect(sample(16).pointer).toEqual({ x: -120, y: 0 })
+    move(696, 284)
+    expect(sample(16).pointer).toEqual({ x: 100, y: 0 })
+    move(796, 284)
+    const far = sample(16)
+    expect(far.pointer).toEqual({ x: 200, y: 0 })
+    move(410, 310, 'touch')
     await button.trigger('click')
-    const parked = sample(900)
+    const parked = sample(3000)
     expect(parked.color).toBe(1)
+    expect(parked.clock).toBeGreaterThan(far.clock)
+    expect(parked.pointer).toEqual(far.pointer)
 
-    window.dispatchEvent(Object.assign(new Event('pointermove'), {
-      pointerType: 'mouse', clientX: 500, clientY: 84,
-    }))
-    const right = sample(300)
-    expect(right.color).toBe(1)
-    expect(right.x).toBeGreaterThan(90)
-    expect(right.x - left.x).toBeGreaterThan(180)
-
-    const drift = sample(3000)
-    expect(drift.color).toBe(1)
-    expect(Math.hypot(drift.x - right.x, drift.y - right.y)).toBeGreaterThan(45)
-
+    bounds.mockReturnValue(new DOMRect(404, 168, 384, 336))
+    window.dispatchEvent(new Event('scroll'))
+    expect(sample(40).pointer).toEqual({ x: 100, y: -26 })
     document.documentElement.dispatchEvent(new Event('pointerleave'))
-    const auto = sample(4000)
+    const auto = sample(40)
     expect(auto.color).toBe(1)
-    expect(Math.hypot(auto.x - right.x, auto.y - right.y)).toBeGreaterThan(65)
+    expect(auto.pointer).toBeNull()
+    expect(auto.clock).toBeGreaterThan(parked.clock)
+    move(596, 336)
+    expect(sample(16).pointer).toEqual({ x: 0, y: 0 })
+    window.dispatchEvent(new Event('blur'))
+    expect(sample(40).pointer).toBeNull()
     page.unmount()
   })
 
