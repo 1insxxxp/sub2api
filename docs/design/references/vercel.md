@@ -1,0 +1,75 @@
+# Vercel 参考采纳规范
+
+## 目的
+
+本文记录 PassionAPI 当前实际采用的 Vercel 参考细节，并把它们转换为 Passion UI 自有的规则、组件和页面模式。它是后续逐页重构的入口，不要求把 Vercel 的整站视觉复制到每个页面。
+
+当前台账见 [reference-adoptions.json](../reference-adoptions.json)。每次从 Vercel 继续引入新的样式、组件或交互，必须先登记来源、观察结果、Passion 规则、组件映射、实现路径和验证证据，再进入页面改造。
+
+## 采纳边界
+
+可以采纳布局关系、信息层级、控件状态、尺寸关系、响应式方式、动效节奏和可访问性做法。PassionAPI 保留自己的品牌色盘、P 标识、中文文案、业务流程、数据口径和现有权限行为。
+
+禁止复制 Vercel 标识、客户 Logo、客户数据、站点文案、专有源码、字体包、营销素材和任何会让用户误认为两站属于同一品牌的内容。参考页上的登录顺序只用于视觉层级。PassionAPI 继续使用已经确认的邮箱密码同屏直登与现有第三方认证流程。
+
+## 当前已采用的模式
+
+| 模式 | 参考来源 | Passion UI 标准 | 当前组件或页面 | 状态 |
+| --- | --- | --- | --- | --- |
+| `PublicHeader` | 首页 | 紧凑品牌入口、导航或菜单、右侧偏好和主要入口。桌面与手机保持同一信息顺序 | `PublicLogo`、`PublicPreferences`、`HomeView` | 已采用 |
+| `PublicAnnouncement` | 首页 | 用 `PBadge` 和 `PLink` 组成单行公告，文字可换行，不能挤压主要操作 | `HomeView`、`PBadge`、`PLink` | 已采用 |
+| `PublicHero` | 首页 | 单一中心视觉、标题、说明和主次操作。视觉资产使用 PassionAPI 自有图形，桌面光照遵循首页动效规范 | `GatewayLight`、`PButton`、`HomeView` | 已采用 |
+| `PublicProofRow` | 首页和注册页 | 信任或能力信息位于主要操作之后，窄屏可以横向滚动或转为纵向，不伪造真实客户数据 | `HomeView`、注册页预留 | 已采用 |
+| `PublicFeatureSection` | 首页 | 交替内容与演示区域，首要信息靠近起始线，移动端保持内容顺序 | `HomeView` 及后续营销模块 | 已采用 |
+| `AuthEntryShell` | 登录和注册 | 顶部品牌与入口、居中窄表单、右上偏好、底部协议。登录与注册保留各自业务流程 | `AuthLayout` | 已采用 |
+| `AuthProviderStack` | 登录和注册 | 主操作优先，第三方方式按单列动作排列，其他方式可渐进展开，触控高度不低于 44px | `PButton`、`PInput`、`PMenu`、认证视图 | 已采用 |
+| `AuthLegalFooter` | 登录和注册 | 协议链接集中放在表单后或页面底部，长文案自然换行，不能只用颜色表达链接 | `AuthLayout`、`PLink` | 已采用 |
+| `ControlGroup` | Geist | 同一操作组共享高度、圆角、文字基线和间距。只保留一个主要操作 | `PButton`、`PIconButton`、`PSegmentedControl` | 已采用 |
+| `SurfaceField` | Geist、认证页 | 输入使用语义表面、边界、占位、悬停、聚焦和错误变量。认证页面的局部变体只能通过 `public-brand.css` 接入 | `PFormField`、`PInput` | 已采用 |
+| `OverlaySurface` | Geist | 菜单、气泡和弹窗负责升高层级，焦点、Esc、外部点击和主题继承由公共浮层契约处理 | `PMenu`、`PTooltip`、`PDialog` | 已采用或规划 |
+
+## 组件映射
+
+参考站的视觉行为不创建带有 Vercel 前缀的组件。对应关系固定为以下 Passion 入口。
+
+| 参考职责 | Passion 组件 | 责任边界 |
+| --- | --- | --- |
+| 主次按钮 | `PButton` | 只处理视觉、原生按钮状态和加载，不发业务请求 |
+| 图标工具动作 | `PIconButton` | 必须有可访问名称，触控命中区至少 44px |
+| 字段和输入 | `PFormField` + `PInput` | 字段关联、错误与输入事件分层管理，不自动 trim 或转换值 |
+| 选择和其他选项 | `PSelect`、`PCombobox`、规划中的 `PMenu` | 选择语义由父层提供，不能把业务权限写入基础组件 |
+| 登录和注册外壳 | `AuthLayout`，目标模式 `AuthEntryShell` | 保留认证请求、验证码、OAuth、Passkey、二次验证和回跳行为 |
+| 公开页头 | `PublicLogo`、`PublicPreferences` | 保留管理员自定义品牌、语言和主题切换 |
+| 公告与标签 | `PBadge`、`PLink` | 状态和导航文字必须可读，不能只依赖颜色 |
+| 浮层 | `PTooltip`、`PDialog`、规划中的 `PMenu` | 遵循统一焦点和 Teleport 归属规则 |
+
+## 设计标准
+
+### 尺寸和表面
+
+- 控件从 `tokens.json` 取尺寸、圆角、间距和动效。页面内不复制 Vercel 的直接色值。
+- 桌面控件使用 32、36 或 40px 高度，触屏目标至少 44px。表面圆角使用 control 或 surface 变量，最大 8px。
+- 静态表面以背景、边界和留白分层。阴影只用于菜单、气泡、弹窗等浮层。
+- 输入和按钮使用同一列宽与文字基线。长中文和英文必须自然换行，不能通过缩小字号解决溢出。
+
+### 状态和动效
+
+- 每个公共组件至少登记 default、hover、focus-visible、pressed、disabled、loading 或 invalid 中适用的状态。
+- 动效使用现有 `tokens.json` 的短促过渡和统一缓动，不通过缩放控件造成布局抖动。
+- `prefers-reduced-motion` 下直接显示最终状态。认证输入的 hover 和 focus 仅改变边界与光圈，不改变尺寸。
+- 触屏不依赖 hover。需要展示详情时使用点按、键盘或显式入口，滚动期间不阻止页面惯性滚动。
+
+### 响应式
+
+- 公开页和认证页以 320、390、768、1024、1440px 验收。
+- 桌面使用固定内容宽度和居中阅读列，手机使用 16px 页面边距与自然纵向滚动。
+- 多个主次操作在窄屏允许纵向排列，协议、错误和长品牌名可以撑高页面。
+- 不为追求视觉相似而删除必要的业务字段、错误信息、权限入口或认证步骤。
+
+## 新参考的纳入流程
+
+1. 先在 `reference-adoptions.json` 增加来源和观察结果，明确采纳与排除边界。
+2. 在本文补充 Passion 规则和组件映射。若是可复用能力，再补 `components.md`、`specs/*.md`、`catalog.json` 和 `library.md`。
+3. 更新页面迁移台账的 `sources`、`regions` 和 `evidence`，不把页面截图当作组件已完成的证据。
+4. 补浅色、深色、移动端、键盘、减少动态和错误状态测试，再运行设计检查与页面专项验收。
+5. 只有代码、文档、测试和证据都齐全，才能把条目标记为已采用。未实现的能力保持规划或待验收状态。

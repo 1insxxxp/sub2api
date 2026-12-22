@@ -44,6 +44,12 @@ export function styles(tokens) {
       blocks.push(`${selector} {\n${fields.join('\n')}\n}`)
     }
   }
+  for (const [scope, modes] of Object.entries(tokens.public ?? {})) {
+    for (const [mode, values] of Object.entries(modes)) {
+      const fields = Object.entries(values).map(([key, value]) => `  --p-public-${kebab(scope)}-${kebab(key)}: ${value};`)
+      blocks.push(`.passion-ui[data-theme="${mode}"] {\n${fields.join('\n')}\n}`)
+    }
+  }
   return blocks.join('\n\n') + '\n'
 }
 

@@ -8,6 +8,8 @@
 
 规范状态为 specified，描述可以据此开发和审查的目标。组件代码状态仍为 preview，具体差异见 [实现差异表](implementation-gaps.md)。新业务或新控件超出登记范围时补充相应规范和测试，再按任务接入。文档覆盖完整度、代码完成度和全站页面验收分别跟踪。
 
+Vercel 参考的当前采纳范围、组件映射和后续登记流程见 [Vercel 参考采纳规范](references/vercel.md) 与 [参考采纳台账](reference-adoptions.json)。后续页面只能复用已经登记的 Passion 组件和模式，新增参考必须先更新这两份文件及对应的详细规范。
+
 Passion UI 以已确认的 PassionAPI 首页为[全站视觉基准](brand-language.md)。纸白与黑色画布、中性高对比主操作、Geist 字体、原创 P 标识、细线与留白共同建立层级。蓝色、青绿、珊瑚、石墨四套色盘提供强调色，错误、警告、成功等业务状态保持独立。列表用水平线分隔，金额沿同一右边线排列。桌面展示比较关系，手机将同一记录整理为身份、状态、核心数据和详情。
 
 ## 查看和开发
@@ -38,6 +40,8 @@ Passion UI 以已确认的 PassionAPI 首页为[全站视觉基准](brand-langua
 | [公共交互](interaction.md) | 共享类型、事件时序、透传、状态优先级、焦点与浮层 |
 | [页面流程模式](patterns.md) | 13 种 PC/H5 组合方式和必须保留的业务边界 |
 | [PassionAPI 营销首页](marketing-home.md) | 公开首页专属结构、Vercel 信息架构参考、主题、响应式、内容资产与兼容规则 |
+| [Vercel 参考采纳规范](references/vercel.md) | 已采用的 Vercel 细节、Passion 组件映射、排除边界和新增参考登记流程 |
+| [参考采纳台账](reference-adoptions.json) | 机器可检查的来源、观察结果、组件、实现和证据登记 |
 | [内容与数据](content-data.md) | 金额、Token、时间、状态、隐私与图表规则 |
 | [质量标准](quality.md) | 可访问性、浏览器、性能与逐项验收 |
 | [测试矩阵](test-matrix.md) | 按能力选用例、14 组夹具、失败证据与验证边界 |

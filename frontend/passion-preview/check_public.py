@@ -136,6 +136,45 @@ def check_entry_header(page):
     assert header['y'] <= controls['y'] and controls['y'] + controls['height'] <= header['y'] + header['height'], controls
 
 
+def check_entry_inputs(page, args, width, mode, path):
+    email = page.locator('#email')
+    frame = email.locator('..')
+    page.locator('h1').click()
+    page.mouse.move(0, 0)
+    neutral = '255, 255, 255' if mode == 'dark' else '0, 0, 0'
+    border, hover, focus, ring = ('0.14', '0.24', '0.51', '0.24') if mode == 'dark' else ('0.08', '0.21', '0.34', '0.16')
+    expect(frame).to_have_css('border-width', '0px')
+    expect(frame).to_have_css('border-radius', '8px')
+    expect(frame).to_have_css('background-color', 'rgb(10, 10, 10)' if mode == 'dark' else 'rgb(255, 255, 255)')
+    expect(frame).to_have_css('box-shadow', f'rgba({neutral}, {border}) 0px 0px 0px 1px')
+    expect(email).to_have_css('font-size', '16px')
+    expect(email).to_have_css('line-height', '24px')
+    assert email.evaluate("el => getComputedStyle(el, '::placeholder').color") == 'rgb(143, 143, 143)'
+    before = frame.bounding_box()
+    assert before['height'] == (44 if width < 1024 else 40), (width, mode, before)
+    if width >= 1024:
+        email.hover()
+        expect(frame).to_have_css('box-shadow', f'rgba({neutral}, {hover}) 0px 0px 0px 1px')
+    email.click()
+    expect(frame).to_have_css('outline-style', 'none')
+    expect(frame).to_have_css('box-shadow', f'rgba({neutral}, {focus}) 0px 0px 0px 1px, rgba({neutral}, {ring}) 0px 0px 0px 4px')
+    assert frame.bounding_box() == before, (width, mode, before, frame.bounding_box())
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'{path}-input-focused-{width}-{mode}.png', animations='disabled', full_page=True)
+    email.evaluate("el => el.setAttribute('aria-invalid', 'true')")
+    invalid_shadow = frame.evaluate('el => getComputedStyle(el).boxShadow')
+    assert '0px 0px 0px 1px' in invalid_shadow and '0px 0px 0px 4px' in invalid_shadow, (width, mode, invalid_shadow)
+    email.evaluate("el => el.removeAttribute('aria-invalid')")
+    if width >= 1024:
+        email.evaluate('el => { el.disabled = true }')
+        email.hover()
+        expect(frame).to_have_css('box-shadow', f'rgba({neutral}, {border}) 0px 0px 0px 1px')
+        email.evaluate('el => { el.disabled = false; el.focus() }')
+    email.press('Tab')
+    expect(page.locator('#password')).to_be_focused()
+    page.locator('h1').click()
+
+
 def check(browser, args, width, mode):
     settings = dict(site_name='Passion API', api_base_url='https://api.example.invalid',
                     registration_enabled=True, affiliate_enabled=True, password_reset_enabled=True,
@@ -291,6 +330,7 @@ def check(browser, args, width, mode):
             expect(page.locator('h1')).to_have_css('font-size', '24px' if path == 'register' and width < 640 else '32px')
             expect(page.locator('#email')).to_be_visible()
             expect(page.locator('#email')).to_be_enabled()
+            check_entry_inputs(page, args, width, mode, path)
             if path == 'login':
                 expect(page.locator('#password')).to_be_visible()
                 expect(page.locator('[data-testid="email-login-continue"]')).to_have_count(0)
@@ -496,6 +536,8 @@ def check_options(browser, args, palette, mode):
             check_lighting(page, args, 320, f'{palette}-{mode}-reduced')
         if path in ('login', 'register'):
             check_entry_header(page)
+            if path == 'login':
+                expect(page.locator('#email').locator('..')).to_have_css('transition-duration', '0s')
             expect(page.locator('.entry-providers')).to_be_visible()
             toggle = page.locator('.entry-providers .entry-text-button')
             expect(toggle).to_have_attribute('aria-expanded', 'false')

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "lastReviewed": "2026-12-22",
+  "policy": {
+    "source": "Vercel public pages and Geist materials",
+    "adopt": ["layout relationships", "component states", "spacing", "responsive behavior", "motion timing"],
+    "doNotCopy": ["Vercel logo", "customer marks", "proprietary source code", "site copy", "customer metrics", "brand-specific assets"],
+    "requiredUpdates": ["reference ledger", "design specification", "component catalog", "page migration evidence", "verification record"]
+  },
+  "entries": [
+    {
+      "id": "vercel-home-public-structure",
+      "source": "https://vercel.com/home",
+      "observed": ["compact public header", "announcement row", "centered hero with primary and secondary actions", "trust mark row", "alternating feature sections", "mobile single-column flow"],
+      "passionRule": "Public marketing pages use a compact header, one focused hero action group, proof content after the hero, and feature sections that preserve reading order on narrow screens.",
+      "patterns": ["PublicHeader", "PublicAnnouncement", "PublicHero", "PublicProofRow", "PublicFeatureSection"],
+      "components": ["PButton", "PBadge", "PLink", "PIconButton"],
+      "implementation": ["frontend/src/views/HomeView.vue", "frontend/src/components/layout/PublicLogo.vue", "frontend/src/components/layout/PublicPreferences.vue", "frontend/src/components/home/GatewayLight.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/marketing-home.md", "docs/design/brand-language.md", "frontend/passion-preview/check_public.py"]
+    },
+    {
+      "id": "vercel-login-entry",
+      "source": "https://vercel.com/login",
+      "observed": ["centered narrow form", "top-right sign-up entry", "single-width controls", "primary email action", "stacked provider actions", "other-options disclosure", "legal links below the form"],
+      "passionRule": "Authentication keeps the existing direct email and password flow while using a narrow centered entry layout, a single control width, explicit action hierarchy, and a compact provider area.",
+      "patterns": ["AuthEntryShell", "AuthProviderStack", "AuthLegalFooter"],
+      "components": ["PAppShell", "PButton", "PFormField", "PInput", "PIconButton", "PInlineAlert", "PLink", "PMenu"],
+      "implementation": ["frontend/src/components/layout/AuthLayout.vue", "frontend/src/views/auth/LoginView.vue", "frontend/src/styles/public-brand.css"],
+      "status": "adopted",
+      "evidence": ["docs/design/specs/inputs.md", "frontend/passion-preview/check_public.py", "frontend/src/components/layout/__tests__/AuthLayout.spec.ts"]
+    },
+    {
+      "id": "vercel-signup-entry",
+      "source": "https://vercel.com/signup",
+      "observed": ["single bordered sign-up panel", "brand and login action in the top bar", "stacked provider actions", "email continuation link", "legal agreement at the panel bottom", "proof content below the panel"],
+      "passionRule": "Registration uses the same public entry shell, a bounded panel, progressive provider choices, visible agreement links, and a proof area that never competes with the submit action.",
+      "patterns": ["AuthEntryShell", "AuthProviderStack", "AuthLegalFooter", "PublicProofRow"],
+      "components": ["PButton", "PFormField", "PInput", "PInlineAlert", "PIconButton", "PLink"],
+      "implementation": ["frontend/src/components/layout/AuthLayout.vue", "frontend/src/views/auth/RegisterView.vue", "frontend/src/styles/public-brand.css"],
+      "status": "adopted",
+      "evidence": ["docs/design/brand-language.md", "frontend/passion-preview/check_public.py", "frontend/src/views/auth/__tests__/RegisterView.spec.ts"]
+    },
+    {
+      "id": "vercel-geist-control-language",
+      "source": "https://vercel.com/geist/materials",
+      "observed": ["high-contrast primary control", "neutral outlined secondary control", "small radius scale", "subtle borders instead of decorative shadows", "short control transitions", "focus-visible states"],
+      "passionRule": "Passion UI uses semantic tokens for control geometry and state feedback. Static surfaces stay flat, while overlays receive elevation. Every adopted reference pattern must expose default, hover, focus-visible, pressed, disabled and reduced-motion behavior.",
+      "patterns": ["ControlGroup", "SurfaceField", "OverlaySurface"],
+      "components": ["PButton", "PInput", "PSelect", "PMenu", "PDialog", "PTooltip"],
+      "implementation": ["frontend/src/components/passion/passion.css", "frontend/src/components/passion/tokens.css", "frontend/src/styles/public-brand.css"],
+      "status": "adopted",
+      "evidence": ["docs/design/tokens.json", "docs/design/specs/actions.md", "docs/design/specs/inputs.md", "docs/design/specs/overlays.md"]
+    }
+  ]
+}

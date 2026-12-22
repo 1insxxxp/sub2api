@@ -18,11 +18,31 @@
   color: var(--public-ink);
 }
 
+.passion-ui.public-entry {
+  --public-input-surface: var(--p-public-entry-input-surface);
+  --public-input-text: var(--p-public-entry-input-text);
+  --public-input-placeholder: var(--p-public-entry-input-placeholder);
+  --public-input-shadow: var(--p-public-entry-input-shadow);
+  --public-input-shadow-hover: var(--p-public-entry-input-shadow-hover);
+  --public-input-shadow-focus: var(--p-public-entry-input-shadow-focus);
+  --public-input-focus-ring: var(--p-public-entry-input-focus-ring);
+}
+
 .passion-ui:is(.public-home, .public-entry)[data-theme='dark'] {
   --public-paper: black;
   --public-ink: var(--p-color-text);
   --public-control: color-mix(in srgb, var(--p-color-surface) 40%, black);
   --public-rule: color-mix(in srgb, var(--public-ink) 17%, black);
+}
+
+.passion-ui.public-entry[data-theme='dark'] {
+  --public-input-surface: var(--p-public-entry-input-surface);
+  --public-input-text: var(--p-public-entry-input-text);
+  --public-input-placeholder: var(--p-public-entry-input-placeholder);
+  --public-input-shadow: var(--p-public-entry-input-shadow);
+  --public-input-shadow-hover: var(--p-public-entry-input-shadow-hover);
+  --public-input-shadow-focus: var(--p-public-entry-input-shadow-focus);
+  --public-input-focus-ring: var(--p-public-entry-input-focus-ring);
 }
 
 .public-entry > :is(header, main) {

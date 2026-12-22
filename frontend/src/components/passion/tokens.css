@@ -244,3 +244,23 @@
   --p-color-focus: #c5cdd9;
   --p-color-chart1: #c5cdd9;
 }
+
+.passion-ui[data-theme="light"] {
+  --p-public-entry-input-surface: #ffffff;
+  --p-public-entry-input-text: #000000;
+  --p-public-entry-input-placeholder: #8f8f8f;
+  --p-public-entry-input-shadow: 0 0 0 1px rgb(0 0 0 / 8%);
+  --p-public-entry-input-shadow-hover: 0 0 0 1px rgb(0 0 0 / 21%);
+  --p-public-entry-input-shadow-focus: 0 0 0 1px rgb(0 0 0 / 34%), 0 0 0 4px rgb(0 0 0 / 16%);
+  --p-public-entry-input-focus-ring: rgb(0 0 0 / 16%);
+}
+
+.passion-ui[data-theme="dark"] {
+  --p-public-entry-input-surface: #0a0a0a;
+  --p-public-entry-input-text: #ffffff;
+  --p-public-entry-input-placeholder: #8f8f8f;
+  --p-public-entry-input-shadow: 0 0 0 1px rgb(255 255 255 / 14%);
+  --p-public-entry-input-shadow-hover: 0 0 0 1px rgb(255 255 255 / 24%);
+  --p-public-entry-input-shadow-focus: 0 0 0 1px rgb(255 255 255 / 51%), 0 0 0 4px rgb(255 255 255 / 24%);
+  --p-public-entry-input-focus-ring: rgb(255 255 255 / 24%);
+}

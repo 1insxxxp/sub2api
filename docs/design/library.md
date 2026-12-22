@@ -4,6 +4,8 @@
 
 本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 39 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 19 个组件仍需实现。
 
+Vercel 参考的可复用关系已经登记为 Passion 模式，详见 [Vercel 参考采纳规范](references/vercel.md)。组件库只导出 Passion 命名的组件，不导出参考站命名或品牌资产。参考页新增的细节必须先进入 [参考采纳台账](reference-adoptions.json)，再补组件契约、样板和页面迁移证据。
+
 ## 接入方式
 
 在已安排接入的区域根元素使用 `.passion-ui`，用 `data-theme="light"` 或 `data-theme="dark"` 传递应用当前主题。样板的主题开关仅在预览生效。业务组件从 [公共入口](../../frontend/src/components/passion/index.ts) 导入。公共层接收本地化文案与显示值，由调用方处理权限、请求、保存、路由和错误。
@@ -58,6 +60,16 @@ const name = ref('')
 | `PToast` | 必传 id、message、dismissLabel，可选 action 和 duration。useToastQueue 返回 visible、add、update、dismiss，宿主按 id 渲染 visible 并处理 dismiss 与 action。仅挂载的消息计时。 |
 | `PAppShell`、`PPageHeader` | 外壳必传 navigationLabel、closeLabel。navigation 插槽取得 close，在窄屏切换页面后调用。页面头必传 title，actions 只承载该页主操作。 |
 | `PListToolbar`、`PSettingsSection` | 列表工具栏支持 `v-model:filters-open`、`filterLabel`、`activeFilters` 和搜索、筛选、操作插槽。设置段支持 title、description、dirty、saving 和 actions。 |
+
+## Vercel 参考模式的复用入口
+
+| 模式 | 复用入口 | 已接入页面 | 说明 |
+| --- | --- | --- | --- |
+| `PublicHeader` | `PublicLogo`、`PublicPreferences`、`PIconButton` | 首页、认证入口 | 继续保留站点自定义 Logo、语言和主题行为 |
+| `PublicHero` | `PButton`、`PBadge`、`PLink`、`GatewayLight` | 首页 | 只复用内容层级和动作关系，不复用参考品牌图形 |
+| `AuthEntryShell` | `AuthLayout`、`PFormField`、`PInput`、`PButton` | 登录、注册 | 邮箱密码同屏直登与现有认证流程保持不变 |
+| `AuthProviderStack` | `PButton`、`PIcon`、规划中的 `PMenu` | 登录、注册 | 第三方方式和其他选项使用统一动作高度与可访问状态 |
+| `OverlaySurface` | `PTooltip`、`PDialog`、`PDrawer`、规划中的 `PMenu` | 逐页迁移 | 只在浮层使用阴影和层级，背景页面保持平面 |
 
 ## 领域适配控件
 

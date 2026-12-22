@@ -2,6 +2,8 @@
 
 以下为 58 项组件的摘要与选型速查。完整目标接口、默认值、事件、插槽、状态、交互及验收见 [逐组件手册](specs/README.md)，共享类型与事件时序见 [公共交互](interaction.md)。当前可用子集与必填参数见 [组件库手册](library.md)，目标扩展见 [实现差异](implementation-gaps.md)。[组件登记表](catalog.json) 的 `preview` 数组列举实际导出，`existing` 只记录待核对的兼容来源。
 
+Vercel 参考只通过 Passion 组件和已登记的页面模式进入项目。组件映射、采用边界和后续更新流程见 [Vercel 参考采纳规范](references/vercel.md)。页面不得直接复制参考站的品牌资产或在局部样式中重新声明参考色值。
+
 ## 通用契约
 
 | 项目 | 统一规则 |
@@ -157,6 +159,19 @@ rowKey 使用稳定业务 ID。选择范围明确为本页、当前筛选或全�
 | `PBatchBar` | selectedCount、scope、loading，actions，clear | 清楚说明范围，避让底部内容，操作保持现有权限 |
 | `PDetailPanel` | open、title、modal=false，default／actions | 宽屏侧栏与窄屏详情容器共享内容，不绑定业务 API |
 | `PSettingsSection` | title、description 可选、dirty、saving，default／actions | 无外框分区，未保存状态与保存操作由页面控制 |
+
+## 参考采纳的组合模式
+
+这些是由多个公共组件组合出来的页面模式，不是新的业务组件。实现时优先复用已有入口，只有出现第二个真实消费者并且交互语义一致时，才抽取新的公共组件。
+
+| 模式 | 组合 | 规则 |
+| --- | --- | --- |
+| `PublicHeader` | `PublicLogo`、`PublicPreferences`、`PButton`、`PIconButton` | 紧凑品牌入口和主要导航共享一条基线，手机将菜单和偏好保留为可触控操作 |
+| `PublicHero` | `PBadge`、`PButton`、`PLink`、领域视觉组件 | 只保留一个主操作，视觉内容使用 PassionAPI 自有资产，首屏信息顺序在窄屏不改变 |
+| `PublicFeatureSection` | `PChartFrame`、`PCodeBlock`、`PListToolbar` 或领域展示组件 | 内容和演示交替排列，数据与说明使用同一阅读起始线 |
+| `AuthEntryShell` | `AuthLayout`、`PButton`、`PFormField`、`PInput`、`PInlineAlert` | 保留认证流程与协议，局部主题样式通过公共变量接入，不能改变请求顺序 |
+| `AuthProviderStack` | `PButton`、`PIcon`、`PMenu` | 主要邮箱动作优先，附加方式单列，触控高度至少 44px，其他方式渐进展开 |
+| `OverlaySurface` | `PTooltip`、`PMenu`、`PDialog`、`PDrawer` | 浮层才使用升高表面，焦点、Esc、外部点击和主题继承遵循公共交互契约 |
 
 ## 必备交付材料
 
