@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '@/styles/public-brand.css'
 import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onClickOutside, useDocumentVisibility, useMediaQuery, useWindowScroll } from '@vueuse/core'
@@ -327,18 +328,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
 </template>
 
 <style scoped>
-@font-face {
-  font-family: 'Passion Geist';
-  src: url('../assets/fonts/geist/geist-latin-wght-normal.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
 .public-home {
-  --p-font-sans: 'Passion Geist', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --paper: color-mix(in srgb, var(--p-color-surface) 98%, black);
-  --ink: color-mix(in srgb, var(--p-color-text) 65%, black);
-  --control: var(--p-color-surface);
-  --rule: color-mix(in srgb, var(--p-color-border-subtle) 72%, var(--p-color-surface));
+  --paper: var(--public-paper);
+  --ink: var(--public-ink);
+  --control: var(--public-control);
+  --rule: var(--public-rule);
   --gutter: var(--p-space-24);
   --rail: 108px;
   font-family: var(--p-font-sans);
@@ -349,12 +343,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
   overflow-x: clip;
   background: var(--paper);
   color: var(--ink);
-}
-.public-home[data-theme="dark"] {
-  --paper: black;
-  --ink: var(--p-color-text);
-  --control: color-mix(in srgb, var(--p-color-surface) 40%, black);
-  --rule: color-mix(in srgb, var(--ink) 17%, black);
 }
 .limit { width: min(1400px, 100% - 2 * var(--gutter)); margin-inline: auto; }
 header { position: sticky; top: 0; z-index: var(--p-layer-navigation); background: var(--paper); }

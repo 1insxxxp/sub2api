@@ -9,7 +9,7 @@
       </template>
     </span>
   </div>
-  <div v-else-if="!accepted && documents.length && !dialogVisible" class="notice">
+  <div v-else-if="!accepted && documents.length && !dialogVisible" class="notice" role="status">
     <div>{{ t('legal.loginAgreementPrompt.noticeTitle') }} {{ t('legal.loginAgreementPrompt.noticeDescription') }}</div>
     <PButton @click="emit('open')">{{ t('legal.loginAgreementPrompt.viewTerms') }}</PButton>
   </div>

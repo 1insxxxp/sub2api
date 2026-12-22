@@ -1,23 +1,25 @@
 <template>
   <AuthLayout appearance="register">
+    <template #header-action><RouterLink to="/login" class="entry-switch">{{ t('auth.signIn') }}</RouterLink></template>
     <PInlineAlert v-if="!registrationEnabled && settingsLoaded" tone="warning">{{ t('auth.registrationDisabled') }}</PInlineAlert>
-    <form v-else class="entry-form" :aria-busy="isLoading" @submit.prevent="handleRegister">
-      <PFormField id="email" v-slot="field" :label="t('auth.emailLabel')" :error="errors.email" :help="emailHint">
+    <form v-else v-show="emailFormVisible" id="register-email" class="entry-form" :aria-busy="isLoading" @submit.prevent="handleRegister">
+      <PFormField id="email" v-slot="field" class="entry-input" :label="t('auth.emailLabel')" :error="errors.email" :help="emailHint">
         <PInput :id="field.controlId" v-model="formData.email" autocomplete="email" required type="email"
+          ref="emailInput"
           :disabled="registrationActionDisabled" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
           :placeholder="t('auth.emailPlaceholder')" />
       </PFormField>
-      <PFormField id="password" v-slot="field" :label="t('auth.passwordLabel')" :error="errors.password">
+      <PFormField id="password" v-slot="field" class="entry-input" :label="t('auth.passwordLabel')" :error="errors.password">
         <PInput :id="field.controlId" v-model="formData.password" :type="showPassword ? 'text' : 'password'"
           required autocomplete="new-password" :disabled="registrationActionDisabled" :aria-invalid="field.invalid"
-          :aria-describedby="field.describedBy" :placeholder="t('auth.passwordHint')">
+          :aria-describedby="field.describedBy" :placeholder="t('home.entry.newPassword')">
           <template #suffix>
             <PIconButton :icon="showPassword ? 'eyeOff' : 'eye'" :label="t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')"
               aria-controls="password" :aria-pressed="showPassword" :disabled="registrationActionDisabled" @click="showPassword = !showPassword" />
           </template>
         </PInput>
       </PFormField>
-      <PFormField id="confirmPassword" v-slot="field" :label="t('auth.confirmPassword')" :error="errors.confirmPassword">
+      <PFormField id="confirmPassword" v-slot="field" class="entry-input" :label="t('auth.confirmPassword')" :error="errors.confirmPassword">
         <PInput :id="field.controlId" v-model="confirmPassword" :type="showConfirmPassword ? 'text' : 'password'"
           required autocomplete="new-password" :disabled="registrationActionDisabled" :aria-invalid="field.invalid"
           :aria-describedby="field.describedBy" :placeholder="t('auth.confirmPasswordPlaceholder')">
@@ -61,43 +63,10 @@
           </template>
         </PInput>
       </PFormField>
-      <div v-if="captchaEnabled" data-testid="registration-turnstile">
-        <TurnstileWidget
-          ref="turnstileRef"
-          :turnstile-enabled="turnstileEnabled"
-          :turnstile-site-key="turnstileSiteKey"
-          :tencent-enabled="tencentCaptchaEnabled"
-          :tencent-app-id="tencentCaptchaAppId"
-          :tencent-region="tencentCaptchaRegion"
-          :aliyun-enabled="aliyunCaptchaEnabled"
-          :aliyun-scene-id="aliyunCaptchaSceneId"
-          :aliyun-prefix="aliyunCaptchaPrefix"
-          :aliyun-region="aliyunCaptchaRegion"
-          @verify="onTurnstileVerify"
-          @expire="onTurnstileExpire"
-          @error="onTurnstileError"
-        />
-      </div>
-      <LoginAgreementPrompt
-        v-if="loginAgreementEnabled"
-        :accepted="agreementAccepted"
-        :documents="loginAgreementDocuments"
-        :mode="loginAgreementMode"
-        :updated-at="loginAgreementUpdatedAt"
-        :visible="showAgreementModal"
-        @accept="acceptLoginAgreement"
-        @reject="rejectLoginAgreement"
-        @open="showAgreementModal = true"
-      />
-      <PInlineAlert v-if="errors.turnstile || errorMessage" tone="danger" urgent>{{ errors.turnstile || errorMessage }}</PInlineAlert>
-      <PButton type="submit" variant="primary" class="entry-submit" :loading="isLoading"
-        :disabled="registrationActionDisabled || (turnstileEnabled && !turnstileToken)">
-        {{ isLoading ? t('auth.processing') : emailVerifyEnabled ? t('auth.continue') : t('auth.createAccount') }}
-      </PButton>
     </form>
-    <div v-if="showOAuthLogin" class="entry-providers">
-      <p>{{ t('auth.oauthOrContinue') }}</p>
+    <div v-if="showOAuthLogin && registrationEnabled" v-show="!emailStep" class="entry-providers">
       <EmailOAuthButtons
+        stacked
         :disabled="registrationActionDisabled"
         :aff-code="formData.aff_code"
         :affiliate-referral-locked="affiliateReferralLocked"
@@ -109,36 +78,49 @@
         @start="handleOAuthStart"
       />
 
-      <LinuxDoOAuthSection
-        v-if="linuxdoOAuthEnabled"
-        :disabled="registrationActionDisabled"
-        :aff-code="formData.aff_code"
-        :affiliate-referral-locked="affiliateReferralLocked"
-        :allow-route-affiliate-fallback="affiliateReferralLegacyFallback"
-        :promo-code="formData.promo_code"
-        :show-divider="false"
-        @start="handleOAuthStart"
-      />
-      <WechatOAuthSection
-        v-if="wechatOAuthEnabled"
-        :disabled="registrationActionDisabled"
-        :aff-code="formData.aff_code"
-        :affiliate-referral-locked="affiliateReferralLocked"
-        :allow-route-affiliate-fallback="affiliateReferralLegacyFallback"
-        :show-divider="false"
-        @start="handleOAuthStart"
-      />
-      <OidcOAuthSection
-        v-if="oidcOAuthEnabled"
-        :disabled="registrationActionDisabled"
-        :provider-name="oidcOAuthProviderName"
-        :aff-code="formData.aff_code"
-        :affiliate-referral-locked="affiliateReferralLocked"
-        :allow-route-affiliate-fallback="affiliateReferralLegacyFallback"
-        :show-divider="false"
-        @start="handleOAuthStart"
-      />
+      <div v-if="showOtherProviders || (!githubOAuthEnabled && !googleOAuthEnabled)" class="entry-provider-stack">
+        <LinuxDoOAuthSection v-if="linuxdoOAuthEnabled" :disabled="registrationActionDisabled"
+          :aff-code="formData.aff_code" :affiliate-referral-locked="affiliateReferralLocked"
+          :allow-route-affiliate-fallback="affiliateReferralLegacyFallback" :promo-code="formData.promo_code"
+          :show-divider="false" @start="handleOAuthStart" />
+        <WechatOAuthSection v-if="wechatOAuthEnabled" :disabled="registrationActionDisabled"
+          :aff-code="formData.aff_code" :affiliate-referral-locked="affiliateReferralLocked"
+          :allow-route-affiliate-fallback="affiliateReferralLegacyFallback"
+          :show-divider="false" @start="handleOAuthStart" />
+        <OidcOAuthSection v-if="oidcOAuthEnabled" :disabled="registrationActionDisabled"
+          :provider-name="oidcOAuthProviderName" :aff-code="formData.aff_code"
+          :affiliate-referral-locked="affiliateReferralLocked" :allow-route-affiliate-fallback="affiliateReferralLegacyFallback"
+          :show-divider="false" @start="handleOAuthStart" />
+      </div>
+      <button v-if="(githubOAuthEnabled || googleOAuthEnabled) && (linuxdoOAuthEnabled || wechatOAuthEnabled || oidcOAuthEnabled)"
+        type="button" class="entry-text-button" :aria-expanded="showOtherProviders" @click="showOtherProviders = !showOtherProviders">
+        {{ t(showOtherProviders ? 'home.entry.fewerOptions' : 'home.entry.moreRegistrationOptions') }}
+      </button>
     </div>
+    <button v-if="registrationEnabled && showOAuthLogin && !emailStep" ref="emailContinue" type="button" class="entry-text-button entry-email-link"
+      data-testid="register-email-continue" :disabled="isLoading || !settingsLoaded || affiliateReferralResolving" @click="openEmailForm">
+      {{ t('home.entry.emailContinue') }}<PIcon name="arrowRight" size="small" />
+    </button>
+    <div v-if="registrationEnabled && captchaEnabled" class="entry-agreement" data-testid="registration-turnstile">
+      <TurnstileWidget ref="turnstileRef" :turnstile-enabled="turnstileEnabled" :turnstile-site-key="turnstileSiteKey"
+        :tencent-enabled="tencentCaptchaEnabled" :tencent-app-id="tencentCaptchaAppId" :tencent-region="tencentCaptchaRegion"
+        :aliyun-enabled="aliyunCaptchaEnabled" :aliyun-scene-id="aliyunCaptchaSceneId" :aliyun-prefix="aliyunCaptchaPrefix"
+        :aliyun-region="aliyunCaptchaRegion" @verify="onTurnstileVerify" @expire="onTurnstileExpire" @error="onTurnstileError" />
+    </div>
+    <PInlineAlert v-if="errors.turnstile || errorMessage" class="entry-agreement" tone="danger" urgent>{{ errors.turnstile || errorMessage }}</PInlineAlert>
+    <div v-if="registrationEnabled && loginAgreementEnabled && (loginAgreementMode === 'checkbox' || !agreementAccepted)" class="entry-agreement">
+      <LoginAgreementPrompt :accepted="agreementAccepted" :documents="loginAgreementDocuments" :mode="loginAgreementMode"
+        :updated-at="loginAgreementUpdatedAt" :visible="showAgreementModal" @accept="acceptLoginAgreement"
+        @reject="rejectLoginAgreement" @open="showAgreementModal = true" />
+    </div>
+    <PButton v-if="registrationEnabled && emailFormVisible" form="register-email" type="submit" variant="primary"
+      class="entry-submit" :loading="isLoading" :disabled="registrationActionDisabled || (turnstileEnabled && !turnstileToken)">
+      {{ isLoading ? t('auth.processing') : emailVerifyEnabled ? t('auth.continue') : t('auth.createAccount') }}
+    </PButton>
+    <button v-if="registrationEnabled && emailStep" type="button" class="entry-text-button entry-email-back"
+      data-testid="register-email-back" :disabled="isLoading" @click="closeEmailForm">
+      <PIcon name="arrowLeft" size="small" />{{ t('home.entry.otherMethods') }}
+    </button>
     <template #footer>
       {{ t('auth.alreadyHaveAccount') }} <RouterLink to="/login">{{ t('auth.signIn') }}</RouterLink>
     </template>
@@ -147,7 +129,7 @@
 
 <script setup lang="ts">
 import { useRegistrationCaptcha } from '@/composables/useRegistrationCaptcha'
-import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
+import { computed, ref, reactive, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
@@ -209,6 +191,24 @@ const appStore = useAppStore()
 const isLoading = ref<boolean>(false)
 const settingsLoaded = ref<boolean>(false)
 const errorMessage = ref<string>('')
+const emailStep = ref(false)
+const emailInput = ref<InstanceType<typeof PInput> | null>(null)
+const emailContinue = ref<HTMLButtonElement | null>(null)
+const showOtherProviders = ref(false)
+
+async function openEmailForm() {
+  emailStep.value = true
+  await nextTick()
+  emailInput.value?.focus()
+}
+async function closeEmailForm() {
+  emailStep.value = false
+  showPassword.value = false
+  showConfirmPassword.value = false
+  await nextTick()
+  emailContinue.value?.focus()
+}
+
 const showPassword = ref<boolean>(false)
 const affiliateReferralLocked = ref<boolean>(false)
 const affiliateReferralResolving = ref<boolean>(true)
@@ -315,6 +315,8 @@ const showOAuthLogin = computed(
     githubOAuthEnabled.value ||
     googleOAuthEnabled.value
 )
+
+const emailFormVisible = computed(() => emailStep.value || (settingsLoaded.value && !showOAuthLogin.value))
 
 const agreementGateActive = computed(
   () => loginAgreementEnabled.value && !agreementAccepted.value
@@ -548,7 +550,6 @@ function rejectLoginAgreement(): void {
   localStorage.removeItem(LOGIN_AGREEMENT_STORAGE_KEY)
   agreementAccepted.value = false
   showAgreementModal.value = false
-  appStore.showWarning(t('legal.loginAgreementPrompt.registerRejectedWarning'))
 }
 
 // ==================== Promo Code Validation ====================

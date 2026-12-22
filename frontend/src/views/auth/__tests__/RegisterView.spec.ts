@@ -85,8 +85,9 @@ vi.mock('@/api/auth', async () => {
   }
 })
 
-function mountRegister() {
+function mountRegister(attachTo?: HTMLElement) {
   return mount(RegisterView, {
+    attachTo,
     global: {
       stubs: {
         AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
@@ -144,6 +145,32 @@ describe('RegisterView invitation layout', () => {
     expect((wrapper.get('#email').element as HTMLInputElement).value).toBe('risk@example.com')
     expect((wrapper.get('#password').element as HTMLInputElement).value).toBe('secret-123')
     expect(registerMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows sign-in methods first and opens the email form on request', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, google_oauth_enabled: true })
+    const wrapper = mountRegister(document.body)
+    await flushPromises()
+
+    expect(wrapper.get('#email').isVisible()).toBe(false)
+    expect(wrapper.get('[data-testid="register-email-continue"]').isVisible()).toBe(true)
+    await wrapper.get('[data-testid="register-email-continue"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('#email').isVisible()).toBe(true)
+    expect(document.activeElement).toBe(wrapper.get('#email').element)
+    await wrapper.get('#email').setValue('draft@example.com')
+    await wrapper.get('[data-testid="register-email-back"]').trigger('click')
+    expect(wrapper.get('#email').isVisible()).toBe(false)
+    await wrapper.get('[data-testid="register-email-continue"]').trigger('click')
+    expect((wrapper.get('#email').element as HTMLInputElement).value).toBe('draft@example.com')
+    wrapper.unmount()
+  })
+
+  it('opens email registration directly when it is the only method', async () => {
+    const wrapper = mountRegister()
+    await flushPromises()
+    expect(wrapper.get('#email').isVisible()).toBe(true)
+    expect(wrapper.find('[data-testid="register-email-continue"]').exists()).toBe(false)
   })
 
   it('shows the localized duplicate IP and browser reason', async () => {

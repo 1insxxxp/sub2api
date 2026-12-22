@@ -13,6 +13,7 @@ vi.mock('vue-router', () => ({
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key: string, params?: Record<string, string>) => {
+      if (key === 'home.entry.providerContinue') return `使用 ${params?.provider} 继续`
       if (key === 'auth.emailOAuth.signIn') {
         return `使用 ${params?.providerName ?? ''} 登录`
       }
@@ -122,6 +123,14 @@ describe('EmailOAuthButtons', () => {
 
     expect(wrapper.find('.grid').classes()).not.toContain('sm:grid-cols-2')
     expect(wrapper.get('button').text()).toContain('使用 GitHub 登录')
+  })
+
+  it('uses full labels and a single column in the entry layout', () => {
+    const wrapper = mount(EmailOAuthButtons, {
+      props: { githubEnabled: true, googleEnabled: true, stacked: true }
+    })
+    expect(wrapper.get('.grid').classes()).not.toContain('sm:grid-cols-2')
+    expect(wrapper.findAll('button').map(button => button.text())).toEqual(['使用 Google 继续', '使用 GitHub 继续'])
   })
 
   it('uses compact labels and two columns when GitHub and Google are both enabled', () => {

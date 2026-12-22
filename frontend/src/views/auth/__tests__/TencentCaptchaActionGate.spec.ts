@@ -133,6 +133,7 @@ describe('Tencent captcha action gate', () => {
     const wrapper = mountLogin()
     await flushPromises()
     await wrapper.get('#email').setValue('user@example.com')
+    await wrapper.get('form').trigger('submit')
     await wrapper.get('#password').setValue('secret-123')
 
     await wrapper.get('form').trigger('submit')
@@ -150,6 +151,7 @@ describe('Tencent captcha action gate', () => {
     const wrapper = mountLogin()
     await flushPromises()
     await wrapper.get('#email').setValue('user@example.com')
+    await wrapper.get('form').trigger('submit')
     await wrapper.get('#password').setValue('secret-123')
 
     await wrapper.get('form').trigger('submit')

@@ -1,4 +1,4 @@
-"""Exercise public entry points using local-only fixtures and no auth submissions."""
+"""Exercise public entry points using local fixtures. Never send live auth requests."""
 
 import argparse
 import json
@@ -271,9 +271,32 @@ def check(browser, args, width, mode):
             dialog.get_by_role('button').last.click()
             expect(dialog).not_to_be_visible()
         if path != 'home':
-            page.wait_for_function("document.querySelector('.auth-shell img')?.naturalWidth > 0")
+            expect(page.locator('.entry-brand .gateway-mark')).to_be_visible()
+            expect(page.locator('link[rel="icon"]')).to_have_attribute('href', '/favicon.svg')
+            expect(page.locator('link[rel="apple-touch-icon"]')).to_have_attribute('href', '/icon-512.png')
+            assert page.locator('main').bounding_box()['width'] == min(width - 32, 320 if path == 'login' else 552)
+            expect(page.locator('h1')).to_have_css('font-size', '24px' if path == 'register' and width < 640 else '32px')
+            expect(page.locator('#email')).to_be_visible()
             expect(page.locator('#email')).to_be_enabled()
+            if path == 'login':
+                expect(page.locator('#password')).to_be_hidden()
+                if args.screenshots:
+                    page.screenshot(path=args.screenshots / f'email-{width}-{mode}.png', animations='disabled', full_page=True)
+                page.locator('#email').fill('fixture@example.invalid')
+                page.locator('[data-testid="email-login-continue"]').click()
+                expect(page.locator('#password')).to_be_focused()
+                expect(page.locator('a[href="/forgot-password"]')).to_be_visible()
+            else:
+                expect(page.locator('[data-testid="register-email-continue"]')).to_have_count(0)
+                assert page.locator('.entry-submit').evaluate('button => button.form === document.querySelector("#register-email")')
+            expect(page.locator('#password')).to_be_visible()
             expect(page.locator('#password')).to_have_attribute('type', 'password')
+            page.mouse.move(0, 0)
+            page.wait_for_function('''dark => {
+              const button = document.querySelector('.entry-submit')
+              const [r,g,b] = getComputedStyle(button).backgroundColor.match(/[0-9.]+/g).slice(-3).map(Number)
+              return Math.max(r,g,b) - Math.min(r,g,b) < 12 && (dark ? r > 200 : r < 55)
+            }''', arg=mode == 'dark')
             page.locator('button[aria-controls="password"]').click()
             expect(page.locator('#password')).to_have_attribute('type', 'text')
             if path == 'register':
@@ -310,6 +333,45 @@ def check(browser, args, width, mode):
     assert not errors, errors
     context.close()
     print(f'home login register {width} {mode} passed', flush=True)
+
+
+def check_registration_submit(browser, args, touch):
+    settings = dict(site_name='Passion API', registration_enabled=True, email_verify_enabled=True,
+                    google_oauth_enabled=touch, login_agreement_enabled=True, login_agreement_mode='checkbox',
+                    login_agreement_documents=[{'id': 'terms', 'title': '用户协议'}])
+    context = browser.new_context(viewport=dict(width=390 if touch else 1280, height=800),
+                                  has_touch=touch, service_workers='block')
+    submissions = []
+
+    def respond(route):
+        request = route.request
+        url = urlsplit(request.url)
+        if (url.hostname == '127.0.0.1' and url.port == args.port and request.method == 'POST'
+                and url.path == '/api/v1/auth/send-verify-code'):
+            submissions.append(request.post_data_json['email'])
+            return route.fulfill(json={'code': 0, 'data': {'countdown': 60}})
+        return intercept(route, args.port, settings)
+
+    context.route('**/*', respond)
+    page = context.new_page()
+    page.goto(f'http://127.0.0.1:{args.port}/register')
+    if touch:
+        page.locator('[data-testid="register-email-continue"]').tap()
+    submit = page.locator('.entry-submit')
+    expect(submit).to_be_disabled()
+    page.locator('#login-agreement-consent').check()
+    expect(submit).to_be_enabled()
+    page.locator('#email').fill('fixture@example.invalid')
+    page.locator('#password').fill('fixture-password')
+    page.locator('#confirmPassword').fill('fixture-password')
+    if touch:
+        submit.tap()
+    else:
+        page.locator('#confirmPassword').press('Enter')
+    expect(page).to_have_url(f'http://127.0.0.1:{args.port}/email-verify')
+    assert submissions == ['fixture@example.invalid'], submissions
+    context.close()
+    print(f'mocked registration submission touch={touch} passed', flush=True)
 
 
 def check_signed_in(browser, args):
@@ -365,11 +427,25 @@ def check_options(browser, args, palette, mode):
             check_lighting(page, args, 320, f'{palette}-{mode}-reduced')
         if path in ('login', 'register'):
             expect(page.locator('.entry-providers')).to_be_visible()
+            toggle = page.locator('.entry-providers .entry-text-button')
+            expect(toggle).to_have_attribute('aria-expanded', 'false')
+            toggle.tap()
+            expect(page.locator('.entry-provider-stack')).to_be_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (palette, mode, path, 'providers')
             expect(page.locator('input[type="checkbox"]')).to_be_visible()
             expect(page.locator('#email')).to_be_disabled()
             page.locator('input[type="checkbox"]').check()
             expect(page.locator('#email')).to_be_enabled()
             if path == 'register':
+                expect(page.locator('#email')).to_be_hidden()
+                enter = page.locator('[data-testid="register-email-continue"]')
+                enter.tap()
+                expect(page.locator('#email')).to_be_focused()
+                page.locator('#email').fill('draft@example.invalid')
+                page.locator('[data-testid="register-email-back"]').tap()
+                expect(enter).to_be_focused()
+                enter.tap()
+                expect(page.locator('#email')).to_have_value('draft@example.invalid')
                 expect(page.locator('#invitation_code')).to_be_visible()
                 expect(page.locator('#promo_code')).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (palette, mode, path)
@@ -390,6 +466,8 @@ def main():
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=args.chrome)
+        for touch in (False, True):
+            check_registration_submit(browser, args, touch)
         check_signed_in(browser, args)
         for width in (1440, 390, 440, 320, 768, 961, 1024, 1280):
             for mode in ('light', 'dark'):

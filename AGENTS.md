@@ -2,12 +2,12 @@
 
 ## UI 设计约定
 
-### Passion UI 全站设计规则（2026-12-20，取代旧视觉基准）
+### Passion UI 全站设计规则（2026-12-22，取代旧视觉基准）
 
 - 后续所有 UI 任务（新建、修改、重构，含用户端、管理员、公开入口、独立状态站和浮层）统一执行 [Passion UI](docs/design/README.md)。先读规则和 [组件登记表](docs/design/catalog.json)，从 [公共入口](frontend/src/components/passion/index.ts) 复用已实现组件。旧页面仅供核对功能、字段和兼容行为。2026-09-19 的密钥页、分组卡片等视觉约定已废止。
-- 实施前阅读 [公共交互](docs/design/interaction.md)、涉及的 [逐组件详细规范](docs/design/specs/README.md)、[图像和动效](docs/design/assets-motion.md)、[主题规则](docs/design/themes.md) 和 [页面流程](docs/design/patterns.md)，再按 [实际差异](docs/design/implementation-gaps.md) 核对源码能力。详细规范1.2.0为目标，0.4.0预览实现仅覆盖部分组件。按 [测试矩阵](docs/design/test-matrix.md) 与 [交付规则](docs/design/handoff.md) 记录验证和未覆盖项。
-- 默认白蓝色简笔画风格，采用实色工作面、圆端细线、平面插画与单线分区。主操作、选中和焦点使用蓝色，允许用户切换蓝色、青绿、珊瑚、石墨四套浅深色盘，业务状态色独立保留。使用 `--p-*` 语义变量与公开变体，不重新引入装饰性立体透视、旧卡片材质或同职责的新控件。缺少能力先更新组件契约、实现、样板与测试。规划项不能当成已有导出。例外记录在 [决策表](docs/design/decisions.md)。
-- 公开营销首页是 Passion UI 的局部品牌表达例外，独立规则在 [营销首页规范](docs/design/marketing-home.md)。默认首页参考 Vercel 的信息结构，不复制品牌资产；采用中性底色、左标题/中间原创网关 P 图形/右能力清单、产品功能分区与页尾目录。深色桌面主图形可用按需 2D Canvas 呈现随鼠标移动的柔和轮廓光；触屏和减少动态偏好使用静态态，保留管理员上传标识、站点自定义页面及既有权限入口；禁止旧蓝天白云动画和工作区、认证页、后台继承首页营销构图。
+- 实施前阅读 [全站品牌与页面基准](docs/design/brand-language.md)、[公共交互](docs/design/interaction.md)、涉及的 [逐组件详细规范](docs/design/specs/README.md)、[图像和动效](docs/design/assets-motion.md)、[主题规则](docs/design/themes.md) 和 [页面流程](docs/design/patterns.md)，再按 [实际差异](docs/design/implementation-gaps.md) 核对源码能力。详细规范 1.3.0 为目标，0.4.0 预览实现仅覆盖部分组件。按 [测试矩阵](docs/design/test-matrix.md) 与 [交付规则](docs/design/handoff.md) 记录验证和未覆盖项。
+- 后续界面沿用用户确认的首页风格。采用纸白与黑色画布、Geist 与中文系统字体、中性高对比主操作、细线和留白。四套色盘用于强调，业务状态色独立保留。使用 `--p-*` 语义变量与公开变体，按范围逐页迁移，缺少能力先更新组件契约、实现、样板与测试。规划项不能当成已有导出。例外记录在 [决策表](docs/design/decisions.md)。
+- [营销首页规范](docs/design/marketing-home.md)定义首页专用构图和网关 P 光照。登录、注册和网站图标共用 P 轮廓，保留管理员上传标识和站点自定义入口。首页、登录、注册均不挂载悬浮助手。工作台和认证页保留各自的业务布局。
 - 按任务范围接入，保留业务字段、权限、计费、接口和提交语义，不批量改动无关页面。实施前查看[页面迁移台账](docs/design/page-migrations.md)，同步路由及单元登记。交付前在 `frontend` 执行 `pnpm check:ui` 和相关测试，核对 PC、平板、移动 H5、浅深色、键盘与触控，注明验证范围。组件库和页面迁移分别登记。后台共享框架已接入 Passion UI，其他页面内部不能据此视为已迁移。
 
 ### 未迁移页面的兼容边界

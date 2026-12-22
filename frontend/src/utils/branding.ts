@@ -1,4 +1,5 @@
 import { sanitizeUrl } from '@/utils/url'
+import { isBundledLogo } from './bundledLogo.mjs'
 
 export function updateFavicon(logoUrl: string): void {
   const sanitizedLogoUrl = sanitizeUrl(logoUrl, {
@@ -16,6 +17,9 @@ export function updateFavicon(logoUrl: string): void {
     document.head.appendChild(link)
   }
 
-  link.type = sanitizedLogoUrl.endsWith('.svg') ? 'image/svg+xml' : 'image/x-icon'
-  link.href = sanitizedLogoUrl
+  const iconUrl = isBundledLogo(sanitizedLogoUrl) ? '/favicon.svg' : sanitizedLogoUrl
+  // Let the browser infer the type of uploads and versioned image endpoints.
+  if (iconUrl === '/favicon.svg') link.type = 'image/svg+xml'
+  else link.removeAttribute('type')
+  link.href = iconUrl
 }

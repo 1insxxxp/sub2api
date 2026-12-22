@@ -67,6 +67,7 @@ describe('MCP authorization through existing sign-in flows', () => {
     mounted.push(wrapper)
     await flushPromises()
     await wrapper.get('#email').setValue('user@example.com')
+    await wrapper.get('form').trigger('submit')
     await wrapper.get('#password').setValue('local-test-password')
     await wrapper.get('form').trigger('submit')
     await flushPromises()

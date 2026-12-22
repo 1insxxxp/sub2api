@@ -69,8 +69,9 @@ vi.mock('@/api/auth', () => ({
   startOAuthLogin: vi.fn()
 }))
 
-function mountLogin() {
+function mountLogin(attachTo?: HTMLElement) {
   return mount(LoginView, {
+    attachTo,
     global: {
       stubs: {
         AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
@@ -117,6 +118,22 @@ describe('LoginView registration entry', () => {
     expect(password.attributes('type')).toBe('text')
     expect(toggle.attributes('aria-pressed')).toBe('true')
     expect(wrapper.find('a[to="/forgot-password"]').exists()).toBe(true)
+  })
+
+  it('starts with the email step and reveals password login after continuing', async () => {
+    const wrapper = mountLogin(document.body)
+    await flushPromises()
+
+    expect(wrapper.get('#email').isVisible()).toBe(true)
+    expect(wrapper.get('#password').isVisible()).toBe(false)
+    await wrapper.get('#email').setValue('person@example.com')
+    expect(wrapper.get('[data-testid="email-login-continue"]').attributes('type')).toBe('submit')
+    await wrapper.get('[data-testid="email-login-continue"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('#password').isVisible()).toBe(true)
+    expect(document.activeElement).toBe(wrapper.get('#password').element)
+    expect(wrapper.get('#password').attributes('autocomplete')).toBe('current-password')
+    wrapper.unmount()
   })
 
   it('hides the registration entry when registration is disabled', async () => {

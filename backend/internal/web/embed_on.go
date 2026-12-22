@@ -235,6 +235,30 @@ func (s *FrontendServer) injectSettings(settingsJSON []byte) []byte {
 	return result
 }
 
+// Keep the initial HTML in sync with frontend/src/utils/bundledLogo.mjs.
+// Only the original packaged revisions should defer to the static P icon.
+func isBundledLogo(raw string) bool {
+	switch raw {
+	case "/logo.svg", "/logo.png", "/logo-passion-api-mark.png", "/logo-passion-api-mark.svg",
+		"/logo-passion-api-light.png", "/logo-passion-api-light.svg", "/logo-passion-api-dark.png", "/logo-passion-api-dark.svg":
+		return true
+	}
+	query, ok := strings.CutPrefix(raw, "/api/v1/settings/public?")
+	if !ok {
+		return false
+	}
+	params, err := url.ParseQuery(query)
+	if err != nil || params.Get("asset") != "logo" {
+		return false
+	}
+	switch params.Get("v") {
+	case "d9f2cf852fb1292588b77d4cfffa7bf288f17c82f85e1ff1ce485935cdd6229c",
+		"768764d8b0c7a50f49d64fd4ad872c9806f67a268a3d21163c28fbb08386c08c":
+		return true
+	}
+	return false
+}
+
 // injectSiteFavicon replaces the static favicon with a configured, browser-safe image URL.
 func injectSiteFavicon(html, settingsJSON []byte) []byte {
 	var cfg struct {
@@ -245,7 +269,7 @@ func injectSiteFavicon(html, settingsJSON []byte) []byte {
 	}
 
 	logoURL := safeImageURL(cfg.SiteLogo)
-	if logoURL == "" {
+	if logoURL == "" || isBundledLogo(logoURL) {
 		return html
 	}
 

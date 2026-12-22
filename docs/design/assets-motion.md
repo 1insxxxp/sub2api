@@ -20,7 +20,7 @@
 
 磁吸、鼠标视差、路径自定义、跟随节点的动态气泡、逐笔插画和位置扩散波纹尚未实现。今后按实际业务需要单独设计接口并验收，不能将这些名称当作当前组件库已有 API。全站组件的短反馈仍以本文件下方的动作时序为准，首页场景可使用更长的装饰动效。
 
-规范 1.2.0。插画与基础反馈随组件库 0.4.0 提供。预览使用合成内容，入口为 `frontend/.vite/passion-ui.html#motion`。参见[组件契约](specs/feedback.md#pillustration)、[矢量图源](../../frontend/src/components/passion/feedback/PIllustration.vue)与[交互样板](../../frontend/passion-preview/FeedbackGallery.vue)。
+规范 1.3.0。标识与全站视觉遵循[品牌基准](brand-language.md)。插画与基础反馈随组件库 0.4.0 提供。预览使用合成内容，入口为 `frontend/.vite/passion-ui.html#motion`。参见[组件契约](specs/feedback.md#pillustration)、[矢量图源](../../frontend/src/components/passion/feedback/PIllustration.vue)与[交互样板](../../frontend/passion-preview/FeedbackGallery.vue)。
 
 ## 状态插画
 
@@ -39,7 +39,7 @@
 
 ## 图形语言
 
-- 默认白蓝简笔画。统一使用 180 × 128 的视图坐标和圆角描边。主要轮廓宽 1.7，辅助短线宽 1.2，视觉底线在 y=104 附近。保持四周留白，使用正面视角和轻微叠放。通过轮廓和关键标记区分场景，避免大面积填充和多层透视。
+- 已有状态插画保留白蓝简笔画。统一使用 180 × 128 的视图坐标和圆角描边。主要轮廓宽 1.7，辅助短线宽 1.2，视觉底线在 y=104 附近。保持四周留白，使用正面视角和轻微叠放。通过轮廓和关键标记区分场景，避免大面积填充和多层透视。
 - 纸面、侧面、凹槽和强调面分别使用 `surfaceRaised`、`surfaceMuted`、`brandSoft`、`brand`。轮廓使用 `textSecondary`，断开标记可用 `danger`。对勾、锁孔使用 `onBrand`。暗色直接取同名语义变量。图形中不嵌入文字、远端字体或外部图片。
 - `small` 宽 90，高 64。`default` 宽 144，高 102.4。`large` 宽 180，高 128。父级不足时按比例收窄，先预留位置，再渲染内容。缩略图始终静止。切换场景禁止改变相邻按钮位置。
 - 此组六幅图均为仓库内原创矢量图，由 Vue 内联输出，可离线使用。同页允许多实例，避免全局 SVG id。新场景同时更新 `IllustrationScene`、场景手册、预览及单测，先确认旧场景无法准确表达需求。

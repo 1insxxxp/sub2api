@@ -32,9 +32,9 @@ describe('AuthLayout', () => {
   })
   it.each(['login', 'register'] as const)('has one branded heading for %s and a home link', appearance => {
     const wrapper = mount(AuthLayout, { global, props: { appearance } })
-    expect(wrapper.get('h1').text()).toBe(`home.entry.${appearance} PassionAPI`)
+    expect(wrapper.get('h1').text()).toBe(`home.entry.${appearance === 'register' ? 'registerHeading' : 'login'} PassionAPI`)
     expect(wrapper.get('a').attributes('to')).toBe('/home')
-    expect(wrapper.get('img').attributes('src')).toBe('/logo-passion-api-mark.png')
+    expect(wrapper.find('.entry-brand .gateway-mark').exists()).toBe(true)
     expect(wrapper.find('.auth-card').exists()).toBe(false)
     wrapper.unmount()
   })

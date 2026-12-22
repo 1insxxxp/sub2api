@@ -1,24 +1,29 @@
 <template>
   <AuthLayout appearance="login">
-    <form class="entry-form" :aria-busy="isLoading" @submit.prevent="handleLogin">
-      <PFormField id="email" v-slot="field" :label="t('auth.emailLabel')" :error="errors.email">
+    <template v-if="!backendModeEnabled && registrationEnabled" #header-action>
+      <RouterLink to="/register" class="entry-switch">{{ t('auth.signUp') }}</RouterLink>
+    </template>
+    <form class="entry-form" :aria-busy="isLoading" @submit.prevent="handleEmailLogin">
+      <PFormField id="email" v-slot="field" class="entry-input" :label="t('auth.emailLabel')" :error="errors.email">
         <PInput v-model="formData.email" :id="field.controlId" type="email" required autocomplete="email"
           :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
           :placeholder="t('auth.emailPlaceholder')" :disabled="authActionDisabled" />
       </PFormField>
-      <PFormField id="password" v-slot="field" :label="t('auth.passwordLabel')" :error="errors.password">
-        <PInput v-model="formData.password" :id="field.controlId" :type="showPassword ? 'text' : 'password'"
-          required autocomplete="current-password" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
-          :placeholder="t('auth.passwordPlaceholder')" :disabled="authActionDisabled">
-          <template #suffix>
-            <PIconButton :icon="showPassword ? 'eyeOff' : 'eye'" :label="t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')"
-              :aria-pressed="showPassword" aria-controls="password" :disabled="authActionDisabled" @click="showPassword = !showPassword" />
-          </template>
-        </PInput>
-      </PFormField>
-      <RouterLink v-if="passwordResetEnabled && !backendModeEnabled" to="/forgot-password" class="forgot-link">
-        {{ t('auth.forgotPassword') }}
-      </RouterLink>
+      <div v-show="passwordStep" class="entry-step">
+        <PFormField id="password" v-slot="field" class="entry-input" :label="t('auth.passwordLabel')" :error="errors.password">
+          <PInput v-model="formData.password" :id="field.controlId" :type="showPassword ? 'text' : 'password'"
+            ref="passwordInput" :required="passwordStep" autocomplete="current-password" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
+            :placeholder="t('auth.passwordPlaceholder')" :disabled="authActionDisabled">
+            <template #suffix>
+              <PIconButton :icon="showPassword ? 'eyeOff' : 'eye'" :label="t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')"
+                :aria-pressed="showPassword" aria-controls="password" :disabled="authActionDisabled" @click="showPassword = !showPassword" />
+            </template>
+          </PInput>
+        </PFormField>
+        <RouterLink v-if="passwordResetEnabled && !backendModeEnabled" to="/forgot-password" class="forgot-link">
+          {{ t('auth.forgotPassword') }}
+        </RouterLink>
+      </div>
       <div v-if="captchaEnabled">
         <TurnstileWidget
           ref="turnstileRef"
@@ -49,17 +54,16 @@
       />
       <PInlineAlert v-if="errors.turnstile || errorMessage" tone="danger" urgent>{{ errors.turnstile || errorMessage }}</PInlineAlert>
       <PButton type="submit" variant="primary" class="entry-submit" :loading="isLoading"
-        :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)">
-        {{ t(isLoading ? 'auth.signingIn' : 'auth.signIn') }}
+        :data-testid="!passwordStep ? 'email-login-continue' : 'password-login-submit'"
+        :disabled="authActionDisabled || (passwordStep && turnstileEnabled && !turnstileToken)">
+        {{ t(isLoading ? 'auth.signingIn' : passwordStep ? 'auth.signIn' : 'home.entry.emailContinue') }}
       </PButton>
     </form>
     <div v-if="showPasskeyLogin || showOAuthLogin" class="entry-providers">
-      <p>{{ t('auth.oauthOrContinue') }}</p>
-      <PButton v-if="showPasskeyLogin" data-testid="passkey-login" :loading="passkeyLoading" :disabled="authActionDisabled" @click="handlePasskeyLogin">
-        <template #leading><PIcon name="key" /></template>
-        {{ t(passkeyLoading ? 'auth.passkeySigningIn' : 'auth.passkeySignIn') }}
-      </PButton>
+      <div class="entry-divider" role="separator" />
       <EmailOAuthButtons
+        v-if="showOAuthLogin"
+        stacked
         :disabled="authActionDisabled"
         :github-enabled="githubOAuthEnabled"
         :google-enabled="googleOAuthEnabled"
@@ -67,34 +71,31 @@
         @start="handleOAuthStart"
       />
 
-      <LinuxDoOAuthSection
-        v-if="linuxdoOAuthEnabled"
-        :disabled="authActionDisabled"
-        :show-divider="false"
-        @start="handleOAuthStart"
-      />
-      <DingTalkOAuthSection
-        v-if="dingtalkOAuthEnabled"
-        :disabled="authActionDisabled"
-        :show-divider="false"
-        @start="handleOAuthStart"
-      />
-      <WechatOAuthSection
-        v-if="wechatOAuthEnabled"
-        :disabled="authActionDisabled"
-        :show-divider="false"
-        @start="handleOAuthStart"
-      />
-      <OidcOAuthSection
-        v-if="oidcOAuthEnabled"
-        :disabled="authActionDisabled"
-        :provider-name="oidcOAuthProviderName"
-        :show-divider="false"
-        @start="handleOAuthStart"
-      />
+      <PButton v-if="showPasskeyLogin" data-testid="passkey-login" :loading="passkeyLoading" :disabled="authActionDisabled" @click="handlePasskeyLogin">
+        <template #leading><PIcon name="key" /></template>
+        {{ t(passkeyLoading ? 'auth.passkeySigningIn' : 'auth.passkeySignIn') }}
+      </PButton>
+      <div v-if="hasOtherProviders && (!canCollapseProviders || showOtherProviders)" class="entry-provider-stack">
+        <LinuxDoOAuthSection v-if="linuxdoOAuthEnabled" :disabled="authActionDisabled"
+          :show-divider="false" @start="handleOAuthStart" />
+        <DingTalkOAuthSection v-if="dingtalkOAuthEnabled" :disabled="authActionDisabled"
+          :show-divider="false" @start="handleOAuthStart" />
+        <WechatOAuthSection v-if="wechatOAuthEnabled" :disabled="authActionDisabled"
+          :show-divider="false" @start="handleOAuthStart" />
+        <OidcOAuthSection v-if="oidcOAuthEnabled" :disabled="authActionDisabled"
+          :provider-name="oidcOAuthProviderName" :show-divider="false" @start="handleOAuthStart" />
+      </div>
+      <button v-if="canCollapseProviders" class="entry-text-button" type="button" :aria-expanded="showOtherProviders"
+        @click="showOtherProviders = !showOtherProviders">{{ t(showOtherProviders ? 'home.entry.fewerOptions' : 'home.entry.moreOptions') }}</button>
     </div>
     <template v-if="!backendModeEnabled && registrationEnabled" #footer>
       {{ t('auth.dontHaveAccount') }} <RouterLink to="/register">{{ t('auth.signUp') }}</RouterLink>
+    </template>
+    <template v-if="loginAgreementEnabled && loginAgreementDocuments.length" #legal>
+      <nav :aria-label="t('legal.loginAgreementPrompt.relatedDocuments')">
+        <RouterLink v-for="doc in loginAgreementDocuments" :key="doc.id || doc.title"
+          :to="{ name: 'LegalDocument', params: { documentId: doc.id || doc.title } }" target="_blank" rel="noopener noreferrer">{{ doc.title }}</RouterLink>
+      </nav>
     </template>
   </AuthLayout>
   <Transition name="overlay">
@@ -104,7 +105,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, onMounted, watch } from 'vue'
+import { computed, ref, reactive, onMounted, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
@@ -150,6 +151,9 @@ const passkeyLoading = ref<boolean>(false)
 const errorMessage = ref<string>('')
 const showPassword = ref<boolean>(false)
 const publicSettingsLoaded = ref<boolean>(false)
+const passwordStep = ref(false)
+const passwordInput = ref<InstanceType<typeof PInput> | null>(null)
+const showOtherProviders = ref(false)
 
 // Public settings
 const registrationEnabled = ref<boolean>(false)
@@ -244,6 +248,11 @@ const showOAuthLogin = computed(
       githubOAuthEnabled.value ||
       googleOAuthEnabled.value)
 )
+const hasOtherProviders = computed(() => showOAuthLogin.value &&
+  (linuxdoOAuthEnabled.value || dingtalkOAuthEnabled.value || wechatOAuthEnabled.value || oidcOAuthEnabled.value))
+
+const canCollapseProviders = computed(() => hasOtherProviders.value &&
+  (googleOAuthEnabled.value || githubOAuthEnabled.value || showPasskeyLogin.value))
 
 watch(validationToastMessage, (value, previousValue) => {
   if (value && value !== previousValue) {
@@ -354,7 +363,6 @@ function rejectLoginAgreement(): void {
   localStorage.removeItem(LOGIN_AGREEMENT_STORAGE_KEY)
   agreementAccepted.value = false
   showAgreementModal.value = false
-  appStore.showWarning(t('legal.loginAgreementPrompt.loginRejectedWarning'))
 }
 
 // ==================== Turnstile Handlers ====================
@@ -413,14 +421,7 @@ function validateForm(): boolean {
     return false
   }
 
-  // Email validation
-  if (!formData.email.trim()) {
-    errors.email = t('auth.emailRequired')
-    isValid = false
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-    errors.email = t('auth.invalidEmail')
-    isValid = false
-  }
+  if (!validateEmail()) isValid = false
 
   // Password validation
   if (!formData.password) {
@@ -441,6 +442,21 @@ function validateForm(): boolean {
 }
 
 // ==================== Form Handlers ====================
+
+function validateEmail(): boolean {
+  errors.email = !formData.email.trim() ? t('auth.emailRequired')
+    : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email) ? t('auth.invalidEmail') : ''
+  return !errors.email
+}
+
+async function handleEmailLogin(): Promise<void> {
+  if (authActionDisabled.value) return
+  if (passwordStep.value) return handleLogin()
+  if (!validateEmail()) return
+  passwordStep.value = true
+  await nextTick()
+  passwordInput.value?.focus()
+}
 
 async function handleLogin(): Promise<void> {
   // Clear previous error

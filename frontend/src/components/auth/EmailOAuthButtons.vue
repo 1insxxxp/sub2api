@@ -14,7 +14,8 @@
         :key="provider"
         type="button"
         :disabled="disabled"
-        class="btn btn-secondary h-12 w-full justify-center gap-2"
+        class="btn btn-secondary w-full justify-center gap-2"
+        :class="{ 'h-12': !stacked }"
         @click="startLogin(provider)"
       >
         <GitHubMark v-if="provider === 'github'" class="h-5 w-5 text-gray-800 dark:text-gray-100" />
@@ -45,6 +46,7 @@ const props = withDefaults(defineProps<{
   promoCode?: string
   githubEnabled?: boolean
   googleEnabled?: boolean
+  stacked?: boolean
   showDivider?: boolean
 }>(), {
   affiliateReferralLocked: false,
@@ -60,8 +62,9 @@ const { t } = useI18n()
 
 const visibleProviders = computed<EmailOAuthProvider[]>(() => {
   const providers: EmailOAuthProvider[] = []
+  if (props.googleEnabled && props.stacked) providers.push('google')
   if (props.githubEnabled) providers.push('github')
-  if (props.googleEnabled) providers.push('google')
+  if (props.googleEnabled && !props.stacked) providers.push('google')
   return providers
 })
 
@@ -70,13 +73,14 @@ const hasMultipleProviders = computed(() => visibleProviders.value.length > 1)
 const providerGridClass = computed(() => [
   'grid',
   'grid-cols-1',
-  'gap-3',
-  hasMultipleProviders.value ? 'sm:grid-cols-2' : ''
+  props.stacked ? 'gap-4' : 'gap-3',
+  hasMultipleProviders.value && !props.stacked ? 'sm:grid-cols-2' : ''
 ])
 
 function providerLabel(provider: EmailOAuthProvider): string {
   const name = provider === 'github' ? 'GitHub' : 'Google'
-  return hasMultipleProviders.value ? name : t('auth.emailOAuth.signIn', { providerName: name })
+  return props.stacked ? t('home.entry.providerContinue', { provider: name })
+    : hasMultipleProviders.value ? name : t('auth.emailOAuth.signIn', { providerName: name })
 }
 
 function startLogin(provider: EmailOAuthProvider): void {
