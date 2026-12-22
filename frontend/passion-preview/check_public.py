@@ -124,6 +124,18 @@ def check_lighting(page, args, width, mode):
     page.wait_for_function(probe, arg=False)
 
 
+def check_entry_header(page):
+    actions = page.locator('.entry-header-actions')
+    expect(actions.locator('.public-preferences')).to_be_visible()
+    expect(page.locator('.entry-bottom .public-preferences')).to_have_count(0)
+    header = page.locator('.auth-shell > header').bounding_box()
+    brand = page.locator('.entry-brand').bounding_box()
+    controls = actions.bounding_box()
+    assert brand['x'] + brand['width'] <= controls['x'], (brand, controls)
+    assert controls['x'] + controls['width'] <= page.viewport_size['width'], controls
+    assert header['y'] <= controls['y'] and controls['y'] + controls['height'] <= header['y'] + header['height'], controls
+
+
 def check(browser, args, width, mode):
     settings = dict(site_name='Passion API', api_base_url='https://api.example.invalid',
                     registration_enabled=True, affiliate_enabled=True, password_reset_enabled=True,
@@ -272,6 +284,7 @@ def check(browser, args, width, mode):
             expect(dialog).not_to_be_visible()
         if path != 'home':
             expect(page.locator('.entry-brand .gateway-mark')).to_be_visible()
+            check_entry_header(page)
             expect(page.locator('link[rel="icon"]')).to_have_attribute('href', '/favicon.svg')
             expect(page.locator('link[rel="apple-touch-icon"]')).to_have_attribute('href', '/icon-512.png')
             assert page.locator('main').bounding_box()['width'] == min(width - 32, 320 if path == 'login' else 552)
@@ -279,12 +292,25 @@ def check(browser, args, width, mode):
             expect(page.locator('#email')).to_be_visible()
             expect(page.locator('#email')).to_be_enabled()
             if path == 'login':
-                expect(page.locator('#password')).to_be_hidden()
-                if args.screenshots:
-                    page.screenshot(path=args.screenshots / f'email-{width}-{mode}.png', animations='disabled', full_page=True)
+                expect(page.locator('#password')).to_be_visible()
+                expect(page.locator('[data-testid="email-login-continue"]')).to_have_count(0)
+                expect(page.locator('.entry-submit')).to_have_text('登录')
+                header = page.locator('.auth-shell > header').bounding_box()
+                main = page.locator('main').bounding_box()
+                bottom = page.locator('.entry-bottom').bounding_box()
+                if width < 640:
+                    before = main['y'] - header['y'] - header['height']
+                    assert abs(before - 60) < 2, (width, mode, before)
+                    if main['y'] + main['height'] + bottom['height'] + 32 <= height:
+                        assert abs(bottom['y'] + bottom['height'] - (height - 16)) < 2, (width, mode, bottom)
+                    assert bottom['y'] >= main['y'] + main['height'] + 16, (width, mode, main, bottom)
+                else:
+                    available_top = header['y'] + header['height']
+                    available_bottom = bottom['y']
+                    main_center = main['y'] + main['height'] / 2
+                    available_center = (available_top + available_bottom) / 2
+                    assert abs(main_center - available_center) < 2, (width, mode, main_center, available_center)
                 page.locator('#email').fill('fixture@example.invalid')
-                page.locator('[data-testid="email-login-continue"]').click()
-                expect(page.locator('#password')).to_be_focused()
                 expect(page.locator('a[href="/forgot-password"]')).to_be_visible()
             else:
                 expect(page.locator('[data-testid="register-email-continue"]')).to_have_count(0)
@@ -333,6 +359,49 @@ def check(browser, args, width, mode):
     assert not errors, errors
     context.close()
     print(f'home login register {width} {mode} passed', flush=True)
+
+
+def check_login_submit(browser, args, touch):
+    settings = dict(site_name='Passion API', registration_enabled=True)
+    context = browser.new_context(viewport=dict(width=390 if touch else 1280, height=800),
+                                  has_touch=touch, service_workers='block')
+    submissions = []
+
+    def respond(route):
+        request = route.request
+        url = urlsplit(request.url)
+        if (url.hostname == '127.0.0.1' and url.port == args.port and request.method == 'POST'
+                and url.path == '/api/v1/auth/login'):
+            submissions.append(request.post_data_json)
+            return route.fulfill(json={'code': 0, 'data': {
+                'requires_2fa': True, 'temp_token': 'fixture-temp', 'user_email_masked': 'f***@example.invalid'
+            }})
+        if (url.hostname == '127.0.0.1' and url.port == args.port and request.method == 'GET'
+                and url.path == '/api/v1/settings/public'):
+            return route.fulfill(json={'code': 0, 'data': settings})
+        if request.resource_type == 'document' and request.method == 'GET':
+            return intercept(route, args.port, settings)
+        if url.hostname == '127.0.0.1' and url.port == args.port and not url.path.startswith('/api/'):
+            return route.continue_()
+        return route.abort()
+
+    context.route('**/*', respond)
+    page = context.new_page()
+    page.goto(f'http://127.0.0.1:{args.port}/login')
+    expect(page.locator('#email')).to_be_visible()
+    expect(page.locator('#password')).to_be_visible()
+    page.locator('#email').fill('fixture@example.invalid')
+    page.locator('#password').fill('fixture-password')
+    if touch:
+        page.locator('.entry-submit').tap()
+    else:
+        page.locator('#password').press('Enter')
+    expect(page.get_by_role('dialog')).to_be_visible()
+    assert len(submissions) == 1, submissions
+    assert submissions[0]['email'] == 'fixture@example.invalid'
+    assert submissions[0]['password'] == 'fixture-password'
+    context.close()
+    print(f'mocked direct login submission and 2FA touch={touch} passed', flush=True)
 
 
 def check_registration_submit(browser, args, touch):
@@ -426,6 +495,7 @@ def check_options(browser, args, palette, mode):
         if path == 'home':
             check_lighting(page, args, 320, f'{palette}-{mode}-reduced')
         if path in ('login', 'register'):
+            check_entry_header(page)
             expect(page.locator('.entry-providers')).to_be_visible()
             toggle = page.locator('.entry-providers .entry-text-button')
             expect(toggle).to_have_attribute('aria-expanded', 'false')
@@ -467,6 +537,7 @@ def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=args.chrome)
         for touch in (False, True):
+            check_login_submit(browser, args, touch)
             check_registration_submit(browser, args, touch)
         check_signed_in(browser, args)
         for width in (1440, 390, 440, 320, 768, 961, 1024, 1280):

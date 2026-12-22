@@ -1,9 +1,11 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginView from '@/views/auth/LoginView.vue'
 
-const { getPublicSettingsMock, pushMock } = vi.hoisted(() => ({
+const { getPublicSettingsMock, loginMock, isTotp2FARequiredMock, pushMock } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
+  loginMock: vi.fn(),
+  isTotp2FARequiredMock: vi.fn(),
   pushMock: vi.fn()
 }))
 
@@ -50,7 +52,7 @@ vi.mock('vue-i18n', () => ({
 
 vi.mock('@/stores', () => ({
   useAuthStore: () => ({
-    login: vi.fn(),
+    login: loginMock,
     loginWithPasskey: vi.fn(),
     login2FA: vi.fn()
   }),
@@ -64,13 +66,15 @@ vi.mock('@/stores', () => ({
 vi.mock('@/api/auth', () => ({
   buildOAuthLoginStartURL: vi.fn(),
   getPublicSettings: (...args: unknown[]) => getPublicSettingsMock(...args),
-  isTotp2FARequired: vi.fn(() => false),
+  isTotp2FARequired: isTotp2FARequiredMock,
   isWeChatWebOAuthEnabled: vi.fn(() => false),
   startOAuthLogin: vi.fn()
 }))
 
+const mounted: ReturnType<typeof mount>[] = []
+
 function mountLogin(attachTo?: HTMLElement) {
-  return mount(LoginView, {
+  const wrapper = mount(LoginView, {
     attachTo,
     global: {
       stubs: {
@@ -83,19 +87,28 @@ function mountLogin(attachTo?: HTMLElement) {
         OidcOAuthSection: true,
         RouterLink: { template: '<a><slot /></a>' },
         TotpLoginModal: true,
-        TurnstileWidget: true,
+        TurnstileWidget: { name: 'TurnstileWidget', emits: ['verify'], template: '<div />' },
         WechatOAuthSection: true,
         transition: false
       }
     }
   })
+  mounted.push(wrapper)
+  return wrapper
 }
 
 describe('LoginView registration entry', () => {
   beforeEach(() => {
     getPublicSettingsMock.mockReset()
     pushMock.mockReset()
+    loginMock.mockReset().mockResolvedValue({})
+    isTotp2FARequiredMock.mockReset().mockReturnValue(false)
+    localStorage.clear()
     getPublicSettingsMock.mockResolvedValue(publicSettings)
+  })
+
+  afterEach(() => {
+    mounted.splice(0).forEach(wrapper => wrapper.unmount())
   })
 
   it('shows the registration entry when registration is enabled', async () => {
@@ -120,20 +133,76 @@ describe('LoginView registration entry', () => {
     expect(wrapper.find('a[to="/forgot-password"]').exists()).toBe(true)
   })
 
-  it('starts with the email step and reveals password login after continuing', async () => {
+  it('shows email, password and the normal sign-in button together immediately', async () => {
     const wrapper = mountLogin(document.body)
     await flushPromises()
 
     expect(wrapper.get('#email').isVisible()).toBe(true)
-    expect(wrapper.get('#password').isVisible()).toBe(false)
-    await wrapper.get('#email').setValue('person@example.com')
-    expect(wrapper.get('[data-testid="email-login-continue"]').attributes('type')).toBe('submit')
-    await wrapper.get('[data-testid="email-login-continue"]').trigger('click')
-    await flushPromises()
     expect(wrapper.get('#password').isVisible()).toBe(true)
-    expect(document.activeElement).toBe(wrapper.get('#password').element)
+    expect(wrapper.get('#password').attributes('required')).toBeDefined()
+    expect(wrapper.find('[data-testid="email-login-continue"]').exists()).toBe(false)
+    expect(wrapper.get('button[type="submit"]').text()).toBe('auth.signIn')
     expect(wrapper.get('#password').attributes('autocomplete')).toBe('current-password')
-    wrapper.unmount()
+  })
+
+  it('submits both credentials on the first form submission', async () => {
+    const wrapper = mountLogin()
+    await flushPromises()
+    await wrapper.get('#email').setValue('person@example.com')
+    await wrapper.get('#password').setValue('fixture-password')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(loginMock).toHaveBeenCalledOnce()
+    expect(loginMock).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'person@example.com', password: 'fixture-password'
+    }))
+    expect(pushMock).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('keeps sign-in disabled until the configured Turnstile challenge is verified', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings, turnstile_enabled: true, turnstile_site_key: 'fixture-site-key'
+    })
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    wrapper.findComponent({ name: 'TurnstileWidget' }).vm.$emit('verify', 'fixture-proof')
+    await flushPromises()
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('retains the second-factor step after the first credential submission', async () => {
+    loginMock.mockResolvedValueOnce({ temp_token: 'fixture-temp', user_email_masked: 'p***@example.com' })
+    isTotp2FARequiredMock.mockReturnValueOnce(true)
+    const wrapper = mountLogin()
+    await flushPromises()
+    await wrapper.get('#email').setValue('person@example.com')
+    await wrapper.get('#password').setValue('fixture-password')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(loginMock).toHaveBeenCalledOnce()
+    expect(wrapper.findComponent({ name: 'TotpLoginModal' }).exists()).toBe(true)
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('prevents duplicate credential submissions while sign-in is pending', async () => {
+    let resolveLogin!: (value: object) => void
+    loginMock.mockReturnValueOnce(new Promise(resolve => { resolveLogin = resolve }))
+    const wrapper = mountLogin()
+    await flushPromises()
+    await wrapper.get('#email').setValue('person@example.com')
+    await wrapper.get('#password').setValue('fixture-password')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(loginMock).toHaveBeenCalledOnce()
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    resolveLogin({})
+    await flushPromises()
   })
 
   it('hides the registration entry when registration is disabled', async () => {

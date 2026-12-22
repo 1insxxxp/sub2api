@@ -6,7 +6,10 @@ vi.mock('vue-i18n', async (importOriginal) => ({
   ...await importOriginal<typeof import('vue-i18n')>(),
   useI18n: () => ({ t: (key: string, args?: { site: string }) => args ? `${key} ${args.site}` : key })
 }))
-const global = { stubs: { PublicPreferences: true, RouterLink: { template: '<a><slot /></a>' } } }
+const global = { stubs: {
+  PublicPreferences: { template: '<div class="public-preferences" />' },
+  RouterLink: { template: '<a><slot /></a>' }
+} }
 
 const appStore = {
   siteName: 'PassionAPI',
@@ -36,6 +39,19 @@ describe('AuthLayout', () => {
     expect(wrapper.get('a').attributes('to')).toBe('/home')
     expect(wrapper.find('.entry-brand .gateway-mark').exists()).toBe(true)
     expect(wrapper.find('.auth-card').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each(['login', 'register'] as const)('keeps theme and language controls in the top-right header for %s', appearance => {
+    const wrapper = mount(AuthLayout, { global, props: { appearance }, slots: {
+      'header-action': '<a class="entry-switch">Switch entry</a>',
+      legal: '<nav>Legal links</nav>'
+    } })
+
+    expect(wrapper.get('header .entry-header-actions .public-preferences').exists()).toBe(true)
+    expect(wrapper.get('header .entry-header-actions .entry-switch').exists()).toBe(true)
+    expect(wrapper.get('.entry-bottom nav').exists()).toBe(true)
+    expect(wrapper.find('.entry-bottom .public-preferences').exists()).toBe(false)
     wrapper.unmount()
   })
 

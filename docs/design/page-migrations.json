@@ -1236,7 +1236,7 @@
         { "path": "frontend/src/views/auth/LoginView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput"] },
         { "path": "frontend/src/views/auth/RegisterView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput", "PSpinner"] }
       ],
-      "regions": ["首页与认证入口共用品牌样式、网站图标和站点偏好", "分步邮箱登录、注册方式选择、协议确认与逐字段反馈"],
+      "regions": ["首页与认证入口共用品牌样式、网站图标和右上角语言与主题入口", "邮箱密码同屏直接登录、桌面纵向居中、注册方式选择、协议确认与逐字段反馈"],
       "compatibility": ["保留验证码、第三方登录、通行密钥、两步验证与邀请业务组件及请求语义", "登录、注册页不挂载蛋黄浮层。其他复用 AuthLayout 的路由仅继承外层布局"],
       "remaining": ["真机与辅助技术验收、真实身份提供商及验证码联调"],
       "evidence": ["docs/design/brand-language.md", "frontend/src/utils/__tests__/branding.spec.ts", "backend/internal/web/embed_test.go", "frontend/src/components/layout/__tests__/AuthLayout.spec.ts", "frontend/src/components/auth/__tests__/EmailOAuthButtons.spec.ts", "frontend/src/components/auth/__tests__/LoginAgreementPrompt.spec.ts", "frontend/src/views/auth/__tests__/LoginView.spec.ts", "frontend/src/views/auth/__tests__/RegisterView.spec.ts", "frontend/src/views/auth/__tests__/TencentCaptchaActionGate.spec.ts", "frontend/passion-preview/check_public.py"]

@@ -23,7 +23,10 @@ onMounted(() => { if (!app.publicSettingsLoaded) app.fetchPublicSettings() })
         <PublicLogo marketing width="24" height="24" />
         <span v-if="appearance === 'register'">{{ siteName }}</span>
       </RouterLink>
-      <slot v-if="isEntry" name="header-action" />
+      <div v-if="isEntry" class="entry-header-actions">
+        <PublicPreferences />
+        <slot name="header-action" />
+      </div>
       <PublicPreferences v-else />
     </header>
     <main>
@@ -39,7 +42,7 @@ onMounted(() => { if (!app.publicSettingsLoaded) app.fetchPublicSettings() })
       <slot />
       <footer v-if="$slots.footer"><slot name="footer" /></footer>
     </main>
-    <div v-if="isEntry" class="entry-bottom"><slot name="legal" /><PublicPreferences /></div>
+    <div v-if="isEntry" class="entry-bottom"><slot name="legal" /></div>
   </div>
 </template>
 
@@ -103,6 +106,9 @@ main :deep(.entry-providers button:enabled:hover) { background: var(--p-color-ho
 .public-entry main { padding: 0; margin: 0 auto; }
 .public-entry h1 { margin: 0 0 24px; font-size: 32px; line-height: 40px; font-weight: 600; white-space: pre-line; letter-spacing: 0; }
 .auth-shell--login main { width: min(100%, 320px); }
+.auth-shell--login { display: grid; grid-template-rows: auto minmax(auto, 1fr) auto; row-gap: 32px; }
+.auth-shell--login > main { align-self: center; }
+.auth-shell--login > .entry-bottom { margin-top: 0; padding-top: 16px; }
 .auth-shell--register main { width: min(100%, 552px); margin-top: 72px; padding: 64px 79px 24px; border: 1px solid var(--public-rule); border-radius: 8px; background: var(--public-control); }
 .auth-shell--register h1 { margin-bottom: 32px; }
 .public-entry main :deep(.entry-form), .public-entry main :deep(.entry-providers) { gap: 16px; }
@@ -125,18 +131,20 @@ main :deep(.entry-providers button:enabled:hover) { background: var(--p-color-ho
 .auth-shell--register main :deep(.entry-submit) { width: 100%; margin-top: 16px; }
 .public-entry main :deep(.entry-agreement) { margin-top: 20px; font-size: 13px; }
 .public-entry main :deep(.entry-email-back) { margin-top: 16px; }
-.public-entry main :deep(.entry-step) { display: grid; gap: 16px; }
-.public-entry main :deep(.entry-step .forgot-link) { margin-block: -8px; font-size: 14px; line-height: 20px; }
+.public-entry main :deep(.entry-form .forgot-link) { margin-top: -8px; font-size: 14px; line-height: 20px; }
 .public-entry footer { margin-top: 32px; font-size: 16px; line-height: 24px; }
 .auth-shell--register footer { font-size: 14px; }
 .entry-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: auto; padding-top: 48px; font-size: 12px; line-height: 20px; color: var(--p-color-text-secondary); }
 .entry-bottom :deep(nav) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
-.entry-bottom :deep(.public-preferences .p-button) { min-height: 32px; min-width: 32px; border: 0; }
+.entry-header-actions { display: flex; align-items: center; justify-content: flex-end; flex: none; gap: 8px; }
+.entry-header-actions :deep(.public-preferences .p-button) { min-height: 36px; min-width: 36px; border: 0; }
 @media (max-width: 639px) {
   .public-entry { padding-inline: 16px; }
   .public-entry > header { padding-inline-start: 8px; }
   .entry-brand span { max-width: 180px; font-size: 23px; line-height: 28px; }
+  .auth-shell--login { display: flex; row-gap: 0; }
   .auth-shell--login main { margin-top: 60px; }
+  .auth-shell--login > .entry-bottom { margin-top: auto; }
   .auth-shell--register main { margin-top: 40px; padding: 40px 15px 16px; }
   .auth-shell--register h1 { font-size: 24px; line-height: 32px; }
 }
@@ -146,11 +154,9 @@ main :deep(.entry-providers button:enabled:hover) { background: var(--p-color-ho
   .entry-bottom :deep(nav a) { display: inline-flex; align-items: center; min-height: 44px; }
   .public-entry main :deep(.p-input), .public-entry main :deep(.entry-submit), .public-entry main :deep(.entry-providers button), .public-entry main :deep(.entry-text-button) { min-height: 44px; }
   .public-entry main :deep(.p-input input), .public-entry main :deep(.p-input .p-icon-button) { min-height: 42px; }
-  .entry-bottom :deep(.public-preferences .p-button) { min-height: 44px; min-width: 44px; }
+  .entry-header-actions :deep(.public-preferences .p-button) { min-height: 44px; min-width: 44px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .public-entry main { animation: none; }
-  .public-entry main :deep(.entry-step) { animation: entry-reveal 140ms ease-out; }
-  @keyframes entry-reveal { from { opacity: 0; transform: translateY(3px); } }
 }
 </style>

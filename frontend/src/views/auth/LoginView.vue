@@ -3,27 +3,25 @@
     <template v-if="!backendModeEnabled && registrationEnabled" #header-action>
       <RouterLink to="/register" class="entry-switch">{{ t('auth.signUp') }}</RouterLink>
     </template>
-    <form class="entry-form" :aria-busy="isLoading" @submit.prevent="handleEmailLogin">
+    <form class="entry-form" :aria-busy="isLoading" @submit.prevent="handleLogin">
       <PFormField id="email" v-slot="field" class="entry-input" :label="t('auth.emailLabel')" :error="errors.email">
         <PInput v-model="formData.email" :id="field.controlId" type="email" required autocomplete="email"
           :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
           :placeholder="t('auth.emailPlaceholder')" :disabled="authActionDisabled" />
       </PFormField>
-      <div v-show="passwordStep" class="entry-step">
-        <PFormField id="password" v-slot="field" class="entry-input" :label="t('auth.passwordLabel')" :error="errors.password">
-          <PInput v-model="formData.password" :id="field.controlId" :type="showPassword ? 'text' : 'password'"
-            ref="passwordInput" :required="passwordStep" autocomplete="current-password" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
-            :placeholder="t('auth.passwordPlaceholder')" :disabled="authActionDisabled">
-            <template #suffix>
-              <PIconButton :icon="showPassword ? 'eyeOff' : 'eye'" :label="t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')"
-                :aria-pressed="showPassword" aria-controls="password" :disabled="authActionDisabled" @click="showPassword = !showPassword" />
-            </template>
-          </PInput>
-        </PFormField>
-        <RouterLink v-if="passwordResetEnabled && !backendModeEnabled" to="/forgot-password" class="forgot-link">
-          {{ t('auth.forgotPassword') }}
-        </RouterLink>
-      </div>
+      <PFormField id="password" v-slot="field" class="entry-input" :label="t('auth.passwordLabel')" :error="errors.password">
+        <PInput v-model="formData.password" :id="field.controlId" :type="showPassword ? 'text' : 'password'"
+          required autocomplete="current-password" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
+          :placeholder="t('auth.passwordPlaceholder')" :disabled="authActionDisabled">
+          <template #suffix>
+            <PIconButton :icon="showPassword ? 'eyeOff' : 'eye'" :label="t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')"
+              :aria-pressed="showPassword" aria-controls="password" :disabled="authActionDisabled" @click="showPassword = !showPassword" />
+          </template>
+        </PInput>
+      </PFormField>
+      <RouterLink v-if="passwordResetEnabled && !backendModeEnabled" to="/forgot-password" class="forgot-link">
+        {{ t('auth.forgotPassword') }}
+      </RouterLink>
       <div v-if="captchaEnabled">
         <TurnstileWidget
           ref="turnstileRef"
@@ -54,9 +52,8 @@
       />
       <PInlineAlert v-if="errors.turnstile || errorMessage" tone="danger" urgent>{{ errors.turnstile || errorMessage }}</PInlineAlert>
       <PButton type="submit" variant="primary" class="entry-submit" :loading="isLoading"
-        :data-testid="!passwordStep ? 'email-login-continue' : 'password-login-submit'"
-        :disabled="authActionDisabled || (passwordStep && turnstileEnabled && !turnstileToken)">
-        {{ t(isLoading ? 'auth.signingIn' : passwordStep ? 'auth.signIn' : 'home.entry.emailContinue') }}
+        :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)">
+        {{ t(isLoading ? 'auth.signingIn' : 'auth.signIn') }}
       </PButton>
     </form>
     <div v-if="showPasskeyLogin || showOAuthLogin" class="entry-providers">
@@ -105,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, onMounted, watch, nextTick } from 'vue'
+import { computed, ref, reactive, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
@@ -151,8 +148,6 @@ const passkeyLoading = ref<boolean>(false)
 const errorMessage = ref<string>('')
 const showPassword = ref<boolean>(false)
 const publicSettingsLoaded = ref<boolean>(false)
-const passwordStep = ref(false)
-const passwordInput = ref<InstanceType<typeof PInput> | null>(null)
 const showOtherProviders = ref(false)
 
 // Public settings
@@ -449,16 +444,9 @@ function validateEmail(): boolean {
   return !errors.email
 }
 
-async function handleEmailLogin(): Promise<void> {
-  if (authActionDisabled.value) return
-  if (passwordStep.value) return handleLogin()
-  if (!validateEmail()) return
-  passwordStep.value = true
-  await nextTick()
-  passwordInput.value?.focus()
-}
-
 async function handleLogin(): Promise<void> {
+  if (authActionDisabled.value) return
+
   // Clear previous error
   errorMessage.value = ''
 
