@@ -120,3 +120,5 @@ python3 "$RELEASE_DIR/rolling_deploy.py" "$TARGET_COMMIT" \
 记录包含预检、候选启动、切流和整体耗时。Nginx 与原容器的回退备份位于脚本输出的 `/opt/backups/sub2api-release-...` 目录。切流验证失败时脚本会恢复已修改的路由；不要在脚本运行时手工改 Nginx 或删除旧实例。若进程异常中断，先检查 `/opt/sub2api-releases/.rolling-pending.json` 与对应发布记录，再按运维处置流程恢复；下一次正式运行会先处理脚本记录的未完成路由恢复。
 
 镜像构建耗时看 GitHub Actions 的 Build deployment image job；线上候选启动、切流和总耗时看 `deployment-result.json`。两者是不同阶段，不要用切流耗时代表完整发布耗时。
+
+发布脚本在所有路由、公网健康检查和发布记录写入成功后，会自动清理旧网关容器。它保留当前候选实例和切流前的上一版主站/直连实例，供回退和旧资源兼容；其余同时带有 `passion.release.commit` 标签且名称以 `sub2api-api-` 或 `sub2api-direct-` 开头的容器会先停止再删除。清理不会删除镜像或 `/opt/backups` 回退文件。清理失败只输出警告，不会回滚已经验证成功的路由；`--check` 预检不会执行清理。

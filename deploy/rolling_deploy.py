@@ -373,6 +373,71 @@ def active_container(names, port, role):
     return only(candidates, f'active {role} container on Nginx port {port}')
 
 
+RELEASE_LABEL = 'passion.release.commit'
+RELEASE_CONTAINER_PREFIXES = ('sub2api-api-', 'sub2api-direct-')
+
+
+def container_name(container):
+    return str(container.get('Name', '')).lstrip('/')
+
+
+def container_identities(container):
+    identities = set()
+    for key in ('Id', 'ID'):
+        value = container.get(key)
+        if value:
+            identities.add(str(value))
+    name = container_name(container)
+    if name:
+        identities.add(name)
+    return identities
+
+
+def cleanup_old_containers(gateways, current_commit):
+    """Remove old Passion gateway containers after a verified route cutover."""
+    keep = {gateway.candidate for gateway in gateways}
+    for gateway in gateways:
+        keep.update(container_identities(gateway.old))
+
+    try:
+        names = run('docker', 'ps', '-a', '--filter', f'label={RELEASE_LABEL}',
+                    '--format', '{{.Names}}').decode().splitlines()
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as error:
+        print(f'WARNING: old container cleanup could not list containers: {error}',
+              file=sys.stderr, flush=True)
+        return False
+
+    failures = []
+    removed = 0
+    for name in filter(None, (item.strip() for item in names)):
+        normalized = name.lstrip('/')
+        if normalized in keep or not normalized.startswith(RELEASE_CONTAINER_PREFIXES):
+            continue
+        try:
+            details = inspect(name)
+            labels = (details.get('Config') or {}).get('Labels') or {}
+            if not labels.get(RELEASE_LABEL):
+                continue
+            identity = details.get('Id') or normalized
+            if identity in keep or normalized in keep:
+                continue
+            state = details.get('State') or {}
+            if state.get('Running'):
+                run('docker', 'stop', identity)
+            run('docker', 'rm', identity)
+            removed += 1
+            print(f'Cleaned old {normalized} (release {labels[RELEASE_LABEL]})', flush=True)
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
+            failures.append(f'{normalized}: {error}')
+
+    if failures:
+        print(f'WARNING: old container cleanup incomplete for {current_commit[:9]}: '
+              + ' | '.join(failures), file=sys.stderr, flush=True)
+        return False
+    print(f'Old container cleanup complete: removed {removed}, kept {len(keep)}', flush=True)
+    return True
+
+
 def preflight(args, attempt):
     names = run('docker', 'ps', '--format', '{{.Names}}').decode().splitlines()
     gateways = []
@@ -469,6 +534,13 @@ def release(args):
                                    for g in gateways}}
             atomic_write(root / 'deployment-result.json', json.dumps(result, indent=2) + '\n')
         PENDING.unlink()
+        try:
+            cleanup_old_containers(gateways, args.commit)
+        except Exception as error:
+            # Route and public health checks already passed. Never roll back a
+            # verified release solely because stale-container cleanup failed.
+            print(f'WARNING: old container cleanup failed: {error}',
+                  file=sys.stderr, flush=True)
     except BaseException:
         if changes.rolled_back or not changes.changed:
             PENDING.unlink(missing_ok=True)

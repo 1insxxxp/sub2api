@@ -1,8 +1,10 @@
 import json
+import io
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -215,3 +217,71 @@ class RollingDeployTest(unittest.TestCase):
                     gateway.start({}, 'commit', 'version', created)
         docker.assert_called_once_with('POST', '/containers/create?name=candidate', {})
         self.assertEqual(created, ['new-id'])
+
+    def test_cleanup_keeps_current_and_previous_gateway_containers(self):
+        gateways = [
+            SimpleNamespace(candidate='sub2api-api-current',
+                            old={'Id': 'api-previous-id', 'Name': '/sub2api-api-previous'}),
+            SimpleNamespace(candidate='sub2api-direct-current',
+                            old={'Id': 'direct-previous-id', 'Name': '/sub2api-direct-previous'}),
+        ]
+        names = [
+            'sub2api-api-current', 'sub2api-api-previous',
+            'sub2api-direct-current', 'sub2api-direct-previous',
+            'sub2api-api-stale', 'sub2api-direct-stale',
+            'sub2api-worker-stale', 'sub2api-direct-unlabeled',
+        ]
+        details = {
+            name: {
+                'Id': f'{name}-id', 'Name': f'/{name}',
+                'Config': {'Labels': {'passion.release.commit': 'old-commit'}},
+                'State': {'Running': name != 'sub2api-direct-stale'},
+            }
+            for name in names
+        }
+        details['sub2api-direct-unlabeled']['Config']['Labels'] = {}
+        calls = []
+
+        def command(*args):
+            calls.append(args)
+            if args[:3] == ('docker', 'ps', '-a'):
+                return ('\n'.join(names) + '\n').encode()
+            return b''
+
+        with patch.object(deploy, 'run', side_effect=command):
+            with patch.object(deploy, 'inspect', side_effect=lambda name: details[name]):
+                self.assertTrue(deploy.cleanup_old_containers(gateways, 'a' * 40))
+
+        self.assertIn(('docker', 'stop', 'sub2api-api-stale-id'), calls)
+        self.assertNotIn(('docker', 'stop', 'sub2api-direct-stale-id'), calls)
+        self.assertIn(('docker', 'rm', 'sub2api-api-stale-id'), calls)
+        self.assertIn(('docker', 'rm', 'sub2api-direct-stale-id'), calls)
+        self.assertFalse(any('sub2api-api-current' in call for call in calls if call[0:2] == ('docker', 'rm')))
+        self.assertFalse(any('sub2api-api-previous' in call for call in calls if call[0:2] == ('docker', 'rm')))
+        self.assertFalse(any('sub2api-worker-stale' in call for call in calls if call[0:2] == ('docker', 'rm')))
+        self.assertFalse(any('sub2api-direct-unlabeled' in call for call in calls if call[0:2] == ('docker', 'rm')))
+
+    def test_cleanup_failure_is_reported_without_raising(self):
+        gateway = SimpleNamespace(candidate='sub2api-api-current',
+                                  old={'Id': 'api-previous-id', 'Name': '/sub2api-api-previous'})
+
+        def command(*args):
+            if args[:3] == ('docker', 'ps', '-a'):
+                return b'sub2api-api-stale\n'
+            raise deploy.subprocess.CalledProcessError(1, args, output=b'docker failed')
+
+        with patch.object(deploy, 'run', side_effect=command):
+            with patch.object(deploy, 'inspect', return_value={
+                'Id': 'stale-id', 'Config': {'Labels': {'passion.release.commit': 'old'}},
+                'State': {'Running': True},
+            }):
+                with patch('sys.stderr', new_callable=io.StringIO) as stderr:
+                    self.assertFalse(deploy.cleanup_old_containers([gateway], 'b' * 40))
+        self.assertIn('WARNING: old container cleanup incomplete', stderr.getvalue())
+
+    def test_check_mode_does_not_cleanup_containers(self):
+        args = SimpleNamespace(check=True)
+        with patch.object(deploy, 'preflight', return_value=([], Path('status.conf'), '')):
+            with patch.object(deploy, 'cleanup_old_containers') as cleanup:
+                deploy.release(args)
+        cleanup.assert_not_called()
