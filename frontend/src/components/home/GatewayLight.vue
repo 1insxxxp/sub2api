@@ -27,6 +27,7 @@ onMounted(() => {
   let progress = 0
   let light = ambientLight()
   let pointer = { x: 0, y: 0 }
+  let pointerActive = false
   let lastMove = -Infinity
   let frame = 0
   let previous = 0
@@ -50,14 +51,19 @@ onMounted(() => {
     // A reversible timeline keeps color independent of pointer smoothing and frame rate.
     progress = spectrum.value ? Math.min(1, progress + elapsed / 760) : Math.max(0, progress - elapsed / 560)
     if (enabled) {
-      // Sweep the rim at varying speeds. Keep the phase running under pointer input
-      // so a stationary cursor gives way to the moving light without a jump.
+      // Follow the pointer immediately. When it stays still, hand the light back to
+      // the ambient orbit gradually so the mark remains alive without losing input.
       ambientTime += elapsed
-      const { x, y } = ambientLight()
-      const weight = Math.exp(-Math.max(0, stillFor - 360) / 620)
+      const ambient = ambientLight()
+      const idleWeight = pointerActive
+        ? .24 + Math.min(.56, Math.max(0, stillFor - 650) / 2400)
+        : 1
+      const pointerWeight = pointerActive ? 1 - idleWeight : 0
+      const x = pointer.x * pointerWeight + ambient.x * idleWeight
+      const y = pointer.y * pointerWeight + ambient.y * idleWeight
       const blend = 1 - Math.exp(-elapsed / 88)
-      light.x += (x + (pointer.x - x) * weight - light.x) * blend
-      light.y += (y + (pointer.y - y) * weight - light.y) * blend
+      light.x += (x - light.x) * blend
+      light.y += (y - light.y) * blend
     }
     const settled = !enabled && progress === Number(spectrum.value)
     draw!(props.dark, light.x, light.y, progress, props.palette)
@@ -74,10 +80,11 @@ onMounted(() => {
     const dy = event.clientY - (bounds.y + bounds.height / 2)
     // A soft limit keeps the brightest edge on the logo even at the viewport edges.
     const radius = Math.hypot(dx, dy, bounds.width * (props.dark ? .33 : .8))
-    pointer = { x: 116 * dx / radius, y: 104 * dy / radius }
+    pointer = { x: 164 * dx / radius, y: 142 * dy / radius }
+    pointerActive = true
     lastMove = performance.now()
   }
-  const leave = () => { lastMove = -Infinity }
+  const leave = () => { lastMove = -Infinity; pointerActive = false }
   function reset() {
     cancelAnimationFrame(frame)
     frame = previous = 0

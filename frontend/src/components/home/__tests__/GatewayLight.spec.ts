@@ -164,13 +164,28 @@ describe('GatewayLight', () => {
     window.dispatchEvent(Object.assign(new Event('pointermove'), {
       pointerType: 'mouse', clientX: -300, clientY: 84,
     }))
-    expect(sample(300).x).toBeLessThan(-80)
+    const left = sample(300)
+    expect(left.x).toBeLessThan(-90)
     await button.trigger('click')
-    const parked = sample(3600)
-    const later = sample(4000)
+    const parked = sample(900)
     expect(parked.color).toBe(1)
-    expect(later.color).toBe(1)
-    expect(Math.hypot(later.x - parked.x, later.y - parked.y)).toBeGreaterThan(65)
+
+    window.dispatchEvent(Object.assign(new Event('pointermove'), {
+      pointerType: 'mouse', clientX: 500, clientY: 84,
+    }))
+    const right = sample(300)
+    expect(right.color).toBe(1)
+    expect(right.x).toBeGreaterThan(90)
+    expect(right.x - left.x).toBeGreaterThan(180)
+
+    const drift = sample(3000)
+    expect(drift.color).toBe(1)
+    expect(Math.hypot(drift.x - right.x, drift.y - right.y)).toBeGreaterThan(45)
+
+    document.documentElement.dispatchEvent(new Event('pointerleave'))
+    const auto = sample(4000)
+    expect(auto.color).toBe(1)
+    expect(Math.hypot(auto.x - right.x, auto.y - right.y)).toBeGreaterThan(65)
     page.unmount()
   })
 
