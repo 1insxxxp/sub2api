@@ -34,13 +34,13 @@ def check_lighting(page, args, width, mode):
         # Capture the actual red, blue and green contributions through the transition.
         button.evaluate("""button => button.addEventListener('click', () => {
           const canvas = button.querySelector('canvas'), ctx = canvas.getContext('2d')
-          const scale = canvas.width / 768
+          const scale = canvas.width / 1080
           const start = performance.now()
           window.colorFrames = new Promise(resolve => {
             const frames = []
             function sample(t) {
               const pixel = (x, y, channel) => {
-                const c = ctx.getImageData((384+x)*scale, (384+y)*scale, 1, 1).data
+                const c = ctx.getImageData((540+x)*scale, (360+y)*scale, 1, 1).data
                 return (c[channel] - Math.min(...c.slice(0, 3))) * c[3] / 255
               }
               frames.push([pixel(-95, -22, 0), pixel(104, -24, 2), pixel(-4, 90, 1)])
@@ -59,7 +59,7 @@ def check_lighting(page, args, width, mode):
     probe = """active => {
       const canvas = document.querySelector('.hero-mark canvas')
       const ctx = canvas.getContext('2d')
-      const pixel = (x, y) => ctx.getImageData((384 + x) * canvas.width / 768, (384 + y) * canvas.height / 768, 1, 1).data
+      const pixel = (x, y) => ctx.getImageData((540 + x) * canvas.width / 1080, (360 + y) * canvas.height / 768, 1, 1).data
       const left = pixel(-95, -22), right = pixel(104, -24), bottom = pixel(-4, 90)
       if (!active) return [left, right, bottom].every(([r,g,b]) => Math.max(r,g,b) - Math.min(r,g,b) < 4)
       return left[0] > left[2] + 35 && right[2] > right[0] + 35 && bottom[1] > bottom[0] + 25
@@ -96,7 +96,7 @@ def check(browser, args, width, mode):
                     registration_qq_numeric_only=True, registration_email_suffix_whitelist=['@qq.com'],
                     login_agreement_enabled=True, login_agreement_mode='modal',
                     login_agreement_documents=[{'id': 'terms', 'title': '用户协议'}, {'id': 'privacy', 'title': '隐私政策'}])
-    height = {320: 568, 390: 844, 440: 956}.get(width, 960)
+    height = {320: 568, 390: 844, 440: 956, 1280: 720, 1024: 768}.get(width, 960)
     context = browser.new_context(viewport={'width': width, 'height': height},
                                   has_touch=width < 1024, locale='zh-CN', color_scheme=mode,
                                   reduced_motion='no-preference', service_workers='block')
@@ -116,7 +116,7 @@ def check(browser, args, width, mode):
             expect(page.locator('#preview')).to_be_visible()
             expect(page.locator('.address code')).to_have_text('https://api.example.invalid/v1')
             expect(page.locator('.hero-mark canvas')).to_have_count(1)
-            page.wait_for_function("document.querySelector('.hero-mark canvas')?.width >= 768")
+            page.wait_for_function("document.querySelector('.hero-mark canvas')?.width >= 1080")
             expect(page.locator('.families:not(.families-clone) li')).to_have_count(6)
             if mode == 'dark':
                 dark_visual = page.locator('.public-home').evaluate("""el => {
@@ -134,10 +134,17 @@ def check(browser, args, width, mode):
             title = page.locator('h1').bounding_box()
             buttons = page.locator('.cta a').all()
             assert abs(mark['x'] + mark['width'] / 2 - width / 2) < 48
-            if width < 760:
+            expect(page.locator('h1')).to_have_css('font-weight', '400')
+            title_size = '44px' if width < 360 else '48px' if width <= 960 else '64px'
+            expect(page.locator('h1')).to_have_css('font-size', title_size)
+            if width <= 960:
                 assert mark['y'] + mark['height'] <= title['y']
                 first, second = [button.bounding_box() for button in buttons]
-                assert first['y'] == second['y'] and first['x'] + first['width'] < second['x']
+                if width <= 400:
+                    assert first['width'] == second['width'] == width - 48
+                    assert second['y'] - first['y'] == first['height'] + 12
+                else:
+                    assert first['y'] == second['y'] and first['x'] + first['width'] < second['x']
                 assert abs(first['x'] + second['x'] + second['width'] - width) < 2
                 assert first['height'] >= 44 and second['height'] >= 44
                 if width == 440:
@@ -146,15 +153,39 @@ def check(browser, args, width, mode):
                 assert title['x'] + title['width'] <= mark['x'] + 16
                 assert mark['x'] + mark['width'] <= page.locator('.capabilities').bounding_box()['x'] + 16
             family_row = page.locator('.families:not(.families-clone)').bounding_box()
-            assert family_row['y'] + family_row['height'] <= height + 1
+            if width not in (320, 1280):
+                assert family_row['y'] + family_row['height'] <= height + 1, (width, family_row)
+            if width in (1440, 1280, 1024, 961):
+                # The 44px touch target shifts the centered group 2px above the mouse layout.
+                expected_y = {1440: 358, 1280: 302, 1024: 262, 961: 356}[width]
+                assert abs(title['y'] - expected_y) <= 1, (width, title)
+                assert title['height'] == 128
+                assert buttons[0].bounding_box()['y'] - title['y'] == 160
+            if width == 390:
+                assert abs(title['y'] - 390) <= 5, title
+                row = page.locator('.capabilities .current button')
+                row.tap()
+                expect(row).to_have_attribute('aria-expanded', 'true')
+                row.tap()
+                expect(row).to_have_attribute('aria-expanded', 'false')
             check_lighting(page, args, width, mode)
             if width == 1440:
                 expect(page.locator('.brand .pixel-yolk, .signature .pixel-yolk')).to_have_count(0)
-                capability = page.locator('.capabilities button').nth(1)
-                capability.hover()
-                expect(capability).to_have_attribute('aria-expanded', 'true')
-                page.mouse.move(720, 40)
-                expect(capability).to_have_attribute('aria-expanded', 'false')
+                for menu in ('products', 'resources'):
+                    item = page.locator(f'[data-menu="{menu}"]')
+                    item.locator('button').hover()
+                    panel = item.locator('.nav-dropdown-panel')
+                    expect(panel).to_be_visible()
+                    assert panel.bounding_box()['width'] == width
+                    panel.locator('a').first.hover()
+                    expect(panel).to_be_visible()
+                    page.keyboard.press('Escape')
+                    expect(panel).to_be_hidden()
+                for capability in page.locator('.capabilities button').all():
+                    capability.hover()
+                    expect(capability).to_have_attribute('aria-expanded', 'true')
+                    page.mouse.move(720, 40)
+                    expect(capability).to_have_attribute('aria-expanded', 'false')
                 before = page.locator('.hero-mark canvas').evaluate('canvas => canvas.toDataURL()')
                 bounds = page.locator('.hero-mark').bounding_box()
                 page.mouse.move(bounds['x'] + bounds['width'] / 2 - 420, bounds['y'] + bounds['height'] / 2)
@@ -164,10 +195,17 @@ def check(browser, args, width, mode):
                 page.wait_for_timeout(280)
                 right = page.locator('.hero-mark canvas').evaluate('canvas => canvas.toDataURL()')
                 assert left != before and right != left, (len(before), len(left), len(right))
-            if width < 1024:
+            if width < 880:
                 trigger = page.locator('.nav-trigger')
                 trigger.tap()
                 expect(page.locator('#home-links')).to_be_visible()
+                assert page.locator('#home-links').bounding_box()['width'] == width
+                for menu in ('products', 'resources'):
+                    toggle = page.locator(f'[data-menu="{menu}"] button')
+                    toggle.tap()
+                    expect(toggle).to_have_attribute('aria-expanded', 'true')
+                    toggle.tap()
+                    expect(toggle).to_have_attribute('aria-expanded', 'false')
                 page.keyboard.press('Escape')
                 expect(trigger).to_be_focused()
                 expect(page.locator('#home-links')).to_be_hidden()
@@ -177,7 +215,7 @@ def check(browser, args, width, mode):
             page.wait_for_function("document.querySelector('dialog img')?.naturalWidth > 0")
             page.keyboard.press('Escape')
             expect(page.get_by_role('dialog')).not_to_be_visible()
-            if width < 1024:
+            if width < 880:
                 page.keyboard.press('Escape')
                 expect(page.locator('#home-links')).to_be_hidden()
             page.locator('h1').click()
@@ -215,7 +253,7 @@ def check(browser, args, width, mode):
             expect(page.locator('#preview strong')).to_contain_text('$')
             page.locator('#examples .p-segment label').last.click()
             expect(page.locator('pre')).to_contain_text('from openai import OpenAI')
-            if width < 1024:
+            if width < 880:
                 page.locator('.nav-trigger').tap()
         else:
             page.locator('#email').fill('fixture@example.invalid')
@@ -315,7 +353,7 @@ def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=args.chrome)
         check_signed_in(browser, args)
-        for width in (1440, 390, 440, 320, 768, 1024, 1280):
+        for width in (1440, 390, 440, 320, 768, 961, 1024, 1280):
             for mode in ('light', 'dark'):
                 check(browser, args, width, mode)
         for palette in ('blue', 'teal', 'coral', 'graphite'):

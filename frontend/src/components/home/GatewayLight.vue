@@ -21,7 +21,7 @@ let stopWatching = () => {}
 onMounted(() => {
   const draw = createGatewayLight(canvas.value!)
   if (!draw) return
-  const resting = () => props.dark ? { x: 73, y: 65 } : { x: -72, y: 63 }
+  const resting = () => props.dark ? { x: 54, y: -65 } : { x: 0, y: -92 }
   const hover = window.matchMedia('(any-hover: hover) and (any-pointer: fine)')
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let light = resting()
@@ -107,11 +107,13 @@ onMounted(() => {
   hover.addEventListener?.('change', changed)
   motion.addEventListener?.('change', changed)
   document.addEventListener('visibilitychange', changed)
+  window.addEventListener('resize', reset)
   sync()
   stopWatching = () => {
     hover.removeEventListener?.('change', changed)
     motion.removeEventListener?.('change', changed)
     document.removeEventListener('visibilitychange', changed)
+    window.removeEventListener('resize', reset)
     observer?.disconnect()
     window.removeEventListener('pointermove', follow)
     document.documentElement.removeEventListener('pointerleave', leave)
@@ -155,6 +157,6 @@ onBeforeUnmount(() => stopWatching())
 }
 .gateway-light:disabled { cursor: default; }
 .gateway-light:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 8px; }
-canvas { position: absolute; z-index: 1; top: 50%; left: 50%; width: 400%; max-width: none; height: auto; transform: translate(-50%, -50%); pointer-events: none; }
+canvas { position: absolute; z-index: 1; top: 50%; left: 50%; width: 562.5%; max-width: none; height: auto; transform: translate(-50%, -50%); pointer-events: none; }
 svg { position: relative; z-index: 1; display: block; width: 100%; pointer-events: none; }
 </style>
