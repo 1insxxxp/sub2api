@@ -130,11 +130,11 @@ defineExpose({ replayTour })
 
 @media (min-width: 1024px) {
   .app-shell-main {
-    margin-left: 16rem;
+    margin-left: var(--p-size-sidebar-expanded, 16rem);
   }
 
   .app-shell-main-collapsed {
-    margin-left: 72px;
+    margin-left: var(--p-size-sidebar-collapsed, 64px);
   }
 }
 
