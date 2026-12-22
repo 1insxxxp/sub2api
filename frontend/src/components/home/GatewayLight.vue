@@ -21,37 +21,50 @@ let stopWatching = () => {}
 onMounted(() => {
   const draw = createGatewayLight(canvas.value!)
   if (!draw) return
-  const resting = () => props.dark ? { x: 54, y: -65 } : { x: 0, y: -92 }
   const hover = window.matchMedia('(any-hover: hover) and (any-pointer: fine)')
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  let light = resting()
-  let target = light
+  let ambientTime = 0
   let progress = 0
+  let light = ambientLight()
+  let pointer = { x: 0, y: 0 }
+  let lastMove = -Infinity
   let frame = 0
   let previous = 0
   let enabled = false
   let visible = false
 
+  function ambientLight() {
+    const angle = ambientTime / 4200 - .62 + .22 * Math.sin(ambientTime / 1300)
+    const radius = (props.dark ? 132 : 104) + progress * 66
+    return { x: Math.sin(angle) * radius, y: -Math.cos(angle) * radius * .9 }
+  }
+
   function tick(time: number) {
     const elapsed = previous ? time - previous : 16
+    const stillFor = time - lastMove
+    // Limit idle canvas work to ~30 fps. Keep pointer and color transitions responsive.
+    if (enabled && previous && elapsed < 32 && stillFor > 400 && progress === Number(spectrum.value)) {
+      frame = requestAnimationFrame(tick)
+      return
+    }
     // A reversible timeline keeps color independent of pointer smoothing and frame rate.
     progress = spectrum.value ? Math.min(1, progress + elapsed / 760) : Math.max(0, progress - elapsed / 560)
-    // Vercel keeps a very subtle glow shimmer at rest. Keep it small and slow so the
-    // light still feels alive without appearing to move independently of the pointer.
-    const idleX = enabled && spectrum.value ? Math.sin(time / 4200) * 5 * progress : 0
-    const idleY = enabled && spectrum.value ? Math.cos(time / 5100) * 4 * progress : 0
-    const blend = 1 - Math.exp(-elapsed / 88)
-    const dx = target.x + idleX - light.x
-    const dy = target.y + idleY - light.y
-    const idle = enabled && spectrum.value
-    const settled = !idle && Math.abs(dx) + Math.abs(dy) < .25 && progress === Number(spectrum.value)
-    light = settled ? target : { x: light.x + dx * blend, y: light.y + dy * blend }
+    if (enabled) {
+      // Sweep the rim at varying speeds. Keep the phase running under pointer input
+      // so a stationary cursor gives way to the moving light without a jump.
+      ambientTime += elapsed
+      const { x, y } = ambientLight()
+      const weight = Math.exp(-Math.max(0, stillFor - 360) / 620)
+      const blend = 1 - Math.exp(-elapsed / 88)
+      light.x += (x + (pointer.x - x) * weight - light.x) * blend
+      light.y += (y + (pointer.y - y) * weight - light.y) * blend
+    }
+    const settled = !enabled && progress === Number(spectrum.value)
     draw!(props.dark, light.x, light.y, progress, props.palette)
     previous = settled ? 0 : time
     frame = settled ? 0 : requestAnimationFrame(tick)
   }
-  function moveTo(point: typeof light) {
-    target = point
+  function schedule() {
     if (!frame) frame = requestAnimationFrame(tick)
   }
   function follow(event: PointerEvent) {
@@ -61,21 +74,25 @@ onMounted(() => {
     const dy = event.clientY - (bounds.y + bounds.height / 2)
     // A soft limit keeps the brightest edge on the logo even at the viewport edges.
     const radius = Math.hypot(dx, dy, bounds.width * (props.dark ? .33 : .8))
-    moveTo({ x: 116 * dx / radius, y: 104 * dy / radius })
+    pointer = { x: 116 * dx / radius, y: 104 * dy / radius }
+    lastMove = performance.now()
   }
-  const leave = () => { if (enabled) moveTo(resting()) }
+  const leave = () => { lastMove = -Infinity }
   function reset() {
     cancelAnimationFrame(frame)
     frame = previous = 0
-    if (!enabled) target = resting()
-    light = target
     progress = Number(spectrum.value)
+    if (!enabled) {
+      leave()
+      light = hover.matches && !motion.matches ? ambientLight()
+        : props.dark ? { x: 54, y: -65 } : { x: 0, y: -92 }
+    }
     draw!(props.dark, light.x, light.y, progress, props.palette)
-    if (enabled && spectrum.value) moveTo(target)
+    if (enabled) schedule()
   }
   watch([() => props.dark, () => props.palette], reset, { immediate: true })
   watch(spectrum, () => {
-    if (visible && !motion.matches) moveTo(target)
+    if (visible && !motion.matches) schedule()
     else reset()
   })
   ready.value = true
@@ -95,6 +112,7 @@ onMounted(() => {
       window.addEventListener('pointermove', follow, { passive: true })
       document.documentElement.addEventListener('pointerleave', leave)
       window.addEventListener('blur', leave)
+      schedule()
     } else {
       window.removeEventListener('pointermove', follow)
       document.documentElement.removeEventListener('pointerleave', leave)

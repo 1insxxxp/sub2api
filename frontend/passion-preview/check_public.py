@@ -30,6 +30,32 @@ def intercept(route, port, settings):
 def check_lighting(page, args, width, mode):
     button = page.locator('.hero-mark')
     expect(button).to_have_attribute('aria-pressed', 'false')
+    if width == 1440:
+        # Compare rendered light on the actual background with no pointer events.
+        # A nonzero change in the light's coordinates alone can be imperceptible.
+        page.evaluate("""() => {
+          const canvas = document.querySelector('.hero-mark canvas')
+          const paper = getComputedStyle(document.querySelector('.public-home')).backgroundColor
+          const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true})
+          ctx.canvas.width = ctx.canvas.height = 96
+          const scale = canvas.width / 1080
+          window.readGlow = () => {
+            ctx.fillStyle = paper
+            ctx.fillRect(0, 0, 96, 96)
+            ctx.drawImage(canvas, 348*scale, 168*scale, 384*scale, 384*scale, 0, 0, 96, 96)
+            return ctx.getImageData(0, 0, 96, 96).data
+          }
+          window.glowChanged = () => {
+            const next = window.readGlow()
+            let changed = 0
+            for (let i = 0; i < next.length; i += 4) {
+              if ([0, 1, 2].some(c => Math.abs(next[i+c] - window.initialGlow[i+c]) >= 5)) changed++
+            }
+            return changed > 100
+          }
+          window.initialGlow = window.readGlow()
+        }""")
+        page.wait_for_function('window.glowChanged()', polling=200)
     if width in (390, 1440):
         # Capture the actual red, blue and green contributions through the transition.
         button.evaluate("""button => button.addEventListener('click', () => {
@@ -59,7 +85,7 @@ def check_lighting(page, args, width, mode):
     probe = """active => {
       const canvas = document.querySelector('.hero-mark canvas')
       const ctx = canvas.getContext('2d')
-      const pixel = (x, y) => ctx.getImageData((540 + x) * canvas.width / 1080, (360 + y) * canvas.height / 768, 1, 1).data
+      const pixel = (x, y) => ctx.getImageData((540 + x) * canvas.width / 1080, (360 + y) * canvas.height / 720, 1, 1).data
       const left = pixel(-95, -22), right = pixel(104, -24), bottom = pixel(-4, 90)
       if (!active) return [left, right, bottom].every(([r,g,b]) => Math.max(r,g,b) - Math.min(r,g,b) < 4)
       return left[0] > left[2] + 35 && right[2] > right[0] + 35 && bottom[1] > bottom[0] + 25
@@ -77,6 +103,8 @@ def check_lighting(page, args, width, mode):
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'spectrum-{width}-{mode}.png')
     if width == 1440:
+        page.evaluate('window.initialGlow = window.readGlow()')
+        page.wait_for_function('window.glowChanged()', polling=200)
         theme = page.locator('.public-preferences button').last
         theme.click()
         expect(button).to_have_attribute('aria-pressed', 'true')
@@ -130,6 +158,8 @@ def check(browser, args, width, mode):
                 assert max(dark_visual['paper']) <= 8, dark_visual
                 assert dark_visual['mark'] is None, dark_visual
                 assert dark_visual['canvas']['width'] != '0px', dark_visual
+            expect(page.locator('h1')).to_have_text('Passion API')
+            page.evaluate('document.fonts.ready')
             mark = page.locator('.hero-mark').bounding_box()
             title = page.locator('h1').bounding_box()
             buttons = page.locator('.cta a').all()
@@ -148,7 +178,7 @@ def check(browser, args, width, mode):
                 assert abs(first['x'] + second['x'] + second['width'] - width) < 2
                 assert first['height'] >= 44 and second['height'] >= 44
                 if width == 440:
-                    assert abs(mark['y'] - 275) < 8 and abs(first['y'] - 652) < 8
+                    assert abs(mark['y'] - 305) < 8 and abs(first['y'] - 626) < 8
             else:
                 assert title['x'] + title['width'] <= mark['x'] + 16
                 assert mark['x'] + mark['width'] <= page.locator('.capabilities').bounding_box()['x'] + 16
@@ -156,13 +186,13 @@ def check(browser, args, width, mode):
             if width not in (320, 1280):
                 assert family_row['y'] + family_row['height'] <= height + 1, (width, family_row)
             if width in (1440, 1280, 1024, 961):
-                # The 44px touch target shifts the centered group 2px above the mouse layout.
-                expected_y = {1440: 358, 1280: 302, 1024: 262, 961: 356}[width]
+                # The single-line title shares the grid with the mark and capability list.
+                expected_y = {1440: 382, 1280: 326, 1024: 286, 961: 376}[width]
                 assert abs(title['y'] - expected_y) <= 1, (width, title)
-                assert title['height'] == 128
-                assert buttons[0].bounding_box()['y'] - title['y'] == 160
+                assert title['height'] == 64
+                assert buttons[0].bounding_box()['y'] - title['y'] == (120 if width == 961 else 112)
             if width == 390:
-                assert abs(title['y'] - 390) <= 5, title
+                assert abs(title['y'] - 418) <= 5, title
                 row = page.locator('.capabilities .current button')
                 row.tap()
                 expect(row).to_have_attribute('aria-expanded', 'true')

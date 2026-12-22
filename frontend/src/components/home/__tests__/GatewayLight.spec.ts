@@ -136,32 +136,73 @@ describe('GatewayLight', () => {
     page.unmount()
   })
 
-  it('keeps the resting spectrum shimmer small after the pointer stops', async () => {
+  it.each([false, true])('moves the light across the mark before and after pointer input, dark=%s', async dark => {
     mockMedia(true, false)
     const draw = vi.fn()
     setupCanvas.mockReturnValue(draw)
     vi.stubGlobal('IntersectionObserver', undefined)
     const frames = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7)
-    const page = mount(GatewayLight, { props: { dark: true } })
-    const button = page.get('button')
-    vi.spyOn(button.element, 'getBoundingClientRect').mockReturnValue({
-      x: 0, y: 0, width: 100, height: 100, top: 0, right: 100, bottom: 100, left: 0,
-      toJSON: () => ({}),
-    })
+    const page = mount(GatewayLight, { props: { dark } })
     await nextTick()
+    const button = page.get('button')
+    vi.spyOn(button.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 192, 168))
+    let time = performance.now()
+    const sample = (ms: number) => {
+      time += ms
+      frames.mock.lastCall![0](time)
+      const [, x, y, color] = draw.mock.lastCall!
+      return { x, y, color }
+    }
 
+    sample(16)
+    const first = sample(400)
+    const next = sample(4000)
+    expect(Math.hypot(next.x - first.x, next.y - first.y)).toBeGreaterThan(65)
+    expect(next.color).toBe(0)
+
+    vi.spyOn(performance, 'now').mockImplementation(() => time)
     window.dispatchEvent(Object.assign(new Event('pointermove'), {
-      pointerType: 'mouse', clientX: 55, clientY: 50,
+      pointerType: 'mouse', clientX: -300, clientY: 84,
     }))
+    expect(sample(300).x).toBeLessThan(-80)
     await button.trigger('click')
-    frames.mock.lastCall![0](16)
-    frames.mock.lastCall![0](800)
-    const settled = draw.mock.lastCall!
-    frames.mock.lastCall![0](4800)
-    const resting = draw.mock.lastCall!
-
-    expect(Math.abs((resting[1] as number) - (settled[1] as number))).toBeLessThan(20)
-    expect(Math.abs((resting[2] as number) - (settled[2] as number))).toBeLessThan(20)
+    const parked = sample(3600)
+    const later = sample(4000)
+    expect(parked.color).toBe(1)
+    expect(later.color).toBe(1)
+    expect(Math.hypot(later.x - parked.x, later.y - parked.y)).toBeGreaterThan(65)
     page.unmount()
+  })
+
+  it('limits idle drawing and resumes after the mark comes back on screen', async () => {
+    mockMedia(true, false)
+    const draw = vi.fn()
+    setupCanvas.mockReturnValue(draw)
+    let visibility!: (entries: { isIntersecting: boolean }[]) => void
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: typeof visibility) { visibility = callback }
+      observe() {}
+      disconnect() {}
+    })
+    const frames = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7)
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame')
+    const page = mount(GatewayLight, { props: { dark: false } })
+    await nextTick()
+    visibility([{ isIntersecting: true }])
+    frames.mock.lastCall![0](16)
+    draw.mockClear()
+    frames.mock.lastCall![0](32)
+    expect(draw).not.toHaveBeenCalled()
+    frames.mock.lastCall![0](50)
+    expect(draw).toHaveBeenCalledTimes(1)
+    frames.mockClear()
+    visibility([{ isIntersecting: false }])
+    expect(cancel).toHaveBeenCalledWith(7)
+    expect(frames).not.toHaveBeenCalled()
+    visibility([{ isIntersecting: true }])
+    expect(frames).toHaveBeenCalledTimes(1)
+    cancel.mockClear()
+    page.unmount()
+    expect(cancel).toHaveBeenCalledWith(7)
   })
 })
