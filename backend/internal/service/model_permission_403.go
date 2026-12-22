@@ -17,7 +17,7 @@ func accountForbiddenEvidence(body []byte) bool {
 	if message == "" && !gjson.ValidBytes(body) {
 		message = strings.ToLower(strings.TrimSpace(string(body)))
 	}
-	if code := strings.ToLower(strings.TrimSpace(extractUpstreamErrorCode(body))); code == "invalid_api_key" || code == "account_suspended" || code == "account_disabled" {
+	if code := strings.ToLower(strings.TrimSpace(extractUpstreamErrorCode(body))); code == "invalid_api_key" || code == "account_suspended" || code == "account_disabled" || code == "insufficient_user_quota" {
 		return true
 	}
 	for _, marker := range []string{
@@ -25,6 +25,7 @@ func accountForbiddenEvidence(body []byte) bool {
 		"account suspended", "account is suspended", "account has been suspended",
 		"account disabled", "account is disabled", "account has been disabled",
 		"account banned", "account is banned", "account has been banned",
+		"insufficient user quota", "insufficient_user_quota",
 		"project has been denied access",
 		"validation_required", "verify your account", "validation_url", "terms of service violation",
 	} {
