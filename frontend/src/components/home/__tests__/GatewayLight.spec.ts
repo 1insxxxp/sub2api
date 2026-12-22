@@ -135,4 +135,33 @@ describe('GatewayLight', () => {
     expect(frames).toHaveBeenCalledTimes(7)
     page.unmount()
   })
+
+  it('keeps the resting spectrum shimmer small after the pointer stops', async () => {
+    mockMedia(true, false)
+    const draw = vi.fn()
+    setupCanvas.mockReturnValue(draw)
+    vi.stubGlobal('IntersectionObserver', undefined)
+    const frames = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7)
+    const page = mount(GatewayLight, { props: { dark: true } })
+    const button = page.get('button')
+    vi.spyOn(button.element, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, width: 100, height: 100, top: 0, right: 100, bottom: 100, left: 0,
+      toJSON: () => ({}),
+    })
+    await nextTick()
+
+    window.dispatchEvent(Object.assign(new Event('pointermove'), {
+      pointerType: 'mouse', clientX: 55, clientY: 50,
+    }))
+    await button.trigger('click')
+    frames.mock.lastCall![0](16)
+    frames.mock.lastCall![0](800)
+    const settled = draw.mock.lastCall!
+    frames.mock.lastCall![0](4800)
+    const resting = draw.mock.lastCall!
+
+    expect(Math.abs((resting[1] as number) - (settled[1] as number))).toBeLessThan(20)
+    expect(Math.abs((resting[2] as number) - (settled[2] as number))).toBeLessThan(20)
+    page.unmount()
+  })
 })

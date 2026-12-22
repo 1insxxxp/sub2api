@@ -53,9 +53,9 @@ describe('Public home', () => {
     expect(app.setTheme).toHaveBeenCalledWith(true)
   })
 
-  it('presents the gateway and model families with working in-page destinations, without the sky', () => {
+  it('presents the site identity and model families with working in-page destinations, without the sky', () => {
     const page = render()
-    expect(page.get('h1').text()).toContain('home.entry.gateway')
+    expect(page.get('h1').text()).toBe('Passion API')
     expect(page.findAll('.capabilities li')).toHaveLength(3)
     expect(page.get('.hero-mark').element.tagName).toBe('BUTTON')
     expect(page.get('.hero-mark').attributes('aria-label')).toBe('home.entry.gatewayMark')
