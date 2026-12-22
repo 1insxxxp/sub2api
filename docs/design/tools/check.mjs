@@ -11,6 +11,7 @@ const read = path => readFileSync(path, 'utf8')
 const tokens = JSON.parse(read(join(directory, 'tokens.json')))
 const catalog = JSON.parse(read(join(directory, 'catalog.json')))
 const specification = JSON.parse(read(join(directory, 'specification.json')))
+const references = JSON.parse(read(join(directory, 'reference-adoptions.json')))
 const failures = []
 const check = (condition, message) => { if (!condition) failures.push(message) }
 const walk = path => readdirSync(path, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
@@ -36,6 +37,28 @@ check(tokens.specVersion === catalog.specVersion && read(join(directory, 'README
 check(specification.schemaVersion === 1 && specification.status === 'specified', 'Review detailed specification metadata')
 check(read(join(directory, 'README.md')).includes(`\`${specification.version}\``), 'Document detailed specification version in README')
 check(specification.tokenVersion === tokens.specVersion && specification.libraryVersion === catalog.specVersion, 'Detailed specification references a different preview baseline')
+check(references.schemaVersion === 1, 'Unsupported reference ledger version')
+check(references.lastReviewed && /^\d{4}-\d{2}-\d{2}$/.test(references.lastReviewed), 'Reference ledger needs a review date')
+for (const field of ['adopt', 'doNotCopy', 'requiredUpdates']) check(Array.isArray(references.policy?.[field]) && references.policy[field].length > 0, `Reference policy is missing ${field}`)
+const referenceIds = new Set()
+const catalogPatterns = new Map((catalog.patterns ?? []).map(pattern => [pattern.name, pattern]))
+for (const reference of references.entries ?? []) {
+  check(!referenceIds.has(reference.id), `Duplicate reference entry ${reference.id}`)
+  referenceIds.add(reference.id)
+  check(/^vercel-[a-z0-9-]+$/.test(reference.id), `Invalid reference id ${reference.id}`)
+  check(/^https:\/\/vercel\.com\//.test(reference.source), `Reference source must be an official Vercel URL ${reference.id}`)
+  for (const field of ['observed', 'patterns', 'components', 'implementation', 'evidence']) {
+    check(Array.isArray(reference[field]) && reference[field].length > 0, `Reference ${reference.id} is missing ${field}`)
+  }
+  check(typeof reference.passionRule === 'string' && reference.passionRule.length > 20, `Reference ${reference.id} needs a Passion rule`)
+  for (const patternName of reference.patterns ?? []) {
+    const source = catalogPatterns.get(patternName)?.source
+    check(Array.isArray(source) ? source.includes(reference.id) : source === reference.id, `Pattern ${patternName} is not mapped to ${reference.id}`)
+  }
+  for (const source of reference.implementation ?? []) check(existsSync(join(root, source)), `Missing reference implementation ${source}`)
+  for (const evidence of reference.evidence ?? []) check(existsSync(join(root, evidence)), `Missing reference evidence ${evidence}`)
+}
+check(read(join(directory, 'README.md')).includes('Vercel 参考采纳规范'), 'README must link the reference adoption rules')
 failures.push(...validateSpecification({ directory, catalog, specification }))
 check(read(join(library, 'tokens.css')) === styles(tokens), 'Regenerate tokens.css with node docs/design/tools/styles.mjs')
 check(read(join(library, 'theme-colors.json')) === themeData(tokens), 'Regenerate theme-colors.json with node docs/design/tools/styles.mjs')

@@ -63,6 +63,8 @@ label/help/error 独立用法可组合字段层，外层已经 PFormField 时不
 
 预览已导出，密码显隐需按实际实现核对。迁移保留原 maxlength、自动填充与 change 时机，限制值不能从示例复制进业务。
 
+登录与注册的认证入口使用 `AuthLayout` 中定义的 PInput 局部变体，样式只作用于邮箱、密码字段。桌面 40px、触屏和平板 44px，8px 圆角、12px 横向内边距。表面、文字、placeholder、阴影边界和 focus 光圈使用 `tokens.json` 生成的 `--p-public-entry-*` 变量，浅深主题各自有值。1px 中性阴影边界在 hover/focus 增强，focus 外加 4px 光圈，此处以阴影绘边，不改变输入框尺寸。输入字号 16/24，placeholder 中性灰。错误仍使用 danger，减少动态取消过渡，高对比模式回退为系统边框与焦点色。该样式不改动 PInput 共享组件，也不扩展至其他表单。详细来源和复用边界见 [Vercel 参考采纳规范](../references/vercel.md)。
+
 ### 验收
 
 1. 中文 IME、首尾空格、邮箱与粘贴保持原值，label 只朗读一次。

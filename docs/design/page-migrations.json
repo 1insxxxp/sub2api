@@ -1224,7 +1224,7 @@
       "regions": ["响应式导航、公告、左标题/中间自有品牌视觉/右能力清单及双操作", "可滚动模型家族带、交替用量图与代码接入展示、多列页尾", "本地合成数据、真实配置的API地址/文档/客服及权限入口"],
       "compatibility": ["保留管理员自定义首页优先于默认首页、紧凑模式、模型广场授权、模型状态、文档、访客微信客服、品牌和登录身份分流。首页不挂载蛋黄浮层", "默认营销首页不加载旧白天和夜间场景。原创网关 P 标识替代内置旧 Logo，管理员上传的新 Logo 仍优先显示。桌面光照跟随指针，点击或点按时三色光平滑切换，减少动态时直接切换", "手机宽度不超过 400px 时双操作纵向满宽，较宽时并排居中，导航支持点击外部、Escape 回焦和触控。产品区仍只显示合成示例，复制当前规范化 API 地址与代码不发出生成请求"],
       "remaining": ["真机与辅助技术验收、站点定制内容复核"],
-      "evidence": ["docs/design/marketing-home.md", "frontend/src/views/__tests__/HomeView.spec.ts", "frontend/src/views/__tests__/HomeView.compact.spec.ts", "frontend/src/components/layout/__tests__/PublicLogo.spec.ts", "frontend/src/components/home/__tests__/GatewayLight.spec.ts", "frontend/src/i18n/__tests__/homeLocales.spec.ts", "frontend/passion-preview/check_public.py"]
+      "evidence": ["docs/design/marketing-home.md", "docs/design/references/vercel.md", "docs/design/reference-adoptions.json", "frontend/src/views/__tests__/HomeView.spec.ts", "frontend/src/views/__tests__/HomeView.compact.spec.ts", "frontend/src/components/layout/__tests__/PublicLogo.spec.ts", "frontend/src/components/home/__tests__/GatewayLight.spec.ts", "frontend/src/i18n/__tests__/homeLocales.spec.ts", "frontend/passion-preview/check_public.py"]
     },
     {
       "id": "auth-entry",
@@ -1236,10 +1236,10 @@
         { "path": "frontend/src/views/auth/LoginView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput"] },
         { "path": "frontend/src/views/auth/RegisterView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput", "PSpinner"] }
       ],
-      "regions": ["首页与认证入口共用品牌样式、网站图标和右上角语言与主题入口", "邮箱密码同屏直接登录、桌面纵向居中、注册方式选择、协议确认与逐字段反馈"],
+      "regions": ["首页与认证入口共用品牌样式、网站图标和右上角语言与主题入口", "邮箱密码同屏直接登录、桌面纵向居中、注册方式选择、协议确认与逐字段反馈", "认证输入的浅深色表面、中性阴影边界、悬停/聚焦环、触控尺寸与错误状态"],
       "compatibility": ["保留验证码、第三方登录、通行密钥、两步验证与邀请业务组件及请求语义", "登录、注册页不挂载蛋黄浮层。其他复用 AuthLayout 的路由仅继承外层布局"],
       "remaining": ["真机与辅助技术验收、真实身份提供商及验证码联调"],
-      "evidence": ["docs/design/brand-language.md", "frontend/src/utils/__tests__/branding.spec.ts", "backend/internal/web/embed_test.go", "frontend/src/components/layout/__tests__/AuthLayout.spec.ts", "frontend/src/components/auth/__tests__/EmailOAuthButtons.spec.ts", "frontend/src/components/auth/__tests__/LoginAgreementPrompt.spec.ts", "frontend/src/views/auth/__tests__/LoginView.spec.ts", "frontend/src/views/auth/__tests__/RegisterView.spec.ts", "frontend/src/views/auth/__tests__/TencentCaptchaActionGate.spec.ts", "frontend/passion-preview/check_public.py"]
+      "evidence": ["docs/design/brand-language.md", "docs/design/references/vercel.md", "docs/design/reference-adoptions.json", "frontend/src/utils/__tests__/branding.spec.ts", "backend/internal/web/embed_test.go", "frontend/src/components/layout/__tests__/AuthLayout.spec.ts", "frontend/src/components/auth/__tests__/EmailOAuthButtons.spec.ts", "frontend/src/components/auth/__tests__/LoginAgreementPrompt.spec.ts", "frontend/src/views/auth/__tests__/LoginView.spec.ts", "frontend/src/views/auth/__tests__/RegisterView.spec.ts", "frontend/src/views/auth/__tests__/TencentCaptchaActionGate.spec.ts", "frontend/passion-preview/check_public.py"]
     },
     {
       "id": "admin-shell",

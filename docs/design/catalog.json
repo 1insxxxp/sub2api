@@ -68,5 +68,18 @@
     { "name": "PBatchBar", "layer": "layout", "existing": [], "action": "extract" },
     { "name": "PDetailPanel", "layer": "layout", "existing": [], "action": "extract" },
     { "name": "PSettingsSection", "layer": "layout", "existing": [], "action": "extract" }
+  ],
+  "patterns": [
+    { "name": "PublicHeader", "status": "adopted", "source": "vercel-home-public-structure", "components": ["PublicLogo", "PublicPreferences", "PIconButton"] },
+    { "name": "PublicAnnouncement", "status": "adopted", "source": "vercel-home-public-structure", "components": ["PBadge", "PLink"] },
+    { "name": "PublicHero", "status": "adopted", "source": "vercel-home-public-structure", "components": ["PButton", "PBadge", "PLink"] },
+    { "name": "PublicProofRow", "status": "adopted", "source": ["vercel-home-public-structure", "vercel-signup-entry"], "components": ["PBadge", "PLink"] },
+    { "name": "PublicFeatureSection", "status": "adopted", "source": "vercel-home-public-structure", "components": ["PChartFrame", "PCodeBlock"] },
+    { "name": "AuthEntryShell", "status": "adopted", "source": ["vercel-login-entry", "vercel-signup-entry"], "components": ["PAppShell", "PButton", "PFormField", "PInput", "PInlineAlert"] },
+    { "name": "AuthProviderStack", "status": "adopted", "source": ["vercel-login-entry", "vercel-signup-entry"], "components": ["PButton", "PIconButton", "PMenu"] },
+    { "name": "AuthLegalFooter", "status": "adopted", "source": ["vercel-login-entry", "vercel-signup-entry"], "components": ["PLink"] },
+    { "name": "ControlGroup", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PButton", "PIconButton", "PSegmentedControl"] },
+    { "name": "SurfaceField", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PFormField", "PInput"] },
+    { "name": "OverlaySurface", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PTooltip", "PDialog", "PMenu"] }
   ]
 }

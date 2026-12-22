@@ -74,8 +74,8 @@ footer :deep(a), main :deep(.forgot-link) {
 }
 main :deep(a:hover) { text-decoration: underline; text-underline-offset: 3px; }
 main :deep(.entry-form), main :deep(.entry-providers) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); }
-main :deep(.entry-form .p-input) { min-height: 44px; border-color: color-mix(in srgb, var(--p-color-border-control) 60%, var(--p-color-surface)); }
-main :deep(.entry-form .p-input:has([aria-invalid='true'])) { border-color: var(--p-color-danger); }
+.auth-shell:not(.public-entry) main :deep(.entry-form .p-input) { min-height: 44px; border-color: color-mix(in srgb, var(--p-color-border-control) 60%, var(--p-color-surface)); }
+.auth-shell:not(.public-entry) main :deep(.entry-form .p-input:has([aria-invalid='true'])) { border-color: var(--p-color-danger); }
 main :deep(.p-input:has(.p-icon-button)) { padding-inline-end: 0; }
 main :deep(.p-input .p-icon-button) { margin-block: -1px; color: var(--p-color-text-secondary); }
 main :deep(.entry-submit) { min-height: 44px; font: var(--p-type-body); font-weight: 600; }
@@ -119,9 +119,37 @@ main :deep(.entry-providers button:enabled:hover) { background: var(--p-color-ho
 .public-entry main :deep(.entry-input) { gap: 0; }
 .public-entry main :deep(.entry-input:has(.p-help)) { gap: 6px; }
 .public-entry main :deep(.p-input), .public-entry main :deep(.entry-submit), .public-entry main :deep(.entry-providers button) { min-height: 40px; border-radius: 8px; font-size: 16px; line-height: 24px; font-weight: 500; }
-.public-entry main :deep(.p-input) { background: var(--public-control); border-color: var(--p-color-border-control); }
-.public-entry main :deep(.p-input input) { min-height: 38px; font-size: 16px; font-weight: 400; line-height: 24px; }
-.public-entry main :deep(.p-input .p-icon-button) { min-height: 38px; }
+.public-entry main :deep(.p-input) {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  background: var(--public-input-surface);
+  color: var(--public-input-text);
+  box-shadow: var(--public-input-shadow);
+  transition: box-shadow 150ms cubic-bezier(.4, 0, .2, 1);
+}
+.public-entry main :deep(.p-input input) {
+  box-sizing: border-box;
+  min-height: 40px;
+  color: var(--public-input-text);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+}
+.public-entry main :deep(.p-input input::placeholder) { color: var(--public-input-placeholder); opacity: 1; }
+.public-entry main :deep(.p-input .p-icon-button) { min-height: 40px; }
+.public-entry main :deep(.p-input:hover:not(:focus-within):not(:has(input:disabled)):not(:has([aria-invalid='true']))) { box-shadow: var(--public-input-shadow-hover); }
+.public-entry main :deep(.p-input:focus-within) {
+  outline: none;
+  box-shadow: var(--public-input-shadow-focus);
+}
+.public-entry main :deep(.p-input:has([aria-invalid='true'])) { box-shadow: 0 0 0 1px var(--p-color-danger); }
+.public-entry main :deep(.p-input:has([aria-invalid='true']):focus-within) {
+  box-shadow: 0 0 0 1px var(--p-color-danger), 0 0 0 4px var(--public-input-focus-ring);
+}
 .public-entry main :deep(.entry-providers button) { width: 100%; height: auto; padding-block: 4px; background: var(--public-control); overflow-wrap: anywhere; white-space: normal; }
 .public-entry main :deep(.entry-providers .entry-text-button) { background: transparent; border: 0; font-weight: 400; }
 .public-entry main :deep(.entry-providers button span) { font-weight: 500; }
@@ -153,8 +181,16 @@ main :deep(.entry-providers button:enabled:hover) { background: var(--p-color-ho
   .public-entry header :deep(.entry-switch::after) { content: ''; position: absolute; inset: -7px 0; }
   .entry-bottom :deep(nav a) { display: inline-flex; align-items: center; min-height: 44px; }
   .public-entry main :deep(.p-input), .public-entry main :deep(.entry-submit), .public-entry main :deep(.entry-providers button), .public-entry main :deep(.entry-text-button) { min-height: 44px; }
-  .public-entry main :deep(.p-input input), .public-entry main :deep(.p-input .p-icon-button) { min-height: 42px; }
+  .public-entry main :deep(.p-input input), .public-entry main :deep(.p-input .p-icon-button) { min-height: 44px; }
   .entry-header-actions :deep(.public-preferences .p-button) { min-height: 44px; min-width: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-entry main :deep(.p-input) { transition: none; }
+}
+@media (forced-colors: active) {
+  .public-entry main :deep(.p-input) { border: 1px solid CanvasText; box-shadow: none; }
+  .public-entry main :deep(.p-input:focus-within) { outline: 2px solid Highlight; outline-offset: 2px; }
+  .public-entry main :deep(.p-input:has([aria-invalid='true'])) { border-color: Mark; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .public-entry main { animation: none; }
