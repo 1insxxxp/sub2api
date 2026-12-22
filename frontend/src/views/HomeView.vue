@@ -240,7 +240,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
             :palette="appearance['data-palette']"
             :label="t('home.entry.gatewayMark')"
           />
-          <h1 id="home-title"><bdi>{{ siteName }}</bdi><span v-if="!compact">{{ t('home.entry.gateway') }}</span></h1>
+          <h1 id="home-title"><bdi>{{ siteName }}</bdi></h1>
           <p v-if="compact" class="subtitle">{{ siteSubtitle }}</p>
           <ul v-else class="capabilities" :class="{ exploring: activeCapability }">
             <li v-for="(item, index) in capabilities" :key="item.id" :class="{ current: caption === index }">
@@ -460,7 +460,6 @@ main { scroll-margin-top: var(--p-space-64); }
   padding-block: 80px;
 }
 h1 { grid-area: title; max-width: 444px; font-size: 4rem; line-height: 1; font-weight: 400; overflow-wrap: anywhere; }
-h1 span { display: block; }
 .hero-mark { grid-area: mark; width: 192px; z-index: -1; transform: translateY(-8px); }
 .capabilities {
   grid-area: list;
@@ -577,7 +576,6 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
   }
   .hero-mark { width: 274px; margin-bottom: 108px; transform: none; }
   h1 { max-width: 100%; font-size: 3rem; line-height: 1.166667; }
-  h1 span { display: inline; margin-inline-start: .25em; }
   .capabilities {
     display: grid;
     width: 100%;
@@ -617,7 +615,6 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
 @media (max-width: 759px) {
   .hero-content { padding-bottom: 65px; }
   .hero-mark { width: 168px; margin-bottom: 50px; }
-  h1 span { display: block; margin-inline-start: 0; }
   .showcase, #examples { gap: var(--p-space-24); margin-block: 96px; }
   .showcase :deep(h2:first-child) { font-size: 2rem; }
   .directory { gap: var(--p-space-24); padding-block: var(--p-space-32); }

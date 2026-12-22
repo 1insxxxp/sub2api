@@ -33,19 +33,18 @@ onMounted(() => {
   let visible = false
 
   function tick(time: number) {
-    const proximity = enabled ? Math.max(0, 1 - Math.hypot(target.x, target.y) / 80) : 0
     const elapsed = previous ? time - previous : 16
-    if (proximity && previous && elapsed < 32 && progress === 1 && spectrum.value) {
-      frame = requestAnimationFrame(tick)
-      return
-    }
     // A reversible timeline keeps color independent of pointer smoothing and frame rate.
     progress = spectrum.value ? Math.min(1, progress + elapsed / 760) : Math.max(0, progress - elapsed / 560)
-    const drift = proximity * progress
+    // Vercel keeps a very subtle glow shimmer at rest. Keep it small and slow so the
+    // light still feels alive without appearing to move independently of the pointer.
+    const idleX = enabled && spectrum.value ? Math.sin(time / 4200) * 5 * progress : 0
+    const idleY = enabled && spectrum.value ? Math.cos(time / 5100) * 4 * progress : 0
     const blend = 1 - Math.exp(-elapsed / 88)
-    const dx = target.x + drift * 90 * Math.cos(time / 1450) - light.x
-    const dy = target.y + drift * 80 * Math.sin(time / 1450) - light.y
-    const settled = !drift && Math.abs(dx) + Math.abs(dy) < .25 && progress === Number(spectrum.value)
+    const dx = target.x + idleX - light.x
+    const dy = target.y + idleY - light.y
+    const idle = enabled && spectrum.value
+    const settled = !idle && Math.abs(dx) + Math.abs(dy) < .25 && progress === Number(spectrum.value)
     light = settled ? target : { x: light.x + dx * blend, y: light.y + dy * blend }
     draw!(props.dark, light.x, light.y, progress, props.palette)
     previous = settled ? 0 : time
