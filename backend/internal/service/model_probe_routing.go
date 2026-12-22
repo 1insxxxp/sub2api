@@ -45,5 +45,14 @@ func (s *GatewayService) ResolveModelProbeRoute(ctx context.Context, g *Group, m
 	if chosen.Endpoint == CompositeRouteEndpointEmbeddings || chosen.Endpoint == CompositeRouteEndpointCountTokens {
 		return ctx, "", "", "", ErrModelProbeUnsupported
 	}
-	return WithCompositeRouteDecision(ctx, *chosen), chosen.TargetPlatform, chosen.UpstreamModel, chosen.Endpoint, nil
+	// Account-pool decisions intentionally leave UpstreamModel empty because the
+	// selected account owns the public model and the request body must remain
+	// unchanged. The probe still needs the public model for account capability
+	// filtering. Returning an empty model here makes the scheduler treat every
+	// account as compatible and can select an account that does not own it.
+	probeModel := chosen.UpstreamModel
+	if probeModel == "" {
+		probeModel = routeModel
+	}
+	return WithCompositeRouteDecision(ctx, *chosen), chosen.TargetPlatform, probeModel, chosen.Endpoint, nil
 }
