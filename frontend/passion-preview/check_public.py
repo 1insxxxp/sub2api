@@ -1,4 +1,4 @@
-"""Exercise the anonymous entry points using local-only fixtures and no auth submissions."""
+"""Exercise public entry points using local-only fixtures and no auth submissions."""
 
 import argparse
 import json
@@ -6,6 +6,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
+
+from check_keys import USER, mock_api
 
 
 def intercept(route, port, settings):
@@ -28,6 +30,26 @@ def intercept(route, port, settings):
 def check_lighting(page, args, width, mode):
     button = page.locator('.hero-mark')
     expect(button).to_have_attribute('aria-pressed', 'false')
+    if width in (390, 1440):
+        # Capture the actual red, blue and green contributions through the transition.
+        button.evaluate("""button => button.addEventListener('click', () => {
+          const canvas = button.querySelector('canvas'), ctx = canvas.getContext('2d')
+          const scale = canvas.width / 768
+          const start = performance.now()
+          window.colorFrames = new Promise(resolve => {
+            const frames = []
+            function sample(t) {
+              const pixel = (x, y, channel) => {
+                const c = ctx.getImageData((384+x)*scale, (384+y)*scale, 1, 1).data
+                return (c[channel] - Math.min(...c.slice(0, 3))) * c[3] / 255
+              }
+              frames.push([pixel(-95, -22, 0), pixel(104, -24, 2), pixel(-4, 90, 1)])
+              if (t - start < 850) requestAnimationFrame(sample)
+              else resolve(frames)
+            }
+            requestAnimationFrame(sample)
+          })
+        }, {once:true})""")
     if width < 1024:
         button.tap()
     else:
@@ -46,7 +68,10 @@ def check_lighting(page, args, width, mode):
     page.wait_for_function(probe, arg=True)
     # Check persistence beyond the previous one-shot pulse and capture the settled glow.
     if width in (390, 1440):
-        page.wait_for_timeout(850)
+        frames = page.evaluate('window.colorFrames')
+        for samples in zip(*frames):
+            assert samples[-1] > 5, (mode, width, samples)
+            assert sum(.1 < value / samples[-1] < .9 for value in samples) >= 2, (mode, width, samples)
         expect(button).to_have_attribute('aria-pressed', 'true')
         assert page.evaluate(probe, True)
     if args.screenshots:
@@ -71,7 +96,8 @@ def check(browser, args, width, mode):
                     registration_qq_numeric_only=True, registration_email_suffix_whitelist=['@qq.com'],
                     login_agreement_enabled=True, login_agreement_mode='modal',
                     login_agreement_documents=[{'id': 'terms', 'title': '用户协议'}, {'id': 'privacy', 'title': '隐私政策'}])
-    context = browser.new_context(viewport={'width': width, 'height': 850 if width < 760 else 960},
+    height = {320: 568, 390: 844, 440: 956}.get(width, 960)
+    context = browser.new_context(viewport={'width': width, 'height': height},
                                   has_touch=width < 1024, locale='zh-CN', color_scheme=mode,
                                   reduced_motion='no-preference', service_workers='block')
     context.route('**/*', lambda route: intercept(route, args.port, settings))
@@ -84,6 +110,7 @@ def check(browser, args, width, mode):
         root = page.locator('.public-home' if path == 'home' else '.auth-shell')
         expect(root).to_have_attribute('data-theme', mode, timeout=15000)
         expect(page.locator('h1')).to_contain_text('Passion API')
+        expect(page.locator('.floating-support, .trial-welcome')).to_have_count(0)
         if path == 'home':
             expect(page.locator('.brand .gateway-mark')).to_be_visible()
             expect(page.locator('#preview')).to_be_visible()
@@ -109,12 +136,17 @@ def check(browser, args, width, mode):
             assert abs(mark['x'] + mark['width'] / 2 - width / 2) < 48
             if width < 760:
                 assert mark['y'] + mark['height'] <= title['y']
-                assert buttons[0].bounding_box()['y'] < buttons[1].bounding_box()['y']
+                first, second = [button.bounding_box() for button in buttons]
+                assert first['y'] == second['y'] and first['x'] + first['width'] < second['x']
+                assert abs(first['x'] + second['x'] + second['width'] - width) < 2
+                assert first['height'] >= 44 and second['height'] >= 44
+                if width == 440:
+                    assert abs(mark['y'] - 275) < 8 and abs(first['y'] - 652) < 8
             else:
                 assert title['x'] + title['width'] <= mark['x'] + 16
                 assert mark['x'] + mark['width'] <= page.locator('.capabilities').bounding_box()['x'] + 16
             family_row = page.locator('.families:not(.families-clone)').bounding_box()
-            assert family_row['y'] < page.viewport_size['height']
+            assert family_row['y'] + family_row['height'] <= height + 1
             check_lighting(page, args, width, mode)
             if width == 1440:
                 expect(page.locator('.brand .pixel-yolk, .signature .pixel-yolk')).to_have_count(0)
@@ -204,6 +236,34 @@ def check(browser, args, width, mode):
     print(f'home login register {width} {mode} passed', flush=True)
 
 
+def check_signed_in(browser, args):
+    context = browser.new_context(viewport=dict(width=440, height=956), has_touch=True, service_workers='block')
+    context.add_init_script(f"""
+      localStorage.setItem('auth_token', 'fixture-only');
+      localStorage.setItem('auth_user', JSON.stringify({json.dumps(USER)}));
+      localStorage.setItem('user_guide_19_user_v4_interactive', 'true');
+    """)
+
+    def respond(route):
+        if route.request.resource_type == 'document':
+            return intercept(route, args.port, dict(site_name='Passion API', registration_enabled=True))
+        return mock_api(route, args.port)
+
+    context.route('**/*', respond)
+    page = context.new_page()
+    page.goto(f'http://127.0.0.1:{args.port}/home')
+    expect(page.locator('.cta .primary')).to_have_attribute('href', '/dashboard')
+    assistant = page.locator('[data-test="support-launcher"]')
+    expect(assistant).to_have_count(0)
+    page.locator('.cta .primary').tap()
+    expect(assistant).to_have_count(1)
+    page.go_back()
+    expect(page.locator('.hero-mark')).to_be_visible()
+    expect(assistant).to_have_count(0)
+    context.close()
+    print('signed-in home and workspace support passed', flush=True)
+
+
 def check_options(browser, args, palette, mode):
     settings = dict(site_name='PassionAPI' * 7, api_base_url='https://api.example.invalid',
                     registration_enabled=True, invitation_code_enabled=True, promo_code_enabled=True,
@@ -254,7 +314,8 @@ def main():
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=args.chrome)
-        for width in (1440, 390, 320, 768, 1024, 1280):
+        check_signed_in(browser, args)
+        for width in (1440, 390, 440, 320, 768, 1024, 1280):
             for mode in ('light', 'dark'):
                 check(browser, args, width, mode)
         for palette in ('blue', 'teal', 'coral', 'graphite'):

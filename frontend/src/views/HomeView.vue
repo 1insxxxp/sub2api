@@ -524,33 +524,22 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
 }
 @media (max-width: 759px) {
   .public-home { --rail: 104px; }
+  .nav-trigger { margin-inline-end: -10px; }
+  .nav-trigger :deep(.p-icon) { --p-icon: var(--p-space-24); }
   .announcement { margin-top: 0; flex-direction: column; }
+  .announcement .read { min-height: 34px; padding-inline: var(--p-space-16); }
   .hero-content { display: flex; flex-direction: column; justify-content: center; text-align: center; padding-block: var(--p-space-32) var(--p-space-48); }
-  .hero-mark { width: 168px; margin-bottom: var(--p-space-48); }
-  h1 { font-size: 2.875rem; line-height: 1.18; }
-  .capabilities { width: 100%; color: var(--p-color-text-secondary); font-size: 1rem; margin-top: var(--p-space-16); line-height: 1.5; }
+  .hero-mark { width: 168px; margin-bottom: var(--p-space-48); transform: none; }
+  h1 { font-size: 3rem; line-height: 1.16; font-weight: 400; }
+  .capabilities { width: 100%; color: var(--p-color-text-secondary); font-size: 1rem; margin-top: var(--p-space-8); line-height: 1.5; }
   .capabilities li:not(:first-child) { display: none; }
-  .capabilities button { text-align: center; color: var(--ink); }
+  .capabilities button { min-height: var(--p-size-touch-target); align-content: center; text-align: center; }
+  .subtitle { font-family: var(--p-font-mono); }
   .capabilities button > span { grid-area: auto; }
   .capability-reveal > span::before { content: none; }
-  .cta { width: min(420px, 100%); flex-direction: column; gap: var(--p-space-12); margin-top: var(--p-space-24); }
-  .cta a { width: 100%; font-size: 1rem; }
-  .families-viewport {
-    margin-inline: calc(-1 * var(--gutter));
-    padding-inline: var(--gutter);
-  }
-  .families-viewport::before, .families-viewport::after {
-    position: absolute;
-    z-index: 2;
-    top: 0;
-    bottom: 0;
-    width: var(--gutter);
-    content: '';
-    background: var(--paper);
-    pointer-events: none;
-  }
-  .families-viewport::before { left: 0; }
-  .families-viewport::after { right: 0; }
+  .cta { justify-content: center; gap: var(--p-space-12); margin-top: var(--p-space-16); }
+  .cta a { min-width: 124px; max-width: 100%; font-size: 1rem; overflow-wrap: anywhere; }
+  .families-viewport { margin-inline: calc(-1 * var(--gutter)); }
   .families-track {
     display: flex;
     width: max-content;
@@ -573,7 +562,8 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
   .hero-mark { width: 108px; margin-bottom: var(--p-space-16); }
   h1 { font-size: 2.25rem; }
   .capabilities { margin-top: var(--p-space-8); font-size: 0.875rem; }
-  .cta { margin-top: var(--p-space-16); gap: var(--p-space-8); }
+  .cta { gap: var(--p-space-8); }
+  .cta a { min-width: 0; font-size: .875rem; }
   .showcase :deep(h2:first-child) { font-size: 1.75rem; }
 }
 @media (prefers-reduced-motion: no-preference) {

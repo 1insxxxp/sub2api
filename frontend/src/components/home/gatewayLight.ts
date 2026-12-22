@@ -92,7 +92,10 @@ export function createGatewayLight(canvas: HTMLCanvasElement) {
 
   let spectrum: HTMLCanvasElement | undefined
   let spectrumKey = ''
-  return (dark: boolean, x: number, y: number, color: number, palette: ThemePalette) => {
+  return (dark: boolean, x: number, y: number, progress: number, palette: ThemePalette) => {
+    // On paper the shadow lifts first. On black the lit rim picks up color immediately.
+    const color = dark ? progress * (2 - progress) : progress * progress * (3 - 2 * progress)
+    const shade = Math.max(0, 1 - progress * 3) ** 2
     ctx.clearRect(0, 0, size, size)
     ctx.save()
     if (color < 1) {
@@ -105,11 +108,13 @@ export function createGatewayLight(canvas: HTMLCanvasElement) {
         spectrum = buildSpectrum(mark, rim, dark, palette)
         spectrumKey = key
       }
+      // Blend premultiplied light maps without dimming the rim midway through the transition.
+      ctx.globalCompositeOperation = 'lighter'
       ctx.globalAlpha = color
       ctx.drawImage(spectrum ?? rim, 0, 0)
     }
     ctx.globalAlpha = 1
-    const light = ctx.createRadialGradient(center + x, center + y, 0, center + x, center + y, 250 + color * 70)
+    const light = ctx.createRadialGradient(center + x, center + y, 0, center + x, center + y, 250 + progress * 70)
     light.addColorStop(0, 'white')
     light.addColorStop(.32, dark ? `rgba(255,255,255,${.86 + .1 * color})` : 'white')
     light.addColorStop(.72, `rgba(255,255,255,${dark ? .28 + .26 * color : .12 + .54 * color})`)
@@ -117,10 +122,10 @@ export function createGatewayLight(canvas: HTMLCanvasElement) {
     ctx.globalCompositeOperation = 'destination-in'
     ctx.fillStyle = light
     ctx.fillRect(0, 0, size, size)
-    if (!dark && color < 1) {
+    if (!dark && shade > 0) {
       // The white rim erases the cast shadow on the side facing the pointer.
       ctx.globalCompositeOperation = 'destination-over'
-      ctx.globalAlpha = 1 - color
+      ctx.globalAlpha = shade
       ctx.drawImage(shadow, -x * .10, -y * .12)
     }
     ctx.restore()

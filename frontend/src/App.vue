@@ -181,6 +181,6 @@ onMounted(async () => {
   <NavigationProgress />
   <RouterView />
   <SessionOverlays :standalone="standaloneStatusHost"
-    :hide-support="route.path.startsWith('/auth/') || route.name === 'MCPOAuthAuthorize'" />
+    :hide-support="route.meta.hideSupport || route.path.startsWith('/auth/') || route.name === 'MCPOAuthAuthorize'" />
   <Toast />
 </template>

@@ -48,6 +48,7 @@ const routes: RouteRecordRaw[] = [
     name: 'Home',
     component: () => import('@/views/HomeView.vue'),
     meta: {
+      hideSupport: true,
       requiresAuth: false,
       title: 'Home'
     }
@@ -57,6 +58,7 @@ const routes: RouteRecordRaw[] = [
     name: 'Login',
     component: () => import('@/views/auth/LoginView.vue'),
     meta: {
+      hideSupport: true,
       requiresAuth: false,
       title: 'Login',
       titleKey: 'home.login'
@@ -67,6 +69,7 @@ const routes: RouteRecordRaw[] = [
     name: 'Register',
     component: () => import('@/views/auth/RegisterView.vue'),
     meta: {
+      hideSupport: true,
       requiresAuth: false,
       title: 'Register',
       titleKey: 'auth.createAccount'

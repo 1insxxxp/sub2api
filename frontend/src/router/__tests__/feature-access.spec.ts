@@ -145,6 +145,12 @@ describe('feature route guard', () => {
     adminComplianceStore.requireAcknowledgement.mockReset()
   })
 
+  it.each(['/home', '/login', '/register'])('keeps the floating assistant off %s even with a session', path => {
+    const record = routerHarness.routes.find(route => route.path === path)
+    expect(record?.meta.hideSupport).toBe(true)
+    expect(routerHarness.routes.find(route => route.path === '/dashboard')?.meta.hideSupport).toBeFalsy()
+  })
+
   it('marks the image studio route as feature protected', () => {
     expect(routerSource).toMatch(
       /path: '\/images',[\s\S]*?requiresImageStudio: true[\s\S]*?titleKey: 'imageStudio\.title'/,

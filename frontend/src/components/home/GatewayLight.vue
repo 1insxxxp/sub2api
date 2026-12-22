@@ -26,27 +26,28 @@ onMounted(() => {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   let light = resting()
   let target = light
-  let color = 0
+  let progress = 0
   let frame = 0
   let previous = 0
   let enabled = false
   let visible = false
 
   function tick(time: number) {
-    // Let the highlight travel around the edges while the pointer rests over the mark.
-    const drift = enabled && spectrum.value ? Math.max(0, 1 - Math.hypot(target.x, target.y) / 80) : 0
-    if (drift && previous && time - previous < 32 && color === 1) {
+    const proximity = enabled ? Math.max(0, 1 - Math.hypot(target.x, target.y) / 80) : 0
+    const elapsed = previous ? time - previous : 16
+    if (proximity && previous && elapsed < 32 && progress === 1 && spectrum.value) {
       frame = requestAnimationFrame(tick)
       return
     }
-    const blend = 1 - Math.exp(-(previous ? time - previous : 16) / 88)
+    // A reversible timeline keeps color independent of pointer smoothing and frame rate.
+    progress = spectrum.value ? Math.min(1, progress + elapsed / 760) : Math.max(0, progress - elapsed / 560)
+    const drift = proximity * progress
+    const blend = 1 - Math.exp(-elapsed / 88)
     const dx = target.x + drift * 90 * Math.cos(time / 1450) - light.x
     const dy = target.y + drift * 80 * Math.sin(time / 1450) - light.y
-    const dc = Number(spectrum.value) - color
-    color = Math.abs(dc) < .005 ? Number(spectrum.value) : color + dc * blend
-    const settled = !drift && Math.abs(dx) + Math.abs(dy) < .25 && color === Number(spectrum.value)
+    const settled = !drift && Math.abs(dx) + Math.abs(dy) < .25 && progress === Number(spectrum.value)
     light = settled ? target : { x: light.x + dx * blend, y: light.y + dy * blend }
-    draw!(props.dark, light.x, light.y, color, props.palette)
+    draw!(props.dark, light.x, light.y, progress, props.palette)
     previous = settled ? 0 : time
     frame = settled ? 0 : requestAnimationFrame(tick)
   }
@@ -69,8 +70,8 @@ onMounted(() => {
     frame = previous = 0
     if (!enabled) target = resting()
     light = target
-    color = Number(spectrum.value)
-    draw!(props.dark, light.x, light.y, color, props.palette)
+    progress = Number(spectrum.value)
+    draw!(props.dark, light.x, light.y, progress, props.palette)
     if (enabled && spectrum.value) moveTo(target)
   }
   watch([() => props.dark, () => props.palette], reset, { immediate: true })

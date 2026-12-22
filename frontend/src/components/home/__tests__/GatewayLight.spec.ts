@@ -101,12 +101,38 @@ describe('GatewayLight', () => {
     expect(remove.mock.calls.some(([name]) => name === 'pointermove')).toBe(true)
   })
 
-  it('keeps touch-only devices on the static light field', () => {
-    setupCanvas.mockReturnValue(vi.fn())
+  it.each([false, true])('animates both toggle directions without tracking touch, dark=%s', async dark => {
+    const draw = vi.fn()
+    setupCanvas.mockReturnValue(draw)
     mockMedia(false, false)
+    vi.stubGlobal('IntersectionObserver', undefined)
+    const frames = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7)
     const add = vi.spyOn(window, 'addEventListener')
-    const page = mount(GatewayLight, { props: { dark: true } })
+    const page = mount(GatewayLight, { props: { dark } })
+    await nextTick()
     expect(add.mock.calls.some(([name]) => name === 'pointermove')).toBe(false)
+    const sample = (time: number) => {
+      frames.mock.lastCall![0](time)
+      return draw.mock.lastCall![3] as number
+    }
+    await page.get('button').trigger('click')
+    sample(16)
+    const early = sample(136)
+    const halfway = sample(356)
+    expect(early).toBeGreaterThan(0)
+    expect(early).toBeLessThan(.4)
+    expect(halfway).toBeGreaterThan(early)
+    expect(halfway).toBeLessThan(.85)
+    expect(sample(916)).toBe(1)
+    expect(frames).toHaveBeenCalledTimes(4)
+
+    await page.get('button').trigger('click')
+    sample(1000)
+    const fading = sample(1200)
+    expect(fading).toBeGreaterThan(.2)
+    expect(fading).toBeLessThan(.9)
+    expect(sample(1900)).toBe(0)
+    expect(frames).toHaveBeenCalledTimes(7)
     page.unmount()
   })
 })

@@ -52,6 +52,9 @@ declare module 'vue-router' {
      */
     hideInMenu?: boolean
 
+    /** Hide the floating assistant without dismissing it for the session. */
+    hideSupport?: boolean
+
     /**
      * Whether this route requires internal payment system to be enabled
      * @default false
