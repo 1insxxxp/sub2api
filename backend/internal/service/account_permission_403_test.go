@@ -72,6 +72,18 @@ func TestAPIKeyExplicitInvalidCredential403StillDisablesAccount(t *testing.T) {
 	require.Empty(t, repo.modelCalls)
 }
 
+func TestAPIKeyInsufficientUserQuota403DisablesAccount(t *testing.T) {
+	repo := &permission403Repo{}
+	svc := NewRateLimitService(repo, nil, &config.Config{}, nil, nil)
+	account := &Account{ID: 551, Platform: PlatformGemini, Type: AccountTypeAPIKey}
+	body := []byte(`{"error":{"message":"Insufficient user quota, remaining quota: ¥-0.298018","type":"new_api_error","code":"insufficient_user_quota"}}`)
+
+	svc.HandleUpstreamError(context.Background(), account, http.StatusForbidden, http.Header{}, body, "gemini-3.1-pro-preview")
+
+	require.Equal(t, 1, repo.setErrorCalls)
+	require.Empty(t, repo.modelCalls)
+}
+
 func TestAPIKey403EvidenceIgnoresEchoedRequest(t *testing.T) {
 	body := []byte(`{"error":{"code":"forbidden"},"request":{"message":"account is suspended, model permission denied"}}`)
 	require.False(t, accountForbiddenEvidence(body))
