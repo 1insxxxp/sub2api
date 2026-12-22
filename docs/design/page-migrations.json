@@ -1222,7 +1222,7 @@
         { "path": "frontend/src/components/home/IntegrationExample.vue", "styleGuard": true, "publicComponents": ["PIconButton", "PSegmentedControl"] }
       ],
       "regions": ["响应式导航、公告、左标题/中间自有品牌视觉/右能力清单及双操作", "可滚动模型家族带、交替用量图与代码接入展示、多列页尾", "本地合成数据、真实配置的API地址/文档/客服及权限入口"],
-      "compatibility": ["保留管理员自定义首页优先于默认首页、紧凑模式、模型广场授权、模型状态、文档、访客微信客服、品牌和登录身份分流。首页不挂载蛋黄浮层", "默认营销首页不加载旧白天和夜间场景。原创网关 P 标识替代内置旧 Logo，管理员上传的新 Logo 仍优先显示。桌面光照跟随指针，点击或点按时三色光平滑切换，减少动态时直接切换", "移动端双操作并排居中，导航支持点击外部、Escape 回焦和触控。产品区仍只显示合成示例，复制当前规范化 API 地址与代码不发出生成请求"],
+      "compatibility": ["保留管理员自定义首页优先于默认首页、紧凑模式、模型广场授权、模型状态、文档、访客微信客服、品牌和登录身份分流。首页不挂载蛋黄浮层", "默认营销首页不加载旧白天和夜间场景。原创网关 P 标识替代内置旧 Logo，管理员上传的新 Logo 仍优先显示。桌面光照跟随指针，点击或点按时三色光平滑切换，减少动态时直接切换", "手机宽度不超过 400px 时双操作纵向满宽，较宽时并排居中，导航支持点击外部、Escape 回焦和触控。产品区仍只显示合成示例，复制当前规范化 API 地址与代码不发出生成请求"],
       "remaining": ["真机与辅助技术验收、站点定制内容复核"],
       "evidence": ["docs/design/marketing-home.md", "frontend/src/views/__tests__/HomeView.spec.ts", "frontend/src/views/__tests__/HomeView.compact.spec.ts", "frontend/src/components/layout/__tests__/PublicLogo.spec.ts", "frontend/src/components/home/__tests__/GatewayLight.spec.ts", "frontend/src/i18n/__tests__/homeLocales.spec.ts", "frontend/passion-preview/check_public.py"]
     },
