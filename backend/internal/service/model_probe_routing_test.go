@@ -28,3 +28,27 @@ func TestModelProbeConflictingEndpointRoutesAreUnsupported(t *testing.T) {
 	_, _, _, _, err := svc.ResolveModelProbeRoute(context.Background(), &Group{ID: 7, Platform: PlatformComposite}, "public-model")
 	require.ErrorIs(t, err, ErrModelProbeUnsupported)
 }
+
+func TestModelProbeCompositeAccountPoolKeepsPublicModelForSelection(t *testing.T) {
+	resolver := NewCompositeRouteResolver(nil)
+	resolver.SetModelOwnershipResolver(func(context.Context, int64, string) (CompositeModelOwnership, error) {
+		return CompositeModelOwnership{
+			CandidatePlatforms: []string{PlatformGemini, PlatformOpenAI},
+		}, nil
+	})
+	svc := &GatewayService{compositeResolver: resolver}
+
+	ctx, platform, model, endpoint, err := svc.ResolveModelProbeRoute(
+		context.Background(),
+		&Group{ID: 7, Platform: PlatformComposite},
+		"public-model",
+	)
+	require.NoError(t, err)
+	require.Empty(t, platform, "account-pool routing must remain platform-neutral")
+	require.Equal(t, "public-model", model, "probe selection must filter accounts by the public model")
+	require.Equal(t, CompositeRouteEndpointAny, endpoint)
+	require.True(t, GenericCompositePoolActive(ctx))
+	require.Equal(t, []string{PlatformGemini, PlatformOpenAI}, CompositeCandidatePlatformsFromContext(ctx))
+	_, ok := ResolvedUpstreamModelFromContext(ctx)
+	require.False(t, ok, "account-pool routing must not rewrite the request model")
+}
