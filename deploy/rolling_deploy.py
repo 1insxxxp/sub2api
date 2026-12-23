@@ -76,8 +76,9 @@ class GatewayRoute:
                       'existing asset fallback location')[0]
         return cls(config, port, body, fallback, marker, rule['codes'])
 
-    def switch(self, new_port, old_rev):
-        fallback = f'@sub2api_previous_{old_rev}_assets'
+    def switch(self, new_port, old_rev, release_key=None):
+        suffix = f'_{release_key}' if release_key else ''
+        fallback = f'@sub2api_previous_{old_rev}{suffix}_assets'
         require(fallback not in self.config, f'asset fallback already exists: {fallback}')
         asset = re.sub(FALLBACK, lambda match: match[0].replace(match['target'], fallback), self.asset_body)
         config = self.config.replace(self.asset_body, replace_port(asset, self.port, new_port), 1)
@@ -392,7 +393,7 @@ def preflight(args, attempt):
                                 asset_digest(local, old_asset), candidate + '-' + attempt))
         clone_config(old, args.image, args.commit,
                      allow_dynamic_network_addresses=getattr(args, 'allow_dynamic_network_addresses', False))
-        route.switch(1, args.old_rev)
+        route.switch(1, args.old_rev, attempt)
     status_path = SITES / f'{STATUS_HOST}.conf'
     status_before = status_path.read_text()
     api_port = gateways[-1].route.port
@@ -440,7 +441,7 @@ def release(args):
         start_candidates(gateways, image_id, args, created)
         switch_start = time.monotonic()
         api = gateways[-1]
-        routes = [(g.path, g.route.config, g.route.switch(g.port, args.old_rev)) for g in gateways]
+        routes = [(g.path, g.route.config, g.route.switch(g.port, args.old_rev, attempt)) for g in gateways]
         routes.append((status_path, status_before, replace_port(status_before, api.route.port, api.port)))
         journal = {'release': root.name, 'attempt': attempt,
                    'routes': [(path.name, before, after) for path, before, after in routes]}

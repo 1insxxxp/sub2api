@@ -117,6 +117,15 @@ class RollingDeployTest(unittest.TestCase):
         self.assertEqual(second_config.count('proxy_pass http://127.0.0.1:18482;'), 1)
         self.assertIn('proxy_read_timeout 1800s;', second_config)
 
+    def test_repeated_release_from_same_revision_uses_unique_asset_fallback(self):
+        first = deploy.GatewayRoute.parse(GATEWAY)
+        first_config = first.switch(32772, 'f77a13cd3', 'a1b2c3')
+        second = deploy.GatewayRoute.parse(first_config)
+        second_config = second.switch(32942, 'f77a13cd3', 'd4e5f6')
+        self.assertIn('error_page 404 = @sub2api_previous_f77a13cd3_d4e5f6_assets;', second_config)
+        self.assertIn('location @sub2api_previous_f77a13cd3_a1b2c3_assets {', second_config)
+        self.assertIn('location @sub2api_previous_f77a13cd3_d4e5f6_assets {', second_config)
+
     def test_keeps_shared_port_static_fallback_on_previous_gateway(self):
         config = GATEWAY.replace(':18482', ':18484')
         route = deploy.GatewayRoute.parse(config)
