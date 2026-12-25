@@ -45,7 +45,10 @@ function selectAll() {
   selection?.removeAllRanges()
   selection?.addRange(range)
 }
-defineExpose({ selectAll })
+function scrollToEnd() {
+  if (region.value) region.value.scrollTop = region.value.scrollHeight
+}
+defineExpose({ selectAll, scrollToEnd })
 onBeforeUnmount(() => { mounted = false })
 </script>
 

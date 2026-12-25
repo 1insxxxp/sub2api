@@ -92,6 +92,7 @@
     { "name": "AccessPolicyEditor", "status": "adopted", "source": "vercel-access-policy", "components": ["PSettingsSection", "PFormField", "PCheckbox", "PSearchInput", "PStatusBadge", "PIconButton", "PButton", "PInlineAlert"] },
     { "name": "MemberActionForm", "status": "adopted", "source": "vercel-member-actions", "components": ["PFormField", "PInput", "PTextarea", "PSelect", "PCheckbox", "PIconButton", "PButton", "PInlineAlert"] },
     { "name": "ResponsiveFormDialog", "status": "adopted", "source": "vercel-form-dialog", "components": ["PDialog", "PIconButton", "PButton", "PFormField", "PInput", "PSelect", "PNumberInput", "PSwitch", "PInlineAlert"] },
+    { "name": "AccountConnectionTest", "status": "adopted", "source": "vercel-form-dialog", "components": ["PFormField", "PSelect", "PTextarea", "PCodeBlock", "PProgress", "PInlineAlert", "PDialog", "PButton"] },
     { "name": "ActionConfirmation", "status": "adopted", "source": "vercel-destructive-confirmation", "components": ["PConfirmDialog", "PDialog", "PButton"] },
     { "name": "WorkspaceDateRange", "status": "adopted", "source": "vercel-workspace-date-range", "components": ["PDateRangePicker", "PInput", "PIconButton", "PButton"] },
     { "name": "PublicHeader", "status": "adopted", "source": "vercel-home-public-structure", "components": ["PublicLogo", "PublicPreferences", "PIconButton"] },

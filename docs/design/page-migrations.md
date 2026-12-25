@@ -1,5 +1,9 @@
 # 页面迁移台账
 
+## 账号连接探测
+
+`account-connection-test` 将账号探测参数、输出、批量结果与媒体预览接入公共组件。保留全部同时探测、停止和不同平台的请求行为。该单元只覆盖探测弹窗，账号编辑、调度与其他复杂子流程仍需逐项验收。见[复用规范](account-connection-test.md)。
+
 ## 用户记录与分组
 
 `member-record-list` 已接入用户管理更多菜单、余额记录、密钥分组、分组权限和专属分组替换。复用 `UserDialogIdentity` 和 `UserKeyGroupOption`，保留只读入口、倍率清空、无分组和操作权限。见[验证记录](verification.md#用户记录与分组)。

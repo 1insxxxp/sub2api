@@ -70,7 +70,7 @@ type Methods = Record<string, never>
 type Props = { code: string; language?: string; wrap?: boolean; copyable?: boolean; label: string; copyLabel?: string; lineNumbers?: boolean; maxHeight?: number } // text,false,true,false
 type Events = { copied: []; error: [error: Error] }
 type Slots = Record<string, never>
-type Methods = { selectAll: () => void }
+type Methods = { selectAll: () => void; scrollToEnd: () => void }
 ```
 
 copyable=true时必传copyLabel。语言名仅用于已登记高亮，不动态从未知地址加载脚本。maxHeight为正数时设置代码滚动区的像素上限，不限制内容量。
@@ -94,6 +94,8 @@ copyable=true时必传copyLabel。语言名仅用于已登记高亮，不动态�
 ### 交互与可访问性
 
 label说明代码用途，行号aria-hidden且不进入复制结果。复制原code不含语言标题/行号。已脱敏数据才传入，禁止复制原始错误绕过清洗。
+
+增量纯文本可由调用方在内容更新并完成渲染后显式调用 `scrollToEnd()`。此方法只滚动代码区，不移动键盘焦点。组件不自动订阅请求或持续抢占用户滚动，长期日志继续使用 PLogViewer。
 
 ### 响应式与组合
 

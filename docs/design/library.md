@@ -72,7 +72,7 @@ const name = ref('')
 | `PStat`、`PChartFrame` | 数值由页面格式化。0 与未知分开，传入 loading 表示忙碌。按位滚动传数值、`formatValue` 与 `animated`，只在更新时滚动用 `animated="updates"`。图表框只提供标题、单位、时间范围、错误状态和插槽。图表实例与替代读数表由调用方提供。 |
 | `PPagination` | 一基受控分页。传入 page、pageSize、total、label、previousLabel、nextLabel。总数未知时传 null 和 hasNext。提供 pageSizeOptions 时显示容量，sizeLabel 和 pageLabel 可提供本地化名称。只响应 update:page 或 update:pageSize，容量变化由调用方重设到第一页。 |
 | `PTable`、`PRecordCard`、`PDataTable` | 静态表必传 caption，内容使用原生表格语义。记录按 selection、identity、status、summary、details、actions 组织。数据表使用稳定 rowKey、受控三态排序、可选选择与 records/scroll 两种移动布局；records 可通过 mobileLeading、mobileSubtitle、mobileSelection 复用业务头部字段，并用 mobileDetailsOpen 控制详情初始状态。选择只作用于传入 rows。旧表格通过适配保留虚拟化。`emptyLabel` 在两端显示公共空状态，自定义 empty 插槽优先；未提供 mobile-row 时保留默认记录布局。 |
-| `PCodeBlock` | 必传 code 与 label，默认文本语言、不换行和允许复制。显示复制入口时须传 copyLabel；可用 wrap、lineNumbers、maxHeight 控制布局。原文复制成功发 copied，失败发 error，由调用方显示反馈。无语法高亮或远端加载，所有内容按文本转义。selectAll 只选择代码原文。 |
+| `PCodeBlock` | 必传 code 与 label，默认文本语言、不换行和允许复制。显示复制入口时须传 copyLabel；可用 wrap、lineNumbers、maxHeight 控制布局。原文复制成功发 copied，失败发 error，由调用方显示反馈。无语法高亮或远端加载，所有内容按文本转义。selectAll 只选择代码原文。scrollToEnd 显式滚动到末尾，保留键盘焦点。 |
 | `PSearchInput` | 字符串 v-model，必传 clearLabel。label 或外部标签提供名称，清空后回焦。search 事件区分 input、enter、clear，输入法合成期间暂停。去抖由业务层控制。 |
 | `PAvatar` | name 必传，支持 src、fallback 和四档 size，decorative 默认为 true，失败时回退文字并发出 error。 |
 | `PIllustration` | scene 必传，三档尺寸，独立语义用 label，animated 默认为 true。场景见[图像和动效](assets-motion.md)。 |
@@ -97,6 +97,7 @@ const name = ref('')
 | `ResponsiveFormDialog` | `PDialog`、`PFormField`、`PInput`、`PNumberInput`、`PSelect`、`PSwitch`、`PButton` | 已接入 | 窄屏底部表单、分隔操作栏；既有 `BaseDialog` 复用同一布局和 `cycleDialogFocus`。样例见用户创建、批量限制和平台限额。 |
 | `MemberActionForm` | `PFormField`、`PSelect`、`PCheckbox`、`PIconButton`、`PTextarea` | 已接入 | 用户编辑、独立授权与退款共用 [字段排布及金额行](specs/overlays.md#pdialog)，使用 `.p-form-row`、`.p-form-pair`、`.p-form-divider`、`.p-amount-lines`。 |
 | `AccountActionMenu` | `PMenu`、`useMenuNavigation` | 账号管理 | [账号快捷操作菜单](account-action-menu.md)复用公共键盘行为与 `menu.css`，保留账号权限及可视视口定位。 |
+| `AccountTestModal` | `PFormField`、`PSelect`、`PCodeBlock`、`PProgress`、`PDialog` | 账号管理 | [账号连接探测](account-connection-test.md)共用中性表单、批量记录和嵌套预览，保留全部并发与平台请求行为。 |
 | `MemberRecordList` | `PMenu`、`PCombobox`、`PSelect`、`PPagination` | 已接入 | [记录行与分组](specs/overlays.md#pdialog)统一使用 `.p-record-list` 与 `.p-record-row`。用户信息复用 `UserDialogIdentity`，分组说明复用 `UserKeyGroupOption`。 |
 | `AccessPolicyEditor` | `PSettingsSection`、`PCheckbox`、`PSearchInput`、`PStatusBadge` | 已接入 | [权限选择网格](specs/inputs.md#pcheckbox)使用 `.p-choice-grid` 与 `description` 插槽。领域组件 `AccessKeyChoices` 只增删当前值，`AdminKeySecret` 只负责展示、复制和关闭，二者不持久化密钥。 |
 

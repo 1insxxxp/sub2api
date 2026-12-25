@@ -1,455 +1,143 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.accounts.testAccountConnection')"
-    width="normal"
-    @close="handleClose"
-  >
-    <div class="space-y-4">
-      <!-- Account Info Card -->
-      <div
-        v-if="account"
-        class="brand-floating-card flex items-center justify-between"
-      >
-        <div class="flex min-w-0 items-center gap-3">
-          <div
-            class="brand-floating-icon"
-          >
-            <Icon name="play" size="md" class="text-white" :stroke-width="2" />
-          </div>
-          <div class="min-w-0">
-            <div class="truncate font-semibold text-slate-950 dark:text-white">{{ account.name }}</div>
-            <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <span
-                class="brand-floating-chip rounded-md px-1.5 py-0.5 text-[10px] uppercase"
-              >
-                {{ account.type }}
-              </span>
-              <span>{{ t('admin.accounts.account') }}</span>
-            </div>
-          </div>
+  <BaseDialog :show="show" :title="t('admin.accounts.testAccountConnection')" width="normal" @close="handleClose">
+    <div class="account-test p-fields">
+      <header v-if="account" class="account-test-identity">
+        <PIcon name="play" />
+        <div><strong>{{ account.name }}</strong><span>{{ account.platform }} · {{ account.type }}</span></div>
+        <PStatusBadge :label="account.status || t('common.unknown')" :tone="account.status === 'active' ? 'success' : 'neutral'" />
+      </header>
+
+      <div class="p-form-pair">
+        <PFormField v-if="isGrokAccount" v-slot="field" :label="t('admin.accounts.grok.testMode')" :help="t('admin.accounts.grok.testModeHint')">
+          <PSelect v-model="grokTestMode" :id="field.controlId" :aria-describedby="field.describedBy"
+            :label="t('admin.accounts.grok.testMode')" :options="grokTestModeOptions" :disabled="testBusy" />
+        </PFormField>
+        <PFormField v-if="showModelSelect" v-slot="field" :label="t('admin.accounts.selectTestModel')">
+          <PSelect v-model="selectedModelId" :id="field.controlId" :label="t('admin.accounts.selectTestModel')"
+            :options="testModelOptions" :disabled="loadingModels || testBusy"
+            :placeholder="loadingModels ? t('common.loading') : t('admin.accounts.selectTestModel')" />
+        </PFormField>
+        <PFormField v-if="isOpenAIAccount" v-slot="field" :label="t('admin.accounts.openai.testMode')">
+          <PSelect v-model="testMode" :id="field.controlId" :label="t('admin.accounts.openai.testMode')"
+            :options="openAITestModeOptions" :disabled="testBusy" />
+        </PFormField>
+        <PFormField v-if="supportsTextPromptPreset" v-slot="field" :label="t('admin.accounts.textPromptPresetLabel')"
+          :help="selectedTextPromptPreset === 'channel_identity' ? t('admin.accounts.channelIdentityHint') : undefined">
+          <PSelect v-model="selectedTextPromptPreset" :id="field.controlId" :aria-describedby="field.describedBy"
+            :label="t('admin.accounts.textPromptPresetLabel')" :options="textPromptPresetOptions" :disabled="testBusy" />
+        </PFormField>
+      </div>
+      <PFormField v-if="supportsPromptInput" v-slot="field" :label="promptInputLabel" :help="promptInputHint">
+        <PTextarea v-model="testPrompt" :id="field.controlId" :aria-describedby="field.describedBy"
+          :placeholder="promptInputPlaceholder" :disabled="testBusy" :rows="3" />
+      </PFormField>
+      <p v-else-if="isGrokAccount && promptInputHint" class="p-help">{{ promptInputHint }}</p>
+
+      <section v-if="supportsImageUpload" class="account-test-upload" :aria-label="imageUploadLabel">
+        <strong>{{ imageUploadLabel }}</strong>
+        <div class="account-test-file">
+          <PButton variant="secondary" :disabled="testBusy" @click="imageFileInput?.click()">
+            <template #leading><PIcon name="upload" /></template>{{ t('admin.accounts.grok.chooseImageFile') }}
+          </PButton>
+          <span>{{ uploadImageName ? t('common.selectedFile', { name: uploadImageName }) : t('common.noFileSelected') }}</span>
+          <input ref="imageFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
+            :aria-label="imageUploadLabel" :disabled="testBusy" @change="onImageFileChange" />
         </div>
-        <span
-          :class="[
-            'shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold',
-            account.status === 'active'
-              ? 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
-              : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
-          ]"
-        >
-          {{ account.status }}
-        </span>
-      </div>
-
-      <!-- Grok: mode first, then optional model / mode params -->
-      <div v-if="isGrokAccount" class="space-y-1.5">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.accounts.grok.testMode') }}
-        </label>
-        <Select
-          v-model="grokTestMode"
-          :options="grokTestModeOptions"
-          :disabled="status === 'connecting' || batchRunning"
-        />
-        <p class="text-xs text-gray-500 dark:text-gray-400">
-          {{ t('admin.accounts.grok.testModeHint') }}
-        </p>
-      </div>
-
-      <div v-if="showModelSelect" class="space-y-1.5">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.accounts.selectTestModel') }}
-        </label>
-        <Select
-          v-model="selectedModelId"
-          :options="modelOptionsForMode"
-          :disabled="loadingModels || status === 'connecting' || batchRunning"
-          value-key="id"
-          label-key="display_name"
-          :placeholder="loadingModels ? t('common.loading') + '...' : t('admin.accounts.selectTestModel')"
-        />
-      </div>
-
-      <div v-if="isOpenAIAccount" class="space-y-1.5">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.accounts.openai.testMode') }}
-        </label>
-        <Select
-          v-model="testMode"
-          :options="openAITestModeOptions"
-          :disabled="status === 'connecting' || batchRunning"
-        />
-      </div>
-
-      <div v-if="supportsTextPromptPreset" class="space-y-1.5">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.accounts.textPromptPresetLabel') }}
-        </label>
-        <Select
-          v-model="selectedTextPromptPreset"
-          :options="textPromptPresetOptions"
-          :disabled="status === 'connecting' || batchRunning"
-        />
-        <p v-if="selectedTextPromptPreset === 'channel_identity'" class="text-xs text-gray-500 dark:text-gray-400">
-          {{ t('admin.accounts.channelIdentityHint') }}
-        </p>
-      </div>
-
-      <div v-if="supportsPromptInput" class="space-y-1.5">
-        <TextArea
-          v-model="testPrompt"
-          :label="promptInputLabel"
-          :placeholder="promptInputPlaceholder"
-          :hint="promptInputHint"
-          :disabled="status === 'connecting' || batchRunning"
-          rows="3"
-        />
-      </div>
-      <p
-        v-else-if="isGrokAccount && promptInputHint"
-        class="text-xs text-gray-500 dark:text-gray-400"
-      >
-        {{ promptInputHint }}
-      </p>
-
-      <!-- Optional media uploads for real generation / transcription -->
-      <div v-if="supportsImageUpload" class="space-y-1.5">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ imageUploadLabel }}
-        </label>
-        <div class="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm shrink-0"
-            :disabled="status === 'connecting' || batchRunning"
-            @click="imageFileInput?.click()"
-          >
-            {{ t('admin.accounts.grok.chooseImageFile') }}
-          </button>
-          <span class="min-w-0 basis-full truncate text-xs text-gray-500 dark:text-gray-400 sm:basis-auto">
-            {{
-              uploadImageName
-                ? t('common.selectedFile', { name: uploadImageName })
-                : t('common.noFileSelected')
-            }}
-          </span>
-          <input
-            ref="imageFileInput"
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            class="hidden"
-            :disabled="status === 'connecting' || batchRunning"
-            @change="onImageFileChange"
-          />
+        <p class="p-help">{{ imageUploadHint }}</p>
+        <img v-if="uploadImagePreview" :src="uploadImagePreview" :alt="t('admin.accounts.grok.uploadPreviewAlt')" class="account-test-upload-preview" />
+      </section>
+      <section v-if="supportsAudioUpload" class="account-test-upload" :aria-label="t('admin.accounts.grok.audioUploadLabel')">
+        <strong>{{ t('admin.accounts.grok.audioUploadLabel') }}</strong>
+        <div class="account-test-file">
+          <PButton variant="secondary" :disabled="testBusy" @click="audioFileInput?.click()">
+            <template #leading><PIcon name="upload" /></template>{{ t('admin.accounts.grok.chooseAudioFile') }}
+          </PButton>
+          <span>{{ uploadAudioName ? t('common.selectedFile', { name: uploadAudioName }) : t('common.noFileSelected') }}</span>
+          <input ref="audioFileInput" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" hidden
+            :aria-label="t('admin.accounts.grok.audioUploadLabel')" :disabled="testBusy" @change="onAudioFileChange" />
         </div>
-        <p class="text-xs text-gray-500 dark:text-gray-400">{{ imageUploadHint }}</p>
-        <div v-if="uploadImagePreview" class="overflow-hidden rounded-lg border border-gray-200 dark:border-dark-500">
-          <img
-            :src="uploadImagePreview"
-            :alt="t('admin.accounts.grok.uploadPreviewAlt')"
-            class="max-h-40 w-full object-contain bg-gray-50 dark:bg-dark-700"
-          />
-        </div>
+        <p class="p-help">{{ t('admin.accounts.grok.audioUploadHint') }}</p>
+      </section>
+
+      <div v-if="batchResults.length === 0" class="account-test-output">
+        <PCodeBlock ref="terminalRef" :code="testOutput" :label="t('admin.accounts.response')" :copyable="false" :max-height="240" wrap />
+        <PIconButton v-if="outputLines.length > 0 || streamingContent" class="batch-test-copy" icon="copy"
+          :label="t('admin.accounts.copyOutput')" @click="copyOutput" />
       </div>
-
-      <div v-if="supportsAudioUpload" class="space-y-1.5">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.accounts.grok.audioUploadLabel') }}
-        </label>
-        <div class="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm shrink-0"
-            :disabled="status === 'connecting' || batchRunning"
-            @click="audioFileInput?.click()"
-          >
-            {{ t('admin.accounts.grok.chooseAudioFile') }}
-          </button>
-          <span class="min-w-0 basis-full truncate text-xs text-gray-500 dark:text-gray-400 sm:basis-auto">
-            {{
-              uploadAudioName
-                ? t('common.selectedFile', { name: uploadAudioName })
-                : t('common.noFileSelected')
-            }}
-          </span>
-          <input
-            ref="audioFileInput"
-            type="file"
-            accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"
-            class="hidden"
-            :disabled="status === 'connecting' || batchRunning"
-            @change="onAudioFileChange"
-          />
-        </div>
-        <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.accounts.grok.audioUploadHint') }}</p>
+      <div v-if="status === 'connecting'" class="account-test-connecting" role="status">
+        <PSpinner :label="t('admin.accounts.connectingToApi')" :announce="false" />
+        <span>{{ t('admin.accounts.connectingToApi') }}</span>
       </div>
+      <PInlineAlert v-else-if="status === 'success'" tone="success">{{ t('admin.accounts.testCompleted') }}</PInlineAlert>
+      <PInlineAlert v-else-if="status === 'error'" tone="danger" urgent>{{ errorMessage }}</PInlineAlert>
 
-      <!-- Terminal Output -->
-      <div class="group relative">
-        <div
-          ref="terminalRef"
-          class="max-h-[min(30vh,240px)] min-h-[120px] min-w-0 overflow-x-auto overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950 p-4 font-mono text-sm shadow-inner shadow-black/20 dark:border-slate-700 dark:bg-black/90 sm:max-h-[240px]"
-        >
-          <!-- Status Line -->
-          <div v-if="status === 'idle'" class="flex items-center gap-2 text-gray-500">
-            <Icon name="play" size="sm" :stroke-width="2" />
-            <span>{{ t('admin.accounts.readyToTest') }}</span>
-          </div>
-          <div v-else-if="status === 'connecting'" class="flex items-center gap-2 text-yellow-400">
-            <Icon name="refresh" size="sm" class="animate-spin" :stroke-width="2" />
-            <span>{{ t('admin.accounts.connectingToApi') }}</span>
-          </div>
-
-          <!-- Output Lines -->
-          <div v-for="(line, index) in outputLines" :key="index" :class="[line.class, 'break-words whitespace-pre-wrap']">
-            {{ line.text }}
-          </div>
-
-          <!-- Streaming Content -->
-          <div v-if="streamingContent" class="break-words whitespace-pre-wrap text-green-400">
-            {{ streamingContent }}<span class="animate-pulse">_</span>
-          </div>
-
-          <!-- Result Status -->
-          <div
-            v-if="status === 'success'"
-            class="mt-3 flex items-center gap-2 border-t border-gray-700 pt-3 text-green-400"
-          >
-            <Icon name="check" size="sm" :stroke-width="2" />
-            <span>{{ t('admin.accounts.testCompleted') }}</span>
-          </div>
-          <div
-            v-else-if="status === 'error'"
-            class="mt-3 flex items-center gap-2 border-t border-gray-700 pt-3 text-red-400"
-          >
-            <Icon name="x" size="sm" :stroke-width="2" />
-            <span>{{ errorMessage }}</span>
-          </div>
+      <section v-if="batchResults.length > 0" class="account-test-batch" :aria-label="t('admin.accounts.testAllModels')">
+        <div class="batch-test-summary">
+          <strong>{{ t('admin.accounts.batchTotalCount', { count: batchSummary.total }) }}</strong>
+          <PStatusBadge :label="t('admin.accounts.batchSuccessCount', { count: batchSummary.success })" tone="success" />
+          <PStatusBadge :label="t('admin.accounts.batchFailedCount', { count: batchSummary.failed })" tone="danger" />
+          <span v-if="batchSummary.cancelled > 0">{{ t('admin.accounts.batchCancelledCount', { count: batchSummary.cancelled }) }}</span>
         </div>
-
-        <!-- Copy Button -->
-        <button
-          v-if="outputLines.length > 0"
-          @click="copyOutput"
-          class="batch-test-copy absolute right-2 top-2 min-h-10 min-w-10 rounded-lg bg-gray-800/80 p-1.5 text-gray-400 opacity-100 transition-all hover:bg-gray-700 hover:text-white sm:min-h-0 sm:min-w-0 sm:opacity-0 sm:group-hover:opacity-100"
-          :title="t('admin.accounts.copyOutput')"
-        >
-          <Icon name="link" size="sm" :stroke-width="2" />
-        </button>
-      </div>
-
-      <div
-        v-if="batchResults.length > 0"
-        class="space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-700/80 dark:bg-slate-900/50"
-      >
-        <div class="batch-test-summary grid grid-cols-2 gap-2 text-xs text-slate-600 dark:text-slate-300 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1">
-          <span class="font-semibold text-slate-800 dark:text-slate-100">
-            {{ t('admin.accounts.batchTotalCount', { count: batchSummary.total }) }}
-          </span>
-          <span class="text-green-600 dark:text-green-400">
-            {{ t('admin.accounts.batchSuccessCount', { count: batchSummary.success }) }}
-          </span>
-          <span class="text-red-600 dark:text-red-400">
-            {{ t('admin.accounts.batchFailedCount', { count: batchSummary.failed }) }}
-          </span>
-          <span v-if="batchSummary.cancelled > 0" class="text-slate-500 dark:text-slate-400">
-            {{ t('admin.accounts.batchCancelledCount', { count: batchSummary.cancelled }) }}
-          </span>
-        </div>
-        <div class="space-y-1.5">
-          <div
-            v-for="result in batchResults"
-            :key="result.modelId"
-            class="batch-test-result flex min-w-0 flex-col items-start gap-1.5 overflow-hidden rounded-xl border border-slate-200/80 bg-white/70 px-3 py-2 text-xs dark:border-slate-700/80 dark:bg-slate-950/40"
-          >
-            <div class="flex min-w-0 w-full items-start justify-between gap-2">
-              <span class="min-w-0 flex-1 break-words font-medium text-slate-700 dark:text-slate-200">
-                {{ result.displayName }}
-              </span>
-              <div class="flex shrink-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-right">
-                <span
-                  :class="[
-                    'shrink-0 font-semibold',
-                    result.status === 'success'
-                      ? 'text-green-600 dark:text-green-400'
-                      : result.status === 'failed'
-                        ? 'text-red-600 dark:text-red-400'
-                        : result.status === 'testing'
-                          ? 'text-blue-600 dark:text-blue-400'
-                          : 'text-slate-500 dark:text-slate-400'
-                  ]"
-                >
-                  {{ batchStatusLabel(result.status) }}
-                </span>
-                <span v-if="result.durationMs !== undefined" class="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">
-                  {{ t('admin.accounts.batchLatency', { duration: formatBatchDuration(result.durationMs) }) }}
-                </span>
-              </div>
-            </div>
-            <details v-if="result.reply" class="w-full text-slate-700 dark:text-slate-300">
-              <summary class="cursor-pointer">{{ t('admin.accounts.selfCheckReply') }}</summary>
-              <div class="mt-1 max-h-64 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{{ result.reply }}</div>
+        <PProgress tone="neutral" :value="batchSummary.success + batchSummary.failed + batchSummary.cancelled" :max="batchSummary.total" :label="t('admin.accounts.testAllModels')" />
+        <div class="p-record-list">
+          <article v-for="result in batchResults" :key="result.modelId" class="batch-test-result">
+            <header>
+              <strong>{{ result.displayName }}</strong>
+              <PStatusBadge :label="batchStatusLabel(result.status)" :tone="result.status === 'success' ? 'success' : result.status === 'failed' ? 'danger' : result.status === 'testing' ? 'info' : 'neutral'" />
+              <span v-if="result.durationMs !== undefined">{{ t('admin.accounts.batchLatency', { duration: formatBatchDuration(result.durationMs) }) }}</span>
+            </header>
+            <details v-if="result.reply">
+              <summary>{{ t('admin.accounts.selfCheckReply') }}</summary>
+              <div>{{ result.reply }}</div>
             </details>
-            <span
-              v-if="result.error"
-              class="batch-test-error block max-h-24 w-full min-w-0 max-w-full overflow-x-hidden overflow-y-auto rounded-lg border border-red-100/80 bg-red-50/70 px-2.5 py-1.5 text-[11px] leading-relaxed text-red-500 break-words whitespace-pre-wrap [overflow-wrap:anywhere] dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400"
-            >
-              {{ result.error }}
-            </span>
-          </div>
+            <PInlineAlert v-if="result.error" class="batch-test-error" tone="danger">{{ result.error }}</PInlineAlert>
+          </article>
         </div>
-      </div>
+      </section>
 
-      <div v-if="generatedImages.length > 0" class="space-y-2">
-        <div class="text-xs font-medium text-gray-600 dark:text-gray-300">
-          {{ t('admin.accounts.imagePreview') }}
+      <section v-if="generatedImages.length > 0" class="account-test-media" :aria-label="t('admin.accounts.imagePreview')">
+        <strong>{{ t('admin.accounts.imagePreview') }}</strong>
+        <div class="account-test-images">
+          <button v-for="(image, index) in generatedImages" :key="image.url + '-' + index" type="button" class="account-test-image"
+            :aria-label="t('admin.accounts.imagePreviewAlt', { index: index + 1 })" @click="previewImageUrl = image.url">
+            <img :src="image.url" :alt="t('admin.accounts.imagePreviewAlt', { index: index + 1 })" />
+            <span>{{ image.mimeType || 'image/*' }}<PIcon name="externalLink" size="small" /></span>
+          </button>
         </div>
-        <div class="flex flex-wrap justify-center gap-3">
-          <div
-            v-for="(image, index) in generatedImages"
-            :key="`${image.url}-${index}`"
-            class="brand-floating-card group/img relative cursor-pointer overflow-hidden p-0 transition hover:border-primary-300"
-            @click="previewImageUrl = image.url"
-          >
-            <img
-              :src="image.url"
-              :alt="t('admin.accounts.imagePreviewAlt', { index: index + 1 })"
-              class="max-h-[360px] w-full object-contain"
-            />
-            <div class="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover/img:bg-black/20">
-              <Icon name="eye" size="lg" class="text-white opacity-0 drop-shadow-lg transition-opacity group-hover/img:opacity-100" :stroke-width="2" />
-            </div>
-            <div class="border-t border-blue-100/70 px-3 py-1.5 text-xs text-slate-500 dark:border-blue-400/10 dark:text-slate-300">
-              {{ image.mimeType || 'image/*' }}
-            </div>
-          </div>
+      </section>
+      <section v-if="generatedAudios.length > 0" class="account-test-media" :aria-label="t('admin.accounts.audioPreview')">
+        <strong>{{ t('admin.accounts.audioPreview') }}</strong>
+        <div v-for="(audio, index) in generatedAudios" :key="'audio-' + index" class="account-test-audio">
+          <audio :src="audio.url" controls :type="audio.mimeType" />
+          <span>{{ audio.mimeType || 'audio/*' }}</span>
         </div>
-      </div>
+      </section>
+      <section v-if="generatedVideos.length > 0" class="account-test-media" :aria-label="t('admin.accounts.videoPreview')">
+        <strong>{{ t('admin.accounts.videoPreview') }}</strong>
+        <div v-for="(video, index) in generatedVideos" :key="'video-' + index" class="account-test-video">
+          <video :src="video.url" controls :type="video.mimeType" />
+          <span>{{ video.mimeType || 'video/*' }}</span>
+        </div>
+      </section>
+      <PDialog :open="!!previewImageUrl" :title="t('admin.accounts.imagePreview')" :close-label="t('common.close')" width="wide"
+        @update:open="value => { if (!value) previewImageUrl = '' }">
+        <img :src="previewImageUrl || undefined" :alt="t('admin.accounts.imageLightboxAlt')" class="account-test-lightbox" />
+      </PDialog>
 
-      <div v-if="generatedAudios.length > 0" class="space-y-2">
-        <div class="text-xs font-medium text-gray-600 dark:text-gray-300">
-          {{ t('admin.accounts.audioPreview') }}
-        </div>
-        <div
-          v-for="(audio, index) in generatedAudios"
-          :key="`audio-${index}`"
-          class="rounded-xl border border-gray-200 bg-white p-3 dark:border-dark-500 dark:bg-dark-700"
-        >
-          <audio :src="audio.url" controls class="w-full" :type="audio.mimeType" />
-          <div class="mt-1 text-xs text-gray-500 dark:text-gray-300">{{ audio.mimeType || 'audio/*' }}</div>
-        </div>
-      </div>
-
-      <div v-if="generatedVideos.length > 0" class="space-y-2">
-        <div class="text-xs font-medium text-gray-600 dark:text-gray-300">
-          {{ t('admin.accounts.videoPreview') }}
-        </div>
-        <div
-          v-for="(video, index) in generatedVideos"
-          :key="`video-${index}`"
-          class="overflow-hidden rounded-xl border border-gray-200 bg-black dark:border-dark-500"
-        >
-          <video :src="video.url" controls class="max-h-[360px] w-full" :type="video.mimeType" />
-          <div class="border-t border-gray-100 bg-white px-3 py-1.5 text-xs text-gray-500 dark:border-dark-500 dark:bg-dark-700 dark:text-gray-300">
-            {{ video.mimeType || 'video/*' }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Image Lightbox -->
-      <Teleport to="body">
-        <Transition name="fade">
-          <div
-            v-if="previewImageUrl"
-            class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4"
-            @click.self="previewImageUrl = ''"
-          >
-            <button
-              class="absolute right-4 top-4 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
-              @click="previewImageUrl = ''"
-            >
-              <Icon name="x" size="lg" :stroke-width="2" />
-            </button>
-            <img
-              :src="previewImageUrl"
-              :alt="t('admin.accounts.imageLightboxAlt')"
-              class="max-h-[90vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
-            />
-          </div>
-        </Transition>
-      </Teleport>
-
-      <!-- Test Info -->
-      <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 px-1 text-xs text-gray-500 dark:text-gray-400">
-        <div class="flex items-center gap-3">
-          <span class="flex items-center gap-1">
-            <Icon name="grid" size="sm" :stroke-width="2" />
-            {{ t('admin.accounts.testModel') }}
-          </span>
-        </div>
-        <span class="min-w-0 break-words text-right sm:flex sm:items-center sm:gap-1">
-          <Icon name="chat" size="sm" :stroke-width="2" />
-          {{ testModeSummary }}
-        </span>
-      </div>
+      <footer class="account-test-context"><PIcon name="chat" size="small" /><span>{{ testModeSummary }}</span></footer>
     </div>
-
     <template #footer>
-      <div class="batch-test-actions flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button
-          @click="handleClose"
-          class="btn btn-secondary w-full justify-center sm:w-auto"
-        >
-          {{ t('common.close') }}
-        </button>
-        <button
-          v-if="showModelSelect && modelOptionsForMode.length > 1"
-          @click="batchRunning ? stopBatchTest() : startBatchTest()"
-          :disabled="!batchRunning && !canBatchTest"
-          class="btn btn-secondary w-full justify-center sm:w-auto"
-        >
-          <Icon
-            v-if="batchRunning"
-            name="x"
-            size="sm"
-            :stroke-width="2"
-          />
-          <Icon v-else name="grid" size="sm" :stroke-width="2" />
-          <span>{{ batchRunning ? t('admin.accounts.stopBatchTest') : t('admin.accounts.testAllModels') }}</span>
-        </button>
-        <button
-          @click="startTest"
-          :disabled="!canStartTest"
-          :class="[
-            'btn flex w-full items-center justify-center gap-2 sm:w-auto',
-            !canStartTest
-              ? 'cursor-not-allowed bg-primary-400 text-white'
-              : status === 'success'
-                ? 'bg-green-500 text-white hover:bg-green-600'
-                : status === 'error'
-                  ? 'bg-orange-500 text-white hover:bg-orange-600'
-                  : 'btn-primary'
-          ]"
-        >
-          <Icon
-            v-if="status === 'connecting'"
-            name="refresh"
-            size="sm"
-            class="animate-spin"
-            :stroke-width="2"
-          />
-          <Icon v-else-if="status === 'idle'" name="play" size="sm" :stroke-width="2" />
-          <Icon v-else name="refresh" size="sm" :stroke-width="2" />
-          <span>
-            {{
-              status === 'connecting'
-                ? t('admin.accounts.testing')
-                : status === 'idle'
-                  ? t('admin.accounts.startTest')
-                  : t('admin.accounts.retry')
-            }}
-          </span>
-        </button>
+      <div class="batch-test-actions">
+        <PButton variant="secondary" @click="handleClose">{{ t('common.close') }}</PButton>
+        <PButton v-if="showModelSelect && modelOptionsForMode.length > 1" variant="secondary"
+          :disabled="!batchRunning && !canBatchTest" @click="batchRunning ? stopBatchTest() : startBatchTest()">
+          <template #leading><PIcon :name="batchRunning ? 'x' : 'grid'" /></template>
+          {{ batchRunning ? t('admin.accounts.stopBatchTest') : t('admin.accounts.testAllModels') }}
+        </PButton>
+        <PButton variant="primary" :disabled="!canStartTest" :loading="status === 'connecting'" @click="startTest">
+          <template #leading><PIcon :name="status === 'idle' ? 'play' : 'refresh'" /></template>
+          {{ status === 'connecting' ? t('admin.accounts.testing') : status === 'idle' ? t('admin.accounts.startTest') : t('admin.accounts.retry') }}
+        </PButton>
       </div>
     </template>
   </BaseDialog>
@@ -459,9 +147,10 @@
 import { computed, ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Select from '@/components/common/Select.vue'
-import TextArea from '@/components/common/TextArea.vue'
-import { Icon } from '@/components/icons'
+import {
+  PButton, PCodeBlock, PDialog, PFormField, PIcon, PIconButton, PInlineAlert,
+  PProgress, PSelect, PSpinner, PStatusBadge, PTextarea
+} from '@/components/passion'
 import { useClipboard } from '@/composables/useClipboard'
 import { buildApiUrl } from '@/api/client'
 import { ADMIN_UI_REQUEST_HEADER } from '@/api/adminUIRequest'
@@ -502,7 +191,7 @@ const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
-const terminalRef = ref<HTMLElement | null>(null)
+const terminalRef = ref<InstanceType<typeof PCodeBlock> | null>(null)
 const status = ref<'idle' | 'connecting' | 'success' | 'error'>('idle')
 const outputLines = ref<OutputLine[]>([])
 const streamingContent = ref('')
@@ -528,6 +217,13 @@ const imageFileInput = ref<HTMLInputElement | null>(null)
 const audioFileInput = ref<HTMLInputElement | null>(null)
 const batchResults = ref<BatchModelResult[]>([])
 const batchRunning = ref(false)
+const testBusy = computed(() => status.value === 'connecting' || batchRunning.value)
+const testOutput = computed(() => {
+  const parts = outputLines.value.map(line => line.text)
+  if (streamingContent.value) parts.push(streamingContent.value)
+  return parts.length ? parts.join('\n') : t(status.value === 'connecting'
+    ? 'admin.accounts.connectingToApi' : 'admin.accounts.readyToTest')
+})
 let batchAbortController: AbortController | null = null
 let batchRunToken = 0
 const isOpenAIAccount = computed(() => props.account?.platform === 'openai')
@@ -623,6 +319,10 @@ const modelOptionsForMode = computed(() => {
   }
   return []
 })
+const testModelOptions = computed(() => modelOptionsForMode.value.map(model => ({
+  value: model.id,
+  label: model.display_name || model.id
+})))
 
 const acceptsCustomPrompt = (kind: ReturnType<typeof testKindForModel>) =>
   kind === 'image' || kind === 'video' || kind === 'search' || kind === 'tts'
@@ -806,7 +506,7 @@ const canStartTest = computed(() => {
 })
 
 const canBatchTest = computed(
-  () => showModelSelect.value && modelOptionsForMode.value.length > 1 && !batchRunning.value
+  () => showModelSelect.value && modelOptionsForMode.value.length > 1 && !testBusy.value
 )
 
 const batchSummary = computed(() => {
@@ -1001,9 +701,7 @@ const addLine = (text: string, className: string = 'text-gray-300') => {
 
 const scrollToBottom = async () => {
   await nextTick()
-  if (terminalRef.value) {
-    terminalRef.value.scrollTop = terminalRef.value.scrollHeight
-  }
+  terminalRef.value?.scrollToEnd()
 }
 
 interface AccountTestRequestBody {
@@ -1366,18 +1064,54 @@ const handleEvent = (event: {
 }
 
 const copyOutput = () => {
-  const text = outputLines.value.map((l) => l.text).join('\n')
-  copyToClipboard(text, t('admin.accounts.outputCopied'))
+  copyToClipboard(testOutput.value, t('admin.accounts.outputCopied'))
 }
 </script>
 
-<style>
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+<style scoped>
+.account-test { min-inline-size: 0; color: var(--p-color-text); }
+.account-test-identity { display: flex; align-items: center; gap: var(--p-space-12); padding-block-end: var(--p-space-16); border-block-end: 1px solid var(--p-color-border-subtle); }
+.account-test-identity > .p-icon { flex: none; color: var(--p-color-text-secondary); }
+.account-test-identity > div { display: grid; flex: 1; min-inline-size: 0; gap: var(--p-space-4); }
+.account-test-identity strong { font: var(--p-type-label); overflow-wrap: anywhere; }
+.account-test-identity span { font: var(--p-type-caption); color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.account-test-upload, .account-test-media, .account-test-batch { display: grid; min-inline-size: 0; gap: var(--p-space-12); }
+.account-test-upload > strong, .account-test-media > strong { font: var(--p-type-label); }
+.account-test-file { display: flex; align-items: center; flex-wrap: wrap; gap: var(--p-space-8); }
+.account-test-file > span { min-inline-size: 0; font: var(--p-type-caption); color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.account-test-upload-preview { display: block; inline-size: min(100%, 160px); aspect-ratio: 1; object-fit: contain; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); }
+.account-test-output { position: relative; min-inline-size: 0; }
+.account-test-output :deep(.p-code-block > header) { padding-inline-end: var(--p-space-48); }
+.batch-test-copy { position: absolute; inset-block-start: 0; inset-inline-end: var(--p-space-4); }
+.account-test-connecting, .batch-test-summary { display: flex; align-items: center; flex-wrap: wrap; gap: var(--p-space-8); font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.batch-test-summary strong { margin-inline-end: auto; font: var(--p-type-label); color: var(--p-color-text); }
+.batch-test-result { display: grid; min-inline-size: 0; gap: var(--p-space-8); padding-block: var(--p-space-12); }
+.batch-test-result + .batch-test-result { border-block-start: 1px solid var(--p-color-border-subtle); }
+.batch-test-result > header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--p-space-8); }
+.batch-test-result > header strong { flex: 1 1 160px; min-inline-size: 0; font: var(--p-type-label); overflow-wrap: anywhere; }
+.batch-test-result > header > span:last-child { font: var(--p-type-caption); color: var(--p-color-text-secondary); font-variant-numeric: tabular-nums; }
+.batch-test-result details { min-inline-size: 0; font: var(--p-type-caption); }
+.batch-test-result summary { display: list-item; align-content: center; min-block-size: var(--p-size-touch-target); cursor: pointer; color: var(--p-color-text-secondary); }
+.batch-test-result summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.batch-test-result details > div { max-block-size: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--p-space-12); background: var(--p-color-surface-muted); border-radius: var(--p-radius-control); }
+.batch-test-error { min-inline-size: 0; max-block-size: 160px; overflow: auto; overflow-wrap: anywhere; }
+.account-test-images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-12); }
+.account-test-image { display: grid; min-inline-size: 0; padding: 0; overflow: hidden; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); color: var(--p-color-text-secondary); text-align: start; cursor: pointer; }
+.account-test-image:hover { border-color: var(--p-color-border-control); }
+.account-test-image:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
+.account-test-image img { inline-size: 100%; aspect-ratio: 1; object-fit: contain; }
+.account-test-image > span { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-8); min-block-size: var(--p-size-touch-target); padding-inline: var(--p-space-12); font: var(--p-type-caption); }
+.account-test-audio, .account-test-video { display: grid; min-inline-size: 0; gap: var(--p-space-8); font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.account-test-audio audio, .account-test-video video { display: block; inline-size: 100%; max-inline-size: 100%; }
+.account-test-video video { aspect-ratio: 16 / 9; object-fit: contain; background: var(--p-color-surface-muted); }
+.account-test-lightbox { display: block; max-inline-size: 100%; max-block-size: 65dvh; margin-inline: auto; object-fit: contain; }
+.account-test-context { display: flex; align-items: flex-start; gap: var(--p-space-8); padding-block-start: var(--p-space-12); border-block-start: 1px solid var(--p-color-border-subtle); font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.account-test-context > .p-icon { flex: none; }
+.account-test-context span { min-inline-size: 0; overflow-wrap: anywhere; }
+.batch-test-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--p-space-8); inline-size: 100%; }
+.batch-test-actions > :first-child { margin-inline-end: auto; }
+@media (max-width: 479px) {
+  .account-test-images { grid-template-columns: minmax(0, 1fr); }
+  .batch-test-actions > .p-button { flex: 1 1 auto; }
 }
 </style>

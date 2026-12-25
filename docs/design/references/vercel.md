@@ -24,6 +24,8 @@
 
 `ResponsiveFormDialog` 参考 [Geist Modal](https://vercel.com/geist/modal) 的 Sticky 与 Mobile sheet with inputs。普通桌面表单 540px，窄屏全宽贴底，深色正文黑底，操作区采用相邻灰阶。保留 Passion 的关闭入口与 44px 触控目标，操作区可因触屏和安全区增高。尺寸和焦点规则见[普通表单](../specs/overlays.md#pdialog)。
 
+`AccountConnectionTest` 沿用该弹窗框架，将公共参数控件、纯文本输出、中性进度和逐条结果组合。图片通过嵌套原生对话框预览，关闭回到原缩略图。模式与全部并发行为保持本站实现，详见[账号连接探测](../account-connection-test.md)。
+
 `MemberActionForm` 参考团队设置 Members 的角色筛选和 Billing 的分区层级。实点菜单后按 Esc 返回原按钮；桌面菜单行 36px、文字 14px、横向内边距 8px、圆角 6px。账单分区标题 20/26、600。充值来源跨行和操作后余额固定展示是本站业务适配，不复制参考工作区的数据。
 
 `ActionConfirmation` 参考 [Geist 危险操作确认](https://vercel.com/geist/destructive-action-modal)。使用 `PConfirmDialog` 的 480px 桌面布局和手机底部面板，标题、对象、影响说明与分隔操作栏按[浮层契约](../specs/overlays.md)组合。普通确认不代替业务已有的口令、权限或二次验证。

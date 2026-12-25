@@ -47,6 +47,16 @@ describe('PCodeBlock', () => {
     wrapper.unmount()
   })
 
+  it('offers explicit scrolling without moving keyboard focus', () => {
+    const wrapper = mount(PCodeBlock, { props: { code: 'one\ntwo', label: 'Response' } })
+    const region = wrapper.get('pre').element
+    Object.defineProperty(region, 'scrollHeight', { value: 480 })
+    wrapper.vm.scrollToEnd()
+    expect(region.scrollTop).toBe(480)
+    expect(document.activeElement).not.toBe(region)
+    wrapper.unmount()
+  })
+
   it('supports selection, wrapping, bounded height and unique accessible names', async () => {
     const wrapper = mount({ components: { PCodeBlock }, template: '<div><PCodeBlock code="one&#10;two" label="First" :copyable="false" wrap line-numbers :max-height="320" /><PCodeBlock code="second" label="Second" :copyable="false" :max-height="-1" /></div>' }, { attachTo: document.body })
     const [first, second] = wrapper.findAllComponents(PCodeBlock)

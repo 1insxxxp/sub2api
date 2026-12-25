@@ -79,7 +79,7 @@ function mountModal(props: Record<string, unknown> = {}) {
     global: {
       stubs: {
         BaseDialog: { template: '<div><slot /><slot name="footer" /></div>' },
-        Select: {
+        PSelect: {
           props: ['modelValue', 'options', 'valueKey', 'labelKey'],
           emits: ['update:modelValue'],
           template: `
@@ -94,12 +94,12 @@ function mountModal(props: Record<string, unknown> = {}) {
             </select>
           `
         },
-        TextArea: {
+        PTextarea: {
           props: ['modelValue'],
           emits: ['update:modelValue'],
           template: '<textarea class="textarea-stub" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />'
         },
-        Icon: true
+        PIcon: true
       }
     }
   })
@@ -140,6 +140,32 @@ describe('AccountTestModal', () => {
     await flushPromises()
 
     expect(getAvailableModels).toHaveBeenCalledWith(42)
+  })
+
+  it('keeps streamed output readable and copies content received before completion', async () => {
+    getAvailableModels.mockResolvedValue([
+      { id: 'gpt-first', display_name: 'GPT First' },
+      { id: 'gpt-second', display_name: 'GPT Second' }
+    ])
+    let finish!: (result: { done: boolean; value?: Uint8Array }) => void
+    const encoder = new TextEncoder()
+    const read = vi.fn()
+      .mockResolvedValueOnce({ done: false, value: encoder.encode('data: {"type":"content","text":"<b>partial reply</b>"}\n') })
+      .mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, body: { getReader: () => ({ read }) } }) as any
+    const wrapper = mountModal({ show: true })
+    await flushPromises()
+    const request = (wrapper.vm as any).startTest()
+    await flushPromises()
+    const batch = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.testAllModels'))!
+    expect(batch.attributes('disabled')).toBeDefined()
+    expect(wrapper.get('.account-test-output code').text()).toContain('<b>partial reply</b>')
+    expect(wrapper.find('.account-test-output b').exists()).toBe(false)
+    await wrapper.get('.batch-test-copy').trigger('click')
+    expect(copyToClipboard).toHaveBeenCalledWith(expect.stringContaining('<b>partial reply</b>'), 'admin.accounts.outputCopied')
+    finish({ done: true })
+    await request
+    wrapper.unmount()
   })
 
   it('普通文本模型测试默认使用 hi 提示词', async () => {
@@ -326,6 +352,11 @@ describe('AccountTestModal', () => {
     expect(preview.exists()).toBe(true)
     expect(preview.attributes('src')).toBe('data:image/png;base64,QUJD')
     expect(wrapper.find('.batch-test-copy').exists()).toBe(true)
+    expect(wrapper.get('button.account-test-image').attributes('aria-label')).toBe('test-image-1')
+    await wrapper.get('button.account-test-image').trigger('click')
+    expect(wrapper.get('dialog .account-test-lightbox').attributes('src')).toBe('data:image/png;base64,QUJD')
+    await wrapper.get('dialog').trigger('cancel')
+    expect(wrapper.find('dialog .account-test-lightbox').exists()).toBe(false)
   })
 
   it('grok 账号测试默认选择 Grok 模型', async () => {
@@ -477,17 +508,12 @@ describe('AccountTestModal', () => {
     expect(wrapper.text()).toContain('admin.accounts.batchSuccessCount')
     expect(wrapper.text()).toContain('admin.accounts.batchFailedCount')
     expect(wrapper.text()).toContain('admin.accounts.batchLatency')
-    expect(wrapper.find('.batch-test-actions').classes()).toContain('sm:flex-row')
-    expect(wrapper.find('.batch-test-result > div').classes()).toEqual(expect.arrayContaining([
-      'w-full',
-      'justify-between'
-    ]))
-    expect(wrapper.find('.batch-test-error').classes()).toEqual(expect.arrayContaining([
-      'w-full',
-      'min-w-0',
-      'max-h-24',
-      'overflow-y-auto'
-    ]))
+    expect(wrapper.find('.batch-test-actions').findAll('button')).toHaveLength(3)
+    expect(wrapper.find('.batch-test-result > header strong').text()).toBe('GPT First')
+    expect(wrapper.find('.batch-test-error').attributes('data-tone')).toBe('danger')
+    expect(wrapper.get('progress').attributes('value')).toBe('3')
+    expect(wrapper.get('progress').attributes('max')).toBe('3')
+    expect(wrapper.find('.account-test-output').exists()).toBe(false)
   })
 
   it('一键测试会在首个模型完成前同时发起所有模型请求', async () => {
