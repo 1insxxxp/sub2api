@@ -67,217 +67,26 @@
         </template>
       </AccountBasicFields>
 
-      <!-- Platform Selection - Segmented Control Style -->
-      <div>
-        <label class="input-label">{{ t('admin.accounts.platform') }}</label>
-        <div class="mt-2 grid gap-2 sm:grid-cols-3 lg:grid-cols-5" data-tour="account-form-platform">
-          <button
-            type="button"
-            @click="form.platform = 'anthropic'"
-            :class="[
-              'admin-choice-card flex items-center justify-center gap-2 px-3 py-2.5 text-center',
-              form.platform === 'anthropic'
-                ? 'admin-choice-card-active'
-                : ''
-            ]"
-          >
-            <Icon name="sparkles" size="sm" />
-            Anthropic
-          </button>
-          <button
-            type="button"
-            @click="form.platform = 'openai'"
-            :class="[
-              'admin-choice-card flex items-center justify-center gap-2 px-3 py-2.5 text-center',
-              form.platform === 'openai'
-                ? 'admin-choice-card-active'
-                : ''
-            ]"
-          >
-            <svg
-              class="h-4 w-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"
-              />
-            </svg>
-            OpenAI
-          </button>
-          <button
-            type="button"
-            @click="form.platform = 'gemini'"
-            :class="[
-              'admin-choice-card flex items-center justify-center gap-2 px-3 py-2.5 text-center',
-              form.platform === 'gemini'
-                ? 'admin-choice-card-active'
-                : ''
-            ]"
-          >
-            <svg
-              class="h-4 w-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M12 2l1.5 6.5L20 10l-6.5 1.5L12 18l-1.5-6.5L4 10l6.5-1.5L12 2z"
-              />
-            </svg>
-            Gemini
-          </button>
-          <button
-            type="button"
-            @click="form.platform = 'antigravity'"
-            :class="[
-              'admin-choice-card flex items-center justify-center gap-2 px-3 py-2.5 text-center',
-              form.platform === 'antigravity'
-                ? 'admin-choice-card-active'
-                : ''
-            ]"
-          >
-            <Icon name="cloud" size="sm" />
-            Antigravity
-          </button>
-          <button
-            type="button"
-            @click="form.platform = 'grok'"
-            :class="[
-              'admin-choice-card flex items-center justify-center gap-2 px-3 py-2.5 text-center',
-              form.platform === 'grok'
-                ? 'admin-choice-card-active'
-                : ''
-            ]"
-          >
-            <PlatformIcon platform="grok" size="sm" />
-            Grok
-          </button>
-          <button
-            type="button"
-            @click="selectTypeSafePlatform()"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'typesafe'
-                ? 'bg-white text-sky-700 shadow-sm dark:bg-dark-600 dark:text-sky-300'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
-          >
-            <PlatformIcon platform="typesafe" size="sm" />
-            TypeSafe / Jev
-          </button>
-        </div>
-        <!-- 国产厂商：Kimi / Zhipu GLM / DeepSeek / MiniMax -->
-        <div class="mt-2 flex flex-wrap rounded-lg bg-gray-100 p-1 dark:bg-dark-700" data-testid="platform-row-cn">
-          <button
-            type="button"
-            @click="selectCNPlatform('kimi')"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'kimi'
-                ? 'bg-white text-pink-600 shadow-sm dark:bg-dark-600 dark:text-pink-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
-          >
-            <PlatformIcon platform="kimi" size="sm" />
-            Kimi
-          </button>
-          <button
-            type="button"
-            @click="selectCNPlatform('zhipu')"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'zhipu'
-                ? 'bg-white text-indigo-600 shadow-sm dark:bg-dark-600 dark:text-indigo-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
-          >
-            <PlatformIcon platform="zhipu" size="sm" />
-            Zhipu GLM
-          </button>
-          <button
-            type="button"
-            @click="selectCNPlatform('deepseek')"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'deepseek'
-                ? 'bg-white text-teal-600 shadow-sm dark:bg-dark-600 dark:text-teal-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
-          >
-            <PlatformIcon platform="deepseek" size="sm" />
-            DeepSeek
-          </button>
-          <button
-            type="button"
-            @click="selectCNPlatform('minimax')"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'minimax'
-                ? 'bg-white text-rose-600 shadow-sm dark:bg-dark-600 dark:text-rose-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
-          >
-            <PlatformIcon platform="minimax" size="sm" />
-            MiniMax
-          </button>
-        </div>
-
-        <!-- 多模型聚合平台：OpenCode 与平台清单中登记的其他多协议供应商 -->
-        <div class="mt-2 flex flex-wrap rounded-lg bg-gray-100 p-1 dark:bg-dark-700" data-testid="platform-row-aggregators">
-          <button
-            type="button"
-            data-testid="platform-button-opencode_go"
-            @click="selectOpenCodeGoPlatform()"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'opencode_go'
-                ? 'bg-white text-amber-700 shadow-sm dark:bg-dark-600 dark:text-amber-300'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
-          >
-            <PlatformIcon platform="opencode_go" size="sm" />
-            OpenCode
-          </button>
-          <!-- 没有专属界面的多协议供应商：通用表单（模式 / 协议 / 端点来自 profile） -->
-          <button
-            v-for="spec in extraMultiProtocolPlatforms"
-            :key="spec.id"
-            type="button"
-            :data-testid="`platform-button-${spec.id}`"
-            @click="selectGenericMultiProtocolPlatform(spec.id)"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === spec.id
-                ? 'bg-white text-primary-600 shadow-sm dark:bg-dark-600 dark:text-primary-400'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
-          >
-            <PlatformIcon :platform="spec.id" size="sm" />
-            {{ spec.display_name }}
-          </button>
-          <button
-            type="button"
-            @click="selectOllamaCloudPlatform()"
-            :class="[
-              'flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-all',
-              form.platform === 'ollama_cloud'
-                ? 'bg-white text-stone-700 shadow-sm dark:bg-dark-600 dark:text-stone-300'
-                : 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
-            ]"
-          >
-            <PlatformIcon platform="ollama_cloud" size="sm" />
-            Ollama
-          </button>
-        </div>
-      </div>
+      <PFormField v-slot="field" :label="t('admin.accounts.platform')" data-tour="account-form-platform">
+        <PCombobox
+          :id="field.controlId"
+          :model-value="form.platform"
+          v-model:query="platformQuery"
+          :options="platformOptions"
+          :label="t('admin.accounts.platform')"
+          :search-placeholder="t('admin.accounts.searchPlatforms')"
+          :loading-label="t('common.loading')"
+          :empty-label="t('admin.accounts.noPlatformMatches', { query: platformQuery })"
+          @update:model-value="selectAccountPlatform"
+        >
+          <template #option="{ option }">
+            <span class="flex min-w-0 items-center gap-2">
+              <PlatformIcon :platform="option.value" size="sm" aria-hidden="true" />
+              <span class="min-w-0 [overflow-wrap:anywhere]">{{ option.label }}</span>
+            </span>
+          </template>
+        </PCombobox>
+      </PFormField>
 
       <!-- Account Type Selection (Anthropic) -->
       <div v-if="form.platform === 'anthropic'">
@@ -4423,6 +4232,7 @@ import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import UpstreamRequestIdHeaderField from '@/components/account/UpstreamRequestIdHeaderField.vue'
 import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButton.vue'
 import AccountBasicFields from '@/components/account/AccountBasicFields.vue'
+import { PCombobox, PFormField } from '@/components/passion'
 import OpenAIImageSizeTiersField from '@/components/account/OpenAIImageSizeTiersField.vue'
 import {
   OPENAI_IMAGE_SIZE_TIERS,
@@ -4736,6 +4546,22 @@ const isGenericMultiProtocolPlatform = computed(
 const extraMultiProtocolPlatforms = computed(() =>
   listPlatforms().filter(spec => !!spec.multi_protocol && !hasDedicatedMultiProtocolForm(spec.id))
 )
+const platformQuery = ref('')
+const platformOptions = computed<Array<{ value: AccountPlatform; label: string }>>(() => [
+  { value: 'anthropic', label: 'Anthropic' },
+  { value: 'openai', label: 'OpenAI' },
+  { value: 'gemini', label: 'Gemini' },
+  { value: 'antigravity', label: 'Antigravity' },
+  { value: 'grok', label: 'Grok' },
+  { value: 'typesafe', label: 'TypeSafe / Jev' },
+  { value: 'kimi', label: 'Kimi' },
+  { value: 'zhipu', label: 'Zhipu GLM' },
+  { value: 'deepseek', label: 'DeepSeek' },
+  { value: 'minimax', label: 'MiniMax' },
+  { value: 'opencode_go', label: 'OpenCode' },
+  ...extraMultiProtocolPlatforms.value.map(spec => ({ value: spec.id, label: spec.display_name })),
+  { value: 'ollama_cloud', label: 'Ollama' },
+])
 // 账号级自动停调阈值覆盖（创建时可选）：写入 credentials.account_scheduling_threshold。
 // 仅对后端白名单平台显示；关闭/留空 = 跟随系统平台阈值。
 const ACCOUNT_SCHEDULING_THRESHOLD_CREDENTIAL_KEY = 'account_scheduling_threshold'
@@ -4889,6 +4715,15 @@ function selectGenericMultiProtocolPlatform(platform: string) {
   apiKeyBaseUrl.value = defaultCNBaseUrl(platform, accountMode.value, apiProtocol.value)
   resetAdaptiveBaseUrls(platform, accountMode.value)
   openCodeGoProtocolRules.value = cloneOpenCodeGoProtocolRules(defaultProviderProtocolRules(platform, accountMode.value))
+}
+function selectAccountPlatform(platform: AccountPlatform | null) {
+  if (platform === null || !platformOptions.value.some(option => option.value === platform)) return
+  if (isCNProviderPlatform(platform)) return selectCNPlatform(platform)
+  if (platform === 'typesafe') return selectTypeSafePlatform()
+  if (platform === 'opencode_go') return selectOpenCodeGoPlatform()
+  if (platform === 'ollama_cloud') return selectOllamaCloudPlatform()
+  if (extraMultiProtocolPlatforms.value.some(spec => spec.id === platform)) return selectGenericMultiProtocolPlatform(platform)
+  form.platform = platform
 }
 // 账号类型 / 协议变更时同步默认 base url。
 watch(openCodeAccountMode, (mode, previousMode) => {
@@ -5966,6 +5801,7 @@ const resetForm = () => {
   form.name = ''
   form.notes = ''
   form.platform = 'anthropic'
+  platformQuery.value = ''
   form.type = 'oauth'
   form.credentials = {}
   form.proxy_id = null

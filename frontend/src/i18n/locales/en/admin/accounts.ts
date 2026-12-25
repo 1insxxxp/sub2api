@@ -1,5 +1,7 @@
 export default {
     accounts: {
+      searchPlatforms: 'Search platform names',
+      noPlatformMatches: 'No platforms match “{query}”',
       clientModels: {
         title: 'Client-visible models',
         selectGroup: 'Select a group',

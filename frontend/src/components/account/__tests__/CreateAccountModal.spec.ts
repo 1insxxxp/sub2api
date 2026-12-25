@@ -171,13 +171,22 @@ async function selectButtonByText(wrapper: ReturnType<typeof mountModal>, text: 
   await button?.trigger('click')
 }
 
+async function selectPlatform(wrapper: ReturnType<typeof mountModal>, label: string) {
+  const field = wrapper.get('[data-tour="account-form-platform"]')
+  await field.get('[role="combobox"]').setValue(label)
+  const option = field.findAll('[role="option"]').find(candidate => candidate.text().trim() === label)
+  expect(option).toBeDefined()
+  await option!.trigger('click')
+}
+
 async function submitApiKeyAccount(
   platform: 'openai' | 'anthropic',
   enableLongContextBilling = false,
   disableUpstreamBillingProbe = false
 ) {
   const wrapper = mountModal()
-  await selectButtonByText(wrapper, platform === 'openai' ? 'OpenAI' : 'admin.accounts.claudeConsole')
+  if (platform === 'openai') await selectPlatform(wrapper, 'OpenAI')
+  else await selectButtonByText(wrapper, 'admin.accounts.claudeConsole')
   if (platform === 'openai') {
     await selectButtonByText(wrapper, 'API Key')
   }
@@ -202,7 +211,7 @@ async function configureContinuationRule(wrapper: ReturnType<typeof mountModal>,
 
 async function openCodexImportStep(toggleClicks = 0, continuation = false) {
   const wrapper = mountModal()
-  await selectButtonByText(wrapper, 'OpenAI')
+  await selectPlatform(wrapper, 'OpenAI')
   for (let click = 0; click < toggleClicks; click += 1) {
     await wrapper.get('[data-testid="openai-long-context-billing-toggle"]').trigger('click')
   }
@@ -245,7 +254,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('saves account-specific anti-truncation rules alongside existing extra', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('account')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-key')
@@ -280,7 +289,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('fills the name and notes from the unsaved API key and its adaptive Chat URL', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Kimi')
+    await selectPlatform(wrapper, 'Kimi')
     await wrapper.get('[data-testid="cn-adaptive-base-url-chat_completions"]').setValue('https://relay.example/v1')
     await wrapper.get('form input[type="password"]').setValue('test-key')
     previewUpstreamGroup.mockResolvedValue({ name: '标准组', notes: '共享账号' })
@@ -299,7 +308,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('creates an API key account with group sync only after opt-in', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('[data-tour="account-form-name"]').setValue('local')
     await wrapper.get('form input[type="password"]').setValue('synthetic-key')
@@ -319,7 +328,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('can create a passthrough account with model filtering enabled', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('filtered passthrough')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('synthetic-key')
@@ -340,7 +349,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-01-31T12:34:00'))
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('expiry account')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
@@ -365,7 +374,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('allows a manually entered expiry to override a preset before account creation', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('custom expiry account')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
@@ -385,7 +394,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
       { id: 2, long_context_pricing_enabled: true },
     ])
 
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await wrapper.get('[data-testid="select-pricing-groups"]').trigger('click')
 
     expect(wrapper.find('[data-testid="openai-long-context-billing-toggle"]').exists()).toBe(false)
@@ -399,7 +408,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
       { id: 2, long_context_pricing_enabled: false },
     ])
 
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await wrapper.get('[data-testid="select-pricing-groups"]').trigger('click')
 
     expect(wrapper.find('[data-testid="openai-long-context-billing-toggle"]').exists()).toBe(true)
@@ -422,7 +431,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('sends the trimmed upstream request id header in extra when filled', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('openai account')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
@@ -443,7 +452,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('sends images_url_to_b64_json in extra when the toggle is enabled', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('openai account')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
@@ -461,7 +470,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
     createAccountMock.mockClear()
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('openai account')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
@@ -476,7 +485,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('persists upstream model metadata after creating an account from preview', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('OpenCode account')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
@@ -490,7 +499,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('includes the current concrete model mapping in preview credentials', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
     await wrapper.get('[data-testid="model-whitelist-selector"]').trigger('click')
@@ -503,7 +512,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('runs formal capability sync after creating an account with explicit mappings', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('Mapped account')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
@@ -526,7 +535,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
       warnings: [{ code: 'upstream_model_metadata_incomplete', message: 'metadata incomplete' }],
     })
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('OpenCode account')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-api-key')
@@ -542,7 +551,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
   // namespace 摊平是仅 OAuth 的兼容开关：API Key 走 chat completions 回退桥时由桥自行摊平
   it('shows the Codex namespace flatten toggle only for OpenAI OAuth accounts', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
 
     expect(wrapper.find('[data-testid="create-openai-flatten-namespaces-toggle"]').exists()).toBe(
       true
@@ -556,7 +565,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('shows the Codex request compression toggle only for OpenAI OAuth accounts', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
 
     expect(wrapper.find('[data-testid="create-codex-request-compression-toggle"]').exists()).toBe(
       true
@@ -578,7 +587,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
     importCodexSessionMock.mockClear()
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await wrapper.get('[data-testid="create-codex-request-compression-toggle"]').trigger('click')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('Codex import')
     await wrapper.get('form#create-account-form').trigger('submit.prevent')
@@ -597,7 +606,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
     importCodexSessionMock.mockClear()
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     expect(wrapper.find('[data-testid="create-codex-video-read-bridge-select"]').exists()).toBe(true)
 
     await wrapper.findComponent('[data-testid="create-codex-video-read-bridge-select"]').vm.$emit('update:modelValue', 'enabled')
@@ -609,7 +618,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     wrapper.unmount()
 
     const apiKeyWrapper = mountModal()
-    await selectButtonByText(apiKeyWrapper, 'OpenAI')
+    await selectPlatform(apiKeyWrapper, 'OpenAI')
     await selectButtonByText(apiKeyWrapper, 'API Key')
     expect(apiKeyWrapper.find('[data-testid="create-codex-video-read-bridge-select"]').exists()).toBe(false)
     apiKeyWrapper.unmount()
@@ -654,7 +663,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
     it('is hidden for OAuth-based creation, which never writes the threshold', async () => {
       const wrapper = mountModal()
-      await selectButtonByText(wrapper, 'OpenAI')
+      await selectPlatform(wrapper, 'OpenAI')
       expect(wrapper.find(toggleSelector).exists()).toBe(false)
 
       await selectButtonByText(wrapper, 'API Key')
@@ -663,7 +672,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
     it('writes the threshold into credentials for API key accounts', async () => {
       const wrapper = mountModal()
-      await selectButtonByText(wrapper, 'OpenAI')
+      await selectPlatform(wrapper, 'OpenAI')
       await selectButtonByText(wrapper, 'API Key')
       await wrapper.get(enabledSelector).setValue(true)
       await wrapper.get(valueSelector).setValue(80)
@@ -678,14 +687,14 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
     it('does not carry the previous value over to the next created account', async () => {
       const wrapper = mountModal()
-      await selectButtonByText(wrapper, 'OpenAI')
+      await selectPlatform(wrapper, 'OpenAI')
       await selectButtonByText(wrapper, 'API Key')
       await wrapper.get(enabledSelector).setValue(true)
       await wrapper.get(valueSelector).setValue(80)
 
       await wrapper.setProps({ show: false })
       await wrapper.setProps({ show: true })
-      await selectButtonByText(wrapper, 'OpenAI')
+      await selectPlatform(wrapper, 'OpenAI')
       await selectButtonByText(wrapper, 'API Key')
 
       expect((wrapper.get(enabledSelector).element as HTMLInputElement).checked).toBe(false)
@@ -696,7 +705,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('submits OpenCode Zen default protocol rules with adaptive endpoints', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenCode')
+    await selectPlatform(wrapper, 'OpenCode')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('oc')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('sk-opencode-zen')
 
@@ -726,7 +735,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('submits OpenCode GO endpoints after switching account type', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenCode')
+    await selectPlatform(wrapper, 'OpenCode')
     await selectButtonByText(wrapper, 'admin.accounts.opencodeGo.accountMode.go')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('oc-go')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('sk-opencode-go')
@@ -811,7 +820,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
     it('creates a by-model provider account from its profile defaults', async () => {
       const wrapper = mountModal()
-      await wrapper.get('[data-testid="platform-button-acme_router"]').trigger('click')
+      await selectPlatform(wrapper, 'Acme Router')
       await wrapper.get('form#create-account-form input[type="text"]').setValue('cc')
       await wrapper.get('form#create-account-form input[type="password"]').setValue('sk-cc')
 
@@ -841,7 +850,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
     it('switches endpoints and default rules with the provider mode', async () => {
       const wrapper = mountModal()
-      await wrapper.get('[data-testid="platform-button-acme_router"]').trigger('click')
+      await selectPlatform(wrapper, 'Acme Router')
       await wrapper.get('[data-testid="generic-account-mode"]').findAll('button')[1].trigger('click')
       await wrapper.get('form#create-account-form input[type="text"]').setValue('cc-team')
       await wrapper.get('form#create-account-form input[type="password"]').setValue('sk-cc')
@@ -862,7 +871,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
     it('creates a by-inbound provider account without protocol rules', async () => {
       const wrapper = mountModal()
-      await wrapper.get('[data-testid="platform-button-acme_chat"]').trigger('click')
+      await selectPlatform(wrapper, 'Acme Chat')
       // 单一接入模式时不显示模式选择。
       expect(wrapper.find('[data-testid="generic-account-mode"]').exists()).toBe(false)
       await wrapper.get('form#create-account-form input[type="text"]').setValue('acme-chat')
@@ -883,8 +892,8 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
     it('falls back to the Kimi default mode after a server-only provider', async () => {
       const wrapper = mountModal()
-      await wrapper.get('[data-testid="platform-button-acme_router"]').trigger('click')
-      await selectButtonByText(wrapper, 'Kimi')
+      await selectPlatform(wrapper, 'Acme Router')
+      await selectPlatform(wrapper, 'Kimi')
       await wrapper.get('form#create-account-form input[type="text"]').setValue('kimi')
       await wrapper.get('form#create-account-form input[type="password"]').setValue('sk-kimi')
 
@@ -899,19 +908,80 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     })
   })
 
-  it('groups the aggregators on their own row below the CN providers', () => {
+  it('exposes the existing platforms once in a labeled searchable field', async () => {
     const wrapper = mountModal()
-    const labels = (testid: string) =>
-      wrapper.get(`[data-testid="${testid}"]`).findAll('button').map(button => button.text().trim())
-    expect(labels('platform-row-cn')).toEqual(['Kimi', 'Zhipu GLM', 'DeepSeek', 'MiniMax'])
-    expect(labels('platform-row-aggregators')).toEqual(['OpenCode', 'Command Code', 'Cline', 'Ollama'])
-    // Ollama Cloud 有专属表单（双额度模式），不得再由平台清单生成一个通用按钮。
-    expect(wrapper.find('[data-testid="platform-button-ollama_cloud"]').exists()).toBe(false)
+    const field = wrapper.get('[data-tour="account-form-platform"]')
+    const input = field.get<HTMLInputElement>('[role="combobox"]')
+    expect(field.get('label').attributes('for')).toBe(input.attributes('id'))
+    expect(input.element.value).toBe('Anthropic')
+    await input.trigger('click')
+    expect(field.findAll('[role="option"]').map(option => option.text().trim())).toEqual([
+      'Anthropic', 'OpenAI', 'Gemini', 'Antigravity', 'Grok', 'TypeSafe / Jev',
+      'Kimi', 'Zhipu GLM', 'DeepSeek', 'MiniMax', 'OpenCode', 'Command Code', 'Cline', 'Ollama',
+    ])
+    expect(field.findAll('[role="option"][aria-selected="true"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="platform-row-cn"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="platform-row-aggregators"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps platform defaults when a search is dismissed or has no match', async () => {
+    const wrapper = mountModal()
+    const field = wrapper.get('[data-tour="account-form-platform"]')
+    const input = field.get<HTMLInputElement>('[role="combobox"]')
+    await input.setValue('unknown-provider')
+    expect(field.findAll('[role="option"]')).toHaveLength(0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(createAccountMock).not.toHaveBeenCalled()
+    await input.trigger('keydown', { key: 'Escape' })
+    expect(input.element.value).toBe('Anthropic')
+    expect(wrapper.text()).toContain('admin.accounts.claudeCode')
+    wrapper.unmount()
+  })
+
+  it('selects a platform with the keyboard without submitting the account', async () => {
+    const wrapper = mountModal()
+    const field = wrapper.get('[data-tour="account-form-platform"]')
+    const input = field.get<HTMLInputElement>('[role="combobox"]')
+    await input.setValue('OpenAI')
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(input.element.value).toBe('OpenAI')
+    expect(input.attributes('aria-expanded')).toBe('false')
+    expect(createAccountMock).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('admin.accounts.types.chatgptOauth')
+    wrapper.unmount()
+  })
+
+  it('clears a pending platform query when the account form is reopened', async () => {
+    const wrapper = mountModal()
+    await wrapper.get('[data-tour="account-form-platform"] [role="combobox"]').setValue('Kimi')
+    await wrapper.setProps({ show: false })
+    await wrapper.setProps({ show: true })
+    const field = wrapper.get('[data-tour="account-form-platform"]')
+    await field.get('[role="combobox"]').trigger('click')
+    expect(field.findAll('[role="option"]')).toHaveLength(14)
+    expect(field.findAll('[role="option"][aria-selected="true"]')[0].text()).toBe('Anthropic')
+    wrapper.unmount()
+  })
+
+  it('preserves TypeSafe endpoint and model defaults through the platform field', async () => {
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'TypeSafe / Jev')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('TypeSafe')
+    await wrapper.get('form#create-account-form input[type="password"]').setValue('fixture-only')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]).toMatchObject({
+      platform: 'typesafe', type: 'apikey', credentials: {
+        base_url: 'https://api.typesafe.ai', api_key: 'fixture-only', model_mapping: { 'jev-latest': 'jev-latest' },
+      },
+    })
+    wrapper.unmount()
   })
 
   it('creates a Cline account without an account type and with only the Chat Completions endpoint', async () => {
     const wrapper = mountModal()
-    await wrapper.get('[data-testid="platform-button-cline"]').trigger('click')
+    await selectPlatform(wrapper, 'Cline')
     // 积分与 ClinePass 共用同一个 Key，按模型计费，不需要选择账号类型。
     expect(wrapper.find('[data-testid="generic-account-mode"]').exists()).toBe(false)
     await wrapper.get('form#create-account-form input[type="text"]').setValue('cline')
@@ -935,7 +1005,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('submits adaptive Kimi protocol endpoints', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Kimi')
+    await selectPlatform(wrapper, 'Kimi')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('Kimi adaptive')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('sk-kimi')
 
@@ -957,7 +1027,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('submits adaptive Kimi Coding Plan Responses endpoint', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Kimi')
+    await selectPlatform(wrapper, 'Kimi')
     await selectButtonByText(wrapper, 'admin.accounts.cnProviders.accountMode.coding')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('Kimi coding')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('sk-kimi-coding')
@@ -980,7 +1050,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('submits adaptive MiniMax protocol endpoints', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'MiniMax')
+    await selectPlatform(wrapper, 'MiniMax')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('MiniMax adaptive')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('sk-minimax')
 
@@ -1002,7 +1072,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('uses the edited adaptive Chat endpoint when previewing upstream models', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Kimi')
+    await selectPlatform(wrapper, 'Kimi')
     await wrapper
       .get('[data-testid="cn-adaptive-base-url-chat_completions"]')
       .setValue('https://relay.example.com/v1')
@@ -1018,7 +1088,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('exposes Agent Identity in the OpenAI authorization methods', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('OpenAI account')
     await wrapper.get('form#create-account-form').trigger('submit.prevent')
 
@@ -1068,7 +1138,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
 
   it('preserves Antigravity account options for every refresh token imported', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Antigravity')
+    await selectPlatform(wrapper, 'Antigravity')
     await wrapper.get('[data-tour="account-form-name"]').setValue('Antigravity import')
     for (const option of ['mixedScheduling', 'allowOverages']) {
       const label = wrapper.findAll('label').find(label => label.text() === `admin.accounts.${option}`)
@@ -1096,7 +1166,7 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     // antigravity upstream 走独立创建 helper，
     // 也必须与其余 API-key 平台一样默认开启探测并传递开关。
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Antigravity')
+    await selectPlatform(wrapper, 'Antigravity')
     await selectButtonByText(wrapper, 'admin.accounts.types.antigravityApikey')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('antigravity relay')
     const baseInput = wrapper
@@ -1192,7 +1262,7 @@ describe('CreateAccountModal gemini explicit cache upstream switch', () => {
 
   it('saves account continuation rules for Gemini API keys', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Gemini')
+    await selectPlatform(wrapper, 'Gemini')
     await selectButtonByText(wrapper, 'admin.accounts.gemini.accountType.apiKeyTitle')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('gemini')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('test-key')
@@ -1204,7 +1274,7 @@ describe('CreateAccountModal gemini explicit cache upstream switch', () => {
 
   it('only offers the switch for a custom base url and sends it on create', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Gemini')
+    await selectPlatform(wrapper, 'Gemini')
     await selectButtonByText(wrapper, 'admin.accounts.gemini.accountType.apiKeyTitle')
     expect(wrapper.find('[data-testid="explicit-cache-upstream-section"]').exists()).toBe(false)
 
@@ -1232,7 +1302,7 @@ describe('CreateAccountModal gemini explicit cache upstream switch', () => {
 
   it('only offers the AI Studio tier for the official base url', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Gemini')
+    await selectPlatform(wrapper, 'Gemini')
     await selectButtonByText(wrapper, 'admin.accounts.gemini.accountType.apiKeyTitle')
     expect(wrapper.find('[data-testid="gemini-oauth-tier"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="gemini-apikey-note"]').exists()).toBe(true)
@@ -1259,7 +1329,7 @@ describe('CreateAccountModal gemini explicit cache upstream switch', () => {
 
   it('shows the OAuth tier fallback only on the OAuth form', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Gemini')
+    await selectPlatform(wrapper, 'Gemini')
     await selectButtonByText(wrapper, 'admin.accounts.gemini.accountType.oauthTitle')
     expect(wrapper.find('[data-testid="gemini-oauth-tier"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="gemini-apikey-note"]').exists()).toBe(false)
@@ -1267,7 +1337,7 @@ describe('CreateAccountModal gemini explicit cache upstream switch', () => {
 
   it('keeps the selected AI Studio tier for the official base url', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Gemini')
+    await selectPlatform(wrapper, 'Gemini')
     await selectButtonByText(wrapper, 'admin.accounts.gemini.accountType.apiKeyTitle')
     await wrapper.get('[data-testid="gemini-apikey-tier"]').setValue('aistudio_paid')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('gemini official')
@@ -1293,7 +1363,7 @@ describe('CreateAccountModal Vertex API key auth', () => {
 
   async function openGeminiVertexApiKeyForm() {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'Gemini')
+    await selectPlatform(wrapper, 'Gemini')
     await selectButtonByText(wrapper, 'admin.accounts.vertexLabel')
     await wrapper.get('[data-testid="vertex-auth-mode-apikey"]').setValue(true)
     await wrapper.get('form#create-account-form input[type="text"]').setValue('vertex api key account')
@@ -1358,7 +1428,7 @@ describe('CreateAccountModal Ollama Cloud protocol and quota mode', () => {
   })
 
   async function selectOllamaCloudPlatform(wrapper: ReturnType<typeof mountModal>) {
-    await selectButtonByText(wrapper, 'Ollama')
+    await selectPlatform(wrapper, 'Ollama')
   }
 
   it('shows the protocol selector with adaptive defaults when Ollama Cloud is selected', async () => {
@@ -1493,7 +1563,7 @@ describe('CreateAccountModal OpenAI ignore default service_tier downgrade', () =
 
   it('defaults OpenAI API key default-tier downgrade override to off and omits it from extra', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
 
     const toggle = wrapper.get('[data-testid="openai-ignore-default-service-tier-downgrade-toggle"]')
@@ -1516,7 +1586,7 @@ describe('CreateAccountModal OpenAI ignore default service_tier downgrade', () =
 
   it('shows custom Base URL hint and submits openai_ignore_default_service_tier_downgrade when enabled', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
 
     await wrapper.get('input[placeholder="https://api.openai.com"]').setValue('http://127.0.0.1:8080/v1')
@@ -1550,7 +1620,7 @@ describe('CreateAccountModal OpenAI ignore default service_tier downgrade', () =
     anthropicWrapper.unmount()
 
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     expect(
       wrapper.find('[data-testid="openai-ignore-default-service-tier-downgrade-toggle"]').exists()
     ).toBe(false)
@@ -1562,12 +1632,12 @@ describe('CreateAccountModal OpenAI ignore default service_tier downgrade', () =
       wrapper.get('[data-testid="openai-ignore-default-service-tier-downgrade-toggle"]').attributes('aria-checked')
     ).toBe('true')
 
-    await selectButtonByText(wrapper, 'Kimi')
+    await selectPlatform(wrapper, 'Kimi')
     expect(
       wrapper.find('[data-testid="openai-ignore-default-service-tier-downgrade-toggle"]').exists()
     ).toBe(false)
 
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     expect(
       wrapper.get('[data-testid="openai-ignore-default-service-tier-downgrade-toggle"]').attributes('aria-checked')
@@ -1576,7 +1646,7 @@ describe('CreateAccountModal OpenAI ignore default service_tier downgrade', () =
 
   it('resets and omits default-tier downgrade override when switching from OpenAI API Key to OAuth', async () => {
     const wrapper = mountModal()
-    await selectButtonByText(wrapper, 'OpenAI')
+    await selectPlatform(wrapper, 'OpenAI')
     await selectButtonByText(wrapper, 'API Key')
     await wrapper.get('input[placeholder="https://api.openai.com"]').setValue('https://relay.example/v1')
     await wrapper.get('[data-testid="openai-ignore-default-service-tier-downgrade-toggle"]').trigger('click')

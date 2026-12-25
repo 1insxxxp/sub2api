@@ -20,6 +20,32 @@
       "evidence": ["docs/design/account-editor-basics.md", "frontend/src/components/passion/__tests__/radioGroup.spec.ts", "frontend/passion-preview/check_account_basics.py"]
     },
     {
+      "id": "vercel-account-platform-search",
+      "source": "https://vercel.com/geist/combobox",
+      "observed": [
+        "Typing tw into the first example filters the list to Two",
+        "Enter chooses the active option, closes the list and displays its label",
+        "Choicebox and Radio guidance reserve large searchable catalogs for Select or Combobox"
+      ],
+      "passionRule": "Compose the public field and combobox for the complete account platform catalog. Keep provider icons, 44px touch options and viewport positioning while the account form retains all platform defaults and submission behavior.",
+      "patterns": [
+        "AccountPlatformPicker"
+      ],
+      "components": [
+        "PFormField",
+        "PCombobox"
+      ],
+      "implementation": [
+        "frontend/src/components/account/CreateAccountModal.vue"
+      ],
+      "status": "adopted",
+      "evidence": [
+        "docs/design/account-platform-picker.md",
+        "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
+        "frontend/passion-preview/check_account_platform.py"
+      ]
+    },
+    {
       "id": "vercel-scheduled-disclosure",
       "source": "https://vercel.com/geist/collapse",
       "observed": [

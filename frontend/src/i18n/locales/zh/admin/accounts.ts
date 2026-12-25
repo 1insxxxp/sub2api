@@ -1,5 +1,7 @@
 export default {
     accounts: {
+      searchPlatforms: '搜索平台名称',
+      noPlatformMatches: '没有与“{query}”匹配的平台',
       clientModels: {
         title: '用户可见模型',
         selectGroup: '选择分组',

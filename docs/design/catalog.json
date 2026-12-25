@@ -73,6 +73,7 @@
   ],
   "patterns": [
     { "name": "AccountEditorBasics", "status": "adopted", "source": "vercel-native-radio", "components": ["PFormField", "PInput", "PTextarea", "PRadioGroup"] },
+    { "name": "AccountPlatformPicker", "status": "adopted", "source": "vercel-account-platform-search", "components": ["PFormField", "PCombobox"] },
     {
       "name": "AccountScheduledTests",
       "status": "adopted",

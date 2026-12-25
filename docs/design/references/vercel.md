@@ -32,6 +32,8 @@
 
 `AdminDataImport` 沿用已登记的 Modal 表单框架，文件字段采用原生选择器和 Passion 按钮，警告及结果分别使用公共反馈与代码块。多文件、校验和请求属于领域逻辑，未新增公共文件上传组件。详见[账号与代理数据导入](../data-import.md)。
 
+`AccountPlatformPicker` 实点 Geist Combobox 的搜索与回车选择，长平台目录使用 `PFormField` 和 `PCombobox`。保留完整目录、厂商图标与原有平台切换函数，不从查询文字自动创建平台。手机继续使用现有可见视口定位和 44px 选项目标，详见[账号平台选择](../account-platform-picker.md)。
+
 `MemberActionForm` 参考团队设置 Members 的角色筛选和 Billing 的分区层级。实点菜单后按 Esc 返回原按钮；桌面菜单行 36px、文字 14px、横向内边距 8px、圆角 6px。账单分区标题 20/26、600。充值来源跨行和操作后余额固定展示是本站业务适配，不复制参考工作区的数据。
 
 `ActionConfirmation` 参考 [Geist 危险操作确认](https://vercel.com/geist/destructive-action-modal)。使用 `PConfirmDialog` 的 480px 桌面布局和手机底部面板，标题、对象、影响说明与分隔操作栏按[浮层契约](../specs/overlays.md)组合。普通确认不代替业务已有的口令、权限或二次验证。
