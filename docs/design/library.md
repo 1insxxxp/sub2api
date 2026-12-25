@@ -8,6 +8,8 @@
 
 `AccountModelEditor` 继续复用 `AccountModelMode` 与 `ModelMappingRow`。前者封装公共单选分段，后者组合公共字段、等宽输入和具名删除。新增、编辑与批量编辑共八处采用同一布局，增删、预设、同步及保存仍归调用方。字段 ID 随映射对象保持稳定，手机纵排与桌面并排来自同一行组件。详见[模式与逐行编辑](account-model-selection.md#模式与逐行编辑)。
 
+Antigravity 与 Compact 的五处专用映射也复用该行。校验通过可选的 `fromError`、`toError` 关联到对应字段，输入不自行改变或清洗模型名。Compact 模式使用公开 `PSelect`，批量开关使用公开 `PCheckbox`，关闭时禁用控件且保留草稿。详见[专用映射与校验](account-model-selection.md#专用映射与校验)。
+
 ## 操作确认
 
 直接使用 `PConfirmDialog` 控制保存、失败与关闭。需要在既有异步流程中询问一次时，应用层提供 `useActionConfirmation`，无需全局对话框或覆盖浏览器方法。危险操作默认聚焦取消；批量操作在打开前固定 ID，标题和说明使用本地化动词、对象与后果。详见[确认组件](specs/overlays.md#pconfirmdialog)。

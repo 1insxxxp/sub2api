@@ -88,6 +88,8 @@ vi.mock('vue-i18n', async () => {
 })
 
 import CreateAccountModal from '../CreateAccountModal.vue'
+import ModelMappingRow from '../ModelMappingRow.vue'
+import { PSelect } from '@/components/passion'
 
 const BaseDialogStub = defineComponent({
   name: 'BaseDialog',
@@ -173,6 +175,52 @@ function mountModal(groups: any[] = []) {
     },
   })
 }
+
+describe('specialized model editor fields', () => {
+  it('uses shared Antigravity mapping rows with immediate field-specific validation', async () => {
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'Antigravity')
+    await flushPromises()
+    const add = wrapper.findAll('button').find(button => button.text().trim() === 'admin.accounts.addMapping')
+    expect(add).toBeDefined()
+    await add!.trigger('click')
+    const row = wrapper.findAllComponents(ModelMappingRow).at(-1)!
+    expect(row).toBeDefined()
+    await row.findAll('input')[0].setValue('invalid*middle')
+    await row.findAll('input')[1].setValue('target*')
+    expect(row.props('fromError')).toBe('admin.accounts.wildcardOnlyAtEnd')
+    expect(row.props('toError')).toBe('admin.accounts.targetNoWildcard')
+    await row.findAll('input')[0].setValue('valid*')
+    await row.findAll('input')[1].setValue('target')
+    expect(row.findAll('[role="alert"]')).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('uses the public Compact selector and preserves separate compact mapping submission', async () => {
+    createAccountMock.mockClear()
+    createAccountMock.mockResolvedValue({ id: 42 })
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'OpenAI')
+    await selectControlByText(wrapper, 'API Key')
+    await wrapper.get('[data-tour="account-form-name"]').setValue('Compact fixture')
+    await wrapper.get('input[type="password"]').setValue('synthetic-secret')
+    const region = wrapper.get('[data-testid="create-compact-settings"]')
+    const select = region.getComponent(PSelect)
+    expect(select.props('label')).toBe('admin.accounts.openai.compactMode')
+    select.vm.$emit('update:modelValue', 'force_off')
+    await region.get('button[data-testid="compact-mapping-add"]').trigger('click')
+    const row = region.getComponent(ModelMappingRow)
+    await row.findAll('input')[0].setValue('gpt-client')
+    await row.findAll('input')[1].setValue('gpt-compact')
+    await wrapper.get('#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]).toMatchObject({
+      extra: { openai_compact_mode: 'force_off' },
+      credentials: { compact_model_mapping: { 'gpt-client': 'gpt-compact' } },
+    })
+    wrapper.unmount()
+  })
+})
 
 async function selectControlByText(wrapper: ReturnType<typeof mountModal>, text: string) {
   const radio = wrapper.findAll('label').find(candidate =>

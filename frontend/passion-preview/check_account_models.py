@@ -36,6 +36,8 @@ def check(browser, args, width, theme, language):
             writes.append((request.method, path))
             return route.abort()
         if url.path.startswith('/api/'):
+            if path == '/admin/accounts/antigravity/default-model-mapping':
+                return route.fulfill(json=dict(code=0, data={'gemini-fixture': 'gemini-fixture'}))
             if path == '/admin/accounts':
                 return route.fulfill(json=dict(code=0, data=dict(items=[fixture], total=1, page=1, page_size=20, pages=1)))
             if path == '/admin/accounts/101':
@@ -79,7 +81,8 @@ def check(browser, args, width, theme, language):
         group = panel.locator('.account-model-mode')
         expect(group).to_have_attribute('role', 'radiogroup')
         choose_mode(panel, 'mapping')
-        add = panel.get_by_role('button', name='添加映射' if language == 'zh' else 'Add Mapping', exact=True)
+        add = panel.get_by_role('button', name='添加映射' if language == 'zh' else 'Add Mapping', exact=True).and_(
+            page.locator('button:not([data-testid="compact-mapping-add"]):not([data-testid="bulk-edit-openai-compact-model-mapping-add"])'))
         add.click()
         add.click()
         rows = panel.locator('.model-mapping-row')
@@ -125,6 +128,78 @@ def check(browser, args, width, theme, language):
         wait_for_toasts()
         rows.last.scroll_into_view_if_needed()
         page.screenshot(path=args.screenshots / f'model-editor-{mode}-{width}-{theme}-{language}.png', animations='disabled')
+
+    def exercise_compact(panel, mode):
+        region = panel.locator('#bulk-edit-openai-compact-model-mapping' if mode == 'bulk'
+                               else f'[data-testid="{mode}-compact-settings"]')
+        if mode == 'bulk':
+            selector = panel.get_by_test_id('bulk-edit-openai-compact-mode-select')
+            expect(selector).to_be_disabled()
+            panel.locator('#bulk-edit-openai-compact-mode-enabled').check()
+            panel.locator('#bulk-edit-openai-compact-model-mapping-enabled').check()
+            add = region.get_by_test_id('bulk-edit-openai-compact-model-mapping-add')
+        else:
+            selector = region.get_by_role('combobox')
+            add = region.get_by_test_id('compact-mapping-add')
+        selector.scroll_into_view_if_needed()
+        selector.press('ArrowDown')
+        options = page.locator('.p-options[data-open="true"]')
+        expect(options).to_be_visible()
+        geometry(options)
+        selector.press('End')
+        selector.press('Enter')
+        expect(selector).to_be_focused()
+        expect(options).to_be_hidden()
+        add.click()
+        add.click()
+        mapping_rows = region.locator('.model-mapping-row')
+        last = mapping_rows.last
+        last.locator('input').nth(0).fill('compact/' + 'long-model-' * 10)
+        last.locator('input').nth(1).fill('provider/compact-model')
+        field_id = last.locator('input').nth(0).get_attribute('id')
+        count = mapping_rows.count()
+        mapping_rows.first.get_by_role('button').click()
+        expect(mapping_rows).to_have_count(count - 1)
+        assert mapping_rows.last.locator('input').nth(0).get_attribute('id') == field_id
+        for row in mapping_rows.all():
+            geometry(row)
+            for field in row.locator('input').all():
+                assert field.evaluate('el => el.labels.length === 1')
+            bounds = row.get_by_role('button').bounding_box()
+            assert bounds['width'] >= 44 and bounds['height'] >= 44, bounds
+        if mode == 'bulk':
+            panel.locator('#bulk-edit-openai-compact-model-mapping-enabled').uncheck()
+            expect(last.locator('input').first).to_be_disabled()
+            expect(add).to_be_disabled()
+            panel.locator('#bulk-edit-openai-compact-model-mapping-enabled').check()
+            expect(last.locator('input').nth(1)).to_have_value('provider/compact-model')
+        wait_for_toasts()
+        last.scroll_into_view_if_needed()
+        page.screenshot(path=args.screenshots / f'model-compact-{mode}-{width}-{theme}-{language}.png', animations='disabled')
+
+    def exercise_antigravity(panel, mode):
+        add = panel.get_by_role('button', name='添加映射' if language == 'zh' else 'Add Mapping', exact=True)
+        add.click()
+        row = panel.locator('.model-mapping-row').last
+        inputs = row.locator('input')
+        inputs.nth(0).fill('invalid*middle')
+        inputs.nth(1).fill('invalid*target')
+        expect(row.get_by_role('alert')).to_have_count(2)
+        for field in inputs.all():
+            expect(field).to_have_attribute('aria-invalid', 'true')
+            expect(page.locator(f'#{field.get_attribute("aria-describedby")}')).to_be_visible()
+            assert field.evaluate('el => el.labels.length === 1')
+        geometry(row)
+        if width >= 640:
+            assert abs(inputs.nth(0).bounding_box()['y'] - inputs.nth(1).bounding_box()['y']) < 1
+        wait_for_toasts()
+        row.scroll_into_view_if_needed()
+        page.screenshot(path=args.screenshots / f'model-antigravity-error-{mode}-{width}-{theme}-{language}.png', animations='disabled')
+        inputs.nth(0).fill('client*')
+        inputs.nth(1).fill('provider')
+        expect(row.get_by_role('alert')).to_have_count(0)
+        expect(inputs.nth(0)).to_have_attribute('aria-invalid', 'false')
+        assert_neutral_focus(inputs.nth(1))
 
     def exercise(panel, mode):
         selector = panel.locator('.account-model-selection')
@@ -234,7 +309,11 @@ def check(browser, args, width, theme, language):
     panel.locator('[data-tour="account-form-type"] input[value="apikey"]').check()
     panel.get_by_test_id('create-api-credentials').locator('input[type="password"]').first.fill('synthetic-secret')
     exercise(panel, 'create')
+    exercise_compact(panel, 'create')
     expect(name).to_have_value('Model draft')
+    platform_picker.get_by_role('combobox').fill('Antigravity')
+    platform_picker.get_by_role('option', name='Antigravity', exact=True).click()
+    exercise_antigravity(panel, 'create')
     page.keyboard.press('Escape')
     expect(panel).to_be_hidden()
     expect(opener).to_be_focused()
@@ -243,6 +322,7 @@ def check(browser, args, width, theme, language):
     panel = page.get_by_role('dialog').filter(has=page.locator('#edit-account-form'))
     expect(panel.locator('.model-selected-list')).to_contain_text('saved-private-model')
     exercise(panel, 'edit')
+    exercise_compact(panel, 'edit')
     page.keyboard.press('Escape')
     expect(panel).to_be_hidden()
     expect(edit).to_be_focused()
@@ -258,9 +338,18 @@ def check(browser, args, width, theme, language):
     expect(panel.locator('.model-mapping-row input').first).to_be_disabled()
     enabled.check()
     expect(panel.locator('.model-mapping-row input').first).to_be_enabled()
+    exercise_compact(panel, 'bulk')
     page.keyboard.press('Escape')
     expect(panel).to_be_hidden()
     expect(bulk).to_be_focused()
+    fixture.update(platform='antigravity', type='oauth', credentials={
+        'model_mapping': {'client-saved': 'provider-saved'}, 'antigravity_project_id': 'synthetic-project'})
+    page.reload()
+    rows = page.locator('[data-mobile-table-row]' if width < 1024 else 'tbody tr[data-row-id]')
+    rows.first.get_by_role('button', name='编辑' if language == 'zh' else 'Edit', exact=True).click()
+    panel = page.get_by_role('dialog').filter(has=page.locator('#edit-account-form'))
+    exercise_antigravity(panel, 'edit')
+    page.keyboard.press('Escape')
     assert not errors, errors
     assert not writes, writes
     assert syncs == ['/admin/accounts/models/sync-upstream-preview', '/admin/accounts/101/models/sync-upstream'], syncs

@@ -72,7 +72,7 @@
     { "name": "PSettingsSection", "layer": "layout", "existing": [], "action": "extract" }
   ],
   "patterns": [
-    { "name": "AccountModelEditor", "status": "adopted", "source": "vercel-account-model-editor", "components": ["PSegmentedControl", "PFormField", "PInput", "PButton", "PIcon", "PIconButton"] },
+    { "name": "AccountModelEditor", "status": "adopted", "source": ["vercel-account-model-editor", "vercel-special-model-fields"], "components": ["PSegmentedControl", "PFormField", "PInput", "PSelect", "PCheckbox", "PButton", "PIcon", "PIconButton"] },
     { "name": "AccountModelSelection", "status": "adopted", "source": "vercel-account-model-selection", "components": ["PButton", "PCheckbox", "PFormField", "PInput", "PSearchInput", "PIcon", "PIconButton"] },
     { "name": "AccountProtocolRules", "status": "adopted", "source": "vercel-protocol-rule-fields", "components": ["PFormField", "PInput", "PSelect", "PCheckbox", "PButton", "PIconButton", "PIcon"] },
     {

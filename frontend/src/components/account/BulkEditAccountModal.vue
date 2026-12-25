@@ -1218,22 +1218,21 @@
               {{ t('admin.accounts.openai.compactModeDesc') }}
             </p>
           </div>
-          <input
-            v-model="enableOpenAICompactMode"
+          <PCheckbox
+            v-model="enableOpenAICompactMode" :label="t('admin.accounts.openai.compactMode')" hide-label
             id="bulk-edit-openai-compact-mode-enabled"
-            type="checkbox"
             aria-controls="bulk-edit-openai-compact-mode"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
         <div
           id="bulk-edit-openai-compact-mode"
           :class="!enableOpenAICompactMode && 'pointer-events-none opacity-50'"
         >
-          <Select
+          <PSelect
             v-model="openAICompactMode"
             data-testid="bulk-edit-openai-compact-mode-select"
             :options="openAICompactModeOptions"
+            :label="t('admin.accounts.openai.compactMode')" :disabled="!enableOpenAICompactMode"
             aria-labelledby="bulk-edit-openai-compact-mode-label"
           />
         </div>
@@ -1254,12 +1253,10 @@
               {{ t('admin.accounts.openai.compactModelMappingDesc') }}
             </p>
           </div>
-          <input
-            v-model="enableOpenAICompactModelMapping"
+          <PCheckbox
+            v-model="enableOpenAICompactModelMapping" :label="t('admin.accounts.openai.compactModelMapping')" hide-label
             id="bulk-edit-openai-compact-model-mapping-enabled"
-            type="checkbox"
             aria-controls="bulk-edit-openai-compact-model-mapping"
-            class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
         <div
@@ -1267,43 +1264,22 @@
           :class="!enableOpenAICompactModelMapping && 'pointer-events-none opacity-50'"
         >
           <div v-if="openAICompactModelMappings.length > 0" class="mb-3 space-y-2">
-            <div
+            <ModelMappingRow
               v-for="(mapping, index) in openAICompactModelMappings"
-              :key="index"
-              class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center"
-            >
-              <input
-                v-model="mapping.from"
-                type="text"
-                class="input min-w-0 flex-1"
-                :placeholder="t('admin.accounts.fromModel')"
-                data-testid="bulk-edit-openai-compact-model-mapping-input"
-              />
-              <span class="rotate-90 self-center text-gray-400 sm:rotate-0">→</span>
-              <input
-                v-model="mapping.to"
-                type="text"
-                class="input min-w-0 flex-1"
-                :placeholder="t('admin.accounts.toModel')"
-                data-testid="bulk-edit-openai-compact-model-mapping-input"
-              />
-              <button
-                type="button"
-                class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-                @click="removeOpenAICompactModelMapping(index)"
-              >
-                <Icon name="trash" size="sm" />
-              </button>
-            </div>
+              :key="getModelMappingKey(mapping)" :index="index"
+              v-model:from="mapping.from" v-model:to="mapping.to" :disabled="!enableOpenAICompactModelMapping"
+              :from-placeholder="t('admin.accounts.fromModel')" :to-placeholder="t('admin.accounts.toModel')"
+              input-test-id="bulk-edit-openai-compact-model-mapping-input"
+              @remove="removeOpenAICompactModelMapping(index)"
+            />
           </div>
-          <button
-            type="button"
-            class="mb-3 w-full rounded-lg border-2 border-dashed border-primary-200 px-4 py-2 text-primary-700 transition-colors hover:border-primary-400 hover:bg-primary-50/60 hover:text-primary-800 dark:border-primary-500/25 dark:text-primary-200 dark:hover:border-primary-400/60 dark:hover:bg-primary-500/10 dark:hover:text-primary-100"
+          <PButton
+            variant="secondary" size="compact" :disabled="!enableOpenAICompactModelMapping"
             data-testid="bulk-edit-openai-compact-model-mapping-add"
             @click="addOpenAICompactModelMapping"
           >
-            + {{ t('admin.accounts.addMapping') }}
-          </button>
+            <PIcon name="plus" />{{ t('admin.accounts.addMapping') }}
+          </PButton>
         </div>
       </div>
 
@@ -1538,7 +1514,7 @@ import GroupSelector from '@/components/common/GroupSelector.vue'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import AccountModelMode from '@/components/account/AccountModelMode.vue'
 import ModelMappingRow from '@/components/account/ModelMappingRow.vue'
-import { PButton, PIcon } from '@/components/passion'
+import { PButton, PCheckbox, PIcon, PSelect } from '@/components/passion'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 import Icon from '@/components/icons/Icon.vue'
 import {

@@ -65,6 +65,29 @@ describe('model mapping row', () => {
     expect(view.get<HTMLButtonElement>('button').element.disabled).toBe(true)
   })
 
+  it('associates separate validation errors with their fields and clears resolved errors', async () => {
+    const view = render(ModelMappingRow, { index: 0, from: '*invalid', to: 'target*',
+      fromError: 'Wildcard must be at the end', toError: 'Target cannot contain a wildcard',
+      inputTestId: 'compact-model-input' })
+    const inputs = view.findAll('input')
+    expect(inputs).toHaveLength(2)
+    for (const input of inputs) {
+      expect(input.attributes('aria-invalid')).toBe('true')
+      expect(input.attributes('data-testid')).toBe('compact-model-input')
+      const message = view.get(`#${input.attributes('aria-describedby')}`)
+      expect(message.attributes('role')).toBe('alert')
+    }
+    expect(view.get(`#${inputs[0].attributes('aria-describedby')}`).text()).toBe('Wildcard must be at the end')
+    expect(view.get(`#${inputs[1].attributes('aria-describedby')}`).text()).toBe('Target cannot contain a wildcard')
+    const id = inputs[0].attributes('id')
+    await view.setProps({ fromError: undefined })
+    expect(inputs[0].attributes('aria-invalid')).toBe('false')
+    expect(inputs[0].attributes('aria-describedby')).toBeUndefined()
+    expect(inputs[0].attributes('id')).toBe(id)
+    expect(inputs[1].attributes('aria-invalid')).toBe('true')
+    expect(view.findAll('[role="alert"]')).toHaveLength(1)
+  })
+
   it('uses unique field IDs across rows and retains them after reordering', async () => {
     const view = mount({ components: { ModelMappingRow }, data: () => ({ rows: [{ id: 'a' }, { id: 'b' }] }),
       template: '<section><ModelMappingRow v-for="(row, index) in rows" :key="row.id" :index="index" :from="row.id" to="target" /></section>' })

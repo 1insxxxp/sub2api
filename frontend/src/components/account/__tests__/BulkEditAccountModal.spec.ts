@@ -3,6 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import BulkEditAccountModal from '../BulkEditAccountModal.vue'
 import ModelWhitelistSelector from '../ModelWhitelistSelector.vue'
+import ModelMappingRow from '../ModelMappingRow.vue'
+import { PSelect } from '@/components/passion'
 import { adminAPI } from '@/api/admin'
 
 const { showError, showSuccess, translate } = vi.hoisted(() => ({
@@ -913,7 +915,8 @@ describe('BulkEditAccountModal', () => {
     })
 
     await wrapper.get('#bulk-edit-openai-compact-mode-enabled').setValue(true)
-    await wrapper.get('[data-testid="bulk-edit-openai-compact-mode-select"]').setValue('force_on')
+    wrapper.findAllComponents(PSelect).find(select => select.props('label') === 'admin.accounts.openai.compactMode')!
+      .vm.$emit('update:modelValue', 'force_on')
     await wrapper.get('#bulk-edit-openai-compact-model-mapping-enabled').setValue(true)
     await wrapper.get('[data-testid="bulk-edit-openai-compact-model-mapping-add"]').trigger('click')
     const inputs = wrapper.findAll('[data-testid="bulk-edit-openai-compact-model-mapping-input"]')
@@ -934,6 +937,36 @@ describe('BulkEditAccountModal', () => {
         }
       }
     })
+  })
+
+  it('disables Compact controls while retaining drafts and stable mapping IDs', async () => {
+    const wrapper = mountModal({ selectedPlatforms: ['openai'], selectedTypes: ['apikey'] })
+    const region = wrapper.get('#bulk-edit-openai-compact-model-mapping')
+    const add = region.get<HTMLButtonElement>('[data-testid="bulk-edit-openai-compact-model-mapping-add"]')
+    expect(add.element.disabled).toBe(true)
+    expect(wrapper.get<HTMLButtonElement>('[data-testid="bulk-edit-openai-compact-mode-select"]').element.disabled).toBe(true)
+    await wrapper.get('#bulk-edit-openai-compact-model-mapping-enabled').setValue(true)
+    await add.trigger('click')
+    await add.trigger('click')
+    const rows = region.findAllComponents(ModelMappingRow)
+    const input = rows[1].findAll('input')[0]
+    await input.setValue('kept-draft')
+    const id = input.attributes('id')
+    await rows[0].get('button').trigger('click')
+    expect(region.get('input').attributes('id')).toBe(id)
+    await wrapper.get('#bulk-edit-openai-compact-model-mapping-enabled').setValue(false)
+    expect(region.get<HTMLInputElement>('input').element.disabled).toBe(true)
+    expect(region.get<HTMLButtonElement>('button').element.disabled).toBe(true)
+    await wrapper.get('#bulk-edit-priority-enabled').setValue(true)
+    await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const payload = vi.mocked(adminAPI.accounts.bulkUpdate).mock.calls[0]?.[1]
+    expect(payload).not.toHaveProperty('credentials.compact_model_mapping')
+    expect(payload).not.toHaveProperty('extra.openai_compact_mode')
+    await wrapper.get('#bulk-edit-openai-compact-model-mapping-enabled').setValue(true)
+    expect(region.get<HTMLInputElement>('input').element.value).toBe('kept-draft')
+    expect(region.get<HTMLInputElement>('input').element.disabled).toBe(false)
+    wrapper.unmount()
   })
 
   it.each(['oauth', 'apikey'])('OpenAI %s 仅关闭自动透传时保留原有模型筛选设置', async (type) => {

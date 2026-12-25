@@ -62,6 +62,8 @@ vi.mock('vue-i18n', async () => {
 })
 
 import EditAccountModal from '../EditAccountModal.vue'
+import ModelMappingRow from '../ModelMappingRow.vue'
+import { PSelect } from '@/components/passion'
 
 const BaseDialogStub = defineComponent({
   name: 'BaseDialog',
@@ -1135,6 +1137,10 @@ describe('EditAccountModal', () => {
 
     const wrapper = mountModal(account)
 
+    const region = wrapper.get('[data-testid="edit-compact-settings"]')
+    expect(region.getComponent(PSelect).props('label')).toBe('admin.accounts.openai.compactMode')
+    expect(region.getComponent(ModelMappingRow).props('from')).toBe('gpt-5.4')
+
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
@@ -1142,6 +1148,23 @@ describe('EditAccountModal', () => {
     expect(updateAccountMock.mock.calls[0]?.[1]?.credentials?.compact_model_mapping).toEqual({
       'gpt-5.4': 'gpt-5.4-openai-compact'
     })
+  })
+
+  it('keeps Antigravity validation associated with shared mapping fields', async () => {
+    const wrapper = mountModal(buildAntigravityAccount())
+    const row = wrapper.getComponent(ModelMappingRow)
+    await row.findAll('input')[0].setValue('*invalid')
+    await row.findAll('input')[1].setValue('target*')
+    expect(row.props('fromError')).toBe('admin.accounts.wildcardOnlyAtEnd')
+    expect(row.props('toError')).toBe('admin.accounts.targetNoWildcard')
+    await row.findAll('input')[0].setValue('client*')
+    await row.findAll('input')[1].setValue('provider')
+    expect(row.findAll('[role="alert"]')).toHaveLength(0)
+    updateAccountMock.mockClear()
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials?.model_mapping).toEqual({ 'client*': 'provider' })
+    wrapper.unmount()
   })
 
   it('loads and submits the per-account OpenAI long-context billing toggle', async () => {
