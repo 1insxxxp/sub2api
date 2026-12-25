@@ -244,81 +244,7 @@
 
           <template v-else>
             <!-- Mode Toggle -->
-            <div
-              :data-testid="account.platform === 'grok' ? 'grok-model-mode-tabs' : undefined"
-              :class="account.platform === 'grok'
-                ? 'mb-4 flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-dark-900'
-                : 'mb-4 flex gap-2'"
-            >
-              <button
-                type="button"
-                @click="modelRestrictionMode = 'whitelist'"
-                :aria-pressed="account.platform === 'grok' ? modelRestrictionMode === 'whitelist' : undefined"
-                :class="account.platform === 'grok'
-                  ? [
-                      'rounded-lg px-3 py-2 text-sm',
-                      modelRestrictionMode === 'whitelist'
-                        ? 'bg-white text-cyan-700 shadow-sm dark:bg-dark-800 dark:text-cyan-300'
-                        : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
-                    ]
-                  : [
-                      'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                      modelRestrictionMode === 'whitelist'
-                        ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-                    ]"
-              >
-                <svg
-                  v-if="account.platform !== 'grok'"
-                  class="mr-1.5 inline h-4 w-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-                {{ t('admin.accounts.modelWhitelist') }}
-              </button>
-              <button
-                type="button"
-                @click="modelRestrictionMode = 'mapping'"
-                :aria-pressed="account.platform === 'grok' ? modelRestrictionMode === 'mapping' : undefined"
-                :class="account.platform === 'grok'
-                  ? [
-                      'rounded-lg px-3 py-2 text-sm',
-                      modelRestrictionMode === 'mapping'
-                        ? 'bg-white text-purple-700 shadow-sm dark:bg-dark-800 dark:text-purple-300'
-                        : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
-                    ]
-                  : [
-                      'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                      modelRestrictionMode === 'mapping'
-                        ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-                    ]"
-              >
-                <svg
-                  v-if="account.platform !== 'grok'"
-                  class="mr-1.5 inline h-4 w-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"
-                  />
-                </svg>
-                {{ t('admin.accounts.modelMapping') }}
-              </button>
-            </div>
+            <AccountModelMode v-model="modelRestrictionMode" :data-testid="account.platform === 'grok' ? 'grok-model-mode-tabs' : undefined" />
 
             <GrokModelDiagnosticsPanel
               v-if="account.platform === 'grok'"
@@ -355,137 +281,37 @@
 
             <!-- Mapping Mode -->
             <div v-else :data-testid="account.platform === 'grok' ? 'grok-model-mapping-editor' : undefined">
-              <div :class="account.platform === 'grok' ? 'mb-3' : 'mb-3 rounded-lg bg-purple-50 p-3 dark:bg-purple-900/20'">
-                <p :class="account.platform === 'grok' ? 'text-xs text-gray-500 dark:text-dark-400' : 'text-xs text-purple-700 dark:text-purple-400'">
-                  <svg
-                    v-if="account.platform !== 'grok'"
-                    class="mr-1 inline h-4 w-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                  {{ t('admin.accounts.mapRequestModels') }}
-                </p>
-              </div>
+              <p class="input-hint mb-3">{{ t('admin.accounts.mapRequestModels') }}</p>
 
             <ModelMappingBulkActions v-model="modelMappings" :allowed-models="allowedModels" />
-              <div
-                v-if="account.platform === 'grok'"
-                class="mb-1.5 grid grid-cols-[minmax(0,1fr)_1rem_minmax(0,1.2fr)_2rem] gap-1.5 text-xs text-gray-500 dark:text-dark-400 sm:gap-2"
-              >
-                <span>{{ t('admin.accounts.grokModelDiagnostics.requestColumn') }}</span>
-                <span></span>
-                <span>{{ t('admin.accounts.grokModelDiagnostics.targetColumn') }}</span>
-              </div>
 
             <!-- Model Mapping List -->
             <div v-if="modelMappings.length > 0" class="mb-3 space-y-2">
-              <div
+              <ModelMappingRow
                 v-for="(mapping, index) in modelMappings"
                 :key="getModelMappingKey(mapping)"
+                v-model:from="mapping.from"
+                v-model:to="mapping.to"
+                :index="index"
                 :data-testid="account.platform === 'grok' ? 'grok-model-mapping-row' : undefined"
-                :class="account.platform === 'grok'
-                  ? 'grid grid-cols-[minmax(0,1fr)_1rem_minmax(0,1.2fr)_2rem] items-center gap-1.5 sm:gap-2'
-                  : 'flex flex-col items-stretch gap-2 sm:flex-row sm:items-center'"
-              >
-                <input
-                  v-model="mapping.from"
-                  type="text"
-                  :aria-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingFromAria', { index: index + 1 }) : undefined"
-                  :class="account.platform === 'grok' ? 'input min-w-0 w-full font-mono text-xs' : 'input min-w-0 flex-1'"
-                  :placeholder="t('admin.accounts.requestModel')"
-                />
-                <Icon
-                  v-if="account.platform === 'grok'"
-                  name="arrowRight"
-                  size="sm"
-                  aria-hidden="true"
-                  class="w-4 shrink-0 text-gray-400"
-                />
-                <svg
-                  v-else
-                  class="h-4 w-4 flex-shrink-0 text-gray-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M14 5l7 7m0 0l-7 7m7-7H3"
-                  />
-                </svg>
-                <input
-                  v-model="mapping.to"
-                  type="text"
-                  :aria-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingTargetAria', { index: index + 1 }) : undefined"
-                  :class="account.platform === 'grok' ? 'input min-w-0 w-full font-mono text-xs' : 'input min-w-0 flex-1'"
-                  :placeholder="t('admin.accounts.actualModel')"
-                />
-                <button
-                  type="button"
-                  @click="removeModelMapping(index)"
-                  :aria-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.removeMappingAria', { index: index + 1 }) : undefined"
-                  :class="account.platform === 'grok'
-                    ? 'rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-dark-700'
-                    : 'rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20'"
-                >
-                  <Icon v-if="account.platform === 'grok'" name="trash" size="sm" aria-hidden="true" />
-                  <svg v-else class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    />
-                  </svg>
-                </button>
-              </div>
+                :from-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingFromAria', { index: index + 1 }) : undefined"
+                :to-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingTargetAria', { index: index + 1 }) : undefined"
+                :remove-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.removeMappingAria', { index: index + 1 }) : undefined"
+                @remove="removeModelMapping(index)"
+              />
             </div>
 
-            <button
-              type="button"
-              @click="addModelMapping"
-              :data-testid="account.platform === 'grok' ? 'grok-model-mapping-add' : undefined"
-              :class="account.platform === 'grok'
-                ? 'mb-3 inline-flex items-center gap-1 py-2 text-xs text-primary-700 dark:text-primary-300'
-                : 'mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300'"
-            >
-              <svg
-                class="mr-1 inline h-4 w-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
+            <PButton variant="secondary" class="mb-3 max-w-full" :data-testid="account.platform === 'grok' ? 'grok-model-mapping-add' : undefined" @click="addModelMapping">
+              <template #leading><PIcon name="plus" /></template>
               {{ t('admin.accounts.addMapping') }}
-            </button>
+            </PButton>
 
               <!-- Quick Add Buttons -->
               <div class="flex flex-wrap gap-2">
-                <button
-                  v-for="preset in presetMappings"
-                  :key="preset.label"
-                  type="button"
-                  @click="addPresetMapping(preset.from, preset.to)"
-                  :class="['rounded-lg px-3 py-1 text-xs transition-colors', preset.color]"
-                >
-                  + {{ preset.label }}
-                </button>
+                <PButton v-for="preset in presetMappings" :key="preset.label" variant="secondary" size="compact" @click="addPresetMapping(preset.from, preset.to)">
+                  <template #leading><PIcon name="plus" /></template>
+                  {{ preset.label }}
+                </PButton>
               </div>
             </div>
           </template>
@@ -870,53 +696,7 @@
 
         <template v-else>
           <!-- Mode Toggle -->
-          <div
-            :data-testid="account.platform === 'grok' ? 'grok-model-mode-tabs' : undefined"
-            :class="account.platform === 'grok'
-              ? 'mb-4 flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-dark-900'
-              : 'mb-4 flex gap-2'"
-          >
-            <button
-              type="button"
-              @click="modelRestrictionMode = 'whitelist'"
-              :aria-pressed="account.platform === 'grok' ? modelRestrictionMode === 'whitelist' : undefined"
-              :class="account.platform === 'grok'
-                ? [
-                    'rounded-lg px-3 py-2 text-sm',
-                    modelRestrictionMode === 'whitelist'
-                      ? 'bg-white text-cyan-700 shadow-sm dark:bg-dark-800 dark:text-cyan-300'
-                      : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
-                  ]
-                : [
-                    'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                    modelRestrictionMode === 'whitelist'
-                      ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-                  ]"
-            >
-              {{ t('admin.accounts.modelWhitelist') }}
-            </button>
-            <button
-              type="button"
-              @click="modelRestrictionMode = 'mapping'"
-              :aria-pressed="account.platform === 'grok' ? modelRestrictionMode === 'mapping' : undefined"
-              :class="account.platform === 'grok'
-                ? [
-                    'rounded-lg px-3 py-2 text-sm',
-                    modelRestrictionMode === 'mapping'
-                      ? 'bg-white text-purple-700 shadow-sm dark:bg-dark-800 dark:text-purple-300'
-                      : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
-                  ]
-                : [
-                    'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                    modelRestrictionMode === 'mapping'
-                      ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-                  ]"
-            >
-              {{ t('admin.accounts.modelMapping') }}
-            </button>
-          </div>
+          <AccountModelMode v-model="modelRestrictionMode" :data-testid="account.platform === 'grok' ? 'grok-model-mode-tabs' : undefined" />
 
           <GrokModelDiagnosticsPanel
             v-if="account.platform === 'grok'"
@@ -953,109 +733,36 @@
 
           <!-- Mapping Mode -->
           <div v-else :data-testid="account.platform === 'grok' ? 'grok-model-mapping-editor' : undefined">
-            <div :class="account.platform === 'grok' ? 'mb-3' : 'mb-3 rounded-lg bg-purple-50 p-3 dark:bg-purple-900/20'">
-              <p :class="account.platform === 'grok' ? 'text-xs text-gray-500 dark:text-dark-400' : 'text-xs text-purple-700 dark:text-purple-400'">
-                {{ t('admin.accounts.mapRequestModels') }}
-              </p>
-            </div>
+            <p class="input-hint mb-3">{{ t('admin.accounts.mapRequestModels') }}</p>
 
             <ModelMappingBulkActions v-model="modelMappings" :allowed-models="allowedModels" />
-            <div
-              v-if="account.platform === 'grok'"
-              class="mb-1.5 grid grid-cols-[minmax(0,1fr)_1rem_minmax(0,1.2fr)_2rem] gap-1.5 text-xs text-gray-500 dark:text-dark-400 sm:gap-2"
-            >
-              <span>{{ t('admin.accounts.grokModelDiagnostics.requestColumn') }}</span>
-              <span></span>
-              <span>{{ t('admin.accounts.grokModelDiagnostics.targetColumn') }}</span>
-            </div>
 
             <div v-if="modelMappings.length > 0" class="mb-3 space-y-2">
-              <div
+              <ModelMappingRow
                 v-for="(mapping, index) in modelMappings"
                 :key="'oauth-' + getModelMappingKey(mapping)"
+                v-model:from="mapping.from"
+                v-model:to="mapping.to"
+                :index="index"
                 :data-testid="account.platform === 'grok' ? 'grok-model-mapping-row' : undefined"
-                :class="account.platform === 'grok'
-                  ? 'grid grid-cols-[minmax(0,1fr)_1rem_minmax(0,1.2fr)_2rem] items-center gap-1.5 sm:gap-2'
-                  : 'flex flex-col items-stretch gap-2 sm:flex-row sm:items-center'"
-              >
-                <input
-                  v-model="mapping.from"
-                  type="text"
-                  :aria-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingFromAria', { index: index + 1 }) : undefined"
-                  :class="account.platform === 'grok' ? 'input min-w-0 w-full font-mono text-xs' : 'input min-w-0 flex-1'"
-                  :placeholder="t('admin.accounts.requestModel')"
-                />
-                <Icon
-                  v-if="account.platform === 'grok'"
-                  name="arrowRight"
-                  size="sm"
-                  aria-hidden="true"
-                  class="w-4 shrink-0 text-gray-400"
-                />
-                <svg
-                  v-else
-                  class="h-4 w-4 flex-shrink-0 text-gray-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M14 5l7 7m0 0l-7 7m7-7H3"
-                  />
-                </svg>
-                <input
-                  v-model="mapping.to"
-                  type="text"
-                  :aria-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingTargetAria', { index: index + 1 }) : undefined"
-                  :class="account.platform === 'grok' ? 'input min-w-0 w-full font-mono text-xs' : 'input min-w-0 flex-1'"
-                  :placeholder="t('admin.accounts.actualModel')"
-                />
-                <button
-                  type="button"
-                  @click="removeModelMapping(index)"
-                  :aria-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.removeMappingAria', { index: index + 1 }) : undefined"
-                  :class="account.platform === 'grok'
-                    ? 'rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-dark-700'
-                    : 'rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20'"
-                >
-                  <Icon v-if="account.platform === 'grok'" name="trash" size="sm" aria-hidden="true" />
-                  <svg v-else class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    />
-                  </svg>
-                </button>
-              </div>
+                :from-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingFromAria', { index: index + 1 }) : undefined"
+                :to-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.mappingTargetAria', { index: index + 1 }) : undefined"
+                :remove-label="account.platform === 'grok' ? t('admin.accounts.grokModelDiagnostics.removeMappingAria', { index: index + 1 }) : undefined"
+                @remove="removeModelMapping(index)"
+              />
             </div>
 
-            <button
-              type="button"
-              @click="addModelMapping"
-              :data-testid="account.platform === 'grok' ? 'grok-model-mapping-add' : undefined"
-              :class="account.platform === 'grok'
-                ? 'mb-3 inline-flex items-center gap-1 py-2 text-xs text-primary-700 dark:text-primary-300'
-                : 'mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300'"
-            >
-              + {{ t('admin.accounts.addMapping') }}
-            </button>
+            <PButton variant="secondary" class="mb-3 max-w-full" :data-testid="account.platform === 'grok' ? 'grok-model-mapping-add' : undefined" @click="addModelMapping">
+              <template #leading><PIcon name="plus" /></template>
+              {{ t('admin.accounts.addMapping') }}
+            </PButton>
 
             <!-- Quick Add Buttons -->
             <div class="flex flex-wrap gap-2">
-              <button
-                v-for="preset in presetMappings"
-                :key="'oauth-' + preset.label"
-                type="button"
-                @click="addPresetMapping(preset.from, preset.to)"
-                :class="['rounded-lg px-3 py-1 text-xs transition-colors', preset.color]"
-              >
-                + {{ preset.label }}
-              </button>
+              <PButton v-for="preset in presetMappings" :key="'oauth-' + preset.label" variant="secondary" size="compact" @click="addPresetMapping(preset.from, preset.to)">
+                <template #leading><PIcon name="plus" /></template>
+                {{ preset.label }}
+              </PButton>
             </div>
           </div>
         </template>
@@ -1151,58 +858,7 @@
           <label class="input-label">{{ t('admin.accounts.modelRestriction') }}</label>
 
           <!-- Mode Toggle -->
-          <div class="mb-4 flex gap-2">
-            <button
-              type="button"
-              @click="modelRestrictionMode = 'whitelist'"
-              :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                modelRestrictionMode === 'whitelist'
-                  ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-              ]"
-            >
-              <svg
-                class="mr-1.5 inline h-4 w-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              {{ t('admin.accounts.modelWhitelist') }}
-            </button>
-            <button
-              type="button"
-              @click="modelRestrictionMode = 'mapping'"
-              :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                modelRestrictionMode === 'mapping'
-                  ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-              ]"
-            >
-              <svg
-                class="mr-1.5 inline h-4 w-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"
-                />
-              </svg>
-              {{ t('admin.accounts.modelMapping') }}
-            </button>
-          </div>
+          <AccountModelMode v-model="modelRestrictionMode" />
 
           <!-- Whitelist Mode -->
           <div v-if="modelRestrictionMode === 'whitelist'">
@@ -1217,107 +873,32 @@
 
           <!-- Mapping Mode -->
           <div v-else>
-            <div class="mb-3 rounded-lg bg-purple-50 p-3 dark:bg-purple-900/20">
-              <p class="text-xs text-purple-700 dark:text-purple-400">
-                <svg
-                  class="mr-1 inline h-4 w-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-                {{ t('admin.accounts.mapRequestModels') }}
-              </p>
-            </div>
+            <p class="input-hint mb-3">{{ t('admin.accounts.mapRequestModels') }}</p>
 
             <ModelMappingBulkActions v-model="modelMappings" :allowed-models="allowedModels" />
             <!-- Model Mapping List -->
             <div v-if="modelMappings.length > 0" class="mb-3 space-y-2">
-              <div
+              <ModelMappingRow
                 v-for="(mapping, index) in modelMappings"
                 :key="getModelMappingKey(mapping)"
-                class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center"
-              >
-                <input
-                  v-model="mapping.from"
-                  type="text"
-                  class="input min-w-0 flex-1"
-                  :placeholder="t('admin.accounts.requestModel')"
-                />
-                <svg
-                  class="h-4 w-4 flex-shrink-0 text-gray-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M14 5l7 7m0 0l-7 7m7-7H3"
-                  />
-                </svg>
-                <input
-                  v-model="mapping.to"
-                  type="text"
-                  class="input min-w-0 flex-1"
-                  :placeholder="t('admin.accounts.actualModel')"
-                />
-                <button
-                  type="button"
-                  @click="removeModelMapping(index)"
-                  class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-                >
-                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    />
-                  </svg>
-                </button>
-              </div>
+                v-model:from="mapping.from"
+                v-model:to="mapping.to"
+                :index="index"
+                @remove="removeModelMapping(index)"
+              />
             </div>
 
-            <button
-              type="button"
-              @click="addModelMapping"
-              class="mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
-            >
-              <svg
-                class="mr-1 inline h-4 w-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
+            <PButton variant="secondary" class="mb-3 max-w-full" @click="addModelMapping">
+              <template #leading><PIcon name="plus" /></template>
               {{ t('admin.accounts.addMapping') }}
-            </button>
+            </PButton>
 
             <!-- Quick Add Buttons -->
             <div class="flex flex-wrap gap-2">
-              <button
-                v-for="preset in presetMappings"
-                :key="preset.label"
-                type="button"
-                @click="addPresetMapping(preset.from, preset.to)"
-                :class="['rounded-lg px-3 py-1 text-xs transition-colors', preset.color]"
-              >
-                + {{ preset.label }}
-              </button>
+              <PButton v-for="preset in presetMappings" :key="preset.label" variant="secondary" size="compact" @click="addPresetMapping(preset.from, preset.to)">
+                <template #leading><PIcon name="plus" /></template>
+                {{ preset.label }}
+              </PButton>
             </div>
           </div>
         </div>
@@ -1400,32 +981,7 @@
           <label class="input-label">{{ t('admin.accounts.modelRestriction') }}</label>
 
           <!-- Mode Toggle -->
-          <div class="mb-4 flex gap-2">
-            <button
-              type="button"
-              @click="modelRestrictionMode = 'whitelist'"
-              :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                modelRestrictionMode === 'whitelist'
-                  ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-              ]"
-            >
-              {{ t('admin.accounts.modelWhitelist') }}
-            </button>
-            <button
-              type="button"
-              @click="modelRestrictionMode = 'mapping'"
-              :class="[
-                'flex-1 rounded-lg px-4 py-2 text-sm font-medium transition-all',
-                modelRestrictionMode === 'mapping'
-                  ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-              ]"
-            >
-              {{ t('admin.accounts.modelMapping') }}
-            </button>
-          </div>
+          <AccountModelMode v-model="modelRestrictionMode" />
 
           <!-- Whitelist Mode -->
           <div v-if="modelRestrictionMode === 'whitelist'">
@@ -1439,28 +995,26 @@
           <!-- Mapping Mode -->
           <div v-else class="space-y-3">
             <ModelMappingBulkActions v-model="modelMappings" :allowed-models="allowedModels" />
-            <div v-for="(mapping, index) in modelMappings" :key="getModelMappingKey(mapping)" class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
-              <input v-model="mapping.from" type="text" class="input min-w-0 flex-1" :placeholder="t('admin.accounts.fromModel')" />
-              <span class="rotate-90 self-center text-gray-400 sm:rotate-0">→</span>
-              <input v-model="mapping.to" type="text" class="input min-w-0 flex-1" :placeholder="t('admin.accounts.toModel')" />
-              <button type="button" @click="modelMappings.splice(index, 1)" class="text-red-500 hover:text-red-700">
-                <Icon name="trash" size="sm" />
-              </button>
-            </div>
-            <button type="button" @click="modelMappings.push({ from: '', to: '' })" class="btn btn-secondary text-sm">
-              + {{ t('admin.accounts.addMapping') }}
-            </button>
+            <ModelMappingRow
+              v-for="(mapping, index) in modelMappings"
+              :key="getModelMappingKey(mapping)"
+              v-model:from="mapping.from"
+              v-model:to="mapping.to"
+              :index="index"
+              :from-placeholder="t('admin.accounts.fromModel')"
+              :to-placeholder="t('admin.accounts.toModel')"
+              @remove="modelMappings.splice(index, 1)"
+            />
+            <PButton variant="secondary" class="mb-3 max-w-full" @click="modelMappings.push({ from: '', to: '' })">
+              <template #leading><PIcon name="plus" /></template>
+              {{ t('admin.accounts.addMapping') }}
+            </PButton>
             <!-- Bedrock Preset Mappings -->
             <div class="flex flex-wrap gap-2">
-              <button
-                v-for="preset in bedrockPresets"
-                :key="preset.from"
-                type="button"
-                @click="modelMappings.push({ from: preset.from, to: preset.to })"
-                :class="['rounded-lg px-3 py-1 text-xs transition-colors', preset.color]"
-              >
-                + {{ preset.label }}
-              </button>
+              <PButton v-for="preset in bedrockPresets" :key="preset.from" variant="secondary" size="compact" @click="modelMappings.push({ from: preset.from, to: preset.to })">
+                <template #leading><PIcon name="plus" /></template>
+                {{ preset.label }}
+              </PButton>
             </div>
           </div>
         </div>
@@ -1552,9 +1106,7 @@
 
         <!-- Mapping Mode Only (no toggle for Antigravity) -->
         <div>
-          <div class="mb-3 rounded-lg bg-purple-50 p-3 dark:bg-purple-900/20">
-            <p class="text-xs text-purple-700 dark:text-purple-400">{{ t('admin.accounts.mapRequestModels') }}</p>
-          </div>
+          <p class="input-hint mb-3">{{ t('admin.accounts.mapRequestModels') }}</p>
 
           <div class="mb-3 flex flex-wrap gap-2">
             <button
@@ -3609,7 +3161,7 @@ import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import UpstreamRequestIdHeaderField from '@/components/account/UpstreamRequestIdHeaderField.vue'
 import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButton.vue'
 import AccountBasicFields from '@/components/account/AccountBasicFields.vue'
-import { PFormField, PInput, PRadioGroup } from '@/components/passion'
+import { PButton, PFormField, PIcon, PInput, PRadioGroup } from '@/components/passion'
 import './accountApiCredentials.css'
 import OpenAIImageSizeTiersField from '@/components/account/OpenAIImageSizeTiersField.vue'
 import {
@@ -3624,6 +3176,8 @@ import ProxySelector from '@/components/common/ProxySelector.vue'
 import ProxyAdBanner from '@/components/common/ProxyAdBanner.vue'
 import GroupSelector from '@/components/common/GroupSelector.vue'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
+import AccountModelMode from '@/components/account/AccountModelMode.vue'
+import ModelMappingRow from '@/components/account/ModelMappingRow.vue'
 import ModelMappingBulkActions from '@/components/account/ModelMappingBulkActions.vue'
 import AccountAntiTruncationEditor from '@/components/account/AccountAntiTruncationEditor.vue'
 import AnthropicCacheTTLField from '@/components/account/AnthropicCacheTTLField.vue'

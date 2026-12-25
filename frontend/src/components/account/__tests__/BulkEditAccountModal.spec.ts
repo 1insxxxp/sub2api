@@ -167,13 +167,30 @@ describe('BulkEditAccountModal', () => {
   it('antigravity 映射预设包含图片映射并过滤 OpenAI 预设', async () => {
     const wrapper = mountModal()
 
-    const mappingTab = wrapper.findAll('button').find((btn) => btn.text().includes('admin.accounts.modelMapping'))
-    expect(mappingTab).toBeTruthy()
-    await mappingTab!.trigger('click')
+    await wrapper.get('#bulk-edit-model-restriction-enabled').setValue(true)
+    await wrapper.get('.account-model-mode input[value="mapping"]').setValue(true)
 
     expect(wrapper.text()).toContain('3.1-Flash-Image透传')
     expect(wrapper.text()).toContain('3-Pro-Image→3.1')
     expect(wrapper.text()).not.toContain('GPT-5.3 Codex Spark')
+  })
+
+  it('only enables shared mode and mapping controls after selecting the bulk field', async () => {
+    const wrapper = mountModal()
+    const mapping = wrapper.get<HTMLInputElement>('.account-model-mode input[value="mapping"]')
+    expect(mapping.element.disabled).toBe(true)
+    await wrapper.get('#bulk-edit-model-restriction-enabled').setValue(true)
+    expect(mapping.element.disabled).toBe(false)
+    await mapping.setValue(true)
+    const add = wrapper.findAll('button').find(button => button.text() === 'admin.accounts.addMapping')!
+    await add.trigger('click')
+    expect(wrapper.findAll('.model-mapping-row')).toHaveLength(1)
+    await wrapper.get('.model-mapping-row input').setValue('client/draft')
+    await wrapper.get('#bulk-edit-model-restriction-enabled').setValue(false)
+    expect(wrapper.findAll('.model-mapping-row input').every(input => (input.element as HTMLInputElement).disabled)).toBe(true)
+    expect((add.element as HTMLButtonElement).disabled).toBe(true)
+    await wrapper.get('#bulk-edit-model-restriction-enabled').setValue(true)
+    expect((wrapper.get('.model-mapping-row input').element as HTMLInputElement).value).toBe('client/draft')
   })
 
   it('仅勾选模型限制且白名单留空时，应提交空 model_mapping 以支持所有模型', async () => {

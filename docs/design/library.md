@@ -6,6 +6,8 @@
 
 后续账号模型入口复用此组合及其[完整契约](account-model-selection.md)。通用 `PMultiSelect` 仍为规划组件，不能由本领域组合的交付推断其已实现。
 
+`AccountModelEditor` 继续复用 `AccountModelMode` 与 `ModelMappingRow`。前者封装公共单选分段，后者组合公共字段、等宽输入和具名删除。新增、编辑与批量编辑共八处采用同一布局，增删、预设、同步及保存仍归调用方。字段 ID 随映射对象保持稳定，手机纵排与桌面并排来自同一行组件。详见[模式与逐行编辑](account-model-selection.md#模式与逐行编辑)。
+
 ## 操作确认
 
 直接使用 `PConfirmDialog` 控制保存、失败与关闭。需要在既有异步流程中询问一次时，应用层提供 `useActionConfirmation`，无需全局对话框或覆盖浏览器方法。危险操作默认聚焦取消；批量操作在打开前固定 ID，标题和说明使用本地化动词、对象与后果。详见[确认组件](specs/overlays.md#pconfirmdialog)。

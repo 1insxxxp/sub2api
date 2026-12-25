@@ -9,6 +9,17 @@
   },
   "entries": [
     {
+      "id": "vercel-account-model-editor",
+      "source": "https://vercel.com/geist/radio",
+      "observed": ["Selecting Option 2 clears Option 1 in the same native radio group", "Both light and dark examples preserve named labels and neutral selected controls"],
+      "passionRule": "Compose native radio segments and named mapping fields. Use neutral selected states, monospace model IDs, stable object keys, mobile stacked fields and named 44px removal controls. Keep all parent model transformations and submission rules.",
+      "patterns": ["AccountModelEditor"],
+      "components": ["PSegmentedControl", "PFormField", "PInput", "PButton", "PIcon", "PIconButton"],
+      "implementation": ["frontend/src/components/account/AccountModelMode.vue", "frontend/src/components/account/ModelMappingRow.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/account-model-selection.md", "frontend/src/components/account/__tests__/AccountModelEditor.spec.ts", "frontend/src/components/account/__tests__/EditAccountModal.grokUpstream.spec.ts", "frontend/passion-preview/check_account_models.py"]
+    },
+    {
       "id": "vercel-account-model-selection",
       "source": "https://vercel.com/geist/multi-select",
       "observed": ["The trigger summarizes the selected count", "Checkbox rows toggle independently without closing the popup", "Light and dark variants share compact neutral popup surfaces"],

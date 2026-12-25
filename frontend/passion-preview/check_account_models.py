@@ -66,6 +66,66 @@ def check(browser, args, width, theme, language):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
         assert 'admin.accounts.' not in region.inner_text()
 
+    def wait_for_toasts():
+        page.mouse.move(0, 0)
+        expect(page.locator('.p-toast:visible')).to_have_count(0, timeout=20000)
+
+    def choose_mode(panel, value):
+        radio = panel.locator(f'.account-model-mode input[value="{value}"]')
+        panel.locator(f'.account-model-mode label:has(input[value="{value}"])').click()
+        expect(radio).to_be_checked()
+
+    def exercise_editor(panel, mode):
+        group = panel.locator('.account-model-mode')
+        expect(group).to_have_attribute('role', 'radiogroup')
+        choose_mode(panel, 'mapping')
+        add = panel.get_by_role('button', name='添加映射' if language == 'zh' else 'Add Mapping', exact=True)
+        add.click()
+        add.click()
+        rows = panel.locator('.model-mapping-row')
+        count = rows.count()
+        last = rows.last
+        inputs = last.locator('input')
+        draft = ' client/' + 'long-model-' * 10 + '<raw> '
+        inputs.nth(0).fill(draft)
+        last_id = inputs.nth(0).get_attribute('id')
+        inputs.nth(1).fill('provider/kept-target')
+        assert_neutral_focus(inputs.nth(1))
+        for row in rows.all():
+            geometry(row)
+            for field in row.locator('input').all():
+                assert field.evaluate('el => el.labels.length === 1')
+                if width < 1024:
+                    assert field.evaluate('el => parseFloat(getComputedStyle(el).fontSize) >= 16')
+            button = row.get_by_role('button')
+            bounds = button.bounding_box()
+            assert bounds and bounds['width'] >= 44 and bounds['height'] >= 44, bounds
+            assert button.get_attribute('aria-label')
+        rows.first.get_by_role('button').click()
+        expect(rows).to_have_count(count - 1)
+        expect(rows.last.locator('input').nth(0)).to_have_value(draft)
+        assert rows.last.locator('input').nth(0).get_attribute('id') == last_id
+        mapping_radio = group.locator('input[value="mapping"]')
+        mapping_radio.focus()
+        mapping_radio.press('ArrowLeft')
+        expect(group.locator('input[value="whitelist"]')).to_be_checked()
+        group.locator('input[value="whitelist"]').press('ArrowRight')
+        expect(group.locator('input[value="mapping"]')).to_be_checked()
+        expected_focus = group.evaluate('''el => {
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--p-color-input-focus)';
+          el.append(probe);
+          const color = getComputedStyle(probe).color;
+          probe.remove();
+          return color;
+        }''')
+        expect(group.locator('input[value="mapping"] + span')).to_have_css('outline-color', expected_focus)
+        expect(rows.last.locator('input').nth(0)).to_have_value(draft)
+        expect(rows.last.locator('input').nth(1)).to_have_value('provider/kept-target')
+        wait_for_toasts()
+        rows.last.scroll_into_view_if_needed()
+        page.screenshot(path=args.screenshots / f'model-editor-{mode}-{width}-{theme}-{language}.png', animations='disabled')
+
     def exercise(panel, mode):
         selector = panel.locator('.account-model-selection')
         expect(selector).to_be_visible()
@@ -126,6 +186,7 @@ def check(browser, args, width, theme, language):
         expect(selected).to_contain_text('synced-private-model')
         expect(selected).to_contain_text(custom_name)
         expect(selector.locator('.model-picker-panel')).to_be_hidden()
+        wait_for_toasts()
         selected.scroll_into_view_if_needed()
         page.screenshot(path=args.screenshots / f'model-selected-{mode}-{width}-{theme}-{language}.png', animations='disabled')
         selected.locator('li').filter(has=page.get_by_text(custom_name, exact=True)).get_by_role('button').click()
@@ -133,7 +194,7 @@ def check(browser, args, width, theme, language):
         custom.fill('provider/real-model-preview')
         selector.locator('.model-custom-field button').click()
 
-        panel.get_by_role('button', name='模型映射' if language == 'zh' else 'Model Mapping', exact=True).click()
+        choose_mode(panel, 'mapping')
         actions = panel.locator('.model-mapping-bulk-actions')
         expect(actions).to_be_visible()
         prefix = actions.get_by_test_id('model-mapping-prefix')
@@ -154,10 +215,12 @@ def check(browser, args, width, theme, language):
             if width < 1024:
                 assert field.evaluate('el => parseFloat(getComputedStyle(el).fontSize) >= 16')
         geometry(actions)
+        wait_for_toasts()
         actions.get_by_test_id('cleanup-mapping-targets').scroll_into_view_if_needed()
         page.screenshot(path=args.screenshots / f'model-mapping-{mode}-{width}-{theme}-{language}.png', animations='disabled')
         actions.get_by_test_id('cleanup-mapping-targets').click()
-        panel.get_by_role('button', name='模型白名单' if language == 'zh' else 'Model Whitelist', exact=True).click()
+        exercise_editor(panel, mode)
+        choose_mode(panel, 'whitelist')
         expect(selector.locator('.model-selected-list')).to_contain_text('synced-private-model')
 
     opener = page.locator('.account-create-action')
@@ -183,6 +246,21 @@ def check(browser, args, width, theme, language):
     page.keyboard.press('Escape')
     expect(panel).to_be_hidden()
     expect(edit).to_be_focused()
+    rows.first.get_by_role('checkbox').check()
+    bulk = page.locator('.account-bulk-bar').get_by_role('button', name='批量编辑账号' if language == 'zh' else 'Bulk Edit', exact=True)
+    bulk.click()
+    panel = page.get_by_role('dialog').filter(has=page.locator('#bulk-edit-account-form'))
+    expect(panel.locator('.account-model-mode input[value="mapping"]')).to_be_disabled()
+    enabled = panel.locator('#bulk-edit-model-restriction-enabled')
+    enabled.check()
+    exercise_editor(panel, 'bulk')
+    enabled.uncheck()
+    expect(panel.locator('.model-mapping-row input').first).to_be_disabled()
+    enabled.check()
+    expect(panel.locator('.model-mapping-row input').first).to_be_enabled()
+    page.keyboard.press('Escape')
+    expect(panel).to_be_hidden()
+    expect(bulk).to_be_focused()
     assert not errors, errors
     assert not writes, writes
     assert syncs == ['/admin/accounts/models/sync-upstream-preview', '/admin/accounts/101/models/sync-upstream'], syncs

@@ -20,6 +20,8 @@
 
 ## 当前已采用的模式
 
+`AccountModelEditor` 复核 Geist Radio 的浅深主题与原生组选中行为。账号模型模式采用公共分段单选，映射行采用两项具名等宽字段、方向图标和 44px 删除，手机纵排。快捷预设复用公共按钮，领域计算与保存保持原流程。详见[账号模型配置](../account-model-selection.md#模式与逐行编辑)。
+
 `AccessPolicyEditor` 参考团队设置 Key Issuers 的 24/32、600 主标题和 36px 主操作，以及 Security & Privacy 的 20/26、600 分区标题和 32px 次操作。按钮 14px、500、圆角 6px。本站密钥区内嵌于系统设置，采用分区层级；移动端操作目标至少 44px。参考站 Access Groups 创建及搜索不可用，本站的[权限选择网格](../specs/inputs.md#pcheckbox)和全权二次确认按自身业务设计。
 
 `ResponsiveFormDialog` 参考 [Geist Modal](https://vercel.com/geist/modal) 的 Sticky 与 Mobile sheet with inputs。普通桌面表单 540px，窄屏全宽贴底，深色正文黑底，操作区采用相邻灰阶。保留 Passion 的关闭入口与 44px 触控目标，操作区可因触屏和安全区增高。尺寸和焦点规则见[普通表单](../specs/overlays.md#pdialog)。

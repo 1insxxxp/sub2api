@@ -501,11 +501,11 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
     await target.setValue('grok-4.5')
     await wrapper.get('[data-testid="grok-diagnostics-sync"]').trigger('click')
     await flushPromises()
-    const whitelist = wrapper.findAll('button').find((button) => button.text() === 'admin.accounts.modelWhitelist')
-    await whitelist!.trigger('click')
+    const whitelist = wrapper.get('.account-model-mode input[value="whitelist"]')
+    await whitelist!.setValue(true)
     await wrapper.get('[data-testid="emit-upstream-sync-finished"]').trigger('click')
     await flushPromises()
-    await wrapper.findAll('button').find((button) => button.text() === 'admin.accounts.modelMapping')!.trigger('click')
+    await wrapper.get('.account-model-mode input[value="mapping"]').setValue(true)
 
     expect((wrapper.get('input[placeholder="admin.accounts.actualModel"]').element as HTMLInputElement).value).toBe('grok-4.5')
     expect(showSuccessMock).not.toHaveBeenCalled()
@@ -524,11 +524,11 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
     expect(wrapper.find('[data-testid="grok-model-diagnostics"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="grok-diagnostics-sync"]').exists()).toBe(true)
 
-    await wrapper.findAll('button').find((button) => button.text() === 'admin.accounts.modelMapping')!.trigger('click')
+    await wrapper.get('.account-model-mode input[value="mapping"]').setValue(true)
     expect(wrapper.find('[data-testid="grok-model-diagnostics"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="grok-diagnostics-sync"]').exists()).toBe(true)
 
-    await wrapper.findAll('button').find((button) => button.text() === 'admin.accounts.modelWhitelist')!.trigger('click')
+    await wrapper.get('.account-model-mode input[value="whitelist"]').setValue(true)
     expect(wrapper.find('[data-testid="grok-model-diagnostics"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="grok-diagnostics-sync"]').exists()).toBe(true)
   })
@@ -742,13 +742,13 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
 
     const wrapper = mountModal(account)
     await flushPromises()
-    await wrapper.findAll('button').find((button) => button.text() === 'admin.accounts.modelMapping')!.trigger('click')
+    await wrapper.get('.account-model-mode input[value="mapping"]').setValue(true)
     const draft = wrapper.get('input[placeholder="admin.accounts.actualModel"]')
     await draft.setValue('grok-4.5')
     await wrapper.get('[data-testid="grok-diagnostics-sync"]').trigger('click')
     expect(syncUpstreamModelsMock).toHaveBeenCalledTimes(1)
 
-    await wrapper.findAll('button').find((button) => button.text() === 'admin.accounts.modelWhitelist')!.trigger('click')
+    await wrapper.get('.account-model-mode input[value="whitelist"]').setValue(true)
     await wrapper.get('[data-testid="emit-upstream-sync-finished"]').trigger('click')
     return { wrapper, selectorGet }
   }
@@ -760,7 +760,7 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
   ) {
     selectorGet.resolve({ ...wrapper.props('account'), grok_model_diagnostics: diagnostics('selector-model') })
     await flushPromises()
-    await wrapper.findAll('button').find((button) => button.text() === 'admin.accounts.modelMapping')!.trigger('click')
+    await wrapper.get('.account-model-mode input[value="mapping"]').setValue(true)
 
     const button = wrapper.get('[data-testid="grok-diagnostics-sync"]')
     expect((button.element as HTMLButtonElement).disabled).toBe(false)
@@ -835,7 +835,7 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
     await flushPromises()
     const getsAfterOpen = getByIdMock.mock.calls.length
     await wrapper.get('[data-testid="grok-diagnostics-sync"]').trigger('click')
-    await wrapper.findAll('button').find((button) => button.text() === 'admin.accounts.modelMapping')!.trigger('click')
+    await wrapper.get('.account-model-mode input[value="mapping"]').setValue(true)
     const draft = wrapper.get('input[placeholder="admin.accounts.actualModel"]')
     await draft.setValue('grok-4.5')
     return { wrapper, pending, getsAfterOpen, draft }
@@ -906,7 +906,7 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
     expect(wrapper.find('[data-testid="sync-upstream-models"]').exists()).toBe(false)
     const sync = wrapper.get('[data-testid="grok-diagnostics-sync"]')
     await sync.trigger('click')
-    await wrapper.findAll('button').find(b => b.text() === 'admin.accounts.modelMapping')!.trigger('click')
+    await wrapper.get('.account-model-mode input[value="mapping"]').setValue(true)
     expect((sync.element as HTMLButtonElement).disabled).toBe(true)
     await wrapper.get('[data-testid="grok-diagnostics-sync"]').trigger('click')
     expect(syncUpstreamModelsMock).toHaveBeenCalledTimes(1)
@@ -940,7 +940,7 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
     await target.setValue('grok-4.5')
     await wrapper.get('[data-testid="grok-diagnostics-sync"]').trigger('click')
     await wrapper.get('[data-testid="grok-diagnostics-sync"]').trigger('click')
-    await wrapper.findAll('button').find((button) => button.text() === 'admin.accounts.modelWhitelist')!.trigger('click')
+    await wrapper.get('.account-model-mode input[value="whitelist"]').setValue(true)
     expect((wrapper.get('[data-testid="grok-diagnostics-sync"]').element as HTMLButtonElement).disabled).toBe(true)
     expect(syncUpstreamModelsMock).toHaveBeenCalledTimes(1)
 
@@ -949,7 +949,7 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
     const selector = wrapper.findComponent({ name: 'ModelWhitelistSelector' })
     expect(selector.props('modelValue')).toEqual([])
     expect(JSON.stringify(selector.props('modelValue'))).not.toContain('new-catalog-id')
-    await wrapper.findAll('button').find((button) => button.text() === 'admin.accounts.modelMapping')!.trigger('click')
+    await wrapper.get('.account-model-mode input[value="mapping"]').setValue(true)
     expect((wrapper.get('input[placeholder="admin.accounts.actualModel"]').element as HTMLInputElement).value).toBe('grok-4.5')
     expect(getByIdMock.mock.calls.length).toBe(getsAfterOpen + 1)
     expect(showSuccessMock).not.toHaveBeenCalled()
@@ -1240,33 +1240,33 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
     expect((wrapper.get('[data-testid="grok-diagnostics-sync"]').element as HTMLButtonElement).disabled).toBe(false)
   })
 
-  it.each(['oauth', 'apikey'])('keeps the redesigned editor scoped to Grok %s', async type => {
+  it.each(['oauth', 'apikey'])('keeps provider-specific labels in the shared Grok %s editor', async type => {
     const account = { ...buildGrokOAuthAccount({ model_mapping: { friendly: 'grok-4.7' } }), type }
     const wrapper = mountLiveSelectorModal(account)
     await flushPromises()
     expect(wrapper.find('[data-testid="grok-model-settings"]').exists()).toBe(true)
     const editor = wrapper.get('[data-testid="grok-model-mapping-editor"]')
-    expect(editor.text()).toContain('admin.accounts.grokModelDiagnostics.requestColumn')
-    expect(editor.text()).toContain('admin.accounts.grokModelDiagnostics.targetColumn')
+    expect(editor.text()).toContain('admin.accounts.grokModelDiagnostics.mappingFromAria')
+    expect(editor.text()).toContain('admin.accounts.grokModelDiagnostics.mappingTargetAria')
     const from = editor.get('input[placeholder="admin.accounts.requestModel"]')
     const to = editor.get('input[placeholder="admin.accounts.actualModel"]')
-    expect(from.attributes('aria-label')).toBeTruthy()
-    expect(to.attributes('aria-label')).toBeTruthy()
+    for (const input of [from, to]) {
+      expect(editor.findAll('label').some(label => label.attributes('for') === input.attributes('id'))).toBe(true)
+    }
     expect(from.attributes('maxlength')).toBeUndefined()
     expect(to.attributes('maxlength')).toBeUndefined()
     expect(translateMock).toHaveBeenCalledWith('admin.accounts.grokModelDiagnostics.mappingFromAria', { index: 1 })
     expect(translateMock).toHaveBeenCalledWith('admin.accounts.grokModelDiagnostics.mappingTargetAria', { index: 1 })
     expect(translateMock).toHaveBeenCalledWith('admin.accounts.grokModelDiagnostics.removeMappingAria', { index: 1 })
     const remove = editor.get('[data-testid="grok-model-mapping-row"]').findAll('button').at(-1)
-    expect(remove?.classes()).toEqual(expect.arrayContaining(['text-gray-500', 'dark:text-gray-400']))
-    expect(remove?.classes()).not.toContain('text-gray-400')
-    expect(remove?.classes()).not.toContain('text-red-500')
+    expect(remove?.classes()).toContain('model-mapping-remove')
+    expect(remove?.attributes('aria-label')).toBe('admin.accounts.grokModelDiagnostics.removeMappingAria')
     await wrapper.get('[data-testid="grok-model-mapping-add"]').trigger('click')
     expect(wrapper.findAll('[data-testid="grok-model-mapping-row"]')).toHaveLength(2)
     expect(translateMock).toHaveBeenCalledWith('admin.accounts.grokModelDiagnostics.mappingFromAria', { index: 2 })
   })
 
-  it.each(['oauth', 'apikey'])('leaves non-grok %s model controls unchanged', async type => {
+  it.each(['oauth', 'apikey'])('uses shared controls without Grok diagnostics for non-grok %s', async type => {
     getByIdMock.mockClear()
     const wrapper = mountLiveSelectorModal({
       ...buildGrokOAuthAccount({ model_mapping: { friendly: 'grok-4.7' } }),
@@ -1289,20 +1289,17 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
     expect(wrapper.text()).toContain('admin.accounts.mapRequestModels')
     const from = wrapper.get('input[placeholder="admin.accounts.requestModel"]')
     const to = wrapper.get('input[placeholder="admin.accounts.actualModel"]')
-    expect(from.attributes('aria-label')).toBeUndefined()
-    expect(to.attributes('aria-label')).toBeUndefined()
-    const remove = from.element.parentElement?.querySelector('button')
-    expect(remove?.getAttribute('aria-label')).toBeNull()
-    expect(remove?.className.split(/\s+/)).toEqual(expect.arrayContaining(['text-red-500']))
-    expect(remove?.className.split(/\s+/)).not.toContain('text-gray-500')
-    const mode = wrapper.findAll('button').find(button => button.text().includes('admin.accounts.modelMapping'))
-    expect(mode?.attributes('aria-pressed')).toBeUndefined()
-    expect(mode?.classes()).toContain('flex-1')
-    const add = wrapper.findAll('button').find(button =>
-      button.text().includes('admin.accounts.addMapping') && button.classes().includes('border-dashed')
-    )
-    expect(add).toBeTruthy()
-    expect(add?.classes()).toEqual(expect.arrayContaining(['w-full', 'border-dashed']))
+    for (const input of [from, to]) {
+      expect(wrapper.findAll('label').some(label => label.attributes('for') === input.attributes('id'))).toBe(true)
+    }
+    const row = wrapper.get('.model-mapping-row')
+    expect(row.get('button').attributes('aria-label')).toBeTruthy()
+    const mode = wrapper.get<HTMLInputElement>('.account-model-mode input[value="mapping"]')
+    expect(mode.element.checked).toBe(true)
+    expect(mode.attributes('type')).toBe('radio')
+    const add = wrapper.findAll('button').find(button => button.text() === 'admin.accounts.addMapping')
+    expect(add?.classes()).toContain('p-button')
+    expect(add?.attributes('data-variant')).toBe('secondary')
     expect(wrapper.find('[data-testid="sync-upstream-models"]').exists()).toBe(true)
     expect(getByIdMock).not.toHaveBeenCalled()
     const before = wrapper.findAll('input[placeholder="admin.accounts.requestModel"]').length
@@ -1339,7 +1336,7 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
       await drop!.get('button').trigger('click')
       expect(rows()).toHaveLength(1)
       expect((rows()[0].get('input[placeholder="admin.accounts.actualModel"]').element as HTMLInputElement).value).toBe(longTarget)
-      const preset = wrapper.findAll('button').find(button => button.text() === '+ Grok Latest')
+      const preset = wrapper.findAll('button').find(button => button.text() === 'Grok Latest')
       expect(preset).toBeTruthy()
       await preset!.trigger('click')
       expect(rows()).toHaveLength(2)
@@ -1394,10 +1391,10 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
       expect(panel.element.compareDocumentPosition(editor.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING
       )
-      const mapping = tabs.findAll('button').find(button => button.text().includes('admin.accounts.modelMapping'))
-      const whitelist = tabs.findAll('button').find(button => button.text().includes('admin.accounts.modelWhitelist'))
-      expect(mapping?.attributes('aria-pressed')).toBe('true')
-      expect(whitelist?.attributes('aria-pressed')).toBe('false')
+      const mapping = tabs.get<HTMLInputElement>('input[value="mapping"]')
+      const whitelist = tabs.get<HTMLInputElement>('input[value="whitelist"]')
+      expect(mapping.element.checked).toBe(true)
+      expect(whitelist.element.checked).toBe(false)
       expect(wrapper.findAll('[data-testid="grok-diagnostics-sync"]')).toHaveLength(1)
       expect(wrapper.find('[data-testid="sync-upstream-models"]').exists()).toBe(false)
 
@@ -1409,13 +1406,13 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
       )
 
-      await whitelist!.trigger('click')
+      await whitelist!.setValue(true)
       expect(settings.get('[data-testid="grok-model-diagnostics"]').exists()).toBe(true)
       expect(settings.find('[data-testid="grok-model-mapping-editor"]').exists()).toBe(false)
       expect(wrapper.findAll('[data-testid="grok-diagnostics-sync"]')).toHaveLength(1)
       expect(wrapper.find('[data-testid="sync-upstream-models"]').exists()).toBe(false)
-      expect(whitelist?.attributes('aria-pressed')).toBe('true')
-      expect(mapping?.attributes('aria-pressed')).toBe('false')
+      expect(whitelist.element.checked).toBe(true)
+      expect(mapping.element.checked).toBe(false)
       const fill = settings.findAll('button').find(button => button.text().includes('admin.accounts.fillRelatedModels'))
       expect(fill).toBeTruthy()
       expect(panel.element.compareDocumentPosition(fill!.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
@@ -1455,7 +1452,7 @@ describe('EditAccountModal Grok OAuth upstream config', () => {
       expect(selector.props('modelValue')).toEqual([custom])
 
       const tabs = wrapper.get('[data-testid="grok-model-mode-tabs"]')
-      await tabs.findAll('button').find(button => button.text().includes('admin.accounts.modelMapping'))!.trigger('click')
+      await tabs.get('input[value="mapping"]').setValue(true)
       const editor = wrapper.get('[data-testid="grok-model-mapping-editor"]')
       expect((editor.get('input[placeholder="admin.accounts.requestModel"]').element as HTMLInputElement).value).toBe('friendly')
       await editor.get('input[placeholder="admin.accounts.actualModel"]').setValue('grok-4.7-kept')
