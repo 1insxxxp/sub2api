@@ -162,6 +162,7 @@ html.workspace-console-theme.passion-ui .app-header-ambient { display: none; }
 
 html.workspace-console-theme.passion-ui .app-header-toolbar {
   height: calc(var(--p-size-header) - 1px);
+  min-height: 0;
   padding: 0 var(--p-layout-page-padding-desktop);
 }
 
@@ -178,11 +179,44 @@ html.workspace-console-theme.passion-ui .app-header-page-title p { display: none
 
 html.workspace-console-theme.passion-ui .app-header-actions { gap: var(--p-space-8); }
 
+html.workspace-console-theme.passion-ui .app-header-actions .locale-switcher { display: flex; }
+html.workspace-console-theme.passion-ui .app-header-actions .locale-menu-panel { top: 100%; }
+
+html.workspace-console-theme.passion-ui .app-header-toolbar :is(.p-icon-button, .app-header-icon-button) {
+  --header-button-size: var(--p-size-control-default);
+  inline-size: var(--header-button-size);
+  block-size: var(--header-button-size);
+  flex: none;
+  border-color: transparent;
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text-secondary);
+  box-shadow: none;
+  transition: background-color var(--p-motion-control) var(--p-motion-easing), color var(--p-motion-control) var(--p-motion-easing);
+}
+
+html.workspace-console-theme.passion-ui .app-header-toolbar :is(.p-icon-button, .app-header-icon-button):enabled:is(:hover, :focus-visible),
+html.workspace-console-theme.passion-ui .app-header-actions .p-icon-button[aria-expanded='true'] {
+  background: var(--p-color-hover);
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui .app-header-toolbar :is(.p-icon-button, .app-header-icon-button):focus-visible {
+  outline: 2px solid var(--p-color-focus);
+  outline-offset: 2px;
+}
+
+html.workspace-console-theme.passion-ui .app-header-toolbar :is(.p-icon-button, .app-header-icon-button):enabled:active {
+  background: var(--p-color-active);
+}
+
 @media (max-width: 1023px), (pointer: coarse) {
-  html.workspace-console-theme.passion-ui .app-header-shell .app-header-icon-button {
-    min-width: var(--p-size-touch-target);
-    min-height: var(--p-size-touch-target);
+  html.workspace-console-theme.passion-ui .app-header-toolbar :is(.p-icon-button, .app-header-icon-button) {
+    --header-button-size: var(--p-size-touch-target);
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.workspace-console-theme.passion-ui .app-header-toolbar :is(.p-icon-button, .app-header-icon-button) { transition: none; }
 }
 
 html.workspace-console-theme.passion-ui .app-header-shell :is(.app-header-doc-link, .app-header-action-models, .app-header-mobile-action:not(.app-header-action-navigation)) {

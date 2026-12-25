@@ -1257,6 +1257,10 @@
           "path": "frontend/src/components/layout/AppLayout.vue"
         },
         {
+          "path": "frontend/src/components/common/AnnouncementBell.vue",
+          "publicComponents": ["PIconButton"]
+        },
+        {
           "path": "frontend/src/components/layout/AppSidebar.vue",
           "publicComponents": [
             "PThemePicker"
@@ -1287,6 +1291,7 @@
       "evidence": [
         "frontend/src/composables/__tests__/useAdminDesignScope.spec.ts",
         "frontend/src/components/layout/__tests__/AppLayoutMobileSidebar.spec.ts",
+        "frontend/src/components/common/__tests__/AnnouncementBell.spec.ts",
         "frontend/passion-preview/check_admin.py"
       ]
     },

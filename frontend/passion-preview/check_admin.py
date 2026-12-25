@@ -50,6 +50,48 @@ def mock_api(route, port):
     return mock_user_api(route, port)
 
 
+def check_header_actions(page, width, mode):
+    bell = page.locator('[data-test="announcement-drawer-trigger"]')
+    toolbar = page.locator('.app-header-toolbar').bounding_box()
+    center_y = toolbar['y'] + toolbar['height'] / 2
+    buttons = page.locator('.app-header-actions .p-icon-button')
+    hover = []
+    for button in buttons.all():
+        box = button.bounding_box()
+        icon = button.locator('svg').bounding_box()
+        size = 44 if width < 1024 else 36
+        assert box['width'] == box['height'] == size and icon['width'] == icon['height'] == 18, (box, icon)
+        assert abs(icon['x'] + 9 - box['x'] - size / 2) < 0.5 and all(
+            abs(rect['y'] + rect['height'] / 2 - center_y) < 0.5 for rect in (box, icon)
+        ), f'Header action misaligned at {width}/{mode}: {box}, {icon}, {center_y}'
+        button.hover()
+        hover.append(button.evaluate('''el => {
+          const s = getComputedStyle(el);
+          return [s.backgroundColor, s.color, s.borderColor, s.borderRadius, s.boxShadow];
+        }'''))
+    assert hover and all(style == hover[0] for style in hover), f'Header hover mismatch at {width}/{mode}: {hover}'
+    assert hover[0][0] != 'rgba(0, 0, 0, 0)' and hover[0][2:] == ['rgba(0, 0, 0, 0)', '6px', 'none'], hover
+    assert page.locator('.app-header-shell').bounding_box()['height'] == 52
+    expect(page.locator('.announcement-unread-dot')).to_be_visible()
+    if width < 1024:
+        bell.tap()
+    else:
+        bell.press('Enter')
+    drawer = page.get_by_role('dialog', name='公告', exact=True)
+    expect(drawer.locator('header').get_by_text('公告', exact=True)).to_have_count(1)
+    drawer.locator('.announcement-row').click()
+    detail = page.get_by_role('dialog', name='版本更新通知', exact=True)
+    expect(detail.locator('h2')).to_have_text('版本更新通知')
+    expect(detail.locator('header').get_by_text('公告', exact=True)).to_have_count(0)
+    expect(page.locator('.announcement-unread-dot')).to_have_count(0)
+    page.keyboard.press('Escape')
+    expect(drawer.locator('header').get_by_text('公告', exact=True)).to_have_count(1)
+    expect(drawer.locator('.announcement-row')).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(drawer).to_be_hidden()
+    expect(bell).to_be_focused()
+
+
 def check_page(browser, args, width, mode):
     context = browser.new_context(viewport={'width': width, 'height': 960}, has_touch=width < 1024,
                                   locale='zh-CN', reduced_motion='reduce', service_workers='block')
@@ -61,6 +103,10 @@ def check_page(browser, args, width, mode):
         localStorage.setItem('admin_guide_19_admin_v4_interactive', 'true');
     """)
     page = context.new_page()
+    page.route(lambda url: urlsplit(url).path == '/api/v1/announcements', lambda route: route.fulfill(json=dict(code=0, data=[
+        dict(id=1, title='版本更新通知', content='维护已完成。', notify_mode='silent',
+             created_at='2026-12-24T11:00:00Z', updated_at='2026-12-24T11:00:00Z'),
+    ])))
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.set_default_timeout(6000)
@@ -73,6 +119,7 @@ def check_page(browser, args, width, mode):
     expect(root).to_have_attribute('data-palette', 'blue')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Page overflow at {width}'
     assert page.locator('.app-header-shell').evaluate("el => getComputedStyle(el).backgroundImage === 'none'")
+    check_header_actions(page, width, mode)
     assert page.locator('.app-header-ambient').evaluate("el => getComputedStyle(el).display === 'none'")
     assert not page.locator('.passion-admin-shell > div > .pointer-events-none').count()
     toolbar = workspace.locator('.accounts-toolbar')

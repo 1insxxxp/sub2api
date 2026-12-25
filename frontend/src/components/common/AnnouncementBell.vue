@@ -1,302 +1,132 @@
 <template>
-  <div>
-    <!-- 铃铛按钮 -->
-    <button
-      @click="openModal"
-      class="app-header-mobile-action app-header-action-announcements relative flex h-9 w-9 items-center justify-center rounded-xl border border-transparent text-gray-600 transition-all duration-200 hover:border-blue-200/70 hover:bg-blue-50/80 hover:text-blue-600 hover:shadow-sm hover:shadow-blue-600/10 dark:text-gray-400 dark:hover:border-blue-400/20 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
-      :class="{ 'text-blue-600 dark:text-blue-400': unreadCount > 0 }"
-      :aria-label="t('announcements.title')"
-    >
-      <Icon name="bell" size="md" />
-      <!-- 未读红点 -->
-      <span
-        v-if="unreadCount > 0"
-        class="absolute right-1 top-1 flex h-2 w-2"
-      >
-        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75"></span>
-        <span class="relative inline-flex h-2 w-2 rounded-full bg-red-500"></span>
-      </span>
-    </button>
+  <div class="announcement-trigger">
+    <PIconButton
+      data-test="announcement-drawer-trigger"
+      icon="bell"
+      :label="t('announcements.title')"
+      :aria-expanded="isDrawerOpen"
+      aria-controls="announcement-drawer"
+      @click="openDrawer"
+    />
+    <span v-if="unreadCount > 0" class="announcement-unread-dot" aria-hidden="true" />
 
-    <!-- 公告列表 Modal -->
     <Teleport to="body">
-      <Transition name="modal-fade">
+      <Transition name="announcement-drawer">
         <div
-          v-if="isModalOpen"
-          class="brand-overlay z-[100] flex items-start justify-center overflow-y-auto p-4 pt-[8vh]"
-          @click="closeModal"
+          v-if="isDrawerOpen"
+          class="announcement-drawer-backdrop"
+          data-test="announcement-drawer-backdrop"
+          @click.self="closeDrawer"
         >
-          <div
-            class="brand-floating-panel w-full max-w-[620px] overflow-hidden"
-            @click.stop
+          <aside
+            id="announcement-drawer"
+            ref="drawerRef"
+            class="announcement-drawer-panel"
+            role="dialog"
+            aria-modal="true"
+            tabindex="-1"
+            aria-labelledby="announcement-drawer-title"
+            @keydown.tab="trapDrawerFocus"
           >
-            <div class="brand-floating-header">
-              <div class="relative z-10 flex items-start justify-between">
-                <div>
-                  <div class="flex items-center gap-3">
-                    <div class="brand-floating-icon h-9 w-9 rounded-xl">
-                      <Icon name="bell" size="sm" />
-                    </div>
-                    <h2 class="text-lg font-semibold text-slate-950 dark:text-white">
-                      {{ t('announcements.title') }}
-                    </h2>
-                  </div>
-                  <p v-if="unreadCount > 0" class="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                    <span class="font-medium text-blue-600 dark:text-blue-300">{{ unreadCount }}</span>
-                    {{ t('announcements.unread') }}
-                  </p>
-                </div>
-                <div class="flex items-center gap-2">
-                  <button
-                    v-if="unreadCount > 0"
-                    @click="markAllAsRead"
-                    :disabled="loading"
-                    class="btn btn-primary rounded-xl px-4 py-2 text-xs disabled:opacity-50"
-                  >
-                    {{ t('announcements.markAllRead') }}
-                  </button>
-                  <button
-                    @click="closeModal"
-                    class="brand-floating-close h-9 w-9 rounded-xl"
-                    :aria-label="t('common.close')"
-                  >
-                    <Icon name="x" size="sm" />
-                  </button>
-                </div>
+            <header class="announcement-drawer-header">
+              <button
+                v-if="selectedAnnouncement"
+                ref="backButton"
+                type="button"
+                class="announcement-drawer-back"
+                :aria-label="t('common.back')"
+                @click="closeDetail"
+              >
+                <Icon name="arrowLeft" size="sm" />
+              </button>
+              <div class="min-w-0 flex-1">
+                <h2 id="announcement-drawer-title" class="announcement-drawer-title">
+                  {{ selectedAnnouncement ? selectedAnnouncement.title : t('announcements.title') }}
+                </h2>
+                <p v-if="!selectedAnnouncement && unreadCount > 0" class="announcement-drawer-summary">
+                  <span>{{ unreadCount }}</span> {{ t('announcements.unread') }}
+                </p>
+                <p v-else-if="selectedAnnouncement" class="announcement-drawer-summary">
+                  {{ formatRelativeWithDateTime(selectedAnnouncement.created_at) }}
+                  <span class="announcement-detail-status">
+                    {{ selectedAnnouncement.read_at ? t('announcements.read') : t('announcements.unread') }}
+                  </span>
+                </p>
               </div>
-            </div>
-
-            <!-- Body -->
-            <div class="max-h-[65vh] overflow-y-auto">
-              <!-- Loading -->
-              <div v-if="loading" class="flex items-center justify-center py-16">
-                <div class="relative">
-                  <div class="h-12 w-12 animate-spin rounded-full border-4 border-gray-200 border-t-blue-600 dark:border-dark-600 dark:border-t-blue-400"></div>
-                  <div class="absolute inset-0 h-12 w-12 animate-pulse rounded-full border-4 border-blue-400/30"></div>
-                </div>
-              </div>
-
-              <!-- Announcements List -->
-              <div v-else-if="announcements.length > 0">
-                <div class="p-3">
-                  <div
-                    v-for="item in announcements"
-                    :key="item.id"
-                    class="group relative mb-2 flex min-h-[76px] items-center gap-4 rounded-2xl border border-transparent px-4 py-4 transition-all duration-200 hover:border-blue-200/80 hover:bg-blue-50/55 hover:shadow-sm dark:hover:border-blue-400/15 dark:hover:bg-blue-500/8"
-                    :class="{ 'brand-floating-card border-blue-100/90 dark:border-blue-400/15': !item.read_at }"
-                    @click="openDetail(item)"
-                  >
-                    <!-- Status Indicator -->
-                    <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center">
-                      <div
-                        v-if="!item.read_at"
-                        class="brand-floating-icon relative h-10 w-10 rounded-xl"
-                      >
-                        <!-- Pulse ring -->
-                        <span class="absolute inline-flex h-full w-full animate-ping rounded-xl bg-blue-400 opacity-75"></span>
-                        <!-- Icon -->
-                        <svg class="relative z-10 h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                      </div>
-                      <div
-                        v-else
-                        class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-400 dark:bg-white/[0.06] dark:text-slate-500"
-                      >
-                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                      </div>
-                    </div>
-
-                    <!-- Content -->
-                    <div class="flex min-w-0 flex-1 items-center justify-between gap-4">
-                      <div class="min-w-0 flex-1">
-                        <h3 class="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                          {{ item.title }}
-                        </h3>
-                        <div class="mt-1 flex items-center gap-2">
-                          <time class="text-xs text-slate-500 dark:text-slate-400">
-                            {{ formatRelativeTime(item.created_at) }}
-                          </time>
-                          <span
-                            v-if="!item.read_at"
-                            class="brand-floating-chip px-2 py-0.5 text-[11px]"
-                          >
-                            <span class="relative flex h-1.5 w-1.5">
-                              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-75"></span>
-                              <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-blue-600"></span>
-                            </span>
-                            {{ t('announcements.unread') }}
-                          </span>
-                        </div>
-                      </div>
-
-                      <!-- Arrow -->
-                      <div class="flex-shrink-0">
-                        <svg
-                          class="h-5 w-5 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-blue-500 dark:text-slate-500 dark:group-hover:text-blue-300"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          stroke-width="2"
-                        >
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                        </svg>
-                      </div>
-                    </div>
-
-                    <!-- Unread indicator bar -->
-                    <div
-                      v-if="!item.read_at"
-                      class="absolute bottom-3 left-0 top-3 w-1 rounded-full bg-gradient-brand"
-                    ></div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Empty State -->
-              <div v-else class="flex flex-col items-center justify-center py-16">
-                <div class="relative mb-4">
-                  <div class="flex h-20 w-20 items-center justify-center rounded-full bg-[linear-gradient(135deg,#eff6ff,#ecfeff)] dark:bg-[linear-gradient(135deg,rgba(37,99,235,0.16),rgba(6,182,212,0.12))]">
-                    <Icon name="inbox" size="xl" class="text-gray-400 dark:text-gray-500" />
-                  </div>
-                  <div class="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-brand text-white shadow-md shadow-blue-600/25">
-                    <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20">
-                      <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                    </svg>
-                  </div>
-                </div>
-                <p class="text-sm font-semibold text-slate-900 dark:text-white">{{ t('announcements.empty') }}</p>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ t('announcements.emptyDescription') }}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
-
-    <!-- 公告详情 Modal -->
-    <Teleport to="body">
-      <Transition name="modal-fade">
-        <div
-          v-if="detailModalOpen && selectedAnnouncement"
-          class="brand-overlay z-[110] flex items-start justify-center overflow-y-auto p-4 pt-[6vh]"
-          @click="closeDetail"
-        >
-          <div
-            class="brand-floating-panel w-full max-w-[780px] overflow-hidden"
-            @click.stop
-          >
-            <div class="brand-floating-header px-8 py-6">
-              <div class="relative z-10 flex items-start justify-between gap-4">
-                <div class="flex-1 min-w-0">
-                  <!-- Icon and Category -->
-                  <div class="mb-3 flex items-center gap-3">
-                    <div class="brand-floating-icon">
-                      <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <span class="brand-floating-chip rounded-xl">
-                        {{ t('announcements.title') }}
-                      </span>
-                      <span
-                        v-if="!selectedAnnouncement.read_at"
-                        class="brand-floating-chip rounded-xl border-0 bg-gradient-brand text-white"
-                      >
-                        <span class="relative flex h-2 w-2">
-                          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75"></span>
-                          <span class="relative inline-flex h-2 w-2 rounded-full bg-white"></span>
-                        </span>
-                        {{ t('announcements.unread') }}
-                      </span>
-                    </div>
-                  </div>
-
-                  <!-- Title -->
-                  <h2 class="mb-3 text-2xl font-bold leading-tight text-gray-900 dark:text-white">
-                    {{ selectedAnnouncement.title }}
-                  </h2>
-
-                  <!-- Meta Info -->
-                  <div class="flex flex-wrap items-center gap-4 text-sm text-slate-600 dark:text-slate-300">
-                    <div class="flex items-center gap-1.5">
-                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      <time>{{ formatRelativeWithDateTime(selectedAnnouncement.created_at) }}</time>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                      <span>{{ selectedAnnouncement.read_at ? t('announcements.read') : t('announcements.unread') }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Close button -->
+              <div class="announcement-drawer-header-actions">
                 <button
-                  @click="closeDetail"
-                  class="brand-floating-close flex-shrink-0"
-                  :aria-label="t('common.close')"
+                  v-if="!selectedAnnouncement && unreadCount > 0"
+                  type="button"
+                  class="announcement-mark-all"
+                  :disabled="loading"
+                  @click="markAllAsRead"
                 >
-                  <Icon name="x" size="md" />
+                  {{ t('announcements.markAllRead') }}
+                </button>
+                <button
+                  type="button"
+                  class="announcement-close"
+                  :aria-label="t('common.close')"
+                  @click="closeDrawer"
+                >
+                  <Icon name="x" size="sm" />
                 </button>
               </div>
+            </header>
+
+            <div v-if="loading && !announcements.length" class="announcement-drawer-loading" role="status">
+              <span class="announcement-loader" aria-hidden="true" />
+              <span>{{ t('common.loading') }}</span>
             </div>
 
-            <!-- Body with Enhanced Markdown -->
-            <div class="max-h-[60vh] overflow-y-auto px-8 py-8">
-              <!-- Content with decorative border -->
-              <div class="relative">
-                <!-- Decorative left border -->
-                <div class="absolute left-0 top-0 bottom-0 w-1 rounded-full bg-gradient-to-b from-blue-500 via-indigo-500 to-purple-500"></div>
-
-                <div class="pl-6">
-                  <div
-                    class="markdown-body prose prose-sm max-w-none dark:prose-invert"
-                    v-html="renderMarkdown(selectedAnnouncement.content)"
-                  ></div>
-                </div>
-              </div>
+            <div v-else-if="selectedAnnouncement" class="announcement-drawer-detail">
+              <div
+                class="markdown-body announcement-markdown-body"
+                v-html="renderMarkdown(selectedAnnouncement.content)"
+              />
+              <footer class="announcement-drawer-detail-footer">
+                <span>{{ selectedAnnouncement.read_at ? t('announcements.readStatus') : t('announcements.markReadHint') }}</span>
+                <button
+                  v-if="!selectedAnnouncement.read_at"
+                  type="button"
+                  class="announcement-mark-read"
+                  @click="markAsReadAndClose(selectedAnnouncement.id)"
+                >
+                  <Icon name="check" size="sm" />
+                  {{ t('announcements.markRead') }}
+                </button>
+              </footer>
             </div>
 
-            <!-- Footer with Actions -->
-            <div class="border-t border-slate-200/80 bg-white/68 px-8 py-5 dark:border-white/10 dark:bg-white/[0.04]">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <span>{{ selectedAnnouncement.read_at ? t('announcements.readStatus') : t('announcements.markReadHint') }}</span>
-                </div>
-                <div class="flex items-center gap-3">
-                  <button
-                    @click="closeDetail"
-                    class="btn btn-secondary rounded-xl px-5 py-2.5 text-sm"
-                  >
-                    {{ t('common.close') }}
-                  </button>
-                  <button
-                    v-if="!selectedAnnouncement.read_at"
-                    @click="markAsReadAndClose(selectedAnnouncement.id)"
-                    class="btn btn-primary rounded-xl px-5 py-2.5 text-sm"
-                  >
-                    <span class="flex items-center gap-2">
-                      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
-                      {{ t('announcements.markRead') }}
-                    </span>
-                  </button>
-                </div>
-              </div>
+            <div v-else-if="announcements.length" class="announcement-drawer-list" role="list">
+              <button
+                v-for="item in announcements"
+                :key="item.id"
+                :data-announcement-id="item.id"
+                type="button"
+                class="announcement-row"
+                :class="{ 'announcement-row-unread': !item.read_at }"
+                role="listitem"
+                @click="openDetail(item)"
+              >
+                <span class="announcement-row-indicator" :class="{ 'is-unread': !item.read_at }" aria-hidden="true">
+                  <Icon :name="item.read_at ? 'check' : 'bell'" size="sm" />
+                </span>
+                <span class="announcement-row-copy">
+                  <span class="announcement-row-title">{{ item.title }}</span>
+                  <span class="announcement-row-preview">{{ previewText(item.content) }}</span>
+                  <time class="announcement-row-time">{{ formatRelativeTime(item.created_at) }}</time>
+                </span>
+                <Icon name="chevronRight" size="sm" class="announcement-row-chevron" />
+              </button>
             </div>
-          </div>
+
+            <div v-else class="announcement-drawer-empty">
+              <span class="announcement-empty-icon"><Icon name="inbox" size="lg" /></span>
+              <p>{{ t('announcements.empty') }}</p>
+              <span>{{ t('announcements.emptyDescription') }}</span>
+            </div>
+          </aside>
         </div>
       </Transition>
     </Teleport>
@@ -304,7 +134,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { marked } from 'marked'
@@ -313,63 +143,73 @@ import { useAppStore } from '@/stores/app'
 import { useAnnouncementStore } from '@/stores/announcements'
 import { formatRelativeTime, formatRelativeWithDateTime } from '@/utils/format'
 import type { UserAnnouncement } from '@/types'
+import { PIconButton } from '@/components/passion'
 import Icon from '@/components/icons/Icon.vue'
 import '@/styles/announcement-markdown.css'
 
 const { t } = useI18n()
 const appStore = useAppStore()
 const announcementStore = useAnnouncementStore()
+marked.setOptions({ breaks: true, gfm: true })
 
-// Configure marked
-marked.setOptions({
-  breaks: true,
-  gfm: true,
-})
-
-// Use store state (storeToRefs for reactivity)
 const { announcements, loading } = storeToRefs(announcementStore)
 const unreadCount = computed(() => announcementStore.unreadCount)
-
-// Local modal state
-const isModalOpen = ref(false)
-const detailModalOpen = ref(false)
+const isDrawerOpen = ref(false)
 const selectedAnnouncement = ref<UserAnnouncement | null>(null)
+const drawerRef = ref<HTMLElement | null>(null)
+const backButton = ref<HTMLButtonElement | null>(null)
+let drawerTrigger: HTMLElement | null = null
 
-// Methods
 function renderMarkdown(content: string): string {
   if (!content) return ''
-  const html = marked.parse(content) as string
-  return DOMPurify.sanitize(html)
+  return DOMPurify.sanitize(marked.parse(content) as string)
 }
 
-function openModal() {
-  isModalOpen.value = true
+function previewText(content: string): string {
+  return content.replace(/[#>*_`~\-[\]()!]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
 }
 
-function closeModal() {
-  isModalOpen.value = false
+function openDrawer(event: MouseEvent) {
+  drawerTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  selectedAnnouncement.value = null
+  isDrawerOpen.value = true
+  void nextTick(() => focusDrawerStart())
 }
 
-function openDetail(announcement: UserAnnouncement) {
-  selectedAnnouncement.value = announcement
-  detailModalOpen.value = true
-  if (!announcement.read_at) {
-    markAsRead(announcement.id)
-  }
+function closeDrawer() {
+  isDrawerOpen.value = false
+  selectedAnnouncement.value = null
+  const focusTarget = drawerTrigger
+  drawerTrigger = null
+  void nextTick(() => {
+    if (focusTarget?.isConnected) focusTarget.focus()
+  })
 }
 
 function closeDetail() {
-  detailModalOpen.value = false
+  const id = selectedAnnouncement.value?.id
   selectedAnnouncement.value = null
+  void nextTick(() => {
+    const row = drawerRef.value?.querySelector<HTMLElement>(`[data-announcement-id="${id}"]`)
+    if (row) row.focus()
+    else focusDrawerStart()
+  })
 }
+
+async function openDetail(announcement: UserAnnouncement) {
+  selectedAnnouncement.value = announcement
+  if (!announcement.read_at) await markAsRead(announcement.id)
+}
+
+watch(backButton, button => button?.focus(), { flush: 'post' })
 
 async function markAsRead(id: number) {
   try {
     const marked = await announcementStore.markAsRead(id)
     if (!marked) appStore.showError(t('common.unknownError'))
     return marked
-  } catch (err: any) {
-    appStore.showError(err?.message || t('common.unknownError'))
+  } catch (error: any) {
+    appStore.showError(error?.message || t('common.unknownError'))
     return false
   }
 }
@@ -384,88 +224,218 @@ async function markAllAsRead() {
   try {
     await announcementStore.markAllAsRead()
     appStore.showSuccess(t('announcements.allMarkedAsRead'))
-  } catch (err: any) {
-    appStore.showError(err?.message || t('common.unknownError'))
+  } catch (error: any) {
+    appStore.showError(error?.message || t('common.unknownError'))
   }
 }
 
-function handleEscape(e: KeyboardEvent) {
-  if (e.key === 'Escape') {
-    if (detailModalOpen.value) {
-      closeDetail()
-    } else if (isModalOpen.value) {
-      closeModal()
-    }
+function handleEscape(event: KeyboardEvent) {
+  if (!isDrawerOpen.value || event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+  event.preventDefault()
+  if (selectedAnnouncement.value) closeDetail()
+  else closeDrawer()
+}
+
+function focusDrawerStart() {
+  const firstFocusable = drawerRef.value?.querySelector<HTMLElement>(
+    'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+  )
+  ;(firstFocusable ?? drawerRef.value)?.focus()
+}
+
+function trapDrawerFocus(event: KeyboardEvent) {
+  const panel = drawerRef.value
+  if (!panel) return
+  const focusable = Array.from(panel.querySelectorAll<HTMLElement>(
+    'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+  ))
+  if (focusable.length === 0) {
+    event.preventDefault()
+    panel.focus()
+    return
+  }
+
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
   }
 }
 
-onMounted(() => {
+watch(isDrawerOpen, (open, _, onCleanup) => {
+  if (!open) return
   document.addEventListener('keydown', handleEscape)
+  onCleanup(() => document.removeEventListener('keydown', handleEscape))
 })
-
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown', handleEscape)
   document.body.style.overflow = ''
   announcementStore.manualPanelOpen = false
 })
 
 watch(
-  [isModalOpen, detailModalOpen, () => announcementStore.currentPopup],
-  ([modal, detail, popup]) => {
-    announcementStore.manualPanelOpen = modal || detail
-    document.body.style.overflow = (modal || detail || popup) ? 'hidden' : ''
-  }
+  [isDrawerOpen, () => announcementStore.currentPopup],
+  ([drawer, popup]) => {
+    announcementStore.manualPanelOpen = drawer
+    document.body.style.overflow = drawer || popup ? 'hidden' : ''
+  },
 )
 </script>
 
 <style scoped>
-/* Modal Animations */
-.modal-fade-enter-active {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+.announcement-trigger { position: relative; display: flex; }
+.announcement-unread-dot {
+  position: absolute;
+  bottom: calc(50% + var(--p-space-4));
+  left: calc(50% + var(--p-space-4));
+  pointer-events: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1px solid var(--p-color-surface, white);
+  border-radius: 50%;
+  background: var(--p-color-danger);
 }
-
-.modal-fade-leave-active {
-  transition: all 0.2s cubic-bezier(0.4, 0, 1, 1);
+.announcement-drawer-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(15 23 42 / 36%);
+  backdrop-filter: blur(2px);
 }
-
-.modal-fade-enter-from,
-.modal-fade-leave-to {
-  opacity: 0;
+.announcement-drawer-panel {
+  display: flex;
+  width: min(30rem, 100vw);
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-left: 1px solid var(--p-color-border-subtle, rgb(148 163 184 / 24%));
+  background: var(--p-color-surface, #fff);
+  color: var(--p-color-text, #0f172a);
+  box-shadow: -16px 0 44px rgb(15 23 42 / 14%);
 }
-
-.modal-fade-enter-from > div {
-  transform: scale(0.94) translateY(-12px);
-  opacity: 0;
+.announcement-drawer-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--p-color-border-subtle, #e5e7eb);
 }
-
-.modal-fade-leave-to > div {
-  transform: scale(0.96) translateY(-8px);
-  opacity: 0;
+.announcement-drawer-title {
+  overflow: hidden;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
-/* Scrollbar Styling */
-.overflow-y-auto::-webkit-scrollbar {
-  width: 8px;
+.announcement-drawer-summary {
+  margin: 0.25rem 0 0;
+  color: var(--p-color-text-secondary, #64748b);
+  font-size: 0.75rem;
 }
-
-.overflow-y-auto::-webkit-scrollbar-track {
-  background: transparent;
+.announcement-drawer-summary > span:first-child { color: var(--p-color-brand, #2563eb); font-weight: 600; }
+.announcement-detail-status { margin-left: 0.5rem; }
+.announcement-drawer-header-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 0.5rem; }
+.announcement-drawer-back,
+.announcement-close {
+  display: inline-grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  color: var(--p-color-text-secondary, #64748b);
 }
-
-.overflow-y-auto::-webkit-scrollbar-thumb {
-  background: linear-gradient(to bottom, #cbd5e1, #94a3b8);
-  border-radius: 4px;
+.announcement-drawer-back:hover,
+.announcement-close:hover { border-color: var(--p-color-border-subtle, #e5e7eb); background: var(--p-color-hover, #f3f4f6); color: var(--p-color-text, #0f172a); }
+.announcement-mark-all,
+.announcement-mark-read {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--p-color-border-subtle, #dbe1e8);
+  border-radius: 0.5rem;
+  color: var(--p-color-text, #0f172a);
+  font-size: 0.75rem;
+  font-weight: 500;
 }
-
-.dark .overflow-y-auto::-webkit-scrollbar-thumb {
-  background: linear-gradient(to bottom, #4b5563, #374151);
+.announcement-mark-all:hover,
+.announcement-mark-read:hover { background: var(--p-color-hover, #f3f4f6); }
+.announcement-mark-all:disabled { cursor: wait; opacity: 0.55; }
+.announcement-drawer-list { min-height: 0; flex: 1; overflow-y: auto; padding: 0.5rem; }
+.announcement-row {
+  display: flex;
+  width: 100%;
+  min-height: 5.25rem;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.8rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  text-align: left;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
-
-.overflow-y-auto::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(to bottom, #94a3b8, #64748b);
+.announcement-row:hover { background: var(--p-color-hover, #f3f4f6); }
+.announcement-row-unread { border-color: color-mix(in srgb, var(--p-color-brand, #2563eb) 14%, transparent); background: color-mix(in srgb, var(--p-color-brand, #2563eb) 4%, transparent); }
+.announcement-row-indicator {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--p-color-border-subtle, #e5e7eb);
+  border-radius: 0.5rem;
+  color: var(--p-color-text-tertiary, #94a3b8);
 }
-
-.dark .overflow-y-auto::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(to bottom, #6b7280, #4b5563);
+.announcement-row-indicator.is-unread { border-color: color-mix(in srgb, var(--p-color-brand, #2563eb) 24%, transparent); color: var(--p-color-brand, #2563eb); }
+.announcement-row-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 0.18rem; }
+.announcement-row-title { overflow: hidden; color: var(--p-color-text, #0f172a); font-size: 0.8125rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.announcement-row-preview { display: -webkit-box; overflow: hidden; color: var(--p-color-text-secondary, #64748b); font-size: 0.75rem; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.announcement-row-time { color: var(--p-color-text-tertiary, #94a3b8); font-size: 0.6875rem; }
+.announcement-row-chevron { margin-top: 0.4rem; flex: 0 0 auto; color: var(--p-color-text-tertiary, #94a3b8); }
+.announcement-drawer-loading,
+.announcement-drawer-empty { display: flex; min-height: 12rem; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 0.55rem; color: var(--p-color-text-secondary, #64748b); font-size: 0.8125rem; }
+.announcement-empty-icon { display: grid; width: 3rem; height: 3rem; place-items: center; border: 1px solid var(--p-color-border-subtle, #e5e7eb); border-radius: 0.75rem; color: var(--p-color-text-tertiary, #94a3b8); }
+.announcement-drawer-empty p { margin: 0; color: var(--p-color-text, #0f172a); font-weight: 600; }
+.announcement-drawer-empty > span:last-child { color: var(--p-color-text-secondary, #64748b); }
+.announcement-loader { width: 1.5rem; height: 1.5rem; border: 2px solid var(--p-color-border-subtle, #e5e7eb); border-top-color: var(--p-color-brand, #2563eb); border-radius: 50%; animation: announcement-spin 700ms linear infinite; }
+.announcement-drawer-detail { min-height: 0; flex: 1; overflow-y: auto; }
+.announcement-markdown-body { padding: 1.25rem; }
+.announcement-drawer-detail-footer { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1.25rem; border-top: 1px solid var(--p-color-border-subtle, #e5e7eb); background: var(--p-color-surface, #fff); color: var(--p-color-text-secondary, #64748b); font-size: 0.75rem; }
+.dark .announcement-drawer-panel { background: var(--p-color-surface, #15181d); }
+.dark .announcement-drawer-detail-footer { background: var(--p-color-surface, #15181d); }
+.announcement-drawer-enter-active,
+.announcement-drawer-leave-active { transition: opacity 180ms ease; }
+.announcement-drawer-enter-active .announcement-drawer-panel,
+.announcement-drawer-leave-active .announcement-drawer-panel { transition: transform 220ms cubic-bezier(0.2, 0.75, 0.2, 1); }
+.announcement-drawer-enter-from,
+.announcement-drawer-leave-to { opacity: 0; }
+.announcement-drawer-enter-from .announcement-drawer-panel,
+.announcement-drawer-leave-to .announcement-drawer-panel { transform: translateX(1.25rem); }
+@keyframes announcement-spin { to { transform: rotate(360deg); } }
+@media (max-width: 639px) {
+  .announcement-drawer-panel { width: 100vw; border-left: 0; }
+  .announcement-drawer-header { padding: 0.75rem; }
+  .announcement-mark-all { max-width: 7rem; padding-inline: 0.5rem; font-size: 0.6875rem; }
+  .announcement-markdown-body { padding: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .announcement-row,
+  .announcement-drawer-enter-active,
+  .announcement-drawer-leave-active,
+  .announcement-drawer-enter-active .announcement-drawer-panel,
+  .announcement-drawer-leave-active .announcement-drawer-panel { transition: none; }
+  .announcement-loader { animation: none; }
 }
 </style>
