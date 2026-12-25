@@ -290,3 +290,13 @@ Vitest 提示仓库 Browserslist 数据过期。本轮没有更新该依赖数�
 工作区完整前端类型检查、设计检查与 30 项检查器测试通过。从独立 Git 索引导出的提交源码复跑账号及公共控件 4 个测试文件，共 115 项通过，类型检查、目标 ESLint、设计检查和 30 项检查器测试通过。临时 3137 端口通过相同类别与协议矩阵 24 组，另复测 320 与 1440px 的浅深主题基础字段 8 组和中英文平台选择 8 组。截图分别位于 `/tmp/passion-account-choices-isolated`、`/tmp/passion-account-choices-basics-isolated` 和 `/tmp/passion-account-choices-platform-isolated`。本次导出保留已提交的公共 combobox 8 项测试，没有纳入工作区另外两项未提交的 combobox 测试。蛋黄工具栏在主目录的 18 组浏览器场景也复测通过，截图位于 `/tmp/passion-support-toolbar-recheck`。
 
 浏览器使用合成管理员并拦截业务写入，外部网络被阻断。未创建真实账号、调用上游模型或操作生产数据。移动真机、读屏与 Firefox/WebKit 仍待验收，迁移单元保持 `review`。既有 Browserslist 数据较旧提醒保留。
+
+## Gemini 授权选择
+
+2026 年 12 月 25 日。创建账号中的 Gemini OAuth 类型与等级复用公开单选组、下拉框、字段、标签和反馈组件，登记领域组合 `AccountGeminiOAuth`。保留原始枚举、独立等级状态、能力回退 watcher、授权参数与创建逻辑。官方 API Key 和 Vertex 说明同步采用中性反馈，详细边界见[领域契约](account-gemini-oauth.md)。
+
+工作区定向 Vitest 27 个文件共 383 项通过，覆盖创建账号、Grok 回归、公共组件和客服。完整前端类型检查、目标文件 ESLint、设计检查及 30 项检查器测试通过。Gemini 浏览器矩阵在 320、390、768、1024、1280、1440px 的浅深主题与中英文共 24 组通过，覆盖禁用原因常显、键盘跳过禁用项、独立等级保留、高级项收起、标签与说明关联、44px 目标、下拉层 Esc、弹窗关闭回焦与横向溢出。截图位于 `/tmp/passion-account-gemini-oauth-final`，人工抽查了手机浅色中文禁用提示与 320px 深色英文等级下拉层。
+
+从独立 Git 索引导出的提交源码复跑 24 个测试文件，共 369 项通过。数量差异来自未纳入本次提交的工作区测试。独立源码的完整类型检查、目标 ESLint、设计检查与 30 项检查器测试通过，检查覆盖 74 条路由和 59 个迁移单元。临时 3137 端口通过同样 24 组 Gemini 矩阵，截图位于 `/tmp/passion-account-gemini-oauth-isolated`。公共 ghost 按钮展开状态增加中性表面规则后，另复跑蛋黄工具栏 18 组和账号菜单 12 组浏览器回归，截图位于 `/tmp/passion-gemini-support-regression` 与 `/tmp/passion-gemini-menu-regression`，均通过。
+
+浏览器使用合成账号，业务写入被拦截，外部网络被阻断。未创建真实账号、执行真实 OAuth、调用上游模型或更改生产服务与数据。授权第二步、API Key 等级、Vertex 凭据和编辑账号不在本批范围。真实移动键盘、真机、读屏及 Firefox/WebKit 仍待验收，迁移单元保持 `review`。既有 Browserslist 数据较旧提醒保留，未更新依赖。

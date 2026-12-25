@@ -19,18 +19,25 @@
       "passionRule": "Use native same-name radios with one Tab entry, typed controlled values and 44px option rows. Keep null empty, render readonly text and restore checked state after rejected parent updates.",
       "patterns": [
         "AccountEditorBasics",
-        "AccountChoiceFields"
+        "AccountChoiceFields",
+        "AccountGeminiOAuth"
       ],
       "components": [
         "PRadioGroup",
         "PFormField",
         "PInput",
-        "PTextarea"
+        "PTextarea",
+        "PSelect",
+        "PBadge",
+        "PButton",
+        "PIcon",
+        "PInlineAlert"
       ],
       "implementation": [
         "frontend/src/components/passion/controls/PRadioGroup.vue",
         "frontend/src/components/account/AccountBasicFields.vue",
-        "frontend/src/components/account/AnthropicCacheTTLField.vue"
+        "frontend/src/components/account/AnthropicCacheTTLField.vue",
+        "frontend/src/components/account/GeminiOAuthFields.vue"
       ],
       "status": "adopted",
       "evidence": [
@@ -39,7 +46,9 @@
         "frontend/passion-preview/check_account_basics.py",
         "docs/design/account-choice-fields.md",
         "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
-        "frontend/passion-preview/check_account_choices.py"
+        "frontend/passion-preview/check_account_choices.py",
+        "docs/design/account-gemini-oauth.md",
+        "frontend/passion-preview/check_account_gemini_oauth.py"
       ]
     },
     {

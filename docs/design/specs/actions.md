@@ -58,6 +58,8 @@ type Methods = FocusMethods
 
 已有预览导出。pressed、expanded、controls 需要核对实际透传，新增显式属性不得吞掉旧 aria 属性。保留父层 submit 时机，按钮内部不保存。
 
+`ghost` 用作展开工具时，`aria-expanded=true` 保持正文色和透明边框，使用中性 hover 表面表示打开状态。展开语义由箭头、文案和关联属性共同表达，不沿用彩色选中描边。其他按钮变体保持已有规则。
+
 ### 验收
 
 1. 连按 Enter 或连续点击加载中的保存，仅收到一次业务动作。

@@ -802,6 +802,46 @@
       ]
     },
     {
+      "id": "account-gemini-oauth",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/components/account/GeminiOAuthFields.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PRadioGroup",
+            "PSelect",
+            "PFormField",
+            "PBadge",
+            "PButton",
+            "PIcon",
+            "PInlineAlert"
+          ]
+        },
+        {
+          "path": "frontend/src/components/account/CreateAccountModal.vue",
+          "styleGuard": false,
+          "publicComponents": [
+            "PInlineAlert"
+          ]
+        }
+      ],
+      "regions": [
+        "创建账号的 Gemini OAuth 类型、等级与能力提示，官方 API Key 和 Vertex 说明"
+      ],
+      "compatibility": [
+        "保留原始枚举、等级独立状态、选择函数、能力回退 watcher、授权参数与账号创建逻辑"
+      ],
+      "remaining": [
+        "授权第二步、API Key 等级、Vertex 凭据、其他平台和编辑弹窗仍需迁移，真实 OAuth、真机、读屏及跨浏览器待验收"
+      ],
+      "evidence": [
+        "docs/design/account-gemini-oauth.md",
+        "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
+        "frontend/passion-preview/check_account_gemini_oauth.py"
+      ]
+    },
+    {
       "id": "admin-data-import",
       "status": "review",
       "sources": [

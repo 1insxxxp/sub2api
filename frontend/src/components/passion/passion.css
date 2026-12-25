@@ -82,6 +82,7 @@
 .p-button[data-variant="danger"]:enabled:hover { text-decoration: underline; }
 .p-button:enabled:active { box-shadow: inset 0 0 0 1px currentColor; }
 .p-button[aria-expanded="true"] { color: var(--p-color-brand); border-color: currentColor; }
+.p-button[data-variant="ghost"][aria-expanded="true"] { color: var(--p-color-text); border-color: transparent; background: var(--p-color-hover); }
 .p-button[aria-busy="true"] .p-button-content { opacity: 0; }
 .p-spinner-wrap { display: inline-flex; flex: none; vertical-align: middle; }
 .p-button > .p-spinner-wrap { position: absolute; }

@@ -36,6 +36,8 @@
 
 `AccountChoiceFields` 复核 Geist Radio 的点击、方向键与组选中状态。类别、接入模式和协议复用公共 `PRadioGroup`，保留名称下的说明、至少 44px 行目标和手机纵排。平台端点与账号类型继续由原表单管理，详见[账号选择字段](../account-choice-fields.md)。
 
+`AccountGeminiOAuth` 继续采用 Geist Radio 的中性单选和键盘循环，复核 Collapse 的箭头展开及细分隔。使用公开控件组合授权类型、等级和高级项，保留本站能力限制。项目链接独立于选项标签，禁用原因常显，详见[Gemini 授权选择](../account-gemini-oauth.md)。
+
 `MemberActionForm` 参考团队设置 Members 的角色筛选和 Billing 的分区层级。实点菜单后按 Esc 返回原按钮；桌面菜单行 36px、文字 14px、横向内边距 8px、圆角 6px。账单分区标题 20/26、600。充值来源跨行和操作后余额固定展示是本站业务适配，不复制参考工作区的数据。
 
 `ActionConfirmation` 参考 [Geist 危险操作确认](https://vercel.com/geist/destructive-action-modal)。使用 `PConfirmDialog` 的 480px 桌面布局和手机底部面板，标题、对象、影响说明与分隔操作栏按[浮层契约](../specs/overlays.md)组合。普通确认不代替业务已有的口令、权限或二次验证。

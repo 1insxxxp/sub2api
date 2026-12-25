@@ -16,6 +16,8 @@ const {
   importCodexSessionMock,
   createOpenAICodexPATMock,
   authIsSimpleMode,
+  geminiCapabilitiesMock,
+  geminiGenerateAuthUrlMock,
 } = vi.hoisted(() => ({
   createAccountMock: vi.fn(),
   probeUpstreamBillingMock: vi.fn(),
@@ -25,6 +27,8 @@ const {
   importCodexSessionMock: vi.fn(),
   createOpenAICodexPATMock: vi.fn(),
   authIsSimpleMode: { value: true },
+  geminiCapabilitiesMock: vi.fn(),
+  geminiGenerateAuthUrlMock: vi.fn(),
 }))
 
 vi.mock('@/stores/app', () => ({
@@ -56,6 +60,10 @@ vi.mock('@/api/admin', () => ({
     },
     antigravity: {
       refreshAntigravityToken: vi.fn().mockResolvedValue({ access_token: 'test-access-token' }),
+    },
+    gemini: {
+      getCapabilities: geminiCapabilitiesMock,
+      generateAuthUrl: geminiGenerateAuthUrlMock,
     },
     settings: {
       getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false, providers: [] }),
@@ -97,11 +105,12 @@ const OAuthAuthorizationFlowStub = defineComponent({
     initialInputMethod: String,
   },
   data: () => ({ inputMethod: 'manual' }),
-  emits: ['import-codex-session', 'import-codex-pat', 'validate-refresh-token'],
+  emits: ['import-codex-session', 'import-codex-pat', 'validate-refresh-token', 'generate-url'],
   template: `
     <div>
       <button data-testid="import-codex-session" @click="$emit('import-codex-session', 'session-json')">session</button>
       <button data-testid="import-codex-pat" @click="$emit('import-codex-pat', 'pat-token')">pat</button>
+      <button data-testid="generate-oauth-url" @click="$emit('generate-url')">authorize</button>
     </div>
   `,
 })
@@ -226,6 +235,104 @@ async function openCodexImportStep(toggleClicks = 0, continuation = false) {
   await wrapper.get('form#create-account-form').trigger('submit.prevent')
   return wrapper
 }
+
+describe('CreateAccountModal Gemini OAuth controls', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    geminiCapabilitiesMock.mockResolvedValue({ ai_studio_oauth_enabled: false, required_redirect_uris: [] })
+    geminiGenerateAuthUrlMock.mockResolvedValue({ auth_url: 'https://example.invalid/oauth', session_id: 'fixture', state: 'fixture' })
+  })
+
+  async function openGemini() {
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'Gemini')
+    await flushPromises()
+    return wrapper
+  }
+
+  async function chooseTier(wrapper: ReturnType<typeof mountModal>, value: string) {
+    const field = wrapper.get('[data-testid="gemini-oauth-tier"]')
+    await field.get('[role="combobox"]').trigger('click')
+    const option = field.findAll('[role="option"]').find(item => item.text().includes(value))
+    expect(option).toBeDefined()
+    await option!.trigger('click')
+  }
+
+  it('uses a named radio group and neutral tier selector with the original default', async () => {
+    const wrapper = await openGemini()
+    const group = wrapper.get('[data-testid="gemini-oauth-type"]')
+    expect(group.attributes('role')).toBe('radiogroup')
+    expect(group.get('legend').text()).toBe('admin.accounts.oauth.gemini.oauthTypeLabel')
+    expect(group.findAll('input[type="radio"]').map(input => input.attributes('value'))).toEqual(['google_one', 'code_assist'])
+    expect(group.get('input:checked').attributes('value')).toBe('google_one')
+    expect(group.findAll('input[tabindex="0"]')).toHaveLength(1)
+    expect(group.findAll('label a')).toHaveLength(0)
+    expect(wrapper.get('[data-testid="gemini-gcp-project-link"]').attributes('href')).toContain('console.cloud.google.com')
+    const tiers = wrapper.get('[data-testid="gemini-oauth-tier"]')
+    expect(tiers.get('[role="combobox"]').text()).toContain('admin.accounts.gemini.tier.googleOne.free')
+    expect(tiers.get('label').attributes('for')).toBe(tiers.get('[role="combobox"]').attributes('id'))
+    expect(tiers.get('[role="combobox"]').attributes('aria-describedby')).toBe(tiers.get('.p-help').attributes('id'))
+    expect(tiers.find('select').exists()).toBe(false)
+    expect(createAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('falls back to Code Assist when capabilities no longer allow the selected custom OAuth client', async () => {
+    geminiCapabilitiesMock.mockResolvedValue({ ai_studio_oauth_enabled: true, required_redirect_uris: [] })
+    const wrapper = await openGemini()
+    await wrapper.get('[data-testid="gemini-oauth-advanced"]').trigger('click')
+    await wrapper.get('input[type="radio"][value="ai_studio"]').setValue(true)
+    await chooseTier(wrapper, 'aiStudio.paid')
+    geminiCapabilitiesMock.mockResolvedValue({ ai_studio_oauth_enabled: false, required_redirect_uris: [] })
+    await selectControlByText(wrapper, 'admin.accounts.gemini.accountType.apiKeyTitle')
+    await selectControlByText(wrapper, 'admin.accounts.gemini.accountType.oauthTitle')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="gemini-oauth-type"] input:checked').attributes('value')).toBe('code_assist')
+    expect(wrapper.get('[data-testid="gemini-oauth-type"] input[value="ai_studio"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="gemini-oauth-tier"] [role="combobox"]').text()).toContain('gcp.standard')
+    expect(createAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('shows the unavailable custom OAuth reason without relying on hover', async () => {
+    const wrapper = await openGemini()
+    const toggle = wrapper.get('[data-testid="gemini-oauth-advanced"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get(`[id="${toggle.attributes('aria-controls')}"]`).exists()).toBe(true)
+    const advanced = wrapper.get('input[type="radio"][value="ai_studio"]')
+    expect(advanced.attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="gemini-oauth-unavailable"]').text()).toContain('admin.accounts.oauth.gemini.aiStudioNotConfiguredTip')
+    expect(wrapper.get('[data-testid="gemini-oauth-type"] input:checked').attributes('value')).toBe('google_one')
+    expect(geminiGenerateAuthUrlMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('preserves independent tiers and sends the selected OAuth type and tier to authorization', async () => {
+    geminiCapabilitiesMock.mockResolvedValue({ ai_studio_oauth_enabled: true, required_redirect_uris: [] })
+    const wrapper = await openGemini()
+    await chooseTier(wrapper, 'googleOne.ultra')
+    await wrapper.get('input[type="radio"][value="code_assist"]').setValue(true)
+    await chooseTier(wrapper, 'gcp.enterprise')
+    await wrapper.get('[data-testid="gemini-oauth-advanced"]').trigger('click')
+    await wrapper.get('input[type="radio"][value="ai_studio"]').setValue(true)
+    await chooseTier(wrapper, 'aiStudio.paid')
+    await wrapper.get('input[type="radio"][value="google_one"]').setValue(true)
+    expect(wrapper.get('[data-testid="gemini-oauth-tier"] [role="combobox"]').text()).toContain('googleOne.ultra')
+    await wrapper.get('input[type="radio"][value="code_assist"]').setValue(true)
+    expect(wrapper.get('[data-testid="gemini-oauth-tier"] [role="combobox"]').text()).toContain('gcp.enterprise')
+    await wrapper.get('input[type="radio"][value="ai_studio"]').setValue(true)
+    expect(wrapper.get('[data-testid="gemini-oauth-tier"] [role="combobox"]').text()).toContain('aiStudio.paid')
+    await wrapper.get('[data-tour="account-form-name"]').setValue('Gemini OAuth fixture')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await wrapper.get('[data-testid="generate-oauth-url"]').trigger('click')
+    await flushPromises()
+    expect(geminiGenerateAuthUrlMock).toHaveBeenCalledWith({ oauth_type: 'ai_studio', tier_id: 'aistudio_paid' })
+    expect(createAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
 
 describe('CreateAccountModal account choice controls', () => {
   beforeEach(() => vi.clearAllMocks())

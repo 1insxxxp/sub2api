@@ -1,5 +1,10 @@
 # 页面迁移台账
 
+## Gemini 授权选择
+
+`account-gemini-oauth` 覆盖创建账号的 Gemini OAuth 类型、等级与相关提示，保留原选择函数、能力回退和请求参数。授权第二步、API Key 等级、Vertex 凭据、其他平台与编辑弹窗继续单独迁移，单元保持 `review`。见[复用规范](account-gemini-oauth.md)。
+
+
 ## 账号类别与协议
 
 `account-choice-fields` 覆盖创建弹窗的账号类别、供应商接入模式和 API 协议。复用公共单选，保留说明、原始值、动态 profile、引导锚点、默认端点和提交校验。Gemini OAuth 子类型、授权、编辑弹窗的同类字段、模型及高级配置仍需逐项处理，本单元保持 `review`。见[复用规范](account-choice-fields.md)。
