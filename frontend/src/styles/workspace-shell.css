@@ -66,6 +66,26 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .app-shell-cont
   --app-content-padding-total-y: calc(2 * var(--app-content-padding-y));
 }
 
+/* Keep key actions outside the assistant rail, including while the rail is collapsed. */
+@media (min-width: 640px) {
+  html.workspace-console-theme.passion-ui:has(.passion-support-tools) .app-shell-content:has(.keys-workspace) {
+    padding-inline-end: max(var(--app-content-padding-x), calc(max(var(--p-space-12), env(safe-area-inset-right)) + 54px + var(--p-space-12)));
+  }
+}
+
+@media (max-width: 639px) {
+  html.workspace-console-theme.passion-ui:has(.passion-support-tools) .keys-workspace .key-card {
+    --key-dock-inset: max(0px, calc(max(var(--p-space-8), env(safe-area-inset-right)) + 54px + var(--p-space-8) - var(--app-content-padding-x) - var(--p-space-16)));
+  }
+  html.workspace-console-theme.passion-ui:has(.passion-support-tools) .keys-workspace .key-card .key-card-actions {
+    padding-inline-end: var(--key-dock-inset, 0px);
+  }
+  html.workspace-console-theme.passion-ui:has(.passion-support-tools) .keys-workspace .key-card .key-card-select,
+  html.workspace-console-theme.passion-ui:has(.passion-support-tools) .keys-workspace .key-card .key-card-secret .p-icon-button {
+    margin-inline-end: var(--key-dock-inset, calc(-1 * var(--p-space-12)));
+  }
+}
+
 html.workspace-console-theme.passion-ui .app-shell-content > [data-workspace-page] {
   box-sizing: border-box;
   width: 100%;

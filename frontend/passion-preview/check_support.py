@@ -91,6 +91,49 @@ def check(browser, args, width, theme, height=820, welcome=False):
         return
     expect(toolbar.locator('button')).to_have_count(2 if width < 640 else 5)
     assert not reads and not writes, (reads, writes)
+
+    def check_key_actions():
+        if height < 420:
+            return
+        controls = page.locator('.key-card-select, .key-card-secret button, .key-card-actions button' if width < 1280
+                                else '.keys-row-actions button')
+        expect(controls.first).to_be_visible()
+        for edge in ('start', 'end') if width >= 1280 else ('start',):
+            page.locator('.table-wrapper').evaluate_all('''(tables, edge) => tables.forEach(table => {
+                table.scrollLeft = edge === 'start' ? 0 : table.scrollWidth;
+            })''', edge)
+            for position in ('start', 'middle', 'end'):
+                page.evaluate('''position => {
+                    const max = document.documentElement.scrollHeight - innerHeight;
+                    window.scrollTo({top: position === 'start' ? 0 : position === 'end' ? max : max / 2, behavior: 'instant'});
+                }''', position)
+                blocked = controls.evaluate_all('''buttons => {
+                    const dock = document.querySelector('.support-toolbar').getBoundingClientRect();
+                    return buttons.filter(button => {
+                        const box = button.getBoundingClientRect();
+                        let left = Math.max(0, box.left), right = Math.min(innerWidth, box.right);
+                        let top = Math.max(0, box.top), bottom = Math.min(innerHeight, box.bottom);
+                        // Scroll containers clip buttons outside their visible content area.
+                        for (let parent = button.parentElement; parent; parent = parent.parentElement) {
+                            const style = getComputedStyle(parent), clip = parent.getBoundingClientRect();
+                            if (/(auto|scroll|hidden|clip)/.test(style.overflowX)) {
+                                left = Math.max(left, clip.left + parent.clientLeft);
+                                right = Math.min(right, clip.left + parent.clientLeft + parent.clientWidth);
+                            }
+                            if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) {
+                                top = Math.max(top, clip.top + parent.clientTop);
+                                bottom = Math.min(bottom, clip.top + parent.clientTop + parent.clientHeight);
+                            }
+                        }
+                        return right > left && bottom > top && left < dock.right && right > dock.left
+                            && bottom > dock.top && top < dock.bottom;
+                    }).map(button => button.title || button.getAttribute('aria-label') || button.className);
+                }''')
+                assert not blocked, (width, edge, position, blocked)
+        page.locator('.table-wrapper').evaluate_all('tables => tables.forEach(table => { table.scrollLeft = 0; })')
+        page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
+
+    check_key_actions()
     toggle = page.locator('[data-test="support-toolbar-toggle"]')
     launcher = page.locator('[data-test="support-launcher"]')
     if width < 640:
@@ -115,6 +158,9 @@ def check(browser, args, width, theme, height=820, welcome=False):
             }'''), (width, theme, 'support heading is occluded')
 
     geometry()
+    check_key_actions()
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'support-toolbar-{width}-{height}-{theme}.png', animations='disabled')
     if width >= 1024:
         launcher.hover()
         expect(page.get_by_role('tooltip')).to_have_text('在线客服')
@@ -151,6 +197,7 @@ def check(browser, args, width, theme, height=820, welcome=False):
     expect(launcher).to_be_focused()
     toggle.click()
     expect(toolbar.locator('button')).to_have_count(2)
+    check_key_actions()
     page.reload()
     expect(toolbar.locator('button')).to_have_count(2)
     toggle.click()
