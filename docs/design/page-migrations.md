@@ -1,5 +1,9 @@
 # 页面迁移台账
 
+## 账号模型选择
+
+`account-model-selection` 覆盖创建、编辑和批量编辑共用的模型白名单，以及创建、编辑共用的批量映射工具。使用公共字段、搜索、复选、按钮与定位浮层，保留独立复制、完整模型名和同步语义。外层限制模式、逐行映射、快捷映射、缓存、账号池及高级设置继续迁移，账号编辑器整体保持未完成。详细范围见[复用规范](account-model-selection.md)，单元保持 `review`。
+
 ## 账号 API 凭据
 
 `account-api-credentials` 覆盖创建与编辑的基础地址、自适应端点、API Key、编辑钱包令牌、图像协议和 Gemini API Key 等级，并统一编辑模式与 API 协议选择。保留原值、定制端点、秘密空白保留和提交语义。Vertex、Antigravity、智谱组织与项目、Ollama 金额、模型及高级设置继续逐项迁移，单元保持 `review`。见[复用规范](account-api-credentials.md)。

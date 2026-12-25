@@ -1,5 +1,11 @@
 # Passion UI 组件库手册
 
+## 账号模型选择
+
+账号模型使用 `AccountModelSelection` 领域组合。`ModelWhitelistSelector` 复用公共复选框、搜索、字段与操作，采用具名非模态浮层承载多选和独立复制。`ModelMappingBulkActions` 复用公共字段与按钮，清洗预览采用可滚动语义列表。调用方继续处理账号保存、定价和权限。
+
+后续账号模型入口复用此组合及其[完整契约](account-model-selection.md)。通用 `PMultiSelect` 仍为规划组件，不能由本领域组合的交付推断其已实现。
+
 ## 操作确认
 
 直接使用 `PConfirmDialog` 控制保存、失败与关闭。需要在既有异步流程中询问一次时，应用层提供 `useActionConfirmation`，无需全局对话框或覆盖浏览器方法。危险操作默认聚焦取消；批量操作在打开前固定 ID，标题和说明使用本地化动词、对象与后果。详见[确认组件](specs/overlays.md#pconfirmdialog)。

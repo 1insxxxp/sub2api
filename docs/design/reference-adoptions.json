@@ -9,6 +9,17 @@
   },
   "entries": [
     {
+      "id": "vercel-account-model-selection",
+      "source": "https://vercel.com/geist/multi-select",
+      "observed": ["The trigger summarizes the selected count", "Checkbox rows toggle independently without closing the popup", "Light and dark variants share compact neutral popup surfaces"],
+      "passionRule": "Use a named nonmodal checkbox dialog for account models with separate copy actions, search and explicit dismissal. Reuse public fields and commands for custom models and bulk mapping. Preserve existing model discovery, conflict checks and mapping calculations.",
+      "patterns": ["AccountModelSelection"],
+      "components": ["PButton", "PCheckbox", "PFormField", "PInput", "PSearchInput", "PIcon", "PIconButton"],
+      "implementation": ["frontend/src/components/account/ModelWhitelistSelector.vue", "frontend/src/components/account/ModelMappingBulkActions.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/account-model-selection.md", "frontend/src/components/account/__tests__/ModelWhitelistSelector.spec.ts", "frontend/src/components/account/__tests__/ModelMappingBulkActions.spec.ts", "frontend/passion-preview/check_account_models.py"]
+    },
+    {
       "id": "vercel-protocol-rule-fields",
       "source": "https://vercel.com/geist/checkbox",
       "observed": ["Select examples expose named fields and a separate selected value", "Checkbox examples expose independent checked states and related choices use a group label"],

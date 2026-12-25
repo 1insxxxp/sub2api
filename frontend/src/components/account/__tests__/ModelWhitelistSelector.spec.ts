@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { PButton, PCheckbox, PFormField, PInput, PSearchInput } from '@/components/passion'
 import {
   BUILTIN_PLATFORM_CATALOG,
   resetPlatformCatalog,
@@ -68,8 +69,10 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
+const selectors: ReturnType<typeof mount>[] = []
 function mountSelector(props: Record<string, unknown> = {}) {
-  return mount(ModelWhitelistSelector, {
+  const wrapper = mount(ModelWhitelistSelector, {
+    attachTo: document.body,
     props: {
       modelValue: [],
       platform: 'openai',
@@ -81,6 +84,8 @@ function mountSelector(props: Record<string, unknown> = {}) {
       }
     }
   })
+  selectors.push(wrapper)
+  return wrapper
 }
 
 function syncButton(wrapper: ReturnType<typeof mountSelector>) {
@@ -111,6 +116,7 @@ describe('ModelWhitelistSelector', () => {
   })
 
   afterEach(() => {
+    selectors.splice(0).forEach(wrapper => { if (wrapper.exists()) wrapper.unmount() })
     resetPlatformCatalog()
   })
 
@@ -225,7 +231,7 @@ describe('ModelWhitelistSelector', () => {
 
   it('copies a model ID without selecting the model', async () => {
     const wrapper = mountSelector()
-    await wrapper.get('div.cursor-pointer').trigger('click')
+    await wrapper.get('[data-testid="model-picker-trigger"]').trigger('click')
 
     const row = findModelRow(wrapper, 'gpt-5.6-sol')
 
@@ -241,13 +247,122 @@ describe('ModelWhitelistSelector', () => {
 
   it('keeps the existing model selection behavior', async () => {
     const wrapper = mountSelector()
-    await wrapper.get('div.cursor-pointer').trigger('click')
+    await wrapper.get('[data-testid="model-picker-trigger"]').trigger('click')
 
     const row = findModelRow(wrapper, 'gpt-5.6-sol')
-    await row.get('[data-testid="select-model"]').trigger('click')
+    await row.get('[data-testid="select-model"]').setValue(true)
 
     expect(wrapper.emitted('update:modelValue')).toEqual([[['gpt-5.6-sol']]])
     expect(copyToClipboard).not.toHaveBeenCalled()
+  })
+
+  it('composes named public controls and independent selected-model removal actions', async () => {
+    const wrapper = mountSelector({ modelValue: ['custom-private-model'] })
+    expect(wrapper.findComponent(PButton).exists()).toBe(true)
+    expect(wrapper.findComponent(PInput).exists()).toBe(true)
+    const field = wrapper.getComponent(PFormField)
+    expect(field.get('label').attributes('for')).toBe(field.get('input').attributes('id'))
+    const remove = wrapper.get('[data-selected-remove]')
+    expect(remove.attributes('aria-label')).toContain('custom-private-model')
+    expect(remove.element.closest('button button')).toBeNull()
+    await remove.trigger('click')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([[]])
+  })
+
+  it('searches a named checkbox dialog and keeps it open across controlled selections', async () => {
+    const wrapper = mountSelector({
+      modelValue: [],
+      'onUpdate:modelValue': (models: string[]) => { void wrapper.setProps({ modelValue: models }) }
+    })
+    const trigger = wrapper.get('[data-testid="model-picker-trigger"]')
+    expect(trigger.attributes('aria-haspopup')).toBe('dialog')
+    expect(trigger.attributes('aria-label')).toBe('admin.accounts.modelWhitelist')
+    await trigger.trigger('click')
+    await flushPromises()
+    const dialog = wrapper.get('[role="dialog"]')
+    expect(dialog.attributes('id')).toBe(trigger.attributes('aria-controls'))
+    const search = dialog.getComponent(PSearchInput).get('input')
+    expect(document.activeElement).toBe(search.element)
+    await search.setValue('gpt-5.6-sol')
+    const check = dialog.getComponent(PCheckbox).get('input')
+    expect(check.attributes('type')).toBe('checkbox')
+    await check.setValue(true)
+    expect(wrapper.props('modelValue')).toEqual(['gpt-5.6-sol'])
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    expect(search.element).toHaveProperty('value', 'gpt-5.6-sol')
+    await check.setValue(false)
+    expect(wrapper.props('modelValue')).toEqual([])
+    await search.setValue('no-model-has-this-name')
+    expect(dialog.findAll('[data-testid="model-option"]')).toHaveLength(0)
+    expect(dialog.text()).toContain('admin.accounts.noMatchingModels')
+    await search.trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(trigger.element)
+  })
+
+  it('navigates checkbox and copy columns with arrows without changing selection', async () => {
+    const wrapper = mountSelector()
+    const trigger = wrapper.get('[data-testid="model-picker-trigger"]')
+    await trigger.trigger('keydown', { key: 'ArrowDown' })
+    await flushPromises()
+    const search = wrapper.getComponent(PSearchInput).get('input')
+    await search.trigger('keydown', { key: 'ArrowDown' })
+    const rows = wrapper.findAll('[data-testid="model-option"]')
+    expect(document.activeElement).toBe(rows[0].get('input[type="checkbox"]').element)
+    await rows[0].get('input').trigger('keydown', { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(rows[0].get('[data-testid="copy-model-id"]').element)
+    await rows[0].get('button').trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(rows[1].get('button').element)
+    await rows[1].get('button').trigger('keydown', { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(rows[1].get('input').element)
+    await rows[1].get('input').trigger('keydown', { key: 'End' })
+    expect(document.activeElement).toBe(rows.at(-1)!.get('input').element)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('preserves composing and modified keys on the picker trigger', async () => {
+    const wrapper = mountSelector()
+    const trigger = wrapper.get('[data-testid="model-picker-trigger"]')
+    for (const options of [{ isComposing: true }, { keyCode: 229 }, { altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+      const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true, ...options })
+      trigger.element.dispatchEvent(event)
+      await flushPromises()
+      expect(event.defaultPrevented).toBe(false)
+      expect(trigger.attributes('aria-expanded')).toBe('false')
+    }
+  })
+
+  it('keeps native search keys when there are no matching models', async () => {
+    const wrapper = mountSelector()
+    await wrapper.get('[data-testid="model-picker-trigger"]').trigger('click')
+    const search = wrapper.getComponent(PSearchInput).get('input')
+    await search.setValue('does-not-match-any-model')
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      search.element.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+      expect(document.activeElement).toBe(search.element)
+    }
+  })
+
+  it('closes on outside focus and account changes without leaking a search to the next account', async () => {
+    const wrapper = mountSelector({ accountId: 1 })
+    const trigger = wrapper.get('[data-testid="model-picker-trigger"]')
+    await trigger.trigger('click')
+    await flushPromises()
+    const search = wrapper.getComponent(PSearchInput).get('input')
+    await search.setValue('gpt')
+    const customInput = wrapper.get<HTMLInputElement>('input[placeholder="admin.accounts.enterCustomModelName"]')
+    customInput.element.focus()
+    await flushPromises()
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    await trigger.trigger('click')
+    await flushPromises()
+    expect(search.element).toHaveProperty('value', '')
+    await wrapper.setProps({ accountId: 2 })
+    await flushPromises()
+    expect(trigger.attributes('aria-expanded')).toBe('false')
   })
 
   it('warns when model IDs sync but capability metadata is incomplete', async () => {

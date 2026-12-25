@@ -672,6 +672,18 @@
   ],
   "units": [
     {
+      "id": "account-model-selection",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/components/account/ModelWhitelistSelector.vue", "styleGuard": true, "allowInternalPassionImports": true, "publicComponents": ["PButton", "PCheckbox", "PFormField", "PInput", "PSearchInput", "PIcon", "PIconButton"] },
+        { "path": "frontend/src/components/account/ModelMappingBulkActions.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInput"] }
+      ],
+      "regions": ["账号创建、编辑与批量编辑共用的白名单选择、搜索、复制、自定义模型及同步", "创建与编辑共用的批量前缀、清洗、生成与完整名称预览"],
+      "compatibility": ["保留模型过滤、映射冲突、原始同步接口及过期响应保护、发出事件和批量计算函数，不改账号保存与定价"],
+      "remaining": ["外层限制模式、逐行映射、快捷映射、缓存、账号池和高级设置继续迁移", "真实保存、真实上游同步、真机软键盘、读屏与跨浏览器待验收"],
+      "evidence": ["docs/design/account-model-selection.md", "frontend/src/components/account/__tests__/ModelWhitelistSelector.spec.ts", "frontend/src/components/account/__tests__/ModelMappingBulkActions.spec.ts", "frontend/src/components/account/__tests__/BulkEditAccountModal.spec.ts", "frontend/passion-preview/check_account_models.py"]
+    },
+    {
       "id": "account-protocol-rules",
       "status": "review",
       "sources": [

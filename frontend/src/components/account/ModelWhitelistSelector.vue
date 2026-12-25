@@ -1,159 +1,70 @@
 <template>
-  <div>
-    <!-- Multi-select Dropdown -->
-    <div class="relative mb-3">
-      <div
-        @click="toggleDropdown"
-        class="cursor-pointer rounded-2xl border border-primary-200/80 bg-white/80 px-3 py-2 shadow-sm shadow-primary-500/5 transition-colors hover:border-primary-300 hover:bg-primary-50/30 dark:border-primary-500/20 dark:bg-white/5 dark:hover:bg-primary-500/10"
-      >
-        <div class="grid grid-cols-2 gap-1.5">
-          <span
-            v-for="model in modelValue"
-            :key="model"
-            class="inline-flex items-center justify-between gap-1 rounded-full border border-primary-100 bg-primary-50/80 px-2 py-1 text-xs font-medium text-primary-700 dark:border-primary-500/15 dark:bg-primary-500/10 dark:text-primary-200"
-          >
-            <span class="flex items-center gap-1 truncate">
-              <ModelIcon :model="model" size="14px" />
-              <span class="truncate">{{ model }}</span>
-            </span>
-            <button
-              type="button"
-              @click.stop="removeModel(model)"
-              class="shrink-0 rounded-full p-0.5 transition-colors hover:bg-primary-100 dark:hover:bg-primary-500/20"
-            >
-              <Icon name="x" size="xs" class="h-3.5 w-3.5" :stroke-width="2" />
-            </button>
-          </span>
-        </div>
-        <div class="mt-2 flex items-center justify-between border-t border-gray-200 pt-2 dark:border-dark-600">
-          <span class="text-xs text-gray-400">{{ t('admin.accounts.modelCount', { count: modelValue.length }) }}</span>
-          <svg class="h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
+  <section ref="root" class="account-model-selection" :aria-label="t('admin.accounts.modelWhitelist')">
+    <div ref="trigger">
+      <PButton class="model-picker-trigger" data-testid="model-picker-trigger"
+        :aria-label="t('admin.accounts.modelWhitelist')" aria-haspopup="dialog"
+        :aria-expanded="showDropdown" :aria-controls="showDropdown ? pickerId : undefined"
+        @click="showDropdown ? dismissPicker() : show()" @keydown="openPicker">
+        <span>{{ t('admin.accounts.modelCount', { count: modelValue.length }) }}</span>
+        <PIcon :name="showDropdown ? 'chevronUp' : 'chevronDown'" />
+      </PButton>
+    </div>
+    <div :id="pickerId" ref="panel" class="p-options model-picker-panel" popover="manual"
+      role="dialog" :aria-label="t('admin.accounts.modelWhitelist')" :data-open="showDropdown" @keydown="onPickerKey">
+      <div class="model-picker-search">
+        <PSearchInput ref="search" v-model="searchQuery" :label="t('admin.accounts.searchModels')"
+          :placeholder="t('admin.accounts.searchModels')" :clear-label="t('common.clear')" />
+        <PIconButton icon="x" :label="t('common.close')" @click="dismissPicker" />
       </div>
-      <!-- Dropdown List -->
-      <div
-        v-if="showDropdown"
-        class="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-2xl border border-primary-200/80 bg-white shadow-xl shadow-primary-500/10 dark:border-primary-500/20 dark:bg-dark-900"
-      >
-        <div class="sticky top-0 border-b border-primary-100 bg-white/95 p-2 dark:border-primary-500/15 dark:bg-dark-900/95">
-          <input
-            v-model="searchQuery"
-            type="text"
-            class="input w-full text-sm"
-            :placeholder="t('admin.accounts.searchModels')"
-            @click.stop
-          />
+      <div class="model-picker-results" role="group" :aria-label="t('admin.accounts.modelWhitelist')">
+        <div v-for="model in filteredModels" :key="model.value" data-testid="model-option" class="model-picker-option">
+          <ModelIcon :model="model.value" size="18px" />
+          <PCheckbox :model-value="modelValue.includes(model.value)" :label="model.value"
+            data-testid="select-model" @update:model-value="toggleModel(model.value)" />
+          <PIconButton data-testid="copy-model-id" icon="copy" :label="`${t('common.copy')} ${model.value}`"
+            @click="copyModelId(model.value)" />
         </div>
-        <div class="max-h-52 overflow-auto">
-          <div
-            v-for="model in filteredModels"
-            :key="model.value"
-            data-testid="model-option"
-            class="group flex items-center transition-colors hover:bg-primary-50/80 dark:hover:bg-primary-500/10"
-          >
-            <button
-              type="button"
-              data-testid="select-model"
-              class="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-sm"
-              @click="toggleModel(model.value)"
-            >
-              <span
-                :class="[
-                  'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
-                  modelValue.includes(model.value)
-                    ? 'border-primary-500 bg-primary-500 text-white'
-                    : 'border-gray-300 dark:border-dark-500'
-                ]"
-              >
-                <svg v-if="modelValue.includes(model.value)" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
-                </svg>
-              </span>
-              <ModelIcon :model="model.value" size="18px" />
-              <span class="truncate text-gray-900 dark:text-white">{{ model.value }}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="copy-model-id"
-              class="mr-2 rounded p-1.5 text-gray-400 opacity-70 transition-colors hover:bg-gray-200 hover:text-primary-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 group-hover:opacity-100 dark:text-gray-500 dark:hover:bg-dark-500 dark:hover:text-primary-400"
-              :title="`${t('common.copy')} ${model.value}`"
-              :aria-label="`${t('common.copy')} ${model.value}`"
-              @click="copyModelId(model.value)"
-            >
-              <Icon name="copy" size="sm" />
-            </button>
-          </div>
-          <div v-if="filteredModels.length === 0" class="px-3 py-4 text-center text-sm text-gray-500">
-            {{ t('admin.accounts.noMatchingModels') }}
-          </div>
-        </div>
+        <p v-if="filteredModels.length === 0" role="status" class="model-picker-empty p-help">
+          {{ t('admin.accounts.noMatchingModels') }}
+        </p>
       </div>
     </div>
-
-    <!-- Quick Actions -->
-    <div class="mb-4 flex flex-wrap gap-2">
-      <button
-        type="button"
-        @click="fillRelated"
-        class="rounded-full border border-primary-200/80 bg-primary-50/70 px-3 py-1.5 text-sm font-medium text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-100 dark:border-primary-500/20 dark:bg-primary-500/10 dark:text-primary-200 dark:hover:bg-primary-500/15"
-      >
-        {{ t('admin.accounts.fillRelatedModels') }}
-      </button>
-      <button
-        v-if="canSyncUpstream && showSyncButton"
-        type="button"
-        data-testid="sync-upstream-models"
-        @click="syncUpstreamModels"
-        :disabled="isSyncingUpstream"
-        class="rounded-full border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/15"
-      >
+    <ul v-if="modelValue.length" class="model-selected-list" :aria-label="t('admin.accounts.selectedModels', { count: modelValue.length })">
+      <li v-for="(model, index) in modelValue" :key="model">
+        <ModelIcon :model="model" size="16px" />
+        <code>{{ model }}</code>
+        <PIconButton icon="x" :label="`${t('common.remove')} ${model}`" data-selected-remove @click="removeSelected(model, index)" />
+      </li>
+    </ul>
+    <div class="model-selection-actions">
+      <PButton @click="fillRelated">{{ t('admin.accounts.fillRelatedModels') }}</PButton>
+      <PButton v-if="canSyncUpstream && showSyncButton" data-testid="sync-upstream-models"
+        :loading="isSyncingUpstream" @click="syncUpstreamModels">
         {{ isSyncingUpstream ? t('admin.accounts.syncUpstreamModelsLoading') : t('admin.accounts.syncUpstreamModels') }}
-      </button>
-      <button
-        type="button"
-        @click="clearAll"
-        class="rounded-full border border-rose-200 bg-rose-50/70 px-3 py-1.5 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-200 dark:hover:bg-rose-500/15"
-      >
-        {{ t('admin.accounts.clearAllModels') }}
-      </button>
+      </PButton>
+      <PButton variant="ghost" @click="clearAll">{{ t('admin.accounts.clearAllModels') }}</PButton>
     </div>
-
-    <!-- Custom Model Input -->
-    <div class="mb-3">
-      <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.accounts.customModelName') }}</label>
-      <div class="flex gap-2">
-        <input
-          v-model="customModel"
-          type="text"
-          class="input flex-1"
-          :placeholder="t('admin.accounts.enterCustomModelName')"
-          @keydown.enter.prevent="handleEnter"
-          @compositionstart="isComposing = true"
-          @compositionend="isComposing = false"
-        />
-        <button
-          type="button"
-          @click="addCustom"
-          class="rounded-lg bg-primary-50 px-4 py-2 text-sm font-medium text-primary-600 hover:bg-primary-100 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50"
-        >
-          {{ t('admin.accounts.addModel') }}
-        </button>
+    <PFormField :label="t('admin.accounts.customModelName')" v-slot="field">
+      <div class="model-custom-field">
+        <PInput :id="field.controlId" v-model="customModel" class="model-custom-input" type="text"
+          :placeholder="t('admin.accounts.enterCustomModelName')" @keydown.enter.prevent="handleEnter"
+          @compositionstart="isComposing = true" @compositionend="isComposing = false" />
+        <PButton @click="addCustom">{{ t('admin.accounts.addModel') }}</PButton>
       </div>
-    </div>
-  </div>
+    </PFormField>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, watch, onUnmounted, nextTick, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { accountsAPI } from '@/api/admin/accounts'
 import type { SyncUpstreamPreviewParams } from '@/api/admin/accounts'
 import { useClipboard } from '@/composables/useClipboard'
 import ModelIcon from '@/components/common/ModelIcon.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PCheckbox, PFormField, PIcon, PIconButton, PInput, PSearchInput } from '@/components/passion'
+import { useOptionPopup } from '@/components/passion/controls/useOptionPopup'
 import { allModels, getModelsByPlatform } from '@/composables/useModelWhitelist'
 import { supportsUpstreamModelSync } from '@/constants/platformCatalog'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -184,7 +95,10 @@ const emit = defineEmits<{
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 
-const showDropdown = ref(false)
+const root = ref<HTMLElement>()
+const search = ref<InstanceType<typeof PSearchInput>>()
+const pickerId = useId()
+const { trigger, panel, open: showDropdown, show, close, position } = useOptionPopup({ closeOnWidthChange: true })
 const searchQuery = ref('')
 const customModel = ref('')
 const isComposing = ref(false)
@@ -196,6 +110,7 @@ watch(
   () => {
     upstreamSyncVersion += 1
     isSyncingUpstream.value = false
+    close()
   }
 )
 
@@ -254,9 +169,60 @@ const filteredModels = computed(() => {
   )
 })
 
-const toggleDropdown = () => {
-  showDropdown.value = !showDropdown.value
-  if (!showDropdown.value) searchQuery.value = ''
+function focusTrigger() { trigger.value?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }) }
+function dismissPicker() { close(); focusTrigger() }
+function openPicker(event: KeyboardEvent) {
+  if (event.key !== 'ArrowDown' || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return
+  event.preventDefault()
+  show()
+  void nextTick(() => search.value?.focus())
+}
+watch(showDropdown, async shown => {
+  if (!shown) { searchQuery.value = ''; return }
+  await nextTick()
+  if (showDropdown.value) search.value?.focus()
+})
+watch(filteredModels, position, { flush: 'post' })
+
+function onPickerKey(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    return dismissPicker()
+  }
+  const target = event.target as HTMLElement
+  const rows = Array.from(panel.value?.querySelectorAll<HTMLElement>('[data-testid="model-option"]') ?? [])
+  if (!rows.length) return
+  const current = rows.findIndex(row => row.contains(target))
+  if (current < 0 && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  const isCopy = target.tagName === 'BUTTON'
+  let index = current
+  let copy = isCopy
+  if (event.key === 'ArrowDown') index = (current + 1) % rows.length
+  else if (event.key === 'ArrowUp') index = (current <= 0 ? rows.length : current) - 1
+  else if (event.key === 'Home') index = 0
+  else if (event.key === 'End') index = rows.length - 1
+  else if (event.key === 'ArrowLeft') copy = false
+  else if (event.key === 'ArrowRight') copy = true
+  else if (event.key === 'Enter' && target instanceof HTMLInputElement && target.type === 'checkbox') {
+    event.preventDefault()
+    if (!event.repeat) target.click()
+    return
+  } else return
+  event.preventDefault()
+  const control = rows[index]?.querySelector<HTMLElement>(copy && current >= 0 ? 'button' : 'input')
+  control?.focus({ preventScroll: true })
+  control?.scrollIntoView?.({ block: 'nearest' })
+}
+
+async function removeSelected(model: string, index: number) {
+  removeModel(model)
+  await nextTick()
+  const buttons = root.value?.querySelectorAll<HTMLButtonElement>('[data-selected-remove]')
+  const next = buttons?.[Math.min(index, buttons.length - 1)]
+  if (next) next.focus({ preventScroll: true })
+  else focusTrigger()
 }
 
 const removeModel = (model: string) => {
@@ -395,3 +361,38 @@ const clearAll = () => {
 }
 
 </script>
+
+<style scoped>
+.account-model-selection { display: grid; min-width: 0; gap: var(--p-space-12); margin-block-end: var(--p-space-12); color: var(--p-color-text); font: var(--p-type-body); }
+.model-picker-trigger { width: 100%; color: var(--p-color-text); }
+.model-picker-trigger[aria-expanded='true'] { color: var(--p-color-text); border-color: var(--p-color-input-focus); }
+.model-picker-trigger :deep(.p-button-content) { width: 100%; justify-content: space-between; }
+.model-picker-panel { flex-direction: column; overflow: hidden; }
+.model-picker-panel[data-open='true'] { display: flex; }
+.model-picker-search { display: flex; flex: none; align-items: center; gap: var(--p-space-4); padding-block-end: var(--p-space-4); }
+.model-picker-search > :first-child { flex: 1; min-width: 0; }
+.model-picker-results { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.model-picker-option { display: flex; align-items: center; gap: var(--p-space-8); min-width: 0; padding-inline: var(--p-space-8) 0; border-radius: var(--p-radius-small); }
+.model-picker-option:hover, .model-picker-option:focus-within { background: var(--p-color-hover); }
+.model-picker-option > :first-child { flex: none; }
+.model-picker-option :deep(.p-check) { flex: 1; min-width: 0; min-height: 44px; justify-content: start; padding-block: var(--p-space-8); font-family: var(--p-font-mono); }
+.model-picker-option :deep(.p-check input) { flex: none; }
+.model-picker-option :deep(.p-check span) { min-width: 0; overflow-wrap: anywhere; }
+.model-picker-option :deep(.p-icon-button), .model-picker-search :deep(.p-icon-button) { width: 44px; height: 44px; flex: none; }
+.model-picker-empty { padding: var(--p-space-12); overflow-wrap: anywhere; }
+.model-selected-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--p-space-16); max-height: 208px; overflow: auto; overscroll-behavior: contain; }
+.model-selected-list li { display: flex; align-items: center; gap: var(--p-space-8); min-width: 0; border-block-end: 1px solid var(--p-color-border-subtle); }
+.model-selected-list li > :first-child { flex: none; }
+.model-selected-list code { flex: 1; min-width: 0; padding-block: var(--p-space-8); font-family: var(--p-font-mono); overflow-wrap: anywhere; }
+.model-selected-list :deep(.p-icon-button) { flex: none; width: 44px; height: 44px; }
+.model-selection-actions { display: flex; flex-wrap: wrap; gap: var(--p-space-8); }
+.model-custom-field { display: flex; align-items: start; gap: var(--p-space-8); min-width: 0; }
+.model-custom-field > :first-child { min-width: 0; flex: 1; }
+.model-custom-field > :last-child { flex: none; }
+.model-custom-field :deep(input) { font-family: var(--p-font-mono); }
+@media (max-width: 639px) {
+  .model-selected-list { grid-template-columns: minmax(0, 1fr); }
+  .model-custom-field { flex-wrap: wrap; }
+  .model-custom-field > :first-child { flex-basis: 160px; }
+}
+</style>

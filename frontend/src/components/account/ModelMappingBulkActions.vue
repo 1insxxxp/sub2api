@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
+import { PButton, PFormField, PInput } from '@/components/passion'
 import {
   generateModelMappingsFromWhitelist,
   prependModelMappingPrefix,
@@ -16,6 +17,7 @@ const appStore = useAppStore()
 const prefix = ref('')
 const removePrefix = ref('')
 const removeSuffix = ref('')
+const wildcardError = computed(() => prefix.value.includes('*') ? t('admin.accounts.wildcardOnlyAtEnd') : undefined)
 
 const cleanupPreview = computed(() => {
   if (!removePrefix.value.trim() && !removeSuffix.value.trim()) {
@@ -78,69 +80,68 @@ function cleanup() {
 }
 </script>
 <template>
-  <div class="mb-3 rounded-lg border border-gray-200 p-3 dark:border-dark-600">
-    <label for="model-mapping-prefix" class="mb-2 block text-xs text-gray-500">{{ t('admin.accounts.modelMappingPrefix') }}</label>
-    <p class="mb-2 text-xs text-gray-500">{{ t('admin.accounts.modelMappingBulkHint') }}</p>
-    <p v-if="prefix.includes('*')" class="text-xs text-rose-600">{{ t('admin.accounts.wildcardOnlyAtEnd') }}</p>
-    <p class="mb-2 text-xs text-gray-500">{{ t('admin.accounts.modelMappingCleanupHint') }}</p>
-    <div class="mb-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-      <input
-        v-model="removePrefix"
-        data-testid="remove-upstream-prefix"
-        type="text"
-        class="input w-full min-w-0 flex-1 sm:min-w-[10rem]"
-        :placeholder="t('admin.accounts.modelMappingRemovePrefix')"
-      />
-      <input
-        v-model="removeSuffix"
-        data-testid="remove-upstream-suffix"
-        type="text"
-        class="input w-full min-w-0 flex-1 sm:min-w-[10rem]"
-        :placeholder="t('admin.accounts.modelMappingRemoveSuffix')"
-      />
-      <button
-        type="button"
-        data-testid="cleanup-mapping-targets"
-        class="btn btn-secondary w-full text-sm sm:w-auto"
-        :disabled="!prefix.trim() || (!removePrefix.trim() && !removeSuffix.trim())"
-        @click="cleanup"
-      >
-        {{ t('admin.accounts.modelMappingCleanup') }}
-      </button>
+  <section class="model-mapping-bulk-actions" :aria-label="t('admin.accounts.modelMapping')">
+    <div class="model-mapping-fields">
+      <PFormField :label="t('admin.accounts.modelMappingPrefix')" :help="t('admin.accounts.modelMappingBulkHint')" :error="wildcardError" v-slot="field">
+        <PInput :id="field.controlId" v-model="prefix" data-testid="model-mapping-prefix" type="text"
+          :placeholder="t('admin.accounts.modelMappingPrefixPlaceholder')" :aria-describedby="field.describedBy"
+          :aria-invalid="field.invalid" />
+      </PFormField>
+      <PFormField :label="t('admin.accounts.modelMappingRemovePrefix')" v-slot="field">
+        <PInput :id="field.controlId" v-model="removePrefix" data-testid="remove-upstream-prefix" type="text"
+          :placeholder="t('admin.accounts.modelMappingRemovePrefix')" :aria-describedby="field.describedBy" />
+      </PFormField>
+      <PFormField :label="t('admin.accounts.modelMappingRemoveSuffix')" v-slot="field">
+        <PInput :id="field.controlId" v-model="removeSuffix" data-testid="remove-upstream-suffix" type="text"
+          :placeholder="t('admin.accounts.modelMappingRemoveSuffix')" :aria-describedby="field.describedBy" />
+      </PFormField>
     </div>
-    <div v-if="cleanupPreviewRows.length" data-testid="cleanup-preview" class="mb-2 max-h-32 overflow-y-auto rounded border border-dashed border-gray-300 p-2 text-xs text-gray-600 dark:border-dark-500 dark:text-gray-300">
-      <div class="mb-1 font-medium">{{ t('admin.accounts.modelMappingCleanupPreview', { count: cleanupPreview.changedCount, collisions: cleanupPreview.collisionCount }) }}</div>
-      <div v-for="row in cleanupPreviewRows" :key="row.index" class="truncate">
-        <span>{{ row.from }}</span>: <span class="text-gray-400 line-through">{{ row.before }}</span> → <span>{{ row.after }}</span>
+
+    <p class="model-mapping-cleanup-help">{{ t('admin.accounts.modelMappingCleanupHint') }}</p>
+
+    <div v-if="cleanupPreviewRows.length" data-testid="cleanup-preview" class="model-mapping-preview">
+      <div role="status" aria-live="polite" class="model-mapping-preview-summary">
+        {{ t('admin.accounts.modelMappingCleanupPreview', { count: cleanupPreview.changedCount, collisions: cleanupPreview.collisionCount }) }}
       </div>
+      <ul class="model-mapping-preview-list">
+        <li v-for="row in cleanupPreviewRows" :key="row.index">
+          <code>{{ row.after }}</code>
+          <span aria-hidden="true">←</span>
+          <del>{{ row.before }}</del>
+        </li>
+      </ul>
     </div>
-    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-      <input
-        v-model="prefix"
-        data-testid="model-mapping-prefix"
-        id="model-mapping-prefix"
-        type="text"
-        class="input w-full min-w-0 flex-1 sm:min-w-[12rem]"
-        :placeholder="t('admin.accounts.modelMappingPrefixPlaceholder')"
-      />
-      <button
-        type="button"
-        data-testid="generate-mappings"
-        class="btn btn-secondary w-full text-sm sm:w-auto"
-        :disabled="!allowedModels.length || !prefix.trim() || hasInvalidWildcard()"
-        @click="generate"
-      >
+
+    <div class="model-mapping-actions">
+      <PButton data-testid="cleanup-mapping-targets" :disabled="!prefix.trim() || (!removePrefix.trim() && !removeSuffix.trim())" @click="cleanup">
+        {{ t('admin.accounts.modelMappingCleanup') }}
+      </PButton>
+      <PButton data-testid="generate-mappings" :disabled="!allowedModels.length || !prefix.trim() || hasInvalidWildcard()" @click="generate">
         {{ t('admin.accounts.generateMappingsFromWhitelist') }}
-      </button>
-      <button
-        type="button"
-        data-testid="prepend-prefix"
-        class="btn btn-secondary w-full text-sm sm:w-auto"
-        :disabled="!prefix.trim() || hasInvalidWildcard()"
-        @click="prepend"
-      >
+      </PButton>
+      <PButton data-testid="prepend-prefix" :disabled="!prefix.trim() || hasInvalidWildcard()" @click="prepend">
         {{ t('admin.accounts.prependMappingPrefix') }}
-      </button>
+      </PButton>
     </div>
-  </div>
+  </section>
 </template>
+
+<style scoped>
+.model-mapping-bulk-actions { display: grid; gap: var(--p-space-12); min-width: 0; margin-block-end: var(--p-space-16); color: var(--p-color-text); font: var(--p-type-body); }
+.model-mapping-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-12); min-width: 0; }
+.model-mapping-fields > :first-child { grid-column: 1 / -1; }
+.model-mapping-fields :deep(input) { min-width: 0; font-family: var(--p-font-mono); }
+.model-mapping-cleanup-help { margin: 0; color: var(--p-color-text-secondary); font: var(--p-type-caption); overflow-wrap: anywhere; }
+.model-mapping-actions { display: flex; flex-wrap: wrap; gap: var(--p-space-8); align-items: center; }
+.model-mapping-preview { display: grid; gap: var(--p-space-8); min-width: 0; max-height: 192px; overflow: auto; overscroll-behavior: contain; padding-block: var(--p-space-12); border-block: 1px solid var(--p-color-border-subtle); }
+.model-mapping-preview-summary { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.model-mapping-preview-list { display: grid; gap: var(--p-space-4); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.model-mapping-preview-list li { display: flex; align-items: baseline; gap: var(--p-space-8); min-width: 0; line-height: 1.5; }
+.model-mapping-preview-list code, .model-mapping-preview-list del { min-width: 0; overflow-wrap: anywhere; word-break: break-word; font-family: var(--p-font-mono); }
+.model-mapping-preview-list code { color: var(--p-color-text); }
+.model-mapping-preview-list del { color: var(--p-color-text-secondary); }
+@media (max-width: 767px) {
+  .model-mapping-fields { grid-template-columns: minmax(0, 1fr); }
+  .model-mapping-actions :deep(.p-button) { flex: 1 1 100%; }
+}
+</style>

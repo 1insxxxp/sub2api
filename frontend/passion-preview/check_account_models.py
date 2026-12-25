@@ -1,0 +1,208 @@
+"""Check account model selection and bulk mapping with isolated synthetic data."""
+import argparse
+import json
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+from check_admin import ACCOUNTS, ADMIN, mock_api
+from check_account_menu import READ_POSTS
+from check_account_basics import assert_neutral_focus
+from check_operations import MOCKS
+from check_public import intercept
+
+
+def check(browser, args, width, theme, language):
+    context = browser.new_context(viewport=dict(width=width, height=760 if width < 768 else 900),
+                                  has_touch=width < 1024, locale=language, service_workers='block',
+                                  reduced_motion='reduce' if theme == 'light' else 'no-preference')
+    errors, writes, syncs = [], [], []
+    fixture = dict(ACCOUNTS[0], id=101, name='Model selection fixture', platform='openai', type='apikey',
+                   group_ids=[], groups=[], extra={}, credentials_status=dict(has_api_key=True),
+                   credentials=dict(base_url='https://saved.example.invalid/v1',
+                                    model_mapping={'saved-private-model': 'saved-private-model',
+                                                   'client/old-name': 'provider/real-model-preview'}))
+
+    def respond(route):
+        request, url = route.request, urlsplit(route.request.url)
+        if url.hostname != '127.0.0.1' or url.port != args.port:
+            return route.abort()
+        path = url.path.removeprefix('/api/v1')
+        if request.method == 'POST' and path in ('/admin/accounts/101/models/sync-upstream',
+                                                  '/admin/accounts/models/sync-upstream-preview'):
+            syncs.append(path)
+            return route.fulfill(json=dict(code=0, data=dict(models=['synced-private-model'], warnings=[])))
+        if request.method != 'GET' and not (request.method == 'POST' and path in READ_POSTS):
+            writes.append((request.method, path))
+            return route.abort()
+        if url.path.startswith('/api/'):
+            if path == '/admin/accounts':
+                return route.fulfill(json=dict(code=0, data=dict(items=[fixture], total=1, page=1, page_size=20, pages=1)))
+            if path == '/admin/accounts/101':
+                return route.fulfill(json=dict(code=0, data=fixture))
+            return mock_api(route, args.port)
+        if request.resource_type == 'document':
+            return intercept(route, args.port, MOCKS['/settings/public'])
+        return route.continue_()
+
+    context.route('**/*', respond)
+    context.add_init_script(f"""
+      localStorage.setItem('auth_token', 'fixture-only');
+      localStorage.setItem('auth_user', JSON.stringify({json.dumps(ADMIN)}));
+      localStorage.setItem('theme', '{theme}');
+      localStorage.setItem('locale', '{language}');
+      localStorage.setItem('admin_guide_19_admin_v4_interactive', 'true');
+      Object.defineProperty(navigator, 'clipboard', {{value: {{writeText: async text => window.fixtureCopy = text}}}});
+    """)
+    page = context.new_page()
+    page.set_default_timeout(8000)
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(f'http://127.0.0.1:{args.port}/admin/accounts')
+    rows = page.locator('[data-mobile-table-row]' if width < 1024 else 'tbody tr[data-row-id]')
+    expect(rows).to_have_count(1, timeout=15000)
+
+    def geometry(region):
+        assert region.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+        assert 'admin.accounts.' not in region.inner_text()
+
+    def exercise(panel, mode):
+        selector = panel.locator('.account-model-selection')
+        expect(selector).to_be_visible()
+        trigger = selector.get_by_test_id('model-picker-trigger')
+        trigger.scroll_into_view_if_needed()
+        trigger.press('ArrowDown')
+        picker = page.locator('.model-picker-panel[data-open="true"]')
+        expect(picker).to_be_visible()
+        search = picker.locator('input[type="search"]')
+        expect(search).to_be_focused()
+        expect(picker).to_have_attribute('id', trigger.get_attribute('aria-controls'))
+        bounds = picker.bounding_box()
+        assert bounds and bounds['x'] >= 0 and bounds['y'] >= 0, bounds
+        assert bounds['x'] + bounds['width'] <= width + 1, bounds
+        assert bounds['y'] + bounds['height'] <= page.viewport_size['height'] + 1, bounds
+        search.fill('gpt-5.6-sol')
+        search.press('ArrowDown')
+        checkbox = picker.get_by_role('checkbox', name='gpt-5.6-sol', exact=True)
+        expect(checkbox).to_be_focused()
+        was_checked = checkbox.is_checked()
+        checkbox.press('ArrowRight')
+        copy = picker.get_by_test_id('copy-model-id').first
+        expect(copy).to_be_focused()
+        copy.press('Enter')
+        assert checkbox.is_checked() == was_checked
+        assert page.evaluate('window.fixtureCopy') == 'gpt-5.6-sol'
+        copy.press('ArrowLeft')
+        if was_checked:
+            checkbox.press('Space')
+            expect(checkbox).not_to_be_checked()
+        checkbox.press('Space')
+        expect(checkbox).to_be_checked()
+        expect(picker).to_be_visible()
+        geometry(picker)
+        if width < 1024:
+            assert search.evaluate('el => parseFloat(getComputedStyle(el).fontSize) >= 16')
+            assert checkbox.evaluate('el => el.closest("label").getBoundingClientRect().height >= 44')
+        page.screenshot(path=args.screenshots / f'model-picker-{mode}-{width}-{theme}-{language}.png', animations='disabled')
+        search.fill('no-such-model-fixture')
+        expect(picker.get_by_role('checkbox')).to_have_count(0)
+        expect(picker.get_by_role('status')).to_be_visible()
+        search.press('Escape')
+        expect(picker).to_be_hidden()
+        expect(selector.locator('.model-picker-panel')).to_be_hidden()
+        expect(trigger).to_be_focused()
+        expect(panel).to_be_visible()
+        custom = selector.locator('.model-custom-field input')
+        assert custom.evaluate('el => el.labels.length === 1')
+        custom_name = '<script>untrusted</script>' + 'long-private-model-' * 10
+        custom.fill(custom_name)
+        assert_neutral_focus(custom)
+        selector.locator('.model-custom-field button').click()
+        selected = selector.locator('.model-selected-list')
+        expect(selected).to_contain_text(custom_name)
+        expect(selected.locator('script')).to_have_count(0)
+        geometry(selected)
+        selector.get_by_test_id('sync-upstream-models').click()
+        expect(selected).to_contain_text('synced-private-model')
+        expect(selected).to_contain_text(custom_name)
+        expect(selector.locator('.model-picker-panel')).to_be_hidden()
+        selected.scroll_into_view_if_needed()
+        page.screenshot(path=args.screenshots / f'model-selected-{mode}-{width}-{theme}-{language}.png', animations='disabled')
+        selected.locator('li').filter(has=page.get_by_text(custom_name, exact=True)).get_by_role('button').click()
+        expect(selected).not_to_contain_text(custom_name)
+        custom.fill('provider/real-model-preview')
+        selector.locator('.model-custom-field button').click()
+
+        panel.get_by_role('button', name='模型映射' if language == 'zh' else 'Model Mapping', exact=True).click()
+        actions = panel.locator('.model-mapping-bulk-actions')
+        expect(actions).to_be_visible()
+        prefix = actions.get_by_test_id('model-mapping-prefix')
+        prefix.fill('invalid*')
+        expect(prefix).to_have_attribute('aria-invalid', 'true')
+        expect(actions.get_by_role('alert')).to_be_visible()
+        expect(actions.get_by_test_id('generate-mappings')).to_be_disabled()
+        prefix.fill('client/')
+        assert_neutral_focus(prefix)
+        actions.get_by_test_id('generate-mappings').click()
+        actions.get_by_test_id('remove-upstream-prefix').fill('provider/')
+        actions.get_by_test_id('remove-upstream-suffix').fill('-preview')
+        preview = actions.get_by_test_id('cleanup-preview')
+        expect(preview.get_by_role('status')).to_be_visible()
+        expect(preview.locator('del').first).to_be_visible()
+        for field in actions.locator('input').all():
+            assert field.evaluate('el => el.labels.length === 1')
+            if width < 1024:
+                assert field.evaluate('el => parseFloat(getComputedStyle(el).fontSize) >= 16')
+        geometry(actions)
+        actions.get_by_test_id('cleanup-mapping-targets').scroll_into_view_if_needed()
+        page.screenshot(path=args.screenshots / f'model-mapping-{mode}-{width}-{theme}-{language}.png', animations='disabled')
+        actions.get_by_test_id('cleanup-mapping-targets').click()
+        panel.get_by_role('button', name='模型白名单' if language == 'zh' else 'Model Whitelist', exact=True).click()
+        expect(selector.locator('.model-selected-list')).to_contain_text('synced-private-model')
+
+    opener = page.locator('.account-create-action')
+    opener.click()
+    panel = page.get_by_role('dialog').filter(has=page.locator('#create-account-form'))
+    name = panel.locator('[data-tour="account-form-name"]')
+    name.fill('Model draft')
+    platform_picker = panel.locator('[data-tour="account-form-platform"]')
+    platform_picker.get_by_role('combobox').fill('OpenAI')
+    platform_picker.get_by_role('option', name='OpenAI', exact=True).click()
+    panel.locator('[data-tour="account-form-type"] input[value="apikey"]').check()
+    panel.get_by_test_id('create-api-credentials').locator('input[type="password"]').first.fill('synthetic-secret')
+    exercise(panel, 'create')
+    expect(name).to_have_value('Model draft')
+    page.keyboard.press('Escape')
+    expect(panel).to_be_hidden()
+    expect(opener).to_be_focused()
+    edit = rows.first.get_by_role('button', name='编辑' if language == 'zh' else 'Edit', exact=True)
+    edit.click()
+    panel = page.get_by_role('dialog').filter(has=page.locator('#edit-account-form'))
+    expect(panel.locator('.model-selected-list')).to_contain_text('saved-private-model')
+    exercise(panel, 'edit')
+    page.keyboard.press('Escape')
+    expect(panel).to_be_hidden()
+    expect(edit).to_be_focused()
+    assert not errors, errors
+    assert not writes, writes
+    assert syncs == ['/admin/accounts/models/sync-upstream-preview', '/admin/accounts/101/models/sync-upstream'], syncs
+    context.close()
+    print(f'Account models {width} {theme} {language} passed', flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--port', type=int, default=3000)
+    parser.add_argument('--screenshots', type=Path, required=True)
+    parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
+    parser.add_argument('--themes', nargs='+', default=['light', 'dark'])
+    parser.add_argument('--languages', nargs='+', default=['zh', 'en'])
+    args = parser.parse_args()
+    args.screenshots.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel='chrome')
+        for width in args.widths:
+            for theme in args.themes:
+                for language in args.languages:
+                    check(browser, args, width, theme, language)
+        browser.close()
