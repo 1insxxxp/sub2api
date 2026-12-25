@@ -672,6 +672,17 @@
   ],
   "units": [
     {
+      "id": "account-protocol-rules",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/components/account/OpenCodeGoProtocolRulesEditor.vue", "styleGuard": true, "publicComponents": ["PFormField", "PInput", "PSelect", "PCheckbox", "PButton", "PIconButton", "PIcon"] }
+      ],
+      "regions": ["创建和编辑账号共用的模型匹配、首选与附加协议", "增删规则、恢复默认、键盘与未命中回退说明"],
+      "compatibility": ["保留协议原值和顺序、集合内首选交换、供应商能力、已有协议、稳定对象键及原 update:rows 参数"],
+      "remaining": ["模型白名单、模型映射、缓存、账号池和高级设置仍需单独迁移", "真实保存、移动真机、读屏与跨浏览器仍待验收"],
+      "evidence": ["docs/design/account-protocol-rules.md", "frontend/src/components/account/__tests__/OpenCodeGoProtocolRulesEditor.spec.ts", "frontend/passion-preview/check_account_protocols.py"]
+    },
+    {
       "id": "account-api-credentials",
       "status": "review",
       "sources": [

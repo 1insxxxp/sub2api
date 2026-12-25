@@ -72,6 +72,7 @@
     { "name": "PSettingsSection", "layer": "layout", "existing": [], "action": "extract" }
   ],
   "patterns": [
+    { "name": "AccountProtocolRules", "status": "adopted", "source": "vercel-protocol-rule-fields", "components": ["PFormField", "PInput", "PSelect", "PCheckbox", "PButton", "PIconButton", "PIcon"] },
     {
       "name": "AccountApiCredentials",
       "status": "adopted",

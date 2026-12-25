@@ -9,6 +9,17 @@
   },
   "entries": [
     {
+      "id": "vercel-protocol-rule-fields",
+      "source": "https://vercel.com/geist/checkbox",
+      "observed": ["Select examples expose named fields and a separate selected value", "Checkbox examples expose independent checked states and related choices use a group label"],
+      "passionRule": "Compose labeled public fields and grouped checkboxes for model routing. Keep neutral focus borders, mobile touch targets, stable rule identity, protocol ordering and provider fallback semantics.",
+      "patterns": ["AccountProtocolRules"],
+      "components": ["PFormField", "PInput", "PSelect", "PCheckbox", "PButton", "PIconButton", "PIcon"],
+      "implementation": ["frontend/src/components/account/OpenCodeGoProtocolRulesEditor.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/account-protocol-rules.md", "frontend/src/components/account/__tests__/OpenCodeGoProtocolRulesEditor.spec.ts", "frontend/passion-preview/check_account_protocols.py"]
+    },
+    {
       "id": "vercel-api-credential-input",
       "source": "https://vercel.com/geist/input",
       "observed": [

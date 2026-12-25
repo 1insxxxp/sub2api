@@ -57,6 +57,7 @@
 | `ControlGroup` | Geist | 同一操作组共享高度、圆角、文字基线和间距。只保留一个主要操作 | `PButton`、`PIconButton`、`PSegmentedControl` | 已采用 |
 | `SurfaceField` | Geist、认证页 | 输入使用语义表面、边界、占位、悬停、聚焦和错误变量。认证页面的局部变体只能通过 `public-brand.css` 接入 | `PFormField`、`PInput` | 已采用 |
 | `AccountApiCredentials` | Geist Input、Radio 与 Select | 地址和遮罩秘密使用独立标签及关联说明，自适应端点有组名，协议采用公共单选。沿用 Passion 中性边界聚焦和手机 44px 目标、16px 输入，保留端点草稿、空白秘密和原提交语义 | `PFormField`、`PInput`、`PRadioGroup`、`PSelect` | 已采用，真实写入与真机待验收 |
+| `AccountProtocolRules` | Geist Select 与 Checkbox | 具名规则和独立字段、附加协议复选及关联说明。手机单列匹配字段，中性聚焦，保留协议集合、稳定键及原回退行为 | `PFormField`、`PInput`、`PSelect`、`PCheckbox`、`PButton`、`PIconButton`、`PIcon` | 已采用，真实写入、真机与跨浏览器待验收 |
 | `OverlaySurface` | Geist | 菜单、气泡和弹窗负责升高层级，焦点、Esc、外部点击和主题继承由公共浮层契约处理 | `PMenu`、`PTooltip`、`PDialog` | 已采用或规划 |
 | `WorkspaceShell` | Vercel 工作区 | 桌面侧栏 248px、顶栏 52px、24px 页面留白、紧凑 32/36px 控件和 14px 正文。移动端保留 44px 触控目标与抽屉导航 | `AppLayout`、`AppSidebar`、`AppHeader`、`workspace-shell.css` | 已采用 |
 | `WorkspaceSettings` | 账户及工作区设置 | 桌面主侧栏承载目录；窄屏横向滚动，内容单列最大 928px。目录只列可用分区，保持校验、权限和保存边界 | `PPageHeader`、`PSettingsSection`、`PTabs`、`SidebarSections` | 已采用，账户设置用锚点，系统设置用页签 |

@@ -1,90 +1,59 @@
 <template>
-  <div>
-    <div class="mb-2 flex items-center justify-between gap-2">
-      <label class="input-label mb-0">{{ t('admin.accounts.opencodeGo.protocolRules.title') }}</label>
-      <button
-        type="button"
-        class="text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400"
-        @click="restoreDefaults"
-      >
+  <section ref="root" class="account-protocol-rules" :aria-labelledby="`${editorId}-title`" :aria-describedby="`${editorId}-hint`">
+    <header class="account-protocol-heading">
+      <h3 :id="`${editorId}-title`">{{ t('admin.accounts.opencodeGo.protocolRules.title') }}</h3>
+      <PButton variant="ghost" data-testid="opencode-go-protocol-restore" @click="restoreDefaults">
         {{ t('admin.accounts.opencodeGo.protocolRules.restoreDefaults') }}
-      </button>
-    </div>
-    <p class="input-hint mb-2">{{ t('admin.accounts.opencodeGo.protocolRules.hint') }}</p>
-    <div v-if="rows.length > 0" class="mb-2 space-y-2">
-      <div v-for="(row, index) in rows" :key="getRowKey(row)">
-        <div class="flex items-center gap-2">
-          <input
-            v-model="row.pattern"
-            type="text"
-            class="input flex-1 font-mono text-sm"
-            :placeholder="t('admin.accounts.opencodeGo.protocolRules.patternPlaceholder')"
-            :data-testid="`opencode-go-protocol-pattern-${index}`"
-          />
-          <select
-            :value="row.protocol"
-            class="input w-44 shrink-0"
-            :data-testid="`opencode-go-protocol-select-${index}`"
-            @change="setPrimaryProtocol(row, ($event.target as HTMLSelectElement).value as CnNativeApiProtocol)"
-          >
-            <option v-for="option in protocolOptions" :key="option.value" :value="option.value">
-              {{ t(`admin.accounts.cnProviders.apiProtocol.${option.labelKey}`) }}
-            </option>
-          </select>
-          <button
-            type="button"
-            class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-            :aria-label="t('admin.accounts.opencodeGo.protocolRules.remove')"
-            @click="removeRow(index)"
-          >
-            <Icon name="trash" size="sm" />
-          </button>
+      </PButton>
+    </header>
+    <p :id="`${editorId}-hint`" class="p-help account-protocol-hint">{{ t('admin.accounts.opencodeGo.protocolRules.hint') }}</p>
+    <div v-if="rows.length > 0" class="account-protocol-list">
+      <fieldset v-for="(row, index) in rows" :key="getRowKey(row)" class="account-protocol-row" :data-testid="`opencode-go-protocol-rule-${index}`">
+        <legend>{{ t('admin.accounts.opencodeGo.protocolRules.rule', { number: index + 1 }) }}</legend>
+        <div class="account-protocol-fields">
+          <PFormField :label="t('admin.accounts.opencodeGo.protocolRules.pattern')" v-slot="field">
+            <PInput v-model="row.pattern" :id="field.controlId" type="text" class="account-protocol-pattern"
+              :placeholder="t('admin.accounts.opencodeGo.protocolRules.patternPlaceholder')"
+              data-protocol-pattern :data-testid="`opencode-go-protocol-pattern-${index}`" />
+          </PFormField>
+          <PFormField :label="t('admin.accounts.opencodeGo.protocolRules.primaryProtocol')" v-slot="field">
+            <PSelect :id="field.controlId" :model-value="row.protocol" :options="protocolChoices"
+              :label="t('admin.accounts.opencodeGo.protocolRules.primaryProtocol')"
+              :data-testid="`opencode-go-protocol-select-${index}`"
+              @update:model-value="value => value && setPrimaryProtocol(row, value)" />
+          </PFormField>
+          <PIconButton icon="trash" :label="`${t('admin.accounts.opencodeGo.protocolRules.remove')} ${index + 1}`"
+            class="account-protocol-remove" :data-testid="`opencode-go-protocol-remove-${index}`" @click="removeRow(index)" />
         </div>
-        <div
-          v-if="protocolOptions.length > 1"
-          class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400"
-          :title="t('admin.accounts.opencodeGo.protocolRules.alsoSupportsHint')"
-        >
-          <span>{{ t('admin.accounts.opencodeGo.protocolRules.alsoSupports') }}</span>
-          <button
-            v-for="option in protocolOptions.filter(item => item.value !== row.protocol)"
-            :key="option.value"
-            type="button"
-            class="rounded-full border px-2 py-0.5 transition-colors"
-            :class="hasExtraProtocol(row, option.value)
-              ? 'border-primary-300 bg-primary-50 text-primary-700 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-              : 'border-gray-200 text-gray-500 hover:border-gray-300 dark:border-dark-600 dark:text-gray-400 dark:hover:border-dark-500'"
-            :aria-pressed="hasExtraProtocol(row, option.value)"
-            :data-testid="`opencode-go-protocol-extra-${index}-${option.value}`"
-            @click="toggleExtraProtocol(row, option.value)"
-          >
-            {{ t(`admin.accounts.cnProviders.apiProtocol.${option.labelKey}`) }}
-          </button>
-        </div>
-      </div>
+        <fieldset v-if="protocolOptions.length > 1" class="account-protocol-extras" :aria-describedby="`${editorId}-${getRowKey(row)}-help`">
+          <legend>{{ t('admin.accounts.opencodeGo.protocolRules.alsoSupports') }}</legend>
+          <div class="account-protocol-checks">
+            <PCheckbox
+              v-for="option in protocolOptions.filter(item => item.value !== row.protocol)"
+              :key="option.value" :model-value="hasExtraProtocol(row, option.value)"
+              :label="t(`admin.accounts.cnProviders.apiProtocol.${option.labelKey}`)"
+              :data-testid="`opencode-go-protocol-extra-${index}-${option.value}`"
+              @update:model-value="toggleExtraProtocol(row, option.value)" />
+          </div>
+          <p :id="`${editorId}-${getRowKey(row)}-help`" class="p-help">{{ t('admin.accounts.opencodeGo.protocolRules.alsoSupportsHint') }}</p>
+        </fieldset>
+      </fieldset>
     </div>
-    <div
-      class="mb-2 flex items-center gap-2 rounded-lg border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:border-dark-600 dark:bg-dark-800/60 dark:text-gray-400"
-      data-testid="opencode-go-protocol-fallback"
-    >
-      <span class="flex-1 font-mono">*</span>
+    <div class="account-protocol-fallback" data-testid="opencode-go-protocol-fallback">
+      <code>*</code>
       <span>{{ t(`admin.accounts.opencodeGo.protocolRules.${hasModelCatalog ? 'catalogFallback' : 'fallback'}`) }}</span>
     </div>
-    <button
-      type="button"
-      class="w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
-      data-testid="opencode-go-protocol-add-rule"
-      @click="addRow"
-    >
+    <PButton data-testid="opencode-go-protocol-add-rule" @click="addRow">
+      <PIcon name="plus" />
       {{ t('admin.accounts.opencodeGo.protocolRules.add') }}
-    </button>
-  </div>
+    </PButton>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PCheckbox, PFormField, PIcon, PIconButton, PInput, PSelect } from '@/components/passion'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 import {
   cloneOpenCodeGoProtocolRules,
@@ -111,14 +80,29 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const root = ref<HTMLElement>()
+const editorId = useId()
 const getRowKey = createStableObjectKeyResolver<OpenCodeGoProtocolRule>('opencode-go-protocol-rule')
 
-const addRow = () => {
-  emit('update:rows', [...props.rows, { pattern: '', protocol: 'chat_completions' }])
+const focusPattern = (index: number) => {
+  const pattern = root.value?.querySelectorAll<HTMLInputElement>('[data-protocol-pattern]')[index]
+  const add = root.value?.querySelector<HTMLButtonElement>('[data-testid="opencode-go-protocol-add-rule"]')
+  const target = pattern ?? add
+  target?.focus()
 }
 
-const removeRow = (index: number) => {
-  emit('update:rows', props.rows.filter((_, i) => i !== index))
+const addRow = async () => {
+  const index = props.rows.length
+  emit('update:rows', [...props.rows, { pattern: '', protocol: 'chat_completions' }])
+  await nextTick()
+  focusPattern(index)
+}
+
+const removeRow = async (index: number) => {
+  const rows = props.rows.filter((_, i) => i !== index)
+  emit('update:rows', rows)
+  await nextTick()
+  focusPattern(Math.min(index, rows.length - 1))
 }
 
 const PROTOCOL_ORDER: Array<{ value: CnNativeApiProtocol; labelKey: string }> = [
@@ -137,6 +121,9 @@ const protocolOptions = computed(() => {
   const options = PROTOCOL_ORDER.filter(option => supported.has(option.value))
   return options.length > 0 ? options : PROTOCOL_ORDER
 })
+const protocolChoices = computed(() => protocolOptions.value.map(option => ({
+  value: option.value, label: t(`admin.accounts.cnProviders.apiProtocol.${option.labelKey}`)
+})))
 
 const hasModelCatalog = computed(() => providerHasModelCatalog(props.platform))
 
@@ -175,3 +162,29 @@ const restoreDefaults = () => {
   emit('update:rows', cloneOpenCodeGoProtocolRules(defaultProviderProtocolRules(props.platform, props.plan)))
 }
 </script>
+
+<style scoped>
+.account-protocol-rules { min-width: 0; }
+.account-protocol-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-8); }
+.account-protocol-heading h3 { min-width: 0; color: var(--p-color-text); font: var(--p-type-label); font-weight: 600; overflow-wrap: anywhere; }
+.account-protocol-heading :deep(.p-button) { flex: none; }
+.account-protocol-hint { margin-block: var(--p-space-8) var(--p-space-16); }
+.account-protocol-list { display: grid; gap: var(--p-space-16); }
+.account-protocol-row, .account-protocol-extras { min-width: 0; margin: 0; padding: 0; border: 0; }
+.account-protocol-row { padding-block-end: var(--p-space-16); border-block-end: 1px solid var(--p-color-border-subtle); }
+.account-protocol-row > legend, .account-protocol-extras > legend { max-width: 100%; margin-block-end: var(--p-space-8); padding: 0; color: var(--p-color-text-secondary); font: var(--p-type-caption); overflow-wrap: anywhere; }
+.account-protocol-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 196px) 44px; align-items: end; gap: var(--p-space-8); }
+.account-protocol-fields > * { min-width: 0; }
+.account-protocol-fields :deep(input.account-protocol-pattern) { font-family: var(--p-font-mono); }
+.account-protocol-remove { width: 44px; height: 44px; }
+.account-protocol-extras { margin-block-start: var(--p-space-12); }
+.account-protocol-extras > legend { margin-block-end: 0; }
+.account-protocol-checks { display: flex; flex-wrap: wrap; gap: 0 var(--p-space-16); }
+.account-protocol-checks :deep(.p-check) { min-height: 44px; }
+.account-protocol-fallback { display: flex; align-items: baseline; gap: var(--p-space-12); margin-block: var(--p-space-16); color: var(--p-color-text-secondary); font: var(--p-type-caption); overflow-wrap: anywhere; }
+.account-protocol-fallback code { flex: none; font-family: var(--p-font-mono); }
+@media (max-width: 639px) {
+  .account-protocol-fields { grid-template-columns: minmax(0, 1fr) 44px; }
+  .account-protocol-fields > .p-field:first-child { grid-column: 1 / -1; }
+}
+</style>
