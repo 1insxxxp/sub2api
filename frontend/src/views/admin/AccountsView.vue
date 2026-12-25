@@ -571,7 +571,9 @@
                 <Icon name="trash" size="sm" />
                 <span class="text-xs">{{ t('common.delete') }}</span>
               </button>
-              <button @click="openMenu(row, $event)" class="admin-inline-action" :aria-label="t('common.more')" :title="t('common.more')">
+              <button @click="openMenu(row, $event)" @keydown.down.prevent="openMenu(row, $event)"
+                @keydown.up.prevent="openMenu(row, $event)" aria-haspopup="menu"
+                :aria-expanded="menu.show && menu.acc?.id === row.id" class="admin-inline-action" :aria-label="t('common.more')" :title="t('common.more')">
                 <Icon name="more" size="sm" />
                 <span class="text-xs">{{ t('common.more') }}</span>
               </button>
@@ -590,7 +592,7 @@
     <AccountStatsModal v-if="showStats" :show="showStats" :account="statsAcc" @close="closeStatsModal" />
     <ScheduledTestsPanel v-if="showSchedulePanel" :show="showSchedulePanel" :account-id="scheduleAcc?.id ?? null" :model-options="scheduleModelOptions" @close="closeSchedulePanel" />
     <AccountAcceptanceDialog v-if="acceptanceAccountIds.length && authStore.isAdmin" :show="showAcceptance" :account-ids="acceptanceAccountIds" @close="showAcceptance = false" />
-    <AccountActionMenu :can-accept="authStore.isAdmin" :can-fill-wallet-token="authStore.isAdmin" :can-view-client-models="authStore.isAdmin" @client-models="openClientModels" @acceptance="openAccountAcceptance" @wallet-token-fill="openWalletTokenFill" :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
+    <AccountActionMenu :opener="rowMenuTrigger" :initial-focus="accountMenuFocus" :can-accept="authStore.isAdmin" :can-fill-wallet-token="authStore.isAdmin" :can-view-client-models="authStore.isAdmin" @client-models="openClientModels" @acceptance="openAccountAcceptance" @wallet-token-fill="openWalletTokenFill" :show="menu.show" :account="menu.acc" :anchor-rect="menu.anchorRect" @close="menu.show = false" @test="handleTest" @stats="handleViewStats" @schedule="handleSchedule" @duplicate="handleDuplicateAccount" @reauth="handleReAuth" @refresh-token="handleRefresh" @recover-state="handleRecoverState" @reset-quota="handleResetQuota" @set-privacy="handleSetPrivacy" @create-spark-shadow="handleCreateSparkShadow" />
     <GroupClientModelsDialog v-if="showClientModels && authStore.isAdmin" :show="showClientModels" :groups="groups" :initial-group-id="clientModelsInitialGroupId" :group-ids="clientModelsGroupIds" @close="showClientModels = false" />
     <SyncFromCrsModal v-if="showSync" :show="showSync" @close="showSync = false" @synced="reload" />
     <ImportDataModal v-if="showImportData" :show="showImportData" @close="showImportData = false" @imported="handleDataImported" />
@@ -632,7 +634,7 @@
 <script setup lang="ts">
 import { useActionConfirmation } from '@/composables/useActionConfirmation'
 import AccountModelPricingDialog from '@/components/admin/account/AccountModelPricingDialog.vue'
-import { ref, reactive, computed, onMounted, onUnmounted, toRaw, watch } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, toRaw, watch, nextTick } from 'vue'
 import { useIntervalFn, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -771,6 +773,7 @@ const showCreateShadowDialog = ref(false)
 const showReAuth = ref(false)
 const showTest = ref(false)
 const showStats = ref(false)
+const rowMenuTrigger = ref<HTMLElement | null>(null)
 const showErrorPassthrough = ref(false)
 const showTLSFingerprintProfiles = ref(false)
 
@@ -2345,9 +2348,16 @@ const handleEdit = async (a: AccountListItem) => {
   edAcc.value = account
   showEdit.value = true
 }
-const openMenu = (a: Account, e: MouseEvent) => {
+const accountMenuFocus = ref<'first' | 'last' | 'pointer'>('first')
+const openMenu = (a: Account, e: MouseEvent | KeyboardEvent) => {
+  if (menu.show && rowMenuTrigger.value === e.currentTarget && e.type === 'click') {
+    menu.show = false
+    return
+  }
+  accountMenuFocus.value = e instanceof KeyboardEvent && e.key === 'ArrowUp' ? 'last' : e.detail ? 'pointer' : 'first'
   menu.acc = a
   const target = e.currentTarget as HTMLElement
+  rowMenuTrigger.value = target
   menu.anchorRect = target.getBoundingClientRect()
   menu.show = true
 }
@@ -2848,7 +2858,12 @@ const openAcceptance = (ids: number[]) => {
 }
 const openAccountAcceptance = (account: AccountListItem) => openAcceptance([account.id])
 const closeTestModal = () => { showTest.value = false; testingAcc.value = null }
-const closeStatsModal = () => { showStats.value = false; statsAcc.value = null }
+const closeStatsModal = async () => {
+  showStats.value = false
+  statsAcc.value = null
+  await nextTick()
+  rowMenuTrigger.value?.focus({ preventScroll: true })
+}
 const closeReAuthModal = () => { showReAuth.value = false; reAuthAcc.value = null }
 const handleTest = async (a: AccountListItem) => {
   const account = await loadAccountDetails(a)
@@ -3045,15 +3060,27 @@ const proxyExpiryText = (p: AccountProxy): string => {
   return params ? t(key, params) : t(key)
 }
 
-// 表格滚动时关闭行操作菜单，并让顶部工具菜单继续贴紧触发按钮。
+// 横向滚动时固定操作列可能仍在原位，只在触发按钮离开锚点时收起。
+const closeMovedRowMenu = () => {
+  if (!menu.show) return
+  const trigger = rowMenuTrigger.value
+  const anchor = menu.anchorRect
+  const rect = trigger?.isConnected ? trigger.getBoundingClientRect() : null
+  if (!rect || !anchor || rect.left !== anchor.left || rect.top !== anchor.top ||
+      rect.width !== anchor.width || rect.height !== anchor.height) {
+    menu.show = false
+  }
+}
+
 const handleScroll = (event: Event) => {
   if (event.target instanceof Element && event.target.closest('.action-menu-content')) return
-  menu.show = false
+  closeMovedRowMenu()
   if (showAccountToolsDropdown.value) updateAccountToolsDropdownPosition()
   if (showAutoRefreshDropdown.value) updateAutoRefreshDropdownPosition()
 }
 
 const handleViewportResize = () => {
+  closeMovedRowMenu()
   if (showAccountToolsDropdown.value) updateAccountToolsDropdownPosition()
   if (showAutoRefreshDropdown.value) updateAutoRefreshDropdownPosition()
 }

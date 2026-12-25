@@ -31,7 +31,7 @@ describe('AccountTableActions', () => {
       }
     })
     expect(wrapper.findAll('button').map(button => button.attributes('aria-label') || button.text())).toEqual([
-      'before', 'common.refresh', 'after refresh', 'before create', 'admin.accounts.createAccount', 'after create'
+      'before', 'before create', 'admin.accounts.createAccount', 'after create', 'common.refresh', 'after refresh'
     ])
   })
 })

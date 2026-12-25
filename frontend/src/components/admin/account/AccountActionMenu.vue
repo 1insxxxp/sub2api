@@ -1,70 +1,71 @@
 <template>
   <Teleport to="body">
     <div v-if="show && anchorRect">
-      <!-- Backdrop: click anywhere outside to close -->
-      <div class="fixed inset-0 z-[9998]" @click="emit('close')"></div>
       <div
         ref="menuRef"
-        class="action-menu-content admin-action-menu fixed z-[9999] w-52 overflow-y-auto overscroll-contain"
+        popover="manual"
+        class="action-menu-content p-options p-menu overflow-y-auto overscroll-contain"
+        role="menu" :aria-label="t('common.more')" :data-keyboard="keyboard"
+        @keydown="navigate" @pointerdown="keyboard = false" @click.capture="returnFocus"
         :style="menuStyle"
         @click.stop
       >
-        <div class="space-y-0.5">
+        <div role="none">
           <template v-if="account">
-            <button @click="$emit('test', account); $emit('close')" class="admin-action-menu-item">
-              <Icon name="play" size="sm" class="text-green-500" :stroke-width="2" />
+            <button @click="$emit('test', account); $emit('close')" role="menuitem" tabindex="-1">
+              <PIcon name="play" size="small" />
               {{ t('admin.accounts.testConnection') }}
             </button>
-            <button v-if="canViewClientModels" data-testid="client-models" @click="$emit('client-models', account); $emit('close')" class="admin-action-menu-item">
-              <Icon name="eye" size="sm" />
+            <button v-if="canViewClientModels" data-testid="client-models" @click="$emit('client-models', account); $emit('close')" role="menuitem" tabindex="-1">
+              <PIcon name="eye" size="small" />
               {{ t('admin.accounts.clientModels.title') }}
             </button>
-            <button v-if="canAccept" data-testid="account-acceptance" @click="$emit('acceptance', account); $emit('close')" class="admin-action-menu-item">
-              <Icon name="shield" size="sm" class="text-primary-500" />
+            <button v-if="canAccept" data-testid="account-acceptance" @click="$emit('acceptance', account); $emit('close')" role="menuitem" tabindex="-1">
+              <PIcon name="shield" size="small" />
               {{ t('admin.accounts.acceptance.title') }}
             </button>
-            <button v-if="canFillWalletToken && supportsWalletTokenFill" data-testid="wallet-token-fill" @click="$emit('wallet-token-fill', account); $emit('close')" class="admin-action-menu-item">
-              <Icon name="key" size="sm" class="text-amber-500" />
+            <button v-if="canFillWalletToken && supportsWalletTokenFill" data-testid="wallet-token-fill" @click="$emit('wallet-token-fill', account); $emit('close')" role="menuitem" tabindex="-1">
+              <PIcon name="key" size="small" />
               {{ t('admin.accounts.walletTokenFill.title') }}
             </button>
-            <button @click="$emit('stats', account); $emit('close')" class="admin-action-menu-item">
-              <Icon name="chart" size="sm" class="text-indigo-500" />
+            <button @click="$emit('stats', account); $emit('close')" role="menuitem" tabindex="-1">
+              <PIcon name="chart" size="small" />
               {{ t('admin.accounts.viewStats') }}
             </button>
-            <button @click="$emit('schedule', account); $emit('close')" class="admin-action-menu-item">
-              <Icon name="clock" size="sm" class="text-orange-500" />
+            <button @click="$emit('schedule', account); $emit('close')" role="menuitem" tabindex="-1">
+              <PIcon name="clock" size="small" />
               {{ t('admin.scheduledTests.schedule') }}
             </button>
-            <button v-if="canDuplicate" @click="$emit('duplicate', account); $emit('close')" class="admin-action-menu-item">
-              <Icon name="copy" size="sm" class="text-sky-500" />
+            <button v-if="canDuplicate" @click="$emit('duplicate', account); $emit('close')" role="menuitem" tabindex="-1">
+              <PIcon name="copy" size="small" />
               {{ t('admin.accounts.duplicateAccount') }}
             </button>
             <!-- 影子账号不持凭据:重授权/刷新 token 对其无效(后端拒绝),故隐藏(外审 G4)。 -->
             <template v-if="(account.type === 'oauth' || account.type === 'setup-token') && !isShadow">
-              <button @click="$emit('reauth', account); $emit('close')" class="admin-action-menu-item text-blue-600 dark:text-blue-300">
-                <Icon name="link" size="sm" />
+              <button @click="$emit('reauth', account); $emit('close')" role="menuitem" tabindex="-1">
+                <PIcon name="link" size="small" />
                 {{ t('admin.accounts.reAuthorize') }}
               </button>
-              <button @click="$emit('refresh-token', account); $emit('close')" :title="t('admin.accounts.refreshTokenHint')" class="admin-action-menu-item text-purple-600 dark:text-purple-300">
-                <Icon name="refresh" size="sm" />
+              <button @click="$emit('refresh-token', account); $emit('close')" :title="t('admin.accounts.refreshTokenHint')" role="menuitem" tabindex="-1">
+                <PIcon name="refresh" size="small" />
                 {{ t('admin.accounts.refreshToken') }}
               </button>
             </template>
-            <button v-if="isOpenAIOAuthParent" @click="$emit('create-spark-shadow', account); $emit('close')" class="admin-action-menu-item text-amber-600 dark:text-amber-300">
-              <Icon name="sparkles" size="sm" />
+            <button v-if="isOpenAIOAuthParent" @click="$emit('create-spark-shadow', account); $emit('close')" role="menuitem" tabindex="-1">
+              <PIcon name="sparkles" size="small" />
               {{ t('admin.accounts.createSparkShadow') }}
             </button>
-            <button v-if="supportsPrivacy" @click="$emit('set-privacy', account); $emit('close')" class="admin-action-menu-item text-emerald-600 dark:text-emerald-300">
-              <Icon name="shield" size="sm" />
+            <button v-if="supportsPrivacy" @click="$emit('set-privacy', account); $emit('close')" role="menuitem" tabindex="-1">
+              <PIcon name="shield" size="small" />
               {{ t('admin.accounts.setPrivacy') }}
             </button>
-            <div v-if="hasRecoverableState" class="admin-action-menu-divider"></div>
-            <button v-if="hasRecoverableState" @click="$emit('recover-state', account); $emit('close')" class="admin-action-menu-item text-emerald-600 dark:text-emerald-300">
-              <Icon name="sync" size="sm" />
+            <div v-if="hasRecoverableState" role="separator"></div>
+            <button v-if="hasRecoverableState" @click="$emit('recover-state', account); $emit('close')" role="menuitem" tabindex="-1">
+              <PIcon name="sync" size="small" />
               {{ t('admin.accounts.recoverState') }}
             </button>
-            <button v-if="hasQuotaLimit" @click="$emit('reset-quota', account); $emit('close')" class="admin-action-menu-item text-teal-600 dark:text-teal-300">
-              <Icon name="refresh" size="sm" />
+            <button v-if="hasQuotaLimit" @click="$emit('reset-quota', account); $emit('close')" role="menuitem" tabindex="-1">
+              <PIcon name="refresh" size="small" />
               {{ t('admin.accounts.resetQuota') }}
             </button>
           </template>
@@ -75,15 +76,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onUnmounted } from 'vue'
+import { computed, nextTick, ref, watch, onUnmounted } from 'vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { Icon } from '@/components/icons'
+import { PIcon, useMenuNavigation } from '@/components/passion'
 import { useVisibleViewport } from '@/composables/useVisibleViewport'
 import type { Account } from '@/types'
 import { supportsAccountQuota } from '@/utils/accountQuota'
 
-const props = defineProps<{ show: boolean; account: Account | null; anchorRect: DOMRect | null; canAccept?: boolean; canFillWalletToken?: boolean; canViewClientModels?: boolean }>()
+const props = defineProps<{ show: boolean; opener?: HTMLElement | null; initialFocus?: 'first' | 'last' | 'pointer'; account: Account | null; anchorRect: DOMRect | null; canAccept?: boolean; canFillWalletToken?: boolean; canViewClientModels?: boolean }>()
 const emit = defineEmits(['close', 'acceptance', 'wallet-token-fill', 'client-models', 'test', 'stats', 'schedule', 'duplicate', 'reauth', 'refresh-token', 'recover-state', 'reset-quota', 'set-privacy', 'create-spark-shadow'])
 const { t } = useI18n()
 const menuRef = ref<HTMLElement | null>(null)
@@ -159,23 +160,48 @@ const hasQuotaLimit = computed(() => {
   )
 })
 
-const handleKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape') emit('close')
+let previous: HTMLElement | null = null
+const { keyboard, focusAt, navigate, resetSearch } = useMenuNavigation(menuRef, dismiss)
+
+function returnFocus(event?: MouseEvent) {
+  if (event && !(event.target instanceof Element && event.target.closest('[role=menuitem]'))) return
+  if (previous?.isConnected) previous.focus({ preventScroll: true })
 }
-
-watch(
-  () => props.show,
-  (visible) => {
-    if (visible) {
-      window.addEventListener('keydown', handleKeydown)
-    } else {
-      window.removeEventListener('keydown', handleKeydown)
-    }
-  },
-  { immediate: true }
-)
-
-onUnmounted(() => {
+function dismiss() {
+  returnFocus()
+  emit('close')
+}
+function onOutside(event: Event) {
+  const node = event.target
+  if (node instanceof Node && !menuRef.value?.contains(node) && !previous?.contains(node)) emit('close')
+}
+function removeListeners() {
   window.removeEventListener('keydown', handleKeydown)
-})
+  document.removeEventListener('pointerdown', onOutside, true)
+}
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && !event.defaultPrevented) dismiss()
+}
+watch([() => props.show, () => props.account?.id, () => props.opener, () => props.initialFocus], async ([visible], _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  removeListeners()
+  if (!visible) {
+    previous = null
+    return
+  }
+  previous = props.opener ?? (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null)
+  window.addEventListener('keydown', handleKeydown)
+  document.addEventListener('pointerdown', onOutside, true)
+  keyboard.value = props.initialFocus !== 'pointer'
+  resetSearch()
+  await nextTick()
+  if (current && props.show) {
+    menuRef.value?.showPopover?.()
+    updatePosition()
+    focusAt(props.initialFocus === 'last' ? -1 : 0)
+  }
+}, { immediate: true })
+
+onUnmounted(removeListeners)
 </script>

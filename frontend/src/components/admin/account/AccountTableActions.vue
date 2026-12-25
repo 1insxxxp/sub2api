@@ -1,7 +1,6 @@
 <template>
   <div class="account-table-actions">
     <slot name="before"></slot>
-    <slot name="after"></slot>
     <slot name="beforeCreate"></slot>
     <PButton @click="$emit('create')" variant="primary" class="account-create-action" :aria-label="t('admin.accounts.createAccount')" :title="t('admin.accounts.createAccount')">
       <template #leading><PIcon name="plus" /></template>
@@ -10,6 +9,7 @@
     </PButton>
     <slot name="afterCreate"></slot>
     <PIconButton @click="$emit('refresh')" :disabled="loading" :loading="loading" variant="secondary" class="account-refresh-action" icon="refresh" :label="t('common.refresh')" />
+    <slot name="after"></slot>
   </div>
 </template>
 
@@ -43,7 +43,11 @@ const { t } = useI18n()
   padding: 0;
 }
 
-.account-create-action { gap: 0.375rem; }
+.account-create-action {
+  flex: 0 0 auto;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .account-table-actions :deep(.animate-spin) { animation: none; }

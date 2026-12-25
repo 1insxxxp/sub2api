@@ -127,6 +127,8 @@ interactive=true 必须提供 label，triggerMode 必须为 click 或 manual。
 <a id="pmenu"></a>
 ## PMenu
 
+账号行的领域适配及公共键盘辅助参见[账号快捷操作菜单](../account-action-menu.md)。
+
 少量快捷命令，导航项保留链接语义，复杂表单放其他容器。
 
 ### 接口

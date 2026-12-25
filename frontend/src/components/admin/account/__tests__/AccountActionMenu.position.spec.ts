@@ -151,12 +151,72 @@ describe('AccountActionMenu viewport positioning', () => {
     expect(getLeft()).toBe(224)
   })
 
-  it('still closes on Escape and backdrop clicks', async () => {
+  it('follows keyboard navigation and returns focus to the opener on Escape', async () => {
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    try {
+      opener.focus()
+      const wrapper = await mountMenu()
+      const list = getMenu()
+      expect(list.getAttribute('role')).toBe('menu')
+      const items = list.querySelectorAll<HTMLElement>('[role=menuitem]')
+      expect(items.length).toBeGreaterThan(3)
+      expect(document.activeElement).toBe(items[0])
+      items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+      expect(document.activeElement).toBe(items[items.length - 1])
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      expect(document.activeElement).toBe(opener)
+      expect(wrapper.emitted('close')).toHaveLength(1)
+    } finally {
+      opener.remove()
+    }
+  })
+
+  it('still closes on Escape and outside presses without covering the page', async () => {
     const wrapper = await mountMenu()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-    const backdrop = getMenu().previousElementSibling as HTMLElement
-    backdrop.click()
+    expect(getMenu().previousElementSibling).toBeNull()
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
 
     expect(wrapper.emitted('close')).toHaveLength(2)
+  })
+
+  it('uses the current row when the account changes while the menu stays open', async () => {
+    const first = document.createElement('button')
+    const second = document.createElement('button')
+    document.body.append(first, second)
+    try {
+      const wrapper = await mountMenu()
+      await wrapper.setProps({ opener: first })
+      await wrapper.setProps({ account: { ...account, id: 2 }, opener: second, initialFocus: 'last' })
+      await flushPromises()
+      const items = getMenu().querySelectorAll<HTMLElement>('[role=menuitem]')
+      expect(document.activeElement).toBe(items[items.length - 1])
+      second.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      expect(wrapper.emitted('close')).toBeUndefined()
+      items[items.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      expect(document.activeElement).toBe(second)
+      expect(wrapper.emitted('close')).toHaveLength(1)
+    } finally {
+      first.remove()
+      second.remove()
+    }
+  })
+
+  it('restores focus before opening a follow-up task from a pointer menu', async () => {
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    try {
+      const wrapper = await mountMenu()
+      await wrapper.setProps({ opener, initialFocus: 'pointer' })
+      expect(getMenu().dataset.keyboard).toBe('false')
+      const focused = vi.fn(() => expect(document.activeElement).toBe(opener))
+      await wrapper.setProps({ onStats: focused })
+      Array.from(getMenu().querySelectorAll<HTMLButtonElement>('[role=menuitem]'))
+        .find(item => item.textContent?.includes('viewStats'))!.click()
+      expect(focused).toHaveBeenCalledOnce()
+    } finally {
+      opener.remove()
+    }
   })
 })

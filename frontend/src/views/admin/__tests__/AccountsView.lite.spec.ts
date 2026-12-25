@@ -579,7 +579,7 @@ describe('admin AccountsView lite account list', () => {
     wrapper.unmount()
   })
 
-  it('keeps the action menu open during internal scrolling but closes it on table scrolling', async () => {
+  it('keeps the action menu open during internal scrolling and stationary table scrolls', async () => {
     const wrapper = mountView(false)
     await flushPromises()
 
@@ -594,6 +594,19 @@ describe('admin AccountsView lite account list', () => {
     await flushPromises()
     expect(wrapper.findComponent(AccountActionMenu).props('show')).toBe(true)
 
+    wrapper.getComponent(DataTableStub).element.dispatchEvent(new Event('scroll'))
+    await flushPromises()
+    expect(wrapper.findComponent(AccountActionMenu).props('show')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('dismisses the row menu when scrolling moves its trigger', async () => {
+    const wrapper = mountView(false)
+    await flushPromises()
+    const trigger = wrapper.findAll('button').find(button => button.text() === 'common.more')!
+    await trigger.trigger('click')
+    expect(wrapper.findComponent(AccountActionMenu).props('show')).toBe(true)
+    vi.spyOn(trigger.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 50, 32, 32))
     wrapper.getComponent(DataTableStub).element.dispatchEvent(new Event('scroll'))
     await flushPromises()
     expect(wrapper.findComponent(AccountActionMenu).props('show')).toBe(false)
