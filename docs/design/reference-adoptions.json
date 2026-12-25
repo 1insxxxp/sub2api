@@ -76,13 +76,16 @@
       "implementation": [
         "frontend/src/components/passion/controls/PTextarea.vue",
         "frontend/src/components/account/OAuthAuthorizationFlow.vue",
-        "frontend/src/components/account/OAuthCredentialInput.vue"
+        "frontend/src/components/account/OAuthCredentialInput.vue",
+        "frontend/src/components/account/AccountReauthorizationDialog.vue"
       ],
       "status": "adopted",
       "evidence": [
         "docs/design/account-authorization.md",
         "frontend/src/components/account/__tests__/OAuthAuthorizationFlow.spec.ts",
-        "frontend/passion-preview/check_account_authorization.py"
+        "frontend/passion-preview/check_account_authorization.py",
+        "frontend/src/components/account/__tests__/AccountReauthorization.spec.ts",
+        "frontend/passion-preview/check_account_reauthorization.py"
       ]
     },
     {

@@ -5,15 +5,18 @@
       :label="methodLabel ?? t('admin.accounts.inputMethod')" :options="methodOptions" orientation="horizontal" />
 
     <OAuthCredentialInput v-if="inputMethod === 'refresh_token' || inputMethod === 'mobile_refresh_token'"
-      v-model="refreshTokenInput" label="Refresh Token" :rows="3" :count="parsedRefreshTokenCount"
-      :description="t(getOAuthKey('refreshTokenDesc'))" :placeholder="t(getOAuthKey('refreshTokenPlaceholder'))"
-      :help="batchHint(parsedRefreshTokenCount)" :loading="loading" :error="error"
-      :action="t(getOAuthKey(loading ? 'validating' : 'validateAndCreate'))" @submit="handleValidateRefreshToken" />
+      v-model="refreshTokenInput" label="Refresh Token" :rows="3" :count="reauthorizing ? 0 : parsedRefreshTokenCount"
+      :description="reauthorizing ? t('admin.accounts.oauth.reauthorizeCredential') : t(getOAuthKey('refreshTokenDesc'))"
+      :placeholder="reauthorizing ? 'Refresh Token' : t(getOAuthKey('refreshTokenPlaceholder'))"
+      :help="reauthorizing ? undefined : batchHint(parsedRefreshTokenCount)" :loading="loading" :error="error"
+      :action="credentialAction('validating', 'validateAndCreate')" @submit="handleValidateRefreshToken" />
     <OAuthCredentialInput v-else-if="inputMethod === 'sso_cookie'" v-model="ssoCookieInput" :rows="5"
-      :label="t(getOAuthKey('ssoCookieLabel'))" :description="t(getOAuthKey('ssoCookieDesc'))"
-      :placeholder="t(getOAuthKey('ssoCookiePlaceholder'))" :help="t(getOAuthKey('ssoCookieHint'))"
-      :count="parsedSSOCount" :loading="loading" :error="error"
-      :action="t(getOAuthKey(loading ? 'convertingSSO' : 'convertSSOAndCreate'))" @submit="handleImportSSO" />
+      :label="t(getOAuthKey('ssoCookieLabel'))"
+      :description="reauthorizing ? t('admin.accounts.oauth.reauthorizeCredential') : t(getOAuthKey('ssoCookieDesc'))"
+      :placeholder="t(getOAuthKey(reauthorizing ? 'ssoCookieLabel' : 'ssoCookiePlaceholder'))"
+      :help="reauthorizing ? undefined : t(getOAuthKey('ssoCookieHint'))"
+      :count="reauthorizing ? 0 : parsedSSOCount" :loading="loading" :error="error"
+      :action="credentialAction('convertingSSO', 'convertSSOAndCreate')" @submit="handleImportSSO" />
     <OAuthCredentialInput v-else-if="inputMethod === 'email_password'" v-model="emailPasswordInput" :rows="4"
       :label="t(getOAuthKey('emailPasswordInputLabel'))" :description="t(getOAuthKey('emailPasswordDesc'))"
       :placeholder="t(getOAuthKey('emailPasswordPlaceholder'))" :help="t(getOAuthKey('emailPasswordHint'))"
@@ -45,7 +48,14 @@
           {{ t('admin.accounts.oauth.howToGetSessionKey') }}
         </PButton>
         <div v-show="showHelpDialog" :id="helpId" class="oauth-instructions">
-          <ol><li v-for="step in 6" :key="step">{{ t('admin.accounts.oauth.step' + step) }}</li></ol>
+          <ol>
+            <li>{{ t('admin.accounts.oauth.step1') }}</li>
+            <li>{{ t('admin.accounts.oauth.step2') }}</li>
+            <li>{{ t('admin.accounts.oauth.step3') }}</li>
+            <li>{{ t('admin.accounts.oauth.step4') }}</li>
+            <li>{{ t('admin.accounts.oauth.step5') }}</li>
+            <li>{{ t('admin.accounts.oauth.step6') }}</li>
+          </ol>
           <p>{{ t('admin.accounts.oauth.sessionKeyFormat') }}</p>
         </div>
       </template>
@@ -122,6 +132,7 @@ interface Props {
   loading?: boolean
   error?: string
   hideTitle?: boolean
+  reauthorizing?: boolean
   showHelp?: boolean
   showProxyWarning?: boolean
   allowMultiple?: boolean
@@ -203,6 +214,11 @@ const getOAuthKey = (key: string) => {
   if (props.platform === 'antigravity') return `admin.accounts.oauth.antigravity.${key}`
   if (props.platform === 'grok') return `admin.accounts.oauth.grok.${key}`
   return `admin.accounts.oauth.${key}`
+}
+
+function credentialAction(busyKey: string, createKey: string) {
+  if (props.reauthorizing) return t(props.loading ? 'admin.accounts.oauth.verifying' : 'admin.accounts.oauth.completeAuth')
+  return t(getOAuthKey(props.loading ? busyKey : createKey))
 }
 
 // Computed translations for current platform

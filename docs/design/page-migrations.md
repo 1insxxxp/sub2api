@@ -2,7 +2,7 @@
 
 ## 账号授权流程
 
-`account-authorization` 覆盖创建和重新授权的共用步骤、输入方式与批量字段。保留草稿、回调解析、原始事件和暴露接口。外层弹窗和真实授权仍待验证，状态保持 `review`。见[复用规范](account-authorization.md)。
+`account-authorization` 覆盖创建和重新授权的共用步骤、输入方式与批量字段。保留草稿、回调解析、原始事件和暴露接口。重新授权弹窗保留原账号类型和平台能力，真实授权仍待验证，状态保持 `review`。见[复用规范](account-authorization.md)。
 
 ## Gemini 授权选择
 

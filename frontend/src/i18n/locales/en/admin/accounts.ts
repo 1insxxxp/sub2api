@@ -1664,6 +1664,7 @@ export default {
         authCodePlaceholder: 'Paste the Authorization Code from Claude page...',
         authCodeHint: 'Paste the Authorization Code copied from the Claude page',
         completeAuth: 'Complete Authorization',
+        reauthorizeCredential: 'Enter the credential for this account to renew its authorization.',
         verifying: 'Verifying...',
         pleaseEnterSessionKey: 'Please enter at least one valid sessionKey',
         authFailed: 'Authorization failed',

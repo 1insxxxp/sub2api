@@ -1771,6 +1771,7 @@ export default {
         authCodePlaceholder: '粘贴 Claude 页面的授权码...',
         authCodeHint: '粘贴从 Claude 页面复制的授权码',
         completeAuth: '完成授权',
+        reauthorizeCredential: '输入当前账号的凭据以重新授权。',
         verifying: '验证中...',
         pleaseEnterSessionKey: '请输入至少一个有效的 sessionKey',
         authFailed: '授权失败',

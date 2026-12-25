@@ -15,4 +15,10 @@
 
 刷新令牌与移动刷新令牌沿用同一草稿，Codex 与 Agent Identity 沿用同一草稿，其他输入分别保存。组件不新增持久化。回调解析、原始空白处理、重置和暴露的状态保留。可选的历史入口不新增授权行为。
 
-单元测试见 `OAuthAuthorizationFlow.spec.ts`。浏览器脚本 `frontend/passion-preview/check_account_authorization.py` 使用合成账号和模拟授权链接，拦截写入并阻断外部请求。真实授权、重新授权外层弹窗、真机键盘、读屏和跨浏览器体验仍待验收。
+## 重新授权
+
+按账号管理的「更多」进入。`AccountReauthorizationDialog` 组合现有 `BaseDialog`、`PBadge`、`PRadioGroup` 和 `PButton`。主标题使用原弹窗语义。账号名称可换行，平台标签在窄屏向下排列，不展示凭据。Claude 默认选中已有的授权类型，Gemini 类型只读，Grok 沿用原有的选项与可用性判断。
+
+重新授权时传入 `reauthorizing`，刷新令牌和 SSO 输入区使用当前账号的说明及完成操作，隐藏批量创建提示。手动方式保留页脚的完成按钮。单独输入凭据时仅显示字段下方的提交操作和页脚取消。表单状态、原始输入处理与更新请求仍由原入口持有。
+
+单元测试见 `OAuthAuthorizationFlow.spec.ts` 和 `AccountReauthorization.spec.ts`。浏览器脚本 `check_account_authorization.py` 和 `check_account_reauthorization.py` 位于 `frontend/passion-preview`，使用合成账号、拦截写入并阻断外部请求。真实授权、真机键盘、读屏和跨浏览器体验仍待验收。
