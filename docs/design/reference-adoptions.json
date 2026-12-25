@@ -9,6 +9,17 @@
   },
   "entries": [
     {
+      "id": "vercel-access-policy",
+      "source": "https://vercel.com/dashboard",
+      "observed": ["Key Issuers: 24/32 semibold page heading, 36px main action, 14px medium type and 6px corners", "Security & Privacy: 20/26 semibold sections and 32px secondary actions", "Access Groups controls unavailable on the observed plan"],
+      "passionRule": "Use section hierarchy for embedded settings. Split key records by rules, use scoped checkbox grids in a separate editor, and keep full access confirmation distinct from the draft.",
+      "patterns": ["AccessPolicyEditor"],
+      "components": ["PSettingsSection", "PFormField", "PCheckbox", "PSearchInput", "PStatusBadge", "PIconButton", "PButton", "PInlineAlert"],
+      "implementation": ["frontend/src/components/admin/settings/AdminAccessKeysSettings.vue", "frontend/src/components/admin/settings/AccessKeyChoices.vue", "frontend/src/components/admin/settings/AdminKeySecret.vue", "frontend/src/components/passion/controls/PCheckbox.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/specs/inputs.md", "frontend/passion-preview/check_settings.py", "frontend/src/components/admin/settings/__tests__/AdminAccessKeysSettings.spec.ts"]
+    },
+    {
       "id": "vercel-member-actions",
       "source": "https://vercel.com/dashboard",
       "observed": ["Members role menu: 36px items, 14px type, 8px horizontal padding, 6px corners and Escape focus return", "Billing sections: 20px/26px semibold headings"],

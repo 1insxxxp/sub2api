@@ -421,7 +421,9 @@ describe("admin SettingsView unified shell", () => {
     const wrapper = mountView();
     await flushPromises();
 
-    expect(wrapper.find('[data-test="settings-admin-api-warning"]').classes()).toContain("admin-form-section");
+    expect(wrapper.get('[data-test="settings-admin-api-warning"]').attributes('data-tone')).toBe('warning');
+    expect(wrapper.get('.settings-legacy-key code').text()).toBe('admin-legacy...1234');
+    expect(wrapper.findAll('.settings-legacy-key button[type="button"]')).toHaveLength(2);
     expect(wrapper.find('[data-test="scoped-admin-keys"]').exists()).toBe(true);
     wrapper.unmount();
   });

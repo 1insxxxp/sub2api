@@ -18,114 +18,30 @@
           <AdminAccessKeysSettings />
           <!-- 已有全权密钥只提供轮换和删除入口。 -->
           <details v-if="adminApiKeyExists" class="settings-legacy-key">
-            <summary class="cursor-pointer px-6 py-4 font-medium">{{ t("adminAccessKeys.legacy") }}</summary>
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.adminApiKey.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.adminApiKey.description") }}
-              </p>
-            </div>
-            <div class="space-y-4 p-6">
-              <!-- Security Warning -->
-              <div
-                data-test="settings-admin-api-warning"
-                class="admin-form-section rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20"
-              >
-                <div class="flex items-start">
-                  <Icon
-                    name="exclamationTriangle"
-                    size="md"
-                    class="mt-0.5 flex-shrink-0 text-amber-500"
-                  />
-                  <p class="ml-3 text-sm text-amber-700 dark:text-amber-300">
-                    {{ t("admin.settings.adminApiKey.securityWarning") }}
-                  </p>
-                </div>
-              </div>
-
-              <!-- Loading State -->
-              <div
-                v-if="adminApiKeyLoading"
-                class="flex items-center gap-2 text-gray-500"
-              >
-                <div
-                  class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"
-                ></div>
-                {{ t("common.loading") }}
-              </div>
-
-              <!-- Key Exists -->
-              <div v-else class="space-y-4">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <label
-                      class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      {{ t("admin.settings.adminApiKey.currentKey") }}
-                    </label>
-                    <code
-                      class="inline-flex rounded-full border border-primary-100 bg-primary-50/80 px-2.5 py-1 font-mono text-sm font-medium text-primary-700 dark:border-primary-500/15 dark:bg-primary-500/10 dark:text-primary-200"
-                    >
-                      {{ adminApiKeyMasked }}
-                    </code>
-                  </div>
-                  <div class="flex gap-2">
-                    <button
-                      type="button"
-                      @click="regenerateAdminApiKey"
-                      :disabled="adminApiKeyOperating"
-                      class="btn btn-secondary btn-sm"
-                    >
-                      {{
-                        adminApiKeyOperating
-                          ? t("admin.settings.adminApiKey.regenerating")
-                          : t("admin.settings.adminApiKey.regenerate")
-                      }}
-                    </button>
-                    <button
-                      type="button"
-                      @click="deleteAdminApiKey"
-                      :disabled="adminApiKeyOperating"
-                      class="btn btn-secondary btn-sm text-red-600 hover:text-red-700 dark:text-red-400"
-                    >
+            <summary>{{ t("adminAccessKeys.legacy") }}</summary>
+            <div class="p-fields p-form-divider">
+              <PInlineAlert data-test="settings-admin-api-warning" tone="warning" :title="t('admin.settings.adminApiKey.title')">
+                <p>{{ t("admin.settings.adminApiKey.description") }}</p>
+                <p>{{ t("admin.settings.adminApiKey.securityWarning") }}</p>
+              </PInlineAlert>
+              <PSkeleton v-if="adminApiKeyLoading" :lines="1" height="36px" />
+              <template v-else>
+                <div class="p-controls legacy-key-actions">
+                  <div>{{ t("admin.settings.adminApiKey.currentKey") }} <code>{{ adminApiKeyMasked }}</code></div>
+                  <div class="p-controls">
+                    <PButton size="compact" :disabled="adminApiKeyOperating" @click="regenerateAdminApiKey">
+                      {{ t("admin.settings.adminApiKey.regenerate") }}
+                    </PButton>
+                    <PButton size="compact" class="p-danger" :disabled="adminApiKeyOperating" @click="deleteAdminApiKey">
                       {{ t("admin.settings.adminApiKey.delete") }}
-                    </button>
+                    </PButton>
                   </div>
                 </div>
-
-                <!-- Newly Generated Key Display -->
-                <div
-                  v-if="newAdminApiKey"
-                  class="space-y-3 rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-900/20"
-                >
-                  <p
-                    class="text-sm font-medium text-green-700 dark:text-green-300"
-                  >
-                    {{ t("admin.settings.adminApiKey.keyWarning") }}
-                  </p>
-                  <div class="flex items-center gap-2">
-                    <code
-                      class="flex-1 select-all break-all rounded border border-green-300 bg-white px-3 py-2 font-mono text-sm dark:border-green-700 dark:bg-dark-800"
-                    >
-                      {{ newAdminApiKey }}
-                    </code>
-                    <button
-                      type="button"
-                      @click="copyNewKey"
-                      class="btn btn-primary btn-sm flex-shrink-0"
-                    >
-                      {{ t("admin.settings.adminApiKey.copyKey") }}
-                    </button>
-                  </div>
-                  <p class="text-xs text-green-600 dark:text-green-400">
-                    {{ t("admin.settings.adminApiKey.usage") }}
-                  </p>
-                </div>
-              </div>
+                <AdminKeySecret v-if="newAdminApiKey" :secret="newAdminApiKey" :warning="t('admin.settings.adminApiKey.keyWarning')"
+                  :copy-label="t('admin.settings.adminApiKey.copyKey')" @copy="copyNewKey" @dismiss="newAdminApiKey = ''">
+                  <p class="p-help">{{ t("admin.settings.adminApiKey.usage") }}</p>
+                </AdminKeySecret>
+              </template>
             </div>
           </details>
         </div>
@@ -8871,6 +8787,7 @@ import {
   stepUpBlockReason,
 } from "@/composables/useStepUp";
 import AdminAccessKeysSettings from "@/components/admin/settings/AdminAccessKeysSettings.vue";
+import AdminKeySecret from "@/components/admin/settings/AdminKeySecret.vue";
 import AdminWorkbenchSettings from "@/components/admin/settings/AdminWorkbenchSettings.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import { affiliatesAPI, type AffiliateAdminEntry, type SaveAffiliateRewardRuleRequest, type SimpleUser as AffiliateSimpleUser } from "@/api/admin/affiliates";
@@ -13449,7 +13366,12 @@ watch(
 .settings-panel, .settings-form, .settings-stack { min-width: 0; }
 .settings-panel { width: 100%; max-width: 928px; margin-inline: auto; }
 .settings-form, .settings-stack { display: flex; flex-direction: column; gap: var(--p-space-32); }
-.settings-legacy-key { border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); }
+.settings-legacy-key { min-width: 0; border-block-start: 1px solid var(--p-color-border-subtle); overflow-wrap: anywhere; }
+.settings-legacy-key summary { cursor: pointer; padding-block: var(--p-space-16); font: var(--p-type-label); }
+.settings-legacy-key summary:hover { color: var(--p-color-text-secondary); }
+.legacy-key-actions { justify-content: space-between; }
+.legacy-key-actions code { font-family: var(--p-font-mono); }
+.legacy-key-actions .p-danger { color: var(--p-color-danger); }
 .settings-mode { display: flex; width: 100%; max-width: var(--p-layout-search-max); margin-block-start: var(--p-space-6); }
 .settings-mode :deep(label) { min-width: 0; flex: 1; text-align: center; }
 .settings-mode :deep(span) { padding-inline: var(--p-space-6); }

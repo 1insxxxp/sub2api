@@ -16,6 +16,8 @@
 
 ## 当前已采用的模式
 
+`AccessPolicyEditor` 参考团队设置 Key Issuers 的 24/32、600 主标题和 36px 主操作，以及 Security & Privacy 的 20/26、600 分区标题和 32px 次操作。按钮 14px、500、圆角 6px。本站密钥区内嵌于系统设置，采用分区层级；移动端操作目标至少 44px。参考站 Access Groups 创建及搜索不可用，本站的[权限选择网格](../specs/inputs.md#pcheckbox)和全权二次确认按自身业务设计。
+
 `ResponsiveFormDialog` 参考 [Geist Modal](https://vercel.com/geist/modal) 的 Sticky 与 Mobile sheet with inputs。普通桌面表单 540px，窄屏全宽贴底，深色正文黑底，操作区采用相邻灰阶。保留 Passion 的关闭入口与 44px 触控目标，操作区可因触屏和安全区增高。尺寸和焦点规则见[普通表单](../specs/overlays.md#pdialog)。
 
 `MemberActionForm` 参考团队设置 Members 的角色筛选和 Billing 的分区层级。实点菜单后按 Esc 返回原按钮；桌面菜单行 36px、文字 14px、横向内边距 8px、圆角 6px。账单分区标题 20/26、600。充值来源跨行和操作后余额固定展示是本站业务适配，不复制参考工作区的数据。

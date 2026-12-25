@@ -5,6 +5,23 @@
 .p-form-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr)); gap: var(--p-space-16); }
 .p-form-divider { min-width: 0; border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
 .p-form-divider .p-help, .p-form-pair .p-help { font: var(--p-type-caption); }
+.p-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  column-gap: var(--p-space-12);
+  min-width: 0;
+}
+.p-choice-grid .p-check {
+  min-height: max(var(--p-size-control-default), var(--p-target));
+  justify-content: flex-start;
+  padding: var(--p-space-6) var(--p-space-8);
+  border-radius: var(--p-radius-control);
+  overflow-wrap: anywhere;
+  transition: background-color var(--p-motion-control);
+}
+.p-choice-grid .p-check:has(:enabled):is(:hover, :focus-within) { background: var(--p-color-hover); }
+.p-choice-grid .p-check:has(:disabled) { color: var(--p-color-text-disabled); cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .p-choice-grid .p-check { transition: none; } }
 .p-amount-lines {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, auto);

@@ -672,6 +672,19 @@
   ],
   "units": [
     {
+      "id": "admin-access-key-editor",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/components/admin/settings/AdminAccessKeysSettings.vue", "publicComponents": ["PButton", "PCheckbox", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput", "PSettingsSection", "PSpinner", "PStatusBadge", "PTextarea"], "styleGuard": true },
+        { "path": "frontend/src/components/admin/settings/AccessKeyChoices.vue", "publicComponents": ["PCheckbox", "PSearchInput"], "styleGuard": true },
+        { "path": "frontend/src/components/admin/settings/AdminKeySecret.vue", "publicComponents": ["PButton", "PIcon"], "styleGuard": true }
+      ],
+      "regions": ["Security tab: admin key list, legacy key disclosure, one-time display, permission editor and full access confirmation"],
+      "compatibility": ["Preserve step-up checks, one-time key visibility, expiration precision and scoped permission selections during filtering."],
+      "remaining": ["Physical mobile keyboards, screen readers and live key lifecycle not exercised."],
+      "evidence": ["frontend/passion-preview/check_settings.py", "frontend/src/components/admin/settings/__tests__/AdminAccessKeysSettings.spec.ts", "frontend/src/views/admin/__tests__/SettingsView.spec.ts"]
+    },
+    {
       "id": "member-action-form",
       "status": "review",
       "sources": [

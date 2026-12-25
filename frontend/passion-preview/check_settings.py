@@ -20,7 +20,15 @@ def settings_fixtures():
                                 api_base_url='https://example.invalid/v1', email_verify_enabled=True,
                                 registration_enabled=True, payment_enabled=True, custom_menu_items=[],
                                 default_subscriptions=[], registration_email_suffix_whitelist=[]),
-        '/admin/settings/admin-api-key': dict(exists=False),
+        '/admin/settings/admin-api-key': dict(exists=True, masked_key='demo...1234'),
+        '/admin/groups/all': [dict(id=n, name=f'Team {n}') for n in range(1, 13)],
+        '/admin/settings/admin-api-keys': dict(items=[dict(
+            id='test-scope', name='Demo', key_prefix='demo', enabled=True, allowed_ips=[], description='Scoped access',
+            policy=dict(global_permissions=[], rules=[dict(group_ids=[1], account_types=['oauth'], platforms=[],
+                                                          all_groups=False, include_ungrouped=False, permissions=['accounts.read'])]),
+        )], permissions=[dict(id=key, label='Demo', scope=scope, category='Demo') for key, scope in [
+            ('accounts.read', 'account'), ('groups.models.read', 'group'), ('users.read', 'global'),
+            ('users.balance.read', 'global'), ('users.balance.write', 'global')]]),
         '/admin/settings/beta-policy': dict(rules=[]),
         '/admin/settings/email-templates': dict(events=[], locales=[]),
         '/admin/settings/image-studio': dict(enabled=False, aspect_ratios=[], storage_driver='local'),
@@ -41,6 +49,84 @@ def settings_fixtures():
         '/admin/settings/registration-email-blacklist': dict(emails=[], max=20000),
         '/admin/payment/providers': [],
     }
+
+
+def check_access_keys(page, root, width, theme, screenshots):
+    keys = root.locator('.access-keys')
+    opener = keys.get_by_role('button', name='编辑权限')
+    expect(opener).to_be_visible()
+    if screenshots:
+        page.screenshot(path=screenshots / f'keys-{width}-{theme}.png')
+    opener.click()
+    editor = page.locator('[role=dialog]').filter(has=page.locator('[data-test=access-editor]'))
+    expect(editor).to_be_visible()
+    expect(editor.locator('[data-test=name]')).to_have_value('Demo')
+    expect(editor.locator('select[multiple]')).to_have_count(0)
+    expect(editor.locator('.p-form-panel')).to_be_in_viewport()
+    assert not editor.evaluate('el => !!el.closest("form")')
+    expect(page.locator('.modal-enter-active')).to_have_count(0)
+    if screenshots:
+        page.screenshot(path=screenshots / f'key-editor-{width}-{theme}.png')
+    switch = editor.locator('[data-test=full-access]')
+    switch.check()
+    confirm = page.locator('[data-test=full-access-confirm]')
+    expect(confirm).to_be_disabled()
+    page.locator('[data-test=full-access-phrase]').fill('wrong')
+    expect(confirm).to_be_disabled()
+    page.keyboard.press('Escape')
+    expect(confirm).to_be_hidden()
+    expect(switch).not_to_be_checked()
+    expect(switch).to_be_focused()
+    switch.check()
+    expect(page.locator('[data-test=full-access-phrase]')).to_have_value('')
+    page.locator('[data-test=full-access-cancel]').click()
+    expect(confirm).to_be_hidden()
+    expect(switch).not_to_be_checked()
+    expect(switch).to_be_focused()
+    groups = editor.locator('[data-test=groups-0]')
+    expect(groups.locator('input[value="1"]')).to_be_checked()
+    groups.get_by_role('searchbox').fill('Team 12')
+    expect(groups.get_by_role('checkbox')).to_have_count(1)
+    groups.get_by_role('checkbox').check()
+    groups.get_by_role('searchbox').fill('')
+    expect(groups.locator('input[value="1"]')).to_be_checked()
+    expect(groups.locator('input[value="12"]')).to_be_checked()
+    expect(editor.locator('input[value="accounts.read"]')).to_be_checked()
+    editor.locator('input[value="users.balance.write"]').scroll_into_view_if_needed()
+    expect(editor.locator('[data-test=save]')).to_be_in_viewport()
+    assert editor.evaluate('''el => [...el.querySelectorAll('.p-field,.key-choices,.p-choice-grid,.modal-body,.modal-footer')]
+        .every(item => item.scrollWidth <= item.clientWidth + 1)'''), (width, 'access key overflow')
+    if width < 1024:
+        assert editor.evaluate('''el => [...el.querySelectorAll('.p-check,footer button')].every(item=>item.offsetHeight>=44)''')
+    if screenshots:
+        page.screenshot(path=screenshots / f'key-scope-{width}-{theme}.png')
+    editor.locator('[data-test=cancel-edit]').click()
+    expect(editor).to_be_hidden()
+    expect(opener).to_be_focused()
+    legacy = root.locator('.settings-legacy-key')
+    legacy.locator('summary').click()
+    expect(legacy.locator('code')).to_have_text('demo...1234')
+    expect(legacy.locator('button')).to_have_count(2)
+    for action in legacy.locator('button').all():
+        action.click()
+        expect(page.locator('[data-confirm-cancel]')).to_be_focused()
+        page.keyboard.press('Escape')
+        expect(action).to_be_focused()
+    assert legacy.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    if width < 1024:
+        page.evaluate('scrollTo({top: 200, behavior: "instant"})')
+        strip = root.locator('.settings-tabs > .p-tab-list')
+        expect(strip).to_be_in_viewport()
+        assert strip.evaluate('''el => {
+          const style = getComputedStyle(el)
+          return style.position === 'sticky' && style.backgroundColor.startsWith('rgb(') &&
+            Math.abs(el.getBoundingClientRect().top - parseFloat(style.top)) <= 1
+        }'''), (width, theme, 'sticky tabs must cover the scrolling controls')
+    if screenshots:
+        legacy.scroll_into_view_if_needed()
+        page.screenshot(path=screenshots / f'key-legacy-{width}-{theme}.png')
+    legacy.locator('summary').click()
+    page.evaluate('scrollTo(0,0)')
 
 
 def check_backups(page, root, width, theme, screenshots):
@@ -212,6 +298,8 @@ def check(browser, args, width, theme):
                 return el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2))}'''), (width, key, 'covered')
         if key == 'backup':
             check_backups(page, root, width, theme, args.screenshots)
+        if key == 'security':
+            check_access_keys(page, root, width, theme, args.screenshots)
         if key == 'management':
             expect(root.locator('[data-test="trial-settings"]')).to_be_visible()
             assert not root.locator('[data-test="workbench-settings"]').evaluate('el => !!el.closest("form")')

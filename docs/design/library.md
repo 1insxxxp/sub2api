@@ -95,6 +95,7 @@ const name = ref('')
 | `OverlaySurface` | `PTooltip`、`PDialog`、`PDrawer`、规划中的 `PMenu` | 逐页迁移 | 只在浮层使用阴影和层级，背景页面保持平面 |
 | `ResponsiveFormDialog` | `PDialog`、`PFormField`、`PInput`、`PNumberInput`、`PSelect`、`PSwitch`、`PButton` | 已接入 | 窄屏底部表单、分隔操作栏；既有 `BaseDialog` 复用同一布局和 `cycleDialogFocus`。样例见用户创建、批量限制和平台限额。 |
 | `MemberActionForm` | `PFormField`、`PSelect`、`PCheckbox`、`PIconButton`、`PTextarea` | 已接入 | 用户编辑、独立授权与退款共用 [字段排布及金额行](specs/overlays.md#pdialog)，使用 `.p-form-row`、`.p-form-pair`、`.p-form-divider`、`.p-amount-lines`。 |
+| `AccessPolicyEditor` | `PSettingsSection`、`PCheckbox`、`PSearchInput`、`PStatusBadge` | 已接入 | [权限选择网格](specs/inputs.md#pcheckbox)使用 `.p-choice-grid` 与 `description` 插槽。领域组件 `AccessKeyChoices` 只增删当前值，`AdminKeySecret` 只负责展示、复制和关闭，二者不持久化密钥。 |
 
 ## 领域适配控件
 

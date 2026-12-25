@@ -10,7 +10,7 @@
 | PInput | 字符串v-model、type、前后插槽、focus/select、原生属性 | 组合标签/错误仍使用PFormField；目标独立字段包装、size、显式事件与密码显隐需要核对/补齐。 |
 | PTextarea | 字符串v-model、rows、原生textarea属性 | 当前无独立标签包装/显式focus/select，使用PFormField；resize变体和目标事件需补。 |
 | PFormField | label/id/help/error/required、默认作用域插槽 | 当前error带role=alert，目标改为由提交层统一播报；hideLabel、invalid、具名help/error与组语义需补。 |
-| PCheckbox | 布尔值、label、indeterminate、hideLabel；disabled由原生input属性透传 | 目标显式change、focus和组错误关联需补充验证；不把原生透传当所有状态已验收。 |
+| PCheckbox | 布尔值、label、indeterminate、hideLabel、description 插槽与 `.p-choice-grid` 组合；disabled 由原生 input 属性透传 | 目标显式change、focus和组错误关联需补充验证；不把原生透传当所有状态已验收。 |
 | PSwitch | 布尔值、label、loading/disabled、原生button语义 | 目标公开focus、name与说明关联需核对；即时保存仍是父层职责。 |
 | PSelect | 单选、占位、禁用、原生popover、活动项键盘 | 尚无目标字段包装、readonly/loading、clear、empty文案、option插槽、前缀定位、公开focus/open事件。 |
 | PSegmentedControl | 标量选择、options/label、组disabled与逐项disabled、原生radio | 目标size、focus和长文案降级需补齐或明确适配。 |
