@@ -200,6 +200,7 @@
         </div>
       </PDialog>
 
+      <ActionConfirmation />
       <TotpStepUpDialog :controller="pluginStepUp" />
     </div>
   </AppLayout>
@@ -229,6 +230,7 @@ import {
   type Tone,
 } from "@/components/passion";
 import { usePassionAppearance } from "@/composables/usePassionAppearance";
+import { useActionConfirmation } from "@/composables/useActionConfirmation";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import {
   isStepUpBlocked,
@@ -250,6 +252,7 @@ interface PluginBridgeMessage {
 
 const { t } = useI18n();
 const appearance = usePassionAppearance();
+const { ask, ActionConfirmation } = useActionConfirmation();
 const appStore = useAppStore();
 const pluginStepUp = useStepUp();
 const plugins = ref<PluginInstallation[]>([]);
@@ -350,7 +353,7 @@ function setRollout(id: number, event: Event): void {
 async function enablePlugin(plugin: PluginInstallation): Promise<void> {
   let acceptUntested = false;
   if (!plugin.compatibility.tested) {
-    acceptUntested = window.confirm(t("admin.plugins.confirmUntested"));
+    acceptUntested = await ask({ action: t("admin.plugins.enable"), subject: plugin.name, message: t("admin.plugins.confirmUntested") });
     if (!acceptUntested) return;
   }
   busyID.value = plugin.id;
@@ -372,7 +375,7 @@ async function enablePlugin(plugin: PluginInstallation): Promise<void> {
 }
 
 async function disablePlugin(plugin: PluginInstallation): Promise<void> {
-  if (!window.confirm(t("admin.plugins.confirmDisable"))) return;
+  if (!await ask({ action: t("admin.plugins.disable"), subject: plugin.name, message: t("admin.plugins.confirmDisable") })) return;
   busyID.value = plugin.id;
   try {
     await pluginStepUp.run(() => adminAPI.plugins.disable(plugin.id));
@@ -386,7 +389,7 @@ async function disablePlugin(plugin: PluginInstallation): Promise<void> {
 }
 
 async function uninstallPlugin(plugin: PluginInstallation): Promise<void> {
-  if (!window.confirm(t("admin.plugins.confirmUninstall"))) return;
+  if (!await ask({ action: t("admin.plugins.uninstall"), subject: plugin.name, message: t("admin.plugins.confirmUninstall") })) return;
   busyID.value = plugin.id;
   try {
     await pluginStepUp.run(() => adminAPI.plugins.remove(plugin.id));

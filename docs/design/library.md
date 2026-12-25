@@ -1,5 +1,26 @@
 # Passion UI 组件库手册
 
+## 操作确认
+
+直接使用 `PConfirmDialog` 控制保存、失败与关闭。需要在既有异步流程中询问一次时，应用层提供 `useActionConfirmation`，无需全局对话框或覆盖浏览器方法。危险操作默认聚焦取消；批量操作在打开前固定 ID，标题和说明使用本地化动词、对象与后果。详见[确认组件](specs/overlays.md#pconfirmdialog)。
+
+```vue
+<script setup lang="ts">
+import { useActionConfirmation } from '@/composables/useActionConfirmation'
+const props = defineProps<{ id: number; name: string; action: string; message: string }>()
+const emit = defineEmits<{ approved: [id: number] }>()
+const { ask, ActionConfirmation } = useActionConfirmation(() => props.id)
+async function request() {
+  const { id, name, action, message } = props
+  if (await ask({ action, subject: name, message })) emit('approved', id)
+}
+</script>
+<template>
+  <slot :request="request" />
+  <ActionConfirmation />
+</template>
+```
+
 ## 版本与适用范围
 
 本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 41 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 17 个组件仍需实现。

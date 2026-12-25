@@ -102,6 +102,7 @@
         <template #footer><PButton :disabled="savingPrize" @click="editing = null">{{ t('lottery.close') }}</PButton><PButton data-test="lottery-save-prize" variant="primary" :loading="savingPrize" @click="savePrize"><template #leading><PIcon name="check" size="small" /></template>{{ t('lottery.admin.savePrize') }}</PButton></template>
       </PDialog>
     </div>
+    <ActionConfirmation />
   </AppLayout>
 </template>
 
@@ -111,6 +112,7 @@ import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { PBadge, PButton, PCheckbox, PDialog, PEmptyState, PErrorState, PFormField, PIcon, PIconButton, PInlineAlert, PInput, PPageHeader, PRecordCard, PSegmentedControl, PSelect, PSettingsSection, PSpinner, PTable, PTextarea } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
+import { useActionConfirmation } from '@/composables/useActionConfirmation'
 import Pagination from '@/components/common/Pagination.vue'
 import { adminAPI } from '@/api/admin'
 import { lotteryAdminAPI, type LotteryAdminAttemptBalance, type LotteryAdminDraw, type LotteryPrizeItem } from '@/api/admin/lottery'
@@ -127,6 +129,7 @@ const savingActivity = ref(false)
 const savingPrize = ref(false)
 const inventorySaving = ref(false)
 const activityId = ref(0)
+const { ask, ActionConfirmation } = useActionConfirmation(activityId)
 const prizes = ref<LotteryPrize[]>([])
 const editing = ref<PrizeDraft | null>(null)
 const inventoryOpen = ref(0)
@@ -450,7 +453,7 @@ async function savePrize() {
 }
 
 async function removePrize(prize: LotteryPrize) {
-  if (!window.confirm(t('lottery.admin.deleteConfirm'))) return
+  if (!await ask({ action: t('lottery.admin.deletePrize'), subject: prize.name, message: t('lottery.admin.deleteConfirm') })) return
   try { await lotteryAdminAPI.deletePrize(prize.id); prizes.value = prizes.value.filter(item => item.id !== prize.id); if (inventoryOpen.value === prize.id) inventoryOpen.value = 0; appStore.showSuccess(t('lottery.admin.prizeDeleted')) } catch (error: any) { appStore.showError(error?.message || t('lottery.admin.saveFailed')) }
 }
 

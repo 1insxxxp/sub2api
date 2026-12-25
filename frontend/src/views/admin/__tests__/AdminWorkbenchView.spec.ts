@@ -134,7 +134,6 @@ const mountWorkbench = () => {
         AppLayout: { template: '<div><slot /></div>' },
         Icon: true,
         Transition: true,
-        Teleport: true,
         Pagination: true,
         AdminAffiliateLeaderboardPanel: {
           template: '<div data-test="affiliate-leaderboard-panel-stub" />'
@@ -163,7 +162,6 @@ const openBalanceTab = async (wrapper: ReturnType<typeof mountWorkbench>) => {
 
 const defaultWindowInnerWidth = window.innerWidth
 let getBoundingClientRectSpy: ReturnType<typeof vi.spyOn> | undefined
-let confirmSpy: ReturnType<typeof vi.spyOn> | undefined
 
 function mockRect(height: number): DOMRect {
   return {
@@ -281,8 +279,6 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     vi.useRealTimers()
     getBoundingClientRectSpy?.mockRestore()
     getBoundingClientRectSpy = undefined
-    confirmSpy?.mockRestore()
-    confirmSpy = undefined
     Object.defineProperty(window, 'innerWidth', {
       value: defaultWindowInnerWidth,
       configurable: true
@@ -601,7 +597,6 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     }
     getGenerated.mockResolvedValueOnce(paginated<GeneratedRedeemCode>([unusedCode, usedCode]))
     deleteGeneratedBatch.mockResolvedValueOnce([unusedCode, usedCode])
-    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
 
     const wrapper = mountWorkbench()
     await openBalanceTab(wrapper)
@@ -617,9 +612,11 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     expect(batchDeleteButton.attributes('disabled')).toBeUndefined()
 
     await batchDeleteButton.trigger('click')
+    expect(wrapper.get('.p-confirm-dialog').text()).toContain('adminWorkbench.balanceTransfer.batchDeleteConfirm')
+    expect(deleteGeneratedBatch).not.toHaveBeenCalled()
+    await wrapper.get('[data-confirm-action]').trigger('click')
     await flushPromises()
 
-    expect(confirmSpy).toHaveBeenCalledWith('adminWorkbench.balanceTransfer.batchDeleteConfirm')
     expect(deleteGeneratedBatch).toHaveBeenCalledWith([101, 102])
     expect(refreshUser).toHaveBeenCalled()
     expect(getGenerated).toHaveBeenCalledTimes(2)

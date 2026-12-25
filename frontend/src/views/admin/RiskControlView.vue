@@ -942,10 +942,12 @@
         </template>
       </PDialog>
     </div>
+    <ActionConfirmation />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import { useActionConfirmation } from '@/composables/useActionConfirmation'
 import { computed, onMounted, onUnmounted, reactive, ref, toRaw } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
@@ -1052,6 +1054,7 @@ const hashActionLoading = ref(false)
 const unbanningUserID = ref<number | null>(null)
 const settingsOpen = ref(false)
 const activeSettingsTab = ref<SettingsTab>('basic')
+const { ask, ActionConfirmation } = useActionConfirmation(() => settingsOpen.value && activeSettingsTab.value)
 const groupSearch = ref('')
 const flaggedHashInput = ref('')
 const groups = ref<AdminGroup[]>([])
@@ -1898,7 +1901,11 @@ async function deleteFlaggedHash() {
 
 async function clearFlaggedHashes() {
   if (hashActionLoading.value) return
-  const confirmed = window.confirm(t('admin.riskControl.clearFlaggedHashesConfirm'))
+  const confirmed = await ask({
+    action: t('admin.riskControl.clearFlaggedHashes'),
+    subject: t('admin.riskControl.flaggedHashCount', { count: formatNumber(status.value?.flagged_hash_count ?? 0) }),
+    message: t('admin.riskControl.clearFlaggedHashesConfirm')
+  })
   if (!confirmed) return
   hashActionLoading.value = true
   try {

@@ -4583,10 +4583,12 @@
       :group="accountUserExclusionsGroup"
       @close="closeAccountUserExclusions"
     />
+    <ActionConfirmation />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import { useActionConfirmation } from "@/composables/useActionConfirmation";
 import { PButton, PEmptyState, PIcon } from '@/components/passion'
 import { ref, reactive, computed, nextTick, onMounted, onUnmounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -5270,6 +5272,7 @@ type CompositeRouteFormState = {
 
 const showCompositeRoutesModal = ref(false);
 const compositeRoutesGroup = ref<AdminGroup | null>(null);
+const { ask, ActionConfirmation } = useActionConfirmation(() => compositeRoutesGroup.value?.id);
 const compositeRoutes = ref<CompositeModelRoute[]>([]);
 const compositeRoutesLoading = ref(false);
 const compositeRouteSaving = ref(false);
@@ -7419,7 +7422,10 @@ const saveCompositeRoute = async () => {
 
 const deleteCompositeRoute = async (route: CompositeModelRoute) => {
   if (!compositeRoutesGroup.value) return;
-  if (!window.confirm(t("admin.groups.compositeRoutes.deleteConfirm"))) return;
+  if (!await ask({
+    action: t("common.delete"), subject: route.public_model,
+    message: t("admin.groups.compositeRoutes.deleteConfirm"),
+  })) return;
   try {
     await adminAPI.groups.deleteCompositeRoute(
       compositeRoutesGroup.value.id,

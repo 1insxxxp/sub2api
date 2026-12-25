@@ -63,7 +63,6 @@ describe('ordinary user balance transfer', () => {
     userApi.generate.mockResolvedValue([code])
     userApi.remove.mockResolvedValue(code)
     userApi.removeBatch.mockResolvedValue({ deleted_count: 1, refunded_amount: 2 })
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
   })
   afterEach(() => {
     mounted.splice(0).forEach(wrapper => wrapper.unmount())
@@ -98,6 +97,8 @@ describe('ordinary user balance transfer', () => {
     expect(wrapper.get('[data-test="balance-transfer-permission-notice"]').text()).toContain('adminWorkbench.balanceTransfer.generationNotEnabled')
     expect(wrapper.text()).toContain(code.code)
     await wrapper.get('[data-test="generated-code-delete-12"]').trigger('click')
+    expect(userApi.remove).not.toHaveBeenCalled()
+    await wrapper.get('[data-confirm-action]').trigger('click')
     await flushPromises()
     expect(userApi.remove).toHaveBeenCalledWith(12)
     expect(userApi.generate).not.toHaveBeenCalled()
@@ -124,6 +125,10 @@ describe('ordinary user balance transfer', () => {
 
     await wrapper.get('[data-test="select-generated-code-12"]').setValue(true)
     await wrapper.get('[data-test="delete-selected-generated-codes"]').trigger('click')
+    await wrapper.get('[data-confirm-cancel]').trigger('click')
+    expect(userApi.removeBatch).not.toHaveBeenCalled()
+    await wrapper.get('[data-test="delete-selected-generated-codes"]').trigger('click')
+    await wrapper.get('[data-confirm-action]').trigger('click')
     await flushPromises()
 
     expect(userApi.removeBatch).toHaveBeenCalledWith([12])

@@ -9,6 +9,17 @@
   },
   "entries": [
     {
+      "id": "vercel-destructive-confirmation",
+      "source": "https://vercel.com/geist/destructive-action-modal",
+      "observed": ["480px desktop modal with a 12px radius", "20px heading and 14px explanation", "separated cancel and action controls on a muted footer", "bottom sheet on narrow screens"],
+      "passionRule": "Use a scoped decision for each action. Focus cancel on destructive changes, keep touch targets at least 44px and preserve existing identity checks and submission rules.",
+      "patterns": ["ActionConfirmation"],
+      "components": ["PConfirmDialog", "PDialog", "PButton"],
+      "implementation": ["frontend/src/components/passion/overlays/PConfirmDialog.vue", "frontend/src/composables/useActionConfirmation.ts"],
+      "status": "adopted",
+      "evidence": ["docs/design/specs/overlays.md", "frontend/src/composables/__tests__/useActionConfirmation.spec.ts", "frontend/passion-preview/check_plugins.py"]
+    },
+    {
       "id": "vercel-workspace-date-range",
       "source": "https://vercel.com/passion-f6d0/~/usage",
       "observed": ["adjacent preset and calendar triggers also used in Logs", "single month with neutral range and inverted endpoints", "start and end fields above the calendar on a mobile sheet"],

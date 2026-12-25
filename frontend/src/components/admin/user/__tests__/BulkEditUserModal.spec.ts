@@ -65,12 +65,12 @@ describe('BulkEditUserModal', () => {
     [{ response: { data: { detail: 'Legacy detail' } } }, 'Legacy detail'],
     [{}, 'admin.users.bulkLimits.failed'],
   ])('shows API error details and allows retry after failure', async (error, expected) => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     batchUpdateLimits.mockRejectedValueOnce(error)
     const wrapper = mountModal()
     await wrapper.get('[data-test="enable-concurrency"]').trigger('click')
     await wrapper.get('[data-test="concurrency-input"]').setValue('5')
     await wrapper.get('form').trigger('submit')
+    await wrapper.get('[data-confirm-action]').trigger('click')
     await flushPromises()
 
     expect(showError).toHaveBeenCalledWith(expected)
@@ -103,13 +103,14 @@ describe('BulkEditUserModal', () => {
   })
 
   it('submits only the enabled RPM field and preserves zero as unlimited', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const wrapper = mountModal()
 
     await wrapper.get('[data-test="enable-rpm-limit"]').trigger('click')
     await wrapper.get('[data-test="rpm-limit-input"]').setValue('0')
     expect(wrapper.text()).toContain('admin.users.bulkLimits.unlimited')
     await wrapper.get('form').trigger('submit')
+    expect(wrapper.get('.p-confirm-dialog').text()).toContain('admin.users.bulkLimits.rpmUnlimitedValue')
+    await wrapper.get('[data-confirm-action]').trigger('click')
     await flushPromises()
 
     expect(batchUpdateLimits).toHaveBeenCalledWith({
@@ -117,19 +118,16 @@ describe('BulkEditUserModal', () => {
       all: false,
       rpm_limit: 0
     })
-    expect(confirm).toHaveBeenCalledWith(
-      expect.stringContaining('admin.users.bulkLimits.rpmUnlimitedValue')
-    )
     expect(wrapper.emitted('success')).toEqual([[2]])
   })
 
   it('omits disabled fields from the request', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const wrapper = mountModal()
 
     await wrapper.get('[data-test="enable-concurrency"]').trigger('click')
     await wrapper.get('[data-test="concurrency-input"]').setValue('9')
     await wrapper.get('form').trigger('submit')
+    await wrapper.get('[data-confirm-action]').trigger('click')
     await flushPromises()
 
     expect(batchUpdateLimits).toHaveBeenCalledWith({
@@ -140,12 +138,12 @@ describe('BulkEditUserModal', () => {
   })
 
   it('does not call the API when overwrite confirmation is cancelled', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     const wrapper = mountModal()
 
     await wrapper.get('[data-test="enable-concurrency"]').trigger('click')
     await wrapper.get('[data-test="concurrency-input"]').setValue('9')
     await wrapper.get('form').trigger('submit')
+    await wrapper.get('[data-confirm-cancel]').trigger('click')
     await flushPromises()
 
     expect(batchUpdateLimits).not.toHaveBeenCalled()

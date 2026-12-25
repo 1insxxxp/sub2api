@@ -226,10 +226,12 @@
         </div>
       </template>
     </div>
+    <ActionConfirmation />
   </div>
 </template>
 
 <script setup lang="ts">
+import { useActionConfirmation } from "@/composables/useActionConfirmation";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api";
@@ -321,6 +323,7 @@ const eventOptions = ref<EmailTemplateOption[]>([]);
 const localeOptions = ref<string[]>([]);
 const selectedEvent = ref("");
 const selectedLocale = ref("");
+const { ask, ActionConfirmation } = useActionConfirmation(() => `${selectedEvent.value}:${selectedLocale.value}`);
 const subject = ref("");
 const html = ref("");
 const isCustomTemplate = ref(false);
@@ -684,7 +687,11 @@ async function refreshPreview() {
 
 async function restoreOfficial() {
   if (!selectedEvent.value || !selectedLocale.value) return;
-  if (!window.confirm(t("admin.settings.emailTemplates.restoreConfirm"))) return;
+  if (!await ask({
+    action: t("admin.settings.emailTemplates.restoreOfficial"),
+    subject: `${selectedEvent.value} (${selectedLocale.value})`,
+    message: t("admin.settings.emailTemplates.restoreConfirm"),
+  })) return;
 
   restoring.value = true;
   try {

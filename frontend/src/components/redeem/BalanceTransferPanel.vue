@@ -105,10 +105,12 @@
         :page="generatedPagination.page" :page-size="generatedPagination.page_size" :total="generatedPagination.total" :page-size-options="[10, 20, 50]"
         @update:page="handleGeneratedPageChange" @update:page-size="handleGeneratedPageSizeChange" />
     </section>
+    <ActionConfirmation />
   </div>
 </template>
 
 <script setup lang="ts">
+import { useActionConfirmation } from '@/composables/useActionConfirmation'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { redeemAPI, type GeneratedRedeemCode } from '@/api'
@@ -125,6 +127,7 @@ const props = withDefaults(defineProps<{ scope?: 'user' | 'workbench' }>(), {
 
 const { t } = useI18n()
 const authStore = useAuthStore()
+const { ask, ActionConfirmation } = useActionConfirmation(() => `${props.scope}:${authStore.user?.id}`)
 const appStore = useAppStore()
 
 const canGenerate = computed(() => props.scope === 'workbench'
@@ -339,9 +342,10 @@ async function handleDeleteGeneratedCode(item: GeneratedRedeemCode) {
   if (!canDeleteGeneratedCode(item) || deletingIds.value.includes(item.id)) {
     return
   }
-  if (!window.confirm(t('adminWorkbench.balanceTransfer.deleteConfirm'))) {
-    return
-  }
+  if (!await ask({
+    action: t('common.delete'), subject: `#${item.id}`,
+    message: t('adminWorkbench.balanceTransfer.deleteConfirm')
+  })) return
   deletingIds.value = [...deletingIds.value, item.id]
   try {
     await transferApi.value.remove(item.id)
@@ -373,9 +377,11 @@ async function handleDeleteSelectedGeneratedCodes() {
   if (ids.length === 0 || batchDeletingGeneratedCodes.value) {
     return
   }
-  if (!window.confirm(t('adminWorkbench.balanceTransfer.batchDeleteConfirm'))) {
-    return
-  }
+  if (!await ask({
+    action: t('adminWorkbench.balanceTransfer.batchDelete'),
+    subject: t('adminWorkbench.balanceTransfer.selectedCount', { count: ids.length }),
+    message: t('adminWorkbench.balanceTransfer.batchDeleteConfirm')
+  })) return
 
   batchDeletingGeneratedCodes.value = true
   try {

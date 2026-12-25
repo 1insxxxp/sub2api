@@ -86,10 +86,12 @@
         </button>
       </div>
     </template>
+    <ActionConfirmation />
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
+import { useActionConfirmation } from '@/composables/useActionConfirmation'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
@@ -110,6 +112,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { ask, ActionConfirmation } = useActionConfirmation(() => props.show ? props.selectedIds.join(',') : null)
 const appStore = useAppStore()
 const enableConcurrency = ref(false)
 const enableRPMLimit = ref(false)
@@ -186,12 +189,13 @@ const handleSubmit = async () => {
     )
   }
 
-  const confirmed = window.confirm(
-    t('admin.users.bulkLimits.confirm', {
+  const confirmed = await ask({
+    action: t('admin.users.bulkLimits.apply'),
+    message: t('admin.users.bulkLimits.confirm', {
       count: props.selectedIds.length,
       fields: fields.join(', ')
     })
-  )
+  })
   if (!confirmed) return
 
   submitting.value = true

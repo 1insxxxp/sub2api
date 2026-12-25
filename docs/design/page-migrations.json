@@ -672,6 +672,19 @@
   ],
   "units": [
     {
+      "id": "action-confirmation",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/components/passion/overlays/PConfirmDialog.vue", "styleGuard": true },
+        { "path": "frontend/src/composables/useActionConfirmation.ts" },
+        { "path": "frontend/src/components/account/useAccountErrorCodes.ts" }
+      ],
+      "regions": ["Account, group, plugin, lottery, settings, risk, user quota and balance transfer decisions"],
+      "compatibility": ["Cancel on owner change. Preserve existing scope, access checks, step-up, refund and submission semantics."],
+      "remaining": ["Physical devices, screen readers and real permission combinations remain to be verified."],
+      "evidence": ["frontend/passion-preview/check_plugins.py", "frontend/src/composables/__tests__/useActionConfirmation.spec.ts", "frontend/src/views/admin/__tests__/PluginsView.spec.ts"]
+    },
+    {
       "id": "admin-settings",
       "status": "review",
       "sources": [

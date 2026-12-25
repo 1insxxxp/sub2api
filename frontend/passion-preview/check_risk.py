@@ -20,7 +20,7 @@ def check(browser, args, width, theme):
                   api_key_configured=True, api_key_masks=['********1234'], api_key_statuses=[],
                   all_groups=True, group_ids=[], excluded_accounts=[], model_filter=dict(type='all', models=[]),
                   worker_count=6, queue_size=1000, sample_rate=100, record_non_hits=True, timeout_ms=3000)
-    status = dict(enabled=True, risk_control_enabled=True, mode='pre_block', pre_block_checked=420,
+    status = dict(enabled=True, risk_control_enabled=True, mode='pre_block', pre_block_checked=420, flagged_hash_count=17,
                   pre_block_allowed=378, pre_block_blocked=41, pre_block_errors=1, pre_block_avg_latency_ms=30,
                   pre_block_api_key_available_count=1, pre_block_api_key_total_calls=420, worker_count=6,
                   active_workers=2, idle_workers=4, queue_size=1000, queue_length=80, queue_usage_percent=8,
@@ -100,16 +100,27 @@ def check(browser, args, width, theme):
     expect(detail).to_be_visible()
     assert queries[-1].get('result') == ['hit'], queries
     status['mode'] = 'observe'
-    root.locator('[data-test="risk-control-action-toolbar"] button').first.click()
+    root.get_by_role('button', name='刷新状态', exact=True).click()
     expect(root.locator('.worker-stats')).to_be_visible()
     capture('workers')
-    root.locator('[data-test="risk-control-action-toolbar"] button').last.click()
+    root.get_by_role('button', name='内容审计设置', exact=True).click()
     tabs = page.locator('.risk-options [role=tab]')
     expect(tabs).to_have_count(7)
     for index in range(7):
         tabs.nth(index).click()
         expect(tabs.nth(index)).to_have_attribute('aria-selected', 'true')
         capture(f'options-{index}')
+        if index == 2:
+            clear = page.get_by_role('button', name='一键清空', exact=True)
+            clear.click()
+            confirmation = page.locator('dialog.p-confirm-dialog[open]')
+            expect(confirmation.locator('h2')).to_contain_text('17')
+            expect(confirmation.locator('[data-confirm-cancel]')).to_be_focused()
+            expect(page.locator('dialog[open]')).to_have_count(2)
+            capture('nested-confirm')
+            page.keyboard.press('Escape')
+            expect(page.locator('dialog[open]')).to_have_count(1)
+            expect(clear).to_be_focused()
     page.keyboard.press('Escape')
     expect(tabs).to_have_count(0)
     assert not errors, errors

@@ -132,7 +132,6 @@ def check(browser, args, width, theme):
     page = context.new_page()
     page.set_default_timeout(8000)
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.on('dialog', lambda dialog: dialog.accept())
     page.goto(f'http://127.0.0.1:{args.port}/admin/plugins')
     panel = page.locator('.plugins-page')
     panel.locator('[data-test=plugin-list-error] button').click()
@@ -154,7 +153,31 @@ def check(browser, args, width, theme):
     card.locator('[data-test=plugin-enable]').click()
     expect(card.locator('input[type=range]')).to_be_disabled()
     expect(card.locator('[data-test=plugin-uninstall]')).to_be_disabled()
-    card.locator('[data-test=plugin-disable]').click()
+    disable = card.locator('[data-test=plugin-disable]')
+    disable.click()
+    confirm = panel.locator('dialog.p-confirm-dialog[open]')
+    expect(confirm.locator('h2')).to_contain_text(PLUGIN['name'])
+    expect(confirm.locator('[data-confirm-cancel]')).to_be_focused()
+    assert confirm.evaluate('''(el, width) => {
+      const r = el.getBoundingClientRect(), buttons = el.querySelectorAll('.p-confirm-actions button');
+      const [left, right] = [...buttons].map(b => b.getBoundingClientRect());
+      return (width < 640 ? r.width === width && r.bottom === innerHeight : r.width === 480)
+        && left.left < right.left && left.right <= right.left && left.height >= (width < 1024 ? 44 : 32)
+        && right.height >= (width < 1024 ? 44 : 32) && right.right <= r.right && el.scrollWidth <= el.clientWidth;
+    }''', width)
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'confirm-{width}-{theme}.png', animations='disabled')
+    if width == 320:
+        page.set_viewport_size(dict(width=width, height=180))
+        expect(confirm.locator('[data-confirm-action]')).to_be_in_viewport(ratio=1)
+        assert confirm.locator('.p-dialog-inner').evaluate('el => el.scrollHeight > el.clientHeight')
+        expect(confirm.locator('[data-confirm-cancel]')).to_be_in_viewport(ratio=1)
+        page.set_viewport_size(dict(width=width, height=900))
+    page.keyboard.press('Escape')
+    expect(disable).to_be_focused()
+    assert not any(path.endswith('/disable') for _, path, _ in mutations)
+    disable.click()
+    confirm.locator('[data-confirm-action]').click()
     expect(card.locator('input[type=range]')).to_be_enabled()
     card.locator('[data-test=plugin-test]').click()
     configure = card.locator('[data-test=plugin-configure]')
@@ -181,6 +204,9 @@ def check(browser, args, width, theme):
     dialog.get_by_role('button', name='关闭', exact=True).focus()
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'plugins-config-{width}-{theme}.png', animations='disabled')
+    if dialog.get_by_role('tooltip').is_visible():
+        page.keyboard.press('Escape')
+        expect(dialog).to_be_visible()
     page.keyboard.press('Escape')
     expect(configure).to_be_focused()
     expect(dialog).to_have_count(0)
@@ -193,6 +219,10 @@ def check(browser, args, width, theme):
     panel.locator('input[type=file]').set_input_files(dict(name='fixture.s2plugin', mimeType='application/zip', buffer=b'fixture'))
     expect(panel.locator('[data-test=plugin-upload]')).to_be_enabled()
     card.locator('[data-test=plugin-uninstall]').click()
+    confirm.locator('[data-confirm-cancel]').click()
+    assert not any(method == 'DELETE' for method, _, _ in mutations)
+    card.locator('[data-test=plugin-uninstall]').click()
+    confirm.locator('[data-confirm-action]').click()
     expect(panel.locator('.plugin-card')).to_have_count(1)
     assert any(path == '/admin/plugins/upload' for _, path, _ in mutations)
     assert not errors, errors

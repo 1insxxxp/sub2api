@@ -103,17 +103,24 @@ describe('管理员受限密钥配置', () => {
     mocks.update.mockResolvedValueOnce({ ...item, enabled: false })
     await click('停用')
     expect(wrapper.text()).toContain('已停用')
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const approve = async () => {
+      await wrapper.get('[data-confirm-action]').trigger('click')
+      await flushPromises()
+    }
     mocks.rotate.mockResolvedValueOnce({ item: { ...item, enabled: false }, key: 'rotated-once' })
     await click('轮换')
+    expect(mocks.rotate).not.toHaveBeenCalled()
+    await approve()
     expect(mocks.rotate).toHaveBeenCalledWith('key-1')
     expect(wrapper.text()).toContain('rotated-once')
     mocks.revoke.mockRejectedValueOnce(new Error('撤销失败'))
     await click('永久撤销')
+    await approve()
     expect(wrapper.text()).toContain('自动化')
     expect(wrapper.text()).toContain('撤销失败')
     mocks.revoke.mockResolvedValueOnce({ message: 'ok' })
     await click('永久撤销')
+    await approve()
     expect(wrapper.text()).toContain('adm_sc_1')
     expect(wrapper.text()).toContain('已撤销')
     expect(wrapper.findAll('button').some(button => button.text() === '删除记录')).toBe(true)
@@ -129,16 +136,16 @@ describe('管理员受限密钥配置', () => {
     const remove = () => wrapper.findAll('button').find(button => button.text() === '删除记录')!
     expect(remove()).toBeDefined()
     expect(wrapper.findAll('button').some(button => button.text() === '永久撤销')).toBe(false)
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     try {
       await remove().trigger('click')
-      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('删除只是从列表移除，历史操作记录仍会继续保留'))
+      expect(wrapper.get('.p-confirm-dialog').text()).toContain('删除只是从列表移除，历史操作记录仍会继续保留')
+      await wrapper.get('[data-confirm-cancel]').trigger('click')
       expect(mocks.deleteRecord).not.toHaveBeenCalled()
       expect(wrapper.text()).toContain('revoked-prefix')
 
-      confirm.mockReturnValue(true)
       mocks.deleteRecord.mockRejectedValueOnce(new Error('删除失败'))
       await remove().trigger('click')
+      await wrapper.get('[data-confirm-action]').trigger('click')
       await flushPromises()
       expect(wrapper.text()).toContain('删除失败')
       expect(wrapper.text()).toContain('revoked-prefix')
@@ -146,6 +153,8 @@ describe('管理员受限密钥配置', () => {
       let resolve!: (value: { message: string }) => void
       mocks.deleteRecord.mockReturnValueOnce(new Promise(r => { resolve = r }))
       await remove().trigger('click')
+      await wrapper.get('[data-confirm-action]').trigger('click')
+      await flushPromises()
       expect(remove().attributes('disabled')).toBeDefined()
       expect(wrapper.text()).toContain('revoked-prefix')
       resolve({ message: 'ok' })
@@ -155,7 +164,6 @@ describe('管理员受限密钥配置', () => {
       expect(wrapper.text()).not.toContain('revoked-prefix')
       expect(wrapper.text()).toContain('历史操作记录仍会继续保留')
     } finally {
-      confirm.mockRestore()
       wrapper.unmount()
     }
   })

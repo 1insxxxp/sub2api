@@ -16,6 +16,8 @@
 
 ## 当前已采用的模式
 
+`ActionConfirmation` 参考 [Geist 危险操作确认](https://vercel.com/geist/destructive-action-modal)。使用 `PConfirmDialog` 的 480px 桌面布局和手机底部面板，标题、对象、影响说明与分隔操作栏按[浮层契约](../specs/overlays.md)组合。普通确认不代替业务已有的口令、权限或二次验证。
+
 | 模式 | 参考来源 | Passion UI 标准 | 当前组件或页面 | 状态 |
 | --- | --- | --- | --- | --- |
 | `PublicHeader` | 首页 | 紧凑品牌入口、导航或菜单、右侧偏好和主要入口。桌面与手机保持同一信息顺序 | `PublicLogo`、`PublicPreferences`、`HomeView` | 已采用 |
