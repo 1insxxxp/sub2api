@@ -1,0 +1,111 @@
+.p-range {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+  border-radius: var(--p-radius-control);
+}
+.p-range > button {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--p-space-8);
+  min-height: max(var(--p-target), var(--p-size-control-default));
+  padding-inline: var(--p-space-12);
+  border: 1px solid var(--p-color-border-control);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface);
+  color: var(--p-color-text);
+  font: var(--p-type-body);
+  transition: background-color var(--p-motion-control), border-color var(--p-motion-control);
+}
+.p-range > .date-picker-trigger { min-width: 0; flex: 1; justify-content: space-between; }
+.p-range .date-picker-value { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.p-range > .p-range-calendar-trigger { flex: none; padding: 0; width: max(var(--p-target), var(--p-size-control-default)); border-radius: 0 var(--p-radius-control) var(--p-radius-control) 0; margin-left: -1px; }
+html.passion-ui .passion-workspace-shell .p-range > .date-picker-trigger:first-child:has(+ button),
+.p-range > .date-picker-trigger:has(+ button) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.p-range > button:is(:hover:enabled, :focus-visible, [aria-expanded=true]) { border-color: var(--p-color-input-focus); z-index: 1; outline: none; }
+.p-range > button[aria-disabled=true] { cursor: default; }
+.p-range-layer {
+  position: fixed;
+  inset: auto;
+  z-index: var(--p-layer-popover);
+  margin: 0;
+  padding: 0;
+  color: var(--p-color-text);
+  font: var(--p-type-body);
+  border: none;
+  background: transparent;
+  max-width: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--p-radius-surface);
+  box-shadow: var(--p-color-shadow-popover);
+  scrollbar-width: thin;
+  text-align: left;
+}
+.p-range-panel {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: inherit;
+  color: var(--p-color-text);
+  background: var(--p-color-surface);
+  animation: p-range-enter var(--p-motion-overlay-enter) var(--p-motion-easing);
+}
+.p-range-month, .p-range-fields { padding: var(--p-space-12); }
+.p-range-presets { padding: var(--p-space-6); }
+.p-range-presets .date-picker-preset, .p-range-month-heading, .p-range-heading, .p-range-footer {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--p-target);
+  justify-content: space-between;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.p-range-presets .date-picker-preset { padding-inline: var(--p-space-8); border-radius: var(--p-radius-small); font-weight: 400; }
+.p-range-presets .date-picker-preset:enabled:hover, .p-range-month button[data-date]:enabled:hover { background: var(--p-color-hover); color: var(--p-color-text); }
+.p-range-presets .date-picker-preset[aria-pressed=true] { background: var(--p-color-active); font-weight: 500; }
+.p-range-month-heading span { flex: 1; }
+.p-range-month [role=row] { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+.p-range-month [role=columnheader] { font: var(--p-type-caption); color: var(--p-color-text-secondary); line-height: 30px; }
+.p-range-month [role=gridcell] { border-radius: var(--p-radius-small); }
+.p-range-month [data-fill=true] { background: var(--p-color-active); }
+.p-range-month [data-fill=true][data-first=false]:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.p-range-month [data-fill=true][data-last=false]:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.p-range-month button[data-date] { width: 100%; height: var(--p-target); border-radius: var(--p-radius-small); text-align: center; font: var(--p-type-body); }
+.p-range-month button[data-outside=true] { color: var(--p-color-text-secondary); }
+.p-range-month button[aria-current=date] { text-decoration: underline; text-underline-offset: 3px; }
+.p-range-month button[data-edge=true]:enabled, .p-range-month button[data-edge=true]:enabled:hover { background: var(--p-color-primary); color: var(--p-color-on-primary); font-weight: 500; }
+.p-range-month button[data-date]:focus-visible { position: relative; z-index: 1; outline: 1px solid var(--p-color-text); outline-offset: 1px; }
+.p-range-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); border-top: 1px solid var(--p-color-border-subtle); }
+.p-range-fields label { display: grid; gap: var(--p-space-4); color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.p-range-fields .p-input { --p-height: var(--p-size-control-compact); color: var(--p-color-text); }
+.p-range-fields .date-picker-apply { width: 100%; font: var(--p-type-body); line-height: 1.5; font-weight: 500; }
+.p-range-footer { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.p-range-footer span { flex: 1; text-align: center; }
+.p-range-backdrop[open] { top: 0; left: 0; width: 100%; height: 100dvh; max-height: none; display: flex; align-items: flex-end; box-shadow: none; border-radius: 0; }
+.p-range-backdrop::backdrop { background: var(--p-color-overlay); }
+html:has(.p-range-backdrop[open]) { overflow: hidden; }
+.p-range-backdrop .p-range-panel.date-picker-mobile-sheet {
+  width: 100%;
+  max-height: calc(100% - max(12px, env(safe-area-inset-top)));
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: var(--p-radius-surface) var(--p-radius-surface) 0 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.p-range-heading { padding-inline: var(--p-space-12) var(--p-space-4); }
+.p-range-backdrop .p-range-options { order: 2; border-top: 1px solid var(--p-color-border-subtle); }
+.p-range-backdrop .p-range-fields { padding-top: 0; border-top: 0; }
+.p-range-backdrop .p-range-fields input { font-size: var(--p-type-mobile-input-font-size); }
+.p-range-backdrop .p-range-month { max-width: 400px; margin-inline: auto; }
+.p-range-backdrop .p-range-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-4); }
+@keyframes p-range-enter { from { opacity: 0; translate: 0 var(--p-motion-max-translate); } }
+@media (prefers-reduced-motion: reduce) {
+  .p-range-panel { animation: none; }
+  .p-range > button { transition: none; }
+}

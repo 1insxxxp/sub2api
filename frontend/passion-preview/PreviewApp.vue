@@ -8,6 +8,7 @@ import {
   PTabs, PThemePicker, themeColors, usePassionTheme, type Tone
 } from '../src/components/passion'
 import * as library from '../src/components/passion'
+import { PDateRangePicker, type DateRange } from '../src/components/passion'
 import tokens from '../../docs/design/tokens.json'
 import catalog from '../../docs/design/catalog.json'
 import contracts from '../../docs/design/components.md?raw'
@@ -28,6 +29,7 @@ const desktop = useMediaQuery('(min-width: 1024px)')
 const { mode: theme, palette: selectedPalette } = usePassionTheme()
 const paletteOptions = [{ value: 'blue', label: '蓝色' }, { value: 'teal', label: '青绿' }, { value: 'coral', label: '珊瑚' }, { value: 'graphite', label: '石墨' }] as const
 const hours = ref(24)
+const sampleRange = ref<DateRange | null>({ start: '2026-12-12', end: '2026-12-18' })
 const tabExample = ref('general')
 const codeCopyState = ref('')
 const numberExample = ref<number | null>(1.2)
@@ -191,6 +193,12 @@ function confirmDemo() {
             <PCombobox :id="field.controlId" v-model="modelId" v-model:query="modelQuery" label="查找模型"
               :options="modelOptions" placeholder="搜索模型名称" empty-label="没有匹配模型" loading-label="正在查询" />
           </PFormField>
+        </PSettingsSection>
+        <PSettingsSection title="日期范围">
+          <PDateRangePicker v-model="sampleRange" label="记录时间" locale="zh-CN" timezone="Asia/Shanghai"
+            :presets="[{ key: 'week', label: '样例周', value: { start: '2026-12-12', end: '2026-12-18' } }]"
+            start-label="开始日期" end-label="结束日期" previous-label="上个月" next-label="下个月" calendar-label="日历"
+            invalid-label="请检查日期范围" apply-label="应用" cancel-label="取消" clear-label="清空" />
         </PSettingsSection>
         <PSettingsSection title="数值设置" data-test="number-settings">
           <PNumberInput v-model="numberExample" label="数值倍率" :min="0" :max="10" :step="0.1" :precision="2"

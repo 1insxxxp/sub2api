@@ -67,7 +67,7 @@ Vercel 参考只通过 Passion 组件和已登记的页面模式进入项目。�
 | `PSelect` | `modelValue: string|number|null`，options 的 value／label／disabled，placeholder、clearable=false | 已知少量选项单选，Enter／Space 打开，方向键、Home／End 移动，Esc 关闭，选择后关闭 |
 | `PCombobox` | 标量值、options、query、loading、error、allowCustom=false，update:query／search | 可搜索长选项，输入与选中值分离，IME、无结果、加载失败均有状态，不隐式接受任意值 |
 | `PMultiSelect` | `modelValue: Array<string|number>`、options、searchable、selectAll=false | 明确全选当前结果／全部可选项的范围，部分选择可见，保留未知已选值的业务处理 |
-| `PDateRangePicker` | 值为 start／end、timezone、presets、可选 min／max，apply／clear | 展示范围与实际查询时区一致，临时选择与已应用值分离，取消不修改筛选 |
+| `PDateRangePicker` | `modelValue: DateRange 或 null`、timezone、locale、presets、min／max、clearable、apply／clear | 日期单月网格、手机底部抽屉；草稿与已应用值分离，取消不修改筛选，按日查询不做 UTC 偏移 |
 | `PFileUpload` | files、accept、multiple=false、来自业务的限制，select／remove／error | 点击和拖放能力一致，原生文件入口可聚焦，不在通用组件中写死文件业务上限 |
 
 选择器触发器具有展开状态与列表关联，单选使用 listbox／option 模式，可编辑搜索使用 combobox 模式，支持读屏当前选项。焦点管理在 DOM 焦点与 `aria-activedescendant` 中选定一种并保持一致，不能混用造成两处活动项。

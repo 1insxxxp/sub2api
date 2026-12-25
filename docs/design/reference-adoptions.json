@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastReviewed": "2026-12-22",
+  "lastReviewed": "2026-12-25",
   "policy": {
     "source": "Vercel public pages and Geist materials",
     "adopt": ["layout relationships", "component states", "spacing", "responsive behavior", "motion timing"],
@@ -8,6 +8,17 @@
     "requiredUpdates": ["reference ledger", "design specification", "component catalog", "page migration evidence", "verification record"]
   },
   "entries": [
+    {
+      "id": "vercel-workspace-date-range",
+      "source": "https://vercel.com/passion-f6d0/~/usage",
+      "observed": ["adjacent preset and calendar triggers also used in Logs", "single month with neutral range and inverted endpoints", "start and end fields above the calendar on a mobile sheet"],
+      "passionRule": "Use one controlled date range with a separate draft, local business presets, explicit apply, timezone and keyboard support. Do not introduce time-of-day filters to date-only APIs.",
+      "patterns": ["WorkspaceDateRange"],
+      "components": ["PDateRangePicker", "PInput", "PIconButton", "PButton"],
+      "implementation": ["frontend/src/components/passion/controls/PDateRangePicker.vue", "frontend/src/components/passion/controls/RangeCalendar.vue", "frontend/src/components/passion/controls/dateRange.css", "frontend/src/components/common/DateRangePicker.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/specs/selection.md", "frontend/src/components/common/__tests__/DateRangePicker.calendar.spec.ts", "frontend/src/components/passion/__tests__/dateRangePicker.spec.ts", "frontend/passion-preview/check_usage.py"]
+    },
     {
       "id": "vercel-home-public-structure",
       "source": "https://vercel.com/home",

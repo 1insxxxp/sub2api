@@ -2,7 +2,7 @@
 
 ## 版本与适用范围
 
-本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 39 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 19 个组件仍需实现。
+本手册描述 `0.4.0 / preview` 的实际代码。`1.2.0 / specified` 的 [逐组件规范](specs/README.md) 描述目标接口，扩展差异在 [实现差异表](implementation-gaps.md) 逐项登记。当前公共入口提供 41 个组件，另有 `useToastQueue`、`usePassionTheme` 与 `themeColors` 辅助函数。规划中的 17 个组件仍需实现。
 
 Vercel 参考的可复用关系已经登记为 Passion 模式，详见 [Vercel 参考采纳规范](references/vercel.md)。组件库只导出 Passion 命名的组件，不导出参考站命名或品牌资产。参考页新增的细节必须先进入 [参考采纳台账](reference-adoptions.json)，再补组件契约、样板和页面迁移证据。
 
@@ -72,6 +72,8 @@ const name = ref('')
 | `OverlaySurface` | `PTooltip`、`PDialog`、`PDrawer`、规划中的 `PMenu` | 逐页迁移 | 只在浮层使用阴影和层级，背景页面保持平面 |
 
 ## 领域适配控件
+
+`PDateRangePicker` 以 `{ start, end } | null` 为受控值，传入 `timezone`、`label`、本地化文案和可选 `presets`、`min`、`max`。日历可跨月反向选择，快捷范围和手填日期都需应用才提交。`open` 刷新日期边界，`apply` 同时提供范围和预设标识，`clear` 显式清空。两端仪表盘、使用记录与管理排行通过 `common/DateRangePicker.vue` 保持原事件，禁止清空。样板位于「表单与反馈 → 日期范围」。
 
 `IpGeoCell` 与 `IpGeoBatchToolbar` 保留在原有 `common` 目录，属于带业务数据的适配控件，不增加公共基础组件数量。传入 `passion` 后使用公共按钮、图标按钮、加载状态与语义变量，未传时保留原外观。用量记录、用户错误列表和运维错误列表按当前页面的外观选择显式传入。
 

@@ -1492,6 +1492,9 @@ export default {
     startDate: 'Start Date',
     endDate: 'End Date',
     apply: 'Apply',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    invalidRange: 'Check the date limits and enter a start date no later than the end date.',
     selectDateRange: 'Select date range'
   },
 

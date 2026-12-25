@@ -108,8 +108,40 @@ def check(browser, args, width, theme):
         expect(popup).to_have_attribute('data-theme', theme)
         popup.locator('.date-picker-preset').first.wait_for()
         snapshot('date')
-        date.evaluate('el => el.click()')
+        popup.locator('.date-picker-preset').first.click()
+        page.keyboard.press('Escape')
         expect(popup).to_have_count(0)
+        expect(date).to_be_focused()
+        assert requests.count('usage') == 2
+        calendar = root.locator('.p-range-calendar-trigger')
+        calendar.click()
+        grid = popup.get_by_role('grid')
+        expect(grid).to_be_visible()
+        day = grid.locator('[data-date][tabindex="0"]')
+        expect(day).to_be_focused()
+        initial = day.get_attribute('data-date')
+        page.keyboard.press('Shift+PageUp')
+        assert int(day.get_attribute('data-date')[:4]) == int(initial[:4]) - 1
+        page.keyboard.press('PageUp')
+        page.keyboard.press('Enter')
+        page.keyboard.press('ArrowLeft')
+        page.keyboard.press('Enter')
+        dates = popup.locator('input[type=date]').evaluate_all('els => els.map(el => el.value)')
+        assert dates[0] < dates[1], dates
+        snapshot('calendar')
+        bounds = popup.bounding_box()
+        assert -1 <= bounds['x'] and bounds['x'] + bounds['width'] <= width + 1, bounds
+        assert bounds['y'] >= -1 and bounds['y'] + bounds['height'] <= 851, bounds
+        if width < 640:
+            assert abs(bounds['y'] + bounds['height'] - 850) < 1 and bounds['width'] == width, bounds
+        assert requests.count('usage') == 2
+        with page.expect_request('**/api/v1/usage?*') as filtered:
+            popup.locator('.date-picker-apply').click()
+        assert f'start_date={dates[0]}' in filtered.value.url and f'end_date={dates[1]}' in filtered.value.url
+        expect(popup).to_have_count(0)
+        expect(calendar).to_be_focused()
+        expect(records.get_by_text(MODEL, exact=True).first).to_be_visible()
+        assert requests.count('usage') == 3
         filters = records.locator('.p-controls button[aria-expanded]').first
         filters.click()
         selects = records.locator('.usage-filter-grid .select-trigger')

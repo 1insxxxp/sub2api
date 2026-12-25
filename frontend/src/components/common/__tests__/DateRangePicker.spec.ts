@@ -135,7 +135,11 @@ describe('DateRangePicker', () => {
     await wrapper.find('.date-picker-trigger').trigger('click')
 
     expect(document.querySelector('[data-test="date-picker-backdrop"]')).not.toBeNull()
-    expect(document.querySelector('[data-test="date-picker-sheet"]')?.className).toContain('inset-x-2')
+    expect(document.querySelector('[data-test="date-picker-sheet"]')?.classList.contains('date-picker-mobile-sheet')).toBe(true)
+    expect(document.querySelector('[role="dialog"][aria-modal="true"]')).not.toBeNull()
+    await wrapper.get('[data-test="date-picker-backdrop"]').trigger('click')
+    expect(document.querySelector('[data-test="date-picker-sheet"]')).toBeNull()
+    expect(wrapper.emitted('change')).toBeUndefined()
     wrapper.unmount()
   })
 })

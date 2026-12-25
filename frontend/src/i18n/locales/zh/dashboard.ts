@@ -1496,6 +1496,9 @@ export default {
     startDate: '开始日期',
     endDate: '结束日期',
     apply: '应用',
+    previousMonth: '上个月',
+    nextMonth: '下个月',
+    invalidRange: '请检查日期范围，结束日期不能早于开始日期。',
     selectDateRange: '选择日期范围'
   },
 

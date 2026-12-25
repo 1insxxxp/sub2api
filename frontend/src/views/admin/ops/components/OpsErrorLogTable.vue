@@ -4,7 +4,7 @@
       <IpGeoBatchToolbar passion :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
 
       <PDataTable
-        :caption="t('admin.ops.errorLog.viewErrors')"
+        :caption="t('admin.ops.errorDetails.viewErrors')"
         :columns="columns"
         :rows="rows"
         row-key="id"

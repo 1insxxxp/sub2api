@@ -214,7 +214,7 @@ date 使用 YYYY-MM-DD，datetime 使用带偏移的 ISO 8601。timezone 必填�
 
 ### 视觉与状态
 
-触发器同 PInput，桌面最多双月，手机单月。日期格目标 44，圆角 4，首尾 brand，中间 brandSoft，不通过渐变表达范围。周起始按 locale，时区可见。
+WorkspaceDateRange 使用相邻快捷和日历按钮，外侧圆角 6px。单月浮层桌面宽 280px、内距 12px，月份与应用为 14/21、500 字重，日期高 32px。触控行高 44px，七列等分，320px 窄屏允许格宽按可用宽度压缩。日期格圆角 4px，端点用 primary/on-primary 反色，中间为连续 active 中性底，不使用品牌蓝或渐变。中文周一开始、英文周日开始，时区可见。
 
 | 状态 | 规则 |
 | --- | --- |
@@ -234,7 +234,7 @@ date 使用 YYYY-MM-DD，datetime 使用带偏移的 ISO 8601。timezone 必填�
 
 ### 响应式与组合
 
-手机面板受动态视口限制，底部应用区与安全区域可见。没有业务需求的页面不得为了统一添加时间选择器，已移除的收益范围控件不恢复。
+桌面优先向下，再向上或侧向避让，保持视口边距 8px。小于 640px 使用贴底模态抽屉，起止日期、全宽应用和时区在上，月历或快捷范围在下，适配动态视口和安全区，短屏内部滚动。没有业务需求的页面不得为了统一添加时间选择器，已移除的收益范围控件不恢复。
 
 ### 示例
 
@@ -244,7 +244,7 @@ date 使用 YYYY-MM-DD，datetime 使用带偏移的 ISO 8601。timezone 必填�
 
 ### 兼容
 
-规划组件。原 DateRangePicker 的时间边界、预设和查询参数需适配，不根据浏览器本地时间改变结算月。无有效默认范围时不擅自请求全部历史。
+预览实现支持 date，不支持 datetime。`PDateRangePicker` 通过 `open` 允许业务刷新预设，`apply(range, presetKey)` 第二参数为快捷标识或 null。`startLabel/endLabel/previousLabel/nextLabel/calendarLabel/invalidLabel` 和 `locale` 由业务传入。原 `DateRangePicker` 仍发两个日期更新和一次 change，禁用清空，保留本地明天上限和八个预设。近 24 小时按实际经过时长推算，其余预设使用日历日；不改变结算月、查询边界或时区。无有效默认范围时不擅自请求全部历史。
 
 ### 验收
 

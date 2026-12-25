@@ -1,5 +1,7 @@
 # Vercel 参考采纳规范
 
+**2026-12-25 · WorkspaceDateRange**：实际查看工作区 Usage 和 Logs 的快捷时间、日历和翻月。时间范围控件复用 `PDateRangePicker`，桌面采用单月、方向按钮、连续中性范围和反色端点；手机把字段和提交放在月历之前。现有接口按日期查询，保留原预设和确认流程，不照搬日志的时分输入和时区切换。详见[日期范围](../specs/selection.md#pdaterangepicker)。
+
 ## 目的
 
 本文记录 PassionAPI 当前实际采用的 Vercel 参考细节，并把它们转换为 Passion UI 自有的规则、组件和页面模式。它是后续逐页重构的入口，不要求把 Vercel 的整站视觉复制到每个页面。
