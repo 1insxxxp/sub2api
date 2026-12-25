@@ -108,6 +108,22 @@ describe('AppSidebar shared shell structure', () => {
     expect(componentSource).not.toContain('role="menuitem"')
   })
 
+  it('keeps the sidebar account identity compact and uses shared circular action controls', () => {
+    expect(componentSource).toContain('class="sidebar-user-row"')
+    expect(componentSource).toContain("'sidebar-user-row-collapsed': sidebarCollapsed")
+    expect(componentSource).toContain('data-test="sidebar-user-row"')
+    expect(componentSource).toContain('class="sidebar-account-controls"')
+    expect(componentSource).toContain('class="sidebar-account-more"')
+    expect(componentSource).toContain('<AnnouncementBell v-if="!sidebarCollapsed" class="sidebar-account-announcement" />')
+    expect(componentSource).toContain('{{ displayName }}')
+    expect(componentSource).not.toMatch(/class="sidebar-account-trigger-copy"[\s\S]*?user\.email/)
+    expect(componentSource).toContain('min-height: 2.5rem;')
+    expect(componentSource).toContain('@media (max-width: 1023px)')
+    expect(componentSource).toContain('width: 2rem;')
+    expect(componentSource).toContain('width: 1.25rem;')
+    expect(componentSource).toContain('border-radius: 9999px;')
+  })
+
   it('moves focus into the account popover and restores it after Escape', () => {
     expect(componentSource).toContain('aria-haspopup="dialog"')
     expect(componentSource).toContain('@click="toggleAccountMenu"')

@@ -343,28 +343,38 @@
           @close="closeSidebarSettings"
         />
 
-        <button
-          type="button"
-          ref="accountMenuTriggerRef"
-          data-test="sidebar-account-trigger"
-          class="sidebar-account-trigger"
-          :class="{ 'sidebar-account-trigger-collapsed': sidebarCollapsed, 'sidebar-account-trigger-open': accountMenuOpen }"
-          :aria-label="t('common.userMenu')"
-          :aria-expanded="accountMenuOpen"
-          aria-haspopup="dialog"
-          @click="toggleAccountMenu"
-          @keyup.tab="closeAccountMenu"
+        <div
+          class="sidebar-user-row"
+          :class="{ 'sidebar-user-row-collapsed': sidebarCollapsed }"
+          data-test="sidebar-user-row"
         >
-          <span class="sidebar-account-trigger-avatar">
-            <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" class="h-full w-full object-cover">
-            <DefaultUserAvatar v-else size="sm" />
-          </span>
-          <span v-if="!sidebarCollapsed" class="sidebar-account-trigger-copy">
-            <span class="truncate text-xs font-semibold text-slate-900 dark:text-white">{{ displayName }}</span>
-            <span class="truncate text-[11px] text-slate-500 dark:text-slate-400">{{ user.email }}</span>
-          </span>
-          <Icon v-if="!sidebarCollapsed" name="chevronDown" size="xs" class="ml-auto shrink-0 text-slate-400 transition-transform" :class="{ 'rotate-180': accountMenuOpen }" />
-        </button>
+          <div class="sidebar-account-controls">
+            <button
+              type="button"
+              ref="accountMenuTriggerRef"
+              data-test="sidebar-account-trigger"
+              class="sidebar-account-trigger"
+              :class="{ 'sidebar-account-trigger-collapsed': sidebarCollapsed, 'sidebar-account-trigger-open': accountMenuOpen }"
+              :aria-label="t('common.userMenu')"
+              :aria-expanded="accountMenuOpen"
+              aria-haspopup="dialog"
+              @click="toggleAccountMenu"
+              @keyup.tab="closeAccountMenu"
+            >
+              <span class="sidebar-account-trigger-avatar">
+                <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" class="h-full w-full object-cover">
+                <DefaultUserAvatar v-else size="sm" />
+              </span>
+              <span v-if="!sidebarCollapsed" class="sidebar-account-trigger-copy">
+                <span class="truncate text-[13px] font-medium text-slate-900 dark:text-white">{{ displayName }}</span>
+              </span>
+              <span v-if="!sidebarCollapsed" class="sidebar-account-more" aria-hidden="true">
+                <Icon name="more" size="sm" />
+              </span>
+            </button>
+            <AnnouncementBell v-if="!sidebarCollapsed" class="sidebar-account-announcement" />
+          </div>
+        </div>
       </div>
 
     </div>
@@ -388,6 +398,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import VersionBadge from '@/components/common/VersionBadge.vue'
+import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
 import DefaultUserAvatar from '@/components/common/DefaultUserAvatar.vue'
 import { PSearchInput } from '@/components/passion'
 import Icon from '@/components/icons/Icon.vue'
@@ -1634,15 +1645,36 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
   min-width: 0;
 }
 
-.sidebar-account-trigger {
+.sidebar-account-controls {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.sidebar-user-row {
   display: flex;
   width: 100%;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.375rem 0.5rem;
+}
+
+.sidebar-user-row-collapsed .sidebar-account-controls {
+  justify-content: center;
+}
+
+.sidebar-account-trigger {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.375rem;
   border: 1px solid transparent;
-  border-radius: var(--p-radius-control, 0.5rem);
+  border-radius: 0.5rem;
   color: var(--p-color-text, #111827);
   text-align: left;
   transition: background-color 140ms ease, border-color 140ms ease;
@@ -1669,20 +1701,112 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-radius: 0.5rem;
+  border-radius: 9999px;
+}
+
+.sidebar-account-trigger-avatar {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.sidebar-account-trigger-avatar :deep(.default-user-avatar) {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: inherit;
+  background: #22c55e;
+  box-shadow: none;
+}
+
+.sidebar-account-trigger-avatar :deep(.default-user-avatar__icon) {
+  width: 68%;
+  height: 68%;
+  color: white;
+}
+
+.sidebar-account-trigger-avatar :deep(.default-user-avatar__glow) {
+  display: none;
 }
 
 .sidebar-account-trigger-copy {
   display: flex;
   min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  line-height: 1.2;
+  flex: 1 1 auto;
+  align-items: center;
+  line-height: 1.25rem;
+  text-align: left;
+}
+
+.sidebar-account-more,
+.sidebar-account-announcement :deep(.p-icon-button) {
+  position: relative;
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--p-color-text-secondary, #64748b);
+}
+
+.sidebar-account-more::before,
+.sidebar-account-announcement :deep(.p-icon-button::before) {
+  position: absolute;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--p-color-border-subtle, #d1d5db);
+  border-radius: 9999px;
+  content: '';
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.sidebar-account-more > :deep(svg),
+.sidebar-account-announcement :deep(.p-icon-button > *) {
+  position: relative;
+  z-index: 1;
+}
+
+.sidebar-account-more:hover::before,
+.sidebar-account-announcement :deep(.p-icon-button:hover::before) {
+  border-color: var(--p-color-text-secondary, #64748b);
+  background: var(--p-color-hover, #f3f4f6);
+}
+
+.sidebar-account-announcement {
+  display: flex;
+  flex: 0 0 2rem;
+  align-items: center;
+}
+
+.sidebar-account-announcement {
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-account-announcement :deep(.p-icon-button) {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sidebar-account-announcement :deep(.p-icon-button > *) {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 
 .sidebar-account-menu-collapsed .sidebar-account-trigger {
   justify-content: center;
   padding-inline: 0;
+}
+
+.sidebar-account-menu-collapsed .sidebar-account-controls {
+  justify-content: center;
 }
 
 .sidebar-account-popover {
@@ -1745,7 +1869,41 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
 :global(.dark .sidebar-account-trigger:hover),
 :global(.dark .sidebar-account-trigger-open) { border-color: var(--p-color-border-subtle, rgb(255 255 255 / 10%)); background: var(--p-color-hover, rgb(255 255 255 / 6%)); }
 
+:global(.dark .sidebar-account-more),
+:global(.dark .sidebar-account-announcement :deep(.p-icon-button)) {
+  color: var(--p-color-text-secondary, #a1a1aa);
+}
+
+:global(.dark .sidebar-account-more::before),
+:global(.dark .sidebar-account-announcement :deep(.p-icon-button::before)) {
+  border-color: var(--p-color-border-subtle, rgb(255 255 255 / 12%));
+}
+
+:global(.dark .sidebar-account-more:hover::before),
+:global(.dark .sidebar-account-announcement :deep(.p-icon-button:hover::before)) {
+  border-color: var(--p-color-text-secondary, #a1a1aa);
+  background: var(--p-color-hover, rgb(255 255 255 / 6%));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sidebar-account-trigger { transition: none; }
+}
+
+@media (max-width: 1023px) {
+  .sidebar-account-controls,
+  .sidebar-user-row,
+  .sidebar-account-trigger {
+    min-height: 2.75rem;
+  }
+
+  .sidebar-account-more,
+  .sidebar-account-announcement,
+  .sidebar-account-announcement :deep(.p-icon-button) {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    flex-basis: 2.75rem;
+  }
 }
 </style>
