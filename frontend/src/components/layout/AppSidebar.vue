@@ -11,7 +11,7 @@
     @keydown="handleDrawerKeydown"
     :class="[
       sidebarCollapsed ? 'w-16' : 'w-64',
-      { '-translate-x-full lg:translate-x-0': !mobileOpen }
+      { '-translate-x-full lg:translate-x-0': !mobileOpen, 'sidebar-menu-visible': accountMenuOpen && mobileOpen }
     ]"
   >
     <!-- Logo/Brand -->
@@ -247,13 +247,15 @@
 
     <!-- Bottom Section -->
     <div class="sidebar-footer-shell mt-auto border-t border-gray-100 p-3 dark:border-dark-800">
-      <div v-if="user" ref="accountMenuRef" class="sidebar-account-menu" :class="{ 'sidebar-account-menu-collapsed': sidebarCollapsed }">
+      <div v-if="user" ref="accountMenuRef" class="sidebar-account-menu" :class="{ 'sidebar-account-menu-collapsed': sidebarCollapsed }"
+        @focusout="handleAccountFocusOut">
         <transition name="sidebar-account-popover">
           <div
             v-if="accountMenuOpen"
             id="sidebar-account-dialog"
             ref="accountMenuPopoverRef"
             class="sidebar-account-popover"
+            :inert="sidebarMenuSettingsOpen && compactAccountMenu || undefined"
             role="dialog"
             aria-modal="false"
             :aria-label="t('common.userMenu')"
@@ -286,26 +288,19 @@
                 <span>{{ t('nav.apiKeys') }}</span>
               </router-link>
               <button
+                ref="settingsTrigger"
                 type="button"
                 class="sidebar-account-item w-full"
+                aria-haspopup="dialog"
+                aria-controls="sidebar-items-dialog"
                 :aria-expanded="sidebarMenuSettingsOpen"
                 @click="sidebarMenuSettingsOpen = !sidebarMenuSettingsOpen"
+                @keydown.right.prevent="sidebarMenuSettingsOpen = true"
               >
-                <Icon name="cog" size="sm" />
+                <Icon name="menu" size="sm" />
                 <span>{{ t('nav.sidebarSettings') }}</span>
-                <Icon name="chevronRight" size="xs" class="ml-auto text-slate-400 transition-transform" :class="{ 'rotate-90': sidebarMenuSettingsOpen }" />
+                <Icon name="chevronRight" size="xs" class="ml-auto" />
               </button>
-              <div v-if="sidebarMenuSettingsOpen" class="sidebar-account-navigation-settings" data-test="sidebar-navigation-settings">
-                <div class="sidebar-account-navigation-settings-header">
-                  <span>{{ t('nav.sidebarSettings') }}</span>
-                  <button type="button" @click="resetSidebarVisibility">{{ t('nav.sidebarSettingsReset') }}</button>
-                </div>
-                <label v-for="item in sidebarMenuItems" :key="item.path" class="sidebar-account-navigation-option">
-                  <input :checked="isSidebarItemVisible(item.path)" :disabled="isSidebarItemFixed(item.path)" type="checkbox" @change="setSidebarItemVisibility(item.path, ($event.target as HTMLInputElement).checked)" />
-                  <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
-                  <span v-if="isSidebarItemFixed(item.path)" class="sidebar-account-navigation-required">{{ t('nav.sidebarSettingsRequired') }}</span>
-                </label>
-              </div>
               <a
                 v-if="docUrl"
                 :href="docUrl"
@@ -338,6 +333,16 @@
           </div>
         </transition>
 
+        <SidebarItemsPanel
+          v-if="sidebarMenuSettingsOpen"
+          :items="sidebarOptions"
+          :compact="compactAccountMenu"
+          @reorder="setSidebarOrder"
+          @visibility="setSidebarItemVisibility"
+          @reset="resetSidebarPreferences"
+          @close="closeSidebarSettings"
+        />
+
         <button
           type="button"
           ref="accountMenuTriggerRef"
@@ -348,6 +353,7 @@
           :aria-expanded="accountMenuOpen"
           aria-haspopup="dialog"
           @click="toggleAccountMenu"
+          @keyup.tab="closeAccountMenu"
         >
           <span class="sidebar-account-trigger-avatar">
             <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" class="h-full w-full object-cover">
@@ -390,6 +396,7 @@ import { sanitizeUrl } from '@/utils/url'
 import PublicLogo from './PublicLogo.vue'
 import SidebarBalance from './SidebarBalance.vue'
 import SidebarSections from './SidebarSections.vue'
+import SidebarItemsPanel from './SidebarItemsPanel.vue'
 import { workspaceSectionsKey } from '@/composables/useWorkspaceSections'
 import { resolveCustomMenuNavigation } from '@/utils/custom-menu-navigation'
 import { orderSidebarItems } from '@/utils/sidebar-order'
@@ -459,12 +466,16 @@ const sections = inject(workspaceSectionsKey, null)
 const navigationSearch = ref('')
 const navigationSearchInput = ref<InstanceType<typeof PSearchInput> | null>(null)
 const sidebarMenuSettingsOpen = ref(false)
+const compactAccountMenu = useMediaQuery('(max-width: 639px)')
+const settingsTrigger = ref<HTMLButtonElement | null>(null)
 const accountMenuOpen = ref(false)
 const accountMenuRef = ref<HTMLElement | null>(null)
 const accountMenuPopoverRef = ref<HTMLElement | null>(null)
 const accountMenuTriggerRef = ref<HTMLButtonElement | null>(null)
 const sidebarVisibility = ref<Record<string, boolean>>({})
 const sidebarVisibilityKey = computed(() => `passion-sidebar-visibility:${authStore.user?.id ?? 'guest'}`)
+const sidebarOrder = ref<string[]>([])
+const sidebarOrderKey = computed(() => `passion-sidebar-order:${authStore.user?.id ?? 'guest'}`)
 const fixedSidebarPaths = new Set(['/dashboard', '/checkin', '/keys', '/settings'])
 const navigationShortcutLabel = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
 const navigationSearchQuery = computed(() => navigationSearch.value.trim())
@@ -500,7 +511,13 @@ async function toggleAccountMenu() {
 }
 
 function closeAccountMenu(): void {
+  sidebarMenuSettingsOpen.value = false
   accountMenuOpen.value = false
+}
+
+function closeSidebarSettings(): void {
+  sidebarMenuSettingsOpen.value = false
+  void nextTick(() => settingsTrigger.value?.focus({ preventScroll: true }))
 }
 
 function closeAccountMenuAndRestoreFocus(): void {
@@ -527,6 +544,11 @@ function handleAccountMenuOutsideClick(event: MouseEvent) {
   if (accountMenuRef.value && !accountMenuRef.value.contains(event.target as Node)) {
     closeAccountMenu()
   }
+}
+
+function handleAccountFocusOut(event: FocusEvent) {
+  if (!(event.relatedTarget instanceof Node)) return
+  if (!accountMenuRef.value?.contains(event.relatedTarget)) closeAccountMenu()
 }
 
 // SVG Icon Components
@@ -1029,16 +1051,15 @@ function finalizeNav(items: NavItem[]): NavItem[] {
   return authStore.isSimpleMode ? visible.filter(item => !item.hideInSimpleMode) : visible
 }
 
-// The admin workbench is a role-specific entry that historically stays at the
-// front of a sub-admin's personal menu. Keep it outside the user-facing global
-// order so adding this setting does not move that administrative entry.
+// The site defines the default. Personal ordering can also move the workbench,
+// but only among paths which survived permission and feature filtering.
 function orderUserSidebarItems(items: NavItem[]): NavItem[] {
   const adminWorkbench = items.filter(item => item.path === '/admin/workbench')
   const orderable = items.filter(item => item.path !== '/admin/workbench')
-  return [
+  return orderSidebarItems([
     ...adminWorkbench,
     ...orderSidebarItems(orderable, appStore.cachedPublicSettings?.user_sidebar_order),
-  ]
+  ], sidebarOrder.value)
 }
 
 // User navigation items (for regular users)
@@ -1071,19 +1092,38 @@ function setSidebarItemVisibility(path: string, visible: boolean): void {
   persistSidebarVisibility()
 }
 
-function resetSidebarVisibility(): void {
+function setSidebarOrder(paths: string[]): void {
+  sidebarOrder.value = paths
+  try { localStorage.setItem(sidebarOrderKey.value, JSON.stringify(paths)) } catch { /* session only */ }
+}
+
+function resetSidebarPreferences(): void {
+  setSidebarOrder([])
   sidebarVisibility.value = {}
   persistSidebarVisibility()
 }
 
-watch(sidebarVisibilityKey, loadSidebarVisibility, { immediate: true })
+watch(sidebarOrderKey, key => {
+  closeAccountMenu()
+  loadSidebarVisibility()
+  try {
+    const paths: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
+    sidebarOrder.value = Array.isArray(paths) ? paths.filter(path => typeof path === 'string') : []
+  } catch {
+    sidebarOrder.value = []
+  }
+}, { immediate: true })
 watch(() => route.fullPath, closeAccountMenu)
+watch([mobileDrawerOpen, sidebarCollapsed], closeAccountMenu)
 
 // Personal navigation items (for admin's "My Account" section, without Dashboard).
 // Admins access 可用渠道 from this section just like regular users — there is no
 // separate admin entry, since the page is purely a user-facing view.
 const personalNavItems = computed(() => orderUserSidebarItems(finalizeNav(buildSelfNavItems(false))))
 const sidebarMenuItems = computed((): NavItem[] => isAdmin.value ? personalNavItems.value : userNavItems.value)
+const sidebarOptions = computed(() => sidebarMenuItems.value.map(({ path, label }) => ({
+  path, label, fixed: isSidebarItemFixed(path), visible: isSidebarItemVisible(path),
+})))
 const visibleSidebarMenuItems = computed(() => sidebarMenuItems.value.filter(item => isSidebarItemVisible(item.path)))
 const visiblePersonalSidebarMenuItems = computed(() => personalNavItems.value.filter(item => isSidebarItemVisible(item.path)))
 const filteredSidebarMenuItems = computed(() => filterSidebarNavigationEntries(visibleSidebarMenuItems.value, navigationSearchQuery.value))
@@ -1350,6 +1390,7 @@ onBeforeUnmount(() => {
 })
 
 function focusNavigationSearch() {
+  closeAccountMenu()
   if (sidebarCollapsed.value) appStore.setSidebarCollapsed(false)
   void nextTick(() => navigationSearchInput.value?.focus())
 }
@@ -1426,6 +1467,9 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
     overflow: hidden;
     overscroll-behavior: contain;
   }
+
+  /* Keep the drawer clipped while it slides away, but let its flyouts reach the viewport. */
+  .mobile-sidebar-layer.sidebar-menu-visible { overflow: visible; }
 
   .mobile-sidebar-overlay {
     z-index: 55;
@@ -1582,6 +1626,10 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
 }
 
 .sidebar-account-menu {
+  --account-width: min(288px, calc(100vw - 24px));
+  --account-bottom: calc(100% + 10px);
+  --account-left: 0px;
+  --account-height: calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   position: relative;
   min-width: 0;
 }
@@ -1640,22 +1688,25 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
 .sidebar-account-popover {
   position: absolute;
   z-index: 80;
-  bottom: calc(100% + 0.625rem);
-  left: 0;
-  width: min(18rem, calc(100vw - 1rem));
-  max-height: min(36rem, calc(100dvh - 2rem));
+  bottom: var(--account-bottom);
+  left: var(--account-left);
+  width: var(--account-width);
+  max-height: var(--account-height);
   overflow-y: auto;
-  border: 1px solid var(--p-color-border-subtle, rgb(148 163 184 / 28%));
-  border-radius: 0.75rem;
-  background: var(--p-color-surface, rgb(255 255 255 / 98%));
-  box-shadow: 0 18px 44px rgb(15 23 42 / 16%);
-  backdrop-filter: blur(18px);
+  overscroll-behavior: contain;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface-raised);
+  box-shadow: var(--p-color-shadow-popover);
 }
 
-.sidebar-account-menu-collapsed .sidebar-account-popover {
-  bottom: 0;
-  left: calc(100% + 0.625rem);
+.sidebar-account-menu-collapsed {
+  --account-bottom: 0px;
+  --account-left: calc(100% + 10px);
+  --account-height: calc(100dvh - 32px);
 }
+
+.sidebar-account-popover[inert] { visibility: hidden; }
 
 .sidebar-account-identity {
   display: flex;
@@ -1667,79 +1718,34 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
 
 .sidebar-account-actions { padding: 0.375rem; }
 
-.sidebar-account-navigation-settings {
-  margin: 0.125rem 0 0.375rem 1.75rem;
-  padding: 0.5rem;
-  border-left: 1px solid var(--p-color-border-subtle, #e5e7eb);
-  background: var(--p-color-surface-muted, #f8fafc);
-}
-
-.sidebar-account-navigation-settings-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0 0.375rem 0.375rem;
-  color: var(--p-color-text-secondary, #64748b);
-  font-size: 0.6875rem;
-  font-weight: 600;
-}
-
-.sidebar-account-navigation-settings-header button {
-  color: var(--p-color-text-secondary, #64748b);
-  font-size: 0.625rem;
-}
-
-.sidebar-account-navigation-settings-header button:hover { color: var(--p-color-text); }
-
-.sidebar-account-navigation-option {
-  display: flex;
-  min-height: 1.875rem;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.375rem;
-  border-radius: 0.25rem;
-  color: var(--p-color-text-secondary, #64748b);
-  font-size: 0.6875rem;
-}
-
-.sidebar-account-navigation-option:hover { background: var(--p-color-hover, #f3f4f6); color: var(--p-color-text); }
-.sidebar-account-navigation-option input { width: 0.875rem; height: 0.875rem; accent-color: var(--p-color-brand); }
-.sidebar-account-navigation-required { color: var(--p-color-text-tertiary, #94a3b8); font-size: 0.5625rem; }
-
 .sidebar-account-item {
   display: flex;
-  min-height: 2.375rem;
+  min-height: max(var(--p-target), var(--p-size-control-default));
   align-items: center;
   gap: 0.625rem;
-  padding: 0.5rem 0.625rem;
-  border-radius: 0.375rem;
-  color: var(--p-color-text, #111827);
-  font-size: 0.8125rem;
+  padding: 0 var(--p-space-8);
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text);
+  font: var(--p-type-body);
   text-decoration: none;
 }
 
-.sidebar-account-item:hover { background: var(--p-color-hover, #f3f4f6); }
+.sidebar-account-item:hover, .sidebar-account-item[aria-expanded="true"] { background: var(--p-color-hover); }
 .sidebar-account-item > :first-child { flex: 0 0 auto; color: var(--p-color-text-secondary, #64748b); }
 .sidebar-account-contact { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.25rem 0.375rem; padding: 0.5rem; border-top: 1px solid var(--p-color-border-subtle, #e5e7eb); color: var(--p-color-text-secondary, #64748b); font-size: 0.75rem; }
-.sidebar-account-logout { color: #b42318; }
-.sidebar-account-logout:hover { background: rgb(220 38 38 / 7%); }
-.sidebar-account-popover-enter-active,
-.sidebar-account-popover-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
-.sidebar-account-popover-enter-from,
-.sidebar-account-popover-leave-to { opacity: 0; transform: translateY(0.25rem); }
+.sidebar-account-logout { color: var(--p-color-danger); }
+.sidebar-account-logout:hover { background: var(--p-color-danger-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-account-popover-enter-active,
+  .sidebar-account-popover-leave-active { transition: opacity var(--p-motion-overlay-enter) var(--p-motion-easing), transform var(--p-motion-overlay-enter) var(--p-motion-easing); }
+  .sidebar-account-popover-enter-from,
+  .sidebar-account-popover-leave-to { opacity: 0; transform: translateY(var(--p-space-4)); }
+}
 
-:global(.dark .sidebar-account-popover) { background: var(--p-color-surface, #15181d); box-shadow: 0 20px 48px rgb(0 0 0 / 38%); }
 :global(.dark .sidebar-account-trigger:hover),
 :global(.dark .sidebar-account-trigger-open) { border-color: var(--p-color-border-subtle, rgb(255 255 255 / 10%)); background: var(--p-color-hover, rgb(255 255 255 / 6%)); }
 
-@media (max-width: 1023px) {
-  .sidebar-account-menu-collapsed .sidebar-account-popover { right: 0.25rem; bottom: calc(100% + 0.5rem); left: auto; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-account-trigger,
-  .sidebar-account-popover-enter-active,
-  .sidebar-account-popover-leave-active { transition: none; }
+  .sidebar-account-trigger { transition: none; }
 }
 </style>

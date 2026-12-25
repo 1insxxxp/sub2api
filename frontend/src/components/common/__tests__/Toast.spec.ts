@@ -38,7 +38,7 @@ describe('Toast', () => {
     vi.useRealTimers()
   })
 
-  it('renders every notification tone with its own status icon and readable content', () => {
+  it('uses Passion status icons and promotes the next message when a slot opens', async () => {
     const store = useAppStore()
     store.showSuccess('已复制')
     store.showError('保存失败，请重试')
@@ -47,13 +47,16 @@ describe('Toast', () => {
 
     const wrapper = mountToast()
     const panels = wrapper.findAll('.toast-panel')
-    expect(panels).toHaveLength(4)
-    expect(panels.map(panel => panel.get('.toast-icon-shell .icon-stub').attributes('data-icon')))
-      .toEqual(['checkCircle', 'xCircle', 'exclamationTriangle', 'infoCircle'])
+    expect(panels).toHaveLength(3)
+    expect(panels.map(panel => panel.get('.icon-stub').attributes('data-icon')))
+      .toEqual(['checkCircle', 'exclamationCircle', 'exclamationTriangle'])
     expect(panels.map(panel => panel.get('.toast-message').text()))
-      .toEqual(['已复制', '保存失败，请重试', '额度即将用尽', '正在同步'])
-    expect(wrapper.get('.toast-stack').attributes('aria-live')).toBe('polite')
-    expect(wrapper.find('button').exists()).toBe(false)
+      .toEqual(['已复制', '保存失败，请重试', '额度即将用尽'])
+    expect(wrapper.findAll('.p-toast [role="status"]')).toHaveLength(3)
+    await panels[0].get('button').trigger('click')
+    const last = wrapper.findAll('.p-toast')[2]
+    expect(last.get('.icon-stub').attributes('data-icon')).toBe('infoCircle')
+    expect(last.text()).toContain('正在同步')
   })
 
   it('retains a close button for persistent messages without affecting timed messages', async () => {
@@ -61,7 +64,7 @@ describe('Toast', () => {
     const first = store.showToast('info', '常驻消息')
     const second = store.showError('保存失败')
     const wrapper = mountToast()
-    expect(wrapper.findAll('button')).toHaveLength(1)
+    expect(wrapper.findAll('button')).toHaveLength(2)
     await wrapper.findAll('button[aria-label="关闭"]')[0].trigger('click')
     expect(store.toasts.map(toast => toast.id)).toEqual([second])
     expect(store.toasts.some(toast => toast.id === first)).toBe(false)
@@ -74,13 +77,33 @@ describe('Toast', () => {
     const persistent = store.showToast('info', '完整的消息内容')
     store.toasts.find(toast => toast.id === persistent)!.title = '任务状态'
     const wrapper = mountToast()
-    expect(wrapper.findAll('.toast-progress')).toHaveLength(1)
-    expect(wrapper.get('.toast-progress').attributes('style')).toContain('3000ms')
+    expect(wrapper.find('.toast-progress').exists()).toBe(false)
     expect(wrapper.get('.toast-title').text()).toBe('任务状态')
     await vi.advanceTimersByTimeAsync(3000)
     await nextTick()
     expect(wrapper.findAll('.toast-panel')).toHaveLength(1)
     expect(wrapper.get('.toast-message').text()).toBe('完整的消息内容')
     expect(wrapper.find('.toast-progress').exists()).toBe(false)
+  })
+
+  it('starts the timeout on display and pauses the active notification on hover', async () => {
+    const store = useAppStore()
+    const first = store.showToast('info', 'one')
+    store.showToast('info', 'two')
+    store.showToast('info', 'three')
+    const queued = store.showInfo('four', 1000)
+    const wrapper = mountToast()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(wrapper.text()).not.toContain('four')
+    store.hideToast(first)
+    await nextTick()
+    const panel = wrapper.findAll('.p-toast')[2]
+    expect(panel.text()).toContain('four')
+    await panel.trigger('mouseenter')
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(store.toasts.some(item => item.id === queued)).toBe(true)
+    await panel.trigger('mouseleave')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(store.toasts.some(item => item.id === queued)).toBe(false)
   })
 })

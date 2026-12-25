@@ -78,10 +78,10 @@
       "id": "vercel-account-sidebar-menu",
       "source": "https://vercel.com/passion-f6d0",
       "observed": ["account identity pinned at the bottom of the workspace sidebar", "account actions open in a compact anchored popover", "identity and account links stay grouped with sidebar-level preferences", "mobile keeps the same actions reachable from the drawer footer"],
-      "passionRule": "Show only the automatically updated rolling balance below search, with no usage or refresh control. The bottom account popover contains identity, links and native preference controls without a second balance. Move focus into the named non-modal dialog and return it to the trigger after Escape. Use the same neutral surface on mobile.",
+      "passionRule": "Show only rolling balance below search. The bottom account popover uses neutral 36px rows with 6px corners, 8px horizontal padding and 44px touch targets. Open sidebar preferences in a right-hand sibling dialog, replacing the first view on narrow screens. Escape returns focus one level. All personal entries can move; required ones cannot be hidden.",
       "patterns": ["SidebarAccountPopover"],
-      "components": ["DefaultUserAvatar", "PIconButton", "PStat"],
-      "implementation": ["frontend/src/components/layout/AppSidebar.vue", "frontend/src/components/layout/SidebarBalance.vue", "frontend/src/components/common/DefaultUserAvatar.vue", "frontend/src/styles/workspace-shell.css"],
+      "components": ["DefaultUserAvatar", "PIconButton", "PIcon", "PButton", "PStat"],
+      "implementation": ["frontend/src/components/layout/AppSidebar.vue", "frontend/src/components/layout/SidebarItemsPanel.vue", "frontend/src/components/layout/SidebarBalance.vue", "frontend/src/components/common/DefaultUserAvatar.vue", "frontend/src/styles/workspace-shell.css"],
       "status": "adopted",
       "evidence": ["docs/design/specs/navigation.md", "frontend/src/components/layout/__tests__/AppSidebar.spec.ts", "frontend/src/components/common/__tests__/DefaultUserAvatar.spec.ts", "frontend/passion-preview/check_account_navigation.py"]
     },

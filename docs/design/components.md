@@ -81,7 +81,7 @@ H5 短选项使用锚定列表，选项过多或软键盘挤压时可用单个�
 | 组件 | 最小接口 | 规则 |
 | --- | --- | --- |
 | `PInlineAlert` | tone=info、title 可选、dismissible=false，default／actions | 关键错误留在任务附近，只有紧急错误使用 alert，普通状态使用 status |
-| `PToast` | id、message、dismissLabel，tone、duration、action 可选，dismiss／action | 普通成功 4 秒，带操作 8 秒，可关闭，悬停或聚焦暂停消失，错误或重要任务结果可持久显示 |
+| `PToast` | id、message、dismissLabel，title、tone、duration、action 可选，dismiss／action | 中性浮层、状态图标及独立关闭按钮。组件默认 4 秒、带操作 8 秒，应用宿主沿用既有时长；悬停、聚焦和后台暂停 |
 | `PProgress` | value 可空、max=100、label、valueText | 区分不可测进度与真实百分比，不以动画伪造完成比例 |
 | `PSpinner` | size、label | 仅在确实加载时显示，区域设置 busy，重复 spinner 不重复播报 |
 | `PSkeleton` | width、height、shape | 与目标内容几何一致，aria-hidden，减少动态时静态显示 |
@@ -174,6 +174,7 @@ rowKey 使用稳定业务 ID。选择范围明确为本页、当前筛选或全�
 | `AuthEntryShell` | `AuthLayout`、`PButton`、`PFormField`、`PInput`、`PInlineAlert` | 保留认证流程与协议，局部主题样式通过公共变量接入，不能改变请求顺序 |
 | `AuthProviderStack` | `PButton`、`PIcon`、`PMenu` | 主要邮箱动作优先，附加方式单列，触控高度至少 44px，其他方式渐进展开 |
 | `OverlaySurface` | `PTooltip`、`PMenu`、`PDialog`、`PDrawer` | 浮层才使用升高表面，焦点、Esc、外部点击和主题继承遵循公共交互契约 |
+| `SidebarAccountPopover` | `AppSidebar`、`SidebarItemsPanel`、`DefaultUserAvatar`、`PIconButton` | 账户菜单右侧打开独立排序面板，窄屏原位切换。固定项可拖动不可隐藏，支持键盘和单步调整。Esc 逐层回焦。 |
 
 ## 必备交付材料
 

@@ -103,6 +103,23 @@ def check(browser, args, width, theme, variant='standard'):
     expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
     expect(root).to_have_attribute('data-theme', theme)
     expect(root).to_have_attribute('data-palette', palette)
+    root.get_by_test_id('profile-avatar-delete').click()
+    toast = page.locator('.toast-stack .p-toast').filter(has_text='当前没有可删除的头像')
+    expect(toast).to_be_visible()
+    expect(toast.get_by_role('status')).to_have_text('当前没有可删除的头像')
+    expect(toast.locator('[data-tone=danger]')).to_have_count(1)
+    expect(toast.locator('.toast-progress, .toast-icon-shell')).to_have_count(0)
+    expect(toast).to_be_in_viewport(ratio=0.99)
+    assert toast.evaluate('''el => {
+        const r = el.closest('.toast-viewport').getBoundingClientRect(), s = getComputedStyle(el);
+        const header = document.querySelector('.app-header-shell').getBoundingClientRect();
+        return s.backgroundImage === 'none' && el.scrollWidth <= el.clientWidth &&
+          (innerWidth < 640 ? r.top >= header.bottom && r.top <= header.bottom + 12 : innerHeight - r.bottom <= 20);
+    }'''), (theme, width)
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'toast-{width}-{theme}.png', animations='disabled')
+    toast.get_by_role('button', name='关闭').click()
+    expect(toast).to_have_count(0)
     section_nav = (page.locator('#app-sidebar') if width >= 1024 else root).get_by_role('navigation', name='设置导航')
     expect(section_nav.get_by_role('link')).to_have_count(4)
     expect(root.locator('.user-settings-layout')).to_be_visible()

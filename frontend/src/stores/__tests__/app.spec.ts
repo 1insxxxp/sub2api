@@ -128,7 +128,7 @@ describe('useAppStore', () => {
       expect(store.toasts[0].type).toBe('info')
     })
 
-    it('toast 在指定 duration 后自动消失', () => {
+    it('排队中的 toast 在展示前不会过期', () => {
       const store = useAppStore()
       store.showSuccess('临时消息', 3000)
 
@@ -136,7 +136,7 @@ describe('useAppStore', () => {
 
       vi.advanceTimersByTime(3000)
 
-      expect(store.toasts).toHaveLength(0)
+      expect(store.toasts[0]).toMatchObject({ message: '临时消息', duration: 3000 })
     })
 
     it('hideToast 移除指定 toast', () => {

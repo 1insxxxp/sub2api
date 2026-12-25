@@ -69,7 +69,7 @@ dismissible=true 必须有 dismissLabel，组件不自行删除状态，父层�
 
 ```ts
 type Props = {
-  id: string; tone?: Tone; message: string
+  id: string; tone?: Tone; title?: string; message: string
   duration?: number // 中性/成功4000，带操作8000，danger默认0
   action?: { label: string }; dismissLabel: string
   urgent?: boolean // false，仅真实紧急安全错误可开启
@@ -89,7 +89,9 @@ duration 单位 ms，0 表示持续。`useToastQueue()` 每次创建独立队列
 
 ### 视觉与状态
 
-最大宽 384，内边距 12，圆角 8，浮层阴影；桌面右下距边 16，手机占可用宽并避安全区域与底栏。最多同时三条，其余排队。
+中性 raised 表面、细边框、圆角 8、内边距和内容间距 12。语义色只用于状态图标，不叠加光晕、侧边色条、渐变或进度线。可选标题只显示一次，正文保留换行，长串折行，过长消息仅正文滚动，关闭按钮始终可见。
+
+桌面最大宽 384，右下距边 16；小于 640px 时左右留 12，工作区在 52px 导航下留 8，其他页面距顶 12，兼容安全区域。最多同时三条，间距 8，其余排队。透明间隙不拦截页面操作。
 
 | 状态 | 规则 |
 | --- | --- |
@@ -119,7 +121,7 @@ duration 单位 ms，0 表示持续。`useToastQueue()` 每次创建独立队列
 
 ### 兼容
 
-预览已导出 PToast 与 useToastQueue。宿主负责位置、避让和动作回调，原应用 Toast 队列继续独立运行。相同消息重新入队不延长倒计时，更新文案或时长时重新计时。
+应用全局宿主 `components/common/Toast.vue` 复用 `PToast`，保留原 store 调用和消息内容：成功、普通 3 秒，警告 4 秒，错误 5 秒，不传时长的 `showToast` 常驻。计时只由挂载的 `PToast` 管理，排队不消耗时长。组件库独立场景可使用 `useToastQueue`；不要为同一消息再启动一套定时器。
 
 ### 验收
 

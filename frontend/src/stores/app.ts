@@ -128,14 +128,8 @@ export const useAppStore = defineStore('app', () => {
       startTime: duration !== undefined ? Date.now() : undefined
     }
 
+    // PToast owns the countdown, starting only when a queue slot is visible.
     toasts.value.push(toast)
-
-    // Auto-dismiss if duration is specified
-    if (duration !== undefined) {
-      setTimeout(() => {
-        hideToast(id)
-      }, duration)
-    }
 
     return id
   }

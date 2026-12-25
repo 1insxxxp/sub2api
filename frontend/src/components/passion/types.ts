@@ -9,6 +9,7 @@ export type OptionValue = string | number
 export type IllustrationScene = 'empty' | 'search' | 'offline' | 'complete' | 'locked' | 'missing' | 'workspace'
 export interface ToastMessage {
   id: string
+  title?: string
   tone?: Tone
   message: string
   duration?: number

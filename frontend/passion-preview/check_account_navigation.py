@@ -31,6 +31,113 @@ ROUTES = {
 }
 
 
+def exercise_panel(page, sidebar, width, theme, args):
+    trigger = sidebar.locator('[data-test="sidebar-account-trigger"]')
+    menu = sidebar.locator('#sidebar-account-dialog')
+    opener = menu.locator('[aria-controls="sidebar-items-dialog"]')
+    panel = sidebar.locator('#sidebar-items-dialog')
+    rows = panel.locator('li[data-path]')
+
+    def order():
+        return rows.evaluate_all('items => items.map(item => item.dataset.path)')
+
+    def open_items():
+        trigger.click()
+        expect(menu).to_be_visible()
+        expect(menu).to_have_role('dialog')
+        assert menu.get_attribute('aria-label'), 'Account popover must have an accessible name'
+        expect(menu).to_be_focused()
+        expect(menu).to_contain_text(USER['email'])
+        page.evaluate('document.fonts.ready')
+        expect(menu).not_to_have_class(re.compile('popover-enter-active'))
+        expect(menu).to_be_in_viewport(ratio=0.99)
+        before = menu.bounding_box()
+        opener.click()
+        expect(panel).to_be_focused()
+        expect(panel).to_have_role('dialog')
+        expect(panel).to_be_in_viewport(ratio=0.99)
+        assert panel.evaluate('el => el.scrollWidth <= el.clientWidth && el.querySelector("ol").scrollWidth <= el.querySelector("ol").clientWidth')
+        if width >= 640:
+            after = menu.bounding_box()
+            assert all(abs(after[k] - before[k]) <= 1 for k in before), (before, after)
+            assert panel.bounding_box()['x'] >= before['x'] + before['width'] + 6
+        else:
+            expect(menu).to_be_hidden()
+        expect(panel.locator('.item-grip')).to_have_count(rows.count())
+
+    open_items()
+    start = order()
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=args.screenshots / f'account-menu-{width}-{theme}.png', animations='disabled')
+    fixed = panel.locator('li[data-path="/dashboard"]')
+    expect(fixed.locator('.item-visibility')).to_have_count(0)
+    grip = fixed.locator('.item-grip')
+    index = start.index('/dashboard')
+    a, b = grip.bounding_box(), rows.nth(index+2).bounding_box()
+    x, y = a['x'] + a['width']/2, a['y'] + a['height']/2
+    end = b['y'] + b['height']*0.7
+    if width < 1024:
+        session = page.context.new_cdp_session(page)
+        session.send('Input.dispatchTouchEvent', dict(type='touchStart', touchPoints=[dict(x=x, y=y)]))
+        for n in range(1, 13):
+            session.send('Input.dispatchTouchEvent', dict(type='touchMove', touchPoints=[dict(x=x, y=y+(end-y)*n/12)]))
+        page.wait_for_timeout(110)
+        session.send('Input.dispatchTouchEvent', dict(type='touchEnd', touchPoints=[]))
+        session.detach()
+    else:
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x, end, steps=14)
+        page.wait_for_timeout(110)
+        page.mouse.up()
+    expect(rows.nth(index)).not_to_have_attribute('data-path', '/dashboard')
+    dragged = order()
+    expect(sidebar.locator('nav .sidebar-link').first).to_have_attribute('href', dragged[0])
+    visibility_toggle = panel.locator('li[data-path="/model-plaza"] .item-visibility')
+    visibility_toggle.click()
+    expect(sidebar.locator('nav a[href="/model-plaza"]')).to_have_count(0)
+    page.reload()
+    if width < 1024:
+        page.locator('[data-test="header-sidebar-toggle"]').click()
+    open_items()
+    assert order() == dragged, (start, dragged, order())
+    expect(visibility_toggle).to_have_attribute('aria-pressed', 'false')
+    grip.press('Home')
+    expect(rows.first).to_have_attribute('data-path', '/dashboard')
+    grip.press('ArrowDown')
+    expect(rows.nth(1)).to_have_attribute('data-path', '/dashboard')
+    grip.click()
+    fixed.get_by_role('button', name=re.compile('上移')).click()
+    expect(rows.first).to_have_attribute('data-path', '/dashboard')
+    panel.get_by_role('button', name='恢复默认').click()
+    assert order() == start
+    expect(sidebar.locator('nav a[href="/model-plaza"]')).to_have_count(1)
+    page.keyboard.press('Escape')
+    expect(panel).to_be_hidden()
+    expect(opener).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(menu).to_be_hidden()
+    expect(trigger).to_be_focused()
+    trigger.click()
+    expect(menu).to_be_visible()
+    trigger.click()
+    expect(menu).to_be_hidden()
+    open_items()
+    panel.get_by_role('button').last.press('Tab')
+    expect(panel).to_be_hidden()
+    expect(menu).to_be_hidden()
+    expect(trigger).to_be_focused()
+    if width >= 1024:
+        page.locator('[data-test="header-sidebar-toggle"]').click()
+        expect(sidebar).to_have_class(re.compile(r'\bw-16\b'))
+        open_items()
+        page.locator('main h1').first.click()
+        expect(panel).to_be_hidden()
+        expect(menu).to_be_hidden()
+        page.locator('[data-test="header-sidebar-toggle"]').click()
+
+
 def check(browser, args, width, theme):
     touch = width < 1024
     context = browser.new_context(viewport=dict(width=width, height=900), has_touch=touch,
@@ -107,27 +214,18 @@ def check(browser, args, width, theme):
           return sidebar && sidebar.getBoundingClientRect().left >= 0;
         }''')
 
-    account_trigger = sidebar.locator('[data-test="sidebar-account-trigger"]')
-    account_trigger.click()
-    account_dialog = sidebar.locator('#sidebar-account-dialog')
-    expect(account_dialog).to_be_visible()
-    expect(account_dialog).to_have_role('dialog')
-    assert account_dialog.get_attribute('aria-label'), 'Account popover must have an accessible name'
-    expect(account_dialog).to_be_focused()
-    expect(account_dialog).to_contain_text(USER['email'])
-    account_dialog.locator('button[aria-expanded]').click()
-    expect(account_dialog.locator('input[type="checkbox"]')).not_to_have_count(0)
-    if args.screenshots:
-        page.screenshot(path=args.screenshots / f'account-menu-{width}-{theme}.png', animations='disabled')
-    account_dialog.press('Escape')
-    expect(account_dialog).to_be_hidden()
-    expect(account_trigger).to_be_focused()
+    exercise_panel(page, sidebar, width, theme, args)
     if touch:
         page.keyboard.press('Escape')
         page.wait_for_function('''() => {
           const sidebar = document.querySelector('.mobile-sidebar-layer');
           return sidebar && sidebar.getBoundingClientRect().left < 0;
         }''')
+
+    if args.panel_only:
+        context.close()
+        print('sidebar items', width, theme, errors or 'passed', flush=True)
+        return errors
 
     for path, ready in ROUTES.items():
         if path != 'model-plaza':
@@ -208,6 +306,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=3000)
     parser.add_argument('--screenshots', type=Path)
+    parser.add_argument('--panel-only', action='store_true')
     parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1440])
     parser.add_argument('--themes', nargs='+', default=['light', 'dark'])
     args = parser.parse_args()

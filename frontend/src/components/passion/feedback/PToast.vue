@@ -47,7 +47,7 @@ function focusOut(event: FocusEvent) {
   if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
 }
 watch([hovered, focused], sync, { flush: 'sync' })
-watch(() => [props.id, props.duration, props.message, props.tone, props.action?.label], reset)
+watch(() => [props.id, props.duration, props.title, props.message, props.tone, props.action?.label], reset)
 onMounted(() => {
   document.addEventListener('visibilitychange', sync)
   reset()
@@ -64,9 +64,23 @@ onBeforeUnmount(() => {
   <div class="p-toast" @mouseenter="hovered = true" @mouseleave="hovered = false" @focusin="focusIn" @focusout="focusOut">
     <PIcon :name="toneIcon[tone]" :data-tone="tone" />
     <div class="p-message">
-      <span :role="urgent ? 'alert' : 'status'">{{ message }}</span>
+      <div :role="urgent ? 'alert' : 'status'" aria-atomic="true">
+        <strong v-if="title" class="toast-title">{{ title }}</strong>
+        <span class="toast-message">{{ message }}</span>
+      </div>
       <PButton v-if="action" variant="ghost" size="compact" @click="$emit('action', id)">{{ action.label }}</PButton>
     </div>
     <PIconButton icon="x" size="compact" :label="dismissLabel" @click="dismiss" />
   </div>
 </template>
+
+<style scoped>
+.p-toast { align-items: center; gap: var(--p-space-12); color: var(--p-color-text); }
+.p-toast > .p-icon { margin: 0; }
+.p-toast > .p-icon-button { color: var(--p-color-text-secondary); margin: -6px -6px -6px 0; }
+.p-toast > .p-icon-button:hover { color: var(--p-color-text); }
+.p-message, .p-message > div { min-width: 0; max-width: 100%; }
+.toast-title, .toast-message { display: block; overflow-wrap: anywhere; white-space: pre-line; }
+.toast-title { font-weight: 600; }
+.toast-title + .toast-message { margin-top: var(--p-space-2); color: var(--p-color-text-secondary); }
+</style>

@@ -34,7 +34,7 @@
 | PProgress | 原生progress，tone、max、valueText，null或undefined不可测，越界回退 | 轨道与填充使用语义变量，覆盖 WebKit 与 Firefox 的原生部件。任务进度数值及文字由父层提供，真实辅助技术与其他浏览器待验收。 |
 | PSpinner | 可选播报、四种尺寸、隐藏时暂停 | 业务区域仍需提供加载文字及busy状态，多个加载器只播报一次。 |
 | PSkeleton | line/rect/circle、行数、尺寸、可选动效 | 骨架须按目标布局组合，真实页面内容替换后的位移待接入时实测。 |
-| PToast | 寿命、暂停、焦点恢复、可选动作，配套useToastQueue | 宿主渲染前三条并负责位置和避让。尚未接入应用的全局队列或模态层。 |
+| PToast | 已接入应用全局队列，支持可选标题、前三条显示、暂停、关闭和焦点恢复 | 原生模态层内的关键反馈仍需在对话框内就地显示，不能只靠全局提示。 |
 | PAppShell | navigationLabel/closeLabel、四插槽、内部移动导航 | sidebar/contentWidth/mobileOpen受控接口和focusMain需补，预览不暴露移动导航状态。 |
 | PPageHeader | title/description、actions | breadcrumbs插槽需补，路由焦点仍由页面管理。 |
 | PListToolbar | filtersOpen v-model、activeFilters/filterLabel、四插槽 | density与PFilterPanel整合需补；现有展开区域不可叠加第二层重复region。 |

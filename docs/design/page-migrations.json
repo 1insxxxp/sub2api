@@ -2669,6 +2669,14 @@
           "path": "frontend/src/components/common/DefaultUserAvatar.vue"
         },
         {
+          "path": "frontend/src/components/layout/SidebarItemsPanel.vue",
+          "publicComponents": ["PButton", "PIcon", "PIconButton"]
+        },
+        {
+          "path": "frontend/src/components/common/Toast.vue",
+          "publicComponents": ["PToast"]
+        },
+        {
           "path": "frontend/src/views/user/__tests__/CheckinView.spec.ts"
         },
         {
@@ -2680,7 +2688,8 @@
       ],
       "regions": [
         "工作区顶栏导航、右侧语言/主题/公告入口",
-        "侧栏底部账户信息与账户快捷入口",
+        "侧栏账户二级面板、个人显隐和含固定项的拖动排序",
+        "全局提示队列、可选标题、浅深主题和窄屏顶栏避让",
         "用户签到页面日历、所选日期奖励、资格信息与签到操作"
       ],
       "compatibility": [
@@ -2696,6 +2705,9 @@
         "frontend/src/components/common/__tests__/AnnouncementBell.spec.ts",
         "frontend/src/views/user/__tests__/CheckinView.spec.ts",
         "backend/internal/service/checkin_service_test.go",
+        "frontend/src/components/common/__tests__/Toast.spec.ts",
+        "frontend/src/components/passion/__tests__/feedback.spec.ts",
+        "frontend/passion-preview/check_profile.py",
         "frontend/passion-preview/check_account_navigation.py",
         "frontend/passion-preview/check_admin.py"
       ]
