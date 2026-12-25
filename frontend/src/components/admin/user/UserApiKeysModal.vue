@@ -1,273 +1,167 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.users.userApiKeys')" width="wide" @close="handleClose">
-    <div v-if="user" class="space-y-4">
-      <div class="admin-form-section flex items-center gap-3 !space-y-0 p-4">
-        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-          <span class="text-lg font-medium text-primary-700 dark:text-primary-300">{{ user.email.charAt(0).toUpperCase() }}</span>
-        </div>
-        <div><p class="font-medium text-gray-900 dark:text-white">{{ user.email }}</p><p class="text-sm text-gray-500 dark:text-dark-400">{{ user.username }}</p></div>
-      </div>
-      <div v-if="loading" class="flex justify-center py-8"><svg class="h-8 w-8 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg></div>
-      <div v-else-if="apiKeys.length === 0" class="py-8 text-center"><p class="text-sm text-gray-500">{{ t('admin.users.noApiKeys') }}</p></div>
-      <div v-else ref="scrollContainerRef" class="max-h-96 space-y-3 overflow-y-auto" @scroll="closeGroupSelector">
-        <div v-for="key in apiKeys" :key="key.id" class="brand-floating-card">
-          <div class="flex items-start justify-between">
-            <div class="min-w-0 flex-1">
-              <div class="mb-1 flex items-center gap-2"><span class="font-medium text-gray-900 dark:text-white">{{ key.name }}</span><span :class="['badge text-xs', key.status === 'active' ? 'badge-success' : 'badge-danger']">{{ key.status }}</span></div>
-              <p class="truncate font-mono text-sm text-gray-500">{{ key.key.substring(0, 20) }}...{{ key.key.substring(key.key.length - 8) }}</p>
+  <BaseDialog :show="show" :title="t('admin.users.userApiKeys')" width="wide" @close="emit('close')">
+    <div v-if="user" class="p-fields">
+      <UserDialogIdentity :user="user" />
+      <PSpinner v-if="loading" :label="t('common.loading')" announce />
+      <PInlineAlert v-else-if="failed" tone="danger" urgent>
+        {{ t('admin.users.failedToLoadApiKeys') }}
+        <template #actions><PButton size="compact" @click="load">{{ t('common.retry') }}</PButton></template>
+      </PInlineAlert>
+      <p v-else-if="!apiKeys.length" class="p-help">{{ t('admin.users.noApiKeys') }}</p>
+      <template v-else>
+        <PInlineAlert v-if="groupsFailed" tone="danger" urgent>
+          {{ t('admin.users.failedToLoadGroups') }}
+          <template #actions><PButton size="compact" @click="loadGroups">{{ t('common.retry') }}</PButton></template>
+        </PInlineAlert>
+        <ul class="p-record-list">
+          <li v-for="entry in apiKeys" :key="entry.id" class="p-record-row key-row" data-stack>
+            <div>
+              <div class="key-name">
+                <PIcon name="key" /><span class="p-record-title">{{ entry.name }}</span>
+                <PStatusBadge :tone="statusTones[entry.status]" :label="statusTones[entry.status] ? t(`keys.status.${entry.status}`) : t('common.unknown')" />
+              </div>
+              <code class="p-record-meta">{{ masked(entry.key) }}</code>
+              <p class="p-record-meta">{{ t('admin.users.columns.created') }}: {{ formatDateTime(entry.created_at) }}</p>
             </div>
-          </div>
-          <div class="mt-3 flex flex-wrap gap-4 text-xs text-gray-500">
-            <div class="flex items-center gap-1">
-              <span>{{ t('admin.users.group') }}:</span>
-              <button
-                :ref="(el) => setGroupButtonRef(key.id, el)"
-                @click="openGroupSelector(key)"
-                data-test="group-selector-trigger"
-                class="-mx-1 -my-0.5 flex max-w-full min-w-0 flex-wrap cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 transition-colors hover:bg-primary-50/80 dark:hover:bg-primary-500/10"
-                :disabled="updatingKeyIds.has(key.id)"
-              >
-                <GroupBadge
-                  v-if="key.group_id && key.group"
-                  :name="key.group.name"
-                  :platform="key.group.platform"
-                  :subscription-type="key.group.subscription_type"
-                  :rate-multiplier="key.group.rate_multiplier"
-                  :peak-rate-enabled="key.group.peak_rate_enabled"
-                  :peak-start="key.group.peak_start"
-                  :peak-end="key.group.peak_end"
-                  :peak-rate-multiplier="key.group.peak_rate_multiplier"
-                  :wrap-name="true"
-                />
-                <span v-else class="text-gray-400 italic">{{ t('admin.users.none') }}</span>
-                <svg v-if="updatingKeyIds.has(key.id)" class="h-3 w-3 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                <svg v-else class="h-3 w-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" /></svg>
-              </button>
+            <div class="key-group">
+              <div class="p-controls p-record-meta">
+                {{ t('admin.users.group') }}
+                <PSpinner v-if="updatingKeyIds.has(entry.id) || loadingGroups" :label="t('common.loading')" :size="16" announce />
+                <GroupBadge v-if="entry.group_id && entry.group" :name="entry.group.name" :platform="entry.group.platform"
+                  :subscription-type="entry.group.subscription_type" :rate-multiplier="entry.group.rate_multiplier"
+                  :peak-rate-enabled="entry.group.peak_rate_enabled" :peak-start="entry.group.peak_start" :peak-end="entry.group.peak_end"
+                  :peak-rate-multiplier="entry.group.peak_rate_multiplier" :wrap-name="true" />
+              </div>
+              <PCombobox v-model:query="queries[entry.id]" :model-value="entry.group_id ?? 0" :options="groupOptions"
+                :label="`${t('admin.users.group')} · ${entry.name}`" :search-placeholder="t('common.search')" data-test="group-selector-trigger"
+                :empty-label="t('common.noData')" :loading-label="t('common.loading')" :disabled="loadingGroups || groupsFailed || updatingKeyIds.has(entry.id)"
+                close-on-width-change @update:model-value="changeGroup(entry, $event)">
+                <template #option="{ option }">
+                  <UserKeyGroupOption v-if="option.value" :group="byId.get(option.value)" />
+                  <span v-else>{{ option.label }}</span>
+                </template>
+              </PCombobox>
             </div>
-            <div class="flex items-center gap-1"><span>{{ t('admin.users.columns.created') }}: {{ formatDateTime(key.created_at) }}</span></div>
-          </div>
-        </div>
-      </div>
+          </li>
+        </ul>
+      </template>
     </div>
   </BaseDialog>
-
-  <!-- Group Selector Dropdown -->
-  <Teleport to="body">
-    <div
-      v-if="groupSelectorKeyId !== null && dropdownPosition"
-      ref="dropdownRef"
-      class="admin-action-menu fixed z-[100000020] w-[calc(100vw-16px)] sm:w-64"
-      :style="{ top: dropdownPosition.top + 'px', left: dropdownPosition.left + 'px' }"
-    >
-      <div class="max-h-64 space-y-2 overflow-y-auto p-0.5">
-        <!-- Unbind option -->
-        <button
-          @click="changeGroup(selectedKeyForGroup!, null)"
-          :class="[
-            'admin-action-menu-item',
-            !selectedKeyForGroup?.group_id
-              ? 'admin-action-menu-item-active'
-              : ''
-          ]"
-        >
-          <span class="text-gray-500 italic">{{ t('admin.users.none') }}</span>
-          <svg
-            v-if="!selectedKeyForGroup?.group_id"
-            class="ml-auto h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400"
-            fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"
-          ><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
-        </button>
-        <!-- Group options -->
-        <button
-          v-for="group in allGroups"
-          :key="group.id"
-          @click="changeGroup(selectedKeyForGroup!, group.id)"
-          class="flex w-full items-center justify-between rounded-lg text-sm focus-visible:outline-none"
-        >
-          <GroupOptionItem
-            :tag="group.tag"
-            :tag-color="group.tag_color"
-            :name="group.name"
-            :platform="group.platform"
-            :subscription-type="group.subscription_type"
-            :rate-multiplier="group.rate_multiplier"
-            :peak-rate-enabled="group.peak_rate_enabled"
-            :peak-start="group.peak_start"
-            :peak-end="group.peak_end"
-            :peak-rate-multiplier="group.peak_rate_multiplier"
-            :description="group.description"
-            :selected="selectedKeyForGroup?.group_id === group.id"
-          />
-        </button>
-      </div>
-    </div>
-  </Teleport>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
+import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 import type { AdminUser, AdminGroup, ApiKey } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
-import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
+import UserKeyGroupOption from './UserKeyGroupOption.vue'
+import { PButton, PCombobox, PIcon, PInlineAlert, PSpinner, PStatusBadge } from '@/components/passion'
+import UserDialogIdentity from './UserDialogIdentity.vue'
 
 const props = defineProps<{ show: boolean; user: AdminUser | null }>()
 const emit = defineEmits(['close'])
 const { t } = useI18n()
 const appStore = useAppStore()
-
+const statusTones = { active: 'success', inactive: 'neutral', expired: 'danger', quota_exhausted: 'warning' } as const
 const apiKeys = ref<ApiKey[]>([])
 const allGroups = ref<AdminGroup[]>([])
+const queries = ref<Record<number, string>>({})
 const loading = ref(false)
-let requestVersion = 0
+const failed = ref(false)
+const loadingGroups = ref(false)
+const groupsFailed = ref(false)
 const updatingKeyIds = ref(new Set<number>())
-const groupSelectorKeyId = ref<number | null>(null)
-const dropdownPosition = ref<{ top: number; left: number } | null>(null)
-const dropdownRef = ref<HTMLElement | null>(null)
-const scrollContainerRef = ref<HTMLElement | null>(null)
-const groupButtonRefs = ref<Map<number, HTMLElement>>(new Map())
+const byId = computed(() => new Map(allGroups.value.map(group => [group.id, group])))
+const groupOptions = computed(() => [
+  { value: 0, label: t('admin.users.none') },
+  ...allGroups.value.map(group => ({ value: group.id, label: group.name })),
+])
+let version = 0
 
-const selectedKeyForGroup = computed(() => {
-  if (groupSelectorKeyId.value === null) return null
-  return apiKeys.value.find((k) => k.id === groupSelectorKeyId.value) || null
-})
-
-const setGroupButtonRef = (keyId: number, el: Element | ComponentPublicInstance | null) => {
-  if (el instanceof HTMLElement) {
-    groupButtonRefs.value.set(keyId, el)
-  } else {
-    groupButtonRefs.value.delete(keyId)
-  }
+function masked(key: string) {
+  return key?.length > 32 ? `${key.slice(0, 12)}...${key.slice(-8)}` : `...${key?.length > 8 ? key.slice(-4) : ''}`
 }
 
-watch(() => [props.show, props.user?.id] as const, ([show], _, onCleanup) => {
-  onCleanup(() => { requestVersion++ })
-  closeGroupSelector()
-  if (show && props.user) {
-    load()
-    loadGroups()
-  }
-})
-
-const load = async () => {
-  if (!props.user) return
-  const version = ++requestVersion
+watch([() => props.show, () => props.user?.id], ([shown, id], _, cleanup) => {
+  cleanup(() => { version++ })
   apiKeys.value = []
+  allGroups.value = []
+  queries.value = {}
+  updatingKeyIds.value.clear()
+  loading.value = loadingGroups.value = false
+  if (shown && id) {
+    void load()
+    void loadGroups()
+  }
+}, { immediate: true })
+
+async function load() {
+  if (!props.user || !props.show || loading.value) return
+  const request = version
   loading.value = true
-  groupButtonRefs.value.clear()
+  failed.value = false
   try {
-    const res = await adminAPI.users.getUserApiKeys(props.user.id)
-    if (version === requestVersion) apiKeys.value = res.items || []
-  } catch (error) {
-    if (version !== requestVersion) return
-    console.error('Failed to load API keys:', error)
+    const { items } = await adminAPI.users.getUserApiKeys(props.user.id)
+    if (request !== version) return
+    apiKeys.value = items || []
+    queries.value = Object.fromEntries(apiKeys.value.map(entry => [entry.id, '']))
+  } catch {
+    if (request === version) failed.value = true
   } finally {
-    if (version === requestVersion) loading.value = false
+    if (request === version) loading.value = false
   }
 }
 
-const loadGroups = async () => {
+async function loadGroups() {
+  if (!props.user || !props.show || loadingGroups.value) return
+  const request = version
+  loadingGroups.value = true
+  groupsFailed.value = false
   try {
     const groups = await adminAPI.groups.getAll()
-    allGroups.value = groups
-  } catch (error) {
-    console.error('Failed to load groups:', error)
+    if (request !== version) return
+    if (Array.isArray(groups)) allGroups.value = groups
+    else groupsFailed.value = true
+  } catch {
+    if (request === version) groupsFailed.value = true
+  } finally {
+    if (request === version) loadingGroups.value = false
   }
 }
 
-const DROPDOWN_HEIGHT = 272 // max-h-64 = 16rem = 256px + padding
-const DROPDOWN_GAP = 4
-const DROPDOWN_VIEWPORT_PADDING = 8
-
-const openGroupSelector = (key: ApiKey) => {
-  if (groupSelectorKeyId.value === key.id) {
-    closeGroupSelector()
-  } else {
-    const buttonEl = groupButtonRefs.value.get(key.id)
-    if (buttonEl) {
-      const rect = buttonEl.getBoundingClientRect()
-      const spaceBelow = window.innerHeight - rect.bottom
-      const openUpward = spaceBelow < DROPDOWN_HEIGHT && rect.top > spaceBelow
-      const dropdownWidth = window.innerWidth < 640
-        ? window.innerWidth - DROPDOWN_VIEWPORT_PADDING * 2
-        : 256
-      dropdownPosition.value = {
-        top: openUpward ? rect.top - DROPDOWN_HEIGHT - DROPDOWN_GAP : rect.bottom + DROPDOWN_GAP,
-        left: Math.max(
-          DROPDOWN_VIEWPORT_PADDING,
-          Math.min(rect.left, window.innerWidth - dropdownWidth - DROPDOWN_VIEWPORT_PADDING)
-        )
-      }
-    }
-    groupSelectorKeyId.value = key.id
-  }
-}
-
-const closeGroupSelector = () => {
-  groupSelectorKeyId.value = null
-  dropdownPosition.value = null
-}
-
-const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
-  closeGroupSelector()
-  if (key.group_id === newGroupId || (!key.group_id && newGroupId === null)) return
-
+async function changeGroup(key: ApiKey, value: number | null) {
+  if (value === null || (key.group_id ?? 0) === value || updatingKeyIds.value.has(key.id)) return
+  if (loadingGroups.value || groupsFailed.value || (value !== 0 && !byId.value.has(value))) return
+  const request = version
   updatingKeyIds.value.add(key.id)
   try {
-    const result = await adminAPI.apiKeys.updateApiKeyGroup(key.id, newGroupId)
-    // Update local data
-    const idx = apiKeys.value.findIndex((k) => k.id === key.id)
-    if (idx !== -1) {
-      apiKeys.value[idx] = result.api_key
-    }
-    if (result.auto_granted_group_access && result.granted_group_name) {
-      appStore.showSuccess(t('admin.users.groupChangedWithGrant', { group: result.granted_group_name }))
-    } else {
-      appStore.showSuccess(t('admin.users.groupChangedSuccess'))
-    }
-  } catch (error: any) {
-    appStore.showError(error?.message || t('admin.users.groupChangeFailed'))
+    const result = await adminAPI.apiKeys.updateApiKeyGroup(key.id, value || null)
+    if (request !== version) return
+    const index = apiKeys.value.findIndex(entry => entry.id === key.id)
+    if (index !== -1) apiKeys.value[index] = result.api_key
+    appStore.showSuccess(result.auto_granted_group_access && result.granted_group_name
+      ? t('admin.users.groupChangedWithGrant', { group: result.granted_group_name })
+      : t('admin.users.groupChangedSuccess'))
+  } catch (error) {
+    if (request === version) appStore.showError(extractApiErrorMessage(error, t('admin.users.groupChangeFailed')))
   } finally {
-    updatingKeyIds.value.delete(key.id)
+    if (request === version) updatingKeyIds.value.delete(key.id)
   }
 }
-
-const handleKeyDown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && groupSelectorKeyId.value !== null) {
-    event.stopPropagation()
-    closeGroupSelector()
-  }
-}
-
-const handleClickOutside = (event: MouseEvent) => {
-  const target = event.target as HTMLElement
-  if (dropdownRef.value && !dropdownRef.value.contains(target)) {
-    // Check if the click is on one of the group trigger buttons
-    for (const el of groupButtonRefs.value.values()) {
-      if (el.contains(target)) return
-    }
-    closeGroupSelector()
-  }
-}
-
-const handleClose = () => {
-  closeGroupSelector()
-  emit('close')
-}
-
-onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
-  document.addEventListener('keydown', handleKeyDown, true)
-  window.addEventListener('resize', closeGroupSelector)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
-  document.removeEventListener('keydown', handleKeyDown, true)
-  window.removeEventListener('resize', closeGroupSelector)
-})
 </script>
+
+<style scoped>
+.key-row code { font-family: var(--p-font-mono); }
+.key-name { display: flex; align-items: flex-start; gap: var(--p-space-8); }
+.key-name .p-record-title { min-width: 0; }
+.key-name :is(.p-icon, .p-status) { flex-shrink: 0; }
+.key-group { display: grid; gap: var(--p-space-6); }
+@media (min-width: 640px) {
+  .key-row { grid-template-columns: minmax(0, 1fr) minmax(0, 46%); }
+}
+</style>

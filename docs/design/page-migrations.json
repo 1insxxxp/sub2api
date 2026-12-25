@@ -672,6 +672,96 @@
   ],
   "units": [
     {
+      "id": "member-record-list",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/components/admin/user/GroupReplaceModal.vue",
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PIcon",
+            "PSelect"
+          ],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/user/UserAllowedGroupsModal.vue",
+          "publicComponents": [
+            "PButton",
+            "PCheckbox",
+            "PIcon",
+            "PInlineAlert",
+            "PNumberInput",
+            "PSpinner"
+          ],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/user/UserApiKeysModal.vue",
+          "publicComponents": [
+            "PButton",
+            "PCombobox",
+            "PIcon",
+            "PInlineAlert",
+            "PSpinner",
+            "PStatusBadge"
+          ],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/user/UserBalanceHistoryModal.vue",
+          "publicComponents": [
+            "PButton",
+            "PIcon",
+            "PInlineAlert",
+            "PPagination",
+            "PSelect",
+            "PSpinner"
+          ],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/user/UserDialogIdentity.vue",
+          "publicComponents": [
+            "PAvatar",
+            "PStatusBadge"
+          ],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/user/UserKeyGroupOption.vue",
+          "publicComponents": [],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/views/admin/UsersView.vue",
+          "publicComponents": [
+            "PMenu"
+          ]
+        }
+      ],
+      "regions": [
+        "User actions, balance ledger, group access and rates, per-key group selection and group replacement"
+      ],
+      "compatibility": [
+        "Preserve group eligibility, null overrides, masked keys, independent saves and read-only ledger actions."
+      ],
+      "remaining": [
+        "Live transactions, physical devices, assistive technologies and cross-browser behavior require separate verification."
+      ],
+      "evidence": [
+        "frontend/passion-preview/check_user_forms.py",
+        "frontend/src/components/passion/__tests__/menu.spec.ts",
+        "frontend/src/components/admin/user/__tests__/GroupReplaceModal.spec.ts",
+        "frontend/src/components/admin/user/__tests__/UserAllowedGroupsModal.spec.ts",
+        "frontend/src/components/admin/user/__tests__/UserApiKeysModal.mobile.spec.ts",
+        "frontend/src/components/admin/user/__tests__/UserApiKeysModal.spec.ts",
+        "frontend/src/components/admin/user/__tests__/UserBalanceHistoryModal.checkinReward.spec.ts",
+        "frontend/src/components/admin/user/__tests__/UserBalanceHistoryModal.spec.ts"
+      ]
+    },
+    {
       "id": "admin-access-key-editor",
       "status": "review",
       "sources": [

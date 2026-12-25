@@ -725,15 +725,15 @@
                 <span class="text-xs">{{ row.status === 'active' ? t('admin.users.disable') : t('admin.users.enable') }}</span>
               </button>
 
-              <!-- More Actions Menu Trigger -->
-              <button
-                @click="openActionMenu(row, $event)"
-                class="action-menu-trigger admin-inline-action"
-                :class="{ 'admin-inline-action-active': activeMenuId === row.id }"
-              >
-                <Icon name="more" size="sm" />
-                <span class="text-xs">{{ t('common.more') }}</span>
-              </button>
+              <PMenu :items="userActions(row)" :label="t('common.more')" @select="runUserAction(row, $event)">
+                <template #trigger="menu">
+                  <button v-bind="menu.triggerProps" class="action-menu-trigger admin-inline-action"
+                    :class="{ 'admin-inline-action-active': menu.open }">
+                    <PIcon name="more" size="small" />
+                    <span class="text-xs">{{ t('common.more') }}</span>
+                  </button>
+                </template>
+              </PMenu>
             </div>
           </template>
 
@@ -762,90 +762,6 @@
       </template>
     </TablePageLayout>
 
-    <!-- Action Menu (Teleported) -->
-    <Teleport to="body">
-      <div
-        v-if="activeMenuId !== null && menuPosition"
-        class="action-menu-content admin-action-menu fixed z-[9999] w-48"
-        :style="{ top: menuPosition.top + 'px', left: menuPosition.left + 'px' }"
-      >
-        <div class="space-y-0.5">
-          <template v-for="user in users" :key="user.id">
-            <template v-if="user.id === activeMenuId">
-              <!-- View API Keys -->
-              <button
-                @click="handleViewApiKeys(user); closeActionMenu()"
-                class="admin-action-menu-item"
-              >
-                <Icon name="key" size="sm" class="text-gray-400" :stroke-width="2" />
-                {{ t('admin.users.apiKeys') }}
-              </button>
-
-              <!-- Allowed Groups -->
-              <button
-                @click="handleAllowedGroups(user); closeActionMenu()"
-                class="admin-action-menu-item"
-              >
-                <Icon name="users" size="sm" class="text-gray-400" :stroke-width="2" />
-                {{ t('admin.users.groups') }}
-              </button>
-
-              <div class="admin-action-menu-divider"></div>
-
-              <!-- Deposit -->
-              <button
-                @click="handleDeposit(user); closeActionMenu()"
-                class="admin-action-menu-item"
-              >
-                <Icon name="plus" size="sm" class="text-primary-500" :stroke-width="2" />
-                {{ t('admin.users.deposit') }}
-              </button>
-
-              <!-- Withdraw -->
-              <button
-                @click="handleWithdraw(user); closeActionMenu()"
-                class="admin-action-menu-item"
-              >
-                <svg class="h-4 w-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
-                </svg>
-                {{ t('admin.users.withdraw') }}
-              </button>
-
-              <!-- Platform Quotas -->
-              <button
-                @click="handlePlatformQuota(user); closeActionMenu()"
-                class="admin-action-menu-item"
-              >
-                <Icon name="chartBar" size="sm" class="text-gray-400" :stroke-width="2" />
-                {{ t('admin.users.platformQuota.menuItem') }}
-              </button>
-
-              <!-- Balance History -->
-              <button
-                @click="handleBalanceHistory(user); closeActionMenu()"
-                class="admin-action-menu-item"
-              >
-                <Icon name="dollar" size="sm" class="text-gray-400" :stroke-width="2" />
-                {{ t('admin.users.balanceHistory') }}
-              </button>
-
-              <div class="admin-action-menu-divider"></div>
-
-              <!-- Delete (not for admin) -->
-              <button
-                v-if="user.role !== 'admin'"
-                @click="handleDelete(user); closeActionMenu()"
-                class="admin-action-menu-item admin-action-menu-item-danger"
-              >
-                <Icon name="trash" size="sm" :stroke-width="2" />
-                {{ t('common.delete') }}
-              </button>
-            </template>
-          </template>
-        </div>
-      </div>
-    </Teleport>
     </div>
 
     <ConfirmDialog :show="showDeleteDialog" :title="t('admin.users.deleteUser')" :message="t('admin.users.deleteConfirm', { email: deletingUser?.email })" :danger="true" @confirm="confirmDelete" @cancel="showDeleteDialog = false" />
@@ -898,6 +814,7 @@ import type { BatchUserUsageStats } from '@/api/admin/dashboard'
 import type { PlatformQuotaItem } from '@/api/admin/users'
 import type { Column } from '@/components/common/types'
 import type { SelectOption } from '@/components/common/Select.vue'
+import { PMenu, type MenuItem } from '@/components/passion'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
@@ -1539,74 +1456,33 @@ const refreshCurrentPageSecondaryData = () => {
   void loadUsersSecondaryData(userIds, abortController?.signal, seq)
 }
 
-// Action Menu State
-const activeMenuId = ref<number | null>(null)
-const menuPosition = ref<{ top: number; left: number } | null>(null)
+function userActions(user: AdminUser): MenuItem[] {
+  const commands: MenuItem[] = [
+    { key: 'keys', label: t('admin.users.apiKeys'), icon: 'key' },
+    { key: 'groups', label: t('admin.users.groups'), icon: 'users' },
+    { key: 'deposit', label: t('admin.users.deposit'), icon: 'arrowDown', separatorBefore: true },
+    { key: 'refund', label: t('admin.users.withdraw'), icon: 'arrowUp' },
+    { key: 'quota', label: t('admin.users.platformQuota.menuItem'), icon: 'chartBar' },
+    { key: 'history', label: t('admin.users.balanceHistory'), icon: 'dollar' },
+  ]
+  if (user.role !== 'admin') commands.push({ key: 'delete', label: t('common.delete'), icon: 'trash', tone: 'danger', separatorBefore: true })
+  return commands
+}
 
-const openActionMenu = (user: AdminUser, e: MouseEvent) => {
-  if (activeMenuId.value === user.id) {
-    closeActionMenu()
-  } else {
-    const target = e.currentTarget as HTMLElement
-    if (!target) {
-      closeActionMenu()
-      return
-    }
-
-    const rect = target.getBoundingClientRect()
-    const menuWidth = 200
-    const menuHeight = 240
-    const padding = 8
-    const viewportWidth = window.innerWidth
-    const viewportHeight = window.innerHeight
-
-    let left, top
-
-    if (viewportWidth < 768) {
-      // 居中显示,水平位置
-      left = Math.max(padding, Math.min(
-        rect.left + rect.width / 2 - menuWidth / 2,
-        viewportWidth - menuWidth - padding
-      ))
-
-      // 优先显示在按钮下方
-      top = rect.bottom + 4
-
-      // 如果下方空间不够,显示在上方
-      if (top + menuHeight > viewportHeight - padding) {
-        top = rect.top - menuHeight - 4
-        // 如果上方也不够,就贴在视口顶部
-        if (top < padding) {
-          top = padding
-        }
-      }
-    } else {
-      left = Math.max(padding, Math.min(
-        e.clientX - menuWidth,
-        viewportWidth - menuWidth - padding
-      ))
-      top = e.clientY
-      if (top + menuHeight > viewportHeight - padding) {
-        top = viewportHeight - menuHeight - padding
-      }
-    }
-
-    menuPosition.value = { top, left }
-    activeMenuId.value = user.id
+function runUserAction(user: AdminUser, action: MenuItem['key']) {
+  switch (action) {
+    case 'keys': return handleViewApiKeys(user)
+    case 'groups': return handleAllowedGroups(user)
+    case 'deposit': return handleDeposit(user)
+    case 'refund': return handleWithdraw(user)
+    case 'quota': return handlePlatformQuota(user)
+    case 'history': return handleBalanceHistory(user)
+    case 'delete': if (user.role !== 'admin') handleDelete(user)
   }
 }
 
-const closeActionMenu = () => {
-  activeMenuId.value = null
-  menuPosition.value = null
-}
-
-// Close menu when clicking outside
 const handleClickOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement
-  if (!target.closest('.action-menu-trigger') && !target.closest('.action-menu-content')) {
-    closeActionMenu()
-  }
   // Close filter dropdown when clicking outside
   if (filterDropdownRef.value && !filterDropdownRef.value.contains(target)) {
     showFilterDropdown.value = false
@@ -1989,11 +1865,6 @@ const handleWithdrawFromHistory = () => {
   }
 }
 
-// 滚动时关闭菜单
-const handleScroll = () => {
-  closeActionMenu()
-}
-
 onMounted(() => {
   loadSavedFilters()
   loadSavedColumns()
@@ -2010,13 +1881,11 @@ onMounted(() => {
     loadAllGroupsForApiKeyFilter()
   }
   document.addEventListener('click', handleClickOutside)
-  window.addEventListener('scroll', handleScroll, true)
 })
 
 onUnmounted(() => {
   viewDisposed = true
   document.removeEventListener('click', handleClickOutside)
-  window.removeEventListener('scroll', handleScroll, true)
   clearTimeout(searchTimeout)
   abortController?.abort()
 })

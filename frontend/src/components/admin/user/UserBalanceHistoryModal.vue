@@ -1,191 +1,64 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.users.balanceHistoryTitle')" width="wide" :close-on-click-outside="true" :z-index="60" @close="$emit('close')">
-    <div v-if="user" class="space-y-4">
-      <!-- User header: two-row layout with full user info -->
-      <div class="brand-floating-card">
-        <!-- Row 1: avatar + email/username/created_at (left) + current balance (right) -->
-        <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-            <span class="text-lg font-medium text-primary-700 dark:text-primary-300">
-              {{ user.email.charAt(0).toUpperCase() }}
-            </span>
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <p class="truncate font-medium text-gray-900 dark:text-white">{{ user.email }}</p>
-              <span v-if="user.deleted_at" class="flex-shrink-0 inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-rose-100 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:ring-rose-500/30">
-                {{ t('admin.usage.userDeletedBadge') }}
-              </span>
-              <span
-                v-if="user.username"
-                class="flex-shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-xs text-primary-600 dark:bg-primary-900/20 dark:text-primary-400"
-              >
-                {{ user.username }}
-              </span>
-            </div>
-            <p class="text-xs text-gray-400 dark:text-dark-500">
-              {{ t('admin.users.createdAt') }}: {{ formatDateTime(user.created_at) }}
-            </p>
-          </div>
-          <!-- Current balance: prominent display on the right -->
-          <div class="flex-shrink-0 text-right">
-            <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('admin.users.currentBalance') }}</p>
-            <p class="text-xl font-bold text-gray-900 dark:text-white">
-              ${{ user.balance?.toFixed(2) || '0.00' }}
-            </p>
-          </div>
-        </div>
-        <!-- Row 2: notes + total recharged -->
-        <div class="mt-2.5 flex items-center justify-between border-t border-primary-100/70 pt-2.5 dark:border-primary-500/15">
-          <p class="min-w-0 flex-1 truncate text-xs text-gray-500 dark:text-dark-400" :title="user.notes || ''">
-            <template v-if="user.notes">{{ t('admin.users.notes') }}: {{ user.notes }}</template>
-            <template v-else>&nbsp;</template>
-          </p>
-          <p class="ml-4 flex-shrink-0 text-xs text-gray-500 dark:text-dark-400">
-            {{ t('admin.users.totalRecharged') }}: <span class="font-semibold text-emerald-600 dark:text-emerald-400">${{ totalRecharged.toFixed(2) }}</span>
-          </p>
+  <BaseDialog :show="show" :title="t('admin.users.balanceHistoryTitle')" width="wide" :close-on-click-outside="true" :z-index="60" @close="emit('close')">
+    <div v-if="user" class="p-fields ledger">
+      <UserDialogIdentity :user="user">
+        <p class="p-record-meta">{{ t('admin.users.createdAt') }}: {{ formatDateTime(user.created_at) }}</p>
+        <template #aside>
+          <dl class="p-amount-lines">
+            <dt>{{ t('admin.users.currentBalance') }}</dt><dd><strong>${{ user.balance?.toFixed(2) || '0.00' }}</strong></dd>
+            <dt>{{ t('admin.users.totalRecharged') }}</dt><dd>{{ totalRecharged === null ? '—' : `$${totalRecharged.toFixed(2)}` }}</dd>
+          </dl>
+        </template>
+      </UserDialogIdentity>
+      <p v-if="user.notes" class="p-record-meta">{{ t('admin.users.notes') }}: {{ user.notes }}</p>
+      <div class="p-controls ledger-actions">
+        <PSelect :model-value="typeFilter" :options="typeOptions" :label="t('admin.users.allTypes')" @update:model-value="filterHistory" />
+        <div v-if="!hideActions" class="p-actions">
+          <PButton size="compact" @click="emit('deposit')">{{ t('admin.users.deposit') }}</PButton>
+          <PButton size="compact" @click="emit('withdraw')">{{ t('admin.users.withdraw') }}</PButton>
         </div>
       </div>
-
-      <!-- Type filter + Action buttons -->
-      <div class="flex items-center gap-3">
-        <Select
-          v-model="typeFilter"
-          :options="typeOptions"
-          class="w-56"
-          @change="loadHistory(1)"
-        />
-        <!-- Deposit button - matches menu style -->
-        <button
-          v-if="!hideActions"
-          @click="emit('deposit')"
-          class="btn btn-secondary px-3 py-2"
-        >
-          <Icon name="plus" size="sm" class="text-emerald-500" :stroke-width="2" />
-          {{ t('admin.users.deposit') }}
-        </button>
-        <!-- Withdraw button - matches menu style -->
-        <button
-          v-if="!hideActions"
-          @click="emit('withdraw')"
-          class="btn btn-secondary px-3 py-2"
-        >
-          <svg class="h-4 w-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
-          </svg>
-          {{ t('admin.users.withdraw') }}
-        </button>
-      </div>
-
-      <!-- Loading -->
-      <div v-if="loading" class="flex justify-center py-8">
-        <svg class="h-8 w-8 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-        </svg>
-      </div>
-
-      <!-- Empty state -->
-      <div v-else-if="history.length === 0" class="py-8 text-center">
-        <p class="text-sm text-gray-500">{{ t('admin.users.noBalanceHistory') }}</p>
-      </div>
-
-      <!-- History list -->
-      <div v-else class="max-h-[28rem] space-y-3 overflow-y-auto">
-        <div
-          v-for="item in history"
-          :key="item.id"
-          class="brand-floating-card"
-        >
-          <div class="flex items-start justify-between">
-            <!-- Left: type icon + description -->
-            <div class="flex items-start gap-3">
-              <div
-                :class="[
-                  'flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg',
-                  getIconBg(item)
-                ]"
-              >
-                <Icon :name="getIconName(item)" size="sm" :class="getIconColor(item)" />
-              </div>
-              <div>
-                <p class="text-sm font-medium text-gray-900 dark:text-white">
-                  {{ getItemTitle(item) }}
-                </p>
-                <!-- Localized record detail -->
-                <p
-                  v-if="getItemDescription(item)"
-                  class="mt-0.5 text-xs text-gray-500 dark:text-dark-400"
-                  :title="getItemDescription(item)"
-                >
-                  {{ getItemDescription(item) }}
-                </p>
-                <p class="mt-0.5 text-xs text-gray-400 dark:text-dark-500">
-                  {{ formatDateTime(item.used_at || item.created_at) }}
-                </p>
-              </div>
-            </div>
-            <!-- Right: value -->
-            <div class="text-right">
-              <p :class="['text-sm font-semibold', getValueColor(item)]">
-                {{ formatValue(item) }}
-              </p>
-              <p
-                v-if="isAdminType(item.type)"
-                class="text-xs text-gray-400 dark:text-dark-500"
-              >
-                {{ t('redeem.adminAdjustment') }}
-              </p>
-              <p
-                v-else-if="isEmptyResponseType(item.type)"
-                class="text-xs text-gray-400 dark:text-dark-500"
-              >
-                {{ t('redeem.emptyResponseRefundDetail') }}
-              </p>
-              <p
-                v-else
-                class="font-mono text-xs text-gray-400 dark:text-dark-500"
-              >
-                {{ item.code.slice(0, 8) }}...
-              </p>
+      <PSpinner v-if="loading" :label="t('common.loading')" announce />
+      <PInlineAlert v-else-if="failed" tone="danger" urgent>
+        {{ t('admin.users.failedToLoadBalanceHistory') }}
+        <template #actions><PButton size="compact" @click="loadHistory(currentPage)">{{ t('common.retry') }}</PButton></template>
+      </PInlineAlert>
+      <p v-else-if="!history.length" class="p-help">{{ t('admin.users.noBalanceHistory') }}</p>
+      <ol v-else class="p-record-list">
+        <li v-for="item in history" :key="item.id" class="p-record-row" :data-stack="isSubscriptionType(item.type) || undefined">
+          <div class="ledger-entry">
+            <PIcon :name="getIconName(item)" />
+            <div>
+              <p class="p-record-title">{{ getItemTitle(item) }}</p>
+              <p v-if="getItemDescription(item)" class="p-record-meta">{{ getItemDescription(item) }}</p>
+              <time class="p-record-meta">{{ formatDateTime(item.used_at || item.created_at) }}</time>
             </div>
           </div>
-        </div>
-      </div>
-
-      <!-- Pagination -->
-      <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 pt-2">
-        <button
-          :disabled="currentPage <= 1"
-          class="btn btn-secondary px-3 py-1 text-sm"
-          @click="loadHistory(currentPage - 1)"
-        >
-          {{ t('pagination.previous') }}
-        </button>
-        <span class="text-sm text-gray-500 dark:text-dark-400">
-          {{ currentPage }} / {{ totalPages }}
-        </span>
-        <button
-          :disabled="currentPage >= totalPages"
-          class="btn btn-secondary px-3 py-1 text-sm"
-          @click="loadHistory(currentPage + 1)"
-        >
-          {{ t('pagination.next') }}
-        </button>
-      </div>
+          <div class="ledger-value">
+            <strong :class="isSubscriptionType(item.type) ? '' : item.value < 0 ? 'debit' : 'credit'">{{ formatValue(item) }}</strong>
+            <p v-if="isAdminType(item.type)" class="p-record-meta">{{ t('redeem.adminAdjustment') }}</p>
+            <p v-else-if="isEmptyResponseType(item.type)" class="p-record-meta">{{ t('redeem.emptyResponseRefundDetail') }}</p>
+            <code v-else-if="item.code" class="p-record-meta">{{ item.code.slice(0, 8) }}...</code>
+          </div>
+        </li>
+      </ol>
     </div>
+    <template v-if="total > pageSize && user" #footer>
+      <PPagination :page="currentPage" :total="total" :page-size="pageSize" :loading="loading"
+        :label="t('admin.users.balanceHistory')" :previous-label="t('pagination.previous')" :next-label="t('pagination.next')" @update:page="loadHistory" />
+    </template>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI, type BalanceHistoryItem } from '@/api/admin'
 import { formatDateTime } from '@/utils/format'
 import type { AdminUser } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Select from '@/components/common/Select.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PIcon, PInlineAlert, PPagination, PSelect, PSpinner } from '@/components/passion'
+import UserDialogIdentity from './UserDialogIdentity.vue'
 
 const props = defineProps<{ show: boolean; user: AdminUser | null; hideActions?: boolean }>()
 const emit = defineEmits(['close', 'deposit', 'withdraw'])
@@ -195,14 +68,11 @@ const history = ref<BalanceHistoryItem[]>([])
 const loading = ref(false)
 const currentPage = ref(1)
 const total = ref(0)
-const totalRecharged = ref(0)
+const totalRecharged = ref<number | null>(null)
+const failed = ref(false)
 const pageSize = 15
 const typeFilter = ref('')
 let requestVersion = 0
-
-onUnmounted(() => { requestVersion++ })
-
-const totalPages = computed(() => Math.ceil(total.value / pageSize) || 1)
 
 // Type filter options
 const typeOptions = computed(() => [
@@ -217,19 +87,26 @@ const typeOptions = computed(() => [
   { value: 'subscription', label: t('admin.users.typeSubscription') }
 ])
 
-// Watch modal open
-watch(() => props.show, (v) => {
-  requestVersion++
-  if (v && props.user) {
-    typeFilter.value = ''
-    loadHistory(1)
-  }
-})
+watch([() => props.show, () => props.user?.id], ([shown, userID], _, cleanup) => {
+  cleanup(() => { requestVersion++ })
+  typeFilter.value = ''
+  totalRecharged.value = null
+  total.value = 0
+  history.value = []
+  if (shown && userID) void loadHistory(1)
+}, { immediate: true })
 
-const loadHistory = async (page: number) => {
+function filterHistory(value: string | null) {
+  typeFilter.value = value ?? ''
+  total.value = 0
+  void loadHistory(1)
+}
+
+async function loadHistory(page: number) {
   if (!props.user) return
   const version = ++requestVersion
   loading.value = true
+  failed.value = false
   currentPage.value = page
   try {
     const res = await adminAPI.users.getUserBalanceHistory(
@@ -244,6 +121,8 @@ const loadHistory = async (page: number) => {
     totalRecharged.value = res.total_recharged || 0
   } catch (error) {
     if (version !== requestVersion) return
+    failed.value = true
+    history.value = []
     console.error('Failed to load balance history:', error)
   } finally {
     if (version === requestVersion) loading.value = false
@@ -274,45 +153,6 @@ const getIconName = (item: BalanceHistoryItem) => {
   return 'bolt' // concurrency
 }
 
-// Icon background color
-const getIconBg = (item: BalanceHistoryItem) => {
-  if (isBalanceType(item.type)) {
-    return item.value >= 0
-      ? 'bg-emerald-100 dark:bg-emerald-900/30'
-      : 'bg-red-100 dark:bg-red-900/30'
-  }
-  if (isSubscriptionType(item.type)) return 'bg-purple-100 dark:bg-purple-900/30'
-  return item.value >= 0
-    ? 'bg-blue-100 dark:bg-blue-900/30'
-    : 'bg-orange-100 dark:bg-orange-900/30'
-}
-
-// Icon text color
-const getIconColor = (item: BalanceHistoryItem) => {
-  if (isBalanceType(item.type)) {
-    return item.value >= 0
-      ? 'text-emerald-600 dark:text-emerald-400'
-      : 'text-red-600 dark:text-red-400'
-  }
-  if (isSubscriptionType(item.type)) return 'text-purple-600 dark:text-purple-400'
-  return item.value >= 0
-    ? 'text-blue-600 dark:text-blue-400'
-    : 'text-orange-600 dark:text-orange-400'
-}
-
-// Value text color
-const getValueColor = (item: BalanceHistoryItem) => {
-  if (isBalanceType(item.type)) {
-    return item.value >= 0
-      ? 'text-emerald-600 dark:text-emerald-400'
-      : 'text-red-600 dark:text-red-400'
-  }
-  if (isSubscriptionType(item.type)) return 'text-purple-600 dark:text-purple-400'
-  return item.value >= 0
-    ? 'text-blue-600 dark:text-blue-400'
-    : 'text-orange-600 dark:text-orange-400'
-}
-
 // Item title
 const getItemTitle = (item: BalanceHistoryItem) => {
   switch (item.type) {
@@ -340,13 +180,13 @@ const getItemTitle = (item: BalanceHistoryItem) => {
 const getItemDescription = (item: BalanceHistoryItem) => {
   const notes = item.notes?.trim() || ''
   if (!isEmptyResponseType(item.type)) {
-    return notes.length > 60 ? notes.substring(0, 55) + '...' : notes
+    return notes
   }
 
   const usageLogID = notes.match(/usage log\s*#(\d+)/i)?.[1]
   return usageLogID
     ? t('admin.users.emptyResponseUsageLog', { id: usageLogID })
-    : t('redeem.emptyResponseRefundDetail')
+    : ''
 }
 
 // Format display value
@@ -365,3 +205,21 @@ const formatValue = (item: BalanceHistoryItem) => {
   return `${sign}${item.value}`
 }
 </script>
+
+<style scoped>
+.ledger { overflow-wrap: anywhere; }
+.ledger .p-amount-lines { margin-inline-start: auto; gap: var(--p-space-2) var(--p-space-16); }
+.ledger .p-amount-lines dt { color: var(--p-color-text-secondary); }
+.ledger-actions .p-select { min-width: 0; flex: 1 1 200px; max-width: 304px; }
+.ledger-entry { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--p-space-8); }
+.ledger-entry .p-icon { margin-top: var(--p-space-2); color: var(--p-color-text-secondary); }
+.ledger-value { text-align: end; max-width: 24rem; }
+.ledger-value code { font-family: var(--p-font-mono); }
+.ledger-value .credit { color: var(--p-color-success); }
+.ledger-value .debit { color: var(--p-color-danger); }
+@media (max-width: 639px) {
+  .ledger-actions .p-select { flex-basis: 100%; max-width: none; }
+  .ledger .p-amount-lines { width: 100%; }
+  .ledger .p-record-row:not([data-stack]) { grid-template-columns: minmax(0, 1fr) minmax(0, 42%); column-gap: var(--p-space-8); }
+}
+</style>

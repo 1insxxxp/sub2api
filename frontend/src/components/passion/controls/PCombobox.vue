@@ -11,6 +11,7 @@ const props = defineProps<{
   label: string
   placeholder?: string
   searchPlaceholder?: string
+  closeOnWidthChange?: boolean
   disabled?: boolean
   readonly?: boolean
   filterMode?: 'local' | 'remote'
@@ -23,7 +24,7 @@ const props = defineProps<{
 const value = defineModel<T | null>({ required: true })
 const query = defineModel<string>('query', { required: true })
 const emit = defineEmits<{ search: [query: string]; retry: []; 'update:open': [open: boolean] }>()
-const { trigger, panel, open, show, close, position } = useOptionPopup()
+const { trigger, panel, open, show, close, position } = useOptionPopup(props)
 const input = ref<HTMLInputElement>()
 const listId = useId()
 const locked = computed(() => props.disabled || props.readonly)

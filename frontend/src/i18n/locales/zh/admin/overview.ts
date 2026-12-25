@@ -732,7 +732,8 @@ export default {
       failedToUpdateAllowedGroups: '更新允许分组失败',
       // 用户分组配置
       groupConfig: '用户分组配置',
-      groupConfigHint: '为用户 {email} 配置专属分组倍率（覆盖分组默认倍率）',
+      groupConfigHint: '专属倍率会覆盖分组默认倍率，留空则使用默认倍率。',
+      invalidCustomRate: '倍率不能小于 0.001，留空使用默认倍率。',
       exclusiveGroups: '专属分组',
       publicGroups: '公开分组（默认可用）',
       restrictPublicGroups: '限制可访问的公开分组',

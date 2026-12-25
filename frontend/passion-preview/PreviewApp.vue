@@ -212,6 +212,9 @@ function confirmDemo() {
         </PSettingsSection>
         <PSettingsSection title="操作提示">
           <div class="tooltip-examples" data-test="tooltip-examples">
+            <library.PMenu label="更多操作" :items="[{ key: 'delete', label: '清空备注', tone: 'danger', icon: 'trash' }]" @select="confirmOpen = true">
+              <template #trigger="menu"><PIconButton v-bind="menu.triggerProps" icon="more" label="更多操作" /></template>
+            </library.PMenu>
             <PTooltip content="刷新保留当前筛选条件">
               <template #trigger><PIconButton icon="refresh" label="刷新预览" :tooltip="false" /></template>
             </PTooltip>

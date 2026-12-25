@@ -1,6 +1,6 @@
 # 规范与预览实现差异
 
-2026年12月21日核对。详细规范为1.2.0，组件代码为0.4.0预览。下表列出41项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
+2026年12月21日核对。详细规范为1.2.0，组件代码为0.4.0预览。下表列出42项组件导出的能力与主要接口差异，完整实际接口以源码和[组件库手册](library.md)为准。
 
 | 组件 | 当前预览 | 规范目标中的扩展或行为核对 |
 | --- | --- | --- |
@@ -42,12 +42,13 @@
 | PTabs | 横向或纵向、可移动列表、关联语义、手动或自动激活、懒挂载及状态保留、禁用跳过、移除面板卸载、滚动与焦点方法 | 非法值由父层修复并在 invalid 插槽提供说明。移动真机、读屏和复杂嵌套面板仍需逐页验收。 |
 | PCombobox | 受控查询和选中值、本地筛选与远端搜索事件、禁用与只读、中文输入、加载与失败重试、焦点方法，共用选择器浮层定位 | 不支持自由添加和清空按钮。远端请求去抖和过期响应由父层管理，千条目录暂未虚拟化；移动真机软键盘待验收。 |
 | PNumberInput | 数值与空值、编辑缓冲、范围与精度校验、输入法、受控更新、原生表单有效性、locale 记号、可选命名步进按钮、focus/select | 采用 JS number，不能处理账务高精度字符串。locale 不接受分组符，缺少步进按钮名称时保留纯文本输入。移动真机软键盘、跨浏览器和读屏待验收。 |
+| PMenu | 单层命令、禁用和危险状态、链接、触控、键盘前缀、焦点恢复和视口定位 | 触发器绑定 triggerProps。嵌套菜单、真机键盘和读屏待验收。 |
 | PTooltip | 纯文字、十种定位、悬停与焦点、连续切换、原有ref与事件保留、滚动和Esc关闭、顶层主题继承 | 要求单根触发器。Popover API缺失回退原生title，体验取决于浏览器。触屏只作为增强，重要信息需显式入口。跨浏览器和读屏待验收。 |
 | PDateRangePicker | 受控日期、八个业务预设、单月网格、快捷键、边界、显式应用、清空、移动抽屉与时区 | 仅日期模式，datetime、移动真机和读屏未验收。 |
 
-## 尚无导出的17项
+## 尚无导出的16项
 
-PLink、PCopyButton、PRadioGroup、PSlider、PFormSection、PMultiSelect、PFileUpload、PSecretText、PPopover、PMenu、PDrawer、PBreadcrumbs、PDescriptionList、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
+PLink、PCopyButton、PRadioGroup、PSlider、PFormSection、PMultiSelect、PFileUpload、PSecretText、PPopover、PDrawer、PBreadcrumbs、PDescriptionList、PLogViewer、PFilterPanel、PBatchBar、PDetailPanel。
 
 这些组件已有详细规则及目标示例，实现任务开始时从规范补代码、测试、预览和公开导出。应用页面继续沿用现有兼容组件，不为匹配文档一次性替换。
 

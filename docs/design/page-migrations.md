@@ -1,5 +1,9 @@
 # 页面迁移台账
 
+## 用户记录与分组
+
+`member-record-list` 已接入用户管理更多菜单、余额记录、密钥分组、分组权限和专属分组替换。复用 `UserDialogIdentity` 和 `UserKeyGroupOption`，保留只读入口、倍率清空、无分组和操作权限。见[验证记录](verification.md#用户记录与分组)。
+
 ## 管理员访问密钥
 
 `admin-access-key-editor` 覆盖系统设置的受限密钥列表、独立编辑器、全权确认、已有旧密钥的轮换与删除入口。两类密钥共用一次性展示区；未新增旧密钥创建入口。见[验证记录](verification.md#管理员访问密钥)。

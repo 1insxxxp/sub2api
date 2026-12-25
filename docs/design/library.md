@@ -58,6 +58,7 @@ const name = ref('')
 | 入口 | 当前用法与状态 |
 | --- | --- |
 | `PButton`、`PIconButton`、`PIcon` | primary、secondary、ghost、danger，compact、default、comfortable 三档。loading 保留宽度并禁用。图标按钮必传 `icon` 和 `label`，默认保留原生 title；传 tooltip=false 后由外部 PTooltip 提供说明。PIcon 有 label 才作为信息图形。 |
+| `PMenu` | 从公共入口导入 `PMenu` 和 `MenuItem`。在单个按钮上绑定 `v-bind="menu.triggerProps"`，用 `@select` 接收命令键。见[菜单示例](specs/overlays.md#pmenu)。 |
 | `PTooltip` | 必传纯文本 content，trigger 插槽放一个单根控件，保留 ref、事件和现有 aria-describedby。默认 top、300ms 首次悬停、80ms 离开，同文档连续切换立即显示，键盘聚焦立即显示。Esc、滚动、外部按下、隐藏页面或禁用时关闭；点击行为不受阻。公开 dismiss 和 update:open。原生 Popover API 缺失时回退 title。 |
 | `PFormField`、`PInput`、`PTextarea` | `label`、`help`、`error`、`required` 放在字段层。插槽传递 `controlId`、`describedBy`、`invalid`，由调用方绑定至实际控件。单行输入提供前后插槽和 focus、select。只读与禁用使用原生属性。 |
 | `PCheckbox`、`PSwitch` | 布尔 v-model，必传 label。前者支持 indeterminate、hideLabel，后者支持 loading、disabled。切换只发出值，不写远端。 |
@@ -91,10 +92,11 @@ const name = ref('')
 | `PublicHeader` | `PublicLogo`、`PublicPreferences`、`PIconButton` | 首页、认证入口 | 继续保留站点自定义 Logo、语言和主题行为 |
 | `PublicHero` | `PButton`、`PBadge`、`PLink`、`GatewayLight` | 首页 | 只复用内容层级和动作关系，不复用参考品牌图形 |
 | `AuthEntryShell` | `AuthLayout`、`PFormField`、`PInput`、`PButton` | 登录、注册 | 邮箱密码同屏直登与现有认证流程保持不变 |
-| `AuthProviderStack` | `PButton`、`PIcon`、规划中的 `PMenu` | 登录、注册 | 第三方方式和其他选项使用统一动作高度与可访问状态 |
-| `OverlaySurface` | `PTooltip`、`PDialog`、`PDrawer`、规划中的 `PMenu` | 逐页迁移 | 只在浮层使用阴影和层级，背景页面保持平面 |
+| `AuthProviderStack` | `PButton`、`PIcon`、`PMenu` | 登录、注册 | 第三方方式和其他选项使用统一动作高度与可访问状态 |
+| `OverlaySurface` | `PTooltip`、`PDialog`、`PDrawer`、`PMenu` | 逐页迁移 | 只在浮层使用阴影和层级，背景页面保持平面 |
 | `ResponsiveFormDialog` | `PDialog`、`PFormField`、`PInput`、`PNumberInput`、`PSelect`、`PSwitch`、`PButton` | 已接入 | 窄屏底部表单、分隔操作栏；既有 `BaseDialog` 复用同一布局和 `cycleDialogFocus`。样例见用户创建、批量限制和平台限额。 |
 | `MemberActionForm` | `PFormField`、`PSelect`、`PCheckbox`、`PIconButton`、`PTextarea` | 已接入 | 用户编辑、独立授权与退款共用 [字段排布及金额行](specs/overlays.md#pdialog)，使用 `.p-form-row`、`.p-form-pair`、`.p-form-divider`、`.p-amount-lines`。 |
+| `MemberRecordList` | `PMenu`、`PCombobox`、`PSelect`、`PPagination` | 已接入 | [记录行与分组](specs/overlays.md#pdialog)统一使用 `.p-record-list` 与 `.p-record-row`。用户信息复用 `UserDialogIdentity`，分组说明复用 `UserKeyGroupOption`。 |
 | `AccessPolicyEditor` | `PSettingsSection`、`PCheckbox`、`PSearchInput`、`PStatusBadge` | 已接入 | [权限选择网格](specs/inputs.md#pcheckbox)使用 `.p-choice-grid` 与 `description` 插槽。领域组件 `AccessKeyChoices` 只增删当前值，`AdminKeySecret` 只负责展示、复制和关闭，二者不持久化密钥。 |
 
 ## 领域适配控件

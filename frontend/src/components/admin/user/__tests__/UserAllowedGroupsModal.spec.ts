@@ -69,7 +69,7 @@ function mountModal() {
   })
 }
 
-describe('UserAllowedGroupsModal checkbox sizing', () => {
+describe('UserAllowedGroupsModal group selection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     updateUser.mockResolvedValue(undefined)
@@ -97,18 +97,17 @@ describe('UserAllowedGroupsModal checkbox sizing', () => {
     })
   })
 
-  it('checkboxes use the same 20px custom size', async () => {
+  it('uses the shared checkbox for each selectable group and the public restriction', async () => {
     const wrapper = mountModal()
     await wrapper.setProps({ show: true })
     await flushPromises()
 
-    const checkboxInputs = wrapper.findAll('input[type="checkbox"]')
-    expect(checkboxInputs.length).toBeGreaterThan(0)
-    expect(checkboxInputs.every((input) => input.classes().includes('sr-only'))).toBe(true)
-
-    const checkboxVisuals = wrapper.findAll('.h-5.w-5')
-    expect(checkboxVisuals).toHaveLength(3)
-    expect(wrapper.findAll('input.h-4.w-4').length).toBe(0)
+    const inputs = wrapper.findAll<HTMLInputElement>('.p-check input[type="checkbox"]')
+    expect(inputs).toHaveLength(3)
+    expect(inputs.every(input => input.element.checked)).toBe(true)
+    await wrapper.get('input[aria-label="Exclusive Alpha"]').setValue(false)
+    await wrapper.get('button[data-variant=primary]').trigger('click')
+    expect(updateUser).toHaveBeenCalledWith(42, expect.objectContaining({ allowed_groups: [2] }))
   })
 
   it('saves public group selection through the custom checkbox', async () => {
@@ -119,7 +118,7 @@ describe('UserAllowedGroupsModal checkbox sizing', () => {
     const publicCheckbox = wrapper.get('input[aria-label="Public Beta"]')
     expect((publicCheckbox.element as HTMLInputElement).checked).toBe(true)
     await publicCheckbox.setValue(false)
-    await wrapper.get('button.btn-primary').trigger('click')
+    await wrapper.get('button[data-variant=primary]').trigger('click')
     await flushPromises()
 
     expect(updateUser).toHaveBeenCalledWith(42, {
@@ -133,10 +132,10 @@ describe('UserAllowedGroupsModal checkbox sizing', () => {
     await flushPromises()
     await wrapper.get('input[aria-label="Public Beta"]').setValue(false)
 
-    const restriction = wrapper.get('.group-config-restriction input')
+    const restriction = wrapper.get('[data-test=restrict-public]')
     await restriction.setValue(false)
     expect(wrapper.find('input[aria-label="Public Beta"]').exists()).toBe(false)
-    await wrapper.get('button.btn-primary').trigger('click')
+    await wrapper.get('button[data-variant=primary]').trigger('click')
     await flushPromises()
     expect(updateUser).toHaveBeenLastCalledWith(42, {
       allowed_groups: [1], restrict_public_groups: false, group_rates: undefined,
@@ -144,7 +143,7 @@ describe('UserAllowedGroupsModal checkbox sizing', () => {
 
     await restriction.setValue(true)
     expect((wrapper.get('input[aria-label="Public Beta"]').element as HTMLInputElement).checked).toBe(true)
-    await wrapper.get('button.btn-primary').trigger('click')
+    await wrapper.get('button[data-variant=primary]').trigger('click')
     await flushPromises()
     expect(updateUser).toHaveBeenLastCalledWith(42, {
       allowed_groups: [1, 2], restrict_public_groups: true, group_rates: undefined,
@@ -174,7 +173,7 @@ describe('UserAllowedGroupsModal load readiness', () => {
     let resolve!: (value: typeof response) => void
     listGroups.mockReturnValueOnce(new Promise(res => { resolve = res }))
     const wrapper = await openDialog()
-    const save = wrapper.get('button.btn-primary')
+    const save = wrapper.get('button[data-variant=primary]')
     expect(save.attributes('disabled')).toBeDefined()
     await save.trigger('click')
     expect(updateUser).not.toHaveBeenCalled()
@@ -187,7 +186,7 @@ describe('UserAllowedGroupsModal load readiness', () => {
     listGroups.mockRejectedValueOnce(new Error('Offline'))
     const wrapper = await openDialog()
     await flushPromises()
-    const save = wrapper.get('button.btn-primary')
+    const save = wrapper.get('button[data-variant=primary]')
     expect(save.attributes('disabled')).toBeDefined()
     await save.trigger('click')
     expect(updateUser).not.toHaveBeenCalled()
@@ -200,16 +199,45 @@ describe('UserAllowedGroupsModal load readiness', () => {
     listGroups.mockRejectedValueOnce(new Error('Offline'))
     await wrapper.setProps({ show: true })
     await flushPromises()
-    expect(wrapper.get('button.btn-primary').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button[data-variant=primary]').attributes('disabled')).toBeDefined()
     expect(updateUser).not.toHaveBeenCalled()
   })
 
   it('preserves existing grants and rates on a successful save', async () => {
     const wrapper = await openDialog()
     await flushPromises()
-    await wrapper.get('button.btn-primary').trigger('click')
+    await wrapper.get('button[data-variant=primary]').trigger('click')
     await flushPromises()
     expect(updateUser).toHaveBeenCalledWith(1, { allowed_groups: [7], restrict_public_groups: false, group_rates: { 7: 0.5 } })
     expect(wrapper.emitted('success')).toHaveLength(1)
+  })
+
+  it('blocks invalid rates, but explicitly clears an existing override when blank', async () => {
+    const wrapper = await openDialog()
+    await flushPromises()
+    const rate = wrapper.get('#group-custom-rate-7')
+    const save = wrapper.get('button[data-variant=primary]')
+    await rate.setValue('0.0001')
+    expect(rate.attributes('aria-invalid')).toBe('true')
+    expect(save.attributes('disabled')).toBeDefined()
+    await save.trigger('click')
+    expect(updateUser).not.toHaveBeenCalled()
+    await rate.setValue('')
+    await save.trigger('click')
+    expect(updateUser).toHaveBeenCalledWith(1, expect.objectContaining({ group_rates: { 7: null } }))
+  })
+
+  it('clears the previous user on a failed switch and retries for the new user', async () => {
+    const wrapper = await openDialog()
+    await flushPromises()
+    listGroups.mockRejectedValueOnce(new Error('Offline'))
+    await wrapper.setProps({ user: { id: 2, email: 'new@example.invalid' } as AdminUser })
+    await flushPromises()
+    expect(wrapper.find('#group-custom-rate-7').exists()).toBe(false)
+    expect(wrapper.get('button[data-variant=primary]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[role=alert] button').trigger('click')
+    await flushPromises()
+    await wrapper.get('button[data-variant=primary]').trigger('click')
+    expect(updateUser).toHaveBeenCalledWith(2, { allowed_groups: [], restrict_public_groups: false, group_rates: undefined })
   })
 })

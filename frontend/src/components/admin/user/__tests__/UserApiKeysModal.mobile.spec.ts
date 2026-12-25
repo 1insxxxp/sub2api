@@ -1,130 +1,114 @@
-import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AdminUser } from '@/types'
 import UserApiKeysModal from '../UserApiKeysModal.vue'
 
-const { getUserApiKeys, getAllGroups } = vi.hoisted(() => ({
-  getUserApiKeys: vi.fn(),
-  getAllGroups: vi.fn(),
+const mocks = vi.hoisted(() => ({
+  getUserApiKeys: vi.fn(), getAll: vi.fn(), updateApiKeyGroup: vi.fn(), showSuccess: vi.fn(), showError: vi.fn(),
 }))
-
-vi.mock('@/api/admin', () => ({
-  adminAPI: {
-    users: { getUserApiKeys },
-    groups: { getAll: getAllGroups },
-    apiKeys: { updateApiKeyGroup: vi.fn() },
-  },
-}))
-
-vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({ showSuccess: vi.fn(), showError: vi.fn() }),
-}))
-
+vi.mock('@/api/admin', () => ({ adminAPI: { users: mocks, groups: mocks, apiKeys: mocks } }))
+vi.mock('@/stores/app', () => ({ useAppStore: () => mocks }))
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
-  return {
-    ...actual,
-    useI18n: () => ({ t: (key: string) => key }),
-  }
+  return { ...actual, useI18n: () => ({ t: (key: string) => key }) }
 })
+enableAutoUnmount(afterEach)
+afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks() })
 
-const currentDir = dirname(fileURLToPath(import.meta.url))
-const source = readFileSync(resolve(currentDir, '../UserApiKeysModal.vue'), 'utf8')
-
-const apiKey = {
-  id: 1,
-  name: 'mobile-key',
-  key: 'sk-test-mobile-key-1234567890',
-  status: 'active',
-  group_id: null,
-  group: null,
-  created_at: '2026-07-31T00:00:00Z',
-}
-
-const mountModal = async (viewportWidth: number) => {
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewportWidth })
-  getUserApiKeys.mockResolvedValue({ items: [apiKey] })
-  getAllGroups.mockResolvedValue([])
-
+const apiKey = { id: 1, name: 'mobile-key', key: 'short-key', status: 'active', group_id: null, created_at: '2026-07-31T00:00:00Z' }
+const groups = [{ id: 6, name: 'Alpha', description: 'First group' }, { id: 7, name: 'Beta', description: 'Second group' }]
+const mountModal = async (width: number, groupID: number | null = null) => {
+  vi.stubGlobal('innerWidth', width)
+  mocks.getUserApiKeys.mockResolvedValue({ items: [{ ...apiKey, group_id: groupID }] })
+  mocks.getAll.mockResolvedValue(groups)
   const wrapper = mount(UserApiKeysModal, {
-    props: {
-      show: false,
-      user: { id: 1, email: 'mobile@example.com', username: 'mobile' } as any,
-    },
-    global: {
-      stubs: {
-        BaseDialog: { template: '<div><slot /></div>' },
-        GroupBadge: true,
-        GroupOptionItem: true,
-        Teleport: { template: '<div><slot /></div>' },
-      },
-    },
+    attachTo: document.body,
+    props: { show: true, user: { id: 1, email: 'mobile@example.com', username: 'mobile' } as AdminUser },
+    global: { stubs: { BaseDialog: { template: '<div><slot /></div>' }, GroupBadge: true, GroupTagBadge: true } },
   })
-
-  await wrapper.setProps({ show: true })
   await flushPromises()
-  await nextTick()
   return wrapper
 }
 
 describe('UserApiKeysModal mobile group selector', () => {
-  beforeEach(() => {
-    getUserApiKeys.mockReset()
-    getAllGroups.mockReset()
-  })
-
-  it('wraps selected group names and constrains the dropdown to the viewport', () => {
-    expect(source).toContain(':wrap-name="true"')
-    expect(source).toContain('w-[calc(100vw-16px)]')
-    expect(source).toContain('sm:w-64')
-    expect(source).toContain('const DROPDOWN_VIEWPORT_PADDING = 8')
-    expect(source).toContain('const dropdownWidth = window.innerWidth < 640')
-    expect(source).toContain('? window.innerWidth - DROPDOWN_VIEWPORT_PADDING * 2')
-    expect(source).toContain('window.innerWidth - dropdownWidth - DROPDOWN_VIEWPORT_PADDING')
-    expect(source).toContain('data-test="group-selector-trigger"')
-    expect(source).toContain('max-w-full min-w-0 flex-wrap')
-  })
-
-  it('closes the group selector when the viewport size changes', () => {
-    expect(source).toContain("window.addEventListener('resize', closeGroupSelector)")
-    expect(source).toContain("window.removeEventListener('resize', closeGroupSelector)")
-  })
-
-  it.each([320, 390])('keeps a right-edge dropdown within a %dpx viewport', async (width) => {
-    const wrapper = await mountModal(width)
-    const trigger = wrapper.get('[data-test="group-selector-trigger"]')
-    trigger.element.getBoundingClientRect = () => ({
-      top: 80,
-      right: width,
-      bottom: 104,
-      left: width - 24,
-      width: 24,
-      height: 24,
-      x: width - 24,
-      y: 80,
-      toJSON: () => ({}),
-    })
-
-    await trigger.trigger('click')
-
-    expect(wrapper.get('.admin-action-menu').attributes('style')).toContain('left: 8px')
-    wrapper.unmount()
-  })
-
-  it('closes an open dropdown after a resize event', async () => {
+  it('keeps keys visible but blocks changes on a malformed catalog until retry', async () => {
+    mocks.getAll.mockResolvedValueOnce(null)
     const wrapper = await mountModal(390)
-    await wrapper.get('[data-test="group-selector-trigger"]').trigger('click')
-    expect(wrapper.find('.admin-action-menu').exists()).toBe(true)
+    expect(wrapper.text()).toContain(apiKey.name)
+    expect(wrapper.get('[role=combobox]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[role=alert] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role=combobox]').attributes('disabled')).toBeUndefined()
+    expect(mocks.updateApiKeyGroup).not.toHaveBeenCalled()
+  })
 
+  it.each([320, 390])('keeps a right-edge dropdown within a %dpx viewport', async width => {
+    const wrapper = await mountModal(width)
+    wrapper.get('.p-combobox .p-input').element.getBoundingClientRect = () => new DOMRect(width - 24, 80, 24, 24)
+    await wrapper.get('[role=combobox]').trigger('click')
+    await nextTick()
+    const panel = wrapper.get<HTMLElement>('.p-options').element
+    expect(parseFloat(panel.style.left)).toBeGreaterThanOrEqual(8)
+    expect(parseFloat(panel.style.left) + parseFloat(panel.style.width)).toBeLessThanOrEqual(width - 8)
+  })
+
+  it('keeps search open when the keyboard appears but dismisses it on rotation', async () => {
+    const wrapper = await mountModal(390)
+    const input = wrapper.get('[role=combobox]')
+    await input.trigger('click')
+    await input.setValue('bet')
+    vi.stubGlobal('innerHeight', 370)
     window.dispatchEvent(new Event('resize'))
     await nextTick()
+    expect(input.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.findAll('[role=option]')).toHaveLength(1)
+    expect(wrapper.get('[role=option]').text()).toContain('Second group')
+    vi.stubGlobal('innerWidth', 844)
+    window.dispatchEvent(new Event('resize'))
+    await nextTick()
+    expect(input.attributes('aria-expanded')).toBe('false')
+  })
 
-    expect(wrapper.find('.admin-action-menu').exists()).toBe(false)
-    wrapper.unmount()
+  it('keeps focus and clears search on Escape without closing the dialog or revealing the key', async () => {
+    const wrapper = await mountModal(320)
+    const input = wrapper.get('[role=combobox]')
+    expect(wrapper.text()).not.toContain(apiKey.key)
+    await input.trigger('click')
+    await input.setValue('Alpha')
+    await input.trigger('keydown', { key: 'Escape' })
+    expect(document.activeElement).toBe(input.element)
+    expect(wrapper.emitted('close')).toBeUndefined()
+    await input.trigger('click')
+    expect(wrapper.findAll('[role=option]')).toHaveLength(3)
+  })
+
+  it('only submits an explicit change and converts the ungrouped option to null', async () => {
+    const wrapper = await mountModal(390, 6)
+    const input = wrapper.get('[role=combobox]')
+    await input.trigger('click')
+    await wrapper.findAll('[role=option]')[1].trigger('click')
+    expect(mocks.updateApiKeyGroup).not.toHaveBeenCalled()
+    mocks.updateApiKeyGroup.mockResolvedValueOnce({ api_key: apiKey })
+    await input.trigger('click')
+    await wrapper.findAll('[role=option]')[0].trigger('click')
+    await flushPromises()
+    expect(mocks.updateApiKeyGroup).toHaveBeenCalledWith(1, null)
+    await input.trigger('click')
+    await wrapper.findAll('[role=option]')[0].trigger('click')
+    expect(mocks.updateApiKeyGroup).toHaveBeenCalledTimes(1)
+  })
+
+  it('selects by keyboard and reports automatically granted group access', async () => {
+    const wrapper = await mountModal(390)
+    mocks.updateApiKeyGroup.mockResolvedValueOnce({ api_key: { ...apiKey, group_id: 7 }, auto_granted_group_access: true, granted_group_name: 'Beta' })
+    const input = wrapper.get<HTMLInputElement>('[role=combobox]')
+    await input.trigger('click')
+    await input.setValue('Bet')
+    await input.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(mocks.updateApiKeyGroup).toHaveBeenCalledWith(1, 7)
+    expect(mocks.showSuccess).toHaveBeenCalledWith('admin.users.groupChangedWithGrant')
+    expect(input.element.value).toBe('Beta')
   })
 })

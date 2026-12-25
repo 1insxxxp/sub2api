@@ -1,76 +1,21 @@
 <template>
-  <BaseDialog :show="show" :title="t('admin.users.replaceGroupTitle')" width="narrow" @close="$emit('close')">
-    <div v-if="oldGroup" class="space-y-4">
-      <!-- 提示信息 -->
-      <p class="text-sm text-gray-600 dark:text-gray-400">
-        {{ t('admin.users.replaceGroupHint', { old: oldGroup.name }) }}
-      </p>
-
-      <!-- 当前分组 -->
-      <div class="admin-form-section !space-y-0 p-3">
-        <div class="flex items-center gap-2">
-          <Icon name="shield" size="sm" class="text-purple-500" />
-          <span class="font-medium text-gray-900 dark:text-white">{{ oldGroup.name }}</span>
-          <Icon name="arrowRight" size="sm" class="ml-auto text-gray-400" />
-          <span v-if="selectedGroupId" class="font-medium text-primary-600 dark:text-primary-400">
-            {{ availableGroups.find(g => g.id === selectedGroupId)?.name }}
-          </span>
-          <span v-else class="text-sm text-gray-400">?</span>
-        </div>
-      </div>
-
-      <!-- 可选分组列表 -->
-      <div v-if="availableGroups.length > 0" class="max-h-64 space-y-2 overflow-y-auto">
-        <label
-          v-for="group in availableGroups"
-          :key="group.id"
-          class="admin-choice-card flex cursor-pointer items-center gap-3 p-3 transition-all"
-          :class="selectedGroupId === group.id
-            ? 'admin-choice-card-active'
-            : ''"
-        >
-          <input
-            type="radio"
-            :value="group.id"
-            v-model="selectedGroupId"
-            class="sr-only"
-          />
-          <div
-            class="flex h-5 w-5 items-center justify-center rounded-full border-2 transition-all"
-            :class="selectedGroupId === group.id
-              ? 'border-primary-500 bg-primary-500'
-              : 'border-gray-300 dark:border-dark-500'"
-          >
-            <div v-if="selectedGroupId === group.id" class="h-2 w-2 rounded-full bg-white"></div>
-          </div>
-          <div class="flex-1">
-            <span class="font-medium text-gray-900 dark:text-white">{{ group.name }}</span>
-            <span class="ml-2 text-xs text-gray-400">{{ group.platform }}</span>
-          </div>
-        </label>
-      </div>
-
-      <!-- 无可选分组 -->
-      <div v-else class="py-6 text-center text-sm text-gray-400">
-        {{ t('admin.users.noOtherGroups') }}
+  <BaseDialog :show="show" :title="t('admin.users.replaceGroupTitle')" width="narrow"
+    :close-on-escape="!submitting" :show-close-button="!submitting" @close="emit('close')">
+    <div v-if="oldGroup" class="p-fields replacement">
+      <p>{{ t('admin.users.replaceGroupHint', { old: oldGroup.name }) }}</p>
+      <PFormField v-if="availableGroups.length" v-slot="{ controlId }" :label="t('admin.users.selectNewGroup')">
+        <PSelect :id="controlId" v-model="selectedGroupId" :label="t('admin.users.selectNewGroup')" :disabled="submitting" :options="options" />
+      </PFormField>
+      <p v-else class="p-help">{{ t('admin.users.noOtherGroups') }}</p>
+      <div v-if="target" class="p-form-divider replacement-preview">
+        <span>{{ oldGroup.name }}</span><PIcon name="arrowRight" /><strong>{{ target.name }}</strong>
       </div>
     </div>
-
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button @click="$emit('close')" class="btn btn-secondary px-5">{{ t('common.cancel') }}</button>
-        <button
-          @click="handleReplace"
-          :disabled="!selectedGroupId || submitting"
-          class="btn btn-primary px-6"
-        >
-          <svg v-if="submitting" class="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          {{ submitting ? t('common.saving') : t('admin.users.replaceGroupConfirm') }}
-        </button>
-      </div>
+      <PButton :disabled="submitting" @click="emit('close')">{{ t('common.cancel') }}</PButton>
+      <PButton variant="primary" :disabled="!target || !user" :loading="submitting" @click="handleReplace">
+        {{ t('admin.users.replaceGroupConfirm') }}
+      </PButton>
     </template>
   </BaseDialog>
 </template>
@@ -83,7 +28,7 @@ import { adminAPI } from '@/api/admin'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import type { AdminUser, AdminGroup } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PFormField, PIcon, PSelect } from '@/components/passion'
 
 interface Props {
   show: boolean
@@ -108,26 +53,44 @@ const availableGroups = computed(() => {
   )
 })
 
-watch(() => props.show, (v) => {
-  if (v) {
-    selectedGroupId.value = null
-  }
-})
+const options = computed(() => availableGroups.value.map(g => ({ value: g.id, label: [g.name, g.platform].filter(Boolean).join(' · ') })))
+const target = computed(() => availableGroups.value.find(g => g.id === selectedGroupId.value))
+let version = 0
+watch([() => props.show, () => props.user?.id, () => props.oldGroup?.id], (_, __, cleanup) => {
+  cleanup(() => { version++ })
+  selectedGroupId.value = null
+  submitting.value = false
+}, { immediate: true })
 
 const handleReplace = async () => {
-  if (!props.user || !props.oldGroup || !selectedGroupId.value) return
+  if (!props.show || !props.user || !props.oldGroup || !target.value || submitting.value) return
+  const request = version
   submitting.value = true
 
   try {
-    const result = await adminAPI.users.replaceGroup(props.user.id, props.oldGroup.id, selectedGroupId.value)
+    const result = await adminAPI.users.replaceGroup(props.user.id, props.oldGroup.id, target.value.id)
+    if (request !== version) return
     appStore.showSuccess(t('admin.users.replaceGroupSuccess', { count: result.migrated_keys }))
     emit('success')
     emit('close')
   } catch (error) {
+    if (request !== version) return
     appStore.showError(extractApiErrorMessage(error, t('common.error')))
     console.error('Failed to replace group:', error)
   } finally {
-    submitting.value = false
+    if (request === version) submitting.value = false
   }
 }
 </script>
+
+<style scoped>
+.replacement { overflow-wrap: anywhere; }
+.replacement-preview { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--p-space-12); align-items: center; }
+.replacement-preview strong { text-align: end; font-weight: 500; }
+.replacement-preview .p-icon { color: var(--p-color-text-secondary); }
+@media (max-width: 639px) {
+  .replacement-preview { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); }
+  .replacement-preview .p-icon { transform: rotate(90deg); }
+  .replacement-preview strong { text-align: start; }
+}
+</style>

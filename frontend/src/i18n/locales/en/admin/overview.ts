@@ -727,7 +727,8 @@ export default {
       failedToUpdateAllowedGroups: 'Failed to update allowed groups',
       // User Group Configuration
       groupConfig: 'User Group Configuration',
-      groupConfigHint: 'Configure custom rate multipliers for user {email} (overrides group defaults)',
+      groupConfigHint: 'Custom rates override group defaults. Leave a rate blank to use the default.',
+      invalidCustomRate: 'Enter at least 0.001 or leave blank for the default rate.',
       exclusiveGroups: 'Exclusive Groups',
       publicGroups: 'Public Groups (Default Available)',
       restrictPublicGroups: 'Restrict accessible public groups',

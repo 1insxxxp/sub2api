@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -11,10 +11,22 @@ from check_public import intercept
 
 
 USER = dict(id=88, email='desk@example.invalid', username='Desk', role='sub_admin', status='active',
-            balance=40, concurrency=3, created_at='2026-12-03T10:00:00Z', subscriptions=[])
+            balance=40, concurrency=3, created_at='2026-12-03T10:00:00Z', subscriptions=[],
+            allowed_groups=[1], restrict_public_groups=True, group_rates={1: 0.8})
 SOURCE = dict(id=49, type='admin_balance', amount=26.125, refunded_amount=6, refundable_amount=20.125,
               rebate_amount=2.6125, rebate_status='known', refundable=True, used_at='2026-12-21T12:30:00Z',
               notes='Reference' * 6)
+GROUPS = [
+    dict(id=1, name='Alpha', platform='openai', is_exclusive=True, status='active', subscription_type='standard',
+         rate_multiplier=1, description='Private workspace'),
+    dict(id=2, name='Public Beta', platform='gemini', is_exclusive=False, status='active', subscription_type='standard',
+         rate_multiplier=1.1, description='Public workspace', tag='Test', peak_rate_enabled=True,
+         peak_start='10:00', peak_end='21:00', peak_rate_multiplier=1.2),
+    dict(id=3, name='Exclusive-' + 'long-group-name-' * 3, platform='anthropic', is_exclusive=True,
+         status='active', subscription_type='standard', rate_multiplier=1.5),
+    dict(id=4, name='Monthly', platform='gemini', is_exclusive=True, status='active', subscription_type='subscription', rate_multiplier=1),
+    dict(id=5, name='Disabled', platform='gemini', is_exclusive=True, status='inactive', subscription_type='standard', rate_multiplier=1),
+]
 FIXTURES = {
     '/admin/users': dict(items=[USER], total=1, pages=1, page=1, page_size=20),
     '/admin/users/88/attributes': [dict(attribute_id=44, value='keep')],
@@ -27,6 +39,26 @@ FIXTURES = {
         dict(platform='anthropic', daily_limit_usd=45, daily_usage_usd=12.5, weekly_usage_usd=17, monthly_usage_usd=32),
         dict(platform='future_' * 6, daily_limit_usd=0, monthly_limit_usd=312.5),
     ]),
+    '/admin/users/88/balance-history': dict(items=[
+        dict(id=201, type='checkin_reward', value=2, status='used', created_at='2026-12-20T10:00:00Z',
+             used_at='2026-12-20T10:00:00Z', notes='check-in reward'),
+        dict(id=202, type='empty_response', value=0.19, status='used', created_at='2026-12-21T10:00:00Z',
+             used_at='2026-12-21T10:00:00Z', notes='empty response compensation for usage log #202'),
+        dict(id=203, type='admin_balance', value=-1.25, status='used', created_at='2026-12-22T10:00:00Z',
+             used_at='2026-12-22T10:00:00Z', notes='manual adjustment ' + 'reference' * 7),
+        dict(id=204, type='subscription', value=30, validity_days=30, status='used', created_at='2026-12-23T10:00:00Z',
+             used_at='2026-12-23T10:00:00Z', group=GROUPS[2]),
+        *[dict(id=205+i, type='balance', value=1, created_at='2026-12-23T11:00:00Z') for i in range(11)],
+    ], total=16, page=1, page_size=15, pages=2, total_recharged=42.5),
+    '/admin/users/88/api-keys': dict(items=[
+        dict(id=301, user_id=88, name='Desk key', key='sk-live-example-key-0123456789abcdef', status='active',
+             group_id=1, created_at='2026-12-20T10:00:00Z', group=dict(id=1, name='Alpha', platform='openai',
+             subscription_type='standard', rate_multiplier=1, peak_rate_enabled=False)),
+        dict(id=302, user_id=88, name='long-key-name-' * 4, key='shortfixture', status='expired',
+             group_id=None, created_at='2026-12-23T12:00:00Z'),
+    ], total=2, page=1, page_size=20),
+    '/admin/groups/all': GROUPS[:-1],
+    '/admin/groups': dict(items=GROUPS, total=len(GROUPS), pages=1, page=1, page_size=1000),
 }
 READ_BATCH = {'/admin/dashboard/users-usage': dict(stats={}), '/admin/user-attributes/batch': dict(attributes={}),
               '/admin/users/platform-quotas/batch': dict(platform_quotas={})}
@@ -51,6 +83,13 @@ def check(browser, args, width, theme):
         if req.method != 'GET':
             errors.append((req.method, path))
             return route.abort()
+        if path == '/admin/users/88/balance-history':
+            query, ledger = parse_qs(url.query), FIXTURES[path]
+            if query.get('type'):
+                items = [r for r in ledger['items'] if r['type'] == query['type'][0]]
+                return route.fulfill(json=dict(code=0, data=dict(ledger, items=items, total=len(items), pages=1)))
+            if query.get('page') == ['2']:
+                return route.fulfill(json=dict(code=0, data=dict(ledger, items=[dict(ledger['items'][0], id=216, value=9)], page=2)))
         if path in FIXTURES:
             return route.fulfill(json=dict(code=0, data=FIXTURES[path]))
         return mock_api(route, args.port)
@@ -60,6 +99,8 @@ def check(browser, args, width, theme):
         localStorage.setItem('auth_token', 'fixture-only');
         localStorage.setItem('auth_user', JSON.stringify({json.dumps(ADMIN)}));
         localStorage.setItem('theme', '{theme}');
+        localStorage.setItem('user-hidden-columns', '["notes","subscriptions","usage","concurrency","balance_platform_quota","registration_ip","last_login_ip"]');
+        localStorage.setItem('user-column-settings-version', '4');
         localStorage.setItem('admin_guide_19_admin_v4_interactive', 'true');
     """)
     page = ctx.new_page()
@@ -81,15 +122,15 @@ def check(browser, args, width, theme):
         metrics = panel.evaluate('''el => {
           const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
           const title = getComputedStyle(el.querySelector('.modal-title'));
-          const footer = el.querySelector('.modal-footer'), buttons = [...footer.querySelectorAll('button')];
+          const footer = el.querySelector('.modal-footer:not(:has(.p-pagination))'), buttons = footer ? [...footer.querySelectorAll('button')] : [];
           const [first,last] = buttons.map(b=>b.getBoundingClientRect());
           return {width:rect.width, bottom:rect.bottom, radius:style.borderTopLeftRadius, color:style.backgroundColor,
             header:el.querySelector('.modal-header').offsetHeight,
-            title:[title.fontSize,title.lineHeight], spaced:first.right < last.left && first.left-rect.left <= 13 && rect.right-last.right <= 13,
-            overflow:[...el.querySelectorAll('.modal-body, .modal-footer, form, .quota-table, .quota-field, .p-field, .p-amount-lines, .p-form-row, .p-form-pair, .p-form-divider')]
+            title:[title.fontSize,title.lineHeight], spaced:buttons.length < 2 || first.right < last.left && first.left-rect.left <= 13 && rect.right-last.right <= 13,
+            overflow:[...el.querySelectorAll('.modal-body, .modal-footer, form, .quota-table, .quota-field, .p-field, .p-amount-lines, .p-form-row, .p-form-pair, .p-form-divider, .p-record-row, .member-identity, .key-option, .group-rate')]
               .filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>x.className),
-            sizes:buttons.map(b=>b.offsetHeight), footer:footer.offsetHeight,
-            summary:footer.querySelector('.p-amount-lines')?.offsetHeight || 0};
+            sizes:buttons.map(b=>b.offsetHeight), footer:footer?.offsetHeight || 0,
+            summary:footer?.querySelector('.p-amount-lines')?.offsetHeight || 0};
         }''')
         assert not metrics['overflow'] and metrics['spaced'], (name, metrics)
         assert metrics['radius'] == '12px' and metrics['title'] == ['20px', '26px'], metrics
@@ -99,8 +140,9 @@ def check(browser, args, width, theme):
             assert metrics['width'] == width and metrics['bottom'] == height, metrics
         elif normal:
             assert metrics['width'] == 540, metrics
-        assert min(metrics['sizes']) >= (44 if width < 1024 else 32), metrics
-        if width >= 1024:
+        if metrics['sizes']:
+            assert min(metrics['sizes']) >= (44 if width < 1024 else 32), metrics
+        if width >= 1024 and metrics['footer']:
             assert metrics['footer'] == 56 + (8 + metrics['summary'] if metrics['summary'] else 0), metrics
         if args.screenshots:
             page.screenshot(path=args.screenshots / f'{name}-{width}-{theme}.png', animations='disabled')
@@ -150,9 +192,95 @@ def check(browser, args, width, theme):
     close.click()
     expect(panel).to_be_hidden()
 
+    trigger = page.locator('.action-menu-trigger:visible').first
+    menu = page.get_by_role('menu', name='更多', exact=True)
+    trigger.focus()
+    trigger.press('ArrowUp')
+    expect(menu.get_by_role('menuitem').last).to_be_focused()
+    expect(menu).to_have_attribute('data-keyboard', 'true')
+    page.keyboard.press('Home')
+    expect(menu.get_by_role('menuitem').first).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(trigger).to_be_focused()
+    expect(menu).to_be_hidden()
+
     def open_action(label):
-        page.locator('.action-menu-trigger:visible').first.click()
-        page.locator('.action-menu-content').get_by_role('button', name=label, exact=True).click()
+        trigger.tap() if width < 1024 else trigger.click()
+        expect(menu).to_be_in_viewport(ratio=0.99)
+        expect(menu).to_have_attribute('data-keyboard', 'false')
+        expect(menu.get_by_role('menuitem')).to_have_count(7)
+        action = menu.get_by_role('menuitem', name=label, exact=True)
+        assert action.bounding_box()['height'] >= (44 if width < 1024 else 32)
+        if label == 'API密钥' and args.screenshots:
+            page.screenshot(path=args.screenshots / f'actions-{width}-{theme}.png')
+        action.tap() if width < 1024 else action.click()
+        expect(menu).to_be_hidden()
+
+    open_action('API密钥')
+    expect(panel.locator('.p-record-row')).to_have_count(2)
+    combo = panel.get_by_role('combobox').first
+    expect(combo).to_have_value('Alpha')
+    expect(panel).not_to_contain_text('shortfixture')
+    inspect('api-keys', normal=False)
+    combo.tap() if width < 1024 else combo.click()
+    combo.fill('Beta')
+    expect(panel.get_by_role('option')).to_have_count(1)
+    expect(panel.get_by_role('option')).to_contain_text('Public workspace')
+    popup = panel.locator('.p-options[data-open=true]')
+    expect(popup).to_be_in_viewport(ratio=0.99)
+    bounds = popup.bounding_box()
+    assert bounds['x'] >= 7 and bounds['x'] + bounds['width'] <= width - 7, bounds
+    inspect('key-search', normal=False)
+    page.keyboard.press('Escape')
+    expect(combo).to_be_focused()
+    expect(combo).to_have_value('Alpha')
+    page.keyboard.press('Escape')
+    expect(panel).to_be_hidden()
+
+    open_action('分组')
+    expect(panel.locator('.p-record-row')).to_have_count(3)
+    expect(panel.locator('[data-test=restrict-public]')).to_be_checked()
+    inspect('allowed-groups', normal=False)
+    rate = panel.locator('#group-custom-rate-1')
+    expect(rate).to_have_value('0.8')
+    rate.fill('0')
+    save = panel.locator('footer [data-variant=primary]')
+    expect(save).to_be_disabled()
+    expect(rate).to_have_attribute('aria-invalid', 'true')
+    rate.fill('')
+    expect(save).to_be_enabled()
+    panel.locator('[data-test=restrict-public]').uncheck()
+    expect(panel.get_by_role('checkbox', name='Public Beta')).to_have_count(0)
+    expect(save).to_be_in_viewport()
+    page.keyboard.press('Escape')
+    expect(panel).to_be_hidden()
+
+    open_action('充值记录')
+    expect(panel.locator('.ledger-entry')).to_have_count(15)
+    expect(panel.locator('.ledger-entry').first).to_contain_text('签到奖励')
+    expect(panel).to_contain_text('用量记录 #202')
+    inspect('balance-history', normal=False)
+    panel.get_by_role('button', name='下一页').click()
+    expect(panel.locator('.ledger-value').first).to_contain_text('+$9.00')
+    panel.get_by_role('combobox').click()
+    panel.get_by_role('option', name='空响应补偿').click()
+    expect(panel.locator('.ledger-value').first).to_contain_text('+$0.19')
+    expect(panel.locator('.p-pagination')).to_have_count(0)
+    page.keyboard.press('Escape')
+    expect(panel).to_be_hidden()
+
+    details = page.locator('[data-mobile-table-row] details:not([open]) > summary:visible')
+    if details.count():
+        details.first.click()
+    page.locator('.p-data-table').get_by_text('专属', exact=True).first.click()
+    page.locator('.p-data-table').get_by_role('button', name='Alpha', exact=True).first.click()
+    panel.get_by_role('combobox').click()
+    expect(panel.get_by_role('option')).to_have_count(1)
+    panel.get_by_role('option').click()
+    expect(panel.locator('.replacement-preview')).to_contain_text('Exclusive-')
+    inspect('replace-group', normal=False)
+    page.keyboard.press('Escape')
+    expect(panel).to_be_hidden()
 
     open_action('充值')
     panel.locator('#balance-amount').fill('0.00125')

@@ -5,6 +5,24 @@
 .p-form-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr)); gap: var(--p-space-16); }
 .p-form-divider { min-width: 0; border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
 .p-form-divider .p-help, .p-form-pair .p-help { font: var(--p-type-caption); }
+.p-record-list { min-width: 0; overflow-wrap: anywhere; }
+.p-record-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: var(--p-space-8) var(--p-space-16);
+  min-height: 40px;
+  padding-block: var(--p-space-8);
+  border-top: 1px solid var(--p-color-border-subtle);
+  font: 400 0.875rem/1.5rem var(--p-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.p-record-row > * { min-width: 0; }
+.p-record-title { font: 500 0.875rem/1.25rem var(--p-font-sans); }
+.p-record-meta { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+@media (max-width: 639px) {
+  .p-record-row[data-stack] { grid-template-columns: minmax(0, 1fr); }
+}
 .p-choice-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));

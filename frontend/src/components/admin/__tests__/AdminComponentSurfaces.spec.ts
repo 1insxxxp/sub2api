@@ -49,6 +49,14 @@ describe('admin component surface unification', () => {
       expect(source).toContain('<PFormField')
       expect(source).toContain('<PSelect')
       expect(source).not.toContain('admin-form-section')
+    } else if (['../user/UserBalanceHistoryModal.vue', '../user/UserAllowedGroupsModal.vue', '../user/UserApiKeysModal.vue'].includes(relativeFile)) {
+      expect(source).toContain('<UserDialogIdentity')
+      expect(source).toContain('p-record-row')
+      expect(source).not.toContain('brand-floating-card')
+    } else if (relativeFile === '../user/GroupReplaceModal.vue') {
+      expect(source).toContain('<PSelect')
+      expect(source).toContain('<PButton')
+      expect(source).not.toContain('admin-choice-card')
     } else if (relativeFile === '../usage/UsageFilters.vue') {
       expect(source).toContain('<PListToolbar')
     } else if (relativeFile === '../usage/UsageCleanupDialog.vue') {

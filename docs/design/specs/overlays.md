@@ -75,7 +75,7 @@ type Props = Overlay & {
   openDelay?: number; closeDelay?: number // 0,80
 }
 type Events = OverlayEvents
-type Slots = { trigger: Slot<{ open: boolean; controls: string; toggle: () => void }>; default: Slot<{ close: () => void }> }
+type Slots = { trigger: Slot<{ open: boolean; controls: string; toggle: () => void; triggerProps: Record<string, unknown> }>; default: Slot<{ close: () => void }> }
 type Methods = { reposition: () => void }
 ```
 
@@ -133,8 +133,8 @@ interactive=true 必须提供 label，triggerMode 必须为 click 或 manual。
 
 ```ts
 type MenuItem = { key: Key; label: string; icon?: IconName; disabled?: boolean; tone?: 'neutral' | 'danger'; href?: string; separatorBefore?: boolean }
-type Props = Overlay & { items: MenuItem[]; label: string }
-type Events = OverlayEvents & { select: [key: Key] }
+type Props = { open?: boolean; items: readonly MenuItem[]; label: string }
+type Events = { 'update:open': [open: boolean]; select: [key: Key] }
 type Slots = { trigger: Slot<{ open: boolean; controls: string; toggle: () => void }> }
 type Methods = { focusFirst: () => void }
 ```
@@ -167,13 +167,13 @@ type Methods = { focusFirst: () => void }
 
 ```vue
 <PMenu v-model:open="menuOpen" :items="accountActions" label="账号操作" @select="runAction">
-  <template #trigger="menu"><PIconButton icon="more" label="更多操作" :expanded="menu.open" :controls="menu.controls" @click="menu.toggle" /></template>
+  <template #trigger="menu"><PIconButton icon="more" label="更多操作" v-bind="menu.triggerProps" /></template>
 </PMenu>
 ```
 
 ### 兼容
 
-规划组件。原菜单中的表单、选择和多级内容不能机械塞入 menuitem，需逐项选择合适模式。图标名按真实 IconName 校验。
+已在用户管理接入。将 triggerProps 完整绑定到单个按钮或 PIconButton，保留锚点、点击、方向键和 aria 属性。用户用触控或鼠标打开时隐藏焦点框，键盘操作采用中性焦点描边。菜单可在可用空间内滚动。原菜单中的表单、选择和多级内容不能机械塞入 menuitem，需逐项选择合适模式。图标名按真实 IconName 校验。
 
 ### 验收
 
@@ -227,6 +227,8 @@ role=dialog/原生 dialog，aria-modal=true，标题关联。description 存在�
 小于 640px 时全宽贴底，仅上方两角保留圆角。触屏操作至少 44px，页脚留安全区。首尾固定、正文独立滚动，极短屏允许整面板滚动防止遮挡。打开后改变尺寸不重建表单。旧 `BaseDialog` 保留可视视口、传送、层级与关闭契约，和 `PDialog` 共享样式和 Tab 循环。新增页面优先选择原生 `PDialog`。平台限额一类的矩阵在窄屏转成带字段名的逐项编辑，同一字段只挂载一次。
 
 `MemberActionForm`：在 `.p-fields` 内，带尾部按钮的字段用 `.p-form-row`，首项可收缩，动作间距 8px；两个关联字段用 `.p-form-pair`，容器不足 320px 自动单列。独立权限分区用 `.p-form-divider`，不嵌套卡片。下拉选项最小高 36px，触屏 44px，长来源允许换行。金额按 `dl.p-amount-lines` 的 `dt/dd` 成对排列，使用等宽数字、右边对齐，保留业务精度。提交前的结果金额放在页脚按钮上方，不随正文滚走，极短屏按整窗滚动处理。选择来源不能隐式提交或自动选第一条。
+
+`MemberRecordList` 在 `.p-record-list` 中按 `.p-record-row` 分隔，行高至少 40px，上下各 8px，正文 14/24，`.p-record-title` 为 14/20 中等字重，`.p-record-meta` 用次要文字色。流水金额右对齐并使用等宽数字，备注自然换行。含长分组选择的行加 `data-stack`，宽度不足 640px 时转为单列。用户切换后忽略过期响应。展示脱敏密钥，分组目录失败时仅保留只读信息与重试。清空已有倍率写入 null。
 
 ### 示例
 

@@ -2,6 +2,10 @@
 
 **2026-12-25 · WorkspaceDateRange**：实际查看工作区 Usage 和 Logs 的快捷时间、日历和翻月。时间范围控件复用 `PDateRangePicker`，桌面采用单月、方向按钮、连续中性范围和反色端点；手机把字段和提交放在月历之前。现有接口按日期查询，保留原预设和确认流程，不照搬日志的时分输入和时区切换。详见[日期范围](../specs/selection.md#pdaterangepicker)。
 
+## 成员记录与快捷命令
+
+2026 年 12 月 25 日。实点 Activity 的事件详情和筛选，以及 Invoices 状态选择。记录行最小高 40px，正文 14/24，上下各 8px。展开样例高 132px，标题 14/20、500。详情操作高 32px，圆角 6px。事件筛选抽屉宽 360px。账单状态选择高 36px，正文 14/20。本站将记录应用到[成员弹窗](../specs/overlays.md#pdialog)，长内容自然增高。快捷命令采用 [PMenu](../specs/overlays.md#pmenu)，窄屏编辑保留独立底部弹窗。
+
 ## 目的
 
 本文记录 PassionAPI 当前实际采用的 Vercel 参考细节，并把它们转换为 Passion UI 自有的规则、组件和页面模式。它是后续逐页重构的入口，不要求把 Vercel 的整站视觉复制到每个页面。

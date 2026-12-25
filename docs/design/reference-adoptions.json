@@ -9,6 +9,51 @@
   },
   "entries": [
     {
+      "id": "vercel-member-records",
+      "source": "https://vercel.com/dashboard",
+      "observed": [
+        "Activity row 40px, 14/24 regular, 8px vertical padding. Expanded row 132px with 14/20 medium title.",
+        "Event details action 32px, radius 6px. Event filter drawer 360px.",
+        "Invoices status picker 36px, regular 14/20, 12px start and 36px end padding."
+      ],
+      "passionRule": "Keep record rows flat and amounts aligned. Anchor the action menu to its trigger and use a full-width sheet on narrow screens for editing.",
+      "patterns": [
+        "MemberRecordList"
+      ],
+      "components": [
+        "PMenu",
+        "PAvatar",
+        "PStatusBadge",
+        "PSelect",
+        "PCombobox",
+        "PPagination",
+        "PCheckbox",
+        "PNumberInput",
+        "PInlineAlert",
+        "PButton"
+      ],
+      "implementation": [
+        "frontend/src/components/passion/overlays/PMenu.vue",
+        "frontend/src/components/passion/overlays/formDialog.css",
+        "frontend/src/views/admin/UsersView.vue",
+        "frontend/src/components/admin/user/GroupReplaceModal.vue",
+        "frontend/src/components/admin/user/UserAllowedGroupsModal.vue",
+        "frontend/src/components/admin/user/UserApiKeysModal.vue",
+        "frontend/src/components/admin/user/UserBalanceHistoryModal.vue",
+        "frontend/src/components/admin/user/UserDialogIdentity.vue",
+        "frontend/src/components/admin/user/UserKeyGroupOption.vue"
+      ],
+      "status": "adopted",
+      "evidence": [
+        "docs/design/specs/overlays.md",
+        "frontend/passion-preview/check_user_forms.py",
+        "frontend/src/components/passion/__tests__/menu.spec.ts",
+        "frontend/src/components/admin/user/__tests__/GroupReplaceModal.spec.ts",
+        "frontend/src/components/admin/user/__tests__/UserAllowedGroupsModal.spec.ts",
+        "frontend/src/components/admin/user/__tests__/UserApiKeysModal.mobile.spec.ts"
+      ]
+    },
+    {
       "id": "vercel-access-policy",
       "source": "https://vercel.com/dashboard",
       "observed": ["Key Issuers: 24/32 semibold page heading, 36px main action, 14px medium type and 6px corners", "Security & Privacy: 20/26 semibold sections and 32px secondary actions", "Access Groups controls unavailable on the observed plan"],

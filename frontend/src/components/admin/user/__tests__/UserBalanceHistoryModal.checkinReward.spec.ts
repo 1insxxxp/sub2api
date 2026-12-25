@@ -120,7 +120,7 @@ describe('UserBalanceHistoryModal check-in reward history', () => {
       global: {
         stubs: {
           BaseDialog: { template: '<div><slot /></div>' },
-          Select: SelectStub,
+          PSelect: SelectStub,
           Icon: true
         }
       }
@@ -142,7 +142,7 @@ describe('UserBalanceHistoryModal check-in reward history', () => {
     const wrapper = mount(UserBalanceHistoryModal, {
       props: { show: false, user },
       global: {
-        stubs: { BaseDialog, Select: SelectStub, Icon: true }
+        stubs: { BaseDialog, PSelect: SelectStub, Icon: true }
       }
     })
 
@@ -181,7 +181,7 @@ describe('UserBalanceHistoryModal check-in reward history', () => {
       global: {
         stubs: {
           BaseDialog: { template: '<div><slot /></div>' },
-          Select: SelectStub,
+          PSelect: SelectStub,
           Icon: true
         }
       }
@@ -193,7 +193,7 @@ describe('UserBalanceHistoryModal check-in reward history', () => {
     expect(wrapper.text()).toContain('Empty Response Compensation')
     expect(wrapper.text()).toContain('+$0.19')
     expect(wrapper.text()).toContain('Usage record #7669084')
-    expect(wrapper.get('select').text()).toContain('Empty Response Compensation')
+    expect(wrapper.findComponent(SelectStub).text()).toContain('Empty Response Compensation')
     expect(wrapper.text()).not.toContain('Unknown')
     expect(wrapper.text()).not.toContain('Empty response compensation for usage log')
     expect(wrapper.text()).not.toContain('EMPTY-CO...')

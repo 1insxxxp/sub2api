@@ -3,6 +3,7 @@
   "status": "preview",
   "specVersion": "0.4.0",
   "preview": [
+    "PMenu",
     "PDateRangePicker",
     "PAppShell", "PBadge", "PButton", "PChartFrame", "PCheckbox", "PCodeBlock", "PCombobox", "PDialog",
     "PConfirmDialog", "PDataTable", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput",
@@ -71,6 +72,23 @@
     { "name": "PSettingsSection", "layer": "layout", "existing": [], "action": "extract" }
   ],
   "patterns": [
+    {
+      "name": "MemberRecordList",
+      "status": "adopted",
+      "source": "vercel-member-records",
+      "components": [
+        "PMenu",
+        "PAvatar",
+        "PStatusBadge",
+        "PSelect",
+        "PCombobox",
+        "PPagination",
+        "PCheckbox",
+        "PNumberInput",
+        "PInlineAlert",
+        "PButton"
+      ]
+    },
     { "name": "AccessPolicyEditor", "status": "adopted", "source": "vercel-access-policy", "components": ["PSettingsSection", "PFormField", "PCheckbox", "PSearchInput", "PStatusBadge", "PIconButton", "PButton", "PInlineAlert"] },
     { "name": "MemberActionForm", "status": "adopted", "source": "vercel-member-actions", "components": ["PFormField", "PInput", "PTextarea", "PSelect", "PCheckbox", "PIconButton", "PButton", "PInlineAlert"] },
     { "name": "ResponsiveFormDialog", "status": "adopted", "source": "vercel-form-dialog", "components": ["PDialog", "PIconButton", "PButton", "PFormField", "PInput", "PSelect", "PNumberInput", "PSwitch", "PInlineAlert"] },

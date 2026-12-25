@@ -72,6 +72,7 @@ type Methods = FocusMethods
 ```ts
 type Props = Field & Control & {
   modelValue: Value | null; query: string; options: Choice[]
+  closeOnWidthChange?: boolean // 默认 false。开启时宽度变化关闭，软键盘仅改变高度时重新定位。
   allowCustom?: boolean // false
   filterMode?: 'local' | 'remote' // local
   placeholder?: string; emptyLabel: string; loadingLabel: string; queryError?: string

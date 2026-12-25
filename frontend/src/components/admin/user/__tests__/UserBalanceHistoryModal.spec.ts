@@ -22,7 +22,7 @@ function deferred() {
 async function openDialog() {
   const wrapper = mount(UserBalanceHistoryModal, {
     props: { show: false, user: { id: 1, email: 'one@example.com', balance: 1 } as AdminUser },
-    global: { stubs: { BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }, Icon: true, Select: true } }
+    global: { stubs: { BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' } } }
   })
   await wrapper.setProps({ show: true })
   return wrapper
@@ -48,15 +48,16 @@ describe('UserBalanceHistoryModal request ordering', () => {
     const current = deferred()
     mocks.getUserBalanceHistory.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
     const wrapper = await openDialog()
-    wrapper.findComponent({ name: 'Select' }).vm.$emit('change', 'balance')
+    await wrapper.get('[role=combobox]').trigger('click')
+    await wrapper.findAll('[role=option]')[1].trigger('click')
     await flushPromises()
     old.resolve(result(10))
     await flushPromises()
-    expect(wrapper.find('svg.animate-spin').exists()).toBe(true)
+    expect(wrapper.find('.p-spinner').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('History 10')
     current.resolve(result(20))
     await flushPromises()
-    expect(wrapper.find('svg.animate-spin').exists()).toBe(false)
+    expect(wrapper.find('.p-spinner').exists()).toBe(false)
     expect(wrapper.text()).toContain('History 20')
   })
 
@@ -77,6 +78,21 @@ describe('UserBalanceHistoryModal request ordering', () => {
     const wrapper = await openDialog()
     await flushPromises()
     expect(console.error).toHaveBeenCalledWith('Failed to load balance history:', error)
-    expect(wrapper.find('svg.animate-spin').exists()).toBe(false)
+    expect(wrapper.find('.p-spinner').exists()).toBe(false)
+  })
+
+  it('never shows the previous history or totals when switching users fails and allows retry', async () => {
+    mocks.getUserBalanceHistory.mockResolvedValueOnce(result(10)).mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(result(20))
+    const wrapper = await openDialog()
+    await flushPromises()
+    expect(wrapper.text()).toContain('History 10')
+    await wrapper.setProps({ user: { id: 2, email: 'new@example.invalid' } as AdminUser, hideActions: true })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('History 10')
+    expect(wrapper.text()).not.toContain('$10.00')
+    expect(wrapper.find('.ledger-actions .p-actions').exists()).toBe(false)
+    await wrapper.get('[role=alert] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('History 20')
   })
 })
