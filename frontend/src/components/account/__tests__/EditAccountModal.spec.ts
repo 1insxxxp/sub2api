@@ -331,6 +331,87 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
   })
 }
 
+describe('EditAccountModal API credential controls', () => {
+  beforeEach(() => {
+    updateAccountMock.mockReset().mockResolvedValue(buildAccount())
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+  })
+
+  it('uses linked shared credential inputs while keeping stored secrets out of the fields', async () => {
+    const account = buildAccount()
+    account.credentials.wallet_access_token = 'saved-wallet-secret'
+    const wrapper = mountModal(account)
+    const fields = wrapper.get('[data-testid="edit-api-credentials"]')
+    for (const input of fields.findAll('input[type="text"], input[type="password"]')) {
+      expect(input.element.parentElement?.classList.contains('p-input')).toBe(true)
+      expect(input.attributes('id')).toBeTruthy()
+      expect(fields.find(`label[for="${input.attributes('id')}"]`).exists()).toBe(true)
+    }
+    const secrets = fields.findAll<HTMLInputElement>('input[type="password"]')
+    expect(secrets).toHaveLength(2)
+    for (const secret of secrets) {
+      expect(secret.element.value).toBe('')
+      expect(secret.attributes('autocomplete')).toBe('new-password')
+      expect(secret.attributes('aria-describedby')).toBeTruthy()
+      expect(fields.find(`#${secret.attributes('aria-describedby')}`).exists()).toBe(true)
+    }
+    wrapper.unmount()
+  })
+
+  it('names adaptive endpoints and keeps the saved per-protocol addresses', async () => {
+    const account = buildAccount()
+    account.platform = 'zhipu'
+    account.credentials = { api_key: 'fixture', account_mode: 'payg', api_protocol: 'adaptive',
+      api_base_urls: { chat_completions: 'https://chat.invalid/v1', anthropic: 'https://claude.invalid' } }
+    const wrapper = mountModal(account)
+    const endpoints = wrapper.get('[data-testid="edit-api-endpoints"]')
+    expect(endpoints.element.tagName).toBe('FIELDSET')
+    const inputs = endpoints.findAll<HTMLInputElement>('input')
+    expect(inputs.map(input => input.element.value)).toEqual(['https://chat.invalid/v1', 'https://claude.invalid'])
+    for (const input of inputs) {
+      expect(input.element.parentElement?.classList.contains('p-input')).toBe(true)
+      expect(endpoints.find(`label[for="${input.attributes('id')}"]`).exists()).toBe(true)
+    }
+    wrapper.unmount()
+  })
+
+  it.each(['openai', 'novelai'])('saves image protocol %s and keeps an untouched stored API key', async (protocol) => {
+    const account = buildAccount()
+    account.credentials.image_protocol = protocol === 'openai' ? 'novelai' : 'openai'
+    const wrapper = mountModal(account)
+    const group = wrapper.get('[data-testid="edit-openai-image-protocol"]')
+    expect(group.attributes('role')).toBe('radiogroup')
+    await group.get(`input[value="${protocol}"]`).setValue(true)
+    expect(updateAccountMock).not.toHaveBeenCalled()
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const credentials = updateAccountMock.mock.calls[0]?.[1]?.credentials
+    expect(credentials?.image_protocol).toBe(protocol === 'novelai' ? 'novelai' : undefined)
+    expect(credentials?.api_key).toBe('sk-test')
+    wrapper.unmount()
+  })
+
+  it('uses shared mode and protocol groups without submitting or losing a typed key', async () => {
+    const account = buildAccount()
+    account.platform = 'opencode_go'
+    account.credentials.account_mode = 'zen'
+    account.credentials.api_protocol = 'adaptive'
+    const wrapper = mountModal(account)
+    const secret = wrapper.get('input[type="password"]')
+    await secret.setValue('replacement-fixture')
+    const mode = wrapper.get('[data-testid="edit-opencode-account-mode"]')
+    expect(mode.attributes('role')).toBe('radiogroup')
+    expect((mode.get('input[value="zen"]').element as HTMLInputElement).checked).toBe(true)
+    await mode.get('input[value="go"]').setValue(true)
+    const protocol = wrapper.get('[data-testid="edit-api-protocol"]')
+    expect(protocol.attributes('role')).toBe('radiogroup')
+    await protocol.get('input[value="chat_completions"]').setValue(true)
+    expect((secret.element as HTMLInputElement).value).toBe('replacement-fixture')
+    expect(updateAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
 describe('EditAccountModal', () => {
   it.each(['', ' new-wallet-token '])('keeps or replaces the stored wallet token for input %j', async (value) => {
     const account = buildAccount()
@@ -797,9 +878,9 @@ describe('EditAccountModal', () => {
 
     it('offers the provider modes and keeps customised endpoints when switching mode', async () => {
       const wrapper = mountModal(commandCodeAccount())
-      const modeButtons = wrapper.get('[data-testid="edit-generic-account-mode"]').findAll('button')
-      expect(modeButtons.map(button => button.text())).toEqual(['standard', 'team'])
-      await modeButtons[1].trigger('click')
+      const modes = wrapper.get('[data-testid="edit-generic-account-mode"]')
+      expect(modes.findAll('label').map(label => label.text())).toEqual(['standard', 'team'])
+      await modes.get('input[value="team"]').setValue(true)
       await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
       expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
@@ -950,11 +1031,7 @@ describe('EditAccountModal', () => {
     checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
 
     const wrapper = mountModal(account)
-    const adaptiveButton = wrapper
-      .findAll('button')
-      .find(button => button.text().includes('admin.accounts.cnProviders.apiProtocol.adaptive'))
-    expect(adaptiveButton).toBeDefined()
-    await adaptiveButton!.trigger('click')
+    await wrapper.get('[data-testid="edit-api-protocol"] input[value="adaptive"]').setValue(true)
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
@@ -1004,11 +1081,7 @@ describe('EditAccountModal', () => {
     checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
 
     const wrapper = mountModal(account)
-    const adaptiveButton = wrapper
-      .findAll('button')
-      .find(button => button.text().includes('admin.accounts.cnProviders.apiProtocol.adaptive'))
-    expect(adaptiveButton).toBeDefined()
-    await adaptiveButton!.trigger('click')
+    await wrapper.get('[data-testid="edit-api-protocol"] input[value="adaptive"]').setValue(true)
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')
 
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
@@ -2574,12 +2647,7 @@ describe('EditAccountModal ollama_cloud regressions', () => {
     updateAccountMock.mockResolvedValue(account)
     const wrapper = mountModal(account)
 
-    const creditsBtn = wrapper
-      .get('[data-testid="edit-generic-account-mode"]')
-      .findAll('button')
-      .find((btn) => btn.text().includes('admin.accounts.ollamaCloud.accountMode.credits'))
-    expect(creditsBtn).toBeDefined()
-    await creditsBtn!.trigger('click')
+    await wrapper.get('[data-testid="edit-generic-account-mode"] input[value="ollama_credits"]').setValue(true)
     await flushPromises()
 
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')

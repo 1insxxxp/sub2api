@@ -236,6 +236,65 @@ async function openCodexImportStep(toggleClicks = 0, continuation = false) {
   return wrapper
 }
 
+describe('CreateAccountModal API credential controls', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    createAccountMock.mockResolvedValue({ id: 1 })
+    probeUpstreamBillingMock.mockResolvedValue({})
+  })
+
+  it('links the shared endpoint and required secret fields to their labels and hints', async () => {
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'OpenAI')
+    await selectControlByText(wrapper, 'API Key')
+    const fields = wrapper.get('[data-testid="create-api-credentials"]')
+    const endpoint = fields.get<HTMLInputElement>('input[type="text"]')
+    const secret = fields.get<HTMLInputElement>('input[type="password"]')
+    for (const input of [endpoint, secret]) {
+      expect(input.element.parentElement?.classList.contains('p-input')).toBe(true)
+      expect(input.attributes('id')).toBeTruthy()
+      expect(fields.find(`label[for="${input.attributes('id')}"]`).exists()).toBe(true)
+    }
+    expect(secret.attributes('required')).toBeDefined()
+    expect(secret.element.value).toBe('')
+    expect(createAccountMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('groups all adaptive endpoints with individually named shared controls', async () => {
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'Kimi')
+    const endpoints = wrapper.get('[data-testid="create-api-endpoints"]')
+    expect(endpoints.element.tagName).toBe('FIELDSET')
+    expect(endpoints.get('legend').text()).toBe('admin.accounts.cnProviders.apiProtocol.endpoints')
+    for (const input of endpoints.findAll('input')) {
+      expect(input.element.parentElement?.classList.contains('p-input')).toBe(true)
+      expect(endpoints.find(`label[for="${input.attributes('id')}"]`).exists()).toBe(true)
+    }
+    expect(endpoints.findAll('input').length).toBeGreaterThan(1)
+    wrapper.unmount()
+  })
+
+  it('selects the image protocol with the shared radio group without losing credentials', async () => {
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'OpenAI')
+    await selectControlByText(wrapper, 'API Key')
+    const secret = wrapper.get('form#create-account-form input[type="password"]')
+    await secret.setValue('fixture-key')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('Image fixture')
+    const group = wrapper.get('[data-testid="create-openai-image-protocol"]')
+    expect(group.attributes('role')).toBe('radiogroup')
+    await group.get('input[value="novelai"]').setValue(true)
+    expect((secret.element as HTMLInputElement).value).toBe('fixture-key')
+    expect(createAccountMock).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="upstream-billing-auto-probe"]').trigger('click')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials?.image_protocol).toBe('novelai')
+    wrapper.unmount()
+  })
+})
+
 describe('CreateAccountModal Gemini OAuth controls', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -1474,7 +1533,9 @@ describe('CreateAccountModal gemini explicit cache upstream switch', () => {
     await selectControlByText(wrapper, 'admin.accounts.gemini.accountType.apiKeyTitle')
     expect(wrapper.find('[data-testid="gemini-oauth-tier"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="gemini-apikey-note"]').exists()).toBe(true)
-    await wrapper.get('[data-testid="gemini-apikey-tier"]').setValue('aistudio_paid')
+    const tier = wrapper.get('[data-testid="gemini-apikey-tier"]')
+    await tier.trigger('click')
+    await wrapper.get('[role="option"][aria-selected="false"]').trigger('click')
 
     const baseUrlInput = wrapper
       .findAll('form#create-account-form input[type="text"]')
@@ -1507,7 +1568,9 @@ describe('CreateAccountModal gemini explicit cache upstream switch', () => {
     const wrapper = mountModal()
     await selectPlatform(wrapper, 'Gemini')
     await selectControlByText(wrapper, 'admin.accounts.gemini.accountType.apiKeyTitle')
-    await wrapper.get('[data-testid="gemini-apikey-tier"]').setValue('aistudio_paid')
+    const tier = wrapper.get('[data-testid="gemini-apikey-tier"]')
+    await tier.trigger('click')
+    await wrapper.get('[role="option"][aria-selected="false"]').trigger('click')
     await wrapper.get('form#create-account-form input[type="text"]').setValue('gemini official')
     await wrapper.get('form#create-account-form input[type="password"]').setValue('AIza-official')
     await wrapper.get('form#create-account-form').trigger('submit.prevent')

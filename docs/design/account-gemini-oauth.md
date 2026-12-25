@@ -20,7 +20,7 @@
 | 授权 | 生成 URL、项目、代理、令牌交换与保存仍由原父表单处理，字段组件不请求接口 |
 | 提示 | 官方 API Key 与 Vertex 提示改为公共中性反馈，保留原文案、可见条件与链接 |
 
-此批不包含授权第二步、API Key 自身的等级选择、Vertex 凭据、Antigravity 或编辑弹窗。其他平台及计费逻辑保持原样。
+此单元不包含授权第二步、API Key 自身的等级选择、Vertex 凭据、Antigravity 或编辑弹窗。共用授权步骤另见[账号授权流程](account-authorization.md)，API Key 等级及编辑端点另见[账号 API 凭据](account-api-credentials.md)。Vertex 与 Antigravity 凭据继续待迁移，其他平台及计费逻辑保持原样。
 
 ## 验收
 

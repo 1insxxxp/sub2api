@@ -664,16 +664,12 @@
       </div>
 
       <!-- API Key input (only for apikey type, excluding Antigravity which has its own fields) -->
-      <div v-if="form.type === 'apikey' && form.platform !== 'antigravity'" class="space-y-4">
+      <div v-if="form.type === 'apikey' && form.platform !== 'antigravity'" class="space-y-4 account-api-credentials" data-testid="create-api-credentials">
         <div v-if="!isMultiProtocolPlatform || apiProtocol !== 'adaptive'">
-          <label class="input-label">{{ t('admin.accounts.baseUrl') }}</label>
-          <input
-            v-model="apiKeyBaseUrl"
-            type="text"
-            class="input"
-            :placeholder="apiKeyBaseUrlPlaceholder"
-          />
-          <p v-if="baseUrlHint" class="input-hint">{{ baseUrlHint }}</p>
+          <PFormField v-slot="field" :label="t('admin.accounts.baseUrl')" :help="baseUrlHint || undefined">
+            <PInput :id="field.controlId" v-model="apiKeyBaseUrl" type="text"
+              :placeholder="apiKeyBaseUrlPlaceholder" :aria-describedby="field.describedBy" />
+          </PFormField>
           <GrokBaseUrlPresets
             v-if="form.platform === 'grok'"
             class="mt-2"
@@ -689,50 +685,34 @@
             @select="onCnPresetSelect"
           />
         </div>
-        <div v-else>
-          <label class="input-label">{{ t('admin.accounts.cnProviders.apiProtocol.endpoints') }}</label>
-          <div class="mt-2 space-y-3">
-            <div v-for="item in cnAdaptiveProtocolOptions" :key="item.value">
-              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
-                {{ t(`admin.accounts.cnProviders.apiProtocol.${item.labelKey}`) }}
-              </label>
-              <input
-                v-model="adaptiveBaseUrls[item.value]"
-                type="text"
-                class="input"
-                :data-testid="`cn-adaptive-base-url-${item.value}`"
-              />
-            </div>
+        <fieldset v-else class="account-api-endpoints" data-testid="create-api-endpoints"
+          :aria-describedby="!cnSupportsNativeResponses(form.platform, currentOpenCodeOrCNMode()) ? `${credentialId}-fallback` : undefined">
+          <legend>{{ t('admin.accounts.cnProviders.apiProtocol.endpoints') }}</legend>
+          <div class="account-api-endpoint-fields">
+            <PFormField v-for="item in cnAdaptiveProtocolOptions" :key="item.value" v-slot="field"
+              :label="t(`admin.accounts.cnProviders.apiProtocol.${item.labelKey}`)">
+              <PInput :id="field.controlId" v-model="adaptiveBaseUrls[item.value]" type="text"
+                :data-testid="`cn-adaptive-base-url-${item.value}`" />
+            </PFormField>
           </div>
-          <p v-if="!cnSupportsNativeResponses(form.platform, currentOpenCodeOrCNMode())" class="input-hint">
+          <p v-if="!cnSupportsNativeResponses(form.platform, currentOpenCodeOrCNMode())" :id="`${credentialId}-fallback`" class="p-help">
             {{ t('admin.accounts.cnProviders.apiProtocol.responsesFallbackDesc') }}
           </p>
-        </div>
-        <div v-if="form.platform === 'openai'" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-          <label class="input-label">{{ t('admin.accounts.openai.imageProtocol') }}</label>
-          <select v-model="imageProtocol" class="input" data-testid="create-openai-image-protocol">
-            <option value="openai">{{ t('admin.accounts.openai.imageProtocolOpenAI') }}</option>
-            <option value="novelai">{{ t('admin.accounts.openai.imageProtocolNovelAI') }}</option>
-          </select>
-          <p class="input-hint">{{ t('admin.accounts.openai.imageProtocolDesc') }}</p>
-        </div>
+        </fieldset>
+        <PRadioGroup v-if="form.platform === 'openai'" v-model="imageProtocol" orientation="horizontal"
+          class="account-api-divider" data-testid="create-openai-image-protocol"
+          :label="t('admin.accounts.openai.imageProtocol')" :help="t('admin.accounts.openai.imageProtocolDesc')"
+          :options="imageProtocolOptions" />
         <OpenCodeGoProtocolRulesEditor
           v-if="routesByModel && apiProtocol === 'adaptive'"
           v-model:rows="openCodeGoProtocolRules"
           :platform="form.platform"
           :plan="currentOpenCodeOrCNMode()"
         />
-        <div>
-          <label class="input-label">{{ t('admin.accounts.apiKeyRequired') }}</label>
-          <input
-            v-model="apiKeyValue"
-            type="password"
-            required
-            class="input font-mono"
-            :placeholder="apiKeyValuePlaceholder"
-          />
-          <p v-if="apiKeyHint" class="input-hint">{{ apiKeyHint }}</p>
-        </div>
+        <PFormField v-slot="field" :label="t('admin.accounts.apiKey')" :help="apiKeyHint || undefined" required>
+          <PInput :id="field.controlId" v-model="apiKeyValue" type="password" required
+            class="account-api-secret" :placeholder="apiKeyValuePlaceholder" :aria-describedby="field.describedBy" />
+        </PFormField>
 
         <!-- 上游倍率自动探测：全部 API-key 平台可用（所在区块已限定 apikey 类型） -->
         <div
@@ -752,14 +732,11 @@
         </div>
 
         <!-- Gemini API Key tier selection -->
-        <div v-if="form.platform === 'gemini' && isOfficialGeminiBaseUrl(apiKeyBaseUrl)">
-          <label class="input-label">{{ t('admin.accounts.gemini.tier.label') }}</label>
-          <select v-model="geminiTierAIStudio" class="input" data-testid="gemini-apikey-tier">
-            <option value="aistudio_free">{{ t('admin.accounts.gemini.tier.aiStudio.free') }}</option>
-            <option value="aistudio_paid">{{ t('admin.accounts.gemini.tier.aiStudio.paid') }}</option>
-          </select>
-          <p class="input-hint">{{ t('admin.accounts.gemini.tier.aiStudioHint') }}</p>
-        </div>
+        <PFormField v-if="form.platform === 'gemini' && isOfficialGeminiBaseUrl(apiKeyBaseUrl)" v-slot="field"
+          :label="t('admin.accounts.gemini.tier.label')" :help="t('admin.accounts.gemini.tier.aiStudioHint')">
+          <PSelect :id="field.controlId" v-model="geminiTierAIStudio" data-testid="gemini-apikey-tier"
+            :label="t('admin.accounts.gemini.tier.label')" :options="apiKeyGeminiTierOptions" :aria-describedby="field.describedBy" />
+        </PFormField>
 
         <!-- Model Restriction Section (Antigravity 已在上层条件排除) -->
         <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
@@ -3344,7 +3321,7 @@
 
 <script setup lang="ts">
 import { useAccountErrorCodes } from './useAccountErrorCodes'
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 
@@ -3390,7 +3367,8 @@ import UpstreamRequestIdHeaderField from '@/components/account/UpstreamRequestId
 import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButton.vue'
 import AccountBasicFields from '@/components/account/AccountBasicFields.vue'
 import GeminiOAuthFields from '@/components/account/GeminiOAuthFields.vue'
-import { PButton, PCombobox, PFormField, PIcon, PInlineAlert, PRadioGroup, type RadioOption } from '@/components/passion'
+import { PButton, PCombobox, PFormField, PIcon, PInlineAlert, PInput, PRadioGroup, PSelect, type RadioOption } from '@/components/passion'
+import './accountApiCredentials.css'
 import OpenAIImageSizeTiersField from '@/components/account/OpenAIImageSizeTiersField.vue'
 import {
   OPENAI_IMAGE_SIZE_TIERS,
@@ -3488,6 +3466,15 @@ interface OAuthFlowExposed {
 }
 
 const { t } = useI18n()
+const credentialId = `create-api-${useId()}`
+const imageProtocolOptions = computed(() => [
+  { value: 'openai' as const, label: t('admin.accounts.openai.imageProtocolOpenAI') },
+  { value: 'novelai' as const, label: t('admin.accounts.openai.imageProtocolNovelAI') },
+])
+const apiKeyGeminiTierOptions = computed(() => [
+  { value: 'aistudio_free' as const, label: t('admin.accounts.gemini.tier.aiStudio.free') },
+  { value: 'aistudio_paid' as const, label: t('admin.accounts.gemini.tier.aiStudio.paid') },
+])
 const browserTimeZone = getBrowserTimeZone()
 
 const oauthStepTitle = computed(() => {

@@ -1,5 +1,9 @@
 # 页面迁移台账
 
+## 账号 API 凭据
+
+`account-api-credentials` 覆盖创建与编辑的基础地址、自适应端点、API Key、编辑钱包令牌、图像协议和 Gemini API Key 等级，并统一编辑模式与 API 协议选择。保留原值、定制端点、秘密空白保留和提交语义。Vertex、Antigravity、智谱组织与项目、Ollama 金额、模型及高级设置继续逐项迁移，单元保持 `review`。见[复用规范](account-api-credentials.md)。
+
 ## 账号授权流程
 
 `account-authorization` 覆盖创建和重新授权的共用步骤、输入方式与批量字段。保留草稿、回调解析、原始事件和暴露接口。重新授权弹窗保留原账号类型和平台能力，真实授权仍待验证，状态保持 `review`。见[复用规范](account-authorization.md)。

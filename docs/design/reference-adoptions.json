@@ -9,6 +9,36 @@
   },
   "entries": [
     {
+      "id": "vercel-api-credential-input",
+      "source": "https://vercel.com/geist/input",
+      "observed": [
+        "Default input uses a 36px control, 14px text and 6px corners",
+        "Light and dark examples share a neutral boundary and a visible focus treatment"
+      ],
+      "passionRule": "Reuse named public fields for API endpoints and masked secrets. Preserve Passion's neutral border-only input focus, 44px touch targets, mobile 16px input text and existing credential submission rules.",
+      "patterns": [
+        "AccountApiCredentials"
+      ],
+      "components": [
+        "PFormField",
+        "PInput",
+        "PRadioGroup",
+        "PSelect"
+      ],
+      "implementation": [
+        "frontend/src/components/account/CreateAccountModal.vue",
+        "frontend/src/components/account/EditAccountModal.vue",
+        "frontend/src/components/account/accountApiCredentials.css"
+      ],
+      "status": "adopted",
+      "evidence": [
+        "docs/design/account-api-credentials.md",
+        "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
+        "frontend/src/components/account/__tests__/EditAccountModal.spec.ts",
+        "frontend/passion-preview/check_account_credentials.py"
+      ]
+    },
+    {
       "id": "vercel-native-radio",
       "source": "https://vercel.com/geist/radio",
       "observed": [

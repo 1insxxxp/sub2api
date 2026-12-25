@@ -33,6 +33,7 @@ Passion UI 以已确认的 PassionAPI 首页为[全站视觉基准](brand-langua
 | [账号选择字段](account-choice-fields.md) | 类别、供应商接入模式和 API 协议的统一单选及业务边界 |
 | [Gemini 授权选择](account-gemini-oauth.md) | 授权类型、能力提示、独立等级与表单提交边界 |
 | [账号授权流程](account-authorization.md) | 授权方式、手动步骤、凭据草稿、复制和批量反馈 |
+| [账号 API 凭据](account-api-credentials.md) | 基础地址、分协议端点、秘密输入及模式选择的复用与数据边界 |
 | [全站品牌与页面基准](brand-language.md) | 首页视觉语言、标识、认证入口、兼容范围和验收 |
 | [视觉基础](foundations.md) | 品牌、颜色、字体、间距、尺寸、材质、动效及变量 |
 | [图像和动效](assets-motion.md) | 六幅状态图、一幅品牌图、图片用途、动画节奏、降级与验收 |

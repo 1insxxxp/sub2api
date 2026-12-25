@@ -67,13 +67,14 @@
       </div>
 
       <!-- API Key fields (only for apikey type) -->
-      <div v-if="account.type === 'apikey'" class="space-y-4">
+      <div v-if="account.type === 'apikey'" class="space-y-4 account-api-credentials" data-testid="edit-api-credentials">
         <div v-if="!isCNApiKeyAccount || editApiProtocol !== 'adaptive'">
-          <label class="input-label">{{ t('admin.accounts.baseUrl') }}</label>
-          <input
+          <PFormField v-slot="field" :label="t('admin.accounts.baseUrl')" :help="baseUrlHint || undefined">
+          <PInput
+            :id="field.controlId"
             v-model="editBaseUrl"
             type="text"
-            class="input"
+            :aria-describedby="field.describedBy"
             :placeholder="
               account.platform === 'openai'
                 ? 'https://api.openai.com'
@@ -86,7 +87,7 @@
                       : 'https://api.anthropic.com'
             "
           />
-          <p v-if="baseUrlHint" class="input-hint">{{ baseUrlHint }}</p>
+          </PFormField>
           <GrokBaseUrlPresets
             v-if="account.platform === 'grok'"
             class="mt-2"
@@ -102,100 +103,32 @@
             @select="onCnPresetSelect"
           />
         </div>
-        <div v-else>
-          <label class="input-label">{{ t('admin.accounts.cnProviders.apiProtocol.endpoints') }}</label>
-          <div class="mt-2 space-y-3">
-            <div v-for="item in editAdaptiveProtocolOptions" :key="item.value">
-              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
-                {{ t(`admin.accounts.cnProviders.apiProtocol.${item.labelKey}`) }}
-              </label>
-              <input v-model="editAdaptiveBaseUrls[item.value]" type="text" class="input" />
-            </div>
+        <fieldset v-else class="account-api-endpoints" data-testid="edit-api-endpoints"
+          :aria-describedby="!cnSupportsNativeResponses(account.platform, currentOpenCodeOrCNMode()) ? `${credentialId}-fallback` : undefined">
+          <legend>{{ t('admin.accounts.cnProviders.apiProtocol.endpoints') }}</legend>
+          <div class="account-api-endpoint-fields">
+            <PFormField v-for="item in editAdaptiveProtocolOptions" :key="item.value" v-slot="field"
+              :label="t(`admin.accounts.cnProviders.apiProtocol.${item.labelKey}`)">
+              <PInput :id="field.controlId" v-model="editAdaptiveBaseUrls[item.value]" type="text"
+                :data-testid="`edit-adaptive-base-url-${item.value}`" />
+            </PFormField>
           </div>
-          <p v-if="!cnSupportsNativeResponses(account.platform, currentOpenCodeOrCNMode())" class="input-hint">
+          <p v-if="!cnSupportsNativeResponses(account.platform, currentOpenCodeOrCNMode())" :id="`${credentialId}-fallback`" class="p-help">
             {{ t('admin.accounts.cnProviders.apiProtocol.responsesFallbackDesc') }}
           </p>
-        </div>
-        <div v-if="account.platform === 'openai'" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-          <label class="input-label">{{ t('admin.accounts.openai.imageProtocol') }}</label>
-          <select v-model="editImageProtocol" class="input" data-testid="edit-openai-image-protocol">
-            <option value="openai">{{ t('admin.accounts.openai.imageProtocolOpenAI') }}</option>
-            <option value="novelai">{{ t('admin.accounts.openai.imageProtocolNovelAI') }}</option>
-          </select>
-          <p class="input-hint">{{ t('admin.accounts.openai.imageProtocolDesc') }}</p>
-        </div>
+        </fieldset>
+        <PRadioGroup v-if="account.platform === 'openai'" v-model="editImageProtocol" orientation="horizontal"
+          class="account-api-divider" data-testid="edit-openai-image-protocol"
+          :label="t('admin.accounts.openai.imageProtocol')" :help="t('admin.accounts.openai.imageProtocolDesc')"
+          :options="imageProtocolOptions" />
         <!-- OpenCode Zen vs GO -->
-        <div v-if="isCNApiKeyAccount && account.platform === 'opencode_go'">
-          <label class="input-label">{{ t('admin.accounts.cnProviders.accountMode.title') }}</label>
-          <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              @click="editOpenCodeAccountMode = 'zen'"
-              :class="[
-                'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-                editOpenCodeAccountMode === 'zen'
-                  ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-                  : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
-              ]"
-            >
-              <div
-                :class="[
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                  editOpenCodeAccountMode === 'zen' ? 'bg-amber-500 text-white' : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
-                ]"
-              >
-                <Icon name="creditCard" size="sm" />
-              </div>
-              <div>
-                <span class="block text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.accounts.opencodeGo.accountMode.zen') }}</span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.accounts.opencodeGo.accountMode.zenDesc') }}</span>
-              </div>
-            </button>
-            <button
-              type="button"
-              @click="editOpenCodeAccountMode = 'go'"
-              :class="[
-                'flex items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-                editOpenCodeAccountMode === 'go'
-                  ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-                  : 'border-gray-200 hover:border-gray-400 dark:border-dark-600 dark:hover:border-gray-600'
-              ]"
-            >
-              <div
-                :class="[
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                  editOpenCodeAccountMode === 'go' ? 'bg-amber-500 text-white' : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
-                ]"
-              >
-                <Icon name="bolt" size="sm" />
-              </div>
-              <div>
-                <span class="block text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.accounts.opencodeGo.accountMode.go') }}</span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.accounts.opencodeGo.accountMode.goDesc') }}</span>
-              </div>
-            </button>
-          </div>
-        </div>
+        <PRadioGroup v-if="isCNApiKeyAccount && account.platform === 'opencode_go'"
+          v-model="editOpenCodeAccountMode" :options="openCodeModeChoices" orientation="horizontal"
+          :label="t('admin.accounts.cnProviders.accountMode.title')" data-testid="edit-opencode-account-mode" />
         <!-- Account Mode Selection (providers using the generic form) -->
-        <div v-if="isGenericMultiProtocolAccount && genericAccountModes.length > 1" data-testid="edit-generic-account-mode">
-          <label class="input-label">{{ t('admin.accounts.cnProviders.accountMode.title') }}</label>
-          <div class="mt-2 flex flex-wrap gap-2">
-            <button
-              v-for="mode in genericAccountModes"
-              :key="mode"
-              type="button"
-              :class="[
-                'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
-                editAccountMode === mode
-                  ? 'border-primary-500 bg-primary-50 font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-                  : 'border-gray-200 text-gray-700 hover:border-gray-400 dark:border-dark-600 dark:text-gray-300 dark:hover:border-gray-600'
-              ]"
-              @click="editAccountMode = mode"
-            >
-              {{ providerModeLabel(mode, t) }}
-            </button>
-          </div>
-        </div>
+        <PRadioGroup v-if="isGenericMultiProtocolAccount && genericAccountModes.length > 1"
+          v-model="editAccountMode" :options="genericModeChoices" orientation="horizontal"
+          :label="t('admin.accounts.cnProviders.accountMode.title')" data-testid="edit-generic-account-mode" />
         <!-- Ollama Cloud credits 模式的月度信用额度（USD）：额度分母 -->
         <div v-if="isOllamaCreditsAccount" data-testid="edit-ollama-monthly-credit">
           <label class="input-label">{{ t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsd') }}</label>
@@ -210,47 +143,13 @@
           />
         </div>
         <!-- Account Mode Selection (CN providers) -->
-        <div v-if="isCNApiKeyAccount && isCNProviderPlatform(account.platform)">
-          <label class="input-label">{{ t('admin.accounts.cnProviders.accountMode.title') }}</label>
-          <div class="mt-2 flex flex-wrap gap-2">
-            <button
-              v-for="opt in cnAccountModeOptions"
-              :key="opt.value"
-              type="button"
-              :class="[
-                'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
-                editAccountMode === opt.value
-                  ? 'border-primary-500 bg-primary-50 font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-                  : 'border-gray-200 text-gray-700 hover:border-gray-400 dark:border-dark-600 dark:text-gray-300 dark:hover:border-gray-600'
-              ]"
-              @click="editAccountMode = opt.value"
-            >
-              {{ t(`admin.accounts.cnProviders.accountMode.${opt.labelKey}`) }}
-            </button>
-          </div>
-          <p class="input-hint">{{ t(`admin.accounts.cnProviders.accountMode.${editAccountMode}Desc`) }}</p>
-        </div>
+        <PRadioGroup v-if="isCNApiKeyAccount && isCNProviderPlatform(account.platform)"
+          v-model="editAccountMode" :options="cnModeChoices" orientation="horizontal" data-testid="edit-cn-account-mode"
+          :label="t('admin.accounts.cnProviders.accountMode.title')" :help="t(`admin.accounts.cnProviders.accountMode.${editAccountMode}Desc`)" />
         <!-- API Protocol Selection (CN providers / OpenCode) -->
-        <div v-if="isCNApiKeyAccount">
-          <label class="input-label">{{ t('admin.accounts.cnProviders.apiProtocol.title') }}</label>
-          <div class="mt-2 flex flex-wrap gap-2">
-            <button
-              v-for="opt in cnProtocolOptions"
-              :key="opt.value"
-              type="button"
-              :class="[
-                'rounded-lg border-2 px-3 py-1.5 text-xs transition-all',
-                editApiProtocol === opt.value
-                  ? 'border-primary-500 bg-primary-50 font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-                  : 'border-gray-200 text-gray-700 hover:border-gray-400 dark:border-dark-600 dark:text-gray-300 dark:hover:border-gray-600'
-              ]"
-              @click="editApiProtocol = opt.value"
-            >
-              {{ t(`admin.accounts.cnProviders.apiProtocol.${opt.labelKey}`) }}
-            </button>
-          </div>
-          <p class="input-hint">{{ t(`admin.accounts.cnProviders.apiProtocol.${cnProtocolDescKey}Desc`) }}</p>
-        </div>
+        <PRadioGroup v-if="isCNApiKeyAccount" v-model="editApiProtocol" :options="protocolChoices"
+          orientation="horizontal" data-testid="edit-api-protocol" :label="t('admin.accounts.cnProviders.apiProtocol.title')"
+          :help="t(`admin.accounts.cnProviders.apiProtocol.${cnProtocolDescKey}Desc`)" />
         <OpenCodeGoProtocolRulesEditor
           v-if="isCNApiKeyAccount && providerRoutesByModel(account.platform) && editApiProtocol === 'adaptive'"
           v-model:rows="editOpenCodeGoProtocolRules"
@@ -286,12 +185,13 @@
           </div>
           <p class="input-hint mt-2">{{ t('admin.accounts.cnProviders.zhipuTeam.hint') }}</p>
         </div>
-        <div>
-          <label class="input-label">{{ t('admin.accounts.apiKey') }}</label>
-          <input
+        <PFormField v-slot="field" :label="t('admin.accounts.apiKey')" :help="t('admin.accounts.leaveEmptyToKeep')">
+          <PInput
+            :id="field.controlId"
             v-model="editApiKey"
             type="password"
-            class="input font-mono"
+            class="account-api-secret"
+            :aria-describedby="field.describedBy"
             autocomplete="new-password"
             data-1p-ignore
             data-lpignore="true"
@@ -308,23 +208,22 @@
                       : 'sk-ant-...'
             "
           />
-          <p class="input-hint">{{ t('admin.accounts.leaveEmptyToKeep') }}</p>
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.accounts.upstreamBalance.walletAccessToken') }}</label>
-          <input
-            id="edit-wallet-access-token"
+        </PFormField>
+        <PFormField v-slot="field" id="edit-wallet-access-token" :label="t('admin.accounts.upstreamBalance.walletAccessToken')"
+          :help="t('admin.accounts.upstreamBalance.walletAccessTokenHint')">
+          <PInput
+            :id="field.controlId"
             v-model="editWalletAccessToken"
             type="password"
-            class="input font-mono"
+            class="account-api-secret"
+            :aria-describedby="field.describedBy"
             autocomplete="new-password"
             data-1p-ignore
             data-lpignore="true"
             data-bwignore="true"
             placeholder="nap_..."
           />
-          <p class="input-hint">{{ t('admin.accounts.upstreamBalance.walletAccessTokenHint') }}</p>
-        </div>
+        </PFormField>
 
         <!-- Model Restriction Section (不适用于 Antigravity) -->
         <div
@@ -3675,7 +3574,7 @@
 
 <script setup lang="ts">
 import { useAccountErrorCodes } from './useAccountErrorCodes'
-import { ref, reactive, computed, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onBeforeUnmount, onMounted, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 
@@ -3710,6 +3609,8 @@ import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import UpstreamRequestIdHeaderField from '@/components/account/UpstreamRequestIdHeaderField.vue'
 import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButton.vue'
 import AccountBasicFields from '@/components/account/AccountBasicFields.vue'
+import { PFormField, PInput, PRadioGroup } from '@/components/passion'
+import './accountApiCredentials.css'
 import OpenAIImageSizeTiersField from '@/components/account/OpenAIImageSizeTiersField.vue'
 import {
   OPENAI_IMAGE_SIZE_TIERS,
@@ -3827,6 +3728,22 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const credentialId = `edit-api-${useId()}`
+const imageProtocolOptions = computed(() => [
+  { value: 'openai' as const, label: t('admin.accounts.openai.imageProtocolOpenAI') },
+  { value: 'novelai' as const, label: t('admin.accounts.openai.imageProtocolNovelAI') },
+])
+const openCodeModeChoices = computed(() => (['zen', 'go'] as const).map(value => ({
+  value, label: t(`admin.accounts.opencodeGo.accountMode.${value}`),
+  description: t(`admin.accounts.opencodeGo.accountMode.${value}Desc`),
+})))
+const genericModeChoices = computed(() => genericAccountModes.value.map(value => ({ value, label: providerModeLabel(value, t) })))
+const cnModeChoices = computed(() => cnAccountModeOptions.value.map(option => ({
+  value: option.value, label: t(`admin.accounts.cnProviders.accountMode.${option.labelKey}`),
+})))
+const protocolChoices = computed(() => cnProtocolOptions.value.map(option => ({
+  value: option.value, label: t(`admin.accounts.cnProviders.apiProtocol.${option.labelKey}`),
+})))
 const appStore = useAppStore()
 const browserTimeZone = getBrowserTimeZone()
 

@@ -72,6 +72,17 @@
     { "name": "PSettingsSection", "layer": "layout", "existing": [], "action": "extract" }
   ],
   "patterns": [
+    {
+      "name": "AccountApiCredentials",
+      "status": "adopted",
+      "source": "vercel-api-credential-input",
+      "components": [
+        "PFormField",
+        "PInput",
+        "PRadioGroup",
+        "PSelect"
+      ]
+    },
     { "name": "AccountEditorBasics", "status": "adopted", "source": "vercel-native-radio", "components": ["PFormField", "PInput", "PTextarea", "PRadioGroup"] },
     { "name": "AccountPlatformPicker", "status": "adopted", "source": "vercel-account-platform-search", "components": ["PFormField", "PCombobox"] },
     { "name": "AccountChoiceFields", "status": "adopted", "source": "vercel-native-radio", "components": ["PRadioGroup", "PButton", "PIcon", "PInlineAlert"] },
