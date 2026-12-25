@@ -42,7 +42,7 @@ function finishComposition() {
 }
 function onKey(event: KeyboardEvent) {
   if (event.isComposing || composing || !editable.value) return
-  if (event.key === 'Escape') event.preventDefault()
+  if (event.key === 'Escape' && input.value?.value) event.preventDefault()
   if (event.key !== 'Enter') return
   event.preventDefault()
   if (!event.repeat) emit('search', { value: input.value?.value ?? '', reason: 'enter' })

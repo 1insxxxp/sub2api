@@ -4,9 +4,27 @@
 
 ## 工作区侧栏与顶部导航
 
+- 桌面侧栏的收起/展开只由顶部导航最左侧图标控制；分组内部的折叠按钮只负责展开对应的子导航。
+- 侧栏顶部显示品牌图标、站点名称与版本徽标。站点名称在窄侧栏中允许省略，不挤压版本徽标。
+- 顶部导航不重复显示站点品牌名称。最左侧放侧栏控制和必要的页面上下文，右侧依次只放语言、浅深主题和公告入口。页面标题仍按页面头规则处理，内容区已提供页面头时避免重复展示。
 - 顶栏语言、主题和公告统一用 `PIconButton`。18px 图标在按钮内水平、垂直居中，三个图标的中心与工具栏中线重合；桌面按钮为 36px，触控按钮至少 44px。默认透明、次级文字色，悬停使用 `--p-color-hover`、正文色和 6px 圆角，不增加描边或阴影，键盘聚焦保留轮廓。未读点独立定位，不参与布局或拦截点击。
 - 语言入口和首页 `PublicPreferences` 共同使用 `globe` 图标。工作区保留语言菜单、当前语言勾选和切换后刷新，按钮名称显示可选的另一种语言。
 - 公告入口打开右侧抽屉，桌面贴近视口右边缘，窄屏铺满宽度。列表和详情共用一个 `h2`，分别显示“公告”和具体公告标题，抽屉通过 `aria-labelledby` 引用它，不加重复眉题。保留未读摘要、详情日期及已读状态。Esc 从详情返回原列表项，再按一次关闭抽屉并回焦铃铛，支持外部点击关闭和减少动态效果。
+- 搜索框下只放一行可用余额，使用 `PStat` 显示两位小数，变化的数字按增减方向逐位滚动。金额自动更新，不放今日用量和手动刷新，顶栏、账户浮层均不重复展示。详见 [PStat](data.md#pstat)。
+- 用户身份不占用顶部导航。账户触发器固定在侧栏底部，在同一个账户浮层中组合资料、常用链接和侧栏入口配置。
+- 设置页通过 `provideWorkspaceSections` 注册目录。桌面展开时，`SidebarSections` 在余额下承载目录，返回键切回主菜单。搜索临时显示匹配的菜单，清空后恢复原来的目录或主菜单；侧栏收起和移动端改用内容区的横向导航，保留表单草稿。
+- 业务页可以隐藏侧栏入口而保留原路由、权限校验和业务行为。移除“余额兑换码”侧栏项不代表删除 `/balance-transfer` 页面。
+- 移动端菜单按钮仍打开侧栏抽屉，抽屉遮罩和关闭行为不变。
+
+## 工作区账户浮层
+
+- 账户浮层由侧栏底部的用户触发器打开。顶部标明当前身份，账户设置、密钥、帮助和退出等操作保持真实链接或原生按钮。
+- 浮层同时包含导航链接与侧栏可见性复选框，因此使用带名称的非模态 `dialog`，不使用 `menu` 语义。侧栏可见性继续使用原生复选框和原有本地持久化。
+- 触发器公开 `aria-haspopup="dialog"` 和 `aria-expanded`。打开时焦点移到浮层容器，Esc 关闭并恢复到触发器。外部点击和导航操作关闭浮层，不抢夺新目标的焦点。
+- 桌面浮层锚定在侧栏底部，窄侧栏时向内侧展开。移动抽屉中仍锚定底部，受视口高度限制并在浮层内部滚动，不遮断抽屉关闭路径。
+- 表面使用中性 raised token、细边框、小圆角和轻量弹层阴影。图标与标签沿同一行对齐，触控目标至少 44px，动效短促并遵守减少动态设置。
+
+默认用户头像使用线稿机器人标识。底色跟随中性 surface token，品牌色只用于少量识别细节，禁止装饰性光晕和重阴影，浅深主题均保持清楚辨识。
 
 <a id="ptabs"></a>
 ## PTabs
@@ -17,7 +35,7 @@
 
 ```ts
 type Tab = { value: Value; label: string; disabled?: boolean; count?: number; countLabel?: string }
-type Props = { modelValue: Value; items: Tab[]; label: string; activation?: 'manual' | 'automatic'; lazy?: boolean; keepAlive?: boolean } // manual,true,true
+type Props = { modelValue: Value; items: Tab[]; label: string; activation?: 'manual' | 'automatic'; lazy?: boolean; keepAlive?: boolean; orientation?: 'horizontal' | 'vertical'; listTarget?: HTMLElement | null }
 type Events = { 'update:modelValue': [value: Value] }
 type Slots = { panel: Slot<{ value: Value; active: boolean }>; toolbar?: Slot; invalid?: Slot }
 type Methods = { focusTab: (value: Value) => void }
@@ -45,11 +63,11 @@ automatic 仅允许面板立即可用，不引入明显加载延迟。计数缺�
 
 toolbar 插槽用于多个页签共享的筛选栏，位于 tablist 与内容面板之间，不属于任一 tabpanel；页签切换不会重挂共享筛选栏。
 
-tablist/tab/tabpanel 成对关联，roving tabindex，左右/Home/End 移动，manual 不随焦点发 update。激活后焦点仍在 tab。lazy 首次激活挂载，keepAlive=true 保留已访问状态，关闭 keepAlive 必须说明会失去草稿。
+tablist/tab/tabpanel 成对关联，roving tabindex。默认 horizontal 用左右键，vertical 用上下键，两种方向均支持 Home/End。默认 manual 不随焦点发 update。激活后焦点仍在 tab。默认 lazy 首次激活挂载，keepAlive=true 保留已访问状态，关闭 keepAlive 必须说明会失去草稿。
 
 ### 响应式与组合
 
-窄屏单行局部横向滚动，当前 tab 滚入可见，页面本身不横溢。路由型页签使用 PLink 和 aria-current，不套 role=tab。
+`listTarget` 只移动 tablist，面板与工具栏留在原位。桌面（≥1024px）目录可用时传入宿主并设 vertical，采用侧栏选中底色；无宿主时恢复 horizontal。窄屏单行局部横向滚动，当前 tab 滚入可见，页面本身不横溢。路由型页签使用 PLink 和 aria-current，不套 role=tab。
 
 ### 示例
 
@@ -85,7 +103,7 @@ type Methods = FocusMethods
 
 ### 视觉与状态
 
-组圆角 6，内边距 2，单项高 32/36/40，触控44。底色 surfaceMuted，选中 surface 和 brand 文字，无阴影滑块或滑动动画。
+组圆角 6，内边距 2，单项高 32/36/40，触控44。底色 surfaceMuted，选中 surface raised，无阴影滑块或滑动动画。工作区模式切换使用中性正文色；公开页等其他上下文保留其既有品牌语义。工作区页面内的同类分段页签使用同一中性字色和表面层级，选中项不使用品牌蓝底、蓝色文字或加粗字重。
 
 | 状态 | 规则 |
 | --- | --- |

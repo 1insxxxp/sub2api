@@ -11,7 +11,7 @@
           <h2>{{ displayName }}</h2>
           <p>{{ primaryEmailDisplay || '-' }}</p>
           <div v-if="user" class="profile-inline">
-            <PStatusBadge :tone="user.role === 'admin' ? 'brand' : 'neutral'"
+            <PStatusBadge tone="neutral"
               :label="user.role === 'admin' ? t('profile.administrator') : t('profile.user')" />
             <PStatusBadge :tone="user.status === 'active' ? 'success' : 'danger'"
               :label="user.status === 'active' ? t('common.active') : t('common.disabled')" />
@@ -24,7 +24,7 @@
         <PStat data-testid="profile-overview-metric-member-since" :label="t('profile.memberSince')" :value="memberSinceLabel" />
       </div>
     </section>
-    <PSettingsSection data-testid="profile-basics-panel" :title="t('profile.editProfile')">
+    <PSettingsSection layout="panel" data-testid="profile-basics-panel" :title="t('profile.editProfile')">
       <ProfileAvatarCard :user="user" embedded />
       <ProfileEditForm :initial-username="user?.username || ''" embedded />
       <div v-if="sourceHints.length" class="profile-sources">

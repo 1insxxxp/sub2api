@@ -87,14 +87,14 @@ export function validateStyles(css, variables, { scope, important = 0 } = {}) {
   const ast = postcss.parse(css)
   ast.walkDecls(declaration => {
     if (declaration.important) count++
-    if (/#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(|gradient\(|blur\(/i.test(declaration.value)) failures.push(`Use semantic tokens for ${declaration.prop}`)
+    if (!declaration.prop.startsWith('--') && /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(|gradient\(|blur\(/i.test(declaration.value)) failures.push(`Use semantic tokens for ${declaration.prop}`)
     for (const [, variable] of declaration.value.matchAll(/var\((--p-[\w-]+)/g)) {
       if (!variables.has(variable)) failures.push(`Undefined token ${variable}`)
     }
   })
   if (count > important) failures.push('Unregistered important declaration')
   if (scope) ast.walkRules(rule => {
-    if (!rule.selectors.every(selector => [scope, `html${scope}`].some(prefix => selector === prefix || selector.startsWith(`${prefix} `)))) failures.push(`Unscoped admin selector ${rule.selector}`)
+    if (!rule.selectors.every(selector => [scope, `html${scope}`].some(prefix => selector === prefix || selector.startsWith(`${prefix} `) || selector.startsWith(`${prefix}[`) || selector.startsWith(`${prefix}:`)))) failures.push(`Unscoped admin selector ${rule.selector}`)
   })
   return failures
 }

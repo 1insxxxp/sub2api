@@ -171,7 +171,7 @@ function confirmDemo() {
           :total="filtered.length" :page-size-options="[3, 5]" label="渠道分页" previous-label="上一页" next-label="下一页" size-label="每页" />
       </template>
       <form v-else-if="index === 2" novalidate @submit.prevent="save">
-        <PSettingsSection title="工作区" description="仅在本次预览中保留。" :dirty="dirty">
+        <PSettingsSection layout="panel" title="工作区" description="仅在本次预览中保留。" :dirty="dirty">
           <PFormField id="workspace-name" v-slot="field" label="名称" required :error="invalid ? '请输入工作区名称' : ''">
             <PInput :id="field.controlId" v-model="form.name" required :aria-invalid="field.invalid" :aria-describedby="field.describedBy" @input="invalid = false" />
           </PFormField>

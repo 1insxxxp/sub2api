@@ -1,5 +1,5 @@
 <template>
-  <PSettingsSection class="profile-danger" :title="t('profile.accountDeletion.title')" :description="t('profile.accountDeletion.description')">
+  <PSettingsSection layout="panel" class="profile-danger" :title="t('profile.accountDeletion.title')" :description="t('profile.accountDeletion.description')">
     <div v-if="!confirming" class="profile-row">
       <p class="profile-muted">{{ t('profile.accountDeletion.summary') }}</p>
       <PButton variant="danger" data-testid="account-delete-open" @click="openConfirm">{{ t('profile.accountDeletion.open') }}</PButton>

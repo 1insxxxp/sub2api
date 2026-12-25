@@ -59,7 +59,8 @@ const name = ref('')
 | `PSkeleton`、`PSpinner` | 骨架默认静止，支持多行、矩形和圆形。旋转图形必传 label，announce 控制是否播报。文档隐藏暂停，减少动态时静止。 |
 | `PToast` | 必传 id、message、dismissLabel，可选 action 和 duration。useToastQueue 返回 visible、add、update、dismiss，宿主按 id 渲染 visible 并处理 dismiss 与 action。仅挂载的消息计时。 |
 | `PAppShell`、`PPageHeader` | 外壳必传 navigationLabel、closeLabel。navigation 插槽取得 close，在窄屏切换页面后调用。页面头必传 title，actions 只承载该页主操作。 |
-| `PListToolbar`、`PSettingsSection` | 列表工具栏支持 `v-model:filters-open`、`filterLabel`、`activeFilters` 和搜索、筛选、操作插槽。设置段支持 title、description、dirty、saving 和 actions。 |
+| `PListToolbar`、`PSettingsSection` | 列表工具栏支持 `v-model:filters-open`、`filterLabel`、`activeFilters` 和搜索、筛选、操作插槽。设置段支持 title、description、dirty、saving、layout、aside、actions，单字段绑定默认插槽的 controlAttrs。 |
+| `WorkspaceSettings` | `PPageHeader` 的 embedded 用于子页面。`PTabs` 以 orientation 和 listTarget 将纵向目录放入 `SidebarSections`，无宿主时回到横向。账户长页使用锚点。详见[导航规范](specs/navigation.md)。 |
 
 ## Vercel 参考模式的复用入口
 

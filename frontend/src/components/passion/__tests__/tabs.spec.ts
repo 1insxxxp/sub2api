@@ -15,6 +15,44 @@ function mountTabs(extra = {}, slots = {}) {
 }
 
 describe('PTabs', () => {
+  it('moves just the tablist between a sidebar and the page without remounting a draft', async () => {
+    const target = document.createElement('aside')
+    document.body.append(target)
+    const wrapper = mountTabs()
+    const field = wrapper.get<HTMLInputElement>('input')
+    await field.setValue('unsaved')
+    const list = wrapper.get('[role=tablist]').element
+    await wrapper.setProps({ listTarget: target, orientation: 'vertical' })
+    expect(target.querySelector('[role=tablist]')).toBe(list)
+    expect(wrapper.find('[role=tablist]').exists()).toBe(false)
+    const selected = target.querySelector<HTMLButtonElement>('[aria-selected=true]')!
+    expect(selected.getAttribute('aria-controls')).toBe(wrapper.get('[role=tabpanel]').attributes('id'))
+    await wrapper.setProps({ listTarget: null, orientation: 'horizontal' })
+    expect(wrapper.get('[role=tablist]').element).toBe(list)
+    expect(wrapper.get('input').element).toBe(field.element)
+    expect(field.element.value).toBe('unsaved')
+    wrapper.unmount()
+    target.remove()
+  })
+
+  it('uses up/down in a vertical rail and keeps the active tab when returning to a strip', async () => {
+    const wrapper = mountTabs({ orientation: 'vertical', activation: 'automatic' })
+    const tabs = wrapper.findAll<HTMLButtonElement>('[role=tab]')
+    expect(wrapper.get('[role=tablist]').attributes('aria-orientation')).toBe('vertical')
+    tabs[0].element.focus()
+    await tabs[0].trigger('keydown', { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(tabs[0].element)
+    await tabs[0].trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(tabs[2].element)
+    expect(wrapper.emitted('update:modelValue')).toEqual([['last']])
+    await wrapper.setProps({ modelValue: 'last', orientation: 'horizontal' })
+    expect(wrapper.get('[role=tablist]').attributes('aria-orientation')).toBe('horizontal')
+    expect(document.activeElement).toBe(tabs[2].element)
+    await tabs[2].trigger('keydown', { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(tabs[2].element)
+    wrapper.unmount()
+  })
+
   it('associates externally grouped panels while preserving the shared form and independent actions', async () => {
     const wrapper = mountTabs({ items: [items[0], items[2]] }, {
       panels: `<template #panels="{ panelAttrs }">

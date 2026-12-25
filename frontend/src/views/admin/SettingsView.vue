@@ -7,16 +7,17 @@
       <PErrorState v-else-if="loadFailed" :title="t('admin.settings.title')"
         :message="t('admin.settings.failedToLoad')" retryable :retry-label="t('common.retry')" @retry="loadSettings" />
       <PTabs v-else v-model="activeTab" class="settings-tabs" :items="settingsTabs"
+        :list-target="sectionTarget" :orientation="sectionTarget ? 'vertical' : 'horizontal'"
         :label="t('admin.settings.title')" activation="automatic">
         <template #panels="{ panelAttrs }">
           <!-- Keep a single mounted form so switching tabs preserves all unsaved edits. -->
           <section v-bind="panelAttrs(activeTab)" class="settings-panel">
             <form v-show="activeTab !== 'management'" @submit.prevent="saveSettings" class="settings-form" novalidate>
         <!-- Tab: Security — Admin API Key -->
-        <div v-show="activeTab === 'security'" class="space-y-6">
+        <div v-show="activeTab === 'security'" class="settings-stack">
           <AdminAccessKeysSettings />
           <!-- 已有全权密钥只提供轮换和删除入口。 -->
-          <details v-if="adminApiKeyExists" class="card">
+          <details v-if="adminApiKeyExists" class="settings-legacy-key">
             <summary class="cursor-pointer px-6 py-4 font-medium">{{ t("adminAccessKeys.legacy") }}</summary>
             <div
               class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
@@ -131,20 +132,12 @@
         <!-- /Tab: Security — Admin API Key -->
 
         <!-- Tab: Gateway -->
-        <div v-show="activeTab === 'gateway'" class="space-y-6">
+        <div v-show="activeTab === 'gateway'" class="settings-stack">
           <!-- Overload Cooldown (529) Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.overloadCooldown.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.overloadCooldown.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.overloadCooldown.title')"
+            :description="t('admin.settings.overloadCooldown.description')">
+            <div class="space-y-5">
               <div
                 v-if="overloadCooldownLoading"
                 class="flex items-center gap-2 text-gray-500"
@@ -231,21 +224,13 @@
                 </div>
               </template>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Rate Limit Cooldown (429) Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.rateLimit429Cooldown.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.rateLimit429Cooldown.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.rateLimit429Cooldown.title')"
+            :description="t('admin.settings.rateLimit429Cooldown.description')">
+            <div class="space-y-5">
               <div
                 v-if="rateLimit429CooldownLoading"
                 class="flex items-center gap-2 text-gray-500"
@@ -338,21 +323,13 @@
                 </div>
               </template>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Stream Timeout Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.streamTimeout.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.streamTimeout.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.streamTimeout.title')"
+            :description="t('admin.settings.streamTimeout.description')">
+            <div class="space-y-5">
               <!-- Loading State -->
               <div
                 v-if="streamTimeoutLoading"
@@ -518,24 +495,16 @@
                 </div>
               </template>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Model First Output Timeout Settings -->
           <ModelFirstOutputTimeoutPanel />
 
           <!-- Request Rectifier Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.rectifier.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.rectifier.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.rectifier.title')"
+            :description="t('admin.settings.rectifier.description')">
+            <div class="space-y-5">
               <!-- Loading State -->
               <div
                 v-if="rectifierLoading"
@@ -721,20 +690,12 @@
                 </div>
               </template>
             </div>
-          </div>
+          </PSettingsSection>
           <!-- Beta Policy Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.betaPolicy.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.betaPolicy.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.betaPolicy.title')"
+            :description="t('admin.settings.betaPolicy.description')">
+            <div class="space-y-5">
               <!-- Loading State -->
               <div
                 v-if="betaPolicyLoading"
@@ -1000,20 +961,12 @@
                 </div>
               </template>
             </div>
-          </div>
+          </PSettingsSection>
           <!-- OpenAI Fast/Flex Policy Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.openaiFastPolicy.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.openaiFastPolicy.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.openaiFastPolicy.title')"
+            :description="t('admin.settings.openaiFastPolicy.description')">
+            <div class="space-y-5">
               <!-- Empty state -->
               <div
                 v-if="openaiFastPolicyForm.rules.length === 0"
@@ -1349,25 +1302,17 @@
                 </p>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
         </div>
         <!-- /Tab: Gateway -->
 
         <!-- Tab: Security — Registration, Turnstile, LinuxDo -->
-        <div v-show="activeTab === 'security'" class="space-y-6">
+        <div v-show="activeTab === 'security'" class="settings-stack">
           <!-- Registration Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.registration.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.registration.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.registration.title')"
+            :description="t('admin.settings.registration.description')">
+            <div class="space-y-5">
               <!-- Enable Registration -->
               <div class="flex items-center justify-between">
                 <div>
@@ -1717,21 +1662,13 @@
                 />
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- API Key IP ACL Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.apiKeyAcl.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.apiKeyAcl.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.apiKeyAcl.title')"
+            :description="t('admin.settings.apiKeyAcl.description')">
+            <div class="space-y-5">
               <div class="flex items-center justify-between gap-4">
                 <div>
                   <label class="font-medium text-gray-900 dark:text-white">
@@ -1804,28 +1741,13 @@
                 </p>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Panel API Rate Limit Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <div class="flex items-center gap-2">
-                <Icon
-                  name="shield"
-                  size="md"
-                  class="text-primary-500"
-                />
-                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                  {{ t("admin.settings.panelRateLimit.title") }}
-                </h2>
-              </div>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.panelRateLimit.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.panelRateLimit.title')"
+            :description="t('admin.settings.panelRateLimit.description')">
+            <div class="space-y-5">
               <div
                 v-if="panelRateLimitLoading"
                 class="flex items-center gap-2 text-gray-500"
@@ -1995,21 +1917,13 @@
                 </div>
               </template>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- 人机验证 Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.captcha.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.captcha.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.captcha.title')"
+            :description="t('admin.settings.captcha.description')">
+            <div class="space-y-5">
               <!-- Enable Captcha -->
               <div class="flex items-center justify-between">
                 <div>
@@ -2397,21 +2311,13 @@
                 </div>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- LinuxDo Connect OAuth 登录 -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.linuxdo.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.linuxdo.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.linuxdo.title')"
+            :description="t('admin.settings.linuxdo.description')">
+            <div class="space-y-5">
               <div class="flex items-center justify-between">
                 <div>
                   <label class="font-medium text-gray-900 dark:text-white">{{
@@ -2515,26 +2421,13 @@
                 </div>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- GitHub / Google 邮箱快捷登录 -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ localText("邮箱快捷登录", "Email OAuth Sign-in") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{
-                  localText(
-                    "开启 GitHub 或 Google 邮箱授权登录后，系统会读取已验证邮箱，存在则直接登录，不存在则自动注册。",
-                    "After GitHub or Google email OAuth is enabled, the system reads a verified email, signs in matching users, and auto-registers missing users.",
-                  )
-                }}
-              </p>
-            </div>
-            <div class="space-y-6 p-6">
+          <PSettingsSection layout="panel"
+            :title="localText('邮箱快捷登录', 'Email OAuth Sign-in')"
+            :description="localText( '开启 GitHub 或 Google 邮箱授权登录后，系统会读取已验证邮箱，存在则直接登录，不存在则自动注册。', 'After GitHub or Google email OAuth is enabled, the system reads a verified email, signs in matching users, and auto-registers missing users.', )">
+            <div class="space-y-6">
               <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
                 <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-700">
                   <div class="flex items-start justify-between gap-4">
@@ -2741,21 +2634,13 @@
                 </div>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- WeChat Connect OAuth 登录 -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.wechatConnect.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.wechatConnect.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.wechatConnect.title')"
+            :description="t('admin.settings.wechatConnect.description')">
+            <div class="space-y-5">
               <div class="flex items-center justify-between">
                 <div>
                   <label class="font-medium text-gray-900 dark:text-white">{{
@@ -3083,21 +2968,13 @@
                 </div>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- DingTalk Connect OAuth 登录 -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.dingtalk.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.dingtalk.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.dingtalk.title')"
+            :description="t('admin.settings.dingtalk.description')">
+            <div class="space-y-5">
               <div class="flex items-center justify-between">
                 <div>
                   <label class="font-medium text-gray-900 dark:text-white">{{
@@ -3371,21 +3248,13 @@
                 </div>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Generic OIDC OAuth 登录 -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.oidc.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.oidc.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.oidc.title')"
+            :description="t('admin.settings.oidc.description')">
+            <div class="space-y-5">
               <div class="flex items-center justify-between">
                 <div>
                   <label class="font-medium text-gray-900 dark:text-white">{{
@@ -3780,25 +3649,17 @@
                 </div>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
         </div>
         <!-- /Tab: Security — Registration, Turnstile, LinuxDo, OIDC -->
 
         <!-- Tab: Users -->
-        <div v-show="activeTab === 'users'" class="space-y-6">
+        <div v-show="activeTab === 'users'" class="settings-stack">
           <!-- Default Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.defaults.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.defaults.description") }}
-              </p>
-            </div>
-            <div class="space-y-6 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.defaults.title')"
+            :description="t('admin.settings.defaults.description')">
+            <div class="space-y-6">
               <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div>
                   <label
@@ -4079,20 +3940,12 @@
               </div>
               <!-- /全局平台限额矩阵 -->
             </div>
-          </div>
+          </PSettingsSection>
 
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.authSourceDefaults.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.authSourceDefaults.description") }}
-              </p>
-            </div>
-            <div class="space-y-6 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.authSourceDefaults.title')"
+            :description="t('admin.settings.authSourceDefaults.description')">
+            <div class="space-y-6">
               <div
                 class="flex items-center justify-between rounded border border-gray-200 px-4 py-3 dark:border-dark-700"
               >
@@ -4419,25 +4272,17 @@
                 </div>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
         </div>
         <!-- /Tab: Users -->
 
         <!-- Tab: Gateway — Claude Code, Scheduling -->
-        <div v-show="activeTab === 'gateway'" class="space-y-6">
+        <div v-show="activeTab === 'gateway'" class="settings-stack">
           <!-- Claude Code Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.claudeCode.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.claudeCode.description") }}
-              </p>
-            </div>
-            <div class="p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.claudeCode.title')"
+            :description="t('admin.settings.claudeCode.description')">
+            <div>
               <div>
                 <label
                   class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
@@ -4475,18 +4320,12 @@
                 </p>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Codex Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.gatewayForwarding.codexHardeningTitle") }}
-              </h2>
-            </div>
-            <div class="p-6 space-y-4">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.gatewayForwarding.codexHardeningTitle')">
+            <div class="space-y-4">
                 <div class="flex items-center justify-between gap-4">
                   <div class="min-w-0">
                     <h3 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -4759,21 +4598,13 @@
                   </button>
                 </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Upstream Billing Probe Settings -->
-          <div class="card" data-testid="upstream-billing-probe-settings">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.upstreamBillingProbe.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.upstreamBillingProbe.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel" data-testid="upstream-billing-probe-settings"
+            :title="t('admin.settings.upstreamBillingProbe.title')"
+            :description="t('admin.settings.upstreamBillingProbe.description')">
+            <div class="space-y-5">
               <div
                 v-if="upstreamBillingProbeLoading"
                 class="flex items-center gap-2 text-gray-500"
@@ -4845,19 +4676,13 @@
                 </div>
               </template>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Ollama Cloud Usage Settings -->
-          <div class="card" data-testid="ollama-cloud-usage-global-settings">
-            <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.ollamaCloudUsage.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.ollamaCloudUsage.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel" data-testid="ollama-cloud-usage-global-settings"
+            :title="t('admin.settings.ollamaCloudUsage.title')"
+            :description="t('admin.settings.ollamaCloudUsage.description')">
+            <div class="space-y-5">
               <div v-if="ollamaCloudUsageLoading" class="flex items-center gap-2 text-gray-500">
                 <div class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                 {{ t("common.loading") }}
@@ -4929,19 +4754,13 @@
                 </div>
               </template>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- OpenCode Go Usage Settings -->
-          <div class="card" data-testid="opencode-go-usage-global-settings">
-            <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.opencodeGoUsage.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.opencodeGoUsage.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel" data-testid="opencode-go-usage-global-settings"
+            :title="t('admin.settings.opencodeGoUsage.title')"
+            :description="t('admin.settings.opencodeGoUsage.description')">
+            <div class="space-y-5">
               <div v-if="opencodeGoUsageLoading" class="flex items-center gap-2 text-gray-500">
                 <div class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                 {{ t("common.loading") }}
@@ -5013,21 +4832,13 @@
                 </div>
               </template>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Gateway Scheduling Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.scheduling.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.scheduling.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.scheduling.title')"
+            :description="t('admin.settings.scheduling.description')">
+            <div class="space-y-5">
               <div class="flex items-center justify-between">
                 <div>
                   <label
@@ -5292,21 +5103,13 @@
                 </div>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Gateway Forwarding Behavior -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.gatewayForwarding.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.gatewayForwarding.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.gatewayForwarding.title')"
+            :description="t('admin.settings.gatewayForwarding.description')">
+            <div class="space-y-5">
               <div class="grid gap-5 border-b border-gray-100 pb-5 dark:border-dark-700 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
                 <div>
                   <label
@@ -5936,21 +5739,13 @@
               </div>
 
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Web Search Emulation -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.webSearchEmulation.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.webSearchEmulation.description") }}
-              </p>
-            </div>
-            <div class="space-y-5 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.webSearchEmulation.title')"
+            :description="t('admin.settings.webSearchEmulation.description')">
+            <div class="space-y-5">
               <!-- Global Toggle -->
               <div class="flex items-center justify-between">
                 <div>
@@ -6290,7 +6085,7 @@
                 </div>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Web Search Test Dialog -->
           <div
@@ -6393,16 +6188,10 @@
           </div>
 
         <!-- Usage Records Settings -->
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ t('admin.settings.usageRecords.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {{ t('admin.settings.usageRecords.description') }}
-            </p>
-          </div>
-          <div class="space-y-4 p-6">
+        <PSettingsSection layout="panel"
+          :title="t('admin.settings.usageRecords.title')"
+          :description="t('admin.settings.usageRecords.description')">
+          <div class="space-y-4">
             <!-- User error requests visibility -->
             <div class="flex items-center justify-between">
               <div>
@@ -6419,264 +6208,100 @@
               </label>
             </div>
           </div>
-        </div>
+        </PSettingsSection>
         </div>
         <!-- /Tab: Gateway — Claude Code, Scheduling -->
 
         <!-- Tab: General -->
-        <div v-show="activeTab === 'general'" class="space-y-6">
+        <div v-show="activeTab === 'general'" class="settings-stack">
           <!-- Site Settings -->
-          <PSettingsSection :title="t('admin.settings.site.title')" :description="t('admin.settings.site.description')" class="site-settings">
-            <div class="space-y-6">
-              <!-- Backend Mode -->
-              <div>
-                <PSwitch v-model="form.backend_mode_enabled" :label="t('admin.settings.site.backendMode')" aria-describedby="backend-mode-help" />
-                <p id="backend-mode-help" class="p-help">{{ t('admin.settings.site.backendModeDescription') }}</p>
-              </div>
-              <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <PFormField id="settings-site-name" v-slot="field" :label="t('admin.settings.site.siteName')" :help="t('admin.settings.site.siteNameHint')">
-                  <PInput :id="field.controlId" v-model="form.site_name" :aria-describedby="field.describedBy" :placeholder="t('admin.settings.site.siteNamePlaceholder')" />
-                </PFormField>
-                <PFormField v-slot="field" :label="t('admin.settings.site.siteSubtitle')" :help="t('admin.settings.site.siteSubtitleHint')">
-                  <PInput :id="field.controlId" v-model="form.site_subtitle" :aria-describedby="field.describedBy" :placeholder="t('admin.settings.site.siteSubtitlePlaceholder')" />
-                </PFormField>
-              </div>
+          <PSettingsSection v-slot="field" layout="panel" class="site-settings settings-short-field"
+            :title="t('admin.settings.site.siteName')" :description="t('admin.settings.site.siteNameHint')">
+            <PInput id="settings-site-name" v-bind="field.controlAttrs" v-model="form.site_name"
+              :placeholder="t('admin.settings.site.siteNamePlaceholder')" />
+          </PSettingsSection>
+          <PSettingsSection v-slot="field" layout="panel" class="settings-short-field"
+            :title="t('admin.settings.site.siteSubtitle')" :description="t('admin.settings.site.siteSubtitleHint')">
+            <PInput v-bind="field.controlAttrs" v-model="form.site_subtitle"
+              :placeholder="t('admin.settings.site.siteSubtitlePlaceholder')" />
+          </PSettingsSection>
 
-              <!-- API Base URL -->
-              <PFormField v-slot="field" :label="t('admin.settings.site.apiBaseUrl')" :help="t('admin.settings.site.apiBaseUrlHint')">
-                <PInput :id="field.controlId" v-model="form.api_base_url" :aria-describedby="field.describedBy" inputmode="url" class="font-mono" :placeholder="t('admin.settings.site.apiBaseUrlPlaceholder')" />
+          <PSettingsSection v-slot="field" layout="panel" :title="t('admin.settings.site.apiBaseUrl')"
+            :description="t('admin.settings.site.apiBaseUrlHint')">
+            <PInput v-bind="field.controlAttrs" v-model="form.api_base_url" inputmode="url" class="font-mono"
+              :placeholder="t('admin.settings.site.apiBaseUrlPlaceholder')" />
+          </PSettingsSection>
+
+          <PSettingsSection layout="panel" :title="t('admin.settings.site.backendMode')"
+            :description="t('admin.settings.site.backendModeDescription')">
+            <template #aside>
+              <PSwitch v-model="form.backend_mode_enabled" hide-label :label="t('admin.settings.site.backendMode')" />
+            </template>
+          </PSettingsSection>
+
+          <PSettingsSection layout="panel" :title="t('admin.settings.site.tablePreferencesTitle')"
+            :description="t('admin.settings.site.tablePreferencesDescription')">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <PFormField v-slot="field" :label="t('admin.settings.site.tableDefaultPageSize')" :help="t('admin.settings.site.tableDefaultPageSizeHint')">
+                <div class="p-input">
+                  <input :id="field.controlId" v-model.number="form.table_default_page_size" :aria-describedby="field.describedBy"
+                    type="number" min="5" max="1000" step="1" />
+                </div>
               </PFormField>
+              <PFormField v-slot="field" :label="t('admin.settings.site.tablePageSizeOptions')" :help="t('admin.settings.site.tablePageSizeOptionsHint')">
+                <PInput :id="field.controlId" v-model="tablePageSizeOptionsInput" :aria-describedby="field.describedBy"
+                  class="font-mono" :placeholder="t('admin.settings.site.tablePageSizeOptionsPlaceholder')" />
+              </PFormField>
+            </div>
+          </PSettingsSection>
 
-              <!-- Global Table Preferences -->
-              <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
-                <h3 class="text-sm font-medium text-gray-900 dark:text-white">
-                  {{ t("admin.settings.site.tablePreferencesTitle") }}
-                </h3>
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.site.tablePreferencesDescription") }}
-                </p>
-                <div class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
-                  <div>
-                    <label
-                      class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      {{ t("admin.settings.site.tableDefaultPageSize") }}
-                    </label>
-                    <input
-                      v-model.number="form.table_default_page_size"
-                      type="number"
-                      min="5"
-                      max="1000"
-                      step="1"
-                      class="input w-40"
-                    />
-                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                      {{ t("admin.settings.site.tableDefaultPageSizeHint") }}
-                    </p>
-                  </div>
-                  <div>
-                    <label
-                      class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      {{ t("admin.settings.site.tablePageSizeOptions") }}
-                    </label>
-                    <input
-                      v-model="tablePageSizeOptionsInput"
-                      type="text"
-                      class="input font-mono text-sm"
-                      :placeholder="
-                        t('admin.settings.site.tablePageSizeOptionsPlaceholder')
-                      "
-                    />
-                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                      {{ t("admin.settings.site.tablePageSizeOptionsHint") }}
-                    </p>
-                  </div>
+          <PSettingsSection layout="panel" data-test="custom-endpoints" :title="t('admin.settings.site.customEndpoints.title')"
+            :description="t('admin.settings.site.customEndpoints.description')">
+            <template v-if="form.custom_endpoints?.length" #default>
+              <div v-for="(ep, index) in form.custom_endpoints" :key="index" class="settings-endpoint">
+                <div class="flex items-center justify-between gap-2">
+                  <h3>{{ t('admin.settings.site.customEndpoints.itemLabel', { n: index + 1 }) }}</h3>
+                  <PIconButton icon="trash" size="compact" @click="removeEndpoint(index)"
+                    :label="`${t('common.delete')} · ${t('admin.settings.site.customEndpoints.itemLabel', { n: index + 1 })}`" />
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <PFormField v-slot="field" :label="t('admin.settings.site.customEndpoints.name')">
+                    <PInput :id="field.controlId" v-model="ep.name" :placeholder="t('admin.settings.site.customEndpoints.namePlaceholder')" />
+                  </PFormField>
+                  <PFormField v-slot="field" :label="t('admin.settings.site.customEndpoints.endpointUrl')">
+                    <PInput :id="field.controlId" v-model="ep.endpoint" type="url" class="font-mono"
+                      :placeholder="t('admin.settings.site.customEndpoints.endpointUrlPlaceholder')" />
+                  </PFormField>
+                  <PFormField v-slot="field" class="sm:col-span-2" :label="t('admin.settings.site.customEndpoints.descriptionLabel')">
+                    <PInput :id="field.controlId" v-model="ep.description" :placeholder="t('admin.settings.site.customEndpoints.descriptionPlaceholder')" />
+                  </PFormField>
                 </div>
               </div>
+            </template>
+            <template #actions>
+              <PButton size="compact" @click="addEndpoint">
+                <template #leading><Icon name="plus" size="sm" /></template>
+                {{ t('admin.settings.site.customEndpoints.add') }}
+              </PButton>
+            </template>
+          </PSettingsSection>
 
-              <!-- Custom Endpoints -->
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{ t("admin.settings.site.customEndpoints.title") }}
-                </label>
-                <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.site.customEndpoints.description") }}
-                </p>
+          <PSettingsSection v-slot="field" layout="panel" :title="t('admin.settings.site.contactInfo')"
+            :description="t('admin.settings.site.contactInfoHint')">
+            <PInput v-bind="field.controlAttrs" v-model="form.contact_info" :placeholder="t('admin.settings.site.contactInfoPlaceholder')" />
+          </PSettingsSection>
 
-                <div class="space-y-3">
-                  <div
-                    v-for="(ep, index) in form.custom_endpoints"
-                    :key="index"
-                    class="rounded-lg border border-gray-200 p-4 dark:border-dark-600"
-                  >
-                    <div class="mb-3 flex items-center justify-between">
-                      <span
-                        class="text-sm font-medium text-gray-700 dark:text-gray-300"
-                      >
-                        {{
-                          t("admin.settings.site.customEndpoints.itemLabel", {
-                            n: index + 1,
-                          })
-                        }}
-                      </span>
-                      <button
-                        type="button"
-                        class="rounded p-1 text-red-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-                        @click="removeEndpoint(index)"
-                      >
-                        <svg
-                          class="h-4 w-4"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          stroke-width="2"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                          />
-                        </svg>
-                      </button>
-                    </div>
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label
-                          class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400"
-                        >
-                          {{ t("admin.settings.site.customEndpoints.name") }}
-                        </label>
-                        <input
-                          v-model="ep.name"
-                          type="text"
-                          class="input text-sm"
-                          :placeholder="
-                            t(
-                              'admin.settings.site.customEndpoints.namePlaceholder',
-                            )
-                          "
-                        />
-                      </div>
-                      <div>
-                        <label
-                          class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400"
-                        >
-                          {{
-                            t("admin.settings.site.customEndpoints.endpointUrl")
-                          }}
-                        </label>
-                        <input
-                          v-model="ep.endpoint"
-                          type="url"
-                          class="input font-mono text-sm"
-                          :placeholder="
-                            t(
-                              'admin.settings.site.customEndpoints.endpointUrlPlaceholder',
-                            )
-                          "
-                        />
-                      </div>
-                      <div class="sm:col-span-2">
-                        <label
-                          class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400"
-                        >
-                          {{
-                            t(
-                              "admin.settings.site.customEndpoints.descriptionLabel",
-                            )
-                          }}
-                        </label>
-                        <input
-                          v-model="ep.description"
-                          type="text"
-                          class="input text-sm"
-                          :placeholder="
-                            t(
-                              'admin.settings.site.customEndpoints.descriptionPlaceholder',
-                            )
-                          "
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
+          <PSettingsSection v-slot="field" layout="panel" :title="t('admin.settings.site.docUrl')"
+            :description="t('admin.settings.site.docUrlHint')">
+            <PInput v-bind="field.controlAttrs" v-model="form.doc_url" type="url" class="font-mono"
+              :placeholder="t('admin.settings.site.docUrlPlaceholder')" />
+          </PSettingsSection>
 
-                <button
-                  type="button"
-                  class="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-2.5 text-sm text-gray-500 transition-colors hover:border-primary-400 hover:text-primary-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-primary-500 dark:hover:text-primary-400"
-                  @click="addEndpoint"
-                >
-                  <svg
-                    class="h-4 w-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="M12 4v16m8-8H4"
-                    />
-                  </svg>
-                  {{ t("admin.settings.site.customEndpoints.add") }}
-                </button>
-              </div>
-
-              <!-- Contact Info -->
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{ t("admin.settings.site.contactInfo") }}
-                </label>
-                <input
-                  v-model="form.contact_info"
-                  type="text"
-                  class="input"
-                  :placeholder="t('admin.settings.site.contactInfoPlaceholder')"
-                />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.site.contactInfoHint") }}
-                </p>
-              </div>
-
-              <!-- Doc URL -->
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{ t("admin.settings.site.docUrl") }}
-                </label>
-                <input
-                  v-model="form.doc_url"
-                  type="url"
-                  class="input font-mono text-sm"
-                  :placeholder="t('admin.settings.site.docUrlPlaceholder')"
-                />
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.site.docUrlHint") }}
-                </p>
-              </div>
-
-              <!-- Site Logo Upload -->
-              <div>
-                <div class="mb-3">
-                  <label
-                    class="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >
-                    {{ t("admin.settings.site.siteLogo") }}
-                  </label>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    {{ t("admin.settings.site.themeLogoHint") }}
-                  </p>
-                </div>
+          <PSettingsSection layout="panel" :title="t('admin.settings.site.siteLogo')"
+            :description="t('admin.settings.site.themeLogoHint')">
                 <div class="settings-logo-grid">
-                  <div class="admin-form-section !space-y-3 p-3">
-                    <p class="mb-2 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                  <div>
+                    <p class="mb-2">
                       {{ t("admin.settings.site.defaultLogo") }}
                     </p>
                     <ImageUpload
@@ -6688,8 +6313,8 @@
                       :max-size="300 * 1024"
                     />
                   </div>
-                  <div class="rounded-lg border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-500/20 dark:bg-blue-500/10">
-                    <p class="mb-2 text-xs font-semibold text-blue-700 dark:text-blue-200">
+                  <div>
+                    <p class="mb-2">
                       {{ t("admin.settings.site.lightLogo") }}
                     </p>
                     <ImageUpload
@@ -6701,8 +6326,8 @@
                       :max-size="300 * 1024"
                     />
                   </div>
-                  <div class="rounded-lg border border-slate-300 bg-slate-100 p-3 dark:border-slate-600 dark:bg-slate-900/70">
-                    <p class="mb-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <div>
+                    <p class="mb-2">
                       {{ t("admin.settings.site.darkLogo") }}
                     </p>
                     <ImageUpload
@@ -6715,73 +6340,32 @@
                     />
                   </div>
                 </div>
-              </div>
+          </PSettingsSection>
 
-              <!-- Home Content -->
-              <div>
-                <label
-                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  {{ t("admin.settings.site.homeContent") }}
-                </label>
-                <textarea
-                  v-model="form.home_content"
-                  rows="6"
-                  class="input font-mono text-sm"
-                  :placeholder="t('admin.settings.site.homeContentPlaceholder')"
-                ></textarea>
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.site.homeContentHint") }}
-                </p>
-                <!-- iframe CSP Warning -->
-                <p class="mt-2 text-xs text-amber-600 dark:text-amber-400">
-                  {{ t("admin.settings.site.homeContentIframeWarning") }}
-                </p>
-              </div>
-
-              <!-- Compact Home Page -->
-              <div class="flex items-center justify-between border-t border-gray-100 pt-4 dark:border-dark-700">
-                <div>
-                  <label class="font-medium text-gray-900 dark:text-white">{{
-                    t("admin.settings.site.compactHome")
-                  }}</label>
-                  <p class="text-sm text-gray-500 dark:text-gray-400">
-                    {{ t("admin.settings.site.compactHomeHint") }}
-                  </p>
-                </div>
-                <Toggle v-model="form.compact_home_enabled" data-testid="compact-home-toggle" />
-              </div>
-
-              <!-- Hide CCS Import Button -->
-              <div
-                class="flex items-center justify-between border-t border-gray-100 pt-4 dark:border-dark-700"
-              >
-                <div>
-                  <label class="font-medium text-gray-900 dark:text-white">{{
-                    t("admin.settings.site.hideCcsImportButton")
-                  }}</label>
-                  <p class="text-sm text-gray-500 dark:text-gray-400">
-                    {{ t("admin.settings.site.hideCcsImportButtonHint") }}
-                  </p>
-                </div>
-                <Toggle v-model="form.hide_ccs_import_button" />
-              </div>
-            </div>
+          <PSettingsSection v-slot="field" layout="panel" :title="t('admin.settings.site.homeContent')"
+            :description="t('admin.settings.site.homeContentHint')">
+            <PTextarea v-bind="field.controlAttrs" v-model="form.home_content" :rows="6" class="font-mono"
+              :placeholder="t('admin.settings.site.homeContentPlaceholder')" />
+            <PInlineAlert tone="warning">{{ t('admin.settings.site.homeContentIframeWarning') }}</PInlineAlert>
+          </PSettingsSection>
+          <PSettingsSection layout="panel" :title="t('admin.settings.site.compactHome')"
+            :description="t('admin.settings.site.compactHomeHint')">
+            <template #aside>
+              <PSwitch v-model="form.compact_home_enabled" data-testid="compact-home-toggle" hide-label :label="t('admin.settings.site.compactHome')" />
+            </template>
+          </PSettingsSection>
+          <PSettingsSection layout="panel" :title="t('admin.settings.site.hideCcsImportButton')"
+            :description="t('admin.settings.site.hideCcsImportButtonHint')">
+            <template #aside>
+              <PSwitch v-model="form.hide_ccs_import_button" hide-label :label="t('admin.settings.site.hideCcsImportButton')" />
+            </template>
           </PSettingsSection>
 
           <!-- Custom Menu Items -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.customMenu.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.customMenu.description") }}
-              </p>
-            </div>
-            <div class="space-y-4 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.customMenu.title')"
+            :description="t('admin.settings.customMenu.description')">
+            <div class="space-y-4">
               <!-- Existing menu items -->
               <div
                 v-for="(item, index) in form.custom_menu_items"
@@ -6996,32 +6580,16 @@
                 {{ t("admin.settings.customMenu.add") }}
               </button>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Global user sidebar order -->
-          <div class="card" data-test="user-sidebar-order-card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                    {{ t("admin.settings.userSidebarOrder.title") }}
-                  </h2>
-                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    {{ t("admin.settings.userSidebarOrder.description") }}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-secondary btn-sm shrink-0"
-                  @click="resetUserSidebarOrder"
-                >
-                  {{ t("admin.settings.userSidebarOrder.reset") }}
-                </button>
-              </div>
-            </div>
-            <div class="space-y-2 p-6">
+          <PSettingsSection layout="panel" data-test="user-sidebar-order-card"
+            :title="t('admin.settings.userSidebarOrder.title')"
+            :description="t('admin.settings.userSidebarOrder.description')">
+            <template #aside>
+              <PButton size="compact" @click="resetUserSidebarOrder">{{ t('admin.settings.userSidebarOrder.reset') }}</PButton>
+            </template>
+            <div class="space-y-2">
               <div
                 v-for="(item, index) in userSidebarOrderEntries"
                 :key="item.path"
@@ -7097,71 +6665,36 @@
                 {{ t("admin.settings.userSidebarOrder.hint") }}
               </p>
             </div>
-          </div>
+          </PSettingsSection>
 	        </div>
 	        <!-- /Tab: General -->
 
 	        <!-- Tab: Login Agreement -->
-	        <div v-show="activeTab === 'agreement'" class="space-y-6">
-	          <div class="card">
-	            <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-	              <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-	                <div>
-	                  <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-	                    {{ localText("登录条款确认", "Login agreement") }}
-	                  </h2>
-	                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-	                    {{
-	                      localText(
-	                        "控制登录页是否要求用户先阅读并同意服务条款、隐私政策或其他 Markdown 文档。",
-	                        "Control whether the login page requires users to accept Markdown policy documents first.",
-	                      )
-	                    }}
-	                  </p>
-	                </div>
-	                <div class="flex items-center gap-3">
+	        <div v-show="activeTab === 'agreement'" class="settings-stack">
+	          <PSettingsSection layout="panel"
+             :title="localText('登录条款确认', 'Login agreement')"
+             :description="localText( '控制登录页是否要求用户先阅读并同意服务条款、隐私政策或其他 Markdown 文档。', 'Control whether the login page requires users to accept Markdown policy documents first.', )">
+             <template #aside>
+               <div class="flex items-center gap-3">
 	                  <span class="text-sm text-gray-600 dark:text-gray-300">
 	                    {{ form.login_agreement_enabled ? localText("已启用", "Enabled") : localText("未启用", "Disabled") }}
 	                  </span>
 	                  <Toggle v-model="form.login_agreement_enabled" />
 	                </div>
-	              </div>
-	            </div>
+             </template>
 
-	            <div class="space-y-6 p-6">
+	            <div class="space-y-6">
 	              <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_220px]">
 	                <div>
 	                  <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
 	                    {{ localText("展示形式", "Display mode") }}
 	                  </label>
-	                  <div class="admin-list-surface grid grid-cols-2 gap-2 !rounded-2xl p-1">
-                    <button
-                      type="button"
-                      class="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150"
-                      :class="
-                        form.login_agreement_mode === 'modal'
-                          ? 'admin-choice-card-active'
-                          : 'text-gray-600 hover:bg-primary-50/70 hover:text-primary-700 dark:text-dark-300 dark:hover:bg-primary-500/10 dark:hover:text-primary-200'
-                      "
-                      @click="form.login_agreement_mode = 'modal'"
-                    >
-                      <Icon name="shield" size="sm" />
-                      {{ localText("弹窗", "Modal") }}
-                    </button>
-                    <button
-                      type="button"
-                      class="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150"
-                      :class="
-                        form.login_agreement_mode === 'checkbox'
-                          ? 'admin-choice-card-active'
-                          : 'text-gray-600 hover:bg-primary-50/70 hover:text-primary-700 dark:text-dark-300 dark:hover:bg-primary-500/10 dark:hover:text-primary-200'
-                      "
-                      @click="form.login_agreement_mode = 'checkbox'"
-                    >
-                      <Icon name="checkCircle" size="sm" />
-                      {{ localText("复选框", "Checkbox") }}
-                    </button>
-                  </div>
+	                  <PSegmentedControl v-model="form.login_agreement_mode" class="settings-mode"
+                    :label="localText('展示形式', 'Display mode')"
+                    :options="[
+                      { value: 'modal', label: localText('弹窗', 'Modal') },
+                      { value: 'checkbox', label: localText('复选框', 'Checkbox') },
+                    ]" />
                   <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                     {{
                       form.login_agreement_mode === "checkbox"
@@ -7299,32 +6832,26 @@
                 </div>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
         </div>
         <!-- /Tab: Login Agreement -->
 
 	        <!-- Tab: Features (功能开关) -->
-        <div v-show="activeTab === 'features'" class="space-y-6">
+        <div v-show="activeTab === 'features'" class="settings-stack">
 
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ t('admin.settings.features.channelMonitor.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {{ t('admin.settings.features.channelMonitor.description') }}
-            </p>
-            <p class="mt-1.5 text-xs">
-              <router-link
+        <PSettingsSection layout="panel"
+          :title="t('admin.settings.features.channelMonitor.title')"
+          :description="t('admin.settings.features.channelMonitor.description')">
+          <template #aside>
+            <router-link
                 to="/admin/channels/monitor"
                 class="inline-flex items-center gap-1 text-primary-600 hover:underline dark:text-primary-400"
               >
                 {{ t('admin.settings.features.channelMonitor.configureLink') }}
                 <span aria-hidden="true">→</span>
               </router-link>
-            </p>
-          </div>
-          <div class="space-y-5 p-6">
+          </template>
+          <div class="space-y-5">
             <div class="flex items-center justify-between">
               <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -7342,32 +6869,12 @@
                 <label class="input-label">
                   {{ t('admin.settings.features.channelMonitor.mode') }}
                 </label>
-                <div class="admin-choice-card mt-1.5 inline-flex w-full max-w-md p-1">
-                  <button
-                    type="button"
-                    class="inline-flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition"
-                    :class="
-                      form.channel_monitor_mode === 'v2'
-                        ? 'bg-white text-primary-700 shadow-sm dark:bg-dark-800 dark:text-primary-300'
-                        : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'
-                    "
-                    @click="form.channel_monitor_mode = 'v2'"
-                  >
-                    {{ t('admin.settings.features.channelMonitor.modeV2') }}
-                  </button>
-                  <button
-                    type="button"
-                    class="inline-flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition"
-                    :class="
-                      form.channel_monitor_mode === 'v1'
-                        ? 'bg-white text-primary-700 shadow-sm dark:bg-dark-800 dark:text-primary-300'
-                        : 'text-gray-600 hover:text-gray-900 dark:text-dark-300 dark:hover:text-white'
-                    "
-                    @click="form.channel_monitor_mode = 'v1'"
-                  >
-                    {{ t('admin.settings.features.channelMonitor.modeV1') }}
-                  </button>
-                </div>
+                <PSegmentedControl v-model="form.channel_monitor_mode" class="settings-mode"
+                  :label="t('admin.settings.features.channelMonitor.mode')"
+                  :options="[
+                    { value: 'v2', label: t('admin.settings.features.channelMonitor.modeV2') },
+                    { value: 'v1', label: t('admin.settings.features.channelMonitor.modeV1') },
+                  ]" />
                 <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                   {{
                     form.channel_monitor_mode === 'v1'
@@ -7435,27 +6942,21 @@
               </div>
             </div>
           </div>
-        </div>
+        </PSettingsSection>
 
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ t('admin.settings.features.availableChannels.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {{ t('admin.settings.features.availableChannels.description') }}
-            </p>
-            <p class="mt-1.5 text-xs">
-              <router-link
+        <PSettingsSection layout="panel"
+          :title="t('admin.settings.features.availableChannels.title')"
+          :description="t('admin.settings.features.availableChannels.description')">
+          <template #aside>
+            <router-link
                 to="/admin/channels/pricing"
                 class="inline-flex items-center gap-1 text-primary-600 hover:underline dark:text-primary-400"
               >
                 {{ t('admin.settings.features.availableChannels.configureLink') }}
                 <span aria-hidden="true">→</span>
               </router-link>
-            </p>
-          </div>
-          <div class="space-y-5 p-6">
+          </template>
+          <div class="space-y-5">
             <div class="flex items-center justify-between">
               <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -7468,18 +6969,12 @@
               <Toggle v-model="form.available_channels_enabled" />
             </div>
           </div>
-        </div>
+        </PSettingsSection>
 
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ t('admin.settings.features.modelPlaza.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {{ t('admin.settings.features.modelPlaza.description') }}
-            </p>
-          </div>
-          <div class="space-y-5 p-6">
+        <PSettingsSection layout="panel"
+          :title="t('admin.settings.features.modelPlaza.title')"
+          :description="t('admin.settings.features.modelPlaza.description')">
+          <div class="space-y-5">
             <div class="flex items-center justify-between">
               <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -7518,18 +7013,12 @@
               ></textarea>
             </div>
           </div>
-        </div>
+        </PSettingsSection>
 
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ t('admin.settings.features.siteBillingMode.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {{ t('admin.settings.features.siteBillingMode.description') }}
-            </p>
-          </div>
-          <div class="space-y-5 p-6">
+        <PSettingsSection layout="panel"
+          :title="t('admin.settings.features.siteBillingMode.title')"
+          :description="t('admin.settings.features.siteBillingMode.description')">
+          <div class="space-y-5">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div class="min-w-0">
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -7548,18 +7037,12 @@
               </div>
             </div>
           </div>
-        </div>
+        </PSettingsSection>
 
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ t('admin.settings.features.pluginManagement.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {{ t('admin.settings.features.pluginManagement.description') }}
-            </p>
-          </div>
-          <div class="space-y-5 p-6">
+        <PSettingsSection layout="panel"
+          :title="t('admin.settings.features.pluginManagement.title')"
+          :description="t('admin.settings.features.pluginManagement.description')">
+          <div class="space-y-5">
             <div class="flex items-center justify-between gap-4">
               <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -7572,18 +7055,12 @@
               <Toggle v-model="form.plugin_management_enabled" />
             </div>
           </div>
-        </div>
+        </PSettingsSection>
 
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ t('admin.settings.features.lottery.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {{ t('admin.settings.features.lottery.description') }}
-            </p>
-          </div>
-          <div class="space-y-5 p-6">
+        <PSettingsSection layout="panel"
+          :title="t('admin.settings.features.lottery.title')"
+          :description="t('admin.settings.features.lottery.description')">
+          <div class="space-y-5">
             <div class="flex items-center justify-between gap-4">
               <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -7596,27 +7073,21 @@
               <Toggle v-model="form.lottery_enabled" />
             </div>
           </div>
-        </div>
+        </PSettingsSection>
 
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ t('admin.settings.features.riskControl.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {{ t('admin.settings.features.riskControl.description') }}
-            </p>
-            <p class="mt-1.5 text-xs">
-              <router-link
+        <PSettingsSection layout="panel"
+          :title="t('admin.settings.features.riskControl.title')"
+          :description="t('admin.settings.features.riskControl.description')">
+          <template #aside>
+            <router-link
                 to="/admin/risk-control"
                 class="inline-flex items-center gap-1 text-primary-600 hover:underline dark:text-primary-400"
               >
                 {{ t('admin.settings.features.riskControl.configureLink') }}
                 <span aria-hidden="true">→</span>
               </router-link>
-            </p>
-          </div>
-          <div class="space-y-5 p-6">
+          </template>
+          <div class="space-y-5">
             <div class="flex items-center justify-between">
               <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -7666,19 +7137,13 @@
               />
             </div>
           </div>
-        </div>
+        </PSettingsSection>
 
         <!-- Affiliate (邀请返利) feature card -->
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ t('admin.settings.features.affiliate.title') }}
-            </h2>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {{ t('admin.settings.features.affiliate.description') }}
-            </p>
-          </div>
-          <div class="space-y-5 p-6">
+        <PSettingsSection layout="panel"
+          :title="t('admin.settings.features.affiliate.title')"
+          :description="t('admin.settings.features.affiliate.description')">
+          <div class="space-y-5">
             <div class="flex items-center justify-between">
               <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -8222,7 +7687,7 @@
               </div>
             </div>
           </div>
-        </div>
+        </PSettingsSection>
 
         <!-- Affiliate add/edit modal -->
         <div
@@ -8439,41 +7904,12 @@
 
         <!-- Tab: Email -->
         <!-- Tab: Payment -->
-        <div v-show="activeTab === 'payment'" class="space-y-6">
+        <div v-show="activeTab === 'payment'" class="settings-stack">
           <!-- Payment System Settings -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.payment.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.payment.description") }}
-                <a
-                  :href="paymentGuideHref"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="ml-2 inline-flex items-center text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-                >
-                  <svg
-                    class="mr-0.5 h-3.5 w-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                    />
-                  </svg>
-                  {{ t("admin.settings.payment.configGuide") }}
-                </a>
-              </p>
-            </div>
-            <div class="space-y-4 p-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.payment.title')"
+            :description="t('admin.settings.payment.description')">
+            <div class="space-y-4">
               <!-- Enable toggle -->
               <div class="flex items-center justify-between">
                 <div>
@@ -8857,6 +8293,14 @@
                   <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">
                     {{ t("admin.settings.payment.enabledPaymentTypesHint") }}
                     <a
+                      :href="paymentGuideHref"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="ml-1 text-primary-500 hover:text-primary-600 dark:text-primary-400 dark:hover:text-primary-300"
+                    >
+                      {{ t("admin.settings.payment.configGuide") }}
+                    </a>
+                    <a
                       :href="paymentMethodsHref"
                       target="_blank"
                       rel="noopener noreferrer"
@@ -8910,7 +8354,7 @@
                 </div>
               </template>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- 充值优惠阶梯（独立卡片，与服务商管理同级） -->
           <RechargeBonusTierEditor
@@ -8939,75 +8383,22 @@
           />
         </div>
 
-        <div v-show="activeTab === 'email'" class="space-y-6">
+        <div v-show="activeTab === 'email'" class="settings-stack">
           <!-- Email disabled hint - show when email_verify_enabled is off -->
-          <div v-if="!form.email_verify_enabled" class="card">
-            <div class="p-6">
-              <div class="flex items-start gap-3">
-                <Icon
-                  name="mail"
-                  size="md"
-                  class="mt-0.5 flex-shrink-0 text-gray-400 dark:text-gray-500"
-                />
-                <div>
-                  <h3 class="font-medium text-gray-900 dark:text-white">
-                    {{ t("admin.settings.emailTabDisabledTitle") }}
-                  </h3>
-                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    {{ t("admin.settings.emailTabDisabledHint") }}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
+          <PInlineAlert v-if="!form.email_verify_enabled" :title="t('admin.settings.emailTabDisabledTitle')">
+            {{ t('admin.settings.emailTabDisabledHint') }}
+          </PInlineAlert>
 
           <!-- SMTP Settings - Only show when email verification is enabled -->
-          <div v-if="form.email_verify_enabled" class="card">
-            <div
-              class="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <div>
-                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                  {{ t("admin.settings.smtp.title") }}
-                </h2>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.smtp.description") }}
-                </p>
-              </div>
-              <button
-                type="button"
-                @click="testSmtpConnection"
-                :disabled="testingSmtp || loadFailed"
-                class="btn btn-secondary btn-sm"
-              >
-                <svg
-                  v-if="testingSmtp"
-                  class="h-4 w-4 animate-spin"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    class="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    stroke-width="4"
-                  ></circle>
-                  <path
-                    class="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                  ></path>
-                </svg>
-                {{
-                  testingSmtp
-                    ? t("admin.settings.smtp.testing")
-                    : t("admin.settings.smtp.testConnection")
-                }}
-              </button>
-            </div>
-            <div class="space-y-6 p-6">
+          <PSettingsSection layout="panel" v-if="form.email_verify_enabled"
+            :title="t('admin.settings.smtp.title')"
+            :description="t('admin.settings.smtp.description')">
+            <template #aside>
+              <PButton size="compact" :loading="testingSmtp" :disabled="loadFailed" @click="testSmtpConnection">
+                  {{ testingSmtp ? t('admin.settings.smtp.testing') : t('admin.settings.smtp.testConnection') }}
+                </PButton>
+            </template>
+            <div class="space-y-6">
               <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <div>
                   <label
@@ -9122,21 +8513,13 @@
                 <Toggle v-model="form.smtp_use_tls" />
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Send Test Email - Only show when email verification is enabled -->
-          <div v-if="form.email_verify_enabled" class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ t("admin.settings.testEmail.title") }}
-              </h2>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.testEmail.description") }}
-              </p>
-            </div>
-            <div class="p-6">
+          <PSettingsSection layout="panel" v-if="form.email_verify_enabled"
+            :title="t('admin.settings.testEmail.title')"
+            :description="t('admin.settings.testEmail.description')">
+            <div>
               <div class="flex items-end gap-4">
                 <div class="flex-1">
                   <label
@@ -9189,21 +8572,13 @@
                 </button>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- 订阅到期提醒 -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h3 class="text-base font-medium text-gray-900 dark:text-white">
-                {{ t("admin.settings.subscriptionExpiryNotify.title") }}
-              </h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.subscriptionExpiryNotify.description") }}
-              </p>
-            </div>
-            <div class="px-6 py-6">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.subscriptionExpiryNotify.title')"
+            :description="t('admin.settings.subscriptionExpiryNotify.description')">
+            <div>
               <div class="flex items-center justify-between gap-4">
                 <div>
                   <label
@@ -9218,23 +8593,15 @@
                 <Toggle v-model="form.subscription_expiry_notify_enabled" />
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <EmailTemplateEditor />
 
           <!-- Balance Low Notification -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h3 class="text-base font-medium text-gray-900 dark:text-white">
-                {{ t("admin.settings.balanceNotify.title") }}
-              </h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.balanceNotify.description") }}
-              </p>
-            </div>
-            <div class="px-6 py-6 space-y-4">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.balanceNotify.title')"
+            :description="t('admin.settings.balanceNotify.description')">
+            <div class="space-y-4">
               <div class="flex items-center justify-between">
                 <label
                   class="mb-0 block text-sm font-medium text-gray-700 dark:text-gray-300"
@@ -9280,21 +8647,13 @@
                 </p>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
 
           <!-- Account Quota Notification -->
-          <div class="card">
-            <div
-              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
-            >
-              <h3 class="text-base font-medium text-gray-900 dark:text-white">
-                {{ t("admin.settings.quotaNotify.title") }}
-              </h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                {{ t("admin.settings.quotaNotify.description") }}
-              </p>
-            </div>
-            <div class="px-6 py-6 space-y-4">
+          <PSettingsSection layout="panel"
+            :title="t('admin.settings.quotaNotify.title')"
+            :description="t('admin.settings.quotaNotify.description')">
+            <div class="space-y-4">
               <div class="flex items-center justify-between">
                 <label
                   class="mb-0 block text-sm font-medium text-gray-700 dark:text-gray-300"
@@ -9356,7 +8715,7 @@
                 </p>
               </div>
             </div>
-          </div>
+          </PSettingsSection>
         </div>
         <!-- /Tab: Email -->
 
@@ -9371,7 +8730,7 @@
         </div>
 
               <div v-show="!independentSave" class="settings-save-dock">
-                <PButton type="submit" variant="primary" :loading="saving" :disabled="loadFailed">
+                <PButton type="submit" size="compact" variant="primary" :loading="saving" :disabled="loadFailed">
                   {{ saving ? t('admin.settings.saving') : t('admin.settings.saveSettings') }}
                 </PButton>
               </div>
@@ -9420,7 +8779,8 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from "vue";
-import { PButton, PErrorState, PFormField, PInput, PSelect, PSettingsSection, PSkeleton, PSwitch, PTabs } from "@/components/passion";
+import { provideWorkspaceSections } from "@/composables/useWorkspaceSections";
+import { PButton, PErrorState, PFormField, PIconButton, PInlineAlert, PInput, PSegmentedControl, PSelect, PSettingsSection, PSkeleton, PSwitch, PTabs, PTextarea } from "@/components/passion";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api";
@@ -9583,7 +8943,7 @@ watch(() => auth.user?.role, (role) => {
 watch(activeTab, () => {
   const panel = settingsRoot.value;
   if (panel && window.scrollY > 0) {
-    panel.scrollIntoView({ block: "start", behavior: "instant" });
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
 }, { flush: "post" });
 
@@ -9591,6 +8951,9 @@ const { copyToClipboard } = useClipboard();
 
 const loading = ref(true);
 const loadFailed = ref(false);
+const sectionTarget = provideWorkspaceSections(computed(() =>
+  loading.value || loadFailed.value ? '' : t('admin.settings.title')
+));
 const saving = ref(false);
 const testingSmtp = ref(false);
 const sendingTestEmail = ref(false);
@@ -10148,6 +9511,7 @@ type SettingsForm = Omit<
   | "available_channels_official_usd_to_cny_rate"
 > & {
   /** Form always binds a concrete boolean (SystemSettings marks this optional). */
+  channel_monitor_mode: 'v1' | 'v2';
   channel_monitor_hide_throughput: boolean;
   channel_monitor_show_quota: boolean;
   channel_monitor_hide_user_ranking: boolean;
@@ -14066,44 +13430,36 @@ watch(
   inset-block-start: var(--p-size-header);
   z-index: 20;
   background: var(--p-color-canvas);
+  margin-block-end: var(--p-space-20);
 }
-.settings-panel, .settings-form { min-width: 0; }
-.settings-form .site-settings { border-block-start: none; }
+.settings-short-field :deep(.p-input) { max-width: 300px; }
+.settings-endpoint { display: grid; gap: var(--p-space-8); min-width: 0; }
+.settings-endpoint + .settings-endpoint { border-block-start: 1px solid var(--p-color-border-subtle); padding-block-start: var(--p-space-16); }
+.settings-panel, .settings-form, .settings-stack { min-width: 0; }
+.settings-panel { width: 100%; max-width: 928px; margin-inline: auto; }
+.settings-form, .settings-stack { display: flex; flex-direction: column; gap: var(--p-space-32); }
+.settings-legacy-key { border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); }
+.settings-mode { display: flex; width: 100%; max-width: var(--p-layout-search-max); margin-block-start: var(--p-space-6); }
+.settings-mode :deep(label) { min-width: 0; flex: 1; text-align: center; }
+.settings-mode :deep(span) { padding-inline: var(--p-space-6); }
+.settings-stack :deep(.p-fields :is(.text-gray-900, .text-gray-800, .text-gray-700, .input-label)) { color: var(--p-color-text); }
+.settings-stack :deep(.p-fields :is(.text-gray-600, .text-gray-500, .text-gray-400)) { color: var(--p-color-text-secondary); }
+.settings-stack :deep(.p-fields :is(.border-gray-100, .border-gray-200)) { border-color: var(--p-color-border-subtle); }
+.settings-stack :deep(.p-fields :is(.bg-gray-50, .bg-gray-100)) { background: var(--p-color-surface-muted); }
+.settings-panel :deep(.input:not(textarea)) { min-width: 0; max-width: 100%; height: max(var(--p-target), var(--p-size-control-default)); padding-block: 0; font: var(--p-input-font); }
+.settings-panel :deep(.btn:not(.btn-icon)) { padding-inline: var(--p-space-12); }
+.settings-panel :deep(.backup-admin-page) { background: transparent; }
 .settings-logo-grid {
   display: grid;
   gap: var(--p-space-16);
   grid-template-columns: repeat(auto-fit, minmax(min(216px, 100%), 1fr));
 }
-.settings-logo-grid > div {
-  min-width: 0;
-  padding: var(--p-space-12);
-  border: 1px solid var(--p-color-border-subtle);
-  border-radius: var(--p-radius-surface);
-  background: var(--p-color-surface);
-}
+.settings-logo-grid > div { min-width: 0; }
 .settings-logo-grid :deep(.flex) { flex-wrap: wrap; }
 .settings-logo-grid :deep(.flex-1) { flex-basis: 100px; min-width: 0; }
-.settings-admin-page .settings-panel .settings-form :deep(.card) {
-  min-width: 0;
-  overflow: visible;
-  border: none;
-  border-block-start: 1px solid var(--p-color-border-subtle);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.settings-form :deep(.card > .border-b) {
-  padding: var(--p-space-20) 0 var(--p-space-8);
-  border: none;
-  background: transparent;
-}
-.settings-form :deep(.card > .p-6) { padding: var(--p-space-16) 0; }
-.settings-form :deep(.card h2) { color: var(--p-color-text); font: var(--p-type-section); }
-.settings-form :deep(.card > .border-b p) { color: var(--p-color-text-secondary); font: var(--p-type-label); }
 .settings-panel :deep(:is(input, button, textarea, [tabindex])) {
   scroll-margin-block: calc(var(--p-size-header) + 60px) 80px;
 }
-.settings-form > div:not(.settings-save-dock) { margin: 0; }
 .settings-form :deep(.grid > *) { min-width: 0; }
 .settings-form :deep(button[role=switch]:not(.p-switch)) { background-color: var(--p-color-border-control); }
 .settings-form :deep(button[role=switch][aria-checked=true]:not(.p-switch)) { background-color: var(--p-color-brand); }
@@ -14123,11 +13479,16 @@ watch(
   inset-block-end: 0;
   z-index: 15;
   padding-block: var(--p-space-12) calc(var(--p-space-12) + env(safe-area-inset-bottom));
-  padding-inline-end: 64px;
+  padding-inline-end: var(--p-space-12);
   border-block-start: 1px solid var(--p-color-border-subtle);
   background: var(--p-color-canvas);
 }
+.settings-save-dock > :deep(button) { font: var(--p-type-body); font-weight: 500; padding-inline: var(--p-space-12); }
+@media (max-width: 1279px) {
+  .settings-save-dock { padding-inline-end: 60px; }
+}
 @media (max-width: 767px) {
+  .settings-form, .settings-stack { gap: var(--p-space-24); }
   .settings-save-dock > :deep(button) { width: 100%; }
   .settings-form :deep(.input) { min-width: 0; max-width: 100%; font-size: 1rem; }
 }

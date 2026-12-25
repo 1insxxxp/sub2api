@@ -1,5 +1,5 @@
 <template>
-  <PSettingsSection :title="t('profile.balanceNotify.title')" :description="t('profile.balanceNotify.description')">
+  <PSettingsSection layout="panel" :title="t('profile.balanceNotify.title')" :description="t('profile.balanceNotify.description')">
     <PSwitch v-model="notifyEnabled" :label="t('profile.balanceNotify.enabled')" @update:model-value="handleToggle" />
     <template v-if="notifyEnabled">
       <PFormField id="profile-notify-threshold" :label="t('profile.balanceNotify.threshold')" :help="t('profile.balanceNotify.thresholdHint')" v-slot="field">

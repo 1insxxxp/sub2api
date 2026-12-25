@@ -1,5 +1,5 @@
 <template>
-  <PSettingsSection :title="t('profile.passkey.title')" :description="t('profile.passkey.description')">
+  <PSettingsSection layout="panel" :title="t('profile.passkey.title')" :description="t('profile.passkey.description')">
     <p v-if="!enabled" class="profile-muted">{{ t('profile.passkey.featureDisabled') }}</p>
     <PInlineAlert v-else-if="!supported" tone="warning">{{ t('profile.passkey.unsupported') }}</PInlineAlert>
     <PButton v-if="enabled && supported && !showAddForm" class="profile-start-action" variant="primary" :disabled="busy" @click="showAddForm = true">

@@ -12,19 +12,33 @@ test('ships the same color data entirely inside the frontend build context', () 
   assert.doesNotMatch(readFileSync(new URL('theme.ts', library), 'utf8'), /docs\/design/)
 })
 
-test('defaults to the white and blue palette and registers four complete palette pairs', () => {
+test('keeps neutral commands while registering four complete accent palette pairs', () => {
   assert.equal(tokens.defaultPalette, 'blue')
   assert.equal(tokens.themes.light.surface, '#ffffff')
-  assert.equal(tokens.themes.light.primary, tokens.themes.light.brand)
+  assert.equal(tokens.themes.light.primary, '#171717')
+  assert.equal(tokens.themes.dark.primary, '#ededed')
   assert.deepEqual(Object.keys(tokens.palettes), ['blue', 'teal', 'coral', 'graphite'])
   for (const palette of Object.values(tokens.palettes)) {
     assert.deepEqual(Object.keys(palette.light).sort(), Object.keys(palette.dark).sort())
     for (const mode of ['light', 'dark']) {
-      for (const forbidden of ['success', 'danger', 'warning', 'text', 'surface']) {
+      for (const forbidden of ['primary', 'primaryHover', 'onPrimary', 'success', 'danger', 'warning', 'text', 'surface']) {
         assert.equal(palette[mode][forbidden], undefined)
       }
     }
   }
+})
+
+test('keeps neutral input focus consistent across accent palettes', () => {
+  assert.equal(tokens.themes.light.inputFocus, '#52525b')
+  assert.equal(tokens.themes.dark.inputFocus, '#d4d4d8')
+  for (const mode of ['light', 'dark']) {
+    assert.equal(tokens.themes[mode].inputFocusRing, 'transparent')
+    for (const palette of Object.values(tokens.palettes)) assert.equal(palette[mode].inputFocus, undefined)
+  }
+  const css = styles(tokens)
+  assert.match(css, /--p-color-input-focus: #52525b;/)
+  assert.match(css, /--p-color-input-focus: #d4d4d8;/)
+  assert.match(css, /--p-public-entry-input-shadow-focus: 0 0 0 1px rgb\(0 0 0 \/ 48%\)/)
 })
 
 test('generates explicit light and dark palette selectors inside Passion UI only', () => {

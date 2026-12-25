@@ -571,8 +571,17 @@
       "unit": "payment-checkout"
     },
     {
-      "id": "main:/profile",
-      "route": "/profile",
+      "id": "main:/checkin",
+      "route": "/checkin",
+      "mode": "main",
+      "component": "frontend/src/views/user/CheckinView.vue",
+      "shell": "passion-user",
+      "status": "review",
+      "unit": "user-checkin"
+    },
+    {
+      "id": "main:/settings",
+      "route": "/settings",
       "mode": "main",
       "component": "frontend/src/views/user/ProfileView.vue",
       "shell": "passion-user",
@@ -669,9 +678,25 @@
         {
           "path": "frontend/src/views/admin/SettingsView.vue",
           "styleGuard": true,
-          "publicComponents": ["PButton", "PErrorState", "PFormField", "PInput", "PSelect", "PSettingsSection", "PSkeleton", "PSwitch", "PTabs"]
+          "publicComponents": [
+            "PButton",
+            "PErrorState",
+            "PFormField",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PSegmentedControl",
+            "PSelect",
+            "PSettingsSection",
+            "PSkeleton",
+            "PSwitch",
+            "PTabs",
+            "PTextarea"
+          ]
         },
-        { "path": "frontend/src/components/admin/settings/AdminWorkbenchSettings.vue" }
+        {
+          "path": "frontend/src/components/admin/settings/AdminWorkbenchSettings.vue"
+        }
       ],
       "regions": ["设置页签、分区、保存栏、加载与重试、工作台设置"],
       "compatibility": ["保留各设置项权限、独立表单和原有提交范围"],
@@ -679,7 +704,11 @@
       "evidence": [
         "frontend/passion-preview/check_settings.py",
         "frontend/src/views/admin/__tests__/SettingsView.spec.ts",
-        "frontend/src/components/admin/settings/__tests__/AdminWorkbenchSettings.spec.ts"
+        "frontend/src/components/admin/settings/__tests__/AdminWorkbenchSettings.spec.ts",
+        "frontend/src/components/passion/__tests__/tabs.spec.ts",
+        "frontend/src/components/passion/__tests__/settingsSection.spec.ts",
+        "frontend/src/views/admin/BackupView.vue",
+        "frontend/src/views/admin/__tests__/BackupView.spec.ts"
       ]
     },
     {
@@ -847,8 +876,8 @@
         }
       ],
       "regions": [
-        "资料概览、头像与昵称编辑及单次来源提示",
-        "第三方身份、替换邮箱与草稿保护",
+        "设置工作区的桌面分区导航与移动横向导航，路由为 /settings；个人资料、头像与昵称编辑及单次来源提示；角色标签使用中性状态样式，启用状态保留语义色",
+        "第三方身份使用紧凑中性图标底和次级文字，替换邮箱与草稿保护",
         "密码、双因素认证和通行密钥的设置、加载与重试",
         "通知邮箱及阈值、注销确认和客服信息"
       ],
@@ -858,11 +887,15 @@
         "通知金额保留原生 number 语义，二维码保持黑白以便识别"
       ],
       "remaining": [
-        "移动真机、读屏与真实认证提供商验收",
-        "真实头像上传和密码、TOTP、Passkey、通知邮件及注销业务联调"
+        "真实账号下的头像上传、密码、TOTP、Passkey、通知邮件与注销业务联调",
+        "移动真机、读屏与跨浏览器验收"
       ],
       "evidence": [
         "frontend/src/views/user/__tests__/ProfileView.spec.ts",
+        "frontend/src/router/__tests__/route-uniqueness.spec.ts",
+        "frontend/src/components/layout/__tests__/AppSidebar.spec.ts",
+        "frontend/src/utils/__tests__/sidebar-order.spec.ts",
+        "frontend/src/composables/__tests__/useRoutePrefetch.spec.ts",
         "frontend/src/components/user/profile/__tests__/ProfileAvatarCard.spec.ts",
         "frontend/src/components/user/profile/__tests__/ProfileBalanceNotifyCard.spec.ts",
         "frontend/src/components/user/profile/__tests__/ProfileDangerZoneCard.spec.ts",
@@ -875,6 +908,7 @@
         "frontend/src/components/user/profile/__tests__/TotpSetupModal.inputs.spec.ts",
         "frontend/src/components/user/profile/__tests__/Totp.errors.spec.ts",
         "frontend/src/components/user/profile/__tests__/totp-timer-cleanup.spec.ts",
+        "frontend/passion-preview/check_account_navigation.py",
         "frontend/passion-preview/check_profile.py"
       ]
     },
@@ -1198,17 +1232,62 @@
       "id": "user-shell",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/styles/workspace-shell.css", "styleGuard": true, "scope": ".workspace-console-theme.passion-ui", "important": 1 },
-        { "path": "frontend/src/components/layout/AppLayout.vue", "styleGuard": true },
-        { "path": "frontend/src/components/layout/SidebarBalance.vue", "publicComponents": ["PStat"] },
-        { "path": "frontend/src/components/layout/AppSidebar.vue", "publicComponents": ["PThemePicker"] },
-        { "path": "frontend/src/components/layout/AppHeader.vue" },
-        { "path": "frontend/src/composables/useWorkspaceDesignScope.ts" }
+        {
+          "path": "frontend/src/styles/workspace-shell.css",
+          "styleGuard": true,
+          "scope": ".workspace-console-theme.passion-ui",
+          "important": 1
+        },
+        {
+          "path": "frontend/src/components/layout/AppLayout.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/layout/SidebarBalance.vue",
+          "publicComponents": ["PStat"]
+        },
+        {
+          "path": "frontend/src/components/layout/AppSidebar.vue"
+        },
+        {
+          "path": "frontend/src/components/layout/AppHeader.vue"
+        },
+        {
+          "path": "frontend/src/composables/useWorkspaceDesignScope.ts"
+        },
+        {
+          "path": "frontend/src/components/layout/SidebarSections.vue",
+          "publicComponents": [
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/composables/useWorkspaceSections.ts"
+        }
       ],
-      "regions": ["用户和管理员共用导航及顶部栏外观", "用户页画布与响应式留白", "四套色盘、浅深主题和手机抽屉"],
-      "compatibility": ["保留现有导航权限、菜单开关、余额与订阅数据、引导和退出登录行为", "用户页内部保持原业务组件，单独状态站和公开入口不继承工作台样式", "模型广场与模型状态只在实际渲染 AppLayout 时启用框架"],
-      "remaining": ["其他页面内部及业务弹窗逐项迁移", "真实设备和辅助技术验收"],
-      "evidence": ["frontend/src/components/layout/__tests__/AppLayoutMobileSidebar.spec.ts", "frontend/src/composables/__tests__/useAdminDesignScope.spec.ts", "frontend/src/components/passion/__tests__/statAnimation.spec.ts", "frontend/src/stores/__tests__/auth.visibility.spec.ts", "frontend/passion-preview/check_sidebar_balance.py", "frontend/passion-preview/check_keys.py", "frontend/passion-preview/check_admin.py"]
+      "regions": [
+        "用户和管理员共用导航及顶部栏外观",
+        "用户页画布与响应式留白",
+        "四套色盘、浅深主题和手机抽屉"
+      ],
+      "compatibility": [
+        "保留现有导航权限、菜单开关、余额与订阅数据、引导和退出登录行为",
+        "用户页内部保持原业务组件，单独状态站和公开入口不继承工作台样式",
+        "模型广场与模型状态只在实际渲染 AppLayout 时启用框架"
+      ],
+      "remaining": [
+        "其他页面内部及业务弹窗逐项迁移",
+        "真实设备和辅助技术验收"
+      ],
+      "evidence": [
+        "frontend/src/components/layout/__tests__/AppLayoutMobileSidebar.spec.ts",
+        "frontend/src/composables/__tests__/useAdminDesignScope.spec.ts",
+        "frontend/src/components/passion/__tests__/statAnimation.spec.ts",
+        "frontend/src/stores/__tests__/auth.visibility.spec.ts",
+        "frontend/passion-preview/check_sidebar_balance.py",
+        "frontend/passion-preview/check_keys.py",
+        "frontend/passion-preview/check_admin.py"
+      ]
     },
     {
       "id": "public-home",
@@ -1264,7 +1343,7 @@
         {
           "path": "frontend/src/components/layout/AppSidebar.vue",
           "publicComponents": [
-            "PThemePicker"
+            "PSearchInput"
           ]
         },
         {
@@ -1276,10 +1355,30 @@
         },
         {
           "path": "frontend/src/composables/usePassionAppearance.ts"
+        },
+        {
+          "path": "frontend/src/components/layout/AppHeader.vue"
+        },
+        {
+          "path": "frontend/src/components/layout/SidebarSections.vue",
+          "publicComponents": [
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/composables/useWorkspaceSections.ts"
+        },
+        {
+          "path": "frontend/src/utils/sidebar-search.ts"
+        },
+        {
+          "path": "frontend/src/utils/__tests__/sidebar-search.spec.ts"
         }
       ],
       "regions": [
         "28个管理员路由共享侧栏、顶部栏、页面画布与间距",
+        "当前语言菜单筛选、Ctrl/Command+K 快捷聚焦、父子路由搜索与移动端抽屉搜索",
+        "平板和手机顶栏动作命中区不低于44px，搜索下方仅显示自动更新的滚动余额，不提供刷新按钮",
         "四色盘及浅深主题，同步已存在的主题偏好",
         "原有公共表面、控件、菜单与对话框兼容桥接",
         "H5抽屉、44px导航触控区及路由离开时作用域恢复"
@@ -1298,7 +1397,9 @@
         "frontend/src/components/layout/__tests__/AppLayoutMobileSidebar.spec.ts",
         "frontend/src/components/common/__tests__/AnnouncementBell.spec.ts",
         "frontend/passion-preview/check_sidebar_balance.py",
-        "frontend/passion-preview/check_admin.py"
+        "frontend/passion-preview/check_admin.py",
+        "frontend/src/components/layout/__tests__/AppHeader.spec.ts",
+        "frontend/src/utils/__tests__/sidebar-search.spec.ts"
       ]
     },
     {
@@ -2531,6 +2632,68 @@
         "frontend/passion-preview/check_image_studio.py",
         "frontend/src/views/user/__tests__/ImageStudioView.spec.ts",
         "frontend/src/components/support/__tests__/FloatingSupport.spec.ts"
+      ]
+    },
+    {
+      "id": "user-checkin",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/user/CheckinView.vue",
+          "publicComponents": [
+            "PButton",
+            "PPageHeader",
+            "PStat"
+          ]
+        },
+        {
+          "path": "frontend/src/components/layout/AppHeader.vue",
+          "publicComponents": [
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/layout/AppSidebar.vue"
+        },
+        {
+          "path": "frontend/src/components/common/AnnouncementBell.vue",
+          "publicComponents": [
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/common/DefaultUserAvatar.vue"
+        },
+        {
+          "path": "frontend/src/views/user/__tests__/CheckinView.spec.ts"
+        },
+        {
+          "path": "frontend/src/components/common/__tests__/AnnouncementBell.spec.ts"
+        },
+        {
+          "path": "frontend/src/components/layout/__tests__/AppHeader.spec.ts"
+        }
+      ],
+      "regions": [
+        "工作区顶栏导航、右侧语言/主题/公告入口",
+        "侧栏底部账户信息与账户快捷入口",
+        "用户签到页面日历、所选日期奖励、资格信息与签到操作"
+      ],
+      "compatibility": [
+        "保留现有导航权限、主题/语言切换、公告已读、账户余额刷新、设置与退出行为",
+        "签到继续调用既有接口和奖励逻辑，日历读取最近 42 条记录"
+      ],
+      "remaining": [
+        "真实登录账号下桌面与手机的交互、读屏及跨浏览器验收"
+      ],
+      "evidence": [
+        "frontend/src/components/layout/__tests__/AppHeader.spec.ts",
+        "frontend/src/components/layout/__tests__/AppSidebar.spec.ts",
+        "frontend/src/components/common/__tests__/AnnouncementBell.spec.ts",
+        "frontend/src/views/user/__tests__/CheckinView.spec.ts",
+        "backend/internal/service/checkin_service_test.go",
+        "frontend/passion-preview/check_account_navigation.py",
+        "frontend/passion-preview/check_admin.py"
       ]
     }
   ]

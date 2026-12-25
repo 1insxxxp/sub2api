@@ -30,6 +30,7 @@
 | `SurfaceField` | Geist、认证页 | 输入使用语义表面、边界、占位、悬停、聚焦和错误变量。认证页面的局部变体只能通过 `public-brand.css` 接入 | `PFormField`、`PInput` | 已采用 |
 | `OverlaySurface` | Geist | 菜单、气泡和弹窗负责升高层级，焦点、Esc、外部点击和主题继承由公共浮层契约处理 | `PMenu`、`PTooltip`、`PDialog` | 已采用或规划 |
 | `WorkspaceShell` | Vercel 工作区 | 桌面侧栏 248px、顶栏 52px、24px 页面留白、紧凑 32/36px 控件和 14px 正文。移动端保留 44px 触控目标与抽屉导航 | `AppLayout`、`AppSidebar`、`AppHeader`、`workspace-shell.css` | 已采用 |
+| `WorkspaceSettings` | 账户及工作区设置 | 桌面主侧栏承载目录；窄屏横向滚动，内容单列最大 928px。目录只列可用分区，保持校验、权限和保存边界 | `PPageHeader`、`PSettingsSection`、`PTabs`、`SidebarSections` | 已采用，账户设置用锚点，系统设置用页签 |
 
 ## 组件映射
 

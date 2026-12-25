@@ -1,7 +1,9 @@
 // Keys omitted by the locale split in 642fccdf; loaded only as fallbacks.
 export default {
   nav: {
+    home: '首页',
     checkins: '签到管理',
+    dailyCheckin: '每日签到',
     imageStudio: 'AI 生图'
   },
   auth: {
@@ -14,6 +16,27 @@ export default {
     }
   },
   checkin: {
+    pageTitle: '每日签到',
+    pageDescription: '查看签到日历、奖励记录与当前签到资格。',
+    summaryLabel: '签到统计',
+    calendarLabel: '签到日历',
+    calendarHistory: '日历展示最近 42 次签到记录。',
+    calendarEmpty: '本月还没有签到记录',
+    selectedDay: '所选日期',
+    notCheckedIn: '这一天没有签到记录。',
+    today: '今天',
+    previousMonth: '上个月',
+    nextMonth: '下个月',
+    loadingStatus: '正在加载签到信息…',
+    statusUnavailable: '暂时无法加载签到信息，请重试。',
+    checkinDisabled: '签到功能当前未开放。',
+    checkedReward: '当日奖励',
+    streakCount: '连续签到',
+    totalDays: '累计签到',
+    monthCheckins: '本月签到',
+    calendarLegendChecked: '已签到',
+    calendarLegendToday: '今天',
+    rewardUnavailable: '签到完成后将显示奖励详情。',
     errors: {
       CHECKIN_REVIEW_REJECTED: '本次签到审核未通过，如需复核请联系客服。',
       CHECKIN_ASSOCIATION_REVIEW_REQUIRED: '本次签到需要审核，请联系客服。',

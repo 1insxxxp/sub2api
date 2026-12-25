@@ -119,7 +119,7 @@ Toast 队列屏幕最多显示三条，相同事件可合并计数，其余排�
 
 | 组件 | 最小接口 | 行为 |
 | --- | --- | --- |
-| `PTabs` | modelValue、items、activation=manual | role=tablist／tab／tabpanel，方向键移动，Enter／Space 激活，面板状态保留方式显式配置 |
+| `PTabs` | modelValue、items、activation=manual、orientation、listTarget | 横向左右键、纵向上下键移动，Enter／Space 激活；切换目录容器仅移动 tablist，保留面板 |
 | `PSegmentedControl` | modelValue、options、label | 切换小型互斥模式，使用 radio-group 语义，不当作任意路由菜单 |
 | `PBreadcrumbs` | items、current | 使用导航语义，最后一项标记当前页，手机可折叠中间层但保留访问 |
 | `PPagination` | page、pageSize、total、pageSizeOptions、loading，update:page／update:pageSize | 一基页码，空数据禁止无效翻页，页容量改变由业务统一重置页码，触控目标完整 |
@@ -160,7 +160,7 @@ rowKey 使用稳定业务 ID。选择范围明确为本页、当前筛选或全�
 | `PFilterPanel` | open、activeCount，default／actions | 筛选呈现与可访问展开，不保存查询、不发请求 |
 | `PBatchBar` | selectedCount、scope、loading，actions，clear | 清楚说明范围，避让底部内容，操作保持现有权限 |
 | `PDetailPanel` | open、title、modal=false，default／actions | 宽屏侧栏与窄屏详情容器共享内容，不绑定业务 API |
-| `PSettingsSection` | title、description 可选、dirty、saving，default／actions | 无外框分区，未保存状态与保存操作由页面控制 |
+| `PSettingsSection` | title、description、dirty、saving、layout，default／aside／actions | split 分区或 panel 面板；单字段可绑定 controlAttrs，保存由页面控制 |
 
 ## 参考采纳的组合模式
 

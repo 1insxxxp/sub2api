@@ -42,13 +42,14 @@ test('derives the user shell from actual layout imports and keeps standalone sta
 test('rejects undefined tokens, raw decoration and leaking admin selectors', () => {
   const known = new Set(['--p-color-surface'])
   assert.deepEqual(validateStyles('.admin-console-theme.passion-ui .surface {background:var(--p-color-surface)}', known, {scope: '.admin-console-theme.passion-ui'}), [])
+  assert.deepEqual(validateStyles('.admin-console-theme.passion-ui[data-theme="dark"]:has(.passion-admin-shell) .surface {color:var(--p-color-surface)}', known, {scope: '.admin-console-theme.passion-ui'}), [])
+  assert.deepEqual(validateStyles('.admin-console-theme.passion-ui .surface {--admin-surface:#000;background:var(--admin-surface)}', known, {scope: '.admin-console-theme.passion-ui'}), [])
   assert.match(validateStyles('.surface {color:var(--p-invented)}', known).join('\n'), /Undefined token/)
   assert.match(validateStyles('.surface {background:linear-gradient(#fff,#000)}', known).join('\n'), /semantic tokens/)
   assert.match(validateStyles('.surface {color:inherit}', known, {scope: '.admin-console-theme.passion-ui'}).join('\n'), /Unscoped/)
   assert.match(validateStyles(':not(.admin-console-theme.passion-ui) .surface {color:inherit}', known, {scope: '.admin-console-theme.passion-ui'}).join('\n'), /Unscoped/)
   assert.match(validateStyles('.surface {color:inherit!important}', known).join('\n'), /important/)
 })
-
 test('checks runtime public imports but ignores explicit type-only imports', () => {
   const source = `import { PButton, PDataTable, type PDataTableColumn } from '@/components/passion'`
   assert.deepEqual(validatePublicImports(source, 'AnnouncementsView.vue', ['PButton', 'PDataTable'], ['PButton', 'PDataTable']), [])

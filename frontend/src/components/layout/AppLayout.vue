@@ -1,5 +1,12 @@
 <template>
-  <div class="admin-shell passion-workspace-shell min-h-screen overflow-x-clip" :class="{ 'passion-admin-shell': adminDesign }">
+  <div
+    class="admin-shell passion-workspace-shell min-h-screen overflow-x-clip"
+    :class="{
+      'passion-admin-shell': adminDesign,
+      'passion-user-shell': !adminDesign,
+      'admin-dashboard-shell': route.path === '/admin/dashboard',
+    }"
+  >
     <div
       :class="{
         'app-shell-image-studio': route.path === '/images',
@@ -21,7 +28,12 @@
         <AppHeader />
 
         <!-- Main Content -->
-        <main class="app-shell-content mobile-page-shell">
+        <main
+          class="app-shell-content mobile-page-shell"
+          :class="{ 'user-page-shell': !adminDesign }"
+          data-workspace-page
+          :data-workspace-route="String(route.name ?? route.path)"
+        >
           <slot />
         </main>
       </div>

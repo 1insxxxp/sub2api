@@ -1,5 +1,5 @@
 <template>
-  <PSettingsSection :title="t('profile.totp.title')" :description="t('profile.totp.description')">
+  <PSettingsSection layout="panel" :title="t('profile.totp.title')" :description="t('profile.totp.description')">
     <PSpinner v-if="loading" :label="t('common.loading')" />
     <PErrorState v-else-if="failed" :title="t('common.error')" :message="t('profile.totp.loadFailed')"
       retryable :retry-label="t('common.retry')" @retry="loadStatus" />

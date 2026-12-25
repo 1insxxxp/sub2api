@@ -1234,6 +1234,13 @@ export default {
   profile: {
     title: '个人设置',
     description: '管理您的账户信息和设置',
+    settingsNavigation: {
+      label: '设置导航',
+      profile: '个人资料',
+      security: '登录与安全',
+      notifications: '通知',
+      account: '账户'
+    },
     accountBalance: '账户余额',
     concurrencyLimit: '并发限制',
     rpmLimit: 'RPM 限制',

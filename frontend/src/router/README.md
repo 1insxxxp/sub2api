@@ -27,7 +27,9 @@ This directory contains the Vue Router configuration for the Sub2API frontend ap
 | `/keys`      | KeysView      | API key management           |
 | `/usage`     | UsageView     | Usage records and statistics |
 | `/redeem`    | RedeemView    | Redeem code interface        |
-| `/profile`   | ProfileView   | User profile settings        |
+| `/settings`  | ProfileView   | Account, security, and notification settings |
+| `/profile`   | Redirect      | Legacy profile links redirect to `/settings` |
+| `/settings/mcp` | MCPView    | MCP connection settings      |
 
 ### Admin Routes (Admin Role Required)
 

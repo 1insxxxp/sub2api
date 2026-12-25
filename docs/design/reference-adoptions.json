@@ -68,11 +68,33 @@
       "source": "https://vercel.com/passion-f6d0",
       "observed": ["248px desktop sidebar", "52px top bar", "24px content gutter", "compact 32px controls", "mobile navigation drawer"],
       "passionRule": "Authenticated workspace pages use a stable shell with a compact sidebar and top bar. Desktop keeps the content aligned to a 24px gutter. Mobile preserves the same hierarchy in a touch-sized drawer and 44px controls.",
-      "patterns": ["WorkspaceShell", "SidebarNavigation", "HeaderToolbar"],
-      "components": ["PAppShell", "PIconButton", "PMenu"],
-      "implementation": ["frontend/src/components/layout/AppLayout.vue", "frontend/src/components/layout/AppSidebar.vue", "frontend/src/components/layout/AppHeader.vue", "frontend/src/styles/workspace-shell.css"],
+      "patterns": ["WorkspaceShell", "SidebarNavigation", "HeaderToolbar", "SidebarSearch"],
+      "components": ["PAppShell", "PIconButton", "PMenu", "PSearchInput"],
+      "implementation": ["frontend/src/components/layout/AppLayout.vue", "frontend/src/components/layout/AppSidebar.vue", "frontend/src/components/layout/AppHeader.vue", "frontend/src/styles/workspace-shell.css", "frontend/src/utils/sidebar-search.ts"],
       "status": "adopted",
-      "evidence": ["docs/design/layouts.md", "docs/design/references/vercel.md", "frontend/src/components/layout/__tests__/workspaceShell.spec.ts"]
+      "evidence": ["docs/design/layouts.md", "docs/design/references/vercel.md", "frontend/src/components/layout/__tests__/workspaceShell.spec.ts", "frontend/src/utils/__tests__/sidebar-search.spec.ts"]
+    },
+    {
+      "id": "vercel-account-sidebar-menu",
+      "source": "https://vercel.com/passion-f6d0",
+      "observed": ["account identity pinned at the bottom of the workspace sidebar", "account actions open in a compact anchored popover", "identity and account links stay grouped with sidebar-level preferences", "mobile keeps the same actions reachable from the drawer footer"],
+      "passionRule": "Show only the automatically updated rolling balance below search, with no usage or refresh control. The bottom account popover contains identity, links and native preference controls without a second balance. Move focus into the named non-modal dialog and return it to the trigger after Escape. Use the same neutral surface on mobile.",
+      "patterns": ["SidebarAccountPopover"],
+      "components": ["DefaultUserAvatar", "PIconButton", "PStat"],
+      "implementation": ["frontend/src/components/layout/AppSidebar.vue", "frontend/src/components/layout/SidebarBalance.vue", "frontend/src/components/common/DefaultUserAvatar.vue", "frontend/src/styles/workspace-shell.css"],
+      "status": "adopted",
+      "evidence": ["docs/design/specs/navigation.md", "frontend/src/components/layout/__tests__/AppSidebar.spec.ts", "frontend/src/components/common/__tests__/DefaultUserAvatar.spec.ts", "frontend/passion-preview/check_account_navigation.py"]
+    },
+    {
+      "id": "vercel-account-settings-layout",
+      "source": "https://vercel.com/account/settings",
+      "observed": ["Desktop settings use a compact left section navigation and a bounded right content column", "Each setting scope aligns a short heading and description with its fields", "Mobile keeps the section navigation reachable without squeezing the form", "Account and security controls remain grouped by purpose"],
+      "passionRule": "Account anchors and system settings tabs share the desktop workspace sidebar. Move only the navigation back above the single 928px content column when collapsed, searching or on mobile. Preserve form nodes, drafts, permissions and independent save scopes.",
+      "patterns": ["WorkspaceSettings"],
+      "components": ["PPageHeader", "PSettingsSection", "PTabs", "PIcon", "PButton", "PFormField", "PInput", "PStatusBadge"],
+      "implementation": ["frontend/src/views/user/ProfileView.vue", "frontend/src/views/admin/SettingsView.vue", "frontend/src/components/layout/SidebarSections.vue", "frontend/src/composables/useWorkspaceSections.ts", "frontend/src/styles/profile-settings.css", "frontend/src/components/user/profile/ProfileInfoCard.vue", "frontend/src/components/user/profile/ProfilePasswordForm.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/layouts.md", "docs/design/patterns.md", "frontend/src/views/user/__tests__/ProfileView.spec.ts", "frontend/passion-preview/check_profile.py", "frontend/passion-preview/check_settings.py", "frontend/src/components/passion/__tests__/tabs.spec.ts", "frontend/src/components/passion/__tests__/settingsSection.spec.ts"]
     }
   ]
 }

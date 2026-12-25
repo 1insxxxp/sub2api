@@ -12,6 +12,9 @@ const backupViewSource = readFileSync(
 
 describe("admin BackupView layout", () => {
   it("uses shared admin surfaces for backup settings and operations", () => {
+    expect(backupViewSource).toContain('import { PPageHeader } from \'@/components/passion\'')
+    expect(backupViewSource).toContain('<PPageHeader')
+    expect(backupViewSource).toContain('data-test="backup-overview-surface"')
     expect(backupViewSource).toContain('data-test="backup-s3-surface"');
     expect(backupViewSource).toContain('data-test="backup-schedule-surface"');
     expect(backupViewSource).toContain('data-test="backup-operations-surface"');

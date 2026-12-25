@@ -1230,6 +1230,13 @@ export default {
   profile: {
     title: 'Profile Settings',
     description: 'Manage your account information and settings',
+    settingsNavigation: {
+      label: 'Settings navigation',
+      profile: 'Profile',
+      security: 'Login & Security',
+      notifications: 'Notifications',
+      account: 'Account'
+    },
     accountBalance: 'Account Balance',
     concurrencyLimit: 'Concurrency Limit',
     rpmLimit: 'RPM Limit',

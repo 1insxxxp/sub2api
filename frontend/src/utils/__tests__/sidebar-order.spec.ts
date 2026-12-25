@@ -46,6 +46,11 @@ describe('resolveUserSidebarOrder', () => {
     ])
   })
 
+  it('uses the settings route as the account navigation entry', () => {
+    expect(DEFAULT_USER_SIDEBAR_ORDER).toContain('/settings')
+    expect(DEFAULT_USER_SIDEBAR_ORDER).not.toContain('/profile')
+  })
+
   it('keeps the configured order and appends current custom entries', () => {
     expect(resolveUserSidebarOrder(['/keys'], ['/custom/help'])).toEqual([
       '/keys',

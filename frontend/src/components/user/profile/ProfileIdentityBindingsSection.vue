@@ -1,5 +1,6 @@
 <template>
-  <component :is="props.embedded ? 'div' : PSettingsSection" :title="props.embedded ? undefined : t('profile.authBindings.title')"
+  <component :is="props.embedded ? 'div' : PSettingsSection" :layout="props.embedded ? undefined : 'panel'"
+    :title="props.embedded ? undefined : t('profile.authBindings.title')"
     :description="props.embedded ? undefined : t('profile.authBindings.description')" class="profile-bindings">
     <div v-if="props.embedded" class="profile-binding-heading"><h3>{{ t('profile.authBindings.title') }}</h3><p class="profile-muted">{{ t('profile.authBindings.description') }}</p></div>
     <div class="profile-records">

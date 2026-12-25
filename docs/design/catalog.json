@@ -85,6 +85,9 @@
     { "name": "OverlaySurface", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PTooltip", "PDialog", "PMenu"] },
     { "name": "WorkspaceShell", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell"] },
     { "name": "SidebarNavigation", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell", "PIconButton", "PMenu"] },
-    { "name": "HeaderToolbar", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell", "PIconButton", "PMenu"] }
+    { "name": "HeaderToolbar", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell", "PIconButton"] },
+    { "name": "SidebarSearch", "status": "in-progress", "source": "vercel-workspace-shell", "components": ["PSearchInput"] },
+    { "name": "SidebarAccountPopover", "status": "adopted", "source": "vercel-account-sidebar-menu", "components": ["DefaultUserAvatar", "Icon"] },
+    { "name": "WorkspaceSettings", "status": "adopted", "source": "vercel-account-settings-layout", "components": ["PPageHeader", "PSettingsSection", "PTabs", "PIcon"] }
   ]
 }

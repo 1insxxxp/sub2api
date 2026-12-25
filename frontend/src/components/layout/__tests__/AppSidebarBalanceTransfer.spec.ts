@@ -70,32 +70,34 @@ beforeEach(() => {
 afterEach(() => { wrapper?.unmount(); wrapper = undefined })
 
 describe('ordinary user balance-transfer navigation', () => {
-  it('never adds a separate support entry for an ordinary user', async () => {
+  it('keeps the balance-transfer route out of the sidebar for ordinary users', async () => {
     vi.mocked(getAccess).mockResolvedValue({ enabled: true })
     const view = mountSidebar()
     await flushPromises()
     expect(view.find('a[href="/admin/user-support"]').exists()).toBe(false)
     expect(view.find('a[href="/admin/workbench"]').exists()).toBe(false)
     expect(view.find('a[href="/keys"]').exists()).toBe(true)
+    expect(view.find('a[href="/balance-transfer"]').exists()).toBe(false)
     useUserSupportAccess(authState).revoke()
     await flushPromises()
     expect(view.find('a[href="/admin/user-support"]').exists()).toBe(false)
   })
 
-  it('only advertises the independent tool after explicit authorization', async () => {
+  it('keeps the separate redeem page while hiding balance transfer', async () => {
     const view = mountSidebar()
     expect(view.find('a[href="/balance-transfer"]').exists()).toBe(false)
     authState.user.balance_redeem_code_enabled = true
     await flushPromises()
-    expect(view.find('a[href="/balance-transfer"]').exists()).toBe(true)
+    expect(view.find('a[href="/balance-transfer"]').exists()).toBe(false)
+    expect(view.find('a[href="/redeem"]').exists()).toBe(true)
     expect(view.find('a[href="/admin/workbench"]').exists()).toBe(false)
     expect(view.get('.sidebar-logo').attributes('href')).toBe('/dashboard')
   })
 
-  it('removes the creation entry when permission is revoked', async () => {
+  it('does not add the balance-transfer entry when the permission changes', async () => {
     authState.user.balance_redeem_code_enabled = true
     const view = mountSidebar()
-    expect(view.find('a[href="/balance-transfer"]').exists()).toBe(true)
+    expect(view.find('a[href="/balance-transfer"]').exists()).toBe(false)
     authState.user.balance_redeem_code_enabled = false
     await flushPromises()
     expect(view.find('a[href="/balance-transfer"]').exists()).toBe(false)

@@ -25,7 +25,7 @@ export const DEFAULT_USER_SIDEBAR_ORDER = [
   '/balance-transfer',
   '/lottery',
   '/affiliate',
-  '/profile',
+  '/settings',
 ] as const
 
 /**

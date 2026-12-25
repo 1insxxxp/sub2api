@@ -10,6 +10,8 @@ const componentSource = readFileSync(componentPath, 'utf8')
 describe('AppLayout workspace sizing', () => {
   it('keeps module content fluid inside the available workspace', () => {
     expect(componentSource).toContain('class="app-shell-content mobile-page-shell"')
+    expect(componentSource).toContain('data-workspace-page')
+    expect(componentSource).toContain(':data-workspace-route="String(route.name ?? route.path)"')
     expect(componentSource).toContain('mobile-page-shell')
     expect(componentSource).toContain('overflow-x-clip')
     expect(componentSource).toContain('min-width: 0;')
@@ -26,6 +28,8 @@ describe('AppLayout workspace sizing', () => {
     expect(mainShellClassMatch?.[0]).not.toContain('transition-all')
     expect(componentSource).toContain('transition: margin-left 240ms ease-out;')
     expect(componentSource).toContain("'app-shell-main-image-studio': route.path === '/images'")
+    expect(componentSource).toContain("'admin-dashboard-shell': route.path === '/admin/dashboard'")
+    expect(componentSource).toContain("'passion-user-shell': !adminDesign")
     expect(componentSource).toContain('.app-shell-main-image-studio')
     expect(componentSource).toContain('transition: none;')
     expect(componentSource).toContain('.app-shell-main-image-studio .app-shell-content')

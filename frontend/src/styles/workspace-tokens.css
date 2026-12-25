@@ -1,4 +1,3 @@
-.user-workspace,
 .admin-console-theme {
   --workspace-surface: rgb(255 255 255 / 96%);
   --workspace-solid: #fff;
@@ -13,17 +12,17 @@
   --workspace-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 2px 4px rgb(15 23 42 / 4%);
 }
 
-.dark .user-workspace,
+.user-workspace,
 .dark.admin-console-theme {
-  --workspace-surface: #23262b;
-  --workspace-solid: #23262b;
-  --workspace-control: #27292e;
-  --workspace-highlight: rgb(255 255 255 / 4%);
-  --workspace-rule: rgb(255 255 255 / 12%);
-  --workspace-divider: rgb(255 255 255 / 7%);
-  --workspace-ink: #e8ecf2;
-  --workspace-muted: #a0a9b7;
-  --workspace-hover: rgb(255 255 255 / 4%);
-  --workspace-focus: rgb(var(--brand-rgb) / 60%);
-  --workspace-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 2px 5px rgb(0 0 0 / 12%);
+  --workspace-surface: var(--p-color-surface);
+  --workspace-solid: var(--p-color-surface);
+  --workspace-control: var(--p-color-surface);
+  --workspace-highlight: transparent;
+  --workspace-rule: var(--p-color-border-subtle);
+  --workspace-divider: var(--p-color-border-subtle);
+  --workspace-ink: var(--p-color-text);
+  --workspace-muted: var(--p-color-text-secondary);
+  --workspace-hover: var(--p-color-hover);
+  --workspace-focus: var(--p-color-focus);
+  --workspace-shadow: none;
 }

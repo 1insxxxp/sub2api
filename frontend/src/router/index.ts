@@ -222,6 +222,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/checkin',
+    name: 'UserCheckin',
+    component: () => import('@/views/user/CheckinView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Daily Check-in',
+      titleKey: 'checkin.pageTitle',
+      descriptionKey: 'checkin.pageDescription'
+    }
+  },
+  {
     path: '/keys',
     name: 'Keys',
     component: () => import('@/views/user/KeysView.vue'),
@@ -361,6 +373,39 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/settings',
+    name: 'Settings',
+    component: () => import('@/views/user/ProfileView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Settings',
+      titleKey: 'nav.accountSettings',
+      descriptionKey: 'profile.description'
+    }
+  },
+  {
+    path: '/profile/:section?',
+    name: 'LegacyProfileRedirect',
+    redirect: (to) => {
+      const sectionMap: Record<string, string> = {
+        security: 'settings-security',
+        connections: 'settings-profile',
+        notifications: 'settings-notifications',
+        account: 'settings-account'
+      }
+      const section = typeof to.params.section === 'string' ? sectionMap[to.params.section] : undefined
+      return { path: '/settings', hash: section ? `#${section}` : undefined, query: to.query }
+    },
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Settings',
+      titleKey: 'nav.accountSettings',
+      descriptionKey: 'profile.description'
+    }
+  },
+  {
     path: '/settings/mcp',
     name: 'MCP',
     component: () => import('@/views/user/MCPView.vue'),
@@ -381,18 +426,6 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: false,
       title: 'Authorize MCP Application',
       titleKey: 'mcp.consentTitle'
-    }
-  },
-  {
-    path: '/profile',
-    name: 'Profile',
-    component: () => import('@/views/user/ProfileView.vue'),
-    meta: {
-      requiresAuth: true,
-      requiresAdmin: false,
-      title: 'Profile',
-      titleKey: 'profile.title',
-      descriptionKey: 'profile.description'
     }
   },
   {

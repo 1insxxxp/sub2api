@@ -1,18 +1,14 @@
 <template>
-    <div class="backup-admin-page space-y-6">
-      <section class="admin-toolbar-surface backup-overview-panel" data-test="backup-overview-surface">
-        <div class="admin-toolbar">
-          <div class="flex min-w-0 flex-1 items-start gap-3">
-            <div class="backup-icon-shell bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300">
-              <Icon name="database" size="md" />
-            </div>
-            <div class="min-w-0">
-              <p class="text-xs font-semibold uppercase text-blue-600 dark:text-blue-300">{{ t('admin.settings.tabs.backup') }}</p>
-              <h3 class="mt-1 text-lg font-semibold text-slate-950 dark:text-white">{{ t('admin.backup.title') }}</h3>
-              <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500 dark:text-slate-400">{{ t('admin.backup.description') }}</p>
-            </div>
-          </div>
-          <div class="admin-toolbar-group justify-end">
+    <div class="passion-ui backup-admin-page space-y-6">
+      <PPageHeader
+        embedded
+        :title="t('admin.backup.title')"
+        :description="t('admin.backup.description')"
+        class="backup-overview-panel"
+        data-test="backup-overview-surface"
+      >
+        <template #actions>
+          <div class="backup-overview-metrics">
             <span class="admin-page-meta-chip">
               <span>S3</span>
               <strong>{{ s3SecretConfigured ? t('common.enabled') : t('common.disabled') }}</strong>
@@ -26,8 +22,8 @@
               <strong>{{ backups.length }}</strong>
             </span>
           </div>
-        </div>
-      </section>
+        </template>
+      </PPageHeader>
 
       <!-- S3 Storage Config -->
       <section data-test="backup-s3-surface" class="admin-surface overflow-hidden">
@@ -496,6 +492,7 @@ import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api'
 import { useAppStore } from '@/stores'
 import Icon from '@/components/icons/Icon.vue'
+import { PPageHeader } from '@/components/passion'
 import type {
   BackupS3Config,
   BackupScheduleConfig,
@@ -969,13 +966,13 @@ async function removeBackup(id: string) {
 function statusClass(status: string): string {
   switch (status) {
     case 'completed':
-      return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
+      return 'backup-status backup-status-success'
     case 'running':
-      return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+      return 'backup-status backup-status-running'
     case 'failed':
-      return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+      return 'backup-status backup-status-danger'
     default:
-      return 'bg-gray-100 text-gray-700 dark:bg-dark-800 dark:text-gray-300'
+      return 'backup-status backup-status-neutral'
   }
 }
 
@@ -1024,40 +1021,110 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
+.backup-admin-page {
+  min-width: 0;
+  color: var(--p-color-text);
+  font: var(--p-type-body);
+}
+
+.backup-overview-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 .backup-overview-panel::after {
-  position: absolute;
-  right: -4rem;
-  bottom: -5rem;
-  width: 14rem;
-  height: 14rem;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(34, 211, 238, 0.18), transparent 62%);
-  content: "";
-  pointer-events: none;
+  display: none;
 }
 
 .backup-icon-shell {
-  @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-white/70 dark:ring-white/10;
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface-muted) !important;
+  color: var(--p-color-text-secondary) !important;
+  box-shadow: none;
 }
 
 .backup-check-row {
-  @apply inline-flex items-center gap-2 rounded-xl border border-blue-100/70 bg-blue-50/40 px-3 py-2 text-sm font-medium text-slate-700 dark:border-blue-500/10 dark:bg-blue-500/10 dark:text-slate-200;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--p-space-8);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface-muted) !important;
+  color: var(--p-color-text) !important;
+  padding: var(--p-space-8) var(--p-space-12);
+  font: var(--p-type-label);
 }
 
 .backup-check-row input {
-  @apply h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500 dark:border-dark-500 dark:bg-dark-800;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--p-color-brand);
 }
 
 .backup-records-table thead {
-  @apply bg-slate-50/80 dark:bg-dark-800/60;
+  background: var(--p-color-surface-muted) !important;
 }
 
 .backup-records-table th {
-  @apply border-b border-blue-100/60 px-4 py-3 text-xs font-semibold dark:border-blue-500/10;
+  border-bottom: 1px solid var(--p-color-border-subtle) !important;
+  padding: var(--p-space-12) var(--p-space-16);
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-label);
+  font-weight: 600;
 }
 
 .backup-records-table td {
-  @apply px-4 text-slate-700 dark:text-slate-300;
+  border-bottom: 1px solid var(--p-color-border-subtle);
+  padding: var(--p-space-12) var(--p-space-16);
+  color: var(--p-color-text);
+}
+
+.backup-records-table tbody tr:hover {
+  background: var(--p-color-hover) !important;
+}
+
+.backup-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+  padding-inline: var(--p-space-8);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: var(--p-type-caption);
+  font-weight: 600;
+}
+
+.backup-status-success {
+  border-color: color-mix(in srgb, var(--p-color-success) 28%, var(--p-color-border-subtle));
+  background: var(--p-color-success-soft);
+  color: var(--p-color-success);
+}
+
+.backup-status-running {
+  border-color: color-mix(in srgb, var(--p-color-brand) 28%, var(--p-color-border-subtle));
+  background: var(--p-color-brand-soft);
+  color: var(--p-color-brand);
+}
+
+.backup-status-danger {
+  border-color: color-mix(in srgb, var(--p-color-danger) 28%, var(--p-color-border-subtle));
+  background: var(--p-color-danger-soft);
+  color: var(--p-color-danger);
+}
+
+.backup-status-neutral {
+  border-color: var(--p-color-border-subtle);
+  background: var(--p-color-surface-muted);
+  color: var(--p-color-text-secondary);
 }
 
 .modal-enter-active,
@@ -1067,5 +1134,12 @@ onBeforeUnmount(() => {
 .modal-enter-from,
 .modal-leave-to {
   opacity: 0;
+}
+
+@media (max-width: 640px) {
+  .backup-overview-metrics {
+    justify-content: flex-start;
+    width: 100%;
+  }
 }
 </style>

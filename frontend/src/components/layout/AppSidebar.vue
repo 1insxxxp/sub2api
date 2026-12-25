@@ -10,7 +10,7 @@
     tabindex="-1"
     @keydown="handleDrawerKeydown"
     :class="[
-      sidebarCollapsed ? 'w-[72px]' : 'w-64',
+      sidebarCollapsed ? 'w-16' : 'w-64',
       { '-translate-x-full lg:translate-x-0': !mobileOpen }
     ]"
   >
@@ -26,28 +26,52 @@
         <PublicLogo class="h-full w-full object-contain" />
       </router-link>
       <div class="sidebar-brand" :class="{ 'sidebar-brand-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">
-        <router-link
-          :to="homePath"
-          class="sidebar-brand-title text-base font-bold text-slate-950 transition-colors hover:text-primary-600 dark:text-white dark:hover:text-primary-400"
-          @click="handleMenuItemClick(homePath)"
-        >
-          {{ siteName }}
-        </router-link>
-        <!-- Version Badge -->
-        <VersionBadge :version="siteVersion" />
+        <span class="sidebar-brand-title">{{ siteName }}</span>
+        <VersionBadge class="sidebar-version-badge" :version="siteVersion" />
       </div>
+    </div>
+
+    <div class="sidebar-search-shell">
+      <PSearchInput
+        v-if="!sidebarCollapsed"
+        ref="navigationSearchInput"
+        v-model="navigationSearch"
+        data-test="sidebar-navigation-search"
+        class="sidebar-navigation-search"
+        :label="t('nav.searchPages')"
+        :placeholder="t('nav.searchPages')"
+        :clear-label="t('common.clear')"
+        size="compact"
+      >
+        <template #suffix>
+          <kbd v-if="!isMobileViewport" class="sidebar-search-shortcut">{{ navigationShortcutLabel }}</kbd>
+        </template>
+      </PSearchInput>
+      <button
+        v-else
+        type="button"
+        class="sidebar-search-collapsed"
+        :aria-label="t('nav.searchPages')"
+        :title="t('nav.searchPages')"
+        @click="focusNavigationSearch"
+      >
+        <Icon name="search" size="sm" />
+      </button>
     </div>
 
     <SidebarBalance v-if="authStore.user && !sidebarCollapsed && (!isMobileViewport || mobileOpen)"
       :key="authStore.user.id" :amount="authStore.user.balance" />
 
+    <SidebarSections v-if="sections?.title.value"
+      :available="!sidebarCollapsed && !isMobileViewport && !navigationSearchQuery" />
+
     <!-- Navigation -->
-    <nav ref="sidebarNavRef" class="sidebar-nav scrollbar-hide sidebar-nav-shell">
+    <nav v-show="!sections?.target.value" ref="sidebarNavRef" class="sidebar-nav scrollbar-hide sidebar-nav-shell">
       <!-- Admin View: Admin menu first, then personal menu -->
       <template v-if="isAdmin">
         <!-- Admin Section -->
         <div class="sidebar-section">
-          <template v-for="item in adminNavItems" :key="item.path">
+          <template v-for="item in filteredAdminNavItems" :key="item.path">
             <!-- Collapsible group (has children) -->
             <template v-if="item.children?.length">
               <button
@@ -137,7 +161,7 @@
             </span>
           </div>
 
-          <template v-for="item in visiblePersonalSidebarMenuItems" :key="item.path">
+          <template v-for="item in filteredPersonalSidebarMenuItems" :key="item.path">
             <a
               v-if="item.externalUrl"
               :href="item.externalUrl"
@@ -172,7 +196,19 @@
       <!-- Regular User View -->
       <template v-else-if="!appStore.backendModeEnabled || authStore.canAccessAdminWorkbench">
         <div class="sidebar-section">
-          <template v-for="item in visibleSidebarMenuItems" :key="item.path">
+          <div
+            class="sidebar-section-title user-sidebar-section-title"
+            :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }"
+            :aria-hidden="sidebarCollapsed ? 'true' : 'false'"
+          >
+            <span
+              class="sidebar-section-title-text"
+              :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }"
+            >
+              {{ t('nav.myAccount') }}
+            </span>
+          </div>
+          <template v-for="item in filteredSidebarMenuItems" :key="item.path">
             <a
               v-if="item.externalUrl"
               :href="item.externalUrl"
@@ -203,63 +239,128 @@
           </template>
         </div>
       </template>
+
+      <p v-if="showNoNavigationResults" class="sidebar-nav-empty" role="status">
+        {{ t('nav.noNavigationResults') }}
+      </p>
     </nav>
 
     <!-- Bottom Section -->
     <div class="sidebar-footer-shell mt-auto border-t border-gray-100 p-3 dark:border-dark-800">
-      <PThemePicker v-if="!sidebarCollapsed" v-model="palette" class="workspace-palette-picker admin-palette-picker" :label="t('common.appearance.palette')" :options="paletteOptions" :mode="appearance['data-theme']" />
-      <div v-if="!sidebarCollapsed" class="relative mb-2">
+      <div v-if="user" ref="accountMenuRef" class="sidebar-account-menu" :class="{ 'sidebar-account-menu-collapsed': sidebarCollapsed }">
+        <transition name="sidebar-account-popover">
+          <div
+            v-if="accountMenuOpen"
+            id="sidebar-account-dialog"
+            ref="accountMenuPopoverRef"
+            class="sidebar-account-popover"
+            role="dialog"
+            aria-modal="false"
+            :aria-label="t('common.userMenu')"
+            tabindex="-1"
+            @keydown.esc.stop.prevent="closeAccountMenuAndRestoreFocus"
+          >
+            <div class="sidebar-account-identity">
+              <div class="sidebar-account-avatar">
+                <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" class="h-full w-full object-cover">
+                <DefaultUserAvatar v-else size="md" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-semibold text-slate-950 dark:text-white">{{ displayName }}</p>
+                <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ user.email }}</p>
+                <p class="mt-1 text-[11px] text-slate-400 dark:text-slate-500">{{ t('admin.users.roles.' + user.role) }}</p>
+              </div>
+            </div>
+
+            <div class="sidebar-account-actions">
+              <router-link to="/home" class="sidebar-account-item" @click="closeAccountMenu">
+                <Icon name="home" size="sm" />
+                <span>{{ t('nav.home') }}</span>
+              </router-link>
+              <router-link to="/settings" class="sidebar-account-item" @click="closeAccountMenu">
+                <Icon name="cog" size="sm" />
+                <span>{{ t('nav.accountSettings') }}</span>
+              </router-link>
+              <router-link to="/keys" class="sidebar-account-item" @click="closeAccountMenu">
+                <Icon name="key" size="sm" />
+                <span>{{ t('nav.apiKeys') }}</span>
+              </router-link>
+              <button
+                type="button"
+                class="sidebar-account-item w-full"
+                :aria-expanded="sidebarMenuSettingsOpen"
+                @click="sidebarMenuSettingsOpen = !sidebarMenuSettingsOpen"
+              >
+                <Icon name="cog" size="sm" />
+                <span>{{ t('nav.sidebarSettings') }}</span>
+                <Icon name="chevronRight" size="xs" class="ml-auto text-slate-400 transition-transform" :class="{ 'rotate-90': sidebarMenuSettingsOpen }" />
+              </button>
+              <div v-if="sidebarMenuSettingsOpen" class="sidebar-account-navigation-settings" data-test="sidebar-navigation-settings">
+                <div class="sidebar-account-navigation-settings-header">
+                  <span>{{ t('nav.sidebarSettings') }}</span>
+                  <button type="button" @click="resetSidebarVisibility">{{ t('nav.sidebarSettingsReset') }}</button>
+                </div>
+                <label v-for="item in sidebarMenuItems" :key="item.path" class="sidebar-account-navigation-option">
+                  <input :checked="isSidebarItemVisible(item.path)" :disabled="isSidebarItemFixed(item.path)" type="checkbox" @change="setSidebarItemVisibility(item.path, ($event.target as HTMLInputElement).checked)" />
+                  <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+                  <span v-if="isSidebarItemFixed(item.path)" class="sidebar-account-navigation-required">{{ t('nav.sidebarSettingsRequired') }}</span>
+                </label>
+              </div>
+              <a
+                v-if="docUrl"
+                :href="docUrl"
+                class="sidebar-account-item"
+                target="_blank"
+                rel="noopener noreferrer"
+                @click="closeAccountMenu"
+              >
+                <Icon name="book" size="sm" />
+                <span>{{ t('nav.docs') }}</span>
+                <Icon name="externalLink" size="xs" class="ml-auto text-slate-400" />
+              </a>
+              <router-link to="/support" class="sidebar-account-item" @click="closeAccountMenu">
+                <Icon name="chat" size="sm" />
+                <span>{{ t('common.contactSupport') }}</span>
+              </router-link>
+              <div v-if="contactInfo" class="sidebar-account-contact">
+                <Icon name="chat" size="sm" />
+                <span class="min-w-0 break-all font-medium text-slate-700 dark:text-slate-200">{{ contactInfo }}</span>
+              </div>
+              <button v-if="showOnboardingButton" type="button" class="sidebar-account-item w-full" @click="handleReplayGuide">
+                <Icon name="questionCircle" size="sm" />
+                <span>{{ $t('onboarding.restartTour') }}</span>
+              </button>
+              <button type="button" class="sidebar-account-item sidebar-account-logout w-full" @click="handleLogout">
+                <Icon name="login" size="sm" class="rotate-180" />
+                <span>{{ t('nav.logout') }}</span>
+              </button>
+            </div>
+          </div>
+        </transition>
+
         <button
           type="button"
-          class="sidebar-link w-full"
-          :aria-expanded="sidebarMenuSettingsOpen"
-          @click="sidebarMenuSettingsOpen = !sidebarMenuSettingsOpen"
+          ref="accountMenuTriggerRef"
+          data-test="sidebar-account-trigger"
+          class="sidebar-account-trigger"
+          :class="{ 'sidebar-account-trigger-collapsed': sidebarCollapsed, 'sidebar-account-trigger-open': accountMenuOpen }"
+          :aria-label="t('common.userMenu')"
+          :aria-expanded="accountMenuOpen"
+          aria-haspopup="dialog"
+          @click="toggleAccountMenu"
         >
-          <CogIcon class="h-5 w-5 flex-shrink-0" />
-          <span class="sidebar-label">{{ t('nav.sidebarSettings') }}</span>
+          <span class="sidebar-account-trigger-avatar">
+            <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" class="h-full w-full object-cover">
+            <DefaultUserAvatar v-else size="sm" />
+          </span>
+          <span v-if="!sidebarCollapsed" class="sidebar-account-trigger-copy">
+            <span class="truncate text-xs font-semibold text-slate-900 dark:text-white">{{ displayName }}</span>
+            <span class="truncate text-[11px] text-slate-500 dark:text-slate-400">{{ user.email }}</span>
+          </span>
+          <Icon v-if="!sidebarCollapsed" name="chevronDown" size="xs" class="ml-auto shrink-0 text-slate-400 transition-transform" :class="{ 'rotate-180': accountMenuOpen }" />
         </button>
-        <div
-          v-if="sidebarMenuSettingsOpen"
-          class="absolute bottom-full left-0 z-20 mb-2 w-full min-w-56 rounded-xl border border-gray-200/80 bg-white/95 p-3 shadow-xl backdrop-blur dark:border-dark-700 dark:bg-dark-900/95"
-          @keydown.esc="sidebarMenuSettingsOpen = false"
-        >
-          <div class="mb-2 flex items-center justify-between gap-2">
-            <span class="text-xs font-semibold text-gray-700 dark:text-gray-200">{{ t('nav.sidebarSettings') }}</span>
-            <button type="button" class="text-[11px] text-primary-600 hover:underline dark:text-primary-400" @click="resetSidebarVisibility">{{ t('nav.sidebarSettingsReset') }}</button>
-          </div>
-          <label v-for="item in sidebarMenuItems" :key="item.path" class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-800">
-            <input :checked="isSidebarItemVisible(item.path)" :disabled="isSidebarItemFixed(item.path)" type="checkbox" class="h-3.5 w-3.5 rounded border-gray-300 text-primary-600" @change="setSidebarItemVisibility(item.path, ($event.target as HTMLInputElement).checked)" />
-            <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
-            <span v-if="isSidebarItemFixed(item.path)" class="text-[10px] text-gray-400">{{ t('nav.sidebarSettingsRequired') }}</span>
-          </label>
-        </div>
       </div>
-      <!-- Theme Toggle -->
-      <button
-        @click="toggleTheme"
-        class="sidebar-link mb-2 w-full"
-        :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
-        :title="sidebarCollapsed ? (isDark ? t('nav.lightMode') : t('nav.darkMode')) : undefined"
-      >
-        <SunIcon v-if="isDark" class="h-5 w-5 flex-shrink-0 text-amber-500" />
-        <MoonIcon v-else class="h-5 w-5 flex-shrink-0" />
-        <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{
-          isDark ? t('nav.lightMode') : t('nav.darkMode')
-        }}</span>
-      </button>
 
-      <!-- Desktop sidebar collapse; mobile uses the drawer backdrop. -->
-      <button
-        v-if="!isMobileViewport"
-        @click="toggleSidebar"
-        class="sidebar-link w-full"
-        :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
-        :title="sidebarCollapsed ? t('nav.expand') : t('nav.collapse')"
-      >
-        <ChevronDoubleLeftIcon v-if="!sidebarCollapsed" class="h-5 w-5 flex-shrink-0" />
-        <ChevronDoubleRightIcon v-else class="h-5 w-5 flex-shrink-0" />
-        <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ t('nav.collapse') }}</span>
-      </button>
     </div>
   </aside>
 
@@ -275,22 +376,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, h, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import VersionBadge from '@/components/common/VersionBadge.vue'
-import { PThemePicker } from '@/components/passion'
-import { usePassionAppearance, usePassionPreferences } from '@/composables/usePassionAppearance'
+import DefaultUserAvatar from '@/components/common/DefaultUserAvatar.vue'
+import { PSearchInput } from '@/components/passion'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
+import { sanitizeUrl } from '@/utils/url'
 import PublicLogo from './PublicLogo.vue'
 import SidebarBalance from './SidebarBalance.vue'
+import SidebarSections from './SidebarSections.vue'
+import { workspaceSectionsKey } from '@/composables/useWorkspaceSections'
 import { resolveCustomMenuNavigation } from '@/utils/custom-menu-navigation'
 import { orderSidebarItems } from '@/utils/sidebar-order'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
+import { filterSidebarNavigationEntries } from '@/utils/sidebar-search'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import type { CustomMenuItem } from '@/types'
 
@@ -334,9 +439,6 @@ function applyFeatureFlags(items: NavItem[]): NavItem[] {
 const { t } = useI18n()
 
 const route = useRoute()
-const { palette } = usePassionPreferences()
-const appearance = usePassionAppearance()
-const paletteOptions = computed(() => (['blue', 'teal', 'coral', 'graphite'] as const).map(value => ({ value, label: t(`common.appearance.${value}`) })))
 const router = useRouter()
 const appStore = useAppStore()
 const authStore = useAuthStore()
@@ -353,11 +455,19 @@ let drawerTrigger: HTMLElement | null = null
 const isAdmin = computed(() => authStore.isAdmin)
 const canAccessAdminWorkbench = computed(() => authStore.canAccessAdminWorkbench)
 const sidebarNavRef = ref<HTMLElement | null>(null)
-const isDark = ref(document.documentElement.classList.contains('dark'))
+const sections = inject(workspaceSectionsKey, null)
+const navigationSearch = ref('')
+const navigationSearchInput = ref<InstanceType<typeof PSearchInput> | null>(null)
 const sidebarMenuSettingsOpen = ref(false)
+const accountMenuOpen = ref(false)
+const accountMenuRef = ref<HTMLElement | null>(null)
+const accountMenuPopoverRef = ref<HTMLElement | null>(null)
+const accountMenuTriggerRef = ref<HTMLButtonElement | null>(null)
 const sidebarVisibility = ref<Record<string, boolean>>({})
 const sidebarVisibilityKey = computed(() => `passion-sidebar-visibility:${authStore.user?.id ?? 'guest'}`)
-const fixedSidebarPaths = new Set(['/dashboard', '/keys', '/profile'])
+const fixedSidebarPaths = new Set(['/dashboard', '/checkin', '/keys', '/settings'])
+const navigationShortcutLabel = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
+const navigationSearchQuery = computed(() => navigationSearch.value.trim())
 
 const homePath = computed(() => (
   isAdmin.value ? '/admin/dashboard' : canAccessAdminWorkbench.value ? '/admin/workbench' : '/dashboard'
@@ -372,6 +482,52 @@ const groupExpandOverrides = ref<Map<string, boolean>>(new Map())
 // Site settings from appStore (cached, no flicker)
 const siteName = computed(() => appStore.siteName)
 const siteVersion = computed(() => appStore.siteVersion)
+const user = computed(() => authStore.user)
+const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
+const displayName = computed(() => user.value?.username || user.value?.email?.split('@')[0] || '')
+const contactInfo = computed(() => appStore.contactInfo)
+const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
+const showOnboardingButton = computed(() => !authStore.isSimpleMode && user.value?.role === 'admin')
+
+async function toggleAccountMenu() {
+  if (accountMenuOpen.value) {
+    closeAccountMenu()
+    return
+  }
+  accountMenuOpen.value = true
+  await nextTick()
+  accountMenuPopoverRef.value?.focus({ preventScroll: true })
+}
+
+function closeAccountMenu(): void {
+  accountMenuOpen.value = false
+}
+
+function closeAccountMenuAndRestoreFocus(): void {
+  closeAccountMenu()
+  void nextTick(() => accountMenuTriggerRef.value?.focus({ preventScroll: true }))
+}
+
+async function handleLogout() {
+  closeAccountMenu()
+  try {
+    await authStore.logout()
+  } catch (error) {
+    console.error('Logout error:', error)
+  }
+  await router.push('/login')
+}
+
+function handleReplayGuide() {
+  closeAccountMenu()
+  onboardingStore.replay()
+}
+
+function handleAccountMenuOutsideClick(event: MouseEvent) {
+  if (accountMenuRef.value && !accountMenuRef.value.contains(event.target as Node)) {
+    closeAccountMenu()
+  }
+}
 
 // SVG Icon Components
 const DashboardIcon = {
@@ -387,6 +543,10 @@ const DashboardIcon = {
         })
       ]
     )
+}
+
+const CheckinCalendarIcon = {
+  render: () => h(Icon, { name: 'calendar' }),
 }
 
 const KeyIcon = {
@@ -464,21 +624,6 @@ const GiftIcon = {
           'stroke-linecap': 'round',
           'stroke-linejoin': 'round',
           d: 'M21 11.25v8.25a1.5 1.5 0 01-1.5 1.5H5.25a1.5 1.5 0 01-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 109.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1114.625 7.5H12m0 0V21m-8.625-9.75h18c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125h-18c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z'
-        })
-      ]
-    )
-}
-
-const UserIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z'
         })
       ]
     )
@@ -661,51 +806,6 @@ const CogIcon = {
     )
 }
 
-const SunIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z'
-        })
-      ]
-    )
-}
-
-const MoonIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z'
-        })
-      ]
-    )
-}
-
-const ChevronDoubleLeftIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'm18.75 4.5-7.5 7.5 7.5 7.5m-6-15L5.25 12l7.5 7.5'
-        })
-      ]
-    )
-}
-
 const OrderIcon = {
   render: () =>
     h(
@@ -731,21 +831,6 @@ const OrderListIcon = {
           'stroke-linecap': 'round',
           'stroke-linejoin': 'round',
           d: 'M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z'
-        })
-      ]
-    )
-}
-
-const ChevronDoubleRightIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'm5.25 4.5 7.5 7.5-7.5 7.5m6-15 7.5 7.5-7.5 7.5'
         })
       ]
     )
@@ -884,7 +969,6 @@ const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
 const flagLottery = makeSidebarFlag(FeatureFlags.lottery)
-const flagBalanceTransfer = () => authStore.user?.balance_redeem_code_enabled === true
 
 function customMenuIcon(item: Pick<CustomMenuItem, 'label' | 'icon_svg'>): unknown {
   if (item.icon_svg?.trim()) return null
@@ -911,6 +995,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     items.push({ path: '/dashboard', label: t('nav.dashboard'), icon: DashboardIcon })
   }
   items.push(
+    { path: '/checkin', label: t('nav.dailyCheckin'), icon: CheckinCalendarIcon },
     { path: '/model-plaza', label: t('nav.modelPlaza'), icon: ModelPlazaIcon, featureFlag: flagModelPlaza },
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
     { path: '/images', label: t('nav.imageStudio'), icon: SparklesIcon, hideInSimpleMode: true, featureFlag: flagImageStudio },
@@ -924,10 +1009,9 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/purchase', label: purchaseNavLabel.value, icon: RechargeSubscriptionIcon, hideInSimpleMode: true, featureFlag: flagPayment },
     { path: '/orders', label: t('nav.myOrders'), icon: OrderListIcon, hideInSimpleMode: true, featureFlag: flagPayment },
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
-    { path: '/balance-transfer', label: t('adminWorkbench.balanceTransfer.title'), icon: GiftIcon, hideInSimpleMode: true, featureFlag: flagBalanceTransfer },
     { path: '/lottery', label: t('nav.lottery'), icon: GiftIcon, hideInSimpleMode: true, featureFlag: flagLottery },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
-    { path: '/profile', label: t('nav.profile'), icon: UserIcon },
+    { path: '/settings', label: t('nav.accountSettings'), icon: CogIcon },
     { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP },
     ...customMenuItemsForUser.value.map((item): NavItem => ({
       ...resolveCustomMenuNavigation(item),
@@ -993,6 +1077,7 @@ function resetSidebarVisibility(): void {
 }
 
 watch(sidebarVisibilityKey, loadSidebarVisibility, { immediate: true })
+watch(() => route.fullPath, closeAccountMenu)
 
 // Personal navigation items (for admin's "My Account" section, without Dashboard).
 // Admins access 可用渠道 from this section just like regular users — there is no
@@ -1001,6 +1086,8 @@ const personalNavItems = computed(() => orderUserSidebarItems(finalizeNav(buildS
 const sidebarMenuItems = computed((): NavItem[] => isAdmin.value ? personalNavItems.value : userNavItems.value)
 const visibleSidebarMenuItems = computed(() => sidebarMenuItems.value.filter(item => isSidebarItemVisible(item.path)))
 const visiblePersonalSidebarMenuItems = computed(() => personalNavItems.value.filter(item => isSidebarItemVisible(item.path)))
+const filteredSidebarMenuItems = computed(() => filterSidebarNavigationEntries(visibleSidebarMenuItems.value, navigationSearchQuery.value))
+const filteredPersonalSidebarMenuItems = computed(() => filterSidebarNavigationEntries(visiblePersonalSidebarMenuItems.value, navigationSearchQuery.value))
 
 // Custom menu items filtered by visibility
 const customMenuItemsForUser = computed(() => {
@@ -1108,19 +1195,16 @@ const adminNavItems = computed((): NavItem[] => {
   return visible
 })
 
-function toggleSidebar() {
-  appStore.toggleSidebar()
-}
-
-function toggleTheme() {
-  isDark.value = !isDark.value
-  document.documentElement.classList.toggle('dark', isDark.value)
-  try {
-    localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
-  } catch {
-    // Theme switching remains available when browser storage is blocked.
+const filteredAdminNavItems = computed(() => filterSidebarNavigationEntries(adminNavItems.value, navigationSearchQuery.value))
+const showNoNavigationResults = computed(() => {
+  if (!navigationSearchQuery.value) return false
+  if (isAdmin.value) {
+    return filteredAdminNavItems.value.length === 0
+      && (authStore.isSimpleMode || filteredPersonalSidebarMenuItems.value.length === 0)
   }
-}
+  return (!appStore.backendModeEnabled || canAccessAdminWorkbench.value)
+    && filteredSidebarMenuItems.value.length === 0
+})
 
 function closeMobile() {
   appStore.setMobileOpen(false)
@@ -1165,6 +1249,7 @@ watch(mobileDrawerOpen, async (open) => {
 })
 
 function handleMenuItemClick(itemPath: string) {
+  navigationSearch.value = ''
   if (mobileOpen.value) {
     setTimeout(() => {
       appStore.setMobileOpen(false)
@@ -1185,7 +1270,7 @@ function handleMenuItemClick(itemPath: string) {
 }
 
 function isActive(path: string): boolean {
-  return route.path === path || route.path.startsWith(path + '/')
+  return route.path === path || (path !== '/settings' && route.path.startsWith(path + '/'))
 }
 
 function isGroupActive(item: NavItem): boolean {
@@ -1194,6 +1279,7 @@ function isGroupActive(item: NavItem): boolean {
 }
 
 function isGroupExpanded(item: NavItem): boolean {
+  if (navigationSearchQuery.value) return Boolean(item.children?.length)
   const override = groupExpandOverrides.value.get(item.path)
   if (override !== undefined) return override
   return isGroupActive(item)
@@ -1212,6 +1298,10 @@ function toggleGroup(item: NavItem) {
  */
 function handleGroupClick(item: NavItem) {
   if (sidebarCollapsed.value) return
+  if (navigationSearchQuery.value) {
+    navigationSearch.value = ''
+    groupExpandOverrides.value.set(item.path, true)
+  }
   if (item.expandOnly) {
     toggleGroup(item)
     return
@@ -1221,16 +1311,6 @@ function handleGroupClick(item: NavItem) {
     router.push(item.path)
   }
   groupExpandOverrides.value.set(item.path, true)
-}
-
-// Initialize theme
-const savedTheme = localStorage.getItem('theme')
-if (
-  savedTheme === 'dark' ||
-  (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
-) {
-  isDark.value = true
-  document.documentElement.classList.add('dark')
 }
 
 // Fetch admin settings (for feature-gated nav items like Ops).
@@ -1245,6 +1325,8 @@ watch(
 )
 
 onMounted(() => {
+  window.addEventListener('keydown', handleNavigationSearchShortcut)
+  document.addEventListener('pointerdown', handleAccountMenuOutsideClick)
   void refreshBatchImageAccess()
   if (isAdmin.value) {
     adminSettingsStore.fetch()
@@ -1260,10 +1342,23 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleNavigationSearchShortcut)
+  document.removeEventListener('pointerdown', handleAccountMenuOutsideClick)
   if (sidebarNavRef.value) {
     appStore.sidebarScrollTop = sidebarNavRef.value.scrollTop
   }
 })
+
+function focusNavigationSearch() {
+  if (sidebarCollapsed.value) appStore.setSidebarCollapsed(false)
+  void nextTick(() => navigationSearchInput.value?.focus())
+}
+
+function handleNavigationSearchShortcut(event: KeyboardEvent) {
+  if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
+  event.preventDefault()
+  focusNavigationSearch()
+}
 </script>
 
 <style scoped>
@@ -1273,6 +1368,53 @@ onBeforeUnmount(() => {
 
 .mobile-sidebar-layer:focus {
   outline: none;
+}
+
+.sidebar-search-shell {
+  flex: 0 0 auto;
+  padding: 0.5rem 0.75rem 0.25rem;
+}
+
+.sidebar-search-collapsed {
+  display: flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  margin-inline: auto;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  color: var(--p-color-text-secondary, #6b7280);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.sidebar-search-collapsed:hover {
+  border-color: var(--p-color-border-subtle, #e5e7eb);
+  background: var(--p-color-hover, #f3f4f6);
+  color: var(--p-color-text, #111827);
+}
+
+.sidebar-search-collapsed:focus-visible {
+  outline: 2px solid var(--p-color-focus, #2563eb);
+  outline-offset: 1px;
+}
+
+.sidebar-search-shortcut {
+  flex: 0 0 auto;
+  margin-inline: 0.25rem;
+  padding: 0.125rem 0.25rem;
+  border: 1px solid var(--p-color-border-subtle, #e5e7eb);
+  border-radius: 0.25rem;
+  color: var(--p-color-text-secondary, #6b7280);
+  font: 500 0.625rem/1.1 var(--p-font-sans, sans-serif);
+}
+
+.sidebar-nav-empty {
+  padding: 0.75rem;
+  color: var(--p-color-text-secondary, #6b7280);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  text-align: center;
 }
 
 @media (max-width: 1023px) {
@@ -1297,6 +1439,10 @@ onBeforeUnmount(() => {
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
   }
+
+  .sidebar-search-shell {
+    padding: 0.5rem 0.75rem 0.25rem;
+  }
 }
 
 .sidebar-logo {
@@ -1311,6 +1457,9 @@ onBeforeUnmount(() => {
 }
 
 .sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   min-width: 0;
   flex: 1 1 auto;
   white-space: nowrap;
@@ -1321,19 +1470,25 @@ onBeforeUnmount(() => {
   max-width: 12rem;
 }
 
+.sidebar-brand-title {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-version-badge {
+  flex: 0 0 auto;
+}
+
 .sidebar-brand-collapsed {
   max-width: 0;
   overflow: hidden;
   opacity: 0;
   transform: translateX(-4px);
   pointer-events: none;
-}
-
-.sidebar-brand-title {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .sidebar-link-collapsed {
@@ -1424,5 +1579,167 @@ onBeforeUnmount(() => {
   display: block;
   width: 1.25rem;
   height: 1.25rem;
+}
+
+.sidebar-account-menu {
+  position: relative;
+  min-width: 0;
+}
+
+.sidebar-account-trigger {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--p-radius-control, 0.5rem);
+  color: var(--p-color-text, #111827);
+  text-align: left;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.sidebar-account-trigger:hover,
+.sidebar-account-trigger-open {
+  border-color: var(--p-color-border-subtle, #e5e7eb);
+  background: var(--p-color-hover, #f3f4f6);
+}
+
+.sidebar-account-trigger:focus-visible,
+.sidebar-account-item:focus-visible {
+  outline: 2px solid var(--p-color-focus, #2563eb);
+  outline-offset: 2px;
+}
+
+.sidebar-account-trigger-avatar,
+.sidebar-account-avatar {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 0.5rem;
+}
+
+.sidebar-account-trigger-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.sidebar-account-menu-collapsed .sidebar-account-trigger {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.sidebar-account-popover {
+  position: absolute;
+  z-index: 80;
+  bottom: calc(100% + 0.625rem);
+  left: 0;
+  width: min(18rem, calc(100vw - 1rem));
+  max-height: min(36rem, calc(100dvh - 2rem));
+  overflow-y: auto;
+  border: 1px solid var(--p-color-border-subtle, rgb(148 163 184 / 28%));
+  border-radius: 0.75rem;
+  background: var(--p-color-surface, rgb(255 255 255 / 98%));
+  box-shadow: 0 18px 44px rgb(15 23 42 / 16%);
+  backdrop-filter: blur(18px);
+}
+
+.sidebar-account-menu-collapsed .sidebar-account-popover {
+  bottom: 0;
+  left: calc(100% + 0.625rem);
+}
+
+.sidebar-account-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem;
+  border-bottom: 1px solid var(--p-color-border-subtle, #e5e7eb);
+}
+
+.sidebar-account-actions { padding: 0.375rem; }
+
+.sidebar-account-navigation-settings {
+  margin: 0.125rem 0 0.375rem 1.75rem;
+  padding: 0.5rem;
+  border-left: 1px solid var(--p-color-border-subtle, #e5e7eb);
+  background: var(--p-color-surface-muted, #f8fafc);
+}
+
+.sidebar-account-navigation-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.375rem 0.375rem;
+  color: var(--p-color-text-secondary, #64748b);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.sidebar-account-navigation-settings-header button {
+  color: var(--p-color-text-secondary, #64748b);
+  font-size: 0.625rem;
+}
+
+.sidebar-account-navigation-settings-header button:hover { color: var(--p-color-text); }
+
+.sidebar-account-navigation-option {
+  display: flex;
+  min-height: 1.875rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.375rem;
+  border-radius: 0.25rem;
+  color: var(--p-color-text-secondary, #64748b);
+  font-size: 0.6875rem;
+}
+
+.sidebar-account-navigation-option:hover { background: var(--p-color-hover, #f3f4f6); color: var(--p-color-text); }
+.sidebar-account-navigation-option input { width: 0.875rem; height: 0.875rem; accent-color: var(--p-color-brand); }
+.sidebar-account-navigation-required { color: var(--p-color-text-tertiary, #94a3b8); font-size: 0.5625rem; }
+
+.sidebar-account-item {
+  display: flex;
+  min-height: 2.375rem;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.375rem;
+  color: var(--p-color-text, #111827);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.sidebar-account-item:hover { background: var(--p-color-hover, #f3f4f6); }
+.sidebar-account-item > :first-child { flex: 0 0 auto; color: var(--p-color-text-secondary, #64748b); }
+.sidebar-account-contact { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.25rem 0.375rem; padding: 0.5rem; border-top: 1px solid var(--p-color-border-subtle, #e5e7eb); color: var(--p-color-text-secondary, #64748b); font-size: 0.75rem; }
+.sidebar-account-logout { color: #b42318; }
+.sidebar-account-logout:hover { background: rgb(220 38 38 / 7%); }
+.sidebar-account-popover-enter-active,
+.sidebar-account-popover-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
+.sidebar-account-popover-enter-from,
+.sidebar-account-popover-leave-to { opacity: 0; transform: translateY(0.25rem); }
+
+:global(.dark .sidebar-account-popover) { background: var(--p-color-surface, #15181d); box-shadow: 0 20px 48px rgb(0 0 0 / 38%); }
+:global(.dark .sidebar-account-trigger:hover),
+:global(.dark .sidebar-account-trigger-open) { border-color: var(--p-color-border-subtle, rgb(255 255 255 / 10%)); background: var(--p-color-hover, rgb(255 255 255 / 6%)); }
+
+@media (max-width: 1023px) {
+  .sidebar-account-menu-collapsed .sidebar-account-popover { right: 0.25rem; bottom: calc(100% + 0.5rem); left: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-account-trigger,
+  .sidebar-account-popover-enter-active,
+  .sidebar-account-popover-leave-active { transition: none; }
 }
 </style>

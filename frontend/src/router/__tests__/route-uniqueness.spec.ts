@@ -21,4 +21,11 @@ describe('route declarations', () => {
     expect(duplicateValues(paths)).toEqual([])
     expect(duplicateValues(names)).toEqual([])
   })
+
+  it('routes account settings through /settings and preserves legacy profile sections', () => {
+    expect(routerSource).toContain("path: '/settings',")
+    expect(routerSource).toContain("name: 'Settings',")
+    expect(routerSource).toContain("path: '/profile/:section?',")
+    expect(routerSource).toContain("path: '/settings/mcp',")
+  })
 })

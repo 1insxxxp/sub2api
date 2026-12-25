@@ -4,7 +4,9 @@ export default {
     locale: 'Language'
   },
   nav: {
+    home: 'Home page',
     checkins: 'Check-ins',
+    dailyCheckin: 'Daily check-in',
     imageStudio: 'AI Images'
   },
   auth: {
@@ -17,6 +19,27 @@ export default {
     }
   },
   checkin: {
+    pageTitle: 'Daily check-in',
+    pageDescription: 'Review your check-in calendar, rewards, and eligibility.',
+    summaryLabel: 'Check-in summary',
+    calendarLabel: 'Check-in calendar',
+    calendarHistory: 'The calendar shows your 42 most recent check-ins.',
+    calendarEmpty: 'No check-ins recorded this month',
+    selectedDay: 'Selected date',
+    notCheckedIn: 'There is no check-in record for this day.',
+    today: 'Today',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    loadingStatus: 'Loading check-in information…',
+    statusUnavailable: 'Check-in information is unavailable. Try again.',
+    checkinDisabled: 'Daily check-in is currently unavailable.',
+    checkedReward: 'Reward for the day',
+    streakCount: 'Current streak',
+    totalDays: 'Total check-ins',
+    monthCheckins: 'Check-ins this month',
+    calendarLegendChecked: 'Checked in',
+    calendarLegendToday: 'Today',
+    rewardUnavailable: 'Reward details will appear after check-in.',
     errors: {
       CHECKIN_REVIEW_REJECTED: 'Your check-in review was declined. Please contact support for another review.',
       CHECKIN_ASSOCIATION_REVIEW_REQUIRED: 'Your check-in requires review. Please contact support.',

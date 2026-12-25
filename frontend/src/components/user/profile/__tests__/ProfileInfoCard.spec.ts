@@ -103,6 +103,16 @@ describe('ProfileInfoCard', () => {
     expect(wrapper.get('[data-testid="profile-auth-bindings-panel"]').exists()).toBe(true)
   })
 
+  it('keeps the account role neutral while preserving the active status tone', () => {
+    const wrapper = mount(ProfileInfoCard, {
+      props: { user: createUser({ role: 'admin', status: 'active' }) },
+      global: { stubs: { Icon: true } },
+    })
+
+    const statuses = wrapper.findAll('[data-testid="profile-overview-hero"] .p-status')
+    expect(statuses.map((status) => status.attributes('data-tone'))).toEqual(['neutral', 'success'])
+  })
+
   it('renders third-party source hints from profile sources', () => {
     const wrapper = mount(ProfileInfoCard, {
       props: {

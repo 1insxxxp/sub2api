@@ -11,13 +11,9 @@ from check_operations import MOCKS
 from check_public import intercept
 
 
-def check(browser, args, width, theme):
-    palette = {320: 'teal', 768: 'coral', 1024: 'graphite'}.get(width, 'blue')
-    ctx = browser.new_context(viewport=dict(width=width, height=860), has_touch=width < 1024,
-                              locale='zh-CN', reduced_motion='reduce', service_workers='block')
-    public = MOCKS['/settings/public']
-    fixtures = {
-        '/settings/public': public,
+def settings_fixtures():
+    return {
+        '/settings/public': MOCKS['/settings/public'],
         '/admin/settings': dict(site_name='PassionAPI', site_subtitle='Demo', backend_mode_enabled=False,
                                 api_base_url='https://example.invalid/v1', email_verify_enabled=True,
                                 registration_enabled=True, payment_enabled=True, custom_menu_items=[],
@@ -34,6 +30,14 @@ def check(browser, args, width, theme):
         '/admin/settings/registration-email-blacklist': dict(emails=[], max=20000),
         '/admin/payment/providers': [],
     }
+
+
+def check(browser, args, width, theme):
+    palette = {320: 'teal', 768: 'coral', 1024: 'graphite'}.get(width, 'blue')
+    ctx = browser.new_context(viewport=dict(width=width, height=860), has_touch=width < 1024,
+                              locale='zh-CN', reduced_motion='reduce', service_workers='block')
+    fixtures = settings_fixtures()
+    public = fixtures['/settings/public']
     errors = []
     fail_first = width == 320 and theme == 'light'
 
@@ -70,17 +74,69 @@ def check(browser, args, width, theme):
         expect(root.locator('.p-error-state')).to_be_visible()
         fail_first = False
         root.locator('.p-error-state button').click()
-    tabs = root.locator('.settings-tabs > [role=tablist] > [role=tab]')
+    sidebar = page.locator('#app-sidebar')
+    menu = sidebar.locator('[data-test="section-menu-toggle"]')
+    local_tabs = root.locator('.settings-tabs > [role=tablist]')
+    rail = sidebar.locator('[role=tablist]')
+    tabs = (rail if width >= 1024 else local_tabs).locator(':scope > [role=tab]')
     expect(tabs).to_have_count(11)
+    expect(page.locator('.app-header-page-title h1')).to_be_visible()
     expect(page.locator('html')).to_have_attribute('data-theme', theme)
     expect(page.locator('html')).to_have_attribute('data-palette', palette)
     name = root.locator('#settings-site-name')
     expect(name).to_have_value('PassionAPI')
-    name.fill('Editing')
+    name.fill('')
+    name.press_sequentially('Editing')
+    expect(name).to_be_focused()
+    expect(name).to_have_value('Editing')
     save = root.locator('.settings-save-dock button')
+    if width >= 1024:
+        expect(local_tabs).to_have_count(0)
+        expect(sidebar.locator('.sidebar-nav')).to_be_hidden()
+        expect(rail).to_have_attribute('aria-orientation', 'vertical')
+        balance = sidebar.locator('[data-test="sidebar-balance"]')
+        expect(balance).to_be_visible()
+        balance_node = balance.element_handle()
+        search = sidebar.get_by_role('searchbox')
+        menu.press('Enter')
+        expect(sidebar.locator('.sidebar-nav')).to_be_visible()
+        expect(local_tabs).to_have_attribute('aria-orientation', 'horizontal')
+        search.fill('API')
+        search.fill('')
+        expect(menu).to_have_attribute('aria-expanded', 'false')
+        menu.click()
+        expect(rail).to_be_visible()
+        search.fill('API')
+        expect(sidebar.locator('.sidebar-nav')).to_be_visible()
+        search.fill('')
+        expect(rail).to_be_visible()
+        assert balance_node.evaluate('el => el.isConnected'), 'Menu changes remounted balance'
+        toggle = page.locator('[data-test="header-sidebar-toggle"]')
+        toggle.click()
+        expect(local_tabs).to_be_visible()
+        toggle.click()
+        expect(rail).to_be_visible()
+        expect(name).to_have_value('Editing')
+        if width == 1440:
+            page.set_viewport_size(dict(width=390, height=840))
+            expect(local_tabs).to_have_attribute('aria-orientation', 'horizontal')
+            page.set_viewport_size(dict(width=width, height=860))
+            expect(rail).to_be_visible()
+            expect(name).to_have_value('Editing')
+    else:
+        expect(rail).to_have_count(0)
+        expect(local_tabs).to_have_attribute('aria-orientation', 'horizontal')
+    geometry = root.locator('.site-settings').evaluate('''section => {
+      const box = section.getBoundingClientRect(), main = section.closest('main').getBoundingClientRect();
+      const title = section.querySelector('h2'), style = getComputedStyle(title);
+      return [box.width, Math.abs((box.left + box.right) - (main.left + main.right)),
+        style.fontSize, style.lineHeight, style.fontWeight, getComputedStyle(section).borderRadius];
+    }''')
+    assert geometry[0] <= 928 and geometry[1] < 2 and geometry[2:] == ['20px', '26px', '600', '6px'], geometry
 
     def inspect(tab):
         expect(tab).to_have_attribute('aria-selected', 'true')
+        expect(page.locator('h1:visible')).to_have_count(1)
         key = tab.get_attribute('data-value')
         expect(root.locator('.settings-panel')).to_have_attribute('id', tab.get_attribute('aria-controls'))
         if key in ('imageStudio', 'management', 'backup'):
@@ -92,6 +148,18 @@ def check(browser, args, width, theme):
         if key == 'management':
             expect(root.locator('[data-test="trial-settings"]')).to_be_visible()
             assert not root.locator('[data-test="workbench-settings"]').evaluate('el => !!el.closest("form")')
+        if key == 'imageStudio':
+            matrix = root.locator('.image-studio-ratio-table')
+            expect(matrix).to_be_visible()
+            assert matrix.evaluate('el => getComputedStyle(el).backgroundImage === "none"')
+            assert matrix.locator('.image-studio-ratio-row').evaluate_all('els => els.length > 0 && els.every(el => el.scrollWidth <= el.clientWidth + 1)'), 'Image size matrix overflow'
+            assert matrix.locator('.image-studio-dimension').evaluate_all('''els => els.length > 0 && els.every(el => {
+                const range = document.createRange(); range.selectNodeContents(el);
+                return range.getClientRects().length === 1 && el.offsetWidth <= el.parentElement.clientWidth;
+            })'''), ('Split image dimension', width)
+            if args.screenshots:
+                matrix.scroll_into_view_if_needed()
+                page.screenshot(path=args.screenshots / f'image-matrix-{width}-{theme}.png')
         if key == 'payment':
             group = root.locator('.cancel-limit')
             expect(group.locator('input').first).to_be_disabled()

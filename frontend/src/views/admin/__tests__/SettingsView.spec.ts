@@ -1145,7 +1145,7 @@ describe("admin SettingsView payment visible method controls", () => {
       expect(wrapper.text()).not.toContain("admin.settings.features.availableChannels.priceCny");
       expect(wrapper.text()).not.toContain("admin.settings.features.availableChannels.officialUsdToCnyRate");
 
-      const channelsCard = wrapper.findAll(".card").find((card) =>
+      const channelsCard = wrapper.findAll(".p-settings").find((card) =>
         card.find("h2").text() === "admin.settings.features.availableChannels.title",
       );
       expect(channelsCard).toBeDefined();
@@ -1181,7 +1181,7 @@ describe("admin SettingsView payment visible method controls", () => {
       const wrapper = mountView();
       await flushPromises();
       await openFeaturesTab(wrapper);
-      const channelsCard = wrapper.findAll(".card").find((card) =>
+      const channelsCard = wrapper.findAll(".p-settings").find((card) =>
         card.find("h2").text() === "admin.settings.features.availableChannels.title",
       );
       await channelsCard!.get("input.toggle-stub").setValue(true);
@@ -1267,15 +1267,39 @@ describe("admin SettingsView payment visible method controls", () => {
     await flushPromises();
 
     const toggle = wrapper.get('[data-testid="compact-home-toggle"]');
-    expect((toggle.element as HTMLInputElement).checked).toBe(false);
+    expect(toggle.attributes('aria-checked')).toBe('false');
 
-    await toggle.setValue(true);
+    await toggle.trigger('click');
+    expect(toggle.attributes('aria-checked')).toBe('true');
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();
 
     expect(updateSettings).toHaveBeenCalledWith(
       expect.objectContaining({ compact_home_enabled: true }),
     );
+  });
+
+  it('edits and removes custom endpoints without submitting the main form', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const endpoints = wrapper.get('[data-test="custom-endpoints"]');
+    const add = endpoints.get('footer button');
+    expect(add.attributes('type')).toBe('button');
+    await add.trigger('click');
+    const inputs = endpoints.findAll('input');
+    expect(inputs).toHaveLength(3);
+    for (const input of inputs) expect(endpoints.find(`label[for="${input.attributes('id')}"]`).exists()).toBe(true);
+    await inputs[1].setValue('https://example.invalid/v1');
+    await add.trigger('click');
+    const remove = endpoints.findAll('button.p-icon-button')[1];
+    expect(remove.attributes('aria-label')).toBeTruthy();
+    await remove.trigger('click');
+    await wrapper.get('form').trigger('submit.prevent');
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
+      custom_endpoints: [expect.objectContaining({ endpoint: 'https://example.invalid/v1' })],
+    }));
+    wrapper.unmount();
   });
 
   it("renders panel rate limit card and saves settings", async () => {
@@ -1383,7 +1407,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await flushPromises();
 
     const card = wrapper
-      .findAll(".card")
+      .findAll(".p-settings")
       .find((node) => node.text().includes("admin.settings.captcha.title"));
     expect(card).toBeDefined();
     expect(card!.text()).not.toContain("admin.settings.turnstile.siteKey");
@@ -1425,7 +1449,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await wrapper.get('[data-testid="tencent-captcha-region-intl"]').trigger("click");
 
     const card = wrapper
-      .findAll(".card")
+      .findAll(".p-settings")
       .find((node) => node.text().includes("admin.settings.captcha.title"));
     expect(card).toBeDefined();
     expect(card!.get('a[href="https://console.tencentcloud.com/captcha/graphical"]').exists()).toBe(
@@ -1456,7 +1480,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await flushPromises();
 
     const card = wrapper
-      .findAll(".card")
+      .findAll(".p-settings")
       .find((node) => node.text().includes("admin.settings.captcha.title"));
     expect(card).toBeDefined();
     expect(card!.text()).toContain("admin.settings.aliyunCaptcha.region");
@@ -1552,7 +1576,7 @@ describe("admin SettingsView payment visible method controls", () => {
     await openSecurityTab(wrapper);
 
     const card = wrapper
-      .findAll(".card")
+      .findAll(".p-settings")
       .find((node) => node.text().includes("admin.settings.apiKeyAcl.title"));
     expect(card).toBeDefined();
     const toggle = card!.get('input[type="checkbox"]');
@@ -1956,7 +1980,7 @@ describe("admin SettingsView payment visible method controls", () => {
 
     await wrapper.get('[data-test="affiliate-silver-rate"]').setValue("");
     const affiliateCard = wrapper
-      .findAll(".card")
+      .findAll(".p-settings")
       .find((node) => node.text().includes("admin.settings.features.affiliate.title"));
     expect(affiliateCard).toBeDefined();
     await affiliateCard!.get('input[type="checkbox"]').setValue(false);

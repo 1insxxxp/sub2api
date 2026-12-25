@@ -1,5 +1,6 @@
 <template>
-  <component :is="props.embedded ? 'div' : PSettingsSection" :title="props.embedded ? undefined : t('profile.changePassword')">
+  <component :is="props.embedded ? 'div' : PSettingsSection" :layout="props.embedded ? undefined : 'panel'"
+    :title="props.embedded ? undefined : t('profile.changePassword')">
     <form class="profile-form" @submit.prevent="handleChangePassword">
       <PFormField id="old_password" :label="t('profile.currentPassword')" v-slot="field">
         <PInput v-model="form.old_password" :id="field.controlId" type="password" required autocomplete="current-password" />

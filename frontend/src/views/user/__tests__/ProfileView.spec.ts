@@ -29,6 +29,10 @@ vi.mock('@/utils/format', () => ({
   formatDate: () => 'April 2026'
 }))
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ hash: '' })
+}))
+
 vi.mock('vue-i18n', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-i18n')>()
   return {
@@ -105,6 +109,19 @@ describe('ProfileView', () => {
     expect(shell.html()).toContain('profile-danger-zone-card')
   })
 
+  it('organizes profile controls inside the settings workspace navigation', async () => {
+    const wrapper = mountProfile()
+
+    await flushPromises()
+
+    expect(wrapper.find('.user-settings-layout').exists()).toBe(true)
+    expect(wrapper.get('[aria-label="profile.settingsNavigation.label"]').findAll('a')).toHaveLength(4)
+    expect(wrapper.find('#settings-profile').exists()).toBe(true)
+    expect(wrapper.find('#settings-security').exists()).toBe(true)
+    expect(wrapper.find('#settings-notifications').exists()).toBe(true)
+    expect(wrapper.find('#settings-account').exists()).toBe(true)
+  })
+
   it('hides the self-service deletion control when the site has disabled it', async () => {
     fetchPublicSettingsMock.mockResolvedValue({ account_deletion_enabled: false })
     const wrapper = mountProfile()
@@ -112,6 +129,7 @@ describe('ProfileView', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="profile-danger-zone-card"]').exists()).toBe(false)
+    expect(wrapper.get('[aria-label="profile.settingsNavigation.label"]').findAll('a')).toHaveLength(3)
     expect(fetchPublicSettingsMock).toHaveBeenCalledWith(true)
   })
 })

@@ -84,7 +84,7 @@ type Methods = { focusMain: () => void }
 
 ### 视觉与状态
 
-Header最小52，Sidebar216/64，1024起桌面，页面宽最大1440或显式wide。手机边距16、平板20、桌面32。工作面实色，导航低强调，无层层外框。
+Header52，Sidebar248/64，1024起桌面，页面内容最大1600。手机边距16、平板20、桌面24。工作面实色，导航低强调，无层层外框。管理员与账户视图共用导航项13/20、图标16px、32–36px控件及同一滚动条 token；跨路由切换不改变这些尺寸。管理员的数据列表可显式扩至完整内容宽度，普通页面仍限制在内容最大宽度内。页面使用 `PPageHeader` 时，它是唯一可见的主标题，顶栏保留站点上下文和全局操作。没有内容页头的旧路由继续由顶栏显示路由标题。
 
 | 状态 | 规则 |
 | --- | --- |
@@ -100,11 +100,15 @@ Header最小52，Sidebar216/64，1024起桌面，页面宽最大1440或显式wid
 
 ### 交互与可访问性
 
-唯一 main 与 navigation landmark。窄屏导航为有名称的模态，焦点循环、背景inert、Esc回焦，路由选择后 close。路由后的标题聚焦由路由层完成，浏览器返回滚动恢复。切换断点清理导航锁，不能残留透明遮罩。
+唯一 main 与 navigation landmark。窄屏导航为有名称的模态，焦点循环、背景inert、Esc回焦，路由选择后 close。手机和平板的顶栏操作与侧栏入口至少44px。路由后的标题聚焦由路由层完成，浏览器返回滚动恢复。切换断点清理导航锁，不能残留透明遮罩。
 
 ### 响应式与组合
 
-同一导航数据用于两端，不复制互相漂移的权限列表。公开状态可 sidebar=none，首页沉浸媒体保持独立。全站一个主纵滚，浮层与助手走overlays并遵守层级。
+同一导航数据用于两端，不复制互相漂移的权限列表。手机保留站点上下文在顶栏，页面主标题留在正文页头，避免重复。公开状态可 sidebar=none，首页沉浸媒体保持独立。全站一个主纵滚，浮层与助手走overlays并遵守层级。
+
+工作区滚动条按 `size.scrollbar`、`size.scrollbarCompact` 与主题 `scrollbarThumb`、`scrollbarThumbHover` token 绘制：桌面 8px、平板和手机 6px，轨道透明，滑块为圆角中性灰并在 hover/active 加深。侧栏、页面内滚动区、表格和传送浮层保持一致；显式 `.scrollbar-hide` 继续隐藏。触控设备保留原生滚动手势，不增加滚动捕获或改变滚动容器。
+
+共享工作区导航项为 Passion Geist 13/20 常规字重，分组标签 11/18 中等偏粗，页头上下文 14/20 中等字重；默认使用次级文字色，hover 切换到正文色并使用 `color.hover` 中性底色。当前路由使用中性选中底与正文色，不使用品牌蓝，深色选中底为 `#1f1f1f`、文字为 `#ededed`，圆角 6px。用户与管理员共用 248px 侧栏和 52px 顶栏，深色工作区使用黑色画布及分层中性表面；品牌强调、业务状态和图表色仍由 Passion 色盘控制。
 
 ### 示例
 
@@ -129,12 +133,12 @@ Header最小52，Sidebar216/64，1024起桌面，页面宽最大1440或显式wid
 <a id="ppageheader"></a>
 ## PPageHeader
 
-页面唯一标题与主要动作，不重复同页概览。
+页面唯一标题与主要动作，不重复同页概览。嵌入其他页面的子面板传 `embedded`，生成 h2 并省略 `data-page-heading`，避免隐藏上级路由标题。
 
 ### 接口
 
 ```ts
-type Props = { title: string; description?: string }
+type Props = { title: string; description?: string; embedded?: boolean }
 type Events = Record<string, never>
 type Slots = { actions: Slot; breadcrumbs: Slot }
 type Methods = Record<string, never>
@@ -416,15 +420,15 @@ modal=false用有名称region，不锁背景。modal=true委托Dialog基础，�
 ### 接口
 
 ```ts
-type Props = { title: string; description?: string; dirty?: boolean; saving?: boolean; id?: string } // false,false
+type Props = { title: string; description?: string; dirty?: boolean; saving?: boolean; id?: string; layout?: 'split' | 'panel' }
 type Events = Record<string, never>
-type Slots = { default: Slot; actions: Slot }
+type Slots = { default?: Slot<{ controlAttrs: Record<string, string | undefined> }>; aside?: Slot; actions?: Slot }
 type Methods = Record<string, never>
 ```
 
 ### 视觉与状态
 
-无卡片外框，分区间24和细分隔。桌面可左说明右表单，说明列240、间距32，表单最大720；手机改上说明下字段，标题16/24。
+默认 `split` 使用无外框分区，桌面左说明右表单，手机上下排列。`panel` 用于独立保存的设置项，单列宽度上限 928px，桌面内边距 20px，标题旁的 `aside` 可放开关或状态，`actions` 作为分隔页脚。没有字段时不预留空行。单字段用 `v-bind="controlAttrs"` 将标题与可选说明关联到控件，多字段各用 `PFormField` 提供名称。
 
 | 状态 | 规则 |
 | --- | --- |

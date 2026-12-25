@@ -74,6 +74,59 @@ describe('AppSidebar shared shell structure', () => {
     expect(styleSource).toContain('.sidebar-nav-shell')
     expect(styleSource).toContain('.sidebar-footer-shell')
   })
+
+  it('keeps theme controls in the header without a sidebar palette picker', () => {
+    expect(componentSource).not.toContain('PThemePicker')
+    expect(componentSource).not.toContain('usePassionPreferences')
+    expect(componentSource).not.toContain('@click="toggleTheme"')
+  })
+
+  it('offers keyboard-accessible navigation search without replacing route permissions', () => {
+    expect(componentSource).toContain('data-test="sidebar-navigation-search"')
+    expect(componentSource).toContain('handleNavigationSearchShortcut')
+    expect(componentSource).toContain("filterSidebarNavigationEntries(adminNavItems.value, navigationSearchQuery.value)")
+    expect(componentSource).toContain('v-for="item in filteredSidebarMenuItems"')
+    expect(componentSource).toContain('v-for="item in filteredPersonalSidebarMenuItems"')
+    expect(componentSource).toContain('role="status"')
+    expect(componentSource).toContain("window.removeEventListener('keydown', handleNavigationSearchShortcut)")
+  })
+
+  it('keeps regular user navigation under the account section heading', () => {
+    expect(componentSource).toContain('class="sidebar-section-title user-sidebar-section-title"')
+    expect(componentSource).toContain("{{ t('nav.myAccount') }}")
+  })
+
+  it('places account settings in the user sidebar and keeps it fixed', () => {
+    expect(componentSource).toContain("const fixedSidebarPaths = new Set(['/dashboard', '/checkin', '/keys', '/settings'])")
+    expect(componentSource).toContain("{ path: '/settings', label: t('nav.accountSettings')")
+    expect(componentSource).not.toContain("{ path: '/profile', label: t('nav.profile')")
+    expect(componentSource).toContain("{ path: '/checkin', label: t('nav.dailyCheckin')")
+    expect(componentSource).toContain('data-test="sidebar-account-trigger"')
+    expect(componentSource).toContain('class="sidebar-account-popover"')
+    expect(componentSource).toContain('role="dialog"')
+    expect(componentSource).toContain('aria-modal="false"')
+    expect(componentSource).not.toContain('role="menuitem"')
+  })
+
+  it('moves focus into the account popover and restores it after Escape', () => {
+    expect(componentSource).toContain('aria-haspopup="dialog"')
+    expect(componentSource).toContain('@click="toggleAccountMenu"')
+    expect(componentSource).toContain('accountMenuPopoverRef.value?.focus({ preventScroll: true })')
+    expect(componentSource).toContain('@keydown.esc.stop.prevent="closeAccountMenuAndRestoreFocus"')
+    expect(componentSource).toContain('accountMenuTriggerRef.value?.focus({ preventScroll: true })')
+  })
+
+  it('does not expose the sidebar collapse control or balance-transfer page entry', () => {
+    expect(componentSource).not.toContain('@click="toggleSidebar"')
+    expect(componentSource).not.toContain("path: '/balance-transfer'")
+  })
+
+  it('keeps the site brand name visible beside the sidebar brand mark', () => {
+    expect(componentSource).toContain('<PublicLogo class="h-full w-full object-contain" />')
+    expect(componentSource).toContain('{{ siteName }}')
+    expect(componentSource).toContain('class="sidebar-brand-title"')
+    expect(componentSource).toContain('class="sidebar-version-badge" :version="siteVersion"')
+  })
 })
 
 describe('AppSidebar mobile layering', () => {

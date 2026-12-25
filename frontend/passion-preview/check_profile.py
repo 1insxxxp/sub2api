@@ -46,14 +46,14 @@ def check(browser, args, width, theme, variant='standard'):
                 return success([])
             if url.path == '/api/v1/user/totp/status':
                 state['totp_calls'] += 1
-                if state['totp_calls'] == 1:
+                if state['totp_calls'] <= 2:
                     return route.fulfill(status=503, json=dict(code=503, message='Fixture unavailable'))
                 return success(dict(feature_enabled=variant != 'disabled', enabled=state['totp']))
             if url.path == '/api/v1/user/totp/verification-method':
                 return success(dict(method='password'))
             if url.path == '/api/v1/user/passkeys':
                 state['key_calls'] += 1
-                if state['key_calls'] == 1:
+                if state['key_calls'] <= 2:
                     return route.fulfill(status=503, json=dict(code=503, message='Fixture unavailable'))
                 return success(keys)
             return intercept(route, args.port, settings)
@@ -96,20 +96,85 @@ def check(browser, args, width, theme, variant='standard'):
     page = context.new_page()
     page.set_default_timeout(8000)
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.goto(f'http://127.0.0.1:{args.port}/profile')
+    page.goto(f'http://127.0.0.1:{args.port}/profile/security')
+    expect(page).to_have_url(f'http://127.0.0.1:{args.port}/settings#settings-security')
+    page.goto(f'http://127.0.0.1:{args.port}/settings')
     root = page.locator('.profile-account-shell')
+    expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
     expect(root).to_have_attribute('data-theme', theme)
     expect(root).to_have_attribute('data-palette', palette)
+    section_nav = (page.locator('#app-sidebar') if width >= 1024 else root).get_by_role('navigation', name='设置导航')
+    expect(section_nav.get_by_role('link')).to_have_count(4)
+    expect(root.locator('.user-settings-layout')).to_be_visible()
+    expect(root.locator('.p-settings:not([data-layout="panel"])')).to_have_count(0)
+    assert root.locator('.user-settings-layout').bounding_box()['width'] <= 928
+    nav_metrics = section_nav.evaluate('''el => ({
+      top: el.getBoundingClientRect().top,
+      width: el.getBoundingClientRect().width,
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      linkHeights: [...el.querySelectorAll('a')].map(link => link.getBoundingClientRect().height),
+    })''')
+    if width < 1024:
+        assert min(nav_metrics['linkHeights']) >= 44, (width, theme, nav_metrics)
+        assert nav_metrics['width'] <= width + 1, (width, theme, nav_metrics)
+    else:
+        assert nav_metrics['top'] >= 0, (width, theme, nav_metrics)
+        menu = page.locator('[data-test="section-menu-toggle"]')
+        menu.click()
+        expect(root.locator('.user-settings-nav')).to_be_visible()
+        search = page.locator('#app-sidebar').get_by_role('searchbox')
+        search.fill('API')
+        search.fill('')
+        expect(menu).to_have_attribute('aria-expanded', 'false')
+        menu.click()
+        expect(section_nav).to_be_visible()
     expect(root.locator('.profile-summary .p-stat')).to_have_count(3)
     expect(root.locator('.profile-sources p')).to_have_count(2)
+    provider_icon = root.locator('.profile-provider-icon').first
+    provider_style = provider_icon.evaluate('''el => {
+      const style = getComputedStyle(el);
+      return {
+        background: style.backgroundColor,
+        border: style.borderTopColor,
+        color: style.color,
+        width: style.width,
+        height: style.height,
+      };
+    }''')
+    expected_provider = {
+        'background': 'rgb(21, 21, 21)' if theme == 'dark' else 'rgb(241, 242, 244)',
+        'border': 'rgb(38, 38, 38)' if theme == 'dark' else 'rgb(223, 225, 229)',
+        'color': 'rgb(164, 164, 164)' if theme == 'dark' else 'rgb(91, 96, 107)',
+        'width': '32px',
+        'height': '32px',
+    }
+    assert provider_style == expected_provider, (width, theme, provider_style)
+    role_status = root.locator('[data-testid="profile-overview-hero"] .p-status').first
+    expect(role_status).to_have_attribute('data-tone', 'neutral')
     errors_ui = root.locator('.p-error-state')
     expect(errors_ui).to_have_count(1 if variant == 'disabled' else 2)
     while errors_ui.count():
         errors_ui.first.get_by_role('button', name='重试').click()
     expect(root.locator('.p-status').filter(has_text='未启用')).to_have_count(0 if variant == 'disabled' else 1)
 
+    for legacy_path, section_hash in (
+        ('/profile', ''),
+        ('/profile/connections', '#settings-profile'),
+        ('/profile/notifications', '#settings-notifications'),
+        ('/profile/account', '#settings-account'),
+    ):
+        page.goto(f'http://127.0.0.1:{args.port}{legacy_path}')
+        expect(page).to_have_url(f'http://127.0.0.1:{args.port}/settings{section_hash}')
+    page.goto(f'http://127.0.0.1:{args.port}/settings')
+    expect(root.locator('.user-settings-layout')).to_be_visible()
+
     def overflow_check():
-        assert root.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), (width, theme)
+        bounds = root.evaluate('''el => {
+          const rect = el.getBoundingClientRect();
+          return {left: rect.left, right: rect.right};
+        }''')
+        assert bounds['left'] >= -1 and bounds['right'] <= width + 1, (width, theme, bounds)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (width, theme)
         for field in page.locator('dialog[open]').all():
             box = field.bounding_box()

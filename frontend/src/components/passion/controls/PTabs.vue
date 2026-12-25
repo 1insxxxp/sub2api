@@ -6,9 +6,11 @@ const props = withDefaults(defineProps<{
   items: readonly Tab<T>[]
   label: string
   activation?: 'manual' | 'automatic'
+  orientation?: 'horizontal' | 'vertical'
+  listTarget?: HTMLElement | null
   lazy?: boolean
   keepAlive?: boolean
-}>(), { activation: 'manual', lazy: true, keepAlive: true })
+}>(), { activation: 'manual', orientation: 'horizontal', lazy: true, keepAlive: true })
 const value = defineModel<T>({ required: true })
 defineSlots<{
   toolbar?(): unknown
@@ -42,6 +44,11 @@ function reveal(item: T) {
   if (!button || !strip.value) return
   const bounds = strip.value.getBoundingClientRect()
   const target = button.getBoundingClientRect()
+  if (props.orientation === 'vertical') {
+    const top = target.top < bounds.top ? target.top - bounds.top : Math.max(0, target.bottom - bounds.bottom)
+    if (top) strip.value.scrollBy?.({ top, behavior: 'instant' })
+    return
+  }
   const delta = target.left < bounds.left ? target.left - bounds.left : target.right > bounds.right ? target.right - bounds.right : 0
   if (delta) strip.value.scrollBy?.({ left: delta, behavior: 'instant' })
 }
@@ -60,11 +67,14 @@ function onKeydown(event: KeyboardEvent) {
   if (!(event.target instanceof HTMLElement) || !event.target.closest('[role="tab"]') || !enabled.value.length) return
   const current = enabled.value.findIndex(item => buttons.get(item.value) === document.activeElement)
   const index = current >= 0 ? current : 0
-  const rtl = strip.value && getComputedStyle(strip.value).direction === 'rtl'
+  const vertical = props.orientation === 'vertical'
+  const rtl = !vertical && strip.value && getComputedStyle(strip.value).direction === 'rtl'
+  const nextKey = vertical ? 'ArrowDown' : rtl ? 'ArrowLeft' : 'ArrowRight'
+  const previousKey = vertical ? 'ArrowUp' : rtl ? 'ArrowRight' : 'ArrowLeft'
   let destination: number
   switch (event.key) {
-    case 'ArrowRight': destination = (index + (rtl ? -1 : 1) + enabled.value.length) % enabled.value.length; break
-    case 'ArrowLeft': destination = (index + (rtl ? 1 : -1) + enabled.value.length) % enabled.value.length; break
+    case nextKey: destination = (index + 1) % enabled.value.length; break
+    case previousKey: destination = (index + enabled.value.length - 1) % enabled.value.length; break
     case 'Home': destination = 0; break
     case 'End': destination = enabled.value.length - 1; break
     case 'Enter':
@@ -90,12 +100,14 @@ watch(() => [value.value, props.items] as const, (current, previous) => {
     }
   }
 }, { immediate: true, deep: true })
+watch(() => [props.orientation, props.listTarget], () => reveal(focusValue.value ?? value.value), { flush: 'post' })
 defineExpose({ focusTab })
 </script>
 
 <template>
   <div class="p-tabs" :data-invalid="!valid || undefined">
-    <div ref="strip" class="p-tab-list" role="tablist" :aria-label="label" :aria-invalid="!valid || undefined" @keydown="onKeydown">
+    <Teleport :to="listTarget ?? 'body'" :disabled="!listTarget">
+    <div ref="strip" class="p-tab-list" role="tablist" :aria-orientation="orientation" :aria-label="label" :aria-invalid="!valid || undefined" @keydown="onKeydown">
       <button v-for="item in items" :id="tabId(item.value)" :key="item.value"
         :ref="element => { if (element) buttons.set(item.value, element as HTMLButtonElement); else buttons.delete(item.value) }"
         type="button" class="p-tab" role="tab" :data-value="item.value" :aria-controls="panelId(item.value)"
@@ -107,6 +119,7 @@ defineExpose({ focusTab })
         </template>
       </button>
     </div>
+    </Teleport>
     <slot name="toolbar" />
     <slot v-if="!valid" name="invalid" />
     <slot name="panels" :panel-attrs="panelAttrs">
