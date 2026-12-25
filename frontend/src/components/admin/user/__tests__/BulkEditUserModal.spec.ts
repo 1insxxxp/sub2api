@@ -102,6 +102,18 @@ describe('BulkEditUserModal', () => {
     expect(wrapper.get('[data-test="submit"]').attributes('disabled')).toBeDefined()
   })
 
+  it.each(['-1', '4.25', '3e'])('does not submit a previous value while %s is invalid', async draft => {
+    const wrapper = mountModal()
+    await wrapper.get('[data-test="enable-concurrency"]').trigger('click')
+    const input = wrapper.get('[data-test="concurrency-input"]')
+    await input.setValue('5')
+    await input.setValue(draft)
+    expect(wrapper.get('[data-test="submit"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.find('[data-confirm-action]').exists()).toBe(false)
+    expect(batchUpdateLimits).not.toHaveBeenCalled()
+  })
+
   it('submits only the enabled RPM field and preserves zero as unlimited', async () => {
     const wrapper = mountModal()
 

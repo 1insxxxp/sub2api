@@ -672,6 +672,23 @@
   ],
   "units": [
     {
+      "id": "responsive-form-dialog",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/components/passion/overlays/PDialog.vue" },
+        { "path": "frontend/src/components/passion/overlays/formDialog.css", "styleGuard": true },
+        { "path": "frontend/src/components/passion/overlays/dialogFocus.ts" },
+        { "path": "frontend/src/components/common/BaseDialog.vue", "publicComponents": ["PIconButton"] },
+        { "path": "frontend/src/components/admin/user/UserCreateModal.vue", "publicComponents": ["PButton", "PCheckbox", "PFormField", "PIconButton", "PInput", "PSelect"], "styleGuard": true },
+        { "path": "frontend/src/components/admin/user/UserPlatformQuotaModal.vue", "publicComponents": ["PButton", "PIconButton", "PInlineAlert", "PNumberInput", "PSpinner"], "styleGuard": true },
+        { "path": "frontend/src/components/admin/user/BulkEditUserModal.vue", "publicComponents": ["PButton", "PInlineAlert", "PNumberInput", "PSwitch"], "styleGuard": true }
+      ],
+      "regions": ["Shared form layout, tab cycle, user creation, quota editor and bulk user limits"],
+      "compatibility": ["Keep teleported forms, existing widths, step-up checks, zero and empty value semantics, and whole-list quota updates."],
+      "remaining": ["Verify physical keyboards, mobile soft keyboards and screen readers. This entry does not mark every form body as migrated."],
+      "evidence": ["frontend/passion-preview/check_user_forms.py", "frontend/src/components/common/__tests__/BaseDialog.spec.ts", "frontend/src/components/admin/user/__tests__/UserPlatformQuotaModal.spec.ts"]
+    },
+    {
       "id": "action-confirmation",
       "status": "review",
       "sources": [

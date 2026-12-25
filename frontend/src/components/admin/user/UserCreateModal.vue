@@ -5,82 +5,47 @@
     width="normal"
     @close="$emit('close')"
   >
-    <form id="create-user-form" @submit.prevent="submit" class="space-y-5">
-      <div>
-        <label class="input-label">{{ t('admin.users.email') }}</label>
-        <input v-model="form.email" type="email" required class="input" :placeholder="t('admin.users.enterEmail')" />
-      </div>
-      <div>
-        <label class="input-label">{{ t('admin.users.password') }}</label>
-        <div class="flex gap-2">
-          <div class="relative flex-1">
-            <input v-model="form.password" type="text" required class="input pr-10" :placeholder="t('admin.users.enterPassword')" />
-          </div>
-          <button type="button" @click="generateRandomPassword" class="btn btn-secondary px-3">
-            <Icon name="refresh" size="md" />
-          </button>
+    <form id="create-user-form" class="p-fields" @submit.prevent="submit">
+      <PFormField v-slot="{ controlId }" :label="t('admin.users.email')" required>
+        <PInput :id="controlId" v-model="form.email" type="email" required :placeholder="t('admin.users.enterEmail')" />
+      </PFormField>
+      <PFormField v-slot="{ controlId }" :label="t('admin.users.password')" required>
+        <div class="user-create-password">
+          <PInput :id="controlId" v-model="form.password" type="text" required :placeholder="t('admin.users.enterPassword')" />
+          <PIconButton icon="refresh" variant="secondary" :label="t('admin.users.generatePassword')" @click="generateRandomPassword" />
         </div>
+      </PFormField>
+      <PFormField v-slot="{ controlId }" :label="t('admin.users.username')">
+        <PInput :id="controlId" v-model="form.username" type="text" :placeholder="t('admin.users.enterUsername')" />
+      </PFormField>
+      <PFormField v-slot="{ controlId }" :label="t('admin.users.form.roleLabel')">
+        <PSelect :id="controlId" v-model="form.role" :options="roleOptions" :label="t('admin.users.form.roleLabel')" />
+      </PFormField>
+      <div class="user-create-limits">
+        <PFormField v-slot="{ controlId }" :label="t('admin.users.columns.balance')">
+          <div class="p-input"><input :id="controlId" v-model="form.balance" type="number" step="any" inputmode="decimal" /></div>
+        </PFormField>
+        <PFormField v-slot="{ controlId }" :label="t('admin.users.columns.concurrency')">
+          <div class="p-input"><input :id="controlId" v-model.number="form.concurrency" type="number" inputmode="numeric" /></div>
+        </PFormField>
       </div>
-      <div>
-        <label class="input-label">{{ t('admin.users.username') }}</label>
-        <input v-model="form.username" type="text" class="input" :placeholder="t('admin.users.enterUsername')" />
-      </div>
-      <div>
-        <label class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
-        <select v-model="form.role" class="input">
-          <option value="user">{{ t('admin.users.roles.user') }}</option>
-          <option value="sub_admin">{{ t('admin.users.roles.sub_admin') }}</option>
-          <option value="admin">{{ t('admin.users.roles.admin') }}</option>
-        </select>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label class="input-label">{{ t('admin.users.columns.balance') }}</label>
-          <input v-model="form.balance" type="number" step="any" class="input" />
+      <PFormField v-slot="{ controlId, describedBy }" :label="t('admin.users.form.rpmLimit')" :help="t('admin.users.form.rpmLimitHint')">
+        <div class="p-input">
+          <input :id="controlId" v-model.number="form.rpm_limit" type="number" min="0" step="1" inputmode="numeric"
+            :aria-describedby="describedBy" :placeholder="t('admin.users.form.rpmLimitPlaceholder')" />
         </div>
-        <div>
-          <label class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
-          <input v-model.number="form.concurrency" type="number" class="input" />
-        </div>
-      </div>
-      <div>
-        <label class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
-        <input
-          v-model.number="form.rpm_limit"
-          type="number"
-          min="0"
-          step="1"
-          class="input"
-          :placeholder="t('admin.users.form.rpmLimitPlaceholder')"
-        />
-        <p class="input-hint">{{ t('admin.users.form.rpmLimitHint') }}</p>
-      </div>
-      <div>
-        <label class="flex items-start gap-3 rounded-lg border border-gray-200 bg-white/70 p-3 dark:border-dark-700 dark:bg-dark-900/40">
-          <input
-            v-model="form.balance_redeem_code_enabled"
-            data-test="balance-redeem-code-toggle"
-            type="checkbox"
-            class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-          <span class="min-w-0">
-            <span class="block text-sm font-medium text-gray-900 dark:text-white">
-              {{ t('admin.users.form.balanceRedeemCodeEnabled') }}
-            </span>
-            <span class="mt-1 block text-xs leading-5 text-gray-500 dark:text-dark-400">
-              {{ t('admin.users.form.balanceRedeemCodeEnabledHint') }}
-            </span>
-          </span>
-        </label>
+      </PFormField>
+      <div class="user-create-redeem">
+        <PCheckbox v-model="form.balance_redeem_code_enabled" data-test="balance-redeem-code-toggle"
+          :label="t('admin.users.form.balanceRedeemCodeEnabled')" aria-describedby="create-user-redeem-help" />
+        <p id="create-user-redeem-help" class="p-help">{{ t('admin.users.form.balanceRedeemCodeEnabledHint') }}</p>
       </div>
     </form>
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button @click="$emit('close')" type="button" class="btn btn-secondary">{{ t('common.cancel') }}</button>
-        <button type="submit" form="create-user-form" :disabled="loading" class="btn btn-primary">
-          {{ loading ? t('admin.users.creating') : t('common.create') }}
-        </button>
-      </div>
+      <PButton @click="$emit('close')">{{ t('common.cancel') }}</PButton>
+      <PButton type="submit" form="create-user-form" variant="primary" :loading="loading">
+        {{ loading ? t('admin.users.creating') : t('common.create') }}
+      </PButton>
     </template>
   </BaseDialog>
 
@@ -89,11 +54,12 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'; import { adminAPI } from '@/api/admin'
+import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PCheckbox, PFormField, PIconButton, PInput, PSelect } from '@/components/passion'
 import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import type { UserRole } from '@/types'
@@ -101,6 +67,11 @@ import type { UserRole } from '@/types'
 const props = defineProps<{ show: boolean }>()
 const emit = defineEmits(['close', 'success']); const { t } = useI18n()
 const appStore = useAppStore()
+const roleOptions = computed(() => [
+  { value: 'user', label: t('admin.users.roles.user') },
+  { value: 'sub_admin', label: t('admin.users.roles.sub_admin') },
+  { value: 'admin', label: t('admin.users.roles.admin') }
+] as const)
 
 const form = reactive({ email: '', password: '', username: '', notes: '', role: 'user' as UserRole, balance: '', concurrency: 1, rpm_limit: 0, balance_redeem_code_enabled: false })
 
@@ -144,3 +115,11 @@ const generateRandomPassword = () => {
   form.password = p
 }
 </script>
+
+<style scoped>
+.user-create-password { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-8); }
+.user-create-limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-16); }
+.user-create-redeem { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
+.user-create-redeem .p-help { font: var(--p-type-caption); }
+@media (max-width: 359px) { .user-create-limits { grid-template-columns: minmax(0, 1fr); } }
+</style>

@@ -71,6 +71,7 @@
     { "name": "PSettingsSection", "layer": "layout", "existing": [], "action": "extract" }
   ],
   "patterns": [
+    { "name": "ResponsiveFormDialog", "status": "adopted", "source": "vercel-form-dialog", "components": ["PDialog", "PIconButton", "PButton", "PFormField", "PInput", "PSelect", "PNumberInput", "PSwitch", "PInlineAlert"] },
     { "name": "ActionConfirmation", "status": "adopted", "source": "vercel-destructive-confirmation", "components": ["PConfirmDialog", "PDialog", "PButton"] },
     { "name": "WorkspaceDateRange", "status": "adopted", "source": "vercel-workspace-date-range", "components": ["PDateRangePicker", "PInput", "PIconButton", "PButton"] },
     { "name": "PublicHeader", "status": "adopted", "source": "vercel-home-public-structure", "components": ["PublicLogo", "PublicPreferences", "PIconButton"] },

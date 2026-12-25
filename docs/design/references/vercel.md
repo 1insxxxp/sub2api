@@ -16,6 +16,8 @@
 
 ## 当前已采用的模式
 
+`ResponsiveFormDialog` 参考 [Geist Modal](https://vercel.com/geist/modal) 的 Sticky 与 Mobile sheet with inputs。普通桌面表单 540px，窄屏全宽贴底，深色正文黑底，操作区采用相邻灰阶。保留 Passion 的关闭入口与 44px 触控目标，操作区可因触屏和安全区增高。尺寸和焦点规则见[普通表单](../specs/overlays.md#pdialog)。
+
 `ActionConfirmation` 参考 [Geist 危险操作确认](https://vercel.com/geist/destructive-action-modal)。使用 `PConfirmDialog` 的 480px 桌面布局和手机底部面板，标题、对象、影响说明与分隔操作栏按[浮层契约](../specs/overlays.md)组合。普通确认不代替业务已有的口令、权限或二次验证。
 
 | 模式 | 参考来源 | Passion UI 标准 | 当前组件或页面 | 状态 |

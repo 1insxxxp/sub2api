@@ -37,7 +37,7 @@
       :show-close-button="!savingSettings && !savingGrants"
       @close="closeSettings"
     >
-      <div ref="settingsContent" class="min-w-0 space-y-5" tabindex="-1">
+      <div class="min-w-0 space-y-5">
         <p v-if="loading" class="text-sm text-gray-500 dark:text-dark-400" role="status">
           {{ t('common.loading') }}
         </p>
@@ -139,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI, type CommissionMembershipList } from '@/api/admin'
 import type { AdminGroup } from '@/types'
@@ -155,7 +155,6 @@ const emit = defineEmits<{ (event: 'changed'): void }>()
 const membershipLists = ['exclusions', 'inclusions'] as const
 const activeList = ref<CommissionMembershipList | null>(null)
 const showSettings = ref(false)
-const settingsContent = ref<HTMLElement | null>(null)
 const { t } = useI18n()
 const appStore = useAppStore()
 
@@ -183,34 +182,6 @@ function openSettings() {
 function closeSettings() {
   if (!savingSettings.value && !savingGrants.value) showSettings.value = false
 }
-
-function keepSettingsFocus(event: KeyboardEvent) {
-  if (!showSettings.value || event.key !== 'Tab' || event.defaultPrevented) return
-  const dialog = settingsContent.value?.closest<HTMLElement>('[role="dialog"]')
-  if (!dialog) return
-  const active = document.activeElement
-  const activeDialog = active?.closest('[role="dialog"]')
-  if (activeDialog && activeDialog !== dialog) return
-  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
-    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-  )).filter((element) => element.tabIndex >= 0 && !element.closest('[hidden], [inert], [aria-hidden="true"]'))
-  const first = focusable[0]
-  const last = focusable[focusable.length - 1]
-  if (!first) {
-    event.preventDefault()
-    settingsContent.value?.focus()
-  } else if (!dialog.contains(active) || (event.shiftKey && active === first) || (!event.shiftKey && active === last)) {
-    event.preventDefault()
-    const target = event.shiftKey ? last : first
-    target.focus()
-  }
-}
-
-watch(showSettings, (open) => {
-  if (open) document.addEventListener('keydown', keepSettingsFocus)
-  else document.removeEventListener('keydown', keepSettingsFocus)
-})
-onBeforeUnmount(() => document.removeEventListener('keydown', keepSettingsFocus))
 
 async function loadManagementData() {
   if (loading.value || managementLoaded.value) return

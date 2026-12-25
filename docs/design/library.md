@@ -93,6 +93,7 @@ const name = ref('')
 | `AuthEntryShell` | `AuthLayout`、`PFormField`、`PInput`、`PButton` | 登录、注册 | 邮箱密码同屏直登与现有认证流程保持不变 |
 | `AuthProviderStack` | `PButton`、`PIcon`、规划中的 `PMenu` | 登录、注册 | 第三方方式和其他选项使用统一动作高度与可访问状态 |
 | `OverlaySurface` | `PTooltip`、`PDialog`、`PDrawer`、规划中的 `PMenu` | 逐页迁移 | 只在浮层使用阴影和层级，背景页面保持平面 |
+| `ResponsiveFormDialog` | `PDialog`、`PFormField`、`PInput`、`PNumberInput`、`PSelect`、`PSwitch`、`PButton` | 已接入 | 窄屏底部表单、分隔操作栏；既有 `BaseDialog` 复用同一布局和 `cycleDialogFocus`。样例见用户创建、批量限制和平台限额。 |
 
 ## 领域适配控件
 

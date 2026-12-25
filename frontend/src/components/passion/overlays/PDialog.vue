@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import PIconButton from '../controls/PIconButton.vue'
 import PTooltip from './PTooltip.vue'
+import { cycleDialogFocus } from './dialogFocus'
 
 const props = withDefaults(defineProps<{
   open: boolean
@@ -40,24 +41,7 @@ function closeDialog() {
   else dialog.value.open = false
 }
 function containFocus(event: KeyboardEvent) {
-  if (event.key !== 'Tab' || !dialog.value?.open) return
-  const target = event.target as HTMLElement
-  if (target.closest('dialog') !== dialog.value) return
-  const controls = Array.from(dialog.value.querySelectorAll<HTMLElement>(
-    'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]'
-  )).filter(element => element.tabIndex >= 0 && !element.closest('[hidden], [inert], :disabled')
-    && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden')
-  const first = controls[0]
-  const last = controls[controls.length - 1]
-  const focused = document.activeElement
-  if (!first || (event.shiftKey && (focused === first || !controls.includes(focused as HTMLElement)))) {
-    event.preventDefault()
-    const destination = last ?? heading.value
-    destination?.focus({ preventScroll: true })
-  } else if (!event.shiftKey && focused === last) {
-    event.preventDefault()
-    first.focus({ preventScroll: true })
-  }
+  if (dialog.value?.open && heading.value) cycleDialogFocus(event, dialog.value, heading.value)
 }
 watch(() => props.open, sync, { flush: 'post' })
 onMounted(sync)
@@ -65,10 +49,10 @@ onBeforeUnmount(closeDialog)
 </script>
 
 <template>
-  <dialog ref="dialog" class="p-dialog" :data-width="width" :data-side="side" :aria-labelledby="titleId"
+  <dialog ref="dialog" class="p-dialog p-form-dialog" :data-width="width" :data-side="side" :aria-labelledby="titleId"
     :aria-describedby="description ? descriptionId : undefined"
     @cancel.prevent="requestClose('escape')" @click.self="closeOnBackdrop && requestClose('outside')" @keydown="containFocus">
-    <div v-if="open" class="p-dialog-inner">
+    <div v-if="open" class="p-dialog-inner p-form-panel">
       <header>
         <div class="p-dialog-heading">
           <h2 :id="titleId" ref="heading" tabindex="-1">{{ title }}</h2>

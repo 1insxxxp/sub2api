@@ -324,6 +324,10 @@ describe('commission exclusion management', () => {
     expect(dialog).not.toBeNull()
     const first = dialog.querySelector<HTMLButtonElement>('.modal-header button')!
     const last = dialog.querySelector<HTMLButtonElement>('.modal-footer button')!
+    // jsdom has no layout; expose the controls that are visible in this fixture.
+    for (const node of dialog.querySelectorAll('button,input')) {
+      vi.spyOn(node, 'getClientRects').mockReturnValue({ length: 1 } as DOMRectList)
+    }
     expect(document.activeElement).toBe(first)
 
     const backwards = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })

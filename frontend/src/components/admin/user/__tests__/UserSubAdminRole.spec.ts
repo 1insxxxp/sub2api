@@ -100,7 +100,13 @@ describe('admin user sub-admin role controls', () => {
 
     await wrapper.get('input[type="email"]').setValue('operator@example.com')
     await wrapper.get('input[required][type="text"]').setValue('secret123')
-    await wrapper.get('select').setValue('sub_admin')
+    const role = wrapper.get('[role="combobox"]')
+    await role.trigger('click')
+    expect(wrapper.findAll('[role="option"]').map(option => option.text())).toEqual([
+      'admin.users.roles.user', 'admin.users.roles.sub_admin', 'admin.users.roles.admin'
+    ])
+    await wrapper.findAll('[role="option"]')[1].trigger('click')
+    expect(role.text()).toContain('admin.users.roles.sub_admin')
     await wrapper.get('#create-user-form').trigger('submit')
     await flushPromises()
 

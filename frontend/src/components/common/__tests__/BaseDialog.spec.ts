@@ -59,7 +59,7 @@ describe('BaseDialog', () => {
     document.body.classList.remove('modal-open')
   })
 
-  it('renders the branded admin dialog shell and footer slot', () => {
+  it('uses the shared form frame around legacy body and footer slots', () => {
     const wrapper = mount(BaseDialog, {
       props: {
         show: true,
@@ -79,13 +79,41 @@ describe('BaseDialog', () => {
     })
 
     expect(wrapper.get('[role="dialog"]').exists()).toBe(true)
-    expect(wrapper.get('.modal-overlay').classes()).toContain('brand-overlay')
-    expect(wrapper.get('.modal-content').classes()).toContain('brand-floating-panel')
-    expect(wrapper.get('.modal-content').classes()).toContain('admin-surface')
-    expect(wrapper.get('.modal-header').classes()).toContain('brand-floating-header')
+    expect(wrapper.get('.modal-overlay').classes()).toContain('p-form-dialog')
+    expect(wrapper.get('.modal-content').classes()).toContain('p-form-panel')
+    expect(wrapper.get('.modal-content').attributes('data-width')).toBe('normal')
+    expect(wrapper.get('.modal-header button').classes()).toContain('p-icon-button')
     expect(wrapper.get('.modal-footer').classes()).toContain('admin-dialog-footer')
     expect(wrapper.get('[data-test="dialog-body-content"]').text()).toBe('body')
     expect(wrapper.get('[data-test="dialog-footer-action"]').text()).toBe('save')
+  })
+
+  it('cycles Tab within the top form, skipping hidden and disabled actions', async () => {
+    const wrapper = mount(BaseDialog, {
+      props: { show: true, title: 'Form' },
+      slots: { default: '<input autofocus /><button hidden>Hidden</button>', footer: '<button>Save</button><button disabled>Busy</button>' }
+    })
+    await nextTick()
+    const panel = document.querySelector<HTMLElement>('.modal-content')!
+    const first = panel.querySelector('button')!
+    const last = panel.querySelector<HTMLButtonElement>('.modal-footer button')!
+    expect(document.activeElement).toBe(panel.querySelector('input'))
+    for (const node of panel.querySelectorAll('button,input')) {
+      vi.spyOn(node, 'getClientRects').mockReturnValue({ length: 1 } as DOMRectList)
+    }
+    last.focus()
+    last.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    expect(document.activeElement).toBe(first)
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
+    expect(document.activeElement).toBe(last)
+    wrapper.unmount()
+  })
+
+  it('leaves Escape to an open native child and to IME composition', () => {
+    const wrapper = mount(BaseDialog, { props: { show: true, title: 'Form' }, slots: { default: '<dialog open><button>Child</button></dialog>' } })
+    document.querySelector('dialog button')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true }))
+    expect(wrapper.emitted('close')).toBeUndefined()
   })
 
   it('keeps neutral body scroll and footer actions stable on narrow screens', () => {
