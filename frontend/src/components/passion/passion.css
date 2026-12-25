@@ -383,7 +383,9 @@ html:has(.passion-ui .p-dialog[open]) { overflow: hidden; }
 .p-dialog-inner { display: flex; flex-direction: column; max-height: var(--p-limit); }
 .p-dialog-inner > :is(header,footer) { padding: 12px 20px; flex-wrap: wrap; flex: none; }
 .p-dialog-inner > header { justify-content: space-between; padding-top: calc(12px + env(safe-area-inset-top)); }
-.p-dialog-inner > header h2 { flex: 1; outline: none; }
+.p-dialog-heading { display: grid; flex: 1; gap: var(--p-space-4); min-width: 0; }
+.p-dialog-inner > header h2 { outline: none; overflow-wrap: anywhere; }
+.p-dialog-description { color: var(--p-color-text-secondary); font: var(--p-type-body); overflow-wrap: anywhere; }
 .p-dialog-inner > footer { justify-content: flex-end; border-top: 1px solid var(--p-color-border-subtle); padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 .p-dialog-body { padding: 8px 20px 20px; overflow: auto; overscroll-behavior: contain; }
 @keyframes p-pulse { 50% { opacity: .48; } }

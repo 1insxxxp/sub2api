@@ -220,7 +220,7 @@ dismissible=false 仅用于确需短暂阻止关闭的流程，必须提供最�
 
 ### 交互与可访问性
 
-role=dialog/原生 dialog，aria-modal=true，标题关联。长详情初始聚焦标题，短表单聚焦合理字段，危险确认聚焦取消。Tab 首尾循环，Esc 仅最上层，关闭回焦，背景实际 inert。外部按钮控制 open，程序关闭不重复发事件。嵌套模态滚动锁引用计数，子层关闭父层继续锁定。
+role=dialog/原生 dialog，aria-modal=true，标题关联。description 存在时作为标题下可见说明，并由 aria-describedby 关联。长详情初始聚焦标题，短表单聚焦合理字段，危险确认聚焦取消。Tab 首尾循环，Esc 仅最上层，关闭回焦，背景实际 inert。外部按钮控制 open，程序关闭不重复发事件。嵌套模态滚动锁引用计数，子层关闭父层继续锁定。
 
 ### 响应式与组合
 
@@ -248,7 +248,7 @@ role=dialog/原生 dialog，aria-modal=true，标题关联。长详情初始聚�
 <a id="pconfirmdialog"></a>
 ## PConfirmDialog
 
-需要明确确认的对象操作，继承 PDialog。
+需要明确确认的对象操作，继承 PDialog。message 同时作为 PDialog 的可见 description 和 aria-describedby 目标，不在正文重复呈现。
 
 ### 接口
 
@@ -258,6 +258,7 @@ type Props = {
   confirmLabel: string; cancelLabel: string; closeLabel: string
   tone?: 'neutral' | 'danger'; loading?: boolean // neutral,false
   dismissible?: boolean // true
+  closeOnBackdrop?: boolean // false
 }
 type Events = OverlayEvents & { confirm: []; cancel: [] }
 type Slots = { details: Slot }
@@ -282,7 +283,7 @@ type Methods = Record<string, never>
 
 ### 交互与可访问性
 
-默认 dialog，只有紧急且短小的打断才使用专门 alertdialog 扩展。确认发 confirm 不自动关闭，父层成功后关闭。取消按钮发 cancel 并请求 close(cancel)，Esc 是 escape，不重复 cancel。需要键入名称的特殊确认属于领域表单。
+默认 dialog，只有紧急且短小的打断才使用专门 alertdialog 扩展。确认发 confirm 不自动关闭，父层成功后关闭。取消按钮发 cancel 并请求 close(trigger)，Esc 是 escape，不重复 cancel。遮罩关闭按 `closeOnBackdrop` 配置；需要键入名称的特殊确认属于领域表单。
 
 ### 响应式与组合
 
@@ -296,7 +297,7 @@ type Methods = Record<string, never>
 
 ### 兼容
 
-规划组件。已有不需要确认的模型探测不能因套组件而重新添加确认步骤。原 ConfirmDialog 的成功关闭由适配层保持。
+已实现并从公共入口导出。无需确认的模型探测保持直接执行。备份删除在 details 显示目标文件，归档删除另给专属警告；恢复确认后以独立 PDialog 表单输入密码，取消或提交时清除输入，保留原有二次验证。
 
 ### 验收
 

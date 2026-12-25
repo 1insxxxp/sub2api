@@ -52,7 +52,7 @@ describe('admin legacy page layout unification', () => {
     expect(source).not.toContain('data-test="admin-page-hero"')
     expect(source).not.toContain('admin-page-hero')
     if (fileName === 'AccountsView.vue' || fileName === 'AnnouncementsView.vue') {
-      const toolbar = source.match(/<AdminListToolbar\b[^>]*>[\s\S]*?<\/AdminListToolbar>/)?.[0] ?? ''
+      const toolbar = source.match(/<(AdminListToolbar|PListToolbar)\b[^>]*>[\s\S]*?<\/\1>/)?.[0] ?? ''
       for (const slot of ['search', 'actions', 'filters']) {
         expect(toolbar).toContain(`<template #${slot}>`)
       }
@@ -82,7 +82,13 @@ describe('admin legacy page layout unification', () => {
   ] as const)('%s keeps dense dialog panels on shared admin surfaces', (fileName) => {
     const source = readFileSync(resolve(currentDir, `../${fileName}`), 'utf8')
 
-    expect(source).toMatch(/admin-form-section|admin-list-surface|admin-choice-card/)
+    if (fileName === 'BackupView.vue') {
+      expect(source).toContain('<PDialog')
+      expect(source).toContain('<PConfirmDialog')
+      expect(source).not.toMatch(/window\.(confirm|prompt)\(/)
+    } else {
+      expect(source).toMatch(/admin-form-section|admin-list-surface|admin-choice-card/)
+    }
     expect(source).not.toContain('overflow-hidden rounded-lg border border-gray-200 bg-gray-50/50')
     expect(source).not.toContain('rounded-lg bg-gray-50 p-3')
     expect(source).not.toContain('relative overflow-hidden rounded-xl border border-gray-200 bg-white')

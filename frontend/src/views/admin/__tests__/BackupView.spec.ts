@@ -12,7 +12,7 @@ const backupViewSource = readFileSync(
 
 describe("admin BackupView layout", () => {
   it("uses shared admin surfaces for backup settings and operations", () => {
-    expect(backupViewSource).toContain('import { PPageHeader } from \'@/components/passion\'')
+    expect(backupViewSource).toContain('<PConfirmDialog')
     expect(backupViewSource).toContain('<PPageHeader')
     expect(backupViewSource).toContain('data-test="backup-overview-surface"')
     expect(backupViewSource).toContain('data-test="backup-s3-surface"');
@@ -34,6 +34,7 @@ const {
   getSchedule,
   updateSchedule,
   deleteBackup,
+  restoreBackup,
   listBackups,
   getDownloadURL,
 } = vi.hoisted(() => ({
@@ -42,6 +43,7 @@ const {
   getSchedule: vi.fn(),
   updateSchedule: vi.fn(),
   deleteBackup: vi.fn(),
+  restoreBackup: vi.fn(),
   listBackups: vi.fn(),
   getDownloadURL: vi.fn(),
 }))
@@ -62,7 +64,7 @@ vi.mock('@/api', () => ({
       getBackup: vi.fn(),
       deleteBackup,
       getDownloadURL,
-      restoreBackup: vi.fn(),
+      restoreBackup,
     },
   },
 }))
@@ -122,6 +124,7 @@ describe('admin BackupView', () => {
     getSchedule.mockResolvedValue({ enabled: false, cron_expr: '', retain_days: 14, retain_count: 10 })
     updateSchedule.mockReset().mockResolvedValue({})
     deleteBackup.mockReset().mockResolvedValue(undefined)
+    restoreBackup.mockReset().mockResolvedValue(baseRecord('second'))
     listBackups.mockResolvedValue({ items: [] })
     getDownloadURL.mockReset()
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -308,20 +311,76 @@ describe('admin BackupView', () => {
     expect(wrapper.find('#backup-archive-options').exists()).toBe(false)
   })
 
+  it('shows a scoped error and allows retry of a non-archived deletion', async () => {
+    listBackups.mockResolvedValue({ items: [baseRecord('normal')] })
+    deleteBackup.mockRejectedValueOnce(new Error('Fixture failure'))
+    const wrapper = mountBackupView()
+    await flushPromises()
+    await wrapper.get('[data-test="backup-delete"]').trigger('click')
+    const submit = document.querySelector<HTMLButtonElement>('dialog[open] [data-variant="danger"]')!
+    submit.click()
+    await flushPromises()
+    expect(document.querySelector('dialog[open] [role="alert"]')?.textContent).toBe('Fixture failure')
+    expect(deleteBackup).toHaveBeenCalledWith('normal', false)
+    submit.click()
+    await flushPromises()
+    expect(document.querySelector('dialog[open]')).toBeNull()
+  })
+
+  it('requires an explicit warning and new masked password after dismissal; submits the selected record once', async () => {
+    listBackups.mockResolvedValue({ items: [baseRecord('first'), baseRecord('second')] })
+    const wrapper = mountBackupView()
+    await flushPromises()
+    const openPassword = async () => {
+      await wrapper.findAll('[data-test="backup-restore"]')[1].trigger('click')
+      const dialog = document.querySelector<HTMLDialogElement>('[data-test="backup-confirm"]')!
+      expect(dialog.textContent).toContain('second.sql.gz')
+      expect(dialog.textContent).toContain('admin.backup.actions.restoreConfirm')
+      dialog.querySelector<HTMLButtonElement>('[data-variant="danger"]')!.click()
+      await flushPromises()
+      const input = document.querySelector<HTMLInputElement>('dialog[open] input[type="password"]')!
+      expect(input.value).toBe('')
+      expect(document.querySelector<HTMLButtonElement>('dialog[open] [type="submit"]')!.disabled).toBe(true)
+      input.value = 'fixture only'
+      input.dispatchEvent(new Event('input'))
+      await flushPromises()
+      return input
+    }
+    const first = await openPassword()
+    first.closest('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }))
+    await flushPromises()
+    expect(restoreBackup).not.toHaveBeenCalled()
+    const input = await openPassword()
+    const form = input.form!
+    form.dispatchEvent(new Event('submit', { cancelable: true }))
+    form.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    expect(restoreBackup).toHaveBeenCalledTimes(1)
+    expect(restoreBackup).toHaveBeenCalledWith('second', 'fixture only')
+    expect(document.querySelector('dialog[open]')).toBeNull()
+  })
+
   it('归档删除需要单独确认，有限归档不会显示永不过期', async () => {
     listBackups.mockResolvedValue({ items: [{ ...baseRecord('archived'), monthly_archive: { dates: ['2026-09-01', '2026-09-15'], retain_count: 12 } }] })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const wrapper = mountBackupView()
     await flushPromises()
     expect(wrapper.text()).toContain('admin.backup.archive.badge')
     expect(wrapper.get('tbody tr td:nth-child(6)').text()).toBe('admin.backup.archive.retainLatest')
-    const button = wrapper.findAll('button').find(button => button.text() === 'common.delete')!
+    const button = wrapper.get('[data-test="backup-delete"]')
     await button.trigger('click')
-    expect(confirm).toHaveBeenCalledWith('admin.backup.archive.deleteConfirm')
-    expect(deleteBackup).not.toHaveBeenCalled()
-    confirm.mockReturnValue(true)
-    await button.trigger('click')
+    const dialog = () => document.querySelector<HTMLDialogElement>('dialog[open]')!
+    expect(dialog().textContent).toContain('admin.backup.archive.deleteConfirm')
+    expect(dialog().textContent).toContain('archived.sql.gz')
+    expect(document.activeElement).toBe(dialog().querySelector('[data-confirm-cancel]'))
+    dialog().querySelector<HTMLButtonElement>('[data-confirm-cancel]')!.click()
     await flushPromises()
+    expect(deleteBackup).not.toHaveBeenCalled()
+    await button.trigger('click')
+    const submit = dialog().querySelector<HTMLButtonElement>('[data-variant="danger"]')!
+    submit.click()
+    submit.click()
+    await flushPromises()
+    expect(deleteBackup).toHaveBeenCalledTimes(1)
     expect(deleteBackup).toHaveBeenCalledWith('archived', true)
   })
 })

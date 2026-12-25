@@ -12,6 +12,8 @@ from check_public import intercept
 
 
 def settings_fixtures():
+    backup = dict(status='completed', size_bytes=4096, triggered_by='manual', started_at='2026-11-15T00:00:00Z')
+    parts = [dict(index=n, size_bytes=2048, url=f'https://example.invalid/part-{n}') for n in (1, 2)]
     return {
         '/settings/public': MOCKS['/settings/public'],
         '/admin/settings': dict(site_name='PassionAPI', site_subtitle='Demo', backend_mode_enabled=False,
@@ -24,12 +26,75 @@ def settings_fixtures():
         '/admin/settings/image-studio': dict(enabled=False, aspect_ratios=[], storage_driver='local'),
         '/admin/affiliates/rewards': [],
         '/admin/backups/image-storage': dict(config={}, secret_configured=False),
-        '/admin/backups': dict(items=[]),
+        '/admin/backups': dict(items=[
+            dict(backup, id='daily', file_name='daily.sql.gz'),
+            dict(backup, id='archive', file_name='archive-' + 'a' * 68 + '.sql.gz', triggered_by='scheduled',
+                 monthly_archive=dict(dates=['2026-11-01', '2026-11-15'], retain_count=12)),
+            dict(backup, id='split', file_name='split.sql.gz', parts=parts),
+            dict(backup, id='running', file_name='pending.sql.gz', status='running', size_bytes=0),
+        ]),
+        '/admin/backups/split/download-url': dict(parts=parts),
+        '/admin/backups/s3-config': dict(config={}, secret_configured=False),
+        '/admin/backups/schedule': dict(enabled=False, retain_days=30, retain_count=5),
         '/admin/settings/web-search-emulation': dict(enabled=False, providers=[]),
         '/admin/settings/panel-rate-limit': dict(enabled=True, user_rpm=240, heavy_rpm=60, public_ip_rpm=300),
         '/admin/settings/registration-email-blacklist': dict(emails=[], max=20000),
         '/admin/payment/providers': [],
     }
+
+
+def check_backups(page, root, width, theme, screenshots):
+    rows = root.locator('.backup-record')
+    expect(rows).to_have_count(4)
+    expect(rows.last.get_by_role('button')).to_have_count(0)
+    if width < 1024:
+        assert rows.evaluate_all('''rows => rows.every(row =>
+          row.getBoundingClientRect().right <= innerWidth && row.scrollWidth <= row.clientWidth + 1 &&
+          [...row.cells].every(cell => cell.dataset.label && cell.scrollWidth <= cell.clientWidth + 1) &&
+          [...row.querySelectorAll('button')].every(b => b.getBoundingClientRect().height >= 44))'''), width
+    if screenshots:
+        rows.first.scroll_into_view_if_needed()
+        page.screenshot(path=screenshots / f'backup-list-{width}-{theme}.png')
+
+    def opened(key):
+        dialog = page.locator(f'dialog[open][data-test="backup-{key}"]')
+        expect(dialog).to_be_visible()
+        assert dialog.evaluate('''el => el.closest('.passion-ui').dataset.theme === document.documentElement.dataset.theme &&
+          el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth'''), (width, key)
+        return dialog
+
+    def dismiss(dialog, trigger):
+        page.keyboard.press('Escape')
+        expect(dialog).to_have_count(0)
+        expect(trigger).to_be_focused()
+
+    guide = root.get_by_role('button', name='Cloudflare R2', exact=True).first
+    guide.click()
+    dismiss(opened('guide'), guide)
+    download = rows.nth(2).locator('[data-test="backup-download"]')
+    download.click()
+    parts = opened('parts')
+    expect(parts.get_by_role('link')).to_have_count(2)
+    dismiss(parts, download)
+    delete = rows.nth(1).locator('[data-test="backup-delete"]')
+    delete.click()
+    confirm = opened('confirm')
+    expect(confirm.locator('.backup-target')).to_have_text('archive-' + 'a' * 68 + '.sql.gz')
+    expect(confirm.locator('[data-confirm-cancel]')).to_be_focused()
+    dismiss(confirm, delete)
+    restore = rows.first.locator('[data-test="backup-restore"]')
+    for _ in range(2):
+        restore.click()
+        opened('confirm').locator('.p-confirm-actions button').last.click()
+        password = opened('password')
+        field = password.locator('input[type=password]')
+        expect(field).to_be_focused()
+        expect(field).to_have_value('')
+        expect(password.locator('button[type=submit]')).to_be_disabled()
+        assert field.evaluate('el => el.form && !el.form.parentElement.closest("form")')
+        field.fill('fixture only')
+        expect(password.locator('button[type=submit]')).to_be_enabled()
+        dismiss(password, restore)
 
 
 def check(browser, args, width, theme):
@@ -145,6 +210,8 @@ def check(browser, args, width, theme):
             expect(save).to_be_in_viewport(ratio=0.98)
             assert save.evaluate('''el => {const r=el.getBoundingClientRect();
                 return el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2))}'''), (width, key, 'covered')
+        if key == 'backup':
+            check_backups(page, root, width, theme, args.screenshots)
         if key == 'management':
             expect(root.locator('[data-test="trial-settings"]')).to_be_visible()
             assert not root.locator('[data-test="workbench-settings"]').evaluate('el => !!el.closest("form")')

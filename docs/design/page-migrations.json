@@ -676,6 +676,10 @@
       "status": "review",
       "sources": [
         {
+          "path": "frontend/src/views/admin/BackupView.vue",
+          "publicComponents": ["PButton", "PConfirmDialog", "PDialog", "PFormField", "PInput", "PPageHeader"]
+        },
+        {
           "path": "frontend/src/views/admin/SettingsView.vue",
           "styleGuard": true,
           "publicComponents": [

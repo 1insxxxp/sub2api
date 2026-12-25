@@ -6,6 +6,7 @@ import PTooltip from './PTooltip.vue'
 const props = withDefaults(defineProps<{
   open: boolean
   title: string
+  description?: string
   closeLabel: string
   width?: 'narrow' | 'normal' | 'wide' | 'extra-wide' | 'full'
   dismissible?: boolean
@@ -15,6 +16,7 @@ const props = withDefaults(defineProps<{
 }>(), { width: 'normal', dismissible: true })
 const emit = defineEmits<{ 'update:open': [value: boolean]; close: [reason: 'escape' | 'outside' | 'trigger'] }>()
 const titleId = useId()
+const descriptionId = useId()
 const dialog = ref<HTMLDialogElement>()
 const heading = ref<HTMLElement>()
 
@@ -25,11 +27,17 @@ function requestClose(reason: 'escape' | 'outside' | 'trigger') {
 }
 function sync() {
   if (!dialog.value || props.open === dialog.value.open) return
-  if (!props.open) return dialog.value.close()
+  if (!props.open) return closeDialog()
   // The native top layer retains theme inheritance and restores focus on close.
-  dialog.value.showModal()
+  if (typeof dialog.value.showModal === 'function') dialog.value.showModal()
+  else dialog.value.open = true
   const initial = props.initialFocus?.() ?? dialog.value.querySelector<HTMLElement>('[autofocus]') ?? heading.value
   initial?.focus({ preventScroll: true })
+}
+function closeDialog() {
+  if (!dialog.value) return
+  if (typeof dialog.value.close === 'function') dialog.value.close()
+  else dialog.value.open = false
 }
 function containFocus(event: KeyboardEvent) {
   if (event.key !== 'Tab' || !dialog.value?.open) return
@@ -53,15 +61,19 @@ function containFocus(event: KeyboardEvent) {
 }
 watch(() => props.open, sync, { flush: 'post' })
 onMounted(sync)
-onBeforeUnmount(() => dialog.value?.close())
+onBeforeUnmount(closeDialog)
 </script>
 
 <template>
   <dialog ref="dialog" class="p-dialog" :data-width="width" :data-side="side" :aria-labelledby="titleId"
+    :aria-describedby="description ? descriptionId : undefined"
     @cancel.prevent="requestClose('escape')" @click.self="closeOnBackdrop && requestClose('outside')" @keydown="containFocus">
     <div v-if="open" class="p-dialog-inner">
       <header>
-        <h2 :id="titleId" ref="heading" tabindex="-1">{{ title }}</h2>
+        <div class="p-dialog-heading">
+          <h2 :id="titleId" ref="heading" tabindex="-1">{{ title }}</h2>
+          <p v-if="description" :id="descriptionId" class="p-dialog-description">{{ description }}</p>
+        </div>
         <PTooltip v-if="dismissible" :content="closeLabel" placement="bottom-end">
           <template #trigger><PIconButton icon="x" :label="closeLabel" :tooltip="false" @click="requestClose('trigger')" /></template>
         </PTooltip>

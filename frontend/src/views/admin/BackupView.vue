@@ -263,7 +263,7 @@
         </div>
 
         <div class="overflow-x-auto">
-          <table class="backup-records-table w-full min-w-[800px] text-sm">
+          <table class="backup-records-table w-full text-sm">
             <thead>
               <tr class="text-left text-xs uppercase text-gray-500 dark:text-gray-400">
                 <th class="py-2 pr-4">ID</th>
@@ -278,9 +278,9 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-blue-100/50 dark:divide-blue-500/10">
-              <tr v-for="record in backups" :key="record.id" class="align-top transition-colors hover:bg-blue-50/35 dark:hover:bg-blue-500/5">
-                <td class="py-3 pr-4 font-mono text-xs">{{ record.id }}</td>
-                <td class="py-3 pr-4">
+              <tr v-for="record in backups" :key="record.id" class="backup-record">
+                <td class="py-3 pr-4 font-mono text-xs" data-label="ID">{{ record.id }}</td>
+                <td class="py-3 pr-4" :data-label="t('admin.backup.columns.status')">
                   <span
                     class="rounded px-2 py-0.5 text-xs"
                     :class="statusClass(record.status)"
@@ -290,49 +290,49 @@
                       : t(`admin.backup.status.${record.status}`) }}
                   </span>
                 </td>
-                <td class="py-3 pr-4 text-xs">
+                <td class="py-3 pr-4 text-xs" :data-label="t('admin.backup.columns.fileName')">
                   {{ record.file_name }}
                   <span v-if="record.monthly_archive" class="ml-1 inline-block rounded bg-primary-50 px-1.5 py-0.5 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">{{ t('admin.backup.archive.badge') }}</span>
                   <div v-if="record.monthly_archive" class="mt-1 text-gray-500 dark:text-gray-400">{{ record.monthly_archive.dates.join(' / ') }}</div>
                 </td>
-                <td class="py-3 pr-4 text-xs">{{ formatSize(record.size_bytes) }}</td>
-                <td class="py-3 pr-4 text-xs">{{ record.parts?.length || (record.status === 'running' ? '-' : 1) }}</td>
-                <td class="py-3 pr-4 text-xs">
+                <td class="py-3 pr-4 text-xs" :data-label="t('admin.backup.columns.size')">{{ formatSize(record.size_bytes) }}</td>
+                <td class="py-3 pr-4 text-xs" :data-label="t('admin.backup.columns.parts')">{{ record.parts?.length || (record.status === 'running' ? '-' : 1) }}</td>
+                <td class="py-3 pr-4 text-xs" :data-label="t('admin.backup.columns.expiresAt')">
                   {{ record.monthly_archive
                     ? record.monthly_archive.retain_count === 0 ? t('admin.backup.archive.forever') : t('admin.backup.archive.retainLatest', { count: record.monthly_archive.retain_count })
                     : record.expires_at ? formatDate(record.expires_at) : t('admin.backup.neverExpire') }}
                 </td>
-                <td class="py-3 pr-4 text-xs">
+                <td class="py-3 pr-4 text-xs" :data-label="t('admin.backup.columns.triggeredBy')">
                   {{ record.triggered_by === 'scheduled' ? t('admin.backup.trigger.scheduled') : t('admin.backup.trigger.manual') }}
                 </td>
-                <td class="py-3 pr-4 text-xs">{{ formatDate(record.started_at) }}</td>
-                <td class="py-3 text-xs">
-                  <div class="flex flex-wrap gap-1">
-                    <button
+                <td class="py-3 pr-4 text-xs" :data-label="t('admin.backup.columns.startedAt')">{{ formatDate(record.started_at) }}</td>
+                <td class="py-3 text-xs" :data-label="t('admin.backup.columns.actions')">
+                  <div class="backup-record-actions">
+                    <PButton
                       v-if="record.status === 'completed'"
                       type="button"
-                      class="btn btn-secondary btn-xs"
-                      @click="downloadBackup(record.id)"
+                      size="compact"
+                      data-test="backup-download" @click="downloadBackup(record.id)"
                     >
                       {{ t('admin.backup.actions.download') }}
-                    </button>
-                    <button
+                    </PButton>
+                    <PButton
                       v-if="record.status === 'completed'"
                       type="button"
-                      class="btn btn-secondary btn-xs"
+                      size="compact"
                       :disabled="restoringId === record.id"
-                      @click="restoreBackup(record.id)"
+                      data-test="backup-restore" @click="requestAction(record, 'restore')"
                     >
                       {{ restoringId === record.id ? t('common.loading') : t('admin.backup.actions.restore') }}
-                    </button>
-                    <button
+                    </PButton>
+                    <PButton
                       v-if="record.status !== 'running'"
                       type="button"
-                      class="btn btn-danger btn-xs"
-                      @click="removeBackup(record.id)"
+                      size="compact" variant="danger"
+                      data-test="backup-delete" @click="requestAction(record, 'delete')"
                     >
                       {{ t('common.delete') }}
-                    </button>
+                    </PButton>
                   </div>
                 </td>
               </tr>
@@ -349,150 +349,85 @@
       </section>
     </div>
 
-    <!-- Cloudflare R2 Setup Guide Modal -->
-    <teleport to="body">
-      <transition name="modal">
-        <div v-if="showR2Guide" class="brand-overlay z-50 flex items-start justify-center overflow-y-auto p-4 pt-[7vh]" @mousedown.self="showR2Guide = false">
-          <div class="brand-floating-panel w-full max-w-2xl">
-            <div class="brand-floating-header flex items-start justify-between gap-4">
-              <div class="flex min-w-0 items-start gap-3">
-                <div class="brand-floating-icon h-11 w-11 rounded-2xl">
-                  <Icon name="cloud" size="md" />
+    <Teleport to="body">
+      <div v-if="showR2Guide || downloadPartsModalOpen || pendingAction" class="passion-ui" v-bind="appearance">
+        <PDialog v-if="showR2Guide" open width="wide" close-on-backdrop data-test="backup-guide"
+          :title="t('admin.backup.r2Guide.title')" :description="t('admin.backup.r2Guide.intro')"
+          :close-label="t('common.close')" @close="showR2Guide = false">
+          <div class="backup-guide">
+            <section v-for="step in [1, 2, 3, 4]" :key="step">
+              <h3><span>{{ step }}</span>{{ t(`admin.backup.r2Guide.step${step}.title`) }}</h3>
+              <ol v-if="step <= 2">
+                <li v-for="line in (step === 1 ? 3 : 4)" :key="line">{{ t(`admin.backup.r2Guide.step${step}.line${line}`) }}</li>
+              </ol>
+              <p v-if="step === 2" class="backup-guide-note">{{ t('admin.backup.r2Guide.step2.warning') }}</p>
+              <template v-if="step === 3">
+                <p>{{ t('admin.backup.r2Guide.step3.desc') }}</p>
+                <code>https://&lt;{{ t('admin.backup.r2Guide.step3.accountId') }}&gt;.r2.cloudflarestorage.com</code>
+              </template>
+              <dl v-if="step === 4">
+                <div v-for="row in r2ConfigRows" :key="row.field">
+                  <dt>{{ row.field }}</dt><dd><code>{{ row.value }}</code></dd>
                 </div>
-                <div class="min-w-0">
-                  <span class="brand-floating-chip">Cloudflare R2</span>
-                  <h2 class="mt-3 text-lg font-semibold text-slate-950 dark:text-white">{{ t('admin.backup.r2Guide.title') }}</h2>
-                  <p class="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">{{ t('admin.backup.r2Guide.intro') }}</p>
-                </div>
-              </div>
-              <button type="button" class="brand-floating-close flex-shrink-0" @click="showR2Guide = false" :aria-label="t('common.close')">
-                <Icon name="x" size="md" :stroke-width="2" />
-              </button>
-            </div>
-
-            <div class="max-h-[calc(85vh-9rem)] overflow-y-auto px-6 py-5">
-              <!-- Step 1 -->
-              <div class="mb-5">
-                <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">1</span>
-                  {{ t('admin.backup.r2Guide.step1.title') }}
-                </h3>
-                <ol class="ml-8 list-decimal space-y-1 text-sm text-gray-600 dark:text-gray-300">
-                  <li>{{ t('admin.backup.r2Guide.step1.line1') }}</li>
-                  <li>{{ t('admin.backup.r2Guide.step1.line2') }}</li>
-                  <li>{{ t('admin.backup.r2Guide.step1.line3') }}</li>
-                </ol>
-              </div>
-
-              <!-- Step 2 -->
-              <div class="mb-5">
-                <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">2</span>
-                  {{ t('admin.backup.r2Guide.step2.title') }}
-                </h3>
-                <ol class="ml-8 list-decimal space-y-1 text-sm text-gray-600 dark:text-gray-300">
-                  <li>{{ t('admin.backup.r2Guide.step2.line1') }}</li>
-                  <li>{{ t('admin.backup.r2Guide.step2.line2') }}</li>
-                  <li>{{ t('admin.backup.r2Guide.step2.line3') }}</li>
-                  <li>{{ t('admin.backup.r2Guide.step2.line4') }}</li>
-                </ol>
-                <div class="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
-                  {{ t('admin.backup.r2Guide.step2.warning') }}
-                </div>
-              </div>
-
-              <!-- Step 3 -->
-              <div class="mb-5">
-                <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">3</span>
-                  {{ t('admin.backup.r2Guide.step3.title') }}
-                </h3>
-                <p class="ml-8 text-sm text-gray-600 dark:text-gray-300">{{ t('admin.backup.r2Guide.step3.desc') }}</p>
-                <code class="admin-form-section ml-8 mt-2 block !space-y-0 !rounded-xl !p-3 text-xs text-gray-800 dark:text-gray-200">https://&lt;{{ t('admin.backup.r2Guide.step3.accountId') }}&gt;.r2.cloudflarestorage.com</code>
-              </div>
-
-              <!-- Step 4: Fill form -->
-              <div class="mb-5">
-                <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">4</span>
-                  {{ t('admin.backup.r2Guide.step4.title') }}
-                </h3>
-                <div class="admin-list-surface ml-8 !rounded-xl">
-                  <table class="w-full text-sm">
-                    <tbody>
-                      <tr v-for="(row, i) in r2ConfigRows" :key="i" class="border-b border-gray-100 dark:border-dark-700 last:border-0">
-                        <td class="whitespace-nowrap bg-primary-50/70 px-3 py-2 font-medium text-primary-700 dark:bg-primary-500/10 dark:text-primary-200">{{ row.field }}</td>
-                        <td class="px-3 py-2 text-gray-600 dark:text-gray-400"><code class="text-xs">{{ row.value }}</code></td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              <!-- Free tier note -->
-              <div class="rounded-lg bg-green-50 p-3 text-xs text-green-700 dark:bg-green-900/20 dark:text-green-300">
-                {{ t('admin.backup.r2Guide.freeTier') }}
-              </div>
-
-              <div class="mt-5 flex justify-end border-t border-blue-100/70 pt-4 dark:border-blue-500/10">
-                <button type="button" class="btn btn-primary btn-sm" @click="showR2Guide = false">{{ t('common.close') }}</button>
-              </div>
-            </div>
+              </dl>
+            </section>
+            <p class="backup-guide-note">{{ t('admin.backup.r2Guide.freeTier') }}</p>
           </div>
-        </div>
-      </transition>
-    </teleport>
-    <!-- 分卷下载链接 -->
-    <teleport to="body">
-      <transition name="modal">
-        <div
-          v-if="downloadPartsModalOpen"
-          class="brand-overlay z-50 flex items-center justify-center p-4"
-          @mousedown.self="closeDownloadParts"
-        >
-          <div class="brand-floating-panel relative max-h-[85vh] w-full max-w-lg overflow-y-auto p-6">
-            <button
-              type="button"
-              class="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-              :aria-label="t('common.close')"
-              @click="closeDownloadParts"
-            >
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-            </button>
-            <h2 class="mb-1 text-lg font-bold text-gray-900 dark:text-white">{{ t('admin.backup.actions.downloadParts') }}</h2>
-            <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">{{ t('admin.backup.actions.downloadPartsHint') }}</p>
-            <div class="space-y-2">
-              <div
-                v-for="part in downloadParts"
-                :key="part.index"
-                class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2 dark:border-dark-600"
-              >
-                <span class="text-sm text-gray-700 dark:text-gray-300">
-                  {{ t('admin.backup.actions.partLabel', { index: part.index }) }}
-                  <span class="ml-2 text-xs text-gray-500 dark:text-gray-400">{{ formatSize(part.size_bytes) }}</span>
-                </span>
-                <a :href="part.url" class="btn btn-secondary btn-xs" rel="noopener">
-                  {{ t('admin.backup.actions.download') }}
-                </a>
-              </div>
-            </div>
-            <div class="mt-4 text-right">
-              <button type="button" class="btn btn-primary btn-sm" @click="closeDownloadParts">{{ t('common.close') }}</button>
-            </div>
-          </div>
-        </div>
-      </transition>
-    </teleport>
+          <template #footer><PButton @click="showR2Guide = false">{{ t('common.close') }}</PButton></template>
+        </PDialog>
+        <PDialog v-if="downloadPartsModalOpen" open close-on-backdrop data-test="backup-parts"
+          :title="t('admin.backup.actions.downloadParts')" :description="t('admin.backup.actions.downloadPartsHint')"
+          :close-label="t('common.close')" @close="closeDownloadParts">
+          <ul class="backup-parts">
+            <li v-for="part in downloadParts" :key="part.index">
+              <span>{{ t('admin.backup.actions.partLabel', { index: part.index }) }} <small>{{ formatSize(part.size_bytes) }}</small></span>
+              <a :href="part.url" rel="noopener" :aria-label="t('admin.backup.actions.download') + ' ' + t('admin.backup.actions.partLabel', { index: part.index })">
+                {{ t('admin.backup.actions.download') }}
+              </a>
+            </li>
+          </ul>
+          <template #footer><PButton @click="closeDownloadParts">{{ t('common.close') }}</PButton></template>
+        </PDialog>
+        <template v-if="pendingAction">
+          <PConfirmDialog v-if="pendingAction.kind !== 'password'" open tone="danger" data-test="backup-confirm"
+            :title="pendingAction.kind === 'restore' ? t('admin.backup.actions.restore') : t('common.delete')"
+            :message="pendingAction.kind === 'restore' ? t('admin.backup.actions.restoreConfirm')
+              : t(pendingAction.archived ? 'admin.backup.archive.deleteConfirm' : 'admin.backup.actions.deleteConfirm')"
+            :confirm-label="pendingAction.kind === 'restore' ? t('common.next') : t('common.delete')"
+            :cancel-label="t('common.cancel')" :close-label="t('common.close')"
+            :loading="deleting" :dismissible="!deleting" @close="closeAction" @confirm="confirmAction">
+            <template #details>
+              <code class="backup-target">{{ pendingAction.name }}</code>
+              <p v-if="deleteError" class="p-danger" role="alert">{{ deleteError }}</p>
+            </template>
+          </PConfirmDialog>
+          <PDialog v-else open width="narrow" data-test="backup-password" :title="t('admin.backup.actions.restore')"
+            :description="t('admin.backup.actions.restoreConfirm')" :close-label="t('common.close')" @close="closeAction">
+            <form :id="restoreFormId" class="backup-password-form" @submit.prevent.stop="restoreBackup">
+              <code class="backup-target">{{ pendingAction.name }}</code>
+              <PFormField v-slot="field" :label="t('admin.backup.actions.restorePasswordPrompt')" required>
+                <PInput :id="field.controlId" v-model="restorePassword" type="password" required autofocus autocomplete="current-password" />
+              </PFormField>
+            </form>
+            <template #footer>
+              <PButton @click="closeAction">{{ t('common.cancel') }}</PButton>
+              <PButton :form="restoreFormId" type="submit" variant="danger" :disabled="!restorePassword">{{ t('admin.backup.actions.restore') }}</PButton>
+            </template>
+          </PDialog>
+        </template>
+      </div>
+    </Teleport>
     <TotpStepUpDialog :controller="backupStepUp" />
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api'
 import { useAppStore } from '@/stores'
 import Icon from '@/components/icons/Icon.vue'
-import { PPageHeader } from '@/components/passion'
+import { PButton, PConfirmDialog, PDialog, PFormField, PInput, PPageHeader } from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import type {
   BackupS3Config,
   BackupScheduleConfig,
@@ -508,6 +443,7 @@ import BackupArchiveSettings from '@/components/admin/BackupArchiveSettings.vue'
 const { t } = useI18n()
 const appStore = useAppStore()
 const backupStepUp = useStepUp()
+const appearance = usePassionAppearance()
 
 // 敏感操作被 2FA 门控拦截时的统一提示。
 function reportStepUpBlocked(error: unknown): boolean {
@@ -929,13 +865,42 @@ function closeDownloadParts() {
   downloadParts.value = []
 }
 
-async function restoreBackup(id: string) {
-  if (!window.confirm(t('admin.backup.actions.restoreConfirm'))) return
-  const password = window.prompt(t('admin.backup.actions.restorePasswordPrompt'))
-  if (!password) return
+interface BackupAction {
+  id: string
+  name: string
+  archived: boolean
+  kind: 'delete' | 'restore' | 'password'
+}
+const pendingAction = ref<BackupAction | null>(null)
+const deleting = ref(false)
+const deleteError = ref('')
+const restoreFormId = useId()
+const restorePassword = ref('')
+
+function requestAction(record: BackupRecord, kind: 'delete' | 'restore') {
+  if (pendingAction.value || disposed) return
+  pendingAction.value = { id: record.id, name: record.file_name || record.id, archived: !!record.monthly_archive, kind }
+}
+
+function closeAction() {
+  restorePassword.value = ''
+  deleteError.value = ''
+  pendingAction.value = null
+}
+
+async function restoreBackup() {
+  const action = pendingAction.value
+  if (action?.kind !== 'password' || !restorePassword.value || disposed) return
+  const { id } = action
+  const password = restorePassword.value
+  closeAction()
+  // Close the native top layer before the step-up flow can request a code.
+  await nextTick()
+  if (disposed) return
   restoringId.value = id
   try {
     const record = await backupStepUp.run(() => adminAPI.backup.restoreBackup(id, password))
+    if (disposed) return
     updateRecordInList(record)
     startRestorePolling(id)
   } catch (error: any) {
@@ -951,15 +916,26 @@ async function restoreBackup(id: string) {
   }
 }
 
-async function removeBackup(id: string) {
-  const archived = !!backups.value.find(record => record.id === id)?.monthly_archive
-  if (!window.confirm(t(archived ? 'admin.backup.archive.deleteConfirm' : 'admin.backup.actions.deleteConfirm'))) return
+async function confirmAction() {
+  const action = pendingAction.value
+  if (!action || deleting.value || disposed) return
+  if (action.kind === 'restore') {
+    action.kind = 'password'
+    return
+  }
+  if (action.kind !== 'delete') return
+  deleting.value = true
+  deleteError.value = ''
   try {
-    await adminAPI.backup.deleteBackup(id, archived)
+    await adminAPI.backup.deleteBackup(action.id, action.archived)
+    if (disposed) return
+    closeAction()
     appStore.showSuccess(t('admin.backup.actions.deleted'))
     await loadBackups()
   } catch (error) {
-    appStore.showError((error as { message?: string })?.message || t('errors.networkError'))
+    deleteError.value = (error as { message?: string })?.message || t('errors.networkError')
+  } finally {
+    deleting.value = false
   }
 }
 
@@ -1009,6 +985,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   disposed = true
+  closeAction()
   stopPolling()
   stopRestorePolling()
   document.removeEventListener('visibilitychange', handleVisibilityChange)
@@ -1141,5 +1118,62 @@ onBeforeUnmount(() => {
     justify-content: flex-start;
     width: 100%;
   }
+}
+.backup-record-actions, .backup-parts li, .backup-guide h3 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--p-space-8);
+}
+.backup-records-table { min-width: 800px; }
+.backup-record td { overflow-wrap: anywhere; }
+.backup-guide, .backup-guide section, .backup-password-form {
+  display: grid;
+  min-width: 0;
+  gap: var(--p-space-16);
+  color: var(--p-color-text);
+  font: var(--p-type-body);
+  overflow-wrap: anywhere;
+}
+.backup-guide section { gap: var(--p-space-8); }
+.backup-guide h3 { font-weight: 600; }
+.backup-guide h3 span { color: var(--p-color-text-secondary); font-variant-numeric: tabular-nums; }
+.backup-guide ol { list-style: decimal; padding-inline-start: var(--p-space-20); }
+.backup-guide-note, .backup-guide section > code, .backup-target {
+  display: block;
+  padding: var(--p-space-12);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface-muted);
+  color: var(--p-color-text);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.backup-guide dl > div, .backup-parts li {
+  padding-block: var(--p-space-8);
+  border-bottom: 1px solid var(--p-color-border-subtle);
+  justify-content: space-between;
+}
+.backup-guide dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--p-space-12); }
+.backup-guide dt, .backup-parts small { color: var(--p-color-text-secondary); }
+.backup-parts a { display: inline-flex; align-items: center; min-height: max(36px, var(--p-target)); color: var(--p-color-text); text-decoration: underline; }
+@media (max-width: 1023px) {
+  .backup-records-table, .backup-records-table tbody, .backup-records-table tr { display: block; min-width: 0; }
+  .backup-records-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .backup-records-table tbody .backup-record { display: grid; padding-block: var(--p-space-12); gap: var(--p-space-8); }
+  .backup-records-table tbody .backup-record td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 0 var(--p-space-12);
+    padding: 0;
+    min-width: 0;
+    border: 0;
+    font: var(--p-type-caption);
+  }
+  .backup-record td::before { content: attr(data-label); color: var(--p-color-text-secondary); grid-row: 1 / span 3; }
+  .backup-record td > * { grid-column: 2; justify-self: start; }
+  .backup-records-table tbody .backup-record td:last-child { display: block; }
+  .backup-record td:last-child::before { display: none; }
+  .backup-record-actions > * { flex: 1 1 auto; min-height: 44px; }
+  .backup-parts a { min-height: 44px; }
 }
 </style>
