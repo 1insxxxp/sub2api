@@ -9,6 +9,39 @@
   },
   "entries": [
     {
+      "id": "vercel-scheduled-disclosure",
+      "source": "https://vercel.com/geist/collapse",
+      "observed": [
+        "Question A opens and closes through a chevron disclosure",
+        "Neutral background, thin separators and semibold headings"
+      ],
+      "passionRule": "Use a real expand button with aria-expanded and aria-controls. Keep independent plan actions outside it and retain 44px touch targets. Compose existing fields and escaped result output without adding a basic collapse component.",
+      "patterns": [
+        "AccountScheduledTests"
+      ],
+      "components": [
+        "PFormField",
+        "PCombobox",
+        "PInput",
+        "PSwitch",
+        "PStatusBadge",
+        "PCodeBlock",
+        "PInlineAlert",
+        "PButton",
+        "PIconButton"
+      ],
+      "implementation": [
+        "frontend/src/components/admin/account/ScheduledTestsPanel.vue",
+        "frontend/src/components/admin/account/ScheduledTestPlanForm.vue"
+      ],
+      "status": "adopted",
+      "evidence": [
+        "docs/design/account-scheduled-tests.md",
+        "frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.spec.ts",
+        "frontend/passion-preview/check_account_schedule.py"
+      ]
+    },
+    {
       "id": "vercel-member-records",
       "source": "https://vercel.com/dashboard",
       "observed": [

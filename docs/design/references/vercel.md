@@ -28,6 +28,8 @@
 
 `AccountWalletToken` 复用地址定义、三列统计、密码输入及中性操作区。保留无待填账号和失败重试分支，详见[钱包令牌批量填写](../account-wallet-token.md)。
 
+`AccountScheduledTests` 实点 Geist Collapse 的 Question A，采用细分隔、展开箭头和半粗标题。计划开关与编辑删除独立于展开按钮，桌面双列表单在手机变为单列，响应和错误沿用纯文本代码块。详见[账号定时测试](../account-scheduled-tests.md)。
+
 `MemberActionForm` 参考团队设置 Members 的角色筛选和 Billing 的分区层级。实点菜单后按 Esc 返回原按钮；桌面菜单行 36px、文字 14px、横向内边距 8px、圆角 6px。账单分区标题 20/26、600。充值来源跨行和操作后余额固定展示是本站业务适配，不复制参考工作区的数据。
 
 `ActionConfirmation` 参考 [Geist 危险操作确认](https://vercel.com/geist/destructive-action-modal)。使用 `PConfirmDialog` 的 480px 桌面布局和手机底部面板，标题、对象、影响说明与分隔操作栏按[浮层契约](../specs/overlays.md)组合。普通确认不代替业务已有的口令、权限或二次验证。

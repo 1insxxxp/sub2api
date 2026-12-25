@@ -73,6 +73,22 @@
   ],
   "patterns": [
     {
+      "name": "AccountScheduledTests",
+      "status": "adopted",
+      "source": "vercel-scheduled-disclosure",
+      "components": [
+        "PFormField",
+        "PCombobox",
+        "PInput",
+        "PSwitch",
+        "PStatusBadge",
+        "PCodeBlock",
+        "PInlineAlert",
+        "PButton",
+        "PIconButton"
+      ]
+    },
+    {
       "name": "MemberRecordList",
       "status": "adopted",
       "source": "vercel-member-records",

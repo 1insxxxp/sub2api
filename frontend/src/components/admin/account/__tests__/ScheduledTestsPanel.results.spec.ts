@@ -42,7 +42,7 @@ describe('scheduled test result selection', () => {
     const old = deferred<ReturnType<typeof result>[]>()
     listResults.mockReturnValueOnce(old.promise).mockResolvedValueOnce([result(22)])
     const wrapper = await openPanel()
-    const headers = wrapper.findAll('.cursor-pointer')
+    const headers = wrapper.findAll('[data-testid="scheduled-plan-expand"]')
     await headers[0].trigger('click')
     await headers[1].trigger('click')
     await flushPromises()
@@ -59,8 +59,8 @@ describe('scheduled test result selection', () => {
     const current = deferred<ReturnType<typeof result>[]>()
     listResults.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
     const wrapper = await openPanel()
-    await wrapper.findAll('.cursor-pointer')[0].trigger('click')
-    await wrapper.findAll('.cursor-pointer')[1].trigger('click')
+    await wrapper.findAll('[data-testid="scheduled-plan-expand"]')[0].trigger('click')
+    await wrapper.findAll('[data-testid="scheduled-plan-expand"]')[1].trigger('click')
     old.resolve([result(11)])
     await flushPromises()
     expect(wrapper.text()).toContain('common.loading')
@@ -73,7 +73,7 @@ describe('scheduled test result selection', () => {
     const old = deferred<ReturnType<typeof result>[]>()
     listResults.mockReturnValueOnce(old.promise).mockResolvedValueOnce([result(22)])
     const wrapper = await openPanel()
-    const header = wrapper.findAll('.cursor-pointer')[0]
+    const header = wrapper.findAll('[data-testid="scheduled-plan-expand"]')[0]
     await header.trigger('click')
     await header.trigger('click')
     await header.trigger('click')

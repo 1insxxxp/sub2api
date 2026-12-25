@@ -1,481 +1,93 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.scheduledTests.title')"
-    width="wide"
-    @close="emit('close')"
-  >
-    <div class="space-y-4">
-      <!-- Add Plan Button -->
-      <div class="flex items-center justify-between">
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ t('admin.scheduledTests.title') }}
-        </p>
-        <button
-          @click="showAddForm = !showAddForm"
-          class="btn btn-primary flex items-center gap-1.5 text-sm"
-        >
-          <Icon name="plus" size="sm" :stroke-width="2" />
+  <BaseDialog :show="show" :title="t('admin.scheduledTests.title')" width="wide" @close="emit('close')">
+    <div class="scheduled-tests p-fields">
+      <div class="scheduled-tests-toolbar">
+        <PButton class="scheduled-tests-add" :disabled="creating || updating" :aria-expanded="showAddForm" :aria-controls="addFormId" data-testid="scheduled-add" @click="showAddForm = !showAddForm">
+          <template #leading><PIcon name="plus" size="small" /></template>
           {{ t('admin.scheduledTests.addPlan') }}
-        </button>
+        </PButton>
       </div>
-
-      <!-- Add Plan Form -->
-      <div
-        v-if="showAddForm"
-        class="admin-form-section"
-      >
-        <div class="mb-3 text-sm font-medium text-gray-700 dark:text-gray-300">
-          {{ t('admin.scheduledTests.addPlan') }}
-        </div>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
-              {{ t('admin.scheduledTests.model') }}
-            </label>
-            <Select
-              v-model="newPlan.model_id"
-              :options="modelOptions"
-              :placeholder="t('admin.scheduledTests.model')"
-              :searchable="modelOptions.length > 5"
-            />
-          </div>
-          <div>
-            <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-              {{ t('admin.scheduledTests.cronExpression') }}
-              <HelpTooltip>
-                <template #trigger>
-                  <span class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-gray-400/70 text-[10px] font-semibold text-gray-400 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-500 dark:text-gray-500 dark:hover:border-primary-400 dark:hover:text-primary-400">
-                    ?
-                  </span>
-                </template>
-                <div class="space-y-1.5">
-                  <p class="font-medium">{{ t('admin.scheduledTests.cronTooltipTitle') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipMeaning') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleEvery30Min') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleHourly') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleDaily') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipExampleWeekly') }}</p>
-                  <p>{{ t('admin.scheduledTests.cronTooltipRange') }}</p>
-                </div>
-              </HelpTooltip>
-            </label>
-            <Input
-              v-model="newPlan.cron_expression"
-              :placeholder="'*/30 * * * *'"
-              :hint="t('admin.scheduledTests.cronHelp')"
-            />
-          </div>
-          <div>
-            <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-              {{ t('admin.scheduledTests.maxResults') }}
-              <HelpTooltip>
-                <template #trigger>
-                  <span class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-gray-400/70 text-[10px] font-semibold text-gray-400 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-500 dark:text-gray-500 dark:hover:border-primary-400 dark:hover:text-primary-400">
-                    ?
-                  </span>
-                </template>
-                <div class="space-y-1.5">
-                  <p class="font-medium">{{ t('admin.scheduledTests.maxResultsTooltipTitle') }}</p>
-                  <p>{{ t('admin.scheduledTests.maxResultsTooltipMeaning') }}</p>
-                  <p>{{ t('admin.scheduledTests.maxResultsTooltipBody') }}</p>
-                  <p>{{ t('admin.scheduledTests.maxResultsTooltipExample') }}</p>
-                  <p>{{ t('admin.scheduledTests.maxResultsTooltipRange') }}</p>
-                </div>
-              </HelpTooltip>
-            </label>
-            <Input
-              v-model="newPlan.max_results"
-              type="number"
-              placeholder="100"
-            />
-          </div>
-          <div class="flex items-end">
-            <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-              <Toggle v-model="newPlan.enabled" />
-              {{ t('admin.scheduledTests.enabled') }}
-            </label>
-          </div>
-          <div class="flex items-end">
-            <div>
-              <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                <Toggle v-model="newPlan.auto_recover" />
-                {{ t('admin.scheduledTests.autoRecover') }}
-              </label>
-              <p class="mt-0.5 text-xs text-gray-400 dark:text-gray-500">
-                {{ t('admin.scheduledTests.autoRecoverHelp') }}
-              </p>
-            </div>
-          </div>
-        </div>
-        <div class="mt-3 flex justify-end gap-2">
-          <button
-            @click="showAddForm = false; resetNewPlan()"
-            class="btn btn-secondary btn-sm"
-          >
-            {{ t('common.cancel') }}
-          </button>
-          <button
-            @click="handleCreate"
-            :disabled="!newPlan.model_id || !newPlan.cron_expression || creating"
-            class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Icon v-if="creating" name="refresh" size="sm" class="animate-spin" :stroke-width="2" />
-            {{ t('common.save') }}
-          </button>
-        </div>
-      </div>
-
-      <!-- Loading State -->
-      <div v-if="loading" class="flex items-center justify-center py-8">
-        <Icon name="refresh" size="md" class="animate-spin text-gray-400" :stroke-width="2" />
-        <span class="ml-2 text-sm text-gray-500">{{ t('common.loading') }}...</span>
-      </div>
-
-      <!-- Empty State -->
-      <div
-        v-else-if="plans.length === 0"
-        class="admin-empty-state py-10"
-      >
-        <Icon name="calendar" size="lg" class="mx-auto mb-2 text-gray-400" :stroke-width="1.5" />
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ t('admin.scheduledTests.noPlans') }}
-        </p>
-      </div>
-
-      <!-- Plans List -->
-      <div v-else class="space-y-3">
-        <div
-          v-for="plan in plans"
-          :key="plan.id"
-          class="brand-floating-card transition-all"
-        >
-          <!-- Plan Header -->
-          <div
-            class="flex cursor-pointer items-center justify-between px-4 py-3"
-            @click="toggleExpand(plan.id)"
-          >
-            <div class="flex flex-1 items-center gap-4">
-              <!-- Model -->
-              <div class="min-w-0">
-                <div class="text-sm font-medium text-gray-900 dark:text-gray-100">
-                  {{ plan.model_id }}
-                </div>
-                <div class="mt-0.5 font-mono text-xs text-gray-500 dark:text-gray-400">
-                  {{ plan.cron_expression }}
-                </div>
-              </div>
-
-              <!-- Enabled Toggle -->
-              <div class="flex items-center gap-1.5" @click.stop>
-                <Toggle
-                  :model-value="plan.enabled"
-                  @update:model-value="(val: boolean) => handleToggleEnabled(plan, val)"
-                />
-                <span class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ plan.enabled ? t('admin.scheduledTests.enabled') : '' }}
-                </span>
-              </div>
-
-              <!-- Auto Recover Badge -->
-              <span
-                v-if="plan.auto_recover"
-                class="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400"
-              >
-                {{ t('admin.scheduledTests.autoRecover') }}
-              </span>
-            </div>
-
-            <div class="flex items-center gap-3">
-              <!-- Last Run -->
-              <div v-if="plan.last_run_at" class="hidden text-right text-xs text-gray-500 dark:text-gray-400 sm:block">
-                <div>{{ t('admin.scheduledTests.lastRun') }}</div>
-                <div>{{ formatDateTime(plan.last_run_at) }}</div>
-              </div>
-
-              <!-- Next Run -->
-              <div v-if="plan.next_run_at" class="hidden text-right text-xs text-gray-500 dark:text-gray-400 sm:block">
-                <div>{{ t('admin.scheduledTests.nextRun') }}</div>
-                <div>{{ formatDateTime(plan.next_run_at) }}</div>
-              </div>
-
-              <!-- Actions -->
-              <div class="flex items-center gap-1" @click.stop>
-                <button
-                  @click="startEdit(plan)"
-                  class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-500 dark:hover:bg-blue-900/20"
-                  :title="t('admin.scheduledTests.editPlan')"
-                >
-                  <Icon name="edit" size="sm" :stroke-width="2" />
-                </button>
-                <button
-                  @click="confirmDeletePlan(plan)"
-                  class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"
-                  :title="t('admin.scheduledTests.deletePlan')"
-                >
-                  <Icon name="trash" size="sm" :stroke-width="2" />
-                </button>
-              </div>
-
-              <!-- Expand indicator -->
-              <Icon
-                name="chevronDown"
-                size="sm"
-                :class="[
-                  'text-gray-400 transition-transform duration-200',
-                  expandedPlanId === plan.id ? 'rotate-180' : ''
-                ]"
-              />
-            </div>
-          </div>
-
-          <!-- Edit Form -->
-          <div
-            v-if="editingPlanId === plan.id"
-            class="border-t border-primary-100/70 bg-primary-50/60 px-4 py-3 dark:border-primary-500/15 dark:bg-primary-500/10"
-            @click.stop
-          >
-            <div class="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">
-              {{ t('admin.scheduledTests.editPlan') }}
-            </div>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
-                  {{ t('admin.scheduledTests.model') }}
-                </label>
-                <Select
-                  v-model="editForm.model_id"
-                  :options="modelOptions"
-                  :placeholder="t('admin.scheduledTests.model')"
-                  :searchable="modelOptions.length > 5"
-                />
-              </div>
-              <div>
-                <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-                  {{ t('admin.scheduledTests.cronExpression') }}
-                  <HelpTooltip>
-                    <template #trigger>
-                      <span class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-gray-400/70 text-[10px] font-semibold text-gray-400 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-500 dark:text-gray-500 dark:hover:border-primary-400 dark:hover:text-primary-400">
-                        ?
-                      </span>
-                    </template>
-                    <div class="space-y-1.5">
-                      <p class="font-medium">{{ t('admin.scheduledTests.cronTooltipTitle') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipMeaning') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleEvery30Min') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleHourly') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleDaily') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipExampleWeekly') }}</p>
-                      <p>{{ t('admin.scheduledTests.cronTooltipRange') }}</p>
-                    </div>
-                  </HelpTooltip>
-                </label>
-                <Input
-                  v-model="editForm.cron_expression"
-                  :placeholder="'*/30 * * * *'"
-                  :hint="t('admin.scheduledTests.cronHelp')"
-                />
-              </div>
-              <div>
-                <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-                  {{ t('admin.scheduledTests.maxResults') }}
-                  <HelpTooltip>
-                    <template #trigger>
-                      <span class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-gray-400/70 text-[10px] font-semibold text-gray-400 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-500 dark:text-gray-500 dark:hover:border-primary-400 dark:hover:text-primary-400">
-                        ?
-                      </span>
-                    </template>
-                    <div class="space-y-1.5">
-                      <p class="font-medium">{{ t('admin.scheduledTests.maxResultsTooltipTitle') }}</p>
-                      <p>{{ t('admin.scheduledTests.maxResultsTooltipMeaning') }}</p>
-                      <p>{{ t('admin.scheduledTests.maxResultsTooltipBody') }}</p>
-                      <p>{{ t('admin.scheduledTests.maxResultsTooltipExample') }}</p>
-                      <p>{{ t('admin.scheduledTests.maxResultsTooltipRange') }}</p>
-                    </div>
-                  </HelpTooltip>
-                </label>
-                <Input
-                  v-model="editForm.max_results"
-                  type="number"
-                  placeholder="100"
-                />
-              </div>
-              <div class="flex items-end">
-                <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                  <Toggle v-model="editForm.enabled" />
-                  {{ t('admin.scheduledTests.enabled') }}
-                </label>
-              </div>
-              <div class="flex items-end">
-                <div>
-                  <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                    <Toggle v-model="editForm.auto_recover" />
-                    {{ t('admin.scheduledTests.autoRecover') }}
-                  </label>
-                  <p class="mt-0.5 text-xs text-gray-400 dark:text-gray-500">
-                    {{ t('admin.scheduledTests.autoRecoverHelp') }}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="mt-3 flex justify-end gap-2">
-              <button
-                @click="cancelEdit"
-                class="btn btn-secondary btn-sm"
-              >
-                {{ t('common.cancel') }}
+      <section v-if="showAddForm" :id="addFormId" class="scheduled-tests-editor" :aria-label="t('admin.scheduledTests.addPlan')">
+        <h3>{{ t('admin.scheduledTests.addPlan') }}</h3>
+        <ScheduledTestPlanForm :model-value="newPlan" :model-options="modelOptions" :saving="creating" :submit-label="t('common.create')" @update:model-value="Object.assign(newPlan, $event)" @submit="handleCreate" @cancel="showAddForm = false" />
+      </section>
+      <PInlineAlert v-if="actionError" tone="danger" urgent>{{ actionError }}</PInlineAlert>
+      <div v-if="loading" class="scheduled-tests-state" role="status"><PSpinner :label="t('common.loading')" :announce="false" />{{ t('common.loading') }}</div>
+      <PInlineAlert v-else-if="plansError" tone="danger" urgent>
+        {{ plansError }}
+        <template #actions><PButton @click="loadPlans">{{ t('common.retry') }}</PButton></template>
+      </PInlineAlert>
+      <p v-else-if="plans.length === 0" class="scheduled-tests-state">{{ t('admin.scheduledTests.noPlans') }}</p>
+      <div v-else class="scheduled-tests-list">
+        <article v-for="plan in plans" :key="plan.id" class="scheduled-test-plan" :data-plan-id="plan.id">
+          <div class="scheduled-test-header">
+            <h3>
+              <button type="button" class="scheduled-test-heading" :aria-expanded="expandedPlanId === plan.id" :aria-controls="planPanelId(plan.id)" data-testid="scheduled-plan-expand" @click="toggleExpand(plan.id)">
+                <PIcon :name="expandedPlanId === plan.id ? 'chevronDown' : 'chevronRight'" size="small" />
+                <span><b dir="auto">{{ plan.model_id }}</b><code>{{ plan.cron_expression }}</code></span>
               </button>
-              <button
-                @click="handleEdit"
-                :disabled="!editForm.model_id || !editForm.cron_expression || updating"
-                class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Icon v-if="updating" name="refresh" size="sm" class="animate-spin" :stroke-width="2" />
-                {{ t('common.save') }}
-              </button>
+            </h3>
+            <div class="scheduled-test-commands">
+              <PSwitch :model-value="plan.enabled" :label="t('admin.scheduledTests.enabled') + ' ' + plan.model_id" hide-label :loading="togglingPlanIds.has(plan.id)" @update:model-value="handleToggleEnabled(plan, $event)" />
+              <PIconButton icon="edit" :label="t('admin.scheduledTests.editPlan') + ' ' + plan.model_id" :disabled="updating || creating" @click="startEdit(plan)" />
+              <PIconButton icon="trash" :label="t('admin.scheduledTests.deletePlan') + ' ' + plan.model_id" :disabled="deleting" @click="confirmDeletePlan(plan)" />
             </div>
           </div>
-
-          <!-- Expanded Results Section -->
-          <div
-            v-if="expandedPlanId === plan.id"
-            class="border-t border-gray-100 px-4 py-3 dark:border-dark-700"
-          >
-            <div class="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">
-              {{ t('admin.scheduledTests.results') }}
-            </div>
-
-            <!-- Results Loading -->
-            <div v-if="loadingResults" class="flex items-center justify-center py-4">
-              <Icon name="refresh" size="sm" class="animate-spin text-gray-400" :stroke-width="2" />
-              <span class="ml-2 text-xs text-gray-500">{{ t('common.loading') }}...</span>
-            </div>
-
-            <!-- No Results -->
-            <div
-              v-else-if="results.length === 0"
-              class="py-4 text-center text-xs text-gray-500 dark:text-gray-400"
-            >
-              {{ t('admin.scheduledTests.noResults') }}
-            </div>
-
-            <!-- Results List -->
-            <div v-else class="max-h-64 space-y-2 overflow-y-auto">
-              <div
-                v-for="result in results"
-                :key="result.id"
-                class="brand-floating-card p-3"
-              >
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-2">
-                    <!-- Status Badge -->
-                    <span
-                      :class="[
-                        'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
-                        result.status === 'success'
-                          ? 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
-                          : result.status === 'running'
-                            ? 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400'
-                            : 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400'
-                      ]"
-                    >
-                      {{
-                        result.status === 'success'
-                          ? t('admin.scheduledTests.success')
-                          : result.status === 'running'
-                            ? t('admin.scheduledTests.running')
-                            : t('admin.scheduledTests.failed')
-                      }}
-                    </span>
-
-                    <!-- Latency -->
-                    <span v-if="result.latency_ms > 0" class="text-xs text-gray-500 dark:text-gray-400">
-                      {{ result.latency_ms }}ms
-                    </span>
-                  </div>
-
-                  <!-- Started At -->
-                  <span class="text-xs text-gray-400">
-                    {{ formatDateTime(result.started_at) }}
-                  </span>
+          <dl v-if="plan.last_run_at || plan.next_run_at || plan.auto_recover" class="scheduled-test-meta">
+            <div v-if="plan.last_run_at"><dt>{{ t('admin.scheduledTests.lastRun') }}</dt><dd>{{ formatDateTime(plan.last_run_at) }}</dd></div>
+            <div v-if="plan.next_run_at"><dt>{{ t('admin.scheduledTests.nextRun') }}</dt><dd>{{ formatDateTime(plan.next_run_at) }}</dd></div>
+            <div v-if="plan.auto_recover"><dt>{{ t('admin.scheduledTests.autoRecover') }}</dt><dd><PStatusBadge tone="success" :label="t('admin.scheduledTests.enabled')" /></dd></div>
+          </dl>
+          <section v-if="editingPlanId === plan.id" class="scheduled-tests-editor" :aria-label="t('admin.scheduledTests.editPlan')">
+            <h4>{{ t('admin.scheduledTests.editPlan') }}</h4>
+            <ScheduledTestPlanForm :model-value="editForm" :model-options="modelOptions" :saving="updating" :submit-label="t('common.save')" @update:model-value="Object.assign(editForm, $event)" @submit="handleEdit" @cancel="cancelEdit" />
+          </section>
+          <section v-if="expandedPlanId === plan.id" :id="planPanelId(plan.id)" class="scheduled-test-results" :aria-label="t('admin.scheduledTests.results')">
+            <h4>{{ t('admin.scheduledTests.results') }}</h4>
+            <div v-if="loadingResults" class="scheduled-tests-state" role="status"><PSpinner :label="t('common.loading')" :announce="false" />{{ t('common.loading') }}</div>
+            <PInlineAlert v-else-if="resultsError" tone="danger" urgent>
+              {{ resultsError }}
+              <template #actions><PButton @click="loadResults(plan.id)">{{ t('common.retry') }}</PButton></template>
+            </PInlineAlert>
+            <p v-else-if="results.length === 0" class="scheduled-tests-state">{{ t('admin.scheduledTests.noResults') }}</p>
+            <div v-else class="scheduled-test-result-list">
+              <article v-for="result in results" :key="result.id" class="scheduled-test-result">
+                <div class="scheduled-test-result-meta">
+                  <PStatusBadge :tone="result.status === 'success' ? 'success' : result.status === 'running' ? 'info' : 'danger'" :label="t('admin.scheduledTests.' + (result.status === 'success' ? 'success' : result.status === 'running' ? 'running' : 'failed'))" />
+                  <span v-if="result.latency_ms > 0">{{ result.latency_ms }}ms</span>
+                  <time :datetime="result.started_at">{{ formatDateTime(result.started_at) }}</time>
                 </div>
-
-                <!-- Response / Error (collapsible) -->
-                <div v-if="result.error_message" class="mt-2">
-                  <div
-                    class="cursor-pointer text-xs font-medium text-red-600 dark:text-red-400"
-                    @click="toggleResultDetail(result.id)"
-                  >
-                    {{ t('admin.scheduledTests.errorMessage') }}
-                    <Icon
-                      name="chevronDown"
-                      size="sm"
-                      :class="[
-                        'inline transition-transform duration-200',
-                        expandedResultIds.has(result.id) ? 'rotate-180' : ''
-                      ]"
-                    />
-                  </div>
-                  <pre
-                    v-if="expandedResultIds.has(result.id)"
-                    class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300"
-                  >{{ result.error_message }}</pre>
-                </div>
-                <div v-else-if="result.response_text" class="mt-2">
-                  <div
-                    class="cursor-pointer text-xs font-medium text-gray-600 dark:text-gray-400"
-                    @click="toggleResultDetail(result.id)"
-                  >
-                    {{ t('admin.scheduledTests.responseText') }}
-                    <Icon
-                      name="chevronDown"
-                      size="sm"
-                      :class="[
-                        'inline transition-transform duration-200',
-                        expandedResultIds.has(result.id) ? 'rotate-180' : ''
-                      ]"
-                    />
-                  </div>
-                  <pre
-                    v-if="expandedResultIds.has(result.id)"
-                    class="admin-form-section mt-1 max-h-32 overflow-auto whitespace-pre-wrap !space-y-0 !rounded-xl !p-2 text-xs text-gray-700 dark:text-gray-300"
-                  >{{ result.response_text }}</pre>
-                </div>
-              </div>
+                <template v-if="result.error_message || result.response_text">
+                  <PButton variant="ghost" :aria-expanded="expandedResultIds.has(result.id)" :aria-controls="resultPanelId(result.id)" @click="toggleResultDetail(result.id)">
+                    <template #leading><PIcon :name="expandedResultIds.has(result.id) ? 'chevronDown' : 'chevronRight'" size="small" /></template>
+                    {{ t('admin.scheduledTests.' + (result.error_message ? 'errorMessage' : 'responseText')) }}
+                  </PButton>
+                  <PCodeBlock v-if="expandedResultIds.has(result.id)" :id="resultPanelId(result.id)" :code="result.error_message || result.response_text || ''" :label="t('admin.scheduledTests.' + (result.error_message ? 'errorMessage' : 'responseText'))" wrap :max-height="192" :copyable="false" />
+                </template>
+              </article>
             </div>
-          </div>
-        </div>
+          </section>
+        </article>
       </div>
     </div>
-
-    <!-- Delete Confirmation -->
-    <ConfirmDialog
-      :show="showDeleteConfirm"
-      :title="t('admin.scheduledTests.deletePlan')"
-      :message="t('admin.scheduledTests.confirmDelete')"
-      :confirm-text="t('common.delete')"
-      :cancel-text="t('common.cancel')"
-      :danger="true"
-      @confirm="handleDelete"
-      @cancel="showDeleteConfirm = false"
-    />
+    <template #footer><PButton variant="secondary" @click="emit('close')">{{ t('common.close') }}</PButton></template>
+    <ConfirmDialog :show="showDeleteConfirm" :title="t('admin.scheduledTests.deletePlan')" :message="t('admin.scheduledTests.confirmDelete')" :confirm-text="t('common.delete')" :cancel-text="t('common.cancel')" danger @confirm="handleDelete" @cancel="showDeleteConfirm = false" />
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, onBeforeUnmount } from 'vue'
+import { ref, reactive, watch, onBeforeUnmount, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
-import Select, { type SelectOption } from '@/components/common/Select.vue'
-import Input from '@/components/common/Input.vue'
-import Toggle from '@/components/common/Toggle.vue'
-import { Icon } from '@/components/icons'
+import type { SelectOption } from '@/components/common/Select.vue'
+import { PButton, PCodeBlock, PIcon, PIconButton, PInlineAlert, PSpinner, PStatusBadge, PSwitch } from '@/components/passion'
+import ScheduledTestPlanForm from './ScheduledTestPlanForm.vue'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime } from '@/utils/format'
 import type { ScheduledTestPlan, ScheduledTestResult } from '@/types'
+import { extractApiErrorMessage } from '@/utils/apiError'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -494,16 +106,28 @@ const emit = defineEmits<{
 const loading = ref(false)
 const creating = ref(false)
 const loadingResults = ref(false)
+const plansError = ref('')
+const resultsError = ref('')
+const actionError = ref('')
+const togglingPlanIds = reactive(new Set<number>())
+const deleting = ref(false)
+const panelId = useId()
+const addFormId = `${panelId}-add`
+const planPanelId = (id: number) => `${panelId}-plan-${id}`
+const resultPanelId = (id: number) => `${panelId}-result-${id}`
 const plans = ref<ScheduledTestPlan[]>([])
 const results = ref<ScheduledTestResult[]>([])
 const expandedPlanId = ref<number | null>(null)
 let resultsRequestId = 0
+let plansRequestId = 0
+let contextId = 0
 watch(expandedPlanId, () => {
   resultsRequestId++
   results.value = []
+  resultsError.value = ''
   loadingResults.value = false
 }, { flush: 'sync' })
-onBeforeUnmount(() => { resultsRequestId++ })
+onBeforeUnmount(() => { resultsRequestId++; plansRequestId++; contextId++ })
 const expandedResultIds = reactive(new Set<number>())
 const showAddForm = ref(false)
 const showDeleteConfirm = ref(false)
@@ -536,37 +160,46 @@ const resetNewPlan = () => {
 
 // Load plans when dialog opens
 watch(
-  () => props.show,
-  async (visible) => {
-    if (visible && props.accountId) {
-      await loadPlans()
-    } else {
-      plans.value = []
-      results.value = []
-      expandedPlanId.value = null
-      expandedResultIds.clear()
-      showAddForm.value = false
-      showDeleteConfirm.value = false
-    }
+  () => [props.show, props.accountId] as const,
+  ([visible, accountId]) => {
+    contextId++
+    plansRequestId++
+    resultsRequestId++
+    plans.value = []
+    results.value = []
+    plansError.value = resultsError.value = actionError.value = ''
+    expandedPlanId.value = null
+    expandedResultIds.clear()
+    togglingPlanIds.clear()
+    editingPlanId.value = null
+    showAddForm.value = showDeleteConfirm.value = false
+    loading.value = loadingResults.value = creating.value = updating.value = deleting.value = false
+    resetNewPlan()
+    if (visible && accountId != null) void loadPlans()
   },
   { immediate: true }
 )
 
 async function loadPlans() {
-  if (!props.accountId) return
+  if (!props.show || props.accountId == null) return
+  const requestId = ++plansRequestId
   loading.value = true
+  plansError.value = ''
   try {
-    plans.value = await adminAPI.scheduledTests.listByAccount(props.accountId)
-  } catch (error: any) {
-    appStore.showError(error?.message || 'Failed to load plans')
+    const data = await adminAPI.scheduledTests.listByAccount(props.accountId)
+    if (requestId === plansRequestId) plans.value = data
+  } catch (error) {
+    if (requestId === plansRequestId) plansError.value = extractApiErrorMessage(error, t('admin.scheduledTests.loadFailed'))
   } finally {
-    loading.value = false
+    if (requestId === plansRequestId) loading.value = false
   }
 }
 
 const handleCreate = async () => {
-  if (!props.accountId || !newPlan.model_id || !newPlan.cron_expression) return
+  if (!props.show || props.accountId == null || creating.value || !newPlan.model_id || !newPlan.cron_expression) return
+  const context = contextId
   creating.value = true
+  actionError.value = ''
   try {
     const maxResults = Number(newPlan.max_results) || 100
     await adminAPI.scheduledTests.create({
@@ -577,31 +210,40 @@ const handleCreate = async () => {
       max_results: maxResults,
       auto_recover: newPlan.auto_recover
     })
+    if (context !== contextId) return
     appStore.showSuccess(t('admin.scheduledTests.createSuccess'))
     showAddForm.value = false
     resetNewPlan()
     await loadPlans()
-  } catch (error: any) {
-    appStore.showError(error?.message || 'Failed to create plan')
+  } catch (error) {
+    if (context === contextId) actionError.value = extractApiErrorMessage(error, t('admin.scheduledTests.createFailed'))
   } finally {
-    creating.value = false
+    if (context === contextId) creating.value = false
   }
 }
 
 const handleToggleEnabled = async (plan: ScheduledTestPlan, enabled: boolean) => {
+  if (togglingPlanIds.has(plan.id)) return
+  const context = contextId
+  togglingPlanIds.add(plan.id)
+  actionError.value = ''
   try {
     const updated = await adminAPI.scheduledTests.update(plan.id, { enabled })
+    if (context !== contextId) return
     const index = plans.value.findIndex((p) => p.id === plan.id)
     if (index !== -1) {
       plans.value[index] = updated
     }
     appStore.showSuccess(t('admin.scheduledTests.updateSuccess'))
-  } catch (error: any) {
-    appStore.showError(error?.message || 'Failed to update plan')
+  } catch (error) {
+    if (context === contextId) actionError.value = extractApiErrorMessage(error, t('admin.scheduledTests.updateFailed'))
+  } finally {
+    if (context === contextId) togglingPlanIds.delete(plan.id)
   }
 }
 
 const startEdit = (plan: ScheduledTestPlan) => {
+  actionError.value = ''
   editingPlanId.value = plan.id
   editForm.model_id = plan.model_id
   editForm.cron_expression = plan.cron_expression
@@ -615,26 +257,30 @@ const cancelEdit = () => {
 }
 
 const handleEdit = async () => {
-  if (!editingPlanId.value || !editForm.model_id || !editForm.cron_expression) return
+  if (!editingPlanId.value || updating.value || !editForm.model_id || !editForm.cron_expression) return
+  const context = contextId
+  const planId = editingPlanId.value
   updating.value = true
+  actionError.value = ''
   try {
-    const updated = await adminAPI.scheduledTests.update(editingPlanId.value, {
+    const updated = await adminAPI.scheduledTests.update(planId, {
       model_id: editForm.model_id,
       cron_expression: editForm.cron_expression,
       max_results: Number(editForm.max_results) || 100,
       enabled: editForm.enabled,
       auto_recover: editForm.auto_recover
     })
-    const index = plans.value.findIndex((p) => p.id === editingPlanId.value)
+    if (context !== contextId) return
+    const index = plans.value.findIndex((p) => p.id === planId)
     if (index !== -1) {
       plans.value[index] = updated
     }
     appStore.showSuccess(t('admin.scheduledTests.updateSuccess'))
     editingPlanId.value = null
-  } catch (error: any) {
-    appStore.showError(error?.message || 'Failed to update plan')
+  } catch (error) {
+    if (context === contextId) actionError.value = extractApiErrorMessage(error, t('admin.scheduledTests.updateFailed'))
   } finally {
-    updating.value = false
+    if (context === contextId) updating.value = false
   }
 }
 
@@ -644,20 +290,28 @@ const confirmDeletePlan = (plan: ScheduledTestPlan) => {
 }
 
 const handleDelete = async () => {
-  if (!deletingPlan.value) return
+  if (!deletingPlan.value || deleting.value) return
+  const context = contextId
+  const planId = deletingPlan.value.id
+  deleting.value = true
+  actionError.value = ''
   try {
-    await adminAPI.scheduledTests.delete(deletingPlan.value.id)
+    await adminAPI.scheduledTests.delete(planId)
+    if (context !== contextId) return
     appStore.showSuccess(t('admin.scheduledTests.deleteSuccess'))
-    plans.value = plans.value.filter((p) => p.id !== deletingPlan.value!.id)
-    if (expandedPlanId.value === deletingPlan.value.id) {
+    plans.value = plans.value.filter((p) => p.id !== planId)
+    if (expandedPlanId.value === planId) {
       expandedPlanId.value = null
       results.value = []
     }
-  } catch (error: any) {
-    appStore.showError(error?.message || 'Failed to delete plan')
+  } catch (error) {
+    if (context === contextId) actionError.value = extractApiErrorMessage(error, t('admin.scheduledTests.deleteFailed'))
   } finally {
-    showDeleteConfirm.value = false
-    deletingPlan.value = null
+    if (context === contextId) {
+      deleting.value = false
+      showDeleteConfirm.value = false
+      deletingPlan.value = null
+    }
   }
 }
 
@@ -671,16 +325,21 @@ const toggleExpand = async (planId: number) => {
 
   expandedPlanId.value = planId
   expandedResultIds.clear()
+  await loadResults(planId)
+}
+
+async function loadResults(planId: number) {
+  if (!props.show || expandedPlanId.value !== planId) return
   loadingResults.value = true
-  const requestId = resultsRequestId
+  resultsError.value = ''
+  const requestId = ++resultsRequestId
   try {
     const data = await adminAPI.scheduledTests.listResults(planId, 20)
     if (requestId !== resultsRequestId) return
     results.value = data
-  } catch (error: any) {
+  } catch (error) {
     if (requestId !== resultsRequestId) return
-    appStore.showError(error?.message || 'Failed to load results')
-    results.value = []
+    resultsError.value = extractApiErrorMessage(error, t('admin.scheduledTests.resultsFailed'))
   } finally {
     if (requestId === resultsRequestId) loadingResults.value = false
   }
@@ -694,3 +353,39 @@ const toggleResultDetail = (resultId: number) => {
   }
 }
 </script>
+
+<style scoped>
+.scheduled-tests { min-inline-size: 0; color: var(--p-color-text); }
+.scheduled-tests-toolbar { display: flex; justify-content: flex-end; }
+.scheduled-tests-add[aria-expanded="true"] { color: var(--p-color-text); border-color: var(--p-color-border-control); background: var(--p-color-hover); }
+.scheduled-tests-editor { min-inline-size: 0; padding-block: var(--p-space-16); border-block: 1px solid var(--p-color-border-subtle); }
+h3, h4 { margin: 0 0 var(--p-space-12); font: var(--p-type-label); }
+.scheduled-tests-state { display: flex; justify-content: center; align-items: center; gap: var(--p-space-8); padding-block: var(--p-space-24); margin: 0; font: var(--p-type-label); color: var(--p-color-text-secondary); }
+.scheduled-test-plan { min-inline-size: 0; padding-block: var(--p-space-16); border-block-start: 1px solid var(--p-color-border-subtle); }
+.scheduled-test-header { display: flex; align-items: flex-start; gap: var(--p-space-12); }
+.scheduled-test-header h3 { min-inline-size: 0; flex: 1; margin: 0; }
+.scheduled-test-heading { display: flex; align-items: center; inline-size: 100%; min-block-size: var(--p-size-touch-target); gap: var(--p-space-8); padding: var(--p-space-4) 0; border: 0; background: transparent; text-align: start; cursor: pointer; font: var(--p-type-label); color: var(--p-color-text); }
+.scheduled-test-heading > span { display: grid; gap: var(--p-space-4); min-inline-size: 0; }
+.scheduled-test-heading b { font: var(--p-type-label); overflow-wrap: anywhere; }
+.scheduled-test-heading code { font: var(--p-type-code); color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+.scheduled-test-heading:hover { color: var(--p-color-text-secondary); }
+.scheduled-test-heading:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; border-radius: var(--p-radius-control); }
+.scheduled-test-commands { display: flex; align-items: center; flex-shrink: 0; gap: var(--p-space-4); }
+.scheduled-test-meta { display: flex; flex-wrap: wrap; gap: var(--p-space-12) var(--p-space-24); margin: var(--p-space-12) 0 0; }
+.scheduled-test-meta > div { display: grid; gap: var(--p-space-4); }
+.scheduled-test-meta dt { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.scheduled-test-meta dd { margin: 0; font: var(--p-type-caption); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.scheduled-test-plan > .scheduled-tests-editor, .scheduled-test-results { margin-block-start: var(--p-space-16); }
+.scheduled-test-results { padding-block-start: var(--p-space-16); border-block-start: 1px solid var(--p-color-border-subtle); }
+.scheduled-test-result { display: grid; gap: var(--p-space-8); padding-block: var(--p-space-12); border-block-start: 1px solid var(--p-color-border-subtle); min-inline-size: 0; }
+.scheduled-test-result-meta { display: flex; flex-wrap: wrap; gap: var(--p-space-8) var(--p-space-12); align-items: center; color: var(--p-color-text-secondary); font: var(--p-type-caption); font-variant-numeric: tabular-nums; }
+.scheduled-test-result-meta time { margin-inline-start: auto; }
+.scheduled-test-result > .p-button { justify-self: start; }
+@media (max-width: 479px) {
+  .scheduled-test-header { flex-wrap: wrap; gap: var(--p-space-4); }
+  .scheduled-test-header h3 { flex-basis: 100%; }
+  .scheduled-test-commands { inline-size: 100%; justify-content: flex-end; }
+  .scheduled-test-commands > .p-switch { margin-inline-end: auto; }
+  .scheduled-test-result-meta time { flex-basis: 100%; margin: 0; }
+}
+</style>
