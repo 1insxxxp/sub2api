@@ -99,6 +99,28 @@ export function validateStyles(css, variables, { scope, important = 0 } = {}) {
   return failures
 }
 
+export function validatePublicImports(scriptText, path, publicComponents, preview) {
+  const failures = []
+  const imported = new Set()
+  const script = ts.createSourceFile(path, scriptText, ts.ScriptTarget.Latest, true)
+  visit(script, node => {
+    if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)) return
+    if (node.moduleSpecifier.text !== '@/components/passion' || node.importClause?.isTypeOnly) return
+    const bindings = node.importClause?.namedBindings
+    if (!bindings || !ts.isNamedImports(bindings)) return
+    for (const item of bindings.elements) {
+      if (item.isTypeOnly) continue
+      const name = item.propertyName?.text ?? item.name.text
+      imported.add(name)
+      if (/^P[A-Z]/.test(name) && !preview.includes(name)) failures.push(`Unimplemented public component ${name} in ${path}`)
+    }
+  })
+  for (const component of publicComponents ?? []) {
+    if (!imported.has(component) || !preview.includes(component)) failures.push(`Missing public component ${component} in ${path}`)
+  }
+  return failures
+}
+
 export function checkMigrations(directory = root) {
   const ledger = JSON.parse(read(join(directory, 'docs/design/page-migrations.json')))
   const routes = collectRoutes(read(join(directory, 'frontend/src/router/index.ts'))).map(route => ({
@@ -122,21 +144,18 @@ export function checkMigrations(directory = root) {
       }
       if (descriptor) {
         const script = ts.createSourceFile(path, [descriptor.script?.content, descriptor.scriptSetup?.content].filter(Boolean).join('\n'), ts.ScriptTarget.Latest, true)
-        const imported = new Set()
         visit(script, node => {
           if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)) return
-          if (node.moduleSpecifier.text.startsWith('@/components/passion/')) failures.push(`Use public entry in ${source.path}`)
-          if (node.moduleSpecifier.text === '@/components/passion' && node.importClause?.namedBindings && ts.isNamedImports(node.importClause.namedBindings)) {
-            for (const item of node.importClause.namedBindings.elements) {
-              const name = item.propertyName?.text ?? item.name.text
-              imported.add(name)
-              if (/^P[A-Z]/.test(name) && !catalog.preview.includes(name)) failures.push(`Unimplemented public component ${name} in ${source.path}`)
-            }
+          if (node.moduleSpecifier.text.startsWith('@/components/passion/') && !source.allowInternalPassionImports) {
+            failures.push(`Use public entry in ${source.path}`)
           }
         })
-        for (const component of source.publicComponents ?? []) {
-          if (!imported.has(component) || !catalog.preview.includes(component)) failures.push(`Missing public component ${component} in ${source.path}`)
-        }
+        failures.push(...validatePublicImports(
+          [descriptor.script?.content, descriptor.scriptSetup?.content].filter(Boolean).join('\n'),
+          source.path,
+          source.publicComponents,
+          catalog.preview
+        ))
       }
     }
     for (const evidence of unit.evidence) {

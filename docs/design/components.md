@@ -129,7 +129,7 @@ Toast 队列屏幕最多显示三条，相同事件可合并计数，其余排�
 | 组件 | 最小接口 | 责任 |
 | --- | --- | --- |
 | `PTable` | caption、default 插槽 | 静态 table 语义与基础单元格，无查询和选择状态 |
-| `PDataTable` | rows、columns、rowKey、loading、selectedKeys、sort、sortMode、mobileLayout、desktopFrom，cell／empty／mobile-row 插槽 | 受控排序和选择，复用同一单元格与格式化，保留现有虚拟化能力 |
+| `PDataTable` | rows、columns、rowKey、caption、loading、selectedKeys、sort、sortMode、mobileLayout、mobileDetailsOpen、mobileLeading、mobileSubtitle、mobileSelection、desktopFrom，cell／empty／mobile-row／row-actions 插槽 | 受控三态排序和选择，复用同一单元格与格式化，保留现有虚拟化能力；records 布局可声明移动端头部来源、编号、选择框和详情默认展开状态 |
 | `PRecordCard` | identity／status／summary／details／actions／selection 插槽 | 组织手机记录结构，不获取业务数据，不再嵌套表面卡片 |
 | `PDescriptionList` | items 或 default 插槽，columns=1 | 键值说明，长值换行，未知值按统一占位 |
 | `PChartFrame` | title、unit、range、loading、error，chart／legend／fallback／actions | 提供标题、数据状态、读数容器和替代展示，图表算法留在业务层 |

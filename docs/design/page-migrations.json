@@ -1585,9 +1585,7 @@
         },
         {
           "path": "frontend/src/components/common/DataTable.vue",
-          "publicComponents": [
-            "PEmptyState"
-          ]
+          "allowInternalPassionImports": true
         },
         {
           "path": "frontend/src/components/layout/TablePageLayout.vue"

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { collectRoutes, validateLedger, validateStyles, workspaceShell } from './migrations.mjs'
+import { collectRoutes, validateLedger, validatePublicImports, validateStyles, workspaceShell } from './migrations.mjs'
 
 const router = `const modelStatusRoute = {path: '/model-status', component: () => import('@/views/Status.vue')};
 const routes = [{path: '/keys', component: () => import('@/views/Keys.vue')}];
@@ -47,4 +47,11 @@ test('rejects undefined tokens, raw decoration and leaking admin selectors', () 
   assert.match(validateStyles('.surface {color:inherit}', known, {scope: '.admin-console-theme.passion-ui'}).join('\n'), /Unscoped/)
   assert.match(validateStyles(':not(.admin-console-theme.passion-ui) .surface {color:inherit}', known, {scope: '.admin-console-theme.passion-ui'}).join('\n'), /Unscoped/)
   assert.match(validateStyles('.surface {color:inherit!important}', known).join('\n'), /important/)
+})
+
+test('checks runtime public imports but ignores explicit type-only imports', () => {
+  const source = `import { PButton, PDataTable, type PDataTableColumn } from '@/components/passion'`
+  assert.deepEqual(validatePublicImports(source, 'AnnouncementsView.vue', ['PButton', 'PDataTable'], ['PButton', 'PDataTable']), [])
+  assert.match(validatePublicImports(`import { PUnlisted } from '@/components/passion'`, 'page.vue', [], ['PButton']).join('\n'), /Unimplemented public component PUnlisted/)
+  assert.match(validatePublicImports(`import type { PDataTableColumn } from '@/components/passion'`, 'page.vue', ['PDataTableColumn'], ['PDataTable']).join('\n'), /Missing public component PDataTableColumn/)
 })
