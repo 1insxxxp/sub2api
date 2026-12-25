@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
   PAppShell, PBadge, PButton, PCheckbox, PCodeBlock, PCombobox, PConfirmDialog, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
-  PInlineAlert, PInput, PListToolbar, PNumberInput, PPagination, PPageHeader, PProgress, PRecordCard, PSegmentedControl, PTooltip,
+  PInlineAlert, PInput, PListToolbar, PNumberInput, PPagination, PPageHeader, PProgress, PRadioGroup, PRecordCard, PSegmentedControl, PTooltip,
   PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea,
   PTabs, PThemePicker, themeColors, usePassionTheme, type Tone
 } from '../src/components/passion'
@@ -34,6 +34,13 @@ const tabExample = ref('general')
 const codeCopyState = ref('')
 const numberExample = ref<number | null>(1.2)
 const numberError = ref('')
+const cacheExample = ref<string | null>(null)
+const cacheChoices = [
+  { value: '', label: '沿用上游', description: '保留供应商默认时长' },
+  { value: '5m', label: '5 分钟' },
+  { value: '1h', label: '1 小时' },
+  { value: 'disabled', label: '未启用的时长', disabled: true, description: '当前账号未提供' },
+]
 const numberErrors = { syntax: '请输入有效数值', range: '数值需在 0 到 10 之间', precision: '最多保留两位小数' }
 const sampleCode = '{\n  "model": "demo-model",\n  "message": "Literal <script> text",\n  "output_tokens": 0\n}\n'
 const tabItems = [{ value: 'general', label: '基本设置', count: 0 }, { value: 'notifications', label: '通知与偏好设置' }, { value: 'disabled', label: '已停用', disabled: true }, { value: 'access', label: '团队访问和权限设置' }]
@@ -187,6 +194,11 @@ function confirmDemo() {
           <div class="p-actions"><PBadge v-for="tone in tones" :key="tone" :tone="tone">{{ tone }}</PBadge></div>
           <div class="p-actions"><PButton loading>保存中</PButton><PButton disabled>不可用</PButton><PButton variant="danger" @click="confirmOpen = true">清空备注</PButton></div>
           <PProgress label="任务完成度" :value="68" />
+        </PSettingsSection>
+        <PSettingsSection title="缓存时长" data-test="radio-settings">
+          <PRadioGroup v-model="cacheExample" label="默认缓存时长" :options="cacheChoices" orientation="horizontal" help="客户明确传入的时长优先" />
+          <PRadioGroup :model-value="'5m'" label="已保存时长" :options="cacheChoices" readonly />
+          <PRadioGroup :model-value="'1h'" label="禁用时长" :options="cacheChoices" disabled />
         </PSettingsSection>
         <PSettingsSection title="模型目录">
           <PFormField v-slot="field" label="查找模型">

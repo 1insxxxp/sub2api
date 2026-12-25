@@ -672,6 +672,18 @@
   ],
   "units": [
     {
+      "id": "account-editor-basics",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/components/account/AccountBasicFields.vue", "styleGuard": true, "publicComponents": ["PFormField", "PInput", "PTextarea"] },
+        { "path": "frontend/src/components/account/AnthropicCacheTTLField.vue", "styleGuard": true, "publicComponents": ["PRadioGroup"] }
+      ],
+      "regions": ["创建和编辑共用名称与备注", "Anthropic 默认缓存时长选择"],
+      "compatibility": ["保留名称必填条件、上游同步入口、引导定位、原始字符串模型及缓存优先级，不修改创建与更新请求"],
+      "remaining": ["创建及编辑中的平台、认证、模型和高级配置仍需逐项迁移，真实写入、移动真机、读屏及跨浏览器待验收"],
+      "evidence": ["docs/design/account-editor-basics.md", "frontend/src/components/account/__tests__/AccountBasicFields.spec.ts", "frontend/src/components/passion/__tests__/radioGroup.spec.ts", "frontend/passion-preview/check_account_basics.py"]
+    },
+    {
       "id": "admin-data-import",
       "status": "review",
       "sources": [

@@ -7,7 +7,7 @@
     "PDateRangePicker",
     "PAppShell", "PBadge", "PButton", "PChartFrame", "PCheckbox", "PCodeBlock", "PCombobox", "PDialog",
     "PConfirmDialog", "PDataTable", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput",
-    "PListToolbar", "PNumberInput", "PPageHeader", "PPagination", "PProgress", "PRecordCard", "PSegmentedControl", "PTabs", "PTooltip",
+    "PListToolbar", "PNumberInput", "PPageHeader", "PPagination", "PProgress", "PRadioGroup", "PRecordCard", "PSegmentedControl", "PTabs", "PTooltip",
     "PSelect", "PSettingsSection", "PStat", "PStatusBadge", "PSwitch", "PTable", "PTextarea",
     "PAvatar", "PErrorState", "PIllustration", "PSearchInput", "PSkeleton", "PSpinner", "PToast", "PThemePicker"
   ],
@@ -72,6 +72,7 @@
     { "name": "PSettingsSection", "layer": "layout", "existing": [], "action": "extract" }
   ],
   "patterns": [
+    { "name": "AccountEditorBasics", "status": "adopted", "source": "vercel-native-radio", "components": ["PFormField", "PInput", "PTextarea", "PRadioGroup"] },
     {
       "name": "AccountScheduledTests",
       "status": "adopted",

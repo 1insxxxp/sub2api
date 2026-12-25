@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Select from '@/components/common/Select.vue'
+import { PRadioGroup } from '@/components/passion'
 
 defineProps<{ platform: string }>()
 const model = defineModel<string>({ default: '' })
@@ -14,9 +14,7 @@ const options = computed(() => [
 </script>
 
 <template>
-  <div v-if="platform === 'anthropic'">
-    <label class="input-label">{{ t('admin.accounts.defaultCacheTTL.label') }}</label>
-    <Select v-model="model" :options="options" :aria-label="t('admin.accounts.defaultCacheTTL.label')" />
-    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.accounts.defaultCacheTTL.hint') }}</p>
-  </div>
+  <PRadioGroup v-if="platform === 'anthropic'" :model-value="model" :options="options"
+    :label="t('admin.accounts.defaultCacheTTL.label')" :help="t('admin.accounts.defaultCacheTTL.hint')"
+    orientation="horizontal" @update:model-value="model = $event" />
 </template>

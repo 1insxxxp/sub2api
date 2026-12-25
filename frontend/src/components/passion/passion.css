@@ -138,9 +138,23 @@
 .passion-ui .p-query-clear:focus-visible { outline-offset: -3px; }
 .p-input input::placeholder, .p-textarea::placeholder { color: var(--p-color-text-secondary); }
 .p-textarea { padding-block: var(--p-space-8); resize: vertical; }
-.p-input:focus-within { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
-.passion-ui .p-input input:focus { outline: none; }
+.passion-ui :is(.p-input, .p-textarea, .p-select-trigger, .select-trigger, .date-picker-trigger, .date-picker-input):is(:focus, :focus-visible, :focus-within) {
+  border-color: var(--p-color-input-focus);
+  outline: none;
+  box-shadow: none;
+}
+.passion-ui :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']), select, textarea):not(:where(.p-input > input, .admin-tag-input input)):is(:focus, :focus-visible) {
+  border-color: var(--p-color-input-focus);
+  outline: none;
+  box-shadow: none;
+}
+.passion-ui .p-input input:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
 .p-input:has([aria-invalid="true"]), .p-textarea[aria-invalid="true"], .p-select-trigger[aria-invalid="true"] { border-color: var(--p-color-danger); }
+.passion-ui :is(.p-input, .p-textarea, .p-select-trigger, .select-trigger, .date-picker-trigger, .date-picker-input):has([aria-invalid='true']):is(:focus, :focus-within),
+.passion-ui :is(.p-textarea, .p-select-trigger, .select-trigger, .date-picker-trigger, .date-picker-input)[aria-invalid='true']:is(:focus, :focus-within) {
+  border-color: var(--p-color-danger);
+  box-shadow: none;
+}
 .p-check, .p-switch { display: inline-flex; min-height: var(--p-target); min-width: var(--p-target); justify-content: center; cursor: pointer; }
 .p-check input { width: 16px; height: 16px; cursor: inherit; }
 .p-switch > span {

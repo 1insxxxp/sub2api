@@ -45,9 +45,16 @@
       @submit.prevent="handleSubmit"
       class="space-y-5"
     >
-      <div>
-        <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
-          <label class="input-label mb-0">{{ t('admin.accounts.accountName') }}</label>
+      <AccountBasicFields
+        v-model:name="form.name"
+        v-model:notes="form.notes"
+        :name-label="t('admin.accounts.accountName')"
+        :name-required="!isGrokSSOInputMethod"
+        :name-placeholder="t('admin.accounts.enterAccountName')"
+        name-tour="account-form-name"
+        :name-hint="form.type === 'apikey' && upstreamGroupSyncEnabled ? t('admin.accounts.upstreamBilling.autoSyncGroupHint') : undefined"
+      >
+        <template #name-action>
           <UpstreamGroupSyncButton
             v-if="form.type === 'apikey'"
             v-model:name="form.name"
@@ -57,29 +64,8 @@
             :auto="upstreamGroupSyncEnabled"
             @update:auto="setUpstreamGroupSync"
           />
-        </div>
-        <input
-          v-model="form.name"
-          type="text"
-          :required="!isGrokSSOInputMethod"
-          class="input"
-          :placeholder="t('admin.accounts.enterAccountName')"
-          data-tour="account-form-name"
-        />
-        <p v-if="form.type === 'apikey' && upstreamGroupSyncEnabled" class="input-hint">
-          {{ t('admin.accounts.upstreamBilling.autoSyncGroupHint') }}
-        </p>
-      </div>
-      <div>
-        <label class="input-label">{{ t('admin.accounts.notes') }}</label>
-        <textarea
-          v-model="form.notes"
-          rows="3"
-          class="input"
-          :placeholder="t('admin.accounts.notesPlaceholder')"
-        ></textarea>
-        <p class="input-hint">{{ t('admin.accounts.notesHint') }}</p>
-      </div>
+        </template>
+      </AccountBasicFields>
 
       <!-- Platform Selection - Segmented Control Style -->
       <div>
@@ -4436,6 +4422,7 @@ import Select from '@/components/common/Select.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import UpstreamRequestIdHeaderField from '@/components/account/UpstreamRequestIdHeaderField.vue'
 import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButton.vue'
+import AccountBasicFields from '@/components/account/AccountBasicFields.vue'
 import OpenAIImageSizeTiersField from '@/components/account/OpenAIImageSizeTiersField.vue'
 import {
   OPENAI_IMAGE_SIZE_TIERS,

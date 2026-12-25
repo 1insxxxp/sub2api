@@ -63,6 +63,7 @@ const name = ref('')
 | `PFormField`、`PInput`、`PTextarea` | `label`、`help`、`error`、`required` 放在字段层。插槽传递 `controlId`、`describedBy`、`invalid`，由调用方绑定至实际控件。单行输入提供前后插槽和 focus、select。只读与禁用使用原生属性。 |
 | `PCheckbox`、`PSwitch` | 布尔 v-model，必传 label。前者支持 indeterminate、hideLabel，后者支持 loading、disabled。切换只发出值，不写远端。 |
 | `PSelect`、`PSegmentedControl` | `label`、`options`、v-model，选项为 `{ value, label, disabled? }`。前者可空、可设置 placeholder，支持键盘与禁用项。后者为短枚举，使用同组单选语义。暂未提供多选、搜索或清空按钮。 |
+| `PRadioGroup` | 标量或 null、`label`、`RadioOption[]`、横向或纵向排列。原生同名单选、单一 Tab 入口、箭头循环跳过禁用项；支持帮助、错误、静态只读与 `focus()`。字符串和数字原样传递，拒绝更新时恢复 checked。见[账号基础表单](account-editor-basics.md)。 |
 | `PThemePicker` | 受控主题色盘，必传 label 和 options，mode 默认 light。四个有名称的原生 radio 带勾选，可禁用并通过 focus 定位。只发选择，不写用户接口。根容器通过 data-palette 取色，详见[主题规则](themes.md)。 |
 | `PCombobox` | 必传 v-model、v-model:query、label、options、emptyLabel、loadingLabel。本地按名称筛选；filterMode=remote 时向父层发送 search，父层负责去抖和请求顺序。queryError 配合 retryLabel 发出 retry。选项确认才改变值，Esc 恢复已选名称。只读、禁用和字段属性落在输入上，提供 focus、select 方法。 |
 | `PNumberInput` | 必传 number 或 null 的 v-model。默认无上下界、不限制小数位，显式 precision 校验但不舍入。编辑保留负号与小数点，合法值发 update，失焦或 Enter 发 change，无效值发 invalid。初始化和有效性变化发 validityChange，自定义保存流程需据此禁用提交。controls 还需传 incrementLabel、decrementLabel，按钮与方向键按 step 改值，滚轮不改值。支持 label 或外部字段、locale 小数记号、focus/select，原生表单拒绝非法数值。账务高精度字符串继续使用领域控件。 |
@@ -100,6 +101,7 @@ const name = ref('')
 | `AccountTestModal` | `PFormField`、`PSelect`、`PCodeBlock`、`PProgress`、`PDialog` | 账号管理 | [账号连接探测](account-connection-test.md)共用中性表单、批量记录和嵌套预览，保留全部并发与平台请求行为。 |
 | `WalletTokenFillDialog` | `PFormField`、`PInput`、`PStat`、`PInlineAlert`、`PButton` | 账号管理 | [钱包令牌批量填写](account-wallet-token.md)采用地址、统计、秘密字段及固定操作区，保留仅填空值的提交规则。 |
 | `DataImportFileField` | `PButton`、`PIcon`、原生文件输入 | 账号与代理管理 | [数据导入](data-import.md)共用文件字段和响应式弹窗，保留各自解析、请求及部分结果，公共 `PFileUpload` 仍为规划。 |
+| `AccountBasicFields`、`AnthropicCacheTTLField` | `PFormField`、`PInput`、`PTextarea`、`PRadioGroup` | 创建及编辑账号 | [账号基础表单](account-editor-basics.md)共享名称、备注和缓存选择；保留上游同步入口、Grok 可选名称及客户时长优先规则。其他平台配置继续逐项迁移。 |
 | `ScheduledTestsPanel` | `ScheduledTestPlanForm`、`PCombobox`、`PSwitch`、`PCodeBlock`、`PInlineAlert` | 账号管理 | [定时测试](account-scheduled-tests.md)共用新增与编辑字段，计划和结果使用细分隔列表，保留自动恢复、失败重试及删除确认。 |
 | `MemberRecordList` | `PMenu`、`PCombobox`、`PSelect`、`PPagination` | 已接入 | [记录行与分组](specs/overlays.md#pdialog)统一使用 `.p-record-list` 与 `.p-record-row`。用户信息复用 `UserDialogIdentity`，分组说明复用 `UserKeyGroupOption`。 |
 | `AccessPolicyEditor` | `PSettingsSection`、`PCheckbox`、`PSearchInput`、`PStatusBadge` | 已接入 | [权限选择网格](specs/inputs.md#pcheckbox)使用 `.p-choice-grid` 与 `description` 插槽。领域组件 `AccessKeyChoices` 只增删当前值，`AdminKeySecret` 只负责展示、复制和关闭，二者不持久化密钥。 |

@@ -365,7 +365,11 @@ type Methods = FocusMethods
 
 ### 兼容
 
-规划组件。保留原值类型及默认 null，缓存 TTL 等行为仍由后端解释。
+预览已导出。`RadioOption<T>` 继承 `Option<T>`，增加可选 `description`。通过公共入口导入，保留原值类型及默认 null，缓存 TTL 等行为仍由业务层和后端解释。选项值在同组内唯一，数字 `1` 与字符串 `"1"` 可分别选择。
+
+组级支持 `id`、`name`、`help`、`error`、`required`、`disabled`、`readonly`、`invalid` 和 `describedBy`。原生 radio 使用同名和单一 Tab 入口，方向键循环选择并跳过禁用项。父级拒绝更新时恢复原生 checked 状态。`focus(options?)` 聚焦已选可用项或首个可用项。只读状态展示所选文本和说明，不渲染禁用 radio。
+
+水平模式在小于 640px 时改为纵排，所有选项均保留至少 44px 行目标。选择圈和焦点使用中性文本及输入焦点 token；减少动态时移除背景过渡，强制颜色模式恢复原生圆框。选项插槽只放文本、图标及状态，不嵌套其他交互控件。说明仍保留可访问关联。
 
 ### 验收
 
