@@ -47,7 +47,7 @@ const name = ref('')
 | `PTabs` | 可用 `toolbar` 插槽在页签和面板之间放置共享筛选。 受控字符串或数字 v-model，必传 items 和 label，panel 插槽接收 value、active。默认 manual、lazy、keepAlive。支持方向键、Home、End、Enter、Space、禁用跳过和 focusTab。可指定 count 和含数量的本地化 countLabel。移除条目会销毁对应面板，非法选中值不自动替换并呈现 invalid 插槽。只管理局部内容，路由跳转仍用链接。 |
 | `PDialog` | 受控 `v-model:open`，必传 `title` 与 `closeLabel`。`initialFocus` 为返回元素的函数。默认 Esc 或关闭按钮请求关闭，`closeOnBackdrop` 显式开启。`side` 供模态侧栏用。关闭原因由 close 事件给出。 |
 | `PBadge`、`PStatusBadge` | 前者包裹标签内容，后者必传 label，可传 icon。tone 使用 neutral、brand、success、warning、danger、info。 |
-| `PStat`、`PChartFrame` | 数值由页面格式化。0 与未知分开，传入 loading 表示忙碌。图表框只提供标题、单位、时间范围、错误状态和插槽。图表实例与替代读数表由调用方提供。 |
+| `PStat`、`PChartFrame` | 数值由页面格式化。0 与未知分开，传入 loading 表示忙碌。按位滚动传数值、`formatValue` 与 `animated`，只在更新时滚动用 `animated="updates"`。图表框只提供标题、单位、时间范围、错误状态和插槽。图表实例与替代读数表由调用方提供。 |
 | `PPagination` | 一基受控分页。传入 page、pageSize、total、label、previousLabel、nextLabel。总数未知时传 null 和 hasNext。提供 pageSizeOptions 时显示容量，sizeLabel 和 pageLabel 可提供本地化名称。只响应 update:page 或 update:pageSize，容量变化由调用方重设到第一页。 |
 | `PTable`、`PRecordCard`、`PDataTable` | 静态表必传 caption，内容使用原生表格语义。记录按 selection、identity、status、summary、details、actions 组织。数据表使用稳定 rowKey、受控三态排序、可选选择与 records/scroll 两种移动布局；records 可通过 mobileLeading、mobileSubtitle、mobileSelection 复用业务头部字段，并用 mobileDetailsOpen 控制详情初始状态。选择只作用于传入 rows。旧表格通过适配保留虚拟化。`emptyLabel` 在两端显示公共空状态，自定义 empty 插槽优先；未提供 mobile-row 时保留默认记录布局。 |
 | `PCodeBlock` | 必传 code 与 label，默认文本语言、不换行和允许复制。显示复制入口时须传 copyLabel；可用 wrap、lineNumbers、maxHeight 控制布局。原文复制成功发 copied，失败发 error，由调用方显示反馈。无语法高亮或远端加载，所有内容按文本转义。selectAll 只选择代码原文。 |

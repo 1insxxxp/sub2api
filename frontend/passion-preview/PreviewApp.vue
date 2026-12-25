@@ -131,7 +131,7 @@ function confirmDemo() {
           <PStat label="请求总量" :value="total.toLocaleString()" />
           <PStat label="成功率" :value="hours === 24 ? '99.86' : '99.93'" unit="%" />
           <PStat label="首字延迟 P50" :value="hours === 24 ? 638 : 591" unit="ms" />
-          <PStat label="余额消耗" :value="hours === 24 ? '$ 184.52' : '$ 123.06'" />
+          <PStat label="余额消耗" :value="hours === 24 ? 184.52 : 123.06" animated :format-value="n => '$ ' + n.toFixed(2)" />
         </section>
         <TrafficTrend :theme="theme" :palette="selectedPalette" :values="values" :labels="labels" />
         <div class="section-title">

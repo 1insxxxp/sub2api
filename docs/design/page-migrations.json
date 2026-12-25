@@ -1200,6 +1200,7 @@
       "sources": [
         { "path": "frontend/src/styles/workspace-shell.css", "styleGuard": true, "scope": ".workspace-console-theme.passion-ui", "important": 1 },
         { "path": "frontend/src/components/layout/AppLayout.vue", "styleGuard": true },
+        { "path": "frontend/src/components/layout/SidebarBalance.vue", "publicComponents": ["PStat"] },
         { "path": "frontend/src/components/layout/AppSidebar.vue", "publicComponents": ["PThemePicker"] },
         { "path": "frontend/src/components/layout/AppHeader.vue" },
         { "path": "frontend/src/composables/useWorkspaceDesignScope.ts" }
@@ -1207,7 +1208,7 @@
       "regions": ["用户和管理员共用导航及顶部栏外观", "用户页画布与响应式留白", "四套色盘、浅深主题和手机抽屉"],
       "compatibility": ["保留现有导航权限、菜单开关、余额与订阅数据、引导和退出登录行为", "用户页内部保持原业务组件，单独状态站和公开入口不继承工作台样式", "模型广场与模型状态只在实际渲染 AppLayout 时启用框架"],
       "remaining": ["其他页面内部及业务弹窗逐项迁移", "真实设备和辅助技术验收"],
-      "evidence": ["frontend/src/components/layout/__tests__/AppLayoutMobileSidebar.spec.ts", "frontend/src/composables/__tests__/useAdminDesignScope.spec.ts", "frontend/passion-preview/check_keys.py", "frontend/passion-preview/check_admin.py"]
+      "evidence": ["frontend/src/components/layout/__tests__/AppLayoutMobileSidebar.spec.ts", "frontend/src/composables/__tests__/useAdminDesignScope.spec.ts", "frontend/src/components/passion/__tests__/statAnimation.spec.ts", "frontend/src/stores/__tests__/auth.visibility.spec.ts", "frontend/passion-preview/check_sidebar_balance.py", "frontend/passion-preview/check_keys.py", "frontend/passion-preview/check_admin.py"]
     },
     {
       "id": "public-home",
@@ -1267,6 +1268,10 @@
           ]
         },
         {
+          "path": "frontend/src/components/layout/SidebarBalance.vue",
+          "publicComponents": ["PStat"]
+        },
+        {
           "path": "frontend/src/composables/useAdminDesignScope.ts"
         },
         {
@@ -1292,6 +1297,7 @@
         "frontend/src/composables/__tests__/useAdminDesignScope.spec.ts",
         "frontend/src/components/layout/__tests__/AppLayoutMobileSidebar.spec.ts",
         "frontend/src/components/common/__tests__/AnnouncementBell.spec.ts",
+        "frontend/passion-preview/check_sidebar_balance.py",
         "frontend/passion-preview/check_admin.py"
       ]
     },

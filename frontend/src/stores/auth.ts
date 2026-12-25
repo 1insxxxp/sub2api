@@ -4,7 +4,7 @@
  */
 
 import { defineStore } from 'pinia'
-import { ref, computed, readonly } from 'vue'
+import { ref, computed, readonly, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { authAPI, isTotp2FARequired, passkeyAPI, type LoginResponse } from '@/api'
 import type {
@@ -22,6 +22,7 @@ const TOKEN_EXPIRES_AT_KEY = 'token_expires_at' // 存储过期时间戳而非�
 const PENDING_AUTH_SESSION_KEY = 'pending_auth_session'
 const SUPPORT_BUBBLE_DISMISSED_KEY = 'onsite-support:dismissed-for-login'
 const AUTO_REFRESH_INTERVAL = 60 * 1000 // 60 seconds for user data refresh
+const VISIBLE_BALANCE_INTERVAL = 15_000
 const TOKEN_REFRESH_BUFFER = 120 * 1000 // 120 seconds before expiry to refresh token
 
 type PendingAuthTokenField = 'pending_auth_token' | 'pending_oauth_token'
@@ -80,13 +81,15 @@ export const useAuthStore = defineStore('auth', () => {
   // ==================== State ====================
 
   const user = ref<User | null>(null)
+  const balanceDisplay = ref<'initial' | 'visible' | 'hidden'>('initial')
+  let lastUserRead = 0
   const token = ref<string | null>(null)
   const refreshTokenValue = ref<string | null>(null)
   const tokenExpiresAt = ref<number | null>(null) // 过期时间戳（毫秒）
   const runMode = ref<'standard' | 'simple'>('standard')
   const pendingAuthSession = ref<PendingAuthSessionSummary | null>(null)
   const supportBubbleDismissed = ref(false)
-  let refreshIntervalId: ReturnType<typeof setInterval> | null = null
+  let refreshTimer: ReturnType<typeof setTimeout> | null = null
   let tokenRefreshTimeoutId: ReturnType<typeof setTimeout> | null = null
   let visibilityChangeHandler: (() => void) | null = null
   let sessionVersion = 0
@@ -175,39 +178,43 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem(SUPPORT_BUBBLE_DISMISSED_KEY)
   }
 
-  /**
-   * Start auto-refresh interval for user data
-   * Refreshes user data every 60 seconds
-   */
-  function startAutoRefresh(): void {
-    // Clear existing interval if any
-    stopAutoRefresh()
-
-    refreshIntervalId = setInterval(() => {
-      if (token.value && !document.hidden) {
-        refreshUser().catch((error) => {
-          console.error('Auto-refresh user failed:', error)
-        })
-      }
-    }, AUTO_REFRESH_INTERVAL)
-
-    visibilityChangeHandler = () => {
+  // One deadline for profile and balance. A completed business refresh also moves it forward.
+  function scheduleUserRefresh(): void {
+    if (refreshTimer !== null) clearTimeout(refreshTimer)
+    refreshTimer = null
+    if (!visibilityChangeHandler || !token.value || document.hidden || pendingUserRefresh?.session === sessionVersion) return
+    const interval = balanceDisplay.value === 'visible' ? VISIBLE_BALANCE_INTERVAL : AUTO_REFRESH_INTERVAL
+    refreshTimer = setTimeout(() => {
       if (document.hidden || !token.value) return
+      refreshUser({ reuseInFlight: true }).catch((error) => {
+        console.error('Auto-refresh user failed:', error)
+      })
+    }, Math.max(0, lastUserRead + interval - Date.now()))
+  }
 
-      refreshUser().catch((error) => {
+  watch(balanceDisplay, scheduleUserRefresh, { flush: 'sync' })
+
+  function startAutoRefresh(): void {
+    stopAutoRefresh()
+    lastUserRead = Date.now()
+    visibilityChangeHandler = () => {
+      if (document.hidden || !token.value) return scheduleUserRefresh()
+
+      refreshUser({ reuseInFlight: true }).catch((error) => {
         console.error('Refresh user after visibility change failed:', error)
       })
     }
     document.addEventListener('visibilitychange', visibilityChangeHandler)
+    scheduleUserRefresh()
   }
 
   /**
    * Stop auto-refresh interval
    */
   function stopAutoRefresh(): void {
-    if (refreshIntervalId) {
-      clearInterval(refreshIntervalId)
-      refreshIntervalId = null
+    if (refreshTimer !== null) {
+      clearTimeout(refreshTimer)
+      refreshTimer = null
     }
     if (visibilityChangeHandler) {
       document.removeEventListener('visibilitychange', visibilityChangeHandler)
@@ -529,7 +536,13 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       return await request
     } finally {
-      if (pendingUserRefresh?.promise === request) pendingUserRefresh = null
+      if (pendingUserRefresh?.promise === request) {
+        pendingUserRefresh = null
+        if (session === sessionVersion) {
+          lastUserRead = Date.now()
+          scheduleUserRefresh()
+        }
+      }
     }
   }
 
@@ -548,6 +561,7 @@ export const useAuthStore = defineStore('auth', () => {
     refreshTokenValue.value = null
     tokenExpiresAt.value = null
     user.value = null
+    balanceDisplay.value = 'initial'
     localStorage.removeItem(AUTH_TOKEN_KEY)
     localStorage.removeItem(AUTH_USER_KEY)
     localStorage.removeItem(REFRESH_TOKEN_KEY)
@@ -568,6 +582,7 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     // State
     user,
+    balanceDisplay,
     token,
     runMode: readonly(runMode),
     pendingAuthSession: readonly(pendingAuthSession),

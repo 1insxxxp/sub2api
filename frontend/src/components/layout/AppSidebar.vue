@@ -38,6 +38,9 @@
       </div>
     </div>
 
+    <SidebarBalance v-if="authStore.user && !sidebarCollapsed && (!isMobileViewport || mobileOpen)"
+      :key="authStore.user.id" :amount="authStore.user.balance" />
+
     <!-- Navigation -->
     <nav ref="sidebarNavRef" class="sidebar-nav scrollbar-hide sidebar-nav-shell">
       <!-- Admin View: Admin menu first, then personal menu -->
@@ -283,6 +286,7 @@ import { usePassionAppearance, usePassionPreferences } from '@/composables/usePa
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
 import PublicLogo from './PublicLogo.vue'
+import SidebarBalance from './SidebarBalance.vue'
 import { resolveCustomMenuNavigation } from '@/utils/custom-menu-navigation'
 import { orderSidebarItems } from '@/utils/sidebar-order'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'

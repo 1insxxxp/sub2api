@@ -90,7 +90,7 @@ H5 短选项使用锚定列表，选项过多或软键盘挤压时可用单个�
 | `PIllustration` | scene、size、label、animated=true | 六种反馈场景和工作区品牌图共用主题色，小图静止，减少动态时直接展示终态 |
 | `PBadge` | tone=neutral、size、默认插槽 | 只展示标签，不承担点击、选择和按钮职责 |
 | `PStatusBadge` | label、tone、icon 可选 | 由业务传入状态，不在内部推断 HTTP、余额或请求结果 |
-| `PStat` | label、value、unit、trend 可选、loading | 只表达一个指标，趋势方向与好坏由业务说明，0 与未知分开 |
+| `PStat` | label、value、unit、trend、loading、animated、formatValue | 单个指标，0 与未知分开。数值可按位滚动，`animated="updates"` 仅在更新时播放；业务决定精度与趋势含义 |
 | `PAvatar` | src、name、size、fallback | 图片失败回退，旁边已有同名文字时避免重复朗读 |
 | `PSecretText` | value、masked=true、revealable=false、copyable=false | 默认遮罩、按权限显隐，复制原值必须为明确操作，不将明文写入 title／日志 |
 

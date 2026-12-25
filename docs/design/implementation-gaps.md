@@ -19,7 +19,7 @@
 | PConfirmDialog | 受控打开、危险操作取消初始聚焦、详情槽、loading 防重复和分开的 confirm/cancel/close 事件 | 批量对象摘要由调用方提供；未在业务页面批量迁移。 |
 | PBadge | tone与默认内容 | size变体需补；静态标签不开放click。 |
 | PStatusBadge | label/tone/icon | 目标显式dot与优先级需要补；业务映射仍外置。 |
-| PStat | label/value/unit/trend/loading，trend为字符串 | 目标结构化trend与方向语义、description、help插槽需补齐，不扩大已验证的数据口径。 |
+| PStat | label/value/unit/trend/loading，trend为字符串；animated 与 formatValue 支持数值按位滚动 | 目标结构化trend与方向语义、description、help插槽需补齐，不扩大已验证的数据口径。 |
 | PChartFrame | title/unit/range/loading/error，图/图例/fallback/actions插槽 | 目标description、retry事件和等价数据契约需落实；图表实例仍由父层提供。 |
 | PPagination | 已知与未知总数、容量选项、加载锁定、容器宽度响应 | 数字跳页由旧组件兼容，仍需真机和读屏核对。 |
 | PTable | caption、默认原生table内容、可聚焦滚动容器 | density、stickyHeader与复杂表头/读屏需补，未提供排序和选择。 |

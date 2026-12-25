@@ -122,6 +122,7 @@ dot 与 icon 同传时 icon 优先，默认状态点 6，不使用闪烁。
 ```ts
 type Props = {
   label: string; value: string | number | null; unit?: string; loading?: boolean
+  animated?: boolean | 'updates'; formatValue?: (value: number) => string
   trend?: { text: string; direction: 'up' | 'down' | 'flat'; tone: Tone }
   description?: string
 }
@@ -131,6 +132,8 @@ type Methods = Record<string, never>
 ```
 
 loading 默认 false，null 显示统一未知占位，0 必须保留。
+
+`animated` 默认关闭。传 `true` 时首次从零滚动，传 `'updates'` 时首次静态展示，之后仅在格式化读数变化时滚动。传入有限数值和 `formatValue`，不要预先拼为字符串。格式化函数负责币种、精度和负号，组件不修改原始数据；字符串仍静态展示。
 
 ### 视觉与状态
 
@@ -152,6 +155,10 @@ loading 默认 false，null 显示统一未知占位，0 必须保留。
 
 趋势上升不默认成功，tone 由业务给出。值、币种和时间范围共同可读。不要通过 animated counter 逐帧播报或延迟真实结果。
 
+变化的数字从右向左按位匹配，增长上滚、减少下滚，进位和借位不移动小数点，符号不滚动。目标文字立即可读、可选，装饰滚轮从辅助技术隐藏。减少动态时直接显示最终值；快速更新以最新读数为准，动画结束不发起请求。
+
+工作区侧栏搜索框下仅一行余额：标签 13/20，金额靠右 16/24、600、等宽数字，两位小数。不要加入今日用量、刷新按钮或在账户浮层重复。桌面收起及移动抽屉关闭时隐藏。首次可见入场一次，切页与重新展开不重播。
+
 ### 响应式与组合
 
 手机每行一至两项，最长金额测试后确定，字不缩到辅助字号。需要更多精度放详情，复制原值不受两位展示影响。
@@ -160,6 +167,7 @@ loading 默认 false，null 显示统一未知占位，0 必须保留。
 
 ```vue
 <PStat label="余额消耗" :value="formattedSpend" unit="USD" :loading="loading" />
+<PStat label="余额" :value="balance" animated="updates" :format-value="n => '$' + n.toFixed(2)" />
 ```
 
 ### 兼容
@@ -171,6 +179,7 @@ loading 默认 false，null 显示统一未知占位，0 必须保留。
 1. null、0、负数与极小单价展示不同，显示精度不改变复制值。
 2. 长金额、币种和趋势在手机无重叠，读屏能理解时间范围。
 3. 刷新保留旧值与更新时间，不把金额动画当成实际变动。
+4. 验证 9.99 → 10.00 → 9.98、同显示精度不重播、快速变更和减少动态模式，滚动期间行高不变。
 
 <a id="pavatar"></a>
 ## PAvatar
