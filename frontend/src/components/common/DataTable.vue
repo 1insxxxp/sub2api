@@ -220,9 +220,16 @@
               getStickyColumnClass(column, index),
               column.class
             ]"
-            @click="column.sortable && handleSort(column.key)"
+            :style="getColumnWidthStyle(column)"
+            @click="column.sortable && !sortCycle && handleSort(column.key)"
           >
-            <div :class="['flex items-center space-x-1', getHeaderContentAlignmentClass(column)]">
+            <button
+              v-if="column.sortable && sortCycle"
+              type="button"
+              class="flex w-full items-center space-x-1 border-0 bg-transparent p-0 text-inherit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+              :class="getHeaderContentAlignmentClass(column)"
+              @click="handleSort(column.key)"
+            >
               <slot
                 :name="`header-${column.key}`"
                 :column="column"
@@ -250,6 +257,19 @@
                   fill="currentColor"
                   viewBox="0 0 10 10"
                 >
+                  <path d="M5 8L1.5 3.5h7L5 8z" />
+                </svg>
+              </span>
+            </button>
+            <div v-else :class="['flex items-center space-x-1', getHeaderContentAlignmentClass(column)]">
+              <slot :name="`header-${column.key}`" :column="column" :sort-key="sortKey" :sort-order="sortOrder">
+                <span>{{ column.label }}</span>
+              </slot>
+              <span v-if="column.sortable" class="inline-flex h-5 w-4 flex-col items-center justify-center" aria-hidden="true">
+                <svg class="h-2.5 w-2.5" :class="getSortIndicatorClass(column.key, 'asc')" fill="currentColor" viewBox="0 0 10 10">
+                  <path d="M5 2L1.5 6.5h7L5 2z" />
+                </svg>
+                <svg class="-mt-0.5 h-2.5 w-2.5" :class="getSortIndicatorClass(column.key, 'desc')" fill="currentColor" viewBox="0 0 10 10">
                   <path d="M5 8L1.5 3.5h7L5 8z" />
                 </svg>
               </span>
@@ -331,8 +351,11 @@
                 'whitespace-nowrap py-4 text-sm text-gray-900 dark:text-gray-100',
                 getAdaptivePaddingClass(),
                 getStickyColumnClass(column, colIndex),
+                column.align === 'center' && 'text-center',
+                column.align === 'end' && 'text-right',
                 column.class
               ]"
+              :style="getColumnWidthStyle(column)"
             >
               <slot :name="`cell-${column.key}`"
                     :row="item.row"
@@ -362,12 +385,13 @@ import { useVirtualizer, observeElementRect as observeElementRectDefault } from 
 import { useI18n } from 'vue-i18n'
 import type { Column } from './types'
 import Icon from '@/components/icons/Icon.vue'
-import { PEmptyState } from '@/components/passion'
+import PEmptyState from '@/components/passion/feedback/PEmptyState.vue'
 
 const { t } = useI18n()
 
 const emit = defineEmits<{
   sort: [key: string, order: 'asc' | 'desc']
+  'sort-state': [state: { key: string; order: 'asc' | 'desc' } | null]
   rowClick: [row: any]
   'update:selectedKeys': [keys: Array<string | number>]
   selectionChange: [keys: Array<string | number>]
@@ -529,6 +553,10 @@ interface Props {
   expandableActions?: boolean
   actionsCount?: number // 操作按钮总数，用于判断是否需要展开功能
   rowKey?: string | ((row: any) => string | number)
+  /** Optional controlled sort state for public table adapters. */
+  sortState?: { key: string; order: 'asc' | 'desc' } | null
+  /** Use the public-table tri-state sort cycle: ascending, descending, cleared. */
+  sortCycle?: boolean
   /**
    * Default sort configuration (only applied when there is no persisted sort state)
    */
@@ -687,6 +715,25 @@ const applySortState = (state: PersistedSortState | null) => {
   sortOrder.value = state.order
 }
 
+const applyControlledSortState = (state: PersistedSortState | null) => {
+  if (state) {
+    applySortState(state)
+  } else {
+    sortKey.value = ''
+    sortOrder.value = 'asc'
+  }
+}
+
+watch(
+  () => props.sortState,
+  state => {
+    if (state === undefined) return
+    const key = state ? normalizeSortKey(state.key) : ''
+    applyControlledSortState(key ? { key, order: normalizeSortOrder(state?.order) } : null)
+  },
+  { deep: true, flush: 'sync' }
+)
+
 const getSortIndicatorClass = (key: string, order: 'asc' | 'desc') => {
   return sortKey.value === key && sortOrder.value === order
     ? 'text-primary-600 dark:text-primary-400'
@@ -700,10 +747,15 @@ const getColumnAriaSort = (key: string) => {
 
 const getHeaderContentAlignmentClass = (column: Column) => {
   const className = column.class || ''
-  if (className.includes('text-center')) return 'justify-center'
-  if (className.includes('text-right')) return 'justify-end'
+  if (column.align === 'center' || className.includes('text-center')) return 'justify-center'
+  if (column.align === 'end' || className.includes('text-right')) return 'justify-end'
   return 'justify-start'
 }
+
+const getColumnWidthStyle = (column: Column) => ({
+  ...(column.width ? { width: `${column.width}px` } : {}),
+  ...(column.minWidth ? { minWidth: `${column.minWidth}px` } : {})
+})
 
 const isNullishOrEmpty = (value: any) => value === null || value === undefined || value === ''
 
@@ -803,6 +855,18 @@ watch(actionsExpanded, async () => {
 })
 
 const handleSort = (key: string) => {
+  if (props.sortCycle) {
+    const next = sortKey.value !== key
+      ? { key, order: 'asc' as const }
+      : sortOrder.value === 'asc'
+        ? { key, order: 'desc' as const }
+        : null
+    applyControlledSortState(next)
+    emit('sort-state', next)
+    if (next && props.serverSideSort) emit('sort', next.key, next.order)
+    return
+  }
+
   let newOrder: 'asc' | 'desc' = 'asc'
   if (sortKey.value === key) {
     newOrder = sortOrder.value === 'asc' ? 'desc' : 'asc'
@@ -1034,8 +1098,14 @@ const getAdaptivePaddingClass = () => {
 const didInitSort = ref(false)
 
 onMounted(() => {
-  const initial = resolveInitialSortState()
-  applySortState(initial)
+  const controlledKey = props.sortState ? normalizeSortKey(props.sortState.key) : ''
+  const initial = props.sortState === undefined
+    ? resolveInitialSortState()
+    : controlledKey
+      ? { key: controlledKey, order: normalizeSortOrder(props.sortState?.order) }
+      : null
+  if (props.sortState === undefined) applySortState(initial)
+  else applyControlledSortState(initial)
   didInitSort.value = true
 })
 
@@ -1288,53 +1358,53 @@ tbody tr:hover .sticky-col {
 
 /* 1. 废除全局针对所有元素的 scrollbar-width 设定，拿回 Chrome/Safari 下 Webkit 滚动条规则的控制权！ */
 .table-wrapper {
-  scrollbar-width: auto !important; /* 阻止 Chrome 121 退化到原生 Mac 闪隐滚动条 */
+  scrollbar-width: var(--admin-shell-scrollbar-width, auto) !important;
 }
 
 /* 2. 重写 Webkit 滚动层，全部加上 !important 强制覆盖透明悬停陷阱 */
 .table-wrapper::-webkit-scrollbar {
-  height: 12px !important;
-  width: 12px !important;
+  height: var(--admin-shell-scrollbar-size, 12px) !important;
+  width: var(--admin-shell-scrollbar-size, 12px) !important;
   display: block !important;
   background-color: transparent !important;
 }
 
 .table-wrapper::-webkit-scrollbar-track {
-  background-color: rgba(0, 0, 0, 0.03) !important;
-  border-radius: 6px !important;
-  margin: 0 4px !important;
+  background-color: var(--admin-shell-scrollbar-track, rgba(0, 0, 0, 0.03)) !important;
+  border-radius: var(--p-radius-round, 6px) !important;
+  margin: var(--admin-shell-scrollbar-track-margin, 0 4px) !important;
 }
 .dark .table-wrapper::-webkit-scrollbar-track {
-  background-color: rgba(255, 255, 255, 0.05) !important;
+  background-color: var(--admin-shell-scrollbar-track, rgba(255, 255, 255, 0.05)) !important;
 }
 
 /* 常驻、不透明的滑块，无视鼠标是否 hover 都在那！ */
 .table-wrapper::-webkit-scrollbar-thumb {
-  background-color: rgba(107, 114, 128, 0.75) !important; 
-  border-radius: 6px !important;
-  border: 2px solid transparent !important;
+  background-color: var(--admin-shell-scrollbar-thumb, rgba(107, 114, 128, 0.75)) !important;
+  border-radius: var(--p-radius-round, 6px) !important;
+  border: var(--admin-shell-scrollbar-thumb-border, 2px solid transparent) !important;
   background-clip: padding-box !important;
   -webkit-appearance: none !important;
 }
 .table-wrapper::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(75, 85, 99, 0.9) !important;
+  background-color: var(--admin-shell-scrollbar-thumb-hover, rgba(75, 85, 99, 0.9)) !important;
 }
 
 .dark .table-wrapper::-webkit-scrollbar-thumb {
-  background-color: rgba(156, 163, 175, 0.75) !important;
+  background-color: var(--admin-shell-scrollbar-thumb, rgba(156, 163, 175, 0.75)) !important;
 }
 .dark .table-wrapper::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(209, 213, 219, 0.9) !important;
+  background-color: var(--admin-shell-scrollbar-thumb-hover, rgba(209, 213, 219, 0.9)) !important;
 }
 
 /* 3. 仅给真正的 Firefox 留的后路 */
 @supports (-moz-appearance:none) {
   .table-wrapper {
-    scrollbar-width: thin !important;
-    scrollbar-color: rgba(156, 163, 175, 0.5) rgba(0, 0, 0, 0.03) !important;
+    scrollbar-width: var(--admin-shell-scrollbar-width, thin) !important;
+    scrollbar-color: var(--admin-shell-scrollbar-thumb, rgba(156, 163, 175, 0.5)) var(--admin-shell-scrollbar-track, rgba(0, 0, 0, 0.03)) !important;
   }
   .dark .table-wrapper {
-    scrollbar-color: rgba(75, 85, 99, 0.5) rgba(255, 255, 255, 0.05) !important;
+    scrollbar-color: var(--admin-shell-scrollbar-thumb, rgba(75, 85, 99, 0.5)) var(--admin-shell-scrollbar-track, rgba(255, 255, 255, 0.05)) !important;
   }
 }
 </style>

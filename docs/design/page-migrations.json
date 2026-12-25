@@ -2260,6 +2260,7 @@
           "styleGuard": true,
           "publicComponents": [
             "PBadge",
+            "PDataTable",
             "PEmptyState",
             "PIcon",
             "PIconButton",
@@ -2451,7 +2452,7 @@
         "详情保留模型映射、请求者身份、取消状态、上游证据与载荷去重，失败可单独重试，旧响应隔离；原列表留在详情下层以恢复焦点"
       ],
       "remaining": [
-        "复杂通用表格内部实现仍保留兼容层，IP 查询使用显式公共控件外观",
+        "错误记录使用 PDataTable，IP 查询保留专用组件；真实数据下的长字段和跨页操作仍待复核",
         "真实设备、读屏、跨浏览器和真实业务验收"
       ],
       "evidence": [

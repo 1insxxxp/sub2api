@@ -5,6 +5,9 @@
 export interface Column {
   key: string
   label: string
+  align?: 'start' | 'center' | 'end'
+  width?: number
+  minWidth?: number
   sortable?: boolean
   class?: string
   /** Exclude this column from mobile cards while preserving it in the desktop table. */

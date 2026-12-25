@@ -3,16 +3,18 @@
     <div class="ops-error-records-body">
       <IpGeoBatchToolbar passion :ips="rows.map((r) => r.client_ip)" @failed="emit('ipGeoBatchFailed')" />
 
-      <DataTable passion
-        :columns="columns" :mobile-layout="{ title: 'model', status: 'status', subtitle: 'user', summary: ['message', 'account', 'created_at'] }"
-        :data="rows"
+      <PDataTable
+        :caption="t('admin.ops.errorLog.viewErrors')"
+        :columns="columns"
+        :rows="rows"
+        row-key="id"
+        mobile-subtitle="user"
+        :desktop-from="768"
         :loading="loading"
         clickable-rows
-        server-side-sort
-        default-sort-key="created_at"
-        default-sort-order="desc"
-        @sort="onSort"
-        @rowClick="(row) => emit('openErrorDetail', row.id)"
+        :sort="sort"
+        @update:sort="onSort"
+        @row-activate="(row) => emit('openErrorDetail', row.id)"
       >
         <template #cell-created_at="{ row }">
           <span
@@ -151,7 +153,7 @@
         </template>
 
         <template #empty><PEmptyState :title="t('admin.ops.errorLog.noErrors')" illustration="empty" /></template>
-      </DataTable>
+      </PDataTable>
     </div>
 
     <div class="ops-error-pagination">
@@ -168,14 +170,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import DataTable from '@/components/common/DataTable.vue'
-import { PBadge, PEmptyState, PIcon, PIconButton, PPagination, type Tone } from '@/components/passion'
+import { PBadge, PDataTable, PEmptyState, PIcon, PIconButton, PPagination, type Tone } from '@/components/passion'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import type { OpsErrorLog } from '@/api/admin/ops'
-import type { Column } from '@/components/common/types'
+import type { PDataTableColumn, PDataTableSort } from '@/components/passion'
 import { formatDateTime } from '../utils/opsFormatters'
 import { mapErrorCategory } from '@/utils/errorCategory'
 import { errorDisplayStatus, mapErrorSortKey } from '@/utils/errorBadges'
@@ -184,26 +185,26 @@ const { t } = useI18n()
 
 // 列序对齐管理端用量明细:身份(用户→Key→账号)→ 请求形态(平台→模型→端点→分组→类型)
 // → 结果(状态→消息)→ 时间→UA→IP→操作
-const allColumns = computed<Column[]>(() => [
-  { key: 'user', label: t('admin.ops.errorLog.user') },
-  { key: 'api_key', label: t('admin.ops.errorLog.apiKey') },
-  { key: 'account', label: t('admin.ops.errorLog.account') },
-  { key: 'platform', label: t('admin.ops.errorLog.platform') },
-  { key: 'model', label: t('admin.ops.errorLog.model'), sortable: true },
-  { key: 'endpoint', label: t('admin.ops.errorLog.endpoint') },
-  { key: 'group', label: t('admin.ops.errorLog.group') },
-  { key: 'type', label: t('admin.ops.errorLog.type') },
-  { key: 'category', label: t('usage.errors.category') },
-  { key: 'status', label: t('admin.ops.errorLog.status'), sortable: true },
-  { key: 'message', label: t('admin.ops.errorLog.message') },
-  { key: 'created_at', label: t('admin.ops.errorLog.time'), sortable: true },
-  { key: 'user_agent', label: t('usage.userAgent') },
-  { key: 'client_ip', label: t('admin.ops.errorLog.ip') },
-  { key: 'actions', label: t('admin.ops.errorLog.action') },
+const allColumns = computed<PDataTableColumn[]>(() => [
+  { key: 'user', mobileRole: 'detail', label: t('admin.ops.errorLog.user') },
+  { key: 'api_key', mobileRole: 'detail', label: t('admin.ops.errorLog.apiKey') },
+  { key: 'account', mobileRole: 'summary', label: t('admin.ops.errorLog.account') },
+  { key: 'platform', mobileRole: 'detail', label: t('admin.ops.errorLog.platform') },
+  { key: 'model', mobileRole: 'identity', label: t('admin.ops.errorLog.model'), sortable: true },
+  { key: 'endpoint', mobileRole: 'detail', label: t('admin.ops.errorLog.endpoint') },
+  { key: 'group', mobileRole: 'detail', label: t('admin.ops.errorLog.group') },
+  { key: 'type', mobileRole: 'detail', label: t('admin.ops.errorLog.type') },
+  { key: 'category', mobileRole: 'detail', label: t('usage.errors.category') },
+  { key: 'status', mobileRole: 'status', label: t('admin.ops.errorLog.status'), sortable: true },
+  { key: 'message', mobileRole: 'summary', label: t('admin.ops.errorLog.message') },
+  { key: 'created_at', mobileRole: 'summary', label: t('admin.ops.errorLog.time'), sortable: true },
+  { key: 'user_agent', mobileRole: 'detail', label: t('usage.userAgent') },
+  { key: 'client_ip', mobileRole: 'detail', label: t('admin.ops.errorLog.ip') },
+  { key: 'actions', mobileRole: 'actions', label: t('admin.ops.errorLog.action') },
 ])
 
 // 传入 visibleColumnKeys 时按其过滤(列设置);未传则全量(Ops 弹窗等使用方)
-const columns = computed<Column[]>(() => {
+const columns = computed<PDataTableColumn[]>(() => {
   const visibleColumns = props.visibleColumnKeys
     ? allColumns.value.filter((c) => props.visibleColumnKeys!.includes(c.key))
     : allColumns.value
@@ -300,8 +301,12 @@ interface Emits {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-function onSort(key: string, order: 'asc' | 'desc') {
-  emit('sort', mapErrorSortKey(key), order)
+const sort = ref<PDataTableSort>({ key: 'created_at', direction: 'desc' })
+
+function onSort(next: PDataTableSort | null) {
+  // The error log API requires a direction even when the table clears its sort.
+  sort.value = next ?? { key: sort.value.key, direction: 'asc' }
+  emit('sort', mapErrorSortKey(sort.value.key), sort.value.direction)
 }
 
 function statusTone(code: number): Tone {

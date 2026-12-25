@@ -88,8 +88,15 @@ describe('OpsErrorLogTable column order', () => {
     ])
     expect(wrapper.findAll('tbody td')[1].text()).toBe('boom')
 
-    await headers[0].trigger('click')
-    expect(wrapper.emitted('sort')).toEqual([['created_at', 'asc']])
+    const time = headers[0].get('button')
+    await time.trigger('click')
+    await time.trigger('click')
+    await time.trigger('click')
+    expect(wrapper.emitted('sort')).toEqual([
+      ['created_at', 'asc'], ['created_at', 'desc'], ['created_at', 'asc'],
+    ])
+    await wrapper.get('tbody tr').trigger('click')
+    expect(wrapper.emitted('openErrorDetail')).toEqual([[1]])
     wrapper.unmount()
   })
 
@@ -154,7 +161,7 @@ describe('OpsErrorLogTable interactions', () => {
     expect(wrapper.text()).toContain('provider-model')
     expect(wrapper.get('[data-testid="error-downstream-status"]').attributes('data-tone')).toBe('warning')
     const statusHeader = wrapper.findAll('thead th').find(header => header.text() === 'admin.ops.errorLog.status')!
-    await statusHeader.trigger('click')
+    await statusHeader.get('button').trigger('click')
     expect(wrapper.emitted('sort')).toEqual([['status_code', 'asc']])
     wrapper.unmount()
   })
