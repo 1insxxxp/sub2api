@@ -842,6 +842,59 @@
       ]
     },
     {
+      "id": "account-authorization",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/components/account/OAuthAuthorizationFlow.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PRadioGroup",
+            "PFormField",
+            "PInput",
+            "PTextarea",
+            "PButton",
+            "PIconButton",
+            "PIcon",
+            "PInlineAlert"
+          ]
+        },
+        {
+          "path": "frontend/src/components/account/OAuthCredentialInput.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PFormField",
+            "PTextarea",
+            "PBadge",
+            "PInlineAlert",
+            "PButton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/account/CreateAccountModal.vue",
+          "styleGuard": false,
+          "publicComponents": [
+            "PButton"
+          ]
+        }
+      ],
+      "regions": [
+        "新建账号与重新授权共用的授权方式、手动步骤、批量输入、帮助与反馈",
+        "创建弹窗当前步骤及页脚操作"
+      ],
+      "compatibility": [
+        "保留平台能力、方法顺序、草稿、回调解析、计数、事件参数和父组件暴露接口"
+      ],
+      "remaining": [
+        "重新授权外层弹窗、真实授权、真机、读屏与跨浏览器仍待验收"
+      ],
+      "evidence": [
+        "docs/design/account-authorization.md",
+        "frontend/src/components/account/__tests__/OAuthAuthorizationFlow.spec.ts",
+        "frontend/passion-preview/check_account_authorization.py"
+      ]
+    },
+    {
       "id": "admin-data-import",
       "status": "review",
       "sources": [

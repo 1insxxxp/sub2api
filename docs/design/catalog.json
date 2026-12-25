@@ -76,6 +76,7 @@
     { "name": "AccountPlatformPicker", "status": "adopted", "source": "vercel-account-platform-search", "components": ["PFormField", "PCombobox"] },
     { "name": "AccountChoiceFields", "status": "adopted", "source": "vercel-native-radio", "components": ["PRadioGroup", "PButton", "PIcon", "PInlineAlert"] },
     { "name": "AccountGeminiOAuth", "status": "adopted", "source": "vercel-native-radio", "components": ["PRadioGroup", "PSelect", "PFormField", "PBadge", "PButton", "PIcon", "PInlineAlert"] },
+    { "name": "AccountAuthorization", "status": "adopted", "source": "vercel-authorization-textarea", "components": ["PRadioGroup", "PFormField", "PInput", "PTextarea", "PButton", "PIconButton", "PIcon", "PInlineAlert", "PBadge"] },
     {
       "name": "AccountScheduledTests",
       "status": "adopted",

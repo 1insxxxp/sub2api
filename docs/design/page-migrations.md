@@ -1,5 +1,9 @@
 # 页面迁移台账
 
+## 账号授权流程
+
+`account-authorization` 覆盖创建和重新授权的共用步骤、输入方式与批量字段。保留草稿、回调解析、原始事件和暴露接口。外层弹窗和真实授权仍待验证，状态保持 `review`。见[复用规范](account-authorization.md)。
+
 ## Gemini 授权选择
 
 `account-gemini-oauth` 覆盖创建账号的 Gemini OAuth 类型、等级与相关提示，保留原选择函数、能力回退和请求参数。授权第二步、API Key 等级、Vertex 凭据、其他平台与编辑弹窗继续单独迁移，单元保持 `review`。见[复用规范](account-gemini-oauth.md)。

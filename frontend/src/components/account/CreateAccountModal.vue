@@ -5,38 +5,14 @@
     width="wide"
     @close="handleClose"
   >
-    <!-- Step Indicator for OAuth accounts -->
-    <div v-if="isOAuthFlow" class="mb-6 flex items-center justify-center">
-      <div class="flex items-center space-x-4">
-        <div class="flex items-center">
-          <div
-            :class="[
-              'flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold',
-              step >= 1 ? 'bg-primary-500 text-white' : 'bg-gray-200 text-gray-500 dark:bg-dark-600'
-            ]"
-          >
-            1
-          </div>
-          <span class="ml-2 text-sm font-medium text-gray-700 dark:text-gray-300">{{
-            t('admin.accounts.oauth.authMethod')
-          }}</span>
-        </div>
-        <div class="h-0.5 w-8 bg-gray-300 dark:bg-dark-600" />
-        <div class="flex items-center">
-          <div
-            :class="[
-              'flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold',
-              step >= 2 ? 'bg-primary-500 text-white' : 'bg-gray-200 text-gray-500 dark:bg-dark-600'
-            ]"
-          >
-            2
-          </div>
-          <span class="ml-2 text-sm font-medium text-gray-700 dark:text-gray-300">{{
-            oauthStepTitle
-          }}</span>
-        </div>
-      </div>
-    </div>
+    <ol v-if="isOAuthFlow" class="account-create-steps" data-testid="account-create-steps">
+      <li :aria-current="step === 1 ? 'step' : undefined">
+        <span aria-hidden="true">01</span>{{ t('admin.accounts.oauth.authMethod') }}
+      </li>
+      <li :aria-current="step === 2 ? 'step' : undefined">
+        <span aria-hidden="true">02</span>{{ oauthStepTitle }}
+      </li>
+    </ol>
 
     <!-- Step 1: Basic Info -->
     <form
@@ -3080,6 +3056,7 @@
     <!-- Step 2: OAuth Authorization -->
     <div v-else class="space-y-5">
       <OAuthAuthorizationFlow
+        hide-title
         ref="oauthFlowRef"
         :add-method="form.platform === 'anthropic' ? addMethod : 'oauth'"
         :auth-url="currentAuthUrl"
@@ -3117,83 +3094,19 @@
     </div>
 
     <template #footer>
-      <div v-if="step === 1" class="flex justify-end gap-3">
-        <button @click="handleClose" type="button" class="btn btn-secondary">
-          {{ t('common.cancel') }}
-        </button>
-        <button
-          type="submit"
-          form="create-account-form"
-          :disabled="submitting"
-          class="btn btn-primary"
-          data-tour="account-form-submit"
-        >
-          <svg
-            v-if="submitting"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              class="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="4"
-            ></circle>
-            <path
-              class="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            ></path>
-          </svg>
-          {{
-            isOAuthFlow
-              ? t('common.next')
-              : submitting
-                ? t('admin.accounts.creating')
-                : t('common.create')
-          }}
-        </button>
+      <div v-if="step === 1" class="account-create-actions">
+        <PButton @click="handleClose">{{ t('common.cancel') }}</PButton>
+        <PButton type="submit" form="create-account-form" variant="primary" :loading="submitting"
+          data-tour="account-form-submit">
+          {{ isOAuthFlow ? t('common.next') : submitting ? t('admin.accounts.creating') : t('common.create') }}
+        </PButton>
       </div>
-      <div v-else class="flex justify-between gap-3">
-        <button type="button" class="btn btn-secondary" @click="goBackToBasicInfo">
-          {{ t('common.back') }}
-        </button>
-        <button
-          v-if="isManualInputMethod"
-          type="button"
-          :disabled="!canExchangeCode"
-          class="btn btn-primary"
-          @click="handleExchangeCode"
-        >
-          <svg
-            v-if="currentOAuthLoading"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              class="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="4"
-            ></circle>
-            <path
-              class="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            ></path>
-          </svg>
-          {{
-            currentOAuthLoading
-              ? t('admin.accounts.oauth.verifying')
-              : t('admin.accounts.oauth.completeAuth')
-          }}
-        </button>
+      <div v-else class="account-create-actions account-create-authorization">
+        <PButton data-testid="account-authorization-back" @click="goBackToBasicInfo">{{ t('common.back') }}</PButton>
+        <PButton v-if="isManualInputMethod" variant="primary" data-testid="account-authorization-exchange"
+          :disabled="!canExchangeCode" :loading="currentOAuthLoading" @click="handleExchangeCode">
+          {{ currentOAuthLoading ? t('admin.accounts.oauth.verifying') : t('admin.accounts.oauth.completeAuth') }}
+        </PButton>
       </div>
     </template>
   </BaseDialog>
@@ -6994,6 +6907,20 @@ const handleCookieAuth = async (sessionKey: string) => {
 </script>
 
 <style scoped>
+.account-create-steps, .account-create-actions { display: flex; align-items: center; gap: var(--p-space-12); min-width: 0; }
+.account-create-steps { margin-bottom: var(--p-space-20); color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.account-create-steps li { display: flex; gap: var(--p-space-8); align-items: baseline; min-width: 0; overflow-wrap: anywhere; }
+.account-create-steps li + li::before { content: ''; align-self: center; flex: 0 0 var(--p-space-16); height: 1px; background: var(--p-color-border-control); }
+.account-create-steps li[aria-current] { color: var(--p-color-text); font-weight: 600; }
+.account-create-steps span { flex: none; font: var(--p-type-code); }
+.account-create-actions { flex-wrap: wrap; justify-content: flex-end; width: 100%; }
+.account-create-authorization { justify-content: space-between; }
+.account-create-actions button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .account-create-steps { display: grid; gap: var(--p-space-4); }
+  .account-create-steps li + li::before { display: none; }
+  .account-create-actions { gap: var(--p-space-8); }
+}
 .gemini-official-link { display: inline-flex; align-items: center; min-height: var(--p-size-touch-target); color: var(--p-color-text); text-decoration: underline; text-underline-offset: 3px; }
 .gemini-official-link:hover { color: var(--p-color-text-secondary); }
 .gemini-official-link:focus-visible { outline: 2px solid var(--p-color-input-focus); outline-offset: 3px; }

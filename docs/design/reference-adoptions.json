@@ -52,6 +52,40 @@
       ]
     },
     {
+      "id": "vercel-authorization-textarea",
+      "source": "https://vercel.com/geist/textarea",
+      "observed": [
+        "Multiline input with a neutral boundary and focus treatment in both themes",
+        "Associated helper text, readonly, disabled and error examples"
+      ],
+      "passionRule": "Use a named field and linked help for multiline values. Keep the readonly URL and its copy button separate. Use the parent dialog for flow state and actions.",
+      "patterns": [
+        "AccountAuthorization"
+      ],
+      "components": [
+        "PRadioGroup",
+        "PFormField",
+        "PInput",
+        "PTextarea",
+        "PButton",
+        "PIconButton",
+        "PIcon",
+        "PInlineAlert",
+        "PBadge"
+      ],
+      "implementation": [
+        "frontend/src/components/passion/controls/PTextarea.vue",
+        "frontend/src/components/account/OAuthAuthorizationFlow.vue",
+        "frontend/src/components/account/OAuthCredentialInput.vue"
+      ],
+      "status": "adopted",
+      "evidence": [
+        "docs/design/account-authorization.md",
+        "frontend/src/components/account/__tests__/OAuthAuthorizationFlow.spec.ts",
+        "frontend/passion-preview/check_account_authorization.py"
+      ]
+    },
+    {
       "id": "vercel-account-platform-search",
       "source": "https://vercel.com/geist/combobox",
       "observed": [

@@ -105,6 +105,7 @@ const name = ref('')
 | `AccountPlatformPicker` 模式 | `PFormField`、`PCombobox` | 创建账号 | [账号平台选择](account-platform-picker.md)收纳完整长目录，查询与选中分离。动态清单和切换后的业务默认值仍由账号表单管理。 |
 | `AccountChoiceFields` 模式 | `PRadioGroup`、`PButton`、`PIcon`、`PInlineAlert` | 创建账号 | [账号选择字段](account-choice-fields.md)统一类别、供应商模式与 API 协议。保留原始值、说明、动态目录和默认端点，桌面换行、手机纵排。 |
 | `GeminiOAuthFields` | `PRadioGroup`、`PSelect`、`PFormField`、`PBadge`、`PButton`、`PInlineAlert` | 创建 Gemini 账号 | [Gemini 授权选择](account-gemini-oauth.md)保留授权类型、独立等级与能力限制，项目链接位于单选标签之外，禁用原因支持触屏读取。 |
+| `OAuthAuthorizationFlow`、`OAuthCredentialInput` | `PRadioGroup`、`PFormField`、`PInput`、`PTextarea`、`PBadge`、`PButton`、`PIconButton`、`PIcon`、`PInlineAlert` | 新建和重新授权 | [账号授权流程](account-authorization.md)复用只读链接、标签、帮助和批量输入，授权参数由父组件处理。 |
 | `ScheduledTestsPanel` | `ScheduledTestPlanForm`、`PCombobox`、`PSwitch`、`PCodeBlock`、`PInlineAlert` | 账号管理 | [定时测试](account-scheduled-tests.md)共用新增与编辑字段，计划和结果使用细分隔列表，保留自动恢复、失败重试及删除确认。 |
 | `MemberRecordList` | `PMenu`、`PCombobox`、`PSelect`、`PPagination` | 已接入 | [记录行与分组](specs/overlays.md#pdialog)统一使用 `.p-record-list` 与 `.p-record-row`。用户信息复用 `UserDialogIdentity`，分组说明复用 `UserKeyGroupOption`。 |
 | `AccessPolicyEditor` | `PSettingsSection`、`PCheckbox`、`PSearchInput`、`PStatusBadge` | 已接入 | [权限选择网格](specs/inputs.md#pcheckbox)使用 `.p-choice-grid` 与 `description` 插槽。领域组件 `AccessKeyChoices` 只增删当前值，`AdminKeySecret` 只负责展示、复制和关闭，二者不持久化密钥。 |
