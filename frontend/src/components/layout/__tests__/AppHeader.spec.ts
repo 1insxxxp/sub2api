@@ -240,12 +240,12 @@ describe('AppHeader shared admin shell', () => {
     expect(link.text()).toContain('nav.modelPlaza')
   })
 
-  it('hides the locale switcher until sm and keeps the mobile action row on one line', async () => {
+  it('keeps the locale switcher visible and keeps the mobile action row on one line', async () => {
     const wrapper = await mountHeader()
     const locale = wrapper.get('[data-test="header-locale-switcher"]')
 
-    expect(locale.classes()).toContain('hidden')
-    expect(locale.classes()).toContain('sm:block')
+    expect(locale.classes()).not.toContain('hidden')
+    expect(locale.classes()).not.toContain('sm:block')
     expect(styleSource).toMatch(/\.app-header-actions\s*\{[^}]*flex-nowrap/)
   })
 
