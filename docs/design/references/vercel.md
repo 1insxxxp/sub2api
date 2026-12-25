@@ -34,6 +34,8 @@
 
 `AccountPlatformPicker` 实点 Geist Combobox 的搜索与回车选择，长平台目录使用 `PFormField` 和 `PCombobox`。保留完整目录、厂商图标与原有平台切换函数，不从查询文字自动创建平台。手机继续使用现有可见视口定位和 44px 选项目标，详见[账号平台选择](../account-platform-picker.md)。
 
+`AccountChoiceFields` 复核 Geist Radio 的点击、方向键与组选中状态。类别、接入模式和协议复用公共 `PRadioGroup`，保留名称下的说明、至少 44px 行目标和手机纵排。平台端点与账号类型继续由原表单管理，详见[账号选择字段](../account-choice-fields.md)。
+
 `MemberActionForm` 参考团队设置 Members 的角色筛选和 Billing 的分区层级。实点菜单后按 Esc 返回原按钮；桌面菜单行 36px、文字 14px、横向内边距 8px、圆角 6px。账单分区标题 20/26、600。充值来源跨行和操作后余额固定展示是本站业务适配，不复制参考工作区的数据。
 
 `ActionConfirmation` 参考 [Geist 危险操作确认](https://vercel.com/geist/destructive-action-modal)。使用 `PConfirmDialog` 的 480px 桌面布局和手机底部面板，标题、对象、影响说明与分隔操作栏按[浮层契约](../specs/overlays.md)组合。普通确认不代替业务已有的口令、权限或二次验证。

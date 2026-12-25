@@ -11,13 +11,36 @@
     {
       "id": "vercel-native-radio",
       "source": "https://vercel.com/geist/radio",
-      "observed": ["Neutral outlined circles and compact labels in light and dark examples", "Default choices respond to click and arrow selection; disabled examples retain selection", "Fieldset and legend preserve the group label"],
+      "observed": [
+        "Neutral outlined circles and compact labels in light and dark examples",
+        "Default choices respond to click and arrow selection; disabled examples retain selection",
+        "Fieldset and legend preserve the group label"
+      ],
       "passionRule": "Use native same-name radios with one Tab entry, typed controlled values and 44px option rows. Keep null empty, render readonly text and restore checked state after rejected parent updates.",
-      "patterns": ["AccountEditorBasics"],
-      "components": ["PRadioGroup", "PFormField", "PInput", "PTextarea"],
-      "implementation": ["frontend/src/components/passion/controls/PRadioGroup.vue", "frontend/src/components/account/AccountBasicFields.vue", "frontend/src/components/account/AnthropicCacheTTLField.vue"],
+      "patterns": [
+        "AccountEditorBasics",
+        "AccountChoiceFields"
+      ],
+      "components": [
+        "PRadioGroup",
+        "PFormField",
+        "PInput",
+        "PTextarea"
+      ],
+      "implementation": [
+        "frontend/src/components/passion/controls/PRadioGroup.vue",
+        "frontend/src/components/account/AccountBasicFields.vue",
+        "frontend/src/components/account/AnthropicCacheTTLField.vue"
+      ],
       "status": "adopted",
-      "evidence": ["docs/design/account-editor-basics.md", "frontend/src/components/passion/__tests__/radioGroup.spec.ts", "frontend/passion-preview/check_account_basics.py"]
+      "evidence": [
+        "docs/design/account-editor-basics.md",
+        "frontend/src/components/passion/__tests__/radioGroup.spec.ts",
+        "frontend/passion-preview/check_account_basics.py",
+        "docs/design/account-choice-fields.md",
+        "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
+        "frontend/passion-preview/check_account_choices.py"
+      ]
     },
     {
       "id": "vercel-account-platform-search",

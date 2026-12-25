@@ -280,3 +280,13 @@ Vitest 提示仓库 Browserslist 数据过期。本轮没有更新该依赖数�
 从独立 Git 索引导出的源码复跑同组 4 个测试文件，共 98 项通过。工作区另外两项公共 combobox 测试属于未提交修改，未打入本次提交。独立源码的完整类型检查、目标 ESLint、设计检查和 30 项检查器测试通过，临时 3137 端口的平台矩阵 24 组及基础字段矩阵 24 组均通过。工作区基础字段矩阵也通过 24 组。独立截图位于 `/tmp/passion-account-platform-isolated` 和 `/tmp/passion-account-platform-basics-isolated`。
 
 浏览器使用合成账户并阻断业务写入与外部请求。未调用真实账号创建、上游模型或生产接口。移动真机软键盘、读屏和 Firefox/WebKit 待验收，迁移单元保持 `review`。沿用现有依赖，既有 Browserslist 数据较旧提醒保留。
+
+## 账号类别与协议
+
+2026 年 12 月 25 日。创建账号的类别、供应商接入模式与 API 协议复用公开 `PRadioGroup`，桌面可换行、手机纵排。保留原始枚举、说明、动态 profile、引导锚点、默认端点、watcher 与提交校验。详见[领域契约](account-choice-fields.md)。本单元没有迁移 Gemini OAuth 子类型、授权、模型、高级设置或编辑弹窗的同类字段。
+
+工作区定向 Vitest 7 个文件共 138 项通过，包含账号创建、公共单选、平台搜索和蛋黄工具栏回归。目标账号文件 ESLint 通过。`check_account_choices.py` 在 320、390、768、1024、1280、1440px 的浅深主题及中英文共 24 组通过，覆盖类别与模式完整选项、协议清单、单一 Tab 入口、方向键循环、44px 目标、说明关联、名称与额度草稿保留、关闭回焦及横向溢出。截图位于 `/tmp/passion-account-choices-final`，人工复核了桌面浅色中文类别与手机深色英文模式。
+
+工作区完整前端类型检查、设计检查与 30 项检查器测试通过。从独立 Git 索引导出的提交源码复跑账号及公共控件 4 个测试文件，共 115 项通过，类型检查、目标 ESLint、设计检查和 30 项检查器测试通过。临时 3137 端口通过相同类别与协议矩阵 24 组，另复测 320 与 1440px 的浅深主题基础字段 8 组和中英文平台选择 8 组。截图分别位于 `/tmp/passion-account-choices-isolated`、`/tmp/passion-account-choices-basics-isolated` 和 `/tmp/passion-account-choices-platform-isolated`。本次导出保留已提交的公共 combobox 8 项测试，没有纳入工作区另外两项未提交的 combobox 测试。蛋黄工具栏在主目录的 18 组浏览器场景也复测通过，截图位于 `/tmp/passion-support-toolbar-recheck`。
+
+浏览器使用合成管理员并拦截业务写入，外部网络被阻断。未创建真实账号、调用上游模型或操作生产数据。移动真机、读屏与 Firefox/WebKit 仍待验收，迁移单元保持 `review`。既有 Browserslist 数据较旧提醒保留。

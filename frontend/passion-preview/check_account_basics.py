@@ -73,7 +73,7 @@ def check(browser, args, width, theme, kind):
         opener = page.locator('.account-create-action')
         opener.click()
         panel = page.get_by_role('dialog').filter(has=page.locator('#create-account-form'))
-        panel.get_by_role('button', name='Claude Console', exact=False).click()
+        panel.get_by_role('radio', name='Claude Console', exact=False).check()
     else:
         opener = rows.nth(1).get_by_role('button', name='编辑', exact=True)
         opener.click()

@@ -772,6 +772,36 @@
       ]
     },
     {
+      "id": "account-choice-fields",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/components/account/CreateAccountModal.vue",
+          "styleGuard": false,
+          "publicComponents": [
+            "PRadioGroup",
+            "PButton",
+            "PIcon",
+            "PInlineAlert"
+          ]
+        }
+      ],
+      "regions": [
+        "创建账号的类别、供应商接入模式与 API 协议选择"
+      ],
+      "compatibility": [
+        "保留类别与模式原始值、完整说明、动态供应商 profile、引导锚点、原 watcher 与创建校验，不改变默认端点和凭据构建"
+      ],
+      "remaining": [
+        "Gemini OAuth 子类型、授权、编辑弹窗同类字段、模型及高级配置仍需迁移，真实保存、移动真机、读屏和跨浏览器待验收"
+      ],
+      "evidence": [
+        "docs/design/account-choice-fields.md",
+        "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
+        "frontend/passion-preview/check_account_choices.py"
+      ]
+    },
+    {
       "id": "admin-data-import",
       "status": "review",
       "sources": [

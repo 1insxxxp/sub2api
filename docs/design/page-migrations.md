@@ -1,5 +1,10 @@
 # 页面迁移台账
 
+## 账号类别与协议
+
+`account-choice-fields` 覆盖创建弹窗的账号类别、供应商接入模式和 API 协议。复用公共单选，保留说明、原始值、动态 profile、引导锚点、默认端点和提交校验。Gemini OAuth 子类型、授权、编辑弹窗的同类字段、模型及高级配置仍需逐项处理，本单元保持 `review`。见[复用规范](account-choice-fields.md)。
+
+
 ## 账号基础表单
 
 `account-editor-basics` 覆盖创建和编辑共用的名称、备注及 Anthropic 缓存时长。保留名称必填条件、上游同步、引导定位和所有提交参数。该单元只登记这三个区域，平台、认证、模型映射和高级配置仍需逐项迁移。见[复用规范](account-editor-basics.md)。
