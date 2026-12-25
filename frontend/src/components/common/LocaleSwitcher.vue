@@ -1,25 +1,14 @@
 <template>
-  <div class="relative" ref="dropdownRef">
-    <button
-      @click="toggleDropdown"
+  <div class="locale-switcher relative" ref="dropdownRef">
+    <PIconButton
+      data-test="locale-switcher-trigger"
+      icon="globe"
+      :label="alternateLocale?.name ?? currentLocale?.name ?? t('common.locale')"
       :disabled="switching"
-      class="group flex min-w-[6.5rem] items-center gap-2 rounded-xl border border-slate-200/80 bg-white/80 px-2.5 py-1.5 text-sm font-semibold text-slate-600 shadow-sm shadow-slate-950/5 ring-1 ring-white/70 transition-colors duration-200 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-70 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:ring-white/5 dark:hover:border-blue-400/25 dark:hover:bg-blue-500/10 dark:hover:text-blue-200"
-      :title="currentLocale?.name"
       aria-haspopup="menu"
       :aria-expanded="isOpen"
-    >
-      <span class="flex h-6 w-6 items-center justify-center rounded-md bg-blue-50 text-[13px] text-slate-700 ring-1 ring-blue-100 dark:bg-blue-500/10 dark:text-slate-100 dark:ring-blue-400/20">{{ currentLocale?.flag }}</span>
-      <span class="min-w-0 flex-1 truncate text-left">
-        <span class="hidden sm:inline">{{ currentLocale?.code.toUpperCase() }}</span>
-        <span class="sm:hidden">{{ currentLocale?.code.toUpperCase() }}</span>
-      </span>
-      <Icon
-        name="chevronDown"
-        size="xs"
-        class="text-slate-400 transition-transform duration-200 group-hover:text-blue-500"
-        :class="{ 'rotate-180 text-blue-500': isOpen }"
-      />
-    </button>
+      @click="toggleDropdown"
+    />
 
     <transition name="dropdown">
       <div
@@ -68,6 +57,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PIconButton } from '@/components/passion'
 import Icon from '@/components/icons/Icon.vue'
 import { setLocale, availableLocales } from '@/i18n'
 
@@ -79,6 +69,7 @@ const switching = ref(false)
 
 const currentLocaleCode = computed(() => locale.value)
 const currentLocale = computed(() => availableLocales.find((l) => l.code === locale.value))
+const alternateLocale = computed(() => availableLocales.find((l) => l.code !== locale.value))
 
 function toggleDropdown() {
   isOpen.value = !isOpen.value
@@ -116,6 +107,10 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.locale-switcher {
+  color: var(--p-color-text-secondary);
+}
+
 .dropdown-enter-active,
 .dropdown-leave-active {
   transition:

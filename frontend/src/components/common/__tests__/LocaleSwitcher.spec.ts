@@ -41,6 +41,16 @@ function mountSwitcher() {
 }
 
 describe('LocaleSwitcher', () => {
+  it('uses the same globe icon button as the public homepage preferences', () => {
+    const wrapper = mountSwitcher()
+    const trigger = wrapper.get('[data-test="locale-switcher-trigger"]')
+
+    expect(trigger.classes()).toContain('p-icon-button')
+    expect(trigger.attributes('aria-label')).toBe('English')
+    expect(trigger.attributes('aria-haspopup')).toBe('menu')
+    expect(trigger.find('[data-icon="globe"]').exists()).toBe(true)
+  })
+
   it('renders a simplified compact language menu', async () => {
     const wrapper = mountSwitcher()
 

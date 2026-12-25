@@ -57,7 +57,7 @@
         </router-link>
 
         <!-- Language Switcher -->
-        <div data-test="header-locale-switcher" class="hidden sm:block">
+        <div data-test="header-locale-switcher">
           <LocaleSwitcher />
         </div>
 
@@ -1173,8 +1173,7 @@ watch(
 .app-header-shell .app-header-actions { gap: 0.5rem; }
 
 .app-header-shell :deep(.app-header-mobile-action:not(.app-header-user-trigger)),
-.app-header-shell .app-header-doc-link,
-.app-header-shell :deep([data-test="header-locale-switcher"] > div > button) {
+.app-header-shell .app-header-doc-link {
   border: 1px solid var(--header-rule) !important;
   border-radius: 8px;
   min-height: 2.25rem;
@@ -1195,7 +1194,6 @@ watch(
 
 .app-header-shell :deep(.app-header-mobile-action:not(.app-header-user-trigger):hover:not(:disabled)),
 .app-header-shell .app-header-doc-link:hover,
-.app-header-shell :deep([data-test="header-locale-switcher"] > div > button:hover),
 .app-header-shell .app-header-action-models.router-link-active,
 .app-header-shell :deep(.app-header-mobile-action[aria-expanded="true"]:not(.app-header-user-trigger)) {
   background: var(--header-hover) !important;

@@ -178,7 +178,14 @@ html.workspace-console-theme.passion-ui .app-header-page-title p { display: none
 
 html.workspace-console-theme.passion-ui .app-header-actions { gap: var(--p-space-8); }
 
-html.workspace-console-theme.passion-ui .app-header-shell :is(.app-header-doc-link, [data-test="header-locale-switcher"] > div > button, .app-header-action-models, .app-header-mobile-action:not(.app-header-action-navigation)) {
+@media (max-width: 1023px), (pointer: coarse) {
+  html.workspace-console-theme.passion-ui .app-header-shell .app-header-icon-button {
+    min-width: var(--p-size-touch-target);
+    min-height: var(--p-size-touch-target);
+  }
+}
+
+html.workspace-console-theme.passion-ui .app-header-shell :is(.app-header-doc-link, .app-header-action-models, .app-header-mobile-action:not(.app-header-action-navigation)) {
   min-height: var(--p-size-control-default);
   border-radius: var(--p-radius-control);
   box-shadow: none;
