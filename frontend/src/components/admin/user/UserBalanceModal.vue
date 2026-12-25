@@ -1,84 +1,74 @@
 <template>
-  <BaseDialog :show="show" :title="operation === 'add' ? t('admin.users.deposit') : t('admin.users.withdraw')" width="narrow" :z-index="70" @close="handleClose">
-    <form v-if="user" id="balance-form" class="space-y-5" @submit.prevent="handleBalanceSubmit">
-      <div class="admin-form-section flex items-center gap-3 space-y-0">
-        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100">
-          <span class="text-lg font-medium text-primary-700">{{ user.email.charAt(0).toUpperCase() }}</span>
-        </div>
-        <div class="min-w-0 flex-1">
-          <p class="break-all font-medium text-gray-900 dark:text-gray-100">{{ user.email }}</p>
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('admin.users.currentBalance') }}: ${{ formatBalance(user.balance) }}</p>
-        </div>
+  <BaseDialog :show="show" :title="operation === 'add' ? t('admin.users.deposit') : t('admin.users.withdraw')"
+    width="narrow" :z-index="70" @close="handleClose">
+    <form v-if="user" id="balance-form" class="p-fields" @submit.prevent="handleBalanceSubmit">
+      <div class="balance-details">
+        <strong>{{ user.email }}</strong>
+        <dl class="p-amount-lines">
+          <dt>{{ t('admin.users.currentBalance') }}</dt><dd>${{ formatBalance(user.balance) }}</dd>
+        </dl>
       </div>
-
-      <div v-if="operation === 'subtract'" class="admin-form-section space-y-3">
-        <div>
-          <label for="refund-recharge" class="input-label">{{ t('admin.users.refundSourceRecharge') }}</label>
-          <select id="refund-recharge" v-model.number="sourceRechargeID" class="input" required :disabled="rechargesLoading || rechargesFailed || submitting">
-            <option value="" disabled>{{ t('admin.users.selectRefundSourceRecharge') }}</option>
-            <option v-for="recharge in rechargeOptions" :key="recharge.id" :value="recharge.id" :disabled="!isRefundable(recharge)">
-              {{ rechargeLabel(recharge) }}
-            </option>
-          </select>
+      <div v-if="operation === 'subtract'" class="p-form-divider balance-details">
+        <PFormField id="refund-recharge" :label="t('admin.users.refundSourceRecharge')" required>
+          <PSelect id="refund-recharge" :model-value="sourceRechargeID || null" :options="sourceOptions"
+            :label="t('admin.users.refundSourceRecharge')" :placeholder="t('admin.users.selectRefundSourceRecharge')"
+            :disabled="rechargesLoading || rechargesFailed || submitting || !sourceOptions.length" aria-required="true"
+            @update:model-value="sourceRechargeID = $event ?? ''" />
+        </PFormField>
+        <PSpinner v-if="rechargesLoading" :label="t('common.loading')" announce />
+        <PInlineAlert v-else-if="rechargesFailed" tone="danger" urgent>
+          {{ t('admin.users.failedToLoadRefundableRecharges') }}
+          <template #actions>
+            <PButton size="compact" data-testid="recharges-retry" @click="loadRecharges(currentPage)">{{ t('common.retry') }}</PButton>
+          </template>
+        </PInlineAlert>
+        <p v-else-if="!recharges.length" class="p-help" role="status">{{ t('admin.users.noRefundableRecharges') }}</p>
+        <div v-if="totalPages > 1" class="balance-pages">
+          <PIconButton icon="chevronLeft" size="compact" :label="t('pagination.previous')"
+            :disabled="rechargesLoading || submitting || currentPage <= 1" @click="loadRecharges(currentPage - 1)" />
+          <span aria-live="polite">{{ currentPage }} / {{ totalPages }}</span>
+          <PIconButton icon="chevronRight" size="compact" :label="t('pagination.next')" data-testid="recharges-next"
+            :disabled="rechargesLoading || submitting || currentPage >= totalPages" @click="loadRecharges(currentPage + 1)" />
         </div>
-        <p v-if="rechargesLoading" role="status" class="text-sm text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</p>
-        <div v-else-if="rechargesFailed" role="alert" class="flex items-center justify-between gap-3 text-sm text-red-600 dark:text-red-400">
-          <span>{{ t('admin.users.failedToLoadRefundableRecharges') }}</span>
-          <button type="button" data-testid="recharges-retry" class="btn btn-secondary shrink-0" @click="loadRecharges(currentPage)">{{ t('common.retry') }}</button>
-        </div>
-        <p v-else-if="!recharges.length" class="text-sm text-gray-500 dark:text-gray-400">{{ t('admin.users.noRefundableRecharges') }}</p>
-        <div v-if="totalPages > 1" class="flex items-center justify-between gap-2 text-sm">
-          <button type="button" class="btn btn-secondary" :disabled="rechargesLoading || submitting || currentPage <= 1" @click="loadRecharges(currentPage - 1)">{{ t('pagination.previous') }}</button>
-          <span class="text-gray-500 dark:text-gray-400">{{ currentPage }} / {{ totalPages }}</span>
-          <button type="button" data-testid="recharges-next" class="btn btn-secondary" :disabled="rechargesLoading || submitting || currentPage >= totalPages" @click="loadRecharges(currentPage + 1)">{{ t('pagination.next') }}</button>
-        </div>
-        <div v-if="selectedRecharge" class="space-y-3 text-sm">
-          <dl class="grid grid-cols-2 gap-x-3 gap-y-2">
-            <dt class="text-gray-500 dark:text-gray-400">{{ t('admin.users.refundOriginalAmount') }}</dt>
-            <dd class="text-right font-medium text-gray-900 dark:text-gray-100">${{ formatBalance(selectedRecharge.amount) }}</dd>
-            <dt class="text-gray-500 dark:text-gray-400">{{ t('admin.users.refundAlreadyRefunded') }}</dt>
-            <dd class="text-right text-gray-900 dark:text-gray-100">${{ formatBalance(selectedRecharge.refunded_amount) }}</dd>
-            <dt class="text-gray-500 dark:text-gray-400">{{ t('admin.users.refundRemainingAmount') }}</dt>
-            <dd class="text-right font-medium text-gray-900 dark:text-gray-100">${{ formatBalance(selectedRecharge.refundable_amount) }}</dd>
+        <template v-if="selectedRecharge">
+          <dl class="p-amount-lines">
+            <dt>{{ t('admin.users.refundOriginalAmount') }}</dt><dd>${{ formatBalance(selectedRecharge.amount) }}</dd>
+            <dt>{{ t('admin.users.refundAlreadyRefunded') }}</dt><dd>${{ formatBalance(selectedRecharge.refunded_amount) }}</dd>
+            <dt>{{ t('admin.users.refundRemainingAmount') }}</dt><dd><strong>${{ formatBalance(selectedRecharge.refundable_amount) }}</strong></dd>
             <template v-if="selectedRecharge.rebate_amount !== null">
-              <dt class="text-gray-500 dark:text-gray-400">{{ t('admin.users.refundOriginalRebate') }}</dt>
-              <dd class="text-right text-gray-900 dark:text-gray-100">${{ formatBalance(selectedRecharge.rebate_amount) }}</dd>
+              <dt>{{ t('admin.users.refundOriginalRebate') }}</dt><dd>${{ formatBalance(selectedRecharge.rebate_amount) }}</dd>
             </template>
           </dl>
-          <p v-if="selectedRecharge.notes" class="break-words text-gray-500 dark:text-gray-400">{{ selectedRecharge.notes }}</p>
-          <p v-if="selectedRecharge.rebate_status === 'unknown'" role="status" class="text-amber-700 dark:text-amber-400">{{ t('admin.users.refundUnknownRebate') }}</p>
-          <p v-else-if="selectedRecharge.rebate_status === 'none'" class="text-gray-500 dark:text-gray-400">{{ t('admin.users.refundNoRebate') }}</p>
-          <p v-else class="text-gray-500 dark:text-gray-400">{{ t('admin.users.refundRebateHint') }}</p>
-          <p v-if="selectedRecharge.blocked_reason" role="alert" class="text-amber-700 dark:text-amber-400">{{ blockedReasonLabel(selectedRecharge.blocked_reason) }}</p>
-        </div>
+          <p v-if="selectedRecharge.notes" class="p-help">{{ selectedRecharge.notes }}</p>
+          <PInlineAlert v-if="selectedRecharge.rebate_status === 'unknown'" tone="warning">{{ t('admin.users.refundUnknownRebate') }}</PInlineAlert>
+          <p v-else class="p-help">{{ t(selectedRecharge.rebate_status === 'none' ? 'admin.users.refundNoRebate' : 'admin.users.refundRebateHint') }}</p>
+          <PInlineAlert v-if="selectedRecharge.blocked_reason" tone="warning" urgent>{{ blockedReasonLabel(selectedRecharge.blocked_reason) }}</PInlineAlert>
+        </template>
       </div>
-
-      <div class="admin-form-section">
-        <label for="balance-amount" class="input-label">{{ operation === 'add' ? t('admin.users.depositAmount') : t('admin.users.withdrawAmount') }}</label>
-        <div class="relative flex gap-2">
-          <div class="relative flex-1">
-            <div class="absolute left-3 top-1/2 -translate-y-1/2 font-medium text-gray-500">$</div>
-            <input id="balance-amount" v-model.number="form.amount" type="number" step="any" min="0" :max="operation === 'subtract' && !retryRefund ? maxRefundAmount : undefined" required class="input pl-8" :disabled="submitting" />
+      <PFormField id="balance-amount" :label="operation === 'add' ? t('admin.users.depositAmount') : t('admin.users.withdrawAmount')" required>
+        <div class="p-form-row">
+          <div class="p-input">
+            <span aria-hidden="true">$</span>
+            <input id="balance-amount" v-model.number="form.amount" type="number" inputmode="decimal" step="any" min="0"
+              :max="operation === 'subtract' && !retryRefund ? maxRefundAmount : undefined" required :disabled="submitting" />
           </div>
-          <button v-if="operation === 'subtract'" type="button" data-testid="refund-all" class="btn btn-secondary whitespace-nowrap" :disabled="!selectedRecharge || !isRefundable(selectedRecharge) || rechargesLoading || rechargesFailed || submitting" @click="fillAllBalance">{{ t('admin.users.withdrawAll') }}</button>
+          <PButton v-if="operation === 'subtract'" data-testid="refund-all"
+            :disabled="!selectedRecharge || !isRefundable(selectedRecharge) || rechargesLoading || rechargesFailed || submitting"
+            @click="fillAllBalance">{{ t('admin.users.withdrawAll') }}</PButton>
         </div>
-      </div>
-      <div class="admin-form-section">
-        <label for="balance-notes" class="input-label">{{ t('admin.users.notes') }}</label>
-        <textarea id="balance-notes" v-model="form.notes" rows="3" class="input" :disabled="submitting"></textarea>
-      </div>
-      <div v-if="form.amount > 0" class="admin-surface p-4">
-        <div class="flex items-center justify-between text-sm">
-          <span class="text-gray-700 dark:text-gray-300">{{ t('admin.users.newBalance') }}:</span>
-          <span class="font-bold text-gray-900 dark:text-gray-100">${{ formatBalance(calculateNewBalance()) }}</span>
-        </div>
-      </div>
+      </PFormField>
+      <PFormField id="balance-notes" :label="t('admin.users.notes')">
+        <PTextarea id="balance-notes" v-model="form.notes" :rows="3" :disabled="submitting" />
+      </PFormField>
     </form>
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button class="btn btn-secondary" @click="handleClose">{{ t('common.cancel') }}</button>
-        <button type="submit" form="balance-form" :disabled="!canSubmit" class="btn" :class="operation === 'add' ? 'bg-emerald-600 text-white' : 'btn-danger'">{{ submitting ? t('common.saving') : t('common.confirm') }}</button>
-      </div>
+      <dl v-if="user && form.amount > 0" class="p-amount-lines" aria-live="polite">
+        <dt>{{ t('admin.users.newBalance') }}</dt><dd><strong>${{ formatBalance(calculateNewBalance()) }}</strong></dd>
+      </dl>
+      <PButton @click="handleClose">{{ t('common.cancel') }}</PButton>
+      <PButton type="submit" form="balance-form" :loading="submitting" :disabled="!canSubmit" :variant="operation === 'add' ? 'primary' : 'danger'">
+        {{ submitting ? t('common.saving') : t('common.confirm') }}
+      </PButton>
     </template>
   </BaseDialog>
 </template>
@@ -92,6 +82,7 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 import type { AdminUser } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import { PButton, PFormField, PIconButton, PInlineAlert, PSelect, PSpinner, PTextarea } from '@/components/passion'
 
 const props = defineProps<{ show: boolean, user: AdminUser | null, operation: 'add' | 'subtract' }>()
 const emit = defineEmits(['close', 'success'])
@@ -175,6 +166,12 @@ const rechargeLabel = (recharge: RefundableRecharge) => {
   const pending = recharge.rebate_status === 'pending' ? ` · ${t('admin.users.refundRebatePending')}` : ''
   return `#${recharge.id} · ${type} · $${formatBalance(recharge.amount)}${date}${pending}`
 }
+
+const sourceOptions = computed(() => rechargeOptions.value.map(item => ({
+  value: item.id,
+  label: rechargeLabel(item),
+  disabled: !isRefundable(item)
+})))
 
 const loadRecharges = async (page: number) => {
   if (!props.show || !props.user || props.operation !== 'subtract') return
@@ -292,3 +289,10 @@ const handleBalanceSubmit = async () => {
   }
 }
 </script>
+
+<style scoped>
+.balance-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-8); overflow-wrap: anywhere; }
+.balance-details > strong { font-weight: 500; }
+.balance-pages { display: flex; align-items: center; justify-content: flex-end; gap: var(--p-space-8); color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.balance-details :deep(.p-select-trigger > span) { white-space: normal; padding-block: var(--p-space-6); overflow-wrap: anywhere; }
+</style>

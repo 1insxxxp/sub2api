@@ -672,6 +672,20 @@
   ],
   "units": [
     {
+      "id": "member-action-form",
+      "status": "review",
+      "sources": [
+        { "path": "frontend/src/components/admin/user/UserEditModal.vue", "publicComponents": ["PButton", "PCheckbox", "PFormField", "PIconButton", "PInput", "PSelect", "PTextarea"], "styleGuard": true },
+        { "path": "frontend/src/components/admin/user/UserSupportAccessControl.vue", "publicComponents": ["PButton", "PCheckbox", "PInlineAlert"], "styleGuard": true },
+        { "path": "frontend/src/components/user/UserAttributeForm.vue", "publicComponents": ["PCheckbox", "PFormField", "PInput", "PSelect", "PSpinner", "PTextarea"], "styleGuard": true },
+        { "path": "frontend/src/components/admin/user/UserBalanceModal.vue", "publicComponents": ["PButton", "PFormField", "PIconButton", "PInlineAlert", "PSelect", "PSpinner", "PTextarea"], "styleGuard": true }
+      ],
+      "regions": ["Member editing, independent workbench access, custom attributes and balance adjustments"],
+      "compatibility": ["Preserve role verification, numeric text attributes, explicit refund source and idempotent retries."],
+      "remaining": ["Physical devices, screen readers, real permissions and transactions were not exercised."],
+      "evidence": ["frontend/passion-preview/check_user_forms.py", "frontend/src/components/admin/user/__tests__/UserBalanceModal.spec.ts", "frontend/src/components/user/__tests__/UserAttributeForm.spec.ts"]
+    },
+    {
       "id": "responsive-form-dialog",
       "status": "review",
       "sources": [

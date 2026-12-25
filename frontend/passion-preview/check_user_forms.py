@@ -10,10 +10,19 @@ from check_admin import ADMIN, mock_api
 from check_public import intercept
 
 
-USER = dict(id=88, email='desk@example.invalid', username='Desk', role='user', status='active',
+USER = dict(id=88, email='desk@example.invalid', username='Desk', role='sub_admin', status='active',
             balance=40, concurrency=3, created_at='2026-12-03T10:00:00Z', subscriptions=[])
+SOURCE = dict(id=49, type='admin_balance', amount=26.125, refunded_amount=6, refundable_amount=20.125,
+              rebate_amount=2.6125, rebate_status='known', refundable=True, used_at='2026-12-21T12:30:00Z',
+              notes='Reference' * 6)
 FIXTURES = {
     '/admin/users': dict(items=[USER], total=1, pages=1, page=1, page_size=20),
+    '/admin/users/88/attributes': [dict(attribute_id=44, value='keep')],
+    '/admin/user-attributes': [dict(id=44, type='text', name='备注属性', required=False, enabled=True, key='memo')],
+    '/admin/users/88/workbench-access': dict(commission=False, affiliate_leaderboard=False, user_support=True),
+    '/admin/users/88/refundable-recharges': dict(items=[
+        dict(SOURCE, id=48, refundable=False, rebate_status='pending'), SOURCE
+    ], total=2, pages=1, page=1, page_size=15),
     '/admin/users/88/platform-quotas': dict(platform_quotas=[
         dict(platform='anthropic', daily_limit_usd=45, daily_usage_usd=12.5, weekly_usage_usd=17, monthly_usage_usd=32),
         dict(platform='future_' * 6, daily_limit_usd=0, monthly_limit_usd=312.5),
@@ -77,9 +86,10 @@ def check(browser, args, width, theme):
           return {width:rect.width, bottom:rect.bottom, radius:style.borderTopLeftRadius, color:style.backgroundColor,
             header:el.querySelector('.modal-header').offsetHeight,
             title:[title.fontSize,title.lineHeight], spaced:first.right < last.left && first.left-rect.left <= 13 && rect.right-last.right <= 13,
-            overflow:[...el.querySelectorAll('.modal-body, .modal-footer, form, .quota-table, .quota-field, .p-field')]
+            overflow:[...el.querySelectorAll('.modal-body, .modal-footer, form, .quota-table, .quota-field, .p-field, .p-amount-lines, .p-form-row, .p-form-pair, .p-form-divider')]
               .filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>x.className),
-            sizes:buttons.map(b=>b.offsetHeight), footer:footer.offsetHeight};
+            sizes:buttons.map(b=>b.offsetHeight), footer:footer.offsetHeight,
+            summary:footer.querySelector('.p-amount-lines')?.offsetHeight || 0};
         }''')
         assert not metrics['overflow'] and metrics['spaced'], (name, metrics)
         assert metrics['radius'] == '12px' and metrics['title'] == ['20px', '26px'], metrics
@@ -91,7 +101,7 @@ def check(browser, args, width, theme):
             assert metrics['width'] == 540, metrics
         assert min(metrics['sizes']) >= (44 if width < 1024 else 32), metrics
         if width >= 1024:
-            assert metrics['footer'] == 56, metrics
+            assert metrics['footer'] == 56 + (8 + metrics['summary'] if metrics['summary'] else 0), metrics
         if args.screenshots:
             page.screenshot(path=args.screenshots / f'{name}-{width}-{theme}.png', animations='disabled')
 
@@ -121,8 +131,60 @@ def check(browser, args, width, theme):
     expect(panel).to_be_hidden()
     expect(opener).to_be_focused()
 
-    page.locator('.action-menu-trigger:visible').first.click()
-    page.locator('.action-menu-content').get_by_role('button', name='平台限额').click()
+    page.locator('.p-data-table').get_by_role('button', name='编辑', exact=True).first.click()
+    expect(panel.get_by_label('备注属性')).to_have_value('keep')
+    expect(panel.locator('[data-test=workbench-access-user_support]')).to_be_checked()
+    inspect('edit')
+    panel.get_by_role('button', name='生成随机密码').click()
+    expect(panel.get_by_role('button', name='复制密码')).to_be_enabled()
+    role = panel.get_by_role('combobox')
+    role.click()
+    expect(panel.get_by_role('option')).to_have_count(3)
+    assert panel.get_by_role('option').first.bounding_box()['height'] >= (44 if width < 1024 else 36)
+    page.keyboard.press('Escape')
+    expect(role).to_be_focused()
+    panel.locator('[data-test=workbench-access-commission]').check()
+    expect(panel.locator('[data-test=support-access-save]')).to_be_enabled()
+    panel.get_by_label('备注属性').scroll_into_view_if_needed()
+    inspect('permissions')
+    close.click()
+    expect(panel).to_be_hidden()
+
+    def open_action(label):
+        page.locator('.action-menu-trigger:visible').first.click()
+        page.locator('.action-menu-content').get_by_role('button', name=label, exact=True).click()
+
+    open_action('充值')
+    panel.locator('#balance-amount').fill('0.00125')
+    expect(panel.locator('dd').last).to_have_text('$40.00125')
+    inspect('deposit', normal=False)
+    close.click()
+    expect(panel).to_be_hidden()
+
+    open_action('退款')
+    expect(panel.locator('button[type=submit]')).to_be_disabled()
+    picker = panel.locator('#refund-recharge')
+    picker.click()
+    expect(panel.get_by_role('option').first).to_have_attribute('aria-disabled', 'true')
+    expect(panel.get_by_role('option').last).to_be_in_viewport()
+    inspect('sources', normal=False)
+    page.keyboard.press('Enter')
+    expect(picker).to_contain_text('#49')
+    panel.get_by_test_id('refund-all').click()
+    expect(panel.locator('#balance-amount')).to_have_value('20.125')
+    expect(panel.locator('dd').last).to_have_text('$19.875')
+    expect(panel.locator('footer dd')).to_be_in_viewport()
+    expect(panel.locator('button[type=submit]')).to_be_enabled()
+    panel.locator('#balance-notes').scroll_into_view_if_needed()
+    inspect('refund', normal=False)
+    right_edges = panel.locator('dd').evaluate_all('(els) => els.map(x=>x.getBoundingClientRect().right)')
+    assert len(right_edges) == 6 and max(right_edges) - min(right_edges) < 1, right_edges
+    panel.locator('#balance-amount').fill('21')
+    expect(panel.locator('button[type=submit]')).to_be_disabled()
+    close.click()
+    expect(panel).to_be_hidden()
+
+    open_action('平台限额')
     fields = panel.locator('tbody input')
     expect(fields.first).to_have_value('45')
     inspect('quota', normal=False)

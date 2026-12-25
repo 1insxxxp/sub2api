@@ -46,8 +46,6 @@ const mountModal = (concurrency: number) => mount(UserEditModal, {
         props: ['show', 'title'],
         template: '<div v-if="show"><slot /><slot name="footer" /></div>'
       },
-      Select: true,
-      Icon: true,
       UserAttributeForm: true,
       TotpStepUpDialog: true
     }
@@ -87,5 +85,22 @@ describe('UserEditModal concurrency', () => {
 
     expect(showError).toHaveBeenCalledWith('admin.users.concurrencyNonNegative')
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('uses the same role, password and redemption controls as the create form', async () => {
+    const wrapper = mountModal(0)
+    const role = wrapper.get('[role="combobox"]')
+    await role.trigger('click')
+    await wrapper.findAll('[role="option"]')[1].trigger('click')
+    await wrapper.get('[aria-label="admin.users.generatePassword"]').trigger('click')
+    expect(wrapper.get('[aria-label="admin.users.copyPassword"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-test="balance-redeem-code-toggle"]').setValue(true)
+    await wrapper.get('textarea').setValue('test notes')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(update).toHaveBeenCalledWith(7, expect.objectContaining({
+      password: expect.stringMatching(/^.{16}$/), role: 'sub_admin', notes: 'test notes',
+      balance_redeem_code_enabled: true, concurrency: 0, rpm_limit: 0
+    }))
   })
 })

@@ -51,6 +51,14 @@ async function openRefund() {
   return wrapper
 }
 
+type RefundView = Awaited<ReturnType<typeof openRefund>>
+const source = (view: RefundView, id: number) =>
+  view.findAll('[role=option]').find(option => option.text().startsWith(`#${id} ·`))
+async function selectSource(view: RefundView, id: number) {
+  await view.get('#refund-recharge').trigger('click')
+  await source(view, id)!.trigger('click')
+}
+
 describe('manual refund recharge selection', () => {
   it('requires an explicit source and submits its id with a refund request id', async () => {
     mocks.getRefundableRecharges.mockResolvedValue(page())
@@ -60,7 +68,7 @@ describe('manual refund recharge selection', () => {
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
     await wrapper.get('form').trigger('submit')
     expect(mocks.updateBalance).not.toHaveBeenCalled()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(mocks.updateBalance).toHaveBeenCalledWith(1, 10, 'subtract', '', {
@@ -71,7 +79,7 @@ describe('manual refund recharge selection', () => {
   it('limits all to the selected recharge remainder and rejects amounts above it', async () => {
     mocks.getRefundableRecharges.mockResolvedValue(page())
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('[data-testid="refund-all"]').trigger('click')
     expect((wrapper.get('input[type="number"]').element as HTMLInputElement).value).toBe('40')
     await wrapper.get('input[type="number"]').setValue('41')
@@ -83,7 +91,7 @@ describe('manual refund recharge selection', () => {
   it('also limits all by the user balance', async () => {
     mocks.getRefundableRecharges.mockResolvedValue(page([recharge(10, { refundable_amount: 100 })]))
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('[data-testid="refund-all"]').trigger('click')
     expect((wrapper.get('input[type="number"]').element as HTMLInputElement).value).toBe('50')
   })
@@ -95,9 +103,12 @@ describe('manual refund recharge selection', () => {
       recharge(12, { refundable: false, blocked_reason: 'Order has a pending refund' })
     ]))
     const wrapper = await openRefund()
-    expect(wrapper.get('option[value="11"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('option[value="12"]').attributes('disabled')).toBeDefined()
-    await wrapper.get('select').setValue('10')
+    expect(source(wrapper, 11)?.attributes('aria-disabled')).toBe('true')
+    expect(source(wrapper, 12)?.attributes('aria-disabled')).toBe('true')
+    await selectSource(wrapper, 11)
+    expect(wrapper.get('#refund-recharge').text()).toBe('admin.users.selectRefundSourceRecharge')
+    await wrapper.get('#refund-recharge').trigger('keydown', { key: 'Escape' })
+    await selectSource(wrapper, 10)
     expect(wrapper.text()).toContain('admin.users.refundUnknownRebate')
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
     await wrapper.get('input[type="number"]').setValue('10')
@@ -114,7 +125,7 @@ describe('manual refund recharge selection', () => {
     mocks.getRefundableRecharges.mockResolvedValueOnce(page([recharge(10)], 2))
       .mockResolvedValueOnce(page([recharge(10, { refundable: false, blocked_reason: reason })], 2))
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('input[type="number"]').setValue('10')
     await wrapper.get('[data-testid="recharges-next"]').trigger('click'); await flushPromises()
 
@@ -127,7 +138,7 @@ describe('manual refund recharge selection', () => {
     mocks.getRefundableRecharges.mockResolvedValue(page())
     mocks.updateBalance.mockRejectedValue(new Error('Try again'))
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('input[type="number"]').setValue('10')
     await wrapper.get('form').trigger('submit'); await flushPromises()
     await wrapper.get('form').trigger('submit'); await flushPromises()
@@ -143,7 +154,7 @@ describe('manual refund recharge selection', () => {
       .mockResolvedValueOnce(page([recharge(10, { refundable_amount: 0, refundable: false })], 2))
     mocks.updateBalance.mockRejectedValueOnce(new Error('Response lost')).mockResolvedValueOnce({})
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('input[type="number"]').setValue('40')
     await wrapper.get('textarea').setValue('Original reason')
     await wrapper.get('form').trigger('submit'); await flushPromises()
@@ -166,7 +177,7 @@ describe('manual refund recharge selection', () => {
       .mockRejectedValueOnce(new Error('Offline'))
     mocks.updateBalance.mockRejectedValueOnce(new Error('Response lost')).mockResolvedValueOnce({})
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('input[type="number"]').setValue('10')
     await wrapper.get('form').trigger('submit'); await flushPromises()
     const firstRequest = mocks.updateBalance.mock.calls[0]
@@ -182,7 +193,7 @@ describe('manual refund recharge selection', () => {
       .mockResolvedValueOnce(page([recharge(10, { refundable_amount: 5 })], 2))
     mocks.updateBalance.mockRejectedValueOnce(new Error('Response lost'))
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('input[type="number"]').setValue('10')
     await wrapper.get('form').trigger('submit'); await flushPromises()
     await wrapper.get('[data-testid="recharges-next"]').trigger('click'); await flushPromises()
@@ -197,11 +208,11 @@ describe('manual refund recharge selection', () => {
   it('preserves the selected recharge across pages', async () => {
     mocks.getRefundableRecharges.mockResolvedValueOnce(page([recharge(10)], 2)).mockResolvedValueOnce(page([recharge(20)], 2))
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('[data-testid="recharges-next"]').trigger('click')
     await flushPromises()
     expect(mocks.getRefundableRecharges).toHaveBeenLastCalledWith(1, 2, 15)
-    expect((wrapper.get('select').element as HTMLSelectElement).value).toBe('10')
+    expect(wrapper.get('#refund-recharge').text()).toContain('#10 ·')
     await wrapper.get('input[type="number"]').setValue('1')
     await wrapper.get('form').trigger('submit'); await flushPromises()
     expect(mocks.updateBalance.mock.calls[0][4].source_recharge_id).toBe(10)
@@ -214,9 +225,9 @@ describe('manual refund recharge selection', () => {
     await wrapper.setProps({ user: { ...user, id: 2 } })
     await flushPromises()
     old.resolve(page([recharge(10)])); await flushPromises()
-    expect(wrapper.find('option[value="20"]').exists()).toBe(true)
-    expect(wrapper.find('option[value="10"]').exists()).toBe(false)
-    expect((wrapper.get('select').element as HTMLSelectElement).value).toBe('')
+    expect(source(wrapper, 20)).toBeDefined()
+    expect(source(wrapper, 10)).toBeUndefined()
+    expect(wrapper.get('#refund-recharge').text()).toBe('admin.users.selectRefundSourceRecharge')
   })
 
   it('shows a retry for a loading failure without allowing a refund', async () => {
@@ -225,7 +236,7 @@ describe('manual refund recharge selection', () => {
     expect(wrapper.text()).toContain('admin.users.failedToLoadRefundableRecharges')
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
     await wrapper.get('[data-testid="recharges-retry"]').trigger('click'); await flushPromises()
-    expect(wrapper.find('option[value="10"]').exists()).toBe(true)
+    expect(source(wrapper, 10)).toBeDefined()
   })
 
   it('ignores a previous refund completion after switching users', async () => {
@@ -233,7 +244,7 @@ describe('manual refund recharge selection', () => {
     mocks.getRefundableRecharges.mockResolvedValue(page())
     mocks.updateBalance.mockReturnValueOnce(request.promise)
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('input[type="number"]').setValue('10')
     await wrapper.get('form').trigger('submit')
     await wrapper.setProps({ user: { ...user, id: 2 } }); await flushPromises()
@@ -257,12 +268,12 @@ describe('manual refund recharge selection', () => {
     mocks.getRefundableRecharges.mockResolvedValue(page([recharge(10), recharge(20)]))
     mocks.updateBalance.mockRejectedValue(new Error('Try again'))
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('input[type="number"]').setValue('10')
     await wrapper.get('form').trigger('submit'); await flushPromises()
     const first = mocks.updateBalance.mock.calls[0][4].refund_request_id
     if (field === 'amount') await wrapper.get('input[type="number"]').setValue('11')
-    else await wrapper.get('select').setValue('20')
+    else await selectSource(wrapper, 20)
     await wrapper.get('form').trigger('submit'); await flushPromises()
     expect(mocks.updateBalance.mock.calls[1][4].refund_request_id).not.toBe(first)
   })
@@ -272,7 +283,7 @@ describe('manual refund recharge selection', () => {
     mocks.getRefundableRecharges.mockResolvedValue(page())
     mocks.updateBalance.mockReturnValueOnce(request.promise)
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('input[type="number"]').setValue('10')
     await wrapper.get('form').trigger('submit')
     if (action === 'close') {
@@ -288,7 +299,7 @@ describe('manual refund recharge selection', () => {
   it('explains a recharge that earned no rebate and allows its refund', async () => {
     mocks.getRefundableRecharges.mockResolvedValue(page([recharge(10, { rebate_status: 'none', rebate_amount: 0 })]))
     const wrapper = await openRefund()
-    await wrapper.get('select').setValue('10')
+    await selectSource(wrapper, 10)
     await wrapper.get('input[type="number"]').setValue('10')
     expect(wrapper.text()).toContain('admin.users.refundNoRebate')
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()

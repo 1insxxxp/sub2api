@@ -1,103 +1,58 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.users.editUser')"
-    width="normal"
-    @close="$emit('close')"
-  >
-    <form v-if="user" id="edit-user-form" @submit.prevent="handleUpdateUser" class="space-y-5">
-      <div class="admin-form-section">
-        <label class="input-label">{{ t('admin.users.email') }}</label>
-        <input v-model="form.email" type="email" class="input" />
-      </div>
-      <div class="admin-form-section">
-        <label class="input-label">{{ t('admin.users.password') }}</label>
-        <div class="flex gap-2">
-          <div class="relative flex-1">
-            <input v-model="form.password" type="text" class="input pr-10" :placeholder="t('admin.users.enterNewPassword')" />
-            <button v-if="form.password" type="button" @click="copyPassword" class="admin-inline-action absolute right-2 top-1/2 min-h-8 min-w-8 -translate-y-1/2 p-1" :class="passwordCopied ? 'text-green-500' : 'text-gray-400'">
-              <svg v-if="passwordCopied" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
-              <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" /></svg>
-            </button>
-          </div>
-          <button type="button" @click="generatePassword" class="btn btn-secondary px-3">
-            <Icon name="refresh" size="md" />
-          </button>
+  <BaseDialog :show="show" :title="t('admin.users.editUser')" width="normal" @close="$emit('close')">
+    <form v-if="user" id="edit-user-form" class="p-fields" @submit.prevent="handleUpdateUser">
+      <PFormField v-slot="{ controlId }" :label="t('admin.users.email')">
+        <PInput :id="controlId" v-model="form.email" type="email" />
+      </PFormField>
+      <PFormField v-slot="{ controlId }" :label="t('admin.users.password')">
+        <div class="p-form-row">
+          <PInput :id="controlId" v-model="form.password" type="text" autocomplete="new-password"
+            :placeholder="t('admin.users.enterNewPassword')" @update:model-value="passwordCopied = false" />
+          <PIconButton :icon="passwordCopied ? 'check' : 'copy'" variant="secondary" :disabled="!form.password"
+            :label="t(passwordCopied ? 'admin.users.passwordCopied' : 'admin.users.copyPassword')" @click="copyPassword" />
+          <PIconButton icon="refresh" variant="secondary" :label="t('admin.users.generatePassword')" @click="generatePassword" />
         </div>
+      </PFormField>
+      <div class="p-form-pair">
+        <PFormField v-slot="{ controlId }" :label="t('admin.users.username')">
+          <PInput :id="controlId" v-model="form.username" type="text" />
+        </PFormField>
+        <PFormField v-slot="{ controlId }" :label="t('admin.users.form.roleLabel')">
+          <PSelect :id="controlId" v-model="form.role" :options="roleOptions" :label="t('admin.users.form.roleLabel')" />
+        </PFormField>
       </div>
-      <div class="admin-form-section">
-        <label class="input-label">{{ t('admin.users.username') }}</label>
-        <input v-model="form.username" type="text" class="input" />
+      <PFormField v-slot="{ controlId }" :label="t('admin.users.notes')">
+        <PTextarea :id="controlId" v-model="form.notes" :rows="3" />
+      </PFormField>
+      <div class="p-form-pair">
+        <PFormField v-slot="{ controlId, describedBy }" :label="t('admin.users.columns.concurrency')" :help="t('admin.users.form.concurrencyHint')">
+          <div class="p-input">
+            <input :id="controlId" v-model.number="form.concurrency" type="number" min="0" step="1" inputmode="numeric"
+              :aria-describedby="describedBy" :placeholder="t('admin.users.form.concurrencyPlaceholder')" data-test="concurrency-input" />
+          </div>
+        </PFormField>
+        <PFormField v-slot="{ controlId, describedBy }" :label="t('admin.users.form.rpmLimit')" :help="t('admin.users.form.rpmLimitHint')">
+          <div class="p-input">
+            <input :id="controlId" v-model.number="form.rpm_limit" type="number" min="0" step="1" inputmode="numeric"
+              :aria-describedby="describedBy" :placeholder="t('admin.users.form.rpmLimitPlaceholder')" />
+          </div>
+        </PFormField>
       </div>
-      <div class="admin-form-section">
-        <label class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
-        <Select
-          v-model="form.role"
-          :options="roleOptions"
-          :searchable="false"
-        />
-      </div>
-      <div class="admin-form-section">
-        <label class="input-label">{{ t('admin.users.notes') }}</label>
-        <textarea v-model="form.notes" rows="3" class="input"></textarea>
-      </div>
-      <div class="admin-form-section">
-        <label class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
-        <input
-          v-model.number="form.concurrency"
-          type="number"
-          min="0"
-          step="1"
-          class="input"
-          :placeholder="t('admin.users.form.concurrencyPlaceholder')"
-          data-test="concurrency-input"
-        />
-        <p class="input-hint">{{ t('admin.users.form.concurrencyHint') }}</p>
-      </div>
-      <div class="admin-form-section">
-        <label class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
-        <input
-          v-model.number="form.rpm_limit"
-          type="number"
-          min="0"
-          step="1"
-          class="input"
-          :placeholder="t('admin.users.form.rpmLimitPlaceholder')"
-        />
-        <p class="input-hint">{{ t('admin.users.form.rpmLimitHint') }}</p>
-      </div>
-      <div class="admin-form-section">
-        <label class="flex items-start gap-3 rounded-lg border border-gray-200 bg-white/70 p-3 dark:border-dark-700 dark:bg-dark-900/40">
-          <input
-            v-model="form.balance_redeem_code_enabled"
-            data-test="balance-redeem-code-toggle"
-            type="checkbox"
-            class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-          <span class="min-w-0">
-            <span class="block text-sm font-medium text-gray-900 dark:text-white">
-              {{ t('admin.users.form.balanceRedeemCodeEnabled') }}
-            </span>
-            <span class="mt-1 block text-xs leading-5 text-gray-500 dark:text-dark-400">
-              {{ t('admin.users.form.balanceRedeemCodeEnabledHint') }}
-            </span>
-          </span>
-        </label>
+      <div class="p-form-divider">
+        <PCheckbox v-model="form.balance_redeem_code_enabled" data-test="balance-redeem-code-toggle"
+          :label="t('admin.users.form.balanceRedeemCodeEnabled')" aria-describedby="edit-user-redeem-help" />
+        <p id="edit-user-redeem-help" class="p-help">{{ t('admin.users.form.balanceRedeemCodeEnabledHint') }}</p>
       </div>
       <UserSupportAccessControl v-if="show && user.role === 'sub_admin'" :key="user.id" :user-id="user.id" />
-      <UserAttributeForm v-model="form.customAttributes" :user-id="user?.id" />
+      <UserAttributeForm v-model="form.customAttributes" :user-id="user.id" />
     </form>
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button @click="$emit('close')" type="button" class="btn btn-secondary">{{ t('common.cancel') }}</button>
-        <button type="submit" form="edit-user-form" :disabled="submitting" class="btn btn-primary">
-          {{ submitting ? t('admin.users.updating') : t('common.update') }}
-        </button>
-      </div>
+      <PButton @click="$emit('close')">{{ t('common.cancel') }}</PButton>
+      <PButton type="submit" form="edit-user-form" variant="primary" :loading="submitting">
+        {{ submitting ? t('admin.users.updating') : t('common.update') }}
+      </PButton>
     </template>
   </BaseDialog>
-
-  <!-- 角色提升为管理员时后端要求 step-up 2FA，弹出 TOTP 验证后自动重试 -->
   <TotpStepUpDialog :controller="stepUp" />
 </template>
 
@@ -109,10 +64,9 @@ import { useClipboard } from '@/composables/useClipboard'
 import { adminAPI } from '@/api/admin'
 import type { AdminUser, UserAttributeValuesMap } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Select from '@/components/common/Select.vue'
+import { PButton, PCheckbox, PFormField, PIconButton, PInput, PSelect, PTextarea } from '@/components/passion'
 import UserAttributeForm from '@/components/user/UserAttributeForm.vue'
 import UserSupportAccessControl from './UserSupportAccessControl.vue'
-import Icon from '@/components/icons/Icon.vue'
 import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 
@@ -125,7 +79,7 @@ const roleOptions = computed(() => [
   { value: 'user', label: t('admin.users.roles.user') },
   { value: 'sub_admin', label: t('admin.users.roles.sub_admin') },
   { value: 'admin', label: t('admin.users.roles.admin') }
-])
+] as const)
 const form = reactive({
   email: '',
   password: '',
@@ -146,6 +100,7 @@ watch(() => props.user, (u) => {
 }, { immediate: true })
 
 const generatePassword = () => {
+  passwordCopied.value = false
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%^&*'
   let p = ''; for (let i = 0; i < 16; i++) p += chars.charAt(Math.floor(Math.random() * chars.length))
   form.password = p

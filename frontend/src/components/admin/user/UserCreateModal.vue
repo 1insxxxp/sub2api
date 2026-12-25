@@ -10,7 +10,7 @@
         <PInput :id="controlId" v-model="form.email" type="email" required :placeholder="t('admin.users.enterEmail')" />
       </PFormField>
       <PFormField v-slot="{ controlId }" :label="t('admin.users.password')" required>
-        <div class="user-create-password">
+        <div class="p-form-row">
           <PInput :id="controlId" v-model="form.password" type="text" required :placeholder="t('admin.users.enterPassword')" />
           <PIconButton icon="refresh" variant="secondary" :label="t('admin.users.generatePassword')" @click="generateRandomPassword" />
         </div>
@@ -21,7 +21,7 @@
       <PFormField v-slot="{ controlId }" :label="t('admin.users.form.roleLabel')">
         <PSelect :id="controlId" v-model="form.role" :options="roleOptions" :label="t('admin.users.form.roleLabel')" />
       </PFormField>
-      <div class="user-create-limits">
+      <div class="p-form-pair">
         <PFormField v-slot="{ controlId }" :label="t('admin.users.columns.balance')">
           <div class="p-input"><input :id="controlId" v-model="form.balance" type="number" step="any" inputmode="decimal" /></div>
         </PFormField>
@@ -35,7 +35,7 @@
             :aria-describedby="describedBy" :placeholder="t('admin.users.form.rpmLimitPlaceholder')" />
         </div>
       </PFormField>
-      <div class="user-create-redeem">
+      <div class="p-form-divider">
         <PCheckbox v-model="form.balance_redeem_code_enabled" data-test="balance-redeem-code-toggle"
           :label="t('admin.users.form.balanceRedeemCodeEnabled')" aria-describedby="create-user-redeem-help" />
         <p id="create-user-redeem-help" class="p-help">{{ t('admin.users.form.balanceRedeemCodeEnabledHint') }}</p>
@@ -115,11 +115,3 @@ const generateRandomPassword = () => {
   form.password = p
 }
 </script>
-
-<style scoped>
-.user-create-password { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-8); }
-.user-create-limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-16); }
-.user-create-redeem { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
-.user-create-redeem .p-help { font: var(--p-type-caption); }
-@media (max-width: 359px) { .user-create-limits { grid-template-columns: minmax(0, 1fr); } }
-</style>

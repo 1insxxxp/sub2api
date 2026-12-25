@@ -9,6 +9,17 @@
   },
   "entries": [
     {
+      "id": "vercel-member-actions",
+      "source": "https://vercel.com/dashboard",
+      "observed": ["Members role menu: 36px items, 14px type, 8px horizontal padding, 6px corners and Escape focus return", "Billing sections: 20px/26px semibold headings"],
+      "passionRule": "Pair fields at sufficient panel width; keep touch targets at least 44px, wrap selected recharge text and pin the resulting balance alongside the action area.",
+      "patterns": ["MemberActionForm"],
+      "components": ["PFormField", "PInput", "PTextarea", "PSelect", "PCheckbox", "PIconButton", "PButton", "PInlineAlert"],
+      "implementation": ["frontend/src/components/passion/overlays/formDialog.css", "frontend/src/components/admin/user/UserEditModal.vue", "frontend/src/components/admin/user/UserBalanceModal.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/specs/overlays.md", "frontend/passion-preview/check_user_forms.py"]
+    },
+    {
       "id": "vercel-form-dialog",
       "source": "https://vercel.com/geist/modal",
       "observed": ["540px sticky form at desktop, radius 12px", "20px inset and a separate 56px footer with 12px padding", "full-width bottom sheet with rounded top corners on a 390px screen"],

@@ -14,6 +14,19 @@ beforeEach(() => {
 })
 
 describe('UserAttributeForm numeric values', () => {
+  it('preserves dropdown values and encodes multiple selections as a JSON string', async () => {
+    mocks.listEnabledDefinitions.mockResolvedValueOnce([
+      { id: 1, name: 'Tier', type: 'select', options: [{ label: 'Alpha', value: 'a' }] },
+      { id: 2, name: 'Tags', type: 'multi_select', options: [{ label: 'Beta', value: 'b' }] }
+    ])
+    const wrapper = mount(UserAttributeForm, { props: { modelValue: {} } })
+    await flushPromises()
+    await wrapper.get('[role=combobox]').trigger('click')
+    await wrapper.get('[role=option]').trigger('click')
+    await wrapper.get('input[type=checkbox]').setValue(true)
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([{ 1: 'a', 2: '["b"]' }])
+  })
+
   it.each(['42', '0', '-3'])('emits %s as a string accepted by the values API', async (value) => {
     const wrapper = mount(UserAttributeForm, { props: { modelValue: {} }, global: { stubs: { Select: true } } })
     await flushPromises()

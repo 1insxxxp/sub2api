@@ -1,26 +1,23 @@
 <template>
-  <section class="admin-form-section" data-test="support-access-control">
-    <h3 class="text-sm font-medium text-gray-900 dark:text-white">{{ t('userSupport.permission.title') }}</h3>
-    <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-dark-400">{{ t('userSupport.permission.description') }}</p>
-    <div class="mt-3 grid gap-2 sm:grid-cols-3">
-      <label v-for="item in permissionOptions" :key="item.key" class="flex min-h-11 items-center gap-2 rounded-lg border border-gray-200 bg-white/70 p-3 text-xs dark:border-dark-700 dark:bg-dark-900/40">
-        <input v-model="permissions[item.key]" :data-test="`workbench-access-${item.key}`" type="checkbox" :disabled="loading || saving || !loaded" class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-        <span>{{ t(item.label) }}</span>
-      </label>
+  <fieldset class="p-form-divider access-control" data-test="support-access-control">
+    <legend>{{ t('userSupport.permission.title') }}</legend>
+    <p class="p-help">{{ t('userSupport.permission.description') }}</p>
+    <div class="p-controls">
+      <PCheckbox v-for="item in permissionOptions" :key="item.key" v-model="permissions[item.key]"
+        :label="t(item.label)" :data-test="`workbench-access-${item.key}`" :disabled="loading || saving || !loaded" />
     </div>
-    <div class="mt-2 flex flex-wrap items-center justify-end gap-3">
-      <span v-if="message" :role="failed ? 'alert' : 'status'" class="text-xs" :class="failed ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'">{{ t(message) }}</span>
-      <button v-if="!loaded && !loading" type="button" class="btn btn-secondary min-h-10 text-xs" @click="load">{{ t('userSupport.permission.retry') }}</button>
-      <button v-if="loaded" data-test="support-access-save" type="button" class="btn btn-secondary min-h-10 text-xs" :disabled="loading || saving || !changed" @click="save">
-        {{ t(saving ? 'userSupport.permission.saving' : 'userSupport.permission.save') }}
-      </button>
-    </div>
-  </section>
+    <PInlineAlert v-if="message" :urgent="failed" :tone="failed ? 'danger' : 'success'">{{ t(message) }}</PInlineAlert>
+    <PButton v-if="!loaded && !loading" size="compact" @click="load">{{ t('userSupport.permission.retry') }}</PButton>
+    <PButton v-if="loaded" data-test="support-access-save" size="compact" :loading="saving" :disabled="loading || !changed" @click="save">
+      {{ t(saving ? 'userSupport.permission.saving' : 'userSupport.permission.save') }}
+    </PButton>
+  </fieldset>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PButton, PCheckbox, PInlineAlert } from '@/components/passion'
 import { getUserWorkbenchAccess, setUserWorkbenchAccess, type WorkbenchPermissions } from '@/api/admin/userSupport'
 
 const props = defineProps<{ userId: number }>()
@@ -75,3 +72,9 @@ async function save() {
 watch(() => props.userId, () => { saving.value = false; void load() }, { immediate: true })
 onBeforeUnmount(() => { version++ })
 </script>
+
+<style scoped>
+.access-control { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--p-space-8); }
+.access-control legend { float: left; font: var(--p-type-label); }
+.access-control .p-controls { flex-wrap: wrap; column-gap: var(--p-space-16); }
+</style>

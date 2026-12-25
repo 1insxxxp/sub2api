@@ -1,3 +1,37 @@
+/* Keep fields and trailing commands in one row; wrap pairs based on the panel, not the page. */
+.p-form-row { display: flex; align-items: center; gap: var(--p-space-8); }
+.p-form-row > :first-child { flex: 1; min-width: 0; }
+.p-form-row > .p-button { flex: none; }
+.p-form-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr)); gap: var(--p-space-16); }
+.p-form-divider { min-width: 0; border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
+.p-form-divider .p-help, .p-form-pair .p-help { font: var(--p-type-caption); }
+.p-amount-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: var(--p-space-6) var(--p-space-12);
+  font: var(--p-type-body);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.p-amount-lines dt { color: var(--p-color-text-secondary); }
+.p-amount-lines dd { text-align: end; margin: 0; }
+.p-amount-lines strong { font-weight: 600; }
+.p-form-panel > footer > .p-amount-lines {
+  width: 100%;
+  padding-inline: calc(var(--dialog-form-inset) - var(--p-space-12));
+}
+.p-form-panel .p-fields .p-textarea { resize: vertical; padding-block: var(--p-space-8); }
+.p-form-panel .p-fields .p-check { justify-content: flex-start; }
+.p-form-panel .p-fields .p-check input { flex: none; }
+.p-form-panel .p-fields .p-select-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-form-panel .p-fields .p-options [role=option] {
+  min-height: max(var(--p-target), var(--p-size-control-default));
+  padding-block: var(--p-space-6);
+  border-radius: var(--p-radius-control);
+  overflow-wrap: anywhere;
+}
+.p-form-panel .p-fields .p-options [aria-selected=true] { color: var(--p-color-text); font-weight: 500; }
+
 /* The native top layer and the teleported compatibility frame share the same form layout. */
 .p-form-dialog:not([data-side], .p-confirm-dialog) {
   --dialog-form-surface: var(--p-color-surface);
@@ -84,7 +118,8 @@
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
-  padding: var(--p-space-16) var(--dialog-form-inset) var(--dialog-form-inset);
+  margin-top: var(--p-space-8);
+  padding: var(--p-space-8) var(--dialog-form-inset) var(--dialog-form-inset);
   overflow: auto;
   overscroll-behavior: contain;
   scroll-padding-block: var(--p-space-16);

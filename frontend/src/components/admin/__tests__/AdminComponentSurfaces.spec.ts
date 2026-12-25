@@ -45,7 +45,17 @@ describe('admin component surface unification', () => {
   it.each(componentFiles)('%s uses shared admin surfaces instead of legacy white cards', (relativeFile) => {
     const source = readFileSync(resolve(currentDir, relativeFile), 'utf8')
 
-    expect(source).toMatch(/admin-surface|admin-toolbar-surface|admin-form-section|admin-warning-zone|brand-floating-card|admin-action-menu|admin-choice-card|admin-list-surface|admin-tag-input|admin-inline-action/)
+    if (['../user/UserEditModal.vue', '../user/UserBalanceModal.vue'].includes(relativeFile)) {
+      expect(source).toContain('<PFormField')
+      expect(source).toContain('<PSelect')
+      expect(source).not.toContain('admin-form-section')
+    } else if (relativeFile === '../usage/UsageFilters.vue') {
+      expect(source).toContain('<PListToolbar')
+    } else if (relativeFile === '../usage/UsageCleanupDialog.vue') {
+      expect(source).toContain('<PDialog')
+    } else {
+      expect(source).toMatch(/admin-surface|admin-toolbar-surface|admin-form-section|admin-warning-zone|brand-floating-card|admin-action-menu|admin-choice-card|admin-list-surface|admin-tag-input|admin-inline-action/)
+    }
     expect(source).not.toContain('class="card p-6"')
     expect(source).not.toContain('rounded-xl border border-gray-200 bg-white p-4 dark:border-dark-600 dark:bg-dark-800')
     expect(source).not.toContain('rounded-xl border border-gray-200 bg-white transition-all dark:border-dark-600 dark:bg-dark-800')
