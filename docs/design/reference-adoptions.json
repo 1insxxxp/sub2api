@@ -80,11 +80,11 @@
       "source": "https://vercel.com/geist/modal",
       "observed": ["540px sticky form at desktop, radius 12px", "20px inset and a separate 56px footer with 12px padding", "full-width bottom sheet with rounded top corners on a 390px screen"],
       "passionRule": "Share the form frame and Tab loop between native dialogs and teleported forms. Use 44px touch controls, a scrollable body, and preserve drafts across layout changes. Keep drawers and high-risk decisions separate.",
-      "patterns": ["ResponsiveFormDialog", "AccountConnectionTest"],
+      "patterns": ["ResponsiveFormDialog", "AccountConnectionTest", "AccountWalletToken"],
       "components": ["PDialog", "PIconButton", "PButton", "PFormField", "PInput", "PSelect", "PNumberInput", "PSwitch", "PInlineAlert", "PCodeBlock", "PProgress"],
-      "implementation": ["frontend/src/components/passion/overlays/PDialog.vue", "frontend/src/components/passion/overlays/formDialog.css", "frontend/src/components/passion/overlays/dialogFocus.ts", "frontend/src/components/common/BaseDialog.vue", "frontend/src/components/admin/account/AccountTestModal.vue"],
+      "implementation": ["frontend/src/components/passion/overlays/PDialog.vue", "frontend/src/components/passion/overlays/formDialog.css", "frontend/src/components/passion/overlays/dialogFocus.ts", "frontend/src/components/common/BaseDialog.vue", "frontend/src/components/admin/account/AccountTestModal.vue", "frontend/src/components/admin/account/WalletTokenFillDialog.vue"],
       "status": "adopted",
-      "evidence": ["docs/design/specs/overlays.md", "frontend/passion-preview/check_user_forms.py", "frontend/src/components/common/__tests__/BaseDialog.spec.ts", "docs/design/account-connection-test.md", "frontend/passion-preview/check_account_test.py"]
+      "evidence": ["docs/design/specs/overlays.md", "frontend/passion-preview/check_user_forms.py", "frontend/src/components/common/__tests__/BaseDialog.spec.ts", "docs/design/account-connection-test.md", "frontend/passion-preview/check_account_test.py", "docs/design/account-wallet-token.md", "frontend/passion-preview/check_account_wallet.py"]
     },
     {
       "id": "vercel-destructive-confirmation",

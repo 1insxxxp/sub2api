@@ -7,80 +7,69 @@
     :show-close-button="!submitting"
     @close="emit('close')"
   >
-    <form class="space-y-4" @submit.prevent="submit">
-      <div v-if="previewing" class="text-sm text-slate-500 dark:text-slate-400" role="status">
+    <form class="wallet-token-fill p-fields" @submit.prevent="submit">
+      <div v-if="previewing" class="wallet-token-loading" role="status">
+        <PSpinner :label="t('admin.accounts.walletTokenFill.previewLoading')" :announce="false" />
         {{ t('admin.accounts.walletTokenFill.previewLoading') }}
       </div>
 
-      <div v-else-if="preview" class="space-y-4">
-        <div class="admin-form-section space-y-1 px-4 py-3">
-          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {{ t('admin.accounts.walletTokenFill.baseUrl') }}
-          </div>
-          <div class="break-all font-mono text-sm text-slate-800 dark:text-slate-100" data-testid="wallet-token-base-url">
-            {{ displayBaseUrl }}
-          </div>
+      <template v-else-if="preview">
+        <dl class="wallet-token-origin">
+          <dt>{{ t('admin.accounts.walletTokenFill.baseUrl') }}</dt>
+          <dd data-testid="wallet-token-base-url" dir="auto">{{ displayBaseUrl }}</dd>
+        </dl>
+
+        <div class="wallet-token-counts">
+          <PStat :label="t('admin.accounts.walletTokenFill.matched')" :value="preview.matched_count" />
+          <PStat :label="t('admin.accounts.walletTokenFill.blank')" :value="preview.blank_count" />
+          <PStat :label="t('admin.accounts.walletTokenFill.existing')" :value="preview.existing_count" />
         </div>
 
-        <div class="grid grid-cols-3 gap-2 text-center">
-          <div class="admin-form-section px-2 py-3">
-            <div class="text-lg font-semibold tabular-nums text-slate-900 dark:text-white">{{ preview.matched_count }}</div>
-            <div class="text-xs text-slate-500 dark:text-slate-400">{{ t('admin.accounts.walletTokenFill.matched') }}</div>
-          </div>
-          <div class="admin-form-section px-2 py-3">
-            <div class="text-lg font-semibold tabular-nums text-primary-600 dark:text-primary-300">{{ preview.blank_count }}</div>
-            <div class="text-xs text-slate-500 dark:text-slate-400">{{ t('admin.accounts.walletTokenFill.blank') }}</div>
-          </div>
-          <div class="admin-form-section px-2 py-3">
-            <div class="text-lg font-semibold tabular-nums text-slate-900 dark:text-white">{{ preview.existing_count }}</div>
-            <div class="text-xs text-slate-500 dark:text-slate-400">{{ t('admin.accounts.walletTokenFill.existing') }}</div>
-          </div>
-        </div>
-
-        <p v-if="preview.blank_count === 0" class="text-sm text-slate-500 dark:text-slate-400">
+        <PInlineAlert v-if="preview.blank_count === 0" tone="neutral">
           {{ t('admin.accounts.walletTokenFill.noBlank') }}
-        </p>
-        <div v-else>
-          <label for="wallet-access-token" class="input-label">
-            {{ t('admin.accounts.walletTokenFill.token') }}
-          </label>
-          <input
-            id="wallet-access-token"
+        </PInlineAlert>
+        <PFormField v-else v-slot="field" :label="t('admin.accounts.walletTokenFill.token')" required>
+          <PInput
+            :id="field.controlId"
             v-model="token"
-            class="input"
             type="password"
             autocomplete="new-password"
             autocapitalize="off"
-            spellcheck="false"
+            :spellcheck="false"
+            :disabled="submitting"
+            required
             :placeholder="t('admin.accounts.walletTokenFill.placeholder')"
             data-testid="wallet-token-input"
           />
-        </div>
-      </div>
+        </PFormField>
+      </template>
 
-      <div v-if="error" class="admin-warning-zone px-4 py-3 text-sm" role="alert">
+      <PInlineAlert v-if="error" tone="danger" urgent>
         {{ error }}
-      </div>
-      <div v-if="result" class="admin-form-section px-4 py-3 text-sm text-slate-700 dark:text-slate-200" role="status">
+        <template v-if="!preview && accountId != null" #actions>
+          <PButton variant="secondary" @click="loadPreview(accountId)">{{ t('common.retry') }}</PButton>
+        </template>
+      </PInlineAlert>
+      <PInlineAlert v-if="result" tone="success">
         {{ t('admin.accounts.walletTokenFill.success', { updated: result.updated_count, skipped: result.skipped_count }) }}
-      </div>
+      </PInlineAlert>
     </form>
 
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button class="btn btn-secondary" type="button" :disabled="submitting" @click="emit('close')">
+      <div class="wallet-token-actions">
+        <PButton variant="secondary" :disabled="submitting" @click="emit('close')">
           {{ t('common.close') }}
-        </button>
-        <button
+        </PButton>
+        <PButton
           v-if="preview && preview.blank_count > 0"
-          class="btn btn-primary"
-          type="button"
+          variant="primary"
           :disabled="previewing || submitting || !token.trim()"
+          :loading="submitting"
           data-testid="wallet-token-submit"
           @click="submit"
         >
           {{ submitting ? t('admin.accounts.walletTokenFill.submitting') : t('admin.accounts.walletTokenFill.submit', { count: preview.blank_count }) }}
-        </button>
+        </PButton>
       </div>
     </template>
   </BaseDialog>
@@ -92,6 +81,7 @@ import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { WalletTokenFillPreview, WalletTokenFillResult } from '@/api/admin/accounts'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import { PButton, PFormField, PInlineAlert, PInput, PSpinner, PStat } from '@/components/passion'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
 interface Props {
@@ -169,3 +159,19 @@ const submit = async () => {
   }
 }
 </script>
+
+<style scoped>
+.wallet-token-fill { min-inline-size: 0; color: var(--p-color-text); }
+.wallet-token-loading { display: flex; align-items: center; gap: var(--p-space-8); min-block-size: 96px; font: var(--p-type-label); color: var(--p-color-text-secondary); }
+.wallet-token-origin { display: grid; min-inline-size: 0; gap: var(--p-space-8); margin: 0; }
+.wallet-token-origin dt { font: var(--p-type-label); color: var(--p-color-text-secondary); }
+.wallet-token-origin dd { margin: 0; overflow-wrap: anywhere; font: var(--p-type-code); }
+.wallet-token-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--p-space-16); padding-block: var(--p-space-16); border-block: 1px solid var(--p-color-border-subtle); }
+.wallet-token-counts :deep(.p-stat dd) { font: var(--p-type-section); }
+.wallet-token-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--p-space-8); inline-size: 100%; }
+@media (max-width: 479px) {
+  .wallet-token-counts { column-gap: var(--p-space-8); }
+  .wallet-token-counts :deep(.p-stat dt) { font: var(--p-type-caption); }
+  .wallet-token-actions > .p-button { flex: 1; }
+}
+</style>

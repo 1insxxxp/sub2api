@@ -98,6 +98,7 @@ const name = ref('')
 | `MemberActionForm` | `PFormField`、`PSelect`、`PCheckbox`、`PIconButton`、`PTextarea` | 已接入 | 用户编辑、独立授权与退款共用 [字段排布及金额行](specs/overlays.md#pdialog)，使用 `.p-form-row`、`.p-form-pair`、`.p-form-divider`、`.p-amount-lines`。 |
 | `AccountActionMenu` | `PMenu`、`useMenuNavigation` | 账号管理 | [账号快捷操作菜单](account-action-menu.md)复用公共键盘行为与 `menu.css`，保留账号权限及可视视口定位。 |
 | `AccountTestModal` | `PFormField`、`PSelect`、`PCodeBlock`、`PProgress`、`PDialog` | 账号管理 | [账号连接探测](account-connection-test.md)共用中性表单、批量记录和嵌套预览，保留全部并发与平台请求行为。 |
+| `WalletTokenFillDialog` | `PFormField`、`PInput`、`PStat`、`PInlineAlert`、`PButton` | 账号管理 | [钱包令牌批量填写](account-wallet-token.md)采用地址、统计、秘密字段及固定操作区，保留仅填空值的提交规则。 |
 | `MemberRecordList` | `PMenu`、`PCombobox`、`PSelect`、`PPagination` | 已接入 | [记录行与分组](specs/overlays.md#pdialog)统一使用 `.p-record-list` 与 `.p-record-row`。用户信息复用 `UserDialogIdentity`，分组说明复用 `UserKeyGroupOption`。 |
 | `AccessPolicyEditor` | `PSettingsSection`、`PCheckbox`、`PSearchInput`、`PStatusBadge` | 已接入 | [权限选择网格](specs/inputs.md#pcheckbox)使用 `.p-choice-grid` 与 `description` 插槽。领域组件 `AccessKeyChoices` 只增删当前值，`AdminKeySecret` 只负责展示、复制和关闭，二者不持久化密钥。 |
 

@@ -672,6 +672,38 @@
   ],
   "units": [
     {
+      "id": "account-wallet-token",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/components/admin/account/WalletTokenFillDialog.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PInlineAlert",
+            "PInput",
+            "PSpinner",
+            "PStat"
+          ]
+        }
+      ],
+      "regions": [
+        "钱包令牌地址、匹配统计、秘密字段及提交反馈"
+      ],
+      "compatibility": [
+        "保留按上游地址匹配、仅填空值的接口和成功事件。"
+      ],
+      "remaining": [
+        "真实写入、移动真机、读屏及跨浏览器待验收。"
+      ],
+      "evidence": [
+        "docs/design/account-wallet-token.md",
+        "frontend/passion-preview/check_account_wallet.py",
+        "frontend/src/components/admin/account/__tests__/WalletTokenFillDialog.spec.ts"
+      ]
+    },
+    {
       "id": "account-connection-test",
       "status": "review",
       "sources": [
