@@ -22,7 +22,8 @@ vi.mock('@/api/admin', () => ({
   }
 }))
 
-vi.mock('vue-i18n', () => ({
+vi.mock('vue-i18n', async importOriginal => ({
+  ...await importOriginal<typeof import('vue-i18n')>(),
   useI18n: () => ({
     t: (key: string) => key
   })
@@ -121,6 +122,25 @@ describe('Proxy ImportDataModal', () => {
     expect(wrapper.emitted('imported')).toHaveLength(1)
 
     await wrapper.get('footer button[type="button"]').trigger('click')
+    expect(wrapper.emitted('imported')).toHaveLength(1)
+  })
+
+  it('locks repeated imports, file replacement and closing while a request is pending', async () => {
+    let finish!: (result: AdminDataImportResult) => void
+    vi.mocked(adminAPI.proxies.importData).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const wrapper = await mountWithFile()
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    await wrapper.get('form').trigger('submit')
+
+    expect(adminAPI.proxies.importData).toHaveBeenCalledOnce()
+    expect(wrapper.get('input[type="file"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-testid="data-import-close"]').trigger('click')
+    expect(wrapper.emitted('close')).toBeUndefined()
+
+    finish({ ...partialResult, proxy_failed: 0, errors: [] })
+    await flushPromises()
     expect(wrapper.emitted('imported')).toHaveLength(1)
   })
 

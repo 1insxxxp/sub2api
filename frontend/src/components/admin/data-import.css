@@ -1,0 +1,6 @@
+.data-import-form { min-inline-size: 0; }
+.data-import-intro { margin: 0; font: var(--p-type-body); color: var(--p-color-text-secondary); }
+.data-import-result { padding-block-start: var(--p-space-16); border-block-start: 1px solid var(--p-color-border-subtle); }
+.data-import-result h3 { margin: 0; font: var(--p-type-label); }
+.data-import-result p { margin: 0; font: var(--p-type-body); overflow-wrap: anywhere; }
+.data-import-actions { display: flex; justify-content: flex-end; gap: var(--p-space-8); flex-wrap: wrap; }

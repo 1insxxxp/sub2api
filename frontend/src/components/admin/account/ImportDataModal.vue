@@ -1,104 +1,34 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.accounts.dataImportTitle')"
-    width="normal"
-    close-on-click-outside
-    @close="handleClose"
-  >
-    <form id="import-data-form" class="space-y-4" @submit.prevent="handleImport">
-      <div class="brand-floating-card text-sm leading-6 text-slate-600 dark:text-slate-300">
-        {{ t('admin.accounts.dataImportHint') }}
-      </div>
-      <div
-        class="admin-warning-zone px-4 py-3 text-xs leading-5 text-amber-700 dark:text-amber-200"
-      >
-        {{ t('admin.accounts.dataImportWarning') }}
-      </div>
-
-      <div>
-        <label class="input-label">{{ t('admin.accounts.dataImportFile') }}</label>
-        <div
-          class="admin-form-section flex items-center justify-between gap-3 border-dashed px-4 py-3 transition-colors sm:px-4 sm:py-3"
-          :class="dragActive
-            ? 'border-primary-400 bg-primary-50/70 dark:border-primary-500 dark:bg-primary-900/20'
-            : 'border-gray-300 bg-gray-50 dark:border-dark-600 dark:bg-dark-800'"
-          @dragenter.prevent="handleDragEnter"
-          @dragover.prevent
-          @dragleave.prevent="handleDragLeave"
-          @drop.prevent="handleDrop"
-        >
-          <div class="min-w-0">
-            <div class="truncate text-sm font-medium text-slate-800 dark:text-slate-100" :title="fileListTitle">
-              {{ selectedFilesLabel || t('admin.accounts.dataImportSelectFile') }}
-            </div>
-            <div class="text-xs text-slate-500 dark:text-slate-400">
-              JSON (.json)
-              <span v-if="files.length > 1"> · {{ fileListTitle }}</span>
-            </div>
-          </div>
-          <button type="button" class="btn btn-secondary shrink-0" @click="openFilePicker">
-            {{ t('common.chooseFile') }}
-          </button>
-        </div>
-        <input
-          ref="fileInput"
-          type="file"
-          class="hidden"
-          accept="application/json,.json"
-          multiple
-          @change="handleFileChange"
-        />
-      </div>
-
-      <div
-        v-if="result"
-        class="brand-floating-card space-y-2 p-4"
-      >
-        <div class="text-sm font-semibold text-slate-950 dark:text-white">
-          {{ t('admin.accounts.dataImportResult') }}
-        </div>
-        <div class="text-sm text-slate-700 dark:text-slate-300">
-          {{ t('admin.accounts.dataImportResultSummary', result) }}
-        </div>
-
-        <div v-if="errorItems.length" class="mt-2">
-          <div class="text-sm font-medium text-red-600 dark:text-red-400">
-            {{ t('admin.accounts.dataImportErrors') }}
-          </div>
-          <div
-            class="mt-2 max-h-48 overflow-auto rounded-xl border border-rose-100/80 bg-rose-50/60 p-3 font-mono text-xs text-rose-700 dark:border-rose-400/15 dark:bg-rose-500/10 dark:text-rose-200"
-          >
-            <div v-for="(item, idx) in errorItems" :key="idx" class="whitespace-pre-wrap">
-              {{ item.kind }} {{ item.name || item.proxy_key || '-' }} — {{ item.message }}
-            </div>
-          </div>
-        </div>
-      </div>
+  <BaseDialog :show="show" :title="t('admin.accounts.dataImportTitle')" width="normal" close-on-click-outside @close="handleClose">
+    <form :id="formId" class="data-import-form p-fields" @submit.prevent="handleImport">
+      <p class="data-import-intro">{{ t('admin.accounts.dataImportHint') }}</p>
+      <PInlineAlert tone="warning">{{ t('admin.accounts.dataImportWarning') }}</PInlineAlert>
+      <DataImportFileField :files="files" multiple :label="t('admin.accounts.dataImportFile')"
+        :choose-label="t('common.chooseFile')" :empty-label="t('admin.accounts.dataImportSelectFile')"
+        accept="application/json,.json" help="JSON (.json)" :disabled="importing" @select="setSelectedFiles" />
+      <section v-if="result" class="data-import-result p-fields" :aria-labelledby="resultId">
+        <h3 :id="resultId">{{ t('admin.accounts.dataImportResult') }}</h3>
+        <p role="status">{{ t('admin.accounts.dataImportResultSummary', result) }}</p>
+        <PCodeBlock v-if="errorItems.length" :code="errorText" :label="t('admin.accounts.dataImportErrors')" wrap :max-height="240" />
+      </section>
     </form>
-
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button class="btn btn-secondary" type="button" :disabled="importing" @click="handleClose">
-          {{ t('common.cancel') }}
-        </button>
-        <button
-          class="btn btn-primary"
-          type="submit"
-          form="import-data-form"
-          :disabled="importing"
-        >
-          {{ importing ? t('admin.accounts.dataImporting') : t('admin.accounts.dataImportButton') }}
-        </button>
+      <div class="data-import-actions">
+        <PButton :disabled="importing" data-testid="data-import-close" @click="handleClose">{{ t('common.cancel') }}</PButton>
+        <PButton variant="primary" type="submit" :form="formId" :loading="importing" :disabled="importing || !files.length">
+          {{ t('admin.accounts.dataImportButton') }}
+        </PButton>
       </div>
     </template>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import DataImportFileField from '@/components/admin/DataImportFileField.vue'
+import { PButton, PCodeBlock, PInlineAlert } from '@/components/passion'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import type { AdminDataImportResult, AdminDataPayload } from '@/types'
@@ -119,47 +49,27 @@ const { t } = useI18n()
 const appStore = useAppStore()
 
 const importing = ref(false)
+const id = useId()
+const formId = `${id}-import`
+const resultId = `${id}-result`
 const files = ref<File[]>([])
-const dragDepth = ref(0)
-const dragActive = computed(() => dragDepth.value > 0)
 const hasCreatedData = ref(false)
 const result = ref<AdminDataImportResult | null>(null)
 
-const fileInput = ref<HTMLInputElement | null>(null)
-const selectedFilesLabel = computed(() => {
-  if (files.value.length === 0) return ''
-  if (files.value.length === 1) return files.value[0]?.name || ''
-  return t('admin.accounts.selectedCount', { count: files.value.length })
-})
-const fileListTitle = computed(() => files.value.map((item) => item.name).join(', '))
-
 const errorItems = computed(() => result.value?.errors || [])
+const errorText = computed(() => errorItems.value.map(item => `${item.kind} ${item.name || item.proxy_key || '-'} - ${item.message}`).join('\n'))
 
 watch(
   () => props.show,
   (open) => {
     if (open) {
       files.value = []
-      dragDepth.value = 0
       hasCreatedData.value = false
       result.value = null
-      if (fileInput.value) {
-        fileInput.value.value = ''
-      }
     }
   },
   { immediate: true }
 )
-
-const openFilePicker = () => {
-  fileInput.value?.click()
-}
-
-const handleFileChange = (event: Event) => {
-  const target = event.target as HTMLInputElement
-  setSelectedFiles(target.files)
-  target.value = ''
-}
 
 const handleClose = () => {
   if (importing.value) return
@@ -190,21 +100,6 @@ const setSelectedFiles = (sourceFiles: FileList | File[] | null | undefined) => 
   }
   files.value = picked
   result.value = null
-}
-
-const handleDragEnter = () => {
-  if (importing.value) return
-  dragDepth.value += 1
-}
-
-const handleDragLeave = () => {
-  dragDepth.value = Math.max(0, dragDepth.value - 1)
-}
-
-const handleDrop = (event: DragEvent) => {
-  dragDepth.value = 0
-  if (importing.value) return
-  setSelectedFiles(event.dataTransfer?.files)
 }
 
 const readFileAsText = async (sourceFile: File): Promise<string> => {
@@ -268,6 +163,7 @@ const mergeDataPayloads = (payloads: AdminDataPayload[]): AdminDataPayload => {
 }
 
 const handleImport = async () => {
+  if (importing.value) return
   if (files.value.length === 0) {
     appStore.showError(t('admin.accounts.dataImportSelectFile'))
     return
@@ -315,6 +211,7 @@ const handleImport = async () => {
       }
       appStore.showError(t('admin.accounts.dataImportCompletedWithErrors', msgParams))
     } else {
+      hasCreatedData.value = false
       appStore.showSuccess(t('admin.accounts.dataImportSuccess', msgParams))
       emit('imported')
     }
@@ -325,3 +222,5 @@ const handleImport = async () => {
   }
 }
 </script>
+
+<style src="../data-import.css" scoped></style>

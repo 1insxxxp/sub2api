@@ -22,7 +22,8 @@ vi.mock('@/api/admin', () => ({
   }
 }))
 
-vi.mock('vue-i18n', () => ({
+vi.mock('vue-i18n', async importOriginal => ({
+  ...await importOriginal<typeof import('vue-i18n')>(),
   useI18n: () => ({
     t: (key: string) => key
   })
@@ -205,10 +206,48 @@ describe('ImportDataModal', () => {
     expect(showError).toHaveBeenCalledWith('admin.accounts.dataImportCompletedWithErrors')
     expect(wrapper.emitted('imported')).toBeUndefined()
 
-    // 第二个 btn-secondary 是 footer 的取消按钮(第一个是选择文件)
-    await wrapper.findAll('button.btn-secondary')[1]!.trigger('click')
+    await wrapper.get('[data-testid="data-import-close"]').trigger('click')
 
     expect(wrapper.emitted('imported')).toHaveLength(1)
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('locks repeated import and file replacement while a request is pending', async () => {
+    const { adminAPI } = await import('@/api/admin')
+    let finish!: (value: any) => void
+    vi.mocked(adminAPI.accounts.importData).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const wrapper = mountModal()
+    const input = wrapper.get('input[type="file"]')
+    setInputFiles(input.element, [makeJsonFile('account.json', JSON.stringify({ proxies: [], accounts: [] }))])
+    await input.trigger('change')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    await wrapper.get('form').trigger('submit')
+    expect(adminAPI.accounts.importData).toHaveBeenCalledTimes(1)
+    expect(input.attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="data-import-close"]').attributes('disabled')).toBeDefined()
+    finish({ proxy_created: 0, proxy_reused: 0, proxy_failed: 0, account_created: 1, account_failed: 0 })
+    await flushPromises()
+    expect(input.attributes('disabled')).toBeUndefined()
+  })
+
+  it('refreshes once after a partial result is retried successfully', async () => {
+    const { adminAPI } = await import('@/api/admin')
+    vi.mocked(adminAPI.accounts.importData)
+      .mockResolvedValueOnce({ proxy_created: 0, proxy_reused: 0, proxy_failed: 0, account_created: 1, account_failed: 1, errors: [{ kind: 'account', name: 'unsafe name', message: '<script>failed</script>' }] })
+      .mockResolvedValueOnce({ proxy_created: 0, proxy_reused: 0, proxy_failed: 0, account_created: 2, account_failed: 0 })
+    const wrapper = mountModal()
+    const input = wrapper.get('input[type="file"]')
+    setInputFiles(input.element, [makeJsonFile('account.json', JSON.stringify({ proxies: [], accounts: [] }))])
+    await input.trigger('change')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.p-code-block code').text()).toContain('<script>failed</script>')
+    expect(wrapper.find('script').exists()).toBe(false)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.emitted('imported')).toHaveLength(1)
+    await wrapper.get('[data-testid="data-import-close"]').trigger('click')
+    expect(wrapper.emitted('imported')).toHaveLength(1)
   })
 })

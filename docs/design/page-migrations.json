@@ -672,6 +672,60 @@
   ],
   "units": [
     {
+      "id": "admin-data-import",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/components/admin/DataImportFileField.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/account/ImportDataModal.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PCodeBlock",
+            "PInlineAlert"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/proxy/ImportDataModal.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PCodeBlock",
+            "PInlineAlert"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/data-import.css",
+          "styleGuard": true
+        }
+      ],
+      "regions": [
+        "账号多文件与代理单文件选择",
+        "导入警告、逐条结果与失败重试",
+        "响应式操作区和关闭回焦"
+      ],
+      "compatibility": [
+        "保留账号逐文件校验、合并及 skip_default_group_bind，代理请求仍为单文件，成功与部分成功遵循原刷新语义"
+      ],
+      "remaining": [
+        "真实导入和生产写入未执行；移动真机、读屏及跨浏览器待验收"
+      ],
+      "evidence": [
+        "docs/design/data-import.md",
+        "frontend/passion-preview/check_data_import.py",
+        "frontend/src/components/admin/__tests__/DataImportFileField.spec.ts",
+        "frontend/src/__tests__/integration/data-import.spec.ts",
+        "frontend/src/__tests__/integration/proxy-data-import.spec.ts"
+      ]
+    },
+    {
       "id": "account-scheduled-tests",
       "status": "review",
       "sources": [

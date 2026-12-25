@@ -99,6 +99,7 @@ const name = ref('')
 | `AccountActionMenu` | `PMenu`、`useMenuNavigation` | 账号管理 | [账号快捷操作菜单](account-action-menu.md)复用公共键盘行为与 `menu.css`，保留账号权限及可视视口定位。 |
 | `AccountTestModal` | `PFormField`、`PSelect`、`PCodeBlock`、`PProgress`、`PDialog` | 账号管理 | [账号连接探测](account-connection-test.md)共用中性表单、批量记录和嵌套预览，保留全部并发与平台请求行为。 |
 | `WalletTokenFillDialog` | `PFormField`、`PInput`、`PStat`、`PInlineAlert`、`PButton` | 账号管理 | [钱包令牌批量填写](account-wallet-token.md)采用地址、统计、秘密字段及固定操作区，保留仅填空值的提交规则。 |
+| `DataImportFileField` | `PButton`、`PIcon`、原生文件输入 | 账号与代理管理 | [数据导入](data-import.md)共用文件字段和响应式弹窗，保留各自解析、请求及部分结果，公共 `PFileUpload` 仍为规划。 |
 | `ScheduledTestsPanel` | `ScheduledTestPlanForm`、`PCombobox`、`PSwitch`、`PCodeBlock`、`PInlineAlert` | 账号管理 | [定时测试](account-scheduled-tests.md)共用新增与编辑字段，计划和结果使用细分隔列表，保留自动恢复、失败重试及删除确认。 |
 | `MemberRecordList` | `PMenu`、`PCombobox`、`PSelect`、`PPagination` | 已接入 | [记录行与分组](specs/overlays.md#pdialog)统一使用 `.p-record-list` 与 `.p-record-row`。用户信息复用 `UserDialogIdentity`，分组说明复用 `UserKeyGroupOption`。 |
 | `AccessPolicyEditor` | `PSettingsSection`、`PCheckbox`、`PSearchInput`、`PStatusBadge` | 已接入 | [权限选择网格](specs/inputs.md#pcheckbox)使用 `.p-choice-grid` 与 `description` 插槽。领域组件 `AccessKeyChoices` 只增删当前值，`AdminKeySecret` 只负责展示、复制和关闭，二者不持久化密钥。 |

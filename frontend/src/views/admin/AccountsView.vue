@@ -2021,6 +2021,7 @@ const openSyncFromCrs = () => {
 
 const openImportData = () => {
   closeAccountToolsDropdown()
+  accountToolsTriggerRef.value?.focus({ preventScroll: true })
   showImportData.value = true
 }
 

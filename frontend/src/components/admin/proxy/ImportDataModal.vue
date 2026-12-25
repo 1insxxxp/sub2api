@@ -1,93 +1,34 @@
 <template>
-  <BaseDialog
-    :show="show"
-    :title="t('admin.proxies.dataImportTitle')"
-    width="normal"
-    close-on-click-outside
-    @close="handleClose"
-  >
-    <form id="import-proxy-data-form" class="space-y-4" @submit.prevent="handleImport">
-      <div class="brand-floating-card text-sm leading-6 text-slate-600 dark:text-slate-300">
-        {{ t('admin.proxies.dataImportHint') }}
-      </div>
-      <div
-        class="admin-warning-zone px-4 py-3 text-xs leading-5 text-amber-700 dark:text-amber-200"
-      >
-        {{ t('admin.proxies.dataImportWarning') }}
-      </div>
-
-      <div>
-        <label class="input-label">{{ t('admin.proxies.dataImportFile') }}</label>
-        <div
-          class="admin-form-section flex items-center justify-between gap-3 border-dashed px-4 py-3 sm:px-4 sm:py-3"
-        >
-          <div class="min-w-0">
-            <div class="truncate text-sm font-medium text-slate-800 dark:text-slate-100">
-              {{ fileName || t('admin.proxies.dataImportSelectFile') }}
-            </div>
-            <div class="text-xs text-slate-500 dark:text-slate-400">JSON (.json)</div>
-          </div>
-          <button type="button" class="btn btn-secondary shrink-0" @click="openFilePicker">
-            {{ t('common.chooseFile') }}
-          </button>
-        </div>
-        <input
-          ref="fileInput"
-          type="file"
-          class="hidden"
-          accept="application/json,.json"
-          @change="handleFileChange"
-        />
-      </div>
-
-      <div
-        v-if="result"
-        class="brand-floating-card space-y-2 p-4"
-      >
-        <div class="text-sm font-semibold text-slate-950 dark:text-white">
-          {{ t('admin.proxies.dataImportResult') }}
-        </div>
-        <div class="text-sm text-slate-700 dark:text-slate-300">
-          {{ t('admin.proxies.dataImportResultSummary', result) }}
-        </div>
-
-        <div v-if="errorItems.length" class="mt-2">
-          <div class="text-sm font-medium text-red-600 dark:text-red-400">
-            {{ t('admin.proxies.dataImportErrors') }}
-          </div>
-          <div
-            class="mt-2 max-h-48 overflow-auto rounded-xl border border-rose-100/80 bg-rose-50/60 p-3 font-mono text-xs text-rose-700 dark:border-rose-400/15 dark:bg-rose-500/10 dark:text-rose-200"
-          >
-            <div v-for="(item, idx) in errorItems" :key="idx" class="whitespace-pre-wrap">
-              {{ item.kind }} {{ item.name || item.proxy_key || '-' }} — {{ item.message }}
-            </div>
-          </div>
-        </div>
-      </div>
+  <BaseDialog :show="show" :title="t('admin.proxies.dataImportTitle')" width="normal" close-on-click-outside @close="handleClose">
+    <form :id="formId" class="data-import-form p-fields" @submit.prevent="handleImport">
+      <p class="data-import-intro">{{ t('admin.proxies.dataImportHint') }}</p>
+      <PInlineAlert tone="warning">{{ t('admin.proxies.dataImportWarning') }}</PInlineAlert>
+      <DataImportFileField :files="selectedFiles" :label="t('admin.proxies.dataImportFile')"
+        :choose-label="t('common.chooseFile')" :empty-label="t('admin.proxies.dataImportSelectFile')"
+        accept="application/json,.json" help="JSON (.json)" :disabled="importing" @select="selectFiles" />
+      <section v-if="result" class="data-import-result p-fields" :aria-labelledby="resultId">
+        <h3 :id="resultId">{{ t('admin.proxies.dataImportResult') }}</h3>
+        <p role="status">{{ t('admin.proxies.dataImportResultSummary', result) }}</p>
+        <PCodeBlock v-if="errorItems.length" :code="errorText" :label="t('admin.proxies.dataImportErrors')" wrap :max-height="240" />
+      </section>
     </form>
-
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button class="btn btn-secondary" type="button" :disabled="importing" @click="handleClose">
-          {{ t('common.cancel') }}
-        </button>
-        <button
-          class="btn btn-primary"
-          type="submit"
-          form="import-proxy-data-form"
-          :disabled="importing"
-        >
-          {{ importing ? t('admin.proxies.dataImporting') : t('admin.proxies.dataImportButton') }}
-        </button>
+      <div class="data-import-actions">
+        <PButton :disabled="importing" data-testid="data-import-close" @click="handleClose">{{ t('common.cancel') }}</PButton>
+        <PButton variant="primary" type="submit" :form="formId" :loading="importing" :disabled="importing || !selectedFiles.length">
+          {{ t('admin.proxies.dataImportButton') }}
+        </PButton>
       </div>
     </template>
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import DataImportFileField from '@/components/admin/DataImportFileField.vue'
+import { PButton, PCodeBlock, PInlineAlert } from '@/components/passion'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import type { AdminDataImportResult } from '@/types'
@@ -108,14 +49,17 @@ const { t } = useI18n()
 const appStore = useAppStore()
 
 const importing = ref(false)
+const id = useId()
+const formId = `${id}-import`
+const resultId = `${id}-result`
 const hasImportedData = ref(false)
 const file = ref<File | null>(null)
 const result = ref<AdminDataImportResult | null>(null)
 
-const fileInput = ref<HTMLInputElement | null>(null)
-const fileName = computed(() => file.value?.name || '')
+const selectedFiles = computed(() => file.value ? [file.value] : [])
 
 const errorItems = computed(() => result.value?.errors || [])
+const errorText = computed(() => errorItems.value.map(item => `${item.kind} ${item.name || item.proxy_key || '-'} - ${item.message}`).join('\n'))
 
 watch(
   () => props.show,
@@ -124,20 +68,14 @@ watch(
       file.value = null
       hasImportedData.value = false
       result.value = null
-      if (fileInput.value) {
-        fileInput.value.value = ''
-      }
     }
   }
 )
 
-const openFilePicker = () => {
-  fileInput.value?.click()
-}
-
-const handleFileChange = (event: Event) => {
-  const target = event.target as HTMLInputElement
-  file.value = target.files?.[0] || null
+const selectFiles = (files: File[]) => {
+  if (importing.value) return
+  file.value = files[0] || null
+  result.value = null
 }
 
 const handleClose = () => {
@@ -168,6 +106,7 @@ const readFileAsText = async (sourceFile: File): Promise<string> => {
 }
 
 const handleImport = async () => {
+  if (importing.value) return
   if (!file.value) {
     appStore.showError(t('admin.proxies.dataImportSelectFile'))
     return
@@ -207,3 +146,5 @@ const handleImport = async () => {
   }
 }
 </script>
+
+<style src="../data-import.css" scoped></style>
