@@ -672,6 +672,66 @@
   ],
   "units": [
     {
+      "id": "support-toolbar",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/components/support/SupportToolbar.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIcon",
+            "PTooltip"
+          ]
+        },
+        {
+          "path": "frontend/src/components/support/FloatingSupport.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIconButton",
+            "PTooltip"
+          ]
+        },
+        {
+          "path": "frontend/src/components/support/SupportPanel.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PIcon",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/support/TrialWelcomeDialog.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/support/SupportYolk.vue"
+        }
+      ],
+      "regions": [
+        "固定右侧工具栏、左侧客服与试吃面板",
+        "收起偏好、可见视口、键盘导航与新用户欢迎"
+      ],
+      "compatibility": [
+        "保留 P 形象、SessionOverlays 挂载条件、客服及试吃接口、领取校验、会话隔离和草稿",
+        "固定工具栏取代全屏游走、拖拽及逐路由临时停靠"
+      ],
+      "remaining": [
+        "移动真机软键盘、读屏、跨浏览器及真实客服与领取结果待验收，欢迎弹窗继续使用 BaseDialog 生命周期"
+      ],
+      "evidence": [
+        "docs/design/support-toolbar.md",
+        "frontend/src/components/support/__tests__/SupportToolbar.spec.ts",
+        "frontend/src/components/support/__tests__/FloatingSupportToolbar.spec.ts",
+        "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
+        "frontend/src/components/support/__tests__/TrialOnboarding.spec.ts",
+        "frontend/passion-preview/check_support.py"
+      ]
+    },
+    {
       "id": "account-editor-basics",
       "status": "review",
       "sources": [

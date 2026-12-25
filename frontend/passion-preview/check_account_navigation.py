@@ -280,9 +280,9 @@ def check(browser, args, width, theme):
             expect(today_button).to_have_attribute('aria-label', re.compile(r'.+'))
             expect(main.locator('.checkin-selected-reward strong')).to_contain_text('$1.75')
             expect(main.locator('.checkin-stats')).to_contain_text('18')
-            support = page.locator('.floating-support')
-            expect(support).to_have_attribute('data-tucked', 'true')
-            assert support.evaluate('el => el.style.getPropertyValue("--support-dock-x") === "100%" && el.style.getPropertyValue("--support-dock-y") === "100%"')
+            support = page.locator('.floating-support .support-toolbar')
+            expect(support).to_be_visible()
+            assert support.evaluate('el => innerWidth - el.getBoundingClientRect().right <= 16')
         if args.screenshots:
             page.screenshot(path=args.screenshots / f'{path}-{width}-{theme}.png', animations='disabled')
         metrics = main.evaluate('''m => {

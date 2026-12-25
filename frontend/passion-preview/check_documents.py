@@ -158,7 +158,7 @@ def check(browser, args, width, theme):
     assert article.evaluate('el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight')
     assert article.locator('pre').evaluate('el => el.scrollWidth > el.clientWidth')
     assert article.evaluate('el => getComputedStyle(el).fontSize') == '16px'
-    expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     toc = reader.locator('nav')
     toggle = reader.locator('.toc-toggle-btn')
     expect(toggle).to_have_attribute('aria-expanded', 'false' if width < 1024 else 'true')

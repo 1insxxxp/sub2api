@@ -89,7 +89,7 @@ def check(browser, args, width, theme):
     activate(root.get_by_role('button', name='微信支付'))
     expect(root.get_by_test_id('wechat-payment-hint')).to_contain_text('无可用账户')
     expect(confirm).to_contain_text('101.00')
-    expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     expect(root.locator('.summary dl')).to_contain_text('档位赠送+$20.00')
     expect(root.locator('.summary dl')).to_contain_text('活动赠送 (+10%)+$12.00')
     confirm.scroll_into_view_if_needed()

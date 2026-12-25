@@ -108,6 +108,8 @@ const name = ref('')
 
 ## 领域适配控件
 
+`SupportToolbar` 作为[蛋黄侧边工具栏](support-toolbar.md)领域模式复用 PIcon、PTooltip、PIconButton 和 PButton。`FloatingSupport` 管理固定位置、客服与试吃切换、可见视口及会话隔离，`SupportPanel` 保留请求和到账状态。新页面沿用 SessionOverlays 的挂载条件，不再各自添加游走或临时停靠规则。
+
 `PDateRangePicker` 以 `{ start, end } | null` 为受控值，传入 `timezone`、`label`、本地化文案和可选 `presets`、`min`、`max`。日历可跨月反向选择，快捷范围和手填日期都需应用才提交。`open` 刷新日期边界，`apply` 同时提供范围和预设标识，`clear` 显式清空。两端仪表盘、使用记录与管理排行通过 `common/DateRangePicker.vue` 保持原事件，禁止清空。样板位于「表单与反馈 → 日期范围」。
 
 `IpGeoCell` 与 `IpGeoBatchToolbar` 保留在原有 `common` 目录，属于带业务数据的适配控件，不增加公共基础组件数量。传入 `passion` 后使用公共按钮、图标按钮、加载状态与语义变量，未传时保留原外观。用量记录、用户错误列表和运维错误列表按当前页面的外观选择显式传入。

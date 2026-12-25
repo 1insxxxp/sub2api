@@ -93,7 +93,7 @@ def check(browser, args, width, theme):
       const d = c.getContext('2d').getImageData(0, 0, 256, 256).data
       return d.some((v, i) => i % 4 === 0 && v === 0) && d.some((v, i) => i % 4 === 0 && v === 255)
     }''')
-    expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     inspect('qrcode')
     cancel = checkout.get_by_role('button')
     if width < 1024:

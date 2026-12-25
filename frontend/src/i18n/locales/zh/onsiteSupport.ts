@@ -1,6 +1,11 @@
 export default {
   title: '在线客服',
   mascot: '蛋黄',
+  toolbar: '蛋黄工具栏',
+  checkinTool: '每日签到',
+  topTool: '回到顶部',
+  expandToolbar: '展开工具栏',
+  collapseToolbar: '收起工具栏',
   greeting: '蛋黄欢迎你',
   ai: 'AI 客服',
   faq: '常见问题',

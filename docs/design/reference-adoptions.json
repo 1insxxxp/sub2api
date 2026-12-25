@@ -190,11 +190,11 @@
       "source": "https://vercel.com/geist/materials",
       "observed": ["high-contrast primary control", "neutral outlined secondary control", "small radius scale", "subtle borders instead of decorative shadows", "short control transitions", "focus-visible states"],
       "passionRule": "Passion UI uses semantic tokens for control geometry and state feedback. Static surfaces stay flat, while overlays receive elevation. Every adopted reference pattern must expose default, hover, focus-visible, pressed, disabled and reduced-motion behavior.",
-      "patterns": ["ControlGroup", "SurfaceField", "OverlaySurface"],
-      "components": ["PButton", "PInput", "PSelect", "PMenu", "PDialog", "PTooltip"],
-      "implementation": ["frontend/src/components/passion/passion.css", "frontend/src/components/passion/tokens.css", "frontend/src/styles/public-brand.css"],
+      "patterns": ["ControlGroup", "SurfaceField", "OverlaySurface", "SupportToolbar"],
+      "components": ["PButton", "PInput", "PSelect", "PMenu", "PDialog", "PTooltip", "PIconButton", "PIcon"],
+      "implementation": ["frontend/src/components/passion/passion.css", "frontend/src/components/passion/tokens.css", "frontend/src/styles/public-brand.css", "frontend/src/components/support/SupportToolbar.vue", "frontend/src/components/support/FloatingSupport.vue"],
       "status": "adopted",
-      "evidence": ["docs/design/tokens.json", "docs/design/specs/actions.md", "docs/design/specs/inputs.md", "docs/design/specs/overlays.md"]
+      "evidence": ["docs/design/tokens.json", "docs/design/specs/actions.md", "docs/design/specs/inputs.md", "docs/design/specs/overlays.md", "docs/design/support-toolbar.md", "frontend/src/components/support/__tests__/SupportToolbar.spec.ts", "frontend/passion-preview/check_support.py"]
     },
     {
       "id": "vercel-workspace-shell",

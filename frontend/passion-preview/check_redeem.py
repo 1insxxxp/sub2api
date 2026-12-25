@@ -89,7 +89,7 @@ def check(browser, args, width, theme):
     expect(root).to_contain_text('+$6.00')
     expect(root).to_contain_text('MOCK-123...')
     expect(root).not_to_contain_text('HIDDEN')
-    expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     inspect(root, 'redeem')
     field = root.locator('#code')
     field.fill(' TEST-CARD ')

@@ -125,6 +125,7 @@
     { "name": "ControlGroup", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PButton", "PIconButton", "PSegmentedControl"] },
     { "name": "SurfaceField", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PFormField", "PInput"] },
     { "name": "OverlaySurface", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PTooltip", "PDialog", "PMenu"] },
+    { "name": "SupportToolbar", "status": "adopted", "source": "vercel-geist-control-language", "components": ["PIcon", "PTooltip", "PIconButton", "PButton"] },
     { "name": "WorkspaceShell", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell"] },
     { "name": "SidebarNavigation", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell", "PIconButton", "PMenu"] },
     { "name": "HeaderToolbar", "status": "adopted", "source": "vercel-workspace-shell", "components": ["PAppShell", "PIconButton"] },

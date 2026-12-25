@@ -84,7 +84,7 @@ def check(browser, args, width, theme, mode):
     expect(page.locator('.status-content-embedded')).to_have_count(int(mode == 'workspace'))
     expect(root.locator('.model-row')).to_have_count(24)
     if mode == 'workspace':
-        expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
+        expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     assert root.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     assert root.evaluate('''e => [...e.querySelectorAll('.model-row')].every(n => n.scrollWidth <= n.clientWidth + 1)''')

@@ -134,7 +134,7 @@ def check(browser, args, width, theme):
     expect(root.locator('.image-studio-image-card')).to_have_count(4)
     expect(root.get_by_test_id('image-studio-current-preview').locator('img')).to_be_visible()
     expect(root.get_by_test_id('image-studio-model-select')).to_have_value(MODEL['label'])
-    expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     inspect('overview')
     model = root.get_by_test_id('image-studio-model-select')
     model.click()

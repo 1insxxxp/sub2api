@@ -73,7 +73,7 @@ def check(browser, args, width, theme):
     expect(root.locator('.order-amount').first).to_contain_text('$2.00')
     expect(root.locator('.order-amount').first).to_contain_text('2%')
     expect(root.locator('.order-card')).to_have_count(4 if width < 1280 else 0)
-    expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     assert root.evaluate("e => e.closest('.passion-ui').dataset.palette") == palette
     assert root.evaluate("e => e.closest('.passion-ui').dataset.theme") == theme
     if args.screenshots:

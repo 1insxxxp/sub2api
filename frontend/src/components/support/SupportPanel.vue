@@ -6,7 +6,7 @@
           <div class="trial-summary">
             <span class="trial-gift" aria-hidden="true">
               <SupportYolk v-if="active && status?.application?.status === 'granted'" motion="free" side="right" :pressed="false" ambient="celebrate" />
-              <Icon v-else name="gift" size="md" />
+              <PIcon v-else name="gift" />
             </span>
             <div class="trial-identity">
               <h3 class="trial-label">{{ t('onsiteSupport.trial') }}</h3>
@@ -15,28 +15,28 @@
               </span>
             </div>
           </div>
-          <button
+          <PButton
             v-if="!status?.application && (!status || status.enabled)"
             data-test="trial-claim"
             type="button"
             class="support-action trial-claim"
+            variant="primary"
             :disabled="!initialized || loading || claiming"
             @click="claim"
           >
-            <Icon name="gift" size="sm" />
+            <PIcon name="gift" />
             {{ t(claiming ? 'onsiteSupport.claiming' : 'onsiteSupport.claim') }}
-          </button>
-          <button
+          </PButton>
+          <PIconButton
             v-else
             type="button"
             class="support-icon-button trial-refresh"
-            :title="t('onsiteSupport.refresh')"
-            :aria-label="t('onsiteSupport.refresh')"
+            icon="refresh"
+            :label="t('onsiteSupport.refresh')"
+            :loading="loading"
             :disabled="loading || claiming"
             @click="loadStatus"
-          >
-            <Icon name="refresh" size="sm" :class="{ 'refresh-spinning': loading }" />
-          </button>
+          />
         </div>
         <div v-if="status?.application" class="trial-result" aria-live="polite">
           <div class="trial-status-line">
@@ -102,7 +102,7 @@
             :disabled="claiming || loading || !initialized"
             @click="claim"
           >
-            <Icon name="gift" size="sm" />
+            <PIcon name="gift" />
             {{ t('onsiteSupport.claim') }}
           </button>
           <p v-if="chatError" role="alert" class="support-error">{{ t('onsiteSupport.errors.chat') }}</p>
@@ -122,15 +122,14 @@
         :disabled="sending"
         @keydown="onComposerKeydown"
       />
-      <button
+      <PIconButton
         type="submit"
         class="support-action support-icon-button chat-send"
-        :title="t('onsiteSupport.send')"
-        :aria-label="t('onsiteSupport.send')"
+        icon="arrowUp"
+        variant="primary"
+        :label="t('onsiteSupport.send')"
         :disabled="sending || !draft.trim()"
-      >
-        <Icon name="arrowUp" size="sm" />
-      </button>
+      />
     </form>
   </div>
 </template>
@@ -138,7 +137,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PIcon, PIconButton } from '@/components/passion'
 import SupportYolk from './SupportYolk.vue'
 import { useAuthStore } from '@/stores/auth'
 import { getStatus, claimTrial, chat, type SupportMessage, type SupportStatus } from '@/api/support'
@@ -352,85 +351,42 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .support-panel {
-  --support-accent: #ffce58;
-  --support-accent-hover: #ffc23d;
-  --support-accent-ink: #62420d;
-  --support-tint: #fff6db;
-  --support-tint-border: #efdfb3;
-  --support-focus: #b98017;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  color: var(--workspace-ink);
-  background: var(--workspace-solid);
-}
-.dark .support-panel {
-  --support-accent: #e9b94b;
-  --support-accent-hover: #f4c45b;
-  --support-accent-ink: #f2d99d;
-  --support-tint: #353126;
-  --support-tint-border: #5b5033;
-  --support-focus: #e9b94b;
+  min-width: 0;
+  color: var(--p-color-text);
+  background: var(--p-color-surface);
+  font: var(--p-type-body);
 }
 .support-scroll { flex: 1 1 auto; min-height: 0; max-height: 18rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .support-panel-trial-only .support-scroll { max-height: none; }
 .support-panel-trial-only .trial-section { border-bottom: 0; }
-.support-action, .support-icon-button {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  min-height: 2.75rem;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-.support-action {
-  padding: 0.5rem 0.75rem;
-  color: #4b340f;
-  background: var(--support-accent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 40%);
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-.support-action:hover:not(:disabled) { background: var(--support-accent-hover); }
-.support-icon-button { width: 2.75rem; height: 2.75rem; padding: 0; }
-.support-action:disabled { color: var(--workspace-muted); background: var(--workspace-hover); box-shadow: none; cursor: not-allowed; }
-.support-icon-button:disabled { cursor: not-allowed; }
-.support-action:focus-visible, .support-icon-button:focus-visible, .chat-claim-link:focus-visible, .support-retry:focus-visible {
-  outline: 2px solid var(--support-focus);
-  outline-offset: 2px;
-}
+.support-action, .support-icon-button { flex-shrink: 0; min-height: var(--p-size-touch-target); }
+.support-icon-button { width: var(--p-size-touch-target); height: var(--p-size-touch-target); padding: 0; }
+.chat-claim-link:focus-visible, .support-retry:focus-visible { outline: 2px solid var(--p-color-input-focus); outline-offset: 2px; }
 .trial-section {
   padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--workspace-divider);
+  border-bottom: 1px solid var(--p-color-border-subtle);
 }
-.trial-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.trial-summary { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
-.trial-gift { position: relative; display: grid; flex-shrink: 0; place-items: center; width: 2rem; height: 2rem; border-radius: 8px; color: var(--support-accent-ink); background: var(--support-tint); }
+.trial-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--p-space-8); }
+.trial-summary { display: flex; flex: 1 1 128px; align-items: center; gap: var(--p-space-8); min-width: 0; }
+.trial-gift { position: relative; display: grid; flex-shrink: 0; place-items: center; width: 2rem; height: 2rem; border-radius: var(--p-radius-control); color: var(--p-color-text-secondary); background: var(--p-color-surface-muted); }
 .trial-identity { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 0.5rem; min-width: 0; }
 .trial-label { font-size: 0.8125rem; font-weight: 500; overflow-wrap: anywhere; }
 .trial-amount { font-size: 1rem; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
-.trial-refresh { color: var(--workspace-muted); }
-.trial-refresh:hover:not(:disabled) { color: var(--support-accent-ink); background: var(--support-tint); }
-.refresh-spinning { animation: support-refresh 1s linear infinite; }
 .trial-result { display: grid; gap: 0.25rem; margin-top: 0.375rem; font-size: 0.8125rem; line-height: 1.6; }
 .trial-gift :deep(.mascot) { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(.74); }
 .trial-status-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
-.trial-status-line > p { color: var(--workspace-muted); overflow-wrap: anywhere; }
+.trial-status-line > p { color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
 .trial-section > .support-muted { margin-top: 0.375rem; font-size: 0.75rem; line-height: 1.6; }
 .trial-state { flex-shrink: 0; font-size: 0.75rem; font-weight: 600; }
-.trial-state-pending { color: #a16207; }
-.trial-state-granted { color: #15803d; }
-.trial-state-rejected { color: #b91c1c; }
-.dark .trial-state-pending { color: #fcd34d; }
-.dark .trial-state-granted { color: #86efac; }
-.dark .trial-state-rejected { color: #fca5a5; }
-.support-muted, .chat-speaker { color: var(--workspace-muted); }
-.support-error { margin-top: 0.375rem; color: #b91c1c; font-size: 0.8125rem; line-height: 1.6; overflow-wrap: anywhere; }
-.dark .support-error { color: #fca5a5; }
+.trial-state-pending { color: var(--p-color-warning); }
+.trial-state-granted { color: var(--p-color-success); }
+.trial-state-rejected { color: var(--p-color-danger); }
+.support-muted, .chat-speaker { color: var(--p-color-text-secondary); }
+.support-error { margin-top: 0.375rem; color: var(--p-color-danger); font-size: 0.8125rem; line-height: 1.6; overflow-wrap: anywhere; }
 .support-retry { min-height: 2.75rem; margin-inline-start: 0.25rem; text-decoration: underline; text-underline-offset: 3px; }
 .chat-transcript { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; padding: 0.875rem; }
 .chat-welcome { display: flex; align-items: flex-start; gap: 0.5rem; }
@@ -438,14 +394,13 @@ onBeforeUnmount(() => {
 .chat-welcome .chat-message-body { padding: 0.125rem; border: 0; background: transparent; }
 .chat-welcome .chat-message-body::before { display: none; }
 .chat-message { display: flex; align-items: flex-start; align-self: flex-start; gap: 0.5rem; max-width: 95%; min-width: 0; animation: support-message-in 160ms ease-out; }
-.chat-message-body { position: relative; min-width: 0; padding: 0.625rem 0.75rem; border: 1px solid var(--workspace-rule); border-radius: 8px; background: var(--workspace-control); }
-.chat-message-body::before { content: ''; position: absolute; top: 12px; left: -4px; width: 7px; height: 7px; border-left: 1px solid var(--workspace-rule); border-bottom: 1px solid var(--workspace-rule); background: var(--workspace-control); transform: rotate(45deg); }
+.chat-message-body { position: relative; min-width: 0; padding: 0.625rem 0.75rem; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
+.chat-message-body::before { content: ''; position: absolute; top: 12px; left: -4px; width: 7px; height: 7px; border-left: 1px solid var(--p-color-border-subtle); border-bottom: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); transform: rotate(45deg); }
 .chat-avatar { display: grid; flex-shrink: 0; place-items: center; width: 1.875rem; height: 2rem; }
 .chat-avatar :deep(.mascot) { transform: scale(.62); }
 .chat-message-user { align-self: flex-end; max-width: 88%; padding-right: 4px; }
-.chat-message-user .chat-message-body { border-color: var(--support-tint-border); background: var(--support-tint); }
-.chat-message-user .chat-message-body::before { left: auto; right: -4px; border-color: var(--support-tint-border); background: var(--support-tint); transform: rotate(225deg); }
-.chat-message-user .chat-speaker { color: var(--support-accent-ink); }
+.chat-message-user .chat-message-body { background: var(--p-color-surface-muted); }
+.chat-message-user .chat-message-body::before { left: auto; right: -4px; background: var(--p-color-surface-muted); transform: rotate(225deg); }
 .chat-speaker { font-size: 0.6875rem; margin-bottom: 0.25rem; }
 .chat-content { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.875rem; line-height: 1.65; }
 .chat-composer {
@@ -455,28 +410,27 @@ onBeforeUnmount(() => {
   gap: 0.5rem;
   margin: 0.25rem 0.625rem 0.625rem;
   padding: 0.25rem;
-  border: 1px solid var(--workspace-rule);
-  border-radius: 8px;
-  background: var(--workspace-control);
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  border: 1px solid var(--p-color-border-control);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+  transition: border-color var(--p-motion-control) var(--p-motion-easing);
 }
-.chat-composer:focus-within { border-color: var(--support-focus); box-shadow: 0 0 0 2px rgb(233 185 75 / 16%); }
-.chat-input { flex: 1; min-width: 0; height: 2.75rem; max-height: 6rem; padding: 0.6875rem 0.5rem; border: 0; border-radius: 4px; outline: none; color: var(--workspace-ink); background: transparent; box-shadow: none; font-size: 0.875rem; line-height: 1.5; resize: none; }
-.chat-input::placeholder { color: var(--workspace-muted); }
+.chat-composer:focus-within { border-color: var(--p-color-input-focus); box-shadow: none; }
+.chat-input { flex: 1; min-width: 0; height: 2.75rem; max-height: 6rem; padding: 0.6875rem 0.5rem; border: 0; border-radius: var(--p-radius-small); outline: none; color: var(--p-color-text); background: transparent; box-shadow: none; font: var(--p-type-body); line-height: 1.5; resize: none; }
+.chat-input::placeholder { color: var(--p-color-text-secondary); }
 .chat-input:disabled { cursor: wait; }
-.chat-claim-link { display: inline-flex; align-items: center; align-self: flex-start; gap: 0.5rem; min-height: 2.75rem; margin-inline: 1rem; color: var(--support-accent-ink); font-size: 0.8125rem; }
+.chat-claim-link { display: inline-flex; align-items: center; align-self: flex-start; gap: 0.5rem; min-height: 2.75rem; margin-inline: 1rem; color: var(--p-color-text); font-size: 0.8125rem; }
 .chat-claim-link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
-.chat-claim-link:disabled { color: var(--workspace-muted); cursor: not-allowed; }
+.chat-claim-link:disabled { color: var(--p-color-text-disabled); cursor: not-allowed; }
 .chat-typing { display: flex; align-items: flex-start; gap: 0.5rem; }
-.typing-bubble { display: flex; align-items: center; justify-content: center; gap: 0.3rem; min-width: 3.5rem; height: 2.5rem; border: 1px solid var(--workspace-divider); border-radius: 8px; background: var(--workspace-hover); }
-.typing-dot { width: 0.3rem; height: 0.3rem; border-radius: 50%; background: var(--support-accent-ink); animation: support-typing 1.2s ease-in-out infinite; }
+.typing-bubble { display: flex; align-items: center; justify-content: center; gap: 0.3rem; min-width: 3.5rem; height: 2.5rem; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface-muted); }
+.typing-dot { width: 0.3rem; height: 0.3rem; border-radius: 50%; background: var(--p-color-text-secondary); animation: support-typing 1.2s ease-in-out infinite; }
 .typing-dot:nth-child(2) { animation-delay: 0.15s; }
 .typing-dot:nth-child(3) { animation-delay: 0.3s; }
 @keyframes support-message-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@keyframes support-refresh { to { transform: rotate(360deg); } }
 @keyframes support-typing { 0%, 70%, 100% { opacity: 0.35; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) {
-  .chat-message, .typing-dot, .refresh-spinning { animation: none; }
+  .chat-message, .typing-dot { animation: none; }
   .support-action, .support-icon-button, .chat-composer { transition: none; }
 }
 @media (max-width: 639px) {

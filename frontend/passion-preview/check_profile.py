@@ -100,7 +100,7 @@ def check(browser, args, width, theme, variant='standard'):
     expect(page).to_have_url(f'http://127.0.0.1:{args.port}/settings#settings-security')
     page.goto(f'http://127.0.0.1:{args.port}/settings')
     root = page.locator('.profile-account-shell')
-    expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     expect(root).to_have_attribute('data-theme', theme)
     expect(root).to_have_attribute('data-palette', palette)
     root.get_by_test_id('profile-avatar-delete').click()

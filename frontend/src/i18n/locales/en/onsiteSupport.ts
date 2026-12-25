@@ -1,6 +1,11 @@
 export default {
   title: 'Online Support',
   mascot: 'Yolk',
+  toolbar: 'Yolk tools',
+  checkinTool: 'Daily check-in',
+  topTool: 'Back to top',
+  expandToolbar: 'Expand tools',
+  collapseToolbar: 'Collapse tools',
   greeting: 'Yolk Welcomes You',
   ai: 'AI Support',
   faq: 'FAQ',

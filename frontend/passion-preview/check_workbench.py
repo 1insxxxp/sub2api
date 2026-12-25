@@ -255,7 +255,7 @@ def check(browser, args, width, theme):
     expect(root.locator('[data-value=trials]')).to_have_accessible_name('试吃管理 3 条待审核')
 
     form = root.locator('[data-test=workbench-transfer-form]')
-    expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'true')
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     submit = form.locator('[type=submit]')
     submit.scroll_into_view_if_needed()
     assert submit.evaluate('''button => {
