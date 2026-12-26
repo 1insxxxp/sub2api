@@ -28,6 +28,8 @@
 
 浏览器检查使用合成响应并拦截全部写请求，不访问真实返利数据，不发生真实领取或转入。真实交易、移动真机和读屏尚待验收，页面维持 `review` 状态。
 
+本轮相关 4 个测试文件共 97 项通过，独立分支与主目录完整类型检查通过，改动文件 ESLint 通过。浏览器六档宽度、浅深主题共 12 组通过，截图位于 `/tmp/passion-affiliate-layout`。独立分支的设计规范、迁移登记与 30 项检查器测试通过。主目录整合后的全站迁移检查仍报告 `AppSidebar.vue` 缺少已删除的 `PSearchInput`，属于侧边栏旧登记，未随返利页修改其他页面的登记范围。
+
 ```bash
 cd frontend
 pnpm exec vitest run src/views/user/__tests__/AffiliateView.spec.ts src/views/user/__tests__/AffiliateView.tiers.spec.ts src/components/affiliate/__tests__/AffiliateTierIdentity.spec.ts src/config/__tests__/affiliateTierPresentation.spec.ts --maxWorkers=2 --minWorkers=1

@@ -2712,12 +2712,12 @@
       "sources": [
         {
           "path": "frontend/src/views/user/AffiliateView.vue",
-          "publicComponents": ["PBadge", "PButton", "PEmptyState", "PErrorState", "PIcon", "PIconButton", "PInlineAlert", "PPageHeader", "PRecordCard", "PSkeleton", "PStat", "PTable"],
+          "publicComponents": ["PBadge", "PButton", "PEmptyState", "PErrorState", "PIcon", "PIconButton", "PInlineAlert", "PPageHeader", "PRecordCard", "PSkeleton", "PStat", "PTable", "PTabs"],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/affiliate/AffiliateTierIdentity.vue",
-          "publicComponents": ["PBadge", "PProgress"],
+          "publicComponents": ["PBadge", "PIcon", "PProgress"],
           "styleGuard": true
         }
       ],
@@ -2732,7 +2732,8 @@
         "frontend/src/views/user/__tests__/AffiliateView.spec.ts",
         "frontend/src/views/user/__tests__/AffiliateView.tiers.spec.ts",
         "frontend/src/components/affiliate/__tests__/AffiliateTierIdentity.spec.ts",
-        "frontend/passion-preview/check_affiliate_user.py"
+        "frontend/passion-preview/check_affiliate_user.py",
+        "docs/design/affiliate-page.md"
       ]
     },
     {

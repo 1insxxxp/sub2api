@@ -80,7 +80,7 @@
         <PTabs v-model="activeTab" class="affiliate-records" :items="recordTabs" :label="t('affiliate.title')">
           <template #panels="{ panelAttrs }">
             <section v-bind="panelAttrs('invitees')" class="affiliate-panel" data-testid="affiliate-invitees">
-              <h2 id="invitees-title">{{ t('affiliate.invitees.title') }}</h2>
+              <h2 id="invitees-title" class="sr-only">{{ t('affiliate.invitees.title') }}</h2>
               <PEmptyState v-if="!detail.invitees.length" :title="t('affiliate.invitees.empty')" illustration="empty" />
               <template v-else>
                 <PTable data-testid="invitees-desktop" class="hidden md:block" :caption="t('affiliate.invitees.title')">

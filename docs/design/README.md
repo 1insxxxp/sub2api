@@ -29,6 +29,7 @@ Passion UI 以已确认的 PassionAPI 首页为[全站视觉基准](brand-langua
 
 | 文档 | 解决的问题 |
 | --- | --- |
+| [个人返利页面](affiliate-page.md) | 返利概览、邀请工具、等级规则折叠、记录页签与资金操作边界 |
 | [蛋黄侧边工具栏](support-toolbar.md) | 站内固定工具、聊天面板、响应式、焦点、会话与新用户欢迎边界 |
 | [账号选择字段](account-choice-fields.md) | 类别、供应商接入模式和 API 协议的统一单选及业务边界 |
 | [Gemini 授权选择](account-gemini-oauth.md) | 授权类型、能力提示、独立等级与表单提交边界 |

@@ -11,6 +11,12 @@ from check_keys import USER, mock_api
 from check_public import intercept
 
 
+def screenshot(page, path):
+    page.locator('.p-toast > .p-icon-button').evaluate_all('nodes => nodes.forEach(node => node.click())')
+    page.evaluate('window.scrollTo(0, 0)')
+    page.screenshot(path=path, full_page=True, animations='disabled')
+
+
 def check(browser, args, width, theme):
     palette = {320: 'teal', 768: 'coral', 1024: 'graphite'}.get(width, 'blue')
     context = browser.new_context(viewport=dict(width=width, height=880), has_touch=width < 1024,
@@ -104,7 +110,7 @@ def check(browser, args, width, theme):
     if width < 1024:
         assert panel.locator('button:visible, summary:visible').evaluate_all('nodes=>nodes.every(n=>n.offsetHeight>=44 && n.offsetWidth>=44)')
     if args.screenshots:
-        page.screenshot(path=args.screenshots / f'affiliate-user-{width}-{theme}.png', full_page=True, animations='disabled')
+        screenshot(page, args.screenshots / f'affiliate-user-{width}-{theme}.png')
     link_button = panel.get_by_role('button', name='复制链接', exact=True)
     expect(link_button).to_have_count(1)
     if width < 768:
@@ -134,12 +140,12 @@ def check(browser, args, width, theme):
     policy.locator('summary').press('Enter')
     expect(policy.locator('details li:visible')).to_have_count(3)
     if args.screenshots:
-        page.screenshot(path=args.screenshots / f'affiliate-policy-{width}-{theme}.png', full_page=True, animations='disabled')
+        screenshot(page, args.screenshots / f'affiliate-policy-{width}-{theme}.png')
     rewards_tab.click()
     expect(panel.get_by_role('timer')).to_contain_text('天')
     expect(panel.locator('[data-testid=affiliate-reward-task]')).to_have_count(3)
     if args.screenshots:
-        page.screenshot(path=args.screenshots / f'affiliate-rewards-{width}-{theme}.png', full_page=True, animations='disabled')
+        screenshot(page, args.screenshots / f'affiliate-rewards-{width}-{theme}.png')
     panel.locator('[data-state=claimed] button').click()
     assert page.evaluate('window.copied') == rewards[0]['code']
     panel.locator('[data-state=claimable] button').click()
