@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="passion-ui affiliate-page" v-bind="appearance">
+    <div class="passion-ui user-workspace affiliate-page" v-bind="appearance">
       <div v-if="detail" data-testid="affiliate-mobile-cta" class="affiliate-mobile-cta sticky md:hidden">
         <PButton variant="primary" :disabled="!inviteLink" @click="copyInviteLink">
           <template #leading><PIcon name="link" size="small" /></template>{{ t('affiliate.campaign.mobileCta') }}
