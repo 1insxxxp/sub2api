@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AffiliateView from '../AffiliateView.vue'
 import { formatDateTime } from '@/utils/format'
@@ -47,6 +47,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
 
 describe('AffiliateView', () => {
   const affiliateCode = 'affiliate-code-that-is-long-enough-to-overflow-a-mobile-viewport'
+  afterEach(() => vi.useRealTimers())
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -82,6 +83,38 @@ describe('AffiliateView', () => {
     expect(transfer?.attributes('disabled')).toBeDefined()
   })
 
+  it('groups available quota with its transfer action and keeps one invitation link action', async () => {
+    const wrapper = mount(AffiliateView, {
+      global: { stubs: { AppLayout: { template: '<main><slot /></main>' } } },
+    })
+    await flushPromises()
+
+    expect(wrapper.findAll('h1')).toHaveLength(1)
+    expect(wrapper.get('h1').text()).toBe('affiliate.title')
+    expect(wrapper.get('[data-stat="available"] [data-test="affiliate-transfer"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="affiliate-mobile-cta"]').exists()).toBe(false)
+    expect(wrapper.findAll('button[aria-label="affiliate.copyLink"]')).toHaveLength(1)
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').attributes('data-value')).toBe('invitees')
+    wrapper.unmount()
+  })
+
+  it('switches records and policy without requesting data or performing a transfer', async () => {
+    const wrapper = mount(AffiliateView, {
+      global: { stubs: { AppLayout: { template: '<main><slot /></main>' } } },
+    })
+    await flushPromises()
+    const records = wrapper.get('[data-testid="affiliate-invitees"]')
+    const policy = wrapper.get('[data-testid="affiliate-rebate-policy"]')
+    expect(records.attributes('hidden')).toBeUndefined()
+    expect(policy.attributes('hidden')).toBeDefined()
+
+    await wrapper.get('[role="tab"][data-value="policy"]').trigger('click')
+    expect(records.attributes('hidden')).toBeDefined()
+    expect(policy.attributes('hidden')).toBeUndefined()
+    expect(getAffiliateDetail).toHaveBeenCalledTimes(1)
+    expect(transferAffiliateQuota).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
 
   it('hides legacy private invitee names and financial values while preserving masked email, qualification and own quota', async () => {
     const joinedAt = '2026-07-12T00:00:00Z'

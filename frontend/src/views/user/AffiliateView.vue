@@ -1,10 +1,14 @@
 <template>
   <AppLayout>
-    <div class="passion-ui affiliate-page" v-bind="appearance">
-      <div v-if="detail" data-testid="affiliate-mobile-cta" class="affiliate-mobile-cta sticky md:hidden">
-        <PButton variant="primary" :disabled="!inviteLink" @click="copyInviteLink">
-          <template #leading><PIcon name="link" size="small" /></template>{{ t('affiliate.campaign.mobileCta') }}
-        </PButton>
+    <div class="passion-ui user-workspace affiliate-page" v-bind="appearance">
+      <div data-testid="affiliate-promotion-console" class="affiliate-header">
+        <PPageHeader :title="t('affiliate.title')">
+          <template v-if="detail" #actions>
+            <PButton variant="primary" :aria-label="t('affiliate.copyLink')" :disabled="!inviteLink" @click="copyInviteLink">
+              <template #leading><PIcon name="link" size="small" /></template>{{ t('affiliate.campaign.mobileCta') }}
+            </PButton>
+          </template>
+        </PPageHeader>
       </div>
       <div v-if="!detail && loading" class="affiliate-loading" aria-busy="true">
         <PSkeleton shape="rect" height="80px" /><PSkeleton :lines="5" />
@@ -16,20 +20,22 @@
           {{ loadError }}
           <template #actions><PButton :loading="loading" @click="loadAffiliateDetail">{{ t('common.retry') }}</PButton></template>
         </PInlineAlert>
-        <section data-testid="affiliate-progress-center" class="affiliate-section affiliate-overview" :aria-label="t('affiliate.campaign.progressTitle')">
-          <div data-testid="affiliate-promotion-console">
-            <PPageHeader :title="t('affiliate.campaign.progressTitle')" :description="`${t('affiliate.campaign.qualifiedRatio')} ${qualifiedRatio}`">
-              <template v-if="detail.tiers?.length" #actions>
-                <PBadge tone="brand">{{ currentTierLabel }}</PBadge>
-                <span class="p-help">{{ nextTierCallout }}</span>
-              </template>
-            </PPageHeader>
-          </div>
+        <section data-testid="affiliate-progress-center" class="affiliate-overview" :aria-label="t('affiliate.campaign.progressTitle')">
           <div class="affiliate-stats">
-            <div data-stat="rate" :data-featured="featuredStat === 'rate' || undefined">
-              <span v-if="featuredStat === 'rate'" class="sr-only">{{ t('affiliate.tiers.identity.featuredMetric') }}</span>
-              <PStat :label="t('affiliate.stats.rebateRate')" :value="`${formattedRebateRate}%`" />
-              <p class="p-help">{{ t('affiliate.stats.rebateRateHint') }}</p>
+            <div data-stat="available" :data-negative="detail.aff_quota < 0">
+              <PStat :label="t('affiliate.stats.availableQuota')" :value="formatCurrency(detail.aff_quota)" />
+              <div class="affiliate-transfer">
+                <PButton data-test="affiliate-transfer" aria-describedby="transfer-note" :loading="transferring"
+                  :disabled="!canTransfer" @click="transferQuota">
+                  <template #trailing><PIcon name="arrowRight" size="small" /></template>
+                  {{ t(transferring ? 'affiliate.transfer.transferring' : 'affiliate.transfer.button') }}
+                </PButton>
+              </div>
+            </div>
+            <div data-stat="history" :data-featured="featuredStat === 'history' || undefined">
+              <span v-if="featuredStat === 'history'" class="sr-only">{{ t('affiliate.tiers.identity.featuredMetric') }}</span>
+              <PStat :label="t('affiliate.stats.totalQuota')" :value="formatCurrency(detail.aff_history_quota)" />
+              <p v-if="detail.aff_frozen_quota > 0" class="p-help">{{ t('affiliate.stats.frozenQuota') }}: {{ formatCurrency(detail.aff_frozen_quota) }}</p>
             </div>
             <div data-stat="acquisition" :data-metric="acquisitionMetric" :data-featured="featuredStat === 'acquisition' || undefined">
               <span v-if="featuredStat === 'acquisition'" class="sr-only">{{ t('affiliate.tiers.identity.featuredMetric') }}</span>
@@ -39,134 +45,127 @@
                 {{ t(acquisitionMetric === 'qualified' ? 'affiliate.stats.invitedUsers' : 'affiliate.tiers.qualifiedCount') }}
                 <strong>{{ formatCount(acquisitionMetric === 'qualified' ? detail.aff_count : detail.qualified_invitee_count) }}</strong>
               </p>
+              <p class="p-help">{{ t('affiliate.campaign.qualifiedRatio') }} <strong>{{ qualifiedRatio }}</strong></p>
             </div>
-            <div data-stat="available" :data-negative="detail.aff_quota < 0">
-              <PStat :label="t('affiliate.stats.availableQuota')" :value="formatCurrency(detail.aff_quota)" />
-              <p v-if="detail.aff_quota === 0" class="p-help">{{ t('affiliate.transfer.empty') }}</p>
-            </div>
-            <div data-stat="history" :data-featured="featuredStat === 'history' || undefined">
-              <span v-if="featuredStat === 'history'" class="sr-only">{{ t('affiliate.tiers.identity.featuredMetric') }}</span>
-              <PStat :label="t('affiliate.stats.totalQuota')" :value="formatCurrency(detail.aff_history_quota)" />
-              <p v-if="detail.aff_frozen_quota > 0" class="p-help">{{ t('affiliate.stats.frozenQuota') }}: {{ formatCurrency(detail.aff_frozen_quota) }}</p>
+            <div data-stat="rate" :data-featured="featuredStat === 'rate' || undefined">
+              <span v-if="featuredStat === 'rate'" class="sr-only">{{ t('affiliate.tiers.identity.featuredMetric') }}</span>
+              <PStat :label="t('affiliate.stats.rebateRate')" :value="formattedRebateRate" unit="%" />
+              <PBadge v-if="detail.tiers?.length" tone="neutral">{{ currentTierLabel }}</PBadge>
+              <p v-else class="p-help">{{ t('affiliate.stats.rebateRateHint') }}</p>
             </div>
           </div>
-          <div class="affiliate-transfer">
-            <p class="p-help" id="transfer-note">{{ t(detail.aff_quota < 0 ? 'affiliate.transfer.negative' : 'affiliate.transfer.description') }}</p>
-            <PButton data-test="affiliate-transfer" aria-describedby="transfer-note" :loading="transferring"
-              :disabled="!canTransfer" @click="transferQuota">
-              <template #leading><PIcon name="dollar" size="small" /></template>
-              {{ t(transferring ? 'affiliate.transfer.transferring' : 'affiliate.transfer.button') }}
-            </PButton>
-          </div>
+          <p class="p-help affiliate-transfer-note" id="transfer-note" :data-negative="detail.aff_quota < 0 || undefined">{{ t(detail.aff_quota < 0 ? 'affiliate.transfer.negative' : detail.aff_quota === 0 ? 'affiliate.transfer.empty' : 'affiliate.transfer.description') }}</p>
         </section>
-
-        <section class="affiliate-section" data-testid="affiliate-invite-tools" aria-labelledby="invite-title">
-          <h2 id="invite-title">{{ t('affiliate.campaign.toolsTitle') }}</h2>
-          <div class="affiliate-materials">
-            <div class="affiliate-copy-row">
-              <div><p class="p-help">{{ t('affiliate.yourCode') }}</p><code dir="ltr">{{ detail.aff_code }}</code></div>
-              <PIconButton icon="copy" :label="t('affiliate.copyCode')" :disabled="!detail.aff_code" @click="copyCode" />
+        <div class="affiliate-workspace" :data-has-tiers="!!detail.tiers?.length">
+          <section class="affiliate-invite-tools" data-testid="affiliate-invite-tools" aria-labelledby="invite-title">
+            <h2 id="invite-title">{{ t('affiliate.campaign.toolsTitle') }}</h2>
+            <div class="affiliate-materials">
+              <div class="affiliate-copy-row">
+                <div><p class="p-help">{{ t('affiliate.yourCode') }}</p><code dir="ltr">{{ detail.aff_code }}</code></div>
+                <PIconButton icon="copy" :label="t('affiliate.copyCode')" :disabled="!detail.aff_code" @click="copyCode" />
+              </div>
+              <div class="affiliate-copy-row">
+                <div><p class="p-help">{{ t('affiliate.inviteLink') }}</p><code dir="ltr">{{ inviteLink }}</code></div>
+              </div>
             </div>
-            <div class="affiliate-copy-row">
-              <div><p class="p-help">{{ t('affiliate.inviteLink') }}</p><code dir="ltr">{{ inviteLink }}</code></div>
-              <PButton variant="primary" class="affiliate-desktop-link" :aria-label="t('affiliate.copyLink')" :disabled="!inviteLink" @click="copyInviteLink">
-                <template #leading><PIcon name="link" size="small" /></template>{{ t('affiliate.copyLink') }}
-              </PButton>
+            <div class="affiliate-copy-row affiliate-pitch">
+              <div><p class="p-help">{{ t('affiliate.campaign.pitch') }}</p><p>{{ promotionPitch }}</p></div>
+              <PIconButton icon="copy" :label="t('affiliate.campaign.copyPitch')" :disabled="!inviteLink" @click="copyPromotionPitch" />
             </div>
-          </div>
-          <div class="affiliate-copy-row affiliate-pitch">
-            <div><p class="p-help">{{ t('affiliate.campaign.pitch') }}</p><p>{{ promotionPitch }}</p></div>
-            <PIconButton icon="copy" :label="t('affiliate.campaign.copyPitch')" :disabled="!inviteLink" @click="copyPromotionPitch" />
-          </div>
-        </section>
+          </section>
 
-        <section v-if="rewardTasks.length && !rewardsExpired" class="affiliate-section" data-testid="affiliate-milestone-rewards" aria-labelledby="rewards-title">
-          <div class="affiliate-heading">
-            <div><h2 id="rewards-title">{{ t('affiliate.rewards.title') }}</h2><p class="p-help">{{ t('affiliate.rewards.description') }}</p></div>
-            <span class="p-help">{{ t('affiliate.tiers.qualifiedCount') }} <strong>{{ formatCount(detail.qualified_invitee_count) }}</strong></span>
-          </div>
-          <div v-if="rewardsDeadline !== null" class="affiliate-heading p-help">
-            <span>{{ t('affiliate.rewards.limitedUntil', { time: formatDateTime(detail.rewards_expires_at) }) }}</span>
-            <strong data-testid="affiliate-rewards-countdown" role="timer">{{ t('affiliate.rewards.countdown', { time: rewardsCountdown }) }}</strong>
-          </div>
-          <div class="affiliate-rewards">
-            <article v-for="reward in rewardTasks" :key="reward.id" data-testid="affiliate-reward-task" :data-state="rewardState(reward)">
+          <AffiliateTierIdentity v-if="detail.tiers?.length" collapsible :detail="detail" :next-tier="nextTier"
+            :progress="tierProgress" :formatted-rate="formattedRebateRate" />
+        </div>
+        <PTabs v-model="activeTab" class="affiliate-records" :items="recordTabs" :label="t('affiliate.title')">
+          <template #panels="{ panelAttrs }">
+            <section v-bind="panelAttrs('invitees')" class="affiliate-panel" data-testid="affiliate-invitees">
+              <h2 id="invitees-title">{{ t('affiliate.invitees.title') }}</h2>
+              <PEmptyState v-if="!detail.invitees.length" :title="t('affiliate.invitees.empty')" illustration="empty" />
+              <template v-else>
+                <PTable data-testid="invitees-desktop" class="hidden md:block" :caption="t('affiliate.invitees.title')">
+                  <thead><tr>
+                    <th scope="col">{{ t('affiliate.invitees.columns.email') }}</th>
+                    <th scope="col">{{ t('affiliate.invitees.columns.status') }}</th>
+                    <th scope="col" data-align="end">{{ t('affiliate.invitees.columns.joinedAt') }}</th>
+                  </tr></thead>
+                  <tbody><tr v-for="item in invitees" :key="item.id">
+                    <td>{{ item.email }}</td><td><PBadge :tone="item.tone">{{ item.status }}</PBadge></td>
+                    <td data-align="end">{{ item.joined }}</td>
+                  </tr></tbody>
+                </PTable>
+                <div data-testid="invitees-mobile" class="md:hidden affiliate-invitee-list">
+                  <PRecordCard v-for="item in invitees" :key="item.id">
+                    <template #identity><span class="break-all">{{ item.email }}</span></template>
+                    <template #status><PBadge :tone="item.tone">{{ item.status }}</PBadge></template>
+                    <template #summary><span class="p-help">{{ t('affiliate.invitees.columns.joinedAt') }}</span><span>{{ item.joined }}</span></template>
+                  </PRecordCard>
+                </div>
+              </template>
+            </section>
+            <section v-if="hasActiveRewards" v-bind="panelAttrs('rewards')" class="affiliate-panel" data-testid="affiliate-milestone-rewards">
               <div class="affiliate-heading">
-                <h3>{{ reward.name }}</h3>
-                <PBadge :tone="reward.claimed ? 'success' : reward.claimable ? 'brand' : 'neutral'">{{ t(`affiliate.rewards.${rewardState(reward)}`) }}</PBadge>
+                <div><h2 id="rewards-title">{{ t('affiliate.rewards.title') }}</h2><p class="p-help">{{ t('affiliate.rewards.description') }}</p></div>
+                <span class="p-help">{{ t('affiliate.tiers.qualifiedCount') }} <strong>{{ formatCount(detail.qualified_invitee_count) }}</strong></span>
               </div>
-              <div>
-                <p v-if="reward.description" class="p-help">{{ reward.description }}</p>
-                <p class="p-help">{{ rewardRequirementText(reward) }}</p>
-                <p class="benefit">{{ rewardBenefitText(reward) }}</p>
+              <div v-if="rewardsDeadline !== null" class="affiliate-heading p-help">
+                <span>{{ t('affiliate.rewards.limitedUntil', { time: formatDateTime(detail.rewards_expires_at) }) }}</span>
+                <strong data-testid="affiliate-rewards-countdown" role="timer">{{ t('affiliate.rewards.countdown', { time: rewardsCountdown }) }}</strong>
               </div>
-              <div v-if="reward.claimed" class="affiliate-copy-row">
-                <code dir="ltr">{{ reward.code || '-' }}</code>
-                <PIconButton icon="copy" :label="t('affiliate.rewards.copyCode')" :disabled="!reward.code" @click="copyRewardCode(reward.code)" />
+              <div class="affiliate-rewards">
+                <article v-for="reward in rewardTasks" :key="reward.id" data-testid="affiliate-reward-task" :data-state="rewardState(reward)">
+                  <div class="affiliate-heading">
+                    <h3>{{ reward.name }}</h3>
+                    <PBadge :tone="reward.claimed ? 'success' : reward.claimable ? 'brand' : 'neutral'">{{ t(`affiliate.rewards.${rewardState(reward)}`) }}</PBadge>
+                  </div>
+                  <div>
+                    <p v-if="reward.description" class="p-help">{{ reward.description }}</p>
+                    <p class="p-help">{{ rewardRequirementText(reward) }}</p>
+                    <p class="benefit">{{ rewardBenefitText(reward) }}</p>
+                  </div>
+                  <div v-if="reward.claimed" class="affiliate-copy-row">
+                    <code dir="ltr">{{ reward.code || '-' }}</code>
+                    <PIconButton icon="copy" :label="t('affiliate.rewards.copyCode')" :disabled="!reward.code" @click="copyRewardCode(reward.code)" />
+                  </div>
+                  <PButton v-else-if="reward.claimable" :loading="claimingRewardId === reward.id" :disabled="busy" @click="claimReward(reward.id)">
+                    <template #leading><PIcon name="gift" size="small" /></template>
+                    {{ t(claimingRewardId === reward.id ? 'affiliate.rewards.claiming' : 'affiliate.rewards.claim') }}
+                  </PButton>
+                  <p v-else class="p-help remaining">{{ t('affiliate.rewards.remaining', { count: formatCount(reward.remaining_invitees) }) }}</p>
+                </article>
               </div>
-              <PButton v-else-if="reward.claimable" :loading="claimingRewardId === reward.id" :disabled="busy" @click="claimReward(reward.id)">
-                <template #leading><PIcon name="gift" size="small" /></template>
-                {{ t(claimingRewardId === reward.id ? 'affiliate.rewards.claiming' : 'affiliate.rewards.claim') }}
-              </PButton>
-              <p v-else class="p-help remaining">{{ t('affiliate.rewards.remaining', { count: formatCount(reward.remaining_invitees) }) }}</p>
-            </article>
-          </div>
-        </section>
+            </section>
 
-        <AffiliateTierIdentity v-if="detail.tiers?.length" class="affiliate-section" :detail="detail" :next-tier="nextTier"
-          :progress="tierProgress" :formatted-rate="formattedRebateRate" />
-        <section data-testid="affiliate-rebate-policy" class="affiliate-section" aria-labelledby="policy-title">
-          <h2 id="policy-title">{{ t('affiliate.policy.title') }}</h2>
-          <dl class="affiliate-policy">
-            <div v-for="item in rebatePolicyRows" :key="item.key"><dt class="p-help">{{ item.label }}</dt><dd>{{ item.value }}</dd></div>
-          </dl>
-          <details>
-            <summary>{{ t('affiliate.campaign.stepsTitle') }}</summary>
-            <ol class="affiliate-policy">
-              <li v-for="step in rewardSteps" :key="step.title" data-testid="affiliate-reward-step">
-                <h3><PIcon :name="step.icon" size="small" />{{ step.title }}</h3><p class="p-help">{{ step.description }}</p>
-              </li>
-            </ol>
-          </details>
-        </section>
+            <section data-testid="affiliate-rebate-policy" v-bind="panelAttrs('policy')" class="affiliate-panel">
+              <h2 id="policy-title">{{ t('affiliate.policy.title') }}</h2>
+              <dl class="affiliate-policy">
+                <div v-for="item in rebatePolicyRows" :key="item.key"><dt class="p-help">{{ item.label }}</dt><dd>{{ item.value }}</dd></div>
+              </dl>
+              <details class="affiliate-steps">
+                <summary>{{ t('affiliate.campaign.stepsTitle') }}<PIcon name="chevronDown" size="small" /></summary>
+                <ol class="affiliate-reward-path">
+                  <li v-for="step in rewardSteps" :key="step.title" data-testid="affiliate-reward-step">
+                    <h3><PIcon :name="step.icon" size="small" />{{ step.title }}</h3><p class="p-help">{{ step.description }}</p>
+                  </li>
+                </ol>
+              </details>
+            </section>
 
-        <section class="affiliate-section" aria-labelledby="invitees-title">
-          <h2 id="invitees-title">{{ t('affiliate.invitees.title') }}</h2>
-          <PEmptyState v-if="!detail.invitees.length" :title="t('affiliate.invitees.empty')" icon="userPlus" compact />
-          <template v-else>
-            <PTable data-testid="invitees-desktop" class="hidden md:block" :caption="t('affiliate.invitees.title')">
-              <thead><tr>
-                <th scope="col">{{ t('affiliate.invitees.columns.email') }}</th>
-                <th scope="col">{{ t('affiliate.invitees.columns.status') }}</th>
-                <th scope="col" data-align="end">{{ t('affiliate.invitees.columns.joinedAt') }}</th>
-              </tr></thead>
-              <tbody><tr v-for="item in invitees" :key="item.id">
-                <td>{{ item.email }}</td><td><PBadge :tone="item.tone">{{ item.status }}</PBadge></td>
-                <td data-align="end">{{ item.joined }}</td>
-              </tr></tbody>
-            </PTable>
-            <div data-testid="invitees-mobile" class="md:hidden">
-              <PRecordCard v-for="item in invitees" :key="item.id">
-                <template #identity><span class="break-all">{{ item.email }}</span></template>
-                <template #status><PBadge :tone="item.tone">{{ item.status }}</PBadge></template>
-                <template #summary><span class="p-help">{{ t('affiliate.invitees.columns.joinedAt') }}</span><span>{{ item.joined }}</span></template>
-              </PRecordCard>
-            </div>
           </template>
-        </section>
+        </PTabs>
       </template>
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AffiliateTierIdentity from '@/components/affiliate/AffiliateTierIdentity.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import {
   PBadge, PButton, PEmptyState, PErrorState, PIcon, PIconButton, PInlineAlert,
-  PPageHeader, PRecordCard, PSkeleton, PStat, PTable
+  PPageHeader, PRecordCard, PSkeleton, PStat, PTable, PTabs
 } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import userAPI from '@/api/user'
@@ -258,13 +257,6 @@ const featuredStat = computed(() => {
     : featuredMetric.value
 })
 const currentTierLabel = computed(() => t(getAffiliateTierPresentation(detail.value?.automatic_level).labelKey))
-const nextTierCallout = computed(() => {
-  if (!nextTier.value) return t('affiliate.campaign.maxTier')
-  return t('affiliate.campaign.nextTier', {
-    count: formatCount(detail.value?.remaining_qualified_invitees ?? 0),
-    level: t(getAffiliateTierPresentation(nextTier.value.level).labelKey)
-  })
-})
 const qualifiedRatio = computed(() => {
   const invited = normalizeCount(detail.value?.aff_count ?? 0)
   if (invited <= 0) return '0%'
@@ -323,6 +315,17 @@ const rebatePolicyRows = computed(() => {
   ]
 })
 const rewardTasks = computed(() => detail.value?.rewards ?? [])
+const hasActiveRewards = computed(() => rewardTasks.value.length > 0 && !rewardsExpired.value)
+type RecordTab = 'invitees' | 'rewards' | 'policy'
+const activeTab = ref<RecordTab>('invitees')
+const recordTabs = computed(() => [
+  { value: 'invitees' as const, label: t('affiliate.invitees.title'), count: invitees.value.length },
+  ...(hasActiveRewards.value ? [{ value: 'rewards' as const, label: t('affiliate.rewards.title'), count: rewardTasks.value.filter(reward => reward.claimable && !reward.claimed).length }] : []),
+  { value: 'policy' as const, label: t('affiliate.policy.title') }
+])
+watch(hasActiveRewards, available => {
+  if (!available && activeTab.value === 'rewards') activeTab.value = 'invitees'
+})
 
 function rewardState(reward: AffiliateRewardProgress) {
   return reward.claimed ? 'claimed' : reward.claimable ? 'claimable' : 'locked'
@@ -438,64 +441,83 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.affiliate-page { container-type: inline-size; min-width: 0; padding-block-end: var(--p-space-24); background: transparent; }
-.affiliate-loading, .affiliate-section:not(.tier-identity), .affiliate-rewards article {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16);
-}
-.affiliate-section { padding-block: var(--p-space-24); border-block-start: 1px solid var(--p-color-border-subtle); }
-.affiliate-section.affiliate-overview { padding-block-start: 0; border: 0; }
-.affiliate-overview .p-page-header { margin: 0; }
-.affiliate-overview :deep(.p-actions) { flex-wrap: wrap; }
-.affiliate-heading, .affiliate-transfer, .affiliate-copy-row, h3 { display: flex; align-items: center; gap: var(--p-space-12); }
-.affiliate-heading, .affiliate-transfer { justify-content: space-between; flex-wrap: wrap; }
-h3 { font-weight: 600; gap: var(--p-space-6); }
-.affiliate-heading h2 + p, .benefit, .affiliate-stats p { margin-block-start: var(--p-space-4); }
-.affiliate-stats, .affiliate-policy, .affiliate-materials, .affiliate-rewards { display: grid; gap: var(--p-space-16); }
-.affiliate-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.affiliate-stats > div { display: grid; grid-template-rows: subgrid; grid-row: span 2; gap: 0; }
-.affiliate-stats [data-featured] :deep(dd) { color: var(--p-color-brand); }
-.affiliate-stats [data-negative=true] :deep(dd) { color: var(--p-color-danger); }
-.affiliate-transfer { padding-block-start: var(--p-space-12); border-block-start: 1px solid var(--p-color-border-subtle); }
-.affiliate-transfer p { flex: 1 1 200px; }
-.affiliate-materials { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-.affiliate-copy-row { justify-content: space-between; gap: var(--p-space-8); }
+.affiliate-page { container-type: inline-size; display: grid; gap: var(--p-space-24); min-width: 0; padding-block-end: var(--p-space-24); background: transparent; }
+.affiliate-header :deep(.p-page-header) { margin: 0; }
+.affiliate-header :deep(.p-actions) { width: auto; }
+.affiliate-loading { display: grid; gap: var(--p-space-24); }
+.affiliate-overview { min-width: 0; padding-block-end: var(--p-space-20); border-block-end: 1px solid var(--p-color-border-subtle); }
+.affiliate-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.affiliate-stats > div { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: var(--p-space-8); padding-inline: var(--p-space-24); border-inline-start: 1px solid var(--p-color-border-subtle); }
+.affiliate-stats > div:first-child { padding-inline-start: 0; border: 0; }
+.affiliate-stats > div:last-child { padding-inline-end: 0; }
+.affiliate-stats :deep(dd) { font-size: 28px; line-height: 36px; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.affiliate-stats :deep(dd small) { font-size: 18px; }
+.affiliate-stats [data-negative=true] :deep(dd), .affiliate-transfer-note[data-negative] { color: var(--p-color-danger); }
+.affiliate-stats p { font-size: 12px; }
+.affiliate-stats strong { color: var(--p-color-text); font-weight: 500; }
+.affiliate-transfer-note { margin-block-start: var(--p-space-16); font-size: 12px; }
+.affiliate-workspace { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--p-space-32); padding-block: var(--p-space-4) var(--p-space-8); }
+.affiliate-workspace[data-has-tiers=false] { grid-template-columns: minmax(0, 1fr); }
+.affiliate-workspace > .tier-identity { padding-inline-start: var(--p-space-32); border-inline-start: 1px solid var(--p-color-border-subtle); }
+.affiliate-invite-tools { display: grid; align-content: start; gap: var(--p-space-16); min-width: 0; }
+.affiliate-heading, .affiliate-copy-row, h3 { display: flex; align-items: center; gap: var(--p-space-12); min-width: 0; }
+.affiliate-heading, .affiliate-copy-row { justify-content: space-between; }
+.affiliate-heading { flex-wrap: wrap; }
+h2, h3 { color: var(--p-color-text); font-size: 14px; line-height: 22px; font-weight: 600; }
+.affiliate-materials { display: grid; gap: var(--p-space-12); }
+.affiliate-materials .affiliate-copy-row { min-width: 0; min-height: var(--p-size-touch-target); padding: var(--p-space-8) var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); }
 .affiliate-copy-row > :first-child { min-width: 0; }
 .affiliate-copy-row .p-button { flex: none; }
-.affiliate-materials .affiliate-copy-row, .affiliate-rewards article, .p-table-scroll, .p-record { background: var(--p-color-surface); }
-.affiliate-materials .affiliate-copy-row { padding: var(--p-space-8) var(--p-space-8) var(--p-space-8) var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); }
-code { font: var(--p-type-code); user-select: all; overflow-wrap: anywhere; }
-.affiliate-pitch { padding-inline-end: var(--p-space-8); }
-.affiliate-rewards, .affiliate-policy { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.affiliate-rewards article { gap: var(--p-space-12); grid-template-rows: auto 1fr auto; padding: var(--p-space-16); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); }
-.affiliate-rewards .affiliate-heading { align-items: start; gap: var(--p-space-8); }
-.affiliate-rewards h3 { flex: 1 1 120px; }
-.benefit { font-weight: 500; }
+.affiliate-copy-row .p-help + code { margin-block-start: var(--p-space-4); }
+code { display: block; min-width: 0; font: var(--p-type-code); user-select: all; overflow-wrap: anywhere; }
+.affiliate-pitch { align-items: flex-start; color: var(--p-color-text-secondary); font-size: 13px; line-height: 22px; }
+.affiliate-pitch p { overflow-wrap: anywhere; }
+.affiliate-pitch .p-help { margin-block-end: var(--p-space-6); }
+.affiliate-records { min-width: 0; }
+.affiliate-panel { min-width: 0; padding-block-start: var(--p-space-20); }
+.affiliate-panel[hidden] { display: none; }
+.affiliate-panel > :first-child, .affiliate-panel > .affiliate-heading { margin-block-end: var(--p-space-16); }
+.affiliate-panel > .affiliate-heading p { margin-block-start: var(--p-space-4); }
+.affiliate-rewards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--p-space-16); margin-block-start: var(--p-space-16); }
+.affiliate-rewards article { display: grid; min-width: 0; gap: var(--p-space-16); grid-template-rows: auto 1fr auto; padding: var(--p-space-20); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
+.affiliate-rewards article[data-state=claimable] { border-color: var(--p-color-text-secondary); }
+.affiliate-rewards .affiliate-heading { align-items: start; }
+.affiliate-rewards h3 { flex: 1 1 100px; }
+.benefit { margin-block-start: var(--p-space-8); color: var(--p-color-text); font-weight: 500; }
 .remaining { display: flex; align-items: center; min-height: max(var(--p-target), var(--p-size-control-default)); }
-.affiliate-policy { padding: 0; list-style: none; }
-.affiliate-policy :is(dd, p) { margin-block-start: var(--p-space-4); }
-summary { cursor: pointer; min-height: var(--p-target); padding-block: var(--p-space-8); font: var(--p-type-label); }
-details[open] ol { margin-block-start: var(--p-space-8); }
-.p-alert { margin-block-end: var(--p-space-16); }
-.p-alert .p-button { display: flex; margin-block-start: var(--p-space-8); }
+.affiliate-policy { display: grid; gap: 0; }
+.affiliate-policy > div { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 3fr); gap: var(--p-space-24); padding-block: var(--p-space-16); border-block-end: 1px solid var(--p-color-border-subtle); }
+.affiliate-policy dd { color: var(--p-color-text-secondary); }
+.affiliate-steps { margin-block-start: var(--p-space-16); }
+summary { display: flex; align-items: center; gap: var(--p-space-8); min-height: var(--p-size-touch-target); width: fit-content; max-width: 100%; cursor: pointer; list-style: none; font: var(--p-type-label); font-weight: 500; }
+summary::-webkit-details-marker { display: none; }
+summary .p-icon { color: var(--p-color-text-secondary); transition: transform var(--p-motion-feedback); }
+details[open] summary .p-icon { transform: rotate(180deg); }
+summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; border-radius: var(--p-radius-small); }
+.affiliate-reward-path { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--p-space-24); margin-block-start: var(--p-space-12); padding: 0; list-style: none; }
+.affiliate-reward-path li { min-width: 0; }
+.affiliate-reward-path p { margin-block-start: var(--p-space-8); }
+.p-table-scroll { border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
 .p-table-scroll :deep(table) { table-layout: fixed; }
-.p-record + .p-record { margin-block-start: var(--p-space-8); }
-.p-record :deep(.p-record-summary) { grid-template-columns: auto 1fr; }
-.p-record :deep(.p-record-summary > :last-child) { text-align: end; }
-.affiliate-mobile-cta { top: var(--p-size-header); z-index: 1; background: var(--p-color-canvas); padding-block: var(--p-space-8); margin-block-end: var(--p-space-12); }
-.affiliate-mobile-cta .p-button { width: 100%; }
+.p-table-scroll :deep(td) { padding-block: var(--p-space-12); overflow-wrap: anywhere; }
+.p-table-scroll :deep(tbody tr:last-child td) { border-block-end: 0; }
+.affiliate-invitee-list { border-block-start: 1px solid var(--p-color-border-subtle); }
+.affiliate-invitee-list :deep(.p-record) { padding: var(--p-space-16) 0; border: 0; border-block-end: 1px solid var(--p-color-border-subtle); border-radius: 0; background: transparent; }
+.affiliate-invitee-list :deep(.p-record-summary) { grid-template-columns: auto 1fr; }
+.affiliate-invitee-list :deep(.p-record-summary > :last-child) { text-align: end; }
 @container (max-width: 855px) {
-  .affiliate-stats, .affiliate-rewards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .affiliate-materials, .affiliate-policy { grid-template-columns: minmax(0, 1fr); }
-  .affiliate-stats :deep(dd) { font: var(--p-type-page); }
+  .affiliate-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--p-space-24); }
+  .affiliate-stats > div { padding-inline: var(--p-space-20); }
+  .affiliate-stats > div:nth-child(odd) { padding-inline-start: 0; border-inline-start: 0; }
+  .affiliate-stats > div:nth-child(even) { padding-inline-end: 0; }
+  .affiliate-workspace { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); }
+  .affiliate-workspace > .tier-identity { border-inline-start: 0; padding-inline-start: 0; padding-block-start: var(--p-space-24); border-block-start: 1px solid var(--p-color-border-subtle); }
+  .affiliate-rewards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 560px) {
-  .affiliate-rewards { grid-template-columns: minmax(0, 1fr); }
-  .affiliate-section { padding-block: var(--p-space-20); }
-  .affiliate-materials, .affiliate-rewards { gap: var(--p-space-8); }
-  .affiliate-transfer .p-button { flex-grow: 1; }
+  .affiliate-stats :deep(dd) { font-size: 24px; line-height: 32px; }
+  .affiliate-rewards, .affiliate-reward-path { grid-template-columns: minmax(0, 1fr); }
+  .affiliate-policy > div { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); }
 }
-@media (max-width: 767px) {
-  .affiliate-desktop-link { display: none; }
-  .affiliate-page :is(button,summary) { scroll-margin-block-start: calc(var(--p-size-header) + var(--p-space-64)); }
-}
+@media (prefers-reduced-motion: reduce) { summary .p-icon { transition: none; } }
 </style>

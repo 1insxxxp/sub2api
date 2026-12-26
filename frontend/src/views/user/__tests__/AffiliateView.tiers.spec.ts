@@ -41,6 +41,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
     useI18n: () => ({
       t: (key: string, params?: Record<string, string | number>) => {
         const messages: Record<string, string> = {
+          'affiliate.title': 'Invite rebates',
           'affiliate.rewards.countdown': '{time} remaining',
           'affiliate.rewards.countdownDays': '{days}d {time}',
           'affiliate.rewards.limitedUntil': 'Limited-time rewards, ends {time}',
@@ -250,11 +251,17 @@ it('counts down each second and hides milestone rewards at the deadline', async 
     rewards_expires_at: '2026-12-02T00:00:02Z', server_time: '2026-12-02T00:00:00Z'
   }))
   try {
+    await wrapper.get('[role="tab"][data-value="rewards"]').trigger('click')
+    expect(wrapper.get('[data-testid="affiliate-milestone-rewards"]').attributes('hidden')).toBeUndefined()
     expect(wrapper.find('[data-testid="affiliate-rewards-countdown"]').text()).toContain('00:00:02')
     await vi.advanceTimersByTimeAsync(1000)
     expect(wrapper.find('[data-testid="affiliate-rewards-countdown"]').text()).toContain('00:00:01')
     await vi.advanceTimersByTimeAsync(1000)
     expect(wrapper.find('[data-testid="affiliate-milestone-rewards"]').exists()).toBe(false)
+    expect(wrapper.find('[role="tab"][data-value="rewards"]').exists()).toBe(false)
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').attributes('data-value')).toBe('invitees')
+    expect(wrapper.get('[data-testid="affiliate-invitees"]').attributes('hidden')).toBeUndefined()
+    expect(claimAffiliateReward).not.toHaveBeenCalled()
   } finally {
     wrapper.unmount()
     expect(vi.getTimerCount()).toBe(0)
@@ -361,7 +368,7 @@ describe('AffiliateView promotion tiers', () => {
     expect(wrapper.html()).not.toContain('tier-badge-pulse')
   })
 
-  it('renders the promotion console with reward steps, invite tools, progress, and a mobile CTA', async () => {
+  it('renders the compact overview, invitation tools, tier progress, and a single copy action', async () => {
     const wrapper = await mountView(makeDetail({
       automatic_level: 'bronze',
       qualified_invitee_count: 7,
@@ -370,9 +377,10 @@ describe('AffiliateView promotion tiers', () => {
     }))
 
     const console = wrapper.get('[data-testid="affiliate-promotion-console"]')
-    expect(console.get('h1').text()).toBe('Progress center')
-    expect(console.text()).toContain('Pulse')
-    expect(console.text()).toContain('3 more qualified invitees to unlock Orbit')
+    expect(console.get('h1').text()).toBe('Invite rebates')
+    const identity = wrapper.get('[data-testid="tier-summary"]')
+    expect(identity.text()).toContain('Pulse')
+    expect(identity.text()).toContain('3 more qualified invitees to reach Orbit')
 
     const steps = wrapper.findAll('[data-testid="affiliate-reward-step"]')
     expect(steps).toHaveLength(3)
@@ -389,13 +397,13 @@ describe('AffiliateView promotion tiers', () => {
     expect(tools.text()).toContain('GPT, Claude, Gemini')
 
     const progress = wrapper.get('[data-testid="affiliate-progress-center"]')
-    expect(progress.text()).toContain('Progress center')
+    expect(progress.attributes('aria-label')).toBe('Progress center')
     expect(progress.text()).toContain('Qualified ratio')
     expect(progress.text()).toContain('58%')
 
-    const mobileCta = wrapper.get('[data-testid="affiliate-mobile-cta"]')
-    expect(mobileCta.classes()).toEqual(expect.arrayContaining(['md:hidden', 'sticky']))
-    expect(mobileCta.text()).toContain('Copy invite link')
+    expect(console.get('button[aria-label="affiliate.copyLink"]').text()).toContain('Copy invite link')
+    expect(wrapper.find('[data-testid="affiliate-mobile-cta"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('renders milestone reward tasks with claimed, claimable, and locked states', async () => {
@@ -506,10 +514,10 @@ describe('AffiliateView promotion tiers', () => {
     expect(wrapper.get('[data-testid="tier-summary"]').text()).toContain(objective)
     const stats = wrapper.findAll('[data-stat]')
     expect(stats.map((stat) => stat.attributes('data-stat'))).toEqual([
-      'rate',
-      'acquisition',
       'available',
-      'history'
+      'history',
+      'acquisition',
+      'rate'
     ])
     const acquisition = wrapper.get('[data-stat="acquisition"]')
     expect(acquisition.attributes('data-metric')).toBe(acquisitionMetric)

@@ -100,6 +100,28 @@ function mountIdentity(
 }
 
 describe('AffiliateTierIdentity', () => {
+  it('supports an optional collapsed rules disclosure without hiding tier progress', async () => {
+    const wrapper = mount(AffiliateTierIdentity, {
+      props: {
+        detail: makeDetail(),
+        nextTier: tiers[1],
+        progress: 25,
+        formattedRate: '8',
+        collapsible: true
+      }
+    })
+
+    const disclosure = wrapper.get('details')
+    expect(disclosure.attributes('open')).toBeUndefined()
+    expect(disclosure.get('summary').text()).toBe('Promotion level rules')
+    expect(disclosure.findAll('[data-testid="tier-rule"]')).toHaveLength(4)
+    expect(wrapper.get('progress').attributes('value')).toBe('25')
+    await wrapper.setProps({ collapsible: false })
+    expect(wrapper.find('details, summary').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="tier-rule"]')).toHaveLength(4)
+    wrapper.unmount()
+  })
+
   it.each([
     ['standard', 'origin', 'Origin'],
     ['bronze', 'pulse', 'Pulse'],
