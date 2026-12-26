@@ -1,7 +1,7 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { apiClient } from '../src/api/client'
-import i18n, { initI18n, loadAdminLocaleMessages } from '../src/i18n'
+import i18n, { initI18n, loadAdminLocaleMessages, setLocale } from '../src/i18n'
 import AccountSettingsPreview from './AccountSettingsPreview.vue'
 import '../src/style.css'
 import '../src/styles/admin-workspace.css'
@@ -26,6 +26,8 @@ localStorage.setItem('sub2api_locale', params.get('locale') === 'en' ? 'en' : 'z
 document.documentElement.classList.toggle('dark', params.get('theme') === 'dark')
 localStorage.setItem('theme', params.get('theme') === 'dark' ? 'dark' : 'light')
 document.documentElement.classList.add('admin-console-theme')
+const app = createApp(AccountSettingsPreview).use(createPinia())
 await initI18n()
+await setLocale(params.get('locale') === 'en' ? 'en' : 'zh')
 await loadAdminLocaleMessages()
-createApp(AccountSettingsPreview).use(createPinia()).use(i18n).mount('#app')
+app.use(i18n).mount('#app')
