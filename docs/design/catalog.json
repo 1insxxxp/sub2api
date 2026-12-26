@@ -79,12 +79,13 @@
     {
       "name": "AccountApiCredentials",
       "status": "adopted",
-      "source": "vercel-api-credential-input",
+      "source": ["vercel-api-credential-input", "vercel-antigravity-credentials"],
       "components": [
         "PFormField",
         "PInput",
         "PRadioGroup",
-        "PSelect"
+        "PSelect",
+        "PSwitch"
       ]
     },
     { "name": "AccountEditorBasics", "status": "adopted", "source": "vercel-native-radio", "components": ["PFormField", "PInput", "PTextarea", "PRadioGroup"] },

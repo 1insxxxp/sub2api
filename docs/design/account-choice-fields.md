@@ -21,6 +21,7 @@
 | Anthropic 类别 | Claude Code、Claude Console、Bedrock 与 Vertex，保留原始枚举及 service account 提示 |
 | OpenAI 与 Grok 类别 | OAuth 与 API Key，保留各自说明及原有默认端点 |
 | Gemini 类别 | OAuth、API Key 与 Vertex，保留帮助入口、官方 API Key 说明和等级条件 |
+| Antigravity 类别 | 共享凭据区使用 OAuth 与 API Key 单选，保留 `oauth`、`upstream` 原值及独立草稿，编辑不开放切换 |
 | 国产供应商模式 | 按量与 Coding Plan，DeepSeek 继续仅按量 |
 | OpenCode 模式 | Zen 与 Go，原 watcher 继续更新默认端点与默认分流规则 |
 | Ollama 模式 | 滚动窗口与月度信用池，金额仍由原字符串输入及提交校验解析 |

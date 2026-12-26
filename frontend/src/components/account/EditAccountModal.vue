@@ -478,29 +478,8 @@
         </template>
       </div>
 
-      <!-- Upstream fields (only for upstream type) -->
-      <div v-if="account.type === 'upstream'" class="space-y-4">
-        <div>
-          <label class="input-label">{{ t('admin.accounts.upstream.baseUrl') }}</label>
-          <input
-            v-model="editBaseUrl"
-            type="text"
-            class="input"
-            placeholder="https://cloudcode-pa.googleapis.com"
-          />
-          <p class="input-hint">{{ t('admin.accounts.upstream.baseUrlHint') }}</p>
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.accounts.upstream.apiKey') }}</label>
-          <input
-            v-model="editApiKey"
-            type="password"
-            class="input font-mono"
-            placeholder="sk-..."
-          />
-          <p class="input-hint">{{ t('admin.accounts.leaveEmptyToKeep') }}</p>
-        </div>
-      </div>
+      <AntigravityCredentialFields v-if="account.type === 'upstream'" account-type="upstream"
+        v-model:base-url="editBaseUrl" v-model:api-key="editApiKey" />
 
       <!-- Vertex Service Account -->
       <div v-if="(account.platform === 'gemini' || account.platform === 'anthropic') && account.type === 'service_account'" class="space-y-4">
@@ -735,20 +714,8 @@
           :max-retry-count="MAX_POOL_MODE_RETRY_COUNT" :default-status-codes="DEFAULT_POOL_MODE_RETRY_STATUS_CODES" />
       </div>
 
-      <div
-        v-if="account.platform === 'antigravity' && account.type === 'oauth'"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
-      >
-        <label class="input-label">{{ t('admin.accounts.antigravityProjectIdLabel') }}</label>
-        <input
-          v-model="antigravityProjectId"
-          data-testid="antigravity-project-id-input"
-          type="text"
-          class="input font-mono"
-          :placeholder="t('admin.accounts.antigravityProjectIdPlaceholder')"
-        />
-        <p class="input-hint">{{ t('admin.accounts.antigravityProjectIdHint') }}</p>
-      </div>
+      <AntigravityCredentialFields v-if="account.platform === 'antigravity' && account.type === 'oauth'"
+        account-type="oauth" v-model:project-id="antigravityProjectId" />
 
       <!-- Antigravity model restriction (applies to all antigravity types) -->
       <!-- Antigravity 只支持模型映射模式，不支持白名单模式 -->
@@ -1886,6 +1853,7 @@ import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import UpstreamRequestIdHeaderField from '@/components/account/UpstreamRequestIdHeaderField.vue'
 import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButton.vue'
 import AccountBasicFields from '@/components/account/AccountBasicFields.vue'
+import AntigravityCredentialFields from '@/components/account/AntigravityCredentialFields.vue'
 import AccountSchedulingFields from '@/components/account/AccountSchedulingFields.vue'
 import AccountExpiryFields from '@/components/account/AccountExpiryFields.vue'
 import AccountModelSystemPrompts from '@/components/account/AccountModelSystemPrompts.vue'

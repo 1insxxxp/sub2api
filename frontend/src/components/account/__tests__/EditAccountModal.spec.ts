@@ -524,6 +524,48 @@ describe('EditAccountModal API credential controls', () => {
   })
 })
 
+describe('EditAccountModal Antigravity credentials', () => {
+  beforeEach(() => {
+    updateAccountMock.mockReset().mockResolvedValue(buildAntigravityAccount())
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+  })
+
+  it('labels the shared OAuth project input without changing the account type', () => {
+    const wrapper = mountModal(buildAntigravityAccount())
+    const input = wrapper.get('[data-testid="antigravity-project-id-input"]')
+    expect(input.element.parentElement?.classList.contains('p-input')).toBe(true)
+    expect(wrapper.get(`label[for="${input.attributes('id')}"]`).text()).toBe('admin.accounts.antigravityProjectIdLabel')
+    expect(wrapper.get(`#${input.attributes('aria-describedby')}`).text()).toBe('admin.accounts.antigravityProjectIdHint')
+    expect(wrapper.find('[data-testid="antigravity-account-type"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each(['', '  rotated-secret  '])('keeps legacy upstream credentials masked and saves secret draft %j', async draft => {
+    const account = buildAntigravityAccount()
+    account.type = 'upstream'
+    account.credentials = { base_url: 'https://relay.invalid/old', api_key: 'stored-secret', preserve: true }
+    const wrapper = mountModal(account)
+    const fields = wrapper.get('[data-testid="antigravity-credentials"]')
+    const base = fields.get('[data-testid="antigravity-upstream-base-url"]')
+    const key = fields.get<HTMLInputElement>('[data-testid="antigravity-upstream-api-key"]')
+    expect(key.element.value).toBe('')
+    expect(key.attributes('type')).toBe('password')
+    expect(key.attributes('autocomplete')).toBe('new-password')
+    expect(key.attributes('required')).toBeUndefined()
+    expect(fields.get(`#${key.attributes('aria-describedby')}`).text()).toBe('admin.accounts.leaveEmptyToKeep')
+    expect(wrapper.find('[data-testid="antigravity-account-type"]').exists()).toBe(false)
+    await base.setValue('  https://relay.invalid/new  ')
+    await key.setValue(draft)
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toMatchObject({
+      base_url: 'https://relay.invalid/new', api_key: draft.trim() || 'stored-secret', preserve: true,
+    })
+    expect(account.credentials.api_key).toBe('stored-secret')
+    wrapper.unmount()
+  })
+})
+
 describe('EditAccountModal quota fields', () => {
   beforeEach(() => {
     updateAccountMock.mockReset().mockResolvedValue(buildAccount())

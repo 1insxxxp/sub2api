@@ -9,6 +9,17 @@
   },
   "entries": [
     {
+      "id": "vercel-antigravity-credentials",
+      "source": "https://vercel.com/passion-f6d0/~/settings/general",
+      "observed": ["Team settings fields retain individual labels and guidance", "The observed desktop text input and native select use 36px height and neutral surfaces"],
+      "passionRule": "Share Antigravity credential fields across creation, OAuth editing and legacy upstream editing. Use named public inputs, a native radio group and a described switch. Retain independent parent drafts, masked secrets, create-only required constraints, immutable edit account type and existing payload construction. Public controls retain Passion's neutral focus boundary and mobile touch sizing.",
+      "patterns": ["AccountApiCredentials"],
+      "components": ["PFormField", "PInput", "PRadioGroup", "PSwitch"],
+      "implementation": ["frontend/src/components/account/AntigravityCredentialFields.vue", "frontend/src/components/account/CreateAccountModal.vue", "frontend/src/components/account/EditAccountModal.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/account-api-credentials.md", "frontend/src/components/account/__tests__/AntigravityCredentialFields.spec.ts", "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts", "frontend/src/components/account/__tests__/EditAccountModal.spec.ts", "frontend/passion-preview/account-settings.html"]
+    },
+    {
       "id": "vercel-account-advanced-settings",
       "source": "https://vercel.com/passion-f6d0/~/settings/general",
       "observed": ["Neutral setting headings and descriptions align with the related controls", "Desktop controls use compact spacing and mobile fields use the available width", "Thin boundaries separate setting content and actions"],

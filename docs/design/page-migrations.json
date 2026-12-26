@@ -735,6 +735,11 @@
       "status": "review",
       "sources": [
         {
+          "path": "frontend/src/components/account/AntigravityCredentialFields.vue",
+          "styleGuard": true,
+          "publicComponents": ["PFormField", "PInput", "PRadioGroup", "PSwitch"]
+        },
+        {
           "path": "frontend/src/components/account/CreateAccountModal.vue",
           "styleGuard": false,
           "publicComponents": [
@@ -760,17 +765,19 @@
       ],
       "regions": [
         "账号创建和编辑的基础地址、自适应端点及秘密输入",
-        "图像协议、Gemini API Key 等级及编辑模式与协议选择"
+        "图像协议、Gemini API Key 等级及编辑模式与协议选择",
+        "Antigravity 创建类别、OAuth 项目字段与历史 upstream 编辑的共享凭据"
       ],
       "compatibility": [
         "保留原值、显示条件、watcher、密码管理器属性、空白秘密保留规则、定制端点与提交逻辑"
       ],
       "remaining": [
-        "Vertex、Antigravity、智谱组织与项目、Ollama 金额、模型映射及高级设置仍需迁移",
+        "Vertex 凭据及其余未登记平台专用区域仍需迁移，其他账号单元的实际范围以各自登记为准",
         "真实保存、移动真机、读屏与跨浏览器仍待验收"
       ],
       "evidence": [
         "docs/design/account-api-credentials.md",
+        "frontend/src/components/account/__tests__/AntigravityCredentialFields.spec.ts",
         "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
         "frontend/src/components/account/__tests__/EditAccountModal.spec.ts",
         "frontend/passion-preview/check_account_credentials.py"

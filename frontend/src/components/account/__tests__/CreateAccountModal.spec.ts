@@ -397,6 +397,67 @@ describe('CreateAccountModal API credential controls', () => {
   })
 })
 
+describe('CreateAccountModal Antigravity credentials', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    createAccountMock.mockResolvedValue({ id: 42, platform: 'antigravity', type: 'apikey' })
+    probeUpstreamBillingMock.mockResolvedValue({})
+  })
+
+  it('uses a named neutral radio group and linked optional project field', async () => {
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'Antigravity')
+    const group = wrapper.get('[data-testid="antigravity-account-type"]')
+    expect(group.attributes('role')).toBe('radiogroup')
+    expect(group.get('legend').text()).toBe('admin.accounts.accountType')
+    expect(group.findAll('input[type="radio"]').map(input => input.attributes('value'))).toEqual(['oauth', 'upstream'])
+    const project = wrapper.get('[data-testid="antigravity-project-id-input"]')
+    expect(project.element.parentElement?.classList.contains('p-input')).toBe(true)
+    expect(wrapper.get(`label[for="${project.attributes('id')}"]`).text()).toBe('admin.accounts.antigravityProjectIdLabel')
+    expect(wrapper.get(`#${project.attributes('aria-describedby')}`).text()).toBe('admin.accounts.antigravityProjectIdHint')
+    expect(project.attributes('required')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('retains independent credential drafts across type changes and preserves the create payload', async () => {
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'Antigravity')
+    await wrapper.get('[data-tour="account-form-name"]').setValue('Cloud fixture')
+    await wrapper.get('[data-testid="antigravity-project-id-input"]').setValue('  project-draft  ')
+    await selectControlByText(wrapper, 'admin.accounts.types.antigravityApikey')
+    const fields = wrapper.get('[data-testid="antigravity-credentials"]')
+    const base = fields.get('[data-testid="antigravity-upstream-base-url"]')
+    const key = fields.get('[data-testid="antigravity-upstream-api-key"]')
+    for (const input of [base, key]) {
+      expect(input.attributes('required')).toBeDefined()
+      expect(input.element.parentElement?.classList.contains('p-input')).toBe(true)
+      expect(fields.find(`label[for="${input.attributes('id')}"]`).exists()).toBe(true)
+    }
+    expect(key.attributes('type')).toBe('password')
+    expect(key.attributes('autocomplete')).toBe('new-password')
+    await base.setValue('  https://relay.invalid/custom  ')
+    await key.setValue('  synthetic-secret  ')
+    await selectControlByText(wrapper, 'admin.accounts.types.antigravityOauth')
+    expect((wrapper.get('[data-testid="antigravity-project-id-input"]').element as HTMLInputElement).value).toBe('  project-draft  ')
+    await selectControlByText(wrapper, 'admin.accounts.types.antigravityApikey')
+    expect((wrapper.get('[data-testid="antigravity-upstream-base-url"]').element as HTMLInputElement).value).toBe('  https://relay.invalid/custom  ')
+    expect((wrapper.get('[data-testid="antigravity-upstream-api-key"]').element as HTMLInputElement).value).toBe('  synthetic-secret  ')
+    expect(createAccountMock).not.toHaveBeenCalled()
+    const probe = wrapper.get('[data-testid="upstream-billing-auto-probe-antigravity"]')
+    expect(probe.attributes('aria-checked')).toBe('true')
+    expect(wrapper.get(`#${probe.attributes('aria-describedby')}`).text()).toBe('admin.accounts.upstreamBilling.autoProbeHint')
+    await probe.trigger('click')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]).toMatchObject({
+      platform: 'antigravity', type: 'apikey', upstream_billing_probe_enabled: false,
+      credentials: { base_url: 'https://relay.invalid/custom', api_key: 'synthetic-secret' },
+    })
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).not.toHaveProperty('antigravity_project_id')
+    wrapper.unmount()
+  })
+})
+
 describe('CreateAccountModal Gemini OAuth controls', () => {
   beforeEach(() => {
     vi.clearAllMocks()
