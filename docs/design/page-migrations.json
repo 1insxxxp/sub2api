@@ -1590,6 +1590,8 @@
       ],
       "evidence": [
         "frontend/src/views/user/__tests__/ProfileView.spec.ts",
+        "frontend/src/styles/__tests__/profileSettings.spec.ts",
+        "frontend/passion-preview/profile-user.ts",
         "frontend/src/router/__tests__/route-uniqueness.spec.ts",
         "frontend/src/components/layout/__tests__/AppSidebar.spec.ts",
         "frontend/src/utils/__tests__/sidebar-order.spec.ts",

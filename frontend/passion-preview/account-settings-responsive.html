@@ -26,13 +26,14 @@
     const theme = document.getElementById('theme')
     const locale = document.getElementById('locale')
     const params = new URLSearchParams(location.search)
-    const page = params.get('page') === 'affiliate' ? 'affiliate-user.html' : 'account-settings.html'
+    const pages = { affiliate: 'affiliate-user.html', profile: 'profile-user.html' }
+    const page = pages[params.get('page')] ?? 'account-settings.html'
     for (const control of [width, theme, locale]) {
       const value = params.get(control.id)
       if ([...control.options].some(option => option.value === value)) control.value = value
     }
     frame.width = width.value
-    frame.title = page === 'affiliate-user.html' ? 'Affiliate page' : 'Account settings'
+    frame.title = page === 'affiliate-user.html' ? 'Affiliate page' : page === 'profile-user.html' ? 'Profile settings' : 'Account settings'
     frame.src = `${page}?${new URLSearchParams({ theme: theme.value, locale: locale.value })}`
     width.addEventListener('change', () => { frame.width = width.value })
     for (const control of [theme, locale]) control.addEventListener('change', () => {

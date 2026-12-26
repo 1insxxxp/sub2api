@@ -9,6 +9,11 @@ import AffiliateView from '../src/views/user/AffiliateView.vue'
 import type { User } from '../src/types'
 import '../src/style.css'
 import '../src/styles/workspace-shell.css'
+import '../src/styles/user-workspace.css'
+
+// Include integration-only compatibility sheets when present in the checkout.
+import.meta.glob('../src/styles/workspace-components.css', { eager: true })
+import.meta.glob('../src/styles/user-page-shell.css', { eager: true })
 
 const params = new URLSearchParams(location.search)
 const dark = params.get('theme') === 'dark'
