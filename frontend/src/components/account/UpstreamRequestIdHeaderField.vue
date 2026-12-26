@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import { PFormField, PIcon, PInput } from '@/components/passion'
 
 const props = defineProps<{
   platform?: string
@@ -9,6 +9,7 @@ const props = defineProps<{
 }>()
 const model = defineModel<string>({ default: '' })
 const { t } = useI18n()
+const id = `upstream-request-id-${useId()}`
 
 interface HeaderExample {
   label: string
@@ -48,31 +49,39 @@ const examples = computed<HeaderExample[]>(() => {
 </script>
 
 <template>
-  <div>
-    <div class="flex items-center">
-      <label class="input-label">{{ t('admin.accounts.upstreamRequestIdHeader') }}</label>
-      <HelpTooltip width-class="w-80">
-        <p>{{ t('admin.accounts.upstreamRequestIdHeaderHelp.intro') }}</p>
-        <template v-if="examples.length">
-          <p class="mt-2 font-medium">{{ t('admin.accounts.upstreamRequestIdHeaderHelp.examplesTitle') }}</p>
-          <ul class="mt-1 space-y-1.5">
-            <li v-for="item in examples" :key="item.label">
-              <div class="flex items-center justify-between gap-3">
-                <span class="text-gray-300">{{ item.label }}</span>
-                <code class="select-all rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-white">{{ item.header }}</code>
-              </div>
-              <p v-if="item.note" class="mt-0.5 text-gray-400">{{ item.note }}</p>
-            </li>
-          </ul>
-        </template>
-      </HelpTooltip>
-    </div>
-    <input
-      v-model="model"
-      data-testid="upstream-request-id-header"
-      type="text"
-      class="input"
-      :placeholder="t('admin.accounts.upstreamRequestIdHeaderPlaceholder')"
-    />
+  <div class="request-id-field">
+    <PFormField v-slot="field" :id="id" :label="t('admin.accounts.upstreamRequestIdHeader')"
+      :help="t('admin.accounts.upstreamRequestIdHeaderHelp.intro')">
+      <PInput :id="field.controlId" v-model="model" :aria-describedby="field.describedBy"
+        data-testid="upstream-request-id-header" type="text"
+        :placeholder="t('admin.accounts.upstreamRequestIdHeaderPlaceholder')" />
+    </PFormField>
+    <details v-if="examples.length" class="request-id-examples">
+      <summary>{{ t('admin.accounts.upstreamRequestIdHeaderHelp.examplesTitle') }}<PIcon name="chevronDown" size="small" /></summary>
+      <dl>
+        <div v-for="item in examples" :key="item.label">
+          <dt>{{ item.label }}</dt>
+          <dd><code>{{ item.header }}</code><p v-if="item.note">{{ item.note }}</p></dd>
+        </div>
+      </dl>
+    </details>
   </div>
 </template>
+
+<style scoped>
+.request-id-field { min-width: 0; }
+summary { display: flex; align-items: center; gap: var(--p-space-8); width: fit-content; max-width: 100%; min-height: var(--p-size-touch-target); list-style: none; cursor: pointer; font: var(--p-type-label); color: var(--p-color-text-secondary); }
+summary::-webkit-details-marker { display: none; }
+summary:hover { color: var(--p-color-text); }
+summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; border-radius: var(--p-radius-small); }
+summary .p-icon { flex: none; transition: transform var(--p-motion-feedback); }
+details[open] summary .p-icon { transform: rotate(180deg); }
+dl { display: grid; margin: 0; }
+dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--p-space-12); padding-block: var(--p-space-12); border-block-start: 1px solid var(--p-color-border-subtle); font: var(--p-type-body); }
+dt { color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
+dd { min-width: 0; margin: 0; color: var(--p-color-text); }
+code { font-family: var(--p-font-mono); overflow-wrap: anywhere; user-select: all; }
+dd p { margin-block-start: var(--p-space-4); color: var(--p-color-text-secondary); }
+@media (max-width: 639px) { dl > div { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-4); } }
+@media (prefers-reduced-motion: reduce) { summary .p-icon { transition: none; } }
+</style>

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { h } from 'vue'
 import UpstreamRequestIdHeaderField from '../UpstreamRequestIdHeaderField.vue'
 
 vi.mock('vue-i18n', async () => {
@@ -53,6 +54,7 @@ describe('UpstreamRequestIdHeaderField', () => {
     expect(text).toContain('admin.accounts.upstreamRequestIdHeaderHelp.intro')
     expect(text).not.toContain('admin.accounts.upstreamRequestIdHeaderHelp.examplesTitle')
     expect(wrapper.findAll('code')).toHaveLength(0)
+    expect(wrapper.find('details').exists()).toBe(false)
   })
 
   it('binds the header name through v-model', async () => {
@@ -62,5 +64,28 @@ describe('UpstreamRequestIdHeaderField', () => {
 
     await input.setValue('X-Oneapi-Request-Id')
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['X-Oneapi-Request-Id'])
+  })
+
+  it('associates the input with its visible label and persistent help', () => {
+    const wrapper = mountField({ platform: 'gemini', type: 'apikey' })
+    const input = wrapper.get('input')
+    expect(wrapper.get(`label[for="${input.attributes('id')}"]`).text()).toBe('admin.accounts.upstreamRequestIdHeader')
+    expect(wrapper.get(`#${input.attributes('aria-describedby')}`).text()).toBe('admin.accounts.upstreamRequestIdHeaderHelp.intro')
+    expect(input.attributes('placeholder')).toBe('admin.accounts.upstreamRequestIdHeaderPlaceholder')
+    expect(wrapper.get('details summary').text()).toBe('admin.accounts.upstreamRequestIdHeaderHelp.examplesTitle')
+    expect(wrapper.get('details').attributes('open')).toBeUndefined()
+    expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+  })
+
+  it('keeps independent field identities and raw drafts across multiple editors', async () => {
+    const wrapper = mount({ render: () => h('div', [1, 2].map(() => h(UpstreamRequestIdHeaderField))) })
+    const ids = wrapper.findAll('[id]').map(node => node.attributes('id'))
+    expect(new Set(ids).size).toBe(ids.length)
+    const fields = wrapper.findAllComponents(UpstreamRequestIdHeaderField)
+    await fields[0].get('input').setValue(' X-Custom-ID ')
+    expect(fields[0].emitted('update:modelValue')?.at(-1)).toEqual([' X-Custom-ID '])
+    expect(fields[1].emitted('update:modelValue')).toBeUndefined()
+    await fields[0].get('input').setValue('')
+    expect(fields[0].emitted('update:modelValue')?.at(-1)).toEqual([''])
   })
 })

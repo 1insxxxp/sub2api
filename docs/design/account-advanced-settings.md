@@ -1,6 +1,6 @@
 # 账号高级设置
 
-创建与编辑账号共用 `AccountPoolModeFields`、`AccountExplicitCacheFields`、`AccountErrorCodeFields`、`AccountSessionSettings`、`AccountTempUnschedulableRules`、`QuotaLimitCard` 和 `AccountSchedulingFields`。这些是领域表单组合，基础控件继续从 `@/components/passion` 复用，不另建开关、数字输入或下拉框。
+创建与编辑账号共用 `AccountPoolModeFields`、`AccountExplicitCacheFields`、`AccountErrorCodeFields`、`AccountSessionSettings`、`AccountTempUnschedulableRules`、`QuotaLimitCard`、`AccountSchedulingFields`、`AccountExpiryFields` 和 `UpstreamRequestIdHeaderField`。这些是领域表单组合，基础控件继续从 `@/components/passion` 复用，不另建开关、数字输入或下拉框。
 
 ## 布局
 
@@ -55,6 +55,14 @@
 创建账号的并发数立即归一到至少 1，编辑账号允许清空草稿，在失焦或提交时沿用父层归一函数。负载因子为空、零或小于 1 时沿用 null，编辑提交时仍以 0 表示清除。优先级、Token 边界与倍率保留数值和空字符串，不额外舍入；倍率最小值 0、步长 0.001，Token 最大值 10000000、步长 1。以上范围沿用已有规则，没有新增限制。归一化同时刷新可见输入，即使最终父层数值与修改前相同。
 
 `AccountSchedulingFields.spec.ts` 覆盖字段与说明关联、重复实例 ID、两种并发编辑语义、回显归一、负载可空、倍率精度与原生校验、Token 边界和同步禁用。创建与编辑集成测试核对实际保存参数。
+
+## 过期时间与请求标识
+
+`AccountExpiryFields` 组合 `PFormField`、`PInput` 和两个次要快捷按钮。日期控件保持原生 `datetime-local`，不额外增加日期范围或时区换算。常显帮助包含当前浏览器时区，与标签分别关联真实输入。快捷按钮明确使用 `type="button"`，只向父层发送 1 或 12 个月的事件，由原日期工具基于当前时间计算，保留月末和闰日处理。手动日期可以覆盖快捷结果，清空保留原来创建为空、编辑清除为 0 的提交语义。
+
+`UpstreamRequestIdHeaderField` 使用相同的具名字段和常显用途帮助。常见头名采用原生 `details/summary`，触控及键盘均可展开，无需悬停。每条头名以定义列表呈现，桌面两列，手机纵排，长头名可换行并完整选择复制。API Key 继续展示中继示例与平台官方示例，直连类型只展示官方示例，未知平台无示例时隐藏展开入口。保留原 `data-testid`、字符串草稿及父层保存清理逻辑。
+
+两个组件均生成独立字段 ID，复用公共中性焦点与触控高度。`AccountExpiryFields.spec.ts` 和 `UpstreamRequestIdHeaderField.spec.ts` 覆盖名称、帮助、重复实例、空字符串、原始草稿、快捷事件和示例条件。创建与编辑测试继续核对月末、闰日、手动覆盖、清空及真实提交函数的合成参数。
 
 ## 验证与范围
 
