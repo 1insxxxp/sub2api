@@ -2360,6 +2360,19 @@ describe('EditAccountModal', () => {
     expect(updateAccountMock).toHaveBeenCalledTimes(1)
   })
 
+  it('uses linked readonly project fields and grouped locations without exposing service account JSON', () => {
+    const wrapper = mountModal(buildVertexAccount())
+    const project = wrapper.get('[data-testid="vertex-project-id"] input')
+    expect(project.attributes('readonly')).toBeDefined()
+    expect(wrapper.find(`label[for="${project.attributes('id')}"]`).exists()).toBe(true)
+    const location = wrapper.get('[data-testid="vertex-location"] [role="combobox"]')
+    expect(location.attributes('aria-required')).toBe('true')
+    expect(wrapper.findAll('[data-testid="vertex-location"] [role="group"]')).toHaveLength(4)
+    expect(wrapper.find('input[type="file"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('BEGIN PRIVATE KEY')
+    wrapper.unmount()
+  })
+
   it('shows quota limit card for Vertex SA account and keeps quota limits on save', async () => {
     const account = buildVertexAccount()
     account.extra = { quota_limit: 200, quota_daily_limit: 20, quota_used: 35.5 }

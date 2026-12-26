@@ -21,6 +21,7 @@ export interface Option<T extends OptionValue = OptionValue> {
   value: T
   label: string
   disabled?: boolean
+  group?: string
 }
 export interface RadioOption<T extends OptionValue = OptionValue> extends Option<T> {
   description?: string

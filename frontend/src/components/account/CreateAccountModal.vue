@@ -205,172 +205,55 @@
         v-model:base-url="upstreamBaseUrl" v-model:api-key="upstreamApiKey"
         v-model:probe-enabled="upstreamBillingAutoProbeEnabled" allow-type-change creating show-probe />
 
-      <!-- Vertex Service Account -->
-      <div v-if="(form.platform === 'gemini' || form.platform === 'anthropic') && accountCategory === 'service_account'" class="space-y-4">
-        <div v-if="form.platform === 'gemini'">
-          <label class="input-label">{{ t('admin.accounts.vertexAuthMode') }}</label>
-          <div class="mt-2 flex gap-4">
-            <label class="flex cursor-pointer items-center">
-              <input
-                v-model="vertexAuthMode"
-                type="radio"
-                value="service_account"
-                class="mr-2 text-primary-600 focus:ring-primary-500"
-              />
-              <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.accounts.vertexAuthModeServiceAccount') }}</span>
-            </label>
-            <label class="flex cursor-pointer items-center">
-              <input
-                v-model="vertexAuthMode"
-                type="radio"
-                value="apikey"
-                data-testid="vertex-auth-mode-apikey"
-                class="mr-2 text-primary-600 focus:ring-primary-500"
-              />
-              <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.accounts.vertexAuthModeApiKey') }}</span>
-            </label>
-          </div>
-        </div>
-
-        <template v-if="vertexUsesApiKey">
-          <div>
-            <label class="input-label">API Key</label>
+      <VertexCredentialFields v-if="(form.platform === 'gemini' || form.platform === 'anthropic') && accountCategory === 'service_account'"
+        v-model:auth-mode="vertexAuthMode" v-model:api-key="vertexApiKey" v-model:project-id="vertexProjectId"
+        v-model:location="vertexLocation" :api-key-mode="vertexUsesApiKey" :allow-auth-change="form.platform === 'gemini'" creating>
+        <template #upload>
+          <PFormField v-slot="field" label="Service Account JSON" :help="t('admin.accounts.vertexSaJsonUploadHint')">
             <input
-              v-model="vertexApiKey"
-              type="password"
-              required
-              class="input font-mono"
-              data-testid="vertex-api-key-input"
-            />
-            <p class="input-hint">{{ t('admin.accounts.vertexApiKeyHint') }}</p>
-          </div>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label class="input-label">Project ID</label>
-              <input
-                v-model="vertexProjectId"
-                type="text"
-                class="input font-mono"
-                data-testid="vertex-api-key-project-id-input"
-                :placeholder="t('admin.accounts.vertexApiKeyProjectIdPlaceholder')"
-              />
-              <p class="input-hint">{{ t('admin.accounts.vertexApiKeyProjectIdHint') }}</p>
-            </div>
-            <div v-if="vertexProjectId.trim()">
-              <label class="input-label">Location</label>
-              <select
-                v-model="vertexLocation"
-                required
-                class="input font-mono"
-              >
-                <optgroup
-                  v-for="group in VERTEX_LOCATION_OPTIONS"
-                  :key="group.label"
-                  :label="group.label"
-                >
-                  <option
-                    v-for="option in group.options"
-                    :key="option.value"
-                    :value="option.value"
-                  >
-                    {{ option.label }}
-                  </option>
-                </optgroup>
-              </select>
-              <p class="input-hint">{{ t('admin.accounts.vertexLocationHint') }}</p>
-            </div>
-          </div>
-        </template>
-
-        <template v-else>
-          <div>
-            <label class="input-label">Service Account JSON</label>
-            <input
+              :id="field.controlId"
               ref="vertexServiceAccountFileInput"
               type="file"
               accept="application/json,.json"
-              class="hidden"
+              hidden
+              :aria-describedby="field.describedBy"
               @change="handleVertexServiceAccountFile"
             />
             <div
-              :class="[
-                'rounded-lg border-2 border-dashed px-4 py-5 transition-colors',
-                vertexServiceAccountDragActive
-                  ? 'border-sky-500 bg-sky-50 dark:border-sky-500 dark:bg-sky-900/20'
-                  : 'border-gray-300 bg-gray-50 hover:border-sky-400 hover:bg-sky-50/60 dark:border-dark-500 dark:bg-dark-700/40 dark:hover:border-sky-600 dark:hover:bg-sky-900/10'
-              ]"
+              class="vertex-upload"
+              :data-active="vertexServiceAccountDragActive"
               @dragenter.prevent="vertexServiceAccountDragActive = true"
               @dragover.prevent="vertexServiceAccountDragActive = true"
               @dragleave.prevent="vertexServiceAccountDragActive = false"
               @drop.prevent="handleVertexServiceAccountDrop"
             >
-              <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
-                    <Icon name="upload" size="sm" />
+              <div class="vertex-upload-row">
+                <div class="vertex-upload-copy">
+                  <div class="vertex-upload-title">
+                    <PIcon name="upload" size="small" />
                     <span>{{ vertexClientEmail ? t('admin.accounts.vertexSaJsonLoaded') : t('admin.accounts.vertexSaJsonDrop') }}</span>
                   </div>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  <p class="p-help">
                     {{ vertexClientEmail ? t('admin.accounts.vertexSaJsonKeyHidden') : t('admin.accounts.vertexSaJsonDropHint') }}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  class="btn btn-secondary shrink-0"
+                <PButton
+                  variant="secondary"
+                  :aria-describedby="field.describedBy"
                   @click="vertexServiceAccountFileInput?.click()"
                 >
-                  <Icon name="upload" size="sm" />
+                  <template #leading><PIcon name="upload" size="small" /></template>
                   {{ t('admin.accounts.vertexSaJsonSelectBtn') }}
-                </button>
+                </PButton>
               </div>
-              <div
-                v-if="vertexClientEmail"
-                class="mt-3 rounded-md border border-sky-200 bg-white px-3 py-2 text-xs text-sky-900 dark:border-sky-800/50 dark:bg-dark-800 dark:text-sky-200"
-              >
-                <div class="truncate">Project ID: <span class="font-mono">{{ vertexProjectId }}</span></div>
-                <div class="truncate">Client Email: <span class="font-mono">{{ vertexClientEmail }}</span></div>
-              </div>
+              <dl v-if="vertexClientEmail" class="vertex-upload-summary" data-testid="vertex-upload-summary" role="status" aria-live="polite">
+                <div><dt>Project ID</dt><dd>{{ vertexProjectId }}</dd></div>
+                <div><dt>Client Email</dt><dd>{{ vertexClientEmail }}</dd></div>
+              </dl>
             </div>
-            <p class="input-hint">{{ t('admin.accounts.vertexSaJsonUploadHint') }}</p>
-          </div>
-
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label class="input-label">Project ID</label>
-              <input
-                v-model="vertexProjectId"
-                type="text"
-                class="input font-mono"
-                readonly
-                :placeholder="t('admin.accounts.vertexProjectIdPlaceholder')"
-              />
-            </div>
-            <div>
-              <label class="input-label">Location</label>
-              <select
-                v-model="vertexLocation"
-                required
-                class="input font-mono"
-              >
-                <optgroup
-                  v-for="group in VERTEX_LOCATION_OPTIONS"
-                  :key="group.label"
-                  :label="group.label"
-                >
-                  <option
-                    v-for="option in group.options"
-                    :key="option.value"
-                    :value="option.value"
-                  >
-                    {{ option.label }}
-                  </option>
-                </optgroup>
-              </select>
-              <p class="input-hint">{{ t('admin.accounts.vertexLocationHint') }}</p>
-            </div>
-          </div>
+          </PFormField>
         </template>
-      </div>
+      </VertexCredentialFields>
 
       <!-- Antigravity model restriction (applies to OAuth + Upstream) -->
       <!-- Antigravity 只支持模型映射模式，不支持白名单模式 -->
@@ -1856,6 +1739,7 @@ import UpstreamRequestIdHeaderField from '@/components/account/UpstreamRequestId
 import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButton.vue'
 import AccountBasicFields from '@/components/account/AccountBasicFields.vue'
 import AntigravityCredentialFields from '@/components/account/AntigravityCredentialFields.vue'
+import VertexCredentialFields from '@/components/account/VertexCredentialFields.vue'
 import AccountSchedulingFields from '@/components/account/AccountSchedulingFields.vue'
 import AccountExpiryFields from '@/components/account/AccountExpiryFields.vue'
 import OllamaMonthlyCreditField from '@/components/account/OllamaMonthlyCreditField.vue'
@@ -1938,7 +1822,6 @@ import {
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 import { supportsAccountQuota } from '@/utils/accountQuota'
 import { getAccountExpiryTimestamp } from '@/components/account/accountExpiry'
-import { VERTEX_LOCATION_OPTIONS } from '@/constants/account'
 import {
   OPENAI_WS_MODE_CTX_POOL,
   OPENAI_WS_MODE_OFF,
@@ -5388,4 +5271,15 @@ const handleCookieAuth = async (sessionKey: string) => {
 .gemini-official-link { display: inline-flex; align-items: center; min-height: var(--p-size-touch-target); color: var(--p-color-text); text-decoration: underline; text-underline-offset: 3px; }
 .gemini-official-link:hover { color: var(--p-color-text-secondary); }
 .gemini-official-link:focus-visible { outline: 2px solid var(--p-color-input-focus); outline-offset: 3px; }
+.vertex-upload { min-inline-size: 0; padding: var(--p-space-16); border: 1px dashed var(--p-color-border-control); border-radius: var(--p-radius-control); background: var(--p-color-surface); }
+.vertex-upload[data-active="true"] { background: var(--p-color-hover); border-color: var(--p-color-text); }
+.vertex-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--p-space-16); }
+.vertex-upload-copy { flex: 1 1 12rem; min-inline-size: 0; }
+.vertex-upload-title { display: flex; align-items: start; gap: var(--p-space-8); font: var(--p-type-label); overflow-wrap: anywhere; }
+.vertex-upload-title .p-icon { flex: none; }
+.vertex-upload-copy .p-help { display: block; margin-block-start: var(--p-space-8); }
+.vertex-upload-summary { display: grid; gap: var(--p-space-8); margin: var(--p-space-16) 0 0; padding-block-start: var(--p-space-16); border-block-start: 1px solid var(--p-color-border-subtle); font: var(--p-type-caption); }
+.vertex-upload-summary > div { display: grid; gap: var(--p-space-4); min-inline-size: 0; }
+.vertex-upload-summary dt { color: var(--p-color-text-secondary); }
+.vertex-upload-summary dd { margin: 0; font-family: var(--p-font-mono); overflow-wrap: anywhere; }
 </style>

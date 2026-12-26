@@ -20,6 +20,15 @@ const activeIndex = ref(0)
 const active = computed(() => enabled.value[activeIndex.value])
 const optionId = (index: number) => `${listId}-${index}`
 const activeId = computed(() => active.value ? optionId(props.options.indexOf(active.value)) : undefined)
+const sections = computed(() => {
+  const result: Array<{ label?: string; items: Array<{ item: Option<T>; index: number }> }> = []
+  props.options.forEach((item, index) => {
+    const last = result[result.length - 1]
+    if (last && last.label === item.group) last.items.push({ item, index })
+    else result.push({ label: item.group, items: [{ item, index }] })
+  })
+  return result
+})
 
 function move(index: number) {
   if (!enabled.value.length) return
@@ -65,11 +74,21 @@ watch(() => [props.disabled, props.options], close)
       <span>{{ selected?.label ?? placeholder ?? label }}</span><PIcon name="chevronDown" size="small" />
     </button>
     <div :id="listId" ref="panel" class="p-options" popover="manual" role="listbox" :aria-label="label" :data-open="open">
-      <div v-for="(item, index) in options" :id="optionId(index)" :key="item.value" role="option"
-        :aria-selected="item.value === value" :aria-disabled="!!item.disabled" :data-active="item === active"
-        @mousedown.prevent @click="choose(item)">
-        <span>{{ item.label }}</span><PIcon v-if="item.value === value" name="check" size="small" />
+      <div v-for="(section, sectionIndex) in sections" :key="sectionIndex"
+        :role="section.label ? 'group' : undefined"
+        :aria-labelledby="section.label ? `${listId}-group-${sectionIndex}` : undefined">
+        <div v-if="section.label" :id="`${listId}-group-${sectionIndex}`" class="p-select-group-label">{{ section.label }}</div>
+        <div v-for="{ item, index } in section.items" :id="optionId(index)" :key="item.value" role="option"
+          :aria-selected="item.value === value" :aria-disabled="!!item.disabled" :data-active="item === active"
+          @mousedown.prevent @click="choose(item)">
+          <span>{{ item.label }}</span><PIcon v-if="item.value === value" name="check" size="small" />
+        </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.p-select-group-label { padding: var(--p-space-8); font: var(--p-type-caption); font-weight: 500; color: var(--p-color-text-secondary); }
+[role="group"] + [role="group"] { margin-block-start: var(--p-space-4); padding-block-start: var(--p-space-4); border-block-start: 1px solid var(--p-color-border-subtle); }
+</style>

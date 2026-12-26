@@ -16,9 +16,9 @@
 
 ## 账号 API 凭据
 
-2026-12-26，Antigravity 创建类别、OAuth 项目字段与历史 upstream 编辑统一使用 `AntigravityCredentialFields`。单选、输入和探测开关均复用公开组件，保留创建必填、编辑留空保密钥、独立类型草稿及原请求参数。六档宽度浅深主题使用合成预览检查，未执行真实账号写入。Vertex 等专用凭据继续迁移，详见[账号 API 凭据](account-api-credentials.md)。
+2026-12-26，Antigravity 创建类别、OAuth 项目字段与历史 upstream 编辑统一使用 `AntigravityCredentialFields`。单选、输入和探测开关均复用公开组件，保留创建必填、编辑留空保密钥、独立类型草稿及原请求参数。Vertex 创建和编辑复用 `VertexCredentialFields`，保留 JSON 解析、只读项目、API Key 模式、分组地区及原提交校验。三种 Vertex 编辑场景通过六档宽度、浅深主题和中英文共 72 组检查。未执行真实账号写入，Bedrock 等专用凭据继续迁移，详见[账号 API 凭据](account-api-credentials.md)。
 
-`account-api-credentials` 覆盖创建与编辑的基础地址、自适应端点、API Key、编辑钱包令牌、图像协议和 Gemini API Key 等级，并统一编辑模式与 API 协议选择。保留原值、定制端点、秘密空白保留和提交语义。Vertex、Antigravity、智谱组织与项目、Ollama 金额、模型及高级设置继续逐项迁移，单元保持 `review`。见[复用规范](account-api-credentials.md)。
+`account-api-credentials` 覆盖创建与编辑的基础地址、自适应端点、API Key、编辑钱包令牌、图像协议和 Gemini API Key 等级，并统一编辑模式与 API 协议选择。保留原值、定制端点、秘密空白保留和提交语义。其他账号单元的实际范围以各自登记为准，单元保持 `review`。见[复用规范](account-api-credentials.md)。
 
 ## 账号授权流程
 

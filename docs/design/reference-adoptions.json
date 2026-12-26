@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastReviewed": "2026-12-25",
+  "lastReviewed": "2026-12-26",
   "policy": {
     "source": "Vercel public pages and Geist materials",
     "adopt": ["layout relationships", "component states", "spacing", "responsive behavior", "motion timing"],
@@ -8,6 +8,17 @@
     "requiredUpdates": ["reference ledger", "design specification", "component catalog", "page migration evidence", "verification record"]
   },
   "entries": [
+    {
+      "id": "vercel-vertex-credentials",
+      "source": "https://vercel.com/passion-f6d0/~/settings/general",
+      "observed": ["Settings labels and guidance remain associated with individual controls", "The pre-production selector exposes the current value and named choices without changing the setting on open"],
+      "passionRule": "Compose Vertex credentials from existing public fields and native radio choices. Keep Gemini authentication choices, Anthropic JSON-only creation, immutable editing mode, create-only required secrets, readonly JSON project IDs and Express mode visibility. Preserve grouped location values and keyboard navigation. Reuse the original upload parser and submission functions, showing only project and email metadata after parsing.",
+      "patterns": ["AccountApiCredentials"],
+      "components": ["PFormField", "PInput", "PRadioGroup", "PSelect", "PButton", "PIcon"],
+      "implementation": ["frontend/src/components/account/VertexCredentialFields.vue", "frontend/src/components/account/CreateAccountModal.vue", "frontend/src/components/account/EditAccountModal.vue", "frontend/src/components/passion/controls/PSelect.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/account-api-credentials.md", "frontend/src/components/account/__tests__/VertexCredentialFields.spec.ts", "frontend/src/components/passion/__tests__/selectGroups.spec.ts", "frontend/passion-preview/account-settings.html"]
+    },
     {
       "id": "vercel-antigravity-credentials",
       "source": "https://vercel.com/passion-f6d0/~/settings/general",

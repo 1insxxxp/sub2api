@@ -483,64 +483,8 @@
 
       <!-- Vertex Service Account -->
       <div v-if="(account.platform === 'gemini' || account.platform === 'anthropic') && account.type === 'service_account'" class="space-y-4">
-        <div v-if="isVertexAPIKeyMode">
-          <label class="input-label">API Key</label>
-          <input
-            v-model="editVertexApiKey"
-            type="password"
-            class="input font-mono"
-            data-testid="edit-vertex-api-key-input"
-            :placeholder="t('admin.accounts.leaveEmptyToKeep')"
-          />
-          <p class="input-hint">{{ t('admin.accounts.vertexApiKeyHint') }}</p>
-        </div>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div v-if="isVertexAPIKeyMode">
-            <label class="input-label">Project ID</label>
-            <input
-              v-model="editVertexProjectId"
-              type="text"
-              class="input font-mono"
-              data-testid="edit-vertex-api-key-project-id-input"
-              :placeholder="t('admin.accounts.vertexApiKeyProjectIdPlaceholder')"
-            />
-            <p class="input-hint">{{ t('admin.accounts.vertexApiKeyProjectIdHint') }}</p>
-          </div>
-          <div v-else>
-            <label class="input-label">Project ID</label>
-            <input
-              v-model="editVertexProjectId"
-              type="text"
-              class="input font-mono"
-              readonly
-              :placeholder="t('admin.accounts.vertexProjectIdPlaceholder')"
-            />
-            <p class="input-hint">{{ t('admin.accounts.vertexSaJsonEditHint') }}</p>
-          </div>
-          <div v-if="!isVertexAPIKeyMode || editVertexProjectId.trim()">
-            <label class="input-label">Location</label>
-            <select
-              v-model="editVertexLocation"
-              required
-              class="input font-mono"
-            >
-              <optgroup
-                v-for="group in VERTEX_LOCATION_OPTIONS"
-                :key="group.label"
-                :label="group.label"
-              >
-                <option
-                  v-for="option in group.options"
-                  :key="option.value"
-                  :value="option.value"
-                >
-                  {{ option.label }}
-                </option>
-              </optgroup>
-            </select>
-            <p class="input-hint">{{ t('admin.accounts.vertexLocationHint') }}</p>
-          </div>
-        </div>
+        <VertexCredentialFields :api-key-mode="isVertexAPIKeyMode" v-model:api-key="editVertexApiKey"
+          v-model:project-id="editVertexProjectId" v-model:location="editVertexLocation" />
 
         <!-- Model Restriction Section for Service Account -->
         <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
@@ -1854,6 +1798,7 @@ import UpstreamRequestIdHeaderField from '@/components/account/UpstreamRequestId
 import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButton.vue'
 import AccountBasicFields from '@/components/account/AccountBasicFields.vue'
 import AntigravityCredentialFields from '@/components/account/AntigravityCredentialFields.vue'
+import VertexCredentialFields from '@/components/account/VertexCredentialFields.vue'
 import AccountSchedulingFields from '@/components/account/AccountSchedulingFields.vue'
 import AccountExpiryFields from '@/components/account/AccountExpiryFields.vue'
 import AccountModelSystemPrompts from '@/components/account/AccountModelSystemPrompts.vue'
@@ -1952,7 +1897,6 @@ import {
   OPENAI_IGNORE_DEFAULT_SERVICE_TIER_DOWNGRADE_EXTRA_KEY,
   isCustomOpenAIBaseUrl
 } from '@/components/account/openaiServiceTierBilling'
-import { VERTEX_LOCATION_OPTIONS } from '@/constants/account'
 import {
   OPENAI_WS_MODE_CTX_POOL,
   OPENAI_WS_MODE_OFF,

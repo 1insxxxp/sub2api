@@ -31,10 +31,18 @@ OAuth 的可选 Project ID 与上游地址、密码输入均有独立标签和�
 
 自动探测开关位于说明右侧，标签与说明占剩余宽度，长文案自然换行。小于 640px 的类型组纵排。输入沿用公共单一中性边框，密码与项目标识使用等宽字形，不设置平台彩色面板。
 
-本单元未迁移 Vertex 凭据。智谱组织与项目、Ollama 金额、模型映射和高级设置的实际范围分别见[账号高级设置](account-advanced-settings.md)及[账号模型选择](account-model-selection.md)。授权流程单独登记在[账号授权流程](account-authorization.md)。不得据此将整个账号编辑器标记为完成。
+### Vertex 凭据
+
+`VertexCredentialFields.vue` 共用于 Gemini 与 Anthropic 的创建和编辑。Gemini 创建可选择 Service Account JSON 或 API Key，Anthropic 继续只接受 JSON，编辑不开放认证类型切换。认证单选、秘密、项目和地区使用公开字段组件，每个实例生成独立标签和说明 ID。
+
+创建密钥必填，编辑密钥初始化为空且留空保留原值。JSON 的项目 ID 只读，由父层解析文件后填入。API Key 的项目 ID 可选，留空隐藏地区并沿用 Express mode。原地区顺序与值保留，公共 `PSelect` 通过 `Option.group` 展示 Common、United States、Europe 和 Asia Pacific 四组，标题不参与方向键导航。字段在 640px 以下纵排，以上分为等宽两列。
+
+JSON 上传区使用中性虚线边界与具名选择按钮，继续使用原文件选择、拖放、解析和错误处理函数。加载后只显示可换行的项目 ID 与 Client Email，以状态区报告结果，不渲染私钥或原始 JSON。认证模式切换继续由父层清空原有字段，不改为保留秘密草稿。创建和编辑的地区校验、清洗及提交参数仍由原函数处理。
+
+智谱组织与项目、Ollama 金额、模型映射和高级设置的实际范围分别见[账号高级设置](account-advanced-settings.md)及[账号模型选择](account-model-selection.md)。授权流程单独登记在[账号授权流程](account-authorization.md)。Bedrock 等其余专用区域仍需迁移，不得据此将整个账号编辑器标记为完成。
 
 ## 验收
 
 创建与编辑单测覆盖字段关联、遮罩、空白保留、协议原值、草稿、定制端点和原提交参数。浏览器入口为 `frontend/passion-preview/check_account_credentials.py`，使用合成管理员与账号，拦截业务写入并阻断外部网络。
 
-矩阵覆盖 320、390、768、1024、1280、1440px，浅深主题和中英文。检查标签与说明、焦点、触控尺寸、单选键盘、切换后端点保留、关闭回焦和横向溢出。Antigravity 新增合成预览场景 `antigravity` 与 `antigravity-upstream`，响应式预览通过 `scenario` 参数选择编辑夹具，创建仍由真实表单选择平台。真实保存、真机软键盘、读屏与 Firefox/WebKit 仍需独立验收，迁移状态保持 `review`。执行证据见[验证记录](verification.md#账号-api-凭据)与[Antigravity 凭据记录](verification.md#antigravity-凭据统一)。
+矩阵覆盖 320、390、768、1024、1280、1440px，浅深主题和中英文。检查标签与说明、焦点、触控尺寸、单选键盘、切换后端点保留、关闭回焦和横向溢出。Antigravity 合成预览场景为 `antigravity` 与 `antigravity-upstream`，Vertex 场景为 `vertex-gemini`、`vertex-apikey` 与 `vertex-anthropic`。响应式预览通过 `scenario` 参数选择编辑夹具，创建仍由真实表单选择平台。真实保存、浏览器文件上传、真机软键盘、读屏与 Firefox/WebKit 仍需独立验收，迁移状态保持 `review`。执行证据见[验证记录](verification.md#账号-api-凭据)、[Antigravity 凭据记录](verification.md#antigravity-凭据统一)与[Vertex 凭据记录](verification.md#vertex-凭据统一)。
