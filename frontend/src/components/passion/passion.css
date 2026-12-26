@@ -284,10 +284,9 @@
 .p-illustration[data-scene="workspace"][data-size="default"] { width: 288px; }
 .p-illustration[data-scene="workspace"][data-size="large"] { width: 420px; }
 .p-art-signal { stroke-dasharray: .13 1; stroke-dashoffset: -.87; }
-.p-art-side { fill: var(--p-color-surface-muted); }
-.p-art-well { fill: var(--p-color-brand-soft); }
+.p-art-well { fill: var(--p-color-surface-muted); }
 .p-art-paper { fill: var(--p-color-surface-raised); }
-.p-art-mark { fill: var(--p-color-brand); }
+.p-art-mark { fill: currentColor; stroke: none; }
 .p-chart figcaption { flex-wrap: wrap; margin-block-end: 16px; }
 .p-chart figcaption > span { margin-inline-end: auto; }
 .p-table-scroll { overflow-x: auto; }

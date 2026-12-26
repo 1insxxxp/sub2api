@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { gatewayPath } from '@/components/home/gatewayMark'
 import {
   PAvatar, PEmptyState, PErrorState, PIllustration, PInlineAlert, PProgress, PSearchInput,
   PSkeleton, PSpinner, PToast, useToastQueue, type ToastMessage
@@ -22,7 +23,8 @@ describe('Passion UI feedback', () => {
       const art = mount(PIllustration, { props: { scene } })
       expect(art.attributes('aria-hidden')).toBe('true')
       expect(art.find('[id]').exists()).toBe(false)
-      expect(art.find(`[data-scene="${scene}"] path`).exists()).toBe(true)
+      expect(art.attributes('data-scene')).toBe(scene)
+      expect(art.get('.p-art-mark').attributes('d')).toBe(gatewayPath)
       await art.setProps({ label: 'Result', animated: false })
       expect(art.attributes('role')).toBe('img')
       expect(art.attributes('aria-label')).toBe('Result')
