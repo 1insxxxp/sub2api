@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PIconButton, PSettingsSection, PSwitch } from '@/components/passion'
 import QuotaDimensionRow from './QuotaDimensionRow.vue'
 import type { QuotaThresholdType, QuotaResetMode } from '@/constants/account'
+import './accountAdvancedFields.css'
 
 const { t } = useI18n()
 
@@ -68,6 +70,7 @@ const enabled = computed(() =>
 
 const localEnabled = ref(enabled.value)
 const collapsed = ref(false)
+const contentId = `quota-settings-${useId()}`
 
 // Sync when props change externally
 watch(enabled, (val) => {
@@ -131,39 +134,17 @@ const dailyFixedHint = computed(() =>
 </script>
 
 <template>
-  <div class="rounded-lg border border-gray-200 dark:border-dark-600">
-      <!-- Header: toggle + collapse -->
-      <div class="flex items-center justify-between p-4" :class="{ 'pb-0': localEnabled && !collapsed }">
-        <div class="flex items-center gap-2 flex-1 cursor-pointer" @click="localEnabled && (collapsed = !collapsed)">
-          <svg v-if="localEnabled" class="h-4 w-4 text-gray-400 transition-transform" :class="{ '-rotate-90': collapsed }" viewBox="0 0 20 20" fill="currentColor">
-            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-          </svg>
-          <div>
-            <label class="input-label mb-0 cursor-pointer">{{ t('admin.accounts.quotaLimitToggle') }}</label>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.quotaLimitToggleHint') }}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          @click="localEnabled = !localEnabled"
-          :class="[
-            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-            localEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-          ]"
-        >
-          <span
-            :class="[
-              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-              localEnabled ? 'translate-x-5' : 'translate-x-0'
-            ]"
-          />
-        </button>
+  <PSettingsSection class="account-settings-section account-quota-settings" :title="t('admin.accounts.quotaLimitToggle')"
+    :description="t('admin.accounts.quotaLimitToggleHint')" data-testid="account-quota-settings">
+    <template #aside>
+      <div class="account-quota-actions">
+        <PIconButton v-if="localEnabled" :icon="collapsed ? 'chevronDown' : 'chevronUp'"
+          :label="t(collapsed ? 'common.expand' : 'common.collapse')" :aria-expanded="!collapsed" :aria-controls="contentId"
+          data-testid="quota-collapse" @click="collapsed = !collapsed" />
+        <PSwitch v-model="localEnabled" :label="t('admin.accounts.quotaLimitToggle')" hide-label data-testid="quota-enable" />
       </div>
-
-      <!-- Collapsible content -->
-      <div v-if="localEnabled && !collapsed" class="space-y-2 p-4 pt-3">
+    </template>
+    <div v-if="localEnabled && !collapsed" :id="contentId" class="account-quota-dimensions">
         <!-- Daily quota -->
         <QuotaDimensionRow
           dim="daily"
@@ -241,6 +222,12 @@ const dailyFixedHint = computed(() =>
           @update:notify-threshold="emit('update:quotaNotifyTotalThreshold', $event)"
           @update:notify-threshold-type="emit('update:quotaNotifyTotalThresholdType', $event)"
         />
-      </div>
-  </div>
+    </div>
+  </PSettingsSection>
 </template>
+
+<style scoped>
+.account-quota-actions { display: flex; flex-shrink: 0; align-items: center; gap: var(--p-space-4); }
+.account-quota-dimensions { display: grid; min-width: 0; gap: var(--p-space-20); }
+.account-quota-dimensions > * + * { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-20); }
+</style>

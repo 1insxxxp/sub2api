@@ -14,7 +14,7 @@ apiClient.defaults.adapter = async config => {
   if (config.url?.includes('tls-fingerprint')) data = [{ id: 7, name: 'Browser profile' }]
   if (config.url?.includes('web-search')) data = { enabled: false, providers: [] }
   if (config.url?.includes('mixed-channel')) data = { has_risk: false }
-  if (config.url?.includes('settings')) data = { ops_monitoring_enabled: false }
+  if (config.url?.includes('settings')) data = { ops_monitoring_enabled: false, account_quota_notify_enabled: true }
   if (config.method !== 'get') {
     const output = document.querySelector('[data-testid="preview-saved-payload"]')
     if (output) output.textContent = String(config.data ?? '')

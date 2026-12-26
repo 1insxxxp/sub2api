@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PFormField, PNumberInput, PSelect } from '@/components/passion'
 import QuotaNotifyToggle from './QuotaNotifyToggle.vue'
 import type { QuotaThresholdType, QuotaResetMode } from '@/constants/account'
 
 const { t } = useI18n()
+const hintId = `quota-hint-${useId()}`
 
 const props = defineProps<{
   dim: 'daily' | 'weekly' | 'total'
@@ -37,15 +40,17 @@ const emit = defineEmits<{
   'update:resetTimezone': [value: string | null]
 }>()
 
-const hasResetMode = props.dim !== 'total'
+const hasResetMode = computed(() => props.dim !== 'total')
+const resetModeOptions = computed(() => [
+  { value: 'rolling' as const, label: t('admin.accounts.quotaResetModeRolling') },
+  { value: 'fixed' as const, label: t('admin.accounts.quotaResetModeFixed') },
+])
+const resetHourOptions = computed(() => props.hourOptions.map(hour => ({ value: hour, label: `${String(hour).padStart(2, '0')}:00` })))
+const resetDayOptions = computed(() => props.dayOptions.map(day => ({ value: day.value, label: t('admin.accounts.dayOfWeek.' + day.key) })))
+const resetTimezoneOptions = computed(() => (props.timezoneOptions || []).map(timezone => ({ value: timezone, label: `${timezone} (${getTimezoneOffsetLabel(timezone)})` })))
 
-const onLimitInput = (e: Event) => {
-  const raw = (e.target as HTMLInputElement).valueAsNumber
-  emit('update:limit', Number.isNaN(raw) ? null : raw)
-}
-
-const onModeChange = (e: Event) => {
-  const val = (e.target as HTMLSelectElement).value as QuotaResetMode
+const onModeChange = (val: QuotaResetMode | null) => {
+  if (!val) return
   emit('update:resetMode', val)
   if (val === 'fixed') {
     if (props.resetHour == null) emit('update:resetHour', 0)
@@ -67,60 +72,43 @@ function getTimezoneOffsetLabel(tz: string): string {
 </script>
 
 <template>
-  <div>
-    <!-- Title row (only when global notify is enabled) -->
-    <div v-if="quotaNotifyGlobalEnabled" class="flex items-center gap-2 mb-1">
-      <span class="text-xs font-medium text-gray-700 dark:text-gray-300 flex-1 min-w-0">{{ label }}</span>
-      <span v-if="limit && limit > 0" class="text-xs font-medium text-gray-700 dark:text-gray-300 flex-1 min-w-0">{{ t('admin.accounts.quotaNotify.alert') }}</span>
-    </div>
-    <label v-else class="text-xs font-medium text-gray-700 dark:text-gray-300 mb-1 block">{{ label }}</label>
-
-    <!-- Input row -->
-    <div class="flex items-center gap-2">
-      <div :class="['relative', quotaNotifyGlobalEnabled ? 'flex-1 min-w-0' : 'flex-1']">
-        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 text-sm">$</span>
-        <input :value="limit" @input="onLimitInput" type="number" min="0" step="0.01" class="input pl-6 py-1.5 text-sm" :placeholder="t('admin.accounts.quotaLimitPlaceholder')" />
-      </div>
-      <QuotaNotifyToggle
-        v-if="quotaNotifyGlobalEnabled && limit && limit > 0"
-        class="flex-1 min-w-0"
-        :enabled="notifyEnabled" :threshold="notifyThreshold" :threshold-type="notifyThresholdType"
-        @update:enabled="emit('update:notifyEnabled', $event)" @update:threshold="emit('update:notifyThreshold', $event)" @update:threshold-type="emit('update:notifyThresholdType', $event)"
-      />
-    </div>
-
-    <!-- Reset mode row (daily/weekly only) -->
-    <div v-if="hasResetMode" class="mt-1 flex items-center gap-2 flex-wrap">
-      <label class="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ t('admin.accounts.quotaResetMode') }}</label>
-      <select :value="resetMode || 'rolling'" @change="onModeChange" class="input py-1 text-xs w-auto">
-        <option value="rolling">{{ t('admin.accounts.quotaResetModeRolling') }}</option>
-        <option value="fixed">{{ t('admin.accounts.quotaResetModeFixed') }}</option>
-      </select>
+  <div class="account-quota-dimension" :data-testid="`quota-dimension-${dim}`">
+    <PNumberInput :model-value="limit" :label="label" :min="0" :step="0.01" :aria-describedby="hintId"
+      :placeholder="t('admin.accounts.quotaLimitPlaceholder')" :data-testid="`quota-limit-${dim}`"
+      @update:model-value="emit('update:limit', $event)">
+      <template #prefix><span class="account-quota-unit" aria-hidden="true">$</span></template>
+    </PNumberInput>
+    <QuotaNotifyToggle v-if="quotaNotifyGlobalEnabled && limit && limit > 0"
+      :enabled="notifyEnabled" :threshold="notifyThreshold" :threshold-type="notifyThresholdType"
+      :label="`${label} ${t('admin.accounts.quotaNotify.enabled')}`"
+      @update:enabled="emit('update:notifyEnabled', $event)" @update:threshold="emit('update:notifyThreshold', $event)"
+      @update:threshold-type="emit('update:notifyThresholdType', $event)" />
+    <div v-if="hasResetMode" class="account-settings-fields">
+      <PFormField v-slot="field" :label="t('admin.accounts.quotaResetMode')">
+        <PSelect :id="field.controlId" :model-value="resetMode || 'rolling'" :label="t('admin.accounts.quotaResetMode')"
+          :options="resetModeOptions" :aria-describedby="hintId" @update:model-value="onModeChange" />
+      </PFormField>
       <template v-if="resetMode === 'fixed'">
-        <!-- Weekly: day of week selector -->
-        <template v-if="dim === 'weekly'">
-          <label class="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ t('admin.accounts.quotaWeeklyResetDay') }}</label>
-          <select :value="resetDay ?? 1" @change="emit('update:resetDay', Number(($event.target as HTMLSelectElement).value))" class="input py-1 text-xs w-28">
-            <option v-for="d in dayOptions" :key="d.value" :value="d.value">{{ t('admin.accounts.dayOfWeek.' + d.key) }}</option>
-          </select>
-        </template>
-        <label class="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ t('admin.accounts.quotaResetHour') }}</label>
-        <select :value="resetHour ?? 0" @change="emit('update:resetHour', Number(($event.target as HTMLSelectElement).value))" class="input py-1 text-xs w-24">
-          <option v-for="h in hourOptions" :key="h" :value="h">{{ String(h).padStart(2, '0') }}:00</option>
-        </select>
-        <template v-if="timezoneOptions && timezoneOptions.length > 0">
-          <select :value="resetTimezone || 'UTC'" @change="emit('update:resetTimezone', ($event.target as HTMLSelectElement).value)" class="input py-1 text-xs w-auto">
-            <option v-for="tz in timezoneOptions" :key="tz" :value="tz">{{ tz }} ({{ getTimezoneOffsetLabel(tz) }})</option>
-          </select>
-        </template>
+        <PFormField v-if="dim === 'weekly'" v-slot="field" :label="t('admin.accounts.quotaWeeklyResetDay')">
+          <PSelect :id="field.controlId" :model-value="resetDay ?? 1" :label="t('admin.accounts.quotaWeeklyResetDay')"
+            :options="resetDayOptions" @update:model-value="emit('update:resetDay', $event)" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.accounts.quotaResetHour')">
+          <PSelect :id="field.controlId" :model-value="resetHour ?? 0" :label="t('admin.accounts.quotaResetHour')"
+            :options="resetHourOptions" @update:model-value="emit('update:resetHour', $event)" />
+        </PFormField>
+        <PFormField v-if="resetTimezoneOptions.length" v-slot="field" :label="t('admin.accounts.quotaResetTimezone')">
+          <PSelect :id="field.controlId" :model-value="resetTimezone || 'UTC'" :label="t('admin.accounts.quotaResetTimezone')"
+            :options="resetTimezoneOptions" @update:model-value="emit('update:resetTimezone', $event)" />
+        </PFormField>
       </template>
-      <span class="text-[11px] text-gray-500 dark:text-gray-400">
-        <template v-if="resetMode === 'fixed'">{{ hintFixed }}</template>
-        <template v-else>{{ hintRolling }}</template>
-      </span>
     </div>
-
-    <!-- Total dimension hint (no reset mode) -->
-    <p v-if="!hasResetMode" class="input-hint mb-0 text-[11px]">{{ hintRolling }}</p>
+    <p :id="hintId" class="p-help">{{ resetMode === 'fixed' && hasResetMode ? hintFixed : hintRolling }}</p>
   </div>
 </template>
+
+<style scoped>
+.account-quota-dimension { display: grid; gap: var(--p-space-16); min-width: 0; }
+.account-quota-unit { color: var(--p-color-text-secondary); }
+.account-quota-dimension > .p-help { margin: 0; overflow-wrap: anywhere; }
+</style>

@@ -461,6 +461,55 @@ describe('EditAccountModal API credential controls', () => {
   })
 })
 
+describe('EditAccountModal quota fields', () => {
+  beforeEach(() => {
+    updateAccountMock.mockReset().mockResolvedValue(buildAccount())
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+  })
+
+  it('saves quota decimals, Sunday, shared timezone and notification units without resetting usage', async () => {
+    const account = buildAccount()
+    account.extra = { quota_limit: 300, quota_daily_limit: 10, quota_weekly_limit: 60, quota_daily_used: 3.25, quota_weekly_used: 12.5 }
+    const wrapper = mountModal(account)
+    const quota = wrapper.getComponent({ name: 'QuotaLimitCard' })
+    for (const [key, value] of Object.entries({
+      dailyLimit: 12.3456, weeklyLimit: 90, totalLimit: 500,
+      dailyResetMode: 'fixed', dailyResetHour: 12, weeklyResetMode: 'fixed', weeklyResetDay: 0,
+      weeklyResetHour: 23, resetTimezone: 'Asia/Shanghai', quotaNotifyDailyEnabled: true,
+      quotaNotifyDailyThreshold: 25, quotaNotifyDailyThresholdType: 'percentage',
+    })) quota.vm.$emit(`update:${key}`, value)
+    await flushPromises()
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra).toMatchObject({
+      quota_limit: 500, quota_daily_limit: 12.3456, quota_weekly_limit: 90,
+      quota_daily_reset_mode: 'fixed', quota_daily_reset_hour: 12,
+      quota_weekly_reset_mode: 'fixed', quota_weekly_reset_day: 0, quota_weekly_reset_hour: 23,
+      quota_reset_timezone: 'Asia/Shanghai', quota_daily_used: 3.25, quota_weekly_used: 12.5,
+      quota_notify_daily_enabled: true, quota_notify_daily_threshold: 25, quota_notify_daily_threshold_type: 'percentage',
+    })
+    wrapper.unmount()
+  })
+
+  it('retains existing parent cleanup when quota is disabled', async () => {
+    const account = buildAccount()
+    account.extra = {
+      quota_limit: 300, quota_daily_limit: 10, quota_weekly_limit: 60, quota_daily_used: 3.25,
+      quota_daily_reset_mode: 'fixed', quota_daily_reset_hour: 0, quota_reset_timezone: 'UTC', unrelated: 'keep',
+    }
+    const wrapper = mountModal(account)
+    await wrapper.get('[data-testid="quota-enable"]').trigger('click')
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const extra = updateAccountMock.mock.calls[0]?.[1]?.extra
+    expect(extra?.unrelated).toBe('keep')
+    for (const key of ['quota_limit', 'quota_daily_limit', 'quota_weekly_limit', 'quota_daily_used', 'quota_daily_reset_mode', 'quota_daily_reset_hour', 'quota_reset_timezone']) {
+      expect(extra?.[key]).toBeUndefined()
+    }
+    wrapper.unmount()
+  })
+})
+
 describe('EditAccountModal', () => {
   it.each(['', ' new-wallet-token '])('keeps or replaces the stored wallet token for input %j', async (value) => {
     const account = buildAccount()

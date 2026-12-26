@@ -28,7 +28,13 @@ const account = computed(() => ({
     enable_tls_fingerprint: true, session_id_masking_enabled: true, cache_ttl_override_enabled: true,
     cache_ttl_override_target: '5m', custom_base_url_enabled: true, custom_base_url: 'https://relay.invalid/v1',
   } : {}),
-  extra: {},
+  extra: {
+    quota_limit: 300, quota_daily_limit: 10, quota_weekly_limit: 60,
+    quota_daily_reset_mode: 'fixed', quota_daily_reset_hour: 0,
+    quota_weekly_reset_mode: 'fixed', quota_weekly_reset_day: 1, quota_weekly_reset_hour: 0,
+    quota_reset_timezone: 'UTC', quota_notify_daily_enabled: true,
+    quota_notify_daily_threshold: 20, quota_notify_daily_threshold_type: 'percentage',
+  },
   proxy_id: null, concurrency: 1, priority: 1, rate_multiplier: 1, status: 'active', group_ids: [], groups: [],
   auto_pause_on_expired: false, expires_at: null,
 }) as Account)

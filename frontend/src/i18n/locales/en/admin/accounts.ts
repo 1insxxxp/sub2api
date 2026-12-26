@@ -829,6 +829,7 @@ export default {
       quotaLimitAmountHint: 'Cumulative spending limit. Does not auto-reset.',
       quotaNotify: {
         alert: 'Alert',
+        unit: 'Threshold unit',
         enabled: 'Enable Alert',
         threshold: 'Alert Amount',
         thresholdPlaceholder: 'Enter percentage',
