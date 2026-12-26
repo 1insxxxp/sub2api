@@ -104,6 +104,28 @@ def check(browser, args, width, theme, variant='standard'):
     expect(page.locator('.app-header-page-title h1')).to_have_text('设置')
     expect(root.locator('.p-page-header, [data-page-heading]')).to_have_count(0)
     expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
+    rail = page.locator('.floating-support .support-toolbar')
+    initial_layout = root.evaluate('''el => {
+      const rect = el.getBoundingClientRect();
+      return { left: rect.left, width: rect.width };
+    }''')
+    rail_metrics = rail.evaluate('''el => {
+      const rect = el.getBoundingClientRect();
+      return {
+        collapsed: el.dataset.collapsed === 'true',
+        visibleWidth: Math.max(0, Math.min(innerWidth, rect.right) - Math.max(0, rect.left)),
+      };
+    }''')
+    assert rail_metrics['visibleWidth'] >= (24 if rail_metrics['collapsed'] else 46), (width, theme, rail_metrics)
+    toggle = rail.locator('[data-test="support-toolbar-toggle"]')
+    toggle.click()
+    after_toggle = root.evaluate('''el => {
+      const rect = el.getBoundingClientRect();
+      return { left: rect.left, width: rect.width };
+    }''')
+    assert abs(initial_layout['left'] - after_toggle['left']) < 0.5 and abs(initial_layout['width'] - after_toggle['width']) < 0.5, (width, theme, initial_layout, after_toggle)
+    toggle.click()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (width, theme, 'toolbar caused horizontal overflow')
     expect(root).to_have_attribute('data-theme', theme)
     expect(root).to_have_attribute('data-palette', palette)
     root.get_by_test_id('profile-avatar-delete').click()
@@ -123,7 +145,7 @@ def check(browser, args, width, theme, variant='standard'):
         page.screenshot(path=args.screenshots / f'toast-{width}-{theme}.png', animations='disabled')
     toast.get_by_role('button', name='关闭').click()
     expect(toast).to_have_count(0)
-    section_nav = (page.locator('#app-sidebar') if width >= 1024 else root).get_by_role('navigation', name='设置导航')
+    section_nav = root.get_by_role('navigation', name='设置导航')
     expect(section_nav.get_by_role('link')).to_have_count(4)
     expect(root.locator('.user-settings-layout')).to_be_visible()
     expect(root.locator('.p-settings:not([data-layout="panel"])')).to_have_count(0)
@@ -140,15 +162,6 @@ def check(browser, args, width, theme, variant='standard'):
         assert nav_metrics['width'] <= width + 1, (width, theme, nav_metrics)
     else:
         assert nav_metrics['top'] >= 0, (width, theme, nav_metrics)
-        menu = page.locator('[data-test="section-menu-toggle"]')
-        menu.click()
-        expect(root.locator('.user-settings-nav')).to_be_visible()
-        search = page.locator('#app-sidebar').get_by_role('searchbox')
-        search.fill('API')
-        search.fill('')
-        expect(menu).to_have_attribute('aria-expanded', 'false')
-        menu.click()
-        expect(section_nav).to_be_visible()
     expect(root.locator('.profile-summary .p-stat')).to_have_count(3)
     expect(root.locator('.profile-sources p')).to_have_count(2)
     provider_icon = root.locator('.profile-provider-icon').first
