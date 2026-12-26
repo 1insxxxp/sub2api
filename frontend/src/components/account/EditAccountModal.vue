@@ -932,7 +932,7 @@
         :rate-managed="upstreamBillingRateSyncEnabled" @normalize-concurrency="normalizeConcurrency">
         <template v-if="account?.type === 'apikey'" #rate-action>
           <div class="p-field">
-            <PSwitch :model-value="upstreamBillingRateSyncEnabled" :label="t('admin.accounts.upstreamBilling.syncRate')"
+            <PSwitch class="justify-self-start" :model-value="upstreamBillingRateSyncEnabled" :label="t('admin.accounts.upstreamBilling.syncRate')"
               data-testid="upstream-billing-rate-sync" @update:model-value="handleUpstreamBillingRateSyncChange" />
             <p class="p-help">{{ t('admin.accounts.upstreamBilling.syncRateHint') }}</p>
           </div>
