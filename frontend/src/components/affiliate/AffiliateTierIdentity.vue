@@ -25,9 +25,11 @@
       <span>{{ displayNextTier ? progressLabel : t('affiliate.tiers.highestLevel') }}</span>
     </div>
     <PProgress v-if="displayNextTier" :label="progressLabel" :value="safeProgress" :value-text="progressLabel" />
-    <h3>{{ t('affiliate.tiers.rulesTitle') }}</h3>
-    <p class="p-help">{{ t('affiliate.tiers.rulesDescription', { amount: formatCurrency(normalizeNumber(detail.qualification_amount)) }) }}</p>
-    <ol class="tier-rules">
+    <component :is="collapsible ? 'details' : 'div'" class="tier-rules-disclosure">
+      <summary v-if="collapsible">{{ t('affiliate.tiers.rulesTitle') }}<PIcon name="chevronDown" size="small" /></summary>
+      <h3 v-else>{{ t('affiliate.tiers.rulesTitle') }}</h3>
+      <p class="p-help">{{ t('affiliate.tiers.rulesDescription', { amount: formatCurrency(normalizeNumber(detail.qualification_amount)) }) }}</p>
+      <ol class="tier-rules">
       <li v-for="tier in detail.tiers" :key="tier.level" data-testid="tier-rule" class="tier-identity__rule-card"
         :data-current="isCurrentTier(tier.level)" :data-tier-state="tierRuleState(tier.level)"
         :aria-current="isCurrentTier(tier.level) ? 'step' : undefined">
@@ -45,14 +47,15 @@
           </span>
         </div>
       </li>
-    </ol>
+      </ol>
+    </component>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PBadge, PProgress } from '@/components/passion'
+import { PBadge, PIcon, PProgress } from '@/components/passion'
 import standardTierBadge from '@/assets/affiliate-tiers/standard.webp'
 import bronzeTierBadge from '@/assets/affiliate-tiers/bronze.webp'
 import silverTierBadge from '@/assets/affiliate-tiers/silver.webp'
@@ -73,6 +76,7 @@ const props = defineProps<{
   nextTier: AffiliateTierDefinition | null
   progress: number
   formattedRate: string
+  collapsible?: boolean
 }>()
 
 const { t } = useI18n()
@@ -176,22 +180,29 @@ function formatCount(value: number): string {
 </script>
 
 <style scoped>
-.tier-identity { container-type: inline-size; }
+.tier-identity { container-type: inline-size; min-width: 0; }
 .tier-overview { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: var(--p-space-32); align-items: center; }
 .tier-current, .tier-rate, .tier-state, .tier-count, .tier-rule-heading { display: flex; align-items: center; gap: var(--p-space-8); }
 .tier-rate, .tier-state, .tier-count { flex-wrap: wrap; }
-.tier-current img, .tier-rule-heading img { flex: none; object-fit: contain; }
+.tier-current img, .tier-rule-heading img { flex: none; object-fit: contain; filter: grayscale(1); }
 .tier-rate strong, .tier-rule-heading span { font: var(--p-type-section); }
 .tier-count { justify-content: space-between; margin-block-start: var(--p-space-16); color: var(--p-color-text-secondary); font: var(--p-type-label); }
 .tier-count strong { color: var(--p-color-text); }
 .p-progress { display: block; margin-block-start: var(--p-space-8); }
 h3 { margin: var(--p-space-24) 0 var(--p-space-4); font: var(--p-type-section); }
+.tier-rules-disclosure { margin-block-start: var(--p-space-16); }
+summary { display: flex; align-items: center; gap: var(--p-space-8); min-height: var(--p-size-touch-target); width: fit-content; max-width: 100%; cursor: pointer; list-style: none; font: var(--p-type-label); font-weight: 500; }
+summary::-webkit-details-marker { display: none; }
+summary .p-icon { color: var(--p-color-text-secondary); transition: transform var(--p-motion-feedback); }
+details[open] summary .p-icon { transform: rotate(180deg); }
+summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; border-radius: var(--p-radius-small); }
 .tier-rules { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--p-space-12); padding: 0; margin: var(--p-space-16) 0 0; list-style: none; }
 .tier-identity__rule-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: var(--p-space-8); border: 1px solid var(--p-color-border-subtle); padding: var(--p-space-16); border-radius: var(--p-radius-surface); }
 .tier-identity__rule-card { background: var(--p-color-surface); }
 .tier-identity__rule-card[aria-current] { border-color: var(--p-color-brand); }
 .tier-rule-heading span { margin-inline-start: auto; }
 .tier-state { align-items: baseline; }
+@media (prefers-reduced-motion: reduce) { summary .p-icon { transition: none; } }
 @container (max-width: 855px) {
   .tier-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-16); }
   .tier-goal { grid-column: 1 / -1; }
