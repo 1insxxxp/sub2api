@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account responsive preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: max-content; color: #171717; background: #fafafa; font: 14px system-ui, sans-serif; }
+    header { display: flex; gap: 16px; align-items: center; padding: 12px; border-bottom: 1px solid #e5e5e5; }
+    label { display: flex; gap: 8px; align-items: center; }
+    select { min-height: 36px; }
+    iframe { display: block; margin: 16px auto; border: 0; height: 900px; }
+  </style>
+</head>
+<body>
+  <header>
+    <label>Width <select id="width"><option>320</option><option>390</option><option>768</option><option>1024</option><option>1280</option><option selected>1440</option></select></label>
+    <label>Theme <select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <label>Language <select id="locale"><option value="zh">Chinese</option><option value="en">English</option></select></label>
+  </header>
+  <iframe id="preview" title="Account settings" src="account-settings.html?theme=light&amp;locale=zh" width="1440"></iframe>
+  <script type="module">
+    const frame = document.getElementById('preview')
+    const width = document.getElementById('width')
+    const theme = document.getElementById('theme')
+    const locale = document.getElementById('locale')
+    const params = new URLSearchParams(location.search)
+    for (const control of [width, theme, locale]) {
+      const value = params.get(control.id)
+      if ([...control.options].some(option => option.value === value)) control.value = value
+    }
+    frame.width = width.value
+    frame.src = `account-settings.html?${new URLSearchParams({ theme: theme.value, locale: locale.value })}`
+    width.addEventListener('change', () => { frame.width = width.value })
+    for (const control of [theme, locale]) control.addEventListener('change', () => {
+      frame.src = `account-settings.html?${new URLSearchParams({ theme: theme.value, locale: locale.value })}`
+    })
+  </script>
+</body>
+</html>

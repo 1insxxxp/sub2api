@@ -1,6 +1,6 @@
 # 账号高级设置
 
-创建与编辑账号共用 `AccountPoolModeFields`、`AccountExplicitCacheFields`、`AccountErrorCodeFields`、`AccountSessionSettings`、`AccountTempUnschedulableRules` 和 `QuotaLimitCard`。这些是领域表单组合，基础控件继续从 `@/components/passion` 复用，不另建开关、数字输入或下拉框。
+创建与编辑账号共用 `AccountPoolModeFields`、`AccountExplicitCacheFields`、`AccountErrorCodeFields`、`AccountSessionSettings`、`AccountTempUnschedulableRules`、`QuotaLimitCard` 和 `AccountSchedulingFields`。这些是领域表单组合，基础控件继续从 `@/components/passion` 复用，不另建开关、数字输入或下拉框。
 
 ## 布局
 
@@ -45,6 +45,16 @@
 `QuotaNotifyToggle` 使用具名公共开关，开启后展示带标签的阈值和单位。阈值使用剩余宽度，单位栏保持紧凑；金额步长为 0.01，百分比步长为 1 且上限为 100。关闭通知不清除阈值草稿。日、周、累计的开关和控件有各自名称，重复实例的字段和说明 ID 保持唯一。固定重置的旧空值继续回退为 0 点、周一和 UTC，星期天的数字 0 不被覆盖。
 
 `AccountQuotaFields.spec.ts` 覆盖上述清空、折叠、默认值、字段名称、说明关联、全局通知可见性、小数精度与数值类型。隔离预览含合成额度、固定重置和通知配置，所有写入只展示为 JSON。
+
+## 通用调度字段
+
+`AccountSchedulingFields` 共用并发数、负载因子、优先级与计费倍率，编辑页另含输入 Token 下限和上限。使用 `PFormField` 和 `PInput` 的原生数字输入适配，保持原先的浏览器范围、步长校验和空字符串草稿。此兼容组合不替代新业务字段的 `PNumberInput`。数字采用等宽数字，标签、帮助与控件具有唯一关联，保留优先级的引导锚点。
+
+小于 640px 为单列，640px 起双列，1024px 起四列。桌面第一排是并发、负载、优先级和倍率，Token 上下限在下一排各占半行，避免长说明挤在窄列。字段顶部对齐，长说明不推移同排输入框。同步开关和说明在字段之后占满一行，继续由父层控制，启用同步时禁用手动倍率。默认使用公共控件的中性边界与焦点，不添加局部染色和动画。
+
+创建账号的并发数立即归一到至少 1，编辑账号允许清空草稿，在失焦或提交时沿用父层归一函数。负载因子为空、零或小于 1 时沿用 null，编辑提交时仍以 0 表示清除。优先级、Token 边界与倍率保留数值和空字符串，不额外舍入；倍率最小值 0、步长 0.001，Token 最大值 10000000、步长 1。以上范围沿用已有规则，没有新增限制。归一化同时刷新可见输入，即使最终父层数值与修改前相同。
+
+`AccountSchedulingFields.spec.ts` 覆盖字段与说明关联、重复实例 ID、两种并发编辑语义、回显归一、负载可空、倍率精度与原生校验、Token 边界和同步禁用。创建与编辑集成测试核对实际保存参数。
 
 ## 验证与范围
 

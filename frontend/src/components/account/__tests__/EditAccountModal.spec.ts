@@ -336,6 +336,24 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
 
 describe('EditAccountModal advanced shared settings', () => {
   beforeEach(() => { checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false }) })
+  it('keeps edit scheduling drafts, token bounds and submit normalization', async () => {
+    updateAccountMock.mockReset().mockResolvedValue(buildAccount())
+    const wrapper = mountModal()
+    await wrapper.get('[data-testid="account-concurrency"]').setValue('')
+    expect((wrapper.get('[data-testid="account-concurrency"]').element as HTMLInputElement).value).toBe('')
+    await wrapper.get('[data-testid="account-load-factor"]').setValue('')
+    await wrapper.get('[data-testid="account-priority"]').setValue('8')
+    await wrapper.get('[data-testid="account-min-input"]').setValue('1500')
+    await wrapper.get('[data-testid="account-max-input"]').setValue('200000')
+    await wrapper.get('[data-testid="account-rate-multiplier"]').setValue('0.125')
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]).toMatchObject({
+      concurrency: 1, load_factor: 0, priority: 8, min_input_tokens: 1500, max_input_tokens: 200000, rate_multiplier: 0.125,
+    })
+    wrapper.unmount()
+  })
+
   it('keeps pool settings in the edited API-key payload', async () => {
     updateAccountMock.mockReset()
     const account = buildAccount()

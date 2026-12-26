@@ -177,6 +177,23 @@ function mountModal(groups: any[] = []) {
 }
 
 describe('advanced shared account fields', () => {
+  it('preserves scheduling numbers and optional load factor in the create payload', async () => {
+    createAccountMock.mockReset().mockResolvedValue({ id: 42 })
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'OpenAI')
+    await selectControlByText(wrapper, 'API Key')
+    await wrapper.get('[data-tour="account-form-name"]').setValue('Scheduling fixture')
+    await wrapper.get('input[type="password"]').setValue('synthetic-secret')
+    await wrapper.get('[data-testid="account-concurrency"]').setValue('0')
+    await wrapper.get('[data-testid="account-load-factor"]').setValue('4')
+    await wrapper.get('[data-testid="account-priority"]').setValue('7')
+    await wrapper.get('[data-testid="account-rate-multiplier"]').setValue('0.125')
+    await wrapper.get('#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]).toMatchObject({ concurrency: 1, load_factor: 4, priority: 7, rate_multiplier: 0.125 })
+    wrapper.unmount()
+  })
+
   it('keeps pool-mode values in the API-key creation payload', async () => {
     createAccountMock.mockReset().mockResolvedValue({ id: 42 })
     const wrapper = mountModal()
