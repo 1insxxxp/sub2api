@@ -360,6 +360,7 @@ export default {
       modelSystemPrompts: '模型系统提示词',
       modelSystemPromptsHint: '可为此账号的特定模型设置系统提示词。',
       addModelSystemPrompt: '添加模型系统提示词',
+      removeModelSystemPrompt: '删除 {model} 的系统提示词',
       modelSystemPromptModelPlaceholder: '模型名称',
       modelSystemPromptTextPlaceholder: '系统提示词',
       modelSystemPromptRequired: '模型名称和系统提示词不能为空',

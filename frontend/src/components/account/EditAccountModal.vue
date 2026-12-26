@@ -31,40 +31,7 @@
         </template>
       </AccountBasicFields>
 
-      <div class="space-y-3 border-t border-gray-200 pt-4 dark:border-dark-600">
-        <div>
-          <label class="input-label">{{ t('admin.accounts.modelSystemPrompts') }}</label>
-          <p class="input-hint">{{ t('admin.accounts.modelSystemPromptsHint') }}</p>
-        </div>
-        <div
-          v-for="(row, index) in modelSystemPromptRows"
-          :key="row.id"
-          class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-dark-600"
-        >
-          <div class="flex items-center gap-2">
-            <input
-              v-model="row.model"
-              type="text"
-              class="input font-mono"
-              :data-testid="`model-system-prompt-model-${index}`"
-              :placeholder="t('admin.accounts.modelSystemPromptModelPlaceholder')"
-            />
-            <button type="button" class="text-sm text-red-500 hover:text-red-700" @click="removeModelSystemPrompt(index)">
-              {{ t('common.delete') }}
-            </button>
-          </div>
-          <textarea
-            v-model="row.prompt"
-            rows="5"
-            class="input font-mono"
-            :data-testid="`model-system-prompt-text-${index}`"
-            :placeholder="t('admin.accounts.modelSystemPromptTextPlaceholder')"
-          ></textarea>
-        </div>
-        <button type="button" class="btn btn-secondary text-sm" data-testid="add-model-system-prompt" @click="addModelSystemPrompt">
-          + {{ t('admin.accounts.addModelSystemPrompt') }}
-        </button>
-      </div>
+      <AccountModelSystemPrompts v-model:rows="modelSystemPromptRows" @add="addModelSystemPrompt" @remove="removeModelSystemPrompt" />
 
       <!-- API Key fields (only for apikey type) -->
       <div v-if="account.type === 'apikey'" class="space-y-4 account-api-credentials" data-testid="edit-api-credentials">
@@ -1921,6 +1888,7 @@ import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButto
 import AccountBasicFields from '@/components/account/AccountBasicFields.vue'
 import AccountSchedulingFields from '@/components/account/AccountSchedulingFields.vue'
 import AccountExpiryFields from '@/components/account/AccountExpiryFields.vue'
+import AccountModelSystemPrompts from '@/components/account/AccountModelSystemPrompts.vue'
 import OllamaMonthlyCreditField from '@/components/account/OllamaMonthlyCreditField.vue'
 import ZhipuTeamFields from '@/components/account/ZhipuTeamFields.vue'
 import { PButton, PCheckbox, PFormField, PIcon, PInput, PNumberInput, PRadioGroup, PSelect, PSettingsSection, PSwitch } from '@/components/passion'

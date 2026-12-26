@@ -990,6 +990,26 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
     const enabledSelector = '[data-testid="create-account-scheduling-threshold-enabled"]'
     const valueSelector = '[data-testid="create-account-scheduling-threshold-value"]'
 
+    it('uses the shared settings section and labelled native threshold field while retaining drafts', async () => {
+      const wrapper = mountModal()
+      await selectPlatform(wrapper, 'OpenAI')
+      await selectControlByText(wrapper, 'API Key')
+      expect(wrapper.get(toggleSelector).classes()).toContain('p-settings')
+      const enabled = wrapper.get<HTMLInputElement>(enabledSelector)
+      expect(enabled.element.closest('label')?.textContent?.trim()).toBe('admin.accounts.accountSchedulingThresholdOverride')
+      await enabled.setValue(true)
+      const input = wrapper.get<HTMLInputElement>(valueSelector)
+      expect(wrapper.get(`label[for="${input.attributes('id')}"]`).text()).toBe('admin.accounts.accountSchedulingThresholdOverrideValue')
+      expect(input.attributes()).toMatchObject({ type: 'number', min: '1', max: '100' })
+      await input.setValue('81')
+      await enabled.setValue(false)
+      await enabled.setValue(true)
+      expect(wrapper.get<HTMLInputElement>(valueSelector).element.value).toBe('81')
+      await wrapper.get(valueSelector).setValue('')
+      expect(wrapper.get<HTMLInputElement>(valueSelector).element.value).toBe('')
+      wrapper.unmount()
+    })
+
     it('is hidden for OAuth-based creation, which never writes the threshold', async () => {
       const wrapper = mountModal()
       await selectPlatform(wrapper, 'OpenAI')

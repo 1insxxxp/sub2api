@@ -361,6 +361,7 @@ export default {
       modelSystemPrompts: 'Model system prompts',
       modelSystemPromptsHint: 'Optionally set a system prompt for specific models on this account.',
       addModelSystemPrompt: 'Add model system prompt',
+      removeModelSystemPrompt: 'Remove system prompt for {model}',
       modelSystemPromptModelPlaceholder: 'Model name',
       modelSystemPromptTextPlaceholder: 'System prompt',
       modelSystemPromptRequired: 'Model name and system prompt are required',

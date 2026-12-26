@@ -336,6 +336,51 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
 
 describe('EditAccountModal advanced shared settings', () => {
   beforeEach(() => { checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false }) })
+  it('gives model prompt fields individual labels and keeps trimmed serialization', async () => {
+    const account = { ...buildAccount(), model_system_prompts: { 'gpt-fixture': 'Original prompt' } }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    for (const [field, label] of [['model', 'modelSystemPromptModelPlaceholder'], ['text', 'modelSystemPromptTextPlaceholder']]) {
+      const input = wrapper.get(`[data-testid="model-system-prompt-${field}-0"]`)
+      expect(wrapper.get(`label[for="${input.attributes('id')}"]`).text()).toBe(`admin.accounts.${label}`)
+    }
+    await wrapper.get('[data-testid="model-system-prompt-model-0"]').setValue('  gpt-renamed  ')
+    await wrapper.get('[data-testid="model-system-prompt-text-0"]').setValue('  First line\nSecond line  ')
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.model_system_prompts).toEqual({ 'gpt-renamed': 'First line\nSecond line' })
+    wrapper.unmount()
+  })
+
+  it('keeps surviving prompt field IDs when another row is removed and saves an empty map after all are removed', async () => {
+    const account = { ...buildAccount(), model_system_prompts: { first: 'One', second: 'Two' } }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const secondId = wrapper.get('[data-testid="model-system-prompt-model-1"]').attributes('id')
+    await wrapper.get('[data-testid="remove-model-system-prompt-0"]').trigger('click')
+    expect(wrapper.get('[data-testid="model-system-prompt-model-0"]').attributes('id')).toBe(secondId)
+    await wrapper.get('[data-testid="remove-model-system-prompt-0"]').trigger('click')
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.model_system_prompts).toEqual({})
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['empty', { first: '' }, 'admin.accounts.modelSystemPromptRequired'],
+    ['duplicate', { ' first ': 'One', first: 'Two' }, 'admin.accounts.modelSystemPromptDuplicate'],
+    ['oversized', { first: 'a'.repeat(32769) }, 'admin.accounts.modelSystemPromptTooLong'],
+  ])('retains parent model prompt validation for %s drafts', async (_name, prompts, error) => {
+    updateAccountMock.mockReset()
+    showErrorMock.mockClear()
+    const wrapper = mountModal({ ...buildAccount(), model_system_prompts: prompts })
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock).not.toHaveBeenCalled()
+    expect(showErrorMock).toHaveBeenCalledWith(error)
+    wrapper.unmount()
+  })
+
   it('keeps edit scheduling drafts, token bounds and submit normalization', async () => {
     updateAccountMock.mockReset().mockResolvedValue(buildAccount())
     const wrapper = mountModal()

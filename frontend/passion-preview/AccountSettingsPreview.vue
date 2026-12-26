@@ -38,6 +38,7 @@ const account = computed<Account>(() => ({
     quota_notify_daily_threshold: 20, quota_notify_daily_threshold_type: 'percentage',
   },
   proxy_id: null, concurrency: 1, priority: 1, rate_multiplier: 1, status: 'active', group_ids: [], groups: [],
+  model_system_prompts: { 'fixture-model-with-a-long-name-for-responsive-checking': 'Answer using the provided context.\nKeep the response concise.', 'fixture-second-model': 'Use plain language.' },
   auto_pause_on_expired: false, expires_at: null,
   error_message: null, last_used_at: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
   schedulable: true, rate_limited_at: null, rate_limit_reset_at: null, overload_until: null,

@@ -98,38 +98,24 @@
       </div>
 
       <!-- 账号级自动停调阈值覆盖（可选）：留空/100 表示跟随系统平台阈值 -->
-      <div
+      <PSettingsSection
         v-if="supportsCreateSchedulingThresholdOverride"
-        class="border-t border-gray-200 pt-4 dark:border-dark-600"
+        class="account-settings-section"
+        :title="t('admin.accounts.accountSchedulingThresholdOverride')"
+        :description="t('admin.accounts.cnProviders.schedulingThresholdCreateHint')"
         data-testid="create-account-scheduling-threshold"
       >
-        <div class="mb-2 flex items-center justify-between">
-          <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.accountSchedulingThresholdOverride') }}</label>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              {{ t('admin.accounts.cnProviders.schedulingThresholdCreateHint') }}
-            </p>
-          </div>
-          <input
-            v-model="createSchedulingThresholdOverrideEnabled"
-            data-testid="create-account-scheduling-threshold-enabled"
-            type="checkbox"
-            class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-        </div>
-        <div v-if="createSchedulingThresholdOverrideEnabled">
-          <label class="input-label">{{ t('admin.accounts.accountSchedulingThresholdOverrideValue') }}</label>
-          <input
-            v-model.number="createSchedulingThresholdOverrideValue"
-            data-testid="create-account-scheduling-threshold-value"
-            type="number"
-            min="1"
-            max="100"
-            class="input"
-          />
-          <p class="input-hint">{{ t('admin.accounts.accountSchedulingThresholdOverrideDisabledHint') }}</p>
-        </div>
-      </div>
+        <template #aside>
+          <PCheckbox v-model="createSchedulingThresholdOverrideEnabled" :label="t('admin.accounts.accountSchedulingThresholdOverride')" hide-label
+            data-testid="create-account-scheduling-threshold-enabled" />
+        </template>
+        <PFormField v-if="createSchedulingThresholdOverrideEnabled" v-slot="field" :label="t('admin.accounts.accountSchedulingThresholdOverrideValue')"
+          :help="t('admin.accounts.accountSchedulingThresholdOverrideDisabledHint')">
+          <PInput :id="field.controlId" :model-value="String(createSchedulingThresholdOverrideValue)" type="number" min="1" max="100"
+            :aria-describedby="field.describedBy" data-testid="create-account-scheduling-threshold-value"
+            @update:model-value="createSchedulingThresholdOverrideValue = $event === '' ? '' : Number($event)" />
+        </PFormField>
+      </PSettingsSection>
 
       <PRadioGroup
         v-if="isGenericMultiProtocolPlatform && genericAccountModes.length > 1"
@@ -1979,7 +1965,7 @@ import AccountExpiryFields from '@/components/account/AccountExpiryFields.vue'
 import OllamaMonthlyCreditField from '@/components/account/OllamaMonthlyCreditField.vue'
 import ZhipuTeamFields from '@/components/account/ZhipuTeamFields.vue'
 import GeminiOAuthFields from '@/components/account/GeminiOAuthFields.vue'
-import { PButton, PCombobox, PFormField, PIcon, PInlineAlert, PInput, PRadioGroup, PSelect, type RadioOption, PSwitch } from '@/components/passion'
+import { PButton, PCheckbox, PCombobox, PFormField, PIcon, PInlineAlert, PInput, PRadioGroup, PSelect, PSettingsSection, type RadioOption, PSwitch } from '@/components/passion'
 import './accountApiCredentials.css'
 import OpenAIImageSizeTiersField from '@/components/account/OpenAIImageSizeTiersField.vue'
 import {
@@ -2348,7 +2334,7 @@ const platformOptions = computed<Array<{ value: AccountPlatform; label: string }
 // 仅对后端白名单平台显示；关闭/留空 = 跟随系统平台阈值。
 const ACCOUNT_SCHEDULING_THRESHOLD_CREDENTIAL_KEY = 'account_scheduling_threshold'
 const createSchedulingThresholdOverrideEnabled = ref(false)
-const createSchedulingThresholdOverrideValue = ref(100)
+const createSchedulingThresholdOverrideValue = ref<number | ''>(100)
 // handleSubmit 中走到通用 apikey 创建分支的条件：其余分支（OAuth 流程、Bedrock、
 // Antigravity upstream、service_account）都会先行返回，不会写入阈值。
 const submitsViaGenericApiKeyPath = computed(

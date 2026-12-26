@@ -9,7 +9,8 @@
     "AccountSettingsPreview.vue",
     "affiliate-user.ts",
     "profile-user.ts",
-    "../src/components/account/__tests__/AccountProviderFields.spec.ts"
+    "../src/components/account/__tests__/AccountProviderFields.spec.ts",
+    "../src/components/account/__tests__/AccountModelSystemPrompts.spec.ts"
   ],
   "exclude": []
 }

@@ -1,6 +1,6 @@
 # 账号高级设置
 
-创建与编辑账号共用 `AccountPoolModeFields`、`AccountExplicitCacheFields`、`AccountErrorCodeFields`、`AccountSessionSettings`、`AccountTempUnschedulableRules`、`QuotaLimitCard`、`AccountSchedulingFields`、`AccountExpiryFields` 和 `UpstreamRequestIdHeaderField`。这些是领域表单组合，基础控件继续从 `@/components/passion` 复用，不另建开关、数字输入或下拉框。
+创建与编辑账号共用 `AccountPoolModeFields`、`AccountExplicitCacheFields`、`AccountErrorCodeFields`、`AccountSessionSettings`、`AccountTempUnschedulableRules`、`QuotaLimitCard`、`AccountSchedulingFields`、`AccountExpiryFields` 和 `UpstreamRequestIdHeaderField`。编辑页的模型系统提示词使用 `AccountModelSystemPrompts`。这些是领域表单组合，基础控件继续从 `@/components/passion` 复用，不另建开关、数字输入或下拉框。
 
 ## 布局
 
@@ -21,7 +21,7 @@
 | RPM | 保留原策略和粘性缓冲规则，用户消息队列独立于 RPM 开关 |
 | TLS | 默认配置对外仍为 null，随机为 -1，具体配置使用原数字 ID |
 | TTL 与转发地址 | 保留原启用条件、枚举值、URL 草稿和提交字段 |
-| 自动停调阈值 | 编辑页保留原复选语义、平台默认回退和数值归一化 |
+| 自动停调阈值 | 创建与编辑页保留原复选语义、平台默认回退和数值归一化 |
 | 临时不可调度 | 预设、增删、排序仍由父层处理，关闭时保留草稿，旧数据作用范围兼容、关键词拆分和保存校验保持原逻辑 |
 | 配额限制 | 关闭总开关沿用清空额度和重置配置的行为，折叠只隐藏内容；修改额度不重置已使用量 |
 | 配额通知 | 全局开关和正数限额共同控制显示；关闭通知保留草稿，阈值 0 和空输入仍写为 null，默认金额单位为 fixed |
@@ -71,6 +71,16 @@
 `ZhipuTeamFields` 使用无外框设置区，组织与项目 ID 各有独立标签，共同关联常显的团队版说明。640px 起双列，手机纵排。获取步骤使用原生 `details/summary`，键盘与触控可展开，长 URL 和 ID 自然换行。焦点采用中性 `input-focus`，减少动态效果时停用图标过渡。组件只保留原始字符串，父层继续决定 Coding Plan 显示条件、切换草稿、去空白与清除后的保存语义。
 
 `AccountProviderFields.spec.ts` 覆盖标签、帮助、唯一 ID、可选性、小数与清空、外部更新及快捷事件。创建与编辑集成测试核对智谱团队数据和原来的 Ollama 保存校验。
+
+## 模型系统提示词
+
+`AccountModelSystemPrompts` 使用公共设置区、具名输入和五行文本域。每条规则使用细分隔线分开，模型名和删除图标同行，提示词位于下一行。模型名及提示词采用公共等宽字体。删除图标有对应模型名称的工具提示与无障碍名称，添加按钮在手机上使用整行宽度。所有操作按钮均为普通按钮，不触发表单提交。
+
+字段 ID 由编辑器实例和父层稳定行 ID 组合，模型名修改、移除前序行及重复实例不会造成标签关联变化。组件保留原始字符串草稿，由父层继续执行去空白、空值、重复模型和 UTF-8 32 KiB 校验。删除全部条目仍保存空映射，没有新增必填、长度或数值约束。
+
+创建页的自动停调阈值同样使用 `PSettingsSection`、`PCheckbox`、`PFormField` 和原生数字模式的 `PInput`。保留 1 到 100 的原有范围、可清空草稿、复选框语义与显示条件。关闭后重新打开保留已填值，保存时继续由原有父层规则决定默认回退。
+
+`AccountModelSystemPrompts.spec.ts` 覆盖独立标签、原始草稿、空输入、添加删除事件、表单按钮语义、稳定 ID 与外部重置。创建和编辑集成测试核对空值、重复值、大小上限、移除全部条目以及实际保存参数。
 
 ## 验证与范围
 
