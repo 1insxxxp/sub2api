@@ -177,6 +177,25 @@ function mountModal(groups: any[] = []) {
 }
 
 describe('advanced shared account fields', () => {
+  it('keeps Zhipu team drafts when switching modes and trims them only on submit', async () => {
+    createAccountMock.mockReset().mockResolvedValue({ id: 42 })
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'Zhipu GLM')
+    await selectControlByText(wrapper, 'admin.accounts.cnProviders.accountMode.coding')
+    await wrapper.get('[data-testid="zhipu-organization"]').setValue('  org-fixture  ')
+    await wrapper.get('[data-testid="zhipu-project"]').setValue('  proj-fixture  ')
+    await selectControlByText(wrapper, 'admin.accounts.cnProviders.accountMode.payg')
+    expect(wrapper.find('[data-testid="zhipu-organization"]').exists()).toBe(false)
+    await selectControlByText(wrapper, 'admin.accounts.cnProviders.accountMode.coding')
+    expect(wrapper.get<HTMLInputElement>('[data-testid="zhipu-organization"]').element.value).toBe('  org-fixture  ')
+    await wrapper.get('[data-tour="account-form-name"]').setValue('Team fixture')
+    await wrapper.get('input[type="password"]').setValue('synthetic-secret')
+    await wrapper.get('#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).toMatchObject({ zhipu_organization: 'org-fixture', zhipu_project: 'proj-fixture' })
+    wrapper.unmount()
+  })
+
   it('preserves scheduling numbers and optional load factor in the create payload', async () => {
     createAccountMock.mockReset().mockResolvedValue({ id: 42 })
     const wrapper = mountModal()

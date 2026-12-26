@@ -432,7 +432,7 @@ export default {
           organizationPlaceholder: 'Organization ID of the team Coding Plan',
           project: 'Project ID (team plan, optional)',
           projectPlaceholder: 'Project ID of the team Coding Plan',
-          hint: 'Only required for the team GLM Coding Plan; when set, usage queries go through the team endpoint. Leave empty for personal plans. Click the question mark for how to obtain the IDs.',
+          hint: 'Only required for the team GLM Coding Plan. When set, usage queries go through the team endpoint. Leave empty for personal plans.',
           help: {
             title: 'How to get the Organization / Project ID',
             step1: 'Sign in to the Zhipu open platform (bigmodel.cn) with your team account and open "Coding Plan → Team → My Plan".',

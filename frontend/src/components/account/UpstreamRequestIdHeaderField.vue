@@ -73,7 +73,7 @@ const examples = computed<HeaderExample[]>(() => {
 summary { display: flex; align-items: center; gap: var(--p-space-8); width: fit-content; max-width: 100%; min-height: var(--p-size-touch-target); list-style: none; cursor: pointer; font: var(--p-type-label); color: var(--p-color-text-secondary); }
 summary::-webkit-details-marker { display: none; }
 summary:hover { color: var(--p-color-text); }
-summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; border-radius: var(--p-radius-small); }
+summary:focus-visible { outline: 2px solid var(--p-color-input-focus); outline-offset: 2px; border-radius: var(--p-radius-small); }
 summary .p-icon { flex: none; transition: transform var(--p-motion-feedback); }
 details[open] summary .p-icon { transform: rotate(180deg); }
 dl { display: grid; margin: 0; }

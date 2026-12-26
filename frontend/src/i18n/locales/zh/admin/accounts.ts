@@ -675,7 +675,7 @@ export default {
           organizationPlaceholder: '团队版 Coding Plan 的组织 ID',
           project: '项目 ID（团队版可选）',
           projectPlaceholder: '团队版 Coding Plan 的项目 ID',
-          hint: '仅团队版 GLM Coding Plan 需要填写，填写后用量查询走团队版端点；个人版留空即可。获取方式点击左侧问号查看教程。',
+          hint: '仅团队版 GLM Coding Plan 需要填写，填写后用量查询走团队版端点；个人版留空即可。',
           help: {
             title: '如何获取组织 / 项目 ID',
             step1: '用团队版账号登录智谱开放平台（bigmodel.cn），进入「Coding Plan → 团队版 → 我的套餐」页面。',

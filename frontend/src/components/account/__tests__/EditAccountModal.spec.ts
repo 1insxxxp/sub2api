@@ -1075,6 +1075,25 @@ describe('EditAccountModal', () => {
     })
   })
 
+  it('retains Zhipu team values and the original clearing and trim rules', async () => {
+    const account = buildAccount()
+    account.platform = 'zhipu'
+    account.credentials = {
+      api_key: 'synthetic-key', account_mode: 'coding', api_protocol: 'chat_completions',
+      base_url: 'https://relay.invalid/v1', zhipu_organization: 'org-old', zhipu_project: 'proj-old',
+    }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false })
+    const wrapper = mountModal(account)
+    expect(wrapper.get<HTMLInputElement>('[data-testid="zhipu-organization"]').element.value).toBe('org-old')
+    await wrapper.get('[data-testid="zhipu-organization"]').setValue('  org-new  ')
+    await wrapper.get('[data-testid="zhipu-project"]').setValue('')
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toMatchObject({ zhipu_organization: 'org-new' })
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).not.toHaveProperty('zhipu_project')
+    wrapper.unmount()
+  })
+
   it.each([
     ['explicit Chat Completions', 'chat_completions'],
     ['legacy missing protocol', undefined]

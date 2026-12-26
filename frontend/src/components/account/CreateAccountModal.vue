@@ -93,36 +93,8 @@
           orientation="horizontal"
           data-tour="account-form-mode"
         />
-        <div v-if="ollamaAccountMode === 'ollama_credits'" class="mt-3">
-          <label class="input-label">{{ t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsd') }}</label>
-          <input
-            v-model="ollamaMonthlyCreditUsdInput"
-            type="number"
-            min="0"
-            step="any"
-            class="input"
-            :placeholder="t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsdPlaceholder')"
-            data-testid="ollama-monthly-credit-usd"
-          />
-          <div class="mt-2 flex gap-2">
-            <button
-              type="button"
-              class="rounded-md border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600 transition-all hover:border-stone-400 hover:text-stone-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-stone-500 dark:hover:text-stone-300"
-              data-testid="ollama-credit-preset-60"
-              @click="ollamaMonthlyCreditUsdInput = '60'"
-            >
-              60
-            </button>
-            <button
-              type="button"
-              class="rounded-md border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600 transition-all hover:border-stone-400 hover:text-stone-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-stone-500 dark:hover:text-stone-300"
-              data-testid="ollama-credit-preset-300"
-              @click="ollamaMonthlyCreditUsdInput = '300'"
-            >
-              300
-            </button>
-          </div>
-        </div>
+        <OllamaMonthlyCreditField v-if="ollamaAccountMode === 'ollama_credits'"
+          v-model="ollamaMonthlyCreditUsdInput" presets class="mt-3" />
       </div>
 
       <!-- 账号级自动停调阈值覆盖（可选）：留空/100 表示跟随系统平台阈值 -->
@@ -186,34 +158,8 @@
       />
 
       <!-- Zhipu 团队版 Coding Plan：组织/项目 ID（可选，填写后额度探测走团队版端点） -->
-      <div v-if="form.platform === 'zhipu' && accountMode === 'coding'" class="mt-4">
-        <div class="flex items-center">
-          <label class="input-label">{{ t('admin.accounts.cnProviders.zhipuTeam.title') }}</label>
-          <HelpTooltip trigger="click" width-class="w-80">
-            <p class="mb-1 font-medium">{{ t('admin.accounts.cnProviders.zhipuTeam.help.title') }}</p>
-            <ol class="list-decimal space-y-1 pl-4">
-              <li>{{ t('admin.accounts.cnProviders.zhipuTeam.help.step1') }}</li>
-              <li>{{ t('admin.accounts.cnProviders.zhipuTeam.help.step2') }}</li>
-              <li>{{ t('admin.accounts.cnProviders.zhipuTeam.help.step3') }}</li>
-              <li>{{ t('admin.accounts.cnProviders.zhipuTeam.help.step4') }}</li>
-            </ol>
-            <p class="mt-2 break-all rounded bg-black/20 p-1.5 font-mono text-[11px] leading-relaxed">
-              {{ t('admin.accounts.cnProviders.zhipuTeam.help.example') }}
-            </p>
-          </HelpTooltip>
-        </div>
-        <div class="mt-2 grid gap-4 sm:grid-cols-2">
-          <div>
-            <label class="input-label">{{ t('admin.accounts.cnProviders.zhipuTeam.organization') }}</label>
-            <input v-model="zhipuOrganization" type="text" class="input" :placeholder="t('admin.accounts.cnProviders.zhipuTeam.organizationPlaceholder')" />
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.accounts.cnProviders.zhipuTeam.project') }}</label>
-            <input v-model="zhipuProject" type="text" class="input" :placeholder="t('admin.accounts.cnProviders.zhipuTeam.projectPlaceholder')" />
-          </div>
-        </div>
-        <p class="input-hint mt-2">{{ t('admin.accounts.cnProviders.zhipuTeam.hint') }}</p>
-      </div>
+      <ZhipuTeamFields v-if="form.platform === 'zhipu' && accountMode === 'coding'"
+        v-model:organization="zhipuOrganization" v-model:project="zhipuProject" />
 
       <div v-if="form.platform === 'gemini'">
         <PRadioGroup
@@ -2030,6 +1976,8 @@ import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButto
 import AccountBasicFields from '@/components/account/AccountBasicFields.vue'
 import AccountSchedulingFields from '@/components/account/AccountSchedulingFields.vue'
 import AccountExpiryFields from '@/components/account/AccountExpiryFields.vue'
+import OllamaMonthlyCreditField from '@/components/account/OllamaMonthlyCreditField.vue'
+import ZhipuTeamFields from '@/components/account/ZhipuTeamFields.vue'
 import GeminiOAuthFields from '@/components/account/GeminiOAuthFields.vue'
 import { PButton, PCombobox, PFormField, PIcon, PInlineAlert, PInput, PRadioGroup, PSelect, type RadioOption, PSwitch } from '@/components/passion'
 import './accountApiCredentials.css'

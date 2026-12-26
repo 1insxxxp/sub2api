@@ -64,6 +64,14 @@
 
 两个组件均生成独立字段 ID，复用公共中性焦点与触控高度。`AccountExpiryFields.spec.ts` 和 `UpstreamRequestIdHeaderField.spec.ts` 覆盖名称、帮助、重复实例、空字符串、原始草稿、快捷事件和示例条件。创建与编辑测试继续核对月末、闰日、手动覆盖、清空及真实提交函数的合成参数。
 
+## 平台专用字段
+
+`OllamaMonthlyCreditField` 由创建与编辑共用，组合 `PFormField`、`PInput` 和创建页已有的 60、300 次要快捷按钮。保留原生数字输入的最小值 0、任意小数步长和字符串草稿；父层继续验证必须为正数并构建 `monthly_credit_usd`。编辑页不额外增加预设。快捷按钮不提交表单。
+
+`ZhipuTeamFields` 使用无外框设置区，组织与项目 ID 各有独立标签，共同关联常显的团队版说明。640px 起双列，手机纵排。获取步骤使用原生 `details/summary`，键盘与触控可展开，长 URL 和 ID 自然换行。焦点采用中性 `input-focus`，减少动态效果时停用图标过渡。组件只保留原始字符串，父层继续决定 Coding Plan 显示条件、切换草稿、去空白与清除后的保存语义。
+
+`AccountProviderFields.spec.ts` 覆盖标签、帮助、唯一 ID、可选性、小数与清空、外部更新及快捷事件。创建与编辑集成测试核对智谱团队数据和原来的 Ollama 保存校验。
+
 ## 验证与范围
 
 合成浏览器入口为 `frontend/passion-preview/account-settings.html`，可用 `theme=light|dark` 和 `locale=zh|en` 切换。预览渲染实际创建与编辑弹窗，所有应用 API 均由入口专用的适配器返回合成数据，保存结果仅写入页面。该入口不属于生产应用。

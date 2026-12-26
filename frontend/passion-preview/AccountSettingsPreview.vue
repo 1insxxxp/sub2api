@@ -10,17 +10,19 @@ import { useWorkspaceDesignScope } from '../src/composables/useWorkspaceDesignSc
 const admin = ref(true)
 provide(adminAppearanceKey, admin)
 useWorkspaceDesignScope(admin)
-const mode = ref('gemini')
+const mode = ref<Account['platform'] | null>('gemini')
 const showCreate = ref(false)
 const showEdit = ref(false)
 const theme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light'
-const options = [{ value: 'gemini', label: 'Gemini API Key' }, { value: 'anthropic', label: 'Anthropic OAuth' }, { value: 'openai', label: 'OpenAI API Key' }]
-const account = computed(() => ({
-  id: 101, name: 'Account fixture', notes: '', platform: mode.value, type: mode.value === 'anthropic' ? 'oauth' : 'apikey',
+const options: Array<{ value: Account['platform']; label: string }> = [{ value: 'gemini', label: 'Gemini API Key' }, { value: 'anthropic', label: 'Anthropic OAuth' }, { value: 'openai', label: 'OpenAI API Key' }, { value: 'ollama_cloud', label: 'Ollama Credits' }, { value: 'zhipu', label: 'Zhipu Coding' }]
+const account = computed<Account>(() => ({
+  id: 101, name: 'Account fixture', notes: '', platform: mode.value ?? 'gemini', type: mode.value === 'anthropic' ? 'oauth' : 'apikey',
   credentials: mode.value === 'anthropic' ? { access_token: 'synthetic-token' } : {
     api_key: 'synthetic-key', base_url: 'https://relay.invalid/v1', pool_mode: true, pool_mode_retry_count: 3,
     pool_mode_retry_status_codes: [401, 403, 429], explicit_cache_upstream: true, explicit_cache_upstream_max_ttl_seconds: 1800,
     custom_error_codes_enabled: true, custom_error_codes: [401, 503],
+    ...(mode.value === 'ollama_cloud' ? { account_mode: 'ollama_credits', monthly_credit_usd: 60, api_protocol: 'chat_completions' } : {}),
+    ...(mode.value === 'zhipu' ? { account_mode: 'coding', api_protocol: 'chat_completions', zhipu_organization: 'fixture-org', zhipu_project: 'fixture-project' } : {}),
   },
   ...(mode.value === 'anthropic' ? {
     window_cost_limit: 25, window_cost_sticky_reserve: 2, max_sessions: 4, session_idle_timeout_minutes: 5,
@@ -37,7 +39,11 @@ const account = computed(() => ({
   },
   proxy_id: null, concurrency: 1, priority: 1, rate_multiplier: 1, status: 'active', group_ids: [], groups: [],
   auto_pause_on_expired: false, expires_at: null,
-}) as Account)
+  error_message: null, last_used_at: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
+  schedulable: true, rate_limited_at: null, rate_limit_reset_at: null, overload_until: null,
+  temp_unschedulable_until: null, temp_unschedulable_reason: null,
+  session_window_start: null, session_window_end: null, session_window_status: null,
+}))
 </script>
 
 <template>

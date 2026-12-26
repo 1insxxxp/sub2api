@@ -130,18 +130,8 @@
           v-model="editAccountMode" :options="genericModeChoices" orientation="horizontal"
           :label="t('admin.accounts.cnProviders.accountMode.title')" data-testid="edit-generic-account-mode" />
         <!-- Ollama Cloud credits 模式的月度信用额度（USD）：额度分母 -->
-        <div v-if="isOllamaCreditsAccount" data-testid="edit-ollama-monthly-credit">
-          <label class="input-label">{{ t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsd') }}</label>
-          <input
-            v-model="editOllamaMonthlyCreditUsd"
-            type="number"
-            min="0"
-            step="any"
-            class="input"
-            :placeholder="t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsdPlaceholder')"
-            data-testid="edit-ollama-monthly-credit-usd"
-          />
-        </div>
+        <OllamaMonthlyCreditField v-if="isOllamaCreditsAccount" v-model="editOllamaMonthlyCreditUsd"
+          input-test-id="edit-ollama-monthly-credit-usd" data-testid="edit-ollama-monthly-credit" />
         <!-- Account Mode Selection (CN providers) -->
         <PRadioGroup v-if="isCNApiKeyAccount && isCNProviderPlatform(account.platform)"
           v-model="editAccountMode" :options="cnModeChoices" orientation="horizontal" data-testid="edit-cn-account-mode"
@@ -157,34 +147,8 @@
           :plan="currentOpenCodeOrCNMode()"
         />
         <!-- Zhipu 团队版 Coding Plan：组织/项目 ID（可选，填写后用量查询走团队版端点） -->
-        <div v-if="account.platform === 'zhipu' && editAccountMode === 'coding'">
-          <div class="flex items-center">
-            <label class="input-label">{{ t('admin.accounts.cnProviders.zhipuTeam.title') }}</label>
-            <HelpTooltip trigger="click" width-class="w-80">
-              <p class="mb-1 font-medium">{{ t('admin.accounts.cnProviders.zhipuTeam.help.title') }}</p>
-              <ol class="list-decimal space-y-1 pl-4">
-                <li>{{ t('admin.accounts.cnProviders.zhipuTeam.help.step1') }}</li>
-                <li>{{ t('admin.accounts.cnProviders.zhipuTeam.help.step2') }}</li>
-                <li>{{ t('admin.accounts.cnProviders.zhipuTeam.help.step3') }}</li>
-                <li>{{ t('admin.accounts.cnProviders.zhipuTeam.help.step4') }}</li>
-              </ol>
-              <p class="mt-2 break-all rounded bg-black/20 p-1.5 font-mono text-[11px] leading-relaxed">
-                {{ t('admin.accounts.cnProviders.zhipuTeam.help.example') }}
-              </p>
-            </HelpTooltip>
-          </div>
-          <div class="mt-2 grid gap-4 sm:grid-cols-2">
-            <div>
-              <label class="input-label">{{ t('admin.accounts.cnProviders.zhipuTeam.organization') }}</label>
-              <input v-model="editZhipuOrganization" type="text" class="input" :placeholder="t('admin.accounts.cnProviders.zhipuTeam.organizationPlaceholder')" />
-            </div>
-            <div>
-              <label class="input-label">{{ t('admin.accounts.cnProviders.zhipuTeam.project') }}</label>
-              <input v-model="editZhipuProject" type="text" class="input" :placeholder="t('admin.accounts.cnProviders.zhipuTeam.projectPlaceholder')" />
-            </div>
-          </div>
-          <p class="input-hint mt-2">{{ t('admin.accounts.cnProviders.zhipuTeam.hint') }}</p>
-        </div>
+        <ZhipuTeamFields v-if="account.platform === 'zhipu' && editAccountMode === 'coding'"
+          v-model:organization="editZhipuOrganization" v-model:project="editZhipuProject" />
         <PFormField v-slot="field" :label="t('admin.accounts.apiKey')" :help="t('admin.accounts.leaveEmptyToKeep')">
           <PInput
             :id="field.controlId"
@@ -1957,6 +1921,8 @@ import UpstreamGroupSyncButton from '@/components/account/UpstreamGroupSyncButto
 import AccountBasicFields from '@/components/account/AccountBasicFields.vue'
 import AccountSchedulingFields from '@/components/account/AccountSchedulingFields.vue'
 import AccountExpiryFields from '@/components/account/AccountExpiryFields.vue'
+import OllamaMonthlyCreditField from '@/components/account/OllamaMonthlyCreditField.vue'
+import ZhipuTeamFields from '@/components/account/ZhipuTeamFields.vue'
 import { PButton, PCheckbox, PFormField, PIcon, PInput, PNumberInput, PRadioGroup, PSelect, PSettingsSection, PSwitch } from '@/components/passion'
 import './accountApiCredentials.css'
 import OpenAIImageSizeTiersField from '@/components/account/OpenAIImageSizeTiersField.vue'

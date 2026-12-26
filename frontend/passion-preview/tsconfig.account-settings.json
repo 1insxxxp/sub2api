@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "vitest/globals"]
+  },
+  "include": [
+    "../src/**/*.d.ts",
+    "account-settings.ts",
+    "AccountSettingsPreview.vue",
+    "affiliate-user.ts",
+    "../src/components/account/__tests__/AccountProviderFields.spec.ts"
+  ],
+  "exclude": []
+}
