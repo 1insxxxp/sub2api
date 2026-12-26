@@ -1,6 +1,6 @@
 # 账号高级设置
 
-创建与编辑账号共用 `AccountPoolModeFields`、`AccountExplicitCacheFields`、`AccountErrorCodeFields` 和 `AccountSessionSettings`。这些是领域表单组合，基础控件继续从 `@/components/passion` 复用，不另建开关、数字输入或下拉框。
+创建与编辑账号共用 `AccountPoolModeFields`、`AccountExplicitCacheFields`、`AccountErrorCodeFields`、`AccountSessionSettings` 和 `AccountTempUnschedulableRules`。这些是领域表单组合，基础控件继续从 `@/components/passion` 复用，不另建开关、数字输入或下拉框。
 
 ## 布局
 
@@ -22,13 +22,20 @@
 | TLS | 默认配置对外仍为 null，随机为 -1，具体配置使用原数字 ID |
 | TTL 与转发地址 | 保留原启用条件、枚举值、URL 草稿和提交字段 |
 | 自动停调阈值 | 编辑页保留原复选语义、平台默认回退和数值归一化 |
+| 临时不可调度 | 预设、增删、排序仍由父层处理，关闭时保留草稿，旧数据作用范围兼容、关键词拆分和保存校验保持原逻辑 |
 
 所有字段有独立标签。说明与数字输入通过 `aria-describedby` 关联。开关暴露名称与选中状态，下拉框沿用公共键盘操作和 Esc 回焦。无效数字保留草稿并阻止原生表单提交，不以旧的有效值静默覆盖用户输入。
 
+## 有序规则编辑
+
+临时不可调度规则使用无外框纵向列表，规则之间使用细分隔线。每行标题右侧提供具名的上移、下移与删除按钮，首尾不可移动的方向禁用。按钮继承公共触控尺寸、工具提示和中性焦点。预设为可换行的次要按钮，增加规则在手机上占满可用宽度。
+
+错误码和分钟数在桌面并排，手机纵排。作用范围采用公共原生单选，支持方向键与单一 Tab 入口，提供模型级回退到账户级的关联说明。每条规则使用对象稳定标识，移动或删除其他行不会重建其字段 ID。分隔线、字体、圆角和焦点均使用语义变量，不使用旧式蓝色面板或嵌套卡片。
+
 ## 验证与范围
 
-`AccountAdvancedFields.spec.ts` 覆盖字段关联、重复实例 ID、空值、零、非法草稿、开关保值、队列独立、TLS 类型及错误码事件。创建与编辑集成测试核对实际提交参数。
+`AccountAdvancedFields.spec.ts` 覆盖字段关联、重复实例 ID、空值、零、非法草稿、开关保值、队列独立、TLS 类型及错误码事件。`AccountTempUnschedulableRules.spec.ts` 覆盖规则排序、删除后的字段身份、范围键盘操作、草稿恢复和预设委托。创建与编辑集成测试核对实际提交参数。
 
 合成浏览器入口为 `frontend/passion-preview/account-settings.html`，可用 `theme=light|dark` 和 `locale=zh|en` 切换。预览渲染实际创建与编辑弹窗，所有应用 API 均由入口专用的适配器返回合成数据，保存结果仅写入页面。该入口不属于生产应用。
 
-本批不覆盖临时不可调度规则编辑器、其余平台专用凭据、配额编辑器和所有账号基础字段。真实账号写入、真实上游、真机软键盘、读屏及跨浏览器验收仍待执行，单元保持 `review`。
+本批不覆盖其余平台专用凭据、配额编辑器和所有账号基础字段。真实账号写入、真实上游、真机软键盘、读屏及跨浏览器验收仍待执行，单元保持 `review`。

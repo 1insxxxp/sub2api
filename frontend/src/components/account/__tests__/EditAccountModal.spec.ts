@@ -2590,8 +2590,8 @@ describe('EditAccountModal temp-unschedulable rule scope', () => {
 
   const checkedScopes = (wrapper: ReturnType<typeof mountModal>) =>
     wrapper
-      .findAll('[data-testid^="temp-unsched-scope-"][aria-checked="true"]')
-      .map((radio) => radio.attributes('data-testid'))
+      .findAll('[data-testid="temp-unsched-scope"] input:checked')
+      .map((radio) => `temp-unsched-scope-${(radio.element as HTMLInputElement).value}`)
 
   const savedRules = () =>
     updateAccountMock.mock.calls[0]?.[1]?.credentials?.temp_unschedulable_rules
@@ -2629,7 +2629,7 @@ describe('EditAccountModal temp-unschedulable rule scope', () => {
 
     expect(checkedScopes(wrapper)).toEqual(['temp-unsched-scope-model', 'temp-unsched-scope-account'])
 
-    await wrapper.findAll('[data-testid="temp-unsched-scope-model"]')[1].trigger('click')
+    await wrapper.findAll('[data-testid="temp-unsched-scope"] input[value="model"]')[1].setValue(true)
     expect(checkedScopes(wrapper)).toEqual(['temp-unsched-scope-model', 'temp-unsched-scope-model'])
 
     await wrapper.get('form#edit-account-form').trigger('submit.prevent')

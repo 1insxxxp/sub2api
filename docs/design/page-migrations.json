@@ -678,12 +678,13 @@
         { "path": "frontend/src/components/account/AccountPoolModeFields.vue", "styleGuard": true, "publicComponents": ["PSettingsSection", "PSwitch", "PInlineAlert", "PFormField", "PInput", "PNumberInput"] },
         { "path": "frontend/src/components/account/AccountExplicitCacheFields.vue", "styleGuard": true, "publicComponents": ["PSettingsSection", "PSwitch", "PInlineAlert", "PNumberInput"] },
         { "path": "frontend/src/components/account/AccountErrorCodeFields.vue", "styleGuard": true, "publicComponents": ["PSettingsSection", "PSwitch", "PInlineAlert", "PButton", "PIconButton", "PNumberInput"] },
-        { "path": "frontend/src/components/account/AccountSessionSettings.vue", "styleGuard": true, "publicComponents": ["PSettingsSection", "PSwitch", "PFormField", "PInput", "PNumberInput", "PRadioGroup", "PSelect"] }
+        { "path": "frontend/src/components/account/AccountSessionSettings.vue", "styleGuard": true, "publicComponents": ["PSettingsSection", "PSwitch", "PFormField", "PInput", "PNumberInput", "PRadioGroup", "PSelect"] },
+        { "path": "frontend/src/components/account/AccountTempUnschedulableRules.vue", "styleGuard": true, "publicComponents": ["PSettingsSection", "PSwitch", "PFormField", "PInput", "PNumberInput", "PRadioGroup", "PInlineAlert", "PButton", "PIcon", "PIconButton"] }
       ],
-      "regions": ["创建与编辑共用的池模式、显式缓存和自定义错误码", "费用窗口、会话、RPM、独立消息队列、TLS、会话伪装、缓存 TTL 与转发地址", "创建与编辑的共享开关以及编辑页自动停调阈值"],
+      "regions": ["创建与编辑共用的池模式、显式缓存和自定义错误码", "费用窗口、会话、RPM、独立消息队列、TLS、会话伪装、缓存 TTL 与转发地址", "创建与编辑的共享开关以及编辑页自动停调阈值", "临时不可调度的有序规则、快捷预设、范围单选和稳定字段身份"],
       "compatibility": ["保留父层字段、默认值、显示条件、确认操作和实际保存参数；开关隐藏不清空草稿", "TLS 默认空值与数字 ID 类型保留，错误码展示排序不修改原数组"],
-      "remaining": ["临时不可调度规则、其余专用凭据、配额编辑器与其他基础字段继续迁移", "真实账号写入、真实上游、真机软键盘、读屏与跨浏览器待验收"],
-      "evidence": ["docs/design/account-advanced-settings.md", "frontend/src/components/account/__tests__/AccountAdvancedFields.spec.ts", "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts", "frontend/src/components/account/__tests__/EditAccountModal.spec.ts", "frontend/src/components/account/__tests__/EditAccountModal.schedulingThreshold.spec.ts", "frontend/passion-preview/account-settings.html"]
+      "remaining": ["其余专用凭据、配额编辑器与其他基础字段继续迁移", "真实账号写入、真实上游、真机软键盘、读屏与跨浏览器待验收"],
+      "evidence": ["docs/design/account-advanced-settings.md", "frontend/src/components/account/__tests__/AccountAdvancedFields.spec.ts", "frontend/src/components/account/__tests__/AccountTempUnschedulableRules.spec.ts", "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts", "frontend/src/components/account/__tests__/EditAccountModal.spec.ts", "frontend/src/components/account/__tests__/EditAccountModal.schedulingThreshold.spec.ts", "frontend/passion-preview/account-settings.html"]
     },
     {
       "id": "account-model-editor",
@@ -2030,10 +2031,7 @@
           "publicComponents": ["PIconButton"]
         },
         {
-          "path": "frontend/src/components/layout/AppSidebar.vue",
-          "publicComponents": [
-            "PSearchInput"
-          ]
+          "path": "frontend/src/components/layout/AppSidebar.vue"
         },
         {
           "path": "frontend/src/components/layout/SidebarBalance.vue",
