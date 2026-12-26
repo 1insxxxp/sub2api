@@ -1,0 +1,51 @@
+<script setup lang="ts">
+import { computed, provide, ref } from 'vue'
+import CreateAccountModal from '../src/components/account/CreateAccountModal.vue'
+import EditAccountModal from '../src/components/account/EditAccountModal.vue'
+import { PButton, PSelect } from '../src/components/passion'
+import type { Account } from '../src/types'
+import { adminAppearanceKey } from '../src/composables/useAdminAppearance'
+import { useWorkspaceDesignScope } from '../src/composables/useWorkspaceDesignScope'
+
+const admin = ref(true)
+provide(adminAppearanceKey, admin)
+useWorkspaceDesignScope(admin)
+const mode = ref('gemini')
+const showCreate = ref(false)
+const showEdit = ref(false)
+const theme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light'
+const options = [{ value: 'gemini', label: 'Gemini API Key' }, { value: 'anthropic', label: 'Anthropic OAuth' }, { value: 'openai', label: 'OpenAI API Key' }]
+const account = computed(() => ({
+  id: 101, name: 'Account fixture', notes: '', platform: mode.value, type: mode.value === 'anthropic' ? 'oauth' : 'apikey',
+  credentials: mode.value === 'anthropic' ? { access_token: 'synthetic-token' } : {
+    api_key: 'synthetic-key', base_url: 'https://relay.invalid/v1', pool_mode: true, pool_mode_retry_count: 3,
+    pool_mode_retry_status_codes: [401, 403, 429], explicit_cache_upstream: true, explicit_cache_upstream_max_ttl_seconds: 1800,
+    custom_error_codes_enabled: true, custom_error_codes: [401, 503],
+  },
+  ...(mode.value === 'anthropic' ? {
+    window_cost_limit: 25, window_cost_sticky_reserve: 2, max_sessions: 4, session_idle_timeout_minutes: 5,
+    base_rpm: 60, rpm_strategy: 'tiered', rpm_sticky_buffer: 10, user_msg_queue_mode: 'serialize',
+    enable_tls_fingerprint: true, session_id_masking_enabled: true, cache_ttl_override_enabled: true,
+    cache_ttl_override_target: '5m', custom_base_url_enabled: true, custom_base_url: 'https://relay.invalid/v1',
+  } : {}),
+  extra: {},
+  proxy_id: null, concurrency: 1, priority: 1, rate_multiplier: 1, status: 'active', group_ids: [], groups: [],
+  auto_pause_on_expired: false, expires_at: null,
+}) as Account)
+</script>
+
+<template>
+  <main class="account-preview" :data-theme="theme">
+    <PSelect v-model="mode" :options="options" label="Account type" />
+    <PButton data-testid="preview-create" @click="showCreate = true">新增账号</PButton>
+    <PButton data-testid="preview-edit" @click="showEdit = true">编辑账号</PButton>
+    <pre data-testid="preview-saved-payload" />
+    <CreateAccountModal :show="showCreate" :proxies="[]" :groups="[]" @close="showCreate = false" />
+    <EditAccountModal :show="showEdit" :account="account" :proxies="[]" :groups="[]" @close="showEdit = false" />
+  </main>
+</template>
+
+<style scoped>
+.account-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 100vh; padding: 24px; background: var(--p-color-canvas); }
+.account-preview > pre { width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>

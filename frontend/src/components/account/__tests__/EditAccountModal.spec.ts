@@ -7,16 +7,17 @@ import {
   setPlatformCatalog
 } from '@/constants/platformCatalog'
 
-const { updateAccountMock, checkMixedChannelRiskMock, previewUpstreamGroup, authIsSimpleMode } = vi.hoisted(() => ({
+const { updateAccountMock, checkMixedChannelRiskMock, previewUpstreamGroup, authIsSimpleMode, showErrorMock } = vi.hoisted(() => ({
   updateAccountMock: vi.fn(),
   previewUpstreamGroup: vi.fn(),
   checkMixedChannelRiskMock: vi.fn(),
-  authIsSimpleMode: { value: true }
+  authIsSimpleMode: { value: true },
+  showErrorMock: vi.fn(),
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
-    showError: vi.fn(),
+    showError: showErrorMock,
     showSuccess: vi.fn(),
     showInfo: vi.fn()
   })
@@ -332,6 +333,52 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
     }
   })
 }
+
+describe('EditAccountModal advanced shared settings', () => {
+  beforeEach(() => { checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false }) })
+  it('keeps pool settings in the edited API-key payload', async () => {
+    updateAccountMock.mockReset()
+    const account = buildAccount()
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    await wrapper.get('[data-testid="pool-mode-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="pool-mode-retry-count"]').setValue('0')
+    await wrapper.get('[data-testid="pool-mode-retry-status-codes"]').setValue('401, 503')
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toMatchObject({ pool_mode: true, pool_mode_retry_count: 0, pool_mode_retry_status_codes: [401, 503] })
+    wrapper.unmount()
+  })
+
+  it('retains quota, queue, fingerprint, cache and relay payload fields', async () => {
+    updateAccountMock.mockReset()
+    showErrorMock.mockClear()
+    const account = { ...buildAccount(), platform: 'anthropic', type: 'oauth', credentials: { access_token: 'fixture' } } as any
+    updateAccountMock.mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const settings = wrapper.getComponent({ name: 'AccountSessionSettings' })
+    const values = {
+      windowCostEnabled: true, windowCostLimit: 12.75, windowCostStickyReserve: 2,
+      sessionLimitEnabled: true, maxSessions: 4, sessionIdleTimeout: 5,
+      rpmLimitEnabled: true, baseRpm: 60, rpmStrategy: 'tiered', rpmStickyBuffer: 10,
+      userMsgQueueMode: 'serialize', tlsFingerprintEnabled: true, tlsFingerprintProfileId: -1,
+      sessionIdMaskingEnabled: true, cacheTtlOverrideEnabled: true, cacheTtlOverrideTarget: '1h',
+      customBaseUrlEnabled: true, customBaseUrl: 'https://relay.invalid/v1',
+    }
+    for (const [key, value] of Object.entries(values)) settings.vm.$emit(`update:${key}`, value)
+    await flushPromises()
+    await wrapper.get('#edit-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(showErrorMock.mock.calls).toEqual([])
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra).toMatchObject({
+      window_cost_limit: 12.75, window_cost_sticky_reserve: 2, max_sessions: 4, session_idle_timeout_minutes: 5,
+      base_rpm: 60, rpm_strategy: 'tiered', rpm_sticky_buffer: 10, user_msg_queue_mode: 'serialize',
+      enable_tls_fingerprint: true, tls_fingerprint_profile_id: -1, session_id_masking_enabled: true,
+      cache_ttl_override_enabled: true, cache_ttl_override_target: '1h', custom_base_url: 'https://relay.invalid/v1',
+    })
+    wrapper.unmount()
+  })
+})
 
 describe('EditAccountModal API credential controls', () => {
   beforeEach(() => {

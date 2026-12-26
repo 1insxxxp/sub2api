@@ -176,6 +176,24 @@ function mountModal(groups: any[] = []) {
   })
 }
 
+describe('advanced shared account fields', () => {
+  it('keeps pool-mode values in the API-key creation payload', async () => {
+    createAccountMock.mockReset().mockResolvedValue({ id: 42 })
+    const wrapper = mountModal()
+    await selectPlatform(wrapper, 'OpenAI')
+    await selectControlByText(wrapper, 'API Key')
+    await wrapper.get('[data-tour="account-form-name"]').setValue('Pool fixture')
+    await wrapper.get('input[type="password"]').setValue('synthetic-secret')
+    await wrapper.get('[data-testid="pool-mode-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="pool-mode-retry-count"]').setValue('0')
+    await wrapper.get('[data-testid="pool-mode-retry-status-codes"]').setValue('401, 503')
+    await wrapper.get('#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).toMatchObject({ pool_mode: true, pool_mode_retry_count: 0, pool_mode_retry_status_codes: [401, 503] })
+    wrapper.unmount()
+  })
+})
+
 describe('specialized model editor fields', () => {
   it('uses shared Antigravity mapping rows with immediate field-specific validation', async () => {
     const wrapper = mountModal()

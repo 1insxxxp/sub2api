@@ -1,0 +1,24 @@
+.account-settings-section.p-settings {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--p-space-16);
+  padding-block: var(--p-space-20);
+}
+.account-settings-section > .p-settings-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--p-space-4) var(--p-space-16);
+}
+.account-settings-section > .p-settings-heading > :is(h2, p) { grid-column: 1; min-width: 0; overflow-wrap: anywhere; }
+.account-settings-section > .p-settings-heading > h2 { color: var(--p-color-text); font: var(--p-type-label); font-weight: 500; }
+.account-settings-section > .p-settings-heading > p { margin: 0; font: var(--p-type-caption); }
+.account-settings-section .p-settings-aside { grid-column: 2; grid-row: 1 / span 2; }
+.account-settings-section > .p-fields { display: grid; min-width: 0; gap: var(--p-space-16); }
+.account-settings-section > .p-fields:empty { display: none; }
+.account-settings-fields { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--p-space-16); }
+.account-settings-section .p-alert { font: var(--p-type-caption); }
+.account-settings-section .p-settings-aside .p-switch { flex-shrink: 0; }
+@media (min-width: 640px) {
+  .account-settings-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
