@@ -122,6 +122,15 @@ describe('ProfileView', () => {
     expect(wrapper.find('#settings-account').exists()).toBe(true)
   })
 
+  it('keeps the settings title in the workspace header instead of duplicating it in the content', async () => {
+    const wrapper = mountProfile()
+
+    await flushPromises()
+
+    expect(wrapper.find('.p-page-header').exists()).toBe(false)
+    expect(wrapper.find('[data-page-heading]').exists()).toBe(false)
+  })
+
   it('hides the self-service deletion control when the site has disabled it', async () => {
     fetchPublicSettingsMock.mockResolvedValue({ account_deletion_enabled: false })
     const wrapper = mountProfile()

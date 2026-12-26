@@ -17,12 +17,12 @@ function declarations(selector: string) {
 
 describe('profile settings reading column', () => {
   it('keeps the title and settings content full width inside the centered flex column', () => {
-    expect(declarations('.profile-account-shell > :is(.p-page-header, .user-settings-layout)')).toMatchObject({
+    expect(declarations('.profile-account-shell > .user-settings-layout')).toMatchObject({
       width: '100%', 'max-width': '928px', 'margin-inline': 'auto',
     })
   })
 
-  it('uses the parent section gap without adding a second title bottom margin', () => {
-    expect(declarations('.profile-account-shell .p-page-header')['margin-block-end']).toBe('0')
+  it('does not add a duplicate body title block', () => {
+    expect(declarations('.profile-account-shell .p-page-header')).toEqual({})
   })
 })

@@ -1458,7 +1458,6 @@
           "path": "frontend/src/views/user/ProfileView.vue",
           "styleGuard": true,
           "publicComponents": [
-            "PPageHeader",
             "PSettingsSection"
           ]
         },

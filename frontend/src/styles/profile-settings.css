@@ -5,8 +5,7 @@
   background: transparent;
 }
 
-.profile-account-shell > :is(.p-page-header, .user-settings-layout) { width: 100%; max-width: 928px; margin-inline: auto; }
-.profile-account-shell .p-page-header { margin-block-end: 0; }
+.profile-account-shell > .user-settings-layout { width: 100%; max-width: 928px; margin-inline: auto; }
 .profile-account-shell :is(h2, h3, p) { margin: 0; }
 .profile-account-shell h2 { font: var(--p-type-section); }
 .profile-account-shell h3 { font: var(--p-type-body); font-weight: 600; }

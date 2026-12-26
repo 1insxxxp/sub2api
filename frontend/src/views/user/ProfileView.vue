@@ -1,8 +1,6 @@
 <template>
   <AppLayout>
     <div v-bind="appearance" data-testid="profile-shell" class="passion-ui user-workspace profile-account-shell mx-auto w-full max-w-6xl">
-      <PPageHeader :title="t('nav.accountSettings')" :description="t('profile.description')" />
-
       <div class="user-settings-layout">
         <Teleport :to="sectionTarget ?? 'body'" :disabled="!sectionTarget">
         <nav class="user-settings-nav" :aria-label="t('profile.settingsNavigation.label')">
@@ -52,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { PPageHeader, PSettingsSection } from '@/components/passion'
+import { PSettingsSection } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { provideWorkspaceSections } from '@/composables/useWorkspaceSections'
 import '@/styles/profile-settings.css'
