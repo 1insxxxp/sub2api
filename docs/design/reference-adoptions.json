@@ -9,6 +9,17 @@
   },
   "entries": [
     {
+      "id": "vercel-bedrock-credentials",
+      "source": "https://vercel.com/passion-f6d0/~/settings/general",
+      "observed": ["Settings controls keep labels and guidance close to their inputs", "Neutral boundaries and compact choices remain usable at mobile widths"],
+      "passionRule": "Compose Bedrock credentials from public fields, radio choices, grouped selection and checkbox controls. Preserve authentication values, independent creation drafts, required creation secrets, optional empty editing secrets, the 23 original region values, free-text editing regions and original submission logic.",
+      "patterns": ["AccountApiCredentials"],
+      "components": ["PFormField", "PInput", "PRadioGroup", "PSelect", "PCheckbox"],
+      "implementation": ["frontend/src/components/account/BedrockCredentialFields.vue", "frontend/src/components/account/CreateAccountModal.vue", "frontend/src/components/account/EditAccountModal.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/account-api-credentials.md", "frontend/src/components/account/__tests__/BedrockCredentialFields.spec.ts", "frontend/passion-preview/account-settings.html"]
+    },
+    {
       "id": "vercel-vertex-credentials",
       "source": "https://vercel.com/passion-f6d0/~/settings/general",
       "observed": ["Settings labels and guidance remain associated with individual controls", "The pre-production selector exposes the current value and named choices without changing the setting on open"],

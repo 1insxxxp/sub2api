@@ -334,6 +334,48 @@ function mountModal(account = buildAccount(), renderGroupSelector = false) {
   })
 }
 
+describe('EditAccountModal Bedrock credential fields', () => {
+  beforeEach(() => { checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false }) })
+
+  it('keeps secrets empty and preserves stored SigV4 secrets while allowing a custom region', async () => {
+    const account = { ...buildAccount(), platform: 'anthropic', type: 'bedrock', credentials: { auth_mode: 'sigv4', aws_access_key_id: 'fixture-access', aws_secret_access_key: 'stored-secret', aws_session_token: 'stored-session', aws_region: 'custom-region', aws_force_global: 'true' } }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const fields = wrapper.get('[data-testid="bedrock-credentials"]')
+    expect(fields.find('[role="radiogroup"]').exists()).toBe(false)
+    for (const input of fields.findAll('input:not([type="checkbox"])')) {
+      expect(wrapper.find(`label[for="${input.attributes('id')}"]`).exists()).toBe(true)
+      expect(input.attributes('required')).toBeUndefined()
+    }
+    expect(fields.findAll('input[type="password"]').every(input => (input.element as HTMLInputElement).value === '')).toBe(true)
+    await fields.get('[data-testid="bedrock-region"]').setValue('  custom-region-2  ')
+    await fields.get('[data-testid="bedrock-force-global"]').setValue(false)
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    const credentials = updateAccountMock.mock.calls[0]?.[1]?.credentials
+    expect(credentials).toMatchObject({ aws_secret_access_key: 'stored-secret', aws_session_token: 'stored-session', aws_region: 'custom-region-2' })
+    expect(credentials).not.toHaveProperty('aws_force_global')
+    wrapper.unmount()
+  })
+
+  it('replaces an optional API key without exposing or changing the stored authentication mode', async () => {
+    const account = { ...buildAccount(), platform: 'anthropic', type: 'bedrock', credentials: { auth_mode: 'apikey', api_key: 'stored-key', aws_region: 'us-west-2' } }
+    updateAccountMock.mockReset().mockResolvedValue(account)
+    const wrapper = mountModal(account)
+    const fields = wrapper.get('[data-testid="bedrock-credentials"]')
+    const key = fields.get<HTMLInputElement>('[data-testid="bedrock-api-key"]')
+    expect(key.element.value).toBe('')
+    expect(key.attributes('required')).toBeUndefined()
+    expect(fields.find('[data-testid="bedrock-auth-mode"]').exists()).toBe(false)
+    expect(fields.find('[data-testid="bedrock-access-key-id"]').exists()).toBe(false)
+    await key.setValue('  replacement-key  ')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(updateAccountMock.mock.calls[0]?.[1]?.credentials).toMatchObject({ auth_mode: 'apikey', api_key: 'replacement-key', aws_region: 'us-west-2' })
+    wrapper.unmount()
+  })
+})
+
 describe('EditAccountModal advanced shared settings', () => {
   beforeEach(() => { checkMixedChannelRiskMock.mockReset().mockResolvedValue({ has_risk: false }) })
   it('gives model prompt fields individual labels and keeps trimmed serialization', async () => {

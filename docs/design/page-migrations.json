@@ -735,6 +735,11 @@
       "status": "review",
       "sources": [
         {
+          "path": "frontend/src/components/account/BedrockCredentialFields.vue",
+          "styleGuard": true,
+          "publicComponents": ["PFormField", "PInput", "PRadioGroup", "PSelect", "PCheckbox"]
+        },
+        {
           "path": "frontend/src/components/account/VertexCredentialFields.vue",
           "styleGuard": true,
           "publicComponents": ["PFormField", "PInput", "PRadioGroup", "PSelect"]
@@ -772,17 +777,19 @@
         "账号创建和编辑的基础地址、自适应端点及秘密输入",
         "图像协议、Gemini API Key 等级及编辑模式与协议选择",
         "Antigravity 创建类别、OAuth 项目字段与历史 upstream 编辑的共享凭据",
-        "Gemini 与 Anthropic 的 Vertex 创建和编辑凭据、JSON 上传摘要、分组地区选择"
+        "Gemini 与 Anthropic 的 Vertex 创建和编辑凭据、JSON 上传摘要、分组地区选择",
+        "Bedrock 创建与编辑的认证、秘密、地区及 Force Global 字段"
       ],
       "compatibility": [
         "保留原值、显示条件、watcher、密码管理器属性、空白秘密保留规则、定制端点与提交逻辑"
       ],
       "remaining": [
-        "Bedrock 等其余未登记平台专用区域仍需迁移，其他账号单元的实际范围以各自登记为准",
+        "其余未登记专用区域仍需迁移，其他账号单元的实际范围以各自登记为准",
         "真实保存、移动真机、读屏与跨浏览器仍待验收"
       ],
       "evidence": [
         "docs/design/account-api-credentials.md",
+        "frontend/src/components/account/__tests__/BedrockCredentialFields.spec.ts",
         "frontend/src/components/account/__tests__/VertexCredentialFields.spec.ts",
         "frontend/src/components/passion/__tests__/selectGroups.spec.ts",
         "frontend/src/components/account/__tests__/AntigravityCredentialFields.spec.ts",

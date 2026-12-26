@@ -10,17 +10,18 @@ import { useWorkspaceDesignScope } from '../src/composables/useWorkspaceDesignSc
 const admin = ref(true)
 provide(adminAppearanceKey, admin)
 useWorkspaceDesignScope(admin)
-type AccountScenario = Account['platform'] | 'antigravity-upstream' | 'vertex-gemini' | 'vertex-apikey' | 'vertex-anthropic'
-const options: Array<{ value: AccountScenario; label: string }> = [{ value: 'gemini', label: 'Gemini API Key' }, { value: 'anthropic', label: 'Anthropic OAuth' }, { value: 'openai', label: 'OpenAI API Key' }, { value: 'ollama_cloud', label: 'Ollama Credits' }, { value: 'zhipu', label: 'Zhipu Coding' }, { value: 'antigravity', label: 'Antigravity OAuth' }, { value: 'antigravity-upstream', label: 'Antigravity Upstream' }, { value: 'vertex-gemini', label: 'Vertex Gemini JSON' }, { value: 'vertex-apikey', label: 'Vertex Gemini API Key' }, { value: 'vertex-anthropic', label: 'Vertex Anthropic JSON' }]
+type AccountScenario = Account['platform'] | 'antigravity-upstream' | 'vertex-gemini' | 'vertex-apikey' | 'vertex-anthropic' | 'bedrock-sigv4' | 'bedrock-apikey'
+const options: Array<{ value: AccountScenario; label: string }> = [{ value: 'gemini', label: 'Gemini API Key' }, { value: 'anthropic', label: 'Anthropic OAuth' }, { value: 'openai', label: 'OpenAI API Key' }, { value: 'ollama_cloud', label: 'Ollama Credits' }, { value: 'zhipu', label: 'Zhipu Coding' }, { value: 'antigravity', label: 'Antigravity OAuth' }, { value: 'antigravity-upstream', label: 'Antigravity Upstream' }, { value: 'vertex-gemini', label: 'Vertex Gemini JSON' }, { value: 'vertex-apikey', label: 'Vertex Gemini API Key' }, { value: 'vertex-anthropic', label: 'Vertex Anthropic JSON' }, { value: 'bedrock-sigv4', label: 'Bedrock SigV4' }, { value: 'bedrock-apikey', label: 'Bedrock API Key' }]
 const initialScenario = new URLSearchParams(location.search).get('scenario')
 const mode = ref<AccountScenario | null>(options.find(option => option.value === initialScenario)?.value ?? 'gemini')
 const showCreate = ref(false)
 const showEdit = ref(false)
 const theme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light'
 const isVertex = computed(() => mode.value?.startsWith('vertex-'))
+const isBedrock = computed(() => mode.value?.startsWith('bedrock-'))
 const account = computed<Account>(() => ({
-  id: 101, name: 'Account fixture', notes: '', platform: mode.value === 'vertex-anthropic' ? 'anthropic' : mode.value === 'vertex-gemini' || mode.value === 'vertex-apikey' ? 'gemini' : mode.value === 'antigravity-upstream' ? 'antigravity' : mode.value ?? 'gemini',
-  type: isVertex.value ? 'service_account' : mode.value === 'antigravity-upstream' ? 'upstream' : mode.value === 'anthropic' || mode.value === 'antigravity' ? 'oauth' : 'apikey',
+  id: 101, name: 'Account fixture', notes: '', platform: isBedrock.value || mode.value === 'vertex-anthropic' ? 'anthropic' : mode.value === 'vertex-gemini' || mode.value === 'vertex-apikey' ? 'gemini' : mode.value === 'antigravity-upstream' ? 'antigravity' : mode.value ?? 'gemini',
+  type: isBedrock.value ? 'bedrock' : isVertex.value ? 'service_account' : mode.value === 'antigravity-upstream' ? 'upstream' : mode.value === 'anthropic' || mode.value === 'antigravity' ? 'oauth' : 'apikey',
   credentials: mode.value === 'anthropic' ? { access_token: 'synthetic-token' } : {
     api_key: 'synthetic-key', base_url: 'https://relay.invalid/v1', pool_mode: true, pool_mode_retry_count: 3,
     pool_mode_retry_status_codes: [401, 403, 429], explicit_cache_upstream: true, explicit_cache_upstream_max_ttl_seconds: 1800,
@@ -29,6 +30,7 @@ const account = computed<Account>(() => ({
     ...(mode.value === 'zhipu' ? { account_mode: 'coding', api_protocol: 'chat_completions', zhipu_organization: 'fixture-org', zhipu_project: 'fixture-project' } : {}),
     ...(mode.value === 'antigravity' ? { antigravity_project_id: 'synthetic-project-with-a-long-name-for-responsive-checking' } : {}),
     ...(isVertex.value ? { auth_mode: mode.value === 'vertex-apikey' ? 'apikey' : 'service_account', project_id: 'synthetic-project-with-a-long-name-for-responsive-checking', client_email: 'synthetic-service-account@example.invalid', location: 'asia-southeast1', tier_id: 'vertex' } : {}),
+    ...(isBedrock.value ? { auth_mode: mode.value === 'bedrock-apikey' ? 'apikey' : 'sigv4', aws_region: 'ap-southeast-2', aws_access_key_id: 'fixture-access', aws_force_global: 'true' } : {}),
   },
   ...(isVertex.value ? { credentials_status: { has_api_key: true, has_service_account_json: true } } : {}),
   ...(mode.value === 'anthropic' ? {

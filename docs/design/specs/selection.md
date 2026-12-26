@@ -7,7 +7,7 @@
 
 已知选项的单选，不承载自由输入。长目录搜索采用 PCombobox。
 
-公开 `Option<T>` 支持可选 `group?: string`。连续同组的选项在具名 `role="group"` 中展示，中性标题通过 `aria-labelledby` 关联。标题不改变原选项的值、顺序和索引，不进入方向键导航。Home、End 和方向键仍跨组跳过禁用项。平铺列表可省略 group，原用法不变。Vertex 地区选择复用此能力。
+公开 `Option<T>` 支持可选 `group?: string`。连续同组的选项在具名 `role="group"` 中展示，中性标题通过 `aria-labelledby` 关联。标题不改变原选项的值、顺序和索引，不进入方向键导航。Home、End 和方向键仍跨组跳过禁用项。平铺列表可省略 group，原用法不变。Vertex 与 Bedrock 创建地区选择复用此能力。Bedrock 编辑保留自由输入地区的原行为。
 
 ### 接口
 

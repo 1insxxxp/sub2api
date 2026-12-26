@@ -79,12 +79,13 @@
     {
       "name": "AccountApiCredentials",
       "status": "adopted",
-      "source": ["vercel-api-credential-input", "vercel-antigravity-credentials", "vercel-vertex-credentials"],
+      "source": ["vercel-api-credential-input", "vercel-antigravity-credentials", "vercel-vertex-credentials", "vercel-bedrock-credentials"],
       "components": [
         "PFormField",
         "PInput",
         "PRadioGroup",
         "PSelect",
+        "PCheckbox",
         "PSwitch",
         "PButton",
         "PIcon"

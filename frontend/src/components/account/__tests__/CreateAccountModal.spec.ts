@@ -1767,6 +1767,59 @@ describe('CreateAccountModal gemini explicit cache upstream switch', () => {
   })
 })
 
+describe('CreateAccountModal Bedrock credential fields', () => {
+  beforeEach(() => {
+    authIsSimpleMode.value = true
+    createAccountMock.mockReset().mockResolvedValue({ id: 45, platform: 'anthropic', type: 'bedrock' })
+  })
+
+  it('labels SigV4 fields and preserves grouped regions, raw drafts and the original create payload', async () => {
+    const wrapper = mountModal()
+    await selectControlByText(wrapper, 'admin.accounts.bedrockLabel')
+    const fields = wrapper.get('[data-testid="bedrock-credentials"]')
+    for (const input of fields.findAll('input:not([type="radio"]):not([type="checkbox"]), [role="combobox"]')) {
+      expect(wrapper.find(`label[for="${input.attributes('id')}"]`).exists()).toBe(true)
+    }
+    expect(fields.get('[data-testid="bedrock-access-key-id"]').attributes('required')).toBeDefined()
+    expect(fields.get('[data-testid="bedrock-secret-access-key"]').attributes('required')).toBeDefined()
+    expect(fields.get('[data-testid="bedrock-session-token"]').attributes('required')).toBeUndefined()
+    expect(fields.findAll('[role="group"]')).toHaveLength(5)
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('Bedrock fixture')
+    await fields.get('[data-testid="bedrock-access-key-id"]').setValue('  fixture-access  ')
+    await fields.get('[data-testid="bedrock-secret-access-key"]').setValue('  fixture-secret  ')
+    await fields.get('[data-testid="bedrock-session-token"]').setValue('  fixture-session  ')
+    await fields.get('[data-testid="bedrock-force-global"]').setValue(true)
+    await fields.get('[data-testid="bedrock-auth-mode"] input[value="apikey"]').setValue(true)
+    await fields.get('[data-testid="bedrock-auth-mode"] input[value="sigv4"]').setValue(true)
+    expect(fields.get<HTMLInputElement>('[data-testid="bedrock-secret-access-key"]').element.value).toBe('  fixture-secret  ')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createAccountMock.mock.calls[0]?.[0]?.credentials).toMatchObject({ auth_mode: 'sigv4', aws_access_key_id: 'fixture-access', aws_secret_access_key: 'fixture-secret', aws_session_token: 'fixture-session', aws_region: 'us-east-1', aws_force_global: 'true' })
+    wrapper.unmount()
+  })
+
+  it('uses a required masked API key and omits inactive SigV4 drafts on creation', async () => {
+    const wrapper = mountModal()
+    await selectControlByText(wrapper, 'admin.accounts.bedrockLabel')
+    const fields = wrapper.get('[data-testid="bedrock-credentials"]')
+    await fields.get('[data-testid="bedrock-auth-mode"] input[value="apikey"]').setValue(true)
+    const key = fields.get('[data-testid="bedrock-api-key"]')
+    expect(key.attributes('type')).toBe('password')
+    expect(key.attributes('required')).toBeDefined()
+    expect(key.attributes('autocomplete')).toBe('new-password')
+    expect(fields.find('[data-testid="bedrock-access-key-id"]').exists()).toBe(false)
+    await key.setValue('  synthetic-key  ')
+    await wrapper.get('form#create-account-form input[type="text"]').setValue('Bedrock key fixture')
+    await wrapper.get('form#create-account-form').trigger('submit.prevent')
+    await flushPromises()
+    const credentials = createAccountMock.mock.calls[0]?.[0]?.credentials
+    expect(credentials).toMatchObject({ auth_mode: 'apikey', api_key: 'synthetic-key', aws_region: 'us-east-1' })
+    expect(credentials).not.toHaveProperty('aws_access_key_id')
+    expect(credentials).not.toHaveProperty('aws_force_global')
+    wrapper.unmount()
+  })
+})
+
 describe('CreateAccountModal Vertex API key auth', () => {
   beforeEach(() => {
     authIsSimpleMode.value = true

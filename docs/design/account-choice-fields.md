@@ -23,6 +23,7 @@
 | Gemini 类别 | OAuth、API Key 与 Vertex，保留帮助入口、官方 API Key 说明和等级条件 |
 | Vertex 认证 | Gemini 创建显示 JSON 与 API Key，Anthropic 只显示 JSON，编辑不开放类型切换；保留父层模式切换时清空凭据的原规则 |
 | Antigravity 类别 | 共享凭据区使用 OAuth 与 API Key 单选，保留 `oauth`、`upstream` 原值及独立草稿，编辑不开放切换 |
+| Bedrock 认证 | 创建使用 `sigv4` 与 `apikey`，切换保留独立草稿，编辑不开放认证切换；地区保留五组共 23 个值 |
 | 国产供应商模式 | 按量与 Coding Plan，DeepSeek 继续仅按量 |
 | OpenCode 模式 | Zen 与 Go，原 watcher 继续更新默认端点与默认分流规则 |
 | Ollama 模式 | 滚动窗口与月度信用池，金额仍由原字符串输入及提交校验解析 |
