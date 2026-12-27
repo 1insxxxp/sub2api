@@ -157,7 +157,7 @@ rowKey 使用稳定业务 ID。选择范围明确为本页、当前筛选或全�
 | `PAppShell` | navigation／header／default／overlays | 按用户、管理员、公开入口组合，不自行判断权限 |
 | `PPageHeader` | title、description 可选，actions | 唯一 H1 与主要动作，不重复业务概览 |
 | `PListToolbar` | activeFilters、filtersOpen、filterLabel，search／actions／filters／secondary | H5 显示筛选数量，支持显式默认展开 |
-| `PFilterPanel` | open、activeCount，default／actions | 筛选呈现与可访问展开，不保存查询、不发请求 |
+| `PFilterPanel` | label、activeCount 可选、layout=rail/bar，leading／default／actions | 默认 rail 可组合窄侧栏，bar 适用于全宽列表顶部，可把页签放入 leading。1024px 起默认展开，手机和平板默认收起。没有筛选字段时隐藏展开按钮。触屏目标至少 44px，跨断点隐藏字段前回焦触发按钮。不保存查询、不发请求 |
 | `PBatchBar` | selectedCount、scope、loading，actions，clear | 清楚说明范围，避让底部内容，操作保持现有权限 |
 | `PDetailPanel` | open、title、modal=false，default／actions | 宽屏侧栏与窄屏详情容器共享内容，不绑定业务 API |
 | `PSettingsSection` | title、description、dirty、saving、layout，default／aside／actions | split 分区或 panel 面板；单字段可绑定 controlAttrs，保存由页面控制 |

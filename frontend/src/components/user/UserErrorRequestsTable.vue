@@ -100,7 +100,10 @@
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
 
-        <template #empty><EmptyState :message="t('usage.errors.empty')" /></template>
+        <template #empty>
+          <PEmptyState v-if="passion" compact icon="inbox" :title="t('usage.errors.empty')" />
+          <EmptyState v-else :message="t('usage.errors.empty')" />
+        </template>
       </DataTable>
     </div>
 
@@ -128,6 +131,7 @@ import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import { PEmptyState } from '@/components/passion'
 import Pagination from '@/components/common/Pagination.vue'
 import UserErrorDetailModal from '@/components/user/UserErrorDetailModal.vue'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'

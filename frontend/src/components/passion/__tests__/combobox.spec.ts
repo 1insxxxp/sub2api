@@ -57,6 +57,29 @@ describe('PCombobox', () => {
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 
+  it('commits a custom value only after choosing the explicit custom row', async () => {
+    const { wrapper, input, key } = render({ options: [], allowCustom: true, customLabel: 'Use this value' })
+    await input.trigger('click')
+    await input.setValue('custom-model')
+
+    const option = wrapper.get('[role=option]')
+    expect(option.text()).toContain('custom-model')
+    expect(option.text()).toContain('Use this value')
+    await key('Enter')
+
+    expect(wrapper.emitted('update:modelValue')).toEqual([['custom-model']])
+    await wrapper.setProps({ modelValue: 'custom-model' })
+    expect(input.element.value).toBe('custom-model')
+  })
+
+  it('clears the selected value through the named clear action', async () => {
+    const { wrapper, input } = render({ clearable: true, clearLabel: 'Clear model' })
+    await wrapper.get('button[aria-label="Clear model"]').trigger('click')
+
+    expect(wrapper.emitted('update:modelValue')).toEqual([[null]])
+    expect(input.element.value).toBe('')
+  })
+
   it('waits for IME composition and only emits confirmed remote queries once', async () => {
     const { wrapper, input, key } = render({ filterMode: 'remote' })
     await input.trigger('click')

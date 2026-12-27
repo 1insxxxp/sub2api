@@ -3442,11 +3442,11 @@
           "publicComponents": [
             "PButton",
             "PCombobox",
+            "PEmptyState",
             "PErrorState",
             "PFilterPanel",
             "PIcon",
             "PIconButton",
-            "PListToolbar",
             "PPageHeader",
             "PSelect",
             "PSpinner"

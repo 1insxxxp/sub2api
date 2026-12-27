@@ -78,19 +78,21 @@ type Props = Field & Control & {
   modelValue: Value | null; query: string; options: Choice[]
   closeOnWidthChange?: boolean // 默认 false。开启时宽度变化关闭，软键盘仅改变高度时重新定位。
   allowCustom?: boolean // false
+  customLabel?: string
   filterMode?: 'local' | 'remote' // local
   placeholder?: string; emptyLabel: string; loadingLabel: string; queryError?: string
   clearable?: boolean // false
+  clearLabel?: string
 }
 type Events = {
   'update:modelValue': [value: Value | null]; 'update:query': [query: string]
   search: [query: string]; retry: []; 'update:open': [open: boolean]
 }
-type Slots = { option: Slot<{ option: Choice; active: boolean; selected: boolean }>; empty: Slot }
+type Slots = { option: Slot<{ option: Choice; active: boolean; selected: boolean; custom: boolean }>; empty: Slot }
 type Methods = FocusMethods
 ```
 
-Field.error 表示已选值/字段校验错误，queryError 表示目录查询失败，二者可以同时存在。filterMode=local 时不发送网络请求，queryError 由父层显式清理。clearable/allowCustom 的操作词使用公共翻译或调用方明确提供的领域说明。
+Field.error 表示已选值/字段校验错误，queryError 表示目录查询失败，二者可以同时存在。filterMode=local 时不发送网络请求，queryError 由父层显式清理。clearable 和 allowCustom 默认关闭；启用时调用方提供本地化 clearLabel/customLabel。自定义值只适用于本地筛选，并作为独立选项出现，不因输入或失焦自动保存。
 
 ### 视觉与状态
 
@@ -103,6 +105,8 @@ Field.error 表示已选值/字段校验错误，queryError 表示目录查询�
 | focus-visible | 输入焦点环，aria-activedescendant 指向活动项。 |
 | pressed | 点击选项提交，不与 blur 竞争丢失点击。 |
 | selected | 勾号与 aria-selected。 |
+| custom | allowCustom 开启且查询不匹配已知选项时，作为独立候选项显示查询值和 customLabel。 |
+| clear | clearable 开启且已选值非空时显示具名清空按钮；它是输入触发器的兄弟，不嵌套在输入按钮内。 |
 | disabled | 禁止输入、打开和清空。 |
 | readonly | 当前值可复制，不搜索或选择。 |
 | loading | 保留旧可用选项和 busy 状态，不能当成无结果。 |
@@ -110,7 +114,7 @@ Field.error 表示已选值/字段校验错误，queryError 表示目录查询�
 
 ### 交互与可访问性
 
-输入聚焦不自动选择。ArrowDown 打开并移动，Enter 提交活动项，Esc 关闭恢复已选显示但不更改 modelValue。IME 不搜索/提交。远端查询父层去抖并处理请求顺序，local 仅对传入选项筛选。allowCustom=true 时显示明确“使用此值”选项，Enter 不能悄悄接受未知值。
+输入聚焦不自动选择。ArrowDown 打开并移动，Enter 提交活动项，Esc 关闭恢复已选显示但不更改 modelValue。IME 不搜索/提交。远端查询父层去抖并处理请求顺序，local 仅对传入选项筛选。allowCustom=true 时只在本地模式显示明确的“使用此值”选项，Enter 提交的是当前活动行，不能绕过活动项悄悄接受未知值。clearable=true 时清空值并将输入焦点还给 combobox；已禁用、只读或空值时不显示清空按钮。
 
 ### 响应式与组合
 
@@ -124,13 +128,13 @@ Field.error 表示已选值/字段校验错误，queryError 表示目录查询�
 
 ### 兼容
 
-预览已导出。从旧 Select 搜索能力归并时保留 value 类型、远端查询和未知值策略。query 更新本身不保存模型。当前采用明确选项提交，不接受自由值；搜索提示与重试文案可通过 searchPlaceholder、retryLabel 分别提供。字段错误交由 PFormField，远端查询的先后顺序由业务处理。
+预览已导出。从旧 Select 搜索能力归并时保留 value 类型、远端查询和未知值策略。query 更新本身不保存模型。默认采用明确选项提交，不接受自由值；需要自由值时必须启用 allowCustom 并显式选择候选项。搜索提示与重试文案可通过 searchPlaceholder、retryLabel 分别提供；clearable 和 allowCustom 的按钮/候选文案由调用方本地化。字段错误交由 PFormField，远端查询的先后顺序由业务处理。
 
 ### 验收
 
 1. 查询 A 慢于查询 B 返回时仅展示 B，选中值不被旧响应覆盖。
 2. IME Enter 不选中，allowCustom=false 时任意输入不能当作有效值。
-3. 1000 项、禁用项、无结果、请求失败和软键盘均保持可操作。
+3. 1000 项、禁用项、无结果、请求失败和软键盘均保持可操作；显式自定义行、具名清空按钮不抢占输入的键盘语义。
 
 <a id="pmultiselect"></a>
 ## PMultiSelect

@@ -20,6 +20,10 @@ const props = defineProps<{
   emptyLabel: string
   queryError?: string
   retryLabel?: string
+  allowCustom?: boolean
+  customLabel?: string
+  clearable?: boolean
+  clearLabel?: string
 }>()
 const value = defineModel<T | null>({ required: true })
 const query = defineModel<string>('query', { required: true })
@@ -29,16 +33,26 @@ const input = ref<HTMLInputElement>()
 const listId = useId()
 const locked = computed(() => props.disabled || props.readonly)
 const selected = computed(() => props.options.find(item => item.value === value.value))
+const customOption = computed<Option<T> | null>(() => {
+  const text = query.value.trim()
+  if (!props.allowCustom || props.filterMode === 'remote' || !text) return null
+  const normalized = text.toLocaleLowerCase()
+  if (props.options.some(item => item.label.toLocaleLowerCase() === normalized || String(item.value).toLocaleLowerCase() === normalized)) return null
+  return { value: text as T, label: text }
+})
 const filtered = computed(() => {
   const text = query.value.trim().toLocaleLowerCase()
-  if (props.filterMode === 'remote' || !text) return props.options
-  return props.options.filter(item => item.label.toLocaleLowerCase().includes(text))
+  const options = props.filterMode === 'remote' || !text
+    ? [...props.options]
+    : props.options.filter(item => item.label.toLocaleLowerCase().includes(text))
+  if (customOption.value) options.push(customOption.value)
+  return options
 })
 const enabled = computed(() => filtered.value.flatMap((item, i) => item.disabled ? [] : [i]))
 const active = ref(-1)
 const optionId = (index: number) => `${listId}-option-${index}`
 const display = computed({
-  get: () => open.value ? query.value : selected.value?.label ?? '',
+  get: () => open.value ? query.value : selected.value?.label ?? String(value.value ?? ''),
   set: (text: string) => {
     if (locked.value) return
     show()
@@ -47,6 +61,11 @@ const display = computed({
     if (props.filterMode === 'remote') emit('search', text)
   },
 })
+const canClear = computed(() => props.clearable && value.value !== null && value.value !== undefined && value.value !== '' && !locked.value)
+
+function isCustom(item: Option<T>) {
+  return customOption.value?.value === item.value && customOption.value.label === item.label
+}
 
 function move(index: number) {
   const indices = enabled.value
@@ -65,6 +84,13 @@ function choose(item?: Option<T>) {
   value.value = item.value
   input.value?.focus({ preventScroll: true })
   close()
+}
+function clearValue() {
+  if (!canClear.value) return
+  value.value = null
+  query.value = ''
+  close()
+  void nextTick(() => input.value?.focus({ preventScroll: true }))
 }
 function onKey(event: KeyboardEvent) {
   if (locked.value || event.isComposing || event.keyCode === 229 || (input.value as { composing?: boolean })?.composing) return
@@ -103,6 +129,9 @@ defineExpose({ focus: () => input.value?.focus(), select: () => input.value?.sel
         :disabled="disabled" :readonly="readonly" :aria-label="label" :aria-controls="listId" :aria-expanded="open"
         :aria-activedescendant="open && active >= 0 ? optionId(active) : undefined"
         :placeholder="(open && searchPlaceholder) || placeholder || label" @keydown="onKey" @focus="input?.select()" />
+      <button v-if="canClear" type="button" class="p-combobox-clear" :aria-label="clearLabel" @click.stop="clearValue">
+        <PIcon name="x" size="small" />
+      </button>
       <PIcon name="chevronDown" size="small" />
     </div>
     <div ref="panel" class="p-options" popover="manual" :data-open="open" @keydown.esc.stop.prevent="close(); input?.focus()">
@@ -117,7 +146,10 @@ defineExpose({ focus: () => input.value?.focus(), select: () => input.value?.sel
           <div v-for="(item, index) in filtered" :id="optionId(index)" :key="item.value" role="option"
             :aria-selected="value === item.value" :aria-disabled="!!item.disabled" :data-active="active === index"
             @mousedown.prevent @click="choose(item)">
-            <slot name="option" :option="item" :active="active === index" :selected="value === item.value"><span>{{ item.label }}</span></slot>
+            <slot name="option" :option="item" :active="active === index" :selected="value === item.value" :custom="isCustom(item)">
+              <span>{{ item.label }}</span>
+              <span v-if="isCustom(item) && customLabel" class="p-combobox-custom-label">{{ customLabel }}</span>
+            </slot>
             <PIcon v-if="item.value === value" name="check" size="small" />
           </div>
         </template>

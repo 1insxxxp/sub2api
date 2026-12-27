@@ -5,6 +5,7 @@ import UsageView from '../UsageView.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'
+import { PCombobox, PSelect } from '@/components/passion'
 
 const {
   query,
@@ -245,6 +246,31 @@ describe('user UsageView', () => {
     getAvailable.mockResolvedValue([{ id: 1, name: 'default' }])
   })
 
+  it('keeps the records toolbar and table in the shared workspace surface language', async () => {
+    const wrapper = mountUsageView()
+    await flushPromises()
+    const toolbar = wrapper.get('.usage-record-toolbar')
+    expect(toolbar.attributes('role')).toBe('group')
+    expect(toolbar.element.parentElement?.classList.contains('p-filter-panel-actions')).toBe(true)
+    expect(toolbar.find('.p-toolbar').exists()).toBe(false)
+    expect(wrapper.get('.usage-records-surface')).toBeTruthy()
+  })
+
+  it('uses shared Passion selectors for standard usage filters', async () => {
+    const wrapper = mountUsageView()
+    await flushPromises()
+
+    expect(wrapper.findAllComponents(Select)).toHaveLength(0)
+    expect(wrapper.findAllComponents(PSelect).length).toBeGreaterThanOrEqual(5)
+    expect(wrapper.findAllComponents(PCombobox)).toHaveLength(2)
+    await wrapper.get('[data-testid="usage-record-tabs"] button:nth-child(2)').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAllComponents(Select)).toHaveLength(0)
+    expect(wrapper.findAllComponents(PCombobox)).toHaveLength(1)
+    expect(wrapper.findAllComponents(PCombobox).some(select => select.props('allowCustom') && select.props('clearable'))).toBe(true)
+    wrapper.unmount()
+  })
+
   it('shows capped server quotes on mobile and desktop without input tiers or refund fallbacks', async () => {
     const quoted = {
       usage_log_id: 42, model: 'claude-opus-4-6', api_key_name: 'cc-key', group_name: 'cc',
@@ -285,11 +311,10 @@ describe('user UsageView', () => {
 
     let rejectStats!: (error: Error) => void
     getStats.mockReturnValueOnce(new Promise((_, reject) => { rejectStats = reject }))
-    const select = wrapper.findAllComponents(Select).find((item) =>
+    const select = wrapper.findAllComponents(PSelect).find((item) =>
       item.props('options').some((option: SelectOption) => option.label === 'All API Keys')
     )!
     select.vm.$emit('update:modelValue', 1)
-    select.vm.$emit('change', 1)
     await flushPromises()
     expect(cards().exists()).toBe(false)
 
@@ -438,7 +463,7 @@ describe('user UsageView', () => {
     await flushPromises()
 
     expect(list.mock.calls).toEqual([[1, 100], [2, 100]])
-    const usageKeySelect = wrapper.findAllComponents(Select).find((select) =>
+    const usageKeySelect = wrapper.findAllComponents(PSelect).find((select) =>
       select.props('options').some((option: SelectOption) => option.label === 'All API Keys')
     )!
     expect(usageKeySelect.props('options')).toHaveLength(102)
@@ -446,7 +471,6 @@ describe('user UsageView', () => {
 
     query.mockClear()
     usageKeySelect.vm.$emit('update:modelValue', laterKey.id)
-    usageKeySelect.vm.$emit('change', laterKey.id)
     await flushPromises()
 
     expect(query).toHaveBeenCalledWith(
@@ -457,7 +481,7 @@ describe('user UsageView', () => {
     await wrapper.findAll('button').find((button) => button.text() === 'Error records')!.trigger('click')
     await flushPromises()
 
-    const errorKeySelect = wrapper.findAllComponents(Select).find((select) =>
+    const errorKeySelect = wrapper.findAllComponents(PSelect).find((select) =>
       select.props('options').some((option: SelectOption) => option.label === 'All API Keys')
     )!
     expect(errorKeySelect.props('options')).toHaveLength(102)
@@ -465,7 +489,6 @@ describe('user UsageView', () => {
 
     listMyErrorRequests.mockClear()
     errorKeySelect.vm.$emit('update:modelValue', laterKey.id)
-    errorKeySelect.vm.$emit('change', laterKey.id)
     await flushPromises()
 
     expect(listMyErrorRequests).toHaveBeenCalledWith(
@@ -482,10 +505,11 @@ describe('user UsageView', () => {
     await flushPromises()
 
     expect(list.mock.calls).toEqual([[1, 100]])
-    const keySelect = wrapper.findAllComponents(Select).find((select) =>
+    const keySelect = wrapper.findAllComponents(PSelect).find((select) =>
       select.props('options').some((option: SelectOption) => option.label === 'All API Keys')
     )!
-    expect(keySelect.props('options')).toEqual([{ value: null, label: 'All API Keys' }])
+    expect(keySelect.props('options')).toHaveLength(1)
+    expect(keySelect.props('options')[0]).toMatchObject({ label: 'All API Keys' })
     expect(getAvailable).toHaveBeenCalled()
     wrapper.unmount()
   })
@@ -503,7 +527,7 @@ describe('user UsageView', () => {
     await flushPromises()
 
     expect(list.mock.calls).toEqual([[1, 100], [2, 100]])
-    const keySelect = wrapper.findAllComponents(Select).find((select) =>
+    const keySelect = wrapper.findAllComponents(PSelect).find((select) =>
       select.props('options').some((option: SelectOption) => option.label === 'All API Keys')
     )!
     expect(keySelect.props('options')).toHaveLength(101)
@@ -525,8 +549,11 @@ describe('user UsageView', () => {
     getDashboardModels.mockClear()
     getDashboardSnapshotV2.mockClear()
 
-    ;(wrapper.vm as any).filters.native_compaction_v2 = true
-    ;(wrapper.vm as any).applyFilters()
+    const compactionSelect = wrapper.findAllComponents(PSelect).find(select =>
+      select.props('options').some((option: SelectOption) => option.label === 'Compaction Only')
+    )!
+    const onlyCompaction = compactionSelect.props('options').find((option: SelectOption) => option.label === 'Compaction Only')!
+    compactionSelect.vm.$emit('update:modelValue', onlyCompaction.value)
     await flushPromises()
 
     expect(query).toHaveBeenCalledWith(
@@ -542,7 +569,8 @@ describe('user UsageView', () => {
     getDashboardModels.mockClear()
     getDashboardSnapshotV2.mockClear()
 
-    ;(wrapper.vm as any).resetFilters()
+    const allRequests = compactionSelect.props('options').find((option: SelectOption) => option.label === 'All Requests')!
+    compactionSelect.vm.$emit('update:modelValue', allRequests.value)
     await flushPromises()
 
     expect((wrapper.vm as any).filters.native_compaction_v2).toBeNull()
@@ -728,11 +756,10 @@ describe('user UsageView', () => {
         sort_by: 'created_at', sort_order: 'desc',
       })
 
-      const keySelect = wrapper.findAllComponents(Select).find((select) =>
+      const keySelect = wrapper.findAllComponents(PSelect).find((select) =>
         select.props('options').some((option: SelectOption) => option.label === 'All API Keys')
       )!
       keySelect.vm.$emit('update:modelValue', 1)
-      keySelect.vm.$emit('change', 1)
       datePicker.vm.$emit('change', { startDate: '2026-04-01', endDate: '2026-04-08', preset: null })
       wrapper.findComponent(UsageTable).vm.$emit('sort', 'actual_cost', 'asc')
       await flushPromises()
@@ -884,7 +911,7 @@ describe('UsageView subscription feature flag', () => {
   })
 
   function billingTypeSelect(wrapper: ReturnType<typeof mountUsageView>) {
-    return wrapper.findAllComponents(Select).find((select) =>
+    return wrapper.findAllComponents(PSelect).find((select) =>
       select.props('options').some((option: SelectOption) => option.label === 'Subscription')
     )
   }

@@ -2,51 +2,37 @@
   <AppLayout>
     <div v-bind="appearance" class="passion-ui user-workspace user-usage-workspace">
       <PPageHeader :title="t('nav.usage')" />
-      <UsageStatsCards passion always-expanded v-if="usageStats" data-testid="usage-stats-grid" class="workspace-stats" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
+      <section class="usage-analytics-layout" :class="{ 'usage-analytics-expanded': usageAnalyticsExpanded }" data-testid="usage-analytics-panel">
+        <div class="usage-range-bar">
+          <DateRangePicker passion :aria-label="t('admin.dashboard.timeRange')"
+            v-model:start-date="startDate"
+            v-model:end-date="endDate"
+            @change="onDateRangeChange"
+          />
+          <PButton
+            class="usage-chart-toggle"
+            :aria-expanded="usageAnalyticsExpanded"
+            aria-controls="usage-analytics-content"
+            :title="usageAnalyticsExpanded ? t('usage.analytics.collapse') : t('usage.analytics.expand')"
+            @click="toggleUsageAnalytics"
+          >
+            <template #leading><PIcon name="chart" /></template>
+            {{ t('usage.analytics.title') }}
+            <template #trailing><PIcon name="chevronDown" size="small" :class="{ 'rotate-180': usageAnalyticsExpanded }" /></template>
+          </PButton>
+        </div>
 
-      <PSpinner v-else-if="endpointStatsLoading" :label="t('common.loading')" />
-      <PErrorState v-else :title="t('nav.usage')" :message="t('usage.statsUnavailable')" retryable :retry-label="t('common.retry')" @retry="loadStats" />
+        <UsageStatsCards v-if="usageStats" passion always-expanded data-testid="usage-stats-grid" class="workspace-stats" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
+        <PSpinner v-else-if="endpointStatsLoading" :label="t('common.loading')" />
+        <PErrorState v-else :title="t('nav.usage')" :message="t('usage.statsUnavailable')" retryable :retry-label="t('common.retry')" @retry="loadStats" />
 
-      <div class="usage-analytics-layout">
-        <div class="usage-period-toolbar">
-          <div class="usage-filter-bar flex flex-wrap items-center gap-4">
-            <div class="usage-filter-item flex items-center gap-2">
-              <span class="usage-control-label">{{ t('admin.dashboard.timeRange') }}</span>
-              <DateRangePicker passion :aria-label="t('admin.dashboard.timeRange')"
-                v-model:start-date="startDate"
-                v-model:end-date="endDate"
-                @change="onDateRangeChange"
-              />
-            </div>
-            <div class="usage-filter-item usage-filter-item-granularity ml-auto flex items-center gap-2">
+        <div id="usage-analytics-content" v-show="usageAnalyticsExpanded" class="usage-analytics-content">
+            <div class="usage-chart-granularity">
               <span class="usage-control-label">{{ t('admin.dashboard.granularity') }}</span>
               <div class="w-28">
                 <PSelect v-model="granularity" :label="t('admin.dashboard.granularity')" :options="passionGranularityOptions" @update:model-value="loadChartData" />
               </div>
             </div>
-          </div>
-        </div>
-
-        <section
-          class="usage-analytics"
-          :class="{ 'usage-analytics-expanded': usageAnalyticsExpanded }"
-          data-testid="usage-analytics-panel"
-        >
-          <button
-            type="button"
-            class="usage-analytics-toggle"
-            :aria-expanded="usageAnalyticsExpanded"
-            aria-controls="usage-analytics-content"
-            @click="toggleUsageAnalytics"
-          >
-            <span class="usage-analytics-toggle-label">{{ t('usage.analytics.title') }}</span>
-            <span class="usage-analytics-toggle-action">
-              {{ usageAnalyticsExpanded ? t('usage.analytics.collapse') : t('usage.analytics.expand') }}
-              <Icon name="chevronDown" size="sm" :class="{ 'rotate-180': usageAnalyticsExpanded }" />
-            </span>
-          </button>
-
-          <div id="usage-analytics-content" class="usage-analytics-content">
             <div class="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
               <PErrorState v-if="modelsFailed" :title="t('nav.usage')" :message="t('usage.statsUnavailable')" retryable :retry-label="t('common.retry')" @retry="loadModelStats" />
               <ModelDistributionChart v-else passion
@@ -94,11 +80,12 @@
               />
               <TokenUsageTrend v-if="!chartsFailed" detailed class="workspace-chart" :trend-data="trendData" :loading="chartsLoading" />
             </div>
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
 
       <section class="usage-records-section">
+      <PFilterPanel layout="bar" class="usage-record-filter-panel" :label="t('common.filter')" :active-count="activeFilterCount">
+        <template #leading>
         <div data-testid="usage-record-tabs" class="usage-record-tabs usage-record-tabs-segmented" role="group" :aria-label="t('nav.usage')">
         <button type="button" class="tab" :aria-pressed="activeTab === 'usage'" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
           {{ t('usage.tabs.usage') }}
@@ -110,10 +97,11 @@
           {{ t('usage.tabs.emptyResponses') }}
         </button>
         </div>
-
-      <PListToolbar class="usage-record-toolbar">
+        </template>
         <template #actions>
-          <PButton v-if="activeTab === 'usage'" variant="primary" :loading="exporting" @click="exportToCSV"><template #leading><PIcon name="download" /></template>{{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}</PButton>
+        <div class="usage-record-toolbar" role="group" :aria-label="t('nav.usage')">
+          <PIconButton v-if="activeTab !== 'emptyResponses'" icon="x" :label="t('common.reset')" @click="resetFilters" />
+          <PButton v-if="activeTab === 'usage'" class="usage-export" :title="t('usage.exportCsv')" :aria-label="exporting ? t('usage.exporting') : t('usage.exportCsv')" :loading="exporting" @click="exportToCSV"><template #leading><PIcon name="download" /></template><span class="hidden sm:inline">{{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}</span></PButton>
           <div v-if="activeTab !== 'emptyResponses'" class="usage-column-control" ref="columnDropdownRef" @keydown.esc.stop="closeColumnDropdown" @focusout="onColumnFocusOut">
             <button ref="columnTriggerRef" type="button" data-testid="usage-column-settings" class="p-icon-button" :title="t('admin.users.columnSettings')" :aria-label="t('admin.users.columnSettings')" :aria-expanded="showColumnDropdown" aria-controls="usage-column-menu" @click="showColumnDropdown = !showColumnDropdown"><PIcon name="grid" /></button>
             <div v-if="showColumnDropdown" id="usage-column-menu" class="usage-column-menu">
@@ -121,42 +109,9 @@
             </div>
           </div>
           <PIconButton icon="refresh" :label="t('common.refresh')" :loading="currentPrimaryLoading" @click="refreshData" />
+        </div>
         </template>
-        <template v-if="activeTab === 'emptyResponses'" #secondary>
-          <div class="usage-empty-response-intro flex flex-1 flex-col gap-1">
-            <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ t('usage.emptyResponse.bulk.title') }}</h3>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ t('usage.emptyResponse.bulk.subtitle') }}
-              <span v-if="emptyResponseDailyRemaining !== null" class="ml-2 font-medium text-primary-600 dark:text-primary-400">
-                {{ t('usage.emptyResponse.bulk.dailyRemaining', { count: emptyResponseDailyRemaining }) }}
-              </span>
-            </p>
-            <div class="mt-2 flex flex-wrap gap-2 text-[11px] font-medium">
-              <span class="rounded border border-amber-100 bg-amber-50 px-2 py-1 text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
-                {{ t('usage.emptyResponse.claimRules.tavernOnly') }}
-              </span>
-              <span class="rounded border border-primary-100 bg-primary-50 px-2 py-1 text-primary-700 dark:border-primary-500/20 dark:bg-primary-500/10 dark:text-primary-300">
-                {{ t('usage.emptyResponse.claimRules.dailyLimit') }}
-              </span>
-              <span class="rounded border border-emerald-100 bg-emerald-50 px-2 py-1 text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
-                {{ t('usage.emptyResponse.claimRules.tokenLimit') }}
-              </span>
-            </div>
-            <EmptyResponseCompensationRules class="mt-3 max-w-2xl" />
-          </div>
-        </template>
-      </PListToolbar>
-
-      <PFilterPanel
-        v-if="activeTab !== 'emptyResponses'"
-        class="usage-record-filter-panel"
-        :label="t('common.filter')"
-        :active-count="activeFilterCount"
-      >
-        <template #actions>
-          <PIconButton icon="x" :label="t('common.reset')" @click="resetFilters" />
-        </template>
-        <div class="flex min-w-0 flex-col gap-3">
+        <template v-if="activeTab !== 'emptyResponses'" #default>
           <div v-if="activeTab === 'errors'" class="usage-filter-grid">
             <div class="min-w-0">
               <span class="input-label">{{ t('usage.errors.keyName') }}</span>
@@ -211,8 +166,24 @@
               <PSelect v-model="billingModeSelectValue" :label="t('admin.usage.billingMode')" :options="passionBillingModeOptions" @update:model-value="applyFilters" />
             </div>
           </div>
-        </div>
+        </template>
       </PFilterPanel>
+
+      <div v-if="activeTab === 'emptyResponses'" class="usage-empty-response-intro flex flex-col gap-2">
+        <h3 class="text-sm font-semibold">{{ t('usage.emptyResponse.bulk.title') }}</h3>
+        <p class="usage-control-label">
+          {{ t('usage.emptyResponse.bulk.subtitle') }}
+          <span v-if="emptyResponseDailyRemaining !== null" class="ml-2 font-medium text-primary-600">
+            {{ t('usage.emptyResponse.bulk.dailyRemaining', { count: emptyResponseDailyRemaining }) }}
+          </span>
+        </p>
+        <ul class="usage-claim-rules">
+          <li>{{ t('usage.emptyResponse.claimRules.tavernOnly') }}</li>
+          <li>{{ t('usage.emptyResponse.claimRules.dailyLimit') }}</li>
+          <li>{{ t('usage.emptyResponse.claimRules.tokenLimit') }}</li>
+        </ul>
+        <EmptyResponseCompensationRules class="max-w-2xl" />
+      </div>
 
       <PErrorState v-if="recordFailure" :title="t('nav.usage')" :message="recordFailure.title" retryable :retry-label="t('common.retry')" @retry="recordFailure?.retry()" />
       <template v-else-if="activeTab === 'usage'">
@@ -249,12 +220,8 @@
       </template>
 
       <div v-else-if="activeTab === 'emptyResponses'" class="workspace-surface usage-records-surface usage-empty-response-panel overflow-hidden">
-        <div v-if="emptyResponseLoading" class="empty-state py-12 text-sm text-gray-400">
-          {{ t('common.loading') }}
-        </div>
-        <div v-else-if="emptyResponseRows.length === 0" class="empty-state py-12 text-sm text-gray-400">
-          {{ t('usage.emptyResponse.bulk.empty') }}
-        </div>
+        <div v-if="emptyResponseLoading" class="flex justify-center py-6"><PSpinner :label="t('common.loading')" /></div>
+        <PEmptyState v-else-if="emptyResponseRows.length === 0" compact icon="inbox" :title="t('usage.emptyResponse.bulk.empty')" />
         <div v-else>
           <div data-testid="empty-response-mobile-list" class="space-y-3 lg:hidden">
             <article
@@ -509,7 +476,7 @@
 import { exportBilledUsageTokenCount } from '@/utils/usageTokenSource'
 import { formatUsageBillingCost, usageBillingStatusLabel } from '@/utils/usageBillingState'
 import '@/styles/usage-records.css'
-import { PButton, PCombobox, PErrorState, PFilterPanel, PIcon, PIconButton, PListToolbar, PPageHeader, PSelect, PSpinner } from '@/components/passion'
+import { PButton, PCombobox, PEmptyState, PErrorState, PFilterPanel, PIcon, PIconButton, PPageHeader, PSelect, PSpinner } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -1311,18 +1278,18 @@ const DEFAULT_HIDDEN_COLUMNS = ['user_agent']
 const HIDDEN_COLUMNS_KEY = 'user-usage-hidden-columns'
 
 const allColumns = computed<Column[]>(() => [
-  { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
   { key: 'model', label: t('usage.model'), sortable: true },
+  { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
+  { key: 'group', label: t('admin.usage.group'), sortable: false },
+  { key: 'tokens', label: t('usage.billedTokens'), sortable: false },
+  { key: 'cost', label: t('usage.cost'), sortable: false },
+  { key: 'created_at', label: t('usage.time'), sortable: true },
+  { key: 'latency', label: t('usage.latency'), sortable: false },
+  { key: 'stream', label: t('usage.type'), sortable: false },
+  { key: 'billing_mode', label: t('admin.usage.billingMode'), sortable: false },
   { key: 'reasoning_effort', label: t('usage.reasoningEffort'), sortable: false },
   { key: 'endpoint', label: t('usage.endpoint'), sortable: false },
   { key: 'ip_address', label: 'IP', sortable: false },
-  { key: 'group', label: t('admin.usage.group'), sortable: false },
-  { key: 'stream', label: t('usage.type'), sortable: false },
-  { key: 'billing_mode', label: t('admin.usage.billingMode'), sortable: false },
-  { key: 'tokens', label: t('usage.billedTokens'), sortable: false },
-  { key: 'cost', label: t('usage.cost'), sortable: false },
-  { key: 'latency', label: t('usage.latency'), sortable: false },
-  { key: 'created_at', label: t('usage.time'), sortable: true },
   { key: 'user_agent', label: t('usage.userAgent'), sortable: false },
 ])
 

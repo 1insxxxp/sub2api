@@ -50,6 +50,9 @@ def check(browser, args, width, theme):
     context = browser.new_context(viewport=dict(width=width, height=850), has_touch=width < 1024,
                                   locale='zh-CN', color_scheme=theme, reduced_motion='reduce', service_workers='block')
     errors, requests = [], []
+    empty_records = False
+    long_records = False
+    long_model = 'gemini-3.1-pro-preview-' + 'long-model-name-' * 6
 
     def respond(route):
         request = route.request
@@ -64,6 +67,12 @@ def check(browser, args, width, theme):
             requests.append(name)
             if name in ('usage', 'usage/errors/27') and requests.count(name) == 1:
                 return route.fulfill(status=503, json=dict(code=503, message='Unavailable'))
+            if empty_records and name in ('usage', 'usage/errors', 'usage/empty-responses'):
+                return route.fulfill(json=dict(code=0, data=dict(items=[], total=0, page=1, page_size=20, pages=0)))
+            if long_records and name == 'usage':
+                items = [dict(LOG, id=index, model=long_model,
+                              api_key=dict(id=1, name='long-api-key-name-for-responsive-record-layout')) for index in (42, 43, 44)]
+                return route.fulfill(json=dict(code=0, data=dict(items=items, total=3, page=1, page_size=20, pages=1)))
             if name == 'usage/stats' and width == 320:
                 endpoint = dict(DATA[name]['endpoints'][0])
                 del endpoint['cost']
@@ -91,7 +100,7 @@ def check(browser, args, width, theme):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), name
         assert root.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), (name, width, root.evaluate(
             'el => [...el.querySelectorAll("*")].filter(e=>e.scrollWidth>e.clientWidth+1 && e.clientWidth).map(e=>[e.className, e.clientWidth, e.scrollWidth]).slice(0,8)'))
-        if check_toolbar_clearance and page.evaluate('window.scrollY < 1'):
+        if check_toolbar_clearance and name == 'overview' and page.evaluate('window.scrollY < 1'):
             assert_support_toolbar_clearance(page, '.user-usage-workspace', (name, width, theme))
 
     try:
@@ -136,6 +145,10 @@ def check(browser, args, width, theme):
         }, (width, theme, tab_styles)
         filters = records.locator('.p-filter-panel-toggle').first
         filter_content = records.locator('.p-filter-panel-content').first
+        toggle = root.locator('.usage-chart-toggle')
+        expect(toggle).to_be_visible(timeout=2000)
+        expect(toggle).to_have_attribute('aria-expanded', 'false')
+        expect(root.locator('.usage-analytics-content')).to_be_hidden()
         default_expanded = width >= 1024
         minimum_filter_target = 44 if width < 1024 else 36
         assert filters.bounding_box()['height'] >= minimum_filter_target, (width, filters.bounding_box())
@@ -177,7 +190,15 @@ def check(browser, args, width, theme):
         expect(page.locator('.app-header-page-title h1')).to_be_visible()
         page.evaluate('window.scrollTo({ top: 0, behavior: "instant" })')
         page.wait_for_function('window.scrollY === 0')
+        if default_expanded:
+            assert records.locator('.usage-records-surface').bounding_box()['y'] < 660, (width, theme)
+        else:
+            filters.click()
+            expect(filter_content).to_be_hidden()
+            assert records.locator('.usage-records-surface').bounding_box()['y'] < 610, (width, theme)
         snapshot('overview')
+        if not default_expanded:
+            filters.click()
         date = root.locator('.date-picker-trigger')
         date.click()
         popup = page.locator('.passion-date-picker:is(.date-picker-dropdown, .date-picker-mobile-sheet)')
@@ -235,34 +256,40 @@ def check(browser, args, width, theme):
         expect(cache.locator('..')).to_contain_text('450')
         expect(cache.locator('..')).to_contain_text('150')
         cache.click()
-        if width < 1024:
-            toggle = root.locator('.usage-analytics-toggle')
-            expect(toggle).to_have_attribute('aria-expanded', 'false')
-            toggle.click()
-            expect(root.locator('.usage-analytics-content')).to_be_visible()
-            snapshot('charts')
-            toggle.click()
+        toggle.click()
+        expect(root.locator('.usage-analytics-content')).to_be_visible()
+        snapshot('charts')
         rings = root.locator('.usage-analytics-content .usage-chart-ring')
-        if width < 1024:
-            toggle.click()
         expect(rings).to_have_count(3)
         assert rings.evaluate_all('''els => els.every(el => {
           const box = el.getBoundingClientRect();
           return Math.abs(box.width - 132) < 1 && Math.abs(box.height - 132) < 1;
         })'''), f'Inconsistent distribution chart at {width}/{theme}'
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Page overflow at {width}/{theme}'
-        if width < 1024:
-            toggle.click()
+        toggle.click()
+        expect(root.locator('.usage-analytics-content')).to_be_hidden()
         trigger = records.get_by_test_id('usage-column-settings')
         trigger.click()
+        menu_box = records.locator('#usage-column-menu').bounding_box()
+        assert menu_box['x'] >= 0 and menu_box['x'] + menu_box['width'] <= width, menu_box
         page.keyboard.press('Tab')
         assert page.evaluate('document.activeElement.closest("#usage-column-menu") !== null')
         page.keyboard.press('Escape')
         expect(trigger).to_be_focused()
         records.evaluate('el => el.scrollIntoView({block: "start", behavior: "instant"})')
         snapshot('records')
+        if width < 1024:
+            details = records.locator('.admin-record-details').first
+            details.locator('summary').click()
+            expect(details).to_have_attribute('open', '')
+            expect(details).to_contain_text('/v1/chat/completions')
+            snapshot('record-detail')
+            details.locator('summary').click()
         tabs = tabs.get_by_role('button')
         tabs.nth(1).click()
+        error_table = records.locator('.passion-error-table')
+        expect(error_table).to_be_visible()
+        assert error_table.bounding_box()['width'] >= records.bounding_box()['width'] - 2, (width, theme)
         error_filter_toggle = records.locator('.p-filter-panel-toggle').first
         if error_filter_toggle.get_attribute('aria-expanded') == 'false':
             error_filter_toggle.click()
@@ -290,6 +317,36 @@ def check(browser, args, width, theme):
         expect(claims).to_contain_text('0.016750')
         claims.evaluate('el => el.scrollIntoView({block: "center"})')
         snapshot('claims')
+        expect(filters).to_have_count(0)
+        long_records = True
+        tabs.nth(0).click()
+        records.get_by_role('button', name='刷新', exact=True).click()
+        expect(records.get_by_text(long_model, exact=True)).to_have_count(3)
+        expect(records.get_by_text(long_model, exact=True).first).to_be_visible()
+        if width < 1024:
+            badge = records.get_by_test_id('request-type-badge').first
+            assert badge.bounding_box()['height'] <= 24, ('Request type must stay on one line', width, theme)
+        snapshot('long-records')
+        empty_records = True
+        page.reload()
+        empty = records.locator('.p-empty')
+        expect(empty).to_be_visible()
+        expect(records.locator('.usage-record-pagination')).to_have_count(0)
+        snapshot('empty')
+        empty_height = records.locator('.admin-table-empty').bounding_box()['height']
+        assert empty_height < 150, (width, theme, empty_height, empty.evaluate('''el => {
+          const nodes = [];
+          for (let node = el; node && !node.matches('.usage-records-surface'); node = node.parentElement) {
+            const style = getComputedStyle(node);
+            nodes.push({ className: node.className, height: node.getBoundingClientRect().height,
+              minHeight: style.minHeight, padding: style.padding });
+          }
+          return nodes;
+        }'''))
+        tabs.nth(1).click()
+        expect(error_table.locator('.p-empty')).to_be_visible()
+        tabs.nth(2).click()
+        expect(records.locator('.usage-empty-response-panel .p-empty')).to_be_visible()
         assert not errors, errors
     except Exception:
         print(requests, errors, page.locator('body').inner_text()[-1200:], page.locator('.user-usage-workspace h1').evaluate('''el => {

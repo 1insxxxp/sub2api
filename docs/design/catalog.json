@@ -7,7 +7,7 @@
     "PDateRangePicker",
     "PAppShell", "PBadge", "PButton", "PChartFrame", "PCheckbox", "PCodeBlock", "PCombobox", "PDialog",
     "PConfirmDialog", "PDataTable", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput",
-    "PListToolbar", "PNumberInput", "PPageHeader", "PPagination", "PProgress", "PRadioGroup", "PRecordCard", "PSegmentedControl", "PTabs", "PTooltip",
+    "PFilterPanel", "PListToolbar", "PNumberInput", "PPageHeader", "PPagination", "PProgress", "PRadioGroup", "PRecordCard", "PSegmentedControl", "PTabs", "PTooltip",
     "PSelect", "PSettingsSection", "PStat", "PStatusBadge", "PSwitch", "PTable", "PTextarea",
     "PAvatar", "PErrorState", "PIllustration", "PSearchInput", "PSkeleton", "PSpinner", "PToast", "PThemePicker"
   ],
@@ -66,7 +66,7 @@
     { "name": "PAppShell", "layer": "layout", "existing": ["components/layout/AppLayout.vue", "components/layout/AppHeader.vue", "components/layout/AppSidebar.vue"], "action": "adapt" },
     { "name": "PPageHeader", "layer": "layout", "existing": [], "action": "extract" },
     { "name": "PListToolbar", "layer": "layout", "existing": ["components/admin/AdminListToolbar.vue"], "action": "extend" },
-    { "name": "PFilterPanel", "layer": "layout", "existing": [], "action": "extract" },
+    { "name": "PFilterPanel", "layer": "layout", "existing": ["components/passion/layout/PFilterPanel.vue"], "action": "extract" },
     { "name": "PBatchBar", "layer": "layout", "existing": [], "action": "extract" },
     { "name": "PDetailPanel", "layer": "layout", "existing": [], "action": "extract" },
     { "name": "PSettingsSection", "layer": "layout", "existing": [], "action": "extract" }

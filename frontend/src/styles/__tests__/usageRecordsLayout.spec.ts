@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest'
 
 const currentDir = dirname(fileURLToPath(import.meta.url))
 const source = readFileSync(resolve(currentDir, '../usage-records.css'), 'utf8')
+const view = readFileSync(resolve(currentDir, '../../views/user/UsageView.vue'), 'utf8')
 
 describe('usage records responsive layout', () => {
   it('keeps desktop filters full-width under the record navigation', () => {
-    expect(source).toContain('grid-template-areas:\n      "tabs toolbar"\n      "filters filters"\n      "content content"\n      "pagination pagination";')
+    expect(view).toContain('<PFilterPanel layout="bar"')
+    expect(source).toMatch(/\.usage-records-section\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/)
     expect(source).not.toContain('minmax(208px, 232px)')
     expect(source).toContain('grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));')
   })
@@ -18,6 +20,8 @@ describe('usage records responsive layout', () => {
     expect(source).toContain('overflow-wrap: anywhere;')
     expect(source).toContain('.admin-table-empty { padding-block: 20px; }')
     expect(source).not.toContain('!important')
-    expect(source).toContain('.p-illustration[data-scene="empty"] { width: 84px; height: 60px; }')
+    expect(source).toContain('.workspace-records .admin-empty-state')
+    expect(source).toContain('.admin-empty-cell > .admin-empty-state { padding: 0; }')
+    expect(view).toContain('v-show="usageAnalyticsExpanded"')
   })
 })

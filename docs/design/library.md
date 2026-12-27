@@ -93,6 +93,7 @@ const name = ref('')
 | `PToast` | 必传 id、message、dismissLabel，可选 title、tone、action 和 duration。全站通过 `common/Toast.vue` 渲染应用队列，独立宿主可使用 `useToastQueue`。最多挂载三条，挂载后计时，悬停、聚焦或文档隐藏时暂停。 |
 | `SidebarAccountPopover` | `AppSidebar` 配合 `SidebarItemsPanel`。传入过滤后的 items 和 compact；面板发出 reorder、visibility、reset、close，账户层持久化。固定只限制隐藏，不限制排序。详见[导航规范](specs/navigation.md)。 |
 | `PAppShell`、`PPageHeader` | 外壳必传 navigationLabel、closeLabel。navigation 插槽取得 close，在窄屏切换页面后调用。页面头必传 title，actions 只承载该页主操作。 |
+| `PFilterPanel` | 必传 `label`，可传 `activeCount`、`layout=rail/bar`，默认 rail。bar 把页签等导航放入 `leading`，工具动作直接放入 `actions`，不再嵌套完整工具栏；字段使用默认插槽。1024px 起默认展开，手机和平板默认收起，跨断点恢复默认展开状态且不清空条件。没有字段时不显示展开按钮。按钮公开 `aria-expanded` 与唯一 `aria-controls`，隐藏聚焦字段前回焦触发按钮。 |
 | `PListToolbar`、`PSettingsSection` | 列表工具栏支持 `v-model:filters-open`、`filterLabel`、`activeFilters` 和搜索、筛选、操作插槽。设置段支持 title、description、dirty、saving、layout、aside、actions，单字段绑定默认插槽的 controlAttrs。 |
 | `WorkspaceSettings` | `PPageHeader` 的 embedded 用于子页面。`PTabs` 以 orientation 和 listTarget 将纵向目录放入 `SidebarSections`，无宿主时回到横向。账户长页使用锚点。详见[导航规范](specs/navigation.md)。 |
 

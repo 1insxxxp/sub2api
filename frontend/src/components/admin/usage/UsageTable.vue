@@ -364,7 +364,10 @@
           <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
         </template>
 
-        <template #empty><EmptyState :message="t('usage.noRecords')" /></template>
+        <template #empty>
+          <PEmptyState v-if="passion" compact icon="inbox" :title="t('usage.noRecords')" />
+          <EmptyState v-else :message="t('usage.noRecords')" />
+        </template>
       </DataTable>
     </div>
   </div>
@@ -672,6 +675,7 @@ function accountBilled(row: { total_cost?: number | null; account_stats_cost?: n
 
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import { PEmptyState } from '@/components/passion'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import Icon from '@/components/icons/Icon.vue'

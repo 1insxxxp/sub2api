@@ -292,7 +292,7 @@ region有label。关闭前若焦点在内部，由触发器控制层恢复合理
 
 ### 兼容
 
-规划组件。和PListToolbar filters插槽组合时只设一个展开region，避免重复容器与重复标题。
+当前预览提供 `label`、`activeCount` 和 `layout='rail'|'bar'`，默认 rail；尚未实现目标接口的受控 `open`、自定义 `id` 与公开 `focusFirst`。1024px 起默认展开，窄屏默认收起，跨断点恢复默认展开状态，字段值由父层保留。bar 作为列表顶部的全宽筛选面板，`leading` 放页签，`actions` 直接放操作按钮，默认插槽放字段；未提供字段时隐藏展开按钮和内容区。窄屏页签独占一行，筛选按钮与工具动作在下一行对齐，字段单列。组件提供具名 section、唯一内容 ID、`aria-expanded` 和 `aria-controls`，跨断点收起时先把内部焦点移回触发按钮。和 PListToolbar 组合时只设一个展开区域，避免在 actions 中嵌套完整工具栏。
 
 ### 验收
 

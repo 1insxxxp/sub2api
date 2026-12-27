@@ -201,6 +201,9 @@
 .p-combobox .p-input { cursor: text; }
 .p-combobox .p-input > svg { flex: none; color: var(--p-color-text-secondary); pointer-events: none; }
 .p-option-message { display: flex; align-items: center; gap: var(--p-space-8); padding-inline: var(--p-space-8); min-height: var(--p-target); font: var(--p-type-label); }
+.p-combobox-clear { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: var(--p-radius-small); background: transparent; color: var(--p-color-text-secondary); }
+.p-combobox-clear:hover { background: var(--p-color-hover); color: var(--p-color-text); }
+.p-combobox-custom-label { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
 
 /* Data and feedback */
 .passion-ui [data-tone] { --ink: var(--p-color-text-secondary); --tint: var(--p-color-surface-muted); color: var(--ink); }
@@ -325,6 +328,25 @@
 .p-controls > .p-actions { margin-inline-start: auto; }
 .p-search { flex: 1 1 var(--p-layout-search-min); max-width: var(--p-layout-search-max); }
 .p-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); align-items: end; gap: 12px; }
+.p-filter-panel { min-width: 0; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
+.p-filter-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; min-height: 48px; padding: 6px 12px; }
+.p-filter-panel-toggle { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: max(var(--p-target), 36px); color: var(--p-color-text); font: var(--p-type-label); font-weight: 600; }
+.p-filter-panel-toggle > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-filter-panel-count { display: inline-grid; min-width: 20px; height: 20px; place-items: center; border-radius: 10px; background: var(--p-color-surface-muted); color: var(--p-color-text-secondary); font: var(--p-type-caption); font-weight: 600; }
+.p-filter-panel-toggle > .p-icon { color: var(--p-color-text-secondary); transition: transform var(--p-motion-feedback); }
+.p-filter-panel-chevron-expanded { transform: rotate(180deg); }
+.p-filter-panel-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+.p-filter-panel-content { display: grid; min-width: 0; gap: 12px; padding: 4px 12px 12px; }
+.p-filter-panel[data-layout="bar"] { border: 0; background: transparent; }
+.p-filter-panel[data-layout="bar"] .p-filter-panel-header { flex-wrap: wrap; min-height: 0; gap: 8px; padding: 0; }
+.p-filter-panel-leading { min-width: 0; margin-inline-end: auto; }
+.p-filter-panel[data-layout="bar"] .p-filter-panel-toggle { padding-inline: 10px; border: 1px solid var(--p-color-border-control); border-radius: var(--p-radius-control); background: var(--p-color-surface); font-weight: 500; }
+.p-filter-panel[data-layout="bar"] .p-filter-panel-toggle:hover { background: var(--p-color-hover); }
+.p-filter-panel[data-layout="bar"] .p-filter-panel-toggle[aria-expanded="true"] { background: var(--p-color-active); }
+.p-filter-panel[data-layout="bar"] .p-filter-panel-content { padding: 16px 0 4px; }
+@media (max-width: 767px) {
+  .p-filter-panel[data-layout="bar"] .p-filter-panel-leading { flex: 1 0 100%; }
+}
 .p-settings { display: grid; gap: 16px; border-block-start: 1px solid var(--p-color-border-subtle); padding-block: 24px; }
 .p-settings[data-layout="split"] p, .p-page-header p { margin-block-start: 4px; }
 .p-settings[data-layout="panel"] {
@@ -364,6 +386,9 @@
 @media (min-width: 1024px) {
   .p-shell { grid-template-columns: var(--p-size-sidebar-expanded) minmax(0, 1fr); }
   .p-settings { grid-template-columns: minmax(180px, 30%) minmax(0, var(--p-layout-form-max)); gap: 32px; }
+  .p-filter-panel[data-layout="rail"] { border: 0; border-inline-end: 1px solid var(--p-color-border-subtle); border-radius: 0; background: transparent; }
+  .p-filter-panel[data-layout="rail"] .p-filter-panel-header { padding: 0 12px 12px 0; border-block-end: 1px solid var(--p-color-border-subtle); }
+  .p-filter-panel[data-layout="rail"] .p-filter-panel-content { gap: 16px; padding: 16px 12px 0 0; }
 }
 @media (max-width: 639px) {
   .p-search { flex-basis: 100%; max-width: none; }
