@@ -86,9 +86,16 @@ def check(browser, args, width, theme, mode):
     if mode == 'workspace':
         expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
         rail = page.locator('.floating-support .support-toolbar')
-        assert root.evaluate('''(el, rail) => el.getBoundingClientRect().right <=
-          Math.max(0, rail.getBoundingClientRect().left)''', rail.element_handle()), (
-            width, theme, root.bounding_box(), rail.bounding_box())
+        expect(rail).to_be_visible()
+        toggle = rail.locator('[data-test="support-toolbar-toggle"]')
+        state = toggle.get_attribute('aria-expanded')
+        assert state in ('true', 'false')
+        before = root.bounding_box()
+        for expected in ('true' if state == 'false' else 'false', state):
+            toggle.click()
+            expect(toggle).to_have_attribute('aria-expanded', expected)
+            after = root.bounding_box()
+            assert (after['x'], after['width']) == (before['x'], before['width']), (width, before, after)
     search_input = root.locator('.status-filters .p-input input').first
     search_input.press('Tab')
     page.keyboard.press('Shift+Tab')
