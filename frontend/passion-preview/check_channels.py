@@ -9,6 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from check_orders import SETTINGS, USER
 from check_public import intercept
+from workspace_assertions import assert_support_toolbar_clearance
 
 
 def catalog():
@@ -25,6 +26,27 @@ def catalog():
         result.append(dict(name=name, description='文本与图像模型', platforms=[dict(platform=platform,
                            groups=[group], supported_models=[])]))
     return result
+
+
+def assert_neutral_workspace_selection(option):
+    colors = option.evaluate('''el => {
+      const scope = el.closest('.passion-ui');
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:fixed;visibility:hidden;background:var(--p-color-active);color:var(--p-color-text);';
+      scope.append(probe);
+      const expected = getComputedStyle(probe);
+      const actual = getComputedStyle(el);
+      const result = {
+        background: actual.backgroundColor,
+        active: expected.backgroundColor,
+        color: actual.color,
+        text: expected.color,
+      };
+      probe.remove();
+      return result;
+    }''')
+    assert colors['background'] == colors['active'], colors
+    assert colors['color'] == colors['text'], colors
 
 
 def check(browser, args, width, theme):
@@ -71,6 +93,7 @@ def check(browser, args, width, theme):
     root = page.locator('.channel-workspace')
     expect(root).to_have_attribute('data-theme', theme, timeout=15000)
     expect(root).to_have_attribute('data-palette', palette)
+    assert_support_toolbar_clearance(page, '.channel-workspace', ('channels', width, theme))
     root.locator('.p-empty button').click()
     expect(root.get_by_test_id('rate-fallback-warning')).to_be_visible()
     root.get_by_test_id('channel-refresh').click()
@@ -84,18 +107,24 @@ def check(browser, args, width, theme):
     assert root.evaluate('''el => [el, ...el.querySelectorAll('.model-card-surface, .metric-line, .channel-filters')]
         .every(node => node.scrollWidth <= node.clientWidth + 1) && el.getBoundingClientRect().right <= innerWidth + 1''')
     if args.screenshots:
-        page.locator('.toast').first.wait_for(state='hidden', timeout=9000)
+        page.locator('.toast-panel').first.wait_for(state='hidden', timeout=9000)
         page.screenshot(path=args.screenshots / f'catalog-{width}-{theme}.png')
     if width < 1280:
         trigger = root.get_by_test_id('channel-picker-trigger')
         trigger.tap()
         picker = page.get_by_test_id('channel-picker-dialog')
         expect(picker.get_by_test_id('channel-picker-search')).to_be_focused()
+        selected = picker.locator('.picker-option[aria-selected="true"]')
+        expect(selected).to_have_count(1)
+        assert_neutral_workspace_selection(selected)
         picker.get_by_test_id('channel-picker-search').fill('gemini')
         expect(picker.get_by_test_id('channel-picker-option')).to_have_count(1)
         picker.get_by_test_id('channel-picker-option').tap()
         expect(trigger).to_be_focused()
     else:
+        selected = root.locator('.channel-option[aria-selected="true"]')
+        expect(selected).to_have_count(1)
+        assert_neutral_workspace_selection(selected)
         root.get_by_test_id('channel-nav-item').first.press('End')
         expect(root.get_by_test_id('channel-nav-item').last).to_be_focused()
     expect(root.get_by_test_id('channel-detail-name')).to_have_text('Beta')

@@ -1,6 +1,7 @@
 <template>
   <AppLayout>
-    <div v-bind="appearance" class="passion-ui channel-workspace">
+    <div v-bind="appearance" class="passion-ui user-workspace channel-workspace">
+      <PPageHeader :title="t('availableChannels.title')" :description="t('availableChannels.description')" />
       <PEmptyState v-if="failed && !channels.length" :title="t('common.error')" compact>
         <template #action><PButton @click="loadChannels">{{ t('common.retry') }}</PButton></template>
       </PEmptyState>
@@ -36,7 +37,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { PButton, PEmptyState } from '@/components/passion'
+import { PButton, PEmptyState, PPageHeader } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import AvailableChannelCatalog from '@/components/channels/AvailableChannelCatalog.vue'
 import AvailableChannelsToolbar from '@/components/channels/AvailableChannelsToolbar.vue'
