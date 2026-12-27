@@ -628,6 +628,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .plugins-page { min-width: 0; color: var(--p-color-text); }
+@media (min-width: 1024px) {
+  .plugins-page { padding-inline-end: var(--p-space-40); }
+}
 .plugin-notes { margin-block-end: var(--p-space-24); padding-block-end: var(--p-space-16); border-block-end: 1px solid var(--p-color-border-subtle); color: var(--p-color-text-secondary); font: var(--p-type-label); }
 .plugin-notes summary { width: fit-content; min-height: var(--p-size-touch-target); padding-block: var(--p-space-8); cursor: pointer; color: var(--p-color-text); }
 .plugin-notes summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; border-radius: var(--p-radius-small); }

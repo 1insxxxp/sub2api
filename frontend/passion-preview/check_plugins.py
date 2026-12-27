@@ -147,6 +147,13 @@ def check(browser, args, width, theme):
     assert panel.locator('.plugin-card button').evaluate_all('''nodes=>nodes.every(node=>{
       const r=node.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.height>=36;
     })''')
+    if width >= 1024:
+        content_box = panel.locator('.plugin-grid').bounding_box()
+        toolbar_box = page.locator('.floating-support .support-toolbar').bounding_box()
+        assert content_box and toolbar_box
+        assert content_box['x'] + content_box['width'] <= toolbar_box['x'] - 8, (
+            f'plugin content overlaps floating toolbar at {width}px: {content_box=} {toolbar_box=}'
+        )
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'plugins-{width}-{theme}.png', full_page=True, animations='disabled')
     card.locator('input[type=range]').fill('37')
