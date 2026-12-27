@@ -4048,7 +4048,8 @@
       ],
       "remaining": [
         "真实iOS、Android、读屏和软键盘验收",
-        "真实插件进程、可信安装包及生产二次验证联调未执行"
+        "真实插件进程、可信安装包及生产二次验证联调未执行",
+        "1440px合成截图中右侧浮动工具栏压到第二张插件卡片内容边缘；待工具栏调整合入后复测"
       ],
       "evidence": [
         "frontend/src/views/admin/__tests__/PluginsView.spec.ts",
