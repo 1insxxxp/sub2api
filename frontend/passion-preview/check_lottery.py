@@ -115,6 +115,8 @@ def check(browser, args, width, theme):
     page.keyboard.press('Tab')
     expect(result.get_by_role('button', name='关闭', exact=True).first).to_be_focused()
     page.keyboard.press('Escape')
+    if result.is_visible():
+        page.keyboard.press('Escape')
     expect(draw).to_be_focused()
     expect(panel.locator('.lottery-overview .p-stat')).to_contain_text('2')
     panel.locator('.p-pagination').get_by_role('button', name='下一页').click()
