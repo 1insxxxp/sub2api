@@ -185,6 +185,18 @@ def check(browser, args, width, theme):
             filters.click()
         expect(filter_content).to_be_visible()
         selects = records.locator('.usage-filter-grid [role="combobox"]')
+        if width in (320, 390):
+            rows = records.locator('.usage-log-filters > div').evaluate_all('''fields => {
+              const counts = new Map();
+              for (const field of fields) {
+                const y = Math.round(field.getBoundingClientRect().bottom);
+                counts.set(y, (counts.get(y) || 0) + 1);
+              }
+              return [...counts.values()];
+            }''')
+            assert rows == [1, 1, 1, 2, 2], (width, theme, rows)
+            for control in selects.all()[-4:]:
+                assert control.bounding_box()['height'] == 44, (width, theme, control.bounding_box(), control.evaluate('el => el.outerHTML.slice(0, 450)'))
         focus_control = selects.nth(1)
         focus_control.focus()
         expected_focus = 'rgb(82, 82, 91)' if theme == 'light' else 'rgb(212, 212, 216)'
@@ -296,6 +308,9 @@ def check(browser, args, width, theme):
         records.evaluate('el => el.scrollIntoView({block: "start", behavior: "instant"})')
         rail = page.locator('.usage-dock .support-toolbar')
         expect(rail).to_be_visible()
+        arrow = rail.locator('[data-test="support-toolbar-toggle"] svg').bounding_box()
+        assert arrow and arrow['x'] + arrow['width'] <= width, (width, theme, arrow)
+        assert abs(arrow['x'] + arrow['width'] / 2 - (rail.bounding_box()['x'] + width) / 2) <= 1, (width, theme, arrow)
         if width >= 1024:
             rail_box = rail.bounding_box()
             records_box = records.bounding_box()

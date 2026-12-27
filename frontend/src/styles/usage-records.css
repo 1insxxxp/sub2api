@@ -229,3 +229,15 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-wor
   }
   .usage-error-detail .p-dialog-body > div > .grid { grid-template-columns: minmax(0, 1fr); }
 }
+@container usage-filters (min-width: 280px) and (max-width: 599px) {
+  .user-usage-workspace .usage-record-filter-panel .usage-log-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--p-space-12);
+  }
+  .user-usage-workspace .usage-log-filters > :nth-child(-n+3) { grid-column: 1 / -1; }
+  .user-usage-workspace .usage-log-filters > :nth-child(n+4) .p-select-trigger {
+    gap: var(--p-space-4);
+    padding-inline: var(--p-space-8);
+  }
+  .user-usage-workspace .usage-log-filters > :last-child:nth-child(even) { grid-column: 1 / -1; }
+}

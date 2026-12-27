@@ -85,6 +85,33 @@ def check(browser, args, width, theme, mode):
     expect(root.locator('.model-row')).to_have_count(24)
     if mode == 'workspace':
         expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
+        rail = page.locator('.floating-support .support-toolbar')
+        assert root.evaluate('''(el, rail) => el.getBoundingClientRect().right <=
+          Math.max(0, rail.getBoundingClientRect().left)''', rail.element_handle()), (
+            width, theme, root.bounding_box(), rail.bounding_box())
+    search_input = root.locator('.status-filters .p-input input').first
+    search_input.press('Tab')
+    page.keyboard.press('Shift+Tab')
+    expect(search_input).to_be_focused()
+    search_focus = search_input.evaluate('''element => {
+      const wrapper = element.closest('.p-input');
+      const input = getComputedStyle(element);
+      const shell = getComputedStyle(wrapper);
+      return { outline: input.outlineStyle, shadow: input.boxShadow, shellOutline: shell.outlineStyle,
+               shellShadow: shell.boxShadow };
+    }''')
+    assert search_focus == {
+        'outline': 'none', 'shadow': 'none', 'shellOutline': 'none', 'shellShadow': 'none',
+    }, (mode, width, theme, search_focus)
+    group_trigger = root.locator('.status-filters .p-select-trigger, .status-filters .select-trigger').first
+    group_trigger.press('Tab')
+    page.keyboard.press('Shift+Tab')
+    expect(group_trigger).to_be_focused()
+    group_focus = group_trigger.evaluate('''element => {
+      const style = getComputedStyle(element);
+      return { outline: style.outlineStyle, shadow: style.boxShadow };
+    }''')
+    assert group_focus == {'outline': 'none', 'shadow': 'none'}, (mode, width, theme, group_focus)
     assert root.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     assert root.evaluate('''e => [...e.querySelectorAll('.model-row')].every(n => n.scrollWidth <= n.clientWidth + 1)''')

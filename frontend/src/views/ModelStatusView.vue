@@ -692,6 +692,9 @@ onBeforeUnmount(() => {
 .status-home-link:hover { text-decoration: underline; }
 .status-filters { display: flex; align-items: center; gap: var(--p-space-8); }
 .status-filters :deep(.p-query) { flex: 1 1 320px; max-width: var(--p-layout-search-max); }
+.status-filters :deep(.p-input:focus-within) { box-shadow: none; }
+.status-filters :deep(:is(.p-select-trigger, .select-trigger):is(:focus, :focus-visible, :focus-within)) { box-shadow: none !important; --tw-ring-shadow: 0 0 #0000; }
+.status-filters :deep(.select-trigger-open) { box-shadow: none !important; --tw-ring-shadow: 0 0 #0000; }
 .status-filters :deep(.p-select) { flex: 0 1 240px; min-width: 0; }
 .status-filters :deep(.p-select-trigger > span), .group-context-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status-filters :deep(.p-options [role=option]) { overflow-wrap: anywhere; }

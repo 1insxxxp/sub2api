@@ -128,7 +128,29 @@ describe('fixed support tools', () => {
     expect(view.text()).toContain('Synthetic reply')
   })
 
-  it('defaults to a tucked rail only on usage, then honors the explicit toolbar choice', async () => {
+  it('responds to tablet breakpoints until the user chooses a toolbar state', async () => {
+    const query = Object.assign(new EventTarget(), { matches: false })
+    vi.stubGlobal('matchMedia', (media: string) => media === '(max-width: 1199px)' ? query : new EventTarget())
+    const { view, router } = await render()
+    const toggle = () => view.get('[data-test="support-toolbar-toggle"]')
+    const resize = async (compact: boolean) => {
+      query.matches = compact
+      query.dispatchEvent(new Event('change'))
+      await flushPromises()
+    }
+    await resize(true)
+    expect(toggle().attributes('aria-expanded')).toBe('false')
+    await resize(false)
+    expect(toggle().attributes('aria-expanded')).toBe('true')
+    await router.push('/model-status')
+    await flushPromises()
+    expect(toggle().attributes('aria-expanded')).toBe('false')
+    await toggle().trigger('click')
+    await resize(true)
+    expect(toggle().attributes('aria-expanded')).toBe('true')
+  })
+
+  it('defaults to a tucked rail on reading pages, then honors the explicit toolbar choice', async () => {
     const { view, router } = await render()
     const rail = () => view.get('[data-test="support-toolbar-toggle"]').attributes('aria-expanded')
     expect(rail()).toBe('true')
