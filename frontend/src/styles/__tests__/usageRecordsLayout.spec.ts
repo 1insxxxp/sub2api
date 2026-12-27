@@ -15,6 +15,14 @@ describe('usage records responsive layout', () => {
     expect(source).toContain('grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));')
   })
 
+  it('keeps expanded analytics compact when there is no usage data', () => {
+    expect(view).toContain('v-if="usageAnalyticsEmpty"')
+    expect(view).toContain('const usageAnalyticsEmpty = computed(() => {')
+    expect(source).toContain('.user-usage-workspace .usage-analytics-empty')
+    expect(source).toContain('min-height: 88px;')
+    expect(source).toContain('min-height: 72px;')
+  })
+
   it('keeps mobile controls readable and empty states compact', () => {
     expect(source).toContain('white-space: normal;')
     expect(source).toContain('overflow-wrap: anywhere;')

@@ -27,6 +27,10 @@
         <PErrorState v-else :title="t('nav.usage')" :message="t('usage.statsUnavailable')" retryable :retry-label="t('common.retry')" @retry="loadStats" />
 
         <div id="usage-analytics-content" v-show="usageAnalyticsExpanded" class="usage-analytics-content">
+          <div v-if="usageAnalyticsEmpty" class="usage-analytics-empty">
+            <PEmptyState compact icon="chart" :title="t('common.noData')" />
+          </div>
+          <template v-else>
             <div class="usage-chart-granularity">
               <span class="usage-control-label">{{ t('admin.dashboard.granularity') }}</span>
               <div class="w-28">
@@ -80,6 +84,7 @@
               />
               <TokenUsageTrend v-if="!chartsFailed" detailed class="workspace-chart" :trend-data="trendData" :loading="chartsLoading" />
             </div>
+          </template>
         </div>
       </section>
 
@@ -1005,6 +1010,19 @@ const loadStats = async () => {
 
 const modelsFailed = ref(false)
 const chartsFailed = ref(false)
+const usageAnalyticsEmpty = computed(() => {
+  const stats = usageStats.value
+  const hasData = Boolean(
+    stats?.total_requests || stats?.total_tokens || stats?.total_actual_cost ||
+    requestedModelStats.value.length || groupStats.value.length ||
+    inboundEndpointStats.value.length || upstreamEndpointStats.value.length ||
+    endpointPathStats.value.length || trendData.value.length,
+  )
+
+  return !hasData && !endpointStatsLoading.value && !modelStatsLoading.value &&
+    !chartsLoading.value && !modelsFailed.value && !chartsFailed.value
+})
+
 const loadModelStats = async () => {
   modelsFailed.value = false
   const seq = ++modelStatsReqSeq

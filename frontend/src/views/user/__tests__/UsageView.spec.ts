@@ -415,6 +415,35 @@ describe('user UsageView', () => {
     localStorage.removeItem('user-usage-analytics-expanded')
   })
 
+  it('shows a compact analytics empty state when the selected period has no usage', async () => {
+    localStorage.removeItem('user-usage-analytics-expanded')
+    getStats.mockResolvedValue({
+      total_requests: 0,
+      total_input_tokens: 0,
+      total_output_tokens: 0,
+      total_cache_tokens: 0,
+      total_tokens: 0,
+      total_cost: 0,
+      total_actual_cost: 0,
+      average_duration_ms: 0,
+      endpoints: [],
+      upstream_endpoints: [],
+      endpoint_paths: [],
+    })
+    getDashboardModels.mockResolvedValue({ models: [] })
+    getDashboardSnapshotV2.mockResolvedValue({ trend: [], groups: [] })
+
+    const wrapper = mountUsageView()
+    await flushPromises()
+    await wrapper.get('.usage-chart-toggle').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('.usage-analytics-empty').text()).toContain('common.noData')
+    expect(wrapper.find('.usage-chart-granularity').exists()).toBe(false)
+    wrapper.unmount()
+    localStorage.removeItem('user-usage-analytics-expanded')
+  })
+
   it('uses one unified segmented surface for all usage record tabs', async () => {
     const wrapper = mountUsageView()
     await flushPromises()
