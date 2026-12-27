@@ -7,6 +7,8 @@
 
 已知选项的单选，不承载自由输入。长目录搜索采用 PCombobox。
 
+在 PDialog 内选择订阅分组时，使用 PSelect 的 selected 插槽显示分组徽标，option 插槽展示分组名称和倍率。未命中选项时 selected 接收 undefined，调用方提供占位内容。弹层保留在对话框的 DOM 内，选中或按 Esc 后焦点回到触发器。
+
 公开 `Option<T>` 支持可选 `group?: string`。连续同组的选项在具名 `role="group"` 中展示，中性标题通过 `aria-labelledby` 关联。标题不改变原选项的值、顺序和索引，不进入方向键导航。Home、End 和方向键仍跨组跳过禁用项。平铺列表可省略 group，原用法不变。Vertex 与 Bedrock 创建地区选择复用此能力。Bedrock 编辑保留自由输入地区的原行为。
 
 ### 接口
@@ -18,7 +20,10 @@ type Props = Field & Control & {
   emptyLabel: string; clearLabel?: string
 }
 type Events = { 'update:modelValue': [value: Value | null]; 'update:open': [open: boolean] }
-type Slots = { option: Slot<{ option: Choice; selected: boolean; active: boolean }> }
+type Slots = {
+  selected: Slot<{ option: Choice | undefined }>
+  option: Slot<{ option: Choice; selected: boolean; active: boolean }>
+}
 type Methods = FocusMethods
 ```
 

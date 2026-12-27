@@ -86,6 +86,9 @@ describe('admin legacy page layout unification', () => {
       expect(source).toContain('<PDialog')
       expect(source).toContain('<PConfirmDialog')
       expect(source).not.toMatch(/window\.(confirm|prompt)\(/)
+    } else if (fileName === 'RedeemView.vue') {
+      expect(source.match(/<PDialog\b/g)).toHaveLength(3)
+      expect(source).toContain('<PFormField')
     } else {
       expect(source).toMatch(/admin-form-section|admin-list-surface|admin-choice-card/)
     }

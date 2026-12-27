@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
 import RedeemView from '../RedeemView.vue'
 import DataTable from '@/components/common/DataTable.vue'
@@ -126,6 +126,15 @@ const SelectStub = {
   `
 }
 
+async function chooseOption(wrapper: VueWrapper, testId: string, label: string) {
+  const trigger = wrapper.get('[data-test="' + testId + '"]')
+  await trigger.trigger('click')
+  const list = wrapper.get('[id="' + trigger.attributes('aria-controls') + '"]')
+  const option = list.findAll('[role="option"]').find(item => item.text() === label)
+  expect(option).toBeDefined()
+  await option!.trigger('click')
+}
+
 function stubMobileMatchMedia() {
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
@@ -221,7 +230,7 @@ describe('admin RedeemView batch update', () => {
     await flushPromises()
 
     await wrapper.get('[data-test="batch-field-status"]').setValue(true)
-    await wrapper.get('[data-test="batch-status-select"]').setValue('disabled')
+    await chooseOption(wrapper, 'batch-status-select', 'admin.redeem.status.disabled')
     await wrapper.get('[data-test="batch-field-notes"]').setValue(true)
     await wrapper.get('[data-test="batch-notes-input"]').setValue('maintenance')
     await wrapper.get('[data-test="batch-update-form"]').trigger('submit')
@@ -324,11 +333,11 @@ describe('admin RedeemView batch update', () => {
     await flushPromises()
     expect(wrapper.get<HTMLInputElement>('[data-test="threshold-exempt"]').element.checked).toBe(false)
 
-    await wrapper.get('[data-test="generate-code-type"]').setValue('subscription')
+    await chooseOption(wrapper, 'generate-code-type', 'admin.redeem.subscription')
     await flushPromises()
     expect(wrapper.find('[data-test="threshold-exempt"]').exists()).toBe(false)
 
-    await wrapper.get('[data-test="generate-code-type"]').setValue('concurrency')
+    await chooseOption(wrapper, 'generate-code-type', 'admin.redeem.concurrency')
     await flushPromises()
     expect(wrapper.find('[data-test="threshold-exempt"]').exists()).toBe(false)
   })
@@ -390,7 +399,7 @@ describe('admin RedeemView batch update', () => {
     await flushPromises()
     await wrapper.get('[data-test="generate-codes-open"]').trigger('click')
     await wrapper.get('[data-test="single-use-per-user"]').setValue(true)
-    await wrapper.get('[data-test="generate-code-type"]').setValue('invitation')
+    await chooseOption(wrapper, 'generate-code-type', 'admin.redeem.invitation')
     await flushPromises()
 
     expect(wrapper.find('[data-test="single-use-per-user"]').exists()).toBe(false)

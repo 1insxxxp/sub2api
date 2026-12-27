@@ -71,7 +71,8 @@ watch(() => [props.disabled, props.options], close)
     <button ref="trigger" v-bind="$attrs" type="button" class="p-select-trigger" role="combobox"
       :disabled="disabled" :aria-label="label" :aria-controls="listId" :aria-expanded="open"
       :aria-activedescendant="open ? activeId : undefined" @click="open ? close() : show()" @keydown="onKey">
-      <span>{{ selected?.label ?? placeholder ?? label }}</span><PIcon name="chevronDown" size="small" />
+      <slot name="selected" :option="selected"><span>{{ selected?.label ?? placeholder ?? label }}</span></slot>
+      <PIcon name="chevronDown" size="small" />
     </button>
     <div :id="listId" ref="panel" class="p-options" popover="manual" role="listbox" :aria-label="label" :data-open="open">
       <div v-for="(section, sectionIndex) in sections" :key="sectionIndex"
@@ -81,7 +82,10 @@ watch(() => [props.disabled, props.options], close)
         <div v-for="{ item, index } in section.items" :id="optionId(index)" :key="item.value" role="option"
           :aria-selected="item.value === value" :aria-disabled="!!item.disabled" :data-active="item === active"
           @mousedown.prevent @click="choose(item)">
-          <span>{{ item.label }}</span><PIcon v-if="item.value === value" name="check" size="small" />
+          <slot name="option" :option="item" :selected="item.value === value" :active="item === active">
+            <span>{{ item.label }}</span>
+          </slot>
+          <PIcon v-if="item.value === value" name="check" size="small" />
         </div>
       </div>
     </div>

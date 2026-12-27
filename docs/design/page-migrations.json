@@ -3667,11 +3667,21 @@
         {
           "path": "frontend/src/views/admin/RedeemView.vue",
           "publicComponents": [
+            "PBadge",
             "PButton",
+            "PCheckbox",
+            "PDialog",
+            "PFormField",
+            "PIcon",
             "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PNumberInput",
             "PPageHeader",
             "PSearchInput",
-            "PSelect"
+            "PSegmentedControl",
+            "PSelect",
+            "PTextarea"
           ]
         },
         {
@@ -3763,6 +3773,7 @@
       "regions": [
         "用户、分组、公告、审计、签到、渠道监控、渠道定价、套餐、优惠码、代理、兑换码和订阅管理列表",
         "紧凑桌面筛选工具栏、手机折叠筛选与活动条件计数、空数据、分页、手机展开明细与分组操作区",
+        "兑换码生成、订阅分组、批量修改与生成结果均可在窄屏弹窗中操作，保留一次领取和福利金额规则",
         "渠道监控页签、汇总开关和刷新周期",
         "用户即时搜索、批量操作和触控排序，角色与状态筛选使用公共 PSelect",
         "上下游错误规则页签、规则表格、编辑表单与长内容折行",
@@ -3786,6 +3797,9 @@
         "frontend/src/views/admin/orders/__tests__/PlanEditDialog.spec.ts",
         "frontend/src/views/admin/__tests__/AdminLegacyPagesLayout.spec.ts",
         "frontend/src/views/admin/__tests__/PromoCodesView.layout.spec.ts",
+        "frontend/src/views/admin/__tests__/RedeemView.batchUpdate.spec.ts",
+        "frontend/src/views/admin/__tests__/RedeemView.layout.spec.ts",
+        "frontend/passion-preview/check_redeem_dialogs.py",
         "frontend/src/views/admin/__tests__/ChannelsView.spec.ts",
         "frontend/src/components/common/__tests__/DataTable.spec.ts",
         "frontend/src/views/admin/__tests__/ProxiesView.filters.spec.ts",
