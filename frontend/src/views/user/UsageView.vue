@@ -17,8 +17,8 @@
             @click="toggleUsageAnalytics"
           >
             <template #leading><PIcon name="chart" /></template>
-            {{ t('usage.analytics.title') }}
-            <template #trailing><PIcon name="chevronDown" size="small" :class="{ 'rotate-180': usageAnalyticsExpanded }" /></template>
+            <span class="usage-chart-toggle-label">{{ t('usage.analytics.title') }}</span>
+            <template #trailing><PIcon name="chevronDown" size="small" class="usage-chart-toggle-chevron" :class="{ 'rotate-180': usageAnalyticsExpanded }" /></template>
           </PButton>
         </div>
 
@@ -27,7 +27,7 @@
         <PErrorState v-else :title="t('nav.usage')" :message="t('usage.statsUnavailable')" retryable :retry-label="t('common.retry')" @retry="loadStats" />
 
         <div id="usage-analytics-content" v-show="usageAnalyticsExpanded" class="usage-analytics-content">
-          <div v-if="usageAnalyticsEmpty" class="usage-analytics-empty">
+          <div v-if="usageAnalyticsEmpty" class="usage-analytics-empty" data-testid="usage-analytics-empty">
             <PEmptyState compact icon="chart" :title="t('common.noData')" />
           </div>
           <template v-else>
@@ -89,33 +89,23 @@
       </section>
 
       <section class="usage-records-section">
-      <div class="usage-records-controls">
-      <PFilterPanel layout="bar" class="usage-record-filter-panel" :label="t('common.filter')" :active-count="activeFilterCount">
-        <template #leading>
         <div data-testid="usage-record-tabs" class="usage-record-tabs usage-record-tabs-segmented" role="group" :aria-label="t('nav.usage')">
-        <button type="button" class="tab" :aria-pressed="activeTab === 'usage'" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
-          {{ t('usage.tabs.usage') }}
-        </button>
-        <button v-if="errorViewEnabled" type="button" class="tab" :aria-pressed="activeTab === 'errors'" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
-          {{ t('usage.tabs.errors') }}
-        </button>
-        <button data-testid="empty-response-tab" type="button" class="tab" :aria-pressed="activeTab === 'emptyResponses'" :class="{ 'tab-active': activeTab === 'emptyResponses' }" @click="switchToEmptyResponses">
-          {{ t('usage.tabs.emptyResponses') }}
-        </button>
+          <button type="button" class="tab" :aria-pressed="activeTab === 'usage'" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
+            {{ t('usage.tabs.usage') }}
+          </button>
+          <button v-if="errorViewEnabled" type="button" class="tab" :aria-pressed="activeTab === 'errors'" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
+            {{ t('usage.tabs.errors') }}
+          </button>
+          <button data-testid="empty-response-tab" type="button" class="tab" :aria-pressed="activeTab === 'emptyResponses'" :class="{ 'tab-active': activeTab === 'emptyResponses' }" @click="switchToEmptyResponses">
+            {{ t('usage.tabs.emptyResponses') }}
+          </button>
         </div>
-        </template>
+        <div class="usage-records-layout" :class="{ 'usage-records-layout-flat': activeTab === 'emptyResponses' }">
+          <aside class="usage-filter-rail" :class="{ 'usage-filter-rail-empty': activeTab === 'emptyResponses' }">
+            <div class="usage-records-controls">
+      <PFilterPanel layout="rail" class="usage-record-filter-panel" :label="t('common.filter')" :active-count="activeFilterCount">
         <template #actions>
-        <div class="usage-record-toolbar" role="group" :aria-label="t('nav.usage')">
-          <PIconButton v-if="activeTab !== 'emptyResponses'" icon="x" :label="t('common.reset')" @click="resetFilters" />
-          <PButton v-if="activeTab === 'usage'" class="usage-export" :title="t('usage.exportCsv')" :aria-label="exporting ? t('usage.exporting') : t('usage.exportCsv')" :loading="exporting" @click="exportToCSV"><template #leading><PIcon name="download" /></template><span class="hidden sm:inline">{{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}</span></PButton>
-          <div v-if="activeTab !== 'emptyResponses'" class="usage-column-control" ref="columnDropdownRef" @keydown.esc.stop="closeColumnDropdown" @focusout="onColumnFocusOut">
-            <button ref="columnTriggerRef" type="button" data-testid="usage-column-settings" class="p-icon-button" :title="t('admin.users.columnSettings')" :aria-label="t('admin.users.columnSettings')" :aria-expanded="showColumnDropdown" aria-controls="usage-column-menu" @click="showColumnDropdown = !showColumnDropdown"><PIcon name="grid" /></button>
-            <div v-if="showColumnDropdown" id="usage-column-menu" class="usage-column-menu">
-              <button v-for="col in currentToggleableColumns" :key="col.key" type="button" :data-testid="`usage-column-toggle-${col.key}`" :aria-pressed="isCurrentColumnVisible(col.key)" @click="toggleCurrentColumn(col.key)"><span>{{ col.label }}</span><PIcon v-if="isCurrentColumnVisible(col.key)" name="check" /></button>
-            </div>
-          </div>
-          <PIconButton icon="refresh" :label="t('common.refresh')" :loading="currentPrimaryLoading" @click="refreshData" />
-        </div>
+        <PIconButton v-if="activeTab !== 'emptyResponses'" icon="x" :label="t('common.reset')" @click="resetFilters" />
         </template>
         <template v-if="activeTab !== 'emptyResponses'" #default>
           <div v-if="activeTab === 'errors'" class="usage-filter-grid">
@@ -174,7 +164,26 @@
           </div>
         </template>
       </PFilterPanel>
-      </div>
+            </div>
+          </aside>
+
+          <div class="usage-results-column">
+            <div class="usage-results-toolbar" role="group" :aria-label="t('nav.usage')">
+              <div class="usage-results-heading" aria-live="polite">
+                <span class="usage-results-label">{{ activeResultsLabel }}</span>
+                <span v-if="activeResultsTotal > 0" class="usage-results-count">{{ t('common.total') }} {{ activeResultsTotal.toLocaleString() }}</span>
+              </div>
+              <div class="usage-record-toolbar" role="group" :aria-label="t('nav.usage')">
+                <PButton v-if="activeTab === 'usage'" class="usage-export" :title="t('usage.exportCsv')" :aria-label="exporting ? t('usage.exporting') : t('usage.exportCsv')" :loading="exporting" @click="exportToCSV"><template #leading><PIcon name="download" /></template><span class="hidden sm:inline">{{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}</span></PButton>
+                <div v-if="activeTab !== 'emptyResponses'" class="usage-column-control" ref="columnDropdownRef" @keydown.esc.stop="closeColumnDropdown" @focusout="onColumnFocusOut">
+                  <button ref="columnTriggerRef" type="button" data-testid="usage-column-settings" class="p-icon-button" :title="t('admin.users.columnSettings')" :aria-label="t('admin.users.columnSettings')" :aria-expanded="showColumnDropdown" aria-controls="usage-column-menu" @click="showColumnDropdown = !showColumnDropdown"><PIcon name="grid" /></button>
+                  <div v-if="showColumnDropdown" id="usage-column-menu" class="usage-column-menu">
+                    <button v-for="col in currentToggleableColumns" :key="col.key" type="button" :data-testid="`usage-column-toggle-${col.key}`" :aria-pressed="isCurrentColumnVisible(col.key)" @click="toggleCurrentColumn(col.key)"><span>{{ col.label }}</span><PIcon v-if="isCurrentColumnVisible(col.key)" name="check" /></button>
+                  </div>
+                </div>
+                <PIconButton icon="refresh" :label="t('common.refresh')" :loading="currentPrimaryLoading" @click="refreshData" />
+              </div>
+            </div>
 
       <div v-if="activeTab === 'emptyResponses'" class="usage-empty-response-intro flex flex-col gap-2">
         <h3 class="text-sm font-semibold">{{ t('usage.emptyResponse.bulk.title') }}</h3>
@@ -195,10 +204,6 @@
       <PErrorState v-if="recordFailure" :title="t('nav.usage')" :message="recordFailure.title" retryable :retry-label="t('common.retry')" @retry="recordFailure?.retry()" />
       <template v-else-if="activeTab === 'usage'">
         <div class="usage-results-panel">
-        <div class="usage-results-meta">
-          <span class="usage-results-label">{{ t('usage.tabs.usage') }}</span>
-          <span v-if="pagination.total > 0" class="usage-results-count">{{ t('common.total') }} {{ pagination.total.toLocaleString() }}</span>
-        </div>
         <div class="workspace-records usage-records-surface">
           <UsageTable
             passion compact-mobile flat
@@ -233,10 +238,6 @@
       </template>
 
       <div v-else-if="activeTab === 'emptyResponses'" class="usage-results-panel">
-        <div class="usage-results-meta">
-          <span class="usage-results-label">{{ t('usage.tabs.emptyResponses') }}</span>
-          <span v-if="emptyResponsePagination.total > 0" class="usage-results-count">{{ t('common.total') }} {{ emptyResponsePagination.total.toLocaleString() }}</span>
-        </div>
         <div class="workspace-surface usage-records-surface usage-empty-response-panel overflow-hidden">
         <div v-if="emptyResponseLoading" class="usage-empty-response-loading"><PSpinner :label="t('common.loading')" /></div>
         <PEmptyState v-else-if="emptyResponseRows.length === 0" compact icon="inbox" :title="t('usage.emptyResponse.bulk.empty')" />
@@ -465,10 +466,6 @@
       </div>
 
       <div v-else-if="activeTab === 'errors' && errorViewEnabled" class="usage-results-panel">
-        <div class="usage-results-meta">
-          <span class="usage-results-label">{{ t('usage.tabs.errors') }}</span>
-          <span v-if="errorTotal > 0" class="usage-results-count">{{ t('common.total') }} {{ errorTotal.toLocaleString() }}</span>
-        </div>
         <UserErrorRequestsTable
           class="workspace-records"
           passion
@@ -484,6 +481,8 @@
           @ipGeoBatchFailed="handleIpGeoBatchFailed"
         />
       </div>
+          </div>
+        </div>
       </section>
     </div>
   </AppLayout>
@@ -748,6 +747,16 @@ const emptyResponsePagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),
   total: 0,
+})
+const activeResultsLabel = computed(() => {
+  if (activeTab.value === 'errors') return t('usage.tabs.errors')
+  if (activeTab.value === 'emptyResponses') return t('usage.tabs.emptyResponses')
+  return t('usage.tabs.usage')
+})
+const activeResultsTotal = computed(() => {
+  if (activeTab.value === 'errors') return errorTotal.value
+  if (activeTab.value === 'emptyResponses') return emptyResponsePagination.total
+  return pagination.total
 })
 const sortState = reactive({
   sort_by: 'created_at',
@@ -1032,15 +1041,16 @@ const loadStats = async () => {
 const modelsFailed = ref(false)
 const chartsFailed = ref(false)
 const usageAnalyticsEmpty = computed(() => {
-  const stats = usageStats.value
-  const hasData = Boolean(
-    stats?.total_requests || stats?.total_tokens || stats?.total_actual_cost ||
+  // Summary metrics can exist even when the chart endpoints return no
+  // buckets. In that case, rendering four empty chart shells consumes most
+  // of the first viewport and pushes the records below the fold.
+  const hasChartData = Boolean(
     requestedModelStats.value.length || groupStats.value.length ||
     inboundEndpointStats.value.length || upstreamEndpointStats.value.length ||
     endpointPathStats.value.length || trendData.value.length,
   )
 
-  return !hasData && !endpointStatsLoading.value && !modelStatsLoading.value &&
+  return !hasChartData && !endpointStatsLoading.value && !modelStatsLoading.value &&
     !chartsLoading.value && !modelsFailed.value && !chartsFailed.value
 })
 

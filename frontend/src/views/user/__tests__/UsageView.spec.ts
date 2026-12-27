@@ -251,9 +251,26 @@ describe('user UsageView', () => {
     await flushPromises()
     const toolbar = wrapper.get('.usage-record-toolbar')
     expect(toolbar.attributes('role')).toBe('group')
-    expect(toolbar.element.parentElement?.classList.contains('p-filter-panel-actions')).toBe(true)
+    expect(wrapper.get('.usage-results-toolbar').element.contains(toolbar.element)).toBe(true)
+    expect(toolbar.element.parentElement?.classList.contains('p-filter-panel-actions')).toBe(false)
+    expect(wrapper.get('.usage-records-layout').classes()).not.toContain('usage-records-layout-flat')
     expect(toolbar.find('.p-toolbar').exists()).toBe(false)
     expect(wrapper.get('.usage-records-surface')).toBeTruthy()
+  })
+
+  it('keeps filters in a rail and switches to a flat results layout for empty responses', async () => {
+    const wrapper = mountUsageView()
+    await flushPromises()
+
+    expect(wrapper.get('.usage-filter-rail').isVisible()).toBe(true)
+    expect(wrapper.get('.usage-results-column')).toBeTruthy()
+
+    await wrapper.get('[data-testid="empty-response-tab"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('.usage-records-layout').classes()).toContain('usage-records-layout-flat')
+    expect(wrapper.get('.usage-filter-rail').classes()).toContain('usage-filter-rail-empty')
+    wrapper.unmount()
   })
 
   it('uses shared Passion selectors for standard usage filters', async () => {
@@ -418,13 +435,16 @@ describe('user UsageView', () => {
   it('shows a compact analytics empty state when the selected period has no usage', async () => {
     localStorage.removeItem('user-usage-analytics-expanded')
     getStats.mockResolvedValue({
-      total_requests: 0,
-      total_input_tokens: 0,
-      total_output_tokens: 0,
-      total_cache_tokens: 0,
-      total_tokens: 0,
-      total_cost: 0,
-      total_actual_cost: 0,
+      // The summary endpoint can still have totals while the chart buckets
+      // are empty for the selected range. The page should keep the analytics
+      // area compact in that case.
+      total_requests: 8,
+      total_input_tokens: 240,
+      total_output_tokens: 160,
+      total_cache_tokens: 80,
+      total_tokens: 400,
+      total_cost: 0.08,
+      total_actual_cost: 0.04,
       average_duration_ms: 0,
       endpoints: [],
       upstream_endpoints: [],

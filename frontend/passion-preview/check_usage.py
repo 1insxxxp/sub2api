@@ -165,11 +165,18 @@ def check(browser, args, width, theme):
             expect(filter_content).to_be_visible()
             filter_box = records.locator('.usage-record-filter-panel').bounding_box()
             records_box = records.bounding_box()
-            assert filter_box and records_box and filter_box['width'] >= records_box['width'] - 2, (
-                'Desktop filters should span the record workspace', width, filter_box, records_box)
+            if width < 1440:
+                assert filter_box and records_box and filter_box['width'] >= records_box['width'] - 2, (
+                    'Tablet filters should span the record workspace', width, filter_box, records_box)
+            else:
+                assert filter_box and records_box and 220 <= filter_box['width'] < records_box['width'], (
+                    'Desktop filters should use the left rail', width, filter_box, records_box)
             filter_columns = records.locator('.usage-filter-grid').first.evaluate(
                 'el => getComputedStyle(el).gridTemplateColumns.split(" ").length')
-            assert filter_columns >= 2, ('Desktop filters should use available horizontal space', width, filter_columns)
+            if width < 1440:
+                assert filter_columns >= 2, ('Tablet filters should use available horizontal space', width, filter_columns)
+            else:
+                assert filter_columns == 1, ('Desktop rail filters should remain single-column', width, filter_columns)
             filter_rows = records.locator('.usage-filter-grid > div').evaluate_all('''fields => {
               const rows = new Map();
               for (const field of fields) {
@@ -178,7 +185,10 @@ def check(browser, args, width, theme):
               }
               return [...rows.values()];
             }''')
-            assert filter_rows == ([7] if filter_box['width'] >= 1088 else [3, 4]), (width, filter_rows)
+            if width < 1440:
+                assert filter_rows == ([7] if filter_box['width'] >= 1088 else [3, 4]), (width, filter_rows)
+            else:
+                assert filter_rows == [1, 1, 1, 1, 1, 1, 1], (width, filter_rows)
         else:
             expect(filter_content).to_be_hidden()
             snapshot('filters-collapsed')
@@ -220,7 +230,11 @@ def check(browser, args, width, theme):
         page.evaluate('window.scrollTo({ top: 0, behavior: "instant" })')
         page.wait_for_function('window.scrollY === 0')
         if default_expanded:
-            assert records.locator('.usage-records-surface').bounding_box()['y'] < 660, (width, theme)
+            surface_box = records.locator('.usage-records-surface').bounding_box()
+            if width < 1440:
+                assert surface_box and surface_box['y'] < 660, (width, theme, surface_box)
+            else:
+                assert surface_box and surface_box['x'] > records.bounding_box()['x'], (width, theme, surface_box)
         else:
             filters.click()
             expect(filter_content).to_be_hidden()
@@ -296,11 +310,16 @@ def check(browser, args, width, theme):
         expect(root.locator('.usage-analytics-content')).to_be_visible()
         snapshot('charts')
         rings = root.locator('.usage-analytics-content .usage-chart-ring')
-        expect(rings).to_have_count(3)
-        assert rings.evaluate_all('''els => els.every(el => {
-          const box = el.getBoundingClientRect();
-          return Math.abs(box.width - 132) < 1 && Math.abs(box.height - 132) < 1;
-        })'''), f'Inconsistent distribution chart at {width}/{theme}'
+        empty_analytics = root.get_by_test_id('usage-analytics-empty')
+        if empty_analytics.is_visible():
+            expect(rings).to_have_count(0)
+            expect(empty_analytics).to_contain_text('暂无数据')
+        else:
+            expect(rings).to_have_count(3)
+            assert rings.evaluate_all('''els => els.every(el => {
+              const box = el.getBoundingClientRect();
+              return Math.abs(box.width - 132) < 1 && Math.abs(box.height - 132) < 1;
+            })'''), f'Inconsistent distribution chart at {width}/{theme}'
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Page overflow at {width}/{theme}'
         toggle.click()
         expect(root.locator('.usage-analytics-content')).to_be_hidden()
@@ -318,8 +337,11 @@ def check(browser, args, width, theme):
         arrow = rail.locator('[data-test="support-toolbar-toggle"] svg').bounding_box()
         assert arrow and arrow['x'] + arrow['width'] <= width, (width, theme, arrow)
         assert abs(arrow['x'] + arrow['width'] / 2 - (rail.bounding_box()['x'] + width) / 2) <= 1, (width, theme, arrow)
+        rail_box = rail.bounding_box()
+        records_section_box = records.bounding_box()
+        assert rail_box and records_section_box and rail_box['x'] >= records_section_box['x'] + records_section_box['width'] - 1, (
+            'Support rail must stay outside the usage reading column', width, theme, rail_box, records_section_box)
         if width >= 1024:
-            rail_box = rail.bounding_box()
             records_box = records.bounding_box()
             assert rail_box['x'] >= records_box['x'] + records_box['width'] - 1, (width, rail_box, records_box)
             table = records.locator('.passion-usage-table .table-wrapper')
@@ -363,7 +385,10 @@ def check(browser, args, width, theme):
         tabs.nth(1).click()
         error_table = records.locator('.passion-error-table')
         expect(error_table).to_be_visible()
-        assert error_table.bounding_box()['width'] >= records.bounding_box()['width'] - 2, (width, theme)
+        if width < 1440:
+            assert error_table.bounding_box()['width'] >= records.bounding_box()['width'] - 2, (width, theme)
+        else:
+            assert error_table.bounding_box()['width'] >= 600, (width, theme, error_table.bounding_box())
         error_filter_toggle = records.locator('.p-filter-panel-toggle').first
         if error_filter_toggle.get_attribute('aria-expanded') == 'false':
             error_filter_toggle.click()
