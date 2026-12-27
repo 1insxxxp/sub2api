@@ -225,6 +225,13 @@ def check(browser, args, width, theme):
             filters.click()
             expect(filter_content).to_be_hidden()
             assert records.locator('.usage-records-surface').bounding_box()['y'] < 610, (width, theme)
+        if width in (320, 390):
+            surface = records.locator('.usage-records-surface')
+            expect(surface).to_be_visible()
+            top = surface.bounding_box()['y']
+            assert top <= (565 if width == 320 else 505), ('Mobile first record too low', width, theme, top)
+            cache = root.locator('.usage-cache-detail summary')
+            assert cache.bounding_box()['height'] >= 44, (width, theme, 'cache touch target')
         snapshot('overview')
         if not default_expanded:
             filters.click()

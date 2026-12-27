@@ -275,13 +275,15 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-wor
   .user-usage-workspace .workspace-records .admin-record-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--p-space-24); }
 }
 @media (max-width: 639px) {
-  .user-usage-workspace .usage-analytics-layout { gap: 12px; }
+  .passion-ui.user-usage-workspace, .user-usage-workspace .usage-records-section { gap: var(--p-space-12); }
+  .user-usage-workspace .usage-analytics-expanded { row-gap: var(--p-space-8); }
   .user-usage-workspace .usage-analytics-empty { min-height: 72px; }
-  .user-usage-workspace .usage-range-bar { display: flex; gap: 10px; padding-block-start: 12px; }
+  .user-usage-workspace .usage-range-bar { gap: var(--p-space-8); padding-block: 0 var(--p-space-12); }
   .user-usage-workspace .usage-range-bar > * { min-width: 0; }
   .user-usage-workspace .usage-range-bar > :first-child { flex: 1 1 204px; }
   .user-usage-workspace .usage-chart-toggle { flex: 1 1 124px; justify-content: space-between; }
-  .user-usage-workspace .passion-usage-stats { padding-block: 16px 12px; }
+  .user-usage-workspace .workspace-stats .passion-usage-stats { padding-block: var(--p-space-12); row-gap: var(--p-space-8); }
+  .user-usage-workspace .workspace-stats .usage-cache-detail { margin-block-start: 0; }
   .user-usage-workspace .usage-export { width: var(--p-size-touch-target); padding-inline: 0; }
   .user-usage-workspace .usage-record-toolbar { gap: 4px; }
   .user-usage-workspace .usage-record-filter-panel .p-filter-panel-toggle { gap: 4px; padding-inline: 8px; }
