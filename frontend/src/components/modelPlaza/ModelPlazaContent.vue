@@ -1,7 +1,6 @@
 <template>
   <div v-bind="appearance" class="passion-ui plaza-content" :aria-busy="loading">
-    <h1 v-if="embedded" class="p-visually-hidden">{{ t('modelPlaza.title') }}</h1>
-    <PPageHeader v-else :title="t('modelPlaza.title')" :description="t('modelPlaza.description')">
+    <PPageHeader :title="t('modelPlaza.title')" :description="embedded ? undefined : t('modelPlaza.description')">
       <template v-if="!isAuthenticated" #actions>
         <p class="anonymous"><PIcon name="infoCircle" size="small" />{{ t('modelPlaza.anonymousHint') }}</p>
       </template>
@@ -148,9 +147,25 @@ const filteredGroups = computed(() => {
 </script>
 
 <style scoped>
-.plaza-content { min-width: 0; background: transparent; }
+.plaza-content {
+  display: grid;
+  gap: var(--p-space-24);
+  min-width: 0;
+  background: transparent;
+}
 .anonymous, .plaza-loading { display: flex; align-items: center; gap: var(--p-space-6); color: var(--p-color-text-secondary); }
 .plaza-loading { justify-content: center; min-height: 240px; }
-.plaza-content .plaza-description { font: var(--p-type-body); margin-bottom: var(--p-space-20); }
-.plaza-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-32); margin-top: var(--p-space-24); }
+.plaza-content .plaza-description {
+  margin: 0;
+  padding: var(--p-space-12) var(--p-space-16);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+  font: var(--p-type-body);
+}
+.plaza-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); }
+@media (max-width: 639px) {
+  .plaza-content { gap: var(--p-space-16); }
+  .plaza-content .plaza-description { padding: var(--p-space-12); }
+}
 </style>

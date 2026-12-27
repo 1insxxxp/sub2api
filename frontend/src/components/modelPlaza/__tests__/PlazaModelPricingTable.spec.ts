@@ -822,4 +822,36 @@ describe('PlazaModelPricingTable 分时计价', () => {
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
     expect(wrapper.find('[title*="modelPlaza.table.timePricingRowHint"]').exists()).toBe(false)
   })
+
+  it('移动端价格卡片保留模型、双列价格、复制和按次价格', async () => {
+    const requestModel = tokenModel({
+      name: 'gemini-image-preview',
+      platform: 'gemini',
+      pricing: {
+        billing_mode: 'image',
+        input_price: null,
+        output_price: null,
+        cache_write_price: null,
+        cache_read_price: null,
+        image_input_price: null,
+        image_output_price: null,
+        per_request_price: 0.04,
+        intervals: []
+      },
+      official_pricing: null
+    })
+    const wrapper = mountTable([tokenModel(), requestModel], 0.5)
+
+    const cards = wrapper.findAll('.plaza-mobile-card')
+    expect(cards).toHaveLength(2)
+    expect(cards[0].text()).toContain('claude-sonnet')
+    expect(cards[0].find('.mobile-price-side.paid').text()).toContain('$1.50')
+    expect(cards[0].find('.mobile-price-side.official').text()).toContain('$3.00')
+    expect(cards[0].find('.mobile-price-side.paid').text()).toContain('modelPlaza.table.unitPerMillion')
+    expect(cards[1].find('.mobile-price-request').text()).toContain('$0.02')
+
+    await cards[0].get('button[aria-label="modelPlaza.table.copyModelId"]').trigger('click')
+    expect(copyToClipboard).toHaveBeenCalledWith('claude-sonnet')
+    wrapper.unmount()
+  })
 })

@@ -91,7 +91,8 @@ const longContextNote = computed(() => {
 </script>
 
 <style scoped>
-.plaza-group { min-width: 0; }
+.plaza-group { min-width: 0; padding-block-start: var(--p-space-20); border-block-start: 1px solid var(--p-color-border-subtle); }
+.plaza-group:first-child { padding-block-start: 0; border-block-start: 0; }
 header { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); margin-bottom: var(--p-space-12); }
 h2, p { display: flex; align-items: center; gap: var(--p-space-8); }
 h2 { flex-wrap: wrap; }
@@ -100,4 +101,8 @@ h2 :deep([data-test="group-badge-name"]) { white-space: normal; overflow-wrap: a
 h2 :deep(.group-tag-badge) { animation: none; border-radius: var(--p-radius-small); box-shadow: none; }
 p { color: var(--p-color-text-secondary); font: var(--p-type-label); }
 .peak { color: var(--p-color-warning); }
+@media (max-width: 639px) {
+  .plaza-group { padding-block-start: var(--p-space-16); }
+  header { margin-bottom: var(--p-space-8); }
+}
 </style>

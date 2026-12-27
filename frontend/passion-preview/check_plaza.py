@@ -9,6 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from check_orders import SETTINGS, USER
 from check_public import intercept
+from workspace_assertions import assert_support_toolbar_clearance
 
 
 MODEL = 'claude/sonnet-extended-context-long-model-id-preview-2026'
@@ -76,27 +77,49 @@ def check(browser, args, width, theme, workspace):
     page.goto(f'http://127.0.0.1:{args.port}/model-plaza?embedded=1')
     root = page.locator('.plaza-content')
     expect(root).to_have_attribute('data-theme', theme, timeout=15000)
+    if workspace:
+        assert_support_toolbar_clearance(page, '.plaza-content', ('model-plaza', width, theme))
     expect(root).to_have_attribute('data-palette', palette)
     expect(page.locator('.plaza-nav-bar')).to_have_count(int(not workspace))
     root.locator('.p-error-state button').click()
     rows = root.locator('tbody tr')
     expect(rows).to_have_count(5)
-    paid = rows.first.locator('.paid[data-field=input]')
-    official = rows.first.locator('.official[data-field=input]')
-    expect(paid).to_contain_text('$1.20' if workspace else '$2.40')
-    expect(official).to_contain_text('$3.00')
-    expect(rows.first.locator('.paid[data-field=cache]')).to_contain_text('12h')
-    assert official.evaluate("e => getComputedStyle(e).borderRadius === '0px'")
-    expect(rows.nth(3).locator('.by-request')).to_contain_text('$0.02')
+    if width <= 639:
+        cards = root.locator('.plaza-mobile-card')
+        expect(cards).to_have_count(5)
+        paid = cards.first.locator('.mobile-price-side.paid')
+        official = cards.first.locator('.mobile-price-side.official')
+        expect(paid).to_contain_text('$1.20' if workspace else '$2.40')
+        expect(official).to_contain_text('$3.00')
+        expect(paid).to_contain_text('12h')
+        assert paid.bounding_box()['y'] == official.bounding_box()['y']
+        expect(cards.nth(3).locator('.mobile-price-request')).to_contain_text('$0.02')
+        copy = cards.first.get_by_role('button')
+    else:
+        paid = rows.first.locator('.paid[data-field=input]')
+        official = rows.first.locator('.official[data-field=input]')
+        expect(paid).to_contain_text('$1.20' if workspace else '$2.40')
+        expect(official).to_contain_text('$3.00')
+        expect(rows.first.locator('.paid[data-field=cache]')).to_contain_text('12h')
+        assert official.evaluate("e => getComputedStyle(e).borderRadius === '0px'")
+        assert paid.evaluate('''e => {
+          const probe = document.createElement('div');
+          probe.style.backgroundColor = 'var(--p-color-surface-muted)';
+          e.parentElement.append(probe);
+          const expected = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return getComputedStyle(e).backgroundColor === expected;
+        }'''), 'Paid-price emphasis must use a neutral surface'
+        expect(rows.nth(3).locator('.by-request')).to_contain_text('$0.02')
+        copy = rows.first.get_by_role('button')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     assert root.evaluate('''e => [...e.querySelectorAll('.p-table-scroll,td,.model-name,.plaza-group')]
         .every(n => n.scrollWidth <= n.clientWidth + 1)''')
-    if width <= 768:
+    if 640 <= width <= 768:
         assert rows.first.evaluate("e => getComputedStyle(e, '::before').content.includes('实付')")
         assert paid.bounding_box()['y'] == official.bounding_box()['y']
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'plaza-{"app" if workspace else "guest"}-{width}-{theme}.png', full_page=True)
-    copy = rows.first.get_by_role('button')
     if width < 1024:
         assert copy.bounding_box()['height'] >= 44
         copy.tap()

@@ -70,11 +70,18 @@ const rateOptions = computed<Option<Selection>[]>(() => [all.value, ...props.rat
 </template>
 
 <style scoped>
+.plaza-toolbar {
+  padding: var(--p-space-12);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+}
 .plaza-toolbar :deep(.p-search) { min-width: 0; flex-basis: 0; }
 .plaza-toolbar :deep(.p-filters) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) auto; }
 .plaza-toolbar :deep(.p-select-trigger span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plaza-toolbar :deep(.p-options span) { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 767px) {
+  .plaza-toolbar { padding: var(--p-space-8); }
   .plaza-toolbar :deep(.p-filters) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

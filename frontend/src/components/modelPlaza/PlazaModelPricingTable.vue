@@ -95,6 +95,85 @@
         </tr>
       </tbody>
     </PTable>
+    <div class="plaza-mobile-cards" :aria-label="caption || t('modelPlaza.title')">
+      <article v-for="{ model: m, period, key, prices } in rows" :key="key" class="plaza-mobile-card">
+        <header class="mobile-card-header">
+          <div class="mobile-card-identity">
+            <div class="model-name">
+              <span>{{ m.name }}</span>
+              <PIconButton icon="copy" size="compact" :label="t('modelPlaza.table.copyModelId', { model: m.name })"
+                @click="copyToClipboard(m.name)" />
+            </div>
+            <div class="flags">
+              <PBadge v-if="period" :title="timePricingRowHint(m)" tone="brand">
+                <span v-if="m.time_pricing?.weekdays_only">{{ t('modelPlaza.table.timePricingWeekdays') }}</span>
+                {{ formatTimeWindow(period) }}
+              </PBadge>
+              <PBadge v-if="platform && m.platform !== platform">{{ platformLabel(m.platform) }}</PBadge>
+              <PBadge v-if="billingMode(m) !== BILLING_MODE_TOKEN">{{ billingModeLabel(m) }}</PBadge>
+              <PBadge v-if="m.long_context_basis === 'marginal'">{{ t('modelPlaza.table.marginalBadge') }}</PBadge>
+            </div>
+          </div>
+          <div class="mobile-card-rate">
+            <span>{{ t('modelPlaza.table.rate') }}</span>
+            <strong v-if="period">{{ periodRate(period) }}x</strong>
+            <b v-else-if="usesIndependentMediaRate(m)">{{ requestRate(m) }}x</b>
+            <template v-else-if="hasCustomRate">
+              <s>{{ rateMultiplier }}x</s><strong>{{ effectiveRate }}x</strong>
+            </template>
+            <b v-else>{{ effectiveRate }}x</b>
+          </div>
+        </header>
+        <div class="mobile-price-columns">
+          <section v-for="price in prices" :key="price.side" class="mobile-price-side" :class="price.side">
+            <header class="mobile-price-side-header">
+              <strong>{{ priceTitle(price.side) }}</strong>
+              <span>{{ t('modelPlaza.table.unitPerMillion') }}</span>
+            </header>
+            <div v-if="price.side === 'paid' && billingMode(m) !== BILLING_MODE_TOKEN" class="mobile-price-request">
+              <template v-if="requestIntervals(m).length">
+                <div v-for="(iv, idx) in requestIntervals(m)" :key="idx">
+                  <span class="hint">{{ tierLabel(iv) }}</span> {{ paidRequestPrice(m, iv.per_request_price) }}
+                  <span class="hint">{{ perUnitSuffix(m) }}</span>
+                </div>
+              </template>
+              <template v-else-if="m.pricing?.per_request_price != null">
+                {{ paidRequestPrice(m, m.pricing.per_request_price) }} <span class="hint">{{ perUnitSuffix(m) }}</span>
+              </template>
+              <template v-else>-</template>
+            </div>
+            <template v-else>
+              <div v-for="field in fields" :key="field" class="mobile-price-field">
+                <span class="mobile-price-label">{{ fieldLabel(field) }}</span>
+                <div class="mobile-price-value">
+                  <template v-if="field === 'cache'">
+                    <div v-for="(iv, idx) in price.cache" :key="idx" class="cache-values"
+                      :class="{ 'leading-5': price.tieredCache }"
+                      :data-tier="price.tieredCache ? tierLabel(price.intervals[idx]) : undefined">
+                      <template v-if="hasCachePricing(iv)">
+                        <span><span class="hint">{{ t(price.tieredCache ? 'modelPlaza.table.cacheWriteShort' : 'modelPlaza.table.cacheWrite') }} 5m</span> {{ price.format(iv.cache_write_price) }}</span>
+                        <span v-if="iv.cache_write_1h_price != null">(1h {{ price.format(iv.cache_write_1h_price) }})</span>
+                        <span v-if="iv.cache_write_12h_price != null">(12h {{ price.format(iv.cache_write_12h_price) }})</span>
+                        <span><span class="hint">{{ t(price.tieredCache ? 'modelPlaza.table.cacheReadShort' : 'modelPlaza.table.cacheRead') }}</span> {{ price.format(iv.cache_read_price) }}</span>
+                      </template>
+                      <template v-else>-</template>
+                    </div>
+                    <template v-if="!price.cache.length">-</template>
+                  </template>
+                  <template v-else-if="price.intervals.length">
+                    <div v-for="(iv, idx) in price.intervals" :key="idx" class="leading-5" :data-tier="field === 'output' ? tierLabel(iv) : undefined">
+                      <span v-if="field === 'input'" class="hint">{{ tierLabel(iv) }}</span>
+                      {{ price.format(field === 'input' ? iv.input_price : iv.output_price) }}
+                    </div>
+                  </template>
+                  <template v-else>{{ price.format(field === 'input' ? price.base?.input_price : price.base?.output_price) }}</template>
+                </div>
+              </div>
+            </template>
+          </section>
+        </div>
+      </article>
+    </div>
   </div>
 </template>
 
@@ -357,14 +436,23 @@ function trimZero(n: number): string {
 
 <style scoped>
 .plaza-pricing-table { container: prices / inline-size; min-width: 0; }
+.plaza-pricing-table :deep(.p-table-scroll) {
+  overflow-x: auto;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+}
 .plaza-pricing-table :deep(.p-table) { table-layout: fixed; }
 .identity-col { width: 23%; }
 .cache-col { width: 17%; }
 .rate-col { width: 8%; }
 .plaza-pricing-table th, .plaza-pricing-table td { padding: var(--p-space-8); vertical-align: middle; }
+.plaza-pricing-table thead th { background: var(--p-color-surface-muted); border-bottom: 1px solid var(--p-color-border-subtle); }
+.plaza-pricing-table tbody tr + tr td { border-top: 1px solid var(--p-color-border-subtle); }
+.plaza-pricing-table tbody tr:hover { background: var(--p-color-hover); }
 .plaza-pricing-table th[colspan] { text-align: center; }
 th span, .hint, .rate s, [data-tier]::before, [data-label]::before { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
-.plaza-pricing-table .paid { background: var(--p-color-brand-soft); }
+.plaza-pricing-table .paid { background: var(--p-color-surface-muted); }
 .plaza-pricing-table th.paid, strong { color: var(--p-color-brand); }
 td:not(.identity) { font: var(--p-type-code); }
 td.paid { font-weight: 600; }
@@ -380,40 +468,78 @@ td.official { color: var(--p-color-text-secondary); }
 [data-tier]::before { content: attr(data-tier); margin-inline-end: var(--p-space-4); }
 .cache-values[data-tier]::before { flex-basis: 100%; margin: 0; }
 .leading-5 + .leading-5 { margin-top: var(--p-space-4); }
+.plaza-mobile-cards { display: none; }
 @container prices (max-width: 960px) {
   .plaza-pricing-table :deep(.p-table), tbody { display: block; }
   colgroup { display: none; }
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tbody { display: grid; gap: var(--p-space-12); }
   tbody tr {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    border-top: 1px solid var(--p-color-border-subtle);
-    padding-bottom: var(--p-space-16);
+    overflow: hidden;
+    border: 1px solid var(--p-color-border-subtle);
+    border-radius: var(--p-radius-surface);
+    background: var(--p-color-surface);
   }
   .plaza-pricing-table td { min-width: 0; height: auto; border: 0; padding: var(--p-space-6) var(--p-space-8); }
-  .plaza-pricing-table .identity { grid-area: 1 / 1 / 2 / 4; align-self: center; padding-inline-start: 0; }
+  .plaza-pricing-table .identity { grid-area: 1 / 1 / 2 / 4; align-self: center; padding: var(--p-space-12); }
   .model-name { justify-content: space-between; }
-  .plaza-pricing-table .rate { grid-area: 1 / 4; align-self: center; padding-inline-end: 0; }
+  .plaza-pricing-table .rate { grid-area: 1 / 4; align-self: center; padding: var(--p-space-12) var(--p-space-12) var(--p-space-12) var(--p-space-6); }
   .paid, tbody tr::before { grid-column: 1 / 3; }
   .official, tbody tr::after { grid-column: 3 / 5; }
   tbody tr::before, tbody tr::after {
     grid-row: 2;
     white-space: pre-line;
     font: var(--p-type-caption);
-    padding: var(--p-space-6) var(--p-space-8);
+    padding: var(--p-space-8);
     text-align: end;
     background: var(--p-color-surface-muted);
+    border-top: 1px solid var(--p-color-border-subtle);
   }
-  tbody tr::before { content: attr(data-paid) '\A' attr(data-unit); color: var(--p-color-brand); background: var(--p-color-brand-soft); }
+  tbody tr::before { content: attr(data-paid) '\A' attr(data-unit); color: var(--p-color-brand); background: var(--p-color-surface-muted); }
   tbody tr:has(.by-request)::before { content: attr(data-paid); }
   tbody tr::after { content: attr(data-official) '\A' attr(data-unit); color: var(--p-color-text-secondary); }
   [data-field="input"] { grid-row: 3; }
   [data-field="output"] { grid-row: 4; }
   [data-field="cache"] { grid-row: 5; }
   .by-request { grid-row: 3 / 6; }
+  .plaza-pricing-table td[data-field] { padding: var(--p-space-8); }
+  .plaza-pricing-table td[data-field].paid { background: var(--p-color-surface-muted); }
+  .plaza-pricing-table td[data-field].official { background: var(--p-color-surface); }
   [data-label]::before { display: block; content: attr(data-label); }
   .cache-values { flex-direction: column; align-items: flex-end; }
   .cache-values > span { max-width: 100%; }
+}
+@container prices (max-width: 639px) {
+  .plaza-pricing-table :deep(.p-table-scroll) { display: none; }
+  .plaza-mobile-cards { display: grid; gap: var(--p-space-12); }
+  .plaza-mobile-card {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--p-color-border-subtle);
+    border-radius: var(--p-radius-surface);
+    background: var(--p-color-surface);
+  }
+  .mobile-card-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-8); padding: var(--p-space-12); }
+  .mobile-card-identity { min-width: 0; }
+  .mobile-card-identity .model-name { align-items: start; }
+  .mobile-card-identity .model-name span { font: var(--p-type-label); font-weight: 600; }
+  .mobile-card-rate { display: grid; align-content: start; justify-items: end; gap: 2px; min-width: 3.5rem; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+  .mobile-card-rate strong, .mobile-card-rate b { color: var(--p-color-brand); font: var(--p-type-label); }
+  .mobile-card-rate s { color: var(--p-color-text-secondary); }
+  .mobile-price-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block-start: 1px solid var(--p-color-border-subtle); }
+  .mobile-price-side { min-width: 0; }
+  .mobile-price-side + .mobile-price-side { border-inline-start: 1px solid var(--p-color-border-subtle); }
+  .mobile-price-side-header { display: grid; gap: 2px; padding: var(--p-space-8); text-align: center; color: var(--p-color-text-secondary); background: var(--p-color-surface-muted); font: var(--p-type-caption); }
+  .mobile-price-side.paid .mobile-price-side-header strong { color: var(--p-color-brand); }
+  .mobile-price-request, .mobile-price-field { min-width: 0; padding: var(--p-space-8); border-block-start: 1px solid var(--p-color-border-subtle); }
+  .mobile-price-request { min-height: 10rem; text-align: end; font: var(--p-type-code); }
+  .mobile-price-field { display: grid; gap: 4px; min-height: 4rem; }
+  .mobile-price-label { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+  .mobile-price-value { min-width: 0; text-align: end; overflow-wrap: anywhere; font: var(--p-type-code); }
+  .mobile-price-value .cache-values { align-items: end; }
+  .mobile-price-value .leading-5 + .leading-5 { margin-top: var(--p-space-2); }
 }
 @container prices (min-width: 560px) and (max-width: 960px) {
   .plaza-pricing-table td[data-field] { padding-inline: var(--p-space-12); }

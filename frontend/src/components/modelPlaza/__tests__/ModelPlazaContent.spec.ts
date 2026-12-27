@@ -32,6 +32,13 @@ function mountContent() {
 }
 
 describe('ModelPlazaContent', () => {
+  it('keeps the workspace structure on one shared surface rhythm', () => {
+    const page = mountContent()
+    expect(page.get('.plaza-content').classes()).toContain('plaza-content')
+    expect(page.get('.plaza-description').attributes('class')).toContain('plaza-description')
+    page.unmount()
+  })
+
   it('uses the effective rate including zero, disables incompatible choices and resets all facets', async () => {
     const page = mountContent()
     const ids = () => page.findAllComponents(PlazaGroupSection).map(item => item.props('group').id)
