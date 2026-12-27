@@ -96,6 +96,13 @@ def check(browser, args, width, theme):
     expect(panel.get_by_role('progressbar')).to_have_attribute('value', '10')
     expect(panel.get_by_role('heading', level=1)).to_have_count(1)
     expect(panel.locator('[data-testid=affiliate-mobile-cta]')).to_have_count(0)
+    rail = page.locator('.affiliate-dock .support-toolbar')
+    expect(rail).to_be_visible()
+    expect(page.locator('[data-test="support-toolbar-toggle"]')).to_have_attribute('aria-expanded', 'false')
+    if width >= 1024:
+        rail_box = rail.bounding_box()
+        table_box = panel.locator('[data-testid=invitees-desktop]').bounding_box()
+        assert rail_box['x'] >= table_box['x'] + table_box['width'] - 1, (width, rail_box, table_box)
     tabs = panel.get_by_role('tablist')
     records_tab = tabs.locator('[data-value=invitees]')
     rewards_tab = tabs.locator('[data-value=rewards]')

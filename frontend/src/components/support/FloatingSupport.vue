@@ -25,16 +25,17 @@ const panel = ref<InstanceType<typeof SupportPanel>>()
 const windowElement = ref<HTMLElement>()
 const viewport = useVisibleViewport()
 const visible = ref(document.visibilityState !== 'hidden')
+const isReadingRoute = () => route.path === '/usage' || route.path === '/affiliate'
 const collapseKey = 'onsite-support:toolbar-collapsed:v1'
 function readCollapsed() {
   try {
     const saved = localStorage.getItem(collapseKey)
     if (saved === 'true' || saved === 'false') return saved === 'true'
   } catch { /* Keep tools usable when browser storage is unavailable. */ }
-  return route.path === '/usage' || window.matchMedia('(max-width: 639px)').matches
+  return isReadingRoute() || window.matchMedia('(max-width: 639px)').matches
 }
 const collapsed = ref(readCollapsed())
-watch(() => route.path === '/usage', () => { collapsed.value = readCollapsed() })
+watch(() => route.path, () => { collapsed.value = readCollapsed() })
 function setCollapsed(value: boolean) {
   collapsed.value = value
   try { localStorage.setItem(collapseKey, String(value)) } catch { /* In-memory preference remains available. */ }
@@ -124,7 +125,10 @@ onBeforeUnmount(() => {
 
 <template>
   <aside class="floating-support passion-support-tools" :class="{ 'support-tools-short': keyboardOpen }" :aria-label="t('onsiteSupport.toolbar')" :style="viewportStyle" :inert="welcomeVisible || !!onboardingBlocked">
-    <div class="support-tools-anchor" :class="{ 'usage-dock': collapsed && route.path === '/usage' }">
+    <div class="support-tools-anchor" :class="{
+      'usage-dock': collapsed && route.path === '/usage',
+      'affiliate-dock': collapsed && route.path === '/affiliate'
+    }">
       <SupportToolbar ref="toolbar" :collapsed="collapsed" :active-tool="open ? activeTool : null" :controls="activated ? 'onsite-support-window' : undefined"
         @update:collapsed="setCollapsed" @toggle-support="showPanel('support')" @select="selectTool" />
     </div>
@@ -169,6 +173,9 @@ onBeforeUnmount(() => {
 .support-tools-anchor.usage-dock { right: max(0px, env(safe-area-inset-right)); }
 .usage-dock :deep(.support-toolbar) { width: 24px; padding-inline: 0; }
 .usage-dock :deep(.support-toolbar-button) { width: 22px; justify-content: center; padding-inline: 0; }
+.support-tools-anchor.affiliate-dock { right: max(0px, env(safe-area-inset-right)); }
+.affiliate-dock :deep(.support-toolbar) { width: 24px; padding-inline: 0; }
+.affiliate-dock :deep(.support-toolbar-button) { width: 22px; justify-content: center; padding-inline: 0; }
 .support-tools-short { --support-bottom: max(8px, env(safe-area-inset-bottom)); }
 .support-tools-short .support-window { min-height: 0; }
 @media (prefers-reduced-motion: reduce) { .support-window-enter-active, .support-window-leave-active { transition: none; } }

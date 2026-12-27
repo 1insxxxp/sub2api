@@ -53,6 +53,33 @@ afterEach(() => {
 })
 
 describe('fixed support tools', () => {
+  it('tucks the rail on usage and affiliate reading pages without changing the saved choice', async () => {
+    const { view, router } = await render()
+    const toggle = () => view.get('[data-test="support-toolbar-toggle"]')
+    expect(toggle().attributes('aria-expanded')).toBe('true')
+    await router.push('/usage')
+    await flushPromises()
+    expect(toggle().attributes('aria-expanded')).toBe('false')
+    expect(view.find('.usage-dock').exists()).toBe(true)
+    await router.push('/affiliate')
+    await flushPromises()
+    expect(toggle().attributes('aria-expanded')).toBe('false')
+    expect(view.find('.affiliate-dock').exists()).toBe(true)
+    await router.push('/keys')
+    await flushPromises()
+    expect(toggle().attributes('aria-expanded')).toBe('true')
+    expect(view.find('.affiliate-dock').exists()).toBe(false)
+    await router.push('/affiliate')
+    await flushPromises()
+    expect(toggle().attributes('aria-expanded')).toBe('false')
+    await toggle().trigger('click')
+    await router.push('/keys')
+    await router.push('/affiliate')
+    await flushPromises()
+    expect(toggle().attributes('aria-expanded')).toBe('true')
+    expect(view.find('.affiliate-dock').exists()).toBe(false)
+  })
+
   it('stays fixed, preserves the old position preference and performs no idle polling', async () => {
     vi.useFakeTimers()
     const saved = JSON.stringify({ x: .35, y: .62 })
