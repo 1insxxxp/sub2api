@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"math"
 	"testing"
@@ -389,6 +390,50 @@ func TestRedeemBalanceCodeReconcilesAffiliateQualification(t *testing.T) {
 	require.Equal(t, code.ID, affiliateRepo.accruedRechargeID)
 	require.Equal(t, 1, affiliateRepo.reconcileInviteeCalls)
 	requireResolvedRedeemRechargeSource(t, client, code.ID, inviteeID, code.Value)
+}
+
+func TestRedeemBalanceCodeLeavesRebatePendingWhenTierReconciliationFails(t *testing.T) {
+	ctx := context.Background()
+	client := newCheckinServiceTestClient(t)
+	const inviteeID int64 = 2
+	inviterID := int64(1)
+	code := &RedeemCode{
+		ID:     203,
+		Code:   "BALANCE-TIER-RETRY",
+		Type:   RedeemTypeBalance,
+		Value:  15,
+		Status: StatusUnused,
+	}
+	redeemRepo := &batchRedeemRepo{
+		redeemRejectRepo: &redeemRejectRepo{},
+		codes:            map[string]*RedeemCode{code.Code: code},
+	}
+	userRepo := &batchRedeemUserRepo{userRepoStub: &userRepoStub{user: &User{ID: inviteeID}}}
+	affiliateRepo := &affiliateTierServiceRepoStub{
+		inviteeSummary:      &AffiliateSummary{UserID: inviteeID, InviterID: &inviterID, CreatedAt: time.Now()},
+		inviterSummary:      &AffiliateSummary{UserID: inviterID},
+		reconcileInviteeErr: errors.New("qualification reconciliation busy"),
+	}
+	settingRepo := newAffiliateTierServiceSettingRepo()
+	settingRepo.values[SettingKeyAffiliateEnabled] = "true"
+	affiliateService := NewAffiliateService(affiliateRepo, NewSettingService(settingRepo, nil), nil, nil)
+	redeemService := NewRedeemService(redeemRepo, userRepo, nil, nil, nil, client, nil, affiliateService)
+
+	result, err := redeemService.Redeem(ctx, inviteeID, code.Code)
+
+	require.NoError(t, err, "tier reconciliation must not undo a successful balance redemption")
+	require.Equal(t, code.Code, result.Code)
+	require.Equal(t, 15.0, userRepo.balance)
+	require.Zero(t, affiliateRepo.accruedAmount, "a failed tier lookup must not grant the global flat rate")
+	rows, err := client.QueryContext(ctx, `SELECT rebate_state, rebate_tier_aware FROM balance_recharge_records WHERE redeem_code_id = $1`, code.ID)
+	require.NoError(t, err)
+	defer rows.Close()
+	require.True(t, rows.Next())
+	var state string
+	var tierAware sql.NullBool
+	require.NoError(t, rows.Scan(&state, &tierAware))
+	require.Equal(t, BalanceRechargeRebatePending, state)
+	require.False(t, tierAware.Valid, "failed tier lookup must remain eligible for a tier-aware retry")
 }
 
 func TestRedeemSkipsAffiliateForBalanceTransferCode(t *testing.T) {

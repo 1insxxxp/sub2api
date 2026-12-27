@@ -85,15 +85,24 @@ func TestBalanceRechargeRecoveryBoundsAndRotatesFailedSources(t *testing.T) {
 	require.Equal(t, 780.0, sum)
 }
 
-func TestBalanceRechargeRecoveryKeepsRedeemFlatFallbackOnQualificationFailure(t *testing.T) {
+func TestBalanceRechargeRecoveryLeavesRedeemPendingOnQualificationFailure(t *testing.T) {
 	client := newRechargeSourceTestClient(t)
 	svc, repo := rechargeSourceTestService()
 	repo.reconcileInviteeErr = context.DeadlineExceeded
 	registerRecoverableRecharge(t, client, 99, BalanceRechargeRebatePending, RedeemTypeBalance, nil, true)
 
-	require.NoError(t, recoverRechargeSources(t, svc, client))
+	require.ErrorIs(t, recoverRechargeSources(t, svc, client), context.DeadlineExceeded)
 	state, count, sum := readRechargeSourceTestState(t, client, 99)
+	require.Equal(t, BalanceRechargeRebatePending, state)
+	require.Zero(t, count)
+	require.Zero(t, sum)
+	require.Zero(t, repo.attempts, "settlement must wait until the current tier can be resolved")
+
+	repo.reconcileInviteeErr = nil
+	repo.qualifiedCount = 30
+	require.NoError(t, recoverRechargeSources(t, svc, client))
+	state, count, sum = readRechargeSourceTestState(t, client, 99)
 	require.Equal(t, BalanceRechargeRebateResolved, state)
 	require.Equal(t, 1, count)
-	require.Equal(t, 15.0, sum)
+	require.Equal(t, 20.0, sum, "recovery must apply the inviter's current gold-tier rate")
 }

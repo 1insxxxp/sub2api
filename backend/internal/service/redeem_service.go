@@ -1006,8 +1006,14 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 	// 余额类正数兑换码触发邀请返利（best-effort，失败不影响兑换结果）。
 	// 用户余额转赠码来自其他用户已扣除的余额，不能再次产生邀请返佣。
 	if redeemCode.Type == RedeemTypeBalance && redeemCode.Value > 0 && redeemCode.Source != RedeemCodeSourceUserBalanceTransfer {
-		tierAware := s.tryPrepareTierAwareAffiliateRebateForRedeem(ctx, userID)
-		if trackRechargeSource {
+		tierAware, prepareErr := s.tryPrepareTierAwareAffiliateRebateForRedeem(ctx, userID)
+		if prepareErr != nil {
+			if trackRechargeSource {
+				logger.LegacyPrintf("service.redeem", "[Redeem] affiliate rebate settlement pending until tier is available for code %d user %d: %v", redeemCode.ID, userID, prepareErr)
+			} else {
+				logger.LegacyPrintf("service.redeem", "[Redeem] affiliate rebate skipped because tier is unavailable for code %d user %d: %v", redeemCode.ID, userID, prepareErr)
+			}
+		} else if trackRechargeSource {
 			rebate, rebateErr := s.affiliateService.ProcessBalanceRechargeRebate(ctx, s.entClient, redeemCode.ID, userID, redeemCode.Value, tierAware)
 			if rebateErr != nil {
 				logger.LegacyPrintf("service.redeem", "[Redeem] source rebate settlement pending for code %d user %d: %v", redeemCode.ID, userID, rebateErr)
@@ -1089,11 +1095,10 @@ func (s *RedeemService) tryAccrueAffiliateRebateForRedeem(ctx context.Context, u
 	if tierAware {
 		rebate, err = s.affiliateService.AccrueTierAwareInviteRebateForOrder(ctx, userID, amount, nil)
 		if err != nil {
-			logger.LegacyPrintf("service.redeem", "[Redeem] tier-aware affiliate rebate failed for user %d amount %.2f, falling back to flat rate: %v", userID, amount, err)
-			tierAware = false
+			logger.LegacyPrintf("service.redeem", "[Redeem] tier-aware affiliate rebate skipped for user %d amount %.2f: %v", userID, amount, err)
+			return
 		}
-	}
-	if !tierAware {
+	} else {
 		rebate, err = s.affiliateService.AccrueInviteRebate(ctx, userID, amount)
 	}
 	if err != nil {
@@ -1105,25 +1110,23 @@ func (s *RedeemService) tryAccrueAffiliateRebateForRedeem(ctx context.Context, u
 	}
 }
 
-func (s *RedeemService) tryPrepareTierAwareAffiliateRebateForRedeem(ctx context.Context, userID int64) bool {
+func (s *RedeemService) tryPrepareTierAwareAffiliateRebateForRedeem(ctx context.Context, userID int64) (bool, error) {
 	if ctx.Value(ctxKeySkipRedeemAffiliate{}) != nil {
-		return false
+		return false, nil
 	}
 	if s.affiliateService == nil {
-		return false
+		return false, nil
 	}
 	if !s.affiliateService.IsEnabled(ctx) {
-		return false
+		return false, nil
 	}
 	if err := s.affiliateService.ReconcilePendingAffiliateQualifications(ctx); err != nil {
-		logger.LegacyPrintf("service.redeem", "[Redeem] affiliate pending qualification reconcile failed for user %d: %v", userID, err)
-		return false
+		return false, fmt.Errorf("reconcile pending affiliate qualifications: %w", err)
 	}
 	if err := s.affiliateService.ReconcileInviteeQualification(ctx, userID); err != nil {
-		logger.LegacyPrintf("service.redeem", "[Redeem] affiliate qualification reconcile failed for user %d: %v", userID, err)
-		return false
+		return false, fmt.Errorf("reconcile invitee qualification: %w", err)
 	}
-	return true
+	return true, nil
 }
 
 // GetByID 根据ID获取兑换码

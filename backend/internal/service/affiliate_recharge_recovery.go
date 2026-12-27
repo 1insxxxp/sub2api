@@ -9,7 +9,6 @@ import (
 
 	"entgo.io/ent/dialect"
 	dbent "github.com/Wei-Shaw/sub2api/ent"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 )
 
 const (
@@ -76,10 +75,12 @@ func (s *AffiliateService) RecoverPendingBalanceRechargeRebates(ctx context.Cont
 				if source.kind == AdjustmentTypeAdminBalance {
 					tierAware = true
 				} else {
-					tierAware = s.prepareRecoveredRedeemRebate(sourceCtx, source.userID)
+					tierAware, attemptErr = s.prepareRecoveredRedeemRebate(sourceCtx, source.userID)
 				}
 			}
-			_, attemptErr = s.ProcessBalanceRechargeRebate(sourceCtx, client, source.id, source.userID, source.amount, tierAware)
+			if attemptErr == nil {
+				_, attemptErr = s.ProcessBalanceRechargeRebate(sourceCtx, client, source.id, source.userID, source.amount, tierAware)
+			}
 		}
 		cancel()
 		if attemptErr != nil {
@@ -91,17 +92,15 @@ func (s *AffiliateService) RecoverPendingBalanceRechargeRebates(ctx context.Cont
 
 // Match the ordinary redemption path when a process stopped before it could
 // persist its first tier/flat decision. Admin recharge always requests tier.
-func (s *AffiliateService) prepareRecoveredRedeemRebate(ctx context.Context, userID int64) bool {
+func (s *AffiliateService) prepareRecoveredRedeemRebate(ctx context.Context, userID int64) (bool, error) {
 	if s == nil || !s.IsEnabled(ctx) {
-		return false
+		return false, nil
 	}
 	if err := s.ReconcilePendingAffiliateQualifications(ctx); err != nil {
-		logger.LegacyPrintf("service.affiliate", "pending recharge qualification reconcile failed for user %d: %v", userID, err)
-		return false
+		return false, fmt.Errorf("pending qualification reconciliation: %w", err)
 	}
 	if err := s.ReconcileInviteeQualification(ctx, userID); err != nil {
-		logger.LegacyPrintf("service.affiliate", "pending recharge invitee qualification reconcile failed for user %d: %v", userID, err)
-		return false
+		return false, fmt.Errorf("invitee qualification reconciliation: %w", err)
 	}
-	return true
+	return true, nil
 }

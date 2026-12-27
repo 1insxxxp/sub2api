@@ -9,7 +9,6 @@ import (
 
 	"entgo.io/ent/dialect"
 	dbent "github.com/Wei-Shaw/sub2api/ent"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 )
 
 const (
@@ -166,8 +165,10 @@ func (s *AffiliateService) processBalanceRechargeRebate(ctx context.Context, cli
 			if _, rollbackErr := client.ExecContext(ctx, "ROLLBACK TO SAVEPOINT balance_recharge_rebate"); rollbackErr != nil {
 				return 0, fmt.Errorf("rollback tier-aware balance recharge rebate: %w", rollbackErr)
 			}
-			logger.LegacyPrintf("service.affiliate", "tier-aware rebate failed for recharge %d, falling back to flat rate: %v", redeemID, err)
-			tierAware = false
+			if _, releaseErr := client.ExecContext(ctx, "RELEASE SAVEPOINT balance_recharge_rebate"); releaseErr != nil {
+				return 0, fmt.Errorf("release balance recharge rebate savepoint after tier failure: %w", releaseErr)
+			}
+			return 0, fmt.Errorf("accrue tier-aware balance recharge rebate: %w", err)
 		}
 		if _, err := client.ExecContext(ctx, "RELEASE SAVEPOINT balance_recharge_rebate"); err != nil {
 			return 0, fmt.Errorf("release balance recharge rebate savepoint: %w", err)

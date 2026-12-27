@@ -111,27 +111,31 @@ func TestBalanceRechargeSourceRegistrationSharesRechargeTransaction(t *testing.T
 	require.Zero(t, count, "a rolled back credit cannot leave a refundable source")
 }
 
-func TestBalanceRechargeSourceSettlementRollsBackTierAttemptBeforeFlatFallback(t *testing.T) {
+func TestBalanceRechargeSourceSettlementKeepsTierDecisionAfterTierFailure(t *testing.T) {
 	ctx := context.Background()
 	client := newRechargeSourceTestClient(t)
 	svc, repo := rechargeSourceTestService()
 	repo.failFirst = true
 	require.NoError(t, RegisterBalanceRecharge(ctx, client, 99, 7, 100, BalanceRechargeRebatePending))
 
-	rebate, err := svc.ProcessBalanceRechargeRebate(ctx, client, 99, 7, 100, true)
+	_, err := svc.ProcessBalanceRechargeRebate(ctx, client, 99, 7, 100, true)
 
-	require.NoError(t, err)
-	require.Equal(t, 15.0, rebate)
+	require.ErrorContains(t, err, "rebate write failed")
 	require.Equal(t, int64(99), repo.sourceID)
 	state, count, sum := readRechargeSourceTestState(t, client, 99)
-	require.Equal(t, BalanceRechargeRebateResolved, state)
-	require.Equal(t, 1, count, "the partially applied tier attempt must be rolled back")
-	require.Equal(t, 15.0, sum)
+	require.Equal(t, BalanceRechargeRebatePending, state)
+	require.Zero(t, count, "a failed tier attempt must not settle a lower flat rebate")
+	require.Zero(t, sum)
 
-	rebate, err = svc.ProcessBalanceRechargeRebate(ctx, client, 99, 7, 100, true)
+	repo.failFirst = false
+	repo.qualifiedCount = 30
+	rebate, err := svc.ProcessBalanceRechargeRebate(ctx, client, 99, 7, 100, true)
 	require.NoError(t, err)
-	require.Zero(t, rebate)
-	require.Equal(t, 2, repo.attempts, "a resolved source cannot accrue again")
+	require.Equal(t, 20.0, rebate, "retry must use the current gold-tier rate")
+	state, count, sum = readRechargeSourceTestState(t, client, 99)
+	require.Equal(t, BalanceRechargeRebateResolved, state)
+	require.Equal(t, 1, count)
+	require.Equal(t, 20.0, sum)
 }
 
 func TestBalanceRechargeSourceSettlementFailureKeepsPendingAndRollsBackRebate(t *testing.T) {
