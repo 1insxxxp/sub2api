@@ -197,8 +197,8 @@ onBeforeUnmount(() => {
 @media (max-width: 1199px) {
   /* Keep the collapsed rail discoverable without covering the page gutter.
    * The full toolbar still opens from the same edge after an explicit toggle. */
-  .passion-support-tools[data-toolbar-collapsed='true'] .support-tools-anchor { transform: translateX(calc(100% - 16px)); }
-  .passion-support-tools[data-toolbar-collapsed='true'] .support-tools-anchor :deep(.support-toolbar-toggle) { width: 15px; }
+  .passion-support-tools[data-toolbar-collapsed='true'] .support-tools-anchor { transform: translateX(calc(100% - 24px)); }
+  .passion-support-tools[data-toolbar-collapsed='true'] .support-tools-anchor :deep(.support-toolbar-toggle) { width: 23px; }
   .support-tools-anchor :deep(.support-toolbar[data-collapsed='true'] .support-toolbar-toggle svg) { width: 14px; height: 14px; }
 }
 .support-tools-short { --support-bottom: max(8px, env(safe-area-inset-bottom)); }

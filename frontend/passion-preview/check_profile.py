@@ -176,7 +176,7 @@ def check(browser, args, width, theme, variant='standard'):
       };
     }''')
     expected_provider = {
-        'background': 'rgb(21, 21, 21)' if theme == 'dark' else 'rgb(241, 242, 244)',
+        'background': 'rgb(21, 21, 21)' if theme == 'dark' else 'rgb(239, 240, 242)',
         'border': 'rgb(38, 38, 38)' if theme == 'dark' else 'rgb(223, 225, 229)',
         'color': 'rgb(164, 164, 164)' if theme == 'dark' else 'rgb(91, 96, 107)',
         'width': '32px',
@@ -229,7 +229,7 @@ def check(browser, args, width, theme, variant='standard'):
     if variant == 'standard':
         edit = root.locator('.profile-passkey-row button[aria-label="编辑"]')
         edit.click()
-        dialog = page.get_by_role('dialog')
+        dialog = page.locator('dialog.p-form-dialog:visible')
         expect(dialog.get_by_role('textbox')).to_be_focused()
         dialog.get_by_role('textbox').fill('Desktop')
         dialog.get_by_role('button', name='保存', exact=True).click()
