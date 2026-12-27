@@ -105,10 +105,41 @@ def check(browser, args, width, theme):
     expect(root.locator('.p-error-state')).to_be_visible()
     state['ranking'] = 'empty'
     root.locator('.p-error-state button').click()
-    expect(root.locator('.p-empty')).to_contain_text('最近没有')
+    empty = root.locator('.model-ranking-empty')
+    expect(empty).to_contain_text('最近没有')
+    empty_style = empty.evaluate('''el => {
+      const style = getComputedStyle(el);
+      const icon = getComputedStyle(el.querySelector('.p-icon'));
+      return {
+        surface: style.backgroundColor,
+        border: style.borderTopColor,
+        color: style.color,
+        icon: icon.color,
+        iconSize: [icon.width, icon.height],
+        hasIllustration: Boolean(el.querySelector('.p-illustration')),
+        radius: style.borderTopLeftRadius,
+      };
+    }''')
+    # Workspace pages use the neutral canvas surface. Raised white surfaces are
+    # reserved for floating controls and dialogs, so the empty result follows
+    # the same surface token as the rest of the ranking workspace.
+    expected_surface = 'rgb(244, 245, 246)' if theme == 'light' else 'rgb(10, 10, 10)'
+    expected_border = 'rgb(223, 225, 229)' if theme == 'light' else 'rgb(38, 38, 38)'
+    expected_text = 'rgb(34, 37, 43)' if theme == 'light' else 'rgb(237, 237, 237)'
+    expected_secondary = 'rgb(91, 96, 107)' if theme == 'light' else 'rgb(164, 164, 164)'
+    assert empty_style == {
+        'surface': expected_surface,
+        'border': expected_border,
+        'color': expected_text,
+        'icon': expected_secondary,
+        'iconSize': ['24px', '24px'],
+        'hasIllustration': False,
+        'radius': '8px',
+    }, (width, theme, empty_style)
+    capture('ranking-empty')
     state['ranking'] = 'pending'
     with page.expect_request('**/usage/model-ranking?*'):
-        root.locator('.p-toolbar .p-icon-button').last.click()
+        root.get_by_role('button', name='刷新', exact=True).click()
     expect(root.locator('.model-ranking-loading')).to_be_visible()
     pending.pop().fulfill(json=dict(code=0, data=dict(range='7d', items=ROWS)))
     expect(rows).to_have_count(len(ROWS))
