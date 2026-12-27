@@ -110,6 +110,12 @@ function onPointerUp(event: PointerEvent) {
 
 function containFocus(event: KeyboardEvent) {
   if (!drawer.value?.open) return
+  if (props.modal && event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    requestClose('escape')
+    return
+  }
   if (!props.modal) {
     if (event.key === 'Escape') requestClose('escape')
     return

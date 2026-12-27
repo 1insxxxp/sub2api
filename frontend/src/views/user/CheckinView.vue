@@ -1,14 +1,14 @@
 <template>
   <AppLayout>
-    <div class="checkin-page">
-    <PPageHeader :title="t('checkin.pageTitle')" :description="t('checkin.pageDescription')">
-      <template #actions>
-        <PButton variant="secondary" size="compact" :disabled="!status" @click="goToToday">
-          <template #leading><Icon name="calendar" size="sm" /></template>
-          {{ t('checkin.today') }}
-        </PButton>
-      </template>
-    </PPageHeader>
+    <div v-bind="appearance" data-workspace-page="checkin" class="passion-ui user-workspace checkin-page">
+      <PPageHeader :title="t('checkin.pageTitle')" :description="t('checkin.pageDescription')">
+        <template #actions>
+          <PButton variant="secondary" size="compact" :disabled="!status" @click="goToToday">
+            <template #leading><Icon name="calendar" size="sm" /></template>
+            {{ t('checkin.today') }}
+          </PButton>
+        </template>
+      </PPageHeader>
 
     <div v-if="loading" class="checkin-loading" role="status">
       <span class="checkin-spinner" aria-hidden="true" />
@@ -165,8 +165,10 @@ import { useAppStore, useAuthStore } from '@/stores'
 import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
 import { PButton, PPageHeader, PStat } from '@/components/passion'
 import Icon from '@/components/icons/Icon.vue'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 
 const { t, locale } = useI18n()
+const appearance = usePassionAppearance()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const status = ref<CheckinStatus | null>(null)
@@ -334,15 +336,15 @@ onMounted(() => void loadStatus())
 </script>
 
 <style scoped>
-.checkin-page { max-width: 88rem; margin: 0 auto; }
+.checkin-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); width: 100%; min-width: 0; max-width: 88rem; margin: 0 auto; }
 .checkin-loading,
 .checkin-load-error { display: flex; min-height: 12rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.875rem; color: var(--p-color-text-secondary); font-size: 0.875rem; }
 .checkin-load-error p { margin: 0; }
 .checkin-spinner { width: 1.5rem; height: 1.5rem; border: 2px solid var(--p-color-border-subtle); border-top-color: var(--p-color-brand); border-radius: 50%; animation: checkin-spin 700ms linear infinite; }
-.checkin-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.25rem 0; }
-.checkin-workspace { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 0.8fr); align-items: start; gap: 1rem; }
+.checkin-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--p-space-12); }
+.checkin-workspace { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 0.8fr); align-items: start; gap: var(--p-space-16); }
 .checkin-calendar-panel,
-.checkin-detail-panel { min-width: 0; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-panel, 0.75rem); background: var(--p-color-surface); box-shadow: var(--p-shadow-panel, 0 1px 2px rgb(15 23 42 / 4%)); }
+.checkin-detail-panel { min-width: 0; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); box-shadow: none; }
 .checkin-calendar-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.125rem; border-bottom: 1px solid var(--p-color-border-subtle); }
 .checkin-month-copy { min-width: 0; }
 .checkin-month-copy h2 { margin: 0; color: var(--p-color-text); font-size: 1rem; font-weight: 600; }
@@ -399,11 +401,11 @@ onMounted(() => void loadStatus())
 .checkin-next-streak :deep(svg) { flex: 0 0 auto; color: var(--p-color-brand); }
 @keyframes checkin-spin { to { transform: rotate(360deg); } }
 @media (max-width: 767px) {
-  .checkin-stats { gap: 0.5rem; margin: 1rem 0; }
+  .checkin-stats { gap: var(--p-space-8); }
   .checkin-stats :deep(.p-stat) { min-width: 0; padding: 0.625rem; }
   .checkin-stats :deep(.p-stat dt) { font-size: 0.625rem; }
   .checkin-stats :deep(.p-stat dd) { overflow-wrap: anywhere; font-size: 1rem; }
-  .checkin-workspace { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  .checkin-workspace { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); }
   .checkin-calendar-header { padding-inline: 0.75rem; }
   .checkin-calendar-grid { gap: 0.125rem; padding-inline: 0.5rem; }
   .checkin-calendar-blank,
