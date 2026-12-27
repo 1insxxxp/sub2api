@@ -97,6 +97,16 @@ def check_page(browser, args, width, mode):
     expect(root).to_have_attribute('data-palette', palette)
     expect(root).to_have_attribute('data-theme', mode)
     assert dashboard.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), f'Overflow {width} {mode}'
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
+    shell_geometry = page.evaluate('''() => {
+      const header = document.querySelector('.app-header-shell').getBoundingClientRect();
+      const content = document.querySelector('.app-shell-content').getBoundingClientRect();
+      return {headerTop: header.top, headerBottom: header.bottom, contentTop: content.top};
+    }''')
+    assert abs(shell_geometry['headerTop']) <= 1, f'Workspace header is not at the viewport top: {shell_geometry}'
+    assert shell_geometry['headerBottom'] <= shell_geometry['contentTop'] + 1, (
+        f'Workspace header overlaps page content: {shell_geometry}'
+    )
     plots = dashboard.locator('canvas')
     expect(plots).to_have_count(2)
     assert plots.evaluate_all('''nodes => nodes.every(canvas => {
@@ -111,6 +121,8 @@ def check_page(browser, args, width, mode):
     page.evaluate("document.documentElement.classList.toggle('dark')")
     expect(root).to_have_attribute('data-theme', mode)
     if args.screenshots:
+        page.evaluate('window.scrollTo(0, 0)')
+        page.screenshot(path=args.screenshots / f'dashboard-{width}-{mode}-viewport.png', animations='disabled')
         page.screenshot(path=args.screenshots / f'dashboard-{width}-{mode}.png', full_page=True, animations='disabled')
     trend = dashboard.locator('.trend-frame')
     trend.locator('summary').click()
