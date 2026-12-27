@@ -50,96 +50,44 @@
           @sort="handleSort"
         >
           <template #cell-code="{ value }">
-            <div class="flex items-center space-x-2">
-              <code class="font-mono text-sm text-gray-900 dark:text-gray-100">{{ value }}</code>
-              <button
+            <div class="promo-code-cell">
+              <code class="promo-code-value">{{ value }}</code>
+              <PIconButton
+                size="compact"
+                :icon="copiedCode === value ? 'check' : 'copy'"
+                :label="copiedCode === value ? t('admin.promo.copied') : t('keys.copyToClipboard')"
+                :class="{ 'promo-code-copied': copiedCode === value }"
                 @click="copyToClipboard(value)"
-                :class="[
-                  'flex items-center transition-colors',
-                  copiedCode === value
-                    ? 'text-green-500'
-                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                ]"
-                :title="copiedCode === value ? t('admin.promo.copied') : t('keys.copyToClipboard')"
-              >
-                <Icon v-if="copiedCode !== value" name="copy" size="sm" :stroke-width="2" />
-                <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-              </button>
+              />
             </div>
           </template>
 
           <template #cell-bonus_amount="{ value }">
-            <span class="text-sm font-medium text-gray-900 dark:text-white">
-              ${{ value.toFixed(2) }}
-            </span>
+            <span class="promo-money">${{ value.toFixed(2) }}</span>
           </template>
 
           <template #cell-usage="{ row }">
-            <span class="text-sm text-gray-600 dark:text-gray-300">
-              {{ row.used_count }} / {{ row.max_uses === 0 ? '∞' : row.max_uses }}
-            </span>
+            <span class="promo-usage-count">{{ row.used_count }} / {{ row.max_uses === 0 ? '∞' : row.max_uses }}</span>
           </template>
 
           <template #cell-status="{ value, row }">
-            <span
-              :class="[
-                'badge',
-                getStatusClass(value, row)
-              ]"
-            >
-              {{ getStatusLabel(value, row) }}
-            </span>
+            <PBadge :tone="getStatusTone(value, row)">{{ getStatusLabel(value, row) }}</PBadge>
           </template>
 
           <template #cell-expires_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">
-              {{ value ? formatDateTime(value) : t('admin.promo.neverExpires') }}
-            </span>
+            <span class="promo-secondary-value">{{ value ? formatDateTime(value) : t('admin.promo.neverExpires') }}</span>
           </template>
 
           <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">
-              {{ formatDateTime(value) }}
-            </span>
+            <span class="promo-secondary-value">{{ formatDateTime(value) }}</span>
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="flex items-center space-x-1">
-              <button
-                @click="copyRegisterLink(row)"
-                class="admin-inline-action admin-inline-action-success"
-                :title="t('admin.promo.copyRegisterLink')"
-              >
-                <Icon name="link" size="sm" />
-              </button>
-              <button
-                @click="handleViewUsages(row)"
-                class="admin-inline-action"
-                :title="t('admin.promo.viewUsages')"
-              >
-                <Icon name="eye" size="sm" />
-              </button>
-              <button
-                @click="handleEdit(row)"
-                class="admin-inline-action"
-                :title="t('common.edit')"
-              >
-                <Icon name="edit" size="sm" />
-              </button>
-              <button
-                @click="handleDelete(row)"
-                class="admin-inline-action admin-inline-action-danger"
-                :title="t('common.delete')"
-              >
-                <Icon name="trash" size="sm" />
-              </button>
+            <div class="promo-row-actions">
+              <PIconButton size="compact" icon="link" :label="t('admin.promo.copyRegisterLink')" @click="copyRegisterLink(row)" />
+              <PIconButton size="compact" icon="eye" :label="t('admin.promo.viewUsages')" @click="handleViewUsages(row)" />
+              <PIconButton size="compact" icon="edit" :label="t('common.edit')" @click="handleEdit(row)" />
+              <PIconButton size="compact" icon="trash" :label="t('common.delete')" @click="handleDelete(row)" />
             </div>
           </template>
         </DataTable>
@@ -159,71 +107,28 @@
     </div>
 
     <!-- Create Dialog -->
-    <BaseDialog
-      :show="showCreateDialog"
+    <PDialog
+      :open="showCreateDialog"
       :title="t('admin.promo.createCode')"
-      width="normal"
+      :close-label="t('common.close')"
       @close="showCreateDialog = false"
     >
-      <form id="create-promo-form" @submit.prevent="handleCreate" class="space-y-4">
-        <div>
-          <label class="input-label">
-            {{ t('admin.promo.code') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('admin.promo.autoGenerate') }})</span>
-          </label>
-          <input
-            v-model="createForm.code"
-            type="text"
-            class="input font-mono uppercase"
-            :placeholder="t('admin.promo.codePlaceholder')"
-          />
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.promo.bonusAmount') }}</label>
-          <input
-            v-model.number="createForm.bonus_amount"
-            type="number"
-            step="0.01"
-            min="0"
-            required
-            class="input"
-          />
-        </div>
-        <div>
-          <label class="input-label">
-            {{ t('admin.promo.maxUses') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('admin.promo.zeroUnlimited') }})</span>
-          </label>
-          <input
-            v-model.number="createForm.max_uses"
-            type="number"
-            min="0"
-            class="input"
-          />
-        </div>
-        <div>
-          <label class="input-label">
-            {{ t('admin.promo.expiresAt') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
-          </label>
-          <input
-            v-model="createForm.expires_at_str"
-            type="datetime-local"
-            class="input"
-          />
-        </div>
-        <div>
-          <label class="input-label">
-            {{ t('admin.promo.notes') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
-          </label>
-          <textarea
-            v-model="createForm.notes"
-            rows="2"
-            class="input"
-            :placeholder="t('admin.promo.notesPlaceholder')"
-          ></textarea>
-        </div>
+      <form id="create-promo-form" class="promo-form" @submit.prevent="handleCreate">
+        <PFormField v-slot="field" :label="t('admin.promo.code')" :help="t('admin.promo.autoGenerate')">
+          <PInput :id="field.controlId" :aria-describedby="field.describedBy" v-model="createForm.code" class="font-mono uppercase" :placeholder="t('admin.promo.codePlaceholder')" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.promo.bonusAmount')" required>
+          <PNumberInput :id="field.controlId" v-model="createForm.bonus_amount" :step="0.01" :precision="2" :min="0" required />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.promo.maxUses')" :help="t('admin.promo.zeroUnlimited')">
+          <PNumberInput :id="field.controlId" :aria-describedby="field.describedBy" v-model="createForm.max_uses" :min="0" :precision="0" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.promo.expiresAt')" :help="t('common.optional')">
+          <PInput :id="field.controlId" :aria-describedby="field.describedBy" v-model="createForm.expires_at_str" type="datetime-local" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.promo.notes')" :help="t('common.optional')">
+          <PTextarea :id="field.controlId" :aria-describedby="field.describedBy" v-model="createForm.notes" :rows="2" :placeholder="t('admin.promo.notesPlaceholder')" />
+        </PFormField>
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
@@ -235,73 +140,34 @@
           </PButton>
         </div>
       </template>
-    </BaseDialog>
+    </PDialog>
 
     <!-- Edit Dialog -->
-    <BaseDialog
-      :show="showEditDialog"
+    <PDialog
+      :open="showEditDialog"
       :title="t('admin.promo.editCode')"
-      width="normal"
+      :close-label="t('common.close')"
       @close="closeEditDialog"
     >
-      <form id="edit-promo-form" @submit.prevent="handleUpdate" class="space-y-4">
-        <div>
-          <label class="input-label">{{ t('admin.promo.code') }}</label>
-          <input
-            v-model="editForm.code"
-            type="text"
-            class="input font-mono uppercase"
-          />
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.promo.bonusAmount') }}</label>
-          <input
-            v-model.number="editForm.bonus_amount"
-            type="number"
-            step="0.01"
-            min="0"
-            required
-            class="input"
-          />
-        </div>
-        <div>
-          <label class="input-label">
-            {{ t('admin.promo.maxUses') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('admin.promo.zeroUnlimited') }})</span>
-          </label>
-          <input
-            v-model.number="editForm.max_uses"
-            type="number"
-            min="0"
-            class="input"
-          />
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.promo.status') }}</label>
-          <Select passion v-model="editForm.status" :options="statusOptions" />
-        </div>
-        <div>
-          <label class="input-label">
-            {{ t('admin.promo.expiresAt') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
-          </label>
-          <input
-            v-model="editForm.expires_at_str"
-            type="datetime-local"
-            class="input"
-          />
-        </div>
-        <div>
-          <label class="input-label">
-            {{ t('admin.promo.notes') }}
-            <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
-          </label>
-          <textarea
-            v-model="editForm.notes"
-            rows="2"
-            class="input"
-          ></textarea>
-        </div>
+      <form id="edit-promo-form" class="promo-form" @submit.prevent="handleUpdate">
+        <PFormField v-slot="field" :label="t('admin.promo.code')">
+          <PInput :id="field.controlId" v-model="editForm.code" class="font-mono uppercase" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.promo.bonusAmount')" required>
+          <PNumberInput :id="field.controlId" v-model="editForm.bonus_amount" :step="0.01" :precision="2" :min="0" required />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.promo.maxUses')" :help="t('admin.promo.zeroUnlimited')">
+          <PNumberInput :id="field.controlId" :aria-describedby="field.describedBy" v-model="editForm.max_uses" :min="0" :precision="0" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.promo.status')">
+          <PSelect :id="field.controlId" v-model="editForm.status" :label="t('admin.promo.status')" :options="statusOptions" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.promo.expiresAt')" :help="t('common.optional')">
+          <PInput :id="field.controlId" :aria-describedby="field.describedBy" v-model="editForm.expires_at_str" type="datetime-local" />
+        </PFormField>
+        <PFormField v-slot="field" :label="t('admin.promo.notes')" :help="t('common.optional')">
+          <PTextarea :id="field.controlId" :aria-describedby="field.describedBy" v-model="editForm.notes" :rows="2" />
+        </PFormField>
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
@@ -313,45 +179,31 @@
           </PButton>
         </div>
       </template>
-    </BaseDialog>
+    </PDialog>
 
     <!-- Usages Dialog -->
-    <BaseDialog
-      :show="showUsagesDialog"
+    <PDialog
+      :open="showUsagesDialog"
       :title="t('admin.promo.usageRecords')"
       width="wide"
+      :close-label="t('common.close')"
       @close="showUsagesDialog = false"
     >
-      <div v-if="usagesLoading" class="flex items-center justify-center py-8">
-        <Icon name="refresh" size="lg" class="animate-spin text-gray-400" />
+      <div v-if="usagesLoading" class="promo-usage-loading" role="status">
+        <PSpinner :label="t('common.loading')" />
       </div>
-      <div v-else-if="usages.length === 0" class="py-8 text-center text-gray-500 dark:text-gray-400">
-        {{ t('admin.promo.noUsages') }}
-      </div>
-      <div v-else class="space-y-3">
+      <PEmptyState v-else-if="usages.length === 0" icon="inbox" :title="t('admin.promo.noUsages')" />
+      <div v-else class="promo-usage-list">
         <div
           v-for="usage in usages"
           :key="usage.id"
-          class="flex items-center justify-between rounded-lg border border-gray-200 p-3 dark:border-dark-600"
+          class="promo-usage-row"
         >
-          <div class="flex items-center gap-3">
-            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-              <Icon name="user" size="sm" class="text-green-600 dark:text-green-400" />
-            </div>
-            <div>
-              <p class="text-sm font-medium text-gray-900 dark:text-white">
-                {{ usage.user?.email || t('admin.promo.userPrefix', { id: usage.user_id }) }}
-              </p>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
-                {{ formatDateTime(usage.used_at) }}
-              </p>
-            </div>
+          <div class="promo-usage-identity">
+            <PIcon name="user" size="small" />
+            <div><strong>{{ usage.user?.email || t('admin.promo.userPrefix', { id: usage.user_id }) }}</strong><span>{{ formatDateTime(usage.used_at) }}</span></div>
           </div>
-          <div class="text-right">
-            <span class="text-sm font-medium text-green-600 dark:text-green-400">
-              +${{ usage.bonus_amount.toFixed(2) }}
-            </span>
-          </div>
+          <strong class="promo-usage-amount">+${{ usage.bonus_amount.toFixed(2) }}</strong>
         </div>
         <!-- Usages Pagination -->
         <div v-if="usagesTotal > usagesPageSize" class="mt-4">
@@ -371,7 +223,7 @@
           </PButton>
         </div>
       </template>
-    </BaseDialog>
+    </PDialog>
 
     <!-- Delete Confirmation Dialog -->
     <ConfirmDialog
@@ -388,7 +240,20 @@
 </template>
 
 <script setup lang="ts">
-import { PButton, PIconButton } from '@/components/passion'
+import {
+  PBadge,
+  PButton,
+  PDialog,
+  PEmptyState,
+  PFormField,
+  PIcon,
+  PIconButton,
+  PInput,
+  PNumberInput,
+  PSelect,
+  PSpinner,
+  PTextarea,
+} from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -403,7 +268,6 @@ import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 
@@ -491,14 +355,14 @@ const columns = computed<Column[]>(() => [
 ])
 
 // Helpers
-const getStatusClass = (status: string, row: PromoCode) => {
+const getStatusTone = (status: string, row: PromoCode): 'danger' | 'neutral' | 'success' => {
   if (row.expires_at && new Date(row.expires_at) < new Date()) {
-    return 'badge-danger'
+    return 'danger'
   }
   if (row.max_uses > 0 && row.used_count >= row.max_uses) {
-    return 'badge-gray'
+    return 'neutral'
   }
-  return status === 'active' ? 'badge-success' : 'badge-gray'
+  return status === 'active' ? 'success' : 'neutral'
 }
 
 const getStatusLabel = (status: string, row: PromoCode) => {
@@ -748,3 +612,29 @@ onUnmounted(() => {
   abortController?.abort()
 })
 </script>
+
+<style scoped>
+.admin-operations { min-width: 0; }
+.promo-code-cell, .promo-row-actions { display: flex; align-items: center; gap: var(--p-space-8); }
+.promo-code-cell { min-width: 0; }
+.promo-code-value { min-width: 0; overflow-wrap: anywhere; color: var(--p-color-text); font: var(--p-type-code); }
+.promo-code-copied { color: var(--p-color-success); }
+.promo-money, .promo-usage-count { color: var(--p-color-text); font: var(--p-type-label); font-variant-numeric: tabular-nums; }
+.promo-secondary-value { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.promo-row-actions { justify-content: flex-end; flex-wrap: wrap; }
+.promo-form { display: grid; gap: var(--p-space-16); }
+.promo-usage-loading { display: grid; min-block-size: 160px; place-items: center; }
+.promo-usage-list { display: grid; gap: var(--p-space-8); }
+.promo-usage-row { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-16); min-width: 0; padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); }
+.promo-usage-identity { display: flex; align-items: center; gap: var(--p-space-12); min-width: 0; }
+.promo-usage-identity > .p-icon { flex: none; color: var(--p-color-success); }
+.promo-usage-identity > div { display: grid; gap: 2px; min-width: 0; }
+.promo-usage-identity strong { overflow-wrap: anywhere; color: var(--p-color-text); font: var(--p-type-label); }
+.promo-usage-identity span { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.promo-usage-amount { flex: none; color: var(--p-color-success); font: var(--p-type-label); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .promo-row-actions { justify-content: flex-start; }
+  .promo-usage-row { align-items: flex-start; flex-wrap: wrap; gap: var(--p-space-8); }
+  .promo-usage-amount { max-width: 100%; margin-inline-start: auto; padding-block-start: 2px; overflow-wrap: anywhere; }
+}
+</style>

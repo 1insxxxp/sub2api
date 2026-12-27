@@ -3636,12 +3636,20 @@
         {
           "path": "frontend/src/views/admin/PromoCodesView.vue",
           "publicComponents": [
+            "PBadge",
             "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PFormField",
             "PIcon",
             "PIconButton",
+            "PInput",
+            "PNumberInput",
             "PPageHeader",
             "PSearchInput",
-            "PSelect"
+            "PSelect",
+            "PSpinner",
+            "PTextarea"
           ]
         },
         {
@@ -3777,6 +3785,7 @@
         "frontend/src/views/admin/orders/__tests__/AdminPaymentPlansView.spec.ts",
         "frontend/src/views/admin/orders/__tests__/PlanEditDialog.spec.ts",
         "frontend/src/views/admin/__tests__/AdminLegacyPagesLayout.spec.ts",
+        "frontend/src/views/admin/__tests__/PromoCodesView.layout.spec.ts",
         "frontend/src/views/admin/__tests__/ChannelsView.spec.ts",
         "frontend/src/components/common/__tests__/DataTable.spec.ts",
         "frontend/src/views/admin/__tests__/ProxiesView.filters.spec.ts",
