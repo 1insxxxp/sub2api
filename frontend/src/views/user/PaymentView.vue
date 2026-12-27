@@ -1,6 +1,7 @@
 <template>
-  <AppLayout>
-    <div class="purchase">
+  <component :is="pageShell">
+    <div v-bind="appearance" class="passion-ui user-workspace purchase-page purchase">
+      <PPageHeader v-if="!embedded" :title="t('payment.title')" />
       <div v-if="loading" class="purchase-busy"><PSpinner :size="24" :label="t('common.loading')" announce /></div>
       <PaymentStatusPanel v-else-if="paymentPhase === 'paying'"
         :order-id="paymentState.orderId"
@@ -133,15 +134,16 @@
     <PDialog :open="!!previewImage" :title="t('payment.helpImage')" :close-label="t('common.close')" width="wide" close-on-backdrop @close="previewImage = ''">
       <button class="image-preview" type="button" :aria-label="t('common.close')" @click="previewImage = ''"><img :src="previewImage" :alt="t('payment.helpImage')" /></button>
     </PDialog>
-  </AppLayout>
+  </component>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { PBadge, PButton, PDialog, PEmptyState, PInlineAlert, PSegmentedControl, PSpinner } from '@/components/passion'
+import { PBadge, PButton, PDialog, PEmptyState, PInlineAlert, PPageHeader, PSegmentedControl, PSpinner } from '@/components/passion'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { usePaymentStore } from '@/stores/payment'
@@ -180,12 +182,16 @@ import { hasWechatResumeQuery, parseWechatResumeRoute, stripWechatResumeQuery } 
 
 const i18n = useI18n()
 const { t } = i18n
+const props = defineProps<{ embedded?: boolean }>()
+const appearance = usePassionAppearance()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const paymentStore = usePaymentStore()
 const subscriptionStore = useSubscriptionStore()
 const appStore = useAppStore()
+const embedded = computed(() => props.embedded === true)
+const pageShell = computed(() => embedded.value ? 'div' : AppLayout)
 
 const user = computed(() => authStore.user)
 const activeSubscriptions = computed(() => subscriptionStore.activeSubscriptions)
@@ -1263,18 +1269,20 @@ onUnmounted(() => {
 
 <style scoped>
 .purchase { container-type: inline-size; width: min(100%, 1080px); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); font: var(--p-type-body); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: var(--p-color-text); padding-bottom: var(--p-space-64); }
-.purchase-busy { padding-block: var(--p-space-64); text-align: center; }
+.purchase-page { min-width: 0; }
+.purchase-busy { display: grid; min-height: 18rem; place-items: center; padding-block: var(--p-space-64); color: var(--p-color-text-secondary); }
 .purchase-header, .account, .promotion, article header, article > div { display: flex; align-items: center; flex-wrap: wrap; gap: var(--p-space-8); }
 .purchase-header { justify-content: space-between; gap: var(--p-space-16); border-bottom: 1px solid var(--p-color-border-subtle); padding-bottom: var(--p-space-16); }
-.account { gap: var(--p-space-12) var(--p-space-24); }
+.account { gap: var(--p-space-12) var(--p-space-24); margin: 0; padding: var(--p-space-12) var(--p-space-16); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
 .account div { display: grid; gap: var(--p-space-2); }
 .account dd { font-weight: 600; }
 .account dt, small, article > div { font: var(--p-type-caption); color: var(--p-color-text-secondary); }
 h2 { font: var(--p-type-section); }
 .purchase-grid, .selection, .summary, .renewals, .payment-help { display: grid; align-content: start; gap: var(--p-space-16); grid-template-columns: minmax(0, 1fr); }
 .purchase-grid { gap: var(--p-space-24); align-items: start; }
-.selection { gap: var(--p-space-12); }
-.summary { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-20); }
+.selection, .summary { padding: var(--p-space-20); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
+.selection { gap: var(--p-space-16); }
+.summary { gap: var(--p-space-16); }
 .summary dl { display: grid; gap: var(--p-space-8); border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-16); }
 .summary dl div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--p-space-12); }
 .summary dt { color: var(--p-color-text-secondary); }
@@ -1284,7 +1292,9 @@ h2 { font: var(--p-type-section); }
 .discounted { text-decoration: line-through; }
 .saving { color: var(--p-color-success); }
 .plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 296px), 1fr)); gap: var(--p-space-16); }
-.subscriptions article { display: grid; gap: var(--p-space-4); padding-block: var(--p-space-12); border-bottom: 1px solid var(--p-color-border-subtle); }
+.subscriptions { display: grid; gap: var(--p-space-12); }
+.subscriptions h2 { margin: 0; }
+.subscriptions article { display: grid; gap: var(--p-space-4); padding: var(--p-space-16); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
 .payment-help { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-20); }
 .payment-help button { justify-self: start; min-height: var(--p-size-touch-target); }
 .payment-help img { max-height: 160px; object-fit: contain; border-radius: var(--p-radius-control); }
@@ -1292,12 +1302,28 @@ h2 { font: var(--p-type-section); }
 .image-preview img { max-height: 72svh; object-fit: contain; }
 @container (min-width: 800px) {
   .purchase-grid { grid-template-columns: minmax(0, 1.6fr) minmax(344px, 1fr); gap: var(--p-space-32); }
-  .summary { border-top: 0; border-inline-start: 1px solid var(--p-color-border-subtle); padding: 0 0 0 var(--p-space-24); }
+  .summary { position: sticky; top: var(--p-space-16); }
   .unavailable:only-child { grid-column: 1 / -1; border: 0; }
 }
 @container (max-width: 520px) {
   .purchase-header > *, .account { width: 100%; }
   .account { justify-content: space-between; }
   .purchase-grid { gap: var(--p-space-16); }
+  .selection, .summary { padding: var(--p-space-16); }
+}
+@media (max-width: 639px) {
+  /* Keep the fixed support rail outside the checkout column on narrow screens. */
+  .purchase-page { padding-inline-end: 32px; }
+  .purchase-page.purchase { width: calc(100% - 16px) !important; }
+  :global(html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > .purchase-page.purchase) {
+    width: calc(100% - 16px) !important;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .purchase-page { padding-inline-end: 52px; }
+  .purchase-page.purchase { width: calc(100% - 16px) !important; }
+  :global(html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > .purchase-page.purchase) {
+    width: calc(100% - 16px) !important;
+  }
 }
 </style>
