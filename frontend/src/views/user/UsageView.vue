@@ -225,41 +225,41 @@
       </template>
 
       <div v-else-if="activeTab === 'emptyResponses'" class="workspace-surface usage-records-surface usage-empty-response-panel overflow-hidden">
-        <div v-if="emptyResponseLoading" class="flex justify-center py-6"><PSpinner :label="t('common.loading')" /></div>
+        <div v-if="emptyResponseLoading" class="usage-empty-response-loading"><PSpinner :label="t('common.loading')" /></div>
         <PEmptyState v-else-if="emptyResponseRows.length === 0" compact icon="inbox" :title="t('usage.emptyResponse.bulk.empty')" />
         <div v-else>
-          <div data-testid="empty-response-mobile-list" class="space-y-3 lg:hidden">
+          <div data-testid="empty-response-mobile-list" class="usage-empty-response-mobile-list">
             <article
               v-for="row in emptyResponseRows"
               :key="`mobile-${row.usage_log_id}`"
               :data-testid="`empty-response-mobile-card-${row.usage_log_id}`"
               class="usage-claim-card"
             >
-              <div class="flex items-start gap-3">
-                <div class="min-w-0 flex-1">
-                  <div class="flex min-w-0 items-center gap-2">
+              <div class="usage-claim-header">
+                <div class="usage-claim-identity">
+                  <div class="usage-claim-title-row">
                     <span class="usage-claim-status shrink-0 whitespace-nowrap">
                       {{ t(`usage.emptyResponse.status.${row.status}`) }}
                     </span>
                     <span
                       :data-testid="`empty-response-mobile-model-${row.usage_log_id}`"
-                      class="min-w-0 truncate font-mono text-sm font-semibold text-gray-900 dark:text-white"
+                      class="usage-claim-model"
                       :title="row.model"
                     >
                       {{ row.model }}
                     </span>
                   </div>
-                  <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+                  <div class="usage-claim-meta">
                     <span>{{ formatDateTime(row.created_at) }}</span>
-                    <span class="text-gray-300 dark:text-dark-500">/</span>
-                    <span class="truncate" :title="row.api_key_name || '-'">{{ row.api_key_name || '-' }}</span>
+                    <span class="usage-claim-meta-separator">/</span>
+                    <span class="usage-claim-meta-value" :title="row.api_key_name || '-'">{{ row.api_key_name || '-' }}</span>
                   </div>
                 </div>
                 <PButton
                   v-if="canClaimEmptyResponseRow(row)"
                   variant="primary" size="compact"
                   :data-testid="`claim-empty-response-mobile-${row.usage_log_id}`"
-                  class="shrink-0 whitespace-nowrap"
+                  class="usage-claim-action"
                   :loading="emptyResponseClaimingRowId === row.usage_log_id"
                   @click="claimEmptyResponseRow(row)"
                 >
@@ -267,24 +267,24 @@
                 </PButton>
               </div>
 
-              <div class="mt-3 grid grid-cols-2 gap-2 text-xs">
+              <div class="usage-claim-metrics">
                 <div class="usage-claim-metric">
-                  <p class="text-gray-500 dark:text-gray-400">{{ t('usage.emptyResponse.originalCharge') }}</p>
-                  <p class="mt-1 font-mono font-semibold text-gray-900 dark:text-white">{{ formatMoney(row.actual_cost) }}</p>
+                  <p class="usage-claim-metric-label">{{ t('usage.emptyResponse.originalCharge') }}</p>
+                  <p class="usage-claim-metric-value">{{ formatMoney(row.actual_cost) }}</p>
                 </div>
                 <div class="usage-claim-metric usage-claim-refund">
-                  <p class="text-emerald-700 dark:text-emerald-300">{{ t('usage.emptyResponse.refunded') }}</p>
-                  <p class="mt-1 font-mono font-semibold text-emerald-700 dark:text-emerald-300">{{ formatMoney(row.refunded_amount) }}</p>
+                  <p class="usage-claim-metric-label usage-claim-metric-label-refund">{{ t('usage.emptyResponse.refunded') }}</p>
+                  <p class="usage-claim-metric-value usage-claim-metric-value-refund">{{ formatMoney(row.refunded_amount) }}</p>
                 </div>
-                <div class="usage-claim-metric col-span-2">
-                  <p class="text-gray-500 dark:text-gray-400">{{ t('usage.emptyResponse.expectedRefund') }}</p>
-                  <p class="mt-1 font-mono font-semibold text-gray-900 dark:text-white">{{ Number.isFinite(row.estimated_refund) ? formatMoney(row.estimated_refund!) : '—' }}</p>
+                <div class="usage-claim-metric usage-claim-metric-wide">
+                  <p class="usage-claim-metric-label">{{ t('usage.emptyResponse.expectedRefund') }}</p>
+                  <p class="usage-claim-metric-value">{{ Number.isFinite(row.estimated_refund) ? formatMoney(row.estimated_refund!) : '—' }}</p>
                 </div>
               </div>
 
               <div
                 :data-testid="`empty-response-mobile-token-${row.usage_log_id}`"
-                class="mt-3 grid grid-cols-2 gap-2 text-xs"
+                class="usage-claim-token-grid"
                 :title="t('usage.emptyResponse.tokenDetail', {
                   input: formatTokenCount(row.input_tokens),
                   output: formatTokenCount(row.output_tokens),
@@ -292,45 +292,45 @@
                   total: formatTokenCount(row.total_tokens),
                 })"
               >
-                <span class="usage-claim-metric inline-flex items-center gap-1">
-                  <Icon name="arrowDown" size="sm" class="h-3.5 w-3.5 text-emerald-500" />
-                  <span class="text-gray-500 dark:text-gray-400">In</span>
-                  <span class="ml-auto font-mono font-semibold text-gray-900 dark:text-white">{{ formatTokenCount(row.input_tokens) }}</span>
+                <span class="usage-claim-token">
+                  <Icon name="arrowDown" size="sm" class="usage-claim-token-icon" data-tone="input" />
+                  <span class="usage-claim-token-label">In</span>
+                  <span class="usage-claim-token-value">{{ formatTokenCount(row.input_tokens) }}</span>
                 </span>
-                <span class="usage-claim-metric inline-flex items-center gap-1">
-                  <Icon name="arrowUp" size="sm" class="h-3.5 w-3.5 text-violet-500" />
-                  <span class="text-gray-500 dark:text-gray-400">Out</span>
-                  <span class="ml-auto font-mono font-semibold text-gray-900 dark:text-white">{{ formatTokenCount(row.output_tokens) }}</span>
+                <span class="usage-claim-token">
+                  <Icon name="arrowUp" size="sm" class="usage-claim-token-icon" data-tone="output" />
+                  <span class="usage-claim-token-label">Out</span>
+                  <span class="usage-claim-token-value">{{ formatTokenCount(row.output_tokens) }}</span>
                 </span>
-                <span class="usage-claim-metric inline-flex items-center gap-1">
-                  <Icon name="database" size="sm" class="h-3.5 w-3.5 text-sky-500" />
-                  <span class="text-gray-500 dark:text-gray-400">Cache</span>
-                  <span class="ml-auto font-mono font-semibold text-gray-900 dark:text-white">{{ formatTokenCount(row.cache_tokens) }}</span>
+                <span class="usage-claim-token">
+                  <Icon name="database" size="sm" class="usage-claim-token-icon" data-tone="cache" />
+                  <span class="usage-claim-token-label">Cache</span>
+                  <span class="usage-claim-token-value">{{ formatTokenCount(row.cache_tokens) }}</span>
                 </span>
-                <span class="usage-claim-metric usage-claim-total inline-flex items-center gap-1">
+                <span class="usage-claim-token usage-claim-total">
                   <span>{{ t('usage.totalTokens') }}</span>
-                  <span class="ml-auto font-mono font-semibold">{{ formatTokenCount(row.total_tokens) }}</span>
+                  <span class="usage-claim-token-value">{{ formatTokenCount(row.total_tokens) }}</span>
                 </span>
               </div>
 
-              <div class="mt-3 space-y-1 text-xs text-gray-500 dark:text-gray-400">
-                <div class="flex min-w-0 items-center gap-2">
-                  <span class="shrink-0 text-gray-400">{{ t('admin.usage.group') }}</span>
-                  <span class="min-w-0 truncate text-gray-700 dark:text-gray-200" :title="row.group_name || '-'">{{ row.group_name || '-' }}</span>
+              <div class="usage-claim-meta-list">
+                <div class="usage-claim-meta-row">
+                  <span class="usage-claim-meta-label">{{ t('admin.usage.group') }}</span>
+                  <span class="usage-claim-meta-value" :title="row.group_name || '-'">{{ row.group_name || '-' }}</span>
                 </div>
-                <div class="flex min-w-0 items-center gap-2">
-                  <span class="shrink-0 text-gray-400">{{ t('usage.endpoint') }}</span>
-                  <span class="min-w-0 truncate font-mono text-gray-700 dark:text-gray-200" :title="row.inbound_endpoint || '-'">{{ row.inbound_endpoint || '-' }}</span>
+                <div class="usage-claim-meta-row">
+                  <span class="usage-claim-meta-label">{{ t('usage.endpoint') }}</span>
+                  <span class="usage-claim-meta-value usage-claim-meta-value-code" :title="row.inbound_endpoint || '-'">{{ row.inbound_endpoint || '-' }}</span>
                 </div>
-                <div class="flex min-w-0 items-center gap-2">
-                  <span class="shrink-0 text-gray-400">{{ t('usage.emptyResponse.reason') }}</span>
-                  <span class="min-w-0 truncate text-gray-700 dark:text-gray-200" :title="t(`usage.emptyResponse.reasonCode.${row.reason_code}`)">{{ t(`usage.emptyResponse.reasonCode.${row.reason_code}`) }}</span>
+                <div class="usage-claim-meta-row">
+                  <span class="usage-claim-meta-label">{{ t('usage.emptyResponse.reason') }}</span>
+                  <span class="usage-claim-meta-value" :title="t(`usage.emptyResponse.reasonCode.${row.reason_code}`)">{{ t(`usage.emptyResponse.reasonCode.${row.reason_code}`) }}</span>
                 </div>
               </div>
             </article>
           </div>
 
-          <div data-testid="empty-response-table-scroll" class="hidden overflow-x-auto overscroll-x-contain touch-pan-x lg:block">
+          <div data-testid="empty-response-table-scroll" class="usage-claim-table-scroll hidden lg:block">
           <table data-testid="empty-response-table" class="usage-claim-table w-full min-w-[1280px] table-fixed text-sm">
             <colgroup>
               <col class="w-[112px]" />
@@ -347,22 +347,22 @@
             </colgroup>
             <thead class="text-xs">
               <tr>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('common.actions') }}</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('usage.time') }}</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('usage.apiKeyFilter') }}</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('usage.model') }}</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('admin.usage.group') }}</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('usage.endpoint') }}</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('usage.emptyResponse.tokens') }}</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('usage.emptyResponse.originalCharge') }}</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('usage.emptyResponse.refunded') }}</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('usage.emptyResponse.expectedRefund') }}</th>
-                <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('usage.emptyResponse.statusLabel') }}</th>
+                <th class="usage-claim-cell usage-claim-cell-action">{{ t('common.actions') }}</th>
+                <th class="usage-claim-cell usage-claim-cell-time">{{ t('usage.time') }}</th>
+                <th class="usage-claim-cell usage-claim-cell-key">{{ t('usage.apiKeyFilter') }}</th>
+                <th class="usage-claim-cell usage-claim-cell-model">{{ t('usage.model') }}</th>
+                <th class="usage-claim-cell usage-claim-cell-group">{{ t('admin.usage.group') }}</th>
+                <th class="usage-claim-cell usage-claim-cell-endpoint">{{ t('usage.endpoint') }}</th>
+                <th class="usage-claim-cell usage-claim-cell-tokens">{{ t('usage.emptyResponse.tokens') }}</th>
+                <th class="usage-claim-cell usage-claim-cell-money">{{ t('usage.emptyResponse.originalCharge') }}</th>
+                <th class="usage-claim-cell usage-claim-cell-money">{{ t('usage.emptyResponse.refunded') }}</th>
+                <th class="usage-claim-cell usage-claim-cell-money">{{ t('usage.emptyResponse.expectedRefund') }}</th>
+                <th class="usage-claim-cell usage-claim-cell-status">{{ t('usage.emptyResponse.statusLabel') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="row in emptyResponseRows" :key="row.usage_log_id">
-                <td class="px-4 py-3 text-left">
+                <td class="usage-claim-cell usage-claim-cell-action">
                   <PButton
                     v-if="canClaimEmptyResponseRow(row)"
                     variant="primary" size="compact"
@@ -374,15 +374,15 @@
                     {{ emptyResponseClaimingRowId === row.usage_log_id ? t('usage.emptyResponse.claimingOne') : t('usage.emptyResponse.claimOne') }}
                   </PButton>
                 </td>
-                <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ formatDateTime(row.created_at) }}</td>
-                <td class="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
-                  <span class="block truncate" :title="row.api_key_name || '-'">{{ row.api_key_name || '-' }}</span>
+                <td class="usage-claim-cell usage-claim-cell-time">{{ formatDateTime(row.created_at) }}</td>
+                <td class="usage-claim-cell usage-claim-cell-key">
+                  <span class="usage-claim-key" :title="row.api_key_name || '-'">{{ row.api_key_name || '-' }}</span>
                 </td>
-                <td class="px-4 py-3 font-mono text-xs text-gray-800 dark:text-gray-100">
-                  <span :data-testid="`empty-response-model-${row.usage_log_id}`" class="block truncate font-medium" :title="row.model">{{ row.model }}</span>
-                  <span class="mt-1 block truncate text-[11px] text-gray-400" :title="t(`usage.emptyResponse.reasonCode.${row.reason_code}`)">{{ t(`usage.emptyResponse.reasonCode.${row.reason_code}`) }}</span>
+                <td class="usage-claim-cell usage-claim-cell-model">
+                  <span :data-testid="`empty-response-model-${row.usage_log_id}`" class="usage-claim-model" :title="row.model">{{ row.model }}</span>
+                  <span class="usage-claim-reason" :title="t(`usage.emptyResponse.reasonCode.${row.reason_code}`)">{{ t(`usage.emptyResponse.reasonCode.${row.reason_code}`) }}</span>
                 </td>
-                <td class="px-4 py-3 text-gray-600 dark:text-gray-300">
+                <td class="usage-claim-cell usage-claim-cell-group">
                   <span
                     v-if="row.group_name"
                     class="usage-claim-group inline-flex max-w-full items-center truncate px-2 py-0.5 text-xs font-medium"
@@ -390,14 +390,14 @@
                   >
                     {{ row.group_name }}
                   </span>
-                  <span v-else class="text-gray-400 dark:text-gray-500">-</span>
+                  <span v-else class="usage-claim-empty">-</span>
                 </td>
-                <td class="px-4 py-3 font-mono text-xs text-gray-500 dark:text-gray-400">
-                  <span class="block truncate" :title="row.inbound_endpoint || '-'">{{ row.inbound_endpoint || '-' }}</span>
+                <td class="usage-claim-cell usage-claim-cell-endpoint">
+                  <span class="usage-claim-endpoint" :title="row.inbound_endpoint || '-'">{{ row.inbound_endpoint || '-' }}</span>
                 </td>
                 <td
                   :data-testid="`empty-response-token-${row.usage_log_id}`"
-                  class="px-4 py-3 font-mono text-xs text-gray-600 dark:text-gray-300"
+                  class="usage-claim-cell usage-claim-cell-tokens"
                   :title="t('usage.emptyResponse.tokenDetail', {
                     input: formatTokenCount(row.input_tokens),
                     output: formatTokenCount(row.output_tokens),
@@ -405,28 +405,29 @@
                     total: formatTokenCount(row.total_tokens),
                   })"
                 >
-                  <div class="grid grid-cols-[max-content_max-content] items-center gap-x-3 gap-y-1 whitespace-nowrap">
-                    <span class="inline-flex items-center gap-1">
-                      <Icon name="arrowDown" size="sm" class="h-3.5 w-3.5 text-emerald-500" />
-                      <span class="font-medium text-gray-900 dark:text-white">{{ formatTokenCount(row.input_tokens) }}</span>
+                  <div class="usage-claim-token-grid usage-claim-token-grid-desktop">
+                    <span class="usage-claim-token">
+                      <Icon name="arrowDown" size="sm" class="usage-claim-token-icon" data-tone="input" />
+                      <span class="usage-claim-token-value">{{ formatTokenCount(row.input_tokens) }}</span>
                     </span>
-                    <span class="inline-flex items-center gap-1">
-                      <Icon name="arrowUp" size="sm" class="h-3.5 w-3.5 text-violet-500" />
-                      <span class="font-medium text-gray-900 dark:text-white">{{ formatTokenCount(row.output_tokens) }}</span>
+                    <span class="usage-claim-token">
+                      <Icon name="arrowUp" size="sm" class="usage-claim-token-icon" data-tone="output" />
+                      <span class="usage-claim-token-value">{{ formatTokenCount(row.output_tokens) }}</span>
                     </span>
-                    <span class="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400">
-                      <Icon name="database" size="sm" class="h-3.5 w-3.5" />
-                      <span class="font-medium">{{ formatTokenCount(row.cache_tokens) }}</span>
+                    <span class="usage-claim-token">
+                      <Icon name="database" size="sm" class="usage-claim-token-icon" data-tone="cache" />
+                      <span class="usage-claim-token-value">{{ formatTokenCount(row.cache_tokens) }}</span>
                     </span>
-                    <span class="font-semibold text-primary-600 dark:text-primary-300">
-                      {{ formatTokenCount(row.total_tokens) }}
+                    <span class="usage-claim-token usage-claim-total">
+                      <span class="usage-claim-token-label">{{ t('usage.totalTokens') }}</span>
+                      <span class="usage-claim-token-value">{{ formatTokenCount(row.total_tokens) }}</span>
                     </span>
                   </div>
                 </td>
-                <td class="whitespace-nowrap px-4 py-3 font-mono font-semibold text-gray-800 dark:text-gray-100">{{ formatMoney(row.actual_cost) }}</td>
-                <td class="whitespace-nowrap px-4 py-3 font-mono font-semibold text-emerald-600 dark:text-emerald-300">{{ formatMoney(row.refunded_amount) }}</td>
-                <td class="whitespace-nowrap px-4 py-3 font-mono font-semibold text-gray-800 dark:text-gray-100">{{ Number.isFinite(row.estimated_refund) ? formatMoney(row.estimated_refund!) : '—' }}</td>
-                <td class="px-4 py-3">
+                <td class="usage-claim-cell usage-claim-cell-money"><span class="usage-claim-money">{{ formatMoney(row.actual_cost) }}</span></td>
+                <td class="usage-claim-cell usage-claim-cell-money"><span class="usage-claim-money usage-claim-money-refund">{{ formatMoney(row.refunded_amount) }}</span></td>
+                <td class="usage-claim-cell usage-claim-cell-money"><span class="usage-claim-money">{{ Number.isFinite(row.estimated_refund) ? formatMoney(row.estimated_refund!) : '—' }}</span></td>
+                <td class="usage-claim-cell usage-claim-cell-status">
                   <span class="usage-claim-status whitespace-nowrap">
                     {{ t(`usage.emptyResponse.status.${row.status}`) }}
                   </span>

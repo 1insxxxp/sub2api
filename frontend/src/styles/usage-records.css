@@ -160,15 +160,66 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-wor
 :is(.user-usage-workspace, .passion-admin-usage) .btn-primary { background: var(--p-color-primary); color: var(--p-color-on-primary); }
 :is(.user-usage-workspace, .passion-admin-usage) .btn-primary:hover { background: var(--p-color-primary-hover); }
 :is(.user-usage-workspace, .passion-admin-usage) .usage-error-records { min-width: 0; }
-.usage-claim-card { min-width: 0; padding: 12px; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
-.usage-claim-metric { min-width: 0; padding: 8px 10px; border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); }
+.usage-empty-response-loading { display: grid; min-height: 180px; place-items: center; padding: 24px; color: var(--p-color-text-secondary); }
+.usage-empty-response-mobile-list { display: grid; gap: 12px; padding: 12px; }
+.usage-claim-card { display: grid; min-width: 0; gap: 0; padding: 12px; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
+.usage-claim-header { display: flex; min-width: 0; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.usage-claim-identity { display: grid; min-width: 0; gap: 4px; }
+.usage-claim-title-row { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.usage-claim-model { display: block; min-width: 0; overflow: hidden; color: var(--p-color-text); font: var(--p-type-label); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.usage-claim-meta { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.usage-claim-meta-separator { color: var(--p-color-text-disabled); }
+.usage-claim-meta-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-claim-action { flex: 0 0 auto; min-width: 72px; }
+.usage-claim-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.usage-claim-metric { display: grid; min-width: 0; gap: 4px; padding: 8px 10px; border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); }
+.usage-claim-metric-wide { grid-column: 1 / -1; }
+.usage-claim-metric-label { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.usage-claim-metric-value { color: var(--p-color-text); font: var(--p-type-code); font-weight: 600; font-variant-numeric: tabular-nums; }
+.usage-claim-metric-label-refund, .usage-claim-metric-value-refund { color: var(--p-color-success); }
 .usage-claim-refund { background: color-mix(in srgb, var(--p-color-success) 12%, var(--p-color-surface)); }
-.usage-claim-total, .usage-claim-status, .usage-claim-group { border-radius: var(--p-radius-control); background: var(--p-color-brand-soft); color: var(--p-color-brand); }
-.usage-claim-status { display: inline-flex; align-items: center; padding: 4px 8px; font: var(--p-type-caption); font-weight: 600; }
+.usage-claim-token-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.usage-claim-token { display: inline-grid; grid-template-columns: auto auto minmax(0, 1fr); min-width: 0; align-items: center; gap: 6px; padding: 8px 10px; border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); color: var(--p-color-text); font: var(--p-type-caption); }
+.usage-claim-token-icon { width: 16px; height: 16px; flex: 0 0 16px; }
+.usage-claim-token-icon[data-tone='input'] { color: var(--p-color-success); }
+.usage-claim-token-icon[data-tone='output'] { color: var(--p-color-chart4); }
+.usage-claim-token-icon[data-tone='cache'] { color: var(--p-color-info); }
+.usage-claim-token-label { min-width: 0; color: var(--p-color-text-secondary); }
+.usage-claim-token-value { min-width: 0; overflow: hidden; color: var(--p-color-text); font: var(--p-type-code); font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
+.usage-claim-total { grid-template-columns: minmax(0, 1fr) auto; background: var(--p-color-brand-soft); color: var(--p-color-brand); }
+.usage-claim-total .usage-claim-token-value { color: inherit; }
+.usage-claim-meta-list { display: grid; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--p-color-border-subtle); }
+.usage-claim-meta-row { display: grid; grid-template-columns: auto minmax(0, 1fr); min-width: 0; align-items: baseline; gap: 10px; font: var(--p-type-caption); }
+.usage-claim-meta-label { color: var(--p-color-text-disabled); }
+.usage-claim-meta-row .usage-claim-meta-value { color: var(--p-color-text); text-align: end; }
+.usage-claim-meta-value-code { font: var(--p-type-code); }
+.usage-claim-table-scroll { overflow-x: auto; overscroll-behavior-inline: contain; touch-action: pan-x; }
+.usage-claim-table { width: 100%; min-width: 1280px; table-layout: fixed; border-collapse: collapse; font: var(--p-type-body); }
 .usage-claim-table thead { background: var(--p-color-surface-muted); color: var(--p-color-text-secondary); }
-.usage-claim-table :is(th, td) { border-block-end: 1px solid var(--p-color-border-subtle); }
-.usage-claim-table tbody tr:last-child td { border-block-end: 0; }
+.usage-claim-table :is(th, td) { padding: 12px 16px; border-block-end: 1px solid var(--p-color-border-subtle); text-align: start; vertical-align: middle; }
+.usage-claim-table th { min-height: var(--p-size-table-header); font: var(--p-type-label); font-weight: 500; white-space: nowrap; }
 .usage-claim-table tbody tr:hover { background: var(--p-color-hover); }
+.usage-claim-table tbody tr:last-child td { border-block-end: 0; }
+.usage-claim-cell { min-width: 0; }
+.usage-claim-cell-time { color: var(--p-color-text-secondary); font: var(--p-type-caption); white-space: nowrap; }
+.usage-claim-key, .usage-claim-endpoint { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-claim-key { color: var(--p-color-text); font: var(--p-type-label); font-weight: 500; }
+.usage-claim-endpoint { color: var(--p-color-text-secondary); font: var(--p-type-code); }
+.usage-claim-cell-model { color: var(--p-color-text); }
+.usage-claim-cell-model .usage-claim-model { max-width: 100%; font: var(--p-type-code); }
+.usage-claim-reason { display: block; max-width: 100%; margin-top: 4px; overflow: hidden; color: var(--p-color-text-disabled); font: var(--p-type-caption); text-overflow: ellipsis; white-space: nowrap; }
+.usage-claim-group { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-claim-empty { color: var(--p-color-text-disabled); }
+.usage-claim-cell-tokens { overflow: hidden; }
+.usage-claim-table .usage-claim-token-grid { grid-template-columns: max-content max-content; gap: 6px 12px; margin-top: 0; }
+.usage-claim-table .usage-claim-token { grid-template-columns: auto minmax(0, 1fr); gap: 4px; padding: 0; background: transparent; }
+.usage-claim-table .usage-claim-token-label { display: none; }
+.usage-claim-table .usage-claim-token-value { overflow: visible; text-align: start; }
+.usage-claim-table .usage-claim-total { grid-column: 1 / -1; padding: 4px 6px; background: var(--p-color-brand-soft); }
+.usage-claim-money { color: var(--p-color-text); font: var(--p-type-code); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.usage-claim-money-refund { color: var(--p-color-success); }
+.usage-claim-cell-status { white-space: nowrap; }
+.usage-claim-status { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: var(--p-radius-control); background: var(--p-color-brand-soft); color: var(--p-color-brand); font: var(--p-type-caption); font-weight: 600; }
 .usage-token-popover > div { max-width: calc(100vw - 16px); border-color: var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-raised); color: var(--p-color-text); box-shadow: var(--p-color-shadow-popover); }
 .usage-token-popover :is(.text-white, .text-gray-300) { color: var(--p-color-text); }
 .usage-token-popover .text-gray-400 { color: var(--p-color-text-secondary); }
