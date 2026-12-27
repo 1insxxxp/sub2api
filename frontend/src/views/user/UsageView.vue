@@ -89,6 +89,7 @@
       </section>
 
       <section class="usage-records-section">
+      <div class="usage-records-controls">
       <PFilterPanel layout="bar" class="usage-record-filter-panel" :label="t('common.filter')" :active-count="activeFilterCount">
         <template #leading>
         <div data-testid="usage-record-tabs" class="usage-record-tabs usage-record-tabs-segmented" role="group" :aria-label="t('nav.usage')">
@@ -173,6 +174,7 @@
           </div>
         </template>
       </PFilterPanel>
+      </div>
 
       <div v-if="activeTab === 'emptyResponses'" class="usage-empty-response-intro flex flex-col gap-2">
         <h3 class="text-sm font-semibold">{{ t('usage.emptyResponse.bulk.title') }}</h3>
@@ -192,6 +194,11 @@
 
       <PErrorState v-if="recordFailure" :title="t('nav.usage')" :message="recordFailure.title" retryable :retry-label="t('common.retry')" @retry="recordFailure?.retry()" />
       <template v-else-if="activeTab === 'usage'">
+        <div class="usage-results-panel">
+        <div class="usage-results-meta">
+          <span class="usage-results-label">{{ t('usage.tabs.usage') }}</span>
+          <span v-if="pagination.total > 0" class="usage-results-count">{{ t('common.total') }} {{ pagination.total.toLocaleString() }}</span>
+        </div>
         <div class="workspace-records usage-records-surface">
           <UsageTable
             passion compact-mobile flat
@@ -222,9 +229,15 @@
           @update:page="handlePageChange"
           @update:pageSize="handlePageSizeChange"
         />
+        </div>
       </template>
 
-      <div v-else-if="activeTab === 'emptyResponses'" class="workspace-surface usage-records-surface usage-empty-response-panel overflow-hidden">
+      <div v-else-if="activeTab === 'emptyResponses'" class="usage-results-panel">
+        <div class="usage-results-meta">
+          <span class="usage-results-label">{{ t('usage.tabs.emptyResponses') }}</span>
+          <span v-if="emptyResponsePagination.total > 0" class="usage-results-count">{{ t('common.total') }} {{ emptyResponsePagination.total.toLocaleString() }}</span>
+        </div>
+        <div class="workspace-surface usage-records-surface usage-empty-response-panel overflow-hidden">
         <div v-if="emptyResponseLoading" class="usage-empty-response-loading"><PSpinner :label="t('common.loading')" /></div>
         <PEmptyState v-else-if="emptyResponseRows.length === 0" compact icon="inbox" :title="t('usage.emptyResponse.bulk.empty')" />
         <div v-else>
@@ -449,21 +462,28 @@
           />
         </div>
       </div>
+      </div>
 
-      <UserErrorRequestsTable
-        class="workspace-records"
-        v-else-if="activeTab === 'errors' && errorViewEnabled" passion
-        :rows="errorRows"
-        :total="errorTotal"
-        :loading="errorLoading"
-        :page="errorPage"
-        :page-size="errorPageSize"
-        :visible-column-keys="errVisibleColumnKeys"
-        @sort="onErrorSort"
-        @update:page="onErrorPage"
-        @update:pageSize="onErrorPageSize"
-        @ipGeoBatchFailed="handleIpGeoBatchFailed"
-      />
+      <div v-else-if="activeTab === 'errors' && errorViewEnabled" class="usage-results-panel">
+        <div class="usage-results-meta">
+          <span class="usage-results-label">{{ t('usage.tabs.errors') }}</span>
+          <span v-if="errorTotal > 0" class="usage-results-count">{{ t('common.total') }} {{ errorTotal.toLocaleString() }}</span>
+        </div>
+        <UserErrorRequestsTable
+          class="workspace-records"
+          passion
+          :rows="errorRows"
+          :total="errorTotal"
+          :loading="errorLoading"
+          :page="errorPage"
+          :page-size="errorPageSize"
+          :visible-column-keys="errVisibleColumnKeys"
+          @sort="onErrorSort"
+          @update:page="onErrorPage"
+          @update:pageSize="onErrorPageSize"
+          @ipGeoBatchFailed="handleIpGeoBatchFailed"
+        />
+      </div>
       </section>
     </div>
   </AppLayout>

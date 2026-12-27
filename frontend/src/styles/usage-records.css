@@ -1,9 +1,9 @@
 .passion-ui:is(.user-usage-workspace, .passion-admin-usage) { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 24px; background: transparent; }
 :is(.user-usage-workspace, .passion-admin-usage) :is(h3, p) { margin: 0; }
 :is(.user-usage-workspace, .passion-admin-usage) .usage-control-label { color: var(--p-color-text-secondary); font: var(--p-type-label); }
-.user-usage-workspace .usage-analytics-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.user-usage-workspace .usage-analytics-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .usage-range-bar, .usage-chart-granularity { display: flex; min-width: 0; align-items: center; gap: 8px; }
-.usage-range-bar { justify-content: space-between; flex-wrap: wrap; }
+.usage-range-bar { justify-content: space-between; flex-wrap: wrap; padding-block: 4px 16px; border-block-end: 1px solid var(--p-color-border-subtle); }
 .usage-chart-granularity { justify-content: flex-end; }
 .usage-analytics-content, .usage-analytics-content > .grid { display: grid; min-width: 0; gap: 16px; }
 .user-usage-workspace .usage-analytics-empty {
@@ -13,7 +13,7 @@
   padding: 12px;
 }
 .user-usage-workspace .usage-analytics-empty .p-empty { padding: 0; color: var(--p-color-text-secondary); }
-.user-usage-workspace .passion-usage-stats { padding-block: 4px 12px; }
+.user-usage-workspace .passion-usage-stats { padding-block: 20px 16px; }
 .user-usage-workspace .usage-chart-toggle[aria-expanded='true'] { background: var(--p-color-active); }
 .user-usage-workspace .usage-distribution .usage-chart-ring {
   position: relative;
@@ -27,8 +27,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  gap: 12px;
+  gap: 16px;
 }
+.usage-records-controls, .usage-results-panel { display: grid; min-width: 0; gap: 10px; }
+.usage-results-meta { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 12px; padding-inline: 2px; color: var(--p-color-text-secondary); }
+.usage-results-label { color: var(--p-color-text); font: var(--p-type-label); font-weight: 600; }
+.usage-results-count { overflow: hidden; font: var(--p-type-caption); text-overflow: ellipsis; white-space: nowrap; }
 .usage-records-surface {
   min-width: 0;
   border: 1px solid var(--p-color-border-subtle);
@@ -36,6 +40,9 @@
   background: var(--p-color-surface);
 }
 .user-usage-workspace .usage-record-toolbar { display: flex; min-width: 0; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; }
+.user-usage-workspace .usage-record-filter-panel .p-filter-panel-header { min-width: 0; }
+.user-usage-workspace .usage-record-filter-panel .p-filter-panel-leading { min-width: 0; }
+.user-usage-workspace .usage-record-filter-panel .p-filter-panel-content { border-block-start: 1px solid var(--p-color-border-subtle); }
 .user-usage-workspace .usage-record-filter-panel .p-filter-panel-content { container: usage-filters / inline-size; }
 .user-usage-workspace .usage-record-filter-panel .usage-filter-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
@@ -64,6 +71,15 @@
 .user-usage-workspace td:is(.usage-tokens-cell, .usage-cost-cell) { font-variant-numeric: tabular-nums; }
 .user-usage-workspace td.usage-tokens-cell > .flex,
 .user-usage-workspace td.usage-cost-cell > div > .flex { justify-content: flex-end; }
+.user-usage-workspace .passion-usage-table > .overflow-auto,
+.user-usage-workspace .passion-usage-table .table-wrapper {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+.user-usage-workspace .passion-usage-table .table-wrapper > table { min-width: 960px; }
 .usage-empty-response-intro { min-width: 0; padding-block: 8px; }
 .usage-claim-rules { display: flex; flex-wrap: wrap; gap: 6px; font: var(--p-type-caption); color: var(--p-color-text-secondary); }
 .usage-claim-rules li { padding: 4px 8px; background: var(--p-color-surface-muted); border-radius: var(--p-radius-small); }
@@ -230,6 +246,8 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-wor
 @media (max-width: 1023px) {
   .passion-ui:is(.user-usage-workspace, .passion-admin-usage) { gap: 20px; }
   .user-usage-workspace .passion-usage-stats { gap: 12px 16px; }
+  .user-usage-workspace .usage-range-bar { padding-block-start: 12px; }
+  .user-usage-workspace .usage-results-meta { padding-inline: 2px; }
   .user-usage-workspace .workspace-records .admin-table-mobile-row { margin: 0; padding: 12px 14px 4px; border: 0; border-radius: 0; }
   .user-usage-workspace .workspace-records .admin-table-mobile-row + .admin-table-mobile-row { border-block-start: 1px solid var(--p-color-border-subtle); }
   .user-usage-workspace .workspace-records .admin-record-content :is(.admin-record-header, .admin-record-summary) { padding-block: 0; }
@@ -261,6 +279,11 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-wor
 @media (max-width: 639px) {
   .user-usage-workspace .usage-analytics-layout { gap: 12px; }
   .user-usage-workspace .usage-analytics-empty { min-height: 72px; }
+  .user-usage-workspace .usage-range-bar { display: flex; gap: 10px; padding-block-start: 12px; }
+  .user-usage-workspace .usage-range-bar > * { min-width: 0; }
+  .user-usage-workspace .usage-range-bar > :first-child { flex: 1 1 204px; }
+  .user-usage-workspace .usage-chart-toggle { flex: 1 1 124px; justify-content: space-between; }
+  .user-usage-workspace .passion-usage-stats { padding-block: 16px 12px; }
   .user-usage-workspace .usage-export { width: var(--p-size-touch-target); padding-inline: 0; }
   .user-usage-workspace .usage-record-toolbar { gap: 4px; }
   .user-usage-workspace .usage-record-filter-panel .p-filter-panel-toggle { gap: 4px; padding-inline: 8px; }
@@ -268,6 +291,9 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-wor
   .user-usage-workspace .usage-column-menu { width: min(240px, calc(100vw - 88px)); }
   .user-usage-workspace .usage-record-filter-panel .usage-filter-grid { grid-template-columns: minmax(0, 1fr); }
   .user-usage-workspace .usage-log-filters > :nth-child(2) { grid-column: auto; }
+  .user-usage-workspace .usage-record-filter-panel .p-filter-panel-content { padding-block-start: 12px; }
+  .user-usage-workspace .usage-results-panel { gap: 8px; }
+  .user-usage-workspace .usage-results-meta { display: none; }
   .passion-ui.user-usage-workspace .usage-record-tabs-segmented { display: flex; width: 100%; min-height: 52px; }
   .passion-ui.user-usage-workspace .usage-record-tabs-segmented > .tab {
     flex: 1 1 0;

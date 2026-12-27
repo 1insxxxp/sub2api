@@ -32,4 +32,18 @@ describe('usage records responsive layout', () => {
     expect(source).toContain('.admin-empty-cell > .admin-empty-state { padding: 0; }')
     expect(view).toContain('v-show="usageAnalyticsExpanded"')
   })
+
+  it('separates record controls from the result surface', () => {
+    expect(view).toContain('class="usage-records-controls"')
+    expect(view).toContain('class="usage-results-panel"')
+    expect(view).toContain('class="usage-results-meta"')
+    expect(source).toContain('overscroll-behavior-inline: contain;')
+    expect(source).toContain('scrollbar-gutter: stable;')
+  })
+
+  it('gives the mobile overview controls a responsive two-item row', () => {
+    expect(source).toContain('.user-usage-workspace .usage-range-bar > :first-child { flex: 1 1 204px; }')
+    expect(source).toContain('.user-usage-workspace .usage-chart-toggle { flex: 1 1 124px; justify-content: space-between; }')
+    expect(source).toContain('.user-usage-workspace .usage-results-meta { display: none; }')
+  })
 })
