@@ -1,6 +1,7 @@
 <template>
   <AppLayout>
-    <section ref="workspace" class="batch-workspace" :aria-label="t('nav.batchImage')">
+    <section ref="workspace" v-bind="appearance" class="passion-ui user-workspace batch-workspace" :aria-label="t('nav.batchImage')">
+      <PPageHeader :title="t('nav.batchImage')" />
       <PListToolbar :filter-label="t('common.filter')" :active-filters="activeFilters">
         <template #search>
           <PSearchInput v-model="filters.taskName" :label="t('batchImage.filters.searchTaskName')"
@@ -294,10 +295,11 @@
 import { createReusableTemplate, useElementSize } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import {
   PBadge, PButton, PCheckbox, PCombobox, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
-  PInlineAlert, PInput, PListToolbar, PRecordCard, PSearchInput, PSelect, PSkeleton, PSpinner,
+  PInlineAlert, PInput, PListToolbar, PPageHeader, PRecordCard, PSearchInput, PSelect, PSkeleton, PSpinner,
   PTable, PTextarea, type Option, type Tone,
 } from '@/components/passion'
 import { useClipboard } from '@/composables/useClipboard'
@@ -375,6 +377,7 @@ const batchPageSizeOptions: Option<number>[] = [20, 50, 100].map(size => ({ valu
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 const { t, locale } = useI18n()
+const appearance = usePassionAppearance()
 
 const workspace = ref<HTMLElement>()
 const { width } = useElementSize(workspace)

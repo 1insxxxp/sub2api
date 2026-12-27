@@ -11,6 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from check_orders import SETTINGS, USER
 from check_public import intercept
+from workspace_assertions import assert_support_toolbar_clearance
 
 
 BASE = '/api/v1/user/images'
@@ -116,11 +117,26 @@ def check(browser, args, width, theme):
     page.set_default_timeout(6000)
     page.goto(f'http://127.0.0.1:{args.port}/images')
     root = page.locator('.image-studio-shell')
+    assert_support_toolbar_clearance(page, '.image-studio-shell', ('image-studio', width, theme))
     dialog = page.locator('dialog[open]').last
 
     def inspect(label):
+        # Generation and recovery states may intentionally focus the failure/result
+        # panel and scroll the workspace. Measure the page header from its normal
+        # top-of-page position so the responsive alignment assertion tests layout,
+        # rather than the current scroll offset.
+        page.evaluate('window.scrollTo(0, 0)')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (width, theme, label)
         assert root.evaluate('e => e.scrollWidth <= e.clientWidth + 1'), (width, theme, label)
+        if width <= 639:
+            heading = root.locator('.p-page-title').bounding_box()
+            actions = root.locator('[data-page-actions]').bounding_box()
+            heading_center = heading['y'] + heading['height'] / 2
+            action_center = actions['y'] + actions['height'] / 2
+            assert abs(heading_center - action_center) <= 4, (width, label, heading, actions)
+            heading_right = heading['x'] + heading['width']
+            actions_right = actions['x'] + actions['width']
+            assert actions_right <= width - 8 and actions['x'] > heading_right, (width, label, heading, actions)
         for card in root.locator('.image-studio-image-card').all():
             assert card.evaluate('e => e.scrollHeight <= e.clientHeight + 1'), (width, theme, 'history card clipping')
         for panel in page.locator('dialog[open]').all():
@@ -136,7 +152,28 @@ def check(browser, args, width, theme):
     expect(root.get_by_test_id('image-studio-model-select')).to_have_value(MODEL['label'])
     expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     inspect('overview')
+
+    expected_focus_border = 'rgb(82, 82, 91)' if theme == 'light' else 'rgb(212, 212, 216)'
+
+    def assert_neutral_focus(target, control, label):
+        target.focus()
+        styles = control.evaluate('''element => {
+          const control = getComputedStyle(element)
+          const focused = element.matches('textarea') ? element : element.querySelector('input[role="combobox"]')
+          return {
+            border: control.borderTopColor,
+            shadow: control.boxShadow,
+            outline: getComputedStyle(focused).outlineStyle,
+          }
+        }''')
+        assert styles['border'] == expected_focus_border, (width, theme, label, styles)
+        assert '0px 0px 0px 2px' not in styles['shadow'], (width, theme, label, styles)
+        assert styles['outline'] == 'none', (width, theme, label, styles)
+
+    prompt = root.get_by_test_id('image-studio-prompt')
+    assert_neutral_focus(prompt, prompt, 'prompt focus')
     model = root.get_by_test_id('image-studio-model-select')
+    assert_neutral_focus(model, model.locator('xpath=..'), 'model focus')
     model.click()
     model.fill('没有这个模型')
     expect(root.locator('.p-option-message')).to_be_visible()
@@ -148,10 +185,10 @@ def check(browser, args, width, theme):
     ratio = root.get_by_role('combobox', name='图片比例')
     ratio.press('Enter')
     root.get_by_role('option', name='16:9', exact=False).click()
-    prompt = root.get_by_test_id('image-studio-prompt')
     prompt.fill('玻璃香氛瓶，日光下的产品摄影。')
     root.get_by_test_id('image-studio-generate-button').click()
     expect(root.get_by_test_id('image-studio-failure-panel')).to_be_visible()
+    expect(page.locator('.toast-panel')).to_have_count(0)
     inspect('failure')
     state['submit_failure'] = False
     root.get_by_test_id('image-studio-retry-1k-button').click()

@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="image-studio-shell">
+    <div v-bind="appearance" class="passion-ui user-workspace image-studio-shell">
       <PPageHeader :title="t('nav.imageStudio')">
         <template #actions><PIconButton icon="refresh" :label="t('common.refresh')" :loading="loadingHistory" @click="loadHistory" /></template>
       </PPageHeader>
@@ -180,6 +180,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { PBadge, PButton, PCombobox, PDialog, PEmptyState, PFormField, PIconButton, PIllustration, PInlineAlert, PPageHeader, PSegmentedControl, PSelect, PSkeleton, PSpinner, PTextarea } from '@/components/passion'
@@ -205,6 +206,7 @@ import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
 import { formatBytes, formatCurrency, formatDateTime } from '@/utils/format'
 
 const { t } = useI18n()
+const appearance = usePassionAppearance()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 
@@ -603,8 +605,9 @@ async function handleSubmit() {
           message,
           reason: extractApiErrorCode(error),
         }
+      } else {
+        appStore.showError(message)
       }
-      appStore.showError(message)
     }
   } catch (error) {
     const message = extractApiErrorMessage(error, t('imageStudio.generateFailed'))
@@ -612,7 +615,6 @@ async function handleSubmit() {
       message,
       reason: extractApiErrorCode(error),
     }
-    appStore.showError(message)
   } finally {
     submitting.value = false
   }
@@ -721,7 +723,6 @@ async function resumePersistedGenerationTask(taskID: number) {
       message,
       reason: task.error_reason,
     }
-    appStore.showError(message)
     return
   }
 
@@ -751,7 +752,6 @@ async function resumePersistedGenerationTask(taskID: number) {
       message,
       reason: extractApiErrorCode(error),
     }
-    appStore.showError(message)
     throw error
   } finally {
     submitting.value = false
@@ -1413,6 +1413,8 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 639px) {
   .image-studio-shell { gap: 16px; }
+  .image-studio-shell :deep(.p-page-header) { align-items: center; }
+  .image-studio-shell :deep(.p-page-header > .p-actions) { width: auto; flex: none; justify-content: flex-end; }
   .image-studio-preview-dialog :deep(.p-dialog-body) { padding: 12px; }
   .image-studio-preview-canvas { padding: 8px; }
   .image-studio-preview-canvas img { height: min(42dvh, 400px); }
