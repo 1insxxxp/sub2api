@@ -3,147 +3,74 @@
     :show="show"
     :title="t('keys.bulkEdit.title')"
     width="normal"
+    appearance="neutral"
     :close-on-escape="!submitting"
     :show-close-button="!submitting"
     @close="close"
   >
-    <form id="bulk-edit-keys-form" class="space-y-5" @submit.prevent="submit">
-      <div class="space-y-1 text-sm">
-        <p class="font-medium text-gray-900 dark:text-white">
-          {{ t('keys.bulkEdit.selectedCount', { count: pendingKeys.length }) }}
-        </p>
-        <p class="text-gray-500 dark:text-gray-400">{{ t('keys.bulkEdit.hint') }}</p>
+    <form id="bulk-edit-keys-form" v-bind="appearance" class="passion-ui bulk-keys" @submit.prevent="submit">
+      <div class="bulk-heading">
+        <strong>{{ t('keys.bulkEdit.selectedCount', { count: pendingKeys.length }) }}</strong>
+        <p class="p-help">{{ t('keys.bulkEdit.hint') }}</p>
       </div>
-
-      <fieldset :disabled="submitting" class="space-y-5">
-        <div class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium">
-            <input v-model="enabled.group_id" type="checkbox" class="checkbox" data-test="enable-group" />
-            {{ t('keys.groupLabel') }}
-          </label>
-          <Select
-            v-if="enabled.group_id"
-            v-model="groupId"
-            :options="groupOptions"
-            :placeholder="t('keys.selectGroup')"
-            :disabled="submitting"
-            :aria-label="t('keys.groupLabel')"
-            searchable
-            data-test="group-input"
+      <fieldset :disabled="submitting">
+        <div class="bulk-row">
+          <PCheckbox v-model="enabled.group_id" :label="t('keys.groupLabel')" data-test="enable-group" />
+          <PCombobox
+            v-if="enabled.group_id" v-model="groupId" v-model:query="groupQuery" :options="groupOptions"
+            :label="t('keys.groupLabel')"
+            :placeholder="t('keys.selectGroup')" :search-placeholder="t('keys.searchGroup')"
+            :loading-label="t('common.loading')" :empty-label="t('common.noGroupsAvailable')"
+            :disabled="submitting" data-test="group-input"
           />
         </div>
-
-        <div class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium">
-            <input v-model="enabled.status" type="checkbox" class="checkbox" data-test="enable-status" />
-            {{ t('keys.statusLabel') }}
-          </label>
-          <Select
-            v-if="enabled.status"
-            v-model="status"
-            :options="statusOptions"
-            :disabled="submitting"
-            :aria-label="t('keys.statusLabel')"
-            data-test="status-input"
-          />
+        <div class="bulk-row">
+          <PCheckbox v-model="enabled.status" :label="t('keys.statusLabel')" data-test="enable-status" />
+          <PSelect v-if="enabled.status" v-model="status" :label="t('keys.statusLabel')"
+            :options="statusOptions" :disabled="submitting" data-test="status-input" />
         </div>
-
-        <div v-for="field in limitFields" :key="field.key" class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium">
-            <input
-              v-model="enabled[field.key]"
-              type="checkbox"
-              class="checkbox"
-              :data-test="`enable-${field.key}`"
-            />
-            {{ t(field.label) }}
-          </label>
-          <div v-if="enabled[field.key]">
-            <input
-              v-model="limits[field.key]"
-              type="number"
-              min="0"
-              step="any"
-              required
-              class="input"
-              :aria-label="t(field.label)"
-              :data-test="`${field.key}-input`"
-            />
-            <p class="input-hint">{{ t('keys.bulkEdit.limitHint') }}</p>
+        <div v-for="field in limitFields" :key="field.key" class="bulk-row">
+          <PCheckbox v-model="enabled[field.key]" :label="t(field.label)" :data-test="`enable-${field.key}`" />
+          <PNumberInput v-if="enabled[field.key]" v-model="limits[field.key]" required :min="0"
+            :aria-label="t(field.label)" :help="t('keys.bulkEdit.limitHint')" :disabled="submitting"
+            :data-test="`${field.key}-input`" @validity-change="invalidLimits[field.key] = !$event.valid">
+            <template #prefix>$</template>
+          </PNumberInput>
+        </div>
+        <div class="bulk-row">
+          <PCheckbox v-model="enabled.expires_at" :label="t('keys.expiration')" data-test="enable-expiration" />
+          <div v-if="enabled.expires_at" class="bulk-details">
+            <PCheckbox v-model="neverExpires" :label="t('keys.noExpiration')" data-test="never-expires" />
+            <PInput v-if="!neverExpires" v-model="expirationDate" type="datetime-local" required
+              :aria-label="t('keys.expirationDate')" data-test="expiration-input" />
           </div>
         </div>
-
-        <div class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium">
-            <input v-model="enabled.expires_at" type="checkbox" class="checkbox" data-test="enable-expiration" />
-            {{ t('keys.expiration') }}
-          </label>
-          <div v-if="enabled.expires_at" class="space-y-2">
-            <label class="flex items-center gap-2 text-sm">
-              <input v-model="neverExpires" type="checkbox" class="checkbox" data-test="never-expires" />
-              {{ t('keys.noExpiration') }}
-            </label>
-            <input
-              v-if="!neverExpires"
-              v-model="expirationDate"
-              type="datetime-local"
-              required
-              class="input"
-              :aria-label="t('keys.expirationDate')"
-              data-test="expiration-input"
-            />
-          </div>
-        </div>
-
-        <div v-for="field in ipFields" :key="field.key" class="space-y-2">
-          <label class="flex items-center gap-2 text-sm font-medium">
-            <input
-              v-model="enabled[field.key]"
-              type="checkbox"
-              class="checkbox"
-              :data-test="`enable-${field.key}`"
-            />
-            {{ t(field.label) }}
-          </label>
-          <div v-if="enabled[field.key]">
-            <textarea
-              v-model="ipLists[field.key]"
-              rows="3"
-              class="input font-mono text-sm"
-              :aria-label="t(field.label)"
-              :data-test="`${field.key}-input`"
-            />
-            <p class="input-hint">{{ t('keys.bulkEdit.ipHint') }}</p>
+        <div v-for="field in ipFields" :key="field.key" class="bulk-row">
+          <PCheckbox v-model="enabled[field.key]" :label="t(field.label)" :data-test="`enable-${field.key}`" />
+          <div v-if="enabled[field.key]" class="bulk-details">
+            <PTextarea v-model="ipLists[field.key]" :rows="3" :aria-label="t(field.label)" spellcheck="false"
+              :aria-describedby="`bulk-${field.key}-help`" :data-test="`${field.key}-input`" />
+            <p :id="`bulk-${field.key}-help`" class="p-help">{{ t('keys.bulkEdit.ipHint') }}</p>
           </div>
         </div>
       </fieldset>
-
-      <p v-if="validationError" role="alert" class="text-sm text-red-600 dark:text-red-400">
-        {{ validationError }}
-      </p>
-      <div v-if="failures.length" role="alert" class="space-y-2 text-sm text-red-600 dark:text-red-400">
-        <p>{{ t('keys.bulkEdit.failureHint') }}</p>
-        <ul class="max-h-40 space-y-1 overflow-y-auto">
-          <li v-for="failure in failures" :key="failure.id" class="break-words">
+      <PInlineAlert v-if="validationError" tone="danger" urgent :title="validationError" />
+      <PInlineAlert v-if="failures.length" tone="danger" urgent :title="t('keys.bulkEdit.failureHint')">
+        <ul class="bulk-failures">
+          <li v-for="failure in failures" :key="failure.id">
             #{{ failure.id }} {{ failure.name }}: {{ failure.message }}
           </li>
         </ul>
-      </div>
+      </PInlineAlert>
     </form>
-
     <template #footer>
-      <button type="button" class="btn btn-secondary" :disabled="submitting" @click="close">
-        {{ t('common.cancel') }}
-      </button>
-      <button
-        type="submit"
-        form="bulk-edit-keys-form"
-        class="btn btn-primary"
-        :disabled="!canSubmit"
-        data-test="submit"
-      >
-        {{ submitting ? t('keys.saving') : t('keys.bulkEdit.apply', { count: pendingKeys.length }) }}
-      </button>
+      <div v-bind="appearance" class="passion-ui bulk-actions">
+        <PButton :disabled="submitting" @click="close">{{ t('common.cancel') }}</PButton>
+        <PButton type="submit" form="bulk-edit-keys-form" variant="primary" :loading="submitting"
+          :disabled="!canSubmit" data-test="submit">
+          {{ submitting ? t('keys.saving') : t('keys.bulkEdit.apply', { count: pendingKeys.length }) }}
+        </PButton>
+      </div>
     </template>
   </BaseDialog>
 </template>
@@ -154,7 +81,8 @@ import { useI18n } from 'vue-i18n'
 import { keysAPI } from '@/api'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Select from '@/components/common/Select.vue'
+import { PButton, PCheckbox, PCombobox, PInlineAlert, PInput, PNumberInput, PSelect, PTextarea } from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import type { ApiKey, Group, UpdateApiKeyRequest } from '@/types'
 
 type SelectedKey = Pick<ApiKey, 'id' | 'name'>
@@ -174,6 +102,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const appearance = usePassionAppearance()
 const submitting = ref(false)
 const pendingKeys = ref<SelectedKey[]>([])
 const failures = ref<Array<{ id: number; name: string; message: string }>>([])
@@ -189,9 +118,11 @@ const enabled = reactive<Record<EditableField, boolean>>({
   ip_blacklist: false
 })
 const groupId = ref<number | null>(null)
+const groupQuery = ref('')
 const status = ref<'active' | 'inactive'>('active')
-const limits = reactive<Record<LimitField, string | number>>({
-  quota: '', rate_limit_5h: '', rate_limit_1d: '', rate_limit_7d: ''
+const invalidLimits = reactive<Partial<Record<LimitField, boolean>>>({})
+const limits = reactive<Record<LimitField, number | null>>({
+  quota: null, rate_limit_5h: null, rate_limit_1d: null, rate_limit_7d: null
 })
 const ipLists = reactive<Record<IPField, string>>({ ip_whitelist: '', ip_blacklist: '' })
 const neverExpires = ref(false)
@@ -210,7 +141,7 @@ const groupOptions = computed(() => props.groups.map((group) => ({ value: group.
 const statusOptions = computed(() => [
   { value: 'active', label: t('keys.enable') },
   { value: 'inactive', label: t('keys.disable') }
-])
+] as const)
 
 const validationError = computed(() => {
   if (enabled.group_id && !props.groups.some((group) => group.id === groupId.value)) {
@@ -218,8 +149,8 @@ const validationError = computed(() => {
   }
   for (const { key } of limitFields) {
     if (!enabled[key]) continue
-    const value = String(limits[key]).trim()
-    if (!value || !Number.isFinite(Number(value)) || Number(value) < 0) {
+    const value = limits[key]
+    if (invalidLimits[key] || value === null || !Number.isFinite(value) || value < 0) {
       return t('keys.bulkEdit.invalidLimit')
     }
   }
@@ -238,9 +169,13 @@ watch(() => props.show, (show) => {
   pendingKeys.value = props.selectedKeys.map(({ id, name }) => ({ id, name }))
   failures.value = []
   for (const field of Object.keys(enabled) as EditableField[]) enabled[field] = false
-  for (const { key } of limitFields) limits[key] = ''
+  for (const { key } of limitFields) {
+    limits[key] = null
+    invalidLimits[key] = false
+  }
   for (const { key } of ipFields) ipLists[key] = ''
   groupId.value = null
+  groupQuery.value = ''
   status.value = 'active'
   neverExpires.value = false
   expirationDate.value = ''
@@ -296,3 +231,27 @@ const submit = async () => {
   }
 }
 </script>
+
+<style scoped>
+.passion-ui.bulk-keys, .passion-ui.bulk-actions { background: transparent; }
+.bulk-keys, .bulk-heading, .bulk-details { display: grid; min-width: 0; gap: var(--p-space-8); }
+.bulk-heading { gap: var(--p-space-4); padding-bottom: var(--p-space-8); font: var(--p-type-label); }
+.bulk-keys fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.bulk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--p-space-12);
+  align-items: start;
+  padding-block: var(--p-space-8);
+  border-top: 1px solid var(--p-color-border-subtle);
+}
+.bulk-row > :only-child { grid-column: 1 / -1; }
+.bulk-row :deep(.p-check) { min-height: var(--p-size-control); justify-content: flex-start; overflow-wrap: anywhere; }
+.bulk-failures { max-height: 10rem; overflow: auto; overflow-wrap: anywhere; }
+.bulk-actions { display: flex; flex-wrap: wrap; gap: var(--p-space-8); justify-content: flex-end; }
+@media (max-width: 540px) {
+  .bulk-row { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-4); padding-block: var(--p-space-4); }
+  .bulk-row :deep(.p-check) { min-height: var(--p-size-touch-target); }
+  .bulk-row > :nth-child(2) { margin-bottom: var(--p-space-8); }
+}
+</style>

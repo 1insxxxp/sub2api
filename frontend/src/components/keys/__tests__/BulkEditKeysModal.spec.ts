@@ -25,14 +25,6 @@ const mountModal = () => mount(BulkEditKeysModal, {
         props: ['show', 'closeOnEscape', 'showCloseButton'],
         emits: ['close'],
         template: '<div v-if="show"><slot /><slot name="footer" /></div>'
-      },
-      Select: {
-        props: ['modelValue', 'options', 'disabled'],
-        emits: ['update:modelValue'],
-        template: `<select :disabled="disabled" :value="modelValue" @change="$emit('update:modelValue', $event.target.value === '7' ? 7 : $event.target.value)">
-          <option value=""></option>
-          <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
-        </select>`
       }
     }
   }
@@ -51,7 +43,8 @@ describe('BulkEditKeysModal', () => {
     expect(bulkUpdate).not.toHaveBeenCalled()
 
     await wrapper.get('[data-test="enable-status"]').setValue(true)
-    await wrapper.get('[data-test="status-input"]').setValue('inactive')
+    await wrapper.get('[data-test="status-input"]').trigger('click')
+    await wrapper.findAll('[role="option"]')[1].trigger('click')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(bulkUpdate).toHaveBeenCalledWith([1, 2], { status: 'inactive' })
@@ -77,12 +70,28 @@ describe('BulkEditKeysModal', () => {
     expect(wrapper.get('[data-test="submit"]').attributes('disabled')).toBeDefined()
   })
 
+  it('blocks a stale amount while the draft is invalid and preserves arbitrary decimal limits', async () => {
+    const wrapper = mountModal()
+    await wrapper.get('[data-test="enable-quota"]').setValue(true)
+    const input = wrapper.get('[data-test="quota-input"]')
+    await input.setValue('3.25')
+    await input.setValue('3.25x')
+    await wrapper.get('form').trigger('submit')
+    expect(bulkUpdate).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="submit"]').attributes('disabled')).toBeDefined()
+    await input.setValue('0.00017')
+    await wrapper.get('form').trigger('submit')
+    expect(bulkUpdate).toHaveBeenCalledWith([1, 2], { quota: 0.00017 })
+  })
+
   it('requires an available group when changing group', async () => {
     const wrapper = mountModal()
     await wrapper.get('[data-test="enable-group"]').setValue(true)
     await wrapper.get('form').trigger('submit')
     expect(bulkUpdate).not.toHaveBeenCalled()
-    await wrapper.get('[data-test="group-input"]').setValue('7')
+    await wrapper.get('[data-test="group-input"]').trigger('click')
+    await wrapper.get('[data-test="group-input"]').setValue('Available')
+    await wrapper.get('[role="option"]').trigger('click')
     await wrapper.get('form').trigger('submit')
     expect(bulkUpdate).toHaveBeenCalledWith([1, 2], { group_id: 7 })
   })

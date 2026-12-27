@@ -8,7 +8,6 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from check_public import intercept
-from workspace_assertions import assert_support_toolbar_clearance
 
 USER = dict(id=23, role='user', username='Fixture', email='fixture@example.invalid', status='active')
 SETTINGS = dict(site_name='Passion API', registration_enabled=True, allow_user_view_error_requests=True)
@@ -101,7 +100,16 @@ def check(browser, args, width, theme):
         assert root.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), (name, width, root.evaluate(
             'el => [...el.querySelectorAll("*")].filter(e=>e.scrollWidth>e.clientWidth+1 && e.clientWidth).map(e=>[e.className, e.clientWidth, e.scrollWidth]).slice(0,8)'))
         if check_toolbar_clearance and name == 'overview' and page.evaluate('window.scrollY < 1'):
-            assert_support_toolbar_clearance(page, '.user-usage-workspace', (name, width, theme))
+            workspace = page.locator('.user-usage-workspace')
+            toggle = page.locator('[data-test="support-toolbar-toggle"]')
+            expect(toggle).to_have_attribute('aria-expanded', 'false')
+            before = workspace.bounding_box()
+            toggle.click()
+            expect(toggle).to_have_attribute('aria-expanded', 'true')
+            after = workspace.bounding_box()
+            assert (before['x'], before['width']) == (after['x'], after['width']), (width, before, after)
+            toggle.click()
+            expect(toggle).to_have_attribute('aria-expanded', 'false')
 
     try:
         records = root.locator('.usage-records-section')
@@ -277,6 +285,12 @@ def check(browser, args, width, theme):
         page.keyboard.press('Escape')
         expect(trigger).to_be_focused()
         records.evaluate('el => el.scrollIntoView({block: "start", behavior: "instant"})')
+        rail = page.locator('.usage-dock .support-toolbar')
+        expect(rail).to_be_visible()
+        if width >= 1024:
+            rail_box = rail.bounding_box()
+            records_box = records.bounding_box()
+            assert rail_box['x'] >= records_box['x'] + records_box['width'] - 1, (width, rail_box, records_box)
         snapshot('records')
         if width < 1024:
             details = records.locator('.admin-record-details').first

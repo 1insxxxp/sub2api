@@ -602,10 +602,11 @@ describe('user KeysView column settings', () => {
     const wrapper = await mountView()
     await getButtonByText(wrapper, 'common.edit').trigger('click')
     await wrapper.get('[data-tour="key-form-name"]').setValue('Unsaved name')
-    const statusSelect = wrapper.findAllComponents({ name: 'Select' })
+    const statusSelect = wrapper.findAllComponents({ name: 'PSelect' })
       .find((select) => select.props('options').length === 2 &&
         select.props('options')[0].value === 'active')!
-    statusSelect.vm.$emit('update:modelValue', 'inactive')
+    await statusSelect.get('button').trigger('click')
+    await statusSelect.findAll('[role="option"]')[1].trigger('click')
     await wrapper.get('button[title="keys.resetQuotaUsed"]').trigger('click')
     const confirmation = wrapper.findAllComponents({ name: 'ConfirmDialog' })
       .find((dialog) => dialog.props('title') === 'keys.resetQuotaTitle')!
@@ -1099,6 +1100,31 @@ describe('user KeysView column settings', () => {
 
     beforeEach(() => {
       getAvailableGroups.mockResolvedValue(availableGroups)
+    })
+
+    it('blocks stale or over-precise amounts, and allows blank quota with disabled windows', async () => {
+      const wrapper = await openCreate()
+      await wrapper.get('[data-tour="key-form-name"]').setValue('Quota draft')
+      groupSelect(wrapper).vm.$emit('update:modelValue', 1)
+      const quota = wrapper.get('[data-test="key-quota"]')
+      await quota.setValue('15.55')
+      await quota.setValue('15.555')
+      await wrapper.get('#key-form').trigger('submit')
+      expect(keysAPI.create).not.toHaveBeenCalled()
+      await quota.setValue('')
+      const rate = wrapper.findAll('#key-form [role="switch"]')[2]
+      await rate.trigger('click')
+      const daily = wrapper.get('[data-test="rate_limit_1d"]')
+      await daily.setValue('2')
+      await daily.setValue('2x')
+      await wrapper.get('#key-form').trigger('submit')
+      expect(keysAPI.create).not.toHaveBeenCalled()
+      await rate.trigger('click')
+      vi.mocked(keysAPI.create).mockResolvedValue({ ...createApiKey(), group_id: 1 })
+      await wrapper.get('#key-form').trigger('submit')
+      expect(keysAPI.create).toHaveBeenCalledOnce()
+      expect(vi.mocked(keysAPI.create).mock.calls[0][5]).toBe(0)
+      expect(vi.mocked(keysAPI.create).mock.calls[0][7]).toEqual({ rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0 })
     })
 
     it('classifies all configured platforms and retains the complete table filter', async () => {

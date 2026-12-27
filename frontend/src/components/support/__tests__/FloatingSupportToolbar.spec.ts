@@ -101,6 +101,27 @@ describe('fixed support tools', () => {
     expect(view.text()).toContain('Synthetic reply')
   })
 
+  it('defaults to a tucked rail only on usage, then honors the explicit toolbar choice', async () => {
+    const { view, router } = await render()
+    const rail = () => view.get('[data-test="support-toolbar-toggle"]').attributes('aria-expanded')
+    expect(rail()).toBe('true')
+    await router.push('/usage')
+    await flushPromises()
+    expect(rail()).toBe('false')
+    expect(view.find('.usage-dock').exists()).toBe(true)
+    await router.push('/keys')
+    await flushPromises()
+    expect(rail()).toBe('true')
+    expect(view.find('.usage-dock').exists()).toBe(false)
+    await router.push('/usage')
+    await flushPromises()
+    await view.get('[data-test="support-toolbar-toggle"]').trigger('click')
+    await router.push('/keys')
+    await router.push('/usage')
+    await flushPromises()
+    expect(rail()).toBe('true')
+  })
+
   it('persists collapse preference without dismissing the assistant', async () => {
     const { view } = await render()
     await view.get('[data-test="support-toolbar-toggle"]').trigger('click')

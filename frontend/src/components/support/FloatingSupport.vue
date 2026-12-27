@@ -31,9 +31,10 @@ function readCollapsed() {
     const saved = localStorage.getItem(collapseKey)
     if (saved === 'true' || saved === 'false') return saved === 'true'
   } catch { /* Keep tools usable when browser storage is unavailable. */ }
-  return window.matchMedia('(max-width: 639px)').matches
+  return route.path === '/usage' || window.matchMedia('(max-width: 639px)').matches
 }
 const collapsed = ref(readCollapsed())
+watch(() => route.path === '/usage', () => { collapsed.value = readCollapsed() })
 function setCollapsed(value: boolean) {
   collapsed.value = value
   try { localStorage.setItem(collapseKey, String(value)) } catch { /* In-memory preference remains available. */ }
@@ -123,7 +124,7 @@ onBeforeUnmount(() => {
 
 <template>
   <aside class="floating-support passion-support-tools" :class="{ 'support-tools-short': keyboardOpen }" :aria-label="t('onsiteSupport.toolbar')" :style="viewportStyle" :inert="welcomeVisible || !!onboardingBlocked">
-    <div class="support-tools-anchor">
+    <div class="support-tools-anchor" :class="{ 'usage-dock': collapsed && route.path === '/usage' }">
       <SupportToolbar ref="toolbar" :collapsed="collapsed" :active-tool="open ? activeTool : null" :controls="activated ? 'onsite-support-window' : undefined"
         @update:collapsed="setCollapsed" @toggle-support="showPanel('support')" @select="selectTool" />
     </div>
@@ -165,6 +166,9 @@ onBeforeUnmount(() => {
   .support-window-heading { padding-inline-start: var(--p-space-12); }
   .support-window-heading p { display: none; }
 }
+.support-tools-anchor.usage-dock { right: max(0px, env(safe-area-inset-right)); }
+.usage-dock :deep(.support-toolbar) { width: 24px; padding-inline: 0; }
+.usage-dock :deep(.support-toolbar-button) { width: 22px; justify-content: center; padding-inline: 0; }
 .support-tools-short { --support-bottom: max(8px, env(safe-area-inset-bottom)); }
 .support-tools-short .support-window { min-height: 0; }
 @media (prefers-reduced-motion: reduce) { .support-window-enter-active, .support-window-leave-active { transition: none; } }

@@ -3414,7 +3414,8 @@
         "页面内隔离主题与Teleport色盘传递",
         "列表工具栏、空状态、失败重试、状态和进度",
         "手机记录、44px操作和详情展开",
-        "创建及编辑开关、轻量菜单与分组选择外观"
+        "创建、编辑和批量编辑的公共表单控件、限流进度与移动端单列布局",
+        "轻量菜单与分组选择外观"
       ],
       "compatibility": [
         "DataTable、Pagination、BaseDialog和复杂分组Select继续保留",
@@ -3422,12 +3423,13 @@
         "AppLayout 提供公共外观，页面及传送菜单仍独立接收色盘与主题"
       ],
       "remaining": [
-        "复杂表单及兼容组件的完整迁移",
+        "带倍率和时段信息的分组选择器及其他兼容组件迁移",
         "真实后端的创建、编辑、批量保存及授权场景端到端验收"
       ],
       "evidence": [
         "frontend/src/views/user/__tests__/KeysView.spec.ts",
         "frontend/src/views/user/__tests__/KeysViewLayout.spec.ts",
+        "frontend/src/components/keys/__tests__/BulkEditKeysModal.spec.ts",
         "frontend/src/components/common/__tests__/DataTable.spec.ts",
         "frontend/passion-preview/check_keys.py"
       ]
