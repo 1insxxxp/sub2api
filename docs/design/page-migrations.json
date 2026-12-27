@@ -64,7 +64,7 @@
       "component": "frontend/src/views/admin/AnnouncementsView.vue",
       "shell": "passion-admin",
       "status": "review",
-      "unit": "admin-operations"
+      "unit": "admin-announcements-table"
     },
     {
       "id": "main:/admin/audit-logs",
@@ -135,7 +135,7 @@
       "mode": "main",
       "component": "frontend/src/views/admin/ops/OpsDashboard.vue",
       "shell": "passion-admin",
-      "status": "in-progress",
+      "status": "review",
       "unit": "ops-overview"
     },
     {
@@ -364,6 +364,15 @@
       "unit": "batch-image"
     },
     {
+      "id": "main:/checkin",
+      "route": "/checkin",
+      "mode": "main",
+      "component": "frontend/src/views/user/CheckinView.vue",
+      "shell": "passion-user",
+      "status": "review",
+      "unit": "user-checkin"
+    },
+    {
       "id": "main:/custom-groups",
       "route": "/custom-groups",
       "mode": "main",
@@ -569,15 +578,6 @@
       "shell": "legacy",
       "status": "review",
       "unit": "payment-checkout"
-    },
-    {
-      "id": "main:/checkin",
-      "route": "/checkin",
-      "mode": "main",
-      "component": "frontend/src/views/user/CheckinView.vue",
-      "shell": "passion-user",
-      "status": "review",
-      "unit": "user-checkin"
     },
     {
       "id": "main:/settings",
@@ -802,61 +802,16 @@
       "id": "support-toolbar",
       "status": "review",
       "sources": [
-        {
-          "path": "frontend/src/components/support/SupportToolbar.vue",
-          "styleGuard": true,
-          "publicComponents": [
-            "PIcon",
-            "PTooltip"
-          ]
-        },
-        {
-          "path": "frontend/src/components/support/FloatingSupport.vue",
-          "styleGuard": true,
-          "publicComponents": [
-            "PIconButton",
-            "PTooltip"
-          ]
-        },
-        {
-          "path": "frontend/src/components/support/SupportPanel.vue",
-          "styleGuard": true,
-          "publicComponents": [
-            "PButton",
-            "PIcon",
-            "PIconButton"
-          ]
-        },
-        {
-          "path": "frontend/src/components/support/TrialWelcomeDialog.vue",
-          "styleGuard": true,
-          "publicComponents": [
-            "PButton"
-          ]
-        },
-        {
-          "path": "frontend/src/components/support/SupportYolk.vue"
-        }
+        { "path": "frontend/src/components/support/SupportToolbar.vue", "styleGuard": true, "publicComponents": ["PIcon", "PTooltip"] },
+        { "path": "frontend/src/components/support/FloatingSupport.vue", "styleGuard": true, "publicComponents": ["PIconButton", "PTooltip"] },
+        { "path": "frontend/src/components/support/SupportPanel.vue", "styleGuard": true, "publicComponents": ["PButton", "PIcon", "PIconButton"] },
+        { "path": "frontend/src/components/support/TrialWelcomeDialog.vue", "styleGuard": true, "publicComponents": ["PButton"] },
+        { "path": "frontend/src/components/support/SupportYolk.vue" }
       ],
-      "regions": [
-        "固定右侧工具栏、左侧客服与试吃面板",
-        "收起偏好、可见视口、键盘导航与新用户欢迎"
-      ],
-      "compatibility": [
-        "保留 P 形象、SessionOverlays 挂载条件、客服及试吃接口、领取校验、会话隔离和草稿",
-        "固定工具栏取代全屏游走、拖拽及逐路由临时停靠"
-      ],
-      "remaining": [
-        "移动真机软键盘、读屏、跨浏览器及真实客服与领取结果待验收，欢迎弹窗继续使用 BaseDialog 生命周期"
-      ],
-      "evidence": [
-        "docs/design/support-toolbar.md",
-        "frontend/src/components/support/__tests__/SupportToolbar.spec.ts",
-        "frontend/src/components/support/__tests__/FloatingSupportToolbar.spec.ts",
-        "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
-        "frontend/src/components/support/__tests__/TrialOnboarding.spec.ts",
-        "frontend/passion-preview/check_support.py"
-      ]
+      "regions": ["固定右侧工具栏、左侧客服与试吃面板", "收起偏好、可见视口、键盘导航与新用户欢迎"],
+      "compatibility": ["保留 P 形象、SessionOverlays 挂载条件、客服及试吃接口、领取校验、会话隔离和草稿", "固定工具栏取代全屏游走、拖拽及逐路由临时停靠"],
+      "remaining": ["移动真机软键盘、读屏、跨浏览器及真实客服与领取结果待验收，欢迎弹窗继续使用 BaseDialog 生命周期"],
+      "evidence": ["docs/design/support-toolbar.md", "frontend/src/components/support/__tests__/SupportToolbar.spec.ts", "frontend/src/components/support/__tests__/FloatingSupportToolbar.spec.ts", "frontend/src/components/support/__tests__/FloatingSupport.spec.ts", "frontend/src/components/support/__tests__/TrialOnboarding.spec.ts", "frontend/passion-preview/check_support.py"]
     },
     {
       "id": "account-editor-basics",
@@ -874,99 +829,35 @@
       "id": "account-platform-picker",
       "status": "review",
       "sources": [
-        {
-          "path": "frontend/src/components/account/CreateAccountModal.vue",
-          "styleGuard": false,
-          "publicComponents": [
-            "PFormField",
-            "PCombobox"
-          ]
-        }
+        { "path": "frontend/src/components/account/CreateAccountModal.vue", "styleGuard": false, "publicComponents": ["PFormField", "PCombobox"] }
       ],
-      "regions": [
-        "创建账号的平台字段、完整目录与可搜索选项层"
-      ],
-      "compatibility": [
-        "保留引导锚点、全部内置及动态平台、原有切换函数、默认端点、协议与提交校验"
-      ],
-      "remaining": [
-        "创建弹窗其余账号类别、授权、模型与高级配置仍需迁移，真实保存、移动真机、读屏和跨浏览器待验收"
-      ],
-      "evidence": [
-        "docs/design/account-platform-picker.md",
-        "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
-        "frontend/passion-preview/check_account_platform.py"
-      ]
+      "regions": ["创建账号的平台字段、完整目录与可搜索选项层"],
+      "compatibility": ["保留引导锚点、全部内置及动态平台、原有切换函数、默认端点、协议与提交校验"],
+      "remaining": ["创建弹窗其余账号类别、授权、模型与高级配置仍需迁移，真实保存、移动真机、读屏和跨浏览器待验收"],
+      "evidence": ["docs/design/account-platform-picker.md", "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts", "frontend/passion-preview/check_account_platform.py"]
     },
     {
       "id": "account-choice-fields",
       "status": "review",
       "sources": [
-        {
-          "path": "frontend/src/components/account/CreateAccountModal.vue",
-          "styleGuard": false,
-          "publicComponents": [
-            "PRadioGroup",
-            "PButton",
-            "PIcon",
-            "PInlineAlert"
-          ]
-        }
+        { "path": "frontend/src/components/account/CreateAccountModal.vue", "styleGuard": false, "publicComponents": ["PRadioGroup", "PButton", "PIcon", "PInlineAlert"] }
       ],
-      "regions": [
-        "创建账号的类别、供应商接入模式与 API 协议选择"
-      ],
-      "compatibility": [
-        "保留类别与模式原始值、完整说明、动态供应商 profile、引导锚点、原 watcher 与创建校验，不改变默认端点和凭据构建"
-      ],
-      "remaining": [
-        "Gemini OAuth 子类型、授权、编辑弹窗同类字段、模型及高级配置仍需迁移，真实保存、移动真机、读屏和跨浏览器待验收"
-      ],
-      "evidence": [
-        "docs/design/account-choice-fields.md",
-        "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
-        "frontend/passion-preview/check_account_choices.py"
-      ]
+      "regions": ["创建账号的类别、供应商接入模式与 API 协议选择"],
+      "compatibility": ["保留类别与模式原始值、完整说明、动态供应商 profile、引导锚点、原 watcher 与创建校验，不改变默认端点和凭据构建"],
+      "remaining": ["Gemini OAuth 子类型、授权、编辑弹窗同类字段、模型及高级配置仍需迁移，真实保存、移动真机、读屏和跨浏览器待验收"],
+      "evidence": ["docs/design/account-choice-fields.md", "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts", "frontend/passion-preview/check_account_choices.py"]
     },
     {
       "id": "account-gemini-oauth",
       "status": "review",
       "sources": [
-        {
-          "path": "frontend/src/components/account/GeminiOAuthFields.vue",
-          "styleGuard": true,
-          "publicComponents": [
-            "PRadioGroup",
-            "PSelect",
-            "PFormField",
-            "PBadge",
-            "PButton",
-            "PIcon",
-            "PInlineAlert"
-          ]
-        },
-        {
-          "path": "frontend/src/components/account/CreateAccountModal.vue",
-          "styleGuard": false,
-          "publicComponents": [
-            "PInlineAlert"
-          ]
-        }
+        { "path": "frontend/src/components/account/GeminiOAuthFields.vue", "styleGuard": true, "publicComponents": ["PRadioGroup", "PSelect", "PFormField", "PBadge", "PButton", "PIcon", "PInlineAlert"] },
+        { "path": "frontend/src/components/account/CreateAccountModal.vue", "styleGuard": false, "publicComponents": ["PInlineAlert"] }
       ],
-      "regions": [
-        "创建账号的 Gemini OAuth 类型、等级与能力提示，官方 API Key 和 Vertex 说明"
-      ],
-      "compatibility": [
-        "保留原始枚举、等级独立状态、选择函数、能力回退 watcher、授权参数与账号创建逻辑"
-      ],
-      "remaining": [
-        "授权第二步、API Key 等级、Vertex 凭据、其他平台和编辑弹窗仍需迁移，真实 OAuth、真机、读屏及跨浏览器待验收"
-      ],
-      "evidence": [
-        "docs/design/account-gemini-oauth.md",
-        "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
-        "frontend/passion-preview/check_account_gemini_oauth.py"
-      ]
+      "regions": ["创建账号的 Gemini OAuth 类型、等级与能力提示，官方 API Key 和 Vertex 说明"],
+      "compatibility": ["保留原始枚举、等级独立状态、选择函数、能力回退 watcher、授权参数与账号创建逻辑"],
+      "remaining": ["授权第二步、API Key 等级、Vertex 凭据、其他平台和编辑弹窗仍需迁移，真实 OAuth、真机、读屏及跨浏览器待验收"],
+      "evidence": ["docs/design/account-gemini-oauth.md", "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts", "frontend/passion-preview/check_account_gemini_oauth.py"]
     },
     {
       "id": "account-authorization",
@@ -1040,52 +931,24 @@
         {
           "path": "frontend/src/components/admin/DataImportFileField.vue",
           "styleGuard": true,
-          "publicComponents": [
-            "PButton",
-            "PIcon"
-          ]
+          "publicComponents": ["PButton", "PIcon"]
         },
         {
           "path": "frontend/src/components/admin/account/ImportDataModal.vue",
           "styleGuard": true,
-          "publicComponents": [
-            "PButton",
-            "PCodeBlock",
-            "PInlineAlert"
-          ]
+          "publicComponents": ["PButton", "PCodeBlock", "PInlineAlert"]
         },
         {
           "path": "frontend/src/components/admin/proxy/ImportDataModal.vue",
           "styleGuard": true,
-          "publicComponents": [
-            "PButton",
-            "PCodeBlock",
-            "PInlineAlert"
-          ]
+          "publicComponents": ["PButton", "PCodeBlock", "PInlineAlert"]
         },
-        {
-          "path": "frontend/src/components/admin/data-import.css",
-          "styleGuard": true
-        }
+        { "path": "frontend/src/components/admin/data-import.css", "styleGuard": true }
       ],
-      "regions": [
-        "账号多文件与代理单文件选择",
-        "导入警告、逐条结果与失败重试",
-        "响应式操作区和关闭回焦"
-      ],
-      "compatibility": [
-        "保留账号逐文件校验、合并及 skip_default_group_bind，代理请求仍为单文件，成功与部分成功遵循原刷新语义"
-      ],
-      "remaining": [
-        "真实导入和生产写入未执行；移动真机、读屏及跨浏览器待验收"
-      ],
-      "evidence": [
-        "docs/design/data-import.md",
-        "frontend/passion-preview/check_data_import.py",
-        "frontend/src/components/admin/__tests__/DataImportFileField.spec.ts",
-        "frontend/src/__tests__/integration/data-import.spec.ts",
-        "frontend/src/__tests__/integration/proxy-data-import.spec.ts"
-      ]
+      "regions": ["账号多文件与代理单文件选择", "导入警告、逐条结果与失败重试", "响应式操作区和关闭回焦"],
+      "compatibility": ["保留账号逐文件校验、合并及 skip_default_group_bind，代理请求仍为单文件，成功与部分成功遵循原刷新语义"],
+      "remaining": ["真实导入和生产写入未执行；移动真机、读屏及跨浏览器待验收"],
+      "evidence": ["docs/design/data-import.md", "frontend/passion-preview/check_data_import.py", "frontend/src/components/admin/__tests__/DataImportFileField.spec.ts", "frontend/src/__tests__/integration/data-import.spec.ts", "frontend/src/__tests__/integration/proxy-data-import.spec.ts"]
     },
     {
       "id": "account-scheduled-tests",
@@ -1094,51 +957,20 @@
         {
           "path": "frontend/src/components/admin/account/ScheduledTestsPanel.vue",
           "styleGuard": true,
-          "publicComponents": [
-            "PButton",
-            "PCodeBlock",
-            "PIcon",
-            "PIconButton",
-            "PInlineAlert",
-            "PSpinner",
-            "PStatusBadge",
-            "PSwitch"
-          ]
+          "publicComponents": ["PButton", "PCodeBlock", "PIcon", "PIconButton", "PInlineAlert", "PSpinner", "PStatusBadge", "PSwitch"]
         },
         {
           "path": "frontend/src/components/admin/account/ScheduledTestPlanForm.vue",
           "styleGuard": true,
-          "publicComponents": [
-            "PButton",
-            "PCombobox",
-            "PFormField",
-            "PInput",
-            "PSwitch"
-          ]
+          "publicComponents": ["PButton", "PCombobox", "PFormField", "PInput", "PSwitch"]
         },
-        {
-          "path": "frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.spec.ts"
-        },
-        {
-          "path": "frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.results.spec.ts"
-        }
+        { "path": "frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.spec.ts" },
+        { "path": "frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.results.spec.ts" }
       ],
-      "regions": [
-        "账号计划列表与执行时间",
-        "共享新增和编辑表单",
-        "执行结果、加载失败与删除确认"
-      ],
-      "compatibility": [
-        "保留账号计划、模型目录、Cron、启停、自动恢复、结果保留数与最近 20 条结果请求，写入仍由原 API 执行"
-      ],
-      "remaining": [
-        "真实计划执行和生产写入未调用；移动真机、读屏及跨浏览器待验收"
-      ],
-      "evidence": [
-        "frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.spec.ts",
-        "frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.results.spec.ts",
-        "frontend/passion-preview/check_account_schedule.py"
-      ]
+      "regions": ["账号计划列表与执行时间", "共享新增和编辑表单", "执行结果、加载失败与删除确认"],
+      "compatibility": ["保留账号计划、模型目录、Cron、启停、自动恢复、结果保留数与最近 20 条结果请求，写入仍由原 API 执行"],
+      "remaining": ["真实计划执行和生产写入未调用；移动真机、读屏及跨浏览器待验收"],
+      "evidence": ["frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.spec.ts", "frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.results.spec.ts", "frontend/passion-preview/check_account_schedule.py"]
     },
     {
       "id": "account-wallet-token",
@@ -1147,30 +979,13 @@
         {
           "path": "frontend/src/components/admin/account/WalletTokenFillDialog.vue",
           "styleGuard": true,
-          "publicComponents": [
-            "PButton",
-            "PFormField",
-            "PInlineAlert",
-            "PInput",
-            "PSpinner",
-            "PStat"
-          ]
+          "publicComponents": ["PButton", "PFormField", "PInlineAlert", "PInput", "PSpinner", "PStat"]
         }
       ],
-      "regions": [
-        "钱包令牌地址、匹配统计、秘密字段及提交反馈"
-      ],
-      "compatibility": [
-        "保留按上游地址匹配、仅填空值的接口和成功事件。"
-      ],
-      "remaining": [
-        "真实写入、移动真机、读屏及跨浏览器待验收。"
-      ],
-      "evidence": [
-        "docs/design/account-wallet-token.md",
-        "frontend/passion-preview/check_account_wallet.py",
-        "frontend/src/components/admin/account/__tests__/WalletTokenFillDialog.spec.ts"
-      ]
+      "regions": ["钱包令牌地址、匹配统计、秘密字段及提交反馈"],
+      "compatibility": ["保留按上游地址匹配、仅填空值的接口和成功事件。"],
+      "remaining": ["真实写入、移动真机、读屏及跨浏览器待验收。"],
+      "evidence": ["docs/design/account-wallet-token.md", "frontend/passion-preview/check_account_wallet.py", "frontend/src/components/admin/account/__tests__/WalletTokenFillDialog.spec.ts"]
     },
     {
       "id": "account-connection-test",
@@ -1179,36 +994,13 @@
         {
           "path": "frontend/src/components/admin/account/AccountTestModal.vue",
           "styleGuard": true,
-          "publicComponents": [
-            "PButton",
-            "PCodeBlock",
-            "PDialog",
-            "PFormField",
-            "PIcon",
-            "PIconButton",
-            "PInlineAlert",
-            "PProgress",
-            "PSelect",
-            "PSpinner",
-            "PStatusBadge",
-            "PTextarea"
-          ]
+          "publicComponents": ["PButton", "PCodeBlock", "PDialog", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PProgress", "PSelect", "PSpinner", "PStatusBadge", "PTextarea"]
         }
       ],
-      "regions": [
-        "账号连接参数、纯文本输出、批量结果和媒体预览"
-      ],
-      "compatibility": [
-        "保留原模型映射、平台模式、全部并发、停止和媒体请求语义。"
-      ],
-      "remaining": [
-        "真实模型、移动真机、读屏及跨浏览器待验收。"
-      ],
-      "evidence": [
-        "docs/design/account-connection-test.md",
-        "frontend/passion-preview/check_account_test.py",
-        "frontend/src/components/admin/account/__tests__/AccountTestModal.spec.ts"
-      ]
+      "regions": ["账号连接参数、纯文本输出、批量结果和媒体预览"],
+      "compatibility": ["保留原模型映射、平台模式、全部并发、停止和媒体请求语义。"],
+      "remaining": ["真实模型、移动真机、读屏及跨浏览器待验收。"],
+      "evidence": ["docs/design/account-connection-test.md", "frontend/passion-preview/check_account_test.py", "frontend/src/components/admin/account/__tests__/AccountTestModal.spec.ts"]
     },
     {
       "id": "account-action-menu",
@@ -1216,9 +1008,9 @@
       "sources": [
         {
           "path": "frontend/src/components/admin/account/AccountActionMenu.vue",
-          "publicComponents": [
-            "PIcon"
-          ],
+      "publicComponents": [
+        "PIcon"
+      ],
           "styleGuard": true
         },
         {
@@ -1389,12 +1181,117 @@
       "evidence": ["frontend/passion-preview/check_plugins.py", "frontend/src/composables/__tests__/useActionConfirmation.spec.ts", "frontend/src/views/admin/__tests__/PluginsView.spec.ts"]
     },
     {
+      "id": "admin-announcements-table",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/admin/AnnouncementsView.vue",
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDataTable",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton",
+            "PPageHeader",
+            "PSearchInput",
+            "PSelect"
+          ]
+        },
+        {
+          "path": "frontend/src/components/passion/data/PDataTable.vue"
+        },
+        {
+          "path": "frontend/src/components/passion/data/table.ts"
+        },
+        {
+          "path": "frontend/src/components/passion/__tests__/dataTable.spec.ts"
+        },
+        {
+          "path": "frontend/src/components/admin/announcements/AnnouncementReadStatusDialog.vue",
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDialog",
+            "PIconButton",
+            "PSearchInput",
+            "PSelect"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/announcements/__tests__/AnnouncementReadStatusDialog.spec.ts"
+        }
+      ],
+      "regions": [
+        "公告搜索与状态筛选后的列表、已读情况弹窗、H5记录、远端排序和行操作"
+      ],
+      "compatibility": [
+        "保留公告接口、筛选、分页、排序参数、预览、阅读状态、编辑与删除行为；已读情况在手机记录布局提供字段与方向排序",
+        "PC/H5共用公告数据和单元格；稳定行键使用公告ID；手机不重复显示标题副行已有的创建时间"
+      ],
+      "remaining": [
+        "真实接口下的公告列表、已读状态和排序交互验证",
+        "键盘/读屏与真机验收",
+        "其他管理列表尚未迁移，不据此标记全站完成"
+      ],
+      "evidence": [
+        "frontend/src/components/passion/__tests__/dataTable.spec.ts",
+        "frontend/src/components/common/__tests__/DataTable.spec.ts",
+        "frontend/src/components/admin/announcements/__tests__/AnnouncementReadStatusDialog.spec.ts",
+        "frontend/passion-preview/check_announcements.py",
+        "docs/design/verification.md"
+      ]
+    },
+    {
+      "id": "common-confirm-dialog",
+      "status": "in-progress",
+      "sources": [
+        {
+          "path": "frontend/src/components/common/ConfirmDialog.vue",
+          "publicComponents": [
+            "PConfirmDialog"
+          ]
+        },
+        {
+          "path": "frontend/src/components/passion/overlays/PConfirmDialog.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/common/__tests__/ConfirmDialog.spec.ts"
+        }
+      ],
+      "regions": [
+        "Shared confirmation dialogs across existing user and admin screens"
+      ],
+      "compatibility": [
+        "Keep existing show/title/message/confirmText/cancelText/danger props, confirm/cancel events, default slot content, controlled close and backdrop cancellation"
+      ],
+      "remaining": [
+        "41 call sites use the shared adapter but each route's specific action outcome and screen-reader behavior still needs targeted verification; no destructive business action was submitted"
+      ],
+      "evidence": [
+        "frontend/src/components/common/__tests__/ConfirmDialog.spec.ts",
+        "frontend/src/components/passion/__tests__/passion.spec.ts"
+      ]
+    },
+    {
       "id": "admin-settings",
       "status": "review",
       "sources": [
         {
           "path": "frontend/src/views/admin/BackupView.vue",
-          "publicComponents": ["PButton", "PConfirmDialog", "PDialog", "PFormField", "PInput", "PPageHeader"]
+          "publicComponents": [
+            "PButton",
+            "PCheckbox",
+            "PConfirmDialog",
+            "PDialog",
+            "PFormField",
+            "PInput",
+            "PNumberInput",
+            "PPageHeader",
+            "PPasswordInput",
+            "PSwitch"
+          ]
         },
         {
           "path": "frontend/src/views/admin/SettingsView.vue",
@@ -1417,19 +1314,122 @@
         },
         {
           "path": "frontend/src/components/admin/settings/AdminWorkbenchSettings.vue"
+        },
+        {
+          "path": "frontend/src/components/admin/workbench/TrialConfigDialog.vue",
+          "publicComponents": [
+            "PButton",
+            "PInlineAlert",
+            "PInput"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/workbench/ModelProbeConfigDialog.vue",
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PInlineAlert",
+            "PSearchInput"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/settings/ImageStudioSettingsPanel.vue",
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PInput",
+            "PNumberInput",
+            "PSelect",
+            "PStatusBadge",
+            "PSwitch"
+          ],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/views/admin/settings/ModelFirstOutputTimeoutPanel.vue",
+          "publicComponents": [
+            "PButton",
+            "PInput",
+            "PInlineAlert",
+            "PNumberInput",
+            "PSpinner",
+            "PStatusBadge",
+            "PSwitch"
+          ],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/views/admin/settings/EmailTemplateEditor.vue",
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PInlineAlert",
+            "PInput",
+            "PSelect",
+            "PSpinner",
+            "PStatusBadge",
+            "PTextarea"
+          ],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/views/admin/settings/OpenAIFastPolicyUserSelector.vue",
+          "publicComponents": [
+            "PButton",
+            "PIconButton",
+            "PSearchInput",
+            "PSpinner"
+          ],
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/admin/settings/RegistrationEmailBlacklistEditor.vue",
+          "publicComponents": [
+            "PButton",
+            "PIcon",
+            "PIconButton",
+            "PSearchInput",
+            "PTextarea"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/settings/RechargeBonusTierEditor.vue",
+          "publicComponents": [
+            "PButton",
+            "PIcon",
+            "PIconButton",
+            "PInput",
+            "PSegmentedControl",
+            "PSettingsSection",
+            "PTextarea"
+          ]
         }
       ],
-      "regions": ["设置页签、分区、保存栏、加载与重试、工作台设置"],
-      "compatibility": ["保留各设置项权限、独立表单和原有提交范围"],
-      "remaining": ["领域编辑器内部仍使用兼容控件，真机、读屏、实际配置保存待验收"],
+      "regions": [
+        "设置页签、分区、保存栏、加载与重试、工作台设置、试用和模型探测配置、图片尺寸矩阵、模型首字超时、邮件模板、注册邮箱黑名单和充值优惠阶梯编辑"
+      ],
+      "compatibility": [
+        "保留各设置项权限、独立表单和原有提交范围"
+      ],
+      "remaining": [
+        "其他领域编辑器内部仍使用兼容控件，真机、读屏、实际配置保存待验收"
+      ],
       "evidence": [
         "frontend/passion-preview/check_settings.py",
-        "frontend/src/views/admin/__tests__/SettingsView.spec.ts",
-        "frontend/src/components/admin/settings/__tests__/AdminWorkbenchSettings.spec.ts",
         "frontend/src/components/passion/__tests__/tabs.spec.ts",
         "frontend/src/components/passion/__tests__/settingsSection.spec.ts",
+        "frontend/passion-preview/check_admin_dialogs.py",
+        "frontend/src/components/admin/workbench/__tests__/TrialConfigDialog.spec.ts",
+        "frontend/src/components/admin/workbench/__tests__/ModelProbeConfigDialog.spec.ts",
+        "frontend/src/views/admin/__tests__/SettingsView.spec.ts",
+        "frontend/src/components/admin/settings/__tests__/AdminWorkbenchSettings.spec.ts",
         "frontend/src/views/admin/BackupView.vue",
-        "frontend/src/views/admin/__tests__/BackupView.spec.ts"
+        "frontend/src/views/admin/__tests__/BackupView.spec.ts",
+        "frontend/src/views/admin/settings/__tests__/ModelFirstOutputTimeoutPanel.spec.ts",
+        "frontend/src/views/admin/__tests__/AdminSurfaceTokens.spec.ts",
+        "frontend/src/views/admin/settings/EmailTemplateEditor.vue",
+        "frontend/src/views/admin/settings/__tests__/OpenAIFastPolicyUserSelector.spec.ts",
+        "frontend/src/components/admin/settings/__tests__/RegistrationEmailBlacklistEditor.spec.ts"
       ]
     },
     {
@@ -1439,15 +1439,120 @@
         {
           "path": "frontend/src/views/admin/RiskControlView.vue",
           "styleGuard": true,
-          "publicComponents": ["PBadge", "PButton", "PCombobox", "PDialog", "PEmptyState", "PErrorState", "PIconButton", "PInlineAlert", "PInput", "PNumberInput", "PProgress", "PRecordCard", "PSearchInput", "PSelect", "PSettingsSection", "PSkeleton", "PStat", "PSwitch", "PTable", "PTabs"]
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PCombobox",
+            "PDialog",
+            "PEmptyState",
+            "PErrorState",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PNumberInput",
+            "PPageHeader",
+            "PProgress",
+            "PRecordCard",
+            "PSearchInput",
+            "PSelect",
+            "PSettingsSection",
+            "PSkeleton",
+            "PStat",
+            "PSwitch",
+            "PTable",
+            "PTabs",
+            "PTextarea",
+            "PPagination"
+          ]
         }
       ],
-      "regions": ["风控页签、筛选、事件列表、移动记录、详情和配置"],
-      "compatibility": ["保留规则、命中结果、搜索参数及权限，不改变风险判断"],
-      "remaining": ["复杂选择器、分页内部保留兼容，真机、读屏及线上策略联调待验收"],
+      "regions": [
+        "风控页签、筛选、事件列表、移动记录、详情和配置"
+      ],
+      "compatibility": [
+        "保留规则、命中结果、搜索参数及权限，不改变风险判断"
+      ],
+      "remaining": [
+        "真机、读屏及线上策略联调待验收"
+      ],
       "evidence": [
         "frontend/passion-preview/check_risk.py",
         "frontend/src/views/admin/__tests__/RiskControlView.spec.ts"
+      ]
+    },
+    {
+      "id": "user-checkin",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/user/CheckinView.vue",
+          "publicComponents": ["PButton", "PPageHeader", "PStat"]
+        },
+        {
+          "path": "frontend/src/components/layout/AppHeader.vue",
+          "publicComponents": ["PIconButton"]
+        },
+        {
+          "path": "frontend/src/components/layout/AppSidebar.vue"
+        },
+        {
+          "path": "frontend/src/components/common/AnnouncementBell.vue",
+          "publicComponents": ["PIconButton"]
+        },
+        {
+          "path": "frontend/src/components/common/AnnouncementPopup.vue",
+          "publicComponents": ["PBadge", "PButton", "PDialog", "PIcon"]
+        },
+        {
+          "path": "frontend/src/components/common/DefaultUserAvatar.vue"
+        },
+        {
+          "path": "frontend/src/components/layout/SidebarItemsPanel.vue",
+          "publicComponents": ["PButton", "PIcon", "PIconButton"]
+        },
+        {
+          "path": "frontend/src/components/common/Toast.vue",
+          "publicComponents": ["PToast"]
+        },
+        {
+          "path": "frontend/src/views/user/__tests__/CheckinView.spec.ts"
+        },
+        {
+          "path": "frontend/src/components/common/__tests__/AnnouncementBell.spec.ts"
+        },
+        {
+          "path": "frontend/src/components/common/__tests__/AnnouncementPopup.spec.ts"
+        },
+        {
+          "path": "frontend/src/components/layout/__tests__/AppHeader.spec.ts"
+        }
+      ],
+      "regions": [
+        "工作区顶栏导航、右侧语言/主题/公告入口",
+        "侧栏账户二级面板、个人显隐和含固定项的拖动排序",
+        "全局提示队列、可选标题、浅深主题和窄屏顶栏避让",
+        "用户签到页面日历、所选日期奖励、资格信息与签到操作"
+      ],
+      "compatibility": [
+        "保留现有导航权限、主题/语言切换、公告已读、账户余额刷新、设置与退出行为",
+        "签到继续调用既有接口和奖励逻辑，日历读取最近 42 条记录"
+      ],
+      "remaining": [
+        "真实登录账号下桌面与手机的交互、读屏及跨浏览器验收"
+      ],
+      "evidence": [
+        "frontend/src/components/layout/__tests__/AppHeader.spec.ts",
+        "frontend/src/components/layout/__tests__/AppSidebar.spec.ts",
+        "frontend/src/components/common/__tests__/AnnouncementBell.spec.ts",
+        "frontend/src/components/common/__tests__/AnnouncementPopup.spec.ts",
+        "frontend/src/views/user/__tests__/CheckinView.spec.ts",
+        "backend/internal/service/checkin_service_test.go",
+        "frontend/src/components/common/__tests__/Toast.spec.ts",
+        "frontend/src/components/passion/__tests__/feedback.spec.ts",
+        "frontend/passion-preview/check_profile.py",
+        "frontend/passion-preview/check_account_navigation.py",
+        "frontend/passion-preview/check_admin.py",
+        "frontend/passion-preview/check_announcements.py"
       ]
     },
     {
@@ -1638,70 +1743,340 @@
       "id": "channel-monitor",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/ChannelStatusView.vue" },
-        { "path": "frontend/src/views/user/ChannelStatusV1View.vue", "publicComponents": ["PErrorState"] },
-        { "path": "frontend/src/views/user/ChannelStatusV2View.vue", "styleGuard": true, "publicComponents": ["PBadge", "PButton", "PEmptyState", "PErrorState", "PIconButton", "PInlineAlert", "PSegmentedControl", "PSelect", "PSkeleton"] },
-        { "path": "frontend/src/components/user/monitor/MonitorHero.vue", "styleGuard": true, "publicComponents": ["PIconButton", "PSegmentedControl", "PSelect", "PStatusBadge", "PSwitch"] },
-        { "path": "frontend/src/components/user/monitor/MonitorCardGrid.vue", "styleGuard": true, "publicComponents": ["PEmptyState", "PSkeleton"] },
-        { "path": "frontend/src/components/user/monitor/MonitorCard.vue", "styleGuard": true, "publicComponents": ["PBadge"] },
-        { "path": "frontend/src/components/user/monitor/MonitorMetricPair.vue", "styleGuard": true, "publicComponents": ["PIcon"] },
-        { "path": "frontend/src/components/user/monitor/MonitorAvailabilityRow.vue", "styleGuard": true },
-        { "path": "frontend/src/components/user/monitor/MonitorTimeline.vue", "styleGuard": true },
-        { "path": "frontend/src/components/user/MonitorDetailDialog.vue", "styleGuard": true, "publicComponents": ["PButton", "PDialog", "PErrorState", "PSpinner", "PStatusBadge", "PTable"] },
-        { "path": "frontend/src/components/common/MonitorQuotaView.vue", "styleGuard": true, "publicComponents": ["PBadge"] },
-        { "path": "frontend/src/features/channel-monitor-v2/FilterMultiSelect.vue", "styleGuard": true, "publicComponents": ["PButton", "PCheckbox", "PEmptyState", "PIcon", "PIconButton"] },
-        { "path": "frontend/src/features/channel-monitor-v2/MetricCell.vue", "styleGuard": true },
-        { "path": "frontend/src/features/channel-monitor-v2/MonitorTrendChart.vue", "styleGuard": true, "publicComponents": ["PBadge", "PEmptyState", "PIcon", "PIconButton", "PSkeleton"] },
-        { "path": "frontend/src/features/channel-monitor-v2/RelayPulseMatrix.vue", "styleGuard": true, "publicComponents": ["PBadge", "PEmptyState", "PIcon", "PIconButton"] },
-        { "path": "frontend/src/features/channel-monitor-v2/monitor-health.css", "styleGuard": true }
+        {
+          "path": "frontend/src/views/user/ChannelStatusView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/ChannelStatusV1View.vue",
+          "publicComponents": [
+            "PErrorState"
+          ]
+        },
+        {
+          "path": "frontend/src/views/user/ChannelStatusV2View.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PEmptyState",
+            "PErrorState",
+            "PIconButton",
+            "PInlineAlert",
+            "PPageHeader",
+            "PSegmentedControl",
+            "PSelect",
+            "PSkeleton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/monitor/MonitorHero.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIconButton",
+            "PSegmentedControl",
+            "PSelect",
+            "PStatusBadge",
+            "PSwitch"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/monitor/MonitorCardGrid.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PEmptyState",
+            "PSkeleton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/monitor/MonitorCard.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/monitor/MonitorMetricPair.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/monitor/MonitorAvailabilityRow.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/user/monitor/MonitorTimeline.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/user/MonitorDetailDialog.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PErrorState",
+            "PSpinner",
+            "PStatusBadge",
+            "PTable"
+          ]
+        },
+        {
+          "path": "frontend/src/components/common/MonitorQuotaView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge"
+          ]
+        },
+        {
+          "path": "frontend/src/features/channel-monitor-v2/FilterMultiSelect.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PCheckbox",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/features/channel-monitor-v2/MetricCell.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/features/channel-monitor-v2/MonitorTrendChart.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton",
+            "PSkeleton"
+          ]
+        },
+        {
+          "path": "frontend/src/features/channel-monitor-v2/RelayPulseMatrix.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/features/channel-monitor-v2/monitor-health.css",
+          "styleGuard": true
+        }
       ],
-      "regions": ["V1 状态卡片、时间窗口、自动刷新、额度和模型详情", "V2 时间及维度筛选、分组与隐私选项、矩阵、趋势图、模型和错误及用户明细、刷新失败重试"],
-      "compatibility": ["沿用 V1/V2 入口选择、请求参数、自动刷新与查询同步、排名和管理员错误明细权限。保留健康评分、稀疏样本、无流量与隐藏吞吐口径。", "额度内部沿用 UsageProgressBar 的阈值和重置倒计时。前三名保留现有奖杯素材。"],
-      "remaining": ["真实 iOS、Android 和读屏验收。额度条内部与奖杯素材仍为兼容实现，随公共组件迁移继续核对。"],
-      "evidence": ["frontend/src/features/channel-monitor-v2/__tests__/designSystem.structure.spec.ts", "frontend/src/features/channel-monitor-v2/__tests__/FilterMultiSelect.spec.ts", "frontend/src/features/channel-monitor-v2/__tests__/RelayPulseMatrix.spec.ts", "frontend/src/views/user/__tests__/ChannelStatusV1View.refresh.spec.ts", "frontend/src/views/user/__tests__/ChannelStatusV1View.details.spec.ts", "frontend/src/components/user/__tests__/MonitorDetailDialog.spec.ts", "frontend/src/components/common/__tests__/MonitorQuotaView.spec.ts", "frontend/passion-preview/check_monitor.py"]
+      "regions": [
+        "V1 状态卡片、时间窗口、自动刷新、额度和模型详情",
+        "V2 时间及维度筛选、分组与隐私选项、矩阵、趋势图、模型和错误及用户明细、刷新失败重试"
+      ],
+      "compatibility": [
+        "沿用 V1/V2 入口选择、请求参数、自动刷新与查询同步、排名和管理员错误明细权限。保留健康评分、稀疏样本、无流量与隐藏吞吐口径。",
+        "额度内部沿用 UsageProgressBar 的阈值和重置倒计时。前三名保留现有奖杯素材。"
+      ],
+      "remaining": [
+        "真实 iOS、Android 和读屏验收。额度条内部与奖杯素材仍为兼容实现，随公共组件迁移继续核对。"
+      ],
+      "evidence": [
+        "frontend/src/features/channel-monitor-v2/__tests__/designSystem.structure.spec.ts",
+        "frontend/src/features/channel-monitor-v2/__tests__/FilterMultiSelect.spec.ts",
+        "frontend/src/features/channel-monitor-v2/__tests__/RelayPulseMatrix.spec.ts",
+        "frontend/src/views/user/__tests__/ChannelStatusV1View.refresh.spec.ts",
+        "frontend/src/views/user/__tests__/ChannelStatusV1View.details.spec.ts",
+        "frontend/src/components/user/__tests__/MonitorDetailDialog.spec.ts",
+        "frontend/src/components/common/__tests__/MonitorQuotaView.spec.ts",
+        "frontend/passion-preview/check_monitor.py"
+      ]
     },
     {
       "id": "available-channels",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/AvailableChannelsView.vue", "styleGuard": true, "publicComponents": ["PButton", "PEmptyState"] },
-        { "path": "frontend/src/components/channels/AvailableChannelCatalog.vue", "styleGuard": true, "publicComponents": ["PEmptyState", "PInlineAlert", "PSkeleton"] },
-        { "path": "frontend/src/components/channels/AvailableChannelsToolbar.vue", "styleGuard": true, "publicComponents": ["PIconButton", "PSearchInput", "PSelect"] },
-        { "path": "frontend/src/components/channels/AvailableChannelPicker.vue", "styleGuard": true, "publicComponents": ["PIcon", "PIconButton", "PSearchInput"] },
-        { "path": "frontend/src/components/channels/AvailableChannelModelList.vue", "styleGuard": true, "publicComponents": ["PEmptyState", "PIcon"] },
-        { "path": "frontend/src/components/channels/AvailableChannelOfferingCard.vue", "styleGuard": true, "publicComponents": [] }
+        {
+          "path": "frontend/src/views/user/AvailableChannelsView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PPageHeader"
+          ]
+        },
+        {
+          "path": "frontend/src/components/channels/AvailableChannelCatalog.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PEmptyState",
+            "PInlineAlert",
+            "PSkeleton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/channels/AvailableChannelsToolbar.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIconButton",
+            "PSearchInput",
+            "PSelect"
+          ]
+        },
+        {
+          "path": "frontend/src/components/channels/AvailableChannelPicker.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIcon",
+            "PIconButton",
+            "PSearchInput"
+          ]
+        },
+        {
+          "path": "frontend/src/components/channels/AvailableChannelModelList.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PEmptyState",
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/components/channels/AvailableChannelOfferingCard.vue",
+          "styleGuard": true,
+          "publicComponents": []
+        }
       ],
-      "regions": ["桌面渠道导航、移动选择器、平台筛选、搜索、加载与重试", "模型价格对照、倍率区间、分段和高峰时段明细、专属倍率加载失败提示"],
-      "compatibility": ["平台标记保留原有 GroupBadge 和 PlatformIcon。仅迁移当前路由实际使用的模型列表，旧版分组视图与旧表格仍保留。"],
-      "remaining": ["移动真机、读屏及真实渠道数据验收。"],
-      "evidence": ["frontend/src/views/user/__tests__/AvailableChannelsView.spec.ts", "frontend/src/components/channels/__tests__/AvailableChannelCatalog.spec.ts", "frontend/src/components/channels/__tests__/AvailableChannelModelListView.spec.ts", "frontend/passion-preview/check_channels.py"]
+      "regions": [
+        "桌面渠道导航、移动选择器、平台筛选、搜索、加载与重试",
+        "模型价格对照、倍率区间、分段和高峰时段明细、专属倍率加载失败提示"
+      ],
+      "compatibility": [
+        "平台标记保留原有 GroupBadge 和 PlatformIcon。仅迁移当前路由实际使用的模型列表，旧版分组视图与旧表格仍保留。"
+      ],
+      "remaining": [
+        "移动真机、读屏及真实渠道数据验收。"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/AvailableChannelsView.spec.ts",
+        "frontend/src/components/channels/__tests__/AvailableChannelCatalog.spec.ts",
+        "frontend/src/components/channels/__tests__/AvailableChannelModelListView.spec.ts",
+        "frontend/passion-preview/check_channels.py"
+      ]
     },
     {
       "id": "custom-groups",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/CustomGroupsView.vue", "styleGuard": true, "publicComponents": [] },
-        { "path": "frontend/src/components/custom-groups/CustomGroupsManager.vue", "styleGuard": true, "publicComponents": ["PButton", "PCheckbox", "PEmptyState", "PIcon", "PIconButton", "PInput", "PSearchInput", "PSpinner", "PStatusBadge"] }
+        {
+          "path": "frontend/src/views/user/CustomGroupsView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PPageHeader"
+          ]
+        },
+        {
+          "path": "frontend/src/components/custom-groups/CustomGroupsManager.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PCheckbox",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton",
+            "PInput",
+            "PRecordCard",
+            "PSearchInput",
+            "PSpinner",
+            "PStatusBadge"
+          ]
+        }
       ],
-      "regions": ["分组列表、新建、编辑、启停和两阶段删除确认", "来源描述、模型搜索和全选、调用名称校验、加载失败重试"],
-      "compatibility": ["独立页面与密钥页的 BaseDialog 复用一个编辑器。保留暂停来源 ID、搜索范围外的已选模型和别名，绑定密钥时须再次确认才强制解绑。"],
-      "remaining": ["移动真机和读屏验收，密钥页外层弹窗仍保留原有容器。"],
-      "evidence": ["frontend/src/components/custom-groups/__tests__/CustomGroupsManager.spec.ts", "frontend/src/components/custom-groups/__tests__/modelAliases.spec.ts", "frontend/passion-preview/check_custom_groups.py"]
+      "regions": [
+        "统一页面头、分组列表、新建、编辑、启停和两阶段删除确认",
+        "桌面横向记录行、H5 PRecordCard、来源描述、模型搜索和全选、调用名称校验、加载失败重试"
+      ],
+      "compatibility": [
+        "独立页面与密钥页的 BaseDialog 复用一个编辑器。保留暂停来源 ID、搜索范围外的已选模型和别名，绑定密钥时须再次确认才强制解绑。"
+      ],
+      "remaining": [
+        "移动真机和读屏验收，密钥页外层弹窗仍保留原有容器。"
+      ],
+      "evidence": [
+        "frontend/src/components/custom-groups/__tests__/CustomGroupsManager.spec.ts",
+        "frontend/src/components/custom-groups/__tests__/modelAliases.spec.ts",
+        "frontend/passion-preview/check_custom_groups.py"
+      ]
     },
     {
       "id": "model-plaza",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/ModelPlazaView.vue", "styleGuard": true, "publicComponents": ["PSpinner"] },
-        { "path": "frontend/src/components/modelPlaza/ModelPlazaContent.vue", "styleGuard": true, "publicComponents": ["PPageHeader", "PButton", "PEmptyState", "PErrorState", "PIcon", "PSpinner"] },
-        { "path": "frontend/src/components/modelPlaza/PlazaFilterBar.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PListToolbar", "PSearchInput", "PSelect"] },
-        { "path": "frontend/src/components/modelPlaza/PlazaGroupSection.vue", "styleGuard": true, "publicComponents": ["PBadge", "PEmptyState", "PIcon"] },
-        { "path": "frontend/src/components/modelPlaza/PlazaModelPricingTable.vue", "styleGuard": true, "publicComponents": ["PBadge", "PIconButton", "PTable"] }
+        {
+          "path": "frontend/src/views/ModelPlazaView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/components/modelPlaza/ModelPlazaContent.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PPageHeader",
+            "PButton",
+            "PEmptyState",
+            "PErrorState",
+            "PIcon",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/components/modelPlaza/PlazaFilterBar.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PListToolbar",
+            "PSearchInput",
+            "PSelect"
+          ]
+        },
+        {
+          "path": "frontend/src/components/modelPlaza/PlazaGroupSection.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PEmptyState",
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/components/modelPlaza/PlazaModelPricingTable.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PIconButton",
+            "PTable"
+          ]
+        }
       ],
-      "regions": ["独立与内嵌布局、分组说明、模型名检索及平台、分组、倍率联动筛选", "实付与官方价格对照、上下文与时段、缓存时长、按次及媒体价格、复制模型 ID、失败重试"],
-      "compatibility": ["分组名称与标签保留 GroupBadge 和 GroupTagBadge 的动态倍率、平台及自定义颜色。沿用 Markdown 清理与原计价规则。"],
-      "remaining": ["移动真机及读屏验收，分组徽章内部待统一。"],
-      "evidence": ["frontend/src/components/modelPlaza/__tests__/ModelPlazaContent.spec.ts", "frontend/src/components/modelPlaza/__tests__/PlazaGroupSection.spec.ts", "frontend/src/components/modelPlaza/__tests__/PlazaModelPricingTable.spec.ts", "frontend/passion-preview/check_plaza.py"]
+      "regions": [
+        "独立与内嵌布局、分组说明、模型名检索及平台、分组、倍率联动筛选",
+        "实付与官方价格对照、上下文与时段、缓存时长、按次及媒体价格、复制模型 ID、失败重试"
+      ],
+      "compatibility": [
+        "分组名称与标签保留 GroupBadge 和 GroupTagBadge 的动态倍率、平台及自定义颜色。沿用 Markdown 清理与原计价规则。"
+      ],
+      "remaining": [
+        "移动真机及读屏验收，分组徽章内部待统一。"
+      ],
+      "evidence": [
+        "frontend/src/components/modelPlaza/__tests__/ModelPlazaContent.spec.ts",
+        "frontend/src/components/modelPlaza/__tests__/PlazaGroupSection.spec.ts",
+        "frontend/src/components/modelPlaza/__tests__/PlazaModelPricingTable.spec.ts",
+        "frontend/src/views/__tests__/ModelPlazaView.spec.ts",
+        "frontend/passion-preview/check_plaza.py",
+        "frontend/passion-preview/check_account_navigation.py"
+      ]
     },
     {
       "id": "model-status",
@@ -1727,12 +2102,12 @@
         }
       ],
       "regions": [
-        "访客、登录工作台与独立站，共用模型状态、分组和 48 格信号图",
+        "访客、登录工作台与独立站，共用平台分组、单一图例、24 小时成功率和可用方向键查看的 48 格信号图",
         "手机固定工具栏、回到顶部和当前分组、无结果、刷新失败重试与气泡"
       ],
       "compatibility": [
-        "桌面使用 PSelect，移动端保留支持底部面板的 Select。保留自定义分组、抓图模式、旧快照与 30 分钟成功率语义",
-        "访客导航由模型状态与模型广场共享。独立站不显示访客导航，入口跟随标题"
+        "桌面使用 PSelect，移动端保留支持底部面板的 Select 并启用 passion 适配，让触发器和传送弹层继承 Passion 主题与焦点规则。保留自定义分组、抓图模式、旧快照与 30 分钟成功率语义",
+        "访客导航由模型状态与模型广场共享。独立站不显示访客导航，入口跟随标题。站点品牌位通过 PublicLogo 复用首页 P 或管理员上传的标识"
       ],
       "remaining": [
         "手机分组面板内部仍使用兼容组件，待真机与读屏验收"
@@ -1740,6 +2115,7 @@
       "evidence": [
         "frontend/src/views/__tests__/ModelStatusView.spec.ts",
         "frontend/src/views/__tests__/modelStatusSearch.spec.ts",
+        "frontend/src/components/layout/__tests__/PublicLogo.spec.ts",
         "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
         "frontend/passion-preview/check_model_status.py"
       ]
@@ -1748,207 +2124,880 @@
       "id": "affiliate-records",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/admin/affiliates/AdminAffiliateInvitesView.vue" },
-        { "path": "frontend/src/views/admin/affiliates/AdminAffiliateRebatesView.vue" },
-        { "path": "frontend/src/views/admin/affiliates/AdminAffiliateTransfersView.vue" },
-        { "path": "frontend/src/views/admin/affiliates/AdminAffiliateSummaryView.vue", "styleGuard": true, "publicComponents": ["PButton","PEmptyState","PErrorState","PIconButton","PListToolbar","PSearchInput"] },
-        { "path": "frontend/src/views/admin/affiliates/AdminAffiliateRecordsTable.vue", "styleGuard": true, "publicComponents": ["PButton","PEmptyState","PErrorState","PIconButton","PListToolbar","PSearchInput","PInput","PStatusBadge"] },
-        { "path": "frontend/src/views/admin/affiliates/useAffiliateList.ts" }
+        {
+          "path": "frontend/src/views/admin/affiliates/AdminAffiliateInvitesView.vue"
+        },
+        {
+          "path": "frontend/src/views/admin/affiliates/AdminAffiliateRebatesView.vue"
+        },
+        {
+          "path": "frontend/src/views/admin/affiliates/AdminAffiliateTransfersView.vue"
+        },
+        {
+          "path": "frontend/src/views/admin/affiliates/AdminAffiliateSummaryView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PErrorState",
+            "PIconButton",
+            "PListToolbar",
+            "PPageHeader",
+            "PDataTable",
+            "PSearchInput"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/affiliates/AdminAffiliateRecordsTable.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PErrorState",
+            "PIconButton",
+            "PListToolbar",
+            "PPageHeader",
+            "PDataTable",
+            "PDialog",
+            "PSearchInput",
+            "PInput",
+            "PStatusBadge"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/affiliates/AffiliateOfflineWithdrawDialog.vue",
+          "publicComponents": [
+            "PDialog"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/affiliates/useAffiliateList.ts"
+        }
       ],
-      "regions": ["PT-01 邀请汇总、邀请记录、返利记录和转出记录", "搜索、日期条件和失败重试、状态与汇总跳转"],
-      "compatibility": ["保留 DataTable、排序与字段格式、用户详情和线下提现流程，Pagination 通过 passion 参数接入 PPagination"],
-      "remaining": ["明细弹窗与提现表单内部仍沿用兼容组件，真实设备与读屏待验收"],
-      "evidence": ["frontend/src/views/admin/affiliates/__tests__/AdminAffiliateRecordsTable.spec.ts", "frontend/passion-preview/check_affiliates.py"]
+      "regions": [
+        "PT-01 邀请汇总、邀请记录、返利记录和转出记录",
+        "搜索、日期条件和失败重试、状态与汇总跳转"
+      ],
+      "compatibility": [
+        "列表使用 PDataTable 并保留服务端排序、排序偏好、字段格式、用户概览与线下提现流程；分页通过现有 Pagination 适配 PPagination"
+      ],
+      "remaining": [
+        "真实设备与读屏待验收"
+      ],
+      "evidence": [
+        "frontend/src/views/admin/affiliates/__tests__/AdminAffiliateRecordsTable.spec.ts",
+        "frontend/passion-preview/check_affiliates.py"
+      ]
     },
     {
       "id": "batch-image",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/BatchImageGuideView.vue", "styleGuard": true, "publicComponents": ["PBadge","PButton","PCheckbox","PCombobox","PDialog","PEmptyState","PFormField","PIconButton","PInlineAlert","PInput","PListToolbar","PRecordCard","PSearchInput","PSelect","PSkeleton","PSpinner","PTable","PTextarea"] }
+        {
+          "path": "frontend/src/views/user/BatchImageGuideView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PCheckbox",
+            "PCombobox",
+            "PDialog",
+            "PEmptyState",
+            "PFormField",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PListToolbar",
+            "PPageHeader",
+            "PRecordCard",
+            "PSearchInput",
+            "PSelect",
+            "PSkeleton",
+            "PSpinner",
+            "PTable",
+            "PTextarea"
+          ]
+        }
       ],
-      "regions": ["PT-01 任务、子任务、筛选与批量操作", "PT-12 创建任务、参考图、提示词、结果缩略图、使用说明、取消与删除确认"],
-      "compatibility": ["保留按密钥查询、游标与 has_more 翻页、原生文件选择、图片限制、压缩缓存、ZIP 与原有计费接口。提示词和操作浮层保留业务定位逻辑。"],
-      "remaining": ["真机与读屏待验收，未调用真实生图、下载或删除接口"],
-      "evidence": ["frontend/passion-preview/check_batch_image.py","frontend/src/views/user/__tests__/BatchImageGuideMobileLayout.spec.ts","frontend/src/composables/__tests__/useBatchImageAccess.retry.spec.ts","frontend/src/components/support/__tests__/FloatingSupport.spec.ts"]
+      "regions": [
+        "PT-01 任务、子任务、筛选与批量操作",
+        "PT-12 创建任务、参考图、提示词、结果缩略图、使用说明、取消与删除确认"
+      ],
+      "compatibility": [
+        "保留按密钥查询、游标与 has_more 翻页、原生文件选择、图片限制、压缩缓存、ZIP 与原有计费接口。提示词和操作浮层保留业务定位逻辑。"
+      ],
+      "remaining": [
+        "真机与读屏待验收，未调用真实生图、下载或删除接口"
+      ],
+      "evidence": [
+        "frontend/passion-preview/check_batch_image.py",
+        "frontend/src/views/user/__tests__/BatchImageGuideMobileLayout.spec.ts",
+        "frontend/src/composables/__tests__/useBatchImageAccess.retry.spec.ts",
+        "frontend/src/components/support/__tests__/FloatingSupport.spec.ts"
+      ]
     },
     {
       "id": "purchase",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/PaymentView.vue", "styleGuard": true, "publicComponents": ["PBadge","PButton","PDialog","PEmptyState","PInlineAlert","PSegmentedControl","PSpinner"] },
-        { "path": "frontend/src/components/payment/AmountInput.vue", "styleGuard": true, "publicComponents": ["PBadge","PInput"] },
-        { "path": "frontend/src/components/payment/PaymentMethodSelector.vue", "styleGuard": true },
-        { "path": "frontend/src/components/payment/SubscriptionPlanCard.vue", "styleGuard": true, "publicComponents": ["PBadge","PButton","PIcon"] },
-        { "path": "frontend/src/components/payment/PaymentStatusPanel.vue", "styleGuard": true, "publicComponents": ["PButton","PIcon","PSpinner"] }
+        {
+          "path": "frontend/src/views/user/PaymentView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PInlineAlert",
+            "PSegmentedControl",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/components/payment/AmountInput.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PInput"
+          ]
+        },
+        {
+          "path": "frontend/src/components/payment/PaymentMethodSelector.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/payment/SubscriptionPlanCard.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/components/payment/PaymentStatusPanel.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PIcon",
+            "PSpinner"
+          ]
+        }
       ],
-      "regions": ["充值与订阅选择、分档到账与优惠、支付方式、确认明细、帮助图片、续费选择和恢复订单"],
-      "compatibility": ["保留金额、方式、订阅折算、提交与支付恢复逻辑。档位与支付方式使用可按下的原生按钮，支持复合价格、图标和费用。已支付待处理与已完成使用不同提示。"],
-      "remaining": ["真实支付、真机跳转、读屏和业务验收待完成"],
-      "evidence": ["frontend/passion-preview/check_purchase.py","frontend/src/views/user/__tests__/PaymentView.spec.ts","frontend/src/components/payment/__tests__/AmountInput.spec.ts","frontend/src/components/payment/__tests__/PaymentMethodSelector.spec.ts","frontend/src/components/payment/__tests__/SubscriptionPlanCard.spec.ts","frontend/src/components/payment/__tests__/PaymentStatusPanel.spec.ts","frontend/src/components/support/__tests__/FloatingSupport.spec.ts"]
+      "regions": [
+        "充值与订阅选择、分档到账与优惠、支付方式、确认明细、帮助图片、续费选择和恢复订单"
+      ],
+      "compatibility": [
+        "保留金额、方式、订阅折算、提交与支付恢复逻辑。档位与支付方式使用可按下的原生按钮，支持复合价格、图标和费用。已支付待处理与已完成使用不同提示。"
+      ],
+      "remaining": [
+        "真实支付、真机跳转、读屏和业务验收待完成"
+      ],
+      "evidence": [
+        "frontend/passion-preview/check_purchase.py",
+        "frontend/src/views/user/__tests__/PaymentView.spec.ts",
+        "frontend/src/components/payment/__tests__/AmountInput.spec.ts",
+        "frontend/src/components/payment/__tests__/PaymentMethodSelector.spec.ts",
+        "frontend/src/components/payment/__tests__/SubscriptionPlanCard.spec.ts",
+        "frontend/src/components/payment/__tests__/PaymentStatusPanel.spec.ts",
+        "frontend/src/components/support/__tests__/FloatingSupport.spec.ts"
+      ]
     },
     {
       "id": "payment-checkout",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/AirwallexPaymentView.vue", "styleGuard": true, "publicComponents": ["PButton","PErrorState","PSpinner"] },
-        { "path": "frontend/src/views/user/PaymentQRCodeView.vue", "styleGuard": true, "publicComponents": ["PButton","PInlineAlert"] },
-        { "path": "frontend/src/views/user/PaymentResultView.vue", "styleGuard": true, "publicComponents": ["PButton","PIcon","PIllustration","PSpinner"] },
-        { "path": "frontend/src/views/user/StripePaymentView.vue", "styleGuard": true, "publicComponents": ["PButton","PErrorState","PIllustration","PInlineAlert","PSpinner"] },
-        { "path": "frontend/src/views/user/StripePopupView.vue", "styleGuard": true, "publicComponents": ["PButton","PIllustration","PInlineAlert","PSpinner"] },
-        { "path": "frontend/src/components/payment/CheckoutLayout.vue", "styleGuard": true, "publicComponents": ["PSpinner"] }
+        {
+          "path": "frontend/src/views/user/AirwallexPaymentView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PErrorState",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/views/user/PaymentQRCodeView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PInlineAlert"
+          ]
+        },
+        {
+          "path": "frontend/src/views/user/PaymentResultView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PIcon",
+            "PIllustration",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/views/user/StripePaymentView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PErrorState",
+            "PIllustration",
+            "PInlineAlert",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/views/user/StripePopupView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PIllustration",
+            "PInlineAlert",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/components/payment/CheckoutLayout.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PSpinner"
+          ]
+        }
       ],
-      "regions": ["独立支付结果与弹窗，工作台内的扫码、支付挂载、错误和返回操作", "倒计时与过期状态、长订单号与金额明细"],
-      "compatibility": ["保留订单恢复、轮询和支付组件挂载契约，结果仅根据订单信息判断，保留支付渠道二维码原色"],
-      "remaining": ["真实支付渠道与 SDK、真机和读屏验收"],
-      "evidence": ["frontend/src/views/user/__tests__/PaymentQRCodeView.spec.ts", "frontend/src/views/user/__tests__/PaymentResultView.spec.ts", "frontend/src/views/user/__tests__/StripePaymentView.spec.ts", "frontend/src/views/user/__tests__/AirwallexPaymentView.spec.ts", "frontend/src/views/user/__tests__/AirwallexPaymentView.lifecycle.spec.ts", "frontend/src/components/support/__tests__/FloatingSupport.spec.ts", "frontend/passion-preview/check_payments.py"]
+      "regions": [
+        "独立支付结果与弹窗，工作台内的扫码、支付挂载、错误和返回操作",
+        "倒计时与过期状态、长订单号与金额明细"
+      ],
+      "compatibility": [
+        "保留订单恢复、轮询和支付组件挂载契约，结果仅根据订单信息判断，保留支付渠道二维码原色"
+      ],
+      "remaining": [
+        "真实支付渠道与 SDK、真机和读屏验收"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/PaymentQRCodeView.spec.ts",
+        "frontend/src/views/user/__tests__/PaymentResultView.spec.ts",
+        "frontend/src/views/user/__tests__/StripePaymentView.spec.ts",
+        "frontend/src/views/user/__tests__/AirwallexPaymentView.spec.ts",
+        "frontend/src/views/user/__tests__/AirwallexPaymentView.lifecycle.spec.ts",
+        "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
+        "frontend/passion-preview/check_payments.py"
+      ]
     },
     {
       "id": "user-redeem",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/RedeemView.vue", "styleGuard": true, "publicComponents": ["PButton","PDialog","PEmptyState","PErrorState","PFormField","PIcon","PInlineAlert","PInput","PSkeleton","PStat"] },
-        { "path": "frontend/src/views/user/BalanceTransferView.vue", "styleGuard": true },
-        { "path": "frontend/src/components/redeem/BalanceTransferPanel.vue", "styleGuard": true, "publicComponents": ["PBadge","PButton","PCheckbox","PEmptyState","PFormField","PIconButton","PInlineAlert","PInput","PSkeleton","PStat","PStatusBadge","PTextarea"] }
+        {
+          "path": "frontend/src/views/user/RedeemView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PErrorState",
+            "PFormField",
+            "PIcon",
+            "PInlineAlert",
+            "PInput",
+            "PPageHeader",
+            "PSkeleton",
+            "PStat"
+          ]
+        },
+        {
+          "path": "frontend/src/views/user/BalanceTransferView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PPageHeader"
+          ]
+        },
+        {
+          "path": "frontend/src/components/redeem/BalanceTransferPanel.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PCheckbox",
+            "PEmptyState",
+            "PFormField",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PSkeleton",
+            "PStat",
+            "PStatusBadge",
+            "PTextarea"
+          ]
+        }
       ],
-      "regions": ["兑换、订阅引导、奖励与历史重试","余额转赠、本批结果、筛选可删除记录与批量操作"],
-      "compatibility": ["保留用户与工作台各自的权限、接口及转赠校验。分页经 Pagination 显式接入 PPagination，删除仍需原确认。"],
-      "remaining": ["真实兑换、真实转赠、真机和读屏待验收"],
-      "evidence": ["frontend/src/views/user/__tests__/RedeemView.spec.ts","frontend/src/views/user/__tests__/RedeemView.subscriptionGuide.spec.ts","frontend/src/views/user/__tests__/RedeemViewLayout.spec.ts","frontend/src/views/user/__tests__/BalanceTransferView.spec.ts","frontend/src/views/admin/__tests__/AdminWorkbenchView.spec.ts","frontend/src/views/admin/__tests__/AdminWorkbenchView.mobile.spec.ts","frontend/src/components/support/__tests__/FloatingSupport.spec.ts","frontend/passion-preview/check_redeem.py"]
+      "regions": [
+        "统一页面头、兑换、订阅引导、奖励与历史重试",
+        "统一页面头、余额转赠、本批结果、筛选可删除记录与批量操作"
+      ],
+      "compatibility": [
+        "保留用户与工作台各自的权限、接口及转赠校验。分页经 Pagination 显式接入 PPagination，删除仍需原确认。"
+      ],
+      "remaining": [
+        "真实兑换、真实转赠、真机和读屏待验收"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/RedeemView.spec.ts",
+        "frontend/src/views/user/__tests__/RedeemView.subscriptionGuide.spec.ts",
+        "frontend/src/views/user/__tests__/RedeemViewLayout.spec.ts",
+        "frontend/src/views/user/__tests__/BalanceTransferView.spec.ts",
+        "frontend/src/views/admin/__tests__/AdminWorkbenchView.spec.ts",
+        "frontend/src/views/admin/__tests__/AdminWorkbenchView.mobile.spec.ts",
+        "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
+        "frontend/passion-preview/check_redeem.py"
+      ]
     },
     {
       "id": "user-orders",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/UserOrdersView.vue", "styleGuard": true, "publicComponents": ["PButton","PDialog","PEmptyState","PErrorState","PIconButton","PListToolbar","PSelect","PSkeleton","PTextarea"] },
-        { "path": "frontend/src/components/payment/OrderTable.vue", "styleGuard": true, "publicComponents": ["PRecordCard"] },
-        { "path": "frontend/src/components/payment/OrderPaymentAmount.vue", "styleGuard": true },
-        { "path": "frontend/src/components/payment/OrderStatusBadge.vue", "styleGuard": true, "publicComponents": ["PStatusBadge"] }
+        {
+          "path": "frontend/src/views/user/UserOrdersView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PErrorState",
+            "PIconButton",
+            "PListToolbar",
+            "PPageHeader",
+            "PSelect",
+            "PSkeleton",
+            "PTextarea"
+          ]
+        },
+        {
+          "path": "frontend/src/components/payment/OrderTable.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PRecordCard"
+          ]
+        },
+        {
+          "path": "frontend/src/components/payment/OrderPaymentAmount.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/payment/OrderStatusBadge.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PStatusBadge"
+          ]
+        }
       ],
-      "regions": ["PT-01 订单筛选、实付与到账金额、手机记录", "状态标记、重试、取消与退款确认"],
-      "compatibility": ["保留 DataTable、订单查询及退款资格规则，Pagination 通过 passion 参数接入 PPagination，管理员订单继续使用原有表格与状态显示"],
-      "remaining": ["真机与读屏验收，真实支付渠道的取消和退款未在界面回归中执行"],
-      "evidence": ["frontend/src/views/user/__tests__/UserOrdersView.filters.spec.ts", "frontend/src/components/support/__tests__/FloatingSupport.spec.ts", "frontend/passion-preview/check_orders.py"]
+      "regions": [
+        "PT-01 订单筛选、实付与到账金额、手机记录",
+        "状态标记、重试、取消与退款确认"
+      ],
+      "compatibility": [
+        "保留 DataTable、订单查询及退款资格规则，Pagination 通过 passion 参数接入 PPagination，管理员订单继续使用原有表格与状态显示"
+      ],
+      "remaining": [
+        "真机与读屏验收，真实支付渠道的取消和退款未在界面回归中执行"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/UserOrdersView.filters.spec.ts",
+        "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
+        "frontend/passion-preview/check_orders.py"
+      ]
     },
     {
       "id": "custom-documents",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/CustomPageView.vue", "styleGuard": true, "publicComponents": ["PButton", "PEmptyState", "PErrorState", "PIcon", "PSkeleton"] },
-        { "path": "frontend/src/components/passion/prose.css", "styleGuard": true },
-        { "path": "frontend/src/components/support/useSupportDock.ts" },
-        { "path": "frontend/src/components/support/FloatingSupport.vue" }
+        {
+          "path": "frontend/src/views/user/CustomPageView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PErrorState",
+            "PIcon",
+            "PSkeleton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/passion/prose.css",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/support/useSupportDock.ts"
+        },
+        {
+          "path": "frontend/src/components/support/FloatingSupport.vue"
+        }
       ],
-      "regions": ["PT-13 自定义文档和嵌入页、目录定位、局部横滚与复制", "骨架、缺失、内容为空、失败重试、阅读时临时停靠"],
-      "compatibility": ["保留管理权限、嵌入参数和新窗口开关、拖动、文档清洗及相对图片地址", "协议与自定义页共用正文样式，外站嵌入内容保持原样"],
-      "remaining": ["真实设备与读屏验收、外部文档由站点管理方独立维护"],
-      "evidence": ["frontend/src/views/user/__tests__/CustomPageView.spec.ts", "frontend/src/views/user/__tests__/CustomPageView.race.spec.ts", "frontend/src/components/support/__tests__/FloatingSupport.spec.ts", "frontend/passion-preview/check_documents.py"]
+      "regions": [
+        "PT-13 自定义文档和嵌入页、目录定位、局部横滚与复制",
+        "骨架、缺失、内容为空、失败重试、阅读时临时停靠"
+      ],
+      "compatibility": [
+        "保留管理权限、嵌入参数和新窗口开关、拖动、文档清洗及相对图片地址",
+        "协议与自定义页共用正文样式，外站嵌入内容保持原样"
+      ],
+      "remaining": [
+        "真实设备与读屏验收、外部文档由站点管理方独立维护"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/CustomPageView.spec.ts",
+        "frontend/src/views/user/__tests__/CustomPageView.race.spec.ts",
+        "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
+        "frontend/passion-preview/check_documents.py"
+      ]
     },
     {
       "id": "user-ranking",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/ModelRankingView.vue", "styleGuard": true, "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PErrorState", "PIcon", "PIconButton", "PListToolbar", "PProgress", "PRecordCard", "PSearchInput", "PSegmentedControl", "PSkeleton", "PTable"] }
+        {
+          "path": "frontend/src/views/user/ModelRankingView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PErrorState",
+            "PIcon",
+            "PIconButton",
+            "PListToolbar",
+            "PPageHeader",
+            "PProgress",
+            "PRecordCard",
+            "PSearchInput",
+            "PSegmentedControl",
+            "PSkeleton",
+            "PTable"
+          ]
+        }
       ],
-      "regions": ["本地搜索、统计时间、刷新、排序与推荐度", "桌面表格、手机记录、加载、空状态、重试、创建和复制密钥"],
-      "compatibility": ["保留排行榜请求及过期响应保护、分组和密钥名参数、密钥管理跳转", "密钥仅供复制，界面用掩码显示"],
-      "remaining": ["真实设备与读屏验收"],
-      "evidence": ["frontend/src/views/user/__tests__/ModelRankingView.spec.ts", "frontend/passion-preview/check_ranking.py"]
+      "regions": [
+        "统一页面头承载标题、说明和刷新动作；工具栏只保留搜索与统计时间",
+        "桌面表格、手机记录、加载和重试；空状态使用中性表面与低强调线性图标",
+        "创建和复制密钥"
+      ],
+      "compatibility": [
+        "保留排行榜请求及过期响应保护、分组和密钥名参数、密钥管理跳转",
+        "密钥仅供复制，界面用掩码显示"
+      ],
+      "remaining": [
+        "真实设备与读屏验收"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/ModelRankingView.spec.ts",
+        "frontend/passion-preview/check_ranking.py"
+      ]
     },
     {
       "id": "user-subscriptions",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/SubscriptionsView.vue", "styleGuard": true, "publicComponents": ["PBadge", "PButton", "PEmptyState", "PErrorState", "PProgress", "PRecordCard", "PSkeleton", "PStatusBadge"] }
+        {
+          "path": "frontend/src/views/user/SubscriptionsView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PEmptyState",
+            "PErrorState",
+            "PPageHeader",
+            "PProgress",
+            "PRecordCard",
+            "PSkeleton",
+            "PStatusBadge"
+          ]
+        }
       ],
-      "regions": ["分组、平台、状态、倍率、用量、重置与到期时间", "续费入口、加载、失败重试、空状态"],
-      "compatibility": ["保留订阅 API、服务器时区、高峰窗口、到期和一次性额度规则", "仅有效订阅可续费，仍按原分组跳转购买页"],
-      "remaining": ["真实设备与读屏验收，购买页另行迁移"],
-      "evidence": ["frontend/src/views/user/__tests__/SubscriptionsView.mobile.spec.ts", "frontend/passion-preview/check_ranking.py"]
+      "regions": [
+        "分组、平台、状态、倍率、用量、重置与到期时间",
+        "续费入口、加载、失败重试、空状态"
+      ],
+      "compatibility": [
+        "保留订阅 API、服务器时区、高峰窗口、到期和一次性额度规则",
+        "仅有效订阅可续费，仍按原分组跳转购买页"
+      ],
+      "remaining": [
+        "真实设备与读屏验收，购买页另行迁移"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/SubscriptionsView.mobile.spec.ts",
+        "frontend/passion-preview/check_ranking.py"
+      ]
     },
     {
       "id": "legal-documents",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/public/LegalDocumentView.vue", "styleGuard": true, "publicComponents": ["PEmptyState", "PErrorState", "PIcon", "PSkeleton"] }
+        {
+          "path": "frontend/src/views/public/LegalDocumentView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PEmptyState",
+            "PErrorState",
+            "PIcon",
+            "PSkeleton"
+          ]
+        }
       ],
-      "regions": ["公开文档导航、760px 阅读区域、主题和语言切换", "Markdown 排版、加载、缺失、空内容和失败重试"],
-      "compatibility": ["保留配置文档、路由 ID、更新时间、DOMPurify 清洗及内置合规文本", "仅修正语言切换后的合规文本响应，不修改协议内容"],
-      "remaining": ["真实设备与读屏验收"],
-      "evidence": ["frontend/src/views/public/__tests__/LegalDocumentView.spec.ts", "frontend/passion-preview/check_documents.py"]
+      "regions": [
+        "公开文档导航、760px 阅读区域、主题和语言切换",
+        "Markdown 排版、加载、缺失、空内容和失败重试"
+      ],
+      "compatibility": [
+        "保留配置文档、路由 ID、更新时间、DOMPurify 清洗及内置合规文本",
+        "仅修正语言切换后的合规文本响应，不修改协议内容"
+      ],
+      "remaining": [
+        "真实设备与读屏验收"
+      ],
+      "evidence": [
+        "frontend/src/views/public/__tests__/LegalDocumentView.spec.ts",
+        "frontend/passion-preview/check_documents.py"
+      ]
     },
     {
       "id": "mcp-connections",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/MCPView.vue", "styleGuard": true, "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PErrorState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput", "PSkeleton", "PStatusBadge"] }
+        {
+          "path": "frontend/src/views/user/MCPView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDialog",
+            "PDescriptionList",
+            "PEmptyState",
+            "PErrorState",
+            "PFormField",
+            "PIcon",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PPageHeader",
+            "PSkeleton",
+            "PStatusBadge"
+          ]
+        }
       ],
-      "regions": ["无外框的服务地址、连接步骤、应用权限与状态", "长名称和客户端 ID 换行、独立加载、失败重试、复制及撤销确认"],
-      "compatibility": ["保留 MCP 接口、权限、时间与撤销参数", "保留请求期间重复提交防护，失效应用仍可撤销，已撤销应用隐藏操作"],
-      "remaining": ["真实 OAuth 客户端撤销、真实设备与读屏验收"],
-      "evidence": ["frontend/src/views/user/__tests__/MCPView.spec.ts", "frontend/passion-preview/check_documents.py"]
+      "regions": [
+        "统一页面头与无外框的服务地址、连接步骤、应用权限与状态",
+        "长名称和结构化授权详情、独立加载、失败重试、复制及撤销确认"
+      ],
+      "compatibility": [
+        "保留 MCP 接口、权限、时间与撤销参数",
+        "保留请求期间重复提交防护，失效应用仍可撤销，已撤销应用隐藏操作"
+      ],
+      "remaining": [
+        "真实 OAuth 客户端撤销、真实设备与读屏验收"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/MCPView.spec.ts",
+        "frontend/passion-preview/check_mcp.py",
+        "frontend/passion-preview/check_documents.py"
+      ]
     },
     {
       "id": "auth-callbacks",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/components/auth/OAuthCallbackPanel.vue", "styleGuard": true, "publicComponents": ["PAvatar", "PButton", "PCheckbox", "PFormField", "PIcon", "PInput", "PSpinner"] },
-        { "path": "frontend/src/components/auth/PendingOAuthCreateAccountForm.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInlineAlert", "PInput"] },
-        { "path": "frontend/src/components/auth/TotpChallengeDialog.vue", "styleGuard": true, "publicComponents": ["PButton", "PDialog", "PFormField", "PInput", "PSpinner"] },
-        { "path": "frontend/src/components/auth/TotpLoginModal.vue", "styleGuard": true },
-        { "path": "frontend/src/components/auth/TotpStepUpDialog.vue", "styleGuard": true },
-        { "path": "frontend/src/components/layout/SessionOverlays.vue", "styleGuard": true },
-        { "path": "frontend/src/views/auth/DingTalkCallbackView.vue", "styleGuard": true },
-        { "path": "frontend/src/views/auth/DingTalkEmailCompletionView.vue", "styleGuard": true },
-        { "path": "frontend/src/views/auth/LinuxDoCallbackView.vue", "styleGuard": true },
-        { "path": "frontend/src/views/auth/OidcCallbackView.vue", "styleGuard": true },
-        { "path": "frontend/src/views/auth/WechatCallbackView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInput"] },
-        { "path": "frontend/src/views/auth/WechatPaymentCallbackView.vue", "styleGuard": true, "publicComponents": ["PButton", "PInlineAlert", "PSpinner"] },
-        { "path": "frontend/src/views/auth/OAuthCallbackView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PIconButton", "PInput", "PInlineAlert", "PSpinner"] },
-        { "path": "frontend/src/views/auth/MCPOAuthAuthorizeView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInlineAlert", "PSelect", "PSpinner"] }
+        {
+          "path": "frontend/src/components/auth/OAuthCallbackPanel.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PAvatar",
+            "PButton",
+            "PCheckbox",
+            "PFormField",
+            "PIcon",
+            "PInput",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/components/auth/PendingOAuthCreateAccountForm.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PInlineAlert",
+            "PInput"
+          ]
+        },
+        {
+          "path": "frontend/src/components/auth/TotpChallengeDialog.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PFormField",
+            "PInput",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/components/auth/TotpLoginModal.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/auth/TotpStepUpDialog.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/layout/SessionOverlays.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/views/auth/DingTalkCallbackView.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/views/auth/DingTalkEmailCompletionView.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/views/auth/LinuxDoCallbackView.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/views/auth/OidcCallbackView.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/views/auth/WechatCallbackView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PInput"
+          ]
+        },
+        {
+          "path": "frontend/src/views/auth/WechatPaymentCallbackView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PInlineAlert",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/views/auth/OAuthCallbackView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PIconButton",
+            "PInput",
+            "PInlineAlert",
+            "PSpinner"
+          ]
+        },
+        {
+          "path": "frontend/src/views/auth/MCPOAuthAuthorizeView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PInlineAlert",
+            "PSelect",
+            "PSpinner"
+          ]
+        }
       ],
-      "regions": ["第三方登录回调、资料选择、邀请码、补邮箱、建号、绑定与二次验证", "授权码复制、微信支付恢复、MCP 权限确认及验证弹窗"],
-      "compatibility": ["保留各渠道的状态顺序、验证码挑战、登录令牌、跳转校验和接口字段", "回调与 MCP 授权时隐藏浮动客服，保留公告和合规弹窗"],
-      "remaining": ["真实第三方授权、支付恢复、验证码联调和真机自动填充与读屏验收"],
-      "evidence": ["frontend/src/components/auth/__tests__/OAuthCallbackPanel.spec.ts", "frontend/src/components/auth/__tests__/TotpLoginModal.spec.ts", "frontend/src/components/layout/__tests__/SessionOverlays.spec.ts", "frontend/src/views/auth/__tests__/MCPOAuthAuthorizeView.spec.ts", "frontend/src/views/auth/__tests__/WechatPaymentCallbackView.spec.ts", "frontend/passion-preview/check_callbacks.py"]
+      "regions": [
+        "第三方登录回调、资料选择、邀请码、补邮箱、建号、绑定与二次验证",
+        "授权码复制、微信支付恢复、MCP 权限确认及验证弹窗"
+      ],
+      "compatibility": [
+        "保留各渠道的状态顺序、验证码挑战、登录令牌、跳转校验和接口字段",
+        "回调与 MCP 授权时隐藏浮动客服，保留公告和合规弹窗"
+      ],
+      "remaining": [
+        "真实第三方授权、支付恢复、验证码联调和真机自动填充与读屏验收"
+      ],
+      "evidence": [
+        "frontend/src/components/auth/__tests__/OAuthCallbackPanel.spec.ts",
+        "frontend/src/components/auth/__tests__/TotpLoginModal.spec.ts",
+        "frontend/src/components/layout/__tests__/SessionOverlays.spec.ts",
+        "frontend/src/views/auth/__tests__/MCPOAuthAuthorizeView.spec.ts",
+        "frontend/src/views/auth/__tests__/WechatPaymentCallbackView.spec.ts",
+        "frontend/passion-preview/check_callbacks.py"
+      ]
     },
     {
       "id": "auth-recovery",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/auth/EmailVerifyView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInput", "PInlineAlert"] },
-        { "path": "frontend/src/views/auth/ForgotPasswordView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInput", "PInlineAlert"] },
-        { "path": "frontend/src/views/auth/ResetPasswordView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PInput", "PIconButton", "PInlineAlert"] }
+        {
+          "path": "frontend/src/views/auth/EmailVerifyView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PFormField",
+            "PInput",
+            "PInlineAlert"
+          ]
+        },
+        {
+          "path": "frontend/src/views/auth/ForgotPasswordView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PInput",
+            "PInlineAlert"
+          ]
+        },
+        {
+          "path": "frontend/src/views/auth/ResetPasswordView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PInput",
+            "PPasswordInput",
+            "PInlineAlert"
+          ]
+        }
       ],
-      "regions": ["邮箱验证、重发与失效状态", "找回密码、重置密码及结果反馈"],
-      "compatibility": ["保留验证码挑战、倒计时、邀请、注册策略及绑定流程", "沿用重置链接参数和请求字段，失效链接不显示密码表单"],
-      "remaining": ["真实邮件与验证码服务联调、真机辅助功能验收"],
-      "evidence": ["frontend/src/views/auth/__tests__/EmailVerifyView.spec.ts", "frontend/src/views/auth/__tests__/RecoveryForms.spec.ts", "frontend/src/views/auth/__tests__/TencentCaptchaForgotPassword.spec.ts", "frontend/passion-preview/check_recovery.py"]
+      "regions": [
+        "邮箱验证无卡片居中布局、六格验证码、自动填入、重发与失效状态",
+        "找回密码、重置密码及结果反馈"
+      ],
+      "compatibility": [
+        "保留验证码挑战、倒计时、邀请、注册策略及绑定流程",
+        "沿用重置链接参数和请求字段，失效链接不显示密码表单"
+      ],
+      "remaining": [
+        "真实邮件与验证码服务联调、真机辅助功能验收"
+      ],
+      "evidence": [
+        "frontend/src/views/auth/__tests__/EmailVerifyView.spec.ts",
+        "frontend/src/views/auth/__tests__/RecoveryForms.spec.ts",
+        "frontend/src/views/auth/__tests__/TencentCaptchaForgotPassword.spec.ts",
+        "frontend/passion-preview/check_recovery.py"
+      ]
     },
     {
       "id": "missing-page",
       "status": "review",
-      "sources": [{ "path": "frontend/src/views/NotFoundView.vue", "styleGuard": true, "publicComponents": ["PButton", "PIcon", "PIllustration"] }],
-      "regions": ["404 缺失页、返回与客服弹窗"],
-      "compatibility": ["保留路由默认登录要求和返回方式，客服沿用站内二维码弹窗"],
-      "remaining": ["真机与读屏验收"],
-      "evidence": ["frontend/passion-preview/check_recovery.py"]
+      "sources": [
+        {
+          "path": "frontend/src/views/NotFoundView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PIcon",
+            "PIllustration"
+          ]
+        }
+      ],
+      "regions": [
+        "404 缺失页、返回与客服弹窗"
+      ],
+      "compatibility": [
+        "保留路由默认登录要求和返回方式，客服沿用站内二维码弹窗"
+      ],
+      "remaining": [
+        "真机与读屏验收"
+      ],
+      "evidence": [
+        "frontend/passion-preview/check_recovery.py"
+      ]
     },
     {
       "id": "user-dashboard",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/user/DashboardView.vue", "styleGuard": true, "publicComponents": ["PErrorState", "PSkeleton"] },
-        { "path": "frontend/src/components/user/dashboard/UserDashboardStats.vue", "styleGuard": true, "publicComponents": ["PStat", "PProgress"] },
-        { "path": "frontend/src/components/user/dashboard/UserDashboardCharts.vue", "styleGuard": true, "publicComponents": ["PChartFrame", "PIconButton", "PSegmentedControl", "PTable"] },
-        { "path": "frontend/src/components/user/dashboard/UserDashboardActivityHeatmap.vue", "styleGuard": true, "publicComponents": ["PErrorState", "PSegmentedControl", "PSkeleton"] },
-        { "path": "frontend/src/components/user/dashboard/UserDashboardRecentUsage.vue", "styleGuard": true, "publicComponents": ["PEmptyState", "PErrorState", "PSkeleton"] },
-        { "path": "frontend/src/components/user/dashboard/UserDashboardQuickActions.vue", "styleGuard": true, "publicComponents": ["PIcon"] },
-        { "path": "frontend/src/components/charts/TokenUsageTrend.vue", "styleGuard": true, "publicComponents": ["PChartFrame", "PTable"] }
+        {
+          "path": "frontend/src/views/user/DashboardView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PErrorState",
+            "PPageHeader",
+            "PSkeleton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/dashboard/UserDashboardStats.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PStat",
+            "PProgress"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/dashboard/UserDashboardCharts.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PChartFrame",
+            "PIconButton",
+            "PSegmentedControl",
+            "PTable"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/dashboard/UserDashboardActivityHeatmap.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PErrorState",
+            "PSegmentedControl",
+            "PSkeleton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/dashboard/UserDashboardRecentUsage.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PEmptyState",
+            "PErrorState",
+            "PSkeleton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/user/dashboard/UserDashboardQuickActions.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/components/charts/TokenUsageTrend.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PChartFrame",
+            "PTable"
+          ]
+        }
       ],
-      "regions": ["余额、实际及标准消费、请求与 Token 读数", "平台用量与三档配额", "趋势、全量模型明细、日历、最近记录与快捷入口"],
-      "compatibility": ["保留原统计接口、初始年度范围、近七天最近五条记录和上海时区", "缓存命中分母仍包含输入、缓存写入和缓存读取，四位消费精度不变", "共用趋势组件仅在 detailed 模式使用新外观，其他调用沿用原行为", "通过 DateRangePicker 适配 PDateRangePicker，保留预设、查询参数和默认展开的平台配额"],
-      "remaining": ["真实 iOS、Android、读屏与软键盘验收", "日期选择器移动真机及读屏验收"],
-      "evidence": ["frontend/src/views/user/__tests__/DashboardLoading.spec.ts", "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts", "frontend/src/components/user/dashboard/__tests__/UserDashboardActivityHeatmap.spec.ts", "frontend/src/components/user/dashboard/__tests__/UserDashboardCharts.spec.ts", "frontend/src/components/charts/__tests__/TokenUsageTrend.spec.ts", "frontend/passion-preview/check_dashboard.py"]
+      "regions": [
+        "余额、实际及标准消费、请求与 Token 读数",
+        "平台用量与三档配额",
+        "趋势、全量模型明细、日历、最近记录与快捷入口"
+      ],
+      "compatibility": [
+        "保留原统计接口、初始年度范围、近七天最近五条记录和上海时区",
+        "缓存命中分母仍包含输入、缓存写入和缓存读取，四位消费精度不变",
+        "共用趋势组件仅在 detailed 模式使用新外观，其他调用沿用原行为",
+        "通过 DateRangePicker 适配 PDateRangePicker，保留预设、查询参数和默认展开的平台配额"
+      ],
+      "remaining": [
+        "真实 iOS、Android、读屏与软键盘验收",
+        "日期选择器移动真机及读屏验收"
+      ],
+      "evidence": [
+        "frontend/src/views/user/__tests__/DashboardLoading.spec.ts",
+        "frontend/src/components/user/dashboard/__tests__/UserDashboardStats.spec.ts",
+        "frontend/src/components/user/dashboard/__tests__/UserDashboardActivityHeatmap.spec.ts",
+        "frontend/src/components/user/dashboard/__tests__/UserDashboardCharts.spec.ts",
+        "frontend/src/components/charts/__tests__/TokenUsageTrend.spec.ts",
+        "frontend/passion-preview/check_dashboard.py"
+      ]
     },
     {
       "id": "user-shell",
@@ -1965,8 +3014,15 @@
           "styleGuard": true
         },
         {
-          "path": "frontend/src/components/layout/SidebarBalance.vue",
+          "path": "frontend/src/components/layout/HeaderBalance.vue",
           "publicComponents": ["PStat"]
+        },
+        {
+          "path": "frontend/src/components/layout/SidebarSections.vue",
+          "publicComponents": ["PIcon"]
+        },
+        {
+          "path": "frontend/src/composables/useWorkspaceSections.ts"
         },
         {
           "path": "frontend/src/components/layout/AppSidebar.vue"
@@ -1976,26 +3032,19 @@
         },
         {
           "path": "frontend/src/composables/useWorkspaceDesignScope.ts"
-        },
-        {
-          "path": "frontend/src/components/layout/SidebarSections.vue",
-          "publicComponents": [
-            "PIcon"
-          ]
-        },
-        {
-          "path": "frontend/src/composables/useWorkspaceSections.ts"
         }
       ],
       "regions": [
-        "用户和管理员共用导航及顶部栏外观",
+        "用户和管理员共用导航及顶部栏外观与当前路由选中态",
         "用户页画布与响应式留白",
+        "Vercel 中性深色表面与 Passion 品牌强调色",
         "四套色盘、浅深主题和手机抽屉"
       ],
       "compatibility": [
         "保留现有导航权限、菜单开关、余额与订阅数据、引导和退出登录行为",
         "用户页内部保持原业务组件，单独状态站和公开入口不继承工作台样式",
-        "模型广场与模型状态只在实际渲染 AppLayout 时启用框架"
+        "模型广场与模型状态只在实际渲染 AppLayout 时启用框架",
+        "用户和管理员导航均对当前路由呈现中性选中态，深色中性画布不改变品牌色盘与业务状态色"
       ],
       "remaining": [
         "其他页面内部及业务弹窗逐项迁移",
@@ -2015,37 +3064,151 @@
       "id": "public-home",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/views/HomeView.vue", "styleGuard": true, "publicComponents": ["PBadge", "PIcon", "PIconButton"] },
-        { "path": "frontend/src/components/layout/PublicPreferences.vue", "styleGuard": true, "publicComponents": ["PIconButton"] },
-        { "path": "frontend/src/components/layout/PublicLogo.vue", "styleGuard": true },
-        { "path": "frontend/src/components/home/GatewayLight.vue", "styleGuard": true },
-        { "path": "frontend/src/components/common/WechatServiceButton.vue", "styleGuard": true, "publicComponents": ["PButton", "PDialog"] },
-        { "path": "frontend/src/components/home/UsagePreview.vue", "styleGuard": true, "publicComponents": ["PBadge", "PChartFrame", "PIcon", "PSegmentedControl"] },
-        { "path": "frontend/src/components/home/IntegrationExample.vue", "styleGuard": true, "publicComponents": ["PIconButton", "PSegmentedControl"] }
+        {
+          "path": "frontend/src/views/HomeView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIcon",
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/layout/PublicPreferences.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIconButton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/layout/PublicLogo.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/home/GatewayLight.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/home/UsagePreview.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PBadge",
+            "PChartFrame",
+            "PIcon",
+            "PSegmentedControl"
+          ]
+        },
+        {
+          "path": "frontend/src/components/home/IntegrationExample.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIconButton",
+            "PSegmentedControl"
+          ]
+        }
       ],
-      "regions": ["响应式导航、公告、左标题/中间自有品牌视觉/右能力清单及双操作", "可滚动模型家族带、交替用量图与代码接入展示、多列页尾", "本地合成数据、真实配置的API地址/文档/客服及权限入口"],
-      "compatibility": ["保留管理员自定义首页优先于默认首页、紧凑模式、模型广场授权、模型状态、文档、访客微信客服、品牌和登录身份分流。首页不挂载蛋黄浮层", "默认营销首页不加载旧白天和夜间场景。原创网关 P 标识替代内置旧 Logo，管理员上传的新 Logo 仍优先显示。桌面光照跟随指针，点击或点按时三色光平滑切换，减少动态时直接切换", "手机宽度不超过 400px 时双操作纵向满宽，较宽时并排居中，导航支持点击外部、Escape 回焦和触控。产品区仍只显示合成示例，复制当前规范化 API 地址与代码不发出生成请求"],
-      "remaining": ["真机与辅助技术验收、站点定制内容复核"],
-      "evidence": ["docs/design/marketing-home.md", "docs/design/references/vercel.md", "docs/design/reference-adoptions.json", "frontend/src/views/__tests__/HomeView.spec.ts", "frontend/src/views/__tests__/HomeView.compact.spec.ts", "frontend/src/components/layout/__tests__/PublicLogo.spec.ts", "frontend/src/components/home/__tests__/GatewayLight.spec.ts", "frontend/src/i18n/__tests__/homeLocales.spec.ts", "frontend/passion-preview/check_public.py"]
+      "regions": [
+        "响应式导航、左标题/中间自有品牌视觉/右能力清单及双操作",
+        "可滚动模型家族带、交替用量图与代码接入展示、多列页尾",
+        "本地合成数据、真实配置的API地址/文档及权限入口"
+      ],
+      "compatibility": [
+        "保留管理员自定义首页优先于默认首页、紧凑模式、模型广场授权、模型状态、文档、品牌和登录身份分流。首页不挂载蛋黄浮层",
+        "默认营销首页不加载旧白天和夜间场景。原创网关 P 标识替代内置旧 Logo，管理员上传的新 Logo 仍优先显示。桌面光照跟随指针，点击或点按时三色光平滑切换，减少动态时直接切换",
+        "手机宽度不超过 400px 时双操作纵向满宽，较宽时并排居中，导航支持点击外部、Escape 回焦和触控。产品区仍只显示合成示例，复制当前规范化 API 地址与代码不发出生成请求"
+      ],
+      "remaining": [
+        "真机与辅助技术验收、站点定制内容复核"
+      ],
+      "evidence": [
+        "docs/design/marketing-home.md",
+        "docs/design/references/vercel.md",
+        "docs/design/reference-adoptions.json",
+        "frontend/src/views/__tests__/HomeView.spec.ts",
+        "frontend/src/views/__tests__/HomeView.compact.spec.ts",
+        "frontend/src/components/layout/__tests__/PublicLogo.spec.ts",
+        "frontend/src/components/home/__tests__/GatewayLight.spec.ts",
+        "frontend/src/i18n/__tests__/homeLocales.spec.ts",
+        "frontend/passion-preview/check_public.py"
+      ]
     },
     {
       "id": "auth-entry",
       "status": "review",
       "sources": [
-        { "path": "frontend/src/components/layout/AuthLayout.vue", "styleGuard": true },
-        { "path": "frontend/src/styles/public-brand.css", "styleGuard": true },
-        { "path": "frontend/src/components/auth/LoginAgreementPrompt.vue", "styleGuard": true, "publicComponents": ["PButton", "PCheckbox", "PDialog", "PIcon"] },
-        { "path": "frontend/src/views/auth/LoginView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput"] },
-        { "path": "frontend/src/views/auth/RegisterView.vue", "styleGuard": true, "publicComponents": ["PButton", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput", "PSpinner"] }
+        {
+          "path": "frontend/src/components/layout/AuthLayout.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/styles/public-brand.css",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/components/auth/LoginAgreementPrompt.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PCheckbox",
+            "PDialog",
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/views/auth/LoginView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PIcon",
+            "PInlineAlert",
+            "PInput",
+            "PPasswordInput"
+          ]
+        },
+        {
+          "path": "frontend/src/views/auth/RegisterView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PFormField",
+            "PIcon",
+            "PInlineAlert",
+            "PInput",
+            "PPasswordInput",
+            "PSpinner"
+          ]
+        }
       ],
-      "regions": ["首页与认证入口共用品牌样式、网站图标和右上角语言与主题入口", "邮箱密码同屏直接登录、桌面纵向居中、注册方式选择、协议确认与逐字段反馈", "认证输入的浅深色表面、中性阴影边界、悬停/聚焦环、触控尺寸与错误状态"],
-      "compatibility": ["保留验证码、第三方登录、通行密钥、两步验证与邀请业务组件及请求语义", "登录、注册页不挂载蛋黄浮层。其他复用 AuthLayout 的路由仅继承外层布局"],
-      "remaining": ["真机与辅助技术验收、真实身份提供商及验证码联调"],
-      "evidence": ["docs/design/brand-language.md", "docs/design/references/vercel.md", "docs/design/reference-adoptions.json", "frontend/src/utils/__tests__/branding.spec.ts", "backend/internal/web/embed_test.go", "frontend/src/components/layout/__tests__/AuthLayout.spec.ts", "frontend/src/components/auth/__tests__/EmailOAuthButtons.spec.ts", "frontend/src/components/auth/__tests__/LoginAgreementPrompt.spec.ts", "frontend/src/views/auth/__tests__/LoginView.spec.ts", "frontend/src/views/auth/__tests__/RegisterView.spec.ts", "frontend/src/views/auth/__tests__/TencentCaptchaActionGate.spec.ts", "frontend/passion-preview/check_public.py"]
+      "regions": [
+        "首页与认证入口共用品牌样式、网站图标和右上角语言与主题入口",
+        "邮箱密码同屏直接登录、桌面纵向居中、注册方式选择、协议确认与逐字段反馈",
+        "认证输入的浅深色表面、中性阴影边界、悬停/聚焦环、触控尺寸与错误状态"
+      ],
+      "compatibility": [
+        "保留验证码、第三方登录、通行密钥、两步验证与邀请业务组件及请求语义",
+        "登录、注册页不挂载蛋黄浮层。其他复用 AuthLayout 的路由仅继承外层布局"
+      ],
+      "remaining": [
+        "真机与辅助技术验收、真实身份提供商及验证码联调"
+      ],
+      "evidence": [
+        "docs/design/brand-language.md",
+        "docs/design/references/vercel.md",
+        "docs/design/reference-adoptions.json",
+        "frontend/src/utils/__tests__/branding.spec.ts",
+        "backend/internal/web/embed_test.go",
+        "frontend/src/components/layout/__tests__/AuthLayout.spec.ts",
+        "frontend/src/components/auth/__tests__/EmailOAuthButtons.spec.ts",
+        "frontend/src/components/auth/__tests__/LoginAgreementPrompt.spec.ts",
+        "frontend/src/views/auth/__tests__/LoginView.spec.ts",
+        "frontend/src/views/auth/__tests__/RegisterView.spec.ts",
+        "frontend/src/views/auth/__tests__/TencentCaptchaActionGate.spec.ts",
+        "frontend/passion-preview/check_public.py"
+      ]
     },
     {
       "id": "admin-shell",
-      "status": "review",
+      "status": "in-progress",
       "sources": [
         {
           "path": "frontend/src/styles/admin-passion.css",
@@ -2063,41 +3226,45 @@
           "publicComponents": ["PIconButton"]
         },
         {
-          "path": "frontend/src/components/layout/AppSidebar.vue"
-        },
-        {
-          "path": "frontend/src/components/layout/SidebarBalance.vue",
-          "publicComponents": ["PStat"]
-        },
-        {
-          "path": "frontend/src/composables/useAdminDesignScope.ts"
-        },
-        {
-          "path": "frontend/src/composables/usePassionAppearance.ts"
-        },
-        {
           "path": "frontend/src/components/layout/AppHeader.vue"
         },
         {
-          "path": "frontend/src/components/layout/SidebarSections.vue",
+          "path": "frontend/src/components/layout/AppSidebar.vue",
           "publicComponents": [
-            "PIcon"
+            "PAvatar"
           ]
         },
         {
+          "path": "frontend/src/components/layout/HeaderBalance.vue",
+          "publicComponents": ["PStat"]
+        },
+        {
+          "path": "frontend/src/components/layout/SidebarSections.vue",
+          "publicComponents": ["PIcon"]
+        },
+        {
           "path": "frontend/src/composables/useWorkspaceSections.ts"
+        },
+        {
+          "path": "frontend/src/styles/workspace-shell.css"
         },
         {
           "path": "frontend/src/utils/sidebar-search.ts"
         },
         {
           "path": "frontend/src/utils/__tests__/sidebar-search.spec.ts"
+        },
+        {
+          "path": "frontend/src/composables/useAdminDesignScope.ts"
+        },
+        {
+          "path": "frontend/src/composables/usePassionAppearance.ts"
         }
       ],
       "regions": [
         "28个管理员路由共享侧栏、顶部栏、页面画布与间距",
         "当前语言菜单筛选、Ctrl/Command+K 快捷聚焦、父子路由搜索与移动端抽屉搜索",
-        "平板和手机顶栏动作命中区不低于44px，搜索下方仅显示自动更新的滚动余额，不提供刷新按钮",
+        "平板和手机顶栏动作命中区不低于44px，余额位于顶栏右侧并自动滚动更新，不提供刷新按钮",
         "四色盘及浅深主题，同步已存在的主题偏好",
         "原有公共表面、控件、菜单与对话框兼容桥接",
         "H5抽屉、44px导航触控区及路由离开时作用域恢复"
@@ -2108,6 +3275,7 @@
         "既有BaseDialog、Select与DataTable继续负责业务与交互"
       ],
       "remaining": [
+        "侧栏与顶部栏仍需真实管理员身份下的桌面/平板/手机视觉验收",
         "其余管理员页面内部逐页迁移与完整业务回归",
         "真实权限、原生移动设备与辅助技术验收"
       ],
@@ -2115,10 +3283,12 @@
         "frontend/src/composables/__tests__/useAdminDesignScope.spec.ts",
         "frontend/src/components/layout/__tests__/AppLayoutMobileSidebar.spec.ts",
         "frontend/src/components/common/__tests__/AnnouncementBell.spec.ts",
-        "frontend/passion-preview/check_sidebar_balance.py",
-        "frontend/passion-preview/check_admin.py",
+        "frontend/src/components/layout/__tests__/AppSidebar.spec.ts",
         "frontend/src/components/layout/__tests__/AppHeader.spec.ts",
-        "frontend/src/utils/__tests__/sidebar-search.spec.ts"
+        "frontend/src/components/layout/__tests__/workspaceShell.spec.ts",
+        "frontend/src/utils/__tests__/sidebar-search.spec.ts",
+        "frontend/passion-preview/check_sidebar_balance.py",
+        "frontend/passion-preview/check_admin.py"
       ]
     },
     {
@@ -2126,10 +3296,43 @@
       "status": "review",
       "sources": [
         {
+          "path": "frontend/src/components/admin/account/AccountFilterSelect.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PCombobox",
+            "PSelect"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/account/AccountTableFilters.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PIcon"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/account/AccountStatsModal.vue",
+          "publicComponents": [
+            "PBadge",
+            "PButton"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/account/GroupClientModelsDialog.vue",
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PIcon",
+            "PIconButton",
+            "PSearchInput"
+          ]
+        },
+        {
           "path": "frontend/src/views/admin/AccountsView.vue",
           "styleGuard": true,
           "publicComponents": [
             "PListToolbar",
+            "PPageHeader",
             "PSearchInput",
             "PSwitch"
           ]
@@ -2146,8 +3349,10 @@
       ],
       "regions": [
         "搜索、筛选展开、创建和刷新操作区",
+        "五类筛选按选项规模使用可搜索组合框或紧凑单选，保留平台图标和筛选事件契约",
         "PC高密度列表及长账号名",
-        "1024px以下H5记录、选择、余额和详情层级"
+        "1024px以下H5记录、选择、余额和详情层级",
+        "固定操作列菜单、统计弹窗指标、趋势与关闭回焦"
       ],
       "compatibility": [
         "五个可搜索Select继续保留，PSelect尚不支持其搜索能力",
@@ -2159,8 +3364,13 @@
         "真实数据的探测、导入导出、定价及编辑保存端到端验收"
       ],
       "evidence": [
+        "frontend/src/components/admin/account/__tests__/AccountTableFilters.spec.ts",
         "frontend/src/views/admin/__tests__/AccountsView.filtersPersistence.spec.ts",
         "frontend/src/views/admin/__tests__/AccountsView.mobileStyles.spec.ts",
+        "frontend/src/views/admin/__tests__/AccountsView.lite.spec.ts",
+        "frontend/src/components/admin/account/__tests__/AccountStatsModal.spec.ts",
+        "frontend/src/components/admin/account/__tests__/GroupClientModelsDialog.spec.ts",
+        "frontend/passion-preview/check_admin_dialogs.py",
         "frontend/passion-preview/check_admin.py"
       ]
     },
@@ -2178,6 +3388,7 @@
             "PIcon",
             "PIconButton",
             "PInlineAlert",
+            "PPageHeader",
             "PListToolbar",
             "PProgress",
             "PSearchInput",
@@ -2230,11 +3441,14 @@
           "styleGuard": true,
           "publicComponents": [
             "PButton",
+            "PCombobox",
             "PErrorState",
+            "PFilterPanel",
             "PIcon",
             "PIconButton",
             "PListToolbar",
             "PPageHeader",
+            "PSelect",
             "PSpinner"
           ]
         },
@@ -2298,7 +3512,7 @@
       ],
       "regions": [
         "统计、分布图、趋势、日期与筛选工具栏（单月网格、预设和手机抽屉）",
-        "用量、错误与空回记录，手机明细与分页",
+        "用量、错误与空回记录页签使用中性分段底和文字，桌面横向筛选、手机折叠筛选、明细与分页",
         "缓存读写、错误详情、补偿和失败重试"
       ],
       "compatibility": [
@@ -2315,6 +3529,7 @@
         "frontend/src/components/usage/__tests__/EmptyResponseClaimDialog.spec.ts",
         "frontend/src/components/common/__tests__/DateRangePicker.calendar.spec.ts",
         "frontend/src/components/passion/__tests__/dateRangePicker.spec.ts",
+        "frontend/src/styles/__tests__/usageRecordsLayout.spec.ts",
         "frontend/passion-preview/check_usage.py"
       ]
     },
@@ -2323,19 +3538,30 @@
       "status": "review",
       "sources": [
         {
-          "path": "frontend/src/views/admin/AnnouncementsView.vue",
+          "path": "frontend/src/components/admin/groups/CategoryDefaultGroupDialog.vue",
           "publicComponents": [
             "PButton",
-            "PEmptyState",
-            "PIcon",
-            "PIconButton"
+            "PInlineAlert",
+            "PSearchInput"
           ]
         },
         {
           "path": "frontend/src/views/admin/AuditLogView.vue",
           "publicComponents": [
-            "PButton"
+            "PButton",
+            "PConfirmDialog",
+            "PDialog",
+            "PFormField",
+            "PInput",
+            "PPageHeader",
+            "PSearchInput",
+            "PSelect",
+            "PSpinner",
+            "PStatusBadge"
           ]
+        },
+        {
+          "path": "frontend/src/components/admin/AdminListToolbar.vue"
         },
         {
           "path": "frontend/src/views/admin/ChannelMonitorView.vue",
@@ -2343,6 +3569,7 @@
             "PButton",
             "PEmptyState",
             "PIcon",
+            "PPageHeader",
             "PSwitch"
           ]
         },
@@ -2352,7 +3579,10 @@
             "PButton",
             "PEmptyState",
             "PIcon",
-            "PIconButton"
+            "PIconButton",
+            "PPageHeader",
+            "PSearchInput",
+            "PSelect"
           ]
         },
         {
@@ -2367,21 +3597,45 @@
           "publicComponents": [
             "PButton",
             "PEmptyState",
-            "PIcon"
+            "PIcon",
+            "PPageHeader",
+            "PSearchInput",
+            "PSelect"
           ]
         },
         {
           "path": "frontend/src/views/admin/orders/AdminPaymentPlansView.vue",
           "publicComponents": [
             "PButton",
-            "PIconButton"
+            "PDataTable",
+            "PIconButton",
+            "PPageHeader",
+            "PSwitch"
+          ]
+        },
+        {
+          "path": "frontend/src/views/admin/orders/PlanEditDialog.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PFormField",
+            "PInput",
+            "PNumberInput",
+            "PSelect",
+            "PSwitch",
+            "PTextarea"
           ]
         },
         {
           "path": "frontend/src/views/admin/PromoCodesView.vue",
           "publicComponents": [
             "PButton",
-            "PIconButton"
+            "PIcon",
+            "PIconButton",
+            "PPageHeader",
+            "PSearchInput",
+            "PSelect"
           ]
         },
         {
@@ -2390,14 +3644,20 @@
             "PButton",
             "PEmptyState",
             "PIcon",
-            "PIconButton"
+            "PIconButton",
+            "PPageHeader",
+            "PSearchInput",
+            "PSelect"
           ]
         },
         {
           "path": "frontend/src/views/admin/RedeemView.vue",
           "publicComponents": [
             "PButton",
-            "PIconButton"
+            "PIconButton",
+            "PPageHeader",
+            "PSearchInput",
+            "PSelect"
           ]
         },
         {
@@ -2406,15 +3666,55 @@
             "PButton",
             "PEmptyState",
             "PIcon",
-            "PIconButton"
+            "PIconButton",
+            "PPageHeader",
+            "PSelect"
           ]
         },
         {
           "path": "frontend/src/views/admin/UsersView.vue",
           "publicComponents": [
             "PButton",
+            "PBadge",
             "PEmptyState",
-            "PIcon"
+            "PIcon",
+            "PIconButton",
+            "PSelect",
+            "PSearchInput",
+            "PPageHeader"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/ErrorPassthroughRulesModal.vue",
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PCheckbox",
+            "PDataTable",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton",
+            "PInput",
+            "PSpinner",
+            "PSwitch",
+            "PTabs",
+            "PTextarea"
+          ]
+        },
+        {
+          "path": "frontend/src/components/admin/PublicGatewayErrorRules.vue",
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PSelect",
+            "PSpinner",
+            "PSwitch",
+            "PTextarea"
           ]
         },
         {
@@ -2448,22 +3748,38 @@
       ],
       "regions": [
         "用户、分组、公告、审计、签到、渠道监控、渠道定价、套餐、优惠码、代理、兑换码和订阅管理列表",
-        "工具栏、空数据、分页、手机展开明细与分组操作区",
-        "渠道监控页签、汇总开关和刷新周期"
+        "紧凑桌面筛选工具栏、手机折叠筛选与活动条件计数、空数据、分页、手机展开明细与分组操作区",
+        "渠道监控页签、汇总开关和刷新周期",
+        "用户即时搜索、批量操作和触控排序，角色与状态筛选使用公共 PSelect",
+        "上下游错误规则页签、规则表格、编辑表单与长内容折行",
+        "套餐表格与手机记录、逐行上架状态等待、轻量操作、公共套餐编辑表单与分组限额"
       ],
       "compatibility": [
         "保留表格插槽、选择、排序、筛选和表单提交，复杂选择器与对话框继续使用兼容组件",
-        "沿用监控 V1 和 V2 的运行模式与保存接口"
+        "沿用监控 V1 和 V2 的运行模式与保存接口",
+        "审计筛选保留搜索触发、自定义时间区间、查询参数和清理确认流程",
+        "用户搜索在回车和清除时立即查询，输入时保留短延迟；保留批量选择、角色操作、路由查询和用户接口",
+        "错误规则保留原权限、字段、保存、预览、取消与删除行为；桌面规则表在弹窗内容宽度内布局，H5 使用公共记录模式",
+        "套餐保留币种、CNY 换算、手续费、时长单位、特性格式及请求字段，失败保留草稿，上架状态等待服务端成功后更新"
       ],
       "remaining": [
         "真机和读屏验收",
         "复杂编辑表单、各业务弹窗和权限组合仍需逐项复核"
       ],
       "evidence": [
+        "frontend/passion-preview/check_plans.py",
+        "frontend/src/views/admin/orders/__tests__/AdminPaymentPlansView.spec.ts",
+        "frontend/src/views/admin/orders/__tests__/PlanEditDialog.spec.ts",
+        "frontend/src/views/admin/__tests__/AdminLegacyPagesLayout.spec.ts",
         "frontend/src/views/admin/__tests__/ChannelsView.spec.ts",
         "frontend/src/components/common/__tests__/DataTable.spec.ts",
         "frontend/src/views/admin/__tests__/ProxiesView.filters.spec.ts",
         "frontend/src/features/channel-monitor-v2/__tests__/MonitorSettingsPanel.spec.ts",
+        "frontend/src/components/admin/groups/__tests__/CategoryDefaultGroupDialog.spec.ts",
+        "frontend/src/views/admin/__tests__/UsersView.spec.ts",
+        "frontend/src/components/admin/__tests__/ErrorPassthroughRulesModal.toggle.spec.ts",
+        "frontend/src/components/admin/__tests__/PublicGatewayErrorRules.spec.ts",
+        "frontend/passion-preview/check_admin_dialogs.py",
         "frontend/passion-preview/check_operations.py"
       ]
     },
@@ -2488,8 +3804,10 @@
         {
           "path": "frontend/src/views/admin/orders/AdminPaymentDashboardView.vue",
           "publicComponents": [
+            "PEmptyState",
             "PErrorState",
             "PIconButton",
+            "PPageHeader",
             "PSegmentedControl",
             "PSkeleton"
           ]
@@ -2567,6 +3885,7 @@
             "PErrorState",
             "PIconButton",
             "PInlineAlert",
+            "PPageHeader",
             "PSegmentedControl",
             "PSkeleton",
             "PStat",
@@ -2595,7 +3914,8 @@
       ],
       "compatibility": [
         "保留滚动24小时的25个小时桶、今日24个小时桶、Top12与统计参数",
-        "保留请求取消、序号校验、延迟排行和自动刷新策略；共享图表样式随组件加载"
+        "保留请求取消、序号校验、延迟排行和自动刷新策略；共享图表样式随组件加载",
+        "桌面端使用侧栏工作区，平板与移动端切换抽屉侧栏、触控顶栏和单列内容；320px 至 1440px 均禁止横向溢出"
       ],
       "remaining": [
         "真机与读屏复核",
@@ -2605,7 +3925,11 @@
         "frontend/src/views/admin/__tests__/DashboardView.spec.ts",
         "frontend/src/components/charts/__tests__/ModelDistributionChart.spec.ts",
         "frontend/src/components/charts/__tests__/TokenUsageTrend.spec.ts",
-        "frontend/passion-preview/check_admin_dashboard.py"
+        "frontend/src/components/layout/__tests__/AppLayout.spec.ts",
+        "frontend/src/components/layout/__tests__/workspaceShell.spec.ts",
+        "frontend/src/styles/workspace-shell.css",
+        "frontend/passion-preview/check_admin_dashboard.py",
+        "docs/design/verification.md"
       ]
     },
     {
@@ -2692,7 +4016,18 @@
       "sources": [
         {
           "path": "frontend/src/views/admin/PluginsView.vue",
-          "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PErrorState", "PIcon", "PIconButton", "PPageHeader", "PSkeleton", "PSpinner"],
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PErrorState",
+            "PIcon",
+            "PIconButton",
+            "PPageHeader",
+            "PSkeleton",
+            "PSpinner"
+          ],
           "styleGuard": true
         },
         {
@@ -2724,17 +4059,36 @@
       "sources": [
         {
           "path": "frontend/src/views/KeyUsageView.vue",
-          "publicComponents": ["PBadge", "PButton", "PEmptyState", "PErrorState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput", "PPageHeader", "PProgress", "PSegmentedControl", "PSkeleton", "PStat"],
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PEmptyState",
+            "PErrorState",
+            "PFormField",
+            "PIcon",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PPageHeader",
+            "PProgress",
+            "PSegmentedControl",
+            "PSkeleton",
+            "PStat"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/usage/KeyUsageBreakdown.vue",
-          "publicComponents": ["PRecordCard", "PTable"],
+          "publicComponents": [
+            "PRecordCard",
+            "PTable"
+          ],
           "styleGuard": true
         }
       ],
       "regions": [
         "公开页导航、密钥查询、限额进度、订阅与钱包信息、Token统计",
+        "首次查询前的提示空态及窄屏密钥输入与显隐操作",
         "按日与按模型两套范围筛选、桌面表格与移动记录"
       ],
       "compatibility": [
@@ -2743,7 +4097,10 @@
         "按日读取cache_write_tokens，模型读取cache_creation_tokens；保留零值，缺失项不补零",
         "密钥改变时清除旧结果，同一密钥刷新失败保留结果并提示，卸载时取消请求和动画"
       ],
-      "remaining": ["移动真机、读屏与软键盘验收", "真实密钥与线上网关联调未执行"],
+      "remaining": [
+        "移动真机、读屏与软键盘验收",
+        "真实密钥与线上网关联调未执行"
+      ],
       "evidence": [
         "frontend/src/views/__tests__/KeyUsageView.spec.ts",
         "frontend/src/components/layout/__tests__/siteLogoSanitization.spec.ts",
@@ -2756,22 +4113,46 @@
       "sources": [
         {
           "path": "frontend/src/views/user/AffiliateView.vue",
-          "publicComponents": ["PBadge", "PButton", "PEmptyState", "PErrorState", "PIcon", "PIconButton", "PInlineAlert", "PPageHeader", "PRecordCard", "PSkeleton", "PStat", "PTable", "PTabs"],
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PEmptyState",
+            "PErrorState",
+            "PIcon",
+            "PIconButton",
+            "PInlineAlert",
+            "PPageHeader",
+            "PRecordCard",
+            "PSkeleton",
+            "PStat",
+            "PTable",
+            "PTabs"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/affiliate/AffiliateTierIdentity.vue",
-          "publicComponents": ["PBadge", "PIcon", "PProgress"],
+          "publicComponents": [
+            "PBadge",
+            "PIcon",
+            "PProgress"
+          ],
           "styleGuard": true
         }
       ],
-      "regions": ["返利概览、转入余额、邀请链接与推广文案、阶梯奖励", "等级进度、规则说明、邀请记录与手机操作"],
+      "regions": [
+        "返利概览、转入余额、邀请链接与推广文案、阶梯奖励",
+        "等级进度、规则说明、邀请记录与手机操作"
+      ],
       "compatibility": [
         "保留自动等级与专属比例、阶段指标、返利规则、负额度拦截与服务端时间校准",
         "领取与转入由服务端确认，转入后同步账户，刷新失败时禁用陈旧操作，重试仅读取",
         "沿用等级徽章素材，受邀记录仅展示脱敏邮箱、邀请状态及注册时间"
       ],
-      "remaining": ["移动真机、读屏和跨浏览器验收", "真实返利、领取及转账未执行"],
+      "remaining": [
+        "移动真机、读屏和跨浏览器验收",
+        "真实返利、领取及转账未执行"
+      ],
       "evidence": [
         "frontend/src/views/user/__tests__/AffiliateView.spec.ts",
         "frontend/src/views/user/__tests__/AffiliateView.tiers.spec.ts",
@@ -2785,20 +4166,43 @@
     {
       "id": "setup-wizard",
       "status": "review",
-      "sources": [{
-        "path": "frontend/src/views/setup/SetupWizardView.vue",
-        "publicComponents": ["PBadge", "PButton", "PFormField", "PIcon", "PInlineAlert", "PInput", "PPageHeader", "PSelect", "PSpinner", "PSwitch"],
-        "styleGuard": true
-      }],
-      "regions": ["独立安装页、主题导航、四步配置、原生数字输入、SSL与TLS、连接测试及安装复核", "状态轮询、重试及安装完成跳转"],
+      "sources": [
+        {
+          "path": "frontend/src/views/setup/SetupWizardView.vue",
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PFormField",
+            "PIcon",
+            "PInlineAlert",
+            "PInput",
+            "PPageHeader",
+            "PSelect",
+            "PSpinner",
+            "PSwitch"
+          ],
+          "styleGuard": true
+        }
+      ],
+      "regions": [
+        "独立安装页、主题导航、四步配置、原生数字输入、SSL与TLS、连接测试及安装复核",
+        "状态轮询、重试及安装完成跳转"
+      ],
       "compatibility": [
         "保留安装接口、字段结构、监听参数默认值、连接前置验证和显式提交",
         "按测试时的配置快照确认连接，参数修改后重新测试；Redis TLS仅在Redis步骤设置",
         "保留60次服务就绪轮询与完成后的登录跳转，离页取消轮询和定时任务",
         "本地Vite仅代理/setup/接口，/setup页面不再误入后端代理"
       ],
-      "remaining": ["真实首次安装与服务重启未执行", "移动真机、读屏与跨浏览器验收"],
-      "evidence": ["frontend/src/views/setup/__tests__/SetupWizardView.spec.ts", "frontend/src/__tests__/vite-cache.spec.ts", "frontend/passion-preview/check_setup.py"]
+      "remaining": [
+        "真实首次安装与服务重启未执行",
+        "移动真机、读屏与跨浏览器验收"
+      ],
+      "evidence": [
+        "frontend/src/views/setup/__tests__/SetupWizardView.spec.ts",
+        "frontend/src/__tests__/vite-cache.spec.ts",
+        "frontend/passion-preview/check_setup.py"
+      ]
     },
     {
       "id": "admin-prompt-audit",
@@ -2806,53 +4210,118 @@
       "sources": [
         {
           "path": "frontend/src/features/prompt-audit/PromptAuditView.vue",
-          "publicComponents": ["PButton", "PDialog", "PInlineAlert", "PSwitch", "PTabs"],
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PInlineAlert",
+            "PPageHeader",
+            "PSwitch",
+            "PTabs"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/features/prompt-audit/components/AuditFilterFields.vue",
-          "publicComponents": ["PFormField", "PInput", "PSelect"],
+          "publicComponents": [
+            "PFormField",
+            "PInput",
+            "PSelect"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/features/prompt-audit/components/EventDetailDialog.vue",
-          "publicComponents": ["PDialog", "PTabs"],
+          "publicComponents": [
+            "PDialog",
+            "PTabs"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/features/prompt-audit/components/EventIdentity.vue",
-          "publicComponents": ["PIconButton"],
+          "publicComponents": [
+            "PIconButton"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/features/prompt-audit/components/EventWorkspace.vue",
-          "publicComponents": ["PButton", "PCheckbox", "PEmptyState", "PIcon", "PIconButton", "PInlineAlert", "PListToolbar", "PRecordCard", "PSearchInput", "PStatusBadge", "PTable"],
+          "publicComponents": [
+            "PButton",
+            "PCheckbox",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton",
+            "PInlineAlert",
+            "PListToolbar",
+            "PRecordCard",
+            "PSearchInput",
+            "PStatusBadge",
+            "PTable"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/features/prompt-audit/components/FilterDeleteDialog.vue",
-          "publicComponents": ["PButton", "PDialog", "PInlineAlert", "PSegmentedControl"],
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PInlineAlert",
+            "PSegmentedControl"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/features/prompt-audit/components/EndpointPool.vue",
-          "publicComponents": ["PButton", "PCheckbox", "PDialog", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInput", "PStatusBadge", "PSwitch"],
+          "publicComponents": [
+            "PButton",
+            "PCheckbox",
+            "PDialog",
+            "PEmptyState",
+            "PFormField",
+            "PIcon",
+            "PIconButton",
+            "PInput",
+            "PStatusBadge",
+            "PSwitch"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/features/prompt-audit/components/PolicyPanel.vue",
-          "publicComponents": ["PCheckbox", "PFormField", "PInlineAlert", "PInput", "PSearchInput", "PSegmentedControl"],
+          "publicComponents": [
+            "PCheckbox",
+            "PFormField",
+            "PInlineAlert",
+            "PInput",
+            "PSearchInput",
+            "PSegmentedControl"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/features/prompt-audit/components/RuntimeOverview.vue",
-          "publicComponents": ["PIconButton", "PInlineAlert", "PStatusBadge"],
+          "publicComponents": [
+            "PIconButton",
+            "PInlineAlert",
+            "PStatusBadge"
+          ],
           "styleGuard": true
         }
       ],
-      "regions": ["事件列表、筛选、身份字段和详情", "单条、批量和按条件删除", "运行状态、节点编辑、策略和同步阻止确认"],
-      "compatibility": ["保留管理员和风控权限、节点探测与密钥保留规则，切换页签保留草稿", "列表使用脱敏预览，详情保留完整提示词与历史摘要回退；删除预览随条件变化失效", "沿用 Pagination 的 Passion 模式，日期时间沿用原生控件"],
-      "remaining": ["跨浏览器、读屏、真机和实际节点联调"],
+      "regions": [
+        "事件列表、筛选、身份字段和详情",
+        "单条、批量和按条件删除",
+        "运行状态、节点编辑、策略和同步阻止确认"
+      ],
+      "compatibility": [
+        "保留管理员和风控权限、节点探测与密钥保留规则，切换页签保留草稿",
+        "列表使用脱敏预览，详情保留完整提示词与历史摘要回退；删除预览随条件变化失效",
+        "沿用 Pagination 的 Passion 模式，日期时间沿用原生控件"
+      ],
+      "remaining": [
+        "跨浏览器、读屏、真机和实际节点联调"
+      ],
       "evidence": [
         "frontend/passion-preview/check_prompt_audit.py",
         "frontend/src/features/prompt-audit/__tests__/PromptAuditView.spec.ts",
@@ -2866,61 +4335,153 @@
       "sources": [
         {
           "path": "frontend/src/views/admin/AdminWorkbenchView.vue",
-          "publicComponents": ["PTabs", "PButton", "PInlineAlert"],
+          "publicComponents": [
+            "PTabs",
+            "PButton",
+            "PInlineAlert"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/admin/workbench/AdminAffiliateLeaderboardPanel.vue",
-          "publicComponents": ["PAvatar", "PEmptyState", "PErrorState", "PRecordCard", "PSkeleton", "PTable"],
+          "publicComponents": [
+            "PAvatar",
+            "PEmptyState",
+            "PErrorState",
+            "PRecordCard",
+            "PSkeleton",
+            "PTable"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/admin/workbench/QQModelMonitorPanel.vue",
-          "publicComponents": ["PButton", "PEmptyState", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PSkeleton", "PStatusBadge", "PSwitch", "PTextarea"],
+          "publicComponents": [
+            "PButton",
+            "PEmptyState",
+            "PFormField",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PSkeleton",
+            "PStatusBadge",
+            "PSwitch",
+            "PTextarea"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/admin/workbench/ModelProbePanel.vue",
-          "publicComponents": ["PButton", "PCombobox", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PProgress", "PRecordCard", "PSkeleton", "PStatusBadge"],
+          "publicComponents": [
+            "PButton",
+            "PCombobox",
+            "PEmptyState",
+            "PFormField",
+            "PIcon",
+            "PIconButton",
+            "PInlineAlert",
+            "PProgress",
+            "PRecordCard",
+            "PSkeleton",
+            "PStatusBadge"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/admin/workbench/UserSupportPanel.vue",
-          "publicComponents": ["PButton", "PCombobox", "PEmptyState", "PFormField", "PIcon", "PInlineAlert", "PInput", "PRecordCard", "PSkeleton", "PStat", "PStatusBadge", "PTabs"],
+          "publicComponents": [
+            "PButton",
+            "PCombobox",
+            "PEmptyState",
+            "PFormField",
+            "PIcon",
+            "PInlineAlert",
+            "PInput",
+            "PRecordCard",
+            "PSkeleton",
+            "PStat",
+            "PStatusBadge",
+            "PTabs"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/admin/workbench/TrialManagementPanel.vue",
-          "publicComponents": ["PButton", "PDialog", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput", "PListToolbar", "PRecordCard", "PSearchInput", "PSegmentedControl", "PSelect", "PStatusBadge", "PTable", "PTextarea"],
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PFormField",
+            "PIcon",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PListToolbar",
+            "PRecordCard",
+            "PSearchInput",
+            "PSegmentedControl",
+            "PSelect",
+            "PStatusBadge",
+            "PTable",
+            "PTextarea"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/admin/workbench/TrialPolicyDialog.vue",
-          "publicComponents": ["PButton", "PDialog", "PInlineAlert", "PSegmentedControl"],
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PInlineAlert",
+            "PSegmentedControl"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/admin/workbench/SubAdminCommissionCalendar.vue",
-          "publicComponents": ["PButton", "PIcon", "PInlineAlert"],
+          "publicComponents": [
+            "PButton",
+            "PIcon",
+            "PInlineAlert"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/admin/workbench/SubAdminCommissionTrendChart.vue",
-          "publicComponents": ["PChartFrame", "PIconButton"],
+          "publicComponents": [
+            "PChartFrame",
+            "PIconButton"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/admin/workbench/SubAdminCommissionGroupStats.vue",
-          "publicComponents": ["PEmptyState", "PIcon", "PInlineAlert", "PProgress"],
+          "publicComponents": [
+            "PEmptyState",
+            "PIcon",
+            "PInlineAlert",
+            "PProgress"
+          ],
           "styleGuard": true
         },
         {
           "path": "frontend/src/components/admin/workbench/SubAdminCommissionDayDrawer.vue",
-          "publicComponents": ["PButton", "PDialog", "PEmptyState", "PInlineAlert", "PStat"],
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PInlineAlert",
+            "PStat"
+          ],
           "styleGuard": true
         }
       ],
-      "regions": ["权限页签、待审核计数和转赠草稿", "邀请排行榜、QQ群监控配置、分组模型探测", "支持查号、用量与报错、试吃审核和领取、申请详情与自动审批设置", "收益与消耗趋势、分组统计、日历和单日明细"],
+      "regions": [
+        "权限页签、待审核计数和转赠草稿",
+        "邀请排行榜、QQ群监控配置、分组模型探测",
+        "支持查号、用量与报错、试吃审核和领取、申请详情与自动审批设置",
+        "收益与消耗趋势、分组统计、日历和单日明细"
+      ],
       "compatibility": [
         "保留转赠面板及其历史记录，权限变化销毁不可访问的页签",
         "保留群内登记、轮询与配置版本冲突保护；探测沿用原并发、取消和重试规则",
@@ -2928,7 +4489,9 @@
         "领取默认上海时区当天，沿用原生日期、RiskEvidenceDetails 和 Pagination 的 Passion 模式；保存规则与预览后批量应用分开",
         "保留收益权限、月报金额和分组占比口径。Chart.js 二维趋势跟随色盘，日历浮层打开单日分组汇总，不请求客户流水"
       ],
-      "remaining": ["移动真机、辅助阅读、跨浏览器与实际业务联调"],
+      "remaining": [
+        "移动真机、辅助阅读、跨浏览器与实际业务联调"
+      ],
       "evidence": [
         "frontend/passion-preview/check_workbench.py",
         "frontend/src/views/admin/__tests__/AdminWorkbenchView.userSupport.spec.ts",
@@ -2955,6 +4518,7 @@
             "PCheckbox",
             "PIconButton",
             "PPagination",
+            "PPageHeader",
             "PSegmentedControl",
             "PTabs"
           ]
@@ -3151,7 +4715,9 @@
         "frontend/src/components/admin/usage/__tests__/UsageCleanupDialog.spec.ts",
         "frontend/src/components/admin/usage/__tests__/UsageCleanupPreview.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsErrorDetailModal.spec.ts",
-        "frontend/src/views/admin/ops/components/__tests__/OpsErrorLogTable.spec.ts"
+        "frontend/src/views/admin/ops/components/__tests__/OpsErrorLogTable.spec.ts",
+        "frontend/passion-preview/check_admin.py",
+        "docs/design/verification.md"
       ]
     },
     {
@@ -3161,96 +4727,264 @@
         {
           "path": "frontend/src/views/admin/ops/OpsDashboard.vue",
           "styleGuard": true,
-          "publicComponents": ["PButton", "PDialog", "PEmptyState", "PInlineAlert"]
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PInlineAlert"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsDashboardHeader.vue",
           "styleGuard": true,
-          "publicComponents": ["PBadge", "PButton", "PDialog", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PPageHeader", "PProgress", "PSegmentedControl", "PSelect", "PStat", "PStatusBadge", "PTooltip"]
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDialog",
+            "PFormField",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PPageHeader",
+            "PProgress",
+            "PSegmentedControl",
+            "PSelect",
+            "PStat",
+            "PStatusBadge",
+            "PTooltip"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsDashboardSkeleton.vue",
           "styleGuard": true,
-          "publicComponents": ["PSkeleton"]
+          "publicComponents": [
+            "PSkeleton"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsConcurrencyCard.vue",
           "styleGuard": true,
-          "publicComponents": ["PBadge", "PButton", "PEmptyState", "PIconButton", "PInlineAlert", "PProgress", "PSkeleton", "PSwitch"]
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PEmptyState",
+            "PIconButton",
+            "PInlineAlert",
+            "PProgress",
+            "PSkeleton",
+            "PSwitch"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsThroughputTrendChart.vue",
           "styleGuard": true,
-          "publicComponents": ["PButton", "PChartFrame", "PEmptyState", "PIconButton", "PSkeleton", "PTable"]
+          "publicComponents": [
+            "PButton",
+            "PChartFrame",
+            "PEmptyState",
+            "PIconButton",
+            "PSkeleton"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsSwitchRateTrendChart.vue",
           "styleGuard": true,
-          "publicComponents": ["PChartFrame", "PEmptyState", "PSkeleton", "PTable"]
+          "publicComponents": [
+            "PChartFrame",
+            "PEmptyState",
+            "PSkeleton",
+            "PTable"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsLatencyChart.vue",
           "styleGuard": true,
-          "publicComponents": ["PChartFrame", "PEmptyState", "PSkeleton", "PTable"]
+          "publicComponents": [
+            "PChartFrame",
+            "PEmptyState",
+            "PSkeleton",
+            "PTable"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsErrorDistributionChart.vue",
           "styleGuard": true,
-          "publicComponents": ["PChartFrame", "PEmptyState", "PIconButton", "PSkeleton", "PTable"]
+          "publicComponents": [
+            "PChartFrame",
+            "PEmptyState",
+            "PIconButton",
+            "PSkeleton",
+            "PTable"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsErrorTrendChart.vue",
           "styleGuard": true,
-          "publicComponents": ["PButton", "PChartFrame", "PEmptyState", "PSkeleton", "PTable"]
+          "publicComponents": [
+            "PButton",
+            "PChartFrame",
+            "PEmptyState",
+            "PSkeleton",
+            "PTable"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/ops-chart.css",
           "styleGuard": true
         },
         {
+          "path": "frontend/src/views/admin/ops/components/OpsAlertEventsCard.vue",
+          "styleGuard": true
+        },
+        {
+          "path": "frontend/src/views/admin/ops/components/OpsConcurrencyCard.vue",
+          "styleGuard": true
+        },
+        {
           "path": "frontend/src/views/admin/ops/components/OpsSystemLogTable.vue",
           "styleGuard": true,
-          "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PNumberInput", "PPagination", "PSelect", "PSkeleton", "PSwitch", "PTable"]
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDataTable",
+            "PDialog",
+            "PFormField",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PNumberInput",
+            "PPagination",
+            "PSelect",
+            "PSkeleton",
+            "PSwitch"
+          ]
+        },
+        {
+          "path": "frontend/src/components/passion/data/PDataTable.vue"
         },
         {
           "path": "frontend/src/views/admin/ops/components/LogRetentionSelect.vue",
           "styleGuard": true,
-          "publicComponents": ["PFormField", "PNumberInput", "PSelect"]
+          "publicComponents": [
+            "PFormField",
+            "PNumberInput",
+            "PSelect"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsOpenAITokenStatsCard.vue",
           "styleGuard": true,
-          "publicComponents": ["PButton", "PEmptyState", "PIconButton", "PInlineAlert", "PPagination", "PSegmentedControl", "PSelect", "PSkeleton", "PTable"]
+          "publicComponents": [
+            "PButton",
+            "PDataTable",
+            "PEmptyState",
+            "PIconButton",
+            "PInlineAlert",
+            "PPagination",
+            "PSegmentedControl",
+            "PSelect",
+            "PSkeleton"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsAlertEventsCard.vue",
           "styleGuard": true,
-          "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PIconButton", "PInlineAlert", "PRecordCard", "PSelect", "PSkeleton", "PTable"]
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PIconButton",
+            "PInlineAlert",
+            "PRecordCard",
+            "PSelect",
+            "PSkeleton",
+            "PTable"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsAlertRulesCard.vue",
           "styleGuard": true,
-          "publicComponents": ["PBadge", "PButton", "PCombobox", "PDialog", "PEmptyState", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PNumberInput", "PRecordCard", "PSelect", "PSkeleton", "PSwitch", "PTable"]
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PCombobox",
+            "PDialog",
+            "PEmptyState",
+            "PFormField",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PNumberInput",
+            "PRecordCard",
+            "PSelect",
+            "PSkeleton",
+            "PSwitch"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsSettingsDialog.vue",
           "styleGuard": true,
-          "publicComponents": ["PButton", "PDialog", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PNumberInput", "PSelect", "PSettingsSection", "PSkeleton", "PSwitch"]
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PFormField",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PNumberInput",
+            "PSelect",
+            "PSettingsSection",
+            "PSkeleton",
+            "PSwitch"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsRequestDetailsModal.vue",
           "styleGuard": true,
-          "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PIconButton", "PInlineAlert", "PPagination", "PRecordCard", "PSkeleton", "PTable"]
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PIconButton",
+            "PInlineAlert",
+            "PPagination",
+            "PRecordCard",
+            "PSkeleton",
+            "PTable"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsErrorDetailsModal.vue",
           "styleGuard": true,
-          "publicComponents": ["PButton", "PDialog", "PFormField", "PIconButton", "PInlineAlert", "PInput", "PSelect"]
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PFormField",
+            "PIconButton",
+            "PInlineAlert",
+            "PInput",
+            "PSelect"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsErrorSummaryModal.vue",
           "styleGuard": true,
-          "publicComponents": ["PBadge", "PButton", "PDialog", "PEmptyState", "PIcon", "PIconButton", "PInlineAlert", "PPagination", "PRecordCard", "PSkeleton", "PStat", "PTable"]
+          "publicComponents": [
+            "PBadge",
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PIcon",
+            "PIconButton",
+            "PInlineAlert",
+            "PPagination",
+            "PRecordCard",
+            "PSkeleton",
+            "PStat",
+            "PTable"
+          ]
         },
         {
           "path": "frontend/src/views/admin/ops/components/OpsUpstreamErrorSummaryModal.vue",
@@ -3291,6 +5025,7 @@
         "真实设备、读屏、跨浏览器和真实业务验收"
       ],
       "evidence": [
+        "frontend/passion-preview/check_admin.py",
         "frontend/passion-preview/check_ops.py",
         "frontend/src/views/admin/ops/components/__tests__/OpsSystemLogTable.spec.ts",
         "frontend/src/views/admin/ops/components/__tests__/OpsOpenAITokenStatsCard.spec.ts",
@@ -3312,6 +5047,103 @@
         "frontend/src/views/admin/ops/components/__tests__/OpsThroughputTrendChart.spec.ts",
         "frontend/src/views/admin/ops/__tests__/OpsDashboardAutoRefresh.spec.ts",
         "frontend/src/views/admin/ops/__tests__/OpsDashboardSummaryNavigation.spec.ts"
+      ]
+    },
+    {
+      "id": "user-workspace-surface",
+      "status": "in-progress",
+      "sources": [
+        {
+          "path": "frontend/src/App.vue"
+        },
+        {
+          "path": "frontend/src/styles/workspace-shell.css"
+        },
+        {
+          "path": "frontend/src/styles/user-workspace.css"
+        },
+        {
+          "path": "frontend/src/styles/usage-records.css"
+        },
+        {
+          "path": "frontend/src/components/passion/passion.css"
+        },
+        {
+          "path": "frontend/src/views/ModelPlazaView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/AvailableChannelsView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/KeysView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/ImageStudioView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/UsageView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/ChannelStatusV1View.vue"
+        },
+        {
+          "path": "frontend/src/views/user/ChannelStatusV2View.vue"
+        },
+        {
+          "path": "frontend/src/views/user/SubscriptionsView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/PaymentView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/UserOrdersView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/RedeemView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/LotteryView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/AffiliateView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/ProfileView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/BalanceTransferView.vue"
+        },
+        {
+          "path": "frontend/src/views/user/ModelRankingView.vue"
+        }
+      ],
+      "regions": [
+        "账户侧栏所列页面统一加载 Passion 用户工作区表面、颜色和间距规则",
+        "桌面与 H5 共用控件、记录、统计卡片、菜单及减少动态效果约定",
+        "管理员与账户路由共用导航网格、顶栏、页面标题分隔线、内容边距和滚动条"
+      ],
+      "compatibility": [
+        "只补齐共享样式加载和页面作用域，保留现有页面结构、业务接口、字段与交互",
+        "模型广场独立导航保留原布局，用户工作区表面只作用于其内容区"
+      ],
+      "remaining": [
+        "真实登录态下每个侧栏路由的桌面与移动浏览器截图复核",
+        "移动真机、读屏、跨浏览器和真实业务数据验收"
+      ],
+      "evidence": [
+        "frontend/src/styles/__tests__/workspaceComponents.spec.ts",
+        "frontend/src/views/user/__tests__/KeysViewLayout.spec.ts",
+        "frontend/src/views/user/__tests__/UsageView.spec.ts",
+        "frontend/src/views/user/__tests__/SubscriptionsView.mobile.spec.ts",
+        "frontend/src/views/user/__tests__/ProfileView.spec.ts",
+        "frontend/src/components/layout/__tests__/workspaceShell.spec.ts",
+        "frontend/passion-preview/check_admin.py",
+        "frontend/passion-preview/check_usage.py",
+        "frontend/passion-preview/check_plaza.py",
+        "frontend/passion-preview/check_purchase.py",
+        "frontend/passion-preview/check_model_status.py",
+        "frontend/passion-preview/check_profile.py",
+        "frontend/passion-preview/check_orders.py"
       ]
     },
     {
@@ -3354,80 +5186,6 @@
         "frontend/passion-preview/check_image_studio.py",
         "frontend/src/views/user/__tests__/ImageStudioView.spec.ts",
         "frontend/src/components/support/__tests__/FloatingSupport.spec.ts"
-      ]
-    },
-    {
-      "id": "user-checkin",
-      "status": "review",
-      "sources": [
-        {
-          "path": "frontend/src/views/user/CheckinView.vue",
-          "publicComponents": [
-            "PButton",
-            "PPageHeader",
-            "PStat"
-          ]
-        },
-        {
-          "path": "frontend/src/components/layout/AppHeader.vue",
-          "publicComponents": [
-            "PIconButton"
-          ]
-        },
-        {
-          "path": "frontend/src/components/layout/AppSidebar.vue"
-        },
-        {
-          "path": "frontend/src/components/common/AnnouncementBell.vue",
-          "publicComponents": [
-            "PIconButton"
-          ]
-        },
-        {
-          "path": "frontend/src/components/common/DefaultUserAvatar.vue"
-        },
-        {
-          "path": "frontend/src/components/layout/SidebarItemsPanel.vue",
-          "publicComponents": ["PButton", "PIcon", "PIconButton"]
-        },
-        {
-          "path": "frontend/src/components/common/Toast.vue",
-          "publicComponents": ["PToast"]
-        },
-        {
-          "path": "frontend/src/views/user/__tests__/CheckinView.spec.ts"
-        },
-        {
-          "path": "frontend/src/components/common/__tests__/AnnouncementBell.spec.ts"
-        },
-        {
-          "path": "frontend/src/components/layout/__tests__/AppHeader.spec.ts"
-        }
-      ],
-      "regions": [
-        "工作区顶栏导航、右侧语言/主题/公告入口",
-        "侧栏账户二级面板、个人显隐和含固定项的拖动排序",
-        "全局提示队列、可选标题、浅深主题和窄屏顶栏避让",
-        "用户签到页面日历、所选日期奖励、资格信息与签到操作"
-      ],
-      "compatibility": [
-        "保留现有导航权限、主题/语言切换、公告已读、账户余额刷新、设置与退出行为",
-        "签到继续调用既有接口和奖励逻辑，日历读取最近 42 条记录"
-      ],
-      "remaining": [
-        "真实登录账号下桌面与手机的交互、读屏及跨浏览器验收"
-      ],
-      "evidence": [
-        "frontend/src/components/layout/__tests__/AppHeader.spec.ts",
-        "frontend/src/components/layout/__tests__/AppSidebar.spec.ts",
-        "frontend/src/components/common/__tests__/AnnouncementBell.spec.ts",
-        "frontend/src/views/user/__tests__/CheckinView.spec.ts",
-        "backend/internal/service/checkin_service_test.go",
-        "frontend/src/components/common/__tests__/Toast.spec.ts",
-        "frontend/src/components/passion/__tests__/feedback.spec.ts",
-        "frontend/passion-preview/check_profile.py",
-        "frontend/passion-preview/check_account_navigation.py",
-        "frontend/passion-preview/check_admin.py"
       ]
     }
   ]

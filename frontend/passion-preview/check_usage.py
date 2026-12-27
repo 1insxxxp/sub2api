@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from check_public import intercept
+from workspace_assertions import assert_support_toolbar_clearance
 
 USER = dict(id=23, role='user', username='Fixture', email='fixture@example.invalid', status='active')
 SETTINGS = dict(site_name='Passion API', registration_enabled=True, allow_user_view_error_requests=True)
@@ -84,22 +85,98 @@ def check(browser, args, width, theme):
     page.goto(f'http://127.0.0.1:{args.port}/usage')
     root = page.locator('.user-usage-workspace')
 
-    def snapshot(name):
+    def snapshot(name, check_toolbar_clearance=True):
         if args.screenshots:
             page.screenshot(path=args.screenshots / f'usage-{width}-{theme}-{name}.png')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), name
         assert root.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), (name, width, root.evaluate(
             'el => [...el.querySelectorAll("*")].filter(e=>e.scrollWidth>e.clientWidth+1 && e.clientWidth).map(e=>[e.className, e.clientWidth, e.scrollWidth]).slice(0,8)'))
+        if check_toolbar_clearance and page.evaluate('window.scrollY < 1'):
+            assert_support_toolbar_clearance(page, '.user-usage-workspace', (name, width, theme))
 
     try:
         records = root.locator('.usage-records-section')
+        tabs = records.get_by_test_id('usage-record-tabs')
+        active_tab = tabs.locator('.tab-active')
+        inactive_tab = tabs.locator('.tab:not(.tab-active)').first
+        tab_styles = tabs.evaluate('''el => {
+          const rootStyle = getComputedStyle(el.closest('.user-usage-workspace'));
+          const groupStyle = getComputedStyle(el);
+          const active = getComputedStyle(el.querySelector('.tab-active'));
+          const inactive = getComputedStyle(el.querySelector('.tab:not(.tab-active)'));
+          return {
+            groupSurface: groupStyle.backgroundColor,
+            groupBorder: groupStyle.borderTopColor,
+            activeBackground: active.backgroundColor,
+            activeColor: active.color,
+            activeBorder: active.borderTopColor,
+            inactiveBackground: inactive.backgroundColor,
+            inactiveColor: inactive.color,
+            activeWeight: active.fontWeight,
+            activeFamily: active.fontFamily,
+            pageFamily: rootStyle.fontFamily,
+          };
+        }''')
+        expected_group = 'rgb(239, 240, 242)' if theme == 'light' else 'rgb(21, 21, 21)'
+        expected_border = 'rgb(223, 225, 229)' if theme == 'light' else 'rgb(38, 38, 38)'
+        expected_active = 'rgb(231, 233, 237)' if theme == 'light' else 'rgb(38, 38, 38)'
+        expected_text = 'rgb(34, 37, 43)' if theme == 'light' else 'rgb(237, 237, 237)'
+        expected_secondary = 'rgb(91, 96, 107)' if theme == 'light' else 'rgb(164, 164, 164)'
+        assert tab_styles == {
+            'groupSurface': expected_group,
+            'groupBorder': expected_border,
+            'activeBackground': expected_active,
+            'activeColor': expected_text,
+            'activeBorder': expected_border,
+            'inactiveBackground': 'rgba(0, 0, 0, 0)',
+            'inactiveColor': expected_secondary,
+            'activeWeight': '500',
+            'activeFamily': tab_styles['pageFamily'],
+            'pageFamily': tab_styles['pageFamily'],
+        }, (width, theme, tab_styles)
+        filters = records.locator('.p-filter-panel-toggle').first
+        filter_content = records.locator('.p-filter-panel-content').first
+        default_expanded = width >= 1024
+        minimum_filter_target = 44 if width < 1024 else 36
+        assert filters.bounding_box()['height'] >= minimum_filter_target, (width, filters.bounding_box())
+        expect(filters).to_have_attribute('aria-expanded', str(default_expanded).lower())
+        if default_expanded:
+            expect(filter_content).to_be_visible()
+            filter_box = records.locator('.usage-record-filter-panel').bounding_box()
+            records_box = records.bounding_box()
+            assert filter_box and records_box and filter_box['width'] >= records_box['width'] - 2, (
+                'Desktop filters should span the record workspace', width, filter_box, records_box)
+            filter_columns = records.locator('.usage-filter-grid').first.evaluate(
+                'el => getComputedStyle(el).gridTemplateColumns.split(" ").length')
+            assert filter_columns >= 2, ('Desktop filters should use available horizontal space', width, filter_columns)
+        else:
+            expect(filter_content).to_be_hidden()
+            snapshot('filters-collapsed')
+            filters.click()
+        expect(filter_content).to_be_visible()
+        selects = records.locator('.usage-filter-grid [role="combobox"]')
+        focus_control = selects.nth(1)
+        focus_control.focus()
+        expected_focus = 'rgb(82, 82, 91)' if theme == 'light' else 'rgb(212, 212, 216)'
+        focus_wrapper = focus_control.locator('xpath=..')
+        expect(focus_wrapper).to_have_css('border-color', expected_focus)
+        focus_style = focus_wrapper.evaluate('''el => ({
+          borderColor: getComputedStyle(el).borderColor,
+          boxShadow: getComputedStyle(el).boxShadow,
+        })''')
+        expected_shadow_color = 'rgba(0, 0, 0, 0.48)' if theme == 'light' else 'rgba(255, 255, 255, 0.7)'
+        assert focus_style['borderColor'] == expected_focus, (theme, focus_style)
+        assert expected_shadow_color in focus_style['boxShadow'], (theme, focus_style)
+        focus_control.evaluate('el => el.blur()')
         records.locator('.p-error-state button').click()
         expect(records.get_by_text(MODEL, exact=True).first).to_be_visible()
         expect(root.get_by_test_id('usage-stats-grid')).to_contain_text('0.0260')
         assert requests.count('usage') == 2
         expect(root).to_have_attribute('data-palette', palette)
-        root.locator('h1').evaluate('el => el.scrollIntoView({block: "center", behavior: "instant"})')
-        page.wait_for_function('document.querySelector(".user-usage-workspace h1").getBoundingClientRect().top > 0')
+        expect(page.locator('.app-header-page-title h1')).to_have_text('使用记录')
+        expect(page.locator('.app-header-page-title h1')).to_be_visible()
+        page.evaluate('window.scrollTo({ top: 0, behavior: "instant" })')
+        page.wait_for_function('window.scrollY === 0')
         snapshot('overview')
         date = root.locator('.date-picker-trigger')
         date.click()
@@ -107,7 +184,7 @@ def check(browser, args, width, theme):
         expect(popup).to_have_attribute('data-palette', palette)
         expect(popup).to_have_attribute('data-theme', theme)
         popup.locator('.date-picker-preset').first.wait_for()
-        snapshot('date')
+        snapshot('date', check_toolbar_clearance=False)
         popup.locator('.date-picker-preset').first.click()
         page.keyboard.press('Escape')
         expect(popup).to_have_count(0)
@@ -128,7 +205,7 @@ def check(browser, args, width, theme):
         page.keyboard.press('Enter')
         dates = popup.locator('input[type=date]').evaluate_all('els => els.map(el => el.value)')
         assert dates[0] < dates[1], dates
-        snapshot('calendar')
+        snapshot('calendar', check_toolbar_clearance=False)
         bounds = popup.bounding_box()
         assert -1 <= bounds['x'] and bounds['x'] + bounds['width'] <= width + 1, bounds
         assert bounds['y'] >= -1 and bounds['y'] + bounds['height'] <= 851, bounds
@@ -142,15 +219,13 @@ def check(browser, args, width, theme):
         expect(calendar).to_be_focused()
         expect(records.get_by_text(MODEL, exact=True).first).to_be_visible()
         assert requests.count('usage') == 3
-        filters = records.locator('.p-controls button[aria-expanded]').first
-        filters.click()
-        selects = records.locator('.usage-filter-grid .select-trigger')
         assert selects.count() >= 6
         assert all(label and label != 'Select option' for label in selects.evaluate_all('els => els.map(e=>e.getAttribute("aria-label"))'))
         selects.nth(1).click()
-        menu = page.locator('.passion-select.select-dropdown-portal')
-        expect(menu).to_have_attribute('data-palette', palette)
-        expect(menu).to_have_attribute('data-theme', theme)
+        menu = page.locator('.p-options[data-open="true"]')
+        expect(menu).to_have_count(1)
+        expect(root).to_have_attribute('data-palette', palette)
+        expect(root).to_have_attribute('data-theme', theme)
         snapshot('filter')
         page.keyboard.press('Escape')
         expect(menu).to_have_count(0)
@@ -167,6 +242,17 @@ def check(browser, args, width, theme):
             expect(root.locator('.usage-analytics-content')).to_be_visible()
             snapshot('charts')
             toggle.click()
+        rings = root.locator('.usage-analytics-content .usage-chart-ring')
+        if width < 1024:
+            toggle.click()
+        expect(rings).to_have_count(3)
+        assert rings.evaluate_all('''els => els.every(el => {
+          const box = el.getBoundingClientRect();
+          return Math.abs(box.width - 132) < 1 && Math.abs(box.height - 132) < 1;
+        })'''), f'Inconsistent distribution chart at {width}/{theme}'
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Page overflow at {width}/{theme}'
+        if width < 1024:
+            toggle.click()
         trigger = records.get_by_test_id('usage-column-settings')
         trigger.click()
         page.keyboard.press('Tab')
@@ -175,8 +261,22 @@ def check(browser, args, width, theme):
         expect(trigger).to_be_focused()
         records.evaluate('el => el.scrollIntoView({block: "start", behavior: "instant"})')
         snapshot('records')
-        tabs = records.get_by_test_id('usage-record-tabs').get_by_role('button')
+        tabs = tabs.get_by_role('button')
         tabs.nth(1).click()
+        error_filter_toggle = records.locator('.p-filter-panel-toggle').first
+        if error_filter_toggle.get_attribute('aria-expanded') == 'false':
+            error_filter_toggle.click()
+        error_model = records.locator('.usage-filter-grid [role="combobox"]').nth(1)
+        error_model.click()
+        error_model.fill('custom-error-model')
+        custom_option = records.get_by_role('option').filter(has_text='custom-error-model')
+        expect(custom_option).to_contain_text('使用此模型')
+        error_model.evaluate('el => el.scrollIntoView({block: "center", behavior: "instant"})')
+        snapshot('error-filter-custom')
+        page.keyboard.press('Enter')
+        expect(error_model).to_have_value('custom-error-model')
+        records.get_by_role('button', name='清除模型筛选').click()
+        expect(error_model).to_have_value('')
         records.get_by_text('demo-error-model', exact=True).first.click()
         dialog = page.locator('dialog[open].usage-error-detail')
         dialog.locator('.p-error-state button').click()
@@ -192,7 +292,17 @@ def check(browser, args, width, theme):
         snapshot('claims')
         assert not errors, errors
     except Exception:
-        print(requests, errors, page.locator('body').inner_text()[-1200:])
+        print(requests, errors, page.locator('body').inner_text()[-1200:], page.locator('.user-usage-workspace h1').evaluate('''el => {
+          const bounds = el.getBoundingClientRect()
+          const parents = []
+          for (let node = el.parentElement; node; node = node.parentElement) {
+            const style = getComputedStyle(node)
+            if (node.scrollHeight > node.clientHeight + 1 || /auto|scroll/.test(style.overflowY)) {
+              parents.push({ className: node.className, top: node.getBoundingClientRect().top, scrollTop: node.scrollTop, clientHeight: node.clientHeight, scrollHeight: node.scrollHeight, overflowY: style.overflowY })
+            }
+          }
+          return { text: el.innerText, bounds: { top: bounds.top, bottom: bounds.bottom, left: bounds.left }, scrollY, parents }
+        }'''))
         raise
     finally:
         context.close()

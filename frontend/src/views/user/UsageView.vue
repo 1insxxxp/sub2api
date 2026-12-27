@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div v-bind="appearance" class="passion-ui user-usage-workspace">
+    <div v-bind="appearance" class="passion-ui user-workspace user-usage-workspace">
       <PPageHeader :title="t('nav.usage')" />
       <UsageStatsCards passion always-expanded v-if="usageStats" data-testid="usage-stats-grid" class="workspace-stats" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
 
@@ -21,7 +21,7 @@
             <div class="usage-filter-item usage-filter-item-granularity ml-auto flex items-center gap-2">
               <span class="usage-control-label">{{ t('admin.dashboard.granularity') }}</span>
               <div class="w-28">
-                <Select passion :aria-label="t('admin.dashboard.granularity')" v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+                <PSelect v-model="granularity" :label="t('admin.dashboard.granularity')" :options="passionGranularityOptions" @update:model-value="loadChartData" />
               </div>
             </div>
           </div>
@@ -111,10 +111,9 @@
         </button>
         </div>
 
-      <PListToolbar v-model:filters-open="filtersOpen" :active-filters="activeFilterCount" :filter-label="t('common.filter')">
+      <PListToolbar class="usage-record-toolbar">
         <template #actions>
           <PButton v-if="activeTab === 'usage'" variant="primary" :loading="exporting" @click="exportToCSV"><template #leading><PIcon name="download" /></template>{{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}</PButton>
-          <PIconButton v-if="activeTab !== 'emptyResponses'" icon="x" :label="t('common.reset')" @click="resetFilters" />
           <div v-if="activeTab !== 'emptyResponses'" class="usage-column-control" ref="columnDropdownRef" @keydown.esc.stop="closeColumnDropdown" @focusout="onColumnFocusOut">
             <button ref="columnTriggerRef" type="button" data-testid="usage-column-settings" class="p-icon-button" :title="t('admin.users.columnSettings')" :aria-label="t('admin.users.columnSettings')" :aria-expanded="showColumnDropdown" aria-controls="usage-column-menu" @click="showColumnDropdown = !showColumnDropdown"><PIcon name="grid" /></button>
             <div v-if="showColumnDropdown" id="usage-column-menu" class="usage-column-menu">
@@ -123,68 +122,8 @@
           </div>
           <PIconButton icon="refresh" :label="t('common.refresh')" :loading="currentPrimaryLoading" @click="refreshData" />
         </template>
-        <template v-if="activeTab !== 'emptyResponses'" #filters>
-        <div class="flex min-w-0 flex-col gap-3">
-          <div v-if="activeTab === 'errors'" class="usage-filter-grid">
-            <div class="min-w-0">
-              <span class="input-label">{{ t('usage.errors.keyName') }}</span>
-              <Select passion :aria-label="t('usage.errors.keyName')" v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
-            </div>
-            <div class="min-w-0">
-              <span class="input-label">{{ t('usage.errors.model') }}</span>
-              <Select passion :aria-label="t('usage.errors.model')"
-                v-model="errorFilter.model"
-                :options="errorModelOptions"
-                searchable
-                creatable
-                clearable
-                :placeholder="t('usage.errors.modelPlaceholder')"
-                @change="applyErrorFilters"
-              />
-            </div>
-            <div class="min-w-0">
-              <span class="input-label">{{ t('usage.errors.category') }}</span>
-              <Select passion :aria-label="t('usage.errors.category')" v-model="errorFilter.category" :options="errorCategoryOptions" @change="applyErrorFilters" />
-            </div>
-            <div class="min-w-0">
-              <span class="input-label">{{ t('usage.errors.status') }}</span>
-              <Select passion :aria-label="t('usage.errors.status')" v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
-            </div>
-          </div>
-          <div v-else-if="activeTab === 'usage'" class="usage-filter-grid">
-            <div class="min-w-0">
-              <span class="input-label">{{ t('usage.apiKeyFilter') }}</span>
-              <Select passion :aria-label="t('usage.apiKeyFilter')" v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
-            </div>
-            <div class="min-w-0">
-              <span class="input-label">{{ t('usage.model') }}</span>
-              <Select passion :aria-label="t('usage.model')" v-model="filters.model" :options="modelOptions" searchable @change="applyFilters" />
-            </div>
-            <div class="min-w-0">
-              <span class="input-label">{{ t('admin.usage.group') }}</span>
-              <Select passion :aria-label="t('admin.usage.group')" v-model="filters.group_id" :options="groupOptions" searchable @change="applyFilters" />
-            </div>
-            <div class="min-w-0">
-              <span class="input-label">{{ t('usage.type') }}</span>
-              <Select passion :aria-label="t('usage.type')" v-model="filters.request_type" :options="requestTypeOptions" @change="applyFilters" />
-            </div>
-            <div class="min-w-0">
-              <span class="input-label">{{ t('usage.compactionFilter') }}</span>
-              <Select passion :aria-label="t('usage.compactionFilter')" v-model="filters.native_compaction_v2" :options="compactionOptions" @change="applyFilters" />
-            </div>
-            <div v-if="subscriptionFeatureEnabled" class="min-w-0">
-              <span class="input-label">{{ t('admin.usage.billingType') }}</span>
-              <Select passion :aria-label="t('admin.usage.billingType')" v-model="filters.billing_type" :options="billingTypeOptions" @change="applyFilters" />
-            </div>
-            <div class="min-w-0">
-              <span class="input-label">{{ t('admin.usage.billingMode') }}</span>
-              <Select passion :aria-label="t('admin.usage.billingMode')" v-model="filters.billing_mode" :options="billingModeOptions" @change="applyFilters" />
-            </div>
-          </div>
-        </div>
-        </template>
         <template v-if="activeTab === 'emptyResponses'" #secondary>
-          <div class="flex flex-1 flex-col gap-1">
+          <div class="usage-empty-response-intro flex flex-1 flex-col gap-1">
             <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ t('usage.emptyResponse.bulk.title') }}</h3>
             <p class="text-xs text-gray-500 dark:text-gray-400">
               {{ t('usage.emptyResponse.bulk.subtitle') }}
@@ -205,13 +144,79 @@
             </div>
             <EmptyResponseCompensationRules class="mt-3 max-w-2xl" />
           </div>
-
         </template>
       </PListToolbar>
 
+      <PFilterPanel
+        v-if="activeTab !== 'emptyResponses'"
+        class="usage-record-filter-panel"
+        :label="t('common.filter')"
+        :active-count="activeFilterCount"
+      >
+        <template #actions>
+          <PIconButton icon="x" :label="t('common.reset')" @click="resetFilters" />
+        </template>
+        <div class="flex min-w-0 flex-col gap-3">
+          <div v-if="activeTab === 'errors'" class="usage-filter-grid">
+            <div class="min-w-0">
+              <span class="input-label">{{ t('usage.errors.keyName') }}</span>
+              <PSelect v-model="errorKeySelectValue" :label="t('usage.errors.keyName')" :options="passionErrorKeyOptions" @update:model-value="applyErrorFilters" />
+            </div>
+            <div class="min-w-0">
+              <span class="input-label">{{ t('usage.errors.model') }}</span>
+              <PCombobox v-model="errorFilter.model" v-model:query="errorModelSelectQuery"
+                :label="t('usage.errors.model')" :options="errorModelOptions"
+                :placeholder="t('usage.errors.modelPlaceholder')" :search-placeholder="t('usage.errors.modelPlaceholder')"
+                :empty-label="t('common.noData')" :loading-label="t('common.loading')"
+                allow-custom :custom-label="t('usage.errors.useCustomModel')"
+                clearable :clear-label="t('usage.errors.clearModel')" @update:model-value="applyErrorFilters"
+              />
+            </div>
+            <div class="min-w-0">
+              <span class="input-label">{{ t('usage.errors.category') }}</span>
+              <PSelect v-model="errorFilter.category" :label="t('usage.errors.category')" :options="passionErrorCategoryOptions" @update:model-value="applyErrorFilters" />
+            </div>
+            <div class="min-w-0">
+              <span class="input-label">{{ t('usage.errors.status') }}</span>
+              <PSelect v-model="errorStatusSelectValue" :label="t('usage.errors.status')" :options="passionErrorStatusOptions" @update:model-value="applyErrorFilters" />
+            </div>
+          </div>
+          <div v-else-if="activeTab === 'usage'" class="usage-filter-grid">
+            <div class="min-w-0">
+              <span class="input-label">{{ t('usage.apiKeyFilter') }}</span>
+              <PSelect v-model="apiKeySelectValue" :label="t('usage.apiKeyFilter')" :options="passionApiKeyOptions" @update:model-value="applyFilters" />
+            </div>
+            <div class="min-w-0">
+              <span class="input-label">{{ t('usage.model') }}</span>
+              <PCombobox v-model="modelSelectValue" v-model:query="modelSelectQuery" :label="t('usage.model')" :options="passionModelOptions" :placeholder="t('admin.usage.allModels')" :search-placeholder="t('usage.model')" :empty-label="t('common.noData')" :loading-label="t('common.loading')" @update:model-value="applyFilters" />
+            </div>
+            <div class="min-w-0">
+              <span class="input-label">{{ t('admin.usage.group') }}</span>
+              <PCombobox v-model="groupSelectValue" v-model:query="groupSelectQuery" :label="t('admin.usage.group')" :options="passionGroupOptions" :placeholder="t('admin.usage.allGroups')" :search-placeholder="t('admin.usage.group')" :empty-label="t('common.noData')" :loading-label="t('common.loading')" @update:model-value="applyFilters" />
+            </div>
+            <div class="min-w-0">
+              <span class="input-label">{{ t('usage.type') }}</span>
+              <PSelect v-model="requestTypeSelectValue" :label="t('usage.type')" :options="passionRequestTypeOptions" @update:model-value="applyFilters" />
+            </div>
+            <div class="min-w-0">
+              <span class="input-label">{{ t('usage.compactionFilter') }}</span>
+              <PSelect v-model="compactionSelectValue" :label="t('usage.compactionFilter')" :options="passionCompactionOptions" @update:model-value="applyFilters" />
+            </div>
+            <div v-if="subscriptionFeatureEnabled" class="min-w-0">
+              <span class="input-label">{{ t('admin.usage.billingType') }}</span>
+              <PSelect v-model="billingTypeSelectValue" :label="t('admin.usage.billingType')" :options="passionBillingTypeOptions" @update:model-value="applyFilters" />
+            </div>
+            <div class="min-w-0">
+              <span class="input-label">{{ t('admin.usage.billingMode') }}</span>
+              <PSelect v-model="billingModeSelectValue" :label="t('admin.usage.billingMode')" :options="passionBillingModeOptions" @update:model-value="applyFilters" />
+            </div>
+          </div>
+        </div>
+      </PFilterPanel>
+
       <PErrorState v-if="recordFailure" :title="t('nav.usage')" :message="recordFailure.title" retryable :retry-label="t('common.retry')" @retry="recordFailure?.retry()" />
       <template v-else-if="activeTab === 'usage'">
-        <div class="workspace-records">
+        <div class="workspace-records usage-records-surface">
           <UsageTable
             passion compact-mobile flat
             :data="usageLogs"
@@ -234,6 +239,7 @@
         <Pagination
           v-if="pagination.total > 0"
           variant="compact" passion
+          class="usage-record-pagination"
           :page="pagination.page"
           :total="pagination.total"
           :page-size="pagination.page_size"
@@ -242,7 +248,7 @@
         />
       </template>
 
-      <div v-else-if="activeTab === 'emptyResponses'" class="workspace-surface overflow-hidden">
+      <div v-else-if="activeTab === 'emptyResponses'" class="workspace-surface usage-records-surface usage-empty-response-panel overflow-hidden">
         <div v-if="emptyResponseLoading" class="empty-state py-12 text-sm text-gray-400">
           {{ t('common.loading') }}
         </div>
@@ -255,12 +261,12 @@
               v-for="row in emptyResponseRows"
               :key="`mobile-${row.usage_log_id}`"
               :data-testid="`empty-response-mobile-card-${row.usage_log_id}`"
-              class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm dark:border-dark-700 dark:bg-dark-800"
+              class="usage-claim-card"
             >
               <div class="flex items-start gap-3">
                 <div class="min-w-0 flex-1">
                   <div class="flex min-w-0 items-center gap-2">
-                    <span class="inline-flex shrink-0 whitespace-nowrap rounded-full bg-primary-50 px-2 py-1 text-[11px] font-semibold text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+                    <span class="usage-claim-status shrink-0 whitespace-nowrap">
                       {{ t(`usage.emptyResponse.status.${row.status}`) }}
                     </span>
                     <span
@@ -277,28 +283,28 @@
                     <span class="truncate" :title="row.api_key_name || '-'">{{ row.api_key_name || '-' }}</span>
                   </div>
                 </div>
-                <button
+                <PButton
                   v-if="canClaimEmptyResponseRow(row)"
-                  type="button"
+                  variant="primary" size="compact"
                   :data-testid="`claim-empty-response-mobile-${row.usage_log_id}`"
-                  class="btn btn-primary btn-sm min-w-[72px] shrink-0 justify-center whitespace-nowrap"
-                  :disabled="emptyResponseClaimingRowId === row.usage_log_id"
+                  class="shrink-0 whitespace-nowrap"
+                  :loading="emptyResponseClaimingRowId === row.usage_log_id"
                   @click="claimEmptyResponseRow(row)"
                 >
                   {{ emptyResponseClaimingRowId === row.usage_log_id ? t('usage.emptyResponse.claimingOne') : t('usage.emptyResponse.claimOne') }}
-                </button>
+                </PButton>
               </div>
 
               <div class="mt-3 grid grid-cols-2 gap-2 text-xs">
-                <div class="rounded-md bg-gray-50 px-2.5 py-2 dark:bg-dark-900/60">
+                <div class="usage-claim-metric">
                   <p class="text-gray-500 dark:text-gray-400">{{ t('usage.emptyResponse.originalCharge') }}</p>
                   <p class="mt-1 font-mono font-semibold text-gray-900 dark:text-white">{{ formatMoney(row.actual_cost) }}</p>
                 </div>
-                <div class="rounded-md bg-emerald-50 px-2.5 py-2 dark:bg-emerald-500/10">
+                <div class="usage-claim-metric usage-claim-refund">
                   <p class="text-emerald-700 dark:text-emerald-300">{{ t('usage.emptyResponse.refunded') }}</p>
                   <p class="mt-1 font-mono font-semibold text-emerald-700 dark:text-emerald-300">{{ formatMoney(row.refunded_amount) }}</p>
                 </div>
-                <div class="col-span-2 rounded-md bg-gray-50 px-2.5 py-2 dark:bg-dark-900/60">
+                <div class="usage-claim-metric col-span-2">
                   <p class="text-gray-500 dark:text-gray-400">{{ t('usage.emptyResponse.expectedRefund') }}</p>
                   <p class="mt-1 font-mono font-semibold text-gray-900 dark:text-white">{{ Number.isFinite(row.estimated_refund) ? formatMoney(row.estimated_refund!) : '—' }}</p>
                 </div>
@@ -314,22 +320,22 @@
                   total: formatTokenCount(row.total_tokens),
                 })"
               >
-                <span class="inline-flex items-center gap-1 rounded-md bg-gray-50 px-2.5 py-2 dark:bg-dark-900/60">
+                <span class="usage-claim-metric inline-flex items-center gap-1">
                   <Icon name="arrowDown" size="sm" class="h-3.5 w-3.5 text-emerald-500" />
                   <span class="text-gray-500 dark:text-gray-400">In</span>
                   <span class="ml-auto font-mono font-semibold text-gray-900 dark:text-white">{{ formatTokenCount(row.input_tokens) }}</span>
                 </span>
-                <span class="inline-flex items-center gap-1 rounded-md bg-gray-50 px-2.5 py-2 dark:bg-dark-900/60">
+                <span class="usage-claim-metric inline-flex items-center gap-1">
                   <Icon name="arrowUp" size="sm" class="h-3.5 w-3.5 text-violet-500" />
                   <span class="text-gray-500 dark:text-gray-400">Out</span>
                   <span class="ml-auto font-mono font-semibold text-gray-900 dark:text-white">{{ formatTokenCount(row.output_tokens) }}</span>
                 </span>
-                <span class="inline-flex items-center gap-1 rounded-md bg-gray-50 px-2.5 py-2 dark:bg-dark-900/60">
+                <span class="usage-claim-metric inline-flex items-center gap-1">
                   <Icon name="database" size="sm" class="h-3.5 w-3.5 text-sky-500" />
                   <span class="text-gray-500 dark:text-gray-400">Cache</span>
                   <span class="ml-auto font-mono font-semibold text-gray-900 dark:text-white">{{ formatTokenCount(row.cache_tokens) }}</span>
                 </span>
-                <span class="inline-flex items-center gap-1 rounded-md bg-primary-50 px-2.5 py-2 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+                <span class="usage-claim-metric usage-claim-total inline-flex items-center gap-1">
                   <span>{{ t('usage.totalTokens') }}</span>
                   <span class="ml-auto font-mono font-semibold">{{ formatTokenCount(row.total_tokens) }}</span>
                 </span>
@@ -353,7 +359,7 @@
           </div>
 
           <div data-testid="empty-response-table-scroll" class="hidden overflow-x-auto overscroll-x-contain touch-pan-x lg:block">
-          <table data-testid="empty-response-table" class="w-full min-w-[1280px] table-fixed divide-y divide-gray-200 text-sm dark:divide-dark-700">
+          <table data-testid="empty-response-table" class="usage-claim-table w-full min-w-[1280px] table-fixed text-sm">
             <colgroup>
               <col class="w-[112px]" />
               <col class="w-[150px]" />
@@ -367,7 +373,7 @@
               <col class="w-[128px]" />
               <col class="w-[112px]" />
             </colgroup>
-            <thead class="bg-gray-50 text-xs uppercase tracking-wider text-gray-500 dark:bg-dark-900/60 dark:text-gray-400">
+            <thead class="text-xs">
               <tr>
                 <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('common.actions') }}</th>
                 <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('usage.time') }}</th>
@@ -382,19 +388,19 @@
                 <th class="whitespace-nowrap px-4 py-3 text-left font-medium">{{ t('usage.emptyResponse.statusLabel') }}</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-gray-100 dark:divide-dark-700">
-              <tr v-for="row in emptyResponseRows" :key="row.usage_log_id" class="hover:bg-gray-50/80 dark:hover:bg-dark-700/40">
+            <tbody>
+              <tr v-for="row in emptyResponseRows" :key="row.usage_log_id">
                 <td class="px-4 py-3 text-left">
-                  <button
+                  <PButton
                     v-if="canClaimEmptyResponseRow(row)"
-                    type="button"
+                    variant="primary" size="compact"
                     :data-testid="`claim-empty-response-desktop-${row.usage_log_id}`"
-                    class="btn btn-primary btn-sm min-w-[72px] justify-center whitespace-nowrap"
-                    :disabled="emptyResponseClaimingRowId === row.usage_log_id"
+                    class="whitespace-nowrap"
+                    :loading="emptyResponseClaimingRowId === row.usage_log_id"
                     @click="claimEmptyResponseRow(row)"
                   >
                     {{ emptyResponseClaimingRowId === row.usage_log_id ? t('usage.emptyResponse.claimingOne') : t('usage.emptyResponse.claimOne') }}
-                  </button>
+                  </PButton>
                 </td>
                 <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ formatDateTime(row.created_at) }}</td>
                 <td class="px-4 py-3 font-medium text-gray-800 dark:text-gray-100">
@@ -407,7 +413,7 @@
                 <td class="px-4 py-3 text-gray-600 dark:text-gray-300">
                   <span
                     v-if="row.group_name"
-                    class="inline-flex max-w-full items-center truncate rounded bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200"
+                    class="usage-claim-group inline-flex max-w-full items-center truncate px-2 py-0.5 text-xs font-medium"
                     :title="row.group_name"
                   >
                     {{ row.group_name }}
@@ -449,7 +455,7 @@
                 <td class="whitespace-nowrap px-4 py-3 font-mono font-semibold text-emerald-600 dark:text-emerald-300">{{ formatMoney(row.refunded_amount) }}</td>
                 <td class="whitespace-nowrap px-4 py-3 font-mono font-semibold text-gray-800 dark:text-gray-100">{{ Number.isFinite(row.estimated_refund) ? formatMoney(row.estimated_refund!) : '—' }}</td>
                 <td class="px-4 py-3">
-                  <span class="inline-flex whitespace-nowrap rounded-full bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+                  <span class="usage-claim-status whitespace-nowrap">
                     {{ t(`usage.emptyResponse.status.${row.status}`) }}
                   </span>
                 </td>
@@ -503,7 +509,7 @@
 import { exportBilledUsageTokenCount } from '@/utils/usageTokenSource'
 import { formatUsageBillingCost, usageBillingStatusLabel } from '@/utils/usageBillingState'
 import '@/styles/usage-records.css'
-import { PButton, PErrorState, PIcon, PIconButton, PListToolbar, PPageHeader, PSpinner } from '@/components/passion'
+import { PButton, PCombobox, PErrorState, PFilterPanel, PIcon, PIconButton, PListToolbar, PPageHeader, PSelect, PSpinner } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -513,7 +519,6 @@ import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { keysAPI, usageAPI, userGroupsAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'
@@ -545,11 +550,12 @@ import type {
 import type { Column } from '@/components/common/types'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 
+type UsageSelectOption = { value: string | number | boolean | null; label: string; disabled?: boolean }
+
 const { t } = useI18n()
 const appStore = useAppStore()
 const route = useRoute()
 const appearance = usePassionAppearance()
-const filtersOpen = ref(false)
 const activeFilterCount = computed(() => activeTab.value === 'errors'
   ? Object.values(errorFilter.value).filter(value => value !== null && value !== '' && value !== undefined).length
   : [filters.value.api_key_id, filters.value.model, filters.value.group_id, filters.value.request_type, filters.value.native_compaction_v2, filters.value.billing_type, filters.value.billing_mode].filter(value => value !== null && value !== '' && value !== undefined).length)
@@ -594,15 +600,48 @@ const errorFilter = ref<{ model: string | null; category: string; api_key_id: nu
   status_code: null,
 })
 
-const errorKeyOptions = computed<SelectOption[]>(() => [
+type UsageFilterSelectValue = string | number
+type UsageFilterOption = { value: UsageFilterSelectValue; label: string; disabled?: boolean }
+const allFilterValue = '\u0000passion-all'
+const trueFilterValue = '\u0000passion-true'
+const falseFilterValue = '\u0000passion-false'
+
+const encodeFilterValue = (value: UsageSelectOption['value'] | undefined): UsageFilterSelectValue => {
+  if (value == null) return allFilterValue
+  if (typeof value === 'boolean') return value ? trueFilterValue : falseFilterValue
+  return value
+}
+
+const decodeFilterValue = (value: UsageFilterSelectValue): string | number | boolean | null => {
+  if (value === allFilterValue) return null
+  if (value === trueFilterValue) return true
+  if (value === falseFilterValue) return false
+  return value
+}
+
+const toPassionOptions = (options: readonly UsageSelectOption[]): UsageFilterOption[] => options.map(option => ({
+  value: encodeFilterValue(option.value),
+  label: option.label,
+  disabled: option.disabled,
+}))
+
+const errorKeyOptions = computed<UsageSelectOption[]>(() => [
   { value: null, label: t('usage.errors.allKeys') },
   ...apiKeys.value.map((k) => ({ value: k.id, label: k.name })),
 ])
+const passionErrorKeyOptions = computed(() => toPassionOptions(errorKeyOptions.value))
+const errorKeySelectValue = computed<UsageFilterSelectValue>({
+  get: () => encodeFilterValue(errorFilter.value.api_key_id),
+  set: value => {
+    const decoded = decodeFilterValue(value)
+    errorFilter.value.api_key_id = decoded === null ? null : Number(decoded)
+  },
+})
 
 // 模型候选取自当前已加载错误中出现过的模型；creatable 允许输入任意片段做后端模糊。
-const errorModelOptions = computed<SelectOption[]>(() => {
+const errorModelOptions = computed<Array<{ value: string; label: string }>>(() => {
   const seen = new Set<string>()
-  const opts: SelectOption[] = []
+  const opts: Array<{ value: string; label: string }> = []
   for (const r of errorRows.value) {
     if (r.model && !seen.has(r.model)) {
       seen.add(r.model)
@@ -611,20 +650,30 @@ const errorModelOptions = computed<SelectOption[]>(() => {
   }
   return opts
 })
+const errorModelSelectQuery = ref('')
 
 const errorCategoryCodes = ['auth', 'rate_limit', 'quota', 'invalid_request', 'service_unavailable', 'upstream', 'internal', 'cyber']
 
-const errorCategoryOptions = computed<SelectOption[]>(() => [
+const errorCategoryOptions = computed<UsageSelectOption[]>(() => [
   { value: '', label: t('usage.errors.allCategories') },
   ...errorCategoryCodes.map((c) => ({ value: c, label: t('usage.errors.categories.' + c) })),
 ])
+const passionErrorCategoryOptions = computed(() => toPassionOptions(errorCategoryOptions.value))
 
 // 状态码候选用固定常用列表(与管理端 UsageFilters 共用常量),不受当前页数据限制:
 // 后端 status_code 过滤对全量生效,若只列当前页出现过的码,用户就选不到仅在后续页的码。
-const errorStatusOptions = computed<SelectOption[]>(() => [
+const errorStatusOptions = computed<UsageSelectOption[]>(() => [
   { value: null, label: t('usage.errors.allStatuses') },
   ...COMMON_ERROR_STATUS_CODES.map((c) => ({ value: c, label: String(c) })),
 ])
+const passionErrorStatusOptions = computed(() => toPassionOptions(errorStatusOptions.value))
+const errorStatusSelectValue = computed<UsageFilterSelectValue>({
+  get: () => encodeFilterValue(errorFilter.value.status_code),
+  set: value => {
+    const decoded = decodeFilterValue(value)
+    errorFilter.value.status_code = decoded === null ? null : Number(decoded)
+  },
+})
 
 const applyErrorFilters = () => {
   errorPage.value = 1
@@ -712,52 +761,111 @@ const sortState = reactive({
   sort_order: 'desc' as 'asc' | 'desc',
 })
 
-const granularityOptions = computed<SelectOption[]>(() => [
+const granularityOptions = computed<UsageSelectOption[]>(() => [
   { value: 'day', label: t('admin.dashboard.day') },
   { value: 'hour', label: t('admin.dashboard.hour') },
 ])
-const requestTypeOptions = computed<SelectOption[]>(() => [
+const passionGranularityOptions = computed(() => toPassionOptions(granularityOptions.value))
+const requestTypeOptions = computed<UsageSelectOption[]>(() => [
   { value: null, label: t('admin.usage.allTypes') },
   { value: 'ws_v2', label: t('usage.ws') },
   { value: 'live', label: t('usage.live') },
   { value: 'stream', label: t('usage.stream') },
   { value: 'sync', label: t('usage.sync') },
 ])
-const compactionOptions = computed<SelectOption[]>(() => [
+const passionRequestTypeOptions = computed(() => toPassionOptions(requestTypeOptions.value))
+const requestTypeSelectValue = computed<UsageFilterSelectValue>({
+  get: () => encodeFilterValue(filters.value.request_type),
+  set: value => {
+    const decoded = decodeFilterValue(value)
+    filters.value.request_type = decoded === null ? undefined : decoded as UsageQueryParams['request_type']
+  },
+})
+const compactionOptions = computed<UsageSelectOption[]>(() => [
   { value: null, label: t('usage.allCompactionTypes') },
   { value: true, label: t('usage.compactionOnly') },
 ])
+const passionCompactionOptions = computed(() => toPassionOptions(compactionOptions.value))
+const compactionSelectValue = computed<UsageFilterSelectValue>({
+  get: () => encodeFilterValue(filters.value.native_compaction_v2),
+  set: value => {
+    const decoded = decodeFilterValue(value)
+    filters.value.native_compaction_v2 = decoded === null ? null : Boolean(decoded)
+  },
+})
 // 订阅功能关闭后只剩余额计费，「计费类型」筛选（余额/订阅）失去意义，整块隐藏。
 const subscriptionFeatureEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
-const billingTypeOptions = computed<SelectOption[]>(() => [
+const billingTypeOptions = computed<UsageSelectOption[]>(() => [
   { value: null, label: t('admin.usage.allBillingTypes') },
   { value: 0, label: t('admin.usage.billingTypeBalance') },
   { value: 1, label: t('admin.usage.billingTypeSubscription') },
 ])
-const billingModeOptions = computed<SelectOption[]>(() => [
+const passionBillingTypeOptions = computed(() => toPassionOptions(billingTypeOptions.value))
+const billingTypeSelectValue = computed<UsageFilterSelectValue>({
+  get: () => encodeFilterValue(filters.value.billing_type),
+  set: value => {
+    const decoded = decodeFilterValue(value)
+    filters.value.billing_type = decoded === null ? null : Number(decoded)
+  },
+})
+const billingModeOptions = computed<UsageSelectOption[]>(() => [
   { value: null, label: t('admin.usage.allBillingModes') },
   { value: 'token', label: t('admin.usage.billingModeToken') },
   { value: 'per_request', label: t('admin.usage.billingModePerRequest') },
   { value: 'image', label: t('admin.usage.billingModeImage') },
   { value: 'video', label: t('admin.usage.billingModeVideo') },
 ])
+const passionBillingModeOptions = computed(() => toPassionOptions(billingModeOptions.value))
+const billingModeSelectValue = computed<UsageFilterSelectValue>({
+  get: () => encodeFilterValue(filters.value.billing_mode),
+  set: value => {
+    const decoded = decodeFilterValue(value)
+    filters.value.billing_mode = decoded === null ? null : String(decoded)
+  },
+})
 
 const apiKeys = ref<ApiKey[]>([])
 const groups = ref<Group[]>([])
 const modelOptionValues = ref<string[]>([])
 
-const apiKeyOptions = computed<SelectOption[]>(() => [
+const apiKeyOptions = computed<UsageSelectOption[]>(() => [
   { value: null, label: t('usage.allApiKeys') },
   ...apiKeys.value.map((key) => ({ value: key.id, label: key.name })),
 ])
-const groupOptions = computed<SelectOption[]>(() => [
+const passionApiKeyOptions = computed(() => toPassionOptions(apiKeyOptions.value))
+const apiKeySelectValue = computed<UsageFilterSelectValue>({
+  get: () => encodeFilterValue(filters.value.api_key_id),
+  set: value => {
+    const decoded = decodeFilterValue(value)
+    filters.value.api_key_id = decoded === null ? undefined : Number(decoded)
+  },
+})
+const groupOptions = computed<UsageSelectOption[]>(() => [
   { value: null, label: t('admin.usage.allGroups') },
   ...groups.value.map((group) => ({ value: group.id, label: group.name })),
 ])
-const modelOptions = computed<SelectOption[]>(() => [
+const passionGroupOptions = computed(() => toPassionOptions(groupOptions.value))
+const groupSelectQuery = ref('')
+const groupSelectValue = computed<UsageFilterSelectValue>({
+  get: () => encodeFilterValue(filters.value.group_id),
+  set: value => {
+    const decoded = decodeFilterValue(value)
+    filters.value.group_id = decoded === null ? undefined : Number(decoded)
+  },
+})
+const modelOptions = computed<UsageSelectOption[]>(() => [
   { value: null, label: t('admin.usage.allModels') },
   ...modelOptionValues.value.map((model) => ({ value: model, label: model })),
 ])
+const passionModelOptions = computed(() => toPassionOptions(modelOptions.value))
+const modelSelectQuery = ref('')
+const modelSelectValue = computed<UsageFilterSelectValue>({
+  get: () => encodeFilterValue(filters.value.model),
+  set: value => {
+    const decoded = decodeFilterValue(value)
+    filters.value.model = decoded === null ? undefined : String(decoded)
+  },
+})
 
 const normalizedFilters = computed<UsageQueryParams>(() => {
   const requestType = filters.value.request_type
