@@ -315,7 +315,36 @@ def check(browser, args, width, theme):
             rail_box = rail.bounding_box()
             records_box = records.bounding_box()
             assert rail_box['x'] >= records_box['x'] + records_box['width'] - 1, (width, rail_box, records_box)
+            table = records.locator('.passion-usage-table .table-wrapper')
+            wrapped = table.locator('th > div > span:first-child, td.usage-model-cell > div > span, td.usage-key-cell > span, td.usage-group-cell > span').evaluate_all('''nodes => nodes.filter(node => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return range.getBoundingClientRect().height > parseFloat(getComputedStyle(node).lineHeight) + 1;
+            }).map(node => node.textContent)''')
+            assert not wrapped, ('Short labels must not break across lines', width, theme, wrapped)
+            if table.evaluate('el => el.scrollWidth > el.clientWidth + 1'):
+                identity = table.locator('td.usage-model-cell').first
+                left = identity.bounding_box()['x']
+                table.evaluate('el => { el.scrollLeft = el.scrollWidth }')
+                assert abs(identity.bounding_box()['x'] - left) < 1, ('Model is not pinned', width, theme)
+                table.evaluate('el => { el.scrollLeft = 0 }')
         snapshot('records')
+        for label, amount in [('Token 明细', '450'), ('费用明细', '$0.02600000')]:
+            action = records.get_by_role('button', name=label, exact=True).first
+            if width < 1024:
+                assert action.bounding_box()['height'] >= 44, (width, label, action.bounding_box())
+                action.tap()
+            else:
+                action.hover()
+                expect(page.get_by_role('tooltip').filter(has_text=amount)).to_be_visible()
+                action.press('Enter')
+            breakdown = page.get_by_role('dialog', name=label)
+            expect(breakdown).to_contain_text(amount)
+            assert breakdown.locator('.p-dialog-body').evaluate('el => el.scrollWidth <= el.clientWidth + 1'), (width, label)
+            snapshot('token-detail' if amount == '450' else 'cost-detail')
+            page.keyboard.press('Escape')
+            expect(breakdown).to_have_count(0)
+            expect(action).to_be_focused()
         if width < 1024:
             details = records.locator('.admin-record-details').first
             details.locator('summary').click()
@@ -361,13 +390,16 @@ def check(browser, args, width, theme):
         records.get_by_role('button', name='刷新', exact=True).click()
         expect(records.get_by_text(long_model, exact=True)).to_have_count(3)
         expect(records.get_by_text(long_model, exact=True).first).to_be_visible()
+        records.get_by_text(long_model, exact=True).first.evaluate('el => el.scrollIntoView({block: "center", behavior: "instant"})')
         if width < 1024:
             badge = records.get_by_test_id('request-type-badge').first
             assert badge.bounding_box()['height'] <= 24, ('Request type must stay on one line', width, theme)
+            assert records.locator('.admin-record-content').evaluate_all('els => els.every(el => el.scrollWidth <= el.clientWidth + 1)'), ('Overflowing record', width, theme)
         else:
             table = records.locator('.table-wrapper')
             model_cell = table.locator('tbody tr').first.locator('td').first
-            assert model_cell.bounding_box()['width'] <= 224, (width, 'sticky model', model_cell.bounding_box())
+            assert 144 <= model_cell.bounding_box()['width'] <= 224, (width, 'sticky model', model_cell.bounding_box())
+            assert model_cell.bounding_box()['height'] < 180, (width, 'long model row height', model_cell.bounding_box())
             charge = table.get_by_test_id('usage-primary-charge').first
             assert charge.bounding_box()['x'] + charge.bounding_box()['width'] <= table.bounding_box()['x'] + table.bounding_box()['width'], (
                 width, 'charge off screen', charge.bounding_box(), table.bounding_box())

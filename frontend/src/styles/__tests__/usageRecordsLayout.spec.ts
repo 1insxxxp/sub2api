@@ -38,7 +38,9 @@ describe('usage records responsive layout', () => {
     expect(view).toContain('class="usage-results-panel"')
     expect(view).toContain('class="usage-results-meta"')
     expect(source).toContain('overscroll-behavior-inline: contain;')
-    expect(source).toContain('scrollbar-gutter: stable;')
+    expect(source).toContain('.passion-usage-table > .overflow-auto { overflow: visible; }')
+    expect(source).not.toContain('min-width: 960px;')
+    expect(source).toContain('.passion-usage-table th { white-space: nowrap; }')
   })
 
   it('gives the mobile overview controls a responsive two-item row', () => {

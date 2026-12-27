@@ -42,7 +42,6 @@
 .user-usage-workspace .usage-record-toolbar { display: flex; min-width: 0; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; }
 .user-usage-workspace .usage-record-filter-panel .p-filter-panel-header { min-width: 0; }
 .user-usage-workspace .usage-record-filter-panel .p-filter-panel-leading { min-width: 0; }
-.user-usage-workspace .usage-record-filter-panel .p-filter-panel-content { border-block-start: 1px solid var(--p-color-border-subtle); }
 .user-usage-workspace .usage-record-filter-panel .p-filter-panel-content { container: usage-filters / inline-size; }
 .user-usage-workspace .usage-record-filter-panel .usage-filter-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
@@ -71,15 +70,14 @@
 .user-usage-workspace td:is(.usage-tokens-cell, .usage-cost-cell) { font-variant-numeric: tabular-nums; }
 .user-usage-workspace td.usage-tokens-cell > .flex,
 .user-usage-workspace td.usage-cost-cell > div > .flex { justify-content: flex-end; }
-.user-usage-workspace .passion-usage-table > .overflow-auto,
+.user-usage-workspace .passion-usage-table > .overflow-auto { overflow: visible; }
 .user-usage-workspace .passion-usage-table .table-wrapper {
   max-inline-size: 100%;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
-  scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
-.user-usage-workspace .passion-usage-table .table-wrapper > table { min-width: 960px; }
+.user-usage-workspace .passion-usage-table th { white-space: nowrap; }
 .usage-empty-response-intro { min-width: 0; padding-block: 8px; }
 .usage-claim-rules { display: flex; flex-wrap: wrap; gap: 6px; font: var(--p-type-caption); color: var(--p-color-text-secondary); }
 .usage-claim-rules li { padding: 4px 8px; background: var(--p-color-surface-muted); border-radius: var(--p-radius-small); }
@@ -236,9 +234,6 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-wor
 .usage-claim-money-refund { color: var(--p-color-success); }
 .usage-claim-cell-status { white-space: nowrap; }
 .usage-claim-status { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: var(--p-radius-control); background: var(--p-color-brand-soft); color: var(--p-color-brand); font: var(--p-type-caption); font-weight: 600; }
-.usage-token-popover > div { max-width: calc(100vw - 16px); border-color: var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-raised); color: var(--p-color-text); box-shadow: var(--p-color-shadow-popover); }
-.usage-token-popover :is(.text-white, .text-gray-300) { color: var(--p-color-text); }
-.usage-token-popover .text-gray-400 { color: var(--p-color-text-secondary); }
 .usage-error-detail .p-dialog-body > div > .grid { min-width: 0; }
 .usage-error-detail :is(.text-gray-900, .text-dark-100) { color: var(--p-color-text); overflow-wrap: anywhere; }
 .usage-error-detail :is(.text-gray-500, .text-dark-400) { color: var(--p-color-text-secondary); }
@@ -248,6 +243,9 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-wor
   .user-usage-workspace .passion-usage-stats { gap: 12px 16px; }
   .user-usage-workspace .usage-range-bar { padding-block-start: 12px; }
   .user-usage-workspace .usage-results-meta { padding-inline: 2px; }
+  .user-usage-workspace .usage-empty-response-mobile-list { gap: 0; padding: 0; }
+  .user-usage-workspace .usage-empty-response-mobile-list .usage-claim-card { border: 0; border-radius: 0; padding: 14px; }
+  .user-usage-workspace .usage-empty-response-mobile-list .usage-claim-card + .usage-claim-card { border-block-start: 1px solid var(--p-color-border-subtle); }
   .user-usage-workspace .workspace-records .admin-table-mobile-row { margin: 0; padding: 12px 14px 4px; border: 0; border-radius: 0; }
   .user-usage-workspace .workspace-records .admin-table-mobile-row + .admin-table-mobile-row { border-block-start: 1px solid var(--p-color-border-subtle); }
   .user-usage-workspace .workspace-records .admin-record-content :is(.admin-record-header, .admin-record-summary) { padding-block: 0; }

@@ -218,16 +218,10 @@
                 </div>
               </div>
             </div>
-            <!-- Token Detail Tooltip -->
-            <div
-              class="group relative"
-              @mouseenter="showTokenTooltip($event, row)"
-              @mouseleave="hideTokenTooltip"
-            >
-              <div class="flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-100 transition-colors group-hover:bg-blue-100 dark:bg-gray-700 dark:group-hover:bg-blue-900/50">
-                <Icon name="infoCircle" size="xs" class="text-gray-400 group-hover:text-blue-500 dark:text-gray-500 dark:group-hover:text-blue-400" />
-              </div>
-            </div>
+            <PIconButton class="group relative usage-detail-trigger" size="compact" icon="infoCircle" :tooltip="false"
+              :label="t('usage.tokenDetails')" aria-haspopup="dialog"
+              @mouseenter="showDetail($event, row, 'tokens')" @mouseleave="hidePreview"
+              @click.stop="showDetail($event, row, 'tokens', true)" />
           </div>
         </template>
 
@@ -248,16 +242,10 @@
                 :title="t('admin.usage.longContextPricingTooltip')"
                 class="inline-flex items-center rounded px-1 py-px text-[10px] font-semibold leading-tight bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/30"
               >{{ t('admin.usage.longContext') }}</span>
-              <!-- Cost Detail Tooltip -->
-              <div
-                class="group relative"
-                @mouseenter="showTooltip($event, row)"
-                @mouseleave="hideTooltip"
-              >
-                <div class="flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-100 transition-colors group-hover:bg-blue-100 dark:bg-gray-700 dark:group-hover:bg-blue-900/50">
-                  <Icon name="infoCircle" size="xs" class="text-gray-400 group-hover:text-blue-500 dark:text-gray-500 dark:group-hover:text-blue-400" />
-                </div>
-              </div>
+              <PIconButton class="group relative usage-detail-trigger" size="compact" icon="infoCircle" :tooltip="false"
+                :label="t('usage.costDetails')" aria-haspopup="dialog"
+                @mouseenter="showDetail($event, row, 'cost')" @mouseleave="hidePreview"
+                @click.stop="showDetail($event, row, 'cost', true)" />
             </div>
             <div v-if="showAccountBilling && row.account_rate_multiplier != null" class="mt-0.5 text-[11px] text-orange-500 dark:text-orange-400">
               A ${{ accountBilled(row).toFixed(6) }}
@@ -372,23 +360,10 @@
     </div>
   </div>
 
-  <!-- Token Tooltip Portal -->
-  <Teleport to="body">
-    <div
-      v-if="tokenTooltipVisible"
-      ref="tokenTooltipEl"
-      class="fixed z-[9999] pointer-events-none"
-      :class="{ 'passion-ui usage-token-popover': passion }"
-      v-bind="passion ? appearance : {}"
-      :style="{
-        left: tokenTooltipPosition.x + 'px',
-        top: tokenTooltipPosition.y + 'px'
-      }"
-    >
-      <div class="whitespace-nowrap rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-xs text-white shadow-xl dark:border-gray-600 dark:bg-gray-800">
-        <div class="space-y-1.5">
+  <UsageBreakdownPanel v-if="detail" :anchor="detail.anchor" :expanded="detail.expanded"
+    :title="t(detail.kind === 'tokens' ? 'usage.tokenDetails' : 'usage.costDetails')" @close="detail = null">
+        <div v-if="tokenTooltipData" class="space-y-1.5">
           <div>
-            <div class="text-xs font-semibold text-gray-300 mb-1">{{ t('usage.tokenDetails') }}</div>
             <div v-if="tokenTooltipData && !hasImageInputTokens(tokenTooltipData)" class="flex items-center justify-between gap-4">
               <span class="text-gray-400">{{ t(showBilledTokens ? 'usage.billedInputTokens' : 'admin.usage.inputTokens') }}</span>
               <span class="font-medium text-white">{{ displayUsageTokens(tokenTooltipData, 'input') }}</span>
@@ -467,27 +442,9 @@
             <span data-testid="token-total" class="font-semibold text-blue-400">{{ displayUsageTokenTotal(tokenTooltipData) }}</span>
           </div>
         </div>
-        <div class="absolute right-full top-1/2 h-0 w-0 -translate-y-1/2 border-b-[6px] border-r-[6px] border-t-[6px] border-b-transparent border-r-gray-900 border-t-transparent dark:border-r-gray-800"></div>
-      </div>
-    </div>
-  </Teleport>
-
-  <!-- Cost Tooltip Portal -->
-  <Teleport to="body">
-    <div
-      v-if="tooltipVisible && !isUsageBillingPending(tooltipData)"
-      ref="tooltipEl"
-      class="fixed z-[9999] pointer-events-none"
-      :style="{
-        left: tooltipPosition.x + 'px',
-        top: tooltipPosition.y + 'px'
-      }"
-    >
-      <div class="whitespace-nowrap rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-xs text-white shadow-xl dark:border-gray-600 dark:bg-gray-800">
-        <div class="space-y-1.5">
+        <div v-else-if="tooltipData && !isUsageBillingPending(tooltipData)" class="space-y-1.5">
           <!-- Cost Breakdown -->
           <div class="mb-2 border-b border-gray-700 pb-1.5">
-            <div class="text-xs font-semibold text-gray-300 mb-1">{{ t('usage.costDetails') }}</div>
             <div v-if="tooltipData && tooltipData.input_cost > 0" class="flex items-center justify-between gap-4">
               <span class="text-gray-400">{{ t('admin.usage.inputCost') }}</span>
               <span class="font-medium text-white">${{ tooltipData.input_cost.toFixed(8) }}</span>
@@ -615,19 +572,14 @@
             </div>
           </template>
         </div>
-        <div class="absolute right-full top-1/2 h-0 w-0 -translate-y-1/2 border-b-[6px] border-r-[6px] border-t-[6px] border-b-transparent border-r-gray-900 border-t-transparent dark:border-r-gray-800"></div>
-      </div>
-    </div>
-  </Teleport>
+  </UsageBreakdownPanel>
 </template>
 
 <script setup lang="ts">
-import { usePassionAppearance } from '@/composables/usePassionAppearance'
-import { computed, nextTick, ref, type Ref } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime, formatReasoningEffort, reasoningEffortValuesEqual } from '@/utils/format'
-import { getTooltipPosition } from '@/utils/floatingPanel'
 import { formatCacheTokens, formatMultiplier } from '@/utils/formatters'
 import { formatTokenPricePerMillion } from '@/utils/usagePricing'
 import { getUsageServiceTierLabel } from '@/utils/usageServiceTier'
@@ -675,7 +627,8 @@ function accountBilled(row: { total_cost?: number | null; account_stats_cost?: n
 
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import { PEmptyState } from '@/components/passion'
+import { PEmptyState, PIconButton } from '@/components/passion'
+import UsageBreakdownPanel from '@/components/usage/UsageBreakdownPanel.vue'
 import IpGeoCell from '@/components/common/IpGeoCell.vue'
 import IpGeoBatchToolbar from '@/components/common/IpGeoBatchToolbar.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -722,7 +675,6 @@ const emit = defineEmits<{
   compensationClaim: [row: AdminUsageLog]
 }>()
 const { t } = useI18n()
-const appearance = usePassionAppearance()
 const appStore = useAppStore()
 const copiedRequestId = ref<string | null>(null)
 const displayUsageTokens = (row: AdminUsageLog, field: 'input' | 'output'): string =>
@@ -858,17 +810,18 @@ const copyRequestId = (requestId: string) => copyIdentifier(requestId, t('admin.
 const copyUpstreamRequestId = (upstreamRequestId: string) =>
   copyIdentifier(upstreamRequestId, t('admin.usage.upstreamRequestIdCopied'))
 
-// Tooltip state - cost
-const tooltipVisible = ref(false)
-const tooltipPosition = ref({ x: 0, y: 0 })
-const tooltipEl = ref<HTMLElement | null>(null)
-const tooltipData = ref<AdminUsageLog | null>(null)
-
-// Tooltip state - token
-const tokenTooltipVisible = ref(false)
-const tokenTooltipPosition = ref({ x: 0, y: 0 })
-const tokenTooltipEl = ref<HTMLElement | null>(null)
-const tokenTooltipData = ref<AdminUsageLog | null>(null)
+type DetailKind = 'tokens' | 'cost'
+const detail = shallowRef<{ kind: DetailKind; row: AdminUsageLog; anchor: HTMLElement; expanded: boolean } | null>(null)
+const tokenTooltipData = computed(() => detail.value?.kind === 'tokens' ? detail.value.row : null)
+const tooltipData = computed(() => detail.value?.kind === 'cost' ? detail.value.row : null)
+function showDetail(event: MouseEvent, row: AdminUsageLog, kind: DetailKind, expanded = false) {
+  if (detail.value?.expanded || !(event.currentTarget instanceof HTMLElement)) return
+  detail.value = { kind, row, anchor: event.currentTarget, expanded }
+}
+function hidePreview() {
+  if (!detail.value?.expanded) detail.value = null
+}
+watch(() => props.data, () => { detail.value = null })
 
 const getRequestTypeLabel = (row: AdminUsageLog): string => {
   const requestType = resolveUsageRequestType(row)
@@ -906,57 +859,13 @@ const formatDuration = (ms: number | null | undefined): string => {
   return `${Math.floor(totalSec / 3600)}h ${Math.floor((totalSec % 3600) / 60)}m`
 }
 
-// 浮层默认放在图标右侧，放不下时翻到左侧或贴视口边缘（见 getTooltipPosition）
-const placeTooltip = async (
-  rect: DOMRect,
-  tipEl: Ref<HTMLElement | null>,
-  position: Ref<{ x: number; y: number }>
-) => {
-  // 先放在左上角渲染，测量时宽度不受右侧剩余空间挤压
-  position.value = { x: 0, y: 0 }
-  await nextTick()
-  if (!tipEl.value) return
-  const { width, height } = tipEl.value.getBoundingClientRect()
-  const { left, top } = getTooltipPosition(
-    rect,
-    { width, height },
-    document.documentElement.clientWidth || window.innerWidth,
-    window.innerHeight,
-    'right'
-  )
-  position.value = { x: left, y: top }
-}
-
-// Cost tooltip functions
-const showTooltip = (event: MouseEvent, row: AdminUsageLog) => {
-  const target = event.currentTarget as HTMLElement
-  const rect = target.getBoundingClientRect()
-  tooltipData.value = row
-  tooltipVisible.value = true
-  placeTooltip(rect, tooltipEl, tooltipPosition)
-}
-
-const hideTooltip = () => {
-  tooltipVisible.value = false
-  tooltipData.value = null
-}
-
-// Token tooltip functions
-const showTokenTooltip = (event: MouseEvent, row: AdminUsageLog) => {
-  const target = event.currentTarget as HTMLElement
-  const rect = target.getBoundingClientRect()
-  tokenTooltipData.value = row
-  tokenTooltipVisible.value = true
-  placeTooltip(rect, tokenTooltipEl, tokenTooltipPosition)
-}
-
-const hideTokenTooltip = () => {
-  tokenTooltipVisible.value = false
-  tokenTooltipData.value = null
-}
 </script>
 
 <style scoped>
+.usage-detail-trigger { flex: none; color: var(--p-color-text-secondary); }
+@media (max-width: 1023px) {
+  .usage-detail-trigger.p-icon-button { min-width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
+}
 @media (max-width: 767px) {
   .usage-mobile-cards :deep(.admin-record-identity) { min-width: 0; gap: 0.25rem; }
   .usage-mobile-cards :deep(.admin-record-title),

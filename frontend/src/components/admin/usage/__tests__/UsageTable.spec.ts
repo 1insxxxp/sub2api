@@ -171,6 +171,33 @@ const baseImageRow = {
 }
 
 describe('admin UsageTable tooltip', () => {
+  it('lets touch and keyboard users inspect the same token and charge data without exposing admin fields', async () => {
+    const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', cache_read_tokens: 456, input_tokens: 123 }
+    const wrapper = mount(UsageTable, {
+      props: { data: [row], columns: [], passion: true, showUsageDiagnostics: false, showAccountBilling: false },
+      global: { stubs: { DataTable: DataTableStub, Icon: true, Teleport: true } },
+    })
+    try {
+      const tokens = wrapper.get('button[aria-label="usage.tokenDetails"]')
+      await tokens.trigger('mouseenter')
+      expect(wrapper.get('[role="tooltip"]').text()).toContain('456')
+      await tokens.trigger('click')
+      await tokens.trigger('mouseleave')
+      expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+      expect(wrapper.get('dialog').text()).toContain('456')
+      expect(wrapper.get('dialog').text()).not.toContain('usage.inputTokensSource')
+      await wrapper.get('dialog').trigger('cancel')
+      expect(wrapper.find('dialog').exists()).toBe(false)
+      await wrapper.get('button[aria-label="Cost Breakdown"]').trigger('click')
+      expect(wrapper.get('dialog').text()).toContain('$0.40000000')
+      expect(wrapper.get('dialog').text()).not.toContain('Account billed')
+      await wrapper.setProps({ data: [] })
+      expect(wrapper.find('dialog').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('shows the two OpenAI cache-write buckets without Anthropic lifetime labels', async () => {
     const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', cache_creation_tokens: 2399, cache_creation_30m_tokens: 9, cache_creation_12h_tokens: 2390 }
     const wrapper = mount(UsageTable, {

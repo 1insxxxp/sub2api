@@ -3495,6 +3495,9 @@
           "path": "frontend/src/components/admin/usage/UsageTable.vue"
         },
         {
+          "path": "frontend/src/components/usage/UsageBreakdownPanel.vue"
+        },
+        {
           "path": "frontend/src/components/user/UserErrorRequestsTable.vue"
         },
         {
@@ -3532,7 +3535,8 @@
         "frontend/src/components/common/__tests__/DateRangePicker.calendar.spec.ts",
         "frontend/src/components/passion/__tests__/dateRangePicker.spec.ts",
         "frontend/src/styles/__tests__/usageRecordsLayout.spec.ts",
-        "frontend/passion-preview/check_usage.py"
+        "frontend/passion-preview/check_usage.py",
+        "frontend/src/components/usage/UsageBreakdownPanel.vue"
       ]
     },
     {
