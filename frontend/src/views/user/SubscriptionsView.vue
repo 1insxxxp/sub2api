@@ -1,14 +1,16 @@
 <template>
   <AppLayout>
-    <div v-if="loading" class="subscriptions" role="status" :aria-label="t('common.loading')">
-      <PSkeleton v-for="n in 2" :key="n" :lines="5" />
-    </div>
-    <PErrorState v-else-if="failed" role="alert" :title="t('common.error')" :message="t('userSubscriptions.failedToLoad')"
-      retryable :retry-label="t('common.retry')" @retry="loadSubscriptions" />
-    <PEmptyState v-else-if="!subscriptions.length" illustration="empty"
-      :title="t('userSubscriptions.noActiveSubscriptions')" :description="t('userSubscriptions.noActiveSubscriptionsDesc')" />
-    <div v-else class="subscriptions">
-      <PRecordCard v-for="{ subscription, quotas } in records" :key="subscription.id" class="subscription">
+    <div v-bind="appearance" class="passion-ui user-workspace subscriptions-page">
+      <PPageHeader :title="t('userSubscriptions.title')" :description="t('userSubscriptions.description')" />
+      <div v-if="loading" class="subscriptions" role="status" :aria-label="t('common.loading')">
+        <PSkeleton v-for="n in 2" :key="n" :lines="5" />
+      </div>
+      <PErrorState v-else-if="failed" role="alert" :title="t('common.error')" :message="t('userSubscriptions.failedToLoad')"
+        retryable :retry-label="t('common.retry')" @retry="loadSubscriptions" />
+      <PEmptyState v-else-if="!subscriptions.length" illustration="empty"
+        :title="t('userSubscriptions.noActiveSubscriptions')" :description="t('userSubscriptions.noActiveSubscriptionsDesc')" />
+      <div v-else class="subscriptions">
+        <PRecordCard v-for="{ subscription, quotas } in records" :key="subscription.id" class="subscription">
         <template #identity>
           <div class="subscription-title">
             <h2>{{ subscription.group?.name || `Group #${subscription.group_id}` }}</h2>
@@ -19,25 +21,31 @@
           <PStatusBadge :tone="statusTones[subscription.status]" :label="t(`userSubscriptions.status.${subscription.status}`)" />
         </template>
         <template #summary>
-          <p v-if="subscription.group?.description" class="subscription-description">{{ subscription.group.description }}</p>
-          <div class="subscription-rates">
-            <span>{{ t('payment.planCard.rate') }} ×{{ subscription.group?.rate_multiplier ?? 1 }}</span>
-            <span v-if="hasPeakRate(subscription.group)" class="subscription-peak">
-              {{ t('payment.planCard.peakRate') }} {{ formatPeakRateWindow(subscription.group, timezone) }}
-            </span>
-          </div>
-          <div v-for="quota in quotas" :key="quota.period" class="subscription-quota">
-            <div class="subscription-line">
-              <span>{{ t(`userSubscriptions.${quota.period}`) }}</span>
-              <strong>{{ quota.amount }}</strong>
+          <div class="subscription-summary">
+            <div class="subscription-meta">
+              <p v-if="subscription.group?.description" class="subscription-description">{{ subscription.group.description }}</p>
+              <div class="subscription-rates">
+                <span>{{ t('payment.planCard.rate') }} ×{{ subscription.group?.rate_multiplier ?? 1 }}</span>
+                <span v-if="hasPeakRate(subscription.group)" class="subscription-peak">
+                  {{ t('payment.planCard.peakRate') }} {{ formatPeakRateWindow(subscription.group, timezone) }}
+                </span>
+              </div>
             </div>
-            <PProgress :label="`${subscription.group?.name || subscription.group_id} ${t(`userSubscriptions.${quota.period}`)}`"
-              :value="quota.value" :tone="quota.tone" :value-text="quota.amount" />
-            <p v-if="quota.window">{{ quota.window }}</p>
-          </div>
-          <div v-if="!quotas.length" class="subscription-unlimited">
-            <PBadge tone="success">{{ t('userSubscriptions.unlimited') }}</PBadge>
-            <span>{{ t('userSubscriptions.unlimitedDesc') }}</span>
+            <div v-if="quotas.length" class="subscription-quotas">
+              <div v-for="quota in quotas" :key="quota.period" class="subscription-quota">
+                <div class="subscription-line">
+                  <span>{{ t(`userSubscriptions.${quota.period}`) }}</span>
+                  <strong>{{ quota.amount }}</strong>
+                </div>
+                <PProgress :label="`${subscription.group?.name || subscription.group_id} ${t(`userSubscriptions.${quota.period}`)}`"
+                  :value="quota.value" :tone="quota.tone" :value-text="quota.amount" />
+                <p v-if="quota.window">{{ quota.window }}</p>
+              </div>
+            </div>
+            <div v-else class="subscription-unlimited">
+              <PBadge tone="success">{{ t('userSubscriptions.unlimited') }}</PBadge>
+              <span>{{ t('userSubscriptions.unlimitedDesc') }}</span>
+            </div>
           </div>
         </template>
         <template #details>
@@ -55,7 +63,8 @@
             {{ t('payment.renewNow') }}
           </PButton>
         </template>
-      </PRecordCard>
+        </PRecordCard>
+      </div>
     </div>
   </AppLayout>
 </template>
@@ -68,13 +77,15 @@ import { useAppStore } from '@/stores/app'
 import subscriptionsAPI from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { PBadge, PButton, PEmptyState, PErrorState, PProgress, PRecordCard, PSkeleton, PStatusBadge, type Tone } from '@/components/passion'
+import { PBadge, PButton, PEmptyState, PErrorState, PPageHeader, PProgress, PRecordCard, PSkeleton, PStatusBadge, type Tone } from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { platformLabel } from '@/utils/platformColors'
 import { getExpirationDateRelation, getRemainingDurationParts, isOneTimeDailyQuota } from '@/utils/subscriptionQuota'
 
 const { t } = useI18n()
+const appearance = usePassionAppearance()
 const router = useRouter()
 const appStore = useAppStore()
 const subscriptions = ref<UserSubscription[]>([])
@@ -147,27 +158,46 @@ onMounted(loadSubscriptions)
 </script>
 
 <style scoped>
-.subscriptions { display: grid; gap: var(--p-space-16); grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
-.subscription { background: var(--p-color-surface); min-width: 0; grid-template-rows: auto 1fr auto; gap: var(--p-space-16); }
-.subscription :deep(header) { align-items: start; }
+.subscriptions { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); }
+.subscription { min-width: 0; background: var(--p-color-surface); grid-template-rows: auto 1fr auto; gap: var(--p-space-16); padding: var(--p-space-20); }
+.subscription :deep(header) { align-items: start; gap: var(--p-space-12); }
+.subscription :deep(header > div) { min-width: 0; }
 .subscription :deep(.p-status) { flex: none; line-height: 24px; }
-.subscription :deep(.p-record-summary) { grid-template-columns: minmax(0, 1fr); align-content: start; }
+.subscription :deep(.p-record-summary) { min-width: 0; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .subscription-title, .subscription-line, .subscription-rates, .subscription-unlimited {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--p-space-8);
 }
 .subscription-title h2 { overflow-wrap: anywhere; min-width: 0; }
 .subscription-title .p-badge { max-width: 100%; }
-.subscription-description, .subscription-rates, .subscription-unlimited { color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.subscription-summary { display: grid; min-width: 0; gap: var(--p-space-16); }
+.subscription-meta { display: grid; min-width: 0; gap: var(--p-space-8); }
+.subscription-description { color: var(--p-color-text-secondary); font: var(--p-type-body); overflow-wrap: anywhere; }
+.subscription-rates, .subscription-unlimited { color: var(--p-color-text-secondary); font: var(--p-type-label); }
 .subscription-peak { color: var(--p-color-warning); }
-.subscription-quota { display: grid; gap: var(--p-space-6); }
-.subscription-line { justify-content: space-between; }
+.subscription-quotas { display: grid; min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block-start: 1px solid var(--p-color-border-subtle); padding-block-start: var(--p-space-16); }
+.subscription-quota { display: grid; min-width: 0; align-content: start; gap: var(--p-space-8); padding-inline: var(--p-space-16); }
+.subscription-quota:first-child { padding-inline-start: 0; }
+.subscription-quota + .subscription-quota { border-inline-start: 1px solid var(--p-color-border-subtle); }
+.subscription-line { min-width: 0; justify-content: space-between; gap: var(--p-space-8); color: var(--p-color-text-secondary); font: var(--p-type-label); }
 .subscription-line strong { font-weight: 600; margin-inline-start: auto; text-align: end; }
 .subscription-quota p, .subscription-expiry > span:first-child { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
 .subscription :deep(.p-record-footer) { padding-block-start: var(--p-space-12); border-block-start: 1px solid var(--p-color-border-subtle); }
-.subscription-expiry { display: grid; min-width: 0; flex: 1 1 150px; font: var(--p-type-label); }
+.subscription-expiry { display: grid; min-width: 0; flex: 1 1 150px; gap: var(--p-space-4); font: var(--p-type-label); }
+.subscription-expiry time[data-tone='danger'] { color: var(--p-color-danger); }
+.subscription-expiry time[data-tone='warning'] { color: var(--p-color-warning); }
 .subscription .p-button { min-height: var(--p-size-touch-target); }
+@media (min-width: 1024px) {
+  .subscription :deep(.p-record-footer) { align-items: center; }
+}
 @media (max-width: 639px) {
-  .subscription :deep(header) { flex-direction: column; align-items: start; gap: var(--p-space-4); }
+  .subscriptions { gap: var(--p-space-8); }
+  .subscription { gap: var(--p-space-12); padding: var(--p-space-16); }
+  .subscription :deep(header) { flex-direction: column; align-items: start; gap: var(--p-space-8); }
   .subscription :deep(header > div) { width: 100%; }
+  .subscription-quotas { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); padding-block-start: var(--p-space-12); }
+  .subscription-quota { padding-inline: 0; }
+  .subscription-quota + .subscription-quota { border-inline-start: 0; border-block-start: 1px solid var(--p-color-border-subtle); padding-block-start: var(--p-space-12); }
+  .subscription :deep(.p-record-footer) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); }
+  .subscription .p-button { width: 100%; }
 }
 </style>

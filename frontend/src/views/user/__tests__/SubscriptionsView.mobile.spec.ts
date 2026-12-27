@@ -63,6 +63,18 @@ describe('SubscriptionsView records', () => {
       [1, 7, 30].map(days => `userSubscriptions.resetIn ${days}d 0h`))
   })
 
+  it('keeps subscription metadata separate from the three quota measures', async () => {
+    const wrapper = render()
+    await flushPromises()
+    expect(wrapper.find('.subscription-summary').exists()).toBe(true)
+    expect(wrapper.find('.subscription-meta').text()).toContain(group.description)
+    expect(wrapper.find('.subscription-meta').text()).toContain('×0.5')
+    expect(wrapper.findAll('.subscription-quotas .subscription-quota')).toHaveLength(3)
+    expect(wrapper.find('.subscription-quotas').text()).toContain('userSubscriptions.daily')
+    expect(wrapper.find('.subscription-quotas').text()).toContain('userSubscriptions.weekly')
+    expect(wrapper.find('.subscription-quotas').text()).toContain('userSubscriptions.monthly')
+  })
+
   it('uses expiration instead of a reset for one-time daily allowances', async () => {
     load.mockResolvedValueOnce([{ ...subscription, expires_at: '2026-12-21T11:30:00Z', weekly_window_start: null }])
     const wrapper = render()
