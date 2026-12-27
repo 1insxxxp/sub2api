@@ -141,7 +141,7 @@
               <PSelect v-model="errorStatusSelectValue" :label="t('usage.errors.status')" :options="passionErrorStatusOptions" @update:model-value="applyErrorFilters" />
             </div>
           </div>
-          <div v-else-if="activeTab === 'usage'" class="usage-filter-grid">
+          <div v-else-if="activeTab === 'usage'" class="usage-filter-grid usage-log-filters">
             <div class="min-w-0">
               <span class="input-label">{{ t('usage.apiKeyFilter') }}</span>
               <PSelect v-model="apiKeySelectValue" :label="t('usage.apiKeyFilter')" :options="passionApiKeyOptions" @update:model-value="applyFilters" />
@@ -1296,11 +1296,11 @@ const DEFAULT_HIDDEN_COLUMNS = ['user_agent']
 const HIDDEN_COLUMNS_KEY = 'user-usage-hidden-columns'
 
 const allColumns = computed<Column[]>(() => [
-  { key: 'model', label: t('usage.model'), sortable: true },
-  { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
-  { key: 'group', label: t('admin.usage.group'), sortable: false },
-  { key: 'tokens', label: t('usage.billedTokens'), sortable: false },
-  { key: 'cost', label: t('usage.cost'), sortable: false },
+  { key: 'model', label: t('usage.model'), sortable: true, class: 'usage-model-cell' },
+  { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false, class: 'usage-key-cell' },
+  { key: 'group', label: t('admin.usage.group'), sortable: false, class: 'usage-group-cell' },
+  { key: 'tokens', label: t('usage.billedTokens'), sortable: false, align: 'end', class: 'usage-tokens-cell' },
+  { key: 'cost', label: t('usage.cost'), sortable: false, align: 'end', class: 'usage-cost-cell' },
   { key: 'created_at', label: t('usage.time'), sortable: true },
   { key: 'latency', label: t('usage.latency'), sortable: false },
   { key: 'stream', label: t('usage.type'), sortable: false },

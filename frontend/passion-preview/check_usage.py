@@ -170,6 +170,15 @@ def check(browser, args, width, theme):
             filter_columns = records.locator('.usage-filter-grid').first.evaluate(
                 'el => getComputedStyle(el).gridTemplateColumns.split(" ").length')
             assert filter_columns >= 2, ('Desktop filters should use available horizontal space', width, filter_columns)
+            filter_rows = records.locator('.usage-filter-grid > div').evaluate_all('''fields => {
+              const rows = new Map();
+              for (const field of fields) {
+                const y = Math.round(field.getBoundingClientRect().bottom);
+                rows.set(y, (rows.get(y) || 0) + 1);
+              }
+              return [...rows.values()];
+            }''')
+            assert filter_rows == ([7] if filter_box['width'] >= 1088 else [3, 4]), (width, filter_rows)
         else:
             expect(filter_content).to_be_hidden()
             snapshot('filters-collapsed')
@@ -340,6 +349,15 @@ def check(browser, args, width, theme):
         if width < 1024:
             badge = records.get_by_test_id('request-type-badge').first
             assert badge.bounding_box()['height'] <= 24, ('Request type must stay on one line', width, theme)
+        else:
+            table = records.locator('.table-wrapper')
+            model_cell = table.locator('tbody tr').first.locator('td').first
+            assert model_cell.bounding_box()['width'] <= 224, (width, 'sticky model', model_cell.bounding_box())
+            charge = table.get_by_test_id('usage-primary-charge').first
+            assert charge.bounding_box()['x'] + charge.bounding_box()['width'] <= table.bounding_box()['x'] + table.bounding_box()['width'], (
+                width, 'charge off screen', charge.bounding_box(), table.bounding_box())
+            # The sticky cell's shadow deliberately extends past the column edge.
+            assert model_cell.locator(':scope > div').evaluate('e => e.scrollWidth <= e.clientWidth + 1'), (width, 'clipped model')
         snapshot('long-records')
         empty_records = True
         page.reload()
