@@ -25,20 +25,31 @@ const panel = ref<InstanceType<typeof SupportPanel>>()
 const windowElement = ref<HTMLElement>()
 const viewport = useVisibleViewport()
 const visible = ref(document.visibilityState !== 'hidden')
+const collapseStoragePrefix = 'onsite-support:toolbar-collapsed:v1'
 const isReadingRoute = () => route.path === '/usage' || route.path === '/affiliate'
-const collapseKey = 'onsite-support:toolbar-collapsed:v1'
-function readCollapsed() {
+function collapseKey(userId = auth.user?.id) {
+  return userId ? `${collapseStoragePrefix}:${userId}` : collapseStoragePrefix
+}
+function readCollapsed(userId = auth.user?.id) {
   try {
-    const saved = localStorage.getItem(collapseKey)
+    const saved = localStorage.getItem(collapseKey(userId))
     if (saved === 'true' || saved === 'false') return saved === 'true'
+    if (userId) {
+      const legacy = localStorage.getItem(collapseStoragePrefix)
+      if (legacy === 'true' || legacy === 'false') {
+        localStorage.setItem(collapseKey(userId), legacy)
+        localStorage.removeItem(collapseStoragePrefix)
+        return legacy === 'true'
+      }
+    }
   } catch { /* Keep tools usable when browser storage is unavailable. */ }
-  return isReadingRoute() || window.matchMedia('(max-width: 639px)').matches
+  return isReadingRoute() || window.matchMedia('(max-width: 1023px)').matches
 }
 const collapsed = ref(readCollapsed())
 watch(() => route.path, () => { collapsed.value = readCollapsed() })
 function setCollapsed(value: boolean) {
   collapsed.value = value
-  try { localStorage.setItem(collapseKey, String(value)) } catch { /* In-memory preference remains available. */ }
+  try { localStorage.setItem(collapseKey(), String(value)) } catch { /* In-memory preference remains available. */ }
 }
 const { show: welcomeVisible, status: welcomeStatus, acceptStatus: acceptWelcomeStatus, dismiss: dismissWelcome } = useTrialOnboarding(
   computed(() => !!props.onboardingBlocked || open.value), visible,
@@ -93,7 +104,11 @@ watch(open, async value => {
     toolbar.value?.focusTool(activeTool.value)
   }
 })
-watch(() => auth.user?.id, () => { open.value = false; activated.value = false })
+watch(() => auth.user?.id, userId => {
+  collapsed.value = readCollapsed(userId)
+  open.value = false
+  activated.value = false
+})
 watch(() => auth.token, () => {
   if (!isSupportSessionCurrent(auth.token)) { open.value = false; activated.value = false }
 })
@@ -107,7 +122,7 @@ watch(() => route.query.support, value => {
 }, { immediate: true })
 function visibilityChanged() { visible.value = document.visibilityState !== 'hidden' }
 function storageChanged(event: StorageEvent) {
-  if (event.key === collapseKey) collapsed.value = readCollapsed()
+  if (event.key === collapseKey() || event.key === collapseStoragePrefix) collapsed.value = readCollapsed()
   if ((event.key === 'auth_token' || event.key === null) && !isSupportSessionCurrent(auth.token)) {
     open.value = false
     activated.value = false
@@ -124,7 +139,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside class="floating-support passion-support-tools" :class="{ 'support-tools-short': keyboardOpen }" :aria-label="t('onsiteSupport.toolbar')" :style="viewportStyle" :inert="welcomeVisible || !!onboardingBlocked">
+  <aside class="floating-support passion-support-tools" :class="{ 'support-tools-short': keyboardOpen }" :data-toolbar-collapsed="collapsed" :aria-label="t('onsiteSupport.toolbar')" :style="viewportStyle" :inert="welcomeVisible || !!onboardingBlocked">
     <div class="support-tools-anchor" :class="{
       'usage-dock': collapsed && route.path === '/usage',
       'affiliate-dock': collapsed && route.path === '/affiliate'
@@ -151,8 +166,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .passion-support-tools { --support-top-gap: max(64px, env(safe-area-inset-top)); --support-bottom: max(88px, env(safe-area-inset-bottom)); --support-available-height: calc(var(--support-height) - var(--support-bottom) - var(--support-top-gap)); position: fixed; left: var(--support-left); top: var(--support-top); width: var(--support-width); height: var(--support-height); z-index: var(--p-layer-floating-assistant); pointer-events: none; color: var(--p-color-text); font: var(--p-type-body); }
-.support-tools-anchor { --support-toolbar-height: var(--support-available-height); position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: var(--support-bottom); pointer-events: auto; }
-.support-window { position: absolute; display: flex; flex-direction: column; right: max(78px, calc(env(safe-area-inset-right) + 66px)); bottom: var(--support-bottom); width: min(360px, calc(100% - 102px)); max-height: var(--support-available-height); min-height: min(400px, var(--support-available-height)); overflow: hidden; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); box-shadow: var(--p-color-shadow-popover); pointer-events: auto; outline: none; }
+.support-tools-anchor { --support-toolbar-height: var(--support-available-height); position: absolute; right: max(0px, env(safe-area-inset-right)); bottom: var(--support-bottom); pointer-events: auto; transition: transform var(--p-motion-feedback) var(--p-motion-easing); }
+.support-window { position: absolute; display: flex; flex-direction: column; right: max(58px, calc(env(safe-area-inset-right) + 54px)); bottom: var(--support-bottom); width: min(360px, calc(100% - 78px)); max-height: var(--support-available-height); min-height: min(400px, var(--support-available-height)); overflow: hidden; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); box-shadow: var(--p-color-shadow-popover); pointer-events: auto; outline: none; }
 .support-window-heading { display: flex; flex: none; align-items: center; gap: var(--p-space-4); padding: var(--p-space-8) var(--p-space-8) var(--p-space-8) var(--p-space-16); border-block-end: 1px solid var(--p-color-border-subtle); }
 .support-window-heading > div:first-child { margin-inline-end: auto; min-width: 0; }
 .support-window-heading h2 { font: var(--p-type-label); font-weight: 600; overflow-wrap: anywhere; }
@@ -163,12 +178,17 @@ onBeforeUnmount(() => {
 .support-window-enter-active { transition: opacity var(--p-motion-overlay-enter) var(--p-motion-easing), transform var(--p-motion-overlay-enter) var(--p-motion-easing); }
 .support-window-leave-active { transition: opacity var(--p-motion-overlay-exit) var(--p-motion-easing), transform var(--p-motion-overlay-exit) var(--p-motion-easing); }
 .support-window-enter-from, .support-window-leave-to { opacity: 0; transform: translateX(8px); }
+.passion-support-tools[data-toolbar-collapsed='true'] .support-tools-anchor { transform: translateX(calc(100% - 24px)); }
 @media (max-width: 639px) {
   .passion-support-tools { --support-bottom: max(80px, env(safe-area-inset-bottom)); }
-  .support-tools-anchor { right: max(8px, env(safe-area-inset-right)); }
-  .support-window { right: max(70px, calc(env(safe-area-inset-right) + 62px)); width: calc(100% - max(82px, calc(env(safe-area-inset-right) + 74px)) - env(safe-area-inset-left)); min-height: min(360px, var(--support-available-height)); }
+  .support-window { right: max(56px, calc(env(safe-area-inset-right) + 54px)); width: calc(100% - max(68px, calc(env(safe-area-inset-right) + 62px)) - env(safe-area-inset-left)); min-height: min(360px, var(--support-available-height)); }
   .support-window-heading { padding-inline-start: var(--p-space-12); }
   .support-window-heading p { display: none; }
+}
+@media (max-width: 1023px) {
+  /* Keep the collapsed rail discoverable without covering the page gutter.
+   * The full toolbar still opens from the same edge after an explicit toggle. */
+  .passion-support-tools[data-toolbar-collapsed='true'] .support-tools-anchor { transform: translateX(calc(100% - 16px)); }
 }
 .support-tools-anchor.usage-dock { right: max(0px, env(safe-area-inset-right)); }
 .usage-dock :deep(.support-toolbar) { width: 24px; padding-inline: 0; }
@@ -178,5 +198,5 @@ onBeforeUnmount(() => {
 .affiliate-dock :deep(.support-toolbar-button) { width: 22px; justify-content: center; padding-inline: 0; }
 .support-tools-short { --support-bottom: max(8px, env(safe-area-inset-bottom)); }
 .support-tools-short .support-window { min-height: 0; }
-@media (prefers-reduced-motion: reduce) { .support-window-enter-active, .support-window-leave-active { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .support-tools-anchor, .support-window-enter-active, .support-window-leave-active { transition: none; } }
 </style>

@@ -80,6 +80,11 @@ def check(browser, args, width, theme):
           const r = c.getBoundingClientRect()
           return !r.width || (r.left >= -1 && r.right <= innerWidth + 1)
         })'''), name
+        if width < 1024 and name != 'guide':
+            rail = page.locator('.floating-support .support-toolbar')
+            assert root.evaluate('''(el, rail) => el.getBoundingClientRect().right <=
+              Math.max(0, rail.getBoundingClientRect().left)''', rail.element_handle()), (
+                name, width, root.bounding_box(), rail.bounding_box())
         if args.screenshots:
             page.screenshot(path=args.screenshots / f'{name}-{width}-{theme}.png')
 
@@ -105,7 +110,7 @@ def check(browser, args, width, theme):
         root.locator('button[type=submit]').tap()
     else:
         field.press('Enter')
-    dialog = page.get_by_role('dialog')
+    dialog = page.locator('[data-test="subscription-redeem-guide"]')
     expect(dialog).to_contain_text('Demo Group')
     expect(dialog.locator('h2')).to_be_focused()
     inspect(dialog, 'guide')

@@ -63,6 +63,11 @@ def check(browser, args, width, theme):
         assert root.evaluate("e => e.closest('.passion-ui').dataset.palette") == palette
         assert root.evaluate("e => e.closest('.passion-ui').dataset.theme") == theme
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), name
+        if width < 1024:
+            rail = page.locator('.floating-support .support-toolbar')
+            assert root.evaluate('''(el, rail) => el.getBoundingClientRect().right <=
+              Math.max(0, rail.getBoundingClientRect().left)''', rail.element_handle()), (
+                name, width, root.bounding_box(), rail.bounding_box())
         for target in [root, page.locator('dialog[open]')]:
             if not target.count():
                 continue
@@ -70,6 +75,7 @@ def check(browser, args, width, theme):
             assert target.locator('button:visible').evaluate_all('''buttons => buttons.every(e =>
               e.scrollWidth <= e.clientWidth + 1 && (innerWidth > 640 || e.offsetHeight >= 44))'''), name
         if args.screenshots:
+            page.evaluate('window.scrollTo(0, 0)')
             page.screenshot(path=args.screenshots / f'purchase-{width}-{theme}-{name}.png')
 
     def activate(control):
@@ -101,7 +107,7 @@ def check(browser, args, width, theme):
     preview = root.get_by_role('button', name='支付帮助图片')
     preview.focus()
     preview.press('Enter')
-    expect(page.get_by_role('dialog')).to_be_visible()
+    expect(page.get_by_role('dialog', name='支付帮助图片')).to_be_visible()
     page.keyboard.press('Escape')
     expect(preview).to_be_focused()
     root.get_by_role('radio', name='充值').press('ArrowRight')
@@ -115,7 +121,7 @@ def check(browser, args, width, theme):
     activate(root.get_by_role('button', name='取消'))
     expect(root.locator('.plans .plan')).to_have_count(3)
     page.goto(url + '?tab=subscription&group=1')
-    dialog = page.get_by_role('dialog')
+    dialog = page.locator('dialog[open]').filter(has=page.locator('.plan'))
     expect(dialog.locator('.plan')).to_have_count(2)
     inspect('renewal')
     activate(dialog.locator('.plan').last.get_by_role('button'))
