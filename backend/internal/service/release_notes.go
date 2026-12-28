@@ -61,6 +61,9 @@ func (s *ReleaseNotesService) ListPublished(ctx context.Context) ([]ReleaseNote,
 }
 
 func (s *ReleaseNotesService) ListForAdmin(ctx context.Context) ([]ReleaseNote, error) {
+	if err := s.EnsureBuildDraft(ctx); err != nil {
+		return nil, err
+	}
 	return s.repo.List(ctx, false)
 }
 
