@@ -62,7 +62,15 @@
             <div class="affiliate-materials">
               <div class="affiliate-copy-row">
                 <div><p class="p-help">{{ t('affiliate.yourCode') }}</p><code dir="ltr">{{ detail.aff_code }}</code></div>
-                <PIconButton icon="copy" :label="t('affiliate.copyCode')" :disabled="!detail.aff_code" @click="copyCode" />
+                <PCopyButton
+                  :text="detail.aff_code"
+                  :label="t('affiliate.copyCode')"
+                  :success-label="t('affiliate.codeCopied')"
+                  :error-label="t('common.copyFailed')"
+                  :disabled="!detail.aff_code"
+                  @copied="notifyCopySuccess('affiliate.codeCopied')"
+                  @error="notifyCopyError"
+                />
               </div>
               <div class="affiliate-copy-row">
                 <div><p class="p-help">{{ t('affiliate.inviteLink') }}</p><code dir="ltr">{{ inviteLink }}</code></div>
@@ -70,7 +78,15 @@
             </div>
             <div class="affiliate-copy-row affiliate-pitch">
               <div><p class="p-help">{{ t('affiliate.campaign.pitch') }}</p><p>{{ promotionPitch }}</p></div>
-              <PIconButton icon="copy" :label="t('affiliate.campaign.copyPitch')" :disabled="!inviteLink" @click="copyPromotionPitch" />
+              <PCopyButton
+                :text="promotionPitch"
+                :label="t('affiliate.campaign.copyPitch')"
+                :success-label="t('affiliate.campaign.pitchCopied')"
+                :error-label="t('common.copyFailed')"
+                :disabled="!inviteLink"
+                @copied="notifyCopySuccess('affiliate.campaign.pitchCopied')"
+                @error="notifyCopyError"
+              />
             </div>
           </section>
 
@@ -125,7 +141,15 @@
                   </div>
                   <div v-if="reward.claimed" class="affiliate-copy-row">
                     <code dir="ltr">{{ reward.code || '-' }}</code>
-                    <PIconButton icon="copy" :label="t('affiliate.rewards.copyCode')" :disabled="!reward.code" @click="copyRewardCode(reward.code)" />
+                    <PCopyButton
+                      :text="reward.code || ''"
+                      :label="t('affiliate.rewards.copyCode')"
+                      :success-label="t('affiliate.rewards.codeCopied')"
+                      :error-label="t('common.copyFailed')"
+                      :disabled="!reward.code"
+                      @copied="notifyCopySuccess('affiliate.rewards.codeCopied')"
+                      @error="notifyCopyError"
+                    />
                   </div>
                   <PButton v-else-if="reward.claimable" :loading="claimingRewardId === reward.id" :disabled="busy" @click="claimReward(reward.id)">
                     <template #leading><PIcon name="gift" size="small" /></template>
@@ -164,7 +188,7 @@ import { useI18n } from 'vue-i18n'
 import AffiliateTierIdentity from '@/components/affiliate/AffiliateTierIdentity.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import {
-  PBadge, PButton, PEmptyState, PErrorState, PIcon, PIconButton, PInlineAlert,
+  PBadge, PButton, PCopyButton, PEmptyState, PErrorState, PIcon, PInlineAlert,
   PPageHeader, PRecordCard, PSkeleton, PStat, PTable, PTabs
 } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
@@ -379,24 +403,17 @@ async function loadAffiliateDetail(): Promise<void> {
   }
 }
 
-async function copyCode(): Promise<void> {
-  if (!detail.value?.aff_code) return
-  await copyToClipboard(detail.value.aff_code, t('affiliate.codeCopied'))
-}
-
 async function copyInviteLink(): Promise<void> {
   if (!inviteLink.value) return
   await copyToClipboard(inviteLink.value, t('affiliate.linkCopied'))
 }
 
-async function copyPromotionPitch(): Promise<void> {
-  if (!promotionPitch.value) return
-  await copyToClipboard(promotionPitch.value, t('affiliate.campaign.pitchCopied'))
+function notifyCopySuccess(messageKey: string): void {
+  appStore.showSuccess(t(messageKey))
 }
 
-async function copyRewardCode(code?: string): Promise<void> {
-  if (!code) return
-  await copyToClipboard(code, t('affiliate.rewards.codeCopied'))
+function notifyCopyError(): void {
+  appStore.showError(t('common.copyFailed'))
 }
 
 async function claimReward(ruleId: number): Promise<void> {
@@ -467,7 +484,7 @@ h2, h3 { color: var(--p-color-text); font-size: 14px; line-height: 22px; font-we
 .affiliate-materials { display: grid; gap: var(--p-space-12); }
 .affiliate-materials .affiliate-copy-row { min-width: 0; min-height: var(--p-size-touch-target); padding: var(--p-space-8) var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); }
 .affiliate-copy-row > :first-child { min-width: 0; }
-.affiliate-copy-row .p-button { flex: none; }
+.affiliate-copy-row :is(.p-button, .p-copy-button) { flex: none; }
 .affiliate-copy-row .p-help + code { margin-block-start: var(--p-space-4); }
 code { display: block; min-width: 0; font: var(--p-type-code); user-select: all; overflow-wrap: anywhere; }
 .affiliate-pitch { align-items: flex-start; color: var(--p-color-text-secondary); font-size: 13px; line-height: 22px; }

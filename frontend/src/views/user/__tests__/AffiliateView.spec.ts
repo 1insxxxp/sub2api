@@ -47,7 +47,10 @@ vi.mock('vue-i18n', async (importOriginal) => {
 
 describe('AffiliateView', () => {
   const affiliateCode = 'affiliate-code-that-is-long-enough-to-overflow-a-mobile-viewport'
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -164,6 +167,8 @@ describe('AffiliateView', () => {
   })
 
   it('retains long values and gives copy tools distinct accessible names', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
     const wrapper = mount(AffiliateView, {
       global: {
         stubs: {
@@ -180,14 +185,14 @@ describe('AffiliateView', () => {
     expect(values[0].text()).toBe(affiliateCode)
     expect(values[1].text()).toContain(`/register?aff=${affiliateCode}`)
     const copyButtons = ['affiliate.copyCode', 'affiliate.copyLink'].map(label => wrapper.get(`button[aria-label="${label}"]`))
+    expect(wrapper.get('button[aria-label="affiliate.campaign.copyPitch"]')).toBeTruthy()
 
     await copyButtons[0].trigger('click')
     await copyButtons[1].trigger('click')
     await flushPromises()
 
-    expect(copyToClipboard).toHaveBeenNthCalledWith(1, affiliateCode, 'affiliate.codeCopied')
-    expect(copyToClipboard).toHaveBeenNthCalledWith(
-      2,
+    expect(writeText).toHaveBeenCalledWith(affiliateCode)
+    expect(copyToClipboard).toHaveBeenCalledWith(
       `${window.location.origin}/register?aff=${encodeURIComponent(affiliateCode)}`,
       'affiliate.linkCopied',
     )
