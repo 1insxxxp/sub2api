@@ -5,7 +5,7 @@
   "preview": [
     "PMenu",
     "PDateRangePicker",
-    "PAppShell", "PBadge", "PButton", "PChartFrame", "PCheckbox", "PCodeBlock", "PCombobox", "PDialog",
+    "PAppShell", "PBadge", "PButton", "PChartFrame", "PCheckbox", "PCodeBlock", "PCombobox", "PCopyButton", "PDialog",
     "PConfirmDialog", "PDataTable", "PEmptyState", "PFormField", "PIcon", "PIconButton", "PInlineAlert", "PInput",
     "PFilterPanel", "PListToolbar", "PNumberInput", "PPageHeader", "PPagination", "PProgress", "PRadioGroup", "PRecordCard", "PSegmentedControl", "PTabs", "PTooltip",
     "PSelect", "PSettingsSection", "PStat", "PStatusBadge", "PSwitch", "PTable", "PTextarea",
