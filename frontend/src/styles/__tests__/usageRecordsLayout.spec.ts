@@ -12,13 +12,18 @@ describe('usage records responsive layout', () => {
     expect(view).toContain('<PFilterPanel layout="bar"')
     expect(source).toMatch(/\.usage-records-section\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/)
     expect(source).toMatch(/\.usage-filter-grid\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/)
-    expect(view).toContain('usage-model-filter')
-    expect(source).toMatch(/\.usage-model-filter\s*\{[^}]*grid-column: span 2/)
-    expect(source).toContain('@container usage-filters (min-width: 600px)')
-    expect(source).toContain('@container usage-filters (min-width: 1280px)')
-    expect(source).toMatch(/\.usage-log-filters-short\s*\{[^}]*repeat\(6,/)
-    expect(source).toMatch(/\.usage-log-filters-short\s*\{[^}]*repeat\(3,/)
+    expect(view).toContain('usage-filter-primary')
+    expect(view).toContain('usage-filter-secondary-start')
+    expect(source).toContain('@container usage-filters (min-width: 700px)')
+    expect(source).toContain('@container usage-filters (min-width: 920px)')
     expect(source).not.toContain('grid-template-columns: minmax(220px, 248px) minmax(0, 1fr);')
+    expect(source).not.toContain('.usage-log-filters:not(.usage-log-filters-short) > :last-child { grid-column: 1 / -1; }')
+  })
+
+  it('keeps primary mobile filters full-width and arranges secondary filters in two columns', () => {
+    expect(source).toMatch(/@media \(max-width: 767px\)\s*\{[^}]*\.usage-filter-grid\s*\{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}[^}]*\.usage-filter-primary\s*\{ grid-column: 1 \/ -1; \}/)
+    expect(source).not.toContain('.usage-log-filters-short .usage-filter-secondary-last { grid-column: 1 / -1; }')
+    expect(source).toContain('border-block-start: 1px solid var(--p-color-border-subtle);')
   })
 
   it('keeps expanded analytics compact when there is no usage data', () => {

@@ -44,7 +44,11 @@
 }
 .user-usage-workspace .usage-record-filter-panel .p-filter-panel-leading { display: flex; align-items: center; gap: var(--p-space-12); }
 .user-usage-workspace .usage-record-filter-panel .p-filter-panel-actions { gap: var(--p-space-8); }
-.user-usage-workspace .usage-record-filter-panel .p-filter-panel-content { container: usage-filters / inline-size; padding-block: var(--p-space-12) 0; }
+.user-usage-workspace .usage-record-filter-panel .p-filter-panel-content {
+  container: usage-filters / inline-size;
+  padding-block: var(--p-space-12) 0;
+  border-block-start: 1px solid var(--p-color-border-subtle);
+}
 .user-usage-workspace .usage-record-filter-panel .usage-filter-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -54,20 +58,15 @@
 @media (min-width: 768px) {
   .user-usage-workspace .usage-record-filter-panel .usage-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 1024px) {
-  /* Size the fields from the remaining workspace, not the screen including the sidebar. */
-  @container usage-filters (min-width: 600px) {
+@media (min-width: 960px) {
+  @container usage-filters (min-width: 700px) {
+    .user-usage-workspace .usage-record-filter-panel .usage-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container usage-filters (min-width: 920px) {
     .user-usage-workspace .usage-record-filter-panel .usage-filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .user-usage-workspace .usage-record-filter-panel .usage-log-filters-short { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @container usage-filters (600px <= width < 1280px) {
-    .usage-log-filters:not(.usage-log-filters-short) .usage-model-filter { grid-column: span 2; }
-  }
-  @container usage-filters (min-width: 1280px) {
-    .user-usage-workspace .usage-record-filter-panel .usage-log-filters { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-    .user-usage-workspace .usage-record-filter-panel .usage-log-filters-short { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   }
 }
+.user-usage-workspace .usage-log-filters .usage-filter-secondary-start { grid-column: 1; }
 /* Bound the sticky identity and keep long names readable without hiding the numeric columns. */
 .user-usage-workspace td:is(.usage-model-cell, .usage-key-cell, .usage-group-cell) > * {
   white-space: normal;
@@ -285,11 +284,12 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .user-usage-wor
   :is(.user-usage-workspace, .passion-admin-usage) .admin-record-details[open] summary svg { transform: rotate(180deg); }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
-  .usage-log-filters:not(.usage-log-filters-short) > :last-child { grid-column: 1 / -1; }
   .user-usage-workspace .workspace-stats .passion-usage-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .user-usage-workspace .workspace-records .admin-record-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--p-space-24); }
 }
 @media (max-width: 767px) {
+  .user-usage-workspace .usage-record-filter-panel .usage-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .user-usage-workspace .usage-log-filters .usage-filter-primary { grid-column: 1 / -1; }
   .user-usage-workspace .usage-results-count { display: none; }
   .user-usage-workspace .usage-record-filter-panel .p-filter-panel-header { align-items: stretch; gap: var(--p-space-8); }
   .user-usage-workspace .usage-record-filter-panel .p-filter-panel-actions { margin-inline-start: auto; gap: var(--p-space-4); }

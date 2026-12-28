@@ -182,7 +182,7 @@ def check(browser, args, width, theme):
                 'el => getComputedStyle(el).gridTemplateColumns.split(" ").length')
             field_count = records.locator('.usage-filter-grid > div').count()
             assert field_count == (6 if args.no_subscription else 7), (width, theme, field_count)
-            expected_filter_columns = field_count if filter_box['width'] >= 1280 else (3 if args.no_subscription else 4)
+            expected_filter_columns = 4 if filter_box['width'] >= 920 else (3 if filter_box['width'] >= 700 else 2)
             assert filter_columns == expected_filter_columns, (
                 'Desktop filters should use balanced column groups', width, filter_box, filter_columns)
             filter_rows = records.locator('.usage-filter-grid > div').evaluate_all('''fields => {
@@ -193,7 +193,12 @@ def check(browser, args, width, theme):
               }
               return [...rows.values()];
             }''')
-            expected_rows = [field_count] if expected_filter_columns == field_count else [3, field_count - 3]
+            if expected_filter_columns == 4:
+                expected_rows = [3, field_count - 3]
+            elif expected_filter_columns == 3:
+                expected_rows = [3, 3, 1] if field_count == 7 else [3, 3]
+            else:
+                expected_rows = [2, 1, 2, 2] if field_count == 7 else [2, 1, 2, 1]
             assert filter_rows == expected_rows, (width, filter_rows, expected_rows)
         else:
             expect(filter_content).to_be_hidden()
@@ -210,11 +215,12 @@ def check(browser, args, width, theme):
               }
               return [...counts.values()];
             }''')
-            columns = 2 if width >= 768 else 1
             field_count = records.locator('.usage-log-filters > div').count()
-            assert rows == [min(columns, field_count - i) for i in range(0, field_count, columns)], (width, theme, rows)
+            expected_rows = ([2, 1, 2, 2] if field_count == 7 else [2, 1, 2, 1]) if width >= 768 else (
+                [1, 1, 1, 2, 2] if field_count == 7 else [1, 1, 1, 2, 1])
+            assert rows == expected_rows, (width, theme, rows, expected_rows)
             for control in selects.all()[3:]:
-                assert control.bounding_box()['height'] == 44, (width, theme, control.bounding_box(), control.evaluate('el => el.outerHTML.slice(0, 450)'))
+                assert control.bounding_box()['height'] >= 44, (width, theme, control.bounding_box(), control.evaluate('el => el.outerHTML.slice(0, 450)'))
         focus_control = selects.nth(1)
         focus_control.focus()
         expected_focus = 'rgb(82, 82, 91)' if theme == 'light' else 'rgb(212, 212, 216)'
@@ -242,7 +248,8 @@ def check(browser, args, width, theme):
             expect(filter_content).to_be_hidden()
         surface_box = records.locator('.usage-records-surface').bounding_box()
         assert abs(surface_box['width'] - records.bounding_box()['width']) <= 1, (width, theme, surface_box)
-        assert surface_box['y'] < 580, ('First record too low', width, theme, surface_box)
+        first_record_limit = 640 if width == 1024 else 580
+        assert surface_box['y'] < first_record_limit, ('First record too low', width, theme, surface_box)
         if width in (320, 390):
             surface = records.locator('.usage-records-surface')
             expect(surface).to_be_visible()

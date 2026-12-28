@@ -151,31 +151,31 @@
             </div>
           </div>
           <div v-else-if="activeTab === 'usage'" class="usage-filter-grid usage-log-filters" :class="{ 'usage-log-filters-short': !subscriptionFeatureEnabled }">
-            <div class="min-w-0">
+            <div class="min-w-0 usage-filter-primary">
               <span class="input-label">{{ t('usage.apiKeyFilter') }}</span>
               <PSelect v-model="apiKeySelectValue" :label="t('usage.apiKeyFilter')" :options="passionApiKeyOptions" @update:model-value="applyFilters" />
             </div>
-            <div class="min-w-0 usage-model-filter">
+            <div class="min-w-0 usage-filter-primary">
               <span class="input-label">{{ t('usage.model') }}</span>
               <PCombobox v-model="modelSelectValue" v-model:query="modelSelectQuery" :label="t('usage.model')" :options="passionModelOptions" :placeholder="t('admin.usage.allModels')" :search-placeholder="t('usage.model')" :empty-label="t('common.noData')" :loading-label="t('common.loading')" @update:model-value="applyFilters" />
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 usage-filter-primary">
               <span class="input-label">{{ t('admin.usage.group') }}</span>
               <PCombobox v-model="groupSelectValue" v-model:query="groupSelectQuery" :label="t('admin.usage.group')" :options="passionGroupOptions" :placeholder="t('admin.usage.allGroups')" :search-placeholder="t('admin.usage.group')" :empty-label="t('common.noData')" :loading-label="t('common.loading')" @update:model-value="applyFilters" />
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 usage-filter-secondary usage-filter-secondary-start">
               <span class="input-label">{{ t('usage.type') }}</span>
               <PSelect v-model="requestTypeSelectValue" :label="t('usage.type')" :options="passionRequestTypeOptions" @update:model-value="applyFilters" />
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 usage-filter-secondary">
               <span class="input-label">{{ t('usage.compactionFilter') }}</span>
               <PSelect v-model="compactionSelectValue" :label="t('usage.compactionFilter')" :options="passionCompactionOptions" @update:model-value="applyFilters" />
             </div>
-            <div v-if="subscriptionFeatureEnabled" class="min-w-0">
+            <div v-if="subscriptionFeatureEnabled" class="min-w-0 usage-filter-secondary">
               <span class="input-label">{{ t('admin.usage.billingType') }}</span>
               <PSelect v-model="billingTypeSelectValue" :label="t('admin.usage.billingType')" :options="passionBillingTypeOptions" @update:model-value="applyFilters" />
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 usage-filter-secondary usage-filter-secondary-last">
               <span class="input-label">{{ t('admin.usage.billingMode') }}</span>
               <PSelect v-model="billingModeSelectValue" :label="t('admin.usage.billingMode')" :options="passionBillingModeOptions" @update:model-value="applyFilters" />
             </div>
