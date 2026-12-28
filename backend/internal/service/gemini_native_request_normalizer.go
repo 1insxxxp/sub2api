@@ -2,8 +2,11 @@ package service
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 )
+
+var errGeminiNativeContentsEmpty = errors.New("gemini native request contents are empty")
 
 // normalizeGeminiNativeRequest applies compatibility fixes to requests that are
 // already in Gemini native format before they are forwarded to an API-key
@@ -28,6 +31,35 @@ func normalizeGeminiNativeRequest(body []byte) ([]byte, error) {
 	}
 
 	return json.Marshal(payload)
+}
+
+// validateGeminiNativeContents prevents requests that became empty during
+// compatibility cleanup from being sent to an upstream. Gemini returns the
+// misleading "contents is required" error for both a missing contents field
+// and an empty contents array.
+func validateGeminiNativeContents(body []byte) error {
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return err
+	}
+
+	contents, ok := payload["contents"].([]any)
+	if !ok || len(contents) == 0 {
+		return errGeminiNativeContentsEmpty
+	}
+
+	for _, rawContent := range contents {
+		content, ok := rawContent.(map[string]any)
+		if !ok {
+			continue
+		}
+		parts, ok := content["parts"].([]any)
+		if ok && len(parts) > 0 {
+			return nil
+		}
+	}
+
+	return errGeminiNativeContentsEmpty
 }
 
 // normalizeGeminiFunctionPartRoles repairs clients that put a functionResponse

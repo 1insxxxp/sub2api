@@ -1278,6 +1278,16 @@ func (s *GeminiMessagesCompatService) ForwardNative(ctx context.Context, c *gin.
 	default:
 		return nil, s.writeGoogleError(c, http.StatusNotFound, "Unsupported action: "+action)
 	}
+	if action != "countTokens" {
+		if err := validateGeminiNativeContents(body); err != nil {
+			if errors.Is(err, errGeminiNativeContentsEmpty) {
+				SetOpsLocalErrorType(c, "invalid_request_error", "")
+				return nil, s.writeGoogleError(c, http.StatusBadRequest, "请求内容为空，请检查 contents 或消息内容后重试")
+			}
+			SetOpsLocalErrorType(c, "invalid_request_error", "")
+			return nil, s.writeGoogleError(c, http.StatusBadRequest, "请求体格式无效，请检查 JSON 内容后重试")
+		}
+	}
 
 	// Some Gemini upstreams validate tool call parts strictly; ensure any `functionCall` part includes a
 	// `thoughtSignature` to avoid frequent INVALID_ARGUMENT 400s.
