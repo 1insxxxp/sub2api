@@ -246,30 +246,39 @@ describe('user UsageView', () => {
     getAvailable.mockResolvedValue([{ id: 1, name: 'default' }])
   })
 
-  it('keeps the records toolbar and table in the shared workspace surface language', async () => {
+  it('groups tabs, filters and record actions in one bar outside the collapsible fields', async () => {
     const wrapper = mountUsageView()
     await flushPromises()
-    const toolbar = wrapper.get('.usage-record-toolbar')
-    expect(toolbar.attributes('role')).toBe('group')
-    expect(wrapper.get('.usage-results-toolbar').element.contains(toolbar.element)).toBe(true)
-    expect(toolbar.element.parentElement?.classList.contains('p-filter-panel-actions')).toBe(false)
-    expect(wrapper.get('.usage-records-layout').classes()).not.toContain('usage-records-layout-flat')
-    expect(toolbar.find('.p-toolbar').exists()).toBe(false)
+    const bar = wrapper.get('.usage-record-filter-panel[data-layout="bar"]')
+    const header = bar.get('.p-filter-panel-header')
+    expect(header.get('[data-testid="usage-record-tabs"]').findAll('button')).toHaveLength(3)
+    const actions = header.get('.p-filter-panel-actions')
+    expect(actions.get('[aria-label="Reset"]')).toBeTruthy()
+    expect(actions.get('[aria-label="Export CSV"]')).toBeTruthy()
+    expect(actions.get('[data-testid="usage-column-settings"]')).toBeTruthy()
+    expect(actions.get('[aria-label="Refresh"]')).toBeTruthy()
+    expect(bar.get('.p-filter-panel-content .usage-log-filters')).toBeTruthy()
+    expect(bar.find('.usage-records-surface').exists()).toBe(false)
     expect(wrapper.get('.usage-records-surface')).toBeTruthy()
+    wrapper.unmount()
   })
 
-  it('keeps filters in a rail and switches to a flat results layout for empty responses', async () => {
+  it('keeps only navigation and refresh on the unfiltered tab and restores filters on return', async () => {
     const wrapper = mountUsageView()
     await flushPromises()
-
-    expect(wrapper.get('.usage-filter-rail').isVisible()).toBe(true)
-    expect(wrapper.get('.usage-results-column')).toBeTruthy()
-
+    const bar = wrapper.get('.usage-record-filter-panel')
+    const toggle = bar.get('.p-filter-panel-toggle')
+    await toggle.trigger('click')
+    const expanded = toggle.attributes('aria-expanded')
     await wrapper.get('[data-testid="empty-response-tab"]').trigger('click')
     await flushPromises()
-
-    expect(wrapper.get('.usage-records-layout').classes()).toContain('usage-records-layout-flat')
-    expect(wrapper.get('.usage-filter-rail').classes()).toContain('usage-filter-rail-empty')
+    expect(bar.find('.p-filter-panel-toggle').exists()).toBe(false)
+    expect(bar.find('.p-filter-panel-content').exists()).toBe(false)
+    expect(bar.findAll('.p-filter-panel-actions button')).toHaveLength(1)
+    expect(bar.get('.p-filter-panel-actions button').attributes('aria-label')).toBe('Refresh')
+    await bar.get('[data-testid="usage-record-tabs"] button').trigger('click')
+    expect(bar.get('.p-filter-panel-toggle').attributes('aria-expanded')).toBe(expanded)
+    expect(bar.get('.usage-log-filters')).toBeTruthy()
     wrapper.unmount()
   })
 

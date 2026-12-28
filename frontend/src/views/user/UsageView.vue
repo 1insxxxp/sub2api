@@ -11,6 +11,7 @@
           />
           <PButton
             class="usage-chart-toggle"
+            :aria-label="t('usage.analytics.title')"
             :aria-expanded="usageAnalyticsExpanded"
             aria-controls="usage-analytics-content"
             :title="usageAnalyticsExpanded ? t('usage.analytics.collapse') : t('usage.analytics.expand')"
@@ -88,24 +89,41 @@
         </div>
       </section>
 
-      <section class="usage-records-section">
-        <div data-testid="usage-record-tabs" class="usage-record-tabs usage-record-tabs-segmented" role="group" :aria-label="t('nav.usage')">
-          <button type="button" class="tab" :aria-pressed="activeTab === 'usage'" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
-            {{ t('usage.tabs.usage') }}
-          </button>
-          <button v-if="errorViewEnabled" type="button" class="tab" :aria-pressed="activeTab === 'errors'" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
-            {{ t('usage.tabs.errors') }}
-          </button>
-          <button data-testid="empty-response-tab" type="button" class="tab" :aria-pressed="activeTab === 'emptyResponses'" :class="{ 'tab-active': activeTab === 'emptyResponses' }" @click="switchToEmptyResponses">
-            {{ t('usage.tabs.emptyResponses') }}
-          </button>
-        </div>
-        <div class="usage-records-layout" :class="{ 'usage-records-layout-flat': activeTab === 'emptyResponses' }">
-          <aside class="usage-filter-rail" :class="{ 'usage-filter-rail-empty': activeTab === 'emptyResponses' }">
-            <div class="usage-records-controls">
-      <PFilterPanel layout="rail" class="usage-record-filter-panel" :label="t('common.filter')" :active-count="activeFilterCount">
+      <section class="usage-records-section" :aria-label="activeResultsLabel" data-testid="usage-records-section">
+      <PFilterPanel layout="bar" class="usage-record-filter-panel" :label="t('common.filter')" :active-count="activeFilterCount">
+        <template #leading>
+          <div data-testid="usage-record-tabs" class="usage-record-tabs usage-record-tabs-segmented" role="group" :aria-label="t('nav.usage')">
+            <button type="button" class="tab" :aria-pressed="activeTab === 'usage'" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
+              {{ t('usage.tabs.usage') }}
+            </button>
+            <button v-if="errorViewEnabled" type="button" class="tab" :aria-pressed="activeTab === 'errors'" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
+              {{ t('usage.tabs.errors') }}
+            </button>
+            <button data-testid="empty-response-tab" type="button" class="tab" :aria-pressed="activeTab === 'emptyResponses'" :class="{ 'tab-active': activeTab === 'emptyResponses' }" @click="switchToEmptyResponses">
+              {{ t('usage.tabs.emptyResponses') }}
+            </button>
+          </div>
+          <span class="usage-results-count" aria-live="polite">
+            <template v-if="activeResultsTotal > 0">{{ t('common.total') }} {{ activeResultsTotal.toLocaleString() }}</template>
+          </span>
+        </template>
         <template #actions>
-        <PIconButton v-if="activeTab !== 'emptyResponses'" icon="x" :label="t('common.reset')" @click="resetFilters" />
+          <PIconButton v-if="activeTab !== 'emptyResponses'" icon="x" :label="t('common.reset')" @click="resetFilters" />
+          <PButton v-if="activeTab === 'usage'" class="usage-export" :title="t('usage.exportCsv')" :aria-label="exporting ? t('usage.exporting') : t('usage.exportCsv')" :loading="exporting" @click="exportToCSV">
+            <template #leading><PIcon name="download" /></template>
+            <span class="hidden sm:inline">{{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}</span>
+          </PButton>
+          <div v-if="activeTab !== 'emptyResponses'" class="usage-column-control" ref="columnDropdownRef" @keydown.esc.stop="closeColumnDropdown" @focusout="onColumnFocusOut">
+            <button ref="columnTriggerRef" type="button" data-testid="usage-column-settings" class="p-icon-button" :title="t('admin.users.columnSettings')" :aria-label="t('admin.users.columnSettings')" :aria-expanded="showColumnDropdown" aria-controls="usage-column-menu" @click="showColumnDropdown = !showColumnDropdown">
+              <PIcon name="grid" />
+            </button>
+            <div v-if="showColumnDropdown" id="usage-column-menu" class="usage-column-menu">
+              <button v-for="col in currentToggleableColumns" :key="col.key" type="button" :data-testid="`usage-column-toggle-${col.key}`" :aria-pressed="isCurrentColumnVisible(col.key)" @click="toggleCurrentColumn(col.key)">
+                <span>{{ col.label }}</span><PIcon v-if="isCurrentColumnVisible(col.key)" name="check" />
+              </button>
+            </div>
+          </div>
+          <PIconButton icon="refresh" :label="t('common.refresh')" :loading="currentPrimaryLoading" @click="refreshData" />
         </template>
         <template v-if="activeTab !== 'emptyResponses'" #default>
           <div v-if="activeTab === 'errors'" class="usage-filter-grid">
@@ -132,12 +150,12 @@
               <PSelect v-model="errorStatusSelectValue" :label="t('usage.errors.status')" :options="passionErrorStatusOptions" @update:model-value="applyErrorFilters" />
             </div>
           </div>
-          <div v-else-if="activeTab === 'usage'" class="usage-filter-grid usage-log-filters">
+          <div v-else-if="activeTab === 'usage'" class="usage-filter-grid usage-log-filters" :class="{ 'usage-log-filters-short': !subscriptionFeatureEnabled }">
             <div class="min-w-0">
               <span class="input-label">{{ t('usage.apiKeyFilter') }}</span>
               <PSelect v-model="apiKeySelectValue" :label="t('usage.apiKeyFilter')" :options="passionApiKeyOptions" @update:model-value="applyFilters" />
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 usage-model-filter">
               <span class="input-label">{{ t('usage.model') }}</span>
               <PCombobox v-model="modelSelectValue" v-model:query="modelSelectQuery" :label="t('usage.model')" :options="passionModelOptions" :placeholder="t('admin.usage.allModels')" :search-placeholder="t('usage.model')" :empty-label="t('common.noData')" :loading-label="t('common.loading')" @update:model-value="applyFilters" />
             </div>
@@ -164,26 +182,6 @@
           </div>
         </template>
       </PFilterPanel>
-            </div>
-          </aside>
-
-          <div class="usage-results-column">
-            <div class="usage-results-toolbar" role="group" :aria-label="t('nav.usage')">
-              <div class="usage-results-heading" aria-live="polite">
-                <span class="usage-results-label">{{ activeResultsLabel }}</span>
-                <span v-if="activeResultsTotal > 0" class="usage-results-count">{{ t('common.total') }} {{ activeResultsTotal.toLocaleString() }}</span>
-              </div>
-              <div class="usage-record-toolbar" role="group" :aria-label="t('nav.usage')">
-                <PButton v-if="activeTab === 'usage'" class="usage-export" :title="t('usage.exportCsv')" :aria-label="exporting ? t('usage.exporting') : t('usage.exportCsv')" :loading="exporting" @click="exportToCSV"><template #leading><PIcon name="download" /></template><span class="hidden sm:inline">{{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}</span></PButton>
-                <div v-if="activeTab !== 'emptyResponses'" class="usage-column-control" ref="columnDropdownRef" @keydown.esc.stop="closeColumnDropdown" @focusout="onColumnFocusOut">
-                  <button ref="columnTriggerRef" type="button" data-testid="usage-column-settings" class="p-icon-button" :title="t('admin.users.columnSettings')" :aria-label="t('admin.users.columnSettings')" :aria-expanded="showColumnDropdown" aria-controls="usage-column-menu" @click="showColumnDropdown = !showColumnDropdown"><PIcon name="grid" /></button>
-                  <div v-if="showColumnDropdown" id="usage-column-menu" class="usage-column-menu">
-                    <button v-for="col in currentToggleableColumns" :key="col.key" type="button" :data-testid="`usage-column-toggle-${col.key}`" :aria-pressed="isCurrentColumnVisible(col.key)" @click="toggleCurrentColumn(col.key)"><span>{{ col.label }}</span><PIcon v-if="isCurrentColumnVisible(col.key)" name="check" /></button>
-                  </div>
-                </div>
-                <PIconButton icon="refresh" :label="t('common.refresh')" :loading="currentPrimaryLoading" @click="refreshData" />
-              </div>
-            </div>
 
       <div v-if="activeTab === 'emptyResponses'" class="usage-empty-response-intro flex flex-col gap-2">
         <h3 class="text-sm font-semibold">{{ t('usage.emptyResponse.bulk.title') }}</h3>
@@ -204,7 +202,7 @@
       <PErrorState v-if="recordFailure" :title="t('nav.usage')" :message="recordFailure.title" retryable :retry-label="t('common.retry')" @retry="recordFailure?.retry()" />
       <template v-else-if="activeTab === 'usage'">
         <div class="usage-results-panel">
-        <div class="workspace-records usage-records-surface">
+        <div class="workspace-records usage-records-surface usage-table-surface">
           <UsageTable
             passion compact-mobile flat
             :data="usageLogs"
@@ -481,8 +479,6 @@
           @ipGeoBatchFailed="handleIpGeoBatchFailed"
         />
       </div>
-          </div>
-        </div>
       </section>
     </div>
   </AppLayout>

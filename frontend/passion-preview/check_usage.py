@@ -77,7 +77,7 @@ def check(browser, args, width, theme):
                 del endpoint['cost']
                 return route.fulfill(json=dict(code=0, data=dict(DATA[name], endpoints=[endpoint])))
             return route.fulfill(json=dict(code=0, data=DATA[name]))
-        return intercept(route, args.port, SETTINGS)
+        return intercept(route, args.port, {**SETTINGS, 'subscription_enabled': not args.no_subscription})
 
     context.route('**/*', respond)
     context.add_init_script(f"""
@@ -114,8 +114,7 @@ def check(browser, args, width, theme):
     try:
         records = root.locator('.usage-records-section')
         tabs = records.get_by_test_id('usage-record-tabs')
-        active_tab = tabs.locator('.tab-active')
-        inactive_tab = tabs.locator('.tab:not(.tab-active)').first
+        tab_buttons = tabs.get_by_role('button')
         tab_styles = tabs.evaluate('''el => {
           const rootStyle = getComputedStyle(el.closest('.user-usage-workspace'));
           const groupStyle = getComputedStyle(el);
@@ -153,6 +152,18 @@ def check(browser, args, width, theme):
         }, (width, theme, tab_styles)
         filters = records.locator('.p-filter-panel-toggle').first
         filter_content = records.locator('.p-filter-panel-content').first
+        def check_toolbar():
+            buttons = [filters, records.get_by_role('button', name='刷新', exact=True)]
+            if width >= 768:
+                buttons.append(tabs)
+            centers = [box['y'] + box['height'] / 2 for box in (item.bounding_box() for item in buttons)]
+            assert max(centers) - min(centers) <= 1, ('Misaligned record toolbar', width, theme, centers)
+            if width < 768:
+                assert tabs.bounding_box()['width'] >= records.bounding_box()['width'] - 2, (width, theme)
+                assert tabs.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), ('Clipped tab', width, theme)
+                assert tab_buttons.evaluate_all('''buttons => buttons.every(button =>
+                  button.offsetHeight >= 44 && button.scrollWidth <= button.clientWidth + 1)'''), (width, theme)
+        check_toolbar()
         toggle = root.locator('.usage-chart-toggle')
         expect(toggle).to_be_visible(timeout=2000)
         expect(toggle).to_have_attribute('aria-expanded', 'false')
@@ -165,18 +176,15 @@ def check(browser, args, width, theme):
             expect(filter_content).to_be_visible()
             filter_box = records.locator('.usage-record-filter-panel').bounding_box()
             records_box = records.bounding_box()
-            if width < 1440:
-                assert filter_box and records_box and filter_box['width'] >= records_box['width'] - 2, (
-                    'Tablet filters should span the record workspace', width, filter_box, records_box)
-            else:
-                assert filter_box and records_box and 220 <= filter_box['width'] < records_box['width'], (
-                    'Desktop filters should use the left rail', width, filter_box, records_box)
+            assert filter_box and records_box and filter_box['width'] >= records_box['width'] - 2, (
+                'Filters should span the record workspace', width, filter_box, records_box)
             filter_columns = records.locator('.usage-filter-grid').first.evaluate(
                 'el => getComputedStyle(el).gridTemplateColumns.split(" ").length')
-            if width < 1440:
-                assert filter_columns >= 2, ('Tablet filters should use available horizontal space', width, filter_columns)
-            else:
-                assert filter_columns == 1, ('Desktop rail filters should remain single-column', width, filter_columns)
+            field_count = records.locator('.usage-filter-grid > div').count()
+            assert field_count == (6 if args.no_subscription else 7), (width, theme, field_count)
+            expected_filter_columns = field_count if filter_box['width'] >= 1280 else (3 if args.no_subscription else 4)
+            assert filter_columns == expected_filter_columns, (
+                'Desktop filters should use balanced column groups', width, filter_box, filter_columns)
             filter_rows = records.locator('.usage-filter-grid > div').evaluate_all('''fields => {
               const rows = new Map();
               for (const field of fields) {
@@ -185,17 +193,15 @@ def check(browser, args, width, theme):
               }
               return [...rows.values()];
             }''')
-            if width < 1440:
-                assert filter_rows == ([7] if filter_box['width'] >= 1088 else [3, 4]), (width, filter_rows)
-            else:
-                assert filter_rows == [1, 1, 1, 1, 1, 1, 1], (width, filter_rows)
+            expected_rows = [field_count] if expected_filter_columns == field_count else [3, field_count - 3]
+            assert filter_rows == expected_rows, (width, filter_rows, expected_rows)
         else:
             expect(filter_content).to_be_hidden()
             snapshot('filters-collapsed')
             filters.click()
         expect(filter_content).to_be_visible()
         selects = records.locator('.usage-filter-grid [role="combobox"]')
-        if width in (320, 390):
+        if width < 1024:
             rows = records.locator('.usage-log-filters > div').evaluate_all('''fields => {
               const counts = new Map();
               for (const field of fields) {
@@ -204,8 +210,10 @@ def check(browser, args, width, theme):
               }
               return [...counts.values()];
             }''')
-            assert rows == [1, 1, 1, 2, 2], (width, theme, rows)
-            for control in selects.all()[-4:]:
+            columns = 2 if width >= 768 else 1
+            field_count = records.locator('.usage-log-filters > div').count()
+            assert rows == [min(columns, field_count - i) for i in range(0, field_count, columns)], (width, theme, rows)
+            for control in selects.all()[3:]:
                 assert control.bounding_box()['height'] == 44, (width, theme, control.bounding_box(), control.evaluate('el => el.outerHTML.slice(0, 450)'))
         focus_control = selects.nth(1)
         focus_control.focus()
@@ -229,16 +237,12 @@ def check(browser, args, width, theme):
         expect(page.locator('.app-header-page-title h1')).to_be_visible()
         page.evaluate('window.scrollTo({ top: 0, behavior: "instant" })')
         page.wait_for_function('window.scrollY === 0')
-        if default_expanded:
-            surface_box = records.locator('.usage-records-surface').bounding_box()
-            if width < 1440:
-                assert surface_box and surface_box['y'] < 660, (width, theme, surface_box)
-            else:
-                assert surface_box and surface_box['x'] > records.bounding_box()['x'], (width, theme, surface_box)
-        else:
+        if not default_expanded:
             filters.click()
             expect(filter_content).to_be_hidden()
-            assert records.locator('.usage-records-surface').bounding_box()['y'] < 610, (width, theme)
+        surface_box = records.locator('.usage-records-surface').bounding_box()
+        assert abs(surface_box['width'] - records.bounding_box()['width']) <= 1, (width, theme, surface_box)
+        assert surface_box['y'] < 580, ('First record too low', width, theme, surface_box)
         if width in (320, 390):
             surface = records.locator('.usage-records-surface')
             expect(surface).to_be_visible()
@@ -303,6 +307,7 @@ def check(browser, args, width, theme):
         filters.click()
         cache = root.locator('summary').first
         cache.click()
+        expect(cache.locator('..').locator('dl')).to_be_visible()
         expect(cache.locator('..')).to_contain_text('450')
         expect(cache.locator('..')).to_contain_text('150')
         cache.click()
@@ -338,12 +343,9 @@ def check(browser, args, width, theme):
         assert arrow and arrow['x'] + arrow['width'] <= width, (width, theme, arrow)
         assert abs(arrow['x'] + arrow['width'] / 2 - (rail.bounding_box()['x'] + width) / 2) <= 1, (width, theme, arrow)
         rail_box = rail.bounding_box()
-        records_section_box = records.bounding_box()
-        assert rail_box and records_section_box and rail_box['x'] >= records_section_box['x'] + records_section_box['width'] - 1, (
-            'Support rail must stay outside the usage reading column', width, theme, rail_box, records_section_box)
+        assert rail_box and rail_box['x'] < width and rail_box['y'] < 850, (width, theme, rail_box)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Dock caused page overflow at {width}/{theme}'
         if width >= 1024:
-            records_box = records.bounding_box()
-            assert rail_box['x'] >= records_box['x'] + records_box['width'] - 1, (width, rail_box, records_box)
             table = records.locator('.passion-usage-table .table-wrapper')
             wrapped = table.locator('th > div > span:first-child, td.usage-model-cell > div > span, td.usage-key-cell > span, td.usage-group-cell > span').evaluate_all('''nodes => nodes.filter(node => {
               const range = document.createRange();
@@ -381,8 +383,7 @@ def check(browser, args, width, theme):
             expect(details).to_contain_text('/v1/chat/completions')
             snapshot('record-detail')
             details.locator('summary').click()
-        tabs = tabs.get_by_role('button')
-        tabs.nth(1).click()
+        tab_buttons.nth(1).click()
         error_table = records.locator('.passion-error-table')
         expect(error_table).to_be_visible()
         if width < 1440:
@@ -401,6 +402,7 @@ def check(browser, args, width, theme):
         snapshot('error-filter-custom')
         page.keyboard.press('Enter')
         expect(error_model).to_have_value('custom-error-model')
+        check_toolbar()
         records.get_by_role('button', name='清除模型筛选').click()
         expect(error_model).to_have_value('')
         records.get_by_text('demo-error-model', exact=True).first.click()
@@ -410,7 +412,7 @@ def check(browser, args, width, theme):
         snapshot('error')
         page.keyboard.press('Escape')
         expect(dialog).to_have_count(0)
-        tabs.nth(2).click()
+        tab_buttons.nth(2).click()
         claims = records.get_by_test_id('empty-response-mobile-list' if width < 1024 else 'empty-response-table-scroll')
         expect(claims).to_be_visible()
         expect(claims).to_contain_text('0.016750')
@@ -418,7 +420,7 @@ def check(browser, args, width, theme):
         snapshot('claims')
         expect(filters).to_have_count(0)
         long_records = True
-        tabs.nth(0).click()
+        tab_buttons.nth(0).click()
         records.get_by_role('button', name='刷新', exact=True).click()
         expect(records.get_by_text(long_model, exact=True)).to_have_count(3)
         expect(records.get_by_text(long_model, exact=True).first).to_be_visible()
@@ -454,9 +456,9 @@ def check(browser, args, width, theme):
           }
           return nodes;
         }'''))
-        tabs.nth(1).click()
+        tab_buttons.nth(1).click()
         expect(error_table.locator('.p-empty')).to_be_visible()
-        tabs.nth(2).click()
+        tab_buttons.nth(2).click()
         expect(records.locator('.usage-empty-response-panel .p-empty')).to_be_visible()
         assert not errors, errors
     except Exception:
@@ -480,8 +482,9 @@ def check(browser, args, width, theme):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=3000)
-    parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
+    parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440, 1920])
     parser.add_argument('--screenshots', type=Path)
+    parser.add_argument('--no-subscription', action='store_true')
     options = parser.parse_args()
     if options.screenshots:
         options.screenshots.mkdir(parents=True, exist_ok=True)
