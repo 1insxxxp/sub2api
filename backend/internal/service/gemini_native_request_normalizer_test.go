@@ -82,3 +82,47 @@ func TestNormalizeGeminiNativeRequestMovesFunctionResponseToUserRole(t *testing.
 	require.Equal(t, "user", gjson.GetBytes(normalized, "contents.0.role").String())
 	require.NotEmpty(t, gjson.GetBytes(normalized, "contents.0.parts.0.functionResponse").Raw)
 }
+
+func TestFilterAndNormalizeGeminiNativeRequestRejectEmptyContents(t *testing.T) {
+	body := []byte(`{
+		"contents":[
+			{"role":"user","parts":[]},
+			{"role":"model","parts":[]}
+		]
+	}`)
+
+	filtered, err := filterEmptyPartsFromGeminiRequest(body)
+	require.NoError(t, err)
+	normalized, err := normalizeGeminiNativeRequest(filtered)
+	require.NoError(t, err)
+	require.Equal(t, "[]", gjson.GetBytes(normalized, "contents").Raw)
+	require.ErrorIs(t, validateGeminiNativeContents(normalized), errGeminiNativeContentsEmpty)
+}
+
+func TestValidateGeminiNativeContentsAllowsValidContentAfterEmptyTurn(t *testing.T) {
+	body := []byte(`{
+		"contents":[
+			{"role":"user","parts":[]},
+			{"role":"user","parts":[{"text":"hello"}]}
+		]
+	}`)
+
+	filtered, err := filterEmptyPartsFromGeminiRequest(body)
+	require.NoError(t, err)
+	normalized, err := normalizeGeminiNativeRequest(filtered)
+	require.NoError(t, err)
+	require.NoError(t, validateGeminiNativeContents(normalized))
+	require.Equal(t, "hello", gjson.GetBytes(normalized, "contents.0.parts.0.text").String())
+}
+
+func TestValidateGeminiNativeContentsRejectsMissingContents(t *testing.T) {
+	for _, body := range []string{
+		`{}`,
+		`{"contents":[]}`,
+		`{"contents":[{"role":"user","parts":[]}]}`,
+	} {
+		t.Run(body, func(t *testing.T) {
+			require.ErrorIs(t, validateGeminiNativeContents([]byte(body)), errGeminiNativeContentsEmpty)
+		})
+	}
+}

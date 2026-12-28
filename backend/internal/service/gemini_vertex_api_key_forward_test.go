@@ -71,6 +71,33 @@ func TestGeminiForwardNative_VertexAPIKeyWithoutProjectUsesExpressEndpoint(t *te
 	requireVertexAPIKeyAuth(t, httpStub.lastReq)
 }
 
+func TestGeminiForwardNative_RejectsEmptyContentsBeforeUpstream(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	for _, action := range []string{"generateContent", "streamGenerateContent"} {
+		t.Run(action, func(t *testing.T) {
+			svc, httpStub := newGeminiVertexAPIKeyTestService()
+			c, recorder := newGeminiNativeTestContext(t)
+
+			result, err := svc.ForwardNative(
+				context.Background(),
+				c,
+				geminiVertexAPIKeyTestAccount(""),
+				"gemini-3-flash-preview",
+				action,
+				action == "streamGenerateContent",
+				[]byte(`{"contents":[{"role":"user","parts":[]}]}`),
+			)
+
+			require.Error(t, err)
+			require.Nil(t, result)
+			require.Equal(t, http.StatusBadRequest, recorder.Code)
+			require.Contains(t, recorder.Body.String(), "请求内容为空")
+			require.Zero(t, httpStub.calls, "empty native requests must not reach an upstream")
+		})
+	}
+}
+
 func TestGeminiMessagesCompatServiceForward_VertexAPIKeyWithProjectUsesProjectEndpoint(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	svc, httpStub := newGeminiVertexAPIKeyTestService()
