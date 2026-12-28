@@ -59,7 +59,7 @@ function cancel() {
 <style scoped>
 .p-confirm-dialog {
   --p-layout-dialog-narrow: 480px;
-  border-radius: 12px;
+  border-radius: var(--p-radius-surface);
   background: var(--p-color-surface);
   overflow: hidden;
   box-shadow: 0 0 0 1px var(--p-color-border-subtle), var(--p-color-shadow-dialog);
@@ -97,7 +97,7 @@ function cancel() {
     --p-layout-dialog-narrow: 100%;
     max-width: 100%;
     margin: auto 0 0;
-    border-radius: 12px 12px 0 0;
+    border-radius: var(--p-radius-surface) var(--p-radius-surface) 0 0;
   }
   .p-confirm-dialog :deep(.p-dialog-inner > footer) { padding-bottom: calc(var(--p-space-12) + env(safe-area-inset-bottom)); }
 }
