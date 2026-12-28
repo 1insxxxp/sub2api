@@ -61,10 +61,23 @@ def check(browser, args, width, theme):
     def inspect(name):
         assert checkout.evaluate("e => e.closest('.passion-ui').dataset.palette") == palette
         assert checkout.evaluate("e => e.closest('.passion-ui').dataset.theme") == theme
-        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), name
-        assert checkout.evaluate('e => e.scrollWidth <= e.clientWidth + 1'), name
         if args.screenshots:
             page.screenshot(path=args.screenshots / f'{name}-{width}-{theme}.png')
+        viewport_width = page.evaluate('innerWidth')
+        page_width = page.evaluate('document.documentElement.scrollWidth')
+        assert page_width <= viewport_width + 1, f'{name}: page {page_width}px wide at {viewport_width}px'
+        checkout_widths = checkout.evaluate('''e => ({
+          scroll: e.scrollWidth,
+          client: e.clientWidth,
+          items: ['.qr-payment-card', '.qr-payment-code-area', '.qr-payment-code-frame', 'canvas', '.qr-payment-countdown', '.qr-payment-actions', '.qr-payment-actions > *'].map(selector => {
+            const node = e.querySelector(selector)
+            if (!node) return [selector, null]
+            const rect = node.getBoundingClientRect()
+            const style = getComputedStyle(node)
+            return [selector, {left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width), scroll: node.scrollWidth, client: node.clientWidth, box: style.boxSizing, cssWidth: style.width, maxWidth: style.maxWidth, inline: node.getAttribute('style')}]
+          })
+        })''')
+        assert checkout_widths['scroll'] <= checkout_widths['client'] + 1, f'{name}: checkout {checkout_widths}'
         if width < 768:
             for button in checkout.locator('button:visible, a:visible').all():
                 button.scroll_into_view_if_needed()
@@ -85,9 +98,14 @@ def check(browser, args, width, theme):
         inspect(status or 'unknown')
     order['status'] = 'PENDING'
     visit('qrcode?qr=sample&payment_type=alipay&order_id=2')
+    expect(checkout.locator('.qr-payment-card')).to_be_visible()
+    expect(checkout.locator('.qr-payment-heading')).to_contain_text('支付宝扫码支付')
+    expect(checkout.get_by_role('progressbar')).to_be_visible()
     expect(checkout.get_by_role('timer')).to_be_visible()
     code_box = checkout.locator('canvas').bounding_box()
     assert code_box['height'] == code_box['width'] <= 256, code_box
+    card = checkout.locator('.qr-payment-card').bounding_box()
+    assert card['width'] <= min(width, 520) + 1, card
     page.wait_for_function('''() => {
       const c = document.querySelector('canvas.checkout-code')
       const d = c.getContext('2d').getImageData(0, 0, 256, 256).data
@@ -103,6 +121,8 @@ def check(browser, args, width, theme):
     page.wait_for_url('**/purchase')
     assert mutations == [BASE + '2/cancel']
     visit('qrcode?qr=sample&expires_at=2020-01-01T00:00:00Z')
+    expect(checkout.locator('.qr-payment-card')).to_be_visible()
+    expect(checkout.locator('.p-alert')).to_contain_text('订单已过期')
     expect(checkout.locator('button')).to_have_count(2)
     expect(checkout.locator('canvas')).to_have_count(0)
     inspect('expired')

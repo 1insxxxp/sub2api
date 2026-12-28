@@ -48,6 +48,10 @@ describe('PaymentQRCodeView', () => {
       global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } },
     })
     await flushPromises()
+    expect(wrapper.find('.qr-payment-card').exists()).toBe(true)
+    expect(wrapper.find('.qr-payment-heading').text()).toContain('payment.qr.payInNewWindow')
+    expect(wrapper.find('.qr-payment-link-area').exists()).toBe(true)
+    expect(wrapper.find('.qr-payment-badge').text()).toContain('payment.status.pending')
     expect(wrapper.get('a').attributes('rel')).toContain('noopener')
     expect(wrapper.get('[role="timer"]').text()).toMatch(/\d{2}:\d{2}/)
     const cancel = wrapper.get('button')
@@ -102,6 +106,18 @@ describe('PaymentQRCodeView', () => {
       query: { order_id: '42', status: 'success' },
     })
     expect(wrapper.text()).not.toContain('payment.qr.expired')
+    wrapper.unmount()
+  })
+
+  it('keeps the expired order message and recovery actions inside the checkout panel', async () => {
+    routeState.query = { expires_at: '2020-01-01T00:00:00Z' }
+    const wrapper = mount(PaymentQRCodeView, {
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } },
+    })
+    await flushPromises()
+    expect(wrapper.find('.qr-payment-card').exists()).toBe(true)
+    expect(wrapper.find('.p-alert').text()).toContain('payment.qr.expiredDesc')
+    expect(wrapper.findAll('.qr-payment-actions button')).toHaveLength(2)
     wrapper.unmount()
   })
 

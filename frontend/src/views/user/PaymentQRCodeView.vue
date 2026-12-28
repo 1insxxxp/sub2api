@@ -1,34 +1,68 @@
 <template>
   <AppLayout>
-    <CheckoutLayout>
-      <template v-if="expired">
-        <PInlineAlert tone="warning">{{ t('payment.qr.expired') }}</PInlineAlert>
-        <div class="checkout-actions">
-          <PButton @click="router.push('/orders')">{{ t('payment.result.viewOrders') }}</PButton>
-          <PButton variant="primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</PButton>
-        </div>
-      </template>
-      <template v-else>
-        <header class="checkout-status">
-          <h1>{{ qrUrl ? scanTitle : t('payment.qr.payInNewWindow') }}</h1>
-          <p v-if="qrUrl && scanHint">{{ scanHint }}</p>
-          <p v-if="!qrUrl">{{ t('payment.qr.payInNewWindowHint') }}</p>
-        </header>
-        <canvas v-if="qrUrl" ref="qrCanvas" width="256" height="256" class="checkout-code" role="img" :aria-label="scanTitle" />
-        <div class="checkout-status">
-          <p v-if="qrUrl">{{ t('payment.qr.expiresIn') }}</p>
-          <strong role="timer" :aria-label="t('payment.qr.expiresIn')">{{ countdownDisplay }}</strong>
-          <p role="status">{{ t('payment.qr.waitingPayment') }}</p>
-        </div>
-        <div class="checkout-actions">
-          <a v-if="payUrl && !qrUrl" :href="payUrl" target="_blank" rel="noopener noreferrer" class="p-button" data-variant="primary">
-            {{ t('payment.qr.openPayWindow') }}
-          </a>
-          <PButton v-if="orderId" :loading="cancelling" @click="handleCancel">
-            {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
-          </PButton>
-        </div>
-      </template>
+    <CheckoutLayout class="qr-payment-layout">
+      <section class="qr-payment-card" :class="{ 'qr-payment-card-expired': expired }">
+        <template v-if="expired">
+          <PInlineAlert tone="warning" :title="t('payment.qr.expired')">{{ t('payment.qr.expiredDesc') }}</PInlineAlert>
+          <div class="qr-payment-actions">
+            <PButton @click="router.push('/orders')">{{ t('payment.result.viewOrders') }}</PButton>
+            <PButton variant="primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</PButton>
+          </div>
+        </template>
+        <template v-else>
+          <header class="qr-payment-heading">
+            <div class="qr-payment-method-mark" aria-hidden="true">
+              <img v-if="isAlipay" :src="alipayIcon" alt="" />
+              <img v-else-if="isWxpay" :src="wxpayIcon" alt="" />
+              <PIcon v-else name="creditCard" />
+            </div>
+            <div class="qr-payment-copy">
+              <p class="qr-payment-eyebrow">{{ t('payment.paymentMethod') }}</p>
+              <h1>{{ qrUrl ? scanTitle : t('payment.qr.payInNewWindow') }}</h1>
+              <p v-if="qrUrl && scanHint">{{ scanHint }}</p>
+              <p v-else-if="!qrUrl">{{ t('payment.qr.payInNewWindowHint') }}</p>
+            </div>
+            <PStatusBadge class="qr-payment-badge" role="status" :label="t('payment.status.pending')" />
+          </header>
+
+          <div v-if="qrUrl" class="qr-payment-code-area">
+            <div class="qr-payment-code-frame">
+              <canvas v-if="qrUrl" ref="qrCanvas" width="256" height="256" class="checkout-code" role="img" :aria-label="scanTitle" />
+            </div>
+            <div class="qr-payment-countdown">
+              <div class="qr-payment-countdown-line">
+                <span>{{ t('payment.qr.expiresIn') }}</span>
+                <strong role="timer" :aria-label="t('payment.qr.expiresIn')">{{ countdownDisplay }}</strong>
+              </div>
+              <div
+                class="qr-payment-progress"
+                role="progressbar"
+                :aria-label="t('payment.qr.expiresIn')"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                :aria-valuenow="Math.round(countdownProgress)"
+              >
+                <span :style="{ width: `${countdownProgress}%` }" />
+              </div>
+            </div>
+          </div>
+          <div v-else class="qr-payment-link-area">
+            <div class="qr-payment-countdown-line">
+              <span>{{ t('payment.qr.expiresIn') }}</span>
+              <strong role="timer" :aria-label="t('payment.qr.expiresIn')">{{ countdownDisplay }}</strong>
+            </div>
+          </div>
+
+          <div class="qr-payment-actions">
+            <a v-if="payUrl && !qrUrl" :href="payUrl" target="_blank" rel="noopener noreferrer" class="p-button" data-variant="primary">
+              {{ t('payment.qr.openPayWindow') }}
+            </a>
+            <PButton v-if="orderId" :loading="cancelling" @click="handleCancel">
+              {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
+            </PButton>
+          </div>
+        </template>
+      </section>
     </CheckoutLayout>
   </AppLayout>
 </template>
@@ -39,7 +73,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import CheckoutLayout from '@/components/payment/CheckoutLayout.vue'
-import { PButton, PInlineAlert } from '@/components/passion'
+import { PButton, PIcon, PInlineAlert, PStatusBadge } from '@/components/passion'
 import { usePaymentStore } from '@/stores/payment'
 import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
@@ -62,6 +96,7 @@ const qrUrl = ref('')
 const payUrl = ref('')
 const orderId = ref(0)
 const remainingSeconds = ref(0)
+const initialRemainingSeconds = ref(0)
 const expired = ref(false)
 const cancelling = ref(false)
 const paymentType = ref('')
@@ -77,6 +112,9 @@ const countdownDisplay = computed(() => {
   const s = remainingSeconds.value % 60
   return m.toString().padStart(2, '0') + ':' + s.toString().padStart(2, '0')
 })
+const countdownProgress = computed(() => initialRemainingSeconds.value > 0
+  ? Math.max(0, Math.min(100, remainingSeconds.value / initialRemainingSeconds.value * 100))
+  : 0)
 
 const isAlipay = computed(() => isBuiltInAlipayMethod(paymentType.value))
 const isWxpay = computed(() => isBuiltInWxpayMethod(paymentType.value))
@@ -191,6 +229,7 @@ function schedulePoll() {
 
 function startCountdown(seconds: number) {
   remainingSeconds.value = Math.max(0, seconds)
+  initialRemainingSeconds.value = remainingSeconds.value
   const deadline = Date.now() + remainingSeconds.value * 1000
   if (remainingSeconds.value <= 0) {
     expired.value = true
@@ -255,3 +294,73 @@ onMounted(() => {
 
 onUnmounted(() => cleanup())
 </script>
+
+<style scoped>
+.qr-payment-layout :deep(.checkout-content) { width: min(100%, 520px); }
+.qr-payment-card {
+  --qr-code-paper: #fff;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+  color: var(--p-color-text);
+}
+.qr-payment-heading { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+.qr-payment-method-mark {
+  display: grid;
+  width: 40px;
+  aspect-ratio: 1;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface-muted);
+  color: var(--p-color-text);
+}
+.qr-payment-method-mark img { width: 26px; height: 26px; object-fit: contain; }
+.qr-payment-copy { display: grid; min-width: 0; gap: 4px; }
+.qr-payment-copy h1 { margin: 0; font: var(--p-type-section); text-wrap: balance; }
+.qr-payment-copy p { margin: 0; color: var(--p-color-text-secondary); font: var(--p-type-label); overflow-wrap: anywhere; }
+.qr-payment-copy .qr-payment-eyebrow { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.qr-payment-badge { justify-self: end; margin-block-start: 2px; }
+.qr-payment-code-area { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 20px; padding-block: 4px 0; }
+.qr-payment-code-frame {
+  display: grid;
+  width: min(100%, 304px);
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  place-items: center;
+  padding: 20px;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--qr-code-paper);
+}
+.qr-payment-code-frame :deep(.checkout-code) { width: 100%; max-width: 100%; aspect-ratio: 1; height: auto; }
+.qr-payment-countdown { display: grid; width: min(100%, 304px); gap: 8px; }
+.qr-payment-countdown-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.qr-payment-countdown-line strong { color: var(--p-color-text); font: var(--p-type-metric); font-variant-numeric: tabular-nums; }
+.qr-payment-progress { height: 4px; overflow: hidden; border-radius: 999px; background: var(--p-color-surface-muted); }
+.qr-payment-progress span { display: block; height: 100%; border-radius: inherit; background: var(--p-color-brand); transition: width 900ms linear; }
+.qr-payment-link-area { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); }
+.qr-payment-actions { display: flex; justify-content: flex-end; gap: 8px; padding-block-start: 4px; border-block-start: 1px solid var(--p-color-border-subtle); }
+.qr-payment-actions > * { box-sizing: border-box; flex: 1 1 148px; min-height: var(--p-size-touch-target); }
+.qr-payment-card-expired { align-content: center; }
+@media (max-width: 639px) {
+  .qr-payment-card { gap: 16px; padding: 18px; }
+  .qr-payment-heading { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; }
+  .qr-payment-method-mark { width: 36px; }
+  .qr-payment-badge { grid-column: 2; justify-self: start; margin-block-start: 0; }
+  .qr-payment-code-frame { width: min(100%, 288px); padding: 16px; }
+  .qr-payment-actions { flex-direction: column-reverse; }
+  .qr-payment-actions > * { flex-basis: auto; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qr-payment-progress span { transition: none; }
+}
+</style>
