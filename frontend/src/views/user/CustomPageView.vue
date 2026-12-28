@@ -445,13 +445,15 @@ onUnmounted(() => {
 
 <style scoped>
 .custom-page-layout {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
   height: calc(100vh - var(--p-size-header) - var(--app-content-padding-total-y));
   height: calc(100dvh - var(--p-size-header) - var(--app-content-padding-total-y));
   min-height: 240px;
   color: var(--p-color-text);
 }
 .reader-loading { max-width: var(--p-layout-reading-max); display: grid; gap: var(--p-space-24); margin-inline: auto; }
-.reader { display: flex; height: 100%; min-width: 0; gap: var(--p-space-24); }
+.reader { display: flex; height: 100%; min-width: 0; min-height: 0; gap: var(--p-space-24); }
 .toc-sidebar { flex: none; display: flex; flex-direction: column; min-height: 0; gap: var(--p-space-8); }
 .toc-sidebar[data-open="true"] { width: min(224px, 26%); border-inline-end: 1px solid var(--p-color-border-subtle); padding-inline-end: var(--p-space-16); }
 .toc-toggle-btn { align-self: flex-start; }

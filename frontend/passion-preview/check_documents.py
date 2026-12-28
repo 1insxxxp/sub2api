@@ -155,7 +155,17 @@ def check(browser, args, width, theme):
     expect(article.locator('h1')).to_have_text('模型接入指南')
     assert page.evaluate('window.unsafe === undefined')
     assert article.bounding_box()['width'] <= 760
-    assert article.evaluate('el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight')
+    article_layout = article.evaluate('''el => ({
+      clientWidth: el.clientWidth,
+      scrollWidth: el.scrollWidth,
+      top: el.getBoundingClientRect().top,
+      bottom: el.getBoundingClientRect().bottom,
+      viewportHeight: innerHeight,
+      clientHeight: el.clientHeight,
+      scrollHeight: el.scrollHeight,
+      overflowY: getComputedStyle(el).overflowY,
+    })''')
+    assert article_layout['scrollWidth'] <= article_layout['clientWidth'] and article_layout['bottom'] <= article_layout['viewportHeight'], (width, theme, article_layout)
     assert article.locator('pre').evaluate('el => el.scrollWidth > el.clientWidth')
     assert article.evaluate('el => getComputedStyle(el).fontSize') == '16px'
     expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
