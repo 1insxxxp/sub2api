@@ -1,5 +1,23 @@
 export default {
+  releases: {
+    empty: 'No updates yet', draft: 'In review', published: 'Published', edit: 'Edit release notes',
+    title: 'Title', content: 'Changes', publish: 'Approve and publish', save: 'Save draft', preview: 'Preview',
+    saved: 'Draft saved', sent: 'Release notes published', conflict: 'The draft changed. Refresh and review the latest version.'
+  },
+  billing: {
+    redeemUrl: 'Redeem code purchase URL', urlHint: 'Leave blank to hide the purchase link.', buyCode: 'Buy a code', invalidUrl: 'Enter a valid HTTP or HTTPS URL.',
+    orders: 'Orders', apply: 'Request invoice', records: 'Invoices', empty: 'No eligible top-ups', noRecords: 'No invoice requests',
+    select: 'Select orders', selected: '{count} selected', number: 'Order', paid: 'Paid', amount: 'Invoice total', time: 'Top-up date',
+    type: 'Invoice type', ordinary: 'Ordinary invoice', item: 'Item', service: 'Technical services', title: 'Billing name', taxId: 'Taxpayer ID',
+    taxHint: '6 to 32 letters or numbers', rate: 'Fee rate', fee: 'Fee', debit: 'Balance deduction', available: 'Available balance',
+    rateHint: 'The fee is 5% of each payment, converted at the original credit rate excluding bonuses.',
+    submit: 'Confirm charge and submit', submitted: 'Invoice requested', insufficient: 'Insufficient available balance',
+    pending: 'Pending', issued: 'Issued', rejected: 'Rejected and refunded', issue: 'Mark issued', reject: 'Reject and refund',
+    note: 'Review note', noteHint: 'Visible to the user. Include the invoice number, delivery details or reason for rejection.', review: 'Review', user: 'User ID',
+    updated: 'Invoice request updated', changed: 'The order status or amount changed. Select your orders again.', limit: 'Select up to 100 orders in one currency.'
+  },
   common: {
+    operationFailed: 'Operation failed. Please try again.',
     sortBy: "Sort by",
     loadFailed: "Unable to load options. Please try again.",
     appearance: { palette: 'Palette', blue: 'Blue', teal: 'Teal', coral: 'Coral', graphite: 'Graphite' },
@@ -229,7 +247,10 @@ export default {
     recharge: 'Recharge',
     subscribe: 'Subscription',
     docs: 'Docs',
-    myOrders: 'My Orders',
+    myOrders: 'Orders & invoices',
+    invoiceReview: 'Invoice management',
+    releaseNotes: 'Changelog',
+    reviewNotes: 'Review release notes',
     orderManagement: 'Orders',
     orderList: 'Order List',
     paymentDashboard: 'Payment Dashboard',

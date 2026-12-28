@@ -339,12 +339,18 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	lotteryRepository := repository.NewLotteryRepository(client)
 	lotteryService := service.NewLotteryService(client, lotteryRepository, userRepository, settingService)
 	lotteryHandler := admin.NewLotteryHandler(lotteryService)
+	invoiceApplicationRepository := repository.NewInvoiceApplicationRepository(db)
+	invoiceService := service.NewInvoiceService(invoiceApplicationRepository, userService)
+	invoiceHandler := admin.NewInvoiceHandler(invoiceService)
+	releaseNotesRepository := repository.NewReleaseNotesRepository(db)
+	releaseNotesService := service.NewReleaseNotesService(releaseNotesRepository, serviceBuildInfo)
+	releaseNotesHandler := admin.NewReleaseNotesHandler(releaseNotesService)
 	upstreamBillingProbeService := service.ProvideUpstreamBillingProbeService(accountRepository, accountTestService, settingService, leaderLockCache, db)
 	upstreamAccountBalanceService := service.ProvideUpstreamAccountBalanceService(accountRepository, proxyRepository, httpUpstream, configConfig)
 	openCodeGoUsageService := service.ProvideOpenCodeGoUsageService(accountRepository, httpUpstream, settingService, leaderLockCache, db)
 	idempotencyCoordinator := service.ProvideIdempotencyCoordinator(idempotencyRepository, configConfig)
 	claudeResetCreditService := service.ProvideClaudeResetCreditService(accountRepository, claudeTokenProvider, proxyRepository, settingService, idempotencyCoordinator, leaderLockCache)
-	adminHandlers := handler.ProvideAdminHandlers(dashboardHandler, adminUserHandler, userSupportHandler, modelProbeHandler, qqModelMonitorHandler, channelAcceptanceHandler, adminWorkbenchAccessHandler, groupHandler, systemCustomGroupHandler, categoryDefaultGroupHandler, accountHandler, adminAnnouncementHandler, dataManagementHandler, backupHandler, oAuthHandler, openAIOAuthHandler, geminiOAuthHandler, antigravityOAuthHandler, grokOAuthHandler, cnProviderHandler, proxyHandler, adminRedeemHandler, subAdminCommissionHandler, promoHandler, settingHandler, opsHandler, systemHandler, adminSubscriptionHandler, adminUsageHandler, userAttributeHandler, errorPassthroughHandler, tlsFingerprintProfileHandler, pluginHandler, adminAPIKeyHandler, scheduledTestHandler, channelHandler, channelMonitorHandler, channelMonitorRequestTemplateHandler, contentModerationHandler, promptAdminHandler, paymentHandler, affiliateHandler, complianceHandler, checkinHandler, auditLogHandler, lotteryHandler, upstreamBillingProbeService, upstreamAccountBalanceService, ollamaCloudUsageService, settingService, openCodeGoUsageService, claudeResetCreditService)
+	adminHandlers := handler.ProvideAdminHandlers(dashboardHandler, adminUserHandler, userSupportHandler, modelProbeHandler, qqModelMonitorHandler, channelAcceptanceHandler, adminWorkbenchAccessHandler, groupHandler, systemCustomGroupHandler, categoryDefaultGroupHandler, accountHandler, adminAnnouncementHandler, dataManagementHandler, backupHandler, oAuthHandler, openAIOAuthHandler, geminiOAuthHandler, antigravityOAuthHandler, grokOAuthHandler, cnProviderHandler, proxyHandler, adminRedeemHandler, subAdminCommissionHandler, promoHandler, settingHandler, opsHandler, systemHandler, adminSubscriptionHandler, adminUsageHandler, userAttributeHandler, errorPassthroughHandler, tlsFingerprintProfileHandler, pluginHandler, adminAPIKeyHandler, scheduledTestHandler, channelHandler, channelMonitorHandler, channelMonitorRequestTemplateHandler, contentModerationHandler, promptAdminHandler, paymentHandler, affiliateHandler, complianceHandler, checkinHandler, auditLogHandler, lotteryHandler, invoiceHandler, releaseNotesHandler, upstreamBillingProbeService, upstreamAccountBalanceService, ollamaCloudUsageService, settingService, openCodeGoUsageService, claudeResetCreditService)
 	handlerSettingHandler := handler.ProvideSettingHandler(settingService, buildInfo, notificationEmailService)
 	totpHandler := handler.NewTotpHandler(totpService)
 	passkeyRepository := repository.NewPasskeyRepository(db)
@@ -388,13 +394,15 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	batchImageCleanupService := service.ProvideBatchImageCleanupService(batchImageRepository, accountRepository, configConfig)
 	batchImageHandler := handler.ProvideBatchImageHandler(batchImagePublicService, batchImageDownloadService, batchImageCleanupService, openAIGatewayHandler)
 	handlerLotteryHandler := handler.NewLotteryHandler(lotteryService)
+	handlerReleaseNotesHandler := handler.NewReleaseNotesHandler(releaseNotesService)
+	handlerInvoiceHandler := handler.NewInvoiceHandler(invoiceService)
 	dujiaoCredentialVerifier := handler.ProvideDujiaoCredentialVerifier(authService)
 	internalDujiaoAuthHandler := handler.NewInternalDujiaoAuthHandler(configConfig, dujiaoCredentialVerifier)
 	publicGroupSyncService := handler.ProvidePublicGroupSyncService(groupRepository, channelRepository, accountRepository, pricingService, categoryDefaultGroupService, modelPricingResolver)
 	publicGroupSyncHandler := handler.NewPublicGroupSyncHandler(publicGroupSyncService, configConfig)
 	idempotencyCleanupService := service.ProvideIdempotencyCleanupService(idempotencyRepository, configConfig)
 	openAIQuotaAutoResetService := service.ProvideOpenAIQuotaAutoResetService(accountRepository, openAIQuotaService, rateLimitService, idempotencyCoordinator, auditLogService, settingService, leaderLockCache)
-	handlers := handler.ProvideHandlers(authHandler, userHandler, mcpoAuthHandler, apiKeyHandler, userCustomGroupHandler, usageHandler, redeemHandler, subscriptionHandler, announcementHandler, channelMonitorUserHandler, channelMonitorV2Handler, adminHandlers, gatewayHandler, openAIGatewayHandler, handlerSettingHandler, totpHandler, passkeyHandler, handlerPaymentHandler, paymentWebhookHandler, availableChannelHandler, handlerCheckinHandler, onsiteSupportHandler, imageStudioHandler, modelPlazaHandler, modelStatusHandler, asyncImageHandler, batchImageHandler, handlerLotteryHandler, lotteryHandler, internalDujiaoAuthHandler, publicGroupSyncHandler, idempotencyCoordinator, idempotencyCleanupService, openAIQuotaAutoResetService)
+	handlers := handler.ProvideHandlers(authHandler, userHandler, mcpoAuthHandler, apiKeyHandler, userCustomGroupHandler, usageHandler, redeemHandler, subscriptionHandler, announcementHandler, channelMonitorUserHandler, channelMonitorV2Handler, adminHandlers, gatewayHandler, openAIGatewayHandler, handlerSettingHandler, totpHandler, passkeyHandler, handlerPaymentHandler, paymentWebhookHandler, availableChannelHandler, handlerCheckinHandler, onsiteSupportHandler, imageStudioHandler, modelPlazaHandler, modelStatusHandler, asyncImageHandler, batchImageHandler, handlerLotteryHandler, lotteryHandler, handlerReleaseNotesHandler, handlerInvoiceHandler, internalDujiaoAuthHandler, publicGroupSyncHandler, idempotencyCoordinator, idempotencyCleanupService, openAIQuotaAutoResetService)
 	jwtAuthMiddleware := middleware.NewJWTAuthMiddleware(authService, userService, settingService, auditLogService)
 	optionalJWTAuthMiddleware := middleware.NewOptionalJWTAuthMiddleware(authService, userService, settingService, auditLogService)
 	adminAuthMiddleware := middleware.NewAdminAuthMiddleware(authService, userService, settingService, auditLogService)
@@ -418,7 +426,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	claudeCodeVersionSyncService := service.ProvideClaudeCodeVersionSyncService(settingRepository, settingService, gitHubReleaseClient)
 	proxyExpiryService := service.ProvideProxyExpiryService(proxyRepository)
 	subscriptionExpiryService := service.ProvideSubscriptionExpiryService(userSubscriptionRepository, settingRepository, notificationEmailService, leaderLockCache, db)
-	affiliateQualificationRecoveryWorker := service.ProvideAffiliateQualificationRecoveryWorker(affiliateService, client, paymentService)
+	affiliateQualificationRecoveryWorker := service.ProvideAffiliateRecoveryWithPayments(affiliateService, client, paymentService)
 	batchImageWorkerRuntime := service.ProvideBatchImageWorkerRuntime(batchImageRepository, accountRepository, batchImageQueue, usageBillingRepository, usageLogRepository, batchImageModelPricingResolver, apiKeyAuthCacheInvalidator, configConfig)
 	scheduledTestRunnerService := service.ProvideScheduledTestRunnerService(scheduledTestPlanRepository, scheduledTestService, accountTestService, rateLimitService, configConfig)
 	paymentOrderExpiryService := service.ProvidePaymentOrderExpiryService(paymentService, leaderLockCache, db)
@@ -431,6 +439,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 		Server:        httpServer,
 		PromptAudit:   promptService,
 		PluginManager: pluginManager,
+		ReleaseNotes:  releaseNotesService,
 		Cleanup:       v,
 	}
 	return application, nil
@@ -442,6 +451,7 @@ type Application struct {
 	Server        *http.Server
 	PromptAudit   *securityaudit.PromptService
 	PluginManager *service.PluginManager
+	ReleaseNotes  *service.ReleaseNotesService
 	Cleanup       func()
 }
 
@@ -451,8 +461,10 @@ func providePrivacyClientFactory() service.PrivacyClientFactory {
 
 func provideServiceBuildInfo(buildInfo handler.BuildInfo) service.BuildInfo {
 	return service.BuildInfo{
-		Version:   buildInfo.Version,
-		BuildType: buildInfo.BuildType,
+		Version:      buildInfo.Version,
+		Commit:       buildInfo.Commit,
+		BuildType:    buildInfo.BuildType,
+		ReleaseNotes: buildInfo.ReleaseNotes,
 	}
 }
 

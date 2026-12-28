@@ -654,6 +654,7 @@ export default {
       category: 'Category', platform: 'Platform', message: 'Message',
       keyName: 'Key Name', keyDeleted: 'Deleted', allKeys: 'All keys',
       modelPlaceholder: 'Search model', allCategories: 'All categories', allStatuses: 'All status codes',
+      clearModel: 'Clear model filter', useCustomModel: 'Use custom model name',
       empty: 'No error requests', failedToLoad: 'Failed to load error requests',
       clientCanceledHint: 'The client connection was canceled or interrupted before completion, possibly due to a timeout or network loss. HTTP status does not confirm a complete stream; check usage records for charges.',
       downstreamStatus: 'Client HTTP status',

@@ -291,7 +291,7 @@ export default {
 
   // Payment System
   payment: {
-    title: 'Recharge / Subscription',
+    title: 'Top up & redeem',
     amountLabel: 'Amount',
     paymentAmount: 'Payment Amount',
     creditedBalance: 'Credited Balance',
@@ -362,7 +362,7 @@ export default {
       alipaySaveAndScanHint: 'Save the QR code, open Alipay Scan, then select it from your photo album',
     },
     orders: {
-      title: 'My Orders',
+      title: 'Orders & invoices',
       empty: 'No orders yet',
       retryLater: 'Try again later. Your status filter will be kept.',
       loadFailed: 'Could not load orders',
@@ -403,7 +403,7 @@ export default {
     rechargeAccount: 'Recharge Account',
     activeSubscription: 'Active Subscription',
     noActiveSubscription: 'No active subscription',
-    tabTopUp: 'Top Up',
+    tabTopUp: 'Online top-up',
     helpImage: 'Payment help image',
     paidProcessing: 'Payment received. Check My Orders for the final status. Please do not pay again.',
     tabSubscribe: 'Subscribe',

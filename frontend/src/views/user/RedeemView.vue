@@ -28,7 +28,10 @@
                 </PButton>
               </div>
             </PFormField>
-          </form>
+              <a v-if="purchaseUrl" :href="purchaseUrl" target="_blank" rel="noopener noreferrer" class="redeem-purchase">
+                {{ t('billing.buyCode') }} <PIcon name="externalLink" size="small" />
+              </a>
+            </form>
 
           <PInlineAlert v-if="redeemResult" tone="success" :title="t('redeem.redeemSuccess')">
             <p>{{ redeemResult.message }}</p>
@@ -153,6 +156,14 @@ const appearance = usePassionAppearance()
 const router = useRouter()
 const authStore = useAuthStore()
 const appStore = useAppStore()
+const purchaseUrl = computed(() => {
+  const url = appStore.cachedPublicSettings?.redeem_purchase_url?.trim()
+  if (!url) return ''
+  try {
+    const parsed = new URL(url)
+    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : ''
+  } catch { return '' }
+})
 const subscriptionStore = useSubscriptionStore()
 const embedded = computed(() => props.embedded === true)
 const pageShell = computed(() => embedded.value ? 'div' : AppLayout)
@@ -439,6 +450,9 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.redeem-purchase { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; font: var(--p-type-body); color: var(--p-color-text); }
+.redeem-purchase:hover { text-decoration: underline; }
+@media (pointer: coarse) { .redeem-purchase { min-height: 44px; } }
 .redeem-page { display: grid; gap: var(--p-space-16); min-width: 0; }
 .redeem-shell { width: min(100%, 960px); margin-inline: auto; display: grid; gap: var(--p-space-20); font: var(--p-type-body); color: var(--p-color-text); overflow-wrap: anywhere; }
 .redeem-command-panel, .redeem-activity-section { border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); box-shadow: none; }

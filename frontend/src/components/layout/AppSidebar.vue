@@ -412,7 +412,6 @@ import { workspaceSectionsKey } from '@/composables/useWorkspaceSections'
 import { resolveCustomMenuNavigation } from '@/utils/custom-menu-navigation'
 import { orderSidebarItems } from '@/utils/sidebar-order'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
-import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { filterSidebarNavigationEntries } from '@/utils/sidebar-search'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import type { CustomMenuItem } from '@/types'
@@ -982,17 +981,7 @@ const flagAvailableChannels = makeSidebarFlag(FeatureFlags.availableChannels)
 const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)
 const flagModelPlaza = makeSidebarFlag(FeatureFlags.modelPlaza)
 
-// 购买入口文案随站点计费模式切换：仅充值 → 「充值」，仅订阅 → 「订阅」，否则「充值/订阅」。
-const purchaseNavLabel = computed(() => {
-  switch (resolveSiteBillingMode(appStore.cachedPublicSettings)) {
-    case 'recharge_only':
-      return t('nav.recharge')
-    case 'subscription_only':
-      return t('nav.subscribe')
-    default:
-      return t('nav.buySubscription')
-  }
-})
+const ReleaseIcon = { render: () => h(Icon, { name: 'clock' }) }
 const flagAffiliate = makeSidebarFlag(FeatureFlags.affiliate)
 const flagRiskControl = makeSidebarFlag(FeatureFlags.riskControl)
 const flagImageStudio = makeSidebarFlag(FeatureFlags.imageStudio)
@@ -1039,12 +1028,12 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelMonitor },
     { path: '/model-status', label: t('nav.modelStatus'), icon: SignalIcon },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagSubscription },
-    { path: '/purchase', label: purchaseNavLabel.value, icon: RechargeSubscriptionIcon, hideInSimpleMode: true, featureFlag: flagPayment },
+    { path: '/purchase', label: t('payment.title'), icon: RechargeSubscriptionIcon, hideInSimpleMode: true },
     { path: '/orders', label: t('nav.myOrders'), icon: OrderListIcon, hideInSimpleMode: true, featureFlag: flagPayment },
-    { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
     { path: '/lottery', label: t('nav.lottery'), icon: GiftIcon, hideInSimpleMode: true, featureFlag: flagLottery },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
     { path: '/settings', label: t('nav.accountSettings'), icon: CogIcon },
+    { path: '/release-notes', label: t('nav.releaseNotes'), icon: ReleaseIcon },
     { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP },
     ...customMenuItemsForUser.value.map((item): NavItem => ({
       ...resolveCustomMenuNavigation(item),
@@ -1178,6 +1167,8 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/accounts', label: t('nav.accounts'), icon: GlobeIcon },
     { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, featureFlag: flagPluginManagement },
     { path: '/admin/announcements', label: t('nav.announcements'), icon: BellIcon },
+    { path: '/admin/release-notes', label: t('nav.reviewNotes'), icon: ReleaseIcon },
+    { path: '/admin/invoices', label: t('nav.invoiceReview'), icon: OrderListIcon },
     { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon },
     {
       path: '/admin/security-audit',
@@ -1714,19 +1705,10 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
   height: 100%;
   border: 0;
   border-radius: inherit;
-  background: #22c55e;
+  background: transparent;
   box-shadow: none;
 }
 
-.sidebar-account-trigger-avatar :deep(.default-user-avatar__icon) {
-  width: 68%;
-  height: 68%;
-  color: white;
-}
-
-.sidebar-account-trigger-avatar :deep(.default-user-avatar__glow) {
-  display: none;
-}
 
 .sidebar-account-trigger-copy {
   display: flex;

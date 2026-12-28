@@ -30,7 +30,8 @@
             <div><dt>{{ t('payment.currentBalance') }}</dt><dd>{{ formatCreditedAmount(user?.balance ?? 0) }}</dd></div>
           </dl>
         </header>
-        <PEmptyState v-if="!tabs.length" :title="t('payment.billingUnavailable')" illustration="empty" />
+        <RedeemView v-if="activeTab === 'redeem'" embedded />
+        <PEmptyState v-else-if="!tabs.length" :title="t('payment.billingUnavailable')" illustration="empty" />
         <template v-else-if="activeTab === 'subscription' && !selectedPlan">
           <PEmptyState v-if="!checkout.plans.length" :title="t('payment.noPlans')" icon="gift" />
           <div v-else class="plans">
@@ -139,6 +140,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import RedeemView from './RedeemView.vue'
 import { useI18n } from 'vue-i18n'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { marked } from 'marked'
@@ -213,7 +215,9 @@ const loading = ref(true)
 const submitting = ref(false)
 const errorMessage = ref('')
 const errorHintMessage = ref('')
-const activeTab = ref<'recharge' | 'subscription'>('recharge')
+type PurchaseTab = 'recharge' | 'subscription' | 'redeem'
+const online = computed(() => appStore.cachedPublicSettings?.payment_enabled !== false)
+const activeTab = ref<PurchaseTab>(!online.value || route.query.tab === 'redeem' ? 'redeem' : 'recharge')
 const amount = ref<number | null>(null)
 const selectedMethod = ref('')
 const selectedPlan = ref<SubscriptionPlan | null>(null)
@@ -476,20 +480,34 @@ const renderedBonusNotice = computed(() => {
   return DOMPurify.sanitize(marked.parse(raw, { async: false, gfm: true, breaks: true }))
 })
 
-// 订阅功能开关（public settings 的 subscription_enabled，opt-out）。关闭后购买页只保留充值：
-// 不再渲染「订阅」tab，只剩单个 tab 时顶部切换器也随之隐藏。
 const subscriptionEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription))
 
 const tabs = computed(() => {
-  const result: { key: 'recharge' | 'subscription'; label: string }[] = []
-  if (!checkout.value.balance_disabled) result.push({ key: 'recharge', label: t('payment.tabTopUp') })
-  if (subscriptionEnabled.value) result.push({ key: 'subscription', label: t('payment.tabSubscribe') })
+  const result: { key: PurchaseTab; label: string }[] = []
+  if (online.value && !checkout.value.balance_disabled) result.push({ key: 'recharge', label: t('payment.tabTopUp') })
+  if (online.value && subscriptionEnabled.value) result.push({ key: 'subscription', label: t('payment.tabSubscribe') })
+  if (!embedded.value) result.push({ key: 'redeem', label: t('nav.redeem') })
   return result
+})
+
+watch(() => route.query.tab, tab => {
+  if (embedded.value || paymentPhase.value === 'paying') return
+  selectedPlan.value = null
+  activeTab.value = tabs.value.find(item => item.key === tab)?.key ?? tabs.value[0]?.key ?? 'redeem'
+})
+watch(activeTab, tab => {
+  if (embedded.value || !online.value || (tab !== 'redeem' && route.query.tab !== 'redeem')) return
+  void router.replace({ path: route.path, query: { ...route.query, tab } })
 })
 
 // tab 列表随 checkout（balance_disabled）与订阅开关变化。当前 tab 不在列表里时收敛到第一个可用 tab，
 // 两个方向都覆盖：关闭订阅 → 回到充值；仅订阅站点重新打开订阅 → 进入订阅。列表为空时模板展示不可用提示。
 watch(tabs, (available) => {
+  const requested = available.find(tab => tab.key === route.query.tab)
+  if (requested && requested.key !== activeTab.value) {
+    activeTab.value = requested.key
+    return
+  }
   if (available.some((tab) => tab.key === activeTab.value)) return
   const leavingSubscription = activeTab.value === 'subscription'
   activeTab.value = available[0]?.key ?? 'recharge'
@@ -1194,6 +1212,7 @@ async function resumeWechatPaymentFromQuery() {
 }
 
 onMounted(async () => {
+  if (!online.value) { loading.value = false; return }
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', handleCheckoutVisibilityChange)
   }
@@ -1210,6 +1229,7 @@ onMounted(async () => {
       }
       selectedMethod.value = methods[0]
     }
+    if (activeTab.value === 'redeem') return
     if (typeof window !== 'undefined') {
       if (hasWechatResumeQuery(route.query)) {
         removeRecoverySnapshot()

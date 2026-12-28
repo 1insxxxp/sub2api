@@ -48,7 +48,7 @@ export function resolveRouteMetaKeys(
   route: Pick<RouteLocationNormalizedLoaded, 'name' | 'meta'>,
   options: RouteTitleOptions = {},
 ): RouteMetaKeys {
-  if (route.name === PURCHASE_ROUTE_NAME) {
+  if (route.name === PURCHASE_ROUTE_NAME && route.meta.titleKey !== 'payment.title') {
     if (options.billingMode === 'recharge_only') {
       return { titleKey: 'nav.recharge', descriptionKey: 'purchase.rechargeDescription' }
     }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "designVersion": "1.2.0",
-  "updated": "2026-12-25",
+  "updated": "2026-12-28",
   "pages": [
     {
       "id": "main:/:pathMatch(.*)*",
@@ -121,6 +121,15 @@
       "unit": "admin-operations"
     },
     {
+      "id": "main:/admin/invoices",
+      "route": "/admin/invoices",
+      "mode": "main",
+      "component": "frontend/src/views/admin/orders/InvoiceReviewView.vue",
+      "shell": "passion-admin",
+      "status": "review",
+      "unit": "admin-invoices"
+    },
+    {
       "id": "main:/admin/lottery",
       "route": "/admin/lottery",
       "mode": "main",
@@ -209,6 +218,15 @@
       "shell": "passion-admin",
       "status": "review",
       "unit": "admin-operations"
+    },
+    {
+      "id": "main:/admin/release-notes",
+      "route": "/admin/release-notes",
+      "mode": "main",
+      "component": "frontend/src/views/ReleaseNotesView.vue",
+      "shell": "passion-admin",
+      "status": "review",
+      "unit": "release-notes"
     },
     {
       "id": "main:/admin/risk-control",
@@ -598,15 +616,6 @@
       "unit": "purchase"
     },
     {
-      "id": "main:/redeem",
-      "route": "/redeem",
-      "mode": "main",
-      "component": "frontend/src/views/user/RedeemView.vue",
-      "shell": "passion-user",
-      "status": "review",
-      "unit": "user-redeem"
-    },
-    {
       "id": "main:/register",
       "route": "/register",
       "mode": "main",
@@ -614,6 +623,15 @@
       "shell": "legacy",
       "status": "review",
       "unit": "auth-entry"
+    },
+    {
+      "id": "main:/release-notes",
+      "route": "/release-notes",
+      "mode": "main",
+      "component": "frontend/src/views/ReleaseNotesView.vue",
+      "shell": "passion-user",
+      "status": "review",
+      "unit": "release-notes"
     },
     {
       "id": "main:/reset-password",
@@ -2254,6 +2272,23 @@
           ]
         },
         {
+          "path": "frontend/src/views/user/RedeemView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PErrorState",
+            "PFormField",
+            "PIcon",
+            "PInlineAlert",
+            "PInput",
+            "PPageHeader",
+            "PSkeleton",
+            "PStat"
+          ]
+        },
+        {
           "path": "frontend/src/components/payment/AmountInput.vue",
           "styleGuard": true,
           "publicComponents": [
@@ -2285,10 +2320,11 @@
         }
       ],
       "regions": [
-        "充值与订阅选择、分档到账与优惠、支付方式、确认明细、帮助图片、续费选择和恢复订单"
+        "充值、订阅与兑换入口、分档到账与优惠、支付方式、确认明细、帮助图片、续费选择和恢复订单",
+        "管理员配置的外部兑换码购买入口"
       ],
       "compatibility": [
-        "保留金额、方式、订阅折算、提交与支付恢复逻辑。档位与支付方式使用可按下的原生按钮，支持复合价格、图标和费用。已支付待处理与已完成使用不同提示。"
+        "保留金额、方式、订阅折算、兑换、提交与支付恢复逻辑。旧 /redeem 地址跳转到购买页的兑换标签。档位与支付方式使用可按下的原生按钮，支持复合价格、图标和费用。已支付待处理与已完成使用不同提示。"
       ],
       "remaining": [
         "真实支付、真机跳转、读屏和业务验收待完成"
@@ -2431,7 +2467,7 @@
         }
       ],
       "regions": [
-        "统一页面头、兑换、订阅引导、奖励与历史重试",
+        "购买页内的兑换、订阅引导、奖励与历史重试",
         "统一页面头、余额转赠、本批结果、筛选可删除记录与批量操作"
       ],
       "compatibility": [
@@ -2472,6 +2508,23 @@
           ]
         },
         {
+          "path": "frontend/src/components/payment/InvoicePanel.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PCheckbox",
+            "PDialog",
+            "PEmptyState",
+            "PErrorState",
+            "PFormField",
+            "PIconButton",
+            "PInput",
+            "PSegmentedControl",
+            "PSkeleton",
+            "PTextarea"
+          ]
+        },
+        {
           "path": "frontend/src/components/payment/OrderTable.vue",
           "styleGuard": true,
           "publicComponents": [
@@ -2491,19 +2544,101 @@
         }
       ],
       "regions": [
-        "PT-01 订单筛选、实付与到账金额、手机记录",
+        "订单筛选、实付与到账金额、手机记录",
+        "多选充值订单合并申请普通发票，填写抬头和纳税人识别号并预览余额扣款",
+        "管理员审核开票申请、更新发票状态与备注",
         "状态标记、重试、取消与退款确认"
       ],
       "compatibility": [
-        "保留 DataTable、订单查询及退款资格规则，Pagination 通过 passion 参数接入 PPagination，管理员订单继续使用原有表格与状态显示"
+        "保留订单查询、退款资格规则及原有表格。仅已完成且未退款、未关联其他开票申请的充值订单可申请。税费按服务端锁定的充值本金计算，拒绝时退还已扣余额并释放订单。"
       ],
       "remaining": [
         "真机与读屏验收，真实支付渠道的取消和退款未在界面回归中执行"
       ],
       "evidence": [
         "frontend/src/views/user/__tests__/UserOrdersView.filters.spec.ts",
+        "backend/internal/repository/invoice_repository_test.go",
+        "backend/internal/service/invoice_test.go",
         "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
         "frontend/passion-preview/check_orders.py"
+      ]
+    },
+    {
+      "id": "admin-invoices",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/admin/orders/InvoiceReviewView.vue"
+        },
+        {
+          "path": "frontend/src/components/payment/InvoicePanel.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PCheckbox",
+            "PDialog",
+            "PEmptyState",
+            "PErrorState",
+            "PFormField",
+            "PIconButton",
+            "PInput",
+            "PSegmentedControl",
+            "PSkeleton",
+            "PTextarea"
+          ]
+        }
+      ],
+      "regions": [
+        "待审核、已开具和已拒绝发票申请",
+        "查看订单与申请信息、录入审核备注并通过或拒绝"
+      ],
+      "compatibility": [
+        "管理员审核接口由服务端限制为超级管理员。审批与余额退款在事务中完成，客户端不提交财务金额。"
+      ],
+      "remaining": [
+        "真实开票流程、管理员真实账号权限及读屏验收待完成"
+      ],
+      "evidence": [
+        "backend/internal/handler/admin/invoice_release_notes_access_test.go",
+        "backend/migrations/invoice_release_notes_migration_test.go",
+        "backend/internal/repository/invoice_repository_test.go",
+        "backend/internal/service/invoice_test.go"
+      ]
+    },
+    {
+      "id": "release-notes",
+      "status": "review",
+      "sources": [
+        {
+          "path": "frontend/src/views/ReleaseNotesView.vue",
+          "styleGuard": true,
+          "publicComponents": [
+            "PButton",
+            "PDialog",
+            "PEmptyState",
+            "PErrorState",
+            "PFormField",
+            "PIconButton",
+            "PInput",
+            "PSegmentedControl",
+            "PSkeleton",
+            "PTextarea"
+          ]
+        }
+      ],
+      "regions": [
+        "用户查看管理员审核发布的更新日志",
+        "超级管理员编辑自动生成的部署更新草稿、保存并审核发布"
+      ],
+      "compatibility": [
+        "每个版本和构建提交只生成一条草稿。公开页面只返回已发布内容，编辑和发布接口限制为超级管理员，并通过更新时间避免覆盖并发修改。"
+      ],
+      "remaining": [
+        "真实部署构建、超级管理员真实账号权限及读屏验收待完成"
+      ],
+      "evidence": [
+        "backend/migrations/invoice_release_notes_migration_test.go",
+        "backend/cmd/server/release_notes_test.go"
       ]
     },
     {

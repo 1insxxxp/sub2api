@@ -57,6 +57,8 @@ func ProvideAdminHandlers(
 	checkinHandler *admin.CheckinHandler,
 	auditLogHandler *admin.AuditLogHandler,
 	lotteryHandler *admin.LotteryHandler,
+	invoiceHandler *admin.InvoiceHandler,
+	releaseNotesHandler *admin.ReleaseNotesHandler,
 	upstreamBillingProbe *service.UpstreamBillingProbeService,
 	upstreamAccountBalance *service.UpstreamAccountBalanceService,
 	ollamaCloudUsage *service.OllamaCloudUsageService,
@@ -117,6 +119,8 @@ func ProvideAdminHandlers(
 		Checkin:                checkinHandler,
 		AuditLog:               auditLogHandler,
 		Lottery:                lotteryHandler,
+		Invoice:                invoiceHandler,
+		ReleaseNotes:           releaseNotesHandler,
 	}
 }
 
@@ -283,6 +287,8 @@ func ProvideHandlers(
 	batchImageHandler *BatchImageHandler,
 	lotteryHandler *LotteryHandler,
 	adminLotteryHandler *admin.LotteryHandler,
+	releaseNotesHandler *ReleaseNotesHandler,
+	invoiceHandler *InvoiceHandler,
 	internalDujiaoAuthHandler *InternalDujiaoAuthHandler,
 	publicGroupSyncHandler *PublicGroupSyncHandler,
 	_ *service.IdempotencyCoordinator,
@@ -320,6 +326,8 @@ func ProvideHandlers(
 		InternalDujiaoAuth: internalDujiaoAuthHandler,
 		PublicGroupSync:    publicGroupSyncHandler,
 		MCPOAuth:           mcpOAuthHandler,
+		ReleaseNotes:       releaseNotesHandler,
+		Invoice:            invoiceHandler,
 	}
 	if handlers.Admin != nil {
 		handlers.Admin.Lottery = adminLotteryHandler
@@ -353,6 +361,8 @@ var ProviderSet = wire.NewSet(
 	NewOnsiteSupportHandler,
 	ProvideImageStudioHandler,
 	NewLotteryHandler,
+	NewReleaseNotesHandler,
+	NewInvoiceHandler,
 	NewModelPlazaHandler,
 	NewModelStatusHandler,
 	NewAsyncImageHandler,
@@ -409,6 +419,8 @@ var ProviderSet = wire.NewSet(
 	admin.NewCheckinHandler,
 	admin.NewAuditLogHandler,
 	admin.NewLotteryHandler,
+	admin.NewReleaseNotesHandler,
+	admin.NewInvoiceHandler,
 
 	// AdminHandlers and Handlers constructors
 	ProvideAdminHandlers,

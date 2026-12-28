@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"encoding/base64"
 	"errors"
 	"flag"
 	"log"
@@ -31,10 +32,12 @@ var embeddedVersion string
 
 // Build-time variables (can be set by ldflags)
 var (
-	Version   = ""
-	Commit    = "unknown"
-	Date      = "unknown"
-	BuildType = "source" // "source" for manual builds, "release" for CI builds (set by ldflags)
+	Version            = ""
+	Commit             = "unknown"
+	Date               = "unknown"
+	BuildType          = "source" // "source" for manual builds, "release" for CI builds (set by ldflags)
+	ReleaseNotes       = ""
+	ReleaseNotesBase64 = ""
 )
 
 func init() {
@@ -48,6 +51,18 @@ func init() {
 	if Version == "" {
 		Version = "0.0.0-dev"
 	}
+}
+
+func buildReleaseNotes(encoded, fallback string) string {
+	if strings.TrimSpace(encoded) == "" {
+		return strings.TrimSpace(fallback)
+	}
+	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
+	if err != nil {
+		log.Printf("Invalid build release notes encoding: %v", err)
+		return strings.TrimSpace(fallback)
+	}
+	return strings.TrimSpace(string(decoded))
 }
 
 // initLogger configures the default slog handler based on gin.Mode().
@@ -144,8 +159,10 @@ func runMainServer() {
 	}
 
 	buildInfo := handler.BuildInfo{
-		Version:   Version,
-		BuildType: BuildType,
+		Version:      Version,
+		Commit:       Commit,
+		BuildType:    BuildType,
+		ReleaseNotes: buildReleaseNotes(ReleaseNotesBase64, ReleaseNotes),
 	}
 
 	app, err := initializeApplication(buildInfo)
@@ -153,6 +170,13 @@ func runMainServer() {
 		log.Fatalf("Failed to initialize application: %v", err)
 	}
 	defer app.Cleanup()
+	if app.ReleaseNotes != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if err := app.ReleaseNotes.EnsureBuildDraft(ctx); err != nil {
+			log.Printf("Failed to queue release note draft: %v", err)
+		}
+		cancel()
+	}
 	if app.PluginManager != nil {
 		if err := app.PluginManager.Start(context.Background()); err != nil {
 			log.Printf("Plugin manager started in degraded state: %v", err)

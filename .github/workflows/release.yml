@@ -123,11 +123,25 @@ jobs:
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
       RELEASE_DATE: ${{ needs.prepare.outputs.date }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           fetch-depth: 0
+      - name: Prepare update log draft content
+        id: notes
+        run: |
+          set -euo pipefail
+          previous_tag="$(git describe --tags --abbrev=0 "${RELEASE_SHA}^" 2>/dev/null || true)"
+          if [[ -n "$previous_tag" ]]; then
+            notes="$(git log --no-merges --max-count=60 --reverse --format='- %s' "$previous_tag..$RELEASE_SHA")"
+          else
+            notes="$(git log --no-merges --max-count=60 --reverse --format='- %s' "$RELEASE_SHA")"
+          fi
+          notes="${notes:0:18000}"
+          echo "release_notes_b64=$(printf '%s' "$notes" | base64 -w 0)" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v8
         with:
           name: release-tooling
@@ -178,6 +192,7 @@ jobs:
           GITHUB_REPO_NAME: ${{ github.event.repository.name }}
           DOCKERHUB_USERNAME: skip
           TAG_MESSAGE: ''
+          RELEASE_NOTES_B64: ${{ steps.notes.outputs.release_notes_b64 }}
       - name: Verify and collect the target archive
         env:
           TARGET_OS: ${{ matrix.goos }}

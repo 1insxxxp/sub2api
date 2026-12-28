@@ -53,6 +53,8 @@ type AdminHandlers struct {
 	Checkin                *admin.CheckinHandler
 	AuditLog               *admin.AuditLogHandler
 	Lottery                *admin.LotteryHandler
+	Invoice                *admin.InvoiceHandler
+	ReleaseNotes           *admin.ReleaseNotesHandler
 }
 
 // Handlers contains all HTTP handlers
@@ -87,10 +89,14 @@ type Handlers struct {
 	InternalDujiaoAuth *InternalDujiaoAuthHandler
 	PublicGroupSync    *PublicGroupSyncHandler
 	MCPOAuth           *MCPOAuthHandler
+	ReleaseNotes       *ReleaseNotesHandler
+	Invoice            *InvoiceHandler
 }
 
 // BuildInfo contains build-time information
 type BuildInfo struct {
-	Version   string
-	BuildType string // "source" for manual builds, "release" for CI builds
+	Version      string
+	Commit       string
+	BuildType    string // "source" for manual builds, "release" for CI builds
+	ReleaseNotes string
 }

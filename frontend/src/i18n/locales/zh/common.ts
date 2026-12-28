@@ -1,5 +1,23 @@
 export default {
+  releases: {
+    empty: '暂时没有更新', draft: '待审核', published: '已发布', edit: '编辑更新日志',
+    title: '标题', content: '更新内容', publish: '审核并发布', save: '保存草稿', preview: '预览',
+    saved: '已保存草稿', sent: '已发布更新日志', conflict: '内容已变更，请刷新后重新审核。'
+  },
+  billing: {
+    redeemUrl: '兑换码购买链接', urlHint: '留空时隐藏购买入口。', buyCode: '购买兑换码', invalidUrl: '请输入有效的 HTTP 或 HTTPS 地址。',
+    orders: '订单记录', apply: '申请开票', records: '开票记录', empty: '暂无可开票的充值订单', noRecords: '暂无开票记录',
+    select: '选择订单', selected: '已选 {count} 笔', number: '订单号', paid: '实付金额', amount: '开票金额', time: '充值时间',
+    type: '发票类型', ordinary: '普通发票', item: '开票项目', service: '技术服务费', title: '抬头名称', taxId: '纳税人识别号',
+    taxHint: '6 至 32 位字母或数字', rate: '税费比例', fee: '税费', debit: '扣除账户余额', available: '可用余额',
+    rateHint: '按各笔订单实付金额的 5% 计算，按原订单到账比例换算成余额，赠送额度不计入。',
+    submit: '确认扣费并提交申请', submitted: '已提交开票申请', insufficient: '可用余额不足',
+    pending: '待处理', issued: '已开票', rejected: '已驳回，税费已退回', issue: '确认已开票', reject: '驳回并退费',
+    note: '处理备注', noteHint: '用户可见，可填写发票号码、交付信息或驳回原因', review: '处理申请', user: '用户 ID',
+    updated: '已处理开票申请', changed: '订单状态或金额已变化，请重新选择。', limit: '一次最多选择 100 笔同币种订单。'
+  },
   common: {
+    operationFailed: '操作失败，请重试。',
     sortBy: "排序指标",
     loadFailed: "选项加载失败，请重试。",
     appearance: { palette: '主题色', blue: '蓝色', teal: '青绿', coral: '珊瑚', graphite: '石墨' },
@@ -230,7 +248,10 @@ export default {
     recharge: '充值',
     subscribe: '订阅',
     docs: '文档',
-    myOrders: '我的订单',
+    myOrders: '订单与发票',
+    invoiceReview: '开票管理',
+    releaseNotes: '更新日志',
+    reviewNotes: '更新日志审核',
     orderManagement: '订单管理',
     orderList: '订单列表',
     paymentDashboard: '支付概览',

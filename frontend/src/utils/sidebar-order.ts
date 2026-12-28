@@ -21,7 +21,7 @@ export const DEFAULT_USER_SIDEBAR_ORDER = [
   '/subscriptions',
   '/purchase',
   '/orders',
-  '/redeem',
+  '/release-notes',
   '/balance-transfer',
   '/lottery',
   '/affiliate',

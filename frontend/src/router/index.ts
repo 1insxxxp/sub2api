@@ -315,14 +315,22 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/redeem',
     name: 'Redeem',
-    component: () => import('@/views/user/RedeemView.vue'),
-    meta: {
-      requiresAuth: true,
-      requiresAdmin: false,
-      title: 'Redeem Code',
-      titleKey: 'redeem.title',
-      descriptionKey: 'redeem.description'
-    }
+    redirect: to => ({ path: '/purchase', query: { ...to.query, tab: 'redeem' }, hash: to.hash })
+  },
+  {
+    path: '/release-notes', name: 'ReleaseNotes',
+    component: () => import('@/views/ReleaseNotesView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, titleKey: 'nav.releaseNotes' }
+  },
+  {
+    path: '/admin/release-notes', name: 'AdminReleaseNotes', props: { review: true },
+    component: () => import('@/views/ReleaseNotesView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'nav.reviewNotes' }
+  },
+  {
+    path: '/admin/invoices', name: 'AdminInvoices',
+    component: () => import('@/views/admin/orders/InvoiceReviewView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'nav.invoiceReview' }
   },
   {
     path: '/affiliate',
@@ -448,10 +456,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'Purchase Subscription',
-      titleKey: 'nav.buySubscription',
-      descriptionKey: 'purchase.description',
-      requiresPayment: true
+      title: 'Top up & redeem',
+      titleKey: 'payment.title'
     }
   },
   {
@@ -461,7 +467,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'My Orders',
+      title: 'Orders & invoices',
       titleKey: 'nav.myOrders',
       requiresPayment: true
     }

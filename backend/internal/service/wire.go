@@ -28,8 +28,10 @@ func ProvideGrokOAuthService(proxyRepo ProxyRepository, oauthClient GrokOAuthCli
 
 // BuildInfo contains build information
 type BuildInfo struct {
-	Version   string
-	BuildType string
+	Version      string
+	Commit       string
+	BuildType    string
+	ReleaseNotes string
 }
 
 // ProvidePricingService creates and initializes PricingService
@@ -1120,7 +1122,7 @@ var ProviderSet = wire.NewSet(
 	ProvideModelStatusService,
 	NewContentModerationService,
 	NewAffiliateService,
-	ProvideAffiliateQualificationRecoveryWorker,
+	ProvideAffiliateRecoveryWithPayments,
 	ProvidePaymentConfigService,
 	ProvidePaymentService,
 	ProvidePaymentOrderExpiryService,
@@ -1132,10 +1134,17 @@ var ProviderSet = wire.NewSet(
 	ProvideChannelMonitorV2Aggregator,
 	NewChannelMonitorRequestTemplateService,
 	NewLotteryService,
+	NewInvoiceService,
+	NewReleaseNotesService,
 	ProvideUserPlatformQuotaUsageFlusher,
 	NewUsageBillingLaneCombiner,
 	ProvideUsageBillingRepository,
 )
+
+// Wire treats variadic parameters as slices. The server has one payment service.
+func ProvideAffiliateRecoveryWithPayments(affiliate *AffiliateService, client *dbent.Client, payments *PaymentService) *AffiliateQualificationRecoveryWorker {
+	return ProvideAffiliateQualificationRecoveryWorker(affiliate, client, payments)
+}
 
 // ProvideAffiliateQualificationRecoveryWorker starts durable affiliate
 // qualification recovery as part of the production service lifecycle.

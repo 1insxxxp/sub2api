@@ -1,6 +1,10 @@
 <template>
   <AppLayout>
     <section class="user-orders" :aria-label="t('payment.orders.title')">
+      <PSegmentedControl v-if="!embedded" v-model="section" class="orders-switch" :label="t('nav.myOrders')"
+        :options="[{ value: 'orders', label: t('billing.orders') }, { value: 'apply', label: t('billing.apply') }, { value: 'records', label: t('billing.records') }]" />
+      <InvoicePanel v-if="section !== 'orders'" :mode="section" @submitted="section = 'records'" />
+      <template v-else>
       <PListToolbar :filter-label="t('common.filter')">
         <template #search>
           <PSelect :model-value="currentFilter" :label="t('payment.orders.status')"
@@ -39,6 +43,7 @@
         :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size"
         @update:page="handlePageChange" @update:page-size="handlePageSizeChange" />
 
+      </template>
       <PDialog :open="cancelTargetId !== null" :title="t('payment.orders.cancel')" width="narrow"
         :close-label="t('common.close')" :dismissible="!actionLoading" @close="cancelTargetId = null">
         <p>{{ t('payment.confirmCancel') }}</p>
@@ -82,6 +87,11 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import { PButton, PDialog, PEmptyState, PErrorState, PIconButton, PListToolbar, PSelect, PSkeleton, PTextarea } from '@/components/passion'
 import OrderTable from '@/components/payment/OrderTable.vue'
+import InvoicePanel from '@/components/payment/InvoicePanel.vue'
+import { PSegmentedControl } from '@/components/passion'
+
+const section = ref<'orders' | 'apply' | 'records'>('orders')
+const { embedded = false } = defineProps<{ embedded?: boolean }>()
 
 const { t } = useI18n()
 const router = useRouter()
@@ -188,6 +198,7 @@ onMounted(() => { fetchOrders(); loadRefundEligibility() })
 </script>
 
 <style scoped>
+.orders-switch { justify-self: start; max-width: 100%; overflow-x: auto; }
 .user-orders { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); }
 .user-orders :deep(.p-search) { flex: 0 1 12rem; min-width: 0; }
 .order-reference { margin-block-start: var(--p-space-12); color: var(--p-color-text-secondary); }

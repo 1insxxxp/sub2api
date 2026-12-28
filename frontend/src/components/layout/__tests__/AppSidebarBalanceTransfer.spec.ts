@@ -53,7 +53,7 @@ const mountSidebar = () => {
   wrapper = mount(AppSidebar, {
     global: { stubs: {
       RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
-      VersionBadge: true, Icon: true,
+      VersionBadge: true, Icon: true, AnnouncementBell: true,
     } },
   })
   return wrapper
@@ -83,13 +83,15 @@ describe('ordinary user balance-transfer navigation', () => {
     expect(view.find('a[href="/admin/user-support"]').exists()).toBe(false)
   })
 
-  it('keeps the separate redeem page while hiding balance transfer', async () => {
+  it('keeps redemption available through the purchase page while hiding balance transfer', async () => {
     const view = mountSidebar()
     expect(view.find('a[href="/balance-transfer"]').exists()).toBe(false)
     authState.user.balance_redeem_code_enabled = true
     await flushPromises()
     expect(view.find('a[href="/balance-transfer"]').exists()).toBe(false)
-    expect(view.find('a[href="/redeem"]').exists()).toBe(true)
+    expect(view.find('a[href="/redeem"]').exists()).toBe(false)
+    expect(view.find('a[href="/purchase"]').exists()).toBe(true)
+    expect(view.find('a[href="/release-notes"]').exists()).toBe(true)
     expect(view.find('a[href="/admin/workbench"]').exists()).toBe(false)
     expect(view.get('.sidebar-logo').attributes('href')).toBe('/dashboard')
   })

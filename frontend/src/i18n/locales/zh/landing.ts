@@ -298,6 +298,8 @@ export default {
     showKey: '显示密钥',
     hideKey: '隐藏密钥',
     privacyNote: '密钥仅用于向网关查询用量，本页面不会保存密钥。',
+    emptyTitle: '输入 API Key 查看用量',
+    emptyDescription: '查询密钥后，用量和额度详情会显示在这里。',
     startDate: '开始日期',
     endDate: '结束日期',
     active: '可用',

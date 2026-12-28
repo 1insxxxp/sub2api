@@ -171,6 +171,9 @@ func (s *PaymentService) RequestRefund(ctx context.Context, oid, uid int64, reas
 	now := time.Now()
 	by := fmt.Sprintf("%d", uid)
 	c, err := s.entClient.PaymentOrder.Update().Where(paymentorder.IDEQ(oid), paymentorder.UserIDEQ(uid), paymentorder.StatusEQ(OrderStatusCompleted), paymentorder.OrderTypeEQ(payment.OrderTypeBalance)).SetStatus(OrderStatusRefundRequested).SetRefundRequestedAt(now).SetRefundRequestReason(nr).SetRefundRequestedBy(by).SetRefundAmount(o.Amount).Save(ctx)
+	if err != nil && strings.Contains(err.Error(), "payment order is attached to an active invoice application") {
+		return ErrInvoiceOrderConflict
+	}
 	if err != nil {
 		return fmt.Errorf("update: %w", err)
 	}
@@ -336,6 +339,9 @@ func (s *PaymentService) prepareRefundDispatch(ctx context.Context, p *RefundPla
 	}()
 	txCtx := dbent.NewTxContext(ctx, tx)
 	c, err := tx.PaymentOrder.Update().Where(paymentorder.IDEQ(p.OrderID), paymentorder.StatusIn(OrderStatusCompleted, OrderStatusRefundRequested, OrderStatusRefundFailed)).SetStatus(OrderStatusRefunding).Save(txCtx)
+	if err != nil && strings.Contains(err.Error(), "payment order is attached to an active invoice application") {
+		return ErrInvoiceOrderConflict
+	}
 	if err != nil {
 		return fmt.Errorf("lock: %w", err)
 	}

@@ -6207,6 +6207,10 @@
             <PInput v-bind="field.controlAttrs" v-model="form.contact_info" :placeholder="t('admin.settings.site.contactInfoPlaceholder')" />
           </PSettingsSection>
 
+          <PSettingsSection v-if="auth.user?.role === 'admin'" v-slot="field" layout="panel" :title="t('billing.redeemUrl')" :description="t('billing.urlHint')">
+            <PInput v-bind="field.controlAttrs" :model-value="form.redeem_purchase_url ?? ''" @update:model-value="form.redeem_purchase_url = $event" type="url" maxlength="2048" placeholder="https://" />
+          </PSettingsSection>
+
           <PSettingsSection v-slot="field" layout="panel" :title="t('admin.settings.site.docUrl')"
             :description="t('admin.settings.site.docUrlHint')">
             <PInput v-bind="field.controlAttrs" v-model="form.doc_url" type="url" class="font-mono"
@@ -9540,6 +9544,7 @@ const form = reactive<SettingsForm>({
   api_base_url: "",
   contact_info: "",
   doc_url: "",
+  redeem_purchase_url: "",
   home_content: "",
   compact_home_enabled: false,
   backend_mode_enabled: false,
@@ -10664,9 +10669,9 @@ const userSidebarOrderLabelKeys: Record<string, string> = {
   "/monitor": "nav.channelStatus",
   "/model-status": "nav.modelStatus",
   "/subscriptions": "nav.mySubscriptions",
-  "/purchase": "nav.buySubscription",
+  "/purchase": "payment.title",
   "/orders": "nav.myOrders",
-  "/redeem": "nav.redeem",
+  "/release-notes": "nav.releaseNotes",
   "/balance-transfer": "adminWorkbench.balanceTransfer.title",
   "/lottery": "nav.lottery",
   "/affiliate": "nav.affiliate",
@@ -11410,6 +11415,10 @@ async function saveSettings() {
     // Optional URL fields: auto-clear invalid values so they don't cause backend 400 errors
     if (!isValidHttpUrl(form.frontend_url)) form.frontend_url = "";
     if (!isValidHttpUrl(form.doc_url)) form.doc_url = "";
+    if (!isValidHttpUrl(form.redeem_purchase_url?.trim() || "")) {
+      appStore.showError(t('billing.invalidUrl'));
+      return;
+    }
     syncWeChatConnectMode();
     const wechatStoredMode = deriveWeChatConnectStoredMode(
       form.wechat_connect_open_enabled,
@@ -11493,6 +11502,7 @@ async function saveSettings() {
       api_base_url: form.api_base_url,
       contact_info: form.contact_info,
       doc_url: form.doc_url,
+      ...(auth.user?.role === "admin" ? { redeem_purchase_url: form.redeem_purchase_url?.trim() } : {}),
       home_content: form.home_content,
       compact_home_enabled: form.compact_home_enabled,
       backend_mode_enabled: form.backend_mode_enabled,

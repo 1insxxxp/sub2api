@@ -18,3 +18,4 @@ services:
       args:
         VERSION: ${SUB2API_BUILD_VERSION:-custom-prod}
         COMMIT: ${SUB2API_BUILD_COMMIT:-custom-prod}
+        RELEASE_NOTES_B64: ${SUB2API_BUILD_RELEASE_NOTES_B64:-}

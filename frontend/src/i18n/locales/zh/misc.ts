@@ -315,7 +315,7 @@ export default {
 
   // Payment System
   payment: {
-    title: '充值/订阅',
+    title: '充值与兑换',
     amountLabel: '充值金额',
     paymentAmount: '支付金额',
     creditedBalance: '到账余额',
@@ -386,7 +386,7 @@ export default {
       alipaySaveAndScanHint: '保存二维码后，打开支付宝扫一扫，从相册选择二维码',
     },
     orders: {
-      title: '我的订单',
+      title: '订单与发票',
       empty: '暂无订单',
       retryLater: '请稍后重试，已选择的订单状态会保留。',
       loadFailed: '订单加载失败',
@@ -427,7 +427,7 @@ export default {
     rechargeAccount: '充值账户',
     activeSubscription: '当前订阅',
     noActiveSubscription: '暂无有效订阅',
-    tabTopUp: '充值',
+    tabTopUp: '在线充值',
     helpImage: '支付帮助图片',
     paidProcessing: '已支付，正在处理订单。请在我的订单中查看到账状态，避免重复支付。',
     tabSubscribe: '订阅',

@@ -298,6 +298,8 @@ export default {
     showKey: 'Show API key',
     hideKey: 'Hide API key',
     privacyNote: 'The key is sent to the gateway to retrieve usage. This page does not save it.',
+    emptyTitle: 'Enter an API key to view usage',
+    emptyDescription: 'Usage and quota details will appear here after you query a key.',
     startDate: 'Start date',
     endDate: 'End date',
     active: 'Active',

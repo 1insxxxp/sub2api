@@ -659,6 +659,7 @@ export default {
       category: '分类', platform: '平台', message: '错误信息',
       keyName: 'Key 名称', keyDeleted: '已删除', allKeys: '全部 Key',
       modelPlaceholder: '搜索模型', allCategories: '全部分类', allStatuses: '全部状态码',
+      clearModel: '清除模型筛选', useCustomModel: '使用自定义模型名称',
       empty: '暂无错误请求', failedToLoad: '加载错误请求失败',
       clientCanceledHint: '客户端连接在响应完成前取消或中断，可能由超时或网络断开导致。HTTP 状态不代表流已完整结束，费用请查看用量记录。',
       downstreamStatus: '客户端 HTTP 状态',
