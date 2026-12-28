@@ -4149,7 +4149,6 @@
             "PEmptyState",
             "PErrorState",
             "PIcon",
-            "PIconButton",
             "PInlineAlert",
             "PPageHeader",
             "PRecordCard",
