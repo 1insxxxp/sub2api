@@ -134,7 +134,18 @@ describe('AppSidebar shared shell structure', () => {
 
   it('keeps named sidebar groups visually separated in the workspace theme', () => {
     expect(workspaceShellSource).toContain('.sidebar-section-title:not(:first-child)')
-    expect(workspaceShellSource).toContain('border-top: 1px solid var(--p-color-border-subtle)')
+    expect(workspaceShellSource).toMatch(/\.sidebar-section-title:not\(:first-child\)\s*\{[^}]*border-top: 1px solid var\(--workspace-chrome-rule\)/)
+    expect(workspaceShellSource).toMatch(/\.sidebar-section-title\s*\{[^}]*color: var\(--workspace-nav-section-text\);[^}]*font: 500 12px\/16px var\(--p-font-sans\);/)
+  })
+
+  it('uses semantic theme colors for account details and external actions', () => {
+    expect(componentSource).toContain('class="sidebar-account-identity-name truncate text-sm font-semibold"')
+    expect(componentSource).toContain('class="sidebar-account-identity-email truncate text-xs"')
+    expect(componentSource).toContain('class="sidebar-account-identity-role mt-1 text-[11px]"')
+    expect(componentSource).toContain('class="sidebar-account-external-icon ml-auto"')
+    expect(componentSource).toContain('class="sidebar-account-contact-text min-w-0 break-all font-medium"')
+    const accountBlock = componentSource.split('<div class="sidebar-account-identity">')[1].split('</div>')[0]
+    expect(accountBlock).not.toMatch(/text-slate-|dark:text-/)
   })
 
   it('places account settings in the user sidebar and keeps it fixed', () => {

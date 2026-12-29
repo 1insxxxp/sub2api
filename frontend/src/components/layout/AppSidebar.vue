@@ -223,9 +223,9 @@
               <PAvatar v-if="avatarUrl" :src="avatarUrl" :name="displayName" :size="32" />
               <DefaultUserAvatar v-else size="sm" />
               <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-semibold text-slate-950 dark:text-white">{{ displayName }}</p>
-                <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ user.email }}</p>
-                <p class="mt-1 text-[11px] text-slate-400 dark:text-slate-500">{{ t('admin.users.roles.' + user.role) }}</p>
+                <p class="sidebar-account-identity-name truncate text-sm font-semibold">{{ displayName }}</p>
+                <p class="sidebar-account-identity-email truncate text-xs">{{ user.email }}</p>
+                <p class="sidebar-account-identity-role mt-1 text-[11px]">{{ t('admin.users.roles.' + user.role) }}</p>
               </div>
             </div>
 
@@ -272,7 +272,7 @@
               >
                 <Icon name="book" size="sm" />
                 <span>{{ t('nav.docs') }}</span>
-                <Icon name="externalLink" size="xs" class="ml-auto text-slate-400" />
+                <Icon name="externalLink" size="xs" class="sidebar-account-external-icon ml-auto" />
               </a>
               <router-link to="/support" class="sidebar-account-item" @click="closeAccountMenu">
                 <Icon name="chat" size="sm" />
@@ -280,7 +280,7 @@
               </router-link>
               <div v-if="contactInfo" class="sidebar-account-contact">
                 <Icon name="chat" size="sm" />
-                <span class="min-w-0 break-all font-medium text-slate-700 dark:text-slate-200">{{ contactInfo }}</span>
+                <span class="sidebar-account-contact-text min-w-0 break-all font-medium">{{ contactInfo }}</span>
               </div>
               <button v-if="showOnboardingButton" type="button" class="sidebar-account-item w-full" @click="handleReplayGuide">
                 <Icon name="questionCircle" size="sm" />

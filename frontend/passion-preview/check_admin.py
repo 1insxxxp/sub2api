@@ -160,30 +160,27 @@ def check_page(browser, args, width, mode):
     assert scrollbar['sidebarScrollbarWidth'] == 'none' and scrollbar['sidebarScrollbarDisplay'] == 'none', (
         f'Hidden sidebar scrollbar became visible at {width}/{mode}: {scrollbar}'
     )
-    nav_typography = page.locator('.sidebar-link').first.evaluate('''el => {
-      const style = getComputedStyle(el);
-      return {fontSize: style.fontSize, lineHeight: style.lineHeight, fontFamily: style.fontFamily, color: style.color};
+    inactive_nav = page.locator('.sidebar-link:not(.sidebar-link-active)').first
+    nav_typography = inactive_nav.evaluate('''el => {
+      const style = getComputedStyle(el.querySelector('.sidebar-label'));
+      return {fontSize: style.fontSize, lineHeight: style.lineHeight, fontFamily: style.fontFamily,
+        weight: style.fontWeight, color: style.color, icon: getComputedStyle(el.querySelector('svg')).color,
+        height: el.getBoundingClientRect().height};
     }''')
-    assert nav_typography['fontSize'] == '13px' and nav_typography['lineHeight'] == '20px', (
+    assert nav_typography['fontSize'] == '14px' and nav_typography['lineHeight'] == '24px', (
         f'Admin navigation typography drifted at {width}/{mode}: {nav_typography}'
     )
     assert 'Passion Geist' in nav_typography['fontFamily'], (
         f'Admin navigation font drifted at {width}/{mode}: {nav_typography}'
     )
-    expected_nav_color = page.locator('.sidebar-link').first.evaluate('''el => {
-      const probe = document.createElement('span');
-      probe.style.color = 'var(--p-color-text-secondary)';
-      el.closest('.passion-admin-shell').append(probe);
-      const color = getComputedStyle(probe).color;
-      probe.remove();
-      return color;
-    }''')
-    assert nav_typography['color'] == expected_nav_color, (
+    assert nav_typography['weight'] == '400' and nav_typography['height'] == (44 if width < 1024 else 36), nav_typography
+    expected_nav_color = 'rgb(77, 77, 77)' if mode == 'light' else 'rgb(164, 164, 164)'
+    assert nav_typography['color'] == nav_typography['icon'] == expected_nav_color, (
         f'Admin navigation text color drifted at {width}/{mode}: {nav_typography}, expected {expected_nav_color}'
     )
     active_nav = page.locator('.sidebar-link-active').first
     active_metrics = active_nav.evaluate('''el => {
-      const shell = el.closest('.passion-admin-shell');
+      const shell = el.closest('.sidebar');
       const tokens = {backgroundColor: '--workspace-nav-selected', color: '--workspace-nav-selected-text'};
       const expected = {};
       for (const [property, token] of Object.entries(tokens)) {
@@ -294,31 +291,9 @@ def check_page(browser, args, width, mode):
         assert round(page.locator('#app-sidebar').bounding_box()['width']) == 248
         assert rows.first.locator('.sticky-col').first.evaluate('''el =>
           getComputedStyle(el).backgroundColor === getComputedStyle(el.closest('tbody')).backgroundColor''')
-    hover_target = page.locator('.sidebar-link:not(.sidebar-link-active)').first
-    hover_target.hover()
-    hover_metrics = hover_target.evaluate('''el => {
-      const shell = el.closest('.passion-admin-shell');
-      const expected = {};
-      for (const [property, token] of Object.entries({backgroundColor: '--p-color-hover', color: '--p-color-text'})) {
-        const probe = document.createElement('span');
-        probe.style[property] = `var(${token})`;
-        shell.append(probe);
-        expected[property] = getComputedStyle(probe)[property];
-        probe.remove();
-      }
-      return {
-        hovered: el.matches(':hover'),
-        background: getComputedStyle(el).backgroundColor,
-        color: getComputedStyle(el).color,
-        expected
-      };
-    }''')
-    assert hover_metrics['hovered'] and hover_metrics['background'] == hover_metrics['expected']['backgroundColor'], (
-        f'Navigation hover surface drifted at {width}/{mode}: {hover_metrics}'
-    )
-    assert hover_metrics['color'] == hover_metrics['expected']['color'], (
-        f'Navigation hover text color drifted at {width}/{mode}: {hover_metrics}'
-    )
+    inactive_nav.hover()
+    expect(inactive_nav).to_have_css('background-color', 'rgb(242, 242, 242)' if mode == 'light' else 'rgb(23, 23, 23)')
+    expect(inactive_nav).to_have_css('color', 'rgb(23, 23, 23)' if mode == 'light' else 'rgb(237, 237, 237)')
     picker = page.locator('.admin-palette-picker')
     expected_palette = 'blue'
     initial_color = page.locator('.account-create-action').evaluate('el => getComputedStyle(el).backgroundColor')

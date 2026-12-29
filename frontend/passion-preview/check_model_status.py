@@ -11,6 +11,8 @@ from playwright.sync_api import expect, sync_playwright
 from check_orders import SETTINGS, USER
 from check_public import intercept
 
+THEMES = json.loads((Path(__file__).resolve().parents[2] / 'docs/design/tokens.json').read_text())['themes']
+
 
 def report():
     start = datetime.now(timezone.utc) - timedelta(hours=24)
@@ -105,7 +107,10 @@ def check(browser, args, width, theme, mode):
     expect(root.locator('.interval-legend')).to_have_count(1)
     assert root.locator('.group-size').all_text_contents() == ['2', '9', '7']
     expect(root.locator('.model-identity .model-status-rate').first).to_be_visible()
-    expected_colors = ('rgb(150, 222, 155)', 'rgb(247, 199, 116)', 'rgb(255, 157, 167)')
+    expected_colors = tuple(
+        'rgb(%d, %d, %d)' % tuple(bytes.fromhex(THEMES[theme][key].removeprefix('#')))
+        for key in ('statusSuccessSignal', 'statusWarningSignal', 'statusDangerSignal')
+    )
     actual_colors = tuple(
         root.locator(selector).first.evaluate('element => getComputedStyle(element).color')
         for selector in ('.bucket-success', '.bucket-degraded', '.bucket-failure')
@@ -120,11 +125,16 @@ def check(browser, args, width, theme, mode):
         active_nav = page.locator('.sidebar-link-active')
         expect(active_nav).to_have_count(1)
         expect(active_nav).to_have_attribute('href', '/model-status')
+        inactive_label = page.locator('.sidebar-link:not(.sidebar-link-active) .sidebar-label').first
+        expect(inactive_label).to_have_css('font-size', '14px')
+        expect(inactive_label).to_have_css('line-height', '24px')
+        expect(inactive_label).to_have_css('color', 'rgb(164, 164, 164)' if theme == 'dark' else 'rgb(77, 77, 77)')
         selected_background = active_nav.evaluate('element => getComputedStyle(element).backgroundColor')
-        expected_selected_background = 'rgb(31, 31, 31)' if theme == 'dark' else 'rgb(239, 240, 242)'
+        expected_selected_background = 'rgb(31, 31, 31)' if theme == 'dark' else 'rgb(235, 235, 235)'
+        expect(active_nav).to_have_css('color', 'rgb(237, 237, 237)' if theme == 'dark' else 'rgb(23, 23, 23)')
         assert selected_background == expected_selected_background, (theme, selected_background)
         sidebar_background = page.locator('.sidebar').evaluate('element => getComputedStyle(element).backgroundColor')
-        expected_sidebar_background = 'rgb(0, 0, 0)' if theme == 'dark' else 'rgb(244, 245, 246)'
+        expected_sidebar_background = 'rgb(0, 0, 0)' if theme == 'dark' else 'rgb(250, 250, 250)'
         assert sidebar_background == expected_sidebar_background, (theme, sidebar_background)
         search_border = root.locator('.status-filters .p-input').first.evaluate('element => getComputedStyle(element).borderTopColor')
         expected_search_border = 'rgb(112, 112, 117)' if theme == 'dark' else 'rgb(136, 136, 142)'

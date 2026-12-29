@@ -28,14 +28,14 @@ const open = ref(true)
   min-height: max(var(--p-target), var(--p-size-control-default));
   margin: var(--p-space-8);
   padding-inline: var(--p-space-12);
-  color: var(--p-color-text-secondary);
+  color: var(--workspace-nav-text, var(--p-color-text-secondary));
   border-radius: var(--p-radius-control);
-  font: var(--p-type-body);
+  font: var(--workspace-nav-font, var(--p-type-body));
   text-align: center;
 }
-.section-menu-toggle:hover, .section-menu-host :deep(a:hover) {
-  background: var(--p-color-hover);
-  color: var(--p-color-text);
+.section-menu-toggle:hover, .section-menu-host :deep(:is(a, .p-tab:enabled):hover:not([aria-current], [aria-selected=true])) {
+  background: var(--workspace-nav-hover, var(--p-color-hover));
+  color: var(--workspace-nav-selected-text, var(--p-color-text));
 }
 .section-menu-toggle:focus-visible, .section-menu-host :deep(:focus-visible) {
   outline: 2px solid var(--p-color-text-secondary);
@@ -65,12 +65,12 @@ const open = ref(true)
   padding: var(--p-space-6) var(--p-space-12);
   border: 0;
   border-radius: var(--p-radius-control);
-  font: var(--p-type-body);
-  line-height: 20px;
-  color: var(--p-color-text-secondary);
+  font: var(--workspace-nav-font, var(--p-type-body));
+  color: var(--workspace-nav-text, var(--p-color-text-secondary));
   text-align: start;
 }
-.section-menu-host :deep([aria-current]), .section-menu-host :deep([aria-selected=true]) {
+.section-menu-host :deep(:is(a[aria-current], .p-tab[aria-selected=true])),
+.section-menu-host :deep(:is(a[aria-current], .p-tab[aria-selected=true]):hover) {
   background: var(--workspace-nav-selected);
   color: var(--workspace-nav-selected-text);
 }
