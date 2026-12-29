@@ -10,14 +10,14 @@ const tokens = readFileSync(resolve(stylesDir, 'workspace-tokens.css'), 'utf8')
 const admin = readFileSync(resolve(stylesDir, 'admin-workspace.css'), 'utf8')
 const appStyles = readFileSync(resolve(currentDir, '../../../style.css'), 'utf8')
 
-const materialTokens = ['surface', 'control', 'rule', 'divider', 'ink', 'muted', 'hover', 'shadow']
-const lightTokenBlock = tokens.match(/\.admin-console-theme\s*\{([\s\S]*?)\}/)?.[1] ?? ''
-const darkTokenBlock = tokens.match(/\.user-workspace,\s*\.dark\.admin-console-theme\s*\{([\s\S]*?)\}/)?.[1] ?? ''
+const materialTokens = ['canvas', 'canvas-wash', 'surface', 'control', 'rule', 'divider', 'ink', 'muted', 'hover', 'shadow']
+const lightTokenBlock = tokens.match(/\.user-workspace,\s*\.admin-console-theme\s*\{([\s\S]*?)\}/)?.[1] ?? ''
+const darkTokenBlock = tokens.match(/\.dark\s+\.user-workspace,\s*\.dark\.admin-console-theme\s*\{([\s\S]*?)\}/)?.[1] ?? ''
 
 describe('admin workspace material baseline', () => {
   it('defines the shared material tokens for light and dark admin surfaces', () => {
     expect(tokens).toMatch(/\.admin-console-theme\s*\{/)
-    expect(tokens).toMatch(/\.user-workspace,\s*\.dark\.admin-console-theme\s*\{/)
+    expect(tokens).toMatch(/\.dark\s+\.user-workspace,\s*\.dark\.admin-console-theme\s*\{/)
 
     for (const token of materialTokens) {
       expect(lightTokenBlock).toMatch(new RegExp(`--workspace-${token}:[^;]+;`))
@@ -27,6 +27,10 @@ describe('admin workspace material baseline', () => {
 
   it('applies the shared material to admin surfaces and controls', () => {
     expect(admin).toContain("@import './workspace-tokens.css';")
+    expect(admin).toContain('.admin-console-theme .admin-shell')
+    expect(admin).toMatch(/background: [^;]*var\(--workspace-canvas\)[^;]*!important/)
+    expect(admin).toContain('app-shell-ambient-glow')
+    expect(admin).not.toMatch(/\[class\*=['"]dark:bg-dark-['"]\]/)
     expect(admin).toContain('.admin-console-theme .app-shell-content')
     expect(admin).toContain('.admin-console-theme :is(.app-shell-content, .modal-overlay)')
     expect(admin).not.toContain("[class*='dark:bg-dark-']")

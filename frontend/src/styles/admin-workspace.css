@@ -1,6 +1,47 @@
 @import './workspace-tokens.css';
 
 /* Admin routes opt in through App.vue; user pages keep their own presentation. */
+.admin-console-theme .admin-shell {
+  background: linear-gradient(180deg, var(--workspace-canvas-wash), transparent 28rem), var(--workspace-canvas) !important;
+  color: var(--workspace-ink);
+}
+
+.admin-console-theme .app-shell-main,
+.admin-console-theme .app-shell-content {
+  background: transparent;
+}
+
+.admin-console-theme .app-shell-ambient-glow {
+  opacity: 0.42;
+}
+
+.dark.admin-console-theme .app-shell-ambient-glow {
+  opacity: 0.2;
+}
+
+/* Normalize legacy Tailwind surface utilities inside the admin console. These
+   are layout surfaces only. Status and vendor colors keep their own classes. */
+.admin-console-theme :is(.app-shell-content, .modal-overlay) :is(
+  .bg-gray-50,
+  .bg-gray-100,
+  .bg-slate-50,
+  .bg-slate-100,
+  [class*='bg-gray-50/'],
+  [class*='bg-gray-100/'],
+  [class*='bg-slate-50/'],
+  [class*='bg-slate-100/']
+) {
+  background-color: var(--workspace-control);
+}
+
+.admin-console-theme :is(.app-shell-content, .modal-overlay) :is(
+  .bg-white,
+  [class*='bg-white/'],
+  [class*='dark:bg-dark-9']
+) {
+  background-color: var(--workspace-surface);
+}
+
 .admin-console-theme .app-shell-content {
   color: var(--workspace-ink);
   letter-spacing: 0;
