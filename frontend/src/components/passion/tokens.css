@@ -121,13 +121,14 @@
   --p-color-input-focus-ring: transparent;
   --p-color-success: #2459c4;
   --p-color-success-soft: #edf4ff;
-  --p-color-status-success-signal: #2459c4;
+  --p-color-status-success-signal: #3ab981;
   --p-color-warning: #874d08;
   --p-color-warning-soft: #fff3d9;
-  --p-color-status-warning-signal: #f7c774;
+  --p-color-status-warning-signal: #f9bf23;
   --p-color-danger: #af2e38;
   --p-color-danger-soft: #feedef;
-  --p-color-status-danger-signal: #ff9da7;
+  --p-color-status-danger-signal: #ef4444;
+  --p-color-status-unrated-signal: #cbd5e1;
   --p-color-on-danger: #ffffff;
   --p-color-info: #305e9c;
   --p-color-info-soft: #edf4ff;
@@ -177,6 +178,7 @@
   --p-color-danger: #ff9da7;
   --p-color-danger-soft: #482329;
   --p-color-status-danger-signal: #ff9da7;
+  --p-color-status-unrated-signal: color-mix(in srgb, var(--p-color-text) 14%, var(--public-control, var(--p-color-surface)));
   --p-color-on-danger: #300c10;
   --p-color-info: #a3c8ff;
   --p-color-info-soft: #1c334f;

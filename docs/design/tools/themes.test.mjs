@@ -41,6 +41,14 @@ test('keeps neutral commands while registering blue and neon-green default accen
   }
 })
 
+test('keeps light model status signals independent of the accent palette', () => {
+  const { statusSuccessSignal, statusWarningSignal, statusDangerSignal, statusUnratedSignal } = tokens.themes.light
+  assert.deepEqual(
+    [statusSuccessSignal, statusWarningSignal, statusDangerSignal, statusUnratedSignal],
+    ['#3ab981', '#f9bf23', '#ef4444', '#cbd5e1']
+  )
+})
+
 test('keeps neutral input focus consistent across accent palettes', () => {
   assert.equal(tokens.themes.light.inputFocus, '#52525b')
   assert.equal(tokens.themes.dark.inputFocus, '#d4d4d8')

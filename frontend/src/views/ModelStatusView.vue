@@ -732,11 +732,6 @@ onBeforeUnmount(() => {
   padding: var(--p-space-40) var(--p-gutter) var(--p-space-64);
   background: transparent;
 }
-.status-content[data-theme='light'], .bucket-popover[data-theme='light'] {
-  --status-color-success: var(--p-color-status-success-signal);
-  --status-color-warning: var(--p-color-status-warning-signal);
-  --status-color-danger: var(--p-color-status-danger-signal);
-}
 .status-content-embedded { max-width: none; margin: 0; padding: 0; }
 .status-heading:not(.sr-only), .group-context, .recent-heading, .recent-heading-axis, .model-identity, .bucket-popover-rate {
   display: flex;
@@ -820,12 +815,12 @@ onBeforeUnmount(() => {
 .bucket-light::before { content: ''; position: absolute; inset: -4px -1px; }
 .bucket-light:focus-visible { outline-offset: 0; }
 .unrated-swatch, .bucket-no-data, .bucket-unknown, .bucket-empty, .recent-placeholder, .outcome-empty {
-  color: color-mix(in srgb, var(--p-color-text) 14%, var(--public-control, var(--p-color-surface)));
+  color: var(--p-color-status-unrated-signal);
 }
-.bucket-success, .outcome-success { color: var(--status-color-success, var(--p-color-success)); }
-.bucket-failure, .outcome-failure { color: var(--status-color-danger, var(--p-color-danger)); }
-.bucket-degraded { color: var(--status-color-warning, var(--p-color-warning)); }
-.recent-incomplete { background: transparent; border: 1px solid var(--status-color-warning, var(--p-color-warning)); }
+.bucket-success, .outcome-success { color: var(--p-color-status-success-signal); }
+.bucket-failure, .outcome-failure { color: var(--p-color-status-danger-signal); }
+.bucket-degraded { color: var(--p-color-status-warning-signal); }
+.recent-incomplete { background: transparent; border: 1px solid var(--p-color-status-warning-signal); }
 .bucket-light[aria-expanded="true"] { background: color-mix(in srgb, currentColor 62%, var(--p-color-surface)); }
 .bucket-light:is(.bucket-unknown,.bucket-empty,.bucket-no-data)[aria-expanded="true"] { background: var(--p-color-text-secondary); }
 .bucket-popover {

@@ -107,15 +107,14 @@ def check(browser, args, width, theme, mode):
     expect(root.locator('.interval-legend')).to_have_count(1)
     assert root.locator('.group-size').all_text_contents() == ['2', '9', '7']
     expect(root.locator('.model-identity .model-status-rate').first).to_be_visible()
-    expected_colors = tuple(
-        'rgb(%d, %d, %d)' % tuple(bytes.fromhex(THEMES[theme][key].removeprefix('#')))
-        for key in ('statusSuccessSignal', 'statusWarningSignal', 'statusDangerSignal')
-    )
-    actual_colors = tuple(
-        root.locator(selector).first.evaluate('element => getComputedStyle(element).color')
-        for selector in ('.bucket-success', '.bucket-degraded', '.bucket-failure')
-    )
-    assert actual_colors == expected_colors, (theme, actual_colors, expected_colors)
+    signals = {'success': 'statusSuccessSignal', 'degraded': 'statusWarningSignal', 'failure': 'statusDangerSignal'}
+    if theme == 'light':
+        signals['no-data'] = 'statusUnratedSignal'
+    for state, key in signals.items():
+        color = 'rgb(%d, %d, %d)' % tuple(bytes.fromhex(THEMES[theme][key].removeprefix('#')))
+        swatch = '.unrated-swatch' if state == 'no-data' else f'.bucket-{state}'
+        expect(root.locator(f'.interval-legend {swatch}')).to_have_css('background-color', color)
+        expect(root.locator(f'.bucket-light.bucket-{state}').first).to_have_css('background-color', color)
     if mode == 'guest' and width == 1440:
         claude_heading = root.locator('.group-heading').nth(1)
         expect(claude_heading.locator('.group-provider-icon svg')).to_have_count(1)
@@ -200,6 +199,7 @@ def check(browser, args, width, theme, mode):
     expect(bubble).to_be_visible()
     expect(bubble).to_have_attribute('data-theme', theme)
     expect(bubble).to_contain_text('90%')
+    expect(bubble.locator('.bucket-popover-dot')).to_have_css('background-color', bars.first.evaluate('el => getComputedStyle(el).color'))
     assert 0 <= bubble.bounding_box()['x'] <= width - bubble.bounding_box()['width']
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'status-{mode}-{width}-{theme}.png')
