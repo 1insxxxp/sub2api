@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
-import { invoices, invoiceQuote, money, type BillableOrder, type Invoice, type ReviewResult } from '@/api/invoices'
+import { INVOICE_FEE_PERCENT, invoices, invoiceQuote, money, type BillableOrder, type Invoice, type ReviewResult } from '@/api/invoices'
 import { PButton, PCheckbox, PDialog, PEmptyState, PErrorState, PFormField, PIconButton, PInlineAlert, PInput, PRecordCard, PSegmentedControl, PSkeleton, PStatusBadge, PTextarea } from '@/components/passion'
 
 const props = defineProps<{ mode: 'apply' | 'records' | 'review' }>()
@@ -29,6 +29,7 @@ const loading = ref(false)
 const failed = ref(false)
 const error = ref('')
 const validEmail = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail.value.trim()))
+const invoiceFeePercent = `${INVOICE_FEE_PERCENT}%`
 const valid = computed(() => !!title.value.trim() && /^[a-z0-9]{6,32}$/i.test(taxId.value.trim()) && validEmail.value &&
   quote.value.currency === 'CNY' && quote.value.debit > 0 && balance.value >= quote.value.debit)
 const date = (value: string) => new Date(value).toLocaleDateString(locale.value)
@@ -159,7 +160,7 @@ async function review(result: ReviewResult) {
       <form id="invoice-request" class="invoice-form" @submit.prevent="submit">
         <div class="summary"><strong>{{ t('billing.selected', { count: selected.length }) }}</strong><strong>{{ money(quote.baseAmount, quote.currency) }} {{ quote.currency }}</strong></div>
         <div class="chips"><code v-for="o in selected" :key="o.id">#{{ o.id }} · {{ money(o.paid_amount, o.currency) }}</code></div>
-        <dl class="invoice-meta"><div><dt>{{ t('billing.type') }}</dt><dd>{{ t('billing.ordinary') }}</dd></div><div><dt>{{ t('billing.item') }}</dt><dd>{{ t('billing.service') }}</dd></div><div><dt>{{ t('billing.rate') }}</dt><dd>5%</dd></div></dl>
+        <dl class="invoice-meta"><div><dt>{{ t('billing.type') }}</dt><dd>{{ t('billing.ordinary') }}</dd></div><div><dt>{{ t('billing.item') }}</dt><dd>{{ t('billing.service') }}</dd></div><div><dt>{{ t('billing.rate') }}</dt><dd>{{ invoiceFeePercent }}</dd></div></dl>
         <div class="fields">
           <PFormField id="invoice-title" v-slot="{ controlId }" :label="t('billing.title')" required>
             <PInput :id="controlId" v-model="title" required maxlength="200" autocomplete="organization" :disabled="busy" />
@@ -173,7 +174,7 @@ async function review(result: ReviewResult) {
         </div>
         <dl class="preview">
           <div><dt>{{ t('billing.paidAmount') }}</dt><dd>{{ money(quote.baseAmount, quote.currency) }}</dd></div>
-          <div><dt>{{ t('billing.fee') }} (5%)</dt><dd>{{ money(quote.fee, quote.currency) }}</dd></div>
+          <div><dt>{{ t('billing.fee') }} ({{ invoiceFeePercent }})</dt><dd>{{ money(quote.fee, quote.currency) }}</dd></div>
           <div><dt>{{ t('billing.invoiceTotal') }}</dt><dd><strong>{{ money(quote.amount, quote.currency) }}</strong></dd></div>
           <div><dt>{{ t('billing.feeDebit') }}</dt><dd><strong>-{{ money(quote.debit) }}</strong></dd></div>
           <div><dt>{{ t('billing.available') }}</dt><dd>{{ money(balance) }} → {{ money(balance - quote.debit) }}</dd></div>

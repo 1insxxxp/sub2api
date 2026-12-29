@@ -13,11 +13,11 @@ describe('invoiceQuote', () => {
     }]
 
     expect(invoiceQuote(orders)).toEqual({
-      amount: 21,
+      amount: 21.2,
       baseAmount: 20,
       currency: 'CNY',
-      fee: 1,
-      debit: 5,
+      fee: 1.2,
+      debit: 6,
     })
   })
 
@@ -31,6 +31,6 @@ describe('invoiceQuote', () => {
       created_at: '2026-12-01T00:00:00Z',
     }]
 
-    expect(invoiceQuote(orders)).toMatchObject({ amount: 21, baseAmount: 20, fee: 1, debit: 5 })
+    expect(invoiceQuote(orders)).toMatchObject({ amount: 21.2, baseAmount: 20, fee: 1.2, debit: 6 })
   })
 })

@@ -10,6 +10,8 @@ export interface BillableOrder {
 }
 
 export type ReviewResult = 'issued' | 'rejected'
+export const INVOICE_FEE_PERCENT = 6
+
 export interface Invoice {
   id: number
   user_id: number
@@ -40,7 +42,7 @@ export function invoiceQuote(orders: BillableOrder[]) {
   const cents = (value: number) => Math.round(value * 100)
   const paidCents = orders.reduce((sum, o) => sum + cents(o.paid_amount), 0)
   const principalCents = orders.reduce((sum, o) => sum + cents(o.credited_amount) - cents(o.bonus_amount), 0)
-  const debit = Math.round(principalCents * 5) / 10000
+  const debit = Math.round(principalCents * INVOICE_FEE_PERCENT) / 10000
   const feeCents = Math.round(debit * 20)
   return {
     amount: (paidCents + feeCents) / 100,

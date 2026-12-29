@@ -16,7 +16,7 @@ export default {
     invoiceTotal: 'Invoice total, including fee', feeDebit: 'Fee deducted in credits',
     processingWindow: 'After approval, the invoice will be issued and emailed within 7 business days.',
     currencyUnsupported: 'Select CNY top-up orders to request an invoice.',
-    rateHint: 'The fee is 5% of purchased credits, excluding bonus credits. Five credits equal CNY 1, and the fee is included in the invoice total.',
+    rateHint: 'The fee is 6% of purchased credits, excluding bonus credits. Five credits equal CNY 1, and the fee is included in the invoice total.',
     submit: 'Confirm charge and submit', submitted: 'Invoice requested', insufficient: 'Insufficient available balance',
     pending: 'Pending', issued: 'Issued', rejected: 'Rejected and refunded', issue: 'Mark issued', reject: 'Reject and refund',
     note: 'Review note', noteHint: 'Visible to the user. Include the invoice number, delivery details or reason for rejection.', review: 'Review', user: 'User ID',

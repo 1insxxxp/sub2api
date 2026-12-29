@@ -21,6 +21,8 @@ describe('InvoicePanel layout', () => {
     expect(source).toContain('var(--p-color-surface-muted)')
     expect(source).toContain('var(--p-color-border-subtle)')
     expect(source).toContain('var(--p-color-text-secondary)')
+    expect(source).toContain('INVOICE_FEE_PERCENT')
+    expect(source).toContain('invoiceFeePercent')
     expect(zhSource).toContain('申请审核通过后，我们会在 7 个工作日内完成开票，并发送至收件邮箱')
     expect(zhSource).not.toContain('申请审核通过后，我们会在 3 个工作日内完成开票')
     expect(enSource).toContain('within 7 business days')

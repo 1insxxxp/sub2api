@@ -31,7 +31,7 @@ func TestInvoiceRepositoryCreateCalculatesRoundedFeeFromLockedOrders(t *testing.
 		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), int64(42), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`INSERT INTO invoice_applications`).
-		WithArgs(int64(42), "Example Ltd", "AB123456", "billing@example.com", "104.5", "4.5", "CNY", "500", "22.5").
+		WithArgs(int64(42), "Example Ltd", "AB123456", "billing@example.com", "105.4", "5.4", "CNY", "500", "27").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at", "updated_at"}).AddRow(88, createdAt, createdAt))
 	mock.ExpectExec(`INSERT INTO invoice_application_orders`).
 		WithArgs(int64(88), int64(101), 60.0, 300.0, "CNY").WillReturnResult(sqlmock.NewResult(0, 1))
@@ -43,7 +43,7 @@ func TestInvoiceRepositoryCreateCalculatesRoundedFeeFromLockedOrders(t *testing.
 		WithArgs(sqlmock.AnyArg(), int64(88)).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 	mock.ExpectExec(`INSERT INTO invoice_balance_deductions`).
-		WithArgs(int64(88), int64(42), "22.5", "1", sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WithArgs(int64(88), int64(42), "27", "1", sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 
@@ -55,9 +55,9 @@ func TestInvoiceRepositoryCreateCalculatesRoundedFeeFromLockedOrders(t *testing.
 	})
 
 	require.NoError(t, err)
-	require.Equal(t, 104.5, application.InvoiceAmount)
-	require.Equal(t, 4.5, application.FeeAmount)
-	require.Equal(t, 22.5, application.BalanceDeduction)
+	require.Equal(t, 105.4, application.InvoiceAmount)
+	require.Equal(t, 5.4, application.FeeAmount)
+	require.Equal(t, 27.0, application.BalanceDeduction)
 	require.Equal(t, []int64{101, 102}, application.OrderIDs)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

@@ -11,7 +11,7 @@ import (
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
-const InvoiceTaxRate = 0.05
+const InvoiceTaxRate = 0.06
 
 var invoiceTaxpayerIDPattern = regexp.MustCompile(`^[A-Z0-9]{6,32}$`)
 

@@ -15,7 +15,7 @@ export default {
     rate: '手续费比例', fee: '人民币手续费', debit: '扣除站内额度', available: '可用余额', paidAmount: '订单实付金额',
     invoiceTotal: '发票金额（含手续费）', feeDebit: '手续费扣除额度', processingWindow: '申请审核通过后，我们会在 7 个工作日内完成开票，并发送至收件邮箱',
     currencyUnsupported: '请选择人民币（CNY）充值订单申请开票。',
-    rateHint: '手续费按充值站内额度的 5% 计算，赠送额度不计入。每 5 额度折合人民币 1 元，手续费会计入发票金额。',
+    rateHint: '手续费按充值站内额度的 6% 计算，赠送额度不计入。每 5 额度折合人民币 1 元，手续费会计入发票金额。',
     submit: '确认扣费并提交申请', submitted: '已提交开票申请', insufficient: '可用余额不足',
     pending: '待处理', issued: '已开票', rejected: '已驳回，手续费已退回', issue: '确认已开票', reject: '驳回并退费',
     note: '处理备注', noteHint: '用户可见，可填写发票号码、交付信息或驳回原因', review: '处理申请', user: '用户 ID',
