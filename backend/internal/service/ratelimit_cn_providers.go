@@ -104,18 +104,48 @@ func cnBalanceLowReason(upstreamMsg string) string {
 	return cnBalanceLowReasonPrefix + ": 余额不足，账号临时停调"
 }
 
-// cnProviderResponseIndicatesInsufficientBalance 通过响应体文案识别余额不足
-// （智谱 payg 无独立余额端点，仅能靠响应文案识别）。
-func cnProviderResponseIndicatesInsufficientBalance(body []byte) bool {
+// responseIndicatesInsufficientBalance 通过响应体文案识别余额不足。
+// 这类文案可能来自国产供应商，也可能来自 OpenAI 兼容的第三方网关，
+// 因此由 403 账号调度和国产供应商 429 处理共同复用。仅匹配明确的
+// 余额/积分不足语义，不把普通 quota、权限或限流错误误判为余额不足。
+func responseIndicatesInsufficientBalance(body []byte) bool {
 	if len(body) == 0 {
 		return false
 	}
+	if isHTMLResponse(body) {
+		return false
+	}
 	s := strings.ToLower(string(body))
-	return strings.Contains(s, "余额不足") ||
-		strings.Contains(s, "insufficient balance") ||
-		strings.Contains(s, "insufficient_credit") ||
-		strings.Contains(s, "balance is not enough") ||
-		strings.Contains(s, "no enough balance")
+	for _, marker := range []string{
+		"余额不足",
+		"余额已不足",
+		"账户余额不足",
+		"insufficient balance",
+		"insufficient account balance",
+		"insufficient_balance",
+		"insufficient_account_balance",
+		"insufficient_credit",
+		"insufficient credits",
+		"credit balance is insufficient",
+		"credit balance exhausted",
+		"credits are depleted",
+		"balance is not enough",
+		"not enough balance",
+		"no enough balance",
+		"insufficient_user_quota",
+		"prepayment credits are depleted",
+	} {
+		if strings.Contains(s, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// cnProviderResponseIndicatesInsufficientBalance 保留国产供应商调用方的语义化名称，
+// 实际识别逻辑由通用余额判断复用。
+func cnProviderResponseIndicatesInsufficientBalance(body []byte) bool {
+	return responseIndicatesInsufficientBalance(body)
 }
 
 // cnFrequencyLimitQuotaGuardPercent 是「频率型 429」降级前必须通过的额度护栏：

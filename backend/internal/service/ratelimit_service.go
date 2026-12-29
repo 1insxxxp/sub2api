@@ -1032,6 +1032,14 @@ func (s *RateLimitService) handle403(ctx context.Context, account *Account, upst
 		return false
 	}
 
+	// 一些 OpenAI 兼容上游把余额不足返回为 403。它是账号级的可恢复问题，
+	// 必须在模型权限和 OpenAI 403 累计逻辑之前处理：立即临时停调并让当前
+	// failover 链切换到下一个账号，余额恢复后由临时停调到期自动恢复。
+	if responseIndicatesInsufficientBalance(responseBody) {
+		s.handleInsufficientBalance403(ctx, account, upstreamMsg, responseBody)
+		return true
+	}
+
 	// Kimi reports its transient per-account concurrency/business limit as a 403.
 	// Keep the normal 403 failover signal (true), but never feed this exact message
 	// into the escalating 403 counter that can permanently mark the account error.
@@ -1078,6 +1086,32 @@ func (s *RateLimitService) handle403(ctx context.Context, account *Account, upst
 	)
 	s.handleAuthError(ctx, account, msg)
 	return true
+}
+
+// handleInsufficientBalance403 处理 403 + 明确余额不足的可恢复账号故障。
+// 不写永久 error 状态，避免用户充值后还需要管理员手动恢复账号。
+func (s *RateLimitService) handleInsufficientBalance403(ctx context.Context, account *Account, upstreamMsg string, responseBody []byte) {
+	msg := buildForbiddenErrorMessage(
+		"Upstream balance insufficient (403):",
+		upstreamMsg,
+		responseBody,
+		"upstream account balance is insufficient",
+	)
+	until := time.Now().Add(time.Duration(openAI403CooldownMinutesDefault) * time.Minute)
+	reason := "upstream_insufficient_balance: " + msg
+	s.notifyAccountSchedulingBlocked(account, until, "upstream_insufficient_balance")
+	if err := s.accountRepo.SetTempUnschedulable(ctx, account.ID, until, reason); err != nil {
+		slog.Warn("upstream_insufficient_balance_set_temp_unschedulable_failed",
+			"account_id", account.ID,
+			"error", err,
+		)
+		return
+	}
+	slog.Warn("upstream_insufficient_balance_temp_unschedulable",
+		"account_id", account.ID,
+		"platform", account.Platform,
+		"until", until.UTC(),
+	)
 }
 
 func (s *RateLimitService) handleOpenAI403(ctx context.Context, account *Account, upstreamMsg string, responseBody []byte) (shouldDisable bool) {

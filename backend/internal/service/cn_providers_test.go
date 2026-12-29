@@ -442,9 +442,12 @@ func TestCNProviderResponseIndicatesInsufficientBalance(t *testing.T) {
 	positive := []string{
 		`{"error":{"message":"余额不足"}}`,
 		`{"error":{"message":"Insufficient balance"}}`,
+		`{"error":{"message":"Insufficient account balance"}}`,
+		`{"error":{"code":"insufficient_account_balance"}}`,
 		`{"code":"insufficient_credit"}`,
 		`"balance is not enough"`,
 		`"no enough balance"`,
+		`{"error":{"message":"prepayment credits are depleted"}}`,
 	}
 	for _, body := range positive {
 		require.True(t, cnProviderResponseIndicatesInsufficientBalance([]byte(body)), body)
@@ -452,6 +455,7 @@ func TestCNProviderResponseIndicatesInsufficientBalance(t *testing.T) {
 	negative := []string{
 		`{"error":{"message":"rate limit exceeded"}}`,
 		`{"error":{"message":"quota exhausted"}}`,
+		`<!DOCTYPE html><html><body>403 Insufficient balance</body></html>`,
 		``,
 	}
 	for _, body := range negative {
