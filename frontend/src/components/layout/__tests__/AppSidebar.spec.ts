@@ -149,6 +149,17 @@ describe('AppSidebar shared shell structure', () => {
     expect(componentSource).not.toContain('role="menuitem"')
   })
 
+  it('uses the account popover for profile access without a duplicate home shortcut', () => {
+    const accountActions = componentSource.split('<div class="sidebar-account-actions">')[1].split('</div>')[0]
+
+    expect(accountActions).toContain('to="/settings"')
+    expect(accountActions).toContain('<Icon name="user" size="sm" />')
+    expect(accountActions).toContain("{{ t('nav.profile') }}")
+    expect(accountActions).not.toContain('to="/home"')
+    expect(accountActions).not.toContain("{{ t('nav.home') }}")
+    expect(accountActions).not.toContain("{{ t('nav.accountSettings') }}")
+  })
+
   it('keeps the sidebar account identity compact and uses shared circular action controls', () => {
     expect(componentSource).toContain('class="sidebar-user-row"')
     expect(componentSource).toContain("'sidebar-user-row-collapsed': sidebarCollapsed")

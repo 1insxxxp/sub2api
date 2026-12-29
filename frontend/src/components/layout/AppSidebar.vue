@@ -230,13 +230,9 @@
             </div>
 
             <div class="sidebar-account-actions">
-              <router-link to="/home" class="sidebar-account-item" @click="closeAccountMenu">
-                <Icon name="home" size="sm" />
-                <span>{{ t('nav.home') }}</span>
-              </router-link>
               <router-link to="/settings" class="sidebar-account-item" @click="closeAccountMenu">
-                <Icon name="cog" size="sm" />
-                <span>{{ t('nav.accountSettings') }}</span>
+                <Icon name="user" size="sm" />
+                <span>{{ t('nav.profile') }}</span>
               </router-link>
               <router-link to="/keys" class="sidebar-account-item" @click="closeAccountMenu">
                 <Icon name="key" size="sm" />
