@@ -1874,10 +1874,11 @@ func TestCheckinConsumptionModeRejectsPreviousDaySpendBelowTenCents(t *testing.T
 	svc := NewCheckinService(client, nil, nil)
 	svc.SetSettingRepository(settings)
 	svc.now = func() time.Time { return time.Date(2026, 12, 2, 12, 0, 0, 0, beijing) }
-	createCheckinUsageAt(t, ctx, client, user.ID, "yesterday-low-spend", 0.09, time.Date(2026, 12, 1, 10, 0, 0, 0, beijing))
+	createCheckinUsageAt(t, ctx, client, user.ID, "yesterday-low-spend", 0.099, time.Date(2026, 12, 1, 10, 0, 0, 0, beijing))
 
 	status, err := svc.GetStatus(ctx, user.ID)
 	require.NoError(t, err)
+	require.InDelta(t, 0.099, status.PreviousDayUsageAmount, 1e-9)
 	require.False(t, status.Eligible)
 	require.Equal(t, CheckinIneligibleReasonInsufficientPreviousDayUsage, status.IneligibleReason)
 	_, err = svc.Checkin(ctx, user.ID)

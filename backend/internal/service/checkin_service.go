@@ -367,7 +367,12 @@ func (s *CheckinService) currentCheckinPolicyState(ctx context.Context, userID i
 	}
 	cfg := effective.Config
 	previousDayUsage := 0.0
-	if cfg.RewardMode == CheckinRewardModeConsumption || cfg.UsageRebateEnabled {
+	if cfg.RewardMode == CheckinRewardModeConsumption {
+		previousDayUsage, err = s.previousBeijingDayUsageExactUSDWithClient(ctx, s.entClient, userID, checkinDate)
+		if err != nil {
+			return nil, err
+		}
+	} else if cfg.UsageRebateEnabled {
 		previousDayUsage, err = s.previousBeijingDayUsageUSDWithClient(ctx, s.entClient, userID, checkinDate)
 		if err != nil {
 			return nil, err
@@ -557,7 +562,12 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 		if configErr != nil {
 			return configErr
 		}
-		if cfg.RewardMode == CheckinRewardModeConsumption || cfg.UsageRebateEnabled {
+		if cfg.RewardMode == CheckinRewardModeConsumption {
+			txPreviousDayUsage, configErr = s.previousBeijingDayUsageExactUSDWithClient(ctx, client, userID, checkinDate)
+			if configErr != nil {
+				return configErr
+			}
+		} else if cfg.UsageRebateEnabled {
 			txPreviousDayUsage, configErr = s.previousBeijingDayUsageUSDWithClient(ctx, client, userID, checkinDate)
 			if configErr != nil {
 				return configErr
@@ -1815,6 +1825,14 @@ func (s *CheckinService) dailyUsageCountWithClient(ctx context.Context, client *
 }
 
 func (s *CheckinService) previousBeijingDayUsageUSDWithClient(ctx context.Context, client *dbent.Client, userID int64, checkinDate string) (float64, error) {
+	usage, err := s.previousBeijingDayUsageExactUSDWithClient(ctx, client, userID, checkinDate)
+	if err != nil {
+		return 0, err
+	}
+	return roundCheckinMoney(usage), nil
+}
+
+func (s *CheckinService) previousBeijingDayUsageExactUSDWithClient(ctx context.Context, client *dbent.Client, userID int64, checkinDate string) (float64, error) {
 	checkinDay, err := time.ParseInLocation("2006-01-02", checkinDate, s.beijingLocation)
 	if err != nil {
 		return 0, fmt.Errorf("parse check-in date for previous-day usage: %w", err)
@@ -1841,7 +1859,7 @@ func (s *CheckinService) previousBeijingDayUsageUSDWithClient(ctx context.Contex
 	if len(result) == 0 || result[0].Sum <= 0 || math.IsNaN(result[0].Sum) || math.IsInf(result[0].Sum, 0) {
 		return 0, nil
 	}
-	return roundCheckinMoney(result[0].Sum), nil
+	return result[0].Sum, nil
 }
 
 type checkinHistorySnapshotResult struct {
