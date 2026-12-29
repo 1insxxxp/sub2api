@@ -49,7 +49,7 @@ describe('admin GroupsView dark theme readability contract', () => {
 
   it('defines distinct dark-mode ink and muted tokens for table text hierarchy', () => {
     const darkTokenBlock = workspaceTokens.match(
-      /\.dark \.user-workspace,\s*\.dark\.admin-console-theme\s*\{([\s\S]*?)\}/,
+      /\.user-workspace,\s*\.dark\.admin-console-theme\s*\{([\s\S]*?)\}/,
     )?.[1] ?? ''
 
     const tokenValue = (name: string) =>
