@@ -88,13 +88,26 @@ html.admin-console-theme.passion-ui .app-shell-content tbody tr:hover .sticky-co
 html.admin-console-theme.passion-ui :is(.text-primary-500, .text-primary-600, .text-primary-700, .dark\:text-primary-300, .dark\:text-primary-400) { color: var(--p-color-text); }
 html.admin-console-theme.passion-ui input[type='checkbox'] { accent-color: var(--p-color-primary); }
 
-/* Flatten legacy neutral fills in light mode while retaining semantic states
-   and white switch thumbs. Dark-mode utilities keep their existing contract. */
+/* Flatten legacy neutral fills in both palettes while retaining semantic states
+   and compact white markers such as switch thumbs. Older pages often combine a
+   light utility with a dark utility, so both forms are normalized here. */
 html.admin-console-theme.passion-ui[data-theme='light'] :is(.app-shell-content, .modal-overlay) :is(
   [class~='bg-white'], [class~='bg-white/50'], [class~='bg-white/60'],
   [class~='bg-white/70'], [class~='bg-white/75'], [class~='bg-white/80'],
   [class~='bg-gray-50'], [class~='bg-gray-100'],
   [class~='bg-slate-50'], [class~='bg-slate-50/80'], [class~='bg-slate-100']
+):not([class~='rounded-full']) {
+  background-color: var(--p-color-surface);
+  background-image: none;
+}
+
+html.admin-console-theme.passion-ui[data-theme='dark'] :is(.app-shell-content, .modal-overlay) :is(
+  [class~='bg-white'], [class*='bg-white/'],
+  [class~='bg-gray-50'], [class~='bg-gray-100'], [class*='bg-gray-50/'], [class*='bg-gray-100/'],
+  [class~='bg-slate-50'], [class~='bg-slate-100'], [class*='bg-slate-50/'], [class*='bg-slate-100/'],
+  [class~='bg-dark-700'], [class~='bg-dark-800'], [class~='bg-dark-900'], [class~='bg-dark-950'],
+  [class*='bg-dark-700/'], [class*='bg-dark-800/'], [class*='bg-dark-900/'], [class*='bg-dark-950/'],
+  [class*='dark:bg-dark-']
 ):not([class~='rounded-full']) {
   background-color: var(--p-color-surface);
   background-image: none;

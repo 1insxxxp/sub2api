@@ -16,6 +16,9 @@ describe('admin surface token adoption', () => {
     expect(adminSurfaceStyles).toContain(":not([class~='rounded-full'])")
     expect(adminSurfaceStyles).toContain('.admin-table-mobile-row, .admin-table-body')
     expect(adminSurfaceStyles).toContain('background-color: var(--p-color-surface);')
+    expect(adminSurfaceStyles).toContain("data-theme='dark'")
+    expect(adminSurfaceStyles).toContain("[class*='dark:bg-dark-']")
+    expect(adminSurfaceStyles).toContain("[class*='bg-gray-50/']")
   })
 
   it.each([
