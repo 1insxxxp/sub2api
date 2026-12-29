@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 )
@@ -59,5 +60,28 @@ func TestListForAdminEnsuresCurrentBuildDraftBeforeListing(t *testing.T) {
 	if repo.ensuredVersion != "0.2.30" || repo.ensuredCommit != "0123456789abcdef" ||
 		repo.ensuredTitle != "PassionAPI 0.2.30 更新日志" || repo.ensuredContent != "- Add invoice applications" {
 		t.Fatalf("unexpected ensured build draft: %#v", repo)
+	}
+}
+
+func TestMergeReleaseNoteContentAppendsOnlyNewDeploymentContent(t *testing.T) {
+	existing := "## 已发布内容\n\n- 首次部署"
+	incoming := "- 第二次部署"
+
+	got := MergeReleaseNoteContent(existing, incoming)
+	if got != existing+"\n\n"+incoming {
+		t.Fatalf("mergeReleaseNoteContent() = %q, want %q", got, existing+"\n\n"+incoming)
+	}
+
+	if repeated := MergeReleaseNoteContent(got, incoming); repeated != got {
+		t.Fatalf("mergeReleaseNoteContent() repeated = %q, want unchanged content", repeated)
+	}
+}
+
+func TestMergeReleaseNoteContentTrimsEmptySections(t *testing.T) {
+	if got := MergeReleaseNoteContent("  ", "  "); got != "" {
+		t.Fatalf("MergeReleaseNoteContent() = %q, want empty content", got)
+	}
+	if got := MergeReleaseNoteContent("已有内容", "\n\n"); strings.TrimSpace(got) != "已有内容" {
+		t.Fatalf("MergeReleaseNoteContent() = %q, want existing content", got)
 	}
 }

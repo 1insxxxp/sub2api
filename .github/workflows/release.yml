@@ -136,9 +136,9 @@ jobs:
           set -euo pipefail
           previous_tag="$(git describe --tags --abbrev=0 "${RELEASE_SHA}^" 2>/dev/null || true)"
           if [[ -n "$previous_tag" ]]; then
-            notes="$(git log --no-merges --max-count=60 --reverse --format='- %s' "$previous_tag..$RELEASE_SHA")"
+            notes="$(git log --no-merges --max-count=60 --reverse --format='- %s (%h)' "$previous_tag..$RELEASE_SHA")"
           else
-            notes="$(git log --no-merges --max-count=60 --reverse --format='- %s' "$RELEASE_SHA")"
+            notes="$(git log --no-merges --max-count=60 --reverse --format='- %s (%h)' "$RELEASE_SHA")"
           fi
           notes="${notes:0:18000}"
           echo "release_notes_b64=$(printf '%s' "$notes" | base64 -w 0)" >> "$GITHUB_OUTPUT"

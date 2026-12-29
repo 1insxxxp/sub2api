@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 40
     env:
       SOURCE_COMMIT: ${{ github.sha }}
+      PREVIOUS_COMMIT: ${{ github.event.before }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -24,11 +25,17 @@ jobs:
       - name: Collect update log draft content
         run: |
           set -euo pipefail
-          previous_tag="$(git describe --tags --abbrev=0 "${SOURCE_COMMIT}^" 2>/dev/null || true)"
-          if [[ -n "$previous_tag" ]]; then
-            notes="$(git log --no-merges --max-count=60 --reverse --format='- %s' "$previous_tag..$SOURCE_COMMIT")"
+          previous_commit="${PREVIOUS_COMMIT:-}"
+          zero_commit="0000000000000000000000000000000000000000"
+          if [[ -n "$previous_commit" && "$previous_commit" != "$zero_commit" ]] && git cat-file -e "$previous_commit^{commit}" 2>/dev/null; then
+            notes="$(git log --no-merges --max-count=60 --reverse --format='- %s (%h)' "$previous_commit..$SOURCE_COMMIT")"
           else
-            notes="$(git log --no-merges --max-count=60 --reverse --format='- %s' "$SOURCE_COMMIT")"
+            previous_tag="$(git describe --tags --abbrev=0 "${SOURCE_COMMIT}^" 2>/dev/null || true)"
+            if [[ -n "$previous_tag" ]]; then
+              notes="$(git log --no-merges --max-count=60 --reverse --format='- %s (%h)' "$previous_tag..$SOURCE_COMMIT")"
+            else
+              notes="$(git log --no-merges --max-count=60 --reverse --format='- %s (%h)' "$SOURCE_COMMIT")"
+            fi
           fi
           notes="${notes:0:18000}"
           echo "RELEASE_NOTES_B64=$(printf '%s' "$notes" | base64 -w 0)" >> "$GITHUB_ENV"

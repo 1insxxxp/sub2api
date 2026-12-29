@@ -82,3 +82,17 @@ func (s *ReleaseNotesService) Publish(ctx context.Context, id, adminID int64, re
 	}
 	return s.repo.Publish(ctx, id, adminID, revision)
 }
+
+// MergeReleaseNoteContent appends a deployment section once while preserving
+// the manually edited content already approved by an administrator.
+func MergeReleaseNoteContent(existing, incoming string) string {
+	existing = strings.TrimSpace(existing)
+	incoming = strings.TrimSpace(incoming)
+	if incoming == "" || strings.Contains(existing, incoming) {
+		return existing
+	}
+	if existing == "" {
+		return incoming
+	}
+	return existing + "\n\n" + incoming
+}
