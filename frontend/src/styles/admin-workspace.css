@@ -36,8 +36,7 @@
 
 .admin-console-theme :is(.app-shell-content, .modal-overlay) :is(
   .bg-white,
-  [class*='bg-white/'],
-  [class*='dark:bg-dark-9']
+  [class*='bg-white/']
 ) {
   background-color: var(--workspace-surface);
 }
