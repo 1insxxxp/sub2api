@@ -4,10 +4,24 @@ const bundledRevisions = new Set([
   '768764d8b0c7a50f49d64fd4ad872c9806f67a268a3d21163c28fbb08386c08c',
 ])
 
-export function isBundledLogo(url) {
-  if (url === '/logo.svg' || url === '/logo.png') return true
-  if (/^\/logo-passion-api(?:-(mark|light|dark))?\.(png|svg)$/.test(url)) return true
-  if (!url.startsWith('/api/v1/settings/public?')) return false
+const defaultLogoAsset = '/logo-passion-api-mark.svg'
+
+export function bundledLogoAsset(url) {
+  if (url === '/logo-passion-api-light.png' || url === '/logo-passion-api-light.svg') return '/logo-passion-api-light.svg'
+  if (url === '/logo-passion-api-dark.png' || url === '/logo-passion-api-dark.svg') return '/logo-passion-api-dark.svg'
+  if (url === '/logo-passion-api-mark.png' || url === '/logo-passion-api-mark.svg') return defaultLogoAsset
+  if (url === '/logo.svg' || url === '/logo.png' || url === '/logo-passion-api.png' || url === '/logo-passion-api.svg') {
+    return defaultLogoAsset
+  }
+  if (!url.startsWith('/api/v1/settings/public?')) return ''
   const params = new URLSearchParams(url.slice(url.indexOf('?')))
-  return params.get('asset') === 'logo' && bundledRevisions.has(params.get('v') || '')
+  if (params.get('asset') !== 'logo' || !bundledRevisions.has(params.get('v') || '')) return ''
+  const variant = params.get('variant')
+  if (variant === 'light') return '/logo-passion-api-light.svg'
+  if (variant === 'dark') return '/logo-passion-api-dark.svg'
+  return defaultLogoAsset
+}
+
+export function isBundledLogo(url) {
+  return Boolean(bundledLogoAsset(url))
 }
