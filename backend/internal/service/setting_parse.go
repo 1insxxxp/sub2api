@@ -147,6 +147,7 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		SettingKeyModelRankingGeminiGroupIDs:                "[]",
 		SettingKeyModelRankingClaudeGroupIDs:                "[]",
 		SettingKeyModelRankingTokenWeight:                   "1",
+		SettingKeyModelRankingModelWeights:                  "{}",
 		SettingKeyAuthSourceDefaultEmailBalance:             "0",
 		SettingKeyAuthSourceDefaultEmailConcurrency:         "5",
 		SettingKeyAuthSourceDefaultEmailSubscriptions:       "[]",

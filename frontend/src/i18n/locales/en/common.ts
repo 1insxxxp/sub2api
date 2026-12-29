@@ -704,7 +704,22 @@ export default {
     manageKeys: 'Manage API keys',
     createFailed: 'Could not create the key. Please try again.',
     keyCreateConflict: 'Key creation conflicted. Please try again.',
-    unknownGroup: 'Unnamed group'
+    unknownGroup: 'Unnamed group',
+    adminSettings: 'Ranking settings',
+    adminSettingsDescription: 'Only super administrators can configure ranking scopes and per-model heat weights.',
+    adminGeminiGroups: 'Gemini ranking groups',
+    adminClaudeGroups: 'Claude ranking groups',
+    adminGroupsHint: 'Users only see the selected groups they are authorized to access.',
+    adminModelWeights: 'Per-model weights',
+    adminModelWeightsHint: 'Unconfigured models use a weight of 1. A weight of 0 ranks by real request count only.',
+    adminAddModel: 'Add model',
+    adminModelName: 'Model name',
+    adminModelNamePlaceholder: 'Enter a model name',
+    adminWeight: 'Weight',
+    adminRemoveModel: 'Remove model',
+    adminNoModelWeights: 'No model weights configured',
+    adminSaveSettings: 'Save settings',
+    adminSaveFailed: 'Could not save ranking settings. Please try again.'
   },
 
   // Step-up (sudo) 2FA prompt

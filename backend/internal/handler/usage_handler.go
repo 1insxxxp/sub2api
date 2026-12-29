@@ -619,12 +619,12 @@ func (h *UsageHandler) ModelRanking(c *gin.Context) {
 		allowedGroupIDs = rankingSettings.ClaudeGroupIDs
 	}
 	groupIDs = intersectModelRankingGroups(groupIDs, allowedGroupIDs)
-	items, err := h.usageService.GetModelRankingByFamily(c.Request.Context(), rankingRange, time.Now().UTC(), groupIDs, family, rankingSettings.TokenWeight)
+	items, err := h.usageService.GetModelRankingByFamily(c.Request.Context(), rankingRange, time.Now().UTC(), groupIDs, family, rankingSettings.ModelWeights)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Success(c, gin.H{"range": rankingRange, "family": family, "items": items})
+	response.Success(c, gin.H{"range": rankingRange, "family": family, "group_count": len(groupIDs), "items": items})
 }
 
 func intersectModelRankingGroups(userGroupIDs, configuredGroupIDs []int64) []int64 {

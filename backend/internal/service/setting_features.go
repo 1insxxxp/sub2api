@@ -420,10 +420,11 @@ type ModelRankingSettings struct {
 	GeminiGroupIDs []int64
 	ClaudeGroupIDs []int64
 	TokenWeight    float64
+	ModelWeights   map[string]float64
 }
 
 func (s *SettingService) GetModelRankingSettings(ctx context.Context) ModelRankingSettings {
-	result := ModelRankingSettings{TokenWeight: 1}
+	result := ModelRankingSettings{TokenWeight: 1, ModelWeights: map[string]float64{}}
 	if s == nil || s.settingRepo == nil {
 		return result
 	}
@@ -432,6 +433,7 @@ func (s *SettingService) GetModelRankingSettings(ctx context.Context) ModelRanki
 		SettingKeyModelRankingGeminiGroupIDs,
 		SettingKeyModelRankingClaudeGroupIDs,
 		SettingKeyModelRankingTokenWeight,
+		SettingKeyModelRankingModelWeights,
 	})
 	if err != nil {
 		return result
@@ -446,7 +448,73 @@ func (s *SettingService) GetModelRankingSettings(ctx context.Context) ModelRanki
 	if value, parseErr := strconv.ParseFloat(values[SettingKeyModelRankingTokenWeight], 64); parseErr == nil && value >= 0 && value <= 1000 && !math.IsNaN(value) && !math.IsInf(value, 0) {
 		result.TokenWeight = value
 	}
+	result.ModelWeights = parseModelRankingModelWeights(values[SettingKeyModelRankingModelWeights])
 	return result
+}
+
+// UpdateModelRankingSettings persists only the model ranking configuration.
+// Each model gets its own token multiplier. Models absent from the map use 1.
+func (s *SettingService) UpdateModelRankingSettings(ctx context.Context, geminiGroupIDs, claudeGroupIDs []int64, modelWeights map[string]float64) error {
+	if s == nil || s.settingRepo == nil {
+		return errors.New("setting repository is not configured")
+	}
+	normalizedWeights, err := normalizeModelRankingModelWeights(modelWeights)
+	if err != nil {
+		return err
+	}
+	geminiJSON, err := json.Marshal(normalizeModelRankingGroupIDs(geminiGroupIDs))
+	if err != nil {
+		return fmt.Errorf("marshal gemini model ranking group ids: %w", err)
+	}
+	claudeJSON, err := json.Marshal(normalizeModelRankingGroupIDs(claudeGroupIDs))
+	if err != nil {
+		return fmt.Errorf("marshal claude model ranking group ids: %w", err)
+	}
+	legacyGroups := append(append([]int64(nil), geminiGroupIDs...), claudeGroupIDs...)
+	legacyJSON, err := json.Marshal(normalizeModelRankingGroupIDs(legacyGroups))
+	if err != nil {
+		return fmt.Errorf("marshal model ranking group ids: %w", err)
+	}
+	weightsJSON, err := json.Marshal(normalizedWeights)
+	if err != nil {
+		return fmt.Errorf("marshal model ranking model weights: %w", err)
+	}
+	if err := s.settingRepo.SetMultiple(ctx, map[string]string{
+		SettingKeyModelRankingGroupIDs:       string(legacyJSON),
+		SettingKeyModelRankingGeminiGroupIDs: string(geminiJSON),
+		SettingKeyModelRankingClaudeGroupIDs: string(claudeJSON),
+		SettingKeyModelRankingModelWeights:   string(weightsJSON),
+	}); err != nil {
+		return fmt.Errorf("persist model ranking settings: %w", err)
+	}
+	return nil
+}
+
+func normalizeModelRankingModelWeights(weights map[string]float64) (map[string]float64, error) {
+	result := make(map[string]float64, len(weights))
+	for model, weight := range weights {
+		model = strings.ToLower(strings.TrimSpace(model))
+		if model == "" {
+			continue
+		}
+		if math.IsNaN(weight) || math.IsInf(weight, 0) || weight < 0 || weight > 1000 {
+			return nil, infraerrors.BadRequest("INVALID_MODEL_RANKING_MODEL_WEIGHT", "model ranking model weight must be between 0 and 1000")
+		}
+		result[model] = weight
+	}
+	return result, nil
+}
+
+func parseModelRankingModelWeights(raw string) map[string]float64 {
+	var weights map[string]float64
+	if err := json.Unmarshal([]byte(raw), &weights); err != nil {
+		return map[string]float64{}
+	}
+	normalized, err := normalizeModelRankingModelWeights(weights)
+	if err != nil {
+		return map[string]float64{}
+	}
+	return normalized
 }
 
 func (s *SettingService) GetAuthSourceDefaultSettings(ctx context.Context) (*AuthSourceDefaultSettings, error) {

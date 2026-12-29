@@ -3,12 +3,40 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelRankingView from '../ModelRankingView.vue'
 import type { ModelRankingItem, ModelRankingResponse } from '@/api/modelRanking'
 
-const { fetchModelRanking, create, copyToClipboard, showError } = vi.hoisted(() => ({
-  fetchModelRanking: vi.fn(), create: vi.fn(), copyToClipboard: vi.fn(), showError: vi.fn(),
+const {
+  fetchModelRanking,
+  create,
+  copyToClipboard,
+  showError,
+  getAdminRankingSettings,
+  updateAdminRankingSettings,
+  getGroups,
+  authStoreState,
+} = vi.hoisted(() => ({
+  fetchModelRanking: vi.fn(),
+  create: vi.fn(),
+  copyToClipboard: vi.fn(),
+  showError: vi.fn(),
+  getAdminRankingSettings: vi.fn(),
+  updateAdminRankingSettings: vi.fn(),
+  getGroups: vi.fn(),
+  authStoreState: { isAdmin: false },
 }))
 vi.mock('@/api/modelRanking', () => ({ fetchModelRanking }))
 vi.mock('@/api/keys', () => ({ keysAPI: { create } }))
+vi.mock('@/api/admin/modelRanking', () => {
+  const modelRankingAPI = {
+    getSettings: getAdminRankingSettings,
+    updateSettings: updateAdminRankingSettings,
+  }
+  return { modelRankingAPI, default: modelRankingAPI }
+})
+vi.mock('@/api/admin/groups', () => {
+  const groupsAPI = { getAllIncludingInactive: getGroups }
+  return { groupsAPI, default: groupsAPI }
+})
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ apiBaseUrl: ' https://api.example.invalid/// ', showError }) }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => authStoreState }))
 vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard }) }))
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'), useI18n: () => ({ t: (key: string) => key }),
@@ -23,6 +51,10 @@ function render() {
   const wrapper = mount(ModelRankingView, { global: { stubs: {
     AppLayout: { template: '<main><slot /></main>' },
     RouterLink: { template: '<a><slot /></a>' },
+    PSettingsSection: { template: '<section><slot /></section>' },
+    AccessKeyChoices: { template: '<div><slot /></div>' },
+    PInput: { template: '<input />' },
+    PNumberInput: { template: '<input type="number" />' },
     PDialog: { props: { open: Boolean, title: String }, emits: ['close'],
       template: '<section v-if="open" role="dialog" :aria-label="title"><slot /><slot name="footer" /></section>' },
   } } })
@@ -31,8 +63,12 @@ function render() {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  authStoreState.isAdmin = false
   fetchModelRanking.mockResolvedValue({ range: '7d', family: 'gemini', group_count: 2, items })
   create.mockResolvedValue({ key: 'fixture-key-must-stay-masked' })
+  getAdminRankingSettings.mockResolvedValue({ gemini_group_ids: [], claude_group_ids: [], model_weights: {} })
+  updateAdminRankingSettings.mockResolvedValue({ gemini_group_ids: [], claude_group_ids: [], model_weights: {} })
+  getGroups.mockResolvedValue([])
 })
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()) })
 
@@ -156,5 +192,48 @@ describe('model ranking presentation', () => {
     await flushPromises()
     expect(showError).toHaveBeenCalledWith('modelRanking.keyCreateConflict')
     expect(showError).not.toHaveBeenCalledWith('api key already exists')
+  })
+
+  it('keeps ranking settings hidden from regular users', async () => {
+    const wrapper = render()
+    await flushPromises()
+    expect(wrapper.find('button[aria-label="modelRanking.adminSettings"]').exists()).toBe(false)
+    expect(getAdminRankingSettings).not.toHaveBeenCalled()
+  })
+
+  it('opens ranking settings in a modal for super administrators and closes after saving', async () => {
+    authStoreState.isAdmin = true
+    getAdminRankingSettings.mockResolvedValue({
+      gemini_group_ids: [19],
+      claude_group_ids: [22],
+      model_weights: { 'gemini-fixture': 1.5 },
+    })
+    getGroups.mockResolvedValue([
+      { id: 19, name: 'Blue group', platform: 'gemini', status: 'active' },
+      { id: 22, name: 'Claude group', platform: 'claude', status: 'active' },
+    ])
+    updateAdminRankingSettings.mockResolvedValue({
+      gemini_group_ids: [19],
+      claude_group_ids: [22],
+      model_weights: { 'gemini-fixture': 1.5 },
+    })
+
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('button[aria-label="modelRanking.adminSettings"]').trigger('click')
+    expect(wrapper.find('[role="dialog"][aria-label="modelRanking.adminSettings"]').exists()).toBe(true)
+
+    const dialog = wrapper.get('[role="dialog"][aria-label="modelRanking.adminSettings"]')
+    const saveButton = dialog.findAll('button').find(button => button.text().includes('modelRanking.adminSaveSettings'))
+    expect(saveButton).toBeDefined()
+    await saveButton!.trigger('click')
+    await flushPromises()
+
+    expect(updateAdminRankingSettings).toHaveBeenCalledWith({
+      gemini_group_ids: [19],
+      claude_group_ids: [22],
+      model_weights: { 'claude-fixture': 1, 'gemini-fixture': 1.5 },
+    })
+    expect(wrapper.find('[role="dialog"][aria-label="modelRanking.adminSettings"]').exists()).toBe(false)
   })
 })

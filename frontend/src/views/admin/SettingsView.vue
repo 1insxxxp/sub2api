@@ -3632,43 +3632,6 @@
               </div>
 
               <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
-                <div class="grid gap-4 lg:grid-cols-2">
-                  <AccessKeyChoices
-                    v-model="form.model_ranking_gemini_group_ids"
-                    :label="t('admin.settings.defaults.modelRankingGeminiGroups')"
-                    :options="rankingGroupChoices"
-                    searchable
-                  >
-                    <p class="p-help">
-                      {{ t("common.selectedCount", { count: form.model_ranking_gemini_group_ids.length }) }}
-                    </p>
-                  </AccessKeyChoices>
-                  <AccessKeyChoices
-                    v-model="form.model_ranking_claude_group_ids"
-                    :label="t('admin.settings.defaults.modelRankingClaudeGroups')"
-                    :options="rankingGroupChoices"
-                    searchable
-                  >
-                    <p class="p-help">
-                      {{ t("common.selectedCount", { count: form.model_ranking_claude_group_ids.length }) }}
-                    </p>
-                  </AccessKeyChoices>
-                </div>
-                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t("admin.settings.defaults.modelRankingGroupsHint") }}
-                </p>
-                <div class="mt-4 max-w-xs">
-                  <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    {{ t("admin.settings.defaults.modelRankingTokenWeight") }}
-                  </label>
-                  <input v-model.number="form.model_ranking_token_weight" type="number" min="0" max="1000" step="0.1" class="input" />
-                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                    {{ t("admin.settings.defaults.modelRankingTokenWeightHint") }}
-                  </p>
-                </div>
-              </div>
-
-              <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
                 <div class="mb-3 flex items-center justify-between">
                   <div>
                     <label class="font-medium text-gray-900 dark:text-white">
@@ -8856,14 +8819,12 @@ import {
   stepUpBlockReason,
 } from "@/composables/useStepUp";
 import AdminAccessKeysSettings from "@/components/admin/settings/AdminAccessKeysSettings.vue";
-import AccessKeyChoices from "@/components/admin/settings/AccessKeyChoices.vue";
 import AdminKeySecret from "@/components/admin/settings/AdminKeySecret.vue";
 import AdminWorkbenchSettings from "@/components/admin/settings/AdminWorkbenchSettings.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import { affiliatesAPI, type AffiliateAdminEntry, type SaveAffiliateRewardRuleRequest, type SimpleUser as AffiliateSimpleUser } from "@/api/admin/affiliates";
 import { extractApiErrorMessage, extractI18nErrorMessage } from "@/utils/apiError";
 import { formatBalanceRechargeMultiplier } from "@/utils/rechargeBonus";
-import { platformLabel } from "@/utils/platformColors";
 import { useAppStore } from "@/stores";
 import { useAdminSettingsStore } from "@/stores/adminSettings";
 import {
@@ -8959,12 +8920,6 @@ const adminApiKeyMasked = ref("");
 const adminApiKeyOperating = ref(false);
 const newAdminApiKey = ref("");
 const subscriptionGroups = ref<AdminGroup[]>([]);
-const rankingGroups = ref<AdminGroup[]>([]);
-const rankingGroupChoices = computed(() => rankingGroups.value.map((group) => ({
-  value: group.id,
-  label: group.name,
-  description: t(`admin.groups.platforms.${group.platform}`, platformLabel(group.platform)),
-})));
 
 // Upstream billing probe state
 const upstreamBillingProbeLoading = ref(true);
@@ -9502,6 +9457,10 @@ type SettingsForm = Omit<
   | "available_channels_price_cny_multiplier"
   | "available_channels_price_cny_multiplier_max"
   | "available_channels_official_usd_to_cny_rate"
+  | "model_ranking_group_ids"
+  | "model_ranking_gemini_group_ids"
+  | "model_ranking_claude_group_ids"
+  | "model_ranking_token_weight"
 > & {
   /** Form always binds a concrete boolean (SystemSettings marks this optional). */
   channel_monitor_mode: 'v1' | 'v2';
@@ -9602,10 +9561,6 @@ const form = reactive<SettingsForm>({
   affiliate_admin_recharge_enabled: false,
   default_concurrency: 1,
   default_subscriptions: [],
-  model_ranking_group_ids: [],
-  model_ranking_gemini_group_ids: [],
-  model_ranking_claude_group_ids: [],
-  model_ranking_token_weight: 1,
   force_email_on_third_party_signup: false,
   default_user_rpm_limit: 0,
   site_name: "Sub2API",
@@ -11169,19 +11124,6 @@ async function loadSettings() {
     form.default_subscriptions = normalizeDefaultSubscriptionSettings(
       settings.default_subscriptions,
     );
-    form.model_ranking_group_ids = Array.isArray(settings.model_ranking_group_ids)
-      ? settings.model_ranking_group_ids.filter((id) => Number.isInteger(id) && id > 0)
-      : [];
-    const legacyRankingGroups = [...form.model_ranking_group_ids];
-    form.model_ranking_gemini_group_ids = Array.isArray(settings.model_ranking_gemini_group_ids)
-      ? settings.model_ranking_gemini_group_ids.filter((id) => Number.isInteger(id) && id > 0)
-      : legacyRankingGroups;
-    form.model_ranking_claude_group_ids = Array.isArray(settings.model_ranking_claude_group_ids)
-      ? settings.model_ranking_claude_group_ids.filter((id) => Number.isInteger(id) && id > 0)
-      : legacyRankingGroups;
-    form.model_ranking_token_weight = Number.isFinite(settings.model_ranking_token_weight) && settings.model_ranking_token_weight >= 0
-      ? settings.model_ranking_token_weight
-      : 1;
     form.registration_qq_numeric_only = settings.registration_qq_numeric_only === true;
     registrationEmailSuffixWhitelistTags.value =
       normalizeRegistrationEmailSuffixDomains(
@@ -11298,8 +11240,7 @@ async function loadSettings() {
 async function loadSubscriptionGroups() {
   try {
     const groups = await adminAPI.groups.getAll();
-    rankingGroups.value = groups.filter((group) => group.status === "active");
-    subscriptionGroups.value = rankingGroups.value.filter(
+    subscriptionGroups.value = groups.filter((group) => group.status === "active").filter(
       (group) => group.subscription_type === "subscription",
     );
   } catch (_error: unknown) {
@@ -11686,12 +11627,6 @@ async function saveSettings() {
       affiliate_admin_recharge_enabled: form.affiliate_admin_recharge_enabled,
       default_concurrency: form.default_concurrency,
       default_subscriptions: normalizedDefaultSubscriptions,
-      model_ranking_group_ids: Array.from(new Set(
-        [...form.model_ranking_gemini_group_ids, ...form.model_ranking_claude_group_ids].filter((id) => Number.isInteger(id) && id > 0),
-      )),
-      model_ranking_gemini_group_ids: Array.from(new Set(form.model_ranking_gemini_group_ids.filter((id) => Number.isInteger(id) && id > 0))),
-      model_ranking_claude_group_ids: Array.from(new Set(form.model_ranking_claude_group_ids.filter((id) => Number.isInteger(id) && id > 0))),
-      model_ranking_token_weight: Math.min(1000, Math.max(0, Number(form.model_ranking_token_weight) || 0)),
       force_email_on_third_party_signup: form.force_email_on_third_party_signup,
       default_user_rpm_limit: form.default_user_rpm_limit,
       site_name: form.site_name,

@@ -40,10 +40,10 @@ func TestWeightedModelRankingFiltersFamilyAndOrdersByRequestsPlusTokens(t *testi
 	repo := &usageLogRepository{sql: db}
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	end := start.Add(time.Hour)
-	mock.ExpectQuery(`(?s)COUNT\(\*\)::bigint AS requests.*SUM\(COALESCE\(ul\.input_tokens.*ILIKE '%' \|\| \$4 \|\| '%'.*ORDER BY mt\.requests \+ mt\.tokens / 1000\.0 \* \$5 DESC.*LIMIT 20`).
-		WithArgs(start, end, "{7}", "claude", 1.5).
+	mock.ExpectQuery(`(?s)COUNT\(\*\)::bigint AS requests.*SUM\(COALESCE\(ul\.input_tokens.*ILIKE '%' \|\| \$4 \|\| '%'.*ORDER BY mt\.requests \+ mt\.tokens / 1000\.0 \* mt\.weight DESC.*LIMIT 20`).
+		WithArgs(start, end, "{7}", "claude", `{"claude-sonnet":1.5}`).
 		WillReturnRows(sqlmock.NewRows([]string{"model", "group_id", "group_name", "requests", "tokens"}).AddRow("claude-sonnet", 7, "Claude", 12, 8000))
-	items, err := repo.GetWeightedModelRankingUsage(context.Background(), start, end, []int64{7}, service.ModelRankingFamilyClaude, 1.5)
+	items, err := repo.GetWeightedModelRankingUsage(context.Background(), start, end, []int64{7}, service.ModelRankingFamilyClaude, map[string]float64{"claude-sonnet": 1.5})
 	require.NoError(t, err)
 	require.Len(t, items, 1)
 	require.Equal(t, int64(12), items[0].Requests)

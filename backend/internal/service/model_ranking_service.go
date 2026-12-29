@@ -82,7 +82,7 @@ type ModelRankingUsageRepository interface {
 }
 
 type WeightedModelRankingUsageRepository interface {
-	GetWeightedModelRankingUsage(ctx context.Context, startTime, endTime time.Time, groupIDs []int64, family ModelRankingFamily, tokenWeight float64) ([]ModelRankingUsage, error)
+	GetWeightedModelRankingUsage(ctx context.Context, startTime, endTime time.Time, groupIDs []int64, family ModelRankingFamily, modelWeights map[string]float64) ([]ModelRankingUsage, error)
 }
 
 func modelRankingHeatRatio(requests, maxRequests int64) int {
@@ -155,8 +155,22 @@ type weightedModelRankingAggregate struct {
 	groupScore float64
 }
 
+// BuildWeightedModelRanking remains compatible with callers that provide one
+// multiplier for every model. New ranking requests should use
+// BuildWeightedModelRankingWithModelWeights so each model can have its own value.
 func BuildWeightedModelRanking(items []ModelRankingUsage, family ModelRankingFamily, tokenWeight float64) []ModelRankingItem {
-	if family != ModelRankingFamilyGemini && family != ModelRankingFamilyClaude || math.IsNaN(tokenWeight) || math.IsInf(tokenWeight, 0) || tokenWeight < 0 {
+	weights := make(map[string]float64, len(items))
+	for _, item := range items {
+		model := strings.ToLower(strings.TrimSpace(item.Model))
+		if model != "" {
+			weights[model] = tokenWeight
+		}
+	}
+	return BuildWeightedModelRankingWithModelWeights(items, family, weights)
+}
+
+func BuildWeightedModelRankingWithModelWeights(items []ModelRankingUsage, family ModelRankingFamily, modelWeights map[string]float64) []ModelRankingItem {
+	if family != ModelRankingFamilyGemini && family != ModelRankingFamilyClaude {
 		return []ModelRankingItem{}
 	}
 	aggregates := make(map[string]*weightedModelRankingAggregate)
@@ -183,7 +197,7 @@ func BuildWeightedModelRanking(items []ModelRankingUsage, family ModelRankingFam
 		}
 		entry.requests += requests
 		entry.tokens += tokens
-		groupScore := float64(requests) + float64(tokens)/1000*tokenWeight
+		groupScore := float64(requests) + float64(tokens)/1000*modelRankingModelWeight(model, modelWeights)
 		if entry.groupID == 0 || groupScore > entry.groupScore || groupScore == entry.groupScore && item.GroupID < entry.groupID {
 			entry.groupID = item.GroupID
 			entry.groupName = item.GroupName
@@ -193,7 +207,7 @@ func BuildWeightedModelRanking(items []ModelRankingUsage, family ModelRankingFam
 
 	ordered := make([]weightedModelRankingAggregate, 0, len(aggregates))
 	for _, item := range aggregates {
-		item.score = float64(item.requests) + float64(item.tokens)/1000*tokenWeight
+		item.score = float64(item.requests) + float64(item.tokens)/1000*modelRankingModelWeight(item.model, modelWeights)
 		if item.score > 0 {
 			ordered = append(ordered, *item)
 		}
@@ -231,6 +245,13 @@ func BuildWeightedModelRanking(items []ModelRankingUsage, family ModelRankingFam
 		})
 	}
 	return result
+}
+
+func modelRankingModelWeight(model string, modelWeights map[string]float64) float64 {
+	if weight, ok := modelWeights[strings.ToLower(strings.TrimSpace(model))]; ok && weight >= 0 && !math.IsNaN(weight) && !math.IsInf(weight, 0) {
+		return weight
+	}
+	return 1
 }
 
 func modelMatchesRankingFamily(model string, family ModelRankingFamily) bool {
@@ -407,12 +428,12 @@ func (s *UsageService) GetModelRanking(ctx context.Context, rankingRange ModelRa
 	return append([]ModelRankingItem{}, items...), nil
 }
 
-func (s *UsageService) GetModelRankingByFamily(ctx context.Context, rankingRange ModelRankingRange, now time.Time, groupIDs []int64, family ModelRankingFamily, tokenWeight float64) ([]ModelRankingItem, error) {
+func (s *UsageService) GetModelRankingByFamily(ctx context.Context, rankingRange ModelRankingRange, now time.Time, groupIDs []int64, family ModelRankingFamily, modelWeights map[string]float64) ([]ModelRankingItem, error) {
 	parsed, err := ParseModelRankingRange(string(rankingRange))
 	if err != nil {
 		return nil, err
 	}
-	if family != ModelRankingFamilyGemini && family != ModelRankingFamilyClaude || math.IsNaN(tokenWeight) || math.IsInf(tokenWeight, 0) || tokenWeight < 0 {
+	if family != ModelRankingFamilyGemini && family != ModelRankingFamilyClaude {
 		return nil, ErrInvalidModelRankingRange
 	}
 	if len(groupIDs) == 0 {
@@ -422,13 +443,13 @@ func (s *UsageService) GetModelRankingByFamily(ctx context.Context, rankingRange
 	if !ok {
 		return nil, errors.New("weighted model ranking repository is not available")
 	}
-	key := modelRankingCacheKey(parsed, groupIDs) + "|" + string(family) + "|" + strconv.FormatFloat(tokenWeight, 'f', -1, 64)
+	key := modelRankingCacheKey(parsed, groupIDs) + "|" + string(family) + "|" + modelRankingWeightsKey(modelWeights)
 	load := func(ctx context.Context) ([]ModelRankingItem, error) {
-		usage, err := repo.GetWeightedModelRankingUsage(ctx, now.Add(-parsed.Duration()), now, groupIDs, family, tokenWeight)
+		usage, err := repo.GetWeightedModelRankingUsage(ctx, now.Add(-parsed.Duration()), now, groupIDs, family, modelWeights)
 		if err != nil {
 			return nil, err
 		}
-		return BuildWeightedModelRanking(usage, family, tokenWeight), nil
+		return BuildWeightedModelRankingWithModelWeights(usage, family, modelWeights), nil
 	}
 	if items, ok := s.modelRankingCache.get(key); ok {
 		return items, nil
@@ -442,11 +463,11 @@ func (s *UsageService) GetModelRankingByFamily(ctx context.Context, rankingRange
 				if fresh, ok := s.modelRankingCache.get(key); ok {
 					return fresh, nil
 				}
-				usage, err := repo.GetWeightedModelRankingUsage(ctx, time.Now().Add(-parsed.Duration()), time.Now(), ids, family, tokenWeight)
+				usage, err := repo.GetWeightedModelRankingUsage(ctx, time.Now().Add(-parsed.Duration()), time.Now(), ids, family, modelWeights)
 				if err != nil {
 					return nil, err
 				}
-				result := BuildWeightedModelRanking(usage, family, tokenWeight)
+				result := BuildWeightedModelRankingWithModelWeights(usage, family, modelWeights)
 				s.modelRankingCache.set(key, result)
 				return result, nil
 			})
@@ -472,4 +493,23 @@ func (s *UsageService) GetModelRankingByFamily(ctx context.Context, rankingRange
 		return nil, errors.New("unexpected model ranking cache result")
 	}
 	return append([]ModelRankingItem{}, items...), nil
+}
+
+func modelRankingWeightsKey(weights map[string]float64) string {
+	if len(weights) == 0 {
+		return "default"
+	}
+	keys := make([]string, 0, len(weights))
+	for key := range weights {
+		keys = append(keys, strings.ToLower(strings.TrimSpace(key)))
+	}
+	sort.Strings(keys)
+	var builder strings.Builder
+	for _, key := range keys {
+		builder.WriteString(key)
+		builder.WriteByte('=')
+		builder.WriteString(strconv.FormatFloat(modelRankingModelWeight(key, weights), 'f', -1, 64))
+		builder.WriteByte(';')
+	}
+	return builder.String()
 }

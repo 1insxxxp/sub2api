@@ -3,9 +3,73 @@
     <div v-bind="appearance" class="passion-ui user-workspace model-ranking-page">
       <PPageHeader class="model-ranking-header" :title="t('modelRanking.title')" :description="t('modelRanking.description')">
         <template #actions>
+          <PIconButton v-if="authStore.isAdmin" icon="cog" :label="t('modelRanking.adminSettings')" @click="adminConfigOpen = true" />
           <PIconButton icon="refresh" :label="t('modelRanking.refresh')" :loading="loading" @click="loadRanking" />
         </template>
       </PPageHeader>
+
+      <PDialog
+        :open="adminConfigOpen"
+        :title="t('modelRanking.adminSettings')"
+        :description="t('modelRanking.adminSettingsDescription')"
+        :close-label="t('common.close')"
+        :dismissible="!adminConfigSaving"
+        width="extra-wide"
+        @close="adminConfigOpen = false"
+      >
+        <PSettingsSection
+          class="model-ranking-admin-settings"
+          :title="t('modelRanking.adminSettings')"
+          :description="t('modelRanking.adminSettingsDescription')"
+          layout="panel"
+          :saving="adminConfigLoading || adminConfigSaving"
+        >
+          <div class="model-ranking-admin-grid">
+            <AccessKeyChoices v-model="adminConfig.gemini_group_ids" :label="t('modelRanking.adminGeminiGroups')"
+              :options="rankingGroupChoices" searchable>
+              <p class="p-help">{{ t('modelRanking.adminGroupsHint') }}</p>
+            </AccessKeyChoices>
+            <AccessKeyChoices v-model="adminConfig.claude_group_ids" :label="t('modelRanking.adminClaudeGroups')"
+              :options="rankingGroupChoices" searchable>
+              <p class="p-help">{{ t('modelRanking.adminGroupsHint') }}</p>
+            </AccessKeyChoices>
+          </div>
+          <div class="model-ranking-weight-editor">
+            <div class="model-ranking-weight-heading">
+              <div>
+                <h3>{{ t('modelRanking.adminModelWeights') }}</h3>
+                <p class="p-help">{{ t('modelRanking.adminModelWeightsHint') }}</p>
+              </div>
+              <PButton size="compact" :disabled="adminConfigLoading" @click="addModelWeight">
+                <template #leading><PIcon name="plus" size="small" /></template>
+                {{ t('modelRanking.adminAddModel') }}
+              </PButton>
+            </div>
+            <div v-if="modelWeightRows.length" class="model-ranking-weight-rows">
+              <div v-for="(row, index) in modelWeightRows" :key="row.id" class="model-ranking-weight-row">
+                <label>
+                  <span>{{ t('modelRanking.adminModelName') }}</span>
+                  <PInput v-model="row.model" type="text" :placeholder="t('modelRanking.adminModelNamePlaceholder')" />
+                </label>
+                <label>
+                  <span>{{ t('modelRanking.adminWeight') }}</span>
+                  <PNumberInput v-model="row.weight" :min="0" :max="1000" :step="0.1" :precision="2" />
+                </label>
+                <PIconButton icon="trash" :label="t('modelRanking.adminRemoveModel')" @click="removeModelWeight(index)" />
+              </div>
+            </div>
+            <p v-else class="p-help">{{ t('modelRanking.adminNoModelWeights') }}</p>
+          </div>
+        </PSettingsSection>
+        <template #footer>
+          <PButton variant="secondary" :disabled="adminConfigSaving" @click="adminConfigOpen = false">
+            {{ t('common.cancel') }}
+          </PButton>
+          <PButton variant="primary" :loading="adminConfigSaving" :disabled="adminConfigLoading" @click="saveAdminConfig">
+            {{ t('modelRanking.adminSaveSettings') }}
+          </PButton>
+        </template>
+      </PDialog>
 
       <PTabs v-model="selectedFamily" class="model-ranking-tabs" :items="familyOptions" :label="t('modelRanking.title')" activation="automatic">
         <template #toolbar>
@@ -118,19 +182,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
-import { PBadge, PButton, PDialog, PEmptyState, PErrorState, PIcon, PIconButton, PListToolbar, PPageHeader, PProgress, PRecordCard, PSearchInput, PSegmentedControl, PSkeleton, PTable, PTabs } from '@/components/passion'
+import { PBadge, PButton, PDialog, PEmptyState, PErrorState, PIcon, PIconButton, PInput, PListToolbar, PNumberInput, PPageHeader, PProgress, PRecordCard, PSearchInput, PSegmentedControl, PSkeleton, PSettingsSection, PTable, PTabs } from '@/components/passion'
+import AccessKeyChoices from '@/components/admin/settings/AccessKeyChoices.vue'
 import { keysAPI } from '@/api/keys'
+import { modelRankingAPI as adminModelRankingAPI, type AdminModelRankingSettings } from '@/api/admin/modelRanking'
+import { groupsAPI } from '@/api/admin/groups'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
+import type { AdminGroup } from '@/types'
 import { extractApiErrorCode } from '@/utils/apiError'
 import { fetchModelRanking, type ModelRankingFamily, type ModelRankingItem, type ModelRankingRange } from '@/api/modelRanking'
 
 const { t } = useI18n()
 const appearance = usePassionAppearance()
+const authStore = useAuthStore()
 const selectedRange = ref<ModelRankingRange>('7d')
 const selectedFamily = ref<ModelRankingFamily>('gemini')
 const hasRankingGroups = ref(true)
@@ -147,6 +217,97 @@ const createdKey = ref<{ key: string; model: string; group: string } | null>(nul
 const { copyToClipboard } = useClipboard()
 const appStore = useAppStore()
 const apiEndpoint = computed(() => appStore.apiBaseUrl?.trim().replace(/\/+$/, '') || window.location.origin)
+const adminConfigOpen = ref(false)
+const adminConfigLoading = ref(false)
+const adminConfigSaving = ref(false)
+const rankingGroups = ref<AdminGroup[]>([])
+const adminConfig = reactive<AdminModelRankingSettings>({
+  gemini_group_ids: [],
+  claude_group_ids: [],
+  model_weights: {},
+})
+const modelWeightRows = ref<Array<{ id: number; model: string; weight: number }>>([])
+let nextWeightRowID = 1
+const rankingGroupChoices = computed(() => rankingGroups.value.map(group => ({
+  value: group.id,
+  label: group.name,
+  description: group.platform,
+})))
+
+function normalizedModelName(value: string): string {
+  return value.trim().toLowerCase()
+}
+
+function syncModelWeightRows(): void {
+  const existing = new Map(modelWeightRows.value.map(row => [normalizedModelName(row.model), row]))
+  const names = new Set<string>([
+    ...Object.keys(adminConfig.model_weights),
+    ...items.value.map(item => normalizedModelName(item.model)).filter(Boolean),
+  ])
+  const rows: Array<{ id: number; model: string; weight: number }> = []
+  for (const name of names) {
+    const current = existing.get(name)
+    const configuredWeight = adminConfig.model_weights[name]
+    rows.push(current
+      ? { ...current, weight: configuredWeight ?? current.weight }
+      : { id: nextWeightRowID++, model: name, weight: configuredWeight ?? 1 })
+  }
+  modelWeightRows.value = rows
+}
+
+function addModelWeight(): void {
+  modelWeightRows.value.push({ id: nextWeightRowID++, model: '', weight: 1 })
+}
+
+function removeModelWeight(index: number): void {
+  modelWeightRows.value.splice(index, 1)
+}
+
+async function loadAdminConfig(): Promise<void> {
+  if (!authStore.isAdmin) return
+  adminConfigLoading.value = true
+  try {
+    const [settings, groups] = await Promise.all([
+      adminModelRankingAPI.getSettings(),
+      groupsAPI.getAllIncludingInactive(),
+    ])
+    adminConfig.gemini_group_ids = [...settings.gemini_group_ids]
+    adminConfig.claude_group_ids = [...settings.claude_group_ids]
+    adminConfig.model_weights = { ...settings.model_weights }
+    rankingGroups.value = groups.filter(group => group.status === 'active')
+    syncModelWeightRows()
+  } finally {
+    adminConfigLoading.value = false
+  }
+}
+
+async function saveAdminConfig(): Promise<void> {
+  if (!authStore.isAdmin || adminConfigSaving.value) return
+  adminConfigSaving.value = true
+  try {
+    const modelWeights: Record<string, number> = {}
+    for (const row of modelWeightRows.value) {
+      const model = normalizedModelName(row.model)
+      const weight = Number(row.weight)
+      if (model && Number.isFinite(weight)) modelWeights[model] = Math.min(1000, Math.max(0, weight))
+    }
+    const saved = await adminModelRankingAPI.updateSettings({
+      gemini_group_ids: [...adminConfig.gemini_group_ids],
+      claude_group_ids: [...adminConfig.claude_group_ids],
+      model_weights: modelWeights,
+    })
+    adminConfig.gemini_group_ids = [...saved.gemini_group_ids]
+    adminConfig.claude_group_ids = [...saved.claude_group_ids]
+    adminConfig.model_weights = { ...saved.model_weights }
+    syncModelWeightRows()
+    await loadRanking()
+    adminConfigOpen.value = false
+  } catch {
+    appStore.showError(t('modelRanking.adminSaveFailed'))
+  } finally {
+    adminConfigSaving.value = false
+  }
+}
 
 async function closeKey() {
   createdKey.value = null
@@ -207,6 +368,7 @@ async function loadRanking(): Promise<void> {
     if (request === requestSequence) {
       items.value = response.items
       hasRankingGroups.value = response.group_count !== 0
+      if (authStore.isAdmin) syncModelWeightRows()
     }
   } catch {
     if (request === requestSequence) errorMessage.value = t('modelRanking.loadFailed')
@@ -215,11 +377,23 @@ async function loadRanking(): Promise<void> {
   }
 }
 watch([selectedRange, selectedFamily], loadRanking)
-onMounted(loadRanking)
+onMounted(() => {
+  void loadRanking()
+  void loadAdminConfig()
+})
 </script>
 
 <style scoped>
 .model-ranking-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); min-width: 0; }
+.model-ranking-admin-settings { margin: 0; border-block-start: 0; }
+.model-ranking-admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-20); }
+.model-ranking-weight-editor { display: grid; gap: var(--p-space-12); margin-block-start: var(--p-space-20); }
+.model-ranking-weight-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--p-space-12); }
+.model-ranking-weight-heading h3 { margin: 0; font: var(--p-type-label); }
+.model-ranking-weight-rows { display: grid; gap: var(--p-space-8); }
+.model-ranking-weight-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 180px) var(--p-size-touch-target); align-items: end; gap: var(--p-space-12); }
+.model-ranking-weight-row label { display: grid; gap: var(--p-space-4); min-width: 0; font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.model-ranking-weight-row .p-icon-button { min-width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
 .model-ranking-page :deep(.model-ranking-header > .p-actions) { width: auto; margin-inline-start: auto; justify-content: flex-end; }
 .model-ranking-tabs { display: grid; gap: var(--p-space-12); }
 .model-ranking-tabs :deep(.p-tab-list) { gap: var(--p-space-24); }
@@ -263,6 +437,12 @@ onMounted(loadRanking)
 .model-ranking-copy code { font: var(--p-type-code); overflow-wrap: anywhere; }
 .model-ranking-page .p-icon-button, .model-ranking-page .p-dialog .p-button { min-width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
 @media (max-width: 767px) {
+  .model-ranking-admin-grid { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); }
+  .model-ranking-weight-heading { align-items: stretch; flex-direction: column; }
+  .model-ranking-weight-heading .p-button { align-self: flex-start; }
+  .model-ranking-weight-row { grid-template-columns: minmax(0, 1fr) var(--p-size-touch-target); }
+  .model-ranking-weight-row label:nth-child(2) { grid-column: 1 / 2; }
+  .model-ranking-weight-row .p-icon-button { grid-column: 2; grid-row: 1 / span 2; }
   .model-ranking-desktop { display: none; }
   .model-ranking-mobile { display: grid; gap: var(--p-space-12); }
   .model-ranking-mobile :deep(.p-record) { background: var(--p-color-surface); gap: var(--p-space-8); }

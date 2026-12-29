@@ -703,7 +703,22 @@ export default {
     manageKeys: '管理密钥',
     createFailed: '密钥创建失败，请重试',
     keyCreateConflict: '密钥创建发生冲突，请重试',
-    unknownGroup: '未命名分组'
+    unknownGroup: '未命名分组',
+    adminSettings: '排行榜设置',
+    adminSettingsDescription: '仅超级管理员可配置排行榜展示范围和单个模型的热度加权系数。',
+    adminGeminiGroups: 'Gemini 排行榜分组',
+    adminClaudeGroups: 'Claude 排行榜分组',
+    adminGroupsHint: '用户只能看到所选分组中自己有权限访问的部分。',
+    adminModelWeights: '模型加权系数',
+    adminModelWeightsHint: '未配置的模型默认系数为 1，系数为 0 时仅按真实请求次数排序。',
+    adminAddModel: '添加模型',
+    adminModelName: '模型名',
+    adminModelNamePlaceholder: '输入模型名',
+    adminWeight: '系数',
+    adminRemoveModel: '移除模型',
+    adminNoModelWeights: '暂未配置模型系数',
+    adminSaveSettings: '保存设置',
+    adminSaveFailed: '排行榜设置保存失败，请重试'
   },
 
   // Step-up（敏感操作二次验证）

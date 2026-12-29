@@ -92,14 +92,12 @@ describe("admin SettingsView lottery feature switch", () => {
   });
 });
 
-describe("admin SettingsView model ranking groups", () => {
-  it("uses searchable design-system choices for both rankings", () => {
-    expect(settingsViewSource).toContain('<AccessKeyChoices');
-    expect(settingsViewSource).toContain('v-model="form.model_ranking_gemini_group_ids"');
-    expect(settingsViewSource).toContain('v-model="form.model_ranking_claude_group_ids"');
-    expect(settingsViewSource).toContain(':options="rankingGroupChoices"');
-    expect(settingsViewSource).not.toContain('<select v-model="form.model_ranking_gemini_group_ids" multiple');
-    expect(settingsViewSource).not.toContain('<select v-model="form.model_ranking_claude_group_ids" multiple');
+describe("admin SettingsView model ranking settings", () => {
+  it("keeps model ranking configuration out of system settings", () => {
+    expect(settingsViewSource).not.toContain("model_ranking_gemini_group_ids");
+    expect(settingsViewSource).not.toContain("model_ranking_claude_group_ids");
+    expect(settingsViewSource).not.toContain("model_ranking_token_weight");
+    expect(settingsViewSource).not.toContain("rankingGroupChoices");
   });
 });
 

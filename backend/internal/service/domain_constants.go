@@ -503,6 +503,7 @@ const (
 	SettingKeyModelRankingGeminiGroupIDs = "model_ranking_gemini_group_ids"
 	SettingKeyModelRankingClaudeGroupIDs = "model_ranking_claude_group_ids"
 	SettingKeyModelRankingTokenWeight    = "model_ranking_token_weight"
+	SettingKeyModelRankingModelWeights   = "model_ranking_model_weights"
 
 	// 第三方认证来源默认授予配置
 	SettingKeyAuthSourceDefaultEmailBalance             = "auth_source_default_email_balance"
