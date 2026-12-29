@@ -702,6 +702,7 @@ export default {
     keyScope: '密钥绑定该分组，可使用该分组允许的模型。',
     manageKeys: '管理密钥',
     createFailed: '密钥创建失败，请重试',
+    keyCreateConflict: '密钥创建发生冲突，请重试',
     unknownGroup: '未命名分组'
   },
 

@@ -703,6 +703,7 @@ export default {
     keyScope: 'This key is bound to the group and can use models allowed by that group.',
     manageKeys: 'Manage API keys',
     createFailed: 'Could not create the key. Please try again.',
+    keyCreateConflict: 'Key creation conflicted. Please try again.',
     unknownGroup: 'Unnamed group'
   },
 

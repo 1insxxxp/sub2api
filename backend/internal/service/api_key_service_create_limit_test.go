@@ -65,6 +65,33 @@ func newCreateLimitStubs() (*createLimitAPIKeyRepoStub, *createLimitCacheStub) {
 		&createLimitCacheStub{apiKeyCacheStub: &apiKeyCacheStub{}, createCounts: map[int64]int64{}}
 }
 
+type createLimitGroupRepoStub struct {
+	GroupRepository
+	group *Group
+}
+
+func (s createLimitGroupRepoStub) GetByID(context.Context, int64) (*Group, error) {
+	return s.group, nil
+}
+
+func TestAPIKeyServiceCreate_AllowsMultipleKeysForSameGroup(t *testing.T) {
+	repo, cache := newCreateLimitStubs()
+	svc := newCreateLimitService(repo, cache, 0, 0)
+	svc.groupRepo = createLimitGroupRepoStub{group: &Group{ID: 19}}
+	groupID := int64(19)
+	request := CreateAPIKeyRequest{Name: "ranking key", GroupID: &groupID}
+
+	first, err := svc.Create(context.Background(), 7, request)
+	require.NoError(t, err)
+	second, err := svc.Create(context.Background(), 7, request)
+	require.NoError(t, err)
+
+	require.Equal(t, groupID, *first.GroupID)
+	require.Equal(t, groupID, *second.GroupID)
+	require.NotEqual(t, first.Key, second.Key)
+	require.Len(t, repo.created, 2)
+}
+
 func TestAPIKeyServiceCreate_RateLimitsGeneratedKeys(t *testing.T) {
 	repo, cache := newCreateLimitStubs()
 	svc := newCreateLimitService(repo, cache, 0, 3)

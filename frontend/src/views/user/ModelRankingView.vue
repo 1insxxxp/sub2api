@@ -126,6 +126,7 @@ import { PBadge, PButton, PDialog, PEmptyState, PErrorState, PIcon, PIconButton,
 import { keysAPI } from '@/api/keys'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAppStore } from '@/stores/app'
+import { extractApiErrorCode } from '@/utils/apiError'
 import { fetchModelRanking, type ModelRankingFamily, type ModelRankingItem, type ModelRankingRange } from '@/api/modelRanking'
 
 const { t } = useI18n()
@@ -163,8 +164,11 @@ async function createKey(item: ModelRankingItem, event: MouseEvent): Promise<voi
     // The server limits key names to 100 UTF-8 bytes.
     const key = await keysAPI.create(Array.from(item.model).slice(0, 25).join(''), item.group_id)
     createdKey.value = { key: key.key, model: item.model, group: item.group_name || t('modelRanking.unknownGroup') }
-  } catch (error: any) {
-    appStore.showError(error?.response?.data?.detail || error?.message || t('modelRanking.createFailed'))
+  } catch (error: unknown) {
+    const message = extractApiErrorCode(error) === 'API_KEY_EXISTS'
+      ? t('modelRanking.keyCreateConflict')
+      : t('modelRanking.createFailed')
+    appStore.showError(message)
     keyTrigger = null
   } finally {
     creatingItem.value = null

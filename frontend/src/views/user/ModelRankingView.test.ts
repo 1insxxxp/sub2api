@@ -14,14 +14,20 @@ const { showError, copyToClipboard, appStore } = vi.hoisted(() => ({ showError: 
 vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copyToClipboard }) }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ ...appStore, showError }) }))
 
+const modelRankingMessages = {
+  eyebrow: 'Usage heat', title: 'Model Ranking', description: 'Description', familyGemini: 'Gemini ranking', familyClaude: 'Claude ranking', refresh: 'Refresh', rangeLabel: 'Range',
+  range24h: '24h', range7d: '7d', range30d: '30d', searchPlaceholder: 'Search', rank: 'Rank', model: 'Model',
+  group: 'Group', heat: 'Heat', level: 'Level', heatLevel5: 'Very hot', heatLevel4: 'Hot', heatLevel3: 'Warm',
+  heatLevel2: 'Cool', heatLevel1: 'Cold', createKey: 'Quick use', creating: 'Creating', createdTitle: 'Created', createdDescription: 'Description', apiUrl: 'API URL', apiUrlHint: 'Use the path for your protocol', key: 'Key', copy: 'Copy', keyScope: 'Group scope', manageKeys: 'Manage', createFailed: 'Could not create the key. Please try again.', keyCreateConflict: 'Key creation conflicted. Please try again.', empty: 'Empty', noMatch: 'No match', loadFailed: 'Failed', retry: 'Retry', unknownGroup: 'Unknown'
+}
 const messages = {
-  en: {
-    common: { loading: 'Loading' },
+  en: { common: { loading: 'Loading' }, modelRanking: modelRankingMessages },
+  zh: {
+    common: { loading: '加载中' },
     modelRanking: {
-      eyebrow: 'Usage heat', title: 'Model Ranking', description: 'Description', familyGemini: 'Gemini ranking', familyClaude: 'Claude ranking', refresh: 'Refresh', rangeLabel: 'Range',
-      range24h: '24h', range7d: '7d', range30d: '30d', searchPlaceholder: 'Search', rank: 'Rank', model: 'Model',
-      group: 'Group', heat: 'Heat', level: 'Level', heatLevel5: 'Very hot', heatLevel4: 'Hot', heatLevel3: 'Warm',
-      heatLevel2: 'Cool', heatLevel1: 'Cold', createKey: 'Quick use', creating: 'Creating', createdTitle: 'Created', createdDescription: 'Description', apiUrl: 'API URL', apiUrlHint: 'Use the path for your protocol', key: 'Key', copy: 'Copy', keyScope: 'Group scope', manageKeys: 'Manage', createFailed: 'Failed', empty: 'Empty', noMatch: 'No match', loadFailed: 'Failed', retry: 'Retry', unknownGroup: 'Unknown'
+      ...modelRankingMessages,
+      createFailed: '密钥创建失败，请重试',
+      keyCreateConflict: '密钥创建发生冲突，请重试'
     }
   }
 }
@@ -104,8 +110,25 @@ describe('ModelRankingView', () => {
     expect(keysAPI.create).toHaveBeenCalledTimes(1)
     rejectCreate(new Error('Unable to create key'))
     await flushPromises()
-    expect(showError).toHaveBeenCalledWith('Unable to create key')
+    expect(showError).toHaveBeenCalledWith('Could not create the key. Please try again.')
     expect(buttons[0].attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows a localized message for an API key creation conflict', async () => {
+    vi.mocked(fetchModelRanking).mockResolvedValue({ range: '7d', items: [
+      { rank: 1, model: 'gpt-5', group_id: 7, group_name: 'Primary', heat_level: 5, heat_ratio: 100 }
+    ] })
+    vi.mocked(keysAPI.create).mockRejectedValue({ reason: 'API_KEY_EXISTS', message: 'api key already exists' })
+    const wrapper = mount(ModelRankingView, {
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'zh', messages })],
+        stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }, RouterLink: { template: '<a><slot /></a>' } }
+      }
+    })
+    await flushPromises()
+    await wrapper.find('.model-ranking-create').trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenCalledWith('密钥创建发生冲突，请重试')
   })
 
   it('uses the current origin when no public API address is configured', async () => {
