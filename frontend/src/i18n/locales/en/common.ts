@@ -1,7 +1,7 @@
 export default {
   releases: {
     empty: 'No updates yet', draft: 'In review', published: 'Published', edit: 'Edit release notes',
-    title: 'Title', content: 'Changes', publish: 'Approve and publish', save: 'Save draft', preview: 'Preview',
+    title: 'Title', content: 'Changes', publish: 'Approve and publish', save: 'Save draft', preview: 'Preview', editMode: 'Edit', formatHint: 'Markdown rich text is supported. Use Preview to check the final result.',
     saved: 'Draft saved', sent: 'Release notes published', conflict: 'The draft changed. Refresh and review the latest version.',
     adminDescription: 'Review this release, edit the notes, and publish the approved update to users.'
   },

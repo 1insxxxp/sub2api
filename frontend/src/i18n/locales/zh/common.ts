@@ -1,7 +1,7 @@
 export default {
   releases: {
     empty: '暂时没有更新', draft: '待审核', published: '已发布', edit: '编辑更新日志',
-    title: '标题', content: '更新内容', publish: '审核并发布', save: '保存草稿', preview: '预览',
+    title: '标题', content: '更新内容', publish: '审核并发布', save: '保存草稿', preview: '预览', editMode: '编辑', formatHint: '支持 Markdown 富文本，可在预览中检查最终显示效果。',
     saved: '已保存草稿', sent: '已发布更新日志', conflict: '内容已变更，请刷新后重新审核。',
     adminDescription: '检查本次版本更新内容，编辑后审核并向用户发布。'
   },

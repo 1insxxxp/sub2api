@@ -4,9 +4,11 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { releaseNotes, type ReleaseNote } from '@/api/releaseNotes'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { PButton, PDialog, PEmptyState, PErrorState, PFormField, PIconButton, PInput, PPageHeader, PRecordCard, PSegmentedControl, PSkeleton, PStatusBadge, PTextarea } from '@/components/passion'
+import { PButton, PDialog, PEmptyState, PErrorState, PFormField, PIconButton, PInput, PPageHeader, PRecordCard, PSegmentedControl, PSkeleton, PStatusBadge } from '@/components/passion'
+import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { mergeReleaseNotesByVersion } from '@/utils/release-notes'
+import { renderMarkdown } from '@/utils/markdown'
 
 const props = defineProps<{ review?: boolean }>()
 const { t, locale } = useI18n()
@@ -19,6 +21,7 @@ const loading = ref(false)
 const failed = ref(false)
 const saving = ref(false)
 const error = ref('')
+const renderedContent = (content: string) => renderMarkdown(content)
 const visible = computed(() => {
   const filtered = entries.value.filter(item => item.status === (props.review ? tab.value : 'published'))
   return props.review && tab.value === 'draft' ? filtered : mergeReleaseNotesByVersion(filtered)
@@ -87,7 +90,7 @@ async function save(publish: boolean) {
             <template #status>
               <PStatusBadge :tone="entry.status === 'published' ? 'success' : 'warning'" :label="t(`releases.${entry.status}`)" />
             </template>
-            <template #summary><p class="release-review-content">{{ entry.content }}</p></template>
+            <template #summary><div class="markdown-body release-review-content" v-html="renderedContent(entry.content)" /></template>
             <template #details><time :datetime="entry.published_at || entry.updated_at">{{ date(entry.published_at || entry.updated_at) }}</time></template>
             <template #actions>
               <PButton v-if="entry.status === 'draft'" size="compact" @click="editing = { ...entry }; error = ''">{{ t('common.edit') }}</PButton>
@@ -100,7 +103,7 @@ async function save(publish: boolean) {
             </div>
             <div class="copy">
               <h2>{{ entry.title }}</h2>
-              <p>{{ entry.content }}</p>
+              <div class="markdown-body" v-html="renderedContent(entry.content)" />
             </div>
           </article>
         </div>
@@ -111,7 +114,18 @@ async function save(publish: boolean) {
             <PInput :id="controlId" v-model="editing.title" :disabled="saving" maxlength="200" required />
           </PFormField>
           <PFormField id="release-content" v-slot="{ controlId }" :label="t('releases.content')">
-            <PTextarea :id="controlId" v-model="editing.content" :disabled="saving" :rows="12" maxlength="20000" />
+            <MarkdownEditor
+              :id="controlId"
+              v-model="editing.content"
+              :disabled="saving"
+              :max-length="20000"
+              required
+              :rows="12"
+              :aria-label="t('releases.content')"
+              :edit-label="t('releases.editMode')"
+              :preview-label="t('releases.preview')"
+              :format-hint="t('releases.formatHint')"
+            />
           </PFormField>
           <p v-if="error" role="alert">{{ error }}</p>
         </div>

@@ -17,4 +17,9 @@ describe('release notes review workspace layout', () => {
     expect(source).toContain('release-timeline-rail')
     expect(source).toContain('release-timeline-content')
   })
+
+  it('uses the shared rich-text editor and safe Markdown rendering', () => {
+    expect(source).toContain('<MarkdownEditor')
+    expect(source).toContain('v-html="renderedContent(entry.content)"')
+  })
 })

@@ -156,7 +156,17 @@
         </PFormField>
 
         <PFormField v-slot="{ controlId, describedBy }" :label="t('admin.announcements.form.content')" required>
-          <PTextarea :id="controlId" v-model="form.content" :rows="6" required :aria-describedby="describedBy" />
+          <MarkdownEditor
+            :id="controlId"
+            v-model="form.content"
+            :rows="8"
+            required
+            :aria-describedby="describedBy"
+            :aria-label="t('admin.announcements.form.content')"
+            :edit-label="t('releases.editMode')"
+            :preview-label="t('releases.preview')"
+            :format-hint="t('releases.formatHint')"
+          />
         </PFormField>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -223,7 +233,7 @@
 </template>
 
 <script setup lang="ts">
-import { PBadge, PButton, PDataTable, PEmptyState, PFormField, PIcon, PIconButton, PInput, PPageHeader, PPagination, PSearchInput, PSelect, PTextarea, PDialog, type PDataTableColumn } from '@/components/passion'
+import { PBadge, PButton, PDataTable, PEmptyState, PFormField, PIcon, PIconButton, PInput, PPageHeader, PPagination, PSearchInput, PSelect, PDialog, type PDataTableColumn } from '@/components/passion'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -240,6 +250,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import AnnouncementTargetingEditor from '@/components/admin/announcements/AnnouncementTargetingEditor.vue'
 import AnnouncementReadStatusDialog from '@/components/admin/announcements/AnnouncementReadStatusDialog.vue'
 import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
+import MarkdownEditor from '@/components/common/MarkdownEditor.vue'
 
 const { t } = useI18n()
 const appStore = useAppStore()
