@@ -182,7 +182,7 @@
           </template>
 
           <template #cell-id="{ value }">
-            <span class="font-mono text-xs text-gray-500 dark:text-gray-400"
+            <span class="groups-cell-meta font-mono text-xs"
               >#{{ value }}</span
             >
           </template>
@@ -247,7 +247,7 @@
               <!-- Subscription Limits - compact single line -->
               <div
                 v-if="row.subscription_type === 'subscription'"
-                class="space-y-0.5 text-xs text-gray-500 dark:text-gray-400"
+                class="groups-billing-cell space-y-0.5 text-xs"
               >
                 <div
                   v-if="
@@ -260,7 +260,7 @@
                   <span v-if="row.daily_limit_usd" class="whitespace-nowrap">
                     <span
                       v-if="usageLoading"
-                      class="font-medium text-gray-400 dark:text-gray-500"
+                      class="groups-cell-muted font-medium"
                       >—</span
                     >
                     <span
@@ -275,7 +275,7 @@
                         formatUsd(usageMap.get(row.id)?.today_cost ?? 0)
                       }}</span
                     >
-                    <span class="text-gray-400 dark:text-gray-500">
+                    <span class="groups-cell-muted">
                       / {{ formatUsd(row.daily_limit_usd) }}/{{
                         t("admin.groups.limitDay")
                       }}</span
@@ -286,7 +286,7 @@
                       row.daily_limit_usd &&
                       (row.weekly_limit_usd || row.monthly_limit_usd)
                     "
-                    class="mx-1 text-gray-300 dark:text-gray-600"
+                    class="groups-cell-divider mx-1"
                     >·</span
                   >
                   <span v-if="row.weekly_limit_usd" class="whitespace-nowrap"
@@ -296,7 +296,7 @@
                   >
                   <span
                     v-if="row.weekly_limit_usd && row.monthly_limit_usd"
-                    class="mx-1 text-gray-300 dark:text-gray-600"
+                    class="groups-cell-divider mx-1"
                     >·</span
                   >
                   <span v-if="row.monthly_limit_usd" class="whitespace-nowrap"
@@ -305,12 +305,12 @@
                     }}</span
                   >
                 </div>
-                <span v-else class="text-gray-400 dark:text-gray-500">{{
+                <span v-else class="groups-cell-muted">{{
                   t("admin.groups.subscription.noLimit")
                 }}</span>
-                <div class="text-gray-400 dark:text-gray-500">
+                <div class="groups-cell-muted">
                   {{ t("admin.groups.usageTotal") }}
-                  <span class="ml-1 font-medium text-gray-600 dark:text-gray-300"
+                  <span class="groups-cell-value ml-1 font-medium"
                     >{{
                       usageLoading
                         ? "—"
@@ -323,8 +323,8 @@
           </template>
 
           <template #cell-rate_multiplier="{ value, row }">
-            <span v-if="row.is_category_default" class="text-xs text-gray-500 dark:text-gray-400">{{ t('categoryDefaults.sourcePricing') }}</span>
-            <span v-else class="text-sm text-gray-700 dark:text-gray-300"
+            <span v-if="row.is_category_default" class="groups-cell-muted text-xs">{{ t('categoryDefaults.sourcePricing') }}</span>
+            <span v-else class="groups-cell-value text-sm"
               >{{ value }}x</span
             >
           </template>
@@ -338,9 +338,9 @@
           </template>
 
           <template #cell-account_count="{ row }">
-            <div class="space-y-0.5 text-xs">
+            <div class="groups-account-summary space-y-0.5 text-xs">
               <div>
-                <span class="text-gray-500 dark:text-gray-400">{{
+                <span class="groups-cell-muted">{{
                   t("admin.groups.accountsAvailable")
                 }}</span>
                 <span
@@ -348,12 +348,12 @@
                   >{{ row.active_account_count || 0 }}</span
                 >
                 <span
-                  class="ml-1 inline-flex items-center rounded-full border border-primary-100 bg-primary-50/80 px-2 py-0.5 font-medium text-primary-700 dark:border-primary-500/15 dark:bg-primary-500/10 dark:text-primary-200"
+                  class="groups-account-unit ml-1 inline-flex items-center rounded-full border px-2 py-0.5 font-medium"
                   >{{ t("admin.groups.accountsUnit") }}</span
                 >
               </div>
               <div v-if="row.rate_limited_account_count">
-                <span class="text-gray-500 dark:text-gray-400">{{
+                <span class="groups-cell-muted">{{
                   t("admin.groups.accountsRateLimited")
                 }}</span>
                 <span
@@ -361,20 +361,20 @@
                   >{{ row.rate_limited_account_count }}</span
                 >
                 <span
-                  class="ml-1 inline-flex items-center rounded-full border border-primary-100 bg-primary-50/80 px-2 py-0.5 font-medium text-primary-700 dark:border-primary-500/15 dark:bg-primary-500/10 dark:text-primary-200"
+                  class="groups-account-unit ml-1 inline-flex items-center rounded-full border px-2 py-0.5 font-medium"
                   >{{ t("admin.groups.accountsUnit") }}</span
                 >
               </div>
               <div>
-                <span class="text-gray-500 dark:text-gray-400">{{
+                <span class="groups-cell-muted">{{
                   t("admin.groups.accountsTotal")
                 }}</span>
                 <span
-                  class="ml-1 font-medium text-gray-700 dark:text-gray-300"
+                  class="groups-cell-value ml-1 font-medium"
                   >{{ row.account_count || 0 }}</span
                 >
                 <span
-                  class="ml-1 inline-flex items-center rounded-full border border-primary-100 bg-primary-50/80 px-2 py-0.5 font-medium text-primary-700 dark:border-primary-500/15 dark:bg-primary-500/10 dark:text-primary-200"
+                  class="groups-account-unit ml-1 inline-flex items-center rounded-full border px-2 py-0.5 font-medium"
                   >{{ t("admin.groups.accountsUnit") }}</span
                 >
               </div>
@@ -391,37 +391,37 @@
               :rpm-used="capacityMap.get(row.id)!.rpmUsed"
               :rpm-max="capacityMap.get(row.id)!.rpmMax"
             />
-            <span v-else class="text-xs text-gray-400">—</span>
+            <span v-else class="groups-cell-muted text-xs">—</span>
           </template>
 
           <template #cell-usage="{ row }">
-            <div v-if="usageLoading" class="text-xs text-gray-400">—</div>
+            <div v-if="usageLoading" class="groups-cell-muted text-xs">—</div>
             <div v-else class="groups-usage-summary text-xs">
-              <div class="groups-usage-item text-gray-500 dark:text-gray-400">
-                <span class="text-gray-400 dark:text-gray-500">{{
+              <div class="groups-usage-item groups-cell-muted">
+                <span class="groups-usage-label">{{
                   t("admin.groups.usageToday")
                 }}</span>
-                <span class="groups-usage-value font-medium text-gray-700 dark:text-gray-300"
+                <span class="groups-usage-value groups-cell-value font-medium"
                   >${{
                     formatCost(usageMap.get(row.id)?.today_cost ?? 0)
                   }}</span
                 >
               </div>
-              <div class="groups-usage-item text-gray-500 dark:text-gray-400">
-                <span class="text-gray-400 dark:text-gray-500">{{
+              <div class="groups-usage-item groups-cell-muted">
+                <span class="groups-usage-label">{{
                   t("admin.groups.usageYesterday")
                 }}</span>
-                <span class="groups-usage-value font-medium text-gray-700 dark:text-gray-300"
+                <span class="groups-usage-value groups-cell-value font-medium"
                   >${{
                     formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0)
                   }}</span
                 >
               </div>
-              <div class="groups-usage-item text-gray-500 dark:text-gray-400">
-                <span class="text-gray-400 dark:text-gray-500">{{
+              <div class="groups-usage-item groups-cell-muted">
+                <span class="groups-usage-label">{{
                   t("admin.groups.usageTotal")
                 }}</span>
-                <span class="groups-usage-value font-medium text-gray-700 dark:text-gray-300"
+                <span class="groups-usage-value groups-cell-value font-medium"
                   >${{
                     formatCost(usageMap.get(row.id)?.total_cost ?? 0)
                   }}</span
@@ -7869,6 +7869,45 @@ onUnmounted(() => {
 
 .groups-platform {
   background: var(--workspace-hover);
+}
+
+.groups-workbench :deep(.admin-data-table th) {
+  color: var(--workspace-muted);
+}
+
+.groups-workbench :deep(.admin-data-table td) {
+  color: var(--workspace-ink);
+}
+
+.groups-cell-meta,
+.groups-cell-muted {
+  color: var(--workspace-muted) !important;
+}
+
+.groups-cell-value {
+  color: var(--workspace-ink) !important;
+}
+
+.groups-cell-divider {
+  color: var(--workspace-divider) !important;
+}
+
+.groups-account-unit {
+  border-color: rgb(var(--brand-rgb) / 24%) !important;
+  background: rgb(var(--brand-rgb) / 12%) !important;
+  color: var(--workspace-ink) !important;
+}
+
+.groups-billing-cell {
+  color: var(--workspace-muted);
+}
+
+.groups-usage-label {
+  color: var(--workspace-muted) !important;
+}
+
+.groups-usage-value {
+  color: var(--workspace-ink) !important;
 }
 
 .groups-row-actions :deep(svg) {
