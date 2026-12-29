@@ -15,7 +15,7 @@ const { state } = vi.hoisted(() => ({
       setTheme: vi.fn(),
     },
     auth: {
-      user: { id: 4, username: 'alice', email: 'alice@example.com', role: 'user' },
+      user: { id: 4, username: 'alice', email: 'alice@example.com', role: 'user', balance: 9.99 },
       isAdmin: false,
     },
   },
@@ -45,8 +45,12 @@ function mountHeader() {
   return mount(AppHeader, {
     global: {
       stubs: {
-        Icon: { template: '<span />' },
-        LocaleSwitcher: { template: '<button data-test="locale-switcher">Language</button>' },
+        Icon: { props: ['name'], template: '<span :data-icon="name" />' },
+        PublicPreferences: {
+          props: ['showTheme'],
+          template: '<div data-test="public-preferences" :data-show-theme="String(showTheme)"><button data-test="locale-switcher-trigger">Language</button></div>',
+        },
+        HeaderBalance: { props: ['amount'], template: '<div class="app-header-balance-pill" data-test="header-balance">{{ amount }}</div>' },
         AnnouncementBell: { template: '<button data-test="announcement-trigger">Announcements</button>' },
       },
     },
@@ -62,16 +66,18 @@ beforeEach(() => {
 })
 
 describe('AppHeader navigation controls', () => {
-  it('keeps navigation on the left and only locale, theme, and announcements on the right', () => {
+  it('keeps navigation on the left and home-matched preferences, balance, and announcements on the right', () => {
     mobileMatch.value = false
     const wrapper = mountHeader()
 
     expect(wrapper.find('[data-test="header-sidebar-toggle"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="locale-switcher"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="locale-switcher-trigger"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="public-preferences"]').attributes('data-show-theme')).toBe('false')
     expect(wrapper.find('[data-test="header-theme-toggle"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="header-balance"]').text()).toBe('9.99')
     expect(wrapper.find('[data-test="announcement-trigger"]').exists()).toBe(true)
     expect(wrapper.find('[aria-label="common.userMenu"]').exists()).toBe(false)
-    expect(wrapper.find('.app-header-balance-pill').exists()).toBe(false)
+    expect(wrapper.get('[data-test="header-balance"]').element.parentElement?.classList.contains('app-header-actions')).toBe(true)
   })
 
   it('toggles the desktop sidebar from the leftmost header control', async () => {
@@ -81,10 +87,19 @@ describe('AppHeader navigation controls', () => {
 
     const toggle = wrapper.get('[data-test="header-sidebar-toggle"]')
     expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(toggle.get('[data-icon]').attributes('data-icon')).toBe('panelLeftClose')
     await toggle.trigger('click')
 
     expect(state.app.toggleSidebar).toHaveBeenCalledOnce()
     expect(state.app.toggleMobileSidebar).not.toHaveBeenCalled()
+  })
+
+  it('shows the open-panel icon when the desktop sidebar is collapsed', () => {
+    mobileMatch.value = false
+    state.app.sidebarCollapsed = true
+    const wrapper = mountHeader()
+
+    expect(wrapper.get('[data-test="header-sidebar-toggle"] [data-icon]').attributes('data-icon')).toBe('panelLeftOpen')
   })
 
   it('opens the mobile navigation drawer from the same control', async () => {
@@ -94,6 +109,7 @@ describe('AppHeader navigation controls', () => {
 
     const toggle = wrapper.get('[data-test="header-sidebar-toggle"]')
     expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(toggle.get('[data-icon]').attributes('data-icon')).toBe('menu')
     await toggle.trigger('click')
 
     expect(state.app.toggleMobileSidebar).toHaveBeenCalledOnce()
@@ -108,6 +124,6 @@ describe('AppHeader navigation controls', () => {
     await wrapper.get('[data-test="header-theme-toggle"]').trigger('click')
 
     expect(state.app.setTheme).toHaveBeenCalledWith(true)
-    expect(wrapper.findAll('.app-header-actions > *')).toHaveLength(3)
+    expect(wrapper.findAll('.app-header-actions > *')).toHaveLength(4)
   })
 })

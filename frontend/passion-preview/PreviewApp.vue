@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
 import {
-  PAppShell, PBadge, PButton, PCheckbox, PCodeBlock, PCombobox, PConfirmDialog, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
+  PAppShell, PBadge, PButton, PCheckbox, PCodeBlock, PCombobox, PConfirmDialog, PDataTable, PDescriptionList, PDialog, PEmptyState, PFormField, PIcon, PIconButton,
   PInlineAlert, PInput, PListToolbar, PNumberInput, PPagination, PPageHeader, PProgress, PRadioGroup, PRecordCard, PSegmentedControl, PTooltip,
-  PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTable, PTextarea,
+  PSearchInput, PSelect, PSettingsSection, PStat, PStatusBadge, PSwitch, PTextarea,
   PTabs, PThemePicker, themeColors, usePassionTheme, type Tone
 } from '../src/components/passion'
 import * as library from '../src/components/passion'
@@ -25,7 +24,6 @@ const pages = [
 ] as const
 const index = ref(location.hash === '#motion' ? 4 : 0)
 const page = computed(() => pages[index.value])
-const desktop = useMediaQuery('(min-width: 1024px)')
 const { mode: theme, palette: selectedPalette } = usePassionTheme()
 const paletteOptions = [{ value: 'blue', label: '蓝色' }, { value: 'teal', label: '青绿' }, { value: 'coral', label: '珊瑚' }, { value: 'graphite', label: '石墨' }] as const
 const hours = ref(24)
@@ -69,6 +67,15 @@ const pageSize = ref(3)
 watch([search, status, pageSize], () => { currentPage.value = 1 })
 const records = computed(() => index.value === 0 ? rows.slice(0, 3)
   : filtered.value.slice((currentPage.value - 1) * pageSize.value, currentPage.value * pageSize.value))
+const recordColumns = [
+  { key: 'name', label: '渠道 / 模型', mobileRole: 'identity' },
+  { key: 'status', label: '状态', mobileRole: 'status' },
+  { key: 'requests', label: '请求次数', mobileRole: 'summary', formatter: (row: typeof rows[number]) => Math.round(total.value * row.share).toLocaleString() },
+  { key: 'balance', label: '上游余额', mobileRole: 'summary' },
+  { key: 'model', label: '模型', mobileRole: 'detail' },
+  { key: 'latency', label: '首字延迟', mobileRole: 'detail' },
+  { key: 'actions', label: '操作', mobileRole: 'actions' }
+] as const
 const current = ref<typeof rows[number]>()
 const confirmOpen = ref(false)
 const form = ref({ name: '研发工作区', notes: '', group: '标准', notify: true, reports: false })
@@ -153,27 +160,22 @@ function confirmDemo() {
       </PListToolbar>
       <template v-if="index < 2">
         <PEmptyState v-if="!records.length" illustration="search" title="没有符合条件的渠道" />
-        <PTable v-else-if="desktop" caption="渠道调用统计">
-          <thead><tr><th>渠道 / 模型</th><th>状态</th><th data-align="end">请求次数</th><th data-align="end">首字延迟</th><th data-align="end">上游余额</th><th data-align="end">详情</th></tr></thead>
-          <tbody><tr v-for="row in records" :key="row.name">
-            <td><strong>{{ row.name }}</strong><div class="model-id">{{ row.model }}</div></td>
-            <td><PStatusBadge :tone="row.tone" :label="row.status" /></td>
-            <td data-align="end">{{ Math.round(total * row.share).toLocaleString() }}</td>
-            <td data-align="end">{{ row.latency }}</td><td data-align="end">{{ row.balance }}</td>
-            <td data-align="end"><PIconButton :label="`查看 ${row.name}`" icon="chevronRight" @click="current = row" /></td>
-          </tr></tbody>
-        </PTable>
-        <div v-else class="records">
-          <PRecordCard v-for="row in records" :key="row.name">
-            <template #identity>{{ row.name }}</template>
-            <template #status><PStatusBadge :tone="row.tone" :label="row.status" /></template>
-            <template #summary>
-              <div><div class="p-help">请求次数</div>{{ Math.round(total * row.share).toLocaleString() }}</div>
-              <div><div class="p-help">上游余额</div>{{ row.balance }}</div>
-            </template>
-            <template #actions><span class="model-id">{{ row.model }}</span><PIconButton :label="`查看 ${row.name}`" icon="chevronRight" @click="current = row" /></template>
-          </PRecordCard>
-        </div>
+        <PDataTable :rows="records" :columns="recordColumns" row-key="name" caption="渠道调用统计" :desktop-from="1024" empty-label="没有符合条件的渠道">
+          <template #cell-name="{ row }"><strong>{{ row.name }}</strong></template>
+          <template #cell-status="{ row }"><PStatusBadge :tone="row.tone" :label="row.status" /></template>
+          <template #row-actions="{ row }"><PIconButton :label="`查看 ${row.name}`" icon="chevronRight" @click="current = row" /></template>
+          <template #mobile-row="{ row }">
+            <PRecordCard>
+              <template #identity><strong>{{ row.name }}</strong></template>
+              <template #status><PStatusBadge :tone="row.tone" :label="row.status" /></template>
+              <template #summary>
+                <div><div class="p-help">请求次数</div>{{ Math.round(total * row.share).toLocaleString() }}</div>
+                <div><div class="p-help">上游余额</div>{{ row.balance }}</div>
+              </template>
+              <template #actions><span class="model-id">{{ row.model }}</span><PIconButton :label="`查看 ${row.name}`" icon="chevronRight" @click="current = row" /></template>
+            </PRecordCard>
+          </template>
+        </PDataTable>
         <PPagination v-if="index === 1 && filtered.length" v-model:page="currentPage" v-model:page-size="pageSize"
           :total="filtered.length" :page-size-options="[3, 5]" label="渠道分页" previous-label="上一页" next-label="下一页" size-label="每页" />
       </template>
@@ -187,6 +189,7 @@ function confirmDemo() {
           </PFormField>
           <PFormField v-slot="field" label="备注"><PTextarea :id="field.controlId" v-model="form.notes" placeholder="项目说明" /></PFormField>
           <div class="p-actions"><PSwitch v-model="form.notify" label="用量提醒" /><PCheckbox v-model="form.reports" label="订阅周报" /></div>
+          <div class="p-actions">用量提醒<PSwitch v-model="form.notify" hide-label label="用量提醒（紧凑）" /></div>
           <PInlineAlert v-if="submitted && !dirty" tone="success">示例设置已保存</PInlineAlert>
           <template #actions><PButton type="submit" variant="primary">保存设置</PButton><PButton :disabled="!dirty" @click="form = { ...saved }; invalid = false; submitted = false">还原</PButton></template>
         </PSettingsSection>
@@ -266,6 +269,17 @@ function confirmDemo() {
             <dt>目标接口</dt><dd>{{ descriptions.get(entry.name)?.api }}</dd>
             <template v-if="entries.includes(entry.name)"><dt>预览源码</dt><dd><code>components/passion/{{ entry.layer }}/{{ entry.name }}.vue</code></dd></template>
           </dl>
+          <PDescriptionList
+            v-if="entry.name === 'PDescriptionList'"
+            class="catalog-description-example"
+            :columns="2"
+            :items="[
+              { key: 'workspace', label: '工作区', value: 'PassionAPI' },
+              { key: 'requests', label: '本期请求', value: 0 },
+              { key: 'client-id', label: '客户端 ID', value: 'demo-client-a19f', span: 2 },
+              { key: 'last-used', label: '上次使用', value: null }
+            ]"
+          />
         </details>
         <PEmptyState v-if="!matches.length" title="未找到组件" illustration="search" />
       </template>

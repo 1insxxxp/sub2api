@@ -47,14 +47,28 @@ func TestInvoiceServiceCreateDoesNotRequireClientDeductionQuote(t *testing.T) {
 	svc := NewInvoiceService(repo, nil)
 
 	application, err := svc.Create(context.Background(), 42, InvoiceCreateInput{
-		OrderIDs:   []int64{12, 13, 12},
-		Title:      " Example Ltd ",
-		TaxpayerID: " ab123456 ",
+		OrderIDs:       []int64{12, 13, 12},
+		Title:          " Example Ltd ",
+		TaxpayerID:     " ab123456 ",
+		RecipientEmail: " billing@example.com ",
 	})
 
 	require.NoError(t, err)
 	require.Equal(t, []int64{12, 13}, repo.input.OrderIDs)
 	require.Equal(t, "Example Ltd", repo.input.Title)
 	require.Equal(t, "AB123456", repo.input.TaxpayerID)
+	require.Equal(t, "billing@example.com", repo.input.RecipientEmail)
 	require.Equal(t, 1.0, application.BalanceDeduction)
+}
+
+func TestInvoiceServiceCreateRejectsInvalidRecipientEmail(t *testing.T) {
+	repo := &invoiceRepositoryStub{created: &InvoiceApplication{ID: 12}}
+	svc := NewInvoiceService(repo, nil)
+
+	_, err := svc.Create(context.Background(), 42, InvoiceCreateInput{
+		OrderIDs: []int64{12}, Title: "Example Ltd", TaxpayerID: "AB123456", RecipientEmail: "Name <billing@example.com>",
+	})
+
+	require.ErrorIs(t, err, ErrInvoiceInvalidInput)
+	require.Empty(t, repo.input.OrderIDs)
 }

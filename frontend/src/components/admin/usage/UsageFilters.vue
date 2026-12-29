@@ -80,7 +80,9 @@ const props = withDefaults(defineProps<Props>(), { showActions: true, showRecord
 const emit = defineEmits(['update:modelValue', 'change', 'refresh', 'reset', 'export', 'cleanup'])
 const { t } = useI18n()
 const filters = toRef(props, 'modelValue')
-const filtersExpanded = ref(true)
+// Keep the record list visible on phones. Desktop and tablet retain the
+// expanded filter workspace for faster repeated operations.
+const filtersExpanded = ref(typeof window === 'undefined' || window.innerWidth >= 768)
 const hasExtraFilters = computed(() => ['usage', 'errors', 'cleanup'].includes(props.mode))
 const activeExtraFilters = computed(() => {
   const fields = ['api_key_id', 'model', 'account_id', 'group_id', ...selectFields.value.map(field => field.key)]

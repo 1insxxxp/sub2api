@@ -63,11 +63,6 @@ def check(browser, args, width, theme):
         assert root.evaluate("e => e.closest('.passion-ui').dataset.palette") == palette
         assert root.evaluate("e => e.closest('.passion-ui').dataset.theme") == theme
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), name
-        if width < 1024:
-            rail = page.locator('.floating-support .support-toolbar')
-            assert root.evaluate('''(el, rail) => el.getBoundingClientRect().right <=
-              Math.max(0, rail.getBoundingClientRect().left)''', rail.element_handle()), (
-                name, width, root.bounding_box(), rail.bounding_box())
         for target in [root, page.locator('dialog[open]')]:
             if not target.count():
                 continue

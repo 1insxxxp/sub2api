@@ -14,6 +14,7 @@
     { "name": "PCopyButton", "document": "specs/actions.md", "anchor": "pcopybutton" },
     { "name": "PIcon", "document": "specs/actions.md", "anchor": "picon" },
     { "name": "PInput", "document": "specs/inputs.md", "anchor": "pinput" },
+    { "name": "PPasswordInput", "document": "specs/inputs.md", "anchor": "ppasswordinput" },
     { "name": "PTextarea", "document": "specs/inputs.md", "anchor": "ptextarea" },
     { "name": "PNumberInput", "document": "specs/inputs.md", "anchor": "pnumberinput" },
     { "name": "PSearchInput", "document": "specs/inputs.md", "anchor": "psearchinput" },

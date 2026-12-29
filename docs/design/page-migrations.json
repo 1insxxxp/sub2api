@@ -1305,7 +1305,6 @@
             "PDialog",
             "PFormField",
             "PInput",
-            "PNumberInput",
             "PPageHeader",
             "PPasswordInput",
             "PSwitch"
@@ -1504,7 +1503,7 @@
       "sources": [
         {
           "path": "frontend/src/views/user/CheckinView.vue",
-          "publicComponents": ["PButton", "PPageHeader", "PStat"]
+          "publicComponents": ["PButton", "PIcon", "PIconButton", "PPageHeader", "PProgress", "PSkeleton", "PStat"]
         },
         {
           "path": "frontend/src/components/layout/AppHeader.vue",
@@ -1526,7 +1525,7 @@
         },
         {
           "path": "frontend/src/components/layout/SidebarItemsPanel.vue",
-          "publicComponents": ["PButton", "PIcon", "PIconButton"]
+          "publicComponents": ["PIcon", "PIconButton"]
         },
         {
           "path": "frontend/src/components/common/Toast.vue",
@@ -1549,7 +1548,7 @@
         "工作区顶栏导航、右侧语言/主题/公告入口",
         "侧栏账户二级面板、个人显隐和含固定项的拖动排序",
         "全局提示队列、可选标题、浅深主题和窄屏顶栏避让",
-        "用户签到页面日历、所选日期奖励、资格信息与签到操作"
+        "每日签到：今日奖励与操作、当月统计、日历及所选日明细、消费档位与累计资格进度"
       ],
       "compatibility": [
         "保留现有导航权限、主题/语言切换、公告已读、账户余额刷新、设置与退出行为",
@@ -2332,6 +2331,7 @@
       "evidence": [
         "frontend/passion-preview/check_purchase.py",
         "frontend/src/views/user/__tests__/PaymentView.spec.ts",
+        "frontend/src/views/user/__tests__/PurchaseLayout.spec.ts",
         "frontend/src/components/payment/__tests__/AmountInput.spec.ts",
         "frontend/src/components/payment/__tests__/PaymentMethodSelector.spec.ts",
         "frontend/src/components/payment/__tests__/SubscriptionPlanCard.spec.ts",
@@ -2481,6 +2481,7 @@
         "frontend/src/views/user/__tests__/RedeemView.subscriptionGuide.spec.ts",
         "frontend/src/views/user/__tests__/RedeemViewLayout.spec.ts",
         "frontend/src/views/user/__tests__/BalanceTransferView.spec.ts",
+        "frontend/src/views/user/__tests__/PurchaseLayout.spec.ts",
         "frontend/src/views/admin/__tests__/AdminWorkbenchView.spec.ts",
         "frontend/src/views/admin/__tests__/AdminWorkbenchView.mobile.spec.ts",
         "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
@@ -2559,6 +2560,7 @@
         "frontend/src/views/user/__tests__/UserOrdersView.filters.spec.ts",
         "backend/internal/repository/invoice_repository_test.go",
         "backend/internal/service/invoice_test.go",
+        "frontend/src/views/user/__tests__/UserOrdersLayout.spec.ts",
         "frontend/src/components/support/__tests__/FloatingSupport.spec.ts",
         "frontend/passion-preview/check_orders.py"
       ]
@@ -2761,7 +2763,7 @@
       ],
       "evidence": [
         "frontend/src/views/user/__tests__/SubscriptionsView.mobile.spec.ts",
-        "frontend/passion-preview/check_ranking.py"
+        "frontend/passion-preview/check_subscriptions.py"
       ]
     },
     {
@@ -3652,7 +3654,7 @@
       ],
       "regions": [
         "统计、分布图、趋势、日期与筛选工具栏（单月网格、预设和手机抽屉）",
-        "用量、错误与空回记录页签使用中性分段底和文字，桌面横向筛选、手机折叠筛选、明细与分页",
+        "用量、错误与空回记录共用单一筛选工具条；页签、结果数量、筛选、操作与表格上下文连续，桌面按内容宽度排列6/7个条件，手机页签与操作适配H5并使用紧凑明细卡片",
         "缓存读写、错误详情、补偿和失败重试"
       ],
       "compatibility": [
@@ -4022,7 +4024,7 @@
       ],
       "compatibility": [
         "不修改实付币种、美元余额与赠金、手续费、余额扣减和强制退款流程",
-        "详情和筛选忽略已过时的异步结果，客服入口暂时靠边"
+    "详情和筛选忽略已过时的异步结果，固定客服入口采用覆盖式定位且不改变内容宽度"
       ],
       "remaining": [
         "真机与读屏复核",
@@ -4210,8 +4212,7 @@
       ],
       "remaining": [
         "真实iOS、Android、读屏和软键盘验收",
-        "真实插件进程、可信安装包及生产二次验证联调未执行",
-        "1440px合成截图中右侧浮动工具栏压到第二张插件卡片内容边缘；待工具栏调整合入后复测"
+        "真实插件进程、可信安装包及生产二次验证联调未执行"
       ],
       "evidence": [
         "frontend/src/views/admin/__tests__/PluginsView.spec.ts",
@@ -4349,7 +4350,7 @@
         }
       ],
       "regions": [
-        "独立安装页、主题导航、四步配置、原生数字输入、SSL与TLS、连接测试及安装复核",
+        "独立安装页、主题导航、四步配置、公共整数输入、SSL与TLS、连接测试及安装复核",
         "状态轮询、重试及安装完成跳转"
       ],
       "compatibility": [

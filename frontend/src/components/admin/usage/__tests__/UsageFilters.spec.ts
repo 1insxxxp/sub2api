@@ -38,6 +38,13 @@ describe('UsageFilters Passion controls', () => {
     expect(status.props('options')).toContainEqual({ value: '200', label: '200' })
     expect(wrapper.findAllComponents(Select).flatMap(c => c.props('options')).some(o => o.value === '"client_cancel"')).toBe(false)
   })
+  it('collapses the filter grid by default on phone-sized viewports', () => {
+    const previousWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
+    const wrapper = create()
+    expect(wrapper.findComponent({ name: 'PListToolbar' }).props('filtersOpen')).toBe(false)
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
+  })
   it('preserves numeric zero, boolean true and false, and null as distinct API values', async () => {
     const filters = defaults(); const wrapper = create(filters)
     const pick = async (label: string, value: string) => { wrapper.findAllComponents(Select).find(c => c.props('label') === label)!.vm.$emit('update:modelValue', value); await flushPromises() }

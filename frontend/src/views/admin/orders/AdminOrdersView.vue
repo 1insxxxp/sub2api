@@ -1,6 +1,7 @@
 <template>
   <AppLayout>
     <div class="admin-operations admin-orders">
+      <PPageHeader :title="t('nav.orderList')" />
       <PListToolbar v-model:filters-open="filtersOpen" :filter-label="t('common.filter')" :active-filters="filterCount">
         <template #search>
           <PSearchInput v-model="orderSearch" :label="t('payment.admin.searchOrders')" :placeholder="t('payment.admin.searchOrders')"
@@ -49,53 +50,41 @@
 
     <!-- Order Detail Dialog -->
     <BaseDialog :show="showDetailDialog" :title="t('payment.admin.orderDetail')" width="wide" @close="showDetailDialog = false">
-      <div v-if="selectedOrder" class="order-detail space-y-4">
-        <div class="grid grid-cols-2 gap-4">
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderId') }}</p><p class="font-mono text-sm font-medium text-gray-900 dark:text-white">#{{ selectedOrder.id }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderNo') }}</p><p class="text-sm font-medium text-gray-900 dark:text-white">{{ selectedOrder.out_trade_no }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.status') }}</p><OrderStatusBadge passion :status="selectedOrder.status" /></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.amount') }}</p><p class="text-sm font-medium text-gray-900 dark:text-white">{{ creditedAmountSymbol }}{{ selectedOrder.amount.toFixed(2) }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</p><p class="text-sm font-medium text-gray-900 dark:text-white">{{ paymentAmountSymbol(selectedOrder) }}{{ selectedOrder.pay_amount.toFixed(2) }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.paymentMethod') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.methods.' + selectedOrder.payment_type, selectedOrder.payment_type) }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.feeRate') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedOrder.fee_rate }}%</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.orders.createdAt') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(selectedOrder.created_at) }}</p></div>
-          <div><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.expiresAt') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(selectedOrder.expires_at) }}</p></div>
-          <div v-if="selectedOrder.paid_at"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.paidAt') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(selectedOrder.paid_at) }}</p></div>
-          <div v-if="selectedOrder.refund_amount"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundAmount') }}</p><p class="text-sm font-medium text-red-600 dark:text-red-400">{{ creditedAmountSymbol }}{{ selectedOrder.refund_amount.toFixed(2) }}</p></div>
-          <div v-if="selectedOrder.refund_reason" class="col-span-2"><p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundReason') }}</p><p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedOrder.refund_reason }}</p></div>
-          <!-- Refund request info -->
-          <div v-if="selectedOrder.refund_requested_at" class="col-span-2 border-t border-gray-200 pt-3 dark:border-dark-600">
-            <p class="mb-2 text-xs font-medium text-amber-600 dark:text-amber-400">{{ t('payment.admin.refundRequestInfo') }}</p>
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundRequestedAt') }}</p>
-                <p class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(selectedOrder.refund_requested_at) }}</p>
-              </div>
-              <div>
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundRequestedBy') }}</p>
-                <p class="text-sm text-gray-700 dark:text-gray-300">#{{ selectedOrder.refund_requested_by }}</p>
-              </div>
-              <div class="col-span-2">
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.refundRequestReason') }}</p>
-                <p class="text-sm text-gray-700 dark:text-gray-300">{{ selectedOrder.refund_request_reason }}</p>
-              </div>
+      <div v-if="selectedOrder" class="order-detail admin-surface">
+        <div class="order-detail-grid">
+          <div class="order-detail-field"><span class="order-detail-label">{{ t('payment.orders.orderId') }}</span><strong class="order-detail-value order-detail-code">#{{ selectedOrder.id }}</strong></div>
+          <div class="order-detail-field"><span class="order-detail-label">{{ t('payment.orders.orderNo') }}</span><strong class="order-detail-value order-detail-code">{{ selectedOrder.out_trade_no }}</strong></div>
+          <div class="order-detail-field"><span class="order-detail-label">{{ t('payment.orders.status') }}</span><span class="order-detail-value"><OrderStatusBadge passion :status="selectedOrder.status" /></span></div>
+          <div class="order-detail-field"><span class="order-detail-label">{{ t('payment.orders.amount') }}</span><strong class="order-detail-value order-detail-emphasis">{{ creditedAmountSymbol }}{{ selectedOrder.amount.toFixed(2) }}</strong></div>
+          <div class="order-detail-field"><span class="order-detail-label">{{ t('payment.orders.payAmount') }}</span><strong class="order-detail-value order-detail-emphasis">{{ paymentAmountSymbol(selectedOrder) }}{{ selectedOrder.pay_amount.toFixed(2) }}</strong></div>
+          <div class="order-detail-field"><span class="order-detail-label">{{ t('payment.orders.paymentMethod') }}</span><span class="order-detail-value">{{ t('payment.methods.' + selectedOrder.payment_type, selectedOrder.payment_type) }}</span></div>
+          <div class="order-detail-field"><span class="order-detail-label">{{ t('payment.admin.feeRate') }}</span><span class="order-detail-value">{{ selectedOrder.fee_rate }}%</span></div>
+          <div class="order-detail-field"><span class="order-detail-label">{{ t('payment.orders.createdAt') }}</span><time class="order-detail-value" :datetime="selectedOrder.created_at">{{ formatDateTime(selectedOrder.created_at) }}</time></div>
+          <div class="order-detail-field"><span class="order-detail-label">{{ t('payment.admin.expiresAt') }}</span><time class="order-detail-value" :datetime="selectedOrder.expires_at">{{ formatDateTime(selectedOrder.expires_at) }}</time></div>
+          <div v-if="selectedOrder.paid_at" class="order-detail-field"><span class="order-detail-label">{{ t('payment.admin.paidAt') }}</span><time class="order-detail-value" :datetime="selectedOrder.paid_at">{{ formatDateTime(selectedOrder.paid_at) }}</time></div>
+          <div v-if="selectedOrder.refund_amount" class="order-detail-field"><span class="order-detail-label">{{ t('payment.admin.refundAmount') }}</span><strong class="order-detail-value order-detail-emphasis order-detail-danger">{{ creditedAmountSymbol }}{{ selectedOrder.refund_amount.toFixed(2) }}</strong></div>
+          <div v-if="selectedOrder.refund_reason" class="order-detail-field order-detail-field-wide"><span class="order-detail-label">{{ t('payment.admin.refundReason') }}</span><span class="order-detail-value">{{ selectedOrder.refund_reason }}</span></div>
+        </div>
+
+        <section v-if="selectedOrder.refund_requested_at" class="order-detail-subsection order-detail-refund-request">
+          <h3>{{ t('payment.admin.refundRequestInfo') }}</h3>
+          <div class="order-detail-grid order-detail-grid-secondary">
+            <div class="order-detail-field"><span class="order-detail-label">{{ t('payment.admin.refundRequestedAt') }}</span><time class="order-detail-value" :datetime="selectedOrder.refund_requested_at">{{ formatDateTime(selectedOrder.refund_requested_at) }}</time></div>
+            <div class="order-detail-field"><span class="order-detail-label">{{ t('payment.admin.refundRequestedBy') }}</span><span class="order-detail-value order-detail-code">#{{ selectedOrder.refund_requested_by }}</span></div>
+            <div class="order-detail-field order-detail-field-wide"><span class="order-detail-label">{{ t('payment.admin.refundRequestReason') }}</span><span class="order-detail-value">{{ selectedOrder.refund_request_reason }}</span></div>
+          </div>
+        </section>
+
+        <section v-if="orderAuditLogs.length > 0" class="order-detail-subsection">
+          <h3>{{ t('payment.admin.auditLogs') }}</h3>
+          <div class="order-audit-list">
+            <div v-for="log in orderAuditLogs" :key="log.id" class="order-audit-row">
+              <div class="order-audit-heading"><strong>{{ log.action }}</strong><time :datetime="log.created_at">{{ formatDateTime(log.created_at) }}</time></div>
+              <p v-if="log.detail">{{ log.detail }}</p>
+              <span v-if="log.operator">{{ t('payment.admin.operator') }}: {{ log.operator }}</span>
             </div>
           </div>
-        </div>
-        <!-- Audit Logs -->
-        <div v-if="orderAuditLogs.length > 0" class="border-t border-gray-200 pt-4 dark:border-dark-600">
-          <p class="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('payment.admin.auditLogs') }}</p>
-          <div class="max-h-48 space-y-2 overflow-y-auto">
-            <div v-for="log in orderAuditLogs" :key="log.id" class="admin-form-section !space-y-1 !p-2.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ log.action }}</span>
-                <span class="text-xs text-gray-400">{{ formatDateTime(log.created_at) }}</span>
-              </div>
-              <div v-if="log.detail" class="mt-1 break-all text-xs text-gray-500 dark:text-gray-400">{{ log.detail }}</div>
-              <div v-if="log.operator" class="mt-1 text-xs text-gray-400">{{ t('payment.admin.operator') }}: {{ log.operator }}</div>
-            </div>
-          </div>
-        </div>
+        </section>
       </div>
     </BaseDialog>
 
@@ -114,7 +103,7 @@ import type { PaymentOrder } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import { PBadge, PButton, PEmptyState, PErrorState, PIcon, PIconButton, PListToolbar, PSearchInput, PSelect } from '@/components/passion'
+import { PBadge, PButton, PEmptyState, PErrorState, PIcon, PIconButton, PListToolbar, PPageHeader, PSearchInput, PSelect } from '@/components/passion'
 import AdminRefundDialog from '@/components/admin/payment/AdminRefundDialog.vue'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import OrderTable from '@/components/payment/OrderTable.vue'
@@ -326,6 +315,24 @@ onBeforeUnmount(() => {
 .order-actions .p-button { white-space: normal; }
 .admin-orders .order-results :deep([data-mobile-table-row]) { padding: 0; }
 .order-results :deep(.order-card header > div) { min-width: 0; }
+.order-detail { display: grid; min-width: 0; gap: var(--p-space-24); color: var(--p-color-text); }
+.order-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-16) var(--p-space-24); min-width: 0; }
+.order-detail-grid-secondary { margin-block-start: var(--p-space-16); }
+.order-detail-field { display: grid; min-width: 0; gap: 4px; }
+.order-detail-field-wide { grid-column: 1 / -1; }
+.order-detail-label { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.order-detail-value { min-width: 0; color: var(--p-color-text); font: var(--p-type-body); overflow-wrap: anywhere; }
+.order-detail-code { font: var(--p-type-code); }
+.order-detail-emphasis { font-weight: 600; font-variant-numeric: tabular-nums; }
+.order-detail-danger { color: var(--p-color-danger); }
+.order-detail-subsection { display: grid; min-width: 0; gap: 0; border-block-start: 1px solid var(--p-color-border-subtle); padding-block-start: var(--p-space-16); }
+.order-detail-subsection h3 { margin: 0; color: var(--p-color-text); font: var(--p-type-label); font-weight: 600; }
+.order-detail-refund-request h3 { color: var(--p-color-warning); }
+.order-audit-list { display: grid; max-height: 12rem; margin-block-start: var(--p-space-12); gap: var(--p-space-8); overflow-y: auto; }
+.order-audit-row { display: grid; min-width: 0; gap: 4px; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); padding: var(--p-space-12); }
+.order-audit-heading { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: var(--p-space-12); }
+.order-audit-heading strong { min-width: 0; color: var(--p-color-text); font: var(--p-type-label); overflow-wrap: anywhere; }
+.order-audit-heading time, .order-audit-row span, .order-audit-row p { margin: 0; color: var(--p-color-text-secondary); font: var(--p-type-caption); overflow-wrap: anywhere; }
 @media (min-width: 768px) and (max-width: 1279px) {
   .order-results :deep(> div) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-12); }
   .order-results :deep([data-mobile-table-row]) { margin-block: 0; }
@@ -335,5 +342,8 @@ onBeforeUnmount(() => {
   .admin-orders :deep(.p-search) { flex-basis: 100%; max-width: none; }
   .admin-orders :deep(.p-toolbar) { gap: var(--p-space-8); }
   .order-actions .p-button { min-height: 44px; }
+  .order-detail-grid { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); }
+  .order-detail-field-wide { grid-column: auto; }
+  .order-audit-heading { align-items: flex-start; flex-direction: column; gap: 2px; }
 }
 </style>

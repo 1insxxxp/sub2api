@@ -1,8 +1,8 @@
 <template>
   <span
     :class="[
-      'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium transition-colors',
-      wrapName ? 'group-badge-wrap max-w-full whitespace-normal' : '',
+      'inline-flex max-w-full flex-nowrap items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium transition-colors',
+      wrapName ? 'group-badge-wrap' : '',
       badgeClass
     ]"
   >
@@ -11,13 +11,13 @@
     <!-- Group name -->
     <span
       data-test="group-badge-name"
-      :class="wrapName ? 'min-w-0 whitespace-normal [overflow-wrap:anywhere] sm:truncate' : 'truncate'"
+      class="min-w-0 truncate whitespace-nowrap"
     >
       {{ name }}
     </span>
     <!-- Right side label -->
     <span v-if="isCategoryDefault" class="shrink-0 whitespace-nowrap text-[10px] font-medium opacity-70">{{ t('categoryDefaults.badge') }}</span>
-    <span v-else-if="showLabel" :class="[labelClass, wrapName && 'shrink-0 whitespace-nowrap']">
+    <span v-else-if="showLabel" :class="[labelClass, 'shrink-0 whitespace-nowrap']">
       <template v-if="hasCustomRate">
         <!-- 原倍率删除线 + 专属倍率高亮 -->
         <span class="line-through opacity-50 mr-0.5">{{ formatVisibleRateMultiplier(rateMultiplier) }}x</span>
@@ -27,7 +27,7 @@
         {{ labelText }}
       </template>
     </span>
-    <span v-if="hasPeakRate" class="group-badge-peak" :class="peakRateClass" :title="peakRateTitle">
+    <span v-if="hasPeakRate" class="group-badge-peak shrink-0 whitespace-nowrap" :class="peakRateClass" :title="peakRateTitle">
       {{ peakRateText }}
     </span>
   </span>
@@ -61,7 +61,7 @@ interface Props {
    * 只关心费率、不关心有效期的场景）。
    */
   alwaysShowRate?: boolean
-  /** Allow long names to wrap on mobile while retaining compact desktop truncation. */
+  /** Retained for existing callers; group badges always stay on one line. */
   wrapName?: boolean
   isCategoryDefault?: boolean
 }
@@ -199,21 +199,3 @@ const peakRateClass = computed(() => {
 
 const badgeClass = computed(() => platformGroupBadgeClass(props.platform, isSubscription.value))
 </script>
-
-<style scoped>
-@media (max-width: 767px) {
-  .group-badge-wrap {
-    flex-wrap: wrap;
-  }
-
-  .group-badge-wrap > [data-test="group-badge-name"] {
-    flex: 1;
-    white-space: normal;
-  }
-
-  .group-badge-wrap > .group-badge-peak {
-    flex-basis: 100%;
-    overflow-wrap: anywhere;
-  }
-}
-</style>

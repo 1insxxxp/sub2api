@@ -62,7 +62,7 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, title: 'Redeem Code' }
   },
   {
-    path: '/profile',
+    path: '/settings',
     name: 'Profile',
     component: () => import('@/views/ProfileView.vue'),
     meta: { requiresAuth: true, title: 'Profile Settings' }

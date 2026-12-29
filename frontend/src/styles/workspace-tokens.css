@@ -1,8 +1,8 @@
 .admin-console-theme {
-  --workspace-surface: rgb(255 255 255 / 96%);
-  --workspace-solid: #fff;
-  --workspace-control: rgb(255 255 255 / 92%);
-  --workspace-highlight: rgb(255 255 255 / 82%);
+  --workspace-surface: var(--p-color-surface);
+  --workspace-solid: var(--p-color-surface-raised);
+  --workspace-control: var(--p-color-surface);
+  --workspace-highlight: transparent;
   --workspace-rule: rgb(148 163 184 / 24%);
   --workspace-divider: rgb(148 163 184 / 14%);
   --workspace-ink: #202731;

@@ -2,6 +2,7 @@
   <AppLayout>
     <div class="usage-workspace passion-admin-usage">
       <div ref="workspaceStart" class="usage-workspace-start" aria-hidden="true"></div>
+      <PPageHeader :title="t('nav.adminUsage')" />
       <div ref="workspaceNav" class="usage-workspace-surface" data-test="usage-tabs-surface">
         <PTabs :model-value="activeTab" :items="tabItems" :label="t('nav.adminUsage')" :lazy="false" @update:model-value="switchTab">
         <template #toolbar>
@@ -200,7 +201,7 @@ import { useAppStore } from '@/stores/app'; import { adminAPI } from '@/api/admi
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
-import { PCheckbox, PIconButton, PPagination, PSegmentedControl, PTabs } from '@/components/passion'
+import { PCheckbox, PIconButton, PPagination, PPageHeader, PSegmentedControl, PTabs } from '@/components/passion'
 import AppLayout from '@/components/layout/AppLayout.vue'; import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'; import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'; import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'

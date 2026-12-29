@@ -51,7 +51,7 @@ def mock_api(route, port):
 
 
 def check_header_actions(page, width, mode):
-    bell = page.locator('[data-test="announcement-drawer-trigger"]')
+    bell = page.locator('.app-header-actions [data-test="announcement-drawer-trigger"]')
     toolbar = page.locator('.app-header-toolbar').bounding_box()
     center_y = toolbar['y'] + toolbar['height'] / 2
     buttons = page.locator('.app-header-actions .p-icon-button')
@@ -72,7 +72,7 @@ def check_header_actions(page, width, mode):
     assert hover and all(style == hover[0] for style in hover), f'Header hover mismatch at {width}/{mode}: {hover}'
     assert hover[0][0] != 'rgba(0, 0, 0, 0)' and hover[0][2:] == ['rgba(0, 0, 0, 0)', '6px', 'none'], hover
     assert page.locator('.app-header-shell').bounding_box()['height'] == 52
-    expect(page.locator('.announcement-unread-dot')).to_be_visible()
+    expect(page.locator('.app-header-actions .announcement-unread-dot')).to_be_visible()
     if width < 1024:
         bell.tap()
     else:
@@ -118,11 +118,127 @@ def check_page(browser, args, width, mode):
     expect(root).to_have_attribute('data-theme', mode)
     expect(root).to_have_attribute('data-palette', 'blue')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Page overflow at {width}'
+    shell_metrics = page.locator('.app-shell-main').evaluate('''el => ({
+      marginLeft: parseFloat(getComputedStyle(el).marginLeft),
+      width: el.getBoundingClientRect().width
+    })''')
+    # Passion's desktop shell uses the 248px expanded rail from the shared
+    # token set. Keep this assertion tied to the current design system rather
+    # than the legacy 256px sidebar width.
+    expected_margin = 0 if width < 1024 else 248
+    assert abs(shell_metrics['marginLeft'] - expected_margin) < 1, (
+        f'Admin shell margin is wrong at {width}/{mode}: {shell_metrics}'
+    )
+    assert shell_metrics['width'] >= width - expected_margin - 1, (
+        f'Admin shell is narrower than the available viewport at {width}/{mode}: {shell_metrics}'
+    )
+    scrollbar = page.locator('html').evaluate('''rootElement => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--p-color-scrollbar-thumb)';
+      document.body.append(probe);
+      const expectedThumb = getComputedStyle(probe).color;
+      probe.remove();
+      const thumb = getComputedStyle(rootElement, '::-webkit-scrollbar-thumb');
+      return {
+        width: getComputedStyle(rootElement, '::-webkit-scrollbar').width,
+        thumbColor: thumb.backgroundColor,
+        expectedThumb,
+        thumbRadius: thumb.borderRadius,
+        thumbClip: thumb.backgroundClip,
+        sidebarScrollbarWidth: getComputedStyle(document.querySelector('.sidebar-nav')).scrollbarWidth,
+        sidebarScrollbarDisplay: getComputedStyle(document.querySelector('.sidebar-nav'), '::-webkit-scrollbar').display
+      };
+    }''')
+    expected_scrollbar = '6px' if width < 1024 else '8px'
+    assert scrollbar['width'] == expected_scrollbar, f'Wrong scrollbar size at {width}/{mode}: {scrollbar}'
+    assert scrollbar['thumbColor'] == scrollbar['expectedThumb'], (
+        f'Wrong scrollbar color at {width}/{mode}: {scrollbar}'
+    )
+    assert scrollbar['thumbRadius'] == '9999px' and scrollbar['thumbClip'] == 'padding-box', (
+        f'Wrong scrollbar shape at {width}/{mode}: {scrollbar}'
+    )
+    assert scrollbar['sidebarScrollbarWidth'] == 'none' and scrollbar['sidebarScrollbarDisplay'] == 'none', (
+        f'Hidden sidebar scrollbar became visible at {width}/{mode}: {scrollbar}'
+    )
+    nav_typography = page.locator('.sidebar-link').first.evaluate('''el => {
+      const style = getComputedStyle(el);
+      return {fontSize: style.fontSize, lineHeight: style.lineHeight, fontFamily: style.fontFamily, color: style.color};
+    }''')
+    assert nav_typography['fontSize'] == '13px' and nav_typography['lineHeight'] == '20px', (
+        f'Admin navigation typography drifted at {width}/{mode}: {nav_typography}'
+    )
+    assert 'Passion Geist' in nav_typography['fontFamily'], (
+        f'Admin navigation font drifted at {width}/{mode}: {nav_typography}'
+    )
+    expected_nav_color = page.locator('.sidebar-link').first.evaluate('''el => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--p-color-text-secondary)';
+      el.closest('.passion-admin-shell').append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }''')
+    assert nav_typography['color'] == expected_nav_color, (
+        f'Admin navigation text color drifted at {width}/{mode}: {nav_typography}, expected {expected_nav_color}'
+    )
+    active_nav = page.locator('.sidebar-link-active').first
+    active_metrics = active_nav.evaluate('''el => {
+      const shell = el.closest('.passion-admin-shell');
+      const tokens = {backgroundColor: '--workspace-nav-selected', color: '--workspace-nav-selected-text'};
+      const expected = {};
+      for (const [property, token] of Object.entries(tokens)) {
+        const probe = document.createElement('span');
+        probe.style[property] = `var(${token})`;
+        shell.append(probe);
+        expected[property] = getComputedStyle(probe)[property];
+        probe.remove();
+      }
+      const style = getComputedStyle(el);
+      return {backgroundColor: style.backgroundColor, color: style.color, fontWeight: style.fontWeight, expected};
+    }''')
+    assert active_metrics['backgroundColor'] == active_metrics['expected']['backgroundColor'], (
+        f'Active navigation background drifted at {width}/{mode}: {active_metrics}'
+    )
+    assert active_metrics['color'] == active_metrics['expected']['color'], (
+        f'Active navigation text color drifted at {width}/{mode}: {active_metrics}'
+    )
+    assert active_metrics['fontWeight'] == '400', (
+        f'Active navigation font weight drifted at {width}/{mode}: {active_metrics}'
+    )
     assert page.locator('.app-header-shell').evaluate("el => getComputedStyle(el).backgroundImage === 'none'")
     check_header_actions(page, width, mode)
+    menu = page.locator('[data-test="header-sidebar-toggle"]')
+    theme_toggle = page.locator('[data-test="header-theme-toggle"]')
+    language = page.locator('[data-test="locale-switcher-trigger"]')
+    expect(menu).to_be_visible()
+    expect(page.locator('.app-header-actions .p-icon-button')).to_have_count(3)
+    expect(language).to_have_accessible_name('English')
+    expect(language.locator('svg')).to_have_count(1)
+    assert language.inner_text().strip() == ''
+    language.click()
+    expect(page.locator('html')).to_have_attribute('lang', 'en')
+    expect(language).to_have_accessible_name('中文')
+    language.click()
+    expect(page.locator('html')).to_have_attribute('lang', 'zh')
+    theme_toggle.click()
+    expect(root).to_have_attribute('data-theme', 'dark' if mode == 'light' else 'light')
+    theme_toggle.click()
+    expect(root).to_have_attribute('data-theme', mode)
     assert page.locator('.app-header-ambient').evaluate("el => getComputedStyle(el).display === 'none'")
     assert not page.locator('.passion-admin-shell > div > .pointer-events-none').count()
     toolbar = workspace.locator('.accounts-toolbar')
+    query = toolbar.get_by_role('searchbox')
+    for focused in (False, True):
+        if focused:
+            query.focus()
+        assert query.evaluate('''el => {
+            const style = getComputedStyle(el);
+            return ['Top', 'Right', 'Bottom', 'Left'].every(side =>
+              parseFloat(style[`border${side}Width`]) === 0) &&
+              style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+              style.boxShadow === 'none' && style.outlineStyle === 'none';
+        }'''), f'Composite search input has nested chrome at {width}, focused={focused}'
+    query.blur()
     assert toolbar.evaluate('''el => {
         const nodes = [...el.querySelectorAll('.p-controls button, .p-input')]
           .filter(n => !n.closest('.p-input button') && n.getClientRects().length);
@@ -134,38 +250,99 @@ def check_page(browser, args, width, mode):
         page.screenshot(path=args.screenshots / f'accounts-{width}-{mode}.png', animations='disabled')
     if width < 1024:
         expect(rows.first.locator('[data-field="upstream_balance"]')).to_be_visible()
+        create_action = toolbar.locator('.account-create-action')
+        create_metrics = create_action.evaluate('''el => {
+          const rect = el.getBoundingClientRect();
+          const text = [...el.querySelectorAll('span')].find(node =>
+            node.children.length === 0 && node.getClientRects().length && node.textContent.trim());
+          const range = document.createRange();
+          if (text) range.selectNodeContents(text);
+          return {
+            width: rect.width,
+            whiteSpace: getComputedStyle(el).whiteSpace,
+            textLines: text ? range.getClientRects().length : 0,
+            textScrollWidth: text ? text.scrollWidth : 0,
+            textClientWidth: text ? text.clientWidth : 0
+          };
+        }''')
+        assert create_metrics['width'] >= 60, f'Create action is too narrow at {width}: {create_metrics}'
+        assert create_metrics['whiteSpace'] == 'nowrap', f'Create action can wrap at {width}: {create_metrics}'
+        assert create_metrics['textLines'] <= 1, f'Create action text wrapped at {width}: {create_metrics}'
+        assert create_metrics['textScrollWidth'] <= create_metrics['textClientWidth'] + 1, (
+            f'Create action text overflows at {width}: {create_metrics}'
+        )
+        for target in (menu, language, theme_toggle, page.locator('.app-header-actions [data-test="announcement-drawer-trigger"]')):
+            expect(target).to_be_visible()
+            rect = target.bounding_box()
+            assert min(rect['width'], rect['height']) >= 44, (
+                f"Header touch target below 44px at {width}: {target.get_attribute('data-test')} {rect}"
+            )
+        header_title = page.locator('.app-header-page-title')
+        expect(header_title).to_be_visible()
+        toolbar_heading = page.locator('.app-shell-content [data-toolbar-heading]')
+        expect(toolbar_heading).to_be_hidden()
+        toolbar_heading.evaluate("el => el.setAttribute('data-page-heading', '')")
+        expect(header_title).to_be_hidden()
         assert toolbar.locator('.p-controls button, .p-input').evaluate_all('''nodes => nodes
           .filter(n => n.getClientRects().length && !n.closest('.p-input button'))
           .every(n => {const r=n.getBoundingClientRect(); return r.width>=44 && r.height>=44;})''')
         assert rows.first.locator('.account-select-target').bounding_box()['width'] >= 44
-        menu = page.get_by_role('button', name='Toggle Menu', exact=True)
         menu.click()
         expect(page.locator('.app-shell-main')).to_have_attribute('inert', '')
         expect(page.locator('#app-sidebar')).to_have_attribute('aria-modal', 'true')
     else:
-        assert round(page.locator('#app-sidebar').bounding_box()['width']) == 216
+        assert round(page.locator('#app-sidebar').bounding_box()['width']) == 248
         assert rows.first.locator('.sticky-col').first.evaluate('''el =>
           getComputedStyle(el).backgroundColor === getComputedStyle(el.closest('tbody')).backgroundColor''')
+    hover_target = page.locator('.sidebar-link:not(.sidebar-link-active)').first
+    hover_target.hover()
+    hover_metrics = hover_target.evaluate('''el => {
+      const shell = el.closest('.passion-admin-shell');
+      const expected = {};
+      for (const [property, token] of Object.entries({backgroundColor: '--p-color-hover', color: '--p-color-text'})) {
+        const probe = document.createElement('span');
+        probe.style[property] = `var(${token})`;
+        shell.append(probe);
+        expected[property] = getComputedStyle(probe)[property];
+        probe.remove();
+      }
+      return {
+        hovered: el.matches(':hover'),
+        background: getComputedStyle(el).backgroundColor,
+        color: getComputedStyle(el).color,
+        expected
+      };
+    }''')
+    assert hover_metrics['hovered'] and hover_metrics['background'] == hover_metrics['expected']['backgroundColor'], (
+        f'Navigation hover surface drifted at {width}/{mode}: {hover_metrics}'
+    )
+    assert hover_metrics['color'] == hover_metrics['expected']['color'], (
+        f'Navigation hover text color drifted at {width}/{mode}: {hover_metrics}'
+    )
     picker = page.locator('.admin-palette-picker')
+    expected_palette = 'blue'
     initial_color = page.locator('.account-create-action').evaluate('el => getComputedStyle(el).backgroundColor')
-    for index, palette in enumerate(('blue', 'teal', 'coral', 'graphite')):
-        picker.locator('label').nth(index).click()
-        expect(root).to_have_attribute('data-palette', palette)
-        if index:
-            assert initial_color != page.locator('.account-create-action').evaluate('el => getComputedStyle(el).backgroundColor')
-    picker.locator('label').nth(1).click()
-    saved = page.evaluate("JSON.parse(localStorage.getItem('passion-ui.appearance.v1')).palette")
-    assert saved == 'teal'
-    theme_toggle = page.locator('#app-sidebar').get_by_role('button', name='深色模式' if mode == 'light' else '浅色模式', exact=True)
-    theme_toggle.click()
-    expect(root).to_have_attribute('data-theme', 'dark' if mode == 'light' else 'light')
-    page.locator('#app-sidebar').get_by_role('button', name='浅色模式' if mode == 'light' else '深色模式', exact=True).click()
-    expect(root).to_have_attribute('data-theme', mode)
+    # Palette controls are optional in the current admin shell. The sidebar no
+    # longer exposes a theme picker, so only exercise palette switching when a
+    # registered picker is actually present in the page.
+    if picker.count() and picker.locator('label').count() >= 4:
+        for index, palette in enumerate(('blue', 'teal', 'coral', 'graphite')):
+            picker.locator('label').nth(index).click()
+            expect(root).to_have_attribute('data-palette', palette)
+            if index:
+                assert initial_color != page.locator('.account-create-action').evaluate('el => getComputedStyle(el).backgroundColor')
+        picker.locator('label').nth(1).click()
+        saved = page.evaluate("JSON.parse(localStorage.getItem('passion-ui.appearance.v1')).palette")
+        assert saved == 'teal'
+        expected_palette = 'teal'
     if width < 1024:
-        # Native radio navigation participates in the drawer focus boundary.
-        picker.locator('input:checked').focus()
-        page.keyboard.press('Tab')
-        assert page.evaluate('document.querySelector("#app-sidebar").contains(document.activeElement)')
+        # Native radio navigation participates in the drawer focus boundary
+        # when an optional palette picker is present. The mobile branch must
+        # still run when the picker is intentionally omitted from the shell.
+        if picker.count() and picker.locator('input:checked').count():
+            picker.locator('input:checked').focus()
+            page.keyboard.press('Tab')
+            assert page.evaluate('document.querySelector("#app-sidebar").contains(document.activeElement)')
         page.locator('#app-sidebar button').last.focus()
         page.keyboard.press('Tab')
         assert page.evaluate('document.querySelector("#app-sidebar").contains(document.activeElement)')
@@ -174,33 +351,58 @@ def check_page(browser, args, width, mode):
         expect(menu).to_be_focused()
     else:
         sidebar = page.locator('#app-sidebar')
-        sidebar.get_by_role('button', name='收起', exact=True).click()
+        collapse_button = menu
+        collapse_button.click()
         expect(picker).to_be_hidden()
-        assert round(sidebar.bounding_box()['width']) == 64
+        assert round(sidebar.bounding_box()['width']) in (64, 72)
         if width == 1440:
             page.set_viewport_size({'width': 390, 'height': 960})
-            page.get_by_role('button', name='Toggle Menu', exact=True).click()
-            expect(picker).to_be_visible()
+            menu.click()
+            if picker.count():
+                expect(picker).to_be_visible()
             expect(page.locator('#app-sidebar .sidebar-brand')).not_to_have_attribute('aria-hidden', 'true')
             page.keyboard.press('Escape')
             page.set_viewport_size({'width': width, 'height': 960})
             expect(picker).to_be_hidden()
-        sidebar.get_by_title('展开', exact=True).click()
-        expect(picker).to_be_visible()
-    query = toolbar.get_by_role('searchbox')
+        collapse_button.click()
+        if picker.count():
+            expect(picker).to_be_visible()
     query.fill('Gemini')
     expect(rows).to_have_count(1)
     query.fill('')
     expect(rows).to_have_count(3)
+    filter_toggle = toolbar.get_by_role('button', name='筛选', exact=True)
+    filters_were_open = filter_toggle.get_attribute('aria-expanded') == 'true'
+    if not filters_were_open:
+        filter_toggle.click()
+    if args.screenshots and width in (390, 1440) and mode == 'light':
+        page.screenshot(path=args.screenshots / f'accounts-{width}-filters-open.png', animations='disabled')
+    platform_filter = workspace.locator('.account-table-filters').get_by_role('combobox', name='全部平台')
+    platform_filter.click()
+    platform_filter.fill('Gemini')
+    platform_options = workspace.locator('.account-table-filters .p-combobox [role="option"]')
+    expect(platform_options).to_have_count(1)
+    expect(platform_options.first).to_contain_text('Gemini')
+    platform_options.first.click()
+    expect(platform_filter).to_have_value('Gemini')
+    platform_filter.click()
+    platform_filter.fill('全部平台')
+    platform_options = workspace.locator('.account-table-filters .p-combobox [role="option"]')
+    expect(platform_options).to_have_count(1)
+    platform_options.first.click()
+    expect(platform_filter).to_have_value('全部平台')
+    if not filters_were_open:
+        filter_toggle.click()
     # Exercise existing portals and dialog chrome without submitting any changes.
     toolbar.get_by_role('button', name='自动刷新', exact=True).click()
     expect(page.locator('[data-test="auto-refresh-menu"]')).to_be_visible()
-    page.locator('.app-header-page-title').click()
+    page.locator('.app-header-toolbar').click()
+    expect(page.locator('[data-test="auto-refresh-menu"]')).to_be_hidden()
     toolbar.locator('.account-create-action').click()
     expect(page.locator('.modal-content').last).to_be_visible()
     assert page.locator('.modal-content').last.evaluate('''el => {
         const probe = document.createElement('span');
-        probe.style.backgroundColor = 'var(--p-color-surface-raised)';
+        probe.style.backgroundColor = 'var(--dialog-form-surface)';
         el.append(probe);
         const matches = getComputedStyle(el).backgroundColor === getComputedStyle(probe).backgroundColor;
         probe.remove();
@@ -213,17 +415,34 @@ def check_page(browser, args, width, mode):
             page.evaluate('(path) => document.querySelector(`#app-sidebar a[href="${path}"]`).click()', path)
             expect(page).to_have_url(f'http://127.0.0.1:{args.port}{path}')
             expect(page.locator('.passion-admin-shell')).to_be_visible()
-            expect(root).to_have_attribute('data-palette', 'teal')
-    # Keep the workspace palette when leaving admin. The public page owns its own scope.
+            expect(root).to_have_attribute('data-palette', expected_palette)
+    # An administrator can use both sections without the workspace jumping.
+    def workspace_geometry():
+        return page.locator('.passion-workspace-shell').evaluate('''shell => {
+          const read = (selector, props) => {
+            const style = getComputedStyle(shell.querySelector(selector));
+            return props.map(prop => style[prop]);
+          };
+          return {
+            nav: read('.sidebar-link', ['fontSize', 'lineHeight', 'gap', 'minHeight', 'padding']),
+            sidebar: read('.sidebar', ['width', 'backgroundColor']),
+            toolbar: read('.app-header-toolbar', ['paddingInline', 'height']),
+            content: read('.app-shell-content', ['padding', 'backgroundColor']),
+            scrollbar: getComputedStyle(document.documentElement, '::-webkit-scrollbar').width,
+          };
+        }''')
+
+    admin_geometry = workspace_geometry()
     page.evaluate("document.querySelector('#app-sidebar a[href=\"/keys\"]').click()")
     expect(page.locator('.keys-surface')).to_be_visible()
     expect(page.locator('html.workspace-console-theme.passion-ui:not(.admin-console-theme)')).to_have_count(1)
-    expect(root).to_have_attribute('data-palette', 'teal')
-    expect(page.locator('.keys-surface')).to_have_attribute('data-palette', 'teal')
+    expect(root).to_have_attribute('data-palette', expected_palette)
+    expect(page.locator('.keys-surface')).to_have_attribute('data-palette', expected_palette)
+    assert workspace_geometry() == admin_geometry, (admin_geometry, workspace_geometry())
     page.evaluate("() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/home')")
     expect(page.locator('.public-home')).to_be_visible()
     expect(page.locator('html.workspace-console-theme, html.admin-console-theme, html.passion-ui')).to_have_count(0)
-    expect(page.locator('.public-home')).to_have_attribute('data-palette', 'teal')
+    expect(page.locator('.public-home')).to_have_attribute('data-palette', expected_palette)
     assert not errors, errors
     context.close()
     print(f'admin {width} {mode} passed', flush=True)

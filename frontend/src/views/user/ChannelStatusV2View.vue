@@ -1,6 +1,8 @@
 <template>
   <AppLayout>
-    <div class="monitor-workspace passion-monitor">
+    <div v-bind="appearance" class="passion-ui user-workspace channel-monitor-page">
+      <PPageHeader :title="t('channelMonitorV2.title')" :description="t('channelMonitorV2.description')" />
+      <div class="monitor-workspace passion-monitor">
       <section class="monitor-toolbar" :aria-label="t('channelMonitorV2.title')">
         <header class="monitor-refresh">
           <PSegmentedControl class="ranges" :model-value="filter.range" :options="ranges"
@@ -280,16 +282,18 @@
             :description="t(bootstrapActive ? 'channelMonitorV2.bootstrap.description' : 'channelMonitorV2.empty.description')" />
         </div>
       </section>
+      </div>
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { PBadge, PButton, PEmptyState, PErrorState, PIcon, PIconButton, PInlineAlert, PProgress, PSegmentedControl, PSelect, PSkeleton } from '@/components/passion'
+import { PBadge, PButton, PEmptyState, PErrorState, PIcon, PIconButton, PInlineAlert, PPageHeader, PProgress, PSegmentedControl, PSelect, PSkeleton } from '@/components/passion'
 import '@/features/channel-monitor-v2/monitor-health.css'
 import FilterMultiSelect from '@/features/channel-monitor-v2/FilterMultiSelect.vue'
 import MetricCell from '@/features/channel-monitor-v2/MetricCell.vue'
@@ -337,6 +341,7 @@ const authStore = useAuthStore()
 const appStore = useAppStore()
 const loadError = ref('')
 const { t, te, locale } = useI18n()
+const appearance = usePassionAppearance()
 const isAdmin = computed(() => authStore.isAdmin)
 /** Admins always see RPM/TPM; users honor the hide-throughput system setting. */
 const showThroughput = computed(() => isAdmin.value || !isChannelMonitorThroughputHidden())
@@ -768,6 +773,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.channel-monitor-page { display: grid; gap: var(--p-space-16); min-width: 0; }
 .monitor-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); container: monitor / inline-size; color: var(--p-color-text); font: var(--p-type-body); }
 .monitor-toolbar { display: grid; gap: 12px; min-width: 0; }
 .monitor-refresh, .monitor-display, .last-update { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -783,7 +789,7 @@ onBeforeUnmount(() => {
 .monitor-table th { position: sticky; top: 0; z-index: 1; background: var(--p-color-surface-muted); }
 .monitor-table small, .monitor-muted { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
 .monitor-table tr:hover, .monitor-table tr:focus-visible { background: var(--p-color-hover); }
-.monitor-table tr.is-self { background: var(--p-color-brand-soft); color: var(--p-color-brand); }
+.monitor-table tr.is-self { background: var(--p-color-active); color: var(--p-color-text); }
 .status-dot { display: inline-block; width: 8px; height: 8px; flex: none; border-radius: 50%; }
 .error-row { padding-block: 8px; border-bottom: 1px solid var(--p-color-border-subtle); }
 .error-heading { display: grid; width: 100%; min-height: var(--p-target); grid-template-columns: minmax(0, 200px) 1fr auto auto; text-align: start; align-items: center; gap: 8px; }

@@ -195,6 +195,9 @@ type SystemSettings struct {
 	DefaultUserRPMLimit          int
 	DefaultSubscriptions         []DefaultSubscriptionSetting
 	ModelRankingGroupIDs         []int64
+	ModelRankingGeminiGroupIDs   []int64
+	ModelRankingClaudeGroupIDs   []int64
+	ModelRankingTokenWeight      float64
 
 	// Model fallback configuration
 	EnableModelFallback      bool   `json:"enable_model_fallback"`

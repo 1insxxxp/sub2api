@@ -4,30 +4,76 @@
 
 @layer base {
   :root {
-    --brand-50: #eff6ff;
-    --brand-100: #dbeafe;
-    --brand-200: #bfdbfe;
-    --brand-300: #93c5fd;
-    --brand-400: #60a5fa;
-    --brand-500: #3b82f6;
-    --brand-600: #2563eb;
-    --brand-700: #1d4ed8;
-    --brand-900: #1e3a8a;
-    --brand-950: #172554;
-    --brand-cyan: #06b6d4;
-    --brand-rgb: 37 99 235;
-    --brand-cyan-rgb: 6 182 212;
-    --brand-border: rgba(147, 197, 253, 0.42);
-    --brand-border-strong: rgba(37, 99, 235, 0.34);
-    --brand-shadow-soft: 0 10px 26px rgba(37, 99, 235, 0.14);
-    --brand-shadow-lift: 0 18px 44px rgba(37, 99, 235, 0.18);
+    --brand-50: color-mix(in srgb, #2459c4 7%, #ffffff);
+    --brand-100: #edf4ff;
+    --brand-200: color-mix(in srgb, #2459c4 22%, #ffffff);
+    --brand-300: color-mix(in srgb, #2459c4 40%, #ffffff);
+    --brand-400: color-mix(in srgb, #2459c4 68%, #ffffff);
+    --brand-500: #2459c4;
+    --brand-600: #1b489f;
+    --brand-700: #1b489f;
+    --brand-800: #2459c4;
+    --brand-900: #2459c4;
+    --brand-950: #2459c4;
+    --brand-cyan: #1b489f;
+    --brand-rgb: 36 89 196;
+    --brand-cyan-rgb: 36 89 196;
+    --brand-border: rgb(var(--brand-rgb) / 42%);
+    --brand-border-strong: rgb(var(--brand-rgb) / 34%);
+    --brand-shadow-soft: 0 10px 26px rgb(var(--brand-rgb) / 14%);
+    --brand-shadow-lift: 0 18px 44px rgb(var(--brand-rgb) / 18%);
     --brand-selection-bg: #e5e5e5;
     --brand-selection-text: #171717;
   }
 
   .dark {
-    --brand-selection-bg: #333333;
-    --brand-selection-text: #ededed;
+    --brand-50: color-mix(in srgb, #b6f542 7%, #000000);
+    --brand-100: #253113;
+    --brand-200: color-mix(in srgb, #b6f542 22%, #000000);
+    --brand-300: color-mix(in srgb, #b6f542 40%, #000000);
+    --brand-400: color-mix(in srgb, #b6f542 68%, #000000);
+    --brand-500: #b6f542;
+    --brand-600: #ceff6a;
+    --brand-700: #ceff6a;
+    --brand-800: #b6f542;
+    --brand-900: #b6f542;
+    --brand-950: #b6f542;
+    --brand-cyan: #ceff6a;
+    --brand-rgb: 182 245 66;
+    --brand-cyan-rgb: 182 245 66;
+    --brand-border: rgb(var(--brand-rgb) / 42%);
+    --brand-border-strong: rgb(var(--brand-rgb) / 34%);
+    --brand-shadow-soft: 0 10px 26px rgb(var(--brand-rgb) / 14%);
+    --brand-shadow-lift: 0 18px 44px rgb(var(--brand-rgb) / 18%);
+    --brand-selection-bg: #ededed;
+    --brand-selection-text: #111111;
+  }
+
+  .passion-ui {
+    --brand-rgb: var(--p-color-brand-rgb);
+    --brand-cyan-rgb: var(--p-color-brand-rgb);
+    --brand-50: color-mix(in srgb, var(--p-color-brand) 7%, var(--p-color-canvas));
+    --brand-100: var(--p-color-brand-soft);
+    --brand-200: color-mix(in srgb, var(--p-color-brand) 22%, var(--p-color-canvas));
+    --brand-300: color-mix(in srgb, var(--p-color-brand) 40%, var(--p-color-canvas));
+    --brand-400: color-mix(in srgb, var(--p-color-brand) 68%, var(--p-color-canvas));
+    --brand-500: var(--p-color-brand);
+    --brand-600: var(--p-color-brand-hover);
+    --brand-700: var(--p-color-brand-hover);
+    --brand-800: var(--p-color-brand);
+    --brand-900: var(--p-color-brand);
+    --brand-950: var(--p-color-brand);
+    --brand-cyan: var(--p-color-brand-hover);
+  }
+
+  .passion-ui[data-theme='dark'] {
+    --brand-selection-bg: #ededed;
+    --brand-selection-text: #111111;
+  }
+
+  .passion-ui[data-theme='light'] {
+    --brand-selection-bg: #e5e5e5;
+    --brand-selection-text: #171717;
   }
 
   * {
@@ -218,14 +264,14 @@
     @apply placeholder:text-slate-400 dark:placeholder:text-dark-400;
     @apply transition-all duration-200;
     @apply shadow-sm shadow-slate-950/[0.02];
-    @apply focus:border-primary-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/25;
+    @apply focus:bg-white focus:outline-none;
     @apply dark:focus:bg-dark-900;
     @apply disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-dark-950;
   }
 
   .input:focus {
-    border-color: var(--brand-500);
-    box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.16);
+    border-color: var(--p-color-input-focus);
+    box-shadow: none;
   }
 
   .dark .input[type='date'],
@@ -1510,31 +1556,27 @@
 
   .admin-tag-input {
     @apply flex min-h-11 flex-wrap gap-1.5 rounded-2xl border p-2 transition-all duration-150;
-    border-color: rgba(191, 219, 254, 0.78);
-    background: rgba(255, 255, 255, 0.78);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.86) inset;
+    border-color: var(--p-color-border-control);
+    background: var(--p-color-surface);
+    box-shadow: none;
   }
 
   .admin-tag-input:focus-within {
-    border-color: rgba(var(--brand-rgb), 0.58);
-    background: rgba(255, 255, 255, 0.94);
-    box-shadow:
-      0 0 0 3px rgba(var(--brand-rgb), 0.1),
-      0 1px 0 rgba(255, 255, 255, 0.9) inset;
+    border-color: var(--p-color-input-focus);
+    background: var(--p-color-surface);
+    box-shadow: none;
   }
 
   .dark .admin-tag-input {
-    border-color: rgba(96, 165, 250, 0.16);
-    background: rgba(15, 23, 42, 0.64);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    border-color: var(--p-color-border-control);
+    background: var(--p-color-surface);
+    box-shadow: none;
   }
 
   .dark .admin-tag-input:focus-within {
-    border-color: rgba(96, 165, 250, 0.42);
-    background: rgba(15, 23, 42, 0.82);
-    box-shadow:
-      0 0 0 3px rgba(59, 130, 246, 0.16),
-      0 1px 0 rgba(255, 255, 255, 0.05) inset;
+    border-color: var(--p-color-input-focus);
+    background: var(--p-color-surface);
+    box-shadow: none;
   }
 
   .admin-inline-action {

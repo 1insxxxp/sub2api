@@ -115,7 +115,7 @@ function mountView(subscription = false) {
       stubs: {
         AppLayout: defineComponent({ template: '<main><slot /></main>' }),
         TablePageLayout: defineComponent({ template: '<section><slot name="filters" /><slot name="table" /></section>' }),
-        DataTable: defineComponent({
+        PDataTable: defineComponent({
           props: ['data'],
           template: '<div data-testid="group-table"><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>',
         }),
@@ -124,7 +124,7 @@ function mountView(subscription = false) {
           template: '<section v-if="show" role="dialog"><h2>{{ title }}</h2><slot /><slot name="footer" /></section>',
         }),
         Select: true,
-        Pagination: true,
+        PPagination: true,
         EmptyState: true,
         Icon: true,
         PlatformIcon: true,
@@ -152,7 +152,7 @@ async function openDelete(wrapper: VueWrapper) {
   const trigger = wrapper.get('[data-testid="group-table"]').findAll('button').find(button => button.text() === '删除')
   expect(trigger).toBeDefined()
   await trigger!.trigger('click')
-  return wrapper.get('[role="dialog"]')
+  return wrapper.get('dialog[open]')
 }
 
 describe('GroupsView group deletion', () => {
@@ -191,7 +191,7 @@ describe('GroupsView group deletion', () => {
     expect(showError).toHaveBeenCalledTimes(1)
     expect(showError).toHaveBeenCalledWith(message)
     expect(showSuccess).not.toHaveBeenCalled()
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+    expect(wrapper.find('dialog[open]').exists()).toBe(true)
     expect(listGroups).toHaveBeenCalledTimes(1)
   })
 
@@ -203,6 +203,6 @@ describe('GroupsView group deletion', () => {
     if (subscription) expect(dialog.text()).toContain('订阅记录')
     await dialog.findAll('button').find(button => button.text() === '取消')!.trigger('click')
     expect(deleteGroup).not.toHaveBeenCalled()
-    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.find('dialog[open]').exists()).toBe(false)
   })
 })

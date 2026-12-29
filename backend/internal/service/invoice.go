@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"log"
+	"net/mail"
 	"regexp"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ var (
 	ErrInvoiceInvalidInput        = infraerrors.BadRequest("INVOICE_INVALID_INPUT", "invoice request is invalid")
 	ErrInvoiceOrderConflict       = infraerrors.Conflict("INVOICE_ORDER_CONFLICT", "one or more orders are already attached to an active invoice")
 	ErrInvoiceMixedCurrencies     = infraerrors.BadRequest("INVOICE_MIXED_CURRENCIES", "orders with different currencies cannot be combined")
+	ErrInvoiceUnsupportedCurrency = infraerrors.BadRequest("INVOICE_CURRENCY_UNSUPPORTED", "invoice requests require CNY orders")
 	ErrInvoiceBalanceInsufficient = infraerrors.BadRequest("INVOICE_BALANCE_INSUFFICIENT", "available balance is insufficient for the invoice fee")
 	ErrInvoiceNotFound            = infraerrors.NotFound("INVOICE_NOT_FOUND", "invoice application not found")
 	ErrInvoiceStatusConflict      = infraerrors.Conflict("INVOICE_STATUS_CONFLICT", "invoice application status has changed")
@@ -39,8 +41,10 @@ type InvoiceApplication struct {
 	InvoiceType      string     `json:"invoice_type"`
 	Title            string     `json:"title"`
 	TaxpayerID       string     `json:"taxpayer_id"`
+	RecipientEmail   string     `json:"recipient_email"`
 	InvoiceItem      string     `json:"invoice_item"`
 	InvoiceAmount    float64    `json:"invoice_amount"`
+	FeeAmount        float64    `json:"fee_amount"`
 	Currency         string     `json:"currency"`
 	CreditedAmount   float64    `json:"credited_amount"`
 	BalanceDeduction float64    `json:"balance_deduction"`
@@ -53,9 +57,10 @@ type InvoiceApplication struct {
 }
 
 type InvoiceCreateInput struct {
-	OrderIDs   []int64
-	Title      string
-	TaxpayerID string
+	OrderIDs       []int64
+	Title          string
+	TaxpayerID     string
+	RecipientEmail string
 }
 
 type InvoiceApplicationRepository interface {
@@ -113,11 +118,14 @@ func (s *InvoiceService) Create(ctx context.Context, userID int64, input Invoice
 	}
 	title := strings.TrimSpace(input.Title)
 	taxpayerID := strings.ToUpper(strings.TrimSpace(input.TaxpayerID))
-	if len([]rune(title)) == 0 || len([]rune(title)) > 200 || !invoiceTaxpayerIDPattern.MatchString(taxpayerID) {
+	recipientEmail := strings.TrimSpace(input.RecipientEmail)
+	parsedEmail, emailErr := mail.ParseAddress(recipientEmail)
+	if len([]rune(title)) == 0 || len([]rune(title)) > 200 || !invoiceTaxpayerIDPattern.MatchString(taxpayerID) ||
+		len(recipientEmail) > 254 || emailErr != nil || parsedEmail.Address != recipientEmail {
 		return nil, ErrInvoiceInvalidInput
 	}
 
-	input.OrderIDs, input.Title, input.TaxpayerID = orderIDs, title, taxpayerID
+	input.OrderIDs, input.Title, input.TaxpayerID, input.RecipientEmail = orderIDs, title, taxpayerID, recipientEmail
 	application, err := s.repo.Create(ctx, userID, input)
 	if err != nil {
 		return nil, err

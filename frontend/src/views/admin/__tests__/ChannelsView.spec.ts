@@ -101,12 +101,12 @@ const TablePageLayoutStub = {
 }
 
 const DataTableStub = {
-  props: ['columns', 'data'],
+  props: ['columns', 'data', 'rows'],
   template: `
     <div data-test="data-table">
       <div data-test="columns">{{ columns.map(col => col.key).join(',') }}</div>
-      <div data-test="row-count">{{ data.length }}</div>
-      <slot v-if="data.length === 0" name="empty" />
+      <div data-test="row-count">{{ (rows || data || []).length }}</div>
+      <slot v-if="(rows || data || []).length === 0" name="empty" />
     </div>
   `,
 }
@@ -117,6 +117,10 @@ const BaseDialogStub = defineComponent({
       type: Boolean,
       default: false,
     },
+    open: {
+      type: Boolean,
+      default: false,
+    },
     title: {
       type: String,
       default: '',
@@ -124,7 +128,7 @@ const BaseDialogStub = defineComponent({
   },
   emits: ['close'],
   template: `
-    <div v-if="show" data-test="base-dialog">
+    <div v-if="show || open" data-test="base-dialog">
       <div data-test="dialog-title">{{ title }}</div>
       <slot />
       <slot name="footer" />
@@ -169,7 +173,9 @@ describe('admin ChannelsView', () => {
           AppLayout: AppLayoutStub,
           TablePageLayout: TablePageLayoutStub,
           DataTable: DataTableStub,
+          PDataTable: DataTableStub,
           BaseDialog: BaseDialogStub,
+          PDialog: BaseDialogStub,
           Pagination: true,
           ConfirmDialog: true,
           Select: true,
@@ -185,7 +191,7 @@ describe('admin ChannelsView', () => {
 
     expect(listChannels).toHaveBeenCalledTimes(1)
     expect(wrapper.get('[data-test="table-page-layout"]').exists()).toBe(true)
-    expect(wrapper.get('input[placeholder="Search channels..."]').exists()).toBe(true)
+    expect(wrapper.get('.p-query input[placeholder="Search channels..."]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Create Channel')
     expect(wrapper.get('[data-test="columns"]').text()).toBe('name,description,status,group_count,pricing_count,created_at,actions')
     expect(wrapper.get('.p-empty strong').text()).toBe('No Channels Yet')
@@ -199,7 +205,9 @@ describe('admin ChannelsView', () => {
           AppLayout: AppLayoutStub,
           TablePageLayout: TablePageLayoutStub,
           DataTable: DataTableStub,
+          PDataTable: DataTableStub,
           BaseDialog: BaseDialogStub,
+          PDialog: BaseDialogStub,
           Pagination: true,
           ConfirmDialog: true,
           Select: true,
@@ -234,7 +242,9 @@ describe('admin ChannelsView', () => {
           AppLayout: AppLayoutStub,
           TablePageLayout: TablePageLayoutStub,
           DataTable: DataTableStub,
+          PDataTable: DataTableStub,
           BaseDialog: BaseDialogStub,
+          PDialog: BaseDialogStub,
           Pagination: true,
           ConfirmDialog: true,
           Select: true,
@@ -250,7 +260,7 @@ describe('admin ChannelsView', () => {
 
     const toolbar = wrapper.get('[data-test="toolbar"]')
     expect(toolbar.classes()).toContain('admin-toolbar-surface')
-    expect(toolbar.find('.admin-toolbar').exists()).toBe(true)
+    expect(toolbar.find('.admin-list-toolbar').exists()).toBe(true)
 
     await findButtonByText(toolbar, 'Create Channel').trigger('click')
     await flushPromises()
@@ -274,12 +284,13 @@ describe('admin ChannelsView', () => {
     const source = readFileSync(resolve(currentDir, '../ChannelsView.vue'), 'utf8')
 
     expect(source).toContain('admin-workspace-page')
-    expect(source).toContain('mobile-layout')
-    expect(source).toContain("title: 'name'")
-    expect(source).toContain("status: 'status'")
+    expect(source).toContain('<PDataTable')
+    expect(source).toContain('mobile-layout="records"')
+    expect(source).toContain("mobileRole: 'identity'")
+    expect(source).toContain("mobileRole: 'status'")
     expect(source).toContain('overflow-wrap: anywhere')
-    expect(source).toContain('<Pagination')
-    expect(source).toContain('<BaseDialog')
+    expect(source).toContain('<PPagination')
+    expect(source).toContain('<PDialog')
   })
 
   it('warns when per-request pricing is not based on the requested model', () => {

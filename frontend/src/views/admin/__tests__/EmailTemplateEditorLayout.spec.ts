@@ -18,6 +18,7 @@ describe("admin EmailTemplateEditor layout", () => {
     expect(editorSource).not.toContain("h-[36rem] w-full rounded-md border border-gray-200 bg-white");
     expect(editorSource).toContain("admin-form-section");
     expect(editorSource).toContain("admin-surface");
-    expect(editorSource).toContain("admin-choice-card");
+    expect(editorSource).toContain("email-template-placeholder");
+    expect(editorSource).toContain("PStatusBadge");
   });
 });

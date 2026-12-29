@@ -78,17 +78,17 @@ async function closeFilters(event: KeyboardEvent) {
 </template>
 
 <style scoped>
-.admin-list-toolbar { display: flex; min-width: 0; flex-direction: column; gap: 0.75rem; }
-.admin-list-toolbar-main { display: flex; min-width: 0; align-items: center; gap: 1rem; }
+.admin-list-toolbar { display: flex; min-width: 0; flex-direction: column; gap: var(--p-space-12); }
+.admin-list-toolbar-main { display: flex; min-width: 0; align-items: center; gap: var(--p-space-16); }
 .admin-list-search { min-width: 0; flex: 1 1 16rem; max-width: 26rem; }
 .admin-list-search :deep(.input) { width: 100%; }
-.admin-list-actions { display: flex; flex: 1 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
-.admin-list-filters { display: flex; flex-wrap: wrap; gap: 0.625rem; align-items: center; padding-top: 0.875rem; border-top: 1px solid var(--workspace-divider); }
+.admin-list-actions { display: flex; flex: 1 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--p-space-8); }
+.admin-list-filters { display: flex; flex-wrap: wrap; gap: var(--p-space-8); align-items: center; padding-top: var(--p-space-12); border-top: 1px solid var(--workspace-divider); }
 .admin-list-secondary { min-width: 0; }
-.admin-list-filter-toggle { display: none; align-items: center; justify-content: center; gap: 0.375rem; min-height: 2.5rem; padding: 0.5rem 0.625rem; border: 1px solid var(--workspace-rule); border-radius: 7px; color: var(--workspace-muted); background: var(--workspace-control); font-size: 0.8125rem; font-weight: 500; transition: color 150ms ease, border-color 150ms ease; }
-.admin-list-filter-toggle.is-active { color: rgb(var(--brand-rgb)); border-color: rgb(var(--brand-rgb) / 35%); }
+.admin-list-filter-toggle { display: none; align-items: center; justify-content: center; gap: var(--p-space-6); min-height: var(--p-size-control-default); padding: 0 var(--p-space-12); border: 1px solid var(--workspace-rule); border-radius: var(--p-radius-control); color: var(--workspace-muted); background: var(--workspace-control); font: var(--p-type-label); font-weight: 500; transition: color var(--p-motion-feedback), border-color var(--p-motion-feedback), background-color var(--p-motion-feedback); }
+.admin-list-filter-toggle.is-active { color: var(--p-color-text); border-color: var(--p-color-border-control); background: var(--p-color-active); }
 .admin-list-filter-toggle:focus-visible { outline: 2px solid rgb(var(--brand-rgb) / 50%); outline-offset: 2px; }
-.admin-list-filter-count { display: inline-flex; min-width: 1.125rem; height: 1.125rem; align-items: center; justify-content: center; border-radius: 4px; background: rgb(var(--brand-rgb) / 9%); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
+.admin-list-filter-count { display: inline-flex; min-width: 1.125rem; height: 1.125rem; align-items: center; justify-content: center; border-radius: 4px; background: var(--p-color-active); color: var(--p-color-text); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
 @media (min-width: 1024px) {
   .admin-list-toolbar-inline { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.625rem; }
   .admin-list-toolbar-inline .admin-list-toolbar-main { display: contents; }
@@ -99,7 +99,7 @@ async function closeFilters(event: KeyboardEvent) {
 }
 @media (max-width: 1023px) {
   .admin-list-toolbar-main { flex-wrap: wrap; gap: 0.625rem; }
-  .admin-list-filter-toggle { display: inline-flex; }
+  .admin-list-filter-toggle { display: inline-flex; min-height: var(--p-size-touch-target); }
   .admin-list-search { max-width: none; }
   .admin-list-actions { flex: 0 1 auto; }
   .admin-list-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
@@ -108,7 +108,7 @@ async function closeFilters(event: KeyboardEvent) {
 @media (max-width: 639px) {
   .admin-list-search { flex-basis: 100%; }
   .admin-list-actions { flex: 1 1 100%; gap: 0.375rem; }
-  .admin-list-filter-toggle { flex: none; margin-right: auto; width: 2.75rem; min-width: 2.75rem; min-height: 2.75rem; padding-inline: 0.5rem; }
+  .admin-list-filter-toggle { flex: none; margin-right: auto; width: var(--p-size-touch-target); min-width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); padding-inline: var(--p-space-8); }
   .admin-list-filter-toggle > span:first-of-type { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

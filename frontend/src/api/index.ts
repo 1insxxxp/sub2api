@@ -35,4 +35,4 @@ export { adminAPI } from './admin'
 
 // Default export
 export { default } from './client'
-export { fetchModelRanking, type ModelRankingItem, type ModelRankingRange, type ModelRankingResponse } from './modelRanking'
+export { fetchModelRanking, type ModelRankingFamily, type ModelRankingItem, type ModelRankingRange, type ModelRankingResponse } from './modelRanking'

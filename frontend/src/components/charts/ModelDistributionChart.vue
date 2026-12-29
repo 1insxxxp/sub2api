@@ -363,7 +363,7 @@ const theme = usePassionColors()
 const chartColors = computed(() => props.passion
   ? [theme.value.chart1, theme.value.chart2, theme.value.chart3, theme.value.chart4, theme.value.chart5, theme.value.chart6]
   : [
-  '#3b82f6',
+  theme.value.chart1,
   '#10b981',
   '#f59e0b',
   '#ef4444',

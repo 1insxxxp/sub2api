@@ -14,38 +14,46 @@
           <template #action><PButton data-test="custom-groups-retry" @click="load">{{ t('common.retry') }}</PButton></template>
         </PEmptyState>
         <PEmptyState v-else-if="!groups.length" :title="t('customGroups.empty')" illustration="empty" />
-        <div v-else class="group-list">
-          <article v-for="group in groups" :key="group.id" class="group-card">
-            <header>
-              <h3>{{ group.name }}</h3>
+        <div v-else class="group-list" role="list" :aria-label="t('customGroups.count', { count: groups.length })">
+          <PRecordCard v-for="group in groups" :key="group.id" class="group-card" role="listitem">
+            <template #identity>
+              <div class="group-identity">
+                <h3>{{ group.name }}</h3>
+                <p class="group-caption">{{ t('customGroups.models', { count: group.models.length }) }}</p>
+              </div>
+            </template>
+            <template #status>
               <PStatusBadge :tone="group.status === 'active' ? 'success' : 'neutral'"
                 :label="t(group.status === 'active' ? 'customGroups.enabledState' : 'customGroups.disabledState')" />
-            </header>
-            <p class="group-caption">{{ t('customGroups.models', { count: group.models.length }) }}</p>
-            <div class="model-tags">
-              <code v-for="model in group.models.slice(0, 3)" :key="model.id" :title="model.source_group?.name">{{ model.public_model }}</code>
-              <span v-if="group.models.length > 3">+{{ group.models.length - 3 }}</span>
-            </div>
-            <div v-if="deletion?.id === group.id" class="confirm-removal" @keydown.esc.stop.prevent="cancelRemoval">
-              <p role="alert">{{ deletion.force ? t('customGroups.unbind', { keys: deletion.count ? t('customGroups.affected', { count: deletion.count }) : t('customGroups.bound') }) : t('customGroups.confirm', { name: group.name }) }}</p>
-              <div class="group-actions">
-                <PButton data-test="cancel-removal" :disabled="busy" @click="cancelRemoval">{{ t('common.cancel') }}</PButton>
-                <PButton :key="String(deletion.force)" data-test="confirm-removal" variant="danger" :loading="saving" @click="remove">
-                  {{ t(deletion.force ? 'customGroups.force' : 'common.delete') }}
-                </PButton>
+            </template>
+            <template #summary>
+              <div class="model-tags">
+                <code v-for="model in group.models.slice(0, 3)" :key="model.id" :title="model.source_group?.name">{{ model.public_model }}</code>
+                <span v-if="group.models.length > 3">+{{ group.models.length - 3 }}</span>
               </div>
-            </div>
-            <div v-else class="group-actions">
-              <PButton :data-test="'custom-groups-edit-' + group.id" :disabled="busy" @click="startEdit(group)">
-                <template #leading><PIcon name="edit" size="small" /></template>{{ t('common.edit') }}
-              </PButton>
-              <PButton :data-test="'custom-groups-toggle-' + group.id" variant="ghost" :disabled="busy" @click="toggle(group)">
-                {{ t(group.status === 'active' ? 'customGroups.disabled' : 'customGroups.active') }}
-              </PButton>
-              <PIconButton :data-test="'custom-groups-delete-' + group.id" class="remove-action" icon="trash"
-                :label="t('customGroups.delete') + ' · ' + group.name" :disabled="busy" @click="requestRemoval(group.id)" />
-            </div>
-          </article>
+            </template>
+            <template #actions>
+              <div v-if="deletion?.id === group.id" class="confirm-removal" @keydown.esc.stop.prevent="cancelRemoval">
+                <p role="alert">{{ deletion.force ? t('customGroups.unbind', { keys: deletion.count ? t('customGroups.affected', { count: deletion.count }) : t('customGroups.bound') }) : t('customGroups.confirm', { name: group.name }) }}</p>
+                <div class="group-actions">
+                  <PButton data-test="cancel-removal" :disabled="busy" @click="cancelRemoval">{{ t('common.cancel') }}</PButton>
+                  <PButton :key="String(deletion.force)" data-test="confirm-removal" variant="danger" :loading="saving" @click="remove">
+                    {{ t(deletion.force ? 'customGroups.force' : 'common.delete') }}
+                  </PButton>
+                </div>
+              </div>
+              <div v-else class="group-actions">
+                <PButton :data-test="'custom-groups-edit-' + group.id" :disabled="busy" @click="startEdit(group)">
+                  <template #leading><PIcon name="edit" size="small" /></template>{{ t('common.edit') }}
+                </PButton>
+                <PButton :data-test="'custom-groups-toggle-' + group.id" variant="ghost" :disabled="busy" @click="toggle(group)">
+                  {{ t(group.status === 'active' ? 'customGroups.disabled' : 'customGroups.active') }}
+                </PButton>
+                <PIconButton :data-test="'custom-groups-delete-' + group.id" class="remove-action" icon="trash"
+                  :label="t('customGroups.delete') + ' · ' + group.name" :disabled="busy" @click="requestRemoval(group.id)" />
+              </div>
+            </template>
+          </PRecordCard>
         </div>
       </div>
     </template>
@@ -139,7 +147,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PButton, PCheckbox, PEmptyState, PIcon, PIconButton, PInput, PSearchInput, PSpinner, PStatusBadge } from '@/components/passion'
+import { PButton, PCheckbox, PEmptyState, PIcon, PIconButton, PInput, PRecordCard, PSearchInput, PSpinner, PStatusBadge } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { customGroupsAPI, type CustomGroupModelInput } from '@/api/customGroups'
 import type { CustomGroupCandidate, UserCustomGroup } from '@/types'
@@ -431,22 +439,33 @@ onMounted(load)
 .group-toolbar, .editor-heading { padding-bottom: var(--p-space-12); }
 .group-toolbar strong, h3 { font: var(--p-type-section); }
 .group-loading { display: grid; place-items: center; min-height: 160px; }
-.group-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--p-space-12); }
-.group-card {
-  display: flex;
-  flex-direction: column;
-  padding: var(--p-space-16);
-  border-radius: var(--p-radius-surface);
-  border: 1px solid var(--p-color-border-subtle);
-  background: var(--p-color-surface);
+.group-list { display: grid; border-block-start: 1px solid var(--p-color-border-subtle); }
+.group-list :deep(.group-card) {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: var(--p-space-16);
+  padding: var(--p-space-12) var(--p-space-8);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  border-block-end: 1px solid var(--p-color-border-subtle);
+  transition: background-color var(--p-motion-control);
   min-width: 0;
 }
-.group-card h3 { flex: 1; min-width: 0; }
-.group-caption, .model-tags, .alias-field { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
-.model-tags { margin: 12px 0 16px; flex: 1; align-content: start; }
+.group-list :deep(.group-card:hover) { background: var(--p-color-hover); }
+.group-identity { display: grid; gap: var(--p-space-4); min-width: 0; }
+.group-card :deep(header) { gap: var(--p-space-4); }
+.group-card h3 { min-width: 0; }
+.group-caption, .model-tags, .alias-field { color: var(--p-color-text-secondary); font: var(--p-type-caption); font-weight: 400; }
+.model-tags { min-width: 0; align-content: center; }
 .model-tags code { font: var(--p-type-code); padding: 2px 6px; background: var(--p-color-surface-muted); border-radius: var(--p-radius-small); }
-.group-card .group-actions, .editor-actions { padding-top: 12px; border-top: 1px solid var(--p-color-border-subtle); }
+.group-card :deep(.p-record-summary) { display: block; min-width: 0; }
+.group-card :deep(.p-record-footer) { justify-content: flex-end; min-width: 0; }
+.group-card .group-actions { justify-content: flex-end; flex-wrap: nowrap; padding: 0; border: 0; }
+.editor-actions { padding-top: 12px; border-top: 1px solid var(--p-color-border-subtle); }
 .group-card .remove-action { margin-inline-start: auto; color: var(--p-color-danger); }
+.group-card .confirm-removal { width: 100%; }
 .confirm-removal p { color: var(--p-color-danger); margin-bottom: 12px; }
 .confirm-removal .group-actions, .editor-actions { justify-content: end; }
 .group-form { width: 100%; max-width: var(--p-layout-dialog-wide); margin-inline: auto; }
@@ -474,7 +493,7 @@ onMounted(load)
 .source-title { min-width: 0; row-gap: 2px; }
 .source-description { margin: 0 4px 8px 28px; }
 .model-row { padding: 4px 12px; border-top: 1px solid var(--p-color-border-subtle); display: grid; align-items: start; gap: 8px; scroll-margin-block: 80px; }
-.model-row.is-selected { padding-block: 10px; background: var(--p-color-brand-soft); grid-template-columns: 1fr 1fr; }
+.model-row.is-selected { padding-block: 10px; background: var(--p-color-active); grid-template-columns: 1fr 1fr; }
 .model-name { min-width: 0; display: grid; gap: 4px; }
 .model-name :deep(.p-check) { font: var(--p-type-code); min-width: 0; white-space: normal; justify-content: flex-start; }
 .model-name :deep(.p-check input) { flex: none; }
@@ -486,12 +505,29 @@ onMounted(load)
 .is-embedded .editor-actions { background: var(--p-color-surface); position: static; }
 .editor-actions .selection-total { margin-inline-end: auto; }
 .editor-actions .alias-error, .alias-error { color: var(--p-color-danger); }
-@container custom-groups (max-width: 560px) {
+@container custom-groups (max-width: 680px) {
+  .group-list { gap: var(--p-space-8); border-block-start: 0; }
+  .group-list :deep(.group-card) {
+    display: flex;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0;
+    padding: 12px;
+    border: 1px solid var(--p-color-border-subtle);
+    border-radius: var(--p-radius-surface);
+    background: var(--p-color-surface);
+  }
+  .group-list :deep(.group-card:hover) { background: var(--p-color-surface); }
+  .group-card :deep(.p-record-summary) { display: grid; }
+  .group-card :deep(.p-record-footer) { justify-content: space-between; }
+  .model-tags { margin: 8px 0 12px; }
+  .group-card .group-actions { justify-content: flex-start; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--p-color-border-subtle); }
+  .group-card .remove-action { margin-inline-start: auto; }
   .model-row.is-selected { grid-template-columns: minmax(0, 1fr); }
   .source-toolbar { align-items: stretch; flex-direction: column; }
   .source-toolbar > :last-child { flex: auto; max-width: none; }
   .source-title { display: grid; }
   .editor-actions .alias-error { order: -1; width: 100%; }
-  .group-card { padding: 12px; }
 }
+@media (prefers-reduced-motion: reduce) { .group-card { transition: none; } }
 </style>

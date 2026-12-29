@@ -7,424 +7,146 @@
     :show-close-button="!publicSaving"
     @close="handleClose"
   >
-    <div class="error-rule-tabs mb-4" role="tablist" :aria-label="t('admin.errorPassthrough.title')" @keydown="handleTabKey">
-      <button id="public-errors-tab" type="button" role="tab" data-testid="public-errors-tab"
-        :aria-selected="activeTab === 'public'" :tabindex="activeTab === 'public' ? 0 : -1" aria-controls="public-errors-panel"
-        @click="activeTab = 'public'">{{ t('admin.errorPassthrough.clientMappingTab') }}</button>
-      <button id="upstream-errors-tab" type="button" role="tab" data-testid="upstream-errors-tab"
-        :aria-selected="activeTab === 'upstream'" :tabindex="activeTab === 'upstream' ? 0 : -1" aria-controls="upstream-errors-panel"
-        @click="activeTab = 'upstream'">{{ t('admin.errorPassthrough.upstreamTab') }}</button>
-    </div>
-    <div v-show="activeTab === 'public'" id="public-errors-panel" role="tabpanel" aria-labelledby="public-errors-tab">
-      <PublicGatewayErrorRules v-if="show" @dirty-change="publicDirty = $event" @saving-change="publicSaving = $event" />
-    </div>
-    <div v-show="activeTab === 'upstream'" id="upstream-errors-panel" role="tabpanel" aria-labelledby="upstream-errors-tab" class="space-y-4">
-      <!-- Header -->
-      <div class="flex items-center justify-between">
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ t('admin.errorPassthrough.description') }}
-        </p>
-        <button @click="showCreateModal = true" class="btn btn-primary btn-sm">
-          <Icon name="plus" size="sm" class="mr-1" />
-          {{ t('admin.errorPassthrough.createRule') }}
-        </button>
-      </div>
-
-      <!-- Rules Table -->
-      <div v-if="loading" class="flex items-center justify-center py-8">
-        <Icon name="refresh" size="lg" class="animate-spin text-gray-400" />
-      </div>
-
-      <div v-else-if="rules.length === 0" class="admin-empty-state py-8">
-        <div class="mx-auto mb-1 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-500 dark:bg-blue-500/10">
-          <Icon name="shield" size="lg" class="text-gray-400" />
+    <PTabs v-model="activeTab" :items="tabs" :label="t('admin.errorPassthrough.title')" activation="automatic" :lazy="false">
+      <template #panel="{ value }">
+        <PublicGatewayErrorRules v-if="value === 'public' && show"
+          @dirty-change="publicDirty = $event" @saving-change="publicSaving = $event" />
+        <div v-else-if="value === 'upstream'" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="p-help min-w-0 flex-[1_1_18rem]">{{ t('admin.errorPassthrough.description') }}</p>
+            <PButton variant="primary" @click="showCreateModal = true">
+              <PIcon name="plus" size="small" />{{ t('admin.errorPassthrough.createRule') }}
+            </PButton>
+          </div>
+          <div v-if="loading" class="flex justify-center py-8"><PSpinner :label="t('common.loading')" /></div>
+          <PEmptyState v-else-if="!rules.length" icon="shield" :title="t('admin.errorPassthrough.noRules')"
+            :description="t('admin.errorPassthrough.createFirstRule')" />
+          <PDataTable v-else class="passthrough-table" density="compact" row-key="id" :rows="rules"
+            :columns="columns" :caption="t('admin.errorPassthrough.upstreamTab')">
+            <template #cell-priority="{ row }"><span class="tabular-nums">{{ row.priority }}</span></template>
+            <template #cell-name="{ row }">
+              <strong class="font-medium">{{ row.name }}</strong>
+              <p v-if="row.description" class="p-help">{{ row.description }}</p>
+            </template>
+            <template #cell-conditions="{ row }">
+              <div class="flex flex-wrap items-center gap-1">
+                <PBadge v-for="code in row.error_codes.slice(0, 3)" :key="code">{{ code }}</PBadge>
+                <span v-if="row.error_codes.length > 3" class="p-help">+{{ row.error_codes.length - 3 }}</span>
+                <PBadge v-if="row.keywords.length" :title="row.keywords[0]">{{ row.keywords[0].slice(0, 10) }}{{ row.keywords[0].length > 10 ? '...' : '' }}</PBadge>
+                <span v-if="row.keywords.length > 1" class="p-help">+{{ row.keywords.length - 1 }}</span>
+              </div>
+              <p class="p-help">{{ t('admin.errorPassthrough.matchMode.' + row.match_mode) }}</p>
+            </template>
+            <template #cell-platforms="{ row }">
+              <span v-if="!row.platforms.length" class="p-help">{{ t('admin.errorPassthrough.allPlatforms') }}</span>
+              <div v-else class="flex flex-wrap items-center gap-1">
+                <PBadge v-for="platform in row.platforms.slice(0, 2)" :key="platform">{{ platform }}</PBadge>
+                <span v-if="row.platforms.length > 2" class="p-help">+{{ row.platforms.length - 2 }}</span>
+              </div>
+            </template>
+            <template #cell-behavior="{ row }">
+              <p>{{ t('admin.errorPassthrough.code') }}: {{ row.passthrough_code ? t('admin.errorPassthrough.passthrough') : (row.response_code || '-') }}</p>
+              <p>{{ t('admin.errorPassthrough.body') }}: {{ t(row.passthrough_body ? 'admin.errorPassthrough.passthrough' : 'admin.errorPassthrough.custom') }}</p>
+              <PBadge v-if="row.skip_monitoring" tone="warning">{{ t('admin.errorPassthrough.skipMonitoring') }}</PBadge>
+            </template>
+            <template #cell-status="{ row }">
+              <PSwitch :model-value="row.enabled" hide-label :label="t('admin.publicGatewayErrors.toggleRule', { name: row.name })"
+                @update:model-value="toggleEnabled(row)" />
+            </template>
+            <template #row-actions="{ row }">
+              <div class="flex justify-end gap-1">
+                <PIconButton icon="edit" size="compact" :label="t('admin.publicGatewayErrors.editRuleName', { name: row.name })" @click="handleEdit(row)" />
+                <PIconButton icon="trash" size="compact" :label="t('admin.publicGatewayErrors.deleteRuleName', { name: row.name })" @click="handleDelete(row)" />
+              </div>
+            </template>
+          </PDataTable>
         </div>
-        <h4 class="mb-1 text-sm font-medium text-gray-900 dark:text-white">
-          {{ t('admin.errorPassthrough.noRules') }}
-        </h4>
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ t('admin.errorPassthrough.createFirstRule') }}
-        </p>
-      </div>
-
-      <div v-else class="admin-surface max-h-96 overflow-auto p-0">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-dark-700">
-          <thead class="sticky top-0 bg-blue-50/60 dark:bg-blue-500/10">
-            <tr>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.errorPassthrough.columns.priority') }}
-              </th>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.errorPassthrough.columns.name') }}
-              </th>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.errorPassthrough.columns.conditions') }}
-              </th>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.errorPassthrough.columns.platforms') }}
-              </th>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.errorPassthrough.columns.behavior') }}
-              </th>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.errorPassthrough.columns.status') }}
-              </th>
-              <th class="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
-                {{ t('admin.errorPassthrough.columns.actions') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-blue-100/60 dark:divide-blue-400/10">
-            <tr v-for="rule in rules" :key="rule.id" class="transition-colors hover:bg-primary-50/40 dark:hover:bg-primary-500/5">
-              <td class="whitespace-nowrap px-3 py-2">
-                <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-primary-100 bg-primary-50/80 px-1 text-xs font-medium text-primary-700 dark:border-primary-500/15 dark:bg-primary-500/10 dark:text-primary-200">
-                  {{ rule.priority }}
-                </span>
-              </td>
-              <td class="px-3 py-2">
-                <div class="font-medium text-gray-900 dark:text-white text-sm">{{ rule.name }}</div>
-                <div v-if="rule.description" class="mt-0.5 text-xs text-gray-500 dark:text-gray-400 max-w-xs truncate">
-                  {{ rule.description }}
-                </div>
-              </td>
-              <td class="px-3 py-2">
-                <div class="flex flex-wrap gap-1 max-w-48">
-                  <span
-                    v-for="code in rule.error_codes.slice(0, 3)"
-                    :key="code"
-                    class="badge badge-danger text-xs"
-                  >
-                    {{ code }}
-                  </span>
-                  <span
-                    v-if="rule.error_codes.length > 3"
-                    class="text-xs text-gray-500"
-                  >
-                    +{{ rule.error_codes.length - 3 }}
-                  </span>
-                  <span
-                    v-for="keyword in rule.keywords.slice(0, 1)"
-                    :key="keyword"
-                    class="badge badge-gray text-xs"
-                  >
-                    "{{ keyword.length > 10 ? keyword.substring(0, 10) + '...' : keyword }}"
-                  </span>
-                  <span
-                    v-if="rule.keywords.length > 1"
-                    class="text-xs text-gray-500"
-                  >
-                    +{{ rule.keywords.length - 1 }}
-                  </span>
-                </div>
-                <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('admin.errorPassthrough.matchMode.' + rule.match_mode) }}
-                </div>
-              </td>
-              <td class="px-3 py-2">
-                <div v-if="rule.platforms.length === 0" class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('admin.errorPassthrough.allPlatforms') }}
-                </div>
-                <div v-else class="flex flex-wrap gap-1">
-                  <span
-                    v-for="platform in rule.platforms.slice(0, 2)"
-                    :key="platform"
-                    class="badge badge-primary text-xs"
-                  >
-                    {{ platform }}
-                  </span>
-                  <span v-if="rule.platforms.length > 2" class="text-xs text-gray-500">
-                    +{{ rule.platforms.length - 2 }}
-                  </span>
-                </div>
-              </td>
-              <td class="px-3 py-2">
-                <div class="text-xs space-y-0.5">
-                  <div class="flex items-center gap-1">
-                    <Icon
-                      :name="rule.passthrough_code ? 'checkCircle' : 'xCircle'"
-                      size="xs"
-                      :class="rule.passthrough_code ? 'text-green-500' : 'text-gray-400'"
-                    />
-                    <span class="text-gray-600 dark:text-gray-400">
-                      {{ t('admin.errorPassthrough.code') }}:
-                      {{ rule.passthrough_code ? t('admin.errorPassthrough.passthrough') : (rule.response_code || '-') }}
-                    </span>
-                  </div>
-                  <div class="flex items-center gap-1">
-                    <Icon
-                      :name="rule.passthrough_body ? 'checkCircle' : 'xCircle'"
-                      size="xs"
-                      :class="rule.passthrough_body ? 'text-green-500' : 'text-gray-400'"
-                    />
-                    <span class="text-gray-600 dark:text-gray-400">
-                      {{ t('admin.errorPassthrough.body') }}:
-                      {{ rule.passthrough_body ? t('admin.errorPassthrough.passthrough') : t('admin.errorPassthrough.custom') }}
-                    </span>
-                  </div>
-                  <div v-if="rule.skip_monitoring" class="flex items-center gap-1">
-                    <Icon
-                      name="checkCircle"
-                      size="xs"
-                      class="text-yellow-500"
-                    />
-                    <span class="text-gray-600 dark:text-gray-400">
-                      {{ t('admin.errorPassthrough.skipMonitoring') }}
-                    </span>
-                  </div>
-                </div>
-              </td>
-              <td class="px-3 py-2">
-                <button
-                  @click="toggleEnabled(rule)"
-                  :class="[
-                    'relative inline-flex h-4 w-7 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                    rule.enabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-                  ]"
-                >
-                  <span
-                    :class="[
-                      'pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                      rule.enabled ? 'translate-x-3' : 'translate-x-0'
-                    ]"
-                  />
-                </button>
-              </td>
-              <td class="px-3 py-2">
-                <div class="flex items-center gap-1">
-                  <button
-                    @click="handleEdit(rule)"
-                    class="p-1 text-gray-500 hover:text-primary-600 dark:hover:text-primary-400"
-                    :title="t('common.edit')"
-                  >
-                    <Icon name="edit" size="sm" />
-                  </button>
-                  <button
-                    @click="handleDelete(rule)"
-                    class="p-1 text-gray-500 hover:text-red-600 dark:hover:text-red-400"
-                    :title="t('common.delete')"
-                  >
-                    <Icon name="trash" size="sm" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+      </template>
+    </PTabs>
 
     <template #footer>
-      <div class="flex w-full items-center justify-end gap-3">
-        <span v-if="activeTab === 'upstream' && publicDirty" class="mr-auto text-xs text-amber-700 dark:text-amber-300" role="status">{{ t('admin.publicGatewayErrors.unsavedMapping') }}</span>
-        <button :disabled="publicSaving" data-testid="error-rules-close" @click="handleClose" class="btn btn-secondary">
-          {{ t('common.close') }}
-        </button>
+      <div class="flex w-full flex-wrap items-center justify-end gap-3">
+        <PBadge v-if="activeTab === 'upstream' && publicDirty" class="mr-auto" role="status" tone="warning">{{ t('admin.publicGatewayErrors.unsavedMapping') }}</PBadge>
+        <PButton :disabled="publicSaving" data-testid="error-rules-close" @click="handleClose">{{ t('common.close') }}</PButton>
       </div>
     </template>
 
-    <!-- Create/Edit Modal -->
-    <BaseDialog
-      :show="showCreateModal || showEditModal"
+    <BaseDialog :show="showCreateModal || showEditModal" :z-index="60"
       :title="showEditModal ? t('admin.errorPassthrough.editRule') : t('admin.errorPassthrough.createRule')"
-      width="wide"
-      @close="closeFormModal"
-    >
-      <form @submit.prevent="handleSubmit" class="space-y-4">
-        <!-- Basic Info -->
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="input-label">{{ t('admin.errorPassthrough.form.name') }}</label>
-            <input
-              v-model="form.name"
-              type="text"
-              required
-              class="input"
-              :placeholder="t('admin.errorPassthrough.form.namePlaceholder')"
-            />
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.errorPassthrough.form.priority') }}</label>
-            <input
-              v-model.number="form.priority"
-              type="number"
-              min="0"
-              class="input"
-            />
-            <p class="input-hint">{{ t('admin.errorPassthrough.form.priorityHint') }}</p>
-          </div>
+      width="wide" @close="closeFormModal">
+      <form class="rule-editor space-y-4" @submit.prevent="handleSubmit">
+        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
+          <label><span class="input-label">{{ t('admin.errorPassthrough.form.name') }}</span>
+            <PInput v-model="form.name" required :placeholder="t('admin.errorPassthrough.form.namePlaceholder')" />
+          </label>
+          <label><span class="input-label">{{ t('admin.errorPassthrough.form.priority') }}</span>
+            <input v-model.number="form.priority" type="number" min="0" class="input" />
+            <span class="p-help">{{ t('admin.errorPassthrough.form.priorityHint') }}</span>
+          </label>
         </div>
-
-        <div>
-          <label class="input-label">{{ t('admin.errorPassthrough.form.description') }}</label>
-          <input
-            v-model="form.description"
-            type="text"
-            class="input"
-            :placeholder="t('admin.errorPassthrough.form.descriptionPlaceholder')"
-          />
-        </div>
-
-        <!-- Match Conditions -->
-        <div class="admin-form-section">
-          <h4 class="text-sm font-semibold text-slate-900 dark:text-white">
-            {{ t('admin.errorPassthrough.form.matchConditions') }}
-          </h4>
-
-          <div class="grid grid-cols-2 gap-3">
+        <label class="block"><span class="input-label">{{ t('admin.errorPassthrough.form.description') }}</span>
+          <PInput :model-value="form.description ?? ''" :placeholder="t('admin.errorPassthrough.form.descriptionPlaceholder')"
+            @update:model-value="form.description = $event" />
+        </label>
+        <section class="admin-form-section space-y-3">
+          <h4>{{ t('admin.errorPassthrough.form.matchConditions') }}</h4>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label><span class="input-label">{{ t('admin.errorPassthrough.form.errorCodes') }}</span>
+              <PInput v-model="errorCodesInput" :placeholder="t('admin.errorPassthrough.form.errorCodesPlaceholder')" />
+              <span class="p-help">{{ t('admin.errorPassthrough.form.errorCodesHint') }}</span>
+            </label>
+            <label><span class="input-label">{{ t('admin.errorPassthrough.form.keywords') }}</span>
+              <PTextarea v-model="keywordsInput" :rows="2" :placeholder="t('admin.errorPassthrough.form.keywordsPlaceholder')" />
+              <span class="p-help">{{ t('admin.errorPassthrough.form.keywordsHint') }}</span>
+            </label>
+          </div>
+          <fieldset>
+            <legend class="input-label">{{ t('admin.errorPassthrough.form.matchMode') }}</legend>
+            <label v-for="option in matchModeOptions" :key="option.value" class="rule-choice">
+              <input v-model="form.match_mode" name="match-mode" type="radio" :value="option.value" />
+              <span>{{ option.label }} <span class="p-help">{{ option.description }}</span></span>
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend class="input-label">{{ t('admin.errorPassthrough.form.platforms') }}</legend>
+            <div class="flex flex-wrap gap-x-4">
+              <label v-for="platform in platformOptions" :key="platform.value" class="p-check">
+                <input v-model="form.platforms" type="checkbox" :value="platform.value" />{{ platform.label }}
+              </label>
+            </div>
+            <p class="p-help">{{ t('admin.errorPassthrough.form.platformsHint') }}</p>
+          </fieldset>
+        </section>
+        <section class="admin-form-section space-y-3">
+          <h4>{{ t('admin.errorPassthrough.form.responseBehavior') }}</h4>
+          <div class="grid gap-3 sm:grid-cols-2">
             <div>
-              <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.errorCodes') }}</label>
-              <input
-                v-model="errorCodesInput"
-                type="text"
-                class="input text-sm"
-                :placeholder="t('admin.errorPassthrough.form.errorCodesPlaceholder')"
-              />
-              <p class="input-hint text-xs">{{ t('admin.errorPassthrough.form.errorCodesHint') }}</p>
+              <PCheckbox v-model="form.passthrough_code" :label="t('admin.errorPassthrough.form.passthroughCode')" />
+              <label v-if="!form.passthrough_code" class="block">
+                <span class="input-label">{{ t('admin.errorPassthrough.form.responseCode') }}</span>
+                <input v-model.number="form.response_code" type="number" min="100" max="599" class="input" placeholder="422" />
+              </label>
             </div>
             <div>
-              <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.keywords') }}</label>
-              <textarea
-                v-model="keywordsInput"
-                rows="2"
-                class="input font-mono text-xs"
-                :placeholder="t('admin.errorPassthrough.form.keywordsPlaceholder')"
-              />
-              <p class="input-hint text-xs">{{ t('admin.errorPassthrough.form.keywordsHint') }}</p>
-            </div>
-          </div>
-
-          <div class="mt-3">
-            <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.matchMode') }}</label>
-            <div class="mt-1 space-y-2">
-              <label
-                v-for="option in matchModeOptions"
-                :key="option.value"
-                class="flex items-start gap-2 cursor-pointer"
-              >
-                <input
-                  type="radio"
-                  :value="option.value"
-                  v-model="form.match_mode"
-                  class="mt-0.5 h-3.5 w-3.5 border-gray-300 text-primary-600 focus:ring-primary-500"
-                />
-                <div class="flex-1">
-                  <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ option.label }}</span>
-                  <p class="text-xs text-gray-500 dark:text-gray-400">{{ option.description }}</p>
-                </div>
+              <PCheckbox v-model="form.passthrough_body" :label="t('admin.errorPassthrough.form.passthroughBody')" />
+              <label v-if="!form.passthrough_body" class="block">
+                <span class="input-label">{{ t('admin.errorPassthrough.form.customMessage') }}</span>
+                <PInput :model-value="form.custom_message ?? ''" :placeholder="t('admin.errorPassthrough.form.customMessagePlaceholder')"
+                  @update:model-value="form.custom_message = $event" />
               </label>
             </div>
           </div>
-
-          <div class="mt-3">
-            <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.platforms') }}</label>
-            <div class="flex flex-wrap gap-3">
-              <label
-                v-for="platform in platformOptions"
-                :key="platform.value"
-                class="inline-flex items-center gap-1.5"
-              >
-                <input
-                  type="checkbox"
-                  :value="platform.value"
-                  v-model="form.platforms"
-                  class="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                />
-                <span class="text-xs text-gray-700 dark:text-gray-300">{{ platform.label }}</span>
-              </label>
-            </div>
-            <p class="input-hint text-xs mt-1">{{ t('admin.errorPassthrough.form.platformsHint') }}</p>
-          </div>
-        </div>
-
-        <!-- Response Behavior -->
-        <div class="admin-form-section">
-          <h4 class="text-sm font-semibold text-slate-900 dark:text-white">
-            {{ t('admin.errorPassthrough.form.responseBehavior') }}
-          </h4>
-
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  v-model="form.passthrough_code"
-                  class="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                />
-                <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
-                  {{ t('admin.errorPassthrough.form.passthroughCode') }}
-                </span>
-              </label>
-              <div v-if="!form.passthrough_code" class="mt-2">
-                <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.responseCode') }}</label>
-                <input
-                  v-model.number="form.response_code"
-                  type="number"
-                  min="100"
-                  max="599"
-                  class="input text-sm"
-                  placeholder="422"
-                />
-              </div>
-            </div>
-            <div>
-              <label class="flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  v-model="form.passthrough_body"
-                  class="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                />
-                <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
-                  {{ t('admin.errorPassthrough.form.passthroughBody') }}
-                </span>
-              </label>
-              <div v-if="!form.passthrough_body" class="mt-2">
-                <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.customMessage') }}</label>
-                <input
-                  v-model="form.custom_message"
-                  type="text"
-                  class="input text-sm"
-                  :placeholder="t('admin.errorPassthrough.form.customMessagePlaceholder')"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Skip Monitoring -->
-        <div class="flex items-center gap-1.5">
-          <input
-            type="checkbox"
-            v-model="form.skip_monitoring"
-            class="h-3.5 w-3.5 rounded border-gray-300 text-yellow-600 focus:ring-yellow-500"
-          />
-          <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
-            {{ t('admin.errorPassthrough.form.skipMonitoring') }}
-          </span>
-        </div>
-        <p class="input-hint text-xs -mt-3">{{ t('admin.errorPassthrough.form.skipMonitoringHint') }}</p>
-
-        <!-- Enabled -->
-        <div class="flex items-center gap-1.5">
-          <input
-            type="checkbox"
-            v-model="form.enabled"
-            class="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-          />
-          <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
-            {{ t('admin.errorPassthrough.form.enabled') }}
-          </span>
-        </div>
+          <PCheckbox v-model="form.skip_monitoring" :label="t('admin.errorPassthrough.form.skipMonitoring')" />
+          <p class="p-help">{{ t('admin.errorPassthrough.form.skipMonitoringHint') }}</p>
+        </section>
+        <PSwitch v-model="form.enabled" :label="t('admin.errorPassthrough.form.enabled')" />
       </form>
-
       <template #footer>
-        <div class="flex justify-end gap-3">
-          <button @click="closeFormModal" type="button" class="btn btn-secondary">
-            {{ t('common.cancel') }}
-          </button>
-          <button @click="handleSubmit" :disabled="submitting" class="btn btn-primary">
-            <Icon v-if="submitting" name="refresh" size="sm" class="mr-1 animate-spin" />
+        <div class="flex flex-wrap justify-end gap-2">
+          <PButton @click="closeFormModal">{{ t('common.cancel') }}</PButton>
+          <PButton variant="primary" :loading="submitting" @click="handleSubmit">
             {{ showEditModal ? t('common.update') : t('common.create') }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -462,7 +184,10 @@ import { adminAPI } from '@/api/admin'
 import type { ErrorPassthroughRule } from '@/api/admin/errorPassthrough'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
+import {
+  PBadge, PButton, PCheckbox, PDataTable, PEmptyState, PIcon, PIconButton,
+  PInput, PSpinner, PSwitch, PTabs, PTextarea, type PDataTableColumn
+} from '@/components/passion'
 import PublicGatewayErrorRules from './PublicGatewayErrorRules.vue'
 
 const props = defineProps<{
@@ -490,17 +215,19 @@ watch(() => props.show, show => {
   }
 })
 
-function handleTabKey(event: KeyboardEvent) {
-  const tabs = ['public', 'upstream'] as const
-  const index = tabs.indexOf(activeTab.value)
-  const targets: Record<string, number> = { ArrowRight: (index + 1) % 2, ArrowLeft: (index + 1) % 2, Home: 0, End: 1 }
-  const next = targets[event.key]
-  if (next === undefined) return
-  event.preventDefault()
-  activeTab.value = tabs[next]
-  const buttons = (event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]')
-  buttons[next]?.focus()
-}
+const tabs = computed(() => [
+  { value: 'public', label: t('admin.errorPassthrough.clientMappingTab') },
+  { value: 'upstream', label: t('admin.errorPassthrough.upstreamTab') }
+] as const)
+const columns = computed<PDataTableColumn<ErrorPassthroughRule>[]>(() => [
+  { key: 'priority', label: t('admin.errorPassthrough.columns.priority'), width: 80, mobileRole: 'summary' },
+  { key: 'name', label: t('admin.errorPassthrough.columns.name'), mobileRole: 'identity' },
+  { key: 'conditions', label: t('admin.errorPassthrough.columns.conditions'), mobileRole: 'summary' },
+  { key: 'platforms', label: t('admin.errorPassthrough.columns.platforms'), mobileRole: 'summary' },
+  { key: 'behavior', label: t('admin.errorPassthrough.columns.behavior'), mobileRole: 'summary' },
+  { key: 'status', label: t('admin.errorPassthrough.columns.status'), width: 72, mobileRole: 'status' },
+  { key: 'actions', label: t('admin.errorPassthrough.columns.actions'), width: 100, align: 'end', mobileRole: 'actions' }
+])
 
 function handleClose() {
   if (publicSaving.value) return
@@ -705,8 +432,11 @@ const confirmDelete = async () => {
 </script>
 
 <style scoped>
-.error-rule-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--workspace-divider); padding-bottom: 8px; }
-.error-rule-tabs button { min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: 6px; color: var(--workspace-muted); font-size: 13px; font-weight: 500; }
-.error-rule-tabs button[aria-selected='true'] { border-color: var(--workspace-rule); color: rgb(var(--brand-rgb)); background: var(--workspace-surface); box-shadow: inset 0 1px 0 var(--workspace-highlight); }
-.error-rule-tabs button:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
+:deep(.passthrough-table) { max-height: 24rem; overflow: auto; }
+:deep(.passthrough-table table) { width: 100%; min-width: 0; table-layout: fixed; }
+:deep(.passthrough-table td), :deep(.passthrough-table .admin-record) { white-space: normal; overflow-wrap: anywhere; }
+.rule-editor :is(label, fieldset, .grid > *) { min-width: 0; }
+.rule-editor h4 { font: var(--p-type-section); }
+.rule-choice { display: flex; align-items: center; min-height: var(--p-target); gap: var(--p-space-8); cursor: pointer; }
+.rule-choice input { flex: none; }
 </style>

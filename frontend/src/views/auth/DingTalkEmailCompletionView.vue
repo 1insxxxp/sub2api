@@ -83,7 +83,6 @@ async function handleCreateAccount(payload: PendingOAuthCreateAccountPayload) {
       persistOAuthTokenContext(data)
       await authStore.setToken(data.access_token)
       clearAllAffiliateReferralCodes()
-      appStore.showSuccess(t('auth.loginSuccess'))
       await router.replace(redirect)
       return
     }

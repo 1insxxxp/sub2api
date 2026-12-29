@@ -9,28 +9,29 @@ import '@/styles/public-brand.css'
 
 const { t } = useI18n()
 const app = useAppStore()
-const props = defineProps<{ appearance?: 'default' | 'login' | 'register'; title?: string; description?: string }>()
+const props = defineProps<{ appearance?: 'default' | 'login' | 'register' | 'verify'; title?: string; description?: string }>()
 const isEntry = computed(() => props.appearance === 'login' || props.appearance === 'register')
+const hasHeaderBrand = computed(() => isEntry.value || props.appearance === 'verify')
 const theme = usePassionAppearance()
 const siteName = computed(() => app.cachedPublicSettings?.site_name || app.siteName || 'Passion API')
 onMounted(() => { if (!app.publicSettingsLoaded) app.fetchPublicSettings() })
 </script>
 
 <template>
-  <div class="passion-ui auth-shell" :class="[{ 'public-entry': isEntry }, `auth-shell--${appearance || 'default'}`]" v-bind="theme">
+  <div class="passion-ui auth-shell" :class="[{ 'public-entry': hasHeaderBrand }, `auth-shell--${appearance || 'default'}`]" v-bind="theme">
     <header>
-      <RouterLink v-if="isEntry" class="entry-brand" to="/home" :aria-label="t('home.entry.back')" :title="siteName">
-        <PublicLogo marketing width="24" height="24" />
+      <RouterLink v-if="hasHeaderBrand" class="entry-brand" to="/home" :aria-label="t('home.entry.back')" :title="siteName">
+        <PublicLogo width="24" height="24" />
         <span v-if="appearance === 'register'">{{ siteName }}</span>
       </RouterLink>
-      <div v-if="isEntry" class="entry-header-actions">
+      <div v-if="hasHeaderBrand" class="entry-header-actions">
         <PublicPreferences />
         <slot name="header-action" />
       </div>
-      <PublicPreferences v-else />
+      <PublicPreferences v-else-if="!hasHeaderBrand" />
     </header>
     <main>
-      <RouterLink v-if="!isEntry" class="auth-logo" to="/home" :aria-label="t('home.entry.back')" :title="siteName">
+      <RouterLink v-if="!hasHeaderBrand" class="auth-logo" to="/home" :aria-label="t('home.entry.back')" :title="siteName">
         <PublicLogo width="44" height="44" />
       </RouterLink>
       <h1 v-if="title" :class="{ 'has-description': description }">{{ title }}</h1>
@@ -42,7 +43,7 @@ onMounted(() => { if (!app.publicSettingsLoaded) app.fetchPublicSettings() })
       <slot />
       <footer v-if="$slots.footer"><slot name="footer" /></footer>
     </main>
-    <div v-if="isEntry" class="entry-bottom"><slot name="legal" /></div>
+    <div v-if="$slots.legal" :class="isEntry ? 'entry-bottom' : 'auth-legal'"><slot name="legal" /></div>
   </div>
 </template>
 
@@ -109,6 +110,14 @@ main :deep(.entry-providers button:enabled:hover) { background: var(--p-color-ho
 .auth-shell--login { display: grid; grid-template-rows: auto minmax(auto, 1fr) auto; row-gap: 32px; }
 .auth-shell--login > main { align-self: center; }
 .auth-shell--login > .entry-bottom { margin-top: 0; padding-top: 16px; }
+.auth-shell--verify { display: grid; grid-template-rows: auto minmax(auto, 1fr) auto; row-gap: 0; }
+.auth-shell--verify > header { min-height: 64px; justify-content: space-between; }
+.auth-shell--verify > main { align-self: center; width: min(100%, 328px); margin: 0 auto; padding: 24px 0; }
+.auth-shell--verify h1 { margin: 0 0 24px; font-size: 32px; line-height: 40px; font-weight: 600; }
+.auth-shell--verify .auth-legal { margin-top: 0; padding-top: 16px; text-align: center; color: var(--p-color-text-secondary); font-size: 12px; line-height: 20px; }
+.auth-shell--verify .auth-legal :deep(nav) { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.auth-shell--verify .auth-legal :deep(a) { display: inline-flex; align-items: center; min-height: 32px; color: inherit; }
+.auth-shell--verify .auth-legal :deep(a:hover) { color: var(--public-ink); }
 .auth-shell--register main { width: min(100%, 552px); margin-top: 72px; padding: 64px 79px 24px; border: 1px solid var(--public-rule); border-radius: 8px; background: var(--public-control); }
 .auth-shell--register h1 { margin-bottom: 32px; }
 .public-entry main :deep(.entry-form), .public-entry main :deep(.entry-providers) { gap: 16px; }
@@ -178,11 +187,17 @@ main :deep(.entry-providers button:enabled:hover) { background: var(--p-color-ho
   .public-entry { padding-inline: 16px; }
   .public-entry > header { padding-inline-start: 8px; }
   .entry-brand span { max-width: 180px; font-size: 23px; line-height: 28px; }
-  .auth-shell--login { display: flex; row-gap: 0; }
-  .auth-shell--login main { margin-top: 60px; }
-  .auth-shell--login > .entry-bottom { margin-top: auto; }
+  .auth-shell--login { display: grid; grid-template-rows: auto minmax(auto, 1fr) auto; row-gap: 0; }
+  .auth-shell--login main { align-self: center; margin: 0 auto; }
+  .auth-shell--login > .entry-bottom { margin-top: 0; }
+  .auth-shell--verify > main { align-self: center; margin: 0 auto; padding-block: 24px; }
+  .auth-shell--verify h1 { font-size: 28px; line-height: 36px; }
   .auth-shell--register main { margin-top: 40px; padding: 40px 15px 16px; }
   .auth-shell--register h1 { font-size: 24px; line-height: 32px; }
+}
+@media (max-width: 359px) {
+  /* Keep the mobile header intentional instead of truncating the wordmark. */
+  .entry-brand span { display: none; }
 }
 @media (max-width: 1023px), (pointer: coarse) {
   .public-entry header :deep(.entry-switch) { position: relative; }

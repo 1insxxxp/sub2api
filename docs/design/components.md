@@ -1,6 +1,6 @@
 # 组件契约
 
-以下为 58 项组件的摘要与选型速查。完整目标接口、默认值、事件、插槽、状态、交互及验收见 [逐组件手册](specs/README.md)，共享类型与事件时序见 [公共交互](interaction.md)。当前可用子集与必填参数见 [组件库手册](library.md)，目标扩展见 [实现差异](implementation-gaps.md)。[组件登记表](catalog.json) 的 `preview` 数组列举实际导出，`existing` 只记录待核对的兼容来源。
+以下为 59 项组件的摘要与选型速查。完整目标接口、默认值、事件、插槽、状态、交互及验收见 [逐组件手册](specs/README.md)，共享类型与事件时序见 [公共交互](interaction.md)。当前可用子集与必填参数见 [组件库手册](library.md)，目标扩展见 [实现差异](implementation-gaps.md)。[组件登记表](catalog.json) 的 `preview` 数组列举实际导出，`existing` 只记录待核对的兼容来源。
 
 Vercel 参考只通过 Passion 组件和已登记的页面模式进入项目。组件映射、采用边界和后续更新流程见 [Vercel 参考采纳规范](references/vercel.md)。页面不得直接复制参考站的品牌资产或在局部样式中重新声明参考色值。
 
@@ -40,10 +40,13 @@ Vercel 参考只通过 Passion 组件和已登记的页面模式进入项目。�
 
 `PFormField` 负责 label、help、error、required、稳定 ID、标签关联与字段间距。既可包裹控件，也可供 PInput 等组合使用，不能产生重复 label 或重复朗读。默认插槽提供 controlId、describedBy、invalid。未传 ID 时生成实例唯一且稳定的 ID，多实例和 Teleport 不冲突。
 
+认证入口与邮箱验证的页面级模式均复用 `PFormField` / `PInput`，不在页面内伪造新的通用输入组件。密码字段统一使用 `PPasswordInput`，由组件负责显隐状态、可访问名称和触控命中区，页面只提供本地化文案和业务状态。邮箱验证使用单个可访问原生输入配六格装饰视图，具体规范见[认证入口 PInput 与邮箱验证码 PInput](specs/inputs.md#pinput)。
+
 | 组件 | 最小接口 | 特定规则 |
 | --- | --- | --- |
 | `PFormField` | label、id、help、error、required，默认插槽提供 controlId、describedBy、invalid | 控件与文字建立唯一关联，错误优先于帮助 |
 | `PInput` | `modelValue: string`、type=text、label、help、error、disabled、readonly、原生输入属性，prefix／suffix，input／change／blur／focus | 输入事件不自动 trim、截断或变数值，密码切换按钮有名称 |
+| `PPasswordInput` | `modelValue: string`、`revealed: boolean`、`showLabel`、`hideLabel`、disabled 和原生输入属性 | 基于 `PInput` 的密码字段组合。显隐按钮默认 44px 触控命中区，保留 `aria-pressed`，不改变值、不自动校验或提交。所有认证密码字段优先使用此组件。 |
 | `PTextarea` | 字符串值、rows=4、resize=vertical，其余字段契约 | 换行保留，默认不无限自动增长，日志和 JSON 不使用此组件模拟只读终端 |
 | `PNumberInput` | `modelValue: number|null`、step、可选 min／max、precision，change | 允许编辑中的空值与负号，失焦或提交时校验，不在每次按键时偷偷钳制数值 |
 | `PSearchInput` | 字符串值、clearLabel、clearable=true，search／clear／update:modelValue | 清空立即发出值变更，IME 完成前不搜索，去抖由单一层负责 |
@@ -65,7 +68,7 @@ Vercel 参考只通过 Passion 组件和已登记的页面模式进入项目。�
 | 组件 | 最小接口 | 选型与操作 |
 | --- | --- | --- |
 | `PSelect` | `modelValue: string|number|null`，options 的 value／label／disabled，placeholder、clearable=false | 已知少量选项单选，Enter／Space 打开，方向键、Home／End 移动，Esc 关闭，选择后关闭 |
-| `PCombobox` | 标量值、options、query、loading、error、allowCustom=false，update:query／search | 可搜索长选项，输入与选中值分离，IME、无结果、加载失败均有状态，不隐式接受任意值 |
+| `PCombobox` | 标量值、options、query、loading、error、allowCustom=false、clearable=false，update:query／search | 可搜索长选项，输入与选中值分离；`displayLabel` 只改变已选值的关闭态展示，不改变搜索和候选名称；自由值仅以明确候选项提交，具名清空不改变查询契约，IME、无结果、加载失败均有状态 |
 | `PMultiSelect` | `modelValue: Array<string|number>`、options、searchable、selectAll=false | 明确全选当前结果／全部可选项的范围，部分选择可见，保留未知已选值的业务处理 |
 | `PDateRangePicker` | `modelValue: DateRange 或 null`、timezone、locale、presets、min／max、clearable、apply／clear | 日期单月网格、手机底部抽屉；草稿与已应用值分离，取消不修改筛选，按日查询不做 UTC 偏移 |
 | `PFileUpload` | files、accept、multiple=false、来自业务的限制，select／remove／error | 点击和拖放能力一致，原生文件入口可聚焦，不在通用组件中写死文件业务上限 |
@@ -88,10 +91,10 @@ H5 短选项使用锚定列表，选项过多或软键盘挤压时可用单个�
 | `PEmptyState` | title、description、icon、compact、illustration，action | 区分无数据、无搜索结果、尚未配置，禁止错误时展示空状态 |
 | `PErrorState` | title、message、illustration、retryable=false、retryLabel，retry | 保留可恢复输入，错误含可用操作，不泄露内部来源或凭据 |
 | `PIllustration` | scene、size、label、animated=true | 六种反馈场景和工作区品牌图共用主题色，小图静止，减少动态时直接展示终态 |
-| `PBadge` | tone=neutral、size、默认插槽 | 只展示标签，不承担点击、选择和按钮职责 |
+| `PBadge` | tone=neutral、size、默认插槽 | 只展示标签，不承担点击、选择和按钮职责；工作区分组标题中的倍率、专属/订阅等元信息默认使用 `neutral`，平台色只保留在图标或价格等需要辨识来源的位置 |
 | `PStatusBadge` | label、tone、icon 可选 | 由业务传入状态，不在内部推断 HTTP、余额或请求结果 |
 | `PStat` | label、value、unit、trend、loading、animated、formatValue | 单个指标，0 与未知分开。数值可按位滚动，`animated="updates"` 仅在更新时播放；业务决定精度与趋势含义 |
-| `PAvatar` | src、name、size、fallback | 图片失败回退，旁边已有同名文字时避免重复朗读 |
+| `PAvatar` | src、name、size、fallback、fallbackStyle | 通用图片头像，加载失败回退文字或指定图案；账号缺省头像由 `DefaultUserAvatar` 显示 Passion logo，用户上传的头像仍优先展示 |
 | `PSecretText` | value、masked=true、revealable=false、copyable=false | 默认遮罩、按权限显隐，复制原值必须为明确操作，不将明文写入 title／日志 |
 
 Toast 队列屏幕最多显示三条，相同事件可合并计数，其余排队。不可逆操作、支付结果和字段错误不能仅依靠短暂 Toast。组件文案可简短，业务原因必须足够支持用户采取下一步。
@@ -103,9 +106,9 @@ Toast 队列屏幕最多显示三条，相同事件可合并计数，其余排�
 | `PTooltip` | content、placement=top，trigger | 纯文字说明，不放输入或按钮，hover／focus 显示，Esc 收起，有焦点时不自动消失 |
 | `PPopover` | open、placement=bottom-start、triggerMode、interactive=false，trigger／default | 读数气泡默认非模态，不锁背景，不偷焦点，可交互内容需点击／键盘入口 |
 | `PMenu` | open、items 或菜单项插槽，trigger，select | Enter／Space／方向键打开，roving focus，Esc 回到触发器，Tab 关闭并继续正常焦点顺序 |
-| `PDialog` | open、title、width=normal、dismissible=true、closeOnBackdrop=false、initialFocus 可选，default／footer | 同时处理焦点约束、背景 inert、滚动锁、模态层级、安全区域和主题 |
-| `PConfirmDialog` | open、title、message、confirmLabel、tone、loading，confirm | 具体动作文字，危险动作初始聚焦取消，关闭不重复提交 |
-| `PDrawer` | open、title、side=right、modal=true，default／footer | 模态时使用 Dialog 同一行为基础，桌面非模态详情面板不声明 aria-modal |
+| `PDialog` | open、title、可选 description、width=normal、dismissible=true、closeOnBackdrop=false、initialFocus 可选，default／footer | 同时处理焦点约束、背景 inert、滚动锁、模态层级、安全区域和主题；description 与 aria-describedby 关联 |
+| `PDrawer` | id 可选，open、title、closeLabel、side=right、modal=true、width=normal、dismissible=true、initialFocus/returnFocus 可选，default／footer | 模态抽屉复用原生 dialog 的焦点循环、Esc、背景锁和回焦；非模态抽屉使用 complementary 语义，不锁背景；桌面侧向、手机全宽或 bottom 形态共享同一内容槽 |
+| `PConfirmDialog` | open、title、message、confirmLabel、tone、loading，confirm | message 作为可见说明并关联 aria-describedby；具体动作文字，危险动作初始聚焦取消，关闭不重复提交 |
 
 通用关闭原因记录为 trigger、escape、outside、select、cancel、programmatic。关闭请求只发一次，受控值由父层更新。关闭后焦点返回触发器，触发器已删除时转到相邻记录、列表标题或流程指定位置。
 
@@ -131,7 +134,7 @@ Toast 队列屏幕最多显示三条，相同事件可合并计数，其余排�
 | 组件 | 最小接口 | 责任 |
 | --- | --- | --- |
 | `PTable` | caption、default 插槽 | 静态 table 语义与基础单元格，无查询和选择状态 |
-| `PDataTable` | rows、columns、rowKey、caption、loading、selectedKeys、sort、sortMode、mobileLayout、mobileDetailsOpen、mobileLeading、mobileSubtitle、mobileSelection、desktopFrom，cell／empty／mobile-row／row-actions 插槽 | 受控三态排序和选择，复用同一单元格与格式化，保留现有虚拟化能力；records 布局可声明移动端头部来源、编号、选择框和详情默认展开状态 |
+| `PDataTable` | rows、columns、rowKey、caption、loading、selectedKeys、sort、sortMode、mobileLayout、mobileDetailsOpen、mobileLeading、mobileSubtitle、mobileSelection、desktopFrom、resizableColumns，cell／empty／mobile-row／row-actions 插槽 | 受控三态排序和选择，复用同一单元格与格式化，保留现有虚拟化能力；records 布局可声明移动端头部来源、编号、选择框和详情默认展开状态；可选启用桌面列宽分隔条，默认关闭 |
 | `PRecordCard` | identity／status／summary／details／actions／selection 插槽 | 组织手机记录结构，不获取业务数据，不再嵌套表面卡片 |
 | `PDescriptionList` | items 或 default 插槽，columns=1 | 键值说明，长值换行，未知值按统一占位 |
 | `PChartFrame` | title、unit、range、loading、error，chart／legend／fallback／actions | 提供标题、数据状态、读数容器和替代展示，图表算法留在业务层 |
@@ -174,7 +177,10 @@ rowKey 使用稳定业务 ID。选择范围明确为本页、当前筛选或全�
 | `AuthEntryShell` | `AuthLayout`、`PButton`、`PFormField`、`PInput`、`PInlineAlert` | 保留认证流程与协议，局部主题样式通过公共变量接入，不能改变请求顺序 |
 | `AuthProviderStack` | `PButton`、`PIcon`、`PMenu` | 主要邮箱动作优先，附加方式单列，触控高度至少 44px，其他方式渐进展开 |
 | `OverlaySurface` | `PTooltip`、`PMenu`、`PDialog`、`PDrawer` | 浮层才使用升高表面，焦点、Esc、外部点击和主题继承遵循公共交互契约 |
-| `SidebarAccountPopover` | `AppSidebar`、`SidebarItemsPanel`、`DefaultUserAvatar`、`PIconButton` | 账户菜单右侧打开独立排序面板，窄屏原位切换。固定项可拖动不可隐藏，支持键盘和单步调整。Esc 逐层回焦。 |
+| `SidebarNavigation` | `AppLayout`、权限感知路由、`PIconButton`、`PMenu` | 品牌和侧栏设置固定，导航区独立滚动；折叠、展开、子项和 H5 抽屉沿用现有权限及路由行为。用户入口按工作台、模型服务、资金账户、我的账户分组，首组标题直接进入列表，后续分组以细分隔线和额外留白建立层级，不使用套卡片。底部账户行高约 50px，显示 20px 圆形头像和单行用户名；无上传头像时显示 Passion logo，更多与公告采用圆形图标操作；邮箱与角色放在账户浮层内，折叠时只显示头像 |
+| `SidebarSearch` | `PSearchInput`、权限感知路由树 | 按当前语言菜单名和路由即时筛选。父项匹配显示完整子项，子项匹配只展开命中项。Command/Ctrl+K 聚焦输入；窄屏抽屉保留完整输入及44px触控高度 |
+| `HeaderToolbar` | `AppHeader`、`PIconButton`、页面上下文 | 最左侧图标控制桌面侧栏或打开移动抽屉，右侧固定为语言、主题、公告。账户身份与常用操作由侧栏底部的账户浮层承载，页面标题只在一个位置出现 |
+| `SidebarAccountPopover` | `AppSidebar`、`SidebarItemsPanel`、`DefaultUserAvatar`、`PAvatar`、`AnnouncementBell`、`PIconButton` | [底部账户行](specs/navigation.md#侧栏底部账户行)使用单行用户名和独立公告入口；有上传头像时保留图片，无头像时使用 Passion logo。账户菜单右侧打开独立排序面板，窄屏原位切换。固定项可拖动不可隐藏，支持键盘和单步调整。Esc 逐层回焦。 |
 
 ## 必备交付材料
 

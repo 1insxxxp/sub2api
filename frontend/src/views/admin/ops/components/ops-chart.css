@@ -1,6 +1,17 @@
-.ops-chart { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; color: var(--p-color-text); }
-.ops-chart > figcaption { align-items: start; flex-wrap: wrap; gap: 12px; }
-.ops-chart > figcaption h2 { font-size: 14px; }
+.ops-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+  color: var(--p-color-text);
+}
+.ops-chart > figcaption { align-items: start; flex-wrap: wrap; gap: 12px; margin-block-end: 2px; }
+.ops-chart > figcaption h2 { font-size: 14px; font-weight: 600; letter-spacing: 0; }
 .ops-chart-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: auto; }
 .ops-chart-plot { position: relative; min-width: 0; height: 240px; flex-shrink: 0; }
 .ops-chart-plot > .p-empty, .ops-chart-plot > .p-skeleton { height: 100%; }
@@ -17,4 +28,5 @@
 .ops-chart-filter .p-button { max-width: 100%; font-size: 12px; }
 .ops-chart-filter .p-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ops-chart-note { margin: 0; color: var(--p-color-text-secondary); font-size: 12px; }
+@media (max-width: 639px) { .ops-chart { padding: 12px; } .ops-chart-plot { height: 220px; } }
 @media (pointer: coarse) { .ops-chart-data summary { min-height: 44px; } }

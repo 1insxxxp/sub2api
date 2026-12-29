@@ -64,6 +64,20 @@ beforeEach(() => {
 })
 
 describe('RegistrationEmailBlacklistEditor', () => {
+  it('uses the Passion controls for blacklist actions, bulk input, search, and row removal', async () => {
+    const wrapper = mountEditor()
+    await flushPromises()
+
+    expect(wrapper.findAll('.p-button')).toHaveLength(2)
+    expect(wrapper.findAll('.btn')).toHaveLength(0)
+    await wrapper.get('[data-testid="email-blacklist-edit"]').trigger('click')
+    expect(wrapper.get('[data-testid="email-blacklist-bulk-input"]').classes()).toContain('p-textarea')
+    expect(wrapper.get('.p-query').find('[data-testid="email-blacklist-search"]').exists()).toBe(true)
+    expect(wrapper.findAll('.p-icon-button')).toHaveLength(3)
+    expect(wrapper.get('[data-testid="email-blacklist-row"]').find('.p-icon-button').exists()).toBe(true)
+    expect(wrapper.findAll('.input')).toHaveLength(0)
+  })
+
   it('批量添加后保存整份名单，并对新增项命中的用户弹窗确认禁用', async () => {
     mocks.updateBlacklist.mockResolvedValue({
       emails: ['new.one@gmail.com', 'new2@googlemail.com', 'old@gmail.com'],

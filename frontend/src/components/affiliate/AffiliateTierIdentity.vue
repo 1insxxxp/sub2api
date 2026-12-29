@@ -199,7 +199,7 @@ summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset:
 .tier-rules { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--p-space-12); padding: 0; margin: var(--p-space-16) 0 0; list-style: none; }
 .tier-identity__rule-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: var(--p-space-8); border: 1px solid var(--p-color-border-subtle); padding: var(--p-space-16); border-radius: var(--p-radius-surface); }
 .tier-identity__rule-card { background: var(--p-color-surface); }
-.tier-identity__rule-card[aria-current] { border-color: var(--p-color-brand); }
+.tier-identity__rule-card[aria-current] { border-color: var(--p-color-border-control); background: var(--p-color-active); }
 .tier-rule-heading span { margin-inline-start: auto; }
 .tier-state { align-items: baseline; }
 @media (prefers-reduced-motion: reduce) { summary .p-icon { transition: none; } }

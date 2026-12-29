@@ -31,7 +31,7 @@ function render() {
 }
 beforeEach(() => {
   vi.clearAllMocks()
-  fetchModelRanking.mockResolvedValue({ range: '7d', items })
+  fetchModelRanking.mockResolvedValue({ range: '7d', family: 'gemini', group_count: 2, items })
   create.mockResolvedValue({ key: 'fixture-key-must-stay-masked' })
 })
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()) })
@@ -40,7 +40,7 @@ describe('model ranking presentation', () => {
   it('preserves the initial range, model and group names, ranks and recommendation ratios', async () => {
     const wrapper = render()
     await flushPromises()
-    expect(fetchModelRanking).toHaveBeenCalledWith('7d')
+    expect(fetchModelRanking).toHaveBeenCalledWith('7d', 'gemini')
     const rows = wrapper.findAll('tbody tr')
     expect(rows).toHaveLength(2)
     expect(rows[0].text()).toContain('gemini-fixture')
@@ -74,14 +74,14 @@ describe('model ranking presentation', () => {
     const wrapper = render()
     await wrapper.get('input[type=radio][value="30d"]').setValue()
     await flushPromises()
-    expect(fetchModelRanking).toHaveBeenLastCalledWith('30d')
-    resolveOld({ range: '7d', items: [] })
+    expect(fetchModelRanking).toHaveBeenLastCalledWith('30d', 'gemini')
+    resolveOld({ range: '7d', family: 'gemini', group_count: 2, items: [] })
     await flushPromises()
     expect(wrapper.findAll('tbody tr')).toHaveLength(2)
   })
 
   it('offers inline retry after failure and distinguishes an empty response', async () => {
-    fetchModelRanking.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ range: '7d', items: [] })
+    fetchModelRanking.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ range: '7d', family: 'gemini', group_count: 2, items: [] })
     const wrapper = render()
     await flushPromises()
     expect(wrapper.get('[role=alert] p').text()).toBe('modelRanking.loadFailed')
@@ -89,6 +89,19 @@ describe('model ranking presentation', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('modelRanking.empty')
     expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(wrapper.get('.model-ranking-empty .p-icon').exists()).toBe(true)
+    expect(wrapper.find('.model-ranking-empty .p-illustration').exists()).toBe(false)
+  })
+
+  it('requests the chosen family and explains when no groups are configured', async () => {
+    fetchModelRanking.mockResolvedValueOnce({ range: '7d', family: 'gemini', group_count: 2, items })
+    fetchModelRanking.mockResolvedValueOnce({ range: '7d', family: 'claude', group_count: 0, items: [] })
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('[role="tab"][data-value="claude"]').trigger('click')
+    await flushPromises()
+    expect(fetchModelRanking).toHaveBeenLastCalledWith('7d', 'claude')
+    expect(wrapper.text()).toContain('modelRanking.noGroups')
   })
 
   it('creates the key for the original group and supports copying without exposing the secret', async () => {

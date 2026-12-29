@@ -2,55 +2,53 @@
   <AppLayout>
     <div class="admin-operations admin-workspace-page min-w-0">
       <TablePageLayout passion>
+      <template #header>
+        <PPageHeader :title="t('admin.channels.title')" />
+      </template>
       <template #filters>
-        <div class="admin-toolbar">
-          <!-- Left: Search + Filters -->
-          <div class="admin-toolbar-group flex-1">
-            <div class="relative w-full sm:w-64">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-              />
-              <input
-                v-model="searchQuery"
-                type="text"
-                :placeholder="t('admin.channels.searchChannels', 'Search channels...')"
-                class="input pl-10"
-                @input="handleSearch"
-              />
-            </div>
-
-            <Select passion :aria-label="t('admin.channels.allStatus', 'All Status')"
+        <AdminListToolbar
+          :active-filters="filters.status ? 1 : 0"
+          filter-id="channels-list-filters"
+        >
+          <template #search>
+            <PSearchInput
+              v-model="searchQuery"
+              :placeholder="t('admin.channels.searchChannels', 'Search channels...')"
+              :label="t('admin.channels.searchChannels', 'Search channels...')"
+              :clear-label="t('common.clear', 'Clear')"
+              @search="handleSearch"
+            />
+          </template>
+          <template #filters>
+            <PSelect
+              :label="t('admin.channels.allStatus', 'All Status')"
               v-model="filters.status"
               :options="statusFilterOptions"
               :placeholder="t('admin.channels.allStatus', 'All Status')"
-              class="w-40"
-              @change="loadChannels"
+              class="w-full sm:w-40"
+              @update:model-value="loadChannels"
             />
-          </div>
-
-          <!-- Right: Actions -->
-          <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
+          </template>
+          <template #actions>
             <PIconButton icon="refresh" :label="t('common.refresh', 'Refresh')" :loading="loading" @click="loadChannels" />
             <PButton @click="openCreateDialog" variant="primary">
-              <Icon name="plus" size="md" class="mr-2" />
+              <template #leading><PIcon name="plus" size="small" /></template>
               {{ t('admin.channels.createChannel', 'Create Channel') }}
             </PButton>
-          </div>
-        </div>
+          </template>
+        </AdminListToolbar>
       </template>
 
       <template #table>
-        <DataTable passion :desktop-breakpoint="1024"
+        <PDataTable
           :columns="columns"
-          :data="channels"
+          :rows="channels"
+          row-key="id"
+          :caption="t('admin.channels.title')"
+          mobile-layout="records"
           :loading="loading"
-          :server-side-sort="true"
-          :mobile-layout="{ title: 'name', subtitle: 'description', status: 'status', summary: ['group_count', 'pricing_count'] }"
-          default-sort-key="created_at"
-          default-sort-order="desc"
-          @sort="handleSort"
+          :sort="{ key: sortState.sort_by, direction: sortState.sort_order }"
+          @update:sort="handleChannelSort"
         >
           <template #cell-name="{ value }">
             <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
@@ -119,26 +117,33 @@
               </template>
             </PEmptyState>
           </template>
-        </DataTable>
+        </PDataTable>
       </template>
 
       <template #pagination>
-        <Pagination passion
+        <PPagination
           v-if="pagination.total > 0"
           :page="pagination.page"
           :total="pagination.total"
           :page-size="pagination.page_size"
+          :page-size-options="[20, 50, 100]"
+          :label="t('pagination.navigation')"
+          :previous-label="t('pagination.previous')"
+          :next-label="t('pagination.next')"
+          :size-label="t('pagination.perPage')"
+          :page-label="page => t('pagination.goToPage', { page })"
           @update:page="handlePageChange"
-          @update:pageSize="handlePageSizeChange"
+          @update:page-size="handlePageSizeChange"
         />
       </template>
       </TablePageLayout>
     </div>
 
     <!-- Create/Edit Dialog -->
-    <BaseDialog
-      :show="showDialog"
+    <PDialog
+      :open="showDialog"
       :title="editingChannel ? t('admin.channels.editChannel', 'Edit Channel') : t('admin.channels.createChannel', 'Create Channel')"
+      :close-label="t('common.close')"
       width="extra-wide"
       @close="closeDialog"
     >
@@ -173,32 +178,30 @@
           <!-- Basic Settings Tab -->
           <div v-show="activeTab === 'basic'" class="admin-form-group space-y-5">
             <!-- Name -->
-            <div>
-              <label class="input-label">{{ t('admin.channels.form.name', 'Name') }} <span class="text-red-500">*</span></label>
-              <input
+            <PFormField v-slot="field" id="channel-name" :label="t('admin.channels.form.name', 'Name')" required>
+              <PInput
+                :id="field.controlId"
                 v-model="form.name"
                 type="text"
                 required
-                class="input"
                 :placeholder="t('admin.channels.form.namePlaceholder', 'Enter channel name')"
               />
-            </div>
+            </PFormField>
 
             <!-- Description -->
-            <div>
-              <label class="input-label">{{ t('admin.channels.form.description', 'Description') }}</label>
-              <textarea
+            <PFormField v-slot="field" id="channel-description" :label="t('admin.channels.form.description', 'Description')">
+              <PTextarea
+                :id="field.controlId"
                 v-model="form.description"
-                rows="2"
-                class="input"
+                :rows="2"
                 :placeholder="t('admin.channels.form.descriptionPlaceholder', 'Optional description')"
-              ></textarea>
-            </div>
+              />
+            </PFormField>
 
             <!-- Status (edit only) -->
             <div v-if="editingChannel">
               <label class="input-label">{{ t('admin.channels.form.status', 'Status') }}</label>
-              <Select passion v-model="form.status" :options="statusEditOptions" />
+              <PSelect v-model="form.status" :label="t('admin.channels.form.status', 'Status')" :options="statusEditOptions" />
             </div>
 
             <!-- Model Restriction -->
@@ -235,7 +238,7 @@
             <!-- Billing Basis -->
             <div>
               <label class="input-label">{{ t('admin.channels.form.billingModelSource', 'Billing Basis') }}</label>
-              <Select passion v-model="form.billing_model_source" :options="billingModelSourceOptions" />
+              <PSelect v-model="form.billing_model_source" :label="t('admin.channels.form.billingModelSource', 'Billing Basis')" :options="billingModelSourceOptions" />
               <p class="mt-1 text-xs text-gray-400">
                 {{ t('admin.channels.form.billingModelSourceHint', 'Controls which model name is used for pricing lookup') }}
               </p>
@@ -386,9 +389,10 @@
                   </p>
                 </div>
                 <div class="w-36 flex-shrink-0">
-                  <Select passion
+                  <PSelect
                     v-model="section.codex_video_read_bridge"
                     data-testid="channel-codex-video-read-bridge-select"
+                    :label="t('admin.channels.form.codexVideoReadBridge')"
                     :options="codexVideoReadBridgeOptions"
                   />
                 </div>
@@ -430,22 +434,22 @@
                   :key="srcModel"
                   class="flex items-center gap-2"
                 >
-                  <input
-                    :value="srcModel"
+                  <PInput
+                    :model-value="String(srcModel ?? '')"
                     type="text"
-                    class="input flex-1 text-xs"
+                    class="flex-1 text-xs"
                     :class="platformTextClass(section.platform)"
                     :placeholder="t('admin.channels.form.mappingSource', 'Source model')"
-                    @change="renameMappingKey(sIdx, srcModel, ($event.target as HTMLInputElement).value)"
+                    @update:model-value="renameMappingKey(sIdx, srcModel, $event)"
                   />
                   <span class="text-gray-400 text-xs">→</span>
-                  <input
-                    :value="section.model_mapping[srcModel]"
+                  <PInput
+                    :model-value="String(section.model_mapping[srcModel] ?? '')"
                     type="text"
-                    class="input flex-1 text-xs"
+                    class="flex-1 text-xs"
                     :class="platformTextClass(section.platform)"
                     :placeholder="t('admin.channels.form.mappingTarget', 'Target model')"
-                    @input="section.model_mapping[srcModel] = ($event.target as HTMLInputElement).value"
+                    @update:model-value="section.model_mapping[srcModel] = $event"
                   />
                   <button
                     type="button"
@@ -581,12 +585,12 @@
                   </div>
                   <!-- Account search input -->
                   <div class="relative mt-1 rule-account-search-container">
-                    <input
-                      v-model="ruleAccountSearchKeyword[`${section.platform}-${ruleIndex}`]"
+                    <PInput
+                      :model-value="String(ruleAccountSearchKeyword[`${section.platform}-${ruleIndex}`] ?? '')"
                       type="text"
-                      class="input text-sm"
+                      class="text-sm"
                       :placeholder="t('admin.channels.form.searchAccountPlaceholder')"
-                      @input="onRuleAccountSearchInput(section.platform, ruleIndex)"
+                      @update:model-value="ruleAccountSearchKeyword[`${section.platform}-${ruleIndex}`] = $event; onRuleAccountSearchInput(section.platform, ruleIndex)"
                       @focus="onRuleAccountSearchFocus(section.platform, ruleIndex)"
                     />
                     <!-- Search results dropdown -->
@@ -660,7 +664,7 @@
           </PButton>
         </div>
       </template>
-    </BaseDialog>
+    </PDialog>
 
     <!-- Delete Confirmation -->
     <ConfirmDialog
@@ -677,7 +681,8 @@
 </template>
 
 <script setup lang="ts">
-import { PButton, PEmptyState, PIcon, PIconButton } from '@/components/passion'
+import { PButton, PDataTable, PDialog, PEmptyState, PFormField, PIcon, PIconButton, PInput, PPageHeader, PPagination, PSearchInput, PSelect, PTextarea } from '@/components/passion'
+import type { PDataTableColumn, PDataTableSort } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -687,19 +692,15 @@ import type { Channel, ChannelModelPricing, CreateChannelRequest, UpdateChannelR
 import type { PricingFormEntry } from '@/components/admin/channel/types'
 import { apiIntervalsToForm, apiTimePricingToForm, createDefaultTimePricingForm, findModelConflict, formIntervalsToAPI, formReasoningEffortMultipliersToAPI, formTimePricingToAPI, isValidPositiveMultiplier, mTokToPerToken, perTokenToMTok, toNullableNumber, validateIntervals, validateReasoningEffortMultipliers, validateTimePricing } from '@/components/admin/channel/types'
 import type { AdminGroup, GroupPlatform } from '@/types'
-import type { Column } from '@/components/common/types'
 import { platformTextClass, platformBadgeLightClass, platformLabel as catalogPlatformLabel } from '@/utils/platformColors'
 import { listPlatformIds, supportsPricingModelSync } from '@/constants/platformCatalog'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import DataTable from '@/components/common/DataTable.vue'
-import Pagination from '@/components/common/Pagination.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import Toggle from '@/components/common/Toggle.vue'
+import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
@@ -759,14 +760,14 @@ interface PlatformSection {
 }
 
 // ── Table columns ──
-const columns = computed<Column[]>(() => [
-  { key: 'name', label: t('admin.channels.columns.name', 'Name'), sortable: true },
-  { key: 'description', label: t('admin.channels.columns.description', 'Description'), sortable: false },
-  { key: 'status', label: t('admin.channels.columns.status', 'Status'), sortable: true },
-  { key: 'group_count', label: t('admin.channels.columns.groups', 'Groups'), sortable: false },
-  { key: 'pricing_count', label: t('admin.channels.columns.pricing', 'Pricing'), sortable: false },
-  { key: 'created_at', label: t('admin.channels.columns.createdAt', 'Created'), sortable: true },
-  { key: 'actions', label: t('admin.channels.columns.actions', 'Actions'), sortable: false }
+const columns = computed<PDataTableColumn<Channel>[]>(() => [
+  { key: 'name', label: t('admin.channels.columns.name', 'Name'), sortable: true, mobileRole: 'identity' },
+  { key: 'description', label: t('admin.channels.columns.description', 'Description'), sortable: false, mobileRole: 'detail' },
+  { key: 'status', label: t('admin.channels.columns.status', 'Status'), sortable: true, mobileRole: 'status' },
+  { key: 'group_count', label: t('admin.channels.columns.groups', 'Groups'), sortable: false, mobileRole: 'summary' },
+  { key: 'pricing_count', label: t('admin.channels.columns.pricing', 'Pricing'), sortable: false, mobileRole: 'summary' },
+  { key: 'created_at', label: t('admin.channels.columns.createdAt', 'Created'), sortable: true, mobileRole: 'detail' },
+  { key: 'actions', label: t('admin.channels.columns.actions', 'Actions'), sortable: false, mobileRole: 'actions' }
 ])
 
 const statusFilterOptions = computed(() => [
@@ -1547,6 +1548,11 @@ function handleSort(key: string, order: 'asc' | 'desc') {
   loadChannels()
 }
 
+function handleChannelSort(sort: PDataTableSort | null) {
+  if (!sort) return
+  handleSort(sort.key, sort.direction)
+}
+
 // ── Dialog ──
 function resetForm() {
   form.name = ''
@@ -1922,17 +1928,8 @@ onUnmounted(() => {
 }
 
 .channel-tab-strip {
-  border-bottom: 1px solid rgba(191, 219, 254, 0.7);
-  background:
-    linear-gradient(180deg, rgba(239, 246, 255, 0.78), rgba(255, 255, 255, 0.96)),
-    rgba(255, 255, 255, 0.92);
-}
-
-:global(.dark .channel-tab-strip) {
-  border-bottom-color: rgba(96, 165, 250, 0.14);
-  background:
-    linear-gradient(180deg, rgba(30, 64, 175, 0.14), rgba(2, 6, 23, 0.92)),
-    rgba(15, 23, 42, 0.88);
+  border-bottom: 1px solid var(--p-color-border-subtle);
+  background: var(--p-color-surface);
 }
 
 .channel-tab {
@@ -1940,10 +1937,18 @@ onUnmounted(() => {
 }
 
 .channel-tab-active {
-  @apply border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-300;
+  border-color: var(--p-color-text);
+  color: var(--p-color-text);
 }
 
 .channel-tab-inactive {
-  @apply border-transparent text-gray-500 hover:border-primary-300 hover:text-primary-700 dark:text-gray-400 dark:hover:border-primary-500/40 dark:hover:text-primary-200;
+  border-color: transparent;
+  color: var(--p-color-text-secondary);
+}
+
+.channel-tab-inactive:hover {
+  border-color: var(--p-color-border-control);
+  color: var(--p-color-text);
+  background: var(--p-color-hover);
 }
 </style>

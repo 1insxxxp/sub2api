@@ -1,23 +1,30 @@
 /** @type {import('tailwindcss').Config} */
+const themeAccentColor = (shade) => ({ opacityValue } = {}) => {
+  const color = `var(--brand-${shade})`
+  const opacity = Number(opacityValue)
+  if (!Number.isFinite(opacity)) return color
+  return `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)`
+}
+
 export default {
   content: ['./index.html', './src/**/*.{vue,js,ts,jsx,tsx}'],
   darkMode: 'class',
   theme: {
     extend: {
       colors: {
-        // 主色调 - Electric Blue + Slate/Cyan 科技蓝灰系
+        // Theme-aware brand scale. Values are supplied by global appearance tokens.
         primary: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          200: '#bfdbfe',
-          300: '#93c5fd',
-          400: '#60a5fa',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
-          800: '#1e40af',
-          900: '#1e3a8a',
-          950: '#172554'
+          50: themeAccentColor(50),
+          100: themeAccentColor(100),
+          200: themeAccentColor(200),
+          300: themeAccentColor(300),
+          400: themeAccentColor(400),
+          500: themeAccentColor(500),
+          600: themeAccentColor(600),
+          700: themeAccentColor(700),
+          800: themeAccentColor(800),
+          900: themeAccentColor(900),
+          950: themeAccentColor(950)
         },
         // 辅助色 - 深蓝灰
         accent: {
@@ -67,23 +74,23 @@ export default {
       boxShadow: {
         glass: '0 8px 32px rgba(0, 0, 0, 0.08)',
         'glass-sm': '0 4px 16px rgba(0, 0, 0, 0.06)',
-        glow: '0 0 20px rgba(59, 130, 246, 0.25)',
-        'glow-lg': '0 0 40px rgba(14, 116, 144, 0.28)',
-        brand: '0 12px 30px rgba(37, 99, 235, 0.28)',
-        'brand-soft': '0 10px 26px rgba(37, 99, 235, 0.14)',
+        glow: '0 0 20px rgb(var(--brand-rgb) / 25%)',
+        'glow-lg': '0 0 40px rgb(var(--brand-rgb) / 28%)',
+        brand: '0 12px 30px rgb(var(--brand-rgb) / 28%)',
+        'brand-soft': '0 10px 26px rgb(var(--brand-rgb) / 14%)',
         card: '0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06)',
         'card-hover': '0 16px 42px rgba(15, 23, 42, 0.1)',
         'inner-glow': 'inset 0 1px 0 rgba(255, 255, 255, 0.1)'
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'gradient-primary': 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-        'gradient-brand': 'linear-gradient(135deg, #2563eb 0%, #3b82f6 54%, #06b6d4 100%)',
+        'gradient-primary': 'linear-gradient(135deg, var(--brand-600) 0%, var(--brand-500) 100%)',
+        'gradient-brand': 'linear-gradient(135deg, var(--brand-600) 0%, var(--brand-500) 54%, var(--brand-cyan) 100%)',
         'gradient-dark': 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
         'gradient-glass':
           'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%)',
         'mesh-gradient':
-          'radial-gradient(at 40% 20%, rgba(59, 130, 246, 0.14) 0px, transparent 50%), radial-gradient(at 80% 0%, rgba(14, 116, 144, 0.1) 0px, transparent 50%), radial-gradient(at 0% 50%, rgba(6, 182, 212, 0.08) 0px, transparent 50%)'
+          'radial-gradient(at 40% 20%, rgb(var(--brand-rgb) / 14%) 0px, transparent 50%), radial-gradient(at 80% 0%, rgb(var(--brand-rgb) / 10%) 0px, transparent 50%), radial-gradient(at 0% 50%, rgb(var(--brand-rgb) / 8%) 0px, transparent 50%)'
       },
       animation: {
         'fade-in': 'fadeIn 0.3s ease-out',

@@ -60,6 +60,10 @@ vi.mock('@/stores/app', () => ({
   }),
 }))
 
+vi.mock('@/components/admin/checkin/CheckinRiskPanel.vue', () => ({
+  default: { template: '<section data-test="checkin-risk-stub" />' },
+}))
+
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
@@ -123,10 +127,15 @@ describe('Admin CheckinsView', () => {
       tiers: [{ amount: 1, probability: 100, sort_order: 1 }],
       streak_enabled: false,
       streak_rules: [],
+      streak_reward_end_at: '2027-01-01T00:00:00+08:00',
       usage_rebate_enabled: true,
       usage_rebate_rate_percent: 8,
       usage_rebate_cap: 8,
       total_reward_cap: 10,
+      reward_mode: 'legacy',
+      effective_reward_mode: 'legacy',
+      scheduled_reward_mode: 'consumption_based',
+      scheduled_reward_date: '2027-01-01',
       probability_total: 100,
       preview: { min_reward: 1, max_reward: 1, average_reward: 1 },
     }
@@ -264,9 +273,48 @@ describe('Admin CheckinsView', () => {
     expect(wrapper.find('[data-test="admin-page-hero"]').exists()).toBe(false)
     expect(wrapper.find('.admin-page-hero').exists()).toBe(false)
     expect(wrapper.find('[data-test="checkins-action-toolbar"]').classes()).toContain('admin-toolbar-surface')
+    expect(wrapper.find('[data-test="checkin-records-toolbar"] .p-query').exists()).toBe(true)
+    expect(wrapper.find('[data-test="checkin-records-toolbar"] .p-field input[type="date"]').exists()).toBe(true)
     expect(wrapper.findAll('.checkins-stat-card').length).toBeGreaterThan(0)
     expect(wrapper.findAll('.admin-toolbar-surface').length).toBeGreaterThan(0)
     expect(wrapper.findAll('.admin-panel-header').length).toBeGreaterThan(0)
+  })
+
+  it('keeps reward and streak removal in the unsaved form through shared icon controls', async () => {
+    const config = await getConfig()
+    getConfig.mockResolvedValueOnce({
+      ...config,
+      tiers: [
+        { amount: 0.5, probability: 50, sort_order: 1 },
+        { amount: 1, probability: 50, sort_order: 2 },
+      ],
+      streak_enabled: true,
+      streak_rules: [{ day: 7, lottery_attempts: 1 }, { day: 30, lottery_attempts: 3 }],
+    })
+    const wrapper = mount(CheckinsView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          DataTable: DataTableStub,
+          Pagination: true,
+          Icon: true,
+        },
+      },
+    })
+    await flushPromises()
+
+    const tierActions = wrapper.findAll('[data-test="remove-reward-tier"]')
+    expect(tierActions).toHaveLength(2)
+    expect(tierActions[0].attributes('aria-label')).toBe('common.delete')
+    await tierActions[0].trigger('click')
+    expect(wrapper.findAll('[data-test="remove-reward-tier"]')).toHaveLength(1)
+    expect(wrapper.get('[data-test="remove-reward-tier"]').attributes('disabled')).toBeDefined()
+
+    expect(wrapper.findAll('[data-test="remove-streak-rule"]')).toHaveLength(2)
+    await wrapper.findAll('[data-test="remove-streak-rule"]')[0].trigger('click')
+    expect(wrapper.findAll('[data-test="remove-streak-rule"]')).toHaveLength(1)
+    expect(updateConfig).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('mounts campaign management between baseline settings and records without coupling mutations to config saving', async () => {
@@ -348,6 +396,10 @@ describe('Admin CheckinsView', () => {
       usage_rebate_rate_percent: 0,
       usage_rebate_cap: 0,
       total_reward_cap: 0,
+      reward_mode: 'legacy',
+      effective_reward_mode: 'legacy',
+      scheduled_reward_mode: 'consumption_based',
+      scheduled_reward_date: '2027-01-01',
       probability_total: 100,
       preview: { min_reward: 2.5, max_reward: 4, average_reward: 3.1 },
     })
@@ -447,6 +499,91 @@ describe('Admin CheckinsView', () => {
     expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
       min_daily_usage_count: 8,
     }))
+  })
+
+  it('loads and saves the active and scheduled check-in reward modes', async () => {
+    const wrapper = mount(CheckinsView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          DataTable: DataTableStub,
+          Pagination: true,
+          Icon: true,
+        },
+      },
+    })
+
+    await flushPromises()
+    expect((wrapper.get('[data-test="checkin-reward-mode"]').element as HTMLSelectElement).value).toBe('legacy')
+    expect((wrapper.get('[data-test="checkin-schedule-enabled"]').element as HTMLInputElement).checked).toBe(true)
+    expect((wrapper.get('[data-test="checkin-scheduled-reward-date"]').element as HTMLInputElement).value).toBe('2027-01-01')
+
+    await wrapper.get('[data-test="checkin-reward-mode"]').setValue('consumption_based')
+    await wrapper.get('[data-test="checkin-scheduled-reward-mode"]').setValue('legacy')
+    await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
+    await flushPromises()
+
+    expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
+      reward_mode: 'consumption_based',
+      scheduled_reward_mode: 'legacy',
+      scheduled_reward_date: '2027-01-01',
+    }))
+  })
+
+  it('shows the default streak reward countdown and persists Beijing time', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-29T00:00:00+08:00'))
+    getConfig.mockResolvedValueOnce({
+      enabled: true,
+      min_total_usage_usd: 0,
+      min_total_recharge_usd: 0,
+      min_daily_usage_count: 0,
+      min_daily_usage_bypass_weekdays: [],
+      whitelist: [],
+      tiers: [{ amount: 1, probability: 100, sort_order: 1 }],
+      streak_enabled: true,
+      streak_rules: [{ day: 7, lottery_attempts: 1 }],
+      streak_reward_end_at: '2027-01-01T00:00:00+08:00',
+      usage_rebate_enabled: false,
+      usage_rebate_rate_percent: 0,
+      usage_rebate_cap: 0,
+      total_reward_cap: 1,
+      reward_mode: 'legacy',
+      effective_reward_mode: 'legacy',
+      scheduled_reward_mode: '',
+      scheduled_reward_date: '',
+      probability_total: 100,
+      preview: { min_reward: 1, max_reward: 1, average_reward: 1 },
+    })
+    try {
+      const wrapper = mount(CheckinsView, {
+        global: {
+          stubs: {
+            AppLayout: { template: '<div><slot /></div>' },
+            DataTable: DataTableStub,
+            Pagination: true,
+            Icon: true,
+          },
+        },
+      })
+
+      await flushPromises()
+
+      const endAtInput = wrapper.get('[data-test="streak-reward-end-at"]')
+      expect((endAtInput.element as HTMLInputElement).value).toBe('2027-01-01T00:00')
+      expect(wrapper.get('[data-test="streak-reward-countdown"]').text()).toContain('admin.checkins.streakRewardCountdown')
+
+      await endAtInput.setValue('2027-01-02T12:30')
+      await wrapper.get('[data-test="save-checkin-config"]').trigger('click')
+      await flushPromises()
+
+      expect(updateConfig).toHaveBeenCalledWith(expect.objectContaining({
+        streak_reward_end_at: '2027-01-02T12:30:00+08:00',
+      }))
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('loads and saves normalized check-in whitelist entries', async () => {

@@ -980,12 +980,23 @@ function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'cri
 </template>
 
 <style scoped>
-.ops-overview { display: grid; gap: 20px; min-width: 0; container-type: inline-size; color: var(--p-color-text); }
+.ops-overview {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  container-type: inline-size;
+  padding: 16px;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+  color: var(--p-color-text);
+}
 .ops-toolbar, .ops-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.ops-toolbar { padding-block-end: 12px; border-bottom: 1px solid var(--p-color-border-subtle); }
 .ops-filters { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.3fr) minmax(130px, 1fr); gap: 8px; max-width: 100%; }
 .ops-filters > * { min-width: 0; }
 .ops-refresh-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12px; color: var(--p-color-text-secondary); }
-.ops-health-traffic { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); border-block: 1px solid var(--p-color-border-subtle); }
+.ops-health-traffic { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); border-bottom: 1px solid var(--p-color-border-subtle); }
 .ops-health, .ops-traffic { display: grid; align-content: start; gap: 16px; padding: 20px 0; min-width: 0; }
 .ops-traffic { padding-left: 24px; margin-left: 24px; border-left: 1px solid var(--p-color-border-subtle); }
 .ops-section-heading h2, .ops-resources h2 { margin: 0; font-size: 13px; font-weight: 600; }
@@ -996,14 +1007,14 @@ function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'cri
 .ops-traffic-summary > div, .ops-submetrics > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
 .ops-traffic-summary dt, .ops-submetrics dt, .ops-muted { color: var(--p-color-text-secondary); }
 .ops-traffic-summary dd, .ops-submetrics dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ops-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.ops-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .ops-metric { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; padding-bottom: 16px; border-bottom: 1px solid var(--p-color-border-subtle); }
 .ops-metric .p-button { align-self: start; margin-top: auto; }
 .ops-submetrics { display: grid; gap: 6px; }
 .ops-value { display: block; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ops-value strong { font-weight: inherit; }
 .ops-metric > p { margin: 0; font-size: 12px; }
-.ops-resources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; }
+.ops-resources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .ops-resources > section { display: grid; align-content: start; gap: 8px; min-width: 0; border-bottom: 1px solid var(--p-color-border-subtle); padding-block: 8px 16px; }
 .ops-resources strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ops-resources p { margin: 0; font-size: 12px; color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
@@ -1019,6 +1030,6 @@ function diagnosisTone(type: DiagnosisItem['type']): Tone { return type === 'cri
 .ops-overview[data-fullscreen=true] { padding: 24px; }
 @container (max-width: 1000px) { .ops-metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 720px) { .ops-metric-grid, .ops-resources { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ops-health-traffic { grid-template-columns: 1fr; } .ops-traffic { margin: 0; padding-left: 0; border-left: 0; border-top: 1px solid var(--p-color-border-subtle); } .ops-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; } }
-@container (max-width: 420px) { .ops-filters { grid-template-columns: 1fr; } .ops-metric-grid { gap: 16px; } .ops-traffic .ops-section-heading { display: grid; } .ops-live-metrics { gap: 12px; } }
+@container (max-width: 420px) { .ops-overview { padding: 12px; } .ops-filters { grid-template-columns: 1fr; } .ops-metric-grid { gap: 16px; } .ops-traffic .ops-section-heading { display: grid; } .ops-live-metrics { gap: 12px; } }
 @media (pointer: coarse) { .ops-disclosure summary { min-height: 44px; } }
 </style>

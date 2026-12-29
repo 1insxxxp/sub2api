@@ -12,7 +12,7 @@
           :aria-expanded="isMobileViewport ? appStore.mobileOpen : !appStore.sidebarCollapsed"
           @click="toggleNavigation"
         >
-          <Icon :name="isMobileViewport && appStore.mobileOpen ? 'x' : 'menu'" size="md" />
+          <Icon :name="sidebarToggleIcon" size="md" />
         </button>
 
         <div class="app-header-page-title min-w-0">
@@ -25,7 +25,7 @@
 
       <div class="app-header-actions">
         <div data-test="header-locale-switcher">
-          <LocaleSwitcher />
+          <PublicPreferences :show-theme="false" />
         </div>
         <PIconButton
           data-test="header-theme-toggle"
@@ -35,6 +35,7 @@
           :tooltip="false"
           @click="appStore.setTheme(!appStore.isDarkTheme)"
         />
+        <HeaderBalance v-if="user" :amount="user.balance" />
         <AnnouncementBell v-if="user" />
       </div>
     </div>
@@ -50,7 +51,8 @@ import { useAppStore, useAuthStore } from '@/stores'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import { PIconButton } from '@/components/passion'
 import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
-import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
+import PublicPreferences from './PublicPreferences.vue'
+import HeaderBalance from './HeaderBalance.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { resolveRouteMetaKeys } from '@/router/title'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
@@ -66,6 +68,10 @@ const user = computed(() => authStore.user)
 const sidebarToggleLabel = computed(() => {
   if (isMobileViewport.value) return t('common.toggleMenu')
   return t(appStore.sidebarCollapsed ? 'common.expand' : 'common.collapse')
+})
+const sidebarToggleIcon = computed(() => {
+  if (isMobileViewport.value) return appStore.mobileOpen ? 'x' : 'menu'
+  return appStore.sidebarCollapsed ? 'panelLeftOpen' : 'panelLeftClose'
 })
 
 const routeMetaKeys = computed(() => resolveRouteMetaKeys(route, {

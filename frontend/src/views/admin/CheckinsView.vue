@@ -1,15 +1,34 @@
 <template>
   <AppLayout>
     <div class="admin-operations checkins-admin-page space-y-6">
+      <PPageHeader :title="t('admin.checkins.title')" :description="t('admin.checkins.description')">
+        <template #actions>
+          <PButton
+            type="button"
+            :disabled="configLoading || statsLoading || recordsLoading || blacklistLoading"
+            @click="refreshAll"
+          >
+            <Icon name="refresh" size="sm" :class="(configLoading || statsLoading || recordsLoading || blacklistLoading) ? 'animate-spin' : ''" />
+            {{ t('common.refresh') }}
+          </PButton>
+          <PButton
+            type="button"
+            data-test="save-checkin-config"
+            variant="primary"
+            :disabled="configSaving || configLoading"
+            @click="handleSaveConfig"
+          >
+            <Icon name="check" size="sm" />
+            {{ configSaving ? t('common.saving') : t('common.save') }}
+          </PButton>
+        </template>
+      </PPageHeader>
       <div class="admin-toolbar-surface" data-test="checkins-action-toolbar">
         <div class="admin-toolbar">
           <div class="admin-toolbar-group flex-1">
-            <span
-              class="checkins-status-pill inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold"
-              :class="configForm.enabled ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200' : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-300'"
-            >
+            <PBadge :tone="configForm.enabled ? 'success' : 'neutral'">
               {{ configForm.enabled ? t('admin.checkins.enabledStatus') : t('admin.checkins.disabledStatus') }}
-            </span>
+            </PBadge>
             <span class="admin-page-meta-chip">
               <span>{{ t('admin.checkins.activeBlacklist') }}</span>
               <strong>{{ stats?.active_blacklist_count ?? 0 }}</strong>
@@ -20,26 +39,6 @@
             </span>
           </div>
 
-          <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
-            <PButton
-              type="button"
-              :disabled="configLoading || statsLoading || recordsLoading || blacklistLoading"
-              @click="refreshAll"
-            >
-              <Icon name="refresh" size="sm" :class="(configLoading || statsLoading || recordsLoading || blacklistLoading) ? 'animate-spin' : ''" />
-              {{ t('common.refresh') }}
-            </PButton>
-            <PButton
-              type="button"
-              data-test="save-checkin-config"
-              variant="primary"
-              :disabled="configSaving || configLoading"
-              @click="handleSaveConfig"
-            >
-              <Icon name="check" size="sm" />
-              {{ configSaving ? t('common.saving') : t('common.save') }}
-            </PButton>
-          </div>
         </div>
       </div>
 
@@ -62,7 +61,7 @@
               </p>
             </div>
             <div
-              class="flex h-9 w-9 items-center justify-center rounded-lg"
+              class="checkins-stat-icon"
               :class="item.iconClass"
             >
               <Icon :name="item.icon" size="sm" />
@@ -71,7 +70,7 @@
         </div>
       </div>
 
-      <section class="grid gap-6 xl:grid-cols-[minmax(280px,360px),1fr]">
+      <section class="checkins-rule-layout">
         <div class="admin-surface checkins-editor-card">
           <div class="admin-panel-header">
             <div class="flex items-center gap-3">
@@ -108,6 +107,65 @@
                 class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               />
             </label>
+
+            <section class="admin-form-section space-y-4 p-4" data-test="checkin-reward-mode-settings">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
+                    {{ t('admin.checkins.rewardModeTitle') }}
+                  </h4>
+                  <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">
+                    {{ t('admin.checkins.rewardModeHint') }}
+                  </p>
+                </div>
+                <PBadge :tone="effectiveRewardMode === 'consumption_based' ? 'success' : 'neutral'">
+                  {{ t(effectiveRewardMode === 'consumption_based' ? 'admin.checkins.consumptionMode' : 'admin.checkins.legacyMode') }}
+                </PBadge>
+              </div>
+
+              <div>
+                <label class="input-label" for="checkin-reward-mode">{{ t('admin.checkins.immediateRewardMode') }}</label>
+                <select id="checkin-reward-mode" v-model="configForm.reward_mode" data-test="checkin-reward-mode" class="input">
+                  <option value="legacy">{{ t('admin.checkins.legacyMode') }}</option>
+                  <option value="consumption_based">{{ t('admin.checkins.consumptionMode') }}</option>
+                </select>
+              </div>
+
+              <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                <input
+                  v-model="configForm.schedule_enabled"
+                  data-test="checkin-schedule-enabled"
+                  type="checkbox"
+                  class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                />
+                {{ t('admin.checkins.scheduleRewardMode') }}
+              </label>
+
+              <div v-if="configForm.schedule_enabled" class="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label class="input-label" for="checkin-scheduled-reward-mode">{{ t('admin.checkins.scheduledRewardMode') }}</label>
+                  <select
+                    id="checkin-scheduled-reward-mode"
+                    v-model="configForm.scheduled_reward_mode"
+                    data-test="checkin-scheduled-reward-mode"
+                    class="input"
+                  >
+                    <option value="legacy">{{ t('admin.checkins.legacyMode') }}</option>
+                    <option value="consumption_based">{{ t('admin.checkins.consumptionMode') }}</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="input-label" for="checkin-scheduled-reward-date">{{ t('admin.checkins.scheduledRewardDate') }}</label>
+                  <input
+                    id="checkin-scheduled-reward-date"
+                    v-model="configForm.scheduled_reward_date"
+                    data-test="checkin-scheduled-reward-date"
+                    type="date"
+                    class="input"
+                  />
+                </div>
+              </div>
+            </section>
 
             <div>
               <label class="input-label">{{ t('admin.checkins.minTotalUsageUsd') }}</label>
@@ -259,8 +317,8 @@
                 </PButton>
               </div>
 
-              <div class="checkins-grid-panel overflow-hidden rounded-lg border border-gray-100 dark:border-dark-700">
-                <div class="grid grid-cols-[minmax(92px,1fr),minmax(92px,1fr),minmax(76px,96px)] gap-3 bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-500 dark:bg-dark-700/60 dark:text-dark-300">
+              <div class="checkins-grid-panel">
+                <div class="checkins-tier-row checkins-tier-heading">
                   <span>{{ t('admin.checkins.rewardAmountUsd') }}</span>
                   <span>{{ t('admin.checkins.probabilityPercent') }}</span>
                   <span class="text-right">{{ t('admin.checkins.columns.actions') }}</span>
@@ -268,7 +326,7 @@
                 <div
                   v-for="(tier, index) in configForm.tiers"
                   :key="`reward-tier-${index}`"
-                  class="grid grid-cols-[minmax(92px,1fr),minmax(92px,1fr),minmax(76px,96px)] items-center gap-3 border-t border-gray-100 px-3 py-2 dark:border-dark-700"
+                  class="checkins-tier-row"
                 >
                   <div class="flex items-center gap-2">
                     <span class="hidden min-w-8 text-xs font-semibold text-gray-400 sm:inline">
@@ -278,15 +336,13 @@
                   </div>
                   <input v-model.number="tier.probability" type="number" min="0.01" step="0.01" class="input h-9" />
                   <div class="flex justify-end">
-                    <PButton
-                      type="button"
-                      size="compact" class="px-2"
+                    <PIconButton
+                      icon="trash"
+                      data-test="remove-reward-tier"
                       :disabled="configForm.tiers.length <= 1"
-                      :title="t('common.delete')"
+                      :label="t('common.delete')"
                       @click="removeRewardTier(index)"
-                    >
-                      <Icon name="trash" size="sm" />
-                    </PButton>
+                    />
                   </div>
                 </div>
               </div>
@@ -361,7 +417,7 @@
                 </div>
 
                 <div class="admin-form-section !space-y-0 overflow-hidden">
-                  <div class="grid grid-cols-[minmax(0,1fr),minmax(84px,auto),minmax(96px,auto)] gap-3 border-b border-gray-100 px-3 py-2 text-xs font-semibold text-gray-500 dark:border-dark-700 dark:text-dark-300">
+                  <div class="checkins-rebate-row text-xs font-semibold text-gray-500 dark:text-dark-300">
                     <span>{{ t('admin.checkins.previewUsage') }}</span>
                     <span class="text-right">{{ t('admin.checkins.previewRebate') }}</span>
                     <span class="text-right">{{ t('admin.checkins.previewAverageTotal') }}</span>
@@ -370,7 +426,7 @@
                     v-for="usage in usagePreviewAmounts"
                     :key="usage"
                     :data-test="`usage-rebate-preview-${usage}`"
-                    class="grid grid-cols-[minmax(0,1fr),minmax(84px,auto),minmax(96px,auto)] gap-3 border-b border-gray-100 px-3 py-2 text-sm last:border-b-0 dark:border-dark-700"
+                    class="checkins-rebate-row text-sm"
                   >
                     <span class="text-gray-600 dark:text-gray-300">{{ formatUsd(usage) }}</span>
                     <span class="text-right font-medium tabular-nums text-emerald-600 dark:text-emerald-300">{{ formatUsd(previewUsageRebate(usage)) }}</span>
@@ -409,24 +465,42 @@
                 </div>
               </div>
 
+              <div class="checkins-streak-schedule mb-4 grid gap-3 p-3 sm:grid-cols-[minmax(0,1fr),auto] sm:items-end">
+                <div>
+                  <label class="input-label" for="streak-reward-end-at">{{ t('admin.checkins.streakRewardEndAt') }}</label>
+                  <PInput
+                    id="streak-reward-end-at"
+                    v-model="configForm.streak_reward_end_at"
+                    data-test="streak-reward-end-at"
+                    type="datetime-local"
+                    class="mt-1 max-w-xs"
+                  />
+                  <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.checkins.streakRewardEndAtHint') }}</p>
+                </div>
+                <div class="text-sm sm:text-right" data-test="streak-reward-countdown">
+                  <span class="block text-xs text-gray-500 dark:text-dark-400">{{ t('admin.checkins.streakRewardCountdownLabel') }}</span>
+                  <strong :class="streakRewardClosed ? 'text-gray-500 dark:text-dark-400' : 'text-primary-600 dark:text-primary-300'">
+                    {{ streakRewardClosed ? t('admin.checkins.streakRewardClosed') : streakRewardCountdownText }}
+                  </strong>
+                </div>
+              </div>
+
               <div v-if="configForm.streak_enabled" class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                 <div
                   v-for="(rule, index) in configForm.streak_rules"
                   :key="`streak-rule-${index}`"
-                  class="checkins-streak-card rounded-lg border border-amber-100 bg-amber-50/40 p-3 dark:border-amber-500/20 dark:bg-amber-900/10"
+                  class="checkins-streak-card p-3"
                 >
                   <div class="mb-3 flex items-center justify-between gap-2">
-                    <span class="inline-flex items-center rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-amber-700 shadow-sm dark:bg-dark-800 dark:text-amber-200">
+                    <PBadge>
                       {{ t('admin.checkins.streakDayValue', { day: rule.day || 0 }) }}
-                    </span>
-                    <button
-                      type="button"
-                      class="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-white hover:text-red-500 dark:hover:bg-dark-800"
-                      :title="t('common.delete')"
+                    </PBadge>
+                    <PIconButton
+                      icon="trash"
+                      data-test="remove-streak-rule"
+                      :label="t('common.delete')"
                       @click="removeStreakRule(index)"
-                    >
-                      <Icon name="trash" size="sm" />
-                    </button>
+                    />
                   </div>
                   <div class="grid grid-cols-2 gap-2">
                     <div>
@@ -477,30 +551,41 @@
         </div>
 
         <div class="px-4 pb-4 pt-4 sm:px-5">
-          <div class="admin-toolbar-surface">
-            <div class="admin-toolbar">
-              <div class="admin-toolbar-group flex-1">
-                <div class="min-w-56 flex-1 lg:w-72 lg:flex-none">
-                  <input
-                    v-model="recordFilters.search"
-                    type="text"
-                    class="input"
-                    :placeholder="t('admin.checkins.recordsSearchPlaceholder')"
-                    @input="handleRecordSearch"
-                  />
-                </div>
-                <input
-                  v-model="recordFilters.date"
-                  type="date"
-                  class="input w-44"
-                  @change="reloadRecordsFromFirstPage"
+          <AdminListToolbar
+            data-test="checkin-records-toolbar"
+            inline-filters
+            filter-id="checkin-records-filters"
+            :active-filters="activeRecordFilterCount"
+          >
+            <template #search>
+              <div class="w-full min-w-0 sm:w-72">
+                <PSearchInput
+                  v-model="recordFilters.search"
+                  :label="t('admin.checkins.recordsSearchPlaceholder')"
+                  :placeholder="t('admin.checkins.recordsSearchPlaceholder')"
+                  :clear-label="t('common.clear')"
+                  @search="handleRecordSearch"
                 />
               </div>
-              <div class="admin-toolbar-group lg:ml-auto">
-                <PIconButton icon="refresh" :label="t('common.refresh')" :loading="recordsLoading" @click="loadRecords" />
-              </div>
-            </div>
-          </div>
+            </template>
+            <template #filters>
+              <PFormField
+                class="w-full sm:w-44"
+                :label="t('admin.checkins.columns.checkinDate')"
+                v-slot="{ controlId }"
+              >
+                <PInput
+                  :id="controlId"
+                  v-model="recordFilters.date"
+                  type="date"
+                  @change="reloadRecordsFromFirstPage"
+                />
+              </PFormField>
+            </template>
+            <template #actions>
+              <PIconButton icon="refresh" :label="t('common.refresh')" :loading="recordsLoading" @click="loadRecords" />
+            </template>
+          </AdminListToolbar>
         </div>
 
         <DataTable passion :desktop-breakpoint="1024"
@@ -584,7 +669,7 @@
         />
       </section>
 
-      <section class="grid gap-6 xl:grid-cols-[minmax(320px,420px),1fr]">
+      <section class="grid gap-6 xl:grid-cols-[minmax(0,420px),minmax(0,1fr)]">
         <div class="admin-surface checkins-blacklist-form rounded-2xl p-4">
           <div class="mb-4">
             <h2 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -754,7 +839,7 @@
 </template>
 
 <script setup lang="ts">
-import { PButton, PIconButton } from '@/components/passion'
+import { PBadge, PButton, PFormField, PIconButton, PInput, PPageHeader, PSearchInput } from '@/components/passion'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
@@ -773,6 +858,7 @@ import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -808,6 +894,7 @@ const recordFilters = reactive({
   search: '',
   date: '',
 })
+const activeRecordFilterCount = computed(() => Number(Boolean(recordFilters.date)))
 
 const blacklistFilters = reactive({
   search: '',
@@ -837,10 +924,48 @@ const configForm = reactive({
   tiers: [] as CheckinRewardTier[],
   streak_enabled: true,
   streak_rules: [] as CheckinStreakRule[],
+  streak_reward_end_at: '2027-01-01T00:00',
   usage_rebate_enabled: false,
   usage_rebate_rate_percent: 0,
   usage_rebate_cap: 0,
   total_reward_cap: 0,
+  reward_mode: 'legacy' as 'legacy' | 'consumption_based',
+  schedule_enabled: false,
+  scheduled_reward_mode: 'consumption_based' as 'legacy' | 'consumption_based',
+  scheduled_reward_date: '',
+})
+const streakClock = ref(Date.now())
+let streakCountdownTimer: ReturnType<typeof setInterval> | undefined
+
+function parseStreakRewardEndAt(value: string): number {
+  const trimmed = value.trim()
+  if (!trimmed) return Number.NaN
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(trimmed)) return Date.parse(`${trimmed}:00+08:00`)
+  return Date.parse(trimmed)
+}
+
+function streakRewardEndAtInput(value?: string): string {
+  return value ? value.slice(0, 16) : '2027-01-01T00:00'
+}
+
+function streakRewardEndAtPayload(value: string): string {
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00+08:00` : value
+}
+
+const streakRewardRemainingSeconds = computed(() => {
+  const endAt = parseStreakRewardEndAt(configForm.streak_reward_end_at)
+  return Number.isFinite(endAt) ? Math.max(0, Math.ceil((endAt - streakClock.value) / 1000)) : 0
+})
+const streakRewardExpired = computed(() => streakRewardRemainingSeconds.value <= 0)
+const streakRewardClosed = computed(() => !configForm.streak_enabled || streakRewardExpired.value)
+const streakRewardCountdownText = computed(() => {
+  const remaining = streakRewardRemainingSeconds.value
+  return t('admin.checkins.streakRewardCountdown', {
+    days: Math.floor(remaining / 86400),
+    hours: String(Math.floor((remaining % 86400) / 3600)).padStart(2, '0'),
+    minutes: String(Math.floor((remaining % 3600) / 60)).padStart(2, '0'),
+    seconds: String(remaining % 60).padStart(2, '0'),
+  })
 })
 const usagePreviewAmounts = [0, 10, 20, 50, 100]
 const weekdays = [
@@ -862,7 +987,7 @@ const statsCards = computed(() => [
     value: stats.value?.today_count ?? 0,
     meta: formatUsd(stats.value?.today_reward_total ?? 0),
     icon: 'calendar' as const,
-    iconClass: 'bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-300',
+    iconClass: '',
   },
   {
     key: 'seven',
@@ -870,7 +995,7 @@ const statsCards = computed(() => [
     value: stats.value?.seven_day_count ?? 0,
     meta: formatUsd(stats.value?.seven_day_reward_total ?? 0),
     icon: 'chart' as const,
-    iconClass: 'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-300',
+    iconClass: '',
   },
   {
     key: 'thirty',
@@ -878,7 +1003,7 @@ const statsCards = computed(() => [
     value: stats.value?.thirty_day_count ?? 0,
     meta: formatUsd(stats.value?.thirty_day_reward_total ?? 0),
     icon: 'trendingUp' as const,
-    iconClass: 'bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-300',
+    iconClass: '',
   },
   {
     key: 'blacklist',
@@ -886,9 +1011,10 @@ const statsCards = computed(() => [
     value: stats.value?.active_blacklist_count ?? 0,
     meta: stats.value?.current_checkin_day || '-',
     icon: 'ban' as const,
-    iconClass: 'bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-300',
+    iconClass: 'checkins-stat-icon-danger',
   },
 ])
+const effectiveRewardMode = computed(() => config.value?.effective_reward_mode ?? configForm.reward_mode)
 
 const recordColumns = computed<Column[]>(() => [
   { key: 'user', label: t('admin.checkins.columns.user') },
@@ -989,10 +1115,15 @@ async function loadConfig() {
     configForm.tiers = cloneTiers(nextConfig.tiers)
     configForm.streak_enabled = nextConfig.streak_enabled
     configForm.streak_rules = cloneStreakRules(nextConfig.streak_rules)
+    configForm.streak_reward_end_at = streakRewardEndAtInput(nextConfig.streak_reward_end_at)
     configForm.usage_rebate_enabled = nextConfig.usage_rebate_enabled
     configForm.usage_rebate_rate_percent = safeNumber(nextConfig.usage_rebate_rate_percent)
     configForm.usage_rebate_cap = safeNumber(nextConfig.usage_rebate_cap)
     configForm.total_reward_cap = safeNumber(nextConfig.total_reward_cap)
+    configForm.reward_mode = nextConfig.reward_mode ?? 'legacy'
+    configForm.schedule_enabled = Boolean(nextConfig.scheduled_reward_mode)
+    configForm.scheduled_reward_mode = nextConfig.scheduled_reward_mode || 'consumption_based'
+    configForm.scheduled_reward_date = nextConfig.scheduled_reward_date || ''
     campaignDefaultTiersReady.value = configForm.tiers.length > 0
   } catch (error) {
     if (generation !== configGeneration) return
@@ -1013,6 +1144,14 @@ async function handleSaveConfig() {
   }
   if (!Number.isInteger(Number(configForm.min_daily_usage_count)) || configForm.min_daily_usage_count < 0) {
     appStore.showError(t('admin.checkins.invalidMinDailyUsageCount'))
+    return
+  }
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(configForm.streak_reward_end_at) || !Number.isFinite(parseStreakRewardEndAt(configForm.streak_reward_end_at))) {
+    appStore.showError(t('admin.checkins.invalidStreakRewardEndAt'))
+    return
+  }
+  if (configForm.schedule_enabled && !/^\d{4}-\d{2}-\d{2}$/.test(configForm.scheduled_reward_date)) {
+    appStore.showError(t('admin.checkins.invalidScheduledRewardDate'))
     return
   }
   const whitelist = configForm.whitelistText
@@ -1040,10 +1179,14 @@ async function handleSaveConfig() {
         day: Math.floor(Number(rule.day)),
         lottery_attempts: Math.floor(Number(rule.lottery_attempts)),
       })),
+      streak_reward_end_at: streakRewardEndAtPayload(configForm.streak_reward_end_at),
       usage_rebate_enabled: configForm.usage_rebate_enabled,
       usage_rebate_rate_percent: Number(configForm.usage_rebate_rate_percent),
       usage_rebate_cap: Number(configForm.usage_rebate_cap),
       total_reward_cap: Number(configForm.total_reward_cap),
+      reward_mode: configForm.reward_mode,
+      scheduled_reward_mode: configForm.schedule_enabled ? configForm.scheduled_reward_mode : '',
+      scheduled_reward_date: configForm.schedule_enabled ? configForm.scheduled_reward_date : '',
       probability_total: rewardProbabilityTotal.value,
       preview: {
         min_reward: 0,
@@ -1061,10 +1204,15 @@ async function handleSaveConfig() {
     campaignDefaultTiersReady.value = configForm.tiers.length > 0
     configForm.streak_enabled = config.value.streak_enabled
     configForm.streak_rules = cloneStreakRules(config.value.streak_rules)
+    configForm.streak_reward_end_at = streakRewardEndAtInput(config.value.streak_reward_end_at)
     configForm.usage_rebate_enabled = config.value.usage_rebate_enabled
     configForm.usage_rebate_rate_percent = safeNumber(config.value.usage_rebate_rate_percent)
     configForm.usage_rebate_cap = safeNumber(config.value.usage_rebate_cap)
     configForm.total_reward_cap = safeNumber(config.value.total_reward_cap)
+    configForm.reward_mode = config.value.reward_mode ?? configForm.reward_mode
+    configForm.schedule_enabled = Boolean(config.value.scheduled_reward_mode)
+    configForm.scheduled_reward_mode = config.value.scheduled_reward_mode || 'consumption_based'
+    configForm.scheduled_reward_date = config.value.scheduled_reward_date || ''
     appStore.showSuccess(t('admin.checkins.configSaved'))
   } catch (error) {
     appStore.showError(extractApiErrorMessage(error, t('admin.checkins.failedToSaveConfig')))
@@ -1307,140 +1455,137 @@ async function handleRemoveBlacklist(userId: number) {
 }
 
 onMounted(() => {
+  streakCountdownTimer = setInterval(() => { streakClock.value = Date.now() }, 1000)
   void Promise.all([loadConfig(), loadStats(), loadRecords(), loadBlacklist()])
 })
 
 onUnmounted(() => {
   configGeneration += 1
+  if (streakCountdownTimer) clearInterval(streakCountdownTimer)
   clearTimeout(recordSearchTimeout)
   clearTimeout(blacklistSearchTimeout)
 })
 </script>
 
-<style>
-/* Check-ins admin surface polish */
+<style scoped>
 .checkins-admin-page {
-  position: relative;
+  min-width: 0;
+}
+
+.checkins-rule-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--p-space-24);
+}
+
+.checkins-rule-layout > * {
+  min-width: 0;
 }
 
 .checkins-editor-card,
 .checkins-table-card,
 .checkins-blacklist-form {
-  position: relative;
-  overflow: hidden;
-}
-
-.checkins-editor-card::before,
-.checkins-table-card::before,
-.checkins-blacklist-form::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(37, 99, 235, 0.9), rgba(59, 130, 246, 0.45), rgba(34, 211, 238, 0.4));
-  pointer-events: none;
-}
-
-.checkins-status-pill {
-  box-shadow:
-    0 8px 18px rgba(15, 23, 42, 0.08),
-    0 1px 0 rgba(255, 255, 255, 0.72) inset;
+  min-width: 0;
 }
 
 .checkins-stat-card {
-  position: relative;
+  min-width: 0;
   height: 100%;
-  overflow: hidden;
-  border-radius: 1rem;
-  border: 1px solid rgba(191, 219, 254, 0.42);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.9)),
-    rgba(255, 255, 255, 0.94);
-  padding: 1rem;
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.82) inset,
-    0 18px 38px rgba(15, 23, 42, 0.055);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  padding: var(--p-space-16);
+  background: var(--p-color-surface);
+  box-shadow: none;
 }
 
-.checkins-stat-card::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 4.75rem;
-  height: 4.75rem;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.15), transparent 70%);
-  transform: translate(-24%, -24%);
-  pointer-events: none;
+.checkins-stat-icon {
+  display: grid;
+  flex: none;
+  width: var(--p-size-control-default);
+  height: var(--p-size-control-default);
+  place-items: center;
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text-secondary);
+  background: var(--p-color-surface-muted);
 }
 
-.checkins-summary-strip {
-  border: 1px solid rgba(226, 232, 240, 0.84);
-  background:
-    linear-gradient(135deg, rgba(248, 250, 252, 0.98), rgba(241, 245, 249, 0.92)),
-    rgba(248, 250, 252, 0.94);
+.checkins-stat-icon-danger {
+  color: var(--p-color-danger);
+  background: var(--p-color-danger-soft);
+}
+
+.checkins-summary-strip,
+.checkins-grid-panel {
+  min-width: 0;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface);
+  box-shadow: none;
 }
 
 .checkins-grid-panel {
-  border-color: rgba(203, 213, 225, 0.8);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.74) inset;
+  overflow: hidden;
+}
+
+.checkins-tier-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--p-size-touch-target);
+  align-items: center;
+  gap: var(--p-space-12);
+  padding: var(--p-space-8) var(--p-space-12);
+}
+
+.checkins-tier-row + .checkins-tier-row {
+  border-top: 1px solid var(--p-color-border-subtle);
+}
+
+.checkins-tier-row > *,
+.checkins-tier-row input,
+.checkins-streak-card input {
+  min-width: 0;
+}
+
+.checkins-tier-heading {
+  color: var(--p-color-text-secondary);
+  background: var(--p-color-surface-muted);
+  font: var(--p-type-caption);
+}
+
+.checkins-rebate-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--p-space-8);
+  padding: var(--p-space-8) var(--p-space-12);
+  overflow-wrap: anywhere;
+}
+
+.checkins-rebate-row:not(:last-child) {
+  border-bottom: 1px solid var(--p-color-border-subtle);
 }
 
 .checkins-streak-card {
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.7) inset,
-    0 12px 28px rgba(245, 158, 11, 0.08);
+  min-width: 0;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface);
+  box-shadow: none;
+}
+.checkins-streak-schedule {
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface-muted);
 }
 
 .checkins-selected-user {
-  border: 1px solid rgba(147, 197, 253, 0.42);
-  background:
-    linear-gradient(135deg, rgba(239, 246, 255, 0.94), rgba(248, 250, 252, 0.92)),
-    rgba(239, 246, 255, 0.86);
+  border: 1px solid var(--p-color-border-control);
+  color: var(--p-color-text);
+  background: var(--p-color-surface-muted);
+  overflow-wrap: anywhere;
 }
 
-.dark .checkins-status-pill {
-  box-shadow:
-    0 10px 24px rgba(0, 0, 0, 0.2),
-    0 1px 0 rgba(255, 255, 255, 0.05) inset;
-}
-
-.dark .checkins-stat-card {
-  border-color: rgba(96, 165, 250, 0.18);
-  background:
-    linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(15, 23, 42, 0.92)),
-    rgba(15, 23, 42, 0.94);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.05) inset,
-    0 22px 44px rgba(0, 0, 0, 0.22);
-}
-
-.dark .checkins-stat-card::after {
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.13), transparent 70%);
-}
-
-.dark .checkins-summary-strip {
-  border-color: rgba(51, 65, 85, 0.92);
-  background:
-    linear-gradient(135deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.92)),
-    rgba(15, 23, 42, 0.88);
-}
-
-.dark .checkins-grid-panel {
-  border-color: rgba(51, 65, 85, 0.92);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
-}
-
-.dark .checkins-streak-card {
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.04) inset,
-    0 18px 36px rgba(0, 0, 0, 0.18);
-}
-
-.dark .checkins-selected-user {
-  border-color: rgba(96, 165, 250, 0.2);
-  background:
-    linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.88)),
-    rgba(15, 23, 42, 0.86);
+@media (min-width: 1280px) {
+  .checkins-rule-layout {
+    grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  }
 }
 </style>

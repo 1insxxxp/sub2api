@@ -12,7 +12,9 @@
           <span v-if="loading" class="text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</span>
           <span v-else-if="loadError" class="text-red-600 dark:text-red-400">
             {{ t('admin.settings.registration.emailBlacklist.loadFailed') }}
-            <button type="button" class="ml-2 underline" @click="load">{{ t('admin.settings.registration.emailBlacklist.retry') }}</button>
+            <PButton size="compact" variant="ghost" class="ml-2 underline" @click="load">
+              {{ t('admin.settings.registration.emailBlacklist.retry') }}
+            </PButton>
           </span>
           <span v-else class="text-gray-700 dark:text-gray-300">
             {{ t('admin.settings.registration.emailBlacklist.count', { count: formatCount(savedEmails.length) }) }}
@@ -20,25 +22,25 @@
         </p>
       </div>
       <div class="flex shrink-0 gap-2">
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm"
+        <PButton
+          size="compact"
+          variant="secondary"
           :disabled="loading || loadError || savedEmails.length === 0 || checking"
           data-testid="email-blacklist-check"
           @click="checkRegisteredUsers(savedEmails)"
         >
-          <Icon name="search" size="sm" class="mr-1" />
+          <template #leading><PIcon name="search" size="small" /></template>
           {{ t('admin.settings.registration.emailBlacklist.checkUsers') }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary btn-sm"
+        </PButton>
+        <PButton
+          size="compact"
+          variant="primary"
           :disabled="loading || loadError || checking"
           data-testid="email-blacklist-edit"
           @click="openEditor"
         >
           {{ t('admin.settings.registration.emailBlacklist.edit') }}
-        </button>
+        </PButton>
       </div>
     </div>
 
@@ -54,25 +56,25 @@
           <label class="text-sm font-medium text-gray-700 dark:text-gray-300" for="email-blacklist-bulk">
             {{ t('admin.settings.registration.emailBlacklist.bulkLabel') }}
           </label>
-          <textarea
+          <PTextarea
             id="email-blacklist-bulk"
             v-model="bulkInput"
-            rows="5"
-            class="input mt-2 w-full font-mono text-sm"
+            :rows="5"
+            class="mt-2 w-full font-mono text-sm"
             :placeholder="t('admin.settings.registration.emailBlacklist.bulkPlaceholder')"
             data-testid="email-blacklist-bulk-input"
           />
           <div class="mt-2 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              class="btn btn-secondary btn-sm"
+            <PButton
+              size="compact"
+              variant="secondary"
               :disabled="!bulkInput.trim()"
               data-testid="email-blacklist-bulk-add"
               @click="addBulk"
             >
-              <Icon name="plus" size="sm" class="mr-1" />
+              <template #leading><PIcon name="plus" size="small" /></template>
               {{ t('admin.settings.registration.emailBlacklist.bulkAdd') }}
-            </button>
+            </PButton>
             <span v-if="addResult" class="text-sm text-gray-600 dark:text-gray-400" data-testid="email-blacklist-add-result">
               {{
                 t('admin.settings.registration.emailBlacklist.addResult', {
@@ -114,22 +116,24 @@
               </span>
             </div>
             <div class="flex items-center gap-2">
-              <input
+              <PSearchInput
                 v-model="search"
-                type="search"
-                class="input w-full text-sm sm:w-64"
+                class="w-full sm:w-64"
+                :label="t('admin.settings.registration.emailBlacklist.searchPlaceholder')"
+                :clear-label="t('common.clear')"
                 :placeholder="t('admin.settings.registration.emailBlacklist.searchPlaceholder')"
                 data-testid="email-blacklist-search"
               />
-              <button
-                type="button"
-                class="btn btn-secondary btn-sm shrink-0"
+              <PButton
+                size="compact"
+                variant="secondary"
+                class="shrink-0"
                 :disabled="draft.length === 0"
                 data-testid="email-blacklist-clear"
                 @click="clearDraft"
               >
                 {{ t('admin.settings.registration.emailBlacklist.clear') }}
-              </button>
+              </PButton>
             </div>
           </div>
 
@@ -156,15 +160,14 @@
                     {{ t('admin.settings.registration.emailBlacklist.newTag') }}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  class="shrink-0 rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-dark-700 dark:hover:text-red-400"
-                  :title="t('admin.settings.registration.emailBlacklist.remove')"
-                  :aria-label="t('admin.settings.registration.emailBlacklist.remove')"
+                <PIconButton
+                  icon="x"
+                  size="compact"
+                  variant="ghost"
+                  class="shrink-0"
+                  :label="t('admin.settings.registration.emailBlacklist.remove')"
                   @click="removeEmail(email)"
-                >
-                  <Icon name="x" size="sm" />
-                </button>
+                />
               </li>
             </ul>
           </div>
@@ -179,18 +182,17 @@
 
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button type="button" class="btn btn-secondary" :disabled="saving" @click="closeEditor">
+          <PButton variant="secondary" :disabled="saving" @click="closeEditor">
             {{ t('common.cancel') }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary"
+          </PButton>
+          <PButton
+            variant="primary"
             :disabled="saving || !dirty || draft.length > maxEntries"
             data-testid="email-blacklist-save"
             @click="save"
           >
             {{ saving ? t('common.saving') : t('admin.settings.registration.emailBlacklist.save') }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -236,18 +238,17 @@
       </div>
       <template #footer>
         <div class="flex justify-end gap-3">
-          <button type="button" class="btn btn-secondary" :disabled="disabling" @click="closeDisableDialog">
+          <PButton variant="secondary" :disabled="disabling" @click="closeDisableDialog">
             {{ t('admin.settings.registration.emailBlacklist.disableLater') }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-danger"
+          </PButton>
+          <PButton
+            variant="danger"
             :disabled="disabling"
             data-testid="email-blacklist-disable-confirm"
             @click="disableMatchedUsers"
           >
             {{ t('admin.settings.registration.emailBlacklist.disableConfirm', { count: formatCount(matchedUsers.length) }) }}
-          </button>
+          </PButton>
         </div>
       </template>
     </BaseDialog>
@@ -261,7 +262,7 @@ import { adminAPI } from '@/api'
 import type { BlacklistedEmailUser } from '@/api/admin/users'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PIcon, PIconButton, PSearchInput, PTextarea } from '@/components/passion'
 import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { mergeIntoBlacklist, parseBlacklistInput } from '@/utils/registrationEmailBlacklist'

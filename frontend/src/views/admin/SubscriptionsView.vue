@@ -2,11 +2,15 @@
   <AppLayout>
     <div class="admin-operations subscriptions-admin-page space-y-6">
       <TablePageLayout passion>
+      <template #header>
+        <PPageHeader :title="t('admin.subscriptions.title')" />
+      </template>
       <template #filters>
-        <!-- Top Toolbar: Left (search + filters) / Right (actions) -->
-        <div class="admin-toolbar">
-          <!-- Left: Fuzzy user search + filters (wrap to multiple lines) -->
-          <div class="admin-toolbar-group flex-1">
+        <AdminListToolbar
+          :active-filters="Number(Boolean(filters.status)) + Number(Boolean(filters.group_id)) + Number(Boolean(filters.platform))"
+          filter-id="subscriptions-list-filters"
+        >
+          <template #search>
             <!-- User Search -->
             <div
               class="relative w-full sm:w-64"
@@ -64,36 +68,34 @@
                 </button>
               </div>
             </div>
-
-            <!-- Filters -->
-            <div class="w-full sm:w-40">
-              <Select passion :aria-label="t('admin.subscriptions.allStatus')"
-                v-model="filters.status"
-                :options="statusOptions"
-                :placeholder="t('admin.subscriptions.allStatus')"
-                @change="applyFilters"
-              />
-            </div>
-            <div class="w-full sm:w-48">
-              <Select passion :aria-label="t('admin.subscriptions.allGroups')"
-                v-model="filters.group_id"
-                :options="groupOptions"
-                :placeholder="t('admin.subscriptions.allGroups')"
-                @change="applyFilters"
-              />
-            </div>
-            <div class="w-full sm:w-40">
-              <Select passion :aria-label="t('admin.subscriptions.allPlatforms')"
-                v-model="filters.platform"
-                :options="platformFilterOptions"
-                :placeholder="t('admin.subscriptions.allPlatforms')"
-                @change="applyFilters"
-              />
-            </div>
-          </div>
-
-          <!-- Right: Actions -->
-          <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
+          </template>
+          <template #filters>
+            <PSelect
+              :label="t('admin.subscriptions.allStatus')"
+              v-model="filters.status"
+              :options="statusOptions"
+              :placeholder="t('admin.subscriptions.allStatus')"
+              class="w-full sm:w-40"
+              @update:model-value="applyFilters"
+            />
+            <PSelect
+              :label="t('admin.subscriptions.allGroups')"
+              v-model="filters.group_id"
+              :options="groupOptions"
+              :placeholder="t('admin.subscriptions.allGroups')"
+              class="w-full sm:w-48"
+              @update:model-value="applyFilters"
+            />
+            <PSelect
+              :label="t('admin.subscriptions.allPlatforms')"
+              v-model="filters.platform"
+              :options="platformFilterOptions"
+              :placeholder="t('admin.subscriptions.allPlatforms')"
+              class="w-full sm:w-40"
+              @update:model-value="applyFilters"
+            />
+          </template>
+          <template #actions>
             <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadSubscriptions" />
             <!-- Column Settings Dropdown -->
             <div class="relative" ref="columnDropdownRef">
@@ -156,8 +158,8 @@
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.subscriptions.assignSubscription') }}
             </PButton>
-          </div>
-        </div>
+          </template>
+          <template #secondary>
         <div v-if="selectedSubscriptionIds.length" class="mt-3 flex flex-wrap items-center gap-2">
           <span class="text-sm text-gray-600 dark:text-gray-300" aria-live="polite">
             {{ t('admin.subscriptions.bulk.selected', { count: selectedSubscriptionIds.length }) }}
@@ -183,6 +185,8 @@
             <Icon name="x" size="sm" />
           </PButton>
         </div>
+          </template>
+        </AdminListToolbar>
       </template>
 
       <!-- Subscriptions Table -->
@@ -363,7 +367,7 @@
                   !row.group?.weekly_limit_usd &&
                   !row.group?.monthly_limit_usd
                 "
-                class="flex items-center gap-2 rounded-lg bg-gradient-to-r from-emerald-50 to-teal-50 px-3 py-2 dark:from-emerald-900/20 dark:to-teal-900/20"
+                class="subscriptions-unlimited flex items-center gap-2 px-3 py-2"
               >
                 <span class="text-lg text-emerald-600 dark:text-emerald-400">∞</span>
                 <span class="text-xs font-medium text-emerald-700 dark:text-emerald-300">
@@ -864,7 +868,7 @@
 </template>
 
 <script setup lang="ts">
-import { PButton, PEmptyState, PIcon, PIconButton } from '@/components/passion'
+import { PButton, PEmptyState, PIcon, PIconButton, PPageHeader, PSelect } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -881,6 +885,7 @@ import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
 import Select from '@/components/common/Select.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
@@ -1688,6 +1693,12 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.subscriptions-unlimited {
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-success);
+  background: var(--p-color-success-soft);
+}
+
 .usage-row {
   @apply space-y-1;
 }

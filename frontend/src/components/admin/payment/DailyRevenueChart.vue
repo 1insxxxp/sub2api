@@ -70,7 +70,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
     interaction: { mode: 'index', intersect: false },
     elements: { point: { radius: props.data.length > 14 ? 0 : 2, hoverRadius: 4 }, line: { borderWidth: 2, tension: 0.15 } },
     scales: {
-      x: { ticks: { ...ticks, maxRotation: 0, callback: (_, i) => props.data[i]?.date.slice(5) }, grid: { display: false } },
+      x: { ticks: { ...ticks, autoSkipPadding: 16, maxRotation: 0, callback: (_, i) => props.data[i]?.date.slice(5) }, grid: { display: false } },
       y: { position: 'left', beginAtZero: true, ticks, grid: { color: borderSubtle } },
       y1: { position: 'right', beginAtZero: true, ticks: { ...ticks, precision: 0 }, grid: { drawOnChartArea: false } },
     },

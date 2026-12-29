@@ -2386,7 +2386,7 @@ small, dt, .item-result { display: block; color: var(--p-color-text-secondary); 
 .job-records > :deep(.p-check) { justify-self: start; }
 .job-records article { min-width: 0; background: var(--p-color-surface); }
 .job-records .job-title strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.job-records [data-selected=true] { border-color: var(--p-color-brand); }
+.job-records [data-selected=true] { border-color: var(--p-color-border-control); background: var(--p-color-active); }
 .job-records article[data-child=true] { margin-inline-start: var(--p-space-12); }
 .job-records :deep(.p-record-summary) { font: var(--p-type-label); align-items: center; }
 .job-records :deep(.p-record-footer) { padding-top: var(--p-space-8); border-top: 1px solid var(--p-color-border-subtle); }

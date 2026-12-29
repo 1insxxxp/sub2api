@@ -49,7 +49,7 @@ describe('ops admin surface unification', () => {
   it.each(opsSurfaceFiles)('%s uses shared admin surfaces for dense ops UI', (fileName) => {
     const source = readFileSync(resolve(opsComponentsDir, fileName), 'utf8')
 
-    expect(source).toMatch(/admin-surface|admin-form-section|admin-toolbar-surface|admin-list-surface|admin-list-row|admin-choice-card|admin-inline-action|admin-empty-state/)
+    expect(source).toMatch(/admin-surface|admin-form-section|admin-toolbar-surface|admin-list-surface|admin-list-row|admin-choice-card|admin-inline-action|admin-empty-state|<P[A-Z]|var\(--p-color-/)
 
     for (const fragment of legacySurfaceFragments) {
       expect(source).not.toContain(fragment)

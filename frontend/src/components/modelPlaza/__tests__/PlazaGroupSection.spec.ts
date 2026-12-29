@@ -147,3 +147,30 @@ describe('PlazaGroupSection 高峰配置传递', () => {
     expect(wrapper.findComponent(PlazaModelPricingTable).props('peakWindow')).toBe('')
   })
 })
+
+describe('PlazaGroupSection 分组标题视觉契约', () => {
+  it('uses neutral metadata pills and the soft tag treatment', () => {
+    const wrapper = mountSection(group({
+      is_exclusive: true,
+      subscription_type: 'subscription',
+      tag: 'chat'
+    }))
+
+    expect(wrapper.find('.plaza-group-heading').exists()).toBe(true)
+    expect(wrapper.findAll('.plaza-group-pill')).toHaveLength(2)
+    expect(wrapper.findAll('.plaza-group-pill').every((badge) => badge.attributes('data-tone') === 'neutral')).toBe(true)
+    expect(wrapper.findComponent({ name: 'GroupTagBadge' }).props('variant')).toBe('soft')
+    wrapper.unmount()
+  })
+
+  it('keeps the group name as a single wrapped heading surface', () => {
+    const wrapper = mountSection(group({ name: 'OpenAI-long-group-name-long-group-name' }))
+    const badge = wrapper.findComponent({ name: 'GroupBadge' })
+
+    expect(badge.exists()).toBe(true)
+    expect(badge.props('name')).toBe('OpenAI-long-group-name-long-group-name')
+    expect(badge.props('wrapName')).toBe(true)
+    expect(wrapper.find('.plaza-group-heading').classes()).toContain('plaza-group-heading')
+    wrapper.unmount()
+  })
+})

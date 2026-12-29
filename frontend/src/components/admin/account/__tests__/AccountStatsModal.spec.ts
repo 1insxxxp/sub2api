@@ -1,5 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Line } from 'vue-chartjs'
+import { themeColors } from '@/components/passion'
+import { usePassionPreferences } from '@/composables/usePassionAppearance'
 import AccountStatsModal from '../AccountStatsModal.vue'
 import type { Account, AccountUsageStatsResponse } from '@/types'
 
@@ -64,6 +67,7 @@ function makeStats(withUpstreamErrors: boolean): AccountUsageStatsResponse {
   } as AccountUsageStatsResponse
 }
 
+const views: ReturnType<typeof mount>[] = []
 const mountModal = async () => {
   const wrapper = mount(AccountStatsModal, {
     props: { show: false, account: { id: 1, name: 'acc', status: 'active' } as Account },
@@ -79,12 +83,19 @@ const mountModal = async () => {
   })
   await wrapper.setProps({ show: true })
   await flushPromises()
+  views.push(wrapper)
   return wrapper
 }
 
 describe('AccountStatsModal upstream errors', () => {
   beforeEach(() => {
     getStats.mockReset()
+    document.documentElement.classList.remove('dark')
+  })
+
+  afterEach(() => {
+    views.splice(0).forEach(view => view.unmount())
+    document.documentElement.classList.remove('dark')
   })
 
   it('adds an upstream error trend line and summary rows when reported', async () => {
@@ -113,5 +124,26 @@ describe('AccountStatsModal upstream errors', () => {
     expect(chartData.datasets.map((d) => d.label)).not.toContain('admin.accounts.stats.upstreamErrors')
     expect(wrapper.find('[data-testid="today-upstream-errors"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="total-upstream-errors"]').exists()).toBe(false)
+  })
+
+  it('updates chart axes and series when the active theme or palette changes', async () => {
+    getStats.mockResolvedValue(makeStats(true))
+    const wrapper = await mountModal()
+    const preferences = usePassionPreferences()
+    preferences.palette.value = 'blue'
+    await flushPromises()
+    const chart = wrapper.getComponent(Line)
+
+    expect(chart.props('options').plugins.legend.labels.color).toBe(themeColors('blue', 'light').textSecondary)
+    expect(chart.props('data').datasets[0].borderColor).toBe(themeColors('blue', 'light').chart1)
+    document.documentElement.classList.add('dark')
+    await flushPromises()
+    expect(chart.props('options').plugins.legend.labels.color).toBe(themeColors('blue', 'dark').textSecondary)
+    expect(chart.props('data').datasets[0].borderColor).toBe(themeColors('blue', 'dark').chart1)
+    preferences.palette.value = 'coral'
+    await flushPromises()
+    expect(chart.props('data').datasets[0].borderColor).toBe(themeColors('coral', 'dark').chart1)
+    expect(chart.props('data').datasets[3].borderColor).toBe(themeColors('coral', 'dark').danger)
+    preferences.palette.value = 'blue'
   })
 })

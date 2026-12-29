@@ -6,10 +6,11 @@ import { h } from 'vue'
 import type { DashboardStats } from '@/types'
 import DashboardView from '../DashboardView.vue'
 
-const { getSnapshotV2, getUserUsageTrend, getUserSpendingRanking, lineCapture } = vi.hoisted(() => ({
+const { getSnapshotV2, getUserUsageTrend, getUserSpendingRanking, globalShowError, lineCapture } = vi.hoisted(() => ({
   getSnapshotV2: vi.fn(),
   getUserUsageTrend: vi.fn(),
   getUserSpendingRanking: vi.fn(),
+  globalShowError: vi.fn(),
   lineCapture: { props: null as any }
 }))
 
@@ -36,9 +37,7 @@ vi.mock('@/api/admin', () => ({
 }))
 
 vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({
-    showError: vi.fn()
-  })
+  useAppStore: () => ({ showError: globalShowError })
 }))
 
 vi.mock('vue-router', () => ({
@@ -114,6 +113,7 @@ describe('admin DashboardView', () => {
     getSnapshotV2.mockReset()
     getUserUsageTrend.mockReset()
     getUserSpendingRanking.mockReset()
+    globalShowError.mockReset()
     lineCapture.props = null
 
     getSnapshotV2.mockResolvedValue({
@@ -146,6 +146,17 @@ describe('admin DashboardView', () => {
     await flushPromises()
     expect(wrapper.findAll('.dashboard-metric')).toHaveLength(8)
     expect(wrapper.find('.p-error-state').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps snapshot failures inside the page error state without a global toast', async () => {
+    getSnapshotV2.mockRejectedValueOnce(new Error('fixture'))
+    const wrapper = mountDashboard()
+    await flushPromises()
+
+    expect(wrapper.find('.p-error-state').exists()).toBe(true)
+    expect(wrapper.text()).toContain('admin.dashboard.failedToLoad')
+    expect(globalShowError).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

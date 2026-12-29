@@ -2,36 +2,31 @@
   <component :is="pageShell">
     <div v-bind="appearance" class="passion-ui user-workspace redeem-page">
       <PPageHeader v-if="!embedded" :title="t('redeem.title')" :description="t('redeem.description')" />
-      <div class="redeem-shell" data-redeem-build="assets-404-hotfix-20260823">
-        <section class="redeem-command-panel" aria-labelledby="redeem-command-title">
-          <div class="redeem-command-heading">
-            <div>
-              <p class="redeem-eyebrow"><PIcon name="gift" size="small" /> {{ t('redeem.redeemCodeLabel') }}</p>
-              <h2 id="redeem-command-title">{{ t('redeem.redeemButton') }}</h2>
-              <p class="redeem-command-copy">{{ t('redeem.description') }}</p>
-            </div>
-            <div class="redeem-overview">
+      <div class="redeem-shell">
+        <section class="redeem-command-panel" :aria-label="t('redeem.title')">
+          <div class="redeem-command-layout">
+            <div class="redeem-overview" :aria-label="t('redeem.currentBalance')">
               <PStat :label="t('redeem.currentBalance')" :value="'$' + (user?.balance?.toFixed(2) || '0.00')" />
               <PStat :label="t('redeem.concurrency')" :value="user?.concurrency || 0" :unit="t('redeem.requests')" />
             </div>
-          </div>
 
-          <form class="redeem-form" @submit.prevent="handleRedeem">
-            <PFormField id="code" v-slot="{ controlId, describedBy }" :label="t('redeem.redeemCodeLabel')"
-              :help="t('redeem.redeemCodeHint')" required>
-              <div class="redeem-controls">
-                <PInput :id="controlId" v-model="redeemCode" :aria-describedby="describedBy" type="text"
-                  autocomplete="off" autocapitalize="none" :spellcheck="false" required
-                  :placeholder="t('redeem.redeemCodePlaceholder')" :disabled="submitting" />
-                <PButton type="submit" variant="primary" :disabled="!redeemCode.trim()" :loading="submitting">
-                  {{ submitting ? t('redeem.redeeming') : t('redeem.redeemButton') }}
-                </PButton>
-              </div>
-            </PFormField>
+            <form class="redeem-form" @submit.prevent="handleRedeem">
+              <PFormField id="code" v-slot="{ controlId, describedBy }" :label="t('redeem.redeemCodeLabel')"
+                :help="t('redeem.redeemCodeHint')" required>
+                <div class="redeem-controls">
+                  <PInput :id="controlId" v-model="redeemCode" :aria-describedby="describedBy" type="text"
+                    autocomplete="off" autocapitalize="none" :spellcheck="false" required
+                    :placeholder="t('redeem.redeemCodePlaceholder')" :disabled="submitting" />
+                  <PButton type="submit" variant="primary" :disabled="!redeemCode.trim()" :loading="submitting">
+                    {{ submitting ? t('redeem.redeeming') : t('redeem.redeemButton') }}
+                  </PButton>
+                </div>
+              </PFormField>
               <a v-if="purchaseUrl" :href="purchaseUrl" target="_blank" rel="noopener noreferrer" class="redeem-purchase">
                 {{ t('billing.buyCode') }} <PIcon name="externalLink" size="small" />
               </a>
             </form>
+          </div>
 
           <PInlineAlert v-if="redeemResult" tone="success" :title="t('redeem.redeemSuccess')">
             <p>{{ redeemResult.message }}</p>
@@ -58,31 +53,25 @@
           </details>
         </section>
 
-      <section v-if="!loadingLotteryHistory && lotteryBalanceHistory.length" class="redeem-activity-section" data-test="lottery-balance-history">
-        <div class="redeem-section-heading">
-          <div>
-            <p class="redeem-eyebrow"><PIcon name="sparkles" size="small" /> {{ t('redeem.lotteryBalanceHistory') }}</p>
-            <h2>{{ t('redeem.lotteryBalanceHistory') }}</h2>
-          </div>
+      <section class="redeem-ledger" :aria-label="t('redeem.recentActivity')" :aria-busy="loadingHistory">
+        <header class="redeem-section-heading">
+          <h2><PIcon name="clock" size="small" />{{ t('redeem.recentActivity') }}</h2>
+        </header>
+
+        <div v-if="!loadingLotteryHistory && lotteryBalanceHistory.length" class="redeem-lottery-history" data-test="lottery-balance-history">
+          <h3><PIcon name="sparkles" size="small" />{{ t('redeem.lotteryBalanceHistory') }}</h3>
+          <ul class="redeem-activity-list">
+            <li v-for="item in lotteryBalanceHistory" :key="item.id" class="activity-row">
+              <div><strong>{{ item.prize_name }}</strong><time :datetime="item.created_at">{{ formatDateTime(item.created_at) }}</time></div>
+              <div><strong class="credit">+${{ Number(item.balance_amount || 0).toFixed(2) }}</strong><p>{{ t('redeem.lotteryBalanceHistoryDetail') }}</p></div>
+            </li>
+          </ul>
         </div>
-        <ul class="redeem-activity-list">
-          <li v-for="item in lotteryBalanceHistory" :key="item.id" class="activity-row">
-            <div><strong>{{ item.prize_name }}</strong><time :datetime="item.created_at">{{ formatDateTime(item.created_at) }}</time></div>
-            <div><strong class="credit">+${{ Number(item.balance_amount || 0).toFixed(2) }}</strong><p>{{ t('redeem.lotteryBalanceHistoryDetail') }}</p></div>
-          </li>
-        </ul>
-      </section>
-      <section class="redeem-history redeem-activity-section" :aria-busy="loadingHistory">
-        <div class="redeem-section-heading">
-          <div>
-            <p class="redeem-eyebrow"><PIcon name="clock" size="small" /> {{ t('redeem.recentActivity') }}</p>
-            <h2>{{ t('redeem.recentActivity') }}</h2>
-          </div>
-        </div>
+
         <PSkeleton v-if="loadingHistory" :lines="3" height="44px" />
         <PErrorState v-else-if="historyError" role="alert" :title="t('common.error')" :message="t('redeem.historyLoadFailed')"
           retryable :retry-label="t('common.retry')" @retry="fetchHistory(historyError.page, historyError.size)" />
-        <ul v-if="!loadingHistory && history.length">
+        <ul v-if="!loadingHistory && history.length" class="redeem-history-list">
           <li v-for="item in history" :key="item.id" class="activity-row">
             <div>
               <strong>{{ getHistoryItemTitle(item) }}</strong>
@@ -450,58 +439,83 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.redeem-purchase { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; font: var(--p-type-body); color: var(--p-color-text); }
-.redeem-purchase:hover { text-decoration: underline; }
-@media (pointer: coarse) { .redeem-purchase { min-height: 44px; } }
-.redeem-page { display: grid; gap: var(--p-space-16); min-width: 0; }
-.redeem-shell { width: min(100%, 960px); margin-inline: auto; display: grid; gap: var(--p-space-20); font: var(--p-type-body); color: var(--p-color-text); overflow-wrap: anywhere; }
-.redeem-command-panel, .redeem-activity-section { border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); box-shadow: none; }
-.redeem-command-panel { display: grid; gap: var(--p-space-20); padding: clamp(var(--p-space-16), 3vw, var(--p-space-24)); }
-.redeem-command-heading, .redeem-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--p-space-20); }
-.redeem-command-heading h2, .redeem-section-heading h2 { margin: var(--p-space-4) 0 0; font: var(--p-type-section); letter-spacing: -0.01em; }
-.redeem-command-copy { max-width: 42rem; margin: var(--p-space-8) 0 0; color: var(--p-color-text-secondary); }
-.redeem-eyebrow { display: flex; align-items: center; gap: var(--p-space-6); margin: 0; color: var(--p-color-text-secondary); font: var(--p-type-label); }
-.redeem-overview { display: grid; grid-template-columns: repeat(2, minmax(128px, 1fr)); gap: var(--p-space-12); min-width: min(100%, 300px); font-variant-numeric: tabular-nums; }
-.redeem-overview :deep(.p-stat) { padding: var(--p-space-12) var(--p-space-16); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-raised); }
-.redeem-form { display: grid; gap: var(--p-space-8); padding-top: var(--p-space-4); }
+.redeem-page { display: grid; gap: var(--p-space-20); min-width: 0; }
+.redeem-shell { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); color: var(--p-color-text); font: var(--p-type-body); overflow-wrap: anywhere; }
+.redeem-command-panel,
+.redeem-ledger { min-width: 0; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface-raised); }
+.redeem-command-panel { padding: clamp(var(--p-space-20), 2.5vw, var(--p-space-32)); }
+.redeem-command-layout { display: grid; grid-template-columns: minmax(0, 1.82fr) minmax(0, 1fr); align-items: center; gap: clamp(var(--p-space-24), 4vw, var(--p-space-48)); }
+.redeem-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; min-width: 0; font-variant-numeric: tabular-nums; }
+.redeem-overview :deep(.p-stat) { min-width: 0; padding: var(--p-space-8) var(--p-space-20); }
+.redeem-overview :deep(.p-stat:first-child) { padding-left: 0; }
+.redeem-overview :deep(.p-stat + .p-stat) { border-left: 1px solid var(--p-color-border-subtle); }
+.redeem-form { display: grid; min-width: 0; gap: var(--p-space-12); }
+.redeem-form h2 { margin: 0; font: var(--p-type-section); }
+.redeem-purchase { display: inline-flex; align-items: center; gap: var(--p-space-4); min-height: var(--p-size-touch-target); color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.redeem-purchase:hover { color: var(--p-color-text); text-decoration: underline; }
 .redeem-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-12); align-items: end; }
-.redeem-controls :deep(.p-button) { min-height: var(--p-size-control-default); }
-.redeem-rules { border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-8); }
-summary { cursor: pointer; color: var(--p-color-text); min-height: var(--p-size-touch-target); display: flex; align-items: center; font: var(--p-type-label); }
-details ul, ol { padding-inline-start: var(--p-space-20); display: grid; gap: var(--p-space-8); }
-details ul { list-style: disc; padding-bottom: var(--p-space-8); color: var(--p-color-text-secondary); }
+.redeem-controls :deep(.p-button) { min-width: 7rem; min-height: var(--p-size-control-default); }
+.redeem-command-panel > .p-alert { margin-top: var(--p-space-20); }
+.redeem-rules { margin-top: var(--p-space-24); border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-8); }
+summary { display: flex; align-items: center; min-height: var(--p-size-touch-target); cursor: pointer; color: var(--p-color-text); font: var(--p-type-label); }
+details ul,
+ol { display: grid; gap: var(--p-space-8); padding-inline-start: var(--p-space-20); }
+details ul { padding-bottom: var(--p-space-8); color: var(--p-color-text-secondary); list-style: disc; }
 ol { list-style: decimal; }
-.redeem-activity-section { padding: var(--p-space-20) clamp(var(--p-space-16), 3vw, var(--p-space-24)); }
-.redeem-activity-list { margin: var(--p-space-16) 0 0; }
-.activity-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-16); border-top: 1px solid var(--p-color-border-subtle); padding-block: var(--p-space-12); font-variant-numeric: tabular-nums; }
-.activity-row > div + div { text-align: end; }
-.activity-row strong { font-weight: 550; }
-time, .activity-row p, details ul, ol p, .guide-intro p { display: block; color: var(--p-color-text-secondary); }
-time, .activity-row p, .guide-meta { font: var(--p-type-caption); }
+.redeem-ledger { padding: var(--p-space-20) clamp(var(--p-space-16), 2.5vw, var(--p-space-32)); }
+.redeem-section-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-16); padding-bottom: var(--p-space-16); border-bottom: 1px solid var(--p-color-border-subtle); }
+.redeem-section-heading h2,
+.redeem-lottery-history h3 { display: flex; align-items: center; gap: var(--p-space-8); margin: 0; font: var(--p-type-section); }
+.redeem-lottery-history { padding-block: var(--p-space-16); border-bottom: 1px solid var(--p-color-border-subtle); }
+.redeem-lottery-history h3 { color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.redeem-activity-list,
+.redeem-history-list { margin: 0; padding: 0; list-style: none; }
+.redeem-activity-list { margin-top: var(--p-space-8); }
+.activity-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, auto); align-items: center; gap: var(--p-space-20); min-width: 0; border-bottom: 1px solid var(--p-color-border-subtle); padding-block: var(--p-space-12); font-variant-numeric: tabular-nums; }
+.redeem-history-list > .activity-row:last-child { border-bottom: 0; }
+.activity-row > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, auto); align-items: baseline; gap: var(--p-space-16); min-width: 0; }
+.activity-row > div + div { display: grid; justify-items: end; gap: var(--p-space-2); text-align: end; }
+.activity-row strong { min-width: 0; font-weight: 550; }
+time,
+.activity-row p,
+details ul,
+ol p,
+.guide-intro p { display: block; margin: 0; color: var(--p-color-text-secondary); }
+time,
+.activity-row p,
+.guide-meta { font: var(--p-type-caption); }
 .activity-row .history-code { font: var(--p-type-code); }
 .history-note { grid-column: 1 / -1; white-space: pre-wrap; }
 .credit { color: var(--p-color-success); }
 fieldset { min-width: 0; }
-.guide-intro, .guide-meta { display: flex; align-items: center; gap: var(--p-space-12); margin-bottom: var(--p-space-16); }
+.redeem-ledger > fieldset { margin-top: var(--p-space-16); }
+.guide-intro,
+.guide-meta { display: flex; align-items: center; gap: var(--p-space-12); margin-bottom: var(--p-space-16); }
 .guide-meta { flex-wrap: wrap; color: var(--p-color-text-secondary); }
+@media (max-width: 900px) {
+  .redeem-command-layout { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); }
+  .redeem-overview { max-width: 32rem; }
+}
 @media (max-width: 639px) {
-  /* Keep the fixed support rail outside the reading column on narrow screens. */
-  .redeem-page { padding-inline-end: 32px; }
+  .redeem-page { gap: var(--p-space-16); }
   .redeem-shell { gap: var(--p-space-16); }
-  .redeem-command-panel, .redeem-activity-section { border-radius: var(--p-radius-control); }
-  .redeem-command-panel, .redeem-activity-section { padding: var(--p-space-16); }
-  .redeem-command-heading, .redeem-section-heading { display: grid; gap: var(--p-space-16); }
-  .redeem-overview { width: 100%; min-width: 0; }
+  .redeem-command-panel,
+  .redeem-ledger { border-radius: var(--p-radius-control); }
+  .redeem-command-panel { padding: var(--p-space-16); }
+  .redeem-overview :deep(.p-stat) { padding-inline: var(--p-space-12); }
+  .redeem-overview :deep(.p-stat:first-child) { padding-left: 0; }
   .redeem-controls { grid-template-columns: minmax(0, 1fr); }
   .redeem-controls :deep(.p-button) { width: 100%; }
-  .activity-row { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); }
-  .activity-row > div + div { text-align: start; }
-}
-@media (min-width: 640px) and (max-width: 1023px) {
-  /* Tablet layouts still share the viewport with the fixed support rail. */
-  .redeem-page { padding-inline-end: 52px; }
+  .redeem-ledger { padding: var(--p-space-16); }
+  .activity-row,
+  .activity-row > div:first-child { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); }
+  .activity-row > div + div { justify-items: start; text-align: start; }
+  .history-note { grid-column: auto; }
 }
 @media (max-width: 379px) {
-  .redeem-overview { grid-template-columns: minmax(0, 1fr); }
+  .redeem-overview { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); }
+  .redeem-overview :deep(.p-stat),
+  .redeem-overview :deep(.p-stat:first-child) { padding: 0; }
+  .redeem-overview :deep(.p-stat + .p-stat) { padding-top: var(--p-space-12); border-top: 1px solid var(--p-color-border-subtle); border-left: 0; }
 }
 </style>

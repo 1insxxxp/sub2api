@@ -2,6 +2,8 @@
 
 **2026-12-25 · WorkspaceDateRange**：实际查看工作区 Usage 和 Logs 的快捷时间、日历和翻月。时间范围控件复用 `PDateRangePicker`，桌面采用单月、方向按钮、连续中性范围和反色端点；手机把字段和提交放在月历之前。现有接口按日期查询，保留原预设和确认流程，不照搬日志的时分输入和时区切换。详见[日期范围](../specs/selection.md#pdaterangepicker)。
 
+**2026-12-28 · BrowserTextSelection**：Vercel Usage 深色截图中的文字拖选采用近白底、深色文字。Passion 将文字拖选与控件选中态分开：浅色主题使用浅灰底和深色字，深色主题使用近白底和深色字，均不使用品牌强调色；详见[选择规范](../specs/selection.md#浏览器文字拖选)。
+
 ## 成员记录与快捷命令
 
 2026 年 12 月 25 日。实点 Activity 的事件详情和筛选，以及 Invoices 状态选择。记录行最小高 40px，正文 14/24，上下各 8px。展开样例高 132px，标题 14/20、500。详情操作高 32px，圆角 6px。事件筛选抽屉宽 360px。账单状态选择高 36px，正文 14/20。本站将记录应用到[成员弹窗](../specs/overlays.md#pdialog)，长内容自然增高。快捷命令采用 [PMenu](../specs/overlays.md#pmenu)，窄屏编辑保留独立底部弹窗。
@@ -51,20 +53,28 @@
 | 模式 | 参考来源 | Passion UI 标准 | 当前组件或页面 | 状态 |
 | --- | --- | --- | --- | --- |
 | `PublicHeader` | 首页 | 紧凑品牌入口、导航或菜单、右侧偏好和主要入口。桌面与手机保持同一信息顺序 | `PublicLogo`、`PublicPreferences`、`HomeView` | 已采用 |
-| `PublicAnnouncement` | 首页 | 用 `PBadge` 和 `PLink` 组成单行公告，文字可换行，不能挤压主要操作 | `HomeView`、`PBadge`、`PLink` | 已采用 |
+| `PublicAnnouncement` | 首页 | 用 `PBadge` 和 `PLink` 组成单行公告，文字可换行，不能挤压主要操作 | `PBadge`、`PLink` | 已移除。首页通知按用户要求撤下，后续恢复时再复用此模式 |
 | `PublicHero` | 首页 | 单一中心视觉、标题、说明和主次操作。视觉资产使用 PassionAPI 自有图形，桌面光照遵循首页动效规范 | `GatewayLight`、`PButton`、`HomeView` | 已采用 |
 | `PublicProofRow` | 首页和注册页 | 信任或能力信息位于主要操作之后，窄屏可以横向滚动或转为纵向，不伪造真实客户数据 | `HomeView`、注册页预留 | 已采用 |
 | `PublicFeatureSection` | 首页 | 交替内容与演示区域，首要信息靠近起始线，移动端保持内容顺序 | `HomeView` 及后续营销模块 | 已采用 |
-| `AuthEntryShell` | 登录和注册 | 顶部品牌与入口、居中窄表单、右上偏好、底部协议。登录与注册保留各自业务流程 | `AuthLayout` | 已采用 |
+| `AuthEntryShell` | 登录和注册 | 顶部品牌与入口、居中窄表单、右上偏好、底部协议。手机登录表单在页头与协议区之间居中，内容较高时自然扩展滚动。登录与注册保留各自业务流程 | `AuthLayout` | 已采用 |
 | `AuthProviderStack` | 登录和注册 | 主操作优先，第三方方式按单列动作排列，其他方式可渐进展开，触控高度不低于 44px | `PButton`、`PInput`、`PMenu`、认证视图 | 已采用 |
 | `AuthLegalFooter` | 登录和注册 | 协议链接集中放在表单后或页面底部，长文案自然换行，不能只用颜色表达链接 | `AuthLayout`、`PLink` | 已采用 |
-| `ControlGroup` | Geist | 同一操作组共享高度、圆角、文字基线和间距。只保留一个主要操作 | `PButton`、`PIconButton`、`PSegmentedControl` | 已采用 |
+| `EmailVerification` | 邮箱验证 | 品牌页头、无卡片居中验证内容、原生一次性验证码自动填入、六格视觉和轻量返回操作。PassionAPI 保留主题/语言偏好、可配置法律链接、重发和注册业务状态 | `AuthLayout`、`PFormField`、`PInput`、`PInlineAlert` | 已采用 |
+| `ControlGroup` | Geist 与 Vercel 工作区 Usage | 同一操作组共享高度、圆角、文字基线和间距。工作区分段选择使用 raised 中性底与正文色，品牌色只强调主要操作和明确的品牌状态 | `PButton`、`PIconButton`、`PSegmentedControl` | 已采用 |
 | `SurfaceField` | Geist、认证页 | 输入使用语义表面、边界、占位、悬停、聚焦和错误变量。认证页面的局部变体只能通过 `public-brand.css` 接入 | `PFormField`、`PInput` | 已采用 |
 | `AccountApiCredentials` | Geist Input、Radio 与 Select | 地址和遮罩秘密使用独立标签及关联说明，自适应端点有组名，协议采用公共单选。沿用 Passion 中性边界聚焦和手机 44px 目标、16px 输入，保留端点草稿、空白秘密和原提交语义 | `PFormField`、`PInput`、`PRadioGroup`、`PSelect` | 已采用，真实写入与真机待验收 |
 | `AccountProtocolRules` | Geist Select 与 Checkbox | 具名规则和独立字段、附加协议复选及关联说明。手机单列匹配字段，中性聚焦，保留协议集合、稳定键及原回退行为 | `PFormField`、`PInput`、`PSelect`、`PCheckbox`、`PButton`、`PIconButton`、`PIcon` | 已采用，真实写入、真机与跨浏览器待验收 |
 | `OverlaySurface` | Geist | 菜单、气泡和弹窗负责升高层级，焦点、Esc、外部点击和主题继承由公共浮层契约处理 | `PMenu`、`PTooltip`、`PDialog` | 已采用或规划 |
-| `WorkspaceShell` | Vercel 工作区 | 桌面侧栏 248px、顶栏 52px、24px 页面留白、紧凑 32/36px 控件和 14px 正文。移动端保留 44px 触控目标与抽屉导航 | `AppLayout`、`AppSidebar`、`AppHeader`、`workspace-shell.css` | 已采用 |
-| `WorkspaceSettings` | 账户及工作区设置 | 桌面主侧栏承载目录；窄屏横向滚动，内容单列最大 928px。目录只列可用分区，保持校验、权限和保存边界 | `PPageHeader`、`PSettingsSection`、`PTabs`、`SidebarSections` | 已采用，账户设置用锚点，系统设置用页签 |
+| `WorkspaceList` | 工作区成员列表与自定义分组 | 页签、搜索和紧凑筛选按一条基线排列，记录身份与操作分开。非表格对象列表桌面使用横向记录行，手机复用 `PRecordCard` | `PDataTable`、`PRecordCard`、`PSearchInput`、`PSelect`、`PIconButton` | 已采用，公告、套餐和自定义分组为消费者 |
+| `WorkspaceObjectEditor` | 工作区设置 | 中性字段、分区细线和清晰的底部操作。手机单列、桌面按内容两列，失败保留草稿，保存参数沿用业务层 | `PDialog`、`PFormField`、`PInput`、`PNumberInput`、`PSwitch`、`PButton` | 已采用，套餐编辑为消费者 |
+| `WorkspaceSettings` | 账户及工作区设置 | 桌面主侧栏优先承载目录；未挂载侧栏目录时，1024px 以上使用 176px 左侧分区导航与右侧内容列，整体最大 1080px；窄屏横向滚动。目录只列可用分区，保持校验、权限和保存边界 | `PPageHeader`、`PSettingsSection`、`PTabs`、`SidebarSections` | 已采用，账户设置用锚点，系统设置用页签 |
+| `WorkspaceShell` | Vercel 工作区 | 桌面侧栏 248px，品牌和范围入口在上，导航可独立滚动，账号入口固定在底部；顶栏 52px，24px 页面留白，紧凑 32/36px 控件和 14px 正文。语言、主题、公告图标统一 18px，桌面按钮 36px，触控按钮 44px。当前路由用中性选中底与正文色，不用品牌蓝；深色结构使用黑色画布和分层中性表面，选中项为 `#1f1f1f` 底、`#ededed` 字、常规字重和 6px 圆角。品牌强调、业务状态和图表色保留 Passion 语义 token 与四套色盘。浅色表面继续用 Passion 白色与浅灰。移动端和平板以 44px 触控抽屉保留同一信息顺序 | `AppLayout`、`AppSidebar`、`AppHeader`、`PPageHeader`、`PSearchInput`、`workspace-shell.css` | 进行中 |
+| `WorkspaceLogsFilters` | AI Gateway → Logs | 使用记录的桌面筛选在页签下方横向排列，随内容宽度切换一行或两行。手机默认收起，展开后长字段独占一行，短字段两列排列。详情和筛选共用整行宽度 | `PFilterPanel`、`PListToolbar`、`UsageView` | 已采用，用户使用记录消费者 |
+| `WorkspaceObjectPicker` | 工作区 Projects 与 Usage | 同一批对象选择在桌面侧栏和手机面板使用相同的中性 active 表面、正文色与选中信息顺序；hover 使用中性反馈，键盘焦点单独可见，不把当前选择染成品牌状态 | `AvailableChannelCatalog`、`AvailableChannelPicker`、后续可复用 `PSelect` / `PCombobox` | 已采用于可用渠道目录 |
+| `WorkspaceEmptyState` | Vercel 工作区 Usage | 结果区域使用中性表面、细边界与低强调线性图标；标题用正文色，说明用次级色。插画和品牌色不用于常规空结果 | `PEmptyState`、`PIcon`、`ModelRankingView` | 已采用 |
+| `PublicUtilityEmptyState` | Vercel 工作区 Usage | 公开查询工具在首次输入前显示简洁的线性图标、动作说明和一行结果预告。保留公开页品牌与现有主要输入，不使用大插画 | `PEmptyState`、`KeyUsageView` | 已采用，公开密钥用量消费者 |
+| `WorkspaceIdentity` | Vercel 工作区 Usage | 供应商图标和普通身份标签使用紧凑中性表面与次级字色；启用、警告、错误等真实状态继续使用语义色 | `PStatusBadge`、`PIcon`、个人资料身份绑定 | 已采用 |
 
 ## 组件映射
 
@@ -79,6 +89,8 @@
 | 登录和注册外壳 | `AuthLayout`，目标模式 `AuthEntryShell` | 保留认证请求、验证码、OAuth、Passkey、二次验证和回跳行为 |
 | 公开页头 | `PublicLogo`、`PublicPreferences` | 保留管理员自定义品牌、语言和主题切换 |
 | 公告与标签 | `PBadge`、`PLink` | 状态和导航文字必须可读，不能只依赖颜色 |
+| 工作区空结果 | `PEmptyState`、`PIcon` | 页面负责外层中性结果表面，组件提供低强调图标、标题和可选说明；有意义的操作状态仍保留语义颜色 |
+| 工作区身份 | `PStatusBadge`、`PIcon` | 图标与角色信息用中性色，连接/启用/错误等状态按真实含义使用语义色 |
 | 浮层 | `PTooltip`、`PDialog`、规划中的 `PMenu` | 遵循统一焦点和 Teleport 归属规则 |
 
 ## 使用记录布局
@@ -89,19 +101,21 @@
 
 ### 尺寸和表面
 
-- 控件从 `tokens.json` 取尺寸、圆角、间距和动效。页面内不复制 Vercel 的直接色值。
+- 控件从 `tokens.json` 取尺寸、圆角、间距、动效和中性黑白色阶。页面内不复制 Vercel 的直接色值。
 - 桌面控件使用 32、36 或 40px 高度，触屏目标至少 44px。表面圆角使用 control 或 surface 变量，最大 8px。
 - 静态表面以背景、边界和留白分层。阴影只用于菜单、气泡、弹窗等浮层。
 - 输入和按钮使用同一列宽与文字基线。长中文和英文必须自然换行，不能通过缩小字号解决溢出。
 - 工作区使用 `Passion Geist` 作为拉丁字形，中文回退到系统界面字体。导航标签、页标题和表格文字共享同一字体变量，不在页面内单独换字体。
 - 应用壳的桌面侧栏固定为 248px，顶栏固定为 52px，正文桌面边距为 24px，内容最大宽度为 1600px。侧栏收缩态固定为 64px，手机使用宽度不超过视口减 32px 的抽屉。
 - `HeaderToolbar` 的图标沿同一水平中线排列。沿用中性透明按钮与 6px 圆角悬停底，不增加阴影；三项操作均使用 Passion 的 `PIconButton` 和控件过渡时间。验证应比较图标与按钮的中心位置及实际悬停后的样式。
+- 已有 `PPageHeader` 的页面只把站点名留在顶栏，主标题、说明和页面操作放在正文起始处。手机与平板继续沿用相同标题层级，顶栏操作不低于44px。滚动列表高度以 52px 顶栏 token 和动态视口计算，1023px 以下自然延展。
 
 ### 状态和动效
 
 - 每个公共组件至少登记 default、hover、focus-visible、pressed、disabled、loading 或 invalid 中适用的状态。
+- 输入聚焦只强化中性边界，不显示外扩光圈或改变尺寸；按钮、菜单项等非输入控件保留独立键盘焦点指示。
 - 动效使用现有 `tokens.json` 的短促过渡和统一缓动，不通过缩放控件造成布局抖动。
-- `prefers-reduced-motion` 下直接显示最终状态。认证输入的 hover 和 focus 仅改变边界与光圈，不改变尺寸。
+- `prefers-reduced-motion` 下直接显示最终状态。输入的 hover 和 focus 仅改变中性边界，不显示光圈且不改变尺寸。
 - 触屏不依赖 hover。需要展示详情时使用点按、键盘或显式入口，滚动期间不阻止页面惯性滚动。
 
 ### 响应式

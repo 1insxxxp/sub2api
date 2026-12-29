@@ -239,7 +239,8 @@ func (s *FrontendServer) injectSettings(settingsJSON []byte) []byte {
 // Only the original packaged revisions should defer to the static P icon.
 func isBundledLogo(raw string) bool {
 	switch raw {
-	case "/logo.svg", "/logo.png", "/logo-passion-api-mark.png", "/logo-passion-api-mark.svg",
+	case "/logo.svg", "/logo.png", "/logo-passion-api.png", "/logo-passion-api.svg",
+		"/logo-passion-api-mark.png", "/logo-passion-api-mark.svg",
 		"/logo-passion-api-light.png", "/logo-passion-api-light.svg", "/logo-passion-api-dark.png", "/logo-passion-api-dark.svg":
 		return true
 	}

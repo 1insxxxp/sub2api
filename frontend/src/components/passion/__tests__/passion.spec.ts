@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { defineComponent } from 'vue'
+import { defineComponent, h } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { PButton, PCheckbox, PConfirmDialog, PDialog, PFormField, PIconButton, PInput, PListToolbar, PSelect, PStat, PSwitch } from '..'
 
@@ -76,11 +76,41 @@ describe('Passion UI preview contracts', () => {
     wrapper.unmount()
   })
 
+  it('passes option state into custom select rows without replacing selection semantics', async () => {
+    const wrapper = mount(PSelect, { props: {
+      modelValue: 'second', label: 'Group', options: [
+        { value: 'first', label: 'First' }, { value: 'second', label: 'Second' }
+      ]
+    }, slots: {
+      option: ({ option, selected, active }: { option: { label: string }; selected: boolean; active: boolean }) =>
+        h('span', { class: 'custom-option', 'data-selected': selected, 'data-active': active }, option.label)
+    } })
+
+    const rows = wrapper.findAll('[role=option]')
+    expect(rows[1].get('.custom-option').text()).toBe('Second')
+    expect(rows[1].get('.custom-option').attributes('data-selected')).toBe('true')
+    expect(rows[1].attributes('aria-selected')).toBe('true')
+    expect(rows[1].get('svg')).toBeTruthy()
+    await rows[0].trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toEqual([['first']])
+  })
+
   it('distinguishes an unknown value from zero', async () => {
     const wrapper = mount(PStat, { props: { label: 'Cost', value: 0, unit: 'USD' } })
     expect(wrapper.get('dd').text()).toBe('0USD')
     await wrapper.setProps({ value: null })
     expect(wrapper.get('dd').text()).toBe('-')
+  })
+
+  it('names compact row switches without displaying a second copy of the row title', async () => {
+    const toggle = mount(PSwitch, { props: { label: 'Enable capacity rule', hideLabel: true, modelValue: false } })
+    expect(toggle.attributes('aria-label')).toBe('Enable capacity rule')
+    expect(toggle.text()).toBe('')
+    await toggle.trigger('click')
+    expect(toggle.emitted('update:modelValue')).toEqual([[true]])
+    await toggle.setProps({ hideLabel: false })
+    expect(toggle.text()).toBe('Enable capacity rule')
+    expect(toggle.attributes('aria-label')).toBeUndefined()
   })
 
   it('keeps boolean choices distinct from partial selection and saving', async () => {
@@ -136,6 +166,8 @@ describe('Passion UI preview contracts', () => {
     element.close = () => { element.open = false }
     await wrapper.setProps({ open: true })
     const cancel = wrapper.get('[data-confirm-cancel]')
+    expect(wrapper.get('dialog').attributes('aria-describedby')).toBe(wrapper.get('.p-dialog-description').attributes('id'))
+    expect(wrapper.get('.p-dialog-description').text()).toBe('This action cannot be undone.')
     expect(document.activeElement).toBe(cancel.element)
     expect(wrapper.text()).toContain('demo@example.invalid')
 
@@ -163,6 +195,23 @@ describe('Passion UI preview contracts', () => {
     expect(wrapper.emitted('update:open')).toEqual([[false]])
     expect(wrapper.emitted('close')).toEqual([['escape']])
     expect(wrapper.emitted('confirm')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('associates an optional dialog description with its native dialog', async () => {
+    const wrapper = mount(PDialog, {
+      attachTo: document.body,
+      props: { open: false, title: 'Delete item', description: 'This action cannot be undone.', closeLabel: 'Close' }
+    })
+    const element = wrapper.get('dialog').element as HTMLDialogElement
+    element.showModal = () => { element.open = true }
+    element.close = () => { element.open = false }
+    await wrapper.setProps({ open: true })
+
+    const description = wrapper.get('.p-dialog-description')
+    expect(description.text()).toBe('This action cannot be undone.')
+    expect(wrapper.get('dialog').attributes('aria-describedby')).toBe(description.attributes('id'))
+
     wrapper.unmount()
   })
 

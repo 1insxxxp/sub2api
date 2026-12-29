@@ -11,9 +11,51 @@ from check_admin import ADMIN, mock_api as admin_api
 from check_keys import USER, mock_api as user_api
 
 
+def check_identity(page, sidebar, args, width, mode, user):
+    footer = sidebar.locator('.sidebar-footer-shell')
+    trigger = footer.locator('[data-test="sidebar-account-trigger"]')
+    bell = footer.locator('[data-test="announcement-drawer-trigger"]')
+    mobile = width < 1024
+    expect(footer).to_be_in_viewport(ratio=0.99)
+    expect(trigger).to_have_text(user['username'])
+    expect(trigger).not_to_contain_text(user['email'])
+    expect(trigger.locator('.p-avatar-pattern')).to_have_count(1)
+    page.evaluate('document.fonts.ready')
+    if args.screenshots:
+        footer.screenshot(path=args.screenshots / f"footer-{user['role']}-{width}-{mode}.png", animations='disabled')
+    assert footer.bounding_box()['height'] == (60 if mobile else 49), footer.bounding_box()
+    assert footer.evaluate('''el => {
+      const rect = selector => el.querySelector(selector).getBoundingClientRect();
+      const avatar = rect('.p-avatar'), more = rect('.sidebar-account-more');
+      const bell = rect('.p-button-content'), icon = rect('.p-icon');
+      const name = el.querySelector('.sidebar-account-trigger-copy');
+      const text = name.getBoundingClientRect();
+      const buttons = [...el.querySelectorAll('button')];
+      const mid = el.getBoundingClientRect().top + el.offsetHeight / 2;
+      return avatar.width === 20 && avatar.height === 20 && text.left - avatar.right === 8 &&
+        getComputedStyle(name).fontSize === '14px' && text.height === 20 && text.right <= more.left &&
+        more.width === 24 && bell.width === 24 && bell.left - more.right >= 8 &&
+        Math.abs(icon.left + icon.width / 2 - bell.left - bell.width / 2) < 0.5 &&
+        [avatar, more, bell, icon, text].every(r => Math.abs(r.top + r.height / 2 - mid) < 0.5) &&
+        buttons.every(b => b.offsetHeight >= (innerWidth < 1024 ? 44 : 36)) &&
+        el.scrollWidth <= el.clientWidth;
+    }'''), (width, mode, user['role'])
+    clipped = trigger.locator('.sidebar-account-trigger-copy').evaluate('el => el.scrollWidth > el.clientWidth')
+    assert clipped == (user['role'] == 'admin'), (width, mode, user['role'], clipped)
+    trigger.press('Enter')
+    expect(footer.locator('#sidebar-account-dialog')).to_contain_text(user['email'])
+    bell.tap() if mobile else bell.click()
+    expect(footer.locator('#sidebar-account-dialog')).to_be_hidden()
+    expect(page.locator('#announcement-drawer')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(page.locator('#announcement-drawer')).to_be_hidden()
+    expect(bell).to_be_focused()
+
+
 def check_page(browser, args, width, mode, admin):
     mobile = width < 1024
-    user = dict(ADMIN if admin else USER, balance=9.99)
+    user = dict(ADMIN if admin else USER, balance=9.99,
+                username='Account-' * 8 if admin else 'passion8618-4472')
     role = user['role']
     context = browser.new_context(viewport={'width': width, 'height': 800}, has_touch=mobile,
                                   locale='zh-CN', reduced_motion='no-preference', service_workers='block')
@@ -38,12 +80,12 @@ def check_page(browser, args, width, mode, admin):
     page.goto(f"http://127.0.0.1:{args.port}/{'admin/accounts' if admin else 'keys'}")
     toggle = page.locator('[data-test="header-sidebar-toggle"]')
     sidebar = page.locator('#app-sidebar')
-    row = sidebar.locator('[data-test="sidebar-balance"]')
+    row = page.locator('[data-test="header-balance"]')
     amount = row.locator('dd')
     expect(toggle).to_be_visible(timeout=15000)
+    expect(row).to_be_visible()
     expect(page.locator('html')).to_have_attribute('data-theme', mode)
     if mobile:
-        expect(row).to_have_count(0)
         toggle.tap()
     expect(amount).to_have_text('$9.99')
     expect(row.locator('dt')).to_have_text('余额')
@@ -51,14 +93,12 @@ def check_page(browser, args, width, mode, admin):
     expect(row.locator('button, a, input')).to_have_count(0)
     expect(row.locator('.p-stat-roll')).to_have_count(0)
     assert row.evaluate('''el => {
-      const search = el.previousElementSibling, nav = el.nextElementSibling;
       const box = el.getBoundingClientRect();
-      return search.matches('.sidebar-search-shell') && nav.matches('nav') &&
-        search.getBoundingClientRect().bottom <= box.top && nav.getBoundingClientRect().top >= box.bottom &&
-        el.scrollWidth <= el.clientWidth && el.querySelector('dt').getBoundingClientRect().right <
-          el.querySelector('dd').getBoundingClientRect().left;
+      return el.parentElement.matches('.app-header-actions') && box.width > 0 && box.height > 0 &&
+        el.scrollWidth <= el.clientWidth;
     }'''), (role, width, mode, row.bounding_box())
     height = row.bounding_box()['height']
+    check_identity(page, sidebar, args, width, mode, user)
     if args.screenshots:
         sidebar.screenshot(path=args.screenshots / f'{role}-{width}-{mode}.png')
 
@@ -95,7 +135,10 @@ def check_page(browser, args, width, mode, admin):
         page.keyboard.press('Escape')
     else:
         toggle.press('Enter')
-    expect(row).to_have_count(0)
+    expect(row).to_be_visible()
+    if not mobile:
+        expect(sidebar.locator('.sidebar-account-trigger .p-avatar')).to_be_visible()
+        expect(sidebar.locator('.sidebar-account-trigger-copy, .sidebar-account-announcement')).to_have_count(0)
     page.emulate_media(reduced_motion='no-preference')
     toggle.click()
     expect(amount).to_have_text('$1234567.89')

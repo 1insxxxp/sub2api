@@ -8,6 +8,7 @@ export interface Column {
   align?: 'start' | 'center' | 'end'
   width?: number
   minWidth?: number
+  maxWidth?: number
   sortable?: boolean
   class?: string
   /** Exclude this column from mobile cards while preserving it in the desktop table. */

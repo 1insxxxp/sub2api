@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastReviewed": "2026-12-26",
+  "lastReviewed": "2026-12-28",
   "policy": {
     "source": "Vercel public pages and Geist materials",
     "adopt": ["layout relationships", "component states", "spacing", "responsive behavior", "motion timing"],
@@ -127,145 +127,6 @@
       ]
     },
     {
-      "id": "vercel-native-radio",
-      "source": "https://vercel.com/geist/radio",
-      "observed": [
-        "Neutral outlined circles and compact labels in light and dark examples",
-        "Default choices respond to click and arrow selection; disabled examples retain selection",
-        "Fieldset and legend preserve the group label"
-      ],
-      "passionRule": "Use native same-name radios with one Tab entry, typed controlled values and 44px option rows. Keep null empty, render readonly text and restore checked state after rejected parent updates.",
-      "patterns": [
-        "AccountEditorBasics",
-        "AccountChoiceFields",
-        "AccountGeminiOAuth"
-      ],
-      "components": [
-        "PRadioGroup",
-        "PFormField",
-        "PInput",
-        "PTextarea",
-        "PSelect",
-        "PBadge",
-        "PButton",
-        "PIcon",
-        "PInlineAlert"
-      ],
-      "implementation": [
-        "frontend/src/components/passion/controls/PRadioGroup.vue",
-        "frontend/src/components/account/AccountBasicFields.vue",
-        "frontend/src/components/account/AnthropicCacheTTLField.vue",
-        "frontend/src/components/account/GeminiOAuthFields.vue"
-      ],
-      "status": "adopted",
-      "evidence": [
-        "docs/design/account-editor-basics.md",
-        "frontend/src/components/passion/__tests__/radioGroup.spec.ts",
-        "frontend/passion-preview/check_account_basics.py",
-        "docs/design/account-choice-fields.md",
-        "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
-        "frontend/passion-preview/check_account_choices.py",
-        "docs/design/account-gemini-oauth.md",
-        "frontend/passion-preview/check_account_gemini_oauth.py"
-      ]
-    },
-    {
-      "id": "vercel-authorization-textarea",
-      "source": "https://vercel.com/geist/textarea",
-      "observed": [
-        "Multiline input with a neutral boundary and focus treatment in both themes",
-        "Associated helper text, readonly, disabled and error examples"
-      ],
-      "passionRule": "Use a named field and linked help for multiline values. Keep the readonly URL and its copy button separate. Use the parent dialog for flow state and actions.",
-      "patterns": [
-        "AccountAuthorization"
-      ],
-      "components": [
-        "PRadioGroup",
-        "PFormField",
-        "PInput",
-        "PTextarea",
-        "PButton",
-        "PIconButton",
-        "PIcon",
-        "PInlineAlert",
-        "PBadge"
-      ],
-      "implementation": [
-        "frontend/src/components/passion/controls/PTextarea.vue",
-        "frontend/src/components/account/OAuthAuthorizationFlow.vue",
-        "frontend/src/components/account/OAuthCredentialInput.vue",
-        "frontend/src/components/account/AccountReauthorizationDialog.vue"
-      ],
-      "status": "adopted",
-      "evidence": [
-        "docs/design/account-authorization.md",
-        "frontend/src/components/account/__tests__/OAuthAuthorizationFlow.spec.ts",
-        "frontend/passion-preview/check_account_authorization.py",
-        "frontend/src/components/account/__tests__/AccountReauthorization.spec.ts",
-        "frontend/passion-preview/check_account_reauthorization.py"
-      ]
-    },
-    {
-      "id": "vercel-account-platform-search",
-      "source": "https://vercel.com/geist/combobox",
-      "observed": [
-        "Typing tw into the first example filters the list to Two",
-        "Enter chooses the active option, closes the list and displays its label",
-        "Choicebox and Radio guidance reserve large searchable catalogs for Select or Combobox"
-      ],
-      "passionRule": "Compose the public field and combobox for the complete account platform catalog. Keep provider icons, 44px touch options and viewport positioning while the account form retains all platform defaults and submission behavior.",
-      "patterns": [
-        "AccountPlatformPicker"
-      ],
-      "components": [
-        "PFormField",
-        "PCombobox"
-      ],
-      "implementation": [
-        "frontend/src/components/account/CreateAccountModal.vue"
-      ],
-      "status": "adopted",
-      "evidence": [
-        "docs/design/account-platform-picker.md",
-        "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts",
-        "frontend/passion-preview/check_account_platform.py"
-      ]
-    },
-    {
-      "id": "vercel-scheduled-disclosure",
-      "source": "https://vercel.com/geist/collapse",
-      "observed": [
-        "Question A opens and closes through a chevron disclosure",
-        "Neutral background, thin separators and semibold headings"
-      ],
-      "passionRule": "Use a real expand button with aria-expanded and aria-controls. Keep independent plan actions outside it and retain 44px touch targets. Compose existing fields and escaped result output without adding a basic collapse component.",
-      "patterns": [
-        "AccountScheduledTests"
-      ],
-      "components": [
-        "PFormField",
-        "PCombobox",
-        "PInput",
-        "PSwitch",
-        "PStatusBadge",
-        "PCodeBlock",
-        "PInlineAlert",
-        "PButton",
-        "PIconButton"
-      ],
-      "implementation": [
-        "frontend/src/components/admin/account/ScheduledTestsPanel.vue",
-        "frontend/src/components/admin/account/ScheduledTestPlanForm.vue"
-      ],
-      "status": "adopted",
-      "evidence": [
-        "docs/design/account-scheduled-tests.md",
-        "frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.spec.ts",
-        "frontend/passion-preview/check_account_schedule.py"
-      ]
-    },
-    {
       "id": "vercel-member-records",
       "source": "https://vercel.com/dashboard",
       "observed": [
@@ -344,6 +205,76 @@
       "evidence": ["docs/design/specs/overlays.md", "frontend/passion-preview/check_user_forms.py", "frontend/src/components/common/__tests__/BaseDialog.spec.ts", "docs/design/account-connection-test.md", "frontend/passion-preview/check_account_test.py", "docs/design/account-wallet-token.md", "frontend/passion-preview/check_account_wallet.py", "docs/design/data-import.md", "frontend/passion-preview/check_data_import.py"]
     },
     {
+      "id": "vercel-native-radio",
+      "source": "https://vercel.com/geist/radio",
+      "observed": ["Neutral outlined circles and compact labels in light and dark examples", "Default choices respond to click and arrow selection; disabled examples retain selection", "Fieldset and legend preserve the group label"],
+      "passionRule": "Use native same-name radios with one Tab entry, typed controlled values and 44px option rows. Keep null empty, render readonly text and restore checked state after rejected parent updates.",
+      "patterns": ["AccountEditorBasics", "AccountChoiceFields", "AccountGeminiOAuth"],
+      "components": ["PRadioGroup", "PFormField", "PInput", "PTextarea", "PSelect", "PBadge", "PButton", "PIcon", "PInlineAlert"],
+      "implementation": ["frontend/src/components/passion/controls/PRadioGroup.vue", "frontend/src/components/account/AccountBasicFields.vue", "frontend/src/components/account/AnthropicCacheTTLField.vue", "frontend/src/components/account/GeminiOAuthFields.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/account-editor-basics.md", "frontend/src/components/passion/__tests__/radioGroup.spec.ts", "frontend/passion-preview/check_account_basics.py", "docs/design/account-choice-fields.md", "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts", "frontend/passion-preview/check_account_choices.py", "docs/design/account-gemini-oauth.md", "frontend/passion-preview/check_account_gemini_oauth.py"]
+    },
+    {
+      "id": "vercel-authorization-textarea",
+      "source": "https://vercel.com/geist/textarea",
+      "observed": [
+        "Multiline input with a neutral boundary and focus treatment in both themes",
+        "Associated helper text, readonly, disabled and error examples"
+      ],
+      "passionRule": "Use a named field and linked help for multiline values. Keep the readonly URL and its copy button separate. Use the parent dialog for flow state and actions.",
+      "patterns": [
+        "AccountAuthorization"
+      ],
+      "components": [
+        "PRadioGroup",
+        "PFormField",
+        "PInput",
+        "PTextarea",
+        "PButton",
+        "PIconButton",
+        "PIcon",
+        "PInlineAlert",
+        "PBadge"
+      ],
+      "implementation": [
+        "frontend/src/components/passion/controls/PTextarea.vue",
+        "frontend/src/components/account/OAuthAuthorizationFlow.vue",
+        "frontend/src/components/account/OAuthCredentialInput.vue",
+        "frontend/src/components/account/AccountReauthorizationDialog.vue"
+      ],
+      "status": "adopted",
+      "evidence": [
+        "docs/design/account-authorization.md",
+        "frontend/src/components/account/__tests__/OAuthAuthorizationFlow.spec.ts",
+        "frontend/passion-preview/check_account_authorization.py",
+        "frontend/src/components/account/__tests__/AccountReauthorization.spec.ts",
+        "frontend/passion-preview/check_account_reauthorization.py"
+      ]
+    },
+    {
+      "id": "vercel-account-platform-search",
+      "source": "https://vercel.com/geist/combobox",
+      "observed": ["Typing tw into the first example filters the list to Two", "Enter chooses the active option, closes the list and displays its label", "Choicebox and Radio guidance reserve large searchable catalogs for Select or Combobox"],
+      "passionRule": "Compose the public field and combobox for the complete account platform catalog. Keep provider icons, 44px touch options and viewport positioning while the account form retains all platform defaults and submission behavior.",
+      "patterns": ["AccountPlatformPicker"],
+      "components": ["PFormField", "PCombobox"],
+      "implementation": ["frontend/src/components/account/CreateAccountModal.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/account-platform-picker.md", "frontend/src/components/account/__tests__/CreateAccountModal.spec.ts", "frontend/passion-preview/check_account_platform.py"]
+    },
+    {
+      "id": "vercel-scheduled-disclosure",
+      "source": "https://vercel.com/geist/collapse",
+      "observed": ["Question A opens and closes through a chevron disclosure", "Neutral background, thin separators and semibold headings"],
+      "passionRule": "Use a real expand button with aria-expanded and aria-controls. Keep independent plan actions outside it and retain 44px touch targets. Compose existing fields and escaped result output without adding a basic collapse component.",
+      "patterns": ["AccountScheduledTests"],
+      "components": ["PFormField", "PCombobox", "PInput", "PSwitch", "PStatusBadge", "PCodeBlock", "PInlineAlert", "PButton", "PIconButton"],
+      "implementation": ["frontend/src/components/admin/account/ScheduledTestsPanel.vue", "frontend/src/components/admin/account/ScheduledTestPlanForm.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/account-scheduled-tests.md", "frontend/src/components/admin/account/__tests__/ScheduledTestsPanel.spec.ts", "frontend/passion-preview/check_account_schedule.py"]
+    },
+    {
       "id": "vercel-destructive-confirmation",
       "source": "https://vercel.com/geist/destructive-action-modal",
       "observed": ["480px desktop modal with a 12px radius", "20px heading and 14px explanation", "separated cancel and action controls on a muted footer", "bottom sheet on narrow screens"],
@@ -412,35 +343,57 @@
     {
       "id": "vercel-workspace-shell",
       "source": "https://vercel.com/passion-f6d0",
-      "observed": ["248px desktop sidebar", "52px top bar", "24px content gutter", "compact 32px controls", "mobile navigation drawer"],
-      "passionRule": "Authenticated workspace pages use a stable shell with a compact sidebar and top bar. Desktop keeps the content aligned to a 24px gutter. Mobile preserves the same hierarchy in a touch-sized drawer and 44px controls.",
-      "patterns": ["WorkspaceShell", "SidebarNavigation", "HeaderToolbar", "SidebarSearch"],
+      "observed": ["brand and scope switcher above Find", "independently scrolling workspace navigation", "account and notifications pinned to the sidebar bottom", "project context and actions in a 52px top bar", "compact 32px controls", "aligned 18px locale, theme and announcement icons", "mobile navigation drawer", "dark Usage text selection uses a near-white neutral fill with dark text"],
+      "passionRule": "Switching between administrator and account routes preserves one navigation grid, scrollbar, page header, content inset and context toolbar. Top-bar utility icons share an 18px grid and equal 36px desktop or 44px touch targets. Permission-aware navigation and the mobile drawer keep their existing actions. Browser text selection stays a neutral high-contrast treatment and remains separate from interactive selected controls. Standalone public pages do not inherit the workspace.",
+      "patterns": ["WorkspaceShell", "SidebarNavigation", "SidebarSearch", "HeaderToolbar"],
       "components": ["PAppShell", "PIconButton", "PMenu", "PSearchInput"],
-      "implementation": ["frontend/src/components/layout/AppLayout.vue", "frontend/src/components/layout/AppSidebar.vue", "frontend/src/components/layout/AppHeader.vue", "frontend/src/styles/workspace-shell.css", "frontend/src/utils/sidebar-search.ts"],
+      "implementation": ["frontend/src/components/layout/AppLayout.vue", "frontend/src/components/layout/AppSidebar.vue", "frontend/src/components/layout/AppHeader.vue", "frontend/src/styles/workspace-shell.css", "frontend/src/style.css"],
       "status": "adopted",
-      "evidence": ["docs/design/layouts.md", "docs/design/references/vercel.md", "frontend/src/components/layout/__tests__/workspaceShell.spec.ts", "frontend/src/utils/__tests__/sidebar-search.spec.ts"]
+      "evidence": ["docs/design/layouts.md", "docs/design/references/vercel.md", "docs/design/specs/selection.md", "frontend/src/components/layout/__tests__/workspaceShell.spec.ts", "frontend/src/components/layout/__tests__/AppSidebar.spec.ts", "frontend/src/components/__tests__/BrandHoverStates.spec.ts", "frontend/src/styles/__tests__/workspaceAccent.spec.ts", "frontend/src/styles/__tests__/workspaceComponents.spec.ts", "frontend/src/components/layout/__tests__/AppHeader.spec.ts", "frontend/src/components/common/__tests__/LocaleSwitcher.spec.ts", "frontend/src/utils/__tests__/sidebar-search.spec.ts", "frontend/passion-preview/check_ops.py"]
     },
     {
-      "id": "vercel-account-sidebar-menu",
-      "source": "https://vercel.com/passion-f6d0",
-      "observed": ["account identity pinned at the bottom of the workspace sidebar", "account actions open in a compact anchored popover", "identity and account links stay grouped with sidebar-level preferences", "mobile keeps the same actions reachable from the drawer footer"],
-      "passionRule": "Show only rolling balance below search. The bottom account popover uses neutral 36px rows with 6px corners, 8px horizontal padding and 44px touch targets. Open sidebar preferences in a right-hand sibling dialog, replacing the first view on narrow screens. Escape returns focus one level. All personal entries can move; required ones cannot be hidden.",
-      "patterns": ["SidebarAccountPopover"],
-      "components": ["DefaultUserAvatar", "PIconButton", "PIcon", "PButton", "PStat"],
-      "implementation": ["frontend/src/components/layout/AppSidebar.vue", "frontend/src/components/layout/SidebarItemsPanel.vue", "frontend/src/components/layout/SidebarBalance.vue", "frontend/src/components/common/DefaultUserAvatar.vue", "frontend/src/styles/workspace-shell.css"],
+      "id": "vercel-workspace-lists-settings",
+      "source": "https://vercel.com/passion-f6d0/~/settings/members",
+      "observed": ["24/32 page title and 20/26 settings titles", "neutral tab underline", "search and compact filter row", "anchored role filter with selected checkmark", "member identity and actions on a shared baseline", "neutral form fields and separated save footer on General settings", "Activity and Domains use 36px toolbar controls", "Usage uses muted table headers and aligned numeric columns"],
+      "passionRule": "Workspace lists share compact controls and stable action placement. Non-tabular object lists use aligned desktop rows and PRecordCard on narrow screens. Editors reuse neutral fields, a readable single-column mobile flow and a visible footer. Existing request payloads, permissions and validation stay in the business layer.",
+      "patterns": ["WorkspaceList", "WorkspaceObjectEditor"],
+      "components": ["PDataTable", "PRecordCard", "PSearchInput", "PSelect", "PIconButton", "PDialog", "PFormField", "PInput", "PNumberInput", "PSwitch", "PButton"],
+      "implementation": ["frontend/src/components/passion/data/PDataTable.vue", "frontend/src/components/custom-groups/CustomGroupsManager.vue", "frontend/src/views/admin/orders/AdminPaymentPlansView.vue", "frontend/src/views/admin/orders/PlanEditDialog.vue"],
       "status": "adopted",
-      "evidence": ["docs/design/specs/navigation.md", "frontend/src/components/layout/__tests__/AppSidebar.spec.ts", "frontend/src/components/common/__tests__/DefaultUserAvatar.spec.ts", "frontend/passion-preview/check_account_navigation.py"]
+      "evidence": ["frontend/src/components/passion/__tests__/dataTable.spec.ts", "frontend/src/components/custom-groups/__tests__/CustomGroupsManager.spec.ts", "frontend/src/views/admin/orders/__tests__/PlanEditDialog.spec.ts", "frontend/passion-preview/check_custom_groups.py", "frontend/passion-preview/check_plans.py"]
     },
     {
       "id": "vercel-account-settings-layout",
       "source": "https://vercel.com/account/settings",
       "observed": ["Desktop settings use a compact left section navigation and a bounded right content column", "Each setting scope aligns a short heading and description with its fields", "Mobile keeps the section navigation reachable without squeezing the form", "Account and security controls remain grouped by purpose"],
-      "passionRule": "Account anchors and system settings tabs share the desktop workspace sidebar. Move only the navigation back above the single 928px content column when collapsed, searching or on mobile. Preserve form nodes, drafts, permissions and independent save scopes.",
+      "passionRule": "Account anchors and system settings tabs share the desktop workspace sidebar when the section host is available. When the host is unavailable, account settings use a 176px desktop section rail with a right content column inside a 1080px workspace. Move only the navigation back above the content column when collapsed, searching or on mobile. Preserve form nodes, drafts, permissions and independent save scopes.",
       "patterns": ["WorkspaceSettings"],
       "components": ["PPageHeader", "PSettingsSection", "PTabs", "PIcon", "PButton", "PFormField", "PInput", "PStatusBadge"],
       "implementation": ["frontend/src/views/user/ProfileView.vue", "frontend/src/views/admin/SettingsView.vue", "frontend/src/components/layout/SidebarSections.vue", "frontend/src/composables/useWorkspaceSections.ts", "frontend/src/styles/profile-settings.css", "frontend/src/components/user/profile/ProfileInfoCard.vue", "frontend/src/components/user/profile/ProfilePasswordForm.vue"],
       "status": "adopted",
       "evidence": ["docs/design/layouts.md", "docs/design/patterns.md", "frontend/src/views/user/__tests__/ProfileView.spec.ts", "frontend/passion-preview/check_profile.py", "frontend/passion-preview/check_settings.py", "frontend/src/components/passion/__tests__/tabs.spec.ts", "frontend/src/components/passion/__tests__/settingsSection.spec.ts"]
+    },
+    {
+      "id": "vercel-account-sidebar-menu",
+      "source": "https://vercel.com/passion-f6d0",
+      "observed": ["account identity pinned at the bottom of the workspace sidebar", "account actions open in a compact anchored popover", "identity and account links stay grouped with sidebar-level preferences", "mobile keeps the same actions reachable from the drawer footer"],
+      "passionRule": "Show the rolling balance in the right side of the workspace header so it does not consume sidebar navigation space. The 49px desktop footer pairs a 20px patterned avatar with a single 14px name and 24px circular controls. Touch targets are at least 44px. The account popover uses neutral 36px rows with 6px corners and 8px horizontal padding. Open sidebar preferences in a right-hand sibling dialog, replacing the first view on narrow screens. Escape returns focus one level. All personal entries can move; required ones cannot be hidden.",
+      "patterns": ["SidebarAccountPopover"],
+      "components": ["PAvatar", "PIconButton", "PIcon", "PButton", "PStat"],
+      "implementation": ["frontend/src/components/layout/AppSidebar.vue", "frontend/src/components/layout/AppHeader.vue", "frontend/src/components/layout/SidebarItemsPanel.vue", "frontend/src/components/layout/HeaderBalance.vue", "frontend/src/components/passion/data/PAvatar.vue", "frontend/src/components/common/AnnouncementBell.vue", "frontend/src/styles/workspace-shell.css"],
+      "status": "adopted",
+      "evidence": ["docs/design/specs/navigation.md", "frontend/src/components/layout/__tests__/AppSidebar.spec.ts", "frontend/src/components/passion/__tests__/feedback.spec.ts", "frontend/passion-preview/check_sidebar_balance.py", "frontend/passion-preview/check_account_navigation.py"]
+    },
+    {
+      "id": "vercel-workspace-usage-controls",
+      "source": "https://vercel.com/passion-f6d0/~/usage",
+      "observed": ["Desktop/Mobile segmented selection uses a raised neutral surface and neutral text", "compact segmented control without a sliding indicator", "workspace object pickers use a neutral active row on desktop and mobile", "workspace empty states use restrained neutral surfaces and small low-emphasis icons", "metadata and ordinary identity labels use secondary text while operational status keeps semantic color"],
+      "passionRule": "Workspace segmented controls and object pickers use a neutral selected surface and neutral text without a sliding indicator. Workspace empty results use a quiet neutral surface and line icon. Public query utilities may reuse PEmptyState for the initial input state with a short instruction, while retaining public page branding. Identity-provider marks and ordinary identity labels use compact neutral treatments, while meaningful active, warning and error states retain semantic colors.",
+      "patterns": ["ControlGroup", "WorkspaceObjectPicker", "WorkspaceEmptyState", "PublicUtilityEmptyState", "WorkspaceIdentity"],
+      "components": ["PSegmentedControl", "PEmptyState", "PStatusBadge", "PIcon", "AvailableChannelPicker"],
+      "implementation": ["frontend/src/components/passion/controls/PSegmentedControl.vue", "frontend/src/components/passion/feedback/PEmptyState.vue", "frontend/src/components/channels/AvailableChannelPicker.vue", "frontend/src/components/channels/AvailableChannelCatalog.vue", "frontend/src/components/user/profile/ProfileInfoCard.vue", "frontend/src/components/user/profile/ProfileIdentityBindingsSection.vue", "frontend/src/styles/profile-settings.css", "frontend/src/styles/usage-records.css", "frontend/src/views/user/ModelRankingView.vue", "frontend/src/views/KeyUsageView.vue"],
+      "status": "adopted",
+      "evidence": ["docs/design/specs/navigation.md", "docs/design/specs/feedback.md", "frontend/src/styles/__tests__/workspaceComponents.spec.ts", "frontend/src/components/channels/__tests__/AvailableChannelCatalog.spec.ts", "frontend/src/components/user/profile/__tests__/ProfileInfoCard.spec.ts", "frontend/src/views/__tests__/KeyUsageView.spec.ts", "frontend/passion-preview/check_channels.py", "frontend/passion-preview/check_ranking.py", "frontend/passion-preview/check_profile.py", "frontend/passion-preview/check_usage.py", "frontend/passion-preview/check_key_usage.py"]
     }
   ]
 }

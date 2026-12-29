@@ -31,47 +31,16 @@
       </div>
     </div>
 
-    <div class="sidebar-search-shell">
-      <PSearchInput
-        v-if="!sidebarCollapsed"
-        ref="navigationSearchInput"
-        v-model="navigationSearch"
-        data-test="sidebar-navigation-search"
-        class="sidebar-navigation-search"
-        :label="t('nav.searchPages')"
-        :placeholder="t('nav.searchPages')"
-        :clear-label="t('common.clear')"
-        size="compact"
-      >
-        <template #suffix>
-          <kbd v-if="!isMobileViewport" class="sidebar-search-shortcut">{{ navigationShortcutLabel }}</kbd>
-        </template>
-      </PSearchInput>
-      <button
-        v-else
-        type="button"
-        class="sidebar-search-collapsed"
-        :aria-label="t('nav.searchPages')"
-        :title="t('nav.searchPages')"
-        @click="focusNavigationSearch"
-      >
-        <Icon name="search" size="sm" />
-      </button>
-    </div>
-
-    <SidebarBalance v-if="authStore.user && !sidebarCollapsed && (!isMobileViewport || mobileOpen)"
-      :key="authStore.user.id" :amount="authStore.user.balance" />
-
-    <SidebarSections v-if="sections?.title.value"
-      :available="!sidebarCollapsed && !isMobileViewport && !navigationSearchQuery" />
+    <SidebarSections v-if="sections?.title.value && !isUserSettingsRoute"
+      :available="!sidebarCollapsed && !isMobileViewport" />
 
     <!-- Navigation -->
-    <nav v-show="!sections?.target.value" ref="sidebarNavRef" class="sidebar-nav scrollbar-hide sidebar-nav-shell">
+    <nav v-show="!sections?.target.value || isUserSettingsRoute" ref="sidebarNavRef" class="sidebar-nav scrollbar-hide sidebar-nav-shell">
       <!-- Admin View: Admin menu first, then personal menu -->
       <template v-if="isAdmin">
         <!-- Admin Section -->
         <div class="sidebar-section">
-          <template v-for="item in filteredAdminNavItems" :key="item.path">
+          <template v-for="item in adminNavItems" :key="item.path">
             <!-- Collapsible group (has children) -->
             <template v-if="item.children?.length">
               <button
@@ -155,40 +124,39 @@
 
         <!-- Personal Section for Admin (hidden in simple mode) -->
         <div v-if="!authStore.isSimpleMode" class="sidebar-section">
-          <div class="sidebar-section-title" :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">
-            <span class="sidebar-section-title-text" :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }">
-              {{ t('nav.myAccount') }}
-            </span>
-          </div>
-
-          <template v-for="item in filteredPersonalSidebarMenuItems" :key="item.path">
-            <a
-              v-if="item.externalUrl"
-              :href="item.externalUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="sidebar-link mb-1"
-              :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
-              :title="sidebarCollapsed ? item.label : undefined"
-              @click="handleMenuItemClick(item.path)"
-            >
-              <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-              <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
-              <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
-            </a>
-            <router-link
-              v-else
-              :to="item.path"
-              class="sidebar-link mb-1"
-              :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
-              :title="sidebarCollapsed ? item.label : undefined"
-              :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined"
-              @click="handleMenuItemClick(item.path)"
-            >
-              <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-              <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
-              <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
-            </router-link>
+          <template v-for="section in personalSidebarSections" :key="section.key">
+            <div class="sidebar-section-title" :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">
+              <span class="sidebar-section-title-text" :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }">{{ section.label }}</span>
+            </div>
+            <template v-for="item in section.items" :key="item.path">
+              <a
+                v-if="item.externalUrl"
+                :href="item.externalUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="sidebar-link mb-1"
+                :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
+                :title="sidebarCollapsed ? item.label : undefined"
+                @click="handleMenuItemClick(item.path)"
+              >
+                <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
+                <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+                <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
+              </a>
+              <router-link
+                v-else
+                :to="item.path"
+                class="sidebar-link mb-1"
+                :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
+                :title="sidebarCollapsed ? item.label : undefined"
+                :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined"
+                @click="handleMenuItemClick(item.path)"
+              >
+                <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
+                <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+                <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
+              </router-link>
+            </template>
           </template>
         </div>
       </template>
@@ -196,57 +164,47 @@
       <!-- Regular User View -->
       <template v-else-if="!appStore.backendModeEnabled || authStore.canAccessAdminWorkbench">
         <div class="sidebar-section">
-          <div
-            class="sidebar-section-title user-sidebar-section-title"
-            :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }"
-            :aria-hidden="sidebarCollapsed ? 'true' : 'false'"
-          >
-            <span
-              class="sidebar-section-title-text"
-              :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }"
-            >
-              {{ t('nav.myAccount') }}
-            </span>
-          </div>
-          <template v-for="item in filteredSidebarMenuItems" :key="item.path">
-            <a
-              v-if="item.externalUrl"
-              :href="item.externalUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="sidebar-link mb-1"
-              :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
-              :title="sidebarCollapsed ? item.label : undefined"
-              @click="handleMenuItemClick(item.path)"
-            >
-              <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-              <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
-              <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
-            </a>
-            <router-link
-              v-else
-              :to="item.path"
-              class="sidebar-link mb-1"
-              :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
-              :title="sidebarCollapsed ? item.label : undefined"
-              :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined"
-              @click="handleMenuItemClick(item.path)"
-            >
-              <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-              <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
-              <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
-            </router-link>
+          <template v-for="section in sidebarSections" :key="section.key">
+            <div class="sidebar-section-title" :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">
+              <span class="sidebar-section-title-text" :class="{ 'sidebar-section-title-text-collapsed': sidebarCollapsed }">{{ section.label }}</span>
+            </div>
+            <template v-for="item in section.items" :key="item.path">
+              <a
+                v-if="item.externalUrl"
+                :href="item.externalUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="sidebar-link mb-1"
+                :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
+                :title="sidebarCollapsed ? item.label : undefined"
+                @click="handleMenuItemClick(item.path)"
+              >
+                <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
+                <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+                <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
+              </a>
+              <router-link
+                v-else
+                :to="item.path"
+                class="sidebar-link mb-1"
+                :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
+                :title="sidebarCollapsed ? item.label : undefined"
+                :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined"
+                @click="handleMenuItemClick(item.path)"
+              >
+                <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
+                <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+                <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
+              </router-link>
+            </template>
           </template>
         </div>
       </template>
 
-      <p v-if="showNoNavigationResults" class="sidebar-nav-empty" role="status">
-        {{ t('nav.noNavigationResults') }}
-      </p>
     </nav>
 
     <!-- Bottom Section -->
-    <div class="sidebar-footer-shell mt-auto border-t border-gray-100 p-3 dark:border-dark-800">
+    <div class="sidebar-footer-shell mt-auto">
       <div v-if="user" ref="accountMenuRef" class="sidebar-account-menu" :class="{ 'sidebar-account-menu-collapsed': sidebarCollapsed }"
         @focusout="handleAccountFocusOut">
         <transition name="sidebar-account-popover">
@@ -255,18 +213,15 @@
             id="sidebar-account-dialog"
             ref="accountMenuPopoverRef"
             class="sidebar-account-popover"
-            :inert="sidebarMenuSettingsOpen && compactAccountMenu || undefined"
             role="dialog"
             aria-modal="false"
             :aria-label="t('common.userMenu')"
             tabindex="-1"
-            @keydown.esc.stop.prevent="closeAccountMenuAndRestoreFocus"
+            @keydown="handleAccountPopoverKeydown"
           >
             <div class="sidebar-account-identity">
-              <div class="sidebar-account-avatar">
-                <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" class="h-full w-full object-cover">
-                <DefaultUserAvatar v-else size="md" />
-              </div>
+              <PAvatar v-if="avatarUrl" :src="avatarUrl" :name="displayName" :size="32" />
+              <DefaultUserAvatar v-else size="sm" />
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-semibold text-slate-950 dark:text-white">{{ displayName }}</p>
                 <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ user.email }}</p>
@@ -287,15 +242,25 @@
                 <Icon name="key" size="sm" />
                 <span>{{ t('nav.apiKeys') }}</span>
               </router-link>
+              <router-link
+                v-if="flagPayment()"
+                to="/purchase"
+                class="sidebar-account-item"
+                data-test="sidebar-account-wallet"
+                @click="closeAccountMenu"
+              >
+                <Icon name="creditCard" size="sm" />
+                <span>{{ t('nav.wallet') }}</span>
+              </router-link>
               <button
                 ref="settingsTrigger"
                 type="button"
                 class="sidebar-account-item w-full"
                 aria-haspopup="dialog"
-                aria-controls="sidebar-items-dialog"
+                aria-controls="sidebar-navigation-settings"
                 :aria-expanded="sidebarMenuSettingsOpen"
-                @click="sidebarMenuSettingsOpen = !sidebarMenuSettingsOpen"
-                @keydown.right.prevent="sidebarMenuSettingsOpen = true"
+                @click="openSidebarSettings"
+                @keydown.right.prevent="openSidebarSettings"
               >
                 <Icon name="menu" size="sm" />
                 <span>{{ t('nav.sidebarSettings') }}</span>
@@ -333,15 +298,50 @@
           </div>
         </transition>
 
-        <SidebarItemsPanel
-          v-if="sidebarMenuSettingsOpen"
-          :items="sidebarOptions"
-          :compact="compactAccountMenu"
-          @reorder="setSidebarOrder"
-          @visibility="setSidebarItemVisibility"
-          @reset="resetSidebarPreferences"
-          @close="closeSidebarSettings"
-        />
+        <transition name="sidebar-account-subpanel">
+          <div
+            v-if="accountMenuOpen && sidebarMenuSettingsOpen"
+            id="sidebar-navigation-settings"
+            class="sidebar-account-subpanel"
+            role="dialog"
+            aria-modal="false"
+            :aria-label="t('nav.sidebarSettings')"
+            tabindex="-1"
+            @keydown="handleAccountPopoverKeydown"
+          >
+            <header class="sidebar-account-subpanel-header">
+              <button
+                type="button"
+                class="sidebar-account-subpanel-back"
+                :aria-label="t('common.back')"
+                @click="closeSidebarSettings"
+              >
+                <Icon name="chevronLeft" size="sm" aria-hidden="true" />
+                <span>{{ t('common.back') }}</span>
+              </button>
+              <span class="sidebar-account-subpanel-title">{{ t('nav.sidebarSettings') }}</span>
+              <div class="sidebar-account-subpanel-actions">
+                <button type="button" class="sidebar-account-subpanel-reset" @click="resetSidebarPreferences">
+                  {{ t('nav.sidebarSettingsReset') }}
+                </button>
+                <button
+                  type="button"
+                  class="sidebar-account-subpanel-close"
+                  :aria-label="t('common.close')"
+                  @click="closeAccountMenuAndRestoreFocus"
+                >
+                  <Icon name="x" size="sm" aria-hidden="true" />
+                </button>
+              </div>
+            </header>
+            <SidebarItemsPanel
+              :items="sidebarOptions"
+              :show-toolbar="false"
+              @visibility="setSidebarItemVisibility"
+              @reset="resetSidebarPreferences"
+            />
+          </div>
+        </transition>
 
         <div
           class="sidebar-user-row"
@@ -355,24 +355,21 @@
               data-test="sidebar-account-trigger"
               class="sidebar-account-trigger"
               :class="{ 'sidebar-account-trigger-collapsed': sidebarCollapsed, 'sidebar-account-trigger-open': accountMenuOpen }"
-              :aria-label="t('common.userMenu')"
+              :aria-label="`${t('common.userMenu')} ${displayName}`"
+              :title="displayName"
               :aria-expanded="accountMenuOpen"
               aria-haspopup="dialog"
               @click="toggleAccountMenu"
               @keyup.tab="closeAccountMenu"
             >
-              <span class="sidebar-account-trigger-avatar">
-                <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName" class="h-full w-full object-cover">
-                <DefaultUserAvatar v-else size="sm" />
-              </span>
-              <span v-if="!sidebarCollapsed" class="sidebar-account-trigger-copy">
-                <span class="truncate text-[13px] font-medium text-slate-900 dark:text-white">{{ displayName }}</span>
-              </span>
+              <PAvatar v-if="avatarUrl" :src="avatarUrl" :name="displayName" :size="20" />
+              <DefaultUserAvatar v-else size="xs" />
+              <span v-if="!sidebarCollapsed" class="sidebar-account-trigger-copy truncate">{{ displayName }}</span>
               <span v-if="!sidebarCollapsed" class="sidebar-account-more" aria-hidden="true">
                 <Icon name="more" size="sm" />
               </span>
             </button>
-            <AnnouncementBell v-if="!sidebarCollapsed" class="sidebar-account-announcement" />
+            <AnnouncementBell v-if="!sidebarCollapsed" class="sidebar-account-announcement" @click="closeAccountMenu" />
           </div>
         </div>
       </div>
@@ -398,21 +395,19 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import VersionBadge from '@/components/common/VersionBadge.vue'
-import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
 import DefaultUserAvatar from '@/components/common/DefaultUserAvatar.vue'
-import { PSearchInput } from '@/components/passion'
+import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
+import { PAvatar } from '@/components/passion'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
 import PublicLogo from './PublicLogo.vue'
-import SidebarBalance from './SidebarBalance.vue'
 import SidebarSections from './SidebarSections.vue'
 import SidebarItemsPanel from './SidebarItemsPanel.vue'
 import { workspaceSectionsKey } from '@/composables/useWorkspaceSections'
 import { resolveCustomMenuNavigation } from '@/utils/custom-menu-navigation'
 import { orderSidebarItems } from '@/utils/sidebar-order'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
-import { filterSidebarNavigationEntries } from '@/utils/sidebar-search'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import type { CustomMenuItem } from '@/types'
 
@@ -422,6 +417,7 @@ interface NavItem {
   label: string
   icon: unknown
   iconSvg?: string
+  section?: SidebarSectionKey
   hideInSimpleMode?: boolean
   children?: NavItem[]
   /**
@@ -436,6 +432,14 @@ interface NavItem {
    * 开关切换时菜单自动更新。
    */
   featureFlag?: () => boolean | undefined
+}
+
+type SidebarSectionKey = 'workspace' | 'models' | 'billing' | 'account'
+
+interface SidebarSection {
+  key: SidebarSectionKey
+  label: string
+  items: NavItem[]
 }
 
 // applyFeatureFlags 递归过滤掉 featureFlag() === false 的节点（含子节点）。
@@ -473,10 +477,8 @@ const isAdmin = computed(() => authStore.isAdmin)
 const canAccessAdminWorkbench = computed(() => authStore.canAccessAdminWorkbench)
 const sidebarNavRef = ref<HTMLElement | null>(null)
 const sections = inject(workspaceSectionsKey, null)
-const navigationSearch = ref('')
-const navigationSearchInput = ref<InstanceType<typeof PSearchInput> | null>(null)
+const isUserSettingsRoute = computed(() => route.name === 'Settings')
 const sidebarMenuSettingsOpen = ref(false)
-const compactAccountMenu = useMediaQuery('(max-width: 639px)')
 const settingsTrigger = ref<HTMLButtonElement | null>(null)
 const accountMenuOpen = ref(false)
 const accountMenuRef = ref<HTMLElement | null>(null)
@@ -484,11 +486,7 @@ const accountMenuPopoverRef = ref<HTMLElement | null>(null)
 const accountMenuTriggerRef = ref<HTMLButtonElement | null>(null)
 const sidebarVisibility = ref<Record<string, boolean>>({})
 const sidebarVisibilityKey = computed(() => `passion-sidebar-visibility:${authStore.user?.id ?? 'guest'}`)
-const sidebarOrder = ref<string[]>([])
-const sidebarOrderKey = computed(() => `passion-sidebar-order:${authStore.user?.id ?? 'guest'}`)
 const fixedSidebarPaths = new Set(['/dashboard', '/checkin', '/keys', '/settings'])
-const navigationShortcutLabel = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
-const navigationSearchQuery = computed(() => navigationSearch.value.trim())
 
 const homePath = computed(() => (
   isAdmin.value ? '/admin/dashboard' : canAccessAdminWorkbench.value ? '/admin/workbench' : '/dashboard'
@@ -505,7 +503,7 @@ const siteName = computed(() => appStore.siteName)
 const siteVersion = computed(() => appStore.siteVersion)
 const user = computed(() => authStore.user)
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
-const displayName = computed(() => user.value?.username || user.value?.email?.split('@')[0] || '')
+const displayName = computed(() => user.value?.username?.trim() || user.value?.email?.split('@')[0] || '')
 const contactInfo = computed(() => appStore.contactInfo)
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
 const showOnboardingButton = computed(() => !authStore.isSimpleMode && user.value?.role === 'admin')
@@ -525,9 +523,31 @@ function closeAccountMenu(): void {
   accountMenuOpen.value = false
 }
 
+function openSidebarSettings(): void {
+  sidebarMenuSettingsOpen.value = true
+  void nextTick(() => {
+    const firstFocusable = accountMenuRef.value?.querySelector<HTMLElement>('#sidebar-navigation-settings button')
+    firstFocusable?.focus({ preventScroll: true })
+  })
+}
+
 function closeSidebarSettings(): void {
   sidebarMenuSettingsOpen.value = false
-  void nextTick(() => settingsTrigger.value?.focus({ preventScroll: true }))
+  void nextTick(() => requestAnimationFrame(() => settingsTrigger.value?.focus({ preventScroll: true })))
+}
+
+function handleAccountPopoverKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    if (sidebarMenuSettingsOpen.value) closeSidebarSettings()
+    else closeAccountMenuAndRestoreFocus()
+    return
+  }
+  if (event.key === 'ArrowLeft' && sidebarMenuSettingsOpen.value) {
+    event.preventDefault()
+    closeSidebarSettings()
+  }
 }
 
 function closeAccountMenuAndRestoreFocus(): void {
@@ -562,6 +582,32 @@ function handleAccountFocusOut(event: FocusEvent) {
 }
 
 // SVG Icon Components
+const ModelRankingIcon = { render: () => h(Icon, { name: 'trophy' }) }
+const ModelStatusIcon = { render: () => h(Icon, { name: 'cloud' }) }
+const AdminDashboardIcon = { render: () => h(Icon, { name: 'home' }) }
+const AdminWorkbenchIcon = { render: () => h(Icon, { name: 'cpu' }) }
+const AdminUsersIcon = { render: () => h(Icon, { name: 'userCircle' }) }
+const AdminChannelsIcon = { render: () => h(Icon, { name: 'database' }) }
+const AdminSubscriptionsIcon = { render: () => h(Icon, { name: 'sync' }) }
+const OpsIcon = { render: () => h(Icon, { name: 'terminal' }) }
+const SecurityAuditIcon = { render: () => h(Icon, { name: 'lock' }) }
+const AdminRedeemIcon = { render: () => h(Icon, { name: 'inbox' }) }
+const CheckinsAdminIcon = { render: () => h(Icon, { name: 'clipboard' }) }
+const LotteryAdminIcon = { render: () => h(Icon, { name: 'fire' }) }
+const AffiliateAdminIcon = { render: () => h(Icon, { name: 'link' }) }
+const OrderManagementIcon = { render: () => h(Icon, { name: 'calculator' }) }
+const AdminUsageIcon = { render: () => h(Icon, { name: 'dollar' }) }
+const AuditLogsIcon = { render: () => h(Icon, { name: 'document' }) }
+const AdminSettingsIcon = { render: () => h(Icon, { name: 'sliders' }) }
+const ModerationIcon = { render: () => h(Icon, { name: 'ban' }) }
+const PromptAuditIcon = { render: () => h(Icon, { name: 'brain' }) }
+const AffiliateInviteIcon = { render: () => h(Icon, { name: 'userPlus' }) }
+const AffiliateSummaryIcon = { render: () => h(Icon, { name: 'trendingUp' }) }
+const AffiliateRebateIcon = { render: () => h(Icon, { name: 'coins' }) }
+const AffiliateTransferIcon = { render: () => h(Icon, { name: 'swap' }) }
+const PaymentDashboardIcon = { render: () => h(Icon, { name: 'chart' }) }
+const PaymentPlansIcon = { render: () => h(Icon, { name: 'badge' }) }
+
 const DashboardIcon = {
   render: () =>
     h(
@@ -781,7 +827,7 @@ const PluginIcon = {
 }
 
 const ModelPlazaIcon = {
-  render: () => h(Icon, { name: 'grid' })
+  render: () => h(Icon, { name: 'layers' })
 }
 
 const MCPIcon = {
@@ -798,21 +844,6 @@ const BellIcon = {
           'stroke-linecap': 'round',
           'stroke-linejoin': 'round',
           d: 'M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9a6 6 0 10-12 0v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0'
-        })
-      ]
-    )
-}
-
-const TicketIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z'
         })
       ]
     )
@@ -839,33 +870,7 @@ const CogIcon = {
 }
 
 const OrderIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15a2.25 2.25 0 012.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z'
-        })
-      ]
-    )
-}
-
-const OrderListIcon = {
-  render: () =>
-    h(
-      'svg',
-      { fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor', 'stroke-width': '1.5' },
-      [
-        h('path', {
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          d: 'M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z'
-        })
-      ]
-    )
+  render: () => h(Icon, { name: 'receipt' })
 }
 
 const SignalIcon = {
@@ -957,6 +962,9 @@ const PriceTagIcon = {
     )
 }
 
+const PromoCodesIcon = { render: () => h(Icon, { name: 'percent' }) }
+const AdminOrdersIcon = { render: () => h(Icon, { name: 'listChecks' }) }
+
 const ChevronDownIcon = {
   render: () =>
     h(
@@ -997,6 +1005,19 @@ function customMenuIcon(item: Pick<CustomMenuItem, 'label' | 'icon_svg'>): unkno
   return item.label.trim() === t('nav.channelMonitor') ? ChannelMonitorIcon : CustomLinkIcon
 }
 
+function customMenuSection(item: Pick<CustomMenuItem, 'label' | 'section'>): SidebarSectionKey {
+  if (item.section === 'workspace' || item.section === 'models' || item.section === 'billing' || item.section === 'account') {
+    return item.section
+  }
+  const label = item.label.trim().toLocaleLowerCase()
+  const modelPlazaLabels = new Set([
+    t('nav.modelPlaza').trim().toLocaleLowerCase(),
+    '模型广场',
+    'model plaza',
+  ])
+  return modelPlazaLabels.has(label) ? 'models' : 'account'
+}
+
 // buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"子菜单共享这组声明）。
 // withDashboard=true 时包含仪表盘（用户端），false 时不含（管理员的个人区已经有独立仪表盘入口）。
 //
@@ -1006,40 +1027,43 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   const items: NavItem[] = []
   if (appStore.backendModeEnabled && authStore.isSubAdmin) {
     return [
-      { path: '/admin/workbench', label: t('nav.adminWorkbench'), icon: ShieldIcon },
-      { path: '/model-status', label: t('nav.modelStatus'), icon: SignalIcon },
+      { path: '/admin/workbench', label: t('nav.adminWorkbench'), icon: ShieldIcon, section: 'workspace' },
+      { path: '/model-status', label: t('nav.modelStatus'), icon: ModelStatusIcon, section: 'models' },
     ]
   }
   if (authStore.isSubAdmin) {
-    items.push({ path: '/admin/workbench', label: t('nav.adminWorkbench'), icon: ShieldIcon })
+    items.push({ path: '/admin/workbench', label: t('nav.adminWorkbench'), icon: ShieldIcon, section: 'workspace' })
   }
   if (withDashboard) {
-    items.push({ path: '/dashboard', label: t('nav.dashboard'), icon: DashboardIcon })
+    items.push({ path: '/dashboard', label: t('nav.dashboard'), icon: DashboardIcon, section: 'workspace' })
   }
   items.push(
-    { path: '/checkin', label: t('nav.dailyCheckin'), icon: CheckinCalendarIcon },
-    { path: '/model-plaza', label: t('nav.modelPlaza'), icon: ModelPlazaIcon, featureFlag: flagModelPlaza },
-    { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
-    { path: '/images', label: t('nav.imageStudio'), icon: SparklesIcon, hideInSimpleMode: true, featureFlag: flagImageStudio },
-    { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
-    { path: '/usage', label: t('nav.usage'), icon: ChartIcon, hideInSimpleMode: true },
-    { path: '/model-ranking', label: t('nav.modelRanking'), icon: ChartIcon, hideInSimpleMode: true },
-    { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels },
-    { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelMonitor },
-    { path: '/model-status', label: t('nav.modelStatus'), icon: SignalIcon },
-    { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagSubscription },
-    { path: '/purchase', label: t('payment.title'), icon: RechargeSubscriptionIcon, hideInSimpleMode: true },
-    { path: '/orders', label: t('nav.myOrders'), icon: OrderListIcon, hideInSimpleMode: true, featureFlag: flagPayment },
-    { path: '/lottery', label: t('nav.lottery'), icon: GiftIcon, hideInSimpleMode: true, featureFlag: flagLottery },
-    { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
-    { path: '/settings', label: t('nav.accountSettings'), icon: CogIcon },
-    { path: '/release-notes', label: t('nav.releaseNotes'), icon: ReleaseIcon },
-    { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP },
+    { path: '/checkin', label: t('nav.dailyCheckin'), icon: CheckinCalendarIcon, section: 'workspace' },
+    { path: '/model-plaza', label: t('nav.modelPlaza'), icon: ModelPlazaIcon, section: 'models', featureFlag: flagModelPlaza },
+    { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon, section: 'models' },
+    { path: '/images', label: t('nav.imageStudio'), icon: SparklesIcon, section: 'workspace', hideInSimpleMode: true, featureFlag: flagImageStudio },
+    { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, section: 'models', hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
+    { path: '/usage', label: t('nav.usage'), icon: ChartIcon, section: 'models', hideInSimpleMode: true },
+    { path: '/model-ranking', label: t('nav.modelRanking'), icon: ModelRankingIcon, section: 'models', hideInSimpleMode: true },
+    { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, section: 'models', hideInSimpleMode: true, featureFlag: flagAvailableChannels },
+    { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, section: 'models', featureFlag: flagChannelMonitor },
+    { path: '/model-status', label: t('nav.modelStatus'), icon: ModelStatusIcon, section: 'models' },
+    { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, section: 'billing', hideInSimpleMode: true, featureFlag: flagSubscription },
+    { path: '/purchase', label: t('payment.title'), icon: RechargeSubscriptionIcon, section: 'billing', hideInSimpleMode: true },
+    ...(flagPayment() ? ([
+      { path: '/orders', label: t('nav.myOrders'), icon: OrderIcon, section: 'billing', hideInSimpleMode: true },
+    ] as NavItem[]) : []),
+    { path: '/lottery', label: t('nav.lottery'), icon: GiftIcon, section: 'billing', hideInSimpleMode: true, featureFlag: flagLottery },
+    { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, section: 'billing', hideInSimpleMode: true, featureFlag: flagAffiliate },
+    { path: '/settings', label: t('nav.accountSettings'), icon: CogIcon, section: 'account' },
+    { path: '/release-notes', label: t('nav.releaseNotes'), icon: ReleaseIcon, section: 'account' },
+    { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, section: 'account', featureFlag: flagMCP },
     ...customMenuItemsForUser.value.map((item): NavItem => ({
       ...resolveCustomMenuNavigation(item),
       label: item.label,
       icon: customMenuIcon(item),
       iconSvg: item.icon_svg,
+      section: customMenuSection(item),
     })),
   )
   return items
@@ -1051,15 +1075,15 @@ function finalizeNav(items: NavItem[]): NavItem[] {
   return authStore.isSimpleMode ? visible.filter(item => !item.hideInSimpleMode) : visible
 }
 
-// The site defines the default. Personal ordering can also move the workbench,
-// but only among paths which survived permission and feature filtering.
+// Apply the site's configured order after permissions and feature flags, then
+// keep the admin workbench anchored at the top of the user's workspace group.
 function orderUserSidebarItems(items: NavItem[]): NavItem[] {
   const adminWorkbench = items.filter(item => item.path === '/admin/workbench')
   const orderable = items.filter(item => item.path !== '/admin/workbench')
-  return orderSidebarItems([
+  return [
     ...adminWorkbench,
     ...orderSidebarItems(orderable, appStore.cachedPublicSettings?.user_sidebar_order),
-  ], sidebarOrder.value)
+  ]
 }
 
 // User navigation items (for regular users)
@@ -1092,26 +1116,14 @@ function setSidebarItemVisibility(path: string, visible: boolean): void {
   persistSidebarVisibility()
 }
 
-function setSidebarOrder(paths: string[]): void {
-  sidebarOrder.value = paths
-  try { localStorage.setItem(sidebarOrderKey.value, JSON.stringify(paths)) } catch { /* session only */ }
-}
-
 function resetSidebarPreferences(): void {
-  setSidebarOrder([])
   sidebarVisibility.value = {}
   persistSidebarVisibility()
 }
 
-watch(sidebarOrderKey, key => {
+watch(sidebarVisibilityKey, () => {
   closeAccountMenu()
   loadSidebarVisibility()
-  try {
-    const paths: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
-    sidebarOrder.value = Array.isArray(paths) ? paths.filter(path => typeof path === 'string') : []
-  } catch {
-    sidebarOrder.value = []
-  }
 }, { immediate: true })
 watch(() => route.fullPath, closeAccountMenu)
 watch([mobileDrawerOpen, sidebarCollapsed], closeAccountMenu)
@@ -1121,13 +1133,36 @@ watch([mobileDrawerOpen, sidebarCollapsed], closeAccountMenu)
 // separate admin entry, since the page is purely a user-facing view.
 const personalNavItems = computed(() => orderUserSidebarItems(finalizeNav(buildSelfNavItems(false))))
 const sidebarMenuItems = computed((): NavItem[] => isAdmin.value ? personalNavItems.value : userNavItems.value)
-const sidebarOptions = computed(() => sidebarMenuItems.value.map(({ path, label }) => ({
-  path, label, fixed: isSidebarItemFixed(path), visible: isSidebarItemVisible(path),
+const sidebarOptions = computed(() => sidebarMenuItems.value.map(item => ({
+  path: item.path, label: item.label, section: item.section || 'account',
+  fixed: isSidebarItemFixed(item.path), visible: isSidebarItemVisible(item.path),
 })))
 const visibleSidebarMenuItems = computed(() => sidebarMenuItems.value.filter(item => isSidebarItemVisible(item.path)))
 const visiblePersonalSidebarMenuItems = computed(() => personalNavItems.value.filter(item => isSidebarItemVisible(item.path)))
-const filteredSidebarMenuItems = computed(() => filterSidebarNavigationEntries(visibleSidebarMenuItems.value, navigationSearchQuery.value))
-const filteredPersonalSidebarMenuItems = computed(() => filterSidebarNavigationEntries(visiblePersonalSidebarMenuItems.value, navigationSearchQuery.value))
+
+const sidebarSectionOrder: SidebarSectionKey[] = ['workspace', 'models', 'billing', 'account']
+const sidebarSectionLabels = computed<Record<SidebarSectionKey, string>>(() => ({
+  workspace: t('nav.sidebarGroups.workspace'),
+  models: t('nav.sidebarGroups.models'),
+  billing: t('nav.sidebarGroups.billing'),
+  account: t('nav.sidebarGroups.account'),
+}))
+
+function groupSidebarItems(items: NavItem[]): SidebarSection[] {
+  const groups = new Map<SidebarSectionKey, NavItem[]>()
+  for (const item of items) {
+    const key = item.section || 'account'
+    const group = groups.get(key) || []
+    group.push(item)
+    groups.set(key, group)
+  }
+  return sidebarSectionOrder
+    .map(key => ({ key, label: sidebarSectionLabels.value[key], items: groups.get(key) || [] }))
+    .filter(section => section.items.length > 0)
+}
+
+const sidebarSections = computed(() => groupSidebarItems(visibleSidebarMenuItems.value))
+const personalSidebarSections = computed(() => groupSidebarItems(visiblePersonalSidebarMenuItems.value))
 
 // Custom menu items filtered by visibility
 const customMenuItemsForUser = computed(() => {
@@ -1146,15 +1181,15 @@ const customMenuItemsForAdmin = computed(() => {
 // Admin navigation items
 const adminNavItems = computed((): NavItem[] => {
   const baseItems: NavItem[] = [
-    { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon },
-    { path: '/admin/workbench', label: t('nav.adminWorkbench'), icon: ShieldIcon },
-    { path: '/admin/ops', label: t('nav.ops'), icon: ChartIcon, featureFlag: flagOpsMonitoring },
-    { path: '/admin/users', label: t('nav.users'), icon: UsersIcon, hideInSimpleMode: true },
+    { path: '/admin/dashboard', label: t('nav.dashboard'), icon: AdminDashboardIcon },
+    { path: '/admin/workbench', label: t('nav.adminWorkbench'), icon: AdminWorkbenchIcon },
+    { path: '/admin/ops', label: t('nav.ops'), icon: OpsIcon, featureFlag: flagOpsMonitoring },
+    { path: '/admin/users', label: t('nav.users'), icon: AdminUsersIcon, hideInSimpleMode: true },
     { path: '/admin/groups', label: t('nav.groups'), icon: FolderIcon },
     {
       path: '/admin/channels',
       label: t('nav.channelManagement'),
-      icon: ChannelIcon,
+      icon: AdminChannelsIcon,
       hideInSimpleMode: true,
       expandOnly: true,
       children: [
@@ -1163,57 +1198,57 @@ const adminNavItems = computed((): NavItem[] => {
       ],
     },
     // 「仅充值」站点连管理端的「订阅管理」入口也一并收起（路由本身不拦截）。
-    { path: '/admin/subscriptions', label: t('nav.subscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagSubscription },
+    { path: '/admin/subscriptions', label: t('nav.subscriptions'), icon: AdminSubscriptionsIcon, hideInSimpleMode: true, featureFlag: flagSubscription },
     { path: '/admin/accounts', label: t('nav.accounts'), icon: GlobeIcon },
     { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, featureFlag: flagPluginManagement },
     { path: '/admin/announcements', label: t('nav.announcements'), icon: BellIcon },
     { path: '/admin/release-notes', label: t('nav.reviewNotes'), icon: ReleaseIcon },
-    { path: '/admin/invoices', label: t('nav.invoiceReview'), icon: OrderListIcon },
+    { path: '/admin/invoices', label: t('nav.invoiceReview'), icon: OrderIcon },
     { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon },
     {
       path: '/admin/security-audit',
       label: t('nav.securityAudit'),
-      icon: ShieldIcon,
+      icon: SecurityAuditIcon,
       expandOnly: true,
       featureFlag: flagRiskControl,
       children: [
-        { path: '/admin/risk-control', label: t('nav.contentModeration'), icon: ShieldIcon },
-        { path: '/admin/prompt-audit', label: t('nav.promptAudit'), icon: ShieldIcon },
+        { path: '/admin/risk-control', label: t('nav.contentModeration'), icon: ModerationIcon },
+        { path: '/admin/prompt-audit', label: t('nav.promptAudit'), icon: PromptAuditIcon },
       ],
     },
-    { path: '/admin/redeem', label: t('nav.redeemCodes'), icon: TicketIcon, hideInSimpleMode: true },
-    { path: '/admin/promo-codes', label: t('nav.promoCodes'), icon: GiftIcon, hideInSimpleMode: true },
-    { path: '/admin/checkins', label: t('nav.checkins'), icon: GiftIcon, hideInSimpleMode: true },
-    { path: '/admin/lottery', label: t('nav.lotteryManagement'), icon: GiftIcon, hideInSimpleMode: true },
+    { path: '/admin/redeem', label: t('nav.redeemCodes'), icon: AdminRedeemIcon, hideInSimpleMode: true },
+    { path: '/admin/promo-codes', label: t('nav.promoCodes'), icon: PromoCodesIcon, hideInSimpleMode: true },
+    { path: '/admin/checkins', label: t('nav.checkins'), icon: CheckinsAdminIcon, hideInSimpleMode: true },
+    { path: '/admin/lottery', label: t('nav.lotteryManagement'), icon: LotteryAdminIcon, hideInSimpleMode: true },
     {
       path: '/admin/affiliates',
       label: t('nav.affiliateManagement'),
-      icon: UsersIcon,
+      icon: AffiliateAdminIcon,
       hideInSimpleMode: true,
       expandOnly: true,
       featureFlag: flagAffiliate,
       children: [
-        { path: '/admin/affiliates/summary', label: t('nav.affiliateSummary'), icon: ChartIcon },
-        { path: '/admin/affiliates/invites', label: t('nav.affiliateInviteRecords'), icon: UsersIcon },
-        { path: '/admin/affiliates/rebates', label: t('nav.affiliateRebateRecords'), icon: OrderIcon },
-        { path: '/admin/affiliates/transfers', label: t('nav.affiliateTransferRecords'), icon: CreditCardIcon },
+        { path: '/admin/affiliates/summary', label: t('nav.affiliateSummary'), icon: AffiliateSummaryIcon },
+        { path: '/admin/affiliates/invites', label: t('nav.affiliateInviteRecords'), icon: AffiliateInviteIcon },
+        { path: '/admin/affiliates/rebates', label: t('nav.affiliateRebateRecords'), icon: AffiliateRebateIcon },
+        { path: '/admin/affiliates/transfers', label: t('nav.affiliateTransferRecords'), icon: AffiliateTransferIcon },
       ],
     },
     {
       path: '/admin/orders',
       label: t('nav.orderManagement'),
-      icon: OrderIcon,
+      icon: OrderManagementIcon,
       hideInSimpleMode: true,
       expandOnly: true,
       featureFlag: flagAdminPayment,
       children: [
-        { path: '/admin/orders/dashboard', label: t('nav.paymentDashboard'), icon: ChartIcon },
-        { path: '/admin/orders', label: t('nav.orderList'), icon: OrderIcon },
-        { path: '/admin/orders/plans', label: t('nav.paymentPlans'), icon: CreditCardIcon },
+        { path: '/admin/orders/dashboard', label: t('nav.paymentDashboard'), icon: PaymentDashboardIcon },
+        { path: '/admin/orders', label: t('nav.orderList'), icon: AdminOrdersIcon },
+        { path: '/admin/orders/plans', label: t('nav.paymentPlans'), icon: PaymentPlansIcon },
       ],
     },
-    { path: '/admin/usage', label: t('nav.adminUsage'), icon: ChartIcon },
-    { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: ShieldIcon, hideInSimpleMode: true }
+    { path: '/admin/usage', label: t('nav.adminUsage'), icon: AdminUsageIcon },
+    { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: AuditLogsIcon, hideInSimpleMode: true }
   ]
 
   const visible = applyFeatureFlags(baseItems)
@@ -1223,29 +1258,18 @@ const adminNavItems = computed((): NavItem[] => {
     const filtered = visible.filter(item => !item.hideInSimpleMode)
     filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon })
     if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon })
-    filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon })
+    filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: AdminSettingsIcon })
     for (const cm of customMenuItemsForAdmin.value) {
       filtered.push({ ...resolveCustomMenuNavigation(cm), label: cm.label, icon: customMenuIcon(cm), iconSvg: cm.icon_svg })
     }
     return filtered
   }
 
-  visible.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon })
+  visible.push({ path: '/admin/settings', label: t('nav.settings'), icon: AdminSettingsIcon })
   for (const cm of customMenuItemsForAdmin.value) {
     visible.push({ ...resolveCustomMenuNavigation(cm), label: cm.label, icon: customMenuIcon(cm), iconSvg: cm.icon_svg })
   }
   return visible
-})
-
-const filteredAdminNavItems = computed(() => filterSidebarNavigationEntries(adminNavItems.value, navigationSearchQuery.value))
-const showNoNavigationResults = computed(() => {
-  if (!navigationSearchQuery.value) return false
-  if (isAdmin.value) {
-    return filteredAdminNavItems.value.length === 0
-      && (authStore.isSimpleMode || filteredPersonalSidebarMenuItems.value.length === 0)
-  }
-  return (!appStore.backendModeEnabled || canAccessAdminWorkbench.value)
-    && filteredSidebarMenuItems.value.length === 0
 })
 
 function closeMobile() {
@@ -1291,7 +1315,6 @@ watch(mobileDrawerOpen, async (open) => {
 })
 
 function handleMenuItemClick(itemPath: string) {
-  navigationSearch.value = ''
   if (mobileOpen.value) {
     setTimeout(() => {
       appStore.setMobileOpen(false)
@@ -1321,7 +1344,6 @@ function isGroupActive(item: NavItem): boolean {
 }
 
 function isGroupExpanded(item: NavItem): boolean {
-  if (navigationSearchQuery.value) return Boolean(item.children?.length)
   const override = groupExpandOverrides.value.get(item.path)
   if (override !== undefined) return override
   return isGroupActive(item)
@@ -1340,10 +1362,6 @@ function toggleGroup(item: NavItem) {
  */
 function handleGroupClick(item: NavItem) {
   if (sidebarCollapsed.value) return
-  if (navigationSearchQuery.value) {
-    navigationSearch.value = ''
-    groupExpandOverrides.value.set(item.path, true)
-  }
   if (item.expandOnly) {
     toggleGroup(item)
     return
@@ -1367,7 +1385,6 @@ watch(
 )
 
 onMounted(() => {
-  window.addEventListener('keydown', handleNavigationSearchShortcut)
   document.addEventListener('pointerdown', handleAccountMenuOutsideClick)
   void refreshBatchImageAccess()
   if (isAdmin.value) {
@@ -1384,24 +1401,12 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleNavigationSearchShortcut)
   document.removeEventListener('pointerdown', handleAccountMenuOutsideClick)
   if (sidebarNavRef.value) {
     appStore.sidebarScrollTop = sidebarNavRef.value.scrollTop
   }
 })
 
-function focusNavigationSearch() {
-  closeAccountMenu()
-  if (sidebarCollapsed.value) appStore.setSidebarCollapsed(false)
-  void nextTick(() => navigationSearchInput.value?.focus())
-}
-
-function handleNavigationSearchShortcut(event: KeyboardEvent) {
-  if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return
-  event.preventDefault()
-  focusNavigationSearch()
-}
 </script>
 
 <style scoped>
@@ -1411,53 +1416,6 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
 
 .mobile-sidebar-layer:focus {
   outline: none;
-}
-
-.sidebar-search-shell {
-  flex: 0 0 auto;
-  padding: 0.5rem 0.75rem 0.25rem;
-}
-
-.sidebar-search-collapsed {
-  display: flex;
-  width: 2.25rem;
-  height: 2.25rem;
-  align-items: center;
-  justify-content: center;
-  margin-inline: auto;
-  border: 1px solid transparent;
-  border-radius: 0.375rem;
-  color: var(--p-color-text-secondary, #6b7280);
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
-}
-
-.sidebar-search-collapsed:hover {
-  border-color: var(--p-color-border-subtle, #e5e7eb);
-  background: var(--p-color-hover, #f3f4f6);
-  color: var(--p-color-text, #111827);
-}
-
-.sidebar-search-collapsed:focus-visible {
-  outline: 2px solid var(--p-color-focus, #2563eb);
-  outline-offset: 1px;
-}
-
-.sidebar-search-shortcut {
-  flex: 0 0 auto;
-  margin-inline: 0.25rem;
-  padding: 0.125rem 0.25rem;
-  border: 1px solid var(--p-color-border-subtle, #e5e7eb);
-  border-radius: 0.25rem;
-  color: var(--p-color-text-secondary, #6b7280);
-  font: 500 0.625rem/1.1 var(--p-font-sans, sans-serif);
-}
-
-.sidebar-nav-empty {
-  padding: 0.75rem;
-  color: var(--p-color-text-secondary, #6b7280);
-  font-size: 0.75rem;
-  line-height: 1.25rem;
-  text-align: center;
 }
 
 @media (max-width: 1023px) {
@@ -1486,9 +1444,6 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
     -webkit-overflow-scrolling: touch;
   }
 
-  .sidebar-search-shell {
-    padding: 0.5rem 0.75rem 0.25rem;
-  }
 }
 
 .sidebar-logo {
@@ -1636,160 +1591,92 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
   min-width: 0;
 }
 
+.sidebar-user-row {
+  --account-target: 44px;
+  --account-circle: 24px;
+  --account-edge: color-mix(in srgb, var(--p-color-text) 9%, transparent);
+}
+
 .sidebar-account-controls {
   display: flex;
+  align-items: center;
   min-width: 0;
-  width: 100%;
-  min-height: 2.5rem;
-  align-items: center;
-  gap: 0.125rem;
-}
-
-.sidebar-user-row {
-  display: flex;
-  width: 100%;
-  min-height: 2.5rem;
-  align-items: center;
-}
-
-.sidebar-user-row-collapsed .sidebar-account-controls {
-  justify-content: center;
+  padding-inline-end: 2px;
 }
 
 .sidebar-account-trigger {
   display: flex;
   min-width: 0;
   flex: 1 1 auto;
-  min-height: 2.5rem;
+  min-height: var(--account-target);
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.375rem;
-  border: 1px solid transparent;
-  border-radius: 0.5rem;
-  color: var(--p-color-text, #111827);
+  gap: var(--p-space-8);
+  padding: 0 2px 0 1px;
+  border-radius: 9999px;
+  color: var(--p-color-text);
+  font: var(--p-type-body);
+  line-height: 20px;
   text-align: left;
-  transition: background-color 140ms ease, border-color 140ms ease;
-}
-
-.sidebar-account-trigger:hover,
-.sidebar-account-trigger-open {
-  border-color: var(--p-color-border-subtle, #e5e7eb);
-  background: var(--p-color-hover, #f3f4f6);
 }
 
 .sidebar-account-trigger:focus-visible,
-.sidebar-account-item:focus-visible {
+.sidebar-account-item:focus-visible,
+.sidebar-account-subpanel-back:focus-visible,
+.sidebar-account-subpanel-reset:focus-visible,
+.sidebar-account-subpanel-close:focus-visible {
   outline: 2px solid var(--p-color-focus, #2563eb);
   outline-offset: 2px;
 }
 
-.sidebar-account-trigger-avatar,
-.sidebar-account-avatar {
-  display: inline-flex;
-  width: 2rem;
-  height: 2rem;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: 9999px;
-}
-
-.sidebar-account-trigger-avatar {
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
-.sidebar-account-trigger-avatar :deep(.default-user-avatar) {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  box-shadow: none;
-}
-
-
 .sidebar-account-trigger-copy {
-  display: flex;
   min-width: 0;
   flex: 1 1 auto;
-  align-items: center;
-  line-height: 1.25rem;
-  text-align: left;
 }
 
 .sidebar-account-more,
-.sidebar-account-announcement :deep(.p-icon-button) {
-  position: relative;
+.sidebar-account-announcement :deep(.p-button-content) {
   display: inline-flex;
-  width: 2rem;
-  height: 2rem;
-  flex: 0 0 2rem;
+  width: var(--account-circle);
+  height: var(--account-circle);
+  flex: none;
   align-items: center;
   justify-content: center;
-  color: var(--p-color-text-secondary, #64748b);
-}
-
-.sidebar-account-more::before,
-.sidebar-account-announcement :deep(.p-icon-button::before) {
-  position: absolute;
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 1px solid var(--p-color-border-subtle, #d1d5db);
+  color: var(--p-color-text-secondary);
+  background: var(--p-color-surface);
+  border: 1px solid var(--account-edge);
   border-radius: 9999px;
-  content: '';
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color var(--p-motion-feedback), color var(--p-motion-feedback);
 }
 
-.sidebar-account-more > :deep(svg),
-.sidebar-account-announcement :deep(.p-icon-button > *) {
-  position: relative;
-  z-index: 1;
+.sidebar-account-more :deep(svg) { width: 14px; height: 14px; }
+.sidebar-account-announcement :deep(.p-icon) { width: 16px; height: 16px; }
+
+.sidebar-account-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) .sidebar-account-more,
+.sidebar-account-announcement :deep(button:is(:hover, :focus-visible, [aria-expanded="true"]) .p-button-content) {
+  background: var(--workspace-nav-selected);
+  color: var(--p-color-text);
 }
 
-.sidebar-account-more:hover::before,
-.sidebar-account-announcement :deep(.p-icon-button:hover::before) {
-  border-color: var(--p-color-text-secondary, #64748b);
-  background: var(--p-color-hover, #f3f4f6);
-}
-
-.sidebar-account-announcement {
-  display: flex;
-  flex: 0 0 2rem;
-  align-items: center;
-}
-
-.sidebar-account-announcement {
-  width: 2rem;
-  height: 2rem;
-  align-items: center;
-  justify-content: center;
-}
-
-.sidebar-account-announcement :deep(.p-icon-button) {
-  min-width: 2rem;
-  min-height: 2rem;
-  padding: 0;
+.sidebar-account-announcement :deep(button.p-button.p-icon-button) {
+  width: var(--account-target);
+  height: var(--account-target);
   border: 0;
   border-radius: 9999px;
   background: transparent;
   box-shadow: none;
 }
 
-.sidebar-account-announcement :deep(.p-icon-button > *) {
-  width: 0.875rem;
-  height: 0.875rem;
+:global(.dark .sidebar-user-row) {
+  --account-edge: rgb(255 255 255 / 16%);
 }
 
-.sidebar-account-menu-collapsed .sidebar-account-trigger {
+.sidebar-user-row-collapsed .sidebar-account-trigger {
   justify-content: center;
   padding-inline: 0;
 }
 
-.sidebar-account-menu-collapsed .sidebar-account-controls {
-  justify-content: center;
-}
+.sidebar-user-row-collapsed .sidebar-account-controls { padding-inline-end: 0; }
+.sidebar-user-row-collapsed .sidebar-account-trigger:is(:hover, [aria-expanded="true"]) { background: var(--p-color-hover); }
 
 .sidebar-account-popover {
   position: absolute;
@@ -1812,7 +1699,9 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
   --account-height: calc(100dvh - 32px);
 }
 
-.sidebar-account-popover[inert] { visibility: hidden; }
+.sidebar-account-menu-collapsed .sidebar-account-subpanel {
+  left: calc(100% + var(--account-width) + 20px);
+}
 
 .sidebar-account-identity {
   display: flex;
@@ -1823,6 +1712,129 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
 }
 
 .sidebar-account-actions { padding: 0.375rem; }
+
+.sidebar-account-subpanel {
+  position: absolute;
+  z-index: 81;
+  bottom: var(--account-bottom);
+  left: calc(var(--account-width) + 10px);
+  display: flex;
+  width: var(--account-width);
+  height: min(31rem, var(--account-height));
+  max-height: var(--account-height);
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface-raised);
+  box-shadow: var(--p-color-shadow-popover);
+}
+
+.sidebar-account-subpanel-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  min-height: 3.25rem;
+  align-items: center;
+  gap: var(--p-space-8);
+  padding: 0.5rem 0.625rem;
+  border-bottom: 1px solid var(--p-color-border-subtle);
+}
+
+.sidebar-account-subpanel-back,
+.sidebar-account-subpanel-close {
+  display: inline-flex;
+  min-height: var(--p-target);
+  align-items: center;
+  justify-self: start;
+  gap: var(--p-space-4);
+  padding-inline: var(--p-space-6);
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-label);
+}
+
+.sidebar-account-subpanel-back:hover,
+.sidebar-account-subpanel-close:hover {
+  background: var(--p-color-hover);
+  color: var(--p-color-text);
+}
+
+.sidebar-account-subpanel-close {
+  justify-self: end;
+  padding-inline: var(--p-space-8);
+}
+
+.sidebar-account-subpanel-actions {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  justify-self: end;
+  gap: var(--p-space-4);
+}
+
+.sidebar-account-subpanel-reset {
+  min-height: var(--p-target);
+  max-width: 5.5rem;
+  overflow: hidden;
+  padding-inline: var(--p-space-4);
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-account-subpanel-reset:hover {
+  background: var(--p-color-hover);
+  color: var(--p-color-text);
+}
+
+.sidebar-account-subpanel-title {
+  min-width: 0;
+  color: var(--p-color-text);
+  font: var(--p-type-label);
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sidebar-account-subpanel :deep(.sidebar-items-panel-content) {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  padding: 0.75rem;
+}
+
+.sidebar-account-subpanel :deep(.sidebar-items-panel-content > .item-list) {
+  min-height: 0;
+  flex: 1 1 auto;
+  max-height: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-account-subpanel-enter-active,
+  .sidebar-account-subpanel-leave-active {
+    transition: opacity var(--p-motion-overlay-enter) var(--p-motion-easing), transform var(--p-motion-overlay-enter) var(--p-motion-easing);
+  }
+
+  .sidebar-account-subpanel-enter-from,
+  .sidebar-account-subpanel-leave-to {
+    opacity: 0;
+    transform: translateX(-0.5rem);
+  }
+}
+
+@media (max-width: 639px) {
+  .sidebar-account-subpanel {
+    right: 0;
+    bottom: var(--account-bottom);
+    left: 0;
+    width: var(--account-width);
+    height: min(31rem, var(--account-height));
+  }
+}
 
 .sidebar-account-item {
   display: flex;
@@ -1848,44 +1860,12 @@ function handleNavigationSearchShortcut(event: KeyboardEvent) {
   .sidebar-account-popover-leave-to { opacity: 0; transform: translateY(var(--p-space-4)); }
 }
 
-:global(.dark .sidebar-account-trigger:hover),
-:global(.dark .sidebar-account-trigger-open) { border-color: var(--p-color-border-subtle, rgb(255 255 255 / 10%)); background: var(--p-color-hover, rgb(255 255 255 / 6%)); }
-
-:global(.dark .sidebar-account-more),
-:global(.dark .sidebar-account-announcement :deep(.p-icon-button)) {
-  color: var(--p-color-text-secondary, #a1a1aa);
-}
-
-:global(.dark .sidebar-account-more::before),
-:global(.dark .sidebar-account-announcement :deep(.p-icon-button::before)) {
-  border-color: var(--p-color-border-subtle, rgb(255 255 255 / 12%));
-}
-
-:global(.dark .sidebar-account-more:hover::before),
-:global(.dark .sidebar-account-announcement :deep(.p-icon-button:hover::before)) {
-  border-color: var(--p-color-text-secondary, #a1a1aa);
-  background: var(--p-color-hover, rgb(255 255 255 / 6%));
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-account-trigger { transition: none; }
+  .sidebar-account-more,
+  .sidebar-account-announcement :deep(.p-button-content) { transition: none; }
 }
 
 @media (max-width: 1023px) {
-  .sidebar-account-controls,
-  .sidebar-user-row,
-  .sidebar-account-trigger {
-    min-height: 2.75rem;
-  }
-
-  .sidebar-account-more,
-  .sidebar-account-announcement,
-  .sidebar-account-announcement :deep(.p-icon-button) {
-    width: 2.75rem;
-    height: 2.75rem;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    flex-basis: 2.75rem;
-  }
+  .sidebar-user-row { --account-target: var(--p-size-touch-target); }
 }
 </style>

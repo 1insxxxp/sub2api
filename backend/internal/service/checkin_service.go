@@ -30,33 +30,40 @@ import (
 )
 
 var (
-	ErrCheckinBlacklisted             = infraerrors.New(http.StatusForbidden, "CHECKIN_BLACKLISTED", "check-in is not available for this user")
-	ErrCheckinDisabled                = infraerrors.New(http.StatusForbidden, "CHECKIN_DISABLED", "daily check-in is currently disabled")
-	ErrCheckinInsufficientEligibility = infraerrors.New(http.StatusForbidden, "CHECKIN_INSUFFICIENT_USAGE_OR_RECHARGE", "minimum cumulative usage or recharge is required before check-in")
-	ErrCheckinInsufficientSpend       = infraerrors.New(http.StatusForbidden, "CHECKIN_INSUFFICIENT_SPEND", "minimum cumulative spend is required before check-in")
-	ErrCheckinInsufficientDailyUsage  = infraerrors.New(http.StatusForbidden, "CHECKIN_INSUFFICIENT_DAILY_USAGE", "minimum daily usage count is required before check-in")
-	ErrCheckinNotFound                = infraerrors.NotFound("CHECKIN_NOT_FOUND", "check-in record not found")
-	ErrCheckinReviewRequired          = infraerrors.New(http.StatusForbidden, "CHECKIN_REVIEW_REQUIRED", "本次签到需要审核，请联系客服")
-	ErrCheckinReviewRejected          = infraerrors.Forbidden("CHECKIN_REVIEW_REJECTED", "本次签到审核未通过，如需复核请联系客服")
-	ErrCheckinBrowserCookieRequired   = infraerrors.New(http.StatusForbidden, "CHECKIN_BROWSER_COOKIE_REQUIRED", "请开启浏览器 Cookie 后重试签到")
-	errCheckinAlreadyRecorded         = errors.New("check-in already recorded")
+	ErrCheckinBlacklisted                  = infraerrors.New(http.StatusForbidden, "CHECKIN_BLACKLISTED", "check-in is not available for this user")
+	ErrCheckinDisabled                     = infraerrors.New(http.StatusForbidden, "CHECKIN_DISABLED", "daily check-in is currently disabled")
+	ErrCheckinInsufficientEligibility      = infraerrors.New(http.StatusForbidden, "CHECKIN_INSUFFICIENT_USAGE_OR_RECHARGE", "minimum cumulative usage or recharge is required before check-in")
+	ErrCheckinInsufficientSpend            = infraerrors.New(http.StatusForbidden, "CHECKIN_INSUFFICIENT_SPEND", "minimum cumulative spend is required before check-in")
+	ErrCheckinInsufficientDailyUsage       = infraerrors.New(http.StatusForbidden, "CHECKIN_INSUFFICIENT_DAILY_USAGE", "minimum daily usage count is required before check-in")
+	ErrCheckinInsufficientPreviousDayUsage = infraerrors.New(http.StatusForbidden, "CHECKIN_INSUFFICIENT_PREVIOUS_DAY_USAGE", "previous-day usage must be at least 0.10 before check-in")
+	ErrCheckinNotFound                     = infraerrors.NotFound("CHECKIN_NOT_FOUND", "check-in record not found")
+	ErrCheckinReviewRequired               = infraerrors.New(http.StatusForbidden, "CHECKIN_REVIEW_REQUIRED", "本次签到需要审核，请联系客服")
+	ErrCheckinReviewRejected               = infraerrors.Forbidden("CHECKIN_REVIEW_REJECTED", "本次签到审核未通过，如需复核请联系客服")
+	ErrCheckinBrowserCookieRequired        = infraerrors.New(http.StatusForbidden, "CHECKIN_BROWSER_COOKIE_REQUIRED", "请开启浏览器 Cookie 后重试签到")
+	errCheckinAlreadyRecorded              = errors.New("check-in already recorded")
 )
 
 const (
-	CheckinIneligibleReasonDisabled                = "disabled"
-	CheckinIneligibleReasonBlacklisted             = "blacklisted"
-	CheckinIneligibleReasonInsufficientEligibility = "insufficient_usage_or_recharge"
-	CheckinIneligibleReasonInsufficientSpend       = "insufficient_spend"
-	CheckinIneligibleReasonInsufficientDailyUsage  = "insufficient_daily_usage"
+	CheckinIneligibleReasonDisabled                     = "disabled"
+	CheckinIneligibleReasonBlacklisted                  = "blacklisted"
+	CheckinIneligibleReasonInsufficientEligibility      = "insufficient_usage_or_recharge"
+	CheckinIneligibleReasonInsufficientSpend            = "insufficient_spend"
+	CheckinIneligibleReasonInsufficientDailyUsage       = "insufficient_daily_usage"
+	CheckinIneligibleReasonInsufficientPreviousDayUsage = "insufficient_previous_day_usage"
+	CheckinRewardModeLegacy                             = "legacy"
+	CheckinRewardModeConsumption                        = "consumption_based"
+	checkinRewardModeDefaultEffectiveDate               = "2027-01-01"
 
-	checkinRewardProbabilityScale = 100
-	checkinRewardProbabilityTotal = 100 * checkinRewardProbabilityScale
-	checkinRewardMaxTiers         = 20
-	checkinStreakMaxRules         = 20
-	checkinStreakMaxAttempts      = 100000
-	checkinStreakLookbackFloor    = 400
-	checkinWhitelistMaxEntries    = 1000
-	checkinWhitelistMaxEntryRunes = 320
+	checkinRewardProbabilityScale   = 100
+	checkinRewardProbabilityTotal   = 100 * checkinRewardProbabilityScale
+	checkinRewardMaxTiers           = 20
+	checkinRecentRecordsLimit       = 42
+	checkinStreakMaxRules           = 20
+	checkinStreakMaxAttempts        = 100000
+	checkinStreakLookbackFloor      = 400
+	checkinWhitelistMaxEntries      = 1000
+	checkinWhitelistMaxEntryRunes   = 320
+	checkinDefaultStreakRewardEndAt = "2027-01-01T00:00:00+08:00"
 )
 
 type CheckinConfig struct {
@@ -69,10 +76,15 @@ type CheckinConfig struct {
 	Tiers                       []CheckinRewardTier  `json:"tiers"`
 	StreakEnabled               bool                 `json:"streak_enabled"`
 	StreakRules                 []CheckinStreakRule  `json:"streak_rules"`
+	StreakRewardEndAt           string               `json:"streak_reward_end_at"`
 	UsageRebateEnabled          bool                 `json:"usage_rebate_enabled"`
 	UsageRebateRatePercent      float64              `json:"usage_rebate_rate_percent"`
 	UsageRebateCap              float64              `json:"usage_rebate_cap"`
 	TotalRewardCap              float64              `json:"total_reward_cap"`
+	RewardMode                  string               `json:"reward_mode"`
+	EffectiveRewardMode         string               `json:"effective_reward_mode,omitempty"`
+	ScheduledRewardMode         string               `json:"scheduled_reward_mode,omitempty"`
+	ScheduledRewardDate         string               `json:"scheduled_reward_date,omitempty"`
 	ProbabilityTotal            float64              `json:"probability_total"`
 	Preview                     CheckinRewardPreview `json:"preview"`
 }
@@ -107,9 +119,14 @@ type CheckinStatus struct {
 	Blacklisted            bool               `json:"blacklisted"`
 	CheckedIn              bool               `json:"checked_in"`
 	CheckinDate            string             `json:"checkin_date"`
+	RewardMode             string             `json:"reward_mode"`
+	StreakEnabled          bool               `json:"streak_enabled"`
+	EstimatedBaseRewardMin float64            `json:"estimated_base_reward_min,omitempty"`
+	EstimatedBaseRewardMax float64            `json:"estimated_base_reward_max,omitempty"`
 	StreakDay              int                `json:"streak_day,omitempty"`
 	CurrentStreak          int                `json:"current_streak"`
 	LifetimeDays           int                `json:"lifetime_checkin_days"`
+	LifetimeRewardAmount   float64            `json:"lifetime_reward_amount"`
 	BaseRewardAmount       float64            `json:"base_reward_amount,omitempty"`
 	PreviousDayUsageAmount float64            `json:"previous_day_usage_amount"`
 	UsageRebateAmount      float64            `json:"usage_rebate_amount"`
@@ -151,6 +168,7 @@ type checkinCurrentPolicyState struct {
 	IneligibleReason      string
 	TotalUsageUSD         float64
 	TotalRechargeUSD      float64
+	PreviousDayUsageUSD   float64
 	MinDailyUsageCount    int
 	TodayUsageCount       int
 	DailyUsageCountExempt bool
@@ -271,21 +289,24 @@ func (s *CheckinService) GetStatus(ctx context.Context, userID int64) (*CheckinS
 	effective := policy.Effective
 	cfg := effective.Config
 	base := CheckinStatus{
-		Enabled:               policy.Enabled,
-		Eligible:              policy.Eligible,
-		Blacklisted:           policy.Blacklisted,
-		CheckedIn:             false,
-		CheckinDate:           checkinDate,
-		NextResetAt:           nextReset,
-		MinTotalUsageUSD:      cfg.MinTotalUsageUSD,
-		TotalUsageUSD:         policy.TotalUsageUSD,
-		MinTotalRechargeUSD:   cfg.MinTotalRechargeUSD,
-		TotalRechargeUSD:      policy.TotalRechargeUSD,
-		MinDailyUsageCount:    cfg.MinDailyUsageCount,
-		DailyUsageCountExempt: policy.DailyUsageCountExempt,
-		TodayUsageCount:       policy.TodayUsageCount,
-		WhitelistExempt:       policy.WhitelistExempt,
-		IneligibleReason:      policy.IneligibleReason,
+		Enabled:                policy.Enabled,
+		Eligible:               policy.Eligible,
+		Blacklisted:            policy.Blacklisted,
+		CheckedIn:              false,
+		CheckinDate:            checkinDate,
+		RewardMode:             cfg.RewardMode,
+		StreakEnabled:          s.streakRewardsActive(*cfg),
+		PreviousDayUsageAmount: policy.PreviousDayUsageUSD,
+		NextResetAt:            nextReset,
+		MinTotalUsageUSD:       cfg.MinTotalUsageUSD,
+		TotalUsageUSD:          policy.TotalUsageUSD,
+		MinTotalRechargeUSD:    cfg.MinTotalRechargeUSD,
+		TotalRechargeUSD:       policy.TotalRechargeUSD,
+		MinDailyUsageCount:     policy.MinDailyUsageCount,
+		DailyUsageCountExempt:  policy.DailyUsageCountExempt,
+		TodayUsageCount:        policy.TodayUsageCount,
+		WhitelistExempt:        policy.WhitelistExempt,
+		IneligibleReason:       policy.IneligibleReason,
 	}
 	setCheckinStatusCampaign(&base, effective.Campaign)
 	if snapshot, snapshotErr := s.checkinHistorySnapshot(ctx, userID, checkinDate, cfg); snapshotErr != nil {
@@ -293,16 +314,16 @@ func (s *CheckinService) GetStatus(ctx context.Context, userID int64) (*CheckinS
 	} else {
 		base.CurrentStreak = snapshot.CurrentStreak
 		base.LifetimeDays = snapshot.LifetimeDays
-		base.NextStreakRule = nextCheckinStreakRule(cfg.StreakRules, snapshot.CurrentStreak)
+		base.LifetimeRewardAmount = snapshot.LifetimeRewardAmount
+		base.NextStreakRule = nextCheckinStreakRuleForConfig(*s.effectiveStreakConfig(cfg), snapshot.CurrentStreak)
 		base.RecentRecords = snapshot.RecentRecords
 	}
-	if cfg.UsageRebateEnabled {
-		previousDayUsage, usageErr := s.previousBeijingDayUsageUSDWithClient(ctx, s.entClient, userID, checkinDate)
-		if usageErr != nil {
-			return nil, usageErr
-		}
-		base.PreviousDayUsageAmount = previousDayUsage
-		base.EstimatedUsageRebate = calculateUsageLinkedCheckinReward(*cfg, previousDayUsage, 0, 0).UsageRebate
+	if cfg.RewardMode == CheckinRewardModeConsumption {
+		base.EstimatedBaseRewardMin = selectConsumptionBasedCheckinReward(policy.PreviousDayUsageUSD, 0)
+		base.EstimatedBaseRewardMax = selectConsumptionBasedCheckinReward(policy.PreviousDayUsageUSD, 1)
+		base.EstimatedUsageRebate = consumptionBasedUsageRebate(policy.PreviousDayUsageUSD)
+	} else if cfg.UsageRebateEnabled {
+		base.EstimatedUsageRebate = calculateUsageLinkedCheckinReward(*cfg, policy.PreviousDayUsageUSD, 0, 0).UsageRebate
 	}
 	record, err := s.getCheckinByUserAndDate(ctx, userID, checkinDate)
 	if err != nil {
@@ -310,7 +331,7 @@ func (s *CheckinService) GetStatus(ctx context.Context, userID int64) (*CheckinS
 	}
 	status := base
 	if record != nil {
-		applyCheckinRecordToStatus(&status, record, cfg)
+		applyCheckinRecordToStatus(&status, record, s.effectiveStreakConfig(cfg))
 	}
 	return &status, nil
 }
@@ -345,13 +366,21 @@ func (s *CheckinService) currentCheckinPolicyState(ctx context.Context, userID i
 		return nil, err
 	}
 	cfg := effective.Config
+	previousDayUsage := 0.0
+	if cfg.RewardMode == CheckinRewardModeConsumption || cfg.UsageRebateEnabled {
+		previousDayUsage, err = s.previousBeijingDayUsageUSDWithClient(ctx, s.entClient, userID, checkinDate)
+		if err != nil {
+			return nil, err
+		}
+	}
 	state := &checkinCurrentPolicyState{
 		Effective:             effective,
 		Enabled:               cfg.Enabled,
 		Eligible:              cfg.Enabled,
 		TotalUsageUSD:         totalUsage,
 		TotalRechargeUSD:      totalRecharge,
-		MinDailyUsageCount:    cfg.MinDailyUsageCount,
+		PreviousDayUsageUSD:   previousDayUsage,
+		MinDailyUsageCount:    checkinRequiredDailyUsageCount(*cfg),
 		DailyUsageCountExempt: checkinDailyUsageBypassWeekday(checkinDate, cfg.MinDailyUsageBypassWeekdays),
 	}
 	if !cfg.Enabled {
@@ -369,6 +398,11 @@ func (s *CheckinService) currentCheckinPolicyState(ctx context.Context, userID i
 		state.IneligibleReason = CheckinIneligibleReasonBlacklisted
 		return state, nil
 	}
+	if cfg.RewardMode == CheckinRewardModeConsumption && previousDayUsage < 0.1 {
+		state.Eligible = false
+		state.IneligibleReason = CheckinIneligibleReasonInsufficientPreviousDayUsage
+		return state, nil
+	}
 	state.WhitelistExempt, err = s.checkinWhitelistExemptWithClient(ctx, s.entClient, userID, cfg.Whitelist)
 	if err != nil {
 		return nil, err
@@ -381,7 +415,7 @@ func (s *CheckinService) currentCheckinPolicyState(ctx context.Context, userID i
 	if state.WhitelistExempt {
 		return state, nil
 	}
-	if !state.DailyUsageCountExempt && todayUsageCount < cfg.MinDailyUsageCount {
+	if cfg.RewardMode == CheckinRewardModeLegacy && !state.DailyUsageCountExempt && todayUsageCount < cfg.MinDailyUsageCount {
 		state.Eligible = false
 		state.IneligibleReason = CheckinIneligibleReasonInsufficientDailyUsage
 		return state, nil
@@ -430,22 +464,24 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 	}
 
 	var (
-		authoritative      *EffectiveCheckinConfig
-		createdRecord      *dbent.UserCheckin
-		calculation        checkinRewardCalculation
-		lotteryAttempts    int
-		streakDay          int
-		lifetimeDays       int
-		txTotalUsage       float64
-		txTotalRecharge    float64
-		txTodayUsage       int
-		txDailyUsageExempt bool
-		txWhitelistExempt  bool
-		balanceBefore      float64
-		balanceAfter       float64
-		reward             float64
-		reviewRequired     bool
-		reviewErr          error
+		authoritative        *EffectiveCheckinConfig
+		createdRecord        *dbent.UserCheckin
+		calculation          checkinRewardCalculation
+		lotteryAttempts      int
+		streakDay            int
+		lifetimeDays         int
+		lifetimeRewardAmount float64
+		txTotalUsage         float64
+		txTotalRecharge      float64
+		txPreviousDayUsage   float64
+		txTodayUsage         int
+		txDailyUsageExempt   bool
+		txWhitelistExempt    bool
+		balanceBefore        float64
+		balanceAfter         float64
+		reward               float64
+		reviewRequired       bool
+		reviewErr            error
 	)
 	err = s.withCheckinCampaignConfigReadTx(ctx, func(client *dbent.Client, txRepo SettingRepository) error {
 		riskConfig, err := ReadAccountRiskConfig(ctx, txRepo)
@@ -495,7 +531,7 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 		if configErr != nil {
 			return configErr
 		}
-		cfg = authoritative.Config
+		cfg = s.effectiveStreakConfig(authoritative.Config)
 		if !cfg.Enabled {
 			return ErrCheckinDisabled
 		}
@@ -521,6 +557,15 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 		if configErr != nil {
 			return configErr
 		}
+		if cfg.RewardMode == CheckinRewardModeConsumption || cfg.UsageRebateEnabled {
+			txPreviousDayUsage, configErr = s.previousBeijingDayUsageUSDWithClient(ctx, client, userID, checkinDate)
+			if configErr != nil {
+				return configErr
+			}
+		}
+		if cfg.RewardMode == CheckinRewardModeConsumption && txPreviousDayUsage < 0.1 {
+			return ErrCheckinInsufficientPreviousDayUsage
+		}
 		txTodayUsage, configErr = s.dailyUsageCountWithClient(ctx, client, userID, checkinDate)
 		if configErr != nil {
 			return configErr
@@ -531,7 +576,7 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 			return configErr
 		}
 		if !txWhitelistExempt {
-			if !txDailyUsageExempt && txTodayUsage < cfg.MinDailyUsageCount {
+			if cfg.RewardMode == CheckinRewardModeLegacy && !txDailyUsageExempt && txTodayUsage < cfg.MinDailyUsageCount {
 				return ErrCheckinInsufficientDailyUsage
 			}
 			if !checkinSpendEligible(txTotalUsage, cfg.MinTotalUsageUSD, txTotalRecharge, cfg.MinTotalRechargeUSD) {
@@ -546,15 +591,13 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 		if configErr != nil {
 			return fmt.Errorf("compute check-in streak: %w", configErr)
 		}
-		baseReward := selectCheckinReward(*cfg, s.rewardRoll())
-		previousDayUsage := 0.0
-		if cfg.UsageRebateEnabled {
-			previousDayUsage, configErr = s.previousBeijingDayUsageUSDWithClient(ctx, client, userID, checkinDate)
-			if configErr != nil {
-				return configErr
-			}
+		roll := s.rewardRoll()
+		if cfg.RewardMode == CheckinRewardModeConsumption {
+			calculation = calculateConsumptionBasedCheckinReward(txPreviousDayUsage, roll)
+		} else {
+			baseReward := selectCheckinReward(*cfg, roll)
+			calculation = calculateUsageLinkedCheckinReward(*cfg, txPreviousDayUsage, baseReward, streakDay)
 		}
-		calculation = calculateUsageLinkedCheckinReward(*cfg, previousDayUsage, baseReward, streakDay)
 		lotteryAttempts = selectCheckinStreakLotteryAttempts(*cfg, streakDay)
 		reward = calculation.TotalReward
 		snapshot := checkinRiskRewardSnapshot{Calculation: calculation, StreakDay: streakDay, LotteryAttempts: lotteryAttempts, Campaign: authoritative.Campaign}
@@ -606,6 +649,10 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 			return configErr
 		}
 		balanceBefore, balanceAfter = createdRecord.BalanceBefore, createdRecord.BalanceAfter
+		lifetimeRewardAmount, configErr = s.totalCheckinRewardAmountWithClient(ctx, client, userID)
+		if configErr != nil {
+			return configErr
+		}
 		if browser.Hash != "" {
 			if _, err := client.ExecContext(ctx, `UPDATE checkin_risk_rewards SET settled_at=CURRENT_TIMESTAMP WHERE user_id=$1 AND checkin_date=$2`, userID, checkinDate); err != nil {
 				return err
@@ -632,16 +679,19 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 	s.invalidateBalanceCaches(ctx, userID)
 
 	checkedInAt := createdRecord.CreatedAt
-	recentRecords, _ := s.ListHistoryForUser(ctx, userID, 7)
+	recentRecords, _ := s.ListHistoryForUser(ctx, userID, checkinRecentRecordsLimit)
 	resultStatus := CheckinStatus{
 		Enabled:                true,
 		Eligible:               true,
 		Blacklisted:            false,
 		CheckedIn:              true,
 		CheckinDate:            checkinDate,
+		RewardMode:             cfg.RewardMode,
+		StreakEnabled:          cfg.StreakEnabled,
 		StreakDay:              streakDay,
 		CurrentStreak:          streakDay,
 		LifetimeDays:           lifetimeDays,
+		LifetimeRewardAmount:   lifetimeRewardAmount,
 		BaseRewardAmount:       calculation.BaseReward,
 		PreviousDayUsageAmount: calculation.PreviousDayUsage,
 		UsageRebateAmount:      calculation.UsageRebate,
@@ -657,11 +707,11 @@ func (s *CheckinService) CheckinWithBrowser(ctx context.Context, userID int64, b
 		TotalUsageUSD:          txTotalUsage,
 		MinTotalRechargeUSD:    cfg.MinTotalRechargeUSD,
 		TotalRechargeUSD:       txTotalRecharge,
-		MinDailyUsageCount:     cfg.MinDailyUsageCount,
+		MinDailyUsageCount:     checkinRequiredDailyUsageCount(*cfg),
 		TodayUsageCount:        txTodayUsage,
 		DailyUsageCountExempt:  txDailyUsageExempt,
 		WhitelistExempt:        txWhitelistExempt,
-		NextStreakRule:         nextCheckinStreakRule(cfg.StreakRules, streakDay),
+		NextStreakRule:         nextCheckinStreakRuleForConfig(*cfg, streakDay),
 		RecentRecords:          recentRecords,
 	}
 	setCheckinStatusCampaign(&resultStatus, authoritative.Campaign)
@@ -855,7 +905,13 @@ func (s *CheckinService) RemoveBlacklist(ctx context.Context, userID, removedBy 
 }
 
 func (s *CheckinService) GetConfig(ctx context.Context) (*CheckinConfig, error) {
-	return s.getCheckinConfigFromRepository(ctx, s.settingRepo)
+	cfg, err := s.getCheckinConfigFromRepository(ctx, s.settingRepo)
+	if err != nil {
+		return nil, err
+	}
+	today, _ := s.currentBeijingDay()
+	cfg.EffectiveRewardMode = checkinRewardModeForDate(*cfg, today)
+	return cfg, nil
 }
 
 func (s *CheckinService) getCheckinConfigFromRepository(ctx context.Context, repo SettingRepository) (*CheckinConfig, error) {
@@ -871,6 +927,9 @@ func (s *CheckinService) getCheckinConfigFromRepository(ctx context.Context, rep
 		SettingKeyCheckinMinDailyUsageBypassWeekdays,
 		SettingKeyCheckinWhitelist,
 		SettingKeyCheckinRewardConfig,
+		SettingKeyCheckinRewardMode,
+		SettingKeyCheckinScheduledRewardMode,
+		SettingKeyCheckinScheduledRewardDate,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("get check-in config: %w", err)
@@ -895,6 +954,15 @@ func (s *CheckinService) getCheckinConfigFromRepository(ctx context.Context, rep
 			return nil, infraerrors.BadRequest("INVALID_CHECKIN_MIN_TOTAL_RECHARGE_USD", "minimum total recharge must be a non-negative number")
 		}
 		cfg.MinTotalRechargeUSD = minRecharge
+	}
+	if raw, ok := values[SettingKeyCheckinRewardMode]; ok && strings.TrimSpace(raw) != "" {
+		cfg.RewardMode = strings.TrimSpace(raw)
+	}
+	if raw, ok := values[SettingKeyCheckinScheduledRewardMode]; ok {
+		cfg.ScheduledRewardMode = strings.TrimSpace(raw)
+	}
+	if raw, ok := values[SettingKeyCheckinScheduledRewardDate]; ok {
+		cfg.ScheduledRewardDate = strings.TrimSpace(raw)
 	}
 	if raw := strings.TrimSpace(values[SettingKeyCheckinMinDailyUsageCount]); raw != "" {
 		minDailyUsageCount, parseErr := strconv.Atoi(raw)
@@ -929,6 +997,7 @@ func (s *CheckinService) getCheckinConfigFromRepository(ctx context.Context, rep
 			cfg.Tiers = normalized.Tiers
 			cfg.StreakEnabled = normalized.StreakEnabled
 			cfg.StreakRules = normalized.StreakRules
+			cfg.StreakRewardEndAt = rewardConfig.StreakRewardEndAt
 			cfg.UsageRebateEnabled = normalized.UsageRebateEnabled
 			cfg.UsageRebateRatePercent = normalized.UsageRebateRatePercent
 			cfg.UsageRebateCap = normalized.UsageRebateCap
@@ -958,6 +1027,8 @@ func (s *CheckinService) UpdateConfig(ctx context.Context, cfg CheckinConfig) (*
 	}); err != nil {
 		return nil, err
 	}
+	today, _ := s.currentBeijingDay()
+	normalized.EffectiveRewardMode = checkinRewardModeForDate(*normalized, today)
 	return normalized, nil
 }
 
@@ -970,6 +1041,9 @@ func persistCheckinConfig(ctx context.Context, repo SettingRepository, normalize
 		SettingKeyCheckinMinDailyUsageBypassWeekdays: mustMarshalCheckinWeekdays(normalized.MinDailyUsageBypassWeekdays),
 		SettingKeyCheckinWhitelist:                   mustMarshalCheckinWhitelist(normalized.Whitelist),
 		SettingKeyCheckinRewardConfig:                mustMarshalCheckinRewardConfig(*normalized),
+		SettingKeyCheckinRewardMode:                  normalized.RewardMode,
+		SettingKeyCheckinScheduledRewardMode:         normalized.ScheduledRewardMode,
+		SettingKeyCheckinScheduledRewardDate:         normalized.ScheduledRewardDate,
 	}); err != nil {
 		return fmt.Errorf("update check-in config: %w", err)
 	}
@@ -992,6 +1066,9 @@ func DefaultCheckinConfig() *CheckinConfig {
 		MinDailyUsageCount:          5,
 		MinDailyUsageBypassWeekdays: []int{},
 		Whitelist:                   []string{},
+		RewardMode:                  CheckinRewardModeLegacy,
+		ScheduledRewardMode:         CheckinRewardModeConsumption,
+		ScheduledRewardDate:         checkinRewardModeDefaultEffectiveDate,
 		Tiers: []CheckinRewardTier{
 			{Amount: 1, Probability: 32, SortOrder: 1},
 			{Amount: 2, Probability: 25, SortOrder: 2},
@@ -1001,7 +1078,8 @@ func DefaultCheckinConfig() *CheckinConfig {
 			{Amount: 5, Probability: 5, SortOrder: 6},
 			{Amount: 10, Probability: 2, SortOrder: 7},
 		},
-		StreakEnabled: true,
+		StreakEnabled:     true,
+		StreakRewardEndAt: checkinDefaultStreakRewardEndAt,
 		StreakRules: []CheckinStreakRule{
 			{Day: 7, LotteryAttempts: 1},
 			{Day: 15, LotteryAttempts: 1},
@@ -1024,6 +1102,27 @@ func normalizeCheckinConfig(cfg CheckinConfig) (*CheckinConfig, error) {
 	if cfg.MinDailyUsageCount < 0 {
 		return nil, infraerrors.BadRequest("INVALID_CHECKIN_MIN_DAILY_USAGE_COUNT", "minimum daily usage count must be a non-negative integer")
 	}
+	rewardMode := strings.TrimSpace(cfg.RewardMode)
+	if rewardMode == "" {
+		rewardMode = CheckinRewardModeLegacy
+	}
+	if !isValidCheckinRewardMode(rewardMode) {
+		return nil, infraerrors.BadRequest("INVALID_CHECKIN_REWARD_MODE", "check-in reward mode must be legacy or consumption_based")
+	}
+	scheduledRewardMode := strings.TrimSpace(cfg.ScheduledRewardMode)
+	scheduledRewardDate := strings.TrimSpace(cfg.ScheduledRewardDate)
+	if scheduledRewardMode != "" && !isValidCheckinRewardMode(scheduledRewardMode) {
+		return nil, infraerrors.BadRequest("INVALID_CHECKIN_SCHEDULED_REWARD_MODE", "scheduled check-in reward mode must be legacy or consumption_based")
+	}
+	if (scheduledRewardMode == "") != (scheduledRewardDate == "") {
+		return nil, infraerrors.BadRequest("INVALID_CHECKIN_SCHEDULED_REWARD", "scheduled check-in mode and effective date must both be set or both be empty")
+	}
+	if scheduledRewardDate != "" {
+		parsed, parseErr := time.Parse("2006-01-02", scheduledRewardDate)
+		if parseErr != nil || parsed.Format("2006-01-02") != scheduledRewardDate {
+			return nil, infraerrors.BadRequest("INVALID_CHECKIN_SCHEDULED_REWARD_DATE", "scheduled check-in effective date must use YYYY-MM-DD format")
+		}
+	}
 	weekdays, err := normalizeCheckinWeekdays(cfg.MinDailyUsageBypassWeekdays)
 	if err != nil {
 		return nil, err
@@ -1033,6 +1132,10 @@ func normalizeCheckinConfig(cfg CheckinConfig) (*CheckinConfig, error) {
 		return nil, err
 	}
 	rewardRules, err := normalizeRewardRules(cfg)
+	if err != nil {
+		return nil, err
+	}
+	streakRewardEndAt, err := normalizeStreakRewardEndAt(cfg.StreakRewardEndAt)
 	if err != nil {
 		return nil, err
 	}
@@ -1046,14 +1149,57 @@ func normalizeCheckinConfig(cfg CheckinConfig) (*CheckinConfig, error) {
 		Tiers:                       rewardRules.Tiers,
 		StreakEnabled:               rewardRules.StreakEnabled,
 		StreakRules:                 rewardRules.StreakRules,
+		StreakRewardEndAt:           streakRewardEndAt,
 		UsageRebateEnabled:          rewardRules.UsageRebateEnabled,
 		UsageRebateRatePercent:      rewardRules.UsageRebateRatePercent,
 		UsageRebateCap:              rewardRules.UsageRebateCap,
 		TotalRewardCap:              rewardRules.TotalRewardCap,
+		RewardMode:                  rewardMode,
+		ScheduledRewardMode:         scheduledRewardMode,
+		ScheduledRewardDate:         scheduledRewardDate,
 	}
 	normalized.ProbabilityTotal = checkinProbabilityTotal(normalized.Tiers)
 	normalized.Preview = checkinRewardPreview(normalized.Tiers)
 	return normalized, nil
+}
+
+func normalizeStreakRewardEndAt(value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return checkinDefaultStreakRewardEndAt, nil
+	}
+
+	beijing := time.FixedZone("Asia/Shanghai", 8*60*60)
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		parsed, err = time.ParseInLocation("2006-01-02T15:04", value, beijing)
+	}
+	if err != nil {
+		return "", infraerrors.BadRequest("INVALID_CHECKIN_STREAK_REWARD_END_AT", "streak reward end time must use YYYY-MM-DDTHH:mm or RFC3339 format")
+	}
+	return parsed.In(beijing).Format(time.RFC3339), nil
+}
+
+func (s *CheckinService) effectiveStreakConfig(cfg *CheckinConfig) *CheckinConfig {
+	if cfg == nil {
+		return nil
+	}
+	effective := *cfg
+	if !effective.StreakEnabled || !s.streakRewardsActive(effective) {
+		effective.StreakEnabled = false
+	}
+	return &effective
+}
+
+func (s *CheckinService) streakRewardsActive(cfg CheckinConfig) bool {
+	if !cfg.StreakEnabled {
+		return false
+	}
+	endAt, err := time.Parse(time.RFC3339, cfg.StreakRewardEndAt)
+	if err != nil {
+		return false
+	}
+	return s.now().Before(endAt)
 }
 
 type checkinUserIdentity struct {
@@ -1176,6 +1322,9 @@ func checkinEligibilityError(cfg CheckinConfig) error {
 }
 
 func checkinPolicyEligibilityError(policy *checkinCurrentPolicyState) error {
+	if policy != nil && policy.IneligibleReason == CheckinIneligibleReasonInsufficientPreviousDayUsage {
+		return ErrCheckinInsufficientPreviousDayUsage
+	}
 	if policy != nil && policy.IneligibleReason == CheckinIneligibleReasonInsufficientDailyUsage {
 		return ErrCheckinInsufficientDailyUsage
 	}
@@ -1332,6 +1481,7 @@ func mustMarshalCheckinRewardConfig(cfg CheckinConfig) string {
 		Tiers                  []CheckinRewardTier `json:"tiers"`
 		StreakEnabled          bool                `json:"streak_enabled"`
 		StreakRules            []CheckinStreakRule `json:"streak_rules"`
+		StreakRewardEndAt      string              `json:"streak_reward_end_at"`
 		UsageRebateEnabled     bool                `json:"usage_rebate_enabled"`
 		UsageRebateRatePercent float64             `json:"usage_rebate_rate_percent"`
 		UsageRebateCap         float64             `json:"usage_rebate_cap"`
@@ -1340,6 +1490,7 @@ func mustMarshalCheckinRewardConfig(cfg CheckinConfig) string {
 		Tiers:                  cfg.Tiers,
 		StreakEnabled:          cfg.StreakEnabled,
 		StreakRules:            cfg.StreakRules,
+		StreakRewardEndAt:      cfg.StreakRewardEndAt,
 		UsageRebateEnabled:     cfg.UsageRebateEnabled,
 		UsageRebateRatePercent: cfg.UsageRebateRatePercent,
 		UsageRebateCap:         cfg.UsageRebateCap,
@@ -1380,6 +1531,66 @@ func checkinRewardPreview(tiers []CheckinRewardTier) CheckinRewardPreview {
 		MinReward:     minReward,
 		MaxReward:     maxReward,
 		AverageReward: average,
+	}
+}
+
+func isValidCheckinRewardMode(mode string) bool {
+	return mode == CheckinRewardModeLegacy || mode == CheckinRewardModeConsumption
+}
+
+func checkinRewardModeForDate(cfg CheckinConfig, checkinDate string) string {
+	mode := strings.TrimSpace(cfg.RewardMode)
+	if mode == "" {
+		mode = CheckinRewardModeLegacy
+	}
+	if cfg.ScheduledRewardMode != "" && cfg.ScheduledRewardDate != "" && checkinDate >= cfg.ScheduledRewardDate {
+		return cfg.ScheduledRewardMode
+	}
+	return mode
+}
+
+func checkinRequiredDailyUsageCount(cfg CheckinConfig) int {
+	if cfg.RewardMode == CheckinRewardModeConsumption {
+		return 0
+	}
+	return cfg.MinDailyUsageCount
+}
+
+func selectConsumptionBasedCheckinReward(previousDayUsage, roll float64) float64 {
+	usage := math.Max(0, previousDayUsage)
+	if math.IsNaN(usage) || math.IsInf(usage, 0) || usage < 0.1 {
+		return 0
+	}
+	roll = clampRewardRoll(roll)
+	switch {
+	case usage < 5:
+		return 0.1
+	case usage < 50:
+		return roundCheckinMoney(0.1 + roll*0.4)
+	case usage < 100:
+		return roundCheckinMoney(0.5 + roll*0.5)
+	default:
+		return roundCheckinMoney(1 + 4*math.Pow(roll, 40))
+	}
+}
+
+func consumptionBasedUsageRebate(previousDayUsage float64) float64 {
+	usage := math.Max(0, previousDayUsage)
+	if math.IsNaN(usage) || math.IsInf(usage, 0) {
+		return 0
+	}
+	return math.Min(10, roundCheckinMoney(usage*0.05))
+}
+
+func calculateConsumptionBasedCheckinReward(previousDayUsage, roll float64) checkinRewardCalculation {
+	usage := roundCheckinMoney(math.Max(0, previousDayUsage))
+	base := selectConsumptionBasedCheckinReward(usage, roll)
+	rebate := consumptionBasedUsageRebate(usage)
+	return checkinRewardCalculation{
+		PreviousDayUsage: usage,
+		BaseReward:       base,
+		UsageRebate:      rebate,
+		TotalReward:      roundCheckinMoney(base + rebate),
 	}
 }
 
@@ -1454,9 +1665,12 @@ func (s *CheckinService) alreadyCheckedInResult(ctx context.Context, record *Che
 			Blacklisted:            policy.Blacklisted,
 			CheckedIn:              true,
 			CheckinDate:            record.CheckinDate,
+			RewardMode:             cfg.RewardMode,
+			StreakEnabled:          s.streakRewardsActive(*cfg),
 			StreakDay:              record.StreakDay,
 			CurrentStreak:          record.StreakDay,
 			LifetimeDays:           history.LifetimeDays,
+			LifetimeRewardAmount:   history.LifetimeRewardAmount,
 			BaseRewardAmount:       record.BaseRewardAmount,
 			PreviousDayUsageAmount: record.PreviousDayUsageAmount,
 			UsageRebateAmount:      record.UsageRebateAmount,
@@ -1474,12 +1688,12 @@ func (s *CheckinService) alreadyCheckedInResult(ctx context.Context, record *Che
 			TotalUsageUSD:          policy.TotalUsageUSD,
 			MinTotalRechargeUSD:    cfg.MinTotalRechargeUSD,
 			TotalRechargeUSD:       policy.TotalRechargeUSD,
-			MinDailyUsageCount:     cfg.MinDailyUsageCount,
+			MinDailyUsageCount:     checkinRequiredDailyUsageCount(*cfg),
 			TodayUsageCount:        policy.TodayUsageCount,
 			DailyUsageCountExempt:  policy.DailyUsageCountExempt,
 			WhitelistExempt:        policy.WhitelistExempt,
 			IneligibleReason:       policy.IneligibleReason,
-			NextStreakRule:         nextCheckinStreakRule(cfg.StreakRules, record.StreakDay),
+			NextStreakRule:         nextCheckinStreakRuleForConfig(*s.effectiveStreakConfig(cfg), record.StreakDay),
 			RecentRecords:          history.RecentRecords,
 		},
 		AlreadyCheckedIn: true,
@@ -1505,6 +1719,46 @@ func (s *CheckinService) totalRechargeUSDWithClient(ctx context.Context, client 
 		return 0, fmt.Errorf("get user check-in recharge: %w", err)
 	}
 	return userEntity.TotalRecharged, nil
+}
+
+func (s *CheckinService) totalCheckinRewardAmount(ctx context.Context, userID int64) (float64, error) {
+	return s.totalCheckinRewardAmountWithClient(ctx, s.entClient, userID)
+}
+
+func (s *CheckinService) totalCheckinRewardAmountWithClient(ctx context.Context, client *dbent.Client, userID int64) (float64, error) {
+	var result []struct {
+		Sum float64 `json:"sum"`
+	}
+	err := client.UserCheckin.Query().
+		Where(usercheckin.UserIDEQ(userID)).
+		Aggregate(dbent.As(checkinLifetimeRewardSum(), "sum")).
+		Scan(ctx, &result)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, nil
+		}
+		return 0, fmt.Errorf("sum user check-in rewards: %w", err)
+	}
+	if len(result) == 0 || math.IsNaN(result[0].Sum) || math.IsInf(result[0].Sum, 0) {
+		return 0, nil
+	}
+	return roundCheckinMoney(result[0].Sum), nil
+}
+
+// checkinLifetimeRewardSum uses the normalized total reward when available,
+// while preserving compatibility with records created before that field was
+// populated.
+func checkinLifetimeRewardSum() dbent.AggregateFunc {
+	return func(selector *entsql.Selector) string {
+		totalReward := selector.C(usercheckin.FieldTotalRewardAmount)
+		reward := selector.C(usercheckin.FieldRewardAmount)
+		return fmt.Sprintf(
+			"COALESCE(SUM(CASE WHEN %s = 0 THEN %s ELSE %s END), 0)",
+			totalReward,
+			reward,
+			totalReward,
+		)
+	}
 }
 
 func (s *CheckinService) totalUsageUSDWithClient(ctx context.Context, client *dbent.Client, userID int64) (float64, error) {
@@ -1591,9 +1845,10 @@ func (s *CheckinService) previousBeijingDayUsageUSDWithClient(ctx context.Contex
 }
 
 type checkinHistorySnapshotResult struct {
-	CurrentStreak int
-	LifetimeDays  int
-	RecentRecords []CheckinRecord
+	CurrentStreak        int
+	LifetimeDays         int
+	LifetimeRewardAmount float64
+	RecentRecords        []CheckinRecord
 }
 
 func (s *CheckinService) checkinHistorySnapshot(ctx context.Context, userID int64, checkinDate string, cfg *CheckinConfig) (*checkinHistorySnapshotResult, error) {
@@ -1605,14 +1860,19 @@ func (s *CheckinService) checkinHistorySnapshot(ctx context.Context, userID int6
 	if err != nil {
 		return nil, err
 	}
-	recentRecords, err := s.ListHistoryForUser(ctx, userID, 7)
+	lifetimeRewardAmount, err := s.totalCheckinRewardAmount(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	recentRecords, err := s.ListHistoryForUser(ctx, userID, checkinRecentRecordsLimit)
 	if err != nil {
 		return nil, err
 	}
 	return &checkinHistorySnapshotResult{
-		CurrentStreak: computeCurrentStreakDates(dates, checkinDate, s.beijingLocation),
-		LifetimeDays:  lifetimeDays,
-		RecentRecords: recentRecords,
+		CurrentStreak:        computeCurrentStreakDates(dates, checkinDate, s.beijingLocation),
+		LifetimeDays:         lifetimeDays,
+		LifetimeRewardAmount: lifetimeRewardAmount,
+		RecentRecords:        recentRecords,
 	}, nil
 }
 
@@ -1735,6 +1995,13 @@ func nextCheckinStreakRule(rules []CheckinStreakRule, currentStreak int) *Checki
 		}
 	}
 	return nil
+}
+
+func nextCheckinStreakRuleForConfig(cfg CheckinConfig, currentStreak int) *CheckinStreakRule {
+	if !cfg.StreakEnabled {
+		return nil
+	}
+	return nextCheckinStreakRule(cfg.StreakRules, currentStreak)
 }
 
 func checkinHistoryLookbackLimit(cfg *CheckinConfig) int {
@@ -1929,7 +2196,8 @@ func applyCheckinRecordToStatus(status *CheckinStatus, record *CheckinRecord, cf
 	checkedInAt := record.CreatedAt
 	status.CheckedInAt = &checkedInAt
 	if cfg != nil {
-		status.NextStreakRule = nextCheckinStreakRule(cfg.StreakRules, record.StreakDay)
+		status.StreakEnabled = cfg.StreakEnabled
+		status.NextStreakRule = nextCheckinStreakRuleForConfig(*cfg, record.StreakDay)
 	}
 }
 

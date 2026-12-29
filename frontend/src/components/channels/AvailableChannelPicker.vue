@@ -161,9 +161,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .picker-trigger, .picker-option { border-radius: var(--p-radius-control); border: 1px solid var(--p-color-border-subtle); color: var(--p-color-text); background: var(--p-color-surface); padding: 10px 12px; overflow-wrap: anywhere; }
-.picker-trigger:hover, .picker-option:hover { border-color: var(--p-color-brand); background: var(--p-color-hover); }
+.picker-trigger:hover, .picker-option:hover { border-color: var(--p-color-border-control); background: var(--p-color-hover); }
 .picker-trigger:focus-visible, .picker-option:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
-.picker-option[aria-selected="true"] { color: var(--p-color-brand); background: var(--p-color-brand-soft); border-color: var(--p-color-brand); }
+.picker-option[aria-selected="true"] { color: var(--p-color-text); background: var(--p-color-active); border-color: var(--p-color-border-control); }
 .picker-overlay { z-index: var(--p-layer-modal-base); background: var(--p-color-overlay); }
 .picker-panel { max-width: var(--p-layout-dialog-normal); border-radius: var(--p-radius-surface) var(--p-radius-surface) 0 0; background: var(--p-color-surface); color: var(--p-color-text); box-shadow: var(--p-color-shadow-dialog); }
 .picker-header { display: grid; gap: 8px; border-bottom: 1px solid var(--p-color-border-subtle); }

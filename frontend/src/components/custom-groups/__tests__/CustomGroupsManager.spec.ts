@@ -81,6 +81,15 @@ describe('CustomGroupsManager', () => {
     expect(wrapper.get('[data-test="custom-groups-toggle-21"]').text()).toBe('停用')
   })
 
+  it('exposes custom groups as a labelled workspace record list', async () => {
+    const wrapper = await mountManager()
+    const list = wrapper.get('[role="list"]')
+
+    expect(list.attributes('aria-label')).toContain('分组')
+    expect(list.findAll('[role="listitem"]')).toHaveLength(1)
+    expect(list.text()).toContain(groups[0].name)
+  })
+
   it('reveals an invalid alias even after filtering it out', async () => {
     const wrapper = await mountManager()
     await wrapper.get('[data-test="custom-groups-edit-21"]').trigger('click')

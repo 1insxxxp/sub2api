@@ -3,7 +3,7 @@ import { useId } from 'vue'
 import PButton from '../controls/PButton.vue'
 import PIcon from '../controls/PIcon.vue'
 
-defineProps<{ activeFilters?: number; filterLabel: string }>()
+defineProps<{ activeFilters?: number; filterLabel?: string }>()
 const expanded = defineModel<boolean>('filtersOpen', { default: false })
 const id = useId()
 </script>

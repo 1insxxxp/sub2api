@@ -9,6 +9,25 @@
 }
 
 html.workspace-console-theme.passion-ui {
+  /* Keep legacy utility colors synchronized with the selected Passion palette. */
+  --brand-rgb: var(--p-color-brand-rgb);
+  --brand-cyan-rgb: var(--p-color-brand-rgb);
+  --brand-50: color-mix(in srgb, var(--p-color-brand) 7%, var(--p-color-canvas));
+  --brand-100: var(--p-color-brand-soft);
+  --brand-200: color-mix(in srgb, var(--p-color-brand) 22%, var(--p-color-canvas));
+  --brand-300: color-mix(in srgb, var(--p-color-brand) 40%, var(--p-color-canvas));
+  --brand-400: color-mix(in srgb, var(--p-color-brand) 68%, var(--p-color-canvas));
+  --brand-500: var(--p-color-brand);
+  --brand-600: var(--p-color-brand-hover);
+  --brand-700: var(--p-color-brand-hover);
+  --brand-800: var(--p-color-brand);
+  --brand-900: var(--p-color-brand);
+  --brand-950: var(--p-color-brand);
+  --brand-cyan: var(--p-color-brand-hover);
+  --brand-border: rgb(var(--brand-rgb) / 42%);
+  --brand-border-strong: rgb(var(--brand-rgb) / 34%);
+  --brand-shadow-soft: 0 10px 26px rgb(var(--brand-rgb) / 14%);
+  --brand-shadow-lift: 0 18px 44px rgb(var(--brand-rgb) / 18%);
   --workspace-surface: var(--p-color-surface);
   --workspace-solid: var(--p-color-surface);
   --workspace-control: var(--p-color-surface);
@@ -48,8 +67,121 @@ html.workspace-console-theme.passion-ui[data-theme='dark'] {
   --workspace-nav-selected-text: #ededed;
 }
 
+/* Older pages still use Tailwind primary utilities. Adapt those accents at the
+   workspace boundary while leaving status colors and primary command buttons
+   under their own semantic component styles. */
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
+  :is([class^='text-primary-'], [class*=' text-primary-']) {
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
+  :is([class^='hover:text-primary-'], [class*=' hover:text-primary-']):hover {
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
+  :is(
+    [class~='bg-primary-50'], [class~='bg-primary-100'], [class~='bg-primary-200'],
+    [class~='bg-primary-900'], [class~='bg-primary-950'],
+    [class^='bg-primary-50/'], [class*=' bg-primary-50/'],
+    [class^='bg-primary-100/'], [class*=' bg-primary-100/'],
+    [class^='bg-primary-200/'], [class*=' bg-primary-200/'],
+    [class^='bg-primary-500/'], [class*=' bg-primary-500/'],
+    [class^='bg-primary-900/'], [class*=' bg-primary-900/'],
+    [class^='bg-primary-950/'], [class*=' bg-primary-950/']
+  ) {
+  background-color: var(--p-color-active);
+}
+
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
+  :is([class~='bg-primary-500'], [class~='bg-primary-600'], [class~='bg-primary-700']) {
+  background-color: var(--p-color-primary);
+}
+
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
+  :is([class~='hover:bg-primary-50'], [class~='hover:bg-primary-100']):hover {
+  background-color: var(--p-color-hover);
+}
+
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
+  :is([class~='hover:bg-primary-900/20'], [class~='hover:bg-primary-500/10']):hover {
+  background-color: var(--p-color-hover);
+}
+
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
+  :is([class~='hover:text-primary-700'], [class~='hover:text-primary-600']):hover {
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
+  :is([class~='border-primary-500'], [class~='border-primary-600'], [class~='border-primary-700']) {
+  border-color: var(--p-color-border-control);
+}
+
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
+  :is(
+    [class~='border-primary-50'], [class~='border-primary-100'], [class~='border-primary-200'],
+    [class~='border-primary-300'], [class~='border-primary-400'],
+    [class^='border-primary-500/'], [class*=' border-primary-500/'],
+    [class^='border-primary-600/'], [class*=' border-primary-600/'],
+    [class^='border-primary-700/'], [class*=' border-primary-700/']
+  ) {
+  border-color: var(--p-color-border-subtle);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='dark'] :is(.app-shell-content, .modal-overlay)
+  :is([class*='dark:text-primary-']) {
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='dark'] :is(.app-shell-content, .modal-overlay)
+  :is([class*='dark:hover:text-primary-']):hover {
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='dark'] :is(.app-shell-content, .modal-overlay)
+  :is(
+    [class~='dark:bg-primary-900'], [class~='dark:bg-primary-950'],
+    [class^='dark:bg-primary-900/'], [class*=' dark:bg-primary-900/'],
+    [class^='dark:bg-primary-950/'], [class*=' dark:bg-primary-950/'],
+    [class^='dark:bg-primary-500/'], [class*=' dark:bg-primary-500/']
+  ) {
+  background-color: var(--p-color-active);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='dark'] :is(.app-shell-content, .modal-overlay)
+  :is([class~='dark:bg-primary-500'], [class~='dark:bg-primary-600'], [class~='dark:bg-primary-700']) {
+  background-color: var(--p-color-primary);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='dark'] :is(.app-shell-content, .modal-overlay)
+  :is([class~='dark:hover:bg-primary-900/20'], [class~='dark:hover:bg-primary-500/10']):hover {
+  background-color: var(--p-color-hover);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='dark'] :is(.app-shell-content, .modal-overlay)
+  :is([class~='dark:border-primary-500'], [class~='dark:border-primary-600'], [class~='dark:border-primary-700']) {
+  border-color: var(--p-color-border-control);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='dark'] :is(.app-shell-content, .modal-overlay)
+  :is([class^='dark:border-primary-500/'], [class*=' dark:border-primary-500/'], [class^='dark:border-primary-600/'], [class*=' dark:border-primary-600/'], [class^='dark:border-primary-700/'], [class*=' dark:border-primary-700/']) {
+  border-color: var(--p-color-border-subtle);
+}
+
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
+  :is([class*='ring-primary-'], [class*='focus:ring-primary-'], [class*='focus-visible:ring-primary-']) {
+  --tw-ring-color: var(--p-color-focus);
+}
+
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay)
+  :is(input, textarea, select)[class*='ring-primary-'] {
+  --tw-ring-color: transparent;
+}
+
 html.workspace-console-theme.passion-ui .app-shell-content {
-  --app-content-padding-y: var(--p-space-24);
+  --app-content-padding-y: var(--p-space-20);
   --app-content-padding-x: var(--p-layout-page-padding-desktop);
   max-width: var(--p-layout-content-max);
   margin-inline: auto;
@@ -64,26 +196,6 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .app-shell-cont
 html.workspace-console-theme.passion-ui .passion-workspace-shell .app-shell-content:has(.table-page-layout) {
   padding-block-end: var(--app-content-padding-y);
   --app-content-padding-total-y: calc(2 * var(--app-content-padding-y));
-}
-
-/* Keep key actions outside the assistant rail, including while the rail is collapsed. */
-@media (min-width: 640px) {
-  html.workspace-console-theme.passion-ui:has(.passion-support-tools) .app-shell-content:has(.keys-workspace) {
-    padding-inline-end: max(var(--app-content-padding-x), calc(max(var(--p-space-12), env(safe-area-inset-right)) + 54px + var(--p-space-12)));
-  }
-}
-
-@media (max-width: 639px) {
-  html.workspace-console-theme.passion-ui:has(.passion-support-tools) .keys-workspace .key-card {
-    --key-dock-inset: max(0px, calc(max(var(--p-space-8), env(safe-area-inset-right)) + 54px + var(--p-space-8) - var(--app-content-padding-x) - var(--p-space-16)));
-  }
-  html.workspace-console-theme.passion-ui:has(.passion-support-tools) .keys-workspace .key-card .key-card-actions {
-    padding-inline-end: var(--key-dock-inset, 0px);
-  }
-  html.workspace-console-theme.passion-ui:has(.passion-support-tools) .keys-workspace .key-card .key-card-select,
-  html.workspace-console-theme.passion-ui:has(.passion-support-tools) .keys-workspace .key-card .key-card-secret .p-icon-button {
-    margin-inline-end: var(--key-dock-inset, calc(-1 * var(--p-space-12)));
-  }
 }
 
 html.workspace-console-theme.passion-ui .app-shell-content > [data-workspace-page] {
@@ -131,39 +243,14 @@ html.workspace-console-theme.passion-ui .sidebar-logo {
 
 html.workspace-console-theme.passion-ui .sidebar-brand-title { color: var(--p-color-text); font: var(--p-type-section); }
 
-html.workspace-console-theme.passion-ui .sidebar-nav { padding: var(--p-space-12); }
-
-html.workspace-console-theme.passion-ui .sidebar-search-shell {
-  padding: var(--p-space-12) var(--p-space-12) var(--p-space-8);
-}
-
-html.workspace-console-theme.passion-ui .sidebar-search-shell .p-query { width: 100%; }
-
-html.workspace-console-theme.passion-ui .sidebar-search-shell .p-input {
-  min-height: var(--p-size-control-default);
-  border-radius: var(--p-radius-surface);
-  background: var(--p-color-surface);
-  box-shadow: none;
-}
-
-html.workspace-console-theme.passion-ui .sidebar-search-shell .sidebar-search-collapsed {
-  width: var(--p-size-control-default);
-  height: var(--p-size-control-default);
-  border-radius: var(--p-radius-control);
-}
-
-html.workspace-console-theme.passion-ui .sidebar-search-shell .sidebar-search-shortcut {
-  border-color: var(--p-color-border-subtle);
-  background: var(--p-color-surface);
-  color: var(--p-color-text-secondary);
-}
+html.workspace-console-theme.passion-ui .sidebar-nav { padding: var(--p-space-8) var(--p-space-12); }
 
 html.workspace-console-theme.passion-ui .sidebar-nav-empty {
   color: var(--p-color-text-secondary);
   font: var(--p-type-caption);
 }
 
-html.workspace-console-theme.passion-ui .sidebar-section { margin-bottom: var(--p-space-20); }
+html.workspace-console-theme.passion-ui .sidebar-section { margin-bottom: var(--p-space-16); }
 
 /* User routes use one explicit account section, matching the compact
    workspace hierarchy without changing the admin navigation labels. */
@@ -178,19 +265,32 @@ html.workspace-console-theme.passion-ui .passion-user-shell .user-sidebar-sectio
 }
 
 html.workspace-console-theme.passion-ui .sidebar-section-title {
-  min-height: 18px;
+  min-height: 16px;
   margin-bottom: var(--p-space-4);
-  padding-inline: 10px;
-  color: var(--p-color-text-secondary);
-  font: 600 11px/18px var(--p-font-sans);
+  padding-inline: var(--p-space-8);
+  color: var(--p-color-text);
+  font: 600 11px/16px var(--p-font-sans);
   letter-spacing: 0;
   text-transform: uppercase;
 }
 
+/* Keep adjacent groups visually separate without turning the sidebar into a
+   stack of cards. The first heading stays quiet, while every following group
+   gets a small rule and breathing room before its label. */
+html.workspace-console-theme.passion-ui .sidebar-section-title:not(:first-child) {
+  margin-top: var(--p-space-12);
+  padding-top: var(--p-space-8);
+  border-top: 1px solid var(--p-color-border-subtle);
+}
+
+html.workspace-console-theme.passion-ui .sidebar-section-title:not(:first-child)::after {
+  display: none;
+}
+
 html.workspace-console-theme.passion-ui .sidebar-link {
-  min-height: var(--p-size-control-default);
+  min-height: var(--p-size-control-compact);
   margin-bottom: var(--p-space-2);
-  padding: 8px 10px;
+  padding: 6px 10px;
   gap: 10px;
   border-radius: var(--p-radius-control);
   background: transparent;
@@ -224,9 +324,10 @@ html.workspace-console-theme.passion-ui .sidebar-link-active::before { content: 
 html.workspace-console-theme.passion-ui .sidebar-link:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: -2px; }
 
 html.workspace-console-theme.passion-ui .sidebar-footer-shell {
-  padding: var(--p-space-12);
-  background: var(--p-color-surface);
-  border-color: var(--p-color-border-subtle);
+  /* Keep the account identity aligned to the compact reference row. */
+  padding: 6px var(--p-space-8);
+  background: var(--workspace-chrome-surface);
+  border: 0;
   box-shadow: none;
 }
 
@@ -241,10 +342,10 @@ html.workspace-console-theme.passion-ui .sidebar-account-popover {
 html.workspace-console-theme.passion-ui .app-header-shell {
   --header-ink: var(--p-color-text-secondary);
   --header-accent: var(--p-color-brand);
-  --header-active-ink: var(--p-color-brand);
+  --header-active-ink: var(--p-color-text);
   --header-soft: var(--p-color-surface);
   --header-hover: var(--p-color-hover);
-  --header-active-rule: var(--p-color-brand);
+  --header-active-rule: var(--p-color-text);
   --header-rule: var(--p-color-border-subtle);
   --header-control-shadow: none;
   min-height: var(--p-size-header);
@@ -271,8 +372,19 @@ html.workspace-console-theme.passion-ui .app-header-toolbar {
 
 html.workspace-console-theme.passion-ui .app-header-title-group { gap: var(--p-space-12); }
 
+/* A title-only page starts with its tools. Standalone pages still render their own heading. */
+html.workspace-console-theme.passion-ui .app-shell-content [data-toolbar-heading],
+html.workspace-console-theme.passion-ui .app-shell-content .layout-section-page-header:has(> [data-toolbar-heading]:only-child),
 html.workspace-console-theme.passion-ui .app-shell-main:has(.app-shell-content [data-page-heading]) .app-header-page-title {
   display: none;
+}
+
+@media (min-width: 640px) {
+  html.workspace-console-theme.passion-ui .app-header-page-title {
+    position: absolute;
+    inset-inline: 30%;
+    text-align: center;
+  }
 }
 
 html.workspace-console-theme.passion-ui .app-header-page-title h1 {
@@ -342,11 +454,19 @@ html.workspace-console-theme.passion-ui .app-header-user-trigger { border-radius
 
 html.workspace-console-theme.passion-ui .app-header-user-trigger:hover { background: var(--p-color-hover); border-color: var(--p-color-border-subtle); box-shadow: none; }
 
-html.workspace-console-theme.passion-ui :is(.app-header-user-avatar, .profile-menu-avatar, .app-header-shell .default-user-avatar) {
+html.workspace-console-theme.passion-ui :is(.app-header-user-avatar, .profile-menu-avatar) {
   border-radius: var(--p-radius-control);
   border-color: var(--p-color-border-subtle);
   background: var(--p-color-brand-soft);
   color: var(--p-color-brand);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .app-header-shell .default-user-avatar {
+  border-radius: var(--p-radius-control);
+  border-color: var(--p-color-border-subtle);
+  background: var(--p-color-surface);
+  color: var(--p-color-text-secondary);
   box-shadow: none;
 }
 
@@ -454,8 +574,7 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
   html.workspace-console-theme.passion-ui .sidebar.w-16 { width: min(288px, calc(100vw - 32px)); }
   html.workspace-console-theme.passion-ui .sidebar-header { padding-inline: var(--p-space-16); }
   html.workspace-console-theme.passion-ui .sidebar-nav { padding: var(--p-space-12); }
-  html.workspace-console-theme.passion-ui .sidebar-search-shell { padding: var(--p-space-8) var(--p-space-12) var(--p-space-4); }
-  html.workspace-console-theme.passion-ui .sidebar-search-shell .p-input { min-height: var(--p-size-touch-target); }
+  html.workspace-console-theme.passion-ui .sidebar-footer-shell { padding: var(--p-space-8); }
 }
 
 @media (max-width: 639px) {
@@ -476,5 +595,4 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
 
 @media (prefers-reduced-motion: reduce) {
   html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.sidebar, .sidebar-link, .app-shell-main, .app-shell-content) { transition: none; }
-  html.workspace-console-theme.passion-ui .sidebar-search-collapsed { transition: none; }
 }

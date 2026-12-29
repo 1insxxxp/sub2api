@@ -1,79 +1,76 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.accounts.clientModels.title')" width="wide" @close="$emit('close')">
-    <div class="space-y-4">
-      <Select
+    <div class="client-models">
+      <Select passion
         :model-value="selectedGroupId"
         :options="groupOptions"
         :placeholder="t('admin.accounts.clientModels.selectGroup')"
         :aria-label="t('admin.accounts.clientModels.selectGroup')"
         @update:model-value="selectGroup"
       />
-      <div class="flex min-w-0 items-center gap-2">
-        <label class="relative min-w-0 flex-1">
-          <Icon name="search" size="sm" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input v-model="search" class="input pl-9" :aria-label="t('admin.accounts.clientModels.search')" :placeholder="t('admin.accounts.clientModels.search')" />
-        </label>
-        <button type="button" class="btn btn-secondary h-10 w-10 shrink-0 !p-0" :disabled="!selectedGroupId || loading" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="loadModels">
-          <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />
-        </button>
-        <button type="button" class="btn btn-secondary h-10 w-10 shrink-0 !p-0" :disabled="!filteredModels.length || loading || !!error" :title="t('admin.accounts.clientModels.copyAll')" :aria-label="t('admin.accounts.clientModels.copyAll')" @click="copyToClipboard(filteredModels.join('\n'))">
-          <Icon name="copy" size="sm" />
-        </button>
+      <div class="client-models-tools">
+        <PSearchInput v-model="search" :label="t('admin.accounts.clientModels.search')"
+          :placeholder="t('admin.accounts.clientModels.search')" :clear-label="t('common.clear')" />
+        <PIconButton icon="refresh" :disabled="!selectedGroupId" :loading="loading"
+          :label="t('common.refresh')" @click="loadModels" />
+        <PIconButton icon="copy" :disabled="!filteredModels.length || loading || !!error"
+          :label="t('admin.accounts.clientModels.copyAll')" @click="copyToClipboard(filteredModels.join('\n'))" />
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-dark-400">
-        <div class="flex flex-wrap items-center gap-3">
+      <div class="client-models-total">
+        <div>
           <span>{{ t('admin.accounts.clientModels.count', { count: filteredModels.length, total: models.length }) }}</span>
           <code>/v1/models</code>
         </div>
-        <button v-if="running" type="button" data-test="client-probe-stop" class="btn btn-secondary min-h-11 gap-2 sm:min-h-9" @click="stopProbes">
-          <Icon name="x" size="sm" />{{ t('modelProbes.stop') }}
-        </button>
-        <button v-else type="button" data-test="client-probe-all" class="btn btn-primary min-h-11 gap-2 sm:min-h-9" :disabled="!filteredModels.length || loading || !!error" @click="startProbes(filteredModels)">
-          <Icon name="play" size="sm" />{{ t('admin.accounts.clientModels.probeAll') }}
-        </button>
+        <PButton v-if="running" data-test="client-probe-stop" @click="stopProbes">
+          <template #leading><PIcon name="x" /></template>{{ t('modelProbes.stop') }}
+        </PButton>
+        <PButton v-else data-test="client-probe-all" variant="primary"
+          :disabled="!filteredModels.length || loading || !!error" @click="startProbes(filteredModels)">
+          <template #leading><PIcon name="play" /></template>{{ t('admin.accounts.clientModels.probeAll') }}
+        </PButton>
       </div>
-      <div v-if="progress.total" class="space-y-2">
-        <div data-test="client-probe-summary" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300" role="status" aria-live="polite">
-          <span class="font-semibold text-slate-800 dark:text-slate-100">{{ t('admin.accounts.batchTotalCount', { count: progress.total }) }}</span>
-          <span class="text-green-600 dark:text-green-400">{{ t('admin.accounts.batchSuccessCount', { count: successCount }) }}</span>
-          <span class="text-red-600 dark:text-red-400">{{ t('admin.accounts.batchFailedCount', { count: failedCount }) }}</span>
-          <span v-if="cancelledCount" class="text-slate-500 dark:text-slate-400">{{ t('admin.accounts.batchCancelledCount', { count: cancelledCount }) }}</span>
+      <div v-if="progress.total">
+        <div data-test="client-probe-summary" class="client-probe-summary" role="status" aria-live="polite">
+          <strong>{{ t('admin.accounts.batchTotalCount', { count: progress.total }) }}</strong>
+          <span class="probe-success">{{ t('admin.accounts.batchSuccessCount', { count: successCount }) }}</span>
+          <span class="probe-failed">{{ t('admin.accounts.batchFailedCount', { count: failedCount }) }}</span>
+          <span v-if="cancelledCount">{{ t('admin.accounts.batchCancelledCount', { count: cancelledCount }) }}</span>
           <span>{{ t('admin.accounts.clientModels.progress', progress) }}</span>
         </div>
-        <div class="client-probe-track" role="progressbar" :aria-label="t('modelProbes.progress')" :aria-valuenow="progress.completed" :aria-valuemin="0" :aria-valuemax="progress.total"><span :style="{ width: `${progress.completed / progress.total * 100}%` }" /></div>
+        <div class="client-probe-track" role="progressbar" :aria-label="t('modelProbes.progress')"
+          :aria-valuenow="progress.completed" :aria-valuemin="0" :aria-valuemax="progress.total">
+          <span :style="{ width: progress.completed / progress.total * 100 + '%' }" />
+        </div>
       </div>
       <div class="client-models-list" :aria-busy="loading">
         <div v-if="loading" class="client-models-state" role="status">{{ t('common.loading') }}</div>
-        <div v-else-if="error" class="client-models-state text-red-600 dark:text-red-400" role="alert">{{ error }}</div>
+        <div v-else-if="error" class="client-models-state probe-failed" role="alert">{{ error }}</div>
         <div v-else-if="!availableGroups.length" class="client-models-state">{{ t('admin.accounts.clientModels.noGroups') }}</div>
         <div v-else-if="!selectedGroupId" class="client-models-state">{{ t('admin.accounts.clientModels.selectGroup') }}</div>
         <div v-else-if="!filteredModels.length" class="client-models-state">{{ t(search ? 'admin.accounts.clientModels.noMatches' : 'admin.accounts.clientModels.empty') }}</div>
-        <ul v-else class="space-y-1.5 py-1" :aria-label="t('admin.accounts.clientModels.title')">
-          <li v-for="model in filteredModels" :key="model" class="flex min-w-0 items-start gap-2 rounded-md border border-slate-200/80 bg-white/70 px-3 py-2 dark:border-slate-700/80 dark:bg-slate-950/40">
-            <div class="min-w-0 flex-1">
-              <code class="block whitespace-pre-wrap break-words text-sm leading-6 text-gray-800 [overflow-wrap:anywhere] dark:text-dark-100">{{ model }}</code>
-              <div v-if="probes[model]" class="mt-1 space-y-1 text-xs leading-5">
-                <div data-test="client-probe-details" class="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap text-gray-500 dark:text-dark-400">
-                  <span class="shrink-0" :class="statusClass(probes[model].status)">{{ t(`modelProbes.status.${probes[model].status}`) }}</span>
-                  <span v-if="probes[model].result" class="shrink-0 tabular-nums">{{ Math.max(0, Math.round(probes[model].result!.duration_ms)) }} ms</span>
-                  <span v-if="probes[model].result?.source" class="shrink-0">{{ t('admin.accounts.clientModels.account') }} {{ probes[model].result!.source!.account_name || t('admin.accounts.clientModels.unnamed') }} #{{ probes[model].result!.source!.account_id }}</span>
-                  <span v-else-if="isFinished(probes[model].status)" class="shrink-0">{{ t('admin.accounts.clientModels.noSource') }}</span>
-                  <span v-if="probes[model].result?.source" class="shrink-0 font-mono">{{ t('admin.accounts.clientModels.upstreamModel') }} {{ probes[model].result!.source!.upstream_model || t('admin.accounts.clientModels.unknownModel') }}</span>
-                </div>
-                <p v-if="['failed', 'timeout', 'unsupported'].includes(probes[model].status)" data-test="client-probe-error" class="max-h-24 overflow-y-auto rounded-md border border-red-100/80 bg-red-50/70 px-2.5 py-1.5 text-red-600 [overflow-wrap:anywhere] dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400">{{ t(`modelProbes.reasons.${probes[model].status}`) }}</p>
-              </div>
+        <ul v-else :aria-label="t('admin.accounts.clientModels.title')">
+          <li v-for="model in filteredModels" :key="model" class="client-model-row">
+            <code class="min-w-0 break-words">{{ model }}</code>
+            <PIconButton icon="play" :disabled="running" :loading="probes[model]?.status === 'testing'"
+              :label="t('admin.accounts.clientModels.probe') + ' ' + model" @click="startProbes([model])" />
+            <PIconButton icon="copy" :label="t('common.copy') + ' ' + model" @click="copyToClipboard(model)" />
+            <div v-if="probes[model]" data-test="client-probe-details" class="client-probe-details">
+              <PBadge :tone="statusTone(probes[model].status)">{{ t('modelProbes.status.' + probes[model].status) }}</PBadge>
+              <span v-if="probes[model].result">{{ Math.max(0, Math.round(probes[model].result!.duration_ms)) }} ms</span>
+              <template v-if="probes[model].result?.source">
+                <span>{{ t('admin.accounts.clientModels.account') }} {{ probes[model].result!.source!.account_name || t('admin.accounts.clientModels.unnamed') }} #{{ probes[model].result!.source!.account_id }}</span>
+                <span>{{ t('admin.accounts.clientModels.upstreamModel') }} {{ probes[model].result!.source!.upstream_model || t('admin.accounts.clientModels.unknownModel') }}</span>
+              </template>
+              <span v-else-if="isFinished(probes[model].status)">{{ t('admin.accounts.clientModels.noSource') }}</span>
+              <span v-if="['failed', 'timeout', 'unsupported'].includes(probes[model].status)" data-test="client-probe-error" class="probe-failed">{{ t('modelProbes.reasons.' + probes[model].status) }}</span>
             </div>
-            <button type="button" class="client-probe-action" :disabled="running" :title="`${t('admin.accounts.clientModels.probe')} ${model}`" :aria-label="`${t('admin.accounts.clientModels.probe')} ${model}`" @click="startProbes([model])">
-              <Icon :name="probes[model]?.status === 'testing' ? 'refresh' : 'play'" size="sm" :class="{ 'motion-safe:animate-spin': probes[model]?.status === 'testing' }" />
-            </button>
-            <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:bg-dark-700 dark:hover:text-primary-400 sm:h-8 sm:w-8" :title="t('common.copy')" :aria-label="`${t('common.copy')} ${model}`" @click="copyToClipboard(model)">
-              <Icon name="copy" size="sm" />
-            </button>
           </li>
         </ul>
       </div>
-      <p class="text-xs leading-5 text-gray-500 dark:text-dark-400">{{ t('admin.accounts.clientModels.scope') }}</p>
-      <p class="text-xs leading-5 text-gray-500 dark:text-dark-400">{{ t('admin.accounts.clientModels.probeCost') }}</p>
+      <div class="client-models-notes">
+        <p>{{ t('admin.accounts.clientModels.scope') }}</p>
+        <p>{{ t('admin.accounts.clientModels.probeCost') }}</p>
+      </div>
     </div>
   </BaseDialog>
 </template>
@@ -83,7 +80,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PBadge, PButton, PIcon, PIconButton, PSearchInput } from '@/components/passion'
 import { adminAPI } from '@/api/admin'
 import { useClipboard } from '@/composables/useClipboard'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -118,11 +115,11 @@ let probeVersion = 0
 let probeController: AbortController | undefined
 
 function isFinished(status: ProbeState) { return status !== 'pending' && status !== 'testing' }
-function statusClass(status: ProbeState) {
-  if (status === 'success') return 'text-emerald-600 dark:text-emerald-400'
-  if (status === 'failed') return 'text-red-600 dark:text-red-400'
-  if (status === 'timeout' || status === 'unsupported') return 'text-amber-600 dark:text-amber-400'
-  return 'text-gray-500 dark:text-dark-400'
+function statusTone(status: ProbeState) {
+  if (status === 'success') return 'success'
+  if (status === 'failed') return 'danger'
+  if (status === 'timeout' || status === 'unsupported') return 'warning'
+  return 'neutral'
 }
 
 function stopProbes() {
@@ -217,27 +214,25 @@ onBeforeUnmount(() => { requestVersion++; controller?.abort(); stopProbes() })
 </script>
 
 <style scoped>
-.client-models-list {
-  height: min(380px, 45dvh);
-  min-height: 160px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-block: 1px solid rgb(148 163 184 / 18%);
+.client-models { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); font: var(--p-type-caption); color: var(--p-color-text-secondary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.client-models-tools, .client-model-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--p-space-4); }
+.client-models-tools :deep(.p-query) { min-width: 0; }
+.client-models-total, .client-models-total > div, .client-probe-summary, .client-probe-details { display: flex; flex-wrap: wrap; align-items: center; gap: var(--p-space-4) var(--p-space-8); }
+.client-models-total { justify-content: space-between; }
+.client-models-total > div { flex: 1 1 8rem; }
+.client-models-list { max-height: min(380px, 45dvh); min-height: 128px; overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--p-color-border-subtle); }
+.client-model-row { padding-block: var(--p-space-8); }
+.client-model-row + .client-model-row { border-top: 1px solid var(--p-color-border-subtle); }
+.client-model-row > code { color: var(--p-color-text); font-size: 13px; line-height: 20px; white-space: pre-wrap; }
+.client-probe-details { grid-column: 1 / -1; min-width: 0; }
+.client-probe-details > span { min-width: 0; }
+.client-models-state { display: grid; min-height: 128px; place-items: center; padding: var(--p-space-16); text-align: center; }
+.client-probe-track { height: 3px; margin-top: var(--p-space-8); background: var(--p-color-border-subtle); }
+.client-probe-track span { display: block; height: 100%; background: var(--p-color-primary); }
+.probe-success { color: var(--p-color-success); }
+.probe-failed { color: var(--p-color-danger); }
+.client-models-notes { display: grid; gap: var(--p-space-4); }
+@media (max-width: 1023px), (pointer: coarse) {
+  .client-models :deep(.p-icon-button) { min-width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
 }
-.client-models-state {
-  display: grid;
-  min-height: 160px;
-  place-items: center;
-  padding: 1.5rem;
-  text-align: center;
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-.client-probe-track { height: 3px; overflow: hidden; background: rgb(148 163 184 / 16%); }
-.client-probe-track span { display: block; height: 100%; background: rgb(var(--brand-rgb)); }
-.client-probe-action { display: inline-flex; height: 44px; width: 44px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 4px; color: rgb(var(--brand-rgb)); }
-.client-probe-action:hover:not(:disabled) { background: var(--workspace-hover, rgb(148 163 184 / 10%)); }
-.client-probe-action:disabled { opacity: .4; cursor: not-allowed; }
-.client-probe-action:focus-visible { outline: 2px solid rgb(var(--brand-rgb)); outline-offset: 2px; }
-@media (min-width: 640px) { .client-probe-action { height: 32px; width: 32px; } }
 </style>

@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="custom-page-layout" :aria-busy="loading">
+    <div v-bind="appearance" class="passion-ui user-workspace custom-page-layout" :aria-busy="loading">
       <div v-if="loading" class="reader-loading" role="status" :aria-label="t('common.loading')">
         <PSkeleton width="45%" height="28px" />
         <PSkeleton :lines="6" />
@@ -69,6 +69,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } fr
 import { useRoute } from 'vue-router'
 import { useMediaQuery, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { useAppStore } from '@/stores'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
@@ -87,6 +88,7 @@ interface TocItem {
 }
 
 const { t, locale } = useI18n()
+const appearance = usePassionAppearance()
 const route = useRoute()
 const appStore = useAppStore()
 const authStore = useAuthStore()
@@ -473,7 +475,7 @@ onUnmounted(() => {
   border-radius: var(--p-radius-small);
 }
 .toc-item:hover { background: var(--p-color-hover); color: var(--p-color-text); }
-.toc-item[aria-current] { background: var(--p-color-brand-soft); color: var(--p-color-brand); font-weight: 600; }
+.toc-item[aria-current] { background: var(--p-color-active); color: var(--p-color-text); font-weight: 600; }
 .toc-level-2 { padding-inline-start: var(--p-space-20); }
 .toc-level-3 { padding-inline-start: var(--p-space-32); }
 .toc-level-4 { padding-inline-start: var(--p-space-40); }

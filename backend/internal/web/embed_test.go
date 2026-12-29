@@ -118,7 +118,7 @@ func TestInjectSiteFavicon(t *testing.T) {
 	t.Run("keeps_gateway_icon_for_packaged_logos_only", func(t *testing.T) {
 		html := []byte(`<link rel="icon" type="image/svg+xml" href="/favicon.svg" />`)
 		for _, source := range []string{
-			"/logo.png", "/logo-passion-api-dark.svg",
+			"/logo.png", "/logo-passion-api-dark.svg", "/logo-passion-api.png", "/logo-passion-api.svg",
 			"/api/v1/settings/public?asset=logo&variant=default&v=d9f2cf852fb1292588b77d4cfffa7bf288f17c82f85e1ff1ce485935cdd6229c",
 			"/api/v1/settings/public?v=768764d8b0c7a50f49d64fd4ad872c9806f67a268a3d21163c28fbb08386c08c&asset=logo",
 		} {

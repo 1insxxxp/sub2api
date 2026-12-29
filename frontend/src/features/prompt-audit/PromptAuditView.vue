@@ -1,6 +1,10 @@
 <template>
   <AppLayout>
     <div class="audit-page">
+      <PPageHeader
+        :title="t('admin.promptAudit.title')"
+        :description="t('admin.promptAudit.description')"
+      />
       <PInlineAlert v-if="loadErrors.config && !draft" urgent tone="danger">
         {{ loadErrors.config }}
         <template #actions><PButton size="compact" @click="loadConfig">{{ t('admin.promptAudit.actions.retry') }}</PButton></template>
@@ -37,7 +41,6 @@
           <div v-else class="audit-config" data-test="tab-panel-config">
             <section v-if="draft" class="audit-section">
               <div class="audit-heading">
-                <p>{{ t('admin.promptAudit.description') }}</p>
                 <small>{{ t('admin.promptAudit.configVersion', { version: draft.config_version }) }}
                   <time v-if="draft.updated_at" :datetime="draft.updated_at"> · {{ formatDate(draft.updated_at) }}</time>
                 </small>
@@ -101,7 +104,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { PButton, PDialog, PInlineAlert, PSwitch, PTabs } from '@/components/passion'
+import { PButton, PDialog, PInlineAlert, PPageHeader, PSwitch, PTabs } from '@/components/passion'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
 import RuntimeOverview from './components/RuntimeOverview.vue'

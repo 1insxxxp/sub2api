@@ -402,6 +402,15 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if !reflect.DeepEqual(before.ModelRankingGroupIDs, after.ModelRankingGroupIDs) {
 		changed = append(changed, service.SettingKeyModelRankingGroupIDs)
 	}
+	if !reflect.DeepEqual(before.ModelRankingGeminiGroupIDs, after.ModelRankingGeminiGroupIDs) {
+		changed = append(changed, service.SettingKeyModelRankingGeminiGroupIDs)
+	}
+	if !reflect.DeepEqual(before.ModelRankingClaudeGroupIDs, after.ModelRankingClaudeGroupIDs) {
+		changed = append(changed, service.SettingKeyModelRankingClaudeGroupIDs)
+	}
+	if before.ModelRankingTokenWeight != after.ModelRankingTokenWeight {
+		changed = append(changed, service.SettingKeyModelRankingTokenWeight)
+	}
 	if before.EnableModelFallback != after.EnableModelFallback {
 		changed = append(changed, "enable_model_fallback")
 	}

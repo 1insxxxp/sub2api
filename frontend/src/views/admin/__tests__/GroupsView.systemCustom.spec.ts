@@ -103,7 +103,7 @@ function mountView() {
             '<section><slot name="filters"/><slot name="table"/><slot name="pagination"/></section>'
         },
         AdminListToolbar: false,
-        DataTable: {
+        PDataTable: {
           props: ['data'],
           template:
             '<div><div v-for="row in data" :key="row.id" :data-row-id="row.id"><slot name="cell-billing_type" :row="row"/><slot name="cell-actions" :row="row"/></div></div>'
@@ -111,7 +111,7 @@ function mountView() {
         SystemCustomGroupDialog: SystemCustomDialogStub,
         BaseDialog: true,
         ConfirmDialog: true,
-        Pagination: true,
+        PPagination: true,
         Select: true,
         Icon: true,
         EmptyState: true,

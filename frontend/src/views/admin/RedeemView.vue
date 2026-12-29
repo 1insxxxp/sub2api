@@ -2,40 +2,42 @@
   <AppLayout>
     <div class="admin-operations space-y-6" data-redeem-build="assets-404-hotfix-20260823">
       <TablePageLayout passion>
+      <template #header>
+        <PPageHeader :title="t('admin.redeem.title')" />
+      </template>
       <template #filters>
-        <div class="admin-toolbar">
-          <!-- Left: Search + Filters -->
-          <div class="admin-toolbar-group flex-1">
-            <div class="relative w-full sm:w-64">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-              />
-              <input
-                v-model="searchQuery"
-                type="text"
-                :placeholder="t('admin.redeem.searchCodes')"
-                class="input pl-10"
-                @input="handleSearch"
-              />
-            </div>
-            <Select passion
+        <AdminListToolbar
+          :active-filters="Number(Boolean(filters.type)) + Number(Boolean(filters.status))"
+          filter-id="redeem-codes-list-filters"
+        >
+          <template #search>
+            <PSearchInput
+              v-model="searchQuery"
+              :placeholder="t('admin.redeem.searchCodes')"
+              :label="t('admin.redeem.searchCodes')"
+              :clear-label="t('common.clear')"
+              @search="handleSearch"
+            />
+          </template>
+          <template #filters>
+            <PSelect
+              :label="t('admin.redeem.allTypes')"
               v-model="filters.type"
               :options="filterTypeOptions"
-              class="w-36"
-              @change="loadCodes"
+              :placeholder="t('admin.redeem.allTypes')"
+              class="w-full sm:w-36"
+              @update:model-value="loadCodes"
             />
-            <Select passion
+            <PSelect
+              :label="t('admin.redeem.allStatus')"
               v-model="filters.status"
               :options="filterStatusOptions"
-              class="w-36"
-              @change="loadCodes"
+              :placeholder="t('admin.redeem.allStatus')"
+              class="w-full sm:w-36"
+              @update:model-value="loadCodes"
             />
-          </div>
-
-          <!-- Right: Action buttons -->
-          <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
+          </template>
+          <template #actions>
             <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadCodes" />
             <PButton @click="handleExportCodes">
               <template #leading><PIcon name="download" size="small" /></template>
@@ -53,8 +55,8 @@
               <template #leading><PIcon name="plus" size="small" /></template>
               {{ t('admin.redeem.generateCodes') }}
             </PButton>
-          </div>
-        </div>
+          </template>
+        </AdminListToolbar>
       </template>
 
       <template #table>
@@ -366,7 +368,7 @@
 <script setup lang="ts">
 import {
   PBadge, PButton, PCheckbox, PDialog, PFormField, PIcon, PIconButton, PInlineAlert,
-  PInput, PNumberInput, PSegmentedControl, PSelect, PTextarea
+  PInput, PNumberInput, PPageHeader, PSearchInput, PSegmentedControl, PSelect, PTextarea
 } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -394,8 +396,7 @@ import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import Select from '@/components/common/Select.vue'
-import Icon from '@/components/icons/Icon.vue'
+import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 

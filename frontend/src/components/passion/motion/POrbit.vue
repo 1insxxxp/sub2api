@@ -36,7 +36,7 @@ function focusOut(event: FocusEvent) {
 .p-orbit-core small { margin-top: 2px; font-size: 10px; font-weight: 700; }
 .p-orbit-arm { position: absolute; inset: 0; pointer-events: none; animation: orbit 36s linear infinite; }
 .p-orbit-node { position: absolute; top: 15%; left: 50%; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin: -24px; padding: 0; border: 1px solid var(--p-color-border-control); border-radius: 8px; color: var(--p-color-text); background: var(--p-color-surface-raised); box-shadow: 0 4px 12px rgb(20 50 100 / 10%); cursor: pointer; pointer-events: auto; animation: counter 36s linear infinite; }
-.p-orbit-node[aria-pressed="true"] { color: var(--p-color-brand); border-color: var(--p-color-brand); box-shadow: 0 0 0 4px var(--p-color-brand-soft); }
+.p-orbit-node[aria-pressed="true"] { color: var(--p-color-text); border-color: var(--p-color-border-control); background: var(--p-color-active); box-shadow: none; }
 .p-orbit-node:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 3px; }
 .p-orbit-node span { font-weight: 700; }
 .p-orbit[data-moving="false"] :is(.p-orbit-arm, .p-orbit-node) { animation-play-state: paused; }

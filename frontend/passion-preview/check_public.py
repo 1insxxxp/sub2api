@@ -299,11 +299,9 @@ def check(browser, args, width, mode):
                 expect(trigger).to_be_focused()
                 expect(page.locator('#home-links')).to_be_hidden()
                 trigger.tap()
-            page.locator('.support').click()
-            expect(page.get_by_role('dialog')).to_be_visible()
-            page.wait_for_function("document.querySelector('dialog img')?.naturalWidth > 0")
-            page.keyboard.press('Escape')
-            expect(page.get_by_role('dialog')).not_to_be_visible()
+            # The public home no longer exposes a separate customer-service
+            # button; support is available from the signed-in workspace toolbar.
+            expect(page.locator('.support')).to_have_count(0)
             if width < 880:
                 page.keyboard.press('Escape')
                 expect(page.locator('#home-links')).to_be_hidden()
@@ -339,8 +337,11 @@ def check(browser, args, width, mode):
                 main = page.locator('main').bounding_box()
                 bottom = page.locator('.entry-bottom').bounding_box()
                 if width < 640:
-                    before = main['y'] - header['y'] - header['height']
-                    assert abs(before - 60) < 2, (width, mode, before)
+                    available_top = header['y'] + header['height']
+                    available_bottom = bottom['y']
+                    main_center = main['y'] + main['height'] / 2
+                    available_center = (available_top + available_bottom) / 2
+                    assert abs(main_center - available_center) < 2, (width, mode, main_center, available_center)
                     if main['y'] + main['height'] + bottom['height'] + 32 <= height:
                         assert abs(bottom['y'] + bottom['height'] - (height - 16)) < 2, (width, mode, bottom)
                     assert bottom['y'] >= main['y'] + main['height'] + 16, (width, mode, main, bottom)
@@ -494,19 +495,26 @@ def check_signed_in(browser, args):
     def respond(route):
         if route.request.resource_type == 'document':
             return intercept(route, args.port, dict(site_name='Passion API', registration_enabled=True))
+        if route.request.method == 'GET' and urlsplit(route.request.url).path == '/api/v1/auth/me':
+            return route.fulfill(json={'code': 0, 'data': USER})
         return mock_api(route, args.port)
 
     context.route('**/*', respond)
     page = context.new_page()
     page.goto(f'http://127.0.0.1:{args.port}/home')
     expect(page.locator('.cta .primary')).to_have_attribute('href', '/dashboard')
-    assistant = page.locator('[data-test="support-launcher"]')
-    expect(assistant).to_have_count(0)
+    expect(page.locator('.floating-support')).to_have_count(0)
     page.locator('.cta .primary').tap()
+    toolbar = page.get_by_role('toolbar', name='蛋黄工具栏')
+    expect(toolbar).to_be_visible()
+    collapsed_toggle = page.locator('[data-test="support-toolbar-toggle"]')
+    if collapsed_toggle.count():
+        collapsed_toggle.tap()
+    assistant = page.locator('[data-test="support-launcher"]')
     expect(assistant).to_have_count(1)
     page.go_back()
     expect(page.locator('.hero-mark')).to_be_visible()
-    expect(assistant).to_have_count(0)
+    expect(page.locator('.floating-support')).to_have_count(0)
     context.close()
     print('signed-in home and workspace support passed', flush=True)
 

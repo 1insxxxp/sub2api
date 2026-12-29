@@ -93,7 +93,11 @@ def check(browser, args, width, theme):
 
     expect(row).to_be_visible()
     expect(root.locator('.events')).not_to_contain_text('only-in-details')
-    expect(root.locator('.p-record' if width < 1280 else '.p-table').first).to_be_visible()
+    # EventWorkspace switches on its actual content container width. A 1280px
+    # viewport still leaves less than 1000px after the admin sidebar and page
+    # gutters, so viewport width alone is not the responsive breakpoint.
+    content_width = root.evaluate('element => element.clientWidth')
+    expect(root.locator('.p-record' if content_width < 1000 else '.p-table').first).to_be_visible()
     capture('events')
     row.get_by_role('checkbox').check()
     expect(root.get_by_text('删除选中项（1）')).to_be_visible()

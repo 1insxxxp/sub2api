@@ -1,9 +1,11 @@
 <template>
-  <BaseDialog
-    :show="show"
+  <PDialog
+    :open="show"
     :title="t('admin.affiliates.withdraw.title')"
+    :close-label="t('common.close')"
+    :dismissible="!submitting"
     width="normal"
-    @close="handleClose"
+    @update:open="handleOpenUpdate"
   >
     <form class="space-y-4" @submit.prevent="submit">
       <div>
@@ -130,13 +132,13 @@
         </button>
       </div>
     </template>
-  </BaseDialog>
+  </PDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import BaseDialog from '@/components/common/BaseDialog.vue'
+import { PDialog } from '@/components/passion'
 import { useAppStore } from '@/stores/app'
 import { affiliatesAPI, type AffiliateWithdrawResult, type SimpleUser } from '@/api/admin/affiliates'
 import { extractApiErrorCode, extractI18nErrorMessage } from '@/utils/apiError'
@@ -303,6 +305,10 @@ function resetForm() {
 function handleClose() {
   if (submitting.value) return
   emit('close')
+}
+
+function handleOpenUpdate(open: boolean) {
+  if (!open) handleClose()
 }
 
 async function submit() {

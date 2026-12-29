@@ -177,8 +177,8 @@ describe('admin AccountsView bulk edit scope', () => {
           TablePageLayout: {
             template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
           },
-          DataTable: DataTableStub,
-          Pagination: true,
+          PDataTable: DataTableStub,
+          PPagination: true,
           ConfirmDialog: true,
           AccountTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
           AccountTableFilters: { template: '<div></div>' },
@@ -242,8 +242,8 @@ describe('admin AccountsView bulk edit scope', () => {
           TablePageLayout: {
             template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
           },
-          DataTable: DataTableStub,
-          Pagination: true,
+          PDataTable: DataTableStub,
+          PPagination: true,
           ConfirmDialog: true,
           AccountTableActions: { template: '<div><slot name="beforeCreate" /><slot name="after" /></div>' },
           AccountTableFilters: { template: '<div></div>' },
@@ -309,7 +309,7 @@ describe('admin AccountsView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: { template: '<div><slot name="table" /></div>' },
-          DataTable: {
+          PDataTable: {
             props: ['data'],
             template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-upstream_billing_rate" :row="row" /></div></div>'
           },
@@ -317,7 +317,7 @@ describe('admin AccountsView bulk edit scope', () => {
             props: ['globalProbeEnabled'],
             template: '<span data-test="upstream-billing-cell" :data-global-enabled="String(globalProbeEnabled)"></span>'
           },
-          Pagination: true,
+          PPagination: true,
           ConfirmDialog: true,
           AccountTableActions: true,
           AccountTableFilters: true,
@@ -372,8 +372,8 @@ describe('admin AccountsView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: { template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>' },
-          DataTable: DataTableStub,
-          Pagination: PaginationStub,
+          PDataTable: DataTableStub,
+          PPagination: PaginationStub,
           ConfirmDialog: true,
           AccountTableActions: true,
           AccountTableFilters: true,
@@ -447,12 +447,12 @@ describe('admin AccountsView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: { template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>' },
-          DataTable: DataTableStub,
+          PDataTable: DataTableStub,
           AccountBulkActionsBar: AccountBulkActionsBarStub,
           AccountTableActions: true,
           AccountTableFilters: true,
           AccountActionMenu: true,
-          Pagination: PaginationStub,
+          PPagination: PaginationStub,
           ConfirmDialog: true,
           ImportDataModal: true,
           ReAuthAccountModal: true,
@@ -521,12 +521,12 @@ describe('admin AccountsView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: { template: '<div><slot name="filters" /><slot name="table" /></div>' },
-          DataTable: DataTableStub,
+          PDataTable: DataTableStub,
           AccountBulkActionsBar: AccountBulkActionsBarStub,
           AccountTableActions: true,
           AccountTableFilters: true,
           AccountActionMenu: true,
-          Pagination: true,
+          PPagination: true,
           ConfirmDialog: true,
           ImportDataModal: true,
           ReAuthAccountModal: true,
@@ -593,12 +593,12 @@ describe('admin AccountsView bulk edit scope', () => {
         stubs: {
           AppLayout: { template: '<div><slot /></div>' },
           TablePageLayout: { template: '<div><slot name="table" /></div>' },
-          DataTable: ProbeDataTableStub,
+          PDataTable: ProbeDataTableStub,
           AccountBulkActionsBar: true,
           AccountTableActions: true,
           AccountTableFilters: true,
           AccountActionMenu: true,
-          Pagination: true,
+          PPagination: true,
           ConfirmDialog: true,
           ImportDataModal: true,
           ReAuthAccountModal: true,

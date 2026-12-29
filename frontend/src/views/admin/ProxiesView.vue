@@ -2,45 +2,42 @@
   <AppLayout>
     <div class="admin-operations space-y-6">
       <TablePageLayout passion>
+      <template #header>
+        <PPageHeader :title="t('admin.proxies.title')" />
+      </template>
       <template #filters>
-        <div class="admin-toolbar">
-          <!-- Left: Search + Filters -->
-          <div class="admin-toolbar-group flex-1">
-            <div class="relative w-full sm:w-64">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-              />
-              <input
-                v-model="searchQuery"
-                type="text"
-                :placeholder="t('admin.proxies.searchProxies')"
-                class="input pl-10"
-                @input="handleSearch"
-              />
-            </div>
-
-            <div class="w-full sm:w-40">
-              <Select passion :aria-label="t('admin.proxies.allProtocols')"
-                v-model="filters.protocol"
-                :options="protocolOptions"
-                :placeholder="t('admin.proxies.allProtocols')"
-                @change="handleFilterChange"
-              />
-            </div>
-            <div class="w-full sm:w-36">
-              <Select passion :aria-label="t('admin.proxies.allStatus')"
-                v-model="filters.status"
-                :options="statusOptions"
-                :placeholder="t('admin.proxies.allStatus')"
-                @change="handleFilterChange"
-              />
-            </div>
-          </div>
-
-          <!-- Right: All action buttons -->
-          <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
+        <AdminListToolbar
+          :active-filters="Number(Boolean(filters.protocol)) + Number(Boolean(filters.status))"
+          filter-id="proxies-list-filters"
+        >
+          <template #search>
+            <PSearchInput
+              v-model="searchQuery"
+              :placeholder="t('admin.proxies.searchProxies')"
+              :label="t('admin.proxies.searchProxies')"
+              :clear-label="t('common.clear')"
+              @search="handleSearch"
+            />
+          </template>
+          <template #filters>
+            <PSelect
+              :label="t('admin.proxies.allProtocols')"
+              v-model="filters.protocol"
+              :options="protocolOptions"
+              :placeholder="t('admin.proxies.allProtocols')"
+              class="w-full sm:w-40"
+              @update:model-value="handleFilterChange"
+            />
+            <PSelect
+              :label="t('admin.proxies.allStatus')"
+              v-model="filters.status"
+              :options="statusOptions"
+              :placeholder="t('admin.proxies.allStatus')"
+              class="w-full sm:w-36"
+              @update:model-value="handleFilterChange"
+            />
+          </template>
+          <template #actions>
             <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadProxies" />
             <PButton
               @click="handleBatchTest"
@@ -58,15 +55,15 @@
               <Icon name="shield" size="md" class="mr-2" :class="batchQualityChecking ? 'animate-pulse' : ''" />
               {{ t('admin.proxies.batchQualityCheck') }}
             </PButton>
-            <button
+            <PButton
               @click="openBatchDelete"
               :disabled="selectedCount === 0"
-              class="btn btn-danger"
+              variant="danger"
               :title="t('admin.proxies.batchDeleteAction')"
             >
-              <Icon name="trash" size="md" class="mr-2" />
+              <template #leading><PIcon name="trash" /></template>
               {{ t('admin.proxies.batchDeleteAction') }}
-            </button>
+            </PButton>
             <PButton @click="showImportData = true">
               {{ t('admin.proxies.dataImport') }}
             </PButton>
@@ -77,20 +74,22 @@
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.proxies.createProxy') }}
             </PButton>
-          </div>
-        </div>
+          </template>
+        </AdminListToolbar>
       </template>
 
       <template #table>
         <div ref="proxyTableRef" class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <DataTable passion :desktop-breakpoint="1024"
-          :columns="columns" :mobile-layout="{ title: 'name', status: 'status', selection: 'select', summary: ['address', 'latency', 'account_count', 'expiry'] }"
-          :data="proxies"
+        <PDataTable
+          :columns="columns"
+          :rows="proxies"
+          row-key="id"
+          :caption="t('admin.proxies.title')"
           :loading="loading"
-          :server-side-sort="true"
-          default-sort-key="id"
-          default-sort-order="desc"
-          @sort="handleSort"
+          :sort="{ key: sortState.sort_by, direction: sortState.sort_order }"
+          sort-mode="remote"
+          density="compact"
+          @update:sort="handleProxySort"
         >
           <template #header-select>
             <input
@@ -271,7 +270,7 @@
             </span>
           </template>
 
-          <template #cell-actions="{ row }">
+          <template #row-actions="{ row }">
             <div class="flex items-center gap-1">
               <button
                 @click="handleTestConnection(row)"
@@ -355,27 +354,34 @@
               </template>
             </PEmptyState>
           </template>
-        </DataTable>
+        </PDataTable>
         </div>
       </template>
 
       <template #pagination>
-        <Pagination passion
+        <PPagination
           v-if="pagination.total > 0"
           :page="pagination.page"
           :total="pagination.total"
           :page-size="pagination.page_size"
+          :page-size-options="pageSizeOptions"
+          :label="t('pagination.navigation')"
+          :previous-label="t('pagination.previous')"
+          :next-label="t('pagination.next')"
+          :size-label="t('pagination.perPage')"
+          :page-label="page => t('pagination.goToPage', { page })"
           @update:page="handlePageChange"
-          @update:pageSize="handlePageSizeChange"
+          @update:page-size="handlePageSizeChange"
         />
       </template>
       </TablePageLayout>
     </div>
 
     <!-- Create Proxy Modal -->
-    <BaseDialog
-      :show="showCreateModal"
+    <PDialog
+      :open="showCreateModal"
       :title="t('admin.proxies.createProxy')"
+      :close-label="t('common.close')"
       width="normal"
       @close="closeCreateModal"
     >
@@ -433,124 +439,61 @@
         @submit.prevent="handleCreateProxy"
         class="space-y-5"
       >
-        <div>
-          <label class="input-label">{{ t('admin.proxies.name') }}</label>
-          <input
-            v-model="createForm.name"
-            type="text"
-            required
-            class="input"
-            :placeholder="t('admin.proxies.enterProxyName')"
-          />
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.proxies.protocol') }}</label>
-          <Select passion v-model="createForm.protocol" :options="protocolSelectOptions" />
-        </div>
+        <PFormField v-slot="field" id="create-proxy-name" :label="t('admin.proxies.name')" required>
+          <PInput :id="field.controlId" v-model="createForm.name" type="text" required :placeholder="t('admin.proxies.enterProxyName')" />
+        </PFormField>
+        <PFormField v-slot="field" id="create-proxy-protocol" :label="t('admin.proxies.protocol')" required>
+          <PSelect :id="field.controlId" v-model="createForm.protocol" :label="t('admin.proxies.protocol')" :options="protocolSelectOptions" />
+        </PFormField>
         <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="input-label">{{ t('admin.proxies.host') }}</label>
-            <input
-              v-model="createForm.host"
-              type="text"
-              required
-              :placeholder="t('admin.proxies.form.hostPlaceholder')"
-              class="input"
-            />
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.proxies.port') }}</label>
-            <input
-              v-model.number="createForm.port"
-              type="number"
-              required
-              min="1"
-              max="65535"
-              :placeholder="t('admin.proxies.form.portPlaceholder')"
-              class="input"
-            />
-          </div>
+          <PFormField v-slot="field" id="create-proxy-host" :label="t('admin.proxies.host')" required>
+            <PInput :id="field.controlId" v-model="createForm.host" type="text" required :placeholder="t('admin.proxies.form.hostPlaceholder')" />
+          </PFormField>
+          <PFormField v-slot="field" id="create-proxy-port" :label="t('admin.proxies.port')" required>
+            <PNumberInput :id="field.controlId" v-model="createForm.port" :min="1" :max="65535" :step="1" required :placeholder="t('admin.proxies.form.portPlaceholder')" />
+          </PFormField>
         </div>
+        <PFormField v-slot="field" id="create-proxy-username" :label="t('admin.proxies.username')">
+          <PInput :id="field.controlId" v-model="createForm.username" type="text" :placeholder="t('admin.proxies.optionalAuth')" />
+        </PFormField>
+        <PFormField v-slot="field" id="create-proxy-password" :label="t('admin.proxies.password')">
+          <PPasswordInput :id="field.controlId" v-model="createForm.password" v-model:revealed="createPasswordVisible"
+            :show-label="t('common.showPassword')" :hide-label="t('common.hidePassword')" :placeholder="t('admin.proxies.optionalAuth')" />
+        </PFormField>
         <div>
-          <label class="input-label">{{ t('admin.proxies.username') }}</label>
-          <input
-            v-model="createForm.username"
-            type="text"
-            class="input"
-            :placeholder="t('admin.proxies.optionalAuth')"
-          />
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.proxies.password') }}</label>
-          <div class="relative">
-            <input
-              v-model="createForm.password"
-              :type="createPasswordVisible ? 'text' : 'password'"
-              class="input pr-10"
-              :placeholder="t('admin.proxies.optionalAuth')"
-            />
-            <button
-              type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-              @click="createPasswordVisible = !createPasswordVisible"
-            >
-              <Icon :name="createPasswordVisible ? 'eyeOff' : 'eye'" size="md" />
-            </button>
-          </div>
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.proxies.expiresAt') }}</label>
+          <div class="p-field-label">{{ t('admin.proxies.expiresAt') }}</div>
           <div class="mb-2 flex flex-wrap gap-2">
-            <button
+            <PButton
               v-for="d in EXPIRY_PRESETS"
               :key="d"
-              type="button"
-              class="btn btn-sm"
-              :class="createForm.expires_at === addDaysToBase('', d) ? 'btn-primary' : 'btn-secondary'"
+              size="compact"
+              :variant="createForm.expires_at === addDaysToBase('', d) ? 'primary' : 'secondary'"
               @click="createExpiresDays = d"
             >
               {{ t('admin.proxies.nDays', { days: d }) }}
-            </button>
+            </PButton>
           </div>
-          <input
-            v-model.number="createExpiresDays"
-            type="number"
-            min="0"
-            class="input mb-2"
-            :placeholder="t('admin.proxies.expiryDaysPlaceholder')"
-          />
-          <input v-model="createForm.expires_at" type="date" max="9999-12-31" class="input" />
+          <PNumberInput v-model="createExpiresDays" :min="0" :step="1" :placeholder="t('admin.proxies.expiryDaysPlaceholder')" class="mb-2" />
+          <PInput v-model="createForm.expires_at" type="date" max="9999-12-31" />
         </div>
-        <div>
-          <label class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
-          <Select passion v-model="createForm.fallback_mode" :options="[
+        <PFormField v-slot="field" id="create-proxy-fallback" :label="t('admin.proxies.fallbackMode')" required>
+          <PSelect :id="field.controlId" v-model="createForm.fallback_mode" :label="t('admin.proxies.fallbackMode')" :options="[
             { label: t('admin.proxies.fallbackNone'), value: 'none' },
             { label: t('admin.proxies.fallbackProxy'), value: 'proxy' },
             { label: t('admin.proxies.fallbackDirect'), value: 'direct' },
           ]" />
-        </div>
-        <div v-if="createForm.fallback_mode === 'proxy'">
-          <label class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
-          <Select passion v-model="createForm.backup_proxy_id" :options="backupProxyOptions()" />
-        </div>
+        </PFormField>
+        <PFormField v-if="createForm.fallback_mode === 'proxy'" v-slot="field" id="create-proxy-backup" :label="t('admin.proxies.backupProxy')">
+          <PSelect :id="field.controlId" v-model="createForm.backup_proxy_id" :label="t('admin.proxies.backupProxy')" :options="backupProxyOptions()" />
+        </PFormField>
 
       </form>
 
       <!-- Batch Add Form -->
       <div v-else class="space-y-5">
-        <div>
-          <label class="input-label">{{ t('admin.proxies.batchInput') }}</label>
-          <textarea
-            v-model="batchInput"
-            rows="10"
-            class="input font-mono text-sm"
-            :placeholder="t('admin.proxies.batchInputPlaceholder')"
-            @input="parseBatchInput"
-          ></textarea>
-          <p class="input-hint mt-2">
-            {{ t('admin.proxies.batchInputHint') }}
-          </p>
-        </div>
+        <PFormField id="batch-proxy-input" :label="t('admin.proxies.batchInput')" :help="t('admin.proxies.batchInputHint')">
+          <PTextarea v-model="batchInput" :rows="10" class="font-mono text-sm" :placeholder="t('admin.proxies.batchInputPlaceholder')" @input="parseBatchInput" />
+        </PFormField>
 
         <!-- Parse Result -->
         <div v-if="batchParseResult.total > 0" class="admin-form-section !space-y-0 !p-4">
@@ -664,12 +607,13 @@
           </PButton>
         </div>
       </template>
-    </BaseDialog>
+    </PDialog>
 
     <!-- Edit Proxy Modal -->
-    <BaseDialog
-      :show="showEditModal"
+    <PDialog
+      :open="showEditModal"
       :title="t('admin.proxies.editProxy')"
+      :close-label="t('common.close')"
       width="normal"
       @close="closeEditModal"
     >
@@ -679,93 +623,57 @@
         @submit.prevent="handleUpdateProxy"
         class="space-y-5"
       >
-        <div>
-          <label class="input-label">{{ t('admin.proxies.name') }}</label>
-          <input v-model="editForm.name" type="text" required class="input" />
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.proxies.protocol') }}</label>
-          <Select passion v-model="editForm.protocol" :options="protocolSelectOptions" />
-        </div>
+        <PFormField v-slot="field" id="edit-proxy-name" :label="t('admin.proxies.name')" required>
+          <PInput :id="field.controlId" v-model="editForm.name" type="text" required />
+        </PFormField>
+        <PFormField v-slot="field" id="edit-proxy-protocol" :label="t('admin.proxies.protocol')" required>
+          <PSelect :id="field.controlId" v-model="editForm.protocol" :label="t('admin.proxies.protocol')" :options="protocolSelectOptions" />
+        </PFormField>
         <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label class="input-label">{{ t('admin.proxies.host') }}</label>
-            <input v-model="editForm.host" type="text" required class="input" />
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.proxies.port') }}</label>
-            <input
-              v-model.number="editForm.port"
-              type="number"
-              required
-              min="1"
-              max="65535"
-              class="input"
-            />
-          </div>
+          <PFormField v-slot="field" id="edit-proxy-host" :label="t('admin.proxies.host')" required>
+            <PInput :id="field.controlId" v-model="editForm.host" type="text" required />
+          </PFormField>
+          <PFormField v-slot="field" id="edit-proxy-port" :label="t('admin.proxies.port')" required>
+            <PNumberInput :id="field.controlId" v-model="editForm.port" :min="1" :max="65535" :step="1" required />
+          </PFormField>
         </div>
+        <PFormField v-slot="field" id="edit-proxy-username" :label="t('admin.proxies.username')">
+          <PInput :id="field.controlId" v-model="editForm.username" type="text" />
+        </PFormField>
+        <PFormField v-slot="field" id="edit-proxy-password" :label="t('admin.proxies.password')">
+          <PPasswordInput :id="field.controlId" v-model="editForm.password" v-model:revealed="editPasswordVisible"
+            :show-label="t('common.showPassword')" :hide-label="t('common.hidePassword')" :placeholder="t('admin.proxies.leaveEmptyToKeep')"
+            @update:model-value="editPasswordDirty = true" />
+        </PFormField>
+        <PFormField v-slot="field" id="edit-proxy-status" :label="t('admin.proxies.status')" required>
+          <PSelect :id="field.controlId" v-model="editForm.status" :label="t('admin.proxies.status')" :options="editStatusOptions" />
+        </PFormField>
         <div>
-          <label class="input-label">{{ t('admin.proxies.username') }}</label>
-          <input v-model="editForm.username" type="text" class="input" />
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.proxies.password') }}</label>
-          <div class="relative">
-            <input
-              v-model="editForm.password"
-              :type="editPasswordVisible ? 'text' : 'password'"
-              :placeholder="t('admin.proxies.leaveEmptyToKeep')"
-              class="input pr-10"
-              @input="editPasswordDirty = true"
-            />
-            <button
-              type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-              @click="editPasswordVisible = !editPasswordVisible"
-            >
-              <Icon :name="editPasswordVisible ? 'eyeOff' : 'eye'" size="md" />
-            </button>
-          </div>
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.proxies.status') }}</label>
-          <Select passion v-model="editForm.status" :options="editStatusOptions" />
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.proxies.expiresAt') }}</label>
+          <div class="p-field-label">{{ t('admin.proxies.expiresAt') }}</div>
           <div class="mb-2 flex flex-wrap gap-2">
-            <button
+            <PButton
               v-for="d in EXPIRY_PRESETS"
               :key="d"
-              type="button"
-              class="btn btn-sm"
-              :class="editForm.expires_at === addDaysToBase(editBaseDate, d) ? 'btn-primary' : 'btn-secondary'"
+              size="compact"
+              :variant="editForm.expires_at === addDaysToBase(editBaseDate, d) ? 'primary' : 'secondary'"
               @click="editExpiresDays = d"
             >
               {{ t('admin.proxies.nDays', { days: d }) }}
-            </button>
+            </PButton>
           </div>
-          <input
-            v-model.number="editExpiresDays"
-            type="number"
-            min="0"
-            class="input mb-2"
-            :placeholder="t('admin.proxies.expiryDaysPlaceholder')"
-          />
-          <input v-model="editForm.expires_at" type="date" max="9999-12-31" class="input" />
+          <PNumberInput v-model="editExpiresDays" :min="0" :step="1" :placeholder="t('admin.proxies.expiryDaysPlaceholder')" class="mb-2" />
+          <PInput v-model="editForm.expires_at" type="date" max="9999-12-31" />
         </div>
-        <div>
-          <label class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
-          <Select passion v-model="editForm.fallback_mode" :options="[
+        <PFormField v-slot="field" id="edit-proxy-fallback" :label="t('admin.proxies.fallbackMode')" required>
+          <PSelect :id="field.controlId" v-model="editForm.fallback_mode" :label="t('admin.proxies.fallbackMode')" :options="[
             { label: t('admin.proxies.fallbackNone'), value: 'none' },
             { label: t('admin.proxies.fallbackProxy'), value: 'proxy' },
             { label: t('admin.proxies.fallbackDirect'), value: 'direct' },
           ]" />
-        </div>
-        <div v-if="editForm.fallback_mode === 'proxy'">
-          <label class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
-          <Select passion v-model="editForm.backup_proxy_id" :options="backupProxyOptions(editingProxy?.id)" />
-        </div>
+        </PFormField>
+        <PFormField v-if="editForm.fallback_mode === 'proxy'" v-slot="field" id="edit-proxy-backup" :label="t('admin.proxies.backupProxy')">
+          <PSelect :id="field.controlId" v-model="editForm.backup_proxy_id" :label="t('admin.proxies.backupProxy')" :options="backupProxyOptions(editingProxy?.id)" />
+        </PFormField>
 
       </form>
 
@@ -805,7 +713,7 @@
           </PButton>
         </div>
       </template>
-    </BaseDialog>
+    </PDialog>
 
     <!-- Delete Confirmation Dialog -->
     <ConfirmDialog
@@ -846,9 +754,10 @@
       @imported="handleDataImported"
     />
 
-    <BaseDialog
-      :show="showQualityReportDialog"
+    <PDialog
+      :open="showQualityReportDialog"
       :title="t('admin.proxies.qualityReportTitle')"
+      :close-label="t('common.close')"
       width="normal"
       @close="closeQualityReportDialog"
     >
@@ -883,34 +792,29 @@
           </div>
         </div>
 
-        <div class="admin-list-surface max-h-80 overflow-auto !rounded-xl">
-          <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-dark-700">
-            <thead class="bg-primary-50/70 text-xs uppercase text-gray-500 dark:bg-primary-500/10 dark:text-dark-300">
-              <tr>
-                <th class="whitespace-nowrap px-3 py-2 text-left">{{ t('admin.proxies.qualityTableTarget') }}</th>
-                <th class="whitespace-nowrap px-3 py-2 text-left">{{ t('admin.proxies.qualityTableStatus') }}</th>
-                <th class="whitespace-nowrap px-3 py-2 text-left">HTTP</th>
-                <th class="whitespace-nowrap px-3 py-2 text-left">{{ t('admin.proxies.qualityTableLatency') }}</th>
-                <th class="px-3 py-2 text-left">{{ t('admin.proxies.qualityTableMessage') }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100 dark:divide-dark-700">
-              <tr v-for="item in qualityReport.items" :key="item.target">
-                <td class="whitespace-nowrap px-3 py-2 text-gray-900 dark:text-white">{{ qualityTargetLabel(item.target) }}</td>
-                <td class="whitespace-nowrap px-3 py-2">
-                  <span class="badge whitespace-nowrap" :class="qualityStatusClass(item.status)">{{ qualityStatusLabel(item.status) }}</span>
-                </td>
-                <td class="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">{{ item.http_status ?? '-' }}</td>
-                <td class="whitespace-nowrap px-3 py-2 text-gray-600 dark:text-gray-300">
-                  {{ typeof item.latency_ms === 'number' ? `${item.latency_ms}ms` : '-' }}
-                </td>
-                <td class="px-3 py-2 text-gray-600 dark:text-gray-300">
-                  <span>{{ item.message || '-' }}</span>
-                  <span v-if="item.cf_ray" class="ml-1 text-xs text-gray-400">(cf-ray: {{ item.cf_ray }})</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="max-h-80 overflow-auto">
+          <PDataTable
+            :rows="qualityReport.items"
+            :columns="qualityReportColumns"
+            row-key="target"
+            :caption="t('admin.proxies.qualityReportTitle')"
+            mobile-layout="records"
+            density="compact"
+          >
+            <template #cell-target="{ row }">
+              <span class="font-medium">{{ qualityTargetLabel(row.target) }}</span>
+            </template>
+            <template #cell-status="{ row }">
+              <span class="badge whitespace-nowrap" :class="qualityStatusClass(row.status)">{{ qualityStatusLabel(row.status) }}</span>
+            </template>
+            <template #cell-latency_ms="{ row }">
+              {{ typeof row.latency_ms === 'number' ? `${row.latency_ms}ms` : '-' }}
+            </template>
+            <template #cell-message="{ row }">
+              <span>{{ row.message || '-' }}</span>
+              <span v-if="row.cf_ray" class="ml-1 text-xs text-gray-400">(cf-ray: {{ row.cf_ray }})</span>
+            </template>
+          </PDataTable>
         </div>
       </div>
       <template #footer>
@@ -920,12 +824,13 @@
           </PButton>
         </div>
       </template>
-    </BaseDialog>
+    </PDialog>
 
     <!-- Proxy Accounts Dialog -->
-    <BaseDialog
-      :show="showAccountsModal"
+    <PDialog
+      :open="showAccountsModal"
       :title="t('admin.proxies.accountsTitle', { name: accountsProxy?.name || '' })"
+      :close-label="t('common.close')"
       width="normal"
       @close="closeAccountsModal"
     >
@@ -937,26 +842,24 @@
         {{ t('admin.proxies.accountsEmpty') }}
       </div>
       <div v-else class="max-h-80 overflow-auto">
-        <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-dark-700">
-          <thead class="bg-gray-50 text-xs uppercase text-gray-500 dark:bg-dark-800 dark:text-dark-400">
-            <tr>
-              <th class="px-4 py-2 text-left">{{ t('admin.proxies.accountName') }}</th>
-              <th class="px-4 py-2 text-left">{{ t('admin.accounts.columns.platformType') }}</th>
-              <th class="px-4 py-2 text-left">{{ t('admin.proxies.accountNotes') }}</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-200 bg-white dark:divide-dark-700 dark:bg-dark-900">
-            <tr v-for="account in proxyAccounts" :key="account.id">
-              <td class="px-4 py-2 font-medium text-gray-900 dark:text-white">{{ account.name }}</td>
-              <td class="px-4 py-2">
-                <PlatformTypeBadge :platform="account.platform" :type="account.type" />
-              </td>
-              <td class="px-4 py-2 text-gray-600 dark:text-gray-300">
-                {{ account.notes || '-' }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <PDataTable
+          :rows="proxyAccounts"
+          :columns="proxyAccountColumns"
+          row-key="id"
+          :caption="t('admin.proxies.accountsTitle', { name: accountsProxy?.name || '' })"
+          mobile-layout="records"
+          density="compact"
+        >
+          <template #cell-name="{ row }">
+            <span class="font-medium">{{ row.name }}</span>
+          </template>
+          <template #cell-platform_type="{ row }">
+            <PlatformTypeBadge :platform="row.platform" :type="row.type" />
+          </template>
+          <template #cell-notes="{ row }">
+            {{ row.notes || '-' }}
+          </template>
+        </PDataTable>
       </div>
       <template #footer>
         <div class="flex justify-end">
@@ -965,26 +868,39 @@
           </PButton>
         </div>
       </template>
-    </BaseDialog>
+    </PDialog>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { PButton, PEmptyState, PIcon, PIconButton } from '@/components/passion'
+import {
+  PButton,
+  PDataTable,
+  PDialog,
+  PEmptyState,
+  PFormField,
+  PIcon,
+  PIconButton,
+  PInput,
+  PNumberInput,
+  PPageHeader,
+  PPasswordInput,
+  PPagination,
+  PSearchInput,
+  PSelect,
+  PTextarea,
+} from '@/components/passion'
+import type { PDataTableColumn, PDataTableSort } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type { Proxy, ProxyAccountSummary, ProxyProtocol, ProxyQualityCheckResult } from '@/types'
-import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import DataTable from '@/components/common/DataTable.vue'
-import Pagination from '@/components/common/Pagination.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
 import ImportDataModal from '@/components/admin/proxy/ImportDataModal.vue'
-import Select from '@/components/common/Select.vue'
 import ProxyAdBanner from '@/components/common/ProxyAdBanner.vue'
 import Icon from '@/components/icons/Icon.vue'
 import PlatformTypeBadge from '@/components/common/PlatformTypeBadge.vue'
@@ -999,19 +915,35 @@ const { t } = useI18n()
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 
-const columns = computed<Column[]>(() => [
-  { key: 'select', label: '', sortable: false },
-  { key: 'name', label: t('admin.proxies.columns.name'), sortable: true },
-  { key: 'protocol', label: t('admin.proxies.columns.protocol'), sortable: true },
-  { key: 'address', label: t('admin.proxies.columns.address'), sortable: false },
-  { key: 'auth', label: t('admin.proxies.columns.auth'), sortable: false },
-  { key: 'location', label: t('admin.proxies.columns.location'), sortable: false },
-  { key: 'account_count', label: t('admin.proxies.columns.accounts'), sortable: true },
-  { key: 'latency', label: t('admin.proxies.columns.latency'), sortable: false },
-  { key: 'expiry', label: t('admin.proxies.columns.expiry'), sortable: true },
-  { key: 'created_at', label: t('admin.proxies.columns.createdAt'), sortable: true },
-  { key: 'status', label: t('admin.proxies.columns.status'), sortable: true },
-  { key: 'actions', label: t('admin.proxies.columns.actions'), sortable: false }
+const columns = computed<PDataTableColumn<Proxy>[]>(() => [
+  { key: 'select', label: '', sortable: false, mobileRole: 'hidden' },
+  { key: 'name', label: t('admin.proxies.columns.name'), sortable: true, mobileRole: 'identity' },
+  { key: 'protocol', label: t('admin.proxies.columns.protocol'), sortable: true, mobileRole: 'detail' },
+  { key: 'address', label: t('admin.proxies.columns.address'), sortable: false, mobileRole: 'summary' },
+  { key: 'auth', label: t('admin.proxies.columns.auth'), sortable: false, mobileRole: 'detail' },
+  { key: 'location', label: t('admin.proxies.columns.location'), sortable: false, mobileRole: 'detail' },
+  { key: 'account_count', label: t('admin.proxies.columns.accounts'), sortable: true, mobileRole: 'summary' },
+  { key: 'latency', label: t('admin.proxies.columns.latency'), sortable: false, mobileRole: 'summary' },
+  { key: 'expiry', label: t('admin.proxies.columns.expiry'), sortable: true, mobileRole: 'summary' },
+  { key: 'created_at', label: t('admin.proxies.columns.createdAt'), sortable: true, mobileRole: 'detail' },
+  { key: 'status', label: t('admin.proxies.columns.status'), sortable: true, mobileRole: 'status' },
+  { key: 'actions', label: t('admin.proxies.columns.actions'), sortable: false, mobileRole: 'actions' }
+])
+
+type ProxyQualityItem = ProxyQualityCheckResult['items'][number]
+
+const qualityReportColumns = computed<PDataTableColumn<ProxyQualityItem>[]>(() => [
+  { key: 'target', label: t('admin.proxies.qualityTableTarget'), sortable: false, mobileRole: 'identity' },
+  { key: 'status', label: t('admin.proxies.qualityTableStatus'), sortable: false, mobileRole: 'status' },
+  { key: 'http_status', label: 'HTTP', sortable: false, mobileRole: 'summary' },
+  { key: 'latency_ms', label: t('admin.proxies.qualityTableLatency'), sortable: false, mobileRole: 'summary' },
+  { key: 'message', label: t('admin.proxies.qualityTableMessage'), sortable: false, mobileRole: 'detail' },
+])
+
+const proxyAccountColumns = computed<PDataTableColumn<ProxyAccountSummary>[]>(() => [
+  { key: 'name', label: t('admin.proxies.accountName'), sortable: false, mobileRole: 'identity' },
+  { key: 'platform_type', label: t('admin.accounts.columns.platformType'), sortable: false, mobileRole: 'status' },
+  { key: 'notes', label: t('admin.proxies.accountNotes'), sortable: false, mobileRole: 'summary' },
 ])
 
 // Filter options
@@ -1058,6 +990,7 @@ const pagination = reactive({
   total: 0,
   pages: 0
 })
+const pageSizeOptions = [20, 50, 100]
 const sortState = reactive({
   sort_by: 'id',
   sort_order: 'desc' as 'asc' | 'desc'
@@ -1257,6 +1190,11 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
   sortState.sort_order = order
   pagination.page = 1
   loadProxies()
+}
+
+const handleProxySort = (sort: PDataTableSort | null) => {
+  if (!sort) return
+  handleSort(sort.key, sort.direction)
 }
 
 const closeCreateModal = () => {

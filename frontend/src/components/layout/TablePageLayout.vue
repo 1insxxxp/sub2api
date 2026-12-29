@@ -1,5 +1,9 @@
 <template>
   <div class="table-page-layout admin-workspace" :class="{ 'mobile-mode': isMobile, 'admin-operations operations-list': passion }">
+    <div v-if="$slots.header" class="layout-section-fixed layout-section-page-header">
+      <slot name="header" />
+    </div>
+
     <div v-if="$slots.actions" class="layout-section-fixed admin-toolbar-surface">
       <slot name="actions" />
     </div>
@@ -42,60 +46,104 @@ onUnmounted(() => {
 
 <style scoped>
 .table-page-layout {
-  @apply flex flex-col gap-5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-space-16);
   min-width: 0;
-  height: calc(100vh - 64px - var(--app-content-padding-total-y, 4rem));
+  height: calc(100vh - var(--p-size-header, 4rem) - var(--app-content-padding-total-y, 4rem));
+  height: calc(100dvh - var(--p-size-header, 4rem) - var(--app-content-padding-total-y, 4rem));
 }
 
 .layout-section-fixed {
-  @apply flex-shrink-0;
+  flex-shrink: 0;
+}
+
+.layout-section-page-header :deep(.p-page-header) {
+  margin: 0;
 }
 
 .layout-section-scrollable {
-  @apply flex min-h-0 flex-1 flex-col;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
 }
 
 .table-scroll-container {
-  @apply flex h-full flex-col overflow-hidden rounded-lg border border-slate-200/90 bg-white shadow-card dark:border-dark-700 dark:bg-dark-900/80;
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+  box-shadow: none;
 }
 
 .table-scroll-container :deep(.table-wrapper) {
-  @apply flex-1 overflow-x-auto overflow-y-auto;
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: auto;
   scrollbar-gutter: stable;
 }
 
 .table-scroll-container :deep(table) {
-  @apply w-full;
+  width: 100%;
   min-width: max-content;
   display: table;
 }
 
 .table-scroll-container :deep(thead) {
-  @apply sticky top-0 z-10 bg-slate-50/95 backdrop-blur-sm dark:bg-dark-800/95;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--p-color-surface-muted);
 }
 
 .table-scroll-container :deep(th) {
-  @apply border-b border-slate-200 px-5 py-3.5 text-left text-xs font-semibold text-slate-500 dark:border-dark-700 dark:text-dark-300;
+  height: var(--p-size-table-header);
+  padding: 0 var(--p-space-16);
+  border-bottom: 1px solid var(--p-color-border-subtle);
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-label);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .table-scroll-container :deep(td) {
-  @apply border-b border-slate-100 px-5 py-3.5 text-sm text-slate-700 dark:border-dark-800 dark:text-slate-300;
+  height: var(--p-size-table-row-default);
+  padding: 0 var(--p-space-16);
+  border-bottom: 1px solid var(--p-color-border-subtle);
+  color: var(--p-color-text);
+  font: var(--p-type-body);
 }
 
 .table-scroll-container :deep(tbody tr) {
-  @apply transition-colors duration-150 hover:bg-primary-50/50 dark:hover:bg-primary-900/10;
+  transition: background-color var(--p-motion-feedback);
+}
+
+.table-scroll-container :deep(tbody tr:hover) {
+  background: var(--p-color-hover);
 }
 
 .table-page-layout.mobile-mode .table-scroll-container {
-  @apply h-auto overflow-visible border-none bg-transparent shadow-none;
+  height: auto;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .table-page-layout.mobile-mode .layout-section-scrollable {
-  @apply min-h-fit flex-none;
+  min-height: fit-content;
+  flex: none;
 }
 
 .table-page-layout.mobile-mode .table-scroll-container :deep(table) {
-  @apply flex-none;
+  flex: none;
   display: table;
   min-width: 100%;
 }

@@ -6,14 +6,10 @@
     <div class="admin-toolbar-surface">
       <div class="admin-toolbar">
         <div class="admin-toolbar-group flex-1">
-          <span
-            class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold"
-            :class="form.enabled
-              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200'
-              : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-300'"
-          >
-            {{ form.enabled ? t('admin.settings.modelFirstOutputTimeout.enabledStatus') : t('admin.settings.modelFirstOutputTimeout.disabledStatus') }}
-          </span>
+          <PStatusBadge
+            :label="form.enabled ? t('admin.settings.modelFirstOutputTimeout.enabledStatus') : t('admin.settings.modelFirstOutputTimeout.disabledStatus')"
+            :tone="form.enabled ? 'success' : 'neutral'"
+          />
           <span class="admin-page-meta-chip">
             <span>{{ t('admin.settings.modelFirstOutputTimeout.profiles') }}</span>
             <strong>{{ profileKeys.length }}</strong>
@@ -23,36 +19,36 @@
             <strong>{{ Object.keys(form.platforms).length + Object.keys(form.models).length }}</strong>
           </span>
         </div>
-        <button
-          type="button"
-          class="btn btn-primary inline-flex items-center gap-2"
+        <PButton
+          variant="primary"
           data-test="model-first-output-timeout-save"
           :disabled="loading || saving"
           @click="handleSave"
         >
-          <Icon name="check" size="sm" />
+          <template #leading><Icon name="check" size="sm" /></template>
           {{ saving ? t('common.saving') : t('common.save') }}
-        </button>
+        </PButton>
       </div>
     </div>
 
-    <div v-if="loading" class="admin-surface flex items-center justify-center p-10">
-      <div class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div>
+      <div v-if="loading" class="admin-surface flex items-center justify-center p-10">
+      <PSpinner :size="24" :label="t('common.loading')" />
     </div>
 
     <template v-else>
-      <p
+      <PInlineAlert
         v-if="loadError"
-        class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200"
+        tone="danger"
+        urgent
         data-test="model-first-output-timeout-load-error"
       >
         {{ loadError }}
-      </p>
+      </PInlineAlert>
 
       <section class="admin-surface overflow-hidden">
         <div class="admin-panel-header">
           <div class="flex items-center gap-3">
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-300">
+            <div class="model-first-timeout-icon">
               <Icon name="clock" size="sm" />
             </div>
               <div>
@@ -66,13 +62,18 @@
           </div>
         </div>
         <div class="space-y-4 p-5">
-          <label class="admin-form-section flex cursor-pointer items-center justify-between gap-4 !space-y-0 px-4 py-3">
+          <div class="admin-form-section model-first-timeout-toggle">
             <span>
               <span class="block text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.settings.modelFirstOutputTimeout.enabled') }}</span>
               <span class="mt-1 block text-xs text-gray-500 dark:text-dark-400">{{ t('admin.settings.modelFirstOutputTimeout.enabledHint') }}</span>
             </span>
-            <input v-model="form.enabled" type="checkbox" class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" data-test="model-first-output-timeout-enabled" />
-          </label>
+            <PSwitch
+              v-model="form.enabled"
+              :label="t('admin.settings.modelFirstOutputTimeout.enabled')"
+              hide-label
+              data-test="model-first-output-timeout-enabled"
+            />
+          </div>
           <PolicyEditor
             :policy="form.default"
             :label="t('admin.settings.modelFirstOutputTimeout.globalPolicy')"
@@ -128,13 +129,14 @@
         @update-policy="updatePolicy($event.policy, $event.patch)"
       />
 
-      <p
+      <PInlineAlert
         v-if="validationError || saveError"
-        class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200"
+        tone="danger"
+        urgent
         data-test="model-first-output-timeout-error"
       >
         {{ validationError || saveError }}
-      </p>
+      </PInlineAlert>
     </template>
   </section>
 </template>
@@ -148,6 +150,15 @@ import type {
   ModelFirstOutputTimeoutSettings,
 } from '@/api/admin/settings'
 import Icon from '@/components/icons/Icon.vue'
+import {
+  PButton,
+  PInput,
+  PInlineAlert,
+  PNumberInput,
+  PSpinner,
+  PStatusBadge,
+  PSwitch,
+} from '@/components/passion'
 import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -319,23 +330,24 @@ const PolicyEditor = defineComponent({
     return () => h('div', { class: 'space-y-3' }, [
       h('div', { class: 'flex items-center justify-between gap-3' }, [
         h('span', { class: 'text-sm font-semibold text-gray-900 dark:text-white' }, props.label),
-        h('input', {
-          type: 'checkbox', checked: props.policy.enabled,
-          class: 'h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500',
+        h(PSwitch, {
+          modelValue: props.policy.enabled,
+          label: props.label,
+          hideLabel: true,
           'data-test': `${props.testPrefix}-enabled`,
-          onChange: (event: Event) => emit('update', { enabled: (event.target as HTMLInputElement).checked }),
+          'onUpdate:modelValue': (value: boolean) => emit('update', { enabled: value }),
         }),
       ]),
-      h('div', { class: 'grid gap-3 sm:grid-cols-2' }, policyFields.map((field) => h('label', { class: 'block' }, [
-        h('span', { class: 'mb-1 block text-xs font-medium text-gray-600 dark:text-dark-300' }, t(`admin.settings.modelFirstOutputTimeout.${field.label}`)),
-        h('input', {
-          type: 'number', min: 1, max: 900, step: 1,
-          value: props.policy[field.key],
-          class: 'input w-full',
+      h('div', { class: 'grid gap-3 sm:grid-cols-2' }, policyFields.map((field) => h(PNumberInput, {
+          label: t(`admin.settings.modelFirstOutputTimeout.${field.label}`),
+          modelValue: props.policy[field.key],
+          min: 1,
+          max: 900,
+          step: 1,
+          precision: 0,
           'data-test': `${props.testPrefix}-${field.key}`,
-          onInput: (event: Event) => emit('update', { [field.key]: Number((event.target as HTMLInputElement).value) }),
-        }),
-      ]))),
+          'onUpdate:modelValue': (value: number | null) => emit('update', { [field.key]: value ?? 0 }),
+        }))),
     ])
   },
 })
@@ -359,18 +371,26 @@ const OverrideSection = defineComponent({
       ]),
       h('div', { class: 'space-y-4 p-5' }, [
         h('div', { class: 'flex flex-col gap-2 sm:flex-row' }, [
-          h('input', {
-            value: props.newKey, type: 'text', class: 'input flex-1',
+          h(PInput, {
+            modelValue: props.newKey,
+            type: 'text',
             placeholder: t(`admin.settings.modelFirstOutputTimeout.${props.scope === 'models' ? 'modelPlaceholder' : 'platformPlaceholder'}`),
+            'aria-label': props.title,
             'data-test': `${props.testPrefix}-new-key`,
-            onInput: (event: Event) => emit('update:newKey', (event.target as HTMLInputElement).value),
+            'onUpdate:modelValue': (value: string) => emit('update:newKey', value),
             onKeydown: (event: KeyboardEvent) => { if (event.key === 'Enter') emit('add') },
           }),
-          h('button', { type: 'button', class: 'btn btn-secondary', 'data-test': `${props.testPrefix}-add`, onClick: () => emit('add') }, `+ ${t('admin.settings.modelFirstOutputTimeout.addOverride')}`),
+          h(PButton, { variant: 'secondary', 'data-test': `${props.testPrefix}-add`, onClick: () => emit('add') }, {
+            leading: () => h(Icon, { name: 'plus', size: 'sm' }),
+            default: () => t('admin.settings.modelFirstOutputTimeout.addOverride'),
+          }),
         ]),
         Object.entries(props.entries).length
-          ? Object.entries(props.entries).map(([key, policy]) => h('div', { key, class: 'rounded-xl border border-gray-200/80 p-4 dark:border-dark-700', 'data-test': `${props.testPrefix}-override-${key}` }, [
-              h('div', { class: 'mb-3 flex items-center justify-between gap-3' }, [h('code', { class: 'truncate text-sm font-semibold text-gray-800 dark:text-dark-100' }, key), h('button', { type: 'button', class: 'btn btn-secondary btn-sm text-red-600 dark:text-red-400', 'data-test': `${props.testPrefix}-remove-${key}`, onClick: () => emit('remove', key) }, t('common.delete'))]),
+          ? Object.entries(props.entries).map(([key, policy]) => h('div', { key, class: 'model-first-timeout-entry', 'data-test': `${props.testPrefix}-override-${key}` }, [
+              h('div', { class: 'mb-3 flex items-center justify-between gap-3' }, [
+                h('code', { class: 'truncate text-sm font-semibold text-gray-800 dark:text-dark-100' }, key),
+                h(PButton, { variant: 'danger', size: 'compact', 'data-test': `${props.testPrefix}-remove-${key}`, onClick: () => emit('remove', key) }, () => t('common.delete')),
+              ]),
               h(PolicyEditor, { policy, label: key, testPrefix: `${props.testPrefix}-${key}`, onUpdate: (patch: Partial<ModelFirstOutputTimeoutPolicy>) => emit('update-policy', { policy, patch }) }),
             ]))
           : h('p', { class: 'text-sm text-gray-500 dark:text-dark-400' }, t('admin.settings.modelFirstOutputTimeout.noOverrides')),
@@ -381,3 +401,35 @@ const OverrideSection = defineComponent({
 
 onMounted(loadSettings)
 </script>
+
+<style scoped>
+.model-first-timeout-icon {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-brand-soft);
+  color: var(--p-color-brand);
+}
+
+.model-first-timeout-toggle {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--p-space-16);
+  padding: var(--p-space-12) var(--p-space-16);
+}
+
+.model-first-timeout-entry {
+  min-width: 0;
+  padding: var(--p-space-16);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface);
+}
+</style>

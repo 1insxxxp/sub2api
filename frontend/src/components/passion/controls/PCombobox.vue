@@ -52,7 +52,7 @@ const enabled = computed(() => filtered.value.flatMap((item, i) => item.disabled
 const active = ref(-1)
 const optionId = (index: number) => `${listId}-option-${index}`
 const display = computed({
-  get: () => open.value ? query.value : selected.value?.label ?? String(value.value ?? ''),
+  get: () => open.value ? query.value : selected.value?.displayLabel ?? selected.value?.label ?? String(value.value ?? ''),
   set: (text: string) => {
     if (locked.value) return
     show()

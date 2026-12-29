@@ -59,6 +59,24 @@ afterEach(() => {
 })
 
 describe('AnnouncementBell drawer', () => {
+  it('keeps a single drawer and its scroll lock when the other trigger unmounts', async () => {
+    const header = mountAnnouncementBell()
+    const sidebar = mountAnnouncementBell()
+    const trigger = '[data-test="announcement-drawer-trigger"]'
+    await header.get(trigger).trigger('click')
+    await sidebar.get(trigger).trigger('click')
+    expect(sidebar.find('#announcement-drawer').exists()).toBe(false)
+    sidebar.unmount()
+    await flushPromises()
+    expect(header.find('#announcement-drawer').exists()).toBe(true)
+    expect(useAnnouncementStore().manualPanelOpen).toBe(true)
+    expect(document.body.style.overflow).toBe('hidden')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(document.body.style.overflow).toBe('')
+    expect(document.activeElement).toBe(header.get(trigger).element)
+  })
+
   it('leaves form and tab keys alone while closed, and only responds to Escape while open', async () => {
     const wrapper = mountAnnouncementBell()
     const input = document.body.appendChild(document.createElement('input'))

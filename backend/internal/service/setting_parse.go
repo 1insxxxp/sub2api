@@ -144,6 +144,9 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		SettingKeyDefaultUserRPMLimit:                       "0",
 		SettingKeyDefaultSubscriptions:                      "[]",
 		SettingKeyModelRankingGroupIDs:                      "[]",
+		SettingKeyModelRankingGeminiGroupIDs:                "[]",
+		SettingKeyModelRankingClaudeGroupIDs:                "[]",
+		SettingKeyModelRankingTokenWeight:                   "1",
 		SettingKeyAuthSourceDefaultEmailBalance:             "0",
 		SettingKeyAuthSourceDefaultEmailConcurrency:         "5",
 		SettingKeyAuthSourceDefaultEmailSubscriptions:       "[]",
@@ -459,6 +462,17 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 	result.AdminRechargeRebateEnabled = settings[SettingKeyAffiliateAdminRechargeEnabled] == "true"
 	result.DefaultSubscriptions = parseDefaultSubscriptions(settings[SettingKeyDefaultSubscriptions])
 	result.ModelRankingGroupIDs = parseModelRankingGroupIDs(settings[SettingKeyModelRankingGroupIDs])
+	result.ModelRankingGeminiGroupIDs = parseModelRankingGroupIDs(settings[SettingKeyModelRankingGeminiGroupIDs])
+	result.ModelRankingClaudeGroupIDs = parseModelRankingGroupIDs(settings[SettingKeyModelRankingClaudeGroupIDs])
+	if len(result.ModelRankingGeminiGroupIDs) == 0 && len(result.ModelRankingClaudeGroupIDs) == 0 && len(result.ModelRankingGroupIDs) > 0 {
+		result.ModelRankingGeminiGroupIDs = append([]int64(nil), result.ModelRankingGroupIDs...)
+		result.ModelRankingClaudeGroupIDs = append([]int64(nil), result.ModelRankingGroupIDs...)
+	}
+	if weight, err := strconv.ParseFloat(settings[SettingKeyModelRankingTokenWeight], 64); err == nil && weight >= 0 && weight <= 1000 && !math.IsNaN(weight) && !math.IsInf(weight, 0) {
+		result.ModelRankingTokenWeight = weight
+	} else {
+		result.ModelRankingTokenWeight = 1
+	}
 
 	// 敏感信息直接返回，方便测试连接时使用
 	result.SMTPPassword = settings[SettingKeySMTPPassword]

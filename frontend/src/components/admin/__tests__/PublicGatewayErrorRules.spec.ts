@@ -232,14 +232,18 @@ describe('public gateway error preview', () => {
     expect(mocks.preview.mock.calls[0][0].status).toBe(0)
   })
 
-  it.each(['http', 'sse', 'responses', 'gemini'])('sends unsaved rules and both fallbacks for %s', async (format) => {
+  it.each(['http', 'sse', 'responses', 'gemini'] as const)('sends unsaved rules and both fallbacks for %s', async (format) => {
     const wrapper = await openRules()
     await wrapper.get('[data-rule-id="capacity"] [role="switch"]').trigger('click')
     await wrapper.get('[data-testid="bad_request_fallback"] [name="message"]').setValue('Review the input.')
     await wrapper.get('[data-testid="fallback"] [name="code"]').setValue('retry_later')
     await wrapper.get('[data-testid="gateway-preview-status"]').setValue(429)
     await wrapper.get('[data-testid="gateway-preview-diagnostic"]').setValue('CAPACITY exhausted')
-    await wrapper.get('[data-testid="gateway-preview-format"]').setValue(format)
+    await wrapper.get('[data-testid="gateway-preview-format"]').trigger('click')
+    const labels = { http: 'HTTP JSON', sse: 'SSE', responses: 'Responses SSE', gemini: 'Gemini JSON' }
+    const option = wrapper.findAll('[role="option"]').find(item => item.text() === labels[format])
+    expect(option).toBeDefined()
+    await option!.trigger('click')
     await wrapper.get('[data-testid="gateway-preview-form"]').trigger('submit')
     await flushPromises()
     const expected = settings()
@@ -291,11 +295,11 @@ describe('error handling tabs', () => {
   it('opens client mapping first, preserves its draft across tabs and confirms discarding on close', async () => {
     const wrapper = mount(ErrorPassthroughRulesModal, { props: { show: true }, global: { stubs } })
     await flushPromises()
-    expect(wrapper.get('[data-testid="public-errors-tab"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('[role="tab"][data-value="public"]').attributes('aria-selected')).toBe('true')
     await wrapper.get('[data-rule-id="capacity"] [role="switch"]').trigger('click')
-    await wrapper.get('[data-testid="upstream-errors-tab"]').trigger('click')
+    await wrapper.get('[role="tab"][data-value="upstream"]').trigger('click')
     await flushPromises()
-    await wrapper.get('[data-testid="public-errors-tab"]').trigger('click')
+    await wrapper.get('[role="tab"][data-value="public"]').trigger('click')
     expect(mocks.getSettings).toHaveBeenCalledTimes(1)
     expect(wrapper.get('[data-rule-id="capacity"] [role="switch"]').attributes('aria-checked')).toBe('false')
     await wrapper.get('[data-testid="error-rules-close"]').trigger('click')

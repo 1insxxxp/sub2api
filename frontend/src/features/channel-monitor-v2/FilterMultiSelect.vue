@@ -118,7 +118,7 @@ onBeforeUnmount(() => panel.value?.hidePopover?.())
 .filter-menu { min-width: 0; }
 .filter-trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-height: max(var(--p-target), var(--p-size-control-default)); padding: 6px 12px; border: 1px solid var(--p-color-border-control); border-radius: var(--p-radius-control); background: var(--p-color-surface); color: var(--p-color-text); font: var(--p-type-label); justify-content: space-between; text-align: start; }
 .filter-trigger:hover { background: var(--p-color-hover); }
-.filter-trigger[aria-expanded="true"] { color: var(--p-color-brand); border-color: currentColor; }
+.filter-trigger[aria-expanded="true"] { color: var(--p-color-text); border-color: var(--p-color-border-control); background: var(--p-color-active); }
 .filter-trigger:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
 .filter-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filter-dropdown { display: none; position: fixed; inset: auto; margin: 0; padding: 0; z-index: var(--p-layer-popover); border: 1px solid var(--p-color-border-control); border-radius: var(--p-radius-surface); background: var(--p-color-surface); color: var(--p-color-text); box-shadow: var(--p-color-shadow-popover); overflow: auto; overscroll-behavior: contain; }

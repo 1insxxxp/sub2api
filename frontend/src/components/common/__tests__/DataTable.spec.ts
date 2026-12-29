@@ -595,4 +595,55 @@ describe('DataTable', () => {
 
     expect(wrapper.emitted('update:selectedKeys')?.at(-1)?.[0]).toEqual([99, 1, 2])
   })
+
+  it('resizes desktop columns with pointer and keyboard input and restores the configured width', async () => {
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'message', label: 'Message', width: 120, minWidth: 80, maxWidth: 200 }],
+        data: [{ id: 1, message: 'Request completed' }],
+        resizableColumns: true
+      }
+    })
+    const separator = wrapper.get('[role="separator"]')
+    const header = wrapper.get('th')
+
+    expect(separator.attributes('aria-label')).toBe('common.resizeColumn')
+    expect(separator.attributes('aria-valuenow')).toBe('120')
+    expect(header.element.style.width).toBe('120px')
+
+    await separator.trigger('pointerdown', { button: 0, pointerId: 1, clientX: 100 })
+    await separator.trigger('pointermove', { pointerId: 1, clientX: 130 })
+    expect(separator.attributes('aria-valuenow')).toBe('150')
+    expect(header.element.style.width).toBe('150px')
+
+    await separator.trigger('keydown', { key: 'ArrowRight' })
+    expect(separator.attributes('aria-valuenow')).toBe('166')
+    await separator.trigger('keydown', { key: 'ArrowLeft', shiftKey: true })
+    expect(separator.attributes('aria-valuenow')).toBe('102')
+    await separator.trigger('keydown', { key: 'Home' })
+    expect(separator.attributes('aria-valuenow')).toBe('120')
+
+    await separator.trigger('pointerdown', { button: 0, pointerId: 2, clientX: 100 })
+    await separator.trigger('pointermove', { pointerId: 2, clientX: 180 })
+    expect(separator.attributes('aria-valuenow')).toBe('200')
+    await separator.trigger('pointerup', { pointerId: 2, clientX: 180 })
+    await separator.trigger('dblclick')
+    expect(separator.attributes('aria-valuenow')).toBe('120')
+    wrapper.unmount()
+  })
+
+  it('keeps column resize handles out of the mobile record layout', () => {
+    stubMobileMatchMedia()
+    const wrapper = mount(DataTable, {
+      props: {
+        columns: [{ key: 'message', label: 'Message', width: 120, minWidth: 80 }],
+        data: [{ id: 1, message: 'Request completed' }],
+        mobileLayout: { title: 'message', summary: [] },
+        resizableColumns: true
+      }
+    })
+
+    expect(wrapper.find('[role="separator"]').exists()).toBe(false)
+    expect(wrapper.get('[data-mobile-table-row]').text()).toContain('Request completed')
+  })
 })

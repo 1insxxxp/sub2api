@@ -99,17 +99,17 @@ const createAdminUser = (overrides: Partial<AdminUser> = {}): AdminUser => ({
 })
 
 const DataTableStub = {
-  props: ['columns', 'data', 'selectedKeys', 'mobileLayout'],
-  emits: ['sort', 'update:selectedKeys'],
+  props: ['columns', 'data', 'rows', 'selectedKeys', 'mobileLayout'],
+  emits: ['sort', 'update:sort', 'update:selectedKeys'],
   template: `
     <div>
       <div data-test="columns">{{ columns.map(col => col.key).join(',') }}</div>
-      <div data-test="row-order">{{ data.map(row => row.email).join(',') }}</div>
-      <div data-test="row-state">{{ data.map(row => [row.id, row.status, row.current_concurrency].join(':')).join(',') }}</div>
+      <div data-test="row-order">{{ (rows || data || []).map(row => row.email).join(',') }}</div>
+      <div data-test="row-state">{{ (rows || data || []).map(row => [row.id, row.status, row.current_concurrency].join(':')).join(',') }}</div>
       <div data-test="selected-keys">{{ (selectedKeys || []).join(',') }}</div>
-      <button data-test="sort-last-used" @click="$emit('sort', 'last_used_at', 'desc')">sort</button>
+      <button data-test="sort-last-used" @click="$emit('update:sort', { key: 'last_used_at', direction: 'desc' })">sort</button>
       <button
-        v-for="row in data"
+        v-for="row in (rows || data || [])"
         :key="'select-' + row.id"
         :data-test="'select-' + row.id"
         @click="$emit('update:selectedKeys', Array.from(new Set([...(selectedKeys || []), row.id])))"
@@ -119,7 +119,7 @@ const DataTableStub = {
       <template v-for="col in columns" :key="col.key">
         <slot :name="'header-' + col.key" :column="col" />
       </template>
-      <div v-for="row in data" :key="row.id">
+      <div v-for="row in (rows || data || [])" :key="row.id">
         <slot name="cell-balance" :value="row.balance" :row="row" />
         <slot name="cell-last_used_at" :value="row.last_used_at" :row="row" />
         <div data-test="attribute-cell"><slot name="cell-attr_7" :row="row" /></div>
@@ -164,8 +164,10 @@ const mountBulkDeleteView = (attachTo?: HTMLElement) => mount(UsersView, {
         template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
       },
       DataTable: DataTableStub,
+      PDataTable: DataTableStub,
       AdminListToolbar: AdminListToolbarStub,
       Pagination: PaginationStub,
+      PPagination: PaginationStub,
       ConfirmDialog: {
         props: ['show', 'message'],
         emits: ['confirm', 'cancel'],
@@ -386,7 +388,8 @@ describe('admin UsersView', () => {
     expect(toolbar.props('filterId')).toBe('users-list-filters')
     expect(wrapper.get('[data-test="toolbar-search"]').find('input').exists()).toBe(true)
     expect(wrapper.get('[data-test="toolbar-search"]').find('select-stub').exists()).toBe(false)
-    expect(wrapper.get('[data-test="toolbar-filters"]').findAll('select-stub')).toHaveLength(4)
+    expect(wrapper.get('[data-test="toolbar-filters"]').findAll('.p-select-trigger')).toHaveLength(2)
+    expect(wrapper.get('[data-test="toolbar-filters"]').findAll('select-stub')).toHaveLength(2)
     expect(wrapper.get('[data-test="toolbar-filters"]').get('input[placeholder="Region"]').element).toHaveProperty('value', 'North')
     const actions = wrapper.get('[data-test="toolbar-actions"]')
     await actions.get('button[title="common.refresh"]').trigger('click')
@@ -422,9 +425,7 @@ describe('admin UsersView', () => {
     await flushPromises()
 
     const table = wrapper.findComponent(DataTableStub)
-    expect(table.props('mobileLayout')).toEqual({
-      title: 'email', subtitle: 'username', status: 'status', summary: ['balance', 'usage', 'concurrency', 'last_used_at']
-    })
+    expect(table.props('mobileLayout')).toBe('records')
     expect(table.props('columns').map((column: { key: string }) => column.key)).toEqual([
       'email', 'id', 'username', 'notes', 'registration_ip', 'last_login_ip', 'attr_7', 'role',
       'groups', 'subscriptions', 'balance', 'balance_platform_quota', 'usage', 'usage_anthropic',
@@ -432,7 +433,7 @@ describe('admin UsersView', () => {
       'last_used_at', 'created_at', 'actions'
     ])
     expect(wrapper.get('[data-test="attribute-cell"]').text()).toBe('North')
-    expect(table.props('data')[0]).toMatchObject(createAdminUser())
+    expect(table.props('rows')[0]).toMatchObject(createAdminUser())
     wrapper.unmount()
   })
 
@@ -606,7 +607,9 @@ describe('admin UsersView', () => {
             template: '<div><div data-test="filters-shell" class="admin-toolbar-surface"><slot name="filters" /></div><slot name="table" /><slot name="pagination" /></div>'
           },
           DataTable: DataTableStub,
+          PDataTable: DataTableStub,
           Pagination: true,
+          PPagination: PaginationStub,
           ConfirmDialog: true,
           EmptyState: true,
           GroupBadge: true,
@@ -658,7 +661,9 @@ describe('admin UsersView', () => {
             template: '<div><div data-test="filters-shell" class="admin-toolbar-surface"><slot name="filters" /></div><slot name="table" /><slot name="pagination" /></div>'
           },
           DataTable: DataTableStub,
+          PDataTable: DataTableStub,
           Pagination: true,
+          PPagination: PaginationStub,
           ConfirmDialog: true,
           EmptyState: true,
           GroupBadge: true,
@@ -701,7 +706,9 @@ describe('admin UsersView', () => {
             template: '<div><div data-test="filters-shell" class="admin-toolbar-surface"><slot name="filters" /></div><slot name="table" /><slot name="pagination" /></div>'
           },
           DataTable: DataTableStub,
+          PDataTable: DataTableStub,
           Pagination: true,
+          PPagination: PaginationStub,
           ConfirmDialog: true,
           EmptyState: true,
           GroupBadge: true,
@@ -776,7 +783,9 @@ describe('admin UsersView', () => {
             template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
           },
           DataTable: DataTableStub,
+          PDataTable: DataTableStub,
           Pagination: true,
+          PPagination: PaginationStub,
           ConfirmDialog: true,
           EmptyState: true,
           GroupBadge: true,
@@ -885,7 +894,9 @@ describe('admin UsersView', () => {
             template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
           },
           DataTable: DataTableStub,
+          PDataTable: DataTableStub,
           Pagination: PaginationStub,
+          PPagination: PaginationStub,
           ConfirmDialog: true,
           EmptyState: true,
           GroupBadge: true,

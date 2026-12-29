@@ -107,8 +107,8 @@ def check(browser, args, width, theme):
     verify('invites')
     check_pager()
     assert calls[-1][1]['search'] == [EMAIL] and calls[-1][1]['start_at'] == ['2026-12-12']
-    expect(row.locator('.aff-rates')).to_contain_text('8%')
-    expect(row.locator('.aff-rates')).not_to_contain_text('实际返利比例')
+    expect(row.locator('.aff-rates')).to_contain_text('实际返利比例 8%')
+    expect(row.locator('.aff-rates')).to_contain_text('自定义覆盖 -')
     toolbar.locator('.p-filters button').click()
     expect(date).to_have_value('')
     expect(row).to_be_visible()
@@ -120,7 +120,14 @@ def check(browser, args, width, theme):
     expect(row.locator('.aff-reversal')).to_be_visible()
     page.goto(base + 'transfers')
     verify('transfers')
-    expect(toolbar.locator('[data-test=affiliate-withdraw-open]')).to_be_visible()
+    toolbar.locator('[data-test=affiliate-withdraw-open]').click()
+    dialog = page.locator('.p-dialog[open]')
+    expect(dialog).to_be_visible()
+    expect(dialog.locator('[data-test=withdraw-user-search]')).to_be_visible()
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'transfers-withdraw-{width}-{theme}.png')
+    dialog.get_by_role('button', name='取消', exact=True).click()
+    expect(page.locator('.p-dialog[open]')).to_have_count(0)
     expect(row).to_contain_text('$5.00')
     assert not errors, errors
     context.close()

@@ -492,6 +492,9 @@ export interface SystemSettings {
   default_user_rpm_limit: number;
   default_subscriptions: DefaultSubscriptionSetting[];
   model_ranking_group_ids: number[];
+  model_ranking_gemini_group_ids: number[];
+  model_ranking_claude_group_ids: number[];
+  model_ranking_token_weight: number;
   auth_source_default_email_balance?: number;
   auth_source_default_email_concurrency?: number;
   auth_source_default_email_subscriptions?: DefaultSubscriptionSetting[];
@@ -869,6 +872,9 @@ export interface UpdateSettingsRequest {
   default_user_rpm_limit?: number;
   default_subscriptions?: DefaultSubscriptionSetting[];
   model_ranking_group_ids?: number[];
+  model_ranking_gemini_group_ids?: number[];
+  model_ranking_claude_group_ids?: number[];
+  model_ranking_token_weight?: number;
   auth_source_default_email_balance?: number;
   auth_source_default_email_concurrency?: number;
   auth_source_default_email_subscriptions?: DefaultSubscriptionSetting[];

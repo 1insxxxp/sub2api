@@ -1331,19 +1331,4 @@ h2 { font: var(--p-type-section); }
   .purchase-grid { gap: var(--p-space-16); }
   .selection, .summary { padding: var(--p-space-16); }
 }
-@media (max-width: 639px) {
-  /* Keep the fixed support rail outside the checkout column on narrow screens. */
-  .purchase-page { padding-inline-end: 32px; }
-  .purchase-page.purchase { width: calc(100% - 16px) !important; }
-  :global(html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > .purchase-page.purchase) {
-    width: calc(100% - 16px) !important;
-  }
-}
-@media (min-width: 640px) and (max-width: 1023px) {
-  .purchase-page { padding-inline-end: 52px; }
-  .purchase-page.purchase { width: calc(100% - 16px) !important; }
-  :global(html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > .purchase-page.purchase) {
-    width: calc(100% - 16px) !important;
-  }
-}
 </style>

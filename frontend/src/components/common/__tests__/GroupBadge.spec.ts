@@ -83,4 +83,18 @@ describe('GroupBadge', () => {
     expect(wrapper.text()).toContain('1.5x')
     expect(wrapper.text()).not.toContain('1.50x')
   })
+
+  it('keeps the name and rate on one line when legacy callers request wrapping', () => {
+    const wrapper = mountBadge({
+      name: 'A very long group name that should be truncated on mobile',
+      rateMultiplier: 1.5,
+      wrapName: true
+    })
+    const name = wrapper.get('[data-test="group-badge-name"]')
+
+    expect(wrapper.classes()).toContain('flex-nowrap')
+    expect(wrapper.classes()).toContain('whitespace-nowrap')
+    expect(name.classes()).toEqual(expect.arrayContaining(['min-w-0', 'truncate', 'whitespace-nowrap']))
+    expect(wrapper.get('.group-badge-wrap').exists()).toBe(true)
+  })
 })

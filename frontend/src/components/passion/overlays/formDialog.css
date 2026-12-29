@@ -215,7 +215,7 @@
 .p-form-dialog.modal-overlay :is(.input:focus, .select-trigger-open):not(.input-error, .select-trigger-error, [aria-invalid="true"]) {
   outline: none;
   border-color: var(--p-color-input-focus);
-  box-shadow: 0 0 0 1px var(--p-color-input-focus-ring);
+  box-shadow: var(--p-control-focus-shadow);
 }
 @media (max-width: 639px) {
   .p-form-dialog:not([data-side], .p-confirm-dialog) {

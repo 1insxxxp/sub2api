@@ -2,31 +2,31 @@
   <AppLayout>
     <div class="admin-operations announcements-workbench space-y-4">
       <TablePageLayout passion>
+      <template #header>
+        <PPageHeader :title="t('admin.announcements.title')" />
+      </template>
       <template #filters>
         <AdminListToolbar inline-filters filter-id="announcement-list-filters" :active-filters="filters.status ? 1 : 0">
           <!-- Left: Search + Filters -->
           <template #search>
-            <div class="relative w-full sm:w-64">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-              />
-              <input
+            <div class="w-full min-w-0 sm:w-64">
+              <PSearchInput
                 v-model="searchQuery"
-                type="text"
+                :label="t('admin.announcements.searchAnnouncements')"
+                :clear-label="t('common.clear')"
                 :placeholder="t('admin.announcements.searchAnnouncements')"
-                class="input pl-10"
-                @input="handleSearch"
+                @search="handleSearch"
               />
             </div>
           </template>
           <template #filters>
-            <Select passion
+            <PSelect
+              :label="t('admin.announcements.allStatus')"
               v-model="filters.status"
               :options="statusFilterOptions"
+              :placeholder="t('admin.announcements.allStatus')"
               class="w-40"
-              @change="handleStatusChange"
+              @update:model-value="handleStatusChange"
             />
           </template>
 
@@ -34,7 +34,7 @@
           <template #actions>
             <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadAnnouncements" />
             <PButton @click="openCreateDialog" variant="primary">
-              <Icon name="plus" size="md" class="mr-1" />
+              <template #leading><PIcon name="plus" /></template>
               {{ t('admin.announcements.createAnnouncement') }}
             </PButton>
           </template>
@@ -42,65 +42,51 @@
       </template>
 
       <template #table>
-        <DataTable passion :desktop-breakpoint="1024"
+        <PDataTable :desktop-from="1024"
           :columns="columns"
-          :mobile-layout="{ title: 'title', status: 'status', summary: ['notify_mode', 'targeting'] }"
-          :data="announcements"
+          :rows="announcements"
+          row-key="id"
+          :caption="t('admin.announcements.title')"
+          mobile-layout="records"
+          :sort="tableSort"
           :loading="loading"
-          :server-side-sort="true"
-          default-sort-key="created_at"
-          default-sort-order="desc"
-          @sort="handleSort"
+          @update:sort="handleSort"
         >
           <template #cell-title="{ value, row, mobile }">
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <span class="font-medium text-gray-900 dark:text-white" :class="mobile ? 'announcement-mobile-title' : 'truncate'">{{ value }}</span>
+                <span class="announcement-title" :class="mobile ? 'announcement-mobile-title' : 'truncate'" :title="String(value)">{{ value }}</span>
               </div>
-              <div class="mt-1 flex items-center gap-2 text-xs text-gray-500 dark:text-dark-400">
+              <div class="announcement-meta mt-1 flex flex-wrap items-center gap-x-2">
                 <span>#{{ row.id }}</span>
-                <span class="text-gray-300 dark:text-dark-700">·</span>
-                <span>{{ formatDateTime(row.created_at) }}</span>
+                <template v-if="mobile">
+                  <span aria-hidden="true">·</span>
+                  <span>{{ formatDateTime(row.created_at) }}</span>
+                </template>
               </div>
             </div>
           </template>
 
           <template #cell-status="{ value }">
-            <span
-              :class="[
-                'badge',
-                value === 'active'
-                  ? 'badge-success'
-                  : value === 'draft'
-                    ? 'badge-gray'
-                    : 'badge-warning'
-              ]"
-            >
+            <PBadge :tone="value === 'active' ? 'success' : value === 'draft' ? 'neutral' : 'warning'">
               {{ statusLabel(value) }}
-            </span>
+            </PBadge>
           </template>
 
           <template #cell-notify_mode="{ row }">
-            <span
-              :class="[
-                'badge',
-                row.notify_mode === 'popup'
-                  ? 'badge-warning'
-                  : 'badge-gray'
-              ]"
-            >
+            <PBadge :tone="row.notify_mode === 'popup' ? 'warning' : 'neutral'">
               {{ row.notify_mode === 'popup' ? t('admin.announcements.notifyModeLabels.popup') : t('admin.announcements.notifyModeLabels.silent') }}
-            </span>
+            </PBadge>
           </template>
 
           <template #cell-targeting="{ row }">
-            <span class="text-sm text-gray-600 dark:text-gray-300">
+            <span class="announcement-detail">
               {{ targetingSummary(row.targeting) }}
             </span>
           </template>
 
           <template #cell-timeRange="{ row }">
-            <div class="text-sm text-gray-600 dark:text-gray-300">
+            <div class="announcement-detail">
               <div>
                 <span class="font-medium">{{ t('admin.announcements.form.startsAt') }}:</span>
                 <span class="ml-1">{{ row.starts_at ? formatDateTime(row.starts_at) : t('admin.announcements.timeImmediate') }}</span>
@@ -113,39 +99,15 @@
           </template>
 
           <template #cell-created_at="{ value }">
-            <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
+            <span class="announcement-meta">{{ formatDateTime(value) }}</span>
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="flex items-center space-x-1">
-              <button
-                @click="openPreview(row)"
-                class="admin-inline-action"
-                :title="t('admin.announcements.preview')"
-              >
-                <Icon name="eye" size="sm" />
-              </button>
-              <button
-                @click="openReadStatus(row)"
-                class="admin-inline-action"
-                :title="t('admin.announcements.readStatus')"
-              >
-                <Icon name="chartBar" size="sm" />
-              </button>
-              <button
-                @click="openEditDialog(row)"
-                class="admin-inline-action"
-                :title="t('common.edit')"
-              >
-                <Icon name="edit" size="sm" />
-              </button>
-              <button
-                @click="handleDelete(row)"
-                class="admin-inline-action admin-inline-action-danger"
-                :title="t('common.delete')"
-              >
-                <Icon name="trash" size="sm" />
-              </button>
+            <div class="announcement-actions">
+              <PIconButton icon="eye" :label="t('admin.announcements.preview')" @click="openPreview(row)" />
+              <PIconButton icon="chartBar" :label="t('admin.announcements.readStatus')" @click="openReadStatus(row)" />
+              <PIconButton icon="edit" :label="t('common.edit')" @click="openEditDialog(row)" />
+              <PIconButton icon="trash" class="admin-inline-action-danger" :label="t('common.delete')" @click="handleDelete(row)" />
             </div>
           </template>
 
@@ -158,63 +120,61 @@
               </template>
             </PEmptyState>
           </template>
-        </DataTable>
+        </PDataTable>
       </template>
 
       <template #pagination>
-        <Pagination passion
+        <PPagination
           v-if="pagination.total > 0"
           :page="pagination.page"
           :total="pagination.total"
           :page-size="pagination.page_size"
+          :page-size-options="[20, 50, 100]"
+          :label="t('pagination.navigation')"
+          :previous-label="t('pagination.previous')"
+          :next-label="t('pagination.next')"
+          :size-label="t('pagination.perPage')"
+          :page-label="page => t('pagination.goToPage', { page })"
           @update:page="handlePageChange"
-          @update:pageSize="handlePageSizeChange"
+          @update:page-size="handlePageSizeChange"
         />
       </template>
       </TablePageLayout>
     </div>
 
     <!-- Create/Edit Dialog -->
-    <BaseDialog
-      :show="showEditDialog"
+    <PDialog
+      :open="showEditDialog"
       :title="isEditing ? t('admin.announcements.editAnnouncement') : t('admin.announcements.createAnnouncement')"
+      :close-label="t('common.close')"
       width="wide"
       @close="closeEdit"
     >
       <form id="announcement-form" @submit.prevent="handleSave" class="space-y-4">
-        <div>
-          <label class="input-label">{{ t('admin.announcements.form.title') }}</label>
-          <input v-model="form.title" type="text" class="input" required />
-        </div>
+        <PFormField v-slot="{ controlId, describedBy }" :label="t('admin.announcements.form.title')" required>
+          <PInput :id="controlId" v-model="form.title" required :aria-describedby="describedBy" />
+        </PFormField>
 
-        <div>
-          <label class="input-label">{{ t('admin.announcements.form.content') }}</label>
-          <textarea v-model="form.content" rows="6" class="input" required></textarea>
+        <PFormField v-slot="{ controlId, describedBy }" :label="t('admin.announcements.form.content')" required>
+          <PTextarea :id="controlId" v-model="form.content" :rows="6" required :aria-describedby="describedBy" />
+        </PFormField>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <PFormField :label="t('admin.announcements.form.status')">
+            <PSelect v-model="form.status" :label="t('admin.announcements.form.status')" :options="statusOptions" />
+          </PFormField>
+          <PFormField :label="t('admin.announcements.form.notifyMode')" :help="t('admin.announcements.form.notifyModeHint')">
+            <PSelect v-model="form.notify_mode" :label="t('admin.announcements.form.notifyMode')" :options="notifyModeOptions" />
+          </PFormField>
         </div>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label class="input-label">{{ t('admin.announcements.form.status') }}</label>
-            <Select passion v-model="form.status" :options="statusOptions" />
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.announcements.form.notifyMode') }}</label>
-            <Select passion v-model="form.notify_mode" :options="notifyModeOptions" />
-            <p class="input-hint">{{ t('admin.announcements.form.notifyModeHint') }}</p>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label class="input-label">{{ t('admin.announcements.form.startsAt') }}</label>
-            <input v-model="form.starts_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
-            <p class="input-hint">{{ t('admin.announcements.form.startsAtHint') }}</p>
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.announcements.form.endsAt') }}</label>
-            <input v-model="form.ends_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
-            <p class="input-hint">{{ t('admin.announcements.form.endsAtHint') }}</p>
-          </div>
+          <PFormField :label="t('admin.announcements.form.startsAt')" :help="t('admin.announcements.form.startsAtHint')">
+            <PInput v-model="form.starts_at_str" type="datetime-local" max="9999-12-31T23:59" />
+          </PFormField>
+          <PFormField :label="t('admin.announcements.form.endsAt')" :help="t('admin.announcements.form.endsAtHint')">
+            <PInput v-model="form.ends_at_str" type="datetime-local" max="9999-12-31T23:59" />
+          </PFormField>
         </div>
 
         <AnnouncementTargetingEditor
@@ -233,7 +193,7 @@
           </PButton>
         </div>
       </template>
-    </BaseDialog>
+    </PDialog>
 
     <!-- Delete Confirmation -->
     <ConfirmDialog
@@ -263,7 +223,7 @@
 </template>
 
 <script setup lang="ts">
-import { PButton, PEmptyState, PIcon, PIconButton } from '@/components/passion'
+import { PBadge, PButton, PDataTable, PEmptyState, PFormField, PIcon, PIconButton, PInput, PPageHeader, PPagination, PSearchInput, PSelect, PTextarea, PDialog, type PDataTableColumn } from '@/components/passion'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -271,17 +231,11 @@ import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { adminAPI } from '@/api/admin'
 import { formatDateTime, formatDateTimeLocalInput, parseDateTimeLocalInput } from '@/utils/format'
 import type { AdminGroup, Announcement, AnnouncementTargeting } from '@/types'
-import type { Column } from '@/components/common/types'
 
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
-import DataTable from '@/components/common/DataTable.vue'
-import Pagination from '@/components/common/Pagination.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import Select from '@/components/common/Select.vue'
-import Icon from '@/components/icons/Icon.vue'
 
 import AnnouncementTargetingEditor from '@/components/admin/announcements/AnnouncementTargetingEditor.vue'
 import AnnouncementReadStatusDialog from '@/components/admin/announcements/AnnouncementReadStatusDialog.vue'
@@ -309,6 +263,9 @@ const sortState = reactive({
   sort_by: 'created_at',
   sort_order: 'desc' as 'asc' | 'desc'
 })
+const tableSort = computed(() => sortState.sort_by
+  ? { key: sortState.sort_by, direction: sortState.sort_order }
+  : null)
 
 const statusFilterOptions = computed(() => [
   { value: '', label: t('admin.announcements.allStatus') },
@@ -328,14 +285,14 @@ const notifyModeOptions = computed(() => [
   { value: 'popup', label: t('admin.announcements.notifyModeLabels.popup') }
 ])
 
-const columns = computed<Column[]>(() => [
-  { key: 'title', label: t('admin.announcements.columns.title'), sortable: true },
-  { key: 'status', label: t('admin.announcements.columns.status'), sortable: true },
-  { key: 'notify_mode', label: t('admin.announcements.columns.notifyMode'), sortable: true },
-  { key: 'targeting', label: t('admin.announcements.columns.targeting') },
-  { key: 'timeRange', label: t('admin.announcements.columns.timeRange') },
-  { key: 'created_at', label: t('admin.announcements.columns.createdAt'), sortable: true },
-  { key: 'actions', label: t('admin.announcements.columns.actions') }
+const columns = computed<PDataTableColumn<Announcement>[]>(() => [
+  { key: 'title', label: t('admin.announcements.columns.title'), sortable: true, mobileRole: 'identity' },
+  { key: 'status', label: t('admin.announcements.columns.status'), sortable: true, mobileRole: 'status' },
+  { key: 'notify_mode', label: t('admin.announcements.columns.notifyMode'), sortable: true, mobileRole: 'summary' },
+  { key: 'targeting', label: t('admin.announcements.columns.targeting'), mobileRole: 'summary' },
+  { key: 'timeRange', label: t('admin.announcements.columns.timeRange'), mobileRole: 'detail' },
+  { key: 'created_at', label: t('admin.announcements.columns.createdAt'), sortable: true, mobileRole: 'hidden' },
+  { key: 'actions', label: t('admin.announcements.columns.actions'), mobileRole: 'actions' }
 ])
 
 const statusLabel = (status: string) => {
@@ -365,8 +322,8 @@ async function loadAnnouncements() {
     const res = await adminAPI.announcements.list(pagination.page, pagination.page_size, {
       status: filters.status || undefined,
       search: searchQuery.value || undefined,
-      sort_by: sortState.sort_by,
-      sort_order: sortState.sort_order
+      sort_by: sortState.sort_by || undefined,
+      sort_order: sortState.sort_by ? sortState.sort_order : undefined
     }, { signal })
 
     if (signal.aborted || currentController !== requestController) return
@@ -411,20 +368,23 @@ function handleStatusChange() {
   loadAnnouncements()
 }
 
-function handleSort(key: string, order: 'asc' | 'desc') {
-  sortState.sort_by = key
-  sortState.sort_order = order
+function handleSort(sort: { key: string; direction: 'asc' | 'desc' } | null) {
+  sortState.sort_by = sort?.key ?? ''
+  sortState.sort_order = sort?.direction ?? 'asc'
   pagination.page = 1
   loadAnnouncements()
 }
 
 let searchDebounceTimer: number | null = null
-function handleSearch() {
+function handleSearch({ reason }: { reason: 'input' | 'enter' | 'clear' }) {
   if (searchDebounceTimer) window.clearTimeout(searchDebounceTimer)
-  searchDebounceTimer = window.setTimeout(() => {
+  const refresh = () => {
+    searchDebounceTimer = null
     pagination.page = 1
     loadAnnouncements()
-  }, 300)
+  }
+  if (reason === 'input') searchDebounceTimer = window.setTimeout(refresh, 300)
+  else refresh()
 }
 
 // ===== Create/Edit dialog =====
@@ -632,8 +592,13 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.announcement-title { font-weight: 500; color: var(--p-color-text); }
+.announcement-meta { color: var(--p-color-text-secondary); font: var(--p-type-caption); font-variant-numeric: tabular-nums; }
+.announcement-detail { color: var(--p-color-text-secondary); font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.announcement-actions { display: flex; align-items: center; gap: 4px; }
 .announcement-mobile-title { overflow-wrap: anywhere; white-space: normal; }
-@media (max-width: 639px) {
-  .announcements-workbench :deep(.admin-record-actions button) { min-width: 44px; min-height: 44px; }
+@media (max-width: 1023px), (pointer: coarse) {
+  .announcement-actions { flex-wrap: wrap; }
+  .announcement-actions button { min-width: 44px; min-height: 44px; }
 }
 </style>

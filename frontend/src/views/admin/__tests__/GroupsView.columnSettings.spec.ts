@@ -213,9 +213,9 @@ const mountView = async (attachTo?: HTMLElement) => {
       stubs: {
         AppLayout: AppLayoutStub,
         TablePageLayout: TablePageLayoutStub,
-        DataTable: DataTableStub,
+        PDataTable: DataTableStub,
         AdminListToolbar: AdminListToolbarStub,
-        Pagination: true,
+        PPagination: true,
         BaseDialog: BaseDialogStub,
         ConfirmDialog: true,
         EmptyState: true,
@@ -297,7 +297,7 @@ describe('admin GroupsView column settings', () => {
       expect.objectContaining({ is_exclusive: undefined }),
       expect.anything(),
     )
-    expect(wrapper.find('select').text()).not.toContain('admin.groups.allGroups')
+    expect(wrapper.findAll('.p-select-trigger')).toHaveLength(2)
   })
 
   afterEach(() => {
@@ -333,10 +333,13 @@ describe('admin GroupsView column settings', () => {
     expect(toolbar.props('filterId')).toBe('groups-list-filters')
     expect(wrapper.get('[data-test="toolbar-search"]').find('input').exists()).toBe(true)
     expect(wrapper.get('[data-test="toolbar-search"]').find('select').exists()).toBe(false)
-    const filters = wrapper.get('[data-test="toolbar-filters"]').findAll('select')
-    expect(filters).toHaveLength(3)
-    await filters[0].setValue('openai')
-    await filters[2].setValue('false')
+    const filterComponents = wrapper
+      .get('[data-test="toolbar-filters"]')
+      .findAllComponents({ name: 'PSelect' })
+    expect(filterComponents).toHaveLength(3)
+
+    await filterComponents[0].setValue('openai')
+    await filterComponents[2].setValue('false')
     await flushPromises()
     expect(toolbar.props('activeFilters')).toBe(2)
     expect(listGroups).toHaveBeenLastCalledWith(
@@ -360,15 +363,18 @@ describe('admin GroupsView column settings', () => {
     wrapper.unmount()
   })
 
-  it('passes mobile billing and capacity summaries while retaining every visible column and row', async () => {
+  it('uses Passion record layout while retaining every visible column and row', async () => {
     localStorage.setItem('group-hidden-columns', '[]')
     localStorage.setItem('group-column-settings-version', '2')
     const wrapper = await mountView()
     const table = wrapper.findComponent(DataTableStub)
-    expect(table.props('mobileLayout')).toEqual({
-      title: 'name', subtitle: 'id', leading: 'platform', status: 'status',
-      summary: ['rate_multiplier', 'capacity', 'billing_type', 'usage']
-    })
+    expect(table.props('mobileLayout')).toBe('records')
+    expect(table.props('columns')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'name', mobileRole: 'identity' }),
+      expect.objectContaining({ key: 'status', mobileRole: 'status' }),
+      expect.objectContaining({ key: 'usage', mobileRole: 'summary' }),
+      expect.objectContaining({ key: 'actions', mobileRole: 'actions' }),
+    ]))
     expect(columnKeys(wrapper)).toEqual([
       'name', 'id', 'platform', 'billing_type', 'rate_multiplier', 'is_exclusive',
       'account_count', 'capacity', 'usage', 'status', 'actions'

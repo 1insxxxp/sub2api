@@ -15,6 +15,7 @@ type CustomMenuItem struct {
 	URL            string `json:"url"`
 	PageSlug       string `json:"page_slug,omitempty"`
 	OpenMode       string `json:"open_mode,omitempty"`
+	Section        string `json:"section,omitempty"`
 	Visibility     string `json:"visibility"` // "user" or "admin"
 	SortOrder      int    `json:"sort_order"`
 	HideOpenButton bool   `json:"hide_open_button,omitempty"`
@@ -190,6 +191,9 @@ type SystemSettings struct {
 	DefaultUserRPMLimit          int                          `json:"default_user_rpm_limit"`
 	DefaultSubscriptions         []DefaultSubscriptionSetting `json:"default_subscriptions"`
 	ModelRankingGroupIDs         []int64                      `json:"model_ranking_group_ids"`
+	ModelRankingGeminiGroupIDs   []int64                      `json:"model_ranking_gemini_group_ids"`
+	ModelRankingClaudeGroupIDs   []int64                      `json:"model_ranking_claude_group_ids"`
+	ModelRankingTokenWeight      float64                      `json:"model_ranking_token_weight"`
 
 	// Model fallback configuration
 	EnableModelFallback      bool   `json:"enable_model_fallback"`

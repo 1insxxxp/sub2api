@@ -33,17 +33,22 @@ const TablePageLayoutStub = {
   template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>',
 }
 
-const DataTableStub = {
-  props: ['columns', 'data'],
+const PDataTableStub = {
+  props: ['columns', 'rows', 'caption'],
   template: `
     <table>
-      <tr v-for="(row, index) in data" :key="index" :data-test="'row-' + index">
+      <tr v-for="(row, index) in rows" :key="index" :data-test="'row-' + index">
         <td v-for="column in columns" :key="column.key" :data-test="'cell-' + column.key">
-          <slot :name="'cell-' + column.key" :row="row" />
+          <slot :name="'cell-' + column.key" :row="row" :value="row[column.key]" :mobile="false" />
         </td>
       </tr>
     </table>
   `,
+}
+
+const PDialogStub = {
+  props: ['open'],
+  template: '<div v-if="open" data-test="user-overview-dialog"><slot /></div>',
 }
 
 const WithdrawDialogStub = {
@@ -60,11 +65,11 @@ function mountTable(type: 'invites' | 'rebates' | 'transfers') {
       stubs: {
         AppLayout: { template: '<main><slot /></main>' },
         TablePageLayout: TablePageLayoutStub,
-        DataTable: DataTableStub,
+        PDataTable: PDataTableStub,
         Pagination: true,
         Icon: true,
         OrderStatusBadge: true,
-        BaseDialog: true,
+        PDialog: PDialogStub,
         AffiliateOfflineWithdrawDialog: WithdrawDialogStub,
       },
     },
@@ -106,6 +111,23 @@ describe('AdminAffiliateRecordsTable', () => {
     await flushPromises()
     expect(wrapper.get('[data-test="cell-amount"]').text()).toContain('25.00')
     expect(listTransferRecords).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'recent', page: 1 }))
+    wrapper.unmount()
+  })
+
+  it('keeps remote sorting and the existing per-list preference key', async () => {
+    listTransferRecords.mockResolvedValue(page([]))
+    const wrapper = mountTable('transfers')
+    await flushPromises()
+
+    wrapper.findComponent(PDataTableStub).vm.$emit('update:sort', { key: 'amount', direction: 'asc' })
+    await flushPromises()
+
+    expect(listTransferRecords).toHaveBeenLastCalledWith(expect.objectContaining({
+      sort_by: 'amount',
+      sort_order: 'asc',
+      page: 1,
+    }))
+    expect(localStorage.getItem('admin-affiliate-transfers-table-sort')).toBe('{"key":"amount","order":"asc"}')
     wrapper.unmount()
   })
 

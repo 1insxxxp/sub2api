@@ -20,11 +20,4 @@ const appearance = usePassionAppearance()
 
 <style scoped>
 .balance-transfer-page { display: grid; gap: var(--p-space-16); min-width: 0; }
-@media (max-width: 639px) {
-  /* Keep the fixed support rail outside the transfer form on narrow screens. */
-  .balance-transfer-page { padding-inline-end: 32px; }
-}
-@media (min-width: 640px) and (max-width: 1023px) {
-  .balance-transfer-page { padding-inline-end: 52px; }
-}
 </style>

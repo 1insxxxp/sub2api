@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import OpsOpenAITokenStatsCard from '../OpsOpenAITokenStatsCard.vue'
-import { PPagination, PSegmentedControl } from '@/components/passion'
+import { PDataTable, PPagination, PSegmentedControl } from '@/components/passion'
 
 const mockGetOpenAITokenStats = vi.fn()
 
@@ -141,6 +141,26 @@ const sampleResponse = {
 describe('OpsOpenAITokenStatsCard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('uses the shared data table for desktop and mobile token records', async () => {
+    mockGetOpenAITokenStats.mockResolvedValue(sampleResponse)
+    const wrapper = mount(OpsOpenAITokenStatsCard, { props: { refreshToken: 0 } })
+    await flushPromises()
+
+    const table = wrapper.getComponent(PDataTable)
+    expect(table.props('rows')).toHaveLength(1)
+    expect(table.props('columns').map((column: { key: string }) => column.key)).toEqual([
+      'model',
+      'request_count',
+      'avg_tokens_per_sec',
+      'avg_first_token_ms',
+      'total_output_tokens',
+      'avg_duration_ms',
+      'requests_with_first_token'
+    ])
+    expect(table.props('desktopFrom')).toBe(768)
+    wrapper.unmount()
   })
 
   it('默认不限定平台并展示各平台模型的统计', async () => {

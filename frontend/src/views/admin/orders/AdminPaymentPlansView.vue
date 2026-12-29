@@ -1,21 +1,30 @@
 <template>
   <AppLayout>
-    <div class="admin-operations space-y-4">
-      <!-- Actions -->
-      <div class="flex items-center justify-end gap-2">
-        <PIconButton icon="refresh" :label="t('common.refresh')" :loading="plansLoading" @click="loadPlans" />
-        <PButton @click="openPlanEdit(null)" variant="primary">{{ t('payment.admin.createPlan') }}</PButton>
-      </div>
+    <TablePageLayout v-bind="appearance" passion class="passion-ui payment-plans">
+      <template #header>
+        <PPageHeader :title="t('nav.paymentPlans')">
+          <template #actions>
+            <PIconButton icon="refresh" :label="t('common.refresh')" :loading="plansLoading" @click="loadPlans" />
+            <PButton variant="primary" @click="openPlanEdit(null)">
+              <template #leading><PIcon name="plus" /></template>
+              {{ t('payment.admin.createPlan') }}
+            </PButton>
+          </template>
+        </PPageHeader>
+      </template>
 
-      <!-- Plans Table -->
-      <DataTable passion :desktop-breakpoint="1024" :columns="planColumns" :mobile-layout="{ title: 'name', status: 'for_sale', summary: ['price', 'validity_days', 'group_id'] }" :data="plans" :loading="plansLoading">
+      <template #table>
+      <PDataTable :columns="planColumns" :rows="plans" :loading="plansLoading" row-key="id" :caption="t('nav.paymentPlans')" :desktop-from="768" mobile-layout="records">
+        <template #empty>
+          <PEmptyState :title="t('payment.admin.noData')" illustration="empty" />
+        </template>
         <template #cell-name="{ value, row }">
-          <span class="text-sm font-medium" :class="getPlanNameClass(row.group_id)">{{ value }}</span>
+          <span class="payment-plan-name" :class="getPlanNameClass(row.group_id)">{{ value }}</span>
         </template>
         <template #cell-group_id="{ value }">
-          <span v-if="isGroupMissing(value)" class="text-sm">
-            <span class="text-gray-400">#{{ value }}</span>
-            <span class="ml-1 badge badge-danger">{{ t('payment.admin.groupMissing') }}</span>
+          <span v-if="isGroupMissing(value)" class="payment-plan-group-missing">
+            <span>#{{ value }}</span>
+            <PBadge tone="danger">{{ t('payment.admin.groupMissing') }}</PBadge>
           </span>
           <GroupBadge
             v-else-if="getGroup(value)"
@@ -23,47 +32,31 @@
             :platform="getGroup(value)!.platform"
             :rate-multiplier="getGroup(value)!.rate_multiplier"
           />
-          <span v-else class="text-sm text-gray-400">-</span>
+          <span v-else class="payment-plan-secondary">-</span>
         </template>
         <template #cell-price="{ value, row }">
-          <div class="text-sm">
-            <span class="font-medium text-gray-900 dark:text-white">{{ planCurrencySymbol(row.currency) }}{{ (value ?? 0).toFixed(2) }}</span>
-            <span v-if="row.currency" class="ml-1 text-xs text-gray-400">{{ row.currency }}</span>
-            <span v-if="row.original_price" class="ml-1 text-xs text-gray-400 line-through">{{ planCurrencySymbol(row.currency) }}{{ row.original_price.toFixed(2) }}</span>
+          <div class="payment-plan-price">
+            <strong>{{ planCurrencySymbol(row.currency) }}{{ (value ?? 0).toFixed(2) }}</strong>
+            <span v-if="row.currency" class="payment-plan-secondary">{{ row.currency }}</span>
+            <span v-if="row.original_price" class="payment-plan-original-price">{{ planCurrencySymbol(row.currency) }}{{ row.original_price.toFixed(2) }}</span>
           </div>
         </template>
         <template #cell-validity_days="{ value, row }">
-          <span class="text-sm">{{ value }} {{ t('payment.admin.' + (row.validity_unit || 'days')) }}</span>
+          <span class="payment-plan-secondary">{{ value }} {{ t('payment.admin.' + (row.validity_unit || 'days')) }}</span>
         </template>
         <template #cell-for_sale="{ value, row }">
-          <button
-            type="button"
-            :class="[
-              'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              value ? 'bg-primary-500' : 'bg-gray-300 dark:bg-dark-600'
-            ]"
-            @click="toggleForSale(row)"
-          >
-            <span :class="[
-              'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-              value ? 'translate-x-4' : 'translate-x-0'
-            ]" />
-          </button>
+          <PSwitch :model-value="value" :label="`${t('payment.admin.forSale')} · ${row.name}`" hide-label
+            :loading="pendingSaleIds.has(row.id)" @update:model-value="toggleForSale(row)" />
         </template>
-        <template #cell-actions="{ row }">
-          <div class="flex items-center gap-2">
-            <button @click="openPlanEdit(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400">
-              <Icon name="edit" size="sm" />
-              <span class="text-xs">{{ t('common.edit') }}</span>
-            </button>
-            <button @click="confirmDeletePlan(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400">
-              <Icon name="trash" size="sm" />
-              <span class="text-xs">{{ t('common.delete') }}</span>
-            </button>
+        <template #row-actions="{ row }">
+          <div class="payment-plan-actions">
+            <PIconButton icon="edit" :label="t('common.edit')" @click="openPlanEdit(row)" />
+            <PIconButton icon="trash" :label="t('common.delete')" class="admin-inline-action-danger" @click="confirmDeletePlan(row)" />
           </div>
         </template>
-      </DataTable>
-    </div>
+      </PDataTable>
+      </template>
+    </TablePageLayout>
 
     <!-- Plan Edit Dialog -->
     <PlanEditDialog :show="showPlanDialog" :plan="editingPlan" :groups="groups" :payment-config="paymentConfig" @close="showPlanDialog = false" @saved="loadPlans" />
@@ -73,7 +66,7 @@
 </template>
 
 <script setup lang="ts">
-import { PButton, PIconButton } from '@/components/passion'
+import { PBadge, PButton, PDataTable, PEmptyState, PIcon, PIconButton, PPageHeader, PSwitch, type PDataTableColumn } from '@/components/passion'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -83,18 +76,18 @@ import { extractI18nErrorMessage } from '@/utils/apiError'
 import adminAPI from '@/api/admin'
 import type { SubscriptionPlan } from '@/types/payment'
 import type { AdminGroup } from '@/types'
-import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import DataTable from '@/components/common/DataTable.vue'
+import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import PlanEditDialog from './PlanEditDialog.vue'
 import { currencySymbol } from '@/components/payment/currency'
 import { platformTextClass } from '@/utils/platformColors'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const appearance = usePassionAppearance()
 
 function planCurrencySymbol(currency?: string): string {
   return currencySymbol(currency || 'USD')
@@ -136,20 +129,21 @@ function getPlanNameClass(groupId: number): string {
 
 const plansLoading = ref(false)
 const plans = ref<SubscriptionPlan[]>([])
+const pendingSaleIds = ref(new Set<number>())
 const showPlanDialog = ref(false)
 const showDeletePlanDialog = ref(false)
 const editingPlan = ref<SubscriptionPlan | null>(null)
 const deletingPlanId = ref<number | null>(null)
 
-const planColumns = computed((): Column[] => [
-  { key: 'id', label: 'ID' },
-  { key: 'name', label: t('payment.admin.planName') },
-  { key: 'group_id', label: t('payment.admin.group') },
-  { key: 'price', label: t('payment.admin.price') },
-  { key: 'validity_days', label: t('payment.admin.validity') },
-  { key: 'for_sale', label: t('payment.admin.forSale') },
-  { key: 'sort_order', label: t('payment.admin.sortOrder') },
-  { key: 'actions', label: t('common.actions') },
+const planColumns = computed((): PDataTableColumn[] => [
+  { key: 'id', label: 'ID', mobileRole: 'detail' },
+  { key: 'name', label: t('payment.admin.planName'), mobileRole: 'identity' },
+  { key: 'group_id', label: t('payment.admin.group'), mobileRole: 'summary' },
+  { key: 'price', label: t('payment.admin.price'), mobileRole: 'summary', align: 'end' },
+  { key: 'validity_days', label: t('payment.admin.validity'), mobileRole: 'summary' },
+  { key: 'for_sale', label: t('payment.admin.forSale'), mobileRole: 'status' },
+  { key: 'sort_order', label: t('payment.admin.sortOrder'), mobileRole: 'detail', align: 'end' },
+  { key: 'actions', label: t('common.actions'), mobileRole: 'actions', align: 'end' },
 ])
 
 async function loadPlans() {
@@ -176,11 +170,16 @@ function openPlanEdit(plan: SubscriptionPlan | null) {
 
 /** Quick toggle for_sale from the list */
 async function toggleForSale(plan: SubscriptionPlan) {
+  if (pendingSaleIds.value.has(plan.id)) return
+  const next = !plan.for_sale
+  pendingSaleIds.value.add(plan.id)
   try {
-    await adminPaymentAPI.updatePlan(plan.id, { for_sale: !plan.for_sale })
-    plan.for_sale = !plan.for_sale
+    await adminPaymentAPI.updatePlan(plan.id, { for_sale: next })
+    plan.for_sale = next
   } catch (err: unknown) {
     appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+  } finally {
+    pendingSaleIds.value.delete(plan.id)
   }
 }
 
@@ -199,3 +198,21 @@ onMounted(() => {
   loadPlans()
 })
 </script>
+
+<style scoped>
+.payment-plans { min-width: 0; }
+.payment-plans :deep(.p-data-table) { min-width: 0; }
+.payment-plan-name { display: block; min-width: 0; color: var(--p-color-text); font: var(--p-type-label); font-weight: 600; overflow-wrap: anywhere; }
+.payment-plan-group-missing { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: var(--p-space-8); color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.payment-plan-price { display: grid; min-width: 0; justify-items: end; gap: 2px; font-variant-numeric: tabular-nums; }
+.payment-plan-price strong { color: var(--p-color-text); font: var(--p-type-label); font-weight: 600; }
+.payment-plan-secondary { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.payment-plan-original-price { color: var(--p-color-text-tertiary); font: var(--p-type-caption); text-decoration: line-through; }
+.payment-plan-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--p-space-4); }
+@media (max-width: 767px) {
+  .payment-plans :deep(.p-page-header .p-actions) { width: 100%; justify-content: space-between; }
+  .payment-plans :deep(.p-page-header .p-actions .p-button) { flex: 1 1 auto; }
+  .payment-plan-price { justify-items: start; }
+  .payment-plan-actions { justify-content: flex-start; }
+}
+</style>

@@ -1,70 +1,68 @@
 <template>
   <BaseDialog :show="show" :title="dialogTitle" width="narrow" @close="handleClose">
     <!-- QR Code + Polling State -->
-    <div v-if="!success" class="flex flex-col items-center space-y-4">
+    <div v-if="!success" class="payment-qr-dialog">
       <!-- QR Code mode -->
       <template v-if="qrUrl">
-        <div class="rounded-2xl bg-white p-4 shadow-sm dark:bg-dark-800">
+        <div class="payment-qr-code">
           <canvas ref="qrCanvas" class="mx-auto"></canvas>
         </div>
-        <p v-if="scanHint" class="text-center text-sm text-gray-500 dark:text-gray-400">
+        <p v-if="scanHint" class="payment-qr-hint">
           {{ scanHint }}
         </p>
       </template>
       <!-- Popup window waiting mode (no QR code) -->
       <template v-else>
-        <div class="flex flex-col items-center py-4">
-          <div class="h-10 w-10 animate-spin rounded-full border-4 border-primary-500 border-t-transparent"></div>
-          <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.payInNewWindowHint') }}</p>
-          <button v-if="payUrl" class="btn btn-secondary mt-3 text-sm" @click="reopenPopup">
+        <div class="payment-qr-popup-wait">
+          <PSpinner :size="24" :label="t('common.loading')" announce />
+          <p class="payment-qr-hint">{{ t('payment.qr.payInNewWindowHint') }}</p>
+          <PButton v-if="payUrl" variant="secondary" size="compact" @click="reopenPopup">
             {{ t('payment.qr.openPayWindow') }}
-          </button>
+          </PButton>
         </div>
       </template>
       <!-- Countdown -->
-      <div v-if="expired" class="text-center">
-        <p class="text-lg font-medium text-red-500">{{ t('payment.qr.expired') }}</p>
+      <div v-if="expired" class="payment-qr-countdown payment-qr-countdown-expired">
+        <p>{{ t('payment.qr.expired') }}</p>
       </div>
-      <div v-else class="text-center">
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ qrUrl ? t('payment.qr.expiresIn') : '' }}</p>
-        <p class="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">{{ countdownDisplay }}</p>
-        <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">{{ t('payment.qr.waitingPayment') }}</p>
+      <div v-else class="payment-qr-countdown">
+        <p class="payment-qr-hint">{{ qrUrl ? t('payment.qr.expiresIn') : '' }}</p>
+        <p class="payment-qr-countdown-value">{{ countdownDisplay }}</p>
+        <p class="payment-qr-caption">{{ t('payment.qr.waitingPayment') }}</p>
       </div>
     </div>
     <!-- Success State -->
-    <div v-else class="flex flex-col items-center space-y-4 py-4">
-      <div class="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-        <Icon name="check" size="lg" class="text-green-500" />
+    <div v-else class="payment-qr-dialog payment-qr-success">
+      <div class="payment-qr-success-icon">
+        <PIcon name="check" size="large" />
       </div>
-      <p class="text-lg font-bold text-gray-900 dark:text-white">{{ t('payment.result.success') }}</p>
-      <div v-if="paidOrder" class="w-full rounded-xl bg-gray-50 p-4 dark:bg-dark-800">
-        <div class="space-y-2 text-sm">
-          <div class="flex justify-between">
-            <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.orderId') }}</span>
-            <span class="font-medium text-gray-900 dark:text-white">#{{ paidOrder.id }}</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.amount') }}</span>
-            <span class="font-medium text-gray-900 dark:text-white">{{ creditedAmountSymbol }}{{ paidOrder.amount.toFixed(2) }}</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500 dark:text-gray-400">{{ t('payment.orders.payAmount') }}</span>
-            <span class="font-medium text-gray-900 dark:text-white">{{ paymentAmountSymbol(paidOrder) }}{{ paidOrder.pay_amount.toFixed(2) }}</span>
-          </div>
+      <p class="payment-qr-success-title">{{ t('payment.result.success') }}</p>
+      <div v-if="paidOrder" class="payment-qr-order-summary">
+        <div class="payment-qr-order-row">
+          <span class="payment-qr-hint">{{ t('payment.orders.orderId') }}</span>
+          <span>#{{ paidOrder.id }}</span>
+        </div>
+        <div class="payment-qr-order-row">
+          <span class="payment-qr-hint">{{ t('payment.orders.amount') }}</span>
+          <span>{{ creditedAmountSymbol }}{{ paidOrder.amount.toFixed(2) }}</span>
+        </div>
+        <div class="payment-qr-order-row">
+          <span class="payment-qr-hint">{{ t('payment.orders.payAmount') }}</span>
+          <span>{{ paymentAmountSymbol(paidOrder) }}{{ paidOrder.pay_amount.toFixed(2) }}</span>
         </div>
       </div>
     </div>
     <template #footer>
-      <div class="flex justify-end gap-3">
-        <button v-if="!success && !expired" class="btn btn-secondary" :disabled="cancelling" @click="handleCancel">
+      <div class="payment-qr-actions">
+        <PButton v-if="!success && !expired" variant="secondary" :disabled="cancelling" @click="handleCancel">
           {{ cancelling ? t('common.processing') : t('payment.qr.cancelOrder') }}
-        </button>
-        <button v-if="success" class="btn btn-primary" @click="handleDone">
+        </PButton>
+        <PButton v-if="success" @click="handleDone">
           {{ t('common.confirm') }}
-        </button>
-        <button v-if="expired" class="btn btn-primary" @click="handleClose">
+        </PButton>
+        <PButton v-if="expired" @click="handleClose">
           {{ t('payment.result.backToRecharge') }}
-        </button>
+        </PButton>
       </div>
     </template>
   </BaseDialog>
@@ -74,7 +72,7 @@
 import { ref, computed, watch, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PIcon, PSpinner } from '@/components/passion'
 import { usePaymentStore } from '@/stores/payment'
 import { useAppStore } from '@/stores'
 import { paymentAPI } from '@/api/payment'
@@ -310,3 +308,81 @@ watch(qrUrl, () => renderQR())
 
 onUnmounted(() => cleanup())
 </script>
+
+<style scoped>
+.payment-qr-dialog {
+  display: grid;
+  justify-items: center;
+  gap: var(--p-space-16);
+  min-width: 0;
+  padding-block: var(--p-space-8);
+  color: var(--p-color-text);
+  text-align: center;
+}
+.payment-qr-code {
+  display: grid;
+  place-items: center;
+  padding: var(--p-space-16);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface-raised);
+  box-shadow: var(--p-color-shadow-popover);
+}
+.payment-qr-code canvas { display: block; max-width: min(220px, 100%); height: auto; }
+.payment-qr-hint, .payment-qr-caption {
+  margin: 0;
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-caption);
+}
+.payment-qr-popup-wait {
+  display: grid;
+  justify-items: center;
+  gap: var(--p-space-12);
+  padding-block: var(--p-space-12);
+}
+.payment-qr-countdown { display: grid; justify-items: center; gap: var(--p-space-4); }
+.payment-qr-countdown-value {
+  margin: 0;
+  color: var(--p-color-text);
+  font: 600 1.75rem/1.2 var(--p-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.payment-qr-countdown-expired { color: var(--p-color-danger); font: 500 var(--p-type-body); }
+.payment-qr-countdown-expired p { margin: 0; }
+.payment-qr-success { padding-block: var(--p-space-12); }
+.payment-qr-success-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--p-radius-round);
+  background: var(--p-color-success-soft);
+  color: var(--p-color-success);
+}
+.payment-qr-success-title { margin: 0; font: 600 1.125rem/1.4 var(--p-font-sans); }
+.payment-qr-order-summary {
+  display: grid;
+  width: 100%;
+  gap: var(--p-space-8);
+  padding: var(--p-space-12);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface-muted);
+  text-align: start;
+}
+.payment-qr-order-row {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--p-space-12);
+  font: var(--p-type-body);
+  font-variant-numeric: tabular-nums;
+}
+.payment-qr-order-row > :last-child { min-width: 0; overflow-wrap: anywhere; text-align: end; }
+.payment-qr-actions { display: flex; justify-content: flex-end; gap: var(--p-space-8); width: 100%; }
+@media (max-width: 639px) {
+  .payment-qr-actions { flex-direction: column-reverse; }
+  .payment-qr-actions .p-button { width: 100%; }
+}
+</style>

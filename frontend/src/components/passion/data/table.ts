@@ -9,6 +9,7 @@ export interface PDataTableColumn<Row = any> {
   align?: 'start' | 'end' | 'center'
   width?: number
   minWidth?: number
+  maxWidth?: number
   sortable?: boolean
   mobileRole: PDataTableMobileRole
   formatter?: (row: Row) => string
@@ -26,6 +27,7 @@ export function toDataTableColumns<Row>(columns: readonly PDataTableColumn<Row>[
     align: column.align,
     width: column.width,
     minWidth: column.minWidth,
+    maxWidth: column.maxWidth,
     sortable: column.sortable,
     mobileHidden: column.mobileRole === 'hidden',
     formatter: column.formatter ? (_value: unknown, row: any) => column.formatter!(row) : undefined

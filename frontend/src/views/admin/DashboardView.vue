@@ -1,12 +1,16 @@
 <template>
   <AppLayout>
     <div class="passion-ui admin-dashboard" v-bind="appearance">
-      <nav class="dashboard-shortcuts" :aria-label="t('admin.dashboard.quickActions')">
-        <PButton variant="ghost" @click="router.push('/admin/accounts')"><template #leading><Icon name="server" size="sm" /></template>{{ t('admin.dashboard.manageAccounts') }}</PButton>
-        <PButton variant="ghost" @click="router.push('/admin/users')"><template #leading><Icon name="users" size="sm" /></template>{{ t('admin.dashboard.manageUsers') }}</PButton>
-        <PButton variant="ghost" @click="router.push('/admin/groups')"><template #leading><Icon name="grid" size="sm" /></template>{{ t('admin.dashboard.groupPricing') }}</PButton>
-        <PButton v-if="canUseBatchImage" variant="ghost" @click="router.push('/batch-image')"><template #leading><Icon name="sparkles" size="sm" /></template>{{ t('admin.dashboard.batchImage') }}</PButton>
-      </nav>
+      <PPageHeader :title="t('admin.dashboard.title')">
+        <template #actions>
+          <nav class="dashboard-shortcuts" :aria-label="t('admin.dashboard.quickActions')">
+            <PButton variant="ghost" @click="router.push('/admin/accounts')"><template #leading><Icon name="server" size="sm" /></template>{{ t('admin.dashboard.manageAccounts') }}</PButton>
+            <PButton variant="ghost" @click="router.push('/admin/users')"><template #leading><Icon name="users" size="sm" /></template>{{ t('admin.dashboard.manageUsers') }}</PButton>
+            <PButton variant="ghost" @click="router.push('/admin/groups')"><template #leading><Icon name="grid" size="sm" /></template>{{ t('admin.dashboard.groupPricing') }}</PButton>
+            <PButton v-if="canUseBatchImage" variant="ghost" @click="router.push('/batch-image')"><template #leading><Icon name="sparkles" size="sm" /></template>{{ t('admin.dashboard.batchImage') }}</PButton>
+          </nav>
+        </template>
+      </PPageHeader>
       <div v-if="loading && !stats" class="dashboard-metrics" :aria-label="t('common.loading')" aria-busy="true">
         <PSkeleton v-for="item in 8" :key="item" :lines="3" animated />
       </div>
@@ -110,7 +114,6 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { useAppStore } from '@/stores/app'
 
 const { t } = useI18n()
 import { adminAPI } from '@/api/admin'
@@ -122,7 +125,7 @@ import type {
   UserSpendingRankingItem
 } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { PButton, PChartFrame, PEmptyState, PErrorState, PIconButton, PInlineAlert, PSegmentedControl, PSkeleton, PStat, PTable } from '@/components/passion'
+import { PButton, PChartFrame, PEmptyState, PErrorState, PIconButton, PInlineAlert, PPageHeader, PSegmentedControl, PSkeleton, PStat, PTable } from '@/components/passion'
 import { usePassionAppearance, usePassionColors } from '@/composables/usePassionAppearance'
 import AutoRefreshButton from '@/components/common/AutoRefreshButton.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -157,7 +160,6 @@ ChartJS.register(
   Filler
 )
 
-const appStore = useAppStore()
 const router = useRouter()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 const stats = ref<DashboardStats | null>(null)
@@ -472,7 +474,6 @@ const loadDashboardSnapshot = async (includeStats: boolean, range: DashboardRang
   } catch (error) {
     if (controller.signal.aborted || currentSeq !== chartLoadSeq) return
     dashboardError.value = true
-    appStore.showError(t('admin.dashboard.failedToLoad'))
     console.error('Error loading dashboard snapshot:', error)
   } finally {
     if (currentSeq === chartLoadSeq) {
@@ -609,12 +610,32 @@ onUnmounted(() => {
 
 <style scoped>
 .admin-dashboard { display: grid; min-width: 0; gap: 24px; color: var(--p-color-text); }
-.dashboard-shortcuts { display: flex; flex-wrap: wrap; gap: 4px 8px; }
-.dashboard-shortcuts :deep(.p-button) { color: var(--p-color-text-secondary); }
-.dashboard-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-width: 0; }
-.dashboard-metric { min-width: 0; padding: 16px 24px; border-inline-start: 1px solid var(--p-color-border-subtle); }
-.dashboard-metric:first-child { padding-inline-start: 0; border-inline-start: 0; }
-.dashboard-metric:last-child { padding-inline-end: 0; }
+.admin-dashboard :deep(.p-page-header) { align-items: center; margin-block-end: 0; }
+.dashboard-shortcuts { display: flex; flex-wrap: wrap; gap: 4px; }
+.dashboard-shortcuts :deep(.p-button) {
+  min-height: var(--p-size-control-compact);
+  padding-inline: var(--p-space-8);
+  border: 1px solid transparent;
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text-secondary);
+}
+.dashboard-shortcuts :deep(.p-button:hover) { border-color: var(--p-color-border-subtle); color: var(--p-color-text); }
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-width: 0;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-border-subtle);
+}
+.dashboard-metric {
+  min-width: 0;
+  min-height: 112px;
+  padding: var(--p-space-16) var(--p-space-20);
+  background: var(--p-color-surface);
+}
 .dashboard-metric :deep(.p-stat dd) { overflow-wrap: anywhere; }
 .dashboard-metric :deep(.p-help), .dashboard-metric-detail { margin-block-start: 8px; }
 .dashboard-secondary { padding-block-start: 8px; border-block-start: 1px solid var(--p-color-border-subtle); }
@@ -624,12 +645,24 @@ onUnmounted(() => {
 .dashboard-costs > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
 .dashboard-costs dt { color: var(--p-color-text-secondary); }
 .dashboard-costs dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.dashboard-analysis { display: grid; min-width: 0; gap: 24px; }
+.dashboard-analysis { display: grid; min-width: 0; gap: 16px; }
+.dashboard-analysis-controls {
+  padding: var(--p-space-8);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+}
 .dashboard-filter-row, .dashboard-chart-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .dashboard-filter-row { justify-content: space-between; }
 .dashboard-date-controls { min-width: 0; }
-.dashboard-charts-grid { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 24px; }
-.dashboard-charts-grid > :deep(*), .dashboard-user-trend { min-width: 0; padding-block-start: 16px; border-block-start: 1px solid var(--p-color-border-subtle); }
+.dashboard-charts-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-width: 0; gap: 16px; }
+.dashboard-charts-grid > :deep(*), .dashboard-user-trend {
+  min-width: 0;
+  padding: var(--p-space-16);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+}
 .dashboard-user-trend :deep(figcaption) { align-items: center; }
 .dashboard-user-trend :deep(figcaption > .p-segment) { margin-inline-start: auto; }
 .dashboard-user-plot { height: 288px; min-width: 0; }
@@ -644,10 +677,9 @@ onUnmounted(() => {
   .dashboard-charts-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 }
 @media (max-width: 1023px) {
-  .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 0; }
-  .dashboard-metric { padding: 8px 16px; }
-  .dashboard-metric:nth-child(odd) { padding-inline-start: 0; border-inline-start: 0; }
-  .dashboard-metric:nth-child(even) { padding-inline-end: 0; }
+  .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-metric { min-height: 104px; padding: var(--p-space-16); }
+  .dashboard-charts-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 639px) {
   .admin-dashboard { gap: 20px; }
@@ -660,10 +692,12 @@ onUnmounted(() => {
   .dashboard-chart-actions :deep(.dashboard-auto-refresh-action) { padding-inline: 8px; }
   .dashboard-user-trend :deep(figcaption > .p-segment) { margin-inline-start: 0; }
   .dashboard-user-plot { height: 256px; }
+  .dashboard-analysis-controls { padding: var(--p-space-4); }
 }
 @media (max-width: 359px) {
   .dashboard-metrics { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .dashboard-metric { padding: 0; border-inline-start: 0; }
+  .dashboard-metrics { gap: 1px; }
+  .dashboard-metric { min-height: 0; padding: var(--p-space-16); }
   .dashboard-costs > div { flex-wrap: nowrap; }
   .dashboard-chart-actions { justify-content: start; }
   .dashboard-chart-actions > :last-child { margin-inline-start: auto; }

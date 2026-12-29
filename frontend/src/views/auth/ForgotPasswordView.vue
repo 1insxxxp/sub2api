@@ -1,5 +1,5 @@
 <template>
-  <AuthLayout :title="t('auth.forgotPasswordTitle')" :description="isSubmitted ? undefined : t('auth.forgotPasswordHint')">
+  <AuthLayout appearance="login" :title="t('auth.forgotPasswordTitle')" :description="isSubmitted ? undefined : t('auth.forgotPasswordHint')">
     <div v-if="isSubmitted" class="entry-form">
       <PInlineAlert tone="success" :title="t('auth.resetEmailSent')">{{ t('auth.resetEmailSentHint') }}</PInlineAlert>
       <RouterLink to="/login" class="entry-link"><PIcon name="arrowLeft" />{{ t('auth.backToLogin') }}</RouterLink>

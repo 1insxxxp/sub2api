@@ -1,6 +1,7 @@
 <template>
   <AppLayout>
     <div class="passion-ui admin-workbench-page admin-workbench-console" v-bind="appearance">
+      <PPageHeader :title="t('adminWorkbench.title')" :description="t('adminWorkbench.description')" />
       <PInlineAlert v-if="accessFailed" tone="danger" urgent>
         {{ t('userSupport.errors.accessUnavailable') }}
         <template #actions><PButton @click="refreshWorkbenchAccess">{{ t('userSupport.permission.retry') }}</PButton></template>
@@ -43,7 +44,7 @@ import { useAuthStore } from '@/stores/auth'
 import { getWorkbenchAccess, type WorkbenchAccess } from '@/api/admin/userSupport'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BalanceTransferPanel from '@/components/redeem/BalanceTransferPanel.vue'
-import { PButton, PInlineAlert, PTabs, type Tab } from '@/components/passion'
+import { PButton, PInlineAlert, PPageHeader, PTabs, type Tab } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import SubAdminCommissionPanel from '@/components/admin/workbench/SubAdminCommissionPanel.vue'
 import AdminAffiliateLeaderboardPanel from '@/components/admin/workbench/AdminAffiliateLeaderboardPanel.vue'

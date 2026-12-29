@@ -1,6 +1,9 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <TablePageLayout passion>
+      <template #header>
+        <PPageHeader :title="t('nav.affiliateSummary')" />
+      </template>
       <template #filters>
         <PListToolbar class="aff-toolbar" :filter-label="t('common.filter')">
           <template #search>
@@ -18,15 +21,16 @@
       <template #table>
         <PErrorState v-if="errorMessage" role="alert" :title="t('common.error')" :message="errorMessage"
           retryable :retry-label="t('common.retry')" @retry="loadSummaries" />
-        <DataTable v-else
-          :columns="columns" :mobile-layout="{ title: 'inviter', summary: ['invited_count', 'qualified_invitee_count', 'total_rebate', 'available_quota'] }"
-          :data="summaries"
+        <PDataTable v-else
+          :columns="columns"
+          :rows="summaries"
+          row-key="inviter_id"
+          :caption="t('nav.affiliateSummary')"
+          :desktop-from="768"
+          mobile-layout="records"
+          :sort="tableSort"
           :loading="loading"
-          :server-side-sort="true"
-          default-sort-key="invited_count"
-          default-sort-order="desc"
-          :sort-storage-key="sortStorageKey"
-          @sort="handleSort"
+          @update:sort="handleSort"
         >
           <template #empty>
             <PEmptyState :title="t('common.noData')" :illustration="filters.search ? 'search' : 'empty'">
@@ -83,7 +87,7 @@
               </PButton>
             </div>
           </template>
-        </DataTable>
+        </PDataTable>
       </template>
 
       <template #pagination>
@@ -106,11 +110,9 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import { PButton, PEmptyState, PErrorState, PIconButton, PListToolbar, PSearchInput } from '@/components/passion'
+import { PButton, PDataTable, PEmptyState, PErrorState, PIconButton, PListToolbar, PPageHeader, PSearchInput, type PDataTableColumn, type PDataTableSort } from '@/components/passion'
 import { useAffiliateList } from './useAffiliateList'
-import type { Column } from '@/components/common/types'
 import { affiliatesAPI, type AffiliateInviterSummary, type ListAffiliateRecordsParams } from '@/api/admin/affiliates'
 import { formatDateTime as formatDisplayDateTime } from '@/utils/format'
 
@@ -148,17 +150,21 @@ function loadInitialSortState(): { sort_by: string; sort_order: 'asc' | 'desc' }
 }
 
 const sortState = reactive(loadInitialSortState())
+const tableSort = computed<PDataTableSort>(() => ({
+  key: sortState.sort_by,
+  direction: sortState.sort_order,
+}))
 
-const columns = computed<Column[]>(() => [
-  { key: 'inviter', label: t('admin.affiliates.summary.inviter'), sortable: true },
-  { key: 'invited_count', label: t('admin.affiliates.summary.invitedCount'), sortable: true },
-  { key: 'qualified_invitee_count', label: t('admin.affiliates.summary.qualifiedCount'), sortable: true },
-  { key: 'total_rebate', label: t('admin.affiliates.summary.totalRebate'), sortable: true },
-  { key: 'available_quota', label: t('admin.affiliates.summary.availableQuota'), sortable: true },
-  { key: 'transferred_amount', label: t('admin.affiliates.summary.transferredAmount'), sortable: true },
-  { key: 'rebate_record_count', label: t('admin.affiliates.summary.rebateRecordCount'), sortable: true },
-  { key: 'last_invited_at', label: t('admin.affiliates.summary.lastInvitedAt'), sortable: true },
-  { key: 'actions', label: t('common.actions') },
+const columns = computed<PDataTableColumn<AffiliateInviterSummary>[]>(() => [
+  { key: 'inviter', label: t('admin.affiliates.summary.inviter'), sortable: true, mobileRole: 'identity' },
+  { key: 'invited_count', label: t('admin.affiliates.summary.invitedCount'), sortable: true, mobileRole: 'summary' },
+  { key: 'qualified_invitee_count', label: t('admin.affiliates.summary.qualifiedCount'), sortable: true, mobileRole: 'summary' },
+  { key: 'total_rebate', label: t('admin.affiliates.summary.totalRebate'), sortable: true, mobileRole: 'summary' },
+  { key: 'available_quota', label: t('admin.affiliates.summary.availableQuota'), sortable: true, mobileRole: 'summary' },
+  { key: 'transferred_amount', label: t('admin.affiliates.summary.transferredAmount'), sortable: true, mobileRole: 'detail' },
+  { key: 'rebate_record_count', label: t('admin.affiliates.summary.rebateRecordCount'), sortable: true, mobileRole: 'detail' },
+  { key: 'last_invited_at', label: t('admin.affiliates.summary.lastInvitedAt'), sortable: true, mobileRole: 'detail' },
+  { key: 'actions', label: t('common.actions'), mobileRole: 'actions' },
 ])
 
 function buildParams(): ListAffiliateRecordsParams {
@@ -180,9 +186,14 @@ function resetFilters() {
   reloadFromFirstPage()
 }
 
-function handleSort(key: string, order: 'asc' | 'desc') {
-  sortState.sort_by = key
-  sortState.sort_order = order
+function handleSort(sort: PDataTableSort | null) {
+  sortState.sort_by = sort?.key ?? 'invited_count'
+  sortState.sort_order = sort?.direction ?? 'desc'
+  try {
+    localStorage.setItem(sortStorageKey, JSON.stringify({ key: sortState.sort_by, order: sortState.sort_order }))
+  } catch {
+    // Sorting still works when the browser blocks local storage.
+  }
   reloadFromFirstPage()
 }
 

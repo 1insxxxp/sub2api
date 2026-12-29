@@ -54,6 +54,15 @@ describe('AccountsView compiled mobile styles', () => {
     expect(declarations(mobileRule('.accounts-toolbar .p-search'))).toMatchObject({ flex: '1 1 100%', 'max-width': 'none' })
   })
 
+  it('keeps account actions content-sized and lets them wrap on narrow screens', () => {
+    expect(declarations(mobileRule('.account-table-actions'))).toMatchObject({
+      display: 'flex',
+      'flex-wrap': 'wrap',
+      width: '100%'
+    })
+    expect(declarations(mobileRule('.account-table-actions'))['grid-template-columns']).toBeUndefined()
+  })
+
   it('aligns detail components at the right edge while retaining the label column', () => {
     expect(declarations(mobileRule('.admin-record-detail'))).toMatchObject({
       'grid-template-columns': '5.25rem minmax(0, 1fr)',

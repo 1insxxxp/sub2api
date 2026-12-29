@@ -2,22 +2,18 @@
   <AppLayout>
     <div class="admin-operations admin-workbench-page users-workbench space-y-4">
       <TablePageLayout passion>
+      <template #header>
+        <PPageHeader :title="t('admin.users.title')" />
+      </template>
       <template #filters>
         <AdminListToolbar :active-filters="activeFilterCount" filter-id="users-list-filters" inline-filters>
           <template #search>
-            <div class="relative min-w-0 flex-1">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                v-model="searchQuery"
-                type="text"
+            <div class="min-w-0 flex-1">
+              <PSearchInput v-model="searchQuery"
                 :placeholder="t('admin.users.searchUsers')"
-                :aria-label="t('admin.users.searchUsers')"
-                class="input pl-10"
-                @input="handleSearch"
+                :label="t('admin.users.searchUsers')"
+                :clear-label="t('common.clear')"
+                @search="handleSearch"
               />
             </div>
           </template>
@@ -25,28 +21,30 @@
             <div class="users-list-filters admin-toolbar-group">
             <!-- Role Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('role')" class="w-full sm:w-32">
-              <Select passion
+              <PSelect
                 v-model="filters.role"
+                :label="t('admin.users.allRoles')"
                 :options="[
                   { value: '', label: t('admin.users.allRoles') },
                   { value: 'admin', label: t('admin.users.admin') },
                   { value: 'sub_admin', label: t('admin.users.roles.sub_admin') },
                   { value: 'user', label: t('admin.users.user') }
                 ]"
-                @change="applyFilter"
+                @update:model-value="applyFilter"
               />
             </div>
 
             <!-- Status Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('status')" class="w-full sm:w-32">
-              <Select passion
+              <PSelect
                 v-model="filters.status"
+                :label="t('admin.users.allStatus')"
                 :options="[
                   { value: '', label: t('admin.users.allStatus') },
                   { value: 'active', label: t('common.active') },
                   { value: 'disabled', label: t('admin.users.disabled') }
                 ]"
-                @change="applyFilter"
+                @update:model-value="applyFilter"
               />
             </div>
 
@@ -129,31 +127,25 @@
           <template #actions>
             <div class="users-list-actions">
               <!-- Refresh Button -->
-              <PButton
+              <PIconButton icon="refresh" variant="secondary"
                 @click="loadUsers"
-                :disabled="loading"
+                :loading="loading"
                 class="users-tool-button"
-                :title="t('common.refresh')"
-                :aria-label="t('common.refresh')"
-              >
-                <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-              </PButton>
+                :label="t('common.refresh')"
+              />
               <!-- Filter Settings Dropdown -->
               <div
                 class="relative"
                 ref="filterDropdownRef"
                 @keydown="handleToolbarDropdownKeydown('filter', $event)"
               >
-                <PButton
+                <PIconButton icon="menu" variant="secondary"
                   @click="showFilterDropdown = !showFilterDropdown"
                   class="users-tool-button"
-                  :title="t('admin.users.filterSettings')"
-                  :aria-label="t('admin.users.filterSettings')"
+                  :label="t('admin.users.filterSettings')"
                   :aria-expanded="showFilterDropdown"
                   aria-controls="users-filter-settings"
-                >
-                  <Icon name="menu" size="sm" />
-                </PButton>
+                />
                 <!-- Dropdown menu -->
                 <div
                   v-if="showFilterDropdown"
@@ -205,16 +197,13 @@
                 ref="columnDropdownRef"
                 @keydown="handleToolbarDropdownKeydown('columns', $event)"
               >
-                <PButton
+                <PIconButton icon="grid" variant="secondary"
                   @click="showColumnDropdown = !showColumnDropdown"
                   class="users-tool-button"
-                  :title="t('admin.users.columnSettings')"
-                  :aria-label="t('admin.users.columnSettings')"
+                  :label="t('admin.users.columnSettings')"
                   :aria-expanded="showColumnDropdown"
                   aria-controls="users-column-settings"
-                >
-                  <Icon name="grid" size="sm" />
-                </PButton>
+                />
                 <!-- Dropdown menu -->
                 <div
                   v-if="showColumnDropdown"
@@ -246,14 +235,11 @@
                 </div>
               </div>
               <!-- Attributes Config Button -->
-              <PButton
+              <PIconButton icon="cog" variant="secondary"
                 @click="showAttributesModal = true"
                 class="users-tool-button"
-                :title="t('admin.users.attributes.configButton')"
-                :aria-label="t('admin.users.attributes.configButton')"
-              >
-                <Icon name="cog" size="sm" />
-              </PButton>
+                :label="t('admin.users.attributes.configButton')"
+              />
               <PButton
                 @click="showCreateModal = true"
                 variant="primary" class="users-create-button"
@@ -324,16 +310,16 @@
               {{ t('admin.users.bulkLimits.action', { count: selectedCount }) }}
             </PButton>
 
-            <button
+            <PButton
               v-if="selectedCount > 0"
-              class="btn btn-danger users-batch-button"
+              variant="danger" class="users-batch-button"
               data-test="bulk-delete-users"
               :disabled="bulkDeleting"
               @click="bulkDeleteIds = [...selectedIds]"
             >
               <Icon name="trash" size="sm" />
               {{ t('admin.users.bulkDelete.action', { count: selectedCount }) }}
-            </button>
+            </PButton>
 
             </div>
           </template>
@@ -342,26 +328,17 @@
 
       <!-- Users Table -->
       <template #table>
-        <DataTable passion :desktop-breakpoint="1024"
-          :columns="columns"
-          :data="users"
-          :loading="loading"
-          :mobile-layout="{
-            title: 'email',
-            subtitle: 'username',
-            status: 'status',
-            summary: ['balance', 'usage', 'concurrency', 'last_used_at']
-          }"
+        <PDataTable
+          :columns="passionColumns"
+          :rows="users"
           row-key="id"
+          :caption="t('admin.users.title')"
+          mobile-layout="records"
+          :loading="loading"
           selectable
           :selected-keys="selectedIds"
-          :selection-label="getUserSelectionLabel"
-          :actions-count="7"
-          :server-side-sort="true"
-          default-sort-key="created_at"
-          default-sort-order="desc"
-          :sort-storage-key="USER_SORT_STORAGE_KEY"
-          @sort="handleSort"
+          :sort="{ key: sortState.sort_by, direction: sortState.sort_order }"
+          @update:sort="handleUserSort"
           @update:selected-keys="handleSelectedKeysUpdate"
         >
           <template #cell-email="{ value }">
@@ -427,9 +404,9 @@
           </template>
 
           <template #cell-role="{ value }">
-            <span :class="['badge', value === 'admin' ? 'badge-purple' : 'badge-gray']">
+            <PBadge :tone="value === 'admin' ? 'brand' : 'neutral'">
               {{ t('admin.users.roles.' + value) }}
-            </span>
+            </PBadge>
           </template>
 
           <template #cell-groups="{ row }">
@@ -746,18 +723,24 @@
               </template>
             </PEmptyState>
           </template>
-        </DataTable>
+        </PDataTable>
       </template>
 
       <!-- Pagination -->
       <template #pagination>
-      <Pagination passion
+      <PPagination
         v-if="pagination.total > 0"
         :page="pagination.page"
         :total="pagination.total"
         :page-size="pagination.page_size"
+        :page-size-options="[20, 50, 100]"
+        :label="t('pagination.navigation')"
+        :previous-label="t('pagination.previous')"
+        :next-label="t('pagination.next')"
+        :size-label="t('pagination.perPage')"
+        :page-label="page => t('pagination.goToPage', { page })"
         @update:page="handlePageChange"
-        @update:pageSize="handlePageSizeChange"
+        @update:page-size="handlePageSizeChange"
       />
       </template>
     </TablePageLayout>
@@ -798,7 +781,8 @@
 </template>
 
 <script setup lang="ts">
-import { PButton, PEmptyState, PIcon } from '@/components/passion'
+import { PBadge, PButton, PDataTable, PEmptyState, PIcon, PIconButton, PPageHeader, PPagination, PSearchInput, PSelect } from '@/components/passion'
+import type { PDataTableColumn, PDataTableSort } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -818,8 +802,6 @@ import { PMenu, type MenuItem } from '@/components/passion'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
-import DataTable from '@/components/common/DataTable.vue'
-import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import Select from '@/components/common/Select.vue'
@@ -1042,6 +1024,21 @@ const columns = computed<Column[]>(() =>
     col.key === 'email' || col.key === 'actions' || !hiddenColumns.has(col.key)
   )
 )
+
+const passionColumns = computed<PDataTableColumn<AdminUser>[]>(() => columns.value.map(column => ({
+  key: column.key,
+  label: column.label,
+  sortable: column.sortable,
+  mobileRole: column.key === 'email'
+    ? 'identity'
+    : column.key === 'status'
+      ? 'status'
+      : column.key === 'actions'
+        ? 'actions'
+        : ['balance', 'usage', 'concurrency', 'last_used_at'].includes(column.key)
+          ? 'summary'
+          : 'detail'
+})))
 
 const users = ref<AdminUser[]>([])
 const loading = ref(false)
@@ -1344,9 +1341,6 @@ const handleSelectedKeysUpdate = (keys: Array<string | number>) => {
   setSelectedIds(keys.filter((key): key is number => typeof key === 'number'))
 }
 
-const getUserSelectionLabel = (user: AdminUser) =>
-  t('admin.users.bulkLimits.selectUser', { email: user.email })
-
 // User attribute definitions and values
 const attributeDefinitions = ref<UserAttributeDefinition[]>([])
 const userAttributeValues = ref<Record<number, Record<number, string>>>({})
@@ -1624,12 +1618,14 @@ const handleBulkLimitsSuccess = async () => {
 }
 
 let searchTimeout: ReturnType<typeof setTimeout>
-const handleSearch = () => {
+const handleSearch = ({ reason }: { reason: 'input' | 'enter' | 'clear' }) => {
   clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
+  const search = () => {
     pagination.page = 1
     loadUsers()
-  }, 300)
+  }
+  if (reason === 'input') searchTimeout = setTimeout(search, 300)
+  else search()
 }
 
 const handlePageChange = (page: number) => {
@@ -1656,6 +1652,11 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
   }
   pagination.page = 1
   loadUsers()
+}
+
+const handleUserSort = (sort: PDataTableSort | null) => {
+  if (!sort) return
+  handleSort(sort.key, sort.direction)
 }
 
 const handleMobileSortOption = (key: string) => {
@@ -1897,7 +1898,7 @@ onUnmounted(() => {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--p-space-8);
 }
 
 .users-list-secondary {
@@ -1911,14 +1912,14 @@ onUnmounted(() => {
 }
 
 .users-list-count {
-  color: var(--workspace-muted);
+  color: var(--p-color-text-secondary);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
 .users-list-count strong {
   margin-inline-start: 0.25rem;
-  color: var(--workspace-ink);
+  color: var(--p-color-text);
   font-weight: 600;
 }
 
@@ -1927,7 +1928,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.375rem;
   margin-inline-start: auto;
-  color: var(--workspace-muted);
+  color: var(--p-color-text-secondary);
   font-size: 0.75rem;
   white-space: nowrap;
 }
@@ -1937,7 +1938,7 @@ onUnmounted(() => {
   align-items: center;
   min-width: 0;
   gap: 0.5rem;
-  color: var(--workspace-muted);
+  color: var(--p-color-text-secondary);
   font-size: 0.75rem;
 }
 
@@ -1950,22 +1951,22 @@ onUnmounted(() => {
 .users-mobile-sort-trigger {
   display: flex;
   width: 100%;
-  min-height: 2.25rem;
+  min-height: var(--p-size-touch-target);
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.375rem 0.625rem;
-  border: 1px solid var(--workspace-rule);
-  border-radius: 6px;
-  color: var(--workspace-ink);
-  background: var(--workspace-control);
+  border: 1px solid var(--p-color-border-control);
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text);
+  background: var(--p-color-surface);
   font-size: 0.75rem;
   text-align: left;
 }
 
 .users-mobile-sort-trigger svg {
   flex: none;
-  color: var(--workspace-muted);
+  color: var(--p-color-text-secondary);
 }
 
 .users-mobile-sort-menu {
@@ -1982,19 +1983,17 @@ onUnmounted(() => {
 }
 
 .users-list-actions .users-tool-button {
-  width: 2rem;
-  height: 2rem;
+  width: max(var(--p-target), var(--p-size-control-default));
+  height: max(var(--p-target), var(--p-size-control-default));
   padding: 0;
   flex: none;
 }
 
 .users-list-actions .users-create-button,
 .users-list-secondary .users-batch-button {
-  min-height: 2rem;
-  gap: 0.375rem;
-  padding: 0.375rem 0.625rem;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  min-height: max(var(--p-target), var(--p-size-control-default));
+  font: var(--p-type-body);
+  font-weight: 500;
   white-space: normal;
 }
 
@@ -2012,11 +2011,10 @@ onUnmounted(() => {
   height: 1.75rem;
   flex: none;
   place-items: center;
-  border: 1px solid var(--workspace-rule);
-  border-radius: 6px;
-  color: var(--workspace-muted);
-  background: linear-gradient(135deg, var(--workspace-highlight), transparent), var(--workspace-surface);
-  box-shadow: var(--workspace-shadow);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text-secondary);
+  background: var(--p-color-surface-muted);
 }
 
 .users-email {
@@ -2024,7 +2022,7 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .users-list-actions {
     display: contents;
   }
@@ -2056,15 +2054,15 @@ onUnmounted(() => {
     gap: 0.5rem;
     min-height: 2.75rem;
     padding: 0.625rem 0.75rem;
-    border: 1px solid var(--workspace-rule);
-    border-radius: 8px;
-    background: linear-gradient(125deg, var(--workspace-highlight), transparent 68%), var(--workspace-control);
-    box-shadow: var(--workspace-shadow);
+    border: 1px solid var(--p-color-border-subtle);
+    border-radius: var(--p-radius-surface);
+    background: var(--p-color-surface);
+    box-shadow: none;
   }
 
   .users-list-select-all {
     display: flex;
-    min-height: 2rem;
+    min-height: var(--p-size-touch-target);
   }
 
   .users-mobile-sort {
@@ -2078,10 +2076,10 @@ onUnmounted(() => {
     align-items: center;
     gap: 0.5rem;
     padding: 0.625rem;
-    border: 1px solid var(--workspace-rule);
-    border-radius: 8px;
-    background: linear-gradient(125deg, var(--workspace-highlight), transparent 68%), var(--workspace-control);
-    box-shadow: var(--workspace-shadow);
+    border: 1px solid var(--p-color-border-subtle);
+    border-radius: var(--p-radius-surface);
+    background: var(--p-color-surface);
+    box-shadow: none;
   }
 
   .users-selection-summary .users-list-count {

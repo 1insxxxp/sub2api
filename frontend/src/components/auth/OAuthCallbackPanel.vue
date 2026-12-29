@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PAvatar, PButton, PCheckbox, PFormField, PIcon, PInput, PSpinner } from '@/components/passion'
+import { PAvatar, PButton, PCheckbox, PFormField, PIcon, PInput, PPasswordInput, PSpinner } from '@/components/passion'
 
 const props = defineProps<{
   provider: 'linuxdo' | 'dingtalk' | 'oidc' | 'wechat'
@@ -93,8 +93,10 @@ const textProvider = computed(() => wechat.value ? 'oidc' : props.provider)
             autocomplete="username" :placeholder="t('auth.emailPlaceholder')" :disabled="busy" @keyup.enter="emit('login')" />
         </PFormField>
         <PFormField v-slot="field" :label="t('auth.passwordLabel')">
-          <PInput :id="field.controlId" v-model="password" :data-testid="`${provider}-bind-login-password`" type="password"
-            autocomplete="current-password" :placeholder="t('auth.passwordPlaceholder')" :disabled="busy" @keyup.enter="emit('login')" />
+          <PPasswordInput :id="field.controlId" v-model="password" :data-testid="`${provider}-bind-login-password`"
+            autocomplete="current-password" :placeholder="t('auth.passwordPlaceholder')" :disabled="busy"
+            :controls="field.controlId"
+            :show-label="t('auth.showPassword')" :hide-label="t('auth.hidePassword')" @keyup.enter="emit('login')" />
         </PFormField>
         <PButton variant="primary" class="entry-submit" :data-testid="`${provider}-bind-login-submit`" :loading="busy"
           :disabled="!email.trim() || !password" @click="emit('login')">{{ t(busy ? 'common.processing' : 'auth.oauthFlow.logInAndBind') }}</PButton>

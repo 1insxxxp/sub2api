@@ -2,6 +2,7 @@
 export default {
   channelMonitorV2: {
     title: 'Channel Monitor',
+    description: 'Review channel health, latency, cache, and error trends.',
     updating: 'Updating data',
     updatedTo: 'Updated to {time}',
     partialCoverage: 'Partial historical coverage',

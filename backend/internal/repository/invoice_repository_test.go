@@ -22,40 +22,42 @@ func TestInvoiceRepositoryCreateCalculatesRoundedFeeFromLockedOrders(t *testing.
 	mock.ExpectQuery(`(?s)SELECT po\.id, po\.pay_amount.*FOR UPDATE OF po`).
 		WithArgs(int64(42), pq.Array(orderIDs)).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "pay_amount", "amount", "bonus_amount", "currency", "created_at"}).
-			AddRow(101, 60.0, 60.0, 10.0, "CNY", createdAt).
-			AddRow(102, 40.0, 40.0, 0.0, "CNY", createdAt))
+			AddRow(101, 60.0, 300.0, 50.0, "CNY", createdAt).
+			AddRow(102, 40.0, 200.0, 0.0, "CNY", createdAt))
 	mock.ExpectQuery(`(?s)SELECT balance, gift_balance, online_principal`).
 		WithArgs(int64(42)).
-		WillReturnRows(sqlmock.NewRows([]string{"balance", "gift_balance", "online_principal"}).AddRow("10.0000", "1.0000", "9.0000"))
+		WillReturnRows(sqlmock.NewRows([]string{"balance", "gift_balance", "online_principal"}).AddRow("40.0000", "1.0000", "39.0000"))
 	mock.ExpectExec(`UPDATE users`).
 		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), int64(42), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery(`INSERT INTO invoice_applications`).
-		WithArgs(int64(42), "Example Ltd", "AB123456", "100", "CNY", "100", "4.5").
+		WithArgs(int64(42), "Example Ltd", "AB123456", "billing@example.com", "104.5", "4.5", "CNY", "500", "22.5").
 		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at", "updated_at"}).AddRow(88, createdAt, createdAt))
 	mock.ExpectExec(`INSERT INTO invoice_application_orders`).
-		WithArgs(int64(88), int64(101), 60.0, 60.0, "CNY").WillReturnResult(sqlmock.NewResult(0, 1))
+		WithArgs(int64(88), int64(101), 60.0, 300.0, "CNY").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`INSERT INTO invoice_application_orders`).
-		WithArgs(int64(88), int64(102), 40.0, 40.0, "CNY").WillReturnResult(sqlmock.NewResult(0, 1))
+		WithArgs(int64(88), int64(102), 40.0, 200.0, "CNY").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE payment_orders`).
 		WithArgs(int64(88), sqlmock.AnyArg(), int64(42)).WillReturnResult(sqlmock.NewResult(0, 2))
 	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM payment_orders`).
 		WithArgs(sqlmock.AnyArg(), int64(88)).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 	mock.ExpectExec(`INSERT INTO invoice_balance_deductions`).
-		WithArgs(int64(88), int64(42), "4.5", "1", sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WithArgs(int64(88), int64(42), "22.5", "1", sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 
 	application, err := NewInvoiceApplicationRepository(db).Create(context.Background(), 42, service.InvoiceCreateInput{
-		OrderIDs:   orderIDs,
-		Title:      "Example Ltd",
-		TaxpayerID: "AB123456",
+		OrderIDs:       orderIDs,
+		Title:          "Example Ltd",
+		TaxpayerID:     "AB123456",
+		RecipientEmail: "billing@example.com",
 	})
 
 	require.NoError(t, err)
-	require.Equal(t, 100.0, application.InvoiceAmount)
-	require.Equal(t, 4.5, application.BalanceDeduction)
+	require.Equal(t, 104.5, application.InvoiceAmount)
+	require.Equal(t, 4.5, application.FeeAmount)
+	require.Equal(t, 22.5, application.BalanceDeduction)
 	require.Equal(t, []int64{101, 102}, application.OrderIDs)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
@@ -86,9 +88,9 @@ func TestInvoiceRepositoryRejectedReviewRefundsFeeAndReleasesOrders(t *testing.T
 	mock.ExpectQuery(`SELECT ia\.id, ia\.user_id, ia\.invoice_type`).
 		WithArgs(int64(88)).
 		WillReturnRows(sqlmock.NewRows([]string{
-			"id", "user_id", "invoice_type", "title", "taxpayer_id", "invoice_item", "invoice_amount", "currency",
+			"id", "user_id", "invoice_type", "title", "taxpayer_id", "invoice_item", "receiver_email", "invoice_amount", "fee_amount", "currency",
 			"credited_amount", "balance_deduction", "status", "admin_note", "reviewed_by", "reviewed_at", "created_at", "updated_at", "order_ids",
-		}).AddRow(88, 42, "ordinary", "Example Ltd", "AB123456", "technical_service_fee", 100, "CNY", 100, 4.5, "rejected", "not accepted", 9, now, now, now, "{101,102}"))
+		}).AddRow(88, 42, "ordinary", "Example Ltd", "AB123456", "technical_service_fee", "billing@example.com", 104.5, 4.5, "CNY", 500, 22.5, "rejected", "not accepted", 9, now, now, now, "{101,102}"))
 	mock.ExpectCommit()
 
 	application, err := NewInvoiceApplicationRepository(db).Review(context.Background(), 88, 9, "rejected", "not accepted")
@@ -96,6 +98,6 @@ func TestInvoiceRepositoryRejectedReviewRefundsFeeAndReleasesOrders(t *testing.T
 	require.NoError(t, err)
 	require.Equal(t, "rejected", application.Status)
 	require.Equal(t, []int64{101, 102}, application.OrderIDs)
-	require.Equal(t, 4.5, application.BalanceDeduction)
+	require.Equal(t, 22.5, application.BalanceDeduction)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

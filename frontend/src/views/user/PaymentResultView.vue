@@ -465,7 +465,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.receipt { border-block: 1px solid var(--p-color-border-subtle); padding-block: var(--p-space-12); }
+.receipt { margin: 0; padding: var(--p-space-12) var(--p-space-16); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
 .receipt > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--p-space-12); align-items: baseline; padding-block: var(--p-space-6); }
 dt { color: var(--p-color-text-secondary); }
 dd { text-align: end; font-weight: 500; }

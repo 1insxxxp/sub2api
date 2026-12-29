@@ -2,6 +2,10 @@
 
 共享类型见 [公共契约](../interaction.md)。选择数据、查询、已删除项和权限由父层负责。所有选项值保持原类型，不按 label 反查 value。
 
+### 浏览器文字拖选
+
+文字拖选与下方控件的 `selected` 状态是两套视觉语义。文字拖选使用 Vercel 工作区截图中的中性高对比处理：浅色主题为浅灰底配深色字，深色主题为近白底配深色字；不使用 Passion 蓝或荧光绿。控件选中仍由各组件的 `aria-selected`、`aria-pressed` 或 checked 状态和中性表面表达。
+
 <a id="pselect"></a>
 ## PSelect
 
@@ -33,6 +37,8 @@ type Methods = FocusMethods
 
 触发器同 PInput，尾部 chevron 固定 18。浮层宽至少等于触发器，选项最小 36 高，触控 44，左右内边距 12。最多八项可视，超过内部滚动，视口不够时进一步缩短。
 
+选中状态采用中性 active 表面和正文色，以勾号、字重表达已选；不使用主题品牌色填充选中项。品牌色仅可作为不抢占阅读的微小图标或状态点缀。
+
 | 状态 | 规则 |
 | --- | --- |
 | default | null 显示 placeholder，已选显示 label。 |
@@ -61,7 +67,7 @@ type Methods = FocusMethods
 
 ### 兼容
 
-预览已导出，当前没有清空和全部目标扩展。旧裸 select 的空字符串语义通过适配转换，不能全站统一改成数字。
+预览已导出，当前没有清空和全部目标扩展。旧裸 select 的空字符串语义通过适配转换，不能全站统一改成数字。在 Passion 表面复用兼容 `Select` 时必须传入 `passion`，使触发器和传送的弹层继承同一主题、边框与焦点规则；未启用适配的旧表单维持原样。
 
 ### 验收
 
@@ -97,7 +103,7 @@ type Slots = { option: Slot<{ option: Choice; active: boolean; selected: boolean
 type Methods = FocusMethods
 ```
 
-Field.error 表示已选值/字段校验错误，queryError 表示目录查询失败，二者可以同时存在。filterMode=local 时不发送网络请求，queryError 由父层显式清理。clearable 和 allowCustom 默认关闭；启用时调用方提供本地化 clearLabel/customLabel。自定义值只适用于本地筛选，并作为独立选项出现，不因输入或失焦自动保存。
+Field.error 表示已选值/字段校验错误，queryError 表示目录查询失败，二者可以同时存在。filterMode=local 时不发送网络请求，queryError 由父层显式清理。Option 可提供 `displayLabel` 作为关闭态已选展示；搜索、候选文案和匹配仍使用 `label`。clearable 和 allowCustom 默认关闭；启用时调用方提供本地化 clearLabel/customLabel。自定义值只适用于本地筛选，并作为独立选项出现，不因输入或失焦自动保存。
 
 ### 视觉与状态
 

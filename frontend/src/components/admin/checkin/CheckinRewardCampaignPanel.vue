@@ -1,5 +1,5 @@
 <template>
-  <section class="admin-surface overflow-hidden rounded-2xl" data-test="campaign-panel">
+  <section class="checkin-campaigns" data-test="campaign-panel">
     <div class="admin-panel-header">
       <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div class="flex items-start gap-3">
@@ -101,7 +101,7 @@
         v-for="campaign in campaigns"
         :key="campaign.id"
         :data-test="`campaign-card-${campaign.id}`"
-        class="campaign-card flex min-h-64 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-dark-700 dark:bg-dark-800"
+        class="campaign-card flex min-h-64 flex-col overflow-hidden"
       >
         <div class="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 dark:border-dark-700">
           <div class="min-w-0">
@@ -446,18 +446,11 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.checkin-campaigns { min-width: 0; color: var(--p-color-text); border-top: 1px solid var(--p-color-border-subtle); }
 .campaign-card {
-  box-shadow: 0 14px 32px rgb(15 23 42 / 0.045);
-  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
-}
-
-.campaign-card:hover {
-  border-color: rgb(147 197 253 / 0.85);
-  box-shadow: 0 18px 40px rgb(15 23 42 / 0.075);
-  transform: translateY(-1px);
-}
-
-.dark .campaign-card {
-  box-shadow: 0 16px 36px rgb(0 0 0 / 0.16);
+  min-width: 0;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface);
 }
 </style>

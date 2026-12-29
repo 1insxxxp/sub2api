@@ -3,7 +3,7 @@ import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import OpsSystemLogTable from '../OpsSystemLogTable.vue'
 import LogRetentionSelect from '../LogRetentionSelect.vue'
-import { PDialog, PNumberInput, PPagination, PSelect } from '@/components/passion'
+import { PDataTable, PDialog, PNumberInput, PPagination, PSelect } from '@/components/passion'
 import enLocale from '@/i18n/locales/en'
 import zhLocale from '@/i18n/locales/zh'
 
@@ -55,6 +55,22 @@ const mountTable = () => {
 const button = (wrapper: ReturnType<typeof mount>, key: string) => wrapper.findAll('button').find(item => item.text() === key)!
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()) })
 
+const setViewport = (desktop: boolean) => {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({
+      matches: desktop,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn()
+    })
+  })
+}
+
 const runtimeConfig = {
   level: 'info',
   persist_access_logs: false,
@@ -99,6 +115,32 @@ describe('OpsSystemLogTable host support', () => {
     mockGetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
     mockUpdateRuntimeLogConfig.mockImplementation(async config => config)
     mockResetRuntimeLogConfig.mockResolvedValue(runtimeConfig)
+  })
+
+  it.each([
+    ['mobile', false],
+    ['desktop', true]
+  ] as const)('uses the shared data table for %s system logs', async (_viewport, desktop) => {
+    setViewport(desktop)
+    const wrapper = mountTable()
+    await flushPromises()
+
+    const table = wrapper.getComponent(PDataTable)
+    expect(table.props('rows')).toHaveLength(1)
+    expect(table.props('caption')).toBe('admin.ops.systemLogs.title')
+    expect(table.props('resizableColumns')).toBe(true)
+
+    if (desktop) {
+      expect(wrapper.get('table').text()).toContain('api-node-1')
+      expect(wrapper.get('table').text()).toContain('request failed')
+      expect(wrapper.findAll('.data-table-column-resizer')).toHaveLength(4)
+    } else {
+      expect(wrapper.find('.data-table-column-resizer').exists()).toBe(false)
+      const record = wrapper.get('[data-mobile-table-row]')
+      expect(record.get('[data-test="mobile-record-title"]').text()).toContain('2026')
+      expect(record.get('[data-test="mobile-record-summary"]').text()).toContain('request failed')
+      expect(record.get('details').text()).toContain('api-node-1')
+    }
   })
 
   it('renders the host and sends it with list and cleanup filters', async () => {

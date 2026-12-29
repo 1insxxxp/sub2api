@@ -67,6 +67,7 @@ vi.mock('vue-i18n', () => ({
       if (key === 'auth.emailDomainRegistrationLimit') {
         return '该邮箱域名无法注册新账户。请使用主流邮箱注册；如需使用企业邮箱，请联系客服添加域名白名单。'
       }
+      if (key === 'auth.useDifferentEmail') return '使用其他邮箱'
       return key
     },
     locale: { value: 'en' },
@@ -105,6 +106,27 @@ vi.mock('@/api/client', () => ({
 }))
 
 describe('EmailVerifyView', () => {
+  it('renders six code cells and automatically submits one sanitized six-digit code', async () => {
+    sessionStorage.setItem('register_data', JSON.stringify({
+      email: 'fixture@example.invalid', password: 'fixture-pass', verification_code_expires_at: Date.now() + 60000,
+    }))
+    registerMock.mockResolvedValueOnce({})
+    const wrapper = mount(EmailVerifyView, {
+      global: { stubs: { AuthLayout: { template: '<div><slot /></div>' } } },
+    })
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="verification-code-cells"]').findAll('.auth-verify-code-cell')).toHaveLength(6)
+    await wrapper.get('#code').setValue('12a3456')
+    await flushPromises()
+
+    expect(wrapper.get('#code').element).toHaveProperty('value', '123456')
+    expect(registerMock).toHaveBeenCalledOnce()
+    expect(registerMock).toHaveBeenCalledWith(expect.objectContaining({ verify_code: '123456' }))
+    expect(pushMock).toHaveBeenCalledWith('/dashboard')
+    wrapper.unmount()
+  })
+
   it('associates the numeric code with the hint and validation error before submission', async () => {
     sessionStorage.setItem('register_data', JSON.stringify({
       email: 'fixture@example.invalid', password: 'fixture-pass', verification_code_expires_at: Date.now() + 60000,
@@ -461,9 +483,7 @@ describe('EmailVerifyView', () => {
 
     await flushPromises()
 
-    expect(showErrorMock).toHaveBeenLastCalledWith(
-      '该邮箱域名无法注册新账户。请使用主流邮箱注册；如需使用企业邮箱，请联系客服添加域名白名单。'
-    )
+    expect(showErrorMock).not.toHaveBeenCalled()
   })
 
   it('shows the localized domain quota message when verified registration is rejected', async () => {
@@ -503,9 +523,8 @@ describe('EmailVerifyView', () => {
     await flushPromises()
 
     expect(registerMock).toHaveBeenCalled()
-    expect(showErrorMock).toHaveBeenLastCalledWith(
-      '该邮箱域名无法注册新账户。请使用主流邮箱注册；如需使用企业邮箱，请联系客服添加域名白名单。'
-    )
+    expect(showErrorMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"]').text()).toContain('该邮箱域名无法注册新账户。')
   })
 
   // 域名限量注册开关默认关闭：恢复 PR5423 之前的客户端白名单预检，非白名单域名不发送验证码。
@@ -538,7 +557,7 @@ describe('EmailVerifyView', () => {
     await flushPromises()
 
     expect(sendVerifyCodeMock).not.toHaveBeenCalled()
-    expect(showErrorMock).toHaveBeenCalledWith('auth.emailSuffixNotAllowedWithAllowed')
+    expect(showErrorMock).not.toHaveBeenCalled()
   })
 
   it('uses the pending oauth verify-code endpoint when auth store only carries the pending provider', async () => {
@@ -782,10 +801,10 @@ describe('EmailVerifyView', () => {
     })
 
     await wrapper.get('#code').setValue('123456')
-    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    expect(apiClientPostMock).not.toHaveBeenCalled()
 
     await wrapper.get('[data-testid="create-turnstile"]').trigger('click')
-    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
+    expect(apiClientPostMock).toHaveBeenCalledOnce()
 
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
@@ -841,10 +860,11 @@ describe('EmailVerifyView', () => {
     await flushPromises()
     await wrapper.get('#code').setValue('123456')
     await wrapper.get('[data-testid="create-turnstile"]').trigger('click')
-    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
-
-    await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
+    expect(apiClientPostMock).toHaveBeenCalledOnce()
+    expect(wrapper.find('.auth-verify-retry').exists()).toBe(true)
+    expect(wrapper.get('[role="alert"]').exists()).toBe(true)
+    expect(showErrorMock).not.toHaveBeenCalled()
 
     expect(apiClientPostMock).toHaveBeenCalledWith('/auth/oauth/pending/create-account', {
       email: 'fresh@example.com',
@@ -853,7 +873,7 @@ describe('EmailVerifyView', () => {
       turnstile_token: 'create-token',
     })
     expect(createTurnstileResetMock).toHaveBeenCalled()
-    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
   })
 
   it('returns to the oauth callback flow when pending account creation becomes bind-login', async () => {

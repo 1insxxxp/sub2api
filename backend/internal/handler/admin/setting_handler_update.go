@@ -193,6 +193,9 @@ type UpdateSettingsRequest struct {
 	DefaultUserRPMLimit                       int                               `json:"default_user_rpm_limit"`
 	DefaultSubscriptions                      []dto.DefaultSubscriptionSetting  `json:"default_subscriptions"`
 	ModelRankingGroupIDs                      []int64                           `json:"model_ranking_group_ids"`
+	ModelRankingGeminiGroupIDs                []int64                           `json:"model_ranking_gemini_group_ids"`
+	ModelRankingClaudeGroupIDs                []int64                           `json:"model_ranking_claude_group_ids"`
+	ModelRankingTokenWeight                   *float64                          `json:"model_ranking_token_weight"`
 	AuthSourceDefaultEmailBalance             *float64                          `json:"auth_source_default_email_balance"`
 	AuthSourceDefaultEmailConcurrency         *int                              `json:"auth_source_default_email_concurrency"`
 	AuthSourceDefaultEmailSubscriptions       *[]dto.DefaultSubscriptionSetting `json:"auth_source_default_email_subscriptions"`
@@ -1394,6 +1397,10 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 				response.BadRequest(c, "Custom menu item visibility must be 'user' or 'admin'")
 				return
 			}
+			if err := normalizeCustomMenuSection(&items[i]); err != nil {
+				response.BadRequest(c, err.Error())
+				return
+			}
 			if len(item.IconSVG) > maxMenuItemIconSVGLen {
 				response.BadRequest(c, "Custom menu item icon SVG is too large (max 10KB)")
 				return
@@ -1628,6 +1635,22 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	if req.ModelRankingGroupIDs != nil {
 		modelRankingGroupIDs = req.ModelRankingGroupIDs
 	}
+	modelRankingGeminiGroupIDs := previousSettings.ModelRankingGeminiGroupIDs
+	modelRankingClaudeGroupIDs := previousSettings.ModelRankingClaudeGroupIDs
+	if req.ModelRankingGeminiGroupIDs != nil {
+		modelRankingGeminiGroupIDs = req.ModelRankingGeminiGroupIDs
+	} else if req.ModelRankingGroupIDs != nil {
+		modelRankingGeminiGroupIDs = req.ModelRankingGroupIDs
+	}
+	if req.ModelRankingClaudeGroupIDs != nil {
+		modelRankingClaudeGroupIDs = req.ModelRankingClaudeGroupIDs
+	} else if req.ModelRankingGroupIDs != nil {
+		modelRankingClaudeGroupIDs = req.ModelRankingGroupIDs
+	}
+	modelRankingTokenWeight := previousSettings.ModelRankingTokenWeight
+	if req.ModelRankingTokenWeight != nil {
+		modelRankingTokenWeight = *req.ModelRankingTokenWeight
+	}
 
 	settings := &service.SystemSettings{
 		// 系统全局 platform quota 默认值（整体替换语义）
@@ -1785,6 +1808,9 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		DefaultUserRPMLimit:                    req.DefaultUserRPMLimit,
 		DefaultSubscriptions:                   defaultSubscriptions,
 		ModelRankingGroupIDs:                   modelRankingGroupIDs,
+		ModelRankingGeminiGroupIDs:             modelRankingGeminiGroupIDs,
+		ModelRankingClaudeGroupIDs:             modelRankingClaudeGroupIDs,
+		ModelRankingTokenWeight:                modelRankingTokenWeight,
 		EnableModelFallback:                    req.EnableModelFallback,
 		FallbackModelAnthropic:                 req.FallbackModelAnthropic,
 		FallbackModelOpenAI:                    req.FallbackModelOpenAI,
@@ -2496,6 +2522,9 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		DefaultUserRPMLimit:                                    updatedSettings.DefaultUserRPMLimit,
 		DefaultSubscriptions:                                   updatedDefaultSubscriptions,
 		ModelRankingGroupIDs:                                   updatedSettings.ModelRankingGroupIDs,
+		ModelRankingGeminiGroupIDs:                             updatedSettings.ModelRankingGeminiGroupIDs,
+		ModelRankingClaudeGroupIDs:                             updatedSettings.ModelRankingClaudeGroupIDs,
+		ModelRankingTokenWeight:                                updatedSettings.ModelRankingTokenWeight,
 		EnableModelFallback:                                    updatedSettings.EnableModelFallback,
 		FallbackModelAnthropic:                                 updatedSettings.FallbackModelAnthropic,
 		FallbackModelOpenAI:                                    updatedSettings.FallbackModelOpenAI,
@@ -2662,6 +2691,28 @@ func normalizeCustomMenuOpenMode(item *dto.CustomMenuItem) error {
 		return errors.New("custom menu markdown pages must use embedded mode")
 	}
 	return nil
+}
+
+func normalizeCustomMenuSection(item *dto.CustomMenuItem) error {
+	section := strings.ToLower(strings.TrimSpace(item.Section))
+	if section == "" {
+		// Keep the legacy Model Plaza entry in the model services group when an
+		// older settings payload has no explicit section yet.
+		switch strings.ToLower(strings.TrimSpace(item.Label)) {
+		case "模型广场", "model plaza":
+			section = "models"
+		default:
+			section = "account"
+		}
+	}
+
+	switch section {
+	case "workspace", "models", "billing", "account":
+		item.Section = section
+		return nil
+	default:
+		return errors.New("custom menu item section must be 'workspace', 'models', 'billing', or 'account'")
+	}
 }
 
 func resolveAvailableChannelsPriceRangeUpdate(req UpdateSettingsRequest, previous *service.SystemSettings) (float64, float64) {

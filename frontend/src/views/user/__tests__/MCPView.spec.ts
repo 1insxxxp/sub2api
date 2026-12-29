@@ -98,6 +98,19 @@ describe('MCP OAuth connections', () => {
     expect(wrapper.get('[data-grant-id="grant-2"]').text()).toContain('mcp.readWrite')
   })
 
+  it('presents grant identifiers and lifecycle dates as semantic description pairs', async () => {
+    listGrants.mockResolvedValue([item])
+    const wrapper = render()
+    await flushPromises()
+    const grant = wrapper.get('[data-grant-id="grant-1"]')
+    expect(grant.find('dl').exists()).toBe(true)
+    expect(grant.find('dl').text()).toContain('mcp.clientIdLabel')
+    expect(grant.find('dl').text()).toContain('client-1')
+    expect(grant.find('dl').text()).toContain('mcp.createdAtLabel')
+    expect(grant.find('dl').text()).toContain('2099-11-27')
+    expect(grant.findAll('dt')).toHaveLength(4)
+  })
+
   it('keeps loading failures visible and can refresh', async () => {
     listGrants.mockRejectedValueOnce({ message: 'Service unavailable' }).mockResolvedValueOnce([item])
     const wrapper = render()

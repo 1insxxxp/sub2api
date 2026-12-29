@@ -10,14 +10,11 @@
           :placeholder="t('auth.emailPlaceholder')" :disabled="authActionDisabled" />
       </PFormField>
       <PFormField id="password" v-slot="field" class="entry-input" :label="t('auth.passwordLabel')" :error="errors.password">
-        <PInput v-model="formData.password" :id="field.controlId" :type="showPassword ? 'text' : 'password'"
-          required autocomplete="current-password" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
-          :placeholder="t('auth.passwordPlaceholder')" :disabled="authActionDisabled">
-          <template #suffix>
-            <PIconButton :icon="showPassword ? 'eyeOff' : 'eye'" :label="t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')"
-              :aria-pressed="showPassword" aria-controls="password" :disabled="authActionDisabled" @click="showPassword = !showPassword" />
-          </template>
-        </PInput>
+          <PPasswordInput v-model="formData.password" v-model:revealed="showPassword" :id="field.controlId"
+            required autocomplete="current-password" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
+            :placeholder="t('auth.passwordPlaceholder')" :disabled="authActionDisabled"
+            :controls="field.controlId"
+            :show-label="t('auth.showPassword')" :hide-label="t('auth.hidePassword')" />
       </PFormField>
       <RouterLink v-if="passwordResetEnabled && !backendModeEnabled" to="/forgot-password" class="forgot-link">
         {{ t('auth.forgotPassword') }}
@@ -113,7 +110,7 @@ import WechatOAuthSection from '@/components/auth/WechatOAuthSection.vue'
 import EmailOAuthButtons from '@/components/auth/EmailOAuthButtons.vue'
 import LoginAgreementPrompt from '@/components/auth/LoginAgreementPrompt.vue'
 import TotpLoginModal from '@/components/auth/TotpLoginModal.vue'
-import { PButton, PFormField, PIcon, PIconButton, PInlineAlert, PInput } from '@/components/passion'
+import { PButton, PFormField, PIcon, PInlineAlert, PInput, PPasswordInput } from '@/components/passion'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
@@ -484,9 +481,7 @@ async function handleLogin(): Promise<void> {
       return
     }
 
-    // Show success toast
     clearAllAffiliateReferralCodes()
-    appStore.showSuccess(t('auth.loginSuccess'))
 
     // Redirect to dashboard or intended route
     const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
@@ -529,7 +524,6 @@ async function handlePasskeyLogin(): Promise<void> {
 
     await authStore.loginWithPasskey(proof)
     clearAllAffiliateReferralCodes()
-    appStore.showSuccess(t('auth.loginSuccess'))
     const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
     await router.push(redirectTo)
   } catch (error: unknown) {
@@ -596,10 +590,8 @@ async function handle2FAVerify(code: string): Promise<void> {
   try {
     await authStore.login2FA(totpTempToken.value, code)
 
-    // Close modal and show success
     show2FAModal.value = false
     clearAllAffiliateReferralCodes()
-    appStore.showSuccess(t('auth.loginSuccess'))
 
     // Redirect to dashboard or intended route
     const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'

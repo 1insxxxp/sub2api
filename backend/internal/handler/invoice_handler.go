@@ -48,16 +48,17 @@ func (h *InvoiceHandler) CreateApplication(c *gin.Context) {
 		return
 	}
 	var req struct {
-		OrderIDs   []int64 `json:"order_ids" binding:"required,min=1,max=100,dive,gt=0"`
-		Title      string  `json:"title" binding:"required,max=200"`
-		TaxpayerID string  `json:"taxpayer_id" binding:"required,max=32"`
+		OrderIDs       []int64 `json:"order_ids" binding:"required,min=1,max=100,dive,gt=0"`
+		Title          string  `json:"title" binding:"required,max=200"`
+		TaxpayerID     string  `json:"taxpayer_id" binding:"required,max=32"`
+		RecipientEmail string  `json:"recipient_email" binding:"required,email,max=254"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid invoice application")
 		return
 	}
 	item, err := h.service.Create(c.Request.Context(), subject.UserID, service.InvoiceCreateInput{
-		OrderIDs: req.OrderIDs, Title: req.Title, TaxpayerID: req.TaxpayerID,
+		OrderIDs: req.OrderIDs, Title: req.Title, TaxpayerID: req.TaxpayerID, RecipientEmail: req.RecipientEmail,
 	})
 	if err != nil {
 		response.ErrorFrom(c, err)

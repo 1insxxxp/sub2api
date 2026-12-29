@@ -2,41 +2,38 @@
   <AppLayout>
     <div class="admin-operations space-y-6">
       <TablePageLayout passion>
+      <template #header>
+        <PPageHeader :title="t('admin.promo.title')" />
+      </template>
       <template #filters>
-        <div class="admin-toolbar">
-          <!-- Left: Search + Filters -->
-          <div class="admin-toolbar-group flex-1">
-            <div class="relative w-full sm:w-64">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-              />
-              <input
-                v-model="searchQuery"
-                type="text"
-                :placeholder="t('admin.promo.searchCodes')"
-                class="input pl-10"
-                @input="handleSearch"
-              />
-            </div>
-            <Select passion
+        <AdminListToolbar :active-filters="filters.status ? 1 : 0" filter-id="promo-codes-list-filters">
+          <template #search>
+            <PSearchInput
+              v-model="searchQuery"
+              :placeholder="t('admin.promo.searchCodes')"
+              :label="t('admin.promo.searchCodes')"
+              :clear-label="t('common.clear')"
+              @search="handleSearch"
+            />
+          </template>
+          <template #filters>
+            <PSelect
+              :label="t('admin.promo.allStatus')"
               v-model="filters.status"
               :options="filterStatusOptions"
-              class="w-36"
-              @change="loadCodes"
+              :placeholder="t('admin.promo.allStatus')"
+              class="w-full sm:w-36"
+              @update:model-value="loadCodes"
             />
-          </div>
-
-          <!-- Right: Action buttons -->
-          <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
+          </template>
+          <template #actions>
             <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="loadCodes" />
             <PButton @click="showCreateDialog = true" variant="primary">
-              <Icon name="plus" size="md" class="mr-1" />
+              <template #leading><PIcon name="plus" size="small" /></template>
               {{ t('admin.promo.createCode') }}
             </PButton>
-          </div>
-        </div>
+          </template>
+        </AdminListToolbar>
       </template>
 
       <template #table>
@@ -250,6 +247,8 @@ import {
   PIconButton,
   PInput,
   PNumberInput,
+  PPageHeader,
+  PSearchInput,
   PSelect,
   PSpinner,
   PTextarea,
@@ -268,8 +267,7 @@ import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import Select from '@/components/common/Select.vue'
-import Icon from '@/components/icons/Icon.vue'
+import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
 
 const { t } = useI18n()
 const appStore = useAppStore()

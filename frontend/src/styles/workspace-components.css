@@ -1,0 +1,536 @@
+/*
+ * Shared adapters for legacy workspace components.
+ *
+ * These selectors keep existing business markup and behavior while moving the
+ * internal pages onto the Passion UI surface, control, table, and overlay
+ * contracts. New work should use the components in components/passion instead.
+ */
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell {
+  --workspace-control-height: var(--p-size-control-default);
+  --workspace-control-compact-height: var(--p-size-control-compact);
+  --workspace-radius: var(--p-radius-control);
+  --workspace-surface-radius: var(--p-radius-surface);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.card, .glass-card, .admin-surface, .admin-list-surface, .admin-table-stage, .workspace-surface, .workspace-chart) {
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--workspace-surface-radius);
+  background: var(--p-color-surface);
+  box-shadow: none;
+  background-image: none;
+}
+
+/* Older admin forms use white utility classes for neutral bordered panels.
+ * Keep those panels on the shared surface token without changing controls,
+ * status fills, or compact white markers such as switch thumbs. */
+html.workspace-console-theme.passion-ui .passion-admin-shell .app-shell-content :is(
+  [class~='rounded-lg'][class*='border'],
+  [class~='rounded-xl'][class*='border'],
+  [class~='rounded-2xl'][class*='border']
+):is(
+  [class~='bg-white'],
+  [class~='bg-white/70'],
+  [class~='bg-white/75'],
+  [class~='bg-white/80'],
+  [class~='dark:bg-dark-700'],
+  [class~='dark:bg-dark-800'],
+  [class~='dark:bg-dark-900']
+) {
+  border-color: var(--p-color-border-subtle);
+  background-color: var(--p-color-surface);
+  background-image: none;
+  box-shadow: none;
+}
+
+/* Old form fragments can be teleported outside the app shell. Keep their
+   neutral panels on the same surface token as in-page panels. */
+html.workspace-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(
+  [class~='bg-white'], [class~='bg-white/50'], [class~='bg-white/60'],
+  [class~='bg-white/70'], [class~='bg-white/75'], [class~='bg-white/80'],
+  [class~='bg-gray-50'], [class~='bg-gray-100'],
+  [class~='bg-slate-50'], [class~='bg-slate-50/80'], [class~='bg-slate-100'],
+  [class~='bg-dark-700'], [class~='bg-dark-800'], [class~='bg-dark-900'],
+  [class~='dark:bg-dark-700'], [class~='dark:bg-dark-800'], [class~='dark:bg-dark-900'],
+  [class~='dark:bg-gray-800'], [class~='dark:bg-gray-900']
+):not([class~='rounded-full']) {
+  background-color: var(--p-color-surface);
+  background-image: none;
+}
+
+/* Older pages still carry Tailwind primary utilities in their templates.
+ * Within the workspace, those utilities are presentation aliases for the
+ * neutral Vercel-style accent. Semantic success, warning, danger and info
+ * utilities remain untouched. */
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is([class*='border-primary-'], [class*='ring-primary-']) {
+  border-color: var(--p-color-border-subtle);
+  --tw-ring-color: var(--p-color-border-subtle);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is([class*='text-primary-']) {
+  color: var(--p-color-text);
+}
+
+/* Legacy green utility classes are status accents in older pages. Keep them
+ * aligned with the active Passion accent: blue in light mode and fluorescent
+ * green in dark mode. */
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(
+  [class*='text-green-'], [class*='text-emerald-'], [class*='text-lime-']
+) {
+  color: var(--p-color-success) !important;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(
+  [class*='bg-green-'], [class*='bg-emerald-'], [class*='bg-lime-']
+) {
+  background-color: var(--p-color-success-soft) !important;
+  background-image: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(
+  [class*='border-green-'], [class*='border-emerald-'], [class*='border-lime-']
+) {
+  border-color: var(--p-color-success) !important;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is([class*='bg-primary-']) {
+  background-color: var(--p-color-hover);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is([class*='focus:ring-primary-']):focus-visible {
+  --tw-ring-color: var(--p-color-focus);
+}
+
+/* Tailwind's dark-mode universal border rule has the same selector weight as
+ * the base Passion controls and can leave them blue-gray. Workspace controls
+ * use the explicit neutral tokens in both color modes. */
+html.workspace-console-theme.passion-ui .passion-workspace-shell .passion-ui :is(.p-input, .p-textarea, .p-select-trigger):not(:focus):not(:focus-visible):not(:focus-within):not([aria-invalid='true']):not(:has([aria-invalid='true'])) {
+  border-color: var(--p-color-border-control);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .passion-ui :is(.p-input, .p-textarea, .p-select-trigger):is(:focus, :focus-visible, :focus-within) {
+  border-color: var(--p-color-input-focus);
+  outline: none;
+  box-shadow: var(--p-control-focus-shadow);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .passion-ui .p-button:not([data-variant='primary']):not([data-variant='danger']) {
+  border-color: var(--p-color-border-subtle);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .passion-ui .p-button[data-variant='primary'] {
+  border-color: transparent;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.card-header, .card-footer, .admin-panel-header) {
+  border-color: var(--p-color-border-subtle);
+  background: transparent;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.btn, .select-trigger, .date-picker-trigger, .input, .textarea, .search-input) {
+  min-height: var(--workspace-control-height);
+  border-radius: var(--workspace-radius);
+  font: var(--p-type-label);
+  letter-spacing: var(--p-type-letter-spacing);
+  transition: background-color var(--p-motion-control), border-color var(--p-motion-control), color var(--p-motion-control), box-shadow var(--p-motion-control);
+}
+
+/* Page-level adapters. These selectors cover the legacy markup that is still
+   present while routes move to the explicit Passion components. */
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.page-header, .admin-page-header, .admin-section-header, .workspace-section-heading) {
+  min-width: 0;
+  margin-block: 0 var(--p-space-20);
+  padding-block: 0 var(--p-space-16);
+  border-bottom: 1px solid var(--p-color-border-subtle);
+  background: transparent;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.page-title, .admin-page-title, .workspace-section-heading h2, .workspace-section-heading h3) {
+  color: var(--p-color-text);
+  font: var(--p-type-page);
+  letter-spacing: var(--p-type-letter-spacing);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.page-description, .admin-page-description, .input-hint, .p-help) {
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-caption);
+  letter-spacing: var(--p-type-letter-spacing);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-toolbar-surface, .admin-pagination-surface) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-toolbar, .admin-toolbar-group, .admin-list-toolbar, .admin-list-actions) {
+  min-width: 0;
+  gap: var(--p-space-8);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.p-actions, .p-controls) {
+  gap: var(--p-space-8);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-form-section, .admin-list-row) {
+  border-color: var(--p-color-border-subtle);
+  border-radius: var(--workspace-surface-radius);
+  background: var(--p-color-surface);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-form-section, .admin-list-row)::before {
+  content: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.stat-card, .admin-page-meta-chip) {
+  border-color: var(--p-color-border-subtle);
+  border-radius: var(--workspace-surface-radius);
+  background: var(--p-color-surface);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .stat-card::before {
+  content: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.stat-label, .stat-trend, .stat-description) {
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-caption);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .stat-value {
+  color: var(--p-color-text);
+  font: var(--p-type-metric);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--p-type-letter-spacing);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-inline-action, .gateway-icon-button) {
+  min-width: var(--p-size-control-compact);
+  min-height: var(--p-size-control-compact);
+  border: 1px solid transparent;
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text-secondary);
+  background: transparent;
+  box-shadow: none;
+  transition: background-color var(--p-motion-feedback), border-color var(--p-motion-feedback), color var(--p-motion-feedback);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-inline-action, .gateway-icon-button):hover:not(:disabled) {
+  border-color: var(--p-color-border-subtle);
+  color: var(--p-color-text);
+  background: var(--p-color-hover);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-inline-action, .gateway-icon-button, .p-icon-button):focus-visible {
+  outline: 2px solid var(--p-color-focus);
+  outline-offset: 2px;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-inline-action-danger, .gateway-icon-button.text-red-500):hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--p-color-danger) 35%, transparent);
+  color: var(--p-color-danger);
+  background: var(--p-color-danger-soft);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-empty-state, .empty-state) {
+  min-height: 12rem;
+  border: 1px dashed var(--p-color-border-subtle);
+  border-radius: var(--workspace-surface-radius);
+  color: var(--p-color-text-secondary);
+  background: var(--p-color-surface-muted);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.empty-state-title, .admin-empty-state-title) {
+  color: var(--p-color-text);
+  font: var(--p-type-section);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--p-color-primary);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(input:not([type]), input[type='text'], input[type='email'], input[type='password'], input[type='number'], input[type='search'], input[type='url'], input[type='tel'], input[type='date'], input[type='time'], input[type='datetime-local'], input[type='month'], input[type='week'], select, textarea):not(.input):not(.search-input):not(:where(.p-input > input, .p-textarea)) {
+  min-height: var(--workspace-control-height);
+  border: 1px solid var(--p-color-border-control);
+  border-radius: var(--workspace-radius);
+  background: var(--p-color-surface);
+  color: var(--p-color-text);
+  font: var(--p-type-body);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(input:not([type]), input[type='text'], input[type='email'], input[type='password'], input[type='number'], input[type='search'], input[type='url'], input[type='tel'], input[type='date'], input[type='time'], input[type='datetime-local'], input[type='month'], input[type='week'], select, textarea):not(.input):not(.search-input):not(:where(.p-input > input, .p-textarea)):focus {
+  border-color: var(--p-color-input-focus);
+  outline: none;
+  box-shadow: var(--p-control-focus-shadow);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.table-wrapper, .table-container, .admin-data-table, .data-table-wrapper) {
+  scrollbar-color: var(--p-color-border-control) transparent;
+  scrollbar-gutter: stable;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn:focus-visible {
+  outline: 2px solid var(--p-color-focus);
+  outline-offset: 2px;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.input, .textarea, .select-trigger, .date-picker-trigger, .search-input) {
+  border-color: var(--p-color-border-control);
+  background: var(--p-color-surface);
+  color: var(--p-color-text);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.input, .textarea, .select-trigger, .date-picker-trigger, .search-input):hover:not(:disabled):not([aria-disabled='true']) {
+  border-color: var(--p-color-input-focus);
+  background: var(--p-color-surface);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.input, .textarea, .select-trigger, .date-picker-trigger, .search-input):focus,
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.select-trigger-open, .date-picker-trigger-open) {
+  border-color: var(--p-color-input-focus);
+  outline: none;
+  box-shadow: var(--p-control-focus-shadow);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.input-error, .select-trigger-error, [aria-invalid='true']):is(:focus, :focus-within) {
+  border-color: var(--p-color-danger);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.btn-primary, .btn-danger, .btn-success, .btn-warning) {
+  border-color: transparent;
+  box-shadow: none;
+  text-shadow: none;
+  transform: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-primary {
+  background: var(--p-color-primary);
+  color: var(--p-color-on-primary);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-primary:hover:not(:disabled) {
+  background: var(--p-color-primary-hover);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-secondary {
+  border-color: var(--p-color-border-subtle);
+  background: var(--p-color-surface);
+  color: var(--p-color-text);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-secondary:hover:not(:disabled) {
+  border-color: var(--p-color-border-control);
+  background: var(--p-color-hover);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--p-color-text-secondary);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-ghost:hover:not(:disabled) {
+  background: var(--p-color-hover);
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.btn-danger, .btn-success, .btn-warning) {
+  color: var(--p-color-on-danger);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-danger { background: var(--p-color-danger); }
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-success { background: var(--p-color-success); color: #fff; }
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-warning { background: var(--p-color-warning); color: #fff; }
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.btn-sm, .btn-icon) {
+  min-height: var(--workspace-control-compact-height);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .btn-icon {
+  min-width: var(--workspace-control-compact-height);
+  padding: 0 var(--p-space-8);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.table-wrapper, .table-container, .admin-data-table, .data-table-wrapper) {
+  border-color: var(--p-color-border-subtle);
+  border-radius: var(--workspace-surface-radius);
+  background: var(--p-color-surface);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.table, .admin-data-table, .data-table) {
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.table th, .admin-data-table th, .data-table th) {
+  height: var(--p-size-table-header);
+  border-color: var(--p-color-border-subtle);
+  background: var(--p-color-surface-muted);
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-caption);
+  font-weight: 600;
+  letter-spacing: var(--p-type-letter-spacing);
+  text-transform: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.table td, .admin-data-table td, .data-table td) {
+  border-color: var(--p-color-border-subtle);
+  color: var(--p-color-text);
+  font: var(--p-type-body);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.table tbody tr, .admin-data-table tbody tr, .data-table tbody tr) {
+  background: var(--p-color-surface);
+  transition: background-color var(--p-motion-feedback);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.table tbody tr, .admin-data-table tbody tr, .data-table tbody tr):hover {
+  background: var(--p-color-hover);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .app-shell-content tbody .sticky-col {
+  background: var(--p-color-surface);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .app-shell-content tbody tr:hover .sticky-col {
+  background: var(--p-color-hover);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .app-shell-content tbody tr:is([class~='bg-primary-50/40'], [class~='dark:bg-primary-900/10']) .sticky-col {
+  background: var(--p-color-active);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.tabs, .tab-list, [role='tablist']):not(.p-tab-list) {
+  border-color: var(--p-color-border-subtle);
+  background: transparent;
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.tabs > button, .tab, .channel-tab, [role='tab']):not(.p-tab) {
+  min-height: var(--workspace-control-height);
+  border-radius: var(--workspace-radius);
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-label);
+  transition: background-color var(--p-motion-feedback), color var(--p-motion-feedback), border-color var(--p-motion-feedback);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.tabs > button, .tab, .channel-tab, [role='tab']):not(.p-tab):hover {
+  background: var(--p-color-hover);
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.tab-active, .channel-tab-active, [role='tab'][aria-selected='true']):not(.p-tab) {
+  background: var(--p-color-active);
+  color: var(--p-color-text);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.dropdown, .select-dropdown-portal, .date-picker-dropdown, .workspace-menu, .admin-action-menu) {
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface-raised);
+  box-shadow: var(--p-color-shadow-popover);
+  backdrop-filter: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.dropdown-item, .admin-action-menu button, .workspace-menu button) {
+  min-height: var(--workspace-control-height);
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.dropdown-item, .admin-action-menu button, .workspace-menu button):hover {
+  background: var(--p-color-hover);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.modal-content, .dialog-content, .p-dialog-inner) {
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface-raised);
+  box-shadow: var(--p-color-shadow-dialog);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.modal-header, .modal-footer) {
+  border-color: var(--p-color-border-subtle);
+  background: transparent;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell .pagination-shell {
+  border-color: var(--p-color-border-subtle);
+  background: var(--p-color-surface);
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination-shell button, .pagination-compact button) {
+  min-height: var(--workspace-control-height);
+  border-color: var(--p-color-border-subtle);
+  background: var(--p-color-surface);
+  color: var(--p-color-text-secondary);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination-shell button, .pagination-compact button):hover:not(:disabled) {
+  background: var(--p-color-hover);
+  color: var(--p-color-text);
+}
+
+@media (max-width: 1279px) {
+  html.workspace-console-theme.passion-ui .passion-workspace-shell .key-card :is(.p-icon-button, .keys-row-actions .p-button) {
+    min-width: var(--p-size-touch-target);
+    min-height: var(--p-size-touch-target);
+  }
+}
+
+@media (max-width: 1023px) {
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.btn, .select-trigger, .date-picker-trigger, .input, .textarea, .search-input, .tabs > button, .tab, .channel-tab, [role='tab']):not(.p-tab) {
+    min-height: var(--p-size-touch-target);
+  }
+
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.card, .glass-card, .admin-surface, .admin-list-surface, .admin-table-stage, .workspace-surface, .workspace-chart) {
+    border-radius: var(--p-radius-control);
+  }
+
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.page-header, .admin-page-header, .admin-section-header, .workspace-section-heading) {
+    margin-bottom: var(--p-space-16);
+    padding-bottom: var(--p-space-12);
+  }
+
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.page-title, .admin-page-title, .workspace-section-heading h2, .workspace-section-heading h3) {
+    font: var(--p-type-section);
+  }
+
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-toolbar, .admin-toolbar-group, .admin-list-toolbar, .admin-list-actions) {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-toolbar, .admin-toolbar-group, .admin-list-toolbar, .admin-list-actions) > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-inline-action, .gateway-icon-button) {
+    min-width: var(--p-size-touch-target);
+    min-height: var(--p-size-touch-target);
+  }
+
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.admin-table-stage, .table-wrapper, .table-container) {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.btn, .select-trigger, .date-picker-trigger, .input, .textarea, .search-input, .table tbody tr, .admin-data-table tbody tr, .data-table tbody tr, .tabs > button, .tab, .channel-tab, [role='tab']) {
+    transition: none;
+  }
+}

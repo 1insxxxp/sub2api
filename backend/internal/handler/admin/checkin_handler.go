@@ -79,10 +79,14 @@ type UpdateCheckinConfigRequest struct {
 	Tiers                       []service.CheckinRewardTier `json:"tiers"`
 	StreakEnabled               bool                        `json:"streak_enabled"`
 	StreakRules                 []service.CheckinStreakRule `json:"streak_rules"`
+	StreakRewardEndAt           *string                     `json:"streak_reward_end_at"`
 	UsageRebateEnabled          bool                        `json:"usage_rebate_enabled"`
 	UsageRebateRatePercent      float64                     `json:"usage_rebate_rate_percent"`
 	UsageRebateCap              float64                     `json:"usage_rebate_cap"`
 	TotalRewardCap              float64                     `json:"total_reward_cap"`
+	RewardMode                  string                      `json:"reward_mode"`
+	ScheduledRewardMode         *string                     `json:"scheduled_reward_mode"`
+	ScheduledRewardDate         *string                     `json:"scheduled_reward_date"`
 }
 
 func (h *CheckinHandler) UpdateConfig(c *gin.Context) {
@@ -90,6 +94,27 @@ func (h *CheckinHandler) UpdateConfig(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid request: "+err.Error())
 		return
+	}
+	current, err := h.checkinService.GetConfig(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	rewardMode := req.RewardMode
+	if strings.TrimSpace(rewardMode) == "" {
+		rewardMode = current.RewardMode
+	}
+	scheduledRewardMode := current.ScheduledRewardMode
+	if req.ScheduledRewardMode != nil {
+		scheduledRewardMode = *req.ScheduledRewardMode
+	}
+	scheduledRewardDate := current.ScheduledRewardDate
+	if req.ScheduledRewardDate != nil {
+		scheduledRewardDate = *req.ScheduledRewardDate
+	}
+	streakRewardEndAt := current.StreakRewardEndAt
+	if req.StreakRewardEndAt != nil {
+		streakRewardEndAt = *req.StreakRewardEndAt
 	}
 	cfg, err := h.checkinService.UpdateConfig(c.Request.Context(), service.CheckinConfig{
 		Enabled:                     req.Enabled,
@@ -101,10 +126,14 @@ func (h *CheckinHandler) UpdateConfig(c *gin.Context) {
 		Tiers:                       req.Tiers,
 		StreakEnabled:               req.StreakEnabled,
 		StreakRules:                 req.StreakRules,
+		StreakRewardEndAt:           streakRewardEndAt,
 		UsageRebateEnabled:          req.UsageRebateEnabled,
 		UsageRebateRatePercent:      req.UsageRebateRatePercent,
 		UsageRebateCap:              req.UsageRebateCap,
 		TotalRewardCap:              req.TotalRewardCap,
+		RewardMode:                  rewardMode,
+		ScheduledRewardMode:         scheduledRewardMode,
+		ScheduledRewardDate:         scheduledRewardDate,
 	})
 	if err != nil {
 		response.ErrorFrom(c, err)

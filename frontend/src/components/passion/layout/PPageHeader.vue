@@ -3,7 +3,9 @@ defineProps<{ title: string; description?: string; embedded?: boolean }>()
 </script>
 
 <template>
-  <header class="p-page-header" :data-page-heading="embedded ? undefined : ''">
+  <header class="p-page-header"
+    :data-page-heading="!embedded && (description || $slots.actions) ? '' : undefined"
+    :data-toolbar-heading="!embedded && !description && !$slots.actions ? '' : undefined">
     <div class="p-page-header-copy">
       <h2 v-if="embedded" class="p-page-title">{{ title }}</h2>
       <h1 v-else class="p-page-title">{{ title }}</h1>

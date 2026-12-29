@@ -22,10 +22,23 @@ describe('admin payment and subscription surfaces', () => {
     expect(source).not.toContain('admin-choice-card')
   })
 
+  it('keeps the payment overview on the shared Passion shell and separated breakdown layout', () => {
+    const source = readFileSync(resolve(currentDir, '../orders/AdminPaymentDashboardView.vue'), 'utf8')
+    expect(source).toContain('class="passion-ui payment-overview"')
+    expect(source).toContain('usePassionAppearance')
+    expect(source).toContain('data-test="payment-dashboard-breakdown"')
+    expect(source).toContain('class="payment-breakdown-section"')
+    expect(source).toContain('<PEmptyState v-if=')
+    expect(source).toContain('aria-labelledby="payment-methods-title"')
+    expect(source).toContain('aria-labelledby="payment-top-users-title"')
+    expect(source).not.toContain('margin-inline-end: 52px')
+    expect(source).not.toContain('margin-inline-end: 24px')
+  })
+
   it.each(paymentSurfaceFiles)('%s keeps dense payment forms on shared admin surfaces', (relativeFile) => {
     const source = readFileSync(resolve(currentDir, relativeFile), 'utf8')
 
-    expect(source).toMatch(/admin-form-section|admin-surface|admin-list-row|admin-choice-card/)
+    expect(source).toMatch(/admin-form-section|admin-surface|admin-list-row|admin-choice-card|plan-editor/)
     expect(source).not.toContain('rounded-lg bg-gray-50 p-4')
     expect(source).not.toContain('rounded-lg border border-gray-200 bg-gray-50 p-3')
     expect(source).not.toContain('hover:bg-gray-100 dark:text-gray-400')

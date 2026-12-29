@@ -3,7 +3,7 @@
   <AppLayout v-if="isEmbedded">
     <section
       v-if="useExternalModelSquare"
-      class="model-plaza-frame-page model-plaza-frame-page--embedded"
+      class="user-workspace model-plaza-frame-page model-plaza-frame-page--embedded"
     >
       <div v-if="!iframeLoaded" class="model-plaza-frame-loading">
         <PSpinner :label="t('modelPlaza.loading')" announce />
@@ -24,6 +24,7 @@
     </section>
     <ModelPlazaContent
       v-else
+      class="user-workspace"
       :response="data"
       :loading="loading"
       :error="loadFailed"
@@ -82,8 +83,8 @@ const appStore = useAppStore()
 const authStore = useAuthStore()
 const { t } = useI18n()
 
-// embedded=1 但未登录(如转发的链接)自动降级为独立形态。
-const isEmbedded = computed(() => route.query.embedded === '1' && authStore.isAuthenticated)
+// Signed-in users always enter the catalog through the application workspace.
+const isEmbedded = computed(() => authStore.isAuthenticated)
 // 模型广场使用当前应用自己的独立路由页面，避免在侧边栏入口内嵌外部页面。
 const useExternalModelSquare = computed(() => false)
 const internalModelPlazaRoute = computed(() => ({

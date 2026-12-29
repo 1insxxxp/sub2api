@@ -19,6 +19,8 @@ const messages: Record<string, string> = {
   'keyUsage.query': 'Query',
   'keyUsage.querying': 'Querying...',
   'keyUsage.privacyNote': 'Privacy note',
+  'keyUsage.emptyTitle': 'Enter an API key to view usage',
+  'keyUsage.emptyDescription': 'Quota status, token statistics, and model details will appear here after the query.',
   'keyUsage.dateRange': 'Date Range:',
   'keyUsage.dateRangeToday': 'Today',
   'keyUsage.dateRange7d': '7 Days',
@@ -181,6 +183,13 @@ describe('KeyUsageView daily detail', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  it('shows a neutral empty state before the first key query', () => {
+    const wrapper = renderView()
+
+    expect(wrapper.get('[data-test="key-usage-empty"]').text()).toContain('Enter an API key to view usage')
+    expect(wrapper.find('.key-results').exists()).toBe(false)
   })
 
   it.each([

@@ -45,43 +45,41 @@
           </div>
         </div>
         <div class="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
-          <div>
-            <label class="input-label">{{ t('admin.backup.s3.endpoint') }}</label>
-            <input v-model="s3Form.endpoint" class="input w-full" placeholder="https://<account_id>.r2.cloudflarestorage.com" />
+          <PFormField v-slot="field" :label="t('admin.backup.s3.endpoint')">
+            <PInput :id="field.controlId" v-model="s3Form.endpoint" placeholder="https://<account_id>.r2.cloudflarestorage.com" />
+          </PFormField>
+          <PFormField v-slot="field" :label="t('admin.backup.s3.region')">
+            <PInput :id="field.controlId" v-model="s3Form.region" placeholder="auto" />
+          </PFormField>
+          <PFormField v-slot="field" :label="t('admin.backup.s3.bucket')">
+            <PInput :id="field.controlId" v-model="s3Form.bucket" />
+          </PFormField>
+          <PFormField v-slot="field" :label="t('admin.backup.s3.prefix')">
+            <PInput :id="field.controlId" v-model="s3Form.prefix" placeholder="backups/" />
+          </PFormField>
+          <PFormField v-slot="field" :label="t('admin.backup.s3.accessKeyId')">
+            <PInput :id="field.controlId" v-model="s3Form.access_key_id" />
+          </PFormField>
+          <PFormField v-slot="field" :label="t('admin.backup.s3.secretAccessKey')">
+            <PPasswordInput :id="field.controlId" :model-value="s3Form.secret_access_key ?? ''"
+              @update:model-value="s3Form.secret_access_key = $event"
+              :placeholder="s3SecretConfigured ? t('admin.backup.s3.secretConfigured') : ''"
+              :show-label="t('common.showPassword')" :hide-label="t('common.hidePassword')" />
+          </PFormField>
+          <div class="md:col-span-2">
+            <PCheckbox v-model="s3Form.force_path_style" :label="t('admin.backup.s3.forcePathStyle')" />
           </div>
-          <div>
-            <label class="input-label">{{ t('admin.backup.s3.region') }}</label>
-            <input v-model="s3Form.region" class="input w-full" placeholder="auto" />
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.backup.s3.bucket') }}</label>
-            <input v-model="s3Form.bucket" class="input w-full" />
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.backup.s3.prefix') }}</label>
-            <input v-model="s3Form.prefix" class="input w-full" placeholder="backups/" />
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.backup.s3.accessKeyId') }}</label>
-            <input v-model="s3Form.access_key_id" class="input w-full" />
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.backup.s3.secretAccessKey') }}</label>
-            <input v-model="s3Form.secret_access_key" type="password" class="input w-full" :placeholder="s3SecretConfigured ? t('admin.backup.s3.secretConfigured') : ''" />
-          </div>
-          <label class="backup-check-row md:col-span-2">
-            <input v-model="s3Form.force_path_style" type="checkbox" />
-            <span>{{ t('admin.backup.s3.forcePathStyle') }}</span>
-          </label>
           <div class="admin-toolbar-surface md:col-span-2">
             <div class="admin-toolbar">
               <div class="admin-toolbar-group justify-end">
-                <button type="button" class="btn btn-secondary btn-sm" :disabled="testingS3" @click="testS3">
-                  {{ testingS3 ? t('common.loading') : t('admin.backup.s3.testConnection') }}
-                </button>
-                <button type="button" class="btn btn-primary btn-sm" :disabled="savingS3" @click="saveS3Config">
-                  {{ savingS3 ? t('common.loading') : t('common.save') }}
-                </button>
+                <PButton :loading="testingS3" size="compact" @click="testS3">
+                  <template #leading><Icon name="link" size="sm" /></template>
+                  {{ t('admin.backup.s3.testConnection') }}
+                </PButton>
+                <PButton variant="primary" :loading="savingS3" size="compact" @click="saveS3Config">
+                  <template #leading><Icon name="check" size="sm" /></template>
+                  {{ t('common.save') }}
+                </PButton>
               </div>
             </div>
           </div>
@@ -89,7 +87,7 @@
       </section>
 
       <!-- Async image object storage -->
-      <div class="admin-surface p-6">
+      <section data-test="backup-image-storage-surface" class="admin-surface p-6">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -99,69 +97,59 @@
               {{ t('admin.backup.imageStorage.description') }}
             </p>
           </div>
-          <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-            <input v-model="imageStorageForm.enabled" type="checkbox" />
-            <span>{{ t('admin.backup.imageStorage.enabled') }}</span>
-          </label>
+          <PSwitch v-model="imageStorageForm.enabled" :label="t('admin.backup.imageStorage.enabled')" />
         </div>
 
-        <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-          <input v-model="imageStorageForm.reuse_backup_s3" type="checkbox" />
-          <span>{{ t('admin.backup.imageStorage.reuseBackupS3') }}</span>
-        </label>
+        <PSwitch v-model="imageStorageForm.reuse_backup_s3" :label="t('admin.backup.imageStorage.reuseBackupS3')" />
 
         <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div>
-            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.imageStorage.bucket') }}</label>
-            <input v-model="imageStorageForm.bucket" class="input w-full" :placeholder="imageStorageForm.reuse_backup_s3 ? t('admin.backup.imageStorage.bucketInherited') : ''" />
-          </div>
-          <div>
-            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.imageStorage.prefix') }}</label>
-            <input v-model="imageStorageForm.prefix" class="input w-full" placeholder="images/" />
-          </div>
+          <PFormField v-slot="field" :label="t('admin.backup.imageStorage.bucket')">
+            <PInput :id="field.controlId" v-model="imageStorageForm.bucket" :placeholder="imageStorageForm.reuse_backup_s3 ? t('admin.backup.imageStorage.bucketInherited') : ''" />
+          </PFormField>
+          <PFormField v-slot="field" :label="t('admin.backup.imageStorage.prefix')">
+            <PInput :id="field.controlId" v-model="imageStorageForm.prefix" placeholder="images/" />
+          </PFormField>
 
           <template v-if="!imageStorageForm.reuse_backup_s3">
-            <div>
-              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.s3.endpoint') }}</label>
-              <input v-model="imageStorageForm.endpoint" class="input w-full" placeholder="https://<account_id>.r2.cloudflarestorage.com" />
+            <PFormField v-slot="field" :label="t('admin.backup.s3.endpoint')">
+              <PInput :id="field.controlId" v-model="imageStorageForm.endpoint" placeholder="https://<account_id>.r2.cloudflarestorage.com" />
+            </PFormField>
+            <PFormField v-slot="field" :label="t('admin.backup.s3.region')">
+              <PInput :id="field.controlId" v-model="imageStorageForm.region" placeholder="auto" />
+            </PFormField>
+            <PFormField v-slot="field" :label="t('admin.backup.s3.accessKeyId')">
+              <PInput :id="field.controlId" v-model="imageStorageForm.access_key_id" />
+            </PFormField>
+            <PFormField v-slot="field" :label="t('admin.backup.s3.secretAccessKey')">
+              <PPasswordInput :id="field.controlId" :model-value="imageStorageForm.secret_access_key ?? ''"
+                @update:model-value="imageStorageForm.secret_access_key = $event"
+                :placeholder="imageStorageSecretConfigured ? t('admin.backup.s3.secretConfigured') : ''"
+                :show-label="t('common.showPassword')" :hide-label="t('common.hidePassword')" />
+            </PFormField>
+            <div class="md:col-span-2">
+              <PCheckbox v-model="imageStorageForm.force_path_style" :label="t('admin.backup.s3.forcePathStyle')" />
             </div>
-            <div>
-              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.s3.region') }}</label>
-              <input v-model="imageStorageForm.region" class="input w-full" placeholder="auto" />
-            </div>
-            <div>
-              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.s3.accessKeyId') }}</label>
-              <input v-model="imageStorageForm.access_key_id" class="input w-full" />
-            </div>
-            <div>
-              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.s3.secretAccessKey') }}</label>
-              <input v-model="imageStorageForm.secret_access_key" type="password" class="input w-full" :placeholder="imageStorageSecretConfigured ? t('admin.backup.s3.secretConfigured') : ''" />
-            </div>
-            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 md:col-span-2">
-              <input v-model="imageStorageForm.force_path_style" type="checkbox" />
-              <span>{{ t('admin.backup.s3.forcePathStyle') }}</span>
-            </label>
           </template>
 
-          <div>
-            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.imageStorage.publicBaseUrl') }}</label>
-            <input v-model="imageStorageForm.public_base_url" class="input w-full" :placeholder="t('admin.backup.imageStorage.publicBaseUrlPlaceholder')" />
-          </div>
-          <div>
-            <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.imageStorage.presignExpiryHours') }}</label>
-            <input v-model.number="imageStorageForm.presign_expiry_hours" type="number" min="1" class="input w-full" />
-          </div>
+          <PFormField v-slot="field" :label="t('admin.backup.imageStorage.publicBaseUrl')">
+            <PInput :id="field.controlId" v-model="imageStorageForm.public_base_url" :placeholder="t('admin.backup.imageStorage.publicBaseUrlPlaceholder')" />
+          </PFormField>
+          <PFormField v-slot="field" :label="t('admin.backup.imageStorage.presignExpiryHours')">
+            <PNumberInput :id="field.controlId" v-model="imageStorageForm.presign_expiry_hours" :min="1" />
+          </PFormField>
         </div>
 
         <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="testingImageStorage" @click="testImageStorage">
-            {{ testingImageStorage ? t('common.loading') : t('admin.backup.s3.testConnection') }}
-          </button>
-          <button type="button" class="btn btn-primary btn-sm" :disabled="savingImageStorage" @click="saveImageStorageConfig">
-            {{ savingImageStorage ? t('common.loading') : t('common.save') }}
-          </button>
+          <PButton :loading="testingImageStorage" size="compact" @click="testImageStorage">
+            <template #leading><Icon name="link" size="sm" /></template>
+            {{ t('admin.backup.s3.testConnection') }}
+          </PButton>
+          <PButton variant="primary" :loading="savingImageStorage" size="compact" @click="saveImageStorageConfig">
+            <template #leading><Icon name="check" size="sm" /></template>
+            {{ t('common.save') }}
+          </PButton>
         </div>
-      </div>
+      </section>
 
       <!-- Schedule Config -->
       <section data-test="backup-schedule-surface" data-testid="backup-schedule" class="admin-surface overflow-hidden">
@@ -184,41 +172,35 @@
           </span>
         </div>
         <div class="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
-          <label class="backup-check-row md:col-span-2">
-            <input v-model="scheduleForm.enabled" type="checkbox" />
-            <span>{{ t('admin.backup.schedule.enabled') }}</span>
-          </label>
-          <div>
-            <label class="input-label">{{ t('admin.backup.schedule.cronExpr') }}</label>
-            <input v-model="scheduleForm.cron_expr" class="input w-full" placeholder="0 2 * * *" />
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.schedule.cronHint') }}</p>
+          <div class="md:col-span-2">
+            <PSwitch v-model="scheduleForm.enabled" :label="t('admin.backup.schedule.enabled')" />
           </div>
+          <PFormField v-slot="field" :label="t('admin.backup.schedule.cronExpr')" :help="t('admin.backup.schedule.cronHint')">
+            <PInput :id="field.controlId" v-model="scheduleForm.cron_expr" placeholder="0 2 * * *" />
+          </PFormField>
           <h4 class="mt-2 text-sm font-medium text-gray-900 dark:text-white md:col-span-2">{{ t('admin.backup.schedule.ordinaryRetention') }}</h4>
-          <div>
-            <label class="input-label">{{ t('admin.backup.schedule.retainDays') }}</label>
-            <input v-model.number="scheduleForm.retain_days" data-testid="backup-retain-days" type="number" min="0" step="1" class="input w-full" />
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.schedule.retainDaysHint') }}</p>
-          </div>
-          <div>
-            <label class="input-label">{{ t('admin.backup.schedule.retainCount') }}</label>
-            <input v-model.number="scheduleForm.retain_count" data-testid="backup-retain-count" type="number" min="0" step="1" class="input w-full" />
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.schedule.retainCountHint') }}</p>
-          </div>
+          <PFormField v-slot="field" :label="t('admin.backup.schedule.retainDays')" :help="t('admin.backup.schedule.retainDaysHint')">
+            <PNumberInput :id="field.controlId" v-model="scheduleForm.retain_days" data-testid="backup-retain-days" :min="0" :step="1" />
+          </PFormField>
+          <PFormField v-slot="field" :label="t('admin.backup.schedule.retainCount')" :help="t('admin.backup.schedule.retainCountHint')">
+            <PNumberInput :id="field.controlId" v-model="scheduleForm.retain_count" data-testid="backup-retain-count" :min="0" :step="1" />
+          </PFormField>
           <div class="space-y-4 md:col-span-2">
             <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.schedule.ordinaryHint') }}</p>
             <BackupArchiveSettings v-model="archiveForm" />
-            <p v-if="scheduleValidationError" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ scheduleValidationError }}</p>
-            <div class="text-sm text-gray-700 dark:text-gray-300" aria-live="polite">
+            <p v-if="scheduleValidationError" class="p-danger" role="alert">{{ scheduleValidationError }}</p>
+            <div class="backup-retention-preview" aria-live="polite">
               <p class="font-medium">{{ t('admin.backup.schedule.preview') }}</p>
-              <p>{{ retentionPreview }}</p>
+              <p class="backup-retention-preview-copy">{{ retentionPreview }}</p>
             </div>
           </div>
           <div class="admin-toolbar-surface md:col-span-2">
             <div class="admin-toolbar">
               <div class="admin-toolbar-group justify-end">
-                <button type="button" class="btn btn-primary btn-sm" :disabled="savingSchedule || !!scheduleValidationError" @click="saveSchedule">
-                  {{ savingSchedule ? t('common.loading') : t('common.save') }}
-                </button>
+                <PButton variant="primary" :loading="savingSchedule" :disabled="!!scheduleValidationError" size="compact" @click="saveSchedule">
+                  <template #leading><Icon name="check" size="sm" /></template>
+                  {{ t('common.save') }}
+                </PButton>
               </div>
             </div>
           </div>
@@ -246,17 +228,19 @@
           <div class="admin-toolbar-surface" data-test="backup-operations-toolbar">
             <div class="admin-toolbar">
               <div class="admin-toolbar-group flex-1">
-                <label class="text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.operations.expireDays') }}</label>
-                <input v-model.number="manualExpireDays" type="number" min="0" class="input w-24 text-xs" />
+                <PFormField v-slot="field" :label="t('admin.backup.operations.expireDays')">
+                  <PNumberInput :id="field.controlId" v-model="manualExpireDays" size="compact" :min="0" :step="1" />
+                </PFormField>
               </div>
               <div class="admin-toolbar-group justify-end">
-                <button type="button" class="btn btn-primary btn-sm" :disabled="creatingBackup" @click="createBackup">
-                  {{ creatingBackup ? t('admin.backup.operations.backing') : t('admin.backup.operations.createBackup') }}
-                </button>
-                <button type="button" class="btn btn-secondary btn-sm" :disabled="loadingBackups" @click="loadBackups">
-                  <Icon name="refresh" size="sm" :class="loadingBackups ? 'animate-spin' : ''" />
-                  {{ loadingBackups ? t('common.loading') : t('common.refresh') }}
-                </button>
+                <PButton variant="primary" :loading="creatingBackup" size="compact" @click="createBackup">
+                  <template #leading><Icon name="plus" size="sm" /></template>
+                  {{ t('admin.backup.operations.createBackup') }}
+                </PButton>
+                <PButton :loading="loadingBackups" size="compact" @click="loadBackups">
+                  <template #leading><Icon name="refresh" size="sm" /></template>
+                  {{ t('common.refresh') }}
+                </PButton>
               </div>
             </div>
           </div>
@@ -426,7 +410,18 @@ import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api'
 import { useAppStore } from '@/stores'
 import Icon from '@/components/icons/Icon.vue'
-import { PButton, PConfirmDialog, PDialog, PFormField, PInput, PPageHeader } from '@/components/passion'
+import {
+  PButton,
+  PCheckbox,
+  PConfirmDialog,
+  PDialog,
+  PFormField,
+  PInput,
+  PNumberInput,
+  PPageHeader,
+  PPasswordInput,
+  PSwitch,
+} from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import type {
   BackupS3Config,
@@ -674,7 +669,7 @@ async function loadS3Config() {
       access_key_id: cfg.access_key_id || '',
       secret_access_key: '',
       prefix: cfg.prefix || 'backups/',
-      force_path_style: cfg.force_path_style,
+      force_path_style: Boolean(cfg.force_path_style),
     }
     s3SecretConfigured.value = Boolean(cfg.access_key_id)
   } catch (error) {
@@ -703,10 +698,18 @@ async function loadImageStorageConfig() {
   try {
     const { config, secret_configured } = await adminAPI.backup.getImageStorageConfig()
     imageStorageForm.value = {
-      ...config,
-      prefix: config.prefix || 'images/',
-      region: config.region || 'auto',
+      enabled: Boolean(config?.enabled),
+      reuse_backup_s3: config?.reuse_backup_s3 !== false,
+      bucket: config?.bucket || '',
+      prefix: config?.prefix || 'images/',
+      public_base_url: config?.public_base_url || '',
+      presign_expiry_hours: config?.presign_expiry_hours || 24,
+      max_download_bytes: config?.max_download_bytes || 33554432,
+      endpoint: config?.endpoint || '',
+      region: config?.region || 'auto',
+      access_key_id: config?.access_key_id || '',
       secret_access_key: '',
+      force_path_style: Boolean(config?.force_path_style),
     }
     imageStorageSecretConfigured.value = secret_configured
   } catch (error) {
@@ -1044,7 +1047,7 @@ onBeforeUnmount(() => {
 .backup-check-row input {
   width: 1rem;
   height: 1rem;
-  accent-color: var(--p-color-brand);
+  accent-color: var(--p-color-primary);
 }
 
 .backup-records-table thead {
@@ -1103,6 +1106,17 @@ onBeforeUnmount(() => {
   background: var(--p-color-surface-muted);
   color: var(--p-color-text-secondary);
 }
+
+.backup-retention-preview {
+  display: grid;
+  gap: var(--p-space-4);
+  padding: var(--p-space-12);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface-muted);
+}
+
+.backup-retention-preview-copy { color: var(--p-color-text-secondary); }
 
 .modal-enter-active,
 .modal-leave-active {

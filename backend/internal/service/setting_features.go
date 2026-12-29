@@ -416,6 +416,39 @@ func (s *SettingService) GetModelRankingGroupIDs(ctx context.Context) []int64 {
 	return parseModelRankingGroupIDs(value)
 }
 
+type ModelRankingSettings struct {
+	GeminiGroupIDs []int64
+	ClaudeGroupIDs []int64
+	TokenWeight    float64
+}
+
+func (s *SettingService) GetModelRankingSettings(ctx context.Context) ModelRankingSettings {
+	result := ModelRankingSettings{TokenWeight: 1}
+	if s == nil || s.settingRepo == nil {
+		return result
+	}
+	values, err := s.settingRepo.GetMultiple(ctx, []string{
+		SettingKeyModelRankingGroupIDs,
+		SettingKeyModelRankingGeminiGroupIDs,
+		SettingKeyModelRankingClaudeGroupIDs,
+		SettingKeyModelRankingTokenWeight,
+	})
+	if err != nil {
+		return result
+	}
+	result.GeminiGroupIDs = parseModelRankingGroupIDs(values[SettingKeyModelRankingGeminiGroupIDs])
+	result.ClaudeGroupIDs = parseModelRankingGroupIDs(values[SettingKeyModelRankingClaudeGroupIDs])
+	legacy := parseModelRankingGroupIDs(values[SettingKeyModelRankingGroupIDs])
+	if len(result.GeminiGroupIDs) == 0 && len(result.ClaudeGroupIDs) == 0 && len(legacy) > 0 {
+		result.GeminiGroupIDs = append([]int64(nil), legacy...)
+		result.ClaudeGroupIDs = append([]int64(nil), legacy...)
+	}
+	if value, parseErr := strconv.ParseFloat(values[SettingKeyModelRankingTokenWeight], 64); parseErr == nil && value >= 0 && value <= 1000 && !math.IsNaN(value) && !math.IsInf(value, 0) {
+		result.TokenWeight = value
+	}
+	return result
+}
+
 func (s *SettingService) GetAuthSourceDefaultSettings(ctx context.Context) (*AuthSourceDefaultSettings, error) {
 	keys := []string{
 		SettingKeyAuthSourceDefaultEmailBalance,

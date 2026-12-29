@@ -92,7 +92,8 @@ const validitySuffix = computed(() => planValiditySuffix(props.plan, t))
 </script>
 
 <style scoped>
-.plan { display: flex; flex-direction: column; gap: var(--p-space-16); min-width: 0; padding: var(--p-space-20); overflow-wrap: anywhere; background: var(--p-color-surface); color: var(--p-color-text); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); font: var(--p-type-body); font-variant-numeric: tabular-nums; }
+.plan { display: flex; flex-direction: column; gap: var(--p-space-16); min-width: 0; padding: var(--p-space-20); overflow-wrap: anywhere; background: var(--p-color-surface); color: var(--p-color-text); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); font: var(--p-type-body); font-variant-numeric: tabular-nums; transition: border-color var(--p-motion-feedback), background var(--p-motion-feedback), transform var(--p-motion-feedback); }
+.plan:not(.confirm):hover { border-color: var(--p-color-border-control); background: var(--p-color-surface-raised); transform: translateY(-1px); }
 .plan.confirm { padding: 0; border: 0; background: transparent; }
 header, dl, ul { display: grid; gap: var(--p-space-8); }
 .plan-meta, .price, li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--p-space-8); }

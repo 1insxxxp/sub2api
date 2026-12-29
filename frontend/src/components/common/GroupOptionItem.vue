@@ -125,14 +125,10 @@ const peakRateTitle = computed(() => {
   min-height: 7.75rem;
   display: flex;
   flex-direction: column;
-  border: 1px solid rgb(148 163 184 / 20%);
-  border-radius: 0.625rem;
-  background-color: rgb(255 255 255 / 94%);
-  background-image:
-    linear-gradient(132deg, rgb(255 255 255 / 92%) 0%, rgb(255 255 255 / 55%) 52%, transparent 100%),
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--group-accent) 8%, transparent), transparent 42%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 96%), inset 0 0 0 1px rgb(255 255 255 / 25%), 0 5px 14px rgb(15 23 42 / 5%);
-  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  border: 1px solid var(--p-color-border-subtle, #dfe1e5);
+  border-radius: var(--p-radius-surface, 8px);
+  background-color: var(--p-color-surface, #f4f5f6);
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .group-option-header,
@@ -142,65 +138,41 @@ const peakRateTitle = computed(() => {
 .group-option-has-tag .group-option-header { padding-right: min(42%, 8rem); }
 
 .group-option-platform {
-  border: 1px solid rgb(255 255 255 / 80%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 86%), 0 2px 5px rgb(15 23 42 / 8%);
+  border: 1px solid var(--p-color-border-subtle, #dfe1e5);
+  box-shadow: none;
 }
 
-.group-option-meta { border-top: 1px solid rgb(148 163 184 / 16%); }
+.group-option-meta { border-top: 1px solid var(--p-color-border-subtle, #dfe1e5); }
 
 .group-option-selected {
-  @apply border-primary-300;
-  background-color: rgb(239 246 255 / 72%);
-  background-image:
-    linear-gradient(132deg, rgb(255 255 255 / 94%) 0%, rgb(239 246 255 / 58%) 56%, transparent 100%),
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--group-accent) 10%, transparent), transparent 44%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 98%), inset 0 0 0 1px rgb(255 255 255 / 32%), 0 0 0 1px rgb(59 130 246 / 7%), 0 6px 16px rgb(59 130 246 / 10%);
+  border-color: var(--p-color-border-control);
+  background-color: var(--p-color-active);
 }
 
 .dark .group-option {
-  border-color: rgb(255 255 255 / 11%);
-  background-color: rgb(39 41 46 / 94%);
-  background-image:
-    linear-gradient(132deg, rgb(255 255 255 / 6%), rgb(255 255 255 / 1%) 58%, transparent 100%),
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--group-accent) 8%, transparent), transparent 42%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), inset 0 0 0 1px rgb(255 255 255 / 3%), 0 5px 14px rgb(0 0 0 / 16%);
+  border-color: var(--p-color-border-subtle, #262626);
 }
 
-.dark .group-option-platform {
-  border-color: rgb(255 255 255 / 10%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 2px 5px rgb(0 0 0 / 14%);
-}
-
-.dark .group-option-meta { border-color: rgb(255 255 255 / 8%); }
+.dark .group-option-meta { border-color: var(--p-color-border-subtle, #262626); }
 
 .dark .group-option-selected {
-  @apply border-primary-400/60;
-  background-color: rgb(38 46 58 / 94%);
-  background-image:
-    linear-gradient(132deg, rgb(255 255 255 / 7%), rgb(96 165 250 / 5%) 58%, transparent 100%),
-    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--group-accent) 10%, transparent), transparent 44%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), inset 0 0 0 1px rgb(255 255 255 / 4%), 0 0 0 1px rgb(96 165 250 / 9%), 0 6px 16px rgb(0 0 0 / 20%);
+  border-color: var(--p-color-border-control);
+  background-color: var(--p-color-active);
 }
 
 @media (hover: hover) {
   .group-option:hover {
-    border-color: color-mix(in srgb, var(--group-accent) 32%, #d1d5db);
-    box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(255 255 255 / 28%), 0 7px 18px rgb(15 23 42 / 8%);
-    transform: translateY(-1px);
+    border-color: var(--p-color-text-secondary, #5b606b);
+    background-color: var(--p-color-hover, #f1f2f4);
   }
-  .group-option-selected:hover { @apply border-primary-400; }
-  .dark .group-option:hover {
-    border-color: color-mix(in srgb, var(--group-accent) 32%, #52525b);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), inset 0 0 0 1px rgb(255 255 255 / 4%), 0 7px 18px rgb(0 0 0 / 20%);
-  }
-  .dark .group-option-selected:hover { @apply border-primary-400; }
+  .group-option-selected:hover { border-color: var(--p-color-border-control); background-color: var(--p-color-active); }
 }
 
 .select-option-focused .group-option,
 :focus-visible > .group-option {
-  @apply border-primary-400;
-  outline: 2px solid rgb(59 130 246 / 28%);
-  outline-offset: -2px;
+  border-color: var(--p-color-input-focus, #52525b);
+  outline: 2px solid var(--p-color-input-focus, #52525b);
+  outline-offset: 1px;
 }
 
 .group-option-tag {
@@ -215,6 +187,5 @@ const peakRateTitle = computed(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .group-option { transition: none; }
-  .group-option:hover { transform: none; }
 }
 </style>

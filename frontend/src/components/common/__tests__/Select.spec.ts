@@ -62,6 +62,7 @@ afterEach(() => {
   unmountWrapper = undefined
   document.body.innerHTML = ''
   document.body.style.overflow = ''
+  document.documentElement.classList.remove('workspace-console-theme')
   setViewportWidth(originalInnerWidth)
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -197,6 +198,27 @@ describe('Select mobile sheet', () => {
     await nextTick()
     expect(wrapper.get('button').attributes('aria-expanded')).toBe('false')
     expect(document.body.style.overflow).toBe('')
+  })
+})
+
+describe('Select workspace appearance', () => {
+  it('adopts the Passion trigger and teleported menu inside the workspace shell', async () => {
+    document.documentElement.classList.add('workspace-console-theme')
+    const wrapper = mount(Select, {
+      props: {
+        modelValue: null,
+        mobileSheet: false,
+        options: [{ value: 'one', label: 'One' }],
+      },
+    })
+    unmountWrapper = () => wrapper.unmount()
+
+    await nextTick()
+    expect(wrapper.get('.passion-select').classes()).toContain('passion-ui')
+    await wrapper.get('button').trigger('click')
+    await nextTick()
+
+    expect(document.body.querySelector('.select-dropdown-portal')?.classList.contains('passion-ui')).toBe(true)
   })
 })
 

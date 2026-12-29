@@ -25,6 +25,7 @@ const props = withDefaults(defineProps<{
   mobileSelection?: string
   desktopFrom?: 768 | 1024
   density?: 'compact' | 'default'
+  resizableColumns?: boolean
   emptyLabel?: string
 }>(), {
   loading: false,
@@ -38,6 +39,7 @@ const props = withDefaults(defineProps<{
   mobileDetailsOpen: false,
   desktopFrom: 1024,
   density: 'default',
+  resizableColumns: false,
   emptyLabel: ''
 })
 
@@ -109,6 +111,7 @@ defineExpose({ virtualizer, sortedData })
       :loading="loading"
       :desktop-breakpoint="props.mobileLayout === 'scroll' ? 320 : desktopFrom"
       :mobile-layout="mobileRecordLayout"
+      :resizable-columns="resizableColumns"
       :server-side-sort="true"
       :sort-state="tableSortState"
       sort-cycle

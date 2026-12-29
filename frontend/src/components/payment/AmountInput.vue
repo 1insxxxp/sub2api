@@ -165,16 +165,18 @@ watch(() => props.modelValue, (v) => {
 
 <style scoped>
 .amount-picker, .custom { display: grid; gap: var(--p-space-12); min-width: 0; }
-fieldset { min-inline-size: 0; }
+fieldset { min-inline-size: 0; margin: 0; }
 legend { font: var(--p-type-section); margin-bottom: var(--p-space-12); }
 .amount-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); gap: var(--p-space-8); }
-button { display: grid; align-content: center; text-align: start; min-height: 76px; padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); transition: border-color var(--p-motion-feedback), background var(--p-motion-feedback); }
-button:hover { border-color: var(--p-color-border-control); }
-button[aria-pressed="true"] { background: var(--p-color-brand-soft); border-color: var(--p-color-brand); box-shadow: inset 0 0 0 1px var(--p-color-brand); }
-button[aria-pressed="true"] strong { color: var(--p-color-brand); }
+button { display: grid; align-content: center; text-align: start; min-height: 76px; padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); transition: border-color var(--p-motion-feedback), background var(--p-motion-feedback), transform var(--p-motion-feedback); }
+button:hover { border-color: var(--p-color-border-control); background: var(--p-color-hover); }
+button:active { transform: translateY(1px); }
+button[aria-pressed="true"] { background: var(--p-color-active); border-color: var(--p-color-border-control); box-shadow: inset 0 0 0 1px var(--p-color-border-control); }
+button[aria-pressed="true"] strong { color: var(--p-color-text); }
 .tier { display: grid; gap: var(--p-space-4); font: var(--p-type-caption); color: var(--p-color-text-secondary); }
 .price { display: flex; gap: var(--p-space-6); align-items: center; flex-wrap: wrap; }
 strong { font: var(--p-type-section); color: var(--p-color-text); }
 .saving { color: var(--p-color-success); }
+button:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
 @media (max-width: 480px) { .amount-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } button { padding: var(--p-space-8); } }
 </style>

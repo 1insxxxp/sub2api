@@ -8,6 +8,8 @@ const componentPath = resolve(dirname(fileURLToPath(import.meta.url)), '../AppSi
 const componentSource = readFileSync(componentPath, 'utf8')
 const stylePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../style.css')
 const styleSource = readFileSync(stylePath, 'utf8')
+const workspaceShellPath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../styles/workspace-shell.css')
+const workspaceShellSource = readFileSync(workspaceShellPath, 'utf8')
 const zhCommonPath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../i18n/locales/zh/common.ts')
 const zhCommonSource = readFileSync(zhCommonPath, 'utf8')
 const enCommonPath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../i18n/locales/en/common.ts')
@@ -71,8 +73,15 @@ describe('AppSidebar shared shell structure', () => {
   it('keeps the sidebar frame hooks used by the unified admin shell', () => {
     expect(componentSource).toContain('class="sidebar-nav scrollbar-hide sidebar-nav-shell"')
     expect(componentSource).toContain('class="sidebar-footer-shell')
+    expect(componentSource).not.toContain('SidebarBalance')
     expect(styleSource).toContain('.sidebar-nav-shell')
     expect(styleSource).toContain('.sidebar-footer-shell')
+  })
+
+  it('keeps the user settings page from duplicating its settings section in the sidebar', () => {
+    expect(componentSource).toContain("const isUserSettingsRoute = computed(() => route.name === 'Settings')")
+    expect(componentSource).toContain('v-if="sections?.title.value && !isUserSettingsRoute"')
+    expect(componentSource).toContain('v-show="!sections?.target.value || isUserSettingsRoute"')
   })
 
   it('keeps theme controls in the header without a sidebar palette picker', () => {
@@ -81,19 +90,51 @@ describe('AppSidebar shared shell structure', () => {
     expect(componentSource).not.toContain('@click="toggleTheme"')
   })
 
-  it('offers keyboard-accessible navigation search without replacing route permissions', () => {
-    expect(componentSource).toContain('data-test="sidebar-navigation-search"')
-    expect(componentSource).toContain('handleNavigationSearchShortcut')
-    expect(componentSource).toContain("filterSidebarNavigationEntries(adminNavItems.value, navigationSearchQuery.value)")
-    expect(componentSource).toContain('v-for="item in filteredSidebarMenuItems"')
-    expect(componentSource).toContain('v-for="item in filteredPersonalSidebarMenuItems"')
-    expect(componentSource).toContain('role="status"')
-    expect(componentSource).toContain("window.removeEventListener('keydown', handleNavigationSearchShortcut)")
+  it('keeps route navigation free of the removed search and reorder controls', () => {
+    expect(componentSource).not.toContain('PSearchInput')
+    expect(componentSource).not.toContain('navigationSearch')
+    expect(componentSource).not.toContain('filterSidebarNavigationEntries')
+    expect(componentSource).not.toContain('handleNavigationSearchShortcut')
+    expect(componentSource).not.toContain('@reorder="setSidebarOrder"')
+    expect(componentSource).toContain('@visibility="setSidebarItemVisibility"')
+    expect(componentSource).toContain('v-for="section in sidebarSections"')
+    expect(componentSource).toContain('v-for="section in personalSidebarSections"')
+    expect(workspaceShellSource).not.toContain('.sidebar-search-shell')
   })
 
-  it('keeps regular user navigation under the account section heading', () => {
-    expect(componentSource).toContain('class="sidebar-section-title user-sidebar-section-title"')
-    expect(componentSource).toContain("{{ t('nav.myAccount') }}")
+  it('renders user navigation through named sidebar groups', () => {
+    expect(componentSource).toContain('v-for="section in sidebarSections"')
+    expect(componentSource).toContain('v-for="section in personalSidebarSections"')
+    expect(zhCommonSource).toContain('workspace: \'工作台\'')
+    expect(zhCommonSource).toContain('billing: \'资金账户\'')
+  })
+
+  it('places Model Plaza in model services and gives each user entry a distinct icon', () => {
+    expect(componentSource).toContain("{ path: '/model-plaza', label: t('nav.modelPlaza'), icon: ModelPlazaIcon, section: 'models'")
+    expect(componentSource).toContain("const ModelPlazaIcon = {\n  render: () => h(Icon, { name: 'layers' })")
+    expect(componentSource).toContain("{ path: '/usage', label: t('nav.usage'), icon: ChartIcon")
+    expect(componentSource).toContain("{ path: '/model-ranking', label: t('nav.modelRanking'), icon: ModelRankingIcon")
+    expect(componentSource).toContain("{ path: '/model-status', label: t('nav.modelStatus'), icon: ModelStatusIcon")
+    expect(componentSource).toContain("{ path: '/purchase', label: t('payment.title'), icon: RechargeSubscriptionIcon, section: 'billing'")
+    expect(componentSource).toContain("{ path: '/release-notes', label: t('nav.releaseNotes'), icon: ReleaseIcon, section: 'account'")
+    expect(componentSource).not.toContain("{ path: '/redeem', label: t('nav.redeem')")
+    expect(componentSource).toContain("{ path: '/lottery', label: t('nav.lottery'), icon: GiftIcon")
+    expect(componentSource).toContain("const AdminDashboardIcon = { render: () => h(Icon, { name: 'home' }) }")
+    expect(componentSource).toContain("const AdminUsageIcon = { render: () => h(Icon, { name: 'dollar' }) }")
+    expect(componentSource).toContain("const AffiliateRebateIcon = { render: () => h(Icon, { name: 'coins' }) }")
+    expect(componentSource).toContain("const AffiliateTransferIcon = { render: () => h(Icon, { name: 'swap' }) }")
+    expect(componentSource).toContain("const OrderIcon = {\n  render: () => h(Icon, { name: 'receipt' })\n}")
+  })
+
+  it('keeps a configured Model Plaza custom link in model services', () => {
+    expect(componentSource).toContain('function customMenuSection(item: Pick<CustomMenuItem, \'label\' | \'section\'>): SidebarSectionKey')
+    expect(componentSource).toContain("return modelPlazaLabels.has(label) ? 'models' : 'account'")
+    expect(componentSource).toContain('section: customMenuSection(item)')
+  })
+
+  it('keeps named sidebar groups visually separated in the workspace theme', () => {
+    expect(workspaceShellSource).toContain('.sidebar-section-title:not(:first-child)')
+    expect(workspaceShellSource).toContain('border-top: 1px solid var(--p-color-border-subtle)')
   })
 
   it('places account settings in the user sidebar and keeps it fixed', () => {
@@ -114,22 +155,47 @@ describe('AppSidebar shared shell structure', () => {
     expect(componentSource).toContain('data-test="sidebar-user-row"')
     expect(componentSource).toContain('class="sidebar-account-controls"')
     expect(componentSource).toContain('class="sidebar-account-more"')
-    expect(componentSource).toContain('<AnnouncementBell v-if="!sidebarCollapsed" class="sidebar-account-announcement" />')
-    expect(componentSource).toContain('{{ displayName }}')
-    expect(componentSource).not.toMatch(/class="sidebar-account-trigger-copy"[\s\S]*?user\.email/)
-    expect(componentSource).toContain('min-height: 2.5rem;')
-    expect(componentSource).toContain('@media (max-width: 1023px)')
-    expect(componentSource).toContain('width: 2rem;')
-    expect(componentSource).toContain('width: 1.25rem;')
-    expect(componentSource).toContain('border-radius: 9999px;')
+    expect(componentSource).toContain('<AnnouncementBell v-if="!sidebarCollapsed" class="sidebar-account-announcement"')
+    const button = componentSource.split('data-test="sidebar-account-trigger"')[1].split('</button>')[0]
+    expect(button).toContain('v-if="avatarUrl"')
+    expect(button).toContain(':size="20"')
+    expect(button).toContain('<DefaultUserAvatar v-else size="xs" />')
+    expect(componentSource).toContain('<DefaultUserAvatar v-else size="sm" />')
+    expect(button).toContain('class="sidebar-account-trigger-copy truncate">{{ displayName }}')
+    expect(button).not.toContain('user.email')
+    expect(componentSource).toContain('--account-target: 44px;')
+    expect(componentSource).toContain('--account-circle: 24px;')
+    expect(componentSource).toContain('min-height: var(--account-target);')
+  })
+
+  it('adds a wallet shortcut to the account popover and routes to recharge', () => {
+    expect(componentSource).toContain('data-test="sidebar-account-wallet"')
+    expect(componentSource).toContain('v-if="flagPayment()"')
+    expect(componentSource).toContain('to="/purchase"')
+    expect(componentSource).toContain('<Icon name="creditCard" size="sm" />')
+    expect(componentSource).toContain("{{ t('nav.wallet') }}")
+    expect(zhCommonSource).toContain("wallet: '钱包'")
+    expect(enCommonSource).toContain("wallet: 'Wallet'")
   })
 
   it('moves focus into the account popover and restores it after Escape', () => {
     expect(componentSource).toContain('aria-haspopup="dialog"')
     expect(componentSource).toContain('@click="toggleAccountMenu"')
     expect(componentSource).toContain('accountMenuPopoverRef.value?.focus({ preventScroll: true })')
-    expect(componentSource).toContain('@keydown.esc.stop.prevent="closeAccountMenuAndRestoreFocus"')
+    expect(componentSource).toContain('@keydown="handleAccountPopoverKeydown"')
+    expect(componentSource).toContain('if (sidebarMenuSettingsOpen.value) closeSidebarSettings()')
     expect(componentSource).toContain('accountMenuTriggerRef.value?.focus({ preventScroll: true })')
+  })
+
+  it('opens sidebar navigation preferences inside the account popover instead of a drawer', () => {
+    expect(componentSource).toContain('aria-controls="sidebar-navigation-settings"')
+    expect(componentSource).toContain('@click="openSidebarSettings"')
+    expect(componentSource).toContain('id="sidebar-navigation-settings"')
+    expect(componentSource).toContain('class="sidebar-account-subpanel"')
+    expect(componentSource).toContain(':show-toolbar="false"')
+    expect(componentSource).not.toContain('<PDrawer')
+    expect(componentSource).not.toContain('sidebar-items-dialog')
+    expect(componentSource).not.toContain('side="right"')
   })
 
   it('does not expose the sidebar collapse control or balance-transfer page entry', () => {
@@ -177,7 +243,7 @@ describe('AppSidebar image studio entry', () => {
     expect(componentSource).not.toContain('refreshImageStudioFlag')
     expect(componentSource).toContain('const flagImageStudio = makeSidebarFlag(FeatureFlags.imageStudio)')
     expect(componentSource).toMatch(
-      /\{ path: '\/images', label: t\('nav\.imageStudio'\), icon: SparklesIcon, hideInSimpleMode: true, featureFlag: flagImageStudio \}/,
+      /\{ path: '\/images', label: t\('nav\.imageStudio'\), icon: SparklesIcon, section: 'workspace', hideInSimpleMode: true, featureFlag: flagImageStudio \}/,
     )
   })
 })
@@ -265,11 +331,11 @@ describe('AppSidebar subscription feature flag', () => {
     expect(componentSource).toMatch(/path: '\/admin\/subscriptions'[^\n]*featureFlag: flagSubscription/)
   })
 
-  it('derives the purchase entry label from the site billing mode', () => {
-    expect(componentSource).toContain("import { resolveSiteBillingMode } from '@/utils/siteBillingMode'")
-    expect(componentSource).toMatch(/case 'recharge_only':\s*return t\('nav\.recharge'\)/)
-    expect(componentSource).toMatch(/case 'subscription_only':\s*return t\('nav\.subscribe'\)/)
-    expect(componentSource).toMatch(/path: '\/purchase'[^\n]*label: purchaseNavLabel\.value/)
+  it('keeps top-up and redeem together and gates orders behind payment', () => {
+    expect(componentSource).toMatch(/path: '\/purchase'[^\n]*label: t\('payment\.title'\)/)
+    expect(componentSource).toMatch(/path: '\/orders'[^\n]*label: t\('nav\.myOrders'\)/)
+    expect(componentSource).not.toMatch(/path: '\/redeem'[^\n]*label: t\('nav\.redeem'\)/)
+    expect(zhCommonSource).toContain('sidebarGroups: {')
   })
 })
 
@@ -277,7 +343,7 @@ describe('AppSidebar MCP entry', () => {
   it('uses the MCP logo and shows the entry only when the deployment enables MCP', () => {
     expect(componentSource).toContain("render: () => h(Icon, { name: 'mcp' })")
     expect(componentSource).toContain('const flagMCP = makeSidebarFlag(FeatureFlags.mcp)')
-    expect(componentSource).toMatch(/path: '\/settings\/mcp'[^\n]*icon: MCPIcon, featureFlag: flagMCP/)
+    expect(componentSource).toMatch(/path: '\/settings\/mcp'[^\n]*icon: MCPIcon, section: 'account', featureFlag: flagMCP/)
     expect(componentSource).toMatch(/if \(flagMCP\(\)\) filtered\.push\(\{ path: '\/settings\/mcp'[^\n]*icon: MCPIcon/)
     expect(componentSource).not.toMatch(/path: '\/settings\/mcp'[^\n]*PluginIcon/)
   })

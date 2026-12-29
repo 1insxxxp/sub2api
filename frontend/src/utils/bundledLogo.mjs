@@ -6,7 +6,7 @@ const bundledRevisions = new Set([
 
 export function isBundledLogo(url) {
   if (url === '/logo.svg' || url === '/logo.png') return true
-  if (/^\/logo-passion-api-(mark|light|dark)\.(png|svg)$/.test(url)) return true
+  if (/^\/logo-passion-api(?:-(mark|light|dark))?\.(png|svg)$/.test(url)) return true
   if (!url.startsWith('/api/v1/settings/public?')) return false
   const params = new URLSearchParams(url.slice(url.indexOf('?')))
   return params.get('asset') === 'logo' && bundledRevisions.has(params.get('v') || '')

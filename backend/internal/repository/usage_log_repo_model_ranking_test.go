@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/stretchr/testify/require"
 )
 
@@ -31,5 +32,21 @@ func TestModelRankingEmptyGroupsDoesNotQuery(t *testing.T) {
 	items, err := repo.GetModelRankingUsage(context.Background(), time.Now(), time.Now(), nil)
 	require.NoError(t, err)
 	require.Empty(t, items)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestWeightedModelRankingFiltersFamilyAndOrdersByRequestsPlusTokens(t *testing.T) {
+	db, mock := newSQLMock(t)
+	repo := &usageLogRepository{sql: db}
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(time.Hour)
+	mock.ExpectQuery(`(?s)COUNT\(\*\)::bigint AS requests.*SUM\(COALESCE\(ul\.input_tokens.*ILIKE '%' \|\| \$4 \|\| '%'.*ORDER BY mt\.requests \+ mt\.tokens / 1000\.0 \* \$5 DESC.*LIMIT 20`).
+		WithArgs(start, end, "{7}", "claude", 1.5).
+		WillReturnRows(sqlmock.NewRows([]string{"model", "group_id", "group_name", "requests", "tokens"}).AddRow("claude-sonnet", 7, "Claude", 12, 8000))
+	items, err := repo.GetWeightedModelRankingUsage(context.Background(), start, end, []int64{7}, service.ModelRankingFamilyClaude, 1.5)
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	require.Equal(t, int64(12), items[0].Requests)
+	require.Equal(t, int64(8000), items[0].Tokens)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

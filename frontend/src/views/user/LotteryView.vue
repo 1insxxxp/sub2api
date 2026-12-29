@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="lottery-page passion-ui" v-bind="appearance">
+    <div class="lottery-page passion-ui user-workspace" v-bind="appearance">
       <PPageHeader :title="state?.activity.name || t('lottery.title')" :description="state?.activity.description || t('lottery.description')" />
       <div v-if="loading" class="lottery-loading"><PSpinner :label="t('lottery.loading')" /></div>
       <PErrorState v-else-if="loadError" :title="t('lottery.unavailable')" :message="loadError" retryable :retry-label="t('common.retry')" @retry="load" />
@@ -18,10 +18,12 @@
               :label="t('lottery.slotLabel')" :kicker="t('lottery.slotKicker')" :hint="t('lottery.slotHint')"
               :spinning-label="t('lottery.slotDrawing')" :winner-announcement="t('lottery.slotWinner')"
               :balance-label="t('lottery.slotBalance')" :product-label="t('lottery.slotProduct')" @settled="handleSlotSettled" />
-            <PButton class="lottery-draw-button" variant="primary" :loading="drawing"
-              :disabled="state.attempts_remaining <= 0 || state.prizes.length === 0" @click="handleDraw">
-              <template #leading><PIcon name="gift" size="small" /></template>{{ drawing ? t('lottery.drawing') : t('lottery.drawNow') }}
-            </PButton>
+            <div class="lottery-draw-actions">
+              <PButton class="lottery-draw-button" variant="primary" :loading="drawing"
+                :disabled="state.attempts_remaining <= 0 || state.prizes.length === 0" @click="handleDraw">
+                <template #leading><PIcon name="gift" size="small" /></template>{{ drawing ? t('lottery.drawing') : t('lottery.drawNow') }}
+              </PButton>
+            </div>
           </section>
           <section class="lottery-prize-section">
             <h2>{{ t('lottery.prizeDetails') }}</h2>
@@ -231,9 +233,10 @@ onMounted(load)
 .lottery-overview :deep(.p-stat) { border: 0; padding: 0; min-width: 128px; }
 .lottery-attempt-notes { display: grid; gap: 6px; font: var(--p-type-label); color: var(--p-color-text-secondary); }
 .lottery-loading { display: grid; min-height: 260px; place-items: center; }
-.lottery-draw-panel { display: grid; gap: 20px; justify-items: center; padding-block: 8px 24px; }
-.lottery-draw-panel > :first-child { width: 100%; max-width: 720px; }
-.lottery-draw-button { min-width: 208px; }
+.lottery-draw-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(208px, 248px); align-items: center; gap: 24px; padding-block: 8px 24px; }
+.lottery-draw-panel > :first-child { width: 100%; min-width: 0; }
+.lottery-draw-actions { display: grid; place-items: center; gap: 12px; min-height: 100%; padding: 16px; border-inline-start: 1px solid var(--p-color-border-subtle); }
+.lottery-draw-button { width: 100%; min-width: 0; }
 .lottery-prize-section, .lottery-history-section { min-width: 0; display: grid; gap: 16px; padding-block: 24px; border-top: 1px solid var(--p-color-border-subtle); }
 .lottery-page h2 { font: var(--p-type-section); }
 .lottery-page h3 { font: var(--p-type-label); font-weight: 600; overflow-wrap: anywhere; }
@@ -267,6 +270,8 @@ onMounted(load)
   .lottery-page { gap: 20px; }
   .lottery-overview { gap: 20px; align-items: flex-start; }
   .lottery-overview :deep(.p-stat) { min-width: 96px; }
+  .lottery-draw-panel { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .lottery-draw-actions { border-block-start: 1px solid var(--p-color-border-subtle); border-inline-start: 0; padding: 16px 0 0; }
   .lottery-prize-grid { grid-template-columns: minmax(0, 1fr); }
   .lottery-draw-button { width: 100%; }
   .lottery-history-list > li { align-items: flex-start; flex-wrap: wrap; gap: 12px; }

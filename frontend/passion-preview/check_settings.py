@@ -19,7 +19,9 @@ def settings_fixtures():
         '/admin/settings': dict(site_name='PassionAPI', site_subtitle='Demo', backend_mode_enabled=False,
                                 api_base_url='https://example.invalid/v1', email_verify_enabled=True,
                                 registration_enabled=True, payment_enabled=True, custom_menu_items=[],
-                                default_subscriptions=[], registration_email_suffix_whitelist=[]),
+                                default_subscriptions=[], registration_email_suffix_whitelist=[],
+                                payment_recharge_bonus_tiers=[dict(min_amount=100, bonus_percent=20)],
+                                payment_recharge_bonus_mode='bonus', payment_recharge_bonus_notice=''),
         '/admin/settings/admin-api-key': dict(exists=True, masked_key='demo...1234'),
         '/admin/groups/all': [dict(id=n, name=f'Team {n}') for n in range(1, 13)],
         '/admin/settings/admin-api-keys': dict(items=[dict(
@@ -46,7 +48,7 @@ def settings_fixtures():
         '/admin/backups/schedule': dict(enabled=False, retain_days=30, retain_count=5),
         '/admin/settings/web-search-emulation': dict(enabled=False, providers=[]),
         '/admin/settings/panel-rate-limit': dict(enabled=True, user_rpm=240, heavy_rpm=60, public_ip_rpm=300),
-        '/admin/settings/registration-email-blacklist': dict(emails=[], max=20000),
+        '/admin/settings/registration-email-blacklist': dict(emails=['fixture@example.com'], max=20000),
         '/admin/payment/providers': [],
     }
 
@@ -245,23 +247,21 @@ def check(browser, args, width, theme):
         expect(local_tabs).to_have_count(0)
         expect(sidebar.locator('.sidebar-nav')).to_be_hidden()
         expect(rail).to_have_attribute('aria-orientation', 'vertical')
-        balance = sidebar.locator('[data-test="sidebar-balance"]')
+        balance = page.locator('[data-test="header-balance"]')
         expect(balance).to_be_visible()
         balance_node = balance.element_handle()
-        search = sidebar.get_by_role('searchbox')
+        # The sidebar search was intentionally removed from the current shell.
+        # Keep this assertion aligned with the product navigation contract.
+        expect(sidebar.get_by_role('searchbox')).to_have_count(0)
         menu.press('Enter')
         expect(sidebar.locator('.sidebar-nav')).to_be_visible()
         expect(local_tabs).to_have_attribute('aria-orientation', 'horizontal')
-        search.fill('API')
-        search.fill('')
         expect(menu).to_have_attribute('aria-expanded', 'false')
         menu.click()
         expect(rail).to_be_visible()
-        search.fill('API')
-        expect(sidebar.locator('.sidebar-nav')).to_be_visible()
-        search.fill('')
+        expect(sidebar.locator('.sidebar-nav')).to_be_hidden()
         expect(rail).to_be_visible()
-        assert balance_node.evaluate('el => el.isConnected'), 'Menu changes remounted balance'
+        assert balance_node.evaluate('el => el.isConnected'), 'Sidebar menu changes remounted header balance'
         toggle = page.locator('[data-test="header-sidebar-toggle"]')
         toggle.click()
         expect(local_tabs).to_be_visible()
@@ -300,6 +300,22 @@ def check(browser, args, width, theme):
             check_backups(page, root, width, theme, args.screenshots)
         if key == 'security':
             check_access_keys(page, root, width, theme, args.screenshots)
+            blacklist = root.locator('[data-testid="email-blacklist-editor"]')
+            expect(blacklist).to_be_visible()
+            expect(blacklist.locator('.p-button')).to_have_count(2)
+            expect(blacklist.locator('.btn, .input')).to_have_count(0)
+            blacklist.locator('[data-testid="email-blacklist-edit"]').click()
+            dialog = page.locator('[role="dialog"]').filter(has=page.locator('[data-testid="email-blacklist-bulk-input"]'))
+            expect(dialog.locator('.p-textarea')).to_be_visible()
+            expect(dialog.locator('.p-query')).to_be_visible()
+            expect(dialog.locator('[data-testid="email-blacklist-row"]')).to_have_count(1)
+            dialog.locator('[data-testid="email-blacklist-search"]').fill('missing')
+            expect(dialog.locator('[data-testid="email-blacklist-row"]')).to_have_count(0)
+            dialog.locator('[data-testid="email-blacklist-search"]').fill('')
+            expect(dialog.locator('[data-testid="email-blacklist-row"]')).to_have_count(1)
+            expect(dialog.locator('.btn, .input')).to_have_count(0)
+            dialog.locator('.modal-header .p-icon-button').click()
+            expect(dialog).to_be_hidden()
         if key == 'management':
             expect(root.locator('[data-test="trial-settings"]')).to_be_visible()
             assert not root.locator('[data-test="workbench-settings"]').evaluate('el => !!el.closest("form")')
@@ -323,6 +339,21 @@ def check(browser, args, width, theme):
             group.get_by_role('combobox').first.click()
             page.get_by_role('option').last.click()
             group.get_by_role('switch').click()
+            bonus = root.locator('[data-testid="recharge-bonus-tier-editor"]')
+            bonus.scroll_into_view_if_needed()
+            assert bonus.evaluate('el => el.matches(".p-settings[data-layout=panel]")'), 'Recharge settings should use the panel layout'
+            expect(bonus.locator('.p-segment')).to_be_visible()
+            expect(bonus.locator('[data-testid="recharge-bonus-tier-row"]')).to_have_count(1)
+            expect(bonus.locator('.p-input')).to_have_count(2)
+            expect(bonus.locator('.btn')).to_have_count(0)
+            bonus.locator('.p-segment label:has(input[value="discount"]) span').click()
+            expect(bonus.locator('.p-segment input[value="discount"]')).to_be_checked()
+            percent = bonus.locator('[data-testid="recharge-bonus-tier-percent-input"]')
+            percent.fill('100')
+            expect(bonus.locator('[data-testid="recharge-bonus-tier-error"]')).to_be_visible()
+            percent.fill('25')
+            expect(bonus.locator('[data-testid="recharge-bonus-tier-error"]')).to_have_count(0)
+            bonus.locator('[data-testid="recharge-bonus-notice-input"]').fill('Preview only')
             page.evaluate('scrollTo(0, 0)')
         if args.screenshots and width in (320, 390, 1440):
             page.screenshot(path=args.screenshots / f'{key}-{width}-{theme}.png')

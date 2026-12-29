@@ -102,6 +102,28 @@ describe('PTooltip', () => {
     expect(wrapper.find('[role=tooltip]').exists()).toBe(true)
   })
 
+  it('consumes the first Escape from a tooltip inside an open dialog', async () => {
+    const dialogKeydown = vi.fn()
+    const wrapper = mount(defineComponent({
+      components: { PTooltip },
+      setup: () => ({ dialogKeydown }),
+      template: '<dialog open @keydown="dialogKeydown"><PTooltip content="Close dialog"><template #trigger><button>Close</button></template></PTooltip></dialog>',
+    }), { attachTo: document.body })
+    wrappers.push(wrapper)
+    const button = wrapper.get('button').element
+    button.focus()
+    await nextTick()
+    expect(wrapper.find('[role=tooltip]').exists()).toBe(true)
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    button.dispatchEvent(escape)
+    await nextTick()
+
+    expect(escape.defaultPrevented).toBe(true)
+    expect(dialogKeydown).not.toHaveBeenCalled()
+    expect(wrapper.find('[role=tooltip]').exists()).toBe(false)
+  })
+
   it('keeps the hint open while the pointer enters its text', async () => {
     const wrapper = render({ openDelay: 0 })
     const button = wrapper.get('button')

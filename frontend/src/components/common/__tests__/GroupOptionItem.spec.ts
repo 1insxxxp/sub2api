@@ -135,13 +135,13 @@ describe('GroupOptionItem', () => {
     expect(wrapper.get('[data-test="group-option-rate"]').text()).toContain('1.5x')
   })
 
-  it('wraps enabled badge names on mobile and truncates them on desktop', () => {
+  it('keeps enabled badge names on one truncated line at every viewport size', () => {
     const wrapper = mountBadge(true)
     const name = wrapper.get('[data-test="group-badge-name"]')
 
-    expect(name.classes()).toContain('whitespace-normal')
-    expect(name.classes()).toContain('[overflow-wrap:anywhere]')
-    expect(name.classes()).toContain('sm:truncate')
+    expect(name.classes()).toContain('truncate')
+    expect(name.classes()).toContain('whitespace-nowrap')
+    expect(name.classes()).not.toContain('whitespace-normal')
   })
 
   it('keeps the default badge name compact at every viewport size', () => {

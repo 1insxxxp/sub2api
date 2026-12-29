@@ -41,13 +41,13 @@ label/help/error 独立用法可组合字段层，外层已经 PFormField 时不
 | --- | --- |
 | default | surface、text、borderControl，placeholder 使用 textSecondary。 |
 | hover | 轻微边界变化，保持 1px。 |
-| focus-visible | 外环与光标可见，不改变高度。 |
+| focus-visible | 所有单行输入、搜索、文本域、日期和选择控件使用 `--p-control-focus-shadow` 强化 Passion 中性灰边界，不显示外扩光圈。颜色按浅深主题取灰阶，但不随蓝、青绿、珊瑚或石墨主题色盘改变。鼠标与键盘聚焦保持一致的 1px 边界，不改变高度。 |
 | pressed | 不适用，原生光标定位。 |
 | selected | 原生文本选择，不自定义成条目选中。 |
 | disabled | 原生禁用，值保留，不发修改事件。 |
 | readonly | 可聚焦、选中、复制，表面不弱化。 |
 | loading | 不适用，由字段后缀或所在区域显示加载。 |
-| invalid | danger 边界与 aria-invalid，错误就近完整换行。 |
+| invalid | danger 边界与 aria-invalid，聚焦时保持 danger 边界，不叠加品牌色或外扩光圈，错误就近完整换行。 |
 
 ### 交互与可访问性
 
@@ -69,13 +69,117 @@ label/help/error 独立用法可组合字段层，外层已经 PFormField 时不
 
 预览已导出，密码显隐需按实际实现核对。迁移保留原 maxlength、自动填充与 change 时机，限制值不能从示例复制进业务。
 
-登录与注册的认证入口使用 `AuthLayout` 中定义的 PInput 局部变体，样式只作用于邮箱、密码字段。桌面 40px、触屏和平板 44px，8px 圆角、12px 横向内边距。表面、文字、placeholder、阴影边界和 focus 光圈使用 `tokens.json` 生成的 `--p-public-entry-*` 变量，浅深主题各自有值。1px 中性阴影边界在 hover/focus 增强，focus 外加 4px 光圈，此处以阴影绘边，不改变输入框尺寸。输入字号 16/24，placeholder 中性灰。浏览器自动填充必须沿用当前主题的输入表面与文字色，不能留下浏览器默认的蓝灰色填充块或边缘色带。错误仍使用 danger，减少动态取消过渡，高对比模式回退为系统边框与焦点色。该样式不改动 PInput 共享组件，也不扩展至其他表单。详细来源和复用边界见 [Vercel 参考采纳规范](../references/vercel.md)。
+#### 原型：认证入口 PInput
+
+这是 `PInput` 在登录和注册入口中的页面级视觉原型，不是新的公共组件。结构、props、事件和输入行为继续由 `PFormField` 与 `PInput` 提供，视觉样式由 `AuthLayout` 限定在 `.public-entry` 的认证表单中。其他页面继续使用上方的通用 PInput 规范，不自动套用此变体。
+
+| 部位 | 规范 |
+| --- | --- |
+| 字段组合 | `PFormField` 提供 label、错误和稳定 ID。认证页 label 可视觉隐藏，但必须保留可访问名称。邮箱和密码控件使用单列同宽布局。 |
+| 控件外形 | 桌面高度 40px，触屏和平板至少 44px；圆角 8px；左右内边距 12px；宽度填满表单轨道。 |
+| 输入文字 | 输入字号 16px、行高 24px、常规字重。placeholder 使用中性次级文字色，不用品牌色模拟真实值。 |
+| 表面与边界 | 使用 `--p-public-entry-input-surface`、`--p-public-entry-input-text`、`--p-public-entry-input-placeholder` 和对应的 shadow tokens。1px 边界由内侧阴影绘制，状态变化不改变盒子尺寸。浅色和深色主题分别提供同名语义变量。 |
+| 密码操作 | 显示/隐藏按钮保留在输入尾部插槽，沿用 `PInput` 的可访问名称和焦点行为，不遮挡文字或改变控件高度。 |
+
+| 状态 | 视觉规则 |
+| --- | --- |
+| 默认状态 | 使用主题输入表面和 1px 中性内侧边界。 |
+| 悬停状态 | 增强中性边界，不改变尺寸；禁用或错误状态不覆盖各自状态。 |
+| 聚焦状态 | 使用 `--p-control-focus-shadow` 只强化中性边界，不显示外扩光圈，焦点变化不移动周边字段。 |
+| 错误状态 | 1px danger 边界；聚焦时保持 danger 边界且不显示外扩光圈，错误文字由字段层展示。 |
+| 自动填充状态 | 覆盖 `:autofill` 和 `:-webkit-autofill` 的浏览器默认底色、文字和光标颜色，匹配当前主题输入表面，避免蓝灰填充块或色带。 |
+| 禁用与只读状态 | 保持 `PInput` 原生语义与基础规范，不因认证主题恢复可编辑状态。 |
+| 减少动态与强制颜色 | 减少动态时移除过渡；强制颜色模式使用系统边框与系统焦点色。 |
+
+该原型的样式变量在 `tokens.json` 定义并由 token CSS 输出，`public-brand.css` 负责认证入口主题映射，`AuthLayout.vue` 负责局部套用。后续登录或注册视觉调整先更新本原型，再按此记录验证浅色、深色、自动填充、错误与触屏状态。Vercel 参考的采纳边界见 [Vercel 参考采纳规范](../references/vercel.md)。
+
+#### 原型：邮箱验证码 PInput
+
+邮箱验证页继续由一个原生输入承载验证码，使用 `autocomplete="one-time-code"`、数字键盘、粘贴和密码管理器自动填入。六格是该页面的视觉呈现，不拆成六个输入框，以避免焦点跳转、粘贴丢位和读屏重复朗读。输入满六位后自动验证，提交期间阻止重复请求；失败后保留代码并聚焦输入，用户可直接修正重试。
+
+| 部位 | 规范 |
+| --- | --- |
+| 页面布局 | 黑色品牌背景在深色模式下铺满视口，Passion 标识置于左上角，主题和语言偏好保留在右上角。主要内容无卡片、居中显示，宽度不超过 328px；底部仅显示已配置的协议链接。 |
+| 标题与说明 | 标题使用 32px/40px 中粗字重，手机使用 28px/36px。说明居中，邮箱独立一行并允许长地址断行。 |
+| 验证码格 | 六格等宽，间隔 8px，高 48px，细边界和小圆角。当前输入位置用主题焦点色标识，已有数字可见。 |
+| 错误与加载 | 字段错误和请求失败就近留在页面内，不同时弹出重复 Toast。加载文本使用 `role="status"`，处理时禁用输入与重复提交。 |
+| 辅助输入 | 验证码说明对读屏可见，视觉上可隐藏。支持键盘输入、整段粘贴、移动端一次性验证码建议和原生输入法。 |
+
+六格样式是 `EmailVerifyView.vue` 的页面模式，不登记为可跨页面直接套用的 OTP 组件。若后续登录二次验证需要相同交互，应先抽取可复用组件并补齐公共接口、状态和跨页面测试。
 
 ### 验收
 
 1. 中文 IME、首尾空格、邮箱与粘贴保持原值，label 只朗读一次。
 2. readonly 能复制，disabled 不可修改，invalid 聚焦环仍可见。
 3. 手机聚焦不意外放大，软键盘出现后字段与错误可滚到可见位置。
+
+<a id="ppasswordinput"></a>
+## PPasswordInput
+
+用于登录、注册、重置密码和 OAuth 账号绑定。组件组合 `PInput` 与 `PIconButton`，不持有密码业务状态，也不触发认证请求。
+
+### 接口
+
+```ts
+type Props = {
+  modelValue: string; revealed?: boolean
+  showLabel: string; hideLabel: string; controls?: string
+  disabled?: boolean
+  // PInput 原生输入属性通过 attrs 透传
+}
+type Events = {
+  'update:modelValue': [value: string]
+  'update:revealed': [value: boolean]
+}
+type Slots = { prefix: Slot; suffix: Slot }
+type Methods = {}
+```
+
+`revealed` 默认 false，`disabled` 默认 false。调用方提供本地化的 show/hide 名称及字段 ID。传入 suffix 时由调用方接管默认显隐控件，其他属性透传至内部原生 input。
+
+### 视觉与状态
+
+沿用 PInput 的宽度、圆角、边界、字体、自动填充、焦点与错误样式。显隐按钮位于末尾，不挤压输入文本；桌面沿用默认控件高度，触屏最小命中区为 44px。
+
+| 状态 | 规则 |
+| --- | --- |
+| default | 隐藏密码，按钮名称为 showLabel，aria-pressed=false。 |
+| hover | 显隐按钮反馈沿用 PIconButton，不改变字段尺寸。 |
+| focus-visible | 输入框和显隐按钮分别显示可见焦点，不互相吞掉焦点。 |
+| pressed | 按钮更新 revealed，密码值和选区不由组件主动清空。 |
+| selected | 原生密码文本选择和密码管理器行为保持可用。 |
+| disabled | 输入和显隐按钮同时禁用，值保留，不发更新事件。 |
+| readonly | 原生只读语义由透传属性控制，显隐仍可用于查看已有值。 |
+| loading | 不适用；所在表单控制加载和提交状态。 |
+| invalid | aria-invalid 与 aria-describedby 原样透传到真实 input，边界及说明由 PFormField 和 PInput 呈现。 |
+
+### 交互与可访问性
+
+显隐按钮以 button 呈现，使用 showLabel/hideLabel 作为 aria-label，aria-pressed 与 revealed 同步；可选 controls 写入 aria-controls。切换只改变 input type，不 trim、格式化、验证或提交 modelValue。禁用时不得切换。按钮不应导致表单提交。
+
+### 响应式与组合
+
+内部 input 始终填满 PInput 的剩余宽度，长值不撑宽布局。触屏目标至少 44px，窄屏、软键盘和 200% 字体下不发生横向溢出。与 PFormField 组合时 ID、错误和帮助关联绑定在组件传入的原生属性上。
+
+### 示例
+
+```vue
+<PFormField v-slot="field" label="密码" :error="errors.password">
+  <PPasswordInput v-model="password" v-model:revealed="showPassword"
+    :id="field.controlId" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
+    :show-label="t('auth.showPassword')" :hide-label="t('auth.hidePassword')" />
+</PFormField>
+```
+
+### 兼容
+
+组件只提供视觉和输入组合，不改变浏览器 autofill、autocomplete、密码长度、校验时机或后端字段。必须通过 attrs 透传原生输入属性；只读、禁用和无障碍关联均需落在内部 input 上。
+
+### 验收
+
+1. 默认 type=password，切换后 type=text，aria-label 与 aria-pressed 同步。
+2. 输入值原样保留，空格和输入事件不被组件清理。
+3. disabled 同时禁用输入和切换按钮，且不发 update:revealed。
 
 <a id="ptextarea"></a>
 ## PTextarea
@@ -242,7 +346,7 @@ type Methods = FocusMethods & { select: () => void }
 
 ### 交互与可访问性
 
-IME 合成不发 search，结束后一次。组件不去抖，父层统一默认 300ms，Enter 立即执行并取消待执行去抖，清空立即查询。Esc 默认不清空用户输入。原生 search 取消事件归并一次 clear。
+IME 合成不发 search，结束后一次。组件不去抖，父层统一默认 300ms，Enter 立即执行并取消待执行去抖，清空立即查询。输入有值时，Esc 阻止浏览器默认清空，保留用户输入。输入为空时，Esc 交给外层弹窗或菜单处理。点击清除按钮后焦点留在搜索框。原生 search 取消事件归并一次 clear。
 
 ### 响应式与组合
 
@@ -305,6 +409,10 @@ type Methods = FocusMethods
 ### 响应式与组合
 
 长标签换行，框与第一行对齐。表头全选需说明“本页”或实际选择范围，不由组件猜测。
+
+`AccessPolicyEditor` 的 `.p-choice-grid` 依据可用宽度排列，每列基准 220px，列间隔 12px，窄屏单列。每行内边距 6px × 8px，触控目标至少 44px。`description` 插槽在标签下显示可折行的辅助信息，例如等宽权限 ID，不能嵌入其他按钮。禁用项不响应悬停，减少动效时关闭过渡。
+
+分组超过 8 项显示搜索框。用 `fieldset` 和 `legend` 命名每组选择，按规则身份保留筛选条件；删除前一条规则时不可沿用其搜索词。筛选不改选中集合，账户与分组权限共享数组时只能增删目标值。全权确认单独处理，取消后焦点回到复选框。
 
 ### 示例
 
@@ -422,10 +530,6 @@ button role=switch 或原生支持实现，Space 切换，Enter 遵循所选原�
 ### 响应式与组合
 
 标签左开关右或开关左标签右，一组统一。长描述占下一行，不挤压轨道。触屏无需滑动手势。
-
-`AccessPolicyEditor` 的 `.p-choice-grid` 依据可用宽度排列，每列基准 220px，列间隔 12px，窄屏单列。每行内边距 6px × 8px，触控目标至少 44px。`description` 插槽在标签下显示可折行的辅助信息，例如等宽权限 ID，不能嵌入其他按钮。禁用项不响应悬停，减少动效时关闭过渡。
-
-分组超过 8 项显示搜索框。用 `fieldset` 和 `legend` 命名每组选择，按规则身份保留筛选条件；删除前一条规则时不可沿用其搜索词。筛选不改选中集合，账户与分组权限共享数组时只能增删目标值。全权确认单独处理，取消后焦点回到复选框。
 
 ### 示例
 

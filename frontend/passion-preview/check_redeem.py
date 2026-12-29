@@ -80,11 +80,14 @@ def check(browser, args, width, theme):
           const r = c.getBoundingClientRect()
           return !r.width || (r.left >= -1 && r.right <= innerWidth + 1)
         })'''), name
-        if width < 1024 and name != 'guide':
-            rail = page.locator('.floating-support .support-toolbar')
-            assert root.evaluate('''(el, rail) => el.getBoundingClientRect().right <=
-              Math.max(0, rail.getBoundingClientRect().left)''', rail.element_handle()), (
-                name, width, root.bounding_box(), rail.bounding_box())
+        if width < 1024 and name == 'redeem':
+            toolbar_toggle = page.locator('[data-test="support-toolbar-toggle"]')
+            before = root.bounding_box()
+            if toolbar_toggle.get_attribute('aria-expanded') == 'false':
+                toolbar_toggle.click()
+                after = root.bounding_box()
+                assert before and after and before['width'] == after['width'], (name, width, before, after)
+                toolbar_toggle.click()
         if args.screenshots:
             page.screenshot(path=args.screenshots / f'{name}-{width}-{theme}.png')
 

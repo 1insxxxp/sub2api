@@ -94,6 +94,7 @@ export default {
   // API Keys
   customGroups: {
     count: '{count} groups', models: '{count} models', selected: '{count} selected',
+    description: 'Compose your own model groups from available source models, then bind them to a key.',
     new: 'New group', edit: 'Edit custom group', create: 'New custom group', back: 'Back to groups',
     empty: 'No custom groups yet', unavailable: 'Unable to load custom groups and sources',
     active: 'Enable', disabled: 'Disable', name: 'Name', example: 'Example: Writing models',
@@ -653,8 +654,8 @@ export default {
       time: 'Time', model: 'Model', endpoint: 'Endpoint', status: 'Status',
       category: 'Category', platform: 'Platform', message: 'Message',
       keyName: 'Key Name', keyDeleted: 'Deleted', allKeys: 'All keys',
-      modelPlaceholder: 'Search model', allCategories: 'All categories', allStatuses: 'All status codes',
-      clearModel: 'Clear model filter', useCustomModel: 'Use custom model name',
+      modelPlaceholder: 'Search model', useCustomModel: 'Use this model', clearModel: 'Clear model filter',
+      allCategories: 'All categories', allStatuses: 'All status codes',
       empty: 'No error requests', failedToLoad: 'Failed to load error requests',
       clientCanceledHint: 'The client connection was canceled or interrupted before completion, possibly due to a timeout or network loss. HTTP status does not confirm a complete stream; check usage records for charges.',
       downstreamStatus: 'Client HTTP status',

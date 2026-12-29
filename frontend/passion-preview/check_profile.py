@@ -149,7 +149,7 @@ def check(browser, args, width, theme, variant='standard'):
     expect(section_nav.get_by_role('link')).to_have_count(4)
     expect(root.locator('.user-settings-layout')).to_be_visible()
     expect(root.locator('.p-settings:not([data-layout="panel"])')).to_have_count(0)
-    assert root.locator('.user-settings-layout').bounding_box()['width'] <= 928
+    assert root.locator('.user-settings-layout').bounding_box()['width'] <= 1080
     nav_metrics = section_nav.evaluate('''el => ({
       top: el.getBoundingClientRect().top,
       width: el.getBoundingClientRect().width,

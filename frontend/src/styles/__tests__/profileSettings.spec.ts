@@ -18,7 +18,7 @@ function declarations(selector: string) {
 describe('profile settings reading column', () => {
   it('keeps the title and settings content full width inside the centered flex column', () => {
     expect(declarations('.profile-account-shell > .user-settings-layout')).toMatchObject({
-      width: '100%', 'max-width': '928px', 'margin-inline': 'auto',
+      width: '100%', 'max-width': '1080px', 'margin-inline': 'auto',
     })
   })
 

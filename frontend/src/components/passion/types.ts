@@ -20,6 +20,7 @@ export interface ToastMessage {
 export interface Option<T extends OptionValue = OptionValue> {
   value: T
   label: string
+  displayLabel?: string
   disabled?: boolean
   group?: string
 }

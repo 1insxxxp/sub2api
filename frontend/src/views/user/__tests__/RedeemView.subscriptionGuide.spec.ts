@@ -144,6 +144,7 @@ describe('user RedeemView subscription guide', () => {
     await flushPromises()
 
     const guide = wrapper.get('[data-test="subscription-redeem-guide"]')
+    expect(guide.find('.gateway-mark path').exists()).toBe(true)
     expect(guide.text()).toContain('订阅卡使用说明')
     expect(guide.text()).toContain('API 密钥页面')
     expect(guide.text()).toContain('每天 0 点刷新')

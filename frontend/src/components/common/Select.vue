@@ -1,5 +1,5 @@
 <template>
-  <div class="relative" ref="containerRef" :class="{ 'passion-ui passion-select': passion }" v-bind="passion ? appearance : {}">
+  <div class="relative" ref="containerRef" :class="{ 'passion-ui passion-select': passionSurface }" v-bind="passionSurface ? appearance : {}">
     <button
       ref="triggerRef"
       type="button"
@@ -57,8 +57,8 @@
           <div
             ref="dropdownRef"
             class="select-dropdown-portal"
-            :class="{ 'passion-ui passion-select': passion }"
-            v-bind="passion ? appearance : {}"
+            :class="{ 'passion-ui passion-select': passionSurface }"
+            v-bind="passionSurface ? appearance : {}"
             :style="dropdownStyle"
             role="listbox"
             tabindex="-1"
@@ -220,6 +220,13 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<Emits>()
+
+// Legacy Select remains available outside the workspace. Inside AppLayout it
+// automatically adopts the shared Passion surface so its teleported menu and
+// trigger stay visually consistent without changing every call site at once.
+const isWorkspaceSurface = ref(false)
+const passionSurface = computed(() => props.passion || isWorkspaceSurface.value)
+let workspaceThemeObserver: MutationObserver | undefined
 
 const isOpen = ref(false)
 const searchQuery = ref('')
@@ -601,11 +608,18 @@ const handleClickOutside = (event: MouseEvent) => {
 
 onMounted(() => {
   updateViewportMode()
+  isWorkspaceSurface.value = document.documentElement.classList.contains('workspace-console-theme')
+  workspaceThemeObserver = new MutationObserver(() => {
+    isWorkspaceSurface.value = document.documentElement.classList.contains('workspace-console-theme')
+  })
+  workspaceThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
   document.addEventListener('click', handleClickOutside)
   window.addEventListener('resize', updateViewportMode)
 })
 
 onUnmounted(() => {
+  workspaceThemeObserver?.disconnect()
+  workspaceThemeObserver = undefined
   document.removeEventListener('click', handleClickOutside)
   window.removeEventListener('resize', updateViewportMode)
   window.removeEventListener('keydown', handleGlobalKeydown)

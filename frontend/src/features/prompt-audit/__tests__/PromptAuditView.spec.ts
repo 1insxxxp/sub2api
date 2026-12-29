@@ -1,4 +1,7 @@
 import '@/views/user/__tests__/nativeDialog'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -59,6 +62,12 @@ function mountView() {
 }
 
 describe('PromptAuditView', () => {
+  it('uses the shared admin page header instead of repeating the page description inside the config tab', () => {
+    const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../PromptAuditView.vue'), 'utf8')
+    expect(source).toContain('<PPageHeader')
+    expect(source).not.toContain('<p>{{ t(\'admin.promptAudit.description\') }}</p>')
+  })
+
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
     mocks.getConfig.mockResolvedValue(baseConfig())

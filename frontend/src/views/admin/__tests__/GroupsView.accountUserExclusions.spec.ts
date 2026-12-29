@@ -21,10 +21,10 @@ function create() {
   return mount(GroupsView, { global: { stubs: {
     AppLayout: { template: '<main><slot /></main>' },
     TablePageLayout: { template: '<section><slot name="filters" /><slot name="table" /><slot name="pagination" /></section>' },
-    DataTable: { props: ['data'], template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>' },
+    PDataTable: { props: ['data'], template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>' },
     BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
     GroupAccountUserExclusionsModal: { props: ['show', 'group'], template: '<div v-if="show" data-test="account-exclusions-dialog">{{ group.name }}</div>' },
-    Pagination: true, ConfirmDialog: true, EmptyState: true, Select: true, PlatformIcon: true, Icon: true,
+    PPagination: true, ConfirmDialog: true, EmptyState: true, Select: true, PlatformIcon: true, Icon: true,
     GroupCapacityBadge: true, GroupRateMultipliersModal: true, GroupRPMOverridesModal: true, VueDraggable: true,
     SystemCustomGroupDialog: true, CodexManifestAccountsField: true, PricingEntryCard: true, ReasoningEffortPolicyFields: true
   } } })

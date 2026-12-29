@@ -34,7 +34,7 @@ const createMockRouter = (): Router => {
     { path: '/keys', components: { default: mockImportFn } },
     { path: '/usage', components: { default: mockImportFn } },
     { path: '/redeem', components: { default: mockImportFn } },
-    { path: '/profile', components: { default: mockImportFn } }
+    { path: '/settings', components: { default: mockImportFn } }
   ]
 
   return {
@@ -239,6 +239,11 @@ describe('useRoutePrefetch', () => {
     it('用户预加载映射表应该包含正确的路由', () => {
       expect(_userPrefetchMap).toHaveProperty('/dashboard')
       expect(_userPrefetchMap['/dashboard']).toHaveLength(2)
+    })
+
+    it('账户设置页使用新的规范路由', () => {
+      expect(_userPrefetchMap).toHaveProperty('/settings')
+      expect(_userPrefetchMap).not.toHaveProperty('/profile')
     })
   })
 

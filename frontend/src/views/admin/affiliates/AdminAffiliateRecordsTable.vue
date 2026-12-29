@@ -1,6 +1,9 @@
 <template>
   <AppLayout>
-    <TablePageLayout class="aff-records">
+    <TablePageLayout passion class="aff-records">
+      <template #header>
+        <PPageHeader :title="pageTitle" />
+      </template>
       <template #filters>
         <PListToolbar class="aff-toolbar" :filter-label="t('common.filter')" :active-filters="activeDates">
           <template #search>
@@ -29,15 +32,17 @@
       <template #table>
         <PErrorState v-if="errorMessage" role="alert" :title="t('common.error')" :message="errorMessage"
           retryable :retry-label="t('common.retry')" @retry="loadRecords" />
-        <DataTable v-else
-          :columns="columns" :mobile-layout="props.type === 'invites' ? { title: 'invitee', subtitle: 'inviter', summary: ['rate', 'total_rebate', 'created_at'] } : props.type === 'rebates' ? { title: 'order', subtitle: 'invitee', status: 'order_status', summary: ['order_amount', 'rebate_amount', 'created_at'] } : { title: 'user', subtitle: 'action', summary: ['amount', 'balance_after', 'created_at'] }"
-          :data="records"
+        <PDataTable v-else
+          :columns="columns"
+          :rows="records"
+          :row-key="recordKey"
+          :caption="pageTitle"
+          :desktop-from="768"
+          mobile-layout="records"
+          :mobile-subtitle="mobileSubtitleKey"
+          :sort="tableSort"
           :loading="loading"
-          :server-side-sort="true"
-          default-sort-key="created_at"
-          default-sort-order="desc"
-          :sort-storage-key="sortStorageKey"
-          @sort="handleSort"
+          @update:sort="handleSort"
         >
           <template #empty>
             <PEmptyState :title="t('common.noData')" :illustration="filters.search || activeDates ? 'search' : 'empty'">
@@ -113,7 +118,9 @@
           </template>
           <template #cell-rate="{ row }">
             <div data-test="invite-rate-details" class="aff-rates">
-              <strong data-test="rate-value">{{ formatPercent(row.effective_rebate_rate_percent) }}</strong>
+              <div>{{ t('admin.affiliates.records.effectiveRate') }}
+                <strong data-test="rate-value">{{ formatPercent(row.effective_rebate_rate_percent) }}</strong>
+              </div>
               <div>{{ t('admin.affiliates.records.customOverride') }}
                 <span data-test="rate-value" class="aff-override">
                   {{ row.custom_rebate_rate_percent == null ? '-' : formatPercent(row.custom_rebate_rate_percent) }}
@@ -171,7 +178,7 @@
           <template #cell-created_at="{ row }">
             <span class="text-sm text-gray-700 dark:text-gray-300">{{ formatDateTime(row.created_at) }}</span>
           </template>
-        </DataTable>
+        </PDataTable>
       </template>
 
       <template #pagination>
@@ -193,11 +200,12 @@
       @success="handleWithdrawSuccess"
     />
 
-    <BaseDialog
-      :show="overviewDialog"
+    <PDialog
+      :open="overviewDialog"
       :title="t('admin.affiliates.overview.title')"
+      :close-label="t('common.close')"
       width="normal"
-      @close="overviewDialog = false"
+      @update:open="overviewDialog = $event"
     >
       <div v-if="overviewLoading" class="flex justify-center py-8">
         <div class="h-6 w-6 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"></div>
@@ -222,7 +230,7 @@
           <OverviewStat :label="t('admin.affiliates.overview.historyQuota')" :value="'$' + formatAmount(selectedOverview.history_quota)" />
         </div>
       </div>
-    </BaseDialog>
+    </PDialog>
   </AppLayout>
 </template>
 
@@ -232,14 +240,11 @@ import { useI18n } from 'vue-i18n'
 import { normalizeAffiliateTier } from '@/config/affiliateTierPresentation'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import { PButton, PEmptyState, PErrorState, PIconButton, PListToolbar, PSearchInput, PInput, PStatusBadge } from '@/components/passion'
+import { PButton, PDataTable, PDialog, PEmptyState, PErrorState, PIconButton, PListToolbar, PPageHeader, PSearchInput, PInput, PStatusBadge, type PDataTableColumn, type PDataTableSort } from '@/components/passion'
 import { useAffiliateList } from './useAffiliateList'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import AffiliateOfflineWithdrawDialog from './AffiliateOfflineWithdrawDialog.vue'
-import type { Column } from '@/components/common/types'
 import { useAppStore } from '@/stores/app'
 import { affiliatesAPI, type AffiliateInviteRecord, type AffiliateRebateRecord, type AffiliateTransferRecord, type AffiliateUserOverview, type ListAffiliateRecordsParams } from '@/api/admin/affiliates'
 import type { PaginatedResponse } from '@/types'
@@ -254,6 +259,11 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const pageTitle = computed(() => t({
+  invites: 'nav.affiliateInviteRecords',
+  rebates: 'nav.affiliateRebateRecords',
+  transfers: 'nav.affiliateTransferRecords',
+}[props.type]))
 const appStore = useAppStore()
 const initialSearch = typeof window === 'undefined'
   ? ''
@@ -265,18 +275,36 @@ const overviewLoading = ref(false)
 const selectedOverview = ref<AffiliateUserOverview | null>(null)
 const withdrawDialog = ref(false)
 
-const columns = computed<Column[]>(() => {
+const mobileSubtitleKey = computed(() => ({
+  invites: 'inviter',
+  rebates: 'invitee',
+  transfers: 'action',
+}[props.type]))
+
+const columns = computed<PDataTableColumn<AffiliateRecord>[]>(() => {
+  const mobileRoles: Record<string, PDataTableColumn<AffiliateRecord>['mobileRole']> = {
+    ...(props.type === 'invites'
+      ? { invitee: 'identity', rate: 'summary', total_rebate: 'summary', created_at: 'summary' }
+      : props.type === 'rebates'
+        ? { order: 'identity', order_status: 'status', order_amount: 'summary', rebate_amount: 'summary', created_at: 'summary' }
+        : { user: 'identity', amount: 'summary', balance_after: 'summary', created_at: 'summary' }),
+  }
   if (props.type === 'invites') {
     return [
       { key: 'inviter', label: t('admin.affiliates.records.inviter'), sortable: true },
       { key: 'invitee', label: t('admin.affiliates.records.invitee'), sortable: true },
-      { key: 'aff_code', label: t('admin.affiliates.records.affCode'), sortable: true, class: 'hidden md:table-cell', mobileHidden: true },
-      { key: 'tier', label: t('admin.affiliates.records.automaticTier'), class: 'hidden md:table-cell', mobileHidden: true },
-      { key: 'qualified', label: t('admin.affiliates.records.qualifiedInvitees'), class: 'hidden md:table-cell', mobileHidden: true },
+      { key: 'aff_code', label: t('admin.affiliates.records.affCode'), sortable: true },
+      { key: 'tier', label: t('admin.affiliates.records.automaticTier') },
+      { key: 'qualified', label: t('admin.affiliates.records.qualifiedInvitees') },
       { key: 'rate', label: t('admin.affiliates.records.effectiveRate') },
       { key: 'total_rebate', label: t('admin.affiliates.records.totalRebate'), sortable: true },
       { key: 'created_at', label: t('admin.affiliates.records.invitedAt'), sortable: true },
-    ]
+    ].map(column => ({
+      ...column,
+      mobileRole: ['aff_code', 'tier', 'qualified'].includes(column.key)
+        ? 'hidden'
+        : mobileRoles[column.key] ?? 'detail',
+    }))
   }
   if (props.type === 'rebates') {
     return [
@@ -289,7 +317,7 @@ const columns = computed<Column[]>(() => {
       { key: 'payment_type', label: t('admin.affiliates.records.paymentType'), sortable: true },
       { key: 'order_status', label: t('admin.affiliates.records.orderStatus'), sortable: true },
       { key: 'created_at', label: t('admin.affiliates.records.rebatedAt'), sortable: true },
-    ]
+    ].map(column => ({ ...column, mobileRole: mobileRoles[column.key] ?? 'detail' }))
   }
   return [
     { key: 'user', label: t('admin.affiliates.records.user'), sortable: true },
@@ -300,10 +328,20 @@ const columns = computed<Column[]>(() => {
     { key: 'frozen_quota_after', label: t('admin.affiliates.records.frozenQuotaAfter'), sortable: true },
     { key: 'history_quota_after', label: t('admin.affiliates.records.historyQuotaAfter'), sortable: true },
     { key: 'created_at', label: t('admin.affiliates.records.transferredAt'), sortable: true },
-  ]
+  ].map(column => ({ ...column, mobileRole: mobileRoles[column.key] ?? 'detail' }))
 })
 
 const sortStorageKey = computed(() => `admin-affiliate-${props.type}-table-sort`)
+const tableSort = computed<PDataTableSort | null>(() => ({
+  key: sortState.sort_by,
+  direction: sortState.sort_order,
+}))
+
+function recordKey(row: AffiliateRecord): string | number {
+  if ('ledger_id' in row) return row.ledger_id
+  if ('order_id' in row && row.order_id !== null) return row.order_id
+  return `${'inviter_id' in row ? row.inviter_id : 0}:${'invitee_id' in row ? row.invitee_id ?? 0 : 0}:${row.created_at}`
+}
 
 function loadInitialSortState(): { sort_by: string; sort_order: 'asc' | 'desc' } {
   const fallback = { sort_by: 'created_at', sort_order: 'desc' as 'asc' | 'desc' }
@@ -383,9 +421,14 @@ function handlePageSizeChange(size: number) {
   void loadRecords()
 }
 
-function handleSort(key: string, order: 'asc' | 'desc') {
-  sortState.sort_by = key
-  sortState.sort_order = order
+function handleSort(sort: PDataTableSort | null) {
+  sortState.sort_by = sort?.key ?? 'created_at'
+  sortState.sort_order = sort?.direction ?? 'desc'
+  try {
+    localStorage.setItem(sortStorageKey.value, JSON.stringify({ key: sortState.sort_by, order: sortState.sort_order }))
+  } catch {
+    // Sorting still works when the browser blocks local storage.
+  }
   pagination.page = 1
   void loadRecords()
 }

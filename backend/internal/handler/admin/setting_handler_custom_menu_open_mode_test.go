@@ -53,3 +53,31 @@ func TestNormalizeCustomMenuOpenMode(t *testing.T) {
 		})
 	}
 }
+
+func TestNormalizeCustomMenuSection(t *testing.T) {
+	tests := []struct {
+		name        string
+		item        dto.CustomMenuItem
+		wantSection string
+		wantErr     bool
+	}{
+		{name: "legacy menu defaults to account", item: dto.CustomMenuItem{Label: "帮助中心"}, wantSection: "account"},
+		{name: "legacy model plaza defaults to models", item: dto.CustomMenuItem{Label: "模型广场"}, wantSection: "models"},
+		{name: "explicit section is preserved", item: dto.CustomMenuItem{Label: "文档", Section: "workspace"}, wantSection: "workspace"},
+		{name: "section is normalized", item: dto.CustomMenuItem{Label: "文档", Section: " MODELS "}, wantSection: "models"},
+		{name: "unknown section is rejected", item: dto.CustomMenuItem{Label: "文档", Section: "unknown"}, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			item := tt.item
+			err := normalizeCustomMenuSection(&item)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("normalizeCustomMenuSection() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if !tt.wantErr && item.Section != tt.wantSection {
+				t.Fatalf("Section = %q, want %q", item.Section, tt.wantSection)
+			}
+		})
+	}
+}

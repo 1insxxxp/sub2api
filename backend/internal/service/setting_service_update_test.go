@@ -1030,3 +1030,18 @@ func TestSettingService_UpdateSettings_PersistsModelRankingGroupIDs(t *testing.T
 	require.NoError(t, err)
 	require.Equal(t, `[3,7,12]`, repo.updates[SettingKeyModelRankingGroupIDs])
 }
+
+func TestSettingService_UpdateSettings_PersistsModelRankingFamiliesAndWeight(t *testing.T) {
+	repo := &settingUpdateRepoStub{}
+	svc := NewSettingService(repo, &config.Config{})
+
+	err := svc.UpdateSettings(context.Background(), &SystemSettings{
+		ModelRankingGeminiGroupIDs: []int64{12, 3, 12, 0},
+		ModelRankingClaudeGroupIDs: []int64{8, 2, 8},
+		ModelRankingTokenWeight:    1.5,
+	})
+	require.NoError(t, err)
+	require.Equal(t, `[3,12]`, repo.updates[SettingKeyModelRankingGeminiGroupIDs])
+	require.Equal(t, `[2,8]`, repo.updates[SettingKeyModelRankingClaudeGroupIDs])
+	require.Equal(t, `1.5`, repo.updates[SettingKeyModelRankingTokenWeight])
+}

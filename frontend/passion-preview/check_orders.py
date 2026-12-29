@@ -79,7 +79,22 @@ def check(browser, args, width, theme):
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'orders-{width}-{theme}.png')
     if width >= 1280:
-        assert root.locator('.table-wrapper').evaluate('e => e.scrollWidth <= e.clientWidth + 1'), width
+        table = root.locator('.table-wrapper')
+        assert table.evaluate('e => e.scrollWidth <= e.clientWidth + 1'), width
+        row = table.locator('tbody tr').nth(1)
+        row.hover()
+        hover_colors = row.evaluate('''el => {
+          const sticky = el.querySelector('.sticky-col');
+          const probe = document.createElement('span');
+          probe.style.backgroundColor = 'var(--p-color-hover)';
+          el.closest('.passion-user-shell').append(probe);
+          const expected = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return {actual: getComputedStyle(sticky).backgroundColor, expected};
+        }''')
+        assert hover_colors['actual'] == hover_colors['expected'], (
+            f'Sticky user table cells must follow the neutral row hover at {width}/{theme}: {hover_colors}'
+        )
     elif width >= 768:
         cards = root.locator('.order-card')
         assert cards.nth(0).bounding_box()['y'] == cards.nth(1).bounding_box()['y']
@@ -111,26 +126,28 @@ def check(browser, args, width, theme):
     cancel = root.get_by_role('button', name='取消订单', exact=True)
     refund = root.get_by_role('button', name='申请退款', exact=True)
     expect(refund).to_have_count(1)
-    dialog = page.get_by_role('dialog')
+    cancel_dialog = page.get_by_role('dialog', name='取消订单')
     cancel.press('Enter')
-    expect(dialog).to_contain_text('#1')
+    expect(cancel_dialog).to_contain_text('#1')
     page.keyboard.press('Escape')
-    expect(dialog).to_have_count(0)
+    expect(cancel_dialog).to_have_count(0)
     assert not mutations
     if width < 1024:
         refund.tap()
     else:
         refund.click()
-    expect(dialog).to_contain_text('#2')
-    submit = dialog.locator('footer button').last
-    dialog.locator('textarea').fill('   ')
+    refund_dialog = page.get_by_role('dialog', name='申请退款')
+    expect(refund_dialog).to_contain_text('#2')
+    submit = refund_dialog.locator('footer button').last
+    refund_dialog.locator('textarea').fill('   ')
     expect(submit).to_be_disabled()
-    dialog.locator('textarea').fill('  fixture  ')
+    refund_dialog.locator('textarea').fill('  fixture  ')
     submit.click()
-    expect(dialog).to_have_count(0)
+    expect(refund_dialog).to_have_count(0)
     cancel.click()
-    submit.click()
-    expect(dialog).to_have_count(0)
+    cancel_dialog = page.get_by_role('dialog', name='取消订单')
+    cancel_dialog.locator('footer button').last.click()
+    expect(cancel_dialog).to_have_count(0)
     assert mutations == [(BASE + '2/refund-request', {'reason': 'fixture'}), (BASE + '1/cancel', None)], mutations
     assert not errors, errors
     context.close()

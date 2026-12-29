@@ -485,7 +485,9 @@ func (s *CheckinService) resolveEffectiveCheckinConfig(
 	}
 
 	merged := cloneCheckinConfig(*baseline)
-	if len(rows) == 1 {
+	merged.RewardMode = checkinRewardModeForDate(*baseline, checkinDate)
+	merged.EffectiveRewardMode = merged.RewardMode
+	if len(rows) == 1 && merged.RewardMode == CheckinRewardModeLegacy {
 		merged.Tiers = append([]CheckinRewardTier(nil), rows[0].RewardTiers...)
 	}
 	normalized, err := normalizeCheckinConfig(merged)
@@ -497,7 +499,7 @@ func (s *CheckinService) resolveEffectiveCheckinConfig(
 	}
 
 	result := &EffectiveCheckinConfig{Config: normalized}
-	if len(rows) == 1 {
+	if len(rows) == 1 && normalized.RewardMode == CheckinRewardModeLegacy {
 		result.Campaign = checkinRewardCampaignFromEntity(rows[0], normalized.Tiers, day, s.beijingLocation)
 	}
 	return result, nil

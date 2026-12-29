@@ -387,4 +387,9 @@ function formatDuration(seconds: number): string {
 .ops-concurrency dl > div { display: flex; flex-wrap: wrap; gap: 4px; }
 .ops-concurrency dt { color: var(--p-color-text-secondary); }.ops-concurrency dd { margin: 0; font-variant-numeric: tabular-nums; }
 .ops-concurrency .ops-concurrency-error { color: var(--p-color-danger); }
+@media (max-width: 639px) {
+  .ops-concurrency-list { max-height: none; }
+  .ops-concurrency article { padding-block: 10px; }
+  .ops-concurrency-actions { margin-inline-start: auto; }
+}
 </style>

@@ -1025,15 +1025,28 @@ watch(showSettingsDialog, async (show) => {
 </script>
 
 <style scoped>
-.ops-dashboard { display: grid; gap: 24px; min-width: 0; padding-bottom: 32px; container-type: inline-size; }
+.ops-dashboard { display: grid; gap: 16px; min-width: 0; padding-bottom: 32px; container-type: inline-size; }
 .ops-fullscreen { min-height: 100dvh; padding: 24px; background: var(--p-color-canvas); color: var(--p-color-text); }
-.ops-traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.ops-traffic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .ops-traffic-grid > * { min-width: 0; }
 .ops-throughput-panel { grid-column: 1 / -1; }
-.ops-analysis-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.ops-analysis-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .ops-analysis-grid > * { min-width: 0; }
+.ops-concurrency-panel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+}
+.ops-concurrency-panel :deep(.ops-concurrency) { min-height: 100%; }
+.ops-switch-panel, .ops-throughput-panel { min-width: 0; }
+.ops-token-section :deep(.p-card),
+.ops-token-section :deep(.ops-token-stats),
+.ops-dashboard > :deep(.ops-alert-events),
+.ops-dashboard > :deep(.ops-logs) { min-width: 0; }
 @container (min-width: 1320px) { .ops-traffic-grid { grid-template-columns: 1fr 1fr 2fr; } .ops-throughput-panel { grid-column: auto; } }
 @container (max-width: 1050px) { .ops-analysis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ops-analysis-grid > :last-child { grid-column: 1 / -1; } }
 @container (max-width: 650px) { .ops-traffic-grid, .ops-analysis-grid { grid-template-columns: minmax(0, 1fr); } .ops-analysis-grid > :last-child { grid-column: auto; } }
-@media (max-width: 640px) { .ops-fullscreen { padding: 16px; } }
+@media (max-width: 640px) { .ops-fullscreen { padding: 16px; } .ops-concurrency-panel { padding: 12px; } }
 </style>

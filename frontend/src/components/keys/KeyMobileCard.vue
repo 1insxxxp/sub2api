@@ -82,7 +82,7 @@ const Cell = ({ field }: { field: string }) => {
   gap: 0;
   background: var(--p-color-surface);
 }
-.key-card.is-selected { border-color: var(--p-color-brand); background: var(--p-color-brand-soft); }
+.key-card.is-selected { border-color: var(--p-color-border-control); background: var(--p-color-active); }
 .key-card :deep(.p-record-summary) {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -226,7 +226,11 @@ const Cell = ({ field }: { field: string }) => {
   color: var(--p-color-text-secondary);
 }
 .key-card-primary-actions { flex: 1; min-width: 0; }
-.key-card-actions .key-card-details-toggle { min-width: var(--p-size-touch-target); margin-left: auto; }
+.key-card-actions .key-card-details-toggle {
+  min-width: var(--p-size-touch-target);
+  min-height: var(--p-size-touch-target);
+  margin-left: auto;
+}
 .key-card-details-toggle[aria-expanded="true"] :deep(svg) { transform: rotate(180deg); }
 @media (prefers-reduced-motion: no-preference) {
   .key-card-details-toggle :deep(svg) { transition: transform var(--p-motion-control) var(--p-motion-easing); }

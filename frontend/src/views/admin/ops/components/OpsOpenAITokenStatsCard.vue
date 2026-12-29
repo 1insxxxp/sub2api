@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { PButton, PEmptyState, PIconButton, PInlineAlert, PPagination, PSegmentedControl, PSelect, PSkeleton, PTable } from '@/components/passion'
+import { PButton, PDataTable, PEmptyState, PIconButton, PInlineAlert, PPagination, PSegmentedControl, PSelect, PSkeleton } from '@/components/passion'
+import type { PDataTableColumn } from '@/components/passion'
 import type { OpsOpenAITokenStatsItem } from '@/api/admin/ops'
 import { opsAPI, type OpsOpenAITokenStatsResponse, type OpsOpenAITokenStatsTimeRange } from '@/api/admin/ops'
 import { formatNumber } from '@/utils/format'
@@ -21,9 +21,6 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const { t } = useI18n()
-
-// 与 DataTable 一致：< 768px 切换为卡片视图，避免宽表在移动端被截断。
-const isDesktopViewport = useMediaQuery('(min-width: 768px)')
 
 const loading = ref(false)
 const errorMessage = ref('')
@@ -63,7 +60,7 @@ const topNOptions = computed(() => [
   { value: 100, label: 'Top 100' }
 ])
 
-const columns = computed(() => [
+const metricColumns = computed(() => [
   { key: 'request_count', label: t('admin.ops.openaiTokenStats.table.requestCount'), format: formatInt },
   { key: 'avg_tokens_per_sec', label: t('admin.ops.openaiTokenStats.table.avgTokensPerSec'), format: formatRate },
   { key: 'avg_first_token_ms', label: t('admin.ops.openaiTokenStats.table.avgFirstTokenMs'), format: formatRate },
@@ -71,6 +68,16 @@ const columns = computed(() => [
   { key: 'avg_duration_ms', label: t('admin.ops.openaiTokenStats.table.avgDurationMs'), format: formatInt },
   { key: 'requests_with_first_token', label: t('admin.ops.openaiTokenStats.table.requestsWithFirstToken'), format: formatInt }
 ] satisfies { key: keyof Omit<OpsOpenAITokenStatsItem, 'model'>; label: string; format: typeof formatInt }[])
+
+const tokenColumns = computed<PDataTableColumn<OpsOpenAITokenStatsItem>[]>(() => [
+  { key: 'model', label: t('admin.ops.openaiTokenStats.table.model'), mobileRole: 'identity', minWidth: 150 },
+  ...metricColumns.value.map(column => ({
+    key: column.key,
+    label: column.label,
+    mobileRole: 'summary' as const,
+    formatter: (row: OpsOpenAITokenStatsItem) => column.format(row[column.key])
+  }))
+])
 
 function formatRate(v?: number | null): string {
   if (typeof v !== 'number' || !Number.isFinite(v)) return '-'
@@ -179,18 +186,15 @@ watch(
     <PSkeleton v-if="loading && !items.length" height="220px" />
     <PEmptyState v-else-if="!items.length && !errorMessage" :title="t('common.noData')" :description="t('admin.ops.openaiTokenStats.empty')" />
     <div v-else-if="items.length" class="ops-token-scroll">
-      <div v-if="!isDesktopViewport" class="ops-token-records">
-        <article v-for="row in items" :key="row.model">
-          <h3>{{ row.model }}</h3>
-          <dl>
-            <div v-for="column in columns" :key="column.key"><dt>{{ column.label }}</dt><dd>{{ column.format(row[column.key]) }}</dd></div>
-          </dl>
-        </article>
-      </div>
-      <PTable v-else :caption="t('admin.ops.openaiTokenStats.title')">
-        <thead><tr><th scope="col">{{ t('admin.ops.openaiTokenStats.table.model') }}</th><th v-for="column in columns" :key="column.key" scope="col">{{ column.label }}</th></tr></thead>
-        <tbody><tr v-for="row in items" :key="row.model"><th scope="row">{{ row.model }}</th><td v-for="column in columns" :key="column.key">{{ column.format(row[column.key]) }}</td></tr></tbody>
-      </PTable>
+      <PDataTable
+        :rows="items"
+        :columns="tokenColumns"
+        row-key="model"
+        :caption="t('admin.ops.openaiTokenStats.title')"
+        :desktop-from="768"
+        density="compact"
+        class="ops-token-table"
+      />
     </div>
     <PPagination v-if="viewMode === 'pagination'" :page="page" :page-size="pageSize" :total="total" :page-size-options="[10, 20, 50, 100]" :loading="loading"
       :label="t('admin.ops.openaiTokenStats.title')" :previous-label="t('admin.ops.openaiTokenStats.prevPage')" :next-label="t('admin.ops.openaiTokenStats.nextPage')" :size-label="t('admin.ops.openaiTokenStats.pageSize')"
@@ -206,17 +210,13 @@ watch(
 .ops-token-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ops-token-toolbar > .p-select { width: 140px; }
 .ops-token-scroll { max-height: 420px; overflow: auto; min-width: 0; }
-.ops-token-scroll :deep(table) { font-variant-numeric: tabular-nums; }
-.ops-token-scroll :deep(thead) { position: sticky; top: 0; z-index: 1; background: var(--p-color-surface); }
-.ops-token-scroll :deep(thead th) { white-space: normal; min-width: 95px; }
-.ops-token-scroll :deep(tbody th) { min-width: 150px; max-width: 260px; overflow-wrap: anywhere; font-weight: 500; text-align: start; background: inherit; color: var(--p-color-text); }
-.ops-token-scroll :deep(td) { text-align: end; }
-.ops-token-scroll :deep(thead th:not(:first-child)) { text-align: end; }
-.ops-token-records article { padding-block: 12px; border-bottom: 1px solid var(--p-color-border-subtle); }
-.ops-token-records h3 { margin: 0 0 12px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.ops-token-records dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 0; }
-.ops-token-records dl > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
-.ops-token-records dt { color: var(--p-color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
-.ops-token-records dd { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+:global(.ops-token-table) { min-width: 0; }
+:global(.ops-token-table .table-wrapper) { max-height: 420px; min-width: 0; }
+:global(.ops-token-table table) { font-variant-numeric: tabular-nums; }
+:global(.ops-token-table thead) { position: sticky; top: 0; z-index: 1; background: var(--p-color-surface); }
+:global(.ops-token-table thead th) { white-space: normal; min-width: 95px; }
+:global(.ops-token-table tbody th) { min-width: 150px; max-width: 260px; overflow-wrap: anywhere; font-weight: 500; text-align: start; background: inherit; color: var(--p-color-text); }
+:global(.ops-token-table td) { text-align: end; }
+:global(.ops-token-table thead th:not(:first-child)) { text-align: end; }
 .ops-token-total { margin: 0; font-size: 12px; color: var(--p-color-text-secondary); }
 </style>

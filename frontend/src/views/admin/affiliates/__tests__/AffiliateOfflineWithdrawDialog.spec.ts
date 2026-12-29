@@ -30,16 +30,16 @@ vi.mock('vue-i18n', async (importOriginal) => {
   }
 })
 
-const BaseDialogStub = {
-  props: ['show', 'title'],
-  emits: ['close'],
-  template: '<div v-if="show"><slot /><slot name="footer" /></div>',
+const PDialogStub = {
+  props: ['open', 'title', 'closeLabel', 'dismissible'],
+  emits: ['update:open'],
+  template: '<div v-if="open"><slot /><slot name="footer" /></div>',
 }
 
 function mountDialog() {
   return mount(AffiliateOfflineWithdrawDialog, {
     props: { show: true },
-    global: { stubs: { BaseDialog: BaseDialogStub } },
+    global: { stubs: { PDialog: PDialogStub } },
   })
 }
 

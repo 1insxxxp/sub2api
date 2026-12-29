@@ -82,6 +82,8 @@ def check(browser, args, width, theme, height=820, welcome=False):
         page.reload()
         expect(toolbar).to_be_visible()
         expect(dialog).to_have_count(0)
+        if width < 640:
+            page.locator('[data-test="support-toolbar-toggle"]').click()
         page.locator('[data-test="support-launcher"]').click()
         expect(page.locator('.support-window')).to_have_css('opacity', '1')
         assert not errors, errors
@@ -89,55 +91,38 @@ def check(browser, args, width, theme, height=820, welcome=False):
         context.close()
         print(f'support welcome {width} {theme} passed', flush=True)
         return
-    expect(toolbar.locator('button')).to_have_count(2 if width < 640 else 5)
+    expect(toolbar.locator('button')).to_have_count(1 if width < 640 else 5)
     assert not reads and not writes, (reads, writes)
 
-    def check_key_actions():
-        if height < 420:
-            return
-        controls = page.locator('.key-card-select, .key-card-secret button, .key-card-actions button' if width < 1280
-                                else '.keys-row-actions button')
-        expect(controls.first).to_be_visible()
-        for edge in ('start', 'end') if width >= 1280 else ('start',):
-            page.locator('.table-wrapper').evaluate_all('''(tables, edge) => tables.forEach(table => {
-                table.scrollLeft = edge === 'start' ? 0 : table.scrollWidth;
-            })''', edge)
-            for position in ('start', 'middle', 'end'):
-                page.evaluate('''position => {
-                    const max = document.documentElement.scrollHeight - innerHeight;
-                    window.scrollTo({top: position === 'start' ? 0 : position === 'end' ? max : max / 2, behavior: 'instant'});
-                }''', position)
-                blocked = controls.evaluate_all('''buttons => {
-                    const dock = document.querySelector('.support-toolbar').getBoundingClientRect();
-                    return buttons.filter(button => {
-                        const box = button.getBoundingClientRect();
-                        let left = Math.max(0, box.left), right = Math.min(innerWidth, box.right);
-                        let top = Math.max(0, box.top), bottom = Math.min(innerHeight, box.bottom);
-                        // Scroll containers clip buttons outside their visible content area.
-                        for (let parent = button.parentElement; parent; parent = parent.parentElement) {
-                            const style = getComputedStyle(parent), clip = parent.getBoundingClientRect();
-                            if (/(auto|scroll|hidden|clip)/.test(style.overflowX)) {
-                                left = Math.max(left, clip.left + parent.clientLeft);
-                                right = Math.min(right, clip.left + parent.clientLeft + parent.clientWidth);
-                            }
-                            if (/(auto|scroll|hidden|clip)/.test(style.overflowY)) {
-                                top = Math.max(top, clip.top + parent.clientTop);
-                                bottom = Math.min(bottom, clip.top + parent.clientTop + parent.clientHeight);
-                            }
-                        }
-                        return right > left && bottom > top && left < dock.right && right > dock.left
-                            && bottom > dock.top && top < dock.bottom;
-                    }).map(button => button.title || button.getAttribute('aria-label') || button.className);
-                }''')
-                assert not blocked, (width, edge, position, blocked)
-        page.locator('.table-wrapper').evaluate_all('tables => tables.forEach(table => { table.scrollLeft = 0; })')
-        page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
+    page_layout = page.locator('.app-shell-content').evaluate('''el => ({
+        width: el.getBoundingClientRect().width,
+        paddingInlineEnd: getComputedStyle(el).paddingInlineEnd,
+    })''')
 
-    check_key_actions()
+    def check_collapsed_handle():
+        box = page.locator('[data-test="support-toolbar-toggle"]').bounding_box()
+        visible_width = max(0, min(width, box['x'] + box['width']) - max(0, box['x']))
+        assert 23 <= visible_width <= 24 and box['height'] >= 44, (width, box, visible_width)
+
+    if width < 640:
+        check_collapsed_handle()
+    if args.screenshots:
+        page.screenshot(path=args.screenshots / f'support-toolbar-collapsed-{width}-{height}-{theme}.png', animations='disabled')
+
+    def check_page_layout():
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+        current = page.locator('.app-shell-content').evaluate('''el => ({
+            width: el.getBoundingClientRect().width,
+            paddingInlineEnd: getComputedStyle(el).paddingInlineEnd,
+        })''')
+        assert abs(current['width'] - page_layout['width']) <= 1, (width, page_layout, current)
+        assert current['paddingInlineEnd'] == page_layout['paddingInlineEnd'], (width, page_layout, current)
+
+    check_page_layout()
     toggle = page.locator('[data-test="support-toolbar-toggle"]')
     launcher = page.locator('[data-test="support-launcher"]')
     if width < 640:
-        toggle.tap()
+        toggle.tap(position={'x': 8, 'y': 22})
     expect(toolbar.locator('button')).to_have_count(5)
 
     def geometry():
@@ -158,7 +143,7 @@ def check(browser, args, width, theme, height=820, welcome=False):
             }'''), (width, theme, 'support heading is occluded')
 
     geometry()
-    check_key_actions()
+    check_page_layout()
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'support-toolbar-{width}-{height}-{theme}.png', animations='disabled')
     if width >= 1024:
@@ -196,11 +181,13 @@ def check(browser, args, width, theme, height=820, welcome=False):
     expect(panel).to_be_hidden()
     expect(launcher).to_be_focused()
     toggle.click()
-    expect(toolbar.locator('button')).to_have_count(2)
-    check_key_actions()
+    expect(toolbar.locator('button')).to_have_count(1)
+    expect(toggle).to_be_focused()
+    check_collapsed_handle()
+    check_page_layout()
     page.reload()
-    expect(toolbar.locator('button')).to_have_count(2)
-    toggle.click()
+    expect(toolbar.locator('button')).to_have_count(1)
+    toggle.click(position={'x': 8, 'y': 22})
     page.reload()
     expect(toolbar.locator('button')).to_have_count(5)
     launcher.click()
@@ -224,9 +211,9 @@ def check(browser, args, width, theme, height=820, welcome=False):
         const box = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
     }'''), (width, theme, 'keyboard-focused tool is occluded')
-    page.evaluate("localStorage.setItem('onsite-support:toolbar-collapsed:v1', 'true'); window.dispatchEvent(new StorageEvent('storage', {key:'onsite-support:toolbar-collapsed:v1', newValue:'true'}))")
-    expect(toolbar.locator('button')).to_have_count(2)
-    expect(launcher).to_be_focused()
+    page.evaluate("localStorage.setItem('onsite-support:toolbar-collapsed:v1:19', 'true'); window.dispatchEvent(new StorageEvent('storage', {key:'onsite-support:toolbar-collapsed:v1:19', newValue:'true'}))")
+    expect(toolbar.locator('button')).to_have_count(1)
+    expect(toggle).to_be_focused()
     assert not errors, errors
     assert [path for path, _ in writes] == ['/api/v1/support/chat', '/api/v1/support/claim'], writes
     context.close()

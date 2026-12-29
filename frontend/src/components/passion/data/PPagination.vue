@@ -92,7 +92,7 @@ function resize(size: number | null) {
 .p-pager-steps { gap: var(--p-space-4); }
 .p-pager-row > :first-child:not(.p-pager-range) { margin-inline-start: auto; }
 .p-pager-steps .p-button { min-width: var(--p-size-control-default); padding-inline: var(--p-space-8); }
-.p-pager-steps [aria-current] { color: var(--p-color-brand); background: var(--p-color-brand-soft); font-weight: 600; }
+.p-pager-steps [aria-current] { color: var(--p-color-text); background: var(--p-color-active); font-weight: 600; }
 .p-pager-last { display: none; }
 @container (max-width: 720px) {
   .p-pager-steps [data-page]:not([aria-current]), .p-pager-gap { display: none; }

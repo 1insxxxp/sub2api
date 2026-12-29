@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch 
 import { useDocumentVisibility, useIntersectionObserver, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { PIconButton } from '@/components/passion'
-import cloudImage from '@/assets/home-cumulus.webp'
+import cloudImage from '@/assets/passion-atmosphere.svg'
 import { cloudDriftFrames, cloudDrifts } from './cloudMotion'
 import { flightFrames, flock } from './skyFlight'
 

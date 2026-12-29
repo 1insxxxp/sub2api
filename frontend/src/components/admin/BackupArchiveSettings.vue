@@ -2,10 +2,8 @@
   <section class="mt-5 border-t border-gray-200 pt-5 dark:border-dark-600" aria-labelledby="backup-archive-title">
     <div class="mb-3 flex items-center justify-between gap-3">
       <h4 id="backup-archive-title" class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.backup.archive.title') }}</h4>
-      <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-        <input data-testid="archive-enabled" type="checkbox" :checked="modelValue.enabled" @change="update({ enabled: ($event.target as HTMLInputElement).checked })" />
-        {{ t('admin.backup.archive.enabled') }}
-      </label>
+      <PCheckbox data-testid="archive-enabled" :model-value="modelValue.enabled" :label="t('admin.backup.archive.enabled')"
+        @update:model-value="enabled => update({ enabled })" />
     </div>
     <div v-if="modelValue.enabled">
       <div class="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
@@ -46,14 +44,15 @@
         <div>
           <span class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.archive.retention') }}</span>
           <div class="flex min-h-10 flex-wrap items-center gap-3">
-            <label v-if="!forever" class="flex min-w-0 flex-1 items-center gap-2">
-              <input data-testid="archive-count" :value="modelValue.retain_count" type="number" min="1" step="1" class="input w-full min-w-0" :aria-label="t('admin.backup.archive.count')" aria-describedby="backup-archive-retention-hint" @input="setCount" />
+            <div v-if="!forever" class="flex min-w-0 flex-1 items-center gap-2">
+              <PNumberInput data-testid="archive-count" class="min-w-0 flex-1" :model-value="modelValue.retain_count"
+                :min="1" :step="1" :aria-label="t('admin.backup.archive.count')"
+                aria-describedby="backup-archive-retention-hint" @update:model-value="setCountValue"
+                @validity-change="setCountValidity" />
               <span class="shrink-0 text-sm">{{ t('admin.backup.archive.copies') }}</span>
-            </label>
-            <label class="inline-flex min-h-10 shrink-0 items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-              <input data-testid="archive-forever" type="checkbox" :checked="forever" @change="toggleForever" />
-              {{ t('admin.backup.archive.forever') }}
-            </label>
+            </div>
+            <PCheckbox data-testid="archive-forever" :model-value="forever" :label="t('admin.backup.archive.forever')"
+              @update:model-value="enabled => update({ retain_count: enabled ? 0 : lastFiniteCount })" />
           </div>
           <p id="backup-archive-retention-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t(forever ? 'admin.backup.archive.foreverHint' : 'admin.backup.archive.countHint') }}</p>
         </div>
@@ -69,6 +68,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import { PCheckbox, PNumberInput } from '@/components/passion'
 import type { BackupMonthlyArchiveConfig } from '@/api/admin/backup'
 
 const props = defineProps<{ modelValue: BackupMonthlyArchiveConfig }>()
@@ -96,14 +96,11 @@ function toggleDay(day: number) {
   const days = props.modelValue.days.includes(day) ? props.modelValue.days.filter(value => value !== day) : [...props.modelValue.days, day]
   update({ days: days.sort((a, b) => a - b) })
 }
-function setCount(event: Event) {
-  const value = (event.target as HTMLInputElement).valueAsNumber
-  // Zero is the wire representation of permanent retention, selected only by
-  // the checkbox. Typing zero must remain an invalid finite count.
-  update({ retain_count: value === 0 ? Number.NaN : value })
+function setCountValue(value: number | null) {
+  update({ retain_count: value === null ? Number.NaN : value })
 }
-function toggleForever(event: Event) {
-  update({ retain_count: (event.target as HTMLInputElement).checked ? 0 : lastFiniteCount.value })
+function setCountValidity(detail: { valid: boolean }) {
+  if (!detail.valid) update({ retain_count: Number.NaN })
 }
 function closeDates(focus = false) {
   datesOpen.value = false

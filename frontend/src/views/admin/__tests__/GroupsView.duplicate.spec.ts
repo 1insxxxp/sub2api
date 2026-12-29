@@ -167,8 +167,8 @@ function mountView() {
       stubs: {
         AppLayout: AppLayoutStub,
         TablePageLayout: TablePageLayoutStub,
-        DataTable: DataTableStub,
-        Pagination: true,
+        PDataTable: DataTableStub,
+        PPagination: true,
         BaseDialog: BaseDialogStub,
         ConfirmDialog: true,
         EmptyState: true,

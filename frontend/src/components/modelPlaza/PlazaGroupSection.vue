@@ -1,8 +1,9 @@
 <template>
   <section class="plaza-group" :aria-labelledby="`plaza-group-${group.id}`">
     <header>
-      <h2 :id="`plaza-group-${group.id}`">
+      <h2 :id="`plaza-group-${group.id}`" class="plaza-group-heading">
         <GroupBadge
+          class="plaza-group-name"
           :name="group.name"
           :platform="group.platform as GroupPlatform"
           :subscription-type="(group.subscription_type || 'standard') as SubscriptionType"
@@ -15,9 +16,9 @@
           always-show-rate
           wrap-name
         />
-        <PBadge v-if="group.is_exclusive" tone="brand">{{ t('modelPlaza.badges.exclusive') }}</PBadge>
-        <PBadge v-if="group.subscription_type === 'subscription'">{{ t('modelPlaza.badges.subscription') }}</PBadge>
-        <GroupTagBadge :tag="group.tag" :color="group.tag_color" />
+        <PBadge v-if="group.is_exclusive" class="plaza-group-pill" tone="neutral">{{ t('modelPlaza.badges.exclusive') }}</PBadge>
+        <PBadge v-if="group.subscription_type === 'subscription'" class="plaza-group-pill" tone="neutral">{{ t('modelPlaza.badges.subscription') }}</PBadge>
+        <GroupTagBadge class="plaza-group-tag" :tag="group.tag" :color="group.tag_color" variant="soft" />
       </h2>
       <p v-if="group.description">{{ group.description }}</p>
       <p v-if="peakNote" class="peak"><PIcon name="clock" size="small" />{{ peakNote }}</p>
@@ -94,11 +95,41 @@ const longContextNote = computed(() => {
 .plaza-group { min-width: 0; padding-block-start: var(--p-space-20); border-block-start: 1px solid var(--p-color-border-subtle); }
 .plaza-group:first-child { padding-block-start: 0; border-block-start: 0; }
 header { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-6); margin-bottom: var(--p-space-12); }
-h2, p { display: flex; align-items: center; gap: var(--p-space-8); }
-h2 { flex-wrap: wrap; }
-h2 :deep(.group-badge-wrap) { background: transparent; padding: 0; font: var(--p-type-section); color: var(--p-color-text); }
-h2 :deep([data-test="group-badge-name"]) { white-space: normal; overflow-wrap: anywhere; }
-h2 :deep(.group-tag-badge) { animation: none; border-radius: var(--p-radius-small); box-shadow: none; }
+.plaza-group-heading, p { display: flex; align-items: center; gap: var(--p-space-8); }
+.plaza-group-heading { flex-wrap: wrap; }
+.plaza-group-heading :deep(.group-badge-wrap) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--p-color-text);
+  font: var(--p-type-section);
+}
+.plaza-group-heading :deep(.group-badge-wrap > [data-test="group-badge-name"]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plaza-group-heading :deep(.group-badge-wrap > :is(.group-badge-peak, [class*='rounded'])) {
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-small);
+  background: var(--p-color-surface-muted);
+  color: var(--p-color-text-secondary);
+}
+.plaza-group-pill {
+  flex: 0 0 auto;
+  border: 1px solid var(--p-color-border-subtle);
+  background: var(--p-color-surface-muted);
+  color: var(--p-color-text-secondary);
+}
+.plaza-group-heading :deep(.plaza-group-tag) {
+  animation: none;
+  border-radius: var(--p-radius-small);
+  box-shadow: none;
+}
 p { color: var(--p-color-text-secondary); font: var(--p-type-label); }
 .peak { color: var(--p-color-warning); }
 @media (max-width: 639px) {

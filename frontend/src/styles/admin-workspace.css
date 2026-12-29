@@ -6,12 +6,18 @@
   letter-spacing: 0;
 }
 
+html.workspace-console-theme.passion-ui.admin-console-theme .app-shell-content,
+html.workspace-console-theme.passion-ui.admin-console-theme .app-shell-content > [data-workspace-page] {
+  max-width: none;
+  margin-inline: 0;
+}
+
 .admin-console-theme :is(.app-shell-content, .modal-overlay) :is(.card, .admin-surface, .admin-table-stage, .admin-list-surface) {
   min-width: 0;
   border-color: var(--workspace-rule);
   border-radius: 8px;
-  background: linear-gradient(125deg, var(--workspace-highlight) 15%, transparent 70%), var(--workspace-surface);
-  box-shadow: var(--workspace-shadow);
+  background: var(--workspace-surface);
+  box-shadow: none;
 }
 .admin-console-theme :is(.app-shell-content, .modal-overlay) :is(.card, .admin-surface)::before { content: none; }
 .admin-console-theme .app-shell-content :is(.admin-toolbar-surface, .admin-pagination-surface) {
@@ -29,7 +35,7 @@
   border-color: var(--workspace-rule);
   border-radius: 7px;
   background: var(--workspace-control);
-  box-shadow: inset 0 1px 0 var(--workspace-highlight);
+  box-shadow: none;
 }
 .admin-console-theme .app-shell-content .admin-choice-card-active {
   border-color: rgb(var(--brand-rgb) / 50%);
@@ -65,23 +71,24 @@
   border-radius: 7px;
   background: var(--workspace-control);
   color: var(--workspace-ink);
-  box-shadow: inset 0 1px 0 var(--workspace-highlight), 0 1px 2px rgb(15 23 42 / 3%);
+  box-shadow: none;
   transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 .admin-console-theme :is(.app-shell-content, .modal-overlay) :is(.input, .select-trigger, .date-picker-trigger, .btn-secondary):not(.input-error, .select-trigger-error, [aria-invalid='true']) {
   border-color: var(--workspace-rule);
 }
-.admin-console-theme :is(.app-shell-content, .modal-overlay) :is(.btn, .input, .select-trigger, .date-picker-trigger) { min-height: 2.5rem; }
+.admin-console-theme :is(.app-shell-content, .modal-overlay) :is(.btn, .input, .select-trigger, .date-picker-trigger) { min-height: var(--p-size-control-default); }
 .admin-console-theme :is(.app-shell-content, .modal-overlay) .btn-primary {
   border-radius: 7px;
-  background: linear-gradient(125deg, rgb(255 255 255 / 12%), transparent), rgb(var(--brand-rgb));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 2px 4px rgb(var(--brand-rgb) / 12%);
+  background: rgb(var(--brand-rgb));
+  box-shadow: none;
 }
 .admin-console-theme :is(.app-shell-content, .modal-overlay) .input-label { font-size: 0.8125rem; letter-spacing: 0; }
 .admin-console-theme :is(.app-shell-content, .modal-overlay) :is(.input:focus, .select-trigger-open, .date-picker-trigger-open):not(.input-error, .select-trigger-error, [aria-invalid='true']) {
-  border-color: rgb(var(--brand-rgb) / 55%);
+  border-color: var(--p-color-input-focus);
+  box-shadow: var(--p-control-focus-shadow);
 }
-.admin-console-theme :is(.app-shell-content, .modal-overlay) :is(.btn, .input, .select-trigger, .date-picker-trigger):focus-visible {
+.admin-console-theme :is(.app-shell-content, .modal-overlay) .btn:focus-visible {
   outline: 2px solid var(--workspace-focus);
   outline-offset: 2px;
 }
@@ -116,13 +123,20 @@
 .admin-console-theme .app-shell-content .admin-data-table { border-radius: 8px; }
 .admin-console-theme .app-shell-content :is(.admin-data-table-head, .sticky-header-cell),
 .dark.admin-console-theme .app-shell-content :is(.admin-data-table-head, .sticky-header-cell) {
+  height: var(--p-size-table-header);
   border-color: var(--workspace-rule);
   background: var(--workspace-solid);
   color: var(--workspace-muted);
+  font: var(--p-type-label);
+  font-weight: 500;
   letter-spacing: 0;
 }
 .admin-console-theme .app-shell-content :is(.admin-data-table-body, .admin-table-body, tbody .sticky-col) { background: var(--workspace-solid); }
-.admin-console-theme .app-shell-content .admin-table-stage :is(th, td) { border-color: var(--workspace-divider); padding: 0.75rem 1rem; }
+.admin-console-theme .app-shell-content .admin-table-stage :is(th, td) {
+  height: var(--p-size-table-row-default);
+  border-color: var(--workspace-divider);
+  padding: 0.5rem 0.875rem;
+}
 .admin-console-theme .app-shell-content .admin-table-stage > .card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .admin-console-theme .app-shell-content .admin-data-table tbody > tr:hover { background: var(--workspace-hover); }
 .admin-console-theme .app-shell-content [data-mobile-table-row] { padding: 0.875rem; }
@@ -131,8 +145,8 @@
   padding: 1rem;
   border: 1px solid var(--workspace-rule);
   border-radius: 8px;
-  background: linear-gradient(125deg, var(--workspace-highlight) 15%, transparent 70%), var(--workspace-surface);
-  box-shadow: var(--workspace-shadow);
+  background: var(--workspace-surface);
+  box-shadow: none;
 }
 .admin-console-theme .app-shell-content .admin-table-skeleton {
   border-radius: 4px;
@@ -158,8 +172,8 @@
   border: 1px solid var(--workspace-rule);
   border-radius: 8px;
   background: var(--workspace-surface);
-  box-shadow: var(--workspace-shadow), 0 12px 32px rgb(0 0 0 / 12%);
-  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  backdrop-filter: none;
 }
 .admin-console-theme :is(.admin-action-menu, .dropdown) {
   max-width: calc(100vw - 1.75rem);
@@ -178,14 +192,14 @@
 .admin-console-theme .account-tools-menu-icon { width: 1.75rem; height: 1.75rem; border-radius: 5px; }
 .admin-console-theme .select-dropdown-portal .select-search { border-color: var(--workspace-divider); }
 .admin-console-theme .select-dropdown-portal .select-option-focused { background: var(--workspace-hover); }
-.admin-console-theme .select-dropdown-portal .select-option-selected { background: rgb(var(--brand-rgb) / 8%); }
+.admin-console-theme .select-dropdown-portal .select-option-selected { background: var(--workspace-hover); color: var(--workspace-ink); }
 
 
 .admin-console-theme .brand-overlay .brand-floating-panel:not(.modal-content) {
   border-color: var(--workspace-rule);
   border-radius: 8px;
-  background: linear-gradient(125deg, var(--workspace-highlight), transparent 60%), var(--workspace-surface);
-  box-shadow: inset 0 1px 0 var(--workspace-highlight), 0 20px 64px rgb(0 0 0 / 18%);
+  background: var(--workspace-surface);
+  box-shadow: 0 20px 64px rgb(0 0 0 / 18%);
 }
 .admin-console-theme .brand-overlay .brand-floating-panel:not(.modal-content)::before { display: none; }
 .admin-console-theme .brand-overlay .brand-floating-header { border-color: var(--workspace-rule); background: transparent; }
@@ -193,7 +207,7 @@
   border-color: var(--workspace-rule);
   border-radius: 7px;
   background: var(--workspace-control);
-  box-shadow: inset 0 1px 0 var(--workspace-highlight);
+  box-shadow: none;
 }
 
 @keyframes admin-menu-appear {
@@ -204,13 +218,42 @@
 /* Opt-in workbench records reuse the table's cell slots and keep every field. */
 .admin-console-theme .admin-workbench-page { min-width: 0; }
 .admin-console-theme .admin-workbench-page .table-page-layout { gap: 1rem; }
+.admin-console-theme .app-shell-content :is(.admin-list-toolbar, .p-toolbar) {
+  min-width: 0;
+  gap: 0.75rem;
+}
+.admin-console-theme .app-shell-content :is(.admin-list-toolbar-main, .p-controls) {
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+.admin-console-theme .app-shell-content :is(.admin-list-search, .p-search) {
+  min-width: 14rem;
+  max-width: 26rem;
+}
+.admin-console-theme .app-shell-content :is(.admin-list-search .input, .p-search .p-input) {
+  width: 100%;
+}
+.admin-console-theme .app-shell-content :is(.admin-list-actions, .p-actions) {
+  min-width: 0;
+  gap: 0.5rem;
+}
+.admin-console-theme .app-shell-content :is(.admin-list-filters, .p-filters) {
+  min-width: 0;
+  gap: 0.5rem;
+  padding-block-start: 0.75rem;
+  border-top: 1px solid var(--workspace-divider);
+}
+.admin-console-theme .app-shell-content :is(.admin-list-filter-toggle, .p-toolbar .p-button) {
+  flex: none;
+}
 .admin-console-theme .app-shell-content .admin-record {
   min-width: 0;
   padding: 0;
   border: 1px solid var(--workspace-rule);
   border-radius: 8px;
-  background: linear-gradient(125deg, var(--workspace-highlight), transparent 68%), var(--workspace-surface);
-  box-shadow: var(--workspace-shadow);
+  background: var(--workspace-surface);
+  box-shadow: none;
   transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 .admin-console-theme .admin-record:has(input[data-test='select-row']:checked) { border-color: rgb(var(--brand-rgb) / 45%); }
@@ -237,15 +280,15 @@
 .admin-console-theme .admin-record-detail .admin-record-value { text-align: right; }
 .admin-console-theme .admin-record-actions { padding: 0.625rem 0.875rem; border-top: 1px solid var(--workspace-divider); }
 .admin-console-theme .admin-record-actions > div { flex-wrap: wrap; row-gap: 0.375rem; }
-.admin-console-theme .admin-record-actions button { min-height: 2rem; }
+.admin-console-theme .admin-record-actions button:not(.p-button) { min-height: var(--p-target, 2rem); }
 .admin-console-theme .app-shell-content .table-mobile-selection {
   min-height: 2.75rem;
   margin-bottom: 0.5rem;
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--workspace-rule);
   border-radius: 8px;
-  background: linear-gradient(125deg, var(--workspace-highlight), transparent 68%), var(--workspace-control);
-  box-shadow: var(--workspace-shadow);
+  background: var(--workspace-control);
+  box-shadow: none;
 }
 .admin-console-theme .app-shell-content .table-mobile-selection > label { color: var(--workspace-muted); }
 .admin-console-theme .app-shell-content .users-workbench .admin-list-actions {
@@ -269,6 +312,18 @@
   .admin-console-theme .admin-record-summary { gap: 0.75rem; }
 }
 @media (max-width: 1023px) {
+  .admin-console-theme .app-shell-content .p-page-header {
+    min-height: 0;
+    padding-block-end: 0.625rem;
+  }
+  .admin-console-theme .app-shell-content .p-page-title { font-size: 1.25rem; }
+  .admin-console-theme .app-shell-content :is(.admin-list-search, .p-search) {
+    min-width: 0;
+    max-width: none;
+  }
+  .admin-console-theme .app-shell-content :is(.admin-list-filters, .p-filters) {
+    padding-block-start: 0.625rem;
+  }
   .admin-console-theme .app-shell-content .admin-table-stage { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
   .admin-console-theme .app-shell-content .users-workbench .table-mobile-selection { display: none; }
 }

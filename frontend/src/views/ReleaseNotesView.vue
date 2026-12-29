@@ -4,11 +4,13 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { releaseNotes, type ReleaseNote } from '@/api/releaseNotes'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { PButton, PDialog, PEmptyState, PErrorState, PFormField, PIconButton, PInput, PSegmentedControl, PSkeleton, PTextarea } from '@/components/passion'
+import { PButton, PDialog, PEmptyState, PErrorState, PFormField, PIconButton, PInput, PPageHeader, PRecordCard, PSegmentedControl, PSkeleton, PStatusBadge, PTextarea } from '@/components/passion'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 
 const props = defineProps<{ review?: boolean }>()
 const { t, locale } = useI18n()
 const app = useAppStore()
+const appearance = usePassionAppearance()
 const entries = ref<ReleaseNote[]>([])
 const tab = ref('draft')
 const editing = ref<ReleaseNote>()
@@ -17,6 +19,7 @@ const failed = ref(false)
 const saving = ref(false)
 const error = ref('')
 const visible = computed(() => entries.value.filter(item => item.status === (props.review ? tab.value : 'published')))
+const date = (value: string) => new Date(value).toLocaleDateString(locale.value, { dateStyle: 'medium' })
 let request = 0
 async function load() {
   const id = ++request
@@ -55,29 +58,49 @@ async function save(publish: boolean) {
 
 <template>
   <AppLayout>
-    <section class="passion-ui notes" :aria-label="t(review ? 'nav.reviewNotes' : 'nav.releaseNotes')">
-      <header v-if="review">
-        <PSegmentedControl v-model="tab" :label="t('nav.reviewNotes')" :options="['draft','published'].map(value => ({ value, label: t(`releases.${value}`) }))" />
-        <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="load" />
-      </header>
+    <section v-bind="appearance" class="passion-ui notes" :class="{ 'notes-review': review }" :aria-label="t(review ? 'nav.reviewNotes' : 'nav.releaseNotes')">
+      <PPageHeader :title="t(review ? 'nav.reviewNotes' : 'nav.releaseNotes')" :description="review ? t('releases.adminDescription') : undefined">
+        <template v-if="review" #actions>
+          <PSegmentedControl v-model="tab" :label="t('nav.reviewNotes')" :options="['draft','published'].map(value => ({ value, label: t(`releases.${value}`) }))" />
+          <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="load" />
+        </template>
+      </PPageHeader>
       <PSkeleton v-if="loading" :lines="4" height="44px" />
       <PErrorState v-else-if="failed" :title="t('common.error')" :message="t('common.loadFailed')" retryable :retry-label="t('common.retry')" @retry="load" />
       <PEmptyState v-else-if="!visible.length" :title="t('releases.empty')" illustration="empty" />
-      <template v-else>
-        <article v-for="entry in visible" :key="entry.id">
-          <div class="meta">
-            <time :datetime="entry.published_at || entry.updated_at">{{ new Date(entry.published_at || entry.updated_at).toLocaleDateString(locale, { dateStyle: 'medium' }) }}</time>
-            <code>v{{ entry.version }}<template v-if="review"> · {{ entry.build_commit?.slice(0, 9) }}</template></code>
+      <div v-else class="release-timeline" data-test="release-timeline">
+        <div v-for="entry in visible" :key="entry.id" class="release-timeline-item">
+          <div class="release-timeline-rail" aria-hidden="true">
+            <span class="release-timeline-node"><span /></span>
           </div>
-          <div class="copy">
-            <header>
+          <PRecordCard v-if="review" class="release-review-record release-timeline-content">
+            <template #identity>
+              <div class="release-review-identity">
+                <strong>{{ entry.title }}</strong>
+                <span><code>v{{ entry.version }}</code><template v-if="entry.build_commit"> · {{ entry.build_commit.slice(0, 9) }}</template></span>
+              </div>
+            </template>
+            <template #status>
+              <PStatusBadge :tone="entry.status === 'published' ? 'success' : 'warning'" :label="t(`releases.${entry.status}`)" />
+            </template>
+            <template #summary><p class="release-review-content">{{ entry.content }}</p></template>
+            <template #details><time :datetime="entry.published_at || entry.updated_at">{{ date(entry.published_at || entry.updated_at) }}</time></template>
+            <template #actions>
+              <PButton v-if="entry.status === 'draft'" size="compact" @click="editing = { ...entry }; error = ''">{{ t('common.edit') }}</PButton>
+            </template>
+          </PRecordCard>
+          <article v-else class="release-timeline-content">
+            <div class="meta">
+              <time :datetime="entry.published_at || entry.updated_at">{{ date(entry.published_at || entry.updated_at) }}</time>
+              <code>v{{ entry.version }}</code>
+            </div>
+            <div class="copy">
               <h2>{{ entry.title }}</h2>
-              <PButton v-if="review && entry.status === 'draft'" size="compact" @click="editing = { ...entry }; error = ''">{{ t('common.edit') }}</PButton>
-            </header>
-            <p>{{ entry.content }}</p>
-          </div>
-        </article>
-      </template>
+              <p>{{ entry.content }}</p>
+            </div>
+          </article>
+        </div>
+      </div>
       <PDialog v-if="review" :open="!!editing" width="wide" :title="t('releases.edit')" :dismissible="!saving" :close-label="t('common.close')" @close="editing = undefined">
         <div v-if="editing" class="editor">
           <PFormField id="release-title" v-slot="{ controlId }" :label="t('releases.title')" required>
@@ -98,10 +121,27 @@ async function save(publish: boolean) {
 </template>
 
 <style scoped>
-.notes { max-width: 960px; margin-inline: auto; color: var(--p-color-text); }
-header { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
-article { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 24px; padding-block: 28px; overflow-wrap: anywhere; }
-article + article { border-top: 1px solid var(--p-color-border-subtle); }
+.notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-20); max-width: 960px; margin-inline: auto; color: var(--p-color-text); }
+.notes-review { max-width: 1120px; }
+.notes :deep(.p-page-header) { margin-block-end: 0; }
+.notes :deep(.p-page-header .p-actions) { gap: var(--p-space-8); }
+.release-timeline { display: grid; gap: 0; }
+.release-timeline-item { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--p-space-16); min-width: 0; }
+.release-timeline-rail { position: relative; min-height: 100%; }
+.release-timeline-rail::after { content: ''; position: absolute; left: 13px; top: 28px; bottom: -1px; width: 1px; background: var(--p-color-border-subtle); }
+.release-timeline-item:last-child .release-timeline-rail::after { display: none; }
+.release-timeline-node { position: relative; z-index: 1; display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--p-color-border-control); border-radius: 999px; background: var(--p-color-surface); box-shadow: 0 0 0 5px var(--p-color-canvas); }
+.release-timeline-node span { width: 8px; height: 8px; border-radius: 999px; background: var(--p-color-brand); }
+.release-timeline-content { min-width: 0; margin-bottom: var(--p-space-20); }
+.release-timeline-item:last-child .release-timeline-content { margin-bottom: 0; }
+.release-review-list { display: grid; gap: var(--p-space-12); }
+.release-review-identity { display: grid; min-width: 0; gap: 3px; }
+.release-review-identity > span,
+.release-review-record time { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.release-review-content { color: var(--p-color-text); font: var(--p-type-body); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.release-review-record :deep(.p-record-summary) { grid-template-columns: minmax(0, 1fr); }
+.release-review-record :deep(.p-record-footer) { align-items: center; }
+article { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 24px; padding: var(--p-space-16) var(--p-space-20); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: color-mix(in srgb, var(--p-color-surface) 92%, transparent); overflow-wrap: anywhere; }
 .meta { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--p-color-text-secondary); }
 code { font-size: 12px; }
 h2 { font-size: 20px; font-weight: 600; line-height: 26px; }
@@ -109,7 +149,13 @@ h2 { font-size: 20px; font-weight: 600; line-height: 26px; }
 .editor { display: grid; gap: 16px; }
 [role=alert] { color: var(--p-color-danger); }
 @media (max-width: 640px) {
-  article { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 20px; }
+  .notes { gap: var(--p-space-16); }
+  .notes :deep(.p-page-header .p-actions) { width: 100%; justify-content: space-between; }
+  .release-timeline-item { grid-template-columns: 22px minmax(0, 1fr); gap: var(--p-space-12); }
+  .release-timeline-rail::after { left: 10px; top: 24px; }
+  .release-timeline-node { width: 22px; height: 22px; box-shadow: 0 0 0 4px var(--p-color-canvas); }
+  .release-timeline-node span { width: 7px; height: 7px; }
+  article { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: var(--p-space-12); }
   .meta { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
   h2 { font-size: 18px; }
 }

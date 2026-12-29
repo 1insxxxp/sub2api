@@ -1,7 +1,10 @@
 <template>
   <AppLayout>
-    <div class="passion-ui keys-surface" v-bind="appearance">
+    <div class="passion-ui user-workspace keys-surface" v-bind="appearance">
     <TablePageLayout class="keys-workspace">
+      <template #header>
+        <PPageHeader :title="t('keys.title')" :description="t('keys.description')" />
+      </template>
       <template #filters>
         <PListToolbar
           v-model:filters-open="showFilters"
@@ -163,7 +166,7 @@
             />
           </template>
           <template #cell-id="{ value }">
-            <span class="font-mono text-xs text-gray-500 dark:text-gray-400">#{{ value }}</span>
+            <span class="keys-id">#{{ value }}</span>
           </template>
 
           <template #cell-key="{ value, row }">
@@ -183,7 +186,7 @@
                 v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
                 name="shield"
                 size="sm"
-                class="text-blue-500"
+                class="keys-restriction-icon"
                 :title="t('keys.ipRestrictionEnabled')"
               />
             </div>
@@ -195,7 +198,7 @@
                 :ref="(el) => setGroupButtonRef(row.id, el)"
                 @click="openGroupSelector(row)"
                 data-test="group-selector-trigger"
-                class="keys-group-selector -mx-2 -my-1 flex max-w-full min-w-0 flex-wrap cursor-pointer items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-gray-100 dark:hover:bg-dark-700"
+                class="keys-group-selector"
                 :title="t('keys.clickToChangeGroup')"
               >
                 <GroupBadge
@@ -212,26 +215,18 @@
                   :peak-rate-multiplier="row.group.peak_rate_multiplier"
                   :wrap-name="true"
                 />
-                <span
+                <GroupBadge
                   v-else-if="row.custom_group"
-                  class="group-badge-wrap inline-flex max-w-full items-center gap-1.5 rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-dark-700 dark:text-dark-300"
-                >
-                  <PlatformIcon
-                    platform="composite"
-                    size="sm"
-                    class="keys-custom-group-icon"
-                    aria-hidden="true"
-                  />
-                  <span data-test="group-badge-name" class="min-w-0 whitespace-normal [overflow-wrap:anywhere] sm:truncate">
-                    {{ row.custom_group.name }}
-                  </span>
-                </span>
-                <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
-                  t('keys.noGroup')
-                }}</span>
-                <span class="keys-group-hint text-xs text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
+                  :name="row.custom_group.name"
+                  platform="composite"
+                  :show-rate="false"
+                  :title="row.custom_group.name"
+                  class="keys-custom-group-badge min-w-0 max-w-full"
+                />
+                <span v-else class="keys-muted">{{ t('keys.noGroup') }}</span>
+                <span class="keys-group-hint">{{ t('keys.selectGroup') }}</span>
                 <svg
-                  class="h-3.5 w-3.5 text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100"
+                  class="keys-group-chevron"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -248,14 +243,7 @@
           </template>
 
           <template #cell-current_concurrency="{ value }">
-            <span
-              :class="[
-                'inline-flex min-w-8 items-center justify-center rounded px-2 py-1 text-sm font-semibold tabular-nums',
-                (value ?? 0) > 0
-                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/25 dark:text-emerald-300 dark:ring-emerald-800'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-400'
-              ]"
-            >
+            <span class="keys-concurrency" :data-tone="(value ?? 0) > 0 ? 'success' : 'neutral'">
               {{ value ?? 0 }}
             </span>
           </template>
@@ -263,24 +251,24 @@
           <template #cell-usage="{ row }">
             <div class="keys-usage text-sm">
               <div class="keys-usage-period flex items-center gap-1.5">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('keys.today') }}:</span>
+                  <span class="keys-usage-label">{{ t('keys.today') }}:</span>
                 <span
                   v-if="usageLoading"
                   data-test="usage-pending"
-                  class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
+                    class="keys-loading-value"
                 />
-                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
+                <span v-else-if="usageStats[row.id]" class="keys-usage-value">
                   ${{ usageStats[row.id].today_actual_cost.toFixed(4) }}
                 </span>
                 <span v-else :title="t('usage.statsUnavailable')">—</span>
               </div>
               <div class="keys-usage-period mt-0.5 flex items-center gap-1.5">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('keys.total') }}:</span>
+                  <span class="keys-usage-label">{{ t('keys.total') }}:</span>
                 <span
                   v-if="usageLoading"
-                  class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
+                    class="keys-loading-value"
                 />
-                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
+                <span v-else-if="usageStats[row.id]" class="keys-usage-value">
                   ${{ usageStats[row.id].total_actual_cost.toFixed(4) }}
                 </span>
                 <span v-else :title="t('usage.statsUnavailable')">—</span>
@@ -288,7 +276,7 @@
               <!-- Quota progress (if quota is set) -->
               <div v-if="row.quota > 0" class="keys-quota mt-1.5">
                 <div class="flex items-center gap-1.5">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('keys.quota') }}:</span>
+                  <span class="keys-usage-label">{{ t('keys.quota') }}:</span>
                   <span :data-tone="quotaTone(row)">
                     ${{ row.quota_used?.toFixed(2) || '0.00' }} / ${{ row.quota?.toFixed(2) }}
                   </span>
@@ -300,88 +288,49 @@
           </template>
 
           <template #cell-rate_limit="{ row }">
-            <div v-if="row.rate_limit_5h > 0 || row.rate_limit_1d > 0 || row.rate_limit_7d > 0" class="space-y-1.5 min-w-[140px]">
+            <div v-if="row.rate_limit_5h > 0 || row.rate_limit_1d > 0 || row.rate_limit_7d > 0" class="keys-rate-limits">
               <!-- 5h window -->
-              <div v-if="row.rate_limit_5h > 0">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-gray-500 dark:text-gray-400">5h</span>
-                  <span :class="[
-                    'font-medium tabular-nums',
-                    row.usage_5h >= row.rate_limit_5h ? 'text-red-500' :
-                    row.usage_5h >= row.rate_limit_5h * 0.8 ? 'text-yellow-500' :
-                    'text-gray-700 dark:text-gray-300'
-                  ]">
+              <div v-if="row.rate_limit_5h > 0" class="keys-rate-window">
+                <div class="keys-rate-heading">
+                  <span class="keys-rate-label">5h</span>
+                  <span class="keys-rate-value" :data-tone="rateLimitValueTone(row.usage_5h, row.rate_limit_5h)">
                     ${{ row.usage_5h?.toFixed(2) || '0.00' }}/${{ row.rate_limit_5h?.toFixed(2) }}
                   </span>
                 </div>
-                <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      row.usage_5h >= row.rate_limit_5h ? 'bg-red-500' :
-                      row.usage_5h >= row.rate_limit_5h * 0.8 ? 'bg-yellow-500' :
-                      'bg-emerald-500'
-                    ]"
-                    :style="{ width: Math.min((row.usage_5h / row.rate_limit_5h) * 100, 100) + '%' }"
-                  />
-                </div>
-                <div v-if="row.reset_5h_at && formatResetTime(row.reset_5h_at)" class="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
+                <PProgress class="keys-rate-progress" :label="`${t('keys.rateLimitColumn')} 5h`"
+                  :max="row.rate_limit_5h" :value="Math.max(0, Math.min(row.usage_5h, row.rate_limit_5h))"
+                  :tone="rateLimitProgressTone(row.usage_5h, row.rate_limit_5h)" />
+                <div v-if="row.reset_5h_at && formatResetTime(row.reset_5h_at)" class="keys-rate-reset">
                   ⟳ {{ formatResetTime(row.reset_5h_at) }}
                 </div>
               </div>
               <!-- 1d window -->
-              <div v-if="row.rate_limit_1d > 0">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-gray-500 dark:text-gray-400">1d</span>
-                  <span :class="[
-                    'font-medium tabular-nums',
-                    row.usage_1d >= row.rate_limit_1d ? 'text-red-500' :
-                    row.usage_1d >= row.rate_limit_1d * 0.8 ? 'text-yellow-500' :
-                    'text-gray-700 dark:text-gray-300'
-                  ]">
+              <div v-if="row.rate_limit_1d > 0" class="keys-rate-window">
+                <div class="keys-rate-heading">
+                  <span class="keys-rate-label">1d</span>
+                  <span class="keys-rate-value" :data-tone="rateLimitValueTone(row.usage_1d, row.rate_limit_1d)">
                     ${{ row.usage_1d?.toFixed(2) || '0.00' }}/${{ row.rate_limit_1d?.toFixed(2) }}
                   </span>
                 </div>
-                <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      row.usage_1d >= row.rate_limit_1d ? 'bg-red-500' :
-                      row.usage_1d >= row.rate_limit_1d * 0.8 ? 'bg-yellow-500' :
-                      'bg-emerald-500'
-                    ]"
-                    :style="{ width: Math.min((row.usage_1d / row.rate_limit_1d) * 100, 100) + '%' }"
-                  />
-                </div>
-                <div v-if="row.reset_1d_at && formatResetTime(row.reset_1d_at)" class="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
+                <PProgress class="keys-rate-progress" :label="`${t('keys.rateLimitColumn')} 1d`"
+                  :max="row.rate_limit_1d" :value="Math.max(0, Math.min(row.usage_1d, row.rate_limit_1d))"
+                  :tone="rateLimitProgressTone(row.usage_1d, row.rate_limit_1d)" />
+                <div v-if="row.reset_1d_at && formatResetTime(row.reset_1d_at)" class="keys-rate-reset">
                   ⟳ {{ formatResetTime(row.reset_1d_at) }}
                 </div>
               </div>
               <!-- 7d window -->
-              <div v-if="row.rate_limit_7d > 0">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-gray-500 dark:text-gray-400">7d</span>
-                  <span :class="[
-                    'font-medium tabular-nums',
-                    row.usage_7d >= row.rate_limit_7d ? 'text-red-500' :
-                    row.usage_7d >= row.rate_limit_7d * 0.8 ? 'text-yellow-500' :
-                    'text-gray-700 dark:text-gray-300'
-                  ]">
+              <div v-if="row.rate_limit_7d > 0" class="keys-rate-window">
+                <div class="keys-rate-heading">
+                  <span class="keys-rate-label">7d</span>
+                  <span class="keys-rate-value" :data-tone="rateLimitValueTone(row.usage_7d, row.rate_limit_7d)">
                     ${{ row.usage_7d?.toFixed(2) || '0.00' }}/${{ row.rate_limit_7d?.toFixed(2) }}
                   </span>
                 </div>
-                <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      row.usage_7d >= row.rate_limit_7d ? 'bg-red-500' :
-                      row.usage_7d >= row.rate_limit_7d * 0.8 ? 'bg-yellow-500' :
-                      'bg-emerald-500'
-                    ]"
-                    :style="{ width: Math.min((row.usage_7d / row.rate_limit_7d) * 100, 100) + '%' }"
-                  />
-                </div>
-                <div v-if="row.reset_7d_at && formatResetTime(row.reset_7d_at)" class="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
+                <PProgress class="keys-rate-progress" :label="`${t('keys.rateLimitColumn')} 7d`"
+                  :max="row.rate_limit_7d" :value="Math.max(0, Math.min(row.usage_7d, row.rate_limit_7d))"
+                  :tone="rateLimitProgressTone(row.usage_7d, row.rate_limit_7d)" />
+                <div v-if="row.reset_7d_at && formatResetTime(row.reset_7d_at)" class="keys-rate-reset">
                   ⟳ {{ formatResetTime(row.reset_7d_at) }}
                 </div>
               </div>
@@ -389,43 +338,40 @@
               <button
                 v-if="row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0"
                 @click.stop="confirmResetRateLimitFromTable(row)"
-                class="mt-0.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+                class="keys-reset-rate-limit"
                 :title="t('keys.resetRateLimitUsage')"
               >
                 <Icon name="refresh" size="xs" />
                 {{ t('keys.resetUsage') }}
               </button>
             </div>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+            <span v-else class="keys-muted">-</span>
           </template>
 
           <template #cell-expires_at="{ value }">
-            <span v-if="value" :class="[
-              'text-sm',
-              new Date(value) < new Date() ? 'text-red-500 dark:text-red-400' : 'text-gray-500 dark:text-dark-400'
-            ]">
+            <span v-if="value" class="keys-expiry" :data-tone="new Date(value) < new Date() ? 'danger' : 'neutral'">
               {{ formatDateTime(value) }}
             </span>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{ t('keys.noExpiration') }}</span>
+            <span v-else class="keys-muted">{{ t('keys.noExpiration') }}</span>
           </template>
 
           <template #cell-status="{ value }">
-            <PStatusBadge :label="t('keys.status.' + value)"
+            <PStatusBadge :label="keyStatusLabel(value)"
               :tone="value === 'active' ? 'success' : value === 'quota_exhausted' ? 'warning' : value === 'expired' ? 'danger' : 'neutral'" />
           </template>
 
           <template #cell-last_used_at="{ value }">
-            <span v-if="value" class="text-sm text-gray-500 dark:text-dark-400">
+            <span v-if="value" class="keys-muted">
               {{ formatDateTime(value) }}
             </span>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+            <span v-else class="keys-muted">-</span>
           </template>
 
           <template #cell-last_used_ip="{ value }">
-            <span v-if="value" class="text-sm text-gray-500 dark:text-dark-400">
+            <span v-if="value" class="keys-muted">
               {{ value }}
             </span>
-            <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
+            <span v-else class="keys-muted">-</span>
           </template>
 
           <template #cell-created_at="{ value }">
@@ -611,37 +557,20 @@
           </p>
         </fieldset>
 
-        <div>
-          <label class="keys-form-label" for="key-form-group">{{ t('keys.groupLabel') }}</label>
-          <Select
-            :key="showEditModal ? 'edit' : createProvider"
-            id="key-form-group"
-            :aria-label="t('keys.groupLabel')"
+        <PFormField v-slot="{ controlId }" :label="t('keys.groupLabel')">
+          <PCombobox
+            :id="controlId"
             v-model="formData.group_id"
-            @update:modelValue="markCreateGroupSelection"
+            v-model:query="keyGroupQuery"
             :options="formGroupOptions"
+            :label="t('keys.groupLabel')"
             :placeholder="t('keys.selectGroup')"
-            :empty-text="t('common.noGroupsAvailable')"
-            :searchable="true"
             :search-placeholder="t('keys.searchGroup')"
+            :loading-label="t('common.loading')"
+            :empty-label="t('common.noGroupsAvailable')"
             data-tour="key-form-group"
+            @update:modelValue="markCreateGroupSelection"
           >
-            <template #selected="{ option }">
-              <GroupBadge
-                v-if="option"
-                :name="(option as unknown as GroupOption).label"
-                :is-category-default="(option as unknown as GroupOption).isCategoryDefault"
-                :platform="(option as unknown as GroupOption).platform"
-                :subscription-type="(option as unknown as GroupOption).subscriptionType"
-                :rate-multiplier="(option as unknown as GroupOption).rate"
-                :user-rate-multiplier="(option as unknown as GroupOption).userRate"
-                :peak-rate-enabled="(option as unknown as GroupOption).peakRateEnabled"
-                :peak-start="(option as unknown as GroupOption).peakStart"
-                :peak-end="(option as unknown as GroupOption).peakEnd"
-                :peak-rate-multiplier="(option as unknown as GroupOption).peakRateMultiplier"
-              />
-              <span v-else class="text-gray-400">{{ t('keys.selectGroup') }}</span>
-            </template>
             <template #option="{ option, selected }">
               <GroupOptionItem
                 :tag="(option as unknown as GroupOption).tag"
@@ -659,10 +588,11 @@
                 :description="(option as unknown as GroupOption).description"
                 :available-model-count="(option as unknown as GroupOption).availableModelCount"
                 :selected="selected"
+                :show-checkmark="false"
               />
             </template>
-          </Select>
-        </div>
+          </PCombobox>
+        </PFormField>
 
         <PFormField v-slot="{ controlId, describedBy }" :label="t('nav.customGroups')"
           help="选择后，此 Key 会根据请求模型转发到你配置的来源分组。">
@@ -948,7 +878,7 @@
           'passion-ui keys-sheet keys-group-dropdown fixed z-[100000020] flex flex-col overflow-hidden',
           isMobileGroupSelector
             ? 'inset-x-2 bottom-2 max-h-[calc(100dvh-16px)] w-auto slide-in-from-bottom-2'
-            : 'w-[480px] slide-in-from-top-2'
+            : 'w-[640px] max-w-[calc(100vw-2rem)] slide-in-from-top-2'
         ]"
         :style="isMobileGroupSelector ? undefined : {
           top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
@@ -958,21 +888,19 @@
         }"
       >
         <!-- Search box -->
-        <div class="shrink-0 border-b border-gray-100 p-2 dark:border-dark-700">
-          <div class="relative">
-            <svg class="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              v-model="groupSearchQuery"
+        <div class="keys-group-search shrink-0">
+          <PInput
+            :model-value="groupSearchQuery"
+            @update:model-value="groupSearchQuery = String($event)"
+            @input="onGroupSearchInput"
               data-test="group-selector-search"
               type="text"
-              class="w-full rounded-lg border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-3 text-sm text-gray-900 placeholder-gray-400 outline-none focus:border-primary-300 focus:ring-1 focus:ring-primary-300 dark:border-dark-600 dark:bg-dark-700 dark:text-white dark:placeholder-gray-500 dark:focus:border-primary-600 dark:focus:ring-primary-600"
               :placeholder="t('keys.searchGroup')"
               :aria-label="t('keys.searchGroup')"
               @click.stop
-            />
-          </div>
+          >
+            <template #prefix><PIcon name="search" size="small" /></template>
+          </PInput>
           <div class="keys-group-provider-filters" role="group" :aria-label="t('keys.providerLabel')">
             <button
               v-for="provider in groupProviderFilters"
@@ -989,7 +917,7 @@
           </div>
         </div>
         <!-- Group list -->
-        <div :class="[isMobileGroupSelector ? 'max-h-[70dvh]' : 'max-h-80', 'min-h-0 space-y-2 overflow-y-auto bg-gray-50/80 p-2 dark:bg-black/10']">
+        <div :class="[isMobileGroupSelector ? 'max-h-[70dvh]' : 'max-h-80', 'keys-group-options min-h-0 space-y-2 overflow-y-auto p-2']">
           <button
             v-for="option in filteredGroupOptions"
             :key="option.value ?? 'null'"
@@ -1053,10 +981,9 @@ import KeyMobileCard from '@/components/keys/KeyMobileCard.vue'
 import {
   PCombobox, PFormField, PInput, PNumberInput, PTextarea,
   PButton, PEmptyState, PErrorState, PIcon, PIconButton, PInlineAlert, PListToolbar,
-  PProgress, PSearchInput, PSelect, PStatusBadge, PSwitch
+  PPageHeader, PProgress, PSearchInput, PSelect, PStatusBadge, PSwitch
 } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
-	import Select from '@/components/common/Select.vue'
 	import Icon from '@/components/icons/Icon.vue'
 	import UseKeyModal from '@/components/keys/UseKeyModal.vue'
 	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
@@ -1066,6 +993,8 @@ import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import type { Column } from '@/components/common/types'
 import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
+import { formatVisibleRateMultiplier } from '@/utils/formatters'
+import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { maskApiKey } from '@/utils/maskApiKey'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
@@ -1106,6 +1035,12 @@ interface GroupOption {
 const appStore = useAppStore()
 const appearance = usePassionAppearance()
 const quotaTone = (key: ApiKey) => key.quota_used >= key.quota ? 'danger' : key.quota_used >= key.quota * 0.8 ? 'warning' : 'brand'
+const rateLimitValueTone = (usage: number, limit: number): 'neutral' | 'warning' | 'danger' =>
+  usage >= limit ? 'danger' : usage >= limit * 0.8 ? 'warning' : 'neutral'
+const rateLimitProgressTone = (usage: number, limit: number): 'success' | 'warning' | 'danger' => {
+  const tone = rateLimitValueTone(usage, limit)
+  return tone === 'neutral' ? 'success' : tone
+}
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
@@ -1487,6 +1422,13 @@ const statusOptions = computed(() => [
   { value: 'inactive', label: t('common.inactive') }
 ] as const)
 
+const keyStatusLabel = (status: unknown) => {
+  if (status === 'active' || status === 'inactive' || status === 'quota_exhausted' || status === 'expired') {
+    return t(`keys.status.${status}`)
+  }
+  return t('common.unknown')
+}
+
 const shouldSubmitEditStatus = (key: ApiKey, status: 'active' | 'inactive') => {
   if (key.status === 'quota_exhausted' || key.status === 'expired') {
     return status === 'active'
@@ -1555,6 +1497,7 @@ const groupOptions = computed(() =>
 )
 
 const customGroupQuery = ref('')
+const keyGroupQuery = ref('')
 const customGroupOptions = computed(() => customGroups.value.map(group => ({
   value: group.id,
   label: `${group.name} · ${group.models.length} 个模型`
@@ -1572,10 +1515,30 @@ const createProviderOptions = computed(() => KEY_GROUP_PROVIDERS.map((value) => 
   count: groups.value.filter((group) => getKeyGroupProvider(group) === value).length
 })))
 
-const formGroupOptions = computed(() => showEditModal.value
-  ? groupOptions.value
-  : groupOptions.value.filter((group) => getKeyGroupProvider(group) === createProvider.value)
-)
+const formGroupOptions = computed(() => {
+  const options = showEditModal.value
+    ? groupOptions.value
+    : groupOptions.value.filter((group) => getKeyGroupProvider(group) === createProvider.value)
+  return options.map(group => {
+    const rateSummary = group.isCategoryDefault
+      ? t('categoryDefaults.badge')
+      : group.subscriptionType === 'subscription'
+        ? t('groups.subscription')
+        : group.userRate !== null && group.userRate !== group.rate
+          ? `${formatVisibleRateMultiplier(group.rate)}x -> ${formatVisibleRateMultiplier(group.userRate)}x`
+          : `${formatVisibleRateMultiplier(group.rate)}x`
+    const peakSummary = formatPeakRateWindow({
+      peak_rate_enabled: group.peakRateEnabled,
+      peak_start: group.peakStart,
+      peak_end: group.peakEnd,
+      peak_rate_multiplier: group.peakRateMultiplier
+    }, serverTimezoneLabel(appStore.cachedPublicSettings?.server_utc_offset))
+    return {
+      ...group,
+      displayLabel: [group.label, rateSummary, peakSummary].filter(Boolean).join(' · ')
+    }
+  })
+})
 
 const selectCreateProvider = (provider: KeyGroupProvider) => {
   if (createProvider.value === provider) return
@@ -1615,6 +1578,10 @@ const filteredGroupOptions = computed(() => {
       (opt.description && opt.description.toLowerCase().includes(query))
   })
 })
+
+function onGroupSearchInput(event: Event) {
+  groupSearchQuery.value = (event.target as HTMLInputElement).value
+}
 
 const copyToClipboard = async (text: string, keyId: number) => {
   const success = await clipboardCopy(text, t('keys.copied'))
@@ -1811,7 +1778,7 @@ const openGroupSelector = (key: ApiKey) => {
     if (buttonEl) {
       const rect = buttonEl.getBoundingClientRect()
       const dropdownEstHeight = 440 // includes search, provider filters and group list
-      const dropdownEstWidth = Math.min(480, window.innerWidth - dropdownViewportPadding * 2)
+      const dropdownEstWidth = Math.min(640, window.innerWidth - dropdownViewportPadding * 2)
       const spaceBelow = window.innerHeight - rect.bottom
       const spaceAbove = rect.top
       // 夹取 left，避免窄屏下浮层超出视口右缘
@@ -2218,6 +2185,13 @@ onUnmounted(() => {
   overflow-x: auto;
   padding-top: 0.375rem;
 }
+.keys-group-search {
+  padding: var(--p-space-12);
+  border-bottom: 1px solid var(--p-color-border-subtle);
+  background: var(--p-color-surface-raised);
+}
+.keys-group-search :deep(.p-input) { min-height: max(var(--p-target), var(--p-size-control-default)); }
+.keys-group-options { background: var(--p-color-surface-muted); }
 .keys-group-provider-filter {
   flex: none;
   min-height: var(--p-size-touch-target);
@@ -2228,8 +2202,8 @@ onUnmounted(() => {
 }
 .keys-group-provider-filter:hover { background: var(--p-color-hover); }
 .keys-group-provider-filter[aria-pressed='true'] {
-  background: var(--p-color-brand-soft);
-  color: var(--p-color-brand);
+  background: var(--p-color-active);
+  color: var(--p-color-text);
 }
 .keys-groups-content {
   display: flex;
@@ -2245,8 +2219,8 @@ onUnmounted(() => {
 .keys-provider-icons > span + span { margin-left: -0.5rem; }
 .keys-provider-label { min-width: 0; overflow-wrap: anywhere; }
 .keys-provider-options input:checked + .keys-provider-option {
-  background: var(--p-color-brand-soft);
-  border-color: var(--p-color-brand);
+  background: var(--p-color-active);
+  border-color: var(--p-color-border-control);
 }
 .keys-key-form.passion-ui {
   display: grid;
@@ -2276,7 +2250,7 @@ onUnmounted(() => {
 .keys-form-usage > button { margin-inline-start: auto; }
 .keys-form-usage [data-tone='warning'] { color: var(--p-color-warning); }
 .keys-form-usage [data-tone='danger'] { color: var(--p-color-danger); }
-.keys-form-presets .p-button[aria-pressed='true'] { background: var(--p-color-brand-soft); color: var(--p-color-brand); }
+.keys-form-presets .p-button[aria-pressed='true'] { background: var(--p-color-active); color: var(--p-color-text); }
 @media (max-width: 540px) {
   .keys-key-form.passion-ui { gap: var(--p-space-12); }
   .keys-form-windows { grid-template-columns: minmax(0, 1fr); }
@@ -2305,8 +2279,9 @@ onUnmounted(() => {
 }
 .keys-surface .keys-workspace {
   gap: var(--p-space-12);
+  width: 100%;
   max-width: var(--p-layout-content-max);
-  margin: auto;
+  margin-inline: auto;
   background: transparent;
 }
 .keys-workspace :deep(.admin-toolbar-surface),
@@ -2326,8 +2301,8 @@ onUnmounted(() => {
 }
 .keys-toolbar :deep(.p-select) { min-width: 0; }
 .keys-toolbar :deep(.p-controls > .p-button .p-button-content > span) {
-  background: var(--p-color-brand-soft);
-  color: var(--p-color-brand);
+  background: var(--p-color-active);
+  color: var(--p-color-text);
   border-radius: var(--p-radius-small);
   padding-inline: var(--p-space-4);
 }
@@ -2370,7 +2345,8 @@ onUnmounted(() => {
   font: var(--p-type-label);
 }
 .keys-columns > button, .keys-sheet-item { justify-content: space-between; }
-.keys-columns [aria-pressed=true] svg, .keys-sheet-item svg { color: var(--p-color-brand); }
+.keys-columns [aria-pressed=true] svg { color: var(--p-color-text); }
+.keys-sheet-item svg { color: var(--p-color-text-secondary); }
 .keys-columns > button:hover, .keys-mobile-tools > button:hover, .keys-sheet-item:hover { background: var(--p-color-hover); }
 .keys-columns > button:focus-visible, .keys-mobile-tools > button:focus-visible { outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) {
@@ -2413,28 +2389,80 @@ onUnmounted(() => {
   color: var(--p-color-text);
 }
 .keys-table :deep(.table-wrapper tr[data-row-id]:hover td) { background: var(--p-color-hover); }
-.keys-table :deep(.table-wrapper tr[data-row-id]:has(input:checked) td) { background: var(--p-color-brand-soft); }
+.keys-table :deep(.table-wrapper tr[data-row-id]:has(input:checked) td) { background: var(--p-color-active); }
 .keys-table :deep(.sticky-col-left::after), .keys-table :deep(.sticky-col-right::before) {
   width: 1px;
   background: var(--p-color-border-subtle);
 }
 .keys-name { font-weight: 600; }
+.keys-id { color: var(--p-color-text-secondary); font: var(--p-type-code); }
 .keys-created { display: block; max-width: 5.5rem; white-space: normal; font: var(--p-type-caption); color: var(--p-color-text-secondary); }
 .keys-name > span { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .keys-name svg { flex: none; color: var(--p-color-brand); }
+.keys-restriction-icon { color: var(--p-color-brand); }
 .keys-key-value { gap: var(--p-space-2); color: var(--p-color-text-secondary); }
 .keys-key-value code { font: var(--p-type-code); }
 .keys-key-value .is-copied { color: var(--p-color-success); }
-.keys-group-selector { min-height: var(--p-target); }
+.keys-group-selector {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--p-target);
+  align-items: center;
+  gap: var(--p-space-8);
+  padding: var(--p-space-4) var(--p-space-8);
+  border-radius: var(--p-radius-control);
+  cursor: pointer;
+  transition: background-color var(--p-motion-control) var(--p-motion-easing);
+}
+.keys-group-selector:hover { background: var(--p-color-hover); }
 .keys-group-hint { display: none; }
-.keys-custom-group-icon { color: var(--p-color-brand); }
+.keys-group-chevron { flex: none; width: 14px; height: 14px; color: var(--p-color-text-secondary); opacity: .7; }
+.keys-muted, .keys-usage-label, .keys-rate-label, .keys-rate-reset { color: var(--p-color-text-secondary); }
+.keys-muted, .keys-expiry { font: var(--p-type-label); }
+.keys-expiry[data-tone="danger"] { color: var(--p-color-danger); }
+.keys-concurrency {
+  display: inline-flex;
+  min-width: 2rem;
+  align-items: center;
+  justify-content: center;
+  padding: var(--p-space-2) var(--p-space-8);
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-small);
+  background: var(--p-color-surface-muted);
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-label);
+  font-variant-numeric: tabular-nums;
+}
+.keys-concurrency[data-tone="success"] { border-color: color-mix(in srgb, var(--p-color-success) 30%, transparent); background: var(--p-color-success-soft); color: var(--p-color-success); }
 .keys-usage { font: var(--p-type-label); }
 .keys-usage-period > span:first-child { color: var(--p-color-text-secondary); }
 .keys-usage-period > span:last-child { color: var(--p-color-text); font-weight: 600; }
+.keys-loading-value { display: inline-block; width: 3.5rem; height: .75rem; border-radius: var(--p-radius-small); background: var(--p-color-border-subtle); }
 .keys-quota .p-progress { display: block; margin-top: var(--p-space-4); appearance: none; border: 0; background: var(--p-color-border-subtle); }
 .keys-quota .p-progress::-webkit-progress-bar { background: var(--p-color-border-subtle); }
 .keys-quota .p-progress::-webkit-progress-value { background: currentColor; }
 .keys-quota .p-progress::-moz-progress-bar { background: currentColor; }
+.keys-rate-limits { display: grid; min-width: 8.75rem; gap: var(--p-space-8); }
+.keys-rate-window { display: grid; min-width: 0; gap: var(--p-space-2); }
+.keys-rate-heading { display: flex; min-width: 0; justify-content: space-between; gap: var(--p-space-8); font: var(--p-type-caption); }
+.keys-rate-value { color: var(--p-color-text); font-variant-numeric: tabular-nums; }
+.keys-rate-value[data-tone="warning"] { color: var(--p-color-warning); }
+.keys-rate-value[data-tone="danger"] { color: var(--p-color-danger); }
+.keys-rate-progress { display: block; }
+.keys-rate-reset { font: var(--p-type-caption); font-variant-numeric: tabular-nums; }
+.keys-reset-rate-limit {
+  display: inline-flex;
+  min-height: var(--p-target);
+  align-items: center;
+  gap: var(--p-space-4);
+  margin-top: var(--p-space-2);
+  padding-inline: var(--p-space-6);
+  border-radius: var(--p-radius-control);
+  color: var(--p-color-text-secondary);
+  font: var(--p-type-caption);
+}
+.keys-reset-rate-limit:hover { background: var(--p-color-hover); color: var(--p-color-brand); }
 .keys-batch { flex-wrap: wrap; color: var(--p-color-brand); font: var(--p-type-label); }
 .keys-table :deep(.table-mobile-selection > label) { min-height: var(--p-size-touch-target); }
 .keys-row-actions { gap: var(--p-space-2); color: var(--p-color-text-secondary); }
@@ -2509,7 +2537,7 @@ onUnmounted(() => {
     font: var(--p-type-label);
   }
   .keys-mobile-utilities > .p-button { flex: 1; }
-  .keys-mobile-utilities > button[aria-expanded=true] { background: var(--p-color-brand-soft); color: var(--p-color-brand); }
+  .keys-mobile-utilities > button[aria-expanded=true] { background: var(--p-color-active); color: var(--p-color-text); }
   .keys-toolbar :deep(.p-filters) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .keys-toolbar :deep(.p-filters > .p-button) { grid-column: 1 / -1; }
   .keys-table :deep(.table-mobile-selection), .keys-table :deep(.table-mobile-selection > label) { display: none; }

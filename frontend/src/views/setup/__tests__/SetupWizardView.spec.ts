@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PNumberInput } from '@/components/passion'
 import SetupWizardView from '../SetupWizardView.vue'
 
 const { testDatabase, testRedis, install } = vi.hoisted(() => ({ testDatabase: vi.fn(), testRedis: vi.fn(), install: vi.fn() }))
@@ -23,6 +24,26 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 describe('SetupWizardView', () => {
+  it('uses the shared number input with integer bounds for database and Redis values', async () => {
+    const wrapper = mountWizard()
+    const databasePort = wrapper.findComponent(PNumberInput)
+    expect(databasePort.exists()).toBe(true)
+    expect(databasePort.props()).toMatchObject({ min: 1, max: 65535, step: 1, precision: 0, required: true })
+    expect(wrapper.get('#database-port').attributes('inputmode')).toBe('numeric')
+
+    await wrapper.get('#database-port').setValue('')
+    expect(wrapper.get('[data-test=setup-next]').attributes('disabled')).toBeDefined()
+    await wrapper.get('#database-port').setValue('5432')
+    await testDB(wrapper)
+    await next(wrapper)
+
+    const redisNumbers = wrapper.findAllComponents(PNumberInput)
+    expect(redisNumbers).toHaveLength(2)
+    expect(redisNumbers.map(component => component.props('min'))).toEqual([1, 0])
+    expect(redisNumbers.every(component => component.props('precision') === 0 && component.props('required'))).toBe(true)
+    wrapper.unmount()
+  })
+
   it('requires the tested database snapshot and keeps Redis TLS only on the Redis step', async () => {
     const wrapper = mountWizard()
     expect(wrapper.find('[role=switch]').exists()).toBe(false)

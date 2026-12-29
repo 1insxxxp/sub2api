@@ -1221,6 +1221,31 @@ describe('ImageStudioView', () => {
     expect(resultGrid.text()).toContain('imageStudio.batchSummaryComplete')
   })
 
+  it('keeps a toast when a multi-image batch partially succeeds', async () => {
+    vi.useFakeTimers()
+    createTask.mockRejectedValueOnce(new Error('one image failed'))
+    const wrapper = mount(ImageStudioView, {
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          Icon: true,
+        },
+      },
+    })
+
+    await flushPromises()
+    await choice(wrapper, 'count', '2').setValue(true)
+    await wrapper.get('[data-testid="image-studio-prompt"]').setValue('two blue gateways')
+    await wrapper.get('[data-testid="image-studio-submit"]').trigger('submit')
+    await vi.advanceTimersByTimeAsync(2600)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="image-studio-failure-panel"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="image-studio-current-preview"]').find('img').exists()).toBe(true)
+    expect(showError).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
   it('preserves generated image aspect ratio in the current result batch', () => {
     const batchImageRule = cssRulesFor('.image-studio-result-tile-preview img')[0] ?? ''
     const batchTileRule = cssRulesFor('.image-studio-result-tile-preview')[0] ?? ''
@@ -1310,7 +1335,7 @@ describe('ImageStudioView', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="image-studio-failure-panel"]').text()).toContain(translation)
-    expect(showError).toHaveBeenCalledWith(translation)
+    expect(showError).not.toHaveBeenCalled()
     expect(createTask).toHaveBeenCalledTimes(1)
   })
 

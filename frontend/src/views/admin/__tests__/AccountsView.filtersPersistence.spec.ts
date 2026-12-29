@@ -106,7 +106,7 @@ const AccountTableFiltersStub = {
 }
 
 const DataTableStub = {
-  props: ['columns', 'data', 'mobileLayout'],
+  props: ['columns', 'data', 'mobileLayout', 'mobileDetailsOpen'],
   template: '<div data-test="data-table"></div>'
 }
 
@@ -145,8 +145,8 @@ function mountView(realTable = false) {
         TablePageLayout: {
           template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
         },
-        DataTable: realTable ? false : DataTableStub,
-        Pagination: true,
+        PDataTable: realTable ? false : DataTableStub,
+        PPagination: true,
         ConfirmDialog: true,
         AccountTableFilters: AccountTableFiltersStub,
         AccountBulkActionsBar: true,
@@ -260,11 +260,13 @@ describe('admin AccountsView filter persistence', () => {
     await flushPromises()
     const table = wrapper.getComponent(DataTableStub)
     expect(wrapper.find('.admin-workbench-page').exists()).toBe(true)
-    expect(table.props('mobileLayout')).toEqual({
-      title: 'name', subtitle: 'id', leading: 'platform_type', status: 'status', selection: 'select',
-      detailsOpen: true,
-      summary: ['capacity', 'schedulable', 'last_used_at', 'upstream_balance']
-    })
+    expect(table.props('mobileLayout')).toBe('records')
+    expect(table.props('mobileDetailsOpen')).toBe(true)
+    expect(table.props('columns')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'platform_type', mobileRole: 'detail' }),
+      expect.objectContaining({ key: 'last_used_at', mobileRole: 'summary' }),
+      expect.objectContaining({ key: 'upstream_balance', mobileRole: 'summary' }),
+    ]))
     const columnKeys = table.props('columns').map((column: { key: string }) => column.key)
     expect(columnKeys).toEqual(expect.arrayContaining(['select', 'name', 'id', 'platform_type', 'capacity', 'usage', 'schedulable', 'priority', 'actions']))
   })
@@ -333,7 +335,7 @@ describe('admin AccountsView filter persistence', () => {
     expect(wrapper.getComponent(AccountActionMenu).props('show')).toBe(true)
     expect(wrapper.getComponent(AccountActionMenu).props('account')).toMatchObject({ id: 7 })
 
-    const selection = card.get('.admin-record-header input[type="checkbox"]')
+    const selection = card.get('.admin-record-status input[type="checkbox"]')
     expect(selection.attributes('data-test')).toBe('account-select-row')
     expect(selection.attributes('aria-label')).toContain(account.name)
     expect(details.find('[data-field="select"]').exists()).toBe(false)

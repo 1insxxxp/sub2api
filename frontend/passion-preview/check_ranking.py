@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from check_public import intercept
+from workspace_assertions import assert_support_toolbar_clearance
 
 
 USER = dict(id=23, role='user', username='Fixture', email='fixture@example.invalid', status='active')
@@ -95,6 +96,14 @@ def check(browser, args, width, theme):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(f'http://127.0.0.1:{args.port}/model-ranking')
     root = page.locator('.model-ranking-page')
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
+    assert_support_toolbar_clearance(page, '.model-ranking-page', ('ranking', width, theme))
+    header_actions = root.locator('.model-ranking-header [data-page-actions]')
+    assert header_actions.count() == 1
+    if width < 640:
+        action_box = header_actions.bounding_box()
+        root_box = root.bounding_box()
+        assert abs(action_box['x'] + action_box['width'] - (root_box['x'] + root_box['width'])) <= 2, (width, action_box, root_box)
     rows = root.locator('article:visible, tbody tr:visible')
 
     def capture(name):
@@ -189,6 +198,8 @@ def check(browser, args, width, theme):
             page.wait_for_url('**/keys')
     assert mutations == [dict(name=ROWS[0]['model'], group_id=42)] * 2
     page.goto(f'http://127.0.0.1:{args.port}/subscriptions')
+    assert_support_toolbar_clearance(page, '.subscriptions-page', ('subscriptions', width, theme))
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     expect(page.locator('.p-error-state')).to_contain_text('加载订阅失败')
     state['subscriptions'] = 'empty'
     page.locator('.p-error-state button').click()

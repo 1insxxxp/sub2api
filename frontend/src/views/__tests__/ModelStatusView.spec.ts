@@ -63,7 +63,14 @@ function render(standalone = false) {
   const wrapper = mount(ModelStatusView, { props: { standalone }, global: { stubs: {
     AppLayout: { template: '<div data-testid="app-layout"><slot /></div>' },
     PlazaNavBar: { template: '<nav data-testid="public-nav" />' },
-    PlatformIcon: true,
+    PlatformIcon: {
+      props: ['platform'],
+      template: '<span class="platform-icon" :data-platform="platform" />',
+    },
+    Icon: {
+      props: ['name'],
+      template: '<span class="generic-icon" :data-icon="name" />',
+    },
     PSelect: {
       props: ['modelValue', 'options'],
       emits: ['update:modelValue'],
@@ -128,6 +135,28 @@ describe('ModelStatusView', () => {
     expect(wrapper.findAll('.health-badge')[2].classes()).toContain('badge-danger')
   })
 
+  it('uses the API-key display category for group heading icons', async () => {
+    const data = report()
+    data.groups = [
+      { ...data.groups[0], name: 'Claude benefits', platform: 'composite', key_display_category: 'anthropic' },
+      { ...data.groups[1], id: 3, name: 'Image models', platform: 'openai', tag: 'image' },
+      { ...data.groups[1], id: 4, name: 'Other models', platform: 'openai', key_display_category: 'other' },
+      { ...data.groups[1], id: 5, name: 'Domestic models', platform: 'composite', key_display_category: 'domestic' },
+    ]
+    getModelStatus.mockResolvedValueOnce(data)
+
+    const wrapper = render()
+    await flushPromises()
+
+    const headings = wrapper.findAll('.group-heading')
+    expect(headings[0].find('[data-platform="anthropic"]').exists()).toBe(true)
+    expect(headings[0].find('[data-platform="composite"]').exists()).toBe(false)
+    expect(headings[1].find('[data-icon="sparkles"]').exists()).toBe(true)
+    expect(headings[1].find('[data-platform]').exists()).toBe(false)
+    expect(headings[2].find('[data-icon="grid"]').exists()).toBe(true)
+    expect(headings[3].findAll('[data-platform]').map(icon => icon.attributes('data-platform'))).toEqual(['deepseek', 'kimi'])
+  })
+
   it('uses workspace semantic surfaces and keeps long model identities readable', async () => {
     const data = report()
     data.groups[0].models[0].name = 'a-model-name-that-needs-to-wrap-on-narrow-screens'
@@ -141,6 +170,17 @@ describe('ModelStatusView', () => {
     expect(wrapper.get('.model-identity').classes()).toContain('model-identity-stack')
     expect(wrapper.get('.health-badge').classes()).toContain('health-badge-readable')
     expect(wrapper.get('.status-bucket-grid').exists()).toBe(true)
+  })
+
+  it('shares one legend and shows the filtered group size beside each heading', async () => {
+    const wrapper = render()
+    await flushPromises()
+    expect(wrapper.findAll('.interval-legend')).toHaveLength(1)
+    expect(wrapper.findAll('.group-size').map(el => el.text())).toEqual(['2', '1'])
+    expect(wrapper.get('.model-identity .model-status-rate strong').text()).toBe('10%')
+    await wrapper.get('[data-testid="model-search"]').setValue('same-model')
+    expect(wrapper.findAll('.group-size').map(el => el.text())).toEqual(['1', '1'])
+    expect(wrapper.get('.model-count').text()).toContain('2')
   })
 
   it('offers retry after a refresh failure when existing data remains visible', async () => {
@@ -251,6 +291,8 @@ describe('ModelStatusView', () => {
 
     expect(wrapper.get('[data-testid="refresh-countdown"]').text()).toContain('modelStatus.autoRefreshIn')
     expect(wrapper.find('[data-testid="model-search"]').exists()).toBe(true)
+    expect(wrapper.get('.group-filter').classes()).toContain('passion-ui')
+    expect(wrapper.get('.group-filter').classes()).toContain('passion-select')
   })
 
   it('shares the themed toolbar with the standalone site and keeps the main link outside it', async () => {
@@ -509,6 +551,23 @@ describe('ModelStatusView', () => {
     expect(bucket.attributes('aria-expanded')).toBe('false')
     await bucket.trigger('pointerup', { pointerType: 'touch', isPrimary: true })
     expect(bucket.attributes('aria-expanded')).toBe('true')
+    await bucket.trigger('pointercancel')
+    expect(bucket.attributes('aria-expanded')).toBe('false')
+  })
+
+  it('allows one Tab stop per timeline and moves through its intervals with the keyboard', async () => {
+    const wrapper = render()
+    await flushPromises()
+    const chart = wrapper.get('.status-bucket-grid')
+    const bars = chart.findAll('button')
+    expect(chart.findAll('[tabindex="0"]')).toHaveLength(1)
+    await bars[0].trigger('keydown', { key: 'ArrowRight' })
+    expect(bars[1].attributes('tabindex')).toBe('0')
+    await bars[1].trigger('keydown', { key: 'End' })
+    expect(bars[47].attributes('tabindex')).toBe('0')
+    await bars[47].trigger('keydown', { key: 'Home' })
+    expect(bars[0].attributes('tabindex')).toBe('0')
+    expect(chart.findAll('[tabindex="0"]')).toHaveLength(1)
   })
 
   it('shows the current bucket success rate without exposing request details', async () => {

@@ -169,7 +169,12 @@ export default defineComponent({
         if (event.key !== 'Escape') return
         const wasOpen = open.value
         dismiss()
-        if (wasOpen) { event.preventDefault(); event.stopPropagation() }
+        // Consume the first Escape even inside a dialog. This lets the user
+        // dismiss the tooltip before the dialog itself handles Escape.
+        if (wasOpen) {
+          event.preventDefault()
+          event.stopPropagation()
+        }
       }
       const outside = (event: Event) => {
         if (!element.contains(event.target as Node) && !panel.value?.contains(event.target as Node)) dismiss()

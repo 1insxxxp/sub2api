@@ -70,8 +70,16 @@
   box-shadow: var(--studio-card-shadow);
 }
 
-.image-studio-shell :is(.image-studio-field textarea, .image-studio-select-trigger, .image-studio-choice-picker button, .image-studio-dropzone):hover,
-.image-studio-shell :is(.image-studio-field textarea, .image-studio-select-trigger, .image-studio-choice-picker button, .image-studio-dropzone):focus-visible,
+.image-studio-shell :is(.image-studio-field textarea, .image-studio-select-trigger):is(:hover, :focus, :focus-visible),
+.image-studio-shell .image-studio-select.is-open .image-studio-select-trigger {
+  border-color: var(--p-color-input-focus);
+  background: var(--studio-card-control);
+  box-shadow: var(--studio-card-shadow);
+  outline: none;
+}
+
+.image-studio-shell :is(.image-studio-choice-picker button, .image-studio-dropzone):hover,
+.image-studio-shell :is(.image-studio-choice-picker button, .image-studio-dropzone):focus-visible,
 .image-studio-shell .image-studio-choice-picker button.active {
   border-color: rgb(var(--brand-rgb) / 40%);
   background: linear-gradient(125deg, var(--studio-card-highlight) 15%, transparent 70%), var(--studio-card-control);

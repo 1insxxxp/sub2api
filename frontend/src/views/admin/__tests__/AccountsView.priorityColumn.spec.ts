@@ -44,13 +44,13 @@ vi.mock('vue-i18n', async () => {
 
 const DataTableStub = {
   props: ['columns'],
-  emits: ['sort'],
+  emits: ['update:sort'],
   template: `
     <div data-test="data-table">
       <span v-for="column in columns" :key="column.key" :data-column="column.key">
         {{ column.sortable ? 'sortable' : 'fixed' }}
       </span>
-      <button data-test="sort-priority" @click="$emit('sort', 'priority', 'desc')" />
+      <button data-test="sort-priority" @click="$emit('update:sort', { key: 'priority', direction: 'desc' })" />
     </div>
   `
 }
@@ -63,11 +63,11 @@ function mountView() {
         TablePageLayout: {
           template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
         },
-        DataTable: DataTableStub,
+        PDataTable: DataTableStub,
         AccountTableActions: { template: '<div><slot name="after" /></div>' },
         AccountTableFilters: true,
         AccountBulkActionsBar: true,
-        Pagination: true,
+        PPagination: true,
         ConfirmDialog: true,
         AccountActionMenu: true,
         ImportDataModal: true,

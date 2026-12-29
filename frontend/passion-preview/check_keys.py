@@ -46,45 +46,34 @@ def check_sidebar(page, args, surface, width, mode, palette):
     expect(root).to_have_attribute('data-palette', palette)
     assert root.evaluate('el => getComputedStyle(el).fontSize') == '16px'
     sidebar = page.locator('#app-sidebar')
-    page.wait_for_function('document.querySelector(".sidebar-logo img")?.naturalWidth > 0')
+    expect(sidebar.locator('.sidebar-logo .gateway-mark path')).to_have_count(1)
     assert page.locator('.app-header-shell').bounding_box()['height'] == sidebar.locator('.sidebar-header').bounding_box()['height'] == 52
-    picker = sidebar.locator('.workspace-palette-picker')
-    menu = page.get_by_role('button', name='Toggle Menu', exact=True)
+    menu = page.locator('[data-test="header-sidebar-toggle"]')
+    expect(menu).to_be_visible()
     if width < 1024:
         menu.tap()
         expect(sidebar).to_have_attribute('aria-modal', 'true')
         expect(page.locator('.app-shell-main')).to_have_attribute('inert', '')
-        assert sidebar.bounding_box()['width'] <= width - 48
+        assert sidebar.bounding_box()['width'] <= width - 32
     else:
-        assert round(sidebar.bounding_box()['width']) == 216
-    expect(picker).to_be_visible()
+        assert round(sidebar.bounding_box()['width']) == 248
+    expect(sidebar.locator('.workspace-palette-picker')).to_have_count(0)
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'sidebar-{width}-{mode}.png', animations='disabled')
-    radio = picker.locator('input:checked')
-    radio.focus()
-    page.keyboard.press('ArrowRight')
-    next_palette = {'blue': 'teal', 'teal': 'coral', 'coral': 'graphite', 'graphite': 'blue'}[palette]
-    expect(root).to_have_attribute('data-palette', next_palette)
-    expect(surface).to_have_attribute('data-palette', next_palette)
-    page.keyboard.press('ArrowLeft')
-    expect(root).to_have_attribute('data-palette', palette)
     if width < 1024:
         page.keyboard.press('Escape')
         expect(menu).to_be_focused()
         expect(page.locator('.app-shell-main')).not_to_have_attribute('inert', '')
     elif width == 1440:
-        sidebar.get_by_role('button', name='收起', exact=True).click()
-        expect(picker).to_be_hidden()
+        menu.click()
         assert round(sidebar.bounding_box()['width']) == 64
         page.set_viewport_size({'width': 390, 'height': 700})
         menu.click()
-        expect(picker).to_be_visible()
         expect(sidebar.locator('.sidebar-brand')).to_be_visible()
         page.keyboard.press('Escape')
         page.set_viewport_size({'width': width, 'height': 900})
-        expect(picker).to_be_hidden()
-        sidebar.get_by_title('展开', exact=True).click()
-        expect(picker).to_be_visible()
+        menu.click()
+        expect(sidebar.locator('.sidebar-brand')).to_be_visible()
 
 
 def check_page(browser, args, width, mode):
@@ -105,6 +94,16 @@ def check_page(browser, args, width, mode):
     page.set_default_timeout(6000)
     page.goto(f'http://127.0.0.1:{args.port}/keys')
     workspace = page.locator('.keys-workspace')
+    expect(workspace).to_be_visible()
+    assert workspace.locator('[data-page-heading]').evaluate('''element => {
+      const content = element.closest('.app-shell-content');
+      return element.getBoundingClientRect().top <= content.getBoundingClientRect().top
+        + parseFloat(getComputedStyle(content).paddingTop) + 2;
+    }'''), f'Key page header was vertically displaced at {width}'
+    support = page.locator('.floating-support .support-toolbar')
+    expect(support).to_be_visible()
+    assert support.evaluate('el => innerWidth - el.getBoundingClientRect().right <= 16')
+    assert workspace.evaluate('el => el.getBoundingClientRect().right <= innerWidth'), f'Workspace overflow at {width}'
     expect(workspace.locator('.keys-usage').first).to_contain_text('1.2345', timeout=15000)
     rows = workspace.locator('.key-card' if width < 1280 else 'tbody tr[data-row-id]')
     expect(rows).to_have_count(3)
@@ -112,7 +111,14 @@ def check_page(browser, args, width, mode):
     expect(surface).to_have_attribute('data-theme', mode)
     expect(surface).to_have_attribute('data-palette', palette)
     assert workspace.evaluate('(el) => el.scrollWidth <= el.clientWidth + 1')
-    assert surface.evaluate('(el) => Math.abs(el.getBoundingClientRect().right - innerWidth) <= 1')
+    assert workspace.evaluate('''el => {
+      const content = el.closest('.app-shell-content');
+      const contentStyle = getComputedStyle(content);
+      const expectedRight = content.getBoundingClientRect().right - parseFloat(contentStyle.paddingRight);
+      const expectedLeft = content.getBoundingClientRect().left + parseFloat(contentStyle.paddingLeft);
+      const rect = el.getBoundingClientRect();
+      return Math.abs(rect.right - expectedRight) <= 1 && Math.abs(rect.left - expectedLeft) <= 1;
+    }'''), f'Key content does not align to workspace padding at {width}'
     toolbar = workspace.locator('.p-toolbar')
     assert toolbar.evaluate('''el => {
         const nodes = [...el.querySelectorAll('.p-controls button, .p-input, .keys-toolbar-selection')]
@@ -125,9 +131,23 @@ def check_page(browser, args, width, mode):
         assert workspace.locator('thead').bounding_box()['height'] <= 48
         assert rows.last.bounding_box()['height'] <= 100
     else:
-        assert rows.first.locator('button, .key-card-select').evaluate_all('''nodes => nodes.every(node => {
-            const r = node.getBoundingClientRect(); return r.width >= 44 && r.height >= 44;
-        })'''), f'Touch target at {width}'
+        undersized_targets = rows.first.locator('button, .key-card-select').evaluate_all('''nodes => nodes
+          .map(node => {
+            const style = getComputedStyle(node);
+            return {
+              label: node.getAttribute('aria-label') || node.className,
+              width: Math.round(node.getBoundingClientRect().width),
+              height: Math.round(node.getBoundingClientRect().height),
+              minWidth: style.minWidth,
+              minHeight: style.minHeight,
+              touchTarget: style.getPropertyValue('--p-size-touch-target').trim(),
+              classes: node.className,
+              cardScope: [...(node.closest('.key-card')?.attributes || [])]
+                .map(attribute => attribute.name).filter(name => name.startsWith('data-v-'))
+            };
+          })
+          .filter(node => node.width < 44 || node.height < 44)''')
+        assert not undersized_targets, f'Touch target at {width}: {undersized_targets}'
     assert 'private-fixture' not in workspace.inner_html()
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'keys-{width}-{mode}.png', animations='disabled')

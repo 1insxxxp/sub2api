@@ -785,16 +785,15 @@
     color: var(--studio-mobile-ink);
   }
 
-  .image-studio-shell button:focus-visible,
-  .image-studio-shell textarea:focus-visible {
+  .image-studio-shell button:focus-visible {
     outline: 2px solid rgb(var(--brand-rgb) / 65%);
     outline-offset: 2px;
   }
 
   .image-studio-shell .image-studio-select.is-open .image-studio-select-trigger {
-    border-color: rgb(var(--brand-rgb) / 50%);
+    border-color: var(--p-color-input-focus);
     background: var(--studio-mobile-control);
-    box-shadow: 0 0 0 2px rgb(var(--brand-rgb) / 10%);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 2%);
   }
 
   .image-studio-delete-actions button {

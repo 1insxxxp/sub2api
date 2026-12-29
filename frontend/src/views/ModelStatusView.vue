@@ -1,29 +1,34 @@
 <template>
-  <component :is="authStore.isAuthenticated ? AppLayout : 'div'" class="model-status-page model-status-workspace" v-bind="authStore.isAuthenticated ? {} : appearance" :class="{ 'passion-ui': !authStore.isAuthenticated, 'status-guest': !authStore.isAuthenticated, 'status-capture-mode': captureMode }">
+  <component :is="authStore.isAuthenticated ? AppLayout : 'div'" class="model-status-page model-status-workspace" v-bind="authStore.isAuthenticated ? {} : appearance" :class="{ 'passion-ui public-data status-guest': !authStore.isAuthenticated, 'status-capture-mode': captureMode }">
     <PlazaNavBar v-if="!standalone && !authStore.isAuthenticated && !captureMode" login-redirect="/model-status" />
-    <component :is="authStore.isAuthenticated ? 'section' : 'main'" v-bind="appearance" class="passion-ui status-content" :class="{ 'status-content-embedded': authStore.isAuthenticated }" :aria-busy="loading">
-      <div class="status-heading" :class="{ 'sr-only': authStore.isAuthenticated && !standalone }">
-        <h1>{{ t('modelStatus.title') }}</h1>
+    <component :is="authStore.isAuthenticated ? 'section' : 'main'" v-bind="appearance" class="passion-ui status-content" :class="authStore.isAuthenticated ? 'status-content-embedded user-workspace' : 'public-data'" :aria-busy="loading">
+      <div
+        class="status-heading p-page-header"
+        :class="{ 'sr-only': captureMode }"
+        :data-page-heading="authStore.isAuthenticated && !captureMode ? '' : undefined"
+      >
+        <h1 class="p-page-title">{{ t('modelStatus.title') }}</h1>
+        <span v-if="report && !captureMode && !authStore.isAuthenticated && !mobile" class="model-count">{{ t('modelStatus.modelCount', { count: filteredModelCount }) }}</span>
         <a v-if="standalone && !captureMode" class="status-home-link" href="https://api.passionapi.com/">
-          Passion API <PIcon name="externalLink" size="small" />
+          <PublicLogo width="16" height="16" /> Passion API <PIcon name="externalLink" size="small" />
         </a>
       </div>
       <div v-if="!captureMode" ref="toolbar" class="status-toolbar-shell workspace-toolbar">
         <div class="status-filters">
-          <PSearchInput v-model="modelSearch" :label="t('modelStatus.searchPlaceholder')"
-            :placeholder="t('modelStatus.searchPlaceholder')" :clear-label="t('modelStatus.clearSearch')"
+          <PSearchInput v-model="modelSearch" size="comfortable" :label="t('modelStatus.searchPlaceholder')"
+            :placeholder="t(mobile ? 'modelStatus.searchShort' : 'modelStatus.searchPlaceholder')" :clear-label="t('modelStatus.clearSearch')"
             inputmode="search" data-testid="model-search" />
           <Select v-if="mobile" v-model="groupFilter" class="group-filter" :class="{ selected: groupFilter }"
-            :options="groupOptions" :aria-label="t('modelStatus.group')" mobile-sheet>
+            :options="groupOptions" :aria-label="t('modelStatus.group')" mobile-sheet passion>
             <template #selected><PIcon name="filter" /></template>
           </Select>
           <PSelect v-else :model-value="groupFilter" :options="groupOptions" :label="t('modelStatus.group')"
             @update:model-value="groupFilter = $event ?? ''" />
-          <span v-if="report" class="model-count">{{ t('modelStatus.modelCount', { count: filteredModelCount }) }}</span>
+          <span v-if="report && authStore.isAuthenticated && !mobile" class="model-count">{{ t('modelStatus.modelCount', { count: filteredModelCount }) }}</span>
           <span class="refresh-countdown" data-testid="refresh-countdown" role="timer">
             {{ loading ? t('modelStatus.refreshing') : t('modelStatus.autoRefreshIn', { seconds: refreshCountdown }) }}
           </span>
-          <PIconButton class="refresh-button" data-testid="refresh" icon="refresh" variant="secondary"
+          <PIconButton class="refresh-button" data-testid="refresh" icon="refresh" size="comfortable" variant="secondary"
             :label="t('common.refresh')" :loading="loading" @click="refreshAll" />
         </div>
         <div v-if="mobile && report" class="group-context">
@@ -61,11 +66,32 @@
         </PEmptyState>
 
         <div v-if="visibleGroups.length" ref="statusGroups" class="status-groups">
+          <div v-if="hasTimeline" class="recent-heading">
+            <span>{{ t('modelStatus.fifteenMinuteBuckets') }}</span>
+            <ul class="interval-legend" :aria-label="t('modelStatus.intervalLegend')">
+              <li><i class="bucket-success" />&gt; 80%</li>
+              <li><i class="bucket-degraded" />50–80%</li>
+              <li><i class="bucket-failure" />&lt; 50%</li>
+              <li><i class="unrated-swatch" />{{ t('modelStatus.unrated') }}</li>
+            </ul>
+          </div>
           <section v-for="group in visibleGroups" :key="group.id" v-memo="[group, locale, bucketAnchorKey.startsWith(`${group.id}:`) ? bucketAnchorKey : '']" class="status-group" :aria-labelledby="`status-group-${group.id}`">
             <header class="group-heading" :data-group-id="group.id">
-              <div class="group-title">
-                <h2 :id="`status-group-${group.id}`">{{ group.name }}</h2>
-              </div>
+              <span class="group-provider-icons" aria-hidden="true">
+                <span v-if="getKeyGroupProvider(group) === 'image' || getKeyGroupProvider(group) === 'other'" class="group-provider-icon group-provider-icon-fallback">
+                  <Icon :name="getKeyGroupProvider(group) === 'image' ? 'sparkles' : 'grid'" size="sm" />
+                </span>
+                <span
+                  v-for="platform in KEY_GROUP_PROVIDER_ICONS[getKeyGroupProvider(group)]"
+                  :key="platform"
+                  class="group-provider-icon"
+                  :class="platformBadgeLightClass(platform)"
+                >
+                  <PlatformIcon :platform="platform" size="sm" />
+                </span>
+              </span>
+              <h2 :id="`status-group-${group.id}`">{{ group.name }}</h2>
+              <span class="group-size">{{ formatCount(group.models.length) }}</span>
             </header>
             <div class="model-grid">
               <article v-for="model in group.visibleModels" :key="`${model.platform}:${model.name}`" class="model-row workspace-surface" data-testid="model-row">
@@ -73,30 +99,30 @@
                   <div class="model-title">
                     <h3>{{ model.name }}</h3>
                   </div>
+                  <span class="model-status-rate">
+                    <span class="sr-only">{{ t('modelStatus.successRate') }}</span>
+                    <strong>{{ formatRate(modelMetricsForDisplay(model)) }}</strong>
+                  </span>
                   <span class="sr-only model-health"><span class="badge health-badge health-badge-readable" :class="healthBadgeClasses[modelHealthForDisplay(model)]">{{ t(`modelStatus.health.${modelHealthForDisplay(model)}`) }}</span></span>
                   <span class="sr-only health-light" :class="{ 'health-light-observed': hasObservedOutcomes(modelMetricsForDisplay(model)) }" :data-health="modelHealthForDisplay(model)" :style="healthLightStyle(modelMetricsForDisplay(model))" />
                   <span class="sr-only outcome-counts" aria-hidden="true">{{ formatCount(modelMetricsForDisplay(model).success) }} {{ formatCount(modelMetricsForDisplay(model).failure) }} {{ formatCount(modelMetricsForDisplay(model).empty) }}</span>
                 </div>
 
                 <div class="recent-results">
-                  <template v-if="model.buckets">
-                    <div class="recent-heading">
-                      <span class="recent-heading-label">
-                        <span>{{ t('modelStatus.fifteenMinuteBuckets') }}</span>
-                      </span>
-                      <span class="model-status-rate"><strong>{{ formatRate(modelMetricsForDisplay(model)) }}</strong></span>
-                    </div>
-                  <div class="recent-bars status-bucket-grid" :aria-label="t('modelStatus.fifteenMinuteBuckets')">
+                  <template v-if="model.buckets?.length">
+                  <div class="recent-bars status-bucket-grid" role="group" :aria-label="`${model.name} · ${t('modelStatus.fifteenMinuteBuckets')}`" @keydown="navigateBuckets" @pointercancel="closeBucket">
                     <button
                       v-for="(bucket, index) in modelBuckets(model)"
                       :key="`${bucket.start_at}:${index}`"
                       type="button"
                       class="recent-bar bucket-light"
+                      :tabindex="index === 0 ? 0 : -1"
                       data-testid="status-bucket"
                       :class="`bucket-${bucketOutcome(bucket)}`"
                       :data-outcome="bucketOutcome(bucket) === 'unknown' || bucket.total <= 0 ? undefined : bucketOutcome(bucket)"
                       :aria-expanded="bucketAnchorKey === bucketKey(`${group.id}:${model.platform}:${model.name}`, bucket)"
                       :aria-label="bucketLabel(bucket)"
+                      @focus="focusBucket($event, bucket, `${group.id}:${model.platform}:${model.name}`)"
                       @pointerenter="$event.pointerType === 'mouse' && showBucket($event, bucket, `${group.id}:${model.platform}:${model.name}`)"
                       @pointerleave="$event.pointerType === 'mouse' && closeBucket()"
                       @pointerup="$event.isPrimary && $event.pointerType !== 'mouse' && showBucket($event, bucket, `${group.id}:${model.platform}:${model.name}`)"
@@ -104,15 +130,14 @@
                       @blur="$event.currentTarget === bucketAnchor && closeBucket()"
                     />
                   </div>
-                  <div class="recent-heading recent-heading-axis"><span>{{ t('modelStatus.older') }}</span><span>{{ t('modelStatus.newer') }}</span></div>
+                  <div class="recent-heading-axis"><span>{{ t('modelStatus.dayAgo') }}</span><span>{{ t('modelStatus.latest') }}</span></div>
                   </template>
                   <template v-else>
-                    <div class="recent-heading"><span>{{ t('modelStatus.recentRequests', { count: 30 }) }}</span><span class="model-status-rate"><strong>{{ formatRate(modelMetricsForDisplay(model)) }}</strong></span></div>
                     <div class="recent-bars" :aria-label="t('modelStatus.recentRequests', { count: 30 })">
                       <span v-for="index in Math.max(0, 30 - (model.recent?.length ?? 0))" :key="`placeholder-${index}`" class="recent-placeholder" aria-hidden="true" />
                       <span v-for="(result, index) in model.recent ?? []" :key="`${result.at}:${index}`" class="recent-bar" :class="result.outcome === 'unknown' ? 'recent-incomplete' : `outcome-${result.outcome}`" :data-outcome="result.outcome === 'unknown' ? undefined : result.outcome" :title="resultLabel(result.at, result.outcome, result.status_code)" />
                     </div>
-                    <div class="recent-heading recent-heading-axis"><span>{{ t('modelStatus.older') }}</span><span>{{ t('modelStatus.newer') }}</span></div>
+                    <div class="recent-heading-axis"><span>{{ t('modelStatus.recentRequests', { count: 30 }) }}</span><span>{{ t('modelStatus.newer') }}</span></div>
                   </template>
                 </div>
 
@@ -132,7 +157,7 @@
     <PIconButton v-if="showBackToTop && !captureMode" v-bind="appearance" class="passion-ui back-to-top"
       variant="primary" icon="arrowUp" data-testid="back-to-top" :label="t('modelStatus.backToTop')" @click="scrollToTop" />
     <Teleport to="body">
-      <div v-if="selectedBucket" ref="bucketPopover" data-testid="bucket-popover" v-bind="appearance" class="passion-ui bucket-popover" :style="bucketPosition" role="status">
+      <div v-if="selectedBucket" ref="bucketPopover" data-testid="bucket-popover" v-bind="appearance" class="passion-ui bucket-popover" :class="{ 'public-data': !authStore.isAuthenticated }" :style="bucketPosition" role="status">
         <p class="bucket-popover-time">{{ formatRange(selectedBucket.start_at, selectedBucket.end_at) }}</p>
         <div class="bucket-popover-status">
           <span class="bucket-popover-dot" :class="`bucket-${bucketOutcome(selectedBucket)}`" aria-hidden="true" />
@@ -155,6 +180,12 @@ import { filterModelStatusGroups, normalizeModelStatusSearch } from './modelStat
 import { customGroupsAPI } from '@/api/customGroups'
 import type { UserCustomGroup } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import PublicLogo from '@/components/layout/PublicLogo.vue'
+import PlatformIcon from '@/components/common/PlatformIcon.vue'
+import Icon from '@/components/icons/Icon.vue'
+import { KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider } from '@/utils/keyGroupProviders'
+import { platformBadgeLightClass } from '@/utils/platformColors'
+import '@/styles/public-brand.css'
 import PlazaNavBar from '@/components/modelPlaza/PlazaNavBar.vue'
 import { PButton, PEmptyState, PIcon, PIconButton, PInlineAlert, PSearchInput, PSelect, PSpinner } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
@@ -369,6 +400,7 @@ const visibleGroups = computed(() => {
   })
 })
 const activeGroup = computed(() => visibleGroups.value.find(group => String(group.id) === activeGroupId.value) ?? visibleGroups.value[0] ?? null)
+const hasTimeline = computed(() => visibleGroups.value.some(group => group.visibleModels.some(model => model.buckets?.length)))
 const renderedModelCount = computed(() => visibleGroups.value.reduce((count, group) => count + group.visibleModels.length, 0))
 const hasMoreModels = computed(() => renderedModelCount.value < filteredModelCount.value)
 type ModelStatusBucketOutcome = ModelStatusOutcome | 'degraded' | 'no-data'
@@ -465,12 +497,33 @@ function formatRange(start: string, end: string): string {
   return `${bucketStartFormatter.value.format(new Date(start))} - ${bucketEndFormatter.value.format(new Date(end))}`
 }
 
+// Keep one Tab stop per timeline, even when a catalog contains hundreds of models.
+function navigateBuckets(event: KeyboardEvent) {
+  const current = event.target
+  if (!(current instanceof HTMLButtonElement)) return
+  const target = {
+    ArrowLeft: current.previousElementSibling,
+    ArrowRight: current.nextElementSibling,
+    Home: current.parentElement?.firstElementChild,
+    End: current.parentElement?.lastElementChild,
+  }[event.key]
+  if (!(target instanceof HTMLButtonElement)) return
+  event.preventDefault()
+  current.tabIndex = -1
+  target.tabIndex = 0
+  target.focus({ preventScroll: true })
+}
+
+function focusBucket(event: FocusEvent, bucket: ModelStatusBucket, modelIdentity: string) {
+  if ((event.currentTarget as HTMLElement).matches(':focus-visible')) void showBucket(event, bucket, modelIdentity)
+}
+
 function toggleBucket(event: MouseEvent, bucket: ModelStatusBucket, modelIdentity: string) {
   if (event.currentTarget === bucketAnchor) closeBucket()
   else void showBucket(event, bucket, modelIdentity)
 }
 
-async function showBucket(event: MouseEvent, bucket: ModelStatusBucket, modelIdentity: string) {
+async function showBucket(event: MouseEvent | FocusEvent, bucket: ModelStatusBucket, modelIdentity: string) {
   const anchor = event.currentTarget as HTMLElement
   bucketAnchor = anchor
   bucketAnchorKey.value = bucketKey(modelIdentity, bucket)
@@ -671,79 +724,110 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .model-status-page { min-width: 0; min-height: 100vh; }
-.status-guest { background: var(--p-color-canvas); }
 .status-content {
   container: model-status / inline-size;
   max-width: var(--p-layout-content-max);
   min-width: 0;
   margin: 0 auto;
-  padding: var(--p-space-24) var(--p-gutter);
+  padding: var(--p-space-40) var(--p-gutter) var(--p-space-64);
   background: transparent;
 }
+.status-content[data-theme='light'], .bucket-popover[data-theme='light'] {
+  --status-color-success: var(--p-color-status-success-signal);
+  --status-color-warning: var(--p-color-status-warning-signal);
+  --status-color-danger: var(--p-color-status-danger-signal);
+}
 .status-content-embedded { max-width: none; margin: 0; padding: 0; }
-.status-heading:not(.sr-only), .group-context, .recent-heading, .bucket-popover-rate {
+.status-heading:not(.sr-only), .group-context, .recent-heading, .recent-heading-axis, .model-identity, .bucket-popover-rate {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--p-space-8);
 }
-.status-heading:not(.sr-only) { margin-bottom: var(--p-space-12); }
-.status-home-link { display: inline-flex; flex: none; align-items: center; gap: var(--p-space-4); min-height: var(--p-target); color: var(--p-color-primary); font: var(--p-type-label); }
+.status-heading:not(.sr-only) { justify-content: flex-start; gap: var(--p-space-16); margin-bottom: 0; }
+.status-heading h1 { font: var(--p-type-metric); }
+.status-heading .model-count { border-inline-start: 1px solid var(--public-rule); padding-inline-start: var(--p-space-16); font: var(--p-type-body); }
+.status-home-link { display: inline-flex; margin-left: auto; flex: none; align-items: center; gap: var(--p-space-6); min-height: var(--p-target); color: var(--p-color-primary); font: var(--p-type-label); }
 .status-home-link:hover { text-decoration: underline; }
-.status-filters { display: flex; align-items: center; gap: var(--p-space-8); }
-.status-filters :deep(.p-query) { flex: 1 1 320px; max-width: var(--p-layout-search-max); }
+.status-filters { display: flex; align-items: center; gap: var(--p-space-12); }
+.status-filters :deep(.p-query) { flex: 1 1 320px; max-width: var(--p-layout-detail-panel-max); }
 .status-filters :deep(.p-input:focus-within) { box-shadow: none; }
 .status-filters :deep(:is(.p-select-trigger, .select-trigger)) { --p-control-focus-shadow: none; }
 .status-filters :deep(.p-select) { flex: 0 1 240px; min-width: 0; }
+.status-filters :deep(.p-select-trigger) { --p-height: var(--p-size-control-comfortable); }
 .status-filters :deep(.p-select-trigger > span), .group-context-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status-filters :deep(.p-options [role=option]) { overflow-wrap: anywhere; }
-.model-count, .refresh-countdown, .group-context, .recent-heading, .bucket-popover-time, .bucket-popover-rate span {
+.model-count, .refresh-countdown, .group-context, .recent-heading, .recent-heading-axis, .group-size, .bucket-popover-time, .bucket-popover-rate span {
   color: var(--p-color-text-secondary);
   font: var(--p-type-caption);
   font-variant-numeric: tabular-nums;
 }
 .model-count, .refresh-countdown { flex: none; white-space: nowrap; }
-.model-count { margin-left: auto; }
-.refresh-countdown { min-width: 8rem; text-align: right; }
+.status-filters .model-count { margin-left: auto; }
+.refresh-countdown { min-width: 7rem; text-align: right; }
 .status-filters:not(:has(.model-count)) .refresh-countdown { margin-left: auto; }
-.group-context { margin-top: var(--p-space-4); }
+.group-context { margin-top: var(--p-space-8); }
 .group-context span:last-child { flex: none; }
 .status-notice { margin-top: var(--p-space-12); }
 .status-empty { min-height: 200px; display: flex; align-items: center; justify-content: center; gap: var(--p-space-12); color: var(--p-color-text-secondary); }
-.status-group { margin-block: var(--p-space-20); }
-.group-heading { margin-bottom: var(--p-space-8); }
+.recent-heading { flex-wrap: wrap; margin-top: var(--p-space-16); }
+.interval-legend, .interval-legend li, .group-heading { display: flex; align-items: center; }
+.interval-legend { flex-wrap: wrap; gap: var(--p-space-4) var(--p-space-16); padding: 0; margin: 0; list-style: none; }
+.interval-legend li { gap: var(--p-space-6); white-space: nowrap; }
+.interval-legend i { width: var(--p-space-8); height: var(--p-space-8); border-radius: var(--p-space-2); background: currentColor; }
+.status-group { margin-block: var(--p-space-32); }
+.group-heading { gap: var(--p-space-8); margin-bottom: var(--p-space-12); }
+.group-provider-icons { display: inline-flex; flex: none; align-items: center; gap: var(--p-space-4); }
+.group-provider-icon { display: inline-flex; width: var(--p-space-24); height: var(--p-space-24); align-items: center; justify-content: center; border-radius: var(--p-radius-control); }
+.group-provider-icon-fallback { background: var(--p-color-hover); color: var(--p-color-text-secondary); }
+.group-heading::after { content: ''; height: 1px; flex: 1; background: var(--public-rule, var(--p-color-border-subtle)); margin-left: var(--p-space-4); }
+.group-size { border-radius: var(--p-radius-round); background: var(--p-color-hover); min-width: 24px; padding: 1px var(--p-space-6); text-align: center; }
 .group-heading h2, .model-title h3 { overflow-wrap: anywhere; }
 .model-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--p-space-12); }
 .model-row {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: var(--p-space-8);
-  padding: var(--p-space-12) var(--p-space-16);
-  border: 1px solid var(--p-color-border-subtle);
+  gap: var(--p-space-12);
+  padding: var(--p-space-16) var(--p-space-16) var(--p-space-12);
+  border: 1px solid var(--public-rule, var(--p-color-border-subtle));
   border-radius: var(--p-radius-surface);
-  background: var(--p-color-surface);
+  background: var(--public-control, var(--p-color-surface));
 }
-.model-title h3 { font: var(--p-type-body); font-weight: 600; margin: 0; }
+@media (hover: hover) {
+  .model-row:hover { border-color: var(--p-color-border-control); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .model-row { transition: border-color var(--p-motion-control); }
+}
+.model-identity { align-items: baseline; }
+.model-title { min-width: 0; }
+.model-title h3 { font: var(--p-type-body); font-weight: 550; margin: 0; }
 .recent-results { margin-top: auto; }
-.model-status-rate { flex: none; font: var(--p-type-label); font-variant-numeric: tabular-nums; color: var(--p-color-text); }
-.recent-bars { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 2px; margin-block: var(--p-space-4); }
+.model-status-rate { flex: none; font: var(--p-type-body); font-variant-numeric: tabular-nums; }
+.model-status-rate strong { font-weight: 600; }
+.recent-heading-axis { margin-top: var(--p-space-6); }
+.recent-bars { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: var(--p-space-2); }
 .status-bucket-grid { grid-template-columns: repeat(48, minmax(0, 1fr)); }
 .recent-bar, .recent-placeholder, .bucket-popover-dot {
   display: block;
   min-width: 0;
-  height: var(--p-space-20);
-  border-radius: 1px;
-  color: var(--p-color-border-subtle);
+  height: var(--p-space-24);
+  border-radius: var(--p-space-2);
   background: currentColor;
 }
-.bucket-light { padding: 0; border: 0; touch-action: manipulation; }
-.bucket-success, .outcome-success { color: var(--p-color-success); }
-.bucket-failure, .outcome-failure { color: var(--p-color-danger); }
-.bucket-degraded, .bucket-empty, .bucket-unknown, .outcome-empty { color: var(--p-color-warning); }
-.recent-incomplete { background: transparent; border: 1px solid var(--p-color-warning); }
-.bucket-light[aria-expanded="true"] { background: color-mix(in srgb, currentColor 65%, var(--p-color-surface)); }
-.bucket-no-data[aria-expanded="true"] { color: var(--p-color-text-secondary); }
+.bucket-light { padding: 0; border: 0; touch-action: manipulation; position: relative; scroll-margin-top: 160px; }
+.bucket-light::before { content: ''; position: absolute; inset: -4px -1px; }
+.bucket-light:focus-visible { outline-offset: 0; }
+.unrated-swatch, .bucket-no-data, .bucket-unknown, .bucket-empty, .recent-placeholder, .outcome-empty {
+  color: color-mix(in srgb, var(--p-color-text) 14%, var(--public-control, var(--p-color-surface)));
+}
+.bucket-success, .outcome-success { color: var(--status-color-success, var(--p-color-success)); }
+.bucket-failure, .outcome-failure { color: var(--status-color-danger, var(--p-color-danger)); }
+.bucket-degraded { color: var(--status-color-warning, var(--p-color-warning)); }
+.recent-incomplete { background: transparent; border: 1px solid var(--status-color-warning, var(--p-color-warning)); }
+.bucket-light[aria-expanded="true"] { background: color-mix(in srgb, currentColor 62%, var(--p-color-surface)); }
+.bucket-light:is(.bucket-unknown,.bucket-empty,.bucket-no-data)[aria-expanded="true"] { background: var(--p-color-text-secondary); }
 .bucket-popover {
   position: fixed;
   z-index: var(--p-layer-popover);
@@ -756,6 +840,7 @@ onBeforeUnmount(() => {
   box-shadow: var(--p-color-shadow-popover);
   font: var(--p-type-label);
 }
+.bucket-popover.public-data { background: var(--public-control); border-color: var(--public-rule); }
 .bucket-popover-status { display: flex; align-items: center; gap: var(--p-space-6); font-weight: 600; margin-top: var(--p-space-4); }
 .bucket-popover-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .bucket-popover-rate { border-top: 1px solid var(--p-color-border-subtle); margin-top: var(--p-space-8); padding-top: var(--p-space-8); }
@@ -763,29 +848,32 @@ onBeforeUnmount(() => {
 .load-more-wrap { position: relative; display: flex; justify-content: center; padding-bottom: var(--p-space-24); }
 .load-more-sentinel { position: absolute; inset: auto 0 0; height: 1px; pointer-events: none; }
 .back-to-top { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: var(--p-layer-floating-assistant); }
-@container model-status (max-width: 1199px) {
-  .model-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 @container model-status (max-width: 899px) {
   .model-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .refresh-countdown { display: none; }
+  .refresh-button { margin-inline-start: auto; }
 }
 @container model-status (max-width: 600px) {
   .model-grid { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-8); }
-  .model-row { padding: var(--p-space-12); }
-  .model-count { display: none; }
+  .model-row { gap: var(--p-space-8); padding: var(--p-space-12); }
+  .status-filters .model-count { display: none; }
+  .interval-legend { gap: var(--p-space-4) var(--p-space-12); }
+  .recent-heading { margin-top: var(--p-space-8); }
+  .status-filters { gap: var(--p-space-8); }
 }
 @media (max-width: 767px) {
-  .status-guest .status-content { padding-block: var(--p-space-12); }
+  .status-guest .status-content { padding-block: var(--p-space-20) var(--p-space-40); }
+  .status-heading:not(.sr-only) { margin-bottom: var(--p-space-8); }
+  .status-heading h1 { font: var(--p-type-page); }
   .status-toolbar-shell {
     position: sticky;
     top: 0;
     z-index: var(--p-layer-sticky);
     background: var(--p-color-canvas);
-    padding: var(--p-space-8) 0 var(--p-space-4);
+    padding: var(--p-space-8) 0;
   }
   .status-content-embedded .status-toolbar-shell { top: var(--p-size-header); }
-  .status-group { margin-block: var(--p-space-12); }
+  .status-group { margin-block: var(--p-space-24); }
   .status-filters :deep(.p-query) { max-width: none; }
   .status-filters .model-count { display: none; }
   .group-filter { flex: 0 0 var(--p-size-touch-target); }
@@ -796,11 +884,16 @@ onBeforeUnmount(() => {
     padding: 0;
     border: 1px solid var(--p-color-border-control);
     border-radius: var(--p-radius-control);
-    background: var(--p-color-surface);
-    color: var(--p-color-text);
+    background: var(--public-control, var(--p-color-surface));
+    color: inherit;
     box-shadow: none;
   }
-  .group-filter.selected :deep(.select-trigger) { color: var(--p-color-brand); background: var(--p-color-brand-soft); }
+  .group-filter :deep(.select-trigger:is(:focus, :focus-visible)) {
+    border-color: var(--p-color-input-focus);
+    outline: none;
+    box-shadow: none;
+  }
+  .group-filter.selected :deep(.select-trigger) { color: var(--p-color-text); background: var(--p-color-active); border-color: var(--p-color-border-control); }
   .group-filter :deep(.select-value) { flex: none; }
   .group-filter :deep(.select-icon) { display: none; }
 }

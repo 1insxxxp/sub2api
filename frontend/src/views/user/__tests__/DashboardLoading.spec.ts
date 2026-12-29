@@ -41,6 +41,7 @@ describe('user dashboard loading', () => {
   it('allows a failed chart request to be retried without refreshing the account', async () => {
     vi.mocked(usageAPI.getDashboardTrend).mockRejectedValueOnce(new Error('offline'))
     const wrapper = shallowMount(DashboardView, { global: { stubs: { AppLayout: { template: '<div><slot /></div>' } } } })
+    expect(wrapper.get('.dashboard-workspace').classes()).toEqual(expect.arrayContaining(['passion-ui', 'user-workspace']))
     await flushPromises()
     const charts = wrapper.getComponent({ name: 'UserDashboardCharts' })
     expect(charts.props('error')).toBe(true)

@@ -18,7 +18,7 @@ const messages = {
   en: {
     common: { loading: 'Loading' },
     modelRanking: {
-      eyebrow: 'Usage heat', title: 'Model Ranking', description: 'Description', refresh: 'Refresh', rangeLabel: 'Range',
+      eyebrow: 'Usage heat', title: 'Model Ranking', description: 'Description', familyGemini: 'Gemini ranking', familyClaude: 'Claude ranking', refresh: 'Refresh', rangeLabel: 'Range',
       range24h: '24h', range7d: '7d', range30d: '30d', searchPlaceholder: 'Search', rank: 'Rank', model: 'Model',
       group: 'Group', heat: 'Heat', level: 'Level', heatLevel5: 'Very hot', heatLevel4: 'Hot', heatLevel3: 'Warm',
       heatLevel2: 'Cool', heatLevel1: 'Cold', createKey: 'Quick use', creating: 'Creating', createdTitle: 'Created', createdDescription: 'Description', apiUrl: 'API URL', apiUrlHint: 'Use the path for your protocol', key: 'Key', copy: 'Copy', keyScope: 'Group scope', manageKeys: 'Manage', createFailed: 'Failed', empty: 'Empty', noMatch: 'No match', loadFailed: 'Failed', retry: 'Retry', unknownGroup: 'Unknown'
@@ -44,11 +44,11 @@ describe('ModelRankingView', () => {
       }
     })
     await flushPromises()
-    expect(fetchModelRanking).toHaveBeenCalledWith('7d')
+    expect(fetchModelRanking).toHaveBeenCalledWith('7d', 'gemini')
     expect(wrapper.text()).toContain('gpt-5')
     expect(wrapper.findAll('thead th').map(header => header.text())).toEqual(['Model', 'Group', 'Heat'])
     expect(wrapper.find('.model-ranking-model-cell').text()).toContain('1')
-    expect(wrapper.text()).not.toContain('Very hot')
+    expect(wrapper.find('.model-ranking-heat').text()).not.toContain('Very hot')
 
     await wrapper.find('input[type="search"]').setValue('claude')
     expect(wrapper.text()).toContain('claude-opus')
@@ -74,7 +74,7 @@ describe('ModelRankingView', () => {
     expect(keysAPI.create).toHaveBeenCalledWith('gpt-5', 7)
     expect(wrapper.text()).not.toContain('generated-key')
     const keyRow = wrapper.findAll('.model-ranking-created-row').find(row => row.text().startsWith('Key'))!
-    expect(keyRow.text()).toContain('••••••••••••••••')
+    expect(keyRow.text()).toContain('****************')
     await keyRow.find('button').trigger('click')
     expect(copyToClipboard).toHaveBeenCalledWith('generated-key')
     expect(wrapper.text()).toContain('Group scope')
@@ -138,7 +138,7 @@ describe('ModelRankingView', () => {
         stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true, BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }, RouterLink: { template: '<a><slot /></a>' } }
       }
     })
-    await wrapper.findAll('.model-ranking-range-button')[2].trigger('click')
+    await wrapper.findAll('.model-ranking-range-button input')[2].setValue()
     await flushPromises()
     resolveFirst({ range: '7d', items: [{ rank: 1, model: 'old-range', group_id: 1, group_name: 'Primary', heat_level: 5, heat_ratio: 100 }] })
     await flushPromises()

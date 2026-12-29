@@ -11,9 +11,14 @@ export interface CheckinStatus {
   blacklisted: boolean
   checked_in: boolean
   checkin_date: string
+  reward_mode?: 'legacy' | 'consumption_based'
+  streak_enabled?: boolean
+  estimated_base_reward_min?: number | null
+  estimated_base_reward_max?: number | null
   streak_day?: number | null
   current_streak: number
   lifetime_checkin_days: number
+	lifetime_reward_amount?: number | null
   base_reward_amount?: number | null
   bonus_reward_amount?: number | null
   previous_day_usage_amount?: number | null

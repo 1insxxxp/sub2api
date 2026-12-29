@@ -1,19 +1,62 @@
 <template>
-  <AuthLayout :title="t('auth.verifyYourEmail')" :description="hasRegisterData ? email : undefined">
-      <PInlineAlert v-if="!hasRegisterData" tone="warning" :title="t('auth.sessionExpired')">
-        {{ t('auth.sessionExpiredDesc') }}
-      </PInlineAlert>
-      <form v-else class="entry-form" :aria-busy="isLoading" @submit.prevent="handleVerify">
-        <PFormField id="code" v-slot="field" :label="t('auth.verificationCode')"
-          :help="t('auth.verificationCodeHint')" :error="errors.code">
-          <PInput id="code" v-model="verifyCode" type="text" autocomplete="one-time-code" inputmode="numeric"
-            required maxlength="6" :disabled="isLoading" placeholder="000000"
-            :aria-invalid="field.invalid" :aria-describedby="field.describedBy" />
+  <AuthLayout appearance="verify" :title="t('auth.checkYourEmail')">
+    <PInlineAlert v-if="!hasRegisterData" tone="warning" :title="t('auth.sessionExpired')">
+      {{ t('auth.sessionExpiredDesc') }}
+    </PInlineAlert>
+    <template v-else>
+      <p class="auth-verify-sent">
+        {{ t('auth.sendCodeDesc') }}
+        <strong class="auth-verify-email">{{ email }}</strong>
+      </p>
+      <form class="entry-form auth-verify-form" :aria-busy="isLoading" @submit.prevent="handleVerify">
+        <PFormField
+          id="code"
+          v-slot="field"
+          class="auth-verify-code-field"
+          :label="t('auth.verificationCode')"
+          :error="errors.code"
+          :help="t('auth.verificationCodeHint')"
+        >
+          <div class="auth-verify-code-control" :class="{ 'is-invalid': field.invalid, 'is-focused': codeFocused }">
+            <div class="auth-verify-code-cells" aria-hidden="true" data-testid="verification-code-cells">
+              <span
+                v-for="index in 6"
+                :key="index"
+                class="auth-verify-code-cell"
+                :class="{
+                  'is-active': codeFocused && index - 1 === activeCodeIndex && verifyCode.length < 6,
+                  'has-value': Boolean(verifyCode[index - 1])
+                }"
+              >
+                {{ verifyCode[index - 1] }}
+              </span>
+            </div>
+            <PInput
+              :id="field.controlId"
+              ref="codeInputRef"
+              v-model="verifyCode"
+              class="auth-verify-native-input"
+              type="text"
+              autocomplete="one-time-code"
+              inputmode="numeric"
+              required
+              maxlength="6"
+              :disabled="isLoading"
+              :aria-label="t('auth.verificationCode')"
+              :aria-invalid="field.invalid"
+              :aria-describedby="field.describedBy"
+              @focus="codeFocused = true"
+              @blur="codeFocused = false"
+              @update:model-value="handleVerificationCodeInput"
+              @paste.prevent="handleCodePaste"
+            />
+          </div>
         </PFormField>
-        <PInlineAlert v-if="errorMessage || errors.turnstile" tone="danger" urgent>{{ errorMessage || errors.turnstile }}</PInlineAlert>
-        <PInlineAlert v-else-if="codeSent" tone="success">{{ t('auth.codeSentSuccess') }}</PInlineAlert>
 
-        <!-- Turnstile Widget for Resend -->
+        <PInlineAlert v-if="errorMessage || errors.turnstile" tone="danger" urgent>
+          {{ errorMessage || errors.turnstile }}
+        </PInlineAlert>
+
         <div v-if="actionCaptchaEnabled || (turnstileEnabled && showResendTurnstile)">
           <TurnstileWidget
             ref="turnstileRef"
@@ -52,34 +95,66 @@
           />
         </div>
 
-        <PButton type="submit" variant="primary" class="entry-submit" :loading="isLoading"
-          :disabled="isLoading || !verifyCode || (pendingOAuthCreateTurnstileRequired && !createAccountTurnstileToken)"
+        <p v-if="isLoading" class="auth-verify-status" role="status" aria-live="polite">
+          {{ t('auth.verifying') }}
+        </p>
+
+        <button type="submit" class="auth-verify-submit sr-only" :disabled="isLoading">
+          {{ t('auth.verifyAndCreate') }}
+        </button>
+        <button
+          v-if="verifyCode.length === 6 && (errorMessage || errors.turnstile)"
+          type="button"
+          class="auth-verify-action auth-verify-retry"
+          :disabled="isLoading"
+          @click="handleVerify"
         >
-          <template #leading><PIcon name="checkCircle" /></template>
-          {{ isLoading ? t('auth.verifying') : t('auth.verifyAndCreate') }}
-        </PButton>
-        <PButton v-if="countdown > 0" variant="ghost" disabled>{{ t('auth.resendCountdown', { countdown }) }}</PButton>
-        <PButton v-else variant="ghost" :loading="isSendingCode" @click="handleResendCode"
-          :disabled="isSendingCode || (turnstileEnabled && showResendTurnstile && !resendTurnstileToken)">
-          {{ t(isSendingCode ? 'auth.sendingCode' : captchaEnabled && !showResendTurnstile ? 'auth.clickToResend' : 'auth.resendCode') }}
-        </PButton>
+          {{ t('auth.verifyAndCreate') }}
+        </button>
+
+        <div class="auth-verify-options" aria-live="polite">
+          <button type="button" class="auth-verify-action auth-verify-change" @click="handleBack">
+            {{ t('auth.useDifferentEmail') }}
+          </button>
+          <span class="auth-verify-option-separator" aria-hidden="true">·</span>
+          <span v-if="countdown > 0" class="auth-verify-countdown">
+            {{ t('auth.resendCountdown', { countdown }) }}
+          </span>
+          <button
+            v-else
+            type="button"
+            class="auth-verify-action auth-verify-resend"
+            :disabled="isSendingCode || (turnstileEnabled && showResendTurnstile && !resendTurnstileToken)"
+            @click="handleResendCode"
+          >
+            {{ t(isSendingCode ? 'auth.sendingCode' : captchaEnabled && !showResendTurnstile ? 'auth.clickToResend' : 'auth.resendCode') }}
+          </button>
+        </div>
       </form>
-    <template #footer>
-      <PButton variant="ghost" @click="handleBack">
-        <template #leading><PIcon name="arrowLeft" /></template>
-        {{ t('auth.backToRegistration') }}
-      </PButton>
+    </template>
+    <template v-if="legalDocuments.length" #legal>
+      <nav class="auth-verify-legal" :aria-label="t('legal.loginAgreementPrompt.relatedDocuments')">
+        <RouterLink
+          v-for="document in legalDocuments"
+          :key="document.id || document.title"
+          :to="{ name: 'LegalDocument', params: { documentId: document.id || document.title } }"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {{ document.title }}
+        </RouterLink>
+      </nav>
     </template>
   </AuthLayout>
 </template>
 
 <script setup lang="ts">
 import { useRegistrationCaptcha } from '@/composables/useRegistrationCaptcha'
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { computed, nextTick, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
-import { PButton, PFormField, PIcon, PInlineAlert, PInput } from '@/components/passion'
+import { PFormField, PInlineAlert, PInput } from '@/components/passion'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
@@ -103,6 +178,7 @@ import {
   loadAffiliateReferralCode,
   oauthAffiliatePayload
 } from '@/utils/oauthAffiliate'
+import type { LoginAgreementDocument } from '@/types'
 
 const {
   turnstileEnabled, turnstileSiteKey, tencentCaptchaEnabled, tencentCaptchaAppId,
@@ -123,10 +199,14 @@ const appStore = useAppStore()
 const isLoading = ref<boolean>(false)
 const isSendingCode = ref<boolean>(false)
 const errorMessage = ref<string>('')
-const codeSent = ref<boolean>(false)
 const verifyCode = ref<string>('')
+const codeFocused = ref<boolean>(false)
+const codeInputRef = ref<InstanceType<typeof PInput> | null>(null)
 const countdown = ref<number>(0)
+const settingsLoaded = ref(false)
+const verificationComplete = ref(false)
 let countdownTimer: ReturnType<typeof setInterval> | null = null
+let verificationAttemptActive = false
 
 // Registration data from sessionStorage
 type PendingAuthTokenField = 'pending_auth_token' | 'pending_oauth_token'
@@ -163,6 +243,7 @@ const pendingAdoptionDecision = ref<{
   adoptAvatar?: boolean
 } | null>(null)
 const hasRegisterData = ref<boolean>(false)
+const legalDocuments = ref<LoginAgreementDocument[]>([])
 
 // Public settings
 const siteName = ref<string>('Passion')
@@ -191,6 +272,14 @@ const pendingOAuthCreateTurnstileRequired = computed(
 const pendingOAuthCreateCaptchaEnabled = computed(
   () => isPendingOAuthFlow() && captchaEnabled.value
 )
+const activeCodeIndex = computed(() => Math.min(verifyCode.value.length, 5))
+
+watch([verifyCode, settingsLoaded], ([value, ready]) => {
+  errors.value.code = ''
+  if (ready && /^\d{6}$/.test(value)) {
+    void handleVerify()
+  }
+})
 
 // ==================== Lifecycle ====================
 
@@ -245,6 +334,11 @@ onMounted(async () => {
     pendingRedirect.value = activePendingSession.redirect || ''
   }
 
+  if (hasRegisterData.value) {
+    await nextTick()
+    codeInputRef.value?.focus()
+  }
+
   // Load public settings
   try {
     const settings = await getPublicSettings('registration')
@@ -254,14 +348,18 @@ onMounted(async () => {
       settings.registration_email_suffix_whitelist || []
     )
     emailDomainQuotaEnabled.value = settings.registration_email_domain_quota_enabled === true
+    legalDocuments.value = settings.login_agreement_enabled && Array.isArray(settings.login_agreement_documents)
+      ? settings.login_agreement_documents.filter((document) => document.title?.trim())
+      : []
   } catch (error) {
     console.error('Failed to load public settings:', error)
+  } finally {
+    settingsLoaded.value = true
   }
 
   // New registrations send on Continue; preserve the countdown across refreshes.
   if (hasRegisterData.value) {
     if (!isPendingOAuthFlow() && verificationCodeExpiresAt !== null) {
-      codeSent.value = true
       startCountdown(Math.max(0, Math.ceil((verificationCodeExpiresAt - Date.now()) / 1000)))
     } else {
       await sendCode()
@@ -321,6 +419,7 @@ function onCreateAccountTurnstileVerify(token: string, randstr = ''): void {
   createAccountTurnstileToken.value = token
   createAccountTencentCaptchaRandstr.value = randstr
   errors.value.turnstile = ''
+  if (verifyCode.value.length === 6) void handleVerify()
 }
 
 function onCreateAccountTurnstileExpire(): void {
@@ -418,7 +517,6 @@ async function sendCode(): Promise<void> {
   try {
     if (!shouldBypassRegistrationEmailPolicy() && !isRegistrationEmailSuffixAllowed(email.value, registrationEmailSuffixWhitelist.value)) {
       errorMessage.value = buildEmailSuffixNotAllowedMessage()
-      appStore.showError(errorMessage.value)
       return
     }
 
@@ -460,7 +558,6 @@ async function sendCode(): Promise<void> {
       return
     }
 
-    codeSent.value = true
     startCountdown(response.countdown)
     if (!isPendingOAuthFlow()) {
       verificationCodeExpiresAt = Date.now() + response.countdown * 1000
@@ -470,8 +567,6 @@ async function sendCode(): Promise<void> {
   } catch (error: unknown) {
     if (await refreshChallenge(error) && turnstileEnabled.value) showResendTurnstile.value = true
     errorMessage.value = buildRegistrationErrorMessage(error, t('auth.sendCodeFailed'))
-
-    appStore.showError(errorMessage.value)
   } finally {
     if (captchaProofUsed || verificationCodeExpiresAt !== undefined) {
       persistRegistrationVerification(verificationCodeExpiresAt)
@@ -511,6 +606,8 @@ function persistRegistrationVerification(expiresAt?: number): void {
 // ==================== Handlers ====================
 
 async function handleResendCode(): Promise<void> {
+  if (isSendingCode.value || isLoading.value || countdown.value > 0) return
+
   // Turnstile stays staged; Tencent is acquired from this action.
   if (turnstileEnabled.value && !showResendTurnstile.value) {
     showResendTurnstile.value = true
@@ -546,25 +643,28 @@ function validateForm(): boolean {
 }
 
 async function handleVerify(): Promise<void> {
+  if (verificationAttemptActive || verificationComplete.value || !hasRegisterData.value || !settingsLoaded.value) return
+
+  verificationAttemptActive = true
   errorMessage.value = ''
 
-  if (!validateForm()) {
-    return
-  }
-
-  if (!shouldBypassRegistrationEmailPolicy() && !isRegistrationEmailSuffixAllowed(email.value, registrationEmailSuffixWhitelist.value)) {
-    errorMessage.value = buildEmailSuffixNotAllowedMessage()
-    appStore.showError(errorMessage.value)
-    return
-  }
-
-  if (!(await acquireCreateAccountActionProof())) {
-    return
-  }
-
-  isLoading.value = true
-
   try {
+    if (!validateForm()) return
+
+    if (!shouldBypassRegistrationEmailPolicy() && !isRegistrationEmailSuffixAllowed(email.value, registrationEmailSuffixWhitelist.value)) {
+      errorMessage.value = buildEmailSuffixNotAllowedMessage()
+      return
+    }
+
+    if (pendingOAuthCreateTurnstileRequired.value && !createAccountTurnstileToken.value) {
+      errors.value.turnstile = t('auth.completeVerification')
+      return
+    }
+
+    if (!(await acquireCreateAccountActionProof())) return
+
+    isLoading.value = true
+
     if (isPendingOAuthFlow()) {
       const payload: Record<string, unknown> = {
         email: email.value,
@@ -599,6 +699,7 @@ async function handleVerify(): Promise<void> {
         payload
       )
       if (isPendingOAuthSessionResponse(data)) {
+        verificationComplete.value = true
         sessionStorage.removeItem('register_data')
         persistPendingOAuthSession(data.provider || pendingProvider.value, data.redirect)
         await router.push(resolvePendingOAuthCallbackRoute(data.provider || pendingProvider.value))
@@ -630,6 +731,7 @@ async function handleVerify(): Promise<void> {
     }
 
     // Clear session data
+    verificationComplete.value = true
     sessionStorage.removeItem('register_data')
     clearAllAffiliateReferralCodes()
 
@@ -641,8 +743,6 @@ async function handleVerify(): Promise<void> {
   } catch (error: unknown) {
     if (await refreshChallenge(error) && turnstileEnabled.value) showResendTurnstile.value = true
     errorMessage.value = buildRegistrationErrorMessage(error, t('auth.verifyFailed'))
-
-    appStore.showError(errorMessage.value)
   } finally {
     initialTurnstileToken.value = ''
     initialTencentCaptchaRandstr.value = ''
@@ -650,6 +750,12 @@ async function handleVerify(): Promise<void> {
       resetCreateAccountTurnstile()
     }
     isLoading.value = false
+    verificationAttemptActive = false
+    if (errorMessage.value) {
+      await nextTick()
+      codeInputRef.value?.focus()
+      codeInputRef.value?.select()
+    }
   }
 }
 
@@ -659,6 +765,15 @@ function handleBack(): void {
 
   // Go back to registration
   router.push('/register')
+}
+
+function handleVerificationCodeInput(value: string): void {
+  const cleaned = (value || '').replace(/\D/g, '').slice(0, 6)
+  if (cleaned !== value) verifyCode.value = cleaned
+}
+
+function handleCodePaste(event: ClipboardEvent): void {
+  verifyCode.value = (event.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6)
 }
 
 function buildEmailSuffixNotAllowedMessage(): string {
@@ -697,3 +812,237 @@ function buildRegistrationErrorMessage(error: unknown, fallback: string): string
   return buildAuthErrorMessage(error, { fallback })
 }
 </script>
+
+<style scoped>
+.auth-verify-sent {
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--p-color-text-secondary);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.auth-verify-email {
+  color: var(--p-color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.auth-verify-form {
+  display: grid;
+  gap: 24px;
+  margin-top: 32px;
+}
+
+.auth-verify-code-field {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+.auth-verify-code-field :deep(> label),
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.sr-only:not(:focus):not(:active) {
+  clip-path: inset(50%);
+}
+
+.sr-only:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip-path: none;
+}
+
+.auth-verify-code-field :deep(> .p-help:not(.p-danger)) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.auth-verify-code-control {
+  position: relative;
+  min-width: 0;
+}
+
+.auth-verify-code-cells {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.auth-verify-code-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 48px;
+  border: 1px solid var(--public-rule);
+  border-radius: 6px;
+  background: var(--public-input-surface);
+  color: var(--public-input-text);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 24px;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.auth-verify-code-cell.is-active {
+  border-color: var(--p-color-input-focus);
+  box-shadow: var(--p-control-focus-shadow);
+}
+
+.auth-verify-code-cell.is-active::after {
+  width: 1px;
+  height: 20px;
+  background: var(--p-color-input-focus);
+  content: '';
+  animation: auth-verify-caret 1s steps(2, start) infinite;
+}
+
+.auth-verify-code-control.is-invalid .auth-verify-code-cell {
+  border-color: var(--p-color-danger);
+}
+
+.auth-verify-code-control.is-invalid.is-focused .auth-verify-code-cell.is-active {
+  box-shadow: inset 0 0 0 1px var(--p-color-danger);
+}
+
+.auth-verify-form .auth-verify-code-control :deep(.p-input),
+.auth-verify-form .auth-verify-code-control :deep(.p-input:hover),
+.auth-verify-form .auth-verify-code-control :deep(.p-input:focus-within) {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: text;
+}
+
+.auth-verify-form .auth-verify-code-control :deep(.p-input input),
+.auth-verify-form .auth-verify-code-control :deep(.p-input input:autofill),
+.auth-verify-form .auth-verify-code-control :deep(.p-input input:-webkit-autofill) {
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  color: transparent;
+  caret-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  cursor: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.auth-verify-status {
+  margin: -12px 0 -12px;
+  color: var(--p-color-text-secondary);
+  text-align: center;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.auth-verify-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 8px;
+  margin-top: -12px;
+  color: var(--p-color-text-secondary);
+  text-align: center;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.auth-verify-option-separator { color: var(--p-color-border-control); }
+.auth-verify-countdown { min-height: 44px; display: inline-flex; align-items: center; }
+
+.auth-verify-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 0;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--p-color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.auth-verify-action:hover:not(:disabled) {
+  color: var(--public-ink);
+}
+
+.auth-verify-action:focus-visible {
+  outline: 2px solid var(--p-color-brand);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.auth-verify-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-verify-change {
+  min-height: 44px;
+  padding-inline: 0;
+}
+
+.auth-verify-retry { justify-self: center; margin-top: -12px; color: var(--p-color-brand); }
+
+.auth-verify-options .auth-verify-resend {
+  min-height: 44px;
+  margin: 0;
+  padding-inline: 0;
+  color: var(--p-color-text-secondary);
+}
+
+.auth-verify-form > :deep(.p-inline-alert) {
+  margin: 0;
+}
+
+@media (forced-colors: active) {
+  .auth-verify-code-cell { border-color: CanvasText; }
+  .auth-verify-code-cell.is-active { outline: 2px solid Highlight; }
+}
+
+@keyframes auth-verify-caret {
+  to { visibility: hidden; }
+}
+
+@media (max-width: 639px) {
+  .auth-verify-form { margin-top: 30px; }
+  .auth-verify-code-cells { gap: 8px; }
+  .auth-verify-options { column-gap: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-verify-code-cell,
+  .auth-verify-action { transition: none; }
+  .auth-verify-code-cell.is-active::after { animation: none; }
+}
+</style>

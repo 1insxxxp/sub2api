@@ -177,6 +177,27 @@ describe('feature route guard', () => {
     )
   })
 
+  it('keeps the unified purchase page available when online payment is disabled', async () => {
+    appStore.cachedPublicSettings = { payment_enabled: false }
+    appStore.publicSettingsLoaded = true
+
+    const { navigation, next } = runGuard({ requiresAuth: true }, '/purchase')
+    await navigation
+
+    expect(next).toHaveBeenCalledWith()
+  })
+
+  it('redirects the legacy redeem route to the unified purchase redeem tab', () => {
+    const route = routerHarness.routes.find(item => item.path === '/redeem')
+
+    expect(route?.redirect({ query: { source: 'legacy' }, hash: '#code' })).toEqual({
+      path: '/purchase',
+      query: { source: 'legacy', tab: 'redeem' },
+      hash: '#code',
+    })
+    expect(route?.component).toBeUndefined()
+  })
+
   it('redirects the old support URL into a role-protected workbench tab', () => {
     const route = routerHarness.routes.find(item => item.path === '/admin/user-support')
     expect(route?.redirect).toEqual({ path: '/admin/workbench', query: { tab: 'user-support' } })

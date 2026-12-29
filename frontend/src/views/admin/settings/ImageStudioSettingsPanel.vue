@@ -4,10 +4,12 @@
       <div class="admin-toolbar">
         <div class="admin-toolbar-group flex-1">
           <span
-            class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold"
-            :class="form.enabled ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200' : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-300'"
+            class="image-studio-status"
           >
-            {{ form.enabled ? t('admin.settings.imageStudio.enabledStatus') : t('admin.settings.imageStudio.disabledStatus') }}
+            <PStatusBadge
+              :label="form.enabled ? t('admin.settings.imageStudio.enabledStatus') : t('admin.settings.imageStudio.disabledStatus')"
+              :tone="form.enabled ? 'success' : 'neutral'"
+            />
           </span>
           <span class="admin-page-meta-chip">
             <span>{{ t('admin.settings.imageStudio.storage') }}</span>
@@ -16,26 +18,24 @@
         </div>
 
         <div class="admin-toolbar-group w-full justify-end lg:w-auto lg:flex-none">
-          <button
-            type="button"
-            class="btn btn-secondary inline-flex items-center gap-2"
+          <PButton
+            variant="secondary"
             :disabled="loading || testingStorage || saving"
             data-test="image-studio-test-storage"
             @click="handleTestStorage"
           >
-            <Icon name="cloud" size="sm" :class="testingStorage ? 'animate-pulse' : ''" />
+            <template #leading><Icon name="cloud" size="sm" /></template>
             {{ testingStorage ? t('admin.settings.imageStudio.testingStorage') : t('admin.settings.imageStudio.testStorage') }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary inline-flex items-center gap-2"
+          </PButton>
+          <PButton
+            variant="primary"
             :disabled="loading || saving"
             data-test="image-studio-save"
             @click="handleSave"
           >
-            <Icon name="check" size="sm" />
+            <template #leading><Icon name="check" size="sm" /></template>
             {{ saving ? t('common.saving') : t('common.save') }}
-          </button>
+          </PButton>
         </div>
       </div>
     </div>
@@ -49,7 +49,7 @@
         <div class="admin-surface overflow-hidden">
           <div class="admin-panel-header">
             <div class="flex items-center gap-3">
-              <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-300">
+              <div class="image-studio-icon image-studio-icon--brand">
                 <Icon name="sparkles" size="sm" />
               </div>
               <div>
@@ -64,11 +64,8 @@
           </div>
 
           <div class="space-y-5 p-5">
-            <label
-              class="admin-form-section flex cursor-pointer items-center justify-between gap-4 !space-y-0 px-4 py-3 transition-colors"
-              :class="form.enabled ? 'border-primary-200 bg-primary-50/70 dark:border-primary-500/30 dark:bg-primary-900/10' : ''"
-            >
-              <span>
+            <div class="admin-form-section image-studio-toggle-row">
+              <span class="image-studio-toggle-copy">
                 <span class="block text-sm font-semibold text-gray-900 dark:text-white">
                   {{ t('admin.settings.imageStudio.enabled') }}
                 </span>
@@ -76,13 +73,13 @@
                   {{ t('admin.settings.imageStudio.enabledHint') }}
                 </span>
               </span>
-              <input
+              <PSwitch
                 v-model="form.enabled"
+                :label="t('admin.settings.imageStudio.enabled')"
+                hide-label
                 data-test="image-studio-enabled"
-                type="checkbox"
-                class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
               />
-            </label>
+            </div>
 
           </div>
         </div>
@@ -90,7 +87,7 @@
         <div class="admin-surface overflow-hidden">
           <div class="admin-panel-header">
             <div class="flex items-center gap-3">
-              <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600 dark:bg-cyan-900/20 dark:text-cyan-300">
+              <div class="image-studio-icon image-studio-icon--muted">
                 <Icon name="dollar" size="sm" />
               </div>
               <div>
@@ -105,30 +102,48 @@
           </div>
 
           <div class="grid gap-4 p-5 md:grid-cols-3">
-            <div>
-              <label class="input-label">{{ t('admin.settings.imageStudio.retentionDays') }}</label>
-              <input v-model.number="form.retention_days" type="number" min="1" step="1" class="input" />
-            </div>
-            <div>
-              <label class="input-label">{{ t('admin.settings.imageStudio.maxImagesPerUser') }}</label>
-              <input v-model.number="form.max_images_per_user" type="number" min="1" step="1" class="input" />
-            </div>
-            <div>
-              <label class="input-label">{{ t('admin.settings.imageStudio.maxReferenceImageMB') }}</label>
-              <input v-model.number="form.max_reference_image_mb" type="number" min="1" step="1" class="input" />
-            </div>
+            <PFormField v-slot="field" :label="t('admin.settings.imageStudio.retentionDays')">
+              <PNumberInput
+                :id="field.controlId"
+                v-model="form.retention_days"
+                :aria-describedby="field.describedBy"
+                :min="1"
+                :precision="0"
+                data-test="image-studio-retention-days"
+              />
+            </PFormField>
+            <PFormField v-slot="field" :label="t('admin.settings.imageStudio.maxImagesPerUser')">
+              <PNumberInput
+                :id="field.controlId"
+                v-model="form.max_images_per_user"
+                :aria-describedby="field.describedBy"
+                :min="1"
+                :precision="0"
+                data-test="image-studio-max-images-per-user"
+              />
+            </PFormField>
+            <PFormField v-slot="field" :label="t('admin.settings.imageStudio.maxReferenceImageMB')">
+              <PNumberInput
+                :id="field.controlId"
+                v-model="form.max_reference_image_mb"
+                :aria-describedby="field.describedBy"
+                :min="1"
+                :precision="0"
+                data-test="image-studio-max-reference-image-mb"
+              />
+            </PFormField>
           </div>
 
           <div class="px-5 pb-5">
-            <div class="image-studio-ratio-table overflow-hidden rounded-2xl border border-blue-100/80 dark:border-blue-400/10">
-              <div class="grid grid-cols-[0.8fr,1fr,1fr,1fr] bg-blue-50/70 px-4 py-2 text-xs font-semibold uppercase text-blue-700 dark:bg-blue-950/30 dark:text-blue-200">
+            <div class="image-studio-ratio-table">
+              <div class="image-studio-ratio-heading">
                 <span>{{ t('admin.settings.imageStudio.ratio') }}</span>
                 <span v-for="tier in renderQualityTiers" :key="tier">{{ tier }}</span>
               </div>
               <div
                 v-for="row in renderSizeRows"
                 :key="row.ratio"
-                class="grid grid-cols-[0.8fr,1fr,1fr,1fr] border-t border-blue-100/70 px-4 py-3 text-sm dark:border-blue-400/10"
+                class="image-studio-ratio-row"
               >
                 <strong class="text-gray-900 dark:text-white">{{ row.ratio }}</strong>
                 <span
@@ -136,7 +151,7 @@
                   :key="tier"
                   class="font-mono text-gray-600 dark:text-dark-300"
                 >
-                  {{ row.sizes[tier] }}
+                  <span v-for="(dimension, index) in row.sizes[tier].split('x')" :key="index" class="image-studio-dimension">{{ index ? 'x' : '' }}{{ dimension }}</span>
                 </span>
               </div>
             </div>
@@ -150,7 +165,7 @@
       <section class="admin-surface overflow-hidden">
         <div class="admin-panel-header">
           <div class="flex items-center gap-3">
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-300">
+            <div class="image-studio-icon image-studio-icon--muted">
               <Icon name="cloud" size="sm" />
             </div>
             <div>
@@ -162,63 +177,70 @@
               </p>
             </div>
           </div>
-          <span
-            class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold"
-            :class="storageStatusClass"
-          >
-            {{ storageStatusLabel }}
-          </span>
+          <PStatusBadge :label="storageStatusLabel" :tone="storageStatusTone" />
         </div>
 
         <div class="grid gap-5 p-5 lg:grid-cols-2">
-          <div>
-            <label class="input-label">{{ t('admin.settings.imageStudio.storageDriver') }}</label>
-            <select
+          <PFormField v-slot="field" :label="t('admin.settings.imageStudio.storageDriver')">
+            <PSelect
               v-model="form.storage_driver"
+              :id="field.controlId"
+              :aria-describedby="field.describedBy"
+              :options="storageDriverOptions"
+              :label="t('admin.settings.imageStudio.storageDriver')"
               data-test="image-studio-storage-driver"
-              class="input"
-            >
-              <option value="local">{{ t('admin.settings.imageStudio.storageDrivers.local') }}</option>
-              <option value="r2">{{ t('admin.settings.imageStudio.storageDrivers.r2') }}</option>
-            </select>
-          </div>
+            />
+          </PFormField>
 
-          <div v-if="form.storage_driver === 'local'">
-            <label class="input-label">{{ t('admin.settings.imageStudio.localPublicBaseURL') }}</label>
-            <input
-              v-model.trim="form.local_public_base_url"
+          <PFormField
+            v-if="form.storage_driver === 'local'"
+            v-slot="field"
+            :label="t('admin.settings.imageStudio.localPublicBaseURL')"
+          >
+            <PInput
+              :id="field.controlId"
+              v-model="localPublicBaseUrl"
+              :aria-describedby="field.describedBy"
               type="url"
-              class="input"
+              inputmode="url"
               placeholder="https://your-domain.com/assets/images"
             />
-          </div>
+          </PFormField>
 
-          <div v-if="form.storage_driver === 'local'" class="lg:col-span-2">
-            <label class="input-label">{{ t('admin.settings.imageStudio.localRootDir') }}</label>
-            <input
-              v-model.trim="form.local_root_dir"
+          <PFormField
+            v-if="form.storage_driver === 'local'"
+            v-slot="field"
+            class="lg:col-span-2"
+            :label="t('admin.settings.imageStudio.localRootDir')"
+            :help="t('admin.settings.imageStudio.localRootDirHint')"
+          >
+            <PInput
+              :id="field.controlId"
+              v-model="localRootDir"
+              :aria-describedby="field.describedBy"
               type="text"
-              class="input"
+              class="font-mono"
               placeholder="/var/lib/sub2api/images"
             />
-            <p class="mt-2 text-xs text-gray-500 dark:text-dark-400">
-              {{ t('admin.settings.imageStudio.localRootDirHint') }}
-            </p>
-          </div>
+          </PFormField>
 
-          <div v-if="form.storage_driver === 'r2'" class="lg:col-span-2">
-            <label class="input-label">{{ t('admin.settings.imageStudio.r2PublicBaseURL') }}</label>
-            <input
-              v-model.trim="form.r2_public_base_url"
+          <PFormField
+            v-if="form.storage_driver === 'r2'"
+            v-slot="field"
+            class="lg:col-span-2"
+            :label="t('admin.settings.imageStudio.r2PublicBaseURL')"
+            :help="t('admin.settings.imageStudio.r2PublicBaseURLHint')"
+          >
+            <PInput
+              :id="field.controlId"
+              v-model="r2PublicBaseUrl"
+              :aria-describedby="field.describedBy"
               data-test="image-studio-r2-public-base-url"
               type="url"
-              class="input"
+              inputmode="url"
               placeholder="https://images.example.com"
             />
-            <p class="mt-2 text-xs text-gray-500 dark:text-dark-400">
-              {{ t('admin.settings.imageStudio.r2PublicBaseURLHint') }}
-            </p>
-          </div>
+          </PFormField>
 
           <div class="admin-form-section !space-y-2 lg:col-span-2">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -252,6 +274,16 @@ import type {
   ImageStudioStorageStatus,
 } from '@/api/admin/settings'
 import Icon from '@/components/icons/Icon.vue'
+import {
+  PButton,
+  PFormField,
+  PInput,
+  PNumberInput,
+  PSelect,
+  PStatusBadge,
+  PSwitch,
+  type Option,
+} from '@/components/passion'
 import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -289,6 +321,21 @@ const form = reactive<ImageStudioSettings>({
   aspect_ratios: defaultAspectRatios,
 })
 
+const localPublicBaseUrl = computed({
+  get: () => form.local_public_base_url ?? '',
+  set: (value: string) => { form.local_public_base_url = value },
+})
+
+const localRootDir = computed({
+  get: () => form.local_root_dir ?? '',
+  set: (value: string) => { form.local_root_dir = value },
+})
+
+const r2PublicBaseUrl = computed({
+  get: () => form.r2_public_base_url ?? '',
+  set: (value: string) => { form.r2_public_base_url = value },
+})
+
 const loading = ref(true)
 const saving = ref(false)
 const testingStorage = ref(false)
@@ -299,16 +346,17 @@ const storageStatusLabel = computed(() => {
   return t(`admin.settings.imageStudio.storageStatus.${status}`)
 })
 
-const storageStatusClass = computed(() => {
+const storageStatusTone = computed(() => {
   const status = storageStatus.value?.status
-  if (status === 'ok') {
-    return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200'
-  }
-  if (status === 'failed' || status === 'misconfigured') {
-    return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-200'
-  }
-  return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-200'
+  if (status === 'ok') return 'success' as const
+  if (status === 'failed' || status === 'misconfigured') return 'danger' as const
+  return 'warning' as const
 })
+
+const storageDriverOptions = computed<readonly Option<'local' | 'r2'>[]>(() => [
+  { value: 'local', label: t('admin.settings.imageStudio.storageDrivers.local') },
+  { value: 'r2', label: t('admin.settings.imageStudio.storageDrivers.r2') },
+])
 
 const renderSizeRows = computed(() =>
   form.aspect_ratios.map((item) => ({
@@ -391,15 +439,65 @@ onMounted(loadSettings)
 </script>
 
 <style scoped>
-.image-studio-ratio-table {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(248, 250, 252, 0.78)),
-    rgba(255, 255, 255, 0.84);
+.image-studio-status { display: inline-flex; align-items: center; }
+
+.image-studio-icon {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface-muted);
+  color: var(--p-color-text-secondary);
 }
 
-:global(.dark .image-studio-ratio-table) {
-  background:
-    linear-gradient(180deg, rgba(15, 23, 42, 0.82), rgba(2, 6, 23, 0.78)),
-    rgba(15, 23, 42, 0.72);
+.image-studio-icon--brand {
+  background: var(--p-color-brand-soft);
+  color: var(--p-color-brand);
 }
+
+.image-studio-toggle-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--p-space-16);
+  padding: var(--p-space-12) var(--p-space-16);
+}
+
+.image-studio-toggle-copy { min-width: 0; }
+
+.image-studio-ratio-table {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--p-color-border-subtle);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface);
+}
+
+.image-studio-ratio-heading,
+.image-studio-ratio-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) repeat(3, minmax(0, 1fr));
+  gap: var(--p-space-8);
+  padding: var(--p-space-12);
+  overflow-wrap: anywhere;
+}
+
+.image-studio-ratio-heading {
+  color: var(--p-color-text-secondary);
+  background: var(--p-color-surface-muted);
+  font: var(--p-type-caption);
+  font-weight: 600;
+}
+
+.image-studio-ratio-row {
+  border-top: 1px solid var(--p-color-border-subtle);
+  font: var(--p-type-caption);
+}
+
+.image-studio-dimension { display: inline-block; white-space: nowrap; }
 </style>

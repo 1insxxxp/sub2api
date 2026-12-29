@@ -49,6 +49,7 @@ func TestInvoiceCreateApplicationIgnoresClientFinancialFields(t *testing.T) {
 		"order_ids":[101,102],
 		"title":"Example Ltd",
 		"taxpayer_id":"AB123456",
+		"recipient_email":"billing@example.com",
 		"invoice_amount":1,
 		"balance_deduction":0,
 		"credited_amount":1,
@@ -62,8 +63,29 @@ func TestInvoiceCreateApplicationIgnoresClientFinancialFields(t *testing.T) {
 	require.Equal(t, 200, recorder.Code)
 	require.Equal(t, int64(42), repo.userID)
 	require.Equal(t, service.InvoiceCreateInput{
-		OrderIDs:   []int64{101, 102},
-		Title:      "Example Ltd",
-		TaxpayerID: "AB123456",
+		OrderIDs:       []int64{101, 102},
+		Title:          "Example Ltd",
+		TaxpayerID:     "AB123456",
+		RecipientEmail: "billing@example.com",
 	}, repo.input)
+}
+
+func TestInvoiceCreateApplicationRequiresRecipientEmail(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	repo := &invoiceHandlerRepositoryStub{}
+	handler := NewInvoiceHandler(service.NewInvoiceService(repo, nil))
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest("POST", "/api/v1/invoices", strings.NewReader(`{
+		"order_ids":[101],
+		"title":"Example Ltd",
+		"taxpayer_id":"AB123456"
+	}`))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	ctx.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 42})
+
+	handler.CreateApplication(ctx)
+
+	require.Equal(t, 400, recorder.Code)
+	require.Empty(t, repo.input.OrderIDs)
 }

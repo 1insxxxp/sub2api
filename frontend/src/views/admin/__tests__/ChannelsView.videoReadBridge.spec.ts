@@ -49,6 +49,11 @@ function mountView() {
           emits: ['update:modelValue'],
           template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option></select>'
         }),
+        PSelect: defineComponent({
+          props: ['modelValue', 'options'],
+          emits: ['update:modelValue'],
+          template: '<select :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option></select>'
+        }),
         Pagination: true,
         ConfirmDialog: true,
         EmptyState: true,

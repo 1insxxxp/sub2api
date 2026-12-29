@@ -1,61 +1,79 @@
 <template>
-  <BaseDialog
-    :show="show"
+  <PDialog
+    :open="show"
     :title="t('admin.announcements.readStatus')"
+    :close-label="t('common.close')"
     width="extra-wide"
-    @close="handleClose"
+    @update:open="!$event && handleClose()"
   >
-    <div class="space-y-4">
-      <div class="admin-toolbar-surface flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex-1">
-          <input
-            v-model="search"
-            type="text"
-            class="input"
-            :placeholder="t('admin.announcements.searchUsers')"
-            @input="handleSearch"
-          />
-        </div>
-        <button @click="load" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')">
-          <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-        </button>
+    <div class="announcement-read-status">
+      <div class="announcement-read-toolbar">
+        <PSearchInput
+          v-model="search"
+          :clear-label="t('common.clear')"
+          :placeholder="t('admin.announcements.searchUsers')"
+          :label="t('admin.announcements.searchUsers')"
+          @search="handleSearch"
+        />
+        <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="load" />
       </div>
 
-      <DataTable
+      <div class="announcement-read-mobile-sort">
+        <PSelect
+          :model-value="sortState.sort_by"
+          :options="sortOptions"
+          :label="t('common.sortBy')"
+          data-test="read-status-sort-by"
+          @update:model-value="handleSort(String($event), sortState.sort_order)"
+        />
+        <PIconButton
+          :icon="sortState.sort_order === 'asc' ? 'arrowUp' : 'arrowDown'"
+          :label="t(sortState.sort_order === 'asc' ? 'admin.usage.rechargeRanking.sortDesc' : 'admin.usage.rechargeRanking.sortAsc')"
+          data-test="read-status-sort-direction"
+          @click="handleSort(sortState.sort_by, sortState.sort_order === 'asc' ? 'desc' : 'asc')"
+        />
+      </div>
+
+      <PDataTable
         :columns="columns"
-        :data="items"
+        :rows="items"
+        row-key="user_id"
+        :caption="t('admin.announcements.readStatus')"
+        mobile-layout="records"
+        :desktop-from="768"
+        density="compact"
         :loading="loading"
-        :server-side-sort="true"
-        default-sort-key="email"
-        default-sort-order="asc"
-        @sort="handleSort"
+        :sort="tableSort"
+        @update:sort="handleTableSort"
       >
         <template #cell-email="{ value }">
-          <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+          <span class="read-identity">{{ value }}</span>
         </template>
 
         <template #cell-balance="{ value }">
-          <span class="font-medium text-gray-900 dark:text-white">${{ Number(value ?? 0).toFixed(2) }}</span>
+          <span class="read-balance">${{ Number(value ?? 0).toFixed(2) }}</span>
         </template>
 
         <template #cell-eligible="{ value }">
-          <span :class="['badge', value ? 'badge-success' : 'badge-gray']">
+          <PBadge :tone="value ? 'success' : 'neutral'">
             {{ value ? t('admin.announcements.eligible') : t('common.no') }}
-          </span>
+          </PBadge>
         </template>
 
         <template #cell-read_at="{ value }">
-          <span class="text-sm text-gray-500 dark:text-dark-400">
+          <span class="read-time">
             {{ value ? formatDateTime(value) : t('admin.announcements.unread') }}
           </span>
         </template>
-      </DataTable>
+      </PDataTable>
 
       <Pagination
         v-if="pagination.total > 0"
         :page="pagination.page"
         :total="pagination.total"
         :page-size="pagination.page_size"
+        :loading="loading"
+        passion
         @update:page="handlePageChange"
         @update:pageSize="handlePageSizeChange"
       />
@@ -63,10 +81,10 @@
 
     <template #footer>
       <div class="flex justify-end">
-        <button type="button" class="btn btn-secondary" @click="handleClose">{{ t('common.close') }}</button>
+        <PButton type="button" variant="ghost" @click="handleClose">{{ t('common.close') }}</PButton>
       </div>
     </template>
-  </BaseDialog>
+  </PDialog>
 </template>
 
 <script setup lang="ts">
@@ -76,13 +94,10 @@ import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import { formatDateTime } from '@/utils/format'
 import type { AnnouncementUserReadStatus } from '@/types'
-import type { Column } from '@/components/common/types'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PBadge, PButton, PDataTable, PDialog, PIconButton, PSearchInput, PSelect, type PDataTableColumn, type PDataTableSort } from '@/components/passion'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -113,13 +128,24 @@ const sortState = reactive({
 
 const items = ref<AnnouncementUserReadStatus[]>([])
 
-const columns = computed<Column[]>(() => [
-  { key: 'email', label: t('common.email'), sortable: true },
-  { key: 'username', label: t('admin.users.columns.username'), sortable: true },
-  { key: 'balance', label: t('common.balance'), sortable: true },
-  { key: 'eligible', label: t('admin.announcements.eligible') },
-  { key: 'read_at', label: t('admin.announcements.readAt') }
+const columns = computed<PDataTableColumn<AnnouncementUserReadStatus>[]>(() => [
+  { key: 'email', label: t('common.email'), sortable: true, mobileRole: 'identity' },
+  { key: 'username', label: t('admin.users.columns.username'), sortable: true, mobileRole: 'detail' },
+  { key: 'balance', label: t('common.balance'), sortable: true, mobileRole: 'summary', align: 'end' },
+  { key: 'eligible', label: t('admin.announcements.eligible'), mobileRole: 'status' },
+  { key: 'read_at', label: t('admin.announcements.readAt'), mobileRole: 'detail' }
 ])
+
+const sortOptions = computed(() => [
+  { value: 'email', label: t('common.email') },
+  { value: 'username', label: t('admin.users.columns.username') },
+  { value: 'balance', label: t('common.balance') }
+])
+
+const tableSort = computed<PDataTableSort>(() => ({
+  key: sortState.sort_by,
+  direction: sortState.sort_order
+}))
 
 let currentController: AbortController | null = null
 let searchDebounceTimer: number | null = null
@@ -213,12 +239,18 @@ function handleSort(key: string, order: 'asc' | 'desc') {
   load()
 }
 
-function handleSearch() {
+function handleTableSort(sort: PDataTableSort | null) {
+  if (sort) handleSort(sort.key, sort.direction)
+}
+
+function handleSearch({ reason }: { reason: 'input' | 'enter' | 'clear' }) {
   if (searchDebounceTimer) window.clearTimeout(searchDebounceTimer)
-  searchDebounceTimer = window.setTimeout(() => {
-    pagination.page = 1
-    load()
-  }, 300)
+  if (reason === 'input') {
+    searchDebounceTimer = window.setTimeout(() => handlePageChange(1), 300)
+  } else {
+    searchDebounceTimer = null
+    handlePageChange(1)
+  }
 }
 
 function handleClose() {
@@ -251,3 +283,18 @@ onUnmounted(() => {
   cancelPendingLoad()
 })
 </script>
+
+<style scoped>
+.announcement-read-status { display: grid; gap: var(--p-space-12); min-width: 0; }
+.announcement-read-toolbar { display: flex; align-items: center; gap: var(--p-space-8); min-width: 0; }
+.announcement-read-toolbar :deep(.p-query) { flex: 1 1 auto; min-width: 0; }
+.read-identity, .read-balance { color: var(--p-color-text); font-weight: 500; overflow-wrap: anywhere; }
+.read-balance, .read-time { font-variant-numeric: tabular-nums; }
+.read-time { color: var(--p-color-text-secondary); }
+.announcement-read-mobile-sort { display: none; align-items: center; gap: var(--p-space-8); min-width: 0; }
+.announcement-read-mobile-sort :deep(.p-select) { flex: 1 1 auto; min-width: 0; }
+
+@media (max-width: 767px) {
+  .announcement-read-mobile-sort { display: flex; }
+}
+</style>

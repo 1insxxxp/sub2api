@@ -1,13 +1,13 @@
 <template>
   <BaseDialog :show="show" :title="t('categoryDefaults.title')" width="wide" @close="requestClose">
     <div class="category-default-dialog space-y-4" :aria-busy="loading || busy">
-      <p class="text-sm leading-6 text-gray-500 dark:text-gray-400">{{ t('categoryDefaults.description') }}</p>
+      <p class="p-help">{{ t('categoryDefaults.description') }}</p>
 
       <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('categoryDefaults.title')">
-        <button
+        <PButton
           v-for="item in CATEGORY_DEFAULT_CATEGORIES"
           :key="item"
-          type="button"
+          variant="ghost"
           data-testid="category-default-category"
           :data-category="item"
           :aria-pressed="category === item"
@@ -15,22 +15,22 @@
           class="category-default-tab"
           :class="{ 'is-active': category === item }"
           @click="category = item"
-        >{{ t(`keys.providers.${item}`) }}</button>
+        >{{ t(`keys.providers.${item}`) }}</PButton>
       </div>
 
-      <div v-if="errorMessage" role="alert" class="rounded-md border border-red-200 px-3 py-2 text-sm leading-6 text-red-700 dark:border-red-900/70 dark:text-red-300">{{ errorMessage }}</div>
+      <PInlineAlert v-if="errorMessage" tone="danger" urgent>{{ errorMessage }}</PInlineAlert>
 
-      <div class="flex min-h-11 flex-wrap items-center justify-between gap-2 border-y border-gray-200/70 py-2 dark:border-dark-600">
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+      <div class="category-default-summary">
+        <div class="category-default-meta">
           <template v-if="config?.group_id">
-            <span class="font-medium text-gray-800 dark:text-gray-200">{{ t('categoryDefaults.published', { count: config.models_count }) }}</span>
+            <strong>{{ t('categoryDefaults.published', { count: config.models_count }) }}</strong>
             <span>{{ t('categoryDefaults.revision', { revision: config.revision }) }}</span>
           </template>
           <span v-else>{{ t('categoryDefaults.notConfigured') }}</span>
         </div>
-        <button
+        <PButton
           v-if="config?.group_id"
-          type="button"
+          variant="ghost"
           role="switch"
           data-testid="category-default-status"
           :aria-checked="config.enabled"
@@ -39,20 +39,20 @@
           class="category-default-status"
           @click="changeStatus"
         >
-          <span class="h-1.5 w-1.5 rounded-full" :class="config.enabled ? 'bg-emerald-500' : 'bg-gray-400'" />
+          <span class="category-default-dot" :class="{ 'is-enabled': config.enabled }" aria-hidden="true" />
           {{ t(config.enabled ? 'categoryDefaults.enabled' : 'categoryDefaults.disabled') }}
-        </button>
+        </PButton>
       </div>
 
-      <div v-if="config?.conflicts?.length" data-testid="category-default-live-conflicts" class="rounded-md border border-amber-200 px-3 py-2 text-xs leading-5 text-amber-800 dark:border-amber-800/70 dark:text-amber-300" role="status">
+      <PInlineAlert v-if="config?.conflicts?.length" data-testid="category-default-live-conflicts" tone="warning">
         <p>{{ t('categoryDefaults.liveConflictHint') }}</p>
         <ul class="mt-1 space-y-1">
           <li v-for="conflict in config.conflicts" :key="conflict.public_model" class="break-words">
             <strong class="font-mono font-medium">{{ conflict.public_model }}</strong> · {{ conflictSources(conflict).join('、') }}
           </li>
         </ul>
-      </div>
-      <div v-if="config?.unavailable_sources?.length" data-testid="category-default-unavailable-sources" class="text-xs leading-5 text-amber-700 dark:text-amber-400" role="status">
+      </PInlineAlert>
+      <div v-if="config?.unavailable_sources?.length" data-testid="category-default-unavailable-sources" class="category-default-warning" role="status">
         <p>{{ t('categoryDefaults.unavailableSourcesHint') }}</p>
         <ul>
           <li v-for="source in config.unavailable_sources" :key="source.source_group_id">
@@ -63,16 +63,15 @@
 
       <section>
         <div class="mb-2 flex items-center justify-between gap-3">
-          <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ t('categoryDefaults.sources') }}</h3>
-          <span class="text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ t('categoryDefaults.sourceCount', { count: selectedIds.length }) }}</span>
+          <h3>{{ t('categoryDefaults.sources') }}</h3>
+          <span class="p-help tabular-nums">{{ t('categoryDefaults.sourceCount', { count: selectedIds.length }) }}</span>
         </div>
-        <p class="mb-3 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ t('categoryDefaults.sourceHint') }}</p>
-        <div class="relative mb-2">
-          <Icon name="search" size="sm" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input v-model="search" type="search" class="input pl-9" :placeholder="t('categoryDefaults.search')" :aria-label="t('categoryDefaults.search')" />
+        <p class="p-help mb-3">{{ t('categoryDefaults.sourceHint') }}</p>
+        <div class="category-default-search">
+          <PSearchInput v-model="search" :placeholder="t('categoryDefaults.search')" :label="t('categoryDefaults.search')" :clear-label="t('common.clear')" />
         </div>
-        <div v-if="loading" class="py-8 text-center text-sm text-gray-400" role="status">{{ t('common.loading') }}</div>
-        <div v-else class="grid max-h-72 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">
+        <div v-if="loading" class="p-help py-8 text-center" role="status">{{ t('common.loading') }}</div>
+        <div v-else class="category-default-sources">
           <label v-for="candidate in filteredCandidates" :key="candidate.group.id" class="category-default-source" :class="{ 'is-selected': selectedIds.includes(candidate.group.id), 'is-disabled': !!candidate.invalid_reason && !selectedIds.includes(candidate.group.id) }">
             <input
               v-model="selectedIds"
@@ -81,56 +80,56 @@
               :disabled="busy || (!!candidate.invalid_reason && !selectedIds.includes(candidate.group.id))"
               data-testid="category-default-source"
               :data-source-id="candidate.group.id"
-              class="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 text-primary-500 focus:ring-primary-500 dark:border-dark-500"
+              class="category-default-checkbox"
             />
             <span class="min-w-0 flex-1">
-              <span class="block break-words text-[13px] font-medium leading-5 text-gray-900 dark:text-gray-100">{{ candidate.group.name }}</span>
-              <span class="mt-0.5 block text-xs leading-5 text-gray-500 dark:text-gray-400">{{ candidate.invalid_reason || t('categoryDefaults.availableModels', { count: candidate.models_count }) }}</span>
+              <span class="category-default-source-name">{{ candidate.group.name }}</span>
+              <span class="p-help mt-0.5 block">{{ candidate.invalid_reason || t('categoryDefaults.availableModels', { count: candidate.models_count }) }}</span>
             </span>
           </label>
-          <p v-if="filteredCandidates.length === 0" class="col-span-full py-6 text-center text-sm text-gray-400">{{ t('categoryDefaults.noSources') }}</p>
+          <p v-if="filteredCandidates.length === 0" class="p-help col-span-full py-6 text-center">{{ t('categoryDefaults.noSources') }}</p>
         </div>
-        <div v-if="missingSourceIds.length" class="mt-2 space-y-2 text-xs leading-5 text-amber-700 dark:text-amber-400">
+        <div v-if="missingSourceIds.length" class="category-default-warning mt-2 space-y-2">
           <p>{{ t('categoryDefaults.missingSources') }}</p>
           <p v-for="id in missingSourceIds" :key="id">{{ sourceName(id) }}</p>
         </div>
       </section>
 
-      <section v-if="preview" data-testid="category-default-preview-result" class="border-t border-gray-200/70 pt-4 dark:border-dark-600" aria-live="polite">
-        <h3 class="mb-3 text-sm font-semibold text-gray-900 dark:text-gray-100">{{ t('categoryDefaults.previewTitle') }}</h3>
+      <section v-if="preview" data-testid="category-default-preview-result" class="category-default-preview" aria-live="polite">
+        <h3 class="mb-3">{{ t('categoryDefaults.previewTitle') }}</h3>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div v-for="kind in changeKinds" :key="kind" class="category-default-count">
-            <span class="block text-xs text-gray-500 dark:text-gray-400">{{ t(`categoryDefaults.${kind}`) }}</span>
-            <strong class="mt-1 block text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ preview[kind].length }}</strong>
+            <span class="p-help block">{{ t(`categoryDefaults.${kind}`) }}</span>
+            <strong class="mt-1 block text-lg font-semibold tabular-nums">{{ preview[kind].length }}</strong>
           </div>
         </div>
-        <div v-if="preview.conflicts.length" data-testid="category-default-conflicts" class="mt-3 rounded-md border border-red-200 p-3 dark:border-red-900/70" role="alert">
-          <p class="text-xs leading-5 text-red-700 dark:text-red-300">{{ t('categoryDefaults.conflictHint') }}</p>
+        <PInlineAlert v-if="preview.conflicts.length" data-testid="category-default-conflicts" class="mt-3" tone="danger" urgent>
+          <p>{{ t('categoryDefaults.conflictHint') }}</p>
           <ul class="mt-2 space-y-2 text-xs">
             <li v-for="conflict in preview.conflicts" :key="conflict.public_model" class="break-words">
-              <strong class="font-mono font-medium text-red-800 dark:text-red-200">{{ conflict.public_model }}</strong>
-              <span class="mt-0.5 block text-gray-500 dark:text-gray-400">{{ conflictSources(conflict).join('、') }}</span>
+              <strong class="font-mono font-medium">{{ conflict.public_model }}</strong>
+              <span class="p-help mt-0.5 block">{{ conflictSources(conflict).join('、') }}</span>
             </li>
           </ul>
-        </div>
+        </PInlineAlert>
         <details v-for="kind in changedKinds" :key="kind" class="mt-2 text-xs">
-          <summary class="cursor-pointer py-2 text-gray-600 dark:text-gray-300">{{ t(`categoryDefaults.${kind}`) }} · {{ preview[kind].length }}</summary>
-          <ul class="max-h-40 space-y-1 overflow-y-auto rounded-md bg-gray-50/80 px-3 py-2 dark:bg-black/10">
+          <summary class="category-default-details">{{ t(`categoryDefaults.${kind}`) }} · {{ preview[kind].length }}</summary>
+          <ul class="category-default-models max-h-40 space-y-1 overflow-y-auto px-3 py-2">
             <li v-for="model in preview[kind]" :key="`${model.source_group_id}:${model.public_model}`" class="flex flex-wrap justify-between gap-x-3 gap-y-0.5 py-1">
-              <span class="min-w-0 break-words font-mono text-gray-900 dark:text-gray-100">{{ model.public_model }}</span>
-              <span class="text-gray-500 dark:text-gray-400">{{ sourceName(model.source_group_id) }}</span>
+              <span class="min-w-0 break-words font-mono">{{ model.public_model }}</span>
+              <span class="p-help">{{ sourceName(model.source_group_id) }}</span>
             </li>
           </ul>
         </details>
       </section>
-      <p class="text-xs leading-5 text-gray-500 dark:text-gray-400">{{ t('categoryDefaults.previewHint') }}</p>
+      <p class="p-help">{{ t('categoryDefaults.previewHint') }}</p>
     </div>
 
     <template #footer>
-      <div class="flex flex-wrap justify-end gap-2">
-        <button type="button" class="btn btn-secondary" :disabled="busy" @click="requestClose">{{ t('common.cancel') }}</button>
-        <button type="button" class="btn btn-secondary" data-testid="category-default-preview" :disabled="loading || busy || selectedIds.length === 0" @click="buildPreview">{{ t('categoryDefaults.previewAction') }}</button>
-        <button type="button" class="btn btn-primary" data-testid="category-default-publish" :disabled="!canPublish" @click="publish">{{ t(publishing ? 'categoryDefaults.publishing' : 'categoryDefaults.publishAction') }}</button>
+      <div class="category-default-actions">
+        <PButton :disabled="busy" @click="requestClose">{{ t('common.cancel') }}</PButton>
+        <PButton data-testid="category-default-preview" :disabled="loading || busy || selectedIds.length === 0" @click="buildPreview">{{ t('categoryDefaults.previewAction') }}</PButton>
+        <PButton variant="primary" data-testid="category-default-publish" :disabled="!canPublish" @click="publish">{{ t(publishing ? 'categoryDefaults.publishing' : 'categoryDefaults.publishAction') }}</PButton>
       </div>
     </template>
   </BaseDialog>
@@ -140,7 +139,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PInlineAlert, PSearchInput } from '@/components/passion'
 import { categoryDefaultGroupsAPI, type CategoryDefaultCandidate, type CategoryDefaultConfig, type CategoryDefaultConflict, type CategoryDefaultPreview } from '@/api/admin/categoryDefaultGroups'
 import { CATEGORY_DEFAULT_CATEGORIES, type CategoryDefaultCategory } from '@/utils/categoryDefaultGroups'
 
@@ -262,24 +261,29 @@ watch([() => props.show, category], load, { immediate: true })
 </script>
 
 <style scoped>
-.category-default-tab {
-  min-height: 2.75rem;
-  padding: 0.5rem 0.85rem;
-  border: 1px solid rgb(148 163 184 / 20%);
-  border-radius: 6px;
-  color: var(--workspace-text-secondary, #64748b);
-  font-size: 0.8125rem;
-  transition: color 150ms, border-color 150ms, background-color 150ms;
-}
-.category-default-tab.is-active { color: rgb(var(--brand-rgb) / 1); border-color: rgb(var(--brand-rgb) / 45%); background: rgb(var(--brand-rgb) / 6%); }
-.category-default-status { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.5rem; padding: 0 0.5rem; font-size: 0.75rem; color: #64748b; }
-.category-default-source { display: flex; min-width: 0; align-items: flex-start; gap: 0.65rem; padding: 0.7rem 0.8rem; border: 1px solid rgb(148 163 184 / 20%); border-radius: 6px; background: linear-gradient(130deg, rgb(255 255 255 / 92%), rgb(255 255 255 / 55%)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 2px 4px rgb(15 23 42 / 3%); cursor: pointer; }
-.category-default-source.is-selected { border-color: rgb(var(--brand-rgb) / 50%); }
+.category-default-dialog { min-width: 0; color: var(--p-color-text); overflow-wrap: anywhere; }
+.category-default-dialog h3 { font: var(--p-type-body); font-weight: 600; }
+.category-default-tab.is-active { color: var(--p-color-text); background: var(--p-color-active); }
+.category-default-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--p-space-8); padding-block: var(--p-space-8); border-block: 1px solid var(--p-color-border-subtle); }
+.category-default-meta { display: flex; flex-wrap: wrap; gap: var(--p-space-4) var(--p-space-12); color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.category-default-meta strong { color: var(--p-color-text); font-weight: 500; }
+.category-default-dot { width: 6px; height: 6px; margin-right: var(--p-space-8); border-radius: 50%; background: var(--p-color-text-disabled); }
+.category-default-dot.is-enabled { background: var(--p-color-success); }
+.category-default-warning { color: var(--p-color-warning); font: var(--p-type-caption); }
+.category-default-search { margin-bottom: var(--p-space-8); }
+.category-default-sources { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-8); max-height: 18rem; overflow-y: auto; overscroll-behavior: contain; }
+.category-default-source { display: flex; min-width: 0; min-height: var(--p-size-touch-target); align-items: flex-start; gap: var(--p-space-12); padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); cursor: pointer; transition: background-color var(--p-motion-control); }
+.category-default-source:hover { background: var(--p-color-hover); }
+.category-default-source.is-selected { border-color: var(--p-color-border-control); background: var(--p-color-active); }
 .category-default-source.is-disabled { cursor: not-allowed; opacity: 0.55; }
-.category-default-count { border-radius: 6px; padding: 0.65rem 0.75rem; background: rgb(148 163 184 / 6%); }
-.dark .category-default-source { background: linear-gradient(130deg, rgb(255 255 255 / 4%), rgb(255 255 255 / 1%)); border-color: rgb(255 255 255 / 11%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%); }
-.dark .category-default-source.is-selected { border-color: rgb(var(--brand-rgb) / 60%); }
-.dark .category-default-status { color: #94a3b8; }
-.category-default-tab:focus-visible, .category-default-status:focus-visible { outline: 2px solid rgb(var(--brand-rgb) / 70%); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .category-default-tab { transition: none; } }
+.category-default-checkbox { flex: 0 0 auto; width: 16px; height: 16px; margin-top: var(--p-space-4); accent-color: var(--p-color-primary); }
+.category-default-source-name { display: block; font: var(--p-type-body); font-weight: 500; }
+.category-default-count { padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); }
+.category-default-preview { padding-top: var(--p-space-16); border-top: 1px solid var(--p-color-border-subtle); }
+.category-default-details { display: flex; min-height: var(--p-size-touch-target); align-items: center; color: var(--p-color-text-secondary); cursor: pointer; }
+.category-default-models { background: var(--p-color-surface-muted); border-radius: var(--p-radius-control); }
+.category-default-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--p-space-8); }
+@media (min-width: 640px) { .category-default-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .category-default-actions > * { flex: 1 1 auto; } }
+@media (prefers-reduced-motion: reduce) { .category-default-source { transition: none; } }
 </style>

@@ -89,11 +89,11 @@ function shareProgress(value: number) { return Math.max(0, Math.min(sharePercent
 .group-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--p-space-12); margin: 0; padding: 0; list-style: none; }
 .group-row-wrap { min-width: 0; border-radius: var(--p-radius-surface); border: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); }
 .group-row-wrap:hover { border-color: var(--p-color-border-control); }
-.group-row-wrap.selected { border-color: var(--p-color-brand); }
+.group-row-wrap.selected { border-color: var(--p-color-border-control); background: var(--p-color-active); }
 .group-row { display: grid; height: 100%; width: 100%; gap: var(--p-space-12); padding: var(--p-space-16); text-align: start; border-radius: inherit; }
 .group-row-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--p-space-8); min-width: 0; }
 .group-rank, .group-row-heading svg { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
-.selected .group-row-heading svg { color: var(--p-color-brand); }
+.selected .group-row-heading svg { color: var(--p-color-text); }
 .group-row-heading strong { overflow-wrap: anywhere; font: var(--p-type-label); }
 .group-readings { display: grid; align-self: end; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-12); }
 .group-reading { min-width: 0; }

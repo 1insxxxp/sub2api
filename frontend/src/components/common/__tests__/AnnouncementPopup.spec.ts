@@ -61,9 +61,12 @@ describe('AnnouncementPopup', () => {
       updated_at: '2026-07-24T07:30:00Z',
     }
 
-    const wrapper = mount(AnnouncementPopup)
+    const wrapper = mount(AnnouncementPopup, { attachTo: document.body })
     await wrapper.vm.$nextTick()
 
+    const drawer = document.body.querySelector<HTMLDialogElement>('.announcement-popup-dialog')
+    expect(drawer?.open).toBe(true)
+    expect(drawer?.dataset.side).toBe('right')
     const content = document.body.querySelector('.markdown-body')
     expect(content?.querySelector('h2')?.textContent).toBe('Markdown heading')
     expect(content?.querySelector('h3')?.textContent).toBe('HTML heading')
@@ -85,12 +88,14 @@ describe('AnnouncementPopup', () => {
     const store = useAnnouncementStore()
     const dismissPopup = vi.spyOn(store, 'dismissPopup')
     const wrapper = mount(AnnouncementPopup, {
+      attachTo: document.body,
       props: {
         announcement,
         preview: true,
       },
     })
 
+    expect(document.body.querySelector('.announcement-popup-dialog')?.getAttribute('data-side')).toBe('right')
     expect(document.body.textContent).toContain('Preview announcement')
     expect(document.body.querySelector('.markdown-body h2')?.textContent).toBe('Preview heading')
     expect(document.body.querySelector('.markdown-body script')).toBeNull()
@@ -106,7 +111,7 @@ describe('AnnouncementPopup', () => {
     expect(dismissPopup).not.toHaveBeenCalled()
 
     await wrapper.setProps({ announcement: null })
-    expect(document.body.style.overflow).toBe('')
+    expect(document.body.querySelector('.announcement-popup-dialog')?.hasAttribute('open')).toBe(false)
     wrapper.unmount()
   })
 
@@ -114,7 +119,7 @@ describe('AnnouncementPopup', () => {
     const store = useAnnouncementStore()
     store.currentPopup = announcement
     const dismissPopup = vi.spyOn(store, 'dismissPopup').mockResolvedValue()
-    const wrapper = mount(AnnouncementPopup)
+    const wrapper = mount(AnnouncementPopup, { attachTo: document.body })
 
     const dismissButton = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="announcement-popup-dismiss"]',

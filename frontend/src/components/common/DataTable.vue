@@ -190,7 +190,7 @@
       'is-scrollable': isScrollable
     }"
   >
-    <table class="w-full min-w-max">
+    <table class="w-full min-w-max" :class="{ 'is-column-resizable': resizableColumns }">
       <thead class="table-header admin-data-table-head">
         <tr>
           <th
@@ -216,6 +216,7 @@
             :class="[
               'sticky-header-cell py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-dark-400',
               getAdaptivePaddingClass(),
+              { 'data-table-resizable-header': resizableColumns },
               { 'cursor-pointer hover:bg-gray-100 dark:hover:bg-dark-700': column.sortable },
               getStickyColumnClass(column, index),
               column.class
@@ -274,6 +275,26 @@
                 </svg>
               </span>
             </div>
+            <span
+              v-if="resizableColumns"
+              class="data-table-column-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              tabindex="0"
+              :aria-label="t('common.resizeColumn', { column: column.label })"
+              :aria-valuemin="getColumnMinWidth(column)"
+              :aria-valuemax="getColumnMaxWidth(column)"
+              :aria-valuenow="getColumnCurrentWidth(column)"
+              :title="t('common.resizeColumnHelp')"
+              @pointerdown.stop.prevent="beginColumnResize($event, column)"
+              @pointermove.stop="moveColumnResize($event, column)"
+              @pointerup.stop="finishColumnResize($event)"
+              @pointercancel.stop="finishColumnResize($event)"
+              @lostpointercapture.stop="finishColumnResize($event)"
+              @keydown.stop="handleColumnResizeKeydown($event, column)"
+              @click.stop
+              @dblclick.stop.prevent="resetColumnWidth(column)"
+            />
           </th>
         </tr>
       </thead>
@@ -588,6 +609,8 @@ interface Props {
   selectable?: boolean
   /** CSS breakpoint at which the desktop table becomes the compact mobile/card layout. */
   desktopBreakpoint?: number
+  /** Enable desktop-only pointer and keyboard column resizing. */
+  resizableColumns?: boolean
   /** Selected row keys. Keys outside the current data page are preserved. */
   selectedKeys?: Array<string | number>
   /** Accessible label for a row selection checkbox. */
@@ -613,6 +636,7 @@ const props = withDefaults(defineProps<Props>(), {
   serverSideSort: false,
   selectable: false,
   desktopBreakpoint: 768,
+  resizableColumns: false,
   selectedKeys: () => []
 })
 
@@ -624,6 +648,13 @@ const isDesktopViewport = ref(
 const sortKey = ref<string>('')
 const sortOrder = ref<'asc' | 'desc'>('asc')
 const actionsExpanded = ref(false)
+const columnWidthOverrides = ref<Record<string, number>>({})
+const columnResizeSession = ref<{
+  key: string
+  pointerId: number
+  startX: number
+  startWidth: number
+} | null>(null)
 
 const mobileFields = computed(() => {
   const find = (key?: string) => dataColumns.value.find(column => column.key === key)
@@ -752,10 +783,79 @@ const getHeaderContentAlignmentClass = (column: Column) => {
   return 'justify-start'
 }
 
-const getColumnWidthStyle = (column: Column) => ({
-  ...(column.width ? { width: `${column.width}px` } : {}),
-  ...(column.minWidth ? { minWidth: `${column.minWidth}px` } : {})
-})
+const getColumnMinWidth = (column: Column) => Math.max(40, column.minWidth ?? 56)
+const getColumnMaxWidth = (column: Column) => Math.max(getColumnMinWidth(column), column.maxWidth ?? 1600)
+const getColumnCurrentWidth = (column: Column) => Math.round(
+  columnWidthOverrides.value[column.key] ?? column.width ?? getColumnMinWidth(column)
+)
+
+const getColumnWidthStyle = (column: Column) => {
+  const width = columnWidthOverrides.value[column.key] ?? column.width
+  return {
+    ...(width ? { width: `${width}px` } : {}),
+    ...(column.minWidth ? { minWidth: `${column.minWidth}px` } : {}),
+    ...(column.maxWidth ? { maxWidth: `${column.maxWidth}px` } : {})
+  }
+}
+
+function beginColumnResize(event: PointerEvent, column: Column) {
+  if (!props.resizableColumns || event.button !== 0) return
+  const header = (event.currentTarget as HTMLElement).parentElement
+  const measuredWidth = header?.getBoundingClientRect().width ?? 0
+  const startWidth = Math.min(getColumnMaxWidth(column), Math.max(
+    getColumnMinWidth(column),
+    columnWidthOverrides.value[column.key] ?? column.width ?? measuredWidth
+  ))
+  columnWidthOverrides.value = { ...columnWidthOverrides.value, [column.key]: startWidth }
+  columnResizeSession.value = {
+    key: column.key,
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startWidth
+  }
+  ;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
+}
+
+function moveColumnResize(event: PointerEvent, column: Column) {
+  const session = columnResizeSession.value
+  if (!session || session.key !== column.key || session.pointerId !== event.pointerId) return
+  const width = Math.min(getColumnMaxWidth(column), Math.max(
+    getColumnMinWidth(column),
+    session.startWidth + event.clientX - session.startX
+  ))
+  columnWidthOverrides.value = { ...columnWidthOverrides.value, [column.key]: Math.round(width) }
+}
+
+function finishColumnResize(event: PointerEvent) {
+  const session = columnResizeSession.value
+  if (!session || session.pointerId !== event.pointerId) return
+  columnResizeSession.value = null
+  const handle = event.currentTarget as HTMLElement
+  if (handle.hasPointerCapture?.(event.pointerId)) handle.releasePointerCapture(event.pointerId)
+}
+
+function resetColumnWidth(column: Column) {
+  const next = { ...columnWidthOverrides.value }
+  delete next[column.key]
+  columnWidthOverrides.value = next
+}
+
+function handleColumnResizeKeydown(event: KeyboardEvent, column: Column) {
+  if (event.key === 'Home') {
+    event.preventDefault()
+    resetColumnWidth(column)
+    return
+  }
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  event.preventDefault()
+  const step = event.shiftKey ? 64 : 16
+  const direction = event.key === 'ArrowRight' ? 1 : -1
+  const width = Math.min(getColumnMaxWidth(column), Math.max(
+    getColumnMinWidth(column),
+    getColumnCurrentWidth(column) + direction * step
+  ))
+  columnWidthOverrides.value = { ...columnWidthOverrides.value, [column.key]: width }
+}
 
 const isNullishOrEmpty = (value: any) => value === null || value === undefined || value === ''
 
@@ -1344,6 +1444,36 @@ tbody tr:hover .sticky-col {
 .dark .admin-table-mobile-content { color: #f3f4f6; }
 .dark .admin-data-table-head,
 .dark .admin-table-body { background: #111827; }
+
+.is-column-resizable { table-layout: fixed; }
+.data-table-resizable-header { padding-right: 12px; }
+.data-table-column-resizer {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.data-table-column-resizer::after {
+  position: absolute;
+  top: 5px;
+  right: 3px;
+  bottom: 5px;
+  width: 1px;
+  background: transparent;
+  content: '';
+}
+.data-table-column-resizer:hover::after,
+.data-table-column-resizer:focus-visible::after,
+.data-table-column-resizer:active::after {
+  background: var(--p-color-border-strong, #9ca3af);
+}
+.data-table-column-resizer:focus-visible { outline: none; }
+.data-table-column-resizer:focus-visible::after { width: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .admin-table-skeleton { animation: none; }

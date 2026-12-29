@@ -296,5 +296,5 @@ function handleNavKeydown(event: KeyboardEvent, currentKey: string): void {
 .channel-option { border-radius: var(--p-radius-control); padding: 10px; }
 .channel-option:hover { background: var(--p-color-hover); }
 .channel-option:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
-.channel-option[aria-selected="true"] { background: var(--p-color-brand-soft); color: var(--p-color-brand); }
+.channel-option[aria-selected="true"] { background: var(--p-color-active); color: var(--p-color-text); }
 </style>

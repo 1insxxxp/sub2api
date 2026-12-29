@@ -53,6 +53,9 @@
       <MonitorSettingsPanel v-if="adminMonitorTab === 'v2'" />
 
       <TablePageLayout passion v-else>
+      <template #header>
+        <PPageHeader :title="t('admin.channelMonitor.title')" />
+      </template>
       <template #filters>
         <MonitorFiltersBar
           v-model:search="searchQuery"
@@ -202,7 +205,7 @@
 </style>
 
 <script setup lang="ts">
-import { PButton, PEmptyState, PIcon, PSwitch } from '@/components/passion'
+import { PButton, PEmptyState, PIcon, PPageHeader, PSwitch } from '@/components/passion'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

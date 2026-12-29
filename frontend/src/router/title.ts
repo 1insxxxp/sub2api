@@ -25,10 +25,7 @@ export function resolveDocumentTitle(routeTitle: unknown, siteName?: string, tit
 }
 
 export interface RouteTitleOptions {
-  /**
-   * 站点计费模式（见 utils/billingMode.ts）。/purchase 的标题与描述随之切换：
-   * 仅充值 → 「充值」，仅订阅 → 「订阅」，缺省/两者都有 → 「充值/订阅」。
-   */
+  /** Site billing mode remains available for callers with route-specific billing copy. */
   billingMode?: SiteBillingMode
 }
 
@@ -37,12 +34,11 @@ export interface RouteMetaKeys {
   descriptionKey?: string
 }
 
-/** /purchase 路由名，与 router/index.ts 中的声明保持一致。 */
+/** /purchase route name, kept as a stable public identifier for callers. */
 export const PURCHASE_ROUTE_NAME = 'PurchaseSubscription'
 
 /**
- * 解析路由的 i18n 标题/描述 key。绝大多数路由直接取 meta；
- * /purchase 随站点计费模式切换文案，AppHeader 与 document.title 共用这一处判断。
+ * 解析路由的 i18n 标题/描述 key。
  */
 export function resolveRouteMetaKeys(
   route: Pick<RouteLocationNormalizedLoaded, 'name' | 'meta'>,

@@ -4,6 +4,7 @@ import { nextTick } from 'vue'
 
 import type { ApiKey } from '@/types'
 import { keysAPI } from '@/api'
+import { PCombobox } from '@/components/passion'
 import KeysView from '../KeysView.vue'
 
 const {
@@ -850,7 +851,7 @@ describe('user KeysView column settings', () => {
 
     await trigger.trigger('click')
 
-    expect(wrapper.get('.fixed.z-\\[100000020\\]').attributes('style')).toContain('left: 536px')
+    expect(wrapper.get('.fixed.z-\\[100000020\\]').attributes('style')).toContain('left: 376px')
     expect(wrapper.find('[data-test="group-selector-backdrop"]').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -1089,7 +1090,8 @@ describe('user KeysView column settings', () => {
       { id: 13, name: 'Shared group 13', platform: 'openai', key_display_category: 'image', rate_multiplier: 1, subscription_type: 'standard' },
       { id: 14, name: 'Shared group 14', platform: 'gemini', tag: 'image', rate_multiplier: 1, subscription_type: 'standard' },
     ]
-    const groupSelect = (wrapper: VueWrapper) => wrapper.findComponent('[data-tour="key-form-group"]')
+    const groupSelect = (wrapper: VueWrapper) => wrapper.findAllComponents(PCombobox)
+      .find((combobox) => combobox.find('[data-tour="key-form-group"]').exists())!
     const optionIds = (wrapper: VueWrapper) => groupSelect(wrapper).props('options').map((option: { value: number }) => option.value)
     const chooseProvider = (wrapper: VueWrapper, value: string) => wrapper.get(`input[name="key-provider"][value="${value}"]`).setValue()
     const openCreate = async () => {
@@ -1100,6 +1102,32 @@ describe('user KeysView column settings', () => {
 
     beforeEach(() => {
       getAvailableGroups.mockResolvedValue(availableGroups)
+    })
+
+    it('keeps effective rate and peak details visible while searching key groups', async () => {
+      getAvailableGroups.mockResolvedValue([{
+        id: 1,
+        name: 'Shared group',
+        platform: 'anthropic',
+        rate_multiplier: 2,
+        subscription_type: 'standard',
+        peak_rate_enabled: true,
+        peak_start: '14:00',
+        peak_end: '18:00',
+        peak_rate_multiplier: 3,
+      }])
+      const wrapper = await openCreate()
+      const selector = groupSelect(wrapper)
+      const input = selector.get<HTMLInputElement>('[data-tour="key-form-group"]')
+
+      expect(selector.props('options')[0].displayLabel).toBe('Shared group · 2x · 14:00-18:00 ×3')
+      await input.trigger('click')
+      await input.setValue('shared')
+      expect(selector.findAll('[role="option"]')).toHaveLength(1)
+      await selector.get('[role="option"]').trigger('click')
+      expect(input.element.value).toBe('Shared group · 2x · 14:00-18:00 ×3')
+      expect(keysAPI.create).not.toHaveBeenCalled()
+      wrapper.unmount()
     })
 
     it('blocks stale or over-precise amounts, and allows blank quota with disabled windows', async () => {

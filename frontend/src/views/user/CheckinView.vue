@@ -1,157 +1,142 @@
 <template>
   <AppLayout>
     <div v-bind="appearance" data-workspace-page="checkin" class="passion-ui user-workspace checkin-page">
-      <PPageHeader :title="t('checkin.pageTitle')" :description="t('checkin.pageDescription')">
-        <template #actions>
-          <PButton variant="secondary" size="compact" :disabled="!status" @click="goToToday">
-            <template #leading><Icon name="calendar" size="sm" /></template>
-            {{ t('checkin.today') }}
-          </PButton>
-        </template>
-      </PPageHeader>
+      <PPageHeader :title="t('checkin.pageTitle')" />
+      <div v-if="loading" class="checkin-loading" role="status">
+        <span class="p-visually-hidden">{{ t('checkin.loadingStatus') }}</span>
+        <PSkeleton width="9rem" height="1.75rem" />
+        <PSkeleton width="60%" />
+        <PSkeleton :lines="5" height="2.75rem" shape="rect" />
+      </div>
+      <div v-else-if="loadError" class="checkin-load-error" role="alert">
+        <p>{{ t('checkin.statusUnavailable') }}</p>
+        <PButton variant="secondary" size="compact" @click="loadStatus">{{ t('common.retry') }}</PButton>
+      </div>
 
-    <div v-if="loading" class="checkin-loading" role="status">
-      <span class="checkin-spinner" aria-hidden="true" />
-      {{ t('checkin.loadingStatus') }}
-    </div>
-    <div v-else-if="loadError" class="checkin-load-error" role="alert">
-      <p>{{ t('checkin.statusUnavailable') }}</p>
-      <PButton variant="secondary" size="compact" @click="loadStatus">{{ t('common.retry') }}</PButton>
-    </div>
-
-    <template v-else-if="status">
-      <section class="checkin-stats" :aria-label="t('checkin.summaryLabel')">
-        <PStat :label="t('checkin.streakCount')" :value="status.current_streak" :unit="t('checkin.days', { count: status.current_streak })" />
-        <PStat :label="t('checkin.totalDays')" :value="status.lifetime_checkin_days" :unit="t('checkin.days', { count: status.lifetime_checkin_days })" />
-        <PStat :label="t('checkin.monthCheckins')" :value="monthCheckinCount" />
-      </section>
-
-      <div class="checkin-workspace">
-        <section class="checkin-calendar-panel" :aria-label="t('checkin.calendarLabel')">
-          <header class="checkin-calendar-header">
-            <div class="checkin-month-copy">
-              <h2>{{ monthLabel }}</h2>
-              <p>{{ t('checkin.calendarHistory') }}</p>
-            </div>
-            <div class="checkin-month-controls">
-              <button
-                type="button"
-                class="checkin-month-button"
-                :disabled="!canGoPreviousMonth"
-                :aria-label="t('checkin.previousMonth')"
-                @click="changeMonth(-1)"
-              ><Icon name="chevronLeft" size="sm" /></button>
-              <button
-                type="button"
-                class="checkin-month-button"
-                :disabled="!canGoNextMonth"
-                :aria-label="t('checkin.nextMonth')"
-                @click="changeMonth(1)"
-              ><Icon name="chevronRight" size="sm" /></button>
-            </div>
-          </header>
-
-          <div class="checkin-calendar-grid" role="grid" :aria-label="monthLabel">
-            <div v-for="weekday in weekdayLabels" :key="weekday" class="checkin-weekday" role="columnheader">
-              {{ weekday }}
-            </div>
-            <span v-for="blank in leadingBlankCount" :key="`blank-${blank}`" class="checkin-calendar-blank" aria-hidden="true" />
-            <button
-              v-for="cell in monthDays"
-              :key="cell.date"
-              type="button"
-              role="gridcell"
-              class="checkin-calendar-day"
-              :class="{
-                'is-checked': checkedDates.has(cell.date),
-                'is-today': cell.date === todayKey,
-                'is-selected': cell.date === selectedDate,
-                'is-out-of-range': !cell.available || cell.date > todayKey,
-              }"
-              :disabled="!cell.available || cell.date > todayKey"
-              :aria-label="calendarDayLabel(cell.date)"
-              :aria-selected="cell.date === selectedDate"
-              @click="selectedDate = cell.date"
-            >
-              <span class="checkin-day-number">{{ cell.day }}</span>
-              <span v-if="checkedDates.has(cell.date)" class="checkin-day-check" aria-hidden="true">
-                <Icon name="check" size="xs" />
-              </span>
-              <span v-else-if="cell.date === todayKey" class="checkin-day-today-dot" aria-hidden="true" />
-            </button>
+      <template v-else-if="status">
+        <section class="checkin-overview" aria-labelledby="checkin-overview-title">
+          <div class="checkin-overview-copy" aria-live="polite">
+            <h2 id="checkin-overview-title">
+              <PIcon :name="status.checked_in ? 'checkCircle' : 'gift'" />
+              {{ status.checked_in ? t('checkin.creditedToday') : basePreview ? t('checkin.todayBaseReward') : t('checkin.todayReward') }}
+            </h2>
+            <strong v-if="rewardText" class="checkin-amount" data-test="checkin-overview-reward">{{ rewardText }}</strong>
+            <strong v-else class="checkin-state">{{ canCheckin ? t('checkin.todayReady') : t('checkin.unavailable') }}</strong>
           </div>
-
-          <footer class="checkin-calendar-legend">
-            <span><i class="legend-check" aria-hidden="true"><Icon name="check" size="xs" /></i>{{ t('checkin.calendarLegendChecked') }}</span>
-            <span><i class="legend-today" aria-hidden="true" />{{ t('checkin.calendarLegendToday') }}</span>
-          </footer>
+          <div class="checkin-overview-meta">
+            <p v-if="status.enabled && !status.blacklisted && status.streak_enabled !== false && status.next_streak_rule?.lottery_attempts" class="checkin-next-streak">
+              <PIcon name="sparkles" size="small" />
+              {{ t('checkin.nextStreakLottery', { day: status.next_streak_rule.day, count: status.next_streak_rule.lottery_attempts }) }}
+            </p>
+          </div>
+          <PButton v-if="canCheckin" data-test="checkin-submit" variant="primary" size="comfortable"
+            :loading="submitting" class="checkin-submit-button" @click="handleCheckin">
+            <template #leading><PIcon name="calendar" /></template>
+            {{ t('checkin.action') }}
+          </PButton>
+          <span v-else-if="status.checked_in" class="checkin-complete"><PIcon name="check" />{{ t('checkin.checked') }}</span>
         </section>
 
-        <aside class="checkin-detail-panel" aria-live="polite">
-          <div class="checkin-detail-heading">
-            <span class="checkin-detail-icon"><Icon :name="selectedRecord ? 'check' : 'calendar'" size="md" /></span>
-            <div class="min-w-0">
-              <p>{{ t('checkin.selectedDay') }}</p>
-              <h2>{{ selectedDateLabel }}</h2>
+        <div class="checkin-workspace">
+          <section class="checkin-calendar-panel" :aria-label="t('checkin.calendarLabel')">
+            <div class="checkin-stats" role="group" :aria-label="t('checkin.summaryLabel')">
+              <PStat :label="t('checkin.totalRewardAmount')" :value="status.lifetime_reward_amount ?? 0" :format-value="formatUsd" animated="updates" />
+              <PStat :label="t('checkin.streakCount')" :value="status.current_streak" :unit="t('checkin.dayUnit')" animated="updates" />
+              <PStat :label="t('checkin.totalDays')" :value="status.lifetime_checkin_days" :unit="t('checkin.dayUnit')" animated="updates" />
+              <PStat :label="t('checkin.monthRewardTotal')" :value="monthRewardTotal" :format-value="formatUsd" animated="updates" />
             </div>
-            <span v-if="selectedDate === todayKey" class="checkin-today-badge">{{ t('checkin.today') }}</span>
-          </div>
-
-          <template v-if="selectedRecord">
-            <div class="checkin-selected-reward">
-              <span>{{ t('checkin.checkedReward') }}</span>
-              <strong>{{ formatUsd(recordReward(selectedRecord)) }}</strong>
-            </div>
-            <dl class="checkin-record-details">
-              <div><dt>{{ t('checkin.streakDay', { day: selectedRecord.streak_day }) }}</dt><dd>{{ t('checkin.days', { count: selectedRecord.streak_day }) }}</dd></div>
-              <div v-if="selectedRecord.base_reward_amount > 0"><dt>{{ t('checkin.baseReward') }}</dt><dd>{{ formatUsd(selectedRecord.base_reward_amount) }}</dd></div>
-              <div v-if="selectedRecord.bonus_reward_amount > 0"><dt>{{ t('checkin.streakBonus') }}</dt><dd>{{ formatUsd(selectedRecord.bonus_reward_amount) }}</dd></div>
-              <div v-if="selectedRecord.usage_rebate_amount > 0"><dt>{{ t('checkin.usageRebate') }}</dt><dd>{{ formatUsd(selectedRecord.usage_rebate_amount) }}</dd></div>
-              <div v-if="selectedRecord.lottery_attempts_reward"><dt>{{ t('checkin.lotteryAttempts') }}</dt><dd>{{ selectedRecord.lottery_attempts_reward }}</dd></div>
-              <div v-if="selectedRecord.reward_campaign_name"><dt>{{ t('checkin.rewardCampaign') }}</dt><dd>{{ selectedRecord.reward_campaign_name }}</dd></div>
-            </dl>
-          </template>
-
-          <template v-else-if="selectedDate === todayKey">
-            <p v-if="!status.enabled" class="checkin-status-note">{{ t('checkin.checkinDisabled') }}</p>
-            <p v-else-if="status.blacklisted" class="checkin-status-note">{{ t('checkin.unavailable') }}</p>
-            <p v-else-if="status.eligible === false" class="checkin-status-note">{{ eligibilityMessage }}</p>
-            <p v-else class="checkin-status-note">{{ t('checkin.cardHint') }}</p>
-
-            <div v-if="status.enabled && !status.blacklisted && eligibilityCriteria.length" class="checkin-criteria">
-              <div v-for="criterion in eligibilityCriteria" :key="criterion.key" class="checkin-criterion">
-                <div class="checkin-criterion-label"><span>{{ criterion.label }}</span><strong>{{ formatUsd(criterion.current) }} / {{ formatUsd(criterion.min) }}</strong></div>
-                <div class="checkin-criterion-track"><span :style="{ width: `${criterion.percent}%` }" /></div>
+            <header class="checkin-calendar-header">
+              <h2 aria-live="polite">{{ monthLabel }}</h2>
+              <div class="checkin-month-controls" role="group" :aria-label="t('checkin.calendarLabel')">
+                <PButton variant="secondary" size="compact" @click="goToToday">{{ t('checkin.today') }}</PButton>
+                <PIconButton icon="chevronLeft" size="compact" :disabled="!canGoPreviousMonth" :label="t('checkin.previousMonth')" @click="changeMonth(-1)" />
+                <PIconButton icon="chevronRight" size="compact" :disabled="!canGoNextMonth" :label="t('checkin.nextMonth')" @click="changeMonth(1)" />
               </div>
+            </header>
+            <div class="checkin-calendar-grid" role="group" :aria-label="monthLabel">
+              <span v-for="weekday in weekdayLabels" :key="weekday" class="checkin-weekday" aria-hidden="true">{{ weekday }}</span>
+              <span v-for="blank in leadingBlankCount" :key="`blank-${blank}`" class="checkin-calendar-blank" aria-hidden="true" />
+              <button v-for="cell in monthDays" :key="cell.date" type="button" class="checkin-calendar-day"
+                :class="{ 'is-checked': checkedDates.has(cell.date), 'is-today': cell.date === todayKey, 'is-selected': cell.date === selectedDate }"
+                :disabled="!cell.available || cell.date > todayKey"
+                :aria-label="calendarDayLabel(cell.date)" :aria-pressed="cell.date === selectedDate"
+                :aria-current="cell.date === todayKey ? 'date' : undefined" @click="selectedDate = cell.date">
+                <span class="checkin-day-number">{{ cell.day }}</span>
+                <span v-if="calendarRecord(cell.date)" class="checkin-day-reward" data-test="checkin-day-reward">
+                  {{ formatUsd(recordReward(calendarRecord(cell.date)!)) }}
+                </span>
+                <span v-if="checkedDates.has(cell.date)" class="checkin-day-check"><PIcon name="check" size="small" /></span>
+                <span v-if="cell.date === todayKey" class="checkin-day-today-dot" aria-hidden="true" />
+              </button>
             </div>
-            <div v-if="status.enabled && !status.blacklisted && status.min_daily_usage_count" class="checkin-daily-criterion">
-              <span>{{ t('checkin.dailyUsageCriterion') }}</span>
-              <strong>{{ status.today_usage_count || 0 }} / {{ status.min_daily_usage_count }}</strong>
-              <div class="checkin-criterion-track"><span :style="{ width: `${dailyUsageProgress}%` }" /></div>
+            <div class="checkin-calendar-legend">
+              <span><PIcon name="check" size="small" />{{ t('checkin.calendarLegendChecked') }}</span>
+              <span><i aria-hidden="true" />{{ t('checkin.calendarLegendToday') }}</span>
             </div>
 
-            <PButton
-              v-if="status.enabled && !status.blacklisted"
-              data-test="checkin-submit"
-              variant="primary"
-              :loading="submitting"
-              :disabled="status.checked_in || status.eligible === false"
-              class="checkin-submit-button"
-              @click="handleCheckin"
-            >
-              <template #leading><Icon :name="status.checked_in ? 'check' : 'gift'" size="sm" /></template>
-              {{ status.checked_in ? t('checkin.checked') : status.eligible === false ? t('checkin.unavailable') : t('checkin.action') }}
-            </PButton>
-            <div v-if="status.next_streak_rule" class="checkin-next-streak">
-              <Icon name="sparkles" size="sm" />
-              <span>{{ t('checkin.nextStreakLottery', { day: status.next_streak_rule.day, count: status.next_streak_rule.lottery_attempts || 0 }) }}</span>
-            </div>
-          </template>
+            <section v-if="selectedRecord || selectedDate !== todayKey" class="checkin-selection" aria-live="polite" :aria-label="t('checkin.selectedDay')">
+              <div class="checkin-selected-reward">
+                <h3>{{ selectedDateLabel }}</h3>
+                <strong v-if="selectedRecord" :aria-label="t('checkin.checkedReward')">{{ formatUsd(recordReward(selectedRecord)) }}</strong>
+              </div>
+              <dl v-if="selectedRecord" class="checkin-record-details">
+                <div><dt>{{ t('checkin.streakCount') }}</dt><dd>{{ t('checkin.streakDay', { day: selectedRecord.streak_day ?? status.current_streak }) }}</dd></div>
+                <div v-if="selectedRecord.base_reward_amount"><dt>{{ t('checkin.tierReward') }}</dt><dd>{{ formatUsd(selectedRecord.base_reward_amount) }}</dd></div>
+                <div v-if="selectedRecord.bonus_reward_amount"><dt>{{ t('checkin.streakBonus') }}</dt><dd>{{ formatUsd(selectedRecord.bonus_reward_amount) }}</dd></div>
+                <div v-if="selectedRecord.usage_rebate_amount"><dt>{{ t('checkin.usageRebate') }}</dt><dd>{{ formatUsd(selectedRecord.usage_rebate_amount) }}</dd></div>
+                <div v-if="selectedRecord.lottery_attempts_reward"><dt>{{ t('checkin.lotteryAttempts') }}</dt><dd>{{ selectedRecord.lottery_attempts_reward }}</dd></div>
+                <div v-if="selectedRecord.reward_campaign_name"><dt>{{ t('checkin.rewardCampaign') }}</dt><dd>{{ selectedRecord.reward_campaign_name }}</dd></div>
+              </dl>
+              <p v-else>{{ t('checkin.notCheckedIn') }}</p>
+            </section>
+          </section>
 
-          <p v-else class="checkin-status-note">{{ t('checkin.notCheckedIn') }}</p>
-        </aside>
-      </div>
-    </template>
+          <aside class="checkin-detail-panel" :aria-label="consumptionBased ? t('checkin.rewardRulesTitle') : t('checkin.eligibilityTitle')"
+            :data-test="consumptionBased ? 'consumption-reward-rules' : undefined">
+            <section v-if="consumptionBased" class="checkin-reward-rules">
+              <h2><PIcon name="gift" />{{ t('checkin.rewardRulesTitle') }}</h2>
+              <p>{{ t('checkin.rewardRulesBasis') }}</p>
+              <table class="checkin-rule-tiers">
+                <thead><tr><th scope="col">{{ t('checkin.previousDayUsage') }}</th><th scope="col">{{ t('checkin.tierReward') }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="tier in rewardTiers" :key="tier.label" :aria-current="tier === selectedTier ? 'true' : undefined">
+                    <th scope="row">
+                      {{ t(tier.label) }}
+                      <PIcon v-if="tier === selectedTier" name="checkCircle" size="small" :label="t('checkin.currentTier')" />
+                    </th>
+                    <td>{{ t(tier.reward) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="checkin-rebate"><strong>{{ t('checkin.rewardRuleRebate') }}</strong><span>{{ t('checkin.rewardRuleRebateValue') }}</span></div>
+            </section>
+
+            <section class="checkin-eligibility">
+              <h2>{{ consumptionBased ? t('checkin.rewardRuleEligibility') : t('checkin.eligibilityTitle') }}</h2>
+              <p>{{ eligibilityRule }}</p>
+              <div v-if="eligibilityCriteria.length" class="checkin-rule-progress" data-test="checkin-rule-progress">
+                <div v-for="criterion in eligibilityCriteria" :key="criterion.key" class="checkin-rule-progress-item">
+                  <div class="checkin-rule-progress-label">
+                    <span>{{ criterion.label }}</span>
+                    <strong>{{ formatUsd(criterion.current) }} / {{ formatUsd(criterion.min) }}</strong>
+                  </div>
+                  <PProgress :label="criterion.label" :value="criterion.percent"
+                    :value-text="t('checkin.criterionProgress', { current: formatUsd(criterion.current), min: formatUsd(criterion.min) })" />
+                </div>
+              </div>
+              <div v-if="!consumptionBased && status.enabled && !status.blacklisted && !status.whitelist_exempt && status.min_daily_usage_count"
+                class="checkin-daily-criterion">
+                <div class="checkin-rule-progress-label">
+                  <span>{{ t('checkin.dailyUsageCriterion') }}</span>
+                  <strong v-if="!status.daily_usage_count_exempt">{{ status.today_usage_count || 0 }} / {{ status.min_daily_usage_count }}</strong>
+                </div>
+                <p v-if="status.daily_usage_count_exempt">{{ t('checkin.dailyUsageWeekdayExempt') }}</p>
+                <PProgress v-else :label="t('checkin.dailyUsageCriterion')" :value="dailyUsageProgress" />
+              </div>
+            </section>
+          </aside>
+        </div>
+      </template>
     </div>
   </AppLayout>
 </template>
@@ -163,8 +148,7 @@ import { getCheckinStatus, submitCheckin, type CheckinRecord, type CheckinStatus
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAppStore, useAuthStore } from '@/stores'
 import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
-import { PButton, PPageHeader, PStat } from '@/components/passion'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PIcon, PIconButton, PPageHeader, PProgress, PSkeleton, PStat } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 
 const { t, locale } = useI18n()
@@ -180,14 +164,54 @@ const visibleMonth = ref('')
 let requestId = 0
 
 const todayKey = computed(() => status.value?.checkin_date || '')
-const records = computed(() => status.value?.recent_records ?? [])
-const checkedDates = computed(() => {
-  const dates = new Set(records.value.map((record) => record.checkin_date))
-  if (status.value?.checked_in && todayKey.value) dates.add(todayKey.value)
-  return dates
+const consumptionBased = computed(() => status.value?.reward_mode === 'consumption_based')
+const canCheckin = computed(() => {
+  const current = status.value
+  return current?.enabled && !current.blacklisted && current.eligible && !current.checked_in
 })
-const selectedRecord = computed(() => records.value.find((record) => record.checkin_date === selectedDate.value))
-const monthCheckinCount = computed(() => records.value.filter((record) => record.checkin_date.startsWith(visibleMonth.value.slice(0, 7))).length)
+const basePreview = computed(() => {
+  if (!canCheckin.value || !consumptionBased.value) return ''
+  const min = status.value?.estimated_base_reward_min
+  const max = status.value?.estimated_base_reward_max
+  if (min == null || max == null || max <= 0) return ''
+  return min === max ? formatUsd(min) : `${formatUsd(min)}–${formatUsd(max)}`
+})
+const rewardText = computed(() => status.value?.checked_in ? formatUsd(recordReward(status.value)) : basePreview.value)
+
+// These thresholds only highlight the explanatory row. Reward estimates come from the server.
+const rewardTiers = [
+  { below: 0.1, label: 'checkin.rewardRuleUnderTenCents', reward: 'checkin.rewardRuleUnavailable' },
+  { below: 5, label: 'checkin.rewardRuleTenCentsToFive', reward: 'checkin.rewardRuleFixedTenCents' },
+  { below: 50, label: 'checkin.rewardRuleFiveToFifty', reward: 'checkin.rewardRuleRandomTenToFifty' },
+  { below: 100, label: 'checkin.rewardRuleFiftyToHundred', reward: 'checkin.rewardRuleRandomFiftyToOne' },
+  { below: Infinity, label: 'checkin.rewardRuleHundredPlus', reward: 'checkin.rewardRuleRandomOneToFive' },
+]
+const records = computed(() => status.value?.recent_records ?? [])
+const recordsByDate = computed(() => {
+  const map = new Map<string, CheckinRecord | CheckinStatus>()
+
+  for (const record of records.value) {
+    map.set(record.checkin_date, record)
+  }
+
+  if (status.value?.checked_in && todayKey.value && !map.has(todayKey.value)) {
+    map.set(todayKey.value, status.value)
+  }
+
+  return map
+})
+const checkedDates = computed(() => new Set(recordsByDate.value.keys()))
+const selectedRecord = computed(() => recordsByDate.value.get(selectedDate.value))
+const selectedTier = computed(() => {
+  const usage = selectedDate.value === todayKey.value
+    ? status.value?.previous_day_usage_amount ?? selectedRecord.value?.previous_day_usage_amount
+    : selectedRecord.value?.previous_day_usage_amount
+  return usage == null ? undefined : rewardTiers.find(tier => usage < tier.below)
+})
+const calendarMonthKey = computed(() => visibleMonth.value || todayKey.value.slice(0, 7))
+const monthRewardTotal = computed(() => [...recordsByDate.value].reduce((total, [date, record]) => (
+  date.startsWith(calendarMonthKey.value) ? total + recordReward(record) : total
+), 0))
 const minRecordDate = computed(() => records.value.reduce((earliest, record) => record.checkin_date < earliest ? record.checkin_date : earliest, todayKey.value || '9999-99-99'))
 const canGoPreviousMonth = computed(() => Boolean(minRecordDate.value && visibleMonth.value > minRecordDate.value.slice(0, 7)))
 const canGoNextMonth = computed(() => Boolean(todayKey.value && visibleMonth.value < todayKey.value.slice(0, 7)))
@@ -225,7 +249,23 @@ const eligibilityCriteria = computed(() => {
     { key: 'usage', label: t('checkin.usageCriterion'), min: Number(current.min_total_usage_usd || 0), current: Number(current.total_usage_usd || 0) },
     { key: 'recharge', label: t('checkin.rechargeCriterion'), min: Number(current.min_total_recharge_usd || 0), current: Number(current.total_recharge_usd || 0) },
   ]
-  return values.filter((item) => item.min > 0).map((item) => ({ ...item, percent: Math.min(100, item.current / item.min * 100) }))
+  return values.filter((item) => item.min > 0).map((item) => ({ ...item, percent: Math.max(0, Math.min(100, item.current / item.min * 100)) }))
+})
+const eligibilityRule = computed(() => {
+  const current = status.value
+  if (!current) return ''
+  if (current.whitelist_exempt) return t('checkin.rewardRuleWhitelistExempt')
+  const usageMin = Number(current.min_total_usage_usd || 0)
+  const rechargeMin = Number(current.min_total_recharge_usd || 0)
+  if (usageMin > 0 && rechargeMin > 0) {
+    return t('checkin.rewardRuleEitherThreshold', {
+      usage: formatUsd(usageMin),
+      recharge: formatUsd(rechargeMin),
+    })
+  }
+  if (usageMin > 0) return t('checkin.rewardRuleUsageThreshold', { amount: formatUsd(usageMin) })
+  if (rechargeMin > 0) return t('checkin.rewardRuleRechargeThreshold', { amount: formatUsd(rechargeMin) })
+  return t('checkin.rewardRuleNoThreshold')
 })
 const dailyUsageProgress = computed(() => {
   const current = status.value
@@ -233,28 +273,6 @@ const dailyUsageProgress = computed(() => {
   if (current.whitelist_exempt || current.daily_usage_count_exempt) return 100
   return Math.min(100, Number(current.today_usage_count || 0) / current.min_daily_usage_count * 100)
 })
-const eligibilityMessage = computed(() => {
-  const current = status.value
-  if (!current) return ''
-  if (current.whitelist_exempt) return t('checkin.whitelistExempt')
-  if (current.ineligible_reason === 'insufficient_daily_usage') {
-    if (current.daily_usage_count_exempt) return t('checkin.dailyUsageWeekdayExempt')
-    return t('checkin.dailyUsagePending', { min: current.min_daily_usage_count || 0, current: current.today_usage_count || 0 })
-  }
-  const usageEnabled = current.min_total_usage_usd > 0
-  const rechargeEnabled = current.min_total_recharge_usd > 0
-  if (usageEnabled && rechargeEnabled) return t(current.eligible ? 'checkin.eligibilityEitherSatisfied' : 'checkin.eligibilityEitherPending')
-  if (usageEnabled) {
-    const params = { min: formatUsd(current.min_total_usage_usd), current: formatUsd(current.total_usage_usd) }
-    return t(current.eligible ? 'checkin.eligibilitySatisfied' : 'checkin.eligibilityPending', params)
-  }
-  if (rechargeEnabled) {
-    const params = { min: formatUsd(current.min_total_recharge_usd), current: formatUsd(current.total_recharge_usd) }
-    return t(current.eligible ? 'checkin.eligibilityRechargeSatisfied' : 'checkin.eligibilityRechargePending', params)
-  }
-  return t('checkin.eligibilityNoThreshold')
-})
-
 async function loadStatus() {
   const id = ++requestId
   loading.value = true
@@ -273,11 +291,12 @@ async function loadStatus() {
 }
 
 async function handleCheckin() {
-  if (!status.value || submitting.value || status.value.checked_in || status.value.eligible === false) return
+  if (!canCheckin.value || submitting.value) return
   submitting.value = true
   try {
     const result = await submitCheckin()
     status.value = result
+    goToToday()
     if (authStore.user && Number.isFinite(result.balance_after)) {
       authStore.user = { ...authStore.user, balance: result.balance_after }
     }
@@ -288,6 +307,7 @@ async function handleCheckin() {
     const code = extractApiErrorCode(error)
     const checkinErrorCodes = [
       'CHECKIN_BROWSER_COOKIE_REQUIRED', 'CHECKIN_REVIEW_REQUIRED', 'CHECKIN_REVIEW_REJECTED',
+      'CHECKIN_INSUFFICIENT_PREVIOUS_DAY_USAGE',
       'CHECKIN_INVITATION_IP_REVIEW_REQUIRED', 'CHECKIN_INVITATION_IP_REVIEW_REJECTED',
       'CHECKIN_CONFIRMED_IDENTITY_REVIEW_REQUIRED', 'CHECKIN_CONFIRMED_IDENTITY_REVIEW_REJECTED',
       'CHECKIN_SHARED_IP_REVIEW_REQUIRED', 'CHECKIN_SHARED_IP_REVIEW_REJECTED',
@@ -304,7 +324,9 @@ async function handleCheckin() {
 function changeMonth(delta: number) {
   const next = new Date(visibleYear.value, visibleMonthNumber.value - 1 + delta, 1)
   visibleMonth.value = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`
-  selectedDate.value = `${visibleMonth.value}-01`
+  selectedDate.value = visibleMonth.value === todayKey.value.slice(0, 7)
+    ? todayKey.value
+    : [...monthDays.value].reverse().find(cell => checkedDates.value.has(cell.date))?.date ?? `${visibleMonth.value}-01`
 }
 
 function goToToday() {
@@ -316,7 +338,13 @@ function goToToday() {
 function calendarDayLabel(date: string) {
   const parsed = parseDateKey(date)
   const dateLabel = new Intl.DateTimeFormat(locale.value, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(parsed)
-  return checkedDates.value.has(date) ? `${dateLabel}, ${t('checkin.checked')}` : dateLabel
+  const record = calendarRecord(date)
+  const rewardLabel = record ? `, ${formatUsd(recordReward(record))}` : ''
+  return checkedDates.value.has(date) ? `${dateLabel}, ${t('checkin.checked')}${rewardLabel}` : dateLabel
+}
+
+function calendarRecord(date: string) {
+  return recordsByDate.value.get(date)
 }
 
 function parseDateKey(value: string) {
@@ -328,7 +356,7 @@ function formatUsd(value: number | null | undefined) {
   return `$${(Number.isFinite(value) ? Number(value) : 0).toFixed(2)}`
 }
 
-function recordReward(record: CheckinRecord) {
+function recordReward(record: CheckinRecord | CheckinStatus) {
   return Number(record.total_reward_amount ?? record.reward_amount ?? 0)
 }
 
@@ -336,86 +364,195 @@ onMounted(() => void loadStatus())
 </script>
 
 <style scoped>
-.checkin-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-16); width: 100%; min-width: 0; max-width: 88rem; margin: 0 auto; }
+.checkin-page {
+  --rule: 1px solid var(--p-color-border-subtle);
+  --muted: var(--p-color-text-secondary);
+  --inset: var(--p-space-24);
+  container-type: inline-size;
+  width: 100%;
+  gap: 0;
+  font-variant-numeric: tabular-nums;
+}
 .checkin-loading,
-.checkin-load-error { display: flex; min-height: 12rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.875rem; color: var(--p-color-text-secondary); font-size: 0.875rem; }
-.checkin-load-error p { margin: 0; }
-.checkin-spinner { width: 1.5rem; height: 1.5rem; border: 2px solid var(--p-color-border-subtle); border-top-color: var(--p-color-brand); border-radius: 50%; animation: checkin-spin 700ms linear infinite; }
-.checkin-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--p-space-12); }
-.checkin-workspace { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 0.8fr); align-items: start; gap: var(--p-space-16); }
-.checkin-calendar-panel,
-.checkin-detail-panel { min-width: 0; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); box-shadow: none; }
-.checkin-calendar-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.125rem; border-bottom: 1px solid var(--p-color-border-subtle); }
-.checkin-month-copy { min-width: 0; }
-.checkin-month-copy h2 { margin: 0; color: var(--p-color-text); font-size: 1rem; font-weight: 600; }
-.checkin-month-copy p { margin: 0.25rem 0 0; color: var(--p-color-text-secondary); font-size: 0.75rem; }
-.checkin-month-controls { display: flex; flex: 0 0 auto; gap: 0.375rem; }
-.checkin-month-button { display: grid; width: 2.25rem; height: 2.25rem; place-items: center; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control, 0.5rem); color: var(--p-color-text-secondary); }
-.checkin-month-button:hover:not(:disabled) { background: var(--p-color-hover); color: var(--p-color-text); }
-.checkin-month-button:disabled { cursor: not-allowed; opacity: 0.38; }
-.checkin-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.375rem; padding: 0.75rem 1rem; }
-.checkin-weekday { display: grid; min-height: 2rem; place-items: center; color: var(--p-color-text-tertiary); font-size: 0.6875rem; font-weight: 600; }
-.checkin-calendar-blank { min-height: 3rem; }
-.checkin-calendar-day { position: relative; display: flex; min-width: 0; min-height: 3rem; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 0.5rem; color: var(--p-color-text); font-size: 0.8125rem; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
-.checkin-calendar-day:hover:not(:disabled) { background: var(--p-color-hover); }
-.checkin-calendar-day.is-checked { border-color: color-mix(in srgb, var(--p-color-brand) 20%, transparent); background: color-mix(in srgb, var(--p-color-brand) 8%, transparent); color: var(--p-color-brand); font-weight: 600; }
-.checkin-calendar-day.is-today { box-shadow: inset 0 0 0 1px var(--p-color-brand); }
-.checkin-calendar-day.is-selected { background: var(--p-color-brand); color: var(--p-color-on-brand, white); box-shadow: none; }
-.checkin-calendar-day.is-selected.is-checked { background: var(--p-color-brand); }
-.checkin-calendar-day.is-out-of-range { cursor: not-allowed; color: var(--p-color-text-tertiary); opacity: 0.42; }
-.checkin-day-number { position: relative; z-index: 1; }
-.checkin-day-check { position: absolute; right: 0.35rem; bottom: 0.25rem; display: grid; width: 0.875rem; height: 0.875rem; place-items: center; border-radius: 50%; background: var(--p-color-brand); color: var(--p-color-on-brand, white); }
-.checkin-calendar-day.is-selected .checkin-day-check { background: var(--p-color-on-brand, white); color: var(--p-color-brand); }
-.checkin-day-today-dot { position: absolute; right: 0.45rem; bottom: 0.35rem; width: 0.375rem; height: 0.375rem; border-radius: 50%; background: var(--p-color-brand); }
-.checkin-calendar-day.is-selected .checkin-day-today-dot { background: currentColor; }
-.checkin-calendar-legend { display: flex; flex-wrap: wrap; gap: 1rem; padding: 0.75rem 1.125rem 1rem; border-top: 1px solid var(--p-color-border-subtle); color: var(--p-color-text-secondary); font-size: 0.6875rem; }
-.checkin-calendar-legend > span { display: inline-flex; align-items: center; gap: 0.4rem; }
-.checkin-calendar-legend i { display: inline-grid; width: 1rem; height: 1rem; place-items: center; border-radius: 50%; font-style: normal; }
-.legend-check { background: var(--p-color-brand); color: var(--p-color-on-brand, white); }
-.legend-today { border: 1px solid var(--p-color-brand); }
-.checkin-detail-panel { padding: 1rem; }
-.checkin-detail-heading { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 1rem; border-bottom: 1px solid var(--p-color-border-subtle); }
-.checkin-detail-icon { display: grid; width: 2.5rem; height: 2.5rem; flex: 0 0 auto; place-items: center; border: 1px solid color-mix(in srgb, var(--p-color-brand) 18%, transparent); border-radius: 0.625rem; background: color-mix(in srgb, var(--p-color-brand) 7%, transparent); color: var(--p-color-brand); }
-.checkin-detail-heading > div { flex: 1; }
-.checkin-detail-heading p { margin: 0 0 0.125rem; color: var(--p-color-text-secondary); font-size: 0.6875rem; }
-.checkin-detail-heading h2 { overflow: hidden; margin: 0; color: var(--p-color-text); font-size: 0.875rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.checkin-today-badge { flex: 0 0 auto; padding: 0.2rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, var(--p-color-brand) 10%, transparent); color: var(--p-color-brand); font-size: 0.6875rem; font-weight: 600; }
-.checkin-selected-reward { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; padding: 1rem 0; }
-.checkin-selected-reward span { color: var(--p-color-text-secondary); font-size: 0.75rem; }
-.checkin-selected-reward strong { color: var(--p-color-text); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
-.checkin-record-details { margin: 0; border-top: 1px solid var(--p-color-border-subtle); }
-.checkin-record-details > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.625rem 0; border-bottom: 1px solid var(--p-color-border-subtle); font-size: 0.75rem; }
-.checkin-record-details dt { color: var(--p-color-text-secondary); }
-.checkin-record-details dd { margin: 0; color: var(--p-color-text); font-weight: 500; text-align: right; }
-.checkin-status-note { margin: 1rem 0; color: var(--p-color-text-secondary); font-size: 0.8125rem; line-height: 1.55; }
-.checkin-criteria { display: grid; gap: 0.875rem; margin: 1rem 0; }
-.checkin-criterion-label { display: flex; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.375rem; color: var(--p-color-text-secondary); font-size: 0.6875rem; }
-.checkin-criterion-label strong { color: var(--p-color-text); font-variant-numeric: tabular-nums; font-weight: 500; }
-.checkin-criterion-track { overflow: hidden; height: 0.375rem; border-radius: 999px; background: var(--p-color-hover); }
-.checkin-criterion-track > span { display: block; height: 100%; border-radius: inherit; background: var(--p-color-brand); transition: width 180ms ease; }
-.checkin-daily-criterion { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem 0.75rem; margin: 1rem 0; color: var(--p-color-text-secondary); font-size: 0.6875rem; }
-.checkin-daily-criterion strong { color: var(--p-color-text); font-variant-numeric: tabular-nums; font-weight: 500; }
-.checkin-daily-criterion .checkin-criterion-track { grid-column: 1 / -1; }
-.checkin-submit-button { width: 100%; margin-top: 0.875rem; }
-.checkin-next-streak { display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 1rem; padding: 0.625rem; border: 1px solid var(--p-color-border-subtle); border-radius: 0.5rem; color: var(--p-color-text-secondary); font-size: 0.6875rem; line-height: 1.45; }
-.checkin-next-streak :deep(svg) { flex: 0 0 auto; color: var(--p-color-brand); }
-@keyframes checkin-spin { to { transform: rotate(360deg); } }
-@media (max-width: 767px) {
-  .checkin-stats { gap: var(--p-space-8); }
-  .checkin-stats :deep(.p-stat) { min-width: 0; padding: 0.625rem; }
-  .checkin-stats :deep(.p-stat dt) { font-size: 0.625rem; }
-  .checkin-stats :deep(.p-stat dd) { overflow-wrap: anywhere; font-size: 1rem; }
-  .checkin-workspace { grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); }
-  .checkin-calendar-header { padding-inline: 0.75rem; }
-  .checkin-calendar-grid { gap: 0.125rem; padding-inline: 0.5rem; }
+.checkin-load-error { display: grid; gap: var(--p-space-16); padding-block: var(--p-space-24); }
+.checkin-load-error { min-height: 14rem; place-content: center; justify-items: center; color: var(--muted); }
+.checkin-overview {
+  display: grid;
+  grid-template-columns: minmax(13rem, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--p-space-24);
+  padding-block: var(--p-space-8) var(--p-space-24);
+  border-bottom: var(--rule);
+}
+.checkin-overview h2,
+.checkin-detail-panel h2,
+.checkin-complete,
+.checkin-next-streak,
+.checkin-calendar-legend span { display: flex; align-items: center; gap: var(--p-space-6); }
+.checkin-overview h2 { font: var(--p-type-label); color: var(--muted); }
+.checkin-amount,
+.checkin-state { display: block; margin-top: var(--p-space-6); font: var(--p-type-page); }
+.checkin-amount { font-size: 1.875rem; line-height: 1.2; white-space: nowrap; }
+.checkin-overview-meta {
+  display: grid;
+  gap: var(--p-space-6);
+  color: var(--muted);
+  font: var(--p-type-label);
+  font-weight: 400;
+}
+.checkin-next-streak :deep(svg),
+.checkin-overview h2 :deep(svg),
+.checkin-complete { color: var(--p-color-brand); }
+.checkin-complete { font: var(--p-type-label); white-space: nowrap; }
+.checkin-submit-button { min-width: 8rem; }
+
+.checkin-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(20rem, 1fr);
+  align-items: start;
+  margin-top: var(--p-space-24);
+}
+.checkin-calendar-panel { min-width: 0; padding-right: var(--inset); }
+.checkin-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: var(--p-space-20); border-bottom: var(--rule); }
+.checkin-stats :deep(.p-stat) { display: flex; flex-direction: column; justify-content: space-between; }
+.checkin-stats :deep(.p-stat + .p-stat) { padding-left: var(--inset); border-left: var(--rule); }
+.checkin-stats :deep(.p-stat small) { color: var(--muted); }
+.checkin-calendar-header,
+.checkin-selected-reward,
+.checkin-rule-progress-label { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-8); }
+.checkin-calendar-header { margin-block: var(--p-space-16) var(--p-space-8); }
+.checkin-month-controls { display: flex; align-items: center; gap: var(--p-space-4); flex: none; }
+.checkin-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: var(--rule);
+  border-left: var(--rule);
+}
+.checkin-weekday,
+.checkin-calendar-blank,
+.checkin-calendar-day {
+  display: grid;
+  min-width: 0;
+  place-items: center;
+  border-right: var(--rule);
+  border-bottom: var(--rule);
+}
+.checkin-weekday { min-height: 2.25rem; padding-block: var(--p-space-6); color: var(--muted); font: var(--p-type-caption); }
+.checkin-calendar-blank { min-height: var(--p-space-48); }
+.checkin-calendar-day {
+  position: relative;
+  min-height: 3.75rem;
+  border-radius: var(--p-radius-control);
+  align-content: center;
+  gap: 2px;
+  padding: var(--p-space-4);
+  font-weight: 500;
+  transition: background-color var(--p-motion-control), border-color var(--p-motion-control);
+}
+.checkin-day-number { line-height: 1.1; }
+.checkin-day-reward {
+  color: var(--p-color-brand);
+  font-size: .6875rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.checkin-calendar-day.is-selected .checkin-day-reward { color: var(--p-color-text); }
+.checkin-calendar-day:disabled { color: var(--p-color-text-disabled); cursor: default; opacity: .72; }
+.checkin-calendar-day.is-checked { background: color-mix(in srgb, var(--p-color-brand) 8%, transparent); color: var(--p-color-brand); }
+.checkin-calendar-day.is-today { box-shadow: inset 0 0 0 1px var(--p-color-brand); color: var(--p-color-brand); }
+.checkin-calendar-day.is-selected { background: var(--p-color-active); color: var(--p-color-text); box-shadow: inset 0 0 0 1px var(--p-color-border-control); }
+.checkin-day-check { position: absolute; bottom: 3px; right: 4px; display: flex; }
+.checkin-day-check :deep(svg) { width: 13px; height: 13px; stroke-width: 2.25; }
+.checkin-day-today-dot,
+.checkin-calendar-legend i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.checkin-day-today-dot { position: absolute; bottom: 5px; }
+.checkin-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--p-space-6) var(--p-space-16);
+  margin-top: var(--p-space-16);
+  color: var(--muted);
+  font: var(--p-type-caption);
+}
+.checkin-calendar-legend :deep(svg), .checkin-calendar-legend i { color: var(--p-color-brand); }
+.checkin-selection { margin-top: var(--p-space-16); padding-top: var(--p-space-16); border-top: var(--rule); }
+.checkin-selected-reward h3 { margin: 0; font: var(--p-type-label); }
+.checkin-selected-reward strong { font: var(--p-type-section); white-space: nowrap; }
+.checkin-record-details { display: flex; flex-wrap: wrap; gap: var(--p-space-6) var(--p-space-16); margin-top: var(--p-space-8); font: var(--p-type-caption); }
+.checkin-record-details > div { display: flex; gap: var(--p-space-6); }
+.checkin-record-details dt { flex: none; color: var(--muted); }
+.checkin-record-details dd { font-weight: 500; }
+
+.checkin-detail-panel { min-width: 0; padding-left: var(--inset); border-left: var(--rule); }
+.checkin-detail-panel p,
+.checkin-selection p { margin-top: var(--p-space-6); color: var(--muted); font: var(--p-type-label); font-weight: 400; }
+.checkin-rule-tiers {
+  width: 100%;
+  margin-top: var(--p-space-16);
+  border-collapse: separate;
+  border-spacing: 0;
+  font: var(--p-type-label);
+}
+.checkin-rule-tiers :is(th, td) { padding: 10px var(--p-space-8); font-weight: 400; text-align: left; }
+.checkin-rule-tiers :last-child:is(th, td) { text-align: right; }
+.checkin-rule-tiers thead th { color: var(--muted); font: var(--p-type-caption); border-bottom: var(--rule); }
+.checkin-rule-tiers td { font-weight: 500; }
+.checkin-rule-tiers [aria-current] > * { color: var(--p-color-text); background: var(--p-color-active); font-weight: 600; }
+.checkin-rule-tiers [aria-current] th { border-radius: var(--p-radius-control) 0 0 var(--p-radius-control); }
+.checkin-rule-tiers [aria-current] td { border-radius: 0 var(--p-radius-control) var(--p-radius-control) 0; }
+.checkin-rule-tiers :deep(svg) { display: inline; margin-left: 2px; vertical-align: -3px; }
+.checkin-rebate { display: flex; align-items: baseline; gap: var(--p-space-12); padding-block: var(--p-space-16); font: var(--p-type-label); }
+.checkin-rebate strong { flex: none; font-weight: 600; }
+.checkin-rebate span { color: var(--muted); font-weight: 400; }
+.checkin-reward-rules + .checkin-eligibility { padding-top: var(--p-space-20); border-top: var(--rule); }
+.checkin-rule-progress,
+.checkin-daily-criterion { display: grid; gap: var(--p-space-16); margin-top: var(--p-space-16); }
+.checkin-rule-progress-item,
+.checkin-daily-criterion { display: grid; gap: var(--p-space-8); }
+.checkin-rule-progress-label { font: var(--p-type-label); }
+.checkin-rule-progress-label strong { text-align: right; font-weight: 500; }
+.checkin-eligibility :deep(progress) { --p-color-surface-muted: var(--p-color-border-subtle); height: 6px; }
+
+@media (hover: hover) {
+  .checkin-calendar-day:enabled:not(.is-selected):hover { background: var(--p-color-active); border-color: var(--p-color-border-control); }
+}
+@container (max-width: 52rem) {
+  .checkin-workspace { --inset: var(--p-space-16); grid-template-columns: minmax(0, 1fr) minmax(18rem, 42%); }
+  .checkin-overview { gap: var(--p-space-16); grid-template-columns: auto minmax(0, 1fr) auto; }
+  .checkin-amount { font-size: 1.5rem; }
+  .checkin-submit-button { min-width: 6rem; }
+  .checkin-calendar-grid { gap: 0; }
+  .checkin-day-check { right: 2px; bottom: 2px; }
+}
+@container (max-width: 43rem) {
+  .checkin-workspace { grid-template-columns: minmax(0, 1fr); margin-top: var(--p-space-16); gap: var(--p-space-20); }
+  .checkin-calendar-panel { padding-right: 0; }
+  .checkin-detail-panel { padding: var(--p-space-20) 0 0; border-top: var(--rule); border-left: 0; }
+  .checkin-overview { grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-12); padding-block: 0 var(--p-space-16); }
+  .checkin-overview-meta { grid-area: 2 / 1 / auto / -1; }
+  .checkin-overview-meta:empty { display: none; }
+  .checkin-stats { padding-bottom: var(--p-space-16); }
+  .checkin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--p-space-12); }
+  .checkin-stats :deep(.p-stat:nth-child(odd)) { padding-left: 0; border-left: 0; }
+  .checkin-stats :deep(.p-stat dd:first-of-type) { font-size: 1.25rem; }
+  .checkin-stats :deep(.p-stat dt), .checkin-stats :deep(.p-stat small) { font: var(--p-type-caption); }
+  .checkin-calendar-header { margin-block: var(--p-space-12) var(--p-space-4); }
   .checkin-calendar-blank,
-  .checkin-calendar-day { min-height: clamp(2.35rem, 10vw, 3rem); }
-  .checkin-day-check { right: 0.2rem; bottom: 0.2rem; width: 0.75rem; height: 0.75rem; }
+  .checkin-calendar-day { min-height: var(--p-size-touch-target); }
+  .checkin-day-check :deep(svg) { width: 11px; height: 11px; }
+  .checkin-calendar-legend { margin-top: var(--p-space-12); }
+}
+@container (max-width: 23rem) {
+  .checkin-workspace { --inset: var(--p-space-8); }
+  .checkin-amount, .checkin-state { font-size: 1.25rem; }
+  .checkin-submit-button { min-width: 0; padding-inline: var(--p-space-12); }
+  .checkin-month-controls { gap: var(--p-space-2); }
+  .checkin-calendar-header h2 { font-size: .875rem; }
+  .checkin-rule-tiers :is(th, td) { padding-inline: var(--p-space-4); font-size: .75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .checkin-spinner { animation: none; }
-  .checkin-month-button,
-  .checkin-calendar-day,
-  .checkin-criterion-track > span { transition: none; }
+  .checkin-calendar-day { transition: none; }
 }
 </style>

@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import onsiteSupport from '@/i18n/locales/zh/onsiteSupport'
 import SupportToolbar from '../SupportToolbar.vue'
+import source from '../SupportToolbar.vue?raw'
 
 const views: VueWrapper[] = []
 afterEach(() => views.splice(0).forEach(view => view.unmount()))
@@ -22,7 +23,11 @@ describe('SupportToolbar', () => {
     expect(view.get('[role="toolbar"]').attributes('aria-orientation')).toBe('vertical')
     expect(view.findAll('button')).toHaveLength(5)
     expect(view.findAll('button').every(button => !!button.attributes('aria-label'))).toBe(true)
-    expect(view.get('[data-test="support-launcher"] .mascot').attributes('aria-hidden')).toBe('true')
+    expect(view.find('[data-test="support-launcher"] .support-toolbar-avatar').exists()).toBe(false)
+    expect(source).toContain("icon: 'chat'")
+    expect(source).toContain('--support-tool-size: 44px;')
+    expect(source).toContain('width: 46px;')
+    expect(source).not.toContain("import SupportYolk from './SupportYolk.vue'")
     await view.get('[data-test="support-trial-tool"]').trigger('click')
     expect(view.emitted('select')?.[0]?.[0]).toBe('trial')
     await view.get('[data-test="support-checkin-tool"]').trigger('click')
@@ -47,14 +52,16 @@ describe('SupportToolbar', () => {
     expect(document.activeElement).toBe(buttons[4].element)
   })
 
-  it('collapses optional tools while keeping support and expand available', async () => {
+  it('reduces to an edge expand handle when collapsed', async () => {
     const view = render()
     await view.get('[data-test="support-toolbar-toggle"]').trigger('click')
     expect(view.emitted('update:collapsed')).toEqual([[true]])
     await view.setProps({ collapsed: true })
-    expect(view.findAll('button')).toHaveLength(2)
+    expect(view.findAll('button')).toHaveLength(1)
     expect(view.get('[data-test="support-toolbar-toggle"]').attributes('aria-expanded')).toBe('false')
-    expect(view.get('[data-test="support-launcher"]').exists()).toBe(true)
+    expect(view.get('[data-test="support-toolbar-toggle"]').attributes('tabindex')).toBe('0')
+    expect(view.get('[data-test="support-toolbar-toggle"]').attributes('aria-label')).toBeTruthy()
+    expect(view.find('[data-test="support-launcher"]').exists()).toBe(false)
     await view.get('[data-test="support-toolbar-toggle"]').trigger('click')
     expect(view.emitted('update:collapsed')?.[1]).toEqual([false])
   })
@@ -74,14 +81,20 @@ describe('SupportToolbar', () => {
     await view.setProps({ collapsed: true })
     await flushPromises()
     expect(view.findAll('button[tabindex="0"]')).toHaveLength(1)
-    expect(document.activeElement).toBe(view.get('[data-test="support-launcher"]').element)
+    expect(document.activeElement).toBe(view.get('[data-test="support-toolbar-toggle"]').element)
   })
 
-  it('falls back to support when a closed panel tool is collapsed', async () => {
+  it('falls back to the expand handle when the requested tool is hidden', async () => {
     const view = render(true)
     view.vm.focusTool('trial')
     await flushPromises()
-    expect(document.activeElement).toBe(view.get('[data-test="support-launcher"]').element)
+    expect(document.activeElement).toBe(view.get('[data-test="support-toolbar-toggle"]').element)
     expect(view.findAll('button[tabindex="0"]')).toHaveLength(1)
+  })
+
+  it('keeps a 44px touch target in the narrow rail', () => {
+    expect(source).toContain('width: var(--support-tool-size); height: var(--support-tool-size);')
+    expect(source).toContain('--support-tool-size: 44px;')
+    expect(source).toContain('width: 46px;')
   })
 })

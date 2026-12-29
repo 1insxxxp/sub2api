@@ -10,25 +10,18 @@
           :placeholder="t('auth.emailPlaceholder')" />
       </PFormField>
       <PFormField id="password" v-slot="field" class="entry-input" :label="t('auth.passwordLabel')" :error="errors.password">
-        <PInput :id="field.controlId" v-model="formData.password" :type="showPassword ? 'text' : 'password'"
-          required autocomplete="new-password" :disabled="registrationActionDisabled" :aria-invalid="field.invalid"
-          :aria-describedby="field.describedBy" :placeholder="t('home.entry.newPassword')">
-          <template #suffix>
-            <PIconButton :icon="showPassword ? 'eyeOff' : 'eye'" :label="t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')"
-              aria-controls="password" :aria-pressed="showPassword" :disabled="registrationActionDisabled" @click="showPassword = !showPassword" />
-          </template>
-        </PInput>
+          <PPasswordInput :id="field.controlId" v-model="formData.password" v-model:revealed="showPassword"
+            required autocomplete="new-password" :disabled="registrationActionDisabled" :aria-invalid="field.invalid"
+            :aria-describedby="field.describedBy" :placeholder="t('home.entry.newPassword')"
+            :controls="field.controlId"
+            :show-label="t('auth.showPassword')" :hide-label="t('auth.hidePassword')" />
       </PFormField>
       <PFormField id="confirmPassword" v-slot="field" class="entry-input" :label="t('auth.confirmPassword')" :error="errors.confirmPassword">
-        <PInput :id="field.controlId" v-model="confirmPassword" :type="showConfirmPassword ? 'text' : 'password'"
-          required autocomplete="new-password" :disabled="registrationActionDisabled" :aria-invalid="field.invalid"
-          :aria-describedby="field.describedBy" :placeholder="t('auth.confirmPasswordPlaceholder')">
-          <template #suffix>
-            <PIconButton :icon="showConfirmPassword ? 'eyeOff' : 'eye'" :label="t(showConfirmPassword ? 'auth.hidePassword' : 'auth.showPassword')"
-              aria-controls="confirmPassword" :aria-pressed="showConfirmPassword" :disabled="registrationActionDisabled"
-              @click="showConfirmPassword = !showConfirmPassword" />
-          </template>
-        </PInput>
+          <PPasswordInput :id="field.controlId" v-model="confirmPassword" v-model:revealed="showConfirmPassword"
+            required autocomplete="new-password" :disabled="registrationActionDisabled" :aria-invalid="field.invalid"
+            :aria-describedby="field.describedBy" :placeholder="t('auth.confirmPasswordPlaceholder')"
+            :controls="field.controlId"
+            :show-label="t('auth.showPassword')" :hide-label="t('auth.hidePassword')" />
       </PFormField>
       <PFormField v-if="invitationCodeEnabled" id="invitation_code" v-slot="field" required :label="t('auth.invitationCodeLabel')"
         :error="errors.invitation_code || (invitationValidation.invalid ? invitationValidation.message : '')"
@@ -138,7 +131,7 @@ import OidcOAuthSection from '@/components/auth/OidcOAuthSection.vue'
 import WechatOAuthSection from '@/components/auth/WechatOAuthSection.vue'
 import EmailOAuthButtons from '@/components/auth/EmailOAuthButtons.vue'
 import LoginAgreementPrompt from '@/components/auth/LoginAgreementPrompt.vue'
-import { PButton, PFormField, PIcon, PIconButton, PInlineAlert, PInput, PSpinner } from '@/components/passion'
+import { PButton, PFormField, PIcon, PInlineAlert, PInput, PPasswordInput, PSpinner } from '@/components/passion'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
@@ -296,17 +289,6 @@ const errors = reactive({
   invitation_code: ''
 })
 
-const validationToastMessage = computed(() =>
-  errors.email ||
-  errors.password ||
-  errors.confirmPassword ||
-  (invitationValidation.invalid ? invitationValidation.message : '') ||
-  errors.invitation_code ||
-  (promoValidation.invalid ? promoValidation.message : '') ||
-  errors.turnstile ||
-  ''
-)
-
 const showOAuthLogin = computed(
   () =>
     linuxdoOAuthEnabled.value ||
@@ -329,12 +311,6 @@ const registrationActionDisabled = computed(
     affiliateReferralResolving.value ||
     agreementGateActive.value
 )
-
-watch(validationToastMessage, (value, previousValue) => {
-  if (value && value !== previousValue) {
-    appStore.showError(value)
-  }
-})
 
 function syncAffiliateReferralCode(): string {
   const code = resolveAffiliateReferralCode(route.query.aff, route.query.aff_code)
@@ -733,7 +709,6 @@ async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
   const cloudflareProof = turnstileEnabled.value ? turnstileToken.value : ''
   if (turnstileEnabled.value && !cloudflareProof) {
     errors.turnstile = t('auth.completeVerification')
-    appStore.showError(errors.turnstile)
     return
   }
   if (!actionCaptchaEnabled.value && !cloudflareProof) {
@@ -765,7 +740,6 @@ async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
       'auth.errors',
       t('auth.turnstileFailed')
     )
-    appStore.showError(errorMessage.value)
   } finally {
     resetCaptchaProof()
     isLoading.value = false
@@ -988,9 +962,6 @@ async function handleRegister(): Promise<void> {
     // Handle registration error
     await refreshChallenge(error)
     errorMessage.value = buildRegistrationErrorMessage(error, t('auth.registrationFailed'))
-
-    // Also show error toast
-    appStore.showError(errorMessage.value)
   } finally {
     if (captchaEnabled.value) {
       resetCaptchaProof()

@@ -119,7 +119,7 @@ const mountView = () => {
       stubs: {
         AppLayout: defineComponent({ template: '<main><slot /></main>' }),
         TablePageLayout: defineComponent({ template: '<section><slot name="filters" /><slot name="table" /></section>' }),
-        DataTable: defineComponent({
+        PDataTable: defineComponent({
           props: ['data'],
           template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>',
         }),
@@ -128,7 +128,7 @@ const mountView = () => {
           template: '<div v-if="show"><slot /><slot name="footer" /></div>',
         }),
         Select: SelectStub,
-        Pagination: true,
+        PPagination: true,
         ConfirmDialog: true,
         EmptyState: true,
         Icon: true,

@@ -1159,12 +1159,11 @@ router.beforeEach(async (to, _from, next) => {
 
   // Only an explicit value from successfully loaded settings can disable a route.
   // A transient settings failure is unknown state, not a confirmed feature toggle.
-  if (
-    to.meta.requiresPayment &&
-    appStore.publicSettingsLoaded &&
-    appStore.cachedPublicSettings?.payment_enabled === false
-  ) {
-    next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+  const paymentDisabled = appStore.publicSettingsLoaded && appStore.cachedPublicSettings?.payment_enabled === false
+  if (to.meta.requiresPayment && paymentDisabled) {
+    next((to.name === 'PurchaseSubscription' || to.path === '/purchase')
+      ? '/redeem'
+      : authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
     return
   }
 
@@ -1211,10 +1210,8 @@ router.beforeEach(async (to, _from, next) => {
       '/admin/subscriptions',
       '/admin/redeem',
       '/subscriptions',
-      '/redeem',
       '/balance-transfer'
     ]
-
     if (restrictedPaths.some((path) => to.path.startsWith(path))) {
       // 简易模式下访问受限页面,重定向到仪表板
       next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')

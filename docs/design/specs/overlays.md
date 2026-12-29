@@ -34,7 +34,7 @@ type Methods = { dismiss: () => void }
 
 ### 交互与可访问性
 
-触发器 aria-describedby 关联 role=tooltip，不能用 Tooltip 内容替代图标按钮 aria-label。Esc 收起且焦点不动，直到指针离开/重新进入或焦点离开后重新激活，避免马上弹回。内容 hover 可保持，既不自动超时消失，也不阻断原操作。
+触发器 aria-describedby 关联 role=tooltip，不能用 Tooltip 内容替代图标按钮 aria-label。普通页面按 Esc 收起且焦点不动，直到指针离开/重新进入或焦点离开后重新激活，避免马上弹回。触发器位于 `dialog[open]` 内时，Tooltip 收起但不取消/截断 Esc，让原生 dialog 处理 cancel 并关闭最上层弹窗。内容 hover 可保持，既不自动超时消失，也不阻断原操作。
 
 ### 响应式与组合
 
@@ -366,7 +366,7 @@ modal=true 复用 PDialog 全部焦点、inert、锁滚和关闭契约。modal=f
 
 ### 兼容
 
-规划组件。非模态 PDetailPanel 优先承担固定并列详情，Drawer 负责浮动容器，不重复维护两套焦点逻辑。
+已从公共入口导出。非模态 PDetailPanel 优先承担固定并列详情，Drawer 负责浮动容器，不重复维护两套焦点逻辑。模态抽屉复用原生 `dialog` 和 `cycleDialogFocus`，非模态抽屉保持 complementary 语义并不锁背景；跨断点只切换外壳语义，槽内容保持挂载。
 
 ### 验收
 

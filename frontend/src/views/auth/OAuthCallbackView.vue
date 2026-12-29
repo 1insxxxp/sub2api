@@ -6,12 +6,16 @@
         <PInput :id="field.controlId" type="email" :model-value="registrationEmail" readonly disabled />
       </PFormField>
       <PFormField v-slot="field" :label="t('auth.passwordLabel')">
-        <PInput :id="field.controlId" v-model="password" type="password" autocomplete="new-password"
-          :placeholder="t('auth.createPasswordPlaceholder')" :disabled="isSubmitting" @keyup.enter="handleSubmitRegistration" />
+        <PPasswordInput :id="field.controlId" v-model="password" autocomplete="new-password"
+          :placeholder="t('auth.createPasswordPlaceholder')" :disabled="isSubmitting"
+          :controls="field.controlId"
+          :show-label="t('auth.showPassword')" :hide-label="t('auth.hidePassword')" @keyup.enter="handleSubmitRegistration" />
       </PFormField>
       <PFormField v-slot="field" :label="t('auth.confirmPassword')">
-        <PInput :id="field.controlId" v-model="confirmPassword" type="password" autocomplete="new-password"
-          :placeholder="t('auth.confirmPasswordPlaceholder')" :disabled="isSubmitting" @keyup.enter="handleSubmitRegistration" />
+        <PPasswordInput :id="field.controlId" v-model="confirmPassword" autocomplete="new-password"
+          :placeholder="t('auth.confirmPasswordPlaceholder')" :disabled="isSubmitting"
+          :controls="field.controlId"
+          :show-label="t('auth.showPassword')" :hide-label="t('auth.hidePassword')" @keyup.enter="handleSubmitRegistration" />
       </PFormField>
       <PFormField v-if="invitationRequired" v-slot="field" :label="t('auth.invitationCodeLabel')">
         <PInput :id="field.controlId" v-model="invitationCode" type="text"
@@ -40,7 +44,7 @@
 
 <script setup lang="ts">
 import AuthLayout from '@/components/layout/AuthLayout.vue'
-import { PButton, PFormField, PIconButton, PInlineAlert, PInput, PSpinner } from '@/components/passion'
+import { PButton, PFormField, PIconButton, PInlineAlert, PInput, PPasswordInput, PSpinner } from '@/components/passion'
 import OAuthRegistrationChallenge from '@/components/auth/OAuthRegistrationChallenge.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -188,7 +192,6 @@ async function finalizeTokenResponse(tokenResponse: OAuthTokenResponse, redirect
     window.sessionStorage.removeItem(EMAIL_OAUTH_PENDING_PROVIDER_KEY)
   }
   clearAllAffiliateReferralCodes()
-  appStore.showSuccess(t('auth.loginSuccess'))
   await router.replace(sanitizeRedirectPath(redirect))
 }
 

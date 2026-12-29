@@ -1,121 +1,78 @@
 <template>
   <AppLayout>
-    <div class="mx-auto max-w-5xl space-y-6">
-      <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">{{ t('manager.title') }}</h1>
-          <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">{{ t('manager.description') }}</p>
-        </div>
-        <div class="rounded-lg border border-primary-100 bg-primary-50 px-4 py-3 text-right dark:border-primary-900/40 dark:bg-primary-950/30">
-          <p class="text-xs font-medium text-primary-700 dark:text-primary-300">{{ t('manager.currentBalance') }}</p>
-          <p class="mt-1 text-xl font-semibold text-primary-900 dark:text-primary-100">${{ currentBalance.toFixed(2) }}</p>
-        </div>
-      </div>
+    <div class="manager-page">
+      <PPageHeader :title="t('manager.title')" :description="t('manager.description')">
+        <template #actions>
+          <PStat :label="t('manager.currentBalance')" :value="`$${currentBalance.toFixed(2)}`" />
+        </template>
+      </PPageHeader>
 
-      <div class="grid gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <div class="flex items-center gap-3">
-              <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300">
-                <Icon name="gift" size="md" />
-              </span>
+      <div class="manager-grid">
+        <section class="manager-surface manager-form-surface">
+          <header class="manager-surface-header">
+            <div class="manager-surface-heading">
+              <span class="manager-surface-icon"><PIcon name="gift" size="large" /></span>
               <div>
-                <h2 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('manager.balanceToCodes') }}</h2>
-                <p class="text-sm text-gray-500 dark:text-dark-400">{{ t('manager.balanceToCodesDesc') }}</p>
+                <h2>{{ t('manager.balanceToCodes') }}</h2>
+                <p>{{ t('manager.balanceToCodesDesc') }}</p>
               </div>
             </div>
-          </div>
+          </header>
 
-          <form class="space-y-5 p-6" @submit.prevent="handleGenerate">
-            <div>
-              <label class="input-label">{{ t('manager.singleValue') }}</label>
-              <input
-                v-model.number="form.value"
-                type="number"
-                min="0.01"
-                step="0.01"
-                class="input"
-              />
-            </div>
-            <div>
-              <label class="input-label">{{ t('manager.count') }}</label>
-              <input
-                v-model.number="form.count"
-                type="number"
-                min="1"
-                max="100"
-                step="1"
-                class="input"
-              />
-            </div>
+          <form class="manager-form" @submit.prevent="handleGenerate">
+            <PFormField :label="t('manager.singleValue')" id="manager-single-value">
+              <template #default="{ controlId }">
+                <PInput :id="controlId" v-model="form.value" type="number" min="0.01" step="0.01" />
+              </template>
+            </PFormField>
+            <PFormField :label="t('manager.count')" id="manager-count">
+              <template #default="{ controlId }">
+                <PInput :id="controlId" v-model="form.count" type="number" min="1" max="100" step="1" />
+              </template>
+            </PFormField>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div class="rounded-lg bg-gray-50 p-3 dark:bg-dark-800">
-                <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('manager.totalValue') }}</p>
-                <p class="mt-1 text-lg font-semibold text-gray-900 dark:text-white">${{ totalValue.toFixed(2) }}</p>
+            <div class="manager-breakdown">
+              <div>
+                <span>{{ t('manager.totalValue') }}</span>
+                <strong>${{ totalValue.toFixed(2) }}</strong>
               </div>
-              <div class="rounded-lg bg-gray-50 p-3 dark:bg-dark-800">
-                <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('manager.remainingBalance') }}</p>
-                <p
-                  class="mt-1 text-lg font-semibold"
-                  :class="remainingBalance < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'"
-                >
-                  ${{ remainingBalance.toFixed(2) }}
-                </p>
+              <div>
+                <span>{{ t('manager.remainingBalance') }}</span>
+                <strong :class="{ 'manager-negative': remainingBalance < 0 }">${{ remainingBalance.toFixed(2) }}</strong>
               </div>
             </div>
 
-            <button type="submit" class="btn btn-primary w-full" :disabled="!canSubmit || submitting">
-              <Icon name="refresh" size="sm" class="mr-2" :class="submitting ? 'animate-spin' : ''" />
+            <PButton type="submit" variant="primary" :loading="submitting" :disabled="!canSubmit">
+              <template #leading><PIcon name="refresh" size="small" /></template>
               {{ submitting ? t('manager.generating') : t('manager.generate') }}
-            </button>
+            </PButton>
           </form>
-        </div>
+        </section>
 
-        <div class="card min-h-[360px]">
-          <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('manager.generatedCodes') }}</h2>
-            <button
-              v-if="generatedCodes.length"
-              type="button"
-              class="btn btn-secondary"
-              @click="copyAllCodes"
-            >
-              <Icon name="copy" size="sm" class="mr-2" />
+        <section class="manager-surface manager-results-surface">
+          <header class="manager-surface-header manager-results-header">
+            <div>
+              <h2>{{ t('manager.generatedCodes') }}</h2>
+            </div>
+            <PButton v-if="generatedCodes.length" size="compact" @click="copyAllCodes">
+              <template #leading><PIcon name="copy" size="small" /></template>
               {{ t('manager.copyAll') }}
-            </button>
-          </div>
+            </PButton>
+          </header>
 
-          <div class="p-6">
-            <div v-if="generatedCodes.length" class="space-y-3">
-              <div
-                v-for="code in generatedCodes"
-                :key="code.code"
-                class="flex items-center justify-between gap-3 rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 dark:border-dark-700 dark:bg-dark-800"
-              >
-                <div class="min-w-0">
-                  <code class="block truncate font-mono text-sm font-semibold text-gray-900 dark:text-white">{{ code.code }}</code>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">${{ code.value.toFixed(2) }}</p>
+          <div class="manager-results-body">
+            <div v-if="generatedCodes.length" class="manager-code-list">
+              <div v-for="code in generatedCodes" :key="code.code" class="manager-code-row">
+                <div>
+                  <code>{{ code.code }}</code>
+                  <span>${{ code.value.toFixed(2) }}</span>
                 </div>
-                <button
-                  type="button"
-                  class="rounded-lg p-2 text-gray-500 transition-colors hover:bg-white hover:text-primary-600 dark:text-dark-300 dark:hover:bg-dark-700 dark:hover:text-primary-300"
-                  :title="t('keys.copyToClipboard')"
-                  @click="copyCode(code.code)"
-                >
-                  <Icon name="copy" size="sm" />
-                </button>
+                <PIconButton icon="copy" :label="t('keys.copyToClipboard')" @click="copyCode(code.code)" />
               </div>
             </div>
-
-            <div v-else class="flex min-h-[240px] flex-col items-center justify-center text-center">
-              <span class="flex h-14 w-14 items-center justify-center rounded-xl bg-gray-100 text-gray-400 dark:bg-dark-800 dark:text-dark-500">
-                <Icon name="inbox" size="lg" />
-              </span>
-              <p class="mt-4 text-sm text-gray-500 dark:text-dark-400">{{ t('manager.noCodes') }}</p>
-            </div>
+            <PEmptyState v-else icon="inbox" :title="t('manager.noCodes')" compact />
           </div>
-        </div>
+        </section>
       </div>
     </div>
   </AppLayout>
@@ -125,11 +82,11 @@
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import Icon from '@/components/icons/Icon.vue'
 import { redeemAPI } from '@/api'
 import { useAppStore, useAuthStore } from '@/stores'
 import { useClipboard } from '@/composables/useClipboard'
 import type { RedeemCode } from '@/types'
+import { PButton, PEmptyState, PFormField, PIcon, PIconButton, PInput, PPageHeader, PStat } from '@/components/passion'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -137,8 +94,8 @@ const authStore = useAuthStore()
 const { copyToClipboard } = useClipboard()
 
 const form = reactive({
-  value: 10,
-  count: 1
+  value: '10',
+  count: '1'
 })
 const submitting = ref(false)
 const generatedCodes = ref<RedeemCode[]>([])
@@ -151,16 +108,20 @@ const totalValue = computed(() => {
 })
 const remainingBalance = computed(() => Number((currentBalance.value - totalValue.value).toFixed(2)))
 const canSubmit = computed(() => {
-  return form.value > 0 && form.count >= 1 && form.count <= 100 && totalValue.value <= currentBalance.value
+  const value = Number(form.value)
+  const count = Number(form.count)
+  return value > 0 && count >= 1 && count <= 100 && totalValue.value <= currentBalance.value
 })
 const generatedCodesText = computed(() => generatedCodes.value.map((code) => code.code).join('\n'))
 
 async function handleGenerate() {
-  if (form.value <= 0) {
+  const value = Number(form.value)
+  const count = Number(form.count)
+  if (value <= 0 || !Number.isFinite(value)) {
     appStore.showError(t('manager.amountRequired'))
     return
   }
-  if (form.count < 1 || form.count > 100) {
+  if (count < 1 || count > 100 || !Number.isInteger(count)) {
     appStore.showError(t('manager.countRequired'))
     return
   }
@@ -171,7 +132,7 @@ async function handleGenerate() {
 
   submitting.value = true
   try {
-    const result = await redeemAPI.convertBalanceToRedeemCodes(form.value, form.count)
+    const result = await redeemAPI.convertBalanceToRedeemCodes(value, count)
     generatedCodes.value = result.codes
     await authStore.refreshUser()
     appStore.showSuccess(t('manager.generateSuccess'))
@@ -190,3 +151,45 @@ function copyAllCodes() {
   copyToClipboard(generatedCodesText.value, t('manager.copied'))
 }
 </script>
+
+<style scoped>
+.manager-page { display: grid; gap: var(--p-space-24); max-width: 1120px; margin-inline: auto; min-width: 0; }
+.manager-page :deep(.p-page-header) { align-items: end; }
+.manager-page :deep(.p-stat) { min-width: 132px; text-align: end; }
+.manager-grid { display: grid; grid-template-columns: minmax(280px, 420px) minmax(0, 1fr); gap: var(--p-space-16); align-items: start; }
+.manager-surface { min-width: 0; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); box-shadow: var(--p-color-shadow-surface); }
+.manager-form-surface { overflow: hidden; }
+.manager-surface-header { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-12); padding: var(--p-space-16) var(--p-space-20); border-block-end: 1px solid var(--p-color-border-subtle); }
+.manager-surface-heading { display: flex; align-items: flex-start; gap: var(--p-space-12); min-width: 0; }
+.manager-surface-heading h2, .manager-results-header h2 { font: var(--p-type-section); }
+.manager-surface-heading p { margin-top: var(--p-space-4); color: var(--p-color-text-secondary); font: var(--p-type-label); }
+.manager-surface-icon { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--p-radius-control); background: var(--p-color-brand-soft); color: var(--p-color-brand); }
+.manager-form { display: grid; gap: var(--p-space-16); padding: var(--p-space-20); }
+.manager-form > .p-button { width: 100%; }
+.manager-breakdown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--p-space-8); }
+.manager-breakdown > div { display: grid; gap: var(--p-space-4); min-width: 0; padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); }
+.manager-breakdown span { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.manager-breakdown strong { font: var(--p-type-body-large); font-variant-numeric: tabular-nums; }
+.manager-negative { color: var(--p-color-danger); }
+.manager-results-surface { min-height: 360px; overflow: hidden; }
+.manager-results-header { min-height: 68px; }
+.manager-results-body { padding: var(--p-space-16) var(--p-space-20); }
+.manager-code-list { display: grid; gap: var(--p-space-8); }
+.manager-code-row { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-12); min-width: 0; padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); }
+.manager-code-row > div { display: grid; gap: var(--p-space-4); min-width: 0; }
+.manager-code-row code { overflow: hidden; color: var(--p-color-text); font: var(--p-type-code); text-overflow: ellipsis; white-space: nowrap; }
+.manager-code-row span { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.manager-code-row .p-icon-button { min-width: var(--p-size-touch-target); min-height: var(--p-size-touch-target); }
+@media (max-width: 767px) {
+  .manager-page { gap: var(--p-space-16); }
+  .manager-page :deep(.p-page-header) { align-items: start; }
+  .manager-page :deep(.p-page-header .p-actions) { width: 100%; justify-content: start; }
+  .manager-page :deep(.p-stat) { text-align: start; }
+  .manager-grid { grid-template-columns: minmax(0, 1fr); }
+  .manager-surface-header { padding-inline: var(--p-space-16); }
+  .manager-form, .manager-results-body { padding: var(--p-space-16); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .manager-page :deep(*) { scroll-behavior: auto; }
+}
+</style>

@@ -20,16 +20,39 @@ html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(
   color: var(--p-color-text);
   box-shadow: none;
 }
+html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(.p-input, .p-textarea):is(:focus, :focus-visible, :focus-within):not(:has([aria-invalid='true'])) {
+  border-color: var(--p-color-input-focus);
+  outline: none;
+  box-shadow: none;
+}
+html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(.p-input, .p-textarea):has([aria-invalid='true']):is(:focus, :focus-visible, :focus-within),
+html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) .p-textarea[aria-invalid='true']:is(:focus, :focus-visible, :focus-within) {
+  border-color: var(--p-color-danger);
+  outline: none;
+  box-shadow: none;
+}
+/* BaseDialog is teleported to body and carries passion-ui on the overlay itself. */
+html.admin-console-theme.passion-ui :is(.app-shell-content.passion-ui, .modal-overlay.passion-ui) :is(.p-input, .p-textarea):is(:focus, :focus-visible, :focus-within):not(:has([aria-invalid='true'])) {
+  border-color: var(--p-color-input-focus);
+  outline: none;
+  box-shadow: none;
+}
+html.admin-console-theme.passion-ui :is(.app-shell-content.passion-ui, .modal-overlay.passion-ui) :is(.p-input, .p-textarea):has([aria-invalid='true']):is(:focus, :focus-visible, :focus-within),
+html.admin-console-theme.passion-ui :is(.app-shell-content.passion-ui, .modal-overlay.passion-ui) .p-textarea[aria-invalid='true']:is(:focus, :focus-visible, :focus-within) {
+  border-color: var(--p-color-danger);
+  outline: none;
+  box-shadow: none;
+}
 html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) :is(.input, .select-trigger, .date-picker-trigger):not(.input-error, .select-trigger-error, [aria-invalid='true']) {
   border-color: var(--p-color-border-control);
 }
 html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) .btn-primary {
   border-radius: var(--p-radius-control);
-  background: var(--p-color-brand);
-  color: var(--p-color-on-brand);
+  background: var(--p-color-primary);
+  color: var(--p-color-on-primary);
   box-shadow: none;
 }
-html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) .btn-primary:hover:not(:disabled) { background: var(--p-color-brand-hover); }
+html.admin-console-theme.passion-ui :is(.app-shell-content, .modal-overlay) .btn-primary:hover:not(:disabled) { background: var(--p-color-primary-hover); }
 html.admin-console-theme.passion-ui :is(.admin-action-menu, .dropdown, .select-dropdown-portal, .date-picker-dropdown, .date-picker-mobile-sheet) {
   border-color: var(--p-color-border-subtle);
   background: var(--p-color-surface-raised);
@@ -38,8 +61,17 @@ html.admin-console-theme.passion-ui :is(.admin-action-menu, .dropdown, .select-d
   box-shadow: var(--p-color-shadow-popover);
   backdrop-filter: none;
 }
-html.admin-console-theme.passion-ui .select-option-selected { color: var(--p-color-brand); background: var(--p-color-brand-soft); }
+html.admin-console-theme.passion-ui .select-option-selected { color: var(--p-color-text); background: var(--p-color-hover); }
 html.admin-console-theme.passion-ui .select-option-focused { background: var(--p-color-hover); }
+html.admin-console-theme.passion-ui :is(.select-trigger, .date-picker-trigger, .select-trigger-open):not(.select-trigger-error):not([aria-invalid='true']) {
+  border-color: var(--p-color-border-control);
+  box-shadow: none;
+}
+html.admin-console-theme.passion-ui :is(.select-trigger, .date-picker-trigger, .select-trigger-open):not(.select-trigger-error):not([aria-invalid='true']):is(:focus, :focus-visible, :focus-within, .select-trigger-open) {
+  border-color: var(--p-color-input-focus);
+  box-shadow: none;
+  outline: none;
+}
 html.admin-console-theme.passion-ui .modal-overlay {
   --dialog-surface: var(--p-color-surface-raised);
   --dialog-control: var(--p-color-surface);
@@ -50,7 +82,20 @@ html.admin-console-theme.passion-ui .modal-overlay {
 }
 html.admin-console-theme.passion-ui .modal-overlay .modal-content { background: var(--p-color-surface-raised); box-shadow: var(--p-color-shadow-dialog); }
 html.admin-console-theme.passion-ui .table-mobile-selection { background: var(--p-color-surface); box-shadow: none; }
-html.admin-console-theme.passion-ui .app-shell-content :is(.admin-table-body, tbody .sticky-col) { background: var(--p-color-surface); }
+html.admin-console-theme.passion-ui .app-shell-content :is(.admin-table-loading-card, .admin-table-mobile-row, .admin-table-body, tbody .sticky-col) { background: var(--p-color-surface); }
+html.admin-console-theme.passion-ui .app-shell-content .admin-data-table-head { background: var(--p-color-surface-muted); }
 html.admin-console-theme.passion-ui .app-shell-content tbody tr:hover .sticky-col { background: var(--p-color-hover); }
-html.admin-console-theme.passion-ui :is(.text-primary-500, .text-primary-600, .text-primary-700, .dark\:text-primary-300, .dark\:text-primary-400) { color: var(--p-color-brand); }
-html.admin-console-theme.passion-ui input[type='checkbox'] { accent-color: var(--p-color-brand); }
+html.admin-console-theme.passion-ui :is(.text-primary-500, .text-primary-600, .text-primary-700, .dark\:text-primary-300, .dark\:text-primary-400) { color: var(--p-color-text); }
+html.admin-console-theme.passion-ui input[type='checkbox'] { accent-color: var(--p-color-primary); }
+
+/* Flatten legacy neutral fills in light mode while retaining semantic states
+   and white switch thumbs. Dark-mode utilities keep their existing contract. */
+html.admin-console-theme.passion-ui[data-theme='light'] :is(.app-shell-content, .modal-overlay) :is(
+  [class~='bg-white'], [class~='bg-white/50'], [class~='bg-white/60'],
+  [class~='bg-white/70'], [class~='bg-white/75'], [class~='bg-white/80'],
+  [class~='bg-gray-50'], [class~='bg-gray-100'],
+  [class~='bg-slate-50'], [class~='bg-slate-50/80'], [class~='bg-slate-100']
+):not([class~='rounded-full']) {
+  background-color: var(--p-color-surface);
+  background-image: none;
+}

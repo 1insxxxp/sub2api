@@ -2,11 +2,12 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginView from '@/views/auth/LoginView.vue'
 
-const { getPublicSettingsMock, loginMock, isTotp2FARequiredMock, pushMock } = vi.hoisted(() => ({
+const { getPublicSettingsMock, loginMock, isTotp2FARequiredMock, pushMock, showSuccessMock } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
   loginMock: vi.fn(),
   isTotp2FARequiredMock: vi.fn(),
-  pushMock: vi.fn()
+  pushMock: vi.fn(),
+  showSuccessMock: vi.fn()
 }))
 
 const publicSettings = {
@@ -58,7 +59,7 @@ vi.mock('@/stores', () => ({
   }),
   useAppStore: () => ({
     showError: vi.fn(),
-    showSuccess: vi.fn(),
+    showSuccess: showSuccessMock,
     showWarning: vi.fn()
   })
 }))
@@ -101,6 +102,7 @@ describe('LoginView registration entry', () => {
   beforeEach(() => {
     getPublicSettingsMock.mockReset()
     pushMock.mockReset()
+    showSuccessMock.mockReset()
     loginMock.mockReset().mockResolvedValue({})
     isTotp2FARequiredMock.mockReset().mockReturnValue(false)
     localStorage.clear()
@@ -158,6 +160,17 @@ describe('LoginView registration entry', () => {
       email: 'person@example.com', password: 'fixture-password'
     }))
     expect(pushMock).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('does not show a success toast after login', async () => {
+    const wrapper = mountLogin()
+    await flushPromises()
+    await wrapper.get('#email').setValue('person@example.com')
+    await wrapper.get('#password').setValue('fixture-password')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(showSuccessMock).not.toHaveBeenCalled()
   })
 
   it('keeps sign-in disabled until the configured Turnstile challenge is verified', async () => {

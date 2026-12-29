@@ -1,0 +1,3 @@
+ALTER TABLE invoice_applications
+    ADD COLUMN IF NOT EXISTS receiver_email TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS fee_amount NUMERIC(20,2) NOT NULL DEFAULT 0;

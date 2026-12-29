@@ -3,6 +3,9 @@
     <AccountModelPricingDialog v-if="authStore.isAdmin" />
     <div class="admin-workbench-page accounts-admin-page w-full min-w-0 space-y-6">
       <TablePageLayout>
+      <template #header>
+        <PPageHeader :title="t('admin.accounts.title')" />
+      </template>
       <template #filters>
         <PListToolbar v-model:filters-open="filtersOpen" class="accounts-toolbar" :active-filters="activeFilterCount" :filter-label="t('common.filter')">
           <template #search>
@@ -246,19 +249,22 @@
       </template>
       <template #table>
         <div ref="accountTableRef" class="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden" :aria-busy="loading" :inert="loading && accounts.length > 0">
-        <DataTable
+        <PDataTable
           ref="dataTableRef"
-          :columns="cols"
+          :columns="passionColumns"
+          :rows="accounts"
           :data="accounts"
-          :mobile-layout="accountMobileLayout"
+          row-key="id"
+          :caption="t('admin.accounts.title')"
+          mobile-layout="records"
+          :mobile-details-open="true"
+          mobile-leading="platform_type"
+          mobile-subtitle="id"
+          mobile-selection="select"
           :desktop-breakpoint="1024"
           :loading="loading && accounts.length === 0"
-          row-key="id"
-          :server-side-sort="true"
-          @sort="handleSort"
-          default-sort-key="name"
-          default-sort-order="asc"
-          :sort-storage-key="ACCOUNT_SORT_STORAGE_KEY"
+          :sort="{ key: sortState.sort_by, direction: sortState.sort_order }"
+          @update:sort="handleAccountSort"
           :estimate-row-height="156"
           :overscan="5"
           :virtualize-threshold="50"
@@ -579,10 +585,25 @@
               </button>
             </div>
           </template>
-        </DataTable>
+        </PDataTable>
         </div>
       </template>
-      <template #pagination><Pagination v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size" @update:page="handlePageChange" @update:pageSize="handlePageSizeChange" /></template>
+      <template #pagination>
+        <PPagination
+          v-if="pagination.total > 0"
+          :page="pagination.page"
+          :total="pagination.total"
+          :page-size="pagination.page_size"
+          :page-size-options="[20, 50, 100]"
+          :label="t('pagination.navigation')"
+          :previous-label="t('pagination.previous')"
+          :next-label="t('pagination.next')"
+          :size-label="t('pagination.perPage')"
+          :page-label="page => t('pagination.goToPage', { page })"
+          @update:page="handlePageChange"
+          @update:page-size="handlePageSizeChange"
+        />
+      </template>
       </TablePageLayout>
     </div>
     <CreateAccountModal v-if="showCreate" :show="showCreate" :proxies="proxies" :groups="groups" @close="showCreate = false" @created="handleAccountsCreated" />
@@ -634,7 +655,7 @@
 <script setup lang="ts">
 import { useActionConfirmation } from '@/composables/useActionConfirmation'
 import AccountModelPricingDialog from '@/components/admin/account/AccountModelPricingDialog.vue'
-import { ref, reactive, computed, onMounted, onUnmounted, toRaw, watch, nextTick } from 'vue'
+import { ref, reactive, computed, nextTick, onMounted, onUnmounted, toRaw, watch } from 'vue'
 import { useIntervalFn, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -647,10 +668,9 @@ import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
-import { PListToolbar, PSearchInput, PSwitch } from '@/components/passion'
-import DataTable from '@/components/common/DataTable.vue'
+import { PDataTable, PListToolbar, PPageHeader, PPagination, PSearchInput, PSwitch } from '@/components/passion'
+import type { PDataTableColumn, PDataTableSort } from '@/components/passion'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
-import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import AccountTableActions from '@/components/admin/account/AccountTableActions.vue'
 import AccountTableFilters from '@/components/admin/account/AccountTableFilters.vue'
@@ -701,15 +721,6 @@ const authStore = useAuthStore()
 
 const proxies = ref<AccountProxy[]>([])
 const groups = ref<AdminGroup[]>([])
-const accountMobileLayout = {
-  title: 'name',
-  subtitle: 'id',
-  leading: 'platform_type',
-  status: 'status',
-  selection: 'select',
-  detailsOpen: true,
-  summary: ['capacity', 'schedulable', 'last_used_at', 'upstream_balance']
-}
 const groupsByID = computed(() => new Map(groups.value.map(group => [group.id, group])))
 const accountGroupsForRow = (account: Pick<AccountListItem, 'group_ids'>): AdminGroup[] => {
   const groupIDs = account.group_ids ?? []
@@ -717,7 +728,7 @@ const accountGroupsForRow = (account: Pick<AccountListItem, 'group_ids'>): Admin
   return groupIDs.map(id => groupsByID.value.get(id)).filter((group): group is AdminGroup => Boolean(group))
 }
 const accountTableRef = ref<HTMLElement | null>(null)
-const dataTableRef = ref<InstanceType<typeof DataTable> | null>(null)
+const dataTableRef = ref<InstanceType<typeof PDataTable> | null>(null)
 type AccountBulkEditTarget =
   | {
       mode: 'selected'
@@ -1792,6 +1803,11 @@ const handleSort = (key: string, order: AccountSortOrder) => {
   load()
 }
 
+const handleAccountSort = (sort: PDataTableSort | null) => {
+  if (!sort) return
+  handleSort(sort.key, sort.direction)
+}
+
 const handleMobileSortOption = (key: string) => {
   if (!mobileSortableColumns.value.some((column) => column.key === key)) return
   const order: AccountSortOrder = key === sortState.sort_by && sortState.sort_order === 'desc' ? 'asc' : 'desc'
@@ -2032,6 +2048,7 @@ const openExportDataDialogFromMenu = () => {
 
 const openErrorPassthrough = () => {
   closeAccountToolsDropdown()
+  accountToolsTriggerRef.value?.focus({ preventScroll: true })
   showErrorPassthrough.value = true
 }
 
@@ -2326,6 +2343,27 @@ const cols = computed(() =>
   allColumns.value.filter(col =>
     col.key === 'select' || col.key === 'name' || col.key === 'actions' || !hiddenColumns.has(col.key)
   )
+)
+
+const passionColumns = computed<PDataTableColumn<AccountListItem>[]>(() =>
+  cols.value.map((column) => ({
+    key: column.key,
+    label: column.label,
+    sortable: column.sortable,
+    mobileRole: (
+      column.key === 'name'
+        ? 'identity'
+        : column.key === 'status'
+          ? 'status'
+          : column.key === 'actions'
+            ? 'actions'
+            : column.key === 'select'
+              ? 'hidden'
+              : ['capacity', 'schedulable', 'last_used_at', 'upstream_balance'].includes(column.key)
+                ? 'summary'
+                : 'detail'
+    ) as PDataTableColumn<AccountListItem>['mobileRole'],
+  })),
 )
 
 const accountDetailLoading = new Set<number>()
@@ -3494,8 +3532,10 @@ onUnmounted(() => {
     width: 100%;
   }
   .accounts-admin-page :deep(.account-table-actions) {
-    display: grid;
-    grid-template-columns: repeat(3, var(--p-size-touch-target)) minmax(0, 1fr) var(--p-size-touch-target);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--p-space-8);
     width: 100%;
   }
   .accounts-admin-page :deep(.accounts-toolbar .p-controls > .p-button) { width: var(--p-size-touch-target); padding: 0; }

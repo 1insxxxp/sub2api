@@ -1,56 +1,35 @@
 <template>
-  <div class="card" data-testid="recharge-bonus-tier-editor">
-    <!-- Header：与服务商管理卡片同款 -->
-    <div class="border-b border-gray-100 px-4 py-3 dark:border-dark-700">
-      <div class="flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-            {{ t('admin.settings.payment.rechargeBonus.label') }}
-          </h2>
-          <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            {{ t('admin.settings.payment.rechargeBonus.hint') }}
-          </p>
-        </div>
-        <button
-          type="button"
-          class="btn btn-primary btn-sm shrink-0"
-          :disabled="tiers.length >= MAX_RECHARGE_BONUS_TIERS"
-          data-testid="recharge-bonus-tier-add"
-          @click="addTier"
-        >
-          <Icon name="plus" size="sm" class="mr-1" />
-          {{ t('admin.settings.payment.rechargeBonus.addTier') }}
-        </button>
-      </div>
-    </div>
-
-    <div class="space-y-4 p-4">
+  <PSettingsSection
+    data-testid="recharge-bonus-tier-editor"
+    :title="t('admin.settings.payment.rechargeBonus.label')"
+    :description="t('admin.settings.payment.rechargeBonus.hint')"
+    layout="panel"
+  >
+    <template #aside>
+      <PButton
+        size="compact"
+        variant="primary"
+        class="shrink-0"
+        :disabled="tiers.length >= MAX_RECHARGE_BONUS_TIERS"
+        data-testid="recharge-bonus-tier-add"
+        @click="addTier"
+      >
+        <template #leading><PIcon name="plus" size="small" /></template>
+        {{ t('admin.settings.payment.rechargeBonus.addTier') }}
+      </PButton>
+    </template>
+    <div class="space-y-4">
       <!-- 模式：整条阶梯共用 -->
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
           {{ t('admin.settings.payment.rechargeBonus.modeLabel') }}
         </span>
-        <div
-          class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-600 dark:bg-dark-800"
-          role="group"
-        >
-          <button
-            v-for="option in modeOptions"
-            :key="option.value"
-            type="button"
-            :class="[
-              'rounded-md px-3 py-1 text-sm font-medium transition-colors',
-              currentMode === option.value
-                ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
-                : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200',
-            ]"
-            :aria-pressed="currentMode === option.value"
-            :data-testid="`recharge-bonus-mode-${option.value}`"
-            @click="setMode(option.value)"
-          >
-            {{ option.label }}
-          </button>
-        </div>
+        <PSegmentedControl
+          :model-value="currentMode"
+          :options="modeOptions"
+          :label="t('admin.settings.payment.rechargeBonus.modeLabel')"
+          @update:model-value="setMode"
+        />
         <span class="text-xs text-gray-400 dark:text-gray-500">
           {{ currentMode === 'discount'
             ? t('admin.settings.payment.rechargeBonus.modeDiscountHint')
@@ -84,42 +63,44 @@
             class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-3 px-3 py-2"
             data-testid="recharge-bonus-tier-row"
           >
-            <input
-              :value="tier.min_amount ?? ''"
+            <PInput
+              :model-value="inputValue(tier.min_amount)"
               type="number"
-              step="0.01"
               min="0"
-              class="input py-2"
+              step="0.01"
+              :aria-label="t('admin.settings.payment.rechargeBonus.minAmountLabel')"
               placeholder="100"
               data-testid="recharge-bonus-tier-min-input"
-              @input="onMinAmountInput(index, $event)"
+              @update:model-value="updateMinAmount(index, $event)"
             />
-            <div class="relative">
-              <input
-                :value="tier.bonus_percent ?? ''"
-                type="number"
-                step="0.01"
-                min="0"
-                :max="currentMode === 'discount' ? 99.99 : MAX_RECHARGE_BONUS_PERCENT"
-                :class="['input py-2', currentMode === 'discount' ? 'pr-16' : 'pr-8']"
-                placeholder="20"
-                data-testid="recharge-bonus-tier-percent-input"
-                @input="onPercentInput(index, $event)"
-              />
-              <span
-                class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-xs font-medium"
-                :class="currentMode === 'discount' ? 'text-red-600 dark:text-red-400' : 'text-gray-400'"
-              >{{ currentMode === 'discount' ? '% OFF' : '%' }}</span>
-            </div>
-            <button
-              type="button"
-              class="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-dark-700 dark:hover:text-red-400"
-              :title="t('admin.settings.payment.rechargeBonus.removeTier')"
+            <PInput
+              :model-value="inputValue(tier.bonus_percent)"
+              type="number"
+              min="0"
+              :max="currentMode === 'discount' ? 99.99 : MAX_RECHARGE_BONUS_PERCENT"
+              step="0.01"
+              :aria-label="currentMode === 'discount'
+                ? t('admin.settings.payment.rechargeBonus.percentLabelDiscount')
+                : t('admin.settings.payment.rechargeBonus.percentLabel')"
+              placeholder="20"
+              data-testid="recharge-bonus-tier-percent-input"
+              @update:model-value="updatePercent(index, $event)"
+            >
+              <template #suffix>
+                <span
+                  class="pr-2 text-xs font-medium"
+                  :class="currentMode === 'discount' ? 'text-red-600 dark:text-red-400' : 'text-gray-400'"
+                >{{ currentMode === 'discount' ? '% OFF' : '%' }}</span>
+              </template>
+            </PInput>
+            <PIconButton
+              icon="x"
+              size="compact"
+              variant="ghost"
+              :label="t('admin.settings.payment.rechargeBonus.removeTier')"
               data-testid="recharge-bonus-tier-remove"
               @click="removeTier(index)"
-            >
-              <Icon name="x" size="sm" />
-            </button>
+            />
             <p
               v-if="rowError(index)"
               class="col-span-3 -mt-1 text-xs text-red-600 dark:text-red-400"
@@ -156,30 +137,30 @@
 
       <!-- 活动文案 -->
       <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
-        <label class="input-label">
+        <label class="text-sm font-medium text-gray-700 dark:text-gray-300" for="recharge-bonus-notice">
           {{ t('admin.settings.payment.rechargeBonus.noticeLabel') }}
         </label>
-        <textarea
-          :value="notice ?? ''"
-          rows="3"
-          class="input"
+        <PTextarea
+          id="recharge-bonus-notice"
+          :model-value="notice ?? ''"
+          :rows="3"
           :placeholder="t('admin.settings.payment.rechargeBonus.noticePlaceholder')"
           data-testid="recharge-bonus-notice-input"
-          @input="emit('update:notice', ($event.target as HTMLTextAreaElement).value)"
-        ></textarea>
+          @update:model-value="emit('update:notice', $event)"
+        />
         <p class="mt-1 text-xs text-gray-400">
           {{ t('admin.settings.payment.rechargeBonus.noticeHint') }}
         </p>
       </div>
     </div>
-  </div>
+  </PSettingsSection>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PIcon, PIconButton, PInput, PSegmentedControl, PSettingsSection, PTextarea } from '@/components/passion'
 import {
   MAX_RECHARGE_BONUS_PERCENT,
   MAX_RECHARGE_BONUS_TIERS,
@@ -239,22 +220,25 @@ function removeTier(index: number) {
   emit('update:modelValue', next)
 }
 
-function parseNumberInput(event: Event): number | null {
-  const raw = (event.target as HTMLInputElement).value
-  if (raw === '') return null
-  const parsed = Number(raw)
+function inputValue(value: number | null | undefined): string {
+  return value == null ? '' : String(value)
+}
+
+function parseNumberInput(value: string): number | null {
+  if (value === '') return null
+  const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : null
 }
 
-function onMinAmountInput(index: number, event: Event) {
+function updateMinAmount(index: number, value: string) {
   const next = cloneTiers()
-  next[index]!.min_amount = parseNumberInput(event)
+  next[index]!.min_amount = parseNumberInput(value)
   emit('update:modelValue', next)
 }
 
-function onPercentInput(index: number, event: Event) {
+function updatePercent(index: number, value: string) {
   const next = cloneTiers()
-  next[index]!.bonus_percent = parseNumberInput(event)
+  next[index]!.bonus_percent = parseNumberInput(value)
   emit('update:modelValue', next)
 }
 

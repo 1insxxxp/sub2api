@@ -1,89 +1,48 @@
 <template>
-  <Teleport to="body">
-    <Transition name="popup-fade">
-      <div
-        v-if="displayedAnnouncement"
-        class="brand-overlay z-[120] flex items-start justify-center overflow-y-auto p-4 pt-[8vh]"
-      >
-        <div
-          class="brand-floating-panel w-full max-w-[680px] overflow-hidden"
-          @click.stop
-        >
-          <div class="brand-floating-header px-8 py-6">
-            <div class="relative z-10">
-              <!-- Icon and badge -->
-              <div class="mb-3 flex items-center gap-3">
-                <div class="brand-floating-icon">
-                  <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                  </svg>
-                </div>
-                <span class="brand-floating-chip">
-                  <span class="relative flex h-2 w-2">
-                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75"></span>
-                    <span class="relative inline-flex h-2 w-2 rounded-full bg-blue-500"></span>
-                  </span>
-                  {{ t('announcements.unread') }}
-                </span>
-              </div>
-
-              <!-- Title -->
-              <h2 class="mb-2 text-2xl font-bold leading-tight text-gray-900 dark:text-white">
-                {{ displayedAnnouncement.title }}
-              </h2>
-
-              <!-- Time -->
-              <div class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <time>{{ formatRelativeWithDateTime(displayedAnnouncement.created_at) }}</time>
-              </div>
-            </div>
-          </div>
-
-          <!-- Body -->
-          <div class="max-h-[50vh] overflow-y-auto px-8 py-8">
-            <div class="relative">
-              <div class="absolute bottom-0 left-0 top-0 w-1 rounded-full bg-gradient-brand"></div>
-              <div class="pl-6">
-                <div
-                  class="markdown-body prose prose-sm max-w-none dark:prose-invert"
-                  v-html="renderedContent"
-                ></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Footer -->
-          <div class="border-t border-slate-200/80 bg-white/68 px-8 py-5 dark:border-white/10 dark:bg-white/[0.04]">
-            <div class="flex items-center justify-end">
-              <button
-                @click="handleDismiss"
-                data-testid="announcement-popup-dismiss"
-                class="btn btn-primary rounded-2xl px-6 py-2.5 text-sm"
-              >
-                <span class="flex items-center gap-2">
-                  <svg v-if="preview" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                  <svg v-else class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                  {{ preview ? t('common.close') : t('announcements.markRead') }}
-                </span>
-              </button>
-            </div>
-          </div>
+  <div class="passion-ui announcement-popup-host">
+    <PDialog
+      :open="Boolean(displayedAnnouncement)"
+      :title="displayedAnnouncement?.title ?? ''"
+      :close-label="t('common.close')"
+      side="right"
+      width="wide"
+      class="announcement-popup-dialog"
+      @update:open="handleOpenChange"
+    >
+      <template v-if="displayedAnnouncement">
+        <div class="announcement-popup-meta">
+          <span class="announcement-popup-meta-icon" aria-hidden="true">
+            <PIcon name="bell" size="small" />
+          </span>
+          <PBadge v-if="!preview" tone="info">
+            {{ t('announcements.unread') }}
+          </PBadge>
+          <span class="announcement-popup-time">
+            <PIcon name="clock" size="small" />
+            <time>{{ formatRelativeWithDateTime(displayedAnnouncement.created_at) }}</time>
+          </span>
         </div>
-      </div>
-    </Transition>
-  </Teleport>
+
+        <div class="markdown-body announcement-popup-body" v-html="renderedContent"></div>
+      </template>
+
+      <template #footer>
+        <PButton
+          @click="handleDismiss"
+          data-testid="announcement-popup-dismiss"
+          variant="primary"
+        >
+          {{ preview ? t('common.close') : t('announcements.markRead') }}
+        </PButton>
+      </template>
+    </PDialog>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PBadge, PButton, PDialog, PIcon } from '@/components/passion'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import { useAnnouncementStore } from '@/stores/announcements'
@@ -131,65 +90,59 @@ function handleDismiss() {
   announcementStore.dismissPopup()
 }
 
-// Manage body overflow — only set, never unset (bell component handles restore)
-watch(
-  displayedAnnouncement,
-  (popup) => {
-    if (popup) {
-      document.body.style.overflow = 'hidden'
-    } else if (props.preview) {
-      document.body.style.overflow = ''
-    }
-  },
-  { immediate: true },
-)
-
-onBeforeUnmount(() => {
-  if (props.preview) {
-    document.body.style.overflow = ''
-  }
-})
+function handleOpenChange(open: boolean) {
+  if (!open) handleDismiss()
+}
 </script>
 
 <style scoped>
-.popup-fade-enter-active {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+.announcement-popup-host {
+  position: relative;
 }
 
-.popup-fade-leave-active {
-  transition: all 0.2s cubic-bezier(0.4, 0, 1, 1);
+:global(.announcement-popup-dialog.p-dialog[data-side="right"]) {
+  width: min(448px, 100vw);
+  border-left: 1px solid var(--p-color-border-subtle);
+  border-radius: 8px 0 0 8px;
 }
 
-.popup-fade-enter-from,
-.popup-fade-leave-to {
-  opacity: 0;
+.announcement-popup-meta {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: var(--p-color-text-secondary);
 }
 
-.popup-fade-enter-from > div {
-  transform: scale(0.94) translateY(-12px);
-  opacity: 0;
+.announcement-popup-meta-icon { display: inline-flex; color: var(--p-color-brand); }
+.announcement-popup-time { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font: var(--p-type-caption); }
+.announcement-popup-body { min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 639px) {
+  :global(.announcement-popup-dialog.p-dialog[data-side="right"]) {
+    width: 100vw;
+    max-width: 100vw;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .announcement-popup-meta { flex-wrap: wrap; }
+  .announcement-popup-time { margin-left: 0; }
+  .announcement-popup-body { overflow-wrap: anywhere; }
 }
 
-.popup-fade-leave-to > div {
-  transform: scale(0.96) translateY(-8px);
-  opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  :global(.announcement-popup-dialog.p-dialog[open] .p-dialog-inner) { animation: none; }
 }
 
-/* Scrollbar Styling */
-.overflow-y-auto::-webkit-scrollbar {
-  width: 8px;
+@media (prefers-reduced-motion: no-preference) {
+  :global(.announcement-popup-dialog.p-dialog[open] .p-dialog-inner) {
+    animation: announcement-drawer-enter var(--p-motion-overlay-enter) var(--p-motion-easing);
+  }
 }
 
-.overflow-y-auto::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.overflow-y-auto::-webkit-scrollbar-thumb {
-  background: linear-gradient(to bottom, #cbd5e1, #94a3b8);
-  border-radius: 4px;
-}
-
-.dark .overflow-y-auto::-webkit-scrollbar-thumb {
-  background: linear-gradient(to bottom, #4b5563, #374151);
+@keyframes announcement-drawer-enter {
+  from { opacity: 0; transform: translateX(16px); }
 }
 </style>

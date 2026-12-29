@@ -23,12 +23,12 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
-const DataTableStub = {
-  props: ['columns', 'data'],
-  emits: ['sort'],
+const PDataTableStub = {
+  props: ['columns', 'rows', 'caption'],
+  emits: ['update:sort'],
   template: `
     <div>
-      <div v-for="row in data" :key="row.inviter_id">
+      <div v-for="row in rows" :key="row.inviter_id">
         <slot name="cell-inviter" :row="row" />
         <slot name="cell-invited_count" :row="row" />
         <slot name="cell-qualified_invitee_count" :row="row" />
@@ -49,7 +49,7 @@ function mountView() {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
         TablePageLayout: { template: '<div><slot name="filters"/><slot name="table"/><slot name="pagination"/></div>' },
-        DataTable: DataTableStub,
+        PDataTable: PDataTableStub,
         Pagination: true,
         Icon: true,
       },
@@ -129,5 +129,21 @@ describe('AdminAffiliateSummaryView', () => {
       sort_by: 'total_rebate',
       sort_order: 'asc',
     }))
+  })
+
+  it('persists public-table sort changes and reloads the first page', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    wrapper.findComponent(PDataTableStub).vm.$emit('update:sort', { key: 'total_rebate', direction: 'asc' })
+    await flushPromises()
+
+    expect(listInviterSummaries).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 1,
+      sort_by: 'total_rebate',
+      sort_order: 'asc',
+    }))
+    expect(localStorage.getItem('admin-affiliate-summary-table-sort')).toBe('{"key":"total_rebate","order":"asc"}')
+    wrapper.unmount()
   })
 })

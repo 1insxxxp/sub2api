@@ -23,10 +23,12 @@ def report():
     metrics = {key: sum(b[key] for b in buckets) for key in ('success', 'failure', 'empty', 'unknown', 'total')}
     metrics['success_rate'] = metrics['success'] * 100 / metrics['total']
     groups = []
-    for i, group in enumerate(['Gemini', 'Claude', 'OpenAI'], 1):
+    for i, (group, model_count) in enumerate(zip(['Gemini', 'Claude', 'OpenAI'], [2, 9, 7]), 1):
+        platform = {'Gemini': 'gemini', 'Claude': 'composite', 'OpenAI': 'openai'}[group]
         models = [dict(name=f'{group.lower()}-model-{n}' + ('-extended-context' * 3 if n == 4 else ''),
-                       platform=group.lower(), metrics=metrics, buckets=buckets, status='healthy') for n in range(8)]
-        groups.append(dict(id=i, name=group, platform=group.lower(), models=models, metrics=metrics))
+                       platform=platform, metrics=metrics, buckets=buckets, status='healthy') for n in range(model_count)]
+        category = {'key_display_category': 'anthropic'} if group == 'Claude' else {}
+        groups.append(dict(id=i, name=group, platform=platform, models=models, metrics=metrics, **category))
     return dict(groups=groups, summary=metrics, generated_at=datetime.now(timezone.utc).isoformat(),
                 bucket_interval_minutes=30, bucket_count=48, refresh_interval_seconds=30)
 
@@ -82,9 +84,7 @@ def check(browser, args, width, theme, mode):
     expect(page.locator('.plaza-nav-bar')).to_have_count(int(mode == 'guest'))
     expect(page.locator('.status-home-link')).to_have_count(int(mode == 'standalone'))
     expect(page.locator('.status-content-embedded')).to_have_count(int(mode == 'workspace'))
-    expect(root.locator('.model-row')).to_have_count(24)
     if mode == 'workspace':
-        expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
         rail = page.locator('.floating-support .support-toolbar')
         expect(rail).to_be_visible()
         toggle = rail.locator('[data-test="support-toolbar-toggle"]')
@@ -96,6 +96,39 @@ def check(browser, args, width, theme, mode):
             expect(toggle).to_have_attribute('aria-expanded', expected)
             after = root.bounding_box()
             assert (after['x'], after['width']) == (before['x'], before['width']), (width, before, after)
+    if mode == 'guest':
+        expect(page.locator('.plaza-nav-bar .gateway-mark')).to_be_visible()
+        expect(page.locator('.plaza-nav-bar .nav-link')).to_have_attribute('href', '/login?redirect=/model-status')
+    if mode == 'standalone':
+        expect(page.locator('.status-home-link .gateway-mark')).to_be_visible()
+    expect(root.locator('.model-row')).to_have_count(18)
+    expect(root.locator('.interval-legend')).to_have_count(1)
+    assert root.locator('.group-size').all_text_contents() == ['2', '9', '7']
+    expect(root.locator('.model-identity .model-status-rate').first).to_be_visible()
+    expected_colors = ('rgb(150, 222, 155)', 'rgb(247, 199, 116)', 'rgb(255, 157, 167)')
+    actual_colors = tuple(
+        root.locator(selector).first.evaluate('element => getComputedStyle(element).color')
+        for selector in ('.bucket-success', '.bucket-degraded', '.bucket-failure')
+    )
+    assert actual_colors == expected_colors, (theme, actual_colors, expected_colors)
+    if mode == 'guest' and width == 1440:
+        claude_heading = root.locator('.group-heading').nth(1)
+        expect(claude_heading.locator('.group-provider-icon svg')).to_have_count(1)
+        expect(claude_heading.locator('.group-provider-icon-fallback')).to_have_count(0)
+    if mode == 'workspace':
+        expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
+        active_nav = page.locator('.sidebar-link-active')
+        expect(active_nav).to_have_count(1)
+        expect(active_nav).to_have_attribute('href', '/model-status')
+        selected_background = active_nav.evaluate('element => getComputedStyle(element).backgroundColor')
+        expected_selected_background = 'rgb(31, 31, 31)' if theme == 'dark' else 'rgb(239, 240, 242)'
+        assert selected_background == expected_selected_background, (theme, selected_background)
+        sidebar_background = page.locator('.sidebar').evaluate('element => getComputedStyle(element).backgroundColor')
+        expected_sidebar_background = 'rgb(0, 0, 0)' if theme == 'dark' else 'rgb(244, 245, 246)'
+        assert sidebar_background == expected_sidebar_background, (theme, sidebar_background)
+        search_border = root.locator('.status-filters .p-input').first.evaluate('element => getComputedStyle(element).borderTopColor')
+        expected_search_border = 'rgb(112, 112, 117)' if theme == 'dark' else 'rgb(136, 136, 142)'
+        assert search_border == expected_search_border, (theme, search_border)
     search_input = root.locator('.status-filters .p-input input').first
     search_input.press('Tab')
     page.keyboard.press('Shift+Tab')
@@ -122,13 +155,36 @@ def check(browser, args, width, theme, mode):
     assert root.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
     assert root.evaluate('''e => [...e.querySelectorAll('.model-row')].every(n => n.scrollWidth <= n.clientWidth + 1)''')
+    grid_layout = root.locator('.model-grid').evaluate_all('''grids => {
+      const columns = grids.map(grid => getComputedStyle(grid).gridTemplateColumns.trim().split(/\\s+/).length);
+      const widths = grids.flatMap(grid => [...grid.querySelectorAll('.model-row')].map(row => row.getBoundingClientRect().width));
+      return { columns, widths };
+    }''')
+    assert len(set(grid_layout['columns'])) == 1, grid_layout
+    assert max(grid_layout['widths']) - min(grid_layout['widths']) <= 1, grid_layout
+    if width <= 390:
+        assert grid_layout['columns'] == [1, 1, 1], grid_layout
+    elif width == 768:
+        assert grid_layout['columns'] == [2, 2, 2], grid_layout
+    elif width >= 1280:
+        assert grid_layout['columns'] == [4, 4, 4], grid_layout
     bars = root.locator('.status-bucket-grid').first.locator('button')
     expect(bars).to_have_count(48)
+    bubble = page.get_by_test_id('bucket-popover')
     if mobile:
         bars.first.tap()
     else:
+        page.get_by_test_id('refresh').press('Tab')
+        expect(bars.first).to_be_focused()
+        expect(bubble).to_be_visible()
+        page.keyboard.press('End')
+        expect(bars.last).to_be_focused()
+        expect(bubble).to_contain_text('100%')
+        page.keyboard.press('Tab')
+        expect(bubble).to_have_count(1)
+        expect(root.locator('.status-bucket-grid').nth(1).locator('button').first).to_be_focused()
+        page.keyboard.press('Escape')
         bars.first.hover()
-    bubble = page.get_by_test_id('bucket-popover')
     expect(bubble).to_be_visible()
     expect(bubble).to_have_attribute('data-theme', theme)
     expect(bubble).to_contain_text('90%')
@@ -151,15 +207,15 @@ def check(browser, args, width, theme, mode):
     else:
         root.get_by_role('combobox').press('Enter')
     page.get_by_role('option').filter(has_text='Claude').click()
-    expect(root.locator('.model-row')).to_have_count(8)
+    expect(root.locator('.model-row')).to_have_count(9)
     page.get_by_test_id('model-search').fill('not-a-model')
     expect(root.locator('.p-empty')).to_be_visible()
     root.locator('.p-query-clear').click()
-    expect(root.locator('.model-row')).to_have_count(8)
+    expect(root.locator('.model-row')).to_have_count(9)
     fail = True
     page.get_by_test_id('refresh').click()
     expect(page.get_by_test_id('retry')).to_be_visible()
-    expect(root.locator('.model-row')).to_have_count(8)
+    expect(root.locator('.model-row')).to_have_count(9)
     fail = False
     page.get_by_test_id('retry').click()
     expect(page.get_by_test_id('retry')).to_have_count(0)
@@ -177,7 +233,7 @@ def main():
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
-        for mode, widths in [('guest', [320, 768, 1440]), ('workspace', [390, 1024, 1440]), ('standalone', [320, 1280])]:
+        for mode, widths in [('guest', [320, 390, 768, 1440]), ('workspace', [390, 1024, 1440]), ('standalone', [320, 1280])]:
             for width in widths:
                 for theme in ('light', 'dark'):
                     check(browser, args, width, theme, mode)

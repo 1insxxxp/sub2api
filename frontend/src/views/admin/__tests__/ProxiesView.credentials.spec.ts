@@ -13,14 +13,19 @@ const mountView = () => shallowMount(ProxiesView, {
   global: { stubs: {
     AppLayout: { template: '<div><slot /></div>' },
     TablePageLayout: { template: '<div><slot name="table" /></div>' },
-    DataTable: { props: ['data'], template: '<div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div>' },
-    BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' },
+    PDataTable: { props: ['rows'], template: '<div v-for="row in rows" :key="row.id"><slot name="row-actions" :row="row" /></div>' },
+    PDialog: { props: ['open'], template: '<div v-if="open"><slot /><slot name="footer" /></div>' },
+    PFormField: false,
+    PInput: false,
+    PNumberInput: false,
+    PPasswordInput: false,
+    PSelect: false,
   } },
 })
 let wrapper: ReturnType<typeof mountView>
 beforeEach(() => {
   vi.clearAllMocks()
-  list.mockResolvedValue({ items: [{ id: 9, name: 'proxy', protocol: 'http', host: 'proxy.example', port: 8080, username: 'old-user', status: 'active' }], total: 1, pages: 1 })
+  list.mockResolvedValue({ items: [{ id: 9, name: 'proxy', protocol: 'http', host: 'proxy.example', port: 8080, username: 'old-user', password: 'old-password', status: 'active' }], total: 1, pages: 1 })
   getAllWithCount.mockResolvedValue([])
   update.mockResolvedValue({})
 })

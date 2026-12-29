@@ -1,0 +1,536 @@
+/*
+ * User-route compatibility layer.
+ *
+ * Most user pages now use the Passion components directly, but a few older
+ * views still carry Tailwind surface classes in their templates. Keep those
+ * pages in the same Vercel-inspired workspace without changing their markup
+ * or business behavior. This scope is intentionally limited to AppLayout's
+ * user shell; admin routes and standalone payment return pages are excluded.
+ */
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell {
+  --user-page-surface: var(--p-color-surface);
+  --user-page-surface-muted: var(--p-color-surface-muted);
+  --user-page-rule: var(--p-color-border-subtle);
+  --user-page-control-rule: var(--p-color-border-control);
+  --user-page-radius: var(--p-radius-surface);
+  color: var(--p-color-text);
+  background: var(--p-color-canvas);
+  font-family: var(--p-font-sans);
+  text-rendering: optimizeLegibility;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > :is(.user-workspace:not(.keys-surface), .profile-account-shell, .redeem-shell, .checkout-layout, .status-content-embedded) {
+  min-width: 0;
+  max-width: var(--p-layout-content-max);
+  margin-inline: auto;
+}
+
+/* Every account route gets the same reading column and section rhythm. Page
+ * components still own their business-specific grids and data states. */
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > :is(
+  .user-workspace:not(.custom-page-layout):not(.keys-surface),
+  .profile-account-shell,
+  .redeem-page,
+  .affiliate-page,
+  .purchase-page,
+  .subscriptions-page,
+  .balance-transfer-page,
+  .model-ranking-page,
+  .channel-monitor-page,
+  .channel-status-v1-page,
+  .mcp-page,
+  .status-content-embedded
+) {
+  width: 100%;
+  max-width: var(--p-layout-content-max);
+  margin-inline: auto;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > :is(
+  .redeem-page,
+  .affiliate-page,
+  .purchase-page,
+  .subscriptions-page,
+  .balance-transfer-page,
+  .model-ranking-page,
+  .channel-monitor-page,
+  .channel-status-v1-page,
+  .mcp-page
+) {
+  gap: var(--p-space-24);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(.p-page-header, .user-page-section-heading, .status-heading:not(.sr-only)) {
+  margin-block-end: 0;
+  padding-block-end: var(--p-space-16);
+  border-block-end: 1px solid var(--user-page-rule);
+}
+
+/* The model-status route uses a shared renderer for guest, standalone and
+ * authenticated modes. Once it is entered from the account sidebar, keep its
+ * content column and page rhythm on the same contract as every other user
+ * route instead of letting the standalone wrapper stretch it edge to edge. */
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > .status-content-embedded {
+  display: grid;
+  gap: var(--p-space-16);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .redeem-entry,
+  .redeem-history,
+  .affiliate-section,
+  .purchase .selection,
+  .purchase .summary,
+  .subscriptions .subscription,
+  .mcp-connection,
+  .model-ranking-created,
+  .balance-transfer-panel
+) {
+  border-color: var(--user-page-rule);
+  border-radius: var(--user-page-radius);
+  background: var(--user-page-surface);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .redeem-entry,
+  .redeem-history,
+  .affiliate-section,
+  .purchase .selection,
+  .purchase .summary,
+  .subscriptions .subscription,
+  .mcp-connection,
+  .model-ranking-created,
+  .balance-transfer-panel
+) :is(input, textarea, select, .p-input, .p-textarea, .p-select-trigger):not(:where(.p-input > input)) {
+  border-color: var(--user-page-control-rule);
+  background: var(--user-page-surface);
+}
+
+/* Legacy page panels: one neutral surface contract, no decorative shadows. */
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .card,
+  .glass-card,
+  .brand-surface,
+  .profile-inset,
+  .profile-records,
+  .affiliate-section,
+  .redeem-entry,
+  .redeem-history,
+  .mcp-grant,
+  .lottery-card,
+  .model-ranking-created,
+  .rounded-lg.border,
+  .rounded-2xl.border,
+  .rounded-xl.border
+) {
+  border-color: var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+  box-shadow: none;
+  background-image: none;
+}
+
+/*
+ * A few older pages still carry neutral Tailwind utility classes in their
+ * markup.  Re-map only neutral utilities here; semantic success, warning,
+ * danger and brand surfaces remain owned by the page/component that uses them.
+ * This keeps a page entered from the account sidebar on the same Vercel-like
+ * surface contract as the newer Passion components.
+ */
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  [class~='bg-white'],
+  [class~='bg-gray-50'],
+  [class~='bg-gray-100'],
+  [class~='bg-slate-50'],
+  [class~='bg-slate-100'],
+  [class~='bg-dark-700'],
+  [class~='bg-dark-800'],
+  [class~='bg-dark-900']
+) {
+  background-color: var(--p-color-surface);
+  background-image: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  [class~='dark:bg-dark-700'],
+  [class~='dark:bg-dark-800'],
+  [class~='dark:bg-dark-900'],
+  [class~='dark:bg-gray-800'],
+  [class~='dark:bg-gray-900']
+) {
+  background-color: var(--p-color-surface);
+  background-image: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  [class~='border-gray-100'],
+  [class~='border-gray-200'],
+  [class~='border-gray-300'],
+  [class~='border-slate-100'],
+  [class~='border-slate-200'],
+  [class~='border-dark-600'],
+  [class~='border-dark-700']
+) {
+  border-color: var(--p-color-border-subtle);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  [class~='dark:border-gray-700'],
+  [class~='dark:border-dark-600'],
+  [class~='dark:border-dark-700']
+) {
+  border-color: var(--p-color-border-subtle);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  [class~='shadow-sm'],
+  [class~='shadow-md'],
+  [class~='shadow-lg'],
+  [class~='shadow-xl']
+):not(.p-dialog):not([role='dialog']):not(.keys-mobile-tools) {
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  [class~='rounded-md'],
+  [class~='rounded-lg'],
+  [class~='rounded-xl'],
+  [class~='rounded-2xl']
+):is(.card, .glass-card, .brand-surface, .workspace-surface, .workspace-chart, [data-mobile-table-row], [data-user-surface]) {
+  border-radius: var(--p-radius-surface);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .brand-surface::before,
+  .profile-inset::before,
+  .profile-records::before
+) {
+  content: none;
+}
+
+/* Keep section separators quiet and use the same text hierarchy everywhere. */
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .card-header,
+  .card-footer,
+  .profile-card-header,
+  .profile-card-footer,
+  .redeem-subscription-guide-header,
+  .redeem-subscription-guide-footer
+) {
+  border-color: var(--p-color-border-subtle);
+  background: transparent;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .page-header,
+  .workspace-section-heading,
+  .usage-analytics-toggle,
+  .lottery-section-heading,
+  .subscription-header
+) {
+  border-color: var(--p-color-border-subtle);
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .text-gray-900,
+  .text-gray-800,
+  .text-slate-950,
+  .text-slate-900,
+  .dark\\:text-white
+) {
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .text-gray-500,
+  .text-gray-600,
+  .text-gray-400,
+  .text-slate-500,
+  .text-slate-400,
+  .dark\\:text-gray-400,
+  .dark\\:text-dark-400
+) {
+  color: var(--p-color-text-secondary);
+}
+
+/* The wrapper owns composite input chrome, including focus and autofill. */
+/* Older form markup should use the same neutral field edge as PInput/PSelect. */
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  input:not([type='checkbox']):not([type='radio']),
+  textarea,
+  select
+):not(:where(.p-input > input)) {
+  border-color: var(--p-color-border-control);
+  border-radius: var(--p-radius-control);
+  background: var(--p-color-surface);
+  color: var(--p-color-text);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  input:not([type='checkbox']):not([type='radio']),
+  textarea,
+  select
+):not(:where(.p-input > input)):focus {
+  border-color: var(--p-color-input-focus);
+  outline: none;
+  box-shadow: var(--p-control-focus-shadow);
+}
+
+/* Legacy select markup still carries Tailwind's blue focus and open-state
+ * utilities. Keep the workspace controls on the Vercel-inspired neutral edge
+ * contract while preserving danger borders for invalid fields. */
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(.select-trigger, .date-picker-trigger, .select-trigger-open):not(.select-trigger-error):not([aria-invalid='true']) {
+  border-color: var(--p-color-border-control);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(.select-trigger, .date-picker-trigger, .select-trigger-open):not(.select-trigger-error):not([aria-invalid='true']):is(:focus, :focus-visible, :focus-within, .select-trigger-open) {
+  border-color: var(--p-color-input-focus);
+  box-shadow: var(--p-control-focus-shadow);
+  outline: none;
+}
+
+html.workspace-console-theme.passion-ui .select-dropdown-portal .select-option-selected {
+  background: var(--p-color-hover);
+  color: var(--p-color-text);
+}
+
+/* Tables and chart shells that predate PDataTable/PChartFrame. */
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .table-wrapper,
+  .table-container,
+  .data-table-wrapper,
+  .usage-records,
+  .usage-analytics,
+  .plaza-pricing-table
+) {
+  border-color: var(--p-color-border-subtle);
+  background: transparent;
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .table th,
+  .data-table th,
+  .usage-records th,
+  .plaza-pricing-table th
+) {
+  background: var(--p-color-surface-muted);
+  border-color: var(--p-color-border-subtle);
+  color: var(--p-color-text-secondary);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .table td,
+  .data-table td,
+  .usage-records td,
+  .plaza-pricing-table td
+) {
+  border-color: var(--p-color-border-subtle);
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .table tbody tr:hover,
+  .data-table tbody tr:hover,
+  .usage-records tbody tr:hover
+) {
+  background: var(--p-color-hover);
+}
+
+@media (max-width: 639px) {
+  html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell {
+    --user-page-section-gap: var(--p-space-16);
+  }
+
+  html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(.p-page-header, .user-page-section-heading) {
+    align-items: center;
+  }
+
+  html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(.p-page-header, .user-page-section-heading) > .p-actions {
+    width: auto;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+  }
+
+  html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > :is(.user-workspace:not(.keys-surface), .profile-account-shell, .redeem-shell, .checkout-layout) {
+    width: 100%;
+  }
+
+  html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(.rounded-2xl.border, .rounded-xl.border) {
+    border-radius: var(--p-radius-surface);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell * {
+    scroll-behavior: auto;
+  }
+}
+
+/*
+ * Secondary workspace routes used to inherit the shell but keep their own
+ * legacy panel language. Keep their domain markup and interactions intact,
+ * while giving the content entered from the account navigation the same
+ * Vercel-inspired rhythm: one neutral surface, quiet separators and no
+ * stacked decorative cards.
+ */
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > :is(
+  .channel-workspace,
+  .channel-status-v1-page,
+  .channel-monitor-page,
+  .status-content-embedded,
+  .mcp-page,
+  .batch-workspace,
+  .user-orders,
+  .user-usage-workspace,
+  .custom-page-layout
+) {
+  display: grid;
+  min-width: 0;
+  gap: var(--p-space-24);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .channel-toolbar,
+  .monitor-toolbar,
+  .selection-bar,
+  .usage-period-toolbar,
+  .status-toolbar-shell,
+  .order-results,
+  .mcp-connection,
+  .mcp-grants,
+  .jobs-table,
+  .usage-records-surface,
+  .custom-embed-shell,
+  .reader
+) {
+  min-width: 0;
+  border: 1px solid var(--user-page-rule);
+  border-radius: var(--user-page-radius);
+  background: var(--user-page-surface);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .channel-toolbar,
+  .monitor-toolbar,
+  .selection-bar,
+  .usage-period-toolbar,
+  .status-toolbar-shell
+) {
+  padding: var(--p-space-12);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .status-content-embedded .model-row,
+  .status-content-embedded .status-group
+) {
+  border-color: var(--user-page-rule);
+  background: var(--user-page-surface);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .status-content-embedded .model-row:hover,
+  .status-content-embedded .model-row:focus-within
+) {
+  border-color: var(--p-color-border-control);
+  background: var(--user-page-surface);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell .status-content-embedded .status-group {
+  border-inline: 0;
+  border-block-end: 1px solid var(--user-page-rule);
+  border-radius: 0;
+  background: transparent;
+  padding-block: var(--p-space-24);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell .status-content-embedded .status-group:first-child {
+  border-block-start: 0;
+  padding-block-start: var(--p-space-12);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .channel-toolbar,
+  .monitor-toolbar,
+  .selection-bar,
+  .usage-period-toolbar,
+  .status-toolbar-shell
+) :is(input, textarea, select, .p-input, .p-textarea, .p-select-trigger):not(:where(.p-input > input)) {
+  background: var(--user-page-surface);
+  border-color: var(--user-page-control-rule);
+  box-shadow: none;
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .channel-option[aria-selected='true'],
+  .channel-option.is-selected,
+  .monitor-card[aria-selected='true'],
+  .monitor-card[data-selected='true']
+) {
+  background: var(--p-color-active);
+  color: var(--p-color-text);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .channel-option:hover,
+  .monitor-card:hover,
+  .mcp-grant:hover,
+  .order-results tr:hover,
+  .jobs-table tr:hover
+) {
+  background: var(--p-color-hover);
+}
+
+html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+  .channel-rail,
+  .mcp-grants,
+  .mcp-grant-list,
+  .order-results,
+  .jobs-table,
+  .usage-records-surface
+) :is(th, td, li, .mcp-grant, .activity-row) {
+  border-color: var(--user-page-rule);
+}
+
+@media (max-width: 639px) {
+  html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > :is(
+    .channel-workspace,
+    .channel-status-v1-page,
+    .channel-monitor-page,
+    .status-content-embedded,
+    .mcp-page,
+    .batch-workspace,
+    .user-orders,
+    .user-usage-workspace,
+    .custom-page-layout
+  ) {
+    gap: var(--p-space-16);
+  }
+
+  html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+    .channel-toolbar,
+    .monitor-toolbar,
+    .selection-bar,
+    .usage-period-toolbar,
+    .status-toolbar-shell
+  ) {
+    padding: var(--p-space-8);
+  }
+
+  html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(
+    .channel-toolbar,
+    .monitor-toolbar,
+    .selection-bar,
+    .usage-period-toolbar,
+    .status-toolbar-shell
+  ) :is(button, input, textarea, select, .p-button, .p-input, .p-textarea, .p-select-trigger) {
+    min-height: var(--p-size-touch-target);
+  }
+}

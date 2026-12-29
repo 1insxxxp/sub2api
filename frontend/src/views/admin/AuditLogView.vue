@@ -1,85 +1,81 @@
 <template>
   <AppLayout>
     <TablePageLayout passion>
-      <!-- Filters -->
+      <template #header>
+        <PPageHeader :title="t('admin.audit.title')" />
+      </template>
       <template #filters>
-        <div class="card p-4 sm:p-6">
-          <div class="flex flex-wrap items-end justify-between gap-4">
-            <!-- Left: filter fields -->
-            <div class="flex flex-1 flex-wrap items-end gap-4">
-              <div class="w-full sm:w-auto sm:min-w-[240px]">
-                <label class="input-label">{{ t('admin.audit.filters.q') }}</label>
-                <div class="relative">
-                  <Icon
-                    name="search"
-                    size="md"
-                    class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                  />
-                  <input
-                    v-model.trim="filters.q"
-                    type="text"
-                    class="input pl-10"
-                    :placeholder="t('admin.audit.filters.qPlaceholder')"
-                    @keyup.enter="search"
-                  />
-                </div>
-              </div>
-
-              <div class="w-full sm:w-auto sm:min-w-[200px]">
-                <label class="input-label">{{ t('admin.audit.filters.actorEmail') }}</label>
-                <input v-model.trim="filters.actor_email" type="text" class="input" @keyup.enter="search" />
-              </div>
-
-              <div class="w-full sm:w-auto sm:min-w-[180px]">
-                <label class="input-label">{{ t('admin.audit.filters.action') }}</label>
-                <input v-model.trim="filters.action" type="text" class="input" @keyup.enter="search" />
-              </div>
-
-              <div class="w-full sm:w-auto sm:min-w-[160px]">
-                <label class="input-label">{{ t('admin.audit.filters.clientIp') }}</label>
-                <input v-model.trim="filters.client_ip" type="text" class="input" @keyup.enter="search" />
-              </div>
-
-              <div class="w-full sm:w-auto sm:min-w-[140px]">
-                <label class="input-label">{{ t('admin.audit.filters.method') }}</label>
-                <Select passion v-model="filters.method" :options="methodOptions" @change="search" />
-              </div>
-
-              <div class="w-full sm:w-auto sm:min-w-[170px]">
-                <label class="input-label">{{ t('admin.audit.filters.authMethod') }}</label>
-                <Select passion v-model="filters.auth_method" :options="authMethodOptions" @change="search" />
-              </div>
-
-              <div class="w-full sm:w-auto sm:min-w-[140px]">
-                <label class="input-label">{{ t('admin.audit.filters.result') }}</label>
-                <Select passion v-model="filters.success" :options="resultOptions" @change="search" />
-              </div>
-
-              <div class="w-full sm:w-auto sm:min-w-[170px]">
-                <label class="input-label">{{ t('admin.dashboard.timeRange') }}</label>
-                <Select passion
-                  :model-value="timeRange"
-                  :options="timeRangeOptions"
-                  @update:model-value="handleTimeRangeChange"
-                />
-              </div>
+        <AdminListToolbar
+          inline-filters
+          filter-id="audit-log-filters"
+          :active-filters="activeFilterCount"
+        >
+          <template #search>
+            <div class="w-full min-w-0 sm:w-64">
+              <PSearchInput
+                v-model.trim="filters.q"
+                :label="t('admin.audit.filters.q')"
+                :placeholder="t('admin.audit.filters.qPlaceholder')"
+                :clear-label="t('common.clear')"
+                @search="handleQuerySearch"
+              />
             </div>
+          </template>
 
-            <!-- Right: actions -->
-            <div class="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
-              <PButton type="button" variant="primary" :disabled="loading" @click="search">
-                {{ t('common.search') }}
-              </PButton>
-              <PButton type="button"  :disabled="loading" @click="resetFilters">
-                {{ t('common.reset') }}
-              </PButton>
-              <button type="button" class="btn btn-danger" @click="openClearDialog">
-                <Icon name="trash" size="sm" class="mr-1.5" />
-                {{ t('admin.audit.clearAll') }}
-              </button>
-            </div>
-          </div>
-        </div>
+          <template #filters>
+            <PFormField class="w-full sm:w-48" :label="t('admin.audit.filters.actorEmail')" v-slot="{ controlId }">
+              <PInput :id="controlId" v-model.trim="filters.actor_email" type="text" @keyup.enter="search" />
+            </PFormField>
+            <PFormField class="w-full sm:w-44" :label="t('admin.audit.filters.action')" v-slot="{ controlId }">
+              <PInput :id="controlId" v-model.trim="filters.action" type="text" @keyup.enter="search" />
+            </PFormField>
+            <PFormField class="w-full sm:w-40" :label="t('admin.audit.filters.clientIp')" v-slot="{ controlId }">
+              <PInput :id="controlId" v-model.trim="filters.client_ip" type="text" @keyup.enter="search" />
+            </PFormField>
+            <PSelect
+              v-model="filters.method"
+              :label="t('admin.audit.filters.method')"
+              :options="methodOptions"
+              class="w-full sm:w-36"
+              @update:model-value="search"
+            />
+            <PSelect
+              v-model="filters.auth_method"
+              :label="t('admin.audit.filters.authMethod')"
+              :options="authMethodOptions"
+              class="w-full sm:w-44"
+              @update:model-value="search"
+            />
+            <PSelect
+              v-model="filters.success"
+              :label="t('admin.audit.filters.result')"
+              :options="resultOptions"
+              class="w-full sm:w-36"
+              @update:model-value="search"
+            />
+            <PSelect
+              :model-value="timeRange"
+              :label="t('admin.dashboard.timeRange')"
+              :options="timeRangeOptions"
+              class="w-full sm:w-44"
+              @update:model-value="handleTimeRangeChange"
+            />
+          </template>
+
+          <template #actions>
+            <PButton type="button" variant="primary" :disabled="loading" @click="search">
+              <template #leading><Icon name="search" size="sm" /></template>
+              {{ t('common.search') }}
+            </PButton>
+            <PButton type="button" :disabled="loading" @click="resetFilters">
+              {{ t('common.reset') }}
+            </PButton>
+            <PButton type="button" variant="danger" @click="openClearDialog">
+              <template #leading><Icon name="trash" size="sm" /></template>
+              {{ t('admin.audit.clearAll') }}
+            </PButton>
+          </template>
+        </AdminListToolbar>
       </template>
 
       <!-- Table -->
@@ -112,10 +108,7 @@
           </template>
 
           <template #cell-status_code="{ row }">
-            <span :class="statusBadgeClass(row.status_code)">
-              <span class="h-1.5 w-1.5 rounded-full" :class="statusDotClass(row.status_code)"></span>
-              {{ row.status_code }}
-            </span>
+            <PStatusBadge :tone="statusTone(row.status_code)" :label="String(row.status_code)" />
           </template>
 
           <template #cell-latency_ms="{ value }">
@@ -160,42 +153,40 @@
     </TablePageLayout>
 
     <!-- Detail dialog -->
-    <BaseDialog
-      :show="detailVisible"
+    <PDialog
+      :open="detailVisible"
       :title="t('admin.audit.detail.title')"
+      :close-label="t('common.close')"
       width="wide"
-      :close-on-click-outside="true"
+      close-on-backdrop
+      @update:open="detailVisible = $event"
       @close="detailVisible = false"
     >
       <div v-if="detailLoading" class="flex items-center justify-center py-16">
         <div class="flex flex-col items-center gap-3">
-          <div class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div>
-          <div class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</div>
+          <PSpinner :label="t('common.loading')" />
         </div>
       </div>
 
-      <div v-else-if="detail" class="space-y-5 py-2">
+      <div v-else-if="detail" class="audit-detail-stack">
         <!-- Hero: action + result at a glance -->
-        <div class="rounded-2xl border border-gray-200 bg-gray-50/60 p-5 dark:border-dark-700 dark:bg-dark-900/60">
-          <div class="flex flex-wrap items-center gap-3">
-            <span :class="statusBadgeClass(detail.status_code)">
-              <span class="h-1.5 w-1.5 rounded-full" :class="statusDotClass(detail.status_code)"></span>
-              {{ detail.status_code }} {{ statusText(detail.status_code) }}
-            </span>
-            <span class="break-all font-mono text-base font-semibold text-gray-900 dark:text-white">
+        <div class="audit-detail-hero">
+          <div class="audit-detail-heading">
+            <PStatusBadge :tone="statusTone(detail.status_code)" :label="`${detail.status_code} ${statusText(detail.status_code)}`" />
+            <span class="audit-detail-action">
               {{ detail.action }}
             </span>
           </div>
 
-          <div class="mt-3 flex items-center gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-gray-200 dark:bg-dark-800 dark:ring-dark-600">
-            <span class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-gray-700 dark:bg-dark-700 dark:text-gray-200">
+          <div class="audit-detail-route">
+            <span class="audit-detail-method">
               {{ detail.method }}
             </span>
-            <span class="break-all font-mono text-xs text-gray-600 dark:text-gray-300">{{ detail.path }}</span>
+            <span class="audit-detail-code">{{ detail.path }}</span>
           </div>
 
-          <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-gray-500 dark:text-gray-400">
-            <span class="inline-flex items-center gap-1.5">
+          <div class="audit-detail-meta">
+            <span>
               <Icon name="clock" size="xs" />
               {{ formatTime(detail.created_at) }}
             </span>
@@ -208,83 +199,83 @@
         </div>
 
         <!-- Actor / auth / source -->
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">
+        <div class="audit-detail-grid">
+          <div class="audit-detail-card">
+            <div class="audit-detail-label">
               {{ t('admin.audit.columns.actor') }}
             </div>
-            <div class="mt-1 break-all text-sm font-medium text-gray-900 dark:text-white">
+            <div class="audit-detail-value">
               {{ detail.actor_email || '—' }}
             </div>
-            <div class="mt-0.5 text-xs text-gray-400">{{ detail.actor_role }}</div>
+            <div class="audit-detail-subvalue">{{ detail.actor_role }}</div>
           </div>
 
-          <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">
+          <div class="audit-detail-card">
+            <div class="audit-detail-label">
               {{ t('admin.audit.filters.authMethod') }}
             </div>
-            <div class="mt-1 text-sm font-medium text-gray-900 dark:text-white">
+            <div class="audit-detail-value">
               {{ authMethodLabel(detail.auth_method) || '—' }}
             </div>
-            <div v-if="detail.credential_masked" class="mt-0.5 break-all font-mono text-xs text-gray-400">
+            <div v-if="detail.credential_masked" class="audit-detail-subvalue audit-detail-code">
               {{ detail.credential_masked }}
             </div>
           </div>
 
-          <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-900">
-            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">
+          <div class="audit-detail-card">
+            <div class="audit-detail-label">
               {{ t('admin.audit.columns.clientIp') }}
             </div>
-            <div class="mt-1 break-all font-mono text-sm font-medium text-gray-900 dark:text-white">
+            <div class="audit-detail-value audit-detail-code">
               {{ detail.client_ip || '—' }}
             </div>
           </div>
         </div>
 
         <!-- User-Agent -->
-        <section>
-          <h4 class="mb-1.5 text-xs font-bold uppercase tracking-wider text-gray-400">
+        <section class="audit-detail-section">
+          <h4 class="audit-detail-label">
             {{ t('admin.audit.detail.userAgent') }}
           </h4>
-          <div class="break-all rounded-xl bg-gray-50 p-3 font-mono text-xs leading-relaxed text-gray-600 dark:bg-dark-900 dark:text-gray-400">
+          <div class="audit-detail-code-block">
             {{ detail.user_agent || '—' }}
           </div>
         </section>
 
         <!-- Request body (redacted) -->
-        <section v-if="detail.request_body">
-          <h4 class="mb-1.5 text-xs font-bold uppercase tracking-wider text-gray-400">
+        <section v-if="detail.request_body" class="audit-detail-section">
+          <h4 class="audit-detail-label">
             {{ t('admin.audit.detail.requestBody') }}
           </h4>
-          <pre class="max-h-72 overflow-auto rounded-xl bg-gray-50 p-4 font-mono text-xs leading-relaxed text-gray-600 dark:bg-dark-900 dark:text-gray-400">{{ prettyBody(detail.request_body) }}</pre>
+          <pre class="audit-detail-code-block audit-detail-scroll">{{ prettyBody(detail.request_body) }}</pre>
         </section>
 
         <!-- Extra -->
-        <section v-if="detail.extra && Object.keys(detail.extra).length">
-          <h4 class="mb-1.5 text-xs font-bold uppercase tracking-wider text-gray-400">
+        <section v-if="detail.extra && Object.keys(detail.extra).length" class="audit-detail-section">
+          <h4 class="audit-detail-label">
             {{ t('admin.audit.detail.extra') }}
           </h4>
-          <pre class="max-h-48 overflow-auto rounded-xl bg-gray-50 p-4 font-mono text-xs leading-relaxed text-gray-600 dark:bg-dark-900 dark:text-gray-400">{{ JSON.stringify(detail.extra, null, 2) }}</pre>
+          <pre class="audit-detail-code-block audit-detail-scroll audit-detail-extra">{{ JSON.stringify(detail.extra, null, 2) }}</pre>
         </section>
       </div>
-    </BaseDialog>
+    </PDialog>
 
     <!-- Custom time range dialog (与 /admin/ops 时间下拉一致的自定义范围，支持时分) -->
-    <BaseDialog
-      :show="showCustomTimeRangeDialog"
+    <PDialog
+      :open="showCustomTimeRangeDialog"
       :title="t('admin.ops.timeRange.custom')"
+      :close-label="t('common.close')"
       width="narrow"
+      @update:open="showCustomTimeRangeDialog = $event"
       @close="handleCustomTimeRangeCancel"
     >
       <div class="space-y-4 py-2">
-        <div>
-          <label class="input-label">{{ t('admin.ops.customTimeRange.startTime') }}</label>
-          <input v-model="customStartTimeInput" type="datetime-local" class="input" />
-        </div>
-        <div>
-          <label class="input-label">{{ t('admin.ops.customTimeRange.endTime') }}</label>
-          <input v-model="customEndTimeInput" type="datetime-local" class="input" />
-        </div>
+        <PFormField v-slot="{ controlId }" :label="t('admin.ops.customTimeRange.startTime')">
+          <PInput :id="controlId" v-model="customStartTimeInput" type="datetime-local" />
+        </PFormField>
+        <PFormField v-slot="{ controlId }" :label="t('admin.ops.customTimeRange.endTime')">
+          <PInput :id="controlId" v-model="customEndTimeInput" type="datetime-local" />
+        </PFormField>
       </div>
       <template #footer>
         <PButton type="button"  @click="handleCustomTimeRangeCancel">
@@ -299,72 +290,69 @@
           {{ t('common.confirm') }}
         </PButton>
       </template>
-    </BaseDialog>
+    </PDialog>
 
     <!-- Clear confirmation → step-up TOTP -->
-    <ConfirmDialog
-      :show="clearConfirmVisible"
+    <PConfirmDialog
+      :open="clearConfirmVisible"
       :title="t('admin.audit.clearConfirm.title')"
       :message="t('admin.audit.clearConfirm.message')"
-      :confirm-text="t('admin.audit.clearAll')"
-      :cancel-text="t('common.cancel')"
-      danger
+      :confirm-label="t('admin.audit.clearAll')"
+      :cancel-label="t('common.cancel')"
+      :close-label="t('common.close')"
+      tone="danger"
+      @update:open="clearConfirmVisible = $event"
       @confirm="onClearConfirmed"
       @cancel="clearConfirmVisible = false"
     />
 
     <!-- TOTP prompt for the clear operation -->
-    <BaseDialog
-      :show="clearTotpVisible"
+    <PDialog
+      :open="clearTotpVisible"
       :title="t('admin.audit.clearConfirm.totpTitle')"
+      :close-label="t('common.close')"
       width="narrow"
-      :z-index="60"
+      :dismissible="!clearing"
+      @update:open="!$event && cancelClearTotp()"
       @close="cancelClearTotp"
     >
       <div class="py-2">
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('admin.audit.clearConfirm.totpHint') }}</p>
-        <input
-          v-model.trim="clearTotpCode"
-          type="text"
-          inputmode="numeric"
-          maxlength="6"
-          autocomplete="one-time-code"
-          class="input mt-4 text-center text-lg tracking-[0.5em]"
-          placeholder="••••••"
-          @keyup.enter="submitClear"
-        />
+        <PFormField v-slot="{ controlId, describedBy }" class="mt-4" :label="t('admin.audit.clearConfirm.totpTitle')">
+          <PInput :id="controlId" v-model.trim="clearTotpCode" :aria-describedby="describedBy" type="text"
+            inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••"
+            class="text-center text-lg tracking-[0.5em]" @keyup.enter="submitClear" />
+        </PFormField>
       </div>
       <template #footer>
-        <PButton type="button"  :disabled="clearing" @click="cancelClearTotp">
+        <PButton type="button" :disabled="clearing" @click="cancelClearTotp">
           {{ t('common.cancel') }}
         </PButton>
-        <button
+        <PButton
           type="button"
-          class="btn btn-danger"
+          variant="danger"
           :disabled="clearing || clearTotpCode.length !== 6"
           @click="submitClear"
         >
           {{ clearing ? t('common.loading') : t('admin.audit.clearAll') }}
-        </button>
+        </PButton>
       </template>
-    </BaseDialog>
+    </PDialog>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { PButton } from '@/components/passion'
+import { PButton, PConfirmDialog, PDialog, PFormField, PInput, PPageHeader, PSearchInput, PSelect, PSpinner, PStatusBadge } from '@/components/passion'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI, type AuditLog } from '@/api/admin'
 import { totpAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import AdminListToolbar from '@/components/admin/AdminListToolbar.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import type { Column } from '@/components/common/types'
 import Pagination from '@/components/common/Pagination.vue'
-import Select from '@/components/common/Select.vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useAppStore } from '@/stores'
 
@@ -394,6 +382,20 @@ const customEndTime = ref('')
 const showCustomTimeRangeDialog = ref(false)
 const customStartTimeInput = ref('')
 const customEndTimeInput = ref('')
+
+const activeFilterCount = computed(() => [
+  filters.actor_email,
+  filters.action,
+  filters.client_ip,
+  filters.method,
+  filters.auth_method,
+  filters.success,
+  timeRange.value
+].filter((value) => typeof value === 'string' ? value.trim().length > 0 : Boolean(value)).length)
+
+function handleQuerySearch(event: { reason: 'input' | 'enter' | 'clear' }) {
+  if (event.reason === 'enter') search()
+}
 
 const TIME_RANGE_MINUTES: Record<string, number> = {
   '30m': 30,
@@ -524,10 +526,10 @@ function buildQuery() {
   return {
     page: page.value,
     page_size: pageSize.value,
-    q: filters.q || undefined,
-    actor_email: filters.actor_email || undefined,
-    action: filters.action || undefined,
-    client_ip: filters.client_ip || undefined,
+    q: filters.q.trim() || undefined,
+    actor_email: filters.actor_email.trim() || undefined,
+    action: filters.action.trim() || undefined,
+    client_ip: filters.client_ip.trim() || undefined,
     method: filters.method || undefined,
     auth_method: filters.auth_method || undefined,
     success: filters.success || undefined,
@@ -670,18 +672,35 @@ function statusText(status: number): string {
   return status < 400 ? t('admin.audit.filters.resultSuccess') : t('admin.audit.filters.resultFailure')
 }
 
-function statusBadgeClass(status: number): string {
-  const base = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold '
-  if (status >= 500) return base + 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-  if (status >= 400) return base + 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
-  return base + 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
-}
-
-function statusDotClass(status: number): string {
-  if (status >= 500) return 'bg-red-500'
-  if (status >= 400) return 'bg-amber-500'
-  return 'bg-green-500'
+function statusTone(status: number): 'success' | 'warning' | 'danger' {
+  if (status >= 500) return 'danger'
+  if (status >= 400) return 'warning'
+  return 'success'
 }
 
 onMounted(fetchLogs)
 </script>
+
+<style scoped>
+.audit-detail-stack { display: grid; gap: var(--p-space-20); padding-block: var(--p-space-8); min-width: 0; color: var(--p-color-text); }
+.audit-detail-hero { display: grid; gap: var(--p-space-12); padding: var(--p-space-16); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); }
+.audit-detail-heading, .audit-detail-route, .audit-detail-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--p-space-8); min-width: 0; }
+.audit-detail-action { min-width: 0; overflow-wrap: anywhere; color: var(--p-color-text); font: var(--p-type-body); font-weight: 600; }
+.audit-detail-route { padding: var(--p-space-8) var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-raised); }
+.audit-detail-method { flex: none; padding: 2px var(--p-space-6); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-small); background: var(--p-color-surface-muted); color: var(--p-color-text-secondary); font: var(--p-type-code); font-weight: 600; }
+.audit-detail-code { overflow-wrap: anywhere; color: var(--p-color-text-secondary); font: var(--p-type-code); }
+.audit-detail-meta { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.audit-detail-meta > span { display: inline-flex; align-items: center; gap: var(--p-space-4); min-width: 0; }
+.audit-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--p-space-12); }
+.audit-detail-card { min-width: 0; padding: var(--p-space-12); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); }
+.audit-detail-label { margin: 0; color: var(--p-color-text-secondary); font: var(--p-type-caption); font-weight: 600; }
+.audit-detail-value { margin-top: var(--p-space-4); overflow-wrap: anywhere; color: var(--p-color-text); font: var(--p-type-body); font-weight: 600; }
+.audit-detail-subvalue { margin-top: var(--p-space-4); overflow-wrap: anywhere; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.audit-detail-section { display: grid; gap: var(--p-space-6); min-width: 0; }
+.audit-detail-code-block { min-width: 0; max-width: 100%; padding: var(--p-space-12); overflow-wrap: anywhere; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); color: var(--p-color-text-secondary); font: var(--p-type-code); line-height: 1.6; white-space: pre-wrap; }
+.audit-detail-scroll { max-height: 18rem; overflow: auto; }
+.audit-detail-extra { max-height: 12rem; }
+@media (max-width: 639px) {
+  .audit-detail-grid { grid-template-columns: minmax(0, 1fr); }
+}
+</style>

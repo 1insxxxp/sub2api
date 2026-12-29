@@ -253,6 +253,8 @@ export interface SendVerifyCodeResponse {
   countdown: number
 }
 
+export type CustomMenuSection = 'workspace' | 'models' | 'billing' | 'account'
+
 export interface CustomMenuItem {
   id: string
   label: string
@@ -261,6 +263,7 @@ export interface CustomMenuItem {
   page_slug?: string
   open_mode?: 'embedded' | 'new_tab'
   hide_open_button?: boolean
+  section?: CustomMenuSection
   visibility: 'user' | 'admin'
   sort_order: number
 }

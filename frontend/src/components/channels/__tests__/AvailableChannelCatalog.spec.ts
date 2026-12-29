@@ -282,6 +282,16 @@ describe('AvailableChannelCatalog', () => {
     expect(wrapper.get('[data-testid="channel-detail"]').text()).not.toContain('Alpha channel')
   })
 
+  it('uses the same neutral active treatment in desktop navigation and mobile picker', async () => {
+    const pickerPath = resolve(dirname(fileURLToPath(import.meta.url)), '../AvailableChannelPicker.vue')
+    const catalogSource = readFileSync(catalogPath, 'utf8')
+    const pickerSource = readFileSync(pickerPath, 'utf8')
+
+    expect(catalogSource).toContain('.channel-option[aria-selected="true"] { background: var(--p-color-active); color: var(--p-color-text); }')
+    expect(pickerSource).toContain('.picker-option[aria-selected="true"] { color: var(--p-color-text); background: var(--p-color-active); border-color: var(--p-color-border-control); }')
+    expect(pickerSource).not.toContain('.picker-option[aria-selected="true"] { color: var(--p-color-brand);')
+  })
+
   it.runIf(existsSync(catalogPath))('shows channel name, platforms, group count, and model count in each nav item', async () => {
     const wrapper = await mountCatalog()
     const options = wrapper.findAll('[data-testid="channel-nav-item"]')
@@ -795,5 +805,15 @@ describe('AvailableChannelCatalog', () => {
     expect(source).not.toMatch(/AvailableChannelsTable|SupportedModelChip|priceCnyMultiplier/)
     expect(source).not.toMatch(/buildAvailableChannelCatalog|filterAvailableChannelCatalog/)
     expect(source).not.toMatch(/popover|tooltip/i)
+  })
+
+  it.runIf(existsSync(groupSectionPath))('keeps channel group metadata on the shared neutral surface contract', () => {
+    const source = readFileSync(groupSectionPath, 'utf8')
+
+    expect(source).toContain('channel-group-section')
+    expect(source).toContain('channel-group-meta')
+    expect(source).toContain('variant="soft"')
+    expect(source).toContain('var(--p-color-surface-muted)')
+    expect(source).not.toContain('rounded-2xl border border-l-4 bg-white shadow-sm')
   })
 })

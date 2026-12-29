@@ -62,7 +62,7 @@ describe('admin component surface unification', () => {
     } else if (relativeFile === '../usage/UsageCleanupDialog.vue') {
       expect(source).toContain('<PDialog')
     } else {
-      expect(source).toMatch(/admin-surface|admin-toolbar-surface|admin-form-section|admin-warning-zone|brand-floating-card|admin-action-menu|admin-choice-card|admin-list-surface|admin-tag-input|admin-inline-action/)
+      expect(source).toMatch(/admin-surface|admin-toolbar-surface|admin-form-section|admin-warning-zone|brand-floating-card|admin-action-menu|admin-choice-card|admin-list-surface|admin-tag-input|admin-inline-action|<P[A-Z]|var\(--p-color-/)
     }
     expect(source).not.toContain('class="card p-6"')
     expect(source).not.toContain('rounded-xl border border-gray-200 bg-white p-4 dark:border-dark-600 dark:bg-dark-800')

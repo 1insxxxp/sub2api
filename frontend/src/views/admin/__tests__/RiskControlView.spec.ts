@@ -330,6 +330,38 @@ describe('admin RiskControlView', () => {
     expect(markup).not.toMatch(/border-dashed border-gray-200 bg-white/)
   })
 
+  it('uses public pagination and form controls for the risk workspace', async () => {
+    listLogs.mockResolvedValueOnce({
+      items: [{ id: 1, created_at: '2026-12-24T08:00:00Z', user_email: 'user@example.com', result: 'allowed' }],
+      total: 21,
+      page: 1,
+      page_size: 20,
+      pages: 2,
+    })
+    const wrapper = mount(RiskControlView, {
+      global: {
+        stubs: {
+          AppLayout: AppLayoutStub,
+          PDialog: PDialogStub,
+          Icon: true,
+          Select: true,
+          Toggle: true,
+          ModelWhitelistSelector: ModelWhitelistSelectorStub,
+          ProxySelector: true,
+        },
+      },
+    })
+
+    await flushPromises()
+
+    expect(wrapper.find('.p-pagination').exists()).toBe(true)
+    expect(wrapper.find('.p-query').exists()).toBe(true)
+    expect(wrapper.findAll('.p-number').length).toBeGreaterThan(0)
+    await findButtonByText(wrapper, 'admin.riskControl.openSettings').trigger('click')
+    expect(wrapper.find('textarea.p-textarea').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('keeps the risk control workspace free of legacy gray panel utilities', () => {
     expect(viewSource).not.toMatch(/rounded-lg bg-gray-50/)
     expect(viewSource).not.toMatch(/hover:bg-gray-100/)

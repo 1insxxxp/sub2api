@@ -71,7 +71,7 @@ default 使用 thead/tbody/tfoot/tr/th/td，caption 由组件提供，不能再�
 ```ts
 type Column<Row> = {
   key: string; label: string; align?: 'start' | 'end' | 'center'
-  width?: number; minWidth?: number; sortable?: boolean
+  width?: number; minWidth?: number; maxWidth?: number; sortable?: boolean
   mobileRole: 'identity' | 'status' | 'summary' | 'detail' | 'actions' | 'hidden'
   formatter?: (row: Row) => string
 }
@@ -82,8 +82,10 @@ type Props<Row> = {
   selectedKeys?: Key[]; selectable?: boolean
   selectionScope?: 'page' | 'filtered' | 'all' // page
   sort?: Sort; sortMode?: 'local' | 'remote' // remote
-  mobileLayout?: 'records' | 'scroll'; desktopFrom?: 768 | 1024 // records,1024
-  density?: 'compact' | 'default'; emptyLabel: string
+  mobileLayout?: 'records' | 'scroll'; mobileDetailsOpen?: boolean
+  mobileLeading?: string; mobileSubtitle?: string; mobileSelection?: string
+  desktopFrom?: 768 | 1024 // records,1024
+  density?: 'compact' | 'default'; resizableColumns?: boolean; emptyLabel: string
 }
 type Events<Row> = {
   'update:selectedKeys': [keys: Key[]]; 'update:sort': [sort: Sort]
@@ -97,11 +99,13 @@ type Slots<Row> = {
 type Methods = { scrollToRow: (key: Key) => void }
 ```
 
-selectionScope=filtered/all 需父层已有完整范围/API支持，不能只操作本页后称全部。没有跨页能力时只能 page。
+`selectionScope` 只标记当前传入 `rows` 的范围，不会自行请求或扩展数据；全选操作始终只作用于当前传入的行。父层没有完整范围/API支持时不得用 `all` 暗示全库选择。排序按 asc→desc→null 循环，清除时发出 `update:sort(null)`。
 
 ### 视觉与状态
 
 桌面同 PTable，选择列44、操作列按动作数固定最小宽，身份列可增长，列宽为最小要求非强制截字。手机同 PRecordCard。列 hidden 仅指业务/权限明确隐藏，非手机省略字段。
+
+`resizableColumns` 默认关闭。调用方显式启用时，桌面列头显示 8px 分隔条，鼠标或触控笔拖动调整；方向键每次 16px，Shift+方向键每次 64px，Home 恢复定义宽度，双击也恢复定义宽度。最小宽和最大宽分别由列的 `minWidth`、`maxWidth` 限定。分隔条使用可聚焦的 vertical separator 语义，并通过名称、当前值和操作提示向辅助技术说明。移动 records 布局不显示分隔条，数据字段与展开行为保持不变。
 
 | 状态 | 规则 |
 | --- | --- |
@@ -119,9 +123,11 @@ selectionScope=filtered/all 需父层已有完整范围/API支持，不能只操
 
 默认原生 table，排序按钮在 th 内，aria-sort 仅当前列。方向循环 asc→desc→null，远端只发意图，本地必须拥有完整待排序数据。相同值稳定排序，unknown 放末尾。checkbox 点击不触发行激活，操作区阻止错误冒泡，选中文字不打开详情。固定首列/操作列不得覆盖可读内容或焦点。
 
+可调列宽由调用方显式开启，只用于确实需要横向比较的宽表。拖动与键盘调整受列边界约束，双击和 Home 可还原组件定义宽度；移动端记录视图保持不变。设置自定义列宽时必须同时提供合理的最小和最大范围，并以本地化标签描述调整方式。
+
 ### 响应式与组合
 
-1024 起表格，特殊比较页显式768。records 按 mobileRole 组织，identity/status 常显，summary 核心指标常显，detail 在原生详情展开，actions/selection 常显。保留后端分页、虚拟化、批量并发与查询策略。虚拟化应保证 key、焦点和展开态，不把渲染阈值当数据上限。
+1024 起表格，特殊比较页显式768。records 按 mobileRole 组织，identity/status 常显，summary 核心指标常显，detail 在原生详情展开，actions/selection 常显。需要沿用已有业务卡片头部时，使用 mobileLeading、mobileSubtitle、mobileSelection 显式声明字段，不在业务模板中复制第二份数据。mobileDetailsOpen 只控制详情默认状态。保留后端分页、虚拟化、批量并发与查询策略。虚拟化应保证 key、焦点和展开态，不把渲染阈值当数据上限。
 
 ### 示例
 
@@ -133,7 +139,7 @@ selectionScope=filtered/all 需父层已有完整范围/API支持，不能只操
 
 ### 兼容
 
-规划组件。旧 DataTable 接口与插槽通过适配保留，逐页显式接入，不全站改默认 mobileLayout。全部字段有移动去向，原有账户来源和上游余额不丢失。
+预览适配组件。旧 DataTable 接口与插槽通过适配保留，逐页显式接入，不全站改默认 mobileLayout。列宽与对齐映射至桌面原生表格，手机记录字段按 mobileRole 分配。全部字段有移动去向，原有账户来源和上游余额不丢失。公告与套餐列表已接入；完整列表模式、键盘与读屏仍按页面逐项验收。只有调用方提供 mobile-row 时才转发该插槽，否则使用默认记录布局。emptyLabel 在两端使用 PEmptyState，自定义 empty 内容优先。
 
 ### 验收
 

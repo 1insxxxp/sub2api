@@ -212,7 +212,7 @@ def check(browser, args, width, theme):
     assert fab.bounding_box()['y'] > initial['y'] + 80 and len(context.pages) == 1
     capture('custom-embed')
     page.goto(f'http://127.0.0.1:{args.port}/settings/mcp')
-    expect(page.locator('.floating-support')).to_have_attribute('data-tucked', 'false')
+    expect(page.locator('.floating-support .support-toolbar')).to_be_visible()
     root = page.locator('.mcp-page')
     expect(root.locator('[data-grant-id]')).to_have_count(4)
     expect(root.get_by_test_id('copy-endpoint')).to_be_disabled()

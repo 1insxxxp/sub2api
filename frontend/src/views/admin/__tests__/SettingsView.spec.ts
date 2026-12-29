@@ -55,6 +55,14 @@ describe("admin SettingsView custom menu open mode", () => {
       "custom_menu_items: normalizeCustomMenuItems(form.custom_menu_items)",
     );
   });
+
+  it("assigns a sidebar section and supports same-section drag ordering", () => {
+    expect(settingsViewSource).toContain('v-model="item.section"');
+    expect(settingsViewSource).toContain("customMenuSectionOptions");
+    expect(settingsViewSource).toContain("beginCustomMenuDrag(index)");
+    expect(settingsViewSource).toContain("reorderMenuItemWithinSection");
+    expect(settingsViewSource).toContain("syncCustomMenuPathsInSidebarOrder");
+  });
 });
 
 describe("admin SettingsView global user sidebar order", () => {
@@ -69,10 +77,29 @@ describe("admin SettingsView global user sidebar order", () => {
   });
 });
 
+describe("admin SettingsView tab navigation", () => {
+  it("keeps system settings tabs in the page header instead of the sidebar", () => {
+    expect(settingsViewSource).toContain('orientation="horizontal"')
+    expect(settingsViewSource).not.toContain("provideWorkspaceSections")
+    expect(settingsViewSource).not.toContain(":list-target=\"sectionTarget\"")
+  });
+});
+
 describe("admin SettingsView lottery feature switch", () => {
   it("renders the lottery toggle and includes it in the settings payload", () => {
     expect(settingsViewSource).toContain('v-model="form.lottery_enabled"');
     expect(settingsViewSource).toContain("lottery_enabled: form.lottery_enabled");
+  });
+});
+
+describe("admin SettingsView model ranking groups", () => {
+  it("uses searchable design-system choices for both rankings", () => {
+    expect(settingsViewSource).toContain('<AccessKeyChoices');
+    expect(settingsViewSource).toContain('v-model="form.model_ranking_gemini_group_ids"');
+    expect(settingsViewSource).toContain('v-model="form.model_ranking_claude_group_ids"');
+    expect(settingsViewSource).toContain(':options="rankingGroupChoices"');
+    expect(settingsViewSource).not.toContain('<select v-model="form.model_ranking_gemini_group_ids" multiple');
+    expect(settingsViewSource).not.toContain('<select v-model="form.model_ranking_claude_group_ids" multiple');
   });
 });
 
@@ -1257,8 +1284,8 @@ describe("admin SettingsView payment visible method controls", () => {
 
     expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({
       custom_menu_items: [
-        { ...menuItems[0], hide_open_button: true },
-        { ...menuItems[1], hide_open_button: false },
+        { ...menuItems[0], hide_open_button: true, section: "account" },
+        { ...menuItems[1], hide_open_button: false, section: "account" },
       ],
     }));
     wrapper.unmount();
@@ -1648,6 +1675,12 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(wrapper.get('[data-testid="recharge-bonus-tier-preview"]').text()).toContain(
       "admin.settings.payment.rechargeBonus.previewRangeNone",
     );
+    const bonusEditor = wrapper.get('[data-testid="recharge-bonus-tier-editor"]');
+    expect(bonusEditor.classes()).toContain('p-settings');
+    expect(bonusEditor.attributes('data-layout')).toBe('panel');
+    expect(bonusEditor.find('.p-segment').exists()).toBe(true);
+    expect(bonusEditor.findAll('.p-input')).toHaveLength(4);
+    expect(bonusEditor.findAll('.btn')).toHaveLength(0);
 
     await wrapper.get('[data-testid="recharge-bonus-tier-add"]').trigger("click");
     rows = wrapper.findAll('[data-testid="recharge-bonus-tier-row"]');
@@ -1664,7 +1697,7 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(rows[2]!.find('[data-testid="recharge-bonus-tier-error"]').exists()).toBe(false);
 
     // 切到折扣模式：百分比 ≥ 100 行内报错，改回 < 100 后消失
-    await wrapper.get('[data-testid="recharge-bonus-mode-discount"]').trigger("click");
+    await wrapper.get('.p-segment input[value="discount"]').setValue();
     rows = wrapper.findAll('[data-testid="recharge-bonus-tier-row"]');
     await rows[2]!.get('[data-testid="recharge-bonus-tier-percent-input"]').setValue("100");
     rows = wrapper.findAll('[data-testid="recharge-bonus-tier-row"]');

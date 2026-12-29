@@ -5,8 +5,10 @@
         type="email" autocomplete="email" :placeholder="t('auth.emailPlaceholder')" :disabled="isSubmitting || isSendingCode" />
     </PFormField>
     <PFormField v-slot="field" :label="t('auth.passwordLabel')">
-      <PInput :id="field.controlId" v-model="password" :data-testid="`${testIdPrefix}-create-account-password`"
-        type="password" autocomplete="new-password" :placeholder="t('auth.passwordPlaceholder')" :disabled="isSubmitting" />
+      <PPasswordInput :id="field.controlId" v-model="password" :data-testid="`${testIdPrefix}-create-account-password`"
+        autocomplete="new-password" :placeholder="t('auth.passwordPlaceholder')" :disabled="isSubmitting"
+        :controls="field.controlId"
+        :show-label="t('auth.showPassword')" :hide-label="t('auth.hidePassword')" />
     </PFormField>
     <div v-if="captchaEnabled">
       <TurnstileWidget
@@ -67,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import { PButton, PFormField, PInlineAlert, PInput } from '@/components/passion'
+import { PButton, PFormField, PInlineAlert, PInput, PPasswordInput } from '@/components/passion'
 import { useRegistrationCaptcha } from '@/composables/useRegistrationCaptcha'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'

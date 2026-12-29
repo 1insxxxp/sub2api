@@ -38,9 +38,14 @@ vi.mock('vue-i18n', async () => {
 
 vi.mock('@/utils/apiError', () => ({ extractI18nErrorMessage: () => 'error' }))
 
-const DataTableStub = {
-  props: ['columns', 'data'],
-  template: `<div><div v-for="row in data" :key="row.invitee_id"><slot name="cell-inviter" :row="row" /><slot name="cell-invitee" :row="row" /><slot name="cell-aff_code" :row="row" /><slot name="cell-tier" :row="row" /><slot name="cell-qualified" :row="row" /><slot name="cell-rate" :row="row" /></div></div>`,
+const PDataTableStub = {
+  props: ['columns', 'rows', 'caption'],
+  template: `<div><div v-for="row in rows" :key="row.invitee_id"><slot name="cell-inviter" :row="row" /><slot name="cell-invitee" :row="row" /><slot name="cell-aff_code" :row="row" /><slot name="cell-tier" :row="row" /><slot name="cell-qualified" :row="row" /><slot name="cell-rate" :row="row" /></div></div>`,
+}
+
+const PDialogStub = {
+  props: ['open'],
+  template: '<div v-if="open"><slot /></div>',
 }
 
 function mountTable() {
@@ -49,10 +54,10 @@ function mountTable() {
     global: { stubs: {
       AppLayout: { template: '<div><slot /></div>' },
       TablePageLayout: { template: '<div><slot name="filters"/><slot name="table"/><slot name="pagination"/></div>' },
-      DataTable: DataTableStub,
+      PDataTable: PDataTableStub,
       Pagination: true,
       Icon: true,
-      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
+      PDialog: PDialogStub,
       OrderStatusBadge: true,
     } },
   })
@@ -81,7 +86,7 @@ function mountTableWithRealDataTable(isDesktop: boolean) {
       TablePageLayout: { template: '<div><slot name="filters"/><slot name="table"/><slot name="pagination"/></div>' },
       Pagination: true,
       Icon: true,
-      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
+      PDialog: PDialogStub,
       OrderStatusBadge: true,
     } },
   })
@@ -178,8 +183,7 @@ describe('AdminAffiliateRecordsTable promotion reporting', () => {
     const wrapper = mountTable()
     await flushPromises()
     const secondary = wrapper.vm.$.setupState.columns.filter((column: { key: string }) => ['aff_code', 'tier', 'qualified'].includes(column.key))
-    expect(secondary.every((column: { class?: string }) => column.class?.includes('hidden') && column.class?.includes('md:table-cell'))).toBe(true)
-    expect(secondary.every((column: { mobileHidden?: boolean }) => column.mobileHidden)).toBe(true)
+    expect(secondary.every((column: { mobileRole?: string }) => column.mobileRole === 'hidden')).toBe(true)
     expect(wrapper.html()).not.toMatch(/min-w-\[/)
   })
 

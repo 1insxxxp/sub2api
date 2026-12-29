@@ -8,7 +8,7 @@ html.admin-console-theme.passion-ui .operations-list .admin-table-stage :is(.tab
 html.admin-console-theme.passion-ui .admin-operations :is(.admin-list-toolbar-main, .admin-toolbar, .admin-toolbar-group, .admin-list-actions) { min-width: 0; flex-wrap: wrap; gap: var(--p-space-8); }
 html.admin-console-theme.passion-ui .admin-operations :is(.admin-toolbar-surface, .admin-pagination-surface, .admin-list-filters, .admin-list-secondary) { border-color: var(--p-color-border-subtle); background: transparent; box-shadow: none; }
 html.admin-console-theme.passion-ui .admin-operations .admin-list-filter-toggle { min-height: var(--p-target); border-radius: var(--p-radius-control); border-color: var(--p-color-border-control); color: var(--p-color-text); background: var(--p-color-surface); }
-html.admin-console-theme.passion-ui .admin-operations :is(.admin-list-filter-toggle.is-active, .admin-list-filter-count) { color: var(--p-color-brand); background: var(--p-color-brand-soft); }
+html.admin-console-theme.passion-ui .admin-operations :is(.admin-list-filter-toggle.is-active, .admin-list-filter-count) { color: var(--p-color-text); background: var(--p-color-active); }
 html.admin-console-theme.passion-ui .admin-operations :is(.admin-toolbar, .admin-list-toolbar, .admin-toolbar-surface) :is(.input, .select-trigger) { min-width: 0; min-height: max(36px, var(--p-target)); padding-block: 6px; font: var(--p-input-font); }
 html.admin-console-theme.passion-ui .admin-operations :is(.admin-toolbar, .admin-list-toolbar, .admin-toolbar-surface) .p-button { max-width: 100%; white-space: normal; }
 html.admin-console-theme.passion-ui .admin-operations .p-button-content > svg { margin-inline: 0; flex-shrink: 0; }
@@ -56,7 +56,7 @@ html.admin-console-theme.passion-ui .admin-operations :is(.monitor-section-headi
 html.admin-console-theme.passion-ui .admin-operations .admin-monitor-header .tabs { border-radius: var(--p-radius-control); background: var(--p-color-surface-muted); box-shadow: none; }
 html.admin-console-theme.passion-ui .admin-operations .admin-monitor-header .tab { min-height: var(--p-target); padding-inline: var(--p-space-8); justify-content: center; color: var(--p-color-text-secondary); }
 html.admin-console-theme.passion-ui .admin-operations .admin-monitor-header .tab:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
-html.admin-console-theme.passion-ui .admin-operations .admin-monitor-header .tab-active { color: var(--p-color-brand); background: var(--p-color-surface); border-radius: var(--p-radius-control); }
+html.admin-console-theme.passion-ui .admin-operations .admin-monitor-header .tab-active { color: var(--p-color-text); background: var(--p-color-surface); border-radius: var(--p-radius-control); }
 @media (max-width: 639px) {
 html.admin-console-theme.passion-ui .admin-operations.users-workbench .admin-list-actions { grid-template-columns: repeat(5, minmax(44px, 1fr)) minmax(76px, 1.6fr); gap: var(--p-space-4); }
 html.admin-console-theme.passion-ui .admin-operations.users-workbench .admin-list-actions :is(.users-tool-button, .users-create-button) { width: 100%; padding-inline: var(--p-space-4); }

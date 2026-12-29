@@ -12,7 +12,8 @@ const pageFiles = [
   'ProxiesView.vue',
   'RedeemView.vue',
   'AnnouncementsView.vue',
-  'PromoCodesView.vue'
+  'PromoCodesView.vue',
+  'AuditLogView.vue'
 ] as const
 
 const highTrafficListFiles = [
@@ -24,7 +25,8 @@ const highTrafficListFiles = [
   'ProxiesView.vue',
   'GroupsView.vue',
   'AnnouncementsView.vue',
-  'PromoCodesView.vue'
+  'PromoCodesView.vue',
+  'AuditLogView.vue'
 ] as const
 
 const adminDetailComponentFiles = [
@@ -51,15 +53,21 @@ describe('admin legacy page layout unification', () => {
 
     expect(source).not.toContain('data-test="admin-page-hero"')
     expect(source).not.toContain('admin-page-hero')
-    if (fileName === 'AccountsView.vue' || fileName === 'AnnouncementsView.vue') {
-      const toolbar = source.match(/<(AdminListToolbar|PListToolbar)\b[^>]*>[\s\S]*?<\/\1>/)?.[0] ?? ''
-      for (const slot of ['search', 'actions', 'filters']) {
-        expect(toolbar).toContain(`<template #${slot}>`)
-      }
-    } else {
-      expect(source).toContain('admin-toolbar')
-      expect(source).toContain('admin-toolbar-group')
+    const toolbar = source.match(/<(AdminListToolbar|PListToolbar)\b[^>]*>[\s\S]*?<\/\1>/)?.[0] ?? ''
+    for (const slot of ['search', 'actions', 'filters']) {
+      expect(toolbar).toContain(`<template #${slot}>`)
     }
+  })
+
+  it('AuditLogView.vue uses the Passion search, field, and select controls', () => {
+    const source = readFileSync(resolve(currentDir, '../AuditLogView.vue'), 'utf8')
+
+    expect(source).toContain('AdminListToolbar')
+    expect(source).toContain('PSearchInput')
+    expect(source).toContain('PFormField')
+    expect(source).toContain('PInput')
+    expect(source).toContain('PSelect')
+    expect(source).not.toContain("import Select from '@/components/common/Select.vue'")
   })
 
   it.each(highTrafficListFiles)('%s keeps dropdowns and row actions on shared admin surfaces', (fileName) => {

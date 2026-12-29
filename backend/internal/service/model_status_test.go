@@ -126,14 +126,19 @@ func TestModelStatusHealthUsesKnownSuccessRate(t *testing.T) {
 
 func TestModelStatusUsesDatabaseFilteredPublicGroups(t *testing.T) {
 	groups, accounts := modelStatusFixtures()
-	groups.publicGroups = append([]Group(nil), groups.groups[:2]...)
+	groups.publicGroups = []Group{{
+		ID: 1, Name: "Public A", Platform: PlatformOpenAI, Tag: "image",
+		KeyDisplayCategory: "anthropic", Status: StatusActive,
+	}}
 	groups.err = errors.New("full active group query should not be used")
 	repo := &modelStatusRepoStub{}
 
 	report, err := NewModelStatusService(repo, groups, accounts, nil).Report(context.Background())
 
 	require.NoError(t, err)
-	require.Len(t, report.Groups, 2)
+	require.Len(t, report.Groups, 1)
+	require.Equal(t, "image", report.Groups[0].Tag)
+	require.Equal(t, "anthropic", report.Groups[0].KeyDisplayCategory)
 	require.Equal(t, int64(1), groups.publicCalls.Load())
 }
 
@@ -195,17 +200,21 @@ func TestFilterModelStatusReportUsesIndependentVisibilityAndRecomputesMetrics(t 
 	source := &ModelStatusReport{
 		Summary: ModelStatusMetrics{Total: 999, Failure: 999},
 		Groups: []ModelStatusGroup{{
-			ID:       1,
-			Name:     "GPT",
-			Platform: PlatformOpenAI,
-			Metrics:  ModelStatusMetrics{Total: 999, Failure: 999},
-			Models:   []ModelStatusModel{image, text},
+			ID:                 1,
+			Name:               "GPT",
+			Platform:           PlatformOpenAI,
+			Tag:                "old-tag",
+			KeyDisplayCategory: "openai",
+			Metrics:            ModelStatusMetrics{Total: 999, Failure: 999},
+			Models:             []ModelStatusModel{image, text},
 		}},
 	}
 	groups := []Group{{
 		ID:                    1,
 		Name:                  "GPT",
 		Platform:              PlatformOpenAI,
+		Tag:                   "image",
+		KeyDisplayCategory:    "anthropic",
 		Status:                StatusActive,
 		ModelAllowlist:        GroupModelAllowlist{Enabled: true, Models: []string{"gpt-5"}},
 		ModelStatusVisibility: GroupModelStatusVisibility{Enabled: true, Models: []string{"gpt-image-1"}},
@@ -214,6 +223,8 @@ func TestFilterModelStatusReportUsesIndependentVisibilityAndRecomputesMetrics(t 
 	filtered := filterModelStatusReport(source, groups)
 
 	require.Len(t, filtered.Groups, 1)
+	require.Equal(t, "image", filtered.Groups[0].Tag)
+	require.Equal(t, "anthropic", filtered.Groups[0].KeyDisplayCategory)
 	require.Equal(t, []string{"gpt-image-1"}, []string{filtered.Groups[0].Models[0].Name})
 	require.Equal(t, int64(10), filtered.Groups[0].Metrics.Total)
 	require.Equal(t, int64(9), filtered.Groups[0].Metrics.Success)

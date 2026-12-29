@@ -79,7 +79,7 @@ vi.mock('vue-i18n', async () => {
 })
 
 const DataTableStub = defineComponent({
-  props: { data: { type: Array, default: () => [] }, loading: Boolean, mobileLayout: Object },
+  props: { data: { type: Array, default: () => [] }, columns: { type: Array, default: () => [] }, loading: Boolean, mobileLayout: [String, Object], mobileDetailsOpen: Boolean },
   template: `
     <div>
       <slot name="header-upstream_balance" :column="{ label: 'Upstream Balance' }" />
@@ -127,11 +127,11 @@ function mountView(stubActionMenu = true, realUsageCell = false) {
       stubs: {
         AppLayout: { template: '<div><slot /></div>' },
         TablePageLayout: { template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>' },
-        DataTable: DataTableStub,
+        PDataTable: DataTableStub,
         AccountTableActions: { template: `<div><button data-test="manual-refresh" @click="$emit('refresh')">refresh</button><button data-test="open-create" @click="$emit('create')">create</button><slot name="after" /></div>` },
         AccountTableFilters: true,
         AccountBulkActionsBar: true,
-        Pagination: true,
+        PPagination: true,
         ConfirmDialog: true,
         AccountActionMenu: stubActionMenu,
         ImportDataModal: true,
@@ -214,9 +214,10 @@ describe('admin AccountsView lite account list', () => {
   it('shows upstream balance in the mobile summary', async () => {
     const wrapper = mountView()
     await flushPromises()
-    expect(wrapper.findComponent(DataTableStub).props('mobileLayout')).toMatchObject({
-      summary: expect.arrayContaining(['upstream_balance'])
-    })
+    expect(wrapper.findComponent(DataTableStub).props('mobileLayout')).toBe('records')
+    expect(wrapper.findComponent(DataTableStub).props('columns')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'upstream_balance', mobileRole: 'summary' }),
+    ]))
     wrapper.unmount()
   })
 

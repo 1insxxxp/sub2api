@@ -79,11 +79,13 @@ type ModelStatusModel struct {
 }
 
 type ModelStatusGroup struct {
-	ID       int64              `json:"id"`
-	Name     string             `json:"name"`
-	Platform string             `json:"platform"`
-	Metrics  ModelStatusMetrics `json:"metrics"`
-	Models   []ModelStatusModel `json:"models"`
+	ID                 int64              `json:"id"`
+	Name               string             `json:"name"`
+	Platform           string             `json:"platform"`
+	Tag                string             `json:"tag,omitempty"`
+	KeyDisplayCategory string             `json:"key_display_category,omitempty"`
+	Metrics            ModelStatusMetrics `json:"metrics"`
+	Models             []ModelStatusModel `json:"models"`
 }
 
 type ModelStatusCoverage struct {
@@ -259,7 +261,11 @@ func (s *ModelStatusService) buildReport(ctx context.Context, groups []Group) (*
 		if len(models) == 0 {
 			continue
 		}
-		item := ModelStatusGroup{ID: group.ID, Name: group.Name, Platform: group.Platform, Models: make([]ModelStatusModel, 0, len(models))}
+		item := ModelStatusGroup{
+			ID: group.ID, Name: group.Name, Platform: group.Platform,
+			Tag: group.Tag, KeyDisplayCategory: group.KeyDisplayCategory,
+			Models: make([]ModelStatusModel, 0, len(models)),
+		}
 		for _, model := range models {
 			item.Models = append(item.Models, ModelStatusModel{Name: model.Name, Platform: model.Platform, Status: ModelStatusNoData, Recent: []ModelStatusRecent{}, Buckets: emptyModelStatusBuckets(end)})
 			scopes = append(scopes, ModelStatusScope{GroupID: group.ID, Platform: model.Platform, Model: model.Name})
@@ -366,6 +372,8 @@ func filterModelStatusReport(source *ModelStatusReport, groups []Group) *ModelSt
 			continue
 		}
 		group.Name = current.Name
+		group.Tag = current.Tag
+		group.KeyDisplayCategory = current.KeyDisplayCategory
 		group.Models = models
 		group.Metrics = metrics
 		report.Groups = append(report.Groups, group)

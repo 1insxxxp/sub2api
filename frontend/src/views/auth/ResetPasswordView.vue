@@ -1,5 +1,5 @@
 <template>
-  <AuthLayout :title="t('auth.resetPasswordTitle')" :description="isSuccess || isInvalidLink ? undefined : t('auth.resetPasswordHint')">
+  <AuthLayout appearance="login" :title="t('auth.resetPasswordTitle')" :description="isSuccess || isInvalidLink ? undefined : t('auth.resetPasswordHint')">
     <div v-if="isInvalidLink" class="entry-form">
       <PInlineAlert tone="warning" :title="t('auth.invalidResetLink')">{{ t('auth.invalidResetLinkHint') }}</PInlineAlert>
       <RouterLink to="/forgot-password" class="entry-link">{{ t('auth.requestNewResetLink') }}</RouterLink>
@@ -13,24 +13,18 @@
         <PInput id="email" :model-value="email" type="email" readonly disabled />
       </PFormField>
       <PFormField id="password" v-slot="field" :label="t('auth.newPassword')" :error="errors.password">
-        <PInput id="password" v-model="formData.password" :type="showPassword ? 'text' : 'password'" required
+        <PPasswordInput id="password" v-model="formData.password" v-model:revealed="showPassword" required
           autocomplete="new-password" :disabled="isLoading" :placeholder="t('auth.newPasswordPlaceholder')"
-          :aria-invalid="field.invalid" :aria-describedby="field.describedBy">
-          <template #suffix>
-            <PIconButton :icon="showPassword ? 'eyeOff' : 'eye'" :label="t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')"
-              :aria-pressed="showPassword" aria-controls="password" :disabled="isLoading" @click="showPassword = !showPassword" />
-          </template>
-        </PInput>
+          :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
+          controls="password"
+          :show-label="t('auth.showPassword')" :hide-label="t('auth.hidePassword')" />
       </PFormField>
       <PFormField id="confirmPassword" v-slot="field" :label="t('auth.confirmPassword')" :error="errors.confirmPassword">
-        <PInput id="confirmPassword" v-model="formData.confirmPassword" :type="showConfirmPassword ? 'text' : 'password'" required
+        <PPasswordInput id="confirmPassword" v-model="formData.confirmPassword" v-model:revealed="showConfirmPassword" required
           autocomplete="new-password" :disabled="isLoading" :placeholder="t('auth.confirmPasswordPlaceholder')"
-          :aria-invalid="field.invalid" :aria-describedby="field.describedBy">
-          <template #suffix>
-            <PIconButton :icon="showConfirmPassword ? 'eyeOff' : 'eye'" :label="t(showConfirmPassword ? 'auth.hidePassword' : 'auth.showPassword')"
-              :aria-pressed="showConfirmPassword" aria-controls="confirmPassword" :disabled="isLoading" @click="showConfirmPassword = !showConfirmPassword" />
-          </template>
-        </PInput>
+          :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
+          controls="confirmPassword"
+          :show-label="t('auth.showPassword')" :hide-label="t('auth.hidePassword')" />
       </PFormField>
       <PInlineAlert v-if="errorMessage" tone="danger" urgent>{{ errorMessage }}</PInlineAlert>
       <PButton type="submit" variant="primary" class="entry-submit" :loading="isLoading" :disabled="isLoading">
@@ -49,7 +43,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
-import { PButton, PFormField, PIcon, PIconButton, PInlineAlert, PInput } from '@/components/passion'
+import { PButton, PFormField, PIcon, PInlineAlert, PInput, PPasswordInput } from '@/components/passion'
 import { resetPassword } from '@/api/auth'
 
 const { t } = useI18n()

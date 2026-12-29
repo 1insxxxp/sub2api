@@ -7,8 +7,7 @@
       <PErrorState v-else-if="loadFailed" :title="t('admin.settings.title')"
         :message="t('admin.settings.failedToLoad')" retryable :retry-label="t('common.retry')" @retry="loadSettings" />
       <PTabs v-else v-model="activeTab" class="settings-tabs" :items="settingsTabs"
-        :list-target="sectionTarget" :orientation="sectionTarget ? 'vertical' : 'horizontal'"
-        :label="t('admin.settings.title')" activation="automatic">
+        orientation="horizontal" :label="t('admin.settings.title')" activation="automatic">
         <template #panels="{ panelAttrs }">
           <!-- Keep a single mounted form so switching tabs preserves all unsaved edits. -->
           <section v-bind="panelAttrs(activeTab)" class="settings-panel">
@@ -3633,22 +3632,40 @@
               </div>
 
               <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
-                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {{ t("admin.settings.defaults.modelRankingGroups") }}
-                </label>
-                <select
-                  v-model="form.model_ranking_group_ids"
-                  multiple
-                  class="input min-h-28"
-                  :aria-label="t('admin.settings.defaults.modelRankingGroups')"
-                >
-                  <option v-for="group in rankingGroups" :key="group.id" :value="group.id">
-                    {{ group.name }} ({{ group.platform }})
-                  </option>
-                </select>
+                <div class="grid gap-4 lg:grid-cols-2">
+                  <AccessKeyChoices
+                    v-model="form.model_ranking_gemini_group_ids"
+                    :label="t('admin.settings.defaults.modelRankingGeminiGroups')"
+                    :options="rankingGroupChoices"
+                    searchable
+                  >
+                    <p class="p-help">
+                      {{ t("common.selectedCount", { count: form.model_ranking_gemini_group_ids.length }) }}
+                    </p>
+                  </AccessKeyChoices>
+                  <AccessKeyChoices
+                    v-model="form.model_ranking_claude_group_ids"
+                    :label="t('admin.settings.defaults.modelRankingClaudeGroups')"
+                    :options="rankingGroupChoices"
+                    searchable
+                  >
+                    <p class="p-help">
+                      {{ t("common.selectedCount", { count: form.model_ranking_claude_group_ids.length }) }}
+                    </p>
+                  </AccessKeyChoices>
+                </div>
                 <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
                   {{ t("admin.settings.defaults.modelRankingGroupsHint") }}
                 </p>
+                <div class="mt-4 max-w-xs">
+                  <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ t("admin.settings.defaults.modelRankingTokenWeight") }}
+                  </label>
+                  <input v-model.number="form.model_ranking_token_weight" type="number" min="0" max="1000" step="0.1" class="input" />
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{ t("admin.settings.defaults.modelRankingTokenWeightHint") }}
+                  </p>
+                </div>
               </div>
 
               <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
@@ -6290,7 +6307,13 @@
               <div
                 v-for="(item, index) in form.custom_menu_items"
                 :key="item.id || index"
-                class="rounded-lg border border-gray-200 p-4 dark:border-dark-600"
+                class="rounded-lg border border-gray-200 p-4 transition-shadow dark:border-dark-600"
+                :class="{
+                  'shadow-md ring-2 ring-primary-400/60': draggedCustomMenuIndex === index,
+                  'ring-1 ring-primary-300/50': canDropCustomMenuItem(index),
+                }"
+                @dragover.prevent
+                @drop.prevent="dropCustomMenuItem(index)"
               >
                 <div class="mb-3 flex items-center justify-between">
                   <span
@@ -6301,9 +6324,29 @@
                     }}
                   </span>
                   <div class="flex items-center gap-2">
+                    <!-- Drag within the current category -->
+                    <button
+                      type="button"
+                      draggable="true"
+                      class="admin-inline-action min-h-8 min-w-8 cursor-grab rounded-md p-1 active:cursor-grabbing"
+                      :title="t('admin.settings.customMenu.drag')"
+                      :aria-label="t('admin.settings.customMenu.drag')"
+                      @dragstart.stop="beginCustomMenuDrag(index)"
+                      @dragend="endCustomMenuDrag"
+                    >
+                      <svg
+                        class="h-4 w-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2"
+                      >
+                        <path stroke-linecap="round" d="M8 6h.01M8 12h.01M8 18h.01M16 6h.01M16 12h.01M16 18h.01" />
+                      </svg>
+                    </button>
                     <!-- Move up -->
                     <button
-                      v-if="index > 0"
+                      v-if="canMoveMenuItem(index, -1)"
                       type="button"
                       class="admin-inline-action min-h-8 min-w-8 rounded-md p-1"
                       :title="t('admin.settings.customMenu.moveUp')"
@@ -6325,7 +6368,7 @@
                     </button>
                     <!-- Move down -->
                     <button
-                      v-if="index < form.custom_menu_items.length - 1"
+                      v-if="canMoveMenuItem(index, 1)"
                       type="button"
                       class="admin-inline-action min-h-8 min-w-8 rounded-md p-1"
                       :title="t('admin.settings.customMenu.moveDown')"
@@ -6400,6 +6443,28 @@
                       </option>
                       <option value="admin">
                         {{ t("admin.settings.customMenu.visibilityAdmin") }}
+                      </option>
+                    </select>
+                  </div>
+
+                  <!-- Section -->
+                  <div>
+                    <label
+                      class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400"
+                    >
+                      {{ t("admin.settings.customMenu.section") }}
+                    </label>
+                    <select
+                      v-model="item.section"
+                      class="input text-sm"
+                      @change="syncCustomMenuPathsInSidebarOrder"
+                    >
+                      <option
+                        v-for="option in customMenuSectionOptions"
+                        :key="option.value"
+                        :value="option.value"
+                      >
+                        {{ option.label }}
                       </option>
                     </select>
                   </div>
@@ -8701,7 +8766,6 @@
 <script setup lang="ts">
 import { useActionConfirmation } from "@/composables/useActionConfirmation";
 import { ref, reactive, computed, onMounted, watch } from "vue";
-import { provideWorkspaceSections } from "@/composables/useWorkspaceSections";
 import { PButton, PErrorState, PFormField, PIconButton, PInlineAlert, PInput, PSegmentedControl, PSelect, PSettingsSection, PSkeleton, PSwitch, PTabs, PTextarea } from "@/components/passion";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
@@ -8737,6 +8801,7 @@ import type {
 import type {
   AdminGroup,
   AffiliateRewardRule,
+  CustomMenuSection,
   LoginAgreementDocument,
   NotifyEmailEntry,
   Proxy,
@@ -8791,12 +8856,14 @@ import {
   stepUpBlockReason,
 } from "@/composables/useStepUp";
 import AdminAccessKeysSettings from "@/components/admin/settings/AdminAccessKeysSettings.vue";
+import AccessKeyChoices from "@/components/admin/settings/AccessKeyChoices.vue";
 import AdminKeySecret from "@/components/admin/settings/AdminKeySecret.vue";
 import AdminWorkbenchSettings from "@/components/admin/settings/AdminWorkbenchSettings.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import { affiliatesAPI, type AffiliateAdminEntry, type SaveAffiliateRewardRuleRequest, type SimpleUser as AffiliateSimpleUser } from "@/api/admin/affiliates";
 import { extractApiErrorMessage, extractI18nErrorMessage } from "@/utils/apiError";
 import { formatBalanceRechargeMultiplier } from "@/utils/rechargeBonus";
+import { platformLabel } from "@/utils/platformColors";
 import { useAppStore } from "@/stores";
 import { useAdminSettingsStore } from "@/stores/adminSettings";
 import {
@@ -8875,9 +8942,6 @@ const { copyToClipboard } = useClipboard();
 
 const loading = ref(true);
 const loadFailed = ref(false);
-const sectionTarget = provideWorkspaceSections(computed(() =>
-  loading.value || loadFailed.value ? '' : t('admin.settings.title')
-));
 const saving = ref(false);
 const testingSmtp = ref(false);
 const sendingTestEmail = ref(false);
@@ -8896,6 +8960,11 @@ const adminApiKeyOperating = ref(false);
 const newAdminApiKey = ref("");
 const subscriptionGroups = ref<AdminGroup[]>([]);
 const rankingGroups = ref<AdminGroup[]>([]);
+const rankingGroupChoices = computed(() => rankingGroups.value.map((group) => ({
+  value: group.id,
+  label: group.name,
+  description: t(`admin.groups.platforms.${group.platform}`, platformLabel(group.platform)),
+})));
 
 // Upstream billing probe state
 const upstreamBillingProbeLoading = ref(true);
@@ -9534,6 +9603,9 @@ const form = reactive<SettingsForm>({
   default_concurrency: 1,
   default_subscriptions: [],
   model_ranking_group_ids: [],
+  model_ranking_gemini_group_ids: [],
+  model_ranking_claude_group_ids: [],
+  model_ranking_token_weight: 1,
   force_email_on_third_party_signup: false,
   default_user_rpm_limit: 0,
   site_name: "Sub2API",
@@ -9590,6 +9662,7 @@ const form = reactive<SettingsForm>({
     icon_svg: string;
     url: string;
     open_mode: "embedded" | "new_tab";
+    section?: CustomMenuSection;
     visibility: "user" | "admin";
     sort_order: number;
     hide_open_button?: boolean;
@@ -10587,6 +10660,62 @@ async function setAndCopyOIDCRedirectUrl() {
 }
 
 // Custom menu item management
+const customMenuSectionOptions = computed(() => [
+  { value: "workspace" as const, label: t("nav.sidebarGroups.workspace") },
+  { value: "models" as const, label: t("nav.sidebarGroups.models") },
+  { value: "billing" as const, label: t("nav.sidebarGroups.billing") },
+  { value: "account" as const, label: t("nav.sidebarGroups.account") },
+]);
+
+const draggedCustomMenuIndex = ref<number | null>(null);
+
+function defaultCustomMenuSection(label: string): CustomMenuSection {
+  const normalizedLabel = label.trim().toLocaleLowerCase();
+  const modelPlazaLabels = new Set(["模型广场", "model plaza"]);
+  return modelPlazaLabels.has(normalizedLabel) ? "models" : "account";
+}
+
+function resolveCustomMenuSection(item: {
+  label: string;
+  section?: CustomMenuSection;
+}): CustomMenuSection {
+  if (
+    item.section === "workspace" ||
+    item.section === "models" ||
+    item.section === "billing" ||
+    item.section === "account"
+  ) {
+    return item.section;
+  }
+  return defaultCustomMenuSection(item.label);
+}
+
+function reindexCustomMenuItems(): void {
+  form.custom_menu_items.forEach((item, index) => {
+    item.sort_order = index;
+  });
+}
+
+function syncCustomMenuPathsInSidebarOrder(): void {
+  const customPaths = currentUserSidebarCustomPaths();
+  if (customPaths.length === 0) {
+    form.user_sidebar_order = resolveUserSidebarOrder(form.user_sidebar_order, []);
+    return;
+  }
+
+  const resolvedOrder = resolveUserSidebarOrder(form.user_sidebar_order, customPaths);
+  const customPathSet = new Set(customPaths);
+  let customPathIndex = 0;
+  const orderedCustomPaths = form.custom_menu_items
+    .filter((item) => item.visibility === "user" && item.id.trim())
+    .map((item) => `/custom/${item.id.trim()}`);
+
+  form.user_sidebar_order = resolvedOrder.map((path) => {
+    if (!customPathSet.has(path)) return path;
+    return orderedCustomPaths[customPathIndex++] || path;
+  });
+}
+
 function addMenuItem() {
   form.custom_menu_items.push({
     id: "",
@@ -10594,6 +10723,7 @@ function addMenuItem() {
     icon_svg: "",
     url: "",
     open_mode: "embedded",
+    section: "account",
     visibility: "user",
     sort_order: form.custom_menu_items.length,
   });
@@ -10619,12 +10749,16 @@ function normalizeCustomMenuItems(
     icon_svg: string;
     url: string;
     open_mode?: "embedded" | "new_tab";
+    section?: CustomMenuSection;
     visibility: "user" | "admin";
     sort_order: number;
   }>,
 ) {
   return items.map((item) => {
-    const normalized = { ...item };
+    const normalized = {
+      ...item,
+      section: resolveCustomMenuSection(item),
+    };
     // Preserve legacy payload shape when open_mode was omitted; only normalize
     // values that are explicitly present or required for Markdown entries.
     if (isMarkdownMenuItem(item) || item.open_mode !== undefined) {
@@ -10639,23 +10773,76 @@ function normalizeCustomMenuItems(
 
 function removeMenuItem(index: number) {
   form.custom_menu_items.splice(index, 1);
-  // Re-index sort_order
-  form.custom_menu_items.forEach((item, i) => {
-    item.sort_order = i;
-  });
+  reindexCustomMenuItems();
+  syncCustomMenuPathsInSidebarOrder();
 }
 
-function moveMenuItem(index: number, direction: -1 | 1) {
-  const targetIndex = index + direction;
-  if (targetIndex < 0 || targetIndex >= form.custom_menu_items.length) return;
+function customMenuSectionIndices(index: number): number[] {
+  const section = resolveCustomMenuSection(form.custom_menu_items[index]);
+  return form.custom_menu_items
+    .map((item, itemIndex) => ({ item, itemIndex }))
+    .filter(({ item }) => resolveCustomMenuSection(item) === section)
+    .map(({ itemIndex }) => itemIndex);
+}
+
+function reorderMenuItemWithinSection(sourceIndex: number, targetIndex: number): void {
+  if (sourceIndex === targetIndex) return;
   const items = form.custom_menu_items;
-  const temp = items[index];
-  items[index] = items[targetIndex];
-  items[targetIndex] = temp;
-  // Re-index sort_order
-  items.forEach((item, i) => {
-    item.sort_order = i;
+  const sectionIndices = customMenuSectionIndices(sourceIndex);
+  if (!sectionIndices.includes(targetIndex)) return;
+  const sourcePosition = sectionIndices.indexOf(sourceIndex);
+  const targetPosition = sectionIndices.indexOf(targetIndex);
+  if (sourcePosition < 0 || targetPosition < 0) return;
+
+  const sectionItems = sectionIndices.map((itemIndex) => items[itemIndex]);
+  const [moved] = sectionItems.splice(sourcePosition, 1);
+  sectionItems.splice(targetPosition, 0, moved);
+  sectionIndices.forEach((itemIndex, position) => {
+    items[itemIndex] = sectionItems[position];
   });
+  reindexCustomMenuItems();
+  syncCustomMenuPathsInSidebarOrder();
+}
+
+function canMoveMenuItem(index: number, direction: -1 | 1): boolean {
+  const sectionIndices = customMenuSectionIndices(index);
+  const position = sectionIndices.indexOf(index);
+  return position >= 0 && position + direction >= 0 && position + direction < sectionIndices.length;
+}
+
+function moveMenuItem(index: number, direction: -1 | 1): void {
+  const sectionIndices = customMenuSectionIndices(index);
+  const position = sectionIndices.indexOf(index);
+  if (position < 0) return;
+  const targetIndex = sectionIndices[position + direction];
+  if (targetIndex === undefined) return;
+  reorderMenuItemWithinSection(index, targetIndex);
+}
+
+function beginCustomMenuDrag(index: number): void {
+  draggedCustomMenuIndex.value = index;
+}
+
+function endCustomMenuDrag(): void {
+  draggedCustomMenuIndex.value = null;
+}
+
+function canDropCustomMenuItem(index: number): boolean {
+  const draggedIndex = draggedCustomMenuIndex.value;
+  return (
+    draggedIndex !== null &&
+    draggedIndex !== index &&
+    resolveCustomMenuSection(form.custom_menu_items[draggedIndex]) ===
+      resolveCustomMenuSection(form.custom_menu_items[index])
+  );
+}
+
+function dropCustomMenuItem(targetIndex: number): void {
+  const sourceIndex = draggedCustomMenuIndex.value;
+  if (sourceIndex !== null && canDropCustomMenuItem(targetIndex)) {
+    reorderMenuItemWithinSection(sourceIndex, targetIndex);
+  }
+  endCustomMenuDrag();
 }
 
 const userSidebarOrderLabelKeys: Record<string, string> = {
@@ -10985,6 +11172,16 @@ async function loadSettings() {
     form.model_ranking_group_ids = Array.isArray(settings.model_ranking_group_ids)
       ? settings.model_ranking_group_ids.filter((id) => Number.isInteger(id) && id > 0)
       : [];
+    const legacyRankingGroups = [...form.model_ranking_group_ids];
+    form.model_ranking_gemini_group_ids = Array.isArray(settings.model_ranking_gemini_group_ids)
+      ? settings.model_ranking_gemini_group_ids.filter((id) => Number.isInteger(id) && id > 0)
+      : legacyRankingGroups;
+    form.model_ranking_claude_group_ids = Array.isArray(settings.model_ranking_claude_group_ids)
+      ? settings.model_ranking_claude_group_ids.filter((id) => Number.isInteger(id) && id > 0)
+      : legacyRankingGroups;
+    form.model_ranking_token_weight = Number.isFinite(settings.model_ranking_token_weight) && settings.model_ranking_token_weight >= 0
+      ? settings.model_ranking_token_weight
+      : 1;
     form.registration_qq_numeric_only = settings.registration_qq_numeric_only === true;
     registrationEmailSuffixWhitelistTags.value =
       normalizeRegistrationEmailSuffixDomains(
@@ -11490,8 +11687,11 @@ async function saveSettings() {
       default_concurrency: form.default_concurrency,
       default_subscriptions: normalizedDefaultSubscriptions,
       model_ranking_group_ids: Array.from(new Set(
-        form.model_ranking_group_ids.filter((id) => Number.isInteger(id) && id > 0),
+        [...form.model_ranking_gemini_group_ids, ...form.model_ranking_claude_group_ids].filter((id) => Number.isInteger(id) && id > 0),
       )),
+      model_ranking_gemini_group_ids: Array.from(new Set(form.model_ranking_gemini_group_ids.filter((id) => Number.isInteger(id) && id > 0))),
+      model_ranking_claude_group_ids: Array.from(new Set(form.model_ranking_claude_group_ids.filter((id) => Number.isInteger(id) && id > 0))),
+      model_ranking_token_weight: Math.min(1000, Math.max(0, Number(form.model_ranking_token_weight) || 0)),
       force_email_on_third_party_signup: form.force_email_on_third_party_signup,
       default_user_rpm_limit: form.default_user_rpm_limit,
       site_name: form.site_name,
@@ -13405,7 +13605,7 @@ watch(
 }
 .settings-form :deep(.grid > *) { min-width: 0; }
 .settings-form :deep(button[role=switch]:not(.p-switch)) { background-color: var(--p-color-border-control); }
-.settings-form :deep(button[role=switch][aria-checked=true]:not(.p-switch)) { background-color: var(--p-color-brand); }
+.settings-form :deep(button[role=switch][aria-checked=true]:not(.p-switch)) { background-color: var(--p-color-primary); }
 .cancel-limit { flex: 1 1 440px; min-width: 0; }
 .cancel-limit-fields {
   display: grid;

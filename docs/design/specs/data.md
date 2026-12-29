@@ -189,7 +189,7 @@ loading 默认 false，null 显示统一未知占位，0 必须保留。
 ### 接口
 
 ```ts
-type Props = { src?: string; name: string; size?: 24 | 32 | 40 | 48; decorative?: boolean; fallback?: string } // 32,true
+type Props = { src?: string; name: string; size?: 20 | 24 | 32 | 40 | 48; decorative?: boolean; fallback?: string; fallbackStyle?: 'initials' | 'pattern' } // 32,true
 type Events = { error: [] }
 type Slots = Record<string, never>
 type Methods = Record<string, never>
@@ -197,7 +197,7 @@ type Methods = Record<string, never>
 
 ### 视觉与状态
 
-固定正方尺寸，头像可圆形，中性 fallback 用一至两个字母/文字，图片 object-fit=cover，预留尺寸防位移。
+固定正方尺寸，图片 object-fit=cover，预留尺寸防位移。默认 `initials` 回退一至两个字符。`pattern` 使用本地网点纹理，供[侧栏底部账户行](navigation.md#侧栏底部账户行)等紧凑身份入口使用。
 
 | 状态 | 规则 |
 | --- | --- |
@@ -223,6 +223,7 @@ type Methods = Record<string, never>
 
 ```vue
 <PAvatar :src="profile.avatar" name="演示用户" :size="32" />
+<PAvatar :src="profile.avatar" name="演示用户" :size="20" fallback-style="pattern" />
 ```
 
 ### 兼容

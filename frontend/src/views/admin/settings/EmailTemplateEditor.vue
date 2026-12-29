@@ -1,95 +1,78 @@
 <template>
-  <div class="card">
+  <section class="email-template-editor admin-surface overflow-hidden">
     <div
-      class="flex flex-col gap-3 border-b border-gray-100 px-6 py-4 dark:border-dark-700 lg:flex-row lg:items-start lg:justify-between"
+      class="admin-panel-header flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"
     >
       <div>
-        <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+        <h2 class="text-base font-semibold text-gray-900 dark:text-white">
           {{ t("admin.settings.emailTemplates.title") }}
         </h2>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
           {{ t("admin.settings.emailTemplates.description") }}
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm"
+        <PButton
+          variant="secondary"
+          size="compact"
           :disabled="loadingTemplate || previewing || !canPreview"
+          :loading="previewing"
           @click="refreshPreview"
         >
-          {{ previewing ? t("admin.settings.emailTemplates.previewing") : t("admin.settings.emailTemplates.preview") }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm"
+          {{ t("admin.settings.emailTemplates.preview") }}
+        </PButton>
+        <PButton
+          variant="secondary"
+          size="compact"
           :disabled="loadingTemplate || restoring || !selectedEvent || !selectedLocale"
+          :loading="restoring"
           @click="restoreOfficial"
         >
-          {{ restoring ? t("admin.settings.emailTemplates.restoring") : t("admin.settings.emailTemplates.restoreOfficial") }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary btn-sm"
+          {{ t("admin.settings.emailTemplates.restoreOfficial") }}
+        </PButton>
+        <PButton
+          variant="primary"
+          size="compact"
           :disabled="loadingTemplate || saving || !canSave"
+          :loading="saving"
           @click="saveTemplate"
         >
-          {{ saving ? t("admin.settings.emailTemplates.saving") : t("admin.settings.emailTemplates.save") }}
-        </button>
+          {{ t("admin.settings.emailTemplates.save") }}
+        </PButton>
       </div>
     </div>
 
-    <div class="space-y-6 p-6">
+    <div class="space-y-6 p-5">
       <div
         v-if="loadingList"
-        class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"
+        class="admin-surface flex items-center justify-center gap-2 p-10 text-sm text-gray-500 dark:text-gray-400"
       >
-        <span
-          class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"
-        ></span>
+        <PSpinner :size="18" :label="t('common.loading')" />
         {{ t("common.loading") }}
       </div>
 
       <template v-else>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label class="input-label" for="email-template-event">
-              {{ t("admin.settings.emailTemplates.event") }}
-            </label>
-            <select
-              id="email-template-event"
+          <PFormField v-slot="field" :label="t('admin.settings.emailTemplates.event')">
+            <PSelect
+              :id="field.controlId"
               v-model="selectedEvent"
-              class="input"
+              :label="t('admin.settings.emailTemplates.event')"
+              :options="eventSelectOptions"
               :disabled="loadingTemplate || eventOptions.length === 0"
-            >
-              <option
-                v-for="option in eventOptions"
-                :key="option.value"
-                :value="option.value"
-              >
-                {{ formatEventOptionLabel(option) }}
-              </option>
-            </select>
-          </div>
-          <div>
-            <label class="input-label" for="email-template-locale">
-              {{ t("admin.settings.emailTemplates.locale") }}
-            </label>
-            <select
-              id="email-template-locale"
+              :aria-describedby="field.describedBy"
+            />
+          </PFormField>
+          <PFormField v-slot="field" :label="t('admin.settings.emailTemplates.locale')">
+            <PSelect
+              :id="field.controlId"
               v-model="selectedLocale"
-              class="input"
+              :label="t('admin.settings.emailTemplates.locale')"
+              :options="localeSelectOptions"
               :disabled="loadingTemplate || localeOptions.length === 0"
-            >
-              <option
-                v-for="localeOption in localeOptions"
-                :key="localeOption"
-                :value="localeOption"
-              >
-                {{ formatLocale(localeOption) }}
-              </option>
-            </select>
-          </div>
+              :aria-describedby="field.describedBy"
+            />
+          </PFormField>
         </div>
 
         <div
@@ -100,21 +83,11 @@
             <div class="text-sm font-semibold text-gray-900 dark:text-white">
               {{ selectedEventMeta.label }}
             </div>
-            <span
-              class="rounded-full bg-white px-2.5 py-1 text-xs font-medium text-gray-600 shadow-sm ring-1 ring-gray-200 dark:bg-dark-800 dark:text-gray-300 dark:ring-dark-600"
-            >
-              {{ selectedEventMeta.categoryLabel }}
-            </span>
-            <span
-              class="rounded-full px-2.5 py-1 text-xs font-medium"
-              :class="
-                selectedEventMeta.optional
-                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
-                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
-              "
-            >
-              {{ selectedEventMeta.optional ? localText("可退订通知", "Optional") : localText("事务邮件", "Transactional") }}
-            </span>
+            <PStatusBadge :label="selectedEventMeta.categoryLabel" tone="neutral" />
+            <PStatusBadge
+              :label="selectedEventMeta.optional ? localText('可退订通知', 'Optional') : localText('事务邮件', 'Transactional')"
+              :tone="selectedEventMeta.optional ? 'warning' : 'success'"
+            />
           </div>
           <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">
             {{ selectedEventMeta.timing }}
@@ -127,42 +100,34 @@
           </p>
         </div>
 
-        <div
-          v-if="!eventOptions.length || !localeOptions.length"
-          class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300"
-        >
+        <PInlineAlert v-if="!eventOptions.length || !localeOptions.length" tone="warning">
           {{ t("admin.settings.emailTemplates.empty") }}
-        </div>
+        </PInlineAlert>
 
         <div v-else class="grid grid-cols-1 gap-6 xl:grid-cols-2">
           <div class="space-y-4">
-            <div>
-              <label class="input-label" for="email-template-subject">
-                {{ t("admin.settings.emailTemplates.subject") }}
-              </label>
-              <input
+            <PFormField v-slot="field" :label="t('admin.settings.emailTemplates.subject')">
+              <PInput
                 id="email-template-subject"
                 v-model="subject"
                 type="text"
-                class="input"
                 :disabled="loadingTemplate"
                 :placeholder="t('admin.settings.emailTemplates.subjectPlaceholder')"
+                :aria-describedby="field.describedBy"
               />
-            </div>
+            </PFormField>
 
-            <div>
-              <label class="input-label" for="email-template-html">
-                {{ t("admin.settings.emailTemplates.html") }}
-              </label>
-              <textarea
+            <PFormField v-slot="field" :label="t('admin.settings.emailTemplates.html')">
+              <PTextarea
                 id="email-template-html"
                 v-model="html"
-                rows="18"
-                class="input min-h-[28rem] resize-y font-mono text-sm leading-6"
+                :rows="18"
+                class="email-template-html min-h-[28rem] resize-y font-mono text-sm leading-6"
                 :disabled="loadingTemplate"
                 :placeholder="t('admin.settings.emailTemplates.htmlPlaceholder')"
-              ></textarea>
-            </div>
+                :aria-describedby="field.describedBy"
+              />
+            </PFormField>
 
             <div
               class="admin-form-section !space-y-3 p-4"
@@ -174,15 +139,16 @@
                 {{ t("admin.settings.emailTemplates.placeholdersHelp") }}
               </p>
               <div class="mt-3 flex flex-wrap gap-2">
-                <button
+                <PButton
                   v-for="placeholder in placeholderList"
                   :key="placeholder"
-                  type="button"
-                  class="admin-choice-card rounded-full px-3 py-1 font-mono text-xs"
+                  variant="secondary"
+                  size="compact"
+                  class="email-template-placeholder font-mono text-xs"
                   @click="copyPlaceholder(placeholder)"
                 >
                   {{ placeholder }}
-                </button>
+                </PButton>
               </div>
             </div>
           </div>
@@ -202,12 +168,11 @@
                     {{ previewSubject || t("admin.settings.emailTemplates.noPreview") }}
                   </div>
                 </div>
-                <span
+                <PStatusBadge
                   v-if="isCustomTemplate"
-                  class="rounded-full bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-                >
-                  {{ t("admin.settings.emailTemplates.customized") }}
-                </span>
+                  :label="t('admin.settings.emailTemplates.customized')"
+                  tone="brand"
+                />
               </div>
               <div class="border-t border-blue-100/60 bg-blue-50/40 p-3 dark:border-blue-500/10 dark:bg-dark-950/40">
                 <iframe
@@ -227,7 +192,7 @@
       </template>
     </div>
     <ActionConfirmation />
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -239,6 +204,16 @@ import type {
   EmailTemplateEventOption,
   EmailTemplateOption,
 } from "@/api/admin/settings";
+import {
+  PButton,
+  PFormField,
+  PInlineAlert,
+  PInput,
+  PSelect,
+  PSpinner,
+  PStatusBadge,
+  PTextarea,
+} from "@/components/passion";
 import { useAppStore } from "@/stores";
 import { extractApiErrorMessage } from "@/utils/apiError";
 
@@ -521,6 +496,20 @@ const selectedEventOption = computed(() => {
     null
   );
 });
+
+const eventSelectOptions = computed(() =>
+  eventOptions.value.map((option) => ({
+    value: option.value,
+    label: formatEventOptionLabel(option),
+  })),
+);
+
+const localeSelectOptions = computed(() =>
+  localeOptions.value.map((option) => ({
+    value: option,
+    label: formatLocale(option),
+  })),
+);
 
 const selectedEventMeta = computed(() => eventMetaFor(selectedEventOption.value));
 

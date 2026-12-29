@@ -8,27 +8,22 @@
     :show-close-button="!saving"
     @close="close"
   >
-    <p v-if="loading" role="status" class="text-sm text-gray-500">
+    <p v-if="loading" role="status" class="trial-loading">
       {{ t('onsiteSupport.loading') }}
     </p>
-    <p v-if="errorKey" role="alert" class="trial-error">
+    <PInlineAlert v-if="errorKey" tone="danger" urgent class="trial-error">
       {{ t(errorKey) }}
-      <button
-        v-if="!loaded && !forbidden"
-        type="button"
-        class="min-h-11 px-2 underline"
-        @click="load"
-      >
-        {{ t('onsiteSupport.retry') }}
-      </button>
-    </p>
+      <template v-if="!loaded && !forbidden" #actions>
+        <PButton @click="load">{{ t('onsiteSupport.retry') }}</PButton>
+      </template>
+    </PInlineAlert>
     <form
       v-if="loaded"
       id="trial-config-form"
       class="trial-config"
       @submit.prevent="save"
     >
-      <label class="flex min-h-11 items-center gap-3">
+      <label class="trial-option">
         <input
           v-model="enabled"
           data-test="trial-config-enabled"
@@ -39,50 +34,53 @@
       </label>
       <label class="config-field">
         {{ t('onsiteSupport.amount') }}
-        <input
-          v-model="amount"
-          data-test="trial-config-amount"
-          class="input min-h-11"
-          type="number"
-          min="1"
-          max="1000"
-          step="1"
-          required
-          :disabled="saving || forbidden"
-        />
+        <span class="p-input">
+          <input
+            v-model="amount"
+            data-test="trial-config-amount"
+            type="number"
+            min="1"
+            max="1000"
+            step="1"
+            required
+            :aria-invalid="!validAmount"
+            :aria-describedby="!validAmount ? 'trial-amount-error' : undefined"
+            :disabled="saving || forbidden"
+          />
+        </span>
       </label>
+      <PInlineAlert v-if="!validAmount" id="trial-amount-error" tone="danger" urgent>
+        {{ t('onsiteSupport.errors.amount') }}
+      </PInlineAlert>
       <label class="config-field">
         {{ t('onsiteSupport.admin.aiBaseUrl') }}
-        <input
+        <PInput
           v-model="baseUrl"
           data-test="trial-config-url"
-          class="input min-h-11"
           type="url"
           :disabled="saving || forbidden"
         />
       </label>
       <label class="config-field">
         {{ t('onsiteSupport.admin.aiModel') }}
-        <input
+        <PInput
           v-model="model"
           data-test="trial-config-model"
-          class="input min-h-11"
           :disabled="saving || forbidden"
         />
       </label>
       <label class="config-field">
         {{ t('onsiteSupport.admin.aiKey') }}
-        <input
+        <PInput
           v-model="apiKey"
           data-test="trial-config-key"
-          class="input min-h-11"
           type="password"
           autocomplete="new-password"
           :placeholder="t(keyConfigured ? 'onsiteSupport.admin.keyConfigured' : 'onsiteSupport.admin.keyUnconfigured')"
           :disabled="saving || forbidden || clearKey"
         />
       </label>
-      <label v-if="keyConfigured" class="flex min-h-11 items-center gap-3">
+      <label v-if="keyConfigured" class="trial-option">
         <input
           v-model="clearKey"
           data-test="trial-config-clear-key"
@@ -92,28 +90,21 @@
         />
         {{ t('onsiteSupport.admin.clearKey') }}
       </label>
-      <p v-if="!validAmount" role="alert" class="trial-error">
-        {{ t('onsiteSupport.errors.amount') }}
-      </p>
     </form>
     <template #footer>
-      <button
-        type="button"
-        class="btn btn-secondary min-h-11"
-        :disabled="saving"
-        @click="close"
-      >
+      <PButton :disabled="saving" @click="close">
         {{ t('common.cancel') }}
-      </button>
-      <button
+      </PButton>
+      <PButton
         data-test="trial-config-save"
         type="submit"
         form="trial-config-form"
-        class="btn btn-primary min-h-11"
+        variant="primary"
+        :loading="saving"
         :disabled="!loaded || loading || saving || forbidden || !validAmount"
       >
         {{ t(saving ? 'onsiteSupport.admin.saving' : 'onsiteSupport.admin.save') }}
-      </button>
+      </PButton>
     </template>
   </BaseDialog>
 </template>
@@ -123,6 +114,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import BaseDialog from '@/components/common/BaseDialog.vue'
+import { PButton, PInlineAlert, PInput } from '@/components/passion'
 import { getTrialConfig, saveTrialConfig, type TrialConfigInput } from '@/api/admin/trials'
 
 const emit = defineEmits<{
@@ -265,9 +257,14 @@ void load()
 </script>
 
 <style scoped>
-.trial-config { display: grid; gap: 0.875rem; color: var(--workspace-ink); font-size: 0.8125rem; }
-.config-field { display: grid; gap: 0.375rem; min-width: 0; }
-.config-field input { min-width: 0; width: 100%; }
-.trial-error { color: #b91c1c; font-size: 0.8125rem; overflow-wrap: anywhere; }
-.dark .trial-error { color: #fca5a5; }
+.trial-config { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; color: var(--p-color-text); font-size: 14px; line-height: 20px; }
+.trial-loading { color: var(--p-color-text-secondary); font-size: 14px; }
+.trial-error { margin-bottom: 12px; overflow-wrap: anywhere; }
+.config-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; font-weight: 500; }
+.config-field :deep(input) { min-width: 0; font-weight: 400; }
+.trial-option { display: flex; gap: 10px; align-items: center; min-height: 32px; cursor: pointer; }
+.trial-option input { width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--p-color-primary); }
+@media (max-width: 1023px), (pointer: coarse) {
+  .trial-option, .config-field :deep(.p-input) { min-height: 44px; }
+}
 </style>

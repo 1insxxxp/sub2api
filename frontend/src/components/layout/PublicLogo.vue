@@ -4,16 +4,19 @@ import { useAppStore } from '@/stores'
 import { sanitizeUrl } from '@/utils/url'
 import { gatewayPath, isBundledLogo } from '@/components/home/gatewayMark'
 
-defineProps<{ marketing?: boolean }>()
 const app = useAppStore()
 const failed = ref('')
 const logo = computed(() => sanitizeUrl(app.effectiveSiteLogo || '', { allowRelative: true, allowDataUrl: true }))
-const source = computed(() => logo.value && logo.value !== failed.value ? logo.value : '/logo-passion-api-mark.png')
+const useGateway = computed(() => !logo.value || logo.value === failed.value || isBundledLogo(logo.value))
 </script>
 
 <template>
-  <svg v-if="marketing && isBundledLogo(source)" class="gateway-mark" viewBox="0 0 192 168" fill="currentColor" aria-hidden="true">
+  <svg v-if="useGateway" class="gateway-mark" viewBox="0 0 192 168" fill="currentColor" aria-hidden="true">
     <path :d="gatewayPath" />
   </svg>
-  <img v-else :src="source" alt="" @error="failed = logo" />
+  <img v-else :key="logo" :src="logo" alt="" @error="failed = logo" />
 </template>
+
+<style scoped>
+.gateway-mark, img { flex: none; object-fit: contain; }
+</style>

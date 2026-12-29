@@ -1,93 +1,76 @@
 <template>
-  <BaseDialog :show="show" :title="plan ? t('payment.admin.editPlan') : t('payment.admin.createPlan')" width="wide" @close="emit('close')">
-    <form id="plan-form" @submit.prevent="handleSavePlan" class="space-y-4">
-      <div class="grid grid-cols-2 gap-4">
-        <div>
-          <label class="input-label">{{ t('payment.admin.planName') }} <span class="text-red-500">*</span></label>
-          <input v-model="planForm.name" type="text" class="input" required />
-        </div>
-        <div>
-          <label class="input-label">{{ t('payment.admin.group') }} <span class="text-red-500">*</span></label>
-          <Select v-model="planForm.group_id" :options="groupOptions" :placeholder="t('payment.admin.selectGroup')" class="w-full">
-            <template #selected="{ option }">
-              <span v-if="option?.platform" :class="platformTextClass(String(option.platform))">{{ option.label }}</span>
-              <span v-else>{{ option?.label || t('payment.admin.selectGroup') }}</span>
-            </template>
-            <template #option="{ option, selected }">
-              <span class="flex-1 truncate text-left" :class="option.platform ? platformTextClass(String(option.platform)) : ''">{{ option.label }}</span>
-              <Icon v-if="selected" name="check" size="sm" class="text-primary-500" :stroke-width="2" />
-            </template>
-          </Select>
-        </div>
+  <PDialog :open="show" :title="plan ? t('payment.admin.editPlan') : t('payment.admin.createPlan')"
+    :close-label="t('common.close')" width="wide" @close="emit('close')">
+    <form id="plan-form" class="plan-editor" @submit.prevent="handleSavePlan">
+      <div class="plan-editor-grid">
+        <PFormField v-slot="field" id="plan-name" :label="t('payment.admin.planName')" required>
+          <PInput :id="field.controlId" v-model="planForm.name" name="name" required />
+        </PFormField>
+        <PFormField v-slot="field" id="plan-group" :label="t('payment.admin.group')" required>
+          <PSelect :id="field.controlId" v-model="planForm.group_id" :label="t('payment.admin.group')"
+            :options="groupOptions" :placeholder="t('payment.admin.selectGroup')" aria-required="true" />
+        </PFormField>
       </div>
 
-      <!-- Group Info Preview -->
-      <div v-if="selectedGroupInfo" class="admin-form-section !space-y-0 p-3">
-        <div class="mb-2 flex items-center gap-2">
+      <section v-if="selectedGroupInfo" class="plan-group-summary" :aria-label="t('payment.admin.group')">
+        <div>
           <GroupBadge :name="selectedGroupInfo.name" :platform="selectedGroupInfo.platform" :rate-multiplier="selectedGroupInfo.rate_multiplier" />
         </div>
-        <div class="grid grid-cols-2 gap-2 text-xs">
-          <div><span class="text-gray-500">{{ t('payment.admin.dailyLimit') }}:</span> <span class="ml-1 font-medium text-gray-700 dark:text-gray-300">{{ selectedGroupInfo.daily_limit_usd != null ? '$' + selectedGroupInfo.daily_limit_usd : t('payment.admin.unlimited') }}</span></div>
-          <div><span class="text-gray-500">{{ t('payment.admin.weeklyLimit') }}:</span> <span class="ml-1 font-medium text-gray-700 dark:text-gray-300">{{ selectedGroupInfo.weekly_limit_usd != null ? '$' + selectedGroupInfo.weekly_limit_usd : t('payment.admin.unlimited') }}</span></div>
-          <div><span class="text-gray-500">{{ t('payment.admin.monthlyLimit') }}:</span> <span class="ml-1 font-medium text-gray-700 dark:text-gray-300">{{ selectedGroupInfo.monthly_limit_usd != null ? '$' + selectedGroupInfo.monthly_limit_usd : t('payment.admin.unlimited') }}</span></div>
-        </div>
-      </div>
+        <dl>
+          <div><dt>{{ t('payment.admin.dailyLimit') }}</dt><dd>{{ selectedGroupInfo.daily_limit_usd != null ? '$' + selectedGroupInfo.daily_limit_usd : t('payment.admin.unlimited') }}</dd></div>
+          <div><dt>{{ t('payment.admin.weeklyLimit') }}</dt><dd>{{ selectedGroupInfo.weekly_limit_usd != null ? '$' + selectedGroupInfo.weekly_limit_usd : t('payment.admin.unlimited') }}</dd></div>
+          <div><dt>{{ t('payment.admin.monthlyLimit') }}</dt><dd>{{ selectedGroupInfo.monthly_limit_usd != null ? '$' + selectedGroupInfo.monthly_limit_usd : t('payment.admin.unlimited') }}</dd></div>
+        </dl>
+      </section>
 
-      <div><label class="input-label">{{ t('payment.admin.planDescription') }} <span class="text-red-500">*</span></label><textarea v-model="planForm.description" rows="2" class="input" required></textarea></div>
-      <div class="grid grid-cols-2 gap-4">
-        <div>
-          <label class="input-label">{{ t('payment.admin.price') }} <span class="text-red-500">*</span></label>
-          <input v-model.number="planForm.price" type="number" step="0.01" min="0.01" class="input" required />
-          <p v-if="subscriptionCnyPreview" class="mt-1 text-xs font-medium text-primary-600 dark:text-primary-400">
+      <PFormField v-slot="field" id="plan-description" :label="t('payment.admin.planDescription')" required>
+        <PTextarea :id="field.controlId" v-model="planForm.description" name="description" :rows="2" required />
+      </PFormField>
+      <div class="plan-editor-grid">
+        <PFormField v-slot="field" id="plan-price" :label="t('payment.admin.price')" required>
+          <PNumberInput :id="field.controlId" v-model="planForm.price" name="price" :step="0.01" :min="0.01" required />
+          <p v-if="subscriptionCnyPreview" class="p-help" data-test="plan-price-preview">
             {{ t('payment.admin.subscriptionCnyPayPreview', { amount: subscriptionCnyPreview.amount }) }}
             <span v-if="subscriptionCnyPreview.feeRate > 0">
               {{ t('payment.admin.subscriptionCnyPayPreviewWithFee', { feeRate: subscriptionCnyPreview.feeRate, total: subscriptionCnyPreview.total }) }}
             </span>
           </p>
-        </div>
-        <div><label class="input-label">{{ t('payment.admin.originalPrice') }}</label><input v-model.number="planForm.original_price" type="number" step="0.01" min="0" class="input" /></div>
+        </PFormField>
+        <PFormField v-slot="field" id="plan-original-price" :label="t('payment.admin.originalPrice')">
+          <PNumberInput :id="field.controlId" v-model="planForm.original_price" name="original_price" :step="0.01" :min="0" />
+        </PFormField>
       </div>
-      <div class="grid grid-cols-2 gap-4">
-        <div><label class="input-label">{{ t('payment.admin.validity') }} <span class="text-red-500">*</span></label><input v-model.number="planForm.validity_days" type="number" min="1" class="input" required /></div>
-        <div><label class="input-label">{{ t('payment.admin.validityUnit') }} <span class="text-red-500">*</span></label><Select v-model="planForm.validity_unit" :options="validityUnitOptions" /></div>
+      <div class="plan-editor-grid">
+        <PFormField v-slot="field" id="plan-validity" :label="t('payment.admin.validity')" required>
+          <PNumberInput :id="field.controlId" v-model="planForm.validity_days" name="validity_days" :min="1" required />
+        </PFormField>
+        <PFormField v-slot="field" id="plan-validity-unit" :label="t('payment.admin.validityUnit')" required>
+          <PSelect :id="field.controlId" :model-value="planForm.validity_unit" :label="t('payment.admin.validityUnit')"
+            :options="validityUnitOptions" @update:model-value="planForm.validity_unit = $event || 'days'" />
+        </PFormField>
       </div>
-      <div class="grid grid-cols-2 gap-4">
-        <div><label class="input-label">{{ t('payment.admin.sortOrder') }}</label><input v-model.number="planForm.sort_order" type="number" min="0" class="input" /></div>
-        <div>
-          <label class="input-label">{{ t('payment.admin.currency') }}</label>
-          <input v-model="planForm.currency" type="text" maxlength="3" class="input uppercase" :placeholder="t('payment.admin.currencyPlaceholder')" />
-          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.currencyHint') }}</p>
-        </div>
+      <div class="plan-editor-grid">
+        <PFormField v-slot="field" id="plan-sort-order" :label="t('payment.admin.sortOrder')">
+          <PNumberInput :id="field.controlId" v-model="planForm.sort_order" name="sort_order" :min="0" />
+        </PFormField>
+        <PFormField v-slot="field" id="plan-currency" :label="t('payment.admin.currency')" :help="t('payment.admin.currencyHint')">
+          <PInput :id="field.controlId" v-model="planForm.currency" name="currency" maxlength="3" class="uppercase"
+            :placeholder="t('payment.admin.currencyPlaceholder')" :aria-describedby="field.describedBy" />
+        </PFormField>
       </div>
-      <div>
-        <label class="input-label">{{ t('payment.admin.features') }}</label>
-        <textarea v-model="planFeaturesText" rows="3" class="input" :placeholder="t('payment.admin.featuresPlaceholder')"></textarea>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.featuresHint') }}</p>
-      </div>
-      <div class="flex items-center gap-3">
-        <label class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.admin.forSale') }}</label>
-        <button
-          type="button"
-          :class="[
-            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-            planForm.for_sale ? 'bg-primary-500' : 'bg-gray-300 dark:bg-dark-600'
-          ]"
-          @click="planForm.for_sale = !planForm.for_sale"
-        >
-          <span :class="[
-            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-            planForm.for_sale ? 'translate-x-5' : 'translate-x-0'
-          ]" />
-        </button>
-      </div>
+      <PFormField v-slot="field" id="plan-features" :label="t('payment.admin.features')" :help="t('payment.admin.featuresHint')">
+        <PTextarea :id="field.controlId" v-model="planFeaturesText" name="features" :rows="3"
+          :placeholder="t('payment.admin.featuresPlaceholder')" :aria-describedby="field.describedBy" />
+      </PFormField>
+      <PSwitch v-model="planForm.for_sale" :label="t('payment.admin.forSale')" />
     </form>
     <template #footer>
       <div class="flex justify-end gap-3">
-        <button type="button" @click="emit('close')" class="btn btn-secondary">{{ t('common.cancel') }}</button>
-        <button type="submit" form="plan-form" :disabled="saving" class="btn btn-primary">{{ saving ? t('common.saving') : t('common.save') }}</button>
+        <PButton @click="emit('close')">{{ t('common.cancel') }}</PButton>
+        <PButton type="submit" form="plan-form" :loading="saving" variant="primary">{{ saving ? t('common.saving') : t('common.save') }}</PButton>
       </div>
     </template>
-  </BaseDialog>
+  </PDialog>
 </template>
 
 <script setup lang="ts">
@@ -100,11 +83,8 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatPaymentAmount } from '@/components/payment/currency'
 import type { SubscriptionPlan } from '@/types/payment'
 import type { AdminGroup } from '@/types'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import Select from '@/components/common/Select.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PButton, PDialog, PFormField, PInput, PNumberInput, PSelect, PSwitch, PTextarea } from '@/components/passion'
 import GroupBadge from '@/components/common/GroupBadge.vue'
-import { platformTextClass } from '@/utils/platformColors'
 
 const props = defineProps<{
   show: boolean
@@ -122,7 +102,7 @@ const { t } = useI18n()
 const appStore = useAppStore()
 
 const saving = ref(false)
-const planForm = reactive({ name: '', group_id: null as number | null, description: '', price: 0, original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
+const planForm = reactive({ name: '', group_id: null as number | null, description: '', price: 0 as number | null, original_price: 0 as number | null, currency: '', validity_days: 30 as number | null, validity_unit: 'days', sort_order: 0 as number | null, for_sale: true })
 const planFeaturesText = ref('')
 
 const validityUnitOptions = computed(() => [
@@ -181,7 +161,7 @@ watch(() => props.show, (visible) => {
     Object.assign(planForm, { name: '', group_id: null, description: '', price: 0, original_price: 0, currency: '', validity_days: 30, validity_unit: 'days', sort_order: 0, for_sale: true })
     planFeaturesText.value = ''
   }
-})
+}, { immediate: true })
 
 /** Build request payload with snake_case keys matching backend JSON tags */
 function buildPlanPayload() {
@@ -190,12 +170,12 @@ function buildPlanPayload() {
     name: planForm.name,
     group_id: planForm.group_id,
     description: planForm.description,
-    price: planForm.price,
+    price: planForm.price ?? 0,
     original_price: planForm.original_price || 0,
     currency: planForm.currency.trim().toUpperCase(),
-    validity_days: planForm.validity_days,
+    validity_days: planForm.validity_days ?? 0,
     validity_unit: planForm.validity_unit,
-    sort_order: planForm.sort_order,
+    sort_order: planForm.sort_order ?? 0,
     for_sale: planForm.for_sale,
     features,
   }
@@ -226,3 +206,17 @@ async function handleSavePlan() {
   finally { saving.value = false }
 }
 </script>
+
+<style scoped>
+.plan-editor { display: grid; min-width: 0; gap: var(--p-space-16); }
+.plan-editor-grid { display: grid; min-width: 0; gap: var(--p-space-16); }
+.plan-group-summary { display: grid; gap: var(--p-space-12); padding-block: var(--p-space-16); border-block: 1px solid var(--p-color-border-subtle); }
+.plan-group-summary dl { display: grid; gap: var(--p-space-8); font: var(--p-type-caption); }
+.plan-group-summary dl > div { display: flex; justify-content: space-between; gap: var(--p-space-8); }
+.plan-group-summary dt { color: var(--p-color-text-secondary); }
+.plan-group-summary dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (min-width: 640px) {
+  .plan-editor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plan-group-summary dl { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--p-space-16); }
+}
+</style>

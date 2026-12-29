@@ -5,14 +5,13 @@ import { useI18n } from 'vue-i18n'
 import { onClickOutside, useDocumentVisibility, useMediaQuery, useWindowScroll } from '@vueuse/core'
 import { useAuthStore, useAppStore } from '@/stores'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
-import { PBadge, PIcon, PIconButton } from '@/components/passion'
+import { PIcon, PIconButton } from '@/components/passion'
 import PublicPreferences from '@/components/layout/PublicPreferences.vue'
 import PublicLogo from '@/components/layout/PublicLogo.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
 import GatewayLight from '@/components/home/GatewayLight.vue'
 import UsagePreview from '@/components/home/UsagePreview.vue'
 import IntegrationExample from '@/components/home/IntegrationExample.vue'
-import WechatServiceButton from '@/components/common/WechatServiceButton.vue'
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 
@@ -165,7 +164,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
   <div v-else v-bind="appearance" class="passion-ui public-home" :class="{ compact }" :data-testid="compact ? 'compact-home' : 'default-home'">
     <header :class="{ scrolled: y > 0, expanded: open }">
       <nav ref="nav" class="limit" :aria-label="t('home.entry.menu')" @focusout="handleFocusOut">
-        <a href="#start" class="brand" :aria-label="siteName" @click="open = false"><PublicLogo marketing width="24" height="24" /></a>
+        <a href="#start" class="brand" :aria-label="siteName" @click="open = false"><PublicLogo width="24" height="24" /></a>
         <PIconButton ref="trigger" class="nav-trigger" :icon="open ? 'x' : 'menu'" :label="t(open ? 'common.close' : 'home.entry.menu')"
           :aria-expanded="open" aria-controls="home-links" @click="closeDropdown(); open = !open" />
         <div id="home-links" class="links" :class="{ open }" @click="closeLinkMenu">
@@ -219,7 +218,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
           </div>
           <div class="actions">
             <PublicPreferences />
-            <WechatServiceButton v-if="!auth.isAuthenticated" />
             <RouterLink class="account" :to="destination">{{ accountLabel }}</RouterLink>
             <RouterLink v-if="canRegister" to="/register" class="signup">{{ t('auth.signUp') }}</RouterLink>
           </div>
@@ -228,12 +226,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
     </header>
     <main id="start" class="limit">
       <section class="entry-hero" aria-labelledby="home-title">
-        <a v-if="!compact" class="announcement" href="#examples">
-          <span><PBadge tone="brand">{{ t('home.entry.guide') }}</PBadge> {{ t('home.entry.announcement') }}</span>
-          <span class="read">{{ t('home.entry.read') }} <PIcon name="chevronRight" size="small" /></span>
-        </a>
         <div class="hero-content">
-          <PublicLogo v-if="compact" marketing width="60" height="60" />
+          <PublicLogo v-if="compact" width="60" height="60" />
           <GatewayLight
             v-else
             class="hero-mark"
@@ -300,7 +294,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
     </main>
     <footer class="limit">
       <div v-if="!compact" class="directory">
-        <a class="signature" href="#start"><PublicLogo marketing width="24" height="24" />{{ siteName }}</a>
+        <a class="signature" href="#start"><PublicLogo width="24" height="24" />{{ siteName }}</a>
         <div>
           <h2>{{ t('home.entry.platform') }}</h2>
           <RouterLink v-if="showPlaza" to="/model-plaza">{{ t('nav.modelPlaza') }}</RouterLink>
@@ -347,7 +341,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleGlobalKeydown)
 .limit { width: min(1400px, 100% - 2 * var(--gutter)); margin-inline: auto; }
 header { position: sticky; top: 0; z-index: var(--p-layer-navigation); background: var(--paper); }
 header.scrolled { box-shadow: 0 1px var(--rule); }
-nav, a, .actions, .links, .cta, .announcement span, .families, .families li, .colophon { display: flex; align-items: center; }
+nav, a, .actions, .links, .cta, .families, .families li, .colophon { display: flex; align-items: center; }
 nav { min-height: var(--p-space-64); gap: var(--p-space-16); }
 a { min-height: var(--p-target); width: fit-content; gap: var(--p-space-6); }
 .brand img, .signature img { max-width: 88px; width: auto; height: 32px; object-fit: contain; }
@@ -404,7 +398,7 @@ a { min-height: var(--p-target); width: fit-content; gap: var(--p-space-6); }
 .nav-dropdown-panel > a:hover .nav-item-arrow, .nav-dropdown-panel > a:focus-visible .nav-item-arrow { opacity: .7; transform: translateX(0); }
 footer a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .actions { margin-inline-start: auto; gap: var(--p-space-12); color: var(--ink); }
-.actions a, .actions :deep(.support.p-button), .read, .cta a {
+.actions a, .cta a {
   margin: 0;
   padding-inline: var(--p-space-12);
   border-radius: var(--p-radius-control);
@@ -415,7 +409,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; text-underline-o
   font-weight: 500;
 }
 .actions .signup, .cta .primary { background: var(--ink); color: var(--paper); border-color: transparent; }
-.actions a:hover, .actions :deep(.support.p-button:hover), .announcement:hover .read, .cta a:hover { background: var(--p-color-surface-muted); }
+.actions a:hover, .cta a:hover { background: var(--p-color-surface-muted); }
 .actions .signup:hover, .cta .primary:hover { background: color-mix(in srgb, var(--ink) 85%, var(--paper)); }
 main { scroll-margin-top: var(--p-space-64); }
 .entry-hero {
@@ -423,19 +417,6 @@ main { scroll-margin-top: var(--p-space-64); }
   position: relative;
   min-height: calc(100svh - var(--p-space-64) - var(--rail));
 }
-.announcement {
-  position: absolute;
-  top: var(--p-space-16);
-  justify-self: center;
-  z-index: 1;
-  gap: var(--p-space-8);
-  flex-wrap: wrap;
-  justify-content: center;
-  line-height: 1.5;
-}
-.announcement span { gap: var(--p-space-8); }
-.announcement .p-badge { border-radius: var(--p-radius-round); padding: 3px 10px; flex: none; }
-.announcement .read { border-radius: var(--p-radius-round); gap: var(--p-space-4); }
 .capabilities, .families { list-style: none; padding: 0; margin: 0; }
 .hero-content {
   display: grid;
@@ -516,7 +497,6 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
 }
 @media (min-width: 961px) and (max-height: 739px) {
   .public-home:not(.compact) .entry-hero { margin-top: var(--p-space-64); }
-  .announcement { top: calc(-1 * var(--p-space-48)); }
 }
 @media (min-width: 880px) {
   header:has(.nav-dropdown.is-open) ~ :is(main, footer) { opacity: .5; }
@@ -549,12 +529,10 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
   .nav-dropdown-panel > a { min-height: 44px; font-size: 1.125rem; }
   .nav-item-arrow { opacity: .55; transform: none; }
   .actions { display: grid; gap: var(--p-space-12); margin: 0; grid-template-columns: 1fr; padding-top: var(--p-space-24); }
-  .actions a, .actions :deep(.support.p-button) { width: 100%; font-size: 1rem; }
+  .actions a { width: 100%; font-size: 1rem; }
 }
 @media (max-width: 960px) {
   .entry-hero { grid-template-rows: auto 1fr; }
-  .announcement { position: static; margin-top: var(--p-space-8); min-height: 32px; }
-  .announcement .read { min-height: 32px; }
   .hero-content {
     display: flex;
     flex-direction: column;
@@ -609,8 +587,6 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
   .signature { grid-column: 1/-1; }
 }
 @media (max-width: 519px) {
-  .announcement { margin-top: 0; flex-direction: column; }
-  .announcement > span:first-child { min-height: var(--p-space-24); }
   .cta { width: 100%; }
   .capabilities { font-size: .9375rem; }
 }
@@ -623,7 +599,7 @@ footer { color: var(--p-color-text-secondary); border-top: 1px solid var(--rule)
   .showcase :deep(h2:first-child) { font-size: 1.75rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .public-home, header, a, .read { transition: background-color var(--p-motion-theme), color var(--p-motion-theme); }
+  .public-home, header, a { transition: background-color var(--p-motion-theme), color var(--p-motion-theme); }
   main, footer { transition: opacity 180ms ease; }
   .nav-dropdown-panel, .links.open { animation: home-menu-in 180ms ease-out; }
   .brand:has(svg) { position: relative; }

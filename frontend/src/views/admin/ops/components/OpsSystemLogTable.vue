@@ -1,19 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import LogRetentionSelect from './LogRetentionSelect.vue'
 import { opsAPI, type OpsRuntimeLogConfig, type OpsSystemLog, type OpsSystemLogSinkHealth } from '@/api/admin/ops'
-import { PBadge, PButton, PDialog, PEmptyState, PFormField, PIconButton, PInlineAlert, PInput, PNumberInput, PPagination, PSelect, PSkeleton, PSwitch, PTable } from '@/components/passion'
-import type { Tone } from '@/components/passion'
+import { PBadge, PButton, PDataTable, PDialog, PFormField, PIconButton, PInlineAlert, PInput, PNumberInput, PPagination, PSelect, PSkeleton, PSwitch } from '@/components/passion'
+import type { PDataTableColumn, Tone } from '@/components/passion'
 import { useAppStore } from '@/stores'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
 const appStore = useAppStore()
 const { t } = useI18n()
-
-// 与 DataTable 一致：< 768px 切换为卡片视图，避免宽表在移动端被截断。
-const isDesktopViewport = useMediaQuery('(min-width: 768px)')
 
 const props = withDefaults(defineProps<{
   platformFilter?: string
@@ -203,6 +199,13 @@ const formatSystemLogDetail = (row: OpsSystemLog) => {
   // 用空格拼接，交给 CSS 自动换行，尽量“填满再换行”。
   return parts.join('  ')
 }
+
+const systemLogColumns = computed<PDataTableColumn<OpsSystemLog>[]>(() => [
+  { key: 'created_at', label: t('admin.ops.systemLogs.time'), width: 156, minWidth: 132, maxWidth: 320, mobileRole: 'identity' },
+  { key: 'host', label: t('admin.ops.systemLogs.host'), width: 160, minWidth: 112, maxWidth: 480, mobileRole: 'detail' },
+  { key: 'level', label: t('admin.ops.systemLogs.level'), width: 104, minWidth: 88, maxWidth: 192, mobileRole: 'status' },
+  { key: 'message', label: t('admin.ops.systemLogs.logDetails'), width: 520, minWidth: 360, maxWidth: 1600, mobileRole: 'summary' }
+])
 
 const toRFC3339 = (value: string) => {
   if (!value) return undefined
@@ -531,20 +534,23 @@ onMounted(async () => {
     </div>
     <PInlineAlert v-if="logsError" tone="danger" :title="logsError"><template #actions><PButton variant="ghost" @click="fetchLogs">{{ t('common.retry') }}</PButton></template></PInlineAlert>
     <PSkeleton v-if="loading && !hasData" height="160px" />
-    <PEmptyState v-else-if="!hasData && !logsError" :title="t('admin.ops.systemLogs.empty')" />
-    <div v-else-if="hasData && !isDesktopViewport" class="ops-log-records">
-      <article v-for="row in logs" :key="row.id">
-        <div class="ops-logs-heading"><PBadge :tone="levelTone(row.level)">{{ row.level }}</PBadge><time>{{ formatTime(row.created_at) }}</time></div>
-        <p v-if="row.host" class="ops-log-host">{{ row.host }}</p>
-        <p class="ops-log-message">{{ formatSystemLogDetail(row) }}</p>
-      </article>
-    </div>
-    <PTable v-else-if="hasData" :caption="t('admin.ops.systemLogs.title')" class="ops-log-table">
-      <thead><tr><th>{{ t('admin.ops.systemLogs.time') }}</th><th>{{ t('admin.ops.systemLogs.host') }}</th><th>{{ t('admin.ops.systemLogs.level') }}</th><th>{{ t('admin.ops.systemLogs.logDetails') }}</th></tr></thead>
-      <tbody><tr v-for="row in logs" :key="row.id">
-        <td><time>{{ formatTime(row.created_at) }}</time></td><td class="ops-log-host">{{ row.host || '-' }}</td><td><PBadge :tone="levelTone(row.level)">{{ row.level }}</PBadge></td><td class="ops-log-message">{{ formatSystemLogDetail(row) }}</td>
-      </tr></tbody>
-    </PTable>
+    <PDataTable
+      v-else-if="hasData || !logsError"
+      :rows="logs"
+      :columns="systemLogColumns"
+      row-key="id"
+      :caption="t('admin.ops.systemLogs.title')"
+      :empty-label="t('admin.ops.systemLogs.empty')"
+      :refreshing="loading"
+      density="compact"
+      resizable-columns
+      class="ops-log-table"
+    >
+      <template #cell-created_at="{ row }"><time>{{ formatTime(row.created_at) }}</time></template>
+      <template #cell-host="{ row }"><span class="ops-log-host">{{ row.host || '-' }}</span></template>
+      <template #cell-level="{ row }"><PBadge :tone="levelTone(row.level)">{{ row.level }}</PBadge></template>
+      <template #cell-message="{ row }"><span class="ops-log-message">{{ formatSystemLogDetail(row) }}</span></template>
+    </PDataTable>
     <PPagination :page="page" :page-size="pageSize" :total="total" :page-size-options="[10, 20, 50, 100]" :loading="loading" :label="t('admin.ops.systemLogs.title')" :previous-label="t('common.back')" :next-label="t('common.next')" :size-label="t('admin.ops.systemLogs.pageSize')" @update:page="onPageChange" @update:page-size="onPageSizeChange" />
     <details class="ops-log-runtime">
       <summary>{{ t('admin.ops.systemLogs.runtimeConfig') }}</summary>
@@ -584,7 +590,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.ops-logs { display: grid; gap: 16px; min-width: 0; border-top: 1px solid var(--p-color-border-subtle); padding-top: 24px; color: var(--p-color-text); }
+.ops-logs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; padding: 16px; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); color: var(--p-color-text); }
 .ops-logs-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ops-logs-heading h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .ops-log-metrics { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 0; font-size: 12px; }
@@ -595,13 +601,14 @@ onMounted(async () => {
 .ops-log-filter-panel { display: grid; justify-items: start; gap: 12px; }
 .ops-log-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; border: 0; padding: 0; min-width: 0; width: 100%; align-items: start; }
 .ops-log-fields > * { min-width: 0; }
-.ops-log-records article { display: grid; gap: 8px; padding-block: 12px; border-bottom: 1px solid var(--p-color-border-subtle); }
-.ops-log-records time, .ops-log-host { color: var(--p-color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
-.ops-log-records p { margin: 0; }
+.ops-log-host { color: var(--p-color-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .ops-log-message { font-family: var(--p-font-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ops-log-table :deep(table) { table-layout: fixed; width: 100%; }
-.ops-log-table :deep(th:first-child) { width: 170px; }.ops-log-table :deep(th:nth-child(2)) { width: 140px; }.ops-log-table :deep(th:nth-child(3)) { width: 80px; }
-.ops-log-table :deep(td) { vertical-align: top; }
+:global(.ops-log-table) { width: 100%; min-width: 0; }
+:global(.ops-log-table table) { table-layout: fixed; width: 100%; min-width: 100%; }
+:global(.ops-log-table th:first-child) { width: 170px; }
+:global(.ops-log-table th:nth-child(2)) { width: 140px; }
+:global(.ops-log-table th:nth-child(3)) { width: 80px; }
+:global(.ops-log-table td) { vertical-align: top; }
 .ops-log-runtime { border-top: 1px solid var(--p-color-border-subtle); padding-top: 8px; }
 .ops-log-runtime summary { cursor: pointer; padding-block: 12px; font-size: 13px; }
 .ops-log-runtime summary:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: 2px; }
@@ -612,4 +619,5 @@ onMounted(async () => {
 @container (max-width: 700px) { .ops-log-toolbar { grid-template-columns: minmax(90px, 120px) minmax(0, 1fr); }.ops-log-toolbar .ops-log-actions { grid-column: 1 / -1; }.ops-log-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 400px) { .ops-log-fields { grid-template-columns: minmax(0, 1fr); } }
 @media (pointer: coarse) { .ops-log-runtime summary { min-height: 44px; } }
+@media (max-width: 639px) { .ops-logs { padding: 12px; } }
 </style>

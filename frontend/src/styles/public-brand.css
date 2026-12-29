@@ -5,7 +5,7 @@
   font-display: swap;
 }
 
-.passion-ui:is(.public-home, .public-entry) {
+.passion-ui:is(.public-home, .public-entry, .public-data) {
   --p-font-sans: 'Passion Geist', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --public-paper: color-mix(in srgb, var(--p-color-surface) 98%, black);
   --public-ink: color-mix(in srgb, var(--p-color-text) 65%, black);
@@ -28,7 +28,7 @@
   --public-input-focus-ring: var(--p-public-entry-input-focus-ring);
 }
 
-.passion-ui:is(.public-home, .public-entry)[data-theme='dark'] {
+.passion-ui:is(.public-home, .public-entry, .public-data)[data-theme='dark'] {
   --public-paper: black;
   --public-ink: var(--p-color-text);
   --public-control: color-mix(in srgb, var(--p-color-surface) 40%, black);
@@ -45,10 +45,27 @@
   --public-input-focus-ring: var(--p-public-entry-input-focus-ring);
 }
 
-.public-entry > :is(header, main) {
+.public-entry > :is(header, main), .passion-ui.public-data {
   --p-color-primary: var(--public-ink);
   --p-color-on-primary: var(--public-paper);
   --p-color-primary-hover: color-mix(in srgb, var(--public-ink) 85%, var(--public-paper));
   --p-color-border-control: color-mix(in srgb, var(--public-ink) 18%, var(--public-control));
   --p-color-hover: color-mix(in srgb, var(--public-ink) 6%, var(--public-control));
+}
+
+.passion-ui.public-data {
+  --p-color-canvas: var(--public-paper);
+  --p-color-text-secondary: color-mix(in srgb, var(--public-ink) 66%, var(--public-paper));
+  --p-color-surface-raised: var(--public-control);
+  font-variant-numeric: tabular-nums;
+}
+
+.public-data :is(.p-input, .p-select-trigger, .p-button[data-variant='secondary']) {
+  background-color: var(--public-control);
+}
+.public-data :is(.p-select-trigger, .p-button[data-variant='secondary']):enabled:hover {
+  background-color: var(--p-color-hover);
+}
+.public-data :is(.p-input, .p-select-trigger, .p-button[data-variant='secondary']):hover {
+  border-color: color-mix(in srgb, var(--public-ink) 36%, var(--public-control));
 }

@@ -5,35 +5,26 @@
     width="extra-wide"
     @close="handleClose"
   >
-    <div class="space-y-6">
+    <div class="account-statistics space-y-6">
       <!-- Account Info Header -->
       <div
         v-if="account"
-        class="flex items-center justify-between rounded-xl border border-primary-200 bg-gradient-to-r from-primary-50 to-primary-100 p-3 dark:border-primary-700/50 dark:from-primary-900/20 dark:to-primary-800/20"
+        class="account-statistics-header"
       >
-        <div class="flex items-center gap-3">
-          <div
-            class="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-600"
-          >
-            <Icon name="chartBar" size="md" class="text-white" />
+        <div class="flex min-w-0 items-center gap-3">
+          <div class="account-statistics-icon">
+            <Icon name="chartBar" size="md" />
           </div>
-          <div>
+          <div class="min-w-0">
             <div class="font-semibold text-gray-900 dark:text-gray-100">{{ account.name }}</div>
             <div class="text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.last30DaysUsage') }}
             </div>
           </div>
         </div>
-        <span
-          :class="[
-            'rounded-full px-2.5 py-1 text-xs font-semibold',
-            account.status === 'active'
-              ? 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400'
-              : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
-          ]"
-        >
-          {{ account.status }}
-        </span>
+        <PBadge :tone="account.status === 'active' ? 'success' : account.status === 'error' ? 'danger' : 'neutral'">
+          {{ t(`admin.accounts.status.${account.status}`) }}
+        </PBadge>
       </div>
 
       <!-- Loading State -->
@@ -43,17 +34,17 @@
 
       <template v-else-if="stats">
         <!-- Row 1: Main Stats Cards -->
-        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div class="account-statistics-metrics">
           <!-- 30-Day Total Cost -->
           <div
-            class="card border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 dark:border-emerald-800/30 dark:from-emerald-900/10 dark:to-dark-700"
+            class="account-statistics-metric"
           >
             <div class="mb-2 flex items-center justify-between">
               <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{
                 t('admin.accounts.stats.totalCost')
               }}</span>
-              <div class="rounded-lg bg-emerald-100 p-1.5 dark:bg-emerald-900/30">
-                <Icon name="dollar" size="sm" class="text-emerald-600 dark:text-emerald-400" />
+              <div class="account-statistics-symbol">
+                <Icon name="dollar" size="sm" />
               </div>
             </div>
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
@@ -72,14 +63,14 @@
 
           <!-- 30-Day Total Requests -->
           <div
-            class="card border-blue-200 bg-gradient-to-br from-blue-50 to-white p-4 dark:border-blue-800/30 dark:from-blue-900/10 dark:to-dark-700"
+            class="account-statistics-metric"
           >
             <div class="mb-2 flex items-center justify-between">
               <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{
                 t('admin.accounts.stats.totalRequests')
               }}</span>
-              <div class="rounded-lg bg-blue-100 p-1.5 dark:bg-blue-900/30">
-                <Icon name="bolt" size="sm" class="text-blue-600 dark:text-blue-400" />
+              <div class="account-statistics-symbol">
+                <Icon name="bolt" size="sm" />
               </div>
             </div>
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
@@ -92,18 +83,14 @@
 
           <!-- Daily Average Cost -->
           <div
-            class="card border-amber-200 bg-gradient-to-br from-amber-50 to-white p-4 dark:border-amber-800/30 dark:from-amber-900/10 dark:to-dark-700"
+            class="account-statistics-metric"
           >
             <div class="mb-2 flex items-center justify-between">
               <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{
                 t('admin.accounts.stats.avgDailyCost')
               }}</span>
-              <div class="rounded-lg bg-amber-100 p-1.5 dark:bg-amber-900/30">
-                <Icon
-                  name="calculator"
-                  size="sm"
-                  class="text-amber-600 dark:text-amber-400"
-                />
+              <div class="account-statistics-symbol">
+                <Icon name="calculator" size="sm" />
               </div>
             </div>
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
@@ -123,26 +110,14 @@
 
           <!-- Daily Average Requests -->
           <div
-            class="card border-purple-200 bg-gradient-to-br from-purple-50 to-white p-4 dark:border-purple-800/30 dark:from-purple-900/10 dark:to-dark-700"
+            class="account-statistics-metric"
           >
             <div class="mb-2 flex items-center justify-between">
               <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{
                 t('admin.accounts.stats.avgDailyRequests')
               }}</span>
-              <div class="rounded-lg bg-purple-100 p-1.5 dark:bg-purple-900/30">
-                <svg
-                  class="h-4 w-4 text-purple-600 dark:text-purple-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"
-                  />
-                </svg>
+              <div class="account-statistics-symbol">
+                <Icon name="trendingUp" size="sm" />
               </div>
             </div>
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
@@ -155,12 +130,12 @@
         </div>
 
         <!-- Row 2: Today, Highest Cost, Highest Requests -->
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="account-statistics-details">
           <!-- Today Overview -->
-          <div class="card p-4">
+          <section class="account-statistics-section">
             <div class="mb-3 flex items-center gap-2">
-              <div class="rounded-lg bg-cyan-100 p-1.5 dark:bg-cyan-900/30">
-                <Icon name="clock" size="sm" class="text-cyan-600 dark:text-cyan-400" />
+              <div class="account-statistics-symbol">
+                <Icon name="clock" size="sm" />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                 t('admin.accounts.stats.todayOverview')
@@ -214,13 +189,13 @@
                 >
               </div>
             </div>
-          </div>
+          </section>
 
           <!-- Highest Cost Day -->
-          <div class="card p-4">
+          <section class="account-statistics-section">
             <div class="mb-3 flex items-center gap-2">
-              <div class="rounded-lg bg-orange-100 p-1.5 dark:bg-orange-900/30">
-                <Icon name="fire" size="sm" class="text-orange-600 dark:text-orange-400" />
+              <div class="account-statistics-symbol">
+                <Icon name="fire" size="sm" />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                 t('admin.accounts.stats.highestCostDay')
@@ -237,7 +212,7 @@
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('usage.accountBilled') }}</span>
-                <span class="text-sm font-semibold text-orange-600 dark:text-orange-400"
+                <span class="text-sm font-semibold text-gray-900 dark:text-white"
                   >${{ formatCost(stats.summary.highest_cost_day?.cost || 0) }}</span
                 >
               </div>
@@ -256,17 +231,13 @@
                 }}</span>
               </div>
             </div>
-          </div>
+          </section>
 
           <!-- Highest Request Day -->
-          <div class="card p-4">
+          <section class="account-statistics-section">
             <div class="mb-3 flex items-center gap-2">
-              <div class="rounded-lg bg-indigo-100 p-1.5 dark:bg-indigo-900/30">
-                <Icon
-                  name="trendingUp"
-                  size="sm"
-                  class="text-indigo-600 dark:text-indigo-400"
-                />
+              <div class="account-statistics-symbol">
+                <Icon name="trendingUp" size="sm" />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                 t('admin.accounts.stats.highestRequestDay')
@@ -285,7 +256,7 @@
                 <span class="text-xs text-gray-500 dark:text-gray-400">{{
                   t('admin.accounts.stats.requests')
                 }}</span>
-                <span class="text-sm font-semibold text-indigo-600 dark:text-indigo-400">{{
+                <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                   formatNumber(stats.summary.highest_request_day?.requests || 0)
                 }}</span>
               </div>
@@ -302,16 +273,16 @@
                 >
               </div>
             </div>
-          </div>
+          </section>
         </div>
 
         <!-- Row 3: Token Stats -->
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="account-statistics-details">
           <!-- Accumulated Tokens -->
-          <div class="card p-4">
+          <section class="account-statistics-section">
             <div class="mb-3 flex items-center gap-2">
-              <div class="rounded-lg bg-teal-100 p-1.5 dark:bg-teal-900/30">
-                <Icon name="cube" size="sm" class="text-teal-600 dark:text-teal-400" />
+              <div class="account-statistics-symbol">
+                <Icon name="cube" size="sm" />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                 t('admin.accounts.stats.accumulatedTokens')
@@ -335,13 +306,13 @@
                 }}</span>
               </div>
             </div>
-          </div>
+          </section>
 
           <!-- Performance -->
-          <div class="card p-4">
+          <section class="account-statistics-section">
             <div class="mb-3 flex items-center gap-2">
-              <div class="rounded-lg bg-rose-100 p-1.5 dark:bg-rose-900/30">
-                <Icon name="bolt" size="sm" class="text-rose-600 dark:text-rose-400" />
+              <div class="account-statistics-symbol">
+                <Icon name="bolt" size="sm" />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                 t('admin.accounts.stats.performance')
@@ -377,17 +348,13 @@
                 }}</span>
               </div>
             </div>
-          </div>
+          </section>
 
           <!-- Recent Activity -->
-          <div class="card p-4">
+          <section class="account-statistics-section">
             <div class="mb-3 flex items-center gap-2">
-              <div class="rounded-lg bg-lime-100 p-1.5 dark:bg-lime-900/30">
-                <Icon
-                  name="clipboard"
-                  size="sm"
-                  class="text-lime-600 dark:text-lime-400"
-                />
+              <div class="account-statistics-symbol">
+                <Icon name="clipboard" size="sm" />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                 t('admin.accounts.stats.recentActivity')
@@ -419,15 +386,15 @@
                 >
               </div>
             </div>
-          </div>
+          </section>
         </div>
 
         <!-- Usage Trend Chart -->
-        <div class="card p-4">
+        <section class="account-statistics-trend">
           <h3 class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
             {{ t('admin.accounts.stats.usageTrend') }}
           </h3>
-          <div class="h-64">
+          <div class="account-statistics-chart">
             <Line v-if="trendChartData" :data="trendChartData" :options="lineChartOptions" />
             <div
               v-else
@@ -436,18 +403,20 @@
               {{ t('admin.dashboard.noDataAvailable') }}
             </div>
           </div>
-        </div>
+        </section>
 
         <!-- Model Distribution -->
-        <ModelDistributionChart :model-stats="stats.models" :loading="false" />
+        <ModelDistributionChart passion :model-stats="stats.models" :loading="false" />
 
         <EndpointDistributionChart
+          passion
           :endpoint-stats="stats.endpoints || []"
           :loading="false"
           :title="t('usage.inboundEndpoint')"
         />
 
         <EndpointDistributionChart
+          passion
           :endpoint-stats="stats.upstream_endpoints || []"
           :loading="false"
           :title="t('usage.upstreamEndpoint')"
@@ -466,12 +435,9 @@
 
     <template #footer>
       <div class="flex justify-end">
-        <button
-          @click="handleClose"
-          class="btn btn-secondary"
-        >
+        <PButton @click="handleClose">
           {{ t('common.close') }}
-        </button>
+        </PButton>
       </div>
     </template>
   </BaseDialog>
@@ -500,6 +466,8 @@ import Icon from '@/components/icons/Icon.vue'
 import { adminAPI } from '@/api/admin'
 import type { Account, AccountUsageStatsResponse } from '@/types'
 import { formatTokenCount } from '@/utils/format'
+import { PBadge, PButton } from '@/components/passion'
+import { usePassionColors } from '@/composables/usePassionAppearance'
 
 ChartJS.register(
   CategoryScale,
@@ -526,15 +494,10 @@ const emit = defineEmits<{
 const loading = ref(false)
 const stats = ref<AccountUsageStatsResponse | null>(null)
 
-// Dark mode detection
-const isDarkMode = computed(() => {
-  return document.documentElement.classList.contains('dark')
-})
-
-// Chart colors
+const theme = usePassionColors()
 const chartColors = computed(() => ({
-  text: isDarkMode.value ? '#e5e7eb' : '#374151',
-  grid: isDarkMode.value ? '#374151' : '#e5e7eb'
+  text: theme.value.textSecondary,
+  grid: theme.value.borderSubtle
 }))
 
 // Line chart data
@@ -548,8 +511,8 @@ const trendChartData = computed(() => {
         {
           label: t('admin.accounts.stats.upstreamErrors'),
           data: stats.value.history.map((h) => h.upstream_errors ?? 0),
-          borderColor: '#ef4444',
-          backgroundColor: 'rgba(239, 68, 68, 0.1)',
+          borderColor: theme.value.danger,
+          backgroundColor: theme.value.dangerSoft,
           fill: false,
           tension: 0.3,
           yAxisID: 'y1'
@@ -563,8 +526,8 @@ const trendChartData = computed(() => {
       {
         label: t('usage.accountBilled') + ' (USD)',
         data: stats.value.history.map((h) => h.actual_cost),
-        borderColor: '#3b82f6',
-        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+        borderColor: theme.value.chart1,
+        backgroundColor: `${theme.value.chart1}14`,
         fill: true,
         tension: 0.3,
         yAxisID: 'y'
@@ -572,8 +535,8 @@ const trendChartData = computed(() => {
       {
         label: t('usage.userBilled') + ' (USD)',
         data: stats.value.history.map((h) => h.user_cost),
-        borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.08)',
+        borderColor: theme.value.chart5,
+        backgroundColor: `${theme.value.chart5}14`,
         fill: false,
         tension: 0.3,
         borderDash: [5, 5],
@@ -582,8 +545,8 @@ const trendChartData = computed(() => {
       {
         label: t('admin.accounts.stats.requests'),
         data: stats.value.history.map((h) => h.requests),
-        borderColor: '#f97316',
-        backgroundColor: 'rgba(249, 115, 22, 0.1)',
+        borderColor: theme.value.chart3,
+        backgroundColor: `${theme.value.chart3}14`,
         fill: false,
         tension: 0.3,
         yAxisID: 'y1'
@@ -597,6 +560,7 @@ const trendChartData = computed(() => {
 const lineChartOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
+  animation: false as const,
   interaction: {
     intersect: false,
     mode: 'index' as const
@@ -649,7 +613,7 @@ const lineChartOptions = computed(() => ({
         color: chartColors.value.grid
       },
       ticks: {
-        color: '#3b82f6',
+        color: theme.value.chart1,
         font: {
           size: 10
         },
@@ -658,7 +622,7 @@ const lineChartOptions = computed(() => ({
       title: {
         display: true,
         text: t('usage.accountBilled') + ' (USD)',
-        color: '#3b82f6',
+        color: theme.value.chart1,
         font: {
           size: 11
         }
@@ -672,7 +636,7 @@ const lineChartOptions = computed(() => ({
         drawOnChartArea: false
       },
       ticks: {
-        color: '#f97316',
+        color: theme.value.chart3,
         font: {
           size: 10
         },
@@ -681,7 +645,7 @@ const lineChartOptions = computed(() => ({
       title: {
         display: true,
         text: t('admin.accounts.stats.requests'),
-        color: '#f97316',
+        color: theme.value.chart3,
         font: {
           size: 11
         }
@@ -753,3 +717,34 @@ const formatDuration = (ms: number): string => {
   return `${Math.round(ms)}ms`
 }
 </script>
+
+<style scoped>
+.account-statistics { min-width: 0; color: var(--p-color-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.account-statistics-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--p-space-12); }
+.account-statistics-icon { display: flex; flex: 0 0 auto; width: 40px; height: 40px; align-items: center; justify-content: center; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); color: var(--p-color-text-secondary); }
+.account-statistics-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block: 1px solid var(--p-color-border-subtle); }
+.account-statistics-metric { min-width: 0; padding: var(--p-space-16); }
+.account-statistics-metric:nth-child(even) { border-left: 1px solid var(--p-color-border-subtle); }
+.account-statistics-metric:nth-child(n + 3) { border-top: 1px solid var(--p-color-border-subtle); }
+.account-statistics-metric > p:first-of-type { font-size: 24px; line-height: 32px; font-weight: 600; }
+.account-statistics-symbol { display: inline-flex; flex: 0 0 auto; align-items: center; color: var(--p-color-text-secondary); }
+.account-statistics-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-24); }
+.account-statistics-section { min-width: 0; padding-bottom: var(--p-space-16); border-bottom: 1px solid var(--p-color-border-subtle); }
+.account-statistics-section .space-y-2 > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--p-space-8); align-items: baseline; }
+.account-statistics-section .space-y-2 > div > :last-child { text-align: right; }
+.account-statistics-trend { min-width: 0; padding-bottom: var(--p-space-24); border-bottom: 1px solid var(--p-color-border-subtle); }
+.account-statistics-chart { position: relative; min-width: 0; height: 18rem; }
+.account-statistics :deep(.usage-distribution) { min-width: 0; padding-block: var(--p-space-16); border-bottom: 1px solid var(--p-color-border-subtle); }
+.account-statistics :deep(.usage-chart-ring) { width: 11rem; height: 11rem; flex: 0 0 auto; margin-inline: auto; }
+@media (min-width: 768px) { .account-statistics-details { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) {
+  .account-statistics-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .account-statistics-metric + .account-statistics-metric { border-left: 1px solid var(--p-color-border-subtle); }
+  .account-statistics-metric:nth-child(n + 3) { border-top: 0; }
+}
+@media (max-width: 639px) {
+  .account-statistics-icon { display: none; }
+  .account-statistics-header { align-items: start; }
+  .account-statistics-metric { padding: var(--p-space-12) var(--p-space-8); }
+}
+</style>

@@ -36,10 +36,10 @@ vi.mock('@/composables/usePersistedPageSize', () => ({
   getPersistedPageSize: () => 20,
 }))
 
-const BaseDialogStub = {
-  props: ['show', 'title', 'width'],
-  emits: ['close'],
-  template: '<div><slot /><slot name="footer" /></div>',
+const PDialogStub = {
+  props: ['open', 'title', 'width', 'closeLabel'],
+  emits: ['update:open'],
+  template: '<div v-if="open" role="dialog"><slot /><slot name="footer" /></div>',
 }
 
 describe('AnnouncementReadStatusDialog', () => {
@@ -63,10 +63,13 @@ describe('AnnouncementReadStatusDialog', () => {
       },
       global: {
         stubs: {
-          BaseDialog: BaseDialogStub,
-          DataTable: true,
+          PDialog: PDialogStub,
+          PDataTable: true,
           Pagination: true,
-          Icon: true,
+          PSearchInput: true,
+          PIconButton: true,
+          PSelect: true,
+          PButton: true,
         },
       },
     })
@@ -79,7 +82,7 @@ describe('AnnouncementReadStatusDialog', () => {
 
     const setupState = (wrapper.vm as any).$?.setupState
     setupState.search = 'alice'
-    setupState.handleSearch()
+    setupState.handleSearch({ reason: 'input' })
 
     setupState.handleClose()
     await flushPromises()

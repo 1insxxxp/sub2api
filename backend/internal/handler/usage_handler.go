@@ -602,30 +602,57 @@ func (h *UsageHandler) ModelRanking(c *gin.Context) {
 			groupIDs = append(groupIDs, group.ID)
 		}
 	}
-	// The administrator scope can only narrow the groups already available to
-	// this user. An empty scope keeps the user's complete group visibility.
-	if h.settingService != nil {
-		allowed := h.settingService.GetModelRankingGroupIDs(c.Request.Context())
-		if len(allowed) > 0 {
-			allowedSet := make(map[int64]struct{}, len(allowed))
-			for _, id := range allowed {
-				allowedSet[id] = struct{}{}
-			}
-			filtered := make([]int64, 0, len(groupIDs))
-			for _, id := range groupIDs {
-				if _, ok := allowedSet[id]; ok {
-					filtered = append(filtered, id)
-				}
-			}
-			groupIDs = filtered
-		}
+	family := service.ModelRankingFamily(strings.ToLower(strings.TrimSpace(c.Query("family"))))
+	if family == "" {
+		family = service.ModelRankingFamilyGemini
 	}
-	items, err := h.usageService.GetModelRanking(c.Request.Context(), rankingRange, time.Now().UTC(), groupIDs)
+	if family != service.ModelRankingFamilyGemini && family != service.ModelRankingFamilyClaude {
+		response.BadRequest(c, "family must be gemini or claude")
+		return
+	}
+	rankingSettings := service.ModelRankingSettings{TokenWeight: 1}
+	if h.settingService != nil {
+		rankingSettings = h.settingService.GetModelRankingSettings(c.Request.Context())
+	}
+	allowedGroupIDs := rankingSettings.GeminiGroupIDs
+	if family == service.ModelRankingFamilyClaude {
+		allowedGroupIDs = rankingSettings.ClaudeGroupIDs
+	}
+	groupIDs = intersectModelRankingGroups(groupIDs, allowedGroupIDs)
+	items, err := h.usageService.GetModelRankingByFamily(c.Request.Context(), rankingRange, time.Now().UTC(), groupIDs, family, rankingSettings.TokenWeight)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Success(c, gin.H{"range": rankingRange, "items": items})
+	response.Success(c, gin.H{"range": rankingRange, "family": family, "items": items})
+}
+
+func intersectModelRankingGroups(userGroupIDs, configuredGroupIDs []int64) []int64 {
+	if len(userGroupIDs) == 0 || len(configuredGroupIDs) == 0 {
+		return []int64{}
+	}
+	configured := make(map[int64]struct{}, len(configuredGroupIDs))
+	for _, id := range configuredGroupIDs {
+		if id > 0 {
+			configured[id] = struct{}{}
+		}
+	}
+	result := make([]int64, 0, len(userGroupIDs))
+	seen := make(map[int64]struct{}, len(userGroupIDs))
+	for _, id := range userGroupIDs {
+		if id <= 0 {
+			continue
+		}
+		if _, ok := configured[id]; !ok {
+			continue
+		}
+		if _, duplicate := seen[id]; duplicate {
+			continue
+		}
+		seen[id] = struct{}{}
+		result = append(result, id)
+	}
+	return result
 }
 
 // DashboardModels handles getting user model usage statistics

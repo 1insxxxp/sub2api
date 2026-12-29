@@ -26,6 +26,18 @@ func TestBuildModelRankingCalculatesPrivacySafeHeat(t *testing.T) {
 	}, got)
 }
 
+func TestBuildWeightedModelRankingFiltersAndCombinesRequestsWithTokens(t *testing.T) {
+	got := BuildWeightedModelRanking([]ModelRankingUsage{
+		{Model: "gemini-pro", GroupID: 2, GroupName: "Gemini A", Requests: 10, Tokens: 1000},
+		{Model: "gemini-pro", GroupID: 3, GroupName: "Gemini B", Requests: 5, Tokens: 5000},
+		{Model: "claude-sonnet", GroupID: 4, GroupName: "Claude", Requests: 100, Tokens: 1},
+	}, ModelRankingFamilyGemini, 2)
+	require.Len(t, got, 1)
+	require.Equal(t, "gemini-pro", got[0].Model)
+	require.Equal(t, 1, got[0].Rank)
+	require.Equal(t, int64(3), int64(got[0].GroupID))
+}
+
 func TestParseModelRankingRange(t *testing.T) {
 	for _, tc := range []struct {
 		value string

@@ -495,11 +495,14 @@ const (
 	SettingKeyCustomEndpoints             = "custom_endpoints"              // 自定义端点列表（JSON 数组）
 
 	// 默认配置
-	SettingKeyDefaultConcurrency   = "default_concurrency"     // 新用户默认并发量
-	SettingKeyDefaultBalance       = "default_balance"         // 新用户默认余额
-	SettingKeyDefaultSubscriptions = "default_subscriptions"   // 新用户默认订阅列表（JSON）
-	SettingKeyDefaultUserRPMLimit  = "default_user_rpm_limit"  // 新用户默认 RPM 限制（0 = 不限制）
-	SettingKeyModelRankingGroupIDs = "model_ranking_group_ids" // 模型排行榜允许展示的分组 ID（JSON 数组，空数组表示不限制）
+	SettingKeyDefaultConcurrency         = "default_concurrency"     // 新用户默认并发量
+	SettingKeyDefaultBalance             = "default_balance"         // 新用户默认余额
+	SettingKeyDefaultSubscriptions       = "default_subscriptions"   // 新用户默认订阅列表（JSON）
+	SettingKeyDefaultUserRPMLimit        = "default_user_rpm_limit"  // 新用户默认 RPM 限制（0 = 不限制）
+	SettingKeyModelRankingGroupIDs       = "model_ranking_group_ids" // 模型排行榜允许展示的分组 ID（JSON 数组，空数组表示不限制）
+	SettingKeyModelRankingGeminiGroupIDs = "model_ranking_gemini_group_ids"
+	SettingKeyModelRankingClaudeGroupIDs = "model_ranking_claude_group_ids"
+	SettingKeyModelRankingTokenWeight    = "model_ranking_token_weight"
 
 	// 第三方认证来源默认授予配置
 	SettingKeyAuthSourceDefaultEmailBalance             = "auth_source_default_email_balance"
@@ -722,7 +725,10 @@ const (
 
 	// SettingKeyCheckinRewardConfig stores JSON config for random reward tiers and
 	// streak bonus rules.
-	SettingKeyCheckinRewardConfig = "checkin_reward_config"
+	SettingKeyCheckinRewardConfig        = "checkin_reward_config"
+	SettingKeyCheckinRewardMode          = "checkin_reward_mode"
+	SettingKeyCheckinScheduledRewardMode = "checkin_scheduled_reward_mode"
+	SettingKeyCheckinScheduledRewardDate = "checkin_scheduled_reward_date"
 
 	// =========================
 	// Overload Cooldown (529)

@@ -276,5 +276,5 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-#stripe-payment-element { min-height: 200px; }
+#stripe-payment-element { min-height: 200px; padding: var(--p-space-16); border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); }
 </style>

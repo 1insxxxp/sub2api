@@ -26,10 +26,15 @@ export interface AdminCheckinConfig {
   tiers: CheckinRewardTier[]
   streak_enabled: boolean
   streak_rules: CheckinStreakRule[]
+  streak_reward_end_at?: string
   usage_rebate_enabled: boolean
   usage_rebate_rate_percent: number
   usage_rebate_cap: number
   total_reward_cap: number
+  reward_mode: 'legacy' | 'consumption_based'
+  effective_reward_mode?: 'legacy' | 'consumption_based'
+  scheduled_reward_mode?: '' | 'legacy' | 'consumption_based'
+  scheduled_reward_date?: string
   probability_total: number
   preview: CheckinRewardPreview
 }

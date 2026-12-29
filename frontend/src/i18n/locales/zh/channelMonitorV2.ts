@@ -2,6 +2,7 @@
 export default {
   channelMonitorV2: {
     title: '渠道监控',
+    description: '查看渠道健康度、延迟、缓存与错误趋势。',
     updating: '正在更新数据',
     updatedTo: '更新至 {time}',
     partialCoverage: '部分历史覆盖',

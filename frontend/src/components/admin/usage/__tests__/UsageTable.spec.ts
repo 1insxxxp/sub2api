@@ -129,6 +129,7 @@ const DataTableStub = {
     <div>
       <div v-for="row in data" :key="row.request_id" :data-request-id="row.request_id">
         <slot name="cell-model" :row="row" :value="row.model" />
+        <slot name="cell-group" :row="row" :value="row.group" />
         <slot name="cell-stream" :row="row" />
         <slot name="cell-reasoning_effort" :row="row" :value="row.reasoning_effort" />
         <slot name="cell-billing_mode" :row="row" />
@@ -171,6 +172,22 @@ const baseImageRow = {
 }
 
 describe('admin UsageTable tooltip', () => {
+  it('keeps usage group badges on one line and truncates long names', () => {
+    const groupName = 'Gemini 临时分组 with a long display name'
+    const wrapper = mount(UsageTable, {
+      props: {
+        data: [{ ...baseImageRow, group: { name: groupName } }],
+        loading: false,
+        columns: [],
+      },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+
+    const badge = wrapper.get('[title="' + groupName + '"]')
+    expect(badge.classes()).toContain('whitespace-nowrap')
+    expect(badge.find('.truncate').text()).toBe(groupName)
+  })
+
   it('lets touch and keyboard users inspect the same token and charge data without exposing admin fields', async () => {
     const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', cache_read_tokens: 456, input_tokens: 123 }
     const wrapper = mount(UsageTable, {

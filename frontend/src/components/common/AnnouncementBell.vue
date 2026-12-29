@@ -170,14 +170,17 @@ function previewText(content: string): string {
 }
 
 function openDrawer(event: MouseEvent) {
+  if (announcementStore.manualPanelOpen) return
   drawerTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
   selectedAnnouncement.value = null
   isDrawerOpen.value = true
+  announcementStore.manualPanelOpen = true
   void nextTick(() => focusDrawerStart())
 }
 
 function closeDrawer() {
   isDrawerOpen.value = false
+  announcementStore.manualPanelOpen = false
   selectedAnnouncement.value = null
   const focusTarget = drawerTrigger
   drawerTrigger = null
@@ -272,14 +275,14 @@ watch(isDrawerOpen, (open, _, onCleanup) => {
   onCleanup(() => document.removeEventListener('keydown', handleEscape))
 })
 onBeforeUnmount(() => {
-  document.body.style.overflow = ''
+  if (!isDrawerOpen.value) return
   announcementStore.manualPanelOpen = false
+  if (!announcementStore.currentPopup) document.body.style.overflow = ''
 })
 
 watch(
-  [isDrawerOpen, () => announcementStore.currentPopup],
+  [() => announcementStore.manualPanelOpen, () => announcementStore.currentPopup],
   ([drawer, popup]) => {
-    announcementStore.manualPanelOpen = drawer
     document.body.style.overflow = drawer || popup ? 'hidden' : ''
   },
 )

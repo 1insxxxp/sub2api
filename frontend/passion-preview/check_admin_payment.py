@@ -88,6 +88,7 @@ def check(browser, port, width, mode, shots):
     base = f'http://127.0.0.1:{port}/admin/orders'
     page.goto(base + '/dashboard')
     panel = page.locator('.payment-overview')
+    expect(panel.locator('h1')).to_have_text('支付概览')
     expect(panel.locator('.p-stat')).to_have_count(4)
     expect(panel.locator('.p-stat').first).to_contain_text('123.45')
     expect(panel.locator('.p-stat').first).to_contain_text('35.00')
@@ -95,12 +96,28 @@ def check(browser, port, width, mode, shots):
     expect(page.locator('html')).to_have_attribute('data-theme', mode)
     canvas = panel.locator('canvas')
     expect(canvas).to_be_visible()
+    rail = page.locator('.support-toolbar')
+    expect(rail).to_be_visible()
+    # Chart.js resizes on the next frame after the async assistant mounts.
+    page.wait_for_function('''() => {
+      const plot = document.querySelector('.payment-overview .revenue-plot');
+      return plot && plot.querySelector('canvas')?.clientWidth === plot.clientWidth;
+    }''')
     assert canvas.evaluate('''c => {
       const p = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
       let filled = 0;
       for (let i=3; i<p.length; i+=4) if (p[i] > 40) filled++;
       return filled > 600 && c.clientWidth > 200 && c.clientWidth <= innerWidth
     }''')
+    sections = panel.locator('.payment-breakdown-section')
+    expect(sections).to_have_count(2)
+    expect(sections.first.locator('dt')).to_have_count(2)
+    expect(sections.last.locator('li').first).to_contain_text(EMAIL)
+    left, right = (section.bounding_box() for section in sections.all())
+    if width < 960:
+        assert right['y'] >= left['y'] + left['height']
+    else:
+        assert right['x'] >= left['x'] + left['width'] and right['y'] == left['y']
     capture('overview')
     panel.locator('summary').press('Enter')
     expect(panel.locator('tbody tr')).to_have_count(30)

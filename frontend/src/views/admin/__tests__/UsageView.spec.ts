@@ -404,7 +404,7 @@ describe('admin UsageView distribution metric toggles', () => {
     vi.useRealTimers()
   })
 
-  it('renders shared admin shell surfaces around the usage workspace without the redundant page hero', async () => {
+  it('renders the shared admin page header above the usage workspace', async () => {
     const wrapper = mount(UsageView, {
       global: {
         stubs: {
@@ -432,8 +432,10 @@ describe('admin UsageView distribution metric toggles', () => {
     vi.advanceTimersByTime(120)
     await flushPromises()
 
-    expect(wrapper.find('[data-test="admin-page-hero"]').exists()).toBe(false)
-    expect(wrapper.find('.admin-page-hero').exists()).toBe(false)
+    const heading = wrapper.get('[data-toolbar-heading]')
+    expect(heading.get('h1').text()).toContain('nav.adminUsage')
+    const tabs = wrapper.get('[data-test="usage-tabs-surface"]')
+    expect(heading.element.compareDocumentPosition(tabs.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(wrapper.get('[role=tabpanel]').isVisible()).toBe(true)
     expect(wrapper.findAll('[role=tabpanel]')[1].isVisible()).toBe(false)
     expect(wrapper.find('[data-test="usage-chart-toolbar"]').exists()).toBe(false)

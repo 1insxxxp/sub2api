@@ -452,6 +452,7 @@ def check_settings(page, panel, width, mode, shots, failures, writes):
 
 
 def check_rules(page, panel, width, mode, shots, failures, writes):
+    close_shared_announcement_drawer(page)
     failures.add('/admin/ops/alert-rules')
     panel.get_by_role('button', name='告警规则', exact=True).click()
     rules = page.get_by_role('dialog', name='告警规则', exact=True)
@@ -516,6 +517,7 @@ def check_rules(page, panel, width, mode, shots, failures, writes):
 
 
 def check_alerts(page, panel, width, mode, shots, requests, failures, writes):
+    close_shared_announcement_drawer(page)
     events = panel.locator('.ops-alert-events')
     expect(events).to_contain_text('Fixture alert 1')
     expect(events).not_to_contain_text('admin.ops.')
@@ -570,6 +572,7 @@ def check_alerts(page, panel, width, mode, shots, requests, failures, writes):
 
 
 def check_tokens(page, panel, width, mode, shots, requests, failures):
+    close_shared_announcement_drawer(page)
     stats = panel.locator('.ops-token-stats')
     expect(stats).to_contain_text('token page 1')
     expect(stats).to_contain_text('22.50')
@@ -598,9 +601,51 @@ def check_tokens(page, panel, width, mode, shots, requests, failures):
 
 
 def check_logs(page, panel, width, mode, shots, requests, failures, writes):
+    close_shared_announcement_drawer(page)
     logs = panel.locator('.ops-logs')
     expect(logs).to_contain_text('fixture log page 1')
     expect(logs.locator('.ops-log-metrics')).to_contain_text('1400')
+    control_surfaces = logs.locator('.ops-log-toolbar .p-select-trigger, .ops-log-toolbar .p-input').evaluate_all('''elements => {
+      const scope = document.querySelector('.ops-logs');
+      const probe = document.createElement('span');
+      scope.append(probe);
+      const expected = token => {
+        probe.style.backgroundColor = `var(${token})`;
+        return getComputedStyle(probe).backgroundColor;
+      };
+      const surface = expected('--p-color-surface');
+      const text = (() => {
+        probe.style.backgroundColor = 'transparent';
+        probe.style.color = 'var(--p-color-text)';
+        return getComputedStyle(probe).color;
+      })();
+      probe.remove();
+      return elements.map(element => ({
+        className: element.className,
+        background: getComputedStyle(element).backgroundColor,
+        color: getComputedStyle(element).color,
+        expectedSurface: surface,
+        expectedText: text
+      }));
+    }''')
+    assert control_surfaces and all(
+        control['background'] == control['expectedSurface'] and control['color'] == control['expectedText']
+        for control in control_surfaces
+    ), f'System-log controls must use theme surface and text tokens at {width}/{mode}: {control_surfaces}'
+    table = logs.locator('.ops-log-table')
+    if width < 1024:
+        expect(table.locator('.data-table-column-resizer')).to_have_count(0)
+    else:
+        splitters = table.locator('.data-table-column-resizer')
+        expect(splitters).to_have_count(4)
+        host_splitter = splitters.nth(1)
+        default_width = host_splitter.get_attribute('aria-valuenow')
+        assert default_width
+        host_splitter.press('ArrowRight')
+        resized_width = str(int(default_width) + 16)
+        expect(host_splitter).to_have_attribute('aria-valuenow', resized_width)
+        host_splitter.dispatch_event('dblclick')
+        expect(host_splitter).to_have_attribute('aria-valuenow', default_width)
     expect(logs.locator('#ops-log-filters')).to_have_count(0)
     logs.locator('button[aria-controls="ops-log-filters"]').click()
     logs.get_by_label('Host', exact=True).fill('fixture-node-2')
@@ -633,8 +678,12 @@ def check_logs(page, panel, width, mode, shots, requests, failures, writes):
     assert writes[-1][1]['host'] == 'fixture-node-2'
 
     runtime = logs.locator('.ops-log-runtime')
-    runtime.locator('summary').press('Enter')
-    expect(runtime.get_by_role('switch', name='将访问日志写入数据库')).to_have_attribute('aria-checked', 'false')
+    runtime.locator('summary').click()
+    expect(runtime).to_have_attribute('open', '')
+    # PSwitch keeps the visible label in the button content. Use the stable
+    # switch order here so the fixture remains independent of browser name
+    # computation for mixed text-node labels.
+    expect(runtime.locator('[role="switch"]').nth(2)).to_have_attribute('aria-checked', 'false')
     sample = runtime.get_by_label('采样初始条数', exact=True)
     count = len(writes)
     sample.fill('-')
@@ -676,8 +725,16 @@ def check_logs(page, panel, width, mode, shots, requests, failures, writes):
     expect(logs).not_to_contain_text('admin.ops.')
     assert logs.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), width
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
-    for close in page.locator('.toast-close').all():
-        close.click()
+    # Toasts use the shared PIconButton adapter; the old toast-close class was
+    # removed with the legacy notification surface. Keep draining the visible
+    # queue because a newly revealed toast can mount after the previous click.
+    toasts = page.locator('.toast-panel')
+    close_buttons = page.locator('.toast-panel .p-icon-button')
+    for _ in range(10):
+        if toasts.count() == 0:
+            break
+        close_buttons.first.click()
+        page.wait_for_timeout(50)
     expect(page.locator('.toast-panel')).to_have_count(0)
     logs.locator('button[aria-controls="ops-log-filters"]').click()
     if shots:
@@ -717,6 +774,14 @@ def check_tooltips(page, panel, width, mode, shots):
     expect(dialog).to_have_count(0)
     expect(settings).to_be_focused()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+
+
+def close_shared_announcement_drawer(page):
+    """Dismiss the async session announcement before page-level interactions."""
+    backdrop = page.locator('[data-test="announcement-drawer-backdrop"]')
+    if backdrop.is_visible():
+        page.keyboard.press('Escape')
+        expect(backdrop).to_have_count(0)
 
 
 def check(browser, port, width, mode, shots, section='all'):
@@ -779,6 +844,11 @@ def check(browser, port, width, mode, shots, section='all'):
                 alert_rules[:] = [row if item['id'] == rule_id else item for item in alert_rules]
                 return route.fulfill(json=dict(code=0, data=row))
             return route.abort()
+        # Keep the shared session overlay out of this page-focused fixture. The
+        # announcement drawer has its own browser check and can otherwise cover
+        # controls while its asynchronous popup queue is being populated.
+        if path == '/announcements':
+            return route.fulfill(json=[])
         if path in SETTINGS_PATHS:
             return route.fulfill(json=dict(code=0, data=settings[path]))
         if path in ['/admin/ops/request-errors/summary', '/admin/ops/upstream-errors/summary']:
@@ -849,8 +919,34 @@ def check(browser, port, width, mode, shots, section='all'):
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.set_default_timeout(10000)
     page.goto(f'http://127.0.0.1:{port}/admin/ops')
+    # The shared session overlay may surface an unread announcement on first load.
+    # Close it before interacting with the ops surface so the check covers the page
+    # controls instead of depending on overlay timing.
+    announcement_backdrop = page.locator('[data-test="announcement-drawer-backdrop"]')
+    if announcement_backdrop.count():
+        page.keyboard.press('Escape')
+        expect(announcement_backdrop).to_have_count(0)
+    header_icons = page.locator('.app-header-actions svg')
+    expect(header_icons).to_have_count(3)
+    icon_sizes = header_icons.evaluate_all(
+        "icons => icons.map(icon => { const rect = icon.getBoundingClientRect(); return [rect.width, rect.height] })"
+    )
+    assert all(abs(width_px - 18) < 0.5 and abs(height_px - 18) < 0.5
+        for width_px, height_px in icon_sizes), icon_sizes
+    header_buttons = page.locator('.app-header-actions button:has(svg)')
+    expect(header_buttons).to_have_count(3)
+    button_sizes = header_buttons.evaluate_all(
+        "buttons => buttons.map(button => { const rect = button.getBoundingClientRect(); return [rect.width, rect.height] })"
+    )
+    expected_button_size = 44 if width < 1024 else 36
+    assert all(size == [expected_button_size, expected_button_size] for size in button_sizes), button_sizes
     panel = page.locator('.ops-dashboard')
     expect(panel.locator('.ops-health-score')).to_contain_text('96')
+    if section == 'header':
+        assert not errors, errors
+        context.close()
+        print('ops header icon sizing', width, mode, 'passed', flush=True)
+        return
     if section == 'tooltips':
         check_tooltips(page, panel, width, mode, shots)
         assert not errors, errors
@@ -869,6 +965,14 @@ def check(browser, port, width, mode, shots, section='all'):
         check_settings(page, panel, width, mode, shots, failures, writes)
         assert not errors, errors
         assert all(path in SETTINGS_PATHS for path, _ in writes), writes
+        context.close()
+        print('ops', section, width, mode, 'passed', flush=True)
+        return
+    if section == 'logs':
+        check_logs(page, panel, width, mode, shots, requests, failures, writes)
+        assert not errors, errors
+        assert all(path in ['/admin/ops/system-logs/cleanup', '/admin/ops/runtime/logging',
+            '/admin/ops/runtime/logging/reset'] for path, _ in writes), writes
         context.close()
         print('ops', section, width, mode, 'passed', flush=True)
         return
@@ -896,6 +1000,7 @@ def check(browser, port, width, mode, shots, section='all'):
         chart.locator('summary').press('Enter')
         assert chart.locator('tbody tr').count() > 0
         chart.locator('summary').press('Enter')
+    close_shared_announcement_drawer(page)
     concurrency = panel.locator('.ops-concurrency')
     expect(concurrency.locator('h3')).to_have_text('GEMINI')
     concurrency.get_by_role('switch').click()
@@ -974,7 +1079,7 @@ if __name__ == '__main__':
     parser.add_argument('--screenshots', type=Path)
     parser.add_argument('--widths', type=int, nargs='+', default=[320, 390, 768, 1024, 1280, 1440])
     parser.add_argument('--themes', nargs='+', default=['light', 'dark'])
-    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail', 'ip', 'settings', 'numeric', 'tooltips'], default='all')
+    parser.add_argument('--section', choices=['all', 'requests', 'errors', 'summaries', 'detail', 'ip', 'logs', 'settings', 'numeric', 'tooltips', 'header'], default='all')
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)

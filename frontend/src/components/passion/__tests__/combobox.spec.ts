@@ -32,6 +32,22 @@ describe('PCombobox', () => {
     expect(wrapper.emitted('update:open')).toEqual([[true], [false]])
   })
 
+  it('shows the selected display label without changing the searchable option label', async () => {
+    const { wrapper, input } = render({
+      modelValue: 1,
+      options: [
+        { value: 1, label: 'Gemini', displayLabel: 'Gemini · 0.5x · 14:00-18:00 ×2 (UTC+08:00)' },
+        { value: 2, label: 'Claude', displayLabel: 'Claude · 1x' },
+      ],
+    })
+
+    expect(input.element.value).toBe('Gemini · 0.5x · 14:00-18:00 ×2 (UTC+08:00)')
+    await input.trigger('click')
+    await input.setValue('cla')
+    expect(wrapper.findAll('[role=option]').map(option => option.text())).toEqual(['Claude'])
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
   it('skips disabled items and commits a number only after an explicit choice', async () => {
     const { wrapper, input, key } = render()
     await key('ArrowDown')

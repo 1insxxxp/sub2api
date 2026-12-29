@@ -21,27 +21,37 @@ const mountView = () => shallowMount(ProxiesView, {
     stubs: {
       PIconButton: false,
       PButton: false,
+      AdminListToolbar: {
+        template: '<div><slot name="search" /><slot name="filters" /><slot name="actions" /></div>'
+      },
+      PSelect: {
+        props: ['modelValue', 'options', 'placeholder', 'label'],
+        emits: ['update:modelValue'],
+        template: `<select :data-filter="placeholder" :value="modelValue"
+          @change="$emit('update:modelValue', $event.target.value)">
+          <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select>`
+      },
+      PSearchInput: {
+        props: ['modelValue', 'placeholder'],
+        emits: ['update:modelValue', 'search'],
+        template: `<input :placeholder="placeholder" :value="modelValue"
+          @input="$emit('update:modelValue', $event.target.value); $emit('search', { value: $event.target.value, reason: 'input' })" />`
+      },
       AppLayout: { template: '<div><slot /></div>' },
       TablePageLayout: {
         template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
       },
-      DataTable: {
-        props: ['data'],
-        template: '<div data-test="rows">{{ data.map(row => row.name).join(",") }}</div>'
+      PDataTable: {
+        props: ['rows'],
+        template: '<div data-test="rows">{{ rows.map(row => row.name).join(",") }}</div>'
       },
-      Pagination: {
+      PPagination: {
         props: ['page'],
         emits: ['update:page'],
         template: '<button data-test="page" @click="$emit(\'update:page\', 2)">{{ page }}</button>'
       },
-      Select: {
-        props: ['modelValue', 'options', 'placeholder'],
-        emits: ['update:modelValue', 'change'],
-        template: `<select :data-filter="placeholder" :value="modelValue"
-          @change="$emit('update:modelValue', $event.target.value); $emit('change', $event.target.value)">
-          <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
-        </select>`
-      }
+      Select: true
     }
   }
 })

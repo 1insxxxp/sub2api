@@ -3,7 +3,7 @@
     <header class="legal-header">
       <div class="legal-navigation">
         <RouterLink to="/home" class="legal-brand">
-          <PublicLogo />
+          <PublicLogo width="28" height="28" />
           <span>{{ siteName }}</span>
         </RouterLink>
         <div class="legal-actions">
@@ -112,7 +112,6 @@ onMounted(() => { void loadSettings() })
 .legal-header { border-block-end: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); }
 .legal-navigation { max-width: var(--p-layout-content-max); margin-inline: auto; padding: var(--p-space-16) var(--p-space-24); display: flex; justify-content: space-between; align-items: center; gap: var(--p-space-16); }
 .legal-brand { display: flex; align-items: center; gap: var(--p-space-8); min-width: 0; color: var(--p-color-text); font: var(--p-type-section); }
-.legal-brand img { flex: none; width: 28px; height: 28px; object-fit: contain; }
 .legal-brand span { overflow-wrap: anywhere; }
 .legal-actions { display: flex; align-items: center; gap: var(--p-space-8); flex-shrink: 0; }
 .legal-navigation .p-button { min-height: var(--p-size-touch-target); }

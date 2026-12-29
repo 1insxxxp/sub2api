@@ -82,6 +82,7 @@ onBeforeUnmount(() => clearTimeout(timer))
     <div>
       <h2>成员信息</h2>
       <div class="sample-row">
+        <PAvatar name="林舟" :size="20" fallback-style="pattern" />
         <PAvatar name="林舟" :size="40" />
         <div><strong>林舟</strong><p class="p-help">工作区管理员</p></div>
       </div>

@@ -36,7 +36,7 @@ describe('Public home', () => {
     app.effectiveSiteLogo = ''
   })
 
-  it('keeps the configured identity, documentation, theme action and signed-out support', async () => {
+  it('keeps the configured identity and documentation without a homepage support button', async () => {
     app.effectiveSiteLogo = '/mark.png'
     const page = render({ site_name: 'Custom', site_subtitle: 'Gateway', doc_url: 'https://docs.example.org', registration_enabled: true })
     expect(page.get('h1').text()).toContain('Custom')
@@ -47,7 +47,7 @@ describe('Public home', () => {
     expect(page.get('.cta a[target="_blank"]').attributes('href')).toBe('https://docs.example.org/')
     expect(page.get('.primary').attributes('href')).toBe('/login')
     expect(page.find('a[href="/register"]').exists()).toBe(true)
-    expect(page.find('#wechat').exists()).toBe(true)
+    expect(page.find('#wechat').exists()).toBe(false)
     expect(app.fetchPublicSettings).toHaveBeenCalledOnce()
     await page.get('[aria-label="home.switchToDark"]').trigger('click')
     expect(app.setTheme).toHaveBeenCalledWith(true)
@@ -65,7 +65,7 @@ describe('Public home', () => {
     expect(page.findAll('.families-clone li')).toHaveLength(6)
     expect(page.findAll('canvas')).toHaveLength(1)
     expect(page.get('.hero-mark canvas').exists()).toBe(true)
-    expect(page.get('.announcement').attributes('href')).toBe('#examples')
+    expect(page.find('.announcement').exists()).toBe(false)
     for (const link of page.findAll('a[href^="#"]')) {
       expect(page.find(link.attributes('href')!).exists()).toBe(true)
     }
@@ -153,7 +153,7 @@ describe('Public home', () => {
     const page = render({ site_name: 'Gateway', site_subtitle: 'Custom subtitle', home_content: '' })
     expect(page.get('.brand').attributes('aria-label')).toBe('Gateway')
     expect(page.get('.brand img').attributes('src')).toBe('/brand-light.svg')
-    expect(page.find('.announcement').exists()).toBe(true)
+    expect(page.find('.announcement').exists()).toBe(false)
     expect(page.find('.custom-home').exists()).toBe(false)
   })
 
@@ -164,7 +164,7 @@ describe('Public home', () => {
     expect(page.get('.brand .gateway-mark').exists()).toBe(true)
   })
 
-  it.each([true, false])('keeps the signed-in destination and avoids duplicate support controls, admin=%s', isAdmin => {
+  it.each([true, false])('keeps the signed-in destination without a homepage support button, admin=%s', isAdmin => {
     auth.isAuthenticated = true
     auth.isAdmin = isAdmin
     const page = render({ registration_enabled: true })

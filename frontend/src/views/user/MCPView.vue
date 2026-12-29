@@ -1,6 +1,8 @@
 <template>
   <AppLayout>
-    <div class="mcp-page">
+    <div v-bind="appearance" class="passion-ui user-workspace mcp-page">
+      <PPageHeader :title="t('mcp.title')" :description="t('mcp.description')" />
+
       <section class="mcp-connection" aria-labelledby="mcp-connection-title" :aria-busy="connectionLoading">
         <header class="mcp-section-heading">
           <PIcon name="mcp" />
@@ -52,16 +54,11 @@
                   <h3>{{ grant.client_name }}</h3>
                   <PStatusBadge :label="grantStatus(grant)" :tone="isActive(grant) ? 'success' : 'neutral'" />
                 </div>
-                <p class="mcp-client-id">{{ grant.client_id }}</p>
                 <div class="mcp-permissions">
                   <PBadge>{{ grant.scope === 'admin' ? t('mcp.adminScope') : t('mcp.userScope') }}</PBadge>
                   <PBadge :tone="grant.read_only ? 'neutral' : 'warning'">{{ grant.read_only ? t('mcp.readOnly') : t('mcp.readWrite') }}</PBadge>
                 </div>
-                <div class="mcp-grant-dates">
-                  <span>{{ t('mcp.createdAt', { date: formatDate(grant.created_at) }) }}</span>
-                  <span>{{ t('mcp.expiresAt', { date: formatDate(grant.expires_at) }) }}</span>
-                  <span>{{ grant.last_used_at ? t('mcp.lastUsedAt', { date: formatDate(grant.last_used_at) }) : t('mcp.neverUsed') }}</span>
-                </div>
+                <PDescriptionList class="mcp-grant-details-list" :items="grantDetails(grant)" :columns="2" />
               </div>
               <PButton v-if="!grant.revoked_at" variant="ghost" class="mcp-revoke"
                 :aria-label="`${t('mcp.revoke')} ${grant.client_name}`" @click="revokeTarget = grant">
@@ -90,14 +87,16 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { mcpAPI, type MCPGrant } from '@/api/mcp'
-import { PBadge, PButton, PDialog, PEmptyState, PErrorState, PFormField, PIcon, PIconButton, PInlineAlert, PInput, PSkeleton, PStatusBadge } from '@/components/passion'
+import { PBadge, PButton, PDescriptionList, PDialog, PEmptyState, PErrorState, PFormField, PIcon, PIconButton, PInlineAlert, PInput, PPageHeader, PSkeleton, PStatusBadge } from '@/components/passion'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAppStore } from '@/stores/app'
 import { formatDate } from '@/utils/format'
 
 const { t } = useI18n()
+const appearance = usePassionAppearance()
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 const endpoint = ref('')
@@ -139,6 +138,15 @@ function grantStatus(grant: MCPGrant): string {
   if (grant.revoked_at) return t('mcp.revoked')
   if (grant.invalidated) return t('mcp.invalidated')
   return isActive(grant) ? t('mcp.active') : t('mcp.expired')
+}
+
+function grantDetails(grant: MCPGrant) {
+  return [
+    { key: 'client-id', label: t('mcp.clientIdLabel'), value: grant.client_id, span: 2 as const },
+    { key: 'created-at', label: t('mcp.createdAtLabel'), value: formatDate(grant.created_at) },
+    { key: 'expires-at', label: t('mcp.expiresAtLabel'), value: formatDate(grant.expires_at) },
+    { key: 'last-used-at', label: t('mcp.lastUsedAtLabel'), value: grant.last_used_at ? formatDate(grant.last_used_at) : t('mcp.neverUsed') }
+  ]
 }
 
 async function loadGrants(): Promise<void> {
@@ -187,7 +195,8 @@ onBeforeUnmount(() => { unmounted = true })
 </script>
 
 <style scoped>
-.mcp-page { max-width: var(--p-layout-dialog-extra-wide); margin-inline: auto; min-width: 0; }
+.mcp-page { display: grid; gap: var(--p-space-24); max-width: var(--p-layout-dialog-extra-wide); margin-inline: auto; min-width: 0; }
+.mcp-page :deep(.p-page-header) { margin-block-end: var(--p-space-4); }
 .mcp-connection { max-width: var(--p-layout-form-max); padding-block-end: var(--p-space-32); }
 .mcp-section-heading { display: flex; align-items: start; gap: var(--p-space-12); margin-block-end: var(--p-space-24); }
 .mcp-section-heading > .p-icon { color: var(--p-color-brand); margin-block-start: var(--p-space-2); flex: none; }
@@ -211,9 +220,9 @@ onBeforeUnmount(() => { unmounted = true })
 .mcp-grant-name { display: flex; align-items: center; gap: var(--p-space-12); flex-wrap: wrap; }
 .mcp-grant-name h3 { font: var(--p-type-section); overflow-wrap: anywhere; }
 .mcp-grant-name .p-status { overflow-wrap: anywhere; }
-.mcp-client-id { color: var(--p-color-text-secondary); font: var(--p-type-code); overflow-wrap: anywhere; }
 .mcp-permissions { display: flex; flex-wrap: wrap; gap: var(--p-space-6); }
-.mcp-grant-dates { display: flex; flex-wrap: wrap; gap: var(--p-space-4) var(--p-space-20); font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+.mcp-grant-details-list { margin-block-start: var(--p-space-4); }
+.mcp-grant-details-list :deep(.p-description-list__item--wide dd) { font: var(--p-type-code); }
 .mcp-revoke { flex-shrink: 0; color: var(--p-color-danger); min-height: var(--p-size-touch-target); }
 .mcp-confirm-message { overflow-wrap: anywhere; }
 .mcp-page :deep(.p-dialog-body) { display: grid; gap: var(--p-space-16); }
@@ -221,6 +230,5 @@ onBeforeUnmount(() => { unmounted = true })
   .mcp-grant { flex-wrap: wrap; gap: var(--p-space-8); }
   .mcp-grant-details { flex-basis: 100%; }
   .mcp-revoke { margin-inline-start: auto; }
-  .mcp-grant-dates { display: grid; }
 }
 </style>

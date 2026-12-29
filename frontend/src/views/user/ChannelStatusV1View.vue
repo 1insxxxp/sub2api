@@ -1,39 +1,43 @@
 <template>
   <AppLayout>
-    <MonitorHero
-      :overall-status="overallStatus"
-      :interval-seconds="DEFAULT_INTERVAL_SECONDS"
-      :window="currentWindow"
-      :loading="loading"
-      :auto-refresh="autoRefresh"
-      @update:window="handleWindowChange"
-      @refresh="refresh()"
-    />
+    <div v-bind="appearance" class="passion-ui user-workspace channel-status-v1-page">
+      <PPageHeader :title="t('nav.channelStatus')" />
+      <MonitorHero
+        :overall-status="overallStatus"
+        :interval-seconds="DEFAULT_INTERVAL_SECONDS"
+        :window="currentWindow"
+        :loading="loading"
+        :auto-refresh="autoRefresh"
+        @update:window="handleWindowChange"
+        @refresh="refresh()"
+      />
 
-    <PErrorState v-if="loadError" :title="t('channelStatus.loadError')" :message="loadError" retryable
-      :retry-label="t('common.retry')" :retrying="loading" @retry="refresh()" />
-    <MonitorCardGrid
-      v-if="items.length || !loadError"
-      :items="items"
-      :window="currentWindow"
-      :countdown-seconds="countdown"
-      :loading="loading"
-      :detail-cache="detailCache"
-      @card-click="openDetail"
-    />
+      <PErrorState v-if="loadError" :title="t('channelStatus.loadError')" :message="loadError" retryable
+        :retry-label="t('common.retry')" :retrying="loading" @retry="refresh()" />
+      <MonitorCardGrid
+        v-if="items.length || !loadError"
+        :items="items"
+        :window="currentWindow"
+        :countdown-seconds="countdown"
+        :loading="loading"
+        :detail-cache="detailCache"
+        @card-click="openDetail"
+      />
 
-    <MonitorDetailDialog
-      :show="showDetail"
-      :monitor-id="detailTarget?.id ?? null"
-      :title="detailTitle"
-      @close="closeDetail"
-    />
+      <MonitorDetailDialog
+        :show="showDetail"
+        :monitor-id="detailTarget?.id ?? null"
+        :title="detailTitle"
+        @close="closeDetail"
+      />
+    </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import {
@@ -43,7 +47,7 @@ import {
   type UserMonitorDetail,
 } from '@/api/channelMonitor'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { PErrorState } from '@/components/passion'
+import { PErrorState, PPageHeader } from '@/components/passion'
 import MonitorHero, {
   type MonitorWindow,
   type OverallStatus,
@@ -54,6 +58,7 @@ import { DEFAULT_INTERVAL_SECONDS, STATUS_OPERATIONAL } from '@/constants/channe
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 
 const { t } = useI18n()
+const appearance = usePassionAppearance()
 const appStore = useAppStore()
 
 // ── State ──
@@ -178,3 +183,11 @@ onBeforeUnmount(() => {
   if (abortController) abortController.abort()
 })
 </script>
+
+<style scoped>
+.channel-status-v1-page {
+  display: grid;
+  min-width: 0;
+  gap: var(--p-space-16);
+}
+</style>

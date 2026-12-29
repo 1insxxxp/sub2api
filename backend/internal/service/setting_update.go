@@ -441,6 +441,20 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 		return nil, fmt.Errorf("marshal model ranking group ids: %w", err)
 	}
 	updates[SettingKeyModelRankingGroupIDs] = string(modelRankingGroupIDsJSON)
+	modelRankingGeminiGroupIDsJSON, err := json.Marshal(normalizeModelRankingGroupIDs(settings.ModelRankingGeminiGroupIDs))
+	if err != nil {
+		return nil, fmt.Errorf("marshal gemini model ranking group ids: %w", err)
+	}
+	updates[SettingKeyModelRankingGeminiGroupIDs] = string(modelRankingGeminiGroupIDsJSON)
+	modelRankingClaudeGroupIDsJSON, err := json.Marshal(normalizeModelRankingGroupIDs(settings.ModelRankingClaudeGroupIDs))
+	if err != nil {
+		return nil, fmt.Errorf("marshal claude model ranking group ids: %w", err)
+	}
+	updates[SettingKeyModelRankingClaudeGroupIDs] = string(modelRankingClaudeGroupIDsJSON)
+	if math.IsNaN(settings.ModelRankingTokenWeight) || math.IsInf(settings.ModelRankingTokenWeight, 0) || settings.ModelRankingTokenWeight < 0 || settings.ModelRankingTokenWeight > 1000 {
+		return nil, infraerrors.BadRequest("INVALID_MODEL_RANKING_TOKEN_WEIGHT", "model ranking token weight must be between 0 and 1000")
+	}
+	updates[SettingKeyModelRankingTokenWeight] = strconv.FormatFloat(settings.ModelRankingTokenWeight, 'f', -1, 64)
 
 	// Model fallback configuration
 	updates[SettingKeyEnableModelFallback] = strconv.FormatBool(settings.EnableModelFallback)

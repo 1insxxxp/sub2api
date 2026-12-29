@@ -507,7 +507,7 @@ const historyMetric = (event: AlertEvent) => typeof event.metric_value === 'numb
 </template>
 
 <style scoped>
-.ops-alert-events { display: grid; gap: 16px; min-width: 0; padding-top: 24px; border-top: 1px solid var(--p-color-border-subtle); color: var(--p-color-text); }
+.ops-alert-events { display: grid; gap: 16px; min-width: 0; padding: 16px; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); color: var(--p-color-text); }
 .ops-alert-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .ops-alert-heading h2, .ops-alert-heading h3, .ops-alert-detail h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .ops-alert-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -540,4 +540,5 @@ const historyMetric = (event: AlertEvent) => typeof event.metric_value === 'numb
 .ops-alert-history :deep(tbody th) { text-align: start; font-size: 12px; font-weight: 400; background: inherit; color: var(--p-color-text); }
 .ops-alert-history :deep(td:last-child) { text-align: end; font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) { .ops-alert-values { gap: 12px; } .ops-alert-filters > .p-select { flex: 1 1 calc(50% - 8px); min-width: 0; } }
+@media (max-width: 639px) { .ops-alert-events { padding: 12px; } }
 </style>

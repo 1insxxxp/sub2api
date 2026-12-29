@@ -1,18 +1,18 @@
 <template>
   <section
     data-testid="channel-group"
-    class="relative min-w-0 overflow-hidden rounded-2xl border border-l-4 bg-white shadow-sm [contain-intrinsic-size:auto_480px] [content-visibility:auto] dark:border-dark-600 dark:bg-dark-800"
+    class="channel-group-section relative min-w-0 overflow-hidden border border-l-4 [contain-intrinsic-size:auto_480px] [content-visibility:auto]"
     :class="accentClass"
     :aria-labelledby="groupHeadingId"
   >
     <h3 :id="groupHeadingId" data-testid="group-semantic-heading" class="sr-only">
       {{ group.name }}
     </h3>
-    <GroupTagBadge :tag="group.tag" :color="group.tagColor" class="!absolute right-0 top-0 z-10" />
+    <GroupTagBadge :tag="group.tag" :color="group.tagColor" variant="soft" class="!absolute right-0 top-0 z-10" />
     <button
       type="button"
       data-testid="group-toggle"
-      class="flex min-h-11 w-full min-w-0 items-start justify-between gap-3 px-4 py-4 text-left transition-colors motion-reduce:transition-none hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 dark:hover:bg-dark-700/60 sm:px-5 xl:hidden"
+      class="channel-group-toggle flex min-h-11 w-full min-w-0 items-start justify-between gap-3 px-4 py-4 text-left transition-colors motion-reduce:transition-none sm:px-5 xl:hidden"
       :class="group.tag ? 'pr-32 sm:pr-32' : 'pr-4 sm:pr-5'"
       :aria-expanded="expanded"
       :aria-controls="bodyId"
@@ -31,25 +31,22 @@
 
         <span class="mt-2 flex flex-wrap items-center gap-1.5">
           <span
-            class="rounded-md border px-2 py-0.5 text-xs font-medium"
-            :class="group.isExclusive
-              ? 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300'
-              : 'border-gray-200 bg-gray-50 text-gray-600 dark:border-dark-500 dark:bg-dark-700 dark:text-gray-300'"
+            class="channel-group-meta channel-group-meta--access rounded-md border px-2 py-0.5 text-xs font-medium"
           >
             {{ group.isExclusive ? t(`${catalogKey}.exclusiveGroup`) : t(`${catalogKey}.publicGroup`) }}
           </span>
           <span
             v-if="group.subscriptionType === 'subscription'"
-            class="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300"
+            class="channel-group-meta rounded-md border px-2 py-0.5 text-xs font-medium"
           >
             {{ t(`${catalogKey}.subscriptionGroup`) }}
           </span>
-          <span class="text-xs text-gray-500 dark:text-gray-400">
+          <span class="channel-group-meta channel-group-meta--count text-xs">
             {{ t(`${catalogKey}.modelsCount`, { count: group.modelCount }) }}
           </span>
           <span
             v-if="peakWindow"
-            class="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+            class="channel-group-meta channel-group-meta--peak rounded-md border px-2 py-0.5 text-xs font-medium"
           >
             {{ peakWindow }}
           </span>
@@ -85,25 +82,22 @@
 
         <span class="mt-2 flex flex-wrap items-center gap-1.5">
           <span
-            class="rounded-md border px-2 py-0.5 text-xs font-medium"
-            :class="group.isExclusive
-              ? 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300'
-              : 'border-gray-200 bg-gray-50 text-gray-600 dark:border-dark-500 dark:bg-dark-700 dark:text-gray-300'"
+            class="channel-group-meta channel-group-meta--access rounded-md border px-2 py-0.5 text-xs font-medium"
           >
             {{ group.isExclusive ? t(`${catalogKey}.exclusiveGroup`) : t(`${catalogKey}.publicGroup`) }}
           </span>
           <span
             v-if="group.subscriptionType === 'subscription'"
-            class="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300"
+            class="channel-group-meta rounded-md border px-2 py-0.5 text-xs font-medium"
           >
             {{ t(`${catalogKey}.subscriptionGroup`) }}
           </span>
-          <span class="text-xs text-gray-500 dark:text-gray-400">
+          <span class="channel-group-meta channel-group-meta--count text-xs">
             {{ t(`${catalogKey}.modelsCount`, { count: group.modelCount }) }}
           </span>
           <span
             v-if="peakWindow"
-            class="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+            class="channel-group-meta channel-group-meta--peak rounded-md border px-2 py-0.5 text-xs font-medium"
           >
             {{ peakWindow }}
           </span>
@@ -114,7 +108,7 @@
     <div
       :id="bodyId"
       data-testid="group-body"
-      class="grid-cols-1 gap-4 border-t border-gray-100 bg-gray-50/50 p-4 dark:border-dark-600 dark:bg-dark-900/20 sm:p-5 xl:grid"
+      class="channel-group-body grid-cols-1 gap-4 border-t p-4 sm:p-5 xl:grid"
       :class="expanded ? 'grid' : 'hidden'"
     >
       <div
@@ -136,7 +130,7 @@
       <div
         v-if="group.models.length === 0"
         data-testid="group-empty"
-        class="col-span-full rounded-xl border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500 dark:border-dark-500 dark:bg-dark-800 dark:text-gray-400"
+        class="channel-group-empty col-span-full rounded-xl border border-dashed px-4 py-8 text-center text-sm"
       >
         {{ t(`${catalogKey}.noModelsInGroup`) }}
       </div>
@@ -240,3 +234,42 @@ const accentClass = computed(() => {
   }
 })
 </script>
+
+<style scoped>
+.channel-group-section {
+  border-top-color: var(--p-color-border-subtle);
+  border-inline-end-color: var(--p-color-border-subtle);
+  border-block-end-color: var(--p-color-border-subtle);
+  border-radius: var(--p-radius-surface);
+  background: var(--p-color-surface);
+  box-shadow: none;
+}
+
+.channel-group-section :deep(.group-badge-wrap) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--p-color-text);
+}
+
+.channel-group-toggle:hover { background: var(--p-color-hover); }
+.channel-group-toggle:focus-visible { outline: 2px solid var(--p-color-focus); outline-offset: -2px; }
+.channel-group-body { border-color: var(--p-color-border-subtle); background: var(--p-color-surface-muted); }
+
+.channel-group-meta {
+  border-color: var(--p-color-border-subtle);
+  background: var(--p-color-surface-muted);
+  color: var(--p-color-text-secondary);
+}
+
+.channel-group-meta--count { border-color: transparent; background: transparent; }
+.channel-group-meta--peak { color: var(--p-color-warning); }
+.channel-group-empty { border-color: var(--p-color-border-subtle); background: var(--p-color-surface); color: var(--p-color-text-secondary); }
+
+.channel-group-section :deep(.group-tag-badge) {
+  animation: none;
+  border-radius: var(--p-radius-small);
+  box-shadow: none;
+}
+</style>

@@ -43,6 +43,8 @@ export interface ModelStatusGroup {
   id: number
   name: string
   platform: string
+  tag?: string
+  key_display_category?: string
   metrics: ModelStatusMetrics
   models: ModelStatusModel[]
 }

@@ -42,6 +42,18 @@ describe('GroupClientModelsDialog', () => {
     expect(wrapper.text()).toContain('/v1/models')
   })
 
+  it('keeps a long public model name readable between the two row actions', async () => {
+    getClientModels.mockResolvedValueOnce(['model-' + 'production_'.repeat(12)])
+    const wrapper = mountDialog()
+    await flushPromises()
+    const row = wrapper.get('.client-model-row')
+    expect(row.find('code').text()).toBe('model-' + 'production_'.repeat(12))
+    expect(row.find('code').classes()).toContain('min-w-0')
+    expect(row.find('code').classes()).toContain('break-words')
+    expect(row.findAll('.p-icon-button')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
   it('filters by model name and copies the visible list or a single model', async () => {
     const wrapper = mountDialog()
     await flushPromises()

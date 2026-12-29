@@ -5,7 +5,7 @@
   background: transparent;
 }
 
-.profile-account-shell > .user-settings-layout { width: 100%; max-width: 928px; margin-inline: auto; }
+.profile-account-shell > .user-settings-layout { width: 100%; max-width: 1080px; margin-inline: auto; }
 .profile-account-shell :is(h2, h3, p) { margin: 0; }
 .profile-account-shell h2 { font: var(--p-type-section); }
 .profile-account-shell h3 { font: var(--p-type-body); font-weight: 600; }
@@ -94,6 +94,25 @@
 .profile-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .profile-summary .p-stat + .p-stat { border-inline-start: 1px solid var(--p-color-border-subtle); padding-inline-start: 16px; }
 .profile-form { display: grid; gap: 16px; min-width: 0; }
+.profile-form .p-input {
+  border-color: var(--p-color-border-control);
+  background: var(--p-color-surface);
+  box-shadow: none;
+  transition: background-color var(--p-motion-control), border-color var(--p-motion-control), box-shadow var(--p-motion-control);
+}
+.profile-form .p-input:focus-within {
+  border-color: var(--p-color-input-focus);
+  background: var(--p-color-surface);
+  box-shadow: var(--p-control-focus-shadow);
+  outline: none;
+}
+.profile-form .p-input > input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--p-color-text);
+  outline: none;
+}
 .profile-avatar-controls { display: grid; gap: 10px; }
 .profile-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
 .profile-row > .p-button { flex: 0 0 auto; }
@@ -160,9 +179,28 @@
   font-weight: 600;
   text-align: center;
 }
-.profile-otp input:focus { border-color: var(--p-color-input-focus); outline: none; box-shadow: none; }
+.profile-otp input:focus { border-color: var(--p-color-input-focus); outline: none; box-shadow: var(--p-control-focus-shadow); }
 
 @media (min-width: 1024px) {
+  .user-settings-layout {
+    grid-template-columns: 176px minmax(0, 1fr);
+    gap: var(--p-space-32);
+  }
+  .user-settings-layout > .user-settings-nav {
+    position: sticky;
+    inset-block-start: calc(var(--p-size-header) + var(--p-space-16));
+    display: grid;
+    align-content: start;
+    overflow: visible;
+    gap: 2px;
+    padding: var(--p-space-4) var(--p-space-12) var(--p-space-4) 0;
+    border-inline-end: 1px solid var(--p-color-border-subtle);
+    background: transparent;
+  }
+  .user-settings-nav-link {
+    min-height: var(--p-size-control-default);
+    padding-inline: var(--p-space-12);
+  }
   .profile-overview-card { grid-template-columns: minmax(0, 1fr) minmax(380px, 1fr); align-items: center; gap: 32px; }
 }
 

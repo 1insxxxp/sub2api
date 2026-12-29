@@ -28,7 +28,7 @@ const createView = () => mount(AdminWorkbenchView, { attachTo: document.body, gl
 beforeEach(() => { state.id = 7; state.token = 'session-one'; state.role = 'sub_admin'; state.enabled = false; route.query = {}; route.fullPath = '/admin/workbench'; vi.clearAllMocks(); refresh.mockResolvedValue(false); listTrials.mockResolvedValue({ items: [], total: 0, pending_count: 3, page: 1, page_size: 1 }); getWorkbenchAccess.mockImplementation(async () => ({ commission: state.role === 'admin', affiliate_leaderboard: state.role === 'admin', user_support: state.role === 'admin' || state.enabled, balance_transfer: true })) })
 
 describe('User Support inside admin workbench', () => {
-  it('shows the support tab to the primary admin without another layout or page title', async () => {
+  it('shows the support tab to the primary admin inside the shared layout and page header', async () => {
     state.role = 'admin'
     const view = createView(); await flushPromises()
     expect(view.find('[role="tab"][data-value="user-support"]').exists()).toBe(true)
@@ -36,7 +36,7 @@ describe('User Support inside admin workbench', () => {
     await view.get('[role="tab"][data-value="user-support"]').trigger('click')
     expect(view.find('[data-test="support-panel"]').exists()).toBe(true)
     expect(view.findAll('[data-test="layout"]')).toHaveLength(1)
-    expect(view.find('h1').exists()).toBe(false)
+    expect(view.find('h1').text()).toBe('adminWorkbench.title')
     expect(replace).toHaveBeenCalledWith({ query: { tab: 'user-support' } })
     view.unmount()
   })

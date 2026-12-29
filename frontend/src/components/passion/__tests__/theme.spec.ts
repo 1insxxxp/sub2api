@@ -11,8 +11,15 @@ const options = [
 afterEach(() => vi.restoreAllMocks())
 
 describe('Passion UI appearance', () => {
-  it('starts with white and blue and changes only the selected palette accents', () => {
-    expect(ui.themeColors('blue', 'light').surface).toBe('#ffffff')
+  it('keeps neutral surfaces and commands while pairing blue light with neon-green dark accents', () => {
+    expect(ui.themeColors('blue', 'light').surface).toBe('#f4f5f6')
+    expect(ui.themeColors('blue', 'light').surfaceRaised).toBe('#ffffff')
+    expect(ui.themeColors('blue', 'light').brand).toBe('#2459c4')
+    expect(ui.themeColors('blue', 'dark').brand).toBe('#b6f542')
+    expect(ui.themeColors('blue', 'light').brandRgb).toBe('36 89 196')
+    expect(ui.themeColors('blue', 'dark').brandRgb).toBe('182 245 66')
+    expect(ui.themeColors('blue', 'light').primary).toBe('#171717')
+    expect(ui.themeColors('blue', 'dark').primary).toBe('#ededed')
     for (const mode of ['light', 'dark'] as const) {
       const blue = ui.themeColors('blue', mode)
       const teal = ui.themeColors('teal', mode)

@@ -2,6 +2,9 @@
   <AppLayout>
     <div class="admin-operations admin-workbench-page groups-workbench space-y-4">
       <TablePageLayout passion>
+        <template #header>
+          <PPageHeader :title="t('admin.groups.title')" />
+        </template>
         <template #filters>
         <AdminListToolbar
           data-testid="groups-toolbar"
@@ -10,44 +13,38 @@
         >
           <template #search>
             <div class="relative min-w-0 flex-1">
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-              />
-              <input
+              <PSearchInput
                 v-model="searchQuery"
-                type="text"
                 :placeholder="t('admin.groups.searchGroups')"
-                :aria-label="t('admin.groups.searchGroups')"
-                class="input pl-10"
-                @input="handleSearch"
+                :label="t('admin.groups.searchGroups')"
+                :clear-label="t('common.clear')"
+                @search="handleSearch"
               />
             </div>
           </template>
           <template #filters>
             <div class="groups-list-filters admin-toolbar-group">
-            <Select passion :aria-label="t('admin.groups.allPlatforms')"
+            <PSelect :label="t('admin.groups.allPlatforms')"
               v-model="filters.platform"
               :options="platformFilterOptions"
               :placeholder="t('admin.groups.allPlatforms')"
               class="w-full sm:w-44"
-              @change="loadGroups"
+              @update:model-value="loadGroups"
             />
-            <Select passion :aria-label="t('admin.groups.allStatus')"
+            <PSelect :label="t('admin.groups.allStatus')"
               v-model="filters.status"
               :options="statusOptions"
               :placeholder="t('admin.groups.allStatus')"
               class="w-full sm:w-40"
-              @change="loadGroups"
+              @update:model-value="loadGroups"
             />
-            <Select passion :aria-label="t('admin.groups.allGroups')"
+            <PSelect :label="t('admin.groups.allGroups')"
               v-if="!authStore.isSimpleMode"
               v-model="filters.is_exclusive"
               :options="exclusiveOptions"
               :placeholder="t('admin.groups.allGroups')"
               class="w-full sm:w-44"
-              @change="loadGroups"
+              @update:model-value="loadGroups"
             />
             </div>
           </template>
@@ -162,21 +159,18 @@
       </template>
 
       <template #table>
-        <DataTable passion :desktop-breakpoint="1024"
-          :columns="columns"
+        <PDataTable
+          passion
+          :desktop-breakpoint="1024"
+          :columns="passionColumns"
+          :rows="groups"
           :data="groups"
+          row-key="id"
+          :caption="t('admin.groups.title')"
+          mobile-layout="records"
           :loading="loading"
-          :mobile-layout="{
-            title: 'name',
-            subtitle: 'id',
-            leading: 'platform',
-            status: 'status',
-            summary: ['rate_multiplier', 'capacity', 'billing_type', 'usage']
-          }"
-          :server-side-sort="true"
-          default-sort-key="sort_order"
-          default-sort-order="asc"
-          @sort="handleSort"
+          :sort="{ key: sortState.sort_by, direction: sortState.sort_order }"
+          @update:sort="handleGroupSort"
         >
           <template #cell-name="{ value, row }">
             <div class="groups-identity flex min-w-0 items-start gap-2">
@@ -560,17 +554,23 @@
               </template>
             </PEmptyState>
           </template>
-        </DataTable>
+        </PDataTable>
       </template>
 
       <template #pagination>
-        <Pagination passion
+        <PPagination
           v-if="pagination.total > 0"
           :page="pagination.page"
           :total="pagination.total"
           :page-size="pagination.page_size"
+          :page-size-options="[20, 50, 100]"
+          :label="t('pagination.navigation')"
+          :previous-label="t('pagination.previous')"
+          :next-label="t('pagination.next')"
+          :size-label="t('pagination.perPage')"
+          :page-label="page => t('pagination.goToPage', { page })"
           @update:page="handlePageChange"
-          @update:pageSize="handlePageSizeChange"
+          @update:page-size="handlePageSizeChange"
         />
       </template>
       </TablePageLayout>
@@ -4589,7 +4589,8 @@
 
 <script setup lang="ts">
 import { useActionConfirmation } from "@/composables/useActionConfirmation";
-import { PButton, PEmptyState, PIcon } from '@/components/passion'
+import { PButton, PDataTable, PEmptyState, PIcon, PPageHeader, PPagination, PSearchInput, PSelect } from '@/components/passion'
+import type { PDataTableColumn, PDataTableSort } from '@/components/passion'
 import { ref, reactive, computed, nextTick, onMounted, onUnmounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/app";
@@ -4620,8 +4621,6 @@ import type { Column } from "@/components/common/types";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import TablePageLayout from "@/components/layout/TablePageLayout.vue";
 import AdminListToolbar from "@/components/admin/AdminListToolbar.vue";
-import DataTable from "@/components/common/DataTable.vue";
-import Pagination from "@/components/common/Pagination.vue";
 import Toggle from "@/components/common/Toggle.vue";
 import HelpTooltip from "@/components/common/HelpTooltip.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
@@ -4974,6 +4973,27 @@ const columns = computed<Column[]>(() =>
   allColumns.value.filter(
     (col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key),
   ),
+);
+
+const passionColumns = computed<PDataTableColumn<AdminGroup>[]>(() =>
+  columns.value.map((column) => ({
+    key: column.key,
+    label: column.label,
+    sortable: column.sortable,
+    width: column.width,
+    minWidth: column.minWidth,
+    mobileRole: (
+      column.key === "name"
+        ? "identity"
+        : column.key === "status"
+          ? "status"
+          : column.key === "actions"
+            ? "actions"
+            : ["rate_multiplier", "capacity", "billing_type", "usage", "account_count"].includes(column.key)
+              ? "summary"
+              : "detail"
+    ) as PDataTableColumn<AdminGroup>["mobileRole"],
+  })),
 );
 
 if (typeof window !== "undefined") {
@@ -6421,6 +6441,11 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
   sortState.sort_order = order;
   pagination.page = 1;
   loadGroups();
+};
+
+const handleGroupSort = (sort: PDataTableSort | null) => {
+  if (!sort) return;
+  handleSort(sort.key, sort.direction);
 };
 
 const openCreateModal = () => {

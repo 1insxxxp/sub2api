@@ -1,0 +1,51 @@
+"""Shared browser assertions for authenticated workspace layouts."""
+
+
+def assert_support_toolbar_clearance(page, content_selector, label):
+    toolbar = page.locator('.passion-support-tools .support-toolbar')
+    if not toolbar.count():
+        return
+    content = page.locator(content_selector)
+    content_box = content.bounding_box()
+    toolbar_box = toolbar.bounding_box()
+    assert content_box and toolbar_box, (label, content_box, toolbar_box)
+
+    viewport = page.evaluate('({ width: innerWidth, height: innerHeight })')
+    content_right = content_box['x'] + content_box['width']
+    content_bottom = content_box['y'] + content_box['height']
+    toolbar_right = toolbar_box['x'] + toolbar_box['width']
+    toolbar_bottom = toolbar_box['y'] + toolbar_box['height']
+    collapsed = toolbar.get_attribute('data-collapsed') == 'true'
+
+    # The toolbar is fixed and intentionally floats over the page edge. Verify
+    # that it remains reachable and that page content keeps a stable layout
+    # boundary instead of requiring artificial clearance from the overlay.
+    assert content_box['x'] >= -1 and content_right <= viewport['width'] + 1, (
+        label, content_box, viewport)
+    assert content_box['y'] >= -1 and content_bottom >= 0, (
+        label, content_box, viewport)
+    assert toolbar_box['x'] <= viewport['width'] + 1 and toolbar_right >= -1, (
+        label, toolbar_box, viewport)
+    if not collapsed:
+        assert toolbar_right <= viewport['width'] + 1, (label, toolbar_box, viewport)
+    assert toolbar_box['y'] >= -1 and toolbar_bottom <= viewport['height'] + 1, (
+        label, toolbar_box, viewport)
+
+    before = page.evaluate('''selector => {
+      const el = document.querySelector(selector)
+      if (!el) return null
+      const box = el.getBoundingClientRect()
+      return { left: box.left, width: box.width }
+    }''', content_selector)
+    toggle = page.locator('.passion-support-tools [data-test="support-toolbar-toggle"]')
+    if toggle.count():
+        toggle.click()
+        page.wait_for_timeout(50)
+        after = page.evaluate('''selector => {
+          const el = document.querySelector(selector)
+          if (!el) return null
+          const box = el.getBoundingClientRect()
+          return { left: box.left, width: box.width }
+        }''', content_selector)
+        assert before == after, (label, before, after)
+        toggle.click()

@@ -2,25 +2,22 @@
   <BaseDialog :show="!closed" :title="t('modelProbes.config.title')" width="normal" appearance="neutral" :close-on-escape="!saving" :show-close-button="!saving" @close="close">
     <div class="probe-config min-w-0" data-test="probe-config-dialog">
       <p class="config-description">{{ t('modelProbes.config.description') }}</p>
-      <div class="config-search">
-        <Icon name="search" size="sm" class="config-search-icon" />
-        <input v-model="query" data-test="probe-config-search" type="search" class="input min-h-11 w-full pl-9 text-sm" :placeholder="t('modelProbes.searchGroups')" :aria-label="t('modelProbes.searchGroups')" :disabled="saving || loading || forbidden" />
-      </div>
+      <PSearchInput v-model="query" data-test="probe-config-search" :placeholder="t('modelProbes.searchGroups')" :label="t('modelProbes.searchGroups')" :clear-label="t('common.clear')" :disabled="saving || loading || forbidden" />
       <p class="config-scope">{{ t('modelProbes.config.scopeHint') }}</p>
-      <p v-if="errorKey" role="alert" class="config-error">{{ t(errorKey) }}<button v-if="!forbidden && !saving" type="button" data-test="probe-config-reload" class="min-h-11 px-2 underline underline-offset-4" @click="loadGroups">{{ t('modelProbes.reload') }}</button></p>
+      <PInlineAlert v-if="errorKey" class="config-error" tone="danger" urgent>{{ t(errorKey) }}<template v-if="!forbidden && !saving" #actions><PButton data-test="probe-config-reload" @click="loadGroups">{{ t('modelProbes.reload') }}</PButton></template></PInlineAlert>
       <p v-if="loading" role="status" class="config-empty">{{ t('modelProbes.loading') }}</p>
       <template v-else-if="loaded">
         <div class="config-tools">
           <span class="config-summary" role="status" aria-live="polite">{{ t('modelProbes.config.selected', { count: selectedIds.length, total: groups.length }) }}</span>
-          <button type="button" data-test="probe-config-select-visible" class="config-text-button min-h-11" :disabled="saving || forbidden || !visibleGroups.length" @click="selectVisible">{{ t('modelProbes.config.selectVisible') }}</button>
-          <button type="button" data-test="probe-config-clear" class="config-text-button min-h-11" :disabled="saving || forbidden || !selectedIds.length" @click="clear">{{ t('modelProbes.config.clear') }}</button>
+          <PButton variant="ghost" data-test="probe-config-select-visible" :disabled="saving || forbidden || !visibleGroups.length" @click="selectVisible">{{ t('modelProbes.config.selectVisible') }}</PButton>
+          <PButton variant="ghost" data-test="probe-config-clear" :disabled="saving || forbidden || !selectedIds.length" @click="clear">{{ t('modelProbes.config.clear') }}</PButton>
         </div>
         <p v-if="changes.length > MAX_CHANGES" role="alert" class="config-error">{{ t('modelProbes.config.errors.limit', { max: MAX_CHANGES }) }}</p>
         <div v-if="visibleGroups.length" class="config-groups" :aria-label="t('modelProbes.config.groups')">
           <label v-for="group in visibleGroups" :key="group.id" class="config-group min-h-11" :class="{ 'config-group-selected': selectedSet.has(group.id) }">
-            <input type="checkbox" data-test="probe-config-group" :data-group-id="group.id" class="h-4 w-4 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500" :checked="selectedSet.has(group.id)" :aria-label="group.name" :disabled="saving || forbidden" @change="toggleGroup(group.id)" />
+            <input type="checkbox" data-test="probe-config-group" :data-group-id="group.id" class="config-checkbox" :checked="selectedSet.has(group.id)" :aria-label="group.name" :disabled="saving || forbidden" @change="toggleGroup(group.id)" />
             <span class="config-group-name">{{ group.name }}</span>
-            <span class="config-group-platform">{{ group.platform }}</span>
+            <PBadge class="config-group-platform">{{ group.platform }}</PBadge>
           </label>
         </div>
         <p v-else class="config-empty">{{ t(query ? 'modelProbes.config.noMatchingGroups' : 'modelProbes.config.noGroups') }}</p>
@@ -28,8 +25,8 @@
       </template>
     </div>
     <template #footer>
-      <button type="button" data-test="probe-config-cancel" class="btn btn-secondary min-h-11" :disabled="saving" @click="close">{{ t('common.cancel') }}</button>
-      <button type="button" data-test="probe-config-save" class="btn btn-primary min-h-11" :disabled="!canSave" @click="save">{{ t(saving ? 'modelProbes.config.saving' : 'modelProbes.config.save') }}</button>
+      <PButton data-test="probe-config-cancel" :disabled="saving" @click="close">{{ t('common.cancel') }}</PButton>
+      <PButton variant="primary" data-test="probe-config-save" :disabled="!canSave" @click="save">{{ t(saving ? 'modelProbes.config.saving' : 'modelProbes.config.save') }}</PButton>
     </template>
   </BaseDialog>
 </template>
@@ -39,7 +36,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import Icon from '@/components/icons/Icon.vue'
+import { PBadge, PButton, PInlineAlert, PSearchInput } from '@/components/passion'
 import { listConfigGroups, saveConfigGroups, type ProbeConfigGroup, type ProbeGroupChange } from '@/api/admin/modelProbes'
 
 const emit = defineEmits<{ close: []; saved: [] }>()
@@ -168,25 +165,23 @@ void loadGroups()
 </script>
 
 <style scoped>
-.probe-config { color: var(--workspace-ink); }
-.config-description, .config-scope, .config-footer-note { color: var(--workspace-muted); font-size: 12px; line-height: 1.65; }
-.config-description { margin: 0 0 16px; }
-.config-scope { margin: 7px 0 6px; font-size: 11px; }
-.config-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.config-search { position: relative; }
-.config-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--workspace-muted); pointer-events: none; }
-.config-text-button { font-size: 12px; color: rgb(var(--brand-rgb)); transition: opacity 120ms ease; }
-.config-text-button:disabled { opacity: .45; }
-.config-summary { margin-right: auto; color: var(--workspace-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.config-groups { max-height: min(360px, 45dvh); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--workspace-rule); border-radius: 7px; background: linear-gradient(125deg, var(--workspace-highlight), transparent 65%), var(--workspace-surface); box-shadow: inset 0 1px 0 var(--workspace-highlight); }
-.config-group { display: flex; align-items: center; gap: 10px; padding: 9px 11px; cursor: pointer; transition: background-color 120ms ease; }
-.config-group + .config-group { border-top: 1px solid var(--workspace-rule); }
-.config-group:hover, .config-group-selected { background: rgb(var(--brand-rgb) / .035); }
-.config-group-name { min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
-.config-group-platform { margin-left: auto; flex-shrink: 0; color: var(--workspace-muted); font-size: 10px; }
-.config-footer-note { margin: 11px 0 0; font-size: 11px; }
-.config-empty-selection { color: var(--workspace-ink); }
-.config-error { margin: 8px 0; font-size: 12px; line-height: 1.6; color: rgb(220 38 38); overflow-wrap: anywhere; }
-.config-empty { padding: 24px 10px; text-align: center; font-size: 12px; color: var(--workspace-muted); }
-@media (prefers-reduced-motion: reduce) { .config-group, .config-text-button { transition: none; } }
+.probe-config { color: var(--p-color-text); overflow-wrap: anywhere; }
+.config-description, .config-scope, .config-footer-note { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.config-description { margin: 0 0 var(--p-space-16); }
+.config-scope { margin: var(--p-space-8) 0; }
+.config-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--p-space-4) var(--p-space-8); margin-bottom: var(--p-space-8); }
+.config-summary { margin-right: auto; color: var(--p-color-text-secondary); font: var(--p-type-caption); font-variant-numeric: tabular-nums; }
+.config-groups { max-height: min(360px, 45dvh); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-control); background: var(--p-color-surface); }
+.config-group { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: var(--p-space-12); padding: var(--p-space-12); cursor: pointer; transition: background-color var(--p-motion-control); }
+.config-group + .config-group { border-top: 1px solid var(--p-color-border-subtle); }
+.config-group:hover { background: var(--p-color-hover); }
+.config-group-selected { background: var(--p-color-active); }
+.config-checkbox { width: 16px; height: 16px; accent-color: var(--p-color-primary); }
+.config-group-name { min-width: 0; font: var(--p-type-body); overflow-wrap: anywhere; }
+.config-group-platform { max-width: 8rem; white-space: normal; overflow-wrap: anywhere; }
+.config-footer-note { margin: var(--p-space-12) 0 0; }
+.config-empty-selection { color: var(--p-color-text); }
+.config-error { margin: var(--p-space-8) 0; font: var(--p-type-caption); color: var(--p-color-danger); overflow-wrap: anywhere; }
+.config-empty { padding: var(--p-space-24) var(--p-space-12); text-align: center; font: var(--p-type-caption); color: var(--p-color-text-secondary); }
+@media (prefers-reduced-motion: reduce) { .config-group { transition: none; } }
 </style>

@@ -1,11 +1,12 @@
 <template>
-  <AppLayout>
-    <section class="user-orders" :aria-label="t('payment.orders.title')">
+  <component :is="pageShell">
+    <section v-bind="appearance" class="passion-ui user-workspace user-orders" :aria-label="t('payment.orders.title')">
+      <PPageHeader v-if="!embedded" :title="t('payment.orders.title')" />
       <PSegmentedControl v-if="!embedded" v-model="section" class="orders-switch" :label="t('nav.myOrders')"
         :options="[{ value: 'orders', label: t('billing.orders') }, { value: 'apply', label: t('billing.apply') }, { value: 'records', label: t('billing.records') }]" />
       <InvoicePanel v-if="section !== 'orders'" :mode="section" @submitted="section = 'records'" />
       <template v-else>
-      <PListToolbar :filter-label="t('common.filter')">
+        <PListToolbar :filter-label="t('common.filter')">
         <template #search>
           <PSelect :model-value="currentFilter" :label="t('payment.orders.status')"
             :options="statusFilters" @update:model-value="setStatus" />
@@ -14,34 +15,34 @@
           <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="fetchOrders" />
           <PButton variant="primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</PButton>
         </template>
-      </PListToolbar>
+        </PListToolbar>
 
-      <div v-if="loading" role="status" :aria-label="t('common.loading')">
-        <PSkeleton :lines="5" height="44px" />
-      </div>
-      <PErrorState v-else-if="loadError" role="alert" :title="t('payment.orders.loadFailed')"
-        :message="loadError" retryable :retry-label="t('common.retry')" @retry="fetchOrders" />
-      <PEmptyState v-else-if="!orders.length" :illustration="currentFilter ? 'search' : 'empty'"
-        :title="t(currentFilter ? 'payment.orders.noMatches' : 'payment.orders.empty')">
-        <template v-if="currentFilter" #action>
-          <PButton @click="setStatus('')">{{ t('common.reset') }}</PButton>
-        </template>
-      </PEmptyState>
-      <div v-else class="order-results">
-        <OrderTable :orders="orders" :loading="loading" passion>
-          <template #actions="{ row }">
-            <PButton v-if="row.status === 'PENDING'" size="compact" @click="handleCancel(row.id)">
-              {{ t('payment.orders.cancel') }}
-            </PButton>
-            <PButton v-else-if="canRequestRefund(row)" size="compact" @click="openRefundDialog(row)">
-              {{ t('payment.orders.requestRefund') }}
-            </PButton>
+        <div v-if="loading" role="status" :aria-label="t('common.loading')">
+          <PSkeleton :lines="5" height="44px" />
+        </div>
+        <PErrorState v-else-if="loadError" role="alert" :title="t('payment.orders.loadFailed')"
+          :message="loadError" retryable :retry-label="t('common.retry')" @retry="fetchOrders" />
+        <PEmptyState v-else-if="!orders.length" :illustration="currentFilter ? 'search' : 'empty'"
+          :title="t(currentFilter ? 'payment.orders.noMatches' : 'payment.orders.empty')">
+          <template v-if="currentFilter" #action>
+            <PButton @click="setStatus('')">{{ t('common.reset') }}</PButton>
           </template>
-        </OrderTable>
-      </div>
-      <Pagination passion :loading="loading" v-if="pagination.total > 0 && !loadError" variant="compact"
-        :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size"
-        @update:page="handlePageChange" @update:page-size="handlePageSizeChange" />
+        </PEmptyState>
+        <div v-else class="order-results">
+          <OrderTable :orders="orders" :loading="loading" passion>
+            <template #actions="{ row }">
+              <PButton v-if="row.status === 'PENDING'" size="compact" @click="handleCancel(row.id)">
+                {{ t('payment.orders.cancel') }}
+              </PButton>
+              <PButton v-else-if="canRequestRefund(row)" size="compact" @click="openRefundDialog(row)">
+                {{ t('payment.orders.requestRefund') }}
+              </PButton>
+            </template>
+          </OrderTable>
+        </div>
+        <Pagination passion :loading="loading" v-if="pagination.total > 0 && !loadError" variant="compact"
+          :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size"
+          @update:page="handlePageChange" @update:page-size="handlePageSizeChange" />
 
       </template>
       <PDialog :open="cancelTargetId !== null" :title="t('payment.orders.cancel')" width="narrow"
@@ -72,7 +73,7 @@
         </template>
       </PDialog>
     </section>
-  </AppLayout>
+  </component>
 </template>
 
 <script setup lang="ts">
@@ -84,18 +85,21 @@ import { paymentAPI } from '@/api/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import type { PaymentOrder } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import Pagination from '@/components/common/Pagination.vue'
-import { PButton, PDialog, PEmptyState, PErrorState, PIconButton, PListToolbar, PSelect, PSkeleton, PTextarea } from '@/components/passion'
+import { PButton, PDialog, PEmptyState, PErrorState, PIconButton, PListToolbar, PPageHeader, PSelect, PSkeleton, PTextarea } from '@/components/passion'
 import OrderTable from '@/components/payment/OrderTable.vue'
 import InvoicePanel from '@/components/payment/InvoicePanel.vue'
 import { PSegmentedControl } from '@/components/passion'
 
 const section = ref<'orders' | 'apply' | 'records'>('orders')
-const { embedded = false } = defineProps<{ embedded?: boolean }>()
-
 const { t } = useI18n()
+const props = defineProps<{ embedded?: boolean }>()
+const appearance = usePassionAppearance()
 const router = useRouter()
 const appStore = useAppStore()
+const embedded = computed(() => props.embedded === true)
+const pageShell = computed(() => embedded.value ? 'div' : AppLayout)
 
 const loading = ref(false)
 const loadError = ref('')

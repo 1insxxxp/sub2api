@@ -183,7 +183,8 @@ describe('RegisterView invitation layout', () => {
     await wrapper.get('#confirmPassword').setValue('secret-123')
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
-    expect(showErrorMock).toHaveBeenCalledWith('auth.errors.REGISTRATION_NOT_ALLOWED')
+    expect(wrapper.get('[role="alert"]').text()).toContain('auth.errors.REGISTRATION_NOT_ALLOWED')
+    expect(showErrorMock).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -232,10 +233,11 @@ describe('RegisterView invitation layout', () => {
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
-    expect(showErrorMock).toHaveBeenCalledWith(error)
+    expect(showErrorMock).not.toHaveBeenCalled()
     expect(wrapper.get('#confirmPassword').attributes('aria-invalid')).toBe('true')
     expect(wrapper.get('#confirmPassword').attributes('aria-describedby')).toBe('confirmPassword-message')
     expect(wrapper.get('#confirmPassword-message').attributes('role')).toBe('alert')
+    expect(wrapper.get('#confirmPassword-message').text()).toBe(error)
     expect(registerMock).not.toHaveBeenCalled()
     expect(verifyActionMock).not.toHaveBeenCalled()
     expect(pushMock).not.toHaveBeenCalled()
@@ -520,9 +522,8 @@ describe('RegisterView invitation layout', () => {
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
 
-    expect(showErrorMock).toHaveBeenCalledWith(
-      '该邮箱域名无法注册新账户。请使用主流邮箱注册；如需使用企业邮箱，请联系客服添加域名白名单。'
-    )
+    expect(wrapper.get('[role="alert"]').text()).toContain('该邮箱域名无法注册新账户。')
+    expect(showErrorMock).not.toHaveBeenCalled()
   })
 
   // 域名限量注册开关默认关闭：恢复 PR5423 之前的客户端白名单预检，非白名单域名不发起注册请求。
@@ -542,8 +543,7 @@ describe('RegisterView invitation layout', () => {
     await flushPromises()
 
     expect(registerMock).not.toHaveBeenCalled()
-    // 校验失败通过 validationToastMessage watcher 弹 toast
-    expect(showErrorMock).toHaveBeenCalledWith('auth.emailSuffixNotAllowedWithAllowed')
+    expect(showErrorMock).not.toHaveBeenCalled()
     expect(wrapper.get('#email').attributes('aria-invalid')).toBe('true')
     expect(wrapper.get('#email-message').text()).toContain('auth.emailSuffixNotAllowed')
   })
@@ -589,7 +589,7 @@ describe('RegisterView invitation layout', () => {
 
     expect(wrapper.get('#email').attributes('aria-invalid')).toBe('true')
     expect(wrapper.get('#email-message').text()).toBe('auth.qqEmailNumericRequired')
-    expect(showErrorMock).toHaveBeenCalledWith('auth.qqEmailNumericRequired')
+    expect(showErrorMock).not.toHaveBeenCalled()
     expect(pushMock).not.toHaveBeenCalled()
     expect(registerMock).not.toHaveBeenCalled()
     expect(sendVerifyCodeMock).not.toHaveBeenCalled()
@@ -613,7 +613,8 @@ describe('RegisterView invitation layout', () => {
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
     expect(sendVerifyCodeMock).toHaveBeenCalledOnce()
-    expect(showErrorMock).toHaveBeenCalledWith(message)
+    expect(wrapper.get('[role="alert"]').text()).toContain(message)
+    expect(showErrorMock).not.toHaveBeenCalled()
     expect(pushMock).not.toHaveBeenCalled()
     expect(registerMock).not.toHaveBeenCalled()
     expect(sessionStorage.getItem('register_data')).toBeNull()

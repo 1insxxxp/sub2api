@@ -94,6 +94,7 @@ export default {
   // API Keys
   customGroups: {
     count: '{count} 个分组', models: '{count} 个模型', selected: '已选 {count}',
+    description: '按来源模型组合自己的调用分组，绑定密钥后即可使用。',
     new: '新建分组', edit: '编辑自定义分组', create: '新建自定义分组', back: '返回分组列表',
     empty: '还没有自定义分组', unavailable: '暂时无法加载自定义分组和来源',
     active: '启用', disabled: '停用', name: '名称', example: '例如：酒馆统一模型',
@@ -658,8 +659,8 @@ export default {
       time: '时间', model: '模型', endpoint: '端点', status: '状态码',
       category: '分类', platform: '平台', message: '错误信息',
       keyName: 'Key 名称', keyDeleted: '已删除', allKeys: '全部 Key',
-      modelPlaceholder: '搜索模型', allCategories: '全部分类', allStatuses: '全部状态码',
-      clearModel: '清除模型筛选', useCustomModel: '使用自定义模型名称',
+      modelPlaceholder: '搜索模型', useCustomModel: '使用此模型', clearModel: '清除模型筛选',
+      allCategories: '全部分类', allStatuses: '全部状态码',
       empty: '暂无错误请求', failedToLoad: '加载错误请求失败',
       clientCanceledHint: '客户端连接在响应完成前取消或中断，可能由超时或网络断开导致。HTTP 状态不代表流已完整结束，费用请查看用量记录。',
       downstreamStatus: '客户端 HTTP 状态',

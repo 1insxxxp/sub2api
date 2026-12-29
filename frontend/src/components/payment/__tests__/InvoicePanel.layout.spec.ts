@@ -10,4 +10,13 @@ describe('InvoicePanel layout', () => {
     expect(source).not.toMatch(/class="[^"]*\bfixed\b/)
     expect(source).toMatch(/\.invoice-meta\s*\{/)
   })
+
+  it('collects a recipient email and explains the delivery window', () => {
+    expect(source).toContain('recipient_email')
+    expect(source).toContain('billing.processingWindow')
+  })
+
+  it('uses Passion record surfaces for administrator review entries', () => {
+    expect(source).toContain('PRecordCard')
+  })
 })

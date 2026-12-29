@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 import PlanEditDialog from '../PlanEditDialog.vue'
 import type { AdminGroup } from '@/types'
+import type { SubscriptionPlan } from '@/types/payment'
+import { adminPaymentAPI } from '@/api/admin/payment'
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
@@ -29,14 +31,14 @@ vi.mock('@/api/admin/payment', () => ({
   },
 }))
 
-const BaseDialogStub = defineComponent({
-  name: 'BaseDialog',
+const DialogStub = defineComponent({
+  name: 'PDialog',
   props: {
-    show: Boolean,
+    open: Boolean,
     title: String,
     width: String,
   },
-  template: '<div v-if="show"><slot /><slot name="footer" /></div>',
+  template: '<div v-if="open"><slot /><slot name="footer" /></div>',
 })
 
 const SelectStub = defineComponent({
@@ -53,7 +55,7 @@ const SelectStub = defineComponent({
   setup(_props, { emit }) {
     const onChange = (event: Event) => {
       const value = (event.target as HTMLSelectElement).value
-      emit('update:modelValue', value === '' ? null : Number(value))
+      emit('update:modelValue', value === '' ? null : Number.isFinite(Number(value)) ? Number(value) : value)
     }
     return { onChange }
   },
@@ -116,21 +118,23 @@ const groupFixture = (overrides: Partial<AdminGroup>): AdminGroup => ({
 function mountDialog({
   groups = [],
   paymentConfig = null,
+  plan = null,
 }: {
   groups?: AdminGroup[]
   paymentConfig?: Record<string, unknown> | null
+  plan?: SubscriptionPlan | null
 } = {}) {
   return mount(PlanEditDialog, {
     props: {
       show: true,
-      plan: null,
+      plan,
       groups,
       paymentConfig,
     },
     global: {
       stubs: {
-        BaseDialog: BaseDialogStub,
-        Select: SelectStub,
+        PDialog: DialogStub,
+        PSelect: SelectStub,
         Icon: true,
         GroupBadge: true,
       },
@@ -139,6 +143,7 @@ function mountDialog({
 }
 
 describe('PlanEditDialog', () => {
+  beforeEach(() => { vi.clearAllMocks() })
   it('shows CNY channel charge using the configured subscription rate and fee', async () => {
     const wrapper = mountDialog({
       paymentConfig: {
@@ -147,7 +152,7 @@ describe('PlanEditDialog', () => {
       },
     })
 
-    await wrapper.find('input[type="number"]').setValue('9.99')
+    await wrapper.get('#plan-price').setValue('9.99')
 
     expect(wrapper.text()).toContain('preview')
     expect(wrapper.text()).toContain('¥71.43')
@@ -163,7 +168,7 @@ describe('PlanEditDialog', () => {
       },
     })
 
-    await wrapper.find('input[type="number"]').setValue('9.99')
+    await wrapper.get('#plan-price').setValue('9.99')
 
     expect(wrapper.text()).not.toContain('preview')
     expect(wrapper.text()).not.toContain('¥71.43')
@@ -192,5 +197,56 @@ describe('PlanEditDialog', () => {
 
     expect(options).toContain('OpenAI + Claude + Gemini + Grok — composite (1.2x)')
     expect(options).not.toContain('Standard OpenAI — openai (1x)')
+  })
+
+  it('keeps labels attached to fields and uses the shared sale switch', async () => {
+    const wrapper = mountDialog()
+    for (const field of ['name', 'description', 'price', 'original-price', 'validity', 'sort-order', 'currency', 'features']) {
+      expect(wrapper.get(`label[for="plan-${field}"]`).exists()).toBe(true)
+      expect(wrapper.get(`#plan-${field}`).element.tagName).toMatch(/INPUT|TEXTAREA/)
+    }
+    const saleSwitch = wrapper.get('[role="switch"]')
+    expect(saleSwitch.attributes('aria-checked')).toBe('true')
+    await saleSwitch.trigger('click')
+    expect(saleSwitch.attributes('aria-checked')).toBe('false')
+    expect(wrapper.get('button[form="plan-form"]').attributes('type')).toBe('submit')
+  })
+
+  it('preserves the existing create payload, currency normalization and feature lines', async () => {
+    const wrapper = mountDialog({ groups: [groupFixture({ id: 10 })] })
+    await wrapper.get('#plan-name').setValue('Monthly plan')
+    await wrapper.get('#plan-group').setValue('10')
+    await wrapper.get('#plan-description').setValue('Subscription')
+    await wrapper.get('#plan-price').setValue('9.99')
+    await wrapper.get('#plan-original-price').setValue('19.99')
+    await wrapper.get('#plan-validity').setValue('2')
+    await wrapper.get('#plan-validity-unit').setValue('months')
+    await wrapper.get('#plan-sort-order').setValue('3')
+    await wrapper.get('#plan-currency').setValue('cny')
+    await wrapper.get('#plan-features').setValue('  First feature  \n\nSecond feature')
+    await wrapper.get('[role="switch"]').trigger('click')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(adminPaymentAPI.createPlan).toHaveBeenCalledWith({
+      name: 'Monthly plan', group_id: 10, description: 'Subscription', price: 9.99,
+      original_price: 19.99, validity_days: 2, validity_unit: 'months', sort_order: 3,
+      currency: 'CNY', for_sale: false, features: 'First feature\nSecond feature',
+    })
+    expect(wrapper.emitted('saved')).toHaveLength(1)
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('loads an existing plan when the editor is initially open and retains its ID on save', async () => {
+    const plan = {
+      id: 42, name: 'Existing', description: 'Existing subscription', group_id: 10,
+      price: 12, currency: 'USD', validity_days: 30, validity_unit: 'days', for_sale: true,
+      features: ['Support'],
+    } as SubscriptionPlan
+    const wrapper = mountDialog({ plan, groups: [groupFixture({ id: 10 })] })
+    expect((wrapper.get('#plan-name').element as HTMLInputElement).value).toBe('Existing')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(adminPaymentAPI.updatePlan).toHaveBeenCalledWith(42, expect.objectContaining({ name: 'Existing', price: 12, features: 'Support' }))
+    expect(adminPaymentAPI.createPlan).not.toHaveBeenCalled()
   })
 })

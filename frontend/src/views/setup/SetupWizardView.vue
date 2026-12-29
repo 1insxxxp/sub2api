@@ -18,7 +18,8 @@
               <PInput :id="field.controlId" v-model="formData.database.host" placeholder="localhost" autocomplete="off" spellcheck="false" required />
             </PFormField>
             <PFormField id="database-port" v-slot="field" :label="t('setup.database.port')" required>
-              <div class="p-input"><input :id="field.controlId" v-model.number="formData.database.port" type="number" min="1" max="65535" step="1" required /></div>
+              <PNumberInput :id="field.controlId" :model-value="formData.database.port" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
+                :min="1" :max="65535" :step="1" :precision="0" required @update:model-value="formData.database.port = $event ?? Number.NaN" />
             </PFormField>
             <PFormField id="database-user" v-slot="field" :label="t('setup.database.username')" required>
               <PInput :id="field.controlId" v-model="formData.database.user" autocomplete="off" spellcheck="false" required />
@@ -45,7 +46,8 @@
               <PInput :id="field.controlId" v-model="formData.redis.host" placeholder="localhost" autocomplete="off" spellcheck="false" required />
             </PFormField>
             <PFormField id="redis-port" v-slot="field" :label="t('setup.redis.port')" required>
-              <div class="p-input"><input :id="field.controlId" v-model.number="formData.redis.port" type="number" min="1" max="65535" step="1" required /></div>
+              <PNumberInput :id="field.controlId" :model-value="formData.redis.port" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
+                :min="1" :max="65535" :step="1" :precision="0" required @update:model-value="formData.redis.port = $event ?? Number.NaN" />
             </PFormField>
             <PFormField id="redis-user" v-slot="field" :label="t('setup.redis.username')">
               <PInput :id="field.controlId" v-model="formData.redis.username" autocomplete="off" spellcheck="false" :placeholder="t('setup.redis.usernamePlaceholder')" />
@@ -54,7 +56,8 @@
               <PInput :id="field.controlId" v-model="formData.redis.password" type="password" autocomplete="new-password" />
             </PFormField>
             <PFormField id="redis-db" v-slot="field" :label="t('setup.redis.database')" required>
-              <div class="p-input"><input :id="field.controlId" v-model.number="formData.redis.db" type="number" min="0" step="1" required /></div>
+              <PNumberInput :id="field.controlId" :model-value="formData.redis.db" :aria-invalid="field.invalid" :aria-describedby="field.describedBy"
+                :min="0" :step="1" :precision="0" required @update:model-value="formData.redis.db = $event ?? Number.NaN" />
             </PFormField>
             <div class="setup-tls">
               <PSwitch v-model="formData.redis.enable_tls" :label="t('setup.redis.enableTls')" aria-describedby="tls-help" />
@@ -118,7 +121,7 @@ import { ref, reactive, computed, nextTick, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { testDatabase, testRedis, install, type InstallRequest } from '@/api/setup'
 import { buildGatewayUrl } from '@/api/client'
-import { PBadge, PButton, PFormField, PIcon, PInlineAlert, PInput, PPageHeader, PSelect, PSpinner, PSwitch } from '@/components/passion'
+import { PBadge, PButton, PFormField, PIcon, PInlineAlert, PInput, PNumberInput, PPageHeader, PSelect, PSpinner, PSwitch } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
 import PublicLogo from '@/components/layout/PublicLogo.vue'
 import PublicPreferences from '@/components/layout/PublicPreferences.vue'
@@ -361,7 +364,7 @@ onBeforeUnmount(() => {
 main { max-width: var(--p-layout-form-max); margin-inline: auto; padding-block: var(--p-space-40); }
 .setup-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; padding: 0; margin: var(--p-space-24) 0; }
 .setup-steps li { padding-block: var(--p-space-12); border-block-end: 2px solid var(--p-color-border-subtle); color: var(--p-color-text-secondary); font: var(--p-type-label); }
-.setup-steps li[aria-current] { border-color: var(--p-color-brand); color: var(--p-color-brand); font-weight: 600; }
+.setup-steps li[aria-current] { border-color: var(--p-color-text); color: var(--p-color-text); font-weight: 600; }
 .setup-steps li[data-complete=true] { border-color: var(--p-color-success); }
 .step-index { width: var(--p-space-24); height: var(--p-space-24); display: grid; place-items: center; flex: none; }
 .setup-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--p-space-12); }

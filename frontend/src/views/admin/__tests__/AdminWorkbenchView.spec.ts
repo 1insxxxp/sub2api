@@ -285,7 +285,7 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     })
   })
 
-  it('keeps compact navigation without a duplicate balance or page hero', async () => {
+  it('keeps compact navigation with one shared page header and no duplicate balance', async () => {
     const wrapper = mountWorkbench()
     await flushPromises()
 
@@ -293,8 +293,8 @@ describe('AdminWorkbenchView balance transfer codes', () => {
     expect(navigation.get('[role="tablist"]').findAll('[role="tab"]')).toHaveLength(3)
     expect(wrapper.find('[data-test="workbench-balance"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('adminWorkbench.currentBalance')
-    expect(wrapper.find('h1').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('adminWorkbench.description')
+    expect(wrapper.find('h1').text()).toBe('adminWorkbench.title')
+    expect(wrapper.text()).toContain('adminWorkbench.description')
     expect(wrapper.get('.admin-workbench-console').classes()).not.toContain('px-3')
 
     await openBalanceTab(wrapper)

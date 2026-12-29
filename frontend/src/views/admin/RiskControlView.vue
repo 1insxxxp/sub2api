@@ -5,18 +5,18 @@
       <PErrorState v-else-if="loadFailed" :title="t('admin.riskControl.loadFailed')" :message="loadFailed"
         retryable :retry-label="t('common.retry')" @retry="loadAll" />
       <template v-else>
-        <header class="risk-line" data-test="risk-control-action-toolbar">
-          <div class="risk-legend">
-            <PBadge v-if="!status?.risk_control_enabled" tone="warning">{{ t('admin.riskControl.riskSwitchOff') }}</PBadge>
-            <span data-test="active-audit-engine">{{ t('admin.riskControl.activeEngine', { engine: engineLabel(status?.engine ?? savedEngine) }) }}</span>
-          </div>
-          <div class="p-actions">
+        <PPageHeader :title="t('admin.riskControl.title')" :description="t('admin.riskControl.description')">
+          <template #actions>
+            <div class="risk-legend">
+              <PBadge v-if="!status?.risk_control_enabled" tone="warning">{{ t('admin.riskControl.riskSwitchOff') }}</PBadge>
+              <span data-test="active-audit-engine">{{ t('admin.riskControl.activeEngine', { engine: engineLabel(status?.engine ?? savedEngine) }) }}</span>
+            </div>
             <PIconButton icon="refresh" :loading="statusLoading" :label="t('admin.riskControl.refreshStatus')" @click="loadStatus(false)" />
             <PButton variant="primary" @click="openSettings">
               <Icon name="cog" size="sm" />{{ t('admin.riskControl.openSettings') }}
             </PButton>
-          </div>
-        </header>
+          </template>
+        </PPageHeader>
         <PInlineAlert v-if="runtimeEnabled && status?.pre_block_api_key_available_count === 0" tone="warning">
           {{ t('admin.riskControl.engineUnavailable') }}
         </PInlineAlert>
@@ -161,8 +161,10 @@
               </template>
             </PRecordCard>
           </div>
-          <Pagination v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size"
-            @update:page="onPageChange" @update:pageSize="onPageSizeChange" />
+          <PPagination v-if="pagination.total > 0" :page="pagination.page" :total="pagination.total" :page-size="pagination.page_size"
+            :page-size-options="getConfiguredTablePageSizeOptions()" :label="t('admin.riskControl.records')"
+            :previous-label="t('pagination.previous')" :next-label="t('pagination.next')" :size-label="t('pagination.perPage')"
+            :page-label="page => t('pagination.goToPage', { page })" @update:page="onPageChange" @update:page-size="onPageSizeChange" />
         </section>
 
         <PSettingsSection data-test="auth-ip-guard-card" :title="t('admin.riskControl.authIPTitle')" :description="t('admin.riskControl.authIPHint')" :saving="authIPSaving">
@@ -231,21 +233,11 @@
                     <PInput v-model.trim="configForm.model" data-test="audit-model" type="text"  :placeholder="configForm.engine === 'typesafe' ? 'jev-latest' : 'omni-moderation-latest'" />
                   </label>
                 </div>
-                <div>
-                  <label class="input-label">{{ t('admin.riskControl.timeoutMs') }}</label>
-                  <input :aria-label="t('admin.riskControl.timeoutMs')" v-model.number="configForm.timeout_ms" type="number" min="500" max="30000" class="input" />
-                </div>
-                <div>
-                  <label class="input-label">{{ t('admin.riskControl.retryCount') }}</label>
-                  <input :aria-label="t('admin.riskControl.retryCount')" v-model.number="configForm.retry_count" type="number" min="0" max="5" class="input" />
-                </div>
-                <div>
-                  <label class="input-label">{{ t('admin.riskControl.sampleRate') }}</label>
-                  <div class="relative">
-                    <input v-model.number="configForm.sample_rate" type="number" min="0" max="100" step="1" class="input pr-8" />
-                    <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">%</span>
-                  </div>
-                </div>
+                <PNumberInput v-model="configForm.timeout_ms" :label="t('admin.riskControl.timeoutMs')" :min="500" :max="30000" :precision="0" />
+                <PNumberInput v-model="configForm.retry_count" :label="t('admin.riskControl.retryCount')" :min="0" :max="5" :precision="0" />
+                <PNumberInput v-model="configForm.sample_rate" :label="t('admin.riskControl.sampleRate')" :min="0" :max="100" :step="1" :precision="0">
+                  <template #suffix><span class="p-help">%</span></template>
+                </PNumberInput>
                 <div>
                   <label class="input-label">{{ t('admin.riskControl.proxy') }}</label>
                   <ProxySelector v-model="configForm.proxy_id" :proxies="proxies" />
@@ -325,13 +317,8 @@
                         </button>
                       </div>
                     </div>
-                    <textarea
-                      v-model="configForm.api_keys_text"
-                      class="input min-h-44 resize-y font-mono text-sm"
-                      :placeholder="apiKeysPlaceholder"
-                      autocomplete="new-password"
-                      :disabled="configForm.clear_api_key"
-                    ></textarea>
+                    <PTextarea v-model="configForm.api_keys_text" :rows="8" class="min-h-44 resize-y font-mono text-sm"
+                      :placeholder="apiKeysPlaceholder" autocomplete="new-password" :disabled="configForm.clear_api_key" />
                     <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                       <span class="inline-flex rounded-md bg-gray-100 px-2 py-1 dark:bg-dark-700">
                         {{ t('admin.riskControl.inputApiKeyCount', { count: inputApiKeyCount }) }}
@@ -366,11 +353,9 @@
                           {{ t('admin.riskControl.clearAuditTest') }}
                         </button>
                       </div>
-                      <textarea
-                        v-model="moderationTestPrompt"
-                        class="input min-h-24 resize-y text-sm"
-                        :placeholder="t('admin.riskControl.auditTestPromptPlaceholder')"
-                      ></textarea>
+                      <PTextarea v-model="moderationTestPrompt" :rows="4" class="min-h-24 resize-y text-sm"
+                        :aria-label="t('admin.riskControl.auditTestPromptPlaceholder')"
+                        :placeholder="t('admin.riskControl.auditTestPromptPlaceholder')" />
                       <div
                         class="mt-3 rounded-xl border border-dashed border-blue-200/70 bg-white/75 p-3 shadow-sm dark:border-blue-500/20 dark:bg-white/[0.03]"
                         @dragover.prevent
@@ -555,7 +540,8 @@
               <div v-if="!configForm.all_groups" class="space-y-4">
                 <div class="relative">
                   <Icon name="search" size="sm" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <input v-model.trim="groupSearch" type="search" class="input pl-9" :placeholder="t('admin.riskControl.searchGroups')" />
+                  <PSearchInput v-model="groupSearch" :label="t('admin.riskControl.searchGroups')" :clear-label="t('common.clear')"
+                    :placeholder="t('admin.riskControl.searchGroups')" />
                 </div>
                 <div class="grid max-h-[420px] grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2 xl:grid-cols-3">
                   <button
@@ -635,14 +621,8 @@
             </div>
 
             <div v-else-if="activeSettingsTab === 'runtime'" class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <div>
-                <label class="input-label">{{ t('admin.riskControl.workerCount') }}</label>
-                <input :aria-label="t('admin.riskControl.workerCount')" v-model.number="configForm.worker_count" type="number" min="1" max="32" class="input" />
-              </div>
-              <div>
-                <label class="input-label">{{ t('admin.riskControl.queueSize') }}</label>
-                <input :aria-label="t('admin.riskControl.queueSize')" v-model.number="configForm.queue_size" type="number" min="100" max="100000" class="input" />
-              </div>
+              <PNumberInput v-model="configForm.worker_count" :label="t('admin.riskControl.workerCount')" :min="1" :max="32" :precision="0" />
+              <PNumberInput v-model="configForm.queue_size" :label="t('admin.riskControl.queueSize')" :min="100" :max="100000" :precision="0" />
               <div class="risk-toggle">
                   <PSwitch v-model="configForm.record_non_hits" :label="t('admin.riskControl.recordNonHits')" />
                   <p class="p-help">{{ t('admin.riskControl.recordNonHitsHint') }}</p>
@@ -671,12 +651,8 @@
                     </button>
                   </div>
                   <div class="mt-3 flex flex-col gap-2 sm:flex-row">
-                    <input
-                      v-model.trim="flaggedHashInput"
-                      type="text"
-                      class="input font-mono text-sm"
-                      :placeholder="t('admin.riskControl.flaggedHashPlaceholder')"
-                    />
+                    <PInput v-model.trim="flaggedHashInput" type="text" class="font-mono text-sm"
+                      :aria-label="t('admin.riskControl.flaggedHashPlaceholder')" :placeholder="t('admin.riskControl.flaggedHashPlaceholder')" />
                     <button
                       type="button"
                       class="btn btn-secondary inline-flex items-center justify-center gap-2"
@@ -693,10 +669,7 @@
 
             <div v-else-if="activeSettingsTab === 'response'" class="space-y-5">
               <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                <div>
-                  <label class="input-label">{{ t('admin.riskControl.blockStatus') }}</label>
-                  <input :aria-label="t('admin.riskControl.blockStatus')" v-model.number="configForm.block_status" type="number" min="400" max="599" class="input" />
-                </div>
+                <PNumberInput v-model="configForm.block_status" :label="t('admin.riskControl.blockStatus')" :min="400" :max="599" :precision="0" />
                 <div>
                   <label class="input-label">{{ t('admin.riskControl.blockMessage') }}
                     <PInput v-model.trim="configForm.block_message" type="text"  />
@@ -714,14 +687,8 @@
                   <PSwitch v-model="configForm.cyber_policy_exclude_from_ban_count" :label="t('admin.riskControl.cyberPolicyExcludeBan')" />
                   <p class="p-help">{{ t('admin.riskControl.cyberPolicyExcludeBanHint') }}</p>
                 </div>
-                <div>
-                  <label class="input-label">{{ t('admin.riskControl.banThreshold') }}</label>
-                  <input :aria-label="t('admin.riskControl.banThreshold')" v-model.number="configForm.ban_threshold" type="number" min="1" max="1000" class="input" />
-                </div>
-                <div>
-                  <label class="input-label">{{ t('admin.riskControl.violationWindowHours') }}</label>
-                  <input :aria-label="t('admin.riskControl.violationWindowHours')" v-model.number="configForm.violation_window_hours" type="number" min="1" max="8760" class="input" />
-                </div>
+                <PNumberInput v-model="configForm.ban_threshold" :label="t('admin.riskControl.banThreshold')" :min="1" :max="1000" :precision="0" />
+                <PNumberInput v-model="configForm.violation_window_hours" :label="t('admin.riskControl.violationWindowHours')" :min="1" :max="8760" :precision="0" />
               </div>
             </div>
 
@@ -763,22 +730,11 @@
                     </span>
                   </div>
                   <div class="mt-3">
-                    <label class="sr-only" :for="`risk-threshold-${row.category}`">
-                      {{ t('admin.riskControl.riskThresholdPercent') }}
-                    </label>
-                    <div class="relative">
-                      <input
-                        :id="`risk-threshold-${row.category}`"
-                        v-model.number="configForm.thresholds[row.category]"
-                        :data-test="`risk-threshold-${row.category}`"
-                        type="number"
-                        min="0"
-                        max="100"
-                        step="0.1"
-                        class="input pr-8 font-mono"
-                      />
-                      <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">%</span>
-                    </div>
+                    <PNumberInput :id="`risk-threshold-${row.category}`" v-model="configForm.thresholds[row.category]"
+                      :data-test="`risk-threshold-${row.category}`" :label="t('admin.riskControl.riskThresholdPercent')"
+                      :min="0" :max="100" :step="0.1" :precision="1" class="font-mono">
+                      <template #suffix><span class="p-help">%</span></template>
+                    </PNumberInput>
                   </div>
                 </div>
               </div>
@@ -836,12 +792,9 @@
                     {{ t('admin.riskControl.blockedKeywordCount', { count: blockedKeywordCount }) }}
                   </span>
                 </div>
-                <textarea
-                  v-model="configForm.blocked_keywords_text"
-                  class="input min-h-52 resize-y font-mono text-sm"
-                  :placeholder="t('admin.riskControl.blockedKeywordsPlaceholder')"
-                  :disabled="configForm.keyword_blocking_mode === 'api_only'"
-                ></textarea>
+                <PTextarea v-model="configForm.blocked_keywords_text" :rows="10" class="min-h-52 resize-y font-mono text-sm"
+                  :aria-label="t('admin.riskControl.blockedKeywords')" :placeholder="t('admin.riskControl.blockedKeywordsPlaceholder')"
+                  :disabled="configForm.keyword_blocking_mode === 'api_only'" />
                 <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
                   {{ t('admin.riskControl.blockedKeywordsLimit', { max: blockedKeywordMax }) }}
                 </p>
@@ -849,14 +802,8 @@
             </div>
 
             <div v-else class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <div>
-                <label class="input-label">{{ t('admin.riskControl.hitRetentionDays') }}</label>
-                <input :aria-label="t('admin.riskControl.hitRetentionDays')" v-model.number="configForm.hit_retention_days" type="number" min="1" max="3650" class="input" />
-              </div>
-              <div>
-                <label class="input-label">{{ t('admin.riskControl.nonHitRetentionDays') }}</label>
-                <input :aria-label="t('admin.riskControl.nonHitRetentionDays')" v-model.number="configForm.non_hit_retention_days" type="number" min="1" max="3" class="input" />
-              </div>
+              <PNumberInput v-model="configForm.hit_retention_days" :label="t('admin.riskControl.hitRetentionDays')" :min="1" :max="3650" :precision="0" />
+              <PNumberInput v-model="configForm.non_hit_retention_days" :label="t('admin.riskControl.nonHitRetentionDays')" :min="1" :max="3" :precision="0" />
               <div class="admin-form-section text-sm text-gray-500 dark:text-gray-400 lg:col-span-2">
                 <div class="flex flex-wrap items-center gap-3">
                   <Icon name="database" size="md" class="text-gray-400" />
@@ -952,13 +899,12 @@ import { computed, onMounted, onUnmounted, reactive, ref, toRaw } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import {
   PBadge, PButton, PCombobox, PDialog, PEmptyState, PErrorState, PIconButton, PInlineAlert,
-  PInput, PNumberInput, PProgress, PRecordCard, PSearchInput, PSelect, PSettingsSection,
-  PSkeleton, PStat, PSwitch, PTable, PTabs, type Tone,
+  PInput, PNumberInput, PPageHeader, PPagination, PProgress, PRecordCard, PSearchInput, PSelect, PSettingsSection,
+  PSkeleton, PStat, PSwitch, PTable, PTabs, PTextarea, type Tone,
 } from '@/components/passion'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
-import Pagination from '@/components/common/Pagination.vue'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import RiskControlExcludedAccountsSelector from '@/components/admin/RiskControlExcludedAccountsSelector.vue'
 import ProxySelector from '@/components/common/ProxySelector.vue'
@@ -984,6 +930,7 @@ import type { AdminGroup, Proxy } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime as formatDateTimeValue } from '@/utils/format'
+import { getConfiguredTablePageSizeOptions } from '@/utils/tablePreferences'
 
 type SettingsTab = 'basic' | 'scope' | 'runtime' | 'response' | 'riskThresholds' | 'retention' | 'keywords'
 type WorkerSlotState = 'active' | 'idle' | 'disabled'

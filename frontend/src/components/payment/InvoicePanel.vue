@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { invoices, invoiceQuote, money, type BillableOrder, type Invoice, type ReviewResult } from '@/api/invoices'
-import { PButton, PCheckbox, PDialog, PEmptyState, PErrorState, PFormField, PIconButton, PInput, PSegmentedControl, PSkeleton, PTextarea } from '@/components/passion'
+import { PButton, PCheckbox, PDialog, PEmptyState, PErrorState, PFormField, PIconButton, PInlineAlert, PInput, PRecordCard, PSegmentedControl, PSkeleton, PStatusBadge, PTextarea } from '@/components/passion'
 
 const props = defineProps<{ mode: 'apply' | 'records' | 'review' }>()
 const emit = defineEmits<{ submitted: [] }>()
@@ -20,6 +20,7 @@ const quote = computed(() => invoiceQuote(selected.value))
 const balance = computed(() => auth.user?.balance ?? 0)
 const title = ref('')
 const taxId = ref('')
+const recipientEmail = ref('')
 const open = ref(false)
 const reviewing = ref<Invoice>()
 const note = ref('')
@@ -27,8 +28,11 @@ const busy = ref(false)
 const loading = ref(false)
 const failed = ref(false)
 const error = ref('')
-const valid = computed(() => !!title.value.trim() && /^[a-z0-9]{6,32}$/i.test(taxId.value.trim()) && quote.value.debit > 0 && balance.value >= quote.value.debit)
+const validEmail = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail.value.trim()))
+const valid = computed(() => !!title.value.trim() && /^[a-z0-9]{6,32}$/i.test(taxId.value.trim()) && validEmail.value &&
+  quote.value.currency === 'CNY' && quote.value.debit > 0 && balance.value >= quote.value.debit)
 const date = (value: string) => new Date(value).toLocaleDateString(locale.value)
+const statusTone = (status: Invoice['status']) => status === 'issued' ? 'success' : status === 'rejected' ? 'danger' : 'warning'
 let request = 0
 async function load() {
   const id = ++request
@@ -50,7 +54,7 @@ watch([() => props.mode, filter], load, { immediate: true })
 
 function select(order: BillableOrder, checked: boolean) {
   if (!checked) chosen.value = chosen.value.filter(id => id !== order.id)
-  else if (chosen.value.length < 100 && (!chosen.value.length || quote.value.currency === order.currency)) chosen.value.push(order.id)
+  else if (order.currency === 'CNY' && chosen.value.length < 100 && (!chosen.value.length || quote.value.currency === order.currency)) chosen.value.push(order.id)
 }
 
 async function submit() {
@@ -58,7 +62,7 @@ async function submit() {
   busy.value = true
   error.value = ''
   try {
-    await invoices.create(chosen.value, title.value.trim(), taxId.value.trim().toUpperCase())
+    await invoices.create(chosen.value, title.value.trim(), taxId.value.trim().toUpperCase(), recipientEmail.value.trim())
     open.value = false
     app.showSuccess(t('billing.submitted'))
     emit('submitted')
@@ -69,7 +73,9 @@ async function submit() {
       open.value = false
       app.showError(t('billing.changed'))
       await load()
-    } else error.value = t(reason === 'INVOICE_BALANCE_INSUFFICIENT' ? 'billing.insufficient' : 'common.operationFailed')
+    } else if (reason === 'INVOICE_BALANCE_INSUFFICIENT') error.value = t('billing.insufficient')
+    else if (reason === 'INVOICE_CURRENCY_UNSUPPORTED') error.value = t('billing.currencyUnsupported')
+    else error.value = t('common.operationFailed')
   } finally { busy.value = false }
 }
 
@@ -93,7 +99,7 @@ async function review(result: ReviewResult) {
       <PSegmentedControl v-if="mode === 'review'" v-model="filter" :label="t('nav.invoiceReview')"
         :options="['pending', 'issued', 'rejected'].map(value => ({ value, label: t(`billing.${value}`) }))" />
       <template v-else-if="mode === 'apply'">
-        <span>{{ t('billing.selected', { count: chosen.length }) }} <strong v-if="chosen.length">{{ money(quote.amount, quote.currency) }} {{ quote.currency }}</strong></span>
+        <span>{{ t('billing.selected', { count: chosen.length }) }} <strong v-if="chosen.length">{{ money(quote.baseAmount, quote.currency) }} {{ quote.currency }}</strong></span>
         <PButton variant="primary" :disabled="!chosen.length || loading" @click="error = ''; open = true">{{ t('billing.apply') }}</PButton>
       </template>
       <PIconButton icon="refresh" :label="t('common.refresh')" :loading="loading" @click="load" />
@@ -108,27 +114,50 @@ async function review(result: ReviewResult) {
           <thead><tr><th>{{ t('billing.number') }}</th><th>{{ t('billing.time') }}</th><th>{{ t('billing.paid') }}</th></tr></thead>
           <tbody><tr v-for="order in orders" :key="order.id" :class="{ chosen: chosen.includes(order.id) }">
             <td><PCheckbox :model-value="chosen.includes(order.id)" :label="`#${order.id}`"
-              :disabled="!chosen.includes(order.id) && (chosen.length >= 100 || (chosen.length > 0 && quote.currency !== order.currency))"
+              :disabled="!chosen.includes(order.id) && (order.currency !== 'CNY' || chosen.length >= 100 || (chosen.length > 0 && quote.currency !== order.currency))"
               @update:model-value="select(order, $event)" /></td>
             <td>{{ date(order.created_at) }}</td><td>{{ money(order.paid_amount, order.currency) }} {{ order.currency }}</td>
           </tr></tbody>
         </table>
       </template>
     </template>
-    <PEmptyState v-else-if="!records.length" :title="t('billing.noRecords')" illustration="empty" />
-    <article v-for="item in !loading && !failed && mode !== 'apply' ? records : []" :key="item.id">
-      <div class="record">
-        <div><strong>{{ item.title }}</strong><p class="muted">#{{ item.id }} · {{ date(item.created_at) }} · {{ item.taxpayer_id }}</p></div>
-        <div><strong>{{ money(item.invoice_amount, item.currency) }} {{ item.currency }}</strong><p>{{ t(`billing.${item.status}`) }}</p></div>
-        <PButton v-if="mode === 'review' && item.status === 'pending'" @click="reviewing = item; note = ''; error = ''">{{ t('billing.review') }}</PButton>
+    <template v-else>
+      <PEmptyState v-if="!records.length" :title="t('billing.noRecords')" illustration="empty" />
+      <div v-else class="invoice-records">
+        <PRecordCard v-for="item in records" :key="item.id" class="invoice-record">
+          <template #identity>
+            <div class="invoice-record-identity">
+              <strong>{{ item.title }}</strong>
+              <span v-if="mode === 'review'">{{ t('billing.user') }} {{ item.user_id }} · {{ item.recipient_email || '—' }}</span>
+              <span v-else>{{ item.recipient_email || '—' }}</span>
+              <span>{{ item.taxpayer_id }}</span>
+            </div>
+          </template>
+          <template #status><PStatusBadge :tone="statusTone(item.status)" :label="t(`billing.${item.status}`)" /></template>
+          <template #summary>
+            <dl class="invoice-record-summary">
+              <div><dt>{{ t('billing.invoiceTotal') }}</dt><dd>{{ money(item.invoice_amount, item.currency) }} {{ item.currency }}</dd></div>
+              <div><dt>{{ t('billing.fee') }}</dt><dd>{{ money(item.fee_amount, item.currency) }} {{ item.currency }}</dd></div>
+              <div><dt>{{ t('billing.debit') }}</dt><dd>{{ money(item.balance_deduction) }}</dd></div>
+            </dl>
+          </template>
+          <template #details>
+            <div class="invoice-record-details">
+              <span>{{ t('billing.number') }} #{{ item.order_ids.join(', #') }}</span>
+              <span>{{ date(item.created_at) }}</span>
+              <p v-if="item.admin_note">{{ item.admin_note }}</p>
+            </div>
+          </template>
+          <template #actions>
+            <PButton v-if="mode === 'review' && item.status === 'pending'" @click="reviewing = item; note = ''; error = ''">{{ t('billing.review') }}</PButton>
+          </template>
+        </PRecordCard>
       </div>
-      <p class="muted">{{ t('billing.number') }} #{{ item.order_ids.join(', #') }} · {{ t('billing.fee') }} {{ money(item.balance_deduction) }}</p>
-      <p v-if="item.admin_note">{{ item.admin_note }}</p>
-    </article>
+    </template>
 
     <PDialog v-model:open="open" :title="t('billing.apply')" width="wide" :close-label="t('common.close')" :dismissible="!busy">
       <form id="invoice-request" class="invoice-form" @submit.prevent="submit">
-        <div class="summary"><strong>{{ t('billing.selected', { count: selected.length }) }}</strong><strong>{{ money(quote.amount, quote.currency) }} {{ quote.currency }}</strong></div>
+        <div class="summary"><strong>{{ t('billing.selected', { count: selected.length }) }}</strong><strong>{{ money(quote.baseAmount, quote.currency) }} {{ quote.currency }}</strong></div>
         <div class="chips"><code v-for="o in selected" :key="o.id">#{{ o.id }} · {{ money(o.paid_amount, o.currency) }}</code></div>
         <dl class="invoice-meta"><div><dt>{{ t('billing.type') }}</dt><dd>{{ t('billing.ordinary') }}</dd></div><div><dt>{{ t('billing.item') }}</dt><dd>{{ t('billing.service') }}</dd></div><div><dt>{{ t('billing.rate') }}</dt><dd>5%</dd></div></dl>
         <div class="fields">
@@ -138,14 +167,20 @@ async function review(result: ReviewResult) {
           <PFormField id="invoice-tax-id" v-slot="{ controlId }" :label="t('billing.taxId')" required>
             <PInput :id="controlId" v-model="taxId" required maxlength="32" :placeholder="t('billing.taxHint')" :disabled="busy" />
           </PFormField>
+          <PFormField id="invoice-recipient-email" v-slot="{ controlId }" :label="t('billing.recipientEmail')" :help="t('billing.recipientEmailHint')" required>
+            <PInput :id="controlId" v-model="recipientEmail" type="email" required maxlength="254" autocomplete="email" :disabled="busy" />
+          </PFormField>
         </div>
         <dl class="preview">
-          <div><dt>{{ t('billing.amount') }}</dt><dd>{{ money(quote.amount, quote.currency) }}</dd></div>
+          <div><dt>{{ t('billing.paidAmount') }}</dt><dd>{{ money(quote.baseAmount, quote.currency) }}</dd></div>
           <div><dt>{{ t('billing.fee') }} (5%)</dt><dd>{{ money(quote.fee, quote.currency) }}</dd></div>
-          <div><dt>{{ t('billing.debit') }}</dt><dd><strong>-{{ money(quote.debit) }}</strong></dd></div>
+          <div><dt>{{ t('billing.invoiceTotal') }}</dt><dd><strong>{{ money(quote.amount, quote.currency) }}</strong></dd></div>
+          <div><dt>{{ t('billing.feeDebit') }}</dt><dd><strong>-{{ money(quote.debit) }}</strong></dd></div>
           <div><dt>{{ t('billing.available') }}</dt><dd>{{ money(balance) }} → {{ money(balance - quote.debit) }}</dd></div>
         </dl>
         <p class="muted">{{ t('billing.rateHint') }}</p>
+        <PInlineAlert tone="info">{{ t('billing.processingWindow') }}</PInlineAlert>
+        <PInlineAlert v-if="quote.currency !== 'CNY'" tone="warning">{{ t('billing.currencyUnsupported') }}</PInlineAlert>
         <p v-if="error || balance < quote.debit" role="alert">{{ error || t('billing.insufficient') }}</p>
       </form>
       <template #footer>
@@ -156,9 +191,12 @@ async function review(result: ReviewResult) {
     <PDialog :open="!!reviewing" :title="t('billing.review')" :close-label="t('common.close')" :dismissible="!busy" @close="reviewing = undefined">
       <div v-if="reviewing" class="invoice-form">
         <strong>{{ reviewing.title }} · {{ reviewing.taxpayer_id }}</strong>
+        <p>{{ t('billing.recipientEmail') }} · {{ reviewing.recipient_email || '—' }}</p>
         <p>{{ t('billing.user') }} {{ reviewing.user_id }} · {{ t('billing.number') }} #{{ reviewing.order_ids.join(', #') }}</p>
-        <p>{{ t('billing.ordinary') }} · {{ t('billing.service') }} · {{ money(reviewing.invoice_amount, reviewing.currency) }} {{ reviewing.currency }}</p>
-        <p>{{ t('billing.debit') }} {{ money(reviewing.balance_deduction) }}</p>
+        <p>{{ t('billing.ordinary') }} · {{ t('billing.service') }}</p>
+        <p>{{ t('billing.invoiceTotal') }} · {{ money(reviewing.invoice_amount, reviewing.currency) }} {{ reviewing.currency }}</p>
+        <p>{{ t('billing.fee') }} · {{ money(reviewing.fee_amount, reviewing.currency) }} {{ reviewing.currency }} · {{ t('billing.feeDebit') }} {{ money(reviewing.balance_deduction) }}</p>
+        <PInlineAlert tone="info">{{ t('billing.processingWindow') }}</PInlineAlert>
         <PFormField id="review-note" v-slot="{ controlId }" :label="t('billing.note')" :help="t('billing.noteHint')"><PTextarea :id="controlId" v-model="note" maxlength="1000" :disabled="busy" /></PFormField>
         <p v-if="error" role="alert">{{ error }}</p>
       </div>
@@ -172,27 +210,36 @@ async function review(result: ReviewResult) {
 
 <style scoped>
 .invoice-panel, .invoice-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.invoice-bar, .record, .summary, .preview div, .chips { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.invoice-bar, .summary, .preview div, .chips { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .invoice-bar > :first-child { margin-right: auto; max-width: 100%; overflow-x: auto; }
 .chips { justify-content: flex-start; max-height: 112px; overflow-y: auto; }
 code { font-size: 12px; border: 1px solid var(--p-color-border-subtle); padding: 4px 8px; border-radius: 6px; }
 table { width: 100%; text-align: left; }
-td, th, article { border-bottom: 1px solid var(--p-color-border-subtle); padding: 12px 8px; }
+td, th { border-bottom: 1px solid var(--p-color-border-subtle); padding: 12px 8px; }
 th, dt, .muted { font-size: 13px; color: var(--p-color-text-secondary); font-weight: 400; }
 th:last-child, td:last-child { text-align: right; }
 tr.chosen, tbody tr:hover { background: var(--p-color-surface-muted); }
-article, .preview { display: grid; gap: 10px; }
+.preview { display: grid; gap: 10px; }
 .invoice-meta, .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .invoice-meta > div { min-width: 0; }
 .invoice-meta dd { margin: 6px 0 0; overflow-wrap: anywhere; }
 .fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .preview { border-block: 1px solid var(--p-color-border-subtle); padding-block: 16px; }
+.invoice-records { display: grid; gap: 12px; }
+.invoice-record-identity { display: grid; min-width: 0; gap: 3px; }
+.invoice-record-identity > span { color: var(--p-color-text-secondary); font: var(--p-type-caption); overflow-wrap: anywhere; }
+.invoice-record-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; }
+.invoice-record-summary > div { display: grid; min-width: 0; gap: 4px; }
+.invoice-record-summary dt { color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.invoice-record-summary dd { color: var(--p-color-text); font: var(--p-type-label); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.invoice-record-details { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.invoice-record-details p { flex-basis: 100%; color: var(--p-color-text); white-space: pre-wrap; }
 [role=alert] { color: var(--p-color-danger); }
 @media (max-width: 580px) {
   .fields { grid-template-columns: minmax(0,1fr); }
   .invoice-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   td, th { padding: 10px 3px; font-size: 12px; }
   td :deep(.p-check) { min-height: 44px; }
-  .record { align-items: start; }
+  .invoice-record-summary { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

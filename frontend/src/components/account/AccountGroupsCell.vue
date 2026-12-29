@@ -1,6 +1,6 @@
 <template>
   <div v-if="groups && groups.length > 0" class="relative max-w-full sm:max-w-56">
-    <!-- 移动端完整显示换行名称；桌面端保持紧凑的两行布局。 -->
+    <!-- Keep each group badge compact; long names truncate without increasing row height. -->
     <div class="flex flex-wrap gap-1 sm:max-h-14 sm:overflow-hidden">
       <GroupBadge
         v-for="group in displayGroups"
