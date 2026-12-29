@@ -505,13 +505,13 @@ def check_signed_in(browser, args):
     expect(page.locator('.cta .primary')).to_have_attribute('href', '/dashboard')
     expect(page.locator('.floating-support')).to_have_count(0)
     page.locator('.cta .primary').tap()
-    toolbar = page.get_by_role('toolbar', name='蛋黄工具栏')
+    toolbar = page.get_by_role('toolbar', name='快捷工具栏')
     expect(toolbar).to_be_visible()
     collapsed_toggle = page.locator('[data-test="support-toolbar-toggle"]')
-    if collapsed_toggle.count():
+    if collapsed_toggle.get_attribute('aria-expanded') == 'false':
         collapsed_toggle.tap()
-    assistant = page.locator('[data-test="support-launcher"]')
-    expect(assistant).to_have_count(1)
+    expect(page.locator('[data-test="support-launcher"]')).to_have_count(0)
+    expect(page.locator('[data-test="support-trial-tool"]')).to_be_visible()
     page.go_back()
     expect(page.locator('.hero-mark')).to_be_visible()
     expect(page.locator('.floating-support')).to_have_count(0)

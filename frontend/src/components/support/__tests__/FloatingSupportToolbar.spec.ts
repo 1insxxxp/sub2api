@@ -12,6 +12,8 @@ const { actor, getStatus, claimTrial, chat, refreshUser } = vi.hoisted(() => ({
   actor: { user: { id: 5, role: 'user' }, token: 'session', supportBubbleDismissed: false },
   getStatus: vi.fn(), claimTrial: vi.fn(), chat: vi.fn(), refreshUser: vi.fn(),
 }))
+// Keep the dormant chat flow covered while its production entry points are off.
+vi.mock('../onlineSupport', () => ({ onlineSupportEnabled: true }))
 vi.mock('@/api/support', () => ({ getStatus, claimTrial, chat }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => {
   const state = reactive(actor)

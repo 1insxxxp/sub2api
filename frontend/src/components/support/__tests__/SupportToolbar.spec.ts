@@ -18,13 +18,13 @@ function render(collapsed = false) {
 }
 
 describe('SupportToolbar', () => {
-  it('offers labeled support, trial, check-in, top and collapse actions', async () => {
+  it('hides chat and offers labeled trial, check-in, top and collapse actions', async () => {
     const view = render()
     expect(view.get('[role="toolbar"]').attributes('aria-orientation')).toBe('vertical')
-    expect(view.findAll('button')).toHaveLength(5)
+    expect(view.findAll('button')).toHaveLength(4)
     expect(view.findAll('button').every(button => !!button.attributes('aria-label'))).toBe(true)
-    expect(view.find('[data-test="support-launcher"] .support-toolbar-avatar').exists()).toBe(false)
-    expect(source).toContain("icon: 'chat'")
+    expect(view.find('[data-test="support-launcher"]').exists()).toBe(false)
+    expect(view.text()).not.toContain(onsiteSupport.title)
     expect(source).toContain('--support-tool-size: 44px;')
     expect(source).toContain('width: 46px;')
     expect(source).not.toContain("import SupportYolk from './SupportYolk.vue'")
@@ -40,16 +40,16 @@ describe('SupportToolbar', () => {
     const buttons = view.findAll('button')
     buttons[0].element.focus()
     await buttons[0].trigger('keydown', { key: 'ArrowUp' })
-    expect(document.activeElement).toBe(buttons[4].element)
-    await buttons[4].trigger('keydown', { key: 'Home' })
+    expect(document.activeElement).toBe(buttons[3].element)
+    await buttons[3].trigger('keydown', { key: 'Home' })
     expect(document.activeElement).toBe(buttons[0].element)
     await buttons[0].trigger('keydown', { key: 'ArrowDown' })
     expect(document.activeElement).toBe(buttons[1].element)
     await buttons[1].trigger('keydown', { key: 'End' })
-    expect(document.activeElement).toBe(buttons[4].element)
+    expect(document.activeElement).toBe(buttons[3].element)
     expect(view.findAll('button[tabindex="0"]')).toHaveLength(1)
-    await buttons[4].trigger('keydown', { key: 'ArrowDown', isComposing: true })
-    expect(document.activeElement).toBe(buttons[4].element)
+    await buttons[3].trigger('keydown', { key: 'ArrowDown', isComposing: true })
+    expect(document.activeElement).toBe(buttons[3].element)
   })
 
   it('reduces to an edge expand handle when collapsed', async () => {
@@ -71,7 +71,7 @@ describe('SupportToolbar', () => {
     await view.setProps({ activeTool: 'trial', controls: 'support-window' })
     expect(view.get('[data-test="support-trial-tool"]').attributes('aria-expanded')).toBe('true')
     expect(view.get('[data-test="support-trial-tool"]').attributes('aria-controls')).toBe('support-window')
-    expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('false')
+    expect(view.find('[data-test="support-launcher"]').exists()).toBe(false)
   })
 
   it('keeps a reachable Tab stop when another tab collapses the focused tool', async () => {

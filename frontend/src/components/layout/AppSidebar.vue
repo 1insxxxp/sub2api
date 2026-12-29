@@ -16,12 +16,11 @@
   >
     <!-- Logo/Brand -->
     <div class="sidebar-header" :class="{ 'sidebar-header-collapsed': sidebarCollapsed }">
-      <!-- Custom Logo or Default Logo -->
       <router-link
-        :to="homePath"
+        to="/home"
         class="sidebar-logo flex items-center justify-center overflow-hidden transition-opacity hover:opacity-80"
-        :aria-label="siteName || t('nav.dashboard')"
-        @click="handleMenuItemClick(homePath)"
+        :aria-label="siteName || t('nav.home')"
+        @click="handleMenuItemClick('/home')"
       >
         <PublicLogo class="h-full w-full object-contain" />
       </router-link>
@@ -274,7 +273,7 @@
                 <span>{{ t('nav.docs') }}</span>
                 <Icon name="externalLink" size="xs" class="sidebar-account-external-icon ml-auto" />
               </a>
-              <router-link to="/support" class="sidebar-account-item" @click="closeAccountMenu">
+              <router-link v-if="onlineSupportEnabled" to="/support" class="sidebar-account-item" @click="closeAccountMenu">
                 <Icon name="chat" size="sm" />
                 <span>{{ t('common.contactSupport') }}</span>
               </router-link>
@@ -398,6 +397,7 @@ import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
 import PublicLogo from './PublicLogo.vue'
+import { onlineSupportEnabled } from '@/components/support/onlineSupport'
 import SidebarSections from './SidebarSections.vue'
 import SidebarItemsPanel from './SidebarItemsPanel.vue'
 import { workspaceSectionsKey } from '@/composables/useWorkspaceSections'
@@ -470,7 +470,6 @@ const mobileDrawerOpen = computed(() => isMobileViewport.value && mobileOpen.val
 const sidebarRef = ref<HTMLElement | null>(null)
 let drawerTrigger: HTMLElement | null = null
 const isAdmin = computed(() => authStore.isAdmin)
-const canAccessAdminWorkbench = computed(() => authStore.canAccessAdminWorkbench)
 const sidebarNavRef = ref<HTMLElement | null>(null)
 const sections = inject(workspaceSectionsKey, null)
 const isUserSettingsRoute = computed(() => route.name === 'Settings')
@@ -483,10 +482,6 @@ const accountMenuTriggerRef = ref<HTMLButtonElement | null>(null)
 const sidebarVisibility = ref<Record<string, boolean>>({})
 const sidebarVisibilityKey = computed(() => `passion-sidebar-visibility:${authStore.user?.id ?? 'guest'}`)
 const fixedSidebarPaths = new Set(['/dashboard', '/checkin', '/keys', '/settings'])
-
-const homePath = computed(() => (
-  isAdmin.value ? '/admin/dashboard' : canAccessAdminWorkbench.value ? '/admin/workbench' : '/dashboard'
-))
 
 // Per-group expand/collapse overrides. A group with no entry follows the
 // automatic behavior (expanded while the active route is one of its children);

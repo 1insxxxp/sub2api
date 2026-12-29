@@ -1,34 +1,17 @@
 <template>
   <div class="support-panel" :class="{ 'support-panel-trial-only': trialOnly || !status?.ai_enabled }">
     <div ref="scrollArea" class="support-scroll">
-      <section class="trial-section" :aria-label="t('onsiteSupport.trial')" :aria-busy="loading || claiming">
-        <div class="trial-heading">
-          <div class="trial-summary">
-            <span class="trial-gift" aria-hidden="true">
-              <SupportYolk v-if="active && status?.application?.status === 'granted'" motion="free" side="right" :pressed="false" ambient="celebrate" />
-              <PIcon v-else name="gift" />
-            </span>
-            <div class="trial-identity">
-              <h3 class="trial-label">{{ t('onsiteSupport.trial') }}</h3>
-              <span v-if="status" data-test="trial-amount" class="trial-amount">
-                ${{ (status.application?.amount ?? status.amount).toFixed(2) }}
-              </span>
-            </div>
-          </div>
-          <PButton
-            v-if="!status?.application && (!status || status.enabled)"
-            data-test="trial-claim"
-            type="button"
-            class="support-action trial-claim"
-            variant="primary"
-            :disabled="!initialized || loading || claiming"
-            @click="claim"
-          >
-            <PIcon name="gift" />
-            {{ t(claiming ? 'onsiteSupport.claiming' : 'onsiteSupport.claim') }}
-          </PButton>
+      <section ref="trialSection" tabindex="-1" class="trial-section" :aria-label="t('onsiteSupport.trial')" :aria-busy="loading || claiming">
+        <div v-if="status" class="trial-heading" aria-live="polite">
+          <span data-test="trial-amount" class="trial-amount">
+            ${{ (status.application?.amount ?? status.amount).toFixed(2) }}
+          </span>
+          <span v-if="status.application" class="trial-state" :class="`trial-state-${status.application.status}`">
+            <PIcon :name="status.application.status === 'granted' ? 'checkCircle' : status.application.status === 'pending' ? 'clock' : 'xCircle'" />
+            {{ t(`onsiteSupport.status.${status.application.status}`) }}
+          </span>
           <PIconButton
-            v-else
+            v-if="status.application || !status.enabled"
             type="button"
             class="support-icon-button trial-refresh"
             icon="refresh"
@@ -38,15 +21,23 @@
             @click="loadStatus"
           />
         </div>
-        <div v-if="status?.application" class="trial-result" aria-live="polite">
-          <div class="trial-status-line">
-            <span class="trial-state" :class="`trial-state-${status.application.status}`">{{ t(`onsiteSupport.status.${status.application.status}`) }}</span>
-            <p>{{ t(`onsiteSupport.${status.application.status}Hint`) }}</p>
-          </div>
-          <p v-if="status.application.review_reason" class="whitespace-pre-wrap break-words">{{ t('onsiteSupport.reason') }} · {{ status.application.review_reason }}</p>
-        </div>
-        <p v-else-if="status" class="support-muted text-sm">{{ t(status.enabled ? 'onsiteSupport.eligible' : 'onsiteSupport.disabled') }}</p>
-        <p v-else-if="loading" role="status" class="support-muted text-sm">{{ t('onsiteSupport.loading') }}</p>
+        <template v-if="status?.application">
+          <p class="trial-hint">{{ t(`onsiteSupport.${status.application.status}Hint`) }}</p>
+          <p v-if="status.application.review_reason" class="trial-reason">{{ t('onsiteSupport.reason') }} · {{ status.application.review_reason }}</p>
+        </template>
+        <p v-else-if="status" class="trial-hint">{{ t(status.enabled ? 'onsiteSupport.eligible' : 'onsiteSupport.disabled') }}</p>
+        <p v-else-if="loading" role="status" class="trial-hint">{{ t('onsiteSupport.loading') }}</p>
+        <PButton
+          v-if="!status?.application && (!status || status.enabled)"
+          data-test="trial-claim"
+          type="button"
+          class="support-action trial-claim"
+          variant="primary"
+          :disabled="!initialized || loading || claiming"
+          @click="claim"
+        >
+          {{ t(claiming ? 'onsiteSupport.claiming' : 'onsiteSupport.claim') }}
+        </PButton>
         <p v-if="statusError" role="alert" class="support-error">
           {{ t(statusError) }}
           <button type="button" class="support-retry" :disabled="loading || claiming" @click="loadStatus">
@@ -159,6 +150,13 @@ const outgoing = ref('')
 const sending = ref(false)
 const suggestClaim = ref(false)
 const chatError = ref(false)
+const trialSection = ref<HTMLElement>()
+// The active button may be disabled or replaced when the request starts.
+watch([loading, claiming], ([busy, submitting]) => {
+  if ((busy || submitting) && trialSection.value?.contains(document.activeElement)) {
+    trialSection.value.focus({ preventScroll: true })
+  }
+})
 const scrollArea = ref<HTMLElement>()
 const composer = ref<HTMLTextAreaElement>()
 const chatTitle = computed(() => t(status.value?.ai_enabled ? 'onsiteSupport.ai' : 'onsiteSupport.faq'))
@@ -246,7 +244,7 @@ async function claim() {
       await nextTick()
       if (isCurrentRequest(version, controller) && scrollArea.value) {
         scrollArea.value.scrollTop = 0
-        scrollArea.value.querySelector('.trial-section .support-error, .trial-result')?.scrollIntoView?.({ block: 'start' })
+        scrollArea.value.querySelector('.trial-section .support-error, .trial-heading')?.scrollIntoView?.({ block: 'start' })
       }
     }
   }
@@ -366,25 +364,23 @@ onBeforeUnmount(() => {
 .support-action, .support-icon-button { flex-shrink: 0; min-height: var(--p-size-touch-target); }
 .support-icon-button { width: var(--p-size-touch-target); height: var(--p-size-touch-target); padding: 0; }
 .chat-claim-link:focus-visible, .support-retry:focus-visible { outline: 2px solid var(--p-color-input-focus); outline-offset: 2px; }
-.trial-section {
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--p-color-border-subtle);
+.trial-section { outline: none; padding: var(--p-space-16); border-bottom: 1px solid var(--p-color-border-subtle); overflow-wrap: anywhere; }
+.trial-heading { display: flex; align-items: center; flex-wrap: wrap; gap: var(--p-space-8); }
+.trial-amount { color: var(--p-color-text); font-size: 1.75rem; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
+.trial-state { display: inline-flex; align-items: center; gap: var(--p-space-4); max-width: 100%; padding: var(--p-space-4) var(--p-space-8); border-radius: var(--p-radius-control); font: var(--p-type-caption); font-weight: 500; }
+.trial-state :deep(svg) { flex: none; width: 14px; height: 14px; }
+.trial-state-pending { color: var(--p-color-warning); background: var(--p-color-warning-soft); }
+.trial-state-granted { color: var(--p-color-success); background: var(--p-color-success-soft); }
+.trial-state-rejected { color: var(--p-color-danger); background: var(--p-color-danger-soft); }
+.trial-heading .trial-refresh { margin: -4px -8px -4px auto; }
+.trial-hint, .trial-reason { margin: 0; color: var(--p-color-text-secondary); font: var(--p-type-body); }
+.trial-heading + .trial-hint { margin-top: var(--p-space-8); }
+.trial-reason { margin-top: var(--p-space-12); padding-top: var(--p-space-12); border-top: 1px solid var(--p-color-border-subtle); white-space: pre-wrap; }
+.trial-claim { width: 100%; margin-top: var(--p-space-16); }
+@media (max-width: 399px) {
+  .trial-section { padding: var(--p-space-12); }
+  .trial-amount { font-size: 1.5rem; }
 }
-.trial-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--p-space-8); }
-.trial-summary { display: flex; flex: 1 1 128px; align-items: center; gap: var(--p-space-8); min-width: 0; }
-.trial-gift { position: relative; display: grid; flex-shrink: 0; place-items: center; width: 2rem; height: 2rem; border-radius: var(--p-radius-control); color: var(--p-color-text-secondary); background: var(--p-color-surface-muted); }
-.trial-identity { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 0.5rem; min-width: 0; }
-.trial-label { font-size: 0.8125rem; font-weight: 500; overflow-wrap: anywhere; }
-.trial-amount { font-size: 1rem; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
-.trial-result { display: grid; gap: 0.25rem; margin-top: 0.375rem; font-size: 0.8125rem; line-height: 1.6; }
-.trial-gift :deep(.mascot) { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(.74); }
-.trial-status-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
-.trial-status-line > p { color: var(--p-color-text-secondary); overflow-wrap: anywhere; }
-.trial-section > .support-muted { margin-top: 0.375rem; font-size: 0.75rem; line-height: 1.6; }
-.trial-state { flex-shrink: 0; font-size: 0.75rem; font-weight: 600; }
-.trial-state-pending { color: var(--p-color-warning); }
-.trial-state-granted { color: var(--p-color-success); }
-.trial-state-rejected { color: var(--p-color-danger); }
 .support-muted, .chat-speaker { color: var(--p-color-text-secondary); }
 .support-error { margin-top: 0.375rem; color: var(--p-color-danger); font-size: 0.8125rem; line-height: 1.6; overflow-wrap: anywhere; }
 .support-retry { min-height: 2.75rem; margin-inline-start: 0.25rem; text-decoration: underline; text-underline-offset: 3px; }

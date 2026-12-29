@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUpdate, onUpdated, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PIcon, PTooltip, type IconName } from '@/components/passion'
+import { onlineSupportEnabled } from './onlineSupport'
 
 type Tool = 'support' | 'trial' | 'checkin' | 'top'
 const props = withDefaults(defineProps<{
@@ -14,11 +15,13 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 const toolbar = ref<HTMLElement>()
-const focusedKey = ref('support')
+const focusedKey = ref(onlineSupportEnabled ? 'support' : 'trial')
 const tools = computed(() => {
   const items: Array<{ key: Tool | 'toggle'; label: string; icon: IconName; test: string }> = []
-  if (!props.collapsed) items.push(
+  if (!props.collapsed && onlineSupportEnabled) items.push(
     { key: 'support', label: t('onsiteSupport.title'), icon: 'chat', test: 'support-launcher' },
+  )
+  if (!props.collapsed) items.push(
     { key: 'trial', label: t('onsiteSupport.trial'), icon: 'gift', test: 'support-trial-tool' },
     { key: 'checkin', label: t('onsiteSupport.checkinTool'), icon: 'calendar', test: 'support-checkin-tool' },
     { key: 'top', label: t('onsiteSupport.topTool'), icon: 'arrowUp', test: 'support-top-tool' },
@@ -30,6 +33,7 @@ const tools = computed(() => {
 function focusTool(key: string) {
   const button = toolbar.value?.querySelector<HTMLButtonElement>(`[data-tool="${key}"]`)
     ?? toolbar.value?.querySelector<HTMLButtonElement>('[data-tool="support"]')
+    ?? toolbar.value?.querySelector<HTMLButtonElement>('[data-tool="trial"]')
     ?? toolbar.value?.querySelector<HTMLButtonElement>('[data-tool="toggle"]')
   if (button) {
     focusedKey.value = button.dataset.tool ?? 'support'

@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { PIconButton, PTooltip } from '@/components/passion'
+import { PIcon, PIconButton, PTooltip } from '@/components/passion'
 import { useAuthStore } from '@/stores/auth'
 import { useVisibleViewport } from '@/composables/useVisibleViewport'
 import { type SupportStatus } from '@/api/support'
@@ -10,6 +10,7 @@ import SupportPanel from './SupportPanel.vue'
 import SupportToolbar from './SupportToolbar.vue'
 import TrialWelcomeDialog from './TrialWelcomeDialog.vue'
 import { isSupportSessionCurrent } from './supportSession'
+import { onlineSupportEnabled } from './onlineSupport'
 import { useTrialOnboarding } from './useTrialOnboarding'
 
 const props = defineProps<{ onboardingBlocked?: boolean }>()
@@ -63,6 +64,7 @@ const viewportStyle = computed(() => ({
 }))
 const keyboardOpen = computed(() => viewport.value.height < 420)
 function showPanel(tool: 'support' | 'trial') {
+  if (tool === 'support' && !onlineSupportEnabled) return
   if (props.onboardingBlocked || welcomeVisible.value || !isSupportSessionCurrent(auth.token)) return
   if (open.value && activeTool.value === tool) { open.value = false; return }
   activeTool.value = tool
@@ -155,11 +157,14 @@ onBeforeUnmount(() => {
       <section v-if="activated" v-show="open" id="onsite-support-window" ref="windowElement" role="dialog" aria-labelledby="onsite-support-title" :inert="!open" tabindex="-1"
         class="support-window" :class="{ 'support-window-compact': compact, 'support-window-trial': activeTool === 'trial' }" @keydown.esc="closeOnEscape">
         <header class="support-window-heading">
-          <div><h2 id="onsite-support-title">{{ t(activeTool === 'trial' ? 'onsiteSupport.trial' : 'onsiteSupport.greeting') }}</h2><p>{{ t('onsiteSupport.title') }}</p></div>
+          <h2 id="onsite-support-title">
+            <PIcon v-if="activeTool === 'trial'" name="gift" />
+            {{ t(activeTool === 'trial' ? 'onsiteSupport.trial' : 'onsiteSupport.title') }}
+          </h2>
           <PTooltip :content="t('onsiteSupport.dismissForLogin')" placement="bottom-end"><template #trigger>
             <PIconButton data-test="support-dismiss-for-login" icon="eyeOff" :label="t('onsiteSupport.dismissForLogin')" :tooltip="false" @click="dismissForLogin" />
           </template></PTooltip>
-          <PIconButton data-test="support-close" icon="x" :label="t('onsiteSupport.minimize')" @click="open = false" />
+          <PIconButton data-test="support-close" icon="x" :label="t('onsiteSupport.close')" @click="open = false" />
         </header>
         <SupportPanel ref="panel" :active="open && !onboardingBlocked" :compact="compact" :trial-only="activeTool === 'trial'" @status="acceptStatus" />
       </section>
@@ -173,12 +178,13 @@ onBeforeUnmount(() => {
 .support-tools-anchor { --support-toolbar-height: var(--support-available-height); position: absolute; right: max(0px, env(safe-area-inset-right)); bottom: var(--support-bottom); pointer-events: auto; transition: transform var(--p-motion-feedback) var(--p-motion-easing); }
 .support-window { position: absolute; display: flex; flex-direction: column; right: max(58px, calc(env(safe-area-inset-right) + 54px)); bottom: var(--support-bottom); width: min(360px, calc(100% - 78px)); max-height: var(--support-available-height); min-height: min(400px, var(--support-available-height)); overflow: hidden; border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); background: var(--p-color-surface); box-shadow: var(--p-color-shadow-popover); pointer-events: auto; outline: none; }
 .support-window-heading { display: flex; flex: none; align-items: center; gap: var(--p-space-4); padding: var(--p-space-8) var(--p-space-8) var(--p-space-8) var(--p-space-16); border-block-end: 1px solid var(--p-color-border-subtle); }
-.support-window-heading > div:first-child { margin-inline-end: auto; min-width: 0; }
-.support-window-heading h2 { font: var(--p-type-label); font-weight: 600; overflow-wrap: anywhere; }
-.support-window-heading p { margin-block-start: var(--p-space-2); color: var(--p-color-text-secondary); font: var(--p-type-caption); }
+.support-window-heading h2 { display: flex; align-items: center; gap: var(--p-space-8); min-width: 0; margin-inline-end: auto; color: var(--p-color-text); font: var(--p-type-body); font-weight: 600; overflow-wrap: anywhere; }
+.support-window-heading h2 :deep(svg) { flex: none; width: 18px; height: 18px; color: var(--p-color-brand); }
 .support-window-heading :deep(button) { min-width: 44px; min-height: 44px; }
 .support-window :deep(.support-scroll) { max-height: none; }
-.support-window.support-window-trial { min-height: 0; }
+.support-window.support-window-trial { min-height: 0; background: var(--p-color-surface-raised); }
+.support-window-trial .support-window-heading { padding-block: var(--p-space-4); }
+.support-window-trial :deep(.support-panel) { flex: 0 1 auto; background: transparent; }
 .support-window-enter-active { transition: opacity var(--p-motion-overlay-enter) var(--p-motion-easing), transform var(--p-motion-overlay-enter) var(--p-motion-easing); }
 .support-window-leave-active { transition: opacity var(--p-motion-overlay-exit) var(--p-motion-easing), transform var(--p-motion-overlay-exit) var(--p-motion-easing); }
 .support-window-enter-from, .support-window-leave-to { opacity: 0; transform: translateX(8px); }
@@ -192,7 +198,6 @@ onBeforeUnmount(() => {
   .passion-support-tools { --support-bottom: max(80px, env(safe-area-inset-bottom)); }
   .support-window { right: max(56px, calc(env(safe-area-inset-right) + 54px)); width: calc(100% - max(68px, calc(env(safe-area-inset-right) + 62px)) - env(safe-area-inset-left)); min-height: min(360px, var(--support-available-height)); }
   .support-window-heading { padding-inline-start: var(--p-space-12); }
-  .support-window-heading p { display: none; }
 }
 @media (max-width: 1199px) {
   /* Keep the collapsed rail discoverable without covering the page gutter.

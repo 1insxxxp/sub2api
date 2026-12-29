@@ -93,7 +93,7 @@ describe('ordinary user balance-transfer navigation', () => {
     expect(view.find('a[href="/purchase"]').exists()).toBe(true)
     expect(view.find('a[href="/release-notes"]').exists()).toBe(true)
     expect(view.find('a[href="/admin/workbench"]').exists()).toBe(false)
-    expect(view.get('.sidebar-logo').attributes('href')).toBe('/dashboard')
+    expect(view.get('.sidebar-logo').attributes('href')).toBe('/home')
   })
 
   it('does not add the balance-transfer entry when the permission changes', async () => {

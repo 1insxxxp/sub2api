@@ -5,7 +5,6 @@ import type { SupportStatus } from '@/api/support'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { PButton } from '@/components/passion'
 import SupportPanel from './SupportPanel.vue'
-import SupportYolk from './SupportYolk.vue'
 
 const props = defineProps<{ show: boolean, status: SupportStatus }>()
 const emit = defineEmits<{ close: [], status: [value: SupportStatus] }>()
@@ -39,7 +38,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', trapFocus, true))
 <template>
   <BaseDialog
     :show="show"
-    :title="t('onsiteSupport.welcome.title')"
+    :title="t('onsiteSupport.trial')"
     width="narrow"
     appearance="neutral"
     :show-close-button="false"
@@ -47,17 +46,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', trapFocus, true))
     @close="emit('close')"
   >
     <div ref="content" data-test="trial-welcome" class="trial-welcome" tabindex="-1">
-      <div class="trial-welcome-intro">
-        <span class="trial-welcome-mascot" aria-hidden="true">
-          <SupportYolk motion="free" side="right" :pressed="false" />
-        </span>
-        <div>
-          <p class="trial-welcome-greeting">{{ t('onsiteSupport.welcome.greeting') }}</p>
-          <p class="trial-welcome-hint">{{ t('onsiteSupport.welcome.hint') }}</p>
-        </div>
-      </div>
       <SupportPanel :active="show" trial-only @status="emit('status', $event)" />
       <footer class="trial-welcome-footer">
+        <p v-if="status.enabled && !status.application" class="trial-welcome-hint">{{ t('onsiteSupport.welcome.hint') }}</p>
         <PButton data-test="trial-later" class="trial-welcome-dismiss" @click="emit('close')">
           {{ t(status.application?.status === 'granted' ? 'onsiteSupport.welcome.start' : status.application || !status.enabled ? 'onsiteSupport.welcome.done' : 'onsiteSupport.welcome.later') }}
         </PButton>
@@ -68,19 +59,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', trapFocus, true))
 
 <style scoped>
 .trial-welcome { color: var(--p-color-text); font: var(--p-type-body); outline: none; }
-.trial-welcome-intro { display: flex; align-items: center; gap: 1rem; padding: 0.25rem 0.25rem 1.25rem; }
-.trial-welcome-mascot { display: grid; flex: 0 0 4rem; width: 4rem; height: 4rem; place-items: center; }
-.trial-welcome-mascot :deep(.mascot) { transform: scale(1.35); }
-.trial-welcome-greeting { margin: 0 0 0.375rem; font-size: 0.9375rem; font-weight: 600; line-height: 1.5; }
-.trial-welcome-hint { margin: 0; color: var(--p-color-text-secondary); font-size: 0.8125rem; line-height: 1.7; overflow-wrap: anywhere; }
 .trial-welcome :deep(.support-panel) { background: transparent; }
-.trial-welcome :deep(.trial-section) { padding: 1rem 0; border-top: 1px solid var(--p-color-border-subtle); }
-.trial-welcome-footer { display: flex; justify-content: flex-end; border-top: 1px solid var(--p-color-border-subtle); padding-top: 0.75rem; }
+.trial-welcome :deep(.support-scroll) { overflow: visible; }
+.trial-welcome :deep(.trial-section) { padding: 0; }
+.trial-welcome :deep(.trial-heading .trial-refresh) { margin: 0 0 0 auto; }
+.trial-welcome-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--p-space-8); margin-top: var(--p-space-16); border-top: 1px solid var(--p-color-border-subtle); padding-top: var(--p-space-12); }
+.trial-welcome-hint { flex: 1 1 10rem; margin: 0; color: var(--p-color-text-secondary); font: var(--p-type-caption); overflow-wrap: anywhere; }
 .trial-welcome-dismiss { min-width: 6.5rem; min-height: var(--p-size-touch-target); }
-@media (max-width: 399px) {
-  .trial-welcome-intro { gap: 0.625rem; }
-  .trial-welcome-mascot { flex-basis: 3rem; width: 3rem; }
-}
 @media (prefers-reduced-motion: reduce) {
   .trial-welcome-dismiss { transition: none; }
 }

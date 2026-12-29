@@ -10,4 +10,5 @@ import { gatewayPath } from '@/components/home/gatewayMark'
 
 <style scoped>
 .gateway-mark { flex: none; display: block; object-fit: contain; }
+.passion-ui[data-theme="light"] .gateway-mark { color: var(--p-color-brand); }
 </style>

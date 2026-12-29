@@ -81,12 +81,22 @@ describe('local administrator trial welcome preview', () => {
     reactive(actor).user = { id: 5, role: 'admin', created_at: '2026-01-01T00:00:00Z' }
   })
 
+  it('keeps chat hidden on legacy links even when the server enables AI', async () => {
+    const { view, router } = await render('/keys?support=open&keep=1')
+    await flushPromises()
+    expect(view.find('[data-test="support-launcher"]').exists()).toBe(false)
+    expect(view.find('.support-window').exists()).toBe(false)
+    expect(router.currentRoute.value.query).toEqual({ keep: '1' })
+  })
+
   it('opens the welcome on explicit request without claiming or consuming the normal welcome marker', async () => {
     localStorage.setItem('onsite-support:trial-welcome:v1:5', '1')
     await render('/dashboard?trial_welcome=preview')
     await settle()
     expect(welcome()).not.toBeNull()
     expect(welcomeView().get('[data-test="trial-claim"]').exists()).toBe(true)
+    expect(welcomeView().find('.mascot').exists()).toBe(false)
+    expect(welcomeView().text()).not.toContain('蛋黄')
     expect(localStorage.getItem('onsite-support:trial-welcome:v1:5')).toBe('1')
     expect(claimTrial).not.toHaveBeenCalled()
     expect(chat).not.toHaveBeenCalled()
@@ -276,7 +286,10 @@ describe('new-user trial onboarding', () => {
     await welcomeView().get('[data-test="trial-later"]').trigger('click')
     await settle()
     expect(welcome()).toBeNull()
-    await view.get('[data-test="support-launcher"]').trigger('click')
+    if (view.get('[role="toolbar"]').attributes('data-collapsed') === 'true') {
+      await view.get('[data-test="support-toolbar-toggle"]').trigger('click')
+    }
+    await view.get('[data-test="support-trial-tool"]').trigger('click')
     await flushPromises()
     expect(view.find('[data-test="trial-claim"]').exists()).toBe(true)
     view.unmount()
@@ -315,10 +328,13 @@ describe('new-user trial onboarding', () => {
 
   it('waits while the support window has been opened manually', async () => {
     const { view } = await render()
-    await view.get('[data-test="support-launcher"]').trigger('click')
+    if (view.get('[role="toolbar"]').attributes('data-collapsed') === 'true') {
+      await view.get('[data-test="support-toolbar-toggle"]').trigger('click')
+    }
+    await view.get('[data-test="support-trial-tool"]').trigger('click')
     await settle()
     expect(welcome()).toBeNull()
-    expect(view.get('[data-test="support-launcher"]').attributes('aria-expanded')).toBe('true')
+    expect(view.get('[data-test="support-trial-tool"]').attributes('aria-expanded')).toBe('true')
     await view.get('[data-test="support-close"]').trigger('click')
     await settle()
     expect(welcome()).not.toBeNull()

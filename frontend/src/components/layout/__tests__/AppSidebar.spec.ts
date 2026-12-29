@@ -320,7 +320,7 @@ describe('AppSidebar admin entries', () => {
 describe('AppSidebar sub-admin entries', () => {
   it('uses admin workbench access instead of full admin access for the regular view', () => {
     expect(componentSource).toContain("v-else-if=\"!appStore.backendModeEnabled || authStore.canAccessAdminWorkbench\"")
-    expect(componentSource).toContain('const canAccessAdminWorkbench = computed(() => authStore.canAccessAdminWorkbench)')
+    expect(componentSource).toContain('to="/home"')
   })
 
   it('keeps the workbench entry out of the full-admin personal menu', () => {

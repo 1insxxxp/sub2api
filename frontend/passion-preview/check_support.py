@@ -37,9 +37,6 @@ def check(browser, args, width, theme, height=820, welcome=False):
             return success(dict(enabled=True, amount=15, ai_enabled=True, application=state['application']))
         if request.method != 'GET':
             writes.append((url.path, request.post_data_json))
-            if url.path == '/api/v1/support/chat':
-                return success(dict(reply='Synthetic reply <script>untrusted()</script> ' + 'answer ' * 40,
-                                    mode='ai', suggest_claim=False))
             if url.path == '/api/v1/support/claim':
                 state['application'] = dict(status='pending', amount=15, review_reason='')
                 return success(dict(enabled=True, amount=15, ai_enabled=True, application=state['application']))
@@ -61,11 +58,14 @@ def check(browser, args, width, theme, height=820, welcome=False):
     page.set_default_timeout(7000)
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(f'http://127.0.0.1:{args.port}/keys')
-    toolbar = page.get_by_role('toolbar', name='蛋黄工具栏')
-    expect(toolbar).to_be_visible()
+    toolbar = page.get_by_role('toolbar', name='快捷工具栏')
+    expect(page.locator('.support-toolbar')).to_be_visible()
+    expect(page.locator('[data-test="support-launcher"]')).to_have_count(0)
     if welcome:
         dialog = page.locator('[data-test="trial-welcome"]')
         expect(dialog).to_be_visible()
+        expect(dialog.locator('.mascot')).to_have_count(0)
+        expect(dialog).not_to_contain_text('蛋黄')
         expect(page.locator('.floating-support')).to_have_attribute('inert', '')
         assert dialog.evaluate('el => !el.closest("[inert]")')
         dialog.locator('[data-test="trial-claim"]').click()
@@ -82,16 +82,16 @@ def check(browser, args, width, theme, height=820, welcome=False):
         page.reload()
         expect(toolbar).to_be_visible()
         expect(dialog).to_have_count(0)
-        if width < 640:
+        if width < 1200:
             page.locator('[data-test="support-toolbar-toggle"]').click()
-        page.locator('[data-test="support-launcher"]').click()
+        page.locator('[data-test="support-trial-tool"]').click()
         expect(page.locator('.support-window')).to_have_css('opacity', '1')
         assert not errors, errors
         assert [path for path, _ in writes] == ['/api/v1/support/claim'], writes
         context.close()
         print(f'support welcome {width} {theme} passed', flush=True)
         return
-    expect(toolbar.locator('button')).to_have_count(1 if width < 640 else 5)
+    expect(toolbar.locator('button')).to_have_count(1 if width < 1200 else 4)
     assert not reads and not writes, (reads, writes)
 
     page_layout = page.locator('.app-shell-content').evaluate('''el => ({
@@ -104,7 +104,7 @@ def check(browser, args, width, theme, height=820, welcome=False):
         visible_width = max(0, min(width, box['x'] + box['width']) - max(0, box['x']))
         assert 23 <= visible_width <= 24 and box['height'] >= 44, (width, box, visible_width)
 
-    if width < 640:
+    if width < 1200:
         check_collapsed_handle()
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'support-toolbar-collapsed-{width}-{height}-{theme}.png', animations='disabled')
@@ -120,10 +120,12 @@ def check(browser, args, width, theme, height=820, welcome=False):
 
     check_page_layout()
     toggle = page.locator('[data-test="support-toolbar-toggle"]')
-    launcher = page.locator('[data-test="support-launcher"]')
-    if width < 640:
+    launcher = page.locator('[data-test="support-trial-tool"]')
+    if width < 1024:
         toggle.tap(position={'x': 8, 'y': 22})
-    expect(toolbar.locator('button')).to_have_count(5)
+    elif width < 1200:
+        toggle.click(position={'x': 8, 'y': 22})
+    expect(toolbar.locator('button')).to_have_count(4)
 
     def geometry():
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
@@ -148,36 +150,33 @@ def check(browser, args, width, theme, height=820, welcome=False):
         page.screenshot(path=args.screenshots / f'support-toolbar-{width}-{height}-{theme}.png', animations='disabled')
     if width >= 1024:
         launcher.hover()
-        expect(page.get_by_role('tooltip')).to_have_text('在线客服')
+        expect(page.get_by_role('tooltip')).to_have_text('新人试吃')
         page.keyboard.press('Escape')
         expect(page.get_by_role('tooltip')).to_have_count(0)
     launcher.click()
     panel = page.locator('.support-window')
-    composer = panel.locator('[data-test="support-message"]')
-    expect(composer).to_be_focused()
-    expect(panel).to_have_css('background-color', 'rgb(10, 10, 10)' if theme == 'dark' else 'rgb(255, 255, 255)')
+    expect(panel).to_be_focused()
+    expect(panel.locator('[data-test="trial-amount"]')).to_have_text('$15.00')
+    expect(panel.locator('.mascot, .chat-composer')).to_have_count(0)
+    expect(panel).not_to_contain_text('在线客服')
+    assert panel.inner_text().count('新人试吃') == 1
     assert panel.bounding_box()['x'] + panel.bounding_box()['width'] <= toolbar.bounding_box()['x'] - 4
-    expect(panel.locator('.chat-composer')).to_have_css('box-shadow', 'none')
     assert not writes
-    composer.fill('Synthetic question')
-    composer.press('Shift+Enter')
-    assert not writes
-    composer.press('Enter')
-    expect(panel.locator('.chat-message').last).to_contain_text('Synthetic reply <script>untrusted()</script>')
-    expect(panel.locator('.chat-message script')).to_have_count(0)
-    composer.fill('Unsent draft')
     geometry()
     if args.screenshots:
-        page.screenshot(path=args.screenshots / f'support-{width}-{height}-{theme}.png', animations='disabled')
-    page.locator('[data-test="support-trial-tool"]').click()
-    expect(panel.locator('[data-test="support-chat-form"]')).to_have_count(0)
+        panel.screenshot(path=args.screenshots / f'trial-claim-{width}-{height}-{theme}.png', animations='disabled')
     panel.locator('[data-test="trial-claim"]').click()
     expect(panel).to_contain_text('等待人工审核')
+    state['application']['status'] = 'granted'
+    panel.locator('.trial-refresh').click()
+    expect(panel).to_contain_text('已到账')
     geometry()
-    launcher.click()
-    expect(composer).to_have_value('Unsent draft')
-    expect(panel).to_contain_text('Synthetic reply')
-    composer.press('Escape')
+    assert panel.bounding_box()['height'] < 240
+    assert panel.evaluate('el => el.contains(document.activeElement)')
+    page.mouse.move(0, 0)
+    if args.screenshots:
+        panel.screenshot(path=args.screenshots / f'trial-granted-{width}-{height}-{theme}.png', animations='disabled')
+    page.keyboard.press('Escape')
     expect(panel).to_be_hidden()
     expect(launcher).to_be_focused()
     toggle.click()
@@ -189,14 +188,14 @@ def check(browser, args, width, theme, height=820, welcome=False):
     expect(toolbar.locator('button')).to_have_count(1)
     toggle.click(position={'x': 8, 'y': 22})
     page.reload()
-    expect(toolbar.locator('button')).to_have_count(5)
+    expect(toolbar.locator('button')).to_have_count(4)
     launcher.click()
-    expect(composer).to_be_visible()
+    expect(panel).to_be_visible()
     if width <= 390 and height > 420:
         page.set_viewport_size(dict(width=width, height=280))
         expect(page.locator('.support-tools-short')).to_be_visible()
         geometry()
-        expect(composer).to_be_visible()
+        expect(panel).to_be_visible()
         if args.screenshots:
             page.screenshot(path=args.screenshots / f'support-keyboard-{width}-{theme}.png', animations='disabled')
     page.locator('[data-test="support-close"]').click()
@@ -205,8 +204,8 @@ def check(browser, args, width, theme, height=820, welcome=False):
     toggle.press('Home')
     expect(launcher).to_be_focused()
     launcher.press('ArrowDown')
-    expect(page.locator('[data-test="support-trial-tool"]')).to_be_focused()
-    trial_tool = page.locator('[data-test="support-trial-tool"]')
+    trial_tool = page.locator('[data-test="support-checkin-tool"]')
+    expect(trial_tool).to_be_focused()
     assert trial_tool.evaluate('''el => {
         const box = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
@@ -215,7 +214,19 @@ def check(browser, args, width, theme, height=820, welcome=False):
     expect(toolbar.locator('button')).to_have_count(1)
     expect(toggle).to_be_focused()
     assert not errors, errors
-    assert [path for path, _ in writes] == ['/api/v1/support/chat', '/api/v1/support/claim'], writes
+    assert [path for path, _ in writes] == ['/api/v1/support/claim'], writes
+    if height >= 420:
+        if width < 1024:
+            page.locator('[data-test="header-sidebar-toggle"]').click()
+        logo = page.locator('.sidebar-logo')
+        mark = logo.locator('.gateway-mark')
+        if theme == 'light':
+            expect(mark).to_have_css('fill', 'rgb(36, 89, 196)')
+        else:
+            expect(mark).to_have_css('fill', logo.evaluate('el => getComputedStyle(el).color'))
+        logo.click()
+        page.wait_for_url('**/home')
+        expect(page.locator('.floating-support')).to_have_count(0)
     context.close()
     print(f'support {width}x{height} {theme} passed', flush=True)
 
