@@ -72,7 +72,7 @@ func TestAPIKeyExplicitInvalidCredential403StillDisablesAccount(t *testing.T) {
 	require.Empty(t, repo.modelCalls)
 }
 
-func TestAPIKeyInsufficientUserQuota403DisablesAccount(t *testing.T) {
+func TestAPIKeyInsufficientUserQuota403TemporarilyUnschedulable(t *testing.T) {
 	repo := &permission403Repo{}
 	svc := NewRateLimitService(repo, nil, &config.Config{}, nil, nil)
 	account := &Account{ID: 551, Platform: PlatformGemini, Type: AccountTypeAPIKey}
@@ -80,7 +80,8 @@ func TestAPIKeyInsufficientUserQuota403DisablesAccount(t *testing.T) {
 
 	svc.HandleUpstreamError(context.Background(), account, http.StatusForbidden, http.Header{}, body, "gemini-3.1-pro-preview")
 
-	require.Equal(t, 1, repo.setErrorCalls)
+	require.Zero(t, repo.setErrorCalls)
+	require.Equal(t, 1, repo.tempCalls)
 	require.Empty(t, repo.modelCalls)
 }
 
