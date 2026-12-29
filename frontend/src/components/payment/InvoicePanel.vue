@@ -130,7 +130,7 @@ async function review(result: ReviewResult) {
       <form id="invoice-request" class="invoice-form" @submit.prevent="submit">
         <div class="summary"><strong>{{ t('billing.selected', { count: selected.length }) }}</strong><strong>{{ money(quote.amount, quote.currency) }} {{ quote.currency }}</strong></div>
         <div class="chips"><code v-for="o in selected" :key="o.id">#{{ o.id }} · {{ money(o.paid_amount, o.currency) }}</code></div>
-        <dl class="fixed"><div><dt>{{ t('billing.type') }}</dt><dd>{{ t('billing.ordinary') }}</dd></div><div><dt>{{ t('billing.item') }}</dt><dd>{{ t('billing.service') }}</dd></div><div><dt>{{ t('billing.rate') }}</dt><dd>5%</dd></div></dl>
+        <dl class="invoice-meta"><div><dt>{{ t('billing.type') }}</dt><dd>{{ t('billing.ordinary') }}</dd></div><div><dt>{{ t('billing.item') }}</dt><dd>{{ t('billing.service') }}</dd></div><div><dt>{{ t('billing.rate') }}</dt><dd>5%</dd></div></dl>
         <div class="fields">
           <PFormField id="invoice-title" v-slot="{ controlId }" :label="t('billing.title')" required>
             <PInput :id="controlId" v-model="title" required maxlength="200" autocomplete="organization" :disabled="busy" />
@@ -182,14 +182,15 @@ th, dt, .muted { font-size: 13px; color: var(--p-color-text-secondary); font-wei
 th:last-child, td:last-child { text-align: right; }
 tr.chosen, tbody tr:hover { background: var(--p-color-surface-muted); }
 article, .preview { display: grid; gap: 10px; }
-.fixed, .fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
-.fixed dd { margin-top: 6px; }
+.invoice-meta, .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.invoice-meta > div { min-width: 0; }
+.invoice-meta dd { margin: 6px 0 0; overflow-wrap: anywhere; }
 .fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .preview { border-block: 1px solid var(--p-color-border-subtle); padding-block: 16px; }
 [role=alert] { color: var(--p-color-danger); }
 @media (max-width: 580px) {
   .fields { grid-template-columns: minmax(0,1fr); }
-  .fixed { grid-template-columns: auto auto auto; }
+  .invoice-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   td, th { padding: 10px 3px; font-size: 12px; }
   td :deep(.p-check) { min-height: 44px; }
   .record { align-items: start; }
