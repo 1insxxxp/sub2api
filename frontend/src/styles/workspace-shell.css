@@ -38,7 +38,8 @@ html.workspace-console-theme.passion-ui {
   --workspace-muted: var(--p-color-text-secondary);
   --workspace-hover: var(--p-color-hover);
   --workspace-focus: var(--p-color-focus);
-  --workspace-chrome-surface: var(--p-color-surface);
+  --workspace-chrome-surface: var(--p-color-canvas);
+  --workspace-chrome-rule: var(--p-color-border-subtle);
   --workspace-nav-selected: var(--p-color-surface-muted);
   --workspace-nav-selected-text: var(--p-color-text);
   --workspace-shadow: none;
@@ -61,13 +62,7 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell {
   min-height: 100dvh;
 }
 
-html.workspace-console-theme.passion-ui.dark .passion-workspace-shell .app-shell-ambient-glow {
-  display: none;
-}
-
 html.workspace-console-theme.passion-ui[data-theme='dark'] {
-  --workspace-chrome-surface: var(--p-color-canvas);
-  --workspace-chrome-rule: var(--p-color-border-subtle);
   --workspace-nav-text: var(--p-color-text-secondary);
   --workspace-nav-section-text: var(--p-color-text-secondary);
   --workspace-nav-hover: var(--p-color-hover);
@@ -196,6 +191,11 @@ html.workspace-console-theme.passion-ui .app-shell-content {
   background: var(--p-color-canvas);
 }
 
+/* A nested theme root wraps a route, not an independent card. */
+html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content > .passion-ui:not(.card, .p-record) {
+  background-color: var(--p-color-canvas);
+}
+
 html.workspace-console-theme.passion-ui .passion-workspace-shell .app-shell-content {
   padding-block-end: calc(2 * var(--app-content-padding-y));
   --app-content-padding-total-y: calc(var(--app-content-padding-y) + var(--app-content-padding-y) + var(--app-content-padding-y));
@@ -216,12 +216,10 @@ html.workspace-console-theme.passion-ui .app-shell-content > [data-workspace-pag
 
 /* Keep the light navigation palette local to the rail, including its section host. */
 html.workspace-console-theme.passion-ui[data-theme='light'] .sidebar {
-  --workspace-chrome-surface: #fafafa;
-  --workspace-chrome-rule: #ebebeb;
   --workspace-nav-text: #4d4d4d;
   --workspace-nav-section-text: #666666;
-  --workspace-nav-hover: #f2f2f2;
-  --workspace-nav-selected: #ebebeb;
+  --workspace-nav-hover: var(--p-color-hover);
+  --workspace-nav-selected: var(--p-color-active);
   --workspace-nav-selected-text: #171717;
 }
 

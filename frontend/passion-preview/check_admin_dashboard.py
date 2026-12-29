@@ -86,6 +86,9 @@ def check(browser, port, width, mode, shots):
     panel = page.locator('.admin-dashboard')
     panel.locator('.p-error-state button').click()
     expect(panel.locator('.dashboard-metric')).to_have_count(8)
+    if mode == 'light':
+        expect(panel).to_have_css('background-color', 'rgb(250, 250, 250)')
+        expect(panel.locator('.dashboard-metric').first).to_have_css('background-color', 'rgb(255, 255, 255)')
     expect(panel.locator('[data-test=today-costs]')).to_contain_text('实际消费')
     expect(panel.locator('[data-test=today-costs]')).to_contain_text('621.43')
     expect(panel.locator('[data-test=today-costs]')).to_contain_text('账号成本')

@@ -159,12 +159,19 @@ describe('workspace component adapters', () => {
     expect(userWorkspaceSource).not.toContain('backdrop-filter: blur(')
   })
 
-  it('keeps large light-theme work surfaces softly tinted and reserves white for raised layers', () => {
-    expect(passionTokensSource).toContain('--p-color-canvas: #f4f5f6;')
-    expect(passionTokensSource).toContain('--p-color-surface: #f4f5f6;')
+  it('separates the neutral workspace canvas from white content and control surfaces', () => {
+    expect(passionTokensSource).toContain('--p-color-canvas: #fafafa;')
+    expect(passionTokensSource).toContain('--p-color-surface: #ffffff;')
     expect(passionTokensSource).toContain('--p-color-surface-raised: #ffffff;')
+    expect(workspaceTokensSource).toContain('--workspace-canvas: var(--p-color-canvas);')
     expect(workspaceTokensSource).toContain('--workspace-surface: var(--p-color-surface);')
+    expect(workspaceTokensSource).toContain('--workspace-solid: var(--p-color-surface);')
+    expect(workspaceTokensSource).toContain('--workspace-control: var(--p-color-surface);')
+    expect(workspaceTokensSource).toContain('--workspace-highlight: transparent;')
     expect(workspaceTokensSource).not.toContain('--workspace-surface: rgb(255 255 255 / 96%);')
+    expect(workspaceTokensSource).not.toContain('--workspace-solid: #fff;')
+    expect(workspaceTokensSource).not.toContain('--workspace-control: rgb(255 255 255 / 92%);')
+    expect(workspaceTokensSource).not.toContain('--workspace-highlight: rgb(255 255 255 / 82%);')
     expect(source).toContain("html.workspace-console-theme.passion-ui .passion-admin-shell .app-shell-content")
     expect(source).toContain("[class~='rounded-xl'][class*='border']")
     expect(source).toContain("[class~='bg-white/80']")
@@ -178,7 +185,7 @@ describe('workspace component adapters', () => {
 
   it('keeps shared group options on flat theme surfaces', () => {
     const style = groupOptionSource.match(/<style scoped>([\s\S]*?)<\/style>/)?.[1] ?? ''
-    expect(style).toContain('background-color: var(--p-color-surface, #f4f5f6);')
+    expect(style).toContain('background-color: var(--p-color-surface, #ffffff);')
     expect(style).toContain('background-color: var(--p-color-active);')
     expect(style).not.toContain('var(--p-color-brand-soft')
     expect(style).not.toMatch(/(?:linear|radial)-gradient\(/)

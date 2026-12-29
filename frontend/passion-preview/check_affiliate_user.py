@@ -109,6 +109,14 @@ def check(browser, args, width, theme):
     policy_tab = tabs.locator('[data-value=policy]')
     expect(records_tab).to_have_attribute('aria-selected', 'true')
     expect(panel.locator('[data-testid=invitees-mobile]' if width < 768 else '[data-testid=invitees-desktop]')).to_be_visible()
+    canvas = 'rgb(250, 250, 250)' if theme == 'light' else 'rgb(0, 0, 0)'
+    for selector in ('.sidebar', '.app-header-shell', '.passion-workspace-shell'):
+        expect(page.locator(selector)).to_have_css('background-color', canvas)
+    if width >= 768 and theme == 'light':
+        table = panel.locator('[data-testid=invitees-desktop]')
+        expect(table).to_have_css('background-color', 'rgb(255, 255, 255)')
+        expect(table.locator('tbody tr').first).to_have_css('background-color', canvas)
+        expect(table.locator('tbody tr').nth(1)).to_have_css('background-color', 'rgb(255, 255, 255)')
     assert not any(item in panel.text_content() for item in ('private-fixture', '1,234.56', '654.32'))
     page.wait_for_function('Array.from(document.querySelectorAll(".tier-identity img")).every(img => img.naturalWidth > 0)')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')

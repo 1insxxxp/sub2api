@@ -2,7 +2,7 @@
 
 ## 2026-12-29 浅色工作区层级与侧边栏
 
-登录后的用户端和管理员端浅色主题继续以 Vercel 工作区为基准：画布使用 `--p-color-canvas`，普通表面使用 `--p-color-surface`，控件使用 `--p-color-surface-muted`，真正的菜单和浮层保留 `--p-color-surface-raised`。工作区 token 不再把普通 `solid`、`control` 或高光映射到硬编码白色；普通表面保留细边界，纯白只用于必要的 raised 层。工作区普通表单弹窗和旧管理员弹窗统一使用普通表面，菜单、选择器和气泡仍使用 raised 表面。
+用户端与管理员端共用 `tokens.json` 的浅色主题。侧栏、顶栏、主画布及页面根容器使用 `canvas`（`#fafafa`），独立卡片、输入框和表格使用 `surface`（`#ffffff`）。`surfaceMuted` 用于弱化分区，`surfaceRaised` 用于浮层。`PTable` 与旧 `DataTable` 从第一行开始交替使用画布色和工作面色，固定列跟随行背景，虚拟滚动按数据索引取色。悬停和选中状态优先。共享布局和组件负责配色，页面不单独指定背景色。修改源变量后运行 `node docs/design/tools/styles.mjs` 同步 CSS 和运行时主题。
 
 侧栏一级菜单文字统一为 14px/20px、500。外层链接和分区目录保留 14px/24px 常规字。浅色侧栏在自身范围内区分导航、分组标题和当前项，详见[导航规范](specs/navigation.md#工作区侧栏与顶部导航)。账户弹层的邮箱、角色、联系信息和外链图标保留语义次级文字色。`check_admin.py` 和 `check_model_status.py` 分别检查管理端和用户端普通和选中菜单文字节点的字号、行高、字重与颜色，业务逻辑和权限不变。
 

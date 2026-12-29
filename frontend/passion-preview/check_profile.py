@@ -176,8 +176,8 @@ def check(browser, args, width, theme, variant='standard'):
       };
     }''')
     expected_provider = {
-        'background': 'rgb(21, 21, 21)' if theme == 'dark' else 'rgb(239, 240, 242)',
-        'border': 'rgb(38, 38, 38)' if theme == 'dark' else 'rgb(223, 225, 229)',
+        'background': 'rgb(21, 21, 21)' if theme == 'dark' else 'rgb(245, 245, 245)',
+        'border': 'rgb(38, 38, 38)' if theme == 'dark' else 'rgb(235, 235, 235)',
         'color': 'rgb(164, 164, 164)' if theme == 'dark' else 'rgb(91, 96, 107)',
         'width': '32px',
         'height': '32px',

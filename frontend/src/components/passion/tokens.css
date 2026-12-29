@@ -95,14 +95,14 @@
 
 .passion-ui {
   color-scheme: light;
-  --p-color-canvas: #f4f5f6;
-  --p-color-surface: #f4f5f6;
+  --p-color-canvas: #fafafa;
+  --p-color-surface: #ffffff;
   --p-color-surface-raised: #ffffff;
-  --p-color-surface-muted: #eff0f2;
+  --p-color-surface-muted: #f5f5f5;
   --p-color-text: #22252b;
   --p-color-text-secondary: #5b606b;
   --p-color-text-disabled: #748093;
-  --p-color-border-subtle: #dfe1e5;
+  --p-color-border-subtle: #ebebeb;
   --p-color-border-control: #88888e;
   --p-color-scrollbar-thumb: rgb(107 114 128 / 38%);
   --p-color-scrollbar-thumb-hover: rgb(75 85 99 / 64%);
@@ -114,8 +114,8 @@
   --p-color-on-brand: #ffffff;
   --p-color-brand-rgb: 36 89 196;
   --p-color-brand-soft: #edf4ff;
-  --p-color-hover: #f1f2f4;
-  --p-color-active: #e7e9ed;
+  --p-color-hover: #f2f2f2;
+  --p-color-active: #ebebeb;
   --p-color-focus: #2459c4;
   --p-color-input-focus: #52525b;
   --p-color-input-focus-ring: transparent;

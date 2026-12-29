@@ -125,9 +125,9 @@ const peakRateTitle = computed(() => {
   min-height: 7.75rem;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--p-color-border-subtle, #dfe1e5);
+  border: 1px solid var(--p-color-border-subtle, #ebebeb);
   border-radius: var(--p-radius-surface, 8px);
-  background-color: var(--p-color-surface, #f4f5f6);
+  background-color: var(--p-color-surface, #ffffff);
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 
@@ -138,11 +138,11 @@ const peakRateTitle = computed(() => {
 .group-option-has-tag .group-option-header { padding-right: min(42%, 8rem); }
 
 .group-option-platform {
-  border: 1px solid var(--p-color-border-subtle, #dfe1e5);
+  border: 1px solid var(--p-color-border-subtle, #ebebeb);
   box-shadow: none;
 }
 
-.group-option-meta { border-top: 1px solid var(--p-color-border-subtle, #dfe1e5); }
+.group-option-meta { border-top: 1px solid var(--p-color-border-subtle, #ebebeb); }
 
 .group-option-selected {
   border-color: var(--p-color-border-control);
@@ -163,7 +163,7 @@ const peakRateTitle = computed(() => {
 @media (hover: hover) {
   .group-option:hover {
     border-color: var(--p-color-text-secondary, #5b606b);
-    background-color: var(--p-color-hover, #f1f2f4);
+    background-color: var(--p-color-hover, #f2f2f2);
   }
   .group-option-selected:hover { border-color: var(--p-color-border-control); background-color: var(--p-color-active); }
 }

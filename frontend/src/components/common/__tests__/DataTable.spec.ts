@@ -236,6 +236,8 @@ describe('DataTable', () => {
     expect((wrapper.vm as any).shouldVirtualize).toBe(false)
     // …every row is in the DOM…
     expect(wrapper.findAll('tbody tr[data-index]')).toHaveLength(data.length)
+    expect(wrapper.findAll('tbody tr[data-stripe]').map(row => row.attributes('data-index')))
+      .toEqual(['0', '2', '4', '6'])
     // …and there are no aria-hidden virtual padding spacer rows.
     expect(wrapper.findAll('tbody tr[aria-hidden="true"]')).toHaveLength(0)
   })

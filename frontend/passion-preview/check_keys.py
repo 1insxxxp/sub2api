@@ -106,6 +106,9 @@ def check_page(browser, args, width, mode):
     assert workspace.evaluate('el => el.getBoundingClientRect().right <= innerWidth'), f'Workspace overflow at {width}'
     expect(workspace.locator('.keys-usage').first).to_contain_text('1.2345', timeout=15000)
     rows = workspace.locator('.key-card' if width < 1280 else 'tbody tr[data-row-id]')
+    if width >= 1280 and mode == 'light':
+        for i, color in enumerate(('rgb(250, 250, 250)', 'rgb(255, 255, 255)')):
+            expect(rows.nth(i).locator('td').first).to_have_css('background-color', color)
     expect(rows).to_have_count(3)
     surface = page.locator('.keys-surface')
     expect(surface).to_have_attribute('data-theme', mode)
@@ -160,6 +163,8 @@ def check_page(browser, args, width, mode):
         batch = workspace.locator('[data-test="bulk-edit-keys-mobile"]')
     else:
         rows.first.locator('input[type="checkbox"]').check()
+        if mode == 'light':
+            expect(rows.first.locator('td').first).to_have_css('background-color', 'rgb(235, 235, 235)')
         batch = workspace.locator('[data-test="bulk-edit-keys"]')
     expect(batch).to_be_visible()
     batch.click()

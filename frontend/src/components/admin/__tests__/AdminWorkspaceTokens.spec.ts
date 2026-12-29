@@ -29,7 +29,7 @@ describe('admin workspace material baseline', () => {
     expect(admin).toContain("@import './workspace-tokens.css';")
     expect(admin).toContain('.admin-console-theme .admin-shell')
     expect(admin).toMatch(/background: [^;]*var\(--workspace-canvas\)[^;]*!important/)
-    expect(admin).toContain('app-shell-ambient-glow')
+    expect(admin).not.toContain('app-shell-ambient-glow')
     expect(admin).not.toMatch(/\[class\*=['"]dark:bg-dark-['"]\]/)
     expect(admin).toContain('.admin-console-theme .app-shell-content')
     expect(admin).toContain('.admin-console-theme :is(.app-shell-content, .modal-overlay)')

@@ -111,11 +111,11 @@ describe('workspace shell design system', () => {
     expect(shellSource).toMatch(/\.sidebar-link\s*\{[^}]*color: var\(--workspace-nav-text\);[^}]*font: var\(--workspace-nav-font\);/)
     expect(shellSource).toMatch(/\.sidebar-link:hover\s*\{[^}]*background: var\(--workspace-nav-hover\);[^}]*color: var\(--workspace-nav-selected-text\);/)
     expect(shellSource).toMatch(/\.sidebar-link-active:hover\s*\{[^}]*background: var\(--workspace-nav-selected\);[^}]*color: var\(--workspace-nav-selected-text\);/)
-    expect(shellSource).toContain('--workspace-chrome-surface: #fafafa;')
-    expect(shellSource).toContain('--workspace-chrome-rule: #ebebeb;')
+    expect(shellSource).toContain('--workspace-chrome-surface: var(--p-color-canvas);')
+    expect(shellSource).toContain('--workspace-chrome-rule: var(--p-color-border-subtle);')
     expect(shellSource).toContain('--workspace-nav-text: #4d4d4d;')
     expect(shellSource).toContain('--workspace-nav-section-text: #666666;')
-    expect(shellSource).toContain('--workspace-nav-selected: #ebebeb;')
+    expect(shellSource).toContain('--workspace-nav-selected: var(--p-color-active);')
     expect(shellSource).toContain('--workspace-nav-selected-text: #171717;')
     expect(shellSource).toContain('--workspace-nav-text: var(--p-color-text-secondary);')
     expect(shellSource).toContain('--workspace-nav-selected: #1f1f1f;')
@@ -128,10 +128,21 @@ describe('workspace shell design system', () => {
     expect(shellSource).toMatch(/@media \(min-width: 1024px\)[\s\S]*?\.app-shell-main \{ margin-left: var\(--p-size-sidebar-expanded\); \}/)
   })
 
-  it('keeps dark workspace backgrounds neutral without legacy blue ambient glows', () => {
-    expect(shellSource).toMatch(
-      /html\.workspace-console-theme\.passion-ui\.dark \.passion-workspace-shell \.app-shell-ambient-glow\s*\{\s*display:\s*none;/,
-    )
+  it('keeps workspace canvases neutral and removes ambient blocks from both themes', () => {
+    const workspaceTokensSource = readFileSync(resolve(currentDir, '../../../styles/workspace-tokens.css'), 'utf8')
+
+    expect(layoutSource).not.toContain('app-shell-ambient-glow')
+    expect(adminSource).not.toContain('app-shell-ambient-glow')
+    expect(adminSource).toContain('background: var(--workspace-canvas) !important;')
+    expect(workspaceTokensSource).toContain('--workspace-canvas-wash: transparent;')
+    expect(workspaceTokensSource).not.toContain('rgb(239 246 255 / 38%)')
+    expect(workspaceTokensSource).toContain('--workspace-canvas: var(--p-color-canvas);')
+    expect(workspaceTokensSource).toContain('--workspace-surface: var(--p-color-surface-raised);')
+    expect(workspaceTokensSource).toContain('--workspace-control: var(--p-color-surface);')
+    expect(workspaceTokensSource).toContain('--workspace-solid: var(--p-color-surface);')
+    expect(workspaceTokensSource).toContain('--workspace-highlight: transparent;')
+    expect(workspaceTokensSource).not.toContain('#0b0e12')
+    expect(workspaceTokensSource).not.toContain('rgb(30 41 59 / 18%)')
   })
 
   it('keeps Vercel-inspired neutral surfaces and input borders in the shared theme tokens', () => {
@@ -142,17 +153,18 @@ describe('workspace shell design system', () => {
       }
     }
 
-    expect(tokens.themes.light.canvas).toBe('#f4f5f6')
-    expect(tokens.themes.light.surface).toBe('#f4f5f6')
+    expect(tokens.themes.light.canvas).toBe('#fafafa')
+    expect(tokens.themes.light.surface).toBe('#ffffff')
     expect(tokens.themes.light.surfaceRaised).toBe('#ffffff')
-    expect(tokens.themes.light.surfaceMuted).toBe('#eff0f2')
+    expect(tokens.themes.light.surfaceMuted).toBe('#f5f5f5')
     expect(tokens.themes.light.borderControl).toBe('#88888e')
     expect(tokens.themes.dark.canvas).toBe('#000000')
     expect(tokens.themes.dark.surface).toBe('#0a0a0a')
     expect(tokens.themes.dark.surfaceRaised).toBe('#111111')
     expect(tokens.themes.dark.surfaceMuted).toBe('#151515')
     expect(tokens.themes.dark.borderControl).toBe('#707075')
-    expect(shellSource).toMatch(/html\.workspace-console-theme\.passion-ui\[data-theme='dark'\]\s*\{[\s\S]*?--workspace-chrome-surface: var\(--p-color-canvas\);[\s\S]*?--workspace-nav-selected: #1f1f1f;/)
+    expect(shellSource).toMatch(/html\.workspace-console-theme\.passion-ui\[data-theme='dark'\]\s*\{[\s\S]*?--workspace-nav-text: var\(--p-color-text-secondary\);[\s\S]*?--workspace-nav-selected: #1f1f1f;/)
+    expect(shellSource).toContain('--workspace-control: var(--p-color-surface);')
     expect(shellSource).toContain('background: var(--workspace-chrome-surface);')
   })
 })

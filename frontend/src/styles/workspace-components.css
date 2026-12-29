@@ -393,6 +393,25 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.table tbod
   transition: background-color var(--p-motion-feedback);
 }
 
+/* Virtualized rows keep their original parity as the window moves. */
+html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell :is(.table, .admin-data-table, .data-table) th {
+  background-color: var(--p-color-surface);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell
+  :is(.table, .admin-data-table, .data-table) tbody > tr:where([data-stripe], :nth-child(odd):not([data-row-id], [aria-hidden='true'])):not(:hover) {
+  background-color: var(--p-color-canvas);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell
+  :is(.table, .admin-data-table, .data-table) tbody > tr:is([aria-selected='true'], [class~='bg-primary-50/40']) {
+  background-color: var(--p-color-active);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell .admin-data-table tbody > tr[data-row-id] > td {
+  background-color: inherit;
+}
+
 html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.table tbody tr, .admin-data-table tbody tr, .data-table tbody tr):hover {
   background: var(--p-color-hover);
 }

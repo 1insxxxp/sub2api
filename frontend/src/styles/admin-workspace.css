@@ -2,21 +2,13 @@
 
 /* Admin routes opt in through App.vue; user pages keep their own presentation. */
 .admin-console-theme .admin-shell {
-  background: linear-gradient(180deg, var(--workspace-canvas-wash), transparent 28rem), var(--workspace-canvas) !important;
+  background: var(--workspace-canvas) !important;
   color: var(--workspace-ink);
 }
 
 .admin-console-theme .app-shell-main,
 .admin-console-theme .app-shell-content {
   background: transparent;
-}
-
-.admin-console-theme .app-shell-ambient-glow {
-  opacity: 0.42;
-}
-
-.dark.admin-console-theme .app-shell-ambient-glow {
-  opacity: 0.2;
 }
 
 /* Normalize legacy Tailwind surface utilities inside the admin console. These

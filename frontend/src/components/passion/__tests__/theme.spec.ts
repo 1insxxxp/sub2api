@@ -12,7 +12,7 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('Passion UI appearance', () => {
   it('keeps neutral surfaces and commands while pairing blue light with neon-green dark accents', () => {
-    expect(ui.themeColors('blue', 'light').surface).toBe('#f4f5f6')
+    expect(ui.themeColors('blue', 'light').surface).toBe('#ffffff')
     expect(ui.themeColors('blue', 'light').surfaceRaised).toBe('#ffffff')
     expect(ui.themeColors('blue', 'light').brand).toBe('#2459c4')
     expect(ui.themeColors('blue', 'dark').brand).toBe('#b6f542')

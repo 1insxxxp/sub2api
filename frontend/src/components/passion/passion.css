@@ -299,6 +299,9 @@
 .p-table-scroll[data-density="compact"] .p-table :is(td,th) { padding-block: var(--p-space-4); height: var(--p-size-control-default); }
 .p-table-scroll[data-sticky-header="true"] .p-table th { position: sticky; inset-block-start: 0; z-index: var(--p-layer-sticky); }
 .p-table [data-align="end"] { text-align: end; }
+:where(.passion-ui[data-theme="light"]) :is(.p-table, .p-table th, .p-record) { background-color: var(--p-color-surface); }
+:where(.passion-ui[data-theme="light"]) .p-table tbody > tr { background-color: var(--p-color-surface); }
+:where(.passion-ui[data-theme="light"]) .p-table tbody > tr:where(:nth-child(odd)) { background-color: var(--p-color-canvas); }
 .p-table tbody tr:hover { background: var(--p-color-hover); }
 .p-table tr[aria-selected="true"] { background: var(--p-color-active); }
 .p-record { border: 1px solid var(--p-color-border-subtle); border-radius: var(--p-radius-surface); padding: 16px; display: grid; gap: 12px; }

@@ -73,6 +73,11 @@ def check(browser, args, width, theme):
                 return
             items = ROWS if state['ranking'] == 'success' else []
             return route.fulfill(json=dict(code=0, data=dict(range=period, items=items)))
+        # The success dialog navigates to the keys workspace before subscriptions.
+        if request.method == 'GET' and url.path == '/api/v1/keys':
+            return route.fulfill(json=dict(code=0, data=dict(items=[], total=0, page=1, page_size=20, pages=1)))
+        if request.method == 'GET' and url.path in ('/api/v1/groups/available', '/api/v1/custom-groups'):
+            return route.fulfill(json=dict(code=0, data=[]))
         if request.method == 'POST' and url.path == '/api/v1/keys':
             mutations.append(request.post_data_json)
             pending.append(route)
@@ -129,11 +134,8 @@ def check(browser, args, width, theme):
         radius: style.borderTopLeftRadius,
       };
     }''')
-    # Workspace pages use the neutral canvas surface. Raised white surfaces are
-    # reserved for floating controls and dialogs, so the empty result follows
-    # the same surface token as the rest of the ranking workspace.
-    expected_surface = 'rgb(244, 245, 246)' if theme == 'light' else 'rgb(10, 10, 10)'
-    expected_border = 'rgb(223, 225, 229)' if theme == 'light' else 'rgb(38, 38, 38)'
+    expected_surface = 'rgb(255, 255, 255)' if theme == 'light' else 'rgb(10, 10, 10)'
+    expected_border = 'rgb(235, 235, 235)' if theme == 'light' else 'rgb(38, 38, 38)'
     expected_text = 'rgb(34, 37, 43)' if theme == 'light' else 'rgb(237, 237, 237)'
     expected_secondary = 'rgb(91, 96, 107)' if theme == 'light' else 'rgb(164, 164, 164)'
     assert empty_style == {

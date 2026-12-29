@@ -14,10 +14,10 @@ test('ships the same color data entirely inside the frontend build context', () 
 
 test('keeps neutral commands while registering blue and neon-green default accents', () => {
   assert.equal(tokens.defaultPalette, 'blue')
-  assert.equal(tokens.themes.light.canvas, '#f4f5f6')
-  assert.equal(tokens.themes.light.surface, '#f4f5f6')
+  assert.equal(tokens.themes.light.canvas, '#fafafa')
+  assert.equal(tokens.themes.light.surface, '#ffffff')
   assert.equal(tokens.themes.light.surfaceRaised, '#ffffff')
-  assert.equal(tokens.themes.light.surfaceMuted, '#eff0f2')
+  assert.equal(tokens.themes.light.surfaceMuted, '#f5f5f5')
   assert.equal(tokens.themes.light.borderControl, '#88888e')
   assert.equal(tokens.themes.light.primary, '#171717')
   assert.equal(tokens.themes.dark.primary, '#ededed')
@@ -33,7 +33,7 @@ test('keeps neutral commands while registering blue and neon-green default accen
   for (const [name, palette] of Object.entries(tokens.palettes)) {
     assert.deepEqual(Object.keys(palette.light).sort(), Object.keys(palette.dark).sort())
     for (const mode of ['light', 'dark']) {
-      for (const forbidden of ['primary', 'primaryHover', 'onPrimary', 'success', 'danger', 'warning', 'text', 'surface']) {
+      for (const forbidden of ['primary', 'primaryHover', 'onPrimary', 'success', 'danger', 'warning', 'text', 'canvas', 'surface', 'surfaceMuted', 'surfaceRaised', 'borderSubtle', 'hover', 'active']) {
         assert.equal(palette[mode][forbidden], undefined)
       }
       if (name !== 'blue') assert.match(palette[mode].brandRgb, /^\d{1,3} \d{1,3} \d{1,3}$/)

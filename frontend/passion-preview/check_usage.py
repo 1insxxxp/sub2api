@@ -133,9 +133,9 @@ def check(browser, args, width, theme):
             pageFamily: rootStyle.fontFamily,
           };
         }''')
-        expected_group = 'rgb(239, 240, 242)' if theme == 'light' else 'rgb(21, 21, 21)'
-        expected_border = 'rgb(223, 225, 229)' if theme == 'light' else 'rgb(38, 38, 38)'
-        expected_active = 'rgb(231, 233, 237)' if theme == 'light' else 'rgb(38, 38, 38)'
+        expected_group = 'rgb(245, 245, 245)' if theme == 'light' else 'rgb(21, 21, 21)'
+        expected_border = 'rgb(235, 235, 235)' if theme == 'light' else 'rgb(38, 38, 38)'
+        expected_active = 'rgb(235, 235, 235)' if theme == 'light' else 'rgb(38, 38, 38)'
         expected_text = 'rgb(34, 37, 43)' if theme == 'light' else 'rgb(237, 237, 237)'
         expected_secondary = 'rgb(91, 96, 107)' if theme == 'light' else 'rgb(164, 164, 164)'
         assert tab_styles == {

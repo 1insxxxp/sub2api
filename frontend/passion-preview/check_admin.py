@@ -227,6 +227,11 @@ def check_page(browser, args, width, mode):
     assert not page.locator('.passion-admin-shell > div > .pointer-events-none').count()
     toolbar = workspace.locator('.accounts-toolbar')
     query = toolbar.get_by_role('searchbox')
+    canvas = 'rgb(250, 250, 250)' if mode == 'light' else 'rgb(0, 0, 0)'
+    for selector in ('.sidebar', '.app-header-shell', '.passion-workspace-shell'):
+        expect(page.locator(selector)).to_have_css('background-color', canvas)
+    if mode == 'light':
+        expect(toolbar.locator('.p-input').first).to_have_css('background-color', 'rgb(255, 255, 255)')
     for focused in (False, True):
         if focused:
             query.focus()
@@ -291,8 +296,10 @@ def check_page(browser, args, width, mode):
         expect(page.locator('#app-sidebar')).to_have_attribute('aria-modal', 'true')
     else:
         assert round(page.locator('#app-sidebar').bounding_box()['width']) == 248
-        assert rows.first.locator('.sticky-col').first.evaluate('''el =>
-          getComputedStyle(el).backgroundColor === getComputedStyle(el.closest('tbody')).backgroundColor''')
+        surface = 'rgb(255, 255, 255)' if mode == 'light' else 'rgb(10, 10, 10)'
+        for index, color in enumerate((canvas if mode == 'light' else surface, surface)):
+            expect(rows.nth(index)).to_have_css('background-color', color)
+            expect(rows.nth(index).locator('.sticky-col').first).to_have_css('background-color', color)
     inactive_nav.hover()
     expect(inactive_nav).to_have_css('background-color', 'rgb(242, 242, 242)' if mode == 'light' else 'rgb(23, 23, 23)')
     expect(inactive_nav).to_have_css('color', 'rgb(23, 23, 23)' if mode == 'light' else 'rgb(237, 237, 237)')
