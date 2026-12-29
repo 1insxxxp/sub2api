@@ -14,7 +14,7 @@ export default {
     taxHint: '6 to 32 letters or numbers', recipientEmail: 'Delivery email', recipientEmailHint: 'The issued invoice will be sent to this address.',
     rate: 'Fee rate', fee: 'Fee in CNY', debit: 'Balance deduction', available: 'Available balance', paidAmount: 'Paid order total',
     invoiceTotal: 'Invoice total, including fee', feeDebit: 'Fee deducted in credits',
-    processingWindow: 'After approval, the invoice will be issued and emailed within 3 business days.',
+    processingWindow: 'After approval, the invoice will be issued and emailed within 7 business days.',
     currencyUnsupported: 'Select CNY top-up orders to request an invoice.',
     rateHint: 'The fee is 5% of purchased credits, excluding bonus credits. Five credits equal CNY 1, and the fee is included in the invoice total.',
     submit: 'Confirm charge and submit', submitted: 'Invoice requested', insufficient: 'Insufficient available balance',

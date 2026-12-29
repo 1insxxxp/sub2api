@@ -13,7 +13,7 @@ export default {
     type: '发票类型', ordinary: '普通发票', item: '开票项目', service: '技术服务费', title: '抬头名称', taxId: '纳税人识别号',
     taxHint: '6 至 32 位字母或数字', recipientEmail: '收件邮箱', recipientEmailHint: '发票开具后将发送至此邮箱。',
     rate: '手续费比例', fee: '人民币手续费', debit: '扣除站内额度', available: '可用余额', paidAmount: '订单实付金额',
-    invoiceTotal: '发票金额（含手续费）', feeDebit: '手续费扣除额度', processingWindow: '申请审核通过后，我们会在 3 个工作日内完成开票，并发送至收件邮箱。',
+    invoiceTotal: '发票金额（含手续费）', feeDebit: '手续费扣除额度', processingWindow: '申请审核通过后，我们会在 7 个工作日内完成开票，并发送至收件邮箱',
     currencyUnsupported: '请选择人民币（CNY）充值订单申请开票。',
     rateHint: '手续费按充值站内额度的 5% 计算，赠送额度不计入。每 5 额度折合人民币 1 元，手续费会计入发票金额。',
     submit: '确认扣费并提交申请', submitted: '已提交开票申请', insufficient: '可用余额不足',

@@ -179,7 +179,7 @@ async function review(result: ReviewResult) {
           <div><dt>{{ t('billing.available') }}</dt><dd>{{ money(balance) }} → {{ money(balance - quote.debit) }}</dd></div>
         </dl>
         <p class="muted">{{ t('billing.rateHint') }}</p>
-        <PInlineAlert tone="info">{{ t('billing.processingWindow') }}</PInlineAlert>
+        <PInlineAlert class="invoice-processing-alert" tone="neutral">{{ t('billing.processingWindow') }}</PInlineAlert>
         <PInlineAlert v-if="quote.currency !== 'CNY'" tone="warning">{{ t('billing.currencyUnsupported') }}</PInlineAlert>
         <p v-if="error || balance < quote.debit" role="alert">{{ error || t('billing.insufficient') }}</p>
       </form>
@@ -196,7 +196,7 @@ async function review(result: ReviewResult) {
         <p>{{ t('billing.ordinary') }} · {{ t('billing.service') }}</p>
         <p>{{ t('billing.invoiceTotal') }} · {{ money(reviewing.invoice_amount, reviewing.currency) }} {{ reviewing.currency }}</p>
         <p>{{ t('billing.fee') }} · {{ money(reviewing.fee_amount, reviewing.currency) }} {{ reviewing.currency }} · {{ t('billing.feeDebit') }} {{ money(reviewing.balance_deduction) }}</p>
-        <PInlineAlert tone="info">{{ t('billing.processingWindow') }}</PInlineAlert>
+        <PInlineAlert class="invoice-processing-alert" tone="neutral">{{ t('billing.processingWindow') }}</PInlineAlert>
         <PFormField id="review-note" v-slot="{ controlId }" :label="t('billing.note')" :help="t('billing.noteHint')"><PTextarea :id="controlId" v-model="note" maxlength="1000" :disabled="busy" /></PFormField>
         <p v-if="error" role="alert">{{ error }}</p>
       </div>
@@ -210,6 +210,13 @@ async function review(result: ReviewResult) {
 
 <style scoped>
 .invoice-panel, .invoice-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.invoice-processing-alert {
+  border: 1px solid var(--p-color-border-subtle);
+  background: var(--p-color-surface-muted);
+  color: var(--p-color-text-secondary);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
+}
+.invoice-processing-alert :deep(.p-icon) { color: var(--p-color-brand); }
 .invoice-bar, .summary, .preview div, .chips { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .invoice-bar > :first-child { margin-right: auto; max-width: 100%; overflow-x: auto; }
 .chips { justify-content: flex-start; max-height: 112px; overflow-y: auto; }
