@@ -127,6 +127,12 @@ describe('workspace shell design system', () => {
     expect(shellSource).toMatch(/@media \(min-width: 1024px\)[\s\S]*?\.app-shell-main \{ margin-left: var\(--p-size-sidebar-expanded\); \}/)
   })
 
+  it('keeps dark workspace backgrounds neutral without legacy blue ambient glows', () => {
+    expect(shellSource).toMatch(
+      /html\.workspace-console-theme\.passion-ui\.dark \.passion-workspace-shell \.app-shell-ambient-glow\s*\{\s*display:\s*none;/,
+    )
+  })
+
   it('keeps Vercel-inspired neutral surfaces and input borders in the shared theme tokens', () => {
     const tokens = JSON.parse(tokensSource) as {
       themes: {
