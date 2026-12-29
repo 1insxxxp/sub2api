@@ -174,7 +174,7 @@
         >
           <template #cell-name="{ value, row }">
             <div class="groups-identity flex min-w-0 items-start gap-2">
-              <span class="groups-name font-medium text-gray-900 dark:text-white">{{
+              <span class="groups-name groups-cell-value font-medium">{{
                 value
               }}</span>
               <GroupTagBadge :tag="row.tag" :color="row.tag_color" />
@@ -232,7 +232,7 @@
               <!-- Type Badge -->
               <span
                 :class="[
-                  'inline-block rounded-full px-2 py-0.5 text-xs font-medium',
+                  'groups-billing-badge inline-block rounded-full px-2 py-0.5 text-xs font-medium',
                   row.subscription_type === 'subscription'
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400'
                     : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',

@@ -9,16 +9,19 @@ const groupsViewSource = readFileSync(resolve(currentDir, '../GroupsView.vue'), 
 const adminWorkspaceStyles = readFileSync(resolve(currentDir, '../../../styles/admin-workspace.css'), 'utf8')
 const workspaceTokens = readFileSync(resolve(currentDir, '../../../styles/workspace-tokens.css'), 'utf8')
 const globalStyles = readFileSync(resolve(currentDir, '../../../style.css'), 'utf8')
+const capacityBadgeSource = readFileSync(resolve(currentDir, '../../../components/common/GroupCapacityBadge.vue'), 'utf8')
 
 describe('admin GroupsView dark theme readability contract', () => {
   it('keeps group identity and metadata text on explicit dark-mode colors', () => {
-    expect(groupsViewSource).toMatch(/groups-name[^>]*dark:text-white/)
+    expect(groupsViewSource).toContain('groups-name groups-cell-value')
     expect(groupsViewSource).toContain('groups-cell-meta font-mono text-xs')
     expect(groupsViewSource).toContain('groups-cell-muted')
     expect(groupsViewSource).toContain('groups-cell-value')
     expect(groupsViewSource).toContain('groups-account-unit')
     expect(groupsViewSource).toContain('groups-usage-label')
     expect(groupsViewSource).toContain('groups-usage-value groups-cell-value')
+    expect(groupsViewSource).toContain('groups-billing-badge')
+    expect(groupsViewSource).toContain('groups-platform')
   })
 
   it('keeps provider labels and state badges semantically colored and dark-aware', () => {
@@ -68,5 +71,10 @@ describe('admin GroupsView dark theme readability contract', () => {
     expect(muted).not.toBe(surface)
     expect(ink).not.toBe(solid)
     expect(muted).not.toBe(solid)
+  })
+
+  it('keeps capacity badge separators readable in both themes', () => {
+    expect(capacityBadgeSource).toContain('group-capacity-separator')
+    expect(capacityBadgeSource).toContain('color: var(--workspace-muted')
   })
 })
