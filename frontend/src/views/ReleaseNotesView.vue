@@ -6,6 +6,7 @@ import { releaseNotes, type ReleaseNote } from '@/api/releaseNotes'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { PButton, PDialog, PEmptyState, PErrorState, PFormField, PIconButton, PInput, PPageHeader, PRecordCard, PSegmentedControl, PSkeleton, PStatusBadge, PTextarea } from '@/components/passion'
 import { usePassionAppearance } from '@/composables/usePassionAppearance'
+import { mergeReleaseNotesByVersion } from '@/utils/release-notes'
 
 const props = defineProps<{ review?: boolean }>()
 const { t, locale } = useI18n()
@@ -18,7 +19,10 @@ const loading = ref(false)
 const failed = ref(false)
 const saving = ref(false)
 const error = ref('')
-const visible = computed(() => entries.value.filter(item => item.status === (props.review ? tab.value : 'published')))
+const visible = computed(() => {
+  const filtered = entries.value.filter(item => item.status === (props.review ? tab.value : 'published'))
+  return props.review && tab.value === 'draft' ? filtered : mergeReleaseNotesByVersion(filtered)
+})
 const date = (value: string) => new Date(value).toLocaleDateString(locale.value, { dateStyle: 'medium' })
 let request = 0
 async function load() {
