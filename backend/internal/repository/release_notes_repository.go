@@ -102,8 +102,9 @@ func (r *releaseNotesRepository) UpdateDraft(ctx context.Context, id, adminID in
 	var item service.ReleaseNote
 	var publishedAt sql.NullTime
 	err := r.db.QueryRowContext(ctx, `
-		UPDATE release_note_versions SET title=$1, content=$2, updated_by=$3, updated_at=NOW()
-		WHERE id=$4 AND status='draft' AND updated_at=$5
+		UPDATE release_note_versions
+		SET title=$1, content=$2, status='draft', published_at=NULL, updated_by=$3, updated_at=NOW()
+		WHERE id=$4 AND status IN ('draft', 'published') AND updated_at=$5
 		RETURNING id, version, title, content, status, published_at, created_at, updated_at`, title, content, adminID, id, revision).
 		Scan(&item.ID, &item.Version, &item.Title, &item.Content, &item.Status, &publishedAt, &item.CreatedAt, &item.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {

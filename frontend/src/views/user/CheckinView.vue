@@ -74,21 +74,6 @@
               <span><i aria-hidden="true" />{{ t('checkin.calendarLegendToday') }}</span>
             </div>
 
-            <section v-if="selectedRecord || selectedDate !== todayKey" class="checkin-selection" aria-live="polite" :aria-label="t('checkin.selectedDay')">
-              <div class="checkin-selected-reward">
-                <h3>{{ selectedDateLabel }}</h3>
-                <strong v-if="selectedRecord" :aria-label="t('checkin.checkedReward')">{{ formatUsd(recordReward(selectedRecord)) }}</strong>
-              </div>
-              <dl v-if="selectedRecord" class="checkin-record-details">
-                <div><dt>{{ t('checkin.streakCount') }}</dt><dd>{{ t('checkin.streakDay', { day: selectedRecord.streak_day ?? status.current_streak }) }}</dd></div>
-                <div v-if="selectedRecord.base_reward_amount"><dt>{{ t('checkin.tierReward') }}</dt><dd>{{ formatUsd(selectedRecord.base_reward_amount) }}</dd></div>
-                <div v-if="selectedRecord.bonus_reward_amount"><dt>{{ t('checkin.streakBonus') }}</dt><dd>{{ formatUsd(selectedRecord.bonus_reward_amount) }}</dd></div>
-                <div v-if="selectedRecord.usage_rebate_amount"><dt>{{ t('checkin.usageRebate') }}</dt><dd>{{ formatUsd(selectedRecord.usage_rebate_amount) }}</dd></div>
-                <div v-if="selectedRecord.lottery_attempts_reward"><dt>{{ t('checkin.lotteryAttempts') }}</dt><dd>{{ selectedRecord.lottery_attempts_reward }}</dd></div>
-                <div v-if="selectedRecord.reward_campaign_name"><dt>{{ t('checkin.rewardCampaign') }}</dt><dd>{{ selectedRecord.reward_campaign_name }}</dd></div>
-              </dl>
-              <p v-else>{{ t('checkin.notCheckedIn') }}</p>
-            </section>
           </section>
 
           <aside class="checkin-detail-panel" :aria-label="consumptionBased ? t('checkin.rewardRulesTitle') : t('checkin.eligibilityTitle')"
@@ -223,10 +208,6 @@ const [visibleYear, visibleMonthNumber] = [
 const monthLabel = computed(() => {
   if (!visibleMonth.value) return ''
   return new Intl.DateTimeFormat(locale.value, { year: 'numeric', month: 'long' }).format(new Date(visibleYear.value, visibleMonthNumber.value - 1, 1))
-})
-const selectedDateLabel = computed(() => {
-  if (!selectedDate.value) return ''
-  return new Intl.DateTimeFormat(locale.value, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(parseDateKey(selectedDate.value))
 })
 const weekdayLabels = computed(() => Array.from({ length: 7 }, (_, index) =>
   new Intl.DateTimeFormat(locale.value, { weekday: 'short' }).format(new Date(2024, 0, index + 1)),
@@ -418,7 +399,6 @@ onMounted(() => void loadStatus())
 .checkin-stats :deep(.p-stat + .p-stat) { padding-left: var(--inset); border-left: var(--rule); }
 .checkin-stats :deep(.p-stat small) { color: var(--muted); }
 .checkin-calendar-header,
-.checkin-selected-reward,
 .checkin-rule-progress-label { display: flex; align-items: center; justify-content: space-between; gap: var(--p-space-8); }
 .checkin-calendar-header { margin-block: var(--p-space-16) var(--p-space-8); }
 .checkin-month-controls { display: flex; align-items: center; gap: var(--p-space-4); flex: none; }
@@ -477,17 +457,8 @@ onMounted(() => void loadStatus())
   font: var(--p-type-caption);
 }
 .checkin-calendar-legend :deep(svg), .checkin-calendar-legend i { color: var(--p-color-brand); }
-.checkin-selection { margin-top: var(--p-space-16); padding-top: var(--p-space-16); border-top: var(--rule); }
-.checkin-selected-reward h3 { margin: 0; font: var(--p-type-label); }
-.checkin-selected-reward strong { font: var(--p-type-section); white-space: nowrap; }
-.checkin-record-details { display: flex; flex-wrap: wrap; gap: var(--p-space-6) var(--p-space-16); margin-top: var(--p-space-8); font: var(--p-type-caption); }
-.checkin-record-details > div { display: flex; gap: var(--p-space-6); }
-.checkin-record-details dt { flex: none; color: var(--muted); }
-.checkin-record-details dd { font-weight: 500; }
-
 .checkin-detail-panel { min-width: 0; padding-left: var(--inset); border-left: var(--rule); }
-.checkin-detail-panel p,
-.checkin-selection p { margin-top: var(--p-space-6); color: var(--muted); font: var(--p-type-label); font-weight: 400; }
+.checkin-detail-panel p { margin-top: var(--p-space-6); color: var(--muted); font: var(--p-type-label); font-weight: 400; }
 .checkin-rule-tiers {
   width: 100%;
   margin-top: var(--p-space-16);

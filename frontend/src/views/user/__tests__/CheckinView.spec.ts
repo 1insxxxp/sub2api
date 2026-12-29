@@ -95,7 +95,7 @@ beforeEach(() => {
 })
 
 describe('CheckinView calendar', () => {
-  it('renders the current month and opens reward details for a checked-in day', async () => {
+  it('renders the current month without a selected-day detail panel', async () => {
     const wrapper = mountCheckinView()
     await flushPromises()
 
@@ -115,8 +115,7 @@ describe('CheckinView calendar', () => {
     expect(checkedDay).toBeDefined()
     await checkedDay!.trigger('click')
 
-    expect(wrapper.get('.checkin-selected-reward strong').text()).toBe('$1.75')
-    expect(wrapper.get('.checkin-record-details').text()).toContain('checkin.streakDay')
+    expect(wrapper.find('.checkin-selection').exists()).toBe(false)
   })
 
   it('shows the actual reward beside every checked-in date in the visible month', async () => {
@@ -243,8 +242,7 @@ describe('CheckinView calendar', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-test="checkin-overview-reward"]').text()).toBe('$0.70')
-    expect(wrapper.get('.checkin-selected-reward strong').text()).toBe('$0.70')
-    expect(wrapper.get('.checkin-record-details').text()).toContain('$0.30')
+    expect(wrapper.find('.checkin-selection').exists()).toBe(false)
     expect(wrapper.findAll('.checkin-stats .p-stat dd')[2].text()).toBe('5 checkin.dayUnit')
     expect(wrapper.find('progress').exists()).toBe(false)
     expect(wrapper.find('[data-test="checkin-submit"]').exists()).toBe(false)
@@ -267,7 +265,7 @@ describe('CheckinView calendar', () => {
     expect(wrapper.findAll('.checkin-stats .p-stat dd')[3].text()).toContain('$2.25')
     const checkedDay = wrapper.findAll('.checkin-calendar-day').find((day) => day.find('.checkin-day-number').text() === '31')
     await checkedDay!.trigger('click')
-    expect(wrapper.get('.checkin-selected-reward strong').text()).toBe('$2.25')
+    expect(wrapper.find('.checkin-selection').exists()).toBe(false)
     const today = wrapper.findAll('button').filter(button => button.text() === 'checkin.today')
     expect(today).toHaveLength(1)
     await today[0].trigger('click')
@@ -295,7 +293,7 @@ describe('CheckinView calendar', () => {
     expect(refreshUser).toHaveBeenCalledOnce()
     expect(showSuccess).toHaveBeenCalledWith('checkin.success')
     expect(state.auth.user.balance).toBe(13)
-    expect(wrapper.get('.checkin-selected-reward strong').text()).toBe('$3.00')
+    expect(wrapper.find('.checkin-selection').exists()).toBe(false)
     expect(wrapper.find('[data-test="checkin-submit"]').exists()).toBe(false)
   })
 

@@ -2,7 +2,7 @@ export default {
   releases: {
     empty: 'No updates yet', draft: 'In review', published: 'Published', edit: 'Edit release notes',
     title: 'Title', content: 'Changes', publish: 'Approve and publish', save: 'Save draft', preview: 'Preview', editMode: 'Edit', formatHint: 'Markdown rich text is supported. Use Preview to check the final result.',
-    saved: 'Draft saved', sent: 'Release notes published', conflict: 'The draft changed. Refresh and review the latest version.',
+    saved: 'Draft saved', sent: 'Release notes published', resubmit: 'Save and resubmit', resubmitted: 'Saved. The release note is back in review.', publishedEditNotice: 'Editing a published release note sends it back for review before it can be published again.', conflict: 'The draft changed. Refresh and review the latest version.',
     adminDescription: 'Review this release, edit the notes, and publish the approved update to users.'
   },
   billing: {

@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/stretchr/testify/require"
 )
 
@@ -49,5 +51,31 @@ func TestEnsureBuildDraftSkipsDuplicateDeployment(t *testing.T) {
 
 	err = repo.EnsureBuildDraft(context.Background(), "0.2.31", "commit-b", "PassionAPI 0.2.31 更新日志", "- 第二次部署")
 	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUpdateDraftReturnsPublishedReleaseNoteToReview(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer db.Close()
+
+	revision := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+	createdAt := revision.Add(-24 * time.Hour)
+	updatedAt := revision.Add(time.Minute)
+	mock.ExpectQuery("(?s)UPDATE release_note_versions.*status='draft', published_at=NULL.*WHERE id=\\$4 AND status IN \\('draft', 'published'\\) AND updated_at=\\$5").
+		WithArgs("修订后的标题", "## 修订后的内容", int64(7), int64(42), revision).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"id", "version", "title", "content", "status", "published_at", "created_at", "updated_at",
+		}).AddRow(
+			int64(42), "0.2.31", "修订后的标题", "## 修订后的内容", service.ReleaseNoteDraftStatus, nil, createdAt, updatedAt,
+		))
+
+	repo := NewReleaseNotesRepository(db)
+	item, err := repo.UpdateDraft(context.Background(), 42, 7, "修订后的标题", "## 修订后的内容", revision)
+
+	require.NoError(t, err)
+	require.Equal(t, service.ReleaseNoteDraftStatus, item.Status)
+	require.Nil(t, item.PublishedAt)
+	require.Equal(t, "## 修订后的内容", item.Content)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
