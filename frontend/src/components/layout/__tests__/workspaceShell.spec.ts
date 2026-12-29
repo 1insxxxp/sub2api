@@ -124,7 +124,7 @@ describe('workspace shell design system', () => {
     expect(shellSource).toContain('background: var(--p-color-surface);')
     expect(shellSource).toContain('background: var(--p-color-canvas);')
     expect(shellSource).not.toMatch(/--p-color-(?:canvas|surface|surface-raised|surface-muted|text|text-secondary|text-disabled|border-subtle|border-control|hover|active|brand-soft)\s*:\s*var\(--admin-shell-/)
-    expect(shellSource).toContain('font-weight: 400;')
+    expect(shellSource).toMatch(/\.sidebar-link > \.sidebar-label\s*\{[^}]*font: 500 14px\/20px var\(--p-font-sans\);/)
     expect(shellSource).toMatch(/@media \(min-width: 1024px\)[\s\S]*?\.app-shell-main \{ margin-left: var\(--p-size-sidebar-expanded\); \}/)
   })
 

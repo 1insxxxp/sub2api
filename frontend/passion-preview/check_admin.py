@@ -167,13 +167,13 @@ def check_page(browser, args, width, mode):
         weight: style.fontWeight, color: style.color, icon: getComputedStyle(el.querySelector('svg')).color,
         height: el.getBoundingClientRect().height};
     }''')
-    assert nav_typography['fontSize'] == '14px' and nav_typography['lineHeight'] == '24px', (
+    assert nav_typography['fontSize'] == '14px' and nav_typography['lineHeight'] == '20px', (
         f'Admin navigation typography drifted at {width}/{mode}: {nav_typography}'
     )
     assert 'Passion Geist' in nav_typography['fontFamily'], (
         f'Admin navigation font drifted at {width}/{mode}: {nav_typography}'
     )
-    assert nav_typography['weight'] == '400' and nav_typography['height'] == (44 if width < 1024 else 36), nav_typography
+    assert nav_typography['weight'] == '500' and nav_typography['height'] == (44 if width < 1024 else 36), nav_typography
     expected_nav_color = 'rgb(77, 77, 77)' if mode == 'light' else 'rgb(164, 164, 164)'
     assert nav_typography['color'] == nav_typography['icon'] == expected_nav_color, (
         f'Admin navigation text color drifted at {width}/{mode}: {nav_typography}, expected {expected_nav_color}'
@@ -191,7 +191,9 @@ def check_page(browser, args, width, mode):
         probe.remove();
       }
       const style = getComputedStyle(el);
-      return {backgroundColor: style.backgroundColor, color: style.color, fontWeight: style.fontWeight, expected};
+      const label = getComputedStyle(el.querySelector('.sidebar-label'));
+      return {backgroundColor: style.backgroundColor, color: label.color, fontWeight: label.fontWeight,
+        lineHeight: label.lineHeight, fontSize: label.fontSize, expected};
     }''')
     assert active_metrics['backgroundColor'] == active_metrics['expected']['backgroundColor'], (
         f'Active navigation background drifted at {width}/{mode}: {active_metrics}'
@@ -199,8 +201,8 @@ def check_page(browser, args, width, mode):
     assert active_metrics['color'] == active_metrics['expected']['color'], (
         f'Active navigation text color drifted at {width}/{mode}: {active_metrics}'
     )
-    assert active_metrics['fontWeight'] == '400', (
-        f'Active navigation font weight drifted at {width}/{mode}: {active_metrics}'
+    assert (active_metrics['fontWeight'], active_metrics['fontSize'], active_metrics['lineHeight']) == ('500', '14px', '20px'), (
+        f'Active navigation typography drifted at {width}/{mode}: {active_metrics}'
     )
     assert page.locator('.app-header-shell').evaluate("el => getComputedStyle(el).backgroundImage === 'none'")
     check_header_actions(page, width, mode)

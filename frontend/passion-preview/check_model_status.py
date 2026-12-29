@@ -126,8 +126,10 @@ def check(browser, args, width, theme, mode):
         expect(active_nav).to_have_count(1)
         expect(active_nav).to_have_attribute('href', '/model-status')
         inactive_label = page.locator('.sidebar-link:not(.sidebar-link-active) .sidebar-label').first
-        expect(inactive_label).to_have_css('font-size', '14px')
-        expect(inactive_label).to_have_css('line-height', '24px')
+        for label in (inactive_label, active_nav.locator('.sidebar-label')):
+            expect(label).to_have_css('font-size', '14px')
+            expect(label).to_have_css('line-height', '20px')
+            expect(label).to_have_css('font-weight', '500')
         expect(inactive_label).to_have_css('color', 'rgb(164, 164, 164)' if theme == 'dark' else 'rgb(77, 77, 77)')
         selected_background = active_nav.evaluate('element => getComputedStyle(element).backgroundColor')
         expected_selected_background = 'rgb(31, 31, 31)' if theme == 'dark' else 'rgb(235, 235, 235)'

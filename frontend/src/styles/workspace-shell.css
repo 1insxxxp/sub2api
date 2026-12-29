@@ -320,6 +320,11 @@ html.workspace-console-theme.passion-ui .sidebar-link {
   transition: background-color var(--p-motion-feedback), color var(--p-motion-feedback), box-shadow var(--p-motion-feedback);
 }
 
+html.workspace-console-theme.passion-ui .sidebar-link > .sidebar-label {
+  font: 500 14px/20px var(--p-font-sans);
+  letter-spacing: 0;
+}
+
 html.workspace-console-theme.passion-ui .sidebar-link > :is(svg, .sidebar-svg-icon) {
   width: 16px;
   height: 16px;
