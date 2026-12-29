@@ -70,20 +70,25 @@ func (r *usageLogRepository) GetWeightedModelRankingUsage(ctx context.Context, s
 	if err != nil {
 		return nil, fmt.Errorf("marshal model ranking model weights: %w", err)
 	}
+	// Aggregate each allowed group over its own index range. Materialize only
+	// the small per-model totals so ILIKE runs once per label, not per log.
 	rows, err := r.sql.QueryContext(ctx, `
-		WITH group_models AS (
-			SELECT
-				COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), '')) AS model,
-				ul.group_id,
-				COUNT(*)::bigint AS requests,
-				COALESCE(SUM(COALESCE(ul.input_tokens, 0) + COALESCE(ul.output_tokens, 0) + COALESCE(ul.cache_creation_tokens, 0) + COALESCE(ul.cache_read_tokens, 0)), 0)::bigint AS tokens
-			FROM usage_logs ul
-			WHERE ul.created_at >= $1
-			  AND ul.created_at < $2
-			  AND ul.group_id = ANY($3)
-			  AND ul.actual_cost > 0
-			  AND COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), '')) ILIKE '%' || $4 || '%'
-			GROUP BY 1, ul.group_id
+		WITH billable AS MATERIALIZED (
+			SELECT m.model, scope.group_id, m.requests, m.tokens
+			FROM (SELECT DISTINCT unnest($3::bigint[]) AS group_id) scope
+			CROSS JOIN LATERAL (
+				SELECT COALESCE(NULLIF(TRIM(ul.requested_model), ''), NULLIF(TRIM(ul.model), '')) AS model,
+					COUNT(*)::bigint AS requests,
+					SUM(COALESCE(ul.input_tokens, 0) + COALESCE(ul.output_tokens, 0)
+						+ COALESCE(ul.cache_creation_tokens, 0) + COALESCE(ul.cache_read_tokens, 0))::bigint AS tokens
+				FROM usage_logs ul
+				WHERE ul.group_id = scope.group_id
+				  AND ul.created_at >= $1 AND ul.created_at < $2
+				  AND ul.actual_cost > 0
+				GROUP BY 1
+			) m
+		), group_models AS (
+			SELECT * FROM billable WHERE model ILIKE '%' || $4 || '%'
 		), model_totals AS (
 			SELECT
 				model,

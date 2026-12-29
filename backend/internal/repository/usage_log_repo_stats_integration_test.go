@@ -13,6 +13,44 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestWeightedModelRankingBillableWindowAndScope(t *testing.T) {
+	ctx := context.Background()
+	tx := testTx(t)
+	repo := &usageLogRepository{sql: tx}
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(7 * 24 * time.Hour)
+	_, err := tx.ExecContext(ctx, `
+		CREATE TEMP TABLE groups AS SELECT id, name FROM public.groups WITH NO DATA;
+		CREATE TEMP TABLE usage_logs AS SELECT created_at, group_id, requested_model, model,
+			input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, actual_cost
+			FROM public.usage_logs WITH NO DATA;
+		INSERT INTO groups VALUES (7, 'A'), (8, 'B');`)
+	require.NoError(t, err)
+	_, err = tx.ExecContext(ctx, `INSERT INTO usage_logs VALUES
+		($1, 7, ' Gemini-Pro ', 'other', 1, 2, 3, 4, 1),
+		($1, 8, NULL, 'Gemini-Pro', 0, 0, 0, 9000, 1),
+		($1, 8, '  ', 'gemini-fast', 0, 0, 250, 0, 1),
+		($1, 7, 'claude-opus', 'gemini-hidden', 10000, 0, 0, 0, 1),
+		($1, 7, 'Gemini-Pro', 'ignored', 50000, 0, 0, 0, 0),
+		($1, 9, 'Gemini-Pro', 'ignored', 50000, 0, 0, 0, 1),
+		($2, 7, 'gemini-fast', 'ignored', 50000, 0, 0, 0, 1),
+		($1::timestamptz - interval '1 microsecond', 7, 'gemini-fast', 'ignored', 50000, 0, 0, 0, 1)`, start, end)
+	require.NoError(t, err)
+
+	groups := []int64{7, 7, 8}
+	items, err := repo.GetWeightedModelRankingUsage(ctx, start, end, groups, service.ModelRankingFamilyGemini, map[string]float64{"gemini-fast": 50})
+	require.NoError(t, err)
+	require.Equal(t, []service.ModelRankingUsage{
+		{Model: "gemini-fast", GroupID: 8, GroupName: "B", Requests: 1, Tokens: 250},
+		{Model: "Gemini-Pro", GroupID: 8, GroupName: "B", Requests: 2, Tokens: 9010},
+	}, items)
+	items, err = repo.GetWeightedModelRankingUsage(ctx, start, end, groups, service.ModelRankingFamilyClaude, map[string]float64{})
+	require.NoError(t, err)
+	require.Equal(t, []service.ModelRankingUsage{
+		{Model: "claude-opus", GroupID: 7, GroupName: "A", Requests: 1, Tokens: 10000},
+	}, items)
+}
+
 func TestUsageLog_UpstreamModelMismatchFilterAndPartialIndex(t *testing.T) {
 	ctx := context.Background()
 	tx := testEntTx(t)

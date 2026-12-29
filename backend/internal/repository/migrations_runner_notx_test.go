@@ -7,8 +7,28 @@ import (
 	"testing/fstest"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/Wei-Shaw/sub2api/migrations"
 	"github.com/stretchr/testify/require"
 )
+
+func TestModelRankingIndexMigrationRetriesInvalidIndex(t *testing.T) {
+	const filename = "304_model_ranking_usage_index_notx.sql"
+	const index = "idx_usage_logs_model_ranking"
+	data, err := migrations.FS.ReadFile(filename)
+	require.NoError(t, err)
+	nonTx, err := validateMigrationExecutionMode(filename, string(data))
+	require.NoError(t, err)
+	require.True(t, nonTx)
+	require.Contains(t, string(data), "CREATE INDEX CONCURRENTLY IF NOT EXISTS "+index)
+
+	db, mock := newSQLMock(t)
+	mock.ExpectQuery("SELECT EXISTS").WithArgs(index).
+		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+	mock.ExpectExec("DROP INDEX CONCURRENTLY IF EXISTS " + index).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	require.NoError(t, prepareNonTransactionalMigration(context.Background(), db, filename))
+	require.NoError(t, mock.ExpectationsWereMet())
+}
 
 func TestValidateMigrationExecutionMode(t *testing.T) {
 	t.Run("事务迁移包含CONCURRENTLY会被拒绝", func(t *testing.T) {
