@@ -1,14 +1,7 @@
-import { sanitizeUrl } from '@/utils/url'
-import { bundledLogoAsset } from './bundledLogo.mjs'
+const fixedFaviconUrl = '/favicon.svg'
 
-export function updateFavicon(logoUrl: string): void {
-  const sanitizedLogoUrl = sanitizeUrl(logoUrl, {
-    allowRelative: true,
-    allowDataUrl: true,
-  })
-  if (!sanitizedLogoUrl) {
-    return
-  }
+/** Keep browser and installed-app branding on the fixed monochrome Passion mark. */
+export function updateFavicon(_ignoredLogoUrl?: string): void {
 
   let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
   if (!link) {
@@ -17,9 +10,6 @@ export function updateFavicon(logoUrl: string): void {
     document.head.appendChild(link)
   }
 
-  const iconUrl = bundledLogoAsset(sanitizedLogoUrl) ? '/favicon.svg' : sanitizedLogoUrl
-  // Let the browser infer the type of uploads and versioned image endpoints.
-  if (iconUrl === '/favicon.svg') link.type = 'image/svg+xml'
-  else link.removeAttribute('type')
-  link.href = iconUrl
+  link.type = 'image/svg+xml'
+  link.href = fixedFaviconUrl
 }

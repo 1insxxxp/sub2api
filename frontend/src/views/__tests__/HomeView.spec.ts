@@ -41,8 +41,6 @@ describe('Public home', () => {
     const page = render({ site_name: 'Custom', site_subtitle: 'Gateway', doc_url: 'https://docs.example.org', registration_enabled: true })
     expect(page.get('h1').text()).toContain('Custom')
     expect(page.get('.subtitle').text()).toBe('Gateway')
-    expect(page.get('.brand img').attributes('src')).toBe('/mark.png')
-    await page.get('.brand img').trigger('error')
     expect(page.get('.brand .gateway-mark').exists()).toBe(true)
     expect(page.get('.cta a[target="_blank"]').attributes('href')).toBe('https://docs.example.org/')
     expect(page.get('.primary').attributes('href')).toBe('/login')
@@ -148,11 +146,11 @@ describe('Public home', () => {
     expect(page.find('a[href="#examples"], a[href="#preview"]').exists()).toBe(false)
   })
 
-  it('announces configured identity and preserves the administrator brand override', () => {
+  it('announces configured identity while keeping the fixed monochrome brand mark', () => {
     app.effectiveSiteLogo = '/brand-light.svg'
     const page = render({ site_name: 'Gateway', site_subtitle: 'Custom subtitle', home_content: '' })
     expect(page.get('.brand').attributes('aria-label')).toBe('Gateway')
-    expect(page.get('.brand img').attributes('src')).toBe('/brand-light.svg')
+    expect(page.get('.brand .gateway-mark').exists()).toBe(true)
     expect(page.find('.announcement').exists()).toBe(false)
     expect(page.find('.custom-home').exists()).toBe(false)
   })

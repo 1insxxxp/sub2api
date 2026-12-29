@@ -323,7 +323,7 @@ def check(browser, args, width, mode):
             expect(page.locator('.entry-brand .gateway-mark')).to_be_visible()
             check_entry_header(page)
             expect(page.locator('link[rel="icon"]')).to_have_attribute('href', '/favicon.svg')
-            expect(page.locator('link[rel="apple-touch-icon"]')).to_have_attribute('href', '/logo-passion-api-mark.png')
+            expect(page.locator('link[rel="apple-touch-icon"]')).to_have_attribute('href', '/logo-passion-api-monochrome.png')
             assert page.locator('main').bounding_box()['width'] == min(width - 32, 320 if path == 'login' else 552)
             expect(page.locator('h1')).to_have_css('font-size', '24px' if path == 'register' and width < 640 else '32px')
             expect(page.locator('#email')).to_be_visible()

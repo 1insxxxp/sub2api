@@ -114,52 +114,13 @@ func TestInjectSiteTitle(t *testing.T) {
 	})
 }
 
-func TestInjectSiteFavicon(t *testing.T) {
-	t.Run("keeps_gateway_icon_for_packaged_logos_only", func(t *testing.T) {
-		html := []byte(`<link rel="icon" type="image/svg+xml" href="/favicon.svg" />`)
-		for _, source := range []string{
-			"/logo.png", "/logo-passion-api-dark.svg", "/logo-passion-api.png", "/logo-passion-api.svg",
-			"/api/v1/settings/public?asset=logo&variant=default&v=d9f2cf852fb1292588b77d4cfffa7bf288f17c82f85e1ff1ce485935cdd6229c",
-			"/api/v1/settings/public?v=768764d8b0c7a50f49d64fd4ad872c9806f67a268a3d21163c28fbb08386c08c&asset=logo",
-		} {
-			assert.Equal(t, html, injectSiteFavicon(html, []byte(`{"site_logo":"`+source+`"}`)))
-		}
-		custom := injectSiteFavicon(html, []byte(`{"site_logo":"/api/v1/settings/public?asset=logo&v=custom"}`))
-		assert.Contains(t, string(custom), `asset=logo&amp;v=custom`)
-	})
+func TestInjectSettingsKeepsFixedFavicon(t *testing.T) {
+	server := &FrontendServer{baseHTML: []byte(`<html><head><title>Passion</title><link rel="icon" type="image/svg+xml" href="/favicon.svg" /></head><body></body></html>`)}
+	result := server.injectSettings([]byte(`{"site_name":"TestSite","site_logo":"https://example.com/custom-logo.png"}`))
 
-	t.Run("replaces_favicon_with_site_logo", func(t *testing.T) {
-		html := []byte(`<html><head><link rel="icon" type="image/png" href="/logo.png" /></head></html>`)
-		settingsJSON := []byte(`{"site_logo":"https://example.com/custom-logo.png"}`)
-
-		result := injectSiteFavicon(html, settingsJSON)
-
-		assert.Contains(t, string(result), `<link rel="icon" href="https://example.com/custom-logo.png" />`)
-		assert.NotContains(t, string(result), `/logo.png`)
-	})
-
-	t.Run("supports_relative_and_data_image_urls", func(t *testing.T) {
-		html := []byte(`<link rel="icon" href="/logo.png" />`)
-
-		assert.Contains(t, string(injectSiteFavicon(html, []byte(`{"site_logo":"/uploads/logo.svg"}`))), `/uploads/logo.svg`)
-		assert.Contains(t, string(injectSiteFavicon(html, []byte(`{"site_logo":"data:image/png;base64,abc"}`))), `data:image/png;base64,abc`)
-	})
-
-	t.Run("rejects_unsafe_logo_urls", func(t *testing.T) {
-		html := []byte(`<link rel="icon" href="/logo.png" />`)
-
-		result := injectSiteFavicon(html, []byte(`{"site_logo":"javascript:alert(1)"}`))
-
-		assert.Equal(t, string(html), string(result))
-	})
-
-	t.Run("escapes_logo_url_for_html", func(t *testing.T) {
-		html := []byte(`<link rel="icon" href="/logo.png" />`)
-
-		result := injectSiteFavicon(html, []byte(`{"site_logo":"https://example.com/logo.png?a=1&b=2"}`))
-
-		assert.Contains(t, string(result), `a=1&amp;b=2`)
-	})
+	assert.Contains(t, string(result), `<title>TestSite - AI API Gateway</title>`)
+	assert.Contains(t, string(result), `<link rel="icon" type="image/svg+xml" href="/favicon.svg" />`)
+	assert.NotContains(t, string(result), `href="https://example.com/custom-logo.png"`)
 }
 
 func TestReplaceNoncePlaceholder(t *testing.T) {

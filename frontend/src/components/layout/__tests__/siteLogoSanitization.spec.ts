@@ -10,20 +10,20 @@ const homeViewSource = readFileSync(resolve(dir, '../../../views/HomeView.vue'),
 const publicLogoSource = readFileSync(resolve(dir, '../PublicLogo.vue'), 'utf8')
 const keyUsageViewSource = readFileSync(resolve(dir, '../../../views/KeyUsageView.vue'), 'utf8')
 
-describe('site_logo sanitization', () => {
-  it('AppSidebar and HomeView use PublicLogo which sanitizes the effective site logo', () => {
+describe('fixed public logo', () => {
+  it('AppSidebar and HomeView use the fixed PublicLogo component', () => {
     expect(sidebarSource).toContain('<PublicLogo')
     expect(homeViewSource).toContain('<PublicLogo')
-    expect(publicLogoSource).toContain('sanitizeUrl(app.effectiveSiteLogo')
+    expect(publicLogoSource).toContain('gatewayPath')
+    expect(publicLogoSource).not.toContain('effectiveSiteLogo')
   })
 
-  it('KeyUsageView uses the same sanitized public logo as the homepage', () => {
+  it('KeyUsageView uses the same fixed public logo as the homepage', () => {
     expect(keyUsageViewSource).toContain('<PublicLogo')
-    expect(publicLogoSource).toContain('sanitizeUrl(app.effectiveSiteLogo')
+    expect(publicLogoSource).not.toContain('sanitizeUrl')
   })
 
-  it('shared logo sanitization allows relative paths and data URLs', () => {
-    expect(publicLogoSource).toContain('allowRelative: true')
-    expect(publicLogoSource).toContain('allowDataUrl: true')
+  it('does not expose configured logo fields as public logo sources', () => {
+    expect(publicLogoSource).not.toContain('siteLogo')
   })
 })

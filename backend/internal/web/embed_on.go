@@ -11,7 +11,6 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -228,87 +227,10 @@ func (s *FrontendServer) injectSettings(settingsJSON []byte) []byte {
 	headClose := []byte("</head>")
 	result := bytes.Replace(s.baseHTML, headClose, append(script, headClose...), 1)
 
-	// Apply custom branding before the browser paints the static defaults.
+	// The public logo and favicon are fixed brand assets; only the site title is configurable.
 	result = injectSiteTitle(result, settingsJSON)
-	result = injectSiteFavicon(result, settingsJSON)
 
 	return result
-}
-
-// Keep the initial HTML in sync with frontend/src/utils/bundledLogo.mjs.
-// Only the original packaged revisions should defer to the static P icon.
-func isBundledLogo(raw string) bool {
-	switch raw {
-	case "/logo.svg", "/logo.png", "/logo-passion-api.png", "/logo-passion-api.svg",
-		"/logo-passion-api-mark.png", "/logo-passion-api-mark.svg",
-		"/logo-passion-api-light.png", "/logo-passion-api-light.svg", "/logo-passion-api-dark.png", "/logo-passion-api-dark.svg":
-		return true
-	}
-	query, ok := strings.CutPrefix(raw, "/api/v1/settings/public?")
-	if !ok {
-		return false
-	}
-	params, err := url.ParseQuery(query)
-	if err != nil || params.Get("asset") != "logo" {
-		return false
-	}
-	switch params.Get("v") {
-	case "d9f2cf852fb1292588b77d4cfffa7bf288f17c82f85e1ff1ce485935cdd6229c",
-		"768764d8b0c7a50f49d64fd4ad872c9806f67a268a3d21163c28fbb08386c08c":
-		return true
-	}
-	return false
-}
-
-// injectSiteFavicon replaces the static favicon with a configured, browser-safe image URL.
-func injectSiteFavicon(html, settingsJSON []byte) []byte {
-	var cfg struct {
-		SiteLogo string `json:"site_logo"`
-	}
-	if err := json.Unmarshal(settingsJSON, &cfg); err != nil {
-		return html
-	}
-
-	logoURL := safeImageURL(cfg.SiteLogo)
-	if logoURL == "" || isBundledLogo(logoURL) {
-		return html
-	}
-
-	linkStart := bytes.Index(html, []byte(`<link rel="icon"`))
-	if linkStart == -1 {
-		return html
-	}
-	linkEndOffset := bytes.IndexByte(html[linkStart:], '>')
-	if linkEndOffset == -1 {
-		return html
-	}
-	linkEnd := linkStart + linkEndOffset + 1
-	replacement := []byte(`<link rel="icon" href="` + htmlpkg.EscapeString(logoURL) + `" />`)
-
-	var buf bytes.Buffer
-	buf.Write(html[:linkStart])
-	buf.Write(replacement)
-	buf.Write(html[linkEnd:])
-	return buf.Bytes()
-}
-
-func safeImageURL(value string) string {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		return ""
-	}
-	if strings.HasPrefix(trimmed, "/") && !strings.HasPrefix(trimmed, "//") {
-		return trimmed
-	}
-	if strings.HasPrefix(strings.ToLower(trimmed), "data:image/") {
-		return trimmed
-	}
-
-	parsed, err := url.Parse(trimmed)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return ""
-	}
-	return trimmed
 }
 
 // injectSiteTitle replaces the static <title> in HTML with the configured site name.
