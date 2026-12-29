@@ -18,7 +18,7 @@ func TestUserActivityHeatmapAggregatesOutcomeAndModelBeforeDailyTotals(t *testin
 	end := start.AddDate(0, 0, 30)
 	// Keep COUNT(DISTINCT) from sorting every joined usage row and evaluate
 	// response classification once per grouping key, not once per metric.
-	mock.ExpectQuery(`(?s)WITH classified AS.*daily_models AS.*GROUP BY date, activity_outcome, activity_model.*FROM daily_models.*GROUP BY date`).
+	mock.ExpectQuery(`(?s)WITH classified AS.*JOIN usage_response_outcomes outcome ON outcome.user_id = usage_logs.user_id.*outcome.usage_log_id = usage_logs.id.*daily_models AS.*GROUP BY date, activity_outcome, activity_model.*FROM daily_models.*GROUP BY date`).
 		WithArgs(start, end, int64(1)).
 		WillReturnRows(sqlmock.NewRows([]string{"date", "success_requests", "failed_requests", "input_tokens", "output_tokens", "total_tokens", "billed_cost", "model_count"}).
 			AddRow("2026-12-01", 2, 1, 10, 20, 35, 0.25, 1))
@@ -27,6 +27,19 @@ func TestUserActivityHeatmapAggregatesOutcomeAndModelBeforeDailyTotals(t *testin
 	require.Len(t, rows, 1)
 	require.EqualValues(t, 2, rows[0].SuccessRequests)
 	require.EqualValues(t, 35, rows[0].TotalTokens)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUserDashboardTrendFormatsOncePerDay(t *testing.T) {
+	db, mock := newSQLMock(t)
+	repo := newUsageLogRepositoryWithSQL(nil, db)
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := start.AddDate(1, 0, 0)
+	mock.ExpectQuery(`(?s)TO_CHAR\(created_at::date, 'YYYY-MM-DD'\).*AND user_id = \$3.*GROUP BY created_at::date ORDER BY created_at::date ASC`).
+		WithArgs(start, end, int64(1)).
+		WillReturnRows(sqlmock.NewRows([]string{"date", "requests", "input_tokens", "output_tokens", "cache_creation_tokens", "cache_read_tokens", "total_tokens", "cost", "actual_cost", "net_actual_cost"}))
+	_, err := repo.GetUsageTrendWithUsageFilters(context.Background(), start, end, "day", usagestats.UsageLogFilters{UserID: 1})
+	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 

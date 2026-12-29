@@ -28,7 +28,7 @@ func TestActivityHeatmapGroupingCorrectnessLocal(t *testing.T) {
 			actual_cost NUMERIC, image_output_tokens INT, image_count INT, request_type INT, stream BOOLEAN,
 			expected_outcome TEXT);
 		CREATE TEMP TABLE usage_response_outcomes (
-			id BIGINT PRIMARY KEY, usage_log_id BIGINT UNIQUE, collector_version INT,
+			id BIGINT PRIMARY KEY, usage_log_id BIGINT UNIQUE, user_id BIGINT, collector_version INT,
 			disconnect_source TEXT, http_status INT, upstream_status INT, upstream_error_kind TEXT,
 			stream_completed BOOLEAN, has_text BOOLEAN, has_tool_call BOOLEAN, has_reasoning BOOLEAN, has_media BOOLEAN);
 		CREATE TEMP TABLE empty_response_claims (usage_log_id BIGINT UNIQUE, reason_code TEXT)`)
@@ -56,12 +56,14 @@ func TestActivityHeatmapGroupingCorrectnessLocal(t *testing.T) {
 		FROM generate_series(1,30) i`, start, end)
 	require.NoError(t, err)
 	_, err = tx.ExecContext(ctx, `INSERT INTO pg_temp.usage_response_outcomes
-		SELECT i, i, CASE WHEN i=18 THEN 0 ELSE 1 END,
+		SELECT i, i, 1, CASE WHEN i=18 THEN 0 ELSE 1 END,
 			CASE i WHEN 12 THEN 'server' WHEN 13 THEN 'upstream' WHEN 14 THEN 'client' ELSE 'none' END,
 			CASE WHEN i=10 THEN 400 WHEN i IN (14,27) THEN 500 ELSE 200 END,
 			CASE WHEN i=11 THEN 429 ELSE 200 END, CASE WHEN i=9 THEN 'upstream_error' ELSE 'none' END,
 			i NOT IN (15,16,26), i IN (8,9,10,11,12,13,14,15,16,24,27), i=22, i=20, i=21
 		FROM generate_series(8,27) i WHERE i NOT IN (19,23);
+		INSERT INTO pg_temp.usage_response_outcomes (id, usage_log_id, user_id, collector_version, http_status)
+		VALUES (31, 2, 2, 1, 500);
 		INSERT INTO pg_temp.empty_response_claims VALUES (5,'effective_output'), (19,'other')`)
 	require.NoError(t, err)
 	repo := newUsageLogRepositoryWithSQL(nil, tx)

@@ -364,6 +364,7 @@ func (r *usageLogRepository) GetUserActivityHeatmap(ctx context.Context, startTi
 	}
 	conditions, args = appendUsageLogCompensationWhereConditionWithAlias(conditions, args, filters.CompensationFilter, usageTable)
 
+	// Join on the owner too so PostgreSQL can restrict both scans to the user.
 	// Collapse model/outcome groups before daily totals so DISTINCT does not
 	// sort every response row. Keep combined-token arithmetic success-only.
 	query := `
@@ -396,7 +397,8 @@ func (r *usageLogRepository) GetUserActivityHeatmap(ctx context.Context, startTi
 					ELSE 'failure'
 				END AS activity_outcome
 			FROM usage_logs
-			LEFT JOIN usage_response_outcomes outcome ON outcome.usage_log_id = usage_logs.id AND outcome.collector_version > 0
+			LEFT JOIN usage_response_outcomes outcome ON outcome.user_id = usage_logs.user_id
+				AND outcome.usage_log_id = usage_logs.id AND outcome.collector_version > 0
 			LEFT JOIN empty_response_claims claim ON claim.usage_log_id = usage_logs.id
 			WHERE ` + strings.Join(conditions, " AND ") + `
 		), daily_models AS (
@@ -480,10 +482,15 @@ func (r *usageLogRepository) getUsageTrendWithFilters(ctx context.Context, start
 	}
 
 	dateFormat := safeDateFormat(granularity)
+	dateColumn, groupColumn := "created_at", "date"
+	if userID > 0 && granularity == "day" {
+		// Use the same session timezone, but format only the grouped dates.
+		dateColumn, groupColumn = "created_at::date", "created_at::date"
+	}
 
 	query := fmt.Sprintf(`
 		SELECT
-			TO_CHAR(created_at, '%s') as date,
+			TO_CHAR(%s, '%s') as date,
 			COUNT(*) as requests,
 			COALESCE(SUM(input_tokens), 0) as input_tokens,
 			COALESCE(SUM(output_tokens), 0) as output_tokens,
@@ -495,7 +502,7 @@ func (r *usageLogRepository) getUsageTrendWithFilters(ctx context.Context, start
 			COALESCE(SUM(GREATEST(actual_cost - compensated_cost, 0)), 0) as net_actual_cost
 		FROM usage_logs
 		WHERE created_at >= $1 AND created_at < $2
-	`, dateFormat)
+	`, dateColumn, dateFormat)
 
 	args := []any{startTime, endTime}
 	if userID > 0 {
@@ -525,7 +532,7 @@ func (r *usageLogRepository) getUsageTrendWithFilters(ctx context.Context, start
 	if upstreamModelMismatch != nil {
 		query += " AND " + upstreamModelMismatchCondition("upstream_model_mismatch", *upstreamModelMismatch)
 	}
-	query += " GROUP BY date ORDER BY date ASC"
+	query += " GROUP BY " + groupColumn + " ORDER BY " + groupColumn + " ASC"
 
 	rows, err := r.sql.QueryContext(ctx, query, args...)
 	if err != nil {

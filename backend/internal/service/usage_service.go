@@ -63,6 +63,9 @@ type UsageService struct {
 	entClient            *dbent.Client
 	authCacheInvalidator APIKeyAuthCacheInvalidator
 	dashboardCache       usageDashboardCache
+	dashboardTrend       dashboardResultCache[[]usagestats.TrendDataPoint]
+	dashboardModels      dashboardResultCache[[]usagestats.ModelStat]
+	dashboardActivity    dashboardResultCache[[]usagestats.ActivityHeatmapDay]
 	modelRankingCache    modelRankingCache
 }
 
@@ -360,7 +363,9 @@ func (s *UsageService) GetUserActivityHeatmap(ctx context.Context, startTime, en
 	if !ok {
 		return nil, fmt.Errorf("activity heatmap repository is not configured")
 	}
-	days, err := repo.GetUserActivityHeatmap(ctx, startTime, endTime, filters)
+	days, err := loadDashboardChart(ctx, &s.dashboardActivity, startTime, endTime, filters, func(queryCtx context.Context) ([]usagestats.ActivityHeatmapDay, error) {
+		return repo.GetUserActivityHeatmap(queryCtx, startTime, endTime, filters)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("get user activity heatmap: %w", err)
 	}
@@ -373,7 +378,16 @@ func (s *UsageService) GetUsageTrendWithFilters(ctx context.Context, startTime, 
 		GetUsageTrendWithUsageFilters(ctx context.Context, startTime, endTime time.Time, granularity string, filters usagestats.UsageLogFilters) ([]usagestats.TrendDataPoint, error)
 	}
 	if filterRepo, ok := s.usageRepo.(usageTrendWithFiltersRepo); ok {
-		trend, err := filterRepo.GetUsageTrendWithUsageFilters(ctx, startTime, endTime, granularity, filters)
+		load := func(queryCtx context.Context) ([]usagestats.TrendDataPoint, error) {
+			return filterRepo.GetUsageTrendWithUsageFilters(queryCtx, startTime, endTime, granularity, filters)
+		}
+		var trend []usagestats.TrendDataPoint
+		var err error
+		if granularity == "day" {
+			trend, err = loadDashboardChart(ctx, &s.dashboardTrend, startTime, endTime, filters, load)
+		} else {
+			trend, err = load(ctx)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("get usage trend with filters: %w", err)
 		}
@@ -402,7 +416,16 @@ func (s *UsageService) GetModelStatsWithFiltersBySource(ctx context.Context, sta
 		GetModelStatsWithUsageFiltersBySource(ctx context.Context, startTime, endTime time.Time, filters usagestats.UsageLogFilters, source string) ([]usagestats.ModelStat, error)
 	}
 	if filterRepo, ok := s.usageRepo.(modelStatsWithUsageFiltersRepo); ok {
-		stats, err := filterRepo.GetModelStatsWithUsageFiltersBySource(ctx, startTime, endTime, filters, normalizedSource)
+		load := func(queryCtx context.Context) ([]usagestats.ModelStat, error) {
+			return filterRepo.GetModelStatsWithUsageFiltersBySource(queryCtx, startTime, endTime, filters, normalizedSource)
+		}
+		var stats []usagestats.ModelStat
+		var err error
+		if normalizedSource == usagestats.ModelSourceRequested {
+			stats, err = loadDashboardChart(ctx, &s.dashboardModels, startTime, endTime, filters, load)
+		} else {
+			stats, err = load(ctx)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("get model stats with filters by source: %w", err)
 		}

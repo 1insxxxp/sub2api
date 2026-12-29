@@ -13,6 +13,63 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type dashboardChartRepoStub struct {
+	UsageLogRepository
+	trendCalls, modelCalls, activityCalls atomic.Int64
+}
+
+func (r *dashboardChartRepoStub) GetUsageTrendWithUsageFilters(_ context.Context, _, _ time.Time, _ string, filters usagestats.UsageLogFilters) ([]usagestats.TrendDataPoint, error) {
+	r.trendCalls.Add(1)
+	return []usagestats.TrendDataPoint{{Requests: filters.UserID}}, nil
+}
+
+func (r *dashboardChartRepoStub) GetModelStatsWithUsageFiltersBySource(_ context.Context, _, _ time.Time, _ usagestats.UsageLogFilters, source string) ([]usagestats.ModelStat, error) {
+	r.modelCalls.Add(1)
+	return []usagestats.ModelStat{{Model: source}}, nil
+}
+
+func (r *dashboardChartRepoStub) GetUserActivityHeatmap(_ context.Context, _, _ time.Time, filters usagestats.UsageLogFilters) ([]usagestats.ActivityHeatmapDay, error) {
+	r.activityCalls.Add(1)
+	return []usagestats.ActivityHeatmapDay{{SuccessRequests: filters.UserID}}, nil
+}
+
+func TestUsageDashboardChartCacheScopesAndCopies(t *testing.T) {
+	repo := &dashboardChartRepoStub{}
+	svc := NewUsageService(repo, nil, nil, nil)
+	ctx := context.Background()
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := start.AddDate(1, 0, 0)
+	load := func(userID, groupID int64, from time.Time) {
+		filters := usagestats.UsageLogFilters{UserID: userID, GroupID: groupID, ModelFilterSource: usagestats.ModelSourceRequested, StartTime: &from, EndTime: &end}
+		trend, err := svc.GetUsageTrendWithFilters(ctx, from, end, "day", filters)
+		require.NoError(t, err)
+		models, err := svc.GetModelStatsWithFiltersBySource(ctx, from, end, filters, usagestats.ModelSourceRequested)
+		require.NoError(t, err)
+		days, err := svc.GetUserActivityHeatmap(ctx, from, end, filters)
+		require.NoError(t, err)
+		require.Equal(t, userID, trend[0].Requests)
+		require.Equal(t, usagestats.ModelSourceRequested, models[0].Model)
+		require.Equal(t, userID, days[0].SuccessRequests)
+		trend[0].Requests, models[0].Model, days[0].SuccessRequests = 0, "changed", 0
+	}
+	load(1, 0, start)
+	load(1, 0, start)
+	load(2, 0, start)
+	load(1, 0, start.AddDate(0, 0, 1))
+	load(1, 3, start)
+	load(1, 3, start)
+	for _, calls := range []int64{repo.trendCalls.Load(), repo.modelCalls.Load(), repo.activityCalls.Load()} {
+		require.Equal(t, int64(5), calls)
+	}
+	filters := usagestats.UsageLogFilters{UserID: 1, ModelFilterSource: usagestats.ModelSourceRequested}
+	_, err := svc.GetUsageTrendWithFilters(ctx, start, end, "hour", filters)
+	require.NoError(t, err)
+	_, err = svc.GetModelStatsWithFiltersBySource(ctx, start, end, filters, usagestats.ModelSourceUpstream)
+	require.NoError(t, err)
+	require.Equal(t, int64(6), repo.trendCalls.Load())
+	require.Equal(t, int64(6), repo.modelCalls.Load())
+}
+
 type usageDashboardRepoStub struct {
 	UsageLogRepository
 	calls atomic.Int64

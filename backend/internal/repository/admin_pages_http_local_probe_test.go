@@ -3,6 +3,7 @@
 package repository_test
 
 import (
+	"bytes"
 	"database/sql"
 	"net/http/httptest"
 	"net/url"
@@ -13,9 +14,11 @@ import (
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	dbent "github.com/Wei-Shaw/sub2api/ent"
+	"github.com/Wei-Shaw/sub2api/internal/handler"
 	adminhandler "github.com/Wei-Shaw/sub2api/internal/handler/admin"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 	"github.com/Wei-Shaw/sub2api/internal/repository"
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -23,7 +26,8 @@ import (
 
 // Real handlers and database reads. Authentication, Redis, upstream probes,
 // external networking, Nginx and browser rendering are intentionally excluded.
-func TestAdminPagesHTTPLocal(t *testing.T) {
+func dashboardHTTPProbeDB(t *testing.T) *sql.DB {
+	t.Helper()
 	if os.Getenv("SUB2API_ADMIN_PERFORMANCE_LOCAL_PROBE") != "1" {
 		t.Skip("requires local probe opt-in")
 	}
@@ -46,8 +50,72 @@ func TestAdminPagesHTTPLocal(t *testing.T) {
 		"options":          {"-c default_transaction_read_only=on -c statement_timeout=45000 -c lock_timeout=100 -c max_parallel_workers_per_gather=0"}}.Encode()
 	db, err := sql.Open("postgres", dsn.String())
 	require.NoError(t, err)
-	defer db.Close()
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	db.SetMaxOpenConns(4)
+	return db
+}
+
+func TestUserDashboardHTTPLocal(t *testing.T) {
+	db := dashboardHTTPProbeDB(t)
+	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
+	usage := service.NewUsageService(repository.NewUsageLogRepository(client, db), nil, nil, nil)
+	h := handler.NewUsageHandler(usage, nil, nil, nil, nil)
+	var latest time.Time
+	require.NoError(t, db.QueryRow(`SELECT MAX(created_at) FROM usage_logs`).Scan(&latest))
+	end := timezone.StartOfDay(latest).AddDate(0, 0, 1)
+	start := end.AddDate(0, 0, -365)
+	query := url.Values{"start_date": {start.Format(time.DateOnly)}, "end_date": {end.AddDate(0, 0, -1).Format(time.DateOnly)}, "timezone": {"Asia/Shanghai"}}.Encode()
+	gin.SetMode(gin.TestMode)
+	// Select both samples once, outside the measured requests. Ordering by the
+	// existing user/time index keeps sample selection off the wide log heap.
+	rows, err := db.Query(`WITH counts AS MATERIALIZED (
+		SELECT user_id, COUNT(*) AS n FROM (
+			SELECT user_id FROM usage_logs WHERE created_at >= $1 AND created_at < $2
+			ORDER BY user_id, created_at
+		) logs GROUP BY user_id
+	)
+	SELECT sample.user_id, sample.n FROM (VALUES (3000), (250000)) sizes(target)
+	CROSS JOIN LATERAL (
+		SELECT user_id, n FROM counts ORDER BY ABS(n - sizes.target), user_id LIMIT 1
+	) sample`, start, end)
+	require.NoError(t, err)
+	defer rows.Close()
+	var samples int
+	for rows.Next() {
+		var userID, count int64
+		require.NoError(t, rows.Scan(&userID, &count))
+		samples++
+		router := gin.New()
+		router.Use(func(c *gin.Context) {
+			c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: userID})
+		})
+		router.GET("/stats", h.DashboardStats)
+		router.GET("/trend", h.DashboardTrend)
+		router.GET("/models", h.DashboardModels)
+		router.GET("/activity", h.DashboardActivity)
+		for _, path := range []string{"/stats", "/trend", "/models", "/activity"} {
+			var first []byte
+			for round := range 2 {
+				w := httptest.NewRecorder()
+				request := httptest.NewRequest("GET", path+"?"+query, nil)
+				started := time.Now()
+				router.ServeHTTP(w, request)
+				t.Logf("dashboard rows=%d endpoint=%s round=%d status=%d elapsed_ms=%.3f", count, path, round, w.Code, float64(time.Since(started).Microseconds())/1000)
+				require.Equal(t, 200, w.Code)
+				if round == 0 {
+					first = w.Body.Bytes()
+				} else {
+					require.True(t, bytes.Equal(first, w.Body.Bytes()), "dashboard response changed: %s", path)
+				}
+			}
+		}
+	}
+	require.NoError(t, rows.Err())
+	require.Equal(t, 2, samples)
+}
+
+func TestAdminPagesHTTPLocal(t *testing.T) {
+	db := dashboardHTTPProbeDB(t)
 	client := dbent.NewClient(dbent.Driver(entsql.OpenDB(dialect.Postgres, db)))
 	groups := repository.NewGroupRepository(client, db)
 	accounts := repository.NewAccountRepository(client, db, nil)
