@@ -76,7 +76,7 @@ beforeEach(() => {
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()) })
 
 describe('model ranking presentation', () => {
-  it('shows model and channel details with a primary action but no heat indicators', async () => {
+  it('shows model and channel details with a secondary light-theme action but no heat indicators', async () => {
     const wrapper = render()
     await flushPromises()
     expect(fetchModelRanking).toHaveBeenCalledWith('7d', 'gemini')
@@ -98,7 +98,7 @@ describe('model ranking presentation', () => {
     expect(wrapper.findAll('.model-ranking-mobile article')).toHaveLength(2)
     for (const layout of ['.model-ranking-desktop', '.model-ranking-mobile']) {
       const action = wrapper.get(layout + ' .model-ranking-create')
-      expect(action.attributes('data-variant')).toBe('primary')
+      expect(action.attributes('data-variant')).toBe('secondary')
       expect(action.attributes('data-size')).toBe('compact')
       expect(action.text()).toBe('modelRanking.createKey')
     }

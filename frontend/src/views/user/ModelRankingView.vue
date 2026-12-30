@@ -116,7 +116,7 @@
                     </div>
                   </td>
                   <td data-align="end">
-                    <PButton class="model-ranking-create" variant="primary" size="compact"
+                    <PButton class="model-ranking-create" :variant="quickUseVariant" size="compact"
                       :loading="creatingItem === item" :disabled="creating" @click="createKey(item, $event)">
                       {{ t(creatingItem === item ? 'modelRanking.creating' : 'modelRanking.createKey') }}
                     </PButton>
@@ -139,7 +139,7 @@
                   </div>
                 </template>
                 <template #actions>
-                  <PButton class="model-ranking-create" variant="primary" size="compact"
+                  <PButton class="model-ranking-create" :variant="quickUseVariant" size="compact"
                     :loading="creatingItem === item" :disabled="creating" @click="createKey(item, $event)">
                     {{ t(creatingItem === item ? 'modelRanking.creating' : 'modelRanking.createKey') }}
                   </PButton>
@@ -197,6 +197,7 @@ import { fetchModelRanking, type ModelRankingFamily, type ModelRankingItem, type
 
 const { t } = useI18n()
 const appearance = usePassionAppearance()
+const quickUseVariant = computed(() => appearance.value['data-theme'] === 'light' ? 'secondary' : 'primary')
 const authStore = useAuthStore()
 const selectedRange = ref<ModelRankingRange>('7d')
 const selectedFamily = ref<ModelRankingFamily>('gemini')
@@ -418,9 +419,13 @@ onMounted(() => {
 .model-ranking-empty :deep(.p-icon) { color: var(--p-color-text-secondary); }
 .model-ranking-identity, .model-ranking-group { display: flex; align-items: center; min-width: 0; gap: var(--p-space-12); }
 .model-ranking-identity .p-badge { flex: none; min-width: 28px; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
+.model-ranking-page[data-theme="light"] {
+  --rank-tint: color-mix(in srgb, var(--p-color-info) 8%, var(--p-color-surface));
+  --rank-ink: color-mix(in srgb, var(--p-color-info) 60%, var(--p-color-primary));
+}
 .model-ranking-page[data-theme="light"] .model-ranking-identity .p-badge {
-  --tint: color-mix(in srgb, var(--p-color-info) 8%, var(--p-color-surface));
-  --ink: color-mix(in srgb, var(--p-color-info) 60%, var(--p-color-primary));
+  --tint: var(--rank-tint);
+  --ink: var(--rank-ink);
   font-weight: 600;
 }
 .model-ranking-model { font: var(--p-type-body); font-weight: 600; overflow-wrap: anywhere; }
@@ -434,6 +439,10 @@ onMounted(() => {
 .model-ranking-desktop :deep(tbody tr:last-child :is(th,td)) { border-bottom: 0; }
 .model-ranking-group { gap: var(--p-space-8); color: var(--p-color-text-secondary); font: var(--p-type-label); overflow-wrap: anywhere; }
 .model-ranking-create { min-width: 76px; white-space: nowrap; }
+.model-ranking-page[data-theme="light"] .model-ranking-create {
+  color: var(--rank-ink);
+  --p-color-hover: var(--rank-tint);
+}
 .model-ranking-mobile { display: none; }
 .model-ranking-created { display: grid; gap: var(--p-space-16); }
 .model-ranking-created-details { display: grid; gap: var(--p-space-8); }

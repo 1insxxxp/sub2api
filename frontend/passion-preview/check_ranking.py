@@ -188,13 +188,13 @@ def check(browser, args, width, theme):
         assert ranks.evaluate_all('''badges => {
             const first = getComputedStyle(badges[0])
             const action = getComputedStyle(badges[0].closest('tr, article').querySelector('button'))
-            return first.backgroundColor !== action.backgroundColor && first.color !== action.color
+            return first.backgroundColor !== action.backgroundColor && first.color === action.color
                 && badges.every(badge => {
                     const style = getComputedStyle(badge)
                     return style.backgroundColor === first.backgroundColor && style.color === first.color
                         && style.fontWeight === '600'
                 })
-        }'''), 'Light-theme ranks should be uniform and visually distinct from primary actions'
+        }'''), 'Light-theme ranks should share their ink, but not their background, with Quick Use'
     capture('ranking')
     assert root.locator('.p-table-scroll').evaluate('e => e.scrollWidth <= e.clientWidth')
     ranges = root.locator('.p-segment')
@@ -210,7 +210,8 @@ def check(browser, args, width, theme):
                 && group.right <= action.left && group.top >= box('header').bottom
         })'''), 'Ranking details or action overlap'
     trigger = rows.first.locator('button')
-    expect(trigger).to_have_css('background-color', 'rgb(23, 23, 23)' if theme == 'light' else 'rgb(237, 237, 237)')
+    expect(trigger).to_have_attribute('data-variant', 'secondary' if theme == 'light' else 'primary')
+    expect(trigger).to_have_css('background-color', 'rgb(255, 255, 255)' if theme == 'light' else 'rgb(237, 237, 237)')
     for action in ('escape', 'manage'):
         with page.expect_request('**/api/v1/keys'):
             trigger.focus()
