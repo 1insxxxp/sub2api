@@ -185,10 +185,16 @@ def check(browser, args, width, theme):
     if theme == 'light':
         ranks = rows.locator('.model-ranking-identity .p-badge')
         expect(ranks).to_have_count(len(ROWS))
-        assert ranks.evaluate_all('''badges => badges.every(badge => {
-            const style = getComputedStyle(badge)
-            return style.backgroundColor === 'rgb(23, 23, 23)' && style.color === 'rgb(255, 255, 255)'
-        })'''), 'All light-theme ranks should use the same black background and white text'
+        assert ranks.evaluate_all('''badges => {
+            const first = getComputedStyle(badges[0])
+            const action = getComputedStyle(badges[0].closest('tr, article').querySelector('button'))
+            return first.backgroundColor !== action.backgroundColor && first.color !== action.color
+                && badges.every(badge => {
+                    const style = getComputedStyle(badge)
+                    return style.backgroundColor === first.backgroundColor && style.color === first.color
+                        && style.fontWeight === '600'
+                })
+        }'''), 'Light-theme ranks should be uniform and visually distinct from primary actions'
     capture('ranking')
     assert root.locator('.p-table-scroll').evaluate('e => e.scrollWidth <= e.clientWidth')
     ranges = root.locator('.p-segment')

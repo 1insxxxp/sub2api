@@ -419,8 +419,9 @@ onMounted(() => {
 .model-ranking-identity, .model-ranking-group { display: flex; align-items: center; min-width: 0; gap: var(--p-space-12); }
 .model-ranking-identity .p-badge { flex: none; min-width: 28px; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
 .model-ranking-page[data-theme="light"] .model-ranking-identity .p-badge {
-  --tint: var(--p-color-primary);
-  --ink: var(--p-color-on-primary);
+  --tint: color-mix(in srgb, var(--p-color-info) 8%, var(--p-color-surface));
+  --ink: color-mix(in srgb, var(--p-color-info) 60%, var(--p-color-primary));
+  font-weight: 600;
 }
 .model-ranking-model { font: var(--p-type-body); font-weight: 600; overflow-wrap: anywhere; }
 .model-ranking-desktop, .model-ranking-mobile { border: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); border-radius: var(--p-radius-surface); }
