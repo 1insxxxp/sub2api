@@ -427,7 +427,6 @@ export default {
     activeSubscription: '当前订阅',
     noActiveSubscription: '暂无有效订阅',
     tabTopUp: '在线充值',
-    helpTitle: '支付说明',
     helpImage: '支付帮助图片',
     paidProcessing: '已支付，正在处理订单。请在我的订单中查看到账状态，避免重复支付。',
     tabSubscribe: '订阅',

@@ -403,7 +403,6 @@ export default {
     activeSubscription: 'Active Subscription',
     noActiveSubscription: 'No active subscription',
     tabTopUp: 'Online top-up',
-    helpTitle: 'Payment information',
     helpImage: 'Payment help image',
     paidProcessing: 'Payment received. Check My Orders for the final status. Please do not pay again.',
     tabSubscribe: 'Subscribe',
