@@ -182,6 +182,13 @@ def check(browser, args, width, theme):
     expect(rows.nth(1).locator('.channel-mark svg')).to_be_visible()
     expect(root.locator('progress, [role="progressbar"]')).to_have_count(0)
     expect(root).not_to_contain_text('使用热度')
+    if theme == 'light':
+        ranks = rows.locator('.model-ranking-identity .p-badge')
+        expect(ranks).to_have_count(len(ROWS))
+        assert ranks.evaluate_all('''badges => badges.every(badge => {
+            const style = getComputedStyle(badge)
+            return style.backgroundColor === 'rgb(23, 23, 23)' && style.color === 'rgb(255, 255, 255)'
+        })'''), 'All light-theme ranks should use the same black background and white text'
     capture('ranking')
     assert root.locator('.p-table-scroll').evaluate('e => e.scrollWidth <= e.clientWidth')
     ranges = root.locator('.p-segment')

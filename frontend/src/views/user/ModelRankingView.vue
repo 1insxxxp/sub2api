@@ -418,6 +418,10 @@ onMounted(() => {
 .model-ranking-empty :deep(.p-icon) { color: var(--p-color-text-secondary); }
 .model-ranking-identity, .model-ranking-group { display: flex; align-items: center; min-width: 0; gap: var(--p-space-12); }
 .model-ranking-identity .p-badge { flex: none; min-width: 28px; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
+.model-ranking-page[data-theme="light"] .model-ranking-identity .p-badge {
+  --tint: var(--p-color-primary);
+  --ink: var(--p-color-on-primary);
+}
 .model-ranking-model { font: var(--p-type-body); font-weight: 600; overflow-wrap: anywhere; }
 .model-ranking-desktop, .model-ranking-mobile { border: 1px solid var(--p-color-border-subtle); background: var(--p-color-surface); border-radius: var(--p-radius-surface); }
 .model-ranking-desktop :deep(table) { table-layout: fixed; }
