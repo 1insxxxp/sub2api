@@ -261,6 +261,15 @@ def main():
                 assert page.locator(".scene-list").evaluate("el => !el.getAnimations({subtree:true}).length")
                 assert page.locator('.p-skeleton').first.evaluate("el => el.getAnimations({subtree:true}).length > 0")
                 start_height = page.locator('.art-stage').bounding_box()['height']
+                mark_color = stage.evaluate('''svg => {
+                    const probe = document.createElement('span')
+                    const light = svg.closest('.passion-ui').dataset.theme === 'light'
+                    probe.style.color = light ? 'var(--p-color-brand)' : 'var(--p-color-text-secondary)'
+                    svg.parentElement.append(probe)
+                    const color = getComputedStyle(probe).color
+                    probe.remove()
+                    return color
+                }''')
                 for i, scene in enumerate(['empty', 'search', 'offline', 'complete', 'locked', 'missing']):
                     button = thumbnails.nth(i)
                     if width < 1024:
@@ -270,12 +279,12 @@ def main():
                     expect(button).to_have_attribute('aria-pressed', 'true')
                     expect(stage).to_have_attribute('data-scene', scene)
                     expect(stage).to_be_visible()
+                    expect(stage.locator('.p-art-mark')).to_have_css('fill', mark_color)
                     assert stage.evaluate('''svg => {
                         const box = svg.getBBox()
                         const paths = [...svg.querySelectorAll('path')]
                         return box.width > 100 && box.height > 55 && paths.length > 4 &&
-                            getComputedStyle(svg.querySelector('.p-art-detail')).animationDuration === '0.32s' &&
-                            getComputedStyle(svg.querySelector('.p-art-mark, .p-art-well')).fill !== 'none'
+                            getComputedStyle(svg.querySelector('.p-art-detail')).animationDuration === '0.32s'
                     }'''), scene
                     assert page.locator('.art-stage').bounding_box()['height'] == start_height
                     layout()

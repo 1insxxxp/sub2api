@@ -40,7 +40,7 @@
 ## 图形语言
 
 - 状态图和工作台共用[网关 P 的原始路径](../../frontend/src/components/home/gatewayMark.ts) `gatewayPath`，保持 192:168 的比例和切口，不给字标加描边。状态图使用 180 × 128 视图，淡灰辅助线沿 P 的顶线、基线和斜边排布。空列表只展示 P，其他状态在右下方附加独立可辨的符号。
-- 标志和状态符号跟随 `textSecondary`，纸面用 `surfaceRaised`，凹槽用 `surfaceMuted`。仅断开斜线使用 `danger`。浅深主题共用结构，避免调色盘改变标志颜色。图形中不嵌入文字、远端字体或外部图片。
+- 状态图和工作台中的 P 标志在浅色主题下与导航 Logo 共用 `--p-color-brand`，深色主题下保留 `textSecondary`。辅助线和状态符号保持 `textSecondary`，仅断开斜线使用 `danger`。纸面用 `surfaceRaised`，凹槽用 `surfaceMuted`。图形中不嵌入文字、远端字体或外部图片。
 - `small` 宽 90，高 64。`default` 宽 144，高 102.4。`large` 宽 180，高 128。父级不足时按比例收窄，先预留位置，再渲染内容。缩略图始终静止。切换场景禁止改变相邻按钮位置。
 - 此组六幅图均为仓库内原创矢量图，由 Vue 内联输出，可离线使用。同页允许多实例，避免全局 SVG id。新场景同时更新 `IllustrationScene`、场景手册、预览及单测，先确认旧场景无法准确表达需求。
 

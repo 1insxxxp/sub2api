@@ -290,6 +290,7 @@
 .p-art-well { fill: var(--p-color-surface-muted); }
 .p-art-paper { fill: var(--p-color-surface-raised); }
 .p-art-mark { fill: currentColor; stroke: none; }
+:where(.passion-ui[data-theme="light"]) .p-art-mark { fill: var(--p-color-brand); }
 .p-chart figcaption { flex-wrap: wrap; margin-block-end: 16px; }
 .p-chart figcaption > span { margin-inline-end: auto; }
 .p-table-scroll { overflow-x: auto; }
