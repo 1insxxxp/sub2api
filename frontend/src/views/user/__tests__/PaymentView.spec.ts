@@ -331,20 +331,16 @@ describe('PaymentView help text', () => {
     return wrapper
   }
 
-  it('shows the WeChat fallback reminder only when WeChat is selected', async () => {
+  it('switches between WeChat and Alipay without a fallback reminder', async () => {
     const wrapper = await mountHelp('', '', true)
     const selector = wrapper.getComponent({ name: 'PaymentMethodSelector' })
-    expect(wrapper.text()).not.toContain('payment.wechatUnavailableHint')
     selector.vm.$emit('select', 'wxpay')
     await flushPromises()
-    expect(wrapper.text()).toContain('payment.wechatUnavailableHint')
-    const hint = wrapper.get('[data-testid="wechat-payment-hint"]')
-    expect(hint.element.parentElement).toBe(selector.element.parentElement)
-    expect(wrapper.findAll('[data-testid="wechat-payment-hint"]')).toHaveLength(1)
-    expect(hint.attributes('data-tone')).toBe('warning')
+    expect(selector.props('selected')).toBe('wxpay')
+    expect(wrapper.find('[data-testid="wechat-payment-hint"]').exists()).toBe(false)
     selector.vm.$emit('select', 'alipay')
     await flushPromises()
-    expect(wrapper.text()).not.toContain('payment.wechatUnavailableHint')
+    expect(selector.props('selected')).toBe('alipay')
   })
 
   it('renders headings, emphasis, links, and lists in payment help without starting checkout', async () => {
