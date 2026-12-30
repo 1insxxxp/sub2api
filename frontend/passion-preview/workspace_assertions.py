@@ -8,18 +8,28 @@ _LIGHT = json.loads((Path(__file__).resolve().parents[1] / 'src/components/passi
 
 
 def assert_day_sky(root, mode):
-    """The page canvas owns the sky, without a separate interactive or animated layer."""
-    loaded = root.evaluate(r'''async el => {
-      const style = getComputedStyle(el)
-      const cloud = /url\("([^"]+)"\)/.exec(style.backgroundImage)
-      if (!cloud) return null
-      const image = new Image()
-      image.src = cloud[1]
-      await image.decode()
-      return image.naturalWidth > 0 && image.naturalHeight > 0
-        && style.backgroundRepeat.split(', ').every(value => value === 'no-repeat')
-    }''')
-    assert loaded is (True if mode == 'light' else None), f'unexpected sky layer in {mode} mode'
+    """Light canvases use one vertical gradient, with no cloud images or extra layers."""
+    image = root.evaluate('el => getComputedStyle(el).backgroundImage')
+    if mode == 'light':
+        assert image.startswith('linear-gradient(') and image.count('gradient(') == 1 and 'url(' not in image, image
+    else:
+        assert image == 'none', image
+    return image
+
+
+def assert_workspace_sky(page, mode):
+    """The rail, sticky header and main area share the same light gradient."""
+    sidebar = page.locator('#app-sidebar')
+    main_image = assert_day_sky(page.locator('.app-shell-main'), mode)
+    for region in (sidebar, page.locator('.app-header-shell')):
+        assert assert_day_sky(region, mode) == main_image
+        if mode == 'dark':
+            assert region.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(0, 0, 0)'
+    if mode == 'light':
+        assert sidebar.locator('.sidebar-footer-shell').evaluate('''el => {
+            const style = getComputedStyle(el)
+            return style.backgroundImage === 'none' && style.backgroundColor === 'rgba(0, 0, 0, 0)'
+        }'''), 'The account area must not repaint the gradient'
 
 
 def light_color(token):

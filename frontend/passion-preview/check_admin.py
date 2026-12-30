@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from check_keys import GROUP, USER, mock_api as mock_user_api
-from workspace_assertions import assert_placeholder_typography, light_color
+from workspace_assertions import assert_placeholder_typography, light_color, assert_workspace_sky
 
 
 ADMIN = {**USER, 'role': 'admin'}
@@ -206,7 +206,7 @@ def check_page(browser, args, width, mode):
     assert (active_metrics['fontWeight'], active_metrics['fontSize'], active_metrics['lineHeight']) == ('500', '14px', '20px'), (
         f'Active navigation typography drifted at {width}/{mode}: {active_metrics}'
     )
-    assert page.locator('.app-header-shell').evaluate("el => getComputedStyle(el).backgroundImage === 'none'")
+    assert_workspace_sky(page, mode)
     check_header_actions(page, width, mode)
     menu = page.locator('[data-test="header-sidebar-toggle"]')
     theme_toggle = page.locator('[data-test="header-theme-toggle"]')
@@ -231,10 +231,7 @@ def check_page(browser, args, width, mode):
     query = toolbar.get_by_role('searchbox')
     assert_placeholder_typography(query)
     canvas = light_color('canvas') if mode == 'light' else 'rgb(0, 0, 0)'
-    for selector in ('.sidebar', '.passion-workspace-shell'):
-        expect(page.locator(selector)).to_have_css('background-color', canvas)
-    header_color = 'rgb(255, 255, 255)' if width < 768 and mode == 'light' else canvas
-    expect(page.locator('.app-header-shell')).to_have_css('background-color', header_color)
+    expect(page.locator('.passion-workspace-shell')).to_have_css('background-color', canvas)
     if mode == 'light':
         search = toolbar.locator('.p-input').first
         face = search.evaluate("(el, pseudo) => getComputedStyle(el, pseudo).backgroundColor", '::before' if width < 768 else None)

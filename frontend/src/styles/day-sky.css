@@ -1,52 +1,40 @@
-/* One non-repeating sky per route. Screen keeps the original cloud highlights white. */
+/* Absolute stops keep the same vertical color profile across surfaces of different heights. */
 @media screen and (forced-colors: none) {
-  html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-main,
+  html.workspace-console-theme.passion-ui[data-theme='light'] :is(.app-shell-main, .sidebar),
   .passion-ui[data-theme='light']:is(
     .public-home, .auth-shell, .status-guest:where(:not(.status-capture-mode)),
     .plaza-public, .key-usage-page, .legal-page, .setup-page
   ) {
-    --sky-cloud: url('../assets/home-cumulus.webp');
     --sky-top: color-mix(in srgb, var(--p-public-sky-zenith) 34%, var(--p-color-surface));
-    --sky-horizon: color-mix(in srgb, var(--p-public-sky-zenith) 6%, var(--p-color-surface));
     --sky-depth: 420px;
-    --sky-near: clamp(330px, 46%, 720px) auto;
-    --sky-far: clamp(210px, 28%, 440px) auto;
-    --sky-position: right -90px top -50px, left -165px top 96px;
-    background-image: var(--sky-cloud), var(--sky-cloud),
-      linear-gradient(180deg, var(--sky-top), var(--sky-horizon) var(--sky-depth));
-    background-blend-mode: screen, screen, normal;
-    background-size: var(--sky-near), var(--sky-far), 100% 100%;
-    background-position: var(--sky-position), center;
-    background-repeat: no-repeat;
+    background-image: linear-gradient(180deg, var(--sky-top), var(--p-color-surface) var(--sky-depth));
+  }
+
+  /* The sticky bar paints the same opaque slice even when a table scrolls under it. */
+  html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-shell {
+    background: inherit;
   }
 
   .passion-ui[data-theme='light']:is(.public-home, .auth-shell) {
     --sky-top: color-mix(in srgb, var(--p-public-sky-zenith) 48%, var(--p-color-surface));
     --sky-depth: 92svh;
-    --sky-near: clamp(440px, 52%, 960px) auto;
-    --sky-far: clamp(310px, 36%, 640px) auto;
-    --sky-position: right -14vw top 3svh, left -10vw top 5svh;
   }
 
   .passion-ui.public-home[data-theme='light'] > header:not(.scrolled, .expanded) {
     background-color: transparent;
   }
 
-  /* Only page wrappers let the sky through. Tables, sticky bars and overlays own their surfaces. */
+  /* Only page wrappers let the gradient through. Tables, sticky bars and overlays own their surfaces. */
+  html.workspace-console-theme.passion-ui[data-theme='light'] .sidebar-footer-shell,
   html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell .app-shell-content,
   html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content > .passion-ui:not(.card, .p-record),
   .passion-ui.status-guest[data-theme='light'] > .status-content.public-data {
     background-color: transparent;
   }
-}
 
-@media screen and (max-width: 767px) and (forced-colors: none) {
-  html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-main {
-    --sky-depth: 320px;
-    --sky-position: right -86px top 10px, left -115px top 112px;
-  }
-
-  .passion-ui[data-theme='light']:is(.public-home, .auth-shell) {
-    --sky-position: right -215px top 2svh, left -155px top 55svh;
+  @media (max-width: 767px) {
+    html.workspace-console-theme.passion-ui[data-theme='light'] :is(.app-shell-main, .sidebar) {
+      --sky-depth: 320px;
+    }
   }
 }

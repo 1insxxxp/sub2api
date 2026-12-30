@@ -401,10 +401,14 @@ html.workspace-console-theme.passion-ui .app-header-shell {
   --header-control-shadow: none;
   min-height: var(--p-size-header);
   border-bottom: 1px solid var(--p-color-border-subtle);
-  /* Legacy dark-mode header declares its background important. */
-  background: var(--workspace-chrome-surface) !important;
+  background: var(--workspace-chrome-surface);
   box-shadow: none;
   backdrop-filter: none;
+}
+
+/* Only the legacy dark-mode header declares its background important. */
+html.workspace-console-theme.passion-ui[data-theme='dark'] .app-header-shell {
+  background: var(--workspace-chrome-surface) !important;
 }
 
 html.workspace-console-theme.passion-ui .app-header-shell,
@@ -645,12 +649,6 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
   html.workspace-console-theme.passion-ui[data-theme='light'] .passion-ui:not([data-theme='dark']) {
     --p-size-header: 56px;
     --workspace-panel-shadow: 0 1px 2px rgb(0 0 0 / 4%);
-  }
-
-  html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-shell {
-    --workspace-chrome-surface: var(--p-color-surface);
-    --workspace-chrome-rule: var(--p-color-border-subtle);
-    border-bottom-color: var(--workspace-chrome-rule);
   }
 
   html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-toolbar :is(.p-icon-button, .app-header-icon-button) {
