@@ -1785,6 +1785,19 @@ func TestCheckinConfigDefaultsToFiveDailyUsageRecordsAndOneAttemptPerMilestone(t
 	}
 }
 
+func TestCheckinStreakRewardsCloseAtConfiguredDeadline(t *testing.T) {
+	client := newCheckinServiceTestClient(t)
+	svc := NewCheckinService(client, nil, nil)
+	svc.now = func() time.Time { return time.Date(2026, 12, 31, 23, 59, 59, 0, time.FixedZone("CST", 8*60*60)) }
+	cfg := *DefaultCheckinConfig()
+
+	require.True(t, svc.streakRewardsActive(cfg))
+
+	svc.now = func() time.Time { return time.Date(2027, 1, 1, 0, 0, 0, 0, time.FixedZone("CST", 8*60*60)) }
+	require.False(t, svc.streakRewardsActive(cfg))
+	require.False(t, svc.effectiveStreakConfig(&cfg).StreakEnabled)
+}
+
 func TestCheckinServiceDisablesStreakRewardsAfterConfiguredEndAt(t *testing.T) {
 	client := newCheckinServiceTestClient(t)
 	ctx := context.Background()
