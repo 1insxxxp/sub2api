@@ -106,7 +106,7 @@ def check(browser, args, width, theme):
     name.fill('Updated plan')
     name.focus()
     focus_style = name.evaluate('el => { const s=getComputedStyle(el.closest(".p-input")); return [s.borderColor,s.boxShadow]; }')
-    assert ('rgba(212, 212, 216, 0.18)' if theme == 'dark' else 'rgba(24, 24, 27, 0.14)') in focus_style[1], focus_style
+    assert focus_style == ['rgb(212, 212, 216)' if theme == 'dark' else 'rgb(82, 82, 91)', 'none'], focus_style
     save = dialog.locator('footer').get_by_role('button', name='保存', exact=True)
     assert save.evaluate('el => getComputedStyle(el).backgroundColor') == (
         'rgb(237, 237, 237)' if theme == 'dark' else 'rgb(23, 23, 23)')

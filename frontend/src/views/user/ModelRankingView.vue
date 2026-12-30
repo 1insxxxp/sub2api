@@ -480,6 +480,7 @@ onMounted(() => {
   .model-ranking-mobile :deep(.p-record-summary) { grid-template-columns: minmax(0, 1fr); }
   .model-ranking-mobile :deep(.p-record-footer) { grid-column: 2; grid-row: 1 / 3; }
   .model-ranking-mobile .model-ranking-identity, .model-ranking-mobile .model-ranking-group { gap: var(--p-space-6); }
+  .model-ranking-page[data-theme="light"] .model-ranking-mobile .model-ranking-identity { align-items: flex-start; }
   .model-ranking-mobile .model-ranking-identity .p-badge { min-width: var(--p-space-24); padding-inline: var(--p-space-4); }
   .model-ranking-mobile .model-ranking-group { font: var(--p-type-caption); }
   .model-ranking-mobile .model-ranking-group > span:last-child {

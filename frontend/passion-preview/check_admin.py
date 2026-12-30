@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from check_keys import GROUP, USER, mock_api as mock_user_api
-from workspace_assertions import assert_placeholder_typography
+from workspace_assertions import assert_placeholder_typography, light_color
 
 
 ADMIN = {**USER, 'role': 'admin'}
@@ -61,8 +61,9 @@ def check_header_actions(page, width, mode):
         box = button.bounding_box()
         icon = button.locator('svg').bounding_box()
         size = 44 if width < 1024 else 36
-        assert box['width'] == box['height'] == size and icon['width'] == icon['height'] == 18, (box, icon)
-        assert abs(icon['x'] + 9 - box['x'] - size / 2) < 0.5 and all(
+        icon_size = 16 if width < 768 else 18
+        assert box['width'] == box['height'] == size and icon['width'] == icon['height'] == icon_size, (box, icon)
+        assert abs(icon['x'] + icon_size / 2 - box['x'] - size / 2) < 0.5 and all(
             abs(rect['y'] + rect['height'] / 2 - center_y) < 0.5 for rect in (box, icon)
         ), f'Header action misaligned at {width}/{mode}: {box}, {icon}, {center_y}'
         button.hover()
@@ -175,7 +176,7 @@ def check_page(browser, args, width, mode):
         f'Admin navigation font drifted at {width}/{mode}: {nav_typography}'
     )
     assert nav_typography['weight'] == '500' and nav_typography['height'] == (44 if width < 1024 else 36), nav_typography
-    expected_nav_color = 'rgb(77, 77, 77)' if mode == 'light' else 'rgb(164, 164, 164)'
+    expected_nav_color = light_color('text') if mode == 'light' else 'rgb(164, 164, 164)'
     assert nav_typography['color'] == nav_typography['icon'] == expected_nav_color, (
         f'Admin navigation text color drifted at {width}/{mode}: {nav_typography}, expected {expected_nav_color}'
     )
@@ -229,13 +230,15 @@ def check_page(browser, args, width, mode):
     toolbar = workspace.locator('.accounts-toolbar')
     query = toolbar.get_by_role('searchbox')
     assert_placeholder_typography(query)
-    canvas = 'rgb(250, 250, 250)' if mode == 'light' else 'rgb(0, 0, 0)'
+    canvas = light_color('canvas') if mode == 'light' else 'rgb(0, 0, 0)'
     for selector in ('.sidebar', '.passion-workspace-shell'):
         expect(page.locator(selector)).to_have_css('background-color', canvas)
     header_color = 'rgb(255, 255, 255)' if width < 768 and mode == 'light' else canvas
     expect(page.locator('.app-header-shell')).to_have_css('background-color', header_color)
     if mode == 'light':
-        expect(toolbar.locator('.p-input').first).to_have_css('background-color', 'rgb(255, 255, 255)')
+        search = toolbar.locator('.p-input').first
+        face = search.evaluate("(el, pseudo) => getComputedStyle(el, pseudo).backgroundColor", '::before' if width < 768 else None)
+        assert face == light_color('surface'), (width, mode, face)
     for focused in (False, True):
         if focused:
             query.focus()
@@ -305,7 +308,7 @@ def check_page(browser, args, width, mode):
             expect(rows.nth(index)).to_have_css('background-color', color)
             expect(rows.nth(index).locator('.sticky-col').first).to_have_css('background-color', color)
     inactive_nav.hover()
-    expect(inactive_nav).to_have_css('background-color', 'rgb(242, 242, 242)' if mode == 'light' else 'rgb(23, 23, 23)')
+    expect(inactive_nav).to_have_css('background-color', light_color('hover') if mode == 'light' else 'rgb(23, 23, 23)')
     expect(inactive_nav).to_have_css('color', 'rgb(23, 23, 23)' if mode == 'light' else 'rgb(237, 237, 237)')
     picker = page.locator('.admin-palette-picker')
     expected_palette = 'blue'

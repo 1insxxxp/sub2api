@@ -66,7 +66,9 @@ def check(browser, args, width, theme):
     panel = page.locator('.setup-page')
     expect(panel).to_have_attribute('data-palette', palette)
     expect(panel).to_have_attribute('data-theme', theme)
-    assert panel.locator('header img').evaluate('img=>img.complete&&img.naturalWidth>0')
+    mark = panel.locator('header .gateway-mark')
+    expect(mark).to_be_visible()
+    assert mark.bounding_box()['width'] == mark.bounding_box()['height'] == 32
     expect(panel.locator('[role=switch]')).to_have_count(0)
     next_button = panel.locator('[data-test=setup-next]')
     expect(next_button).to_be_disabled()

@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from check_public import intercept
-from workspace_assertions import assert_support_toolbar_clearance
+from workspace_assertions import assert_support_toolbar_clearance, light_color
 
 
 USER = dict(id=23, role='user', username='Fixture', email='fixture@example.invalid', status='active')
@@ -141,12 +141,9 @@ def check(browser, args, width, theme):
       };
     }''')
     expected_surface = 'rgb(255, 255, 255)' if theme == 'light' else 'rgb(10, 10, 10)'
-    expected_border = 'rgb(235, 235, 235)' if theme == 'light' else 'rgb(38, 38, 38)'
-    expected_text = 'rgb(34, 37, 43)' if theme == 'light' else 'rgb(237, 237, 237)'
-    expected_secondary = 'rgb(91, 96, 107)' if theme == 'light' else 'rgb(164, 164, 164)'
-    if width < 768 and theme == 'light':
-        expected_text = 'rgb(23, 23, 23)'
-        expected_secondary = 'rgb(76, 76, 76)'
+    expected_border = light_color('borderSubtle') if theme == 'light' else 'rgb(38, 38, 38)'
+    expected_text = light_color('text') if theme == 'light' else 'rgb(237, 237, 237)'
+    expected_secondary = light_color('textSecondary') if theme == 'light' else 'rgb(164, 164, 164)'
     assert empty_style == {
         'surface': expected_surface,
         'border': expected_border,

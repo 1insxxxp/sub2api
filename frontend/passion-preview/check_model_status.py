@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from workspace_assertions import light_color
+
 from check_orders import SETTINGS, USER
 from check_public import intercept
 
@@ -138,21 +140,16 @@ def check(browser, args, width, theme, mode):
             expect(label).to_have_css('font-size', '14px')
             expect(label).to_have_css('line-height', '20px')
             expect(label).to_have_css('font-weight', '500')
-        expect(inactive_label).to_have_css('color', 'rgb(164, 164, 164)' if theme == 'dark' else 'rgb(77, 77, 77)')
+        expect(inactive_label).to_have_css('color', 'rgb(164, 164, 164)' if theme == 'dark' else light_color('text'))
         selected_background = active_nav.evaluate('element => getComputedStyle(element).backgroundColor')
-        mobile_light = width < 768 and theme == 'light'
-        expected_selected_background = 'rgb(31, 31, 31)' if theme == 'dark' else 'rgb(235, 235, 235)'
-        if mobile_light:
-            expected_selected_background = 'rgb(242, 242, 242)'
+        expected_selected_background = 'rgb(31, 31, 31)' if theme == 'dark' else light_color('active')
         expect(active_nav).to_have_css('color', 'rgb(237, 237, 237)' if theme == 'dark' else 'rgb(23, 23, 23)')
         assert selected_background == expected_selected_background, (theme, selected_background)
         sidebar_background = page.locator('.sidebar').evaluate('element => getComputedStyle(element).backgroundColor')
-        expected_sidebar_background = 'rgb(0, 0, 0)' if theme == 'dark' else 'rgb(250, 250, 250)'
+        expected_sidebar_background = 'rgb(0, 0, 0)' if theme == 'dark' else light_color('canvas')
         assert sidebar_background == expected_sidebar_background, (theme, sidebar_background)
         search_border = root.locator('.status-filters .p-input').first.evaluate('element => getComputedStyle(element).borderTopColor')
         expected_search_border = 'rgb(112, 112, 117)' if theme == 'dark' else 'rgb(136, 136, 142)'
-        if mobile_light:
-            expected_search_border = 'rgb(232, 232, 232)'
         assert search_border == expected_search_border, (theme, search_border)
     else:
         expect(root.locator('.status-heading')).to_be_visible()

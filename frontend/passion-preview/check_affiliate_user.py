@@ -7,6 +7,8 @@ from urllib.parse import quote, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from workspace_assertions import light_color
+
 from check_keys import USER, mock_api
 from check_public import intercept
 
@@ -109,7 +111,7 @@ def check(browser, args, width, theme):
     policy_tab = tabs.locator('[data-value=policy]')
     expect(records_tab).to_have_attribute('aria-selected', 'true')
     expect(panel.locator('[data-testid=invitees-mobile]' if width < 768 else '[data-testid=invitees-desktop]')).to_be_visible()
-    canvas = 'rgb(250, 250, 250)' if theme == 'light' else 'rgb(0, 0, 0)'
+    canvas = light_color('canvas') if theme == 'light' else 'rgb(0, 0, 0)'
     for selector in ('.sidebar', '.passion-workspace-shell'):
         expect(page.locator(selector)).to_have_css('background-color', canvas)
     header_color = 'rgb(255, 255, 255)' if width < 768 and theme == 'light' else canvas

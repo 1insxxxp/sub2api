@@ -228,10 +228,10 @@ def check(browser, args, width, theme):
         fail_first = False
         root.locator('.p-error-state button').click()
     sidebar = page.locator('#app-sidebar')
-    menu = sidebar.locator('[data-test="section-menu-toggle"]')
     local_tabs = root.locator('.settings-tabs > [role=tablist]')
-    rail = sidebar.locator('[role=tablist]')
-    tabs = (rail if width >= 1024 else local_tabs).locator(':scope > [role=tab]')
+    expect(local_tabs).to_have_attribute('aria-orientation', 'horizontal')
+    expect(sidebar.locator('[role=tablist]')).to_have_count(0)
+    tabs = local_tabs.locator(':scope > [role=tab]')
     expect(tabs).to_have_count(11)
     expect(page.locator('.app-header-page-title h1')).to_be_visible()
     expect(page.locator('html')).to_have_attribute('data-theme', theme)
@@ -244,46 +244,31 @@ def check(browser, args, width, theme):
     expect(name).to_have_value('Editing')
     save = root.locator('.settings-save-dock button')
     if width >= 1024:
-        expect(local_tabs).to_have_count(0)
-        expect(sidebar.locator('.sidebar-nav')).to_be_hidden()
-        expect(rail).to_have_attribute('aria-orientation', 'vertical')
+        expect(sidebar.locator('.sidebar-nav')).to_be_visible()
+        expect(sidebar.get_by_role('searchbox')).to_have_count(0)
         balance = page.locator('[data-test="header-balance"]')
         expect(balance).to_be_visible()
         balance_node = balance.element_handle()
-        # The sidebar search was intentionally removed from the current shell.
-        # Keep this assertion aligned with the product navigation contract.
-        expect(sidebar.get_by_role('searchbox')).to_have_count(0)
-        menu.press('Enter')
-        expect(sidebar.locator('.sidebar-nav')).to_be_visible()
-        expect(local_tabs).to_have_attribute('aria-orientation', 'horizontal')
-        expect(menu).to_have_attribute('aria-expanded', 'false')
-        menu.click()
-        expect(rail).to_be_visible()
-        expect(sidebar.locator('.sidebar-nav')).to_be_hidden()
-        expect(rail).to_be_visible()
-        assert balance_node.evaluate('el => el.isConnected'), 'Sidebar menu changes remounted header balance'
         toggle = page.locator('[data-test="header-sidebar-toggle"]')
         toggle.click()
         expect(local_tabs).to_be_visible()
         toggle.click()
-        expect(rail).to_be_visible()
+        assert balance_node.evaluate('el => el.isConnected'), 'Sidebar toggle remounted header balance'
         expect(name).to_have_value('Editing')
         if width == 1440:
             page.set_viewport_size(dict(width=390, height=840))
             expect(local_tabs).to_have_attribute('aria-orientation', 'horizontal')
             page.set_viewport_size(dict(width=width, height=860))
-            expect(rail).to_be_visible()
+            expect(local_tabs).to_be_visible()
             expect(name).to_have_value('Editing')
-    else:
-        expect(rail).to_have_count(0)
-        expect(local_tabs).to_have_attribute('aria-orientation', 'horizontal')
     geometry = root.locator('.site-settings').evaluate('''section => {
       const box = section.getBoundingClientRect(), main = section.closest('main').getBoundingClientRect();
       const title = section.querySelector('h2'), style = getComputedStyle(title);
       return [box.width, Math.abs((box.left + box.right) - (main.left + main.right)),
         style.fontSize, style.lineHeight, style.fontWeight, getComputedStyle(section).borderRadius];
     }''')
-    assert geometry[0] <= 928 and geometry[1] < 2 and geometry[2:] == ['20px', '26px', '600', '6px'], geometry
+    heading = ['16px', '24px'] if width < 768 else ['20px', '26px']
+    assert geometry[0] <= 928 and geometry[1] < 2 and geometry[2:] == heading + ['600', '6px'], geometry
 
     def inspect(tab):
         expect(tab).to_have_attribute('aria-selected', 'true')

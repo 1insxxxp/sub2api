@@ -135,12 +135,34 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.btn, .sele
   transition: background-color var(--p-motion-control), border-color var(--p-motion-control), color var(--p-motion-control), box-shadow var(--p-motion-control);
 }
 
+/* Legacy admin forms still render neutral utility classes inside the shell and portalled dialogs. */
+html.admin-console-theme.passion-ui[data-theme='light'] :is(.app-shell-content, .modal-overlay)
+  :where(h2, h3, h4, label, legend, dt, th, strong, p, span, small):is(.text-gray-700, .text-gray-800, .text-gray-900, .text-slate-700, .text-slate-800, .text-slate-900):not(:where(button *, a *, [role='status'] *, .p-badge *)) {
+  color: var(--p-color-text);
+}
+
+html.admin-console-theme.passion-ui[data-theme='light'] :is(.app-shell-content, .modal-overlay)
+  :where(label, dt, th, p, span, small):is(.text-gray-500, .text-gray-600, .text-slate-500, .text-slate-600):not(:where(button *, a *, [role='status'] *, .p-badge *)) {
+  color: var(--p-color-text-secondary);
+}
+
+html.admin-console-theme.passion-ui[data-theme='light'] :is(.app-shell-content, .modal-overlay)
+  :where(section, article, fieldset, hr, table, tr, th, td):is(.border-gray-100, .border-gray-200, .border-slate-100, .border-slate-200) {
+  border-color: var(--p-color-border-subtle);
+}
+
+/* A titled page with its own grid gap does not need a second margin below the heading. */
+html.workspace-console-theme.passion-ui[data-theme='light'] .passion-admin-shell .app-shell-content
+  :is(.table-page-layout, .admin-page, .admin-workspace) > .p-page-header {
+  margin-block-end: 0;
+}
+
 /* Page-level adapters. These selectors cover the legacy markup that is still
    present while routes move to the explicit Passion components. */
 html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.page-header, .admin-page-header, .admin-section-header, .workspace-section-heading) {
   min-width: 0;
-  margin-block: 0 var(--p-space-20);
-  padding-block: 0 var(--p-space-16);
+  margin-block: 0 var(--workspace-section-gap, var(--p-space-20));
+  padding-block: 0 var(--workspace-heading-inset, var(--p-space-16));
   border-bottom: 1px solid var(--p-color-border-subtle);
   background: transparent;
 }
@@ -488,6 +510,10 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell .pagination-she
   background: var(--p-color-surface);
 }
 
+html.workspace-console-theme.passion-ui[data-theme='light'] .passion-workspace-shell .admin-pagination-surface > .pagination-compact {
+  background-color: transparent;
+}
+
 html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination-shell button, .pagination-compact button) {
   min-height: var(--workspace-control-height);
   border-color: var(--p-color-border-subtle);
@@ -518,8 +544,8 @@ html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.pagination
   }
 
   html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.page-header, .admin-page-header, .admin-section-header, .workspace-section-heading) {
-    margin-bottom: var(--p-space-16);
-    padding-bottom: var(--p-space-12);
+    margin-bottom: var(--workspace-section-gap, var(--p-space-16));
+    padding-bottom: var(--workspace-heading-inset, var(--p-space-12));
   }
 
   html.workspace-console-theme.passion-ui .passion-workspace-shell :is(.page-title, .admin-page-title, .workspace-section-heading h2, .workspace-section-heading h3) {

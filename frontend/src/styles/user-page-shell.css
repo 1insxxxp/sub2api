@@ -52,18 +52,19 @@ html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > :
   .affiliate-page,
   .purchase-page,
   .subscriptions-page,
+  .user-orders,
   .balance-transfer-page,
   .model-ranking-page,
   .channel-monitor-page,
   .channel-status-v1-page,
   .mcp-page
 ) {
-  gap: var(--p-space-24);
+  gap: var(--workspace-section-gap, var(--p-space-24));
 }
 
 html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(.p-page-header, .user-page-section-heading, .status-heading:not(.sr-only)) {
   margin-block-end: 0;
-  padding-block-end: var(--p-space-16);
+  padding-block-end: var(--workspace-heading-inset, var(--p-space-16));
   border-block-end: 1px solid var(--user-page-rule);
 }
 
@@ -391,7 +392,7 @@ html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell > :
 ) {
   display: grid;
   min-width: 0;
-  gap: var(--p-space-24);
+  gap: var(--workspace-section-gap, var(--p-space-24));
 }
 
 html.workspace-console-theme.passion-ui .passion-user-shell .user-page-shell :is(

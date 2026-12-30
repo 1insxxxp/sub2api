@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from workspace_assertions import light_color
+
 from check_public import intercept
 
 USER = dict(id=23, role='user', username='Fixture', email='fixture@example.invalid', status='active')
@@ -153,11 +155,11 @@ def check(browser, args, width, theme):
             pageFamily: rootStyle.fontFamily,
           };
         }''', width < 768)
-        expected_group = 'rgb(245, 245, 245)' if theme == 'light' else 'rgb(21, 21, 21)'
-        expected_border = 'rgb(235, 235, 235)' if theme == 'light' else 'rgb(38, 38, 38)'
-        expected_active = 'rgb(235, 235, 235)' if theme == 'light' else 'rgb(38, 38, 38)'
-        expected_text = 'rgb(34, 37, 43)' if theme == 'light' else 'rgb(237, 237, 237)'
-        expected_secondary = 'rgb(91, 96, 107)' if theme == 'light' else 'rgb(164, 164, 164)'
+        expected_group = light_color('surfaceMuted') if theme == 'light' else 'rgb(21, 21, 21)'
+        expected_border = light_color('borderSubtle') if theme == 'light' else 'rgb(38, 38, 38)'
+        expected_active = light_color('active') if theme == 'light' else 'rgb(38, 38, 38)'
+        expected_text = light_color('text') if theme == 'light' else 'rgb(237, 237, 237)'
+        expected_secondary = light_color('textSecondary') if theme == 'light' else 'rgb(164, 164, 164)'
         if width < 768:
             expect(tabs).to_have_css('height', '32px')
             expect(root.locator('.usage-range-bar .p-range')).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
@@ -177,14 +179,11 @@ def check(browser, args, width, theme):
                 }'''), ('compact icon surface', width, theme)
         if mobile_light:
             expected_group = 'rgb(255, 255, 255)'
-            expected_active = 'rgb(242, 242, 242)'
-            expected_text = 'rgb(23, 23, 23)'
-            expected_secondary = 'rgb(76, 76, 76)'
             expect(page.locator('.app-header-shell')).to_have_css('background-color', expected_group)
             expect(page.locator('.app-header-shell')).to_have_css('height', '56px')
             expect(records).to_have_css('background-color', expected_group)
-            expect(root.locator('.date-picker-trigger')).to_have_css('border-color', 'rgb(232, 232, 232)')
-            expect(root.locator('.usage-chart-toggle')).to_have_css('background-color', expected_text)
+            expect(root.locator('.date-picker-trigger')).to_have_css('border-color', light_color('borderControl'))
+            expect(root.locator('.usage-chart-toggle')).to_have_css('background-color', light_color('primary'))
             assert root.locator('.usage-range-bar button').evaluate_all('''buttons => buttons.every(button => {
               const r = button.getBoundingClientRect();
               return r.height >= 44 && [r.top + 1, r.bottom - 1].every(y =>
@@ -235,7 +234,7 @@ def check(browser, args, width, theme):
                 'el => getComputedStyle(el).gridTemplateColumns.split(" ").length')
             field_count = records.locator('.usage-filter-grid > div').count()
             assert field_count == (6 if args.no_subscription else 7), (width, theme, field_count)
-            expected_filter_columns = 4 if filter_box['width'] >= 920 else (3 if filter_box['width'] >= 700 else 2)
+            expected_filter_columns = 4 if filter_box['width'] >= 920 and not args.no_subscription else (3 if filter_box['width'] >= 700 else 2)
             assert filter_columns == expected_filter_columns, (
                 'Desktop filters should use balanced column groups', width, filter_box, filter_columns)
             filter_rows = records.locator('.usage-filter-grid > div').evaluate_all('''fields => {
@@ -248,6 +247,8 @@ def check(browser, args, width, theme):
             }''')
             if expected_filter_columns == 4:
                 expected_rows = [3, field_count - 3]
+                model = records.locator('.usage-filter-model').bounding_box()
+                assert model['width'] >= filter_box['width'] * 0.48, model
             elif expected_filter_columns == 3:
                 expected_rows = [3, 3, 1] if field_count == 7 else [3, 3]
             else:

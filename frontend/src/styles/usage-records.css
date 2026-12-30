@@ -64,7 +64,8 @@
     .user-usage-workspace .usage-record-filter-panel .usage-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @container usage-filters (min-width: 920px) {
-    .user-usage-workspace .usage-record-filter-panel .usage-filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .user-usage-workspace .usage-record-filter-panel .usage-filter-grid:not(.usage-log-filters-short) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .user-usage-workspace .usage-log-filters:not(.usage-log-filters-short) .usage-filter-model { grid-column: span 2; }
   }
 }
 .user-usage-workspace .usage-log-filters .usage-filter-secondary-start { grid-column: 1; }

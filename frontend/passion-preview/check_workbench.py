@@ -96,7 +96,11 @@ def check_revenue(page, root, reads, args, width, theme):
     expect(dialog.locator('header button')).to_be_focused()
     page.keyboard.press('Shift+Tab')
     expect(dialog.locator('header button')).to_be_focused()
+    # A focused close button opens its own tooltip, dismissed before the dialog.
     page.keyboard.press('Escape')
+    if dialog.is_visible() and dialog.locator('header button').evaluate('el => el === document.activeElement'):
+        page.keyboard.press('Escape')
+    expect(dialog).to_be_hidden()
     expect(trigger).to_be_focused()
     assert page.evaluate('getComputedStyle(document.documentElement).overflowY !== "hidden"')
     panel.locator('[data-test=commission-all-groups]').click()

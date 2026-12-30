@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from workspace_assertions import assert_placeholder_typography
+from workspace_assertions import assert_placeholder_typography, light_color
 
 
 USER = dict(id=19, role='user', username='Demo', email='demo@example.invalid', balance=12, status='active')
@@ -142,8 +142,10 @@ def check_page(browser, args, width, mode, locale='zh'):
     assert workspace.evaluate('el => el.getBoundingClientRect().right <= innerWidth'), f'Workspace overflow at {width}'
     expect(workspace.locator('.keys-usage').first).to_contain_text('1.2345', timeout=15000)
     rows = workspace.locator('.key-card' if width < 1280 else 'tbody tr[data-row-id]')
+    if mode == 'light':
+        expect(workspace.locator('.admin-pagination-surface > .pagination-compact')).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
     if width >= 1280 and mode == 'light':
-        for i, color in enumerate(('rgb(250, 250, 250)', 'rgb(255, 255, 255)')):
+        for i, color in enumerate((light_color('canvas'), 'rgb(255, 255, 255)')):
             expect(rows.nth(i).locator('td').first).to_have_css('background-color', color)
     expect(rows).to_have_count(3)
     surface = page.locator('.keys-surface')
@@ -220,7 +222,7 @@ def check_page(browser, args, width, mode, locale='zh'):
     else:
         rows.first.locator('input[type="checkbox"]').check()
         if mode == 'light':
-            expect(rows.first.locator('td').first).to_have_css('background-color', 'rgb(235, 235, 235)')
+            expect(rows.first.locator('td').first).to_have_css('background-color', light_color('active'))
         batch = workspace.locator('[data-test="bulk-edit-keys"]')
     expect(batch).to_be_visible()
     batch.click()

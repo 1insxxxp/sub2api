@@ -501,7 +501,7 @@ onUnmounted(() => {
 .markdown-page-content :deep(.reader-code > pre) { margin: 0; padding-block-start: var(--p-space-4); border: 0; }
 .markdown-page-content :deep(.copy-btn) { justify-self: end; min-width: 5em; margin: var(--p-space-8); }
 .custom-embed-shell { position: relative; height: 100%; overflow: hidden; background: var(--p-color-surface); }
-.custom-open-fab {
+.custom-embed-shell > .custom-open-fab {
   position: absolute;
   top: var(--p-space-12);
   right: var(--p-space-12);

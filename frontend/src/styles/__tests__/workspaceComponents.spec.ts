@@ -161,7 +161,7 @@ describe('workspace component adapters', () => {
   })
 
   it('separates the neutral workspace canvas from white content and control surfaces', () => {
-    expect(passionTokensSource).toContain('--p-color-canvas: #fafafa;')
+    expect(passionTokensSource).toContain('--p-color-canvas: #fafbfd;')
     expect(passionTokensSource).toContain('--p-color-surface: #ffffff;')
     expect(passionTokensSource).toContain('--p-color-surface-raised: #ffffff;')
     expect(workspaceTokensSource).toContain('--workspace-canvas: var(--p-color-canvas);')

@@ -3206,7 +3206,9 @@
         "frontend/src/stores/__tests__/auth.visibility.spec.ts",
         "frontend/passion-preview/check_sidebar_balance.py",
         "frontend/passion-preview/check_keys.py",
-        "frontend/passion-preview/check_admin.py"
+        "frontend/passion-preview/check_admin.py",
+        "frontend/passion-preview/check_account_navigation.py",
+        "frontend/passion-preview/workspace_assertions.py"
       ]
     },
     {
@@ -3437,7 +3439,10 @@
         "frontend/src/components/layout/__tests__/workspaceShell.spec.ts",
         "frontend/src/utils/__tests__/sidebar-search.spec.ts",
         "frontend/passion-preview/check_sidebar_balance.py",
-        "frontend/passion-preview/check_admin.py"
+        "frontend/passion-preview/check_admin.py",
+        "frontend/passion-preview/check_operations.py",
+        "frontend/passion-preview/check_admin_dashboard.py",
+        "frontend/passion-preview/workspace_assertions.py"
       ]
     },
     {
@@ -5347,7 +5352,9 @@
         "frontend/passion-preview/check_purchase.py",
         "frontend/passion-preview/check_model_status.py",
         "frontend/passion-preview/check_profile.py",
-        "frontend/passion-preview/check_orders.py"
+        "frontend/passion-preview/check_orders.py",
+        "frontend/passion-preview/check_ranking.py",
+        "frontend/passion-preview/workspace_assertions.py"
       ]
     },
     {

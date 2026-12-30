@@ -622,7 +622,7 @@ def check_logs(page, panel, width, mode, shots, requests, failures, writes):
       probe.remove();
       return elements.map(element => ({
         className: element.className,
-        background: getComputedStyle(element).backgroundColor,
+        background: getComputedStyle(element, element.matches('.p-input') && matchMedia('(max-width: 767px)').matches ? '::before' : null).backgroundColor,
         color: getComputedStyle(element).color,
         expectedSurface: surface,
         expectedText: text
@@ -931,7 +931,8 @@ def check(browser, port, width, mode, shots, section='all'):
     icon_sizes = header_icons.evaluate_all(
         "icons => icons.map(icon => { const rect = icon.getBoundingClientRect(); return [rect.width, rect.height] })"
     )
-    assert all(abs(width_px - 18) < 0.5 and abs(height_px - 18) < 0.5
+    icon_size = 16 if width < 768 else 18
+    assert all(abs(width_px - icon_size) < 0.5 and abs(height_px - icon_size) < 0.5
         for width_px, height_px in icon_sizes), icon_sizes
     header_buttons = page.locator('.app-header-actions button:has(svg)')
     expect(header_buttons).to_have_count(3)

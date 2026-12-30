@@ -475,7 +475,7 @@
   .passion-ui .p-filter-panel-toggle::before { border: 0; }
   .passion-ui .p-filter-panel[data-layout='bar'] .p-filter-panel-toggle::before { border: 1px solid var(--p-color-border-subtle); }
   .passion-ui .p-input { background-color: transparent; }
-  .passion-ui .p-input::before { background-color: var(--p-color-surface); }
+  .passion-ui[data-theme='light'] .p-input::before { background-color: var(--p-color-surface); }
   .passion-ui :is(.p-select-trigger, .p-input, .p-range > button) { --p-control-focus-shadow: none; }
   .passion-ui :is(.p-select-trigger, .p-input, .p-range > button):focus-within:not([aria-invalid='true']):not(:has([aria-invalid='true']))::before {
     box-shadow: var(--p-public-entry-input-shadow-focus, 0 0 0 1px rgb(0 0 0 / 48%));

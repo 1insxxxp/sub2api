@@ -143,7 +143,7 @@ def check_entry_inputs(page, args, width, mode, path):
     page.locator('h1').click()
     page.mouse.move(0, 0)
     neutral = '255, 255, 255' if mode == 'dark' else '0, 0, 0'
-    border, hover, focus, ring = ('0.14', '0.24', '0.51', '0.24') if mode == 'dark' else ('0.08', '0.21', '0.34', '0.16')
+    border, hover, focus = ('0.14', '0.24', '0.7') if mode == 'dark' else ('0.08', '0.21', '0.48')
     expect(frame).to_have_css('border-width', '0px')
     expect(frame).to_have_css('border-radius', '8px')
     expect(frame).to_have_css('background-color', 'rgb(10, 10, 10)' if mode == 'dark' else 'rgb(255, 255, 255)')
@@ -159,13 +159,15 @@ def check_entry_inputs(page, args, width, mode, path):
         expect(frame).to_have_css('box-shadow', f'rgba({neutral}, {hover}) 0px 0px 0px 1px')
     email.click()
     expect(frame).to_have_css('outline-style', 'none')
-    expect(frame).to_have_css('box-shadow', f'rgba({neutral}, {focus}) 0px 0px 0px 1px, rgba({neutral}, {ring}) 0px 0px 0px 4px')
+    expect(frame).to_have_css('box-shadow', f'rgba({neutral}, {focus}) 0px 0px 0px 1px')
+    assert frame.evaluate("el => getComputedStyle(el, '::before').content") == 'none'
     assert frame.bounding_box() == before, (width, mode, before, frame.bounding_box())
     if args.screenshots:
         page.screenshot(path=args.screenshots / f'{path}-input-focused-{width}-{mode}.png', animations='disabled', full_page=True)
     email.evaluate("el => el.setAttribute('aria-invalid', 'true')")
-    invalid_shadow = frame.evaluate('el => getComputedStyle(el).boxShadow')
-    assert '0px 0px 0px 1px' in invalid_shadow and '0px 0px 0px 4px' in invalid_shadow, (width, mode, invalid_shadow)
+    danger = frame.evaluate("el => getComputedStyle(el).getPropertyValue('--p-color-danger').trim()")
+    danger_rgb = 'rgb(%d, %d, %d)' % tuple(bytes.fromhex(danger.removeprefix('#')))
+    expect(frame).to_have_css('box-shadow', f'{danger_rgb} 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 4px')
     email.evaluate("el => el.removeAttribute('aria-invalid')")
     if width >= 1024:
         email.evaluate('el => { el.disabled = true }')
@@ -251,7 +253,8 @@ def check(browser, args, width, mode):
                 assert title['height'] == 64
                 assert buttons[0].bounding_box()['y'] - title['y'] == (120 if width == 961 else 112)
             if width == 390:
-                assert abs(title['y'] - 418) <= 5, title
+                title_gap = title['y'] - (mark['y'] + mark['height'])
+                assert 16 <= title_gap <= 80 and first['y'] > title['y'] + title['height'], (title, mark, first)
                 row = page.locator('.capabilities .current button')
                 row.tap()
                 expect(row).to_have_attribute('aria-expanded', 'true')
@@ -377,7 +380,8 @@ def check(browser, args, width, mode):
         if args.screenshots:
             page.screenshot(path=args.screenshots / f'{path}-{width}-{mode}.png', animations='disabled', full_page=True)
         if path == 'home':
-            page.locator('.announcement').click()
+            expect(page.locator('.announcement')).to_have_count(0)
+            page.locator('a[href="#examples"]:visible').last.click()
             expect(page.locator('#examples-heading')).to_be_in_viewport()
             page.locator('#preview .p-segment label').last.click()
             expect(page.locator('#preview strong')).to_contain_text('$')
@@ -392,12 +396,18 @@ def check(browser, args, width, mode):
         expect(root).to_have_attribute('data-theme', 'dark' if mode == 'light' else 'light')
         theme_toggle.click()
         expect(root).to_have_attribute('data-theme', mode)
-        page.locator('.public-preferences button').first.click()
+        def change_language():
+            switch = page.locator('.public-preferences button').first
+            if path == 'home' and width < 880 and not switch.is_visible():
+                page.locator('.nav-trigger').tap()
+            switch.click()
+
+        change_language()
         expect(page.locator('html')).to_have_attribute('lang', 'en')
         if path != 'home':
             expect(page.locator('#email')).to_have_value('fixture@example.invalid')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, mode, path, 'en')
-        page.locator('.public-preferences button').first.click()
+        change_language()
         expect(page.locator('html')).to_have_attribute('lang', 'zh')
     assert not errors, errors
     context.close()

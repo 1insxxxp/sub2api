@@ -113,10 +113,10 @@ describe('workspace shell design system', () => {
     expect(shellSource).toMatch(/\.sidebar-link-active:hover\s*\{[^}]*background: var\(--workspace-nav-selected\);[^}]*color: var\(--workspace-nav-selected-text\);/)
     expect(shellSource).toContain('--workspace-chrome-surface: var(--p-color-canvas);')
     expect(shellSource).toContain('--workspace-chrome-rule: var(--p-color-border-subtle);')
-    expect(shellSource).toContain('--workspace-nav-text: #4d4d4d;')
-    expect(shellSource).toContain('--workspace-nav-section-text: #666666;')
+    expect(shellSource).toContain('--workspace-nav-section-text: var(--p-color-text-secondary);')
+    expect(shellSource).not.toMatch(/--p-color-(?:text|text-secondary|active|border-control):\s*#/)
     expect(shellSource).toContain('--workspace-nav-selected: var(--p-color-active);')
-    expect(shellSource).toContain('--workspace-nav-selected-text: #171717;')
+    expect(shellSource).toContain('--workspace-nav-selected-text: var(--p-color-primary);')
     expect(shellSource).toContain('--workspace-nav-text: var(--p-color-text-secondary);')
     expect(shellSource).toContain('--workspace-nav-selected: #1f1f1f;')
     expect(shellSource).toContain('--workspace-nav-selected-text: #ededed;')
@@ -153,10 +153,10 @@ describe('workspace shell design system', () => {
       }
     }
 
-    expect(tokens.themes.light.canvas).toBe('#fafafa')
+    expect(tokens.themes.light.canvas).toBe('#fafbfd')
     expect(tokens.themes.light.surface).toBe('#ffffff')
     expect(tokens.themes.light.surfaceRaised).toBe('#ffffff')
-    expect(tokens.themes.light.surfaceMuted).toBe('#f5f5f5')
+    expect(tokens.themes.light.surfaceMuted).toBe('#f5f8fc')
     expect(tokens.themes.light.borderControl).toBe('#88888e')
     expect(tokens.themes.dark.canvas).toBe('#000000')
     expect(tokens.themes.dark.surface).toBe('#0a0a0a')

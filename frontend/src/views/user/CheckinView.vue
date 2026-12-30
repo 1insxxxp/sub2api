@@ -480,7 +480,7 @@ onMounted(() => void loadStatus())
 .checkin-calendar-day.is-checked { background: var(--p-color-brand-soft); color: var(--p-color-brand); }
 .checkin-calendar-day.is-today { box-shadow: inset 0 0 0 1px var(--p-color-brand); color: var(--p-color-brand); }
 .checkin-calendar-day.is-selected { background: var(--p-color-active); color: var(--p-color-text); box-shadow: inset 0 0 0 1px var(--p-color-text-secondary); }
-[data-theme="light"] .checkin-calendar-day.is-today.is-selected { background: var(--p-color-canvas); }
+[data-theme="light"] .checkin-calendar-day.is-today.is-selected { background: color-mix(in srgb, var(--p-color-surface) 98%, var(--p-color-logo)); }
 .checkin-day-check { position: absolute; top: 3px; right: 4px; display: flex; }
 .checkin-day-check :deep(svg) { width: 13px; height: 13px; stroke-width: 2.25; }
 .checkin-day-today-dot,

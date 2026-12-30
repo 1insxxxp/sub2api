@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from workspace_assertions import light_color
+
 from check_orders import SETTINGS, USER
 from check_public import intercept
 
@@ -181,9 +183,9 @@ def check(browser, args, width, theme, variant='standard'):
       };
     }''')
     expected_provider = {
-        'background': 'rgb(21, 21, 21)' if theme == 'dark' else 'rgb(245, 245, 245)',
-        'border': 'rgb(38, 38, 38)' if theme == 'dark' else 'rgb(235, 235, 235)',
-        'color': 'rgb(164, 164, 164)' if theme == 'dark' else ('rgb(76, 76, 76)' if width < 768 else 'rgb(91, 96, 107)'),
+        'background': 'rgb(21, 21, 21)' if theme == 'dark' else light_color('surfaceMuted'),
+        'border': 'rgb(38, 38, 38)' if theme == 'dark' else light_color('borderSubtle'),
+        'color': 'rgb(164, 164, 164)' if theme == 'dark' else light_color('textSecondary'),
         'width': '32px',
         'height': '32px',
     }

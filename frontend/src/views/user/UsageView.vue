@@ -155,7 +155,7 @@
               <span class="input-label">{{ t('usage.apiKeyFilter') }}</span>
               <PSelect v-model="apiKeySelectValue" :label="t('usage.apiKeyFilter')" :options="passionApiKeyOptions" @update:model-value="applyFilters" />
             </div>
-            <div class="min-w-0 usage-filter-primary">
+            <div class="min-w-0 usage-filter-primary usage-filter-model">
               <span class="input-label">{{ t('usage.model') }}</span>
               <PCombobox v-model="modelSelectValue" v-model:query="modelSelectQuery" :label="t('usage.model')" :options="passionModelOptions" :placeholder="t('admin.usage.allModels')" :search-placeholder="t('usage.model')" :empty-label="t('common.noData')" :loading-label="t('common.loading')"
                 :loading="modelStatsLoading" :query-error="modelsFailed ? t('usage.statsUnavailable') : undefined"

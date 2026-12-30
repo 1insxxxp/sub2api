@@ -191,6 +191,26 @@ html.workspace-console-theme.passion-ui .app-shell-content {
   background: var(--p-color-canvas);
 }
 
+/* List headers use one rhythm whether the route uses PPageHeader or its legacy equivalent. */
+html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content {
+  --workspace-section-gap: var(--p-space-20);
+  --workspace-heading-inset: var(--p-space-12);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content
+  :is(.p-page-header, .admin-page-header, .user-page-section-heading, .status-heading:not(.sr-only)) {
+  padding-block-end: var(--workspace-heading-inset);
+  column-gap: var(--p-space-12);
+  row-gap: var(--p-space-8);
+}
+
+html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content
+  :is(.p-page-header .p-page-description, .admin-page-description) {
+  font: var(--p-type-label);
+  font-weight: 400;
+  color: var(--p-color-text-secondary);
+}
+
 /* A nested theme root wraps a route, not an independent card. */
 html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content > .passion-ui:not(.card, .p-record) {
   background-color: var(--p-color-canvas);
@@ -216,11 +236,11 @@ html.workspace-console-theme.passion-ui .app-shell-content > [data-workspace-pag
 
 /* Keep the light navigation palette local to the rail, including its section host. */
 html.workspace-console-theme.passion-ui[data-theme='light'] .sidebar {
-  --workspace-nav-text: #4d4d4d;
-  --workspace-nav-section-text: #666666;
+  --workspace-nav-text: var(--p-color-text);
+  --workspace-nav-section-text: var(--p-color-text-secondary);
   --workspace-nav-hover: var(--p-color-hover);
   --workspace-nav-selected: var(--p-color-active);
-  --workspace-nav-selected-text: #171717;
+  --workspace-nav-selected-text: var(--p-color-primary);
 }
 
 html.workspace-console-theme.passion-ui .sidebar {
@@ -620,20 +640,21 @@ html.workspace-console-theme.passion-ui *:not(.scrollbar-hide)::-webkit-scrollba
 }
 
 @media (max-width: 767px) {
+  html.workspace-console-theme.passion-ui[data-theme='light'] .app-shell-content {
+    --workspace-section-gap: var(--p-space-16);
+    --workspace-heading-inset: var(--p-space-8);
+  }
+
   /* Nested Passion roots, including portalled panels, redeclare their own palette. */
   html.workspace-console-theme.passion-ui[data-theme='light'],
   html.workspace-console-theme.passion-ui[data-theme='light'] .passion-ui:not([data-theme='dark']) {
-    --p-color-text: #171717;
-    --p-color-text-secondary: #4c4c4c;
-    --p-color-border-control: #e8e8e8;
-    --p-color-active: #f2f2f2;
     --p-size-header: 56px;
     --workspace-panel-shadow: 0 1px 2px rgb(0 0 0 / 4%);
   }
 
   html.workspace-console-theme.passion-ui[data-theme='light'] .app-header-shell {
     --workspace-chrome-surface: var(--p-color-surface);
-    --workspace-chrome-rule: #e4e4e4;
+    --workspace-chrome-rule: var(--p-color-border-subtle);
     border-bottom-color: var(--workspace-chrome-rule);
   }
 

@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <div v-bind="appearance" class="passion-ui user-workspace balance-transfer-page">
-      <PPageHeader :title="t('adminWorkbench.balanceTransfer.title')" :description="t('adminWorkbench.balanceTransfer.subtitle')" />
+      <PPageHeader :title="t('adminWorkbench.balanceTransfer.title')" />
       <BalanceTransferPanel scope="user" />
     </div>
   </AppLayout>

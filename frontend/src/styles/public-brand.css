@@ -7,7 +7,7 @@
 
 .passion-ui:is(.public-home, .public-entry, .public-data) {
   --p-font-sans: 'Passion Geist', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --public-paper: color-mix(in srgb, var(--p-color-surface) 98%, black);
+  --public-paper: var(--p-color-canvas);
   --public-ink: color-mix(in srgb, var(--p-color-text) 65%, black);
   --public-control: var(--p-color-surface);
   --public-rule: color-mix(in srgb, var(--p-color-border-subtle) 72%, var(--p-color-surface));
@@ -54,7 +54,6 @@
 }
 
 .passion-ui.public-data {
-  --p-color-canvas: var(--public-paper);
   --p-color-text-secondary: color-mix(in srgb, var(--public-ink) 66%, var(--public-paper));
   --p-color-surface-raised: var(--public-control);
   font-variant-numeric: tabular-nums;

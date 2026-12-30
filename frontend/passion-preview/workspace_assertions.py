@@ -1,5 +1,16 @@
 """Shared browser assertions for public forms and authenticated workspace layouts."""
 
+import json
+from pathlib import Path
+
+
+_LIGHT = json.loads((Path(__file__).resolve().parents[1] / 'src/components/passion/theme-colors.json').read_text())['themes']['light']
+
+
+def light_color(token):
+    """Resolve the generated light theme contract into Chromium's computed color format."""
+    return 'rgb(%d, %d, %d)' % tuple(bytes.fromhex(_LIGHT[token].removeprefix('#')))
+
 
 def assert_placeholder_typography(field):
     actual = field.evaluate('''el => {

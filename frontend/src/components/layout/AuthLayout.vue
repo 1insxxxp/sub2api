@@ -156,6 +156,8 @@ main :deep(.entry-providers button:enabled:hover) { background: var(--p-color-ho
   -webkit-text-fill-color: var(--public-input-text);
   caret-color: var(--public-input-text);
 }
+.auth-shell.public-entry main :deep(.p-input::before) { content: none; }
+.auth-shell.public-entry main :deep(.p-input) { background-clip: border-box; }
 .public-entry main :deep(.p-input input::placeholder) { color: var(--public-input-placeholder); opacity: 1; }
 .public-entry main :deep(.p-input .p-icon-button) { min-height: 40px; }
 .public-entry main :deep(.p-input:hover:not(:focus-within):not(:has(input:disabled)):not(:has([aria-invalid='true']))) { box-shadow: var(--public-input-shadow-hover); }
